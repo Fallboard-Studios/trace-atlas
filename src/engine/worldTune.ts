@@ -17,7 +17,7 @@ import {
   TUNE_SECOND_SHARE_MAX,
   TUNE_SECOND_SHARE_MIN,
 } from '../constants';
-import { DEFAULT_SUBDIVISIONS } from './melodyGenerator';
+import { DEFAULT_SUBDIVISIONS, NOTE_INDEX_WEIGHTS } from './melodyGenerator';
 
 /** The tune's grid in sixteenths: its bars, DEFAULT_SUBDIVISIONS each. Each rhythm step takes a grid's length as an
  *  argument, this one by default, so a rule written for a tune of another length can be read on one. */
@@ -286,4 +286,50 @@ export function placeShortNotes(
     placed.push({ start, sixteenths });
   }
   return placed.sort((a, b) => a.start - b.start);
+}
+
+// ========================================
+// THE NOTES (§1.6)
+// ========================================
+
+/** The place a weighted draw picks among `places`, the commoner the likelier (A7): each place has its weight's stretch
+ *  of the draw (NOTE_INDEX_WEIGHTS), the stretches laid end to end in the order given. */
+function weightedPlace(draw: number, places: readonly number[]): number {
+  let left = draw * places.reduce((sum, place) => sum + NOTE_INDEX_WEIGHTS[place], 0);
+  for (const place of places.slice(0, -1)) {
+    left -= NOTE_INDEX_WEIGHTS[place];
+    if (left < 0) return place;
+  }
+  return places[places.length - 1];
+}
+
+/**
+ * Each note's place in the chord table's commonest notes (harmonySystem's commonNotes), 0 to 7, for `notes` in start
+ * order (§1.6). A place is index data, never a letter (the Melody Logic guardrail). A note belongs to the bar it
+ * starts in. Bar 1: a weighted draw each, the commoner the likelier (A7); if it has two notes or more and all drew one
+ * place, its last note is drawn again from the other places by the same weights (A9). After bar 1: a note takes the
+ * place of the matching note of bar 1 on a roll under `pitchRepeat`, and a weighted draw of its own otherwise; the
+ * match is by order, round and round (A10), and a bar 1 with no note gives nothing to copy. Two draws a note, the
+ * roll then the pick, and the redraw's one after bar 1's notes, each taken whether used or not, so a note reads the
+ * same two draws whatever came before it. Pure.
+ */
+export function tunePlaces(notes: readonly TuneRhythmNote[], pitchRepeat: number, rand: () => number): number[] {
+  const everyPlace = NOTE_INDEX_WEIGHTS.map((_, place) => place);
+  const inBar1 = notes.filter((note) => note.start < DEFAULT_SUBDIVISIONS).length;
+  const places: number[] = [];
+  // Bar 1: its roll is taken and not read.
+  for (let i = 0; i < inBar1; i++) {
+    rand();
+    places.push(weightedPlace(rand(), everyPlace));
+  }
+  const redraw = rand();
+  if (inBar1 >= 2 && places.every((place) => place === places[0])) {
+    places[inBar1 - 1] = weightedPlace(redraw, everyPlace.filter((place) => place !== places[0]));
+  }
+  for (let i = inBar1; i < notes.length; i++) {
+    const roll = rand();
+    const own = weightedPlace(rand(), everyPlace);
+    places.push(inBar1 > 0 && roll < pitchRepeat ? places[(i - inBar1) % inBar1] : own);
+  }
+  return places;
 }
