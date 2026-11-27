@@ -1339,4 +1339,117 @@ describe('singersTune (roadmap 95, spec §1.7, §1.8)', () => {
     expect(slotsOf(again, CGF)).toEqual([[2, 4], [4, 4], [0, 5]]);
     expect(slotsOf(again, CGE)).toEqual([[2, 4], [1, 4], [4, 4]]);
   });
+
+  // The slow singer (spec §1.8, A13): a robot whose attack cannot climb a short note sings the notes it can reach,
+  // each sounding on through the ones it cannot.
+  describe('for a singer with a floor', () => {
+    /** A singer whose shortest note is `floor` sixteenths, with the same three octaves. */
+    const slow = (floor: number): TuneSinger => ({ floor, octaveRange: [3, 5] });
+    /** What a singer sings of a tune on C G E D B: each event as [the sixteenth it starts on from the tune's first,
+     *  its length, its slot]. Slots there: D 3, C 0, G 1, B 4. An event with no length in sixteenths reads as 0. */
+    const sung = (tune: WorldTune, floor: number, palette: readonly string[] = CGE): [start: number, sixteenths: number, slot: number][] =>
+      singersTune(tune, palette, slow(floor)).flatMap((events, bar) =>
+        events.map((event): [number, number, number] => [bar * BAR + event.startStep - 1, event.sixteenths ?? 0, event.noteIndex]),
+      );
+
+    it('rule 1: keeps a note at least as long as the floor, as written', () => {
+      const tune = tuneOf([0, 4, 'D'], [4, 6, 'C'], [12, 4, 'G'], [BAR, 8, 'B']);
+      expect(sung(tune, 4)).toEqual([[0, 4, 3], [4, 6, 0], [12, 4, 1], [BAR, 8, 4]]);
+      // A note exactly the floor long is long enough.
+      expect(sung(tune, 3)).toEqual(sung(tune, 4));
+      expect(sung(tune, 1)).toEqual(sung(tune, 4));
+    });
+
+    it('rule 2: ties a shorter note into the kept note before it, which sounds on to the tied note end', () => {
+      // The C is two long: the D sounds through it, from 0 to 6.
+      expect(sung(tuneOf([0, 4, 'D'], [4, 2, 'C'], [8, 4, 'G']), 4)).toEqual([[0, 6, 3], [8, 4, 1]]);
+      // A rest between them is sounded through too: the D ends where the C did, on 8.
+      expect(sung(tuneOf([0, 4, 'D'], [6, 2, 'C'], [8, 4, 'G']), 4)).toEqual([[0, 8, 3], [8, 4, 1]]);
+      // At a floor of 2 the C is reached, and all three are sung as written.
+      expect(sung(tuneOf([0, 4, 'D'], [4, 2, 'C'], [8, 4, 'G']), 2)).toEqual([[0, 4, 3], [4, 2, 0], [8, 4, 1]]);
+    });
+
+    it('rule 2: ties every short note in a row into the one kept note, which ends where the last of them ended', () => {
+      // After the D come a 1, a 2 and a 3 with rests between: the D sounds from 0 to 13, and the G after is its own.
+      const tune = tuneOf([0, 5, 'D'], [5, 1, 'C'], [7, 2, 'B'], [10, 3, 'C'], [14, 6, 'G']);
+      expect(sung(tune, 4)).toEqual([[0, 13, 3], [14, 6, 1]]);
+      // Each tie goes to the kept note before it, not to the first kept note: the last short note here is the G's.
+      const two = tuneOf([0, 5, 'D'], [5, 1, 'C'], [8, 6, 'G'], [14, 2, 'B'], [BAR + 4, 5, 'C']);
+      expect(sung(two, 4)).toEqual([[0, 6, 3], [8, 8, 1], [BAR + 4, 5, 0]]);
+    });
+
+    it('a tied note keeps the pitch it was struck on, may cross the bar line and may be longer than a bar', () => {
+      // The D starts on 2 and every note after it is too short: it sounds to the last one end, on 29.
+      const tune = tuneOf([2, 6, 'D'], [9, 2, 'C'], [14, 3, 'G'], [BAR + 4, 1, 'B'], [BAR + 10, 3, 'C']);
+      const bars = singersTune(tune, CGE, slow(5));
+      expect(bars[1]).toEqual([]);
+      expect(bars[0]).toHaveLength(1);
+      expect(bars[0][0]).toMatchObject({ startStep: 3, sixteenths: 27, noteIndex: 3, octave: 4 });
+      expect(bars[0][0].sixteenths).toBeGreaterThan(BAR);
+      // Its id is the note it is, as with a floor of 1.
+      expect(bars[0][0].id).toBe(singersTune(tune, CGE, SINGER)[0][0].id);
+    });
+
+    it('a tied note keeps its own octave: a bend across C stays an octave down however long it sounds', () => {
+      // On G D B A the C is the B under it, an octave down; the D after it is too short and is tied into it.
+      const bars = singersTune(tuneOf([0, 6, 'C'], [6, 2, 'D']), GDB, slow(4));
+      expect(bars[0]).toHaveLength(1);
+      expect(bars[0][0]).toMatchObject({ startStep: 1, sixteenths: 8, noteIndex: 2, octave: 3 });
+    });
+
+    it('rule 3: leaves out a note with no kept note before it', () => {
+      // The D and the C come before any note long enough: the tune starts on the G, which sounds through the B.
+      expect(sung(tuneOf([0, 2, 'D'], [2, 1, 'C'], [4, 6, 'G'], [10, 2, 'B']), 4)).toEqual([[4, 8, 1]]);
+      // Bar 1 can be left with nothing.
+      const late = singersTune(tuneOf([0, 2, 'D'], [8, 3, 'C'], [BAR + 2, 6, 'G']), CGE, slow(4));
+      expect(late[0]).toEqual([]);
+      expect(late[1]).toHaveLength(1);
+    });
+
+    it('rule 4: with no note as long as the floor, keeps the longest as if it were, the earliest of equals', () => {
+      // Nothing is 7 long. The longest is 5, the C on 4 and the G on 10: the C is kept. The D before it is left out,
+      // and the G and the B are tied into it, to 18.
+      const tune = tuneOf([0, 3, 'D'], [4, 5, 'C'], [10, 5, 'G'], [BAR, 2, 'B']);
+      expect(sung(tune, 7)).toEqual([[4, 14, 0]]);
+      expect(sung(tune, 16)).toEqual([[4, 14, 0]]);
+      // One sixteenth lower and the two 5s are long enough: rule 4 is not needed, and both are kept.
+      expect(sung(tune, 5)).toEqual([[4, 5, 0], [10, 8, 1]]);
+      // The longest alone, when it is the last note: nothing is tied into it.
+      expect(sung(tuneOf([0, 1, 'D'], [2, 2, 'C'], [5, 3, 'G']), 9)).toEqual([[5, 3, 1]]);
+    });
+
+    it('rule 4 is for a tune with no note long enough: one long note is enough for the rules above', () => {
+      // The 6 is the only note 6 long: the 5s are tied or left out as short notes, and none is kept as the longest.
+      expect(sung(tuneOf([0, 5, 'D'], [6, 5, 'C'], [12, 6, 'G'], [20, 5, 'B']), 6)).toEqual([[12, 13, 1]]);
+    });
+
+    it('sings a tune of no notes as none, whatever the floor', () => {
+      for (const floor of [1, 4, 16]) expect(singersTune(tuneOf(), CGE, slow(floor))).toEqual([[], []]);
+    });
+
+    it('sings world tunes at every floor from 1 to 16: fewer notes or the same as the floor rises, each starting on a note of the tune', () => {
+      let thinned = 0;
+      for (const key of ['21:-188', '0:0', '-40:7', '333:-12', '5:5']) {
+        const tune = worldTune(key);
+        const starts = tune.notes.map((note) => note.start);
+        const ends = tune.notes.map((note) => note.start + note.sixteenths);
+        let before = tune.notes.length;
+        for (let floor = 1; floor <= 16; floor++) {
+          const notes = sung(tune, floor);
+          const where = `${key} at a floor of ${floor}: ${JSON.stringify(notes)}`;
+          expect(notes.length, where).toBeGreaterThan(0);
+          expect(notes.length, where).toBeLessThanOrEqual(before);
+          for (const [i, [start, sixteenths]] of notes.entries()) {
+            expect(starts, where).toContain(start);
+            expect(ends, where).toContain(start + sixteenths);
+            if (i + 1 < notes.length) expect(start + sixteenths, where).toBeLessThanOrEqual(notes[i + 1][0]);
+          }
+          if (notes.length < before) thinned++;
+          before = notes.length;
+        }
+      }
+      // Precondition: the floors did thin the tunes.
+      expect(thinned).toBeGreaterThan(10);
+    });
+  });
 });

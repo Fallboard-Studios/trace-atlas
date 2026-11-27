@@ -57,6 +57,9 @@ const CHORDS: string[][] = (() => {
   return [...byNotes.values()];
 })();
 
+/** Every floor a robot's attack can have, in sixteenths: 1, where it sings every note, to a whole bar. */
+const FLOORS = Array.from({ length: 16 }, (_, i) => i + 1);
+
 /** Semitones above C: the sweep's own reading of a note name, not the module's. */
 const SEMIS: Record<string, number> = {
   C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, Ab: 8, A: 9, Bb: 10, B: 11,
@@ -187,6 +190,77 @@ describe('singersTune over the 121 sim worlds, on every chord the table plays (s
         const written = bars.flatMap((events, bar) => events.map((event) => `${bar * 16 + event.startStep - 1}+${event.sixteenths}`));
         if (bars.some((events) => events.some((event) => event.startStep < 1 || event.startStep > 16))) return 'a start step outside 1 to 16';
         if (written.join(' ') !== tune.notes.map((note) => `${note.start}+${note.sixteenths}`).join(' ')) return `on ${palette.join(' ')}: ${written.join(' ')}`;
+      }
+      return null;
+    })).toEqual([]);
+  });
+});
+
+describe('a slow singer over the 121 sim worlds, at every floor from 1 to 16 (spec §1.8, §5.1)', () => {
+  /** What a singer with a floor sings of a tune on a chord: each event with the sixteenth it starts on, counted from
+   *  the tune's first. */
+  const sungAt = (tune: WorldTune, floor: number, palette: string[] = CHORDS[0]) =>
+    singersTune(tune, palette, { floor, octaveRange: [3, 5] }).flatMap((events, bar) => events.map((event) => ({ ...event, start: bar * 16 + event.startStep - 1 })));
+
+  it('sings at least one note of every tune at every floor', () => {
+    expect(sweep(({ tune }) => {
+      for (const floor of FLOORS) if (sungAt(tune, floor).length === 0) return `no note at a floor of ${floor}`;
+      return null;
+    })).toEqual([]);
+  });
+
+  it('keeps every note the floor reaches and no other; where it reaches none, the tune longest note alone, the earliest of equals', () => {
+    let standIns = 0;
+    expect(sweep(({ tune }) => {
+      for (const floor of FLOORS) {
+        const reached = tune.notes.filter((note) => note.sixteenths >= floor);
+        const longest = Math.max(...tune.notes.map((note) => note.sixteenths));
+        const want = reached.length > 0 ? reached : [tune.notes.find((note) => note.sixteenths === longest)!];
+        if (reached.length === 0) standIns++;
+        const got = sungAt(tune, floor).map((event) => event.start);
+        if (got.join(' ') !== want.map((note) => note.start).join(' ')) return `at a floor of ${floor}: starts ${got.join(' ')}, not ${want.map((note) => note.start).join(' ')}`;
+      }
+      return null;
+    })).toEqual([]);
+    // Precondition: many tunes have no note 16 long, so the longest note stands in.
+    expect(standIns).toBeGreaterThan(100);
+  });
+
+  it('sounds each kept note on through the notes tied into it: to the end of the last note before the next kept one, never shorter than written', () => {
+    let tied = 0;
+    expect(sweep(({ tune }) => {
+      for (const floor of FLOORS) {
+        const sung = sungAt(tune, floor);
+        for (const [i, event] of sung.entries()) {
+          const own = tune.notes.find((note) => note.start === event.start)!;
+          // The notes from this one up to the next kept note: the last of them is where it stops sounding.
+          const until = i + 1 < sung.length ? sung[i + 1].start : Infinity;
+          const through = tune.notes.filter((note) => note.start >= event.start && note.start < until);
+          const last = through[through.length - 1];
+          const end = event.start + (event.sixteenths ?? 0);
+          if (end !== last.start + last.sixteenths) return `at a floor of ${floor}: the note on ${event.start} ends on ${end}, not ${last.start + last.sixteenths}`;
+          if (end < own.start + own.sixteenths) return `at a floor of ${floor}: the note on ${event.start} is cut short`;
+          if (through.length > 1) tied++;
+        }
+      }
+      return null;
+    })).toEqual([]);
+    expect(tied).toBeGreaterThan(1000);
+  });
+
+  it('keeps each kept note on the pitch it was struck on, on every chord', () => {
+    expect(sweep(({ tune }) => {
+      for (const palette of CHORDS) {
+        const written = new Map(sungAt(tune, 1, palette).map((event) => [event.id, event]));
+        for (const floor of FLOORS) {
+          for (const event of sungAt(tune, floor, palette)) {
+            const asWritten = written.get(event.id);
+            if (!asWritten) return `at a floor of ${floor}: an event that is no note of the tune`;
+            if (event.noteIndex !== asWritten.noteIndex || event.octave !== asWritten.octave || event.start !== asWritten.start) {
+              return `at a floor of ${floor} on ${palette.join(' ')}: the note on ${event.start} moved`;
+            }
+          }
+        }
       }
       return null;
     })).toEqual([]);

@@ -430,30 +430,60 @@ function tuneOnChord(tune: WorldTune, palette: readonly string[]): readonly Chor
   return slots;
 }
 
+/** One note a singer sings: its place in the tune's notes, and the sixteenths it sounds for. */
+interface SungNote {
+  index: number;
+  sixteenths: number;
+}
+
 /**
- * The tune as `singer` plays it on `palette`, one list of ordinary MelodyEvents a bar (§1.7, §1.8). Each note is an
- * event in the bar it starts in: `startStep` 1 to 16; `sixteenths` its whole length, so a note that sounds on past
- * its bar's end keeps it; `noteIndex` the chord's slot for it (tuneOnChord); `octave` the middle of the singer's
- * range, `floor((min + max) / 2)`, moved by a bend's octave where that stays inside the range (A12). `length` is a
- * placeholder the engine never reads while `sixteenths` is there. An event carries no rest, mark, pitch step or pitch
- * lock, so it plays as written; its id is its note's, the same on every chord and for every singer. The lists and
- * the events are the caller's own. Pure.
+ * The notes of `tune` that a singer whose attack climbs a note of `floor` sixteenths sings (§1.8, A13), over the
+ * tune's notes in order:
+ *  1. a note at least `floor` long is kept;
+ *  2. any other is tied into the kept note before it: it is left out, and that note sounds on to its end;
+ *  3. one with no kept note before it is left out;
+ *  4. if no note is `floor` long, the tune's longest, the earliest of equals, is kept as if it were.
+ * So a floor of 1 keeps every note as written, every tune has a note at every floor, and a kept note sounds to the
+ * end of the last note tied into it, which can be past its bar's end and longer than a bar. Rule 4 is read as "the
+ * longest note is always kept": where any note is `floor` long the longest is, so rule 1 keeps it already.
+ */
+function sungNotes(tune: WorldTune, floor: number): SungNote[] {
+  const longest = tune.notes.reduce((best, note, i) => (note.sixteenths > tune.notes[best].sixteenths ? i : best), 0);
+  const sung: SungNote[] = [];
+  tune.notes.forEach((note, index) => {
+    const before = sung[sung.length - 1];
+    if (note.sixteenths >= floor || index === longest) sung.push({ index, sixteenths: note.sixteenths });
+    else if (before) before.sixteenths = note.start + note.sixteenths - tune.notes[before.index].start;
+  });
+  return sung;
+}
+
+/**
+ * The tune as `singer` plays it on `palette`, one list of ordinary MelodyEvents a bar (§1.7, §1.8). Each note the
+ * singer's attack reaches (sungNotes) is an event in the bar it starts in: `startStep` 1 to 16; `sixteenths` the
+ * whole length it sounds for, so a note that sounds on past its bar's end keeps it; `noteIndex` the chord's slot for
+ * it (tuneOnChord); `octave` the middle of the singer's range, `floor((min + max) / 2)`, moved by a bend's octave
+ * where that stays inside the range (A12). A note that sounds on through others keeps the pitch it was struck on.
+ * `length` is a placeholder the engine never reads while `sixteenths` is there. An event carries no rest, mark, pitch
+ * step or pitch lock, so it plays as written; its id is its note's, the same on every chord and for every singer.
+ * The lists and the events are the caller's own. Pure.
  */
 export function singersTune(tune: WorldTune, palette: readonly string[], singer: TuneSinger): MelodyEvent[][] {
   const [lowest, highest] = singer.octaveRange;
   const middle = Math.floor((lowest + highest) / 2);
   const slots = tuneOnChord(tune, palette);
   const bars: MelodyEvent[][] = Array.from({ length: TUNE_BARS }, () => []);
-  tune.notes.forEach((note, i) => {
-    const moved = middle + slots[i].octaveShift;
+  for (const { index, sixteenths } of sungNotes(tune, singer.floor)) {
+    const note = tune.notes[index];
+    const moved = middle + slots[index].octaveShift;
     bars[Math.floor(note.start / DEFAULT_SUBDIVISIONS)].push({
       id: `tune:${note.start}`,
       startStep: (note.start % DEFAULT_SUBDIVISIONS) + 1,
       length: '16n',
-      noteIndex: slots[i].noteIndex,
+      noteIndex: slots[index].noteIndex,
       octave: moved >= lowest && moved <= highest ? moved : middle,
-      sixteenths: note.sixteenths,
+      sixteenths,
     });
-  });
+  }
   return bars;
 }
