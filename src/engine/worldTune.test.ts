@@ -3,7 +3,7 @@
 // ========================================
 import { beforeAll, describe, it, expect } from 'vitest';
 import alea from 'alea';
-import { placeLongNotes, tuneShares } from './worldTune';
+import { placeLongNotes, placeShortNotes, tuneShares } from './worldTune';
 import type { TuneLeader, TuneRhythmNote } from './worldTune';
 import {
   TUNE_BARS,
@@ -95,8 +95,8 @@ const past = (x: number) => x - Math.floor(x);
 /** One bar in sixteenths. */
 const BAR = 16;
 
-/** The longest long share the two bars can be dealt: the leader's most, rounded up. Today 23. */
-const LONGEST_SHARE = Math.ceil(TUNE_LEAD_SHARE_MAX * GRID);
+/** The largest share of notes the two bars can be dealt, long or short: the leader's most, rounded up. Today 23. */
+const LARGEST_SHARE = Math.ceil(TUNE_LEAD_SHARE_MAX * GRID);
 
 /** A bar's four beats fall on every fourth sixteenth: whether a note that starts on `start` starts between them. */
 const offBeat = (start: number) => start % 4 !== 0;
@@ -177,6 +177,55 @@ function allowedLong(share: number, syncopation: number, total: number): { ways:
   const nearest = Math.min(...ways.map(away));
   return { ways: new Set(ways.filter((notes) => away(notes) === nearest).map(written)), lengths: most, kept: false };
 }
+
+// ----------------------------------------
+// The short notes (spec §1.5)
+// ----------------------------------------
+
+/** The longest short note: a sixteenth under the shortest long one. Today 4. */
+const SHORT_MAX = TUNE_LONG_MIN_SIXTEENTHS - 1;
+
+/** Every short length, and what one helping of them all covers. Today 1, 2, 3 and 4: 10 sixteenths. */
+const EVERY_SHORT = Array.from({ length: SHORT_MAX }, (_, i) => i + 1);
+const SHORT_HELPING = EVERY_SHORT.reduce((a, b) => a + b, 0);
+
+/** Every set of different short lengths, each shortest first. */
+const SHORT_SETS: number[][] = Array.from({ length: 2 ** SHORT_MAX }, (_, mask) => EVERY_SHORT.filter((_, i) => Math.floor(mask / 2 ** i) % 2 === 1));
+
+/** Every way to make `leftOver` sixteenths from the most different short lengths (spec §1.5), found by trying every
+ *  set of them. */
+function leftOverSplits(leftOver: number): number[][] {
+  const summing = SHORT_SETS.filter((set) => set.reduce((a, b) => a + b, 0) === leftOver);
+  return summing.filter((set) => set.length === Math.max(...summing.map((s) => s.length)));
+}
+
+/** How many short notes a share is split into: every short length for each whole helping, and what is left as its
+ *  most different lengths. */
+const shortCount = (share: number) =>
+  Math.floor(share / SHORT_HELPING) * SHORT_MAX + leftOverSplits(share % SHORT_HELPING)[0].length;
+
+/** Which sixteenths of a grid of `total` no note of `layers` holds. */
+function freeOf(total: number, ...layers: (readonly TuneRhythmNote[])[]): boolean[] {
+  const free = Array.from({ length: total }, () => true);
+  for (const notes of layers) {
+    for (const n of notes) for (let s = n.start; s < n.start + n.sixteenths; s++) free[s] = false;
+  }
+  return free;
+}
+
+/** Whether a note `sixteenths` long could start on `start`: every sixteenth it needs is free and inside the grid. */
+const fits = (free: readonly boolean[], start: number, sixteenths: number) =>
+  start + sixteenths <= free.length && free.slice(start, start + sixteenths).every(Boolean);
+
+/** Every start a note `sixteenths` long fits on. */
+const startsThatFit = (free: readonly boolean[], sixteenths: number) => free.map((_, start) => start).filter((start) => fits(free, start, sixteenths));
+
+/** A layout written for a test: notes that hold every sixteenth of a grid of `total` but `free`. */
+const allBut = (total: number, free: readonly number[]): TuneRhythmNote[] =>
+  Array.from({ length: total }, (_, start) => start).filter((start) => !free.includes(start)).map((start) => ({ start, sixteenths: 1 }));
+
+/** Lengths written longest first, to tell two splits apart. */
+const lengthsOf = (notes: readonly TuneRhythmNote[]) => notes.map((n) => n.sixteenths).sort((a, b) => b - a).join(' ');
 
 /** One result of a sweep: what was asked for, and the notes that came back. */
 interface Swept {
@@ -363,7 +412,7 @@ describe('placeLongNotes (roadmap 95, spec §1.4)', () => {
   beforeAll(() => {
     const rand = alea('tune-long-sweep');
     sweep = [];
-    for (let share = TUNE_LONG_MIN_SIXTEENTHS; share <= LONGEST_SHARE; share++) {
+    for (let share = TUNE_LONG_MIN_SIXTEENTHS; share <= LARGEST_SHARE; share++) {
       for (const syncopation of SWEEP_SYNCOPATIONS) {
         for (let n = 0; n < 12; n++) sweep.push({ share, syncopation, notes: placeLongNotes(share, syncopation, rand) });
       }
@@ -426,7 +475,7 @@ describe('placeLongNotes (roadmap 95, spec §1.4)', () => {
 
   it('draws the split evenly among the ways to split the share into that many lengths', () => {
     let severalWays = 0;
-    for (let share = TUNE_LONG_MIN_SIXTEENTHS; share <= LONGEST_SHARE; share++) {
+    for (let share = TUNE_LONG_MIN_SIXTEENTHS; share <= LARGEST_SHARE; share++) {
       const ways = longSplits(share, mostLengths(share)).map((lengths) => lengths.join('+'));
       if (ways.length > 1) severalWays++;
       const seen = new Map<string, number>();
@@ -443,7 +492,7 @@ describe('placeLongNotes (roadmap 95, spec §1.4)', () => {
 
   it('draws the order evenly among the orders of the lengths', () => {
     let threeLengths = 0;
-    for (let share = TUNE_LONG_MIN_SIXTEENTHS; share <= LONGEST_SHARE; share++) {
+    for (let share = TUNE_LONG_MIN_SIXTEENTHS; share <= LARGEST_SHARE; share++) {
       const seen = new Map<string, number>();
       let lengths: number[] = [];
       const orders = everyOrder(Array.from({ length: mostLengths(share) })).length;
@@ -477,7 +526,7 @@ describe('placeLongNotes (roadmap 95, spec §1.4)', () => {
 
   it('takes three draws whatever is used', () => {
     const cases: [share: number, syncopation: number, total: number][] = [
-      [LONGEST_SHARE, 0.5, GRID],
+      [LARGEST_SHARE, 0.5, GRID],
       [TUNE_LONG_MIN_SIXTEENTHS, 0, GRID],
       [TUNE_LONG_MIN_SIXTEENTHS - 1, 0.5, GRID],
       [GRID + 1, 0.5, GRID],
@@ -543,5 +592,261 @@ describe('placeLongNotes (roadmap 95, spec §1.4)', () => {
     expect(fewerLengths).toBeGreaterThan(0);
     expect(givenUp).toBeGreaterThan(0);
     expect(countsApart).toBeGreaterThan(0);
+  });
+});
+
+describe('placeShortNotes (roadmap 95, spec §1.5)', () => {
+  /** placeShortNotes on scripted draws: the split's, the one for which notes aim off the beat, then a place draw a
+   *  note, longest note first. Any draw not handed in is 0.5. */
+  const short = (share: number, syncopation: number, taken: readonly TuneRhythmNote[], draws: readonly number[], total = GRID) => {
+    const unnamed = Math.max(0, 2 + shortCount(Math.max(0, share)) - draws.length);
+    return placeShortNotes(share, syncopation, taken, scripted(...draws, ...Array.from({ length: unnamed }, () => 0.5)).rand, total);
+  };
+
+  it('is written for short notes of 1 to 4 sixteenths: the cases below that lay a grid out by hand name those lengths', () => {
+    expect(EVERY_SHORT).toEqual([1, 2, 3, 4]);
+    expect(SHORT_HELPING).toBe(10);
+  });
+
+  it('splits a share into every short length for each whole helping of them, and the most different lengths for what is left', () => {
+    // Today a helping is 1 + 2 + 3 + 4, so a share of 10 is those four. On the empty two bars every note finds room
+    // at its whole length, so the notes placed are the lengths the share was split into.
+    for (let share = 0; share <= LARGEST_SHARE; share++) {
+      const helpings = Array.from({ length: Math.floor(share / SHORT_HELPING) }, () => EVERY_SHORT).flat();
+      const allowed = leftOverSplits(share % SHORT_HELPING).map((last) => [...helpings, ...last].sort((a, b) => b - a).join(' '));
+      for (const first of spread(4)) {
+        for (const syncopation of [0, 0.5, 1]) {
+          expect(allowed, `a share of ${share}`).toContain(lengthsOf(short(share, syncopation, [], [first])));
+        }
+      }
+    }
+    expect(lengthsOf(short(SHORT_HELPING, 0.5, [], []))).toBe([...EVERY_SHORT].reverse().join(' '));
+  });
+
+  it('draws the split of what is left evenly where there are two ways: of a left-over of 5, 1 + 4 or 2 + 3', () => {
+    // The left-overs that split more than one way; today 5 alone.
+    const twoWays = Array.from({ length: SHORT_HELPING }, (_, leftOver) => leftOver).filter((leftOver) => leftOverSplits(leftOver).length > 1);
+    expect(twoWays.length).toBeGreaterThan(0);
+    for (const leftOver of twoWays) {
+      const ways = leftOverSplits(leftOver);
+      for (const share of [leftOver, SHORT_HELPING + leftOver]) {
+        const helping = share > leftOver ? EVERY_SHORT : [];
+        const seen = new Map<string, number>();
+        for (const first of spread(ways.length * 10)) {
+          const split = lengthsOf(short(share, 0.3, [], [first]));
+          seen.set(split, (seen.get(split) ?? 0) + 1);
+        }
+        expect([...seen.keys()].sort(), `a share of ${share}`).toEqual(ways.map((last) => [...helping, ...last].sort((a, b) => b - a).join(' ')).sort());
+        expect([...seen.values()], `a share of ${share}`).toEqual(ways.map(() => 10));
+      }
+    }
+  });
+
+  it('aims round(syncopation x count) of its notes off the beat', () => {
+    // One helping on the empty two bars, where every note finds a start of its kind.
+    for (const syncopation of SWEEP_SYNCOPATIONS) {
+      for (const draws of TRIPLES) {
+        expect(offBeatIn(short(SHORT_HELPING, syncopation, [], draws)), `at ${syncopation}`).toBe(Math.round(syncopation * SHORT_MAX));
+      }
+    }
+  });
+
+  it('draws which notes aim off the beat evenly', () => {
+    // One helping at a syncopation that aims half of it off the beat: today two of the four, six ways to choose them.
+    const aimed = Math.round(0.5 * SHORT_MAX);
+    const choices = SHORT_SETS.filter((set) => set.length === aimed).map((set) => set.join('+'));
+    // A draw is read as one pick after another, so each choice is drawn in as many orders as its notes have.
+    const orders = everyOrder(Array.from({ length: aimed })).length;
+    const seen = new Map<string, number>();
+    for (const second of spread(choices.length * orders * 5)) {
+      const offTheBeat = short(SHORT_HELPING, 0.5, [], [0.5, second]).filter((n) => offBeat(n.start)).map((n) => n.sixteenths);
+      const choice = offTheBeat.sort((a, b) => a - b).join('+');
+      seen.set(choice, (seen.get(choice) ?? 0) + 1);
+    }
+    expect([...seen.keys()].sort()).toEqual([...choices].sort());
+    expect([...seen.values()]).toEqual(choices.map(() => orders * 5));
+    expect(choices.length).toBeGreaterThan(1);
+  });
+
+  it('places a note on an even pick among the free starts of its kind', () => {
+    // Two long notes hold sixteenths 0 to 5 and 10 to 16. A share of one short note, aimed on the beat and off it.
+    const taken = [{ start: 0, sixteenths: 6 }, { start: 10, sixteenths: 7 }];
+    const free = freeOf(GRID, taken);
+    for (const share of [1, 2]) {
+      for (const [syncopation, kind] of [[0, false], [1, true]] as const) {
+        const starts = startsThatFit(free, share).filter((start) => offBeat(start) === kind);
+        const seen = spread(starts.length * 3).map((third) => short(share, syncopation, taken, [0.5, 0.5, third])[0].start);
+        expect(seen.sort((a, b) => a - b), `a note of ${share} at ${syncopation}`).toEqual(starts.flatMap((start) => [start, start, start]));
+        // Precondition: there are several starts of the kind.
+        expect(starts.length).toBeGreaterThan(2);
+      }
+    }
+  });
+
+  it('with no free start of its kind, a note takes one of the others', () => {
+    // Free: 1, 2, 3, 5 and 6, none of them a beat. At syncopation 0 both notes of a share of 3 aim on the beat.
+    for (const draws of TRIPLES) {
+      const notes = short(3, 0, allBut(GRID, [1, 2, 3, 5, 6]), draws);
+      expect(lengthsOf(notes)).toBe('2 1');
+      expect(offBeatIn(notes)).toBe(2);
+    }
+    // Free: 0, 4 and 5. At syncopation 1 both aim off the beat, and the 2 fits on 4 alone; the 1 is left 0.
+    for (const draws of TRIPLES) {
+      expect(short(3, 1, allBut(GRID, [0, 4, 5]), draws)).toEqual([{ start: 0, sixteenths: 1 }, { start: 4, sixteenths: 2 }]);
+    }
+  });
+
+  it('keeps a note whole on a start of the other kind before it shortens it', () => {
+    // Free: 1 and 2, and the beat on 8 alone. At syncopation 0 a share of 2, one note, aims on the beat: it stays a
+    // 2 on sixteenth 1 and is not made a 1 for the beat.
+    for (const third of spread(4)) {
+      expect(short(2, 0, allBut(GRID, [1, 2, 8]), [0.5, 0.5, third])).toEqual([{ start: 1, sixteenths: 2 }]);
+    }
+  });
+
+  it('makes a note that fits nowhere whole a sixteenth shorter until it fits, and leaves out one that reaches nothing', () => {
+    // Free: 5 and 6. A share of 4 is a 3 and a 1: the 3 fits as a 2, and the 1 then has nowhere.
+    expect(short(4, 0.5, allBut(GRID, [5, 6]), [])).toEqual([{ start: 5, sixteenths: 2 }]);
+    // Free: 1, 5 and 9, no two together. A share of 3 is a 2 and a 1: each takes a sixteenth.
+    for (const draws of TRIPLES) expect(lengthsOf(short(3, 0.5, allBut(GRID, [1, 5, 9]), draws))).toBe('1 1');
+    // One free sixteenth: the first note placed takes it, a sixteenth long, and no other is placed.
+    expect(short(SHORT_HELPING, 0.5, allBut(GRID, [7]), [])).toEqual([{ start: 7, sixteenths: 1 }]);
+  });
+
+  it('places nothing with no room at all, or for a share under one', () => {
+    for (const draws of TRIPLES) {
+      expect(short(SHORT_HELPING, 0.5, allBut(GRID, []), draws)).toEqual([]);
+      expect(short(LARGEST_SHARE, 0.5, [{ start: 0, sixteenths: GRID }], draws)).toEqual([]);
+      expect(short(0, 0.5, [], draws)).toEqual([]);
+      expect(short(-4, 0.5, [], draws)).toEqual([]);
+    }
+  });
+
+  it('places the longest note first, before a shorter one can break the one run it fits on', () => {
+    // Free: a run of four from sixteenth 8, and six sixteenths on their own. Of a helping the 4 takes the run; the 3
+    // and the 2 then fit nowhere whole, and each ends a sixteenth long, as the 1 is.
+    const taken = allBut(GRID, [1, 3, 5, 8, 9, 10, 11, 13, 15, 17]);
+    for (const second of spread(3)) {
+      for (const third of spread(3)) {
+        for (const last of spread(4)) {
+          const notes = short(SHORT_HELPING, 0.5, taken, [0.5, second, third, 0.5, 0.5, last]);
+          expect(notes).toContainEqual({ start: 8, sixteenths: 4 });
+          expect(lengthsOf(notes)).toBe('4 1 1 1');
+        }
+      }
+    }
+  });
+
+  it('reads the place draws longest note first: the first moves the longest note, the last only the shortest', () => {
+    // One helping on the empty two bars at syncopation 0, every note on a beat.
+    const others = Array.from({ length: SHORT_MAX - 1 }, () => 0.5);
+    const startOf = (notes: readonly TuneRhythmNote[], sixteenths: number) => notes.find((n) => n.sixteenths === sixteenths)!.start;
+    const beats = startsThatFit(freeOf(GRID), SHORT_MAX).filter((start) => !offBeat(start));
+    const longest = spread(beats.length).map((third) => startOf(short(SHORT_HELPING, 0, [], [0.5, 0.5, third, ...others]), SHORT_MAX));
+    expect(longest.sort((a, b) => a - b)).toEqual(beats);
+
+    const shortest = new Set<number>();
+    const unmoved = short(SHORT_HELPING, 0, [], [0.5, 0.5, ...others, 0.5]).filter((n) => n.sixteenths > 1);
+    for (const last of spread(7)) {
+      const notes = short(SHORT_HELPING, 0, [], [0.5, 0.5, ...others, last]);
+      expect(notes.filter((n) => n.sixteenths > 1)).toEqual(unmoved);
+      shortest.add(startOf(notes, 1));
+    }
+    expect(shortest.size).toBeGreaterThan(1);
+  });
+
+  it('takes one draw for the split, one for which notes aim off the beat and one a note, placed or not', () => {
+    const cases: [share: number, taken: readonly TuneRhythmNote[]][] = [
+      [SHORT_HELPING, []],
+      [LARGEST_SHARE, []],
+      [3, []],
+      [0, []],
+      [SHORT_HELPING, allBut(GRID, [])],
+      [SHORT_HELPING, allBut(GRID, [7])],
+    ];
+    for (const [share, taken] of cases) {
+      const draws = scripted(...Array.from({ length: 2 + shortCount(share) }, () => 0.4));
+      placeShortNotes(share, 0.5, taken, draws.rand);
+      expect(draws.taken(), `a share of ${share} with ${taken.length} sixteenths held`).toBe(2 + shortCount(share));
+    }
+  });
+
+  it('holds to the grid it is handed: on one bar no note runs past it', () => {
+    for (const draws of TRIPLES) {
+      for (const syncopation of [0, 1]) {
+        const notes = short(SHORT_HELPING, syncopation, [], draws, BAR);
+        expect(lengthsOf(notes)).toBe([...EVERY_SHORT].reverse().join(' '));
+        expect(notes.every((n) => n.start >= 0 && n.start + n.sixteenths <= BAR)).toBe(true);
+      }
+    }
+  });
+
+  describe('over the rhythms the two steps before it make', () => {
+    interface Rhythm {
+      share: number;
+      syncopation: number;
+      long: TuneRhythmNote[];
+      short: TuneRhythmNote[];
+    }
+    // Shares as tuneShares deals them and long notes as placeLongNotes sets them down, 120 rhythms at each of
+    // syncopation 0, syncopation 1 and the syncopation drawn.
+    let rhythms: Rhythm[] = [];
+    beforeAll(() => {
+      const rand = alea('tune-short-sweep');
+      rhythms = [];
+      for (const forced of [0, 1, null]) {
+        for (let n = 0; n < 120; n++) {
+          const { shares, syncopation: drawn } = tuneShares(rand);
+          const syncopation = forced ?? drawn;
+          const long = placeLongNotes(shares.long, syncopation, rand);
+          rhythms.push({ share: shares.short, syncopation, long, short: placeShortNotes(shares.short, syncopation, long, rand) });
+        }
+      }
+    });
+    const missesOf = (check: (rhythm: Rhythm) => string | null) => {
+      const misses = rhythms.map((rhythm) => ({ rhythm, miss: check(rhythm) })).filter(({ miss }) => miss !== null);
+      const named = misses.map(({ rhythm, miss }) => `long ${written(rhythm.long)}, short ${written(rhythm.short)} of ${rhythm.share} at ${rhythm.syncopation}: ${miss}`);
+      return rhythms.length > 0 ? named.slice(0, 5) : ['no rhythm was made'];
+    };
+
+    it('covers no more sixteenths than its share, in notes of 1 to 4 that come back in start order', () => {
+      expect(missesOf(({ share, short: notes }) => {
+        if (notes.some((n) => !Number.isInteger(n.sixteenths) || n.sixteenths < 1 || n.sixteenths > SHORT_MAX)) return 'a length no short note has';
+        if (notes.reduce((sum, n) => sum + n.sixteenths, 0) > share) return 'more sixteenths than the share';
+        return notes.every((n, i) => i === 0 || notes[i - 1].start < n.start) ? null : 'not in start order';
+      })).toEqual([]);
+      // Precondition: most rhythms have short notes.
+      expect(rhythms.filter(({ short: notes }) => notes.length > 0).length).toBeGreaterThan(300);
+    });
+
+    it('sits inside the two bars on sixteenths that neither a long note nor another short note holds', () => {
+      expect(missesOf(({ long, short: notes }) => {
+        const held = Array.from({ length: GRID }, () => 0);
+        for (const n of [...long, ...notes]) {
+          if (!Number.isInteger(n.start) || n.start < 0 || n.start + n.sixteenths > GRID) return 'a note off the grid';
+          for (let s = n.start; s < n.start + n.sixteenths; s++) held[s]++;
+        }
+        return held.every((count) => count <= 1) ? null : 'a sixteenth held twice';
+      })).toEqual([]);
+    });
+
+    it('at syncopation 0 starts a note off the beat only where no beat has room for it, and at 1 on the beat only where nothing off it has', () => {
+      // A note that starts on the other kind found no start of its own kind when it was placed, and the notes placed
+      // after it only took more room: so none is free at the end either.
+      let onTheOtherKind = 0;
+      expect(missesOf(({ syncopation, long, short: notes }) => {
+        if (syncopation !== 0 && syncopation !== 1) return null;
+        const aimsOff = syncopation === 1;
+        const free = freeOf(GRID, long, notes);
+        for (const n of notes) {
+          if (offBeat(n.start) === aimsOff) continue;
+          onTheOtherKind++;
+          if (startsThatFit(free, n.sixteenths).some((start) => offBeat(start) === aimsOff)) return `the ${n.sixteenths} on ${n.start} had a start of its kind`;
+        }
+        return null;
+      })).toEqual([]);
+      // Precondition: in some rhythms a note did have to take the other kind.
+      expect(onTheOtherKind).toBeGreaterThan(0);
+    });
   });
 });

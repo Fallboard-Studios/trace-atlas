@@ -201,3 +201,89 @@ export function placeLongNotes(share: number, syncopation: number, rand: () => n
   }
   return [];
 }
+
+// ========================================
+// THE SHORT NOTES (§1.5)
+// ========================================
+
+/** The longest short note: a sixteenth under the shortest long one. */
+const SHORT_MAX_SIXTEENTHS = TUNE_LONG_MIN_SIXTEENTHS - 1;
+
+/** Every short length, shortest first, and the sixteenths that one note of each covers. */
+const EVERY_SHORT_LENGTH = Array.from({ length: SHORT_MAX_SIXTEENTHS }, (_, i) => i + 1);
+const EVERY_SHORT_SIXTEENTHS = EVERY_SHORT_LENGTH.reduce((sum, length) => sum + length, 0);
+
+/** The lengths a short share is made of, longest first (§1.5, A6): one note of every short length for each whole
+ *  EVERY_SHORT_SIXTEENTHS of it, and what is left as the most different short lengths that sum to it, an even pick
+ *  where there is more than one way. None for a share under one. */
+function shortLengths(share: number, draw: number): number[] {
+  if (!(share >= 1)) return [];
+  const helpings = Math.floor(share / EVERY_SHORT_SIXTEENTHS);
+  const leftOver = share - helpings * EVERY_SHORT_SIXTEENTHS;
+  const last = pick(splitsOf(leftOver, mostLengths(leftOver, 1, SHORT_MAX_SIXTEENTHS), 1, SHORT_MAX_SIXTEENTHS), draw);
+  return [...Array.from({ length: helpings }, () => EVERY_SHORT_LENGTH).flat(), ...last].sort((a, b) => b - a);
+}
+
+/** Which `count` of `of` things an even draw picks, as their places in the list: the draw is read as one pick after
+ *  another, each among what is left, so every choice of `count` is as likely as any other. */
+function pickSome(of: number, count: number, draw: number): Set<number> {
+  const left = Array.from({ length: of }, (_, i) => i);
+  const picked = new Set<number>();
+  let rest = draw;
+  for (let n = 0; n < count; n++) {
+    rest *= left.length;
+    const at = Math.floor(rest);
+    rest -= at;
+    picked.add(left.splice(at, 1)[0]);
+  }
+  return picked;
+}
+
+/**
+ * A tune's short notes (§1.5, A6), set down on the sixteenths that `taken` (the long notes) leaves free. One draw for
+ * the lengths, one for which notes aim off the beat, then a place draw a note, longest note first, each taken whether
+ * its note is placed or not. The lengths are the share in as many different short lengths as it holds (shortLengths),
+ * and `round(syncopation × how many)` of them aim off the beat (A5), which of them an even pick. The notes are placed
+ * longest first, each on an even pick among the free starts of its kind, on the beat or off it; with none of its
+ * kind, among the others; with nowhere it fits whole, it is made a sixteenth shorter and tried again, and a note that
+ * reaches nothing is left out. So the notes cover no more than the share, and the sixteenths no note covers are the
+ * rests. They come back in start order. Pure.
+ */
+export function placeShortNotes(
+  share: number,
+  syncopation: number,
+  taken: readonly TuneRhythmNote[],
+  rand: () => number,
+  total = TUNE_SIXTEENTHS,
+): TuneRhythmNote[] {
+  const splitDraw = rand();
+  const whichDraw = rand();
+  const lengths = shortLengths(share, splitDraw);
+  const aimsOffBeat = pickSome(lengths.length, Math.round(syncopation * lengths.length), whichDraw);
+
+  const free = Array.from({ length: total }, () => true);
+  for (const note of taken) free.fill(false, note.start, note.start + note.sixteenths);
+  /** Every start a note `sixteenths` long fits on whole. */
+  const freeStarts = (sixteenths: number) => {
+    const starts: number[] = [];
+    for (let start = 0; start + sixteenths <= total; start++) {
+      if (free.slice(start, start + sixteenths).every(Boolean)) starts.push(start);
+    }
+    return starts;
+  };
+
+  const placed: TuneRhythmNote[] = [];
+  for (const [i, length] of lengths.entries()) {
+    const draw = rand();
+    // Its whole length where that fits anywhere, else a sixteenth shorter, down to one.
+    let sixteenths = length;
+    let starts = freeStarts(sixteenths);
+    while (starts.length === 0 && sixteenths > 1) starts = freeStarts(--sixteenths);
+    if (starts.length === 0) continue;
+    const ofItsKind = starts.filter((start) => startsOffBeat(start) === aimsOffBeat.has(i));
+    const start = pick(ofItsKind.length > 0 ? ofItsKind : starts, draw);
+    free.fill(false, start, start + sixteenths);
+    placed.push({ start, sixteenths });
+  }
+  return placed.sort((a, b) => a.start - b.start);
+}
