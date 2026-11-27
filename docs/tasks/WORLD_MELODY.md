@@ -5,9 +5,12 @@ answers to its seven open questions). Source intent: [docs/intent/world-melody.m
 [95](../todo/roadmap.md#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots), the first of its three
 features.
 
-**Status:** plan written 2026-11-27 on `docs/world-melody-idea`, uncommitted, for Crawford's read. Nothing is built.
-The build branch is `feature/world-melody`, from `main` once the idea, the intent, the spec and this plan are on it
-(spec §6). Next: his read of this plan, then Task 1.
+**Status:** Phase 1 built 2026-11-27 on `feature/world-melody`: Tasks 1 to 4, one commit each, and Checkpoint A's
+checks (Results). The branch is cut from `docs/world-melody-idea` at 1cb4dfb7, not from `main`: the docs branch is not
+merged yet, and `main` (c32a5212) has not moved under it, so the tree is `main` with the idea, the intent, the spec
+and this plan on it (spec §6). Unpushed. Nothing calls the four reads, so the live world is unchanged. A ticked task
+box means the task was built and committed; its acceptance criteria are checked in its commit message. Next:
+Crawford's review of Checkpoint A, then Task 5 (Phase 2; Phase 3's Task 12 is as free to start).
 
 ## Overview
 
@@ -138,7 +141,7 @@ message. Each checkpoint stops for a report.
 
 ### Phase 1: The reads the tune needs (pure; nothing calls them)
 
-- [ ] **Task 1: `harmonySystem.ts` — `commonNotes`, the chord table's eight commonest notes**
+- [x] **Task 1: `harmonySystem.ts` — `commonNotes`, the chord table's eight commonest notes**
 
   **Description:** Spec §1.6. `commonNotes(palettes = HARMONY_PALETTES)` ranks the table's notes by how many chords
   hold each, then by how many slots, then from C upward, and returns the first eight names. A note is a pitch class
@@ -164,7 +167,7 @@ message. Each checkpoint stops for a report.
 
   **Estimated scope:** S (one export, one test block)
 
-- [ ] **Task 2: `harmonySystem.ts` — `noteOnChord`, a tune note on a chord**
+- [x] **Task 2: `harmonySystem.ts` — `noteOnChord`, a tune note on a chord**
 
   **Description:** Spec §1.7. `noteOnChord(palette, name, inUse?)` returns `{ noteIndex, octaveShift }`: the first
   slot that holds the note, or, where the chord lacks it, the slot of the chord note fewest semitones away, up or
@@ -192,7 +195,7 @@ message. Each checkpoint stops for a report.
 
   **Estimated scope:** S
 
-- [ ] **Task 3: `harmonySystem.ts` — `nextChordStart`, the measure a chord begins on**
+- [x] **Task 3: `harmonySystem.ts` — `nextChordStart`, the measure a chord begins on**
 
   **Description:** Spec §1.9. `nextChordStart(measure)` is the first measure at or after `measure` on which a chord
   begins. It is the one new read of how long a chord holds, and it lives beside `MEASURES_PER_PALETTE_ENTRY`, which
@@ -215,7 +218,7 @@ message. Each checkpoint stops for a report.
 
   **Estimated scope:** XS
 
-- [ ] **Task 4: `melodyJourney.ts` — `journeyTripAt`, where a trip starts and ends**
+- [x] **Task 4: `melodyJourney.ts` — `journeyTripAt`, where a trip starts and ends**
 
   **Description:** Spec §1.9. `journeyTripAt(key, measure)` returns `{ index, start, end }`: the trip `measure` falls
   in, counted from 0 on the journey's shares (the `trips` memo `drawnTo` keeps), and the measures it runs over,
@@ -243,9 +246,17 @@ message. Each checkpoint stops for a report.
   **Estimated scope:** S
 
 ### Checkpoint A: the reads
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
-- [ ] Four exports exist with their tests, and nothing in `src/` outside the tests calls them.
-- [ ] Read: nothing outside `harmonySystem.ts` reads how many measures a chord holds.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean. (2026-11-27, after Task 4: types clean; lint 0 errors
+      and 4 warnings, all `react-refresh/only-export-components` in `Scenery.tsx` and `gemShape.tsx`, none this
+      branch's; the suite 366 files, 14,904 passed, 0 failed, 2 skipped, the two sim report tests that run only under
+      their switch. Results has the run.)
+- [x] Four exports exist with their tests, and nothing in `src/` outside the tests calls them. (The four names, and
+      the two types that came with them, occur only in `harmonySystem.ts`, `melodyJourney.ts` and their two test
+      files.)
+- [x] Read: nothing outside `harmonySystem.ts` reads how many measures a chord holds. (`MEASURES_PER_PALETTE_ENTRY`
+      is read by `paletteForMeasure` and `nextChordStart` and nothing else, and `paletteForMeasure`'s one caller is
+      still `stepNotes`. `journeyTripAt` and its tests count no chord. `harmonySystem.test.ts`, the module's own
+      tests, steps the table two measures at a time, as it did before this branch.)
 - [ ] Reviewed with Crawford before Phase 2.
 
 ---
@@ -1315,3 +1326,39 @@ Carried from spec §7.2, with his answers of 2026-11-27 ("1) fine. 2) the dial s
 ## Results
 
 Filled in by Tasks 16, 17, 18, 24 and 34, and at each checkpoint.
+
+### Checkpoint A: the reads (2026-11-27)
+
+Phase 1 on `feature/world-melody`, one commit a task. Every mutant was applied to the source, the task's test file
+run, and the source restored; a killed mutant is one that failed at least one test.
+
+| Task | Commit | Export | New tests | Mutants run, all killed |
+|---|---|---|---|---|
+| 1 | 14334f3d | `commonNotes` | 7 | 10, the plan's among them (the rank by slots first) |
+| 2 | aff88195 | `noteOnChord`, and its type `ChordSlot` | 12 | 15, the plan's two among them (the tie sent up; the shift dropped) |
+| 3 | a1661ea4 | `nextChordStart` | 3 | 5 (the plan names none) |
+| 4 | c587b56f | `journeyTripAt`, and its type `JourneyTrip` | 9 | 12, the plan's two among them (a robot's lagging trip; the end read from the first pair) |
+
+- **Checks, after Task 4.** `npm run build:types`: clean. `npm run lint`: 0 errors, 4 warnings, all
+  `react-refresh/only-export-components` in `Scenery.tsx` and `gemShape.tsx`, none this branch's. The full suite, one
+  run (`npx vitest run`): 366 files, 14,904 tests passed, 0 failed, 2 skipped (the shift sim's and the loop sim's
+  report tests, which run only under their switch), 245.6 s.
+- **Where the build left the plan.**
+  - `noteOnChord` returns a named type, `ChordSlot { noteIndex, octaveShift }`. The plan pinned no name for it.
+  - Two cases of `noteOnChord` the plan does not name, each settled by spec §1.7's rules and pinned by a test: a
+    chord whose only note is six semitones from the tune note is reached the lower way (the tie rule, read on one
+    note), and a chord with no note answers slot 0 with no shift.
+  - `commonNotes` hands out a copy of its kept list, and gives fewer than eight names for a table with fewer notes.
+  - `journeyTripAt` reads a negative or non-finite measure as the first trip, as `journeyAt` reads one as home. An
+    infinite measure would otherwise draw pairs without end.
+  - `nextChordStart` takes a whole measure from 0. Nothing is promised for a negative one, and no caller has one.
+- **One mutant not run.** `Math.round` for `Math.ceil` in `nextChordStart` is the same function while a chord holds
+  two measures. The test walks `paletteForMeasure`, so it would tell the two apart at any other length.
+- **A test mended by the mutation run.** Task 4's drop test first walked from trip to trip by each trip's own `end`.
+  Under "the end read from the first pair" it never advanced, so the run hung where it should have failed. It now
+  walks the oracle's trips, and that mutant fails three tests. The commit says so.
+- **For Phase 5, and not in this plan's list of blast radii.** `AudioEngine.test.ts` mocks `./harmonySystem` with two
+  functions only, `paletteForMeasure` and `stepInPalette`. A read of any other export of the mocked module throws.
+  So that mock has to hand on the real `nextChordStart`, `commonNotes` and `noteOnChord` by the first task whose
+  engine tests reach them: Task 20 at the latest, where `tuneLeadAt` asks `tunePlaceAt`, which asks
+  `nextChordStart`. Task 19 changes the registry, but the engine does not hand it a lead yet.
