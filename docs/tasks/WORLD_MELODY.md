@@ -5,12 +5,13 @@ answers to its seven open questions). Source intent: [docs/intent/world-melody.m
 [95](../todo/roadmap.md#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots), the first of its three
 features.
 
-**Status:** Phase 1 built 2026-11-27 on `feature/world-melody`: Tasks 1 to 4, one commit each, and Checkpoint A's
-checks (Results). The branch is cut from `docs/world-melody-idea` at 1cb4dfb7, not from `main`: the docs branch is not
-merged yet, and `main` (c32a5212) has not moved under it, so the tree is `main` with the idea, the intent, the spec
-and this plan on it (spec §6). Unpushed. Nothing calls the four reads, so the live world is unchanged. A ticked task
-box means the task was built and committed; its acceptance criteria are checked in its commit message. Next:
-Crawford's review of Checkpoint A, then Task 5 (Phase 2; Phase 3's Task 12 is as free to start).
+**Status:** Phases 1 and 2 built 2026-11-27 on `feature/world-melody`: Tasks 1 to 11, one commit each, and the checks
+of Checkpoints A and B (Results). The branch is cut from `docs/world-melody-idea` at 1cb4dfb7, not from `main`: the
+docs branch is not merged yet, and `main` (c32a5212) has not moved under it, so the tree is `main` with the idea, the
+intent, the spec and this plan on it (spec §6). Unpushed. Nothing outside the tests calls the four reads or
+`worldTune.ts`, so the live world is unchanged. A ticked task box means the task was built and committed; its
+acceptance criteria are checked in its commit message. Next: Crawford's review of Checkpoint B, then Task 12
+(Phase 3, which does not depend on Phase 2).
 
 ## Overview
 
@@ -257,7 +258,8 @@ message. Each checkpoint stops for a report.
       is read by `paletteForMeasure` and `nextChordStart` and nothing else, and `paletteForMeasure`'s one caller is
       still `stepNotes`. `journeyTripAt` and its tests count no chord. `harmonySystem.test.ts`, the module's own
       tests, steps the table two measures at a time, as it did before this branch.)
-- [ ] Reviewed with Crawford before Phase 2.
+- [x] Reviewed with Crawford before Phase 2. (2026-11-27: he asked for Phase 2 built, in a new session, and asked
+      for no change to Phase 1.)
 
 ---
 
@@ -266,7 +268,7 @@ message. Each checkpoint stops for a report.
 Each step is a pure function of its numbers and a `rand` (spec §4), so a test hands it a syncopation of 0 or 1
 without hunting for a world that draws it. Every decision takes a fixed number of draws, used or not.
 
-- [ ] **Task 5: `worldTune.ts` — the shares**
+- [x] **Task 5: `worldTune.ts` — the shares**
 
   **Description:** Spec §1.3. A new file. `tuneShares(rand)` takes four draws in order (which leads, the leader's
   share, the second share, syncopation) and returns the leader (`'long' | 'short' | 'rest'`), the three shares in
@@ -294,7 +296,7 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 
   **Estimated scope:** S (a new file with one function)
 
-- [ ] **Task 6: `worldTune.ts` — the long notes**
+- [x] **Task 6: `worldTune.ts` — the long notes**
 
   **Description:** Spec §1.4. `placeLongNotes(share, syncopation, rand, total = 16 × TUNE_BARS)` returns the long
   notes as `{ start, sixteenths }`. Three draws: the split (an even pick among the ways to split the share into the
@@ -326,7 +328,7 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 
   **Estimated scope:** M (the enumeration of splits and placements)
 
-- [ ] **Task 7: `worldTune.ts` — the short notes, and the rests they leave**
+- [x] **Task 7: `worldTune.ts` — the short notes, and the rests they leave**
 
   **Description:** Spec §1.5 (A6). `placeShortNotes(share, syncopation, taken, rand, total)` returns the short notes
   placed on the sixteenths the long notes (`taken`) leave free. The lengths: 1 + 2 + 3 + 4 for each whole 10
@@ -357,7 +359,7 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 
   **Estimated scope:** M
 
-- [ ] **Task 8: `worldTune.ts`, `melodyGenerator.ts` — the notes**
+- [x] **Task 8: `worldTune.ts`, `melodyGenerator.ts` — the notes**
 
   **Description:** Spec §1.6 (A7, A9, A10). `tunePlaces(notes, pitchRepeat, rand)` gives each note, in start order,
   its place in `commonNotes()`, 0 to 7. A note belongs to the bar it starts in. Bar 1: a weighted draw on
@@ -388,7 +390,7 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 
   **Estimated scope:** S
 
-- [ ] **Task 9: `worldTune.ts` — a world's tune, and the 121 worlds**
+- [x] **Task 9: `worldTune.ts` — a world's tune, and the 121 worlds**
 
   **Description:** Spec §1.2 (1), §4. `worldTune(worldKey)` makes the three streams (`:tune:shares`, `:tune:rhythm`,
   `:tune:notes`), draws Pitch Repeat as the notes stream's first draw (`TUNE_PITCH_REPEAT_MIN` to `MAX`, added
@@ -418,7 +420,7 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 
   **Estimated scope:** S
 
-- [ ] **Task 10: `worldTune.ts` — the tune on a chord, in a singer's register**
+- [x] **Task 10: `worldTune.ts` — the tune on a chord, in a singer's register**
 
   **Description:** Spec §1.7, §1.8 (A11, A12). `singersTune(tune, palette, singer)` returns one array of ordinary
   `MelodyEvent`s a bar. Each note is an event in the bar it starts in: `startStep` 1 to 16, `sixteenths` its whole
@@ -453,7 +455,7 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 
   **Estimated scope:** M
 
-- [ ] **Task 11: `worldTune.ts` — the slow singer**
+- [x] **Task 11: `worldTune.ts` — the slow singer**
 
   **Description:** Spec §1.8 (A13). With the singer's floor *f*, over the tune's notes in order: a note at least *f*
   sixteenths long is kept; any other is tied into the kept note before it (it is left out, and that note sounds on to
@@ -481,10 +483,18 @@ without hunting for a world that draws it. Every decision takes a fixed number o
   **Estimated scope:** S
 
 ### Checkpoint B: the tune
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
-- [ ] `worldTune.ts` imports no store, no clock, no Tone and no GSAP (spec §3), and no tune note, event or robot
-      carries a note name.
-- [ ] Every mutant named in Tasks 5 to 11 was run and is recorded in its commit.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean. (2026-11-27, after Task 11: types clean; lint 0 errors
+      and the 4 warnings Checkpoint A had, none this branch's; the suite 368 files, 15,004 passed, 0 failed, 2
+      skipped, the two sim report tests. Results has the run.)
+- [x] `worldTune.ts` imports no store, no clock, no Tone and no GSAP (spec §3), and no tune note, event or robot
+      carries a note name. (Read: it imports `alea`, the constants, `harmonySystem.ts` for `commonNotes` and
+      `noteOnChord`, `melodyGenerator.ts` for a bar's sixteen steps and the weights, and the `MelodyEvent` type; what
+      those reach is `randomId.ts`, `articulation.ts` and types. A tune note is `{ start, sixteenths, common }`, an
+      event `{ id, startStep, length, noteIndex, octave, sixteenths }`, and nothing is written to a robot. A letter
+      is read from the chord table in one place, where a tune's slots on a chord are worked out, and what is kept
+      there is slots, under the chord's own names.)
+- [x] Every mutant named in Tasks 5 to 11 was run and is recorded in its commit. (Five are named, in Tasks 5, 6, 8,
+      10 and 11, and they are spec §5.1's five for this file. 186 were run in all. Results has the table.)
 - [ ] Reviewed with Crawford before Phase 3.
 
 ---
@@ -1362,3 +1372,97 @@ run, and the source restored; a killed mutant is one that failed at least one te
   So that mock has to hand on the real `nextChordStart`, `commonNotes` and `noteOnChord` by the first task whose
   engine tests reach them: Task 20 at the latest, where `tuneLeadAt` asks `tunePlaceAt`, which asks
   `nextChordStart`. Task 19 changes the registry, but the engine does not hand it a lead yet.
+
+### Checkpoint B: the tune (2026-11-27)
+
+Phase 2 on `feature/world-melody`, one commit a task, all in a new pure file `src/engine/worldTune.ts` with its
+tests in `worldTune.test.ts` and the sweep in `worldTune.worlds.test.ts`. Every mutant was applied to the source, the
+two test files run, and the source restored; a killed mutant is one that failed at least one test.
+
+| Task | Commit | What it added | New tests | Mutants run, all killed |
+|---|---|---|---|---|
+| 5 | d0c424a4 | `tuneShares`, the types `TuneLeader` and `TuneShares`; `TUNE_BARS` and the eight odds and share constants | 9 | 21, the plan's among them (the second share as points of the whole) |
+| 6 | 64029e0d | `placeLongNotes`, the type `TuneRhythmNote`; the two length constants | 13 | 33, the plan's among them (the split skipped) |
+| 7 | f0381c58 | `placeShortNotes` | 17 | 34 (the plan names none) |
+| 8 | c9befcf4 | `tunePlaces`; `NOTE_INDEX_WEIGHTS` exported from `melodyGenerator.ts` | 15 | 27, the plan's among them (the echo matched by step) |
+| 9 | f4771c74 | `worldTune`, the types `TuneNote` and `WorldTune`; the two Pitch Repeat constants; the sweep file | 7, and 6 in the sweep | 23 (the plan names none) |
+| 10 | a4feb364 | `singersTune`, the type `TuneSinger`; the comment on `MelodyEvent.sixteenths` | 15, and 4 in the sweep | 32, the plan's among them (`inUse` not handed on) |
+| 11 | f7e749c4 | the slow singer's four rules, in `singersTune` | 10, and 4 in the sweep | 16, the plan's among them (rule 4 dropped) |
+
+That is 100 new tests (86 and 14) and 186 mutants.
+
+- **Checks, after Task 11.** `npm run build:types`: clean. `npm run lint`: 0 errors, the 4 warnings Checkpoint A had.
+  The full suite, one run (`npx vitest run`): 368 files, 15,004 tests passed, 0 failed, 2 skipped, 247.3 s. Checkpoint
+  A's run was 366 files, 14,904 tests, 245.6 s.
+- **The two new files' run time.** `worldTune.test.ts` alone: 86 cases in 2.8 s, most of it the long notes' cases.
+  `worldTune.worlds.test.ts` alone: 2.5 s, of which the 14 cases take 0.2 s and the 121 tunes about 0.05 s; the rest
+  is loading the sim's module graph for `SIM_SEED_COORDS`, as `melodyDevelopment.worlds.test.ts` does.
+- **Nothing outside the tests calls the file.** The six exports occur in `worldTune.ts` and its two test files only.
+  `melodyGenerator.test.ts` passes unmodified (151 tests).
+
+**Where the build left the plan.** Each is in its task's commit message, and none changes a tune that two bars can
+be dealt.
+
+- **`tuneShares(rand, total)` takes the grid's length too** (Task 5), as the plan gives the two placing steps. The
+  tie rule and the share-of-what-is-left rule are tested on other grids.
+- **The long notes' draws are even picks among what can keep the count** (Task 6): the splits some order of which can
+  be set down at it, the drawn split's orders that can, the drawn order's ways that do. The plan does not say what
+  happens when the drawn split cannot keep the count and another split of as many lengths can; here the other is
+  drawn. And when no number of lengths can keep the count, it is given up for the count nearest it that any way of
+  the most lengths has, not the nearest the one drawn order has. Both follow "respecting syncopation is more
+  important than variety". On two bars neither changes a tune, by spec §1.4's own count: a long share of up to 23
+  leaves at least 9 sixteenths free, and three notes need at most 9 to shift onto or off a beat, so every split and
+  order can keep every count. The sweep holds every share from 5 to 23 to its count in the most lengths.
+- **`placeLongNotes` tries every split, order and place.** On two bars that is at most 6,600 places a call (a share
+  of 23: five splits, six orders, 220 places each), about 0.3 ms a call over the shares, once a world. It is not
+  written for a long grid.
+- **Shares a step cannot use.** A long share the grid cannot hold places nothing, as one under 5 does. A short share
+  under one places nothing. Neither is dealt by `tuneShares`.
+- **A short note keeps its whole length on a start of the other kind before it is shortened** (Task 7). This is the
+  plan's order (its kind, the others, then shorter), pinned by a case because the other order reads as naturally.
+- **"Which notes aim off the beat" reads its one draw as one pick after another** among the notes left (Task 7).
+  Every choice is as likely as any other, and no list of choices is built.
+- **`tunePlaces` takes its notes in start order** (Task 8); `worldTune` sorts them. Every note that starts after bar 1
+  copies from bar 1, which today is bar 2 alone.
+- **`NOTE_INDEX_WEIGHTS` is exported `readonly`,** with a comment naming both readers. Its values are unchanged.
+- **`worldTune` hands out the tune it keeps, frozen, not a copy** (Task 9). Every caller reads the one object and a
+  write to it throws. The slots a tune has on a chord are kept with that object. `WorldTune` carries `leader` by
+  extending `TuneShares`.
+- **`singersTune` hands `noteOnChord` every note of the tune as the notes in use** (Task 10), not only those the
+  chord holds. `noteOnChord` asks only about the chord's own notes, so the answer is the same; a case pins it.
+- **An event's id is `tune:<start>`,** the same on every chord and for every singer, and its `length` is `'16n'`,
+  which the engine never reads while `sixteenths` is there.
+- **One case spies on `noteOnChord`** to show a tune is worked out on a chord once. A kept value has no other face.
+- **Rule 4 is written as "the longest note is always kept"** (Task 11). Where any note is the floor long the longest
+  is too, so rule 1 keeps it already.
+
+**Pins that name a value,** for Task 18 if Gate A moves a constant:
+
+- `placeShortNotes`' cases that lay a grid out by hand name short lengths of 1 to 4 (`TUNE_LONG_MIN_SIXTEENTHS` less
+  one). One case says so and fails first.
+- `placeLongNotes`' two one-bar cases name a note of 16 (`TUNE_NOTE_MAX_SIXTEENTHS`), and the case on six grids names
+  a grid of 28 as where the longest note binds.
+- `tuneShares`' three tie cases find their grids from the constants (today 20, 20 and 50) and say so if none ties.
+- The cases that say "bar 1" and "bar 2", and one `expect(GRID).toBe(32)`, are written for `TUNE_BARS` of 2.
+- `singersTune`'s cases name notes by letter through `commonNotes()` and write four chords of the table out. A change
+  to the chord table moves them (A26).
+- The sweeps' preconditions are counts over the 121 worlds.
+
+**Found by the mutation runs.**
+
+- Task 6: two pieces of code could not be killed and were taken out: a clamp on a pick's index (a draw is under 1)
+  and a check for room behind each note (the notes behind find they have none).
+- Task 10: "the slots kept by the chord's first note" lived. It would hand `C G F D A` the slots of `C G E D B`, and
+  the tests only checked that a slot was 0 to 7. A case now reads one tune on those two chords, and the sweep checks
+  every slot's note against its own table of semitones. The mutant fails two cases.
+- Task 11: a check for "does any note reach the floor" changed nothing and was taken out (rule 4, above).
+- Task 6, not a mutant: five cases each ran the same sweep and the file took 6.4 s. The sweep now runs once.
+
+**For later phases.**
+
+- Task 16's run can read a bend from `singersTune(tune, palette, { floor: 1, octaveRange })`: the events are in the
+  tune's order, so `palette[noteIndex]` against `commonNotes()[common]` is the bend and `octave` its crossing.
+- Task 19: no test mocks `melodyGenerator` or `worldTune`, and `AudioEngine.test.ts` is still the only file that
+  mocks `harmonySystem` (Checkpoint A's note; checked again 2026-11-27). `worldTune.ts` reads `commonNotes` and
+  `noteOnChord` only when a singer's tune is built, so that mock needs them from the first engine case that hands
+  the registry a lead.
