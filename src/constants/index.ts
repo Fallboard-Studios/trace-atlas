@@ -305,6 +305,10 @@ export const TUNE_REST_LEAD_SHARE_MIN = 0.4;
 export const TUNE_REST_LEAD_SHARE_MAX = 0.6;
 export const TUNE_SECOND_SHARE_MIN = 0.15;
 export const TUNE_SECOND_SHARE_MAX = 0.25;
+/** A tune's note lengths in sixteenths (§1.4, A3; first cuts). A long note is LONG_MIN (longer than a quarter) to
+ *  NOTE_MAX (a bar) long. */
+export const TUNE_LONG_MIN_SIXTEENTHS = 5;
+export const TUNE_NOTE_MAX_SIXTEENTHS = 16;
 
 /**
  * Whether background-depth buildings host work sites (jobHosts.ts's isWorkSiteEligible). True

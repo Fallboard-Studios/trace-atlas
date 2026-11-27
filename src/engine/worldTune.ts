@@ -4,17 +4,27 @@
 // A world's tune is made in steps, each a pure function of its numbers and a `rand` handed in, so a test can hand a
 // step any draw without hunting for a world that makes it. Every decision takes a fixed number of draws, used or not.
 import {
+  BEATS_PER_MEASURE,
   TUNE_BARS,
   TUNE_LEAD_ODDS_LONG,
   TUNE_LEAD_ODDS_SHORT,
   TUNE_LEAD_SHARE_MAX,
   TUNE_LEAD_SHARE_MIN,
+  TUNE_LONG_MIN_SIXTEENTHS,
+  TUNE_NOTE_MAX_SIXTEENTHS,
   TUNE_REST_LEAD_SHARE_MAX,
   TUNE_REST_LEAD_SHARE_MIN,
   TUNE_SECOND_SHARE_MAX,
   TUNE_SECOND_SHARE_MIN,
 } from '../constants';
 import { DEFAULT_SUBDIVISIONS } from './melodyGenerator';
+
+/** The tune's grid in sixteenths: its bars, DEFAULT_SUBDIVISIONS each. Each rhythm step takes a grid's length as an
+ *  argument, this one by default, so a rule written for a tune of another length can be read on one. */
+const TUNE_SIXTEENTHS = DEFAULT_SUBDIVISIONS * TUNE_BARS;
+
+/** The item of `list` an even draw picks; `draw` is under 1, as a rand's is. */
+const pick = <T>(list: readonly T[], draw: number): T => list[Math.floor(draw * list.length)];
 
 // ========================================
 // THE SHARES (§1.3)
@@ -49,7 +59,7 @@ const evenDraw = (draw: number, min: number, max: number) => min + draw * (max -
  * they sum to it (A2): each is rounded down and the sixteenths still to hand out go to the largest remainders, an
  * exact tie to the earlier of long, short, rest. Pure.
  */
-export function tuneShares(rand: () => number, total = DEFAULT_SUBDIVISIONS * TUNE_BARS): TuneShares {
+export function tuneShares(rand: () => number, total = TUNE_SIXTEENTHS): TuneShares {
   const leadRoll = rand();
   const leadDraw = rand();
   const secondDraw = rand();
@@ -76,4 +86,118 @@ export function tuneShares(rand: () => number, total = DEFAULT_SUBDIVISIONS * TU
   const leftOver = total - shares.long - shares.short - shares.rest;
   for (const kind of [...SHARE_ORDER].sort((a, b) => remainder(b) - remainder(a)).slice(0, leftOver)) shares[kind]++;
   return { leader, shares, syncopation };
+}
+
+// ========================================
+// THE RHYTHM'S BUILDING BLOCKS (§1.4, §1.5)
+// ========================================
+
+/** A note of a tune's rhythm, before it has a pitch (§1.4, §1.5). */
+export interface TuneRhythmNote {
+  /** The sixteenth it starts on, counted from the tune's first as 0. */
+  start: number;
+  /** Its length in sixteenths. */
+  sixteenths: number;
+}
+
+/** Sixteenths from one of a bar's beats to the next. */
+const BEAT_SIXTEENTHS = DEFAULT_SUBDIVISIONS / BEATS_PER_MEASURE;
+
+/** Whether a note that starts on sixteenth `start` starts between a bar's beats (§1.3): it is on a beat when its
+ *  sixteenth, counted from the bar's first as 0, divides by a beat's length. */
+const startsOffBeat = (start: number) => start % BEAT_SIXTEENTHS !== 0;
+
+/** How many different whole lengths from `min` to `max` a share holds (§1.4): the most for which the shortest of them,
+ *  min + (min + 1) + ..., reach no further than `share`. */
+function mostLengths(share: number, min: number, max: number): number {
+  let count = 0;
+  let sum = 0;
+  for (let length = min; length <= max && sum + length <= share; length++) {
+    sum += length;
+    count++;
+  }
+  return count;
+}
+
+/** Every way to split `share` into `count` different whole lengths from `min` to `max`, each written shortest first. */
+function splitsOf(share: number, count: number, min: number, max: number): number[][] {
+  if (count === 0) return share === 0 ? [[]] : [];
+  const splits: number[][] = [];
+  for (let first = min; first <= Math.min(max, share); first++) {
+    for (const rest of splitsOf(share - first, count - 1, first + 1, max)) splits.push([first, ...rest]);
+  }
+  return splits;
+}
+
+/** Every order of `items`. */
+function ordersOf<T>(items: readonly T[]): T[][] {
+  if (items.length <= 1) return [[...items]];
+  return items.flatMap((item, i) => ordersOf(items.filter((_, j) => j !== i)).map((rest) => [item, ...rest]));
+}
+
+/** Every way to set `lengths` down in that order from sixteenth `from` on, inside a grid of `total` sixteenths and
+ *  without overlap: each way is the notes' starts. */
+function startsFor(lengths: readonly number[], total: number, from = 0): number[][] {
+  if (lengths.length === 0) return [[]];
+  const [first, ...rest] = lengths;
+  const ways: number[][] = [];
+  for (let start = from; start + first <= total; start++) {
+    for (const later of startsFor(rest, total, start + first)) ways.push([start, ...later]);
+  }
+  return ways;
+}
+
+// ========================================
+// THE LONG NOTES (§1.4)
+// ========================================
+
+/**
+ * A tune's long notes (§1.4), from three draws: the split, the order and the places. The share is split into as many
+ * different lengths as it holds (A4), each TUNE_LONG_MIN_SIXTEENTHS to TUNE_NOTE_MAX_SIXTEENTHS, set down in an order,
+ * inside the grid and without overlap, with `round(syncopation × how many)` of them starting off the beat (A5). Each
+ * draw is an even pick among what can keep that count: the splits some order of which can be set down at it, the
+ * drawn split's orders that can, the drawn order's ways that do. "Respecting syncopation is more important than
+ * variety": where no split into that many lengths can keep its count, one length fewer is tried, down to one. Only
+ * where no number of lengths can is the count given up, for the most lengths at the count nearest it that any way
+ * has. A note may cross a bar line; none runs past the grid's end (A3). A share under the shortest long note, or one
+ * the grid cannot hold, places nothing. The notes come back in start order. Three draws are taken whatever is used.
+ * Pure.
+ */
+export function placeLongNotes(share: number, syncopation: number, rand: () => number, total = TUNE_SIXTEENTHS): TuneRhythmNote[] {
+  const splitDraw = rand();
+  const orderDraw = rand();
+  const placeDraw = rand();
+  const most = mostLengths(share, TUNE_LONG_MIN_SIXTEENTHS, TUNE_NOTE_MAX_SIXTEENTHS);
+
+  /** The share as `count` lengths, drawn among the ways whose off-beat starts are `away` from the count wanted, or
+   *  null when there is no such way. */
+  const drawn = (count: number, away: number): TuneRhythmNote[] | null => {
+    const wanted = Math.round(syncopation * count);
+    // Each split that can, as its orders that can, each order with its ways.
+    const splits = splitsOf(share, count, TUNE_LONG_MIN_SIXTEENTHS, TUNE_NOTE_MAX_SIXTEENTHS)
+      .map((lengths) =>
+        ordersOf(lengths)
+          .map((order) => ({
+            order,
+            ways: startsFor(order, total).filter((starts) => Math.abs(starts.filter(startsOffBeat).length - wanted) === away),
+          }))
+          .filter(({ ways }) => ways.length > 0),
+      )
+      .filter((orders) => orders.length > 0);
+    if (splits.length === 0) return null;
+    const { order, ways } = pick(pick(splits, splitDraw), orderDraw);
+    return pick(ways, placeDraw).map((start, i) => ({ start, sixteenths: order[i] }));
+  };
+
+  // The count kept, in as many lengths as can keep it.
+  for (let count = most; count >= 1; count--) {
+    const notes = drawn(count, 0);
+    if (notes) return notes;
+  }
+  // The count given up: the most lengths, as near the count as any way comes.
+  for (let away = 1; away <= most; away++) {
+    const notes = drawn(most, away);
+    if (notes) return notes;
+  }
+  return [];
 }

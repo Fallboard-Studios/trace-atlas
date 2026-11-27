@@ -1,16 +1,18 @@
 // ========================================
 // IMPORTS
 // ========================================
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
 import alea from 'alea';
-import { tuneShares } from './worldTune';
-import type { TuneLeader } from './worldTune';
+import { placeLongNotes, tuneShares } from './worldTune';
+import type { TuneLeader, TuneRhythmNote } from './worldTune';
 import {
   TUNE_BARS,
   TUNE_LEAD_ODDS_LONG,
   TUNE_LEAD_ODDS_SHORT,
   TUNE_LEAD_SHARE_MAX,
   TUNE_LEAD_SHARE_MIN,
+  TUNE_LONG_MIN_SIXTEENTHS,
+  TUNE_NOTE_MAX_SIXTEENTHS,
   TUNE_REST_LEAD_SHARE_MAX,
   TUNE_REST_LEAD_SHARE_MIN,
   TUNE_SECOND_SHARE_MAX,
@@ -85,6 +87,118 @@ function unrounded(leader: TuneLeader, leadDraw: number, secondDraw: number, tot
 
 /** How far a share is past the whole sixteenth below it. */
 const past = (x: number) => x - Math.floor(x);
+
+// ----------------------------------------
+// The long notes (spec §1.4)
+// ----------------------------------------
+
+/** One bar in sixteenths. */
+const BAR = 16;
+
+/** The longest long share the two bars can be dealt: the leader's most, rounded up. Today 23. */
+const LONGEST_SHARE = Math.ceil(TUNE_LEAD_SHARE_MAX * GRID);
+
+/** A bar's four beats fall on every fourth sixteenth: whether a note that starts on `start` starts between them. */
+const offBeat = (start: number) => start % 4 !== 0;
+
+/** How many of `notes` start off the beat. */
+const offBeatIn = (notes: readonly TuneRhythmNote[]) => notes.filter((n) => offBeat(n.start)).length;
+
+/** Notes written out as start+length, to name a way in a message or tell two apart. */
+const written = (notes: readonly TuneRhythmNote[]) => notes.map((n) => `${n.start}+${n.sixteenths}`).join(' ');
+
+/** `count` draws spread evenly over 0 to 1: an even pick among n ways gives each way count / n of them. */
+const spread = (count: number) => Array.from({ length: count }, (_, i) => (i + 0.5) / count);
+
+/** A few fixed sets of three draws, the corners among them. */
+const TRIPLES: readonly (readonly [number, number, number])[] = [
+  [0, 0, 0],
+  [0.1, 0.5, 0.9],
+  [0.5, 0.5, 0.5],
+  [0.9, 0.1, 0.3],
+  [1 - NEAR, 1 - NEAR, 1 - NEAR],
+];
+
+/** Every set of different lengths a long note can have, shortest first, with its sum. */
+const LONG_SETS: { lengths: number[]; sum: number }[] = (() => {
+  const each = Array.from({ length: TUNE_NOTE_MAX_SIXTEENTHS - TUNE_LONG_MIN_SIXTEENTHS + 1 }, (_, i) => TUNE_LONG_MIN_SIXTEENTHS + i);
+  return Array.from({ length: 2 ** each.length }, (_, mask) => {
+    const lengths = each.filter((_, i) => Math.floor(mask / 2 ** i) % 2 === 1);
+    return { lengths, sum: lengths.reduce((a, b) => a + b, 0) };
+  });
+})();
+
+/** Every way to split `share` into `count` different long lengths, found by trying every set of them. */
+const longSplits = (share: number, count: number) =>
+  LONG_SETS.filter((set) => set.sum === share && set.lengths.length === count).map((set) => set.lengths);
+
+/** The most different lengths `share` splits into (spec §1.4), 0 when it splits into none. */
+const mostLengths = (share: number) => Math.max(0, ...LONG_SETS.filter((set) => set.sum === share).map((set) => set.lengths.length));
+
+/** Every order of `items`. */
+function everyOrder<T>(items: readonly T[]): T[][] {
+  if (items.length <= 1) return [[...items]];
+  return items.flatMap((item, i) => everyOrder([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [item, ...rest]));
+}
+
+/** Every way to set `lengths` down in that order on a grid of `total` sixteenths without overlap, as notes: the free
+ *  sixteenths handed out as a gap before each note in every way there is, what is left falling after the last. */
+function waysToSet(lengths: readonly number[], total: number): TuneRhythmNote[][] {
+  const free = total - lengths.reduce((a, b) => a + b, 0);
+  const ways: TuneRhythmNote[][] = [];
+  for (let code = 0; free >= 0 && code < (free + 1) ** lengths.length; code++) {
+    const gaps = lengths.map((_, i) => Math.floor(code / (free + 1) ** i) % (free + 1));
+    if (gaps.reduce((a, b) => a + b, 0) > free) continue;
+    let at = 0;
+    ways.push(
+      lengths.map((sixteenths, i) => {
+        const start = at + gaps[i];
+        at = start + sixteenths;
+        return { start, sixteenths };
+      }),
+    );
+  }
+  return ways;
+}
+
+/** What spec §1.4 allows for a share, a syncopation and a grid, by trying every split, order and place: the most
+ *  lengths that can keep round(syncopation x lengths) starts off the beat, down to one; and where no number of
+ *  lengths can keep its count, the most lengths at the count nearest it. */
+function allowedLong(share: number, syncopation: number, total: number): { ways: Set<string>; lengths: number; kept: boolean } {
+  const everyWay = (count: number) =>
+    longSplits(share, count).flatMap((split) => everyOrder(split).flatMap((order) => waysToSet(order, total)));
+  const most = mostLengths(share);
+  for (let count = most; count >= 1; count--) {
+    const keeping = everyWay(count).filter((notes) => offBeatIn(notes) === Math.round(syncopation * count));
+    if (keeping.length > 0) return { ways: new Set(keeping.map(written)), lengths: count, kept: true };
+  }
+  const ways = everyWay(most);
+  const away = (notes: TuneRhythmNote[]) => Math.abs(offBeatIn(notes) - Math.round(syncopation * most));
+  const nearest = Math.min(...ways.map(away));
+  return { ways: new Set(ways.filter((notes) => away(notes) === nearest).map(written)), lengths: most, kept: false };
+}
+
+/** One result of a sweep: what was asked for, and the notes that came back. */
+interface Swept {
+  share: number;
+  syncopation: number;
+  notes: TuneRhythmNote[];
+}
+
+/** The syncopations a sweep reads: both ends, and six between them that round to every count one, two and three
+ *  notes can have. */
+const SWEEP_SYNCOPATIONS = [0, 0.2, 0.3, 0.45, 0.55, 0.7, 0.8, 1];
+
+/** What `check` finds wrong in a sweep's results, the first few, each naming its share and syncopation. `check` says
+ *  what is wrong with one result, or null. A sweep that read nothing would pass every check, so it is a miss. */
+function missesIn(sweep: readonly Swept[], check: (result: Swept) => string | null): string[] {
+  const misses: string[] = [];
+  for (const result of sweep) {
+    const miss = check(result);
+    if (miss) misses.push(`a share of ${result.share} at ${result.syncopation}: ${written(result.notes)}: ${miss}`);
+  }
+  return sweep.length > 0 ? misses.slice(0, 5) : ['the sweep read nothing'];
+}
 
 // ========================================
 // TESTS
@@ -239,5 +353,195 @@ describe('tuneShares (roadmap 95, spec §1.3)', () => {
       tuneShares(draws.rand);
       expect(draws.taken(), leader).toBe(4);
     }
+  });
+});
+
+describe('placeLongNotes (roadmap 95, spec §1.4)', () => {
+  // Every share the two bars can be dealt, at each of the sweep's syncopations, a dozen draws each: run once, and
+  // read by the cases that hold every result to a rule.
+  let sweep: Swept[] = [];
+  beforeAll(() => {
+    const rand = alea('tune-long-sweep');
+    sweep = [];
+    for (let share = TUNE_LONG_MIN_SIXTEENTHS; share <= LONGEST_SHARE; share++) {
+      for (const syncopation of SWEEP_SYNCOPATIONS) {
+        for (let n = 0; n < 12; n++) sweep.push({ share, syncopation, notes: placeLongNotes(share, syncopation, rand) });
+      }
+    }
+  });
+
+  it('splits each share into the most different lengths it allows, and they sum to it', () => {
+    // Today: one length for a share of 5 to 10, two for 11 to 17, three for 18 to 23.
+    expect(missesIn(sweep, ({ notes, share }) => {
+      const lengths = notes.map((n) => n.sixteenths);
+      if (new Set(lengths).size !== lengths.length) return 'two notes of one length';
+      if (lengths.some((l) => l < TUNE_LONG_MIN_SIXTEENTHS || l > TUNE_NOTE_MAX_SIXTEENTHS)) return 'a length no long note has';
+      if (lengths.reduce((a, b) => a + b, 0) !== share) return 'the lengths do not sum to the share';
+      return lengths.length === mostLengths(share) ? null : `${lengths.length} lengths, and the share allows ${mostLengths(share)}`;
+    })).toEqual([]);
+    // Precondition: the shares the two bars can be dealt allow one, two and three lengths.
+    expect([...new Set(sweep.map(({ notes }) => notes.length))].sort()).toEqual([1, 2, 3]);
+  });
+
+  it('sets them down in start order on whole sixteenths, inside the two bars and without overlap', () => {
+    expect(missesIn(sweep, ({ notes }) => {
+      for (let i = 0; i < notes.length; i++) {
+        const end = notes[i].start + notes[i].sixteenths;
+        if (!Number.isInteger(notes[i].start) || notes[i].start < 0) return 'a start off the grid';
+        if (end > (i + 1 < notes.length ? notes[i + 1].start : GRID)) return i + 1 < notes.length ? 'two notes overlap' : 'a note runs past bar 2';
+      }
+      return null;
+    })).toEqual([]);
+  });
+
+  it('lets a note cross the middle bar line', () => {
+    const crossing = sweep.flatMap(({ notes }) => notes).filter((n) => n.start < BAR && n.start + n.sixteenths > BAR);
+    expect(crossing.length).toBeGreaterThan(50);
+  });
+
+  it('places nothing for a share under the shortest long note, or one the grid cannot hold', () => {
+    for (const share of [-3, 0, 1, TUNE_LONG_MIN_SIXTEENTHS - 1]) {
+      for (const draws of TRIPLES) expect(placeLongNotes(share, 0.5, scripted(...draws).rand), `a share of ${share}`).toEqual([]);
+    }
+    for (const draws of TRIPLES) {
+      expect(placeLongNotes(GRID + 1, 0.5, scripted(...draws).rand)).toEqual([]);
+      expect(placeLongNotes(BAR + 1, 0.5, scripted(...draws).rand, BAR)).toEqual([]);
+    }
+  });
+
+  it('at syncopation 0 every start is on a beat, and at 1 none is', () => {
+    const at = (syncopation: number) => sweep.filter((result) => result.syncopation === syncopation);
+    expect(missesIn(at(0), ({ notes }) => (offBeatIn(notes) === 0 ? null : 'a start off the beat'))).toEqual([]);
+    expect(missesIn(at(1), ({ notes }) => (offBeatIn(notes) === notes.length ? null : 'a start on the beat'))).toEqual([]);
+  });
+
+  it('in between, round(syncopation x k) of its k starts are off the beat', () => {
+    expect(missesIn(sweep, ({ notes, syncopation }) => {
+      const want = Math.round(syncopation * notes.length);
+      return offBeatIn(notes) === want ? null : `${offBeatIn(notes)} starts off the beat, not ${want}`;
+    })).toEqual([]);
+    // Precondition: the sweep's syncopations ask for every count from none to all three.
+    expect([...new Set(sweep.map(({ notes }) => offBeatIn(notes)))].sort()).toEqual([0, 1, 2, 3]);
+  });
+
+  it('draws the split evenly among the ways to split the share into that many lengths', () => {
+    let severalWays = 0;
+    for (let share = TUNE_LONG_MIN_SIXTEENTHS; share <= LONGEST_SHARE; share++) {
+      const ways = longSplits(share, mostLengths(share)).map((lengths) => lengths.join('+'));
+      if (ways.length > 1) severalWays++;
+      const seen = new Map<string, number>();
+      for (const first of spread(ways.length * 10)) {
+        const split = placeLongNotes(share, 0.3, scripted(first, 0.4, 0.6).rand).map((n) => n.sixteenths).sort((a, b) => a - b).join('+');
+        seen.set(split, (seen.get(split) ?? 0) + 1);
+      }
+      expect([...seen.keys()].sort(), `a share of ${share}`).toEqual([...ways].sort());
+      expect([...seen.values()], `a share of ${share}`).toEqual(ways.map(() => 10));
+    }
+    // Precondition: several shares split more than one way.
+    expect(severalWays).toBeGreaterThan(4);
+  });
+
+  it('draws the order evenly among the orders of the lengths', () => {
+    let threeLengths = 0;
+    for (let share = TUNE_LONG_MIN_SIXTEENTHS; share <= LONGEST_SHARE; share++) {
+      const seen = new Map<string, number>();
+      let lengths: number[] = [];
+      const orders = everyOrder(Array.from({ length: mostLengths(share) })).length;
+      for (const second of spread(orders * 10)) {
+        lengths = placeLongNotes(share, 0.7, scripted(0.5, second, 0.5).rand).map((n) => n.sixteenths);
+        seen.set(lengths.join(' '), (seen.get(lengths.join(' ')) ?? 0) + 1);
+      }
+      // Every order of the one split, each as often as any other.
+      expect([...seen.keys()].sort(), `a share of ${share}`).toEqual(everyOrder(lengths).map((order) => order.join(' ')).sort());
+      expect([...seen.values()], `a share of ${share}`).toEqual(Array.from({ length: orders }, () => 10));
+      if (lengths.length === 3) threeLengths++;
+    }
+    expect(threeLengths).toBeGreaterThan(0);
+  });
+
+  it('draws the places evenly among every way to set the lengths down in that order at the count', () => {
+    // The first share of one length, of two and of three (today 5, 11 and 18).
+    const shares = [1, 2, 3].map((count) => Array.from({ length: GRID }, (_, i) => i + 1).find((share) => mostLengths(share) === count));
+    expect(shares.every((share) => share !== undefined)).toBe(true);
+    for (const share of shares as number[]) {
+      const syncopation = 0.55;
+      const order = placeLongNotes(share, syncopation, scripted(0.5, 0.5, 0).rand).map((n) => n.sixteenths);
+      const ways = waysToSet(order, GRID).filter((notes) => offBeatIn(notes) === Math.round(syncopation * order.length)).map(written);
+      // As many draws as there are ways, spread evenly: each way comes up once.
+      const seen = spread(ways.length).map((third) => written(placeLongNotes(share, syncopation, scripted(0.5, 0.5, third).rand)));
+      expect([...seen].sort(), `a share of ${share}`).toEqual([...ways].sort());
+      // Precondition: there are many ways, so an even pick is not a pick of one.
+      expect(ways.length, `a share of ${share}`).toBeGreaterThan(5);
+    }
+  });
+
+  it('takes three draws whatever is used', () => {
+    const cases: [share: number, syncopation: number, total: number][] = [
+      [LONGEST_SHARE, 0.5, GRID],
+      [TUNE_LONG_MIN_SIXTEENTHS, 0, GRID],
+      [TUNE_LONG_MIN_SIXTEENTHS - 1, 0.5, GRID],
+      [GRID + 1, 0.5, GRID],
+      [BAR, 0, BAR],
+      [BAR, 1, BAR],
+    ];
+    for (const [share, syncopation, total] of cases) {
+      const draws = scripted(0.3, 0.6, 0.9);
+      placeLongNotes(share, syncopation, draws.rand, total);
+      expect(draws.taken(), `a share of ${share} at ${syncopation} on ${total}`).toBe(3);
+    }
+  });
+
+  it('on one bar, a share of the whole bar at syncopation 0 is one note on the beat', () => {
+    // Two different lengths that fill a bar leave the second off the beat whatever they are, so the split falls back
+    // to one length fewer: respecting the syncopation comes before variety.
+    for (const draws of TRIPLES) {
+      expect(placeLongNotes(BAR, 0, scripted(...draws).rand, BAR)).toEqual([{ start: 0, sixteenths: BAR }]);
+    }
+  });
+
+  it('on one bar, a share of the whole bar at syncopation 1 gives the count up: two lengths, the first on the beat', () => {
+    // Nothing that fills the bar can start off the beat, in two lengths or in one, so the most lengths stay.
+    for (const draws of TRIPLES) {
+      const notes = placeLongNotes(BAR, 1, scripted(...draws).rand, BAR);
+      expect(notes.map((n) => n.start)).toEqual([0, notes[0].sixteenths]);
+      expect(notes[0].sixteenths + notes[1].sixteenths).toBe(BAR);
+      expect(notes[0].sixteenths).not.toBe(notes[1].sixteenths);
+    }
+  });
+
+  it('keeps the count before the variety on every grid, and gives it up only for the nearest count any way has', () => {
+    // Every share on six grids, each result checked against everything spec §1.4 allows there, found by trying every
+    // split, order and place. On a grid of 28 a share of 28 at syncopation 0 is where the longest note binds: its
+    // two lengths are 12 and 16, the only two no longer than a bar that both start on a beat.
+    const misses: string[] = [];
+    let fewerLengths = 0;
+    let givenUp = 0;
+    let countsApart = 0;
+    for (const total of [12, BAR, 20, 24, 28, GRID]) {
+      for (let share = TUNE_LONG_MIN_SIXTEENTHS; share <= total; share++) {
+        for (const syncopation of [0, 0.3, 0.7, 1]) {
+          const allowed = allowedLong(share, syncopation, total);
+          if (allowed.kept && allowed.lengths < mostLengths(share)) fewerLengths++;
+          if (!allowed.kept) {
+            givenUp++;
+            // A case where the ways of the most lengths differ in how near the count they come.
+            const all = longSplits(share, allowed.lengths).flatMap((split) => everyOrder(split).flatMap((order) => waysToSet(order, total)));
+            if (new Set(all.map(offBeatIn)).size > 1) countsApart++;
+          }
+          for (const draws of TRIPLES) {
+            const notes = placeLongNotes(share, syncopation, scripted(...draws).rand, total);
+            if (!allowed.ways.has(written(notes))) {
+              misses.push(`a share of ${share} at ${syncopation} on ${total}, draws ${draws.join(', ')}: ${written(notes)}`);
+            }
+          }
+        }
+      }
+    }
+    expect(misses.slice(0, 5)).toEqual([]);
+    // Preconditions: some cases fall back to fewer lengths, some give the count up, and in some of those the nearest
+    // count is not the only count there is.
+    expect(fewerLengths).toBeGreaterThan(0);
+    expect(givenUp).toBeGreaterThan(0);
+    expect(countsApart).toBeGreaterThan(0);
   });
 });
