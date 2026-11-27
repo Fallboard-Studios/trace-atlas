@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { paletteForMeasure, stepInPalette } from './harmonySystem';
+import { commonNotes, paletteForMeasure, stepInPalette } from './harmonySystem';
 
 // The palette is a pure function of the measure (docs/specs/ONE_MUSIC_CLOCK.md §4.3): no repeat, no stored palette,
 // so nothing here mocks the clock.
@@ -135,5 +135,65 @@ describe('stepInPalette', () => {
         }
       }
     }
+  });
+});
+
+// The notes the chords use most (docs/specs/WORLD_MELODY.md §1.6): a world's tune keeps each of its notes as a place
+// in this list. A note is a pitch class, so a sharp and its flat are one, under the spelling the table gives first.
+describe('commonNotes', () => {
+  const TODAY = ['D', 'C', 'G', 'F', 'A', 'B', 'Bb', 'Ab'];
+
+  it('gives the eight notes the most chords hold, commonest first: D, C, G, F, A, B, Bb, Ab', () => {
+    // Held by 10, 9, 8, 6, 5, 5, 4 and 3 of the twelve chords. A comes before B on slots (8 against 7). Ab, counted
+    // with the last chord's G#, comes before Eb and E, three chords each, on slots (7 against 6 and 6).
+    expect(commonNotes()).toEqual(TODAY);
+  });
+
+  it('ranks the table paletteForMeasure plays', () => {
+    const played: string[][] = [];
+    for (let measure = 0; measure < 24; measure += 2) played.push(paletteForMeasure(measure));
+    expect(commonNotes(played)).toEqual(commonNotes());
+  });
+
+  it('ranks by chords before slots, and by slots between notes that as many chords hold', () => {
+    // E is in two chords, a slot in each. G, B and A are in one chord, with seven, four and three slots.
+    const table = [
+      ['E', 'G', 'G', 'G', 'G', 'G', 'G', 'G'],
+      ['E', 'A', 'A', 'A', 'B', 'B', 'B', 'B'],
+    ];
+    expect(commonNotes(table)).toEqual(['E', 'G', 'B', 'A']);
+  });
+
+  it('ranks notes equal on chords and slots from C upward, whichever the table names first', () => {
+    const fromBDown = [['B', 'A', 'F#', 'Eb', 'D', 'C#', 'C', 'Bb']];
+    expect(commonNotes(fromBDown)).toEqual(['C', 'C#', 'D', 'Eb', 'F#', 'A', 'Bb', 'B']);
+  });
+
+  it('counts a sharp and its flat as one note, under the spelling the table gives first', () => {
+    // G# and Ab are one note in two chords; C and D are in one each. Counted apart, G# and Ab would rank last.
+    const sharpFirst = [
+      ['G#', 'C', 'C', 'C', 'C', 'C', 'C', 'C'],
+      ['Ab', 'D', 'D', 'D', 'D', 'D', 'D', 'D'],
+    ];
+    expect(commonNotes(sharpFirst)).toEqual(['G#', 'C', 'D']);
+    expect(commonNotes([sharpFirst[1], sharpFirst[0]])).toEqual(['Ab', 'C', 'D']);
+  });
+
+  it('gives eight of a table with more notes, every note of one with fewer, and none of an empty table', () => {
+    // Seven notes are in both chords, Bb and Eb in one each: Eb, the lower from C, is the eighth and Bb is left out.
+    const nineNotes = [
+      ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'Bb'],
+      ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'Eb'],
+    ];
+    expect(commonNotes(nineNotes)).toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B', 'Eb']);
+    expect(commonNotes([['G', 'G', 'D', 'D', 'G', 'G', 'D', 'D']])).toEqual(['D', 'G']);
+    expect(commonNotes([])).toEqual([]);
+  });
+
+  it('returns a copy: changing the result leaves the next call unchanged', () => {
+    const first = commonNotes();
+    first[0] = 'Z';
+    first.pop();
+    expect(commonNotes()).toEqual(TODAY);
   });
 });

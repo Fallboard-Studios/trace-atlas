@@ -92,3 +92,45 @@ export function stepInPalette(
   const back = step(-pitchStep);
   return inside(back) ? back : own;
 }
+
+/** How many notes commonNotes gives: as many as a palette has slots, so a place in the list is a note index (0..7). */
+const COMMON_NOTE_COUNT = 8;
+
+/** The notes of `palettes`, commonest first and no more than COMMON_NOTE_COUNT of them (commonNotes' rule). */
+function rankNotes(palettes: readonly (readonly string[])[]): string[] {
+  const notes = new Map<number, { pc: number; name: string; chords: number; slots: number }>();
+  for (const palette of palettes) {
+    const held = new Set<number>();
+    for (const name of palette) {
+      const pc = pitchClass(name);
+      let note = notes.get(pc);
+      if (!note) {
+        note = { pc, name, chords: 0, slots: 0 };
+        notes.set(pc, note);
+      }
+      note.slots++;
+      if (!held.has(pc)) note.chords++;
+      held.add(pc);
+    }
+  }
+  return [...notes.values()]
+    .sort((a, b) => b.chords - a.chords || b.slots - a.slots || a.pc - b.pc)
+    .slice(0, COMMON_NOTE_COUNT)
+    .map((note) => note.name);
+}
+
+/** rankNotes of HARMONY_PALETTES, worked out on the first call that asks for it. */
+let tableCommonNotes: readonly string[] | undefined;
+
+/**
+ * The chord table's eight commonest notes, commonest first (docs/specs/WORLD_MELODY.md §1.6): ranked by how many
+ * chords hold each, then by how many slots, then from C upward. A note is a pitch class under the first spelling the
+ * table gives it, so a sharp and its flat count as one. A world's tune keeps each of its notes as a place in this
+ * list, never a letter. The table's own list is worked out once and handed out as a copy; `palettes` is for a table
+ * a test writes. Pure.
+ */
+export function commonNotes(palettes: readonly (readonly string[])[] = HARMONY_PALETTES): string[] {
+  if (palettes !== HARMONY_PALETTES) return rankNotes(palettes);
+  tableCommonNotes ??= rankNotes(HARMONY_PALETTES);
+  return [...tableCommonNotes];
+}
