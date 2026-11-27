@@ -309,6 +309,10 @@ export const TUNE_SECOND_SHARE_MAX = 0.25;
  *  NOTE_MAX (a bar) long. */
 export const TUNE_LONG_MIN_SIXTEENTHS = 5;
 export const TUNE_NOTE_MAX_SIXTEENTHS = 16;
+/** A tune's Pitch Repeat (§1.6; Crawford's draft): the odds a note of bar 2 takes the place of its match in bar 1,
+ *  drawn evenly from MIN to MAX for each world. */
+export const TUNE_PITCH_REPEAT_MIN = 0.2;
+export const TUNE_PITCH_REPEAT_MAX = 1;
 
 /**
  * Whether background-depth buildings host work sites (jobHosts.ts's isWorkSiteEligible). True

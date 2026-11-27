@@ -1,10 +1,10 @@
 // ========================================
 // IMPORTS
 // ========================================
-import { beforeAll, describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect, vi } from 'vitest';
 import alea from 'alea';
-import { placeLongNotes, placeShortNotes, tunePlaces, tuneShares } from './worldTune';
-import type { TuneLeader, TuneRhythmNote } from './worldTune';
+import { placeLongNotes, placeShortNotes, tunePlaces, tuneShares, worldTune } from './worldTune';
+import type { TuneLeader, TuneNote, TuneRhythmNote } from './worldTune';
 import { NOTE_INDEX_WEIGHTS } from './melodyGenerator';
 import {
   TUNE_BARS,
@@ -14,6 +14,8 @@ import {
   TUNE_LEAD_SHARE_MIN,
   TUNE_LONG_MIN_SIXTEENTHS,
   TUNE_NOTE_MAX_SIXTEENTHS,
+  TUNE_PITCH_REPEAT_MAX,
+  TUNE_PITCH_REPEAT_MIN,
   TUNE_REST_LEAD_SHARE_MAX,
   TUNE_REST_LEAD_SHARE_MIN,
   TUNE_SECOND_SHARE_MAX,
@@ -1042,5 +1044,96 @@ describe('tunePlaces (roadmap 95, spec §1.6)', () => {
     // A note that copies still takes its pick: the note after it reads its own.
     const copying = tunePlaces(notes, 0.5, placeDraws([[0.5, drawFor(2)], [0.5, drawFor(3)]], 0.5, later).rand);
     expect(copying).toEqual([2, 3, 2, 6, 2]);
+  });
+});
+
+describe('worldTune (roadmap 95, spec §1.2, §4)', () => {
+  /** World keys as the engine writes them: a locale's coordinates. */
+  const KEYS = Array.from({ length: 40 }, (_, i) => `${i * 7 - 90}:${200 - i * 13}`);
+
+  /** A key's tune from the four steps run on the three streams spec §4 names, as far as this file can say it. */
+  const fromTheSteps = (key: string) => {
+    const dealt = tuneShares(alea(`${key}:tune:shares`));
+    const rhythm = alea(`${key}:tune:rhythm`);
+    const long = placeLongNotes(dealt.shares.long, dealt.syncopation, rhythm);
+    const short = placeShortNotes(dealt.shares.short, dealt.syncopation, long, rhythm);
+    const inOrder = [...long, ...short].sort((a, b) => a.start - b.start);
+    const noteDraws = alea(`${key}:tune:notes`);
+    const pitchRepeat = TUNE_PITCH_REPEAT_MIN + noteDraws() * (TUNE_PITCH_REPEAT_MAX - TUNE_PITCH_REPEAT_MIN);
+    const places = tunePlaces(inOrder, pitchRepeat, noteDraws);
+    return { ...dealt, notes: inOrder.map((note, i) => ({ ...note, common: places[i] })), pitchRepeat };
+  };
+
+  it('gives the same tune for the same key on every call', () => {
+    for (const key of KEYS) {
+      const first = worldTune(key);
+      expect(worldTune(key)).toEqual(first);
+      // One tune a key, kept: the second call hands back the first's.
+      expect(worldTune(key)).toBe(first);
+    }
+  });
+
+  it('gives the same tune whichever keys were asked for before it', async () => {
+    const want = KEYS.map((key) => worldTune(key));
+    vi.resetModules();
+    const fresh = await import('./worldTune');
+    for (const i of [39, 3, 17, 0, 28]) expect(fresh.worldTune(KEYS[i]), KEYS[i]).toEqual(want[i]);
+    vi.resetModules();
+    const backwards = await import('./worldTune');
+    for (let i = KEYS.length - 1; i >= 0; i--) expect(backwards.worldTune(KEYS[i]), KEYS[i]).toEqual(want[i]);
+  });
+
+  it('gives two keys two tunes', () => {
+    const tunes = KEYS.map((key) => JSON.stringify(worldTune(key).notes));
+    expect(new Set(tunes).size).toBe(KEYS.length);
+    // A world a plot away is another tune too.
+    expect(worldTune('21:-188').notes).not.toEqual(worldTune('21:-187').notes);
+  });
+
+  it('is the four steps run on its three streams: the shares, the rhythm and the notes each draw from their own', () => {
+    for (const key of KEYS) expect(worldTune(key), key).toEqual(fromTheSteps(key));
+  });
+
+  it('draws the Pitch Repeat first from the notes stream, whatever the rhythm drew, inside its range', () => {
+    const drawn = KEYS.map((key) => {
+      const { pitchRepeat } = worldTune(key);
+      expect(pitchRepeat, key).toBe(TUNE_PITCH_REPEAT_MIN + alea(`${key}:tune:notes`)() * (TUNE_PITCH_REPEAT_MAX - TUNE_PITCH_REPEAT_MIN));
+      return pitchRepeat;
+    });
+    expect(Math.min(...drawn)).toBeGreaterThanOrEqual(TUNE_PITCH_REPEAT_MIN);
+    expect(Math.max(...drawn)).toBeLessThan(TUNE_PITCH_REPEAT_MAX);
+    // Precondition: the forty keys draw across the range, not one corner of it.
+    const range = TUNE_PITCH_REPEAT_MAX - TUNE_PITCH_REPEAT_MIN;
+    expect(Math.min(...drawn)).toBeLessThan(TUNE_PITCH_REPEAT_MIN + range / 4);
+    expect(Math.max(...drawn)).toBeGreaterThan(TUNE_PITCH_REPEAT_MAX - range / 4);
+  });
+
+  it('carries its notes in start order, each a start, a length and a place, with the leader, the shares and the syncopation it was dealt', () => {
+    for (const key of KEYS) {
+      const tune = worldTune(key);
+      expect(tune.notes.length, key).toBeGreaterThan(0);
+      for (const [i, note] of tune.notes.entries()) {
+        expect(Object.keys(note).sort(), key).toEqual(['common', 'sixteenths', 'start']);
+        if (i > 0) expect(note.start, key).toBeGreaterThan(tune.notes[i - 1].start);
+      }
+      expect({ leader: tune.leader, shares: tune.shares, syncopation: tune.syncopation }, key).toEqual(tuneShares(alea(`${key}:tune:shares`)));
+    }
+  });
+
+  it('hands out a tune nobody can change: a write to it is refused, and the next read is what it was', () => {
+    const key = KEYS[5];
+    const tune = worldTune(key);
+    const kept = JSON.parse(JSON.stringify(tune));
+    expect(() => (tune.notes as TuneNote[]).push({ start: 0, sixteenths: 1, common: 0 })).toThrow();
+    expect(() => {
+      (tune.notes[0] as TuneNote).common = 99;
+    }).toThrow();
+    expect(() => {
+      (tune.shares as { long: number }).long = 99;
+    }).toThrow();
+    expect(() => {
+      (tune as { pitchRepeat: number }).pitchRepeat = 99;
+    }).toThrow();
+    expect(worldTune(key)).toEqual(kept);
   });
 });

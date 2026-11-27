@@ -3,6 +3,8 @@
 // ========================================
 // A world's tune is made in steps, each a pure function of its numbers and a `rand` handed in, so a test can hand a
 // step any draw without hunting for a world that makes it. Every decision takes a fixed number of draws, used or not.
+// worldTune makes the streams from a world's key and runs the steps on them.
+import alea from 'alea';
 import {
   BEATS_PER_MEASURE,
   TUNE_BARS,
@@ -12,6 +14,8 @@ import {
   TUNE_LEAD_SHARE_MIN,
   TUNE_LONG_MIN_SIXTEENTHS,
   TUNE_NOTE_MAX_SIXTEENTHS,
+  TUNE_PITCH_REPEAT_MAX,
+  TUNE_PITCH_REPEAT_MIN,
   TUNE_REST_LEAD_SHARE_MAX,
   TUNE_REST_LEAD_SHARE_MIN,
   TUNE_SECOND_SHARE_MAX,
@@ -332,4 +336,56 @@ export function tunePlaces(notes: readonly TuneRhythmNote[], pitchRepeat: number
     places.push(inBar1 > 0 && roll < pitchRepeat ? places[(i - inBar1) % inBar1] : own);
   }
   return places;
+}
+
+// ========================================
+// A WORLD'S TUNE (§1.2, §4)
+// ========================================
+
+/** One note of a world's tune (§1.3–§1.6). Index data: `common` is a place in the chord table's commonest notes,
+ *  never a letter (the Melody Logic guardrail). */
+export interface TuneNote extends TuneRhythmNote {
+  /** Its place in commonNotes(), 0 (the commonest) to 7. */
+  common: number;
+}
+
+/** A world's tune and the draws it came from (§1.3): its leader, its shares as aimed for and its syncopation, with: */
+export interface WorldTune extends TuneShares {
+  /** Its notes, in start order. */
+  notes: readonly TuneNote[];
+  /** The odds a note of bar 2 took the place of its match in bar 1 (§1.6), TUNE_PITCH_REPEAT_MIN to MAX. */
+  pitchRepeat: number;
+}
+
+/** Each key's tune, made on the first call that asks for it. */
+const tunesByKey = new Map<string, WorldTune>();
+
+/**
+ * A world's tune (§1.2, §1.3–§1.6): a pure function of the world's key (its coordinates, melodyJourney's worldKeyOf)
+ * and the chord table. Each part draws from a stream of its own, so a change to one rule does not reshuffle the
+ * others (§4): the shares and the syncopation from `:tune:shares`; the long notes, then the short notes, from
+ * `:tune:rhythm`; the Pitch Repeat, then each note's place, from `:tune:notes`. One tune is made a key and kept, as a
+ * journey's shares are. It is frozen: every caller reads the same one, and none can change it.
+ */
+export function worldTune(worldKey: string): WorldTune {
+  let tune = tunesByKey.get(worldKey);
+  if (!tune) {
+    const dealt = tuneShares(alea(`${worldKey}:tune:shares`));
+    const rhythm = alea(`${worldKey}:tune:rhythm`);
+    const long = placeLongNotes(dealt.shares.long, dealt.syncopation, rhythm);
+    const short = placeShortNotes(dealt.shares.short, dealt.syncopation, long, rhythm);
+    const inOrder = [...long, ...short].sort((a, b) => a.start - b.start);
+    const noteDraws = alea(`${worldKey}:tune:notes`);
+    const pitchRepeat = evenDraw(noteDraws(), TUNE_PITCH_REPEAT_MIN, TUNE_PITCH_REPEAT_MAX);
+    const places = tunePlaces(inOrder, pitchRepeat, noteDraws);
+    tune = Object.freeze({
+      leader: dealt.leader,
+      shares: Object.freeze(dealt.shares),
+      syncopation: dealt.syncopation,
+      notes: Object.freeze(inOrder.map((note, i) => Object.freeze({ ...note, common: places[i] }))),
+      pitchRepeat,
+    });
+    tunesByKey.set(worldKey, tune);
+  }
+  return tune;
 }
