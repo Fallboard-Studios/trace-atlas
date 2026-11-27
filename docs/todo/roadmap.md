@@ -583,6 +583,10 @@ and its pace ruler changes what backlog [86](backlog.md#86-world-move-the-whole-
   [92](#92-the-melody-journey-a-home-melody-and-a-seeded-walk-that-makes-it-busier-and-calmer) (the melody journey),
   built first. It keeps the one-bar part and removes docking drift; "an edited note reuses `pitchLocked`" (the leans
   above) needs a second look, since the drift that flag resisted is gone.
+- **Note 2026-11-27:** roadmap [95](#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots) (the world
+  melody) works its tune's notes out from the chord table (the notes the chords use most) and reads each bar against
+  its own measure's chord, so an editable table and chords of variable measure length, which Crawford expects, change
+  the tune without a rework. Whether the tune's length should follow a chord's is open there.
 
 ## 91. Control Layout: Tabs, Sub-tabs, Boxes and Rows for Fleet Params and the Probes
 
@@ -639,5 +643,34 @@ at three widths passed on 2026-11-15 (Fleet Params, then the robot, company and 
 ## 94. Companies Together: A Company Leaves as One, and Comings and Goings Land on the Journey's Turns
 
 **Done — merged via PR #660 (`feature/companies-together`), 2026-11-22. Moved to [the archive](archive/roadmap-archive.md#94-companies-together-a-company-leaves-as-one-and-comings-and-goings-land-on-the-journeys-turns).**
+
+## 95. The World Melody: A Tune Each World Keeps, Sung by Its Robots
+
+Raised by Crawford on 2026-11-27: with the companies and the journey as a backdrop, "we now need a melody to be
+highlighted above all the rest." Refined with him the same day (`/idea-refine`); not yet interviewed or specced. His
+draft, his decisions, the measurements, the leans and the open questions are in
+[docs/ideas/world-melody.md](../ideas/world-melody.md).
+
+### About
+
+Each world gets one two-bar tune from its coordinates, and its robots take turns singing it in place of their own
+melodies, with the others turned down a little. Crawford's measure of success is "a tune I'd know again". The tune's
+rhythm comes from seeded shares of long notes, short notes and rests. Its notes come from the notes the chords use
+most, and on a chord that lacks one the note bends to the closest chord note, so the tune keeps its notes and its
+shape while the chords move. Who sings, and how, changes with the trips of the fleet's journey, and some trips have no
+tune. One fleet dial sets how much of it there is.
+
+It is planned as three features: the tune with one singer (first, his yes); the presentations a trip picks from, his
+ten types restated (second); harmony parts (third).
+
+### Open
+
+- The interview on the first feature starts from the eleven questions at the end of the idea doc.
+- The Melody Logic guardrail is kept by storing positions in the chord table's most-used list, never a letter
+  (Crawford's yes, 2026-11-27). Whether CLAUDE.md's wording should say so is for the build's docs task.
+- Chords of variable measure length are coming (Crawford, 2026-11-27): the tune is two bars for now, and whether its
+  length follows a chord's is open, with roadmap
+  [90](#90-the-score-editable-chords-a-clock-with-two-rulers-hand-edited-parts).
+- Not yet placed in [plan.md](plan.md).
 
 
