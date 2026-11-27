@@ -3,8 +3,10 @@
 // ========================================
 import { beforeAll, describe, it, expect, vi } from 'vitest';
 import alea from 'alea';
-import { placeLongNotes, placeShortNotes, tunePlaces, tuneShares, worldTune } from './worldTune';
-import type { TuneLeader, TuneNote, TuneRhythmNote } from './worldTune';
+import { placeLongNotes, placeShortNotes, singersTune, tunePlaces, tuneShares, worldTune } from './worldTune';
+import type { TuneLeader, TuneNote, TuneRhythmNote, TuneSinger, WorldTune } from './worldTune';
+import * as harmonySystem from './harmonySystem';
+import { commonNotes, paletteForMeasure } from './harmonySystem';
 import { NOTE_INDEX_WEIGHTS } from './melodyGenerator';
 import {
   TUNE_BARS,
@@ -1135,5 +1137,206 @@ describe('worldTune (roadmap 95, spec §1.2, §4)', () => {
       (tune as { pitchRepeat: number }).pitchRepeat = 99;
     }).toThrow();
     expect(worldTune(key)).toEqual(kept);
+  });
+});
+
+describe('singersTune (roadmap 95, spec §1.7, §1.8)', () => {
+  /** The commonest notes, so a case names a tune's note by its letter and the tune still keeps its place. Today D, C,
+   *  G, F, A, B, Bb, Ab. */
+  const NAMES = commonNotes();
+  const placeOf = (name: string) => {
+    const place = NAMES.indexOf(name);
+    if (place < 0) throw new Error(`${name} is not one of the commonest notes`);
+    return place;
+  };
+
+  /** A tune written for a case: notes as [start, sixteenths, letter]. Only its notes are read. */
+  const tuneOf = (...notes: [start: number, sixteenths: number, name: string][]): WorldTune => ({
+    leader: 'long',
+    shares: { long: 0, short: 0, rest: 0 },
+    syncopation: 0,
+    pitchRepeat: 1,
+    notes: notes.map(([start, sixteenths, name]) => ({ start, sixteenths, common: placeOf(name) })),
+  });
+  /** A tune of these letters, a quarter each from the tune's first sixteenth. */
+  const letters = (...names: string[]) => tuneOf(...names.map((name, i): [number, number, string] => [i * 4, 4, name]));
+
+  /** A singer whose attack reaches every note, with three octaves: the tune sits in the middle one, 4. */
+  const SINGER: TuneSinger = { floor: 1, octaveRange: [3, 5] };
+
+  // Chords of the table, written out. Slots: C G E D B has 0 C, 1 G, 2 E, 3 D, 4 B. G D B A has 0 G, 1 D, 2 B, 3 A.
+  // C G F D A has 0 C, 1 G, 2 F, 3 D, 4 A. B F# D# C# A has 0 B, 1 F#, 2 D#, 3 C#, 4 A.
+  const CGE = ['C', 'G', 'E', 'D', 'B', 'C', 'E', 'G'];
+  const GDB = ['G', 'D', 'B', 'A', 'B', 'D', 'A', 'G'];
+  const CGF = ['C', 'G', 'F', 'D', 'A', 'C', 'F', 'F'];
+  const SHARPS = ['B', 'F#', 'D#', 'C#', 'A', 'B', 'D#', 'F#'];
+
+  /** The events of both bars in one list, each as [slot, octave]. */
+  const slotsOf = (tune: WorldTune, palette: readonly string[], singer = SINGER) =>
+    singersTune(tune, palette, singer).flat().map((event) => [event.noteIndex, event.octave]);
+
+  it('gives one list of events a bar, each note in the bar it starts in, on its step counted from 1', () => {
+    // The note on 14 is five long and sounds on into bar 2: it is bar 1's, and keeps its whole length.
+    const bars = singersTune(tuneOf([0, 6, 'D'], [6, 3, 'C'], [14, 5, 'G'], [20, 4, 'D'], [31, 1, 'A']), CGE, SINGER);
+    expect(bars).toHaveLength(TUNE_BARS);
+    expect(bars[0].map((event) => [event.startStep, event.sixteenths])).toEqual([[1, 6], [7, 3], [15, 5]]);
+    expect(bars[1].map((event) => [event.startStep, event.sixteenths])).toEqual([[5, 4], [16, 1]]);
+  });
+
+  it('gives a bar no note starts in an empty list', () => {
+    expect(singersTune(tuneOf([BAR + 2, 4, 'D']), CGE, SINGER)).toEqual([[], [expect.objectContaining({ startStep: 3, sixteenths: 4 })]]);
+    expect(singersTune(tuneOf(), CGE, SINGER)).toEqual([[], []]);
+  });
+
+  it('plays a note the chord holds from the first slot that holds it, in the singer middle octave', () => {
+    expect(slotsOf(letters('C', 'G', 'D', 'B'), CGE)).toEqual([[0, 4], [1, 4], [3, 4], [4, 4]]);
+    expect(slotsOf(letters('G', 'D', 'B', 'A'), GDB)).toEqual([[0, 4], [1, 4], [2, 4], [3, 4]]);
+  });
+
+  it('plays a note the chord lacks as the chord note fewest semitones away', () => {
+    // On C G E D B: F is a semitone over E, Bb a semitone under B, Ab a semitone over G.
+    expect(slotsOf(letters('F', 'Bb', 'Ab'), CGE)).toEqual([[2, 4], [4, 4], [1, 4]]);
+    // On G D B A: F is two under G, and nothing is nearer.
+    expect(slotsOf(letters('F'), GDB)).toEqual([[0, 4]]);
+  });
+
+  it('of two chord notes as close, plays the one the tune is not using on that chord, else the lower', () => {
+    // On C G E D B an A sits two over G and two under B.
+    const slotOfA = (...withIt: string[]) => slotsOf(letters('A', ...withIt), CGE)[0];
+    // Neither in use: the lower, G.
+    expect(slotOfA()).toEqual([1, 4]);
+    // The tune uses G here: the A is B. It uses B: the A is G.
+    expect(slotOfA('G')).toEqual([4, 4]);
+    expect(slotOfA('B')).toEqual([1, 4]);
+    // Both in use: the lower.
+    expect(slotOfA('G', 'B')).toEqual([1, 4]);
+    // A note of the tune that the chord does not hold is not in use on it: F plays as E here, and leaves the A alone.
+    expect(slotOfA('F')).toEqual([1, 4]);
+    // On B F# D# C# A a C sits between B and C#: with the tune on B too, it is the C#, in its own octave.
+    expect(slotsOf(letters('C', 'B'), SHARPS)).toEqual([[3, 4], [0, 4]]);
+  });
+
+  it('reads the notes in use from the whole tune, wherever in it they are', () => {
+    // The G that settles the A is the tune last note, in bar 2.
+    expect(slotsOf(tuneOf([0, 4, 'A'], [BAR + 12, 4, 'G']), CGE)).toEqual([[4, 4], [1, 4]]);
+  });
+
+  it('sits in the middle octave of the singer range: floor((min + max) / 2)', () => {
+    const ranges: [range: [number, number], middle: number][] = [[[3, 5], 4], [[1, 3], 2], [[5, 7], 6], [[2, 5], 3], [[3, 4], 3], [[4, 4], 4], [[1, 7], 4]];
+    for (const [octaveRange, middle] of ranges) {
+      expect(slotsOf(letters('C', 'G'), CGE, { floor: 1, octaveRange }), `${octaveRange}`).toEqual([[0, middle], [1, middle]]);
+    }
+  });
+
+  it('takes the octave a bend moves a note by where that stays inside the range, and drops it where it does not', () => {
+    // G D B A has no C: it plays as the B under it, an octave down. C G F D A has no B: it plays as the C over it, an
+    // octave up.
+    const down = (octaveRange: [number, number]) => slotsOf(letters('C'), GDB, { floor: 1, octaveRange })[0];
+    const up = (octaveRange: [number, number]) => slotsOf(letters('B'), CGF, { floor: 1, octaveRange })[0];
+    expect(down([3, 5])).toEqual([2, 3]);
+    expect(up([3, 5])).toEqual([0, 5]);
+    // The middle of 3 to 4 is 3: a step up fits, a step down does not.
+    expect(up([3, 4])).toEqual([0, 4]);
+    expect(down([3, 4])).toEqual([2, 3]);
+    // The middle of 4 to 5 is 4: a step up fits, a step down does not.
+    expect(up([4, 5])).toEqual([0, 5]);
+    expect(down([4, 5])).toEqual([2, 4]);
+    // One octave drops every shift.
+    expect(down([4, 4])).toEqual([2, 4]);
+    expect(up([4, 4])).toEqual([0, 4]);
+    // The ends of the keyboard.
+    expect(down([1, 1])).toEqual([2, 1]);
+    expect(up([7, 7])).toEqual([0, 7]);
+  });
+
+  it('with a floor of 1 keeps every note of a world tune at its written start and length, on every chord', () => {
+    let read = 0;
+    for (const key of ['21:-188', '0:0', '-40:7', '333:-12']) {
+      const tune = worldTune(key);
+      for (let measure = 0; measure < 24; measure++) {
+        const bars = singersTune(tune, paletteForMeasure(measure), SINGER);
+        const asWritten = bars.flatMap((events, bar) => events.map((event) => ({ start: bar * BAR + event.startStep - 1, sixteenths: event.sixteenths })));
+        expect(asWritten, `${key} on measure ${measure}`).toEqual(tune.notes.map(({ start, sixteenths }) => ({ start, sixteenths })));
+        read += asWritten.length;
+      }
+    }
+    expect(read).toBeGreaterThan(200);
+  });
+
+  it('makes ordinary events and nothing more: an id, a step, a length, a slot and an octave, with no rest, mark, pitch step or pitch lock', () => {
+    const events = singersTune(worldTune('21:-188'), SHARPS, SINGER).flat();
+    expect(events.length).toBeGreaterThan(0);
+    for (const event of events) {
+      expect(Object.keys(event).sort()).toEqual(['id', 'length', 'noteIndex', 'octave', 'sixteenths', 'startStep']);
+      expect(typeof event.id).toBe('string');
+      // `length` is a note name the engine never reads while `sixteenths` is there.
+      expect(['16n', '8n', '4n', '2n', '1n']).toContain(event.length);
+      expect(event.noteIndex).toBeGreaterThanOrEqual(0);
+      expect(event.noteIndex).toBeLessThan(SHARPS.length);
+    }
+  });
+
+  it('gives the same events for the same tune, chord and singer, ids included, and every note an id of its own', () => {
+    for (const key of ['21:-188', '0:0']) {
+      const tune = worldTune(key);
+      const first = singersTune(tune, CGE, SINGER);
+      expect(singersTune(tune, [...CGE], { ...SINGER })).toEqual(first);
+      const ids = first.flat().map((event) => event.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      // The id is the note's, whatever the chord and the singer.
+      expect(singersTune(tune, SHARPS, { floor: 1, octaveRange: [1, 2] }).flat().map((event) => event.id)).toEqual(ids);
+    }
+  });
+
+  it('hands out events of its own: changing them leaves the next read as it was', () => {
+    const tune = worldTune('21:-188');
+    const kept = JSON.parse(JSON.stringify(singersTune(tune, CGE, SINGER)));
+    const bars = singersTune(tune, CGE, SINGER);
+    bars[0].length = 0;
+    for (const event of bars[1]) event.noteIndex = 99;
+    bars.push([]);
+    expect(singersTune(tune, CGE, SINGER)).toEqual(kept);
+  });
+
+  it('works a tune out on a chord once: a second singer on that chord, or the same again, asks the chord table nothing', () => {
+    const tune = tuneOf([0, 4, 'A'], [4, 4, 'G'], [BAR, 8, 'F']);
+    const asked = vi.spyOn(harmonySystem, 'noteOnChord');
+    try {
+      singersTune(tune, CGE, SINGER);
+      expect(asked).toHaveBeenCalledTimes(tune.notes.length);
+      singersTune(tune, [...CGE], SINGER);
+      singersTune(tune, CGE, { floor: 1, octaveRange: [1, 2] });
+      expect(asked).toHaveBeenCalledTimes(tune.notes.length);
+      // Another chord is worked out, once; and another tune on the first chord is its own.
+      singersTune(tune, GDB, SINGER);
+      singersTune(tune, GDB, SINGER);
+      expect(asked).toHaveBeenCalledTimes(2 * tune.notes.length);
+      singersTune(letters('C', 'D'), CGE, SINGER);
+      expect(asked).toHaveBeenCalledTimes(2 * tune.notes.length + 2);
+    } finally {
+      asked.mockRestore();
+    }
+  });
+
+  it('keeps two tunes apart on one chord, and one tune apart on two chords', () => {
+    const one = letters('A', 'G');
+    const other = letters('A', 'B');
+    expect(slotsOf(one, CGE)).toEqual([[4, 4], [1, 4]]);
+    expect(slotsOf(other, CGE)).toEqual([[1, 4], [4, 4]]);
+    expect(slotsOf(one, GDB)).toEqual([[3, 4], [0, 4]]);
+    expect(slotsOf(one, CGE)).toEqual([[4, 4], [1, 4]]);
+  });
+
+  it('keeps one tune apart on two chords that start on the same notes: C G E D B and C G F D A', () => {
+    // On the first, F is the E under it and A the G under it (the tune is on B there); on the second both are held,
+    // and B is the C over it, an octave up.
+    const tune = letters('F', 'A', 'B');
+    expect(slotsOf(tune, CGE)).toEqual([[2, 4], [1, 4], [4, 4]]);
+    expect(slotsOf(tune, CGF)).toEqual([[2, 4], [4, 4], [0, 5]]);
+    expect(slotsOf(tune, CGE)).toEqual([[2, 4], [1, 4], [4, 4]]);
+    // Read the other way round by a tune that has met neither.
+    const again = letters('F', 'A', 'B');
+    expect(slotsOf(again, CGF)).toEqual([[2, 4], [4, 4], [0, 5]]);
+    expect(slotsOf(again, CGE)).toEqual([[2, 4], [1, 4], [4, 4]]);
   });
 });

@@ -21,7 +21,9 @@ import {
   TUNE_SECOND_SHARE_MAX,
   TUNE_SECOND_SHARE_MIN,
 } from '../constants';
+import { commonNotes, noteOnChord, type ChordSlot } from './harmonySystem';
 import { DEFAULT_SUBDIVISIONS, NOTE_INDEX_WEIGHTS } from './melodyGenerator';
+import type { MelodyEvent } from '../types/Robot';
 
 /** The tune's grid in sixteenths: its bars, DEFAULT_SUBDIVISIONS each. Each rhythm step takes a grid's length as an
  *  argument, this one by default, so a rule written for a tune of another length can be read on one. */
@@ -388,4 +390,70 @@ export function worldTune(worldKey: string): WorldTune {
     tunesByKey.set(worldKey, tune);
   }
   return tune;
+}
+
+// ========================================
+// THE TUNE ON A CHORD, IN A SINGER'S REGISTER (§1.7, §1.8)
+// ========================================
+
+/** What a singer brings to the tune (§1.8): its floor, the shortest note its attack can climb, in sixteenths
+ *  (developmentFloor), and its octave range. */
+export interface TuneSinger {
+  floor: number;
+  octaveRange: readonly [number, number];
+}
+
+/** Each tune's notes on each chord it has met (tuneOnChord): kept with the tune, by the chord's notes. */
+const slotsByTune = new WeakMap<WorldTune, Map<string, readonly ChordSlot[]>>();
+
+/**
+ * A tune's notes on a chord (§1.7), one slot a note in the tune's order: the first slot that holds the note, or the
+ * closest chord note where the chord lacks it, a tie going to the one the tune is not using on this chord, else the
+ * lower (A11, noteOnChord). The notes in use are handed in as every note of the tune: noteOnChord asks only about the
+ * chord's own notes, so the ones the chord holds are the ones that count. Worked out once for each chord a tune
+ * meets, from the chord's notes alone, so nothing here reads how long a chord holds.
+ */
+function tuneOnChord(tune: WorldTune, palette: readonly string[]): readonly ChordSlot[] {
+  let byChord = slotsByTune.get(tune);
+  if (!byChord) {
+    byChord = new Map();
+    slotsByTune.set(tune, byChord);
+  }
+  const chord = palette.join(' ');
+  let slots = byChord.get(chord);
+  if (!slots) {
+    const names = commonNotes();
+    const inUse = new Set(tune.notes.map((note) => names[note.common]));
+    slots = tune.notes.map((note) => noteOnChord(palette, names[note.common], inUse));
+    byChord.set(chord, slots);
+  }
+  return slots;
+}
+
+/**
+ * The tune as `singer` plays it on `palette`, one list of ordinary MelodyEvents a bar (§1.7, §1.8). Each note is an
+ * event in the bar it starts in: `startStep` 1 to 16; `sixteenths` its whole length, so a note that sounds on past
+ * its bar's end keeps it; `noteIndex` the chord's slot for it (tuneOnChord); `octave` the middle of the singer's
+ * range, `floor((min + max) / 2)`, moved by a bend's octave where that stays inside the range (A12). `length` is a
+ * placeholder the engine never reads while `sixteenths` is there. An event carries no rest, mark, pitch step or pitch
+ * lock, so it plays as written; its id is its note's, the same on every chord and for every singer. The lists and
+ * the events are the caller's own. Pure.
+ */
+export function singersTune(tune: WorldTune, palette: readonly string[], singer: TuneSinger): MelodyEvent[][] {
+  const [lowest, highest] = singer.octaveRange;
+  const middle = Math.floor((lowest + highest) / 2);
+  const slots = tuneOnChord(tune, palette);
+  const bars: MelodyEvent[][] = Array.from({ length: TUNE_BARS }, () => []);
+  tune.notes.forEach((note, i) => {
+    const moved = middle + slots[i].octaveShift;
+    bars[Math.floor(note.start / DEFAULT_SUBDIVISIONS)].push({
+      id: `tune:${note.start}`,
+      startStep: (note.start % DEFAULT_SUBDIVISIONS) + 1,
+      length: '16n',
+      noteIndex: slots[i].noteIndex,
+      octave: moved >= lowest && moved <= highest ? moved : middle,
+      sixteenths: note.sixteenths,
+    });
+  });
+  return bars;
 }

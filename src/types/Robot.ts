@@ -149,9 +149,11 @@ export interface MelodyEvent {
   /** Accents: the articulation mark. Present only on a marked event; absent otherwise, never 'none'. */
   mark?: ArticulationMark;
   /**
-   * The melody journey (docs/specs/MELODY_JOURNEY.md §1.4): the event's length in sixteenths, a whole number from 1 to
-   * 16, for a length a split or a tie makes that has no note name (3, 5, 6, 7...). Present, it is the length; absent,
-   * `length` is. Written only on a developed event, never on a home event (`Robot.melody`).
+   * The event's length in sixteenths, a whole number from 1, for a length that has no note name (3, 5, 6, 7...).
+   * Present, it is the length; absent, `length` is. Two things write it, and neither is a home event (`Robot.melody`):
+   * a developed event (the melody journey, docs/specs/MELODY_JOURNEY.md §1.4), where a split or a tie makes it and it
+   * is 16 at most; and an event of the world tune (docs/specs/WORLD_MELODY.md §1.8), where it is the note's whole
+   * length, which can sound on past the end of its bar and so be over 16.
    */
   sixteenths?: number;
   /**
