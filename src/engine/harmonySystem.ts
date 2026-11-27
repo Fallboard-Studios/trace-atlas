@@ -43,6 +43,16 @@ export function paletteForMeasure(measure: number): string[] {
   return [...HARMONY_PALETTES[Math.floor(measure / MEASURES_PER_PALETTE_ENTRY) % HARMONY_PALETTES.length]];
 }
 
+/**
+ * The first measure at or after `measure` on which a chord begins (docs/specs/WORLD_MELODY.md §1.9): a chord's first
+ * measure gives itself, a measure inside a chord the next chord's first. `measure` is a whole measure from 0. This is
+ * the one read of how long a chord holds that leaves this file: a caller that needs a chord boundary asks here and
+ * never counts a chord's measures itself. Pure.
+ */
+export function nextChordStart(measure: number): number {
+  return Math.ceil(measure / MEASURES_PER_PALETTE_ENTRY) * MEASURES_PER_PALETTE_ENTRY;
+}
+
 /** Semitones above C per letter; an accidental moves it (pitchClass). */
 const LETTER_SEMITONES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 

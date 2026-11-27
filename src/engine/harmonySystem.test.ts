@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { commonNotes, noteOnChord, paletteForMeasure, stepInPalette } from './harmonySystem';
+import { commonNotes, nextChordStart, noteOnChord, paletteForMeasure, stepInPalette } from './harmonySystem';
 
 // The palette is a pure function of the measure (docs/specs/ONE_MUSIC_CLOCK.md §4.3): no repeat, no stored palette,
 // so nothing here mocks the clock.
@@ -325,5 +325,36 @@ describe('noteOnChord', () => {
     expect(bent).toBeGreaterThan(50);
     expect(down).toBeGreaterThan(0);
     expect(up).toBeGreaterThan(0);
+  });
+});
+
+// Where a chord begins (docs/specs/WORLD_MELODY.md §1.9): the one read of how long a chord holds that leaves the
+// module, so a caller that needs a chord boundary never counts a chord measures itself.
+describe('nextChordStart', () => {
+  it('gives a chord first measure itself', () => {
+    // Today a chord holds two measures, so the even measures.
+    for (const measure of [0, 2, 4, 22, 24, 46, 1000]) expect(nextChordStart(measure)).toBe(measure);
+  });
+
+  it('gives a measure inside a chord the first measure of the next chord', () => {
+    expect(nextChordStart(1)).toBe(2);
+    expect(nextChordStart(3)).toBe(4);
+    // Across the end of the table: measure 23 is the last of the twelfth chord, and 24 starts the first again.
+    expect(nextChordStart(23)).toBe(24);
+    expect(nextChordStart(1001)).toBe(1002);
+  });
+
+  it('agrees with paletteForMeasure over the first 48 measures: the palette changes on every measure it returns, and on none it passes over', () => {
+    const begins = (m: number) => m === 0 || paletteForMeasure(m).join() !== paletteForMeasure(m - 1).join();
+    let inside = 0;
+    for (let measure = 0; measure < 48; measure++) {
+      // The oracle: walk on from the measure to the first one the palette changes on.
+      let want = measure;
+      while (!begins(want)) want++;
+      expect(nextChordStart(measure), `measure ${measure}`).toBe(want);
+      if (want !== measure) inside++;
+    }
+    // Precondition: some of those measures sit inside a chord, so both halves of the rule are read.
+    expect(inside).toBeGreaterThan(0);
   });
 });
