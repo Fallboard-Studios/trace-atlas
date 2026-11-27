@@ -647,9 +647,9 @@ at three widths passed on 2026-11-15 (Fleet Params, then the robot, company and 
 ## 95. The World Melody: A Tune Each World Keeps, Sung by Its Robots
 
 Raised by Crawford on 2026-11-27: with the companies and the journey as a backdrop, "we now need a melody to be
-highlighted above all the rest." Refined with him the same day (`/idea-refine`); not yet interviewed or specced. His
-draft, his decisions, the measurements, the leans and the open questions are in
-[docs/ideas/world-melody.md](../ideas/world-melody.md).
+highlighted above all the rest." Refined with him the same day (`/idea-refine`), and its first feature interviewed
+([intent](../intent/world-melody.md)); not yet specced. His draft, his decisions, the measurements, the leans and the
+later features are in [docs/ideas/world-melody.md](../ideas/world-melody.md).
 
 ### About
 
@@ -665,7 +665,8 @@ ten types restated (second); harmony parts (third).
 
 ### Open
 
-- The interview on the first feature starts from the eleven questions at the end of the idea doc.
+- The first feature's spec is next (`spec-driven-development`), from the intent, which marks the first cuts Crawford
+  has not ruled on. The second and third features get their own interviews after he has heard the first.
 - The Melody Logic guardrail is kept by storing positions in the chord table's most-used list, never a letter
   (Crawford's yes, 2026-11-27). Whether CLAUDE.md's wording should say so is for the build's docs task.
 - Chords of variable measure length are coming (Crawford, 2026-11-27): the tune is two bars for now, and whether its

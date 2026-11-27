@@ -1,7 +1,10 @@
 # Idea: The world melody — a tune each world keeps, sung by its robots
 
-**Status: idea**, 2026-11-27. Refined with Crawford in one `/idea-refine` session. Not interviewed, not specced, nothing
-built. Recorded as roadmap [95](../todo/roadmap.md#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots). It
+**Status: idea**, 2026-11-27. Refined with Crawford in one `/idea-refine` session. Nothing is specced or built. The
+first feature was interviewed the same day: its [intent](../intent/world-melody.md) is the record for that feature, and
+where it differs from the leans and open questions below (who sings, how bar 2 is made, Pitch Repeat and Note
+Variance), the intent stands. Recorded as roadmap
+[95](../todo/roadmap.md#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots). It
 stands on the melody journey and the companies' comings and goings (roadmap
 [92](../todo/roadmap.md#92-the-melody-journey-a-home-melody-and-a-seeded-walk-that-makes-it-busier-and-calmer),
 [93](../todo/roadmap.md#93-journey-dynamics-a-melody-journey-you-can-hear) and
@@ -388,7 +391,8 @@ The engine:
 
 ## Open questions
 
-For the interview on feature A, in rough order:
+For the interview on feature A, in rough order. All eleven were asked or settled on 2026-11-27; the answers are in the
+[intent](../intent/world-melody.md).
 
 1. Within a trip that carries the tune, does the singer sing it on every chord, or on every other chord with its own
    melody between?
