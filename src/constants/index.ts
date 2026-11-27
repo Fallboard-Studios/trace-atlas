@@ -287,6 +287,25 @@ export const JOURNEY_CALM_VELOCITY_CUT = 0.4;
 export const JOURNEY_BUSY_LENGTH_CUT = 0.4;
 export const JOURNEY_BUSY_ACCENT_GAIN = 0.5;
 
+// ========================================
+// THE WORLD TUNE (docs/specs/WORLD_MELODY.md)
+// ========================================
+/** How many bars a world's tune runs over (§1.2; Crawford, 2026-11-27: "for now let's go with two bars"). */
+export const TUNE_BARS = 2;
+/** The tune's three shares (§1.3's table; first cuts, Crawford's to move at Gate A). The odds and the leader's ranges
+ *  are his draft's: long notes lead on a roll under LEAD_ODDS_LONG, short notes on the next LEAD_ODDS_SHORT, rests on
+ *  what is left (0.2). The leader takes a share of the tune drawn evenly from LEAD_SHARE_MIN to MAX, or from
+ *  REST_LEAD_SHARE_MIN to MAX when rests lead. The second share takes SECOND_SHARE_MIN to MAX of what the leader
+ *  leaves: the rests' when notes lead, the short notes' when rests lead. The third share is the remainder. */
+export const TUNE_LEAD_ODDS_LONG = 0.5;
+export const TUNE_LEAD_ODDS_SHORT = 0.3;
+export const TUNE_LEAD_SHARE_MIN = 0.5;
+export const TUNE_LEAD_SHARE_MAX = 0.7;
+export const TUNE_REST_LEAD_SHARE_MIN = 0.4;
+export const TUNE_REST_LEAD_SHARE_MAX = 0.6;
+export const TUNE_SECOND_SHARE_MIN = 0.15;
+export const TUNE_SECOND_SHARE_MAX = 0.25;
+
 /**
  * Whether background-depth buildings host work sites (jobHosts.ts's isWorkSiteEligible). True
  * since Phase 43 J4 (Task 34) landed the back robot row; false puts the world back to midground
