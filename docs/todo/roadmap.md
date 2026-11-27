@@ -648,8 +648,10 @@ at three widths passed on 2026-11-15 (Fleet Params, then the robot, company and 
 
 Raised by Crawford on 2026-11-27: with the companies and the journey as a backdrop, "we now need a melody to be
 highlighted above all the rest." Refined with him the same day (`/idea-refine`), and its first feature interviewed
-([intent](../intent/world-melody.md)); not yet specced. His draft, his decisions, the measurements, the leans and the
-later features are in [docs/ideas/world-melody.md](../ideas/world-melody.md).
+([intent](../intent/world-melody.md)), specced ([spec](../specs/WORLD_MELODY.md), approved 2026-11-27 with his
+answers to its seven questions) and planned ([plan](../tasks/WORLD_MELODY.md), 37 tasks, nothing built). His
+draft, his decisions, the measurements, the leans and the later features are in
+[docs/ideas/world-melody.md](../ideas/world-melody.md).
 
 ### About
 
@@ -665,10 +667,14 @@ ten types restated (second); harmony parts (third).
 
 ### Open
 
-- The first feature's spec is next (`spec-driven-development`), from the intent, which marks the first cuts Crawford
-  has not ruled on. The second and third features get their own interviews after he has heard the first.
+- The first feature is approved and planned, not built. The build is on `feature/world-melody`, with two gates of
+  his: Gate A, the numbers over the 121 sim worlds, before anything is wired, and Gate B, his ear. The spec's
+  assumptions (A1 to A26) stand as first cuts until those gates. Two things in the plan's Open Questions are still
+  his: how his "no" on the cost bar was read, and whether a plot move under the same name should start the dial
+  again. The second and third features get their own interviews after he has heard the first.
 - The Melody Logic guardrail is kept by storing positions in the chord table's most-used list, never a letter
-  (Crawford's yes, 2026-11-27). Whether CLAUDE.md's wording should say so is for the build's docs task.
+  (Crawford's yes, 2026-11-27). CLAUDE.md gains one sentence saying so and a clause on its MELODY_SYSTEM.md line (his
+  "ok", 2026-11-27); the plan's Task 37 holds the wording and shows it to him again before that commit.
 - Chords of variable measure length are coming (Crawford, 2026-11-27): the tune is two bars for now, and whether its
   length follows a chord's is open, with roadmap
   [90](#90-the-score-editable-chords-a-clock-with-two-rulers-hand-edited-parts).

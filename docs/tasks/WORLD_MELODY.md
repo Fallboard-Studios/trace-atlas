@@ -1,0 +1,1317 @@
+# Implementation Plan: The World Melody — a tune each world keeps, sung by one robot at a time
+
+Source spec: [docs/specs/WORLD_MELODY.md](../specs/WORLD_MELODY.md) (approved by Crawford, 2026-11-27, with his
+answers to its seven open questions). Source intent: [docs/intent/world-melody.md](../intent/world-melody.md). Roadmap
+[95](../todo/roadmap.md#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots), the first of its three
+features.
+
+**Status:** plan written 2026-11-27 on `docs/world-melody-idea`, uncommitted, for Crawford's read. Nothing is built.
+The build branch is `feature/world-melody`, from `main` once the idea, the intent, the spec and this plan are on it
+(spec §6). Next: his read of this plan, then Task 1.
+
+## Overview
+
+A world gets a two-bar tune worked out from its coordinates. In some stretches of the fleet's journey one robot sings
+it in place of its own melody, two bars in every four, while the other robots sit lower (spec §1.2). One dial in
+Fleet Params sets how many stretches carry it. Thirty-seven tasks in eight phases:
+
+1. **The reads** (Tasks 1–4). Three new exports of `harmonySystem.ts` and one of `melodyJourney.ts`. Nothing calls
+   them yet.
+2. **The tune** (Tasks 5–11). A new pure `worldTune.ts`: the shares, the long notes, the short notes, the notes, the
+   tune of a world key, the tune on a chord in a singer's register, the slow singer.
+3. **The presentation** (Tasks 12–15). A new pure `tunePresentation.ts`: spans, which spans carry the tune, the
+   cycle, the order of singers.
+4. **The numbers** (Tasks 16–18). The runs over the 121-world grid, then **Gate A**. What he moves is pinned.
+5. **The engine** (Tasks 19–24). The registry's switch, the measure's lead, `stepNotes`, the dip. The engine's copy
+   of the dial starts at 0, so the live world does not change in this phase. The cost is measured at its end.
+6. **The dial** (Tasks 25–31). Its words and schema, its band and seed, the store (**the live world changes at
+   Task 27**), a theme change, the control, a save, a link.
+7. **The listening switch** (Tasks 32–34). Two query parameters, then **Gate B**.
+8. **Docs** (Tasks 35–37).
+
+Two gates stop for Crawford: **Gate A** after Task 17 and **Gate B** at Task 34.
+
+## Architecture Decisions
+
+- **Resolves spec Q2: the dial starts again in each world, and it does not copy Humanize** (Crawford, 2026-11-27:
+  "the dial should start again in each world"; "don't mimic humanize"). Humanize is seeded once a session behind a
+  sentinel and then carried from world to world. The dial is drawn the way the tempo is: its own
+  `regenerateTuneAmountFromSeed`, called beside `regenerateBpmFromSeed` in the two places that function is called
+  (the style-sync in `audioStore.ts`, and `regenerateGlobalHalfFromSeed` in `worldTransition.ts`). No sentinel: the
+  field is 0 until the first draw, as `bpm` is 60. So a new world name draws the dial again and replaces a hand-set
+  value. A plot move under the same name leaves it where it is, as it leaves the tempo (read from
+  `worldTransition.ts`; `worldTransition.test.ts` pins this for `bpm` today). See Open Question 8.
+- **The engine before the dial.** `AudioEngine`'s copy of the dial is 0 until something pushes a value, and 0 is
+  off. So Phase 5 builds and tests the whole playing path with the live world unchanged, and the world first sings
+  at Task 27, when the store pushes a seeded value. The control (Task 29) never appears before it does something.
+- **Gate A comes before the dial's band is written.** Q1's band (30 to 70) and label ("Melody") are his to set
+  from the presence table, so Tasks 25 and 26 follow the gate.
+- **Phases 2 and 3 do not depend on each other.** The tune reads the chord table. The presentation reads the
+  fleet's journey and `nextChordStart`. They meet in the engine (Task 21).
+- **Each task adds the constants it reads** (spec §4), beside the journey's in `src/constants/index.ts`. None is
+  added ahead of its first reader.
+- **The tests read the constants.** Every odd, share and length in spec §4 is a first cut that Gate A may move, so
+  an expected share or range is worked out from the constants in the test, never written as a number. The pins that
+  do name a value (Task 26's band, the row counts) are listed in the task that moves them.
+- **Names, pinned** (spec §4 leaves them provisional). `worldTune.ts`: `tuneShares`, `placeLongNotes`,
+  `placeShortNotes`, `tunePlaces`, `worldTune`, `singersTune`. `tunePresentation.ts`: `tuneSpanAt`, `tunePlaceAt`,
+  `tuneOrder`. `AudioEngine.ts`: `tuneLeadAt`, `setTuneAmount`. `melodyRegistry.ts`: the type `TuneLead`. Each rhythm
+  step takes the grid's length in sixteenths as an argument (32 by default), so a rule written "for a tune of another
+  length" (spec §1.4) can be tested on a one-bar grid. `WorldTune` also carries `leader`, which the runs and Gate B's
+  choice of worlds read.
+- **`commonNotes` counts pitch classes.** The spec's counts (D 10, C 9, G 8, F 6, A 5, B 5, Bb 4, Ab 3) only come
+  out that way: Ab is held by three chords when the last chord's G# is counted with it, and by two when it is not
+  (checked against `HARMONY_PALETTES` by hand, 2026-11-27). Each note is named as the table first spells it, as
+  `stepInPalette` names a class.
+- **The registry is handed the measure's lead and the measure's palette.** `stepNotes` already reads
+  `paletteForMeasure(at.measure)`; it hands that array on, so `paletteForMeasure` keeps its one caller and the
+  registry still reads no table.
+- **One new test file the spec's §2 does not list:** `src/engine/audioEngine/melodyRegistry.test.ts`. The registry
+  is pure (no store, no Tone), and its switch is tested there before the engine reads it.
+- **The lead's memo** (spec §1.13) is module state in `AudioEngine.ts`, keyed on the world key, the dial's value and
+  the measure, a few measures deep, with the cycle's kept lead beside it. `killAll` drops it. Nothing in it is a
+  running count: a jump to a measure rebuilds it from the measure and who can sing.
+- **`TunePlace.clear` is true on a clear statement's tune bars only,** so the engine's level for a measure is the
+  clear gain when `clear`, the dip when there is a lead, and nothing otherwise.
+- **The listening switch's two options arrive with the switch** (Task 33): `always` on `tunePlaceAt` and `first` on
+  `tuneOrder`, both plain arguments, so the pure functions still read no URL.
+- **Runs are throwaway `vite-node` scripts** in the session's scratchpad (`npx vite-node --root <repo> <script>`),
+  not committed, each writing its tables to a scratchpad file that is pasted into Results with a line on what was
+  run (as roadmap 92's and 93's were). The check that stays in the suite is `worldTune.worlds.test.ts`.
+- **The cost row is measured after the registry's switch exists** (Task 24, at Checkpoint D), not at Gate A: there
+  is nothing to time before Task 19. Its bar is read on the whole added read of a step (Open Question 7).
+- **A pin moves in the commit that moves it.** Task 26: `resolveBands.test.ts`'s 84 bands become 85 and its two
+  world keys three. Task 29: Pacing's first box goes from two rows to three in `FleetParamsScreen.test.tsx`.
+- **The store's push has a blast radius.** From Task 27 `audioStore.ts` calls `AudioEngine.setTuneAmount` at module
+  load. Six test files mock `engine/AudioEngine`; two of them load the real store against an engine whose methods
+  are listed by hand (`audioStore.test.ts`, `audioStore.tempoSync.test.ts`) and gain the method. All six are run
+  before that commit.
+- **Measured numbers go into Results** at the end of this file. The docs take them from there (Phase 8).
+
+## Dependency Graph
+
+```
+Task 1 (commonNotes)    Task 2 (noteOnChord)    Task 3 (nextChordStart)    Task 4 (journeyTripAt)
+        └──────────────────────┴───────────┬───────────┴──────────────────────┘
+                                      Checkpoint A
+                 ┌─────────────────────────┴──────────────────────────┐
+   Task 5 (shares) ── Task 6 (long notes)              Task 12 (spans) ── Task 13 (which carry)
+   Task 7 (short notes) ── Task 8 (notes)              Task 14 (the cycle, in the clear)
+   Task 9 (worldTune, the worlds test)                 Task 15 (the order)
+   Task 10 (on a chord, a register) ── Task 11 (slow singer)
+              Checkpoint B                                        Checkpoint C
+                 └─────────────────────────┬──────────────────────────┘
+        Task 16 (run: tunes, chords, singers) ── Task 17 (run: presence, casting)
+                                           │
+                    Checkpoint = Gate A (stop) ── Task 18 (the picks, pinned)
+                                           │
+        Task 19 (the registry's switch) ── Task 20 (the lead) ── Task 21 (stepNotes plays it)
+                                           │
+        Task 22 (the dip's target) ── Task 23 (the ramps, killAll)
+                                           │
+                         Checkpoint D ── Task 24 (run: the cost)
+                                           │
+        Task 25 (words, schema) ── Task 26 (band, seed) ── Task 27 (the store: the live world changes)
+                                           │
+        Task 28 (a theme change)    Task 29 (the control)    Task 30 (a save) ── Task 31 (a link)
+                                           │
+                                      Checkpoint E
+                                           │
+        Task 32 (the two parameters) ── Task 33 (the switch applied) ── Task 34 (Gate B: stop)
+                                           │
+        Task 35 (MELODY, HARMONY)    Task 36 (AUDIO, SESSION, PROCEDURAL)    Task 37 (CLAUDE.md, roadmap, As built)
+                                           │
+                                  Checkpoint: Complete
+```
+
+Tasks 1 to 4 are independent of each other. Phase 2 (Tasks 5–11) and Phase 3 (Tasks 12–15) are independent of each
+other. Tasks 28, 29 and 30 are independent once Task 27 is in; so are 35 and 36.
+
+## Task List
+
+Every task names its **Proof**: **RED test** for behaviour (a test that imports or renders the code and fails
+first), **Run** for a measurement, **Look** or **Ear** for Crawford's gate, **Read** for docs. Only a RED-test task
+lists a `*.test.ts`. No file-text tests (CLAUDE.md). Where a task names a mutant (spec §5.1), the task runs it by hand
+and names it in the commit; a mutant that lives means the test is mended or the code goes. One commit per task, the
+suite green at each. A ticked box means the task was built and committed; its criteria are checked in its commit
+message. Each checkpoint stops for a report.
+
+### Phase 1: The reads the tune needs (pure; nothing calls them)
+
+- [ ] **Task 1: `harmonySystem.ts` — `commonNotes`, the chord table's eight commonest notes**
+
+  **Description:** Spec §1.6. `commonNotes(palettes = HARMONY_PALETTES)` ranks the table's notes by how many chords
+  hold each, then by how many slots, then from C upward, and returns the first eight names. A note is a pitch class
+  (`pitchClass`, already in the file), named as the table first spells it. The default table's list is worked out
+  once. The argument exists for a table a test writes. Nothing calls it yet.
+
+  **Proof:** RED test — `src/engine/harmonySystem.test.ts`: today's eight in order (fails: no such export).
+
+  **Acceptance criteria:**
+  - [ ] Today's table gives D, C, G, F, A, B, Bb, Ab, in that order.
+  - [ ] On a table written for the test: two notes held by as many chords rank by slots, two equal on both rank from
+        C upward, and a sharp and its flat count as one note under the table's first spelling.
+  - [ ] `paletteForMeasure` and `stepInPalette` pass their existing tests unmodified.
+  - [ ] Mutant killed: the rank by slots first (today's table then swaps Bb and Ab).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/harmonySystem.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** None.
+
+  **Files:** `src/engine/harmonySystem.ts`, `src/engine/harmonySystem.test.ts`
+
+  **Estimated scope:** S (one export, one test block)
+
+- [ ] **Task 2: `harmonySystem.ts` — `noteOnChord`, a tune note on a chord**
+
+  **Description:** Spec §1.7. `noteOnChord(palette, name, inUse?)` returns `{ noteIndex, octaveShift }`: the first
+  slot that holds the note, or, where the chord lacks it, the slot of the chord note fewest semitones away, up or
+  down. `inUse` is the set of tune notes this chord holds, read by pitch class; it settles a tie. A bend that crosses
+  C downward is an octave lower (`-1`), one that crosses B upward an octave higher (`1`), any other `0`.
+
+  **Proof:** RED test — `src/engine/harmonySystem.test.ts`: a held note, a bent note, a tie, a bend across the
+  octave.
+
+  **Acceptance criteria:**
+  - [ ] A note the chord holds plays from the first slot that holds it, with no shift, under either spelling (an Eb
+        is found on a chord that spells it D#).
+  - [ ] A note the chord lacks plays as the chord note fewest semitones away. On `B F# D# C# A B D# F#` a C with
+        nothing in use plays as the B below it, an octave down; no bend that stays inside C to B shifts.
+  - [ ] Two equally close: the one that is not in `inUse`; when both or neither are in it, the lower.
+  - [ ] Mutants killed: the tie sent up; the shift dropped.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/harmonySystem.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** None.
+
+  **Files:** `src/engine/harmonySystem.ts`, `src/engine/harmonySystem.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 3: `harmonySystem.ts` — `nextChordStart`, the measure a chord begins on**
+
+  **Description:** Spec §1.9. `nextChordStart(measure)` is the first measure at or after `measure` on which a chord
+  begins. It is the one new read of how long a chord holds, and it lives beside `MEASURES_PER_PALETTE_ENTRY`, which
+  stays private. Everything outside this file that needs a chord boundary asks it.
+
+  **Proof:** RED test — `src/engine/harmonySystem.test.ts`.
+
+  **Acceptance criteria:**
+  - [ ] A chord's first measure gives itself; a measure inside a chord gives the next chord's first measure.
+  - [ ] It agrees with `paletteForMeasure`: the palette changes at every measure it returns and at no other, over
+        the first 48 measures.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/harmonySystem.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** None.
+
+  **Files:** `src/engine/harmonySystem.ts`, `src/engine/harmonySystem.test.ts`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 4: `melodyJourney.ts` — `journeyTripAt`, where a trip starts and ends**
+
+  **Description:** Spec §1.9. `journeyTripAt(key, measure)` returns `{ index, start, end }`: the trip `measure` falls
+  in, counted from 0 on the journey's shares (the `trips` memo `drawnTo` keeps), and the measures it runs over,
+  `[start, end)`, at `JOURNEY_TIME_MAX` (the max time every robot travels at, as `journeyTurns` reads). It draws as
+  far ahead as the trip's end needs and changes no existing function.
+
+  **Proof:** RED test — `src/engine/melodyJourney.test.ts`, on journeys found by key so the cases are real trips.
+
+  **Acceptance criteria:**
+  - [ ] Every measure inside a trip gives the same trip; its `end` gives the next trip, whose `start` it is; the
+        trips cover the measures from 0 with no gap.
+  - [ ] A trip that opens with a drop starts on an odd measure. A robot that has crossed reads the same count from
+        `journeyAt(...).trip`.
+  - [ ] The same key gives the same trips whichever measure is asked first.
+  - [ ] Mutants killed: a robot's lagging trip read in place of the shares'; the end read from the trip's first pair.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/melodyJourney.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** None.
+
+  **Files:** `src/engine/melodyJourney.ts`, `src/engine/melodyJourney.test.ts`
+
+  **Estimated scope:** S
+
+### Checkpoint A: the reads
+- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
+- [ ] Four exports exist with their tests, and nothing in `src/` outside the tests calls them.
+- [ ] Read: nothing outside `harmonySystem.ts` reads how many measures a chord holds.
+- [ ] Reviewed with Crawford before Phase 2.
+
+---
+
+### Phase 2: The tune (pure: `src/engine/worldTune.ts`)
+
+Each step is a pure function of its numbers and a `rand` (spec §4), so a test hands it a syncopation of 0 or 1
+without hunting for a world that draws it. Every decision takes a fixed number of draws, used or not.
+
+- [ ] **Task 5: `worldTune.ts` — the shares**
+
+  **Description:** Spec §1.3. A new file. `tuneShares(rand)` takes four draws in order (which leads, the leader's
+  share, the second share, syncopation) and returns the leader (`'long' | 'short' | 'rest'`), the three shares in
+  sixteenths, and the syncopation from 0 to 1. The second share is a share of what is left (A1). The three are
+  rounded by largest remainder so they sum to `16 × TUNE_BARS` (A2); an exact tie in remainders goes to the earlier
+  of long, short, rest. Adds `TUNE_BARS` and the eight odds and share constants of spec §4.
+
+  **Proof:** RED test — `src/engine/worldTune.test.ts`: the three shares sum to 32 (fails: no such file).
+
+  **Acceptance criteria:**
+  - [ ] Over 5,000 draws each leader comes up within three points of its odds, as the constants give them.
+  - [ ] Each share lies inside the range the constants bound for its leader (today's draws fill 16–23, 7–14 and
+        1–4 sixteenths of long, short and rest when long notes lead; the same with long and short swapped when short
+        notes lead; 10–16, 2–5 and 13–19 when rests lead), and the three always sum to `16 × TUNE_BARS`.
+  - [ ] Four draws are taken, in that order.
+  - [ ] Mutant killed: the second share taken as points of the whole.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/worldTune.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** None.
+
+  **Files:** `src/engine/worldTune.ts`, `src/engine/worldTune.test.ts`, `src/constants/index.ts`
+
+  **Estimated scope:** S (a new file with one function)
+
+- [ ] **Task 6: `worldTune.ts` — the long notes**
+
+  **Description:** Spec §1.4. `placeLongNotes(share, syncopation, rand, total = 16 × TUNE_BARS)` returns the long
+  notes as `{ start, sixteenths }`. Three draws: the split (an even pick among the ways to split the share into the
+  most different lengths of `TUNE_LONG_MIN_SIXTEENTHS` to `TUNE_NOTE_MAX_SIXTEENTHS`, A4), the order, and the places
+  (an even pick among every way to set the lengths down in that order, inside the grid, without overlap, with exactly
+  `round(syncopation × k)` starts off the beat, A5). With no such placement, the nearest count that some placement
+  has. If no split into *k* lengths can meet the count, a split into *k* − 1 is tried first. Adds the two length
+  constants.
+
+  **Proof:** RED test — `src/engine/worldTune.test.ts`.
+
+  **Acceptance criteria:**
+  - [ ] For every share from 5 to 23 the notes' sixteenths sum to the share, in the most different lengths it allows
+        (one for 5–10, two for 11–17, three for 18–23), none overlapping and none past the end of the grid. A note
+        may cross the middle bar line. A share under 5 places nothing.
+  - [ ] At syncopation 0 every start is on a beat, and at 1 none is.
+  - [ ] On a one-bar grid (`total` 16), a share of 16 at syncopation 0 is one note on the beat: two different
+        lengths would leave one off it, so the split falls back to *k* − 1.
+  - [ ] Three draws are taken whatever is used.
+  - [ ] Mutant killed: the split skipped (one note of the whole share).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/worldTune.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 5 (the file).
+
+  **Files:** `src/engine/worldTune.ts`, `src/engine/worldTune.test.ts`, `src/constants/index.ts`
+
+  **Estimated scope:** M (the enumeration of splits and placements)
+
+- [ ] **Task 7: `worldTune.ts` — the short notes, and the rests they leave**
+
+  **Description:** Spec §1.5 (A6). `placeShortNotes(share, syncopation, taken, rand, total)` returns the short notes
+  placed on the sixteenths the long notes (`taken`) leave free. The lengths: 1 + 2 + 3 + 4 for each whole 10
+  sixteenths of the share, and what is left as the most different lengths of 1 to 4 that sum to it (a drawn pick
+  where there are two ways). `round(syncopation × count)` of them aim off the beat, and which is drawn. They are
+  placed longest first: an even pick among the free starts of the note's kind; with none of its kind, among the
+  others; with nowhere at all, one sixteenth shorter and tried again; a note that reaches nothing is left out. The
+  rests are the sixteenths no note covers.
+
+  **Proof:** RED test — `src/engine/worldTune.test.ts`.
+
+  **Acceptance criteria:**
+  - [ ] The notes never cover more sixteenths than the share; each is 1 to 4 long, inside the grid, on sixteenths
+        that neither a long note nor another short note holds.
+  - [ ] At syncopation 0 every note that has a free start on a beat takes one; at 1 every note that has a free start
+        off the beat takes one.
+  - [ ] A share of 10 is the lengths 1, 2, 3 and 4; a left-over of 5 is 1 + 4 or 2 + 3, both seen over many draws.
+        With no room at all nothing is placed.
+  - [ ] One draw for the split, one for which notes are off the beat, and one a note, taken whether used or not.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/worldTune.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 6.
+
+  **Files:** `src/engine/worldTune.ts`, `src/engine/worldTune.test.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 8: `worldTune.ts`, `melodyGenerator.ts` — the notes**
+
+  **Description:** Spec §1.6 (A7, A9, A10). `tunePlaces(notes, pitchRepeat, rand)` gives each note, in start order,
+  its place in `commonNotes()`, 0 to 7. A note belongs to the bar it starts in. Bar 1: a weighted draw on
+  `NOTE_INDEX_WEIGHTS`, which `melodyGenerator.ts` now exports, unchanged. If bar 1 has two notes or more and all
+  drew one place, its last note is drawn again from the other seven, by the same weights. Bar 2: each note takes the
+  place of the matching note of bar 1 on a roll under `pitchRepeat`, else a weighted draw of its own; the match is by
+  order, round and round. Two draws a note (the roll and the pick) and one redraw draw after bar 1's notes, each
+  taken whether used or not.
+
+  **Proof:** RED test — `src/engine/worldTune.test.ts`.
+
+  **Acceptance criteria:**
+  - [ ] Over many seeds a bar-1 note's places follow the weights (place 0 the most drawn, each place within three
+        points of its weight), and a bar 1 of two notes or more is never all one place.
+  - [ ] At a Pitch Repeat of 1 every bar-2 note has the place of its match in bar 1, by order, round and round when
+        bar 2 has more notes; at 0 none is copied. A bar 1 with no note leaves bar 2 its own draws.
+  - [ ] A note's two draws are the same whatever an earlier note's outcome was.
+  - [ ] `melodyGenerator.test.ts` passes unmodified.
+  - [ ] Mutant killed: the echo matched by step in place of order.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/worldTune.test.ts src/engine/melodyGenerator.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 5 (the file).
+
+  **Files:** `src/engine/worldTune.ts`, `src/engine/worldTune.test.ts`, `src/engine/melodyGenerator.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 9: `worldTune.ts` — a world's tune, and the 121 worlds**
+
+  **Description:** Spec §1.2 (1), §4. `worldTune(worldKey)` makes the three streams (`:tune:shares`, `:tune:rhythm`,
+  `:tune:notes`), draws Pitch Repeat as the notes stream's first draw (`TUNE_PITCH_REPEAT_MIN` to `MAX`, added
+  here), calls Tasks 5 to 8's steps and returns the `WorldTune`: its notes (`start`, `sixteenths`, `common`), its
+  leader, its shares as aimed for, its syncopation and its Pitch Repeat. Memoised per key, as the journey's shares
+  are. A new sweep file holds every sim world's tune to the rhythm's invariants.
+
+  **Proof:** RED test — `src/engine/worldTune.test.ts` (the same key gives the same tune) and
+  `src/engine/worldTune.worlds.test.ts` (the sweep).
+
+  **Acceptance criteria:**
+  - [ ] The same key gives the same tune on every call, and two keys differ.
+  - [ ] Each part reads its own stream: the tune equals the steps run on those three streams, and Pitch Repeat is
+        the first draw of `:tune:notes` whatever the rhythm drew.
+  - [ ] Over the 121 sim worlds (`SIM_SEED_COORDS`): no tune has overlapping notes or a note outside the two bars,
+        the long share is met exactly, every `common` is 0 to 7, and every tune has at least one note.
+  - [ ] The sweep's run time is noted in the commit.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/worldTune.test.ts src/engine/worldTune.worlds.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Tasks 5, 6, 7, 8.
+
+  **Files:** `src/engine/worldTune.ts`, `src/engine/worldTune.test.ts`, `src/engine/worldTune.worlds.test.ts`,
+  `src/constants/index.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 10: `worldTune.ts` — the tune on a chord, in a singer's register**
+
+  **Description:** Spec §1.7, §1.8 (A11, A12). `singersTune(tune, palette, singer)` returns one array of ordinary
+  `MelodyEvent`s a bar. Each note is an event in the bar it starts in: `startStep` 1 to 16, `sixteenths` its whole
+  length (a note that crosses the bar line keeps it, so a length past 16 is real), `noteIndex` the chord's slot for
+  it (`noteOnChord`, handed the tune's notes this chord holds as `inUse`), `octave` the middle of the singer's
+  `octaveRange`, `floor((min + max) / 2)`, moved by a bend's shift when that stays inside the range. `length` is a
+  placeholder, never read while `sixteenths` is present. A tune's slots on a chord are worked out once per chord.
+  This task is the singer with a floor of 1; Task 11 is the slow one. The comment on `MelodyEvent.sixteenths` in
+  `Robot.ts` changes in this commit: the tune writes it too, and past 16.
+
+  **Proof:** RED test — `src/engine/worldTune.test.ts`; the sweep gains the chords.
+
+  **Acceptance criteria:**
+  - [ ] A held note is on its first slot and a bent one on the closest chord note; a tie goes to the note the tune is
+        not using on that chord, else down.
+  - [ ] The octave is the middle of the range; a shift is taken inside the range and dropped outside it (a range of
+        one octave drops every shift).
+  - [ ] A floor of 1 keeps every note at its written start and length; no event has a rest, a mark, a pitch step or
+        a pitch lock; the same tune, chord and singer give the same events, ids included.
+  - [ ] The sweep: for every sim world and every chord the table plays (read measure by measure through
+        `paletteForMeasure`), every event's slot is 0 to 7.
+  - [ ] Mutant killed: the tie rule's third case dropped (`inUse` not handed on).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/worldTune.test.ts src/engine/worldTune.worlds.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Tasks 1, 2, 9.
+
+  **Files:** `src/engine/worldTune.ts`, `src/engine/worldTune.test.ts`, `src/engine/worldTune.worlds.test.ts`,
+  `src/types/Robot.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 11: `worldTune.ts` — the slow singer**
+
+  **Description:** Spec §1.8 (A13). With the singer's floor *f*, over the tune's notes in order: a note at least *f*
+  sixteenths long is kept; any other is tied into the kept note before it (it is left out, and that note sounds on to
+  its end); one with no kept note before it is left out; and if no note is *f* long, the tune's longest (the earliest
+  of equals) is kept as if it were.
+
+  **Proof:** RED test — `src/engine/worldTune.test.ts`: each of the four rules on a tune written for the test.
+
+  **Acceptance criteria:**
+  - [ ] Each rule holds on its own case. A tied note ends where its last tied note ended, may cross the bar line and
+        may be longer than a bar, and keeps the pitch it was struck on.
+  - [ ] A floor of 1 changes nothing (Task 10's cases pass unmodified).
+  - [ ] The sweep: for every sim world's tune and every floor from 1 to 16, the singer's version has at least one
+        note.
+  - [ ] Mutant killed: rule 4 dropped.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/worldTune.test.ts src/engine/worldTune.worlds.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 10.
+
+  **Files:** `src/engine/worldTune.ts`, `src/engine/worldTune.test.ts`, `src/engine/worldTune.worlds.test.ts`
+
+  **Estimated scope:** S
+
+### Checkpoint B: the tune
+- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
+- [ ] `worldTune.ts` imports no store, no clock, no Tone and no GSAP (spec §3), and no tune note, event or robot
+      carries a note name.
+- [ ] Every mutant named in Tasks 5 to 11 was run and is recorded in its commit.
+- [ ] Reviewed with Crawford before Phase 3.
+
+---
+
+### Phase 3: The presentation (pure: `src/engine/tunePresentation.ts`)
+
+- [ ] **Task 12: `tunePresentation.ts` — spans**
+
+  **Description:** Spec §1.9 (A14). A new file. `tuneSpanAt(worldKey, measure)` returns the span `measure` falls in:
+  `{ index, start, end }`. A span is a trip of the fleet's journey (`journeyTripAt` on
+  `journeyKey(worldKey, { kind: 'fleet' })`) that is longer than `TUNE_SHORT_TRIP_MEASURES`, with every short trip
+  after it. Span 0 starts at measure 0 whatever its first trip's length. A span starts on the first measure at or
+  after its trip's start on which a chord begins (`nextChordStart`), and ends where the next starts. Memoised per
+  key, drawn as far as asked. Adds `TUNE_SHORT_TRIP_MEASURES`.
+
+  **Proof:** RED test — `src/engine/tunePresentation.test.ts`, on journeys found by key.
+
+  **Acceptance criteria:**
+  - [ ] Span 0 starts at 0. A trip of `TUNE_SHORT_TRIP_MEASURES` or fewer starts no span; a trip one measure longer
+        does.
+  - [ ] Every span starts on a chord's first measure (a trip that opens with a drop starts its span a bar later),
+        each start is after the one before, and the spans cover the measures from 0 with no gap.
+  - [ ] The same key gives the same spans whichever measure is asked first.
+  - [ ] Mutant killed: the short-trip rule off by one.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tunePresentation.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Tasks 3, 4.
+
+  **Files:** `src/engine/tunePresentation.ts`, `src/engine/tunePresentation.test.ts`, `src/constants/index.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 13: `tunePresentation.ts` — which spans carry the tune**
+
+  **Description:** Spec §1.10 (A15). `tunePlaceAt(worldKey, amount, measure)` returns null when the measure's span
+  has no tune. Span 0 never carries it. A later span carries it when its roll,
+  `` alea(`${worldKey}:tune:span:${index}`) ``, is under `amount ÷ 100`. The place carries its span and `carried`,
+  the number of carrying spans before this one at this amount. No history: every span is read as if the amount had
+  always held. (The cycle's fields come in Task 14.)
+
+  **Proof:** RED test — `src/engine/tunePresentation.test.ts`.
+
+  **Acceptance criteria:**
+  - [ ] Span 0 never carries the tune. At 0 no span does, and at 100 every later span does.
+  - [ ] A span that carries at 30 still carries at 60.
+  - [ ] `carried` counts the carrying spans before this one, at this amount.
+  - [ ] Mutants killed: the roll compared the wrong way; `carried` read as the span's index.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tunePresentation.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 12.
+
+  **Files:** `src/engine/tunePresentation.ts`, `src/engine/tunePresentation.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 14: `tunePresentation.ts` — the cycle, and the statement in the clear**
+
+  **Description:** Spec §1.11, §1.14 (A16, A21). A carrying span is cut into cycles of `2 × TUNE_BARS` measures from
+  its first measure: the tune's bars, then as many of the lead's own. The place gains `cycleStart`, `bar` (the bar of
+  the tune this measure plays, or null) and `clear`. A statement needs its `TUNE_BARS` measures inside the span: one
+  that would not finish is not started, and its measures read `bar` null in a place that is still not null (the span
+  still has a lead). `clear` is true on the tune bars of the first cycle of a carrying span whose span before did not
+  carry, and nowhere else.
+
+  **Proof:** RED test — `src/engine/tunePresentation.test.ts`.
+
+  **Acceptance criteria:**
+  - [ ] From the span's first measure `bar` reads 0, 1, null, null, round and round, and `cycleStart` is each
+        cycle's first measure. The bar is counted from the span's start, never from a chord's first measure.
+  - [ ] In a span whose length leaves one measure for its last cycle, that measure reads `bar` null; with two left,
+        the statement is started.
+  - [ ] `clear` is true on exactly the two tune bars of the first cycle of a carrying span that follows one without
+        the tune, and false on that cycle's other bars, on later cycles, and in a span that follows a carrying one.
+  - [ ] Mutant killed: a statement started with one measure left.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tunePresentation.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 13.
+
+  **Files:** `src/engine/tunePresentation.ts`, `src/engine/tunePresentation.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 15: `tunePresentation.ts` — the order of singers**
+
+  **Description:** Spec §1.12 (A17). `tuneOrder(worldKey, roster, carried)` returns the robot ids that may be asked
+  to sing, first to last. Each robot has a place, a draw from `` alea(`${worldKey}:tune:order:${robot.id}`) ``. The
+  freelancers (no `companyId`) come first in the order of their draws, then the company robots in theirs, and each of
+  the two lists is turned by `carried`. It reads only `id` and `companyId`.
+
+  **Proof:** RED test — `src/engine/tunePresentation.test.ts`.
+
+  **Acceptance criteria:**
+  - [ ] Every freelancer comes before every company robot, whatever the turn, and the same world and roster give the
+        same order.
+  - [ ] `carried + 1` starts each list on its next robot, and a turn past the end of a list wraps.
+  - [ ] Moving one robot into a company leaves every other robot's place among its own list as it was.
+  - [ ] Mutant killed: the two lists turned as one.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tunePresentation.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 12 (the file).
+
+  **Files:** `src/engine/tunePresentation.ts`, `src/engine/tunePresentation.test.ts`
+
+  **Estimated scope:** S
+
+### Checkpoint C: the presentation
+- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
+- [ ] `tunePresentation.ts` is pure, and nothing in it reads how many measures a chord holds (it asks
+      `nextChordStart`).
+- [ ] The same world at the same measure gives the same place and the same order (spec §5.5's first criterion, as
+      far as the pure half goes).
+- [ ] Reviewed with Crawford before Phase 4.
+
+---
+
+### Phase 4: The numbers (no live change; nothing is heard yet)
+
+- [ ] **Task 16: Run — the tunes, the chords and the singers over the 121 worlds**
+
+  **Description:** Spec §5.3's first three rows. One table, a row a world: the leader; the shares aimed for and met;
+  how many notes; the long lengths; the syncopation aimed for and met; how much of the tune plays as written across
+  the chords, and its largest bend; how many of the world's twelve robots sing it whole; what its slowest robot's
+  version keeps. The robots are the roster baseline's, their floors at the top of the theme's tempo band, as
+  `melodyDevelopment.worlds.test.ts` builds them. Then across the worlds: how many tunes share a rhythm, how many
+  share their notes, how many are the same tune; by how much the short share falls short; and on how many note and
+  chord pairs two tune notes become one (the spec's 12.5 % with every tie sent down, which A11's rule is there to
+  lower). The run also names three worlds for Gate B: one led by long notes, one by short notes, one by rests.
+
+  **Proof:** Run — a throwaway `vite-node` script in the scratchpad, `npx vite-node --root <repo> <script>`.
+
+  **Acceptance criteria:**
+  - [ ] The tables are in Results with the date, what the script did, and the three worlds named.
+  - [ ] Each of spec §1.3's and §1.7's measured numbers is marked as matched or not by the built generator, with no
+        constant changed.
+
+  **Verification:**
+  - [ ] The run's output pasted into Results as written.
+
+  **Dependencies:** Checkpoints B and C.
+
+  **Files:** `docs/tasks/WORLD_MELODY.md`
+
+  **Estimated scope:** S (a script and a table)
+
+- [ ] **Task 17: Run — presence and casting**
+
+  **Description:** Spec §5.3's fourth and fifth rows. **Presence**, from `tunePlaceAt` over 2,000 measures a world,
+  with the dial at 30, 50, 70 and 100: the share of measures a statement sounds in; the wait for the first entry in
+  measures and in seconds at 60 BPM; the longest run of measures with no statement. **Casting**, from the shift sim
+  at 60 BPM (`buildShiftSimRoster` and `stepShiftLifecycle` over `SIM_SEED_COORDS`, as `runShiftCoverSim` steps
+  them), with every later span carrying: of all statements, the share with a freelancer out who is not leaving during
+  it, the share with only a company robot, and the share with nobody the order can use. The sim knows docking only,
+  so it stands for the Full tier (A25).
+
+  **Proof:** Run — a throwaway `vite-node` script, as Task 16's.
+
+  **Acceptance criteria:**
+  - [ ] Both tables are in Results with the date and what the script did.
+  - [ ] The presence table sits beside Q1's default band (30 to 70), so he can set the band from it.
+
+  **Verification:**
+  - [ ] The run's output pasted into Results as written.
+
+  **Dependencies:** Checkpoint C.
+
+  **Files:** `docs/tasks/WORLD_MELODY.md`
+
+  **Estimated scope:** S
+
+### Checkpoint = Gate A: the numbers (stop)
+- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
+- [ ] Results holds Task 16's and Task 17's tables.
+- [ ] **Crawford reads them and keeps or moves** spec §4's constants, §7.1's rules (A1 to A22), and Q1's band and
+      label. Nothing is wired or heard yet.
+
+- [ ] **Task 18: The picks, pinned**
+
+  **Description:** Whatever Gate A moved is changed in `src/constants/index.ts` and the spec, the runs it touches are
+  run again into Results, and any test that names a moved value moves in the same commit. A moved rule (one of A1 to
+  A22) is a task of its own, inserted here with its RED test. With nothing moved, this task is a line in Results
+  saying so.
+
+  **Proof:** RED test where a rule moves (the test fails first); otherwise Run.
+
+  **Acceptance criteria:**
+  - [ ] The constants are Gate A's, each with his date in its comment.
+  - [ ] Results holds the final rows, and spec §4 and §7 carry the same numbers and rules.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/worldTune.test.ts src/engine/worldTune.worlds.test.ts src/engine/tunePresentation.test.ts`
+        passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Gate A.
+
+  **Files:** `src/constants/index.ts`, the test files whose values move, `docs/specs/WORLD_MELODY.md`, this file
+
+  **Estimated scope:** XS to S
+
+---
+
+### Phase 5: The engine (the engine's dial is 0, so the live world does not change)
+
+- [ ] **Task 19: `melodyRegistry.ts` — the lead's tune entries**
+
+  **Description:** Spec §1.13. `entriesForStep(robotOf, worldKey, bpmTop, at, tune?)` gains a fifth argument: the
+  measure's lead (`TuneLead`: `robotId`, `bar`, `clear`, exported here) with the measure's palette. For the lead on a
+  tune bar, `entriesOnStep` gives the tune's entries for that bar: `singersTune(worldTune(worldKey), palette,
+  { floor, octaveRange })[bar]`, the floor as the journey reads it (`robotJourney`). They are kept by step per bar,
+  chord, floor, octave range and world key, four a robot, least recently read first out, as the developed melodies
+  are. Every other robot, and the lead on its own bars, gets what it gets today. AudioEngine's call does not pass the
+  argument yet.
+
+  **Proof:** RED test — `src/engine/audioEngine/melodyRegistry.test.ts` (new): the lead's entries on a tune bar are
+  the tune's.
+
+  **Acceptance criteria:**
+  - [ ] With no fifth argument, or a lead whose `bar` is null, every robot's entries equal the call without it.
+  - [ ] For the lead on a tune bar its entries are the tune's for that bar, palette and singer, each with no accent,
+        level, floor or click-track flag; every other robot's are untouched, in registration order.
+  - [ ] A robot the store does not hold, or one on the Click Track, plays what is registered even when named as the
+        lead.
+  - [ ] A repeat read hands back the kept entries; a new chord, bar, floor, octave range or world key builds once.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/audioEngine/melodyRegistry.test.ts src/engine/AudioEngine.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 11.
+
+  **Files:** `src/engine/audioEngine/melodyRegistry.ts`, `src/engine/audioEngine/melodyRegistry.test.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 20: `AudioEngine.ts` — the measure's lead, and the engine's copy of the dial**
+
+  **Description:** Spec §1.12, §1.15 (A18, A19). `AudioEngine.setTuneAmount(amount)` keeps the dial in module state:
+  clamped to `TUNE_AMOUNT_MIN`–`TUNE_AMOUNT_MAX` (added here), a NaN read as 0, kept through `killAll`, 0 until
+  something pushes. `tuneLeadAt(measure)` returns the measure's `TuneLead` or null. At 0, and where `tunePlaceAt`
+  gives no place, there is none. Otherwise the lead is the first robot of `tuneOrder` that can sing: the store holds
+  it, it is not on the Click Track, `mayRobotTrigger` passes it, no station fade is recorded for it, and its
+  `exitsAtMeasure` is not one of the statement's measures. It is read when a measure is first asked for and kept: the
+  cycle's lead stays for its four measures while it can still trigger, the first robot that can sing takes over from
+  the measure it cannot (and is kept in turn), and a measure with nobody is asked again at the next. Answers are kept
+  per world key, dial value and measure, a few measures deep, and `killAll` drops them. Nothing calls `tuneLeadAt`
+  yet.
+
+  **Proof:** RED test — `src/engine/AudioEngine.test.ts`, in worlds and measures found with `tunePlaceAt`.
+
+  **Acceptance criteria:**
+  - [ ] With nothing pushed, at 0, in span 0 and in a span without the tune there is no lead. `setTuneAmount` clamps
+        (150 reads as 100, −5 and NaN as 0) and its value survives `killAll`.
+  - [ ] The lead is the first robot in the order that can sing: a muted robot, a docked one, one outside the sounding
+        set, one not soloed under a Solo, one on the Click Track, one with a station fade recorded and one whose
+        `exitsAtMeasure` is in the statement are each passed over. With nobody, none.
+  - [ ] The lead is the same for the four measures of its cycle and for a second read of a measure; when it can no
+        longer trigger, the next robot that can sing has the following measure and keeps the cycle.
+  - [ ] A dial move and a new world key each give a fresh read, and after `killAll` nothing is kept.
+  - [ ] Mutant killed: the memo keyed on the measure alone.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/AudioEngine.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Tasks 14, 15.
+
+  **Files:** `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.test.ts`, `src/constants/index.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 21: `AudioEngine.ts` — `stepNotes` plays the tune**
+
+  **Description:** Spec §1.13. `stepNotes` asks `tuneLeadAt(at.measure)` once a step and, when there is a lead on a
+  tune bar, hands it to `entriesForStep` with the measure's palette, which it still reads once. The tune's notes then
+  resolve as any event's: the slot through the palette, `sixteenths` in seconds at the live tempo, the velocity any
+  unaccented note has, the singer's Dynamics and the fleet's Humanize (A22), `time + MIN_LEAD`. The trigger and the
+  early announcement both come through here, so they agree.
+
+  **Proof:** RED test — `src/engine/AudioEngine.test.ts`: on a tune bar the lead's notes are the tune's.
+
+  **Acceptance criteria:**
+  - [ ] On a tune bar the lead's notes are the tune's for that bar on the measure's chord (name, octave, length in
+        seconds), with no accent multiplier, at `time + MIN_LEAD` plus its Humanize roll; on the cycle's other two
+        bars they are its own. At most one robot is on the tune in a measure.
+  - [ ] Every other robot's notes are, step for step, what they are with the dial at 0; and with the dial at 0 every
+        robot's notes are today's over a whole carrying span.
+  - [ ] An earlier read of a step (the announcement's) and the trigger's read give the same notes.
+  - [ ] `paletteForMeasure` is read once a step.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/AudioEngine.test.ts src/engine/audioEngine/melodyRegistry.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Tasks 19, 20.
+
+  **Files:** `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 22: `headroom.ts`, `AudioEngine.ts` — the dip in `busGainTarget`**
+
+  **Description:** Spec §1.14 (A20, A21). `TUNE_DIP_DB` (−4) and `TUNE_CLEAR_DB` (−12) with their gains go beside
+  `HIGHLIGHT_DIP_DB` in `headroom.ts`. On a measure's first step `processMelodyStep` takes the measure's lead and
+  level (none, the dip, or the clear level on a clear statement's tune bars) into module state. `busGainTarget` gains
+  a fourth factor: while a measure has a lead, every other robot's target is multiplied by that level's gain. A robot
+  under both this and a Highlight takes the deeper of the two, never their product. This task writes to no existing
+  voice: a voice built later, and any Volume or Highlight write, lands on the new target because each already goes
+  through `busGainTarget`.
+
+  **Proof:** RED test — `src/engine/AudioEngine.test.ts`: a voice reserved after a carrying measure's first step
+  starts at its Volume's gain times `TUNE_DIP_GAIN`.
+
+  **Acceptance criteria:**
+  - [ ] While a measure has a lead, a voice reserved for any other robot starts at its Volume's bus gain times
+        `TUNE_DIP_GAIN`, and `TUNE_CLEAR_GAIN` on a clear statement's tune bars; the lead's starts at its Volume's
+        alone. The level holds on the lead's own bars as on the tune's.
+  - [ ] With a Highlight live, a robot under both is at the deeper of the two gains.
+  - [ ] A Volume write (`updateRobotMasterVolume`) lands on the dipped target. With no lead every target is today's.
+  - [ ] Mutants killed: the dip on the lead; the two dips multiplied.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/AudioEngine.test.ts src/engine/audioEngine/headroom.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 20.
+
+  **Files:** `src/engine/audioEngine/headroom.ts`, `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 23: `AudioEngine.ts` — the ramp on a change, and `killAll`**
+
+  **Description:** Spec §1.14. When a measure's first step finds the lead or the level changed from the last it set,
+  every reserved voice ramps to its new target over `TUNE_DIP_RAMP_SECONDS` (0.5, beside `HIGHLIGHT_RAMP_SECONDS`)
+  from the tick's own time, through `rampOver`. A robot with a station fade recorded is left alone, as in
+  `writeBusGain`. No change, no write, and no step but a measure's first writes. `killAll` clears the level and the
+  kept leads, so a replaced world starts with no dip.
+
+  **Proof:** RED test — `src/engine/AudioEngine.test.ts`: one ramp a voice on the first step of a carrying span.
+
+  **Acceptance criteria:**
+  - [ ] On a change each reserved voice gets one ramp to its new target, 0.5 s long, from the tick's time: at a
+        carrying span's first measure, from the clear level to the dip two measures on, and back up at the span's
+        end.
+  - [ ] A first step that changes nothing writes nothing, and steps 2 to 16 never write. The ramps are counted on
+        gains the test built itself.
+  - [ ] A robot under a station fade gets no write. After `killAll` a voice reserved for any robot starts at its
+        Volume's gain.
+  - [ ] Mutant killed: the write on every step.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/AudioEngine.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 22.
+
+  **Files:** `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.test.ts`
+
+  **Estimated scope:** S
+
+### Checkpoint D: the engine
+- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [ ] No Tone node, synth or timeline was added, and no timer: the tune's notes go through `stepNotes` and
+      `scheduleNote` with `MIN_LEAD`, and the dip rides each robot's existing bus gain (spec §3).
+- [ ] With nothing pushing the dial, the app sounds as `main` does (the engine's copy is 0).
+- [ ] Reviewed with Crawford before Task 24.
+
+- [ ] **Task 24: Run — the cost of a step**
+
+  **Description:** Spec §5.3's last row, as roadmap 93 measured it (docs/PERFORMANCE.md, "Journey dynamics"): one
+  fixed fleet of twelve robots, registered, read over measures 1 to 1,500, every step, a warm-up then seven timed
+  runs, the median kept. Two arms in one session, switched twice (A, B, A, B): the dial at 0 (`entriesForStep` as
+  today), and at 100 (the measure's place and the order's first robot, then `entriesForStep` handed the lead). The
+  bar is spec §5.5's: no more than 2 µs a step over today's, read on the whole added read.
+
+  **Proof:** Run — a throwaway `vite-node` script, as Task 16's.
+
+  **Acceptance criteria:**
+  - [ ] Results holds both arms' medians and spreads beside roadmap 93's 13.5 µs, with the date and what was run.
+  - [ ] The bar is marked met or missed. A miss stops for Crawford with options; the bar is not moved to pass.
+
+  **Verification:**
+  - [ ] The run's output pasted into Results as written.
+
+  **Dependencies:** Checkpoint D.
+
+  **Files:** `docs/tasks/WORLD_MELODY.md`
+
+  **Estimated scope:** XS
+
+---
+
+### Phase 6: The dial (the live world changes at Task 27)
+
+The dial is a world's pacing setting, drawn again with each world's name as the tempo is. It is not built on
+Humanize's seed-once path (Architecture Decisions).
+
+- [ ] **Task 25: `fleet.ts`, `audioRigConfig.ts` — the dial's words and its schema**
+
+  **Description:** Spec §1.15, with Gate A's label. A content entry `'fleet.pacing.tuneAmount'`: the label ("Melody"
+  unless he moved it), a unit of " %", and one line of help saying what the share is and that 0 turns the tune off.
+  A line in the `'fleet.pacing'` intro's list and a clause in `'fleet.world'`'s. All stand-in copy, in the voice of
+  `docs/reference/copy-tone-guide.md`, marked in the file for backlog 62's pass. `TUNE_AMOUNT_SCHEMA` in
+  `audioRigConfig.ts`: a horizontal `sliderLinear`, `TUNE_AMOUNT_MIN` to `TUNE_AMOUNT_MAX` by 1, id
+  `audioRig.tuneAmount`, a bare Pacing setting like `BPM_SCHEMA`, never in `AUDIO_RIG_CONFIG`'s array.
+
+  **Proof:** RED test — `src/data/audioRigConfig.test.ts`: the schema's range, step, id and labels (fails: no such
+  export).
+
+  **Acceptance criteria:**
+  - [ ] The schema is as described, and its labels, unit and help come from the content entry.
+  - [ ] The `'fleet.pacing'` intro names the dial by its label, as it names the other rows.
+  - [ ] `src/content/content.test.ts` passes: no display string sits outside `src/content/`.
+
+  **Verification:**
+  - [ ] `npx vitest run src/data/audioRigConfig.test.ts src/content` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Gate A (the label); Task 20 (the two bounds).
+
+  **Files:** `src/content/copy/fleet.ts`, `src/data/audioRigConfig.ts`, `src/data/audioRigConfig.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 26: `bandKeys.ts`, `classic.ts`, `globalAudioSeed.ts` — the band and the seed**
+
+  **Description:** Spec §1.15, with Gate A's band. `'tuneAmount'` joins `WORLD_RANGE_KEYS`, and Classic's row is
+  `{ min: 30, max: 70 }` unless he moved it. No theme or aspect column names it. `generateTuneAmount(id, name)` in
+  `globalAudioSeed.ts`: an even draw (`getUniformSeededVal`) on the world's name at `'globalAudio.tuneAmount'`, into
+  `getBand('tuneAmount')`, quantized to the schema's step. Pins moved here: `resolveBands.test.ts`'s 84 bands become
+  85, its two world keys three, its expected Classic table gains the row, and its bounds table gains
+  `[TUNE_AMOUNT_MIN, TUNE_AMOUNT_MAX]`.
+
+  **Proof:** RED test — `src/utils/globalAudioSeed.test.ts` (no such export) and
+  `src/data/bands/resolveBands.test.ts` (the pins fail first).
+
+  **Acceptance criteria:**
+  - [ ] `generateTuneAmount` is a whole number inside the loaded world's band, the same for the same name, and over
+        many names it reaches both ends of the band.
+  - [ ] It is drawn on its own dataId: no other seeded value moves when it is drawn.
+  - [ ] Classic holds the row, and a band outside the slider's range is reported as a problem.
+
+  **Verification:**
+  - [ ] `npx vitest run src/utils/globalAudioSeed.test.ts src/data/bands` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Gate A (the band); Task 25.
+
+  **Files:** `src/data/bands/bandKeys.ts`, `src/data/bands/classic.ts`, `src/utils/globalAudioSeed.ts`,
+  `src/utils/globalAudioSeed.test.ts`, `src/data/bands/resolveBands.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 27: `audioStore.ts` — the dial in the store, drawn with each world's name**
+
+  **Description:** Spec §1.15, Q2 as answered. **The live world changes here:** from this commit a world has a tune.
+  `tuneAmount` (0 until the first draw; no sentinel) and `setTuneAmount`: truncated to a whole number, clamped to
+  0–100, a NaN read as 0, written, then pushed to `AudioEngine.setTuneAmount`. `regenerateTuneAmountFromSeed(id,
+  name)` draws `generateTuneAmount` and writes it through the setter. The style-sync
+  (`syncGlobalAudioToCurrentAttenuationStyle`) calls it beside `regenerateBpmFromSeed`, so it runs at page load and
+  on every change of the world's name. The two engine mocks that list methods by hand gain `setTuneAmount`.
+
+  **Proof:** RED test — `src/stores/audioStore.test.ts`: on module load the dial is a whole number inside its band
+  and the engine has been pushed it.
+
+  **Acceptance criteria:**
+  - [ ] On module load the dial is a whole number inside its band, pushed to the engine once.
+  - [ ] `setTuneAmount` stores and pushes the same value over a table of inputs (a fraction truncated, 150 as 100,
+        −5 and NaN as 0), and calls no other engine setter.
+  - [ ] A change of the world's name draws the dial again and pushes it, a hand-set value replaced
+        (`worldTransition.test.ts`, beside the tempo's two cases). A plot move under the same name leaves a hand-set
+        dial where it is.
+  - [ ] Mutants killed: the setter not pushing; the draw skipped on a later name change.
+
+  **Verification:**
+  - [ ] `npx vitest run src/stores src/systems/worldTransition.test.ts` passes.
+  - [ ] The six files that mock `engine/AudioEngine` pass: `src/stores/audioStore.test.ts`,
+        `src/stores/audioStore.tempoSync.test.ts`, `src/animation/sceneWash.test.ts`,
+        `src/components/panels/screen/screens/OffScreen.test.tsx`, `src/systems/powerController.test.ts`,
+        `src/systems/powerController.world.test.ts`.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Tasks 20, 26.
+
+  **Files:** `src/stores/audioStore.ts`, `src/stores/audioStore.test.ts`, `src/stores/audioStore.tempoSync.test.ts`,
+  `src/systems/worldTransition.test.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 28: `audioStore.ts`, `worldTransition.ts` — a theme change**
+
+  **Description:** Spec §1.15. `GlobalHalfMoves` gains `tuneAmount`. `deriveGlobalHalfMoves` draws it under each
+  loading and carries it only when the two draws differ; `applyGlobalHalfMoves` writes it through the setter. So a
+  theme picked in place moves the dial only when its band moves the draw. Where a theme rides on a plot move,
+  `regenerateGlobalHalfFromSeed` draws the dial again beside the tempo.
+
+  **Proof:** RED test — `src/systems/aspectDeal.widened.test.ts`: a theme whose band moves the draw writes the dial
+  through its setter.
+
+  **Acceptance criteria:**
+  - [ ] A theme whose band moves the draw moves the dial, and the engine is pushed the new value; one whose draw
+        lands where the old one did carries no `tuneAmount` and pushes nothing.
+  - [ ] A theme riding on a plot move draws the dial again (`worldTransition.test.ts`).
+  - [ ] A theme picked in place leaves a hand-set dial alone when its band does not move the draw.
+
+  **Verification:**
+  - [ ] `npx vitest run src/systems/aspectDeal.widened.test.ts src/systems/worldTransition.test.ts src/stores` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 27.
+
+  **Files:** `src/stores/audioStore.ts`, `src/systems/worldTransition.ts`, `src/systems/aspectDeal.widened.test.ts`,
+  `src/systems/worldTransition.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 29: `FleetParamsScreen.tsx` — the dial in Pacing's first box**
+
+  **Description:** Spec §1.15, Q3 as answered. A third row of box `fleetParams.pacing.p1`, under Tempo and Humanize:
+  a `SliderLinear` on `TUNE_AMOUNT_SCHEMA`, its value from the store, its change through a module-level
+  `setTuneAmount` as the other rows have. `PacingPanel` subscribes to the value. Nothing else on the screen changes.
+  The pinned row count of the first box moves from 2 to 3 in this commit.
+
+  **Proof:** RED test — `src/components/panels/screen/screens/FleetParamsScreen.test.tsx`: the first box holds
+  Tempo, Humanize and the dial, a row each.
+
+  **Acceptance criteria:**
+  - [ ] The first box holds the three rows in that order, and only Tempo's cell is featured.
+  - [ ] The slider shows the stored value, 0 to 100. An edit calls `setTuneAmount` once with the next whole number
+        and no other Pacing setter; Home and End reach 0 and 100. Its help button is there.
+  - [ ] Pacing re-renders on a `tuneAmount` change, and the other rows keep their values when it moves.
+
+  **Verification:**
+  - [ ] `npx vitest run src/components/panels/screen/screens/FleetParamsScreen.test.tsx` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [ ] Look, at Checkpoint E: Fleet Params, World, Pacing at desktop width and at 360 px. The three rows sit in the
+        first box, and the box keeps its width as the dial's readout changes.
+
+  **Dependencies:** Tasks 25, 27.
+
+  **Files:** `src/components/panels/screen/screens/FleetParamsScreen.tsx`,
+  `src/components/panels/screen/screens/FleetParamsScreen.test.tsx`
+
+  **Estimated scope:** S
+
+- [ ] **Task 30: `session.ts`, `sessionDiff.ts` — a save**
+
+  **Description:** Spec §1.15. `SessionPayload.tuneAmount?`. `buildSessionPayload` writes the live value every time.
+  `applySessionPayload` restores it through `setTuneAmount`, after the world change, so a save's value wins over the
+  new name's seed. A payload is untrusted there: a `tuneAmount` that is not a finite number is ignored. A payload
+  without the field leaves the dial as the world change left it.
+
+  **Proof:** RED test — `src/utils/sessionDiff.test.ts`: a save captures the dial and a load restores it.
+
+  **Acceptance criteria:**
+  - [ ] A save carries the live value; a load of it sets the store and pushes the engine, whatever the dial was and
+        whichever name the save holds.
+  - [ ] A payload with no `tuneAmount`, and one whose `tuneAmount` is a string, a NaN or an infinity, leaves the
+        dial where the world change left it.
+
+  **Verification:**
+  - [ ] `npx vitest run src/utils/sessionDiff.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 27.
+
+  **Files:** `src/types/session.ts`, `src/utils/sessionDiff.ts`, `src/utils/sessionDiff.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 31: `seedBaseline.ts`, `worldDiffCodec.ts` — a link**
+
+  **Description:** Spec §1.15. `tuneAmount` joins `WorldSeedBaseline` (the name's seeded value under the identity's
+  loading), `WorldDiff` and `PACING_KEYS`, and `fillWorldFromSeed` takes the diff's value, else the seed's. On the
+  wire its short key is `ta`, checked as a number with the other pacing scalars. The two shared fixtures in
+  `src/testUtils/worldLinkFixtures.ts` carry it: the untouched world its seed, the fully edited world a value off its
+  seed (the parity-fixture rule).
+
+  **Proof:** RED test — `src/utils/seedBaseline.test.ts`: a dial off its seed is in the diff.
+
+  **Acceptance criteria:**
+  - [ ] The diff carries `tuneAmount` only when the payload's value differs from the name's seed, and the fill gives
+        back the diff's value, else the seed's.
+  - [ ] On the wire `ta` is written when the diff carries the key and absent when it does not, and reads back to the
+        same number. A `ta` that is not a number fails the shape check.
+  - [ ] `worldLink.test.ts` and `worldLinkBoot.test.ts` pass with the two fixtures carrying the key.
+  - [ ] Mutant killed: `ta` written when the value equals the seed.
+
+  **Verification:**
+  - [ ] `npx vitest run src/utils/seedBaseline.test.ts src/utils/worldDiffCodec.test.ts src/utils/worldLink.test.ts src/utils/worldLinkBoot.test.ts`
+        passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Tasks 26, 30.
+
+  **Files:** `src/utils/seedBaseline.ts`, `src/utils/worldDiffCodec.ts`, `src/testUtils/worldLinkFixtures.ts`,
+  `src/utils/seedBaseline.test.ts`, `src/utils/worldDiffCodec.test.ts`
+
+  **Estimated scope:** S
+
+### Checkpoint E: the dial
+- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean (note any failure that is not
+      this branch's).
+- [ ] Task 29's Look, done in a live browser and recorded here, or flagged as not done.
+- [ ] A world's tune is the same on every load, the dial is drawn with the world's name, and it is saved, loaded
+      and linked (spec §5.5).
+- [ ] Reviewed with Crawford before Phase 7.
+
+---
+
+### Phase 7: The listening switch, and his ear
+
+- [ ] **Task 32: `debugParams.ts` — `?tune=always` and `?lead=<n>`**
+
+  **Description:** Spec §1.16 (A24), Q5 as answered: the dev server only. `parseTuneParam(raw)` is on only for
+  `always` (any case). `parseLeadParam(raw)` is a whole number from 1 to `MAX_ROBOTS`, else none. The boot-time read
+  takes `DEV_TUNING` as an argument of a pure function, so both read as off outside it whatever the URL says.
+  `isTuneAlways()` and `getLeadOverride()` hand out the result. Neither is stored, saved or linked, and there is no
+  control and no content string.
+
+  **Proof:** RED test — `src/utils/debugParams.test.ts`, beside `parseNotesParam`'s.
+
+  **Acceptance criteria:**
+  - [ ] `always`, `ALWAYS` are on; absent, a bare `?tune`, `1`, `on` and anything else are off.
+  - [ ] `1` to `12` are that place; `0`, `13`, `2.5`, a word and absent are none.
+  - [ ] With the dev flag handed in as false, both are off for every input.
+
+  **Verification:**
+  - [ ] `npx vitest run src/utils/debugParams.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** None.
+
+  **Files:** `src/utils/debugParams.ts`, `src/utils/debugParams.test.ts`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 33: `tunePresentation.ts`, `AudioEngine.ts` — the switch applied**
+
+  **Description:** Spec §1.16. `tunePlaceAt` gains an `always` argument: every span carries the tune, span 0
+  included, whatever the amount, 0 included. No span then follows one without the tune, so nothing is stated in the
+  clear. `tuneOrder` gains a `first` argument: that robot leads the order ahead of the freelancers, the rest as they
+  were, an unknown id changing nothing. `tuneLeadAt` hands both in from Task 32's reads, the place *n* of the roster
+  mapped to its robot's id.
+
+  **Proof:** RED test — `src/engine/tunePresentation.test.ts` (the two arguments) and
+  `src/engine/AudioEngine.test.ts` (the engine reads the switch).
+
+  **Acceptance criteria:**
+  - [ ] With `always`, measure 0 has a place at any amount and `clear` is never true; without it every Phase 3 test
+        passes unmodified.
+  - [ ] With `first`, the named robot is first and still passed over when it cannot sing.
+  - [ ] Under `?tune=always` a world's first measures have a lead with the dial at 0; under `?lead=3` the roster's
+        third robot sings whenever it can.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tunePresentation.test.ts src/engine/AudioEngine.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Tasks 21, 32.
+
+  **Files:** `src/engine/tunePresentation.ts`, `src/engine/tunePresentation.test.ts`, `src/engine/AudioEngine.ts`,
+  `src/engine/AudioEngine.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 34: Gate B — Crawford's ear (stop)**
+
+  **Description:** Spec §5.4. First a listening list goes into Results: Task 16's three worlds (one led by long
+  notes, one by short, one by rests) as world links, each with its tune written out as note names and lengths; the
+  measures its Db and B chords fall on (read through `paletteForMeasure`); a robot of each with a high floor, to hear
+  with `?lead=<n>`; and, at the seeded dial, the measure and the seconds at which its first carrying span starts.
+  Then his listen, on desktop and on a phone. The switch works on the dev server only, so the phone opens the dev
+  server over the network (`npx vite --host`); the seeded dial needs no switch and can be heard on any build. The
+  statement in the clear is heard without `?tune=always`, since with it no span is without the tune. He hard-reloads
+  before listening: an edit to an engine or store file while the dev page is open leaves the audio graph split.
+
+  **Proof:** Ear — Crawford's, on the built branch after a hard reload.
+
+  **Acceptance criteria:**
+  - [ ] He answers: is it heard as the tune; would he know it again; the bends on the Db and B chords; a slow
+        singer's version; the dip's depth and its ramp; the statement in the clear, arriving on the bar line (Q4);
+        the cycle of tune and own melody; how much of it there is at the seeded dial.
+  - [ ] Each answer is written into Results with his words and the date. Anything he moves becomes a task inserted
+        here, before Phase 8.
+
+  **Verification:**
+  - [ ] His words quoted in Results.
+
+  **Dependencies:** Checkpoint E; Task 33.
+
+  **Files:** this file
+
+  **Estimated scope:** XS for the agent; the gate is his
+
+---
+
+### Phase 8: Docs
+
+- [ ] **Task 35: `docs/MELODY_SYSTEM.md`, `docs/HARMONY_SYSTEM.md` — the tune as shipped**
+
+  **Description:** MELODY_SYSTEM.md gains a section for the world tune: the shares, the rhythm, the notes, the tune
+  on a chord, a singer's version, spans, the cycle, who sings, and the registry's switch in Playback Integration.
+  HARMONY_SYSTEM.md gains `commonNotes`, `noteOnChord` and `nextChordStart` in its API section, and `stepInPalette`,
+  which that section omits today. Every name and number is checked against the shipped source and Results, not this
+  plan.
+
+  **Proof:** Read — human review. No test file.
+
+  **Acceptance criteria:**
+  - [ ] Every function, constant and stream named exists in the shipped source, and every figure is in Results.
+  - [ ] No sentence says the existing sound is kept (the pre-v1 rule).
+
+  **Verification:**
+  - [ ] Manual review against the source.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Gate B.
+
+  **Files:** `docs/MELODY_SYSTEM.md`, `docs/HARMONY_SYSTEM.md`
+
+  **Estimated scope:** S (docs only)
+
+- [ ] **Task 36: `docs/AUDIO_SYSTEM.md`, `docs/SESSION_STORAGE.md`, `docs/PROCEDURAL_GENERATION.md`**
+
+  **Description:** AUDIO_SYSTEM.md: the note resolution pipeline's read of the lead, `busGainTarget`'s fourth factor
+  and the write on a measure's first step, and the third world key in the band table. SESSION_STORAGE.md: the dial in
+  a save and on the link (`ta`), and that it is drawn with each world's name. PROCEDURAL_GENERATION.md: the five
+  `:tune:` streams and the dial's dataId.
+
+  **Proof:** Read — human review. No test file.
+
+  **Acceptance criteria:**
+  - [ ] Each doc matches the shipped source, name for name.
+
+  **Verification:**
+  - [ ] Manual review against the source.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Gate B.
+
+  **Files:** `docs/AUDIO_SYSTEM.md`, `docs/SESSION_STORAGE.md`, `docs/PROCEDURAL_GENERATION.md`
+
+  **Estimated scope:** S (docs only)
+
+- [ ] **Task 37: CLAUDE.md's two lines, roadmap 95, and the spec's "As built"**
+
+  **Description:** Spec Q6, his "ok". The wording below is shown to him again before the commit, because the
+  guardrails are his. In the Melody Logic guardrail, after its first sentence: "The world tune stores places in the
+  chord table's commonest notes (0..7) and plays as slot indices worked out for each chord, never a letter." On the
+  `docs/MELODY_SYSTEM.md` reference line, added at its end: "and the world tune (a seeded two-bar tune, its notes on
+  each chord, a singer's version, and who sings it when; roadmap 95)". Nothing else in CLAUDE.md moves. Roadmap 95's
+  entry says the first feature is built and what the gates moved; the second and third features still wait for their
+  interviews, so the entry is not archived. The spec gains an "As built" section: every constant as shipped, what
+  each gate moved, each of §5.5's criteria marked, and where the build left the spec (this plan's own departures
+  among them). A line in `plan.md` if he places the roadmap item.
+
+  **Proof:** Read — human review. No test file.
+
+  **Acceptance criteria:**
+  - [ ] CLAUDE.md's forbidden list and its other guardrails are untouched; the two lines read as he approved them.
+  - [ ] The spec's "As built" lists every departure and marks spec §5.5 criterion by criterion.
+
+  **Verification:**
+  - [ ] Manual review against the source.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Tasks 35, 36.
+
+  **Files:** `CLAUDE.md`, `docs/todo/roadmap.md`, `docs/specs/WORLD_MELODY.md`, this file
+
+  **Estimated scope:** S (docs only)
+
+### Checkpoint: Complete
+- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [ ] Every acceptance criterion above is met, and spec §5.5 is marked criterion by criterion in the spec's "As
+      built".
+- [ ] CLAUDE.md's PR checklist holds: no synth in a component, no timeline or ref in state, all scheduling on the
+      transport with `MIN_LEAD`, state JSON-serialisable (`tuneAmount` is a number).
+- [ ] Any browser or ear check not done in the session is flagged here, never skipped silently.
+- [ ] Ready for Crawford's PR.
+
+## Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| The first-cut shares, lengths and weights make tunes that are not heard as tunes, or that sound alike from world to world | High | Gate A reads every number over 121 worlds before anything is wired (Task 16 counts shared rhythms and notes). Gate B is his ear. Every number is a constant the tests read, so moving one rewrites no test. |
+| Bending makes two tune notes into one on a chord, so the tune loses its shape there | Medium | A11's tie rule; Task 16 reports the share beside the 12.5 % measured with every tie sent down. Gate B listens on the Db and B chords, where most bends are. |
+| The lead is read before the bar line (the early announcement asks first) and the robot is muted or docks just after | Medium | The lead is asked again on every measure's first read (Task 20), so a statement loses at most one bar before the next robot takes it. Tested by muting between two measures. |
+| The store's push at module load breaks a test file that mocks the engine | Medium | Task 27 names the six mock sites and runs them before its commit; the full suite follows at Checkpoint E. |
+| A Volume swell on a robot during the dip's half-second ramp finishes that robot's ramp in one tick (A20, read from `rampOrSet`, not measured) | Low | Not handled here. Gate B listens for a step in a world with swells running; if he hears one, the swell's write learns to keep the ramp, as a task before Phase 8. |
+| On a phone only four robots sound, so often nobody the order names can sing | Medium | The casting run stands for the Full tier only (A25). Gate B is heard on a phone, and the order already falls through to any robot that can trigger. |
+| A constant moved at Gate A breaks tests written to the first cut | Medium | Expected values are worked out from the constants (Architecture Decisions). Task 18 lists any pin that names a value. |
+| An assumption that a chord holds two measures creeps in outside `harmonySystem.ts` | Medium | `nextChordStart` is the one read; the sweep reads chords measure by measure; Checkpoints A and C review for it by eye. No source scan. |
+| `?tune=always` hides the statement in the clear, so Gate B misses it | Low | Task 34's listening list gives the measure of a clear statement at the seeded dial, heard without the switch. |
+| An edit to an engine or store file while his dev page is open leaves the audio graph split (silence, or a missing room) | Low | A hard reload before any listen, stated in Task 34. |
+| The sweep and the new engine cases lengthen the suite | Low | The sweep is 121 small tunes; Task 9 notes its run time, and each checkpoint notes the suite's. |
+
+## Open Questions
+
+Carried from spec §7.2, with his answers of 2026-11-27 ("1) fine. 2) the dial should start again in each world.
+3) sounds good. 4) ok. 5) ok 6) ok. 7) no.", and then "don't mimic humanize").
+
+1. **Q1, the dial's band and label.** **Resolved by default** ("fine"): 30 to 70 % of spans and "Melody", as
+   stand-ins. Gate A's presence table (Task 17) is where he sets them, and Tasks 25 and 26 write what he sets.
+2. **Q2, does the dial start again in each world.** **Resolved** (Architecture Decisions): yes. It is drawn with
+   each world's name, as the tempo is, and it does not copy Humanize's seed-once path.
+3. **Q3, where the dial sits.** **Resolved** ("sounds good"): World, Pacing, a third row under Tempo and Humanize
+   (Task 29).
+4. **Q4, how the statement in the clear arrives.** **Resolved by default** ("ok"): the others fall back over half a
+   second from the bar line the tune starts on. Gate B hears it.
+5. **Q5, the listening switch.** **Resolved by default** ("ok"): two query parameters, read on the dev server only
+   (Tasks 32 and 33).
+6. **Q6, CLAUDE.md.** **Resolved** ("ok"): one sentence in the Melody Logic guardrail and a clause on the
+   MELODY_SYSTEM.md line. Task 37 holds the wording and shows it to him again before the commit.
+7. **Q7, the cost bar.** **Resolved, as read:** no Pixel listen before the merge. The per-step measurement
+   (Task 24) is the bar, and Gate B's phone listen is the spec's own, a listen for the music and not an underrun
+   A/B. His word was "no" to a question with two halves ("is a per-step measurement enough, or does he want the
+   Pixel listen"). **If he meant the measurement is not enough, a Pixel underrun A/B joins Task 34**, and nothing
+   else in this plan moves.
+8. **A plot move under the same name.** **Open** — Crawford's. As planned, a new world name draws the dial again,
+   and a move to another plot under the same name leaves a hand-set dial where it is, because that is what the tempo
+   and the rest of a world's settings do (the name seeds them; the plot seeds the robots and the tune). If "each
+   world" should include a plot move, the dial is also drawn where the plot changes (`retransmitCoordsOnly`), and
+   Task 27's plot-move criterion turns round. One call and one test either way.
+
+## Results
+
+Filled in by Tasks 16, 17, 18, 24 and 34, and at each checkpoint.

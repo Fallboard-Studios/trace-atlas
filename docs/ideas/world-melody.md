@@ -1,9 +1,10 @@
 # Idea: The world melody — a tune each world keeps, sung by its robots
 
-**Status: idea**, 2026-11-27. Refined with Crawford in one `/idea-refine` session. Nothing is specced or built. The
-first feature was interviewed the same day: its [intent](../intent/world-melody.md) is the record for that feature, and
-where it differs from the leans and open questions below (who sings, how bar 2 is made, Pitch Repeat and Note
-Variance), the intent stands. Recorded as roadmap
+**Status: idea**, 2026-11-27. Refined with Crawford in one `/idea-refine` session. Nothing is built. The first feature
+was interviewed, specced and planned the same day: its [intent](../intent/world-melody.md), its
+[spec](../specs/WORLD_MELODY.md) (approved 2026-11-27) and its [plan](../tasks/WORLD_MELODY.md) are the record for
+that feature, and where they differ from the leans and open questions below (who sings, how bar 2 is made, Pitch
+Repeat and Note Variance), they stand. Recorded as roadmap
 [95](../todo/roadmap.md#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots). It
 stands on the melody journey and the companies' comings and goings (roadmap
 [92](../todo/roadmap.md#92-the-melody-journey-a-home-melody-and-a-seeded-walk-that-makes-it-busier-and-calmer),
