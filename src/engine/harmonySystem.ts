@@ -134,3 +134,37 @@ export function commonNotes(palettes: readonly (readonly string[])[] = HARMONY_P
   tableCommonNotes ??= rankNotes(HARMONY_PALETTES);
   return [...tableCommonNotes];
 }
+
+/** Where a chord plays a note from (noteOnChord): the slot, and the octaves a bend across C or B moves it by. */
+export interface ChordSlot {
+  noteIndex: number;
+  octaveShift: -1 | 0 | 1;
+}
+
+/**
+ * A tune note on a chord (docs/specs/WORLD_MELODY.md §1.7): the first slot of `palette` that holds `name`, under
+ * either spelling, as written. Where the chord lacks it, the first slot of the chord note fewest semitones away, up
+ * or down. Of two equally close, the one that is not in `inUse` (the tune notes this chord holds, read by pitch
+ * class); when both or neither are, the lower. A bend that goes down past C is an octave lower and one that goes up
+ * past B an octave higher, so a bend is the small step it looks like. Pure.
+ */
+export function noteOnChord(palette: readonly string[], name: string, inUse?: ReadonlySet<string>): ChordSlot {
+  const classes = palette.map(pitchClass);
+  const target = pitchClass(name);
+  const held = classes.indexOf(target);
+  if (held >= 0) return { noteIndex: held, octaveShift: 0 };
+  const used = new Set([...(inUse ?? [])].map(pitchClass));
+  /** The first slot whose note is `semitones` from the target, or -1. */
+  const slotAt = (semitones: number) => classes.indexOf((((target + semitones) % 12) + 12) % 12);
+  for (let away = 1; away <= 6; away++) {
+    const down = slotAt(-away);
+    const up = slotAt(away);
+    if (down < 0 && up < 0) continue;
+    // Up where nothing is as close below, or where the tune uses the note below and not the one above.
+    const goUp = down < 0 || (up >= 0 && used.has(classes[down]) && !used.has(classes[up]));
+    const pitch = target + (goUp ? away : -away);
+    return { noteIndex: goUp ? up : down, octaveShift: pitch < 0 ? -1 : pitch > 11 ? 1 : 0 };
+  }
+  // A chord with no note has nothing to bend to.
+  return { noteIndex: 0, octaveShift: 0 };
+}

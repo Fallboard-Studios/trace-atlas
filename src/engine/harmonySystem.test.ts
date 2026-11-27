@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { commonNotes, paletteForMeasure, stepInPalette } from './harmonySystem';
+import { commonNotes, noteOnChord, paletteForMeasure, stepInPalette } from './harmonySystem';
 
 // The palette is a pure function of the measure (docs/specs/ONE_MUSIC_CLOCK.md §4.3): no repeat, no stored palette,
 // so nothing here mocks the clock.
@@ -195,5 +195,135 @@ describe('commonNotes', () => {
     first[0] = 'Z';
     first.pop();
     expect(commonNotes()).toEqual(TODAY);
+  });
+});
+
+// A tune note on a chord (docs/specs/WORLD_MELODY.md §1.7): the slot that holds it, or the closest chord note where
+// the chord lacks it, and the octave a bend across C or B moves it by.
+describe('noteOnChord', () => {
+  // Slots: 0 C, 1 G, 2 E, 3 D, 4 B, then C, E and G again.
+  const CGE = ['C', 'G', 'E', 'D', 'B', 'C', 'E', 'G'];
+  // Slots: 0 G, 1 D, 2 B, 3 A.
+  const GDB = ['G', 'D', 'B', 'A', 'B', 'D', 'A', 'G'];
+  // Slots: 0 Db, 1 F, 2 C, 3 Ab, 4 Bb.
+  const FLATS = ['Db', 'F', 'C', 'Ab', 'Bb', 'Db', 'Ab', 'F'];
+  // Slots: 0 B, 1 F#, 2 D#, 3 C#, 4 A.
+  const SHARPS = ['B', 'F#', 'D#', 'C#', 'A', 'B', 'D#', 'F#'];
+  /** The tune notes a chord holds, as a caller hands them in. */
+  const using = (...names: string[]) => new Set(names);
+
+  it('plays a note the chord holds from the first slot that holds it, as written', () => {
+    expect(noteOnChord(CGE, 'C')).toEqual({ noteIndex: 0, octaveShift: 0 });
+    expect(noteOnChord(CGE, 'G')).toEqual({ noteIndex: 1, octaveShift: 0 });
+    expect(noteOnChord(CGE, 'E')).toEqual({ noteIndex: 2, octaveShift: 0 });
+    expect(noteOnChord(CGE, 'B')).toEqual({ noteIndex: 4, octaveShift: 0 });
+  });
+
+  it('finds a held note under either spelling: an Eb on a chord that spells it D#', () => {
+    expect(noteOnChord(SHARPS, 'Eb')).toEqual({ noteIndex: 2, octaveShift: 0 });
+    expect(noteOnChord(SHARPS, 'Db')).toEqual({ noteIndex: 3, octaveShift: 0 });
+    expect(noteOnChord(FLATS, 'G#')).toEqual({ noteIndex: 3, octaveShift: 0 });
+    expect(noteOnChord(FLATS, 'A#')).toEqual({ noteIndex: 4, octaveShift: 0 });
+  });
+
+  it('plays a note the chord lacks as the chord note fewest semitones away, down or up', () => {
+    // On C G E D B: F is a semitone over E, F# a semitone under G, Ab a semitone over G, Bb a semitone under B.
+    expect(noteOnChord(CGE, 'F')).toEqual({ noteIndex: 2, octaveShift: 0 });
+    expect(noteOnChord(CGE, 'F#')).toEqual({ noteIndex: 1, octaveShift: 0 });
+    expect(noteOnChord(CGE, 'Ab')).toEqual({ noteIndex: 1, octaveShift: 0 });
+    expect(noteOnChord(CGE, 'Bb')).toEqual({ noteIndex: 4, octaveShift: 0 });
+    // On G D B A nothing is a semitone from E or F: E plays as the D two under it, F as the G two over it.
+    expect(noteOnChord(GDB, 'E')).toEqual({ noteIndex: 1, octaveShift: 0 });
+    expect(noteOnChord(GDB, 'F')).toEqual({ noteIndex: 0, octaveShift: 0 });
+  });
+
+  it('moves a bend down past C an octave down, and a bend up past B an octave up', () => {
+    // G D B A has no C: it plays as the B a semitone under it, which is in the octave below.
+    expect(noteOnChord(GDB, 'C')).toEqual({ noteIndex: 2, octaveShift: -1 });
+    // C G F D A has no B: it plays as the C a semitone over it, in the octave above.
+    expect(noteOnChord(['C', 'G', 'F', 'D', 'A', 'C', 'F', 'F'], 'B')).toEqual({ noteIndex: 0, octaveShift: 1 });
+    // Two semitones across: C as the Bb under it on Bb F G, Bb as the C over it on E C G.
+    expect(noteOnChord(['Bb', 'F', 'G', 'Bb', 'F', 'G', 'Bb', 'F'], 'C')).toEqual({ noteIndex: 0, octaveShift: -1 });
+    expect(noteOnChord(['E', 'C', 'G', 'E', 'C', 'G', 'E', 'C'], 'Bb')).toEqual({ noteIndex: 1, octaveShift: 1 });
+  });
+
+  it('two equally close and nothing in use: the lower, so on B F# D# C# A a C plays as the B under it', () => {
+    // B is a semitone under C and C# a semitone over it; the B is in the octave below.
+    expect(noteOnChord(SHARPS, 'C')).toEqual({ noteIndex: 0, octaveShift: -1 });
+    expect(noteOnChord(SHARPS, 'C', using())).toEqual({ noteIndex: 0, octaveShift: -1 });
+    // On C G E D B: Db, between C and D, plays as C; A, between G and B, plays as G.
+    expect(noteOnChord(CGE, 'Db')).toEqual({ noteIndex: 0, octaveShift: 0 });
+    expect(noteOnChord(CGE, 'A')).toEqual({ noteIndex: 1, octaveShift: 0 });
+  });
+
+  it('two equally close: the one the tune is not using on this chord', () => {
+    expect(noteOnChord(SHARPS, 'C', using('B'))).toEqual({ noteIndex: 3, octaveShift: 0 });
+    expect(noteOnChord(SHARPS, 'C', using('C#'))).toEqual({ noteIndex: 0, octaveShift: -1 });
+    // The upper of the two can be past B: on Bb D C G F, a B plays as the C over it when the tune uses the Bb.
+    const BB = ['Bb', 'D', 'C', 'G', 'F', 'C', 'Bb', 'F'];
+    expect(noteOnChord(BB, 'B')).toEqual({ noteIndex: 0, octaveShift: 0 });
+    expect(noteOnChord(BB, 'B', using('Bb'))).toEqual({ noteIndex: 2, octaveShift: 1 });
+  });
+
+  it('two equally close, both in use or neither: the lower', () => {
+    expect(noteOnChord(SHARPS, 'C', using('B', 'C#'))).toEqual({ noteIndex: 0, octaveShift: -1 });
+    expect(noteOnChord(SHARPS, 'C', using('D#', 'A'))).toEqual({ noteIndex: 0, octaveShift: -1 });
+  });
+
+  it('reads the notes in use by pitch class: a G# in use is the chord Ab', () => {
+    // On Db F C Ab Bb an A sits between Ab and Bb; on B F# D# C# A a D sits between C# and D#.
+    expect(noteOnChord(FLATS, 'A')).toEqual({ noteIndex: 3, octaveShift: 0 });
+    expect(noteOnChord(FLATS, 'A', using('G#'))).toEqual({ noteIndex: 4, octaveShift: 0 });
+    expect(noteOnChord(SHARPS, 'D')).toEqual({ noteIndex: 3, octaveShift: 0 });
+    expect(noteOnChord(SHARPS, 'D', using('Db'))).toEqual({ noteIndex: 2, octaveShift: 0 });
+  });
+
+  it('settles only a tie by the notes in use: a closer note plays though the tune uses it', () => {
+    expect(noteOnChord(CGE, 'F', using('E'))).toEqual({ noteIndex: 2, octaveShift: 0 });
+    expect(noteOnChord(GDB, 'F', using('G'))).toEqual({ noteIndex: 0, octaveShift: 0 });
+  });
+
+  it('on a chord of one note, bends the short way to it, and six semitones off takes the lower way', () => {
+    const allOf = (name: string) => [name, name, name, name, name, name, name, name];
+    // Three semitones under C, in the octave below; four over B, in the octave above.
+    expect(noteOnChord(allOf('A'), 'C')).toEqual({ noteIndex: 0, octaveShift: -1 });
+    expect(noteOnChord(allOf('Eb'), 'B')).toEqual({ noteIndex: 0, octaveShift: 1 });
+    // Six either way: the F# under C is an octave down, the C under F# is not.
+    expect(noteOnChord(allOf('F#'), 'C')).toEqual({ noteIndex: 0, octaveShift: -1 });
+    expect(noteOnChord(allOf('C'), 'F#')).toEqual({ noteIndex: 0, octaveShift: 0 });
+  });
+
+  it('an empty chord has nothing to bend to: slot 0, as written', () => {
+    expect(noteOnChord([], 'C')).toEqual({ noteIndex: 0, octaveShift: 0 });
+  });
+
+  it('on every chord of the table, every note plays the first slot of a chord note no further off than any other, moved an octave only across C or B', () => {
+    // Semitones above C: the oracle own table, not the module one.
+    const SEMIS: Record<string, number> = {
+      C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, Ab: 8, A: 9, Bb: 10, B: 11,
+    };
+    const apart = (a: string, b: string) => Math.min(Math.abs(SEMIS[a] - SEMIS[b]), 12 - Math.abs(SEMIS[a] - SEMIS[b]));
+    let bent = 0;
+    let down = 0;
+    let up = 0;
+    for (let measure = 0; measure < 24; measure += 2) {
+      const palette = paletteForMeasure(measure);
+      for (const name of ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']) {
+        const where = `${name} on ${palette.join(' ')}`;
+        const { noteIndex, octaveShift } = noteOnChord(palette, name);
+        const played = palette[noteIndex];
+        expect(noteIndex, where).toBe(palette.findIndex((n) => SEMIS[n] === SEMIS[played]));
+        // The bend as it sounds: the shift makes it the small step, never the long way round.
+        const bend = SEMIS[played] + 12 * octaveShift - SEMIS[name];
+        expect(Math.abs(bend), where).toBe(Math.min(...palette.map((n) => apart(n, name))));
+        if (bend !== 0) bent++;
+        if (octaveShift < 0) down++;
+        if (octaveShift > 0) up++;
+      }
+    }
+    // Preconditions: the table bends notes, and bends some across C and some across B.
+    expect(bent).toBeGreaterThan(50);
+    expect(down).toBeGreaterThan(0);
+    expect(up).toBeGreaterThan(0);
   });
 });
