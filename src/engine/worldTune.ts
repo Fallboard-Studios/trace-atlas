@@ -14,7 +14,9 @@ import {
   TUNE_LEAD_SHARE_MIN,
   TUNE_LEAP_ODDS,
   TUNE_LEAP_RUNGS,
+  TUNE_LINE_TRIES,
   TUNE_LONG_MIN_SIXTEENTHS,
+  TUNE_MIN_PITCHES,
   TUNE_NOTE_MAX_SIXTEENTHS,
   TUNE_PITCH_REPEAT_MAX,
   TUNE_PITCH_REPEAT_MIN,
@@ -327,10 +329,15 @@ function lineStep(from: number, roll: number, pick: number, ladder: readonly num
   return weightedPlace(pick, roll < TUNE_LEAP_ODDS && leaps.length > 0 ? leaps : reach(1, TUNE_STEP_RUNGS));
 }
 
+/** How many of bar 2's notes open it as bar 1 opened (§1.6): `round(pitchRepeat × (its notes − 1))`, and no more than
+ *  bar 1 has. `inBar1` is how many of `count` notes start in bar 1. */
+const copiesIn = (count: number, inBar1: number, pitchRepeat: number) =>
+  Math.min(inBar1, Math.round(pitchRepeat * (count - inBar1 - 1)));
+
 /**
- * Each note's place in the chord table's commonest notes (harmonySystem's commonNotes), 0 to 7, for `notes` in start
- * order (§1.6). A place is index data, never a letter (the Melody Logic guardrail). A note belongs to the bar it
- * starts in.
+ * One line for `notes` in start order (§1.6): each note's place in the chord table's commonest notes (harmonySystem's
+ * commonNotes), 0 to 7. A place is index data, never a letter (the Melody Logic guardrail). A note belongs to the bar
+ * it starts in. tunePlaces draws several and keeps one.
  *
  * The tune is a line (Crawford, 2026-11-28: independent draws gave a tune three pitches and no shape). Its first note
  * is a weighted draw, the commoner the likelier (A7). Every other note of its own moves from the note before it on
@@ -345,7 +352,7 @@ function lineStep(from: number, roll: number, pick: number, ladder: readonly num
  * Two draws a note, the roll then the pick, taken whether used or not (the first note reads no roll, a copy neither),
  * so a note reads the same two draws whatever came before it. Pure.
  */
-export function tunePlaces(
+export function tuneLine(
   notes: readonly TuneRhythmNote[],
   pitchRepeat: number,
   rand: () => number,
@@ -353,7 +360,7 @@ export function tunePlaces(
 ): number[] {
   const everyPlace = NOTE_INDEX_WEIGHTS.map((_, place) => place);
   const inBar1 = notes.filter((note) => note.start < DEFAULT_SUBDIVISIONS).length;
-  const copies = Math.min(inBar1, Math.round(pitchRepeat * (notes.length - inBar1 - 1)));
+  const copies = copiesIn(notes.length, inBar1, pitchRepeat);
   const places: number[] = [];
   for (let i = 0; i < notes.length; i++) {
     const roll = rand();
@@ -363,6 +370,57 @@ export function tunePlaces(
     else places.push(lineStep(places[i - 1], roll, pick, ladder));
   }
   return places;
+}
+
+/** The commonest note's place: where a tune ends. */
+const COMMONEST_PLACE = 0;
+
+/**
+ * Each note's place for a world's tune (§1.6; Crawford, 2026-11-28): a line with a shape. TUNE_LINE_TRIES lines are
+ * drawn (tuneLine), each ended on the commonest note (its last note moved to place 0, when it has two notes or more),
+ * and the first that has the shape is kept:
+ *  - TUNE_MIN_PITCHES different pitches or more, or as many as the tune has notes of its own when that is fewer (a
+ *    note of bar 2 that copies bar 1 is not its own);
+ *  - one highest note: of the tune's own notes, one alone on the line's top rung;
+ *  - an ending that is a step or a leap: the note before the last is 1 to TUNE_LEAP_RUNGS rungs from it.
+ * With no such line, the one with the most different pitches is kept, the earliest of equals. A tune of one note is
+ * its draw. Every try's draws are taken, two a note, whichever line is kept, so the count never depends on the
+ * draws. Pure.
+ */
+export function tunePlaces(
+  notes: readonly TuneRhythmNote[],
+  pitchRepeat: number,
+  rand: () => number,
+  ladder: readonly number[] = commonLadder(),
+): number[] {
+  const inBar1 = notes.filter((note) => note.start < DEFAULT_SUBDIVISIONS).length;
+  const copies = copiesIn(notes.length, inBar1, pitchRepeat);
+  const isOwn = (i: number) => i < inBar1 || i - inBar1 >= copies;
+  const last = notes.length - 1;
+
+  const hasShape = (places: readonly number[]) => {
+    if (places.length < 2) return true;
+    const rungs = places.map((place) => ladder.indexOf(place));
+    const top = Math.max(...rungs);
+    const ending = Math.abs(rungs[last - 1] - rungs[last]);
+    return (
+      new Set(places).size >= Math.min(TUNE_MIN_PITCHES, places.filter((_, i) => isOwn(i)).length) &&
+      rungs.filter((rung, i) => rung === top && isOwn(i)).length === 1 &&
+      ending >= 1 &&
+      ending <= TUNE_LEAP_RUNGS
+    );
+  };
+
+  let kept: number[] | undefined;
+  let most: number[] = [];
+  for (let attempt = 0; attempt < TUNE_LINE_TRIES; attempt++) {
+    const places = tuneLine(notes, pitchRepeat, rand, ladder);
+    if (kept) continue;
+    if (last >= 1) places[last] = COMMONEST_PLACE;
+    if (hasShape(places)) kept = places;
+    else if (attempt === 0 || new Set(places).size > new Set(most).size) most = places;
+  }
+  return kept ?? most;
 }
 
 // ========================================

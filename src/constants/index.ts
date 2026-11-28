@@ -319,6 +319,11 @@ export const TUNE_PITCH_REPEAT_MAX = 1;
 export const TUNE_LEAP_ODDS = 0.2;
 export const TUNE_STEP_RUNGS = 2;
 export const TUNE_LEAP_RUNGS = 4;
+/** A tune's shape (§1.6; Crawford, 2026-11-28; first cuts). LINE_TRIES lines are drawn and the first with the shape is
+ *  kept: MIN_PITCHES different pitches or more (as many as it has notes of its own, if fewer), one highest note, and
+ *  an ending on the commonest note that is a step or a leap. */
+export const TUNE_MIN_PITCHES = 4;
+export const TUNE_LINE_TRIES = 8;
 /** A trip of the fleet's journey this many measures long or shorter starts no span of the tune's presentation: it
  *  joins the span before (§1.9, A14; a first cut, Crawford's to move at Gate A). */
 export const TUNE_SHORT_TRIP_MEASURES = 4;

@@ -3,7 +3,7 @@
 // ========================================
 import { beforeAll, describe, it, expect, vi } from 'vitest';
 import alea from 'alea';
-import { placeLongNotes, placeShortNotes, singersTune, tunePlaces, tuneShares, worldTune } from './worldTune';
+import { placeLongNotes, placeShortNotes, singersTune, tuneLine, tunePlaces, tuneShares, worldTune } from './worldTune';
 import type { TuneLeader, TuneNote, TuneRhythmNote, TuneSinger, WorldTune } from './worldTune';
 import * as harmonySystem from './harmonySystem';
 import { commonLadder, commonNotes, paletteForMeasure } from './harmonySystem';
@@ -16,7 +16,9 @@ import {
   TUNE_LEAD_SHARE_MIN,
   TUNE_LEAP_ODDS,
   TUNE_LEAP_RUNGS,
+  TUNE_LINE_TRIES,
   TUNE_LONG_MIN_SIXTEENTHS,
+  TUNE_MIN_PITCHES,
   TUNE_NOTE_MAX_SIXTEENTHS,
   TUNE_PITCH_REPEAT_MAX,
   TUNE_PITCH_REPEAT_MIN,
@@ -884,7 +886,7 @@ describe('placeShortNotes (roadmap 95, spec §1.5)', () => {
   });
 });
 
-describe('tunePlaces (roadmap 95, spec §1.6; a line, 2026-11-28)', () => {
+describe('tuneLine (roadmap 95, spec §1.6; a line, 2026-11-28)', () => {
   /** Rhythms as the three steps before it make them, each with a Pitch Repeat drawn across 0 to 1. */
   const rhythms = (count: number, key: string) => {
     const rand = alea(key);
@@ -909,7 +911,7 @@ describe('tunePlaces (roadmap 95, spec §1.6; a line, 2026-11-28)', () => {
   const leap = (from: number, to: number): [number, number] => [TUNE_LEAP_ODDS - NEAR, drawFor(to, leapsFrom(from))];
   /** A line on RUNGS from scripted draws. */
   const line = (notes: TuneRhythmNote[], pitchRepeat: number, ...pairs: (readonly [number, number])[]) =>
-    tunePlaces(notes, pitchRepeat, placeDraws(...pairs).rand, RUNGS);
+    tuneLine(notes, pitchRepeat, placeDraws(...pairs).rand, RUNGS);
 
   it('is written for steps of one or two rungs and leaps of three or four, on a ladder of eight', () => {
     expect([TUNE_STEP_RUNGS, TUNE_LEAP_RUNGS, PLACES.length]).toEqual([2, 4, 8]);
@@ -920,7 +922,7 @@ describe('tunePlaces (roadmap 95, spec §1.6; a line, 2026-11-28)', () => {
   it('gives every note a place in the commonest notes, 0 to 7, one a note', () => {
     let notesRead = 0;
     for (const { notes, pitchRepeat, rand } of rhythms(300, 'tune-places-range')) {
-      const places = tunePlaces(notes, pitchRepeat, rand);
+      const places = tuneLine(notes, pitchRepeat, rand);
       expect(places).toHaveLength(notes.length);
       expect(places.every((place) => PLACES.includes(place))).toBe(true);
       notesRead += notes.length;
@@ -932,7 +934,7 @@ describe('tunePlaces (roadmap 95, spec §1.6; a line, 2026-11-28)', () => {
   it('draws the tune first note by the weights: each place has its weight of the draw, the commoner the likelier', () => {
     // A thousand pick draws spread evenly: a place with a weight of 0.35 is drawn 350 times.
     const seen = PLACES.map(() => 0);
-    for (const pickDraw of spread(1000)) seen[tunePlaces(startingOn(0), 0.5, placeDraws([0.5, pickDraw]).rand)[0]]++;
+    for (const pickDraw of spread(1000)) seen[tuneLine(startingOn(0), 0.5, placeDraws([0.5, pickDraw]).rand)[0]]++;
     expect(seen).toEqual(NOTE_INDEX_WEIGHTS.map((weight) => Math.round(weight * 1000)));
     expect(seen.every((times, place) => place === 0 || times <= seen[place - 1])).toBe(true);
   });
@@ -940,7 +942,7 @@ describe('tunePlaces (roadmap 95, spec §1.6; a line, 2026-11-28)', () => {
   it('over 5,000 seeded draws the first note comes up on each place within three points of its weight, place 0 the most', () => {
     const rand = alea('tune-places-weights');
     const seen = PLACES.map(() => 0);
-    for (let n = 0; n < 5000; n++) seen[tunePlaces(startingOn(0), 0.5, rand)[0]]++;
+    for (let n = 0; n < 5000; n++) seen[tuneLine(startingOn(0), 0.5, rand)[0]]++;
     for (const place of PLACES) expect(Math.abs(seen[place] / 5000 - NOTE_INDEX_WEIGHTS[place]), `place ${place}`).toBeLessThan(0.03);
     expect(Math.max(...seen)).toBe(seen[0]);
   });
@@ -986,17 +988,17 @@ describe('tunePlaces (roadmap 95, spec §1.6; a line, 2026-11-28)', () => {
   it('steps where the ladder has no rung a leap away', () => {
     // A ladder of three rungs: nothing is three away, so a roll that would leap steps.
     const short = [0, 1, 2];
-    const landed = new Set(spread(100).map((pick) => tunePlaces(startingOn(0, 4), 0.5, placeDraws(first(1), [0, pick]).rand, short)[1]));
+    const landed = new Set(spread(100).map((pick) => tuneLine(startingOn(0, 4), 0.5, placeDraws(first(1), [0, pick]).rand, short)[1]));
     expect([...landed].sort()).toEqual([0, 2]);
   });
 
   it('reads rungs on the ladder it is handed, not places: a step is to a note next in pitch', () => {
     // Places from the lowest note to the highest: place 0 is on rung 1, between places 1 and 3.
     const ladder = [1, 0, 3, 2, 7, 4, 6, 5];
-    const landed = new Set(spread(200).map((pick) => tunePlaces(startingOn(0, 4), 0.5, placeDraws(first(0), [TUNE_LEAP_ODDS, pick]).rand, ladder)[1]));
+    const landed = new Set(spread(200).map((pick) => tuneLine(startingOn(0, 4), 0.5, placeDraws(first(0), [TUNE_LEAP_ODDS, pick]).rand, ladder)[1]));
     // One or two rungs from rung 1: rungs 0, 2 and 3.
     expect([...landed].sort()).toEqual([1, 2, 3]);
-    const leapt = new Set(spread(200).map((pick) => tunePlaces(startingOn(0, 4), 0.5, placeDraws(first(0), [0, pick]).rand, ladder)[1]));
+    const leapt = new Set(spread(200).map((pick) => tuneLine(startingOn(0, 4), 0.5, placeDraws(first(0), [0, pick]).rand, ladder)[1]));
     // Three or four rungs from rung 1: rungs 4 and 5.
     expect([...leapt].sort()).toEqual([4, 7]);
   });
@@ -1004,17 +1006,17 @@ describe('tunePlaces (roadmap 95, spec §1.6; a line, 2026-11-28)', () => {
   it('with no ladder handed in, reads the chord table own: its commonest notes from C upward', () => {
     const notes = startingOn(0, 3, 6, 9, 12, BAR, BAR + 4, BAR + 8);
     for (let n = 0; n < 50; n++) {
-      expect(tunePlaces(notes, 0.5, alea(`tune-places-ladder-${n}`)), `${n}`).toEqual(tunePlaces(notes, 0.5, alea(`tune-places-ladder-${n}`), commonLadder()));
+      expect(tuneLine(notes, 0.5, alea(`tune-places-ladder-${n}`)), `${n}`).toEqual(tuneLine(notes, 0.5, alea(`tune-places-ladder-${n}`), commonLadder()));
     }
     // Precondition: the table's ladder is not the places in order, so the case above tells the two apart.
     expect(commonLadder()).not.toEqual(PLACES);
-    expect(new Set(Array.from({ length: 50 }, (_, n) => tunePlaces(notes, 0.5, alea(`tune-places-ladder-${n}`), RUNGS).join())).size).toBeGreaterThan(40);
+    expect(new Set(Array.from({ length: 50 }, (_, n) => tuneLine(notes, 0.5, alea(`tune-places-ladder-${n}`), RUNGS).join())).size).toBeGreaterThan(40);
   });
 
   it('never gives a note of its own the place of the note before it', () => {
     let read = 0;
     for (const { notes, pitchRepeat, rand } of rhythms(600, 'tune-places-moves')) {
-      const places = tunePlaces(notes, pitchRepeat, rand);
+      const places = tuneLine(notes, pitchRepeat, rand);
       const inBar1 = notes.filter((note) => note.start < BAR).length;
       const copies = Math.min(inBar1, Math.round(pitchRepeat * (notes.length - inBar1 - 1)));
       for (let i = 1; i < notes.length; i++) {
@@ -1097,7 +1099,7 @@ describe('tunePlaces (roadmap 95, spec §1.6; a line, 2026-11-28)', () => {
     ];
     for (const [notes, pitchRepeat] of cases) {
       const draws = scripted(...Array.from({ length: 2 * notes.length }, () => 0.5));
-      tunePlaces(notes, pitchRepeat, draws.rand);
+      tuneLine(notes, pitchRepeat, draws.rand);
       expect(draws.taken(), `${notes.length} notes at ${pitchRepeat}`).toBe(2 * notes.length);
     }
   });
@@ -1107,6 +1109,162 @@ describe('tunePlaces (roadmap 95, spec §1.6; a line, 2026-11-28)', () => {
     // At 0 nothing is copied, at 0.5 one note is: the two notes after it step by the same draws either way.
     expect(line(notes, 0, first(2), step(2, 3), step(3, 5), step(5, 6), step(6, 7))).toEqual([2, 3, 5, 6, 7]);
     expect(line(notes, 0.5, first(2), step(2, 3), step(3, 5), step(2, 4), step(4, 6))).toEqual([2, 3, 2, 4, 6]);
+  });
+});
+
+describe('tunePlaces: the line that has a shape (roadmap 95, spec §1.6; 2026-11-28)', () => {
+  /** A ladder on which a place is its own rung, as tuneLine's cases use. */
+  const RUNGS = PLACES;
+  const reach = (from: number, least: number, most: number) => PLACES.filter((p) => Math.abs(p - from) >= least && Math.abs(p - from) <= most);
+
+  /** The draws that make tuneLine draw `places` for `notes` on RUNGS: a weighted pick for the first note, a step or
+   *  a leap for each other note of its own, and two draws nobody reads for a copy. */
+  function drawsOf(notes: TuneRhythmNote[], pitchRepeat: number, places: readonly number[]): number[] {
+    const inBar1 = notes.filter((note) => note.start < BAR).length;
+    const copies = Math.min(inBar1, Math.round(pitchRepeat * (notes.length - inBar1 - 1)));
+    const draws = places.flatMap((place, i) => {
+      if (i === 0) return [0.5, drawFor(place)];
+      if (i >= inBar1 && i - inBar1 < copies) return [0.5, 0.5];
+      const away = Math.abs(place - places[i - 1]);
+      return away <= TUNE_STEP_RUNGS
+        ? [TUNE_LEAP_ODDS, drawFor(place, reach(places[i - 1], 1, TUNE_STEP_RUNGS))]
+        : [0, drawFor(place, reach(places[i - 1], TUNE_STEP_RUNGS + 1, TUNE_LEAP_RUNGS))];
+    });
+    // The helper's own check: these draws do draw that line.
+    expect(tuneLine(notes, pitchRepeat, scripted(...draws).rand, RUNGS)).toEqual([...places]);
+    return draws;
+  }
+
+  /** tunePlaces on RUNGS when its tries draw `lines` in order, the last of them again for every try left. */
+  function kept(notes: TuneRhythmNote[], pitchRepeat: number, ...lines: (readonly number[])[]) {
+    const tries = Array.from({ length: TUNE_LINE_TRIES }, (_, t) => lines[Math.min(t, lines.length - 1)]);
+    const draws = scripted(...tries.flatMap((places) => drawsOf(notes, pitchRepeat, places)));
+    return { places: tunePlaces(notes, pitchRepeat, draws.rand, RUNGS), taken: draws.taken() };
+  }
+
+  /** Five notes, all of bar 1, so every one is the tune's own. */
+  const FIVE = startingOn(0, 3, 6, 9, 12);
+  /** A line of FIVE that has the shape once it ends on place 0, and three that do not. */
+  const GOOD = [2, 4, 5, 3, 2];
+  const FEW_PITCHES = [1, 2, 1, 2, 1];
+  const TWO_PEAKS = [5, 3, 5, 4, 2];
+  const FAR_END = [1, 3, 5, 7, 6];
+
+  it('is written for four pitches and eight tries', () => {
+    expect([TUNE_MIN_PITCHES, TUNE_LINE_TRIES]).toEqual([4, 8]);
+  });
+
+  it('ends the tune on the commonest note: the last note of a line is moved to place 0', () => {
+    expect(kept(FIVE, 0.5, GOOD).places).toEqual([2, 4, 5, 3, 0]);
+    // Whatever the last note drew.
+    expect(kept(FIVE, 0.5, [2, 4, 5, 3, 5]).places).toEqual([2, 4, 5, 3, 0]);
+  });
+
+  it('keeps the first line drawn that has the shape, whatever is drawn after it', () => {
+    expect(kept(FIVE, 0.5, GOOD, [1, 2, 3, 4, 2]).places).toEqual([2, 4, 5, 3, 0]);
+    expect(kept(FIVE, 0.5, FEW_PITCHES, GOOD, [1, 2, 3, 4, 2]).places).toEqual([2, 4, 5, 3, 0]);
+    expect(kept(FIVE, 0.5, FEW_PITCHES, TWO_PEAKS, FAR_END, [1, 2, 3, 4, 2], GOOD).places).toEqual([1, 2, 3, 4, 0]);
+  });
+
+  it('passes over a line with fewer than TUNE_MIN_PITCHES different pitches, its ending counted', () => {
+    // 1 2 1 2 0 is three pitches; 1 2 3 2 0 is four.
+    expect(kept(FIVE, 0.5, FEW_PITCHES, GOOD).places).toEqual([2, 4, 5, 3, 0]);
+    expect(kept(FIVE, 0.5, [1, 2, 3, 2, 1], GOOD).places).toEqual([1, 2, 3, 2, 0]);
+  });
+
+  it('passes over a line whose highest note sounds twice', () => {
+    // 5 3 5 4 0 has four pitches and ends in reach; its top is there twice.
+    expect(kept(FIVE, 0.5, TWO_PEAKS, GOOD).places).toEqual([2, 4, 5, 3, 0]);
+    // A lower note twice is no matter: 3 5 3 2 0.
+    expect(kept(FIVE, 0.5, [3, 5, 3, 2, 1], GOOD).places).toEqual([3, 5, 3, 2, 0]);
+  });
+
+  it('passes over a line whose ending is no step and no leap: from the commonest note itself, or from further than a leap', () => {
+    // 1 3 5 7 then place 0: seven rungs down.
+    expect(kept(FIVE, 0.5, FAR_END, GOOD).places).toEqual([2, 4, 5, 3, 0]);
+    // 3 5 2 0 then place 0: the same note again.
+    expect(kept(FIVE, 0.5, [3, 5, 2, 0, 1], GOOD).places).toEqual([2, 4, 5, 3, 0]);
+    // TUNE_LEAP_RUNGS away is a leap, and one rung further is not.
+    expect(kept(FIVE, 0.5, [1, 2, 6, 4, 5], GOOD).places).toEqual([1, 2, 6, 4, 0]);
+    expect(kept(FIVE, 0.5, [1, 2, 6, 5, 4], GOOD).places).toEqual([2, 4, 5, 3, 0]);
+  });
+
+  it('does not count bar 2 copy of the highest note as a second one, and does count a note of its own', () => {
+    // Three notes in bar 1 and four in bar 2. At a Pitch Repeat of 1 bar 2 opens with all three: 1 4 2, 1 4 2, 0.
+    const notes = startingOn(0, 5, 10, BAR, BAR + 4, BAR + 8, BAR + 12);
+    // (The line before it ends seven rungs off and has as many pitches: it is what would be kept if neither had the shape.)
+    expect(kept(notes, 1, [3, 5, 7, 3, 5, 7, 6], [1, 4, 2, 1, 4, 2, 3]).places).toEqual([1, 4, 2, 1, 4, 2, 0]);
+    // At 0.34 it opens with one, and its own notes climb to the top again: 1 4 2, 1 3 4, 0 is passed over.
+    expect(kept(notes, 0.34, [1, 4, 2, 1, 3, 4, 2], [2, 3, 5, 2, 4, 3, 1]).places).toEqual([2, 3, 5, 2, 4, 3, 0]);
+  });
+
+  it('asks a tune with fewer notes of its own than TUNE_MIN_PITCHES for as many pitches as it has of them', () => {
+    // One note in bar 1 and two in bar 2, the first a copy: two notes of its own, and 3 3 0 is two pitches.
+    const three = startingOn(4, BAR, BAR + 8);
+    // (In each case the line before ends seven rungs off with as many pitches: it would be kept if neither had the shape.)
+    expect(kept(three, 1, [7, 7, 6], [3, 3, 5]).places).toEqual([3, 3, 0]);
+    // Three notes of its own want three pitches: 1 2 0 has them.
+    expect(kept(startingOn(0, 6, 12), 0.5, [5, 7, 6], [1, 2, 3]).places).toEqual([1, 2, 0]);
+    // And two is too few of them: 2 0 0 is passed over.
+    expect(kept(startingOn(0, 6, 12), 0.5, [2, 0, 1], [1, 2, 3]).places).toEqual([1, 2, 0]);
+  });
+
+  it('with no line that has the shape, keeps the one with the most different pitches, the earliest of equals', () => {
+    // Three pitches, then four with two peaks, then four with two peaks again.
+    expect(kept(FIVE, 0.5, FEW_PITCHES, TWO_PEAKS, [2, 6, 4, 6, 3], FEW_PITCHES).places).toEqual([5, 3, 5, 4, 0]);
+    expect(kept(FIVE, 0.5, FEW_PITCHES).places).toEqual([1, 2, 1, 2, 0]);
+  });
+
+  it('takes TUNE_LINE_TRIES lines of draws, two a note each, whichever line it keeps', () => {
+    expect(kept(FIVE, 0.5, GOOD).taken).toBe(TUNE_LINE_TRIES * 2 * 5);
+    expect(kept(FIVE, 0.5, FEW_PITCHES, GOOD).taken).toBe(TUNE_LINE_TRIES * 2 * 5);
+    expect(kept(FIVE, 0.5, FEW_PITCHES).taken).toBe(TUNE_LINE_TRIES * 2 * 5);
+    const none = scripted();
+    expect(tunePlaces([], 0.5, none.rand, RUNGS)).toEqual([]);
+    expect(none.taken()).toBe(0);
+  });
+
+  it('leaves a tune of one note on the place it drew', () => {
+    for (const place of [0, 3, 7]) expect(kept(startingOn(5), 0.5, [place]).places).toEqual([place]);
+  });
+
+  it('with no ladder handed in, reads the chord table own', () => {
+    const notes = startingOn(0, 3, 6, 9, 12, BAR, BAR + 4, BAR + 8);
+    const seen = new Set<string>();
+    for (let n = 0; n < 50; n++) {
+      const places = tunePlaces(notes, 0.5, alea(`tune-shape-ladder-${n}`));
+      expect(places, `${n}`).toEqual(tunePlaces(notes, 0.5, alea(`tune-shape-ladder-${n}`), commonLadder()));
+      seen.add(places.join());
+    }
+    expect(new Set(Array.from({ length: 50 }, (_, n) => tunePlaces(notes, 0.5, alea(`tune-shape-ladder-${n}`), RUNGS).join()))).not.toEqual(seen);
+  });
+
+  it('over the rhythms the steps before it make, ends every tune of two notes or more on place 0 and gives nearly all of them the shape', () => {
+    const rand = alea('tune-shape-sweep');
+    const ladder = commonLadder();
+    let read = 0;
+    let shaped = 0;
+    for (let n = 0; n < 600; n++) {
+      const { shares, syncopation } = tuneShares(rand);
+      const long = placeLongNotes(shares.long, syncopation, rand);
+      const notes = [...long, ...placeShortNotes(shares.short, syncopation, long, rand)].sort((a, b) => a.start - b.start);
+      const pitchRepeat = rand();
+      const places = tunePlaces(notes, pitchRepeat, rand);
+      expect(places).toHaveLength(notes.length);
+      if (notes.length < 2) continue;
+      read++;
+      expect(places[places.length - 1], `${written(notes)}: ${places.join(' ')}`).toBe(0);
+      const inBar1 = notes.filter((note) => note.start < BAR).length;
+      const copies = Math.min(inBar1, Math.round(pitchRepeat * (notes.length - inBar1 - 1)));
+      const own = places.filter((_, i) => !(i >= inBar1 && i - inBar1 < copies));
+      const rungs = places.map((place) => ladder.indexOf(place));
+      const top = Math.max(...rungs);
+      const tops = rungs.filter((rung, i) => rung === top && !(i >= inBar1 && i - inBar1 < copies)).length;
+      const ending = Math.abs(rungs[rungs.length - 2] - rungs[rungs.length - 1]);
+      if (new Set(places).size >= Math.min(TUNE_MIN_PITCHES, own.length) && tops === 1 && ending >= 1 && ending <= TUNE_LEAP_RUNGS) shaped++;
+    }
+    expect(read).toBeGreaterThan(550);
+    expect(shaped / read).toBeGreaterThan(0.9);
   });
 });
 
