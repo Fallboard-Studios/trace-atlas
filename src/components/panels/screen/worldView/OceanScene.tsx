@@ -8,7 +8,6 @@ import { LightShafts } from './LightShafts';
 import { FollowedRobotMarker } from './FollowedRobotMarker';
 import { type SceneSlot } from './sceneStack';
 import { useStageFit } from './useStageFit';
-import { useTuneSingerMark } from './useTuneSingerMark';
 
 import { Robot } from '@/components/robot/Robot'
 import { useLocaleStore } from '@/stores/localeStore';
@@ -181,8 +180,6 @@ export function OceanScene({
   // size, never the stage itself, whose own box is always the world's.
   const sceneRef = useRef<HTMLDivElement>(null);
   useStageFit(sceneRef);
-  // The dev server's `?showlead`: a red ring on the robot singing the world tune. Nothing without it.
-  useTuneSingerMark();
 
   // categorize factory actors by row — memoised so robot updates don't
   // create new array references and trigger unnecessary Factory re-renders
