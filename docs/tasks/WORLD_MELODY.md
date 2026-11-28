@@ -634,7 +634,7 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 
 ### Phase 4: The numbers (no live change; nothing is heard yet)
 
-- [ ] **Task 16: Run — the tunes, the chords and the singers over the 121 worlds**
+- [x] **Task 16: Run — the tunes, the chords and the singers over the 121 worlds**
 
   **Description:** Spec §5.3's first three rows. One table, a row a world: the leader; the shares aimed for and met;
   how many notes; the long lengths; the syncopation aimed for and met; how much of the tune plays as written across
@@ -1567,3 +1567,291 @@ comment in the test file (below).
   calls `nextChordStart` on every span it reads, so that mock must hand the real one on before the first engine case
   that asks for a place (Checkpoint A's note).
 - **Task 33** adds `always` to `tunePlaceAt` and `first` to `tuneOrder` as plain arguments; neither exists yet.
+
+### Task 16: the tunes, the chords and the singers (2026-11-27)
+
+**What was run.** A throwaway `vite-node` script in the session's scratchpad (`npx vite-node --root <repo>
+task16-run.ts`), not committed. For each of `SIM_SEED_COORDS`' 121 worlds it reads `worldTune(worldKeyOf(coordinates))`;
+the tune on each of the table's twelve chords through `singersTune` at a floor of 1, where a bend is the played slot's
+note and octave against the written note; and the world's twelve robots from
+`generateRobotRosterBaseline(simNoiseMap(x, y), MAX_ROBOTS)`, each floor `developmentFloor(attack, getBand('bpm').max)`,
+which is 100 BPM, the top of Classic's tempo band, as the journey reads a floor. A singer's version is `singersTune` at
+that floor. Then 200,000 draws of `tuneShares` on a stream of its own, and `noteOnChord` on the eight commonest notes
+with nothing in use. No constant was changed. The tables are as the script wrote them.
+
+**The columns.** Shares are sixteenths of the two bars: long, short, rest. "Long off beat" is how many of the long
+notes start between beats, with `round(syncopation × their count)` as the aim. "Short off beat" is the same for the
+short notes placed, with the aim out of the notes dealt. "As written" is the share of the tune's notes, on each of the
+twelve chords, that the chord holds. "Sing it whole" counts the robots whose floor is no longer than the tune's
+shortest note. "Slowest robot" is the highest floor among the twelve and how many notes its version keeps; "(rule 4)"
+marks a floor no note reaches.
+
+#### The 121 worlds, a row a world
+
+| World | Leads | Aimed L/S/R | Met L/S/R | Notes | Long lengths | Sync aimed | Long off beat | Short off beat | As written | Largest bend | Sing it whole | Slowest robot: floor, keeps |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| -200:-200 | short | 10/19/3 | 10/19/3 | 8 | 10 | 21 % | 0 of 1 (aim 0) | 3 of 7 (aim 1 of 7) | 65 % | 2 | 1 of 12 | 6, 1 of 8 |
+| -200:-160 | long | 17/13/2 | 17/13/2 | 8 | 6 11 | 70 % | 1 of 2 (aim 1) | 5 of 6 (aim 4 of 6) | 68 % | 2 | 5 of 12 | 5, 2 of 8 |
+| -200:-120 | long | 21/9/2 | 21/9/2 | 6 | 6 7 8 | 49 % | 1 of 3 (aim 1) | 0 of 3 (aim 1 of 3) | 54 % | 2 | 5 of 12 | 7, 2 of 6 |
+| -200:-80 | short | 12/16/4 | 12/16/4 | 9 | 7 5 | 5 % | 0 of 2 (aim 0) | 3 of 7 (aim 0 of 7) | 75 % | 1 | 7 of 12 | 6, 1 of 9 |
+| -200:-40 | rest | 13/2/17 | 13/2/17 | 3 | 6 7 | 56 % | 1 of 2 (aim 1) | 1 of 1 (aim 1 of 1) | 75 % | 2 | 4 of 12 | 5, 2 of 3 |
+| -200:0 | long | 19/10/3 | 19/10/3 | 7 | 8 5 6 | 54 % | 2 of 3 (aim 2) | 3 of 4 (aim 2 of 4) | 71 % | 2 | 4 of 12 | 6, 2 of 7 |
+| -200:40 | long | 20/9/3 | 20/9/3 | 6 | 5 7 8 | 50 % | 1 of 3 (aim 1) | 2 of 3 (aim 1 of 3) | 75 % | 2 | 3 of 12 | 4, 4 of 6 |
+| -200:80 | long | 18/11/3 | 18/11/3 | 8 | 7 6 5 | 43 % | 1 of 3 (aim 1) | 3 of 5 (aim 2 of 5) | 60 % | 2 | 3 of 12 | 6, 2 of 8 |
+| -200:120 | long | 18/11/3 | 18/11/3 | 8 | 7 5 6 | 19 % | 1 of 3 (aim 1) | 2 of 5 (aim 1 of 5) | 56 % | 2 | 0 of 12 | 6, 2 of 8 |
+| -200:160 | rest | 11/3/18 | 11/3/18 | 4 | 6 5 | 64 % | 1 of 2 (aim 1) | 1 of 2 (aim 1 of 2) | 79 % | 2 | 3 of 12 | 7, 1 of 4 (rule 4) |
+| -200:200 | rest | 11/3/18 | 11/3/18 | 4 | 6 5 | 19 % | 0 of 2 (aim 0) | 0 of 2 (aim 0 of 2) | 67 % | 2 | 1 of 12 | 5, 2 of 4 |
+| -160:-200 | rest | 14/3/15 | 14/3/15 | 4 | 9 5 | 89 % | 2 of 2 (aim 2) | 2 of 2 (aim 2 of 2) | 46 % | 2 | 3 of 12 | 5, 2 of 4 |
+| -160:-160 | short | 9/21/2 | 9/21/2 | 10 | 9 | 90 % | 1 of 1 (aim 1) | 7 of 9 (aim 8 of 9) | 75 % | 2 | 4 of 12 | 7, 1 of 10 |
+| -160:-120 | short | 8/21/3 | 8/21/3 | 10 | 8 | 74 % | 1 of 1 (aim 1) | 7 of 9 (aim 7 of 9) | 66 % | 2 | 4 of 12 | 6, 1 of 10 |
+| -160:-80 | short | 11/18/3 | 11/18/3 | 9 | 5 6 | 77 % | 2 of 2 (aim 2) | 5 of 7 (aim 5 of 7) | 72 % | 2 | 0 of 12 | 7, 1 of 9 (rule 4) |
+| -160:-40 | long | 20/9/3 | 20/9/3 | 6 | 5 9 6 | 98 % | 3 of 3 (aim 3) | 3 of 3 (aim 3 of 3) | 56 % | 2 | 4 of 12 | 7, 1 of 6 |
+| -160:0 | long | 21/8/3 | 21/8/3 | 6 | 5 6 10 | 29 % | 1 of 3 (aim 1) | 1 of 3 (aim 1 of 3) | 58 % | 2 | 10 of 12 | 3, 5 of 6 |
+| -160:40 | short | 13/16/3 | 13/16/3 | 9 | 8 5 | 36 % | 1 of 2 (aim 1) | 4 of 7 (aim 2 of 7) | 72 % | 2 | 1 of 12 | 7, 1 of 9 |
+| -160:80 | short | 13/16/3 | 13/16/3 | 9 | 8 5 | 9 % | 0 of 2 (aim 0) | 3 of 7 (aim 1 of 7) | 72 % | 2 | 3 of 12 | 7, 1 of 9 |
+| -160:120 | rest | 15/4/13 | 15/4/13 | 4 | 7 8 | 59 % | 1 of 2 (aim 1) | 1 of 2 (aim 1 of 2) | 65 % | 1 | 5 of 12 | 6, 2 of 4 |
+| -160:160 | long | 21/9/2 | 21/9/2 | 6 | 5 9 7 | 64 % | 2 of 3 (aim 2) | 1 of 3 (aim 2 of 3) | 63 % | 2 | 10 of 12 | 6, 2 of 6 |
+| -160:200 | long | 20/9/3 | 20/9/3 | 6 | 8 7 5 | 86 % | 3 of 3 (aim 3) | 3 of 3 (aim 3 of 3) | 56 % | 2 | 10 of 12 | 5, 3 of 6 |
+| -120:-200 | short | 13/16/3 | 13/16/3 | 9 | 7 6 | 29 % | 1 of 2 (aim 1) | 4 of 7 (aim 2 of 7) | 57 % | 2 | 4 of 12 | 6, 2 of 9 |
+| -120:-160 | rest | 12/3/17 | 12/3/17 | 4 | 5 7 | 73 % | 1 of 2 (aim 1) | 1 of 2 (aim 1 of 2) | 65 % | 2 | 2 of 12 | 6, 1 of 4 |
+| -120:-120 | short | 9/20/3 | 9/20/3 | 9 | 9 | 37 % | 0 of 1 (aim 0) | 4 of 8 (aim 3 of 8) | 57 % | 2 | 6 of 12 | 6, 1 of 9 |
+| -120:-80 | short | 8/21/3 | 8/21/3 | 10 | 8 | 96 % | 1 of 1 (aim 1) | 9 of 9 (aim 9 of 9) | 63 % | 2 | 4 of 12 | 5, 1 of 10 |
+| -120:-40 | long | 19/11/2 | 19/11/2 | 8 | 8 6 5 | 16 % | 0 of 3 (aim 0) | 4 of 5 (aim 1 of 5) | 56 % | 2 | 4 of 12 | 7, 1 of 8 |
+| -120:0 | rest | 11/3/18 | 11/3/18 | 4 | 5 6 | 23 % | 0 of 2 (aim 0) | 0 of 2 (aim 0 of 2) | 67 % | 2 | 1 of 12 | 7, 1 of 4 (rule 4) |
+| -120:40 | long | 21/9/2 | 21/9/2 | 6 | 9 5 7 | 14 % | 0 of 3 (aim 0) | 2 of 3 (aim 0 of 3) | 67 % | 2 | 10 of 12 | 4, 4 of 6 |
+| -120:80 | long | 22/8/2 | 22/8/2 | 6 | 7 6 9 | 5 % | 0 of 3 (aim 0) | 2 of 3 (aim 0 of 3) | 75 % | 1 | 6 of 12 | 5, 3 of 6 |
+| -120:120 | short | 8/22/2 | 8/22/2 | 10 | 8 | 63 % | 1 of 1 (aim 1) | 7 of 9 (aim 6 of 9) | 68 % | 2 | 4 of 12 | 7, 1 of 10 |
+| -120:160 | long | 21/8/3 | 21/8/3 | 6 | 5 10 6 | 19 % | 1 of 3 (aim 1) | 1 of 3 (aim 1 of 3) | 72 % | 2 | 5 of 12 | 6, 2 of 6 |
+| -120:200 | long | 16/13/3 | 16/13/3 | 8 | 5 11 | 61 % | 1 of 2 (aim 1) | 4 of 6 (aim 4 of 6) | 69 % | 2 | 0 of 12 | 7, 1 of 8 |
+| -80:-200 | long | 21/9/2 | 21/9/2 | 6 | 7 9 5 | 17 % | 1 of 3 (aim 1) | 2 of 3 (aim 1 of 3) | 54 % | 1 | 6 of 12 | 7, 2 of 6 |
+| -80:-160 | rest | 12/4/16 | 12/4/16 | 4 | 5 7 | 95 % | 2 of 2 (aim 2) | 2 of 2 (aim 2 of 2) | 73 % | 2 | 0 of 12 | 7, 1 of 4 |
+| -80:-120 | long | 16/12/4 | 16/12/4 | 7 | 6 10 | 71 % | 1 of 2 (aim 1) | 4 of 5 (aim 4 of 5) | 57 % | 2 | 2 of 12 | 6, 2 of 7 |
+| -80:-80 | long | 18/12/2 | 18/12/2 | 8 | 6 5 7 | 47 % | 1 of 3 (aim 1) | 4 of 5 (aim 2 of 5) | 69 % | 2 | 9 of 12 | 5, 3 of 8 |
+| -80:-40 | long | 18/11/3 | 18/11/3 | 8 | 7 6 5 | 16 % | 0 of 3 (aim 0) | 3 of 5 (aim 1 of 5) | 64 % | 2 | 3 of 12 | 7, 1 of 8 |
+| -80:0 | long | 22/8/2 | 22/8/2 | 6 | 5 7 10 | 19 % | 1 of 3 (aim 1) | 1 of 3 (aim 1 of 3) | 74 % | 2 | 3 of 12 | 5, 3 of 6 |
+| -80:40 | short | 10/19/3 | 10/19/3 | 8 | 10 | 68 % | 1 of 1 (aim 1) | 5 of 7 (aim 5 of 7) | 68 % | 2 | 9 of 12 | 4, 3 of 8 |
+| -80:80 | long | 17/12/3 | 17/12/3 | 7 | 9 8 | 25 % | 1 of 2 (aim 1) | 2 of 5 (aim 1 of 5) | 51 % | 2 | 5 of 12 | 6, 2 of 7 |
+| -80:120 | long | 19/10/3 | 19/10/3 | 7 | 8 6 5 | 56 % | 2 of 3 (aim 2) | 2 of 4 (aim 2 of 4) | 74 % | 1 | 0 of 12 | 7, 1 of 7 |
+| -80:160 | short | 9/20/3 | 9/20/3 | 9 | 9 | 100 % | 1 of 1 (aim 1) | 8 of 8 (aim 8 of 8) | 64 % | 2 | 4 of 12 | 7, 1 of 9 |
+| -80:200 | rest | 14/2/16 | 14/2/16 | 3 | 6 8 | 86 % | 2 of 2 (aim 2) | 1 of 1 (aim 1 of 1) | 61 % | 2 | 4 of 12 | 6, 2 of 3 |
+| -40:-200 | long | 19/10/3 | 19/10/3 | 7 | 6 5 8 | 72 % | 2 of 3 (aim 2) | 3 of 4 (aim 3 of 4) | 61 % | 2 | 5 of 12 | 7, 1 of 7 |
+| -40:-160 | rest | 11/2/19 | 11/2/19 | 3 | 6 5 | 44 % | 1 of 2 (aim 1) | 0 of 1 (aim 0 of 1) | 78 % | 2 | 6 of 12 | 4, 2 of 3 |
+| -40:-120 | long | 21/9/2 | 21/9/2 | 6 | 8 7 6 | 86 % | 3 of 3 (aim 3) | 2 of 3 (aim 3 of 3) | 49 % | 2 | 5 of 12 | 5, 3 of 6 |
+| -40:-80 | short | 7/23/2 | 7/23/2 | 11 | 7 | 28 % | 0 of 1 (aim 0) | 5 of 10 (aim 3 of 10) | 71 % | 2 | 1 of 12 | 6, 1 of 11 |
+| -40:-40 | long | 22/8/2 | 22/8/2 | 6 | 8 9 5 | 13 % | 0 of 3 (aim 0) | 2 of 3 (aim 0 of 3) | 67 % | 2 | 7 of 12 | 6, 2 of 6 |
+| -40:0 | rest | 14/3/15 | 14/3/15 | 4 | 5 9 | 92 % | 2 of 2 (aim 2) | 2 of 2 (aim 2 of 2) | 65 % | 2 | 2 of 12 | 6, 1 of 4 |
+| -40:40 | long | 21/8/3 | 21/7/4 | 6 | 8 6 7 | 65 % | 2 of 3 (aim 2) | 2 of 3 (aim 2 of 3) | 76 % | 2 | 3 of 12 | 6, 3 of 6 |
+| -40:80 | long | 22/8/2 | 22/8/2 | 6 | 5 8 9 | 71 % | 2 of 3 (aim 2) | 1 of 3 (aim 2 of 3) | 78 % | 1 | 3 of 12 | 7, 2 of 6 |
+| -40:120 | long | 20/10/2 | 20/10/2 | 7 | 8 7 5 | 86 % | 3 of 3 (aim 3) | 3 of 4 (aim 3 of 4) | 61 % | 2 | 0 of 12 | 6, 2 of 7 |
+| -40:160 | long | 20/9/3 | 20/9/3 | 6 | 7 5 8 | 14 % | 0 of 3 (aim 0) | 1 of 3 (aim 0 of 3) | 69 % | 2 | 5 of 12 | 7, 2 of 6 |
+| -40:200 | long | 19/10/3 | 19/10/3 | 7 | 5 8 6 | 13 % | 0 of 3 (aim 0) | 2 of 4 (aim 1 of 4) | 67 % | 2 | 1 of 12 | 7, 1 of 7 |
+| 0:-200 | short | 12/16/4 | 12/16/4 | 9 | 5 7 | 8 % | 0 of 2 (aim 0) | 4 of 7 (aim 1 of 7) | 75 % | 2 | 4 of 12 | 7, 1 of 9 |
+| 0:-160 | long | 19/10/3 | 19/10/3 | 7 | 5 8 6 | 53 % | 2 of 3 (aim 2) | 2 of 4 (aim 2 of 4) | 73 % | 2 | 6 of 12 | 7, 1 of 7 |
+| 0:-120 | long | 22/8/2 | 22/8/2 | 6 | 8 9 5 | 26 % | 1 of 3 (aim 1) | 1 of 3 (aim 1 of 3) | 64 % | 2 | 3 of 12 | 5, 3 of 6 |
+| 0:-80 | rest | 12/3/17 | 12/3/17 | 4 | 7 5 | 15 % | 0 of 2 (aim 0) | 0 of 2 (aim 0 of 2) | 52 % | 2 | 4 of 12 | 6, 1 of 4 |
+| 0:-40 | long | 17/12/3 | 17/12/3 | 7 | 8 9 | 96 % | 2 of 2 (aim 2) | 5 of 5 (aim 5 of 5) | 79 % | 2 | 3 of 12 | 7, 2 of 7 |
+| 0:0 | rest | 16/3/13 | 16/3/13 | 4 | 7 9 | 53 % | 1 of 2 (aim 1) | 1 of 2 (aim 1 of 2) | 67 % | 2 | 4 of 12 | 7, 2 of 4 |
+| 0:40 | rest | 15/3/14 | 15/3/14 | 4 | 5 10 | 85 % | 2 of 2 (aim 2) | 2 of 2 (aim 2 of 2) | 65 % | 2 | 4 of 12 | 6, 1 of 4 |
+| 0:80 | short | 13/16/3 | 13/16/3 | 9 | 6 7 | 28 % | 1 of 2 (aim 1) | 4 of 7 (aim 2 of 7) | 68 % | 2 | 7 of 12 | 6, 2 of 9 |
+| 0:120 | short | 9/20/3 | 9/20/3 | 9 | 9 | 51 % | 1 of 1 (aim 1) | 5 of 8 (aim 4 of 8) | 66 % | 2 | 8 of 12 | 5, 1 of 9 |
+| 0:160 | short | 11/18/3 | 11/18/3 | 9 | 6 5 | 94 % | 2 of 2 (aim 2) | 7 of 7 (aim 7 of 7) | 79 % | 2 | 4 of 12 | 7, 1 of 9 (rule 4) |
+| 0:200 | short | 10/20/2 | 10/20/2 | 9 | 10 | 63 % | 1 of 1 (aim 1) | 6 of 8 (aim 5 of 8) | 68 % | 2 | 8 of 12 | 7, 1 of 9 |
+| 40:-200 | rest | 13/4/15 | 13/4/15 | 4 | 5 8 | 57 % | 1 of 2 (aim 1) | 1 of 2 (aim 1 of 2) | 67 % | 2 | 1 of 12 | 5, 2 of 4 |
+| 40:-160 | rest | 11/2/19 | 11/2/19 | 3 | 6 5 | 37 % | 1 of 2 (aim 1) | 0 of 1 (aim 0 of 1) | 42 % | 1 | 2 of 12 | 6, 1 of 3 |
+| 40:-120 | long | 17/11/4 | 17/11/4 | 7 | 8 9 | 42 % | 1 of 2 (aim 1) | 2 of 5 (aim 2 of 5) | 42 % | 2 | 4 of 12 | 5, 2 of 7 |
+| 40:-80 | short | 9/20/3 | 9/20/3 | 9 | 9 | 24 % | 0 of 1 (aim 0) | 4 of 8 (aim 2 of 8) | 56 % | 2 | 6 of 12 | 4, 3 of 9 |
+| 40:-40 | long | 20/9/3 | 20/9/3 | 6 | 7 5 8 | 66 % | 2 of 3 (aim 2) | 2 of 3 (aim 2 of 3) | 58 % | 2 | 5 of 12 | 7, 2 of 6 |
+| 40:0 | long | 16/13/3 | 16/13/3 | 8 | 10 6 | 26 % | 1 of 2 (aim 1) | 3 of 6 (aim 2 of 6) | 65 % | 2 | 7 of 12 | 6, 2 of 8 |
+| 40:40 | long | 16/13/3 | 16/13/3 | 8 | 6 10 | 22 % | 0 of 2 (aim 0) | 3 of 6 (aim 1 of 6) | 63 % | 2 | 1 of 12 | 7, 1 of 8 |
+| 40:80 | long | 18/11/3 | 18/11/3 | 8 | 5 7 6 | 0 % | 0 of 3 (aim 0) | 3 of 5 (aim 0 of 5) | 65 % | 2 | 2 of 12 | 7, 1 of 8 |
+| 40:120 | long | 22/8/2 | 22/8/2 | 6 | 11 6 5 | 29 % | 1 of 3 (aim 1) | 2 of 3 (aim 1 of 3) | 42 % | 2 | 2 of 12 | 7, 1 of 6 |
+| 40:160 | short | 13/16/3 | 13/16/3 | 9 | 8 5 | 18 % | 0 of 2 (aim 0) | 4 of 7 (aim 1 of 7) | 59 % | 2 | 3 of 12 | 6, 1 of 9 |
+| 40:200 | long | 22/8/2 | 22/8/2 | 6 | 6 5 11 | 17 % | 1 of 3 (aim 1) | 1 of 3 (aim 1 of 3) | 71 % | 2 | 1 of 12 | 7, 1 of 6 |
+| 80:-200 | rest | 15/3/14 | 15/3/14 | 4 | 5 10 | 17 % | 0 of 2 (aim 0) | 0 of 2 (aim 0 of 2) | 58 % | 2 | 2 of 12 | 7, 1 of 4 |
+| 80:-160 | long | 22/8/2 | 22/8/2 | 6 | 7 9 6 | 18 % | 1 of 3 (aim 1) | 2 of 3 (aim 1 of 3) | 63 % | 1 | 0 of 12 | 7, 2 of 6 |
+| 80:-120 | long | 17/12/3 | 17/12/3 | 7 | 5 12 | 31 % | 1 of 2 (aim 1) | 2 of 5 (aim 2 of 5) | 40 % | 2 | 0 of 12 | 7, 1 of 7 |
+| 80:-80 | rest | 10/3/19 | 10/3/19 | 3 | 10 | 73 % | 1 of 1 (aim 1) | 1 of 2 (aim 1 of 2) | 64 % | 2 | 1 of 12 | 6, 1 of 3 |
+| 80:-40 | long | 21/9/2 | 21/9/2 | 6 | 8 7 6 | 89 % | 3 of 3 (aim 3) | 3 of 3 (aim 3 of 3) | 49 % | 2 | 3 of 12 | 7, 2 of 6 |
+| 80:0 | long | 21/9/2 | 21/9/2 | 6 | 6 8 7 | 5 % | 0 of 3 (aim 0) | 1 of 3 (aim 0 of 3) | 74 % | 2 | 0 of 12 | 6, 3 of 6 |
+| 80:40 | rest | 15/3/14 | 15/3/14 | 4 | 9 6 | 18 % | 0 of 2 (aim 0) | 0 of 2 (aim 0 of 2) | 73 % | 2 | 1 of 12 | 7, 1 of 4 |
+| 80:80 | long | 21/9/2 | 21/9/2 | 6 | 5 6 10 | 44 % | 1 of 3 (aim 1) | 2 of 3 (aim 1 of 3) | 74 % | 2 | 1 of 12 | 5, 3 of 6 |
+| 80:120 | long | 19/10/3 | 19/10/3 | 7 | 6 5 8 | 30 % | 1 of 3 (aim 1) | 1 of 4 (aim 1 of 4) | 71 % | 1 | 3 of 12 | 6, 2 of 7 |
+| 80:160 | long | 19/11/2 | 19/11/2 | 8 | 6 5 8 | 88 % | 3 of 3 (aim 3) | 4 of 5 (aim 4 of 5) | 63 % | 2 | 5 of 12 | 5, 3 of 8 |
+| 80:200 | short | 8/22/2 | 8/22/2 | 10 | 8 | 47 % | 0 of 1 (aim 0) | 5 of 9 (aim 4 of 9) | 71 % | 2 | 9 of 12 | 4, 3 of 10 |
+| 120:-200 | short | 8/21/3 | 8/21/3 | 10 | 8 | 46 % | 0 of 1 (aim 0) | 5 of 9 (aim 4 of 9) | 67 % | 2 | 8 of 12 | 6, 1 of 10 |
+| 120:-160 | long | 21/9/2 | 21/9/2 | 6 | 6 8 7 | 6 % | 0 of 3 (aim 0) | 1 of 3 (aim 0 of 3) | 74 % | 2 | 9 of 12 | 5, 3 of 6 |
+| 120:-120 | rest | 14/4/14 | 14/4/14 | 4 | 8 6 | 16 % | 0 of 2 (aim 0) | 0 of 2 (aim 0 of 2) | 71 % | 2 | 5 of 12 | 6, 2 of 4 |
+| 120:-80 | long | 19/10/3 | 19/10/3 | 7 | 5 8 6 | 68 % | 2 of 3 (aim 2) | 3 of 4 (aim 3 of 4) | 67 % | 2 | 4 of 12 | 7, 1 of 7 |
+| 120:-40 | short | 8/22/2 | 8/22/2 | 10 | 8 | 65 % | 1 of 1 (aim 1) | 6 of 9 (aim 6 of 9) | 66 % | 2 | 1 of 12 | 6, 1 of 10 |
+| 120:0 | rest | 16/3/13 | 16/3/13 | 4 | 7 9 | 77 % | 2 of 2 (aim 2) | 2 of 2 (aim 2 of 2) | 79 % | 2 | 3 of 12 | 7, 2 of 4 |
+| 120:40 | rest | 14/3/15 | 14/3/15 | 4 | 9 5 | 14 % | 0 of 2 (aim 0) | 0 of 2 (aim 0 of 2) | 63 % | 2 | 4 of 12 | 7, 1 of 4 |
+| 120:80 | long | 18/10/4 | 18/10/4 | 7 | 7 6 5 | 76 % | 2 of 3 (aim 2) | 4 of 4 (aim 3 of 4) | 76 % | 2 | 7 of 12 | 5, 3 of 7 |
+| 120:120 | long | 22/8/2 | 22/8/2 | 6 | 9 6 7 | 62 % | 2 of 3 (aim 2) | 2 of 3 (aim 2 of 3) | 54 % | 2 | 6 of 12 | 5, 3 of 6 |
+| 120:160 | long | 18/11/3 | 18/11/3 | 8 | 7 5 6 | 96 % | 3 of 3 (aim 3) | 5 of 5 (aim 5 of 5) | 71 % | 2 | 4 of 12 | 7, 1 of 8 |
+| 120:200 | long | 17/12/3 | 17/12/3 | 7 | 12 5 | 54 % | 1 of 2 (aim 1) | 4 of 5 (aim 3 of 5) | 65 % | 2 | 4 of 12 | 7, 1 of 7 |
+| 160:-200 | rest | 14/3/15 | 14/3/15 | 4 | 9 5 | 50 % | 1 of 2 (aim 1) | 1 of 2 (aim 1 of 2) | 71 % | 2 | 4 of 12 | 7, 1 of 4 |
+| 160:-160 | short | 11/17/4 | 11/17/4 | 9 | 6 5 | 18 % | 0 of 2 (aim 0) | 3 of 7 (aim 1 of 7) | 52 % | 2 | 5 of 12 | 7, 1 of 9 (rule 4) |
+| 160:-120 | short | 8/22/2 | 8/22/2 | 10 | 8 | 87 % | 1 of 1 (aim 1) | 8 of 9 (aim 8 of 9) | 78 % | 2 | 5 of 12 | 6, 1 of 10 |
+| 160:-80 | rest | 15/3/14 | 15/3/14 | 4 | 8 7 | 72 % | 1 of 2 (aim 1) | 1 of 2 (aim 1 of 2) | 83 % | 1 | 5 of 12 | 6, 2 of 4 |
+| 160:-40 | long | 22/8/2 | 22/8/2 | 6 | 5 11 6 | 7 % | 0 of 3 (aim 0) | 2 of 3 (aim 0 of 3) | 44 % | 2 | 2 of 12 | 6, 2 of 6 |
+| 160:0 | short | 9/20/3 | 9/20/3 | 9 | 9 | 54 % | 1 of 1 (aim 1) | 4 of 8 (aim 4 of 8) | 73 % | 2 | 5 of 12 | 4, 3 of 9 |
+| 160:40 | short | 11/17/4 | 11/17/4 | 9 | 5 6 | 67 % | 1 of 2 (aim 1) | 6 of 7 (aim 5 of 7) | 72 % | 2 | 0 of 12 | 5, 2 of 9 |
+| 160:80 | rest | 13/4/15 | 13/4/15 | 4 | 8 5 | 29 % | 1 of 2 (aim 1) | 1 of 2 (aim 1 of 2) | 54 % | 2 | 6 of 12 | 5, 2 of 4 |
+| 160:120 | rest | 15/3/14 | 15/3/14 | 4 | 5 10 | 24 % | 0 of 2 (aim 0) | 0 of 2 (aim 0 of 2) | 79 % | 1 | 3 of 12 | 7, 1 of 4 |
+| 160:160 | long | 18/11/3 | 18/11/3 | 8 | 6 7 5 | 22 % | 1 of 3 (aim 1) | 2 of 5 (aim 1 of 5) | 73 % | 1 | 3 of 12 | 7, 1 of 8 |
+| 160:200 | long | 17/12/3 | 17/12/3 | 7 | 6 11 | 4 % | 0 of 2 (aim 0) | 2 of 5 (aim 0 of 5) | 68 % | 2 | 1 of 12 | 7, 1 of 7 |
+| 200:-200 | rest | 12/2/18 | 12/2/18 | 3 | 5 7 | 10 % | 0 of 2 (aim 0) | 0 of 1 (aim 0 of 1) | 78 % | 2 | 4 of 12 | 7, 1 of 3 |
+| 200:-160 | rest | 12/3/17 | 12/3/17 | 4 | 5 7 | 86 % | 2 of 2 (aim 2) | 2 of 2 (aim 2 of 2) | 52 % | 2 | 3 of 12 | 4, 2 of 4 |
+| 200:-120 | short | 12/17/3 | 12/17/3 | 9 | 7 5 | 100 % | 2 of 2 (aim 2) | 7 of 7 (aim 7 of 7) | 72 % | 2 | 5 of 12 | 6, 1 of 9 |
+| 200:-80 | rest | 15/3/14 | 15/3/14 | 4 | 5 10 | 31 % | 1 of 2 (aim 1) | 1 of 2 (aim 1 of 2) | 69 % | 2 | 5 of 12 | 7, 1 of 4 |
+| 200:-40 | rest | 15/3/14 | 15/3/14 | 4 | 9 6 | 5 % | 0 of 2 (aim 0) | 0 of 2 (aim 0 of 2) | 65 % | 2 | 6 of 12 | 7, 1 of 4 |
+| 200:0 | long | 17/11/4 | 17/11/4 | 7 | 7 10 | 96 % | 2 of 2 (aim 2) | 5 of 5 (aim 5 of 5) | 65 % | 2 | 4 of 12 | 6, 2 of 7 |
+| 200:40 | long | 18/11/3 | 18/11/3 | 8 | 7 6 5 | 9 % | 0 of 3 (aim 0) | 3 of 5 (aim 0 of 5) | 69 % | 2 | 5 of 12 | 7, 1 of 8 |
+| 200:80 | long | 17/12/3 | 17/12/3 | 7 | 11 6 | 6 % | 0 of 2 (aim 0) | 2 of 5 (aim 0 of 5) | 58 % | 2 | 4 of 12 | 7, 1 of 7 |
+| 200:120 | long | 20/9/3 | 20/9/3 | 6 | 8 5 7 | 42 % | 1 of 3 (aim 1) | 2 of 3 (aim 1 of 3) | 56 % | 2 | 7 of 12 | 6, 2 of 6 |
+| 200:160 | long | 19/11/2 | 19/11/2 | 8 | 6 5 8 | 64 % | 2 of 3 (aim 2) | 3 of 5 (aim 3 of 5) | 69 % | 2 | 3 of 12 | 7, 1 of 8 |
+| 200:200 | long | 17/12/3 | 17/12/3 | 7 | 6 11 | 5 % | 0 of 2 (aim 0) | 2 of 5 (aim 0 of 5) | 71 % | 2 | 4 of 12 | 7, 1 of 7 |
+
+#### Across the 121 worlds
+
+| Leader | Worlds | Share | Long aimed | Short aimed | Rest aimed | Notes in the tune (median, range) | Short share met (median, range) |
+|---|---|---|---|---|---|---|---|
+| long | 62 | 51.2 % | 16-22 | 8-13 | 2-4 | 7, 6-8 | 10, 7-13 |
+| short | 29 | 24.0 % | 7-13 | 16-23 | 2-4 | 9, 8-11 | 20, 16-23 |
+| rest | 30 | 24.8 % | 10-16 | 2-4 | 13-19 | 4, 3-4 | 3, 2-4 |
+
+| What is compared | Different ones | Worlds that share one with another world | Largest group |
+|---|---|---|---|
+| The rhythm (every start and length) | 121 | 0 | 1 |
+| The notes (every place, in order) | 119 | 3 | 3 |
+| The whole tune | 121 | 0 | 1 |
+
+Worlds that share their notes: -200:200, 0:0, 40:-200 (D F D F).
+
+Notes: 804 in all, 6.6 a tune (range 3-11); different notes a tune: median 3, range 1-6. By place: D 35 % (weight 35 %), C 16 % (weight 20 %), G 17 % (weight 15 %), F 11 % (weight 10 %), A 5 % (weight 7 %), B 8 % (weight 6 %), Bb 6 % (weight 4 %), Ab 3 % (weight 3 %).
+Tunes by how many different notes they use: 1: 2, 2: 26, 3: 45, 4: 34, 5: 13, 6: 1. The tunes of one note: 40:-160 (3 notes, all B), 160:-80 (4 notes, all D).
+
+| Short share falls short by (sixteenths) | Worlds |
+|---|---|
+| 0 | 120 |
+| 1 | 1 |
+
+The long share is met exactly in 121 of 121 worlds. The short share is met exactly in 120, and falls short by 1 sixteenths in all (0.01 a world); the rests take the difference.
+
+The long notes are the most different lengths the share holds (one for 5 to 10, two for 11 to 17, three for 18 to 23) in 121 of 121 worlds. Notes that cross the middle bar line: 72 worlds have one.
+Syncopation met: the long notes off the beat equal round(syncopation x their count) in 121 of 121 worlds. The short notes: every dealt note placed and round(syncopation x their count) of them off the beat in 66 of 121 worlds that are dealt a short note.
+A tune's share of notes off the beat, less its syncopation: median 7.2 points, range -33 to 37.
+
+On the chords: 9648 note-and-chord pairs (every note of every tune on each of the 12 chords). As written: 65.6 %; Bent 1: 29.9 %; Bent 2: 4.6 %. A world's tune plays as written on a median 67 % of its pairs (range 40 % to 83 %).
+
+| Chord | Pairs as written | Largest bend |
+|---|---|---|
+| C G E D B C E G | 75.1 % | 2 |
+| C G F D A C F F | 83.6 % | 1 |
+| D A F D A C F D | 66.9 % | 2 |
+| F G B D G D G G | 70.1 % | 2 |
+| G D B A B D A G | 64.4 % | 2 |
+| A D C G E C A E | 72.6 % | 1 |
+| Bb D C G F C Bb F | 84.1 % | 1 |
+| Bb Eb C G F D Bb Eb | 84.1 % | 1 |
+| Ab Eb C G Ab D Ab Eb | 70.4 % | 2 |
+| Db F C Ab Bb Db Ab F | 35.6 % | 1 |
+| B F# D# C# A B D# F# | 12.9 % | 1 |
+| E C G# D Bb E G# B | 67.2 % | 1 |
+
+| Two different notes of a tune, on a chord | Pairs | Become one | Direction turned over |
+|---|---|---|---|
+| The built tie rule (A11) | 6120 | 281 (4.6 %) | 0 |
+| Every tie sent down | 6120 | 351 (5.7 %) | 0 |
+
+A world's own share of pairs that become one, under the built rule: median 1.4 %, highest 50.0 % (-160:-200); 57 worlds have none.
+
+The singers: 1452 robots, floors at 100 BPM: 1: 443, 2: 196, 3: 169, 4: 214, 5: 144, 6: 167, 7: 119.
+Robots that sing their world's tune whole: 477 of 1452 (32.9 %). Worlds by how many of their twelve do: 0: 10, 1: 14, 2: 8, 3: 19, 4: 26, 5: 18, 6: 9, 7: 6, 8: 3, 9: 4, 10: 4.
+Over every robot and its world's tune: 64.6 % of the written notes are sung. 18 robots reach no note of their tune and sing its longest alone (rule 4).
+
+| A robot sings, of its world's tune | Robots | Share |
+|---|---|---|
+| every note | 477 | 32.9 % |
+| half its notes or more, not all | 582 | 40.1 % |
+| two notes or more, under half | 199 | 13.7 % |
+| one note of a tune that has more | 194 | 13.4 % |
+
+| Leader | Robots that sing the tune whole | Written notes sung |
+|---|---|---|
+| long | 33.5 % | 66.9 % |
+| short | 37.4 % | 61.2 % |
+| rest | 27.2 % | 64.0 % |
+
+#### Spec §1.3, measured again on the built `tuneShares` (200,000 draws of a stream of its own)
+
+| Leader | Draws | Long | Short | Rest | The spec has |
+|---|---|---|---|---|---|
+| long | 49.9 % | 16-23 | 7-14 | 1-4 | 50 %; 16-23, 7-14, 1-4 |
+| short | 30.1 % | 7-14 | 16-23 | 1-4 | 30 %; 7-14, 16-23, 1-4 |
+| rest | 20.0 % | 10-16 | 2-5 | 13-19 | 20 %; 10-16, 2-5, 13-19 |
+
+#### Spec §1.7, measured again on the built `noteOnChord` (the eight commonest notes on the twelve chords, nothing in use, so every tie goes down)
+
+| The spec says (measured with every tie sent down) | The built functions give |
+|---|---|
+| The eight commonest are D, C, G, F, A, B, Bb, Ab | D, C, G, F, A, B, Bb, Ab |
+| Every bend is one or two semitones | 0: 50, 1: 40, 2: 6 of 96 note-and-chord pairs |
+| As written on 52 % of pairs, 67 % under the weights | 52.1 %, 66.7 % under the weights |
+| About a third of bends are ties | 17 of 46 (37.0 %) |
+| The direction between two notes never flips | 0 of 336 pairs of notes on a chord turn over |
+| On 12.5 % of pairs two notes become one | 42 of 336 (12.5 %) |
+
+#### Three worlds for Gate B (the nearest to 0:0 of each leader, a tune of four notes or more)
+
+| Leads | World | Shares met L/S/R | Sync | Pitch Repeat | The tune: note, start+length in sixteenths (bar 2 starts on 16) |
+|---|---|---|---|---|---|
+| long | 0:-40 | 17/12/3 | 96 % | 98 % | D 1+2, G 3+3, D 7+2, D 9+8, D 17+1, G 18+4, D 23+9 |
+| short | 0:80 | 13/16/3 | 28 % | 98 % | D 0+6, C 6+4, G 10+2, A 12+1, C 13+3, D 16+2, C 19+7, G 28+3, A 31+1 |
+| rest | 0:0 | 16/3/13 | 53 % | 85 % | D 3+1, F 9+7, D 16+9, F 28+2 |
+
+**The spec's measured numbers, against the built generator.** No constant was changed for any of them.
+
+| The spec | Its number | The build | |
+|---|---|---|---|
+| §1.3 | Long notes lead 50 % of worlds, short 30 %, rests 20 % | 49.9, 30.1 and 20.0 % of 200,000 draws. The 121 worlds are 62, 29 and 30 (51.2, 24.0, 24.8 %) | matched |
+| §1.3 | Long-led 16–23, 7–14, 1–4; short-led 7–14, 16–23, 1–4; rest-led 10–16, 2–5, 13–19 | The same nine ranges on 200,000 draws | matched |
+| §1.4 | One long length for a share of 7 to 10, two for 11 to 17, three for 18 to 23 | 121 of 121 worlds | matched |
+| §1.4 | On two bars the syncopation count is never given up | The long notes meet `round(syncopation × k)` in 121 of 121 worlds | matched |
+| §1.5 | The long share is met exactly; the short share can fall short | Long: 121 of 121. Short: one world (-40:40) is a sixteenth short | matched |
+| §1.6 | The eight commonest are D, C, G, F, A, B, Bb, Ab | The same, in that order | matched |
+| §1.7 | Every bend is one or two semitones | 40 of one and 6 of two, on 96 note and chord pairs; the worlds' tunes: 29.9 % of one, 4.6 % of two | matched |
+| §1.7 | As written on 67 % of pairs under the weights | 66.7 % under the weights (52.1 % unweighted); the worlds' tunes: 65.6 % of 9,648 pairs | matched |
+| §1.7 | The direction between two notes never flips | 0 of 336 pairs on the table; 0 of 6,120 in the worlds' tunes | matched |
+| §1.7 | On 12.5 % of pairs two notes become one, every tie sent down | 42 of 336, 12.5 % | matched |
+| A11 | About a third of bends are ties | 17 of 46, 37 % | matched |
+| A13 | 119 robots have a floor of 7 | 119 of 1,452 | matched |
+
+**The three worlds for Gate B:** 0:-40 (long notes lead), 0:80 (short notes lead), 0:0 (rests lead). Each is the
+nearest to 0:0 of its leader with a tune of four notes or more. Task 34 writes their links and their slow robots.
+
+**What the tables say.** This reading is Claude's, for Gate A. Nothing was changed on it.
+
+- **Every world has a tune of its own.** 121 rhythms, no two alike. 119 note lists: three rest-led worlds share
+  D F D F, on three different rhythms.
+- **A rest-led tune is three or four notes**: its two long notes and one or two short ones. A long-led tune is 6 to
+  8 notes and a short-led one 8 to 11.
+- **Two tunes are one note throughout** (40:-160, three Bs; 160:-80, four Ds), and 26 more use two notes. A9 holds
+  bar 1 to two different notes only when bar 1 has two notes; these two have one note in bar 1, and bar 2 echoes it.
+  D is 35 % of all notes, as its weight says.
+- **The short notes miss their syncopation in 55 of 121 worlds.** The long notes go in first and take beats, and a
+  short note with no free beat goes off it (A6: "with none of its kind, among the others"). At a syncopation of 0 %
+  (40:80) three of five short notes start off the beat. A tune's share of off-beat starts sits 7 points over its
+  syncopation at the median, and from 33 under to 37 over.
+- **Two chords change the tune most.** On the Db chord 35.6 % of notes play as written, and on the B chord 12.9 %:
+  there nearly every note is a semitone off. The other ten run from 64 to 84 %. No bend is more than two semitones.
+- **A11's rule lowers the merging a little.** Of a tune's pairs of different notes on a chord, 4.6 % become one
+  pitch, against 5.7 % with every tie sent down. 57 worlds have none. The worst is -160:-200, where its two notes
+  become one on half the chords.
+- **Most robots do not sing the tune whole.** A third of the 1,452 robots sing every note of their world's tune.
+  13.4 % sing one note of a tune that has more, and ten worlds have no robot that sings it whole. Over every robot,
+  64.6 % of the written notes are sung. The floors are read at 100 BPM, the top of the band, whatever tempo the world
+  plays at, as the journey reads them. So in most statements the tune is heard as its long notes, each sounding on
+  through what was tied into it. This is A13 as specced, and it is the number most likely to bear on "a tune I'd know
+  again". The order of singers does not read a floor. The other readings he was shown are in the idea doc: cast only
+  robots that can speak the tune, or make an eighth the tune's shortest note.
