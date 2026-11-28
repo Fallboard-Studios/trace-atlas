@@ -15,8 +15,9 @@ import {
   generateSwellFrequency,
   generateSwellDuration,
   generateHumanize,
+  generateTuneAmount,
 } from '../utils/globalAudioSeed';
-import { AUDIO_LOAD_PRESETS, HUMANIZE_MIN_MS, HUMANIZE_MAX_MS } from '../constants';
+import { AUDIO_LOAD_PRESETS, HUMANIZE_MIN_MS, HUMANIZE_MAX_MS, TUNE_AMOUNT_MAX, TUNE_AMOUNT_MIN } from '../constants';
 import { clampAudioLoad, detectCoarsePointer, resolveInitialAudioLoad, resolveInitialEffectsLoad } from '../utils/audioBudget';
 import { generateAttenuationStyleBpm } from '../utils/bpmSeed';
 import {
@@ -341,6 +342,12 @@ export interface AudioStore {
    *  Attenuation Style switches like swellDuration. The playback loop never reads this: setHumanize and the seeding
    *  branch PUSH it to AudioEngine.setHumanize. */
   humanize: number;
+  /** The world tune's dial, in whole percent ([0, 100]) — the Pacing "Melody" slider (docs/specs/WORLD_MELODY.md
+   *  §1.15): the share of the fleet's spans that carry the world's tune, 0 as off. Drawn with each world's name, as
+   *  `bpm` is (regenerateTuneAmountFromSeed), so a new name replaces a hand-set value; it is never carried from world
+   *  to world as `humanize` is, and it has no unseeded sentinel: 0 until the first draw, at module load. The playback
+   *  loop never reads this: setTuneAmount PUSHES it to AudioEngine.setTuneAmount. */
+  tuneAmount: number;
   /** The Robot Load slider, [0, 1] — 1 (Full) is today's behavior exactly; lower values cap audible
    *  robots, polyphony and (at load time) latency. Initialised at boot from `?load=` / device detection,
    *  changed only through `setRobotLoad`. docs/specs/archive/AUDIO_LOAD_BUDGET.md. */
@@ -425,6 +432,16 @@ export interface AudioStore {
   /** Sets the Pacing "Humanize" slider: truncated to whole ms, clamped to [0, 20] (NaN reads as 0), written, and pushed to
    *  AudioEngine.setHumanize — the only way the value reaches the playback loop. */
   setHumanize: (ms: number) => void;
+  /** Sets the Pacing "Melody" slider (docs/specs/WORLD_MELODY.md §1.15): truncated to a whole percent, clamped to
+   *  [0, 100] (NaN reads as 0), written, and pushed to AudioEngine.setTuneAmount — the only way the value reaches the
+   *  playback loop. */
+  setTuneAmount: (amount: number) => void;
+  /**
+   * Draw `tuneAmount` for the given Attenuation Style (generateTuneAmount, on the world's name) and write it through
+   * setTuneAmount. Called from the module-scope Attenuation Style sync below, beside regenerateBpmFromSeed: at page
+   * load and on every change of the world's name. A coordinates-only retransmit never reaches it.
+   */
+  regenerateTuneAmountFromSeed: (attenuationStyleId: string, attenuationStyleName: string) => void;
   /** Sets the Robot Load slider, clamped to [0, 1] (NaN → Full). A plain state write — the budget
    *  system reacts to it; nothing here touches the engine. Leaves effectsLoad untouched. */
   setRobotLoad: (robotLoad: number) => void;
@@ -520,6 +537,7 @@ export const useAudioStore = create<AudioStore>((set, get) => ({
   swellFrequency: SWELL_FREQUENCY_UNSEEDED, // real value assigned by the first regenerateGlobalAudioFromSeed call below (module-load AS-sync)
   swellDuration: SWELL_DURATION_UNSEEDED, // real value assigned by the first regenerateGlobalAudioFromSeed call below (module-load AS-sync)
   humanize: HUMANIZE_UNSEEDED, // real value assigned (and pushed to the engine) by the first regenerateGlobalAudioFromSeed call below
+  tuneAmount: TUNE_AMOUNT_MIN, // off until the module-load AS-sync below draws it, as bpm is 60 until then
   robotLoad: readInitialRobotLoad(),
   effectsLoad: readInitialEffectsLoad(),
   soundingRobotIds: [],
@@ -609,6 +627,16 @@ export const useAudioStore = create<AudioStore>((set, get) => ({
     const humanize = Number.isNaN(ms) ? HUMANIZE_MIN_MS : Math.min(HUMANIZE_MAX_MS, Math.max(HUMANIZE_MIN_MS, Math.trunc(ms)));
     set({ humanize });
     AudioEngine.setHumanize(humanize);
+  },
+
+  setTuneAmount: (amount) => {
+    const tuneAmount = Number.isNaN(amount) ? TUNE_AMOUNT_MIN : Math.min(TUNE_AMOUNT_MAX, Math.max(TUNE_AMOUNT_MIN, Math.trunc(amount)));
+    set({ tuneAmount });
+    AudioEngine.setTuneAmount(tuneAmount);
+  },
+
+  regenerateTuneAmountFromSeed: (attenuationStyleId, attenuationStyleName) => {
+    get().setTuneAmount(generateTuneAmount(attenuationStyleId, attenuationStyleName));
   },
   setRobotLoad: (robotLoad) => {
     set({ robotLoad: clampAudioLoad(robotLoad) });
@@ -909,6 +937,9 @@ function syncGlobalAudioToCurrentAttenuationStyle(): void {
   const attenuationStyle = selectCurrentAttenuationStyle(useAttenuationStyleStore.getState());
   if (!attenuationStyle) return;
   useAudioStore.getState().regenerateBpmFromSeed(attenuationStyle.id, attenuationStyle.name);
+  // The world tune's dial is drawn with the name too (docs/specs/WORLD_MELODY.md §1.15): again for every world, a
+  // hand-set value replaced, where Humanize below is seeded once and carried.
+  useAudioStore.getState().regenerateTuneAmountFromSeed(attenuationStyle.id, attenuationStyle.name);
   useAudioStore.getState().regenerateGlobalAudioFromSeed(attenuationStyle.id, attenuationStyle.name);
   useAudioStore.getState().regenerateLfoBankFromSeed(attenuationStyle.id, attenuationStyle.name);
   useAudioStore.getState().regenerateGlobalLfoLinksFromSeed(attenuationStyle.id, attenuationStyle.name);

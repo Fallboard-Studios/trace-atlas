@@ -73,7 +73,7 @@ import { allowedLaneNoteValues, resolveLaneForEngine, resolveLaneRateHz } from '
 import { withLoading } from '../data/bands/loadingContext';
 import { NOTE_VALUES } from '../data/noteValues';
 import { deepEqual } from '../utils/math';
-import { generateGlobalAudioSettings, generateLfoBankSettings, generateGlobalLfoLinks } from '../utils/globalAudioSeed';
+import { generateGlobalAudioSettings, generateLfoBankSettings, generateGlobalLfoLinks, generateTuneAmount } from '../utils/globalAudioSeed';
 import { GLOBAL_LFO_TARGET_IDS, LFO_LANE_IDS } from '../types/lfo';
 import { recolorActorsForAttenuationStyle } from './factoryPlacementSystem';
 import { stopRobotLifecycle } from './robotSystems';
@@ -429,6 +429,16 @@ describe('worldTransition', () => {
       retransmitWorld({ coordinates: { x: -37, y: 5 } });
       expect(useAudioStore.getState().bpm).toBe(45);
     });
+
+    it('does NOT draw the tune dial again: it is drawn with the world name, as the tempo is, and a coordinates move keeps the name (docs/specs/WORLD_MELODY.md §1.15; the plan Open Question 8)', () => {
+      useAudioStore.getState().setTuneAmount(95); // outside the [30, 70] band, so it cannot be a draw
+      const pushed = vi.spyOn(AudioEngine, 'setTuneAmount');
+      retransmitWorld({ coordinates: { x: 1000, y: 2000 } });
+      retransmitWorld({ coordinates: { x: -37, y: 5 } });
+      expect(useAudioStore.getState().tuneAmount).toBe(95);
+      expect(pushed).not.toHaveBeenCalled();
+      pushed.mockRestore();
+    });
   });
 
   describe('retransmitWorld — reload at unchanged coordinates (regression: same-id voice collision)', () => {
@@ -592,6 +602,18 @@ describe('worldTransition', () => {
       const attenuationStyle = selectCurrentAttenuationStyle(useAttenuationStyleStore.getState())!;
       expect(attenuationStyle.name).toBe('Kryndara');
       expect(useAudioStore.getState().bpm).toBe(generateAttenuationStyleBpm(attenuationStyle.id, attenuationStyle.name));
+    });
+
+    it("draws the tune dial again from the NEW world name, a hand-set value replaced, and pushes it to the engine (docs/specs/WORLD_MELODY.md §1.15)", () => {
+      useAudioStore.getState().setTuneAmount(95); // outside the [30, 70] band, so it cannot be a draw
+      const pushed = vi.spyOn(AudioEngine, 'setTuneAmount');
+      retransmitWorld({ attenuationStyleName: 'Kryndara' });
+      const attenuationStyle = selectCurrentAttenuationStyle(useAttenuationStyleStore.getState())!;
+      expect(attenuationStyle.name).toBe('Kryndara');
+      const drawn = generateTuneAmount(attenuationStyle.id, attenuationStyle.name);
+      expect(useAudioStore.getState().tuneAmount).toBe(drawn);
+      expect(pushed).toHaveBeenLastCalledWith(drawn);
+      pushed.mockRestore();
     });
 
     it("preserves every factory's id/position/scale — only hueShift/satShift may change, per recolorActorsForAttenuationStyle", () => {

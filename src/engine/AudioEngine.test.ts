@@ -9048,7 +9048,7 @@ type TuneRobot = ReturnType<typeof tuneWorld.robot> & Record<string, unknown>;
 
 /** Puts `robots` in the active locale at the tune world's coordinates, starts the engine, reserves a voice for each,
  *  and hands back the engine, the real presentation and a way to write the roster again. */
-async function setUpTuneWorld(robots: TuneRobot[] = tuneWorld.roster(), coordinates = tuneWorld.COORDINATES) {
+async function setUpTuneWorld(robots: TuneRobot[] = tuneWorld.roster(), coordinates = tuneWorld.COORDINATES, start = true) {
   const engine = await import('./AudioEngine');
   const presentation = await import('./tunePresentation');
   const helpers = await import('../utils/localeHelpers');
@@ -9056,7 +9056,9 @@ async function setUpTuneWorld(robots: TuneRobot[] = tuneWorld.roster(), coordina
   const { DEFAULT_LOCALE_ID } = await import('../stores/attenuationStyleStore');
   vi.mocked(helpers.getActiveLocaleId).mockReturnValue(DEFAULT_LOCALE_ID);
   store.getState().setLocaleData(DEFAULT_LOCALE_ID, { robots: robots as any, coordinates });
-  await engine.AudioEngine.start();
+  // Starting the engine loads the audio store, which pushes its seeded dial (roadmap 95 Task 27): a case that wants
+  // the engine as nothing has pushed it yet asks for no start.
+  if (start) await engine.AudioEngine.start();
   for (const r of robots) engine.AudioEngine.reserveVoice(r.id, tuneWorld.LAYER, TEST_ADSR);
   /** Writes the roster back with `change` applied to the robots named (every robot when none is). */
   const put = (change: Record<string, unknown>, ...ids: string[]) => {
@@ -9094,7 +9096,8 @@ describe('the world tune: the measure lead, and the engine copy of the dial (roa
 
   describe('where there is no lead', () => {
     it('has none with nothing pushed, and none at 0', async () => {
-      const { AudioEngine, tuneLeadAt, spanStart } = await setUpTuneWorld();
+      // No start: the store is not loaded, so nothing has pushed the dial and the engine copy is its own 0.
+      const { AudioEngine, tuneLeadAt, spanStart } = await setUpTuneWorld(tuneWorld.roster(), tuneWorld.COORDINATES, false);
       const m = spanStart();
       expect(tuneLeadAt(m)).toBeNull();
       AudioEngine.setTuneAmount(100);
@@ -9778,6 +9781,7 @@ describe('the world tune: the dip is one bus-gain target (roadmap 95 Task 22)', 
   it('with no lead every target is its Volume alone: at 0, in span 0, in a span without the tune, and with nobody to sing', async () => {
     const { AudioEngine, spanStart, firstMeasure, presentation, reserve, firstStep, put } = await setUpDip();
     const carrying = spanStart();
+    AudioEngine.setTuneAmount(0);
     firstStep(carrying);
     expect(reserve('late', 0.8).builtAt).toBe(robotBusGain(0.8));
 
@@ -9861,6 +9865,7 @@ describe('the world tune: the dip is one bus-gain target (roadmap 95 Task 22)', 
 
   it('shares the step one read of the store with its notes, and reads nothing for the dip while the dial is at 0', async () => {
     const { AudioEngine, store, spanStart, presentation } = await setUpDip();
+    AudioEngine.setTuneAmount(0);
     const reads = vi.spyOn(store, 'getState');
     // Nothing registered and the dial at 0: a step reads nothing, as before.
     AudioEngine.processMelodyStep(atStep(1, 0), TIME);
