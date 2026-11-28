@@ -1,13 +1,14 @@
 // ========================================
 // THE WORLD TUNE'S PRESENTATION (docs/specs/WORLD_MELODY.md §1.9–§1.12)
 // ========================================
-// Where a world's tune is heard. Pure: every read is a function of the world's key, the dial and the measure, and the
-// memos below only save reading the fleet's journey and drawing a span's roll again. A chord's length is never counted
-// here: nextChordStart is asked.
+// Where a world's tune is heard, and who may be asked to sing it. Pure: every read is a function of the world's key,
+// the dial, the measure and the roster handed in, and the memos below only save reading the fleet's journey and
+// drawing a span's roll or a robot's place again. A chord's length is never counted here: nextChordStart is asked.
 import alea from 'alea';
 import { TUNE_BARS, TUNE_SHORT_TRIP_MEASURES } from '../constants';
 import { nextChordStart } from './harmonySystem';
 import { journeyKey, journeyTripAt } from './melodyJourney';
+import type { Robot } from '../types/Robot';
 
 // ========================================
 // SPANS (§1.9)
@@ -121,4 +122,50 @@ export function tunePlaceAt(worldKey: string, amount: number, measure: number): 
   const bar = into < TUNE_BARS && cycleStart + TUNE_BARS <= span.end ? into : null;
   const clear = bar !== null && cycleStart === span.start && !carries(worldKey, amount, span.index - 1);
   return { span, carried, cycleStart, bar, clear };
+}
+
+// ========================================
+// THE ORDER OF SINGERS (§1.12)
+// ========================================
+
+/** Each robot's place in each world's order, as far as they have been asked for, by its stream's name. */
+const orderPlaces = new Map<string, number>();
+
+/** A robot's place in `worldKey`'s order (§1.12, A17): the first draw of a stream of its own, drawn once and kept. */
+function orderPlace(worldKey: string, robotId: string): number {
+  const stream = `${worldKey}:tune:order:${robotId}`;
+  let place = orderPlaces.get(stream);
+  if (place === undefined) {
+    place = alea(stream)();
+    orderPlaces.set(stream, place);
+  }
+  return place;
+}
+
+/** `list` turned by `by`: started on its item `by` on, round and round. An empty list turns to itself. */
+function turned<T>(list: readonly T[], by: number): T[] {
+  const from = by % list.length;
+  return [...list.slice(from), ...list.slice(0, from)];
+}
+
+/**
+ * The ids of the robots that may be asked to sing, first to last (§1.12, A17). Each robot has a place, a draw of its
+ * own (orderPlace). The freelancers (no `companyId`) come first in the order of their places, then the company
+ * robots in theirs, and each of the two lists is turned by `carried` (tunePlaceAt's count of the carrying spans
+ * before), so the next carrying span starts each list on its next robot. A robot's place is its own draw, so one
+ * robot moving into or out of a company leaves every other robot where it was among its own list. Reads only `id`
+ * and `companyId`. Pure.
+ */
+export function tuneOrder(
+  worldKey: string,
+  roster: readonly Pick<Robot, 'id' | 'companyId'>[],
+  carried: number,
+): string[] {
+  const inOrder = roster
+    .map((robot) => ({ robot, place: orderPlace(worldKey, robot.id) }))
+    .sort((a, b) => a.place - b.place)
+    .map(({ robot }) => robot);
+  const freelancers = inOrder.filter((robot) => !robot.companyId).map((robot) => robot.id);
+  const companyRobots = inOrder.filter((robot) => robot.companyId).map((robot) => robot.id);
+  return [...turned(freelancers, carried), ...turned(companyRobots, carried)];
 }

@@ -3,13 +3,14 @@
 // ========================================
 import { describe, it, expect, vi } from 'vitest';
 import alea from 'alea';
-import { tunePlaceAt, tuneSpanAt } from './tunePresentation';
+import { tuneOrder, tunePlaceAt, tuneSpanAt } from './tunePresentation';
 import type { TuneSpan } from './tunePresentation';
 import * as harmonySystem from './harmonySystem';
 import { nextChordStart, paletteForMeasure } from './harmonySystem';
 import { journeyKey, journeyTripAt } from './melodyJourney';
 import type { JourneyTrip } from './melodyJourney';
 import { TUNE_BARS, TUNE_SHORT_TRIP_MEASURES } from '../constants';
+import type { Robot } from '../types/Robot';
 
 // ========================================
 // HELPERS
@@ -514,6 +515,138 @@ describe('tunePlaceAt: the cycle, and the statement in the clear (roadmap 95, sp
       for (let m = 0; m <= RUN; m++) if (tunePlaceAt(world, 100, m)?.clear) clear.push(m);
       const first = tuneSpanAt(world, 0).end;
       expect(clear, world).toEqual(Array.from({ length: TUNE_BARS }, (_, k) => first + k));
+    }
+  });
+});
+
+// The order of singers (roadmap 95, docs/specs/WORLD_MELODY.md §1.12). The oracle is each robot's own stream, read
+// here by the name the spec gives it.
+describe('tuneOrder (roadmap 95, spec §1.12)', () => {
+  type Singer = Pick<Robot, 'id' | 'companyId'>;
+
+  /** A roster of twelve, named as spawn names them: four robots of one company, three of another, five freelancers.
+   *  The two lists are of different lengths, so a turn of one is not a turn of the other. */
+  const ROSTER: Singer[] = Array.from({ length: 12 }, (_, i) => ({
+    id: `roster-${i}`,
+    ...(i < 4 ? { companyId: 'co-a' } : i < 7 ? { companyId: 'co-b' } : {}),
+  }));
+  const idsOf = (roster: readonly Singer[]) => roster.map((robot) => robot.id);
+
+  /** A robot's place in `world`'s order: the first draw of the stream spec §1.12 names. */
+  const drawOf = (world: string, id: string) => alea(`${world}:tune:order:${id}`)();
+  /** One of `roster`'s two lists, the company robots or the freelancers, in the order of its robots' draws. */
+  const listOf = (world: string, roster: readonly Singer[], inCompany: boolean) =>
+    idsOf(roster.filter((robot) => (robot.companyId !== undefined) === inCompany)).sort(
+      (a, b) => drawOf(world, a) - drawOf(world, b),
+    );
+  /** `list` started on its item `by` on, round and round. */
+  const turn = (list: readonly string[], by: number) => list.map((_, i) => list[(i + by) % list.length]);
+  /** The order §1.12 gives: the freelancers, then the company robots, each list turned by `carried`. */
+  const orderOf = (world: string, roster: readonly Singer[], carried: number) => [
+    ...turn(listOf(world, roster, false), carried),
+    ...turn(listOf(world, roster, true), carried),
+  ];
+
+  it('puts the freelancers first in the order of their draws, then the company robots in theirs', () => {
+    const orders = new Set<string>();
+    for (const world of WORLDS) {
+      const order = tuneOrder(world, ROSTER, 0);
+      expect(order, world).toEqual([...listOf(world, ROSTER, false), ...listOf(world, ROSTER, true)]);
+      orders.add(order.join());
+    }
+    // Preconditions: each world has an order of its own, and none is the order the roster lists its robots in.
+    expect(orders.size).toBe(WORLDS.length);
+    const asListed = [...ROSTER.filter((robot) => !robot.companyId), ...ROSTER.filter((robot) => robot.companyId)];
+    expect(orders.has(idsOf(asListed).join())).toBe(false);
+  });
+
+  it('gives the same order for the same world and roster, whatever order the roster lists its robots in', () => {
+    for (const world of WORLDS) {
+      const order = tuneOrder(world, ROSTER, 3);
+      const again = tuneOrder(world, ROSTER, 3);
+      expect(again, world).toEqual(order);
+      expect(tuneOrder(world, [...ROSTER].reverse(), 3), world).toEqual(order);
+      // A list of its own: a write to one changes no later read.
+      order.reverse();
+      order.pop();
+      expect(tuneOrder(world, ROSTER, 3), world).toEqual(again);
+    }
+  });
+
+  it('keeps every freelancer before every company robot, whatever the turn, and names every robot once', () => {
+    const freelancers = new Set(idsOf(ROSTER.filter((robot) => !robot.companyId)));
+    for (const world of WORLDS) {
+      for (let carried = 0; carried <= 40; carried++) {
+        const order = tuneOrder(world, ROSTER, carried);
+        expect([...order].sort(), `${world} carried ${carried}`).toEqual(idsOf(ROSTER).sort());
+        expect(new Set(order.slice(0, freelancers.size)), `${world} carried ${carried}`).toEqual(freelancers);
+      }
+    }
+  });
+
+  it('turns each list by carried: carried + 1 starts each list on its next robot, and a turn past the end of a list wraps', () => {
+    for (const world of WORLDS) {
+      const free = listOf(world, ROSTER, false);
+      const company = listOf(world, ROSTER, true);
+      for (let carried = 0; carried <= 40; carried++) {
+        expect(tuneOrder(world, ROSTER, carried), `${world} carried ${carried}`).toEqual(orderOf(world, ROSTER, carried));
+      }
+      // Written out: the next carrying span starts each list on its next robot, the first gone to its own list's end.
+      const first = tuneOrder(world, ROSTER, 0);
+      const next = tuneOrder(world, ROSTER, 1);
+      expect(next[0], world).toBe(first[1]);
+      expect(next[free.length - 1], world).toBe(first[0]);
+      expect(next[free.length], world).toBe(first[free.length + 1]);
+      expect(next[next.length - 1], world).toBe(first[free.length]);
+      // A turn as long as one list brings that list round to its start, and not the other.
+      const round = tuneOrder(world, ROSTER, free.length);
+      expect(round.slice(0, free.length), world).toEqual(free);
+      expect(round.slice(free.length), world).not.toEqual(company);
+      expect(tuneOrder(world, ROSTER, 1_000_003), world).toEqual(orderOf(world, ROSTER, 1_000_003));
+    }
+  });
+
+  it('leaves every other robot its place among its own list when one robot moves into a company, or out of one', () => {
+    for (const world of WORLDS) {
+      const before = tuneOrder(world, ROSTER, 0);
+      for (const moved of ROSTER) {
+        const roster = ROSTER.map((robot): Singer => {
+          if (robot.id !== moved.id) return robot;
+          return robot.companyId ? { id: robot.id } : { id: robot.id, companyId: 'co-a' };
+        });
+        const label = `${world}, ${moved.id} moved`;
+        const after = tuneOrder(world, roster, 0);
+        // The other eleven read in the order they did: nobody else changed lists, or places in a list.
+        expect(after.filter((id) => id !== moved.id), label).toEqual(before.filter((id) => id !== moved.id));
+        // The robot that moved is in its new list, where its own draw puts it, at any turn.
+        for (let carried = 0; carried <= 10; carried++) {
+          expect(tuneOrder(world, roster, carried), `${label}, carried ${carried}`).toEqual(orderOf(world, roster, carried));
+        }
+      }
+    }
+  });
+
+  it('reads an empty roster, a roster of one list alone, and a roster of one robot', () => {
+    const world = WORLDS[0];
+    expect(tuneOrder(world, [], 3)).toEqual([]);
+    const freelancers = ROSTER.filter((robot) => !robot.companyId);
+    const company = ROSTER.filter((robot) => robot.companyId);
+    for (let carried = 0; carried <= 12; carried++) {
+      expect(tuneOrder(world, freelancers, carried), `carried ${carried}`).toEqual(turn(listOf(world, ROSTER, false), carried));
+      expect(tuneOrder(world, company, carried), `carried ${carried}`).toEqual(turn(listOf(world, ROSTER, true), carried));
+      expect(tuneOrder(world, [{ id: 'roster-4', companyId: 'co-b' }], carried), `carried ${carried}`).toEqual(['roster-4']);
+      expect(tuneOrder(world, [{ id: 'roster-9' }], carried), `carried ${carried}`).toEqual(['roster-9']);
+    }
+  });
+
+  it('gives the same order whichever world and roster is asked first', async () => {
+    const want = WORLDS.map((world) => tuneOrder(world, ROSTER, 2));
+    vi.resetModules();
+    const fresh = await import('./tunePresentation');
+    // A module that has read nothing, asked the last world first and a part of the roster before the whole.
+    for (let i = WORLDS.length - 1; i >= 0; i--) {
+      fresh.tuneOrder(WORLDS[i], ROSTER.slice(5), 9);
+      expect(fresh.tuneOrder(WORLDS[i], ROSTER, 2), WORLDS[i]).toEqual(want[i]);
     }
   });
 });
