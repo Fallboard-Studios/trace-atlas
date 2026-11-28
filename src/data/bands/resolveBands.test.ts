@@ -16,6 +16,8 @@ import {
   PORTAMENTO_MIN,
   SEND_MAX,
   SEND_MIN,
+  TUNE_AMOUNT_MAX,
+  TUNE_AMOUNT_MIN,
 } from '../../constants';
 import { GLOBAL_AUDIO_SEED_RANGES, type LoadingRangeKey } from '../globalAudioSeedRanges';
 import { ROBOT_SEND_FIELDS } from '../robotSends';
@@ -156,6 +158,8 @@ const EXPECTED: BandTable = {
   // with 1 - LFO_QUIET_THRESHOLD (0.34) as its lit share.
   humanize: { min: 2, max: 6 },
   'lfoLink.lpf.frequency': { min: 5, max: 60, lit: 0.66 },
+  // A third world key (docs/specs/WORLD_MELODY.md §1.15, Q1): the world tune's dial, the share of spans that carry it.
+  tuneAmount: { min: 30, max: 70 },
 
   // Robots (spawnSystem.ts). ATTACK/DECAY/SUSTAIN/RELEASE_RANGE (to ENVELOPE_TIME_MAX_SECONDS, 0-1); Attack and Release
   // start at their sliders' floors (15 ms, 20 ms: shorter edges click).
@@ -221,10 +225,11 @@ describe('resolveBands - Classic parity (docs/specs/OFF_SCREEN.md §5.2, plan Ta
     expect(CLASSIC).toStrictEqual(EXPECTED);
   });
 
-  it('holds 84 bands: one tempo, fifty global rows, two world keys, twenty-six robot bands and five sends', () => {
-    expect(Object.keys(CLASSIC)).toHaveLength(84);
+  it('holds 85 bands: one tempo, fifty global rows, three world keys, twenty-six robot bands and five sends', () => {
+    expect(Object.keys(CLASSIC)).toHaveLength(85);
     expect(ROBOT_RANGE_KEYS.length + ROBOT_LIT_KEYS.length + ROBOT_TOGGLE_KEYS.length + ROBOT_PICK_KEYS.length).toBe(26);
-    expect(WORLD_RANGE_KEYS.length + WORLD_LIT_KEYS.length).toBe(2);
+    expect(WORLD_RANGE_KEYS.length + WORLD_LIT_KEYS.length).toBe(3);
+    expect(WORLD_RANGE_KEYS).toContain('tuneAmount');
   });
 
   it('keeps every lit share and off share a real share in (0, 1], every band min <= max, and every pick a real weighting', () => {
@@ -1136,6 +1141,8 @@ const ROBOT_BOUNDS: Record<Exclude<BandKey, LoadingRangeKey | RobotPickKey>, rea
   // The world keys (T6): the Humanize slider's [0, 20] ms, and a global link's Depth slider.
   humanize: [HUMANIZE_MIN_MS, HUMANIZE_MAX_MS],
   'lfoLink.lpf.frequency': [LFO_DEPTH_MIN, LFO_DEPTH_MAX],
+  // The world tune's dial (roadmap 95): its slider's 0 to 100 %.
+  tuneAmount: [TUNE_AMOUNT_MIN, TUNE_AMOUNT_MAX],
 };
 
 /** The names a pick's weights must carry, per pick key: the waveforms, or the octave registers. */
@@ -1240,6 +1247,12 @@ describe('the kind-and-bounds check itself (docs/tasks/THEME_AND_ASPECTS_REFINEM
     expect(bandProblems('lfoLink.lpf.frequency', { min: 5, max: 60 })).not.toEqual([]);
     expect(bandProblems('lfoLink.lpf.frequency', { min: 5, max: 120, lit: 1 })).not.toEqual([]);
     expect(bandProblems('humanize', { min: 0, max: 30 })).not.toEqual([]);
+    // The world tune's dial (roadmap 95): a plain range inside its slider's 0 to 100.
+    expect(bandProblems('tuneAmount', { min: 30, max: 70 })).toEqual([]);
+    expect(bandProblems('tuneAmount', { min: 0, max: 100 })).toEqual([]);
+    expect(bandProblems('tuneAmount', { min: 30, max: 130 })).not.toEqual([]);
+    expect(bandProblems('tuneAmount', { min: -10, max: 70 })).not.toEqual([]);
+    expect(bandProblems('tuneAmount', { min: 30, max: 70, lit: 0.5 })).not.toEqual([]);
     expect(bandProblems('robot.detune', { min: -60, max: 0 })).not.toEqual([]);
     expect(bandProblems('robot.detune', { min: -50, max: 50 })).toEqual([]);
     expect(bandProblems('robot.octaveRegister', { weights: { sine: 1, square: 1, triangle: 1, sawtooth: 1, pulse: 1 } })).not.toEqual([]);

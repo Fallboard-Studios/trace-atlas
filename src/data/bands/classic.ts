@@ -142,6 +142,11 @@ export const CLASSIC: BandTable = {
   // tie live in every world.
   humanize: { min: 2, max: 6 },
   'lfoLink.lpf.frequency': { min: 5, max: 60, lit: 0.66 },
+  // The world tune's dial (docs/specs/WORLD_MELODY.md §1.15, Q1): the share of the fleet's spans that carry the tune, in
+  // percent, drawn evenly on the world's name (generateTuneAmount). A stand-in, his to set from the presence table
+  // (the plan's Gate A): at 30 a statement sounds in about one measure in six, at 70 in about three in eight. No theme
+  // or aspect column names it.
+  tuneAmount: { min: 30, max: 70 },
 
   // ---- Robots (spawnSystem.ts, robotFieldDerivation.ts) --------------------------------------------------------------
   // ADSR. Roadmap Phase 9 unified attack/decay/release to one flat 0-5 s range, kept narrower than the Ping Contour
