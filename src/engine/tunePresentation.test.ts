@@ -66,8 +66,10 @@ const runSpans = (world: string, chordStart?: (measure: number) => number) =>
 /** Span `index`'s roll in `world`: the first draw of the stream spec §1.10 names. */
 const rollOf = (world: string, index: number) => alea(`${world}:tune:span:${index}`)();
 
-/** Whether span `index` carries the tune at `amount`, by §1.10's rule. */
-const carriesAt = (world: string, amount: number, index: number) => index > 0 && rollOf(world, index) < amount / 100;
+/** Whether span `index` carries the tune at `amount`, by §1.10's rule: span 0 whenever the dial is on, and a later
+ *  span when its roll is under the dial's share. */
+const carriesAt = (world: string, amount: number, index: number) =>
+  index === 0 ? amount > 0 : index > 0 && rollOf(world, index) < amount / 100;
 
 /** Every measure of `world` up to `measures` whose span is not the one `want` gives it, as lines for a failure. */
 function spanMisses(world: string, want: readonly TuneSpan[], measures = RUN): string[] {
@@ -258,26 +260,39 @@ describe('tuneSpanAt (roadmap 95, spec §1.9)', () => {
 // Which spans carry the tune (roadmap 95, docs/specs/WORLD_MELODY.md §1.10). The oracle is each span's own stream,
 // read here by the name the spec gives it, over the spans of the block above.
 describe('tunePlaceAt: which spans carry the tune (roadmap 95, spec §1.10)', () => {
-  it('never carries the tune in span 0, whatever the amount', () => {
+  it('carries the tune in span 0 at every amount above 0, with no span carried before it, and at 0 does not', () => {
     for (const world of WORLDS) {
-      const { end } = tuneSpanAt(world, 0);
-      for (const amount of [0, 1, 50, 99, 100]) {
-        for (let m = 0; m < end; m++) expect(tunePlaceAt(world, amount, m), `${world} at ${amount} m${m}`).toBeNull();
-        // A measure that reads as span 0 (tuneSpanAt) has no place either.
-        for (const m of [-3, Number.NaN, Number.POSITIVE_INFINITY]) {
-          expect(tunePlaceAt(world, amount, m), `${world} at ${amount} m${m}`).toBeNull();
+      const span = tuneSpanAt(world, 0);
+      for (let m = 0; m < span.end; m++) expect(tunePlaceAt(world, 0, m), `${world} at 0 m${m}`).toBeNull();
+      for (const amount of [1, 50, 99, 100]) {
+        for (let m = 0; m < span.end; m++) {
+          const place = tunePlaceAt(world, amount, m);
+          expect(place?.span, `${world} at ${amount} m${m}`).toEqual(span);
+          expect(place?.carried, `${world} at ${amount} m${m}`).toBe(0);
         }
       }
     }
   });
 
-  it('carries it in no span at 0 and in every later span at 100, the place holding the measure span', () => {
+  it('reads a negative or a non-finite measure as measure 0: its place with the dial on, none with it off', () => {
+    for (const world of WORLDS) {
+      for (const m of [-3, Number.NaN, Number.POSITIVE_INFINITY]) {
+        expect(tunePlaceAt(world, 0, m), `${world} at 0 m${m}`).toBeNull();
+        expect(tunePlaceAt(world, 50, m), `${world} at 50 m${m}`).toEqual(tunePlaceAt(world, 50, 0));
+        expect(tunePlaceAt(world, 0, m, true), `${world} always m${m}`).toEqual(tunePlaceAt(world, 0, 0, true));
+      }
+      // Precondition: measure 0 has a place, on the tune's first bar.
+      expect(tunePlaceAt(world, 50, 0)).toMatchObject({ cycleStart: 0, bar: 0 });
+    }
+  });
+
+  it('carries it in no span at 0 and in every span at 100, the place holding the measure span', () => {
     let later = 0;
     for (const world of WORLDS) {
       for (const span of runSpans(world)) {
         for (let m = span.start; m < span.end; m++) {
           expect(tunePlaceAt(world, 0, m), `${world} at 0 m${m}`).toBeNull();
-          if (span.index > 0) expect(tunePlaceAt(world, 100, m)?.span, `${world} at 100 m${m}`).toEqual(span);
+          expect(tunePlaceAt(world, 100, m)?.span, `${world} at 100 m${m}`).toEqual(span);
         }
         if (span.index > 0) later++;
       }
@@ -338,14 +353,14 @@ describe('tunePlaceAt: which spans carry the tune (roadmap 95, spec §1.10)', ()
           // The same on the span's first measure and its last.
           expect(tunePlaceAt(world, amount, span.start)?.carried, label).toBe(before);
           expect(tunePlaceAt(world, amount, span.end - 1)?.carried, label).toBe(before);
-          // At 100 every later span carries, so span k has k − 1 before it.
-          if (amount === 100) expect(before, label).toBe(span.index - 1);
-          else if (before !== span.index - 1) offTheIndex++;
+          // At 100 every span carries, so span k has k before it.
+          if (amount === 100) expect(before, label).toBe(span.index);
+          else if (before !== span.index) offTheIndex++;
           before++;
         }
       }
     }
-    // Precondition: under 100 the count is not the span count less one.
+    // Precondition: under 100 the count is not the span's own.
     expect(offTheIndex).toBeGreaterThan(200);
   });
 
@@ -486,14 +501,14 @@ describe('tunePlaceAt: the cycle, and the statement in the clear (roadmap 95, sp
     }
   });
 
-  it('is in the clear on exactly the tune bars of the first cycle of a carrying span that follows a span without the tune', () => {
+  it('is in the clear on exactly the tune bars of the first cycle of a carrying span that follows no carrying span: span 0, and one after a span without the tune', () => {
     let afterNone = 0;
     let afterCarrying = 0;
     for (const amount of [30, 60]) {
       for (const world of WORLDS) {
-        for (const span of runSpans(world).slice(1)) {
+        for (const span of runSpans(world)) {
           if (!carriesAt(world, amount, span.index)) continue;
-          const follows = carriesAt(world, amount, span.index - 1);
+          const follows = span.index > 0 && carriesAt(world, amount, span.index - 1);
           if (follows) afterCarrying++;
           else afterNone++;
           for (let m = span.start; m < span.end; m++) {
@@ -509,12 +524,13 @@ describe('tunePlaceAt: the cycle, and the statement in the clear (roadmap 95, sp
     expect(afterCarrying).toBeGreaterThan(200);
   });
 
-  it('at 100 states the tune in the clear once a world: in span 1, which follows span 0', () => {
+  it('at 100 states the tune in the clear once a world: as it opens, in span 0', () => {
     for (const world of WORLDS) {
       const clear: number[] = [];
       for (let m = 0; m <= RUN; m++) if (tunePlaceAt(world, 100, m)?.clear) clear.push(m);
-      const first = tuneSpanAt(world, 0).end;
-      expect(clear, world).toEqual(Array.from({ length: TUNE_BARS }, (_, k) => first + k));
+      // Precondition: span 0 holds a statement.
+      expect(tuneSpanAt(world, 0).end, world).toBeGreaterThanOrEqual(TUNE_BARS);
+      expect(clear, world).toEqual(Array.from({ length: TUNE_BARS }, (_, k) => k));
     }
   });
 });
@@ -663,9 +679,9 @@ describe('tunePlaceAt with always: every span carries the tune (roadmap 95, spec
           expect(tunePlaceAt(world, amount, measure, true), `${world} at ${amount}, measure ${measure}`).not.toBeNull();
         }
       }
-      // Without it measure 0 is span 0, which never carries the tune.
-      expect(tunePlaceAt(world, 100, 0), world).toBeNull();
-      expect(tunePlaceAt(world, 100, 0, false), world).toBeNull();
+      // Without it the dial is read: at 0 measure 0 has no place.
+      expect(tunePlaceAt(world, 0, 0), world).toBeNull();
+      expect(tunePlaceAt(world, 0, 0, false), world).toBeNull();
     }
   });
 

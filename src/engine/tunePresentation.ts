@@ -85,10 +85,13 @@ const CYCLE_MEASURES = 2 * TUNE_BARS;
 /** A world's span rolls as far as they have been asked for: `rolls[index]` is span `index`'s. */
 const rollsByWorld = new Map<string, number[]>();
 
-/** Whether span `index` of `worldKey` carries the tune at `amount` (§1.10, A15): never span 0, and a later span when
- *  its roll, the first draw of a stream of its own, is under the dial's share. The roll is drawn once and kept. */
+/** Whether span `index` of `worldKey` carries the tune at `amount` (§1.10, A15): span 0 whenever the dial is on, so a
+ *  world opens on its tune (Crawford, 2026-11-28: the wait for a later span was too long), and a later span when its
+ *  roll, the first draw of a stream of its own, is under the dial's share. No span is before span 0. The roll is drawn
+ *  once and kept. */
 function carries(worldKey: string, amount: number, index: number): boolean {
-  if (index === 0) return false;
+  if (index < 0) return false;
+  if (index === 0) return amount > 0;
   let rolls = rollsByWorld.get(worldKey);
   if (!rolls) {
     rolls = [];
@@ -100,22 +103,23 @@ function carries(worldKey: string, amount: number, index: number): boolean {
 
 /**
  * The measure's place in the tune's presentation, or null when its span has no tune (§1.10). `amount` is the dial:
- * the share of spans that carry the tune, 0 to 100. Span 0 never carries it, so a world opens on its texture (A14).
- * A later span carries it when its roll is under `amount ÷ 100`, so raising the dial only adds spans, 0 is off and
- * 100 is every later span (A15). `carried` counts the carrying spans before this one at this amount. No history:
- * every span is read as if `amount` had always held.
+ * the share of later spans that carry the tune, 0 to 100. Span 0 carries it at every amount above 0, so a world opens
+ * on its tune. A later span carries it when its roll is under `amount ÷ 100`, so raising the dial only adds spans, 0
+ * is off and 100 is every span (A15). `carried` counts the carrying spans before this one at this amount. No history:
+ * every span is read as if `amount` had always held. A negative or non-finite `measure` reads as measure 0.
  *
  * A carrying span is cut into cycles of 2 × TUNE_BARS measures from its first measure (§1.11, A16): the tune's bars,
  * then as many of the lead's own. `bar` is counted on that cycle, never from a chord's first measure. A statement
  * needs all its bars inside the span: one that would not finish is not started, and its measures read `bar` null in
  * a place that is still not null, because the span still has a lead. `clear` is true on the tune's bars in the first
- * cycle of a carrying span whose span before did not carry (§1.14, A21), and nowhere else. `measure` is a whole
- * measure. Pure.
+ * cycle of a carrying span that follows no carrying span (§1.14, A21): span 0, and one whose span before did not
+ * carry. Nowhere else. `measure` is a whole measure. Pure.
  *
  * `always` is the listening switch (§1.16): every span carries the tune, span 0 included, and `amount` is not read.
  * So every span before this one counts as carrying, and nothing is in the clear: no span follows one without the tune.
  */
-export function tunePlaceAt(worldKey: string, amount: number, measure: number, always = false): TunePlace | null {
+export function tunePlaceAt(worldKey: string, amount: number, at: number, always = false): TunePlace | null {
+  const measure = Number.isFinite(at) && at > 0 ? at : 0;
   const span = tuneSpanAt(worldKey, measure);
   /** Whether span `index` carries the tune, as this read sees it. */
   const carrying = (index: number) => always || carries(worldKey, amount, index);

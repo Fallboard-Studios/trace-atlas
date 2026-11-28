@@ -8866,6 +8866,9 @@ describe('the engine announces a step ahead of its trigger (note cloud Task 34)'
     vi.mocked(helpers.getActiveLocaleId).mockReturnValue(DEFAULT_LOCALE_ID);
     store.getState().setLocaleData(DEFAULT_LOCALE_ID, { robots: robots as any });
     await AudioEngine.start();
+    // Starting the engine loads the audio store, which pushes its seeded dial, and a world opens on its tune: these
+    // cases read a robot's own notes, so the dial is put to 0.
+    AudioEngine.setTuneAmount(0);
     for (const r of robots) AudioEngine.reserveVoice(r.id, LAYER, TEST_ADSR);
     // The tone mock outlives resetModules, so earlier tests' transports are still in its results: take this engine's,
     // the last one given a 16n repeat.
@@ -9106,12 +9109,13 @@ describe('the world tune: the measure lead, and the engine copy of the dial (roa
       expect(tuneLeadAt(m)).toBeNull();
     });
 
-    it('has none in span 0, and none in a span without the tune', async () => {
-      const { AudioEngine, tuneLeadAt, presentation, firstMeasure } = await setUpTuneWorld();
+    it('has one in span 0 while the dial is on, and none in a span without the tune', async () => {
+      const { AudioEngine, tuneLeadAt, presentation, firstMeasure, orderAt } = await setUpTuneWorld();
       AudioEngine.setTuneAmount(100);
       const span0 = presentation.tuneSpanAt(tuneWorld.KEY, 0);
-      for (let m = 0; m < span0.end; m++) expect(tuneLeadAt(m)).toBeNull();
-      expect(tuneLeadAt(span0.end)).not.toBeNull();
+      // The world opens on its tune, stated in the clear by the order's first robot.
+      expect(tuneLeadAt(0)).toEqual({ robotId: orderAt(0)[0], bar: 0, clear: true });
+      for (let m = 0; m < span0.end; m++) expect(tuneLeadAt(m)).not.toBeNull();
 
       AudioEngine.setTuneAmount(50);
       const without = firstMeasure((m) => presentation.tuneSpanAt(tuneWorld.KEY, m).index > 0 && presentation.tunePlaceAt(tuneWorld.KEY, 50, m) === null);
@@ -9353,8 +9357,8 @@ describe('the world tune: the measure lead, and the engine copy of the dial (roa
       expect(tuneLeadAt(start)?.robotId).toBe(order[0]);
       put({ audioMode: 'mute' }, order[0]);
       // The statement goes on from its second bar in the next voice. (The first later span follows span 0, which
-      // never carries the tune, so this statement is in the clear.)
-      expect(tuneLeadAt(start + 1)).toEqual({ robotId: order[1], bar: 1, clear: true });
+      // carries the tune at 100, so this statement is not in the clear.)
+      expect(tuneLeadAt(start + 1)).toEqual({ robotId: order[1], bar: 1, clear: false });
       put({ audioMode: 'none' }, order[0]);
       expect(tuneLeadAt(start + 2)?.robotId).toBe(order[1]);
       expect(tuneLeadAt(start + 3)?.robotId).toBe(order[1]);
@@ -9398,8 +9402,8 @@ describe('the world tune: the measure lead, and the engine copy of the dial (roa
       expect(tuneLeadAt(start)).toBeNull();
       put({ audioMode: 'none' });
       expect(tuneLeadAt(start)).toBeNull();
-      // It joins on the statement second bar, still in the clear (the span follows span 0).
-      expect(tuneLeadAt(start + 1)).toEqual({ robotId: order[0], bar: 1, clear: true });
+      // It joins on the statement second bar.
+      expect(tuneLeadAt(start + 1)).toEqual({ robotId: order[0], bar: 1, clear: false });
     });
 
     it('reads afresh after a dial move', async () => {
@@ -9779,15 +9783,11 @@ describe('the world tune: the dip is one bus-gain target (roadmap 95 Task 22)', 
     levels.forEach((level, i) => expect(level).toBeCloseTo(want[i], 12));
   });
 
-  it('with no lead every target is its Volume alone: at 0, in span 0, in a span without the tune, and with nobody to sing', async () => {
+  it('with no lead every target is its Volume alone: at 0, in a span without the tune, and with nobody to sing', async () => {
     const { AudioEngine, spanStart, firstMeasure, presentation, reserve, firstStep, put } = await setUpDip();
     const carrying = spanStart();
     AudioEngine.setTuneAmount(0);
     firstStep(carrying);
-    expect(reserve('late', 0.8).builtAt).toBe(robotBusGain(0.8));
-
-    AudioEngine.setTuneAmount(100);
-    firstStep(0);
     expect(reserve('late', 0.8).builtAt).toBe(robotBusGain(0.8));
 
     AudioEngine.setTuneAmount(50);
@@ -9865,7 +9865,7 @@ describe('the world tune: the dip is one bus-gain target (roadmap 95 Task 22)', 
   });
 
   it('shares the step one read of the store with its notes, and reads nothing for the dip while the dial is at 0', async () => {
-    const { AudioEngine, store, spanStart, presentation } = await setUpDip();
+    const { AudioEngine, store, spanStart, firstMeasure, presentation } = await setUpDip();
     AudioEngine.setTuneAmount(0);
     const reads = vi.spyOn(store, 'getState');
     // Nothing registered and the dial at 0: a step reads nothing, as before.
@@ -9882,11 +9882,13 @@ describe('the world tune: the dip is one bus-gain target (roadmap 95 Task 22)', 
     // The dial at 0: one read a step, a measure first step included.
     expect(readsOf(1, 1)).toBe(1);
     expect(readsOf(2, 1)).toBe(1);
-    // The dial on, in span 0, where nobody is asked whether it can sing: the dip and the notes share the one read.
+    // The dial on, in a span without the tune, where nobody is asked whether it can sing: the dip and the notes
+    // share the one read.
+    AudioEngine.setTuneAmount(50);
+    const without = firstMeasure((m) => presentation.tunePlaceAt(tuneWorld.KEY, 50, m) === null);
+    expect(readsOf(1, without)).toBe(1);
+    expect(readsOf(2, without)).toBe(1);
     AudioEngine.setTuneAmount(100);
-    expect(presentation.tunePlaceAt(tuneWorld.KEY, 100, 2)).toBeNull();
-    expect(readsOf(1, 2)).toBe(1);
-    expect(readsOf(2, 2)).toBe(1);
     // In a carrying span, once the measure lead is chosen, a step is one read again.
     const start = spanStart();
     AudioEngine.processMelodyStep(atStep(1, start), TIME);
@@ -10119,22 +10121,20 @@ describe('the world tune: the listening switch in the engine (roadmap 95 Task 33
     for (let m = 0; m < 100; m++) expect(tuneLeadAt(m), `measure ${m}`).not.toBeNull();
   });
 
-  it('under ?tune=always the first later span, in the clear without the switch, is not', async () => {
+  it('under ?tune=always the world first statement, in the clear without the switch, is not', async () => {
     const { AudioEngine, tuneLeadAt, presentation } = await setUpSwitch({ always: true });
     AudioEngine.setTuneAmount(100);
     const start = presentation.tuneSpanAt(tuneWorld.KEY, 0).end;
-    expect(presentation.tunePlaceAt(tuneWorld.KEY, 100, start)?.clear).toBe(true);
-    expect(tuneLeadAt(start)?.clear).toBe(false);
+    expect(presentation.tunePlaceAt(tuneWorld.KEY, 100, 0)?.clear).toBe(true);
+    expect(tuneLeadAt(0)?.clear).toBe(false);
     // The order has turned once: span 0 carried.
     expect(tuneLeadAt(start)?.robotId).toBe(presentation.tuneOrder(tuneWorld.KEY, tuneWorld.roster() as any, 1)[0]);
   });
 
-  it('without the switch the dial at 0 has no lead, and span 0 none at any dial', async () => {
+  it('without the switch the dial at 0 has no lead', async () => {
     const { AudioEngine, tuneLeadAt } = await setUpSwitch({});
     AudioEngine.setTuneAmount(0);
     for (let m = 0; m < 40; m++) expect(tuneLeadAt(m)).toBeNull();
-    AudioEngine.setTuneAmount(100);
-    expect(tuneLeadAt(0)).toBeNull();
   });
 
   it('under ?lead=3 the roster third robot sings whenever it can, whichever span it is', async () => {
