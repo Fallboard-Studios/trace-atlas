@@ -897,7 +897,7 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 - [ ] Reviewed with Crawford before Task 24. (His. Task 24 was run in the same session, on his prompt to implement
       each remaining task.)
 
-- [ ] **Task 24: Run — the cost of a step**
+- [x] **Task 24: Run — the cost of a step**
 
   **Description:** Spec §5.3's last row, as roadmap 93 measured it (docs/PERFORMANCE.md, "Journey dynamics"): one
   fixed fleet of twelve robots, registered, read over measures 1 to 1,500, every step, a warm-up then seven timed
@@ -2051,3 +2051,50 @@ That is 81 new tests and 103 mutants, all killed.
 - **Task 33** adds `always` to `tunePlaceAt` and `first` to `tuneOrder`; `leadIn` is where both are handed in.
 - **Gate B.** The risks the plan lists for the ear are unchanged: a Volume swell during the half-second ramp (A20),
   and a phone's four voices (A25).
+
+### Task 24: the cost of a step (2026-11-27)
+
+**The bar is met:** the dial at 100 costs about 0.6 µs a step more than the dial at 0, against a bar of 2 µs.
+
+**What was run.** A throwaway `vite-node` script in the session's scratchpad (`npx vite-node --root <repo>
+task24-run.ts`), not committed, in the method roadmap 93 used (docs/PERFORMANCE.md, "Journey dynamics"): one fixed
+fleet of twelve robots, registered with `registerMelody` and read over measures 1 to 1,500, every step (24,000 steps a
+run), a warm-up run then seven timed runs, the median kept. Roadmap 93's fleet JSON is gone with its session, so the
+fleet was made again to its description, every draw seeded: melodies from `generateMelodyForRobot`, six freelancers on
+Fleet and two companies of three, four robots at a max intensity of 0 and the rest at 1 to 16, attacks 0.005 to 0.4 s.
+World 0:80. Node v24.19.0. Two arms in one process, one after the other:
+
+- **A, the dial at 0:** `entriesForStep` with four arguments, as before this branch.
+- **B, the dial at 100:** the whole added read of a step, mirrored from `stepNotes` with the pure functions: the
+  measure's kept lead (on a measure's first read `tunePlaceAt`, and `tuneOrder`'s first robot where the cycle has no
+  kept lead), the measure's palette on a tune bar, then `entriesForStep` handed the lead.
+
+The script was run twice. The first session had two rounds, as the plan asks. Its second round read 3.28 µs with arm
+B spread over 2.7 µs inside the round, so the script was run again with four rounds. Every round of both sessions is
+below.
+
+| Session, round | A: the dial at 0 | B: the dial at 100 | B less A |
+|---|---|---|---|
+| 1, 1 | 12.74 µs (12.30–13.72) | 12.83 µs (12.59–13.18) | 0.09 µs |
+| 1, 2 | 12.01 µs (11.93–12.36) | 15.30 µs (13.39–16.11) | 3.28 µs |
+| 2, 1 | 12.47 µs (12.18–14.29) | 12.68 µs (12.53–12.92) | 0.22 µs |
+| 2, 2 | 12.05 µs (11.94–12.38) | 13.28 µs (12.70–13.57) | 1.24 µs |
+| 2, 3 | 11.99 µs (11.87–12.10) | 12.57 µs (12.40–12.73) | 0.57 µs |
+| 2, 4 | 11.91 µs (11.83–12.05) | 12.56 µs (12.40–12.66) | 0.65 µs |
+
+- **The median of the six differences is 0.61 µs,** and five of the six are under the bar. Round 2 of the first
+  session is over it. Claude reads that round as a disturbed one, not as the cost: arm B's seven runs span 13.39 to
+  16.11 µs there, against a span of 0.3 to 0.9 µs in the other five rounds, and the four rounds run straight after
+  gave 0.22 to 1.24. The bar was not moved, and the round is not dropped from the table.
+- **Beside roadmap 93's 13.5 µs:** arm A reads 11.9 to 12.7 µs. The fleet is a rebuild and the machine's state is a
+  day's, so the two are not one measurement; the registry's read at the dial's 0 is the code roadmap 93 left.
+- **The palette costs nothing measurable.** Arm B reads it on every step of a tune bar (12,672 of 24,000 steps, 52.8
+  %); the engine already read it on every step with a note. With arm A reading the palette on the same steps: A 12.03
+  µs (11.93–12.68), B 12.66 µs (12.46–12.71), a difference of 0.62 µs. So the 0.6 µs is the lead's kept answer and
+  the key the lead's tune entries are kept by, built once a step for one robot.
+- **Entries read a run:** A 155,363, B 152,003. The lead's tune entries stand in place of its own on the tune's bars.
+- **Not timed here:** what the engine adds once a measure, not once a step. `mayRobotTrigger` for the lead (once a
+  measure, and for each robot asked when a cycle's lead is chosen) and the dip's read of each voice's target (once a
+  measure). A measure is sixteen steps, so a few microseconds a measure is a few tenths of a microsecond a step at
+  most. Roadmap 93 measured the audio thread too (`npm run perf:audio`); this task's bar is the per-step read
+  (Open Question 7), and that run was not made.
