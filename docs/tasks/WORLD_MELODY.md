@@ -5,13 +5,13 @@ answers to its seven open questions). Source intent: [docs/intent/world-melody.m
 [95](../todo/roadmap.md#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots), the first of its three
 features.
 
-**Status:** Phases 1 and 2 built 2026-11-27 on `feature/world-melody`: Tasks 1 to 11, one commit each, and the checks
-of Checkpoints A and B (Results). The branch is cut from `docs/world-melody-idea` at 1cb4dfb7, not from `main`: the
-docs branch is not merged yet, and `main` (c32a5212) has not moved under it, so the tree is `main` with the idea, the
-intent, the spec and this plan on it (spec §6). Unpushed. Nothing outside the tests calls the four reads or
-`worldTune.ts`, so the live world is unchanged. A ticked task box means the task was built and committed; its
-acceptance criteria are checked in its commit message. Next: Crawford's review of Checkpoint B, then Task 12
-(Phase 3, which does not depend on Phase 2).
+**Status:** Phases 1, 2 and 3 built 2026-11-27 on `feature/world-melody`: Tasks 1 to 15, one commit each, and the
+checks of Checkpoints A, B and C (Results). The branch is cut from `docs/world-melody-idea` at 1cb4dfb7, not from
+`main`: the docs branch is not merged yet, and `main` (c32a5212) has not moved under it, so the tree is `main` with
+the idea, the intent, the spec and this plan on it (spec §6). Unpushed. Nothing outside the tests calls the four
+reads, `worldTune.ts` or `tunePresentation.ts`, so the live world is unchanged. A ticked task box means the task was
+built and committed; its acceptance criteria are checked in its commit message. Next: Crawford's review of
+Checkpoint C, then Task 16 (Phase 4, the runs, which end at Gate A).
 
 ## Overview
 
@@ -501,7 +501,7 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 
 ### Phase 3: The presentation (pure: `src/engine/tunePresentation.ts`)
 
-- [ ] **Task 12: `tunePresentation.ts` — spans**
+- [x] **Task 12: `tunePresentation.ts` — spans**
 
   **Description:** Spec §1.9 (A14). A new file. `tuneSpanAt(worldKey, measure)` returns the span `measure` falls in:
   `{ index, start, end }`. A span is a trip of the fleet's journey (`journeyTripAt` on
@@ -530,7 +530,7 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 
   **Estimated scope:** S
 
-- [ ] **Task 13: `tunePresentation.ts` — which spans carry the tune**
+- [x] **Task 13: `tunePresentation.ts` — which spans carry the tune**
 
   **Description:** Spec §1.10 (A15). `tunePlaceAt(worldKey, amount, measure)` returns null when the measure's span
   has no tune. Span 0 never carries it. A later span carries it when its roll,
@@ -556,7 +556,7 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 
   **Estimated scope:** S
 
-- [ ] **Task 14: `tunePresentation.ts` — the cycle, and the statement in the clear**
+- [x] **Task 14: `tunePresentation.ts` — the cycle, and the statement in the clear**
 
   **Description:** Spec §1.11, §1.14 (A16, A21). A carrying span is cut into cycles of `2 × TUNE_BARS` measures from
   its first measure: the tune's bars, then as many of the lead's own. The place gains `cycleStart`, `bar` (the bar of
@@ -586,7 +586,7 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 
   **Estimated scope:** S
 
-- [ ] **Task 15: `tunePresentation.ts` — the order of singers**
+- [x] **Task 15: `tunePresentation.ts` — the order of singers**
 
   **Description:** Spec §1.12 (A17). `tuneOrder(worldKey, roster, carried)` returns the robot ids that may be asked
   to sing, first to last. Each robot has a place, a draw from `` alea(`${worldKey}:tune:order:${robot.id}`) ``. The
@@ -613,11 +613,21 @@ without hunting for a world that draws it. Every decision takes a fixed number o
   **Estimated scope:** S
 
 ### Checkpoint C: the presentation
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
-- [ ] `tunePresentation.ts` is pure, and nothing in it reads how many measures a chord holds (it asks
-      `nextChordStart`).
-- [ ] The same world at the same measure gives the same place and the same order (spec §5.5's first criterion, as
-      far as the pure half goes).
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean. (2026-11-27, after Task 15: types clean; lint 0 errors
+      and the 4 warnings Checkpoints A and B had, none this branch's; the suite 369 files, 15,034 passed, 0 failed, 2
+      skipped, the two sim report tests. Results has the run.)
+- [x] `tunePresentation.ts` is pure, and nothing in it reads how many measures a chord holds (it asks
+      `nextChordStart`). (Read: it imports `alea`, the two constants, `nextChordStart` from `harmonySystem.ts`,
+      `journeyKey` and `journeyTripAt` from `melodyJourney.ts`, and the `Robot` type. `harmonySystem.ts` imports
+      nothing; what `melodyJourney.ts` reaches is `melodyDevelopment.ts`, `melodyGenerator.ts`, `randomId.ts`,
+      `articulation.ts`, the constants and types. No store, no clock, no Tone, no GSAP. The one number of measures
+      it counts is a cycle's, `2 × TUNE_BARS`, which is the tune's. Two cases run it under chords of eight measures
+      and of one, and its spans follow them.)
+- [x] The same world at the same measure gives the same place and the same order (spec §5.5's first criterion, as
+      far as the pure half goes). (Tests: a module that has read nothing gives the same spans whichever measure is
+      asked first, the same places read backwards at one amount after another module read two, and the same orders
+      whichever world and roster is asked first. A robot's id is a function of the world's coordinates
+      (`generateRobotId` in `spawnSystem.ts`), so the order's draws are the same on every load.)
 - [ ] Reviewed with Crawford before Phase 4.
 
 ---
@@ -1466,3 +1476,94 @@ be dealt.
   mocks `harmonySystem` (Checkpoint A's note; checked again 2026-11-27). `worldTune.ts` reads `commonNotes` and
   `noteOnChord` only when a singer's tune is built, so that mock needs them from the first engine case that hands
   the registry a lead.
+
+### Checkpoint C: the presentation (2026-11-27)
+
+Phase 3 on `feature/world-melody`, one commit a task, all in a new pure file `src/engine/tunePresentation.ts` with
+its tests in `tunePresentation.test.ts`. Every mutant was applied to the source, the test file run, and the source
+restored; a killed mutant is one that failed at least one test.
+
+| Task | Commit | What it added | New tests | Mutants run |
+|---|---|---|---|---|
+| 12 | 5c3d31c9 | `tuneSpanAt`, the type `TuneSpan`; `TUNE_SHORT_TRIP_MEASURES`; the two new files | 10 | 23: 20 killed, the plan's among them (the short-trip rule off by one); 3 that are the same function |
+| 13 | 62ab9a8b | `tunePlaceAt`, the type `TunePlace` with `span` and `carried` | 8 | 20, all killed, the plan's two among them (the roll compared the wrong way; `carried` read as the span's index) |
+| 14 | c4bf8a0b | `cycleStart`, `bar` and `clear` on the place | 5 | 21, all killed, the plan's among them (a statement started with one measure left) |
+| 15 | 792237a4 | `tuneOrder` | 7 | 19, all killed, the plan's among them (the two lists turned as one) |
+
+That is 30 new tests and 83 mutants: 80 killed, and 3 that change nothing. A fifth commit, a9de3d43, corrects one
+comment in the test file (below).
+
+- **Checks, after Task 15.** `npm run build:types`: clean. `npm run lint`: 0 errors, the 4 warnings Checkpoints A and
+  B had. The full suite, one run (`npx vitest run`): 369 files, 15,034 tests passed, 0 failed, 2 skipped (the two sim
+  report tests), 228.0 s. Checkpoint B's run was 368 files, 15,004 tests, 247.3 s.
+- **The new file's run time.** `tunePresentation.test.ts` alone: 30 cases in 1.3 s, a third of it the walk of every
+  measure of eight worlds.
+- **Nothing outside the tests calls the file.** `tuneSpanAt`, `tunePlaceAt`, `tuneOrder` and
+  `TUNE_SHORT_TRIP_MEASURES` occur in `tunePresentation.ts`, its test file and the constants only.
+- **Checkpoint B's review box is still unticked.** It is Crawford's: he asked for Phase 3 built and for no change to
+  Phase 2, and the box is left for him.
+
+**Where the build left the plan.** Each is in its task's commit message.
+
+- **A trip whose chord begins no later than the last span's start starts no span** (Task 12). Under today's
+  two-measure chords that is the first trip only: its chord begins on measure 0, where span 0 already starts, and
+  that is how span 0 is the first trip's whatever its length. Under longer chords it also stops two long trips that
+  reach one chord change from starting an empty span, so each start is after the one before at any chord length.
+- **A negative or a non-finite measure reads as span 0** (Task 12), so it has no place (Task 13). `journeyTripAt`
+  reads one as the first trip. An infinite measure would otherwise read trips without end.
+- **`tunePlaceAt` does not clamp the amount** (Task 13). An amount over 100 reads as 100, and one under 0 or a NaN
+  as 0, because that is what "the roll is under the share" gives. A case pins it. The engine clamps its own copy of
+  the dial in Task 20.
+- **"A span whose length leaves one measure for its last cycle" does not happen under today's chords** (Task 14). A
+  span starts on a chord's first measure and a chord holds two measures, so every span is an even number of measures
+  long: its last cycle has none left, or two. The rule is there for chords of other lengths (A16). Its case reads it
+  under chords a measure long, where a trip that opens with a drop starts its span on an odd measure, and the plan's
+  mutant dies in that case alone. A count over the eight worlds the tests read (978 spans in 2,000 measures each):
+  no span has an odd length.
+- **Two cases spy on `nextChordStart`**: chords of eight measures (Task 12) and of one (Task 14), each on worlds no
+  other case reads. A file that must not count a chord's measures has no other way to be shown not to. The mutant
+  that counts a chord as two measures inside the file was killed by the first of them alone when Task 12 ran it.
+- **`tuneOrder` keeps each robot's draw, and `tunePlaceAt` each span's roll.** Measured in the session (a scratch
+  `vite-node` loop, 8 rounds of 20,000): a draw on a new stream costs 1.6 µs, so an order of twelve robots costs 19.2
+  to 20.3 µs each time it is asked for with nothing kept. Task 24's bar is 2 µs a step for the whole added read.
+- **`measure` is a whole measure** for `tunePlaceAt`. A fraction is not rounded, and no caller has one.
+- **Every read hands out an object of its own**: a span, a place and an order can be written to by a caller without
+  changing a later read. A case pins each.
+- **The test roster's ids are written for the test** (`roster-0` to `roster-11`). Its comment first said spawn names
+  robots that way. Spawn names them `robot-<count>-<a seeded suffix>` (`generateRobotId`), a function of the world's
+  coordinates, so a world's order is the same on every load either way. a9de3d43 corrects the comment.
+
+**Pins that name a value,** for Task 18 if Gate A moves a constant:
+
+- Two cases are written out for `TUNE_BARS` of 2 and say so first: the bars 0, 1, null, null with `cycleStart` 0 and
+  4, and the last cycle's 1, 2 and 3 measures.
+- The preconditions are counts over eight worlds of 2,000 measures, among them: more than 20 trips exactly
+  `TUNE_SHORT_TRIP_MEASURES` long and more than 10 a measure longer; more than 50 long trips that open inside a
+  chord; more than 100 spans that the rise from 30 to 60 adds. A moved `TUNE_SHORT_TRIP_MEASURES` can leave one of
+  them short, and the case says which.
+- The share of spans that carry the tune is held within five points of the dial at 10, 30, 50, 70 and 90, over
+  about 970 spans.
+
+**Found before the commits.**
+
+- Task 12: a negative measure on a world not read before gave span −1. The edge case found it on the first green
+  run, and the measure is now read as 0.
+- Task 12: three mutants lived and are the same function: the trips read from measure 1, each read a measure past a
+  trip's end (only a one-measure trip is passed over, and it is short), and the scan back begun one start early. The
+  scan now begins from the last start, the plainer of the two.
+
+**For later phases.**
+
+- **A count for Task 17, not its table.** Over the eight worlds the tests read, 2,000 measures each (a scratch
+  `vite-node` script, 2026-11-27): 978 spans, 4 to 78 measures long, median 14 (p10 to p90: 8 to 28). Span 0 is 9.5
+  measures long on average. With every later span carrying, 53.1 % of their measures are tune bars. 51.2 % of later
+  spans are two measures over a multiple of four, so they end on a statement; when the next span carries too, it
+  opens on one, and the two statements run back to back, the second from the next robot in the order. Task 17 reads
+  this over the 121 worlds at the four amounts, and Gate B hears it.
+- **Task 17** can read presence straight from `tunePlaceAt(world, amount, m)`: a place whose `bar` is not null is a
+  measure a statement sounds in, when somebody can sing.
+- **Task 20.** `AudioEngine.test.ts` is still the only file that mocks `harmonySystem`, with `paletteForMeasure`
+  and `stepInPalette` alone (checked again 2026-11-27), and no file mocks `melodyJourney`. `tunePresentation.ts`
+  calls `nextChordStart` on every span it reads, so that mock must hand the real one on before the first engine case
+  that asks for a place (Checkpoint A's note).
+- **Task 33** adds `always` to `tunePlaceAt` and `first` to `tuneOrder` as plain arguments; neither exists yet.
