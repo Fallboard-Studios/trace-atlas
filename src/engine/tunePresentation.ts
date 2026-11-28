@@ -5,7 +5,7 @@
 // memos below only save reading the fleet's journey and drawing a span's roll again. A chord's length is never counted
 // here: nextChordStart is asked.
 import alea from 'alea';
-import { TUNE_SHORT_TRIP_MEASURES } from '../constants';
+import { TUNE_BARS, TUNE_SHORT_TRIP_MEASURES } from '../constants';
 import { nextChordStart } from './harmonySystem';
 import { journeyKey, journeyTripAt } from './melodyJourney';
 
@@ -64,13 +64,22 @@ export function tuneSpanAt(worldKey: string, measure: number): TuneSpan {
 // WHICH SPANS CARRY THE TUNE (§1.10)
 // ========================================
 
-/** Where a measure sits in the tune's presentation (§1.10). */
+/** Where a measure sits in the tune's presentation (§1.10, §1.11). */
 export interface TunePlace {
   /** The measure's span. */
   span: TuneSpan;
   /** How many carrying spans came before this one: what turns the order of singers (§1.12). */
   carried: number;
+  /** The first measure of this measure's cycle. */
+  cycleStart: number;
+  /** The bar of the tune this measure plays, from 0, or null on the bars that are the lead's own. */
+  bar: number | null;
+  /** A statement in the clear (§1.14): true on a clear statement's tune bars only. */
+  clear: boolean;
 }
+
+/** A cycle in measures (§1.11, A16): the tune's bars, then as many of the lead's own. */
+const CYCLE_MEASURES = 2 * TUNE_BARS;
 
 /** A world's span rolls as far as they have been asked for: `rolls[index]` is span `index`'s. */
 const rollsByWorld = new Map<string, number[]>();
@@ -93,12 +102,23 @@ function carries(worldKey: string, amount: number, index: number): boolean {
  * the share of spans that carry the tune, 0 to 100. Span 0 never carries it, so a world opens on its texture (A14).
  * A later span carries it when its roll is under `amount ÷ 100`, so raising the dial only adds spans, 0 is off and
  * 100 is every later span (A15). `carried` counts the carrying spans before this one at this amount. No history:
- * every span is read as if `amount` had always held. Pure.
+ * every span is read as if `amount` had always held.
+ *
+ * A carrying span is cut into cycles of 2 × TUNE_BARS measures from its first measure (§1.11, A16): the tune's bars,
+ * then as many of the lead's own. `bar` is counted on that cycle, never from a chord's first measure. A statement
+ * needs all its bars inside the span: one that would not finish is not started, and its measures read `bar` null in
+ * a place that is still not null, because the span still has a lead. `clear` is true on the tune's bars in the first
+ * cycle of a carrying span whose span before did not carry (§1.14, A21), and nowhere else. `measure` is a whole
+ * measure. Pure.
  */
 export function tunePlaceAt(worldKey: string, amount: number, measure: number): TunePlace | null {
   const span = tuneSpanAt(worldKey, measure);
   if (!carries(worldKey, amount, span.index)) return null;
   let carried = 0;
   for (let index = 1; index < span.index; index++) if (carries(worldKey, amount, index)) carried++;
-  return { span, carried };
+  const into = (measure - span.start) % CYCLE_MEASURES;
+  const cycleStart = measure - into;
+  const bar = into < TUNE_BARS && cycleStart + TUNE_BARS <= span.end ? into : null;
+  const clear = bar !== null && cycleStart === span.start && !carries(worldKey, amount, span.index - 1);
+  return { span, carried, cycleStart, bar, clear };
 }

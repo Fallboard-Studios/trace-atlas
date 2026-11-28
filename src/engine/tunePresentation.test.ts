@@ -9,7 +9,7 @@ import * as harmonySystem from './harmonySystem';
 import { nextChordStart, paletteForMeasure } from './harmonySystem';
 import { journeyKey, journeyTripAt } from './melodyJourney';
 import type { JourneyTrip } from './melodyJourney';
-import { TUNE_SHORT_TRIP_MEASURES } from '../constants';
+import { TUNE_BARS, TUNE_SHORT_TRIP_MEASURES } from '../constants';
 
 // ========================================
 // HELPERS
@@ -57,6 +57,16 @@ function spansOf(world: string, measures = RUN, chordStart: (measure: number) =>
   expect(spans[spans.length - 1]?.end, `${world}: the oracle reaches past the run`).toBeGreaterThan(measures);
   return spans;
 }
+
+/** The spans of `world` that start within the run, under `chordStart`'s chords. */
+const runSpans = (world: string, chordStart?: (measure: number) => number) =>
+  spansOf(world, RUN, chordStart).filter((span) => span.start <= RUN);
+
+/** Span `index`'s roll in `world`: the first draw of the stream spec §1.10 names. */
+const rollOf = (world: string, index: number) => alea(`${world}:tune:span:${index}`)();
+
+/** Whether span `index` carries the tune at `amount`, by §1.10's rule. */
+const carriesAt = (world: string, amount: number, index: number) => index > 0 && rollOf(world, index) < amount / 100;
 
 /** Every measure of `world` up to `measures` whose span is not the one `want` gives it, as lines for a failure. */
 function spanMisses(world: string, want: readonly TuneSpan[], measures = RUN): string[] {
@@ -247,13 +257,6 @@ describe('tuneSpanAt (roadmap 95, spec §1.9)', () => {
 // Which spans carry the tune (roadmap 95, docs/specs/WORLD_MELODY.md §1.10). The oracle is each span's own stream,
 // read here by the name the spec gives it, over the spans of the block above.
 describe('tunePlaceAt: which spans carry the tune (roadmap 95, spec §1.10)', () => {
-  /** Span `index`'s roll in `world`: the first draw of the stream spec §1.10 names. */
-  const rollOf = (world: string, index: number) => alea(`${world}:tune:span:${index}`)();
-  /** Whether span `index` carries the tune at `amount`, by §1.10's rule. */
-  const carriesAt = (world: string, amount: number, index: number) => index > 0 && rollOf(world, index) < amount / 100;
-  /** The spans of `world` that start within the run. */
-  const runSpans = (world: string) => spansOf(world).filter((span) => span.start <= RUN);
-
   it('never carries the tune in span 0, whatever the amount', () => {
     for (const world of WORLDS) {
       const { end } = tuneSpanAt(world, 0);
@@ -385,5 +388,132 @@ describe('tunePlaceAt: which spans carry the tune (roadmap 95, spec §1.10)', ()
     first!.span.index = 99;
     first!.span.start = -1;
     expect(tunePlaceAt(world, 100, measure)).toEqual(kept);
+  });
+});
+
+// The statement cycle, and the statement in the clear (roadmap 95, docs/specs/WORLD_MELODY.md §1.11, §1.14): a
+// carrying span is cut into cycles from its first measure, the tune's bars and then as many of the lead's own.
+describe('tunePlaceAt: the cycle, and the statement in the clear (roadmap 95, spec §1.11, §1.14)', () => {
+  /** A cycle in measures (A16). */
+  const CYCLE = 2 * TUNE_BARS;
+
+  /** What §1.11 gives measure `m` of a carrying `span`: its cycle's first measure, and the bar of the tune it plays,
+   *  which it has only when the statement's bars are all inside the span. */
+  const cycleOf = (span: TuneSpan, m: number) => {
+    const into = (m - span.start) % CYCLE;
+    const cycleStart = m - into;
+    return { cycleStart, bar: into < TUNE_BARS && cycleStart + TUNE_BARS <= span.end ? into : null };
+  };
+
+  /** Every measure of the carrying spans in `spans` whose cycle is not cycleOf's, as lines for a failure. */
+  const cycleMisses = (world: string, amount: number, spans: readonly TuneSpan[]) => {
+    const misses: string[] = [];
+    for (const span of spans) {
+      if (!carriesAt(world, amount, span.index)) continue;
+      for (let m = span.start; m < span.end; m++) {
+        const place = tunePlaceAt(world, amount, m);
+        const want = cycleOf(span, m);
+        if (place?.cycleStart !== want.cycleStart || place.bar !== want.bar) {
+          misses.push(`${world} at ${amount} m${m} (span ${span.start} to ${span.end}): ${JSON.stringify(place)}`);
+        }
+      }
+    }
+    return misses;
+  };
+
+  it('reads bar 0, 1, null, null, round and round from the span first measure, cycleStart each cycle first measure', () => {
+    // Written out for a tune of two bars.
+    expect(TUNE_BARS).toBe(2);
+    let read = 0;
+    let offTheGrid = 0;
+    for (const world of WORLDS) {
+      for (const span of runSpans(world).slice(1)) {
+        if (span.end - span.start < 8) continue;
+        read++;
+        // Counted from the span, not on a grid of the measures: many spans start partway through one.
+        if (span.start % 4 !== 0) offTheGrid++;
+        const places = Array.from({ length: 8 }, (_, k) => tunePlaceAt(world, 100, span.start + k));
+        const label = `${world} span ${span.index} (${span.start} to ${span.end})`;
+        expect(places.map((place) => place?.bar), label).toEqual([0, 1, null, null, 0, 1, null, null]);
+        expect(places.map((place) => (place ? place.cycleStart - span.start : null)), label).toEqual([0, 0, 0, 0, 4, 4, 4, 4]);
+      }
+    }
+    expect(read).toBeGreaterThan(WORLDS.length * 50);
+    expect(offTheGrid).toBeGreaterThan(100);
+  });
+
+  it('cuts every carrying span into cycles from its first measure, at any amount', () => {
+    for (const amount of [30, 60, 100]) {
+      const misses: string[] = [];
+      for (const world of WORLDS) misses.push(...cycleMisses(world, amount, runSpans(world)));
+      expect(misses.slice(0, 5), `at ${amount}`).toEqual([]);
+    }
+  });
+
+  it('starts no statement that would not finish in the span: one measure left reads null in a place still not null, two left start it', () => {
+    // Written out for a tune of two bars.
+    expect(TUNE_BARS).toBe(2);
+    // Spans of an odd length need chords of another length: under chords a measure long, a span starts on its trip's
+    // own first measure, and a trip that opens with a drop starts on an odd one.
+    const oneMeasure = (measure: number) => measure;
+    const chords = vi.spyOn(harmonySystem, 'nextChordStart').mockImplementation(oneMeasure);
+    try {
+      /** How many spans leave their last cycle 0, 1, 2 and 3 measures. */
+      const leaving = [0, 0, 0, 0];
+      const misses: string[] = [];
+      // Worlds no other case reads, so their spans are read under these chords.
+      for (const world of ['cycle-one:1', 'cycle-one:2', 'cycle-one:3', 'cycle-one:4']) {
+        const spans = runSpans(world, oneMeasure).slice(1);
+        misses.push(...cycleMisses(world, 100, spans));
+        for (const span of spans) {
+          const left = (span.end - span.start) % 4;
+          leaving[left]++;
+          const last = Array.from({ length: left }, (_, k) => tunePlaceAt(world, 100, span.end - left + k));
+          const label = `${world} span ${span.index} (${span.start} to ${span.end})`;
+          // The span still has a lead on those measures: each has a place, in the cycle they start.
+          expect(last.map((place) => place?.cycleStart), label).toEqual(last.map(() => span.end - left));
+          expect(last.map((place) => place?.bar), label).toEqual([[], [null], [0, 1], [0, 1, null]][left]);
+        }
+      }
+      expect(misses.slice(0, 5)).toEqual([]);
+      // Preconditions: spans leave one measure, two and three.
+      expect(leaving[1]).toBeGreaterThan(10);
+      expect(leaving[2]).toBeGreaterThan(10);
+      expect(leaving[3]).toBeGreaterThan(10);
+    } finally {
+      chords.mockRestore();
+    }
+  });
+
+  it('is in the clear on exactly the tune bars of the first cycle of a carrying span that follows a span without the tune', () => {
+    let afterNone = 0;
+    let afterCarrying = 0;
+    for (const amount of [30, 60]) {
+      for (const world of WORLDS) {
+        for (const span of runSpans(world).slice(1)) {
+          if (!carriesAt(world, amount, span.index)) continue;
+          const follows = carriesAt(world, amount, span.index - 1);
+          if (follows) afterCarrying++;
+          else afterNone++;
+          for (let m = span.start; m < span.end; m++) {
+            // The first cycle's tune bars, and no other measure of the span.
+            const want = !follows && m - span.start < TUNE_BARS;
+            expect(tunePlaceAt(world, amount, m)?.clear, `${world} at ${amount} span ${span.index} m${m}`).toBe(want);
+          }
+        }
+      }
+    }
+    // Preconditions: carrying spans follow spans without the tune, and follow carrying ones.
+    expect(afterNone).toBeGreaterThan(200);
+    expect(afterCarrying).toBeGreaterThan(200);
+  });
+
+  it('at 100 states the tune in the clear once a world: in span 1, which follows span 0', () => {
+    for (const world of WORLDS) {
+      const clear: number[] = [];
+      for (let m = 0; m <= RUN; m++) if (tunePlaceAt(world, 100, m)?.clear) clear.push(m);
+      const first = tuneSpanAt(world, 0).end;
+      expect(clear, world).toEqual(Array.from({ length: TUNE_BARS }, (_, k) => first + k));
+    }
   });
 });
