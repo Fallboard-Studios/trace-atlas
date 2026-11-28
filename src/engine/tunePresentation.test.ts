@@ -650,3 +650,116 @@ describe('tuneOrder (roadmap 95, spec §1.12)', () => {
     }
   });
 });
+
+// ========================================
+// THE LISTENING SWITCH (roadmap 95 Task 33, spec §1.16): two plain arguments, so the pure functions read no URL.
+// ========================================
+describe('tunePlaceAt with always: every span carries the tune (roadmap 95, spec §1.16)', () => {
+  it('gives measure 0 a place at any amount, 0 included, and every measure after it', () => {
+    for (const world of WORLDS) {
+      for (const amount of [0, 30, 100]) {
+        expect(tunePlaceAt(world, amount, 0, true), `${world} at ${amount}`).not.toBeNull();
+        for (let measure = 0; measure < PAST; measure++) {
+          expect(tunePlaceAt(world, amount, measure, true), `${world} at ${amount}, measure ${measure}`).not.toBeNull();
+        }
+      }
+      // Without it measure 0 is span 0, which never carries the tune.
+      expect(tunePlaceAt(world, 100, 0), world).toBeNull();
+      expect(tunePlaceAt(world, 100, 0, false), world).toBeNull();
+    }
+  });
+
+  it('is the same place whatever the amount: the dial is not read', () => {
+    for (const world of WORLDS) {
+      for (let measure = 0; measure < PAST; measure++) {
+        const at100 = tunePlaceAt(world, 100, measure, true);
+        expect(tunePlaceAt(world, 0, measure, true), `${world} measure ${measure}`).toEqual(at100);
+        expect(tunePlaceAt(world, 37, measure, true), `${world} measure ${measure}`).toEqual(at100);
+      }
+    }
+  });
+
+  it('counts every span before as a carrying one, span 0 among them, and cuts span 0 into cycles from measure 0', () => {
+    for (const world of WORLDS) {
+      const spans = runSpans(world);
+      for (const span of spans.slice(0, 12)) {
+        const place = tunePlaceAt(world, 0, span.start, true)!;
+        expect(place.span, `${world} span ${span.index}`).toEqual(span);
+        expect(place.carried, `${world} span ${span.index}`).toBe(span.index);
+        expect(place.cycleStart, `${world} span ${span.index}`).toBe(span.start);
+      }
+      const span0 = spans[0];
+      // Span 0 from measure 0: the tune's bars where a whole statement fits, the lead's own after them.
+      for (let measure = 0; measure < Math.min(span0.end, 8); measure++) {
+        const into = measure % (2 * TUNE_BARS);
+        const cycleStart = measure - into;
+        const want = into < TUNE_BARS && cycleStart + TUNE_BARS <= span0.end ? into : null;
+        expect(tunePlaceAt(world, 0, measure, true)!.bar, `${world} measure ${measure}`).toBe(want);
+      }
+    }
+  });
+
+  it('never states the tune in the clear: no span follows one without it', () => {
+    let tuneBars = 0;
+    for (const world of WORLDS) {
+      for (let measure = 0; measure < RUN; measure++) {
+        const place = tunePlaceAt(world, 50, measure, true)!;
+        expect(place.clear, `${world} measure ${measure}`).toBe(false);
+        if (place.bar !== null) tuneBars++;
+      }
+      // Without it, the same world at the same amount does state it in the clear somewhere.
+      const clears = Array.from({ length: RUN }, (_, measure) => tunePlaceAt(world, 50, measure)).filter((place) => place?.clear);
+      expect(clears.length, world).toBeGreaterThan(0);
+    }
+    expect(tuneBars).toBeGreaterThan(1000);
+  });
+
+  it('leaves a read without it as it was: the argument defaults to off, and a read with it changes no later read without', () => {
+    for (const world of WORLDS) {
+      const before = Array.from({ length: PAST }, (_, measure) => tunePlaceAt(world, 50, measure));
+      Array.from({ length: PAST }, (_, measure) => tunePlaceAt(world, 50, measure, true));
+      expect(Array.from({ length: PAST }, (_, measure) => tunePlaceAt(world, 50, measure)), world).toEqual(before);
+      expect(Array.from({ length: PAST }, (_, measure) => tunePlaceAt(world, 50, measure, false)), world).toEqual(before);
+    }
+  });
+});
+
+describe('tuneOrder with first: one robot ahead of the order (roadmap 95, spec §1.16)', () => {
+  type Singer = Pick<Robot, 'id' | 'companyId'>;
+  /** Twelve robots, the ids written for these cases: four of one company, three of another, five freelancers. */
+  const ROSTER: Singer[] = Array.from({ length: 12 }, (_, i) => ({
+    id: `first-${i}`,
+    ...(i < 4 ? { companyId: 'co-a' } : i < 7 ? { companyId: 'co-b' } : {}),
+  }));
+
+  it('puts the named robot first and leaves the rest in the order they had', () => {
+    for (const world of WORLDS) {
+      for (const carried of [0, 1, 7]) {
+        const order = tuneOrder(world, ROSTER, carried);
+        for (const robot of ROSTER) {
+          const led = tuneOrder(world, ROSTER, carried, robot.id);
+          expect(led[0], `${world} ${robot.id}`).toBe(robot.id);
+          expect(led.slice(1), `${world} ${robot.id}`).toEqual(order.filter((id) => id !== robot.id));
+          expect(led).toHaveLength(ROSTER.length);
+        }
+      }
+    }
+  });
+
+  it('puts a company robot ahead of every freelancer when it is the one named', () => {
+    const world = WORLDS[0];
+    const led = tuneOrder(world, ROSTER, 0, 'first-2');
+    expect(led[0]).toBe('first-2');
+    expect(ROSTER.find((robot) => robot.id === led[1])?.companyId).toBeUndefined();
+  });
+
+  it('changes nothing for an id the roster does not hold, for none, and for an empty one', () => {
+    for (const world of WORLDS) {
+      const order = tuneOrder(world, ROSTER, 2);
+      expect(tuneOrder(world, ROSTER, 2, 'nobody'), world).toEqual(order);
+      expect(tuneOrder(world, ROSTER, 2, undefined), world).toEqual(order);
+      expect(tuneOrder(world, ROSTER, 2, ''), world).toEqual(order);
+    }
+    expect(tuneOrder(WORLDS[0], [], 0, 'first-1')).toEqual([]);
+  });
+});

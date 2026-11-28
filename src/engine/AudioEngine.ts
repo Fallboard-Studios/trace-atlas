@@ -30,6 +30,7 @@ import { tryGetLocaleNoiseMap } from '../utils/noiseMaps';
 import { devWarn } from '../utils/helpers';
 import { clampSend } from '../utils/clampSend';
 import { isRobotAudible } from '../utils/robotAudibility';
+import { getLeadOverride, isTuneAlways } from '../utils/debugParams';
 import { resolveLfoBankForEngine } from '../utils/tempoSync';
 import { lfoEngine } from './lfoEngine';
 import { calculatePanFromPosition } from './audioEngine/panning';
@@ -937,8 +938,10 @@ function stillLeads(robot: Robot | undefined): boolean {
 /** tuneLeadAt on a world the caller reads (`world`), so a step that has read the store hands its read on, and with the
  *  dial off the store is not read at all. */
 function leadIn(world: () => ActiveWorld, measure: number): TuneLead | null {
+  // The listening switch (§1.16), read on the dev server only: every span carries the tune, whatever the dial.
+  const always = isTuneAlways();
   // Off: no place is asked for, nothing is read and nothing is kept.
-  if (tuneAmount === TUNE_AMOUNT_MIN) return null;
+  if (tuneAmount === TUNE_AMOUNT_MIN && !always) return null;
   const { roster, worldKey } = world();
   if (tuneLeads === null || tuneLeads.worldKey !== worldKey || tuneLeads.amount !== tuneAmount) {
     tuneLeads = { worldKey, amount: tuneAmount, byMeasure: new Map(), byCycle: new Map() };
@@ -947,12 +950,15 @@ function leadIn(world: () => ActiveWorld, measure: number): TuneLead | null {
   if (kept !== undefined) return kept;
 
   let lead: TuneLead | null = null;
-  const place = tunePlaceAt(worldKey, tuneAmount, measure);
+  const place = tunePlaceAt(worldKey, tuneAmount, measure, always);
   if (place) {
     const robotOf = (robotId: string) => roster.find((r) => r.id === robotId);
     let robotId = tuneLeads.byCycle.get(place.cycleStart);
     if (robotId === undefined || !stillLeads(robotOf(robotId))) {
-      robotId = tuneOrder(worldKey, roster, place.carried).find((id) => {
+      // The switch's other half: the robot at a place of the roster, counted from 1, put first in the order.
+      const leadPlace = getLeadOverride();
+      const first = leadPlace === null ? undefined : roster[leadPlace - 1]?.id;
+      robotId = tuneOrder(worldKey, roster, place.carried, first).find((id) => {
         const robot = robotOf(id);
         return robot !== undefined && canSing(robot, place.cycleStart);
       });
@@ -979,6 +985,10 @@ function leadIn(world: () => ActiveWorld, measure: number): TuneLead | null {
  * A measure's answer is kept once read, so the trigger, the early announcement and the dip agree whatever changes
  * between their reads. What is kept is for one world key at one dial value, a few measures deep; a new key or value
  * starts again, and killAll drops it.
+ *
+ * The listening switch (§1.16, utils/debugParams, the dev server only) is handed in here: under `?tune=always` every
+ * span carries the tune, span 0 and a dial of 0 included, and under `?lead=<n>` the roster's n-th robot is first in
+ * the order.
  */
 export function tuneLeadAt(measure: number): TuneLead | null {
   return leadIn(activeWorld, measure);

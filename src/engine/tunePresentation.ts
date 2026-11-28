@@ -111,16 +111,21 @@ function carries(worldKey: string, amount: number, index: number): boolean {
  * a place that is still not null, because the span still has a lead. `clear` is true on the tune's bars in the first
  * cycle of a carrying span whose span before did not carry (§1.14, A21), and nowhere else. `measure` is a whole
  * measure. Pure.
+ *
+ * `always` is the listening switch (§1.16): every span carries the tune, span 0 included, and `amount` is not read.
+ * So every span before this one counts as carrying, and nothing is in the clear: no span follows one without the tune.
  */
-export function tunePlaceAt(worldKey: string, amount: number, measure: number): TunePlace | null {
+export function tunePlaceAt(worldKey: string, amount: number, measure: number, always = false): TunePlace | null {
   const span = tuneSpanAt(worldKey, measure);
-  if (!carries(worldKey, amount, span.index)) return null;
+  /** Whether span `index` carries the tune, as this read sees it. */
+  const carrying = (index: number) => always || carries(worldKey, amount, index);
+  if (!carrying(span.index)) return null;
   let carried = 0;
-  for (let index = 1; index < span.index; index++) if (carries(worldKey, amount, index)) carried++;
+  for (let index = 0; index < span.index; index++) if (carrying(index)) carried++;
   const into = (measure - span.start) % CYCLE_MEASURES;
   const cycleStart = measure - into;
   const bar = into < TUNE_BARS && cycleStart + TUNE_BARS <= span.end ? into : null;
-  const clear = bar !== null && cycleStart === span.start && !carries(worldKey, amount, span.index - 1);
+  const clear = bar !== null && cycleStart === span.start && !carrying(span.index - 1);
   return { span, carried, cycleStart, bar, clear };
 }
 
@@ -155,11 +160,15 @@ function turned<T>(list: readonly T[], by: number): T[] {
  * before), so the next carrying span starts each list on its next robot. A robot's place is its own draw, so one
  * robot moving into or out of a company leaves every other robot where it was among its own list. Reads only `id`
  * and `companyId`. Pure.
+ *
+ * `first` is the listening switch (§1.16): the robot of that id leads the order, ahead of the freelancers, and the
+ * rest follow as they were. An id the roster does not hold changes nothing.
  */
 export function tuneOrder(
   worldKey: string,
   roster: readonly Pick<Robot, 'id' | 'companyId'>[],
   carried: number,
+  first?: string,
 ): string[] {
   const inOrder = roster
     .map((robot) => ({ robot, place: orderPlace(worldKey, robot.id) }))
@@ -167,5 +176,7 @@ export function tuneOrder(
     .map(({ robot }) => robot);
   const freelancers = inOrder.filter((robot) => !robot.companyId).map((robot) => robot.id);
   const companyRobots = inOrder.filter((robot) => robot.companyId).map((robot) => robot.id);
-  return [...turned(freelancers, carried), ...turned(companyRobots, carried)];
+  const order = [...turned(freelancers, carried), ...turned(companyRobots, carried)];
+  if (first === undefined || !order.includes(first)) return order;
+  return [first, ...order.filter((id) => id !== first)];
 }

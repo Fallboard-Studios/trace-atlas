@@ -9135,13 +9135,14 @@ describe('the world tune: the measure lead, and the engine copy of the dial (roa
       const m = spanStart();
       AudioEngine.setTuneAmount(150);
       tuneLeadAt(m);
-      expect(asked).toHaveBeenLastCalledWith(tuneWorld.KEY, 100, m);
+      // The fourth argument is the listening switch (Task 33), off here.
+      expect(asked).toHaveBeenLastCalledWith(tuneWorld.KEY, 100, m, false);
       AudioEngine.setTuneAmount(Infinity);
       tuneLeadAt(m + 1);
-      expect(asked).toHaveBeenLastCalledWith(tuneWorld.KEY, 100, m + 1);
+      expect(asked).toHaveBeenLastCalledWith(tuneWorld.KEY, 100, m + 1, false);
       AudioEngine.setTuneAmount(42.5);
       tuneLeadAt(m);
-      expect(asked).toHaveBeenLastCalledWith(tuneWorld.KEY, 42.5, m);
+      expect(asked).toHaveBeenLastCalledWith(tuneWorld.KEY, 42.5, m, false);
     });
 
     it('reads -5, NaN and -Infinity as 0: no lead, and no place asked for', async () => {
@@ -10090,5 +10091,102 @@ describe('the world tune: the ramp on a change, and killAll (roadmap 95 Task 23)
     step(1, start);
     expect(other.gain.rampTo).toHaveBeenCalledTimes(1);
     expect(other.gain.rampTo.mock.calls[0][0]).toBeCloseTo(robotBusGain(0.8) * TUNE_CLEAR_GAIN, 12);
+  });
+});
+
+describe('the world tune: the listening switch in the engine (roadmap 95 Task 33)', () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  /** The tune world with the listening switch read as the URL would set it on the dev server. */
+  async function setUpSwitch(read: { always?: boolean; lead?: number | null }, robots: TuneRobot[] = tuneWorld.roster()) {
+    const debug = await import('../utils/debugParams');
+    vi.spyOn(debug, 'isTuneAlways').mockReturnValue(read.always ?? false);
+    vi.spyOn(debug, 'getLeadOverride').mockReturnValue(read.lead ?? null);
+    return setUpTuneWorld(robots);
+  }
+
+  it('under ?tune=always a world first measures have a lead with the dial at 0, and nothing is in the clear', async () => {
+    const { AudioEngine, tuneLeadAt, presentation } = await setUpSwitch({ always: true });
+    AudioEngine.setTuneAmount(0);
+    // Span 0 carries, and no span came before it: the order is not turned.
+    const [first] = presentation.tuneOrder(tuneWorld.KEY, tuneWorld.roster() as any, 0);
+    expect(tuneLeadAt(0)).toEqual({ robotId: first, bar: 0, clear: false });
+    expect(tuneLeadAt(1)).toEqual({ robotId: first, bar: 1, clear: false });
+    expect(tuneLeadAt(2)).toEqual({ robotId: first, bar: null, clear: false });
+    // Every measure of the first hundred has a lead, at 0.
+    for (let m = 0; m < 100; m++) expect(tuneLeadAt(m), `measure ${m}`).not.toBeNull();
+  });
+
+  it('under ?tune=always the first later span, in the clear without the switch, is not', async () => {
+    const { AudioEngine, tuneLeadAt, presentation } = await setUpSwitch({ always: true });
+    AudioEngine.setTuneAmount(100);
+    const start = presentation.tuneSpanAt(tuneWorld.KEY, 0).end;
+    expect(presentation.tunePlaceAt(tuneWorld.KEY, 100, start)?.clear).toBe(true);
+    expect(tuneLeadAt(start)?.clear).toBe(false);
+    // The order has turned once: span 0 carried.
+    expect(tuneLeadAt(start)?.robotId).toBe(presentation.tuneOrder(tuneWorld.KEY, tuneWorld.roster() as any, 1)[0]);
+  });
+
+  it('without the switch the dial at 0 has no lead, and span 0 none at any dial', async () => {
+    const { AudioEngine, tuneLeadAt } = await setUpSwitch({});
+    AudioEngine.setTuneAmount(0);
+    for (let m = 0; m < 40; m++) expect(tuneLeadAt(m)).toBeNull();
+    AudioEngine.setTuneAmount(100);
+    expect(tuneLeadAt(0)).toBeNull();
+  });
+
+  it('under ?lead=3 the roster third robot sings whenever it can, whichever span it is', async () => {
+    const { AudioEngine, tuneLeadAt, presentation, spanStart, orderAt } = await setUpSwitch({ lead: 3 });
+    AudioEngine.setTuneAmount(100);
+    const third = tuneWorld.roster()[2].id;
+    const one = spanStart();
+    const two = presentation.tunePlaceAt(tuneWorld.KEY, 100, one)!.span.end;
+    const three = presentation.tunePlaceAt(tuneWorld.KEY, 100, two)!.span.end;
+    // Without the switch these three spans do not all open on that robot.
+    expect(new Set([one, two, three].map((m) => orderAt(m)[0])).size).toBeGreaterThan(1);
+    for (const m of [one, two, three]) expect(tuneLeadAt(m)?.robotId, `measure ${m}`).toBe(third);
+  });
+
+  it('under ?lead=3 a company robot at that place leads ahead of every freelancer', async () => {
+    const robots = [tuneWorld.robot('f1'), tuneWorld.robot('f2'), tuneWorld.robot('c1', { companyId: 'co-1' }), tuneWorld.robot('f3')];
+    const { AudioEngine, tuneLeadAt, spanStart } = await setUpSwitch({ lead: 3 }, robots);
+    AudioEngine.setTuneAmount(100);
+    expect(tuneLeadAt(spanStart())?.robotId).toBe('c1');
+  });
+
+  it('under ?lead=3 the named robot is still passed over when it cannot sing, and the order goes on as it was', async () => {
+    const { AudioEngine, tuneLeadAt, spanStart, orderAt, put } = await setUpSwitch({ lead: 3 });
+    AudioEngine.setTuneAmount(100);
+    const third = tuneWorld.roster()[2].id;
+    const start = spanStart();
+    put({ audioMode: 'mute' }, third);
+    expect(tuneLeadAt(start)?.robotId).toBe(orderAt(start).filter((id) => id !== third)[0]);
+  });
+
+  it('a ?lead place past the roster changes nothing', async () => {
+    const robots = [tuneWorld.robot('f1'), tuneWorld.robot('f2')];
+    const { AudioEngine, tuneLeadAt, presentation, spanStart } = await setUpSwitch({ lead: 3 }, robots);
+    AudioEngine.setTuneAmount(100);
+    const start = spanStart();
+    const { carried } = presentation.tunePlaceAt(tuneWorld.KEY, 100, start)!;
+    expect(tuneLeadAt(start)?.robotId).toBe(presentation.tuneOrder(tuneWorld.KEY, robots as any, carried)[0]);
+  });
+
+  it('both together: from measure 0, at the dial 0, the named robot sings the tune, and the others sit under it', async () => {
+    const { AudioEngine, tuneLeadAt, stepNotes } = await setUpSwitch({ always: true, lead: 5 });
+    const harmony = await import('./harmonySystem');
+    const realHarmony = await vi.importActual<typeof import('./harmonySystem')>('./harmonySystem');
+    vi.mocked(harmony.paletteForMeasure).mockImplementation(realHarmony.paletteForMeasure);
+    const tune = await import('./worldTune');
+    AudioEngine.setTuneAmount(0);
+    const fifth = tuneWorld.roster()[4].id;
+    for (const r of tuneWorld.roster()) AudioEngine.registerRobotMelody(r.id, [{ id: 'h', startStep: 3, length: '8n', noteIndex: 0, octave: 4 }] as never);
+    expect(tuneLeadAt(0)).toEqual({ robotId: fifth, bar: 0, clear: false });
+    // Its notes over measure 0 are the tune's first bar, one a start.
+    const sung: number[] = [];
+    for (let step = 1; step <= 16; step++) for (const n of stepNotes(atStep(step, 0), 0)) if (n.robotId === fifth) sung.push(step);
+    expect(sung).toEqual(tune.worldTune(tuneWorld.KEY).notes.filter((note) => note.start < 16).map((note) => note.start + 1));
   });
 });
