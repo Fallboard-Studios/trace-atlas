@@ -10151,6 +10151,16 @@ describe('the world tune: the listening switch in the engine (roadmap 95 Task 33
     for (const m of [one, two, three]) expect(tuneLeadAt(m)?.robotId, `measure ${m}`).toBe(third);
   });
 
+  it('under ?lead=3 the roster third robot sings though another has a quicker attack, which has the tune when the third cannot', async () => {
+    const robots = tuneWorld.roster().map((r) => (r.id === 'c2' ? r : { ...r, audioAttributes: { ...r.audioAttributes, adsr: { ...TEST_ADSR, attack: 1.2 } } }));
+    const { AudioEngine, tuneLeadAt, spanStart, put } = await setUpSwitch({ lead: 3 }, robots);
+    AudioEngine.setTuneAmount(100);
+    const start = spanStart();
+    expect(tuneLeadAt(start)?.robotId).toBe('f3');
+    put({ audioMode: 'mute' }, 'f3');
+    expect(tuneLeadAt(start + 4)?.robotId).toBe('c2');
+  });
+
   it('under ?lead=3 a company robot at that place leads ahead of every freelancer', async () => {
     const robots = [tuneWorld.robot('f1'), tuneWorld.robot('f2'), tuneWorld.robot('c1', { companyId: 'co-1' }), tuneWorld.robot('f3')];
     const { AudioEngine, tuneLeadAt, spanStart } = await setUpSwitch({ lead: 3 }, robots);
@@ -10190,5 +10200,65 @@ describe('the world tune: the listening switch in the engine (roadmap 95 Task 33
     const sung: number[] = [];
     for (let step = 1; step <= 16; step++) for (const n of stepNotes(atStep(step, 0), 0)) if (n.robotId === fifth) sung.push(step);
     expect(sung).toEqual(tune.worldTune(tuneWorld.KEY).notes.filter((note) => note.start < 16).map((note) => note.start + 1));
+  });
+});
+
+describe('the world tune: the quickest attack leads (Crawford, 2026-11-28)', () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  /** The tune world's roster with a slow attack on every robot but those named. */
+  const quickOnly = (...quick: string[]): TuneRobot[] =>
+    tuneWorld.roster().map((r) => (quick.includes(r.id) ? r : { ...r, audioAttributes: { ...r.audioAttributes, adsr: { ...TEST_ADSR, attack: 1.2 } } }));
+
+  it('hands the tune to the robot with the quickest attack, wherever it is in the order', async () => {
+    const { AudioEngine, tuneLeadAt, spanStart, orderAt } = await setUpTuneWorld(quickOnly('c2'));
+    AudioEngine.setTuneAmount(100);
+    const start = spanStart();
+    // Precondition: a company robot, so every freelancer is ahead of it in the order.
+    expect(orderAt(start).indexOf('c2')).toBeGreaterThanOrEqual(3);
+    expect(tuneLeadAt(start)?.robotId).toBe('c2');
+  });
+
+  it('lets the order decide among robots as quick as each other', async () => {
+    const { AudioEngine, tuneLeadAt, presentation, spanStart, orderAt } = await setUpTuneWorld(quickOnly('c1', 'c3'));
+    AudioEngine.setTuneAmount(100);
+    const one = spanStart();
+    const two = presentation.tunePlaceAt(tuneWorld.KEY, 100, one)!.span.end;
+    // Both are company robots, so a slow freelancer is first in the order either time.
+    const quick = (m: number) => orderAt(m).find((id) => ['c1', 'c3'].includes(id));
+    // Precondition: the order turns between the two spans, so the first quick robot is not the same one.
+    expect(quick(one)).not.toBe(quick(two));
+    expect(tuneLeadAt(one)?.robotId).toBe(quick(one));
+    expect(tuneLeadAt(two)?.robotId).toBe(quick(two));
+  });
+
+  it('passes over a quick robot that cannot sing, for the quickest that can', async () => {
+    const { AudioEngine, tuneLeadAt, spanStart, orderAt, put } = await setUpTuneWorld(quickOnly('c2'));
+    AudioEngine.setTuneAmount(100);
+    const start = spanStart();
+    put({ audioMode: 'mute' }, 'c2');
+    // Everybody left is as slow as each other: the order's first.
+    expect(tuneLeadAt(start)?.robotId).toBe(orderAt(start).find((id) => id !== 'c2'));
+  });
+
+  it('reads the attack when a lead is chosen: a robot made quicker mid-cycle waits for the next', async () => {
+    const { AudioEngine, tuneLeadAt, spanStart, put } = await setUpTuneWorld(quickOnly('c2'));
+    AudioEngine.setTuneAmount(100);
+    const start = spanStart();
+    expect(tuneLeadAt(start)?.robotId).toBe('c2');
+    // c2 slows and c1 quickens: c2 keeps the cycle it was handed, and c1 has the next.
+    put({ audioAttributes: { adsr: { ...TEST_ADSR, attack: 1.2 }, waveform: 'sine', filterFreq: 100 } }, 'c2');
+    put({ audioAttributes: { adsr: TEST_ADSR, waveform: 'sine', filterFreq: 100 } }, 'c1');
+    for (const m of [start + 1, start + 2, start + 3]) expect(tuneLeadAt(m)?.robotId).toBe('c2');
+    expect(tuneLeadAt(start + 4)?.robotId).toBe('c1');
+  });
+
+  it('reads a robot with no attack stored as the quickest there is', async () => {
+    const robots = quickOnly().map((r) => (r.id === 'c3' ? { ...r, audioAttributes: undefined } : r)) as TuneRobot[];
+    const { AudioEngine, tuneLeadAt, spanStart } = await setUpTuneWorld(robots);
+    AudioEngine.setTuneAmount(100);
+    expect(tuneLeadAt(spanStart())?.robotId).toBe('c3');
   });
 });

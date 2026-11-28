@@ -184,3 +184,22 @@ export function tuneOrder(
   if (first === undefined || !order.includes(first)) return order;
   return [first, ...order.filter((id) => id !== first)];
 }
+
+/**
+ * Who of `able` is handed the tune (Crawford, 2026-11-28): the singer whose attack climbs the shortest note, so the
+ * tune's short notes are heard. `able` is the robots that can sing, in the order of singers (tuneOrder), and `floorOf`
+ * a singer's floor in sixteenths (developmentFloor), asked once each. Among singers as quick as each other the
+ * earliest in the order has it, so the order still turns the tune round them. Nobody from an empty list. Pure.
+ */
+export function quickestSinger(able: readonly string[], floorOf: (robotId: string) => number): string | undefined {
+  let quickest: string | undefined;
+  let lowest = Infinity;
+  for (const robotId of able) {
+    const floor = floorOf(robotId);
+    if (floor < lowest) {
+      quickest = robotId;
+      lowest = floor;
+    }
+  }
+  return quickest;
+}
