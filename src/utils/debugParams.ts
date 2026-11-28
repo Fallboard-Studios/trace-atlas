@@ -1,7 +1,9 @@
 // ========================================
 // IMPORTS
 // ========================================
-// (none — pure string parsing, read once from the URL at module load, same as seedUtils.ts)
+/// Pure string parsing, read once from the URL at module load, same as seedUtils.ts. The constants are the dev flag the
+// world melody's listening switch is read under, and the roster's size.
+import { DEV_TUNING, MAX_ROBOTS } from '../constants';
 
 // ========================================
 // TYPES
@@ -42,6 +44,43 @@ export function parseNotesParam(raw: string | null | undefined): boolean {
   return raw === null || raw === undefined || parseDebugParam(raw);
 }
 
+/**
+ * Parse a `?tune=` URL param, half of the world melody's listening switch (docs/specs/WORLD_MELODY.md §1.16): on only
+ * for `always` (case-insensitive), which makes every span carry the tune. Absent, a bare `?tune` and anything else are
+ * off.
+ */
+export function parseTuneParam(raw: string | null | undefined): boolean {
+  return raw?.toLowerCase() === 'always';
+}
+
+/**
+ * Parse a `?lead=` URL param, the other half (§1.16): the place of the roster, from 1 to MAX_ROBOTS, whose robot is
+ * put first in the order of singers. A whole number written in digits alone; anything else, and a place outside the
+ * roster, is `null`: no override.
+ */
+export function parseLeadParam(raw: string | null | undefined): number | null {
+  if (raw === null || raw === undefined || !/^\d+$/.test(raw)) return null;
+  const place = Number(raw);
+  return place >= 1 && place <= MAX_ROBOTS ? place : null;
+}
+
+/** The listening switch as read: whether every span carries the tune, and the roster place put first, if any. */
+export interface TuneSwitch {
+  always: boolean;
+  lead: number | null;
+}
+
+/**
+ * The world melody's listening switch from a query string (§1.16, A24): `?tune=always` and `?lead=<n>`, read only
+ * when `dev` is true (DEV_TUNING: the dev server). Outside it both read as off whatever the query says, so a built
+ * app never plays under the switch. Pure: the flag is handed in.
+ */
+export function readTuneSwitch(search: string, dev: boolean): TuneSwitch {
+  if (!dev) return { always: false, lead: null };
+  const params = new URLSearchParams(search);
+  return { always: parseTuneParam(params.get('tune')), lead: parseLeadParam(params.get('lead')) };
+}
+
 // ========================================
 // BOOT-TIME URL READ (browser only)
 // ========================================
@@ -49,12 +88,14 @@ export function parseNotesParam(raw: string | null | undefined): boolean {
 let LATENCY_OVERRIDE: LatencyHint | null = null;
 let DEBUG_ENABLED = false;
 let NOTE_CLOUD_ENABLED = true;
+let TUNE_SWITCH: TuneSwitch = { always: false, lead: null };
 
 if (typeof window !== 'undefined') {
   const params = new URLSearchParams(window.location.search);
   LATENCY_OVERRIDE = parseLatencyParam(params.get('latency'));
   DEBUG_ENABLED = parseDebugParam(params.get('debug'));
   NOTE_CLOUD_ENABLED = parseNotesParam(params.get('notes'));
+  TUNE_SWITCH = readTuneSwitch(window.location.search, DEV_TUNING);
 }
 
 /** The `?latency=` override, or `null` when none was given (or it was invalid). */
@@ -70,4 +111,16 @@ export function isDebugEnabled(): boolean {
 /** Whether the note cloud is drawn: false only under `?notes=off` (or `0`/`false`). */
 export function isNoteCloudEnabled(): boolean {
   return NOTE_CLOUD_ENABLED;
+}
+
+/** Whether `?tune=always` asked for every span to carry the world's tune: the dev server only. Never stored, saved or
+ *  linked. */
+export function isTuneAlways(): boolean {
+  return TUNE_SWITCH.always;
+}
+
+/** The roster place `?lead=<n>` puts first in the order of singers, or `null`: the dev server only. Never stored,
+ *  saved or linked. */
+export function getLeadOverride(): number | null {
+  return TUNE_SWITCH.lead;
 }

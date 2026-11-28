@@ -3,7 +3,8 @@
 // ========================================
 import { describe, it, expect, afterEach, vi } from 'vitest';
 
-import { parseLatencyParam, parseDebugParam, parseNotesParam } from './debugParams';
+import { parseLatencyParam, parseDebugParam, parseNotesParam, parseTuneParam, parseLeadParam, readTuneSwitch } from './debugParams';
+import { MAX_ROBOTS } from '../constants';
 
 // ========================================
 // TESTS
@@ -71,6 +72,59 @@ describe('parseNotesParam (the note cloud A/B switch, spec 1.6)', () => {
   });
 });
 
+// docs/specs/WORLD_MELODY.md §1.16 (A24, Q5) / docs/tasks/WORLD_MELODY.md Task 32: the world melody's listening switch,
+// two query parameters read on the dev server only.
+describe('parseTuneParam (the listening switch: every span carries the tune)', () => {
+  it('is on for always, in any case', () => {
+    expect(parseTuneParam('always')).toBe(true);
+    expect(parseTuneParam('ALWAYS')).toBe(true);
+    expect(parseTuneParam('Always')).toBe(true);
+  });
+
+  it('is off when absent, for a bare ?tune, and for anything else', () => {
+    expect(parseTuneParam(null)).toBe(false);
+    expect(parseTuneParam(undefined)).toBe(false);
+    expect(parseTuneParam('')).toBe(false);
+    for (const other of ['1', 'on', 'true', 'yes', 'never', 'always ', ' always', 'alway', 'alwayss', '100']) {
+      expect(parseTuneParam(other), other).toBe(false);
+    }
+  });
+});
+
+describe('parseLeadParam (the listening switch: one robot first in the order)', () => {
+  it('reads 1 to MAX_ROBOTS as that place of the roster', () => {
+    expect(MAX_ROBOTS).toBe(12);
+    for (let place = 1; place <= MAX_ROBOTS; place++) expect(parseLeadParam(String(place))).toBe(place);
+    expect(parseLeadParam('03')).toBe(3);
+  });
+
+  it('reads nothing from a place outside the roster, a fraction, a word, a sign or nothing at all', () => {
+    expect(parseLeadParam(null)).toBeNull();
+    expect(parseLeadParam(undefined)).toBeNull();
+    for (const other of ['', '0', '13', '100', '2.5', '3.0', 'three', '-1', '+3', ' 3', '3 ', '1e1', '0x3', 'NaN', 'Infinity', '3,4']) {
+      expect(parseLeadParam(other), JSON.stringify(other)).toBeNull();
+    }
+  });
+});
+
+describe('readTuneSwitch (the two parameters, on the dev server only)', () => {
+  it('reads both from a query string when the dev flag is on', () => {
+    expect(readTuneSwitch('?tune=always&lead=3', true)).toEqual({ always: true, lead: 3 });
+    expect(readTuneSwitch('?lead=12', true)).toEqual({ always: false, lead: 12 });
+    expect(readTuneSwitch('?tune=ALWAYS', true)).toEqual({ always: true, lead: null });
+    expect(readTuneSwitch('?debug&tune=always&notes=off&lead=1', true)).toEqual({ always: true, lead: 1 });
+    expect(readTuneSwitch('', true)).toEqual({ always: false, lead: null });
+    expect(readTuneSwitch('?tune&lead', true)).toEqual({ always: false, lead: null });
+    expect(readTuneSwitch('?tune=1&lead=13', true)).toEqual({ always: false, lead: null });
+  });
+
+  it('reads both as off with the dev flag off, whatever the query says', () => {
+    for (const query of ['?tune=always&lead=3', '?tune=always', '?lead=1', '?tune=ALWAYS&lead=12', '', '?tune=1&lead=0']) {
+      expect(readTuneSwitch(query, false), query).toEqual({ always: false, lead: null });
+    }
+  });
+});
+
 describe('boot-time URL params', () => {
   afterEach(() => {
     window.history.replaceState({}, '', '/');
@@ -113,6 +167,34 @@ describe('boot-time URL params', () => {
 
     const bare = await loadFreshWithQuery('?notes');
     expect(bare.isNoteCloudEnabled()).toBe(true);
+  });
+
+  it('reads ?tune=always and ?lead=<n> under the test runner, which is a dev build', async () => {
+    expect(import.meta.env.DEV).toBe(true);
+    const plain = await loadFreshWithQuery('');
+    expect(plain.isTuneAlways()).toBe(false);
+    expect(plain.getLeadOverride()).toBeNull();
+
+    const both = await loadFreshWithQuery('?tune=always&lead=7');
+    expect(both.isTuneAlways()).toBe(true);
+    expect(both.getLeadOverride()).toBe(7);
+
+    const bad = await loadFreshWithQuery('?tune=on&lead=13&debug');
+    expect(bad.isTuneAlways()).toBe(false);
+    expect(bad.getLeadOverride()).toBeNull();
+    expect(bad.isDebugEnabled()).toBe(true);
+  });
+
+  it('reads neither ?tune=always nor ?lead=<n> outside a dev build: with DEV_TUNING off both are off, and ?debug still reads', async () => {
+    vi.doMock('../constants', async (importOriginal) => ({ ...(await importOriginal<typeof import('../constants')>()), DEV_TUNING: false }));
+    try {
+      const built = await loadFreshWithQuery('?tune=always&lead=7&debug');
+      expect(built.isTuneAlways()).toBe(false);
+      expect(built.getLeadOverride()).toBeNull();
+      expect(built.isDebugEnabled()).toBe(true);
+    } finally {
+      vi.doUnmock('../constants');
+    }
   });
 
   it('ignores an invalid ?latency= value', async () => {
