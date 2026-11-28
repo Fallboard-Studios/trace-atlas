@@ -524,6 +524,8 @@ describe('worldTransition', () => {
         return opening && opening.mark === undefined && opening.rest === undefined ? [{ robot, step: opening.startStep }] : [];
       });
       expect(openings.length, 'a motif-active robot whose first window opens on a plain note').toBeGreaterThan(0);
+      // A world opens on its tune, whose lead sings it in place of its own notes: this case reads every robot's own.
+      useAudioStore.getState().setTuneAmount(0);
       const schedule = vi.spyOn(AudioEngine, 'scheduleNote').mockImplementation(() => {});
       for (const { robot, step } of openings) {
         schedule.mockClear();
