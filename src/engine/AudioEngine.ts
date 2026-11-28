@@ -954,20 +954,28 @@ export function tuneLeadAt(measure: number): TuneLead | null {
  * - start: `time + MIN_LEAD` plus the Humanize roll at `at.sixteenth` (none for a Click Track entry);
  * - position: `at.sixteenth`, the roll position the velocity roll keys off (docs/specs/ONE_MUSIC_CLOCK.md §4.4).
  *
+ * The measure's lead (tuneLeadAt's read, world melody §1.13) is asked once a step and handed to the registry with the
+ * measure's palette: on a bar of the world's tune the lead's events are the tune's, and they resolve like any other
+ * (a slot through the palette, a length in sixteenths, no accent, the lead's Humanize roll). The trigger and an early
+ * announcement both ask here, and a measure's lead is kept once read, so they agree.
+ *
  * A bad note index is skipped with a dev warning; an event that throws while it is read is skipped alone.
  */
 export function stepNotes(at: MusicPosition, time: number): NoteParams[] {
   if (!hasRegisteredMelodies()) return [];
   // One store read per step (melody journey §1.7): the robots' settings, the world key and the Humanize seeds.
-  const localeId = getActiveLocaleId();
-  const locale = useLocaleStore.getState().locales?.[localeId];
-  const roster = locale?.robots ?? [];
+  const world = activeWorld();
+  const { roster, worldKey } = world;
   const robotOf = (robotId: string) => roster.find((r) => r.id === robotId);
-  const worldKey = locale?.coordinates ? worldKeyOf(locale.coordinates) : localeId;
   const bpmTop = getBand('bpm').max;
-  const events = entriesForStep(robotOf, worldKey, bpmTop, at);
+  // The measure's palette, read once a step by whichever needs it first: the lead's bar of the tune, which is sung on
+  // this chord (world melody §1.13), or the notes' pitches below.
+  let palette: string[] | undefined;
+  const paletteOnce = () => (palette ??= paletteForMeasure(at.measure));
+  const lead = leadIn(world, at.measure);
+  const events = entriesForStep(robotOf, worldKey, bpmTop, at, lead && lead.bar !== null ? { lead, palette: paletteOnce() } : undefined);
   if (events.length === 0) return [];
-  const notes = paletteForMeasure(at.measure);
+  const notes = paletteOnce();
   const position = at.sixteenth;
   const humanizeOffset = humanizeOffsetFor(position, roster);
   const out: NoteParams[] = [];

@@ -9470,3 +9470,228 @@ describe('the world tune: the measure lead, and the engine copy of the dial (roa
     });
   });
 });
+
+describe('the world tune: stepNotes plays it (roadmap 95 Task 21)', () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  /** Every robot's own melody: two notes, far from any tune. */
+  const HOME = [
+    { id: 'h1', startStep: 1, length: '8n', noteIndex: 0, octave: 4 },
+    { id: 'h9', startStep: 9, length: '8n', noteIndex: 2, octave: 4 },
+  ];
+  /** The tick's time in every read. */
+  const TIME = 10;
+  type Played = { step: number; robotId: string; note: string; duration: unknown; time?: number; accentMultiplier?: number; position?: number };
+
+  /** The tune world with the real chords, every robot registered on HOME, and the oracles the cases read. */
+  async function setUpPlaying(robots: TuneRobot[] = tuneWorld.roster()) {
+    const ctx = await setUpTuneWorld(robots);
+    const harmony = await import('./harmonySystem');
+    const realHarmony = await vi.importActual<typeof import('./harmonySystem')>('./harmonySystem');
+    vi.mocked(harmony.paletteForMeasure).mockImplementation(realHarmony.paletteForMeasure);
+    const tune = await import('./worldTune');
+    const journey = await import('./melodyJourney');
+    const { getBand } = await import('../data/bands/loadingContext');
+    const Tone = await import('tone');
+    for (const r of robots) ctx.AudioEngine.registerRobotMelody(r.id, HOME as never);
+    const sixteenthSeconds = Tone.Time('16n').toSeconds();
+    let humanizeMs = 0;
+    const setHumanize = (ms: number) => {
+      humanizeMs = ms;
+      ctx.AudioEngine.setHumanize(ms);
+    };
+    // The audio store pushes its seeded Humanize when the engine starts: the cases begin machine-exact.
+    setHumanize(0);
+    /** Every note of `measure`, in the order the engine hands them back, each with its step. */
+    const all = (measure: number): Played[] => {
+      const out: Played[] = [];
+      for (let step = 1; step <= 16; step++) for (const n of ctx.stepNotes(atStep(step, measure), TIME)) out.push({ step, ...n });
+      return out;
+    };
+    const played = (robotId: string, measure: number) => all(measure).filter((n) => n.robotId === robotId);
+    /** What the engine makes of plain events for `robot` in `measure`: the pitch through the measure chord, the
+     *  length written or counted in sixteenths at the live tempo, no accent, the tick time with its Humanize roll. */
+    const resolved = (robot: TuneRobot, measure: number, events: Array<Record<string, any>>): Played[] => {
+      const palette = realHarmony.paletteForMeasure(measure);
+      return events.map((e) => {
+        const position = measure * 16 + e.startStep - 1;
+        const roll = humanizeMs > 0 ? (ctx.performanceRoll(robot.compositionSeed, 'humanize', position) * 2 - 1) * (humanizeMs / 1000) : 0;
+        return {
+          step: e.startStep,
+          robotId: robot.id,
+          note: `${palette[e.noteIndex]}${e.octave}`,
+          duration: e.sixteenths !== undefined ? e.sixteenths * sixteenthSeconds : e.length,
+          time: TIME + MIN_LEAD + roll,
+          accentMultiplier: undefined,
+          position,
+        };
+      });
+    };
+    const own = (robot: TuneRobot, measure: number) => resolved(robot, measure, HOME);
+    /** Bar `bar` of the world tune as `robot` sings it on the chord of `measure`. */
+    const sung = (robot: TuneRobot, measure: number, bar: number) =>
+      resolved(
+        robot,
+        measure,
+        tune.singersTune(tune.worldTune(tuneWorld.KEY), realHarmony.paletteForMeasure(measure), {
+          floor: journey.robotJourney(robot as never, tuneWorld.KEY, getBand('bpm').max).floor,
+          octaveRange: robot.octaveRange as [number, number],
+        })[bar],
+      );
+    const robotOf = (id: string) => robots.find((r) => r.id === id)!;
+    return { ...ctx, harmony, all, played, own, sung, robotOf, setHumanize, robots };
+  }
+
+  it('on a tune bar the lead notes are the tune for that bar on the measure chord; on the cycle other two bars they are its own', async () => {
+    const { AudioEngine, presentation, spanStart, orderAt, played, own, sung, robotOf } = await setUpPlaying();
+    AudioEngine.setTuneAmount(100);
+    const start = spanStart();
+    const lead = robotOf(orderAt(start)[0]);
+    const seen: Array<number | null> = [];
+    for (let m = start; m < start + 8; m++) {
+      const { bar } = presentation.tunePlaceAt(tuneWorld.KEY, 100, m)!;
+      seen.push(bar);
+      expect(played(lead.id, m)).toEqual(bar === null ? own(lead, m) : sung(lead, m, bar));
+    }
+    expect(seen).toEqual([0, 1, null, null, 0, 1, null, null]);
+    // The tune is not the home melody, and both of its bars have notes: the eight measures were told apart.
+    expect(sung(lead, start, 0).length).toBeGreaterThan(0);
+    expect(sung(lead, start + 1, 1).length).toBeGreaterThan(0);
+    expect(sung(lead, start, 0)).not.toEqual(own(lead, start));
+    // The two statements fall on two chords, and the tune is on other notes there.
+    expect(sung(lead, start, 0).map((n) => n.note)).not.toEqual(sung(lead, start + 4, 0).map((n) => n.note));
+  });
+
+  it('sounds a tune note for its length in sixteenths at the live tempo, in the lead middle octave', async () => {
+    const { AudioEngine, spanStart, orderAt, played, robotOf } = await setUpPlaying();
+    const Tone = await import('tone');
+    const tune = await import('./worldTune');
+    AudioEngine.setTuneAmount(100);
+    const start = spanStart();
+    const lead = robotOf(orderAt(start)[0]);
+    const written = tune.worldTune(tuneWorld.KEY).notes.filter((note) => note.start < 16);
+    const notes = played(lead.id, start);
+    expect(notes.map((n) => n.step)).toEqual(written.map((note) => note.start + 1));
+    expect(notes.map((n) => n.duration)).toEqual(written.map((note) => note.sixteenths * Tone.Time('16n').toSeconds()));
+    // The range is 3 to 5 and this chord holds or bends each note inside the octave.
+    expect(notes.every((n) => /[345]$/.test(n.note))).toBe(true);
+  });
+
+  it('gives a tune note no accent, where the lead own notes carry one', async () => {
+    const accented = tuneWorld.roster().map((r) => ({ ...r, rhythmicMotifLength: { active: true, value: 4 } }));
+    const { AudioEngine, spanStart, orderAt, played } = await setUpPlaying(accented);
+    AudioEngine.setTuneAmount(100);
+    const start = spanStart();
+    const [leadId] = orderAt(start);
+    const onTune = played(leadId, start);
+    const onOwn = played(leadId, start + 2);
+    expect(onTune.length).toBeGreaterThan(0);
+    expect(onTune.every((n) => n.accentMultiplier === undefined)).toBe(true);
+    expect(onOwn.length).toBeGreaterThan(0);
+    expect(onOwn.every((n) => (n.accentMultiplier ?? 1) > 1)).toBe(true);
+  });
+
+  it('lands a tune note on the tick time plus MIN_LEAD and the lead Humanize roll', async () => {
+    const seeded = tuneWorld.roster().map((r, i) => ({ ...r, compositionSeed: 0.1 + i / 10 }));
+    const { AudioEngine, spanStart, orderAt, played, sung, robotOf, setHumanize } = await setUpPlaying(seeded);
+    AudioEngine.setTuneAmount(100);
+    const start = spanStart();
+    const lead = robotOf(orderAt(start)[0]);
+    expect(played(lead.id, start).every((n) => n.time === TIME + MIN_LEAD)).toBe(true);
+    setHumanize(20);
+    const notes = played(lead.id, start);
+    expect(notes).toEqual(sung(lead, start, 0));
+    expect(notes.some((n) => Math.abs((n.time ?? 0) - (TIME + MIN_LEAD)) > 0.0005)).toBe(true);
+    expect(notes.every((n) => Math.abs((n.time ?? 0) - (TIME + MIN_LEAD)) <= 0.02)).toBe(true);
+  });
+
+  it('a slow lead sings the notes its attack reaches', async () => {
+    const slow = tuneWorld.roster().map((r) => ({ ...r, audioAttributes: { ...r.audioAttributes, adsr: { ...TEST_ADSR, attack: 1.2 } } }));
+    const { AudioEngine, spanStart, orderAt, played, sung, robotOf } = await setUpPlaying(slow);
+    const tune = await import('./worldTune');
+    AudioEngine.setTuneAmount(100);
+    const start = spanStart();
+    const lead = robotOf(orderAt(start)[0]);
+    const both = [...played(lead.id, start), ...played(lead.id, start + 1)];
+    expect(both).toEqual([...sung(lead, start, 0), ...sung(lead, start + 1, 1)]);
+    expect(both.length).toBeGreaterThan(0);
+    expect(both.length).toBeLessThan(tune.worldTune(tuneWorld.KEY).notes.length);
+  });
+
+  it('every other robot plays, step for step, what it plays with the dial at 0, and at most one robot is on the tune', async () => {
+    const { AudioEngine, presentation, spanStart, orderAt, all, own, robotOf, robots } = await setUpPlaying();
+    AudioEngine.setTuneAmount(100);
+    const start = spanStart();
+    const { span } = presentation.tunePlaceAt(tuneWorld.KEY, 100, start)!;
+    const [leadId] = orderAt(start);
+    const measures = Array.from({ length: span.end - span.start }, (_, i) => span.start + i);
+    const at100 = measures.map((m) => all(m));
+    AudioEngine.setTuneAmount(0);
+    const at0 = measures.map((m) => all(m));
+
+    measures.forEach((m, i) => {
+      // At 0 every robot plays its own melody: what the engine played before it had a tune.
+      for (const r of robots) expect(at0[i].filter((n) => n.robotId === r.id)).toEqual(own(r, m));
+      // At 100 nobody but the lead has moved, and the order the notes come in is the same around it.
+      expect(at100[i].filter((n) => n.robotId !== leadId)).toEqual(at0[i].filter((n) => n.robotId !== leadId));
+      const moved = robots.filter((r) => JSON.stringify(at100[i].filter((n) => n.robotId === r.id)) !== JSON.stringify(at0[i].filter((n) => n.robotId === r.id)));
+      const { bar } = presentation.tunePlaceAt(tuneWorld.KEY, 100, m)!;
+      expect(moved.map((r) => r.id)).toEqual(bar === null ? [] : [leadId]);
+    });
+    expect(robotOf(leadId)).toBeDefined();
+    expect(measures.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('gives the same notes to an earlier read of a step and to a later one, whatever changes between them', async () => {
+    const { AudioEngine, spanStart, orderAt, all, put } = await setUpPlaying();
+    AudioEngine.setTuneAmount(100);
+    const start = spanStart();
+    const [leadId] = orderAt(start);
+    // The early announcement reads the measure first; the lead is muted before the trigger reads it.
+    const announced = all(start + 1);
+    put({ audioMode: 'mute' }, leadId);
+    expect(all(start + 1)).toEqual(announced);
+    expect(announced.some((n) => n.robotId === leadId)).toBe(true);
+  });
+
+  it('reads the palette once a step', async () => {
+    const { AudioEngine, harmony, spanStart, stepNotes } = await setUpPlaying();
+    AudioEngine.setTuneAmount(100);
+    const start = spanStart();
+    const reads = (step: number, measure: number) => {
+      vi.mocked(harmony.paletteForMeasure).mockClear();
+      const notes = stepNotes(atStep(step, measure), TIME);
+      return { calls: vi.mocked(harmony.paletteForMeasure).mock.calls.length, notes: notes.length };
+    };
+    // A tune bar: a step with notes, and one with none (no home note and no tune note starts on it). The chord is what
+    // the lead tune entries are kept by, so it is read on every step of a tune bar.
+    const tune = await import('./worldTune');
+    const starts = new Set(tune.worldTune(tuneWorld.KEY).notes.filter((note) => note.start < 16).map((note) => note.start + 1));
+    const empty = Array.from({ length: 16 }, (_, i) => i + 1).find((step) => !starts.has(step) && step !== 1 && step !== 9)!;
+    expect(empty).toBeDefined();
+    expect(reads(1, start).calls).toBe(1);
+    expect(reads(1, start).notes).toBeGreaterThan(0);
+    expect(reads(empty, start)).toEqual({ calls: 1, notes: 0 });
+    // The lead own bars: a step with notes reads it once; one with none does not read it, as before.
+    expect(reads(1, start + 2).calls).toBe(1);
+    expect(reads(2, start + 2)).toEqual({ calls: 0, notes: 0 });
+    // With the dial at 0 a tune bar is any bar.
+    AudioEngine.setTuneAmount(0);
+    expect(reads(1, start).calls).toBe(1);
+    expect(reads(2, start)).toEqual({ calls: 0, notes: 0 });
+  });
+
+  it('the trigger schedules the tune notes: processMelodyStep hands scheduleNote what stepNotes reads', async () => {
+    const { AudioEngine, spanStart, orderAt, sung, robotOf } = await setUpPlaying();
+    AudioEngine.setTuneAmount(100);
+    const start = spanStart();
+    const lead = robotOf(orderAt(start)[0]);
+    const scheduled = vi.spyOn(AudioEngine, 'scheduleNote').mockImplementation(() => {});
+    for (let step = 1; step <= 16; step++) AudioEngine.processMelodyStep(atStep(step, start), TIME);
+    const got = scheduled.mock.calls.map((c) => c[0]).filter((n) => n.robotId === lead.id);
+    expect(got.map((n) => [n.note, n.duration, n.time])).toEqual(sung(lead, start, 0).map((n) => [n.note, n.duration, n.time]));
+    scheduled.mockRestore();
+  });
+});
