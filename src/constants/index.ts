@@ -313,6 +313,9 @@ export const TUNE_NOTE_MAX_SIXTEENTHS = 16;
  *  drawn evenly from MIN to MAX for each world. */
 export const TUNE_PITCH_REPEAT_MIN = 0.2;
 export const TUNE_PITCH_REPEAT_MAX = 1;
+/** A trip of the fleet's journey this many measures long or shorter starts no span of the tune's presentation: it
+ *  joins the span before (§1.9, A14; a first cut, Crawford's to move at Gate A). */
+export const TUNE_SHORT_TRIP_MEASURES = 4;
 
 /**
  * Whether background-depth buildings host work sites (jobHosts.ts's isWorkSiteEligible). True
