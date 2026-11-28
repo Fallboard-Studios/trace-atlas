@@ -133,6 +133,19 @@ export function tunePlaceAt(worldKey: string, amount: number, at: number, always
   return { span, carried, cycleStart, bar, clear };
 }
 
+/**
+ * The measure's place under the dev-only `?tune=solo` (2026-11-28, for finding the tune by ear): every measure is a
+ * bar of the tune, two by two from measure 0, so the lead sings it back to back and never its own; every bar is in
+ * the clear, so the others sit at the clear level throughout. Every span carries, so `carried` is the span's index and
+ * the order turns as under `always`. The dial is not read. A negative or non-finite `measure` reads as measure 0. Pure.
+ */
+export function tunePlaceSolo(worldKey: string, at: number): TunePlace {
+  const measure = Number.isFinite(at) && at > 0 ? at : 0;
+  const span = tuneSpanAt(worldKey, measure);
+  const bar = measure % TUNE_BARS;
+  return { span, carried: span.index, cycleStart: measure - bar, bar, clear: true };
+}
+
 // ========================================
 // THE ORDER OF SINGERS (§1.12)
 // ========================================

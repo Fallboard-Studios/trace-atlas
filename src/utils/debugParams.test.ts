@@ -109,27 +109,33 @@ describe('parseLeadParam (the listening switch: one robot first in the order)', 
 
 describe('readTuneSwitch (the two parameters, on the dev server only)', () => {
   it('reads both from a query string when the dev flag is on', () => {
-    expect(readTuneSwitch('?tune=always&lead=3', true)).toEqual({ always: true, lead: 3, mark: false });
-    expect(readTuneSwitch('?lead=12', true)).toEqual({ always: false, lead: 12, mark: false });
-    expect(readTuneSwitch('?tune=ALWAYS', true)).toEqual({ always: true, lead: null, mark: false });
-    expect(readTuneSwitch('?debug&tune=always&notes=off&lead=1', true)).toEqual({ always: true, lead: 1, mark: false });
-    expect(readTuneSwitch('', true)).toEqual({ always: false, lead: null, mark: false });
-    expect(readTuneSwitch('?tune&lead', true)).toEqual({ always: false, lead: null, mark: false });
-    expect(readTuneSwitch('?tune=1&lead=13', true)).toEqual({ always: false, lead: null, mark: false });
+    expect(readTuneSwitch('?tune=always&lead=3', true)).toEqual({ always: true, solo: false, lead: 3, mark: false });
+    expect(readTuneSwitch('?lead=12', true)).toEqual({ always: false, solo: false, lead: 12, mark: false });
+    expect(readTuneSwitch('?tune=ALWAYS', true)).toEqual({ always: true, solo: false, lead: null, mark: false });
+    expect(readTuneSwitch('?debug&tune=always&notes=off&lead=1', true)).toEqual({ always: true, solo: false, lead: 1, mark: false });
+    expect(readTuneSwitch('', true)).toEqual({ always: false, solo: false, lead: null, mark: false });
+    expect(readTuneSwitch('?tune&lead', true)).toEqual({ always: false, solo: false, lead: null, mark: false });
+    expect(readTuneSwitch('?tune=1&lead=13', true)).toEqual({ always: false, solo: false, lead: null, mark: false });
+  });
+
+  it('reads ?tune=solo (any case) as the tune on every bar, and as nothing else', () => {
+    expect(readTuneSwitch('?tune=solo', true)).toEqual({ always: false, solo: true, lead: null, mark: false });
+    expect(readTuneSwitch('?tune=SOLO&lead=2&showlead', true)).toEqual({ always: false, solo: true, lead: 2, mark: true });
+    for (const off of ['?tune=always', '?tune=solos', '?tune', '?solo', '']) expect(readTuneSwitch(off, true).solo, off).toBe(false);
   });
 
   it('reads ?showlead as the mark on the singer: present means on, as ?debug reads', () => {
     expect(readTuneSwitch('?showlead', true).mark).toBe(true);
     expect(readTuneSwitch('?seed=Kryndara&showlead=1', true).mark).toBe(true);
-    expect(readTuneSwitch('?showlead&tune=always&lead=2', true)).toEqual({ always: true, lead: 2, mark: true });
+    expect(readTuneSwitch('?showlead&tune=always&lead=2', true)).toEqual({ always: true, solo: false, lead: 2, mark: true });
     for (const off of ['', '?showlead=0', '?showlead=off', '?showlead=false', '?debug']) {
       expect(readTuneSwitch(off, true).mark, off).toBe(false);
     }
   });
 
-  it('reads all three as off with the dev flag off, whatever the query says', () => {
-    for (const query of ['?tune=always&lead=3', '?tune=always', '?lead=1', '?tune=ALWAYS&lead=12', '', '?tune=1&lead=0', '?showlead']) {
-      expect(readTuneSwitch(query, false), query).toEqual({ always: false, lead: null, mark: false });
+  it('reads them all as off with the dev flag off, whatever the query says', () => {
+    for (const query of ['?tune=always&lead=3', '?tune=always', '?lead=1', '?tune=ALWAYS&lead=12', '', '?tune=1&lead=0', '?showlead', '?tune=solo']) {
+      expect(readTuneSwitch(query, false), query).toEqual({ always: false, solo: false, lead: null, mark: false });
     }
   });
 });
@@ -197,6 +203,11 @@ describe('boot-time URL params', () => {
     const marked = await loadFreshWithQuery('?showlead');
     expect(marked.isSingerMarked()).toBe(true);
     expect(marked.isTuneAlways()).toBe(false);
+    expect(marked.isTuneSolo()).toBe(false);
+
+    const solo = await loadFreshWithQuery('?tune=solo');
+    expect(solo.isTuneSolo()).toBe(true);
+    expect(solo.isTuneAlways()).toBe(false);
   });
 
   it('reads neither ?tune=always nor ?lead=<n> outside a dev build: with DEV_TUNING off both are off, and ?debug still reads', async () => {
@@ -204,6 +215,7 @@ describe('boot-time URL params', () => {
     try {
       const built = await loadFreshWithQuery('?tune=always&lead=7&debug&showlead');
       expect(built.isTuneAlways()).toBe(false);
+      expect((await loadFreshWithQuery('?tune=solo')).isTuneSolo()).toBe(false);
       expect(built.getLeadOverride()).toBeNull();
       expect(built.isSingerMarked()).toBe(false);
       expect(built.isDebugEnabled()).toBe(true);

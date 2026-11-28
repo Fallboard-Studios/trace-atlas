@@ -10131,9 +10131,10 @@ describe('the world tune: the listening switch in the engine (roadmap 95 Task 33
   });
 
   /** The tune world with the listening switch read as the URL would set it on the dev server. */
-  async function setUpSwitch(read: { always?: boolean; lead?: number | null }, robots: TuneRobot[] = tuneWorld.roster()) {
+  async function setUpSwitch(read: { always?: boolean; solo?: boolean; lead?: number | null }, robots: TuneRobot[] = tuneWorld.roster()) {
     const debug = await import('../utils/debugParams');
     vi.spyOn(debug, 'isTuneAlways').mockReturnValue(read.always ?? false);
+    vi.spyOn(debug, 'isTuneSolo').mockReturnValue(read.solo ?? false);
     vi.spyOn(debug, 'getLeadOverride').mockReturnValue(read.lead ?? null);
     return setUpTuneWorld(robots);
   }
@@ -10158,6 +10159,19 @@ describe('the world tune: the listening switch in the engine (roadmap 95 Task 33
     expect(tuneLeadAt(0)?.clear).toBe(false);
     // The order has turned once: span 0 carried.
     expect(tuneLeadAt(start)?.robotId).toBe(presentation.tuneOrder(tuneWorld.KEY, tuneWorld.roster() as any, 1)[0]);
+  });
+
+  it('under ?tune=solo every measure has a lead singing a bar of the tune in the clear, with the dial at 0', async () => {
+    const { AudioEngine, tuneLeadAt, presentation } = await setUpSwitch({ solo: true });
+    AudioEngine.setTuneAmount(0);
+    for (let m = 0; m < 100; m++) {
+      const lead = tuneLeadAt(m);
+      expect(lead, `measure ${m}`).not.toBeNull();
+      expect(lead!.bar, `measure ${m}`).toBe(m % 2);
+      expect(lead!.clear, `measure ${m}`).toBe(true);
+    }
+    // The order is the one the span would turn to: span 0 has turned none.
+    expect(tuneLeadAt(0)?.robotId).toBe(presentation.tuneOrder(tuneWorld.KEY, tuneWorld.roster() as any, 0)[0]);
   });
 
   it('without the switch the dial at 0 has no lead', async () => {
