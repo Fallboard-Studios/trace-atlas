@@ -43,7 +43,7 @@ import {
   type BusFilter,
   type BusFilterContext,
 } from './audioEngine/busFilter';
-import { HIGHLIGHT_DIP_GAIN, robotBusGain } from './audioEngine/headroom';
+import { HIGHLIGHT_DIP_GAIN, TUNE_CLEAR_GAIN, TUNE_DIP_GAIN, robotBusGain } from './audioEngine/headroom';
 import { getToneCtor, toneHasWebAudio, makeStubPanner, makeStubGain, makeStubFilter, type MinimalToneNode, type ModulationTarget } from './audioEngine/toneHelpers';
 import { createCompositeVoice, type CompositeVoice } from './audioEngine/compositeVoice';
 import { disposeVoiceNodes, rampOrSet, rampOver, type RampableParam, type VoiceEntry } from './audioEngine/voiceEntry';
@@ -201,6 +201,9 @@ let tuneAmount = 0;
 // drops it. Nothing here is a running count: a measure read out of turn is answered from the measure, the roster and
 // who can sing now.
 let tuneLeads: { worldKey: string; amount: number; byMeasure: Map<number, TuneLead | null>; byCycle: Map<number, string> } | null = null;
+// The tune's dip as the melody tick last took it (§1.14): the measure it was taken for, the lead the others sit
+// under, and the gain they sit at (the dip, or the clear level). No lead, no dip. busGainTarget reads it.
+let tuneDip: { measure: number; leadId: string | null; gain: number } | null = null;
 // Global FX chain (compressor, reverb/delay/limiter/EQ/filters, master
 // gain) lives in src/engine/audioEngine/globalFx.ts as its own module state.
 
@@ -251,11 +254,27 @@ function continueStationFade(robotId: string, busGain: Tone.Gain): void {
 }
 
 /** A robot's bus gain target: its Volume through `robotBusGain`, dipped by `HIGHLIGHT_DIP_GAIN` while a Highlight is
- *  live and this robot is not one (docs/specs/MONITOR_MODE_TRUSTWORTHY.md §1.2), and 0 once its station fade has run
- *  its course (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5). Every bus-gain write goes through it. */
+ *  live and this robot is not one (docs/specs/MONITOR_MODE_TRUSTWORTHY.md §1.2), by the world tune's level while the
+ *  measure has a lead and this robot is not it (docs/specs/WORLD_MELODY.md §1.14), and 0 once its station fade has run
+ *  its course (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5). A robot under both dips takes the deeper of the two,
+ *  never their product (A20). Every bus-gain write goes through it. */
 function busGainTarget(robotId: string, masterVolume: number): number {
-  const dipped = highlightedLive.size > 0 && !highlightedLive.has(robotId);
-  return robotBusGain(masterVolume) * (dipped ? HIGHLIGHT_DIP_GAIN : 1) * stationFadeFactor(robotId);
+  const underHighlight = highlightedLive.size > 0 && !highlightedLive.has(robotId) ? HIGHLIGHT_DIP_GAIN : 1;
+  const underTune = tuneDip !== null && tuneDip.leadId !== null && tuneDip.leadId !== robotId ? tuneDip.gain : 1;
+  return robotBusGain(masterVolume) * Math.min(underHighlight, underTune) * stationFadeFactor(robotId);
+}
+
+/**
+ * The world tune's dip for the tick's measure (docs/specs/WORLD_MELODY.md §1.14), taken once a measure by the melody
+ * tick, on the first of the measure's steps that fires: the measure's lead (tuneLeadAt) and the level the others sit
+ * at, the clear level on the tune's bars of a statement in the clear (A21) and the dip on every other bar that has a
+ * lead, the lead's own included. With no lead, none. busGainTarget reads what is taken here, so a voice built later
+ * and every Volume or Highlight write land on it. `world` is the step's own read of the store, shared with its notes.
+ */
+function takeTuneDip(measure: number, world: () => ActiveWorld): void {
+  if (tuneDip !== null && tuneDip.measure === measure) return;
+  const lead = leadIn(world, measure);
+  tuneDip = { measure, leadId: lead?.robotId ?? null, gain: lead?.clear ? TUNE_CLEAR_GAIN : TUNE_DIP_GAIN };
 }
 
 /**
@@ -862,7 +881,13 @@ function keepNewest<V>(kept: Map<number, V>, key: number, value: V, limit: numbe
 }
 
 /** The active world as a step reads it: its robots, and its key (its coordinates; the locale's id for one with none). */
-function activeWorld(): { roster: readonly Robot[]; worldKey: string } {
+export interface ActiveWorld {
+  roster: readonly Robot[];
+  worldKey: string;
+}
+
+/** One read of the store for the active world. */
+function activeWorld(): ActiveWorld {
   const localeId = getActiveLocaleId();
   const locale = useLocaleStore.getState().locales?.[localeId];
   return { roster: locale?.robots ?? [], worldKey: locale?.coordinates ? worldKeyOf(locale.coordinates) : localeId };
@@ -887,11 +912,12 @@ function stillLeads(robot: Robot | undefined): boolean {
   return robot !== undefined && !robot.clickTrackActive && mayRobotTrigger(robot.id);
 }
 
-/** tuneLeadAt for a world already read (stepNotes reads it once a step). */
-function leadIn(world: { roster: readonly Robot[]; worldKey: string }, measure: number): TuneLead | null {
-  // Off: no place is asked for and nothing is kept.
+/** tuneLeadAt on a world the caller reads (`world`), so a step that has read the store hands its read on, and with the
+ *  dial off the store is not read at all. */
+function leadIn(world: () => ActiveWorld, measure: number): TuneLead | null {
+  // Off: no place is asked for, nothing is read and nothing is kept.
   if (tuneAmount === TUNE_AMOUNT_MIN) return null;
-  const { roster, worldKey } = world;
+  const { roster, worldKey } = world();
   if (tuneLeads === null || tuneLeads.worldKey !== worldKey || tuneLeads.amount !== tuneAmount) {
     tuneLeads = { worldKey, amount: tuneAmount, byMeasure: new Map(), byCycle: new Map() };
   }
@@ -933,7 +959,7 @@ function leadIn(world: { roster: readonly Robot[]; worldKey: string }, measure: 
  * starts again, and killAll drops it.
  */
 export function tuneLeadAt(measure: number): TuneLead | null {
-  return leadIn(activeWorld(), measure);
+  return leadIn(activeWorld, measure);
 }
 
 /**
@@ -961,10 +987,11 @@ export function tuneLeadAt(measure: number): TuneLead | null {
  *
  * A bad note index is skipped with a dev warning; an event that throws while it is read is skipped alone.
  */
-export function stepNotes(at: MusicPosition, time: number): NoteParams[] {
+export function stepNotes(at: MusicPosition, time: number, readWorld: () => ActiveWorld = activeWorld): NoteParams[] {
   if (!hasRegisteredMelodies()) return [];
-  // One store read per step (melody journey §1.7): the robots' settings, the world key and the Humanize seeds.
-  const world = activeWorld();
+  // One store read per step (melody journey §1.7): the robots' settings, the world key and the Humanize seeds. The
+  // trigger hands in its own read (`readWorld`), which the measure's dip shares.
+  const world = readWorld();
   const { roster, worldKey } = world;
   const robotOf = (robotId: string) => roster.find((r) => r.id === robotId);
   const bpmTop = getBand('bpm').max;
@@ -972,7 +999,7 @@ export function stepNotes(at: MusicPosition, time: number): NoteParams[] {
   // this chord (world melody §1.13), or the notes' pitches below.
   let palette: string[] | undefined;
   const paletteOnce = () => (palette ??= paletteForMeasure(at.measure));
-  const lead = leadIn(world, at.measure);
+  const lead = leadIn(() => world, at.measure);
   const events = entriesForStep(robotOf, worldKey, bpmTop, at, lead && lead.bar !== null ? { lead, palette: paletteOnce() } : undefined);
   if (events.length === 0) return [];
   const notes = paletteOnce();
@@ -1715,8 +1742,13 @@ export const AudioEngine = {
    * @param time - absolute AudioContext time passed through from transport
    */
   processMelodyStep(at: MusicPosition, time: number): void {
+    // One read of the store for the step, by whichever asks first: the measure's dip, or the notes.
+    let world: ActiveWorld | undefined;
+    const worldOnce = () => (world ??= activeWorld());
+    // The world tune's dip (world melody §1.14): taken once a measure, before the measure's first notes.
+    takeTuneDip(at.measure, worldOnce);
     // Resolve, then schedule each (note cloud plan Task 32): stepNotes is the one place a step becomes notes.
-    for (const params of stepNotes(at, time)) {
+    for (const params of stepNotes(at, time, worldOnce)) {
       // Each note is isolated: an exception from one robot's scheduleNote must not drop the rest of the step.
       try {
         AudioEngine.scheduleNote(params);

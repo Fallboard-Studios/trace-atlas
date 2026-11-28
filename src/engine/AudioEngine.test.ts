@@ -9695,3 +9695,208 @@ describe('the world tune: stepNotes plays it (roadmap 95 Task 21)', () => {
     scheduled.mockRestore();
   });
 });
+
+describe('the world tune: the dip is one bus-gain target (roadmap 95 Task 22)', () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  const TIME = 10;
+  type BusGain = { gain: { value: number; rampTo?: ReturnType<typeof vi.fn> } };
+
+  /** The tune world, with a way to build a voice now and read the gain its bus was built at. */
+  async function setUpDip(robots: TuneRobot[] = tuneWorld.roster()) {
+    const ctx = await setUpTuneWorld(robots);
+    const Tone = await import('tone');
+    const headroom = await import('./audioEngine/headroom');
+    const gain = Tone.Gain as unknown as { mock: { calls: unknown[][]; results: { value: BusGain }[] } };
+    /** Reserves a voice for `robotId` at `volume` and hands back the gain its bus was built at, and the bus. */
+    const reserve = (robotId: string, volume = 0.8) => {
+      ctx.AudioEngine.reserveVoice(robotId, tuneWorld.LAYER, TEST_ADSR, undefined, undefined, undefined, volume);
+      return { builtAt: gain.mock.calls[gain.mock.calls.length - BUS_GAIN_FROM_END][0] as number, bus: gain.mock.results[gain.mock.results.length - BUS_GAIN_FROM_END].value };
+    };
+    /** The melody tick's first step of `measure`. */
+    const firstStep = (measure: number) => ctx.AudioEngine.processMelodyStep(atStep(1, measure), TIME);
+    return { ...ctx, ...headroom, reserve, firstStep };
+  }
+
+  it('names the two levels in decibels, the clear one the deeper', async () => {
+    const { TUNE_DIP_DB, TUNE_DIP_GAIN, TUNE_CLEAR_DB, TUNE_CLEAR_GAIN } = await import('./audioEngine/headroom');
+    expect(TUNE_DIP_GAIN).toBeCloseTo(10 ** (TUNE_DIP_DB / 20), 12);
+    expect(TUNE_CLEAR_GAIN).toBeCloseTo(10 ** (TUNE_CLEAR_DB / 20), 12);
+    expect(TUNE_CLEAR_GAIN).toBeLessThan(TUNE_DIP_GAIN);
+    expect(TUNE_DIP_GAIN).toBeLessThan(1);
+    expect(TUNE_CLEAR_GAIN).toBeGreaterThan(0);
+  });
+
+  it('while a measure has a lead, a voice built for any other robot starts at its Volume times the dip; the lead at its Volume alone', async () => {
+    const { AudioEngine, spanStart, orderAt, reserve, firstStep, presentation, TUNE_DIP_GAIN } = await setUpDip();
+    AudioEngine.setTuneAmount(100);
+    // The second carrying span follows a carrying one, so nothing in it is in the clear.
+    const first = spanStart();
+    const start = presentation.tunePlaceAt(tuneWorld.KEY, 100, first)!.span.end;
+    const order = orderAt(start);
+    firstStep(start);
+    expect(reserve(order[1], 0.8).builtAt).toBeCloseTo(robotBusGain(0.8) * TUNE_DIP_GAIN, 12);
+    expect(reserve('a-robot-the-store-does-not-hold', 0.55).builtAt).toBeCloseTo(robotBusGain(0.55) * TUNE_DIP_GAIN, 12);
+    expect(reserve(order[0], 0.8).builtAt).toBe(robotBusGain(0.8));
+  });
+
+  it('holds the level on the lead own bars as on the tune bars, and lets go where the next span has no tune', async () => {
+    const { AudioEngine, firstMeasure, presentation, reserve, firstStep, TUNE_DIP_GAIN } = await setUpDip();
+    AudioEngine.setTuneAmount(50);
+    // A carrying span that follows a carrying one (so no bar of it is in the clear) and is followed by one without.
+    const start = firstMeasure((m) => {
+      const place = presentation.tunePlaceAt(tuneWorld.KEY, 50, m);
+      return place !== null && place.span.start === m && !place.clear && place.span.end - m >= 8 && presentation.tunePlaceAt(tuneWorld.KEY, 50, place.span.end) === null;
+    });
+    const { span } = presentation.tunePlaceAt(tuneWorld.KEY, 50, start)!;
+    for (let m = span.start; m < span.end; m++) {
+      firstStep(m);
+      expect(reserve('late', 0.8).builtAt).toBeCloseTo(robotBusGain(0.8) * TUNE_DIP_GAIN, 12);
+    }
+    firstStep(span.end);
+    expect(reserve('late', 0.8).builtAt).toBe(robotBusGain(0.8));
+  });
+
+  it('sits the others at the clear level for a clear statement two tune bars, then at the dip', async () => {
+    const { AudioEngine, spanStart, orderAt, reserve, firstStep, TUNE_DIP_GAIN, TUNE_CLEAR_GAIN } = await setUpDip();
+    AudioEngine.setTuneAmount(50);
+    const start = spanStart(50, 2, true);
+    const [leadId] = orderAt(start, 50);
+    const levels: number[] = [];
+    for (let m = start; m < start + 8; m++) {
+      firstStep(m);
+      levels.push(reserve('late', 0.8).builtAt / robotBusGain(0.8));
+      // The lead is never under its own tune.
+      expect(reserve(leadId, 0.6).builtAt).toBe(robotBusGain(0.6));
+    }
+    const want = [TUNE_CLEAR_GAIN, TUNE_CLEAR_GAIN, TUNE_DIP_GAIN, TUNE_DIP_GAIN, TUNE_DIP_GAIN, TUNE_DIP_GAIN, TUNE_DIP_GAIN, TUNE_DIP_GAIN];
+    levels.forEach((level, i) => expect(level).toBeCloseTo(want[i], 12));
+  });
+
+  it('with no lead every target is its Volume alone: at 0, in span 0, in a span without the tune, and with nobody to sing', async () => {
+    const { AudioEngine, spanStart, firstMeasure, presentation, reserve, firstStep, put } = await setUpDip();
+    const carrying = spanStart();
+    firstStep(carrying);
+    expect(reserve('late', 0.8).builtAt).toBe(robotBusGain(0.8));
+
+    AudioEngine.setTuneAmount(100);
+    firstStep(0);
+    expect(reserve('late', 0.8).builtAt).toBe(robotBusGain(0.8));
+
+    AudioEngine.setTuneAmount(50);
+    const without = firstMeasure((m) => presentation.tuneSpanAt(tuneWorld.KEY, m).index > 0 && presentation.tunePlaceAt(tuneWorld.KEY, 50, m) === null);
+    firstStep(without);
+    expect(reserve('late', 0.8).builtAt).toBe(robotBusGain(0.8));
+
+    AudioEngine.setTuneAmount(100);
+    put({ audioMode: 'mute' });
+    firstStep(carrying + 4);
+    expect(reserve('late', 0.8).builtAt).toBe(robotBusGain(0.8));
+  });
+
+  it('a Volume write lands on the dipped target, and on the Volume alone for the lead', async () => {
+    const { AudioEngine, spanStart, orderAt, presentation, reserve, firstStep, TUNE_DIP_GAIN } = await setUpDip();
+    AudioEngine.setTuneAmount(100);
+    const start = presentation.tunePlaceAt(tuneWorld.KEY, 100, spanStart())!.span.end;
+    const order = orderAt(start);
+    const other = reserve(order[1], 0.8).bus;
+    const lead = reserve(order[0], 0.8).bus;
+    firstStep(start);
+    AudioEngine.updateRobotMasterVolume(order[1], 0.4);
+    AudioEngine.updateRobotMasterVolume(order[0], 0.4);
+    expect(other.gain.value).toBeCloseTo(robotBusGain(0.4) * TUNE_DIP_GAIN, 12);
+    expect(lead.gain.value).toBe(robotBusGain(0.4));
+  });
+
+  it('under a Highlight too, a robot sits at the deeper of the two, never their product', async () => {
+    const { AudioEngine, spanStart, orderAt, reserve, firstStep, TUNE_DIP_GAIN, TUNE_CLEAR_GAIN } = await setUpDip();
+    AudioEngine.setTuneAmount(50);
+    const start = spanStart(50, 2, true);
+    const order = orderAt(start, 50);
+    const [leadId, highlightedId, bothId] = order;
+    AudioEngine.setHighlightedRobots([highlightedId]);
+    // The Highlight is 10 dB down, the dip 4 and the clear level 12 (the first case holds them in that order).
+    expect(HIGHLIGHT_DIP_GAIN).toBeLessThan(TUNE_DIP_GAIN);
+    expect(TUNE_CLEAR_GAIN).toBeLessThan(HIGHLIGHT_DIP_GAIN);
+
+    // A clear statement: deeper than the Highlight.
+    firstStep(start);
+    expect(reserve(bothId, 0.8).builtAt).toBeCloseTo(robotBusGain(0.8) * TUNE_CLEAR_GAIN, 12);
+    expect(reserve(highlightedId, 0.8).builtAt).toBeCloseTo(robotBusGain(0.8) * TUNE_CLEAR_GAIN, 12);
+    expect(reserve(leadId, 0.8).builtAt).toBeCloseTo(robotBusGain(0.8) * HIGHLIGHT_DIP_GAIN, 12);
+
+    // The lead own bars: the dip, which the Highlight is deeper than.
+    firstStep(start + 2);
+    expect(reserve(bothId, 0.8).builtAt).toBeCloseTo(robotBusGain(0.8) * HIGHLIGHT_DIP_GAIN, 12);
+    expect(reserve(highlightedId, 0.8).builtAt).toBeCloseTo(robotBusGain(0.8) * TUNE_DIP_GAIN, 12);
+    expect(reserve(leadId, 0.8).builtAt).toBeCloseTo(robotBusGain(0.8) * HIGHLIGHT_DIP_GAIN, 12);
+
+    // The lead highlighted: at its Volume, under neither.
+    AudioEngine.setHighlightedRobots([leadId]);
+    expect(reserve(leadId, 0.8).builtAt).toBe(robotBusGain(0.8));
+    expect(reserve(bothId, 0.8).builtAt).toBeCloseTo(robotBusGain(0.8) * HIGHLIGHT_DIP_GAIN, 12);
+  });
+
+  it('takes the level once a measure: a change mid-measure waits for the next first step', async () => {
+    const { AudioEngine, spanStart, presentation, reserve, firstStep, TUNE_DIP_GAIN } = await setUpDip();
+    AudioEngine.setTuneAmount(100);
+    const start = presentation.tunePlaceAt(tuneWorld.KEY, 100, spanStart())!.span.end;
+    firstStep(start);
+    AudioEngine.setTuneAmount(0);
+    for (let step = 2; step <= 16; step++) AudioEngine.processMelodyStep(atStep(step, start), TIME);
+    expect(reserve('late', 0.8).builtAt).toBeCloseTo(robotBusGain(0.8) * TUNE_DIP_GAIN, 12);
+    firstStep(start + 1);
+    expect(reserve('late', 0.8).builtAt).toBe(robotBusGain(0.8));
+  });
+
+  it('a measure whose first step never fired takes its level on the first step that does', async () => {
+    const { AudioEngine, spanStart, presentation, reserve, TUNE_DIP_GAIN } = await setUpDip();
+    AudioEngine.setTuneAmount(100);
+    const start = presentation.tunePlaceAt(tuneWorld.KEY, 100, spanStart())!.span.end;
+    AudioEngine.processMelodyStep(atStep(3, start), TIME);
+    expect(reserve('late', 0.8).builtAt).toBeCloseTo(robotBusGain(0.8) * TUNE_DIP_GAIN, 12);
+  });
+
+  it('shares the step one read of the store with its notes, and reads nothing for the dip while the dial is at 0', async () => {
+    const { AudioEngine, store, spanStart, presentation } = await setUpDip();
+    const reads = vi.spyOn(store, 'getState');
+    // Nothing registered and the dial at 0: a step reads nothing, as before.
+    AudioEngine.processMelodyStep(atStep(1, 0), TIME);
+    expect(reads).not.toHaveBeenCalled();
+
+    for (const r of tuneWorld.roster()) AudioEngine.registerRobotMelody(r.id, [{ id: 'h', startStep: 2, length: '8n', noteIndex: 0, octave: 4 }] as never);
+    vi.spyOn(AudioEngine, 'scheduleNote').mockImplementation(() => {});
+    const readsOf = (step: number, measure: number) => {
+      reads.mockClear();
+      AudioEngine.processMelodyStep(atStep(step, measure), TIME);
+      return reads.mock.calls.length;
+    };
+    // The dial at 0: one read a step, a measure first step included.
+    expect(readsOf(1, 1)).toBe(1);
+    expect(readsOf(2, 1)).toBe(1);
+    // The dial on, in span 0, where nobody is asked whether it can sing: the dip and the notes share the one read.
+    AudioEngine.setTuneAmount(100);
+    expect(presentation.tunePlaceAt(tuneWorld.KEY, 100, 2)).toBeNull();
+    expect(readsOf(1, 2)).toBe(1);
+    expect(readsOf(2, 2)).toBe(1);
+    // In a carrying span, once the measure lead is chosen, a step is one read again.
+    const start = spanStart();
+    AudioEngine.processMelodyStep(atStep(1, start), TIME);
+    expect(readsOf(2, start)).toBe(1);
+    expect(readsOf(3, start)).toBe(1);
+  });
+
+  it('follows the lead: when another robot takes the tune over, the old lead goes under it and the new one comes out', async () => {
+    const { AudioEngine, spanStart, orderAt, presentation, reserve, firstStep, put, TUNE_DIP_GAIN } = await setUpDip();
+    AudioEngine.setTuneAmount(100);
+    const start = presentation.tunePlaceAt(tuneWorld.KEY, 100, spanStart())!.span.end;
+    const order = orderAt(start);
+    firstStep(start);
+    put({ audioMode: 'mute' }, order[0]);
+    firstStep(start + 1);
+    expect(reserve(order[1], 0.8).builtAt).toBe(robotBusGain(0.8));
+    expect(reserve(order[0], 0.8).builtAt).toBeCloseTo(robotBusGain(0.8) * TUNE_DIP_GAIN, 12);
+  });
+});
