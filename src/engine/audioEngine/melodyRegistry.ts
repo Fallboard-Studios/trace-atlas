@@ -220,10 +220,12 @@ function developedOnStep(
 /**
  * The lead's entries by step for bar `bar` of the world's tune on the chord `palette` (world melody §1.13), or
  * undefined for a bar the tune does not have. The events are singersTune's: the tune of `worldKey` on that chord, in
- * the middle of the robot's octave range (the default octave for a robot with none), less what its attack cannot reach
- * (the floor, as the journey reads it). Each entry is the event alone: no accent, no level, no floor, so stepNotes
- * plays it as written. Kept per bar, chord, floor, octave range and world key, as the developed melodies are
- * (keptByStep), so a step reads a kept map and the tune is worked out again only when one of those changes.
+ * the middle of the robot's octave range (the default octave for a robot with none). A lead sings every note of the
+ * tune whatever its attack (Crawford, 2026-11-28: a slow lead's version was one or two notes, and a lead whose attack
+ * swelled lost the tune mid-statement), so the singer's floor is 1 and the robot's attack is not read. Each entry is
+ * the event alone: no accent, no level, no floor, so stepNotes plays it as written. Kept per bar, chord, octave range
+ * and world key, as the developed melodies are (keptByStep), so a step reads a kept map and the tune is worked out
+ * again only when one of those changes.
  */
 function tuneOnStep(
   robotId: string,
@@ -235,9 +237,9 @@ function tuneOnStep(
 ): EntriesByStep | undefined {
   if (!Number.isInteger(bar) || bar < 0 || bar >= TUNE_BARS) return undefined;
   const octaveRange = journey.octaveRange ?? ([DEFAULT_NOTE_OCTAVE, DEFAULT_NOTE_OCTAVE] as const);
-  const kept = `${bar}:${palette.join(' ')}:${journey.floor}:${octaveRange.join('-')}:${worldKey}`;
+  const kept = `${bar}:${palette.join(' ')}:${octaveRange.join('-')}:${worldKey}`;
   return keptByStep(registered.tune, kept, () =>
-    singersTune(worldTune(worldKey), palette, { floor: journey.floor, octaveRange })[bar].map((event) => ({ robotId, event })),
+    singersTune(worldTune(worldKey), palette, { floor: 1, octaveRange })[bar].map((event) => ({ robotId, event })),
   );
 }
 

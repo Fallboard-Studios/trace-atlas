@@ -9500,8 +9500,6 @@ describe('the world tune: stepNotes plays it (roadmap 95 Task 21)', () => {
     const realHarmony = await vi.importActual<typeof import('./harmonySystem')>('./harmonySystem');
     vi.mocked(harmony.paletteForMeasure).mockImplementation(realHarmony.paletteForMeasure);
     const tune = await import('./worldTune');
-    const journey = await import('./melodyJourney');
-    const { getBand } = await import('../data/bands/loadingContext');
     const Tone = await import('tone');
     for (const r of robots) ctx.AudioEngine.registerRobotMelody(r.id, HOME as never);
     const sixteenthSeconds = Tone.Time('16n').toSeconds();
@@ -9544,7 +9542,8 @@ describe('the world tune: stepNotes plays it (roadmap 95 Task 21)', () => {
         robot,
         measure,
         tune.singersTune(tune.worldTune(tuneWorld.KEY), realHarmony.paletteForMeasure(measure), {
-          floor: journey.robotJourney(robot as never, tuneWorld.KEY, getBand('bpm').max).floor,
+          // A lead sings every note whatever its attack.
+          floor: 1,
           octaveRange: robot.octaveRange as [number, number],
         })[bar],
       );
@@ -9615,17 +9614,20 @@ describe('the world tune: stepNotes plays it (roadmap 95 Task 21)', () => {
     expect(notes.every((n) => Math.abs((n.time ?? 0) - (TIME + MIN_LEAD)) <= 0.02)).toBe(true);
   });
 
-  it('a slow lead sings the notes its attack reaches', async () => {
+  it('a slow lead sings every note of the tune', async () => {
     const slow = tuneWorld.roster().map((r) => ({ ...r, audioAttributes: { ...r.audioAttributes, adsr: { ...TEST_ADSR, attack: 1.2 } } }));
     const { AudioEngine, spanStart, orderAt, played, sung, robotOf } = await setUpPlaying(slow);
     const tune = await import('./worldTune');
+    const journey = await import('./melodyJourney');
+    const { getBand } = await import('../data/bands/loadingContext');
     AudioEngine.setTuneAmount(100);
     const start = spanStart();
     const lead = robotOf(orderAt(start)[0]);
     const both = [...played(lead.id, start), ...played(lead.id, start + 1)];
     expect(both).toEqual([...sung(lead, start, 0), ...sung(lead, start + 1, 1)]);
-    expect(both.length).toBeGreaterThan(0);
-    expect(both.length).toBeLessThan(tune.worldTune(tuneWorld.KEY).notes.length);
+    expect(both).toHaveLength(tune.worldTune(tuneWorld.KEY).notes.length);
+    // Precondition: its attack would once have left notes out.
+    expect(journey.robotJourney(lead as never, tuneWorld.KEY, getBand('bpm').max).floor).toBeGreaterThan(1);
   });
 
   it('every other robot plays, step for step, what it plays with the dial at 0, and at most one robot is on the tune', async () => {

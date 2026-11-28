@@ -77,9 +77,10 @@ function measureEntries(
   return out;
 }
 
-/** The tune's events for `bar` as `singer` sings them on `palette`: the oracle, from the pure functions. */
+/** The tune's events for `bar` as `singer` sings them on `palette`: the oracle, from the pure functions. A lead sings
+ *  every note whatever its attack (Crawford, 2026-11-28), which is a floor of 1. */
 const tuneBar = (singer: Robot, bar: number, palette: readonly string[] = PALETTE, worldKey = WORLD_KEY) =>
-  singersTune(worldTune(worldKey), palette, { floor: robotJourney(singer, worldKey, BPM_TOP).floor, octaveRange: singer.octaveRange })[bar];
+  singersTune(worldTune(worldKey), palette, { floor: 1, octaveRange: singer.octaveRange })[bar];
 
 /** The first measure from 1 at which `r`'s journey is away from a level of 0, so its own entries carry a level. */
 function measureWithLevel(r: Robot, melody: MelodyEvent[] = HOME): number {
@@ -190,12 +191,13 @@ describe('entriesForStep for the lead on a tune bar (spec §1.13)', () => {
     }
   });
 
-  it('sings in the lead own register, and leaves out what its attack cannot reach', () => {
+  it('sings in the lead own register, and every note of the tune whatever its attack', () => {
     const low = robot('low', { octaveRange: [1, 3] });
-    const slow = robot('slow', { octaveRange: [4, 6], audioAttributes: { adsr: { attack: SLOW_ATTACK } } });
+    // An attack of ten seconds: a floor of a whole bar and more, which once left this singer one note.
+    const slow = robot('slow', { octaveRange: [4, 6], audioAttributes: { adsr: { attack: 10 } } });
     const robotOf = register([low, slow]);
     const slowFloor = robotJourney(slow, WORLD_KEY, BPM_TOP).floor;
-    expect(slowFloor).toBeGreaterThan(1);
+    expect(slowFloor).toBeGreaterThanOrEqual(16);
 
     const lowSings = measureEntries(robotOf, 0, { lead: lead('low', 0), palette: PALETTE }).filter((entry) => entry.robotId === 'low');
     expect(lowSings.map((entry) => entry.event)).toEqual(tuneBar(low, 0));
@@ -206,22 +208,14 @@ describe('entriesForStep for the lead on a tune bar (spec §1.13)', () => {
       expect(slowSings.map((entry) => entry.event)).toEqual(tuneBar(slow, bar));
       expect(slowSings.every((entry) => entry.event.octave >= 4 && entry.event.octave <= 6)).toBe(true);
     }
-    // The slow singer leaves notes out: fewer events than the tune has notes, and none in the low register.
-    const all = [0, 1].flatMap((bar) => tuneBar(slow, bar));
-    expect(all.length).toBeLessThan(worldTune(WORLD_KEY).notes.length);
-    expect(all.length).toBeGreaterThan(0);
-  });
-
-  it('leaves the lead silent on a tune bar its version has no note in, and never falls back to its own melody there', () => {
-    // A floor of a whole bar: only the tune longest note is kept (rule 4), so one of the two bars is empty.
-    const slowest = robot('slowest', { audioAttributes: { adsr: { attack: 10 } } });
-    const robotOf = register([slowest]);
-    const bars = [0, 1].map((bar) => tuneBar(slowest, bar));
-    const empty = bars.findIndex((events) => events.length === 0);
-    expect(empty).toBeGreaterThanOrEqual(0);
-    expect(bars[1 - empty]).toHaveLength(1);
-    expect(measureEntries(robotOf, 0, { lead: lead('slowest', empty), palette: PALETTE })).toEqual([]);
-    expect(measureEntries(robotOf, 0, { lead: lead('slowest', 1 - empty), palette: PALETTE }).map((entry) => entry.event)).toEqual(bars[1 - empty]);
+    // The slow singer sings them all, each as long as written: as many events as the tune has notes.
+    const tune = worldTune(WORLD_KEY);
+    const all = [0, 1].flatMap((bar) =>
+      measureEntries(robotOf, bar, { lead: lead('slow', bar), palette: PALETTE }).filter((entry) => entry.robotId === 'slow'),
+    );
+    expect(all.map((entry) => entry.event.sixteenths)).toEqual(tune.notes.map((note) => note.sixteenths));
+    // Precondition: the tune has a note the slow singer's floor would once have left out.
+    expect(tune.notes.some((note) => note.sixteenths < slowFloor)).toBe(true);
   });
 
   it('sings in the default octave alone when the stored robot has no octave range', () => {
@@ -341,7 +335,7 @@ describe('entriesForStep keeps the lead tune entries (spec §1.13: kept, not reb
     expect(same(sungObjects(robotOf, 0), first)).toBe(true);
   });
 
-  it('builds once for a new floor and for a new octave range, read from the stored robot', () => {
+  it('builds once for a new octave range, read from the stored robot, and not again for a new attack', () => {
     const singer = robot('singer') as Robot & Record<string, unknown>;
     const robotOf = register([singer]);
     const first = sungObjects(robotOf, 0);
@@ -352,14 +346,12 @@ describe('entriesForStep keeps the lead tune entries (spec §1.13: kept, not reb
     expect(lower.some((entry) => first.includes(entry))).toBe(false);
     expect(same(sungObjects(robotOf, 0), lower)).toBe(true);
 
+    // A slower attack sings the same tune: what was kept is handed back.
     singer.audioAttributes = { adsr: { attack: SLOW_ATTACK } } as never;
-    const slower = [0, 1].flatMap((bar) => sungObjects(robotOf, bar));
-    expect(slower.map((entry) => entry.event)).toEqual([0, 1].flatMap((bar) => tuneBar(singer, bar)));
-    expect(slower.some((entry) => first.includes(entry) || lower.includes(entry))).toBe(false);
+    expect(same(sungObjects(robotOf, 0), lower)).toBe(true);
 
-    // Back to the first voice: what was kept for it is handed back.
+    // Back to the first range: what was kept for it is handed back.
     singer.octaveRange = [3, 5];
-    singer.audioAttributes = { adsr: { attack: 0.01 } } as never;
     expect(same(sungObjects(robotOf, 0), first)).toBe(true);
   });
 
