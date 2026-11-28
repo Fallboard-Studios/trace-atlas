@@ -1,8 +1,10 @@
 // ========================================
 // THE WORLD TUNE'S PRESENTATION (docs/specs/WORLD_MELODY.md §1.9–§1.12)
 // ========================================
-// Where a world's tune is heard. Pure: every read is a function of the world's key and the measure, and the memo
-// below only saves reading the fleet's journey again. A chord's length is never counted here: nextChordStart is asked.
+// Where a world's tune is heard. Pure: every read is a function of the world's key, the dial and the measure, and the
+// memos below only save reading the fleet's journey and drawing a span's roll again. A chord's length is never counted
+// here: nextChordStart is asked.
+import alea from 'alea';
 import { TUNE_SHORT_TRIP_MEASURES } from '../constants';
 import { nextChordStart } from './harmonySystem';
 import { journeyKey, journeyTripAt } from './melodyJourney';
@@ -56,4 +58,47 @@ export function tuneSpanAt(worldKey: string, measure: number): TuneSpan {
   let index = starts.length - 1;
   while (starts[index] > at) index--;
   return { index, start: starts[index], end: starts[index + 1] };
+}
+
+// ========================================
+// WHICH SPANS CARRY THE TUNE (§1.10)
+// ========================================
+
+/** Where a measure sits in the tune's presentation (§1.10). */
+export interface TunePlace {
+  /** The measure's span. */
+  span: TuneSpan;
+  /** How many carrying spans came before this one: what turns the order of singers (§1.12). */
+  carried: number;
+}
+
+/** A world's span rolls as far as they have been asked for: `rolls[index]` is span `index`'s. */
+const rollsByWorld = new Map<string, number[]>();
+
+/** Whether span `index` of `worldKey` carries the tune at `amount` (§1.10, A15): never span 0, and a later span when
+ *  its roll, the first draw of a stream of its own, is under the dial's share. The roll is drawn once and kept. */
+function carries(worldKey: string, amount: number, index: number): boolean {
+  if (index === 0) return false;
+  let rolls = rollsByWorld.get(worldKey);
+  if (!rolls) {
+    rolls = [];
+    rollsByWorld.set(worldKey, rolls);
+  }
+  rolls[index] ??= alea(`${worldKey}:tune:span:${index}`)();
+  return rolls[index] < amount / 100;
+}
+
+/**
+ * The measure's place in the tune's presentation, or null when its span has no tune (§1.10). `amount` is the dial:
+ * the share of spans that carry the tune, 0 to 100. Span 0 never carries it, so a world opens on its texture (A14).
+ * A later span carries it when its roll is under `amount ÷ 100`, so raising the dial only adds spans, 0 is off and
+ * 100 is every later span (A15). `carried` counts the carrying spans before this one at this amount. No history:
+ * every span is read as if `amount` had always held. Pure.
+ */
+export function tunePlaceAt(worldKey: string, amount: number, measure: number): TunePlace | null {
+  const span = tuneSpanAt(worldKey, measure);
+  if (!carries(worldKey, amount, span.index)) return null;
+  let carried = 0;
+  for (let index = 1; index < span.index; index++) if (carries(worldKey, amount, index)) carried++;
+  return { span, carried };
 }

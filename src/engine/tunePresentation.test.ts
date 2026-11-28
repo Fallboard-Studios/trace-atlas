@@ -2,7 +2,8 @@
 // IMPORTS
 // ========================================
 import { describe, it, expect, vi } from 'vitest';
-import { tuneSpanAt } from './tunePresentation';
+import alea from 'alea';
+import { tunePlaceAt, tuneSpanAt } from './tunePresentation';
 import type { TuneSpan } from './tunePresentation';
 import * as harmonySystem from './harmonySystem';
 import { nextChordStart, paletteForMeasure } from './harmonySystem';
@@ -240,5 +241,149 @@ describe('tuneSpanAt (roadmap 95, spec §1.9)', () => {
     } finally {
       chords.mockRestore();
     }
+  });
+});
+
+// Which spans carry the tune (roadmap 95, docs/specs/WORLD_MELODY.md §1.10). The oracle is each span's own stream,
+// read here by the name the spec gives it, over the spans of the block above.
+describe('tunePlaceAt: which spans carry the tune (roadmap 95, spec §1.10)', () => {
+  /** Span `index`'s roll in `world`: the first draw of the stream spec §1.10 names. */
+  const rollOf = (world: string, index: number) => alea(`${world}:tune:span:${index}`)();
+  /** Whether span `index` carries the tune at `amount`, by §1.10's rule. */
+  const carriesAt = (world: string, amount: number, index: number) => index > 0 && rollOf(world, index) < amount / 100;
+  /** The spans of `world` that start within the run. */
+  const runSpans = (world: string) => spansOf(world).filter((span) => span.start <= RUN);
+
+  it('never carries the tune in span 0, whatever the amount', () => {
+    for (const world of WORLDS) {
+      const { end } = tuneSpanAt(world, 0);
+      for (const amount of [0, 1, 50, 99, 100]) {
+        for (let m = 0; m < end; m++) expect(tunePlaceAt(world, amount, m), `${world} at ${amount} m${m}`).toBeNull();
+        // A measure that reads as span 0 (tuneSpanAt) has no place either.
+        for (const m of [-3, Number.NaN, Number.POSITIVE_INFINITY]) {
+          expect(tunePlaceAt(world, amount, m), `${world} at ${amount} m${m}`).toBeNull();
+        }
+      }
+    }
+  });
+
+  it('carries it in no span at 0 and in every later span at 100, the place holding the measure span', () => {
+    let later = 0;
+    for (const world of WORLDS) {
+      for (const span of runSpans(world)) {
+        for (let m = span.start; m < span.end; m++) {
+          expect(tunePlaceAt(world, 0, m), `${world} at 0 m${m}`).toBeNull();
+          if (span.index > 0) expect(tunePlaceAt(world, 100, m)?.span, `${world} at 100 m${m}`).toEqual(span);
+        }
+        if (span.index > 0) later++;
+      }
+    }
+    expect(later).toBeGreaterThan(WORLDS.length * 80);
+  });
+
+  it('carries it in a later span whose roll is under the amount, as a share of 100, on every measure of the span', () => {
+    for (const amount of [10, 30, 50, 70, 90]) {
+      const misses: string[] = [];
+      let carrying = 0;
+      let spans = 0;
+      for (const world of WORLDS) {
+        for (const span of runSpans(world).slice(1)) {
+          const want = carriesAt(world, amount, span.index);
+          spans++;
+          if (want) carrying++;
+          for (let m = span.start; m < span.end; m++) {
+            const place = tunePlaceAt(world, amount, m);
+            const right = want
+              ? place?.span.index === span.index && place.span.start === span.start && place.span.end === span.end
+              : place === null;
+            if (!right) misses.push(`${world} at ${amount} m${m} (span ${span.index}): ${JSON.stringify(place)}`);
+          }
+        }
+      }
+      expect(misses.slice(0, 5), `at ${amount}`).toEqual([]);
+      // The dial is a share of spans: about that share of the worlds' later spans carry the tune.
+      expect(Math.abs(carrying / spans - amount / 100), `at ${amount}: ${carrying} of ${spans}`).toBeLessThan(0.05);
+    }
+  });
+
+  it('only adds spans as the amount rises: a span that carries at 30 still carries at 60', () => {
+    const AMOUNTS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+    let added = 0;
+    for (const world of WORLDS) {
+      for (const span of runSpans(world)) {
+        const carrying = AMOUNTS.map((amount) => tunePlaceAt(world, amount, span.start) !== null);
+        // From the first amount it carries at, it carries at every amount above.
+        const first = carrying.indexOf(true);
+        if (first >= 0) expect(carrying.slice(first), `${world} span ${span.index}`).toEqual(carrying.slice(first).fill(true));
+        if (carrying[AMOUNTS.indexOf(60)] && !carrying[AMOUNTS.indexOf(30)]) added++;
+      }
+    }
+    // Precondition: the rise from 30 to 60 does add spans.
+    expect(added).toBeGreaterThan(100);
+  });
+
+  it('counts in carried the carrying spans before this one, at this amount', () => {
+    let offTheIndex = 0;
+    for (const amount of [30, 60, 100]) {
+      for (const world of WORLDS) {
+        // The carrying spans before the one being read, counted on the oracle.
+        let before = 0;
+        for (const span of runSpans(world)) {
+          if (!carriesAt(world, amount, span.index)) continue;
+          const label = `${world} at ${amount} span ${span.index}`;
+          // The same on the span's first measure and its last.
+          expect(tunePlaceAt(world, amount, span.start)?.carried, label).toBe(before);
+          expect(tunePlaceAt(world, amount, span.end - 1)?.carried, label).toBe(before);
+          // At 100 every later span carries, so span k has k − 1 before it.
+          if (amount === 100) expect(before, label).toBe(span.index - 1);
+          else if (before !== span.index - 1) offTheIndex++;
+          before++;
+        }
+      }
+    }
+    // Precondition: under 100 the count is not the span count less one.
+    expect(offTheIndex).toBeGreaterThan(200);
+  });
+
+  it('keeps no history: a read at one amount is the same after reads at another, and on a module that made none', async () => {
+    const world = WORLDS[0];
+    const measures = Array.from({ length: 401 }, (_, m) => m);
+    const at30 = measures.map((m) => tunePlaceAt(world, 30, m));
+    const at60 = measures.map((m) => tunePlaceAt(world, 60, m));
+    expect(measures.map((m) => tunePlaceAt(world, 30, m))).toEqual(at30);
+    // Precondition: the two amounts read differently here, and both carry the tune somewhere.
+    expect(at60).not.toEqual(at30);
+    expect(at30.some((place) => place !== null)).toBe(true);
+    vi.resetModules();
+    const fresh = await import('./tunePresentation');
+    // Read backwards, at 60 alone, by a module that has read nothing.
+    for (let m = 400; m >= 0; m--) expect(fresh.tunePlaceAt(world, 60, m), `m${m}`).toEqual(at60[m]);
+  });
+
+  it('reads an amount past the ends of the dial as that end, and a NaN as 0', () => {
+    let carrying = 0;
+    for (const world of WORLDS.slice(0, 2)) {
+      for (let m = 0; m <= 400; m++) {
+        const whole = tunePlaceAt(world, 100, m);
+        if (whole) carrying++;
+        expect(tunePlaceAt(world, 150, m), `${world} m${m}`).toEqual(whole);
+        expect(tunePlaceAt(world, -5, m), `${world} m${m}`).toBeNull();
+        expect(tunePlaceAt(world, Number.NaN, m), `${world} m${m}`).toBeNull();
+      }
+    }
+    expect(carrying).toBeGreaterThan(400);
+  });
+
+  it('hands out a place of its own: a write to one changes no later read', () => {
+    const world = WORLDS[0];
+    // Span 1 first measure: at 100 it carries the tune.
+    const measure = tuneSpanAt(world, 0).end;
+    const first = tunePlaceAt(world, 100, measure);
+    expect(first).not.toBeNull();
+    const kept = structuredClone(first);
+    first!.carried = 99;
+    first!.span.index = 99;
+    first!.span.start = -1;
+    expect(tunePlaceAt(world, 100, measure)).toEqual(kept);
   });
 });
