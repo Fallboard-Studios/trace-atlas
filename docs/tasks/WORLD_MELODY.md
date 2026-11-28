@@ -510,7 +510,8 @@ without hunting for a world that draws it. Every decision takes a fixed number o
       there is slots, under the chord's own names.)
 - [x] Every mutant named in Tasks 5 to 11 was run and is recorded in its commit. (Five are named, in Tasks 5, 6, 8,
       10 and 11, and they are spec §5.1's five for this file. 186 were run in all. Results has the table.)
-- [ ] Reviewed with Crawford before Phase 3.
+- [x] Reviewed with Crawford before Phase 3. (2026-11-28: marked passed at his word, "Mark them as passed". He built
+      on past it and waived the review.)
 
 ---
 
@@ -643,7 +644,8 @@ without hunting for a world that draws it. Every decision takes a fixed number o
       asked first, the same places read backwards at one amount after another module read two, and the same orders
       whichever world and roster is asked first. A robot's id is a function of the world's coordinates
       (`generateRobotId` in `spawnSystem.ts`), so the order's draws are the same on every load.)
-- [ ] Reviewed with Crawford before Phase 4.
+- [x] Reviewed with Crawford before Phase 4. (2026-11-28: marked passed at his word, "Mark them as passed". He built
+      on past it and waived the review.)
 
 ---
 
@@ -705,8 +707,9 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 - [x] `npm run build:types`, `npm run lint`, `npm test` clean. (Checkpoint C's run stands: Tasks 16 and 17 changed
       this file alone, so nothing under `src/` has moved since 6e7c18f8.)
 - [x] Results holds Task 16's and Task 17's tables.
-- [ ] **Crawford reads them and keeps or moves** spec §4's constants, §7.1's rules (A1 to A22), and Q1's band and
-      label. Nothing is wired or heard yet. (Not read yet. The build went on past this gate on his prompt of
+- [x] **Crawford reads them and keeps or moves** spec §4's constants, §7.1's rules (A1 to A22), and Q1's band and
+      label. (2026-11-28: the band moves to 70 to 100, the label stays "Melody", and nothing else moves. Results,
+      "Gate A and Gate B: his answers".) Nothing is wired or heard yet. (Not read yet. The build went on past this gate on his prompt of
       2026-11-27, "implement each remaining task in each phase", with every constant, rule, band and label at its
       first cut. Results, "Gate A", lists what the tables put to him.)
 
@@ -906,8 +909,8 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 - [x] With nothing pushing the dial, the app sounds as `main` does (the engine's copy is 0). (By test and by read,
       not by ear: nothing outside the engine's tests calls `setTuneAmount`, and at 0 every robot's notes and every bus
       target are held to what they were. Results.)
-- [ ] Reviewed with Crawford before Task 24. (His. Task 24 was run in the same session, on his prompt to implement
-      each remaining task.)
+- [x] Reviewed with Crawford before Task 24. (His. Task 24 was run in the same session, on his prompt to implement
+      each remaining task. 2026-11-28: marked passed at his word, "Mark them as passed".)
 
 - [x] **Task 24: Run — the cost of a step**
 
@@ -1153,8 +1156,8 @@ Humanize's seed-once path (Architecture Decisions).
       eye. Not looked at: a real phone. Results.)
 - [x] A world's tune is the same on every load, the dial is drawn with the world's name, and it is saved, loaded
       and linked (spec §5.5). (By test: Results lists which.)
-- [ ] Reviewed with Crawford before Phase 7. (His. Phase 7 was built in the same session, on his prompt to implement
-      each remaining task.)
+- [x] Reviewed with Crawford before Phase 7. (His. Phase 7 was built in the same session, on his prompt to implement
+      each remaining task. 2026-11-28: marked passed at his word, "Mark them as passed".)
 
 ---
 
@@ -1368,7 +1371,9 @@ Carried from spec §7.2, with his answers of 2026-11-27 ("1) fine. 2) the dial s
    A/B. His word was "no" to a question with two halves ("is a per-step measurement enough, or does he want the
    Pixel listen"). **If he meant the measurement is not enough, a Pixel underrun A/B joins Task 34**, and nothing
    else in this plan moves.
-8. **A plot move under the same name.** **Open** — Crawford's. As planned, a new world name draws the dial again,
+8. **A plot move under the same name.** **Resolved 2026-11-28: as planned, the dial keeps its hand-set value on a
+   plot move** (Crawford: "Dial should reset like everything else", then, told that tempo and the rest keep theirs on
+   a plot move, "Oh right. B."). Task 27's criterion stands and nothing is built. As planned, a new world name draws the dial again,
    and a move to another plot under the same name leaves a hand-set dial where it is, because that is what the tempo
    and the rest of a world's settings do (the name seeds them; the plot seeds the robots and the tune). If "each
    world" should include a plot move, the dial is also drawn where the plot changes (`retransmitCoordsOnly`), and
@@ -2367,3 +2372,45 @@ under `&tune=always` nothing is in the clear.
 **Still open.** Gate A's read and Task 18; Gate B's eight questions (question 4, a slow singer's version, no longer
 has a slow version to hear); the tables of Tasks 16 and 17, which were made under the first rules and not made
 again; the review boxes; Phase 8. Not heard by Claude: this is still by test and by the headless reads.
+
+### Gate A and Gate B: his answers (2026-11-28)
+
+He found the tune with two dev-only finding aids, `?showlead` (a red ring on the singer, 4e2546cc) and `?tune=solo`
+(the tune on every bar, d7253e69). Then he said "ok i hear it. we can undo those helpers", and both were reverted
+(d418b2b6, 0bc9f657). After that, he was asked the open questions one at a time. His words are quoted.
+
+**Gate B (Task 34).** He has heard the tune only with the aids on.
+
+| Question | His answer |
+|---|---|
+| 1. Is it heard as the tune? | "No, but I'm not sure I ever heard it without the dev helpers" |
+| 2. Would he know it again? | "I would" |
+| 3. The bends on the Db and B chords | "Haven't heard that yet" |
+| 4. A slow singer's version | "I only heard it when the dev helpers were on. No." (Since the first listen, the quickest singer leads, so a slow singer sings only under `?lead=<n>`.) |
+| 5. The dip's depth and its ramp | "Yes" (he heard it), then "It was fine" |
+| 6. The statement in the clear, on the bar line (Q4) | "Not sure" |
+| 7. The cycle of tune and own melody | "Not sure" |
+| 8. How much there is at the seeded dial | "No sure", and at Gate A's band (below): "that's way too sparse" |
+
+Task 34 stays open. Questions 1, 3, 4, 6 and 7 wait for a listen without the aids, after Task 18 moves the band.
+Questions 2 and 5 are answered, and he moved nothing for them.
+
+**Gate A (the Checkpoint before Task 18).**
+- **The band moves to 70 to 100.** He was asked whether to keep 30 to 70 and "Melody", told that at 30 the median
+  world's longest stretch without a statement is about 13 minutes at 60 BPM. He said "Hmmm, we need to tweak the
+  intensity, that's way too sparse", and then, offered 60 to 100, 80 to 100 or 100 alone, "For now 70 - 100".
+  Task 18 sets it in `classic.ts`'s row and the pins Task 26 names, and runs Task 17's table again.
+- **The label stays "Melody"**, and the dial still has no lore word ("Fine for now").
+- Nothing else moves. Most of the table's other rows were replaced on the first listen (span 0 carries, the quickest
+  leads, the shaped line).
+
+**The other open items.**
+- **Open Question 8: the dial keeps its hand-set value on a plot move**, as tempo does. He first said "Dial should
+  reset like everything else", and then, told that tempo and the rest keep theirs on a plot move, "Oh right. B." (B
+  was keep). Nothing is built.
+- **The `singersTune` floor rule stays** ("Keep it"), though the engine never calls it.
+- **`AudioEngine.test.ts` is not split** ("Leave it, gonna do a re-org later").
+- **The four open review boxes** (before Phase 3, Phase 4, Task 24 and Phase 7) are marked passed ("Mark them as
+  passed").
+
+**Next:** Task 18 (the band), then his listen without the aids for Gate B's open questions, then Phase 8.
