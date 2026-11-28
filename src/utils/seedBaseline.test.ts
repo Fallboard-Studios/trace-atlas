@@ -65,6 +65,7 @@ function directBaseline(id: string, name: string) {
     swellFrequency: globalAudioSeed.generateSwellFrequency(id, name),
     swellDuration: globalAudioSeed.generateSwellDuration(id, name),
     humanize: globalAudioSeed.generateHumanize(id, name),
+    tuneAmount: globalAudioSeed.generateTuneAmount(id, name),
     pingVarianceAutomation: globalAudioSeed.generatePingVarianceAutomation(id, name),
   };
 }
@@ -98,6 +99,7 @@ describe('generateWorldSeedBaseline', () => {
         'pingVarianceAutomation',
         'swellDuration',
         'swellFrequency',
+        'tuneAmount',
       ].sort()
     );
   });
@@ -235,6 +237,28 @@ describe('diffWorldAgainstSeed / fillWorldFromSeed', () => {
     });
   });
 
+  // The world tune's dial (docs/specs/WORLD_MELODY.md §1.15; roadmap 95 Task 31): on the link only when it differs
+  // from the draw of the world's name.
+  it('the tune dial: equal to the name seed it is absent, a step off it is present, and the fill gives back the diff value, else the seed', () => {
+    const p = untouchedWorld();
+    expect(p.tuneAmount).toBe(baseline.tuneAmount);
+    expect(Number.isInteger(baseline.tuneAmount)).toBe(true);
+    expect('tuneAmount' in diffWorldAgainstSeed(p, baseline)).toBe(false);
+    expect(fillWorldFromSeed(identity, {}, baseline).tuneAmount).toBe(baseline.tuneAmount);
+
+    p.tuneAmount = baseline.tuneAmount + 1;
+    expect(diffWorldAgainstSeed(p, baseline)).toEqual({ tuneAmount: baseline.tuneAmount + 1 });
+    expect(fillWorldFromSeed(identity, diffWorldAgainstSeed(p, baseline), baseline)).toEqual(p);
+  });
+
+  it('the tune dial at 0, the tune turned off, is a value: it is carried, and filled back as 0, not as the seed', () => {
+    const p = untouchedWorld();
+    p.tuneAmount = 0;
+    expect(baseline.tuneAmount).toBeGreaterThan(0);
+    expect(diffWorldAgainstSeed(p, baseline)).toEqual({ tuneAmount: 0 });
+    expect(fillWorldFromSeed(identity, { tuneAmount: 0 }, baseline).tuneAmount).toBe(0);
+  });
+
   // Review follow-up (2026-10-26): every case above moves a fractional scalar across a whole number (0.9 <-> 0.1), so a
   // comparison made after rounding to whole numbers would still pass them. One slider step (1 %) must count.
   it('a pacing scalar one slider step off its seed is a diff (ping variance by 0.01)', () => {
@@ -266,6 +290,7 @@ describe('diffWorldAgainstSeed / fillWorldFromSeed', () => {
     p.globalAudio.reverb = { ...p.globalAudio.reverb, decay: p.globalAudio.reverb.decay + 1 };
     delete p.bpm;
     delete p.humanize;
+    delete p.tuneAmount;
     delete p.lfoBank;
     delete p.globalLfoLinks;
     const diff = diffWorldAgainstSeed(p, baseline);
@@ -326,6 +351,7 @@ describe('diffWorldAgainstSeed / fillWorldFromSeed', () => {
           'robotOverrides',
           'swellDuration',
           'swellFrequency',
+          'tuneAmount',
           'userCreatedCompanies',
         ].sort()
       );

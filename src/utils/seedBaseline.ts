@@ -11,6 +11,7 @@ import {
   generatePingVarianceAutomation,
   generateSwellDuration,
   generateSwellFrequency,
+  generateTuneAmount,
 } from './globalAudioSeed';
 import { generateAttenuationStyleBpm } from './bpmSeed';
 import { evictAttenuationStyleNoiseMap } from './noiseMaps';
@@ -43,6 +44,8 @@ export interface WorldSeedBaseline {
   swellFrequency: number;
   swellDuration: number;
   humanize: number;
+  /** generateTuneAmount: the world tune's dial as the name draws it (docs/specs/WORLD_MELODY.md §1.15). */
+  tuneAmount: number;
   pingVarianceAutomation: number;
 }
 
@@ -67,6 +70,7 @@ export interface WorldDiff {
   swellFrequency?: number;
   swellDuration?: number;
   humanize?: number;
+  tuneAmount?: number;
   pingVarianceAutomation?: number;
   robotOverrides?: SessionPayload['robotOverrides'];
   companyDiffs?: SessionPayload['companyDiffs'];
@@ -83,6 +87,7 @@ const PACING_KEYS = [
   'swellFrequency',
   'swellDuration',
   'humanize',
+  'tuneAmount',
   'pingVarianceAutomation',
 ] as const;
 
@@ -115,6 +120,7 @@ export function generateWorldSeedBaseline(identity: WorldSeedIdentity): WorldSee
       swellFrequency: generateSwellFrequency(id, attenuationStyleName),
       swellDuration: generateSwellDuration(id, attenuationStyleName),
       humanize: generateHumanize(id, attenuationStyleName),
+      tuneAmount: generateTuneAmount(id, attenuationStyleName),
       pingVarianceAutomation: generatePingVarianceAutomation(id, attenuationStyleName),
     }));
   } finally {
@@ -200,6 +206,7 @@ export function fillWorldFromSeed(
     swellFrequency: diff.swellFrequency ?? baseline.swellFrequency,
     swellDuration: diff.swellDuration ?? baseline.swellDuration,
     humanize: diff.humanize ?? baseline.humanize,
+    tuneAmount: diff.tuneAmount ?? baseline.tuneAmount,
     pingVarianceAutomation: diff.pingVarianceAutomation ?? baseline.pingVarianceAutomation,
     robotOverrides: diff.robotOverrides ?? {},
     companyDiffs: diff.companyDiffs ?? {},
