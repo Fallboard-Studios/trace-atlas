@@ -6,7 +6,7 @@ import alea from 'alea';
 import { placeLongNotes, placeShortNotes, singersTune, tunePlaces, tuneShares, worldTune } from './worldTune';
 import type { TuneLeader, TuneNote, TuneRhythmNote, TuneSinger, WorldTune } from './worldTune';
 import * as harmonySystem from './harmonySystem';
-import { commonNotes, paletteForMeasure } from './harmonySystem';
+import { commonLadder, commonNotes, paletteForMeasure } from './harmonySystem';
 import { NOTE_INDEX_WEIGHTS } from './melodyGenerator';
 import {
   TUNE_BARS,
@@ -14,6 +14,8 @@ import {
   TUNE_LEAD_ODDS_SHORT,
   TUNE_LEAD_SHARE_MAX,
   TUNE_LEAD_SHARE_MIN,
+  TUNE_LEAP_ODDS,
+  TUNE_LEAP_RUNGS,
   TUNE_LONG_MIN_SIXTEENTHS,
   TUNE_NOTE_MAX_SIXTEENTHS,
   TUNE_PITCH_REPEAT_MAX,
@@ -22,6 +24,7 @@ import {
   TUNE_REST_LEAD_SHARE_MIN,
   TUNE_SECOND_SHARE_MAX,
   TUNE_SECOND_SHARE_MIN,
+  TUNE_STEP_RUNGS,
 } from '../constants';
 
 // ========================================
@@ -254,10 +257,8 @@ function drawFor(place: number, among: readonly number[] = PLACES): number {
 /** Notes that start on `starts`, each a sixteenth long: where a note starts is all its place reads. */
 const startingOn = (...starts: number[]): TuneRhythmNote[] => starts.map((start) => ({ start, sixteenths: 1 }));
 
-/** The draws tunePlaces takes, written a note at a time: a [roll, pick] for each note of bar 1, the redraw's draw,
- *  then a [roll, pick] for each later note. */
-const placeDraws = (bar1: readonly (readonly [number, number])[], redraw: number, later: readonly (readonly [number, number])[] = []) =>
-  scripted(...bar1.flat(), redraw, ...later.flat());
+/** The draws tunePlaces takes, written a note at a time: a [roll, pick] for each note, in order. */
+const placeDraws = (...pairs: readonly (readonly [number, number])[]) => scripted(...pairs.flat());
 
 /** One result of a sweep: what was asked for, and the notes that came back. */
 interface Swept {
@@ -883,7 +884,7 @@ describe('placeShortNotes (roadmap 95, spec §1.5)', () => {
   });
 });
 
-describe('tunePlaces (roadmap 95, spec §1.6)', () => {
+describe('tunePlaces (roadmap 95, spec §1.6; a line, 2026-11-28)', () => {
   /** Rhythms as the three steps before it make them, each with a Pitch Repeat drawn across 0 to 1. */
   const rhythms = (count: number, key: string) => {
     const rand = alea(key);
@@ -894,6 +895,27 @@ describe('tunePlaces (roadmap 95, spec §1.6)', () => {
       return { notes, pitchRepeat: rand(), rand };
     });
   };
+
+  /** A ladder on which a place is its own rung, so a scripted case reads rungs straight off the places. */
+  const RUNGS = PLACES;
+  /** The places a step from `place` can land on, on RUNGS: one to TUNE_STEP_RUNGS rungs away, lowest first. */
+  const stepsFrom = (place: number) => PLACES.filter((p) => p !== place && Math.abs(p - place) <= TUNE_STEP_RUNGS);
+  /** The places a leap from `place` can land on, on RUNGS: further than a step, up to TUNE_LEAP_RUNGS, lowest first. */
+  const leapsFrom = (place: number) => PLACES.filter((p) => Math.abs(p - place) > TUNE_STEP_RUNGS && Math.abs(p - place) <= TUNE_LEAP_RUNGS);
+  /** The two draws of a tune's first note, on `place`: its roll is not read. */
+  const first = (place: number): [number, number] => [0.5, drawFor(place)];
+  /** The two draws that step from `from` to `to`, and that leap from `from` to `to`. */
+  const step = (from: number, to: number): [number, number] => [TUNE_LEAP_ODDS, drawFor(to, stepsFrom(from))];
+  const leap = (from: number, to: number): [number, number] => [TUNE_LEAP_ODDS - NEAR, drawFor(to, leapsFrom(from))];
+  /** A line on RUNGS from scripted draws. */
+  const line = (notes: TuneRhythmNote[], pitchRepeat: number, ...pairs: (readonly [number, number])[]) =>
+    tunePlaces(notes, pitchRepeat, placeDraws(...pairs).rand, RUNGS);
+
+  it('is written for steps of one or two rungs and leaps of three or four, on a ladder of eight', () => {
+    expect([TUNE_STEP_RUNGS, TUNE_LEAP_RUNGS, PLACES.length]).toEqual([2, 4, 8]);
+    expect(stepsFrom(3)).toEqual([1, 2, 4, 5]);
+    expect(leapsFrom(3)).toEqual([0, 6, 7]);
+  });
 
   it('gives every note a place in the commonest notes, 0 to 7, one a note', () => {
     let notesRead = 0;
@@ -907,15 +929,15 @@ describe('tunePlaces (roadmap 95, spec §1.6)', () => {
     expect(PLACES).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
   });
 
-  it('draws a bar-1 note by the weights: each place has its weight of the draw, the commoner the likelier', () => {
+  it('draws the tune first note by the weights: each place has its weight of the draw, the commoner the likelier', () => {
     // A thousand pick draws spread evenly: a place with a weight of 0.35 is drawn 350 times.
     const seen = PLACES.map(() => 0);
-    for (const pickDraw of spread(1000)) seen[tunePlaces(startingOn(0), 0.5, placeDraws([[0.5, pickDraw]], 0.5).rand)[0]]++;
+    for (const pickDraw of spread(1000)) seen[tunePlaces(startingOn(0), 0.5, placeDraws([0.5, pickDraw]).rand)[0]]++;
     expect(seen).toEqual(NOTE_INDEX_WEIGHTS.map((weight) => Math.round(weight * 1000)));
     expect(seen.every((times, place) => place === 0 || times <= seen[place - 1])).toBe(true);
   });
 
-  it('over 5,000 seeded draws a bar-1 note comes up on each place within three points of its weight, place 0 the most', () => {
+  it('over 5,000 seeded draws the first note comes up on each place within three points of its weight, place 0 the most', () => {
     const rand = alea('tune-places-weights');
     const seen = PLACES.map(() => 0);
     for (let n = 0; n < 5000; n++) seen[tunePlaces(startingOn(0), 0.5, rand)[0]]++;
@@ -923,116 +945,148 @@ describe('tunePlaces (roadmap 95, spec §1.6)', () => {
     expect(Math.max(...seen)).toBe(seen[0]);
   });
 
-  it('draws the last note of a bar 1 that is all one place again, from the other seven by the same weights', () => {
-    // Three notes that all drew place 0. As many redraw draws, spread evenly, as give each other place a thousand
-    // times its weight: 200 of place 1, 150 of place 2 and so on.
-    const allZero: [number, number][] = [[0.5, drawFor(0)], [0.5, drawFor(0)], [0.5, drawFor(0)]];
+  it('moves every later note of bar 1 from the note before it: a step lands one or two rungs away, up or down', () => {
+    expect(line(startingOn(0, 4, 8, 12), 0.5, first(3), step(3, 5), step(5, 4), step(4, 2))).toEqual([3, 5, 4, 2]);
+    expect(line(startingOn(0, 4, 8, 12), 0.5, first(3), step(3, 1), step(1, 2), step(2, 4))).toEqual([3, 1, 2, 4]);
+  });
+
+  it('draws a step among the rungs it can reach by their weights, and never the rung it is on', () => {
+    // From place 3 a step reaches 1, 2, 4 and 5. As many pick draws, spread evenly, as give each a thousand times its
+    // weight.
+    const reach = stepsFrom(3);
+    const total = reach.reduce((sum, place) => sum + NOTE_INDEX_WEIGHTS[place], 0);
     const seen = PLACES.map(() => 0);
-    for (const redraw of spread(Math.round((1 - NOTE_INDEX_WEIGHTS[0]) * 1000))) {
-      const places = tunePlaces(startingOn(0, 4, 8), 0.5, placeDraws(allZero, redraw).rand);
-      expect(places.slice(0, 2)).toEqual([0, 0]);
-      seen[places[2]]++;
-    }
-    expect(seen).toEqual(NOTE_INDEX_WEIGHTS.map((weight, place) => (place === 0 ? 0 : Math.round(weight * 1000))));
-    // The place left out is the one they all drew, whichever it is: two notes on place 5, the last drawn again as 3.
-    const others = PLACES.filter((place) => place !== 5);
-    expect(tunePlaces(startingOn(0, 8), 0.5, placeDraws([[0.5, drawFor(5)], [0.5, drawFor(5)]], drawFor(3, others)).rand)).toEqual([5, 3]);
-    expect(tunePlaces(startingOn(0, 8), 0.5, placeDraws([[0.5, drawFor(5)], [0.5, drawFor(5)]], drawFor(6, others)).rand)).toEqual([5, 6]);
+    for (const pick of spread(Math.round(total * 1000))) seen[line(startingOn(0, 4), 0.5, first(3), [TUNE_LEAP_ODDS, pick])[1]]++;
+    expect(seen).toEqual(PLACES.map((place) => (reach.includes(place) ? Math.round(NOTE_INDEX_WEIGHTS[place] * 1000) : 0)));
   });
 
-  it('leaves a bar 1 that is not all one place as drawn, and a bar 1 of one note as drawn', () => {
-    for (const redraw of spread(8)) {
-      expect(tunePlaces(startingOn(0, 8), 0.5, placeDraws([[0.5, drawFor(2)], [0.5, drawFor(4)]], redraw).rand)).toEqual([2, 4]);
-      expect(tunePlaces(startingOn(0, 4, 8), 0.5, placeDraws([[0.5, drawFor(1)], [0.5, drawFor(1)], [0.5, drawFor(0)]], redraw).rand)).toEqual([1, 1, 0]);
-      expect(tunePlaces(startingOn(3), 0.5, placeDraws([[0.5, drawFor(5)]], redraw).rand)).toEqual([5]);
+  it('leaps on a roll under TUNE_LEAP_ODDS, three or four rungs, and steps on a roll at it or over', () => {
+    expect(line(startingOn(0, 4), 0.5, first(3), leap(3, 0))).toEqual([3, 0]);
+    expect(line(startingOn(0, 4), 0.5, first(3), leap(3, 7))).toEqual([3, 7]);
+    expect(line(startingOn(0, 4), 0.5, first(3), [0, drawFor(6, leapsFrom(3))])).toEqual([3, 6]);
+    // The same pick on a roll at the odds is a step: the top of the draw is the highest rung a step reaches.
+    expect(line(startingOn(0, 4), 0.5, first(3), [TUNE_LEAP_ODDS - NEAR, 1 - NEAR])).toEqual([3, 7]);
+    expect(line(startingOn(0, 4), 0.5, first(3), [TUNE_LEAP_ODDS, 1 - NEAR])).toEqual([3, 5]);
+    // Every leap from 3 a spread of draws finds is three or four rungs away.
+    const landed = new Set(spread(200).map((pick) => line(startingOn(0, 4), 0.5, first(3), [0, pick])[1]));
+    expect([...landed].sort()).toEqual(leapsFrom(3));
+  });
+
+  it('at an end of the ladder moves the only way there is', () => {
+    expect(stepsFrom(0)).toEqual([1, 2]);
+    expect(leapsFrom(7)).toEqual([3, 4]);
+    for (const pick of spread(50)) {
+      expect([1, 2]).toContain(line(startingOn(0, 4), 0.5, first(0), [TUNE_LEAP_ODDS, pick])[1]);
+      expect([3, 4]).toContain(line(startingOn(0, 4), 0.5, first(0), [0, pick])[1]);
+      expect([5, 6]).toContain(line(startingOn(0, 4), 0.5, first(7), [TUNE_LEAP_ODDS, pick])[1]);
+      expect([3, 4]).toContain(line(startingOn(0, 4), 0.5, first(7), [0, pick])[1]);
     }
   });
 
-  it('never leaves a bar 1 of two notes or more all on one place', () => {
+  it('steps where the ladder has no rung a leap away', () => {
+    // A ladder of three rungs: nothing is three away, so a roll that would leap steps.
+    const short = [0, 1, 2];
+    const landed = new Set(spread(100).map((pick) => tunePlaces(startingOn(0, 4), 0.5, placeDraws(first(1), [0, pick]).rand, short)[1]));
+    expect([...landed].sort()).toEqual([0, 2]);
+  });
+
+  it('reads rungs on the ladder it is handed, not places: a step is to a note next in pitch', () => {
+    // Places from the lowest note to the highest: place 0 is on rung 1, between places 1 and 3.
+    const ladder = [1, 0, 3, 2, 7, 4, 6, 5];
+    const landed = new Set(spread(200).map((pick) => tunePlaces(startingOn(0, 4), 0.5, placeDraws(first(0), [TUNE_LEAP_ODDS, pick]).rand, ladder)[1]));
+    // One or two rungs from rung 1: rungs 0, 2 and 3.
+    expect([...landed].sort()).toEqual([1, 2, 3]);
+    const leapt = new Set(spread(200).map((pick) => tunePlaces(startingOn(0, 4), 0.5, placeDraws(first(0), [0, pick]).rand, ladder)[1]));
+    // Three or four rungs from rung 1: rungs 4 and 5.
+    expect([...leapt].sort()).toEqual([4, 7]);
+  });
+
+  it('with no ladder handed in, reads the chord table own: its commonest notes from C upward', () => {
+    const notes = startingOn(0, 3, 6, 9, 12, BAR, BAR + 4, BAR + 8);
+    for (let n = 0; n < 50; n++) {
+      expect(tunePlaces(notes, 0.5, alea(`tune-places-ladder-${n}`)), `${n}`).toEqual(tunePlaces(notes, 0.5, alea(`tune-places-ladder-${n}`), commonLadder()));
+    }
+    // Precondition: the table's ladder is not the places in order, so the case above tells the two apart.
+    expect(commonLadder()).not.toEqual(PLACES);
+    expect(new Set(Array.from({ length: 50 }, (_, n) => tunePlaces(notes, 0.5, alea(`tune-places-ladder-${n}`), RUNGS).join())).size).toBeGreaterThan(40);
+  });
+
+  it('never gives a note of its own the place of the note before it', () => {
     let read = 0;
-    for (const { notes, pitchRepeat, rand } of rhythms(600, 'tune-places-bar-1')) {
+    for (const { notes, pitchRepeat, rand } of rhythms(600, 'tune-places-moves')) {
       const places = tunePlaces(notes, pitchRepeat, rand);
-      const bar1 = places.filter((_, i) => notes[i].start < BAR);
-      if (bar1.length < 2) continue;
-      read++;
-      expect(new Set(bar1).size, `${written(notes)}: ${places.join(' ')}`).toBeGreaterThan(1);
+      const inBar1 = notes.filter((note) => note.start < BAR).length;
+      const copies = Math.min(inBar1, Math.round(pitchRepeat * (notes.length - inBar1 - 1)));
+      for (let i = 1; i < notes.length; i++) {
+        // A copy is bar 1's note, wherever the note before it is.
+        if (i >= inBar1 && i - inBar1 < copies) continue;
+        read++;
+        expect(places[i], `note ${i} of ${written(notes)}: ${places.join(' ')}`).not.toBe(places[i - 1]);
+      }
     }
-    expect(read).toBeGreaterThan(400);
+    expect(read).toBeGreaterThan(2000);
   });
 
   it('opens bar 2 as bar 1 opened: its first round(Pitch Repeat x (its notes - 1)) notes take the places of bar 1 first notes, in order', () => {
-    // Four notes in bar 1 on places 0, 1, 2 and 3; five in bar 2, whose own draws are all place 7.
+    // Four notes in bar 1 on places 0, 1, 2 and 3; five in bar 2, each of whose own draws is the top of a step.
     const notes = startingOn(0, 4, 8, 12, BAR, BAR + 3, BAR + 6, BAR + 9, BAR + 12);
-    const bar1: [number, number][] = [0, 1, 2, 3].map((place) => [0.5, drawFor(place)]);
-    const own: [number, number][] = Array.from({ length: 5 }, () => [0, drawFor(7)]);
-    const at = (pitchRepeat: number) => tunePlaces(notes, pitchRepeat, placeDraws(bar1, 0.5, own).rand).slice(4);
-    expect(at(0)).toEqual([7, 7, 7, 7, 7]);
-    // round(0.2 x 4) is 1, round(0.5 x 4) is 2, round(0.8 x 4) is 3.
-    expect(at(0.2)).toEqual([0, 7, 7, 7, 7]);
-    expect(at(0.5)).toEqual([0, 1, 7, 7, 7]);
-    expect(at(0.8)).toEqual([0, 1, 2, 7, 7]);
-    expect(at(1)).toEqual([0, 1, 2, 3, 7]);
+    const top: [number, number] = [TUNE_LEAP_ODDS, 1 - NEAR];
+    const at = (pitchRepeat: number) => line(notes, pitchRepeat, first(0), step(0, 1), step(1, 2), step(2, 3), top, top, top, top, top).slice(4);
+    // The top of a step is two rungs up, and one down from the top rung: from 3, places 5, 7, 6, 7, 6.
+    expect(at(0)).toEqual([5, 7, 6, 7, 6]);
+    // round(0.2 x 4) is 1, round(0.5 x 4) is 2, round(0.8 x 4) is 3. A note of its own steps from the copy before it.
+    expect(at(0.2)).toEqual([0, 2, 4, 6, 7]);
+    expect(at(0.5)).toEqual([0, 1, 3, 5, 7]);
+    expect(at(0.8)).toEqual([0, 1, 2, 4, 6]);
+    expect(at(1)).toEqual([0, 1, 2, 3, 5]);
     // Half a note rounds up: round(0.375 x 4) is 2, and a hair under is 1.
-    expect(at(0.375)).toEqual([0, 1, 7, 7, 7]);
-    expect(at(0.375 - NEAR)).toEqual([0, 7, 7, 7, 7]);
+    expect(at(0.375)).toEqual([0, 1, 3, 5, 7]);
+    expect(at(0.375 - NEAR)).toEqual([0, 2, 4, 6, 7]);
   });
 
   it('never copies bar 2 last note, and never more notes than bar 1 has: it does not go round bar 1 again', () => {
     // Two notes in bar 1 and five in bar 2: at a Pitch Repeat of 1 two are copied, and the third is its own.
     const more = startingOn(0, 8, BAR, BAR + 3, BAR + 6, BAR + 9, BAR + 12);
-    const own: [number, number][] = Array.from({ length: 5 }, () => [0, drawFor(7)]);
-    expect(tunePlaces(more, 1, placeDraws([[0.5, drawFor(2)], [0.5, drawFor(4)]], 0.5, own).rand)).toEqual([2, 4, 2, 4, 7, 7, 7]);
-    // A bar 2 of one note is its own, whatever the Pitch Repeat.
+    expect(line(more, 1, first(2), step(2, 4), [0, 0], [0, 0], step(4, 6), step(6, 7), step(7, 5))).toEqual([2, 4, 2, 4, 6, 7, 5]);
+    // A bar 2 of one note is its own, whatever the Pitch Repeat: a step from bar 1's last.
     for (const pitchRepeat of [0, 0.5, 1]) {
-      const draws = placeDraws([[0.5, drawFor(2)], [0.5, drawFor(4)]], 0.5, [[0, drawFor(6)]]);
-      expect(tunePlaces(startingOn(0, 8, BAR + 4), pitchRepeat, draws.rand), `at ${pitchRepeat}`).toEqual([2, 4, 6]);
+      expect(line(startingOn(0, 8, BAR + 4), pitchRepeat, first(2), step(2, 4), step(4, 6)), `at ${pitchRepeat}`).toEqual([2, 4, 6]);
     }
   });
 
-  it('at a Pitch Repeat of 0 copies none: every bar-2 note has its own draw', () => {
-    // Bar 1 is places 0 and 1; bar 2's own draws are 5, 6 and 7, on rolls that would copy at any other setting.
-    const draws = placeDraws([[0.5, drawFor(0)], [0.5, drawFor(1)]], 0.5, [[0, drawFor(5)], [0, drawFor(6)], [0, drawFor(7)]]);
-    expect(tunePlaces(startingOn(0, 8, BAR, BAR + 4, BAR + 8), 0, draws.rand)).toEqual([0, 1, 5, 6, 7]);
-  });
-
-  it('reads no roll for the copies: which notes are copied is the Pitch Repeat and the count alone', () => {
+  it('reads no draw for a copy: which notes are copied is the Pitch Repeat and the count alone', () => {
     const notes = startingOn(0, 8, BAR, BAR + 4, BAR + 8, BAR + 12);
-    for (const roll of [0, 0.6 - NEAR, 0.6, 1 - NEAR]) {
-      const own: [number, number][] = [5, 6, 7, 4].map((place) => [roll, drawFor(place)]);
-      // round(0.6 x 3) is 2: the first two are bar 1's, the last two their own draws.
-      expect(tunePlaces(notes, 0.6, placeDraws([[0.5, drawFor(0)], [0.5, drawFor(1)]], 0.5, own).rand), `a roll of ${roll}`).toEqual([0, 1, 0, 1, 7, 4]);
+    for (const roll of [0, TUNE_LEAP_ODDS, 1 - NEAR]) {
+      for (const pick of [0, 0.5, 1 - NEAR]) {
+        // round(0.6 x 3) is 2: the first two are bar 1's, whatever their draws.
+        const places = line(notes, 0.6, first(0), step(0, 1), [roll, pick], [roll, pick], step(1, 3), step(3, 4));
+        expect(places, `a roll of ${roll} and a pick of ${pick}`).toEqual([0, 1, 0, 1, 3, 4]);
+      }
     }
   });
 
   it('matches by order and not by step: a bar-2 note copies the note of bar 1 in the same place in line, wherever either starts', () => {
-    // Bar 1 on its steps 0 and 6, bar 2 on its steps 6 and 10. By step, the first of bar 2 would match the second of
-    // bar 1, and the second would match nothing.
-    const draws = placeDraws([[0.5, drawFor(2)], [0.5, drawFor(4)]], 0.5, [[0, drawFor(7)], [0, drawFor(7)], [0, drawFor(7)]]);
-    expect(tunePlaces(startingOn(0, 6, BAR + 6, BAR + 10, BAR + 13), 1, draws.rand)).toEqual([2, 4, 2, 4, 7]);
+    // Bar 1 on its steps 0 and 6, bar 2 on its steps 6, 10 and 13. By step, the first of bar 2 would match the second
+    // of bar 1, and the second would match nothing.
+    expect(line(startingOn(0, 6, BAR + 6, BAR + 10, BAR + 13), 1, first(2), step(2, 4), [0, 0], [0, 0], step(4, 6))).toEqual([2, 4, 2, 4, 6]);
   });
 
-  it('copies the place bar 1 ends with: a last note drawn again is copied as redrawn', () => {
-    const draws = placeDraws([[0.5, drawFor(0)], [0.5, drawFor(0)]], drawFor(3, PLACES.filter((place) => place !== 0)), [[0, drawFor(7)], [0, drawFor(7)], [0, drawFor(7)]]);
-    expect(tunePlaces(startingOn(0, 8, BAR, BAR + 4, BAR + 8), 1, draws.rand)).toEqual([0, 3, 0, 3, 7]);
-  });
-
-  it('leaves bar 2 its own draws when bar 1 has no note, whatever the Pitch Repeat', () => {
+  it('draws the tune first note by the weights when it is bar 2 own, and steps on from it', () => {
     for (const pitchRepeat of [0, 0.5, 1]) {
-      const draws = placeDraws([], 0.5, [[0, drawFor(3)], [0, drawFor(0)], [0, drawFor(6)]]);
-      expect(tunePlaces(startingOn(BAR, BAR + 4, BAR + 9), pitchRepeat, draws.rand), `at ${pitchRepeat}`).toEqual([3, 0, 6]);
+      expect(line(startingOn(BAR, BAR + 4, BAR + 9), pitchRepeat, first(3), step(3, 4), leap(4, 0)), `at ${pitchRepeat}`).toEqual([3, 4, 0]);
     }
   });
 
   it('counts a note in the bar it starts in: one that starts in bar 1 and sounds on into bar 2 is of bar 1', () => {
     // The long note starts on 12 and ends on 20; the note on 20 is bar 2's first and copies it.
     const crossing = [{ start: 12, sixteenths: 8 }, { start: 20, sixteenths: 4 }, { start: 26, sixteenths: 2 }];
-    expect(tunePlaces(crossing, 1, placeDraws([[0, drawFor(3)]], 0.5, [[0, drawFor(6)], [0, drawFor(5)]]).rand)).toEqual([3, 3, 5]);
+    expect(line(crossing, 1, first(3), [0, 0], step(3, 5))).toEqual([3, 3, 5]);
     // A note on bar 2's first sixteenth is bar 2's; one on the sixteenth before is bar 1's, and is not a copy.
-    expect(tunePlaces(startingOn(BAR - 1, BAR, BAR + 4), 1, placeDraws([[0, drawFor(3)]], 0.5, [[0, drawFor(6)], [0, drawFor(5)]]).rand)).toEqual([3, 3, 5]);
-    expect(tunePlaces(startingOn(BAR - 2, BAR - 1, BAR + 4), 1, placeDraws([[0, drawFor(3)], [0, drawFor(6)]], 0.5, [[0, drawFor(5)]]).rand)).toEqual([3, 6, 5]);
+    expect(line(startingOn(BAR - 1, BAR, BAR + 4), 1, first(3), [0, 0], step(3, 5))).toEqual([3, 3, 5]);
+    expect(line(startingOn(BAR - 2, BAR - 1, BAR + 4), 1, first(3), step(3, 4), step(4, 6))).toEqual([3, 4, 6]);
   });
 
-  it('takes two draws a note and one after bar 1, used or not', () => {
+  it('takes two draws a note, used or not', () => {
     const cases: [notes: TuneRhythmNote[], pitchRepeat: number][] = [
       [[], 0.5],
       [startingOn(0), 0.5],
@@ -1042,23 +1096,17 @@ describe('tunePlaces (roadmap 95, spec §1.6)', () => {
       [startingOn(0, 8, BAR, BAR + 4, BAR + 8), 1],
     ];
     for (const [notes, pitchRepeat] of cases) {
-      const draws = scripted(...Array.from({ length: 2 * notes.length + 1 }, () => drawFor(0)));
+      const draws = scripted(...Array.from({ length: 2 * notes.length }, () => 0.5));
       tunePlaces(notes, pitchRepeat, draws.rand);
-      expect(draws.taken(), `${notes.length} notes at ${pitchRepeat}`).toBe(2 * notes.length + 1);
+      expect(draws.taken(), `${notes.length} notes at ${pitchRepeat}`).toBe(2 * notes.length);
     }
   });
 
-  it('reads each note its own two draws whatever came before it', () => {
+  it('reads each note its own two draws: a copy still takes its two, so the note after it reads its own', () => {
     const notes = startingOn(0, 8, BAR, BAR + 4, BAR + 8);
-    const later: [number, number][] = [[0.3, drawFor(5)], [0.9, drawFor(6)], [0.3, drawFor(7)]];
-    // Bar 1 drawn again or not: bar 2's own draws land where they did.
-    const redrawn = tunePlaces(notes, 0, placeDraws([[0.5, drawFor(2)], [0.5, drawFor(2)]], drawFor(4, PLACES.filter((place) => place !== 2)), later).rand);
-    const asDrawn = tunePlaces(notes, 0, placeDraws([[0.5, drawFor(2)], [0.5, drawFor(3)]], drawFor(4, PLACES.filter((place) => place !== 2)), later).rand);
-    expect(redrawn).toEqual([2, 4, 5, 6, 7]);
-    expect(asDrawn).toEqual([2, 3, 5, 6, 7]);
-    // A note that copies still takes its pick: the note after it reads its own.
-    const copying = tunePlaces(notes, 0.5, placeDraws([[0.5, drawFor(2)], [0.5, drawFor(3)]], 0.5, later).rand);
-    expect(copying).toEqual([2, 3, 2, 6, 7]);
+    // At 0 nothing is copied, at 0.5 one note is: the two notes after it step by the same draws either way.
+    expect(line(notes, 0, first(2), step(2, 3), step(3, 5), step(5, 6), step(6, 7))).toEqual([2, 3, 5, 6, 7]);
+    expect(line(notes, 0.5, first(2), step(2, 3), step(3, 5), step(2, 4), step(4, 6))).toEqual([2, 3, 2, 4, 6]);
   });
 });
 

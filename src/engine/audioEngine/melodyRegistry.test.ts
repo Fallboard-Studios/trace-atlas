@@ -219,19 +219,22 @@ describe('entriesForStep for the lead on a tune bar (spec §1.13)', () => {
   });
 
   it('sings in the default octave alone when the stored robot has no octave range', () => {
-    // On the B chord a C bends down across the octave, where a range has room: so a robot with a range leaves the
-    // default octave there, and one with none cannot.
-    const acrossC = paletteForMeasure(20);
-    const ranged = singersTune(worldTune(WORLD_KEY), acrossC, { floor: 1, octaveRange: [DEFAULT_NOTE_OCTAVE - 1, DEFAULT_NOTE_OCTAVE + 1] })[0];
-    expect(ranged.some((e) => e.octave !== DEFAULT_NOTE_OCTAVE)).toBe(true);
+    // A chord on which a note of the tune bends across the octave, where a range has room: a robot with a range
+    // leaves the default octave there, and one with none cannot. The first such bar and chord of a few worlds.
+    const wide = { floor: 1, octaveRange: [DEFAULT_NOTE_OCTAVE - 1, DEFAULT_NOTE_OCTAVE + 1] as const };
+    const found = [WORLD_KEY, OTHER_WORLD_KEY, '0:0', '40:0', '-40:40', '80:-80']
+      .flatMap((key) => Array.from({ length: 96 }, (_, measure) => [0, 1].map((bar) => ({ key, chord: paletteForMeasure(measure), bar }))).flat())
+      .find(({ key, chord, bar }) => singersTune(worldTune(key), chord, wide)[bar].some((e) => e.octave !== DEFAULT_NOTE_OCTAVE));
+    if (!found) throw new Error('no tune of these worlds bends across the octave on any chord');
+    const { key, chord: acrossC, bar } = found;
 
     const rangeless = robot('rangeless', { octaveRange: undefined });
     const robotOf = register([rangeless]);
-    const sung = measureEntries(robotOf, 0, { lead: lead('rangeless', 0), palette: acrossC });
+    const sung = measureEntries(robotOf, 0, { lead: lead('rangeless', bar), palette: acrossC }, key);
     expect(sung.length).toBeGreaterThan(0);
     expect(sung.every((entry) => entry.event.octave === DEFAULT_NOTE_OCTAVE)).toBe(true);
     expect(sung.map((entry) => entry.event)).toEqual(
-      singersTune(worldTune(WORLD_KEY), acrossC, { floor: 1, octaveRange: [DEFAULT_NOTE_OCTAVE, DEFAULT_NOTE_OCTAVE] })[0],
+      singersTune(worldTune(key), acrossC, { floor: 1, octaveRange: [DEFAULT_NOTE_OCTAVE, DEFAULT_NOTE_OCTAVE] })[bar],
     );
   });
 

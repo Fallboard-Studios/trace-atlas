@@ -12,6 +12,8 @@ import {
   TUNE_LEAD_ODDS_SHORT,
   TUNE_LEAD_SHARE_MAX,
   TUNE_LEAD_SHARE_MIN,
+  TUNE_LEAP_ODDS,
+  TUNE_LEAP_RUNGS,
   TUNE_LONG_MIN_SIXTEENTHS,
   TUNE_NOTE_MAX_SIXTEENTHS,
   TUNE_PITCH_REPEAT_MAX,
@@ -20,8 +22,9 @@ import {
   TUNE_REST_LEAD_SHARE_MIN,
   TUNE_SECOND_SHARE_MAX,
   TUNE_SECOND_SHARE_MIN,
+  TUNE_STEP_RUNGS,
 } from '../constants';
-import { commonNotes, noteOnChord, type ChordSlot } from './harmonySystem';
+import { commonLadder, commonNotes, noteOnChord, type ChordSlot } from './harmonySystem';
 import { DEFAULT_SUBDIVISIONS, NOTE_INDEX_WEIGHTS } from './melodyGenerator';
 import type { MelodyEvent } from '../types/Robot';
 
@@ -310,35 +313,54 @@ function weightedPlace(draw: number, places: readonly number[]): number {
 }
 
 /**
+ * The place a note moves to from `from` on `ladder` (§1.6; Crawford, 2026-11-28): the places from the lowest note to
+ * the highest. On a `roll` under TUNE_LEAP_ODDS it leaps, more than TUNE_STEP_RUNGS rungs and no more than
+ * TUNE_LEAP_RUNGS; otherwise it steps, 1 to TUNE_STEP_RUNGS rungs. Up or down, never onto the rung it is on, and where
+ * the ladder has no rung a leap away it steps. `pick` is a weighted draw among the rungs in reach, lowest first, the
+ * commoner note the likelier (A7).
+ */
+function lineStep(from: number, roll: number, pick: number, ladder: readonly number[]): number {
+  const rung = ladder.indexOf(from);
+  const reach = (least: number, most: number) =>
+    ladder.filter((_, at) => Math.abs(at - rung) >= least && Math.abs(at - rung) <= most);
+  const leaps = reach(TUNE_STEP_RUNGS + 1, TUNE_LEAP_RUNGS);
+  return weightedPlace(pick, roll < TUNE_LEAP_ODDS && leaps.length > 0 ? leaps : reach(1, TUNE_STEP_RUNGS));
+}
+
+/**
  * Each note's place in the chord table's commonest notes (harmonySystem's commonNotes), 0 to 7, for `notes` in start
  * order (§1.6). A place is index data, never a letter (the Melody Logic guardrail). A note belongs to the bar it
- * starts in. Bar 1: a weighted draw each, the commoner the likelier (A7); if it has two notes or more and all drew one
- * place, its last note is drawn again from the other places by the same weights (A9). After bar 1, bar 2 answers it
- * (Crawford, 2026-11-28): it opens as bar 1 did and ends its own way. Its first `round(pitchRepeat × (its notes − 1))`
- * notes take the places of bar 1's first notes, in order, and no more of them than bar 1 has; every later note has a
- * weighted draw of its own. So bar 2's last note is always its own, bar 1 is never gone round twice, and a bar 1
- * with no note gives nothing to copy. Two draws a note, a roll (not read here) then the pick, and the redraw's one
- * after bar 1's notes, each taken whether used or not, so a note reads the same two draws whatever came before it.
- * Pure.
+ * starts in.
+ *
+ * The tune is a line (Crawford, 2026-11-28: independent draws gave a tune three pitches and no shape). Its first note
+ * is a weighted draw, the commoner the likelier (A7). Every other note of its own moves from the note before it on
+ * `ladder` (lineStep), the chord table's by default (commonLadder): mostly a step, now and then a leap, never the same
+ * note twice running.
+ *
+ * Bar 2 answers bar 1: it opens as bar 1 did and ends its own way. Its first `round(pitchRepeat × (its notes − 1))`
+ * notes take the places of bar 1's first notes, in order, and no more of them than bar 1 has; every later note is its
+ * own and moves from the note before it, a copy or not. So bar 2's last note is always its own, bar 1 is never gone
+ * round twice, and a bar 1 with no note gives nothing to copy.
+ *
+ * Two draws a note, the roll then the pick, taken whether used or not (the first note reads no roll, a copy neither),
+ * so a note reads the same two draws whatever came before it. Pure.
  */
-export function tunePlaces(notes: readonly TuneRhythmNote[], pitchRepeat: number, rand: () => number): number[] {
+export function tunePlaces(
+  notes: readonly TuneRhythmNote[],
+  pitchRepeat: number,
+  rand: () => number,
+  ladder: readonly number[] = commonLadder(),
+): number[] {
   const everyPlace = NOTE_INDEX_WEIGHTS.map((_, place) => place);
   const inBar1 = notes.filter((note) => note.start < DEFAULT_SUBDIVISIONS).length;
-  const places: number[] = [];
-  // Bar 1: its roll is taken and not read.
-  for (let i = 0; i < inBar1; i++) {
-    rand();
-    places.push(weightedPlace(rand(), everyPlace));
-  }
-  const redraw = rand();
-  if (inBar1 >= 2 && places.every((place) => place === places[0])) {
-    places[inBar1 - 1] = weightedPlace(redraw, everyPlace.filter((place) => place !== places[0]));
-  }
   const copies = Math.min(inBar1, Math.round(pitchRepeat * (notes.length - inBar1 - 1)));
-  for (let i = inBar1; i < notes.length; i++) {
-    rand();
-    const own = weightedPlace(rand(), everyPlace);
-    places.push(i - inBar1 < copies ? places[i - inBar1] : own);
+  const places: number[] = [];
+  for (let i = 0; i < notes.length; i++) {
+    const roll = rand();
+    const pick = rand();
+    if (i === 0) places.push(weightedPlace(pick, everyPlace));
+    else if (i >= inBar1 && i - inBar1 < copies) places.push(places[i - inBar1]);
+    else places.push(lineStep(places[i - 1], roll, pick, ladder));
   }
   return places;
 }

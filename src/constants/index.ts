@@ -309,10 +309,16 @@ export const TUNE_SECOND_SHARE_MAX = 0.25;
  *  NOTE_MAX (a bar) long. */
 export const TUNE_LONG_MIN_SIXTEENTHS = 5;
 export const TUNE_NOTE_MAX_SIXTEENTHS = 16;
-/** A tune's Pitch Repeat (§1.6; Crawford's draft): the odds a note of bar 2 takes the place of its match in bar 1,
- *  drawn evenly from MIN to MAX for each world. */
+/** A tune's Pitch Repeat (§1.6; Crawford's draft, reread 2026-11-28): the share of bar 2's notes, its last aside, that
+ *  open it as bar 1 opened, drawn evenly from MIN to MAX for each world. */
 export const TUNE_PITCH_REPEAT_MIN = 0.2;
 export const TUNE_PITCH_REPEAT_MAX = 1;
+/** A tune's line (§1.6; Crawford, 2026-11-28: the first tunes were boring; first cuts). A note moves from the note
+ *  before it on the ladder of the commonest notes, lowest to highest: a step of 1 to STEP_RUNGS rungs, or on a roll
+ *  under LEAP_ODDS a leap of more than that, up to LEAP_RUNGS. */
+export const TUNE_LEAP_ODDS = 0.2;
+export const TUNE_STEP_RUNGS = 2;
+export const TUNE_LEAP_RUNGS = 4;
 /** A trip of the fleet's journey this many measures long or shorter starts no span of the tune's presentation: it
  *  joins the span before (§1.9, A14; a first cut, Crawford's to move at Gate A). */
 export const TUNE_SHORT_TRIP_MEASURES = 4;

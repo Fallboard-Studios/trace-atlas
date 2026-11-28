@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { commonNotes, nextChordStart, noteOnChord, paletteForMeasure, stepInPalette } from './harmonySystem';
+import { commonLadder, commonNotes, nextChordStart, noteOnChord, paletteForMeasure, stepInPalette } from './harmonySystem';
 
 // The palette is a pure function of the measure (docs/specs/ONE_MUSIC_CLOCK.md §4.3): no repeat, no stored palette,
 // so nothing here mocks the clock.
@@ -200,6 +200,35 @@ describe('commonNotes', () => {
 
 // A tune note on a chord (docs/specs/WORLD_MELODY.md §1.7): the slot that holds it, or the closest chord note where
 // the chord lacks it, and the octave a bend across C or B moves it by.
+describe('commonLadder', () => {
+  it('lists the places of the commonest notes from C upward: today C D F G Ab A Bb B', () => {
+    const names = commonNotes();
+    expect(names).toEqual(['D', 'C', 'G', 'F', 'A', 'B', 'Bb', 'Ab']);
+    expect(commonLadder()).toEqual([1, 0, 3, 2, 7, 4, 6, 5]);
+    expect(commonLadder().map((place) => names[place])).toEqual(['C', 'D', 'F', 'G', 'Ab', 'A', 'Bb', 'B']);
+  });
+
+  it('names every place once, as many as commonNotes has, for a table a test writes', () => {
+    const table = [['B', 'E', 'G'], ['E', 'G', 'B'], ['A', 'E']];
+    // Commonest first: E, G, B, A. From C upward: E, G, A, B.
+    expect(commonNotes(table)).toEqual(['E', 'G', 'B', 'A']);
+    expect(commonLadder(table)).toEqual([0, 1, 3, 2]);
+  });
+
+  it('reads a sharp and its flat as one pitch, wherever the spelling puts its letter', () => {
+    // Cb is B, the top of the ladder, and B# is C, the bottom.
+    const table = [['Cb', 'F', 'B#'], ['Cb', 'F'], ['Cb']];
+    expect(commonNotes(table)).toEqual(['Cb', 'F', 'B#']);
+    expect(commonLadder(table)).toEqual([2, 1, 0]);
+  });
+
+  it('hands out a list of its own: a write to one changes no later read', () => {
+    const first = commonLadder();
+    first.reverse();
+    expect(commonLadder()).toEqual([1, 0, 3, 2, 7, 4, 6, 5]);
+  });
+});
+
 describe('noteOnChord', () => {
   // Slots: 0 C, 1 G, 2 E, 3 D, 4 B, then C, E and G again.
   const CGE = ['C', 'G', 'E', 'D', 'B', 'C', 'E', 'G'];

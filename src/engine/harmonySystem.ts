@@ -145,6 +145,17 @@ export function commonNotes(palettes: readonly (readonly string[])[] = HARMONY_P
   return [...tableCommonNotes];
 }
 
+/**
+ * The places of commonNotes from the lowest note to the highest, C upward (a world's tune moves by steps on it:
+ * docs/specs/WORLD_MELODY.md §1.6, Crawford 2026-11-28). A rung holds a place in commonNotes, never a letter, so a
+ * tune that reads it is still index data. Every place once. The list is the caller's own; `palettes` is for a table a
+ * test writes. Pure.
+ */
+export function commonLadder(palettes: readonly (readonly string[])[] = HARMONY_PALETTES): number[] {
+  const classes = commonNotes(palettes).map(pitchClass);
+  return classes.map((_, place) => place).sort((a, b) => classes[a] - classes[b]);
+}
+
 /** Where a chord plays a note from (noteOnChord): the slot, and the octaves a bend across C or B moves it by. */
 export interface ChordSlot {
   noteIndex: number;
