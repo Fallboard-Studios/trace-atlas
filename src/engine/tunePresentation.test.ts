@@ -524,8 +524,8 @@ describe('tunePlaceAt: the cycle, and the statement in the clear (roadmap 95, sp
 describe('tuneOrder (roadmap 95, spec §1.12)', () => {
   type Singer = Pick<Robot, 'id' | 'companyId'>;
 
-  /** A roster of twelve, named as spawn names them: four robots of one company, three of another, five freelancers.
-   *  The two lists are of different lengths, so a turn of one is not a turn of the other. */
+  /** A roster of twelve, its ids written for these cases: four robots of one company, three of another, five
+   *  freelancers. The two lists are of different lengths, so a turn of one is not a turn of the other. */
   const ROSTER: Singer[] = Array.from({ length: 12 }, (_, i) => ({
     id: `roster-${i}`,
     ...(i < 4 ? { companyId: 'co-a' } : i < 7 ? { companyId: 'co-b' } : {}),
