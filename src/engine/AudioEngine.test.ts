@@ -9817,6 +9817,33 @@ describe('the world tune: the dip is one bus-gain target (roadmap 95 Task 22)', 
     expect(lead.gain.value).toBe(robotBusGain(0.4));
   });
 
+  it('tells the picture who sings the tune (tuneSingerEvents, for ?showlead): the lead on a tune bar, nobody on its own bars, at 0 or after killAll', async () => {
+    const { AudioEngine, spanStart, orderAt, presentation, firstStep } = await setUpDip();
+    const singers = await import('./tuneSingerEvents');
+    AudioEngine.setTuneAmount(100);
+    const start = spanStart();
+    const [leadId] = orderAt(start);
+    const seen: (string | null)[] = [];
+    for (let m = start; m < start + 4; m++) {
+      firstStep(m);
+      expect(presentation.tunePlaceAt(tuneWorld.KEY, 100, m)!.bar === null).toBe(m >= start + 2);
+      seen.push(singers.getTuneSinger());
+    }
+    expect(seen).toEqual([leadId, leadId, null, null]);
+
+    firstStep(start + 4);
+    expect(singers.getTuneSinger()).not.toBeNull();
+    AudioEngine.setTuneAmount(0);
+    firstStep(start + 5);
+    expect(singers.getTuneSinger()).toBeNull();
+
+    AudioEngine.setTuneAmount(100);
+    firstStep(start);
+    expect(singers.getTuneSinger()).toBe(leadId);
+    AudioEngine.killAll();
+    expect(singers.getTuneSinger()).toBeNull();
+  });
+
   it('under a Highlight too, a robot sits at the deeper of the two, never their product', async () => {
     const { AudioEngine, spanStart, orderAt, reserve, firstStep, TUNE_DIP_GAIN, TUNE_CLEAR_GAIN } = await setUpDip();
     AudioEngine.setTuneAmount(50);

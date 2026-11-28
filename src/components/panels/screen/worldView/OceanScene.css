@@ -77,6 +77,14 @@
   display: block;
 }
 
+/* The dev server's ?showlead (useTuneSingerMark): a red ring round the mover of the robot singing a bar of the world
+   tune. A finding aid on the mover, never on the robot's body; only the dev switch ever sets the attribute. */
+.mover[data-tune-singer] {
+  outline: 8px solid #ff2a2a;
+  outline-offset: 8px;
+  border-radius: 50%;
+}
+
 /* The stack, back to front (sceneStack.ts's SCENE_SLOTS): one z-index per slot, so a row switch is a
    write to data-scene-slot. Sheets and movers wear the same attribute. */
 [data-scene-slot='back'] {

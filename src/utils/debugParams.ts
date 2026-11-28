@@ -64,21 +64,28 @@ export function parseLeadParam(raw: string | null | undefined): number | null {
   return place >= 1 && place <= MAX_ROBOTS ? place : null;
 }
 
-/** The listening switch as read: whether every span carries the tune, and the roster place put first, if any. */
+/** The listening switch as read: whether every span carries the tune, the roster place put first, if any, and whether
+ *  the robot singing the tune wears a red ring in the world (`?showlead`, a finding aid). */
 export interface TuneSwitch {
   always: boolean;
   lead: number | null;
+  mark: boolean;
 }
 
 /**
- * The world melody's listening switch from a query string (§1.16, A24): `?tune=always` and `?lead=<n>`, read only
- * when `dev` is true (DEV_TUNING: the dev server). Outside it both read as off whatever the query says, so a built
- * app never plays under the switch. Pure: the flag is handed in.
+ * The world melody's listening switch from a query string (§1.16, A24): `?tune=always`, `?lead=<n>` and `?showlead`
+ * (present means on, as `?debug` reads), read only when `dev` is true (DEV_TUNING: the dev server). Outside it all
+ * three read as off whatever the query says, so a built app never plays or draws under the switch. Pure: the flag is
+ * handed in.
  */
 export function readTuneSwitch(search: string, dev: boolean): TuneSwitch {
-  if (!dev) return { always: false, lead: null };
+  if (!dev) return { always: false, lead: null, mark: false };
   const params = new URLSearchParams(search);
-  return { always: parseTuneParam(params.get('tune')), lead: parseLeadParam(params.get('lead')) };
+  return {
+    always: parseTuneParam(params.get('tune')),
+    lead: parseLeadParam(params.get('lead')),
+    mark: parseDebugParam(params.get('showlead')),
+  };
 }
 
 // ========================================
@@ -88,7 +95,7 @@ export function readTuneSwitch(search: string, dev: boolean): TuneSwitch {
 let LATENCY_OVERRIDE: LatencyHint | null = null;
 let DEBUG_ENABLED = false;
 let NOTE_CLOUD_ENABLED = true;
-let TUNE_SWITCH: TuneSwitch = { always: false, lead: null };
+let TUNE_SWITCH: TuneSwitch = { always: false, lead: null, mark: false };
 
 if (typeof window !== 'undefined') {
   const params = new URLSearchParams(window.location.search);
@@ -123,4 +130,10 @@ export function isTuneAlways(): boolean {
  *  saved or linked. */
 export function getLeadOverride(): number | null {
   return TUNE_SWITCH.lead;
+}
+
+/** Whether `?showlead` asked for a red ring on the robot singing the tune: the dev server only. Never stored, saved
+ *  or linked. */
+export function isSingerMarked(): boolean {
+  return TUNE_SWITCH.mark;
 }
