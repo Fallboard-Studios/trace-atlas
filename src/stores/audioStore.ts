@@ -76,6 +76,8 @@ export interface GlobalHalfMoves {
   bpm?: number;
   /** The timing scatter, when the loading's `humanize` band moves its draw (docs/tasks/THEME_AND_ASPECTS_REFINEMENT.md T6). */
   humanize?: number;
+  /** The world tune's dial, when the loading's `tuneAmount` band moves its draw (docs/specs/WORLD_MELODY.md §1.15). */
+  tuneAmount?: number;
   globalAudio: { [K in EffectKey]?: Partial<GlobalAudioSettings[K]> };
   lfoBank: { [L in LfoLaneId]?: Partial<BankLfoSettings> };
   globalLfoLinks: { [T in GlobalLfoTargetId]?: Partial<LfoLink> };
@@ -784,6 +786,7 @@ export const useAudioStore = create<AudioStore>((set, get) => ({
   applyGlobalHalfMoves: (moves) => {
     if (moves.bpm !== undefined) get().setBPM(moves.bpm);
     if (moves.humanize !== undefined) get().setHumanize(moves.humanize);
+    if (moves.tuneAmount !== undefined) get().setTuneAmount(moves.tuneAmount);
     for (const effect of Object.keys(moves.globalAudio) as EffectKey[]) {
       const partial = moves.globalAudio[effect]!;
       if (!Object.values(partial).includes(undefined)) {
@@ -881,7 +884,8 @@ function movedBlocks<K extends string, B extends object>(from: Record<K, B>, to:
  * bpm, the Audio Rig, the LFO Bank and the global links drawn from the Attenuation Style's seed under each loading, the
  * way the style-sync draws them, and Humanize, the one seed-once field with a band (docs/tasks/THEME_AND_ASPECTS_REFINEMENT.md
  * T6: a style switch still carries it forward, a loading change draws it again; the other seed-once fields and
- * compressorBeforeDelay are never drawn per loading), and per field what the two draws disagree on. That can be any
+ * compressorBeforeDelay are never drawn per loading), and the world tune's dial (docs/specs/WORLD_MELODY.md §1.15), and
+ * per field what the two draws disagree on. That can be any
  * global row either theme's column names (docs/specs/THEME_AND_ASPECTS_REFINEMENT.md §1.5), any pedal or colour node the
  * lit rule lights under one theme and leaves to the coin under the other, and the Sync picks the new tempo changes (the
  * bank's and the synced blocks' allowed notes follow the tempo). So an untweaked world written with these ends equal to
@@ -902,6 +906,7 @@ export function deriveGlobalHalfMoves(
         lfoBank: generateLfoBankSettings(attenuationStyleId, attenuationStyleName),
         globalLfoLinks: generateGlobalLfoLinks(attenuationStyleId, attenuationStyleName),
         humanize: generateHumanize(attenuationStyleId, attenuationStyleName),
+        tuneAmount: generateTuneAmount(attenuationStyleId, attenuationStyleName),
       };
     });
   const before = draw(from);
@@ -909,6 +914,7 @@ export function deriveGlobalHalfMoves(
   return {
     ...(before.bpm !== after.bpm ? { bpm: after.bpm } : {}),
     ...(before.humanize !== after.humanize ? { humanize: after.humanize } : {}),
+    ...(before.tuneAmount !== after.tuneAmount ? { tuneAmount: after.tuneAmount } : {}),
     globalAudio: movedBlocks(before.blocks, after.blocks) as GlobalHalfMoves['globalAudio'],
     lfoBank: movedBlocks(before.lfoBank, after.lfoBank),
     globalLfoLinks: movedBlocks(before.globalLfoLinks, after.globalLfoLinks),

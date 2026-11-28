@@ -1665,5 +1665,38 @@ describe('worldTransition', () => {
         expect(globalLinkOrders(engine.link)).toHaveLength(GLOBAL_LFO_TARGET_IDS.length);
       });
     });
+
+    // The world tune's dial (docs/specs/WORLD_MELODY.md §1.15; roadmap 95 Task 28): drawn where the tempo is.
+    describe('the tune dial under a theme', () => {
+      it('a theme riding on a plot move draws the dial again beside the tempo, a hand-set value replaced, and pushes it', () => {
+        initializeLocale(DEFAULT_LOCALE_ID, { startSystems: false });
+        useAudioStore.getState().setTuneAmount(95); // outside the [30, 70] band, so it cannot be a draw
+        useAudioStore.getState().setBPM(190);
+        const pushed = vi.spyOn(AudioEngine, 'setTuneAmount');
+
+        retransmitWorld({ coordinates: { x: 600, y: 600 }, theme: 'float' });
+
+        const style = selectCurrentAttenuationStyle(useAttenuationStyleStore.getState())!;
+        const drawn = generateTuneAmount(style.id, style.name);
+        expect(useAudioStore.getState().tuneAmount).toBe(drawn);
+        expect(pushed).toHaveBeenLastCalledWith(drawn);
+        // The tempo, drawn in the same place, moved too.
+        expect(useAudioStore.getState().bpm).toBe(generateAttenuationStyleBpm(style.id, style.name));
+        pushed.mockRestore();
+      });
+
+      it('a theme picked in place leaves a hand-set dial alone when its band does not move the draw', () => {
+        initializeLocale(DEFAULT_LOCALE_ID, { startSystems: false });
+        useAudioStore.getState().setTuneAmount(95);
+        const pushed = vi.spyOn(AudioEngine, 'setTuneAmount');
+
+        retransmitWorld({ theme: 'float' });
+
+        expect(useLoadingStore.getState().theme).toBe('float');
+        expect(useAudioStore.getState().tuneAmount).toBe(95);
+        expect(pushed).not.toHaveBeenCalled();
+        pushed.mockRestore();
+      });
+    });
   });
 });

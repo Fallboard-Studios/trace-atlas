@@ -68,7 +68,7 @@ import { lfoEngine } from '../engine/lfoEngine';
 import { ROBOT_LFO_TARGET_IDS, type RobotLfoTargetId } from '../types/lfo';
 import { deriveGlobalHalfMoves, useAudioStore } from '../stores/audioStore';
 import { withLoading } from '../data/bands/loadingContext';
-import { generateGlobalLfoLinks, generateHumanize } from '../utils/globalAudioSeed';
+import { generateGlobalLfoLinks, generateHumanize, generateTuneAmount } from '../utils/globalAudioSeed';
 
 // ========================================
 // HELPERS
@@ -481,6 +481,34 @@ describe('deriveGlobalHalfMoves: the two world keys new at T6 (themes-58 T6)', (
     const setHumanize = vi.spyOn(AudioEngine, 'setHumanize').mockImplementation(() => {});
     useAudioStore.getState().applyGlobalHalfMoves(moves);
     expect(setHumanize).not.toHaveBeenCalled();
+  });
+
+  // The world tune's dial (docs/specs/WORLD_MELODY.md §1.15; roadmap 95 Task 28): the third world key.
+  it('tuneAmount: a theme band moves the dial, and the write reaches the engine through setTuneAmount', () => {
+    const moves = halfMoves({ tuneAmount: { min: 88, max: 88 } });
+    expect(moves.tuneAmount).toBe(88);
+    const setTuneAmount = vi.spyOn(AudioEngine, 'setTuneAmount').mockImplementation(() => {});
+    useAudioStore.getState().applyGlobalHalfMoves(moves);
+    expect(useAudioStore.getState().tuneAmount).toBe(88);
+    expect(setTuneAmount).toHaveBeenCalledTimes(1);
+    expect(setTuneAmount).toHaveBeenCalledWith(88);
+  });
+
+  it('tuneAmount: a theme whose draw lands where Classic did carries none, pushes nothing, and leaves a hand-set dial alone', () => {
+    const classic = withLoading(CLASSIC_PLAIN, () => generateTuneAmount(...STYLE));
+    const moves = halfMoves({ tuneAmount: { min: classic, max: classic } });
+    expect('tuneAmount' in moves).toBe(false);
+    useAudioStore.getState().setTuneAmount(95);
+    const setTuneAmount = vi.spyOn(AudioEngine, 'setTuneAmount').mockImplementation(() => {});
+    useAudioStore.getState().applyGlobalHalfMoves(moves);
+    expect(setTuneAmount).not.toHaveBeenCalled();
+    expect(useAudioStore.getState().tuneAmount).toBe(95);
+  });
+
+  it('tuneAmount: a theme that names no band for it carries none, whatever else it moves', () => {
+    const moves = halfMoves({ humanize: { min: 15, max: 15 } });
+    expect(moves.humanize).toBe(15);
+    expect('tuneAmount' in moves).toBe(false);
   });
 
   it('lfoLink.lpf.frequency: a lit share of 1 ties the master low-pass live at the band depth, every other link standing', () => {
