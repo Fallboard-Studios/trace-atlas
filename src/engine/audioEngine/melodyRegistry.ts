@@ -9,6 +9,8 @@ import type { MusicPosition } from '../beatClock';
 import { buildClickTrackMelody } from '../clickTrack';
 import { journeyAt, robotJourney, type RobotJourney } from '../melodyJourney';
 import { calmLimit, developMelody } from '../melodyDevelopment';
+import { singersTune, worldTune } from '../worldTune';
+import { DEFAULT_NOTE_OCTAVE, TUNE_BARS } from '../../constants';
 
 /** One event a robot plays on a step, as stepNotes reads it. */
 export interface MelodyEventEntry {
@@ -28,20 +30,64 @@ export interface MelodyEventEntry {
   floor?: number;
 }
 
+/** The robot singing the world's tune in a measure (docs/specs/WORLD_MELODY.md §1.12, §1.13). */
+export interface TuneLead {
+  robotId: string;
+  /** The bar of the tune this measure plays, from 0, or null on the bars that are the lead's own. */
+  bar: number | null;
+  /** A statement in the clear (§1.14): the others sit lower still for it. */
+  clear: boolean;
+}
+
+/** What entriesForStep is handed for a measure that has a lead (§1.13): the lead, and the measure's palette, which the
+ *  caller has already read, so nothing here reads the chord table. */
+export interface MeasureTune {
+  lead: TuneLead;
+  palette: readonly string[];
+}
+
+/** Entries by step. */
+type EntriesByStep = Map<number, MelodyEventEntry[]>;
+
 /** One robot's registration (melody journey Tasks 13, 14): the melody it registered (the click track's while that is
  *  on), the ids of the events carrying the motif accent, the click-track flag, its entries by step, built once here,
- *  and its developed entries by step for the positions it read most recently (entriesOnStep). */
+ *  its developed entries by step for the positions it read most recently (entriesOnStep), and its entries by step for
+ *  the bars of the world's tune it sang most recently (tuneOnStep). */
 interface RegisteredRobot {
   melody: MelodyEvent[];
   accented: ReadonlySet<string>;
   clickTrack: boolean;
-  byStep: Map<number, MelodyEventEntry[]>;
-  developed: Map<string, Map<number, MelodyEventEntry[]>>;
+  byStep: EntriesByStep;
+  developed: Map<string, EntriesByStep>;
+  tune: Map<string, EntriesByStep>;
 }
 
 /** How many developed positions a robot keeps (melody journey §1.7): the trigger and the early announcement read
- *  measures either side of a bar line, and a position moves at most twice a measure. */
+ *  measures either side of a bar line, and a position moves at most twice a measure. A lead keeps as many bars of the
+ *  tune (world melody §1.13): the same two reads, either side of a bar line or a chord change. */
 const DEVELOPED_KEPT = 4;
+
+/**
+ * The entries by step kept under `key` in `kept`, built by `build` on the first read. A read moves its key to the
+ * newest end, and a build past DEVELOPED_KEPT sends the least recently read out first, so the one being played is
+ * never the one that goes.
+ */
+function keptByStep(kept: Map<string, EntriesByStep>, key: string, build: () => MelodyEventEntry[]): EntriesByStep {
+  let byStep = kept.get(key);
+  if (byStep) {
+    kept.delete(key);
+  } else {
+    byStep = new Map();
+    for (const entry of build()) {
+      const entries = byStep.get(entry.event.startStep) ?? [];
+      entries.push(entry);
+      byStep.set(entry.event.startStep, entries);
+    }
+    if (kept.size >= DEVELOPED_KEPT) kept.delete(kept.keys().next().value!);
+  }
+  kept.set(key, byStep);
+  return byStep;
+}
 
 // Per robot, in registration order: a step's notes are gathered robot by robot in this order, and a re-registered
 // robot moves to the end, so the order notes reach the polyphony cap in is the order robots registered.
@@ -90,7 +136,7 @@ export function registerMelody(robotId: string, melody: MelodyEvent[], robot: Ro
     entries.push({ robotId, event, isGroupAccent, ...(clickTrack ? { clickTrack: true } : {}) });
     byStep.set(event.startStep, entries);
   });
-  melodyRegistry.set(robotId, { melody: effectiveMelody, accented, clickTrack, byStep, developed: new Map() });
+  melodyRegistry.set(robotId, { melody: effectiveMelody, accented, clickTrack, byStep, developed: new Map(), tune: new Map() });
 }
 
 /** Removes every trace of `robotId`'s registration. */
@@ -121,6 +167,10 @@ export function registeredEvents(robotId: string): MelodyEvent[] {
  * hold, a Click Track robot, and a robot at position 0 play what is registered. The accent stays on the home event
  * that had it (by id); a note a change adds is never accented. Away from a level of 0 each entry handed back is a copy
  * carrying the level and the robot's floor, for the performance to follow (stepNotes).
+ *
+ * The measure's lead on a bar of the world's tune gets that bar's entries in place of its own (world melody §1.13,
+ * tuneOnStep). A lead the store does not hold, or one on the Click Track, still plays what is registered, and so does
+ * one named on a bar the tune does not have.
  */
 function entriesOnStep(
   robotId: string,
@@ -129,9 +179,14 @@ function entriesOnStep(
   worldKey: string,
   bpmTop: number,
   at: MusicPosition,
+  tune: MeasureTune | undefined,
 ): MelodyEventEntry[] | undefined {
   if (registered.clickTrack || !robot) return registered.byStep.get(at.step);
   const journey = robotJourney(robot, worldKey, bpmTop);
+  if (tune && tune.lead.robotId === robotId && tune.lead.bar !== null) {
+    const sung = tuneOnStep(robotId, registered, journey, worldKey, tune.lead.bar, tune.palette);
+    if (sung) return sung.get(at.step);
+  }
   const bounds = { maxIntensity: journey.maxIntensity, maxTime: journey.maxTime, calmLimit: calmLimit(registered.melody) };
   const { position, trip, level } = journeyAt(journey.key, bounds, at.measure);
   const onStep = position === 0 ? registered.byStep.get(at.step) : developedOnStep(robotId, registered, journey, position, trip, at.step);
@@ -153,39 +208,57 @@ function developedOnStep(
   // The changes take a different path each trip, so the trip (and the journey it is counted on) is part of what a
   // developed melody is.
   const kept = `${position}:${journey.floor}:${journey.seed}:${journey.octaveRange?.join('-') ?? ''}:${trip}:${journey.key}`;
-  let byStep = registered.developed.get(kept);
-  if (byStep) {
-    // Read again: moved to the newest end, so the position being played is never the one that goes.
-    registered.developed.delete(kept);
-  } else {
-    byStep = new Map();
-    const options = { ...journey, variation: { key: journey.key, trip } };
-    for (const event of developMelody(registered.melody, position, options)) {
-      const entries = byStep.get(event.startStep) ?? [];
-      entries.push({ robotId, event, isGroupAccent: registered.accented.has(event.id) });
-      byStep.set(event.startStep, entries);
-    }
-    // Least recently read first out: the reads either side of a bar line keep the newest.
-    if (registered.developed.size >= DEVELOPED_KEPT) registered.developed.delete(registered.developed.keys().next().value!);
-  }
-  registered.developed.set(kept, byStep);
-  return byStep.get(step);
+  return keptByStep(registered.developed, kept, () =>
+    developMelody(registered.melody, position, { ...journey, variation: { key: journey.key, trip } }).map((event) => ({
+      robotId,
+      event,
+      isGroupAccent: registered.accented.has(event.id),
+    })),
+  ).get(step);
+}
+
+/**
+ * The lead's entries by step for bar `bar` of the world's tune on the chord `palette` (world melody §1.13), or
+ * undefined for a bar the tune does not have. The events are singersTune's: the tune of `worldKey` on that chord, in
+ * the middle of the robot's octave range (the default octave for a robot with none), less what its attack cannot reach
+ * (the floor, as the journey reads it). Each entry is the event alone: no accent, no level, no floor, so stepNotes
+ * plays it as written. Kept per bar, chord, floor, octave range and world key, as the developed melodies are
+ * (keptByStep), so a step reads a kept map and the tune is worked out again only when one of those changes.
+ */
+function tuneOnStep(
+  robotId: string,
+  registered: RegisteredRobot,
+  journey: RobotJourney,
+  worldKey: string,
+  bar: number,
+  palette: readonly string[],
+): EntriesByStep | undefined {
+  if (!Number.isInteger(bar) || bar < 0 || bar >= TUNE_BARS) return undefined;
+  const octaveRange = journey.octaveRange ?? ([DEFAULT_NOTE_OCTAVE, DEFAULT_NOTE_OCTAVE] as const);
+  const kept = `${bar}:${palette.join(' ')}:${journey.floor}:${octaveRange.join('-')}:${worldKey}`;
+  return keptByStep(registered.tune, kept, () =>
+    singersTune(worldTune(worldKey), palette, { floor: journey.floor, octaveRange })[bar].map((event) => ({ robotId, event })),
+  );
 }
 
 /**
  * Every registered robot's entries on `at.step`, in registration order, each from its melody for `at.measure`
  * (entriesOnStep). `robotOf` finds the stored robot (undefined when the store does not hold it); `worldKey` and `bpmTop`
- * are the active world's key and the top of the theme's bpm band, read once per step by the caller.
+ * are the active world's key and the top of the theme's bpm band, read once per step by the caller. `tune` is the
+ * measure's lead and palette when the measure has a lead (world melody §1.13): on a bar of the world's tune the lead
+ * gets that bar's entries in place of its own. Every other robot, and the lead on its own bars, gets what it gets
+ * without it.
  */
 export function entriesForStep(
   robotOf: (robotId: string) => Robot | undefined,
   worldKey: string,
   bpmTop: number,
   at: MusicPosition,
+  tune?: MeasureTune,
 ): MelodyEventEntry[] {
   const events: MelodyEventEntry[] = [];
   melodyRegistry.forEach((registered, robotId) => {
-    const onStep = entriesOnStep(robotId, registered, robotOf(robotId), worldKey, bpmTop, at);
+    const onStep = entriesOnStep(robotId, registered, robotOf(robotId), worldKey, bpmTop, at, tune);
     if (onStep) events.push(...onStep);
   });
   return events;
