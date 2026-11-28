@@ -661,7 +661,7 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 
   **Estimated scope:** S (a script and a table)
 
-- [ ] **Task 17: Run — presence and casting**
+- [x] **Task 17: Run — presence and casting**
 
   **Description:** Spec §5.3's fourth and fifth rows. **Presence**, from `tunePlaceAt` over 2,000 measures a world,
   with the dial at 30, 50, 70 and 100: the share of measures a statement sounds in; the wait for the first entry in
@@ -1855,3 +1855,78 @@ nearest to 0:0 of its leader with a tune of four notes or more. Task 34 writes t
   through what was tied into it. This is A13 as specced, and it is the number most likely to bear on "a tune I'd know
   again". The order of singers does not read a floor. The other readings he was shown are in the idea doc: cast only
   robots that can speak the tune, or make an eighth the tune's shortest note.
+
+### Task 17: presence and casting (2026-11-27)
+
+**What was run.** A second throwaway `vite-node` script in the session's scratchpad (`npx vite-node --root <repo>
+task17-run.ts`), not committed. Presence reads `tunePlaceAt(world, dial, measure)` and `tuneSpanAt` for measures 0 to
+1,999 of each of the 121 worlds, at a dial of 30, 50, 70 and 100. Casting steps each world's shift-sim roster at 60
+BPM and casts every statement the dial at 100 gives. No constant was changed. The tables are as the script wrote them.
+
+#### Presence: `tunePlaceAt` over 2000 measures of each of the 121 worlds
+
+A statement sounds in a measure whose place has a bar of the tune (when somebody can sing: the casting table). "In a carrying span" is every measure with a place: the measures the others are turned down in. Spreads are over the worlds: the median (p10 to p90; the most). Seconds are at 60 BPM, four a measure.
+
+| Dial | Later spans that carry | Measures a statement sounds in | A world's share of such measures | Measures in a carrying span | The first entry, in measures | In seconds | The longest run of measures with no statement | In seconds | Statements in the clear, a world |
+|---|---|---|---|---|---|---|---|---|---|
+| 30 | 29.4 % of 15009 | 15.5 % | 15.2 (12.2 to 18.8; most 22.1) % | 29.1 % | 34 (10 to 154; most 492) | 136 s (40 s to 616 s; most 1968 s) | 194 (142 to 306; most 492) | 776 s (568 s to 1224 s; most 1968 s) | 26 (21 to 31; most 34) |
+| 50 | 49.6 % of 15009 | 26.2 % | 26.2 (23 to 29.4; most 31.1) % | 49.2 % | 20 (8 to 66; most 170) | 80 s (32 s to 264 s; most 680 s) | 118 (78 to 196; most 258) | 472 s (312 s to 784 s; most 1032 s) | 31 (26 to 36; most 43) |
+| 70 | 70.0 % of 15009 | 37.0 % | 37.2 (33.8 to 40.1; most 43.1) % | 69.6 % | 14 (6 to 38; most 138) | 56 s (24 s to 152 s; most 552 s) | 72 (48 to 136; most 206) | 288 s (192 s to 544 s; most 824 s) | 26 (22 to 31; most 37) |
+| 100 | 100.0 % of 15009 | 52.9 % | 52.8 (52.3 to 53.3; most 53.9) % | 99.3 % | 12 (6 to 24; most 28) | 48 s (24 s to 96 s; most 112 s) | 12 (6 to 24; most 28) | 48 s (24 s to 96 s; most 112 s) | 1 (1 to 1; most 1) |
+
+The trips of the fleet's journey: 17895 in all, 2779 of them 4 measures or fewer (15.5 %; the spec has one in seven), which start no span.
+
+The spans (the same at every dial): 14905 later spans that end inside the 2000 measures, 14 (8 to 28; most 84) measures long; odd lengths: 0. Span 0, which never carries the tune, is 12 (6 to 24; most 28) measures long, so no world can state its tune before measure 2. 51.5 % of later spans are two measures over a whole number of cycles, so they end on a statement, and where the next span carries too the two statements run back to back.
+
+#### Casting: the shift sim at 60 BPM, every later span carrying (the dial at 100)
+
+Each world's roster (`buildShiftSimRoster`) is stepped a measure at a time (`stepShiftLifecycle`), as `runShiftCoverSim` steps it. A statement is the two tune bars of a cycle; it is cast on its first measure from the roster as that measure's step left it. A robot is out when the sim has it Active or Recalled (the cover sim's "sounding"), and it can be handed the statement when it is out and its `exitsAtMeasure` is neither of the statement's two measures. The sim knows docking only: no Mute, Solo or Audio Load, so it stands for the Full tier (A25).
+
+| Of all statements | Statements | Share |
+|---|---|---|
+| A freelancer is out and not leaving during it | 54659 | 85.5 % |
+| Only a company robot can be handed it | 9295 | 14.5 % |
+| Nobody the order can use | 0 | 0.0 % |
+| All | 63954 | 100 % |
+
+Of the 9295 statements a company robot has, 1984 have a freelancer out who leaves during the statement. A world's share of statements with nobody: 0 (0 to 0; most 0) %; with only a company robot: 8.5 (3.1 to 31; most 37.7) %.
+
+| Freelancers that can be handed a statement | Statements | Share |
+|---|---|---|
+| 0 | 9295 | 14.5 % |
+| 1 | 22897 | 35.8 % |
+| 2 | 18718 | 29.3 % |
+| 3 | 9111 | 14.2 % |
+| 4 | 3368 | 5.3 % |
+| 5 | 527 | 0.8 % |
+| 6 | 38 | 0.1 % |
+
+A world has 4 (2 to 6; most 6) freelancers among its twelve robots (457 of 1452 robots).
+
+**Beside Q1's default band, 30 to 70.** The dial is drawn evenly inside the band, a world at a time.
+
+| A world seeded at | Measures with a statement | Its first statement, the median world | One world in ten waits | Its longest stretch with no statement in 2,000 measures, the median world |
+|---|---|---|---|---|
+| 30, the band's low end | 15.5 %, about one in six | measure 34, 2 min 16 s at 60 BPM | 154 measures, over 10 minutes | 194 measures, about 13 minutes |
+| 50, its middle | 26.2 %, about one in four | measure 20, 1 min 20 s | 66 measures, 4 min 24 s | 118 measures, about 8 minutes |
+| 70, its high end | 37.0 %, about three in eight | measure 14, 56 s | 38 measures, 2 min 32 s | 72 measures, under 5 minutes |
+| 100 (outside the band) | 52.9 % | measure 12, 48 s | 24 measures, 1 min 36 s | 12 measures: span 0 |
+
+**What the tables say.** This reading is Claude's, for Gate A. Nothing was changed on it.
+
+- **The dial is the share of spans, and the spans follow it:** 29.4, 49.6, 70.0 and 100 % of the 15,009 later spans
+  carry the tune. A statement sounds in a little over half a carrying span's measures, which is the cycle.
+- **The low end of the band is sparse.** At 30 the median world goes 13 minutes at 60 BPM somewhere in its 2,000
+  measures with no statement, and one world in ten waits over 10 minutes for its first. He asked for passages
+  without the tune and for no start "right off the bat"; whether 13 minutes is such a passage is his call. A band of
+  50 to 70 would bring the median longest stretch to between 5 and 8 minutes.
+- **A statement in the clear comes 26 to 31 times in 2,000 measures at any dial in the band:** about once in 70
+  measures. At 100 it comes once a world, because no later span is then without the tune.
+- **Back-to-back statements.** 51.5 % of later spans end on a statement. Where the next span carries too, it opens
+  on one, sung by the next robot in the order. At a dial of 50 that is about one span boundary in eight.
+- **Casting is never empty on the Full tier.** A freelancer has the statement 85.5 % of the time and a company robot
+  14.5 %; no statement of 63,954 has nobody. In 35.8 % of statements one freelancer is the only choice, so "a
+  different freelancer each trip" has a choice to make in about half of them (49.7 %). A world has a
+  median of four freelancers. The phone's four voices are not in this sim (A25); Gate B hears them.
+- **A short trip is one in 6.4** (15.5 % of 17,895 trips are four measures or fewer), against the spec's one in
+  seven.
