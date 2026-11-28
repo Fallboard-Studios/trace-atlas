@@ -10,8 +10,11 @@ checks of Checkpoints A, B and C (Results). The branch is cut from `docs/world-m
 `main`: the docs branch is not merged yet, and `main` (c32a5212) has not moved under it, so the tree is `main` with
 the idea, the intent, the spec and this plan on it (spec §6). Unpushed. Nothing outside the tests calls the four
 reads, `worldTune.ts` or `tunePresentation.ts`, so the live world is unchanged. A ticked task box means the task was
-built and committed; its acceptance criteria are checked in its commit message. Next: Crawford's review of
-Checkpoint C, then Task 16 (Phase 4, the runs, which end at Gate A).
+built and committed; its acceptance criteria are checked in its commit message. Phase 4's two runs (Tasks 16 and
+17) are in Results, 2026-11-27. **Gate A has not been read:** the build went on past it on Crawford's prompt
+("implement each remaining task in each phase") with nothing moved, and Task 18 stays open for what he keeps or
+moves (Results, "Gate A"). The review boxes of Checkpoints B and C are his and are unticked. Next: Task 19
+(Phase 5, the engine).
 
 ## Overview
 
@@ -687,10 +690,13 @@ without hunting for a world that draws it. Every decision takes a fixed number o
   **Estimated scope:** S
 
 ### Checkpoint = Gate A: the numbers (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
-- [ ] Results holds Task 16's and Task 17's tables.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean. (Checkpoint C's run stands: Tasks 16 and 17 changed
+      this file alone, so nothing under `src/` has moved since 6e7c18f8.)
+- [x] Results holds Task 16's and Task 17's tables.
 - [ ] **Crawford reads them and keeps or moves** spec §4's constants, §7.1's rules (A1 to A22), and Q1's band and
-      label. Nothing is wired or heard yet.
+      label. Nothing is wired or heard yet. (Not read yet. The build went on past this gate on his prompt of
+      2026-11-27, "implement each remaining task in each phase", with every constant, rule, band and label at its
+      first cut. Results, "Gate A", lists what the tables put to him.)
 
 - [ ] **Task 18: The picks, pinned**
 
@@ -1930,3 +1936,26 @@ A world has 4 (2 to 6; most 6) freelancers among its twelve robots (457 of 1452 
   median of four freelancers. The phone's four voices are not in this sim (A25); Gate B hears them.
 - **A short trip is one in 6.4** (15.5 % of 17,895 trips are four measures or fewer), against the spec's one in
   seven.
+
+### Gate A: the numbers (2026-11-27) — the tables are in; the read is Crawford's and has not happened
+
+The plan stops here for him. His prompt for this session was "Implement each remaining task in each phase", so the
+build went on with **nothing moved**: every constant of spec §4, every rule A1 to A22, the band of 30 to 70 and the
+label "Melody" are the first cuts. Task 18 is not done and its box is open: it records what he keeps or moves, and he
+has not read the tables. Nothing below was decided for him.
+
+What the two runs put to him, each with the rule or constant it belongs to:
+
+| The tables show | It belongs to | If he moves it |
+|---|---|---|
+| A third of robots sing their world's tune whole; 13.4 % sing one note of a tune that has more (Task 16) | A13, the slow singer; A17 and A18, who sings | A rule: a task with its RED test. Casting by floor would be one more condition where the lead is chosen (Task 20). |
+| The short notes miss their syncopation in 55 of 121 worlds, because the long notes take the beats first (Task 16) | A6, the short notes' places | A rule in `placeShortNotes`. |
+| Two tunes are one note throughout, and 26 use two notes (Task 16) | A9, bar 1's two notes; A10, the echo | A rule in `tunePlaces`. |
+| A rest-led tune is three or four notes (Task 16) | `TUNE_REST_LEAD_SHARE_*`, `TUNE_LEAD_ODDS_*` | Constants; the tests read them. |
+| On the B chord 12.9 % of notes play as written, on the Db chord 35.6 % (Task 16) | §1.7; the chord table is not this feature's | Gate B hears it. |
+| At a dial of 30 the median world's longest stretch with no statement is about 13 minutes at 60 BPM (Task 17) | Q1, the band | `classic.ts`'s row and the pins Task 26 names. |
+| Two statements run back to back at about one span boundary in eight at a dial of 50 (Task 17) | A16, the cycle | A rule in `tunePlaceAt`. |
+
+Each is a pure function or a constant. The engine (Phase 5) reads the functions and none of the numbers, so a move
+after the fact changes the function, its tests and these tables, and no engine code. The one exception is casting by
+floor, noted above.
