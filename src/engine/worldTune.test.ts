@@ -960,18 +960,33 @@ describe('tunePlaces (roadmap 95, spec §1.6)', () => {
     expect(read).toBeGreaterThan(400);
   });
 
-  it('at a Pitch Repeat of 1 gives every bar-2 note the place of its match in bar 1, by order, round and round', () => {
-    // Three notes in bar 1 and seven in bar 2: the fourth of bar 2 matches the first of bar 1 again.
-    const notes = startingOn(0, 5, 11, BAR, BAR + 1, BAR + 4, BAR + 6, BAR + 9, BAR + 12, BAR + 15);
-    const rand = alea('tune-places-echo');
-    const firsts = new Set<string>();
-    for (let n = 0; n < 200; n++) {
-      const places = tunePlaces(notes, 1, rand);
-      for (let j = 0; j < 7; j++) expect(places[3 + j], `bar 2 note ${j} of ${places.join(' ')}`).toBe(places[j % 3]);
-      firsts.add(places.slice(0, 3).join(' '));
+  it('opens bar 2 as bar 1 opened: its first round(Pitch Repeat x (its notes - 1)) notes take the places of bar 1 first notes, in order', () => {
+    // Four notes in bar 1 on places 0, 1, 2 and 3; five in bar 2, whose own draws are all place 7.
+    const notes = startingOn(0, 4, 8, 12, BAR, BAR + 3, BAR + 6, BAR + 9, BAR + 12);
+    const bar1: [number, number][] = [0, 1, 2, 3].map((place) => [0.5, drawFor(place)]);
+    const own: [number, number][] = Array.from({ length: 5 }, () => [0, drawFor(7)]);
+    const at = (pitchRepeat: number) => tunePlaces(notes, pitchRepeat, placeDraws(bar1, 0.5, own).rand).slice(4);
+    expect(at(0)).toEqual([7, 7, 7, 7, 7]);
+    // round(0.2 x 4) is 1, round(0.5 x 4) is 2, round(0.8 x 4) is 3.
+    expect(at(0.2)).toEqual([0, 7, 7, 7, 7]);
+    expect(at(0.5)).toEqual([0, 1, 7, 7, 7]);
+    expect(at(0.8)).toEqual([0, 1, 2, 7, 7]);
+    expect(at(1)).toEqual([0, 1, 2, 3, 7]);
+    // Half a note rounds up: round(0.375 x 4) is 2, and a hair under is 1.
+    expect(at(0.375)).toEqual([0, 1, 7, 7, 7]);
+    expect(at(0.375 - NEAR)).toEqual([0, 7, 7, 7, 7]);
+  });
+
+  it('never copies bar 2 last note, and never more notes than bar 1 has: it does not go round bar 1 again', () => {
+    // Two notes in bar 1 and five in bar 2: at a Pitch Repeat of 1 two are copied, and the third is its own.
+    const more = startingOn(0, 8, BAR, BAR + 3, BAR + 6, BAR + 9, BAR + 12);
+    const own: [number, number][] = Array.from({ length: 5 }, () => [0, drawFor(7)]);
+    expect(tunePlaces(more, 1, placeDraws([[0.5, drawFor(2)], [0.5, drawFor(4)]], 0.5, own).rand)).toEqual([2, 4, 2, 4, 7, 7, 7]);
+    // A bar 2 of one note is its own, whatever the Pitch Repeat.
+    for (const pitchRepeat of [0, 0.5, 1]) {
+      const draws = placeDraws([[0.5, drawFor(2)], [0.5, drawFor(4)]], 0.5, [[0, drawFor(6)]]);
+      expect(tunePlaces(startingOn(0, 8, BAR + 4), pitchRepeat, draws.rand), `at ${pitchRepeat}`).toEqual([2, 4, 6]);
     }
-    // Precondition: bar 1 was many different things.
-    expect(firsts.size).toBeGreaterThan(20);
   });
 
   it('at a Pitch Repeat of 0 copies none: every bar-2 note has its own draw', () => {
@@ -980,27 +995,25 @@ describe('tunePlaces (roadmap 95, spec §1.6)', () => {
     expect(tunePlaces(startingOn(0, 8, BAR, BAR + 4, BAR + 8), 0, draws.rand)).toEqual([0, 1, 5, 6, 7]);
   });
 
-  it('copies on a roll under the Pitch Repeat, and draws its own on a roll at it or over', () => {
+  it('reads no roll for the copies: which notes are copied is the Pitch Repeat and the count alone', () => {
     const notes = startingOn(0, 8, BAR, BAR + 4, BAR + 8, BAR + 12);
-    const draws = placeDraws([[0.5, drawFor(0)], [0.5, drawFor(1)]], 0.5, [
-      [0.6 - NEAR, drawFor(5)],
-      [0.6, drawFor(6)],
-      [1 - NEAR, drawFor(7)],
-      [0, drawFor(4)],
-    ]);
-    expect(tunePlaces(notes, 0.6, draws.rand)).toEqual([0, 1, 0, 6, 7, 1]);
+    for (const roll of [0, 0.6 - NEAR, 0.6, 1 - NEAR]) {
+      const own: [number, number][] = [5, 6, 7, 4].map((place) => [roll, drawFor(place)]);
+      // round(0.6 x 3) is 2: the first two are bar 1's, the last two their own draws.
+      expect(tunePlaces(notes, 0.6, placeDraws([[0.5, drawFor(0)], [0.5, drawFor(1)]], 0.5, own).rand), `a roll of ${roll}`).toEqual([0, 1, 0, 1, 7, 4]);
+    }
   });
 
   it('matches by order and not by step: a bar-2 note copies the note of bar 1 in the same place in line, wherever either starts', () => {
     // Bar 1 on its steps 0 and 6, bar 2 on its steps 6 and 10. By step, the first of bar 2 would match the second of
     // bar 1, and the second would match nothing.
-    const draws = placeDraws([[0.5, drawFor(2)], [0.5, drawFor(4)]], 0.5, [[0, drawFor(7)], [0, drawFor(7)]]);
-    expect(tunePlaces(startingOn(0, 6, BAR + 6, BAR + 10), 1, draws.rand)).toEqual([2, 4, 2, 4]);
+    const draws = placeDraws([[0.5, drawFor(2)], [0.5, drawFor(4)]], 0.5, [[0, drawFor(7)], [0, drawFor(7)], [0, drawFor(7)]]);
+    expect(tunePlaces(startingOn(0, 6, BAR + 6, BAR + 10, BAR + 13), 1, draws.rand)).toEqual([2, 4, 2, 4, 7]);
   });
 
   it('copies the place bar 1 ends with: a last note drawn again is copied as redrawn', () => {
-    const draws = placeDraws([[0.5, drawFor(0)], [0.5, drawFor(0)]], drawFor(3, PLACES.filter((place) => place !== 0)), [[0, drawFor(7)], [0, drawFor(7)]]);
-    expect(tunePlaces(startingOn(0, 8, BAR, BAR + 8), 1, draws.rand)).toEqual([0, 3, 0, 3]);
+    const draws = placeDraws([[0.5, drawFor(0)], [0.5, drawFor(0)]], drawFor(3, PLACES.filter((place) => place !== 0)), [[0, drawFor(7)], [0, drawFor(7)], [0, drawFor(7)]]);
+    expect(tunePlaces(startingOn(0, 8, BAR, BAR + 4, BAR + 8), 1, draws.rand)).toEqual([0, 3, 0, 3, 7]);
   });
 
   it('leaves bar 2 its own draws when bar 1 has no note, whatever the Pitch Repeat', () => {
@@ -1012,11 +1025,11 @@ describe('tunePlaces (roadmap 95, spec §1.6)', () => {
 
   it('counts a note in the bar it starts in: one that starts in bar 1 and sounds on into bar 2 is of bar 1', () => {
     // The long note starts on 12 and ends on 20; the note on 20 is bar 2's first and copies it.
-    const crossing = [{ start: 12, sixteenths: 8 }, { start: 20, sixteenths: 4 }];
-    expect(tunePlaces(crossing, 1, placeDraws([[0, drawFor(3)]], 0.5, [[0, drawFor(6)]]).rand)).toEqual([3, 3]);
+    const crossing = [{ start: 12, sixteenths: 8 }, { start: 20, sixteenths: 4 }, { start: 26, sixteenths: 2 }];
+    expect(tunePlaces(crossing, 1, placeDraws([[0, drawFor(3)]], 0.5, [[0, drawFor(6)], [0, drawFor(5)]]).rand)).toEqual([3, 3, 5]);
     // A note on bar 2's first sixteenth is bar 2's; one on the sixteenth before is bar 1's, and is not a copy.
-    expect(tunePlaces(startingOn(BAR - 1, BAR), 1, placeDraws([[0, drawFor(3)]], 0.5, [[0, drawFor(6)]]).rand)).toEqual([3, 3]);
-    expect(tunePlaces(startingOn(BAR - 2, BAR - 1), 1, placeDraws([[0, drawFor(3)], [0, drawFor(6)]], 0.5).rand)).toEqual([3, 6]);
+    expect(tunePlaces(startingOn(BAR - 1, BAR, BAR + 4), 1, placeDraws([[0, drawFor(3)]], 0.5, [[0, drawFor(6)], [0, drawFor(5)]]).rand)).toEqual([3, 3, 5]);
+    expect(tunePlaces(startingOn(BAR - 2, BAR - 1, BAR + 4), 1, placeDraws([[0, drawFor(3)], [0, drawFor(6)]], 0.5, [[0, drawFor(5)]]).rand)).toEqual([3, 6, 5]);
   });
 
   it('takes two draws a note and one after bar 1, used or not', () => {
@@ -1045,7 +1058,7 @@ describe('tunePlaces (roadmap 95, spec §1.6)', () => {
     expect(asDrawn).toEqual([2, 3, 5, 6, 7]);
     // A note that copies still takes its pick: the note after it reads its own.
     const copying = tunePlaces(notes, 0.5, placeDraws([[0.5, drawFor(2)], [0.5, drawFor(3)]], 0.5, later).rand);
-    expect(copying).toEqual([2, 3, 2, 6, 2]);
+    expect(copying).toEqual([2, 3, 2, 6, 7]);
   });
 });
 

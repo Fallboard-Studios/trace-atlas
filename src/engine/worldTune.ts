@@ -313,11 +313,13 @@ function weightedPlace(draw: number, places: readonly number[]): number {
  * Each note's place in the chord table's commonest notes (harmonySystem's commonNotes), 0 to 7, for `notes` in start
  * order (§1.6). A place is index data, never a letter (the Melody Logic guardrail). A note belongs to the bar it
  * starts in. Bar 1: a weighted draw each, the commoner the likelier (A7); if it has two notes or more and all drew one
- * place, its last note is drawn again from the other places by the same weights (A9). After bar 1: a note takes the
- * place of the matching note of bar 1 on a roll under `pitchRepeat`, and a weighted draw of its own otherwise; the
- * match is by order, round and round (A10), and a bar 1 with no note gives nothing to copy. Two draws a note, the
- * roll then the pick, and the redraw's one after bar 1's notes, each taken whether used or not, so a note reads the
- * same two draws whatever came before it. Pure.
+ * place, its last note is drawn again from the other places by the same weights (A9). After bar 1, bar 2 answers it
+ * (Crawford, 2026-11-28): it opens as bar 1 did and ends its own way. Its first `round(pitchRepeat × (its notes − 1))`
+ * notes take the places of bar 1's first notes, in order, and no more of them than bar 1 has; every later note has a
+ * weighted draw of its own. So bar 2's last note is always its own, bar 1 is never gone round twice, and a bar 1
+ * with no note gives nothing to copy. Two draws a note, a roll (not read here) then the pick, and the redraw's one
+ * after bar 1's notes, each taken whether used or not, so a note reads the same two draws whatever came before it.
+ * Pure.
  */
 export function tunePlaces(notes: readonly TuneRhythmNote[], pitchRepeat: number, rand: () => number): number[] {
   const everyPlace = NOTE_INDEX_WEIGHTS.map((_, place) => place);
@@ -332,10 +334,11 @@ export function tunePlaces(notes: readonly TuneRhythmNote[], pitchRepeat: number
   if (inBar1 >= 2 && places.every((place) => place === places[0])) {
     places[inBar1 - 1] = weightedPlace(redraw, everyPlace.filter((place) => place !== places[0]));
   }
+  const copies = Math.min(inBar1, Math.round(pitchRepeat * (notes.length - inBar1 - 1)));
   for (let i = inBar1; i < notes.length; i++) {
-    const roll = rand();
+    rand();
     const own = weightedPlace(rand(), everyPlace);
-    places.push(inBar1 > 0 && roll < pitchRepeat ? places[(i - inBar1) % inBar1] : own);
+    places.push(i - inBar1 < copies ? places[i - inBar1] : own);
   }
   return places;
 }
@@ -355,7 +358,7 @@ export interface TuneNote extends TuneRhythmNote {
 export interface WorldTune extends TuneShares {
   /** Its notes, in start order. */
   notes: readonly TuneNote[];
-  /** The odds a note of bar 2 took the place of its match in bar 1 (§1.6), TUNE_PITCH_REPEAT_MIN to MAX. */
+  /** The share of bar 2's notes, its last aside, that open it as bar 1 opened (§1.6), TUNE_PITCH_REPEAT_MIN to MAX. */
   pitchRepeat: number;
 }
 
