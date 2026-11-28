@@ -431,11 +431,11 @@ describe('worldTransition', () => {
     });
 
     it('does NOT draw the tune dial again: it is drawn with the world name, as the tempo is, and a coordinates move keeps the name (docs/specs/WORLD_MELODY.md §1.15; the plan Open Question 8)', () => {
-      useAudioStore.getState().setTuneAmount(95); // outside the [30, 70] band, so it cannot be a draw
+      useAudioStore.getState().setTuneAmount(20); // outside the [70, 100] band, so it cannot be a draw
       const pushed = vi.spyOn(AudioEngine, 'setTuneAmount');
       retransmitWorld({ coordinates: { x: 1000, y: 2000 } });
       retransmitWorld({ coordinates: { x: -37, y: 5 } });
-      expect(useAudioStore.getState().tuneAmount).toBe(95);
+      expect(useAudioStore.getState().tuneAmount).toBe(20);
       expect(pushed).not.toHaveBeenCalled();
       pushed.mockRestore();
     });
@@ -607,7 +607,7 @@ describe('worldTransition', () => {
     });
 
     it("draws the tune dial again from the NEW world name, a hand-set value replaced, and pushes it to the engine (docs/specs/WORLD_MELODY.md §1.15)", () => {
-      useAudioStore.getState().setTuneAmount(95); // outside the [30, 70] band, so it cannot be a draw
+      useAudioStore.getState().setTuneAmount(20); // outside the [70, 100] band, so it cannot be a draw
       const pushed = vi.spyOn(AudioEngine, 'setTuneAmount');
       retransmitWorld({ attenuationStyleName: 'Kryndara' });
       const attenuationStyle = selectCurrentAttenuationStyle(useAttenuationStyleStore.getState())!;
@@ -1672,7 +1672,7 @@ describe('worldTransition', () => {
     describe('the tune dial under a theme', () => {
       it('a theme riding on a plot move draws the dial again beside the tempo, a hand-set value replaced, and pushes it', () => {
         initializeLocale(DEFAULT_LOCALE_ID, { startSystems: false });
-        useAudioStore.getState().setTuneAmount(95); // outside the [30, 70] band, so it cannot be a draw
+        useAudioStore.getState().setTuneAmount(20); // outside the [70, 100] band, so it cannot be a draw
         useAudioStore.getState().setBPM(190);
         const pushed = vi.spyOn(AudioEngine, 'setTuneAmount');
 
@@ -1689,13 +1689,13 @@ describe('worldTransition', () => {
 
       it('a theme picked in place leaves a hand-set dial alone when its band does not move the draw', () => {
         initializeLocale(DEFAULT_LOCALE_ID, { startSystems: false });
-        useAudioStore.getState().setTuneAmount(95);
+        useAudioStore.getState().setTuneAmount(20);
         const pushed = vi.spyOn(AudioEngine, 'setTuneAmount');
 
         retransmitWorld({ theme: 'float' });
 
         expect(useLoadingStore.getState().theme).toBe('float');
-        expect(useAudioStore.getState().tuneAmount).toBe(95);
+        expect(useAudioStore.getState().tuneAmount).toBe(20);
         expect(pushed).not.toHaveBeenCalled();
         pushed.mockRestore();
       });

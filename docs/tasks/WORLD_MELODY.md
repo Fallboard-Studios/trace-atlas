@@ -11,9 +11,9 @@ task was built and committed; its acceptance criteria are checked in its commit 
 
 - **The live world changed at Task 27.** From that commit a world has a tune: the store draws the dial with the
   world's name and pushes it to the engine.
-- **Gate A has not been read.** The build went on past it on Crawford's prompt ("implement each remaining task in
-  each phase") with nothing moved: every constant, rule, band and label is its first cut. Task 18 stays open for what
-  he keeps or moves (Results, "Gate A").
+- **Gate A was read on 2026-11-28,** after the build had gone on past it on Crawford's prompt ("implement each
+  remaining task in each phase"). He moved the dial's band to 70 to 100 and nothing else, and Task 18 set it
+  (Results, "Gate A and Gate B: his answers" and "Task 18").
 - **Gate B is his ear, and it has not happened.** The listening list is in Results, "Task 34". Phase 8 (Tasks 35 to
   37, the docs) depends on Gate B by its own dependency lines and has not been started. Task 37's CLAUDE.md wording
   is his to see again before any commit.
@@ -26,7 +26,7 @@ task was built and committed; its acceptance criteria are checked in its commit 
   §1.18): a world opens on its tune, the lead sings every note, the quickest attack leads, and the tune is a line
   with a shape whose second bar answers its first. That listen is not Gate B.
 
-Next: Crawford's read of Gate A and his listen at Gate B; then whatever he moves, Task 18, and Phase 8.
+Next: Crawford's listen without the aids for Gate B's open questions (1, 3, 4, 6 and 7), then Phase 8.
 
 ## Overview
 
@@ -713,7 +713,7 @@ without hunting for a world that draws it. Every decision takes a fixed number o
       2026-11-27, "implement each remaining task in each phase", with every constant, rule, band and label at its
       first cut. Results, "Gate A", lists what the tables put to him.)
 
-- [ ] **Task 18: The picks, pinned**
+- [x] **Task 18: The picks, pinned** (2026-11-28: the band to 70 to 100, nothing else moved; Results, "Task 18")
 
   **Description:** Whatever Gate A moved is changed in `src/constants/index.ts` and the spec, the runs it touches are
   run again into Results, and any test that names a moved value moves in the same commit. A moved rule (one of A1 to
@@ -723,8 +723,9 @@ without hunting for a world that draws it. Every decision takes a fixed number o
   **Proof:** RED test where a rule moves (the test fails first); otherwise Run.
 
   **Acceptance criteria:**
-  - [ ] The constants are Gate A's, each with his date in its comment.
-  - [ ] Results holds the final rows, and spec §4 and §7 carry the same numbers and rules.
+  - [x] The constants are Gate A's, each with his date in its comment. (The one that moved is a band, so it is in
+        `src/data/bands/classic.ts`, not `src/constants/index.ts`.)
+  - [x] Results holds the final rows, and spec §4 and §7 carry the same numbers and rules.
 
   **Verification:**
   - [ ] `npx vitest run src/engine/worldTune.test.ts src/engine/worldTune.worlds.test.ts src/engine/tunePresentation.test.ts`
@@ -2413,4 +2414,33 @@ Questions 2 and 5 are answered, and he moved nothing for them.
 - **The four open review boxes** (before Phase 3, Phase 4, Task 24 and Phase 7) are marked passed ("Mark them as
   passed").
 
-**Next:** Task 18 (the band), then his listen without the aids for Gate B's open questions, then Phase 8.
+### Task 18: the band, pinned (2026-11-28)
+
+**What moved.** Gate A moved one value: Classic's `tuneAmount` band, `{ min: 30, max: 70 }` to `{ min: 70, max: 100 }`
+in `src/data/bands/classic.ts`, his words and date in its comment. No constant in `src/constants/index.ts` and no rule
+of A1 to A22 moved, so no rule task was inserted and the proof is a run.
+
+**The pins.** The band's one pinned row in `resolveBands.test.ts` was moved first and failed (the two Classic parity
+cases), then the row moved and it passed. Eight cases in `audioStore.test.ts`, `worldTransition.test.ts` and
+`aspectDeal.widened.test.ts` hand-set the dial to 95 as a value "outside the band, so it cannot be a draw". Under 70 to
+100 it can be one, so each now sets 20, and the one that held `band.max < 95` holds `band.min > 20`.
+
+**The run.** Task 17's presence table again, at the band's ends and middle, under today's rules (span 0 carries, so
+every world's first statement is at measure 0). A throwaway `vite-node` script in the session scratchpad, not
+committed; the casting table is not re-run, because it was cast at a dial of 100 and the band does not change it.
+
+| Dial | Later spans that carry | Measures a statement sounds in | A world's share of such measures | Measures in a carrying span | The longest run of measures with no statement | In seconds at 60 BPM | Statements in the clear, a world |
+|---|---|---|---|---|---|---|---|
+| 70 | 70 % of 14905 | 37.4 % | 37.4 (34.3 to 40.4; most 43.3) % | 70.2 % | 72 (48 to 132; most 206) | 288 s (192 s to 528 s; most 824 s) | 26 (22 to 32; most 38) |
+| 85 | 85 % of 14905 | 45.3 % | 45.4 (43 to 47.8; most 49) % | 85.1 % | 44 (32 to 76; most 162) | 176 s (128 s to 304 s; most 648 s) | 17 (13 to 21; most 26) |
+| 100 | 100 % of 14905 | 53.2 % | 53.2 (52.8 to 53.7; most 54.2) % | 100 % | 2 (2 to 2; most 2) | 8 s | 1 (1 to 1; most 1) |
+
+Spreads are over the 121 worlds: the median (p10 to p90; the most), over measures 0 to 1,999. At the band's low end
+the median world's longest stretch with no statement is under 5 minutes at 60 BPM (it was about 13 at 30); at its
+middle about 3. At 100 the only gap is a cycle's two own bars, and the one statement in the clear is span 0's.
+
+**Checks.** `npm run build:types` clean; `npm run lint` 0 errors (the four standing warnings and the Babel note on
+`AudioEngine.test.ts`); `npm test` 15,239 passed, 0 failed, 2 skipped. Task 18's own line, the three tune files,
+passes within it.
+
+**Next:** his listen without the aids for Gate B's open questions (1, 3, 4, 6 and 7), then Phase 8.

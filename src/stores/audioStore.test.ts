@@ -1196,8 +1196,8 @@ describe('useAudioStore - tuneAmount / setTuneAmount (the world melody dial)', (
 
   it('regenerateTuneAmountFromSeed draws the name given and pushes it, a hand-set value replaced', async () => {
     const { useAudioStore, push, generateTuneAmount, band } = await loadStore();
-    useAudioStore.getState().setTuneAmount(95); // outside the band, so it cannot be a draw
-    expect(band.max).toBeLessThan(95);
+    useAudioStore.getState().setTuneAmount(20); // outside the band, so it cannot be a draw
+    expect(band.min).toBeGreaterThan(20);
     push.mockClear();
 
     useAudioStore.getState().regenerateTuneAmountFromSeed('a-different-as-id', 'Zenith');
@@ -1210,7 +1210,7 @@ describe('useAudioStore - tuneAmount / setTuneAmount (the world melody dial)', (
 
   it('a change of the world name draws the dial again and pushes it: it is not carried from world to world', async () => {
     const { useAudioStore, push, generateTuneAmount, useAttenuationStyleStore, style } = await loadStore();
-    useAudioStore.getState().setTuneAmount(95);
+    useAudioStore.getState().setTuneAmount(20);
     useAudioStore.getState().setHumanize(18);
     push.mockClear();
 
@@ -1237,13 +1237,13 @@ describe('useAudioStore - tuneAmount / setTuneAmount (the world melody dial)', (
 
   it('a draw of the Audio Rig for another name leaves the dial alone: only its own draw moves it', async () => {
     const { useAudioStore, push } = await loadStore();
-    useAudioStore.getState().setTuneAmount(95);
+    useAudioStore.getState().setTuneAmount(20);
     push.mockClear();
 
     useAudioStore.getState().regenerateGlobalAudioFromSeed('a-different-as-id', 'Zenith');
     useAudioStore.getState().regenerateBpmFromSeed('a-different-as-id', 'Zenith');
 
-    expect(useAudioStore.getState().tuneAmount).toBe(95);
+    expect(useAudioStore.getState().tuneAmount).toBe(20);
     expect(push).not.toHaveBeenCalled();
   });
 });

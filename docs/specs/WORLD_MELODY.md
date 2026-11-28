@@ -340,7 +340,7 @@ the tempo's (**code**):
 | The seed | `generateAttenuationStyleBpm` in `src/utils/bpmSeed.ts`: an even draw (`getUniformSeededVal`) on the world's name, at `'globalAudio.bpm'`, into `getBand('bpm')` | `generateTuneAmount` in `src/utils/globalAudioSeed.ts`, at `'globalAudio.tuneAmount'`, into `getBand('tuneAmount')`, quantized to the slider's step. |
 | When it is drawn | `regenerateBpmFromSeed`: at page load and on every change of the world's name (the style-sync in `audioStore.ts`), and where a theme riding on a plot move reseeds the global half (`regenerateGlobalHalfFromSeed` in `src/systems/worldTransition.ts`). A plot move alone leaves it. | `regenerateTuneAmountFromSeed`, called beside it in both places. A new name starts the dial again, a hand-set value included. A plot move under the same name leaves it, as it leaves the tempo (the plan's Open Question 8). |
 | A theme change | `GlobalHalfMoves.bpm`, `deriveGlobalHalfMoves` and `applyGlobalHalfMoves` in `audioStore.ts` | A `tuneAmount` beside `bpm`: drawn again when the new theme's band moves the draw. |
-| The band | `'bpm'`, a key of its own in `src/data/bands/bandKeys.ts`; `bpm: { min: 40, max: 100 }` in `src/data/bands/classic.ts` | `'tuneAmount'` joins `WORLD_RANGE_KEYS`; Classic's is `{ min: 30, max: 70 }` (Q1). No theme or aspect column names it. |
+| The band | `'bpm'`, a key of its own in `src/data/bands/bandKeys.ts`; `bpm: { min: 40, max: 100 }` in `src/data/bands/classic.ts` | `'tuneAmount'` joins `WORLD_RANGE_KEYS`; Classic's is `{ min: 70, max: 100 }` (Q1, set at Gate A). No theme or aspect column names it. |
 | The control | `BPM_SCHEMA` in `src/data/audioRigConfig.ts`; `PacingPanel` in `src/components/panels/screen/screens/FleetParamsScreen.tsx`, box `fleetParams.pacing.p1` | `TUNE_AMOUNT_SCHEMA`: a horizontal `SliderLinear`, 0 to 100 by 1, id `audioRig.tuneAmount`. A third row of that box, under Tempo and Humanize (Q3). |
 | The words | `'fleet.pacing.tempo'` in `src/content/copy/fleet.ts`, and a line in the `'fleet.pacing'` and `'fleet.world'` intros | `'fleet.pacing.tuneAmount'`: "Melody", a unit of " %", one line of help, and a line in each intro. Stand-in, marked for backlog 62's pass (Q1). |
 | A save | `SessionPayload.bpm` in `src/types/session.ts`; `buildSessionPayload` and `applySessionPayload` in `src/utils/sessionDiff.ts` | `tuneAmount?`: the live value written every time and restored through the setter, after the world change. A value that is not a finite number is ignored. A save without it leaves the dial as the world change left it. |
@@ -847,8 +847,9 @@ First cuts; Gate A may move any of them.
 - **A21. In the clear** is −12 dB for the tune's two bars, in the first cycle of a carrying span that follows a span
   without the tune. If nobody can sing then, that span has no statement in the clear.
 - **A22. Dynamics and Humanize apply to the tune.** Not asked about; they are the performer's and the fleet's.
-- **A23. The dial** is a whole number from 0 to 100, the share of spans, seeded evenly from 30 to 70 on the world's
-  name, with the stand-in label "Melody". **It is drawn again with each world's name, as the tempo is** (Crawford's
+- **A23. The dial** is a whole number from 0 to 100, the share of spans, seeded evenly from 70 to 100 on the world's
+  name (Crawford at Gate A, 2026-11-28: "For now 70 - 100"; the first cut was 30 to 70), with the label "Melody"
+  ("Fine for now"). **It is drawn again with each world's name, as the tempo is** (Crawford's
   answer to Q2, 2026-11-27, and "don't mimic humanize": the first draft of this line carried it from world to world,
   as Humanize and the automation settings are). A new name replaces a hand-set value; a save or a link then sets it.
   Still Claude's: a plot move under the same name leaves the dial where it is, because that is what the tempo does
@@ -868,7 +869,9 @@ ok. 7) no." Each question is kept as it was asked, with its answer after it.
 
 - **Q1. The dial's seeded band and its label.** 30 to 70 % of spans and "Melody" are stand-ins. With the cycle
   halving it again, 50 % of spans is a statement in about a quarter of measures. Default: as written; Gate A's
-  presence table is where he sets it. **Answer: "fine".** The default stands.
+  presence table is where he sets it. **Answer: "fine".** The default stood until Gate A (2026-11-28), where he
+  read the presence table, said of 30 "that's way too sparse", and moved the band: **"For now 70 - 100".** The label
+  stays "Melody". Classic's row and the plan's Task 18 carry it.
 - **Q2. Does the dial start again in each world?** As first written it followed Humanize: seeded when the page
   loads, then left where it is as he moves from world to world, and set by a save or a link. The other reading draws
   it again for every world, as Tempo is. Default: as Humanize. **Answer: "the dial should start again in each

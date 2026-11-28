@@ -498,11 +498,11 @@ describe('deriveGlobalHalfMoves: the two world keys new at T6 (themes-58 T6)', (
     const classic = withLoading(CLASSIC_PLAIN, () => generateTuneAmount(...STYLE));
     const moves = halfMoves({ tuneAmount: { min: classic, max: classic } });
     expect('tuneAmount' in moves).toBe(false);
-    useAudioStore.getState().setTuneAmount(95);
+    useAudioStore.getState().setTuneAmount(20);
     const setTuneAmount = vi.spyOn(AudioEngine, 'setTuneAmount').mockImplementation(() => {});
     useAudioStore.getState().applyGlobalHalfMoves(moves);
     expect(setTuneAmount).not.toHaveBeenCalled();
-    expect(useAudioStore.getState().tuneAmount).toBe(95);
+    expect(useAudioStore.getState().tuneAmount).toBe(20);
   });
 
   it('tuneAmount: a theme that names no band for it carries none, whatever else it moves', () => {

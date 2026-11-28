@@ -159,7 +159,8 @@ const EXPECTED: BandTable = {
   humanize: { min: 2, max: 6 },
   'lfoLink.lpf.frequency': { min: 5, max: 60, lit: 0.66 },
   // A third world key (docs/specs/WORLD_MELODY.md §1.15, Q1): the world tune's dial, the share of spans that carry it.
-  tuneAmount: { min: 30, max: 70 },
+  // 70 to 100 at Gate A (Crawford, 2026-11-28: "For now 70 - 100").
+  tuneAmount: { min: 70, max: 100 },
 
   // Robots (spawnSystem.ts). ATTACK/DECAY/SUSTAIN/RELEASE_RANGE (to ENVELOPE_TIME_MAX_SECONDS, 0-1); Attack and Release
   // start at their sliders' floors (15 ms, 20 ms: shorter edges click).
