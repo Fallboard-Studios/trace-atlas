@@ -927,7 +927,7 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 The dial is a world's pacing setting, drawn again with each world's name as the tempo is. It is not built on
 Humanize's seed-once path (Architecture Decisions).
 
-- [ ] **Task 25: `fleet.ts`, `audioRigConfig.ts` — the dial's words and its schema**
+- [x] **Task 25: `fleet.ts`, `audioRigConfig.ts` — the dial's words and its schema**
 
   **Description:** Spec §1.15, with Gate A's label. A content entry `'fleet.pacing.tuneAmount'`: the label ("Melody"
   unless he moved it), a unit of " %", and one line of help saying what the share is and that 0 turns the tune off.
@@ -954,7 +954,7 @@ Humanize's seed-once path (Architecture Decisions).
 
   **Estimated scope:** S
 
-- [ ] **Task 26: `bandKeys.ts`, `classic.ts`, `globalAudioSeed.ts` — the band and the seed**
+- [x] **Task 26: `bandKeys.ts`, `classic.ts`, `globalAudioSeed.ts` — the band and the seed**
 
   **Description:** Spec §1.15, with Gate A's band. `'tuneAmount'` joins `WORLD_RANGE_KEYS`, and Classic's row is
   `{ min: 30, max: 70 }` unless he moved it. No theme or aspect column names it. `generateTuneAmount(id, name)` in
@@ -983,7 +983,7 @@ Humanize's seed-once path (Architecture Decisions).
 
   **Estimated scope:** S
 
-- [ ] **Task 27: `audioStore.ts` — the dial in the store, drawn with each world's name**
+- [x] **Task 27: `audioStore.ts` — the dial in the store, drawn with each world's name**
 
   **Description:** Spec §1.15, Q2 as answered. **The live world changes here:** from this commit a world has a tune.
   `tuneAmount` (0 until the first draw; no sentinel) and `setTuneAmount`: truncated to a whole number, clamped to
@@ -1019,7 +1019,7 @@ Humanize's seed-once path (Architecture Decisions).
 
   **Estimated scope:** M
 
-- [ ] **Task 28: `audioStore.ts`, `worldTransition.ts` — a theme change**
+- [x] **Task 28: `audioStore.ts`, `worldTransition.ts` — a theme change**
 
   **Description:** Spec §1.15. `GlobalHalfMoves` gains `tuneAmount`. `deriveGlobalHalfMoves` draws it under each
   loading and carries it only when the two draws differ; `applyGlobalHalfMoves` writes it through the setter. So a
@@ -1046,7 +1046,7 @@ Humanize's seed-once path (Architecture Decisions).
 
   **Estimated scope:** S
 
-- [ ] **Task 29: `FleetParamsScreen.tsx` — the dial in Pacing's first box**
+- [x] **Task 29: `FleetParamsScreen.tsx` — the dial in Pacing's first box**
 
   **Description:** Spec §1.15, Q3 as answered. A third row of box `fleetParams.pacing.p1`, under Tempo and Humanize:
   a `SliderLinear` on `TUNE_AMOUNT_SCHEMA`, its value from the store, its change through a module-level
@@ -1075,7 +1075,7 @@ Humanize's seed-once path (Architecture Decisions).
 
   **Estimated scope:** S
 
-- [ ] **Task 30: `session.ts`, `sessionDiff.ts` — a save**
+- [x] **Task 30: `session.ts`, `sessionDiff.ts` — a save**
 
   **Description:** Spec §1.15. `SessionPayload.tuneAmount?`. `buildSessionPayload` writes the live value every time.
   `applySessionPayload` restores it through `setTuneAmount`, after the world change, so a save's value wins over the
@@ -1100,7 +1100,7 @@ Humanize's seed-once path (Architecture Decisions).
 
   **Estimated scope:** S
 
-- [ ] **Task 31: `seedBaseline.ts`, `worldDiffCodec.ts` — a link**
+- [x] **Task 31: `seedBaseline.ts`, `worldDiffCodec.ts` — a link**
 
   **Description:** Spec §1.15. `tuneAmount` joins `WorldSeedBaseline` (the name's seeded value under the identity's
   loading), `WorldDiff` and `PACING_KEYS`, and `fillWorldFromSeed` takes the diff's value, else the seed's. On the
@@ -1131,12 +1131,18 @@ Humanize's seed-once path (Architecture Decisions).
   **Estimated scope:** S
 
 ### Checkpoint E: the dial
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean (note any failure that is not
-      this branch's).
-- [ ] Task 29's Look, done in a live browser and recorded here, or flagged as not done.
-- [ ] A world's tune is the same on every load, the dial is drawn with the world's name, and it is saved, loaded
-      and linked (spec §5.5).
-- [ ] Reviewed with Crawford before Phase 7.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean (note any failure that is not
+      this branch's). (2026-11-28, after Task 31: types clean; lint 0 errors, the 4 warnings and the one Babel note
+      Checkpoint D had; the suite 370 files, 15,183 passed, 0 failed, 2 skipped; the build built. Results has the
+      run.)
+- [x] Task 29's Look, done in a live browser and recorded here, or flagged as not done. (Done headless, on the dev
+      server at 1440 px and at 360 px: three rows in the first box, and the box keeps its width as the readout goes
+      from 0 % to 100 %. The dial's row is 20 px shorter than its neighbours, having no lore word; that is for his
+      eye. Not looked at: a real phone. Results.)
+- [x] A world's tune is the same on every load, the dial is drawn with the world's name, and it is saved, loaded
+      and linked (spec §5.5). (By test: Results lists which.)
+- [ ] Reviewed with Crawford before Phase 7. (His. Phase 7 was built in the same session, on his prompt to implement
+      each remaining task.)
 
 ---
 
@@ -2098,3 +2104,82 @@ below.
   measure). A measure is sixteen steps, so a few microseconds a measure is a few tenths of a microsecond a step at
   most. Roadmap 93 measured the audio thread too (`npm run perf:audio`); this task's bar is the per-step read
   (Open Question 7), and that run was not made.
+
+### Checkpoint E: the dial (2026-11-28)
+
+Phase 6 on `feature/world-melody`, one commit a task. **From Task 27 the live world has a tune:** the store draws the
+dial with the world's name and pushes it to the engine. Every mutant was applied to the source, the task's cases
+run, and the source restored; a killed mutant is one that failed at least one test.
+
+| Task | Commit | What it added | New tests | Mutants run, all killed |
+|---|---|---|---|---|
+| 25 | 7fc75ef1 | `'fleet.pacing.tuneAmount'`, the dial's line in two intros, `TUNE_AMOUNT_SCHEMA` | 6 | 11 (the plan names none) |
+| 26 | e1bfda32 | `'tuneAmount'` in `WORLD_RANGE_KEYS`, Classic's row, `generateTuneAmount`; the band table's pins moved | 9, and 5 checks in the pinned cases | 11 (the plan names none) |
+| 27 | 4fd66c65 | `tuneAmount`, `setTuneAmount`, `regenerateTuneAmountFromSeed`, the style-sync's call | 20 | 14, the plan's two among them (the setter not pushing; the draw skipped on a later name change) |
+| 28 | ce7be57e | `GlobalHalfMoves.tuneAmount`; the dial in `regenerateGlobalHalfFromSeed` | 5 | 9 (the plan names none) |
+| 29 | 26eb3b39 | the dial's row in Pacing's first box; the pinned row count moved from 2 to 3 | 8, 1 rewritten | 8 (the plan names none) |
+| 30 | 94485c55 | `SessionPayload.tuneAmount`, written into every save and restored after the world change | 13 | 10 (the plan names none) |
+| 31 | c2bca3c2 | `tuneAmount` in the seed baseline, the diff and `PACING_KEYS`; `ta` on the wire; the two fixtures | 4, 2 rewritten, 2 shape rows | 12, the plan's among them (`ta` written when the value equals the seed) |
+
+That is 65 new tests and 75 mutants, all killed.
+
+- **Checks, after Task 31.** `npm run build:types`: clean. `npm run lint`: 0 errors, the 4 warnings and the one Babel
+  note Checkpoint D had. The full suite, one run (`npx vitest run`): 370 files, 15,185 tests, 15,183 passed, 0
+  failed, 2 skipped (the two sim report tests), 249.5 s. Checkpoint D's run was 15,117 tests, 247.8 s. `npm run
+  build`: built, with the two warnings `main` has.
+- **The suite at Task 27, where the live world changed.** One run before that commit: 3 failed, all this branch's
+  own engine cases from Tasks 20 and 22. Each read the engine "with nothing pushed" after `AudioEngine.start()`,
+  which now loads the store and its seeded dial; Checkpoint D's note foresaw it. One case now asks for no start, and
+  two set the dial to 0 themselves. No other test of the 15,152 moved: nothing else in the suite reads notes or bus
+  gains inside a carrying span.
+- **Task 29's Look: done in a live browser, headless.** The dev server (`npx vite --port 5199`), driven with the
+  repo's own `scripts/perf/cdp-lib.mjs` from a scratch script, not committed: the tablet powered on, Fleet Params
+  opened at World > Pacing (`openFleetParamsAt`), at 1440 by 900 and at 360 by 740. At both widths the first box
+  holds three rows in the order Tempo, Humanize, Melody, one slider a row, Tempo's alone featured. The box is 1,167
+  px wide on desktop and 260 px at 360, and it stayed exactly that as the dial's readout was set to 0 %, 5 %, 50 %
+  and 100 %; the page has no sideways scroll at 360. Two screenshots were read. **One thing to see with his own
+  eye:** the dial's row is 20 px shorter than the two above it (101 against 121 px on desktop, 85 against 105 at
+  360), because Tempo and Humanize each carry a lore word over the label ("PING RATE", "PING JITTER") and the dial
+  has none. A lore word is his to name (backlog 62). Not looked at: a real phone, and his desktop at full screen.
+- **A world's tune is the same on every load, the dial is drawn with the world's name, and it is saved, loaded and
+  linked** (spec §5.5). By test: `worldTune` gives one key one tune (Checkpoint B); `generateTuneAmount` is a
+  function of the name alone; a new name draws the dial again and a plot move leaves it (Task 27); a save carries it
+  and a load restores it after the world change (Task 30); a link carries it only when it is off the name's draw
+  (Task 31). In the look above two page loads landed on two worlds, seeded at 35 and at 51.
+- **The review box is Crawford's** and is left unticked, as B's, C's and D's are.
+
+**Where the build left the plan.** Each is in its task's commit message.
+
+- **The dial's unit is "%", not " %"** (Task 25). Every percent unit in the content layer is unspaced; a spaced one
+  would be the only "45 %" readout in the app.
+- **The dial has no lore word** (Task 25). The plan names none, and a new display string beyond the dial's own is
+  "ask first" (spec §3). It is why the row is shorter (above).
+- **The copy is stand-in, all of it** (Task 25): the label "Melody", the help line, and the dial's line in the
+  Pacing and World intros. The label and the band are Gate A's to set and Gate A has not been read, so they are Q1's
+  defaults.
+- **The band's two case files hold it to the table, not to 30 and 70** (Task 26): `generateTuneAmount`'s cases read
+  `CLASSIC.tuneAmount`, so a moved band moves one pinned row in `resolveBands.test.ts` and nothing else.
+- **A plot move under the same name leaves a hand-set dial** (Task 27), as the plan has it. Open Question 8 is still
+  his: if "each world" should include a plot move, it is one call in `retransmitCoordsOnly` and one test turned
+  round.
+- **A new name's draw and then the save's value are both pushed** when a save under another name is loaded (Task
+  30): the world change draws, then the load sets. The engine keeps the last.
+- **No theme names the band,** so in the app a theme picked in place never moves the dial (Task 28). The path is
+  tested with a column written for the test.
+
+**Found by the tests and the mutation runs.**
+
+- Task 26: `vi.restoreAllMocks()` in the new describe reset `globalAudioSeed.test.ts`'s own wrapped mocks (the real
+  `getUniformSeededVal` behind a `vi.fn`), and a later Delay Sync case failed. The describe restores its one spy by
+  hand.
+- Task 27: the store's value before any draw lived as a mutant (50 in place of 0). A case now loads the store with
+  no world named and holds the dial to 0 with nothing pushed.
+- Task 31: two lines of the new codec case did not type-check (`in` on an `unknown`); vitest ran them green, and
+  `npm run build:types` caught them before the commit.
+
+**For Phase 7.**
+
+- **Task 34's list** needs each of Task 16's three worlds' seeded dial. The dial is drawn on the world's name, and a
+  link's name is its `seed` parameter, so the list's links fix it.
+- **The listening switch is dev-only** (Q5). The seeded dial needs no switch: from Task 27 any build of this branch
+  sings.
