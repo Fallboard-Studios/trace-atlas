@@ -30,7 +30,7 @@ export const fleet = {
       lore: 'World — the mesh’s clock, and your terminal’s limits.',
       loreDescription: 'Every probe keeps time together while the network surges and settles on its own, and your terminal has its own limits on how much of the fleet it can process at once.',
       humanDescription: '<ul>'
-        + '<li><strong>Pacing</strong>: the tempo every probe plays to, how far off the grid their notes may land, and the automatic swells that nudge the fleet’s effects on their own — how often, how long and how far.</li>'
+        + '<li><strong>Pacing</strong>: the tempo every probe plays to, how far off the grid their notes may land, how often one probe sings this world’s own tune, and the automatic swells that nudge the fleet’s effects on their own — how often, how long and how far.</li>'
         + '<li><strong>Settings</strong>: how many probes and effects your device runs at once. Lower them if the app stutters or sounds glitchy.</li>'
         + '</ul>',
     },
@@ -46,6 +46,7 @@ export const fleet = {
       humanDescription: '<ul>'
         + '<li><strong>Tempo</strong>: how fast the music plays, in beats per minute.</li>'
         + '<li><strong>Humanize</strong>: how far off the grid, in milliseconds, every probe’s notes may land. 0 keeps them machine-exact.</li>'
+        + '<li><strong>Melody</strong>: how many of the fleet’s passages carry this world’s own tune, which one probe sings while the others play more quietly. 0 turns the tune off.</li>'
         + '<li><strong>Automation Rate</strong>: how often the fleet automatically nudges its own effects settings — swells of extra motion that come and go on their own. Set it to 0 to turn automatic swells off entirely.</li>'
         + '<li><strong>Automation Length</strong>: how many measures one of those swells lasts, start to finish.</li>'
         + '<li><strong>Automation Range</strong>: how far a swell can push the affected settings once one is happening — bigger numbers mean more dramatic swells.</li>'
@@ -64,6 +65,14 @@ export const fleet = {
     lore: 'Ping Jitter',
     unit: ' ms',
     help: { human: 'How far off the grid, in milliseconds, every probe’s notes may land. 0 is machine-exact; higher settings loosen the fleet so no two notes land quite together. It does not change the tempo.' },
+  },
+  // The world melody's dial (docs/specs/WORLD_MELODY.md §1.15, Q1). Stand-in copy, all of it: the label, the help,
+  // and the dial's line in the Pacing and World intros above wait for Crawford's copy pass (backlog 62). No lore word
+  // yet.
+  'fleet.pacing.tuneAmount': {
+    human: 'Melody',
+    unit: '%',
+    help: { human: 'How many of the fleet’s passages carry this world’s own tune. In a passage that does, one probe sings the tune and the others play more quietly. 0 turns the tune off.' },
   },
   'fleet.pacing.automationRate': {
     human: 'Automation Rate',

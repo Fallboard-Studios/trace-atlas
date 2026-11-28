@@ -16,17 +16,19 @@ import {
   SWELL_DURATION_SCHEMA,
   BPM_SCHEMA,
   HUMANIZE_SCHEMA,
+  TUNE_AMOUNT_SCHEMA,
   AUDIO_LOAD_PRESET_SCHEMA,
   AUDIO_ROBOT_LOAD_SCHEMA,
   AUDIO_EFFECTS_LOAD_SCHEMA,
   AUDIO_LOAD_PANEL_SCHEMA,
 } from './audioRigConfig';
-import { AUDIO_LOAD_PRESETS, HUMANIZE_MIN_MS, HUMANIZE_MAX_MS } from '../constants';
+import { AUDIO_LOAD_PRESETS, HUMANIZE_MIN_MS, HUMANIZE_MAX_MS, TUNE_AMOUNT_MAX, TUNE_AMOUNT_MIN } from '../constants';
 import { GLOBAL_LFO_TARGET_IDS } from '../types/lfo';
 import { LFO_LANE_IDS, LFO_RATE_MIN, LFO_RATE_MAX } from '../types/lfo';
 import { GLOBAL_AUDIO_SEED_RANGES, type GlobalAudioSeedFieldKey } from './globalAudioSeedRanges';
 import { PEDAL_RATE_RANGE_HZ, PEDAL_RATE_STEP_HZ } from '../types/globalAudio';
 import { CONTENT, labels, options } from '@/content';
+import type { ContentEntry } from '@/content/types';
 import type { ControlSchema } from '@/types/controls';
 
 // ========================================
@@ -1241,6 +1243,56 @@ describe('HUMANIZE_SCHEMA (Robot Performance)', () => {
 
   it('remains JSON-serializable', () => {
     expect(JSON.parse(JSON.stringify(HUMANIZE_SCHEMA))).toEqual(HUMANIZE_SCHEMA);
+  });
+});
+
+// docs/specs/WORLD_MELODY.md §1.15 / docs/tasks/WORLD_MELODY.md Task 25: the world tune's dial, the third Pacing scalar.
+describe('TUNE_AMOUNT_SCHEMA (the world melody)', () => {
+  it('is a horizontal linear slider, 0 to 100 percent in whole steps, id audioRig.tuneAmount', () => {
+    expect(TUNE_AMOUNT_SCHEMA).toMatchObject({
+      id: 'audioRig.tuneAmount',
+      type: 'sliderLinear',
+      min: 0,
+      max: 100,
+      step: 1,
+      unit: '%',
+      orientation: 'horizontal',
+    });
+  });
+
+  it('takes its bounds from TUNE_AMOUNT_MIN / TUNE_AMOUNT_MAX, the engine clamp', () => {
+    expect(TUNE_AMOUNT_SCHEMA.min).toBe(TUNE_AMOUNT_MIN);
+    expect(TUNE_AMOUNT_SCHEMA.max).toBe(TUNE_AMOUNT_MAX);
+  });
+
+  it('is labeled and helped from fleet.pacing.tuneAmount', () => {
+    const entry: ContentEntry = CONTENT['fleet.pacing.tuneAmount'];
+    expect(TUNE_AMOUNT_SCHEMA.humanLabel).toBe(entry.human);
+    expect(TUNE_AMOUNT_SCHEMA.loreLabel).toBe(entry.lore);
+    expect(TUNE_AMOUNT_SCHEMA.unit).toBe(entry.unit);
+    expect(TUNE_AMOUNT_SCHEMA.help).toEqual(entry.help);
+    expect(TUNE_AMOUNT_SCHEMA.help?.human.trim()).toBeTruthy();
+    expect(entry.human.trim()).toBeTruthy();
+  });
+
+  it('is a bare Pacing meta-setting: it never joins AUDIO_RIG_CONFIG\'s per-effect array, and it is not featured', () => {
+    const allConfigSchemaIds = AUDIO_RIG_CONFIG.flatMap((b) => [...boxIds(b), ...b.params.map((p) => p.schema.id)]);
+    expect(allConfigSchemaIds).not.toContain(TUNE_AMOUNT_SCHEMA.id);
+    expect(TUNE_AMOUNT_SCHEMA.featured).toBeUndefined();
+  });
+
+  it('the Pacing intro names the dial by its label, as it names the other rows, between Humanize and the automation rows', () => {
+    const list = CONTENT['fleet.pacing'].intro?.humanDescription ?? '';
+    const row = (key: 'fleet.pacing.tempo' | 'fleet.pacing.humanize' | 'fleet.pacing.tuneAmount' | 'fleet.pacing.automationRate') =>
+      list.indexOf(`<strong>${CONTENT[key].human}</strong>`);
+    expect(row('fleet.pacing.tuneAmount')).toBeGreaterThan(row('fleet.pacing.humanize'));
+    expect(row('fleet.pacing.humanize')).toBeGreaterThan(row('fleet.pacing.tempo'));
+    expect(row('fleet.pacing.automationRate')).toBeGreaterThan(row('fleet.pacing.tuneAmount'));
+    expect(row('fleet.pacing.tempo')).toBeGreaterThanOrEqual(0);
+  });
+
+  it('remains JSON-serializable', () => {
+    expect(JSON.parse(JSON.stringify(TUNE_AMOUNT_SCHEMA))).toEqual(TUNE_AMOUNT_SCHEMA);
   });
 });
 
