@@ -164,6 +164,8 @@ difference (**A2**). Gate A reports by how much.
 
 ### 1.6 The notes
 
+> Changed after the first listen, 2026-11-28: see §1.18, which is what is built.
+
 - **The commonest notes.** `commonNotes()` ranks the chord table's notes by how many chords hold them, then by how
   many slots, then from C upward, and gives the first eight (**A8**). Today: D, C, G, F, A, B, Bb, Ab (**measured**:
   held by 10, 9, 8, 6, 5, 5, 4 and 3 of the twelve chords). The tune stores each note as its place in that list, 0 to
@@ -216,6 +218,8 @@ here reads how many measures a chord holds.
 
 ### 1.8 A singer's version
 
+> Changed after the first listen, 2026-11-28: see §1.18, which is what is built.
+
 "The singer gives the tune its voice and its register, and nothing else."
 
 - **The register.** The tune sits in the middle octave of the singer's `octaveRange`, `floor((min + max) / 2)`
@@ -251,6 +255,8 @@ here reads how many measures a chord holds.
 
 ### 1.10 Which spans carry the tune
 
+> Changed after the first listen, 2026-11-28: see §1.18, which is what is built.
+
 - **Span 0 never does,** so a world opens on its texture (**A14**).
 - **Every later span** carries it when its roll, `` alea(`${worldKey}:tune:span:${index}`) ``, is under the dial's
   share. The dial is 0 to 100 % of spans (§1.15). Raising it only adds spans, and 0 is off (**A15**).
@@ -270,6 +276,8 @@ first, the lead's own melody over the second.
 A statement that would not finish before the span ends is not started: those measures are the lead's own melody.
 
 ### 1.12 Who sings
+
+> Changed after the first listen, 2026-11-28: see §1.18, which is what is built.
 
 "The singer is a freelancer. A company robot sings only when no freelancer is out. Where there is a choice, a
 different freelancer has the tune each trip."
@@ -359,6 +367,51 @@ Neither is stored, saved or linked. No control and no content string.
 plan; the chord table; the note cloud, which draws the tune because it draws what the robot plays; Solo, Mute and
 Highlight; the Audio Load budget's admission. The engine reads a robot's `exitsAtMeasure` and writes nothing to the
 lifecycle. No audio node is added.
+
+### 1.18 After the first listen (2026-11-28)
+
+Crawford listened and said two things: the wait for the tune was too long, and the tune was boring. Six rules changed
+that day. Where this section and a section above disagree, this section is what is built.
+
+**The wait** (replaces parts of §1.8, §1.10, §1.12 and §1.14; A13, A14, A17, A21).
+
+- **A world opens on its tune.** Span 0 carries the tune at every dial above 0. Later spans still roll against the
+  dial, so the dial is the share of *later* spans that carry it, and 100 is every span. Span 0's first statement is
+  in the clear: it follows no carrying span.
+- **The lead sings every note.** A singer's floor (§1.8) is no longer read by the engine: the registry asks
+  `singersTune` for a floor of 1, so a statement is the same notes for every singer and for both its bars. The floor
+  rule is still in `singersTune` and its tests, unused by the engine.
+- **The quickest attack leads.** Of the robots that can sing, the lead is the one with the lowest floor
+  (`developmentFloor` of its stored attack, at the top of the bpm band). The order of singers (§1.12) settles a tie
+  and still turns from span to span. `?lead=<n>` keeps its place when that robot can sing. A lead is still chosen
+  once a cycle and kept (A19).
+
+**The tune** (replaces §1.6's "Bar 1" and "Bar 2 echoes bar 1"; A7 in part, A9, A10). The rhythm rules (§1.3 to
+§1.5) are as they were.
+
+- **The ladder.** `commonLadder()` lists the places of the commonest notes from the lowest note to the highest:
+  today C, D, F, G, Ab, A, Bb, B. A rung holds a place, never a letter.
+- **A line.** The tune's first note is a weighted draw (`NOTE_INDEX_WEIGHTS`). Every other note of its own moves from
+  the note before it: a step of 1 or 2 rungs, or on a roll under `TUNE_LEAP_ODDS` (0.2) a leap of 3 or 4
+  (`TUNE_STEP_RUNGS`, `TUNE_LEAP_RUNGS`). The rung is a weighted draw among those in reach. A note never repeats the
+  note before it, so A9's redraw is gone.
+- **Bar 2 answers bar 1.** Its first `round(Pitch Repeat × (its notes − 1))` notes take the places of bar 1's first
+  notes, in order, and no more than bar 1 has. Every later note is its own and moves from the note before it. So bar
+  2's last note is always its own. Pitch Repeat keeps its range (20 to 100 %) and its draw; there is no per-note roll.
+- **A shape.** `TUNE_LINE_TRIES` (8) lines are drawn. Each is ended on the commonest note (its last note moved to
+  place 0, for a tune of two notes or more), and the first that has the shape is kept:
+  `TUNE_MIN_PITCHES` (4) different pitches or more, or as many as the tune has notes of its own if fewer; one highest
+  note among its own notes; and an ending that is a step or a leap. With no such line, the one with the most
+  different pitches is kept, the earliest of equals. Every try's draws are taken whichever is kept.
+
+**Measured** over the 121 sim worlds, before and after: tunes with four pitches or more, 48 and 101; tunes of one or
+two pitches, 28 and 1; notes that repeat the note before, a median of 13 % and 0. In the Kryndara listening world
+(0:-40), read headless for 200 s with no switch: before, 4 of 41 tune bars were sung whole under `?tune=always`;
+after, every tune bar is whole and the first statement starts at measure 0.
+
+**Not re-measured.** The Gate A tables in the plan's Results (Tasks 16 and 17) were made under the first rules. The
+shares, the long and short notes, and the spans are as they were; the note rows, the slow singers' rows and the
+presence numbers are not.
 
 ---
 

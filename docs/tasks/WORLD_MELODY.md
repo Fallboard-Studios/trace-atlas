@@ -22,6 +22,10 @@ task was built and committed; its acceptance criteria are checked in its commit 
   yet, and `main` (c32a5212) has not moved under it, so the tree is `main` with the idea, the intent, the spec and
   this plan on it (spec §6).
 
+- **He listened once, 2026-11-28, and six rules changed on his word** (Results, "After the first listen"; spec
+  §1.18): a world opens on its tune, the lead sings every note, the quickest attack leads, and the tune is a line
+  with a shape whose second bar answers its first. That listen is not Gate B.
+
 Next: Crawford's read of Gate A and his listen at Gate B; then whatever he moves, Task 18, and Phase 8.
 
 ## Overview
@@ -2288,3 +2292,78 @@ task before Phase 8.
 
 **Not heard by Claude.** Nothing here was listened to: the build is by test, by the runs and by one headless look at
 the Pacing panel. On a phone the Light tier sounds four robots (A25), and no run covers that.
+
+### After the first listen (2026-11-28): six rules changed on Crawford's word
+
+**What he said.** "I'm having trouble hearing the world melody." Then, shown why: "that's way too long to wait and a
+pretty boring sounding melody." Asked whether to build six changes, three for the wait and three for the tune:
+"sure." This is his first listen. It is not Gate B: its eight questions are still unanswered.
+
+**What a headless read found first** (a scratch CDP script on the dev server; the Kryndara link with
+`&tune=always&lead=1`, 200 s, 81 measures; what `stepNotes` hands the lead each measure):
+
+- 41 tune bars. 4 were sung whole, 26 were one note, 11 were two.
+- `&lead=1` waited without saying so: robot 1 was not in the water until measure 64 (2:40). Until then one or two
+  robots sounded, both slow, and the switch fell to them.
+- The quick robot lost the tune too: its stored attack swelled from 0.21 s to 3.01 s over measures 72 to 75, its
+  floor rose with it, and in a second run of the same link it had no note at all on one tune bar. The two bars of a
+  statement were read at two attacks.
+- Over the 121 sim worlds a tune of 7 notes (the median) had 3 different pitches; 28 tunes had one or two; half a
+  typical tune's notes sat on D and C. Kryndara's was D G D D, then D G D.
+
+**What was built**, one commit each, the failing cases first. The rules are in the spec's §1.18.
+
+| Commit | The change | New or moved cases | Mutants |
+|---|---|---|---|
+| 7c274ca9 | Span 0 carries the tune while the dial is on; its first statement is in the clear | 7 red; 13 older cases moved off "never in span 0" | 4, all killed |
+| 652ffc7a | The lead sings every note: the registry asks for a floor of 1 and does not read the attack | 2 red; 1 moved | 3, all killed |
+| dbce0056 | The quickest attack leads, the order settling a tie; `?lead` keeps its place | 7 red, 10 new in all | 7, all killed |
+| 8ee4b29b | Bar 2 opens as bar 1 did and ends its own way: no per-note copy roll | 7 red | 6, all killed |
+| ee773b8f | The tune is a line: steps of 1 or 2 rungs, a leap of 3 or 4 on a roll under 0.2; `commonLadder` | 20 red | 17, all killed |
+| b6595a3d | The shape: 8 tries, four pitches, one high point, an ending on the commonest note by a step or a leap | 13 new, written first but not run red | 20: 17 killed at once, 2 lived until their cases were mended, 1 did not compile and was replaced |
+| ff7426c6 | One world-transition case reads robots' own notes with the dial at 0 | 1 moved | none |
+
+- **Checks, on ff7426c6.** `npm run build:types` clean. Lint on `src/engine` and `src/constants`: 0 errors. The full
+  suite, run before ff7426c6: 370 files, 15,238 passed, 1 failed, 2 skipped; the one failure is the case ff7426c6
+  moves, and its file passes after (121 cases). The full suite was not run again after that one-line change.
+- **A correction.** b6595a3d's message says 50 tunes had four pitches or more before today. The count is 48.
+- **Where the build left what was proposed.** "Among the robots that are out, the fastest attack leads" is built on
+  the floor (whole sixteenths at the top of the bpm band), not the raw attack, so robots as quick as each other still
+  take turns by the order. The Pitch Repeat was kept and reread as how much of bar 2 is bar 1's opening. "Same
+  rhythm" for bar 2 was not built: the rhythm rules were left alone, as said in the same message. A copy never goes
+  round bar 1 twice. The `singersTune` floor rule and its cases are still there, unused by the engine: removing them
+  is Crawford's call.
+
+**The tunes after** (the same sweep, 121 sim worlds):
+
+| | Before | The line | The line with a shape |
+|---|---|---|---|
+| Tunes with four different pitches or more | 48 | 73 | 101 |
+| Tunes of one or two pitches | 28 | 6 | 1 |
+| Different pitches, median | 3 | 4 | 4 |
+| Notes that repeat the note before, median | 13 % | 0 | 0 |
+| Notes on the two commonest pitches, median | 50 % | 50 % | 44 % |
+
+The 20 tunes still under four pitches are short ones: a tune is asked for as many pitches as it has notes of its own.
+
+**The Kryndara world again, no switch, 200 s** (the dial at its seeded 42 %): the first statement starts at measure
+0, in the clear, sung by the one robot out. Every tune bar read was whole, 4 notes then 3. Measures 12 to 19 and 60
+to 67 had no tune (spans that did not roll under the dial). The lead was robot 5 (octave 2), then robot 9 (octave
+4), then robot 8 (octave 5) once the fleet was out at measure 68.
+
+**The listening list, as it is now.** The links, dials and tempos are Task 34's. The tunes are new, and the slow
+singers' lines of Task 34's list no longer hold: every lead sings the whole tune.
+
+| World | Link | The tune, bar 1 | Bar 2 |
+|---|---|---|---|
+| 0:-40, long-led | `?seed=Kryndara&x=0&y=-40` (42 %, 96 BPM) | C on 2 for 2/16; G on 4 for 3/16; F on 8 for 2/16; Ab on 10 for 8/16 | C on 2 for 1/16; G on 3 for 4/16; D on 8 for 9/16 |
+| 0:80, short-led | `?seed=Pelagos&x=0&y=80` (45 %, 41 BPM) | A on 1 for 6/16; G on 7 for 4/16; A on 11 for 2/16; B on 13 for 1/16; Bb on 14 for 3/16 | A on 1 for 2/16; G on 4 for 7/16; A on 13 for 3/16; D on 16 for 1/16 |
+| 0:0, rest-led | `?seed=Halcyon+Drift&x=0&y=0` (67 %, 78 BPM) | F on 4 for 1/16; C on 10 for 7/16 | F on 1 for 9/16; D on 13 for 2/16 |
+
+Power on and the tune is the first thing sung, by whichever robot is out. A note's name is the tune's own; on a chord
+that lacks it, it sounds as the nearest chord note. `&tune=always` and `&lead=<n>` still work on the dev server;
+under `&tune=always` nothing is in the clear.
+
+**Still open.** Gate A's read and Task 18; Gate B's eight questions (question 4, a slow singer's version, no longer
+has a slow version to hear); the tables of Tasks 16 and 17, which were made under the first rules and not made
+again; the review boxes; Phase 8. Not heard by Claude: this is still by test and by the headless reads.
