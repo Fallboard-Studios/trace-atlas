@@ -726,7 +726,7 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 
 ### Phase 5: The engine (the engine's dial is 0, so the live world does not change)
 
-- [ ] **Task 19: `melodyRegistry.ts` — the lead's tune entries**
+- [x] **Task 19: `melodyRegistry.ts` — the lead's tune entries**
 
   **Description:** Spec §1.13. `entriesForStep(robotOf, worldKey, bpmTop, at, tune?)` gains a fifth argument: the
   measure's lead (`TuneLead`: `robotId`, `bar`, `clear`, exported here) with the measure's palette. For the lead on a
@@ -757,7 +757,7 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 
   **Estimated scope:** M
 
-- [ ] **Task 20: `AudioEngine.ts` — the measure's lead, and the engine's copy of the dial**
+- [x] **Task 20: `AudioEngine.ts` — the measure's lead, and the engine's copy of the dial**
 
   **Description:** Spec §1.12, §1.15 (A18, A19). `AudioEngine.setTuneAmount(amount)` keeps the dial in module state:
   clamped to `TUNE_AMOUNT_MIN`–`TUNE_AMOUNT_MAX` (added here), a NaN read as 0, kept through `killAll`, 0 until
@@ -793,7 +793,7 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 
   **Estimated scope:** M
 
-- [ ] **Task 21: `AudioEngine.ts` — `stepNotes` plays the tune**
+- [x] **Task 21: `AudioEngine.ts` — `stepNotes` plays the tune**
 
   **Description:** Spec §1.13. `stepNotes` asks `tuneLeadAt(at.measure)` once a step and, when there is a lead on a
   tune bar, hands it to `entriesForStep` with the measure's palette, which it still reads once. The tune's notes then
@@ -822,7 +822,7 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 
   **Estimated scope:** S
 
-- [ ] **Task 22: `headroom.ts`, `AudioEngine.ts` — the dip in `busGainTarget`**
+- [x] **Task 22: `headroom.ts`, `AudioEngine.ts` — the dip in `busGainTarget`**
 
   **Description:** Spec §1.14 (A20, A21). `TUNE_DIP_DB` (−4) and `TUNE_CLEAR_DB` (−12) with their gains go beside
   `HIGHLIGHT_DIP_DB` in `headroom.ts`. On a measure's first step `processMelodyStep` takes the measure's lead and
@@ -853,7 +853,7 @@ without hunting for a world that draws it. Every decision takes a fixed number o
 
   **Estimated scope:** S
 
-- [ ] **Task 23: `AudioEngine.ts` — the ramp on a change, and `killAll`**
+- [x] **Task 23: `AudioEngine.ts` — the ramp on a change, and `killAll`**
 
   **Description:** Spec §1.14. When a measure's first step finds the lead or the level changed from the last it set,
   every reserved voice ramps to its new target over `TUNE_DIP_RAMP_SECONDS` (0.5, beside `HIGHLIGHT_RAMP_SECONDS`)
@@ -884,11 +884,18 @@ without hunting for a world that draws it. Every decision takes a fixed number o
   **Estimated scope:** S
 
 ### Checkpoint D: the engine
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] No Tone node, synth or timeline was added, and no timer: the tune's notes go through `stepNotes` and
-      `scheduleNote` with `MIN_LEAD`, and the dip rides each robot's existing bus gain (spec §3).
-- [ ] With nothing pushing the dial, the app sounds as `main` does (the engine's copy is 0).
-- [ ] Reviewed with Crawford before Task 24.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean. (2026-11-27, after Task 23: types
+      clean; lint 0 errors, the 4 warnings the earlier checkpoints had, and one new Babel note that
+      `AudioEngine.test.ts` is over 500 kB, which is this branch's; the suite 370 files, 15,115 passed, 0 failed, 2
+      skipped; the build built, with the two warnings `main` has. Results has the run and the note.)
+- [x] No Tone node, synth or timeline was added, and no timer: the tune's notes go through `stepNotes` and
+      `scheduleNote` with `MIN_LEAD`, and the dip rides each robot's existing bus gain (spec §3). (Read, and a search
+      of the phase's added source lines: Results.)
+- [x] With nothing pushing the dial, the app sounds as `main` does (the engine's copy is 0). (By test and by read,
+      not by ear: nothing outside the engine's tests calls `setTuneAmount`, and at 0 every robot's notes and every bus
+      target are held to what they were. Results.)
+- [ ] Reviewed with Crawford before Task 24. (His. Task 24 was run in the same session, on his prompt to implement
+      each remaining task.)
 
 - [ ] **Task 24: Run — the cost of a step**
 
@@ -1959,3 +1966,88 @@ What the two runs put to him, each with the rule or constant it belongs to:
 Each is a pure function or a constant. The engine (Phase 5) reads the functions and none of the numbers, so a move
 after the fact changes the function, its tests and these tables, and no engine code. The one exception is casting by
 floor, noted above.
+
+### Checkpoint D: the engine (2026-11-27)
+
+Phase 5 on `feature/world-melody`, one commit a task. Every mutant was applied to the source, the task's cases run,
+and the source restored; a killed mutant is one that failed at least one test.
+
+| Task | Commit | What it added | New tests | Mutants run, all killed |
+|---|---|---|---|---|
+| 19 | 4dca2f3c | `entriesForStep`'s fifth argument, the types `TuneLead` and `MeasureTune`, the lead's kept tune entries; `melodyRegistry.test.ts` (new) | 19 | 22 (the plan names none) |
+| 20 | 9307f04a | `tuneLeadAt`, `AudioEngine.setTuneAmount`, the kept leads; `TUNE_AMOUNT_MIN` and `MAX` | 33 | 40, the plan's among them (the memo keyed on the measure alone) |
+| 21 | 4e7a367c | `stepNotes` asks for the lead and hands it to the registry with the measure's palette | 9 | 8 (the plan names none) |
+| 22 | b921289a | `TUNE_DIP_DB`, `TUNE_CLEAR_DB` and their gains; the level taken once a measure; `busGainTarget`'s fourth factor | 11 | 19, the plan's two among them (the dip on the lead; the two dips multiplied) |
+| 23 | 3f63722f | the half-second ramp on a change; `killAll` clears the level | 9 | 14, the plan's among them (the write on every step) |
+
+That is 81 new tests and 103 mutants, all killed.
+
+- **Checks, after Task 23.** `npm run build:types`: clean. `npm run lint`: 0 errors, the 4 warnings the earlier
+  checkpoints had, and one new note (below). The full suite, one run (`npx vitest run`): 370 files, 15,117 tests,
+  15,115 passed, 0 failed, 2 skipped (the two sim report tests), 247.8 s. Checkpoint C's run was 369 files, 15,034
+  tests, 228.0 s. `npm run build`: built, with the two warnings `main` has (a module imported both ways; a chunk over
+  500 kB).
+- **A new lint note, this branch's.** `AudioEngine.test.ts` is now 508 kB as checked out (10,089 lines; it was 9,017),
+  and Babel prints "The code generator has deoptimised the styling of ... as it exceeds the max of 500KB" on every
+  lint run. It is a note, not a warning: nothing fails. The file was within a few kilobytes of the line before this
+  phase. The way to clear it is to move the tune's 62 engine cases to a file of their own, which needs that file's
+  340 lines of mocks shared or copied. Not done here: it is a change to how his largest test file is laid out, and
+  his to ask for.
+- **No Tone node, synth or timeline was added, and no timer** (read, and a search of the phase's added source lines
+  for `new Tone`, `getToneCtor`, `Synth`, `gsap`, `setTimeout`, `setInterval`, `requestAnimationFrame`,
+  `queueMicrotask`, `scheduleRepeat` and `scheduleOnce`: none). The tune's notes go through `stepNotes` and
+  `scheduleNote` at `time + MIN_LEAD`, and the dip is a factor in `busGainTarget` and a ramp on each robot's existing
+  bus gain.
+- **Nothing pushes the dial yet.** `setTuneAmount` and `tuneLeadAt` occur in `AudioEngine.ts` and its test file only,
+  so the engine's copy is 0 in the app. At 0 `leadIn` returns before it reads the store or asks for a place; a case
+  holds every robot's notes to its own melody over a whole carrying span at 0, and another holds every bus target to
+  its Volume alone. This is by test and by read, not by ear.
+- **The review box is Crawford's** and is left unticked, as B's and C's are.
+
+**Where the build left the plan.** Each is in its task's commit message.
+
+- **The registry's fifth argument is a named type,** `MeasureTune { lead, palette }` (Task 19).
+- **On a tune bar its version has no note in, the lead is silent** (Task 19). It does not fall back to its own melody
+  there: a slow singer whose one kept note is in bar 2 rests through bar 1.
+- **A lead named on a bar the tune does not have plays its own melody,** and a stored robot with no octave range
+  sings in the default octave alone (Task 19). Neither can happen through `tunePlaceAt` and a spawned robot.
+- **A kept lead stays while the store holds it, it is off the Click Track and it can trigger** (Task 20). A station
+  fade or an exit turn that comes after it was handed the tune does not take the tune from it: spec A19 names only
+  "can no longer trigger". At a takeover the statement is still the cycle's first two measures.
+- **The cycles' leads are kept three deep and the measures' answers eight** (Task 20), where the plan says "a few
+  measures deep" and one cycle's lead. A cycle read ahead by the early announcement does not unseat the one playing.
+- **`tuneAmount` is not truncated by the engine** (Task 20): the store's setter does that (Task 27).
+- **On a tune bar the palette is read on every step, with notes or without** (Task 21), because the chord is what
+  the lead's kept entries are keyed by. On every other bar a step with no notes still reads none.
+- **The level is taken on the first of a measure's steps that fires, not on step 1 alone** (Task 22), so a lost
+  first tick does not leave a stale level for a measure. Steps after it take nothing and write nothing.
+- **The step's one read of the store is shared** (Task 22). `processMelodyStep` reads it once for the dip and the
+  notes, and `stepNotes` takes that read as an optional third argument. The existing case "reads the roster once per
+  step" failed on the first cut, which read the store a second time on a measure's first step; it passes unmodified.
+- **A voice whose target has not moved gets no write** (Task 23), where the plan has every reserved voice ramp: the
+  lead when a span begins, and a robot already deeper under a Highlight. A takeover moves two buses. So the tune
+  does not cut across a Volume ramp it has no reason to touch.
+- **A bus whose ramp throws is logged and skipped** (Task 23); the others and the step's notes go on.
+
+**Found by the tests and the mutation runs.**
+
+- Task 19: the first other chord the cases used, the B chord, puts this world's first bar on the same five slots as
+  the C chord, an octave apart. The case that tells two chords apart now reads the D chord.
+- Task 20: the first later span of a world at a dial of 100 follows span 0, which never carries the tune, so its
+  first statement is in the clear. Two cases had expected `clear: false` there. At 100 a world has exactly one
+  statement in the clear, which is Task 17's "1".
+- Task 20: the lower clamp of `setTuneAmount` could not be killed while the "off" check read `<= 0`. The check now
+  reads "equal to `TUNE_AMOUNT_MIN`", and both mutants die.
+- Task 21: the audio store pushes its seeded Humanize when the engine starts, so a case that assumes machine-exact
+  timing must set it to 0 first.
+- Task 23: `rampOrSet` in place of `rampOver` lived until a case set a tick length: with none known the two make the
+  same call.
+
+**For later phases.**
+
+- **Task 27.** From that commit the store pushes a value and the app has a tune. Every engine case here sets the dial
+  itself, and the existing engine cases run with the store's seeded push only after `AudioEngine.start()`; any case
+  that reads notes or bus gains after a start may then meet a lead. The full suite at Checkpoint E is the check.
+- **Task 33** adds `always` to `tunePlaceAt` and `first` to `tuneOrder`; `leadIn` is where both are handed in.
+- **Gate B.** The risks the plan lists for the ear are unchanged: a Volume swell during the half-second ramp (A20),
+  and a phone's four voices (A25).
