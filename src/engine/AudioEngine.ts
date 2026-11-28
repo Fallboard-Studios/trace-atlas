@@ -136,6 +136,10 @@ const VOLUME_RAMP_SECONDS = 0.05;
 /** Ramp duration for the Highlight dip and its release (docs/specs/MONITOR_MODE_TRUSTWORTHY.md assumption A2): longer
  *  than a Volume edit's, since every bus moves at once and a slower glide reads as a mix move. The ear gate names it. */
 const HIGHLIGHT_RAMP_SECONDS = 0.15;
+/** Ramp duration for the world tune's dip, its clear level and their release (docs/specs/WORLD_MELODY.md §1.14, A20):
+ *  half a second from the bar line, so the others fall back under the tune's first note and come up as slowly. A first
+ *  cut; the ear gate names it. */
+const TUNE_DIP_RAMP_SECONDS = 0.5;
 /** Ramp duration for a live updateRobotPan change (a slider edit or Auto switching either way) —
  *  the same short glide as VOLUME_RAMP_SECONDS, in a constant of its own so the two can be tuned
  *  apart. docs/specs/ROBOT_PAN.md §1.3. Auto's per-tick write glides one tick instead, and uses this
@@ -202,7 +206,8 @@ let tuneAmount = 0;
 // who can sing now.
 let tuneLeads: { worldKey: string; amount: number; byMeasure: Map<number, TuneLead | null>; byCycle: Map<number, string> } | null = null;
 // The tune's dip as the melody tick last took it (§1.14): the measure it was taken for, the lead the others sit
-// under, and the gain they sit at (the dip, or the clear level). No lead, no dip. busGainTarget reads it.
+// under, and the gain they sit at (the dip, or the clear level). No lead, no dip. busGainTarget reads it. killAll
+// clears it, so a replaced world starts with none.
 let tuneDip: { measure: number; leadId: string | null; gain: number } | null = null;
 // Global FX chain (compressor, reverb/delay/limiter/EQ/filters, master
 // gain) lives in src/engine/audioEngine/globalFx.ts as its own module state.
@@ -270,11 +275,28 @@ function busGainTarget(robotId: string, masterVolume: number): number {
  * at, the clear level on the tune's bars of a statement in the clear (A21) and the dip on every other bar that has a
  * lead, the lead's own included. With no lead, none. busGainTarget reads what is taken here, so a voice built later
  * and every Volume or Highlight write land on it. `world` is the step's own read of the store, shared with its notes.
+ *
+ * Each reserved voice whose target this moves ramps to its new one over TUNE_DIP_RAMP_SECONDS from `time`, the tick's
+ * own (A20). A voice whose target has not moved gets no write: the lead when a span begins, everybody from one bar to
+ * the next under the same lead at the same level, a robot already deeper under a Highlight. A robot with a station
+ * fade recorded is left to its fade, as in writeBusGain. So nothing is written but on a change, and only by the
+ * measure's first step.
  */
-function takeTuneDip(measure: number, world: () => ActiveWorld): void {
+function takeTuneDip(measure: number, world: () => ActiveWorld, time: number): void {
   if (tuneDip !== null && tuneDip.measure === measure) return;
   const lead = leadIn(world, measure);
+  const ramping = [...compositeVoices].filter(([robotId]) => !stationFades.has(robotId));
+  const before = ramping.map(([robotId, entry]) => busGainTarget(robotId, entry.masterVolume));
   tuneDip = { measure, leadId: lead?.robotId ?? null, gain: lead?.clear ? TUNE_CLEAR_GAIN : TUNE_DIP_GAIN };
+  ramping.forEach(([robotId, entry], i) => {
+    const target = busGainTarget(robotId, entry.masterVolume);
+    if (target === before[i]) return;
+    try {
+      rampOver(entry.busGain.gain as unknown as RampableParam, target, TUNE_DIP_RAMP_SECONDS, time);
+    } catch (err) {
+      devWarn('[AudioEngine] the tune dip ramp failed', err);
+    }
+  });
 }
 
 /**
@@ -1745,8 +1767,9 @@ export const AudioEngine = {
     // One read of the store for the step, by whichever asks first: the measure's dip, or the notes.
     let world: ActiveWorld | undefined;
     const worldOnce = () => (world ??= activeWorld());
-    // The world tune's dip (world melody §1.14): taken once a measure, before the measure's first notes.
-    takeTuneDip(at.measure, worldOnce);
+    // The world tune's dip (world melody §1.14): taken once a measure, before the measure's first notes, and ramped
+    // from this tick's time where it moves a bus.
+    takeTuneDip(at.measure, worldOnce, time);
     // Resolve, then schedule each (note cloud plan Task 32): stepNotes is the one place a step becomes notes.
     for (const params of stepNotes(at, time, worldOnce)) {
       // Each note is isolated: an exception from one robot's scheduleNote must not drop the rest of the step.
@@ -2001,8 +2024,9 @@ export const AudioEngine = {
       activeVoices = 0;
       initialized = false;
       stationFades.clear();
-      // The world tune's kept leads go with the world (world melody §1.13); the dial stays.
+      // The world tune's kept leads and its dip go with the world (world melody §1.13, §1.14); the dial stays.
       tuneLeads = null;
+      tuneDip = null;
       // Reset beatClock so initBeatClock() re-registers its internal tick on next start.
       // transport.cancel() above cleared the old 16n tick; resetBeatClock() lets it be recreated.
       resetBeatClock();

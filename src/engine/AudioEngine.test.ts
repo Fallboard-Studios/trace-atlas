@@ -9900,3 +9900,190 @@ describe('the world tune: the dip is one bus-gain target (roadmap 95 Task 22)', 
     expect(reserve(order[0], 0.8).builtAt).toBeCloseTo(robotBusGain(0.8) * TUNE_DIP_GAIN, 12);
   });
 });
+
+describe('the world tune: the ramp on a change, and killAll (roadmap 95 Task 23)', () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  const TIME = 10;
+  /** AudioEngine.ts's TUNE_DIP_RAMP_SECONDS. */
+  const RAMP = 0.5;
+  type RampedBus = { gain: { value: number; rampTo: ReturnType<typeof vi.fn> } };
+
+  /** The tune world with the dial at 50 and a clear statement found: a span that carries after one that does not,
+   *  four cycles long or more, followed by a span without the tune. Each robot named gets a voice the case built, at
+   *  its own Volume, with a ramp to count. */
+  async function setUpRamps() {
+    const ctx = await setUpTuneWorld();
+    const Tone = await import('tone');
+    const headroom = await import('./audioEngine/headroom');
+    const gain = Tone.Gain as unknown as { mock: { calls: unknown[][]; results: { value: RampedBus }[] } };
+    ctx.AudioEngine.setTuneAmount(50);
+    const start = ctx.firstMeasure((m) => {
+      const place = ctx.presentation.tunePlaceAt(tuneWorld.KEY, 50, m);
+      return place !== null && place.span.start === m && place.clear && place.span.end - m >= 8 && ctx.presentation.tunePlaceAt(tuneWorld.KEY, 50, place.span.end) === null;
+    });
+    const { span } = ctx.presentation.tunePlaceAt(tuneWorld.KEY, 50, start)!;
+    const order = ctx.orderAt(start, 50);
+    const volumes: Record<string, number> = {};
+    /** Builds a voice for `robotId` at `volume` and hands back its bus, with a ramp to count. */
+    const voice = (robotId: string, volume: number): RampedBus => {
+      ctx.AudioEngine.reserveVoice(robotId, tuneWorld.LAYER, TEST_ADSR, undefined, undefined, undefined, volume);
+      const bus = gain.mock.results[gain.mock.results.length - BUS_GAIN_FROM_END].value;
+      bus.gain.rampTo = vi.fn();
+      volumes[robotId] = volume;
+      return bus;
+    };
+    const builtAt = (robotId: string, volume: number) => {
+      ctx.AudioEngine.reserveVoice(robotId, tuneWorld.LAYER, TEST_ADSR, undefined, undefined, undefined, volume);
+      return gain.mock.calls[gain.mock.calls.length - BUS_GAIN_FROM_END][0] as number;
+    };
+    const step = (stepInMeasure: number, measure: number, time = TIME) => ctx.AudioEngine.processMelodyStep(atStep(stepInMeasure, measure), time);
+    return { ...ctx, ...headroom, start, span, order, voice, builtAt, step };
+  }
+
+  it('at a carrying span first measure each other voice gets one ramp to its new target, half a second from the tick time; the lead, whose target has not moved, gets none', async () => {
+    const { start, order, voice, step, TUNE_CLEAR_GAIN } = await setUpRamps();
+    const lead = voice(order[0], 0.8);
+    const other = voice(order[1], 0.8);
+    const quiet = voice(order[2], 0.55);
+    // A tick length is known, as on a running transport: the ramp is still its own half second, not one tick.
+    tick.seconds = 0.125;
+    try {
+      step(1, start, 42);
+    } finally {
+      tick.seconds = undefined;
+    }
+    expect(other.gain.rampTo.mock.calls).toHaveLength(1);
+    expect(other.gain.rampTo.mock.calls[0][0]).toBeCloseTo(robotBusGain(0.8) * TUNE_CLEAR_GAIN, 12);
+    expect(other.gain.rampTo.mock.calls[0].slice(1)).toEqual([RAMP, 42]);
+    expect(quiet.gain.rampTo.mock.calls).toHaveLength(1);
+    expect(quiet.gain.rampTo.mock.calls[0][0]).toBeCloseTo(robotBusGain(0.55) * TUNE_CLEAR_GAIN, 12);
+    expect(quiet.gain.rampTo.mock.calls[0].slice(1)).toEqual([RAMP, 42]);
+    expect(lead.gain.rampTo).not.toHaveBeenCalled();
+  });
+
+  it('writes once a change over a whole span: to the clear level, to the dip two measures on, and back up at the span end', async () => {
+    const { start, span, order, voice, step, TUNE_DIP_GAIN, TUNE_CLEAR_GAIN } = await setUpRamps();
+    const other = voice(order[1], 0.8);
+    const lead = voice(order[0], 0.8);
+    const writes: Array<[number, number]> = [];
+    for (let m = start - 1; m <= span.end + 1; m++) {
+      other.gain.rampTo.mockClear();
+      for (let s = 1; s <= 16; s++) step(s, m, m * 4 + s / 4);
+      for (const call of other.gain.rampTo.mock.calls) {
+        writes.push([m, call[0] / robotBusGain(0.8)]);
+        // From the time of the measure first step, half a second long.
+        expect(call.slice(1)).toEqual([RAMP, m * 4 + 1 / 4]);
+      }
+    }
+    expect(writes.map(([m]) => m)).toEqual([start, start + 2, span.end]);
+    expect(writes[0][1]).toBeCloseTo(TUNE_CLEAR_GAIN, 12);
+    expect(writes[1][1]).toBeCloseTo(TUNE_DIP_GAIN, 12);
+    expect(writes[2][1]).toBeCloseTo(1, 12);
+    expect(lead.gain.rampTo).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing on a measure whose lead and level are the last it set, and nothing on steps 2 to 16 whatever has changed', async () => {
+    const { AudioEngine, start, order, voice, step } = await setUpRamps();
+    const other = voice(order[1], 0.8);
+    step(1, start);
+    other.gain.rampTo.mockClear();
+    // The statement second bar: the same lead at the same level.
+    step(1, start + 1);
+    expect(other.gain.rampTo).not.toHaveBeenCalled();
+    // The dial moves mid-measure: nothing is written until the next measure first step.
+    AudioEngine.setTuneAmount(0);
+    for (let s = 2; s <= 16; s++) step(s, start + 1);
+    expect(other.gain.rampTo).not.toHaveBeenCalled();
+    step(1, start + 2);
+    expect(other.gain.rampTo.mock.calls).toEqual([[robotBusGain(0.8), RAMP, TIME]]);
+  });
+
+  it('writes nothing from one measure with no lead to the next', async () => {
+    const { voice, step } = await setUpRamps();
+    const other = voice('f2', 0.8);
+    for (const m of [0, 1, 2]) step(1, m);
+    expect(other.gain.rampTo).not.toHaveBeenCalled();
+  });
+
+  it('at a takeover moves two buses: the old lead goes under, the new lead comes out, and the others get no write', async () => {
+    const { start, order, voice, step, put, TUNE_DIP_GAIN } = await setUpRamps();
+    const first = voice(order[0], 0.8);
+    const second = voice(order[1], 0.7);
+    const third = voice(order[2], 0.55);
+    // The lead own bars, where the others sit at the dip.
+    step(1, start);
+    step(1, start + 2);
+    for (const bus of [first, second, third]) bus.gain.rampTo.mockClear();
+    put({ audioMode: 'mute' }, order[0]);
+    step(1, start + 3);
+    expect(first.gain.rampTo.mock.calls).toHaveLength(1);
+    expect(first.gain.rampTo.mock.calls[0][0]).toBeCloseTo(robotBusGain(0.8) * TUNE_DIP_GAIN, 12);
+    expect(second.gain.rampTo.mock.calls).toEqual([[robotBusGain(0.7), RAMP, TIME]]);
+    expect(third.gain.rampTo).not.toHaveBeenCalled();
+  });
+
+  it('leaves a robot under a station fade alone', async () => {
+    const { AudioEngine, start, order, voice, step } = await setUpRamps();
+    const fading = voice(order[1], 0.8);
+    const other = voice(order[2], 0.8);
+    AudioEngine.scheduleStationFade(order[1], 0, 100);
+    fading.gain.rampTo.mockClear();
+    step(1, start);
+    expect(fading.gain.rampTo).not.toHaveBeenCalled();
+    expect(other.gain.rampTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('under a Highlight deeper than the dip, the dip moves nobody; the clear level, deeper still, does', async () => {
+    const { AudioEngine, start, order, voice, step, TUNE_DIP_GAIN, TUNE_CLEAR_GAIN } = await setUpRamps();
+    const lead = voice(order[0], 0.8);
+    const highlighted = voice(order[1], 0.8);
+    const other = voice(order[2], 0.8);
+    AudioEngine.setHighlightedRobots([order[1]]);
+    for (const bus of [lead, highlighted, other]) bus.gain.rampTo.mockClear();
+    // The clear statement: the others go from the Highlight level down to the clear level.
+    step(1, start);
+    expect(other.gain.rampTo.mock.calls[0][0]).toBeCloseTo(robotBusGain(0.8) * TUNE_CLEAR_GAIN, 12);
+    expect(highlighted.gain.rampTo.mock.calls[0][0]).toBeCloseTo(robotBusGain(0.8) * TUNE_CLEAR_GAIN, 12);
+    expect(lead.gain.rampTo).not.toHaveBeenCalled();
+    // Two measures on, the dip: the other is back at the Highlight level, the highlighted robot at the dip.
+    for (const bus of [lead, highlighted, other]) bus.gain.rampTo.mockClear();
+    step(1, start + 2);
+    expect(other.gain.rampTo.mock.calls[0][0]).toBeCloseTo(robotBusGain(0.8) * HIGHLIGHT_DIP_GAIN, 12);
+    expect(highlighted.gain.rampTo.mock.calls[0][0]).toBeCloseTo(robotBusGain(0.8) * TUNE_DIP_GAIN, 12);
+    expect(lead.gain.rampTo).not.toHaveBeenCalled();
+  });
+
+  it('a bus that cannot ramp is set to its target, and one whose ramp throws stops neither the others nor the step notes', async () => {
+    const { AudioEngine, start, order, voice, step, TUNE_CLEAR_GAIN } = await setUpRamps();
+    const broken = voice(order[1], 0.8);
+    broken.gain.rampTo.mockImplementation(() => {
+      throw new Error('boom');
+    });
+    const other = voice(order[2], 0.8);
+    const plain = voice(order[3], 0.8) as unknown as { gain: { value: number; rampTo?: unknown } };
+    delete plain.gain.rampTo;
+    AudioEngine.registerRobotMelody(order[2], [{ id: 'h', startStep: 1, length: '8n', noteIndex: 0, octave: 4 }] as never);
+    const scheduled = vi.spyOn(AudioEngine, 'scheduleNote').mockImplementation(() => {});
+    expect(() => step(1, start)).not.toThrow();
+    expect(other.gain.rampTo).toHaveBeenCalledTimes(1);
+    expect(plain.gain.value).toBeCloseTo(robotBusGain(0.8) * TUNE_CLEAR_GAIN, 12);
+    expect(scheduled).toHaveBeenCalledTimes(1);
+  });
+
+  it('killAll clears the level: a voice built after it starts at its Volume, and the next first step takes the level again', async () => {
+    const { AudioEngine, start, order, voice, builtAt, step, TUNE_CLEAR_GAIN } = await setUpRamps();
+    step(1, start);
+    expect(builtAt('late', 0.8)).toBeCloseTo(robotBusGain(0.8) * TUNE_CLEAR_GAIN, 12);
+    AudioEngine.killAll();
+    expect(builtAt('late', 0.8)).toBe(robotBusGain(0.8));
+    expect(builtAt(order[0], 0.8)).toBe(robotBusGain(0.8));
+    // The same measure again, as a restarted world would read it: the level is taken and written afresh.
+    const other = voice(order[1], 0.8);
+    step(1, start);
+    expect(other.gain.rampTo).toHaveBeenCalledTimes(1);
+    expect(other.gain.rampTo.mock.calls[0][0]).toBeCloseTo(robotBusGain(0.8) * TUNE_CLEAR_GAIN, 12);
+  });
+});
