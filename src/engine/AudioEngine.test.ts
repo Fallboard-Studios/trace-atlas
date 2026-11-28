@@ -259,6 +259,9 @@ vi.mock('tone', () => ({
 vi.mock('./harmonySystem', async () => {
   const actual = await vi.importActual<typeof import('./harmonySystem')>('./harmonySystem');
   return {
+    // The world tune reads the rest of the module as it is (roadmap 95): a span starts on nextChordStart, and a
+    // singer's tune is commonNotes and noteOnChord over whichever palette is in place.
+    ...actual,
     // processMelodyStep reads the palette of its measure (one music clock). Every measure plays the same names here
     // (they carry an octave digit, so a note reads e.g. 'C43'); the palette cases swap in the real function.
     paletteForMeasure: vi.fn((_measure: number) => ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5']),
@@ -9013,5 +9016,457 @@ describe('the engine announces a step ahead of its trigger (note cloud Task 34)'
     tick.seconds = undefined;
     expect(() => melodyTick(0)).not.toThrow();
     expect(heard).toEqual([]);
+  });
+});
+
+// ========================================
+// The world tune in the engine (docs/specs/WORLD_MELODY.md §1.12 to §1.15; roadmap 95 Phase 5). The world, its spans
+// and its order of singers are the real ones (tunePresentation.ts is not mocked), so every measure a case reads is
+// found with tunePlaceAt, and the expected lead is tuneOrder's.
+// ========================================
+
+/** What the world tune's cases share: a world, a roster of three freelancers and three company robots, each with a
+ *  voice, and the real presentation to find measures with. */
+const tuneWorld = {
+  COORDINATES: { x: 0, y: 80 },
+  KEY: '0:80',
+  LAYER: [{ type: 'sine', gain: 0.8, detune: 0, phase: 0 }] as any,
+  robot: (id: string, extra: Record<string, unknown> = {}) => ({
+    id, audioMode: 'none', docking: 'active', activity: 'transit', compositionSeed: 0.3,
+    audioAttributes: { adsr: TEST_ADSR, waveform: 'sine', filterFreq: 100 },
+    masterVolume: 0.8, melody: [], octaveRange: [3, 5], position: { x: 960, y: 0 }, name: '', state: 'idle', direction: 'right',
+    ...extra,
+  }),
+  roster() {
+    return [
+      tuneWorld.robot('f1'), tuneWorld.robot('f2'), tuneWorld.robot('f3'),
+      tuneWorld.robot('c1', { companyId: 'co-1' }), tuneWorld.robot('c2', { companyId: 'co-1' }), tuneWorld.robot('c3', { companyId: 'co-1' }),
+    ];
+  },
+};
+type TuneRobot = ReturnType<typeof tuneWorld.robot> & Record<string, unknown>;
+
+/** Puts `robots` in the active locale at the tune world's coordinates, starts the engine, reserves a voice for each,
+ *  and hands back the engine, the real presentation and a way to write the roster again. */
+async function setUpTuneWorld(robots: TuneRobot[] = tuneWorld.roster(), coordinates = tuneWorld.COORDINATES) {
+  const engine = await import('./AudioEngine');
+  const presentation = await import('./tunePresentation');
+  const helpers = await import('../utils/localeHelpers');
+  const { useLocaleStore: store } = await import('../stores/localeStore');
+  const { DEFAULT_LOCALE_ID } = await import('../stores/attenuationStyleStore');
+  vi.mocked(helpers.getActiveLocaleId).mockReturnValue(DEFAULT_LOCALE_ID);
+  store.getState().setLocaleData(DEFAULT_LOCALE_ID, { robots: robots as any, coordinates });
+  await engine.AudioEngine.start();
+  for (const r of robots) engine.AudioEngine.reserveVoice(r.id, tuneWorld.LAYER, TEST_ADSR);
+  /** Writes the roster back with `change` applied to the robots named (every robot when none is). */
+  const put = (change: Record<string, unknown>, ...ids: string[]) => {
+    const now = store.getState().locales[DEFAULT_LOCALE_ID].robots as unknown as TuneRobot[];
+    const next = now.map((r) => (ids.length === 0 || ids.includes(r.id) ? { ...r, ...change } : r));
+    store.getState().setLocaleData(DEFAULT_LOCALE_ID, { robots: next as any });
+  };
+  const moveTo = (to: { x: number; y: number }) => store.getState().setLocaleData(DEFAULT_LOCALE_ID, { coordinates: to });
+  /** The order of singers for the span `measure` is in, as the pure half gives it for this roster. */
+  const orderAt = (measure: number, amount = 100, key = tuneWorld.KEY) => {
+    const place = presentation.tunePlaceAt(key, amount, measure);
+    if (!place) throw new Error(`measure ${measure} has no place at ${amount}`);
+    return presentation.tuneOrder(key, robots, place.carried);
+  };
+  /** The first measure from `from` that `test` accepts, within 3,000. A miss throws: a case never reads nothing. */
+  const firstMeasure = (test: (m: number) => boolean, from = 1) => {
+    for (let m = from; m < from + 3000; m++) if (test(m)) return m;
+    throw new Error('no such measure within 3,000');
+  };
+  /** The first measure of the first later span that carries at `amount`, is `cycles` whole cycles long or more, and
+   *  (when asked) does or does not open in the clear. */
+  const spanStart = (amount = 100, cycles = 2, clear?: boolean, from = 1) =>
+    firstMeasure((m) => {
+      const place = presentation.tunePlaceAt(tuneWorld.KEY, amount, m);
+      if (!place || place.span.start !== m || place.span.end - m < 4 * cycles) return false;
+      return clear === undefined || place.clear === clear;
+    }, from);
+  return { ...engine, presentation, put, moveTo, orderAt, firstMeasure, spanStart, store, DEFAULT_LOCALE_ID };
+}
+
+describe('the world tune: the measure lead, and the engine copy of the dial (roadmap 95 Task 20)', () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  describe('where there is no lead', () => {
+    it('has none with nothing pushed, and none at 0', async () => {
+      const { AudioEngine, tuneLeadAt, spanStart } = await setUpTuneWorld();
+      const m = spanStart();
+      expect(tuneLeadAt(m)).toBeNull();
+      AudioEngine.setTuneAmount(100);
+      expect(tuneLeadAt(m)).not.toBeNull();
+      AudioEngine.setTuneAmount(0);
+      expect(tuneLeadAt(m)).toBeNull();
+    });
+
+    it('has none in span 0, and none in a span without the tune', async () => {
+      const { AudioEngine, tuneLeadAt, presentation, firstMeasure } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(100);
+      const span0 = presentation.tuneSpanAt(tuneWorld.KEY, 0);
+      for (let m = 0; m < span0.end; m++) expect(tuneLeadAt(m)).toBeNull();
+      expect(tuneLeadAt(span0.end)).not.toBeNull();
+
+      AudioEngine.setTuneAmount(50);
+      const without = firstMeasure((m) => presentation.tuneSpanAt(tuneWorld.KEY, m).index > 0 && presentation.tunePlaceAt(tuneWorld.KEY, 50, m) === null);
+      const withTune = firstMeasure((m) => presentation.tunePlaceAt(tuneWorld.KEY, 50, m) !== null);
+      expect(tuneLeadAt(without)).toBeNull();
+      expect(tuneLeadAt(withTune)).not.toBeNull();
+    });
+
+    it('has none when nobody can sing', async () => {
+      const { AudioEngine, tuneLeadAt, spanStart, put } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(100);
+      put({ audioMode: 'mute' });
+      expect(tuneLeadAt(spanStart())).toBeNull();
+    });
+  });
+
+  describe('setTuneAmount', () => {
+    it('clamps what it is pushed: 150 reads as 100, and a fraction is kept', async () => {
+      const { AudioEngine, tuneLeadAt, presentation, spanStart } = await setUpTuneWorld();
+      const asked = vi.spyOn(presentation, 'tunePlaceAt');
+      const m = spanStart();
+      AudioEngine.setTuneAmount(150);
+      tuneLeadAt(m);
+      expect(asked).toHaveBeenLastCalledWith(tuneWorld.KEY, 100, m);
+      AudioEngine.setTuneAmount(Infinity);
+      tuneLeadAt(m + 1);
+      expect(asked).toHaveBeenLastCalledWith(tuneWorld.KEY, 100, m + 1);
+      AudioEngine.setTuneAmount(42.5);
+      tuneLeadAt(m);
+      expect(asked).toHaveBeenLastCalledWith(tuneWorld.KEY, 42.5, m);
+    });
+
+    it('reads -5, NaN and -Infinity as 0: no lead, and no place asked for', async () => {
+      const { AudioEngine, tuneLeadAt, presentation, spanStart } = await setUpTuneWorld();
+      const m = spanStart();
+      for (const off of [-5, NaN, -Infinity]) {
+        AudioEngine.setTuneAmount(100);
+        expect(tuneLeadAt(m)).not.toBeNull();
+        AudioEngine.setTuneAmount(off);
+        const asked = vi.spyOn(presentation, 'tunePlaceAt');
+        expect(tuneLeadAt(m)).toBeNull();
+        expect(asked).not.toHaveBeenCalled();
+        asked.mockRestore();
+      }
+    });
+
+    it('keeps its value through killAll', async () => {
+      const { AudioEngine, tuneLeadAt, spanStart } = await setUpTuneWorld();
+      const m = spanStart();
+      AudioEngine.setTuneAmount(100);
+      AudioEngine.killAll();
+      expect(tuneLeadAt(m)).not.toBeNull();
+    });
+  });
+
+  describe('who leads', () => {
+    it('is the first robot in the order, with the measure bar and clear from its place, over a whole span', async () => {
+      const { AudioEngine, tuneLeadAt, presentation, spanStart, orderAt } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(100);
+      const start = spanStart();
+      const { span } = presentation.tunePlaceAt(tuneWorld.KEY, 100, start)!;
+      const [first] = orderAt(start);
+      const bars: Array<number | null> = [];
+      for (let m = span.start; m < span.end; m++) {
+        const place = presentation.tunePlaceAt(tuneWorld.KEY, 100, m)!;
+        expect(tuneLeadAt(m)).toEqual({ robotId: first, bar: place.bar, clear: place.clear });
+        bars.push(place.bar);
+      }
+      // The span plays both bars of the tune and the lead own bars.
+      expect(new Set(bars)).toEqual(new Set([0, 1, null]));
+    });
+
+    it('marks a statement in the clear on its tune bars, after a span without the tune', async () => {
+      const { AudioEngine, tuneLeadAt, spanStart, orderAt } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(50);
+      const start = spanStart(50, 2, true);
+      const [first] = orderAt(start, 50);
+      expect(tuneLeadAt(start)).toEqual({ robotId: first, bar: 0, clear: true });
+      expect(tuneLeadAt(start + 1)).toEqual({ robotId: first, bar: 1, clear: true });
+      expect(tuneLeadAt(start + 2)).toEqual({ robotId: first, bar: null, clear: false });
+      expect(tuneLeadAt(start + 4)).toEqual({ robotId: first, bar: 0, clear: false });
+    });
+
+    it('turns to the next freelancer in the next carrying span', async () => {
+      const { AudioEngine, tuneLeadAt, presentation, spanStart, orderAt } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(100);
+      const one = spanStart();
+      const two = presentation.tunePlaceAt(tuneWorld.KEY, 100, one)!.span.end;
+      expect(orderAt(two)[0]).not.toBe(orderAt(one)[0]);
+      expect(tuneLeadAt(one)?.robotId).toBe(orderAt(one)[0]);
+      expect(tuneLeadAt(two)?.robotId).toBe(orderAt(two)[0]);
+      // Freelancers before company robots, whatever the turn.
+      expect(orderAt(one).slice(0, 3).sort()).toEqual(['f1', 'f2', 'f3']);
+    });
+
+    const passedOver: Array<[string, (ctx: Awaited<ReturnType<typeof setUpTuneWorld>>, id: string, statement: number) => void]> = [
+      ['a muted robot', (ctx, id) => ctx.put({ audioMode: 'mute' }, id)],
+      ['a docked robot', (ctx, id) => ctx.put({ docking: 'docked', activity: 'charging' }, id)],
+      ['a robot on the Click Track', (ctx, id) => ctx.put({ clickTrackActive: true }, id)],
+      ['a robot with a station fade recorded', (ctx, id) => ctx.AudioEngine.scheduleStationFade(id, 0, 1)],
+      ['a robot whose exit turn is the statement first measure', (ctx, id, statement) => ctx.put({ exitsAtMeasure: statement }, id)],
+      ['a robot whose exit turn is the statement last measure', (ctx, id, statement) => ctx.put({ exitsAtMeasure: statement + 1 }, id)],
+    ];
+    for (const [who, make] of passedOver) {
+      it(`passes over ${who}`, async () => {
+        const ctx = await setUpTuneWorld();
+        ctx.AudioEngine.setTuneAmount(100);
+        const start = ctx.spanStart();
+        const order = ctx.orderAt(start);
+        make(ctx, order[0], start);
+        expect(ctx.tuneLeadAt(start)?.robotId).toBe(order[1]);
+      });
+    }
+
+    it('passes over a robot outside the sounding set', async () => {
+      const { AudioEngine, tuneLeadAt, spanStart, orderAt } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(100);
+      const start = spanStart();
+      const order = orderAt(start);
+      AudioEngine.setSoundingRobots(order.slice(1));
+      expect(tuneLeadAt(start)?.robotId).toBe(order[1]);
+    });
+
+    it('under a Solo the soloist leads, wherever it sits in the order', async () => {
+      const { AudioEngine, tuneLeadAt, spanStart, orderAt, put } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(100);
+      const start = spanStart();
+      const order = orderAt(start);
+      put({ audioMode: 'solo' }, order[4]);
+      expect(tuneLeadAt(start)?.robotId).toBe(order[4]);
+    });
+
+    it('hands the tune to a robot that leaves just after the statement, or left before it', async () => {
+      const { AudioEngine, tuneLeadAt, spanStart, orderAt, put } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(100);
+      const start = spanStart();
+      const order = orderAt(start);
+      put({ exitsAtMeasure: start + 2 }, order[0]);
+      expect(tuneLeadAt(start)?.robotId).toBe(order[0]);
+      const next = start + 4;
+      put({ exitsAtMeasure: next - 1 }, order[0]);
+      expect(tuneLeadAt(next)?.robotId).toBe(order[0]);
+    });
+
+    it('gives a company robot the tune only when no freelancer can sing', async () => {
+      const { AudioEngine, tuneLeadAt, spanStart, orderAt, put } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(100);
+      const start = spanStart();
+      const order = orderAt(start);
+      put({ audioMode: 'mute' }, 'f1', 'f2');
+      expect(tuneLeadAt(start)?.robotId).toBe('f3');
+      put({ audioMode: 'mute' }, 'f3');
+      expect(tuneLeadAt(start + 4)?.robotId).toBe(order[3]);
+      expect(['c1', 'c2', 'c3']).toContain(order[3]);
+    });
+
+    it('passes over a robot the engine holds no voice for', async () => {
+      const { AudioEngine, tuneLeadAt, spanStart, orderAt } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(100);
+      const start = spanStart();
+      const order = orderAt(start);
+      AudioEngine.releaseVoice(order[0]);
+      expect(tuneLeadAt(start)?.robotId).toBe(order[1]);
+    });
+  });
+
+  describe('what is kept', () => {
+    it('keeps the lead for the four measures of its cycle: a robot earlier in the order waits for the next', async () => {
+      const { AudioEngine, tuneLeadAt, spanStart, orderAt, put } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(100);
+      const start = spanStart();
+      const order = orderAt(start);
+      put({ audioMode: 'mute' }, order[0]);
+      expect(tuneLeadAt(start)?.robotId).toBe(order[1]);
+      put({ audioMode: 'none' }, order[0]);
+      for (const m of [start + 1, start + 2, start + 3]) expect(tuneLeadAt(m)?.robotId).toBe(order[1]);
+      expect(tuneLeadAt(start + 4)?.robotId).toBe(order[0]);
+    });
+
+    it('gives a second read of a measure the same lead, whatever has changed since', async () => {
+      const { AudioEngine, tuneLeadAt, spanStart, orderAt, put } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(100);
+      const start = spanStart();
+      const order = orderAt(start);
+      const first = tuneLeadAt(start);
+      // The next measure is read before this one is read again, as the early announcement reads ahead of the trigger.
+      tuneLeadAt(start + 1);
+      put({ audioMode: 'mute' }, order[0]);
+      expect(tuneLeadAt(start)).toEqual(first);
+      expect(first?.robotId).toBe(order[0]);
+    });
+
+    it('keeps a few measures and cycles and no more: a measure read long ago is answered afresh', async () => {
+      const { AudioEngine, tuneLeadAt, spanStart, orderAt, put } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(100);
+      const start = spanStart();
+      const order = orderAt(start);
+      put({ audioMode: 'mute' }, order[0]);
+      expect(tuneLeadAt(start)?.robotId).toBe(order[1]);
+      put({ audioMode: 'none' }, order[0]);
+      for (let m = start + 4; m < start + 64; m++) tuneLeadAt(m);
+      // Neither the measure answer nor the cycle lead is still kept, so the first robot in the order has it.
+      expect(tuneLeadAt(start)?.robotId).toBe(order[0]);
+    });
+
+    it('at a takeover the statement is still the cycle first two measures', async () => {
+      const { AudioEngine, tuneLeadAt, spanStart, orderAt, put } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(100);
+      const start = spanStart();
+      const order = orderAt(start);
+      expect(tuneLeadAt(start)?.robotId).toBe(order[0]);
+      put({ audioMode: 'mute' }, order[0]);
+      // The next in the order left on the statement first measure, so it is passed over; the one after leaves on the
+      // lead own first bar, after the statement, so it has the tune.
+      put({ exitsAtMeasure: start }, order[1]);
+      put({ exitsAtMeasure: start + 2 }, order[2]);
+      expect(tuneLeadAt(start + 1)?.robotId).toBe(order[2]);
+    });
+
+    it('after a measure with nobody, the first robot in the order that can sing has the tune, not the lead it had before', async () => {
+      const { AudioEngine, tuneLeadAt, spanStart, orderAt, put } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(100);
+      const start = spanStart();
+      const order = orderAt(start);
+      put({ audioMode: 'mute' }, order[0]);
+      expect(tuneLeadAt(start)?.robotId).toBe(order[1]);
+      put({ audioMode: 'mute' });
+      expect(tuneLeadAt(start + 1)).toBeNull();
+      put({ audioMode: 'none' });
+      expect(tuneLeadAt(start + 2)?.robotId).toBe(order[0]);
+    });
+
+    it('hands the following measure to the next robot when the lead can no longer trigger, and that robot keeps the cycle', async () => {
+      const { AudioEngine, tuneLeadAt, spanStart, orderAt, put } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(100);
+      const start = spanStart();
+      const order = orderAt(start);
+      expect(tuneLeadAt(start)?.robotId).toBe(order[0]);
+      put({ audioMode: 'mute' }, order[0]);
+      // The statement goes on from its second bar in the next voice. (The first later span follows span 0, which
+      // never carries the tune, so this statement is in the clear.)
+      expect(tuneLeadAt(start + 1)).toEqual({ robotId: order[1], bar: 1, clear: true });
+      put({ audioMode: 'none' }, order[0]);
+      expect(tuneLeadAt(start + 2)?.robotId).toBe(order[1]);
+      expect(tuneLeadAt(start + 3)?.robotId).toBe(order[1]);
+      expect(tuneLeadAt(start + 4)?.robotId).toBe(order[0]);
+    });
+
+    it('drops a kept lead that goes on the Click Track, or leaves the store', async () => {
+      const { AudioEngine, tuneLeadAt, presentation, spanStart, orderAt, put, store, DEFAULT_LOCALE_ID } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(100);
+      const start = spanStart();
+      const order = orderAt(start);
+      expect(tuneLeadAt(start)?.robotId).toBe(order[0]);
+      put({ clickTrackActive: true }, order[0]);
+      expect(tuneLeadAt(start + 1)?.robotId).toBe(order[1]);
+      // The roster is read when a lead is chosen: with the second robot gone, the order is the five that are left.
+      const left = store.getState().locales[DEFAULT_LOCALE_ID].robots.filter((r) => r.id !== order[1]);
+      store.getState().setLocaleData(DEFAULT_LOCALE_ID, { robots: left });
+      const { carried } = presentation.tunePlaceAt(tuneWorld.KEY, 100, start)!;
+      const next = presentation.tuneOrder(tuneWorld.KEY, left, carried).find((id) => id !== order[0]);
+      expect(next).toBeDefined();
+      expect(tuneLeadAt(start + 2)?.robotId).toBe(next);
+    });
+
+    it('keeps a lead whose station fade or exit turn comes after it was handed the tune', async () => {
+      const { AudioEngine, tuneLeadAt, spanStart, orderAt, put } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(100);
+      const start = spanStart();
+      const order = orderAt(start);
+      expect(tuneLeadAt(start)?.robotId).toBe(order[0]);
+      put({ exitsAtMeasure: start + 1 }, order[0]);
+      AudioEngine.scheduleStationFade(order[0], 0, 1);
+      for (const m of [start + 1, start + 2, start + 3]) expect(tuneLeadAt(m)?.robotId).toBe(order[0]);
+    });
+
+    it('asks again at the next measure when a measure had nobody', async () => {
+      const { AudioEngine, tuneLeadAt, spanStart, orderAt, put } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(100);
+      const start = spanStart();
+      const order = orderAt(start);
+      put({ audioMode: 'mute' });
+      expect(tuneLeadAt(start)).toBeNull();
+      put({ audioMode: 'none' });
+      expect(tuneLeadAt(start)).toBeNull();
+      // It joins on the statement second bar, still in the clear (the span follows span 0).
+      expect(tuneLeadAt(start + 1)).toEqual({ robotId: order[0], bar: 1, clear: true });
+    });
+
+    it('reads afresh after a dial move', async () => {
+      const { AudioEngine, tuneLeadAt, presentation, firstMeasure, orderAt, put } = await setUpTuneWorld();
+      // A span that carries at 60 and at 100, so the measure has a lead either side of the move.
+      const start = firstMeasure((m) => {
+        const place = presentation.tunePlaceAt(tuneWorld.KEY, 60, m);
+        return place !== null && place.span.start === m && place.span.end - m >= 8;
+      });
+      AudioEngine.setTuneAmount(60);
+      const before = orderAt(start, 60);
+      expect(tuneLeadAt(start)?.robotId).toBe(before[0]);
+      put({ audioMode: 'mute' }, before[0]);
+      expect(tuneLeadAt(start)?.robotId).toBe(before[0]);
+      AudioEngine.setTuneAmount(100);
+      const after = orderAt(start, 100).filter((id) => id !== before[0]);
+      expect(tuneLeadAt(start)?.robotId).toBe(after[0]);
+      // Pushing the same value again is no move: what is kept stays.
+      put({ audioMode: 'mute' }, after[0]);
+      AudioEngine.setTuneAmount(100);
+      expect(tuneLeadAt(start)?.robotId).toBe(after[0]);
+    });
+
+    it('reads afresh in a new world', async () => {
+      const { AudioEngine, tuneLeadAt, presentation, firstMeasure, moveTo } = await setUpTuneWorld();
+      const OTHER = { x: 0, y: -40 };
+      const OTHER_KEY = '0:-40';
+      AudioEngine.setTuneAmount(100);
+      /** Who leads measure `k` of a world when everybody can sing: its order first robot, or nobody. */
+      const leadIn = (key: string, k: number) => {
+        const place = presentation.tunePlaceAt(key, 100, k);
+        return place ? presentation.tuneOrder(key, tuneWorld.roster() as any, place.carried)[0] : null;
+      };
+      // A measure the two worlds answer differently.
+      const m = firstMeasure((k) => leadIn(tuneWorld.KEY, k) !== null && leadIn(OTHER_KEY, k) !== leadIn(tuneWorld.KEY, k));
+      expect(tuneLeadAt(m)?.robotId ?? null).toBe(leadIn(tuneWorld.KEY, m));
+      moveTo(OTHER);
+      expect(tuneLeadAt(m)?.robotId ?? null).toBe(leadIn(OTHER_KEY, m));
+      moveTo(tuneWorld.COORDINATES);
+      expect(tuneLeadAt(m)?.robotId ?? null).toBe(leadIn(tuneWorld.KEY, m));
+    });
+
+    it('keeps nothing through killAll', async () => {
+      const { AudioEngine, tuneLeadAt, spanStart, orderAt, put } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(100);
+      const start = spanStart();
+      const order = orderAt(start);
+      expect(tuneLeadAt(start)?.robotId).toBe(order[0]);
+      put({ audioMode: 'mute' }, order[0]);
+      expect(tuneLeadAt(start)?.robotId).toBe(order[0]);
+      AudioEngine.killAll();
+      expect(tuneLeadAt(start)?.robotId).toBe(order[1]);
+      // And the cycle kept lead went with it: the muted robot, unmuted, is first again.
+      put({ audioMode: 'none' }, order[0]);
+      AudioEngine.killAll();
+      expect(tuneLeadAt(start + 1)?.robotId).toBe(order[0]);
+    });
+
+    it('answers a measure read out of turn from the measure alone: back in an earlier cycle, then on again', async () => {
+      const { AudioEngine, tuneLeadAt, spanStart, orderAt, put } = await setUpTuneWorld();
+      AudioEngine.setTuneAmount(100);
+      const start = spanStart(100, 3);
+      const order = orderAt(start);
+      put({ audioMode: 'mute' }, order[0]);
+      expect(tuneLeadAt(start)?.robotId).toBe(order[1]);
+      put({ audioMode: 'none' }, order[0]);
+      // The next cycle is read before this one is finished (the early announcement reads ahead).
+      expect(tuneLeadAt(start + 4)?.robotId).toBe(order[0]);
+      expect(tuneLeadAt(start + 1)?.robotId).toBe(order[1]);
+      expect(tuneLeadAt(start + 5)?.robotId).toBe(order[0]);
+      expect(tuneLeadAt(start + 3)?.robotId).toBe(order[1]);
+    });
   });
 });

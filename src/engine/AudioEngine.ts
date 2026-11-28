@@ -14,13 +14,14 @@ import { GLOBAL_LFO_TARGET_IDS, type RobotLfoTargetId } from '../types/lfo';
 import { ROBOT_SENDS, isRoomSendKey, recordByEngineKey, robotSendLevels, type SendEngineKey } from '../data/robotSends';
 import { paletteForMeasure, stepInPalette } from './harmonySystem';
 import { resetBeatClock, initBeatClock, positionAt, getTickSeconds, type MusicPosition } from './beatClock';
-import { MIN_LEAD, MAX_POLYPHONY, FILTER_RAMP_SECONDS, PERFORMANCE_MIN, PERFORMANCE_MAX, HUMANIZE_MIN_MS, HUMANIZE_MAX_MS, MIN_SOUNDING_SECONDS, CUT_RELEASE_SECONDS, NOTE_LATENCY_MAX_SECONDS, STATION_FADE_RECOVER_SECONDS, DEFAULT_NOTE_OCTAVE, JOURNEY_BUSY_ACCENT_GAIN, JOURNEY_BUSY_LENGTH_CUT, JOURNEY_CALM_VELOCITY_CUT } from '../constants';
+import { MIN_LEAD, MAX_POLYPHONY, FILTER_RAMP_SECONDS, PERFORMANCE_MIN, PERFORMANCE_MAX, HUMANIZE_MIN_MS, HUMANIZE_MAX_MS, MIN_SOUNDING_SECONDS, CUT_RELEASE_SECONDS, NOTE_LATENCY_MAX_SECONDS, STATION_FADE_RECOVER_SECONDS, DEFAULT_NOTE_OCTAVE, JOURNEY_BUSY_ACCENT_GAIN, JOURNEY_BUSY_LENGTH_CUT, JOURNEY_CALM_VELOCITY_CUT, TUNE_AMOUNT_MAX, TUNE_AMOUNT_MIN, TUNE_BARS } from '../constants';
 import { emitRobotNote, getNotePreviewSeconds, hasRobotNoteListener } from './noteEvents';
 import { readContextSeconds } from './nativeContext';
 import { DEFAULT_DYNAMICS } from './melodyGenerator';
 import { resolveArticulation } from './articulation';
 import { worldKeyOf } from './melodyJourney';
-import { entriesForStep, hasRegisteredMelodies, registerMelody, registeredEvents, unregisterMelody } from './audioEngine/melodyRegistry';
+import { tuneOrder, tunePlaceAt } from './tunePresentation';
+import { entriesForStep, hasRegisteredMelodies, registerMelody, registeredEvents, unregisterMelody, type TuneLead } from './audioEngine/melodyRegistry';
 import { getBand } from '../data/bands/loadingContext';
 
 import { getRef } from '../utils/refs';
@@ -191,6 +192,15 @@ let highlightedLive: ReadonlySet<string> = new Set();
 // by audioStore like the two values above, never read from a store on the tick (audioStore imports this module).
 // 0 = machine-exact, which is also the state until something pushes a value.
 let humanizeMs = 0;
+// The world tune's dial (docs/specs/WORLD_MELODY.md §1.15): the share of spans that carry the tune, 0 to 100. Pushed
+// in by audioStore like the values above, never read from a store on the tick. 0 = no tune, which is also the state
+// until something pushes a value. Survives killAll().
+let tuneAmount = 0;
+// The leads kept (§1.12, §1.13): each measure's answer for the last few measures read, and each cycle's lead for the
+// last few cycles, for one world key at one dial value. A read under another key or value starts again, and killAll
+// drops it. Nothing here is a running count: a measure read out of turn is answered from the measure, the roster and
+// who can sing now.
+let tuneLeads: { worldKey: string; amount: number; byMeasure: Map<number, TuneLead | null>; byCycle: Map<number, string> } | null = null;
 // Global FX chain (compressor, reverb/delay/limiter/EQ/filters, master
 // gain) lives in src/engine/audioEngine/globalFx.ts as its own module state.
 
@@ -833,6 +843,97 @@ function humanizeOffsetFor(position: number, roster: readonly Robot[]): (robotId
     const seed = roster.find((r) => r.id === robotId)?.compositionSeed ?? 0;
     return (performanceRoll(seed, 'humanize', position) * 2 - 1) * range;
   };
+}
+
+// ========================================
+// THE WORLD TUNE'S LEAD (docs/specs/WORLD_MELODY.md §1.12, §1.13)
+// ========================================
+
+/** How many measures' answers and how many cycles' leads are kept (tuneLeadAt). The trigger reads a measure and the
+ *  early announcement one a little ahead of it, so a few of each is all that is ever read again. */
+const TUNE_MEASURES_KEPT = 8;
+const TUNE_CYCLES_KEPT = 3;
+
+/** Keeps `value` under `key` as the newest, and sends the oldest out past `limit`. */
+function keepNewest<V>(kept: Map<number, V>, key: number, value: V, limit: number): void {
+  kept.delete(key);
+  kept.set(key, value);
+  if (kept.size > limit) kept.delete(kept.keys().next().value!);
+}
+
+/** The active world as a step reads it: its robots, and its key (its coordinates; the locale's id for one with none). */
+function activeWorld(): { roster: readonly Robot[]; worldKey: string } {
+  const localeId = getActiveLocaleId();
+  const locale = useLocaleStore.getState().locales?.[localeId];
+  return { roster: locale?.robots ?? [], worldKey: locale?.coordinates ? worldKeyOf(locale.coordinates) : localeId };
+}
+
+/**
+ * Can `robot` be handed the tune for the statement that starts on `statementStart`? (§1.12, A18.) Not on the Click
+ * Track, with no station fade recorded, not leaving on one of the statement's measures (`exitsAtMeasure`), and able to
+ * trigger now (`mayRobotTrigger`: Mute, Solo, the dock, the Audio Load budget, a voice). So a robot is not handed a
+ * statement it would fade out of.
+ */
+function canSing(robot: Robot, statementStart: number): boolean {
+  if (robot.clickTrackActive || stationFades.has(robot.id)) return false;
+  const exits = robot.exitsAtMeasure;
+  if (exits !== undefined && exits >= statementStart && exits < statementStart + TUNE_BARS) return false;
+  return mayRobotTrigger(robot.id);
+}
+
+/** Does a cycle's kept lead still have the tune? (A19.) While the store holds it, off the Click Track, and it can
+ *  still trigger. A fade or an exit turn that comes after it was handed the tune does not take the tune from it. */
+function stillLeads(robot: Robot | undefined): boolean {
+  return robot !== undefined && !robot.clickTrackActive && mayRobotTrigger(robot.id);
+}
+
+/** tuneLeadAt for a world already read (stepNotes reads it once a step). */
+function leadIn(world: { roster: readonly Robot[]; worldKey: string }, measure: number): TuneLead | null {
+  // Off: no place is asked for and nothing is kept.
+  if (tuneAmount === TUNE_AMOUNT_MIN) return null;
+  const { roster, worldKey } = world;
+  if (tuneLeads === null || tuneLeads.worldKey !== worldKey || tuneLeads.amount !== tuneAmount) {
+    tuneLeads = { worldKey, amount: tuneAmount, byMeasure: new Map(), byCycle: new Map() };
+  }
+  const kept = tuneLeads.byMeasure.get(measure);
+  if (kept !== undefined) return kept;
+
+  let lead: TuneLead | null = null;
+  const place = tunePlaceAt(worldKey, tuneAmount, measure);
+  if (place) {
+    const robotOf = (robotId: string) => roster.find((r) => r.id === robotId);
+    let robotId = tuneLeads.byCycle.get(place.cycleStart);
+    if (robotId === undefined || !stillLeads(robotOf(robotId))) {
+      robotId = tuneOrder(worldKey, roster, place.carried).find((id) => {
+        const robot = robotOf(id);
+        return robot !== undefined && canSing(robot, place.cycleStart);
+      });
+      if (robotId === undefined) tuneLeads.byCycle.delete(place.cycleStart);
+      else keepNewest(tuneLeads.byCycle, place.cycleStart, robotId, TUNE_CYCLES_KEPT);
+    }
+    if (robotId !== undefined) lead = { robotId, bar: place.bar, clear: place.clear };
+  }
+  keepNewest(tuneLeads.byMeasure, measure, lead, TUNE_MEASURES_KEPT);
+  return lead;
+}
+
+/**
+ * The robot singing the world's tune in `measure`, or null (§1.12, §1.13): its id, the bar of the tune the measure
+ * plays (null on the bars that are the lead's own) and whether this is a statement in the clear. There is none while
+ * the dial is 0, and none where the measure has no place (tunePlaceAt: span 0, and a span without the tune).
+ *
+ * The lead is the first robot of the order (tuneOrder, the roster read now) that can sing (canSing). It is chosen
+ * when a cycle's first measure is first asked for, and kept for the cycle while it can still trigger (stillLeads), so
+ * a robot earlier in the order that comes out mid-cycle waits for the next (A19). When it no longer can, the first
+ * robot that can sing has the measure being asked for and keeps the cycle in turn. A measure with nobody has no lead,
+ * and the next measure asks again.
+ *
+ * A measure's answer is kept once read, so the trigger, the early announcement and the dip agree whatever changes
+ * between their reads. What is kept is for one world key at one dial value, a few measures deep; a new key or value
+ * starts again, and killAll drops it.
+ */
+export function tuneLeadAt(measure: number): TuneLead | null {
+  return leadIn(activeWorld(), measure);
 }
 
 /**
@@ -1738,6 +1839,16 @@ export const AudioEngine = {
     humanizeMs = Number.isNaN(ms) ? HUMANIZE_MIN_MS : Math.min(HUMANIZE_MAX_MS, Math.max(HUMANIZE_MIN_MS, ms));
   },
 
+  /**
+   * The world tune's dial (docs/specs/WORLD_MELODY.md §1.15): the share of spans that carry the tune, in percent.
+   * Clamped to [TUNE_AMOUNT_MIN, TUNE_AMOUNT_MAX]; NaN reads as 0, which is off. Applies from the next measure read
+   * (tuneLeadAt), which starts its kept leads again under the new value. Survives killAll() (a replaced paused world):
+   * the store is the source of truth and pushes it, like Humanize.
+   */
+  setTuneAmount(amount: number): void {
+    tuneAmount = Number.isNaN(amount) ? TUNE_AMOUNT_MIN : Math.min(TUNE_AMOUNT_MAX, Math.max(TUNE_AMOUNT_MIN, amount));
+  },
+
   /** Returns the current AudioContext time (seconds). Use for note scheduling offsets. */
   now(): number {
     return Tone.now();
@@ -1850,6 +1961,8 @@ export const AudioEngine = {
       activeVoices = 0;
       initialized = false;
       stationFades.clear();
+      // The world tune's kept leads go with the world (world melody §1.13); the dial stays.
+      tuneLeads = null;
       // Reset beatClock so initBeatClock() re-registers its internal tick on next start.
       // transport.cancel() above cleared the old 16n tick; resetBeatClock() lets it be recreated.
       resetBeatClock();
