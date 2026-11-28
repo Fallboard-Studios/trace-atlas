@@ -68,8 +68,6 @@ export function parseLeadParam(raw: string | null | undefined): number | null {
  *  the robot singing the tune wears a red ring in the world (`?showlead`, a finding aid). */
 export interface TuneSwitch {
   always: boolean;
-  /** `?tune=solo`: the tune on every bar, back to back, the others at the clear level. */
-  solo: boolean;
   lead: number | null;
   mark: boolean;
 }
@@ -81,11 +79,10 @@ export interface TuneSwitch {
  * handed in.
  */
 export function readTuneSwitch(search: string, dev: boolean): TuneSwitch {
-  if (!dev) return { always: false, solo: false, lead: null, mark: false };
+  if (!dev) return { always: false, lead: null, mark: false };
   const params = new URLSearchParams(search);
   return {
     always: parseTuneParam(params.get('tune')),
-    solo: params.get('tune')?.toLowerCase() === 'solo',
     lead: parseLeadParam(params.get('lead')),
     mark: parseDebugParam(params.get('showlead')),
   };
@@ -98,7 +95,7 @@ export function readTuneSwitch(search: string, dev: boolean): TuneSwitch {
 let LATENCY_OVERRIDE: LatencyHint | null = null;
 let DEBUG_ENABLED = false;
 let NOTE_CLOUD_ENABLED = true;
-let TUNE_SWITCH: TuneSwitch = { always: false, solo: false, lead: null, mark: false };
+let TUNE_SWITCH: TuneSwitch = { always: false, lead: null, mark: false };
 
 if (typeof window !== 'undefined') {
   const params = new URLSearchParams(window.location.search);
@@ -127,12 +124,6 @@ export function isNoteCloudEnabled(): boolean {
  *  linked. */
 export function isTuneAlways(): boolean {
   return TUNE_SWITCH.always;
-}
-
-/** Whether `?tune=solo` asked for the tune on every bar, back to back, the others at the clear level: the dev server
- *  only. Never stored, saved or linked. */
-export function isTuneSolo(): boolean {
-  return TUNE_SWITCH.solo;
 }
 
 /** The roster place `?lead=<n>` puts first in the order of singers, or `null`: the dev server only. Never stored,

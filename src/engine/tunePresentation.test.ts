@@ -3,7 +3,7 @@
 // ========================================
 import { describe, it, expect, vi } from 'vitest';
 import alea from 'alea';
-import { quickestSinger, tuneOrder, tunePlaceAt, tunePlaceSolo, tuneSpanAt } from './tunePresentation';
+import { quickestSinger, tuneOrder, tunePlaceAt, tuneSpanAt } from './tunePresentation';
 import type { TuneSpan } from './tunePresentation';
 import * as harmonySystem from './harmonySystem';
 import { nextChordStart, paletteForMeasure } from './harmonySystem';
@@ -736,37 +736,6 @@ describe('tunePlaceAt with always: every span carries the tune (roadmap 95, spec
       Array.from({ length: PAST }, (_, measure) => tunePlaceAt(world, 50, measure, true));
       expect(Array.from({ length: PAST }, (_, measure) => tunePlaceAt(world, 50, measure)), world).toEqual(before);
       expect(Array.from({ length: PAST }, (_, measure) => tunePlaceAt(world, 50, measure, false)), world).toEqual(before);
-    }
-  });
-});
-
-describe('tunePlaceSolo: the tune on every bar (the dev-only ?tune=solo, 2026-11-28)', () => {
-  it('gives every measure a bar of the tune, two by two from measure 0, every one in the clear', () => {
-    for (const world of WORLDS) {
-      for (let measure = 0; measure < PAST; measure++) {
-        const place = tunePlaceSolo(world, measure);
-        expect(place.bar, `${world} measure ${measure}`).toBe(measure % TUNE_BARS);
-        expect(place.cycleStart, `${world} measure ${measure}`).toBe(measure - (measure % TUNE_BARS));
-        expect(place.clear, `${world} measure ${measure}`).toBe(true);
-      }
-    }
-  });
-
-  it('reads the span as tuneSpanAt does, and counts every span before it as carrying', () => {
-    for (const world of WORLDS) {
-      for (const span of runSpans(world).slice(0, 12)) {
-        for (const measure of [span.start, span.end - 1]) {
-          const place = tunePlaceSolo(world, measure);
-          expect(place.span, `${world} measure ${measure}`).toEqual(span);
-          expect(place.carried, `${world} measure ${measure}`).toBe(span.index);
-        }
-      }
-    }
-  });
-
-  it('reads a negative or non-finite measure as measure 0', () => {
-    for (const at of [-1, -40, Number.NaN, Number.NEGATIVE_INFINITY]) {
-      expect(tunePlaceSolo(WORLDS[0], at), `${at}`).toEqual(tunePlaceSolo(WORLDS[0], 0));
     }
   });
 });

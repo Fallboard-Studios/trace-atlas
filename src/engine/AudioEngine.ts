@@ -21,7 +21,7 @@ import { readContextSeconds } from './nativeContext';
 import { DEFAULT_DYNAMICS } from './melodyGenerator';
 import { resolveArticulation } from './articulation';
 import { worldKeyOf } from './melodyJourney';
-import { quickestSinger, tuneOrder, tunePlaceAt, tunePlaceSolo } from './tunePresentation';
+import { quickestSinger, tuneOrder, tunePlaceAt } from './tunePresentation';
 import { developmentFloor } from './melodyDevelopment';
 import { entriesForStep, hasRegisteredMelodies, registerMelody, registeredEvents, unregisterMelody, type TuneLead } from './audioEngine/melodyRegistry';
 import { getBand } from '../data/bands/loadingContext';
@@ -32,7 +32,7 @@ import { tryGetLocaleNoiseMap } from '../utils/noiseMaps';
 import { devWarn } from '../utils/helpers';
 import { clampSend } from '../utils/clampSend';
 import { isRobotAudible } from '../utils/robotAudibility';
-import { getLeadOverride, isTuneAlways, isTuneSolo } from '../utils/debugParams';
+import { getLeadOverride, isTuneAlways } from '../utils/debugParams';
 import { resolveLfoBankForEngine } from '../utils/tempoSync';
 import { lfoEngine } from './lfoEngine';
 import { calculatePanFromPosition } from './audioEngine/panning';
@@ -944,10 +944,8 @@ function stillLeads(robot: Robot | undefined): boolean {
 function leadIn(world: () => ActiveWorld, measure: number): TuneLead | null {
   // The listening switch (§1.16), read on the dev server only: every span carries the tune, whatever the dial.
   const always = isTuneAlways();
-  // ?tune=solo: the tune on every bar, back to back, in the clear.
-  const solo = isTuneSolo();
   // Off: no place is asked for, nothing is read and nothing is kept.
-  if (tuneAmount === TUNE_AMOUNT_MIN && !always && !solo) return null;
+  if (tuneAmount === TUNE_AMOUNT_MIN && !always) return null;
   const { roster, worldKey } = world();
   if (tuneLeads === null || tuneLeads.worldKey !== worldKey || tuneLeads.amount !== tuneAmount) {
     tuneLeads = { worldKey, amount: tuneAmount, byMeasure: new Map(), byCycle: new Map() };
@@ -956,7 +954,7 @@ function leadIn(world: () => ActiveWorld, measure: number): TuneLead | null {
   if (kept !== undefined) return kept;
 
   let lead: TuneLead | null = null;
-  const place = solo ? tunePlaceSolo(worldKey, measure) : tunePlaceAt(worldKey, tuneAmount, measure, always);
+  const place = tunePlaceAt(worldKey, tuneAmount, measure, always);
   if (place) {
     const robotOf = (robotId: string) => roster.find((r) => r.id === robotId);
     let robotId = tuneLeads.byCycle.get(place.cycleStart);
