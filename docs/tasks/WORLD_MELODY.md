@@ -5,16 +5,24 @@ answers to its seven open questions). Source intent: [docs/intent/world-melody.m
 [95](../todo/roadmap.md#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots), the first of its three
 features.
 
-**Status:** Phases 1, 2 and 3 built 2026-11-27 on `feature/world-melody`: Tasks 1 to 15, one commit each, and the
-checks of Checkpoints A, B and C (Results). The branch is cut from `docs/world-melody-idea` at 1cb4dfb7, not from
-`main`: the docs branch is not merged yet, and `main` (c32a5212) has not moved under it, so the tree is `main` with
-the idea, the intent, the spec and this plan on it (spec §6). Unpushed. Nothing outside the tests calls the four
-reads, `worldTune.ts` or `tunePresentation.ts`, so the live world is unchanged. A ticked task box means the task was
-built and committed; its acceptance criteria are checked in its commit message. Phase 4's two runs (Tasks 16 and
-17) are in Results, 2026-11-27. **Gate A has not been read:** the build went on past it on Crawford's prompt
-("implement each remaining task in each phase") with nothing moved, and Task 18 stays open for what he keeps or
-moves (Results, "Gate A"). The review boxes of Checkpoints B and C are his and are unticked. Next: Task 19
-(Phase 5, the engine).
+**Status:** Built as far as Gate B, 2026-11-27 and 28, on `feature/world-melody`: Tasks 1 to 17 and 19 to 33, one
+commit each, the checks of Checkpoints A to E, and Task 34's listening list (Results). A ticked task box means the
+task was built and committed; its acceptance criteria are checked in its commit message. Unpushed.
+
+- **The live world changed at Task 27.** From that commit a world has a tune: the store draws the dial with the
+  world's name and pushes it to the engine.
+- **Gate A has not been read.** The build went on past it on Crawford's prompt ("implement each remaining task in
+  each phase") with nothing moved: every constant, rule, band and label is its first cut. Task 18 stays open for what
+  he keeps or moves (Results, "Gate A").
+- **Gate B is his ear, and it has not happened.** The listening list is in Results, "Task 34". Phase 8 (Tasks 35 to
+  37, the docs) depends on Gate B by its own dependency lines and has not been started. Task 37's CLAUDE.md wording
+  is his to see again before any commit.
+- **The review boxes of Checkpoints B, C, D and E are his** and are unticked.
+- **The branch** is cut from `docs/world-melody-idea` at 1cb4dfb7, not from `main`: the docs branch is not merged
+  yet, and `main` (c32a5212) has not moved under it, so the tree is `main` with the idea, the intent, the spec and
+  this plan on it (spec §6).
+
+Next: Crawford's read of Gate A and his listen at Gate B; then whatever he moves, Task 18, and Phase 8.
 
 ## Overview
 
@@ -1148,7 +1156,7 @@ Humanize's seed-once path (Architecture Decisions).
 
 ### Phase 7: The listening switch, and his ear
 
-- [ ] **Task 32: `debugParams.ts` — `?tune=always` and `?lead=<n>`**
+- [x] **Task 32: `debugParams.ts` — `?tune=always` and `?lead=<n>`**
 
   **Description:** Spec §1.16 (A24), Q5 as answered: the dev server only. `parseTuneParam(raw)` is on only for
   `always` (any case). `parseLeadParam(raw)` is a whole number from 1 to `MAX_ROBOTS`, else none. The boot-time read
@@ -1173,7 +1181,7 @@ Humanize's seed-once path (Architecture Decisions).
 
   **Estimated scope:** XS
 
-- [ ] **Task 33: `tunePresentation.ts`, `AudioEngine.ts` — the switch applied**
+- [x] **Task 33: `tunePresentation.ts`, `AudioEngine.ts` — the switch applied**
 
   **Description:** Spec §1.16. `tunePlaceAt` gains an `always` argument: every span carries the tune, span 0
   included, whatever the amount, 0 included. No span then follows one without the tune, so nothing is stated in the
@@ -2183,3 +2191,100 @@ That is 65 new tests and 75 mutants, all killed.
   link's name is its `seed` parameter, so the list's links fix it.
 - **The listening switch is dev-only** (Q5). The seeded dial needs no switch: from Task 27 any build of this branch
   sings.
+
+### Task 34: the listening list for Gate B (2026-11-28) — the gate is Crawford's ear, and it has not happened
+
+Phase 7's two code tasks first, one commit each; every mutant applied to the source, the cases run, the source
+restored.
+
+| Task | Commit | What it added | New tests | Mutants run |
+|---|---|---|---|---|
+| 32 | 00223f81 | `parseTuneParam`, `parseLeadParam`, `readTuneSwitch`, `isTuneAlways`, `getLeadOverride` in `debugParams.ts` | 8 | 15, all killed (the plan names none) |
+| 33 | 87c25932 | `always` on `tunePlaceAt`, `first` on `tuneOrder`; the engine's lead read hands both in | 16 | 17: 16 killed, and one that lived on code that did nothing, which was taken out |
+
+- **Checks, after Task 33.** `npm run build:types`: clean. `npm run lint`: 0 errors, the 4 warnings and the one
+  Babel note as before. The full suite, one run (`npx vitest run`): 370 files, 15,209 tests, 15,207 passed, 0
+  failed, 2 skipped (the two sim report tests), 225.3 s. `npm run build`: built, with the two warnings `main` has.
+- **Where the build left the plan.** `debugParams.ts` now imports the constants (the dev flag and `MAX_ROBOTS`); it
+  imported nothing before. `readTuneSwitch` is the pure boot-time read, with the dev flag an argument. A `?lead`
+  place is written in digits alone (`03` reads as 3; `3.0`, `+3` and `1e1` read as nothing). Under `always` the
+  carrying spans before a span are all of them, span 0 included, so the order turns once more than without it. One
+  Task 20 case pinned `tunePlaceAt`'s three arguments and now names the fourth.
+
+**How to listen.** The switch works on the dev server only (Q5), so:
+
+1. `npm run dev`, then open a link below under the dev server's address, for example
+   `http://localhost:5173/trace-atlas/?seed=Kryndara&x=0&y=-40`. On a phone: `npx vite --host`, and the same link
+   under the machine's network address.
+2. **Hard-reload first** (Ctrl+Shift+R). An edit to an engine or store file while the page is open leaves the audio
+   graph split, and this branch edited both.
+3. Power on. Measure 0 is the moment the transport starts, and the times below count from there at the link's seeded
+   tempo. Moving Tempo moves them.
+4. `&tune=always` makes every span carry the tune from measure 0, at any dial. `&lead=<n>` puts the roster's n-th
+   robot first in the order. With `&tune=always` nothing is stated in the clear, so **hear the clear statement
+   without the switch**, at the time given for each world.
+5. The dial is Fleet Params > World > Pacing > Melody. At 0 the tune is off; at 100 every span after the first
+   carries it.
+
+A world's tune comes from its coordinates and its dial and tempo from its name, so each link fixes all three. The
+three worlds are Task 16's, each the nearest to 0:0 of its leader. The names were picked from a short list so the
+three dials differ. The list is as a scratch `vite-node` script wrote it (not committed), from `worldTune`,
+`singersTune`, `tunePlaceAt`, `generateTuneAmount`, `generateAttenuationStyleBpm` and the roster baseline.
+
+**World 0:-40, led by long notes.** Link: `seed=Kryndara&x=0&y=-40` (the name "Kryndara": a low seeded dial of 42 %, and a tempo of 96 BPM, 2.50 s a measure).
+
+- **The tune** (shares met 17/12/3 of long, short and rest as aimed; syncopation 96 %; Pitch Repeat 98 %). Each note is its name, the sixteenth it starts on counted from 1 in its bar, and its length:
+  - Bar 1: D on 2 for 2/16; G on 4 for 3/16; D on 8 for 2/16; D on 10 for 8/16.
+  - Bar 2: D on 2 for 1/16; G on 3 for 4/16; D on 8 for 9/16.
+- **Its Db chord** falls on measures 18, 19, 42, 43, 66, 67 and every 24 after; **its B chord** on 20, 21, 44, 45, 68, 69 and every 24 after. With `&tune=always`, the tune's bars among them: Db 90 (3:45), 91 (3:48); B 20 (0:50), 21 (0:53), 44 (1:50), 45 (1:53), 68 (2:50), 69 (2:53).
+- **A slow singer:** robot 2 of the roster, Rust Seeker, with a floor of 7 sixteenths. Add `&tune=always&lead=2`. Its version keeps 2 of the 7 notes: D for 13/16, D for 9/16 (on the first chord). For the whole tune, robot 1, Azure Pilot, floor 1: `&tune=always&lead=1`.
+- **At the seeded dial, no switch:** span 0 runs to measure 12 (0:30). The first span that carries the tune starts on measure 20, at 0:50, and runs to measure 40; its first statement is in the clear (measures 20 and 21).
+
+**World 0:80, led by short notes.** Link: `seed=Pelagos&x=0&y=80` (the name "Pelagos": a middle seeded dial of 45 %, and a tempo of 41 BPM, 5.85 s a measure).
+
+- **The tune** (shares met 13/16/3 of long, short and rest as aimed; syncopation 28 %; Pitch Repeat 98 %). Each note is its name, the sixteenth it starts on counted from 1 in its bar, and its length:
+  - Bar 1: D on 1 for 6/16; C on 7 for 4/16; G on 11 for 2/16; A on 13 for 1/16; C on 14 for 3/16.
+  - Bar 2: D on 1 for 2/16; C on 4 for 7/16; G on 13 for 3/16; A on 16 for 1/16.
+- **Its Db chord** falls on measures 18, 19, 42, 43, 66, 67 and every 24 after; **its B chord** on 20, 21, 44, 45, 68, 69 and every 24 after. With `&tune=always`, the tune's bars among them: Db 66 (6:26), 67 (6:32), 90 (8:47), 91 (8:53); B 20 (1:57), 21 (2:03), 44 (4:18), 45 (4:23).
+- **A slow singer:** robot 1 of the roster, Iron Wisp, with a floor of 6 sixteenths. Add `&tune=always&lead=1`. Its version keeps 2 of the 9 notes: D for 18/16, C for 13/16 (on the first chord). For the whole tune, robot 2, Neon Nomad, floor 1: `&tune=always&lead=2`.
+- **At the seeded dial, no switch:** span 0 runs to measure 20 (1:57). The first span that carries the tune starts on measure 20, at 1:57, and runs to measure 32; its first statement is in the clear (measures 20 and 21).
+
+**World 0:0, led by rests.** Link: `seed=Halcyon+Drift&x=0&y=0` (the name "Halcyon Drift": a high seeded dial of 67 %, and a tempo of 78 BPM, 3.08 s a measure).
+
+- **The tune** (shares met 16/3/13 of long, short and rest as aimed; syncopation 53 %; Pitch Repeat 85 %). Each note is its name, the sixteenth it starts on counted from 1 in its bar, and its length:
+  - Bar 1: D on 4 for 1/16; F on 10 for 7/16.
+  - Bar 2: D on 1 for 9/16; F on 13 for 2/16.
+- **Its Db chord** falls on measures 18, 19, 42, 43, 66, 67 and every 24 after; **its B chord** on 20, 21, 44, 45, 68, 69 and every 24 after. With `&tune=always`, the tune's bars among them: Db 18 (0:55), 19 (0:58), 42 (2:09), 43 (2:12), 90 (4:37), 91 (4:40); B 68 (3:29), 69 (3:32), 92 (4:43), 93 (4:46).
+- **A slow singer:** robot 11 of the roster, Azure Courier, with a floor of 7 sixteenths. Add `&tune=always&lead=11`. Its version keeps 2 of the 4 notes: E for 7/16, D for 14/16 (on the first chord). For the whole tune, robot 1, Solar Pilot, floor 1: `&tune=always&lead=1`.
+- **At the seeded dial, no switch:** span 0 runs to measure 6 (0:18). The first span that carries the tune starts on measure 30, at 1:32, and runs to measure 56; its first statement is in the clear (measures 30 and 31).
+
+**Reading the list.** A note's name is the tune's own; on a chord that lacks it, it sounds as the nearest chord note
+(the slow singers' lines show the C chord's version, where 0:0's F sounds as E). A slow singer's kept notes sound on
+through what was tied into them, so their lengths are longer than written. "Robot n of the roster" is the n-th robot
+as spawned, which is the place `&lead=<n>` reads.
+
+**Gate B's questions (spec §5.4).** His answers go here, in his words, with the date. Anything he moves becomes a
+task before Phase 8.
+
+| | The question | Where to hear it | His answer |
+|---|---|---|---|
+| 1 | Is it heard as the tune? | Any world, `&tune=always&lead=<the whole-tune robot>` | |
+| 2 | Would he know it again? | The same world twice, and the same tune from another robot (`&lead=` another place) | |
+| 3 | The bends on the Db and B chords | Each world's Db and B measures above | |
+| 4 | A slow singer's version | `&lead=<the slow robot>` beside `&lead=<the whole-tune robot>` | |
+| 5 | The dip's depth (4 dB) and its ramp (half a second) | A carrying span's first bar and its last, no switch | |
+| 6 | The statement in the clear (12 dB), arriving on the bar line (Q4) | Each world's first carrying span, no switch, at the time given | |
+| 7 | The cycle: two bars of the tune, two of the lead's own | Any carrying span | |
+| 8 | How much of it there is at the seeded dial | The three worlds at 42, 45 and 67 %; and the dial moved by hand | |
+
+**Beside them, from Gate A, which has not been read either.** His ear can settle these faster than the tables can:
+
+- A third of robots sing their world's tune whole (question 4 is the same matter: A13, and whether the order should
+  read a floor).
+- The short notes miss their syncopation in 55 of 121 worlds (0:-40's is 96 %, 0:80's 28 %).
+- A rest-led tune is three or four notes (0:0's is four, on D and F).
+- At a dial of 30 the median world goes about 13 minutes at 60 BPM with no statement (question 8).
+- Statements run back to back where one carrying span ends on a statement and the next begins on one.
+
+**Not heard by Claude.** Nothing here was listened to: the build is by test, by the runs and by one headless look at
+the Pacing panel. On a phone the Light tier sounds four robots (A25), and no run covers that.
