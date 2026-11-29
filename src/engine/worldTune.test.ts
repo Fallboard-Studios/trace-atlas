@@ -3,7 +3,7 @@
 // ========================================
 import { beforeAll, describe, it, expect, vi } from 'vitest';
 import alea from 'alea';
-import { placeLongNotes, placeShortNotes, singersTune, tuneLine, tunePlaces, tuneShares, worldTune } from './worldTune';
+import { placeLongNotes, placeShortNotes, singersTune, tiesAway, tuneLine, tunePlaces, tuneShares, worldTune } from './worldTune';
 import type { TuneLeader, TuneNote, TuneRhythmNote, TuneSinger, WorldTune } from './worldTune';
 import * as harmonySystem from './harmonySystem';
 import { commonLadder, commonNotes, paletteForMeasure } from './harmonySystem';
@@ -1670,5 +1670,59 @@ describe('singersTune (roadmap 95, spec §1.7, §1.8)', () => {
       // Precondition: the floors did thin the tunes.
       expect(thinned).toBeGreaterThan(10);
     });
+  });
+});
+
+describe('tiesAway: a slow singer (roadmap 95 feature B, spec B §1.5, B5)', () => {
+  /** A tune written for a case: notes as [start, sixteenths], every one on the commonest note. Only its notes are
+   *  read. */
+  const tuneOf = (...notes: [start: number, sixteenths: number][]): WorldTune => ({
+    leader: 'long',
+    shares: { long: 0, short: 0, rest: 0 },
+    syncopation: 0,
+    pitchRepeat: 1,
+    notes: notes.map(([start, sixteenths]) => ({ start, sixteenths, common: 0 })),
+  });
+
+  // The shortest note is the 2 on 20, in bar 2.
+  const SECONDARY_SHORTEST = tuneOf([0, 6], [8, 4], [16, 3], [20, 2], [24, 8]);
+  // The shortest note is the 1 on 5, in bar 1.
+  const PRIMARY_SHORTEST = tuneOf([0, 5], [5, 1], [8, 4], [16, 6], [24, 4]);
+
+  it('is false at a floor of 1, which reaches every note', () => {
+    expect(tiesAway(SECONDARY_SHORTEST, 1)).toBe(false);
+    expect(tiesAway(PRIMARY_SHORTEST, 1)).toBe(false);
+  });
+
+  it('is false at a floor as long as the shortest note, and true one past it', () => {
+    expect(tiesAway(SECONDARY_SHORTEST, 2)).toBe(false);
+    expect(tiesAway(SECONDARY_SHORTEST, 3)).toBe(true);
+    expect(tiesAway(PRIMARY_SHORTEST, 1)).toBe(false);
+    expect(tiesAway(PRIMARY_SHORTEST, 2)).toBe(true);
+  });
+
+  it('reads both bars: a note of the secondary tied away makes a singer slow', () => {
+    // The primary has nothing under 4: a floor of 3 reaches all of bar 1 and still ties the secondary 2 away.
+    expect(SECONDARY_SHORTEST.notes.filter((note) => note.start < 16).every((note) => note.sixteenths >= 3)).toBe(true);
+    expect(tiesAway(SECONDARY_SHORTEST, 3)).toBe(true);
+  });
+
+  it('is true at every floor past the shortest note, up to a whole bar and beyond', () => {
+    for (const floor of [3, 4, 8, 16, 17]) expect(tiesAway(SECONDARY_SHORTEST, floor), `floor ${floor}`).toBe(true);
+  });
+
+  it('is false for a tune that has nothing to tie away: no note, or one note (its longest, always kept)', () => {
+    for (const floor of [1, 4, 16]) {
+      expect(tiesAway(tuneOf(), floor), `no note, floor ${floor}`).toBe(false);
+      expect(tiesAway(tuneOf([4, 2]), floor), `one note, floor ${floor}`).toBe(false);
+    }
+  });
+
+  it('is true for a tune of equal notes once the floor passes them: all but the first are tied into it', () => {
+    const even = tuneOf([0, 4], [4, 4], [8, 4]);
+    expect(tiesAway(even, 4)).toBe(false);
+    expect(tiesAway(even, 5)).toBe(true);
+    // As singersTune hears it: one note at a floor of 5, three at 1.
+    expect(singersTune(even, ['C', 'G', 'E', 'D', 'B', 'C', 'E', 'G'], { floor: 5, octaveRange: [3, 5] }).flat()).toHaveLength(1);
   });
 });

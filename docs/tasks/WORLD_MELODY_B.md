@@ -84,7 +84,7 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 
 ### Phase 1: The pure reads (nothing calls them)
 
-- [ ] **Task 1: `worldTune.ts` — `tiesAway(tune, floor)`**
+- [x] **Task 1: `worldTune.ts` — `tiesAway(tune, floor)`**
 
   **Description:** Spec §1.5, B5. A robot is slow in a world when its floor is longer than the tune's shortest note,
   over both bars. A pure read beside `sungNotes`. No caller yet.
@@ -93,15 +93,15 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   agreement with `singersTune` over the 121 sim worlds.
 
   **Acceptance criteria:**
-  - [ ] `tiesAway` is false at floor 1, false at a floor equal to the shortest note, true one past it, on tunes written
+  - [x] `tiesAway` is false at floor 1, false at a floor equal to the shortest note, true one past it, on tunes written
         for the test (a tune whose shortest note is in bar 1 included).
-  - [ ] Over the 121 sim worlds and floors 1 to 7, `tiesAway(tune, f)` is true exactly when `singersTune` at floor `f`
+  - [x] Over the 121 sim worlds and floors 1 to 7, `tiesAway(tune, f)` is true exactly when `singersTune` at floor `f`
         sounds fewer notes than at floor 1.
-  - [ ] Mutant `>=` for `>` is killed.
+  - [x] Mutant `>=` for `>` is killed.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/worldTune.test.ts src/engine/worldTune.worlds.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/worldTune.test.ts src/engine/worldTune.worlds.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** None.
 

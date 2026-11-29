@@ -542,6 +542,17 @@ function sungNotes(tune: WorldTune, floor: number): SungNote[] {
 }
 
 /**
+ * Whether a singer whose attack climbs a note of `floor` sixteenths ties a note of `tune` away (spec B §1.5, B5): its
+ * floor is longer than the tune's shortest note, over both bars, so sungNotes leaves that note out. Such a singer is
+ * slow in this world. A tune of one note has nothing to tie away (its one note is its longest, always kept), nor has
+ * a tune of none. Pure.
+ */
+export function tiesAway(tune: WorldTune, floor: number): boolean {
+  if (tune.notes.length < 2) return false;
+  return floor > Math.min(...tune.notes.map((note) => note.sixteenths));
+}
+
+/**
  * The tune as `singer` plays it on `palette`, one list of ordinary MelodyEvents a bar (§1.7, §1.8). Each note the
  * singer's attack reaches (sungNotes) is an event in the bar it starts in: `startStep` 1 to 16; `sixteenths` the
  * whole length it sounds for, so a note that sounds on past its bar's end keeps it; `noteIndex` the chord's slot for
