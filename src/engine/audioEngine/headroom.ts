@@ -19,6 +19,15 @@ export const HEADROOM_TRIM_GAIN = 10 ** (HEADROOM_TRIM_DB / 20);
 export const HIGHLIGHT_DIP_DB = -10;
 export const HIGHLIGHT_DIP_GAIN = 10 ** (HIGHLIGHT_DIP_DB / 20);
 
+/** The world tune (docs/specs/WORLD_MELODY.md §1.14, A20, A21): while a measure has a lead, every other robot's bus
+ *  gain is multiplied by the dip; for the tune's bars of a statement in the clear, by the clear level. A robot under
+ *  one of these and a Highlight takes the deeper of the two, never their product. First cuts: Crawford's ear names the
+ *  numbers (Gate B). */
+export const TUNE_DIP_DB = -4;
+export const TUNE_DIP_GAIN = 10 ** (TUNE_DIP_DB / 20);
+export const TUNE_CLEAR_DB = -12;
+export const TUNE_CLEAR_GAIN = 10 ** (TUNE_CLEAR_DB / 20);
+
 /** A robot's live bus gain for a Volume slider position: the shared taper, then the trim. The master slider uses
  *  the taper alone and keeps unity at 1. */
 export function robotBusGain(position: number): number {

@@ -10,7 +10,7 @@ import { pickShape, LFO_SHAPE_SEED_ORDER } from './lfoShapeDraw';
 import { generateAttenuationStyleBpm } from './bpmSeed';
 import { pickSeedNoteValue } from './tempoSync';
 import { stepsValueToT, stepsTToValue } from '@/components/ui/controls/sliderLogMath';
-import { SWELL_FREQUENCY_STEPS, SWELL_DURATION_SCHEMA, HUMANIZE_SCHEMA } from '@/data/audioRigConfig';
+import { SWELL_FREQUENCY_STEPS, SWELL_DURATION_SCHEMA, HUMANIZE_SCHEMA, TUNE_AMOUNT_SCHEMA } from '@/data/audioRigConfig';
 
 import type { NoteValue } from '@/data/noteValues';
 import type { GlobalAudioSettings } from '@/types/globalAudio';
@@ -517,6 +517,21 @@ export function generateHumanize(attenuationStyleId: string, attenuationStyleNam
   const band = getBand('humanize');
   const raw = band.min + getUniformSeededVal(noiseMap, 'globalAudio.humanize') * (band.max - band.min);
   return quantizeToStep(raw, HUMANIZE_SCHEMA.min, HUMANIZE_SCHEMA.step ?? 1);
+}
+
+/**
+ * Seeded starting value for audioStore's tuneAmount, the world tune's dial (docs/specs/WORLD_MELODY.md §1.15): whole
+ * percent in the loaded world's `tuneAmount` band (Classic's [70, 100]). An even draw (getUniformSeededVal) on the
+ * world's name, at a dataId of its own, so drawing it moves no other seeded value; snapped onto TUNE_AMOUNT_SCHEMA's
+ * grid, so a fresh world starts on a value the slider can produce. A pure function of the name: it is drawn again with
+ * each world's name, as the tempo is (audioStore's regenerateTuneAmountFromSeed), and never carried from world to
+ * world.
+ */
+export function generateTuneAmount(attenuationStyleId: string, attenuationStyleName: string): number {
+  const noiseMap = getAttenuationStyleNoiseMap(attenuationStyleId, attenuationStyleName);
+  const band = getBand('tuneAmount');
+  const raw = getUniformSeededVal(noiseMap, 'globalAudio.tuneAmount', 0, band.min, band.max);
+  return quantizeToStep(raw, TUNE_AMOUNT_SCHEMA.min, TUNE_AMOUNT_SCHEMA.step ?? 1);
 }
 
 /**

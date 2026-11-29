@@ -131,10 +131,20 @@ describe('CompactWorldDiff codec (toCompactWorldDiff / fromCompactWorldDiff)', (
     expect(fromCompactWorldDiff({})).toEqual({});
   });
 
-  it('carries the five pacing scalars as b / sf / sd / hm / pv, 0 included', () => {
-    const scalars: WorldDiff = { bpm: 0, swellFrequency: 9, swellDuration: 5, humanize: 0, pingVarianceAutomation: 0.42 };
-    expect(wireOf(scalars)).toEqual({ b: 0, sf: 9, sd: 5, hm: 0, pv: 0.42 });
+  it('carries the six pacing scalars as b / sf / sd / hm / ta / pv, 0 included', () => {
+    const scalars: WorldDiff = { bpm: 0, swellFrequency: 9, swellDuration: 5, humanize: 0, tuneAmount: 0, pingVarianceAutomation: 0.42 };
+    expect(wireOf(scalars)).toEqual({ b: 0, sf: 9, sd: 5, hm: 0, ta: 0, pv: 0.42 });
     expect(roundTrip(scalars)).toEqual(scalars);
+  });
+
+  // The world tune's dial (docs/specs/WORLD_MELODY.md §1.15; roadmap 95 Task 31).
+  it('writes ta when the diff carries the tune dial and no ta when it does not, and reads it back to the same number', () => {
+    expect(wireOf({ tuneAmount: 83 })).toEqual({ ta: 83 });
+    expect(roundTrip({ tuneAmount: 83 })).toEqual({ tuneAmount: 83 });
+    expect(wireOf({ bpm: 90 })).toEqual({ b: 90 });
+    expect(wireOf({ bpm: 90 })).not.toHaveProperty('ta');
+    expect(roundTrip({ bpm: 90 })).not.toHaveProperty('tuneAmount');
+    expect(fromCompactWorldDiff(asWire({ ta: 41 }))).toEqual({ tuneAmount: 41 });
   });
 
   it('round-trips user-created companies whole, multi-byte names included', () => {
@@ -161,6 +171,8 @@ describe('CompactWorldDiff codec (toCompactWorldDiff / fromCompactWorldDiff)', (
     ['sf a string', { sf: '9' }],
     ['sd a string', { sd: 'x' }],
     ['hm a string', { hm: 'x' }],
+    ['ta a string', { ta: '45' }],
+    ['ta null', { ta: null }],
     ['pv a boolean', { pv: true }],
   ])('returns null for %s (the shape check)', (_label, parsed) => {
     expect(isValidCompactWorldDiff(parsed)).toBe(false);
@@ -169,7 +181,7 @@ describe('CompactWorldDiff codec (toCompactWorldDiff / fromCompactWorldDiff)', (
 
   it('the shape check passes an empty object and one with every key of the right kind', () => {
     expect(isValidCompactWorldDiff({})).toBe(true);
-    expect(isValidCompactWorldDiff(wireOf({ ...DIFF, swellFrequency: 1, swellDuration: 2, humanize: 3, pingVarianceAutomation: 0.4, userCreatedCompanies: [] }))).toBe(true);
+    expect(isValidCompactWorldDiff(wireOf({ ...DIFF, swellFrequency: 1, swellDuration: 2, humanize: 3, tuneAmount: 55, pingVarianceAutomation: 0.4, userCreatedCompanies: [] }))).toBe(true);
   });
 
   it('drops an unknown gll target and keeps the known one; an unknown robot ll target goes the same way', () => {

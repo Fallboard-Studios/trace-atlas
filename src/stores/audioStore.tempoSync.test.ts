@@ -34,6 +34,7 @@ vi.mock('../engine/AudioEngine', () => ({
     setGlobalStereoWidener: vi.fn(),
     setMasterVolume: vi.fn(),
     setHumanize: vi.fn(),
+    setTuneAmount: vi.fn(),
   },
 }));
 

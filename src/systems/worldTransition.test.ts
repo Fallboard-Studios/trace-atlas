@@ -73,7 +73,7 @@ import { allowedLaneNoteValues, resolveLaneForEngine, resolveLaneRateHz } from '
 import { withLoading } from '../data/bands/loadingContext';
 import { NOTE_VALUES } from '../data/noteValues';
 import { deepEqual } from '../utils/math';
-import { generateGlobalAudioSettings, generateLfoBankSettings, generateGlobalLfoLinks } from '../utils/globalAudioSeed';
+import { generateGlobalAudioSettings, generateLfoBankSettings, generateGlobalLfoLinks, generateTuneAmount } from '../utils/globalAudioSeed';
 import { GLOBAL_LFO_TARGET_IDS, LFO_LANE_IDS } from '../types/lfo';
 import { recolorActorsForAttenuationStyle } from './factoryPlacementSystem';
 import { stopRobotLifecycle } from './robotSystems';
@@ -429,6 +429,16 @@ describe('worldTransition', () => {
       retransmitWorld({ coordinates: { x: -37, y: 5 } });
       expect(useAudioStore.getState().bpm).toBe(45);
     });
+
+    it('does NOT draw the tune dial again: it is drawn with the world name, as the tempo is, and a coordinates move keeps the name (docs/specs/WORLD_MELODY.md §1.15; the plan Open Question 8)', () => {
+      useAudioStore.getState().setTuneAmount(20); // outside the [70, 100] band, so it cannot be a draw
+      const pushed = vi.spyOn(AudioEngine, 'setTuneAmount');
+      retransmitWorld({ coordinates: { x: 1000, y: 2000 } });
+      retransmitWorld({ coordinates: { x: -37, y: 5 } });
+      expect(useAudioStore.getState().tuneAmount).toBe(20);
+      expect(pushed).not.toHaveBeenCalled();
+      pushed.mockRestore();
+    });
   });
 
   describe('retransmitWorld — reload at unchanged coordinates (regression: same-id voice collision)', () => {
@@ -514,6 +524,8 @@ describe('worldTransition', () => {
         return opening && opening.mark === undefined && opening.rest === undefined ? [{ robot, step: opening.startStep }] : [];
       });
       expect(openings.length, 'a motif-active robot whose first window opens on a plain note').toBeGreaterThan(0);
+      // A world opens on its tune, whose lead sings it in place of its own notes: this case reads every robot's own.
+      useAudioStore.getState().setTuneAmount(0);
       const schedule = vi.spyOn(AudioEngine, 'scheduleNote').mockImplementation(() => {});
       for (const { robot, step } of openings) {
         schedule.mockClear();
@@ -592,6 +604,18 @@ describe('worldTransition', () => {
       const attenuationStyle = selectCurrentAttenuationStyle(useAttenuationStyleStore.getState())!;
       expect(attenuationStyle.name).toBe('Kryndara');
       expect(useAudioStore.getState().bpm).toBe(generateAttenuationStyleBpm(attenuationStyle.id, attenuationStyle.name));
+    });
+
+    it("draws the tune dial again from the NEW world name, a hand-set value replaced, and pushes it to the engine (docs/specs/WORLD_MELODY.md §1.15)", () => {
+      useAudioStore.getState().setTuneAmount(20); // outside the [70, 100] band, so it cannot be a draw
+      const pushed = vi.spyOn(AudioEngine, 'setTuneAmount');
+      retransmitWorld({ attenuationStyleName: 'Kryndara' });
+      const attenuationStyle = selectCurrentAttenuationStyle(useAttenuationStyleStore.getState())!;
+      expect(attenuationStyle.name).toBe('Kryndara');
+      const drawn = generateTuneAmount(attenuationStyle.id, attenuationStyle.name);
+      expect(useAudioStore.getState().tuneAmount).toBe(drawn);
+      expect(pushed).toHaveBeenLastCalledWith(drawn);
+      pushed.mockRestore();
     });
 
     it("preserves every factory's id/position/scale — only hueShift/satShift may change, per recolorActorsForAttenuationStyle", () => {
@@ -1641,6 +1665,39 @@ describe('worldTransition', () => {
 
         expect(engine.shape).toHaveBeenCalledTimes(LFO_LANE_IDS.length);
         expect(globalLinkOrders(engine.link)).toHaveLength(GLOBAL_LFO_TARGET_IDS.length);
+      });
+    });
+
+    // The world tune's dial (docs/specs/WORLD_MELODY.md §1.15; roadmap 95 Task 28): drawn where the tempo is.
+    describe('the tune dial under a theme', () => {
+      it('a theme riding on a plot move draws the dial again beside the tempo, a hand-set value replaced, and pushes it', () => {
+        initializeLocale(DEFAULT_LOCALE_ID, { startSystems: false });
+        useAudioStore.getState().setTuneAmount(20); // outside the [70, 100] band, so it cannot be a draw
+        useAudioStore.getState().setBPM(190);
+        const pushed = vi.spyOn(AudioEngine, 'setTuneAmount');
+
+        retransmitWorld({ coordinates: { x: 600, y: 600 }, theme: 'float' });
+
+        const style = selectCurrentAttenuationStyle(useAttenuationStyleStore.getState())!;
+        const drawn = generateTuneAmount(style.id, style.name);
+        expect(useAudioStore.getState().tuneAmount).toBe(drawn);
+        expect(pushed).toHaveBeenLastCalledWith(drawn);
+        // The tempo, drawn in the same place, moved too.
+        expect(useAudioStore.getState().bpm).toBe(generateAttenuationStyleBpm(style.id, style.name));
+        pushed.mockRestore();
+      });
+
+      it('a theme picked in place leaves a hand-set dial alone when its band does not move the draw', () => {
+        initializeLocale(DEFAULT_LOCALE_ID, { startSystems: false });
+        useAudioStore.getState().setTuneAmount(20);
+        const pushed = vi.spyOn(AudioEngine, 'setTuneAmount');
+
+        retransmitWorld({ theme: 'float' });
+
+        expect(useLoadingStore.getState().theme).toBe('float');
+        expect(useAudioStore.getState().tuneAmount).toBe(20);
+        expect(pushed).not.toHaveBeenCalled();
+        pushed.mockRestore();
       });
     });
   });

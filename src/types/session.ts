@@ -111,6 +111,10 @@ export interface SessionPayload {
   swellDuration?: number;
   /** audioStore.humanize, ms (docs/specs/ROBOT_PERFORMANCE.md §1.7). Absent = the seeded value. */
   humanize?: number;
+  /** audioStore.tuneAmount, the world tune's dial in whole percent (docs/specs/WORLD_MELODY.md §1.15). Written into
+   *  every save. Absent, or not a finite number (a payload is untrusted where it is applied) = the dial as the world
+   *  change left it: the draw of the world's name. */
+  tuneAmount?: number;
   pingVarianceAutomation?: number;
   /** Keyed by robot id. An untouched robot has no entry (not an entry equal to {}). */
   robotOverrides: Record<string, RobotAudioOverrideDiff>;

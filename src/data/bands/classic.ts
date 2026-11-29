@@ -142,6 +142,11 @@ export const CLASSIC: BandTable = {
   // tie live in every world.
   humanize: { min: 2, max: 6 },
   'lfoLink.lpf.frequency': { min: 5, max: 60, lit: 0.66 },
+  // The world tune's dial (docs/specs/WORLD_MELODY.md §1.15, Q1): the share of the fleet's spans that carry the tune, in
+  // percent, drawn evenly on the world's name (generateTuneAmount). Set at Gate A (Crawford, 2026-11-28: "For now
+  // 70 - 100"; the first cut, 30 to 70, was "way too sparse"): at 70 a statement sounds in about three measures in
+  // eight, at 100 in a little over half. No theme or aspect column names it.
+  tuneAmount: { min: 70, max: 100 },
 
   // ---- Robots (spawnSystem.ts, robotFieldDerivation.ts) --------------------------------------------------------------
   // ADSR. Roadmap Phase 9 unified attack/decay/release to one flat 0-5 s range, kept narrower than the Ping Contour

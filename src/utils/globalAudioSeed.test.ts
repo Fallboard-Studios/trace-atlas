@@ -65,6 +65,7 @@ import {
   generateSwellFrequency,
   generateSwellDuration,
   generateHumanize,
+  generateTuneAmount,
   scaleUnitValue,
   pickColourCharacter,
   COLOUR_CHARACTERS,
@@ -90,7 +91,7 @@ import { type GlobalAudioSeedFieldKey, type LoadingRangeKey } from '@/data/globa
 import { GLOBAL_LFO_TARGET_IDS, LFO_LANE_IDS, LFO_SHAPES, type GlobalLfoTargetId } from '@/types/lfo';
 import { DEFAULT_GLOBAL_AUDIO_SETTINGS, PEDAL_RATE_RANGE_HZ } from '@/types/globalAudio';
 import { GLOBAL_AUDIO_SEED_RANGES } from '@/data/globalAudioSeedRanges';
-import { SWELL_FREQUENCY_STEPS, HUMANIZE_SCHEMA } from '@/data/audioRigConfig';
+import { SWELL_FREQUENCY_STEPS, HUMANIZE_SCHEMA, TUNE_AMOUNT_SCHEMA } from '@/data/audioRigConfig';
 
 /** Clear the three draw spies, plain, even and centred. */
 function clearSeedDraws(): void {
@@ -1858,6 +1859,123 @@ describe('generateHumanize (Robot Performance Task 12)', () => {
     const values = sample();
     expect(Math.max(...values)).toBeLessThan(HUMANIZE_SCHEMA.max);
     expect(Math.min(...values)).toBeGreaterThanOrEqual(2);
+  });
+});
+
+// docs/specs/WORLD_MELODY.md §1.15 / docs/tasks/WORLD_MELODY.md Task 26: the world tune's dial, drawn on the world's name.
+describe('generateTuneAmount (the world melody dial)', () => {
+  const STYLES = 1200;
+  const id = (i: number) => `seed-tune-sample-${i}`;
+  const name = (i: number) => `TuneSample${i}`;
+  const sample = () => Array.from({ length: STYLES }, (_, i) => generateTuneAmount(id(i), name(i)));
+  /** Classic's band, read from the table: the cases follow it if Gate A moves it. */
+  const BAND = CLASSIC.tuneAmount;
+
+  afterEach(() => {
+    evictAttenuationStyleNoiseMap('seed-test-planet');
+    for (let i = 0; i < 40; i++) evictAttenuationStyleNoiseMap(`seed-test-planet-${i}`);
+    for (let i = 0; i < STYLES; i++) evictAttenuationStyleNoiseMap(id(i));
+  });
+
+  /** Runs `read` with the loaded world's `tuneAmount` band replaced, every other band as it is, then puts the real
+   *  read back (this spy alone: the file's wrapped mocks are left as they are). */
+  async function withBand<T>(band: { min: number; max: number }, read: () => T): Promise<T> {
+    const loading = await import('@/data/bands/loadingContext');
+    const real = loading.getBand;
+    const spy = vi.spyOn(loading, 'getBand').mockImplementation(((key: Parameters<typeof real>[0]) =>
+      key === 'tuneAmount' ? band : real(key)) as typeof real);
+    try {
+      return read();
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  it('seeds inside Classic\'s band, which sits inside the slider', () => {
+    expect(BAND.min).toBeLessThan(BAND.max);
+    expect(BAND.min).toBeGreaterThanOrEqual(TUNE_AMOUNT_SCHEMA.min);
+    expect(BAND.max).toBeLessThanOrEqual(TUNE_AMOUNT_SCHEMA.max);
+  });
+
+  it('is always a whole number inside the band, across many names', () => {
+    sample().forEach((value, i) => {
+      expect(Number.isInteger(value), `name ${i}: ${value}`).toBe(true);
+      expect(value, `name ${i}`).toBeGreaterThanOrEqual(BAND.min);
+      expect(value, `name ${i}`).toBeLessThanOrEqual(BAND.max);
+    });
+  });
+
+  it('fills the band and reaches both of its ends: no value takes more than a tenth of the names', () => {
+    const values = sample();
+    expect(Math.min(...values)).toBe(BAND.min);
+    expect(Math.max(...values)).toBe(BAND.max);
+    // An even draw over the band's whole numbers: every one of them comes up.
+    for (let whole = BAND.min; whole <= BAND.max; whole++) {
+      const share = values.filter((value) => value === whole).length / STYLES;
+      expect(share, `${whole}`).toBeGreaterThan(0);
+      expect(share, `${whole}`).toBeLessThan(0.1);
+    }
+  });
+
+  it('is the same for the same name, for a cached noise map and for a fresh one', () => {
+    const first = generateTuneAmount('seed-test-planet', 'Nova');
+    expect(generateTuneAmount('seed-test-planet', 'Nova')).toBe(first);
+    evictAttenuationStyleNoiseMap('seed-test-planet');
+    expect(generateTuneAmount('seed-test-planet', 'Nova')).toBe(first);
+  });
+
+  it('depends on the name, and on the name alone: the id only keys the cache', () => {
+    // The noise map is cached by id and seeded from the name when first built, so each name needs a fresh map.
+    const named = new Set(Array.from({ length: 40 }, (_, i) => {
+      evictAttenuationStyleNoiseMap('seed-test-planet');
+      return generateTuneAmount('seed-test-planet', `Name${i}`);
+    }));
+    expect(named.size).toBeGreaterThan(5);
+    const ided = new Set(Array.from({ length: 40 }, (_, i) => generateTuneAmount(`seed-test-planet-${i}`, 'Nova')));
+    expect(ided.size).toBe(1);
+  });
+
+  it('draws on its own dataId: where it lands in its band says nothing of where the tempo or Humanize landed', () => {
+    const tune = sample().map((value) => (value - BAND.min) / (BAND.max - BAND.min));
+    /** How many names land within a tenth of the band of where another seeded value landed in its own. */
+    const near = (other: number[]) => tune.filter((t, i) => Math.abs(t - other[i]) < 0.1).length / STYLES;
+    const bpmBand = CLASSIC.bpm;
+    const bpm = Array.from({ length: STYLES }, (_, i) => (generateAttenuationStyleBpm(id(i), name(i)) - bpmBand.min) / (bpmBand.max - bpmBand.min));
+    const humanizeBand = CLASSIC.humanize;
+    const humanize = Array.from({ length: STYLES }, (_, i) => (generateHumanize(id(i), name(i)) - humanizeBand.min) / (humanizeBand.max - humanizeBand.min));
+    // Two independent even draws land within a tenth of each other about a fifth of the time; one draw read twice, always.
+    expect(near(bpm)).toBeLessThan(0.35);
+    expect(near(humanize)).toBeLessThan(0.45);
+  });
+
+  it('moves no other seeded value when it is drawn', () => {
+    const before = {
+      bpm: generateAttenuationStyleBpm('seed-test-planet', 'Nova'),
+      humanize: generateHumanize('seed-test-planet', 'Nova'),
+      audio: generateGlobalAudioSettings('seed-test-planet', 'Nova'),
+      swell: generateSwellFrequency('seed-test-planet', 'Nova'),
+    };
+    generateTuneAmount('seed-test-planet', 'Nova');
+    expect({
+      bpm: generateAttenuationStyleBpm('seed-test-planet', 'Nova'),
+      humanize: generateHumanize('seed-test-planet', 'Nova'),
+      audio: generateGlobalAudioSettings('seed-test-planet', 'Nova'),
+      swell: generateSwellFrequency('seed-test-planet', 'Nova'),
+    }).toEqual(before);
+  });
+
+  it('reads the loaded world\'s band at the draw: a narrower band narrows what it gives', async () => {
+    const values = await withBand({ min: 90, max: 94 }, () => Array.from({ length: 200 }, (_, i) => generateTuneAmount(id(i), name(i))));
+    expect(Math.min(...values)).toBe(90);
+    expect(Math.max(...values)).toBe(94);
+    expect(values.every(Number.isInteger)).toBe(true);
+    // And the band is not kept: the next draw reads Classic's again.
+    expect(generateTuneAmount(id(0), name(0))).toBeLessThanOrEqual(BAND.max);
+  });
+
+  it('lands on the slider\'s step: a band with fractional ends still gives whole numbers', async () => {
+    const values = await withBand({ min: 10.4, max: 12.6 }, () => new Set(Array.from({ length: 200 }, (_, i) => generateTuneAmount(id(i), name(i)))));
+    expect([...values].sort((a, b) => a - b)).toEqual([10, 11, 12, 13]);
   });
 });
 

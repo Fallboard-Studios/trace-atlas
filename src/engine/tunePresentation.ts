@@ -1,0 +1,186 @@
+// ========================================
+// THE WORLD TUNE'S PRESENTATION (docs/specs/WORLD_MELODY.md §1.9–§1.12)
+// ========================================
+// Where a world's tune is heard, and who may be asked to sing it. Pure: every read is a function of the world's key,
+// the dial, the measure and the roster handed in, and the memos below only save reading the fleet's journey and
+// drawing a span's roll or a robot's place again. A chord's length is never counted here: nextChordStart is asked.
+import alea from 'alea';
+import { TUNE_BARS, TUNE_SHORT_TRIP_MEASURES } from '../constants';
+import { nextChordStart } from './harmonySystem';
+import { journeyKey, journeyTripAt } from './melodyJourney';
+import type { Robot } from '../types/Robot';
+
+// ========================================
+// SPANS (§1.9)
+// ========================================
+
+/** A span of the fleet's journey (§1.9): its count from 0 and the measures it runs over, [start, end). */
+export interface TuneSpan {
+  index: number;
+  start: number;
+  end: number;
+}
+
+/** A world's span starts as far as they have been read, and the measure its fleet journey's trips are read to. */
+const spansByWorld = new Map<string, { starts: number[]; readTo: number }>();
+
+/** `worldKey`'s span starts, read on until one is after `measure`: the memo's own list, so never handed out. */
+function startsPast(worldKey: string, measure: number): readonly number[] {
+  let spans = spansByWorld.get(worldKey);
+  if (!spans) {
+    spans = { starts: [0], readTo: 0 };
+    spansByWorld.set(worldKey, spans);
+  }
+  const key = journeyKey(worldKey, { kind: 'fleet' });
+  while (spans.starts[spans.starts.length - 1] <= measure) {
+    const trip = journeyTripAt(key, spans.readTo);
+    spans.readTo = trip.end;
+    if (trip.end - trip.start <= TUNE_SHORT_TRIP_MEASURES) continue;
+    const start = nextChordStart(trip.start);
+    // The first trip's chord begins on measure 0, where span 0 already starts.
+    if (start > spans.starts[spans.starts.length - 1]) spans.starts.push(start);
+  }
+  return spans.starts;
+}
+
+/**
+ * The span `measure` falls in (§1.9, A14): where one presentation of the world's tune holds. A span is a trip of the
+ * fleet's journey (journeyTripAt, on the world's Fleet key) longer than TUNE_SHORT_TRIP_MEASURES, with every short
+ * trip after it. Span 0 starts at measure 0 whatever its first trip's length. Every later span starts on the first
+ * measure at or after its trip's start on which a chord begins (nextChordStart), so a trip that opens inside a chord
+ * hands over on the chord change, and a span ends where the next starts. A trip whose chord begins no later than the
+ * last span did starts none. Read as far as asked and kept per world, so the same world gives the same spans
+ * whichever measure is asked first. Span 0 at a negative or non-finite measure. Pure.
+ */
+export function tuneSpanAt(worldKey: string, measure: number): TuneSpan {
+  const at = Number.isFinite(measure) && measure > 0 ? measure : 0;
+  const starts = startsPast(worldKey, at);
+  // Back from the last start, which is after the measure, to the last at or before it: span 0's at least.
+  let index = starts.length - 1;
+  while (starts[index] > at) index--;
+  return { index, start: starts[index], end: starts[index + 1] };
+}
+
+// ========================================
+// WHICH SPANS CARRY THE TUNE (§1.10)
+// ========================================
+
+/** Where a measure sits in the tune's presentation (§1.10, §1.11). */
+export interface TunePlace {
+  /** The measure's span. */
+  span: TuneSpan;
+  /** How many carrying spans came before this one: what turns the order of singers (§1.12). */
+  carried: number;
+  /** The first measure of this measure's cycle. */
+  cycleStart: number;
+  /** The bar of the tune this measure plays, from 0, or null on the bars that are the lead's own. */
+  bar: number | null;
+  /** A statement in the clear (§1.14): true on a clear statement's tune bars only. */
+  clear: boolean;
+}
+
+/** A cycle in measures (§1.11, A16): the tune's bars, then as many of the lead's own. */
+const CYCLE_MEASURES = 2 * TUNE_BARS;
+
+/** A world's span rolls as far as they have been asked for: `rolls[index]` is span `index`'s. */
+const rollsByWorld = new Map<string, number[]>();
+
+/** Whether span `index` of `worldKey` carries the tune at `amount` (§1.10, A15): span 0 whenever the dial is on, so a
+ *  world opens on its tune (Crawford, 2026-11-28: the wait for a later span was too long), and a later span when its
+ *  roll, the first draw of a stream of its own, is under the dial's share. No span is before span 0. The roll is drawn
+ *  once and kept. */
+function carries(worldKey: string, amount: number, index: number): boolean {
+  if (index < 0) return false;
+  if (index === 0) return amount > 0;
+  let rolls = rollsByWorld.get(worldKey);
+  if (!rolls) {
+    rolls = [];
+    rollsByWorld.set(worldKey, rolls);
+  }
+  rolls[index] ??= alea(`${worldKey}:tune:span:${index}`)();
+  return rolls[index] < amount / 100;
+}
+
+/**
+ * The measure's place in the tune's presentation, or null when its span has no tune (§1.10). `amount` is the dial:
+ * the share of later spans that carry the tune, 0 to 100. Span 0 carries it at every amount above 0, so a world opens
+ * on its tune. A later span carries it when its roll is under `amount ÷ 100`, so raising the dial only adds spans, 0
+ * is off and 100 is every span (A15). `carried` counts the carrying spans before this one at this amount. No history:
+ * every span is read as if `amount` had always held. A negative or non-finite `measure` reads as measure 0.
+ *
+ * A carrying span is cut into cycles of 2 × TUNE_BARS measures from its first measure (§1.11, A16): the tune's bars,
+ * then as many of the lead's own. `bar` is counted on that cycle, never from a chord's first measure. A statement
+ * needs all its bars inside the span: one that would not finish is not started, and its measures read `bar` null in
+ * a place that is still not null, because the span still has a lead. `clear` is true on the tune's bars in the first
+ * cycle of a carrying span that follows no carrying span (§1.14, A21): span 0, and one whose span before did not
+ * carry. Nowhere else. `measure` is a whole measure. Pure.
+ *
+ * `always` is the listening switch (§1.16): every span carries the tune, span 0 included, and `amount` is not read.
+ * So every span before this one counts as carrying, and nothing is in the clear: no span follows one without the tune.
+ */
+export function tunePlaceAt(worldKey: string, amount: number, at: number, always = false): TunePlace | null {
+  const measure = Number.isFinite(at) && at > 0 ? at : 0;
+  const span = tuneSpanAt(worldKey, measure);
+  /** Whether span `index` carries the tune, as this read sees it. */
+  const carrying = (index: number) => always || carries(worldKey, amount, index);
+  if (!carrying(span.index)) return null;
+  let carried = 0;
+  for (let index = 0; index < span.index; index++) if (carrying(index)) carried++;
+  const into = (measure - span.start) % CYCLE_MEASURES;
+  const cycleStart = measure - into;
+  const bar = into < TUNE_BARS && cycleStart + TUNE_BARS <= span.end ? into : null;
+  const clear = bar !== null && cycleStart === span.start && !carrying(span.index - 1);
+  return { span, carried, cycleStart, bar, clear };
+}
+
+// ========================================
+// THE ORDER OF SINGERS (§1.12)
+// ========================================
+
+/** Each robot's place in each world's order, as far as they have been asked for, by its stream's name. */
+const orderPlaces = new Map<string, number>();
+
+/** A robot's place in `worldKey`'s order (§1.12, A17): the first draw of a stream of its own, drawn once and kept. */
+function orderPlace(worldKey: string, robotId: string): number {
+  const stream = `${worldKey}:tune:order:${robotId}`;
+  let place = orderPlaces.get(stream);
+  if (place === undefined) {
+    place = alea(stream)();
+    orderPlaces.set(stream, place);
+  }
+  return place;
+}
+
+/** `list` turned by `by`: started on its item `by` on, round and round. An empty list turns to itself. */
+function turned<T>(list: readonly T[], by: number): T[] {
+  const from = by % list.length;
+  return [...list.slice(from), ...list.slice(0, from)];
+}
+
+/**
+ * The ids of the robots that may be asked to sing, first to last (§1.12, A17). Each robot has a place, a draw of its
+ * own (orderPlace). The freelancers (no `companyId`) come first in the order of their places, then the company
+ * robots in theirs, and each of the two lists is turned by `carried` (tunePlaceAt's count of the carrying spans
+ * before), so the next carrying span starts each list on its next robot. A robot's place is its own draw, so one
+ * robot moving into or out of a company leaves every other robot where it was among its own list. Reads only `id`
+ * and `companyId`. Pure.
+ *
+ * `first` is the listening switch (§1.16): the robot of that id leads the order, ahead of the freelancers, and the
+ * rest follow as they were. An id the roster does not hold changes nothing.
+ */
+export function tuneOrder(
+  worldKey: string,
+  roster: readonly Pick<Robot, 'id' | 'companyId'>[],
+  carried: number,
+  first?: string,
+): string[] {
+  const inOrder = roster
+    .map((robot) => ({ robot, place: orderPlace(worldKey, robot.id) }))
+    .sort((a, b) => a.place - b.place)
+    .map(({ robot }) => robot);
+  const freelancers = inOrder.filter((robot) => !robot.companyId).map((robot) => robot.id);
+  const companyRobots = inOrder.filter((robot) => robot.companyId).map((robot) => robot.id);
+  const order = [...turned(freelancers, carried), ...turned(companyRobots, carried)];
+  if (first === undefined || !order.includes(first)) return order;
+  return [first, ...order.filter((id) => id !== first)];
+}

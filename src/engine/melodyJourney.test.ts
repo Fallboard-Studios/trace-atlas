@@ -6,6 +6,7 @@ import {
   journeyAt,
   journeyKey,
   journeyShares,
+  journeyTripAt,
   journeyTurns,
   positionInPairs,
   robotJourney,
@@ -845,5 +846,187 @@ describe('journeyTurns (roadmap 94, spec §1.4)', () => {
     const late = fresh.journeyTurns('turns-order:journey', 300, 500);
     const early = fresh.journeyTurns('turns-order:journey', 0, 299);
     expect([...early, ...late]).toEqual(want);
+  });
+});
+
+// Where a trip starts and ends (roadmap 95, docs/specs/WORLD_MELODY.md §1.9): the world tune's presentation holds for
+// a trip of the fleet's journey. The oracle is the shares themselves: each pair's trip by the rule (a new one when a
+// pair heads for a side the pair before did not), and each pair's measures from robotPairs at JOURNEY_TIME_MAX.
+describe('journeyTripAt (roadmap 95, spec §1.9)', () => {
+  const RUN = 2000;
+  const TRIP_KEYS = [journeyKey(WORLD, { kind: 'fleet' }), journeyKey('0:0', { kind: 'fleet' }), OWN, 'x:journey'];
+  const FULL: JourneyBounds = { maxIntensity: 16, maxTime: JOURNEY_TIME_MAX, calmLimit: 16 };
+
+  /** The pairs of `key` from its shares alone, more than `measures` needs (a pair takes a measure at least): each
+   *  pair's trip, the measures it runs over as [start, end), whether it is a drop, and the side it heads for. */
+  const pairsOf = (key: string, measures: number) => {
+    // The last share is left out: a pair reads the share after it to see a drop.
+    const shares = journeyShares(key, measures + 3);
+    const times = robotPairs(shares, FULL).map((pair) => pair.time);
+    const pairs: { trip: number; start: number; end: number; drop: boolean; heads: number }[] = [];
+    let at = 0;
+    for (let i = 0; i < shares.length - 1; i++) {
+      const heads = Math.sign(shares[i].intensity);
+      const newTrip = i > 0 && heads !== 0 && heads !== Math.sign(shares[i - 1].intensity);
+      const trip = i === 0 ? 0 : pairs[i - 1].trip + (newTrip ? 1 : 0);
+      pairs.push({ trip, start: at, end: at + times[i], drop: shares[i].drop, heads });
+      at += times[i];
+    }
+    return pairs;
+  };
+
+  /** The trips of `key` from pairsOf: each trip's count, the measures it runs over as [start, end), whether its first
+   *  pair is a drop, and how many pairs it runs over. The last trip the pairs reach is left out, its end unknown. */
+  const tripsOf = (key: string, measures = RUN) => {
+    const trips: { index: number; start: number; end: number; opensWithDrop: boolean; pairs: number }[] = [];
+    for (const pair of pairsOf(key, measures)) {
+      const last = trips[trips.length - 1];
+      if (last && last.index === pair.trip) {
+        last.end = pair.end;
+        last.pairs++;
+      } else {
+        trips.push({ index: pair.trip, start: pair.start, end: pair.end, opensWithDrop: pair.drop, pairs: 1 });
+      }
+    }
+    trips.pop();
+    expect(trips[trips.length - 1].end, `${key}: the oracle reaches past the run`).toBeGreaterThan(measures);
+    return trips;
+  };
+
+  it('gives every measure the trip it falls in: its count on the shares, and the measures the trip runs over', () => {
+    const misses: string[] = [];
+    let overSeveralPairs = 0;
+    for (const key of TRIP_KEYS) {
+      const trips = tripsOf(key);
+      expect(journeyTripAt(key, 0)).toEqual({ index: 0, start: 0, end: trips[0].end });
+      let t = 0;
+      for (let m = 0; m <= RUN; m++) {
+        while (m >= trips[t].end) t++;
+        const want = { index: trips[t].index, start: trips[t].start, end: trips[t].end };
+        const got = journeyTripAt(key, m);
+        if (got.index !== want.index || got.start !== want.start || got.end !== want.end) {
+          misses.push(`${key} m${m}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
+        }
+      }
+      overSeveralPairs += trips.filter((trip) => trip.start <= RUN && trip.pairs > 1).length;
+    }
+    expect(misses.slice(0, 5)).toEqual([]);
+    // Precondition: many trips run over more than one pair, so a trip's end is not its first pair's.
+    expect(overSeveralPairs).toBeGreaterThan(50);
+  });
+
+  it('gives the next trip from a trip end, whose start that is: the trips cover the measures from 0 with no gap', () => {
+    for (const key of TRIP_KEYS) {
+      let trip = journeyTripAt(key, 0);
+      expect(trip.index).toBe(0);
+      expect(trip.start).toBe(0);
+      let walked = 0;
+      while (trip.start <= RUN) {
+        expect(trip.end, `${key} trip ${trip.index}`).toBeGreaterThan(trip.start);
+        // The trip's last measure is still this trip; its end is the next one's first.
+        expect(journeyTripAt(key, trip.end - 1), `${key} trip ${trip.index}`).toEqual(trip);
+        const next = journeyTripAt(key, trip.end);
+        expect(next.index, `${key} after trip ${trip.index}`).toBe(trip.index + 1);
+        expect(next.start, `${key} after trip ${trip.index}`).toBe(trip.end);
+        trip = next;
+        walked++;
+      }
+      expect(walked, key).toBeGreaterThan(20);
+    }
+  });
+
+  it('starts a trip that opens with a drop on an odd measure, and every other trip on an even one', () => {
+    let odd = 0;
+    for (const key of TRIP_KEYS) {
+      // Walked on the oracle's trips, so a trip that led nowhere would fail here, not loop.
+      for (const { start } of tripsOf(key)) {
+        if (start > RUN) break;
+        const trip = journeyTripAt(key, start);
+        // The trip's first pair ends on the first turn after the trip's start.
+        const [firstTurn] = journeyTurns(key, trip.start + 1, trip.end);
+        expect(trip.start % 2, `${key} trip ${trip.index}`).toBe(firstTurn.drop ? 1 : 0);
+        if (firstTurn.drop) odd++;
+      }
+    }
+    // Precondition: trips do open with drops.
+    expect(odd).toBeGreaterThan(20);
+  });
+
+  it('a robot that has crossed reads the same count from journeyAt; one still on the side it is leaving reads it or the one before', () => {
+    const SHALLOW: JourneyBounds = { maxIntensity: 5, maxTime: JOURNEY_TIME_MAX, calmLimit: 3 };
+    let crossed = 0;
+    let behind = 0;
+    for (const key of TRIP_KEYS) {
+      const pairs = pairsOf(key, RUN);
+      for (const bounds of [FULL, SHALLOW]) {
+        let i = 0;
+        for (let m = 1; m <= RUN; m++) {
+          while (m >= pairs[i].end) i++;
+          const { position, trip } = journeyAt(key, bounds, m);
+          const { index } = journeyTripAt(key, m);
+          // Crossed: home, or on the side its pair heads for.
+          if (position === 0 || Math.sign(position) === pairs[i].heads) {
+            crossed++;
+            expect(trip, `${key} ${JSON.stringify(bounds)} m${m}`).toBe(index);
+          } else {
+            expect([index - 1, index], `${key} ${JSON.stringify(bounds)} m${m}`).toContain(trip);
+            if (trip < index) behind++;
+          }
+        }
+      }
+    }
+    expect(crossed).toBeGreaterThan(1000);
+    // Precondition: a robot's read does lag the shares, so the two are not one read.
+    expect(behind).toBeGreaterThan(100);
+  });
+
+  it('gives the same trips for a key whichever measure is asked first', async () => {
+    const key = 'trips-order:journey';
+    const want = Array.from({ length: 601 }, (_, m) => journeyTripAt(key, m));
+    vi.resetModules();
+    const jumping = await import('./melodyJourney');
+    for (const m of [600, 3, 451, 0, 99, 600, 17]) expect(jumping.journeyTripAt(key, m), `m${m}`).toEqual(want[m]);
+    vi.resetModules();
+    const backwards = await import('./melodyJourney');
+    for (let m = 600; m >= 0; m--) expect(backwards.journeyTripAt(key, m), `m${m}`).toEqual(want[m]);
+  });
+
+  it('draws ahead to a trip end without changing any other read of the key', async () => {
+    const key = 'trips-untouched:journey';
+    vi.resetModules();
+    const plain = await import('./melodyJourney');
+    const shares = plain.journeyShares(key, 400);
+    const turns = plain.journeyTurns(key, 0, 600);
+    const reads = Array.from({ length: 601 }, (_, m) => plain.journeyAt(key, FULL, m));
+    vi.resetModules();
+    const tripsFirst = await import('./melodyJourney');
+    for (const m of [600, 0, 250]) tripsFirst.journeyTripAt(key, m);
+    expect(tripsFirst.journeyShares(key, 400)).toEqual(shares);
+    expect(tripsFirst.journeyTurns(key, 0, 600)).toEqual(turns);
+    expect(Array.from({ length: 601 }, (_, m) => tripsFirst.journeyAt(key, FULL, m))).toEqual(reads);
+  });
+
+  it('reads measure 10,000 straight off, as the shares up to it give', () => {
+    const trips = tripsOf('far-trips:journey', 10_000);
+    const { index, start, end } = trips[trips.findIndex((trip) => trip.end > 10_000)];
+    expect(journeyTripAt('far-trips:journey', 10_000)).toEqual({ index, start, end });
+  });
+
+  it('reads a negative or non-finite measure as the first trip', () => {
+    for (const key of TRIP_KEYS) {
+      const first = journeyTripAt(key, 0);
+      for (const m of [-1, -16, Number.NaN, Infinity, -Infinity]) {
+        expect(journeyTripAt(key, m), `${key} at ${m}`).toEqual(first);
+      }
+    }
+  });
+
+  it('hands out a trip of its own: changing the result leaves the next read unchanged', () => {
+    const trip = journeyTripAt(OWN, 40);
+    const kept = { ...trip };
+    trip.index = 99;
+    trip.start = -5;
+    trip.end = -1;
+    expect(journeyTripAt(OWN, 40)).toEqual(kept);
   });
 });
