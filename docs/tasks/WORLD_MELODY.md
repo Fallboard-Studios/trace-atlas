@@ -14,9 +14,9 @@ task was built and committed; its acceptance criteria are checked in its commit 
 - **Gate A was read on 2026-11-28,** after the build had gone on past it on Crawford's prompt ("implement each
   remaining task in each phase"). He moved the dial's band to 70 to 100 and nothing else, and Task 18 set it
   (Results, "Gate A and Gate B: his answers" and "Task 18").
-- **Gate B is his ear, and it has not happened.** The listening list is in Results, "Task 34". Phase 8 (Tasks 35 to
-  37, the docs) depends on Gate B by its own dependency lines and has not been started. Task 37's CLAUDE.md wording
-  is his to see again before any commit.
+- **Gate B is answered** (2026-11-28 and 29; Results, "Gate B: the remaining answers"). One rule moved: slow robots
+  lead too, Task 34a, inserted before Phase 8. Phase 8 (Tasks 35 to 37, the docs) has not been started. Task 37's
+  CLAUDE.md wording is his to see again before any commit.
 - **The review boxes of Checkpoints B, C, D and E are ticked**, marked passed at his word on 2026-11-28 ("Mark them
   as passed"; Results, "Gate A and Gate B: his answers").
 - **The branch** is cut from `docs/world-melody-idea` at 1cb4dfb7, not from `main`: the docs branch is not merged
@@ -27,7 +27,7 @@ task was built and committed; its acceptance criteria are checked in its commit 
   §1.18): a world opens on its tune, the lead sings every note, the quickest attack leads, and the tune is a line
   with a shape whose second bar answers its first. That listen is not Gate B.
 
-Next: Crawford's listen without the aids for Gate B's open questions (1, 3, 4, 6 and 7), then Phase 8.
+Next: Task 34a (slow robots lead too, his Gate B answer of 2026-11-29), then Phase 8.
 
 ## Overview
 
@@ -1219,7 +1219,8 @@ Humanize's seed-once path (Architecture Decisions).
 
   **Estimated scope:** S
 
-- [ ] **Task 34: Gate B — Crawford's ear (stop)**
+- [x] **Task 34: Gate B — Crawford's ear (stop)** (2026-11-28 and 29: all eight answered; question 4 moved a rule,
+  Task 34a. Results, "Gate B: the remaining answers")
 
   **Description:** Spec §5.4. First a listening list goes into Results: Task 16's three worlds (one led by long
   notes, one by short, one by rests) as world links, each with its tune written out as note names and lengths; the
@@ -1233,20 +1234,58 @@ Humanize's seed-once path (Architecture Decisions).
   **Proof:** Ear — Crawford's, on the built branch after a hard reload.
 
   **Acceptance criteria:**
-  - [ ] He answers: is it heard as the tune; would he know it again; the bends on the Db and B chords; a slow
+  - [x] He answers: is it heard as the tune; would he know it again; the bends on the Db and B chords; a slow
         singer's version; the dip's depth and its ramp; the statement in the clear, arriving on the bar line (Q4);
         the cycle of tune and own melody; how much of it there is at the seeded dial.
-  - [ ] Each answer is written into Results with his words and the date. Anything he moves becomes a task inserted
+  - [x] Each answer is written into Results with his words and the date. Anything he moves becomes a task inserted
         here, before Phase 8.
 
   **Verification:**
-  - [ ] His words quoted in Results.
+  - [x] His words quoted in Results.
 
   **Dependencies:** Checkpoint E; Task 33.
 
   **Files:** this file
 
   **Estimated scope:** XS for the agent; the gate is his
+
+- [ ] **Task 34a: Slow robots lead too: the order picks the lead, and a slow lead ties away**
+
+  **Description:** Gate B question 4 (Crawford, 2026-11-29: "Let slow robots lead too", then "Order, ties away").
+  Two rules of the first listen (spec §1.18) are turned back. (1) The lead is the first robot of the order that can
+  sing (`tuneOrder` filtered by `canSing`), not `quickestSinger`'s pick: `tuneLeadAt` in `src/engine/AudioEngine.ts`
+  takes `able[0]`, and `quickestSinger` in `src/engine/tunePresentation.ts` loses its one caller (its removal is
+  his to say). (2) The lead sings `singersTune` at its own floor (`developmentFloor` of its stored attack at the
+  bpm band's top, as the journey reads it), so a slow lead ties away the short notes its attack cannot reach (A13's
+  four tie rules, kept at Gate A: "Keep it"). `tuneOnStep` in `src/engine/audioEngine/melodyRegistry.ts` passes
+  that floor in place of 1, and its kept key gains the floor, so an attack edit works the tune out again. Spec
+  §1.12, §1.13 and §1.18 are rewritten to match.
+
+  **Proof:** RED test first, per half: a roster whose first-in-order singer is slower than a later one leads with
+  the first; a lead with a floor above 1 plays the tied-away bar `singersTune` gives at that floor, and an attack edit
+  changes it.
+
+  **Acceptance criteria:**
+  - [ ] The order alone picks the lead; the listening switch's `?lead=<n>` still puts its robot first.
+  - [ ] A lead's tune is `singersTune` at its own floor; a floor of 1 plays it whole, as now.
+  - [ ] The spec says both, and the first-listen record names the reversal with his words.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tunePresentation.test.ts src/engine/audioEngine/melodyRegistry.test.ts` and the
+        tune describes of `src/engine/AudioEngine.test.ts` pass.
+  - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
+
+  **Dependencies:** Task 34.
+
+  **Files:** `src/engine/AudioEngine.ts`, `src/engine/audioEngine/melodyRegistry.ts`, their tests,
+  `docs/specs/WORLD_MELODY.md`, this file
+
+  **Estimated scope:** S
+
+  **Risk:** the first listen moved to the quickest lead and to every note because a slow lead's version was one or
+  two notes and a swelling attack lost the tune mid-statement, and he heard the tune only "sometimes" at question 1.
+  His question said a slow lead is harder to hear; it did not say a slow version can be one or two notes. A slow
+  lead's statement will be simpler and quieter.
 
 ---
 
@@ -2444,4 +2483,20 @@ middle about 3. At 100 the only gap is a cycle's two own bars, and the one state
 `AudioEngine.test.ts`); `npm test` 15,239 passed, 0 failed, 2 skipped. Task 18's own line, the three tune files,
 passes within it.
 
-**Next:** his listen without the aids for Gate B's open questions (1, 3, 4, 6 and 7), then Phase 8.
+### Gate B: the remaining answers (2026-11-29)
+
+Asked one at a time after Task 18 moved the band, for a listen without the aids. His picks are quoted.
+
+| Question | His answer | What it moves |
+|---|---|---|
+| 1. Is it heard as the tune? | "Sometimes" | Nothing on its own |
+| 3. The bends on the Db and B chords | "Didn't notice" | Nothing |
+| 4. A slow singer's version | "Let slow robots lead too", then, asked how: "Order, ties away" | Task 34a |
+| 6. The statement in the clear, on the bar line | "Didn't notice" | Nothing |
+| 7. The cycle of tune and own melody | "Works as is" | Nothing |
+| 8. How much there is, at the band of 70 to 100 | "About right" | Nothing: the band stands |
+
+With questions 2 and 5 (Gate A and Gate B: his answers), all eight are answered and Task 34 is done. The one rule
+moved is Task 34a, inserted before Phase 8. Questions 3 and 6 were not heard; nothing was changed for them.
+
+**Next:** Task 34a, then Phase 8.
