@@ -2514,8 +2514,8 @@ not the quick robot; "a slow lead sings every note" became "a slow lead ties awa
 or its notes, not on a precondition. One mutant beyond the RED runs (the floor dropped from the kept key) was killed by
 two cases.
 
-**Left for him.** `quickestSinger` (`src/engine/tunePresentation.ts`) and its five tests have no caller in the
-engine now. Removing it is his to say.
+**Removed at his word.** `quickestSinger` (`src/engine/tunePresentation.ts`) had no caller in the engine after
+this task. He said "remove quickestSinger" (2026-11-29), and it and its describe (four cases) are gone.
 
 **His plan for later** (2026-11-29, not built): variations of the two-bars-on, two-bars-off cycle come next, "at that
 point i think i'll silo out slow robots to play only during certain variations".

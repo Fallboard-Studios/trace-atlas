@@ -3,7 +3,7 @@
 // ========================================
 import { describe, it, expect, vi } from 'vitest';
 import alea from 'alea';
-import { quickestSinger, tuneOrder, tunePlaceAt, tuneSpanAt } from './tunePresentation';
+import { tuneOrder, tunePlaceAt, tuneSpanAt } from './tunePresentation';
 import type { TuneSpan } from './tunePresentation';
 import * as harmonySystem from './harmonySystem';
 import { nextChordStart, paletteForMeasure } from './harmonySystem';
@@ -777,35 +777,5 @@ describe('tuneOrder with first: one robot ahead of the order (roadmap 95, spec Â
       expect(tuneOrder(world, ROSTER, 2, ''), world).toEqual(order);
     }
     expect(tuneOrder(WORLDS[0], [], 0, 'first-1')).toEqual([]);
-  });
-});
-
-// Who of the robots that can sing is handed the tune (Crawford, 2026-11-28): the one whose attack climbs the shortest
-// note, the order of singers settling a tie.
-describe('quickestSinger: the quickest attack leads', () => {
-  const floors: Record<string, number> = { a: 3, b: 1, c: 2, d: 1, e: 3 };
-  const floorOf = (id: string) => floors[id];
-
-  it('picks the singer with the lowest floor, wherever it is in the order', () => {
-    expect(quickestSinger(['a', 'c', 'b'], floorOf)).toBe('b');
-    expect(quickestSinger(['b', 'a', 'c'], floorOf)).toBe('b');
-    expect(quickestSinger(['a', 'c'], floorOf)).toBe('c');
-  });
-
-  it('picks the earliest in the order among singers as quick as each other', () => {
-    expect(quickestSinger(['a', 'd', 'b'], floorOf)).toBe('d');
-    expect(quickestSinger(['a', 'b', 'd'], floorOf)).toBe('b');
-    expect(quickestSinger(['e', 'a'], floorOf)).toBe('e');
-  });
-
-  it('picks the only singer, and nobody from an empty list', () => {
-    expect(quickestSinger(['a'], floorOf)).toBe('a');
-    expect(quickestSinger([], floorOf)).toBeUndefined();
-  });
-
-  it('asks each singer floor once', () => {
-    const asked = vi.fn(floorOf);
-    quickestSinger(['a', 'b', 'c', 'd'], asked);
-    expect(asked.mock.calls.map(([id]) => id)).toEqual(['a', 'b', 'c', 'd']);
   });
 });
