@@ -1,0 +1,219 @@
+/**
+ * @vitest-environment jsdom
+ */
+// ========================================
+// THE WORLD TUNE'S CAST IN THE ENGINE (docs/specs/WORLD_MELODY_B.md §1.5, §1.7; roadmap 95 feature B)
+// ========================================
+// Feature B's engine cases, in a file of their own (spec Q7: AudioEngine.test.ts is left for Crawford's re-org). The
+// harness mocks only what the cast and the dip touch: Tone's few constructors a voice is built from (so a bus gain can
+// be read where it was built), and the active locale's id. The world, its spans, its presentations and its order of
+// singers are the real ones, so every measure a case reads is found with tunePlaceAt, and the expected singers are
+// tuneOrder's.
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { robotBusGain, TUNE_CLEAR_GAIN, TUNE_DIP_GAIN } from './audioEngine/headroom';
+
+vi.mock('../utils/localeHelpers', () => ({ getActiveLocaleId: vi.fn(() => 'testLocale') }));
+
+// The engine's dev warnings are quiet here (a bus filter on a context with no biquad says so once a voice).
+vi.mock('../utils/helpers', async () => {
+  const actual = await vi.importActual<typeof import('../utils/helpers')>('../utils/helpers');
+  return { ...actual, devWarn: vi.fn() };
+});
+
+// Tone, as far as reserveVoice builds a voice: a node that connects, and a Gain that keeps the value it was built at.
+vi.mock('tone', () => {
+  const node = () => ({ connect: vi.fn().mockReturnThis(), disconnect: vi.fn(), dispose: vi.fn(), toDestination: vi.fn() });
+  return {
+    now: vi.fn(() => 0),
+    Time: vi.fn((duration: string | number) => ({ toSeconds: () => (typeof duration === 'number' ? duration : 0.25) })),
+    getTransport: vi.fn(() => ({ state: 'stopped', scheduleRepeat: vi.fn(() => 1), clear: vi.fn(), cancel: vi.fn(), stop: vi.fn() })),
+    getContext: vi.fn(() => ({ now: vi.fn(() => 0), setTimeout: vi.fn(() => 1), clearTimeout: vi.fn(), rawContext: {} })),
+    getDestination: vi.fn(() => ({})),
+    connect: vi.fn(),
+    Synth: vi.fn(() => ({ ...node(), triggerAttackRelease: vi.fn(), set: vi.fn(), oscillator: { detune: { value: 0 } }, volume: { value: 0 } })),
+    Gain: vi.fn((value?: number) => ({ ...node(), gain: { value: value ?? 1, rampTo: vi.fn() } })),
+    Panner: vi.fn(() => ({ ...node(), pan: { value: 0 } })),
+    Filter: vi.fn(() => ({ ...node(), frequency: { value: 1000 }, Q: { value: 1 } })),
+  };
+});
+
+// ========================================
+// THE HARNESS
+// ========================================
+const ADSR = { attack: 0.01, decay: 0.1, sustain: 0.8, release: 0.5 };
+const LAYER = [{ type: 'sine', gain: 0.8, detune: 0, phase: 0 }] as never;
+/** reserveVoice builds its Gains in a fixed order (the layers', the bus, then two send gains and three room sends):
+ *  the bus is sixth from the end, as AudioEngine.test.ts reads it. */
+const BUS_GAIN_FROM_END = 6;
+/** The melody tick's time in the cases. */
+const TIME = 10;
+
+/** A stored robot that can sing: out at work, nothing muted, a quick attack. */
+const robot = (id: string, extra: Record<string, unknown> = {}) => ({
+  id, audioMode: 'none', docking: 'active', activity: 'transit', compositionSeed: 0.3,
+  audioAttributes: { adsr: ADSR, waveform: 'sine', filterFreq: 100 },
+  masterVolume: 0.8, melody: [], octaveRange: [3, 5], position: { x: 960, y: 0 }, name: '', state: 'idle', direction: 'right',
+  ...extra,
+});
+type TuneRobot = ReturnType<typeof robot> & Record<string, unknown>;
+/** Three freelancers and three robots of one company. */
+const roster = (): TuneRobot[] => [
+  robot('f1'), robot('f2'), robot('f3'),
+  robot('c1', { companyId: 'co-1' }), robot('c2', { companyId: 'co-1' }), robot('c3', { companyId: 'co-1' }),
+];
+const COORDINATES = { x: 0, y: 80 };
+const keyOf = (c: { x: number; y: number }) => `${c.x}:${c.y}`;
+
+/** The engine with `robots` in the active locale at `coordinates`, a voice reserved for each; not started, so nothing
+ *  has pushed the dial (each case sets it). */
+async function setUp(robots: TuneRobot[] = roster(), coordinates = COORDINATES) {
+  const engine = await import('./AudioEngine');
+  const presentation = await import('./tunePresentation');
+  const Tone = await import('tone');
+  const { useLocaleStore: store } = await import('../stores/localeStore');
+  const { DEFAULT_LOCALE_ID } = await import('../stores/attenuationStyleStore');
+  const helpers = await import('../utils/localeHelpers');
+  vi.mocked(helpers.getActiveLocaleId).mockReturnValue(DEFAULT_LOCALE_ID);
+  store.getState().setLocaleData(DEFAULT_LOCALE_ID, { robots: robots as never, coordinates });
+  for (const r of robots) engine.AudioEngine.reserveVoice(r.id, LAYER, ADSR);
+  const gain = Tone.Gain as unknown as { mock: { calls: unknown[][] } };
+  const key = keyOf(coordinates);
+  /** Writes the roster back with `change` applied to the robots named (every robot when none is). */
+  const put = (change: Record<string, unknown>, ...ids: string[]) => {
+    const now = store.getState().locales[DEFAULT_LOCALE_ID].robots as unknown as TuneRobot[];
+    store.getState().setLocaleData(DEFAULT_LOCALE_ID, { robots: now.map((r) => (ids.length === 0 || ids.includes(r.id) ? { ...r, ...change } : r)) as never });
+  };
+  /** Reserves a voice for `robotId` at `volume` and hands back the gain its bus was built at. */
+  const builtAt = (robotId: string, volume = 0.8) => {
+    engine.AudioEngine.reserveVoice(robotId, LAYER, ADSR, undefined, undefined, undefined, volume);
+    return gain.mock.calls[gain.mock.calls.length - BUS_GAIN_FROM_END][0] as number;
+  };
+  /** The melody tick's first step of `measure`: where the measure's dip is taken. */
+  const firstStep = (measure: number) => engine.AudioEngine.processMelodyStep({ sixteenth: measure * 16, measure, step: 1 }, TIME);
+  /** The order of singers for the span `measure` is in, at `amount`. */
+  const orderAt = (measure: number, amount = 100) => {
+    const place = presentation.tunePlaceAt(key, amount, measure);
+    if (!place) throw new Error(`measure ${measure} has no place at ${amount}`);
+    return presentation.tuneOrder(key, robots, place.carried);
+  };
+  /** The first measure from `from` that `test` accepts, within 3,000. A miss throws: a case never reads nothing. */
+  const firstMeasure = (test: (m: number) => boolean, from = 1) => {
+    for (let m = from; m < from + 3000; m++) if (test(m)) return m;
+    throw new Error('no such measure within 3,000');
+  };
+  return { ...engine, presentation, store, put, builtAt, firstStep, orderAt, firstMeasure, key };
+}
+
+beforeEach(() => {
+  vi.resetModules();
+});
+
+// ========================================
+// TASK 10: THE CAST, ALTERNATING ONLY, AND THE DIP'S SET
+// ========================================
+describe('tuneCastAt: alternating, as feature A heard it (roadmap 95 feature B Task 10)', () => {
+  it('casts a span first measure as alternating: the order first robot on the primary, in the clear after silence', async () => {
+    const { AudioEngine, tuneCastAt, presentation, orderAt, key } = await setUp();
+    expect(tuneCastAt(0)).toBeNull();
+    AudioEngine.setTuneAmount(100);
+    expect(tuneCastAt(0)).toEqual({ presentation: 'alternating', parts: [{ robotId: orderAt(0)[0], sings: 0 }], clear: true });
+    const place = presentation.tunePlaceAt(key, 100, 2)!;
+    expect(place.bar).toBeNull();
+    expect(tuneCastAt(2)).toEqual({ presentation: 'alternating', parts: [{ robotId: orderAt(0)[0], sings: 'own' }], clear: false });
+  });
+
+  it('casts every drawn presentation as alternating for now', async () => {
+    const { AudioEngine, tuneCastAt, presentation, firstMeasure, key } = await setUp();
+    AudioEngine.setTuneAmount(100);
+    for (const drawn of ['duet', 'wandering', 'sparse'] as const) {
+      const start = firstMeasure((m) => {
+        const place = presentation.tunePlaceAt(key, 100, m);
+        return place !== null && place.span.start === m && place.presentation === drawn;
+      });
+      expect(tuneCastAt(start)?.presentation, drawn).toBe('alternating');
+      expect(tuneCastAt(start)?.parts).toHaveLength(1);
+    }
+  });
+
+  it('equals feature A over 400 measures of eight worlds: the one part, the bar, clear, and the dip each measure', async () => {
+    const WORLDS = [{ x: 0, y: 80 }, { x: 21, y: -188 }, { x: 0, y: 0 }, { x: 3, y: 7 }, { x: -40, y: 12 }, { x: 100, y: 100 }, { x: 7, y: -3 }, { x: -12, y: -77 }];
+    let tuneBars = 0;
+    let clearBars = 0;
+    let silent = 0;
+    for (const coordinates of WORLDS) {
+      vi.resetModules();
+      const { AudioEngine, tuneCastAt, tuneLeadAt, presentation, firstStep, builtAt, key } = await setUp(roster(), coordinates);
+      AudioEngine.setTuneAmount(50);
+      for (let m = 0; m < 400; m++) {
+        const label = `${key} m${m}`;
+        const place = presentation.tunePlaceAt(key, 50, m);
+        firstStep(m);
+        if (place === null) {
+          expect(tuneCastAt(m), label).toBeNull();
+          expect(tuneLeadAt(m), label).toBeNull();
+          expect(builtAt('late'), label).toBe(robotBusGain(0.8));
+          silent++;
+          continue;
+        }
+        // Every robot can sing, so feature A's lead is the order's first, for the whole span.
+        const lead = presentation.tuneOrder(key, roster(), place.carried)[0];
+        expect(tuneCastAt(m), label).toEqual({ presentation: 'alternating', parts: [{ robotId: lead, sings: place.bar ?? 'own' }], clear: place.clear });
+        expect(tuneLeadAt(m), label).toEqual({ robotId: lead, bar: place.bar, clear: place.clear });
+        expect(builtAt('late'), label).toBeCloseTo(robotBusGain(0.8) * (place.clear ? TUNE_CLEAR_GAIN : TUNE_DIP_GAIN), 12);
+        expect(builtAt(lead), label).toBe(robotBusGain(0.8));
+        if (place.bar !== null) tuneBars++;
+        if (place.clear) clearBars++;
+      }
+    }
+    // Preconditions: tune bars, clear bars and spans without the tune are all read.
+    expect(tuneBars).toBeGreaterThan(500);
+    expect(clearBars).toBeGreaterThan(20);
+    expect(silent).toBeGreaterThan(300);
+  });
+
+  it('with the dial at 0 has no cast and no dip', async () => {
+    const { AudioEngine, tuneCastAt, firstStep, builtAt } = await setUp();
+    AudioEngine.setTuneAmount(0);
+    for (const m of [0, 1, 5, 40]) {
+      firstStep(m);
+      expect(tuneCastAt(m)).toBeNull();
+      expect(builtAt('late')).toBe(robotBusGain(0.8));
+      expect(builtAt('f1')).toBe(robotBusGain(0.8));
+    }
+  });
+
+  it('has no cast when nobody can sing, and no dip', async () => {
+    const { AudioEngine, tuneCastAt, put, firstStep, builtAt } = await setUp();
+    AudioEngine.setTuneAmount(100);
+    put({ audioMode: 'mute' });
+    firstStep(0);
+    expect(tuneCastAt(0)).toBeNull();
+    expect(builtAt('late')).toBe(robotBusGain(0.8));
+  });
+});
+
+describe('tuneDipOf: the dip exempts every robot with a part (roadmap 95 feature B Task 10, spec B §1.7)', () => {
+  it('exempts both robots of a cast of two, rest and own included, and puts the others at the dip or the clear level', async () => {
+    const { tuneDipOf } = await import('./AudioEngine');
+    const duet = { presentation: 'duet' as const, parts: [{ robotId: 'a', sings: 0 as const }, { robotId: 'b', sings: 'rest' as const }], clear: false };
+    expect(tuneDipOf(duet)).toEqual({ exempt: new Set(['a', 'b']), gain: TUNE_DIP_GAIN });
+    expect(tuneDipOf({ ...duet, clear: true }).gain).toBe(TUNE_CLEAR_GAIN);
+    const own = { presentation: 'alternating' as const, parts: [{ robotId: 'a', sings: 'own' as const }], clear: false };
+    expect(tuneDipOf(own).exempt).toEqual(new Set(['a']));
+  });
+
+  it('exempts nobody with no cast, so nothing is dipped', async () => {
+    const { tuneDipOf } = await import('./AudioEngine');
+    expect(tuneDipOf(null).exempt.size).toBe(0);
+  });
+
+  it('is what the melody tick takes: after killAll nothing is dipped until the next first step', async () => {
+    const { AudioEngine, firstStep, builtAt, orderAt } = await setUp();
+    AudioEngine.setTuneAmount(100);
+    firstStep(0);
+    expect(builtAt('late')).toBeCloseTo(robotBusGain(0.8) * TUNE_CLEAR_GAIN, 12);
+    expect(builtAt(orderAt(0)[0])).toBe(robotBusGain(0.8));
+    AudioEngine.killAll();
+    expect(builtAt('late')).toBe(robotBusGain(0.8));
+  });
+});

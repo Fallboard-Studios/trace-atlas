@@ -10,7 +10,7 @@ import { buildClickTrackMelody } from '../clickTrack';
 import { journeyAt, robotJourney, type RobotJourney } from '../melodyJourney';
 import { calmLimit, developMelody } from '../melodyDevelopment';
 import { singersTune, worldTune } from '../worldTune';
-import type { TuneSings } from '../tunePresentation';
+import type { TunePresentation, TuneSings } from '../tunePresentation';
 import { DEFAULT_NOTE_OCTAVE, TUNE_BARS } from '../../constants';
 
 /** One event a robot plays on a step, as stepNotes reads it. */
@@ -44,6 +44,14 @@ export interface TuneLead {
 export interface TunePart {
   robotId: string;
   sings: TuneSings;
+}
+
+/** A measure's cast (spec B §1.5, §1.7): the presentation its span is cast as, the robots with a part on the measure
+ *  and what each sings, and whether every other robot sits at the clear level. */
+export interface MeasureCast {
+  presentation: TunePresentation;
+  parts: readonly TunePart[];
+  clear: boolean;
 }
 
 /** What entriesForStep is handed for a measure with a cast (spec B §1.6): the robots with a part and what each sings,

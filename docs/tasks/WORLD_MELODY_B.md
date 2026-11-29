@@ -329,7 +329,7 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 
   **Estimated scope:** S
 
-- [ ] **Task 10: `AudioEngine.ts` — `tuneCastAt`, alternating only, and the dip's set**
+- [x] **Task 10: `AudioEngine.ts` — `tuneCastAt`, alternating only, and the dip's set**
 
   **Description:** Spec §1.5, §1.7, §4. `tuneCastAt(measure): MeasureCast | null` builds the measure's cast from
   `tunePartsAt` with the presentation read through one switch, every presentation cast as alternating for now; the
@@ -342,17 +342,17 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   dip reads the set.
 
   **Acceptance criteria:**
-  - [ ] On the 8 test worlds' first 400 measures, `tuneCastAt`'s one part, `clear` and the dip's targets equal
+  - [x] On the 8 test worlds' first 400 measures, `tuneCastAt`'s one part, `clear` and the dip's targets equal
         feature A's lead, `clear` and targets, measure by measure.
-  - [ ] Every exempt robot in the set is at its own level and every other at the dip, on a cast of two written for
+  - [x] Every exempt robot in the set is at its own level and every other at the dip, on a cast of two written for
         the test through the dip's own path.
-  - [ ] All 132 `tuneLeadAt` cases in `AudioEngine.test.ts` pass unchanged; with the dial at 0, no cast, no dip.
-  - [ ] Mutant: the exempt set holding the first part only.
+  - [x] All 132 `tuneLeadAt` cases in `AudioEngine.test.ts` pass unchanged; with the dial at 0, no cast, no dip.
+  - [x] Mutant: the exempt set holding the first part only.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/AudioEngine.tune.test.ts src/engine/AudioEngine.test.ts src/engine/audioEngine/melodyRegistry.test.ts`
+  - [x] `npx vitest run src/engine/AudioEngine.tune.test.ts src/engine/AudioEngine.test.ts src/engine/audioEngine/melodyRegistry.test.ts`
         passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 9.
 
