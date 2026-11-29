@@ -680,7 +680,9 @@ ten types restated (second); harmony parts (third).
   presentations a trip picks from, harmony parts) still wait for their interviews, so this entry is not archived. The
   order (B first, with the variations as its first slice, then C) is in the idea doc's "What comes next". B's first
   slice is interviewed ([intent](../intent/world-melody-b.md), 2026-11-29): alternating, duet, wandering and sparse,
-  picked per span, with slow robots kept off a span's first hearing. Its spec is next.
+  picked per span, with slow robots kept off a span's first hearing. Specced ([spec](../specs/WORLD_MELODY_B.md),
+  approved 2026-11-29 with every default of its open questions) and planned ([plan](../tasks/WORLD_MELODY_B.md), 22
+  tasks, two gates); not built.
 - The Melody Logic guardrail is kept by storing places in the chord table's commonest notes, never a letter
   (Crawford's yes, 2026-11-27), and CLAUDE.md says so in that guardrail and on its MELODY_SYSTEM.md line (Task 37).
 - Chords of variable measure length are coming (Crawford, 2026-11-27): the tune is two bars for now, and whether its

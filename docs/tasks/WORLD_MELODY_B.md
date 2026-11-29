@@ -1,0 +1,700 @@
+# Implementation Plan: The World Melody, feature B (first slice) — four presentations, and slow robots kept off the first hearing
+
+Source spec: [docs/specs/WORLD_MELODY_B.md](../specs/WORLD_MELODY_B.md) (approved by Crawford, 2026-11-29, with
+every default of its seven open questions: "this all sounds fine"). Source intent:
+[docs/intent/world-melody-b.md](../intent/world-melody-b.md). Roadmap
+[95](../todo/roadmap.md#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots), the first slice of its
+second feature. Feature A's plan, [WORLD_MELODY.md](WORLD_MELODY.md), is the model and the record of what this stands
+on.
+
+**Status:** written 2026-11-29; nothing built. The build branch is `feature/world-melody-b`, from `main` once this
+plan and the spec are on it (spec §6).
+
+## Overview
+
+A carrying span draws one of four presentations (alternating, duet, wandering, sparse); the engine casts robots to
+its parts, quick robots first for every first hearing, and falls back to alternating when the draw cannot be cast
+(spec §1.2). Twenty-two tasks in six phases:
+
+1. **The pure reads** (Tasks 1–5). `tiesAway` in `worldTune.ts`; the draw, `barOfSpan`, `afterSilence` and
+   `tunePartsAt` in `tunePresentation.ts`. Nothing calls them yet.
+2. **The numbers** (Tasks 6–8). The runs over the 121 sim worlds, then **Gate A**. What he moves is pinned.
+3. **The cast, with nothing heard differently** (Tasks 9–10). The registry plays parts; the engine builds a measure's
+   cast from `tunePartsAt` for alternating only, and the dip exempts the cast's set. Feature A's tests pass unchanged.
+4. **The presentations heard** (Tasks 11–15). Quick first (**the live world changes at Task 11**), then duet,
+   wandering and sparse, each honouring its own draws from its commit; a draw not built yet still plays as
+   alternating. The cost is measured at the end.
+5. **The listening switch, and his ear** (Tasks 16–19). `?tune=<presentation>`, then **Gate B**.
+6. **Docs** (Tasks 20–22).
+
+Two gates stop for Crawford: **Gate A** after Task 7 and **Gate B** at Task 18.
+
+## Architecture Decisions
+
+- **Resolves spec Q1–Q7 with their defaults** (Crawford, 2026-11-29, "this all sounds fine"): weights 4:3:2:1;
+  wandering as a rotation (B9); two freelancers may duet (B7); duet's second part and wandering's later bars use the
+  order as it is (B6); a note crossing its bar rings (B2); `?tune=<presentation>` on the dev server, and the
+  MELODY_SYSTEM.md line in CLAUDE.md names the presentations (wording shown before its commit, Task 22); the engine's
+  new tests in a new `src/engine/AudioEngine.tune.test.ts`.
+- **`tuneLeadAt` stays, as a view of the cast.** It is read in 132 places of `AudioEngine.test.ts`. Rewriting them
+  would edit the file Crawford asked to leave for his re-org, and those cases are the proof that Task 10 changes
+  nothing. So `tuneLeadAt(measure)` becomes the cast's first part as a `TuneLead` (`sings` 0 or 1 as `bar`, `own` as
+  null), which for an alternating span is exactly today's. Whether to retire it later is his call; it is listed under
+  Open Questions, not removed.
+- **A draw not yet built plays as alternating.** From Task 10 the engine reads each span's drawn presentation through
+  one switch; until duet, wandering and sparse each have their task, their spans are cast as alternating. So every
+  commit leaves a working world, and each presentation is heard from its own commit.
+- **The live world changes at Task 11** (quick first), after Gate A. Tasks 1 to 10 change no note and no bus target.
+- **Task 11 moves feature A's rule tests.** Task 34a pinned "the first of the order that can sing leads, however slow"
+  in `AudioEngine.test.ts`. Quick first changes that when a quick robot is out, so those cases move in Task 11's
+  commit, as a moved rule's tests do (A's Task 18). The spec's rule is the reason; no other case in that file moves.
+- **The new test file brings its own harness.** `AudioEngine.tune.test.ts` mocks what the cast and the dip need
+  (Tone's bus gains and `now`, the locale store's roster, `mayRobotTrigger`'s inputs), not a copy of the big file's
+  300 lines of mocks. Task 10 builds it.
+- **`canSing` takes the part's length** in Task 13, the first task with a part shorter than two bars. Tasks 11 and 12
+  use today's two.
+- **The cast's memos follow A's** (`keepNewest`, one world key at one dial value): the span's presentation after the
+  fallback (B4), and each part's robot per cycle. `killAll` drops them.
+- **The runs model the cast in the script** from the pure reads (`tuneOrder`, `tiesAway`, `tunePartsAt`) and the
+  shift sim's robots out, as A's Task 17 did; the Light rows put those robots through `reconcileSounding` in arrival
+  order, four places (B15).
+
+## Dependency Graph
+
+```
+Task 1 (tiesAway)   Task 2 (the draw) ── Task 3 (barOfSpan, afterSilence) ── Task 4 (parts: alternating, duet)
+      │                                                                              │
+      │                                                                  Task 5 (parts: wandering, sparse)
+      └─────────────────────────────┬────────────────────────────────────────────────┘
+                     Tasks 6, 7 (runs) ── Gate A ── Task 8 (picks pinned)
+                                    │
+             Task 9 (registry parts) ── Task 10 (tuneCastAt, alternating; the dip's set)
+                                    │
+             Task 11 (quick first) ── Task 12 (duet) ── Task 13 (wandering) ── Task 14 (sparse) ── Task 15 (cost)
+                                    │
+             Task 16 (switch parser) ── Task 17 (engine reads it) ── Task 18 (listening list = Gate B) ── Task 19
+                                    │
+             Tasks 20, 21, 22 (docs)
+```
+
+## Task List
+
+Every task names its **Proof**: **RED test** for behaviour, **Run** for a measurement written into Results, **Read**
+for docs. Only a RED-test task lists a `*.test.ts`.
+
+### Phase 1: The pure reads (nothing calls them)
+
+- [ ] **Task 1: `worldTune.ts` — `tiesAway(tune, floor)`**
+
+  **Description:** Spec §1.5, B5. A robot is slow in a world when its floor is longer than the tune's shortest note,
+  over both bars. A pure read beside `sungNotes`. No caller yet.
+
+  **Proof:** RED test — `src/engine/worldTune.test.ts`: the four cases below; `src/engine/worldTune.worlds.test.ts`:
+  agreement with `singersTune` over the 121 sim worlds.
+
+  **Acceptance criteria:**
+  - [ ] `tiesAway` is false at floor 1, false at a floor equal to the shortest note, true one past it, on tunes written
+        for the test (a tune whose shortest note is in bar 1 included).
+  - [ ] Over the 121 sim worlds and floors 1 to 7, `tiesAway(tune, f)` is true exactly when `singersTune` at floor `f`
+        sounds fewer notes than at floor 1.
+  - [ ] Mutant `>=` for `>` is killed.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/worldTune.test.ts src/engine/worldTune.worlds.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** None.
+
+  **Files:** `src/engine/worldTune.ts`, `src/engine/worldTune.test.ts`, `src/engine/worldTune.worlds.test.ts`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 2: `tunePresentation.ts` — the presentation draw**
+
+  **Description:** Spec §1.3, B3. `TunePresentation`, `TUNE_PRESENTATIONS`, and `TUNE_PRESENTATION_WEIGHTS` (4, 3, 2,
+  1) in `src/constants/index.ts`. A span's presentation is the first draw of
+  `` alea(`${worldKey}:tune:presentation:${index}`) `` against the weights' running sums, kept per world as the span
+  rolls are; span 0 is alternating. `TunePlace` gains `presentation`. The engine does not read it yet.
+
+  **Proof:** RED test — `src/engine/tunePresentation.test.ts`.
+
+  **Acceptance criteria:**
+  - [ ] Span 0's `presentation` is alternating at every key; a later span's is its draw, the same whichever measure is
+        asked first and at every dial (0 excluded, where there is no place).
+  - [ ] Over 4,000 keys the four shares sit within two points of 40, 30, 20 and 10 %.
+  - [ ] Mutant: the running sums off by one weight (killed by a draw written to land on each boundary).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tunePresentation.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** None.
+
+  **Files:** `src/constants/index.ts`, `src/engine/tunePresentation.ts`, `src/engine/tunePresentation.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 3: `tunePresentation.ts` — `barOfSpan` and `afterSilence`**
+
+  **Description:** Spec §4's `TunePlace`. `barOfSpan` is the measure less the span's start; `afterSilence` is true
+  when the span before did not carry (span 0 included) and the listening switch is off. `clear` stays as today, for
+  alternating.
+
+  **Proof:** RED test — `src/engine/tunePresentation.test.ts`.
+
+  **Acceptance criteria:**
+  - [ ] `barOfSpan` is 0 on a span's first measure and counts up to its last.
+  - [ ] `afterSilence` is true on span 0 and on a carrying span after one that did not carry; false after a carrying
+        span and everywhere under `always`.
+  - [ ] Feature A's `tunePresentation.test.ts` cases pass unchanged.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tunePresentation.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 2.
+
+  **Files:** `src/engine/tunePresentation.ts`, `src/engine/tunePresentation.test.ts`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 4: `tunePresentation.ts` — `tunePartsAt` for alternating and duet**
+
+  **Description:** Spec §1.4's first two rows. `TuneSings` and `TuneParts`; `tunePartsAt(worldKey, place,
+  presentation)` gives what each part sings on the measure and the first measure of its cycle. Alternating: the first
+  part 0, 1, `own`, `own` on today's four-bar cycle, `own` where a statement would not finish; no second part. Duet:
+  two-bar cycles from the span's start, the first part 0 on every bar, the second `rest` then 1, a cycle cut short by
+  the span's end having its first bar only. Pure.
+
+  **Proof:** RED test — `src/engine/tunePresentation.test.ts`, a table a presentation.
+
+  **Acceptance criteria:**
+  - [ ] Alternating's first part agrees with `place.bar` on every measure of the 8 test worlds' first 400 measures
+        (0 or 1 where `bar` is, `own` where it is null), with `cycleStart` equal to `place.cycleStart`.
+  - [ ] Duet: 0 on every bar; the second part `rest` on even `barOfSpan` and 1 on odd; on a span of odd length the
+        last bar has the second part `rest`; `cycleStart` is the cycle's first measure.
+  - [ ] Mutant: duet's `rest` and 1 swapped.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tunePresentation.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 3.
+
+  **Files:** `src/engine/tunePresentation.ts`, `src/engine/tunePresentation.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 5: `tunePresentation.ts` — `tunePartsAt` for wandering and sparse**
+
+  **Description:** Spec §1.4's last two rows. `TUNE_WANDER_PRIMARY_ODDS` (2/3) in `src/constants/index.ts`.
+  Wandering: bar 0 sings 0; a later bar sings 0 when the first draw of
+  `` alea(`${worldKey}:tune:wander:${index}:${barOfSpan}`) `` is under the odds, else 1; a one-bar cycle. Sparse: 0 on
+  the span's first bar, 1 on its last (`end − 1`), no part (null) between, 0 only on a one-bar span.
+
+  **Proof:** RED test — `src/engine/tunePresentation.test.ts`.
+
+  **Acceptance criteria:**
+  - [ ] Wandering: bar 0 is 0 at every key; over 4,000 later bars the primary's share is within two points of 66.7 %;
+        the same bar the same melody on a second read.
+  - [ ] Sparse: 0, nulls, 1 on a span of five bars; 0 then 1 on a span of two; 0 alone on a span of one (a span
+        written for the test).
+  - [ ] Mutant: sparse's last bar read as `end` (no bar sings 1).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tunePresentation.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 4.
+
+  **Files:** `src/constants/index.ts`, `src/engine/tunePresentation.ts`, `src/engine/tunePresentation.test.ts`
+
+  **Estimated scope:** S
+
+### Checkpoint A: the pure reads
+- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
+- [ ] Nothing outside the tests calls `tiesAway`, the draw or `tunePartsAt`; the live world is unchanged.
+- [ ] Mutants of Tasks 1 to 5 listed in Results, each killed or argued equivalent.
+- [ ] Reviewed with Crawford before proceeding.
+
+---
+
+### Phase 2: The numbers (nothing is heard yet)
+
+- [ ] **Task 6: Run — slow robots, duet's clash, the secondary alone**
+
+  **Description:** Spec §5.3's first, third and fourth rows. Over the 121 sim worlds, their robots as
+  `melodyDevelopment.worlds.test.ts` builds them, floors at the top of the bpm band: how many of each world's twelve
+  are slow (`tiesAway`), and the share across worlds beside A's floor counts; on each of the twelve chords, the share
+  of the secondary's sounding sixteenths on which the primary (floor 1, middle octave of `[3, 5]`) sounds a pitch class
+  one or two semitones away; how many worlds' secondaries open on silence because a bar-0 note crosses the bar line,
+  and for how many sixteenths.
+
+  **Proof:** Run — a throwaway `vite-node` script in the scratchpad, `npx vite-node --root <repo> <script>`.
+
+  **Acceptance criteria:**
+  - [ ] The three tables are in Results with the date and what the script did.
+  - [ ] The worlds with the most and the least duet clash are named, for Gate B.
+
+  **Verification:**
+  - [ ] The run's output pasted into Results as written.
+
+  **Dependencies:** Task 1.
+
+  **Files:** `docs/tasks/WORLD_MELODY_B.md`
+
+  **Estimated scope:** S
+
+- [ ] **Task 7: Run — casting at a span's start, Full and Light**
+
+  **Description:** Spec §5.3's second row. The shift sim at 60 BPM (`buildShiftSimRoster` over `SIM_SEED_COORDS`,
+  stepped as `runShiftCoverSim` steps them), the dial at 100. At each later span's first measure, with the robots out
+  (Full) and those put through `reconcileSounding` in arrival order with four places (Light, B15): the drawn
+  presentation, whether it can be cast by spec §1.5's rules (duet: a first part and a robot of another group;
+  wandering: two robots; the rest: one), and what it falls back to; the mix heard; how often no quick robot is out at
+  a first hearing.
+
+  **Proof:** Run — a throwaway `vite-node` script, as Task 6's.
+
+  **Acceptance criteria:**
+  - [ ] Both tables (Full, Light) are in Results with the date and what the script did.
+  - [ ] The mix heard sits beside the drawn 40/30/20/10, so he can move the weights from it.
+
+  **Verification:**
+  - [ ] The run's output pasted into Results as written.
+
+  **Dependencies:** Tasks 1, 5.
+
+  **Files:** `docs/tasks/WORLD_MELODY_B.md`
+
+  **Estimated scope:** S
+
+### Checkpoint = Gate A: the numbers (stop)
+- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (Checkpoint A's run stands if nothing under `src/` moved).
+- [ ] Results holds Task 6's and Task 7's tables.
+- [ ] **Crawford reads them and keeps or moves** the weights, `TUNE_WANDER_PRIMARY_ODDS` and §7.1's rules (B1 to
+      B16). Nothing is wired or heard yet.
+
+- [ ] **Task 8: The picks, pinned**
+
+  **Description:** Whatever Gate A moved is changed in `src/constants/index.ts` and the spec, the runs it touches are
+  run again into Results, and any test naming a moved value moves in the same commit. A moved rule is a task of its
+  own, inserted here with its RED test. With nothing moved, this task is a line in Results saying so.
+
+  **Proof:** RED test where a rule moves; otherwise Run.
+
+  **Acceptance criteria:**
+  - [ ] The constants are Gate A's, each moved one with his date in its comment.
+  - [ ] Results, spec §4 and spec §7 carry the same numbers and rules.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/worldTune.test.ts src/engine/tunePresentation.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Gate A.
+
+  **Files:** `src/constants/index.ts`, the test files whose values move, `docs/specs/WORLD_MELODY_B.md`, this file
+
+  **Estimated scope:** XS to S
+
+---
+
+### Phase 3: The cast, with nothing heard differently
+
+- [ ] **Task 9: `melodyRegistry.ts` — the measure's parts**
+
+  **Description:** Spec §1.6. `TunePart { robotId, sings }`; `MeasureTune` becomes `{ parts, palette }`. In
+  `entriesOnStep` a robot on 0 or 1 gets `tuneOnStep`'s entries for that bar (its own floor and register), a robot on
+  `rest` gets nothing, a robot on `own` or with no part gets today's. `stepNotes` hands the lead in as one part
+  (`sings` = its `bar`, or `own`), so nothing heard changes.
+
+  **Proof:** RED test — `src/engine/audioEngine/melodyRegistry.test.ts`.
+
+  **Acceptance criteria:**
+  - [ ] Two parts on 0 and 1 on the same step each get their bar's entries, each at its own floor and register.
+  - [ ] A part on `rest` gets no entry on any step; a part on `own` gets exactly what no part gets.
+  - [ ] Every feature-A case in `melodyRegistry.test.ts` and `AudioEngine.test.ts` passes, the registry's two
+        `MeasureTune` sites moved to `parts`.
+  - [ ] Mutant: `rest` read as `own`.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/audioEngine/melodyRegistry.test.ts src/engine/AudioEngine.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 4 (`TuneSings`).
+
+  **Files:** `src/engine/audioEngine/melodyRegistry.ts`, `src/engine/audioEngine/melodyRegistry.test.ts`,
+  `src/engine/AudioEngine.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 10: `AudioEngine.ts` — `tuneCastAt`, alternating only, and the dip's set**
+
+  **Description:** Spec §1.5, §1.7, §4. `tuneCastAt(measure): MeasureCast | null` builds the measure's cast from
+  `tunePartsAt` with the presentation read through one switch, every presentation cast as alternating for now; the
+  lead is chosen as today. `clear` is spec B11's rule (the span's first `TUNE_BARS` bars on which a robot sings 0 or
+  1, after silence), which equals A's on alternating. `tuneDip` keeps an `exempt` set of the cast's robots, and
+  `busGainTarget` reads it. `stepNotes` hands the cast's parts to the registry. `tuneLeadAt` becomes the cast's first
+  part as a `TuneLead`. Creates `src/engine/AudioEngine.tune.test.ts` with its own harness (Architecture Decisions).
+
+  **Proof:** RED test — `src/engine/AudioEngine.tune.test.ts`: `tuneCastAt` exists and gives alternating's cast; the
+  dip reads the set.
+
+  **Acceptance criteria:**
+  - [ ] On the 8 test worlds' first 400 measures, `tuneCastAt`'s one part, `clear` and the dip's targets equal
+        feature A's lead, `clear` and targets, measure by measure.
+  - [ ] Every exempt robot in the set is at its own level and every other at the dip, on a cast of two written for
+        the test through the dip's own path.
+  - [ ] All 132 `tuneLeadAt` cases in `AudioEngine.test.ts` pass unchanged; with the dial at 0, no cast, no dip.
+  - [ ] Mutant: the exempt set holding the first part only.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/AudioEngine.tune.test.ts src/engine/AudioEngine.test.ts src/engine/audioEngine/melodyRegistry.test.ts`
+        passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 9.
+
+  **Files:** `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.tune.test.ts`
+
+  **Estimated scope:** M (one source file, a new test file with its harness)
+
+### Checkpoint B: the cast
+- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+- [ ] Nothing heard has changed: Task 10's parity criterion, and feature A's engine cases unchanged.
+- [ ] Reviewed with Crawford before proceeding (the next commit changes the live world).
+
+---
+
+### Phase 4: The presentations heard (the live world changes at Task 11)
+
+- [ ] **Task 11: `AudioEngine.ts` — quick first**
+
+  **Description:** Spec §1.5, B6. The quick-first order is `tuneOrder` with every robot that `tiesAway` at its
+  `robotJourney` floor moved after every one that does not, each keeping its place. Alternating's lead is the first of
+  it that can sing, every cycle. Feature A's Task 34a cases that pinned "however slow" move in this commit to the new
+  rule; with no quick robot out, a slow one still leads.
+
+  **Proof:** RED test — `src/engine/AudioEngine.tune.test.ts`.
+
+  **Acceptance criteria:**
+  - [ ] A quick robot later in the order leads over a slow one earlier, on every cycle of the span.
+  - [ ] With no quick robot able to sing, the first slow robot in the order leads.
+  - [ ] A world whose tune has no sixteenths lets a floor-2 robot lead first.
+  - [ ] The moved Task 34a cases in `AudioEngine.test.ts` are listed in the commit message, each with what it now pins.
+  - [ ] Mutant: the quick-first order not applied.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/AudioEngine.tune.test.ts src/engine/AudioEngine.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Tasks 1, 10, Gate A.
+
+  **Files:** `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.tune.test.ts`, `src/engine/AudioEngine.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 12: `AudioEngine.ts` — duet, and the fallback**
+
+  **Description:** Spec §1.4, §1.5, B4, B7, B8. A span drawn duet is cast as duet: at each two-bar cycle's first
+  measure the first part is the first of the quick-first order that can sing, the second the first of the order that
+  can sing and is of another group (a different `companyId`; a freelancer its own group); each kept for the cycle while
+  it `stillLeads`, replaced from that measure when not; with no second part, the first sings alone. The fallback: at
+  the span's first measure read, a duet that cannot be cast is alternating for the whole span, kept per span with the
+  memos. Wandering and sparse still play as alternating.
+
+  **Proof:** RED test — `src/engine/AudioEngine.tune.test.ts`.
+
+  **Acceptance criteria:**
+  - [ ] On a duet span both robots are exempt from the dip throughout, neither plays its own melody, the second part
+        sounds on odd `barOfSpan` only, and they are never of one company (two freelancers allowed).
+  - [ ] A duet span with one group out at its first measure is alternating to its end, even when a second group comes
+        out mid-span; the presentation is decided at the first measure read.
+  - [ ] A second part that can no longer trigger is replaced from that measure; with none to replace it, the first
+        part sings alone.
+  - [ ] Mutant: the fallback re-read on every measure.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/AudioEngine.tune.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 11.
+
+  **Files:** `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.tune.test.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 13: `AudioEngine.ts` — wandering, and `canSing` by the part's length**
+
+  **Description:** Spec §1.5, B9, B13. A span drawn wandering is cast as a rotation: on a bar, the robots that can
+  sing for one bar, in the order, with bar 0's singer (the first of the quick-first order that can sing) moved to the
+  front; bar *k* is sung by the list's `k mod length`. Its fallback: fewer than two able at the first measure read.
+  `canSing` takes the part's length: 2 bars for alternating and duet, 1 for wandering.
+
+  **Proof:** RED test — `src/engine/AudioEngine.tune.test.ts`.
+
+  **Acceptance criteria:**
+  - [ ] Bar 0 is sung by a quick robot; with the same robots out, no robot sings twice before every able robot has
+        sung once, and a second read of the same bars gives the same singers.
+  - [ ] Each bar exempts its singer alone; the bar's melody is `tunePartsAt`'s.
+  - [ ] A wandering span with one robot out at its first measure is alternating to its end.
+  - [ ] A robot leaving on the bar after a one-bar part may sing that part; alternating's two-bar exit test is as
+        before.
+  - [ ] Mutant: the rotation over the whole roster in place of the able list.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/AudioEngine.tune.test.ts src/engine/AudioEngine.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 12.
+
+  **Files:** `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.tune.test.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 14: `AudioEngine.ts` — sparse**
+
+  **Description:** Spec §1.4, §1.5, §1.7, B10, B11. A span drawn sparse is cast on its two edges: the first bar's
+  singer the first of the quick-first order that can sing; the last bar's the first of it that can sing and is not
+  the first bar's singer as kept, else that singer again. The bars between have no part, so no dip. In the clear on
+  its first bar only (both on a span of two).
+
+  **Proof:** RED test — `src/engine/AudioEngine.tune.test.ts`.
+
+  **Acceptance criteria:**
+  - [ ] The two edges are sung by two different quick robots when two are out; by the same robot when it is the only
+        one.
+  - [ ] The middle bars have every robot at its own level and its own melody; the dip ramps down for the first bar,
+        up after it, down for the last.
+  - [ ] After a silent span, the clear level holds on the first bar alone.
+  - [ ] Mutant: clear on the first two bars of the span.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/AudioEngine.tune.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 13.
+
+  **Files:** `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.tune.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 15: Run — the cost of a step**
+
+  **Description:** Spec §5.3's last row, as A's Task 24: `entriesForStep`'s time a step with twelve robots on a
+  duet's second bar and on a wandering bar, six rounds, beside A's 0.61 µs at a dial of 100.
+
+  **Proof:** Run.
+
+  **Acceptance criteria:**
+  - [ ] The table is in Results; the median is no more than 2 µs a step over A's (spec §5.5), or the miss is flagged.
+
+  **Verification:**
+  - [ ] The run's output pasted into Results as written.
+
+  **Dependencies:** Task 14.
+
+  **Files:** `docs/tasks/WORLD_MELODY_B.md`
+
+  **Estimated scope:** XS
+
+### Checkpoint C: the presentations
+- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+- [ ] Every later carrying span is heard as its draw or, when it could not be cast, as alternating; span 0 is
+      alternating.
+- [ ] Reviewed with Crawford before proceeding.
+
+---
+
+### Phase 5: The listening switch, and his ear
+
+- [ ] **Task 16: `debugParams.ts` — `?tune=<presentation>`**
+
+  **Description:** Spec §1.8, B14. `readTuneSwitch` reads `?tune=` as off, `always`, or one of the four names; an
+  unknown name reads as off; nothing outside dev. A getter beside `isTuneAlways` hands the name on. No caller yet.
+
+  **Proof:** RED test — `src/utils/debugParams.test.ts`.
+
+  **Acceptance criteria:**
+  - [ ] Each of the four names reads as always with that presentation; `always` as today; `?tune=solo` as off; every
+        value off when `dev` is false.
+
+  **Verification:**
+  - [ ] `npx vitest run src/utils/debugParams.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Task 2 (`TUNE_PRESENTATIONS`).
+
+  **Files:** `src/utils/debugParams.ts`, `src/utils/debugParams.test.ts`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 17: The engine reads the named presentation**
+
+  **Description:** `tunePlaceAt`'s `always` takes a presentation too: every span carries the tune and draws that
+  presentation, span 0 included. The engine hands the switch in; the cast and its fallback are as built.
+
+  **Proof:** RED test — `src/engine/tunePresentation.test.ts` (every span's `presentation` the named one) and
+  `src/engine/AudioEngine.tune.test.ts` (a duet cast on span 0 under the switch).
+
+  **Acceptance criteria:**
+  - [ ] Under a named presentation every span, span 0 included, carries and reads that presentation; nothing is in
+        the clear.
+  - [ ] Under `always` alone, spans draw as without the switch.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tunePresentation.test.ts src/engine/AudioEngine.tune.test.ts` passes.
+  - [ ] `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Tasks 14, 16.
+
+  **Files:** `src/engine/tunePresentation.ts`, `src/engine/tunePresentation.test.ts`, `src/engine/AudioEngine.ts`,
+  `src/engine/AudioEngine.tune.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 18: The listening list = Gate B (stop)**
+
+  **Description:** Spec §5.4's Gate B. Into Results: the links for the three feature-A worlds
+  (`?seed=Kryndara&x=0&y=-40`, `?seed=Pelagos&x=0&y=80`, `?seed=Halcyon+Drift&x=0&y=0`), each with
+  `&tune=alternating`, `&tune=duet`, `&tune=wandering`, `&tune=sparse`; Task 6's most and least clashing worlds for
+  duet; the phone route (`npx vite --host`); a hard reload first; and the questions: is the tune still one he would
+  know again in each; duet's overlap and its clashes; wandering's hand-offs and the ramp on each new singer; sparse's
+  edges; whether a slow robot is heard giving a first hearing; the mix without the switch.
+
+  **Proof:** Run (the list); the gate is his ear.
+
+  **Acceptance criteria:**
+  - [ ] The list and the questions are in Results.
+  - [ ] **Crawford listens, desktop and phone, and answers;** his answers are recorded in Results.
+
+  **Verification:**
+  - [ ] Each link opened once headless or by hand and the presentation confirmed (the cast read at a span's first
+        measure), noted in Results.
+
+  **Dependencies:** Task 17.
+
+  **Files:** `docs/tasks/WORLD_MELODY_B.md`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 19: What Gate B moved**
+
+  **Description:** As Task 8, after the ear: each moved constant or rule changed with its test, in a task of its own
+  where a rule moves. With nothing moved, a line in Results.
+
+  **Proof:** RED test where a rule moves; otherwise Read.
+
+  **Acceptance criteria:**
+  - [ ] Results, the spec and the code agree on every value he moved.
+
+  **Verification:**
+  - [ ] Focused tests of the files moved pass; `npm run build:types`, `npm run lint` clean.
+
+  **Dependencies:** Gate B.
+
+  **Files:** as moved; `docs/specs/WORLD_MELODY_B.md`, this file
+
+  **Estimated scope:** XS to S
+
+### Checkpoint D: his ear
+- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+- [ ] Gate B answered and recorded; what moved is built.
+
+---
+
+### Phase 6: Docs
+
+- [ ] **Task 20: `docs/MELODY_SYSTEM.md` — the presentations and the cast**
+
+  **Description:** The world tune section gains the primary and secondary, the four presentations bar by bar, the
+  draw, the cast (quick first, the two rankings, the fallback, the rotation) and the registry's parts. Every name
+  spot-checked against the shipped source.
+
+  **Proof:** Read — human review. No test file.
+
+  **Acceptance criteria:**
+  - [ ] Every function, constant and stream named matches the shipped code.
+
+  **Verification:**
+  - [ ] Manual review against the source; `npm run lint` clean.
+
+  **Dependencies:** Checkpoint D.
+
+  **Files:** `docs/MELODY_SYSTEM.md`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 21: `docs/AUDIO_SYSTEM.md`, `docs/PROCEDURAL_GENERATION.md`**
+
+  **Description:** `busGainTarget`'s tune factor as an exempt set; the `:tune:presentation:` and `:tune:wander:`
+  streams.
+
+  **Proof:** Read — human review.
+
+  **Acceptance criteria:**
+  - [ ] Both docs match the shipped code.
+
+  **Verification:**
+  - [ ] Manual review against the source; `npm run lint` clean.
+
+  **Dependencies:** Checkpoint D.
+
+  **Files:** `docs/AUDIO_SYSTEM.md`, `docs/PROCEDURAL_GENERATION.md`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 22: CLAUDE.md's line, roadmap 95, the idea doc, the spec's "As built"**
+
+  **Description:** CLAUDE.md's MELODY_SYSTEM.md reference line names the four presentations: **the wording is shown
+  to Crawford before this commit** (spec Q6). Roadmap 95 and the idea doc's feature B status point at the build; the
+  spec gains §8, "As built": the constants as shipped, what each gate moved, §5.5 criterion by criterion, and where
+  the build left the spec.
+
+  **Proof:** Read — human review.
+
+  **Acceptance criteria:**
+  - [ ] The CLAUDE.md wording is his, committed at his word.
+  - [ ] "As built" lists every departure recorded in Results.
+
+  **Verification:**
+  - [ ] Manual review; `npm run lint` clean.
+
+  **Dependencies:** Tasks 20, 21.
+
+  **Files:** `CLAUDE.md`, `docs/todo/roadmap.md`, `docs/ideas/world-melody.md`, `docs/specs/WORLD_MELODY_B.md`
+
+  **Estimated scope:** XS
+
+### Checkpoint: Complete
+- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [ ] Every automated acceptance criterion met; spec §5.5 ticked in "As built".
+- [ ] Docs match the shipped code.
+- [ ] Any check not done this session (the phone listen above all) flagged here, never skipped silently.
+- [ ] Ready for Crawford's PR.
+
+## Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Duet's two drawn-as-one bars clash on some chords | Medium | Task 6 counts it per world and chord; Gate B listens in the worst and best worlds. The rule is his to move. |
+| Falling back too often hides duet and wandering (few groups out early in a world, four voices at Light) | Medium | Task 7's Full and Light mix beside the drawn one, before any engine work; the weights move at Gate A. |
+| Wandering's new singer starts each bar under a half-second ramp, so its first note is quiet | Medium | Named in the spec (B12) and in Gate B's questions; a ramp change is a rule he moves at Task 19. |
+| Duet's two singers are half of a phone's four voices, so the texture thins | Medium | Task 7's Light rows; the phone listen at Gate B, flagged at Complete if not done. |
+| Task 10's refactor changes a sound by accident | High | Its parity criterion over 400 measures of 8 worlds, and all 132 `tuneLeadAt` cases unchanged. |
+| The new test file's harness drifts from the big file's mocks | Low | It mocks only what the cast and the dip touch; the big file's cases keep running the real paths. |
+| A dial drag resets the kept casts mid-span (feature A's review finding 5) | Low | Carried as is; the memos follow A's. Listed in Open Questions. |
+| A slow lead's switch in Task 11 moves feature A's Task 34a cases | Low | Named in Architecture Decisions; the moved cases are listed in the commit. |
+
+## Open Questions
+
+1. Spec Q1 to Q7. **Resolved** (Crawford, 2026-11-29, "this all sounds fine"): every default, as Architecture
+   Decisions states.
+2. Retire `tuneLeadAt` once the cast has its own tests? **Open**, his call (proposed, not made; it is kept as the
+   parity proof).
+3. A dial drag resets the kept casts and leads, so a singer can change mid-statement (feature A's review finding 5).
+   **Open**, carried; not this slice.
+
+## Results
+
+Nothing yet.
