@@ -1315,7 +1315,7 @@ Humanize's seed-once path (Architecture Decisions).
 
   **Estimated scope:** S (docs only)
 
-- [ ] **Task 36: `docs/AUDIO_SYSTEM.md`, `docs/SESSION_STORAGE.md`, `docs/PROCEDURAL_GENERATION.md`**
+- [x] **Task 36: `docs/AUDIO_SYSTEM.md`, `docs/SESSION_STORAGE.md`, `docs/PROCEDURAL_GENERATION.md`**
 
   **Description:** AUDIO_SYSTEM.md: the note resolution pipeline's read of the lead, `busGainTarget`'s fourth factor
   and the write on a measure's first step, and the third world key in the band table. SESSION_STORAGE.md: the dial in
