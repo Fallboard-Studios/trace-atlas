@@ -17,7 +17,8 @@ task was built and committed; its acceptance criteria are checked in its commit 
 - **Gate B is his ear, and it has not happened.** The listening list is in Results, "Task 34". Phase 8 (Tasks 35 to
   37, the docs) depends on Gate B by its own dependency lines and has not been started. Task 37's CLAUDE.md wording
   is his to see again before any commit.
-- **The review boxes of Checkpoints B, C, D and E are his** and are unticked.
+- **The review boxes of Checkpoints B, C, D and E are ticked**, marked passed at his word on 2026-11-28 ("Mark them
+  as passed"; Results, "Gate A and Gate B: his answers").
 - **The branch** is cut from `docs/world-melody-idea` at 1cb4dfb7, not from `main`: the docs branch is not merged
   yet, and `main` (c32a5212) has not moved under it, so the tree is `main` with the idea, the intent, the spec and
   this plan on it (spec §6).
