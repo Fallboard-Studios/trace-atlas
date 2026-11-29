@@ -521,7 +521,7 @@ export function generateHumanize(attenuationStyleId: string, attenuationStyleNam
 
 /**
  * Seeded starting value for audioStore's tuneAmount, the world tune's dial (docs/specs/WORLD_MELODY.md §1.15): whole
- * percent in the loaded world's `tuneAmount` band (Classic's [30, 70]). An even draw (getUniformSeededVal) on the
+ * percent in the loaded world's `tuneAmount` band (Classic's [70, 100]). An even draw (getUniformSeededVal) on the
  * world's name, at a dataId of its own, so drawing it moves no other seeded value; snapped onto TUNE_AMOUNT_SCHEMA's
  * grid, so a fresh world starts on a value the slider can produce. A pure function of the name: it is drawn again with
  * each world's name, as the tempo is (audioStore's regenerateTuneAmountFromSeed), and never carried from world to

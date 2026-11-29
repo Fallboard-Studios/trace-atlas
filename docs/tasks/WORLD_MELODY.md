@@ -2543,8 +2543,8 @@ Docs only, so no RED test (CLAUDE.md); each task's proof is a read against the s
   (D C G F A B Bb Ab) and the ladder by running `commonNotes()` and `commonLadder()`; figures from this Results
   (Task 18's presence run, Task 24's cost, the first listen's sweep).
 - **Not done:** no `plan.md` line (he has not placed roadmap 95 there).
-- **Found, not changed:** `generateTuneAmount`'s doc comment in `src/utils/globalAudioSeed.ts` still says Classic's
-  band is [30, 70]; it has been 70 to 100 since Task 18. A one-line comment fix, his to ask for.
+- **Found, then fixed at his word:** `generateTuneAmount`'s doc comment in `src/utils/globalAudioSeed.ts` said
+  Classic's band was [30, 70]; it has been 70 to 100 since Task 18. Fixed after Task 37 ("fix the stale comment").
 - **Checks, on the Task 37 tree.** `npm run build:types` clean. `npm run lint` 0 errors (the four standing warnings
   and the Babel note). `npm run build` built, with the two warnings `main` has. `npm test`: 370 files, 15,235 passed,
   0 failed, 2 skipped, 256.7 s (four fewer than Task 34a's 15,239: `quickestSinger`'s four cases went at his word).

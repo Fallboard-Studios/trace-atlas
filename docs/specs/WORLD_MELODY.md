@@ -997,6 +997,6 @@ Each is in its task's commit and the plan's Results, checkpoint by checkpoint.
   another name pushes the new name's draw, then the save's value.
 - **The listening switch:** `readTuneSwitch(search, dev)` is the pure boot read; a `?lead` place is digits only;
   under `?tune=always` the order turns once more than without it, because span 0 counts as carrying.
-- **Found, not changed:** `generateTuneAmount`'s doc comment (`src/utils/globalAudioSeed.ts`) still names Classic's
-  band as [30, 70]; it is 70 to 100. And `AudioEngine.test.ts` is past 500 kB, so lint prints a Babel note on every
+- **Found at the docs pass:** `generateTuneAmount`'s doc comment (`src/utils/globalAudioSeed.ts`) still named
+  Classic's band as [30, 70]; fixed to [70, 100] at his word after Task 37. **Found, not changed:** `AudioEngine.test.ts` is past 500 kB, so lint prints a Babel note on every
   run (his: "Leave it, gonna do a re-org later").
