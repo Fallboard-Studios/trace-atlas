@@ -302,7 +302,7 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 
 ### Phase 3: The cast, with nothing heard differently
 
-- [ ] **Task 9: `melodyRegistry.ts` — the measure's parts**
+- [x] **Task 9: `melodyRegistry.ts` — the measure's parts**
 
   **Description:** Spec §1.6. `TunePart { robotId, sings }`; `MeasureTune` becomes `{ parts, palette }`. In
   `entriesOnStep` a robot on 0 or 1 gets `tuneOnStep`'s entries for that bar (its own floor and register), a robot on
@@ -312,15 +312,15 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   **Proof:** RED test — `src/engine/audioEngine/melodyRegistry.test.ts`.
 
   **Acceptance criteria:**
-  - [ ] Two parts on 0 and 1 on the same step each get their bar's entries, each at its own floor and register.
-  - [ ] A part on `rest` gets no entry on any step; a part on `own` gets exactly what no part gets.
-  - [ ] Every feature-A case in `melodyRegistry.test.ts` and `AudioEngine.test.ts` passes, the registry's two
+  - [x] Two parts on 0 and 1 on the same step each get their bar's entries, each at its own floor and register.
+  - [x] A part on `rest` gets no entry on any step; a part on `own` gets exactly what no part gets.
+  - [x] Every feature-A case in `melodyRegistry.test.ts` and `AudioEngine.test.ts` passes, the registry's two
         `MeasureTune` sites moved to `parts`.
-  - [ ] Mutant: `rest` read as `own`.
+  - [x] Mutant: `rest` read as `own`.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/audioEngine/melodyRegistry.test.ts src/engine/AudioEngine.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/audioEngine/melodyRegistry.test.ts src/engine/AudioEngine.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 4 (`TuneSings`).
 

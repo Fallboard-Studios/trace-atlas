@@ -1036,7 +1036,13 @@ export function stepNotes(at: MusicPosition, time: number, readWorld: () => Acti
   let palette: string[] | undefined;
   const paletteOnce = () => (palette ??= paletteForMeasure(at.measure));
   const lead = leadIn(() => world, at.measure);
-  const events = entriesForStep(robotOf, worldKey, bpmTop, at, lead && lead.bar !== null ? { lead, palette: paletteOnce() } : undefined);
+  const events = entriesForStep(
+    robotOf,
+    worldKey,
+    bpmTop,
+    at,
+    lead && lead.bar !== null ? { parts: [{ robotId: lead.robotId, sings: lead.bar as 0 | 1 }], palette: paletteOnce() } : undefined,
+  );
   if (events.length === 0) return [];
   const notes = paletteOnce();
   const position = at.sixteenth;
