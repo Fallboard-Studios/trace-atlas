@@ -212,9 +212,9 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   **Estimated scope:** S
 
 ### Checkpoint A: the pure reads
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
-- [ ] Nothing outside the tests calls `tiesAway`, the draw or `tunePartsAt`; the live world is unchanged.
-- [ ] Mutants of Tasks 1 to 5 listed in Results, each killed or argued equivalent.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean.
+- [x] Nothing outside the tests calls `tiesAway`, the draw or `tunePartsAt`; the live world is unchanged.
+- [x] Mutants of Tasks 1 to 5 listed in Results, each killed or argued equivalent.
 - [ ] Reviewed with Crawford before proceeding.
 
 ---
@@ -697,4 +697,32 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 
 ## Results
 
-Nothing yet.
+### Checkpoint A (2026-11-29)
+
+Built on `feature/world-melody-b`, cut from the docs tip 80df889e (not `main`: `docs/world-melody-next` is unpushed
+and unmerged, so this branch is "main with the docs on it"; if the docs PR is squash-merged, rebase it). Commits:
+117f9492 (Task 1), 7b5c8267 (Task 2), 614e8c23 (Task 3), e7305d8e (Task 4), 20211d46 (Task 5).
+
+- **Suite:** 370 files, 15,262 passed, 2 skipped, 0 failed, 232.0 s. `build:types` clean; `lint` 0 errors (the 4
+  standing warnings and the Babel 500 kB note on `AudioEngine.test.ts`).
+- **Nothing outside the tests calls** `tiesAway`, `spanPresentation`, `presentationOfDraw` or `tunePartsAt`;
+  `TunePlace` gained `presentation`, `barOfSpan` and `afterSilence`, which the engine does not read. The live world is
+  unchanged.
+- **Mutants, 21, all killed:** Task 1: `>=` for `>`, the one-note guard dropped, max for min. Task 2: a boundary to
+  the earlier presentation, the running sums off by one weight, span 0 drawn, the place reading the next span, the
+  stream misnamed. Task 3: `afterSilence` ignoring `always`, `afterSilence` on span 0 only, `barOfSpan` from the
+  cycle. Task 4: duet's `rest` and 1 swapped, duet's cycle taken from alternating's, alternating's `own` read as
+  `rest`, a duet cycle of 4. Task 5: sparse's last bar read as `end`, wandering's bar 0 rolled, the odds flipped, the
+  wander stream without the span index, sparse's edges tested in the other order, wandering's cycle from the span.
+
+**Where the build left the plan or the spec (mine, not ruled on):**
+
+- `tiesAway` is false for a tune of one note or none, whatever the floor. Spec B5's "floor > the tune's shortest
+  note" would call a singer slow on a one-note tune where `sungNotes` ties nothing away (rule 4 keeps the one note);
+  the plan's sweep criterion ("true exactly when `singersTune` sounds fewer notes") is the stronger reading, so the
+  guard is there. No sim world's tune has one note today.
+- The draw is split in two exports: `presentationOfDraw(draw)` (pure, so a test can land a draw on each boundary)
+  and `spanPresentation(worldKey, index)` (span 0's rule, the kept draw).
+- Under today's two-measure chords every live span is an even length, so duet's "cycle cut short by the span's end"
+  never fires live; the test writes a span of five bars by hand.
+- Wandering's roll constructs an `alea` on each read (not kept). Task 15 measures what it costs a step.
