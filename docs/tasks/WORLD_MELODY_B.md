@@ -221,7 +221,7 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 
 ### Phase 2: The numbers (nothing is heard yet)
 
-- [ ] **Task 6: Run — slow robots, duet's clash, the secondary alone**
+- [x] **Task 6: Run — slow robots, duet's clash, the secondary alone**
 
   **Description:** Spec §5.3's first, third and fourth rows. Over the 121 sim worlds, their robots as
   `melodyDevelopment.worlds.test.ts` builds them, floors at the top of the bpm band: how many of each world's twelve
@@ -233,11 +233,11 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   **Proof:** Run — a throwaway `vite-node` script in the scratchpad, `npx vite-node --root <repo> <script>`.
 
   **Acceptance criteria:**
-  - [ ] The three tables are in Results with the date and what the script did.
-  - [ ] The worlds with the most and the least duet clash are named, for Gate B.
+  - [x] The three tables are in Results with the date and what the script did.
+  - [x] The worlds with the most and the least duet clash are named, for Gate B.
 
   **Verification:**
-  - [ ] The run's output pasted into Results as written.
+  - [x] The run's output pasted into Results as written.
 
   **Dependencies:** Task 1.
 
@@ -245,7 +245,7 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 
   **Estimated scope:** S
 
-- [ ] **Task 7: Run — casting at a span's start, Full and Light**
+- [x] **Task 7: Run — casting at a span's start, Full and Light**
 
   **Description:** Spec §5.3's second row. The shift sim at 60 BPM (`buildShiftSimRoster` over `SIM_SEED_COORDS`,
   stepped as `runShiftCoverSim` steps them), the dial at 100. At each later span's first measure, with the robots out
@@ -257,11 +257,11 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   **Proof:** Run — a throwaway `vite-node` script, as Task 6's.
 
   **Acceptance criteria:**
-  - [ ] Both tables (Full, Light) are in Results with the date and what the script did.
-  - [ ] The mix heard sits beside the drawn 40/30/20/10, so he can move the weights from it.
+  - [x] Both tables (Full, Light) are in Results with the date and what the script did.
+  - [x] The mix heard sits beside the drawn 40/30/20/10, so he can move the weights from it.
 
   **Verification:**
-  - [ ] The run's output pasted into Results as written.
+  - [x] The run's output pasted into Results as written.
 
   **Dependencies:** Tasks 1, 5.
 
@@ -270,12 +270,13 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   **Estimated scope:** S
 
 ### Checkpoint = Gate A: the numbers (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (Checkpoint A's run stands if nothing under `src/` moved).
-- [ ] Results holds Task 6's and Task 7's tables.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (Checkpoint A's run stands if nothing under `src/` moved).
+- [x] Results holds Task 6's and Task 7's tables.
 - [ ] **Crawford reads them and keeps or moves** the weights, `TUNE_WANDER_PRIMARY_ODDS` and §7.1's rules (B1 to
-      B16). Nothing is wired or heard yet.
+      B16). Nothing is wired or heard yet. *(Not read: built past on his "don't wait for me for checkpoints or
+      gates" with nothing moved; Results, "Gate A".)*
 
-- [ ] **Task 8: The picks, pinned**
+- [x] **Task 8: The picks, pinned** *(nothing moved: Gate A unread; Results, "Gate A")*
 
   **Description:** Whatever Gate A moved is changed in `src/constants/index.ts` and the spec, the runs it touches are
   run again into Results, and any test naming a moved value moves in the same commit. A moved rule is a task of its
@@ -726,3 +727,169 @@ and unmerged, so this branch is "main with the docs on it"; if the docs PR is sq
 - Under today's two-measure chords every live span is an even length, so duet's "cycle cut short by the span's end"
   never fires live; the test writes a span of five bars by hand.
 - Wandering's roll constructs an `alea` on each read (not kept). Task 15 measures what it costs a step.
+
+### Task 6: slow robots, duet's clash, the secondary alone (2026-11-29)
+
+**What was run.** A throwaway `vite-node` script in the session's scratchpad (`npx vite-node --root <repo>
+task6-run.ts`), not committed. For each of `SIM_SEED_COORDS`' 121 worlds: `worldTune(worldKeyOf(coordinates))`; the
+twelve robots of `generateRobotRosterBaseline(simNoiseMap(x, y), MAX_ROBOTS)`, each floor
+`developmentFloor(attack, getBand('bpm').max)` (100 BPM, as `robotJourney` reads a floor), a freelancer being one
+`generateRosterStart` gives no `companyId`; `tiesAway(tune, floor)`. Duet's clash on each of the twelve chords from
+`singersTune` at floor 1 in `[3, 5]`. No constant was changed. The tables are as the script wrote them.
+
+#### Slow robots (spec B §1.5): `tiesAway(tune, floor)`, the floor `developmentFloor(attack, 100)`
+
+| Read | Value |
+|---|---|
+| Robots slow, of all 1452 | 975 (67.1 %) |
+| Freelancers slow, of 457 | 332 (72.6 %) |
+| Company robots slow, of 995 | 643 (64.6 %) |
+| A world's slow robots, of 12 | 8 (5 to 11; least 2, most 12) |
+| A world's quick robots, of 12 (A's "sing it whole") | 4 (1 to 7; least 0, most 10) |
+| Worlds with every robot slow | 10 |
+| Worlds with no robot slow | 0 |
+| Worlds with no quick freelancer (every freelancer slow, or none) | 47 |
+| A tune's shortest note, sixteenths | 1 (1 to 2; least 1, most 2) |
+
+| Slow robots in a world | Worlds |
+|---|---|
+| 2 | 4 |
+| 3 | 4 |
+| 4 | 3 |
+| 5 | 6 |
+| 6 | 9 |
+| 7 | 18 |
+| 8 | 26 |
+| 9 | 19 |
+| 10 | 8 |
+| 11 | 14 |
+| 12 | 10 |
+
+Beside feature A's Task 16 ("Sing it whole", the robots whose floor is no longer than the tune's shortest note): that
+column counted the quick robots of the tunes before the first listen's six rule changes; the tunes now always hold a
+note of one or two sixteenths, so two robots in three are slow.
+
+#### Duet's clash (spec B §1.4, §5.3): on a duet's second bar, the share of the secondary's sounding sixteenths on which the primary sounds a pitch class one or two semitones away
+
+Both singers quick (floor 1), the middle octave of `[3, 5]`; the primary as the first part sings it on every bar (bar
+0 of `singersTune`, each note cut by its own next, its last note ringing over the bar line until the next bar's
+first); the secondary is bar 1, each note cut by its own next, clipped at the bar's end. Pitch classes only (both parts
+sit in one octave range).
+
+| Read | Value |
+|---|---|
+| A world's clash, the mean over the 12 chords | 12.5 % (0.0 % to 32.1 %; least 0.0 %, most 47.6 %) |
+| A world's worst chord | 30.8 % (0.0 % to 57.1 %; least 0.0 %, most 75.0 %) |
+| Worlds with no clash on any chord | 19 |
+| Worlds whose mean is over 25 % | 20 |
+
+| Chord | Mean over the worlds | Most |
+|---|---|---|
+| C G E D B | 13.0 % | 75.0 % |
+| C G F D A | 16.9 % | 70.0 % |
+| D A F D A | 8.7 % | 57.1 % |
+| F G B D G | 2.9 % | 33.3 % |
+| G D B A B | 13.2 % | 71.4 % |
+| A D C G E | 20.1 % | 75.0 % |
+| Bb D C G F | 12.2 % | 57.1 % |
+| Bb Eb C G F | 12.2 % | 57.1 % |
+| Ab Eb C G Ab | 20.5 % | 75.0 % |
+| Db F C Ab Bb | 13.7 % | 66.7 % |
+| B F# D# C# A | 14.1 % | 71.4 % |
+| E C G# D Bb | 17.3 % | 75.0 % |
+
+Most clash (for Gate B): `-80:-160` 47.6 % (worst 57.1 % on C G E D B); `200:160` 44.4 % (worst 58.3 % on C G E D B);
+`0:-160` 43.3 % (worst 70.0 % on C G F D A). Least clash: `200:40` 0.0 %; `200:-80` 0.0 %; `200:-160` 0.0 %.
+
+#### The secondary alone (spec B §1.6): a bar-0 note that crosses the bar line leaves the secondary, sung by itself, opening on silence
+
+| Read | Value |
+|---|---|
+| Worlds whose tune has a bar-0 note crossing the bar line | 72 of 121 |
+| The silence that leaves at the secondary's start, sixteenths | 2 (1 to 5; least 1, most 7) |
+| Worlds whose secondary opens on a written rest, no note crossing | 10 |
+
+| Sixteenths of silence from a crossing note | Worlds |
+|---|---|
+| 1 | 26 |
+| 2 | 16 |
+| 3 | 14 |
+| 4 | 7 |
+| 5 | 3 |
+| 6 | 4 |
+| 7 | 2 |
+
+### Task 7: casting at a span's start, Full and Light (2026-11-29)
+
+**What was run.** A throwaway `vite-node` script (`task7-run.ts`), not committed. Each world's shift-sim roster
+(`buildShiftSimRoster`, ids `sim-<i>` matching the baseline's index) is stepped a measure at a time to 2,000
+(`stepShiftLifecycle`, 60 BPM), as `runShiftCoverSim` steps it, the dial at 100. A robot is out when Active or
+Recalled. At each later span's first measure (`tuneSpanAt`), the drawn presentation is `spanPresentation`; a robot
+can take a part of `n` bars when it is out and its `exitsAtMeasure` is not one of those `n` measures. Castable, by spec
+§1.5: alternating, a robot for 2 bars; sparse, one for 1; wandering, two for 1; duet, two robots for 2 bars of
+different groups (a `companyId`, a freelancer its own). Not castable falls back to alternating; "nobody" is not even
+that. Light: every measure, the out robots go through `orderByArrival` and `reconcileSounding` (no Solo, no
+Highlight, four places), and only the sounding set may sing (B15). "No quick robot" is a first hearing (2 bars for
+alternating and duet, 1 for wandering and sparse) none of whose able robots is quick by Task 6's `tiesAway`. The sim
+knows no Mute, Solo, Click Track or station fade (A25). No constant was changed. The tables are as the script wrote
+them.
+
+#### Full (docking only: every robot out)
+
+| Drawn | Spans drawn | Share drawn | Cast as drawn | Fell back to alternating | Nobody could sing |
+|---|---|---|---|---|---|
+| alternating | 5938 | 39.5 % | 5938 (100.0 %) | 0 (0.0 %) | 0 |
+| duet | 4537 | 30.2 % | 3942 (86.9 %) | 595 (13.1 %) | 0 |
+| wandering | 3089 | 20.6 % | 2883 (93.3 %) | 206 (6.7 %) | 0 |
+| sparse | 1462 | 9.7 % | 1462 (100.0 %) | 0 (0.0 %) | 0 |
+| all | 15026 | 100 % | 14225 | 801 | 0 |
+
+| Heard | Spans | Share heard | Share drawn (4:3:2:1) |
+|---|---|---|---|
+| alternating | 6739 | 44.8 % | 40 % |
+| duet | 3942 | 26.2 % | 30 % |
+| wandering | 2883 | 19.2 % | 20 % |
+| sparse | 1462 | 9.7 % | 10 % |
+
+A first hearing with no quick robot able to give it (so a slow one does): 5901 of 15026 (39.3 %). A world's share of
+spans that fell back: median 5.2 % (p10 2.3 % to p90 8.8 %; most 11.7 %).
+
+#### Light (the robots out put through `reconcileSounding` in arrival order, four places; B15)
+
+| Drawn | Spans drawn | Share drawn | Cast as drawn | Fell back to alternating | Nobody could sing |
+|---|---|---|---|---|---|
+| alternating | 5938 | 39.5 % | 5728 (96.5 %) | 0 (0.0 %) | 210 |
+| duet | 4537 | 30.2 % | 2490 (54.9 %) | 1909 (42.1 %) | 138 |
+| wandering | 3089 | 20.6 % | 2678 (86.7 %) | 313 (10.1 %) | 98 |
+| sparse | 1462 | 9.7 % | 1411 (96.5 %) | 0 (0.0 %) | 51 |
+| all | 15026 | 100 % | 12307 | 2222 | 497 |
+
+| Heard | Spans | Share heard | Share drawn (4:3:2:1) |
+|---|---|---|---|
+| alternating | 7950 | 54.7 % | 40 % |
+| duet | 2490 | 17.1 % | 30 % |
+| wandering | 2678 | 18.4 % | 20 % |
+| sparse | 1411 | 9.7 % | 10 % |
+
+A first hearing with no quick robot able to give it (so a slow one does): 7754 of 14529 (53.4 %). A world's share of
+spans that fell back: median 14.7 % (p10 10.1 % to p90 19.5 %; most 23.5 %).
+
+At Light, 497 span starts (3.3 %) have nobody in the sounding four able to sing even alternating: the four sounding
+robots all leave inside the next two measures (a company recalled together on one bar line holds all four places).
+The engine then has no singer and asks again on the next measure, as feature A does.
+
+### Gate A (2026-11-29): not read by Crawford; built past with nothing moved
+
+Crawford's prompt for this session: "Implement each task in each phase ... i won't be around for quite a while so
+don't wait for me for checkpoints or gates, just keep going." So Gate A was not put to him and nothing was moved:
+the weights stay 4:3:2:1, `TUNE_WANDER_PRIMARY_ODDS` 2/3, and B1 to B16 as written. My call, his to undo. What the
+tables put to him when he reads them:
+
+- **Two robots in three are slow** (67.1 %), because every tune now holds a note of one or two sixteenths, so quick
+  first keeps most robots off the first hearing, and 39 % (Full) to 53 % (Light) of first hearings still go to a
+  slow robot because no quick one is out. B5's test may be stricter than "slow" means to his ear.
+- **Duet clashes** a mean 12.5 % of the secondary's sounding sixteenths (a fifth of worlds over 25 %); worst worlds
+  named above for Gate B.
+- **The fallback reshapes the mix** at Light: duet heard on 17 % of spans, not 30 %, alternating 55 %. At Full the mix
+  is close to the draw (alternating 45 %, duet 26 %).
+- **The secondary alone opens on silence** in 72 of 121 worlds, a median two sixteenths.
