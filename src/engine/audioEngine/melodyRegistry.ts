@@ -220,12 +220,12 @@ function developedOnStep(
 /**
  * The lead's entries by step for bar `bar` of the world's tune on the chord `palette` (world melody §1.13), or
  * undefined for a bar the tune does not have. The events are singersTune's: the tune of `worldKey` on that chord, in
- * the middle of the robot's octave range (the default octave for a robot with none). A lead sings every note of the
- * tune whatever its attack (Crawford, 2026-11-28: a slow lead's version was one or two notes, and a lead whose attack
- * swelled lost the tune mid-statement), so the singer's floor is 1 and the robot's attack is not read. Each entry is
- * the event alone: no accent, no level, no floor, so stepNotes plays it as written. Kept per bar, chord, octave range
- * and world key, as the developed melodies are (keptByStep), so a step reads a kept map and the tune is worked out
- * again only when one of those changes.
+ * the middle of the robot's octave range (the default octave for a robot with none), at the lead's own floor: the
+ * journey's read of its attack as stored now (robotJourney), so a slow lead ties away the short notes its attack
+ * cannot reach (A13; Crawford, 2026-11-29: "Order, ties away", turning back the 2026-11-28 rule that a lead sang
+ * every note). Each entry is the event alone: no accent, no level, no floor, so stepNotes plays it as written. Kept
+ * per bar, chord, octave range, floor and world key, as the developed melodies are (keptByStep), so a step reads a
+ * kept map and the tune is worked out again only when one of those changes.
  */
 function tuneOnStep(
   robotId: string,
@@ -237,9 +237,10 @@ function tuneOnStep(
 ): EntriesByStep | undefined {
   if (!Number.isInteger(bar) || bar < 0 || bar >= TUNE_BARS) return undefined;
   const octaveRange = journey.octaveRange ?? ([DEFAULT_NOTE_OCTAVE, DEFAULT_NOTE_OCTAVE] as const);
-  const kept = `${bar}:${palette.join(' ')}:${octaveRange.join('-')}:${worldKey}`;
+  const { floor } = journey;
+  const kept = `${bar}:${palette.join(' ')}:${octaveRange.join('-')}:${floor}:${worldKey}`;
   return keptByStep(registered.tune, kept, () =>
-    singersTune(worldTune(worldKey), palette, { floor: 1, octaveRange })[bar].map((event) => ({ robotId, event })),
+    singersTune(worldTune(worldKey), palette, { floor, octaveRange })[bar].map((event) => ({ robotId, event })),
   );
 }
 

@@ -20,8 +20,7 @@ import { readContextSeconds } from './nativeContext';
 import { DEFAULT_DYNAMICS } from './melodyGenerator';
 import { resolveArticulation } from './articulation';
 import { worldKeyOf } from './melodyJourney';
-import { quickestSinger, tuneOrder, tunePlaceAt } from './tunePresentation';
-import { developmentFloor } from './melodyDevelopment';
+import { tuneOrder, tunePlaceAt } from './tunePresentation';
 import { entriesForStep, hasRegisteredMelodies, registerMelody, registeredEvents, unregisterMelody, type TuneLead } from './audioEngine/melodyRegistry';
 import { getBand } from '../data/bands/loadingContext';
 
@@ -963,12 +962,8 @@ function leadIn(world: () => ActiveWorld, measure: number): TuneLead | null {
         const robot = robotOf(id);
         return robot !== undefined && canSing(robot, place.cycleStart);
       });
-      // The switch's robot when it can sing; otherwise the quickest attack of those that can, as stored now.
-      const bpmTop = getBand('bpm').max;
-      robotId =
-        first !== undefined && able[0] === first
-          ? first
-          : quickestSinger(able, (id) => developmentFloor(robotOf(id)?.audioAttributes?.adsr?.attack ?? 0, bpmTop));
+      // The first of the order that can sing, however slow (the switch's robot is first when it can sing).
+      robotId = able[0];
       if (robotId === undefined) tuneLeads.byCycle.delete(place.cycleStart);
       else keepNewest(tuneLeads.byCycle, place.cycleStart, robotId, TUNE_CYCLES_KEPT);
     }
@@ -983,8 +978,9 @@ function leadIn(world: () => ActiveWorld, measure: number): TuneLead | null {
  * plays (null on the bars that are the lead's own) and whether this is a statement in the clear. There is none while
  * the dial is 0, and none where the measure has no place (tunePlaceAt: span 0, and a span without the tune).
  *
- * The lead is the robot with the quickest attack of those that can sing (canSing, quickestSinger: its attack as stored
- * now, read as its floor), the order (tuneOrder, the roster read now) settling a tie. It is chosen
+ * The lead is the first robot of the order (tuneOrder, the roster read now) that can sing (canSing), however slow its
+ * attack: a slow lead ties away what its attack cannot reach (melodyRegistry's tuneOnStep; Crawford, 2026-11-29,
+ * "Order, ties away", turning back the 2026-11-28 rule that the quickest attack led). It is chosen
  * when a cycle's first measure is first asked for, and kept for the cycle while it can still trigger (stillLeads), so
  * a robot earlier in the order that comes out mid-cycle waits for the next (A19). When it no longer can, the first
  * robot that can sing has the measure being asked for and keeps the cycle in turn. A measure with nobody has no lead,

@@ -378,13 +378,20 @@ that day. Where this section and a section above disagree, this section is what 
 - **A world opens on its tune.** Span 0 carries the tune at every dial above 0. Later spans still roll against the
   dial, so the dial is the share of *later* spans that carry it, and 100 is every span. Span 0's first statement is
   in the clear: it follows no carrying span.
-- **The lead sings every note.** A singer's floor (§1.8) is no longer read by the engine: the registry asks
-  `singersTune` for a floor of 1, so a statement is the same notes for every singer and for both its bars. The floor
-  rule is still in `singersTune` and its tests, unused by the engine.
-- **The quickest attack leads.** Of the robots that can sing, the lead is the one with the lowest floor
-  (`developmentFloor` of its stored attack, at the top of the bpm band). The order of singers (§1.12) settles a tie
-  and still turns from span to span. `?lead=<n>` keeps its place when that robot can sing. A lead is still chosen
-  once a cycle and kept (A19).
+- ~~**The lead sings every note.**~~ ~~**The quickest attack leads.**~~ Both turned back at Gate B (2026-11-29,
+  below): the order picks the lead again, and a slow lead ties away at its own floor.
+
+**Gate B (2026-11-29)** (replaces the two rules struck through above; §1.8, §1.12 and A13, A17 stand as first
+written). Crawford: "Let slow robots lead too", then, asked how, "Order, ties away".
+
+- **The order picks the lead.** The lead is the first robot of the order (§1.12) that can sing, however slow its
+  attack. `?lead=<n>` keeps its place when that robot can sing. A lead is still chosen once a cycle and kept (A19).
+- **A lead sings at its own floor.** The registry asks `singersTune` for the lead's floor as the journey reads it
+  (`robotJourney`: `developmentFloor` of its stored attack, at the top of the bpm band), so a slow lead ties away the
+  short notes its attack cannot reach (§1.8, A13). The kept tune is keyed by the floor too, so an attack edit works
+  it out again.
+- **Later (his, not built):** variations of the two-bars-on, two-bars-off cycle come next, and slow robots may then
+  sing only in some of them.
 
 **The tune** (replaces §1.6's "Bar 1" and "Bar 2 echoes bar 1"; A7 in part, A9, A10). The rhythm rules (§1.3 to
 §1.5) are as they were.

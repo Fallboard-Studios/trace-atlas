@@ -27,7 +27,7 @@ task was built and committed; its acceptance criteria are checked in its commit 
   §1.18): a world opens on its tune, the lead sings every note, the quickest attack leads, and the tune is a line
   with a shape whose second bar answers its first. That listen is not Gate B.
 
-Next: Task 34a (slow robots lead too, his Gate B answer of 2026-11-29), then Phase 8.
+Next: Phase 8 (Task 34a, slow robots lead too, is built).
 
 ## Overview
 
@@ -1249,7 +1249,7 @@ Humanize's seed-once path (Architecture Decisions).
 
   **Estimated scope:** XS for the agent; the gate is his
 
-- [ ] **Task 34a: Slow robots lead too: the order picks the lead, and a slow lead ties away**
+- [x] **Task 34a: Slow robots lead too: the order picks the lead, and a slow lead ties away** (Results, "Task 34a")
 
   **Description:** Gate B question 4 (Crawford, 2026-11-29: "Let slow robots lead too", then "Order, ties away").
   Two rules of the first listen (spec §1.18) are turned back. (1) The lead is the first robot of the order that can
@@ -1266,14 +1266,14 @@ Humanize's seed-once path (Architecture Decisions).
   changes it.
 
   **Acceptance criteria:**
-  - [ ] The order alone picks the lead; the listening switch's `?lead=<n>` still puts its robot first.
-  - [ ] A lead's tune is `singersTune` at its own floor; a floor of 1 plays it whole, as now.
-  - [ ] The spec says both, and the first-listen record names the reversal with his words.
+  - [x] The order alone picks the lead; the listening switch's `?lead=<n>` still puts its robot first.
+  - [x] A lead's tune is `singersTune` at its own floor; a floor of 1 plays it whole, as now.
+  - [x] The spec says both, and the first-listen record names the reversal with his words.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tunePresentation.test.ts src/engine/audioEngine/melodyRegistry.test.ts` and the
+  - [x] `npx vitest run src/engine/tunePresentation.test.ts src/engine/audioEngine/melodyRegistry.test.ts` and the
         tune describes of `src/engine/AudioEngine.test.ts` pass.
-  - [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
+  - [x] `npm run build:types`, `npm run lint`, `npm test` clean.
 
   **Dependencies:** Task 34.
 
@@ -2499,4 +2499,28 @@ Asked one at a time after Task 18 moved the band, for a listen without the aids.
 With questions 2 and 5 (Gate A and Gate B: his answers), all eight are answered and Task 34 is done. The one rule
 moved is Task 34a, inserted before Phase 8. Questions 3 and 6 were not heard; nothing was changed for them.
 
-**Next:** Task 34a, then Phase 8.
+### Task 34a: slow robots lead too (2026-11-29)
+
+**What changed.** `tuneLeadAt`'s pick in `src/engine/AudioEngine.ts` is the first of the order that can sing
+(`able[0]`), and `tuneOnStep` in `src/engine/audioEngine/melodyRegistry.ts` asks `singersTune` for the lead's own
+floor (`journey.floor`), keyed by it. Spec §1.18 gains a "Gate B" part and strikes the two first-listen rules.
+
+**The tests, RED first.** The registry: a slow lead's bars are `singersTune` at its floor, fewer notes than the tune;
+an attack edit works the tune out again and back; the kept-tune case turned round (an attack on the same floor keeps,
+a new floor builds). The engine: "the quickest attack leads" became "the order picks the lead" (four cases: a quick
+company robot behind slow freelancers does not lead; the order turns between spans; a muted first goes to the next in
+the order; a robot made quick mid-cycle takes nothing); the `?lead=3` case now hands a muted third to the order's next,
+not the quick robot; "a slow lead sings every note" became "a slow lead ties away". Each new case failed on its lead
+or its notes, not on a precondition. One mutant beyond the RED runs (the floor dropped from the kept key) was killed by
+two cases.
+
+**Left for him.** `quickestSinger` (`src/engine/tunePresentation.ts`) and its five tests have no caller in the
+engine now. Removing it is his to say.
+
+**His plan for later** (2026-11-29, not built): variations of the two-bars-on, two-bars-off cycle come next, "at that
+point i think i'll silo out slow robots to play only during certain variations".
+
+**Checks.** `npm run build:types` clean; `npm run lint` 0 errors (the four standing warnings); `npm test` 15,239
+passed, 0 failed, 2 skipped.
+
+**Next:** Phase 8.
