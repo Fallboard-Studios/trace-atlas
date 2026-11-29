@@ -3,13 +3,13 @@
 // ========================================
 import { describe, it, expect, vi } from 'vitest';
 import alea from 'alea';
-import { tuneOrder, tunePlaceAt, tuneSpanAt } from './tunePresentation';
-import type { TuneSpan } from './tunePresentation';
+import { presentationOfDraw, spanPresentation, TUNE_PRESENTATIONS, tuneOrder, tunePlaceAt, tuneSpanAt } from './tunePresentation';
+import type { TunePresentation, TuneSpan } from './tunePresentation';
 import * as harmonySystem from './harmonySystem';
 import { nextChordStart, paletteForMeasure } from './harmonySystem';
 import { journeyKey, journeyTripAt } from './melodyJourney';
 import type { JourneyTrip } from './melodyJourney';
-import { TUNE_BARS, TUNE_SHORT_TRIP_MEASURES } from '../constants';
+import { TUNE_BARS, TUNE_PRESENTATION_WEIGHTS, TUNE_SHORT_TRIP_MEASURES } from '../constants';
 import type { Robot } from '../types/Robot';
 
 // ========================================
@@ -777,5 +777,100 @@ describe('tuneOrder with first: one robot ahead of the order (roadmap 95, spec �
       expect(tuneOrder(world, ROSTER, 2, ''), world).toEqual(order);
     }
     expect(tuneOrder(WORLDS[0], [], 0, 'first-1')).toEqual([]);
+  });
+});
+
+// The presentation draw (roadmap 95 feature B, docs/specs/WORLD_MELODY_B.md §1.3, B3): a carrying span presents the
+// tune one of four ways, drawn front-weighted; span 0 is alternating.
+describe('the presentation draw (roadmap 95 feature B, spec B §1.3)', () => {
+  /** The test's own reading of the weights: each presentation's stretch of a draw, laid end to end in order. */
+  const TOTAL = TUNE_PRESENTATION_WEIGHTS.reduce((sum, weight) => sum + weight, 0);
+  const oracleOf = (draw: number): TunePresentation => {
+    let below = 0;
+    for (const [i, weight] of TUNE_PRESENTATION_WEIGHTS.entries()) {
+      below += weight / TOTAL;
+      if (draw < below) return TUNE_PRESENTATIONS[i];
+    }
+    return TUNE_PRESENTATIONS[TUNE_PRESENTATIONS.length - 1];
+  };
+  /** Span `index`'s draw in `world`: the first draw of the stream §1.3 names. */
+  const drawOf = (world: string, index: number) => oracleOf(alea(`${world}:tune:presentation:${index}`)());
+
+  it('lists the four presentations in the draw order, weighted 4, 3, 2, 1', () => {
+    expect(TUNE_PRESENTATIONS).toEqual(['alternating', 'duet', 'wandering', 'sparse']);
+    expect(TUNE_PRESENTATION_WEIGHTS).toEqual([4, 3, 2, 1]);
+  });
+
+  it('reads a draw against the running sums of the weights: each boundary goes to the later presentation', () => {
+    const cases: [number, TunePresentation][] = [
+      [0, 'alternating'],
+      [0.3999, 'alternating'],
+      [0.4, 'duet'],
+      [0.6999, 'duet'],
+      [0.7, 'wandering'],
+      [0.8999, 'wandering'],
+      [0.9, 'sparse'],
+      [0.99999, 'sparse'],
+    ];
+    for (const [draw, want] of cases) expect(presentationOfDraw(draw), `draw ${draw}`).toBe(want);
+  });
+
+  it('gives span 0 alternating at every key, on every measure of it, at every dial above 0 and under always', () => {
+    const keys = [...WORLDS, ...Array.from({ length: 40 }, (_, i) => `${i * 7}:${-i * 3}`)];
+    let notAlternating = 0;
+    for (const world of keys) {
+      expect(spanPresentation(world, 0), world).toBe('alternating');
+      if (drawOf(world, 0) !== 'alternating') notAlternating++;
+      for (const amount of [1, 50, 100]) expect(tunePlaceAt(world, amount, 0)?.presentation, `${world} at ${amount}`).toBe('alternating');
+      expect(tunePlaceAt(world, 0, 0, true)?.presentation, `${world} always`).toBe('alternating');
+    }
+    for (const world of WORLDS) {
+      const span = tuneSpanAt(world, 0);
+      for (let m = 0; m < span.end; m++) expect(tunePlaceAt(world, 100, m)?.presentation, `${world} m${m}`).toBe('alternating');
+    }
+    // Precondition: span 0's own draw is often something else, so the rule is what makes it alternating.
+    expect(notAlternating).toBeGreaterThan(20);
+  });
+
+  it('gives a later span its draw on every measure of it, the same at every dial that carries it', () => {
+    let spans = 0;
+    for (const world of WORLDS) {
+      for (const span of runSpans(world).slice(1, 40)) {
+        const want = drawOf(world, span.index);
+        expect(spanPresentation(world, span.index), `${world} span ${span.index}`).toBe(want);
+        for (const amount of [30, 70, 100]) {
+          for (const m of [span.start, span.end - 1]) {
+            const place = tunePlaceAt(world, amount, m);
+            if (place) expect(place.presentation, `${world} at ${amount} m${m}`).toBe(want);
+          }
+        }
+        spans++;
+      }
+    }
+    expect(spans).toBeGreaterThan(WORLDS.length * 30);
+  });
+
+  it('gives the same presentation whichever measure is asked first, on a module that has read nothing', async () => {
+    const world = WORLDS[2];
+    const measures = Array.from({ length: 401 }, (_, m) => m);
+    const forwards = measures.map((m) => tunePlaceAt(world, 100, m)?.presentation);
+    vi.resetModules();
+    const fresh = await import('./tunePresentation');
+    for (let m = 400; m >= 0; m--) expect(fresh.tunePlaceAt(world, 100, m)?.presentation, `m${m}`).toBe(forwards[m]);
+    // Precondition: the run meets more than one presentation.
+    expect(new Set(forwards).size).toBeGreaterThan(1);
+  });
+
+  it('draws the four at about 40, 30, 20 and 10 % over 4,000 keys', () => {
+    const counts = new Map<TunePresentation, number>(TUNE_PRESENTATIONS.map((p) => [p, 0]));
+    const KEYS = 4000;
+    for (let i = 0; i < KEYS; i++) {
+      const presentation = spanPresentation(`share-${i}`, 1 + (i % 5));
+      counts.set(presentation, counts.get(presentation)! + 1);
+    }
+    for (const [i, presentation] of TUNE_PRESENTATIONS.entries()) {
+      const share = counts.get(presentation)! / KEYS;
+      expect(Math.abs(share - TUNE_PRESENTATION_WEIGHTS[i] / TOTAL), `${presentation}: ${share}`).toBeLessThan(0.02);
+    }
   });
 });

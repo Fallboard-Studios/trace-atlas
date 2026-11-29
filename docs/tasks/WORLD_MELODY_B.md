@@ -109,7 +109,7 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 
   **Estimated scope:** XS
 
-- [ ] **Task 2: `tunePresentation.ts` — the presentation draw**
+- [x] **Task 2: `tunePresentation.ts` — the presentation draw**
 
   **Description:** Spec §1.3, B3. `TunePresentation`, `TUNE_PRESENTATIONS`, and `TUNE_PRESENTATION_WEIGHTS` (4, 3, 2,
   1) in `src/constants/index.ts`. A span's presentation is the first draw of
@@ -119,14 +119,14 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   **Proof:** RED test — `src/engine/tunePresentation.test.ts`.
 
   **Acceptance criteria:**
-  - [ ] Span 0's `presentation` is alternating at every key; a later span's is its draw, the same whichever measure is
+  - [x] Span 0's `presentation` is alternating at every key; a later span's is its draw, the same whichever measure is
         asked first and at every dial (0 excluded, where there is no place).
-  - [ ] Over 4,000 keys the four shares sit within two points of 40, 30, 20 and 10 %.
-  - [ ] Mutant: the running sums off by one weight (killed by a draw written to land on each boundary).
+  - [x] Over 4,000 keys the four shares sit within two points of 40, 30, 20 and 10 %.
+  - [x] Mutant: the running sums off by one weight (killed by a draw written to land on each boundary).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tunePresentation.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/tunePresentation.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** None.
 

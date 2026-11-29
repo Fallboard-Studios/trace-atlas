@@ -5,7 +5,7 @@
 // the dial, the measure and the roster handed in, and the memos below only save reading the fleet's journey and
 // drawing a span's roll or a robot's place again. A chord's length is never counted here: nextChordStart is asked.
 import alea from 'alea';
-import { TUNE_BARS, TUNE_SHORT_TRIP_MEASURES } from '../constants';
+import { TUNE_BARS, TUNE_PRESENTATION_WEIGHTS, TUNE_SHORT_TRIP_MEASURES } from '../constants';
 import { nextChordStart } from './harmonySystem';
 import { journeyKey, journeyTripAt } from './melodyJourney';
 import type { Robot } from '../types/Robot';
@@ -62,6 +62,47 @@ export function tuneSpanAt(worldKey: string, measure: number): TuneSpan {
 }
 
 // ========================================
+// THE PRESENTATION A SPAN DRAWS (docs/specs/WORLD_MELODY_B.md §1.3)
+// ========================================
+
+/** The four ways a carrying span presents the tune, in the draw's front-weighted order (spec B §1.3). */
+export type TunePresentation = 'alternating' | 'duet' | 'wandering' | 'sparse';
+export const TUNE_PRESENTATIONS: readonly TunePresentation[] = ['alternating', 'duet', 'wandering', 'sparse'];
+
+/** The weights' sum: a draw is read on a stretch this long. */
+const PRESENTATION_TOTAL = TUNE_PRESENTATION_WEIGHTS.reduce<number>((sum, weight) => sum + weight, 0);
+
+/** The presentation a draw under 1 picks (spec B §1.3, B3): each presentation has its weight's stretch, laid end to
+ *  end in TUNE_PRESENTATIONS' order, and a draw on a boundary goes to the later one. Pure. */
+export function presentationOfDraw(draw: number): TunePresentation {
+  let left = draw * PRESENTATION_TOTAL;
+  for (const [i, weight] of TUNE_PRESENTATION_WEIGHTS.entries()) {
+    left -= weight;
+    if (left < 0) return TUNE_PRESENTATIONS[i];
+  }
+  return TUNE_PRESENTATIONS[TUNE_PRESENTATIONS.length - 1];
+}
+
+/** Each world's drawn presentations as far as they have been asked for: `[index]` is span `index`'s. */
+const presentationsByWorld = new Map<string, TunePresentation[]>();
+
+/**
+ * Span `index`'s presentation as drawn, before the engine's fallback (spec B §1.3): alternating for span 0, so a world
+ * opens on its plainest statement; for a later span the first draw of `${worldKey}:tune:presentation:${index}`
+ * (presentationOfDraw). Neither the dial nor whether the span carries is read. Drawn once and kept. Pure.
+ */
+export function spanPresentation(worldKey: string, index: number): TunePresentation {
+  if (index <= 0) return 'alternating';
+  let drawn = presentationsByWorld.get(worldKey);
+  if (!drawn) {
+    drawn = [];
+    presentationsByWorld.set(worldKey, drawn);
+  }
+  drawn[index] ??= presentationOfDraw(alea(`${worldKey}:tune:presentation:${index}`)());
+  return drawn[index];
+}
+
+// ========================================
 // WHICH SPANS CARRY THE TUNE (§1.10)
 // ========================================
 
@@ -71,12 +112,14 @@ export interface TunePlace {
   span: TuneSpan;
   /** How many carrying spans came before this one: what turns the order of singers (§1.12). */
   carried: number;
-  /** The first measure of this measure's cycle. */
+  /** The first measure of this measure's cycle: alternating's. */
   cycleStart: number;
-  /** The bar of the tune this measure plays, from 0, or null on the bars that are the lead's own. */
+  /** The bar of the tune this measure plays, from 0, or null on the bars that are the lead's own: alternating's. */
   bar: number | null;
-  /** A statement in the clear (§1.14): true on a clear statement's tune bars only. */
+  /** A statement in the clear (§1.14): true on a clear statement's tune bars only: alternating's. */
   clear: boolean;
+  /** The span's drawn presentation, before the engine's fallback: alternating for span 0 (spec B §1.3). */
+  presentation: TunePresentation;
 }
 
 /** A cycle in measures (§1.11, A16): the tune's bars, then as many of the lead's own. */
@@ -130,7 +173,7 @@ export function tunePlaceAt(worldKey: string, amount: number, at: number, always
   const cycleStart = measure - into;
   const bar = into < TUNE_BARS && cycleStart + TUNE_BARS <= span.end ? into : null;
   const clear = bar !== null && cycleStart === span.start && !carrying(span.index - 1);
-  return { span, carried, cycleStart, bar, clear };
+  return { span, carried, cycleStart, bar, clear, presentation: spanPresentation(worldKey, span.index) };
 }
 
 // ========================================

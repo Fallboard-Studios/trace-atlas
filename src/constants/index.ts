@@ -330,6 +330,10 @@ export const TUNE_SHORT_TRIP_MEASURES = 4;
 /** The dial's range (§1.15, A23): the share of spans that carry the tune, in percent. MIN is off. */
 export const TUNE_AMOUNT_MIN = 0;
 export const TUNE_AMOUNT_MAX = 100;
+/** A later carrying span's presentation is drawn against these weights, in tunePresentation's TUNE_PRESENTATIONS
+ *  order: alternating, duet, wandering, sparse (docs/specs/WORLD_MELODY_B.md §1.3, B3; Crawford's "front-weighted
+ *  seeded list", the numbers a first cut he took with the spec's defaults, 2026-11-29). */
+export const TUNE_PRESENTATION_WEIGHTS = [4, 3, 2, 1] as const;
 
 /**
  * Whether background-depth buildings host work sites (jobHosts.ts's isWorkSiteEligible). True
