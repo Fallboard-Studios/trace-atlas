@@ -17,7 +17,7 @@ import * as harmonySystem from './harmonySystem';
 import { nextChordStart, paletteForMeasure } from './harmonySystem';
 import { journeyKey, journeyTripAt } from './melodyJourney';
 import type { JourneyTrip } from './melodyJourney';
-import { TUNE_BARS, TUNE_PRESENTATION_WEIGHTS, TUNE_SHORT_TRIP_MEASURES } from '../constants';
+import { TUNE_BARS, TUNE_PRESENTATION_WEIGHTS, TUNE_SHORT_TRIP_MEASURES, TUNE_WANDER_PRIMARY_ODDS } from '../constants';
 import type { Robot } from '../types/Robot';
 
 // ========================================
@@ -1004,6 +1004,95 @@ describe('tunePartsAt (roadmap 95 feature B, spec B §1.4)', () => {
       const first = reads.map(({ place }) => tunePartsAt(world, place, 'duet'));
       for (const { place } of reads.slice(0, 50)) tunePartsAt(world, place, 'alternating');
       expect(reads.map(({ place }) => tunePartsAt(world, place, 'duet'))).toEqual(first);
+    });
+  });
+
+  /** A place written for a case, on a span from 10 to `end`, at measure `m`. */
+  const writtenPlace = (m: number, end: number, index = 3): TunePlace => ({
+    span: { index, start: 10, end },
+    carried: 2,
+    cycleStart: m - ((m - 10) % 4),
+    bar: null,
+    clear: false,
+    presentation: 'wandering',
+    barOfSpan: m - 10,
+    afterSilence: false,
+  });
+
+  describe('wandering', () => {
+    /** The roll §1.4 names for bar `bar` of span `index` in `world`. */
+    const rollOf = (world: string, index: number, bar: number) => alea(`${world}:tune:wander:${index}:${bar}`)();
+
+    it('sings the primary on the span first bar at every key, on a one-bar cycle, with no second part', () => {
+      for (const world of [...WORLDS, ...Array.from({ length: 30 }, (_, i) => `w${i}`)]) {
+        for (const index of [1, 2, 7]) {
+          const parts = tunePartsAt(world, writtenPlace(10, 30, index), 'wandering');
+          expect(parts, `${world} span ${index}`).toEqual({ first: { sings: 0, cycleStart: 10 }, second: null });
+        }
+      }
+    });
+
+    it('sings a later bar the primary on a roll under TUNE_WANDER_PRIMARY_ODDS and the secondary otherwise, its cycle the bar itself', () => {
+      for (const world of WORLDS) {
+        for (let m = 11; m < 30; m++) {
+          const parts = tunePartsAt(world, writtenPlace(m, 30), 'wandering');
+          const want = rollOf(world, 3, m - 10) < TUNE_WANDER_PRIMARY_ODDS ? 0 : 1;
+          expect(parts, `${world} m${m}`).toEqual({ first: { sings: want, cycleStart: m }, second: null });
+        }
+      }
+    });
+
+    it('sings the primary on about two bars in three over 4,000 later bars', () => {
+      let primary = 0;
+      const BARS = 4000;
+      for (let i = 0; i < BARS; i++) {
+        const bar = 1 + (i % 20);
+        if (tunePartsAt(`wander-${Math.floor(i / 20)}`, writtenPlace(10 + bar, 40), 'wandering').first?.sings === 0) primary++;
+      }
+      expect(TUNE_WANDER_PRIMARY_ODDS).toBeCloseTo(2 / 3, 10);
+      expect(Math.abs(primary / BARS - 2 / 3), `${primary} of ${BARS}`).toBeLessThan(0.02);
+    });
+
+    it('gives the same bar the same melody on a second read, and reads its own span stream', () => {
+      const world = WORLDS[0];
+      const once = Array.from({ length: 20 }, (_, i) => tunePartsAt(world, writtenPlace(10 + i, 30), 'wandering'));
+      const again = Array.from({ length: 20 }, (_, i) => tunePartsAt(world, writtenPlace(10 + i, 30), 'wandering'));
+      expect(again).toEqual(once);
+      // Another span index reads other rolls: somewhere in the twenty bars the melody differs.
+      const other = Array.from({ length: 20 }, (_, i) => tunePartsAt(world, writtenPlace(10 + i, 30, 4), 'wandering'));
+      expect(other).not.toEqual(once);
+    });
+  });
+
+  describe('sparse', () => {
+    const sparseOf = (end: number) =>
+      Array.from({ length: end - 10 }, (_, i) => tunePartsAt('sparse', { ...writtenPlace(10 + i, end), presentation: 'sparse' }, 'sparse'));
+
+    it('sings the primary on the span first bar, the secondary on its last, and has no part between', () => {
+      expect(sparseOf(15)).toEqual([
+        { first: { sings: 0, cycleStart: 10 }, second: null },
+        { first: null, second: null },
+        { first: null, second: null },
+        { first: null, second: null },
+        { first: { sings: 1, cycleStart: 14 }, second: null },
+      ]);
+    });
+
+    it('sings the primary then the secondary on a span of two bars, and the primary alone on a span of one', () => {
+      expect(sparseOf(12)).toEqual([
+        { first: { sings: 0, cycleStart: 10 }, second: null },
+        { first: { sings: 1, cycleStart: 11 }, second: null },
+      ]);
+      expect(sparseOf(11)).toEqual([{ first: { sings: 0, cycleStart: 10 }, second: null }]);
+    });
+
+    it('sings the secondary on the last bar of every live span', () => {
+      for (const world of WORLDS) {
+        for (const span of runSpans(world).slice(0, 20)) {
+          const parts = tunePartsAt(world, tunePlaceAt(world, 100, span.end - 1)!, 'sparse');
+          expect(parts.first, `${world} span ${span.index}`).toEqual({ sings: 1, cycleStart: span.end - 1 });
+        }
+      }
     });
   });
 });

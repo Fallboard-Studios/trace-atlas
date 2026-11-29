@@ -185,7 +185,7 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 
   **Estimated scope:** S
 
-- [ ] **Task 5: `tunePresentation.ts` — `tunePartsAt` for wandering and sparse**
+- [x] **Task 5: `tunePresentation.ts` — `tunePartsAt` for wandering and sparse**
 
   **Description:** Spec §1.4's last two rows. `TUNE_WANDER_PRIMARY_ODDS` (2/3) in `src/constants/index.ts`.
   Wandering: bar 0 sings 0; a later bar sings 0 when the first draw of
@@ -195,15 +195,15 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   **Proof:** RED test — `src/engine/tunePresentation.test.ts`.
 
   **Acceptance criteria:**
-  - [ ] Wandering: bar 0 is 0 at every key; over 4,000 later bars the primary's share is within two points of 66.7 %;
+  - [x] Wandering: bar 0 is 0 at every key; over 4,000 later bars the primary's share is within two points of 66.7 %;
         the same bar the same melody on a second read.
-  - [ ] Sparse: 0, nulls, 1 on a span of five bars; 0 then 1 on a span of two; 0 alone on a span of one (a span
+  - [x] Sparse: 0, nulls, 1 on a span of five bars; 0 then 1 on a span of two; 0 alone on a span of one (a span
         written for the test).
-  - [ ] Mutant: sparse's last bar read as `end` (no bar sings 1).
+  - [x] Mutant: sparse's last bar read as `end` (no bar sings 1).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tunePresentation.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/tunePresentation.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 4.
 

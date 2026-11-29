@@ -5,7 +5,7 @@
 // the dial, the measure and the roster handed in, and the memos below only save reading the fleet's journey and
 // drawing a span's roll or a robot's place again. A chord's length is never counted here: nextChordStart is asked.
 import alea from 'alea';
-import { TUNE_BARS, TUNE_PRESENTATION_WEIGHTS, TUNE_SHORT_TRIP_MEASURES } from '../constants';
+import { TUNE_BARS, TUNE_PRESENTATION_WEIGHTS, TUNE_SHORT_TRIP_MEASURES, TUNE_WANDER_PRIMARY_ODDS } from '../constants';
 import { nextChordStart } from './harmonySystem';
 import { journeyKey, journeyTripAt } from './melodyJourney';
 import type { Robot } from '../types/Robot';
@@ -221,17 +221,32 @@ const DUET_CYCLE_BARS = 2;
  *    feature A's four-bar cycle; no second part.
  *  - duet: two-bar cycles from the span's start; the first part sings the primary on every bar, the second rests on a
  *    cycle's first bar and sings the secondary on its second, so a cycle cut short by the span's end has a rest.
+ *  - wandering: one part, a one-bar cycle. The span's first bar sings the primary; a later bar sings the primary when
+ *    the first draw of `${worldKey}:tune:wander:${index}:${barOfSpan}` is under TUNE_WANDER_PRIMARY_ODDS, else the
+ *    secondary.
+ *  - sparse: one part, a one-bar cycle, on the span's two edges only: the primary on its first bar, the secondary on
+ *    its last, and no part between. A span of one bar sings the primary alone.
  */
-export function tunePartsAt(_worldKey: string, place: TunePlace, presentation: TunePresentation): TuneParts {
+export function tunePartsAt(worldKey: string, place: TunePlace, presentation: TunePresentation): TuneParts {
   const measure = place.span.start + place.barOfSpan;
   switch (presentation) {
+    case 'alternating':
+      return { first: { sings: place.bar === null ? 'own' : (place.bar as 0 | 1), cycleStart: place.cycleStart }, second: null };
     case 'duet': {
       const into = place.barOfSpan % DUET_CYCLE_BARS;
       const cycleStart = measure - into;
       return { first: { sings: 0, cycleStart }, second: { sings: into === 0 ? 'rest' : 1, cycleStart } };
     }
-    default:
-      return { first: { sings: place.bar === null ? 'own' : (place.bar as 0 | 1), cycleStart: place.cycleStart }, second: null };
+    case 'wandering': {
+      const primary =
+        place.barOfSpan === 0 || alea(`${worldKey}:tune:wander:${place.span.index}:${place.barOfSpan}`)() < TUNE_WANDER_PRIMARY_ODDS;
+      return { first: { sings: primary ? 0 : 1, cycleStart: measure }, second: null };
+    }
+    case 'sparse': {
+      if (place.barOfSpan === 0) return { first: { sings: 0, cycleStart: measure }, second: null };
+      if (measure === place.span.end - 1) return { first: { sings: 1, cycleStart: measure }, second: null };
+      return { first: null, second: null };
+    }
   }
 }
 

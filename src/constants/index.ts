@@ -334,6 +334,9 @@ export const TUNE_AMOUNT_MAX = 100;
  *  order: alternating, duet, wandering, sparse (docs/specs/WORLD_MELODY_B.md §1.3, B3; Crawford's "front-weighted
  *  seeded list", the numbers a first cut he took with the spec's defaults, 2026-11-29). */
 export const TUNE_PRESENTATION_WEIGHTS = [4, 3, 2, 1] as const;
+/** A wandering span's bar after its first sings the primary on a roll under this, the secondary otherwise
+ *  (docs/specs/WORLD_MELODY_B.md §1.4; Crawford's draft: "33 % secondary"). */
+export const TUNE_WANDER_PRIMARY_ODDS = 2 / 3;
 
 /**
  * Whether background-depth buildings host work sites (jobHosts.ts's isWorkSiteEligible). True
