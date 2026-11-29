@@ -861,6 +861,49 @@ describe('the presentation draw (roadmap 95 feature B, spec B §1.3)', () => {
     expect(new Set(forwards).size).toBeGreaterThan(1);
   });
 
+  it('counts barOfSpan from the span first measure as 0 up to its last, on every carrying span', () => {
+    let spans = 0;
+    for (const world of WORLDS) {
+      for (const span of runSpans(world).slice(0, 40)) {
+        for (let m = span.start; m < span.end; m++) {
+          expect(tunePlaceAt(world, 100, m)?.barOfSpan, `${world} m${m}`).toBe(m - span.start);
+        }
+        spans++;
+      }
+    }
+    expect(spans).toBeGreaterThan(WORLDS.length * 30);
+  });
+
+  it('is afterSilence on span 0 and on a carrying span after one that did not carry, on every measure of it', () => {
+    let afterQuiet = 0;
+    let afterTune = 0;
+    for (const world of WORLDS) {
+      for (const span of runSpans(world).slice(0, 60)) {
+        if (!carriesAt(world, 50, span.index)) continue;
+        const want = span.index === 0 || !carriesAt(world, 50, span.index - 1);
+        for (const m of [span.start, span.start + 1, span.end - 1]) {
+          if (m >= span.end) continue;
+          expect(tunePlaceAt(world, 50, m)?.afterSilence, `${world} span ${span.index} m${m}`).toBe(want);
+        }
+        if (want && span.index > 0) afterQuiet++;
+        if (!want) afterTune++;
+      }
+    }
+    // Precondition: both kinds of later span are met.
+    expect(afterQuiet).toBeGreaterThan(20);
+    expect(afterTune).toBeGreaterThan(20);
+  });
+
+  it('is never afterSilence at 100 past span 0, nor anywhere under always', () => {
+    for (const world of WORLDS) {
+      for (const span of runSpans(world).slice(0, 40)) {
+        expect(tunePlaceAt(world, 100, span.start)?.afterSilence, `${world} span ${span.index}`).toBe(span.index === 0);
+        expect(tunePlaceAt(world, 0, span.start, true)?.afterSilence, `${world} always span ${span.index}`).toBe(false);
+        expect(tunePlaceAt(world, 0, span.end - 1, true)?.afterSilence, `${world} always span ${span.index}`).toBe(false);
+      }
+    }
+  });
+
   it('draws the four at about 40, 30, 20 and 10 % over 4,000 keys', () => {
     const counts = new Map<TunePresentation, number>(TUNE_PRESENTATIONS.map((p) => [p, 0]));
     const KEYS = 4000;

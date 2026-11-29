@@ -134,7 +134,7 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 
   **Estimated scope:** S
 
-- [ ] **Task 3: `tunePresentation.ts` — `barOfSpan` and `afterSilence`**
+- [x] **Task 3: `tunePresentation.ts` — `barOfSpan` and `afterSilence`**
 
   **Description:** Spec §4's `TunePlace`. `barOfSpan` is the measure less the span's start; `afterSilence` is true
   when the span before did not carry (span 0 included) and the listening switch is off. `clear` stays as today, for
@@ -143,14 +143,14 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   **Proof:** RED test — `src/engine/tunePresentation.test.ts`.
 
   **Acceptance criteria:**
-  - [ ] `barOfSpan` is 0 on a span's first measure and counts up to its last.
-  - [ ] `afterSilence` is true on span 0 and on a carrying span after one that did not carry; false after a carrying
+  - [x] `barOfSpan` is 0 on a span's first measure and counts up to its last.
+  - [x] `afterSilence` is true on span 0 and on a carrying span after one that did not carry; false after a carrying
         span and everywhere under `always`.
-  - [ ] Feature A's `tunePresentation.test.ts` cases pass unchanged.
+  - [x] Feature A's `tunePresentation.test.ts` cases pass unchanged.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tunePresentation.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/tunePresentation.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 2.
 

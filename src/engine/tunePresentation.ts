@@ -120,6 +120,11 @@ export interface TunePlace {
   clear: boolean;
   /** The span's drawn presentation, before the engine's fallback: alternating for span 0 (spec B §1.3). */
   presentation: TunePresentation;
+  /** The measure's bar counted from the span's first, as 0 (spec B §1.4). */
+  barOfSpan: number;
+  /** The span follows one without the tune (span 0 does) and the listening switch is off: what puts its first bars
+   *  in the clear (spec B §1.7, B11). */
+  afterSilence: boolean;
 }
 
 /** A cycle in measures (§1.11, A16): the tune's bars, then as many of the lead's own. */
@@ -172,8 +177,18 @@ export function tunePlaceAt(worldKey: string, amount: number, at: number, always
   const into = (measure - span.start) % CYCLE_MEASURES;
   const cycleStart = measure - into;
   const bar = into < TUNE_BARS && cycleStart + TUNE_BARS <= span.end ? into : null;
-  const clear = bar !== null && cycleStart === span.start && !carrying(span.index - 1);
-  return { span, carried, cycleStart, bar, clear, presentation: spanPresentation(worldKey, span.index) };
+  const afterSilence = !carrying(span.index - 1);
+  const clear = bar !== null && cycleStart === span.start && afterSilence;
+  return {
+    span,
+    carried,
+    cycleStart,
+    bar,
+    clear,
+    presentation: spanPresentation(worldKey, span.index),
+    barOfSpan: measure - span.start,
+    afterSilence,
+  };
 }
 
 // ========================================
