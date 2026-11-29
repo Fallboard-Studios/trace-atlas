@@ -1,7 +1,8 @@
 # Idea: The world melody — a tune each world keeps, sung by its robots
 
-**Status: feature A built** (2026-11-29, on `feature/world-melody`; its spec's §8, "As built"). Features B and C are
-ideas, and the next step is B's interview ([What comes next](#what-comes-next-2026-11-29)). Refined with Crawford in
+**Status: feature A built and merged** (2026-11-29, PR #662; its spec's §8, "As built"). Feature B's first slice is
+interviewed: its [intent](../intent/world-melody-b.md) (2026-11-29) is the record for it, and its spec is next. The
+rest of B, and C, are ideas ([What comes next](#what-comes-next-2026-11-29)). Refined with Crawford in
 one `/idea-refine` session, 2026-11-27. The first feature
 was interviewed, specced and planned the same day: its [intent](../intent/world-melody.md), its
 [spec](../specs/WORLD_MELODY.md) (approved 2026-11-27) and its [plan](../tasks/WORLD_MELODY.md) are the record for
@@ -301,8 +302,9 @@ Feature A is built as its spec's §8 records. Every lead now comes from the orde
 attack cannot reach (Gate B, "Let slow robots lead too", "Order, ties away").
 
 **Crawford's next idea** (2026-11-29, his words): variations of the two-bars-on, two-bars-off cycle come next, and "at
-that point i think i'll silo out slow robots to play only during certain variations". Nothing more about it is
-written down: which variations, how a trip picks one, and which ones a slow robot may lead are all for the interview.
+that point i think i'll silo out slow robots to play only during certain variations". Interviewed
+2026-11-29: four presentations (alternating, duet, wandering, sparse), picked per span, and a slow robot never gives a
+span its first hearing. The [intent](../intent/world-melody-b.md) is the record.
 
 **The order (Claude's recommendation, 2026-11-29; he asked for it to be recorded):**
 
