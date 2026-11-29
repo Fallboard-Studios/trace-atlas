@@ -505,6 +505,112 @@ side, up to `JOURNEY_CALM_VELOCITY_CUT` (0.4) quieter on the calm side (same sec
   ([COMPANIES.md](COMPANIES.md#editing-semantics-broadcast-not-link)); a save and a world link carry both as overrides
   ([SESSION_STORAGE.md](SESSION_STORAGE.md)). The home melody is still not saved.
 
+## The world tune (roadmap 95)
+
+Spec [docs/specs/WORLD_MELODY.md](specs/WORLD_MELODY.md) (§1.18 records the rules Crawford moved after his first
+listen and at Gate B); plan [docs/tasks/WORLD_MELODY.md](tasks/WORLD_MELODY.md), whose Results hold every figure
+below. A world has a two-bar tune worked out from its coordinates. In some spans of the fleet's journey one robot
+sings it in place of its own melody, two bars in every four, and the others sit lower. One dial, Melody in Fleet
+Params, sets how many spans carry it. The tune and its presentation are pure modules: nothing about the tune is
+stored or saved except the dial.
+
+### The tune (`src/engine/worldTune.ts`)
+
+`worldTune(worldKey)` is a pure function of the world's key (`worldKeyOf(coordinates)`, `` `${x}:${y}` ``) and the
+chord table. Each part draws from an `alea` stream of its own, so a change to one rule does not reshuffle the others:
+
+| Stream | What it draws |
+|---|---|
+| `` `${worldKey}:tune:shares` `` | the shares and the syncopation (`tuneShares`) |
+| `` `${worldKey}:tune:rhythm` `` | the long notes, then the short notes (`placeLongNotes`, `placeShortNotes`) |
+| `` `${worldKey}:tune:notes` `` | the Pitch Repeat, then each note's place (`tunePlaces`) |
+
+Each step takes a `rand` and a fixed number of draws, used or not. The tune is made once per key, kept and frozen.
+`WorldTune` carries its `leader`, `shares`, `syncopation`, `notes` and `pitchRepeat`. The grid is two bars of
+sixteenths (`TUNE_BARS` × `DEFAULT_SUBDIVISIONS`, 32); each rhythm step takes the grid's length as an argument.
+
+- **The shares** (`tuneShares`). The rhythm is shared between long notes (longer than a quarter), short notes (a
+  quarter and shorter) and rests. A roll picks which share leads: long notes under `TUNE_LEAD_ODDS_LONG` (0.5), short
+  notes on the next `TUNE_LEAD_ODDS_SHORT` (0.3), rests otherwise. A note leader takes an even draw of
+  `TUNE_LEAD_SHARE_MIN`–`MAX` (0.5–0.7) of the tune; a rest leader `TUNE_REST_LEAD_SHARE_MIN`–`MAX` (0.4–0.6). The
+  second share is `TUNE_SECOND_SHARE_MIN`–`MAX` (0.15–0.25) of what the leader leaves (the rests' when notes lead, the
+  short notes' when rests lead), and the third is the remainder. The shares become whole sixteenths that sum to the
+  grid by largest remainder. The syncopation is a fourth draw, 0 to 1.
+- **The long notes** (`placeLongNotes`). The long share is split into as many different lengths as it holds, each
+  `TUNE_LONG_MIN_SIXTEENTHS` (5) to `TUNE_NOTE_MAX_SIXTEENTHS` (16), set down inside the grid without overlap, with
+  `round(syncopation × how many)` of them starting off a beat. The split, the order and the places are even picks among
+  the ways that keep that count. Syncopation beats variety: where no split into that many lengths keeps the count, one
+  length fewer is tried. A note may cross the bar line; none runs past the grid.
+- **The short notes** (`placeShortNotes`). The short share is cut into one note of every short length (1 to 4
+  sixteenths) for each whole ten, and what is left as the most different short lengths that sum to it. The same
+  syncopation share of them aims off the beat. Placed longest first on the sixteenths the long notes leave, each on an
+  even pick among the free starts of its kind; a note that fits nowhere is made a sixteenth shorter, and one that
+  reaches nothing is left out. The sixteenths no note covers are the rests.
+- **The notes** (`tunePlaces`, `tuneLine`). A note's pitch is a **place** in the chord table's eight commonest notes
+  (`commonNotes`, 0 the commonest), never a letter: index data under the Melody Logic guardrail. The tune is a line on
+  `commonLadder()` (the places from the lowest note to the highest). The first note is a weighted draw, the commoner the
+  likelier (`NOTE_INDEX_WEIGHTS`). Every later note steps 1 to `TUNE_STEP_RUNGS` (2) rungs, or on a roll under
+  `TUNE_LEAP_ODDS` (0.2) leaps up to `TUNE_LEAP_RUNGS` (4), never onto the note before. Bar 2 answers bar 1: its first
+  `round(pitchRepeat × (its notes − 1))` notes copy bar 1's opening, the Pitch Repeat an even draw of
+  `TUNE_PITCH_REPEAT_MIN`–`MAX` (0.2–1) a world, and the rest are its own. `TUNE_LINE_TRIES` (8) lines are drawn, each
+  ended on place 0, and the first with a **shape** is kept: `TUNE_MIN_PITCHES` (4) different pitches (or as many as the
+  tune has notes of its own), one highest note, and an ending a step or a leap from the note before. With none, the line
+  with the most pitches. Over the 121 sim worlds, 101 tunes have four pitches or more, and the median is four.
+
+### The tune on a chord, in a singer's register
+
+- **On a chord.** Each note plays the first slot of the chord that holds it (`noteOnChord`). Where the chord lacks it,
+  it bends to the chord note fewest semitones away; a tie goes to the note the tune is not using on this chord, else
+  the lower. A bend past C or B moves the octave so the bend stays the small step it is. Worked out once for each chord
+  a tune meets, from the chord's notes alone (`tuneOnChord`), so nothing here reads how long a chord holds.
+- **A singer's version** (`singersTune(tune, palette, { floor, octaveRange })`), one list of `MelodyEvent`s a bar. A
+  note at least `floor` sixteenths long is kept; any other is tied into the kept note before it, which sounds on to its
+  end; one with no kept note before it is left out; the tune's longest note is always kept. So a floor of 1 sings every
+  note, a slow singer ties away what its attack cannot climb, and every tune has a note at every floor. Each event
+  sounds in the middle octave of the singer's range, `floor((min + max) / 2)`, moved by a bend's octave where that
+  stays inside the range. An event carries `sixteenths` and no rest, mark, pitch step or pitch lock, so it plays as
+  written; its id is `` `tune:${start}` ``.
+
+### Spans, the cycle and who sings (`src/engine/tunePresentation.ts`)
+
+- **Spans** (`tuneSpanAt(worldKey, measure)`). A span is a trip of the fleet's journey (`journeyTripAt` on the world's
+  Fleet key) longer than `TUNE_SHORT_TRIP_MEASURES` (4), with every short trip after it. Span 0 starts at measure 0.
+  Every later span starts on the first chord start at or after its trip's start (`nextChordStart`), so a presentation
+  hands over on a chord change.
+- **Which spans carry it** (`tunePlaceAt(worldKey, amount, measure)`). Span 0 carries the tune whenever the dial is
+  above 0, so a world opens on its tune. A later span carries it when its roll, the first draw of
+  `` `${worldKey}:tune:span:${index}` ``, is under `amount ÷ 100`, so raising the dial only adds spans. No history:
+  every span is read as if the dial had always held.
+- **The cycle.** A carrying span is cut into cycles of four measures from its first: the tune's two bars, then two of
+  the lead's own. A statement that would not finish inside its span is not started. The first cycle of a carrying span
+  that follows one without the tune (span 0 too) is a **statement in the clear**: on its tune bars the others drop
+  further ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)).
+- **The order** (`tuneOrder(worldKey, roster, carried)`). Each robot has a place, the first draw of
+  `` `${worldKey}:tune:order:${robotId}` ``. The freelancers come first in place order, then the company robots, and
+  each list is turned by how many carrying spans came before, so each carrying span starts on the next robot.
+- **The lead** (`tuneLeadAt(measure)` in `AudioEngine.ts`). The first robot of the order that can sing, however slow
+  its attack (Crawford, Gate B, 2026-11-29: "Let slow robots lead too", "Order, ties away"). It can sing when it is not
+  on the Click Track, has no station fade, does not leave on one of the statement's measures (`exitsAtMeasure`) and can
+  trigger now (`mayRobotTrigger`: Mute, Solo, the dock, the Audio Load Budget, a voice). It is chosen on a cycle's
+  first read and kept for the cycle while it can still trigger; when it no longer can, the next that can sing takes
+  over. A measure with nobody has no lead.
+
+At the Classic band of 70 to 100 (Task 18's run, 121 worlds over 2,000 measures): at 70 a statement sounds in 37.4 %
+of measures and the median world's longest stretch without one is 72 measures (288 s at 60 BPM); at 100, 53.2 % and
+2 measures.
+
+### The dial and the listening switch
+
+- **The dial** is `audioStore.tuneAmount`, whole percent, `TUNE_AMOUNT_MIN`–`MAX` (0–100), 0 off. It is drawn with
+  each world's name, as the tempo is, into the theme's `tuneAmount` band (Classic's 70–100), so a new name draws it
+  again and a plot move under the same name keeps a hand-set value. The store pushes it to
+  `AudioEngine.setTuneAmount`. The control is Fleet Params > World > Pacing, row 3 under Tempo and Humanize
+  (`TUNE_AMOUNT_SCHEMA`, copy `fleet.pacing.tuneAmount`, "Melody"). It is saved and linked
+  ([SESSION_STORAGE.md](SESSION_STORAGE.md#the-world-tunes-dial-across-a-save-and-a-share-link-roadmap-95)).
+- **The listening switch**, on the dev server only (`DEV_TUNING`; `src/utils/debugParams.ts`): `?tune=always` makes
+  every span carry the tune whatever the dial, so nothing is in the clear; `?lead=<n>` puts the roster's n-th robot
+  first in the order. Neither is stored, saved or linked.
+
 ## Constants of Interest
 
 - `PERFORMANCE_MIN = 0`, `PERFORMANCE_MAX = 100` (`src/constants/index.ts`) — the shared range of Dynamics, Rests and Accents.
@@ -527,6 +633,12 @@ side, up to `JOURNEY_CALM_VELOCITY_CUT` (0.4) quieter on the calm side (same sec
   measure can hold; `DEFAULT_JOURNEY_MAX_INTENSITY = 0`; `JOURNEY_TIME_MAX = 16`, every journey's max time;
   `DEFAULT_JOURNEY = 'own'`. `JOURNEY_SETTINGS = ['own', 'company', 'fleet']` sits beside its type, `JourneySetting`,
   in `src/types/Robot.ts`.
+- The world tune (`src/constants/index.ts`; first cuts, none moved at the gates): `TUNE_BARS = 2`; the shares
+  `TUNE_LEAD_ODDS_LONG = 0.5`, `TUNE_LEAD_ODDS_SHORT = 0.3`, `TUNE_LEAD_SHARE_MIN`/`MAX = 0.5`/`0.7`,
+  `TUNE_REST_LEAD_SHARE_MIN`/`MAX = 0.4`/`0.6`, `TUNE_SECOND_SHARE_MIN`/`MAX = 0.15`/`0.25`; the lengths
+  `TUNE_LONG_MIN_SIXTEENTHS = 5`, `TUNE_NOTE_MAX_SIXTEENTHS = 16`; the line `TUNE_PITCH_REPEAT_MIN`/`MAX = 0.2`/`1`,
+  `TUNE_LEAP_ODDS = 0.2`, `TUNE_STEP_RUNGS = 2`, `TUNE_LEAP_RUNGS = 4`, `TUNE_MIN_PITCHES = 4`, `TUNE_LINE_TRIES = 8`;
+  `TUNE_SHORT_TRIP_MEASURES = 4`; the dial `TUNE_AMOUNT_MIN`/`MAX = 0`/`100`. The dip's are in AUDIO_SYSTEM.md.
 - `OCTAVE_JUMP_CHANCE = 0.15` — before each note after the first, the chance the melody jumps to another octave: any octave
   inside Octave Min–Max other than the one it is in, near or far, picked evenly. Until 2026-11-13 a jump went only to an octave
   more than one away: in the three-octave registers a melody that started at an edge leapt straight to the other edge and never
@@ -565,6 +677,14 @@ via a step registry keyed by `startStep`.
 ## Playback Integration
 
 The playback layer plays each measure's melody: the registered home melody, developed for that measure by the robot's journey ([The melody journey](#the-melody-journey-roadmap-92); the engine's read is in [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)). It uses the melody events as index-based cues and applies the palette of the note's own measure (`paletteForMeasure`, [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)) at scheduling time. The generator itself only produces the event structure; the actual pitch is resolved by the engine when the note is scheduled. An event's `rest` and `mark` are resolved there too (`resolveArticulation` in `processMelodyStep`): a shortened note is scheduled as seconds at the live tempo, floored at `MIN_SOUNDING_SECONDS`, and a mark's velocity factor rides the `accentMultiplier` beside the motif-group accent — see [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline).
+
+**The world tune's switch is in the registry** ([The world tune](#the-world-tune-roadmap-95)). `stepNotes` asks for the
+measure's lead once a step and, on a bar of the tune, hands `entriesForStep` the lead and the measure's palette. The
+lead then gets that bar's entries in place of its own (`tuneOnStep`, `melodyRegistry.ts`): `singersTune` on that chord,
+in its octave range, at its own floor (`journey.floor`), kept by bar, chord, octave range, floor and world key, so an
+attack edit works the tune out again. The entries carry no accent, level or floor, so the tune plays as written.
+Every other robot, and the lead on its own bars, plays its journey's melody. A lead on the Click Track, or one the store
+does not hold, plays what is registered.
 
 `AudioEngine`'s playback scheduler ticks on `'16n'` — 16 ticks per measure — so the 16 `startStep` slots this generator produces map 1:1 onto a single measure, exactly matching the "one measure, 16 subdivisions" model above. (This alignment was previously broken — the scheduler ticked on `'8n'`, stretching every melody's loop to 2 measures at half the tuned density — and was fixed to match this generator's model rather than the other way around.)
 

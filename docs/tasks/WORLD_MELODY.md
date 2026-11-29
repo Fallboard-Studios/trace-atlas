@@ -1291,7 +1291,7 @@ Humanize's seed-once path (Architecture Decisions).
 
 ### Phase 8: Docs
 
-- [ ] **Task 35: `docs/MELODY_SYSTEM.md`, `docs/HARMONY_SYSTEM.md` — the tune as shipped**
+- [x] **Task 35: `docs/MELODY_SYSTEM.md`, `docs/HARMONY_SYSTEM.md` — the tune as shipped**
 
   **Description:** MELODY_SYSTEM.md gains a section for the world tune: the shares, the rhythm, the notes, the tune
   on a chord, a singer's version, spans, the cycle, who sings, and the registry's switch in Playback Integration.
