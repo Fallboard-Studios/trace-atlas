@@ -192,6 +192,50 @@ export function tunePlaceAt(worldKey: string, amount: number, at: number, always
 }
 
 // ========================================
+// WHAT EACH PART SINGS (docs/specs/WORLD_MELODY_B.md §1.4)
+// ========================================
+
+/** What a part sings on a bar (spec B §1.4): the primary (bar 0 of the tune), the secondary (bar 1), its own melody,
+ *  or nothing. */
+export type TuneSings = 0 | 1 | 'own' | 'rest';
+
+/** One part on a measure: what it sings, and the first measure of its cycle, where the engine chooses its robot. */
+export interface TunePartOn {
+  sings: TuneSings;
+  cycleStart: number;
+}
+
+/** A measure's parts under a presentation (spec B §1.4): null where there is no part on this bar. */
+export interface TuneParts {
+  first: TunePartOn | null;
+  second: TunePartOn | null;
+}
+
+/** Duet's cycle in bars (spec B §1.4): the primary over a rest, then the primary under the secondary. */
+const DUET_CYCLE_BARS = 2;
+
+/**
+ * What each part sings on `place`'s measure under `presentation`, and its cycle's first measure (spec B §1.4). Counted
+ * in bars from the span's first measure (`barOfSpan`), never in chords. Pure.
+ *  - alternating: the first part sings the tune's bar where `place.bar` has one, its own melody where it is null, on
+ *    feature A's four-bar cycle; no second part.
+ *  - duet: two-bar cycles from the span's start; the first part sings the primary on every bar, the second rests on a
+ *    cycle's first bar and sings the secondary on its second, so a cycle cut short by the span's end has a rest.
+ */
+export function tunePartsAt(_worldKey: string, place: TunePlace, presentation: TunePresentation): TuneParts {
+  const measure = place.span.start + place.barOfSpan;
+  switch (presentation) {
+    case 'duet': {
+      const into = place.barOfSpan % DUET_CYCLE_BARS;
+      const cycleStart = measure - into;
+      return { first: { sings: 0, cycleStart }, second: { sings: into === 0 ? 'rest' : 1, cycleStart } };
+    }
+    default:
+      return { first: { sings: place.bar === null ? 'own' : (place.bar as 0 | 1), cycleStart: place.cycleStart }, second: null };
+  }
+}
+
+// ========================================
 // THE ORDER OF SINGERS (§1.12)
 // ========================================
 

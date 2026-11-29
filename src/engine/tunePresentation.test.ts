@@ -3,8 +3,16 @@
 // ========================================
 import { describe, it, expect, vi } from 'vitest';
 import alea from 'alea';
-import { presentationOfDraw, spanPresentation, TUNE_PRESENTATIONS, tuneOrder, tunePlaceAt, tuneSpanAt } from './tunePresentation';
-import type { TunePresentation, TuneSpan } from './tunePresentation';
+import {
+  presentationOfDraw,
+  spanPresentation,
+  TUNE_PRESENTATIONS,
+  tuneOrder,
+  tunePartsAt,
+  tunePlaceAt,
+  tuneSpanAt,
+} from './tunePresentation';
+import type { TunePlace, TunePresentation, TuneSpan } from './tunePresentation';
 import * as harmonySystem from './harmonySystem';
 import { nextChordStart, paletteForMeasure } from './harmonySystem';
 import { journeyKey, journeyTripAt } from './melodyJourney';
@@ -915,5 +923,87 @@ describe('the presentation draw (roadmap 95 feature B, spec B §1.3)', () => {
       const share = counts.get(presentation)! / KEYS;
       expect(Math.abs(share - TUNE_PRESENTATION_WEIGHTS[i] / TOTAL), `${presentation}: ${share}`).toBeLessThan(0.02);
     }
+  });
+});
+
+// What each part sings, bar by bar (roadmap 95 feature B, docs/specs/WORLD_MELODY_B.md §1.4).
+describe('tunePartsAt (roadmap 95 feature B, spec B §1.4)', () => {
+  /** Every carrying measure of `world`'s first 400 at `amount`, with its place. */
+  const placesOf = (world: string, amount: number) =>
+    Array.from({ length: 400 }, (_, m) => ({ m, place: tunePlaceAt(world, amount, m) })).filter(
+      (read): read is { m: number; place: TunePlace } => read.place !== null,
+    );
+
+  describe('alternating', () => {
+    it('gives the first part the bar of the tune where place.bar has one and own where it is null, on the alternating cycle, with no second part', () => {
+      let tuneBars = 0;
+      let own = 0;
+      for (const world of WORLDS) {
+        for (const amount of [50, 100]) {
+          for (const { m, place } of placesOf(world, amount)) {
+            const parts = tunePartsAt(world, place, 'alternating');
+            const label = `${world} at ${amount} m${m}`;
+            expect(parts.first, label).toEqual({ sings: place.bar ?? 'own', cycleStart: place.cycleStart });
+            expect(parts.second, label).toBeNull();
+            if (place.bar === null) own++;
+            else tuneBars++;
+          }
+        }
+      }
+      // Precondition: both kinds of bar are read, many times.
+      expect(tuneBars).toBeGreaterThan(1000);
+      expect(own).toBeGreaterThan(1000);
+    });
+  });
+
+  describe('duet', () => {
+    it('sings the primary in the first part on every bar, and rests then sings the secondary in the second, on two-bar cycles from the span first measure', () => {
+      let read = 0;
+      for (const world of WORLDS) {
+        for (const { m, place } of placesOf(world, 100)) {
+          const parts = tunePartsAt(world, place, 'duet');
+          const into = (m - place.span.start) % 2;
+          const label = `${world} m${m}`;
+          expect(parts.first, label).toEqual({ sings: 0, cycleStart: m - into });
+          expect(parts.second, label).toEqual({ sings: into === 0 ? 'rest' : 1, cycleStart: m - into });
+          read++;
+        }
+      }
+      expect(read).toBeGreaterThan(3000);
+    });
+
+    it('ends a span of odd length on a cycle cut to its first bar: the second part rests there', () => {
+      // Under today's two-measure chords every span is even, so the span is written for the case: 10 to 15.
+      const span = { index: 3, start: 10, end: 15 };
+      const placeOn = (m: number): TunePlace => ({
+        span,
+        carried: 2,
+        cycleStart: m - ((m - 10) % 4),
+        bar: null,
+        clear: false,
+        presentation: 'duet',
+        barOfSpan: m - 10,
+        afterSilence: false,
+      });
+      const sung = [10, 11, 12, 13, 14].map((m) => tunePartsAt('odd', placeOn(m), 'duet'));
+      expect(sung.map((parts) => [parts.first?.sings, parts.second?.sings])).toEqual([[0, 'rest'], [0, 1], [0, 'rest'], [0, 1], [0, 'rest']]);
+      expect(sung.map((parts) => parts.first?.cycleStart)).toEqual([10, 10, 12, 12, 14]);
+      expect(sung.map((parts) => parts.second?.cycleStart)).toEqual([10, 10, 12, 12, 14]);
+      // On the live worlds, an even span's last bar sings the secondary.
+      for (const world of WORLDS) {
+        for (const live of runSpans(world).slice(0, 20)) {
+          if ((live.end - live.start) % 2 === 1) continue;
+          expect(tunePartsAt(world, tunePlaceAt(world, 100, live.end - 1)!, 'duet').second?.sings, `${world} span ${live.index}`).toBe(1);
+        }
+      }
+    });
+
+    it('is a pure read: the same parts for the same place on a second read, whatever was read between', () => {
+      const world = WORLDS[1];
+      const reads = placesOf(world, 100);
+      const first = reads.map(({ place }) => tunePartsAt(world, place, 'duet'));
+      for (const { place } of reads.slice(0, 50)) tunePartsAt(world, place, 'alternating');
+      expect(reads.map(({ place }) => tunePartsAt(world, place, 'duet'))).toEqual(first);
+    });
   });
 });

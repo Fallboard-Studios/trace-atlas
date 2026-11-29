@@ -158,7 +158,7 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 
   **Estimated scope:** XS
 
-- [ ] **Task 4: `tunePresentation.ts` — `tunePartsAt` for alternating and duet**
+- [x] **Task 4: `tunePresentation.ts` — `tunePartsAt` for alternating and duet**
 
   **Description:** Spec §1.4's first two rows. `TuneSings` and `TuneParts`; `tunePartsAt(worldKey, place,
   presentation)` gives what each part sings on the measure and the first measure of its cycle. Alternating: the first
@@ -169,15 +169,15 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   **Proof:** RED test — `src/engine/tunePresentation.test.ts`, a table a presentation.
 
   **Acceptance criteria:**
-  - [ ] Alternating's first part agrees with `place.bar` on every measure of the 8 test worlds' first 400 measures
+  - [x] Alternating's first part agrees with `place.bar` on every measure of the 8 test worlds' first 400 measures
         (0 or 1 where `bar` is, `own` where it is null), with `cycleStart` equal to `place.cycleStart`.
-  - [ ] Duet: 0 on every bar; the second part `rest` on even `barOfSpan` and 1 on odd; on a span of odd length the
+  - [x] Duet: 0 on every bar; the second part `rest` on even `barOfSpan` and 1 on odd; on a span of odd length the
         last bar has the second part `rest`; `cycleStart` is the cycle's first measure.
-  - [ ] Mutant: duet's `rest` and 1 swapped.
+  - [x] Mutant: duet's `rest` and 1 swapped.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tunePresentation.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/tunePresentation.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 3.
 
