@@ -15,7 +15,9 @@ his ruling that a hanging note rings). Roadmap
 [95](../todo/roadmap.md#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots), the first of its three
 features. **Approved by Crawford, 2026-11-27,** with his answers to §7.2's seven questions; Q2's answer changed §1.15
 (the dial is drawn again with each world, and is not built on Humanize's path). The plan is
-[docs/tasks/WORLD_MELODY.md](../tasks/WORLD_MELODY.md).
+[docs/tasks/WORLD_MELODY.md](../tasks/WORLD_MELODY.md). **Built 2026-11-29** on `feature/world-melody`; §8, "As
+built", lists the constants as shipped, what each gate moved, §5.5 criterion by criterion and where the build left
+this spec. §1.18 records the rules his listens changed.
 
 **Where the facts come from.** Everything marked **(code)** was read on 2026-11-27 on `docs/world-melody-idea`, which
 sits on `main` at c32a5212. Numbers marked **(measured)** are from the scratch probes recorded in
@@ -900,3 +902,101 @@ ok. 7) no." Each question is kept as it was asked, with its answer after it.
   measurement enough, or does he want the Pixel listen before the merge, as the audio palette series had? **Answer:
   "no".** Read as: no Pixel listen before the merge, the per-step measurement is the bar. The question had two
   halves, so the reading is Claude's (the plan's Open Question 7).
+
+---
+
+## 8. As built (2026-11-29)
+
+Built on `feature/world-melody`, one commit a task, Tasks 1 to 37 with Task 34a. The plan's Results hold every run,
+every mutant and every check; this section is the summary. The docs describe the tune as it is now:
+[MELODY_SYSTEM.md](../MELODY_SYSTEM.md#the-world-tune-roadmap-95), [HARMONY_SYSTEM.md](../HARMONY_SYSTEM.md#api),
+[AUDIO_SYSTEM.md](../AUDIO_SYSTEM.md#note-resolution-pipeline), [SESSION_STORAGE.md](../SESSION_STORAGE.md) and
+[PROCEDURAL_GENERATION.md](../PROCEDURAL_GENERATION.md).
+
+### 8.1 The constants as shipped
+
+In `src/constants/index.ts`: `TUNE_BARS = 2`; `TUNE_LEAD_ODDS_LONG = 0.5`, `TUNE_LEAD_ODDS_SHORT = 0.3`;
+`TUNE_LEAD_SHARE_MIN = 0.5`, `TUNE_LEAD_SHARE_MAX = 0.7`; `TUNE_REST_LEAD_SHARE_MIN = 0.4`,
+`TUNE_REST_LEAD_SHARE_MAX = 0.6`; `TUNE_SECOND_SHARE_MIN = 0.15`, `TUNE_SECOND_SHARE_MAX = 0.25`;
+`TUNE_LONG_MIN_SIXTEENTHS = 5`, `TUNE_NOTE_MAX_SIXTEENTHS = 16`; `TUNE_PITCH_REPEAT_MIN = 0.2`,
+`TUNE_PITCH_REPEAT_MAX = 1`; `TUNE_SHORT_TRIP_MEASURES = 4`; `TUNE_AMOUNT_MIN = 0`, `TUNE_AMOUNT_MAX = 100`. Added
+after the first listen (§1.18): `TUNE_LEAP_ODDS = 0.2`, `TUNE_STEP_RUNGS = 2`, `TUNE_LEAP_RUNGS = 4`,
+`TUNE_MIN_PITCHES = 4`, `TUNE_LINE_TRIES = 8`.
+
+In `src/engine/audioEngine/headroom.ts`: `TUNE_DIP_DB = −4`, `TUNE_CLEAR_DB = −12` and their gains. In
+`AudioEngine.ts`: `TUNE_DIP_RAMP_SECONDS = 0.5`, `TUNE_MEASURES_KEPT = 8`, `TUNE_CYCLES_KEPT = 3`. In
+`src/data/bands/classic.ts`: `tuneAmount: { min: 70, max: 100 }`.
+
+### 8.2 What each gate moved
+
+- **Gate A** (read 2026-11-28, after the build had gone past it on his prompt): the dial's band, 30–70 to **70–100**
+  ("For now 70 - 100"; Task 18). The label stays "Melody" ("Fine for now"). The `singersTune` floor rule is kept
+  ("Keep it"). No constant and no rule A1–A22 moved.
+- **His first listen** (2026-11-28, not a gate): six rules, §1.18. A world opens on its tune; the tune is a shaped
+  line on `commonLadder()` whose second bar answers its first. Two of the six (the lead sings every note; the
+  quickest attack leads) were turned back at Gate B.
+- **Gate B** (2026-11-28 and 29, all eight questions answered, in the plan's Results): one rule moved, Task 34a. The
+  order picks the lead, and a slow lead ties away at its own floor ("Let slow robots lead too", "Order, ties away").
+  `quickestSinger` was then removed at his word. The dip and its ramp were "fine"; the cycle "works as is"; the
+  amount at 70–100 "about right". Two things were not heard: the bends on the Db and B chords, and the statement in
+  the clear ("Didn't notice", both). Nothing moved for them.
+- **Open Question 8** (2026-11-28): a plot move under the same name keeps a hand-set dial, as it keeps the tempo
+  ("Oh right. B.").
+
+### 8.3 §5.5, criterion by criterion
+
+- [x] **A tune is the same on every load, a presentation the same at the same measure with the same robots out.**
+  `worldTune.test.ts` (same key, same tune; frozen), `tunePresentation.test.ts` (same world, same spans, rolls and
+  order, whichever measure is asked first).
+- [x] **Every event's slot is 0 to 7 on every chord.** `worldTune.worlds.test.ts`, the 121 sim worlds on the twelve
+  chords.
+- [x] **The long share met exactly; no overlap; nothing past bar 2.** `worldTune.worlds.test.ts`.
+- [x] **At most one robot on the tune; no other robot's notes differ from the dial at 0.** `AudioEngine.test.ts`'s
+  `stepNotes` cases.
+- [x] **With the dial at 0 the engine's notes are today's, step for step.** `AudioEngine.test.ts`, and the
+  world-transition case moved at ff7426c6 to set the dial to 0.
+- [x] **The trigger and the early announcement give the same notes for a step.** `AudioEngine.test.ts` (a measure's
+  answer is kept once read).
+- [x] **The bus targets as §1.14 says, written once a change, cleared by `killAll`.** `AudioEngine.test.ts`. Built
+  stricter than written: a voice whose target has not moved gets no write.
+- [x] **The dial drawn with each world's name, saved, loaded and linked.** `audioStore.test.ts`,
+  `worldTransition.test.ts`, `sessionDiff.test.ts`, `seedBaseline.test.ts`, `worldDiffCodec.test.ts` (Tasks 27, 30,
+  31).
+- [x] **No more than 2 µs a step over today's at a dial of 100.** Measured 0.61 µs, the median of six rounds; one
+  round read 3.28 µs and is kept in the table as a disturbed one (the plan's Task 24).
+- [x] **Gate A's tables in Results; Gate B passed with its answers recorded; the docs of §2 updated.** Tasks 16, 17
+  and 18 (presence run again at the new band); Gate B's eight answers; Tasks 35 to 37. Two caveats: the tables of
+  Tasks 16 and 17 for the notes and the slow singers were made under the first rules and not made again (§1.18); and
+  no phone listen is recorded for Gate B, which §5.4 asked for.
+
+### 8.4 Where the build left this spec
+
+Each is in its task's commit and the plan's Results, checkpoint by checkpoint.
+
+- **§1.18 is what is built** where it differs from §1.6, §1.10 and §1.14: span 0 carries the tune whenever the dial
+  is on, and is in the clear; the tune is a shaped line (A9's redraw and A10's per-note echo are gone; Pitch Repeat is
+  how much of bar 2 opens as bar 1 did). §1.8, §1.12, A13 and A17 stand as written, after Gate B.
+- **The dial is the share of later spans,** span 0 carrying at every value above 0 (§1.18), where §1.15 and A15 say
+  "the share of spans".
+- **Names and types the spec left open:** `ChordSlot { noteIndex, octaveShift }`; `MeasureTune { lead, palette }`,
+  the registry's fifth argument; `WorldTune` carries `leader` by extending `TuneShares`; `tuneShares` takes the
+  grid's length as the placing steps do; `commonLadder()` is a fourth harmony read; `stepNotes` takes the step's
+  store read as an optional third argument, shared with the dip.
+- **The long notes' draws** are even picks among what can keep the syncopation count, and a count is given up only
+  for the nearest any way of the most lengths has (A4). On two bars neither changes a tune.
+- **Edge reads the spec does not cover:** a negative or non-finite measure reads as the first trip and span 0;
+  `tunePlaceAt` does not clamp the amount (the engine and the store do); a trip whose chord begins no later than the
+  last span's start starts no span; a chord with no note answers slot 0; a lead named on a bar the tune does not have
+  plays its own melody; on a tune bar its version has no note in, the lead is silent.
+- **The lead and the dip:** a kept lead stays while the store holds it, it is off the Click Track and it can trigger,
+  so a fade or exit after the hand-over does not take the tune (A19); leads are kept three cycles deep and answers
+  eight measures; the dip is taken on the first of a measure's steps that fires, not step 1 alone; a voice whose
+  target has not moved gets no write; a bus whose ramp throws is logged and skipped.
+- **The dial:** its unit is "%"; it has no lore word, and its copy is stand-in; no theme names its band, so a theme
+  change in the app never moves it (the path is tested with a column written for the test); loading a save under
+  another name pushes the new name's draw, then the save's value.
+- **The listening switch:** `readTuneSwitch(search, dev)` is the pure boot read; a `?lead` place is digits only;
+  under `?tune=always` the order turns once more than without it, because span 0 counts as carrying.
+- **Found, not changed:** `generateTuneAmount`'s doc comment (`src/utils/globalAudioSeed.ts`) still names Classic's
+  band as [30, 70]; it is 70 to 100. And `AudioEngine.test.ts` is past 500 kB, so lint prints a Babel note on every
+  run (his: "Leave it, gonna do a re-org later").

@@ -649,7 +649,8 @@ at three widths passed on 2026-11-15 (Fleet Params, then the robot, company and 
 Raised by Crawford on 2026-11-27: with the companies and the journey as a backdrop, "we now need a melody to be
 highlighted above all the rest." Refined with him the same day (`/idea-refine`), and its first feature interviewed
 ([intent](../intent/world-melody.md)), specced ([spec](../specs/WORLD_MELODY.md), approved 2026-11-27 with his
-answers to its seven questions) and planned ([plan](../tasks/WORLD_MELODY.md), 37 tasks, nothing built). His
+answers to its seven questions), planned ([plan](../tasks/WORLD_MELODY.md), 37 tasks and Task 34a) and built
+(2026-11-29, on `feature/world-melody`; the spec's §8, "As built"). His
 draft, his decisions, the measurements, the leans and the later features are in
 [docs/ideas/world-melody.md](../ideas/world-melody.md).
 
@@ -667,14 +668,18 @@ ten types restated (second); harmony parts (third).
 
 ### Open
 
-- The first feature is approved and planned, not built. The build is on `feature/world-melody`, with two gates of
-  his: Gate A, the numbers over the 121 sim worlds, before anything is wired, and Gate B, his ear. The spec's
-  assumptions (A1 to A26) stand as first cuts until those gates. Two things in the plan's Open Questions are still
-  his: how his "no" on the cost bar was read, and whether a plot move under the same name should start the dial
-  again. The second and third features get their own interviews after he has heard the first.
-- The Melody Logic guardrail is kept by storing positions in the chord table's most-used list, never a letter
-  (Crawford's yes, 2026-11-27). CLAUDE.md gains one sentence saying so and a clause on its MELODY_SYSTEM.md line (his
-  "ok", 2026-11-27); the plan's Task 37 holds the wording and shows it to him again before that commit.
+- **The first feature is built** on `feature/world-melody` (unpushed; his PR), Tasks 1 to 37 with Task 34a, and both
+  gates are passed. What they moved: **Gate A** set the dial's band to 70 to 100 (from 30 to 70) and kept the label
+  "Melody"; **his first listen** (2026-11-28) changed six rules, so a world opens on its tune and the tune is a shaped
+  line whose second bar answers its first; **Gate B** (2026-11-29) let slow robots lead too, the order picking the
+  lead and a slow lead tying away what its attack cannot reach. A plot move under the same name keeps a hand-set dial,
+  as it keeps the tempo (his "B", 2026-11-28). The spec's §8 has the rest. Not heard at Gate B: the bends on the Db
+  and B chords, and the statement in the clear; no phone listen is recorded.
+- **Next, his (2026-11-29, not built):** variations of the two-bars-on, two-bars-off cycle, "at that point i think
+  i'll silo out slow robots to play only during certain variations". The second and third features (the
+  presentations a trip picks from, harmony parts) still wait for their interviews, so this entry is not archived.
+- The Melody Logic guardrail is kept by storing places in the chord table's commonest notes, never a letter
+  (Crawford's yes, 2026-11-27), and CLAUDE.md says so in that guardrail and on its MELODY_SYSTEM.md line (Task 37).
 - Chords of variable measure length are coming (Crawford, 2026-11-27): the tune is two bars for now, and whether its
   length follows a chord's is open, with roadmap
   [90](#90-the-score-editable-chords-a-clock-with-two-rulers-hand-edited-parts).

@@ -27,7 +27,10 @@ task was built and committed; its acceptance criteria are checked in its commit 
   §1.18): a world opens on its tune, the lead sings every note, the quickest attack leads, and the tune is a line
   with a shape whose second bar answers its first. That listen is not Gate B.
 
-Next: Phase 8 (Task 34a, slow robots lead too, is built).
+- **Phase 8 is built** (2026-11-29, Tasks 35 to 37; Results, "Phase 8"), with the CLAUDE.md wording shown to him
+  and committed at his word. The spec's §8 is the "As built".
+
+Next: Crawford's PR. The feature is complete; roadmap 95's second and third features wait for their interviews.
 
 ## Overview
 
@@ -1337,7 +1340,7 @@ Humanize's seed-once path (Architecture Decisions).
 
   **Estimated scope:** S (docs only)
 
-- [ ] **Task 37: CLAUDE.md's two lines, roadmap 95, and the spec's "As built"**
+- [x] **Task 37: CLAUDE.md's two lines, roadmap 95, and the spec's "As built"**
 
   **Description:** Spec Q6, his "ok". The wording below is shown to him again before the commit, because the
   guardrails are his. In the Melody Logic guardrail, after its first sentence: "The world tune stores places in the
@@ -1366,13 +1369,16 @@ Humanize's seed-once path (Architecture Decisions).
   **Estimated scope:** S (docs only)
 
 ### Checkpoint: Complete
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] Every acceptance criterion above is met, and spec §5.5 is marked criterion by criterion in the spec's "As
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean (Results, "Phase 8").
+- [x] Every acceptance criterion above is met, and spec §5.5 is marked criterion by criterion in the spec's "As
       built".
-- [ ] CLAUDE.md's PR checklist holds: no synth in a component, no timeline or ref in state, all scheduling on the
+- [x] CLAUDE.md's PR checklist holds: no synth in a component, no timeline or ref in state, all scheduling on the
       transport with `MIN_LEAD`, state JSON-serialisable (`tuneAmount` is a number).
-- [ ] Any browser or ear check not done in the session is flagged here, never skipped silently.
-- [ ] Ready for Crawford's PR.
+- [x] Any browser or ear check not done in the session is flagged here, never skipped silently. **Flagged:** no
+      phone listen is recorded for Gate B (spec §5.4 asked for desktop and phone); the bends on the Db and B chords
+      and the statement in the clear were not noticed at Gate B; nothing in Phase 8 was looked at in a browser (docs
+      only).
+- [x] Ready for Crawford's PR.
 
 ## Risks and Mitigations
 
@@ -2523,4 +2529,22 @@ point i think i'll silo out slow robots to play only during certain variations".
 **Checks.** `npm run build:types` clean; `npm run lint` 0 errors (the four standing warnings); `npm test` 15,239
 passed, 0 failed, 2 skipped.
 
-**Next:** Phase 8.
+### Phase 8: the docs (2026-11-29)
+
+Docs only, so no RED test (CLAUDE.md); each task's proof is a read against the shipped source, one commit each.
+
+| Task | Commit | What it wrote |
+|---|---|---|
+| 35 | fe62d8cb | MELODY_SYSTEM.md, "The world tune (roadmap 95)", its constants and the registry's switch; HARMONY_SYSTEM.md's API with every export (`nextChordStart`, `stepInPalette`, `commonNotes`, `commonLadder`, `noteOnChord`) |
+| 36 | 8605fea0 | AUDIO_SYSTEM.md: the lead in the pipeline, `busGainTarget`'s fourth factor and the dip's write, the third world key (85 band keys; the doc's 83 was stale since roadmap 92); SESSION_STORAGE.md: the dial in a save and on the link (`ta`); PROCEDURAL_GENERATION.md: the five `:tune:` streams and `globalAudio.tuneAmount` |
+| 37 | this commit | CLAUDE.md's two lines (shown to him again; "Commit as written"); roadmap 95's entry; the spec's §8, "As built"; this plan's record |
+
+- **Read against the source, not the plan:** every name grepped in the shipped code; the commonest notes' order
+  (D C G F A B Bb Ab) and the ladder by running `commonNotes()` and `commonLadder()`; figures from this Results
+  (Task 18's presence run, Task 24's cost, the first listen's sweep).
+- **Not done:** no `plan.md` line (he has not placed roadmap 95 there).
+- **Found, not changed:** `generateTuneAmount`'s doc comment in `src/utils/globalAudioSeed.ts` still says Classic's
+  band is [30, 70]; it has been 70 to 100 since Task 18. A one-line comment fix, his to ask for.
+- **Checks, on the Task 37 tree.** `npm run build:types` clean. `npm run lint` 0 errors (the four standing warnings
+  and the Babel note). `npm run build` built, with the two warnings `main` has. `npm test`: 370 files, 15,235 passed,
+  0 failed, 2 skipped, 256.7 s (four fewer than Task 34a's 15,239: `quickestSinger`'s four cases went at his word).
