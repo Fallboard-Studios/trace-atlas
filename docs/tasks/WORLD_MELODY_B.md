@@ -483,7 +483,7 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 
   **Estimated scope:** S
 
-- [ ] **Task 15: Run — the cost of a step**
+- [x] **Task 15: Run — the cost of a step**
 
   **Description:** Spec §5.3's last row, as A's Task 24: `entriesForStep`'s time a step with twelve robots on a
   duet's second bar and on a wandering bar, six rounds, beside A's 0.61 µs at a dial of 100.
@@ -491,10 +491,11 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   **Proof:** Run.
 
   **Acceptance criteria:**
-  - [ ] The table is in Results; the median is no more than 2 µs a step over A's (spec §5.5), or the miss is flagged.
+  - [x] The table is in Results; the median is no more than 2 µs a step over A's (spec §5.5), or the miss is flagged.
+        *(Duet's second bar misses it, flagged in Results; wandering does not.)*
 
   **Verification:**
-  - [ ] The run's output pasted into Results as written.
+  - [x] The run's output pasted into Results as written.
 
   **Dependencies:** Task 14.
 
@@ -503,10 +504,13 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   **Estimated scope:** XS
 
 ### Checkpoint C: the presentations
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] Every later carrying span is heard as its draw or, when it could not be cast, as alternating; span 0 is
-      alternating.
-- [ ] Reviewed with Crawford before proceeding.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean. *(After Task 14's commit: 371 files,
+      15,287 passed, 2 skipped, 0 failed; types, lint and build clean. Results, "Checkpoint C".)*
+- [x] Every later carrying span is heard as its draw or, when it could not be cast, as alternating; span 0 is
+      alternating. *(Tasks 11–14's own tests, and the 400-measure parity run excluding the three built
+      presentations.)*
+- [ ] Reviewed with Crawford before proceeding. *(Built past, as Checkpoints A and B were, on his "don't wait for me
+      for checkpoints or gates, just keep going"; unread. Results, "Checkpoint C".)*
 
 ---
 
@@ -698,6 +702,9 @@ for docs. Only a RED-test task lists a `*.test.ts`.
    parity proof).
 3. A dial drag resets the kept casts and leads, so a singer can change mid-statement (feature A's review finding 5).
    **Open**, carried; not this slice.
+4. Task 15 flagged duet's second bar over the 2 µs bar (median 2.50 µs the six rounds), close to double the cost of
+   asking `tuneOnStep` for one robot (Task 24's 0.6 µs), for the two it asks there. **Open**, his call: a cheaper
+   path for the second robot (sharing more of the first's cache key work) is possible but not built this slice.
 
 ## Results
 
@@ -912,3 +919,65 @@ Commits since Checkpoint A: 09bd8c1e (Task 9), 3d2302c9 (Task 10), and this chec
   measure read) passes, and feature A's 132 `tuneLeadAt` cases in `AudioEngine.test.ts` pass unchanged.
 - **Gate A read after the build:** Crawford's "i looked through stuff, so far we're good to go i think" keeps the
   weights, `TUNE_WANDER_PRIMARY_ODDS` and B1 to B16 as written.
+
+### Tasks 11–14: the presentations heard (2026-11-29)
+
+Built on `feature/world-melody-b`. Commits: 200cd68e (Task 11, quick first), 2d143be6 (Task 12, duet and the
+fallback), 01aa5497 (Task 13, wandering and `canSing` by the part's length), 8757d95c (Task 14, sparse). One commit
+a task, as the plan asks; each commit's own message carries what it moved, what it pinned anew, and which cases
+outside the moved "however slow" block broke under the live change and why (`spanStart`'s Task 12 guard, `setUpRamps`
+needing the same guard at Task 14, the `?tune=always` dial-0 case excepting a sparse span's middle bars).
+
+Each task's suite ran green at its own commit (`AudioEngine.test.ts` and `AudioEngine.tune.test.ts` together, then
+the full suite before committing): Task 11, 627 tests; Task 12, 371 files/15,281 tests; Task 13, 371 files/15,285
+tests; Task 14, 371 files/15,287 tests (one run's `vitest-worker` IPC timeout was infra noise, confirmed by a clean
+rerun). `build:types`, `lint` (the 4 standing warnings) and `build` clean at every commit.
+
+**The live world changed at Task 11,** as the plan names it: quick robots now lead a span's first hearing before
+slow ones, and the moved "however slow" cases (plus one case outside that block, the `?lead=3` fallback test) are
+re-pinned to the new rule in each commit's message.
+
+### Task 15: the cost of a step (2026-11-29)
+
+**What was run.** A throwaway `vite-node` script in the session's scratchpad (`task15-run.ts`, not committed), in
+feature A's Task 24 method: one fixed fleet of twelve robots (six freelancers, two companies of three; melodies from
+`generateMelodyForRobot`, every draw seeded), registered with `registerMelody`, read over measures 1 to 1,500, every
+step (24,000 steps a run). No `AudioEngine.ts`, no Tone, no store: only `entriesForStep`, `paletteForMeasure` and
+`getBand` are touched, as Task 24's script was. Three arms in one process: **A**, no cast (as Task 24's dial-0 arm);
+**B**, a duet cast (two parts, the cycle's second bar: the first singing the primary, the second the secondary);
+**C**, a wandering cast (one part, singing the primary). A warm-up run then seven timed runs a round, the median
+kept; the script was run six times (six rounds, as the task's own count), `npx vite-node --root <repo> task15-run.ts`,
+Node v24.19.0.
+
+| Round | A: no cast | B: duet's second bar | C: a wandering bar | B less A | C less A |
+|---|---|---|---|---|---|
+| 1 | 2.85 µs (2.76–2.97) | 5.42 µs (5.14–6.10) | 4.06 µs (3.97–4.51) | 2.58 µs | 1.22 µs |
+| 2 | 2.74 µs (2.71–2.75) | 5.09 µs (5.01–5.24) | 3.88 µs (3.79–4.12) | 2.35 µs | 1.15 µs |
+| 3 | 2.74 µs (2.72–2.79) | 5.15 µs (5.07–5.22) | 3.98 µs (3.86–4.27) | 2.41 µs | 1.23 µs |
+| 4 | 2.80 µs (2.70–3.06) | 5.19 µs (5.13–5.28) | 4.13 µs (3.89–4.46) | 2.39 µs | 1.34 µs |
+| 5 | 2.79 µs (2.67–2.93) | 5.90 µs (4.95–6.90) | 4.11 µs (3.88–4.30) | 3.11 µs | 1.32 µs |
+| 6 | 2.92 µs (2.79–3.24) | 5.50 µs (5.04–11.68) | 4.43 µs (3.81–5.20) | 2.58 µs | 1.50 µs |
+
+- **Wandering is under the bar:** the median of the six "C less A" is 1.28 µs (1.19 to 1.41 µs across any two
+  adjacent of the sorted six), against spec §5.5's 2 µs over A.
+- **Duet's second bar misses the bar:** the median of the six "B less A" is 2.50 µs, over the 2 µs allowance.
+  Rounds 5 and 6 are the noisiest (B's own spread 4.95–6.90 and 5.04–11.68, against 0.1–0.3 µs in the other four);
+  dropping them still leaves a median of 2.40 µs (rounds 1–4) over the bar, so this is not read as disturbed-round
+  noise the way Task 24's round 2 was. The read: a duet cycle's second bar asks `tuneOnStep` for two robots where
+  alternating and wandering ask it for one, so it is the add-a-robot cost (close to Task 24's measured 0.6 µs for
+  one) doubled and then some, not a cost unique to this slice's code. **Flagged, not fixed** (spec §5.3's acceptance
+  allows a flagged miss); a cheaper `tuneOnStep` for the second-robot case is open for Crawford's call, not this
+  slice's scope (Open Questions).
+- **Absolute levels are not comparable to Task 24's** (11.9–12.7 µs there, 2.7–3.2 µs for arm A here): Node v24.19.0
+  here against Task 24's run, a different day's machine state, not a regression.
+
+### Checkpoint C (2026-11-29)
+
+- **Suite:** 371 files, 15,287 passed, 2 skipped, 0 failed (after Task 14's commit). `build:types` clean; `lint` 0
+  errors (the 4 standing warnings and the Babel note); `npm run build` clean.
+- **Every later carrying span is heard as its draw or, as alternating, when it could not be cast:** Tasks 11–14's own
+  describes in `AudioEngine.tune.test.ts` pin each presentation's shape and its fallback; the 400-measure parity run
+  (Task 10) now excludes every span drawn duet, wandering or sparse, which are the newer describes' own. Span 0 is
+  alternating (Task 10's first case, unchanged).
+- **Not reviewed with Crawford:** built past, as Checkpoints A and B were, on his "don't wait for me for checkpoints
+  or gates, just keep going." His read is still open, same as Gate A's.
