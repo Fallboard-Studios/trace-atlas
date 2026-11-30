@@ -759,3 +759,53 @@ may draw each note that much early. 84's `AudioEngine.secondsUntilHeard(time)` c
 probe confirmed that convention for the station fade. Check against the cloud's own timing tests and by eye before
 changing anything: the cloud's lead may have been tuned with the offset in it. Not yet placed in plan.md.
 
+### 96. Audio: Robots Are Wildly Uneven in Loudness, and Bass Robots Vanish on Small Speakers
+
+Found by Crawford on 2026-11-30 while listening to [roadmap 95](roadmap.md#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots)'s world tune (feature B, Gate B): so many
+robots differ so much in volume, before any slider, that some are effectively silent even while they sing the tune.
+It is not the tune's problem alone: a quiet robot is quiet playing its own melody too. It just shows up most clearly
+on the tune.
+
+**What varies** (a census of the 1,452 seeded robots of the 121 sim worlds, `generateRobotRosterBaseline`, 2026-11-30;
+p10 to p90):
+
+- **Layer-gain sum** (`robot.layerGain`, 0.2–1.2 each, Coaxial and Harmonic each a coin flip for 0): 0.59 to 2.25, about
+  12 dB. The biggest gain spread.
+- **Attack**: median 0.75 s; 40 % of robots over 1 s. A note shorter than the attack never reaches full level, though the
+  development floor (`developmentFloor`, `ATTACK_REACH_SHARE` 0.5) already ties away notes the attack cannot climb halfway.
+- **Sustain**: 0.11 to 0.91, so a long note's level after the decay can sit anywhere from about −19 dB to about −1 dB.
+- **Volume** (`robot.masterVolume`): 0.65 to 0.90, only about 3 dB.
+- **Filter**: 6.2 % of robots are bandpass accent robots, and 5.4 % have a cutoff under 1 kHz (`robot.accentFilterFreq`,
+  400–2500 Hz, Q 3–8).
+- **Waveform**: each layer is an even five-way pick (`robot.waveform`), so about two in five layers are sine or
+  triangle, which have few or no harmonics.
+
+**The octave problem.** `robot.octaveRegister` is an even pick over `OCTAVE_REGISTERS` (`src/data/octaveRegisters.ts`),
+so one robot in five is `bass` (octaves 1–3) and one in five `low` (2–4). In the census 23.4 % of robots have a range
+centred on octave 2 or lower, and 41.2 % on octave 3 or lower. The tune is sung in the middle of a robot's range
+(`singersTune`, `src/engine/worldTune.ts`), so a bass robot sings it at octave 2, with fundamentals around 65–130 Hz.
+Laptop and phone speakers typically give little below about 150–200 Hz (general knowledge, not measured here), so a sine
+or triangle bass robot there has almost nothing a small speaker can play, whatever its gain. A sawtooth, square or pulse
+keeps upper harmonics, so it should survive better. No gain fix reaches this.
+
+**What feature B did, scoped to the tune** (on `feature/world-melody-b`, 59bc3897, unmerged): a singer's bus is
+lifted by `TUNE_LIFT_REFERENCE` (1.8) over its layer-gain sum times how far its attack climbs on the notes it sings,
+capped at +12 dB (`src/engine/tuneLift.ts`). Over the census that is no lift for 27.5 %, a median of +2.4 dB, +9.7 dB
+at p90, and 6.7 % at the cap. It counts layer gain and attack only: not sustain, register, waveform or filter, and
+nothing at all for a robot playing its own melody. A flat ×1.4 velocity lift was tried first and reverted: note
+velocity is clamped at 1, so it topped out around +3 dB.
+
+**Open, nothing decided:**
+
+1. **Measure before modelling.** Nothing reads a single robot's level today: the `?debug` HUD and `npm run perf:level`
+   read the master bus only. A per-robot reading (a meter on each bus in a probe, or an offline render of one note per
+   robot) would show which of the factors above actually dominates, on desktop and on a phone.
+2. **Fleet-wide evenness.** For example, a seeded trim on each robot's bus from a loudness estimate (layers, sustain,
+   waveform, filter, register), so robots start roughly even and the Volume slider means the same on every robot. That
+   would replace feature B's singer-only lift, or set its reference.
+3. **The octave.** Options include narrowing or raising the bass registers, singing the tune higher than the middle of
+   a low robot's range, favouring harmonic-rich waveforms for bass robots, or accepting it as how the bass registers
+   sound on small speakers. That is Crawford's ear's call, on a phone.
+
+Not yet placed in plan.md.
+
