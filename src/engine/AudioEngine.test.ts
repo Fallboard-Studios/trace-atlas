@@ -9522,9 +9522,8 @@ describe('the world tune: stepNotes plays it (roadmap 95 Task 21)', () => {
     };
     const played = (robotId: string, measure: number) => all(measure).filter((n) => n.robotId === robotId);
     /** What the engine makes of plain events for `robot` in `measure`: the pitch through the measure chord, the
-     *  length written or counted in sixteenths at the live tempo, the tick time with its Humanize roll. `sings` is
-     *  the flat lift a tune note gets over a plain own note (undefined: none). */
-    const resolved = (robot: TuneRobot, measure: number, events: Array<Record<string, any>>, sings?: number): Played[] => {
+     *  length written or counted in sixteenths at the live tempo, no accent, the tick time with its Humanize roll. */
+    const resolved = (robot: TuneRobot, measure: number, events: Array<Record<string, any>>): Played[] => {
       const palette = realHarmony.paletteForMeasure(measure);
       return events.map((e) => {
         const position = measure * 16 + e.startStep - 1;
@@ -9535,14 +9534,13 @@ describe('the world tune: stepNotes plays it (roadmap 95 Task 21)', () => {
           note: `${palette[e.noteIndex]}${e.octave}`,
           duration: e.sixteenths !== undefined ? e.sixteenths * sixteenthSeconds : e.length,
           time: TIME + MIN_LEAD + roll,
-          accentMultiplier: sings,
+          accentMultiplier: undefined,
           position,
         };
       });
     };
     const own = (robot: TuneRobot, measure: number) => resolved(robot, measure, HOME);
-    /** Bar `bar` of the world tune as `robot` sings it on the chord of `measure`: the flat sing lift (1.4,
-     *  TUNE_SING_VELOCITY_MULTIPLIER), never the motif-group accent its own notes may carry. */
+    /** Bar `bar` of the world tune as `robot` sings it on the chord of `measure`. */
     const sung = (robot: TuneRobot, measure: number, bar: number) =>
       resolved(
         robot,
@@ -9552,7 +9550,6 @@ describe('the world tune: stepNotes plays it (roadmap 95 Task 21)', () => {
           floor: journeys.robotJourney(robot as never, tuneWorld.KEY, getBand('bpm').max).floor,
           octaveRange: robot.octaveRange as [number, number],
         })[bar],
-        1.4,
       );
     const robotOf = (id: string) => robots.find((r) => r.id === id)!;
     return { ...ctx, harmony, all, played, own, sung, robotOf, setHumanize, robots };
@@ -9593,8 +9590,7 @@ describe('the world tune: stepNotes plays it (roadmap 95 Task 21)', () => {
     expect(notes.every((n) => /[345]$/.test(n.note))).toBe(true);
   });
 
-  it('gives a tune note the flat sing lift, never the motif-group accent its own notes carry', async () => {
-    const TUNE_SING_VELOCITY_MULTIPLIER = 1.4;
+  it('gives a tune note no accent, where the lead own notes carry one', async () => {
     const accented = tuneWorld.roster().map((r) => ({ ...r, rhythmicMotifLength: { active: true, value: 4 } }));
     const { AudioEngine, spanStart, orderAt, played } = await setUpPlaying(accented);
     AudioEngine.setTuneAmount(100);
@@ -9603,9 +9599,9 @@ describe('the world tune: stepNotes plays it (roadmap 95 Task 21)', () => {
     const onTune = played(leadId, start);
     const onOwn = played(leadId, start + 2);
     expect(onTune.length).toBeGreaterThan(0);
-    expect(onTune.every((n) => n.accentMultiplier === TUNE_SING_VELOCITY_MULTIPLIER)).toBe(true);
+    expect(onTune.every((n) => n.accentMultiplier === undefined)).toBe(true);
     expect(onOwn.length).toBeGreaterThan(0);
-    expect(onOwn.every((n) => (n.accentMultiplier ?? 1) > 1 && n.accentMultiplier !== TUNE_SING_VELOCITY_MULTIPLIER)).toBe(true);
+    expect(onOwn.every((n) => (n.accentMultiplier ?? 1) > 1)).toBe(true);
   });
 
   it('lands a tune note on the tick time plus MIN_LEAD and the lead Humanize roll', async () => {

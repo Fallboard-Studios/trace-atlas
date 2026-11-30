@@ -142,10 +142,6 @@ const VELOCITY_MIN = 0.05;
  * (rhythmicMotifLength.active === false), since there are no groups to accent.
  */
 const GROUP_ACCENT_MULTIPLIER = 1.25;
-/** Flat velocity lift on a robot's part of the world's tune (world melody B, Crawford 2026-11-30: the tune was
- *  getting lost against robots that are naturally louder than others before any lift at all). Experiment value —
- *  not yet tuned by ear. */
-const TUNE_SING_VELOCITY_MULTIPLIER = 1.4;
 /** Ramp duration for a live updateRobotMasterVolume change — short enough to feel instant, long
  *  enough to avoid an audible click on the underlying AudioParam. */
 const VOLUME_RAMP_SECONDS = 0.05;
@@ -1342,7 +1338,7 @@ export function stepNotes(at: MusicPosition, time: number, readWorld: () => Acti
   let sixteenth: number | undefined;
   const sixteenthSeconds = () => (sixteenth ??= Tone.Time('16n').toSeconds());
 
-  events.forEach(({ robotId, event, isGroupAccent, clickTrack, level = 0, floor = 1, singsTune }) => {
+  events.forEach(({ robotId, event, isGroupAccent, clickTrack, level = 0, floor = 1 }) => {
     // Each event is isolated: one robot's bad event must not cost the rest of the step.
     try {
       const noteName = notes[event.noteIndex];
@@ -1382,7 +1378,7 @@ export function stepNotes(at: MusicPosition, time: number, readWorld: () => Acti
       }
       // Busy: an accent's lift over an unaccented note grows by the level's share of the accent gain. Calm: every note
       // is quieter by the level's share of the calm cut. Nothing but an accent is louder than home.
-      const accent = (isGroupAccent ? GROUP_ACCENT_MULTIPLIER : 1) * (singsTune ? TUNE_SING_VELOCITY_MULTIPLIER : 1) * art.velocity;
+      const accent = (isGroupAccent ? GROUP_ACCENT_MULTIPLIER : 1) * art.velocity;
       const lifted = level > 0 ? 1 + (accent - 1) * (1 + JOURNEY_BUSY_ACCENT_GAIN * level) : accent;
       const accentMultiplier = level < 0 ? lifted * (1 + JOURNEY_CALM_VELOCITY_CUT * level) : lifted;
 

@@ -182,7 +182,6 @@ describe('entriesForStep for the lead on a tune bar (spec §1.13)', () => {
     const own = measureEntries(robotOf, busy);
     expect(own.some((entry) => entry.isGroupAccent)).toBe(true);
     expect(own.every((entry) => entry.level !== undefined && entry.floor !== undefined)).toBe(true);
-    expect(own.every((entry) => !entry.singsTune)).toBe(true);
 
     const sung = measureEntries(robotOf, busy, { parts: lead('singer', 0), palette: PALETTE });
     expect(sung.length).toBeGreaterThan(0);
@@ -193,8 +192,6 @@ describe('entriesForStep for the lead on a tune bar (spec §1.13)', () => {
       expect(entry.clickTrack).toBeUndefined();
       expect(entry.event.rest).toBeUndefined();
       expect(entry.event.pitchStep).toBeUndefined();
-      // The flat sing lift lands only on the tune, never on the robot's own entries above (world melody B).
-      expect(entry.singsTune).toBe(true);
     }
   });
 

@@ -29,9 +29,6 @@ export interface MelodyEventEntry {
   /** The robot's floor in sixteenths (developmentFloor), which a busy level's shorter note is never cut under. Set
    *  with `level`. */
   floor?: number;
-  /** True when this entry is the world's tune, sung in place of the robot's own melody (tuneOnStep): a flat lift
-   *  over the robot's ordinary velocity, so the tune stands out from a mix of unevenly loud robots. */
-  singsTune?: boolean;
 }
 
 /** The robot singing the world's tune in a measure (docs/specs/WORLD_MELODY.md §1.12, §1.13). */
@@ -261,7 +258,7 @@ function tuneOnStep(
   const { floor } = journey;
   const kept = `${bar}:${palette.join(' ')}:${octaveRange.join('-')}:${floor}:${worldKey}`;
   return keptByStep(registered.tune, kept, () =>
-    singersTune(worldTune(worldKey), palette, { floor, octaveRange })[bar].map((event) => ({ robotId, event, singsTune: true })),
+    singersTune(worldTune(worldKey), palette, { floor, octaveRange })[bar].map((event) => ({ robotId, event })),
   );
 }
 
