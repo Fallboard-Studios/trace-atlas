@@ -16,6 +16,7 @@ import { paletteForMeasure, stepInPalette } from './harmonySystem';
 import { resetBeatClock, initBeatClock, positionAt, getTickSeconds, type MusicPosition } from './beatClock';
 import { MIN_LEAD, MAX_POLYPHONY, FILTER_RAMP_SECONDS, PERFORMANCE_MIN, PERFORMANCE_MAX, HUMANIZE_MIN_MS, HUMANIZE_MAX_MS, MIN_SOUNDING_SECONDS, CUT_RELEASE_SECONDS, NOTE_LATENCY_MAX_SECONDS, STATION_FADE_RECOVER_SECONDS, DEFAULT_NOTE_OCTAVE, JOURNEY_BUSY_ACCENT_GAIN, JOURNEY_BUSY_LENGTH_CUT, JOURNEY_CALM_VELOCITY_CUT, TUNE_AMOUNT_MAX, TUNE_AMOUNT_MIN, TUNE_BARS } from '../constants';
 import { emitRobotNote, getNotePreviewSeconds, hasRobotNoteListener } from './noteEvents';
+import { emitTuneSingers } from './tuneSingerEvents';
 import { readContextSeconds } from './nativeContext';
 import { DEFAULT_DYNAMICS } from './melodyGenerator';
 import { resolveArticulation } from './articulation';
@@ -301,6 +302,14 @@ export function tuneDipOf(cast: MeasureCast | null): { exempt: ReadonlySet<strin
   return { exempt: new Set(cast?.parts.map((part) => part.robotId) ?? []), gain: cast?.clear ? TUNE_CLEAR_GAIN : TUNE_DIP_GAIN };
 }
 
+/** The robots actually singing a bar of the world's tune this measure (world melody B §1.6): a part's `own` and
+ *  `rest` are not singing, whatever else they are exempt from. Pure. Read by takeTuneDip for tuneSingerEvents, which
+ *  the red-ring overlay listens to — a visual identifier, not yet in ROBOT_DESIGN.md's overlay list (Crawford,
+ *  2026-11-30: "for now"). */
+export function singingIdsOf(cast: MeasureCast | null): ReadonlySet<string> {
+  return new Set(cast?.parts.filter((part) => part.sings !== 'own' && part.sings !== 'rest').map((part) => part.robotId) ?? []);
+}
+
 /**
  * The world tune's dip for the tick's measure (docs/specs/WORLD_MELODY.md §1.14), taken once a measure by the melody
  * tick, on the first of the measure's steps that fires: the measure's cast (tuneCastAt) and the level the others sit
@@ -320,6 +329,7 @@ function takeTuneDip(measure: number, world: () => ActiveWorld, time: number): v
   const ramping = [...compositeVoices].filter(([robotId]) => !stationFades.has(robotId));
   const before = ramping.map(([robotId, entry]) => busGainTarget(robotId, entry.masterVolume));
   tuneDip = { measure, ...tuneDipOf(cast) };
+  emitTuneSingers(singingIdsOf(cast));
   ramping.forEach(([robotId, entry], i) => {
     const target = busGainTarget(robotId, entry.masterVolume);
     if (target === before[i]) return;
@@ -2327,6 +2337,7 @@ export const AudioEngine = {
       // The world tune's kept leads and its dip go with the world (world melody §1.13, §1.14); the dial stays.
       tuneCasts = null;
       tuneDip = null;
+      emitTuneSingers(new Set());
       // Reset beatClock so initBeatClock() re-registers its internal tick on next start.
       // transport.cancel() above cleared the old 16n tick; resetBeatClock() lets it be recreated.
       resetBeatClock();

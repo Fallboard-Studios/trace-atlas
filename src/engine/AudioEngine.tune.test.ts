@@ -210,6 +210,59 @@ describe('tuneDipOf: the dip exempts every robot with a part (roadmap 95 feature
   });
 });
 
+describe('singingIdsOf: who is actually singing, where the dip exempts own and rest too (world melody B, red-ring overlay)', () => {
+  it('is the parts actually on the tune, never a part that is own or rest', async () => {
+    const { singingIdsOf } = await import('./AudioEngine');
+    const duet = { presentation: 'duet' as const, parts: [{ robotId: 'a', sings: 0 as const }, { robotId: 'b', sings: 'rest' as const }], clear: false };
+    expect(singingIdsOf(duet)).toEqual(new Set(['a']));
+    const own = { presentation: 'alternating' as const, parts: [{ robotId: 'a', sings: 'own' as const }], clear: false };
+    expect(singingIdsOf(own)).toEqual(new Set());
+  });
+
+  it('is empty with no cast', async () => {
+    const { singingIdsOf } = await import('./AudioEngine');
+    expect(singingIdsOf(null)).toEqual(new Set());
+  });
+});
+
+describe('the tune singer overlay: takeTuneDip tells tuneSingerEvents what the dip itself took (world melody B)', () => {
+  it('tells a listener it is singing once its part is cast, and stops once the span moves past it, in one sitting', async () => {
+    const { AudioEngine, firstStep, orderAt } = await setUp();
+    const singers = await import('./tuneSingerEvents');
+    AudioEngine.setTuneAmount(100);
+    const [leadId] = orderAt(0);
+    const seen: boolean[] = [];
+    const unsubscribe = singers.onTuneSinging(leadId, (singing) => seen.push(singing));
+    firstStep(0); // the span's first measure: the lead's primary bar
+    firstStep(2); // the lead's own bar within the same span (spanStart()+2, per setUp's tune world): not singing
+    unsubscribe();
+    expect(seen).toEqual([false, true, false]);
+  });
+
+  it('tells nobody anything with the dial at 0 (no cast at all)', async () => {
+    const { firstStep } = await setUp();
+    const singers = await import('./tuneSingerEvents');
+    const seen: boolean[] = [];
+    const unsubscribe = singers.onTuneSinging('f1', (singing) => seen.push(singing));
+    firstStep(0);
+    unsubscribe();
+    expect(seen).toEqual([false]);
+  });
+
+  it('clears every singer on killAll, so a robot playing the ring sees it fall silent', async () => {
+    const { AudioEngine, firstStep, orderAt } = await setUp();
+    const singers = await import('./tuneSingerEvents');
+    AudioEngine.setTuneAmount(100);
+    const [leadId] = orderAt(0);
+    firstStep(0);
+    const seen: boolean[] = [];
+    const unsubscribe = singers.onTuneSinging(leadId, (singing) => seen.push(singing));
+    AudioEngine.killAll();
+    unsubscribe();
+    expect(seen).toEqual([true, false]);
+  });
+});
+
 // ========================================
 // TASK 12: DUET, AND THE FALLBACK (spec B §1.4, §1.5, B4, B7, B8)
 // ========================================
