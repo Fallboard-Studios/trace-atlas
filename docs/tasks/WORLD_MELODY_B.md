@@ -687,8 +687,6 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 - [x] Docs match the shipped code.
 - [x] Any check not done this session (the phone listen above all) flagged here, never skipped silently:
   - **The phone listen:** deferred on his word ("i don't think i need a phone listen yet").
-  - **Gate B's Q6, the mix of the four without the switch:** "not listened long enough"; the 4:3:2:1 weights stand
-    until he has.
   - **The duet step cost:** above.
   - **The singer lift's numbers** (`TUNE_LIFT_REFERENCE` 1.8, +12 dB) are first cuts, not tuned by ear past "it
     sounds good".
@@ -1081,7 +1079,7 @@ on his word: "i don't think i need a phone listen yet, ftr."
 | 3 | Wandering: the hand-offs, and the new singer's ramp-in | Smooth, no dip heard | Nothing |
 | 4 | Sparse: its two edges, with the gap between | Works well | Nothing |
 | 5 | A slow robot giving a first hearing | Heard it, "too smeared" | One rule: Task 19 below |
-| 6 | The mix of the four without the switch | Not listened long enough | Nothing yet: the 4:3:2:1 weights stand, and the question stays open for a longer listen |
+| 6 | The mix of the four without the switch | First "not listened long enough"; asked again later the same day: "Feels right" | Nothing: the 4:3:2:1 weights stand |
 
 ### Task 19: what Gate B moved (2026-11-30)
 

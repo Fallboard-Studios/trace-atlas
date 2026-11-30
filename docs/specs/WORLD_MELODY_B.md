@@ -559,8 +559,8 @@ beside feature A's `TUNE_MEASURES_KEPT` (8) and `TUNE_CYCLES_KEPT` (3). The dip'
 - **Gate B** (2026-11-30, desktop): the tune is one he would know again in all four presentations; duet ("good as
   is", the clash included), wandering ("smooth, no dip heard") and sparse ("works well") stand. A slow robot's first
   hearing is "too smeared": **B17**, a span only robots too slow to open it can sing carries no tune, the cut his pick
-  from a census (Task 19). The mix of the four without the switch is not yet judged ("not listened long enough"), so
-  the weights stand and the question stays open. The phone listen is deferred on his word.
+  from a census (Task 19). The mix of the four without the switch "feels right" (asked again after a longer
+  listen), so the 4:3:2:1 weights stand. The phone listen is deferred on his word.
 
 ### 8.3 §5.5, criterion by criterion
 
@@ -606,4 +606,4 @@ beside feature A's `TUNE_MEASURES_KEPT` (8) and `TUNE_CYCLES_KEPT` (3). The dip'
 - **Small ones, recorded at Checkpoint A:** `tiesAway` is false for a tune of one note or none; the draw is two
   exports (`presentationOfDraw`, `spanPresentation`); duet's "cycle cut short" never fires under today's two-measure
   chords; wandering's roll builds an `alea` each read.
-- **Not done:** the phone listen (deferred by him), the mix question (Q6 at Gate B), and duet's step cost (above).
+- **Not done:** the phone listen (deferred by him) and duet's step cost (above).

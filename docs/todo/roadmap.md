@@ -683,7 +683,7 @@ ten types restated (second); harmony parts (third).
   picked per span, with slow robots kept off a span's first hearing. Specced ([spec](../specs/WORLD_MELODY_B.md),
   approved 2026-11-29 with every default of its open questions), planned ([plan](../tasks/WORLD_MELODY_B.md), 22
   tasks, two gates) and **built** (2026-11-30, on `feature/world-melody-b`, his PR; the spec's §8, "As built"). Gate B
-  passed on desktop (the phone listen deferred on his word; the mix of the four still open for a longer listen) and
+  passed on desktop (the phone listen deferred on his word; the mix of the four "feels right") and
   moved one rule: a span only robots too slow to open it can sing carries no tune (B17). Built outside the plan, on
   his asks after his first listen: a singer bus lift, and a red ring on the singer on the dev server alone. The fleet-wide loudness
   behind them is backlog [96](backlog.md).
