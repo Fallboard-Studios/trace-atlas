@@ -19,7 +19,8 @@ import { emitRobotNote, getNotePreviewSeconds, hasRobotNoteListener } from './no
 import { readContextSeconds } from './nativeContext';
 import { DEFAULT_DYNAMICS } from './melodyGenerator';
 import { resolveArticulation } from './articulation';
-import { worldKeyOf } from './melodyJourney';
+import { robotJourney, worldKeyOf } from './melodyJourney';
+import { tiesAway, worldTune } from './worldTune';
 import { tuneOrder, tunePartsAt, tunePlaceAt, type TunePlace, type TunePresentation } from './tunePresentation';
 import {
   entriesForStep,
@@ -984,6 +985,31 @@ function castAs(drawn: TunePresentation): TunePresentation {
   }
 }
 
+/** Is `robotId` slow in `worldKey` (spec B §1.5, B5): its journey floor, read at `bpmTop`, ties a note of the tune
+ *  away. A robot the roster does not hold is not slow (nothing to ask). */
+function isSlowSinger(roster: readonly Robot[], worldKey: string, bpmTop: number, robotId: string): boolean {
+  const robot = roster.find((r) => r.id === robotId);
+  return robot !== undefined && tiesAway(worldTune(worldKey), robotJourney(robot, worldKey, bpmTop).floor);
+}
+
+/** The quick-first order (spec B §1.5, B6): tuneOrder with every robot slow in this world (isSlowSinger) moved after
+ *  every one that is not, each keeping its place among its own. It casts every first hearing: alternating's lead,
+ *  duet's first part, wandering's bar 0, and both of sparse's edges. The listening switch's `first` still leads the
+ *  whole order, quick or slow (tuneOrder's own rule), applied after the split so it is never moved by it. */
+function quickFirstOrder(
+  roster: readonly Robot[],
+  worldKey: string,
+  carried: number,
+  bpmTop: number,
+  first: string | undefined,
+): string[] {
+  const order = tuneOrder(worldKey, roster, carried);
+  const isSlow = (id: string) => isSlowSinger(roster, worldKey, bpmTop, id);
+  const result = [...order.filter((id) => !isSlow(id)), ...order.filter(isSlow)];
+  if (first === undefined || !result.includes(first)) return result;
+  return [first, ...result.filter((id) => id !== first)];
+}
+
 /**
  * The cast of `place`'s measure (spec B §1.5), or null when no part has a robot. The presentation the span is cast as
  * (castAs) says what each part sings (tunePartsAt), and each part's robot is chosen at its cycle's first read
@@ -998,9 +1024,11 @@ function castOn(memo: CastMemo, roster: readonly Robot[], worldKey: string, plac
   // The switch's other half: the robot at a place of the roster, counted from 1, put first in the order.
   const leadPlace = getLeadOverride();
   const first = leadPlace === null ? undefined : roster[leadPlace - 1]?.id;
-  /** The first of the order that can sing from `cycleStart` (the switch's robot is first when it can sing). */
+  const bpmTop = getBand('bpm').max;
+  /** The first of the quick-first order that can sing from `cycleStart` (spec B §1.5, B6): a span's first hearing,
+   *  so a slow robot takes it only when no quick robot can sing. The switch's robot is first when it can sing. */
   const firstAble = (cycleStart: number) =>
-    tuneOrder(worldKey, roster, place.carried, first).find((id) => {
+    quickFirstOrder(roster, worldKey, place.carried, bpmTop, first).find((id) => {
       const robot = robotOf(id);
       return robot !== undefined && canSing(robot, cycleStart);
     });

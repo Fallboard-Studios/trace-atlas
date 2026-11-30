@@ -218,3 +218,98 @@ describe('tuneDipOf: the dip exempts every robot with a part (roadmap 95 feature
     expect(builtAt('late')).toBe(robotBusGain(0.8));
   });
 });
+
+// ========================================
+// TASK 11: QUICK FIRST (spec B §1.5, B6)
+// ========================================
+// Moved here from AudioEngine.test.ts's "the order picks the lead, however slow" (Crawford, 2026-11-29, "Order,
+// ties away"), which Task 34a pinned for feature A: that describe block's premise, that the order's first robot
+// leads whatever its speed, is exactly what this task turns back. Each case below pins what the rule now is.
+describe('tuneCastAt: quick first, every first hearing (roadmap 95 feature B Task 11)', () => {
+  /** `id` with a slow attack: its floor ties a note of the tune world's tune away at every bpm the band holds. */
+  const slow = (id: string, extra: Record<string, unknown> = {}) =>
+    robot(id, { audioAttributes: { adsr: { ...ADSR, attack: 1.2 }, waveform: 'sine', filterFreq: 100 }, ...extra });
+
+  it('hands a span\'s first hearing to a quick robot later in the order, over a slow one earlier, every cycle (was: "hands the tune to the first robot of the order … though a later one is quicker")', async () => {
+    const robots = [slow('f1'), slow('f2'), slow('f3'), slow('c1', { companyId: 'co-1' }), robot('c2', { companyId: 'co-1' }), slow('c3', { companyId: 'co-1' })];
+    const { AudioEngine, tuneCastAt, orderAt } = await setUp(robots);
+    AudioEngine.setTuneAmount(100);
+    // Precondition: the quick robot is not the order's first, as feature A's moved case had it.
+    expect(orderAt(0).indexOf('c2')).toBeGreaterThan(0);
+    for (const m of [0, 4, 8, 12]) expect(tuneCastAt(m)?.parts[0]?.robotId, `measure ${m}`).toBe('c2');
+  });
+
+  it('with no quick robot able to sing, the first slow robot in the order leads (was: "turns the order between carrying spans whatever the attacks")', async () => {
+    const robots = roster().map((r) => slow(r.id, 'companyId' in r ? { companyId: r.companyId } : {}));
+    const { AudioEngine, tuneCastAt, orderAt } = await setUp(robots);
+    AudioEngine.setTuneAmount(100);
+    expect(tuneCastAt(0)?.parts[0]?.robotId).toBe(orderAt(0)[0]);
+  });
+
+  it('passes over a quick robot that cannot sing for the next quick robot in the order, not a slow one ahead of both in tuneOrder (was: "passes over a slow robot … not for the quickest")', async () => {
+    const { tunePlaceAt, tuneOrder } = await import('./tunePresentation');
+    const base = roster();
+    const key = keyOf(COORDINATES);
+    const place = tunePlaceAt(key, 100, 0)!;
+    // Two robots quick, in tuneOrder's own order (whichever that is for this world); everyone else slow, so there is
+    // always a slow robot ahead of both in tuneOrder.
+    const [quick1, quick2] = tuneOrder(key, base, place.carried);
+    const robots = base.map((r) => ([quick1, quick2].includes(r.id) ? r : slow(r.id, { companyId: (r as Record<string, unknown>).companyId })));
+    const { AudioEngine, tuneCastAt, put } = await setUp(robots);
+    AudioEngine.setTuneAmount(100);
+    put({ audioMode: 'mute' }, quick1);
+    expect(tuneCastAt(0)?.parts[0]?.robotId).toBe(quick2);
+  });
+
+  it('a world whose tune has no sixteenths lets a floor-2 robot lead first', async () => {
+    const { worldTune, tiesAway } = await import('./worldTune');
+    const { developmentFloor } = await import('./melodyDevelopment');
+    const { getBand } = await import('../data/bands/loadingContext');
+    const bpmTop = getBand('bpm').max;
+    const attackForFloor = (target: number) => {
+      for (let attack = 0.01; attack < 10; attack += 0.01) if (developmentFloor(attack, bpmTop) === target) return attack;
+      throw new Error(`no attack gives floor ${target}`);
+    };
+    const floor2 = attackForFloor(2);
+    const floor3 = attackForFloor(3);
+    let coordinates: { x: number; y: number } | undefined;
+    for (let x = -20; x <= 20 && !coordinates; x++) {
+      for (let y = -20; y <= 20 && !coordinates; y++) {
+        const tune = worldTune(keyOf({ x, y }));
+        if (!tiesAway(tune, 2) && tiesAway(tune, 3)) coordinates = { x, y };
+      }
+    }
+    if (!coordinates) throw new Error('no world within range whose shortest note is 2 sixteenths');
+    const audio = (attack: number) => ({ adsr: { ...ADSR, attack }, waveform: 'sine', filterFreq: 100 });
+    const robots = [
+      robot('f1', { audioAttributes: audio(floor3) }),
+      robot('f2', { audioAttributes: audio(floor3) }),
+      robot('f3', { audioAttributes: audio(floor2) }),
+      robot('c1', { companyId: 'co-1', audioAttributes: audio(floor3) }),
+      robot('c2', { companyId: 'co-1', audioAttributes: audio(floor3) }),
+      robot('c3', { companyId: 'co-1', audioAttributes: audio(floor3) }),
+    ];
+    const { AudioEngine, tuneCastAt, orderAt } = await setUp(robots, coordinates);
+    AudioEngine.setTuneAmount(100);
+    expect(orderAt(0).indexOf('f3')).toBeGreaterThan(0);
+    expect(tuneCastAt(0)?.parts[0]?.robotId).toBe('f3');
+  });
+
+  it('keeps the cycle\'s lead though a robot is made quick mid-cycle, and casts that robot from the next cycle (was: "… does not take the next cycle from the order", which the dynamic ranking turns back)', async () => {
+    const robots = [slow('f1'), slow('f2'), slow('f3'), slow('c1', { companyId: 'co-1' }), slow('c2', { companyId: 'co-1' }), slow('c3', { companyId: 'co-1' })];
+    const { AudioEngine, tuneCastAt, put, orderAt, firstMeasure, presentation, key } = await setUp(robots);
+    AudioEngine.setTuneAmount(100);
+    const start = firstMeasure((m) => {
+      const place = presentation.tunePlaceAt(key, 100, m);
+      return place !== null && place.span.start === m && place.span.end - m >= 8;
+    });
+    const [first] = orderAt(start);
+    expect(tuneCastAt(start)?.parts[0]?.robotId).toBe(first);
+    // A later robot of the order made the only quick one, mid cycle.
+    const later = orderAt(start).find((id) => id !== first)!;
+    put({ audioAttributes: { adsr: ADSR, waveform: 'sine', filterFreq: 100 } }, later);
+    for (const m of [start + 1, start + 2, start + 3]) expect(tuneCastAt(m)?.parts[0]?.robotId, `measure ${m}`).toBe(first);
+    // The next cycle re-reads the quick-first order: the now-quick robot leads it.
+    expect(tuneCastAt(start + 4)?.parts[0]?.robotId).toBe(later);
+  });
+});
