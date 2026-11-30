@@ -946,15 +946,16 @@ function activeWorld(): ActiveWorld {
 }
 
 /**
- * Can `robot` be handed the tune for the statement that starts on `statementStart`? (§1.12, A18.) Not on the Click
- * Track, with no station fade recorded, not leaving on one of the statement's measures (`exitsAtMeasure`), and able to
- * trigger now (`mayRobotTrigger`: Mute, Solo, the dock, the Audio Load budget, a voice). So a robot is not handed a
- * statement it would fade out of.
+ * Can `robot` be handed the tune for the part that starts on `statementStart` and runs `length` measures (§1.12, A18;
+ * spec B §1.5, B13)? Not on the Click Track, with no station fade recorded, not leaving on one of the part's measures
+ * (`exitsAtMeasure`), and able to trigger now (`mayRobotTrigger`: Mute, Solo, the dock, the Audio Load budget, a
+ * voice). So a robot is not handed a part it would fade out of. `length` is TUNE_BARS (2) for alternating's statement
+ * and duet's cycle; wandering's one-bar part passes 1.
  */
-function canSing(robot: Robot, statementStart: number): boolean {
+function canSing(robot: Robot, statementStart: number, length: number = TUNE_BARS): boolean {
   if (robot.clickTrackActive || stationFades.has(robot.id)) return false;
   const exits = robot.exitsAtMeasure;
-  if (exits !== undefined && exits >= statementStart && exits < statementStart + TUNE_BARS) return false;
+  if (exits !== undefined && exits >= statementStart && exits < statementStart + length) return false;
   return mayRobotTrigger(robot.id);
 }
 
@@ -1080,15 +1081,53 @@ function castDuet(
   return cast;
 }
 
+/** The robots of `worldKey`'s order (as it is: tuneOrder) that can sing a one-bar part on `place`'s measure (spec B
+ *  §1.5, B9): wandering's rotation reads this set fresh every bar, and the fallback reads it once at the span's
+ *  first measure read. Nothing kept: a pure read of who is out now. */
+function wanderingAble(roster: readonly Robot[], worldKey: string, place: TunePlace, first: string | undefined): string[] {
+  const measure = place.span.start + place.barOfSpan;
+  return tuneOrder(worldKey, roster, place.carried, first).filter((id) => {
+    const robot = roster.find((r) => r.id === id);
+    return robot !== undefined && canSing(robot, measure, 1);
+  });
+}
+
+/**
+ * Wandering's one part on `place`'s measure (spec B §1.5, B9): a rotation, not a tally, so a jump to any bar rebuilds
+ * it from the robots out now. The bar's list is the robots that can sing a one-bar part (wanderingAble), with bar 0's
+ * singer (the first of the quick-first order that can sing there) moved to its front when it is among them; bar k is
+ * sung by that list's robot `k mod length`. Nothing kept: the same robots out give the same singer at the same bar,
+ * whichever is asked first.
+ */
+function castWandering(
+  roster: readonly Robot[],
+  worldKey: string,
+  place: TunePlace,
+  bpmTop: number,
+  first: string | undefined,
+): TunePart[] {
+  const parts = tunePartsAt(worldKey, place, 'wandering');
+  if (!parts.first) return [];
+  const able = wanderingAble(roster, worldKey, place, first);
+  if (able.length === 0) return [];
+  const bar0Singer = quickFirstOrder(roster, worldKey, place.carried, bpmTop, first).find((id) => {
+    const robot = roster.find((r) => r.id === id);
+    return robot !== undefined && canSing(robot, place.span.start, 1);
+  });
+  const list = bar0Singer !== undefined && able.includes(bar0Singer) ? [bar0Singer, ...able.filter((id) => id !== bar0Singer)] : able;
+  return [{ robotId: list[place.barOfSpan % list.length], sings: parts.first.sings }];
+}
+
 /** How many of the span's casts after the fallback are kept (presentationFor), as the measures and cycles are. */
 const TUNE_SPANS_KEPT = 3;
 
 /**
  * The presentation `place`'s span is cast as, after the fallback (spec B §1.5, B4): alternating for a drawn
- * presentation not yet built (plan, Architecture Decisions: wandering and sparse, until Tasks 13 and 14). For duet,
- * decided once, at the first measure of the span this is asked for (a jump into the middle of a span decides it
- * there): duet when castDuet casts both its parts there, else alternating for the whole span. Kept per span (the
- * memo's own read of castDuet also fills its parts' first choices, so the cast built straight after reuses them).
+ * presentation not yet built (plan, Architecture Decisions: sparse, until Task 14). For duet and wandering, decided
+ * once, at the first measure of the span this is asked for (a jump into the middle of a span decides it there): duet
+ * when castDuet casts both its parts there, wandering when two robots or more can sing a one-bar part there
+ * (wanderingAble), else alternating for the whole span. Kept per span (duet's own read of castDuet also fills its
+ * parts' first choices, so the cast built straight after reuses them).
  */
 function presentationFor(
   memo: CastMemo,
@@ -1098,21 +1137,27 @@ function presentationFor(
   bpmTop: number,
   first: string | undefined,
 ): TunePresentation {
-  if (place.presentation !== 'duet') return 'alternating';
+  if (place.presentation !== 'duet' && place.presentation !== 'wandering') return 'alternating';
   const spanKey = place.span.start;
   const kept = memo.bySpan.get(spanKey);
   if (kept !== undefined) return kept;
-  const cast = castDuet(memo, roster, worldKey, place, bpmTop, first);
-  const decided: TunePresentation = cast.length === 2 ? 'duet' : 'alternating';
+  const decided: TunePresentation =
+    place.presentation === 'duet'
+      ? castDuet(memo, roster, worldKey, place, bpmTop, first).length === 2
+        ? 'duet'
+        : 'alternating'
+      : wanderingAble(roster, worldKey, place, first).length >= 2
+        ? 'wandering'
+        : 'alternating';
   keepNewest(memo.bySpan, spanKey, decided, TUNE_SPANS_KEPT);
   return decided;
 }
 
 /**
  * The cast of `place`'s measure (spec B §1.5), or null when no part has a robot. The presentation the span is cast as
- * (presentationFor) says what each part sings and who may sing it (castSingle, castDuet). The cast is in the clear on
- * the span's first TUNE_BARS bars where a part sings the tune, after a span without it (B11), which on alternating is
- * feature A's statement in the clear.
+ * (presentationFor) says what each part sings and who may sing it (castSingle, castDuet, castWandering). The cast is
+ * in the clear on the span's first TUNE_BARS bars where a part sings the tune, after a span without it (B11), which
+ * on alternating is feature A's statement in the clear.
  */
 function castOn(memo: CastMemo, roster: readonly Robot[], worldKey: string, place: TunePlace): MeasureCast | null {
   // The switch's other half: the robot at a place of the roster, counted from 1, put first in the order.
@@ -1121,7 +1166,11 @@ function castOn(memo: CastMemo, roster: readonly Robot[], worldKey: string, plac
   const bpmTop = getBand('bpm').max;
   const presentation = presentationFor(memo, roster, worldKey, place, bpmTop, first);
   const cast =
-    presentation === 'duet' ? castDuet(memo, roster, worldKey, place, bpmTop, first) : castSingle(memo, roster, worldKey, place, bpmTop, first);
+    presentation === 'duet'
+      ? castDuet(memo, roster, worldKey, place, bpmTop, first)
+      : presentation === 'wandering'
+        ? castWandering(roster, worldKey, place, bpmTop, first)
+        : castSingle(memo, roster, worldKey, place, bpmTop, first);
   if (cast.length === 0) return null;
   const clear = place.afterSilence && place.barOfSpan < TUNE_BARS && cast.some(({ sings }) => sings === 0 || sings === 1);
   return { presentation, parts: cast, clear };

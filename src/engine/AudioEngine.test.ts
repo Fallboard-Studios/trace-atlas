@@ -9909,9 +9909,15 @@ describe('the world tune: the dip is one bus-gain target (roadmap 95 Task 22)', 
   });
 
   it('follows the lead: when another robot takes the tune over, the old lead goes under it and the new one comes out', async () => {
-    const { AudioEngine, spanStart, orderAt, presentation, reserve, firstStep, put, TUNE_DIP_GAIN } = await setUpDip();
+    const { AudioEngine, spanStart, orderAt, presentation, reserve, firstStep, put, TUNE_DIP_GAIN, firstMeasure } = await setUpDip();
     AudioEngine.setTuneAmount(100);
-    const start = presentation.tunePlaceAt(tuneWorld.KEY, 100, spanStart())!.span.end;
+    const after = presentation.tunePlaceAt(tuneWorld.KEY, 100, spanStart())!.span.end;
+    // A later span, also drawn alternating (roadmap 95 feature B Task 13): a muted order[0] takes alternating's own
+    // turn to order[1], which a duet or wandering span would not.
+    const start = firstMeasure((m) => {
+      const place = presentation.tunePlaceAt(tuneWorld.KEY, 100, m);
+      return place !== null && place.span.start === m && place.presentation === 'alternating';
+    }, after);
     const order = orderAt(start);
     firstStep(start);
     put({ audioMode: 'mute' }, order[0]);
