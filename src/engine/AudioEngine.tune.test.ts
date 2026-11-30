@@ -10,7 +10,7 @@
 // singers are the real ones, so every measure a case reads is found with tunePlaceAt, and the expected singers are
 // tuneOrder's.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { robotBusGain, TUNE_CLEAR_GAIN, TUNE_DIP_GAIN } from './audioEngine/headroom';
+import { HIGHLIGHT_DIP_GAIN, robotBusGain, TUNE_CLEAR_GAIN, TUNE_DIP_GAIN, TUNE_LIFT_REFERENCE } from './audioEngine/headroom';
 
 vi.mock('../utils/localeHelpers', () => ({ getActiveLocaleId: vi.fn(() => 'testLocale') }));
 
@@ -260,6 +260,86 @@ describe('the tune singer overlay: takeTuneDip tells tuneSingerEvents what the d
     AudioEngine.killAll();
     unsubscribe();
     expect(seen).toEqual([true, false]);
+  });
+});
+
+describe('the singer lift: a singer bus is raised by how far below the reference its tune notes come out (Crawford, 2026-11-30)', () => {
+  /** Every robot with one layer at `gain` and an attack of `attack` seconds. */
+  const voiced = (gain: number, attack = 0.01) =>
+    roster().map((r) => ({ ...r, audioAttributes: { ...r.audioAttributes, adsr: { ...ADSR, attack }, layers: [{ type: 'sine', gain, detune: 0, phase: 0 }] } }));
+
+  it('lifts a quiet singer on its tune bars by reference over its layer gain, and not on its own bars', async () => {
+    const { AudioEngine, firstStep, builtAt, orderAt } = await setUp(voiced(TUNE_LIFT_REFERENCE / 2));
+    AudioEngine.setTuneAmount(100);
+    const [leadId] = orderAt(0);
+    firstStep(0);
+    expect(builtAt(leadId)).toBeCloseTo(robotBusGain(0.8) * 2, 12);
+    firstStep(2);
+    expect(builtAt(leadId)).toBe(robotBusGain(0.8));
+  });
+
+  it('lifts nobody else: the others still sit at the dip', async () => {
+    const { AudioEngine, firstStep, builtAt, orderAt } = await setUp(voiced(TUNE_LIFT_REFERENCE / 2));
+    AudioEngine.setTuneAmount(100);
+    const other = orderAt(0)[1];
+    firstStep(0);
+    expect(builtAt(other)).toBeCloseTo(robotBusGain(0.8) * TUNE_CLEAR_GAIN, 12);
+  });
+
+  it('lifts a loud singer not at all', async () => {
+    const { AudioEngine, firstStep, builtAt, orderAt } = await setUp(voiced(TUNE_LIFT_REFERENCE * 1.5));
+    AudioEngine.setTuneAmount(100);
+    firstStep(0);
+    expect(builtAt(orderAt(0)[0])).toBe(robotBusGain(0.8));
+  });
+
+  it('counts a slow attack on the notes the singer actually sings, at the live tempo', async () => {
+    // The floor ties away every note the attack cannot climb halfway at the top of the bpm band, so at the harness's
+    // slower live tempo a sung note falls short of the top only when the floor passes the tune's longest note (always
+    // kept): an attack of 4 s does that.
+    const ATTACK = 4;
+    const { AudioEngine, firstStep, builtAt, orderAt, key } = await setUp(voiced(TUNE_LIFT_REFERENCE, ATTACK));
+    const Tone = await import('tone');
+    const { worldTune, singersTune } = await import('./worldTune');
+    const { robotJourney } = await import('./melodyJourney');
+    const { getBand } = await import('../data/bands/loadingContext');
+    const { paletteForMeasure } = await import('./harmonySystem');
+    const { tuneLift } = await import('./tuneLift');
+    AudioEngine.setTuneAmount(100);
+    const leadId = orderAt(0)[0];
+    const lead = voiced(TUNE_LIFT_REFERENCE, ATTACK).find((r) => r.id === leadId)!;
+    const { floor } = robotJourney(lead as never, key, getBand('bpm').max);
+    const notes = singersTune(worldTune(key), paletteForMeasure(0), { floor, octaveRange: [3, 5] }).flat();
+    const want = tuneLift(TUNE_LIFT_REFERENCE, ATTACK, notes.map((e) => (e.sixteenths ?? 1) * Tone.Time('16n').toSeconds()));
+    // Precondition: the attack climbs short of the top on at least one note, so there is a lift to see.
+    expect(want).toBeGreaterThan(1);
+    firstStep(0);
+    expect(builtAt(leadId)).toBeCloseTo(robotBusGain(0.8) * want, 12);
+  });
+
+  it('lifts a singer whose layers the store does not hold not at all', async () => {
+    const { AudioEngine, firstStep, builtAt, orderAt } = await setUp();
+    AudioEngine.setTuneAmount(100);
+    firstStep(0);
+    expect(builtAt(orderAt(0)[0])).toBe(robotBusGain(0.8));
+  });
+
+  it('lifts no singer a Highlight has dipped: the Highlight wins', async () => {
+    const { AudioEngine, firstStep, builtAt, orderAt } = await setUp(voiced(TUNE_LIFT_REFERENCE / 2));
+    AudioEngine.setTuneAmount(100);
+    const [leadId, other] = orderAt(0);
+    AudioEngine.setHighlightedRobots([other]);
+    firstStep(0);
+    expect(builtAt(leadId)).toBeCloseTo(robotBusGain(0.8) * HIGHLIGHT_DIP_GAIN, 12);
+  });
+
+  it('lets the lift go on killAll', async () => {
+    const { AudioEngine, firstStep, builtAt, orderAt } = await setUp(voiced(TUNE_LIFT_REFERENCE / 2));
+    AudioEngine.setTuneAmount(100);
+    const [leadId] = orderAt(0);
+    firstStep(0);
+    AudioEngine.killAll();
+    expect(builtAt(leadId)).toBe(robotBusGain(0.8));
   });
 });
 

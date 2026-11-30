@@ -21,7 +21,8 @@ import { readContextSeconds } from './nativeContext';
 import { DEFAULT_DYNAMICS } from './melodyGenerator';
 import { resolveArticulation } from './articulation';
 import { robotJourney, worldKeyOf } from './melodyJourney';
-import { tiesAway, worldTune } from './worldTune';
+import { singersTune, tiesAway, worldTune } from './worldTune';
+import { tuneLift } from './tuneLift';
 import { tuneOrder, tunePartsAt, tunePlaceAt, type TunePlace, type TunePresentation } from './tunePresentation';
 import {
   entriesForStep,
@@ -228,7 +229,7 @@ let tuneCasts: CastMemo | null = null;
 // The tune's dip as the melody tick last took it (§1.14; spec B §1.7): the measure it was taken for, the robots with a
 // part in it (exempt), and the gain every other robot sits at (the dip, or the clear level). No part, no dip.
 // busGainTarget reads it. killAll clears it, so a replaced world starts with none.
-let tuneDip: { measure: number; exempt: ReadonlySet<string>; gain: number } | null = null;
+let tuneDip: { measure: number; exempt: ReadonlySet<string>; gain: number; lift: ReadonlyMap<string, number> } | null = null;
 // Global FX chain (compressor, reverb/delay/limiter/EQ/filters, master
 // gain) lives in src/engine/audioEngine/globalFx.ts as its own module state.
 
@@ -286,7 +287,38 @@ function continueStationFade(robotId: string, busGain: Tone.Gain): void {
 function busGainTarget(robotId: string, masterVolume: number): number {
   const underHighlight = highlightedLive.size > 0 && !highlightedLive.has(robotId) ? HIGHLIGHT_DIP_GAIN : 1;
   const underTune = tuneDip !== null && tuneDip.exempt.size > 0 && !tuneDip.exempt.has(robotId) ? tuneDip.gain : 1;
-  return robotBusGain(masterVolume) * Math.min(underHighlight, underTune) * stationFadeFactor(robotId);
+  // A singer's lift (tuneLift) is lost to a Highlight that dips it: the Highlight wins.
+  const lift = underHighlight < 1 ? 1 : (tuneDip?.lift.get(robotId) ?? 1);
+  return robotBusGain(masterVolume) * Math.min(underHighlight, underTune) * lift * stationFadeFactor(robotId);
+}
+
+/**
+ * Each singer's bus lift for `measure` (tuneLift; Crawford, 2026-11-30): its layer-gain sum and its attack against the
+ * notes it sings there (singersTune at its own floor and range), at the live tempo. A robot the roster does not hold,
+ * or one whose layers it does not hold, gets none. Read once a measure, by takeTuneDip, for the one or two singers.
+ */
+function singerLifts(singing: ReadonlySet<string>, world: () => ActiveWorld, measure: number): ReadonlyMap<string, number> {
+  const lifts = new Map<string, number>();
+  if (singing.size === 0) return lifts;
+  try {
+    const { roster, worldKey } = world();
+    const bpmTop = getBand('bpm').max;
+    const sixteenth = Tone.Time('16n').toSeconds();
+    const palette = paletteForMeasure(measure);
+    for (const robotId of singing) {
+      const robot = roster.find((r) => r.id === robotId);
+      const layers = robot?.audioAttributes?.layers;
+      if (!robot || !layers?.length) continue;
+      const journey = robotJourney(robot, worldKey, bpmTop);
+      const octaveRange = journey.octaveRange ?? ([DEFAULT_NOTE_OCTAVE, DEFAULT_NOTE_OCTAVE] as const);
+      const notes = singersTune(worldTune(worldKey), palette, { floor: journey.floor, octaveRange }).flat();
+      const gainSum = layers.reduce((sum, layer) => sum + (layer.gain ?? 1), 0);
+      lifts.set(robotId, tuneLift(gainSum, robot.audioAttributes.adsr?.attack ?? 0, notes.map((e) => (e.sixteenths ?? 1) * sixteenth)));
+    }
+  } catch (err) {
+    devWarn('[AudioEngine] the singer lift failed', err);
+  }
+  return lifts;
 }
 
 /**
@@ -324,8 +356,9 @@ function takeTuneDip(measure: number, world: () => ActiveWorld, time: number): v
   const cast = castIn(world, measure);
   const ramping = [...compositeVoices].filter(([robotId]) => !stationFades.has(robotId));
   const before = ramping.map(([robotId, entry]) => busGainTarget(robotId, entry.masterVolume));
-  tuneDip = { measure, ...tuneDipOf(cast) };
-  emitTuneSingers(singingIdsOf(cast));
+  const singing = singingIdsOf(cast);
+  tuneDip = { measure, ...tuneDipOf(cast), lift: singerLifts(singing, world, measure) };
+  emitTuneSingers(singing);
   ramping.forEach(([robotId, entry], i) => {
     const target = busGainTarget(robotId, entry.masterVolume);
     if (target === before[i]) return;
