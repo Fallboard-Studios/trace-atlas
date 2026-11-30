@@ -536,3 +536,40 @@ describe('tuneCastAt: quick first, every first hearing (roadmap 95 feature B Tas
     expect(tuneCastAt(start + 4)?.parts[0]?.robotId).toBe(later);
   });
 });
+
+// ========================================
+// TASK 17: THE ENGINE READS THE NAMED PRESENTATION (spec B §1.8, B14)
+// ========================================
+describe('tuneCastAt: the listening switch names a presentation (roadmap 95 feature B Task 17)', () => {
+  it('casts a duet on span 0 under a named presentation, with nothing in the clear', async () => {
+    const debug = await import('../utils/debugParams');
+    vi.spyOn(debug, 'isTuneAlways').mockReturnValue(true);
+    vi.spyOn(debug, 'getTunePresentationOverride').mockReturnValue('duet');
+    const { AudioEngine, tuneCastAt } = await setUp();
+    AudioEngine.setTuneAmount(0);
+    const cast = tuneCastAt(0);
+    expect(cast?.presentation).toBe('duet');
+    expect(cast?.parts).toHaveLength(2);
+    expect(cast?.clear).toBe(false);
+  });
+
+  it('casts span 0 as a wandering rotation too, under that name, with the dial off', async () => {
+    const debug = await import('../utils/debugParams');
+    vi.spyOn(debug, 'isTuneAlways').mockReturnValue(true);
+    vi.spyOn(debug, 'getTunePresentationOverride').mockReturnValue('wandering');
+    const { AudioEngine, tuneCastAt } = await setUp();
+    AudioEngine.setTuneAmount(0);
+    const cast = tuneCastAt(0);
+    expect(cast?.presentation).toBe('wandering');
+    expect(cast?.parts).toHaveLength(1);
+  });
+
+  it('under always alone (no named presentation) span 0 is still alternating, as without the switch', async () => {
+    const debug = await import('../utils/debugParams');
+    vi.spyOn(debug, 'isTuneAlways').mockReturnValue(true);
+    vi.spyOn(debug, 'getTunePresentationOverride').mockReturnValue(null);
+    const { AudioEngine, tuneCastAt } = await setUp();
+    AudioEngine.setTuneAmount(0);
+    expect(tuneCastAt(0)?.presentation).toBe('alternating');
+  });
+});

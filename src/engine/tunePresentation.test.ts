@@ -924,6 +924,27 @@ describe('the presentation draw (roadmap 95 feature B, spec B §1.3)', () => {
       expect(Math.abs(share - TUNE_PRESENTATION_WEIGHTS[i] / TOTAL), `${presentation}: ${share}`).toBeLessThan(0.02);
     }
   });
+
+  // roadmap 95 feature B Task 17 (spec B §1.8, B14): `always` takes a presentation's name too.
+  it('gives every span, span 0 included, the named presentation under always=<presentation>, and nothing is in the clear', () => {
+    for (const world of WORLDS) {
+      for (const presentation of TUNE_PRESENTATIONS) {
+        for (const m of [0, 1, 7, 40]) {
+          const place = tunePlaceAt(world, 0, m, presentation);
+          expect(place?.presentation, `${world} m${m} ${presentation}`).toBe(presentation);
+          expect(place?.clear, `${world} m${m} ${presentation}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('leaves each span drawing as it is under always=true alone, span 0 included', () => {
+    for (const world of WORLDS) {
+      for (const m of [0, 1, 7, 40]) {
+        expect(tunePlaceAt(world, 0, m, true)?.presentation, `${world} m${m}`).toBe(tunePlaceAt(world, 100, m)?.presentation);
+      }
+    }
+  });
 });
 
 // What each part sings, bar by bar (roadmap 95 feature B, docs/specs/WORLD_MELODY_B.md §1.4).

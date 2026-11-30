@@ -40,7 +40,7 @@ import { tryGetLocaleNoiseMap } from '../utils/noiseMaps';
 import { devWarn } from '../utils/helpers';
 import { clampSend } from '../utils/clampSend';
 import { isRobotAudible } from '../utils/robotAudibility';
-import { getLeadOverride, isTuneAlways } from '../utils/debugParams';
+import { getLeadOverride, getTunePresentationOverride, isTuneAlways } from '../utils/debugParams';
 import { resolveLfoBankForEngine } from '../utils/tempoSync';
 import { lfoEngine } from './lfoEngine';
 import { calculatePanFromPosition } from './audioEngine/panning';
@@ -1225,8 +1225,10 @@ function castOn(memo: CastMemo, roster: readonly Robot[], worldKey: string, plac
 /** tuneCastAt on a world the caller reads (`world`), so a step that has read the store hands its read on, and with the
  *  dial off the store is not read at all. */
 function castIn(world: () => ActiveWorld, measure: number): MeasureCast | null {
-  // The listening switch (§1.16), read on the dev server only: every span carries the tune, whatever the dial.
+  // The listening switch (§1.16; spec B §1.8, B14), read on the dev server only: every span carries the tune,
+  // whatever the dial, and a named presentation (not just `always`) has every span draw it, span 0 included.
   const always = isTuneAlways();
+  const named = getTunePresentationOverride();
   // Off: no place is asked for, nothing is read and nothing is kept.
   if (tuneAmount === TUNE_AMOUNT_MIN && !always) return null;
   const { roster, worldKey } = world();
@@ -1235,7 +1237,7 @@ function castIn(world: () => ActiveWorld, measure: number): MeasureCast | null {
   }
   const kept = tuneCasts.byMeasure.get(measure);
   if (kept !== undefined) return kept;
-  const place = tunePlaceAt(worldKey, tuneAmount, measure, always);
+  const place = tunePlaceAt(worldKey, tuneAmount, measure, named ?? always);
   const cast = place ? castOn(tuneCasts, roster, worldKey, place) : null;
   keepNewest(tuneCasts.byMeasure, measure, cast, TUNE_MEASURES_KEPT);
   return cast;

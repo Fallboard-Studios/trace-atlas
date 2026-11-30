@@ -163,14 +163,17 @@ function carries(worldKey: string, amount: number, index: number): boolean {
  * cycle of a carrying span that follows no carrying span (§1.14, A21): span 0, and one whose span before did not
  * carry. Nowhere else. `measure` is a whole measure. Pure.
  *
- * `always` is the listening switch (§1.16): every span carries the tune, span 0 included, and `amount` is not read.
- * So every span before this one counts as carrying, and nothing is in the clear: no span follows one without the tune.
+ * `always` is the listening switch (§1.16; spec B §1.8, B14): every span carries the tune, span 0 included, and
+ * `amount` is not read. So every span before this one counts as carrying, and nothing is in the clear: no span
+ * follows one without the tune. `always` also takes a presentation's name in place of `true`: every span, span 0
+ * included, draws that presentation instead of its own roll. Plain `true` leaves each span's draw as it is.
  */
-export function tunePlaceAt(worldKey: string, amount: number, at: number, always = false): TunePlace | null {
+export function tunePlaceAt(worldKey: string, amount: number, at: number, always: boolean | TunePresentation = false): TunePlace | null {
   const measure = Number.isFinite(at) && at > 0 ? at : 0;
   const span = tuneSpanAt(worldKey, measure);
+  const alwaysOn = always !== false;
   /** Whether span `index` carries the tune, as this read sees it. */
-  const carrying = (index: number) => always || carries(worldKey, amount, index);
+  const carrying = (index: number) => alwaysOn || carries(worldKey, amount, index);
   if (!carrying(span.index)) return null;
   let carried = 0;
   for (let index = 0; index < span.index; index++) if (carrying(index)) carried++;
@@ -185,7 +188,7 @@ export function tunePlaceAt(worldKey: string, amount: number, at: number, always
     cycleStart,
     bar,
     clear,
-    presentation: spanPresentation(worldKey, span.index),
+    presentation: typeof always === 'string' ? always : spanPresentation(worldKey, span.index),
     barOfSpan: measure - span.start,
     afterSilence,
   };
