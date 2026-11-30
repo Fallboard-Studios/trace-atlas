@@ -169,7 +169,8 @@ describe('tuneCastAt: alternating, as feature A heard it (roadmap 95 feature B T
     expect(tuneBars).toBeGreaterThan(500);
     expect(clearBars).toBeGreaterThan(20);
     expect(silent).toBeGreaterThan(300);
-  });
+    // ~5 s alone and several times that in a full run: past the 5 s default, so the case names its own.
+  }, 30_000);
 
   it('with the dial at 0 has no cast and no dip', async () => {
     const { AudioEngine, tuneCastAt, firstStep, builtAt } = await setUp();

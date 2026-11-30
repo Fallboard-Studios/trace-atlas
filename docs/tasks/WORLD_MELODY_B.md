@@ -215,7 +215,8 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 - [x] `npm run build:types`, `npm run lint`, `npm test` clean.
 - [x] Nothing outside the tests calls `tiesAway`, the draw or `tunePartsAt`; the live world is unchanged.
 - [x] Mutants of Tasks 1 to 5 listed in Results, each killed or argued equivalent.
-- [ ] Reviewed with Crawford before proceeding.
+- [x] Reviewed with Crawford before proceeding. *(2026-11-29, after the build: "i looked through stuff, so far
+      we're good to go i think.")*
 
 ---
 
@@ -272,9 +273,10 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 ### Checkpoint = Gate A: the numbers (stop)
 - [x] `npm run build:types`, `npm run lint`, `npm test` clean (Checkpoint A's run stands if nothing under `src/` moved).
 - [x] Results holds Task 6's and Task 7's tables.
-- [ ] **Crawford reads them and keeps or moves** the weights, `TUNE_WANDER_PRIMARY_ODDS` and §7.1's rules (B1 to
-      B16). Nothing is wired or heard yet. *(Not read: built past on his "don't wait for me for checkpoints or
-      gates" with nothing moved; Results, "Gate A".)*
+- [x] **Crawford reads them and keeps or moves** the weights, `TUNE_WANDER_PRIMARY_ODDS` and §7.1's rules (B1 to
+      B16). Nothing is wired or heard yet. *(Built past on his "don't wait for me for checkpoints or gates" with
+      nothing moved; read afterwards, 2026-11-29: "i looked through stuff, so far we're good to go i think" = kept.
+      Results, "Gate A".)*
 
 - [x] **Task 8: The picks, pinned** *(nothing moved: Gate A unread; Results, "Gate A")*
 
@@ -361,9 +363,10 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   **Estimated scope:** M (one source file, a new test file with its harness)
 
 ### Checkpoint B: the cast
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] Nothing heard has changed: Task 10's parity criterion, and feature A's engine cases unchanged.
-- [ ] Reviewed with Crawford before proceeding (the next commit changes the live world).
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+- [x] Nothing heard has changed: Task 10's parity criterion, and feature A's engine cases unchanged.
+- [x] Reviewed with Crawford before proceeding (the next commit changes the live world). *(2026-11-29: "good to go
+      ... run checkpoint B"; Results, "Checkpoint B".)*
 
 ---
 
@@ -893,3 +896,19 @@ tables put to him when he reads them:
 - **The fallback reshapes the mix** at Light: duet heard on 17 % of spans, not 30 %, alternating 55 %. At Full the mix
   is close to the draw (alternating 45 %, duet 26 %).
 - **The secondary alone opens on silence** in 72 of 121 worlds, a median two sixteenths.
+
+### Checkpoint B (2026-11-29)
+
+Commits since Checkpoint A: 09bd8c1e (Task 9), 3d2302c9 (Task 10), and this checkpoint's commit.
+
+- **Suite:** 371 files, 15,276 passed, 2 skipped, 0 failed, 265.8 s. `build:types` clean; `lint` 0 errors (the 4
+  standing warnings and the Babel note); `npm run build` clean.
+- **The first full run failed 3 cases, all in `AudioEngine.tune.test.ts`, one cause:** Task 10's parity case (400
+  measures of eight worlds) takes ~4.7 s alone, so it passed at Task 10's own verification but ran past Vitest's
+  5 s default in the full run. Its loop went on calling `vi.resetModules()` after the timeout, so the next two cases
+  in the file read an undefined `Tone.Gain` mock. Fixed by giving the case its own `30_000` timeout (the repo's
+  convention, as in `stationGem.test.ts`); nothing under `src/` but the test moved.
+- **Nothing heard has changed:** Task 10's parity case (cast, bar, clear and the dip equal feature A's lead on every
+  measure read) passes, and feature A's 132 `tuneLeadAt` cases in `AudioEngine.test.ts` pass unchanged.
+- **Gate A read after the build:** Crawford's "i looked through stuff, so far we're good to go i think" keeps the
+  weights, `TUNE_WANDER_PRIMARY_ODDS` and B1 to B16 as written.
