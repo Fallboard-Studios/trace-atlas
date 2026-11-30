@@ -1041,3 +1041,18 @@ listening happens.
 overlap and clash, wandering's hand-offs and ramp, sparse's edges, whether a slow robot is heard leading, and the
 mix without the switch — is unanswered. Task 19 ("what Gate B moved") cannot be built: there is nothing yet to
 record as moved or kept.
+
+**First listen (2026-11-30), outside the plan.** Crawford's first try: "its still very hard to tell what the melody
+is, even on wandering" — robots differ so much in loudness that the tune was lost in the mix. Three changes followed,
+none in the spec:
+
+- A flat ×1.4 velocity lift on a tune note (7c4d8409). It was reverted (60321ebe) because velocity is clamped at 1,
+  so the lift topped out near +3 dB.
+- A red ring on the robot singing the tune, world view only, fading in and out with its part (7ace05c8;
+  `useTuneSingerRing`, `tuneSingerEvents`). It is "for now", and not one of ROBOT_DESIGN.md's overlay exceptions.
+- A singer bus lift relative to how quiet the robot is (59bc3897; `tuneLift`, `TUNE_LIFT_REFERENCE` 1.8, cap
+  +12 dB): its layer-gain sum times how far its attack climbs on its sung notes.
+
+After those changes: "with the new volume changes and red indicator circle i can now say i hear the melody and it
+sounds good." Device not stated. The fleet-wide loudness and the bass-register problem behind this went to backlog 96
+(`docs/backlog-96-fleet-loudness`). The six questions above, and the phone half, are still open.
