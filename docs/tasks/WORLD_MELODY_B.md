@@ -573,12 +573,13 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   **Proof:** Run (the list); the gate is his ear.
 
   **Acceptance criteria:**
-  - [ ] The list and the questions are in Results.
-  - [ ] **Crawford listens, desktop and phone, and answers;** his answers are recorded in Results.
+  - [x] The list and the questions are in Results.
+  - [ ] **Crawford listens, desktop and phone, and answers;** his answers are recorded in Results. *(Open: this is
+        his ear, not something built past.)*
 
   **Verification:**
-  - [ ] Each link opened once headless or by hand and the presentation confirmed (the cast read at a span's first
-        measure), noted in Results.
+  - [x] Each link opened once headless or by hand and the presentation confirmed (the cast read at a span's first
+        measure), noted in Results. *(Confirmed programmatically, not by ear: see Results.)*
 
   **Dependencies:** Task 17.
 
@@ -981,3 +982,62 @@ Node v24.19.0.
   alternating (Task 10's first case, unchanged).
 - **Not reviewed with Crawford:** built past, as Checkpoints A and B were, on his "don't wait for me for checkpoints
   or gates, just keep going." His read is still open, same as Gate A's.
+
+### Tasks 16–17: the listening switch, and the engine reads it (2026-11-29)
+
+Built on `feature/world-melody-b`. Commits: 73110f11 (Task 16, `?tune=<presentation>`), c6f59c33 (Task 17, the engine
+reads it). `parseTuneParam` now reads `?tune=` as always with no named presentation, as always with one of the four
+names (`TUNE_PRESENTATIONS`, case-insensitive), or off (an unknown name, `?tune=solo`, included); `readTuneSwitch`'s
+`TuneSwitch` gains a `presentation` field beside `always` and `lead`, and `getTunePresentationOverride` hands it on,
+dev-server-only as the other two are. `tunePlaceAt`'s `always` parameter takes that name in place of `true`: every
+span, span 0 included, then draws the named presentation instead of its own roll, carries the tune and sits nowhere
+in the clear; plain `true` leaves each span drawing as it is. `AudioEngine.ts`'s `castIn` hands the named
+presentation in ahead of the plain flag, so the cast and its fallback run exactly as Tasks 11–14 built them — no
+change to either task's logic, only to what `tunePlaceAt` is asked.
+
+Suites: Task 16, 371 files/15,289 tests; Task 17, 371 files/15,294 tests. `build:types`, `lint` (the 4 standing
+warnings) and `build` clean at both commits.
+
+### Task 18: the listening list = Gate B (2026-11-29) — **open: his ear has not been asked for yet**
+
+**The list is built and confirmed programmatically; Crawford has not listened.** This is the gate the plan itself
+calls a stop for his ear (spec §5.4), unlike Checkpoints A–C, which his "don't wait for me for checkpoints or gates"
+let Claude build past. There is no human ear to build past here, so Task 19 (what Gate B moves) stays open behind it.
+
+**The list, for him:**
+
+| World | `&tune=alternating` | `&tune=duet` | `&tune=wandering` | `&tune=sparse` |
+|---|---|---|---|---|
+| Kryndara | `?seed=Kryndara&x=0&y=-40&tune=alternating` | `&tune=duet` | `&tune=wandering` | `&tune=sparse` |
+| Pelagos | `?seed=Pelagos&x=0&y=80&tune=alternating` | `&tune=duet` | `&tune=wandering` | `&tune=sparse` |
+| Halcyon Drift | `?seed=Halcyon+Drift&x=0&y=0&tune=alternating` | `&tune=duet` | `&tune=wandering` | `&tune=sparse` |
+
+(Each row's later three columns are the first column's URL with `tune=alternating` swapped for the name shown.)
+
+**Task 6's duet-clash worlds** (coordinates alone: `worldTune` reads only `x:y`, so the clash is the same under
+whichever seed is loaded there — append `&tune=duet` to whatever link opens that `x`, `y` under his usual seed):
+most clash `x=-80&y=-160` (worst chord 57.1 %), `x=200&y=160` (worst 58.3 %), `x=0&y=-160` (worst 70.0 %); least
+clash `x=200&y=40`, `x=200&y=-80`, `x=200&y=-160` (0.0 % on every chord).
+
+**The phone route:** `npx vite --host`, then his phone on the LAN address it prints; a hard reload first, on both
+desktop and phone, so a stale bundle is never what he hears.
+
+**The questions:**
+1. Is the tune still one he would know again, in each of the four?
+2. Duet: how does the overlap sound — the secondary over the primary's ringing note — and how much does the clash
+   bother him, worst-chord worlds included?
+3. Wandering: how do the hand-offs sound, and is the new singer's ramp-in audible as a dip then a rise?
+4. Sparse: how do its two edges sound, with the long gap of each robot's own melody between?
+5. Does he ever hear a slow robot clearly giving a first hearing (quick first's "no quick robot out" case)?
+6. Without the switch (the dial alone), does the mix of the four feel right, or does one dominate?
+
+**Verification (programmatic, not his ear):** a throwaway `vite-node` script (`task18-verify.ts`, scratchpad, not
+committed) read `tunePlaceAt(worldKey, 0, 0, presentation)` for all twelve world/presentation pairs above and for
+the six clash worlds under `duet`: every one gives back that presentation at span 0's measure, with `clear: false`
+(B14's "nothing is in the clear"), confirming each link's query would show what its name promises before any
+listening happens.
+
+**What is still open:** everything spec §5.4 calls Gate B — "is the tune still one he would know again", duet's
+overlap and clash, wandering's hand-offs and ramp, sparse's edges, whether a slow robot is heard leading, and the
+mix without the switch — is unanswered. Task 19 ("what Gate B moved") cannot be built: there is nothing yet to
+record as moved or kept.
