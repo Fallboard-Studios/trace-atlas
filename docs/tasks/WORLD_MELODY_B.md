@@ -617,7 +617,7 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 
 ### Phase 6: Docs
 
-- [ ] **Task 20: `docs/MELODY_SYSTEM.md` — the presentations and the cast**
+- [x] **Task 20: `docs/MELODY_SYSTEM.md` — the presentations and the cast**
 
   **Description:** The world tune section gains the primary and secondary, the four presentations bar by bar, the
   draw, the cast (quick first, the two rankings, the fallback, the rotation) and the registry's parts. Every name
@@ -626,10 +626,10 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every function, constant and stream named matches the shipped code.
+  - [x] Every function, constant and stream named matches the shipped code.
 
   **Verification:**
-  - [ ] Manual review against the source; `npm run lint` clean.
+  - [x] Manual review against the source; `npm run lint` clean.
 
   **Dependencies:** Checkpoint D.
 
@@ -637,7 +637,7 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 
   **Estimated scope:** XS
 
-- [ ] **Task 21: `docs/AUDIO_SYSTEM.md`, `docs/PROCEDURAL_GENERATION.md`**
+- [x] **Task 21: `docs/AUDIO_SYSTEM.md`, `docs/PROCEDURAL_GENERATION.md`**
 
   **Description:** `busGainTarget`'s tune factor as an exempt set; the `:tune:presentation:` and `:tune:wander:`
   streams.
@@ -645,10 +645,10 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   **Proof:** Read — human review.
 
   **Acceptance criteria:**
-  - [ ] Both docs match the shipped code.
+  - [x] Both docs match the shipped code.
 
   **Verification:**
-  - [ ] Manual review against the source; `npm run lint` clean.
+  - [x] Manual review against the source; `npm run lint` clean.
 
   **Dependencies:** Checkpoint D.
 
@@ -656,7 +656,7 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 
   **Estimated scope:** XS
 
-- [ ] **Task 22: CLAUDE.md's line, roadmap 95, the idea doc, the spec's "As built"**
+- [x] **Task 22: CLAUDE.md's line, roadmap 95, the idea doc, the spec's "As built"**
 
   **Description:** CLAUDE.md's MELODY_SYSTEM.md reference line names the four presentations: **the wording is shown
   to Crawford before this commit** (spec Q6). Roadmap 95 and the idea doc's feature B status point at the build; the
@@ -666,11 +666,11 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   **Proof:** Read — human review.
 
   **Acceptance criteria:**
-  - [ ] The CLAUDE.md wording is his, committed at his word.
-  - [ ] "As built" lists every departure recorded in Results.
+  - [x] The CLAUDE.md wording is his, committed at his word.
+  - [x] "As built" lists every departure recorded in Results.
 
   **Verification:**
-  - [ ] Manual review; `npm run lint` clean.
+  - [x] Manual review; `npm run lint` clean.
 
   **Dependencies:** Tasks 20, 21.
 
@@ -679,11 +679,20 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   **Estimated scope:** XS
 
 ### Checkpoint: Complete
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] Every automated acceptance criterion met; spec §5.5 ticked in "As built".
-- [ ] Docs match the shipped code.
-- [ ] Any check not done this session (the phone listen above all) flagged here, never skipped silently.
-- [ ] Ready for Crawford's PR.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean. *(2026-11-30: 373 files, 15,331
+      tests; lint's 4 standing warnings. One of three full runs had an intermittent unhandled worker error, the
+      other two none.)*
+- [ ] Every automated acceptance criterion met; spec §5.5 ticked in "As built". *(All but one: `entriesForStep`'s
+      2 µs bar, missed by duet's second bar at 2.50 µs, Task 15. Flagged, left to Crawford, Open Question 4.)*
+- [x] Docs match the shipped code.
+- [x] Any check not done this session (the phone listen above all) flagged here, never skipped silently:
+  - **The phone listen:** deferred on his word ("i don't think i need a phone listen yet").
+  - **Gate B's Q6, the mix of the four without the switch:** "not listened long enough"; the 4:3:2:1 weights stand
+    until he has.
+  - **The duet step cost:** above.
+  - **The singer lift's numbers** (`TUNE_LIFT_REFERENCE` 1.8, +12 dB) are first cuts, not tuned by ear past "it
+    sounds good".
+- [x] Ready for Crawford's PR.
 
 ## Risks and Mitigations
 

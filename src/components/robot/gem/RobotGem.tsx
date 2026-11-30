@@ -50,9 +50,9 @@ interface RobotGemProps {
   orbiters: RobotGemOrbiters;
   /** The gradient halo behind the Mids (docs/specs/ROBOT_HALO_AND_LIT_LINES.md §1.4). */
   halo: RobotGemHalo;
-  /** The world-only tune-singer ring markup (world melody B, Crawford 2026-11-30: "for now", not a dial or a palette
-   *  colour — a fixed red, found and faded by useTuneSingerRing). False everywhere else (avatar, card); absent
-   *  (every caller but RobotBody's world render) is false. */
+  /** The tune-singer ring markup (world melody B, Crawford 2026-11-30): a dev-server listening aid, not a dial or a
+   *  palette colour — a fixed red, found and faded by useTuneSingerRing. True only for RobotBody's world render on the
+   *  dev server; absent is false. */
   tuneRing?: boolean;
   /** Forwarded to the root `g.gem` — the `useOrbiterMotion` hook's GSAP scope (Task 8). */
   ref?: Ref<SVGGElement>;
@@ -66,7 +66,7 @@ const BACKING_STROKE_WIDTH = 0.5;
 const LIGHT_HALO_R = 3;
 const LIGHT_HALO_OPACITY = 0.18;
 const LIGHT_CORE_R = 1.4;
-/** The tune-singer ring (world melody B, "for now"): a fixed red, clear of the body on every seed, found and
+/** The tune-singer ring (world melody B, dev server only): a fixed red, clear of the body on every seed, found and
  *  faded by useTuneSingerRing — React never writes its opacity. */
 const TUNE_RING_COLOR = '#ff3b3b';
 const TUNE_RING_STROKE_WIDTH = 1.5;

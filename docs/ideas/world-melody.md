@@ -1,9 +1,9 @@
 # Idea: The world melody — a tune each world keeps, sung by its robots
 
-**Status: feature A built and merged** (2026-11-29, PR #662; its spec's §8, "As built"). Feature B's first slice is
-interviewed, specced and planned: its [intent](../intent/world-melody-b.md), its
-[spec](../specs/WORLD_MELODY_B.md) (approved 2026-11-29) and its [plan](../tasks/WORLD_MELODY_B.md) are the record for
-it; not built. The
+**Status: feature A built and merged** (2026-11-29, PR #662; its spec's §8, "As built"). **Feature B's first slice is
+built** (2026-11-30, on `feature/world-melody-b`, his PR; its spec's §8, "As built"): alternating, duet, wandering and
+sparse picked per span, quick robots first, and Gate B passed on desktop. Its [intent](../intent/world-melody-b.md),
+[spec](../specs/WORLD_MELODY_B.md) and [plan](../tasks/WORLD_MELODY_B.md) are the record for it. The
 rest of B, and C, are ideas ([What comes next](#what-comes-next-2026-11-29)). Refined with Crawford in
 one `/idea-refine` session, 2026-11-27. The first feature
 was interviewed, specced and planned the same day: its [intent](../intent/world-melody.md), its

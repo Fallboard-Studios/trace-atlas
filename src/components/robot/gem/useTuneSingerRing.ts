@@ -6,8 +6,8 @@
 // (tuneSingerEvents' onTuneSinging — audio to visual only, Strict Separation). The fade runs on a registered 'world'
 // timeline, so a power-off pause holds it and the ring never pops in or out.
 //
-// Experimental, by Crawford's own "for now": not yet one of ROBOT_DESIGN.md's overlay exceptions (day/night,
-// battery dim, the note cloud) — see RobotGem's gem__tune-ring comment.
+// A listening aid on the dev server alone (RobotBody enables it with isTuneRingEnabled): not one of the Visual Mapping
+// guardrail's overlays (day/night, battery dim, the note cloud), so a built app draws none.
 import { useEffect, type RefObject } from 'react';
 import gsap from 'gsap';
 import { killTimeline, setTimeline } from '../../../animation/timelineMap';

@@ -532,3 +532,78 @@ First cuts; Gate A may move any of them.
 - **Q7. Where the engine's new tests go.** `AudioEngine.test.ts` is past 500 kB and he plans a re-org ("Leave it").
   Default: a new `src/engine/AudioEngine.tune.test.ts` for this slice's cast and dip tests, leaving A's where they
   are. The other: add to the big file as A did.
+
+---
+
+## 8. As built (2026-11-30)
+
+Built on `feature/world-melody-b`, one commit a task, Tasks 1 to 22. The plan's Results hold every run, every mutant
+and every check; this section is the summary. The docs describe the presentations and the cast as they are now:
+[MELODY_SYSTEM.md](../MELODY_SYSTEM.md#the-cast-tunecastatmeasure-in-audioenginets),
+[AUDIO_SYSTEM.md](../AUDIO_SYSTEM.md#note-resolution-pipeline) and
+[PROCEDURAL_GENERATION.md](../PROCEDURAL_GENERATION.md).
+
+### 8.1 The constants as shipped
+
+In `src/constants/index.ts`: `TUNE_PRESENTATION_WEIGHTS = [4, 3, 2, 1]`, `TUNE_WANDER_PRIMARY_ODDS = 2 / 3`, and,
+from Gate B, `TUNE_OPENER_TIED_AWAY_MAX = 0.5`. In `src/engine/audioEngine/headroom.ts`, outside the plan (§8.4):
+`TUNE_LIFT_REFERENCE = 1.8`, `TUNE_LIFT_MAX_DB = 12` and its gain. In `AudioEngine.ts`: `TUNE_SPANS_KEPT = 3`
+beside feature A's `TUNE_MEASURES_KEPT` (8) and `TUNE_CYCLES_KEPT` (3). The dip's levels are feature A's, unmoved.
+
+### 8.2 What each gate moved
+
+- **Gate A** (2026-11-29): built past on his "don't wait for me for checkpoints or gates", then read: "i looked
+  through stuff, so far we're good to go i think". Nothing moved; the weights, the wander odds and B1–B16 stand.
+- **His first listen** (2026-11-30, not a gate): "its still very hard to tell what the melody is, even on wandering."
+  It led to the singer lift and the red ring (§8.4), and backlog 96.
+- **Gate B** (2026-11-30, desktop): the tune is one he would know again in all four presentations; duet ("good as
+  is", the clash included), wandering ("smooth, no dip heard") and sparse ("works well") stand. A slow robot's first
+  hearing is "too smeared": **B17**, a span only robots too slow to open it can sing carries no tune, the cut his pick
+  from a census (Task 19). The mix of the four without the switch is not yet judged ("not listened long enough"), so
+  the weights stand and the question stays open. The phone listen is deferred on his word.
+
+### 8.3 §5.5, criterion by criterion
+
+- [x] **The same world at the same measure with the same robots out gives the same presentation, parts and singers.**
+  `tunePresentation.test.ts` (the draw, the parts), `AudioEngine.tune.test.ts` (each presentation's describe;
+  wandering's rotation the same whichever bar is read first).
+- [x] **Span 0 is alternating; a later span is its draw, or alternating for the whole span when it could not be cast
+  at its first read.** `tunePresentation.test.ts`; `AudioEngine.tune.test.ts`, Tasks 10, 12–14 (the fallback kept
+  though a robot comes out mid-span).
+- [x] **A slow robot gives a span's first hearing only when no quick robot can sing, and never one too slow to open
+  it.** `AudioEngine.tune.test.ts`, Task 11 and Task 19's describes (with `worldTune.test.ts`'s `tiedAwayShare`).
+- [x] **Duet's two robots are of different groups, and neither plays its own melody in the span.**
+  `AudioEngine.tune.test.ts`, Task 12.
+- [x] **Wandering: no robot sings twice before every robot that can sing has sung once.** `AudioEngine.tune.test.ts`,
+  Task 13.
+- [x] **Every robot with a part is exempt from the dip; sparse dips on its two bars only.** `tuneDipOf`'s cases and
+  Task 14's sparse dip case.
+- [x] **With the dial at 0 the engine's notes and bus targets are today's.** `AudioEngine.tune.test.ts` ("with the
+  dial at 0 has no cast and no dip") and feature A's dial-0 cases in `AudioEngine.test.ts`.
+- [ ] **`entriesForStep` costs no more than 2 µs a step over A's at a dial of 100.** Wandering 1.28 µs over, met.
+  **Duet's second bar 2.50 µs over, a flagged miss** (Task 15): it asks `tuneOnStep` for two robots. Left to Crawford
+  (plan, Open Question 4).
+- [x] **Gate A's tables in the plan's Results; Gate B passed with his answers recorded; §2's docs updated.** Tasks 7,
+  18 and 19's Results; MELODY_SYSTEM.md, AUDIO_SYSTEM.md, PROCEDURAL_GENERATION.md (Tasks 20, 21); CLAUDE.md's line
+  at his word (Task 22).
+
+### 8.4 Where the build left the spec
+
+- **B17** (§1.5, §7.1) is Gate B's rule, not in the spec as approved. Its first cut (any tied-away note) was
+  measured to silence 39.3 % of spans and not committed; the shipped cut is half the tune's notes. With nobody able
+  to open a span at all, nothing is decided and the next measure asks again, as feature A did.
+- **The quick-first order splits three ways** (quick, slow within the cut, too slow), not B6's two.
+- **The singer lift** (outside the plan, Crawford's ask after his first listen). A singing robot's bus is raised by
+  `tuneLift`: `TUNE_LIFT_REFERENCE` over its layer-gain sum times its attack's reach on its sung notes, capped at
+  +12 dB, lost under a Highlight dip. It is `busGainTarget`'s fifth factor, beside the dip §1.7 describes. A flat
+  ×1.4 velocity lift came first and was reverted (velocity is clamped at 1). Register, waveform and filter are not
+  counted: backlog 96.
+- **The red ring on the singer** (outside the plan, Crawford's listening aid). It is `tuneSingerEvents` (fed by
+  `takeTuneDip`, audio to visual only) and `useTuneSingerRing` on a world-only `.gem__tune-ring`, faded on a
+  `'world'` timeline. It is not one of the Visual Mapping guardrail's three overlays, so at his word ("Dev-server
+  only", 2026-11-30) it draws on the dev server alone (`isTuneRingEnabled`, `DEV_TUNING`): a built app shows none and
+  the guardrail stands as written.
+- **Small ones, recorded at Checkpoint A:** `tiesAway` is false for a tune of one note or none; the draw is two
+  exports (`presentationOfDraw`, `spanPresentation`); duet's "cycle cut short" never fires under today's two-measure
+  chords; wandering's roll builds an `alea` each read.
+- **Not done:** the phone listen (deferred by him), the mix question (Q6 at Gate B), and duet's step cost (above).

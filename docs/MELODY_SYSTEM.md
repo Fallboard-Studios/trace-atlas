@@ -645,8 +645,9 @@ is in the clear, or null. `tuneLeadAt(measure)` still reads its first part, feat
 - **How it sounds.** Every robot with a part is exempt from the dip (`tuneDipOf`), and a singing robot's bus is lifted
   by how quiet it is (`singerLifts`, `tuneLift`), both in
   [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline). The robots singing a measure (`singingIdsOf`) are told
-  to the animation layer through `tuneSingerEvents` for the world view's red ring (`useTuneSingerRing`), Crawford's
-  "for now", not yet one of [ROBOT_DESIGN.md](ROBOT_DESIGN.md)'s overlays.
+  to the animation layer through `tuneSingerEvents` for the world view's red ring (`useTuneSingerRing`). The ring is
+  a listening aid drawn on the dev server alone (`isTuneRingEnabled`), not one of [ROBOT_DESIGN.md](ROBOT_DESIGN.md)'s
+  overlays.
 
 At the Classic band of 70 to 100 (feature A's Task 18 run, 121 worlds over 2,000 measures, alternating only): at 70 a
 statement sounds in 37.4 % of measures and the median world's longest stretch without one is 72 measures (288 s at 60

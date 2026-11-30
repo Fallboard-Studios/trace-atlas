@@ -332,8 +332,7 @@ export function tuneDipOf(cast: MeasureCast | null): { exempt: ReadonlySet<strin
 
 /** The robots actually singing a bar of the world's tune this measure (world melody B §1.6): a part's `own` and
  *  `rest` are not singing, whatever else they are exempt from. Pure. Read by takeTuneDip for tuneSingerEvents, which
- *  the red-ring overlay listens to — a visual identifier, not yet in ROBOT_DESIGN.md's overlay list (Crawford,
- *  2026-11-30: "for now"). */
+ *  the dev server's red ring listens to (useTuneSingerRing), and by singerLifts. */
 export function singingIdsOf(cast: MeasureCast | null): ReadonlySet<string> {
   return new Set(cast?.parts.filter((part) => part.sings !== 'own' && part.sings !== 'rest').map((part) => part.robotId) ?? []);
 }
