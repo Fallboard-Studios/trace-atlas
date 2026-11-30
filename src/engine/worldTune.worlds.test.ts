@@ -4,7 +4,7 @@
 // The sweep of docs/specs/WORLD_MELODY.md §5.1 over the tunes of the 121 sim worlds, in its own file so it runs in
 // parallel with the unit file (as melodyDevelopment.worlds.test.ts does).
 import { describe, it, expect } from 'vitest';
-import { singersTune, worldTune } from './worldTune';
+import { singersTune, tiesAway, worldTune } from './worldTune';
 import type { TuneSinger, WorldTune } from './worldTune';
 import { commonNotes, paletteForMeasure } from './harmonySystem';
 import { worldKeyOf } from './melodyJourney';
@@ -246,6 +246,24 @@ describe('a slow singer over the 121 sim worlds, at every floor from 1 to 16 (sp
       return null;
     })).toEqual([]);
     expect(tied).toBeGreaterThan(1000);
+  });
+
+  it('names a singer slow (tiesAway) exactly when it sounds fewer notes than a floor of 1, at floors 1 to 7 (spec B §1.5)', () => {
+    let slow = 0;
+    let quick = 0;
+    expect(sweep(({ tune }) => {
+      const whole = sungAt(tune, 1).length;
+      for (let floor = 1; floor <= 7; floor++) {
+        const fewer = sungAt(tune, floor).length < whole;
+        if (tiesAway(tune, floor) !== fewer) return `at a floor of ${floor}: tiesAway ${tiesAway(tune, floor)}, fewer notes ${fewer}`;
+        if (fewer) slow++;
+        else quick++;
+      }
+      return null;
+    })).toEqual([]);
+    // Precondition: both answers are met, many times.
+    expect(slow).toBeGreaterThan(100);
+    expect(quick).toBeGreaterThan(100);
   });
 
   it('keeps each kept note on the pitch it was struck on, on every chord', () => {

@@ -9082,11 +9082,13 @@ async function setUpTuneWorld(robots: TuneRobot[] = tuneWorld.roster(), coordina
     throw new Error('no such measure within 3,000');
   };
   /** The first measure of the first later span that carries at `amount`, is `cycles` whole cycles long or more, and
-   *  (when asked) does or does not open in the clear. */
+   *  (when asked) does or does not open in the clear. Drawn alternating only (roadmap 95 feature B Task 12): these
+   *  cases pin feature A's shape, which only an alternating span still has; a drawn duet, wandering or sparse span is
+   *  the newer describes' own (AudioEngine.tune.test.ts), found by their own measure search. */
   const spanStart = (amount = 100, cycles = 2, clear?: boolean, from = 1) =>
     firstMeasure((m) => {
       const place = presentation.tunePlaceAt(tuneWorld.KEY, amount, m);
-      if (!place || place.span.start !== m || place.span.end - m < 4 * cycles) return false;
+      if (!place || place.span.start !== m || place.span.end - m < 4 * cycles || place.presentation !== 'alternating') return false;
       return clear === undefined || place.clear === clear;
     }, from);
   return { ...engine, presentation, put, moveTo, orderAt, firstMeasure, spanStart, store, DEFAULT_LOCALE_ID };
@@ -9618,14 +9620,18 @@ describe('the world tune: stepNotes plays it (roadmap 95 Task 21)', () => {
 
   it('a slow lead ties away the short notes its attack cannot reach (Crawford, 2026-11-29: "Order, ties away")', async () => {
     const slow = tuneWorld.roster().map((r) => ({ ...r, audioAttributes: { ...r.audioAttributes, adsr: { ...TEST_ADSR, attack: 1.2 } } }));
-    const { AudioEngine, spanStart, orderAt, played, robotOf } = await setUpPlaying(slow);
+    // Every robot slow, so the listening switch names the lead: a span only slow robots can open carries no tune
+    // otherwise (feature B Task 19, Gate B).
+    const debug = await import('../utils/debugParams');
+    vi.spyOn(debug, 'getLeadOverride').mockReturnValue(1);
+    const { AudioEngine, spanStart, played, robotOf } = await setUpPlaying(slow);
     const tune = await import('./worldTune');
     const harmonyReal = await vi.importActual<typeof import('./harmonySystem')>('./harmonySystem');
     const journey = await import('./melodyJourney');
     const { getBand } = await import('../data/bands/loadingContext');
     AudioEngine.setTuneAmount(100);
     const start = spanStart();
-    const lead = robotOf(orderAt(start)[0]);
+    const lead = robotOf(slow[0].id);
     const floor = journey.robotJourney(lead as never, tuneWorld.KEY, getBand('bpm').max).floor;
     expect(floor).toBeGreaterThan(1);
     const both = [...played(lead.id, start), ...played(lead.id, start + 1)];
@@ -9907,9 +9913,15 @@ describe('the world tune: the dip is one bus-gain target (roadmap 95 Task 22)', 
   });
 
   it('follows the lead: when another robot takes the tune over, the old lead goes under it and the new one comes out', async () => {
-    const { AudioEngine, spanStart, orderAt, presentation, reserve, firstStep, put, TUNE_DIP_GAIN } = await setUpDip();
+    const { AudioEngine, spanStart, orderAt, presentation, reserve, firstStep, put, TUNE_DIP_GAIN, firstMeasure } = await setUpDip();
     AudioEngine.setTuneAmount(100);
-    const start = presentation.tunePlaceAt(tuneWorld.KEY, 100, spanStart())!.span.end;
+    const after = presentation.tunePlaceAt(tuneWorld.KEY, 100, spanStart())!.span.end;
+    // A later span, also drawn alternating (roadmap 95 feature B Task 13): a muted order[0] takes alternating's own
+    // turn to order[1], which a duet or wandering span would not.
+    const start = firstMeasure((m) => {
+      const place = presentation.tunePlaceAt(tuneWorld.KEY, 100, m);
+      return place !== null && place.span.start === m && place.presentation === 'alternating';
+    }, after);
     const order = orderAt(start);
     firstStep(start);
     put({ audioMode: 'mute' }, order[0]);
@@ -9940,7 +9952,14 @@ describe('the world tune: the ramp on a change, and killAll (roadmap 95 Task 23)
     ctx.AudioEngine.setTuneAmount(50);
     const start = ctx.firstMeasure((m) => {
       const place = ctx.presentation.tunePlaceAt(tuneWorld.KEY, 50, m);
-      return place !== null && place.span.start === m && place.clear && place.span.end - m >= 8 && ctx.presentation.tunePlaceAt(tuneWorld.KEY, 50, place.span.end) === null;
+      return (
+        place !== null &&
+        place.span.start === m &&
+        place.presentation === 'alternating' &&
+        place.clear &&
+        place.span.end - m >= 8 &&
+        ctx.presentation.tunePlaceAt(tuneWorld.KEY, 50, place.span.end) === null
+      );
     });
     const { span } = ctx.presentation.tunePlaceAt(tuneWorld.KEY, 50, start)!;
     const order = ctx.orderAt(start, 50);
@@ -10127,8 +10146,16 @@ describe('the world tune: the listening switch in the engine (roadmap 95 Task 33
     expect(tuneLeadAt(0)).toEqual({ robotId: first, bar: 0, clear: false });
     expect(tuneLeadAt(1)).toEqual({ robotId: first, bar: 1, clear: false });
     expect(tuneLeadAt(2)).toEqual({ robotId: first, bar: null, clear: false });
-    // Every measure of the first hundred has a lead, at 0.
-    for (let m = 0; m < 100; m++) expect(tuneLeadAt(m), `measure ${m}`).not.toBeNull();
+    // Every measure of the first hundred has a lead, at 0, but for a sparse span's middle bars (roadmap 95 feature B
+    // Task 14, spec B §1.4): those have no part at all, drawn presentation or not.
+    for (let m = 0; m < 100; m++) {
+      const place = presentation.tunePlaceAt(tuneWorld.KEY, 0, m, true)!;
+      if (place.presentation === 'sparse' && place.barOfSpan !== 0 && m !== place.span.end - 1) {
+        expect(tuneLeadAt(m), `measure ${m}`).toBeNull();
+      } else {
+        expect(tuneLeadAt(m), `measure ${m}`).not.toBeNull();
+      }
+    }
   });
 
   it('under ?tune=always the world first statement, in the clear without the switch, is not', async () => {
@@ -10159,17 +10186,15 @@ describe('the world tune: the listening switch in the engine (roadmap 95 Task 33
     for (const m of [one, two, three]) expect(tuneLeadAt(m)?.robotId, `measure ${m}`).toBe(third);
   });
 
-  it('under ?lead=3 the roster third robot sings though another has a quicker attack, and the order, not the attack, has the tune when the third cannot', async () => {
+  it('under ?lead=3 the roster third robot sings though another has a quicker attack, and the quick-first order has the tune when the third cannot (roadmap 95 feature B Task 11: quick first, not the plain order, is the fallback)', async () => {
     const robots = tuneWorld.roster().map((r) => (r.id === 'c2' ? r : { ...r, audioAttributes: { ...r.audioAttributes, adsr: { ...TEST_ADSR, attack: 1.2 } } }));
-    const { AudioEngine, tuneLeadAt, spanStart, orderAt, put } = await setUpSwitch({ lead: 3 }, robots);
+    const { AudioEngine, tuneLeadAt, spanStart, put } = await setUpSwitch({ lead: 3 }, robots);
     AudioEngine.setTuneAmount(100);
     const start = spanStart();
     expect(tuneLeadAt(start)?.robotId).toBe('f3');
     put({ audioMode: 'mute' }, 'f3');
-    const next = orderAt(start + 4).find((id) => id !== 'f3');
-    // Precondition: the order's next is not the quick robot, so the case tells the two rules apart.
-    expect(next).not.toBe('c2');
-    expect(tuneLeadAt(start + 4)?.robotId).toBe(next);
+    // c2 is the only quick robot left, so the quick-first order gives it the tune, ahead of the plain order's next.
+    expect(tuneLeadAt(start + 4)?.robotId).toBe('c2');
   });
 
   it('under ?lead=3 a company robot at that place leads ahead of every freelancer', async () => {
@@ -10214,53 +10239,6 @@ describe('the world tune: the listening switch in the engine (roadmap 95 Task 33
   });
 });
 
-describe('the world tune: the order picks the lead, however slow (Crawford, 2026-11-29: "Order, ties away")', () => {
-  beforeEach(() => {
-    vi.resetModules();
-  });
-
-  /** The tune world's roster with a slow attack on every robot but those named. */
-  const quickOnly = (...quick: string[]): TuneRobot[] =>
-    tuneWorld.roster().map((r) => (quick.includes(r.id) ? r : { ...r, audioAttributes: { ...r.audioAttributes, adsr: { ...TEST_ADSR, attack: 1.2 } } }));
-
-  it('hands the tune to the first robot of the order that can sing, though a later one is quicker', async () => {
-    const { AudioEngine, tuneLeadAt, spanStart, orderAt } = await setUpTuneWorld(quickOnly('c2'));
-    AudioEngine.setTuneAmount(100);
-    const start = spanStart();
-    // Precondition: the quick robot is a company robot, so slow freelancers are ahead of it in the order.
-    expect(orderAt(start).indexOf('c2')).toBeGreaterThanOrEqual(3);
-    expect(tuneLeadAt(start)?.robotId).toBe(orderAt(start)[0]);
-  });
-
-  it('turns the order between carrying spans whatever the attacks', async () => {
-    const { AudioEngine, tuneLeadAt, presentation, spanStart, orderAt } = await setUpTuneWorld(quickOnly('c1', 'c3'));
-    AudioEngine.setTuneAmount(100);
-    const one = spanStart();
-    const two = presentation.tunePlaceAt(tuneWorld.KEY, 100, one)!.span.end;
-    expect(orderAt(one)[0]).not.toBe(orderAt(two)[0]);
-    expect(tuneLeadAt(one)?.robotId).toBe(orderAt(one)[0]);
-    expect(tuneLeadAt(two)?.robotId).toBe(orderAt(two)[0]);
-  });
-
-  it('passes over a slow robot that cannot sing for the next in the order, not for the quickest', async () => {
-    const { AudioEngine, tuneLeadAt, spanStart, orderAt, put } = await setUpTuneWorld(quickOnly('c2'));
-    AudioEngine.setTuneAmount(100);
-    const start = spanStart();
-    const [first, second] = orderAt(start);
-    expect(second).not.toBe('c2');
-    put({ audioMode: 'mute' }, first);
-    expect(tuneLeadAt(start)?.robotId).toBe(second);
-  });
-
-  it('reads no attack: a robot made quick mid-cycle does not take the next cycle from the order', async () => {
-    const { AudioEngine, tuneLeadAt, spanStart, orderAt, put } = await setUpTuneWorld(quickOnly());
-    AudioEngine.setTuneAmount(100);
-    const start = spanStart();
-    const [first] = orderAt(start);
-    expect(tuneLeadAt(start)?.robotId).toBe(first);
-    // Precondition: a later robot of the order made the only quick one.
-    const later = orderAt(start).find((id) => id !== first)!;
-    put({ audioAttributes: { adsr: TEST_ADSR, waveform: 'sine', filterFreq: 100 } }, later);
-    for (const m of [start + 1, start + 2, start + 3, start + 4]) expect(tuneLeadAt(m)?.robotId).toBe(first);
-  });
-});
+// The describe block that stood here, "the world tune: the order picks the lead, however slow" (Crawford,
+// 2026-11-29: "Order, ties away", Task 34a), moved to AudioEngine.tune.test.ts's "quick first" describe (roadmap 95
+// feature B Task 11), which turns that rule back: quick robots now lead a span's first hearing before slow ones.

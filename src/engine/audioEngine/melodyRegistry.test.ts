@@ -6,7 +6,8 @@
 // the real ones.
 import { describe, it, expect, afterEach } from 'vitest';
 import { entriesForStep, registerMelody, unregisterMelody } from './melodyRegistry';
-import type { MelodyEventEntry, TuneLead } from './melodyRegistry';
+import type { MelodyEventEntry, TunePart } from './melodyRegistry';
+import type { TuneSings } from '../tunePresentation';
 import { singersTune, worldTune } from '../worldTune';
 import { journeyAt, robotJourney } from '../melodyJourney';
 import { calmLimit } from '../melodyDevelopment';
@@ -60,7 +61,10 @@ afterEach(() => {
 });
 
 const at = (step: number, measure = 0) => ({ sixteenth: measure * 16 + step - 1, measure, step });
-const lead = (robotId: string, bar: number | null, clear = false): TuneLead => ({ robotId, bar, clear });
+/** Feature A's lead as the measure's one part (spec B §1.6): on a tune bar it sings that bar, on its own bars `own`.
+ *  `_clear` is the lead's statement in the clear, which the registry does not read. A bar the tune does not have is
+ *  handed on as it is, for the cases that check it is played as registered. */
+const lead = (robotId: string, bar: number | null, _clear = false): TunePart[] => [{ robotId, sings: (bar ?? 'own') as TuneSings }];
 
 /** Every entry of a measure's sixteen steps, in the order the registry hands them back, each with its step. */
 function measureEntries(
@@ -112,8 +116,8 @@ describe('entriesForStep with no lead on the tune (spec §1.13)', () => {
       const today = measureEntries(robotOf, measure);
       expect(today.length).toBeGreaterThan(0);
       for (const who of ['a', 'travelling', 'b']) {
-        expect(measureEntries(robotOf, measure, { lead: lead(who, null), palette: PALETTE })).toEqual(today);
-        expect(measureEntries(robotOf, measure, { lead: lead(who, null, true), palette: OTHER_PALETTE })).toEqual(today);
+        expect(measureEntries(robotOf, measure, { parts: lead(who, null), palette: PALETTE })).toEqual(today);
+        expect(measureEntries(robotOf, measure, { parts: lead(who, null, true), palette: OTHER_PALETTE })).toEqual(today);
       }
     }
     // The travelling robot is away from home at the busy measure: its entries carry a level there.
@@ -124,7 +128,7 @@ describe('entriesForStep with no lead on the tune (spec §1.13)', () => {
     const ghost = robot('ghost');
     const robotOf = register([robot('a')]);
     const withGhost = (robotId: string) => (robotId === 'ghost' ? ghost : robotOf(robotId));
-    const entries = measureEntries(withGhost, 0, { lead: lead('ghost', 0), palette: PALETTE });
+    const entries = measureEntries(withGhost, 0, { parts: lead('ghost', 0), palette: PALETTE });
     expect(entries.map((entry) => entry.robotId)).toEqual(['a', 'a', 'a']);
   });
 });
@@ -136,7 +140,7 @@ describe('entriesForStep for the lead on a tune bar (spec §1.13)', () => {
     for (let bar = 0; bar < TUNE_BARS; bar++) {
       const want = tuneBar(singer, bar);
       expect(want.length).toBeGreaterThan(0);
-      const got = measureEntries(robotOf, 6 + bar, { lead: lead('singer', bar), palette: PALETTE });
+      const got = measureEntries(robotOf, 6 + bar, { parts: lead('singer', bar), palette: PALETTE });
       expect(got.map((entry) => entry.event)).toEqual([...want].sort((a, b) => a.startStep - b.startStep));
       // Each on the step it starts on.
       for (const entry of got) expect(entry.step).toBe(entry.event.startStep);
@@ -144,7 +148,7 @@ describe('entriesForStep for the lead on a tune bar (spec §1.13)', () => {
     }
     // And not its own melody: the home events are gone from those bars.
     const ownIds = new Set(HOME.map((e) => e.id));
-    expect(measureEntries(robotOf, 6, { lead: lead('singer', 0), palette: PALETTE }).some((entry) => ownIds.has(entry.event.id))).toBe(false);
+    expect(measureEntries(robotOf, 6, { parts: lead('singer', 0), palette: PALETTE }).some((entry) => ownIds.has(entry.event.id))).toBe(false);
   });
 
   it('reads the bar from the lead, not from the measure', () => {
@@ -154,8 +158,8 @@ describe('entriesForStep for the lead on a tune bar (spec §1.13)', () => {
     const bar1 = tuneBar(singer, 1);
     expect(JSON.stringify(bar0)).not.toBe(JSON.stringify(bar1));
     for (const measure of [0, 1, 2, 3, 7]) {
-      expect(measureEntries(robotOf, measure, { lead: lead('singer', 0), palette: PALETTE }).map((entry) => entry.event)).toEqual(bar0);
-      expect(measureEntries(robotOf, measure, { lead: lead('singer', 1), palette: PALETTE }).map((entry) => entry.event)).toEqual(bar1);
+      expect(measureEntries(robotOf, measure, { parts: lead('singer', 0), palette: PALETTE }).map((entry) => entry.event)).toEqual(bar0);
+      expect(measureEntries(robotOf, measure, { parts: lead('singer', 1), palette: PALETTE }).map((entry) => entry.event)).toEqual(bar1);
     }
   });
 
@@ -166,8 +170,8 @@ describe('entriesForStep for the lead on a tune bar (spec §1.13)', () => {
     const onOther = tuneBar(singer, 0, OTHER_PALETTE);
     // The two chords place the tune on different slots.
     expect(onFirst.map((e) => e.noteIndex)).not.toEqual(onOther.map((e) => e.noteIndex));
-    expect(measureEntries(robotOf, 0, { lead: lead('singer', 0), palette: OTHER_PALETTE }).map((entry) => entry.event)).toEqual(onOther);
-    expect(measureEntries(robotOf, 0, { lead: lead('singer', 0), palette: PALETTE }).map((entry) => entry.event)).toEqual(onFirst);
+    expect(measureEntries(robotOf, 0, { parts: lead('singer', 0), palette: OTHER_PALETTE }).map((entry) => entry.event)).toEqual(onOther);
+    expect(measureEntries(robotOf, 0, { parts: lead('singer', 0), palette: PALETTE }).map((entry) => entry.event)).toEqual(onFirst);
   });
 
   it('gives each tune entry no accent, level, floor or click-track flag, where the lead own entries have them', () => {
@@ -179,7 +183,7 @@ describe('entriesForStep for the lead on a tune bar (spec §1.13)', () => {
     expect(own.some((entry) => entry.isGroupAccent)).toBe(true);
     expect(own.every((entry) => entry.level !== undefined && entry.floor !== undefined)).toBe(true);
 
-    const sung = measureEntries(robotOf, busy, { lead: lead('singer', 0), palette: PALETTE });
+    const sung = measureEntries(robotOf, busy, { parts: lead('singer', 0), palette: PALETTE });
     expect(sung.length).toBeGreaterThan(0);
     for (const entry of sung) {
       expect(entry.isGroupAccent ?? false).toBe(false);
@@ -201,13 +205,13 @@ describe('entriesForStep for the lead on a tune bar (spec §1.13)', () => {
     // The quick singer's floor is 1: it sings the whole tune.
     expect(robotJourney(low, WORLD_KEY, BPM_TOP).floor).toBe(1);
 
-    const lowSings = measureEntries(robotOf, 0, { lead: lead('low', 0), palette: PALETTE }).filter((entry) => entry.robotId === 'low');
+    const lowSings = measureEntries(robotOf, 0, { parts: lead('low', 0), palette: PALETTE }).filter((entry) => entry.robotId === 'low');
     expect(lowSings.map((entry) => entry.event)).toEqual(singersTune(worldTune(WORLD_KEY), PALETTE, { floor: 1, octaveRange: [1, 3] })[0]);
     expect(lowSings.every((entry) => entry.event.octave >= 1 && entry.event.octave <= 3)).toBe(true);
 
     const tune = worldTune(WORLD_KEY);
     const slowBars = [0, 1].map((bar) =>
-      measureEntries(robotOf, bar, { lead: lead('slow', bar), palette: PALETTE }).filter((entry) => entry.robotId === 'slow'),
+      measureEntries(robotOf, bar, { parts: lead('slow', bar), palette: PALETTE }).filter((entry) => entry.robotId === 'slow'),
     );
     for (let bar = 0; bar < TUNE_BARS; bar++) {
       expect(slowBars[bar].map((entry) => entry.event)).toEqual(
@@ -225,14 +229,14 @@ describe('entriesForStep for the lead on a tune bar (spec §1.13)', () => {
   it('works the tune out again when the lead attack changes, so its floor is read as stored now', () => {
     const singer = robot('singer');
     const robotOf = register([singer]);
-    const quick = measureEntries(robotOf, 0, { lead: lead('singer', 0), palette: PALETTE }).map((entry) => entry.event);
+    const quick = measureEntries(robotOf, 0, { parts: lead('singer', 0), palette: PALETTE }).map((entry) => entry.event);
     const slowed = robot('singer', { audioAttributes: { adsr: { attack: SLOW_ATTACK } } });
     const slowedOf = (robotId: string) => (robotId === 'singer' ? slowed : undefined);
-    const slow = measureEntries(slowedOf, 0, { lead: lead('singer', 0), palette: PALETTE }).map((entry) => entry.event);
+    const slow = measureEntries(slowedOf, 0, { parts: lead('singer', 0), palette: PALETTE }).map((entry) => entry.event);
     expect(slow).toEqual(tuneBar(slowed, 0));
     expect(slow).not.toEqual(quick);
     // And back: the quick attack's tune again, not the slow one kept.
-    expect(measureEntries(robotOf, 0, { lead: lead('singer', 0), palette: PALETTE }).map((entry) => entry.event)).toEqual(quick);
+    expect(measureEntries(robotOf, 0, { parts: lead('singer', 0), palette: PALETTE }).map((entry) => entry.event)).toEqual(quick);
   });
 
   it('sings in the default octave alone when the stored robot has no octave range', () => {
@@ -247,7 +251,7 @@ describe('entriesForStep for the lead on a tune bar (spec §1.13)', () => {
 
     const rangeless = robot('rangeless', { octaveRange: undefined });
     const robotOf = register([rangeless]);
-    const sung = measureEntries(robotOf, 0, { lead: lead('rangeless', bar), palette: acrossC }, key);
+    const sung = measureEntries(robotOf, 0, { parts: lead('rangeless', bar), palette: acrossC }, key);
     expect(sung.length).toBeGreaterThan(0);
     expect(sung.every((entry) => entry.event.octave === DEFAULT_NOTE_OCTAVE)).toBe(true);
     expect(sung.map((entry) => entry.event)).toEqual(
@@ -259,8 +263,8 @@ describe('entriesForStep for the lead on a tune bar (spec §1.13)', () => {
     const singer = robot('singer');
     const robotOf = register([singer]);
     const today = measureEntries(robotOf, 0);
-    expect(measureEntries(robotOf, 0, { lead: lead('singer', TUNE_BARS), palette: PALETTE })).toEqual(today);
-    expect(measureEntries(robotOf, 0, { lead: lead('singer', -1), palette: PALETTE })).toEqual(today);
+    expect(measureEntries(robotOf, 0, { parts: lead('singer', TUNE_BARS), palette: PALETTE })).toEqual(today);
+    expect(measureEntries(robotOf, 0, { parts: lead('singer', -1), palette: PALETTE })).toEqual(today);
   });
 
   it('leaves every other robot untouched, in registration order', () => {
@@ -270,7 +274,7 @@ describe('entriesForStep for the lead on a tune bar (spec §1.13)', () => {
     for (const measure of [0, busy]) {
       for (let bar = 0; bar < TUNE_BARS; bar++) {
         const today = measureEntries(robotOf, measure);
-        const withLead = measureEntries(robotOf, measure, { lead: lead('singer', bar), palette: PALETTE });
+        const withLead = measureEntries(robotOf, measure, { parts: lead('singer', bar), palette: PALETTE });
         const others = (entries: typeof today) => entries.filter((entry) => entry.robotId !== 'singer');
         expect(others(withLead)).toEqual(others(today));
         expect(others(today).length).toBeGreaterThan(0);
@@ -294,7 +298,7 @@ describe('entriesForStep: a lead that plays what is registered (spec §1.13)', (
     const without = (robotId: string) => (robotId === 'gone' ? undefined : robotOf(robotId));
     const today = measureEntries(without, 0);
     expect(today.filter((entry) => entry.robotId === 'gone').map((entry) => entry.event)).toEqual(HOME);
-    expect(measureEntries(without, 0, { lead: lead('gone', 0), palette: PALETTE })).toEqual(today);
+    expect(measureEntries(without, 0, { parts: lead('gone', 0), palette: PALETTE })).toEqual(today);
   });
 
   it('gives a Click Track robot its click track, even when named as the lead on a tune bar', () => {
@@ -305,8 +309,84 @@ describe('entriesForStep: a lead that plays what is registered (spec §1.13)', (
     expect(clicks.length).toBeGreaterThan(0);
     expect(clicks.every((entry) => entry.clickTrack === true)).toBe(true);
     for (let bar = 0; bar < TUNE_BARS; bar++) {
-      expect(measureEntries(robotOf, 0, { lead: lead('clicker', bar), palette: PALETTE })).toEqual(today);
+      expect(measureEntries(robotOf, 0, { parts: lead('clicker', bar), palette: PALETTE })).toEqual(today);
     }
+  });
+});
+
+// The measure's parts (roadmap 95 feature B, docs/specs/WORLD_MELODY_B.md §1.6): two robots can sing at once, each its
+// own version; a part on rest gets nothing; a part on own gets what no part gets.
+describe('entriesForStep with the measure parts (spec B §1.6)', () => {
+  /** One robot's entries over a measure, as [step, event]. */
+  const ofRobot = (entries: Array<MelodyEventEntry & { step: number }>, robotId: string) =>
+    entries.filter((entry) => entry.robotId === robotId).map((entry) => [entry.step, entry.event]);
+  /** The tune's events of `bar` as [step, event]. */
+  const asSteps = (events: MelodyEvent[]) => events.map((e) => [e.startStep, e]);
+
+  it('gives a part on the primary and a part on the secondary each its bar on the same step, at its own floor and register', () => {
+    const low = robot('low', { octaveRange: [1, 3] });
+    const slow = robot('slow', { audioAttributes: { adsr: { attack: SLOW_ATTACK } } });
+    const robotOf = register([low, slow, robot('other')]);
+    // Preconditions: the two sing differently from a quick singer in the middle register.
+    expect(robotJourney(slow, WORLD_KEY, BPM_TOP).floor).toBeGreaterThan(1);
+    const parts: TunePart[] = [
+      { robotId: 'low', sings: 0 },
+      { robotId: 'slow', sings: 1 },
+    ];
+    const entries = measureEntries(robotOf, 0, { parts, palette: PALETTE });
+    expect(ofRobot(entries, 'low')).toEqual(asSteps(tuneBar(low, 0)));
+    expect(ofRobot(entries, 'slow')).toEqual(asSteps(tuneBar(slow, 1)));
+    expect(tuneBar(low, 0).every((e) => e.octave! <= 3)).toBe(true);
+    expect(tuneBar(slow, 1)).not.toEqual(tuneBar(robot('quick'), 1));
+    // The robot with no part plays what it plays without any.
+    expect(ofRobot(entries, 'other')).toEqual(ofRobot(measureEntries(robotOf, 0), 'other'));
+  });
+
+  it('gives two parts on the same bar each its own version', () => {
+    const low = robot('low', { octaveRange: [1, 3] });
+    const robotOf = register([low, robot('mid')]);
+    const entries = measureEntries(robotOf, 0, { parts: [{ robotId: 'low', sings: 1 }, { robotId: 'mid', sings: 1 }], palette: PALETTE });
+    expect(ofRobot(entries, 'low')).toEqual(asSteps(tuneBar(low, 1)));
+    expect(ofRobot(entries, 'mid')).toEqual(asSteps(tuneBar(robot('mid'), 1)));
+  });
+
+  it('gives a part on rest nothing on any step, at home and away from it', () => {
+    const travelling = robot('travelling', { journeyMaxIntensity: 4, compositionSeed: 0.4375 });
+    const robotOf = register([robot('a'), travelling]);
+    const busy = measureWithLevel(travelling);
+    for (const measure of [0, busy]) {
+      // Precondition: it has entries of its own here.
+      expect(ofRobot(measureEntries(robotOf, measure), 'travelling').length).toBeGreaterThan(0);
+      const entries = measureEntries(robotOf, measure, { parts: [{ robotId: 'travelling', sings: 'rest' }], palette: PALETTE });
+      expect(ofRobot(entries, 'travelling'), `measure ${measure}`).toEqual([]);
+      expect(ofRobot(entries, 'a')).toEqual(ofRobot(measureEntries(robotOf, measure), 'a'));
+    }
+  });
+
+  it('gives a part on own exactly what no part gets, level and all', () => {
+    const travelling = robot('travelling', { journeyMaxIntensity: 4, compositionSeed: 0.4375 });
+    const robotOf = register([robot('a'), travelling]);
+    const busy = measureWithLevel(travelling);
+    for (const measure of [0, 1, busy]) {
+      expect(measureEntries(robotOf, measure, { parts: [{ robotId: 'travelling', sings: 'own' }], palette: PALETTE })).toEqual(measureEntries(robotOf, measure));
+    }
+  });
+
+  it('gives every robot what it gets with no tune when the parts are empty', () => {
+    const robotOf = register([robot('a'), robot('b')]);
+    expect(measureEntries(robotOf, 3, { parts: [], palette: PALETTE })).toEqual(measureEntries(robotOf, 3));
+  });
+
+  it('lets a Click Track robot, and one the store does not hold, play what is registered even on rest', () => {
+    const clicker = robot('clicker', { clickTrackActive: true });
+    const robotOf = register([clicker, robot('gone')]);
+    const without = (robotId: string) => (robotId === 'gone' ? undefined : robotOf(robotId));
+    const today = measureEntries(without, 0);
+    const parts: TunePart[] = [
+      { robotId: 'clicker', sings: 'rest' },
+      { robotId: 'gone', sings: 'rest' },
+    ];
+    expect(measureEntries(without, 0, { parts, palette: PALETTE })).toEqual(today);
   });
 });
 
@@ -321,7 +401,7 @@ describe('entriesForStep keeps the lead tune entries (spec §1.13: kept, not reb
   ): MelodyEventEntry[] {
     const out: MelodyEventEntry[] = [];
     for (let step = 1; step <= 16; step++) {
-      out.push(...entriesForStep(robotOf, worldKey, BPM_TOP, at(step), { lead: lead(robotId, bar), palette }).filter((entry) => entry.robotId === robotId));
+      out.push(...entriesForStep(robotOf, worldKey, BPM_TOP, at(step), { parts: lead(robotId, bar), palette }).filter((entry) => entry.robotId === robotId));
     }
     return out;
   }

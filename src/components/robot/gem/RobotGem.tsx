@@ -50,6 +50,10 @@ interface RobotGemProps {
   orbiters: RobotGemOrbiters;
   /** The gradient halo behind the Mids (docs/specs/ROBOT_HALO_AND_LIT_LINES.md §1.4). */
   halo: RobotGemHalo;
+  /** The tune-singer ring markup (world melody B, Crawford 2026-11-30): a dev-server listening aid, not a dial or a
+   *  palette colour — a fixed red, found and faded by useTuneSingerRing. True only for RobotBody's world render on the
+   *  dev server; absent is false. */
+  tuneRing?: boolean;
   /** Forwarded to the root `g.gem` — the `useOrbiterMotion` hook's GSAP scope (Task 8). */
   ref?: Ref<SVGGElement>;
 }
@@ -62,6 +66,11 @@ const BACKING_STROKE_WIDTH = 0.5;
 const LIGHT_HALO_R = 3;
 const LIGHT_HALO_OPACITY = 0.18;
 const LIGHT_CORE_R = 1.4;
+/** The tune-singer ring (world melody B, dev server only): a fixed red, clear of the body on every seed, found and
+ *  faded by useTuneSingerRing — React never writes its opacity. */
+const TUNE_RING_COLOR = '#ff3b3b';
+const TUNE_RING_STROKE_WIDTH = 1.5;
+const TUNE_RING_PADDING = 6;
 
 const r2 = (n: number) => Number(n.toFixed(2));
 const points = (pts: readonly GemPoint[]) => pts.map(([x, y]) => `${r2(x)},${r2(y)}`).join(' ');
@@ -218,7 +227,7 @@ function HaloLayer({ cx, cy, halo }: { cx: number; cy: number; halo: RobotGemHal
  * from RobotBody; nothing here derives any of them. Every boundary line is one fixed width (gemLines.ts). No SVG
  * filter anywhere: the trails are plain linear gradients (spec Assumption 5).
  */
-export const RobotGem = memo(function RobotGem({ gem, palette, lightOpacity, scale, orbiters, halo, ref }: RobotGemProps) {
+export const RobotGem = memo(function RobotGem({ gem, palette, lightOpacity, scale, orbiters, halo, tuneRing = false, ref }: RobotGemProps) {
   const cx = gemWidth(gem) / 2;
   const cy = GEM_CANVAS_H / 2;
   const { backing } = gem;
@@ -266,6 +275,19 @@ export const RobotGem = memo(function RobotGem({ gem, palette, lightOpacity, sca
         lineWidth={BODY_LINE_WIDTH}
         strip={{ opacity: BODY_STRIP_OPACITY, color: palette.light }}
       />
+      {tuneRing && (
+        <ellipse
+          className="gem__tune-ring"
+          cx={r2(cx)}
+          cy={r2(cy)}
+          rx={r2(gemWidth(gem) / 2 + TUNE_RING_PADDING)}
+          ry={r2(GEM_CANVAS_H / 2 + TUNE_RING_PADDING)}
+          fill="none"
+          stroke={TUNE_RING_COLOR}
+          strokeWidth={TUNE_RING_STROKE_WIDTH}
+          opacity={0}
+        />
+      )}
     </g>
   );
 });

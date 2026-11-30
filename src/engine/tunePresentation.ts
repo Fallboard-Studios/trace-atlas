@@ -5,7 +5,7 @@
 // the dial, the measure and the roster handed in, and the memos below only save reading the fleet's journey and
 // drawing a span's roll or a robot's place again. A chord's length is never counted here: nextChordStart is asked.
 import alea from 'alea';
-import { TUNE_BARS, TUNE_SHORT_TRIP_MEASURES } from '../constants';
+import { TUNE_BARS, TUNE_PRESENTATION_WEIGHTS, TUNE_SHORT_TRIP_MEASURES, TUNE_WANDER_PRIMARY_ODDS } from '../constants';
 import { nextChordStart } from './harmonySystem';
 import { journeyKey, journeyTripAt } from './melodyJourney';
 import type { Robot } from '../types/Robot';
@@ -62,6 +62,47 @@ export function tuneSpanAt(worldKey: string, measure: number): TuneSpan {
 }
 
 // ========================================
+// THE PRESENTATION A SPAN DRAWS (docs/specs/WORLD_MELODY_B.md §1.3)
+// ========================================
+
+/** The four ways a carrying span presents the tune, in the draw's front-weighted order (spec B §1.3). */
+export type TunePresentation = 'alternating' | 'duet' | 'wandering' | 'sparse';
+export const TUNE_PRESENTATIONS: readonly TunePresentation[] = ['alternating', 'duet', 'wandering', 'sparse'];
+
+/** The weights' sum: a draw is read on a stretch this long. */
+const PRESENTATION_TOTAL = TUNE_PRESENTATION_WEIGHTS.reduce<number>((sum, weight) => sum + weight, 0);
+
+/** The presentation a draw under 1 picks (spec B §1.3, B3): each presentation has its weight's stretch, laid end to
+ *  end in TUNE_PRESENTATIONS' order, and a draw on a boundary goes to the later one. Pure. */
+export function presentationOfDraw(draw: number): TunePresentation {
+  let left = draw * PRESENTATION_TOTAL;
+  for (const [i, weight] of TUNE_PRESENTATION_WEIGHTS.entries()) {
+    left -= weight;
+    if (left < 0) return TUNE_PRESENTATIONS[i];
+  }
+  return TUNE_PRESENTATIONS[TUNE_PRESENTATIONS.length - 1];
+}
+
+/** Each world's drawn presentations as far as they have been asked for: `[index]` is span `index`'s. */
+const presentationsByWorld = new Map<string, TunePresentation[]>();
+
+/**
+ * Span `index`'s presentation as drawn, before the engine's fallback (spec B §1.3): alternating for span 0, so a world
+ * opens on its plainest statement; for a later span the first draw of `${worldKey}:tune:presentation:${index}`
+ * (presentationOfDraw). Neither the dial nor whether the span carries is read. Drawn once and kept. Pure.
+ */
+export function spanPresentation(worldKey: string, index: number): TunePresentation {
+  if (index <= 0) return 'alternating';
+  let drawn = presentationsByWorld.get(worldKey);
+  if (!drawn) {
+    drawn = [];
+    presentationsByWorld.set(worldKey, drawn);
+  }
+  drawn[index] ??= presentationOfDraw(alea(`${worldKey}:tune:presentation:${index}`)());
+  return drawn[index];
+}
+
+// ========================================
 // WHICH SPANS CARRY THE TUNE (§1.10)
 // ========================================
 
@@ -71,12 +112,19 @@ export interface TunePlace {
   span: TuneSpan;
   /** How many carrying spans came before this one: what turns the order of singers (§1.12). */
   carried: number;
-  /** The first measure of this measure's cycle. */
+  /** The first measure of this measure's cycle: alternating's. */
   cycleStart: number;
-  /** The bar of the tune this measure plays, from 0, or null on the bars that are the lead's own. */
+  /** The bar of the tune this measure plays, from 0, or null on the bars that are the lead's own: alternating's. */
   bar: number | null;
-  /** A statement in the clear (§1.14): true on a clear statement's tune bars only. */
+  /** A statement in the clear (§1.14): true on a clear statement's tune bars only: alternating's. */
   clear: boolean;
+  /** The span's drawn presentation, before the engine's fallback: alternating for span 0 (spec B §1.3). */
+  presentation: TunePresentation;
+  /** The measure's bar counted from the span's first, as 0 (spec B §1.4). */
+  barOfSpan: number;
+  /** The span follows one without the tune (span 0 does) and the listening switch is off: what puts its first bars
+   *  in the clear (spec B §1.7, B11). */
+  afterSilence: boolean;
 }
 
 /** A cycle in measures (§1.11, A16): the tune's bars, then as many of the lead's own. */
@@ -115,22 +163,94 @@ function carries(worldKey: string, amount: number, index: number): boolean {
  * cycle of a carrying span that follows no carrying span (§1.14, A21): span 0, and one whose span before did not
  * carry. Nowhere else. `measure` is a whole measure. Pure.
  *
- * `always` is the listening switch (§1.16): every span carries the tune, span 0 included, and `amount` is not read.
- * So every span before this one counts as carrying, and nothing is in the clear: no span follows one without the tune.
+ * `always` is the listening switch (§1.16; spec B §1.8, B14): every span carries the tune, span 0 included, and
+ * `amount` is not read. So every span before this one counts as carrying, and nothing is in the clear: no span
+ * follows one without the tune. `always` also takes a presentation's name in place of `true`: every span, span 0
+ * included, draws that presentation instead of its own roll. Plain `true` leaves each span's draw as it is.
  */
-export function tunePlaceAt(worldKey: string, amount: number, at: number, always = false): TunePlace | null {
+export function tunePlaceAt(worldKey: string, amount: number, at: number, always: boolean | TunePresentation = false): TunePlace | null {
   const measure = Number.isFinite(at) && at > 0 ? at : 0;
   const span = tuneSpanAt(worldKey, measure);
+  const alwaysOn = always !== false;
   /** Whether span `index` carries the tune, as this read sees it. */
-  const carrying = (index: number) => always || carries(worldKey, amount, index);
+  const carrying = (index: number) => alwaysOn || carries(worldKey, amount, index);
   if (!carrying(span.index)) return null;
   let carried = 0;
   for (let index = 0; index < span.index; index++) if (carrying(index)) carried++;
   const into = (measure - span.start) % CYCLE_MEASURES;
   const cycleStart = measure - into;
   const bar = into < TUNE_BARS && cycleStart + TUNE_BARS <= span.end ? into : null;
-  const clear = bar !== null && cycleStart === span.start && !carrying(span.index - 1);
-  return { span, carried, cycleStart, bar, clear };
+  const afterSilence = !carrying(span.index - 1);
+  const clear = bar !== null && cycleStart === span.start && afterSilence;
+  return {
+    span,
+    carried,
+    cycleStart,
+    bar,
+    clear,
+    presentation: typeof always === 'string' ? always : spanPresentation(worldKey, span.index),
+    barOfSpan: measure - span.start,
+    afterSilence,
+  };
+}
+
+// ========================================
+// WHAT EACH PART SINGS (docs/specs/WORLD_MELODY_B.md §1.4)
+// ========================================
+
+/** What a part sings on a bar (spec B §1.4): the primary (bar 0 of the tune), the secondary (bar 1), its own melody,
+ *  or nothing. */
+export type TuneSings = 0 | 1 | 'own' | 'rest';
+
+/** One part on a measure: what it sings, and the first measure of its cycle, where the engine chooses its robot. */
+export interface TunePartOn {
+  sings: TuneSings;
+  cycleStart: number;
+}
+
+/** A measure's parts under a presentation (spec B §1.4): null where there is no part on this bar. */
+export interface TuneParts {
+  first: TunePartOn | null;
+  second: TunePartOn | null;
+}
+
+/** Duet's cycle in bars (spec B §1.4): the primary over a rest, then the primary under the secondary. */
+const DUET_CYCLE_BARS = 2;
+
+/**
+ * What each part sings on `place`'s measure under `presentation`, and its cycle's first measure (spec B §1.4). Counted
+ * in bars from the span's first measure (`barOfSpan`), never in chords. Pure.
+ *  - alternating: the first part sings the tune's bar where `place.bar` has one, its own melody where it is null, on
+ *    feature A's four-bar cycle; no second part.
+ *  - duet: two-bar cycles from the span's start; the first part sings the primary on every bar, the second rests on a
+ *    cycle's first bar and sings the secondary on its second, so a cycle cut short by the span's end has a rest.
+ *  - wandering: one part, a one-bar cycle. The span's first bar sings the primary; a later bar sings the primary when
+ *    the first draw of `${worldKey}:tune:wander:${index}:${barOfSpan}` is under TUNE_WANDER_PRIMARY_ODDS, else the
+ *    secondary.
+ *  - sparse: one part, a one-bar cycle, on the span's two edges only: the primary on its first bar, the secondary on
+ *    its last, and no part between. A span of one bar sings the primary alone.
+ */
+export function tunePartsAt(worldKey: string, place: TunePlace, presentation: TunePresentation): TuneParts {
+  const measure = place.span.start + place.barOfSpan;
+  switch (presentation) {
+    case 'alternating':
+      return { first: { sings: place.bar === null ? 'own' : (place.bar as 0 | 1), cycleStart: place.cycleStart }, second: null };
+    case 'duet': {
+      const into = place.barOfSpan % DUET_CYCLE_BARS;
+      const cycleStart = measure - into;
+      return { first: { sings: 0, cycleStart }, second: { sings: into === 0 ? 'rest' : 1, cycleStart } };
+    }
+    case 'wandering': {
+      const primary =
+        place.barOfSpan === 0 || alea(`${worldKey}:tune:wander:${place.span.index}:${place.barOfSpan}`)() < TUNE_WANDER_PRIMARY_ODDS;
+      return { first: { sings: primary ? 0 : 1, cycleStart: measure }, second: null };
+    }
+    case 'sparse': {
+      if (place.barOfSpan === 0) return { first: { sings: 0, cycleStart: measure }, second: null };
+      if (measure === place.span.end - 1) return { first: { sings: 1, cycleStart: measure }, second: null };
+      return { first: null, second: null };
+    }
+  }
 }
 
 // ========================================

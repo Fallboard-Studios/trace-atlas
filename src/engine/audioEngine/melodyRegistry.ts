@@ -10,6 +10,7 @@ import { buildClickTrackMelody } from '../clickTrack';
 import { journeyAt, robotJourney, type RobotJourney } from '../melodyJourney';
 import { calmLimit, developMelody } from '../melodyDevelopment';
 import { singersTune, worldTune } from '../worldTune';
+import type { TunePresentation, TuneSings } from '../tunePresentation';
 import { DEFAULT_NOTE_OCTAVE, TUNE_BARS } from '../../constants';
 
 /** One event a robot plays on a step, as stepNotes reads it. */
@@ -39,10 +40,24 @@ export interface TuneLead {
   clear: boolean;
 }
 
-/** What entriesForStep is handed for a measure that has a lead (§1.13): the lead, and the measure's palette, which the
- *  caller has already read, so nothing here reads the chord table. */
+/** One robot's part in a measure (docs/specs/WORLD_MELODY_B.md §1.6): what it sings there. */
+export interface TunePart {
+  robotId: string;
+  sings: TuneSings;
+}
+
+/** A measure's cast (spec B §1.5, §1.7): the presentation its span is cast as, the robots with a part on the measure
+ *  and what each sings, and whether every other robot sits at the clear level. */
+export interface MeasureCast {
+  presentation: TunePresentation;
+  parts: readonly TunePart[];
+  clear: boolean;
+}
+
+/** What entriesForStep is handed for a measure with a cast (spec B §1.6): the robots with a part and what each sings,
+ *  and the measure's palette, which the caller has already read, so nothing here reads the chord table. */
 export interface MeasureTune {
-  lead: TuneLead;
+  parts: readonly TunePart[];
   palette: readonly string[];
 }
 
@@ -168,9 +183,10 @@ export function registeredEvents(robotId: string): MelodyEvent[] {
  * that had it (by id); a note a change adds is never accented. Away from a level of 0 each entry handed back is a copy
  * carrying the level and the robot's floor, for the performance to follow (stepNotes).
  *
- * The measure's lead on a bar of the world's tune gets that bar's entries in place of its own (world melody §1.13,
- * tuneOnStep). A lead the store does not hold, or one on the Click Track, still plays what is registered, and so does
- * one named on a bar the tune does not have.
+ * A robot with a part in the measure's cast (spec B §1.6): on the primary or the secondary it gets that bar of the
+ * world's tune in place of its own entries (world melody §1.13, tuneOnStep), at its own floor and register; on `rest`
+ * it gets nothing; on `own` it gets what it gets with no part. A robot the store does not hold, or one on the Click
+ * Track, still plays what is registered whatever its part, and so does one named on a bar the tune does not have.
  */
 function entriesOnStep(
   robotId: string,
@@ -182,9 +198,11 @@ function entriesOnStep(
   tune: MeasureTune | undefined,
 ): MelodyEventEntry[] | undefined {
   if (registered.clickTrack || !robot) return registered.byStep.get(at.step);
+  const sings = tune?.parts.find((part) => part.robotId === robotId)?.sings;
+  if (sings === 'rest') return undefined;
   const journey = robotJourney(robot, worldKey, bpmTop);
-  if (tune && tune.lead.robotId === robotId && tune.lead.bar !== null) {
-    const sung = tuneOnStep(robotId, registered, journey, worldKey, tune.lead.bar, tune.palette);
+  if (tune && sings !== undefined && sings !== 'own') {
+    const sung = tuneOnStep(robotId, registered, journey, worldKey, sings, tune.palette);
     if (sung) return sung.get(at.step);
   }
   const bounds = { maxIntensity: journey.maxIntensity, maxTime: journey.maxTime, calmLimit: calmLimit(registered.melody) };
@@ -248,9 +266,9 @@ function tuneOnStep(
  * Every registered robot's entries on `at.step`, in registration order, each from its melody for `at.measure`
  * (entriesOnStep). `robotOf` finds the stored robot (undefined when the store does not hold it); `worldKey` and `bpmTop`
  * are the active world's key and the top of the theme's bpm band, read once per step by the caller. `tune` is the
- * measure's lead and palette when the measure has a lead (world melody §1.13): on a bar of the world's tune the lead
- * gets that bar's entries in place of its own. Every other robot, and the lead on its own bars, gets what it gets
- * without it.
+ * measure's cast and palette when the measure has one (spec B §1.6): a robot on the primary or the secondary gets
+ * that bar of the world's tune in place of its own entries, a robot on `rest` none. Every other robot, and a robot on
+ * `own`, gets what it gets without it.
  */
 export function entriesForStep(
   robotOf: (robotId: string) => Robot | undefined,

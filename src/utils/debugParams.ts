@@ -4,6 +4,7 @@
 /// Pure string parsing, read once from the URL at module load, same as seedUtils.ts. The constants are the dev flag the
 // world melody's listening switch is read under, and the roster's size.
 import { DEV_TUNING, MAX_ROBOTS } from '../constants';
+import { TUNE_PRESENTATIONS, type TunePresentation } from '../engine/tunePresentation';
 
 // ========================================
 // TYPES
@@ -45,12 +46,16 @@ export function parseNotesParam(raw: string | null | undefined): boolean {
 }
 
 /**
- * Parse a `?tune=` URL param, half of the world melody's listening switch (docs/specs/WORLD_MELODY.md §1.16): on only
- * for `always` (case-insensitive), which makes every span carry the tune. Absent, a bare `?tune` and anything else are
- * off.
+ * Parse a `?tune=` URL param, half of the world melody's listening switch (docs/specs/WORLD_MELODY.md §1.16, spec B
+ * §1.8, B14): on for `always` (case-insensitive), which makes every span carry the tune, or for one of the four
+ * presentation names (also case-insensitive), which plays as `always` with every span drawing that presentation,
+ * span 0 included. Absent, a bare `?tune`, an unknown name (`?tune=solo`) and anything else are off.
  */
-export function parseTuneParam(raw: string | null | undefined): boolean {
-  return raw?.toLowerCase() === 'always';
+export function parseTuneParam(raw: string | null | undefined): { always: boolean; presentation: TunePresentation | null } {
+  const value = raw?.toLowerCase();
+  if (value === 'always') return { always: true, presentation: null };
+  const presentation = (TUNE_PRESENTATIONS as readonly string[]).includes(value ?? '') ? (value as TunePresentation) : null;
+  return presentation === null ? { always: false, presentation: null } : { always: true, presentation };
 }
 
 /**
@@ -64,21 +69,24 @@ export function parseLeadParam(raw: string | null | undefined): number | null {
   return place >= 1 && place <= MAX_ROBOTS ? place : null;
 }
 
-/** The listening switch as read: whether every span carries the tune, and the roster place put first, if any. */
+/** The listening switch as read: whether every span carries the tune, the presentation named (if any, spec B B14),
+ *  and the roster place put first, if any. */
 export interface TuneSwitch {
   always: boolean;
+  presentation: TunePresentation | null;
   lead: number | null;
 }
 
 /**
- * The world melody's listening switch from a query string (§1.16, A24): `?tune=always` and `?lead=<n>`, read only
- * when `dev` is true (DEV_TUNING: the dev server). Outside it both read as off whatever the query says, so a built
- * app never plays under the switch. Pure: the flag is handed in.
+ * The world melody's listening switch from a query string (§1.16, A24; spec B §1.8, B14): `?tune=always`,
+ * `?tune=<presentation>` and `?lead=<n>`, read only when `dev` is true (DEV_TUNING: the dev server). Outside it both
+ * read as off whatever the query says, so a built app never plays under the switch. Pure: the flag is handed in.
  */
 export function readTuneSwitch(search: string, dev: boolean): TuneSwitch {
-  if (!dev) return { always: false, lead: null };
+  if (!dev) return { always: false, presentation: null, lead: null };
   const params = new URLSearchParams(search);
-  return { always: parseTuneParam(params.get('tune')), lead: parseLeadParam(params.get('lead')) };
+  const { always, presentation } = parseTuneParam(params.get('tune'));
+  return { always, presentation, lead: parseLeadParam(params.get('lead')) };
 }
 
 // ========================================
@@ -88,7 +96,7 @@ export function readTuneSwitch(search: string, dev: boolean): TuneSwitch {
 let LATENCY_OVERRIDE: LatencyHint | null = null;
 let DEBUG_ENABLED = false;
 let NOTE_CLOUD_ENABLED = true;
-let TUNE_SWITCH: TuneSwitch = { always: false, lead: null };
+let TUNE_SWITCH: TuneSwitch = { always: false, presentation: null, lead: null };
 
 if (typeof window !== 'undefined') {
   const params = new URLSearchParams(window.location.search);
@@ -117,6 +125,18 @@ export function isNoteCloudEnabled(): boolean {
  *  linked. */
 export function isTuneAlways(): boolean {
   return TUNE_SWITCH.always;
+}
+
+/** Whether the world view draws the red ring on the robot singing the tune: on the dev server alone (DEV_TUNING), so a
+ *  built app shows none (Crawford, 2026-11-30: "Dev-server only"; it is not one of the guardrail's overlays). */
+export function isTuneRingEnabled(): boolean {
+  return DEV_TUNING;
+}
+
+/** The presentation `?tune=<presentation>` named (spec B §1.8, B14), or `null` for a plain `?tune=always` or no
+ *  switch: the dev server only. Never stored, saved or linked. */
+export function getTunePresentationOverride(): TunePresentation | null {
+  return TUNE_SWITCH.presentation;
 }
 
 /** The roster place `?lead=<n>` puts first in the order of singers, or `null`: the dev server only. Never stored,

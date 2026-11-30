@@ -330,6 +330,18 @@ export const TUNE_SHORT_TRIP_MEASURES = 4;
 /** The dial's range (§1.15, A23): the share of spans that carry the tune, in percent. MIN is off. */
 export const TUNE_AMOUNT_MIN = 0;
 export const TUNE_AMOUNT_MAX = 100;
+/** A later carrying span's presentation is drawn against these weights, in tunePresentation's TUNE_PRESENTATIONS
+ *  order: alternating, duet, wandering, sparse (docs/specs/WORLD_MELODY_B.md §1.3, B3; Crawford's "front-weighted
+ *  seeded list", the numbers a first cut he took with the spec's defaults, 2026-11-29). */
+export const TUNE_PRESENTATION_WEIGHTS = [4, 3, 2, 1] as const;
+/** A wandering span's bar after its first sings the primary on a roll under this, the secondary otherwise
+ *  (docs/specs/WORLD_MELODY_B.md §1.4; Crawford's draft: "33 % secondary"). */
+export const TUNE_WANDER_PRIMARY_ODDS = 2 / 3;
+/** A robot whose floor ties away more than this share of the world tune's notes (tiedAwayShare) is too slow to give a
+ *  span its first hearing; a span only such robots can open carries no tune (roadmap 95 feature B Task 19, Gate B:
+ *  Crawford, 2026-11-30, a slow first hearing is "too smeared"; the cut his pick of the census in the plan's Results:
+ *  about 8 % of spans silenced with every robot out, 15 % at Light). */
+export const TUNE_OPENER_TIED_AWAY_MAX = 0.5;
 
 /**
  * Whether background-depth buildings host work sites (jobHosts.ts's isWorkSiteEligible). True

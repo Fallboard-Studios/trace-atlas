@@ -501,3 +501,50 @@ describe('RobotGem — motion mode: docked orbiters, GSAP-owned (Phase 40 amendm
     ]);
   });
 });
+
+describe('RobotGem — the tune-singer ring (world melody B, Crawford 2026-11-30: "for now")', () => {
+  it('draws no ring when tuneRing is absent or false: every call site but RobotBody\'s world render', () => {
+    expect(draw().querySelector('.gem__tune-ring')).toBeNull();
+    const { container } = render(
+      <svg>
+        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={0.9} orbiters={ALL_FOUR_STATIC} halo={HALO_LEGACY} tuneRing={false} />
+      </svg>,
+    );
+    expect(container.querySelector('.gem__tune-ring')).toBeNull();
+  });
+
+  it('draws one ring, starting invisible (useTuneSingerRing alone ever writes its opacity): never widened or coloured by the palette', () => {
+    const { container } = render(
+      <svg>
+        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={0.9} orbiters={ALL_FOUR_STATIC} halo={HALO_LEGACY} tuneRing />
+      </svg>,
+    );
+    const rings = container.querySelectorAll('.gem__tune-ring');
+    expect(rings).toHaveLength(1);
+    const ring = rings[0]!;
+    expect(ring.tagName.toLowerCase()).toBe('ellipse');
+    expect(ring.getAttribute('opacity')).toBe('0');
+    expect(ring.getAttribute('fill')).toBe('none');
+    // Its own fixed colour, not a palette colour (robots of two different identity colours draw the same ring).
+    const otherPalette = gemPalette(gem, '#000000', 1, [1, 0.15], 20);
+    const { container: other } = render(
+      <svg>
+        <RobotGem gem={gem} palette={otherPalette} lightOpacity={0.7} scale={0.9} orbiters={ALL_FOUR_STATIC} halo={HALO_LEGACY} tuneRing />
+      </svg>,
+    );
+    expect(other.querySelector('.gem__tune-ring')!.getAttribute('stroke')).toBe(ring.getAttribute('stroke'));
+  });
+
+  it('is the last child of g.gem, clear of the body on every seed (its rx/ry pad the gem canvas)', () => {
+    const { container } = render(
+      <svg>
+        <RobotGem gem={gem} palette={palette} lightOpacity={0.7} scale={0.9} orbiters={ALL_FOUR_STATIC} halo={HALO_LEGACY} tuneRing />
+      </svg>,
+    );
+    const root = container.querySelector('g.gem')!;
+    expect(root.lastElementChild).toBe(container.querySelector('.gem__tune-ring'));
+    const ring = container.querySelector('.gem__tune-ring')!;
+    expect(Number(ring.getAttribute('rx'))).toBeGreaterThan(gemWidth(gem) / 2);
+    expect(Number(ring.getAttribute('ry'))).toBeGreaterThan(GEM_CANVAS_H / 2);
+  });
+});

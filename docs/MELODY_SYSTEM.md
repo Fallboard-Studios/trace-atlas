@@ -507,12 +507,14 @@ side, up to `JOURNEY_CALM_VELOCITY_CUT` (0.4) quieter on the calm side (same sec
 
 ## The world tune (roadmap 95)
 
-Spec [docs/specs/WORLD_MELODY.md](specs/WORLD_MELODY.md) (§1.18 records the rules Crawford moved after his first
-listen and at Gate B); plan [docs/tasks/WORLD_MELODY.md](tasks/WORLD_MELODY.md), whose Results hold every figure
-below. A world has a two-bar tune worked out from its coordinates. In some spans of the fleet's journey one robot
-sings it in place of its own melody, two bars in every four, and the others sit lower. One dial, Melody in Fleet
-Params, sets how many spans carry it. The tune and its presentation are pure modules: nothing about the tune is
-stored or saved except the dial.
+Feature A: spec [docs/specs/WORLD_MELODY.md](specs/WORLD_MELODY.md) (§1.18 records the rules Crawford moved after
+his first listen and at Gate B) and plan [docs/tasks/WORLD_MELODY.md](tasks/WORLD_MELODY.md). Feature B, the four
+presentations and the cast: spec [docs/specs/WORLD_MELODY_B.md](specs/WORLD_MELODY_B.md) and plan
+[docs/tasks/WORLD_MELODY_B.md](tasks/WORLD_MELODY_B.md). The plans' Results hold every figure below. A world has a
+two-bar tune worked out from its coordinates: bar 1 is the **primary**, bar 2 the **secondary**. In some spans of the
+fleet's journey robots sing it in place of their own melody, in one of four **presentations**, and the others sit
+lower. One dial, Melody in Fleet Params, sets how many spans carry it. The tune and its presentation are pure modules:
+nothing about the tune is stored or saved except the dial.
 
 ### The tune (`src/engine/worldTune.ts`)
 
@@ -581,23 +583,77 @@ sixteenths (`TUNE_BARS` × `DEFAULT_SUBDIVISIONS`, 32); each rhythm step takes t
   above 0, so a world opens on its tune. A later span carries it when its roll, the first draw of
   `` `${worldKey}:tune:span:${index}` ``, is under `amount ÷ 100`, so raising the dial only adds spans. No history:
   every span is read as if the dial had always held.
-- **The cycle.** A carrying span is cut into cycles of four measures from its first: the tune's two bars, then two of
-  the lead's own. A statement that would not finish inside its span is not started. The first cycle of a carrying span
-  that follows one without the tune (span 0 too) is a **statement in the clear**: on its tune bars the others drop
-  further ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)).
+- **The presentation** (`spanPresentation(worldKey, index)`, `TunePlace.presentation`). Span 0 is always
+  `'alternating'`, so a world opens on its plainest statement. A later span's is the first draw of
+  `` `${worldKey}:tune:presentation:${index}` ``, read against `TUNE_PRESENTATION_WEIGHTS` (4:3:2:1 for alternating,
+  duet, wandering, sparse, `presentationOfDraw`). Neither the dial nor whether the span carries is read.
+- **What each part sings, bar by bar** (`tunePartsAt(worldKey, place, presentation)`). A measure has up to two parts,
+  each singing the primary (`0`), the secondary (`1`), its own melody (`'own'`) or nothing (`'rest'`), counted in bars
+  from the span's first (`barOfSpan`):
+
+  | Presentation | Parts | Bar by bar |
+  |---|---|---|
+  | Alternating | one | Four-bar cycles: primary, secondary, then two of its own. A statement that would not finish inside the span is not started. |
+  | Duet | two | Two-bar cycles: the first part sings the primary on both bars; the second rests on the first bar and sings the secondary on the second. A cycle cut short by the span's end has a rest. |
+  | Wandering | one, a new singer each bar | Bar 0 the primary; each later bar the primary on a roll under `TUNE_WANDER_PRIMARY_ODDS` (2/3, the first draw of `` `${worldKey}:tune:wander:${index}:${barOfSpan}` ``), else the secondary. |
+  | Sparse | one | The span's two edges only: the primary on its first bar, the secondary on its last, no part between. A one-bar span sings the primary alone. |
+
+  A note that crosses its bar line rings into the next bar (B2). The first two bars of a carrying span that follows one
+  without the tune (span 0 too), where a part sings the tune, are **in the clear**: the others drop further
+  ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)).
 - **The order** (`tuneOrder(worldKey, roster, carried)`). Each robot has a place, the first draw of
   `` `${worldKey}:tune:order:${robotId}` ``. The freelancers come first in place order, then the company robots, and
   each list is turned by how many carrying spans came before, so each carrying span starts on the next robot.
-- **The lead** (`tuneLeadAt(measure)` in `AudioEngine.ts`). The first robot of the order that can sing, however slow
-  its attack (Crawford, Gate B, 2026-11-29: "Let slow robots lead too", "Order, ties away"). It can sing when it is not
-  on the Click Track, has no station fade, does not leave on one of the statement's measures (`exitsAtMeasure`) and can
-  trigger now (`mayRobotTrigger`: Mute, Solo, the dock, the Audio Load Budget, a voice). It is chosen on a cycle's
-  first read and kept for the cycle while it can still trigger; when it no longer can, the next that can sing takes
-  over. A measure with nobody has no lead.
 
-At the Classic band of 70 to 100 (Task 18's run, 121 worlds over 2,000 measures): at 70 a statement sounds in 37.4 %
-of measures and the median world's longest stretch without one is 72 measures (288 s at 60 BPM); at 100, 53.2 % and
-2 measures.
+### The cast (`tuneCastAt(measure)` in `AudioEngine.ts`)
+
+A measure's cast (`MeasureCast`) is its presentation, its parts (`TunePart`: a robot and what it sings) and whether it
+is in the clear, or null. `tuneLeadAt(measure)` still reads its first part, feature A's shape.
+
+- **Who can sing a part** (`canSing(robot, start, length)`): not on the Click Track, no station fade, not leaving on
+  one of the part's measures (`exitsAtMeasure`; 2 for alternating and duet, 1 for wandering and sparse) and able to
+  trigger now (`mayRobotTrigger`: Mute, Solo, the dock, the Audio Load Budget, a voice).
+- **Two rankings.** A robot is **slow** in a world when its journey floor ties a note of the tune away
+  (`isSlowSinger`, `tiesAway`), and **too slow to open a span** when it ties away more than `TUNE_OPENER_TIED_AWAY_MAX`
+  (half) of the tune's notes (`tooSlowToOpen`, `tiedAwayShare`). The **quick-first order** (`quickFirstOrder`) is the
+  order split three ways, each keeping its place: quick, then slow within the cut, then too slow. It casts every
+  **first hearing**: alternating's lead, duet's first part, wandering's bar 0 and both of sparse's edges. **The order
+  as it is** casts duet's second part and wandering's later bars, where the primary has already been heard.
+- **Which presentation the span gets** (`presentationFor`), decided once at the first measure of the span the engine
+  reads, and kept for the span:
+  - If every robot able to sing its opening part is too slow to open it (`spanOpener` 'tooSlow'), **no tune for the
+    whole span**: no part, no dip. A quick robot that comes out later waits for the next span. Crawford heard a slow
+    first hearing as "too smeared" at Gate B (spec B17). The `?lead=` robot opens a span however slow. With nobody
+    able at all ('none'), nothing is decided and the next measure asks again.
+  - Otherwise the drawn presentation, falling back to alternating for the whole span when it cannot be cast: duet
+    needs both its parts, wandering two robots, sparse one at its first bar.
+- **The parts' robots.**
+  - **Alternating's** lead is the first of the quick-first order that can sing from the cycle's start.
+  - **Duet's** first part is chosen the same way; its second is the first of the order as it is that can sing and is
+    of another group (`groupOf`: a `companyId`, a freelancer its own).
+  - **Wandering** is a rotation, not a tally: on each bar the robots able to sing a bar (`wanderingAble`), with bar
+    0's quick-first singer moved to the front, and bar k sung by the robot at `k mod how many`. The same robots out
+    give the same singer at the same bar, whichever bar is read first.
+  - **Sparse's** first edge is the first of the quick-first order that can sing it; its last edge is the first that
+    can and is not the first edge's singer, else that singer again.
+  - A part's robot is chosen on its cycle's first read and kept while it can still trigger (`partRobot`); when it no
+    longer can, the same rule picks again.
+- **What the registry plays** (`entriesForStep(..., tune)`, `src/engine/audioEngine/melodyRegistry.ts`). A robot whose
+  part sings `0` or `1` gets that bar of `singersTune` at its own floor and register in place of its own entries
+  (`tuneOnStep`, kept per bar, chord, range, floor and world). On `'rest'` it gets nothing; on `'own'`, and with no
+  part, its own melody.
+- **How it sounds.** Every robot with a part is exempt from the dip (`tuneDipOf`), and a singing robot's bus is lifted
+  by how quiet it is (`singerLifts`, `tuneLift`), both in
+  [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline). The robots singing a measure (`singingIdsOf`) are told
+  to the animation layer through `tuneSingerEvents` for the world view's red ring (`useTuneSingerRing`). The ring is
+  a listening aid drawn on the dev server alone (`isTuneRingEnabled`), not one of [ROBOT_DESIGN.md](ROBOT_DESIGN.md)'s
+  overlays.
+
+At the Classic band of 70 to 100 (feature A's Task 18 run, 121 worlds over 2,000 measures, alternating only): at 70 a
+statement sounds in 37.4 % of measures and the median world's longest stretch without one is 72 measures (288 s at 60
+BPM); at 100, 53.2 % and 2 measures. Feature B's census (plan B, Task 7, every robot out): 39.5 % of spans draw
+alternating, 30.2 % duet, 20.6 % wandering, 9.7 % sparse; 5.3 % fall back to alternating. B17's cut silences about
+7.9 % of spans with every robot out, 15.2 % at Light (Task 19).
 
 ### The dial and the listening switch
 
@@ -608,8 +664,10 @@ of measures and the median world's longest stretch without one is 72 measures (2
   (`TUNE_AMOUNT_SCHEMA`, copy `fleet.pacing.tuneAmount`, "Melody"). It is saved and linked
   ([SESSION_STORAGE.md](SESSION_STORAGE.md#the-world-tunes-dial-across-a-save-and-a-share-link-roadmap-95)).
 - **The listening switch**, on the dev server only (`DEV_TUNING`; `src/utils/debugParams.ts`): `?tune=always` makes
-  every span carry the tune whatever the dial, so nothing is in the clear; `?lead=<n>` puts the roster's n-th robot
-  first in the order. Neither is stored, saved or linked.
+  every span carry the tune whatever the dial, so nothing is in the clear; `?tune=alternating`, `duet`, `wandering`
+  or `sparse` does the same with every span, span 0 included, drawing that presentation (`getTunePresentationOverride`);
+  `?lead=<n>` puts the roster's n-th robot first in the order, and it opens a span however slow. None is stored, saved
+  or linked.
 
 ## Constants of Interest
 
@@ -633,12 +691,14 @@ of measures and the median world's longest stretch without one is 72 measures (2
   measure can hold; `DEFAULT_JOURNEY_MAX_INTENSITY = 0`; `JOURNEY_TIME_MAX = 16`, every journey's max time;
   `DEFAULT_JOURNEY = 'own'`. `JOURNEY_SETTINGS = ['own', 'company', 'fleet']` sits beside its type, `JourneySetting`,
   in `src/types/Robot.ts`.
-- The world tune (`src/constants/index.ts`; first cuts, none moved at the gates): `TUNE_BARS = 2`; the shares
+- The world tune (`src/constants/index.ts`; first cuts, none moved at feature A's gates): `TUNE_BARS = 2`; the shares
   `TUNE_LEAD_ODDS_LONG = 0.5`, `TUNE_LEAD_ODDS_SHORT = 0.3`, `TUNE_LEAD_SHARE_MIN`/`MAX = 0.5`/`0.7`,
   `TUNE_REST_LEAD_SHARE_MIN`/`MAX = 0.4`/`0.6`, `TUNE_SECOND_SHARE_MIN`/`MAX = 0.15`/`0.25`; the lengths
   `TUNE_LONG_MIN_SIXTEENTHS = 5`, `TUNE_NOTE_MAX_SIXTEENTHS = 16`; the line `TUNE_PITCH_REPEAT_MIN`/`MAX = 0.2`/`1`,
   `TUNE_LEAP_ODDS = 0.2`, `TUNE_STEP_RUNGS = 2`, `TUNE_LEAP_RUNGS = 4`, `TUNE_MIN_PITCHES = 4`, `TUNE_LINE_TRIES = 8`;
-  `TUNE_SHORT_TRIP_MEASURES = 4`; the dial `TUNE_AMOUNT_MIN`/`MAX = 0`/`100`. The dip's are in AUDIO_SYSTEM.md.
+  `TUNE_SHORT_TRIP_MEASURES = 4`; the dial `TUNE_AMOUNT_MIN`/`MAX = 0`/`100`. Feature B's: `TUNE_PRESENTATION_WEIGHTS =
+  [4, 3, 2, 1]`, `TUNE_WANDER_PRIMARY_ODDS = 2 / 3`, and `TUNE_OPENER_TIED_AWAY_MAX = 0.5`, the one value Gate B set
+  (Crawford's pick, 2026-11-30). The dip's and the singer lift's are in AUDIO_SYSTEM.md.
 - `OCTAVE_JUMP_CHANCE = 0.15` — before each note after the first, the chance the melody jumps to another octave: any octave
   inside Octave Min–Max other than the one it is in, near or far, picked evenly. Until 2026-11-13 a jump went only to an octave
   more than one away: in the three-octave registers a melody that started at an edge leapt straight to the other edge and never

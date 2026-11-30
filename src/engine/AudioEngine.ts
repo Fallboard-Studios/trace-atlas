@@ -14,14 +14,26 @@ import { GLOBAL_LFO_TARGET_IDS, type RobotLfoTargetId } from '../types/lfo';
 import { ROBOT_SENDS, isRoomSendKey, recordByEngineKey, robotSendLevels, type SendEngineKey } from '../data/robotSends';
 import { paletteForMeasure, stepInPalette } from './harmonySystem';
 import { resetBeatClock, initBeatClock, positionAt, getTickSeconds, type MusicPosition } from './beatClock';
-import { MIN_LEAD, MAX_POLYPHONY, FILTER_RAMP_SECONDS, PERFORMANCE_MIN, PERFORMANCE_MAX, HUMANIZE_MIN_MS, HUMANIZE_MAX_MS, MIN_SOUNDING_SECONDS, CUT_RELEASE_SECONDS, NOTE_LATENCY_MAX_SECONDS, STATION_FADE_RECOVER_SECONDS, DEFAULT_NOTE_OCTAVE, JOURNEY_BUSY_ACCENT_GAIN, JOURNEY_BUSY_LENGTH_CUT, JOURNEY_CALM_VELOCITY_CUT, TUNE_AMOUNT_MAX, TUNE_AMOUNT_MIN, TUNE_BARS } from '../constants';
+import { MIN_LEAD, MAX_POLYPHONY, FILTER_RAMP_SECONDS, PERFORMANCE_MIN, PERFORMANCE_MAX, HUMANIZE_MIN_MS, HUMANIZE_MAX_MS, MIN_SOUNDING_SECONDS, CUT_RELEASE_SECONDS, NOTE_LATENCY_MAX_SECONDS, STATION_FADE_RECOVER_SECONDS, DEFAULT_NOTE_OCTAVE, JOURNEY_BUSY_ACCENT_GAIN, JOURNEY_BUSY_LENGTH_CUT, JOURNEY_CALM_VELOCITY_CUT, TUNE_AMOUNT_MAX, TUNE_AMOUNT_MIN, TUNE_BARS, TUNE_OPENER_TIED_AWAY_MAX } from '../constants';
 import { emitRobotNote, getNotePreviewSeconds, hasRobotNoteListener } from './noteEvents';
+import { emitTuneSingers } from './tuneSingerEvents';
 import { readContextSeconds } from './nativeContext';
 import { DEFAULT_DYNAMICS } from './melodyGenerator';
 import { resolveArticulation } from './articulation';
-import { worldKeyOf } from './melodyJourney';
-import { tuneOrder, tunePlaceAt } from './tunePresentation';
-import { entriesForStep, hasRegisteredMelodies, registerMelody, registeredEvents, unregisterMelody, type TuneLead } from './audioEngine/melodyRegistry';
+import { robotJourney, worldKeyOf } from './melodyJourney';
+import { singersTune, tiedAwayShare, tiesAway, worldTune } from './worldTune';
+import { tuneLift } from './tuneLift';
+import { tuneOrder, tunePartsAt, tunePlaceAt, type TunePlace, type TunePresentation } from './tunePresentation';
+import {
+  entriesForStep,
+  hasRegisteredMelodies,
+  registerMelody,
+  registeredEvents,
+  unregisterMelody,
+  type MeasureCast,
+  type TuneLead,
+  type TunePart,
+} from './audioEngine/melodyRegistry';
 import { getBand } from '../data/bands/loadingContext';
 
 import { getRef } from '../utils/refs';
@@ -30,7 +42,7 @@ import { tryGetLocaleNoiseMap } from '../utils/noiseMaps';
 import { devWarn } from '../utils/helpers';
 import { clampSend } from '../utils/clampSend';
 import { isRobotAudible } from '../utils/robotAudibility';
-import { getLeadOverride, isTuneAlways } from '../utils/debugParams';
+import { getLeadOverride, getTunePresentationOverride, isTuneAlways } from '../utils/debugParams';
 import { resolveLfoBankForEngine } from '../utils/tempoSync';
 import { lfoEngine } from './lfoEngine';
 import { calculatePanFromPosition } from './audioEngine/panning';
@@ -201,15 +213,23 @@ let humanizeMs = 0;
 // in by audioStore like the values above, never read from a store on the tick. 0 = no tune, which is also the state
 // until something pushes a value. Survives killAll().
 let tuneAmount = 0;
-// The leads kept (§1.12, §1.13): each measure's answer for the last few measures read, and each cycle's lead for the
-// last few cycles, for one world key at one dial value. A read under another key or value starts again, and killAll
-// drops it. Nothing here is a running count: a measure read out of turn is answered from the measure, the roster and
-// who can sing now.
-let tuneLeads: { worldKey: string; amount: number; byMeasure: Map<number, TuneLead | null>; byCycle: Map<number, string> } | null = null;
-// The tune's dip as the melody tick last took it (§1.14): the measure it was taken for, the lead the others sit
-// under, and the gain they sit at (the dip, or the clear level). No lead, no dip. busGainTarget reads it. killAll
-// clears it, so a replaced world starts with none.
-let tuneDip: { measure: number; leadId: string | null; gain: number } | null = null;
+// The casts kept (§1.12, §1.13; docs/specs/WORLD_MELODY_B.md §1.5): each measure's cast for the last few measures read,
+// each part's robot for its last few cycles, keyed `${part}@${cycleStart}`, and each span's presentation after the
+// fallback (B4), keyed by the span's first measure, for one world key at one dial value. A read under another key or
+// value starts again, and killAll drops it. Nothing here is a running count: a measure read out of turn is answered
+// from the measure, the roster and who can sing now.
+interface CastMemo {
+  worldKey: string;
+  amount: number;
+  byMeasure: Map<number, MeasureCast | null>;
+  byCycle: Map<string, string>;
+  bySpan: Map<number, TunePresentation | null>;
+}
+let tuneCasts: CastMemo | null = null;
+// The tune's dip as the melody tick last took it (§1.14; spec B §1.7): the measure it was taken for, the robots with a
+// part in it (exempt), and the gain every other robot sits at (the dip, or the clear level). No part, no dip.
+// busGainTarget reads it. killAll clears it, so a replaced world starts with none.
+let tuneDip: { measure: number; exempt: ReadonlySet<string>; gain: number; lift: ReadonlyMap<string, number> } | null = null;
 // Global FX chain (compressor, reverb/delay/limiter/EQ/filters, master
 // gain) lives in src/engine/audioEngine/globalFx.ts as its own module state.
 
@@ -261,21 +281,68 @@ function continueStationFade(robotId: string, busGain: Tone.Gain): void {
 
 /** A robot's bus gain target: its Volume through `robotBusGain`, dipped by `HIGHLIGHT_DIP_GAIN` while a Highlight is
  *  live and this robot is not one (docs/specs/MONITOR_MODE_TRUSTWORTHY.md §1.2), by the world tune's level while the
- *  measure has a lead and this robot is not it (docs/specs/WORLD_MELODY.md §1.14), and 0 once its station fade has run
- *  its course (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5). A robot under both dips takes the deeper of the two,
- *  never their product (A20). Every bus-gain write goes through it. */
+ *  measure has a cast and this robot has no part in it (docs/specs/WORLD_MELODY.md §1.14; WORLD_MELODY_B.md §1.7), and
+ *  0 once its station fade has run its course (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5). A robot under both dips
+ *  takes the deeper of the two, never their product (A20). Every bus-gain write goes through it. */
 function busGainTarget(robotId: string, masterVolume: number): number {
   const underHighlight = highlightedLive.size > 0 && !highlightedLive.has(robotId) ? HIGHLIGHT_DIP_GAIN : 1;
-  const underTune = tuneDip !== null && tuneDip.leadId !== null && tuneDip.leadId !== robotId ? tuneDip.gain : 1;
-  return robotBusGain(masterVolume) * Math.min(underHighlight, underTune) * stationFadeFactor(robotId);
+  const underTune = tuneDip !== null && tuneDip.exempt.size > 0 && !tuneDip.exempt.has(robotId) ? tuneDip.gain : 1;
+  // A singer's lift (tuneLift) is lost to a Highlight that dips it: the Highlight wins.
+  const lift = underHighlight < 1 ? 1 : (tuneDip?.lift.get(robotId) ?? 1);
+  return robotBusGain(masterVolume) * Math.min(underHighlight, underTune) * lift * stationFadeFactor(robotId);
+}
+
+/**
+ * Each singer's bus lift for `measure` (tuneLift; Crawford, 2026-11-30): its layer-gain sum and its attack against the
+ * notes it sings there (singersTune at its own floor and range), at the live tempo. A robot the roster does not hold,
+ * or one whose layers it does not hold, gets none. Read once a measure, by takeTuneDip, for the one or two singers.
+ */
+function singerLifts(singing: ReadonlySet<string>, world: () => ActiveWorld, measure: number): ReadonlyMap<string, number> {
+  const lifts = new Map<string, number>();
+  if (singing.size === 0) return lifts;
+  try {
+    const { roster, worldKey } = world();
+    const bpmTop = getBand('bpm').max;
+    const sixteenth = Tone.Time('16n').toSeconds();
+    const palette = paletteForMeasure(measure);
+    for (const robotId of singing) {
+      const robot = roster.find((r) => r.id === robotId);
+      const layers = robot?.audioAttributes?.layers;
+      if (!robot || !layers?.length) continue;
+      const journey = robotJourney(robot, worldKey, bpmTop);
+      const octaveRange = journey.octaveRange ?? ([DEFAULT_NOTE_OCTAVE, DEFAULT_NOTE_OCTAVE] as const);
+      const notes = singersTune(worldTune(worldKey), palette, { floor: journey.floor, octaveRange }).flat();
+      const gainSum = layers.reduce((sum, layer) => sum + (layer.gain ?? 1), 0);
+      lifts.set(robotId, tuneLift(gainSum, robot.audioAttributes.adsr?.attack ?? 0, notes.map((e) => (e.sixteenths ?? 1) * sixteenth)));
+    }
+  } catch (err) {
+    devWarn('[AudioEngine] the singer lift failed', err);
+  }
+  return lifts;
+}
+
+/**
+ * The dip a measure's cast puts the fleet under (docs/specs/WORLD_MELODY_B.md §1.7, B12): every robot with a part in
+ * it is exempt, `own` and `rest` included, and every other robot sits at the clear level when the cast is in the clear
+ * and at the dip otherwise. No cast, nobody exempt, and so no dip. Pure.
+ */
+export function tuneDipOf(cast: MeasureCast | null): { exempt: ReadonlySet<string>; gain: number } {
+  return { exempt: new Set(cast?.parts.map((part) => part.robotId) ?? []), gain: cast?.clear ? TUNE_CLEAR_GAIN : TUNE_DIP_GAIN };
+}
+
+/** The robots actually singing a bar of the world's tune this measure (world melody B §1.6): a part's `own` and
+ *  `rest` are not singing, whatever else they are exempt from. Pure. Read by takeTuneDip for tuneSingerEvents, which
+ *  the dev server's red ring listens to (useTuneSingerRing), and by singerLifts. */
+export function singingIdsOf(cast: MeasureCast | null): ReadonlySet<string> {
+  return new Set(cast?.parts.filter((part) => part.sings !== 'own' && part.sings !== 'rest').map((part) => part.robotId) ?? []);
 }
 
 /**
  * The world tune's dip for the tick's measure (docs/specs/WORLD_MELODY.md §1.14), taken once a measure by the melody
- * tick, on the first of the measure's steps that fires: the measure's lead (tuneLeadAt) and the level the others sit
- * at, the clear level on the tune's bars of a statement in the clear (A21) and the dip on every other bar that has a
- * lead, the lead's own included. With no lead, none. busGainTarget reads what is taken here, so a voice built later
- * and every Volume or Highlight write land on it. `world` is the step's own read of the store, shared with its notes.
+ * tick, on the first of the measure's steps that fires: the measure's cast (tuneCastAt) and the level the others sit
+ * at (tuneDipOf), the clear level on a statement in the clear (A21; spec B B11) and the dip on every other bar that has
+ * a cast. With no cast, none. busGainTarget reads what is taken here, so a voice built later and every Volume or
+ * Highlight write land on it. `world` is the step's own read of the store, shared with its notes.
  *
  * Each reserved voice whose target this moves ramps to its new one over TUNE_DIP_RAMP_SECONDS from `time`, the tick's
  * own (A20). A voice whose target has not moved gets no write: the lead when a span begins, everybody from one bar to
@@ -285,10 +352,12 @@ function busGainTarget(robotId: string, masterVolume: number): number {
  */
 function takeTuneDip(measure: number, world: () => ActiveWorld, time: number): void {
   if (tuneDip !== null && tuneDip.measure === measure) return;
-  const lead = leadIn(world, measure);
+  const cast = castIn(world, measure);
   const ramping = [...compositeVoices].filter(([robotId]) => !stationFades.has(robotId));
   const before = ramping.map(([robotId, entry]) => busGainTarget(robotId, entry.masterVolume));
-  tuneDip = { measure, leadId: lead?.robotId ?? null, gain: lead?.clear ? TUNE_CLEAR_GAIN : TUNE_DIP_GAIN };
+  const singing = singingIdsOf(cast);
+  tuneDip = { measure, ...tuneDipOf(cast), lift: singerLifts(singing, world, measure) };
+  emitTuneSingers(singing);
   ramping.forEach(([robotId, entry], i) => {
     const target = busGainTarget(robotId, entry.masterVolume);
     if (target === before[i]) return;
@@ -891,13 +960,15 @@ function humanizeOffsetFor(position: number, roster: readonly Robot[]): (robotId
 // THE WORLD TUNE'S LEAD (docs/specs/WORLD_MELODY.md §1.12, §1.13)
 // ========================================
 
-/** How many measures' answers and how many cycles' leads are kept (tuneLeadAt). The trigger reads a measure and the
- *  early announcement one a little ahead of it, so a few of each is all that is ever read again. */
+/** How many measures' casts and how many cycles a part's robot is kept for (tuneCastAt). The trigger reads a measure
+ *  and the early announcement one a little ahead of it, so a few of each is all that is ever read again. A cast has
+ *  up to two parts, each keeping its own cycles. */
 const TUNE_MEASURES_KEPT = 8;
 const TUNE_CYCLES_KEPT = 3;
+const TUNE_PARTS_MAX = 2;
 
 /** Keeps `value` under `key` as the newest, and sends the oldest out past `limit`. */
-function keepNewest<V>(kept: Map<number, V>, key: number, value: V, limit: number): void {
+function keepNewest<K, V>(kept: Map<K, V>, key: K, value: V, limit: number): void {
   kept.delete(key);
   kept.set(key, value);
   if (kept.size > limit) kept.delete(kept.keys().next().value!);
@@ -917,15 +988,16 @@ function activeWorld(): ActiveWorld {
 }
 
 /**
- * Can `robot` be handed the tune for the statement that starts on `statementStart`? (§1.12, A18.) Not on the Click
- * Track, with no station fade recorded, not leaving on one of the statement's measures (`exitsAtMeasure`), and able to
- * trigger now (`mayRobotTrigger`: Mute, Solo, the dock, the Audio Load budget, a voice). So a robot is not handed a
- * statement it would fade out of.
+ * Can `robot` be handed the tune for the part that starts on `statementStart` and runs `length` measures (§1.12, A18;
+ * spec B §1.5, B13)? Not on the Click Track, with no station fade recorded, not leaving on one of the part's measures
+ * (`exitsAtMeasure`), and able to trigger now (`mayRobotTrigger`: Mute, Solo, the dock, the Audio Load budget, a
+ * voice). So a robot is not handed a part it would fade out of. `length` is TUNE_BARS (2) for alternating's statement
+ * and duet's cycle; wandering's one-bar part passes 1.
  */
-function canSing(robot: Robot, statementStart: number): boolean {
+function canSing(robot: Robot, statementStart: number, length: number = TUNE_BARS): boolean {
   if (robot.clickTrackActive || stationFades.has(robot.id)) return false;
   const exits = robot.exitsAtMeasure;
-  if (exits !== undefined && exits >= statementStart && exits < statementStart + TUNE_BARS) return false;
+  if (exits !== undefined && exits >= statementStart && exits < statementStart + length) return false;
   return mayRobotTrigger(robot.id);
 }
 
@@ -935,58 +1007,333 @@ function stillLeads(robot: Robot | undefined): boolean {
   return robot !== undefined && !robot.clickTrackActive && mayRobotTrigger(robot.id);
 }
 
-/** tuneLeadAt on a world the caller reads (`world`), so a step that has read the store hands its read on, and with the
- *  dial off the store is not read at all. */
-function leadIn(world: () => ActiveWorld, measure: number): TuneLead | null {
-  // The listening switch (§1.16), read on the dev server only: every span carries the tune, whatever the dial.
-  const always = isTuneAlways();
-  // Off: no place is asked for, nothing is read and nothing is kept.
-  if (tuneAmount === TUNE_AMOUNT_MIN && !always) return null;
-  const { roster, worldKey } = world();
-  if (tuneLeads === null || tuneLeads.worldKey !== worldKey || tuneLeads.amount !== tuneAmount) {
-    tuneLeads = { worldKey, amount: tuneAmount, byMeasure: new Map(), byCycle: new Map() };
+/**
+ * The robot a part keeps for its cycle (§1.12 A19; spec B §1.5, B8): the one kept under `key` while it still leads
+ * (stillLeads), else `choose()`'s, kept in its turn. None to choose leaves nothing kept, so the next measure asks again.
+ */
+function partRobot(memo: CastMemo, key: string, robotOf: (robotId: string) => Robot | undefined, choose: () => string | undefined): string | undefined {
+  let robotId = memo.byCycle.get(key);
+  if (robotId === undefined || !stillLeads(robotOf(robotId))) {
+    robotId = choose();
+    if (robotId === undefined) memo.byCycle.delete(key);
+    else keepNewest(memo.byCycle, key, robotId, TUNE_CYCLES_KEPT * TUNE_PARTS_MAX);
   }
-  const kept = tuneLeads.byMeasure.get(measure);
-  if (kept !== undefined) return kept;
+  return robotId;
+}
 
-  let lead: TuneLead | null = null;
-  const place = tunePlaceAt(worldKey, tuneAmount, measure, always);
-  if (place) {
-    const robotOf = (robotId: string) => roster.find((r) => r.id === robotId);
-    let robotId = tuneLeads.byCycle.get(place.cycleStart);
-    if (robotId === undefined || !stillLeads(robotOf(robotId))) {
-      // The switch's other half: the robot at a place of the roster, counted from 1, put first in the order.
-      const leadPlace = getLeadOverride();
-      const first = leadPlace === null ? undefined : roster[leadPlace - 1]?.id;
-      const able = tuneOrder(worldKey, roster, place.carried, first).filter((id) => {
-        const robot = robotOf(id);
-        return robot !== undefined && canSing(robot, place.cycleStart);
-      });
-      // The first of the order that can sing, however slow (the switch's robot is first when it can sing).
-      robotId = able[0];
-      if (robotId === undefined) tuneLeads.byCycle.delete(place.cycleStart);
-      else keepNewest(tuneLeads.byCycle, place.cycleStart, robotId, TUNE_CYCLES_KEPT);
-    }
-    if (robotId !== undefined) lead = { robotId, bar: place.bar, clear: place.clear };
-  }
-  keepNewest(tuneLeads.byMeasure, measure, lead, TUNE_MEASURES_KEPT);
-  return lead;
+/** Is `robotId` slow in `worldKey` (spec B §1.5, B5): its journey floor, read at `bpmTop`, ties a note of the tune
+ *  away. A robot the roster does not hold is not slow (nothing to ask). */
+function isSlowSinger(roster: readonly Robot[], worldKey: string, bpmTop: number, robotId: string): boolean {
+  const robot = roster.find((r) => r.id === robotId);
+  return robot !== undefined && tiesAway(worldTune(worldKey), robotJourney(robot, worldKey, bpmTop).floor);
+}
+
+/** Is `robotId` too slow to give a span its first hearing in `worldKey` (Task 19, Gate B): its journey floor, read at
+ *  `bpmTop`, ties away more than TUNE_OPENER_TIED_AWAY_MAX of the tune's notes (tiedAwayShare). A robot the roster does
+ *  not hold is not. */
+function tooSlowToOpen(roster: readonly Robot[], worldKey: string, bpmTop: number, robotId: string): boolean {
+  const robot = roster.find((r) => r.id === robotId);
+  return robot !== undefined && tiedAwayShare(worldTune(worldKey), robotJourney(robot, worldKey, bpmTop).floor) > TUNE_OPENER_TIED_AWAY_MAX;
+}
+
+/** The quick-first order (spec B §1.5, B6; Task 19): tuneOrder split three ways, each keeping its place among its own:
+ *  the robots not slow in this world (isSlowSinger), then the slow ones within the cut, then those too slow to open a
+ *  span (tooSlowToOpen). It casts every first hearing: alternating's lead, duet's first part, wandering's bar 0, and
+ *  both of sparse's edges. The listening switch's `first` still leads the whole order, quick or slow (tuneOrder's own
+ *  rule), applied after the split so it is never moved by it. */
+function quickFirstOrder(
+  roster: readonly Robot[],
+  worldKey: string,
+  carried: number,
+  bpmTop: number,
+  first: string | undefined,
+): string[] {
+  const order = tuneOrder(worldKey, roster, carried);
+  const isSlow = (id: string) => isSlowSinger(roster, worldKey, bpmTop, id);
+  const isTooSlow = (id: string) => tooSlowToOpen(roster, worldKey, bpmTop, id);
+  const result = [
+    ...order.filter((id) => !isSlow(id)),
+    ...order.filter((id) => isSlow(id) && !isTooSlow(id)),
+    ...order.filter((id) => isSlow(id) && isTooSlow(id)),
+  ];
+  if (first === undefined || !result.includes(first)) return result;
+  return [first, ...result.filter((id) => id !== first)];
+}
+
+/** `robot`'s group (spec B §1.5, B7): its `companyId`, or an id of its own when it is a freelancer, so two
+ *  freelancers are always of different groups and a freelancer is always another group from a company robot. */
+function groupOf(robot: Robot): string {
+  return robot.companyId ?? `freelancer:${robot.id}`;
 }
 
 /**
- * The robot singing the world's tune in `measure`, or null (§1.12, §1.13): its id, the bar of the tune the measure
- * plays (null on the bars that are the lead's own) and whether this is a statement in the clear. There is none while
- * the dial is 0, and none where the measure has no place (tunePlaceAt: span 0, and a span without the tune).
+ * Alternating, wandering or sparse's one part on `place`'s measure (spec B §1.5): the first of the quick-first order
+ * that can sing from the part's cycle, kept for the cycle while it still leads (partRobot). Wandering and sparse are
+ * not yet built (plan, Architecture Decisions): `presentation` is read as alternating for both until their tasks.
+ */
+function castSingle(
+  memo: CastMemo,
+  roster: readonly Robot[],
+  worldKey: string,
+  place: TunePlace,
+  bpmTop: number,
+  first: string | undefined,
+): TunePart[] {
+  const parts = tunePartsAt(worldKey, place, 'alternating');
+  const robotOf = (robotId: string) => roster.find((r) => r.id === robotId);
+  const cast: TunePart[] = [];
+  if (parts.first) {
+    const { sings, cycleStart } = parts.first;
+    const firstAble = () =>
+      quickFirstOrder(roster, worldKey, place.carried, bpmTop, first).find((id) => {
+        const robot = robotOf(id);
+        return robot !== undefined && canSing(robot, cycleStart);
+      });
+    const robotId = partRobot(memo, `first@${cycleStart}`, robotOf, firstAble);
+    if (robotId !== undefined) cast.push({ robotId, sings });
+  }
+  return cast;
+}
+
+/**
+ * Duet's two parts on `place`'s measure (spec B §1.5, §1.4, B7, B8): the first part is the first of the quick-first
+ * order that can sing from the cycle (as castSingle's); the second is the first of the order as it is (tuneOrder)
+ * that can sing from the cycle and is of another group than the first (groupOf). Each is kept for the cycle while it
+ * still leads (partRobot), one that cannot replaced from that measure by the same rule. With no first part there is
+ * no second either (nothing to be another group from); with no second, the first sings alone.
+ */
+function castDuet(
+  memo: CastMemo,
+  roster: readonly Robot[],
+  worldKey: string,
+  place: TunePlace,
+  bpmTop: number,
+  first: string | undefined,
+): TunePart[] {
+  const parts = tunePartsAt(worldKey, place, 'duet');
+  const robotOf = (robotId: string) => roster.find((r) => r.id === robotId);
+  const cast: TunePart[] = [];
+  if (!parts.first) return cast;
+  const { sings: firstSings, cycleStart } = parts.first;
+  const firstAble = () =>
+    quickFirstOrder(roster, worldKey, place.carried, bpmTop, first).find((id) => {
+      const robot = robotOf(id);
+      return robot !== undefined && canSing(robot, cycleStart);
+    });
+  const firstId = partRobot(memo, `first@${cycleStart}`, robotOf, firstAble);
+  if (firstId === undefined) return cast;
+  cast.push({ robotId: firstId, sings: firstSings });
+  if (!parts.second) return cast;
+  const { sings: secondSings } = parts.second;
+  const firstGroup = groupOf(robotOf(firstId)!);
+  const secondAble = () =>
+    tuneOrder(worldKey, roster, place.carried, first).find((id) => {
+      if (id === firstId) return false;
+      const robot = robotOf(id);
+      return robot !== undefined && groupOf(robot) !== firstGroup && canSing(robot, cycleStart);
+    });
+  const secondId = partRobot(memo, `second@${cycleStart}`, robotOf, secondAble);
+  if (secondId !== undefined) cast.push({ robotId: secondId, sings: secondSings });
+  return cast;
+}
+
+/** The robots of `worldKey`'s order (as it is: tuneOrder) that can sing a one-bar part on `place`'s measure (spec B
+ *  §1.5, B9): wandering's rotation reads this set fresh every bar, and the fallback reads it once at the span's
+ *  first measure read. Nothing kept: a pure read of who is out now. */
+function wanderingAble(roster: readonly Robot[], worldKey: string, place: TunePlace, first: string | undefined): string[] {
+  const measure = place.span.start + place.barOfSpan;
+  return tuneOrder(worldKey, roster, place.carried, first).filter((id) => {
+    const robot = roster.find((r) => r.id === id);
+    return robot !== undefined && canSing(robot, measure, 1);
+  });
+}
+
+/**
+ * Wandering's one part on `place`'s measure (spec B §1.5, B9): a rotation, not a tally, so a jump to any bar rebuilds
+ * it from the robots out now. The bar's list is the robots that can sing a one-bar part (wanderingAble), with bar 0's
+ * singer (the first of the quick-first order that can sing there) moved to its front when it is among them; bar k is
+ * sung by that list's robot `k mod length`. Nothing kept: the same robots out give the same singer at the same bar,
+ * whichever is asked first.
+ */
+function castWandering(
+  roster: readonly Robot[],
+  worldKey: string,
+  place: TunePlace,
+  bpmTop: number,
+  first: string | undefined,
+): TunePart[] {
+  const parts = tunePartsAt(worldKey, place, 'wandering');
+  if (!parts.first) return [];
+  const able = wanderingAble(roster, worldKey, place, first);
+  if (able.length === 0) return [];
+  const bar0Singer = quickFirstOrder(roster, worldKey, place.carried, bpmTop, first).find((id) => {
+    const robot = roster.find((r) => r.id === id);
+    return robot !== undefined && canSing(robot, place.span.start, 1);
+  });
+  const list = bar0Singer !== undefined && able.includes(bar0Singer) ? [bar0Singer, ...able.filter((id) => id !== bar0Singer)] : able;
+  return [{ robotId: list[place.barOfSpan % list.length], sings: parts.first.sings }];
+}
+
+/**
+ * Sparse's edges on `place`'s measure (spec B §1.5, B10): the first bar's singer is the first of the quick-first
+ * order that can sing it, kept while it still leads (partRobot, as its own one-bar part); the last bar's is the
+ * first of the quick-first order that can sing it and is not the first bar's singer as kept — fetched here even when
+ * bar 0 was never itself read, so it is always "as the engine kept it" — else that singer again. The bars between
+ * have no part (tunePartsAt), so no dip (§1.7).
+ */
+function castSparse(
+  memo: CastMemo,
+  roster: readonly Robot[],
+  worldKey: string,
+  place: TunePlace,
+  bpmTop: number,
+  first: string | undefined,
+): TunePart[] {
+  const parts = tunePartsAt(worldKey, place, 'sparse');
+  if (!parts.first) return [];
+  const { sings, cycleStart } = parts.first;
+  const robotOf = (robotId: string) => roster.find((r) => r.id === robotId);
+  const able = (measure: number) =>
+    quickFirstOrder(roster, worldKey, place.carried, bpmTop, first).find((id) => {
+      const robot = robotOf(id);
+      return robot !== undefined && canSing(robot, measure, 1);
+    });
+  const firstBarMeasure = place.span.start;
+  const firstId = partRobot(memo, `first@${firstBarMeasure}`, robotOf, () => able(firstBarMeasure));
+  if (cycleStart === firstBarMeasure) return firstId === undefined ? [] : [{ robotId: firstId, sings }];
+  const robotId = partRobot(memo, `second@${cycleStart}`, robotOf, () => {
+    const other = quickFirstOrder(roster, worldKey, place.carried, bpmTop, first).find((id) => {
+      const robot = robotOf(id);
+      return id !== firstId && robot !== undefined && canSing(robot, cycleStart, 1);
+    });
+    if (other !== undefined) return other;
+    const kept = firstId !== undefined ? robotOf(firstId) : undefined;
+    return kept !== undefined && canSing(kept, cycleStart, 1) ? firstId : undefined;
+  });
+  return robotId === undefined ? [] : [{ robotId, sings }];
+}
+
+/** How many of the span's casts after the fallback are kept (presentationFor), as the measures and cycles are. */
+const TUNE_SPANS_KEPT = 3;
+
+/**
+ * Who could give `place`'s span its first hearing (Task 19, Gate B; Crawford 2026-11-30: a slow robot's first hearing
+ * is "too smeared"), among the robots that can sing the drawn presentation's opening part (one bar for wandering and
+ * sparse, a statement otherwise) at the span's first measure: 'open' when one of them is not too slow to open it
+ * (tooSlowToOpen) or is the listening switch's `first`; 'tooSlow' when every one is too slow; 'none' when nobody can.
+ */
+function spanOpener(roster: readonly Robot[], worldKey: string, place: TunePlace, bpmTop: number, first: string | undefined): 'open' | 'tooSlow' | 'none' {
+  const length = place.presentation === 'wandering' || place.presentation === 'sparse' ? 1 : TUNE_BARS;
+  const able = quickFirstOrder(roster, worldKey, place.carried, bpmTop, first).filter((id) => {
+    const robot = roster.find((r) => r.id === id);
+    return robot !== undefined && canSing(robot, place.span.start, length);
+  });
+  if (able.length === 0) return 'none';
+  return able.some((id) => id === first || !tooSlowToOpen(roster, worldKey, bpmTop, id)) ? 'open' : 'tooSlow';
+}
+
+/**
+ * The presentation `place`'s span is cast as, after the fallback (spec B §1.5, B4), decided once, at the first
+ * measure of the span this is asked for (a jump into the middle of a span decides it there), and kept per span. With
+ * nobody able to open it (spanOpener 'none'), nothing is decided: null for this measure, asked again at the next. With
+ * only robots too slow to open it able ('tooSlow'), null, no tune, for the whole span (Task 19, Gate B); else
+ *  - duet, when castDuet casts both its parts there;
+ *  - wandering, when two robots or more can sing a one-bar part there (wanderingAble);
+ *  - sparse, when one robot or more can sing a one-bar part at the span's first bar;
+ * else alternating for the whole span. Duet's own read of castDuet also fills its parts' first choices, so the cast
+ * built straight after reuses them.
+ */
+function presentationFor(
+  memo: CastMemo,
+  roster: readonly Robot[],
+  worldKey: string,
+  place: TunePlace,
+  bpmTop: number,
+  first: string | undefined,
+): TunePresentation | null {
+  const spanKey = place.span.start;
+  const kept = memo.bySpan.get(spanKey);
+  if (kept !== undefined) return kept;
+  const opener = spanOpener(roster, worldKey, place, bpmTop, first);
+  if (opener === 'none') return null;
+  let decided: TunePresentation | null;
+  if (opener === 'tooSlow') {
+    decided = null;
+  } else if (place.presentation === 'alternating') {
+    decided = 'alternating';
+  } else if (place.presentation === 'duet') {
+    decided = castDuet(memo, roster, worldKey, place, bpmTop, first).length === 2 ? 'duet' : 'alternating';
+  } else if (place.presentation === 'wandering') {
+    decided = wanderingAble(roster, worldKey, place, first).length >= 2 ? 'wandering' : 'alternating';
+  } else {
+    const ableAtFirstBar = quickFirstOrder(roster, worldKey, place.carried, bpmTop, first).some((id) => {
+      const robot = roster.find((r) => r.id === id);
+      return robot !== undefined && canSing(robot, place.span.start, 1);
+    });
+    decided = ableAtFirstBar ? 'sparse' : 'alternating';
+  }
+  keepNewest(memo.bySpan, spanKey, decided, TUNE_SPANS_KEPT);
+  return decided;
+}
+
+/**
+ * The cast of `place`'s measure (spec B §1.5), or null when no part has a robot. The presentation the span is cast as
+ * (presentationFor) says what each part sings and who may sing it (castSingle, castDuet, castWandering, castSparse).
+ * The cast is in the clear on the span's first TUNE_BARS bars where a part sings the tune, after a span without it
+ * (B11), which on alternating is feature A's statement in the clear.
+ */
+function castOn(memo: CastMemo, roster: readonly Robot[], worldKey: string, place: TunePlace): MeasureCast | null {
+  // The switch's other half: the robot at a place of the roster, counted from 1, put first in the order.
+  const leadPlace = getLeadOverride();
+  const first = leadPlace === null ? undefined : roster[leadPlace - 1]?.id;
+  const bpmTop = getBand('bpm').max;
+  const presentation = presentationFor(memo, roster, worldKey, place, bpmTop, first);
+  if (presentation === null) return null;
+  const cast =
+    presentation === 'duet'
+      ? castDuet(memo, roster, worldKey, place, bpmTop, first)
+      : presentation === 'wandering'
+        ? castWandering(roster, worldKey, place, bpmTop, first)
+        : presentation === 'sparse'
+          ? castSparse(memo, roster, worldKey, place, bpmTop, first)
+          : castSingle(memo, roster, worldKey, place, bpmTop, first);
+  if (cast.length === 0) return null;
+  const clear = place.afterSilence && place.barOfSpan < TUNE_BARS && cast.some(({ sings }) => sings === 0 || sings === 1);
+  return { presentation, parts: cast, clear };
+}
+
+/** tuneCastAt on a world the caller reads (`world`), so a step that has read the store hands its read on, and with the
+ *  dial off the store is not read at all. */
+function castIn(world: () => ActiveWorld, measure: number): MeasureCast | null {
+  // The listening switch (§1.16; spec B §1.8, B14), read on the dev server only: every span carries the tune,
+  // whatever the dial, and a named presentation (not just `always`) has every span draw it, span 0 included.
+  const always = isTuneAlways();
+  const named = getTunePresentationOverride();
+  // Off: no place is asked for, nothing is read and nothing is kept.
+  if (tuneAmount === TUNE_AMOUNT_MIN && !always) return null;
+  const { roster, worldKey } = world();
+  if (tuneCasts === null || tuneCasts.worldKey !== worldKey || tuneCasts.amount !== tuneAmount) {
+    tuneCasts = { worldKey, amount: tuneAmount, byMeasure: new Map(), byCycle: new Map(), bySpan: new Map() };
+  }
+  const kept = tuneCasts.byMeasure.get(measure);
+  if (kept !== undefined) return kept;
+  const place = tunePlaceAt(worldKey, tuneAmount, measure, named ?? always);
+  const cast = place ? castOn(tuneCasts, roster, worldKey, place) : null;
+  keepNewest(tuneCasts.byMeasure, measure, cast, TUNE_MEASURES_KEPT);
+  return cast;
+}
+
+/**
+ * The cast of the world's tune in `measure`, or null (spec B §1.5): the presentation the span is cast as, the robots
+ * with a part on this measure and what each sings, and whether the others sit at the clear level. There is none while
+ * the dial is 0, none where the measure has no place (tunePlaceAt: a span without the tune), and none where no part
+ * has a robot that can sing, so the next measure asks again.
  *
- * The lead is the first robot of the order (tuneOrder, the roster read now) that can sing (canSing), however slow its
- * attack: a slow lead ties away what its attack cannot reach (melodyRegistry's tuneOnStep; Crawford, 2026-11-29,
- * "Order, ties away", turning back the 2026-11-28 rule that the quickest attack led). It is chosen
- * when a cycle's first measure is first asked for, and kept for the cycle while it can still trigger (stillLeads), so
- * a robot earlier in the order that comes out mid-cycle waits for the next (A19). When it no longer can, the first
- * robot that can sing has the measure being asked for and keeps the cycle in turn. A measure with nobody has no lead,
- * and the next measure asks again.
+ * A part's robot is chosen when its cycle's first measure is first asked for, and kept for the cycle while it can
+ * still trigger (stillLeads), so a robot earlier in the order that comes out mid-cycle waits for the next (A19). When
+ * it no longer can, the first robot that can sing has the measure being asked for and keeps the cycle in turn.
  *
- * A measure's answer is kept once read, so the trigger, the early announcement and the dip agree whatever changes
+ * A measure's cast is kept once read, so the trigger, the early announcement and the dip agree whatever changes
  * between their reads. What is kept is for one world key at one dial value, a few measures deep; a new key or value
  * starts again, and killAll drops it.
  *
@@ -994,8 +1341,21 @@ function leadIn(world: () => ActiveWorld, measure: number): TuneLead | null {
  * span carries the tune, span 0 and a dial of 0 included, and under `?lead=<n>` the roster's n-th robot is first in
  * the order.
  */
+export function tuneCastAt(measure: number): MeasureCast | null {
+  return castIn(activeWorld, measure);
+}
+
+/**
+ * The robot singing the world's tune in `measure`, or null (§1.12, §1.13): the cast's first part (tuneCastAt) as
+ * feature A's lead, its id, the bar of the tune it sings (null where it sings its own melody) and whether this is a
+ * statement in the clear. On an alternating span that is feature A's lead, measure for measure. Kept as a view of the
+ * cast (plan, Architecture Decisions: its cases in AudioEngine.test.ts are the proof the cast changed nothing).
+ */
 export function tuneLeadAt(measure: number): TuneLead | null {
-  return leadIn(activeWorld, measure);
+  const cast = castIn(activeWorld, measure);
+  if (cast === null) return null;
+  const [{ robotId, sings }] = cast.parts;
+  return { robotId, bar: sings === 0 || sings === 1 ? sings : null, clear: cast.clear };
 }
 
 /**
@@ -1035,8 +1395,10 @@ export function stepNotes(at: MusicPosition, time: number, readWorld: () => Acti
   // this chord (world melody §1.13), or the notes' pitches below.
   let palette: string[] | undefined;
   const paletteOnce = () => (palette ??= paletteForMeasure(at.measure));
-  const lead = leadIn(() => world, at.measure);
-  const events = entriesForStep(robotOf, worldKey, bpmTop, at, lead && lead.bar !== null ? { lead, palette: paletteOnce() } : undefined);
+  const cast = castIn(() => world, at.measure);
+  // Only a part that sings the tune or rests changes what the registry hands back: own is what no part gets.
+  const playsTune = cast !== null && cast.parts.some(({ sings }) => sings !== 'own');
+  const events = entriesForStep(robotOf, worldKey, bpmTop, at, playsTune ? { parts: cast.parts, palette: paletteOnce() } : undefined);
   if (events.length === 0) return [];
   const notes = paletteOnce();
   const position = at.sixteenth;
@@ -2039,8 +2401,9 @@ export const AudioEngine = {
       initialized = false;
       stationFades.clear();
       // The world tune's kept leads and its dip go with the world (world melody §1.13, §1.14); the dial stays.
-      tuneLeads = null;
+      tuneCasts = null;
       tuneDip = null;
+      emitTuneSingers(new Set());
       // Reset beatClock so initBeatClock() re-registers its internal tick on next start.
       // transport.cancel() above cleared the old 16n tick; resetBeatClock() lets it be recreated.
       resetBeatClock();

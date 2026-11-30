@@ -1,6 +1,11 @@
 # Idea: The world melody — a tune each world keeps, sung by its robots
 
-**Status: idea**, 2026-11-27. Refined with Crawford in one `/idea-refine` session. Nothing is built. The first feature
+**Status: feature A built and merged** (2026-11-29, PR #662; its spec's §8, "As built"). **Feature B's first slice is
+built** (2026-11-30, on `feature/world-melody-b`, his PR; its spec's §8, "As built"): alternating, duet, wandering and
+sparse picked per span, quick robots first, and Gate B passed on desktop. Its [intent](../intent/world-melody-b.md),
+[spec](../specs/WORLD_MELODY_B.md) and [plan](../tasks/WORLD_MELODY_B.md) are the record for it. The
+rest of B, and C, are ideas ([What comes next](#what-comes-next-2026-11-29)). Refined with Crawford in
+one `/idea-refine` session, 2026-11-27. The first feature
 was interviewed, specced and planned the same day: its [intent](../intent/world-melody.md), its
 [spec](../specs/WORLD_MELODY.md) (approved 2026-11-27) and its [plan](../tasks/WORLD_MELODY.md) are the record for
 that feature, and where they differ from the leans and open questions below (who sings, how bar 2 is made, Pitch
@@ -292,6 +297,37 @@ The trip's side, depth and length weight the draw, with his front-weighted seede
 
 A robot's part is the tune two chord notes above or below the note the lead is sounding, seeded per robot and kept. It
 arrives with the chorus presentations, and a part never sounds without its lead.
+
+## What comes next (2026-11-29)
+
+Feature A is built as its spec's §8 records. Every lead now comes from the order, and a slow lead ties away what its
+attack cannot reach (Gate B, "Let slow robots lead too", "Order, ties away").
+
+**Crawford's next idea** (2026-11-29, his words): variations of the two-bars-on, two-bars-off cycle come next, and "at
+that point i think i'll silo out slow robots to play only during certain variations". Interviewed
+2026-11-29: four presentations (alternating, duet, wandering, sparse), picked per span, and a slow robot never gives a
+span its first hearing. The [intent](../intent/world-melody-b.md), the [spec](../specs/WORLD_MELODY_B.md) and the
+[plan](../tasks/WORLD_MELODY_B.md) are the record.
+
+**The order (Claude's recommendation, 2026-11-29; he asked for it to be recorded):**
+
+1. **Feature B, interviewed with the cycle variations as its first slice.** A variation of the cycle is a
+   presentation (B above), so the variations and where slow robots sit in them are B's opening question, not a
+   separate piece of work. The ten types in B's table are the rest of B, for the same interview or later slices.
+2. **Feature C, harmony parts,** after B: a chorus is a presentation, so C stands on B. It gets its own interview.
+
+**Loose ends from A, for B's listen:**
+
+- No phone listen is recorded for A's Gate B. A phone sounds four robots (the Light tier), so who can sing differs
+  there.
+- The bends on the Db and B chords and the statement in the clear were not noticed at Gate B ("Didn't notice").
+  Either they work unheard or they want more weight; a listen aimed at each would tell.
+- The dial's copy is stand-in: the label "Melody", its help line, its line in the Pacing and World intros (backlog
+  62's content pass).
+
+**A constraint for B's spec:** chords are to vary in length later (roadmap 90). A reads a chord boundary only through
+`nextChordStart` and counts its cycle in bars, so B's presentations should be written in cycles and bars too, never as
+"every other chord".
 
 ## Leans (Claude's, unconfirmed)
 
