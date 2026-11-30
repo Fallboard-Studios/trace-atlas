@@ -122,10 +122,10 @@ describe('tuneCastAt: alternating, as feature A heard it (roadmap 95 feature B T
     expect(tuneCastAt(2)).toEqual({ presentation: 'alternating', parts: [{ robotId: orderAt(0)[0], sings: 'own' }], clear: false });
   });
 
-  it('casts every drawn presentation as alternating for now', async () => {
+  it('casts wandering and sparse as alternating for now (duet is Task 12\'s own, below)', async () => {
     const { AudioEngine, tuneCastAt, presentation, firstMeasure, key } = await setUp();
     AudioEngine.setTuneAmount(100);
-    for (const drawn of ['duet', 'wandering', 'sparse'] as const) {
+    for (const drawn of ['wandering', 'sparse'] as const) {
       const start = firstMeasure((m) => {
         const place = presentation.tunePlaceAt(key, 100, m);
         return place !== null && place.span.start === m && place.presentation === drawn;
@@ -135,7 +135,7 @@ describe('tuneCastAt: alternating, as feature A heard it (roadmap 95 feature B T
     }
   });
 
-  it('equals feature A over 400 measures of eight worlds: the one part, the bar, clear, and the dip each measure', async () => {
+  it('equals feature A over 400 measures of eight worlds on every span but duet (Task 12 casts those for real): the one part, the bar, clear, and the dip each measure', async () => {
     const WORLDS = [{ x: 0, y: 80 }, { x: 21, y: -188 }, { x: 0, y: 0 }, { x: 3, y: 7 }, { x: -40, y: 12 }, { x: 100, y: 100 }, { x: 7, y: -3 }, { x: -12, y: -77 }];
     let tuneBars = 0;
     let clearBars = 0;
@@ -155,7 +155,10 @@ describe('tuneCastAt: alternating, as feature A heard it (roadmap 95 feature B T
           silent++;
           continue;
         }
-        // Every robot can sing, so feature A's lead is the order's first, for the whole span.
+        // A duet span is Task 12's own cast, not feature A's shape: its own describe covers it below.
+        if (place.presentation === 'duet') continue;
+        // Every robot can sing, so feature A's lead is the quick-first order's first (every robot quick here), for
+        // the whole span.
         const lead = presentation.tuneOrder(key, roster(), place.carried)[0];
         expect(tuneCastAt(m), label).toEqual({ presentation: 'alternating', parts: [{ robotId: lead, sings: place.bar ?? 'own' }], clear: place.clear });
         expect(tuneLeadAt(m), label).toEqual({ robotId: lead, bar: place.bar, clear: place.clear });
@@ -166,8 +169,8 @@ describe('tuneCastAt: alternating, as feature A heard it (roadmap 95 feature B T
       }
     }
     // Preconditions: tune bars, clear bars and spans without the tune are all read.
-    expect(tuneBars).toBeGreaterThan(500);
-    expect(clearBars).toBeGreaterThan(20);
+    expect(tuneBars).toBeGreaterThan(300);
+    expect(clearBars).toBeGreaterThan(10);
     expect(silent).toBeGreaterThan(300);
     // ~5 s alone and several times that in a full run: past the 5 s default, so the case names its own.
   }, 30_000);
@@ -216,6 +219,88 @@ describe('tuneDipOf: the dip exempts every robot with a part (roadmap 95 feature
     expect(builtAt(orderAt(0)[0])).toBe(robotBusGain(0.8));
     AudioEngine.killAll();
     expect(builtAt('late')).toBe(robotBusGain(0.8));
+  });
+});
+
+// ========================================
+// TASK 12: DUET, AND THE FALLBACK (spec B §1.4, §1.5, B4, B7, B8)
+// ========================================
+describe('tuneCastAt: duet, and the fallback (roadmap 95 feature B Task 12)', () => {
+  it('casts both robots of a duet, exempt from the dip throughout, each playing the tune and never both of one company', async () => {
+    const { AudioEngine, tuneCastAt, presentation, firstMeasure, key, firstStep, builtAt } = await setUp();
+    AudioEngine.setTuneAmount(100);
+    const start = firstMeasure((m) => {
+      const place = presentation.tunePlaceAt(key, 100, m);
+      return place !== null && place.span.start === m && place.presentation === 'duet' && place.span.end - m >= 10;
+    });
+    const cast0 = tuneCastAt(start)!;
+    expect(cast0.presentation).toBe('duet');
+    expect(cast0.parts).toHaveLength(2);
+    const [first, second] = cast0.parts;
+    expect(first.sings).toBe(0);
+    expect(second.sings).toBe('rest');
+    const firstRobot = roster().find((r) => r.id === first.robotId)!;
+    const secondRobot = roster().find((r) => r.id === second.robotId)!;
+    expect(firstRobot.companyId === undefined || secondRobot.companyId === undefined || firstRobot.companyId !== secondRobot.companyId).toBe(true);
+    firstStep(start);
+    expect(builtAt(first.robotId)).toBe(robotBusGain(0.8));
+    expect(builtAt(second.robotId)).toBe(robotBusGain(0.8));
+    // The cycle's second bar: the second part sings the secondary.
+    const cast1 = tuneCastAt(start + 1)!;
+    expect(cast1.parts.find((p) => p.robotId === second.robotId)?.sings).toBe(1);
+  });
+
+  it('is alternating for the whole span when only one group can sing at the first measure, even when a second comes out mid-span (the fallback is decided once, B4)', async () => {
+    const { AudioEngine, tuneCastAt, presentation, firstMeasure, key, put } = await setUp();
+    AudioEngine.setTuneAmount(100);
+    const start = firstMeasure((m) => {
+      const place = presentation.tunePlaceAt(key, 100, m);
+      return place !== null && place.span.start === m && place.presentation === 'duet' && place.span.end - m >= 6;
+    });
+    // Only the company's robots (one group) can sing at the first measure: no second of another group to duet with.
+    put({ audioMode: 'mute' }, 'f1', 'f2', 'f3');
+    expect(tuneCastAt(start)?.presentation).toBe('alternating');
+    // A freelancer (another group) comes out mid-span: the span stays alternating, decided already.
+    put({ audioMode: 'none' }, 'f1');
+    expect(tuneCastAt(start + 2)?.presentation).toBe('alternating');
+  });
+
+  it('replaces a duet second part that can no longer trigger, from that measure', async () => {
+    const { AudioEngine, tuneCastAt, presentation, firstMeasure, key, put } = await setUp();
+    AudioEngine.setTuneAmount(100);
+    const start = firstMeasure((m) => {
+      const place = presentation.tunePlaceAt(key, 100, m);
+      return place !== null && place.span.start === m && place.presentation === 'duet' && place.span.end - m >= 10;
+    });
+    const cast0 = tuneCastAt(start)!;
+    const [first, second] = cast0.parts;
+    const firstGroup = (roster().find((r) => r.id === first.robotId)!.companyId ?? first.robotId) as string;
+    const replacement = roster().find((r) => r.id !== first.robotId && r.id !== second.robotId && (r.companyId ?? r.id) !== firstGroup);
+    if (!replacement) throw new Error('no robot of another group left to replace the second part with');
+    put({ audioMode: 'mute' });
+    put({ audioMode: 'none' }, first.robotId, second.robotId, replacement.id);
+    put({ audioMode: 'mute' }, second.robotId);
+    const cast1 = tuneCastAt(start + 2)!;
+    expect(cast1.parts).toHaveLength(2);
+    expect(cast1.parts[0].robotId).toBe(first.robotId);
+    expect(cast1.parts[1].robotId).toBe(replacement.id);
+  });
+
+  it('sings the first part alone when nobody is left to replace the second', async () => {
+    const { AudioEngine, tuneCastAt, presentation, firstMeasure, key, put } = await setUp();
+    AudioEngine.setTuneAmount(100);
+    const start = firstMeasure((m) => {
+      const place = presentation.tunePlaceAt(key, 100, m);
+      return place !== null && place.span.start === m && place.presentation === 'duet' && place.span.end - m >= 10;
+    });
+    const cast0 = tuneCastAt(start)!;
+    const [first, second] = cast0.parts;
+    put({ audioMode: 'mute' });
+    put({ audioMode: 'none' }, first.robotId, second.robotId);
+    put({ audioMode: 'mute' }, second.robotId);
+    const cast1 = tuneCastAt(start + 2)!;
+    expect(cast1.parts).toHaveLength(1);
+    expect(cast1.parts[0].robotId).toBe(first.robotId);
   });
 });
 

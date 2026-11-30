@@ -9082,11 +9082,13 @@ async function setUpTuneWorld(robots: TuneRobot[] = tuneWorld.roster(), coordina
     throw new Error('no such measure within 3,000');
   };
   /** The first measure of the first later span that carries at `amount`, is `cycles` whole cycles long or more, and
-   *  (when asked) does or does not open in the clear. */
+   *  (when asked) does or does not open in the clear. Drawn alternating only (roadmap 95 feature B Task 12): these
+   *  cases pin feature A's shape, which only an alternating span still has; a drawn duet, wandering or sparse span is
+   *  the newer describes' own (AudioEngine.tune.test.ts), found by their own measure search. */
   const spanStart = (amount = 100, cycles = 2, clear?: boolean, from = 1) =>
     firstMeasure((m) => {
       const place = presentation.tunePlaceAt(tuneWorld.KEY, amount, m);
-      if (!place || place.span.start !== m || place.span.end - m < 4 * cycles) return false;
+      if (!place || place.span.start !== m || place.span.end - m < 4 * cycles || place.presentation !== 'alternating') return false;
       return clear === undefined || place.clear === clear;
     }, from);
   return { ...engine, presentation, put, moveTo, orderAt, firstMeasure, spanStart, store, DEFAULT_LOCALE_ID };

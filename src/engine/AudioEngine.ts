@@ -212,14 +212,16 @@ let humanizeMs = 0;
 // until something pushes a value. Survives killAll().
 let tuneAmount = 0;
 // The casts kept (§1.12, §1.13; docs/specs/WORLD_MELODY_B.md §1.5): each measure's cast for the last few measures read,
-// and each part's robot for its last few cycles, keyed `${part}@${cycleStart}`, for one world key at one dial value.
-// A read under another key or value starts again, and killAll drops it. Nothing here is a running count: a measure
-// read out of turn is answered from the measure, the roster and who can sing now.
+// each part's robot for its last few cycles, keyed `${part}@${cycleStart}`, and each span's presentation after the
+// fallback (B4), keyed by the span's first measure, for one world key at one dial value. A read under another key or
+// value starts again, and killAll drops it. Nothing here is a running count: a measure read out of turn is answered
+// from the measure, the roster and who can sing now.
 interface CastMemo {
   worldKey: string;
   amount: number;
   byMeasure: Map<number, MeasureCast | null>;
   byCycle: Map<string, string>;
+  bySpan: Map<number, TunePresentation>;
 }
 let tuneCasts: CastMemo | null = null;
 // The tune's dip as the melody tick last took it (§1.14; spec B §1.7): the measure it was taken for, the robots with a
@@ -976,15 +978,6 @@ function partRobot(memo: CastMemo, key: string, robotOf: (robotId: string) => Ro
   return robotId;
 }
 
-/** The presentation a span is cast as (spec B §1.5): every drawn presentation is cast as alternating until its own
- *  task builds it (plan, Architecture Decisions). */
-function castAs(drawn: TunePresentation): TunePresentation {
-  switch (drawn) {
-    default:
-      return 'alternating';
-  }
-}
-
 /** Is `robotId` slow in `worldKey` (spec B §1.5, B5): its journey floor, read at `bpmTop`, ties a note of the tune
  *  away. A robot the roster does not hold is not slow (nothing to ask). */
 function isSlowSinger(roster: readonly Robot[], worldKey: string, bpmTop: number, robotId: string): boolean {
@@ -1010,35 +1003,125 @@ function quickFirstOrder(
   return [first, ...result.filter((id) => id !== first)];
 }
 
+/** `robot`'s group (spec B §1.5, B7): its `companyId`, or an id of its own when it is a freelancer, so two
+ *  freelancers are always of different groups and a freelancer is always another group from a company robot. */
+function groupOf(robot: Robot): string {
+  return robot.companyId ?? `freelancer:${robot.id}`;
+}
+
 /**
- * The cast of `place`'s measure (spec B §1.5), or null when no part has a robot. The presentation the span is cast as
- * (castAs) says what each part sings (tunePartsAt), and each part's robot is chosen at its cycle's first read
- * (partRobot): alternating's lead is the first robot of the order (tuneOrder, the roster read now) that can sing
- * (canSing). The cast is in the clear on the span's first TUNE_BARS bars where a part sings the tune, after a span
- * without it (B11), which on alternating is feature A's statement in the clear.
+ * Alternating, wandering or sparse's one part on `place`'s measure (spec B §1.5): the first of the quick-first order
+ * that can sing from the part's cycle, kept for the cycle while it still leads (partRobot). Wandering and sparse are
+ * not yet built (plan, Architecture Decisions): `presentation` is read as alternating for both until their tasks.
  */
-function castOn(memo: CastMemo, roster: readonly Robot[], worldKey: string, place: TunePlace): MeasureCast | null {
-  const presentation = castAs(place.presentation);
-  const parts = tunePartsAt(worldKey, place, presentation);
+function castSingle(
+  memo: CastMemo,
+  roster: readonly Robot[],
+  worldKey: string,
+  place: TunePlace,
+  bpmTop: number,
+  first: string | undefined,
+): TunePart[] {
+  const parts = tunePartsAt(worldKey, place, 'alternating');
   const robotOf = (robotId: string) => roster.find((r) => r.id === robotId);
-  // The switch's other half: the robot at a place of the roster, counted from 1, put first in the order.
-  const leadPlace = getLeadOverride();
-  const first = leadPlace === null ? undefined : roster[leadPlace - 1]?.id;
-  const bpmTop = getBand('bpm').max;
-  /** The first of the quick-first order that can sing from `cycleStart` (spec B §1.5, B6): a span's first hearing,
-   *  so a slow robot takes it only when no quick robot can sing. The switch's robot is first when it can sing. */
-  const firstAble = (cycleStart: number) =>
+  const cast: TunePart[] = [];
+  if (parts.first) {
+    const { sings, cycleStart } = parts.first;
+    const firstAble = () =>
+      quickFirstOrder(roster, worldKey, place.carried, bpmTop, first).find((id) => {
+        const robot = robotOf(id);
+        return robot !== undefined && canSing(robot, cycleStart);
+      });
+    const robotId = partRobot(memo, `first@${cycleStart}`, robotOf, firstAble);
+    if (robotId !== undefined) cast.push({ robotId, sings });
+  }
+  return cast;
+}
+
+/**
+ * Duet's two parts on `place`'s measure (spec B §1.5, §1.4, B7, B8): the first part is the first of the quick-first
+ * order that can sing from the cycle (as castSingle's); the second is the first of the order as it is (tuneOrder)
+ * that can sing from the cycle and is of another group than the first (groupOf). Each is kept for the cycle while it
+ * still leads (partRobot), one that cannot replaced from that measure by the same rule. With no first part there is
+ * no second either (nothing to be another group from); with no second, the first sings alone.
+ */
+function castDuet(
+  memo: CastMemo,
+  roster: readonly Robot[],
+  worldKey: string,
+  place: TunePlace,
+  bpmTop: number,
+  first: string | undefined,
+): TunePart[] {
+  const parts = tunePartsAt(worldKey, place, 'duet');
+  const robotOf = (robotId: string) => roster.find((r) => r.id === robotId);
+  const cast: TunePart[] = [];
+  if (!parts.first) return cast;
+  const { sings: firstSings, cycleStart } = parts.first;
+  const firstAble = () =>
     quickFirstOrder(roster, worldKey, place.carried, bpmTop, first).find((id) => {
       const robot = robotOf(id);
       return robot !== undefined && canSing(robot, cycleStart);
     });
+  const firstId = partRobot(memo, `first@${cycleStart}`, robotOf, firstAble);
+  if (firstId === undefined) return cast;
+  cast.push({ robotId: firstId, sings: firstSings });
+  if (!parts.second) return cast;
+  const { sings: secondSings } = parts.second;
+  const firstGroup = groupOf(robotOf(firstId)!);
+  const secondAble = () =>
+    tuneOrder(worldKey, roster, place.carried, first).find((id) => {
+      if (id === firstId) return false;
+      const robot = robotOf(id);
+      return robot !== undefined && groupOf(robot) !== firstGroup && canSing(robot, cycleStart);
+    });
+  const secondId = partRobot(memo, `second@${cycleStart}`, robotOf, secondAble);
+  if (secondId !== undefined) cast.push({ robotId: secondId, sings: secondSings });
+  return cast;
+}
 
-  const cast: TunePart[] = [];
-  if (parts.first) {
-    const { sings, cycleStart } = parts.first;
-    const robotId = partRobot(memo, `first@${cycleStart}`, robotOf, () => firstAble(cycleStart));
-    if (robotId !== undefined) cast.push({ robotId, sings });
-  }
+/** How many of the span's casts after the fallback are kept (presentationFor), as the measures and cycles are. */
+const TUNE_SPANS_KEPT = 3;
+
+/**
+ * The presentation `place`'s span is cast as, after the fallback (spec B §1.5, B4): alternating for a drawn
+ * presentation not yet built (plan, Architecture Decisions: wandering and sparse, until Tasks 13 and 14). For duet,
+ * decided once, at the first measure of the span this is asked for (a jump into the middle of a span decides it
+ * there): duet when castDuet casts both its parts there, else alternating for the whole span. Kept per span (the
+ * memo's own read of castDuet also fills its parts' first choices, so the cast built straight after reuses them).
+ */
+function presentationFor(
+  memo: CastMemo,
+  roster: readonly Robot[],
+  worldKey: string,
+  place: TunePlace,
+  bpmTop: number,
+  first: string | undefined,
+): TunePresentation {
+  if (place.presentation !== 'duet') return 'alternating';
+  const spanKey = place.span.start;
+  const kept = memo.bySpan.get(spanKey);
+  if (kept !== undefined) return kept;
+  const cast = castDuet(memo, roster, worldKey, place, bpmTop, first);
+  const decided: TunePresentation = cast.length === 2 ? 'duet' : 'alternating';
+  keepNewest(memo.bySpan, spanKey, decided, TUNE_SPANS_KEPT);
+  return decided;
+}
+
+/**
+ * The cast of `place`'s measure (spec B §1.5), or null when no part has a robot. The presentation the span is cast as
+ * (presentationFor) says what each part sings and who may sing it (castSingle, castDuet). The cast is in the clear on
+ * the span's first TUNE_BARS bars where a part sings the tune, after a span without it (B11), which on alternating is
+ * feature A's statement in the clear.
+ */
+function castOn(memo: CastMemo, roster: readonly Robot[], worldKey: string, place: TunePlace): MeasureCast | null {
+  // The switch's other half: the robot at a place of the roster, counted from 1, put first in the order.
+  const leadPlace = getLeadOverride();
+  const first = leadPlace === null ? undefined : roster[leadPlace - 1]?.id;
+  const bpmTop = getBand('bpm').max;
+  const presentation = presentationFor(memo, roster, worldKey, place, bpmTop, first);
+  const cast =
+    presentation === 'duet' ? castDuet(memo, roster, worldKey, place, bpmTop, first) : castSingle(memo, roster, worldKey, place, bpmTop, first);
   if (cast.length === 0) return null;
   const clear = place.afterSilence && place.barOfSpan < TUNE_BARS && cast.some(({ sings }) => sings === 0 || sings === 1);
   return { presentation, parts: cast, clear };
@@ -1053,7 +1136,7 @@ function castIn(world: () => ActiveWorld, measure: number): MeasureCast | null {
   if (tuneAmount === TUNE_AMOUNT_MIN && !always) return null;
   const { roster, worldKey } = world();
   if (tuneCasts === null || tuneCasts.worldKey !== worldKey || tuneCasts.amount !== tuneAmount) {
-    tuneCasts = { worldKey, amount: tuneAmount, byMeasure: new Map(), byCycle: new Map() };
+    tuneCasts = { worldKey, amount: tuneAmount, byMeasure: new Map(), byCycle: new Map(), bySpan: new Map() };
   }
   const kept = tuneCasts.byMeasure.get(measure);
   if (kept !== undefined) return kept;
