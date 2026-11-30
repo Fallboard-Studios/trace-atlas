@@ -9620,14 +9620,18 @@ describe('the world tune: stepNotes plays it (roadmap 95 Task 21)', () => {
 
   it('a slow lead ties away the short notes its attack cannot reach (Crawford, 2026-11-29: "Order, ties away")', async () => {
     const slow = tuneWorld.roster().map((r) => ({ ...r, audioAttributes: { ...r.audioAttributes, adsr: { ...TEST_ADSR, attack: 1.2 } } }));
-    const { AudioEngine, spanStart, orderAt, played, robotOf } = await setUpPlaying(slow);
+    // Every robot slow, so the listening switch names the lead: a span only slow robots can open carries no tune
+    // otherwise (feature B Task 19, Gate B).
+    const debug = await import('../utils/debugParams');
+    vi.spyOn(debug, 'getLeadOverride').mockReturnValue(1);
+    const { AudioEngine, spanStart, played, robotOf } = await setUpPlaying(slow);
     const tune = await import('./worldTune');
     const harmonyReal = await vi.importActual<typeof import('./harmonySystem')>('./harmonySystem');
     const journey = await import('./melodyJourney');
     const { getBand } = await import('../data/bands/loadingContext');
     AudioEngine.setTuneAmount(100);
     const start = spanStart();
-    const lead = robotOf(orderAt(start)[0]);
+    const lead = robotOf(slow[0].id);
     const floor = journey.robotJourney(lead as never, tuneWorld.KEY, getBand('bpm').max).floor;
     expect(floor).toBeGreaterThan(1);
     const both = [...played(lead.id, start), ...played(lead.id, start + 1)];

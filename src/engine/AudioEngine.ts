@@ -14,14 +14,14 @@ import { GLOBAL_LFO_TARGET_IDS, type RobotLfoTargetId } from '../types/lfo';
 import { ROBOT_SENDS, isRoomSendKey, recordByEngineKey, robotSendLevels, type SendEngineKey } from '../data/robotSends';
 import { paletteForMeasure, stepInPalette } from './harmonySystem';
 import { resetBeatClock, initBeatClock, positionAt, getTickSeconds, type MusicPosition } from './beatClock';
-import { MIN_LEAD, MAX_POLYPHONY, FILTER_RAMP_SECONDS, PERFORMANCE_MIN, PERFORMANCE_MAX, HUMANIZE_MIN_MS, HUMANIZE_MAX_MS, MIN_SOUNDING_SECONDS, CUT_RELEASE_SECONDS, NOTE_LATENCY_MAX_SECONDS, STATION_FADE_RECOVER_SECONDS, DEFAULT_NOTE_OCTAVE, JOURNEY_BUSY_ACCENT_GAIN, JOURNEY_BUSY_LENGTH_CUT, JOURNEY_CALM_VELOCITY_CUT, TUNE_AMOUNT_MAX, TUNE_AMOUNT_MIN, TUNE_BARS } from '../constants';
+import { MIN_LEAD, MAX_POLYPHONY, FILTER_RAMP_SECONDS, PERFORMANCE_MIN, PERFORMANCE_MAX, HUMANIZE_MIN_MS, HUMANIZE_MAX_MS, MIN_SOUNDING_SECONDS, CUT_RELEASE_SECONDS, NOTE_LATENCY_MAX_SECONDS, STATION_FADE_RECOVER_SECONDS, DEFAULT_NOTE_OCTAVE, JOURNEY_BUSY_ACCENT_GAIN, JOURNEY_BUSY_LENGTH_CUT, JOURNEY_CALM_VELOCITY_CUT, TUNE_AMOUNT_MAX, TUNE_AMOUNT_MIN, TUNE_BARS, TUNE_OPENER_TIED_AWAY_MAX } from '../constants';
 import { emitRobotNote, getNotePreviewSeconds, hasRobotNoteListener } from './noteEvents';
 import { emitTuneSingers } from './tuneSingerEvents';
 import { readContextSeconds } from './nativeContext';
 import { DEFAULT_DYNAMICS } from './melodyGenerator';
 import { resolveArticulation } from './articulation';
 import { robotJourney, worldKeyOf } from './melodyJourney';
-import { singersTune, tiesAway, worldTune } from './worldTune';
+import { singersTune, tiedAwayShare, tiesAway, worldTune } from './worldTune';
 import { tuneLift } from './tuneLift';
 import { tuneOrder, tunePartsAt, tunePlaceAt, type TunePlace, type TunePresentation } from './tunePresentation';
 import {
@@ -223,7 +223,7 @@ interface CastMemo {
   amount: number;
   byMeasure: Map<number, MeasureCast | null>;
   byCycle: Map<string, string>;
-  bySpan: Map<number, TunePresentation>;
+  bySpan: Map<number, TunePresentation | null>;
 }
 let tuneCasts: CastMemo | null = null;
 // The tune's dip as the melody tick last took it (§1.14; spec B §1.7): the measure it was taken for, the robots with a
@@ -1029,10 +1029,19 @@ function isSlowSinger(roster: readonly Robot[], worldKey: string, bpmTop: number
   return robot !== undefined && tiesAway(worldTune(worldKey), robotJourney(robot, worldKey, bpmTop).floor);
 }
 
-/** The quick-first order (spec B §1.5, B6): tuneOrder with every robot slow in this world (isSlowSinger) moved after
- *  every one that is not, each keeping its place among its own. It casts every first hearing: alternating's lead,
- *  duet's first part, wandering's bar 0, and both of sparse's edges. The listening switch's `first` still leads the
- *  whole order, quick or slow (tuneOrder's own rule), applied after the split so it is never moved by it. */
+/** Is `robotId` too slow to give a span its first hearing in `worldKey` (Task 19, Gate B): its journey floor, read at
+ *  `bpmTop`, ties away more than TUNE_OPENER_TIED_AWAY_MAX of the tune's notes (tiedAwayShare). A robot the roster does
+ *  not hold is not. */
+function tooSlowToOpen(roster: readonly Robot[], worldKey: string, bpmTop: number, robotId: string): boolean {
+  const robot = roster.find((r) => r.id === robotId);
+  return robot !== undefined && tiedAwayShare(worldTune(worldKey), robotJourney(robot, worldKey, bpmTop).floor) > TUNE_OPENER_TIED_AWAY_MAX;
+}
+
+/** The quick-first order (spec B §1.5, B6; Task 19): tuneOrder split three ways, each keeping its place among its own:
+ *  the robots not slow in this world (isSlowSinger), then the slow ones within the cut, then those too slow to open a
+ *  span (tooSlowToOpen). It casts every first hearing: alternating's lead, duet's first part, wandering's bar 0, and
+ *  both of sparse's edges. The listening switch's `first` still leads the whole order, quick or slow (tuneOrder's own
+ *  rule), applied after the split so it is never moved by it. */
 function quickFirstOrder(
   roster: readonly Robot[],
   worldKey: string,
@@ -1042,7 +1051,12 @@ function quickFirstOrder(
 ): string[] {
   const order = tuneOrder(worldKey, roster, carried);
   const isSlow = (id: string) => isSlowSinger(roster, worldKey, bpmTop, id);
-  const result = [...order.filter((id) => !isSlow(id)), ...order.filter(isSlow)];
+  const isTooSlow = (id: string) => tooSlowToOpen(roster, worldKey, bpmTop, id);
+  const result = [
+    ...order.filter((id) => !isSlow(id)),
+    ...order.filter((id) => isSlow(id) && !isTooSlow(id)),
+    ...order.filter((id) => isSlow(id) && isTooSlow(id)),
+  ];
   if (first === undefined || !result.includes(first)) return result;
   return [first, ...result.filter((id) => id !== first)];
 }
@@ -1204,8 +1218,26 @@ function castSparse(
 const TUNE_SPANS_KEPT = 3;
 
 /**
+ * Who could give `place`'s span its first hearing (Task 19, Gate B; Crawford 2026-11-30: a slow robot's first hearing
+ * is "too smeared"), among the robots that can sing the drawn presentation's opening part (one bar for wandering and
+ * sparse, a statement otherwise) at the span's first measure: 'open' when one of them is not too slow to open it
+ * (tooSlowToOpen) or is the listening switch's `first`; 'tooSlow' when every one is too slow; 'none' when nobody can.
+ */
+function spanOpener(roster: readonly Robot[], worldKey: string, place: TunePlace, bpmTop: number, first: string | undefined): 'open' | 'tooSlow' | 'none' {
+  const length = place.presentation === 'wandering' || place.presentation === 'sparse' ? 1 : TUNE_BARS;
+  const able = quickFirstOrder(roster, worldKey, place.carried, bpmTop, first).filter((id) => {
+    const robot = roster.find((r) => r.id === id);
+    return robot !== undefined && canSing(robot, place.span.start, length);
+  });
+  if (able.length === 0) return 'none';
+  return able.some((id) => id === first || !tooSlowToOpen(roster, worldKey, bpmTop, id)) ? 'open' : 'tooSlow';
+}
+
+/**
  * The presentation `place`'s span is cast as, after the fallback (spec B §1.5, B4), decided once, at the first
- * measure of the span this is asked for (a jump into the middle of a span decides it there), and kept per span:
+ * measure of the span this is asked for (a jump into the middle of a span decides it there), and kept per span. With
+ * nobody able to open it (spanOpener 'none'), nothing is decided: null for this measure, asked again at the next. With
+ * only robots too slow to open it able ('tooSlow'), null, no tune, for the whole span (Task 19, Gate B); else
  *  - duet, when castDuet casts both its parts there;
  *  - wandering, when two robots or more can sing a one-bar part there (wanderingAble);
  *  - sparse, when one robot or more can sing a one-bar part at the span's first bar;
@@ -1219,13 +1251,18 @@ function presentationFor(
   place: TunePlace,
   bpmTop: number,
   first: string | undefined,
-): TunePresentation {
-  if (place.presentation === 'alternating') return 'alternating';
+): TunePresentation | null {
   const spanKey = place.span.start;
   const kept = memo.bySpan.get(spanKey);
   if (kept !== undefined) return kept;
-  let decided: TunePresentation;
-  if (place.presentation === 'duet') {
+  const opener = spanOpener(roster, worldKey, place, bpmTop, first);
+  if (opener === 'none') return null;
+  let decided: TunePresentation | null;
+  if (opener === 'tooSlow') {
+    decided = null;
+  } else if (place.presentation === 'alternating') {
+    decided = 'alternating';
+  } else if (place.presentation === 'duet') {
     decided = castDuet(memo, roster, worldKey, place, bpmTop, first).length === 2 ? 'duet' : 'alternating';
   } else if (place.presentation === 'wandering') {
     decided = wanderingAble(roster, worldKey, place, first).length >= 2 ? 'wandering' : 'alternating';
@@ -1252,6 +1289,7 @@ function castOn(memo: CastMemo, roster: readonly Robot[], worldKey: string, plac
   const first = leadPlace === null ? undefined : roster[leadPlace - 1]?.id;
   const bpmTop = getBand('bpm').max;
   const presentation = presentationFor(memo, roster, worldKey, place, bpmTop, first);
+  if (presentation === null) return null;
   const cast =
     presentation === 'duet'
       ? castDuet(memo, roster, worldKey, place, bpmTop, first)

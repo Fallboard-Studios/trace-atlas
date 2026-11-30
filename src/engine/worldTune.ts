@@ -552,6 +552,14 @@ export function tiesAway(tune: WorldTune, floor: number): boolean {
   return floor > Math.min(...tune.notes.map((note) => note.sixteenths));
 }
 
+/** The share of `tune`'s notes a singer whose attack climbs a note of `floor` sixteenths ties away (sungNotes): 0 when
+ *  it sings them all, at most all but the longest. 0 for a tune of no note. Pure. Gate B's cut for opening a span
+ *  (Task 19) reads it. */
+export function tiedAwayShare(tune: WorldTune, floor: number): number {
+  if (tune.notes.length === 0) return 0;
+  return (tune.notes.length - sungNotes(tune, floor).length) / tune.notes.length;
+}
+
 /**
  * The tune as `singer` plays it on `palette`, one list of ordinary MelodyEvents a bar (§1.7, §1.8). Each note the
  * singer's attack reaches (sungNotes) is an event in the bar it starts in: `startStep` 1 to 16; `sixteenths` the

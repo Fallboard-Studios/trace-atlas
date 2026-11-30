@@ -22,7 +22,7 @@ fine"). The plan is [docs/tasks/WORLD_MELODY_B.md](../tasks/WORLD_MELODY_B.md).
 this spec is measured yet: §5.3 lists the runs, and Gate A reads them.
 
 **Whose is what.** The intent is Crawford's. Where this spec fills a gap, the line carries an assumption number
-(**B1** to **B16**, §7.1), each Claude's until he rules on it. §7.2's questions are his to answer before the plan.
+(**B1** to **B16**, §7.1, and B17, his own at Gate B), each Claude's until he rules on it. §7.2's questions are his to answer before the plan.
 
 ---
 
@@ -126,10 +126,17 @@ floor-2 robot be quick.
 
 **Two rankings** (**B6**), both from `tuneOrder` (freelancers first, turned by `carried`, as today):
 
-- **The quick-first order:** the order with every slow robot moved after every quick one, each keeping its place
-  among its own. It casts every **first hearing**: alternating's lead, duet's first part, wandering's bar 0, and both
-  of sparse's edges. So a slow robot gives a first hearing only when no quick robot can sing (the intent's rule), and
-  then the first slow robot in the order does (Gate B's "Let slow robots lead too").
+- **The quick-first order:** the order split three ways, each keeping its place among its own: quick robots, then
+  slow robots within the cut, then robots **too slow to open a span**, whose floor ties away more than
+  `TUNE_OPENER_TIED_AWAY_MAX` (half) of the tune's notes (`tiedAwayShare`). It casts every **first hearing**:
+  alternating's lead, duet's first part, wandering's bar 0, and both of sparse's edges. So a slow robot gives a first
+  hearing only when no quick robot can sing (the intent's rule), the least smeared first.
+- **A span only too-slow robots can open carries no tune** (**B17**, Gate B, 2026-11-30): when every robot that can
+  sing the span's opening part at its first measure is too slow to open it, the span is decided as no tune, kept for
+  the whole span: no part, no dip. The listening switch's `?lead=` robot opens it however slow. With nobody able at
+  all, nothing is decided and the next measure asks again, as feature A does. This turns back Gate A's "Let slow
+  robots lead too" for the slowest robots only: Crawford heard a slow first hearing as "too smeared", and picked the
+  cut from the census in the plan's Results (about 8 % of spans silenced with every robot out, 15 % at Light).
 - **The order as it is:** duet's second part and wandering's bars after the first. A slow robot may take these,
   since the primary has been heard whole before them.
 
@@ -387,7 +394,9 @@ floor and register, on the same step; a part on `rest` gets nothing; a part on `
 today's entries; no cast, every robot today's. Mutant: `rest` read as `own`.
 
 **`AudioEngine.test.ts`** (or its own file, Q7) — the rankings: a quick robot later in the order leads alternating
-over a slow one earlier; with no quick robot the first slow one leads; duet's second part may be slow and is never of
+over a slow one earlier; with no quick robot the first slow one within the cut leads, ahead of too-slow robots earlier
+in the order; a span only too-slow robots can open has no cast on any measure, unless `?lead=` names one, and is not
+reopened by a quick robot that comes out mid-span (B17); duet's second part may be slow and is never of
 the first part's group, a freelancer counting as its own; wandering's bar 0 quick, later bars rotating so every robot
 sings once before any twice, the same singers on a second read of the same bars; sparse's two edges different quick
 robots, the same one when it is the only robot. The fallback: duet with one group out, and wandering with one robot
@@ -440,7 +449,8 @@ First cuts; Gate A may move any of them.
 - The same world at the same measure with the same robots out gives the same presentation, parts and singers (tests).
 - Span 0 is alternating; a later span's presentation is its draw unless it could not be cast at its first read, and
   then alternating for the whole span (tests).
-- A slow robot gives a span's first hearing only when no quick robot can sing (tests).
+- A slow robot gives a span's first hearing only when no quick robot can sing, and never one too slow to open it: a
+  span only such robots can open carries no tune (B17; tests).
 - Duet's two robots are of different groups, and neither plays its own melody in the span (tests).
 - Wandering: no robot sings twice before every robot that can sing has sung once, with the same robots out (a test).
 - Every robot with a part is exempt from the dip; sparse dips on its two bars only (tests).
@@ -499,6 +509,9 @@ First cuts; Gate A may move any of them.
 - **B15. Light is approximated** by the shift sim's robots put through `reconcileSounding` in arrival order. Feature A
   ran no Light sim (its A25); this stands in until Gate B's phone listen.
 - **B16. The order still turns by carrying spans,** so a different robot leads each carrying span as in feature A.
+- **B17. A span only too-slow robots can open carries no tune** (Gate B, Crawford, 2026-11-30; §1.5). His, not
+  Claude's: he heard a slow first hearing as "too smeared" and picked the cut, half the tune's notes tied away, from
+  the census (0 % silenced 39.3 % of spans with every robot out; 25 %, 24.8 %; 50 %, 7.9 %; 75 %, 2.3 %).
 
 ### 7.2 Open questions (answered by Crawford, 2026-11-29: "this all sounds fine", so every default stands)
 

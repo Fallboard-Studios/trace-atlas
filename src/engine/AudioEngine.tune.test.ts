@@ -11,6 +11,10 @@
 // tuneOrder's.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { HIGHLIGHT_DIP_GAIN, robotBusGain, TUNE_CLEAR_GAIN, TUNE_DIP_GAIN, TUNE_LIFT_REFERENCE } from './audioEngine/headroom';
+import { tiedAwayShare, worldTune } from './worldTune';
+import { developmentFloor } from './melodyDevelopment';
+import { getBand } from '../data/bands/loadingContext';
+import { TUNE_OPENER_TIED_AWAY_MAX } from '../constants';
 
 vi.mock('../utils/localeHelpers', () => ({ getActiveLocaleId: vi.fn(() => 'testLocale') }));
 
@@ -63,6 +67,16 @@ const roster = (): TuneRobot[] => [
 ];
 const COORDINATES = { x: 0, y: 80 };
 const keyOf = (c: { x: number; y: number }) => `${c.x}:${c.y}`;
+
+/** The first attack, in steps of 10 ms, whose floor at the top of the bpm band ties away a share of `key`'s tune that
+ *  `test` accepts (tiedAwayShare): how a case gets a robot slow by exactly as much as it needs. A miss throws. */
+function attackWithTiedAway(key: string, test: (share: number) => boolean): number {
+  const bpmTop = getBand('bpm').max;
+  for (let attack = 0.01; attack < 20; attack += 0.01) if (test(tiedAwayShare(worldTune(key), developmentFloor(attack, bpmTop)))) return attack;
+  throw new Error(`no attack ties away a share of ${key}'s tune that the case accepts`);
+}
+/** Too slow to open a span (Task 19, Gate B): its floor ties away more than the cut of the tune world's tune. */
+const TOO_SLOW_ATTACK = attackWithTiedAway(keyOf(COORDINATES), (share) => share > TUNE_OPENER_TIED_AWAY_MAX);
 
 /** The engine with `robots` in the active locale at `coordinates`, a voice reserved for each; not started, so nothing
  *  has pushed the dial (each case sets it). */
@@ -298,7 +312,11 @@ describe('the singer lift: a singer bus is raised by how far below the reference
     // slower live tempo a sung note falls short of the top only when the floor passes the tune's longest note (always
     // kept): an attack of 4 s does that.
     const ATTACK = 4;
-    const { AudioEngine, firstStep, builtAt, orderAt, key } = await setUp(voiced(TUNE_LIFT_REFERENCE, ATTACK));
+    // Every robot that slow, so the listening switch names the singer: a span no quick robot can open carries no tune
+    // otherwise (Task 19), and ?lead= is the one way a slow robot gives a first hearing.
+    const debug = await import('../utils/debugParams');
+    vi.spyOn(debug, 'getLeadOverride').mockReturnValue(1);
+    const { AudioEngine, firstStep, builtAt, key } = await setUp(voiced(TUNE_LIFT_REFERENCE, ATTACK));
     const Tone = await import('tone');
     const { worldTune, singersTune } = await import('./worldTune');
     const { robotJourney } = await import('./melodyJourney');
@@ -306,7 +324,7 @@ describe('the singer lift: a singer bus is raised by how far below the reference
     const { paletteForMeasure } = await import('./harmonySystem');
     const { tuneLift } = await import('./tuneLift');
     AudioEngine.setTuneAmount(100);
-    const leadId = orderAt(0)[0];
+    const leadId = 'f1';
     const lead = voiced(TUNE_LIFT_REFERENCE, ATTACK).find((r) => r.id === leadId)!;
     const { floor } = robotJourney(lead as never, key, getBand('bpm').max);
     const notes = singersTune(worldTune(key), paletteForMeasure(0), { floor, octaveRange: [3, 5] }).flat();
@@ -340,6 +358,67 @@ describe('the singer lift: a singer bus is raised by how far below the reference
     firstStep(0);
     AudioEngine.killAll();
     expect(builtAt(leadId)).toBe(robotBusGain(0.8));
+  });
+});
+
+// ========================================
+// TASK 19: WHAT GATE B MOVED — A SPAN NO QUICK ROBOT CAN OPEN CARRIES NO TUNE
+// ========================================
+describe('Gate B: a span only too-slow robots can open carries no tune (roadmap 95 feature B Task 19; Crawford, 2026-11-30: a slow first hearing is "too smeared")', () => {
+  const ALL = ['f1', 'f2', 'f3', 'c1', 'c2', 'c3'];
+  const TOO_SLOW = TOO_SLOW_ATTACK;
+  const SLOW_OK = attackWithTiedAway(keyOf(COORDINATES), (share) => share > 0 && share <= TUNE_OPENER_TIED_AWAY_MAX);
+  /** The roster with the robots named given `attack`. */
+  const withAttack = (attack: number, ids: readonly string[], base: TuneRobot[] = roster()) =>
+    base.map((r) => (ids.includes(r.id) ? { ...r, audioAttributes: { ...r.audioAttributes, adsr: { ...ADSR, attack } } } : r));
+  const slowed = (ids: readonly string[]) => withAttack(TOO_SLOW, ids);
+
+  it('casts nothing on any measure of a carrying span when every robot out is too slow: no part, no dip', async () => {
+    const { AudioEngine, tuneCastAt, presentation, firstStep, builtAt, key } = await setUp(slowed(ALL));
+    AudioEngine.setTuneAmount(100);
+    const { span } = presentation.tunePlaceAt(key, 100, 0)!;
+    for (let m = span.start; m < span.end; m++) {
+      firstStep(m);
+      expect(tuneCastAt(m), `m${m}`).toBeNull();
+      expect(builtAt('late'), `m${m}`).toBe(robotBusGain(0.8));
+    }
+  });
+
+  it('lets a slow robot within the cut open the span, ahead of too-slow robots earlier in the order', async () => {
+    const { tunePlaceAt, tuneOrder } = await import('./tunePresentation');
+    const key = keyOf(COORDINATES);
+    const order = tuneOrder(key, roster(), tunePlaceAt(key, 100, 0)!.carried);
+    const withinCut = order[order.length - 1];
+    const { AudioEngine, tuneCastAt } = await setUp(withAttack(SLOW_OK, [withinCut], slowed(ALL.filter((id) => id !== withinCut))));
+    AudioEngine.setTuneAmount(100);
+    expect(tuneCastAt(0)?.parts[0].robotId).toBe(withinCut);
+  });
+
+  it('lets a span with one quick robot out open as before, the quick robot first', async () => {
+    const { AudioEngine, tuneCastAt } = await setUp(slowed(ALL.filter((id) => id !== 'c2')));
+    AudioEngine.setTuneAmount(100);
+    expect(tuneCastAt(0)?.parts[0].robotId).toBe('c2');
+  });
+
+  it('decides once for the span: a quick robot that comes out mid-span waits for the next span', async () => {
+    const { AudioEngine, tuneCastAt, put, presentation, key, firstMeasure } = await setUp(slowed(ALL.filter((id) => id !== 'c2')));
+    AudioEngine.setTuneAmount(100);
+    put({ audioMode: 'mute' }, 'c2');
+    const { span } = presentation.tunePlaceAt(key, 100, 0)!;
+    expect(tuneCastAt(span.start)).toBeNull();
+    put({ audioMode: 'none' }, 'c2');
+    for (let m = span.start + 1; m < span.end; m++) expect(tuneCastAt(m), `m${m}`).toBeNull();
+    const next = firstMeasure((m) => presentation.tunePlaceAt(key, 100, m)?.span.start === m);
+    expect(next).toBeGreaterThanOrEqual(span.end);
+    expect(tuneCastAt(next)?.parts.some((part) => part.robotId === 'c2')).toBe(true);
+  });
+
+  it('under ?lead= a slow robot named by the switch still opens the span: the listening switch wins', async () => {
+    const debug = await import('../utils/debugParams');
+    vi.spyOn(debug, 'getLeadOverride').mockReturnValue(3);
+    const { AudioEngine, tuneCastAt } = await setUp(slowed(ALL));
+    AudioEngine.setTuneAmount(100);
+    expect(tuneCastAt(0)?.parts[0].robotId).toBe('f3');
   });
 });
 
@@ -595,11 +674,11 @@ describe('tuneCastAt: quick first, every first hearing (roadmap 95 feature B Tas
     for (const m of [0, 4, 8, 12]) expect(tuneCastAt(m)?.parts[0]?.robotId, `measure ${m}`).toBe('c2');
   });
 
-  it('with no quick robot able to sing, the first slow robot in the order leads (was: "turns the order between carrying spans whatever the attacks")', async () => {
-    const robots = roster().map((r) => slow(r.id, 'companyId' in r ? { companyId: r.companyId } : {}));
-    const { AudioEngine, tuneCastAt, orderAt } = await setUp(robots);
+  it('with only robots too slow to open it able to sing, the span carries no tune (Task 19, Gate B; was: "the first slow robot in the order leads")', async () => {
+    const robots = roster().map((r) => ({ ...r, audioAttributes: { ...r.audioAttributes, adsr: { ...ADSR, attack: TOO_SLOW_ATTACK } } }));
+    const { AudioEngine, tuneCastAt } = await setUp(robots);
     AudioEngine.setTuneAmount(100);
-    expect(tuneCastAt(0)?.parts[0]?.robotId).toBe(orderAt(0)[0]);
+    expect(tuneCastAt(0)).toBeNull();
   });
 
   it('passes over a quick robot that cannot sing for the next quick robot in the order, not a slow one ahead of both in tuneOrder (was: "passes over a slow robot … not for the quickest")', async () => {
@@ -652,18 +731,23 @@ describe('tuneCastAt: quick first, every first hearing (roadmap 95 feature B Tas
   });
 
   it('keeps the cycle\'s lead though a robot is made quick mid-cycle, and casts that robot from the next cycle (was: "… does not take the next cycle from the order", which the dynamic ranking turns back)', async () => {
-    const robots = [slow('f1'), slow('f2'), slow('f3'), slow('c1', { companyId: 'co-1' }), slow('c2', { companyId: 'co-1' }), slow('c3', { companyId: 'co-1' })];
-    const { AudioEngine, tuneCastAt, put, orderAt, firstMeasure, presentation, key } = await setUp(robots);
+    const { AudioEngine, tuneCastAt, put, orderAt, firstMeasure, presentation, key } = await setUp();
     AudioEngine.setTuneAmount(100);
     const start = firstMeasure((m) => {
       const place = presentation.tunePlaceAt(key, 100, m);
       return place !== null && place.span.start === m && place.span.end - m >= 8 && place.presentation === 'alternating';
     });
     const [first] = orderAt(start);
-    expect(tuneCastAt(start)?.parts[0]?.robotId).toBe(first);
-    // A later robot of the order made the only quick one, mid cycle.
     const later = orderAt(start).find((id) => id !== first)!;
-    put({ audioAttributes: { adsr: ADSR, waveform: 'sine', filterFreq: 100 } }, later);
+    const slowAudio = { adsr: { ...ADSR, attack: 1.2 }, waveform: 'sine', filterFreq: 100 };
+    const quickAudio = { adsr: ADSR, waveform: 'sine', filterFreq: 100 };
+    // The order's first robot is the only quick one, so a quick robot opens the span (Task 19: a span no quick robot
+    // can open carries no tune).
+    put({ audioAttributes: slowAudio }, ...roster().map((r) => r.id).filter((id) => id !== first));
+    expect(tuneCastAt(start)?.parts[0]?.robotId).toBe(first);
+    // Mid cycle, a later robot of the order made the only quick one, and the lead slow.
+    put({ audioAttributes: quickAudio }, later);
+    put({ audioAttributes: slowAudio }, first);
     for (const m of [start + 1, start + 2, start + 3]) expect(tuneCastAt(m)?.parts[0]?.robotId, `measure ${m}`).toBe(first);
     // The next cycle re-reads the quick-first order: the now-quick robot leads it.
     expect(tuneCastAt(start + 4)?.parts[0]?.robotId).toBe(later);

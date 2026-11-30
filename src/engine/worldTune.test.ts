@@ -3,7 +3,7 @@
 // ========================================
 import { beforeAll, describe, it, expect, vi } from 'vitest';
 import alea from 'alea';
-import { placeLongNotes, placeShortNotes, singersTune, tiesAway, tuneLine, tunePlaces, tuneShares, worldTune } from './worldTune';
+import { placeLongNotes, placeShortNotes, singersTune, tiedAwayShare, tiesAway, tuneLine, tunePlaces, tuneShares, worldTune } from './worldTune';
 import type { TuneLeader, TuneNote, TuneRhythmNote, TuneSinger, WorldTune } from './worldTune';
 import * as harmonySystem from './harmonySystem';
 import { commonLadder, commonNotes, paletteForMeasure } from './harmonySystem';
@@ -1724,5 +1724,31 @@ describe('tiesAway: a slow singer (roadmap 95 feature B, spec B §1.5, B5)', () 
     expect(tiesAway(even, 5)).toBe(true);
     // As singersTune hears it: one note at a floor of 5, three at 1.
     expect(singersTune(even, ['C', 'G', 'E', 'D', 'B', 'C', 'E', 'G'], { floor: 5, octaveRange: [3, 5] }).flat()).toHaveLength(1);
+  });
+
+  describe('tiedAwayShare: how much of the tune a floor ties away (Task 19, Gate B: the cut for opening a span)', () => {
+    const PALETTE = ['C', 'G', 'E', 'D', 'B', 'C', 'E', 'G'];
+
+    it('is 0 at a floor that reaches every note', () => {
+      expect(tiedAwayShare(SECONDARY_SHORTEST, 1)).toBe(0);
+      expect(tiedAwayShare(SECONDARY_SHORTEST, 2)).toBe(0);
+    });
+
+    it('is the notes tied away over the notes, as singersTune sings it', () => {
+      // Floor 4 ties away the 3 and the 2 of five notes.
+      expect(tiedAwayShare(SECONDARY_SHORTEST, 4)).toBeCloseTo(2 / 5, 12);
+      for (const floor of [1, 3, 4, 6, 9]) {
+        const sung = singersTune(SECONDARY_SHORTEST, PALETTE, { floor, octaveRange: [3, 5] }).flat().length;
+        expect(tiedAwayShare(SECONDARY_SHORTEST, floor), `floor ${floor}`).toBeCloseTo(1 - sung / SECONDARY_SHORTEST.notes.length, 12);
+      }
+    });
+
+    it('never ties away the longest note: at most all but one', () => {
+      expect(tiedAwayShare(SECONDARY_SHORTEST, 100)).toBeCloseTo(4 / 5, 12);
+    });
+
+    it('is 0 for a tune of no note', () => {
+      expect(tiedAwayShare(tuneOf(), 8)).toBe(0);
+    });
   });
 });

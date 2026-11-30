@@ -383,7 +383,8 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 
   **Acceptance criteria:**
   - [ ] A quick robot later in the order leads over a slow one earlier, on every cycle of the span.
-  - [ ] With no quick robot able to sing, the first slow robot in the order leads.
+  - [ ] With no quick robot able to sing, the first slow robot in the order leads. *(Turned back for the slowest by
+        Task 19, Gate B: the first slow robot within the cut leads; only too-slow robots able, no tune; spec B17.)*
   - [ ] A world whose tune has no sixteenths lets a floor-2 robot lead first.
   - [ ] The moved Task 34a cases in `AudioEngine.test.ts` are listed in the commit message, each with what it now pins.
   - [ ] Mutant: the quick-first order not applied.
@@ -561,7 +562,7 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 
   **Estimated scope:** S
 
-- [ ] **Task 18: The listening list = Gate B (stop)**
+- [x] **Task 18: The listening list = Gate B (stop)**
 
   **Description:** Spec §5.4's Gate B. Into Results: the links for the three feature-A worlds
   (`?seed=Kryndara&x=0&y=-40`, `?seed=Pelagos&x=0&y=80`, `?seed=Halcyon+Drift&x=0&y=0`), each with
@@ -574,8 +575,8 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 
   **Acceptance criteria:**
   - [x] The list and the questions are in Results.
-  - [ ] **Crawford listens, desktop and phone, and answers;** his answers are recorded in Results. *(Open: this is
-        his ear, not something built past.)*
+  - [x] **Crawford listens, desktop and phone, and answers;** his answers are recorded in Results. *(Desktop,
+        2026-11-30. The phone listen is deferred on his word: "i don't think i need a phone listen yet".)*
 
   **Verification:**
   - [x] Each link opened once headless or by hand and the presentation confirmed (the cast read at a span's first
@@ -587,7 +588,7 @@ for docs. Only a RED-test task lists a `*.test.ts`.
 
   **Estimated scope:** XS
 
-- [ ] **Task 19: What Gate B moved**
+- [x] **Task 19: What Gate B moved**
 
   **Description:** As Task 8, after the ear: each moved constant or rule changed with its test, in a task of its own
   where a rule moves. With nothing moved, a line in Results.
@@ -595,10 +596,11 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   **Proof:** RED test where a rule moves; otherwise Read.
 
   **Acceptance criteria:**
-  - [ ] Results, the spec and the code agree on every value he moved.
+  - [x] Results, the spec and the code agree on every value he moved. *(One rule moved: spec B17,
+        `TUNE_OPENER_TIED_AWAY_MAX`; see Results.)*
 
   **Verification:**
-  - [ ] Focused tests of the files moved pass; `npm run build:types`, `npm run lint` clean.
+  - [x] Focused tests of the files moved pass; `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Gate B.
 
@@ -607,8 +609,9 @@ for docs. Only a RED-test task lists a `*.test.ts`.
   **Estimated scope:** XS to S
 
 ### Checkpoint D: his ear
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] Gate B answered and recorded; what moved is built.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean. *(2026-11-30: 15,328 tests.)*
+- [x] Gate B answered and recorded; what moved is built. *(Desktop; the phone listen deferred on his word; Q6, the
+      mix, open for a longer listen.)*
 
 ---
 
@@ -998,7 +1001,7 @@ change to either task's logic, only to what `tunePlaceAt` is asked.
 Suites: Task 16, 371 files/15,289 tests; Task 17, 371 files/15,294 tests. `build:types`, `lint` (the 4 standing
 warnings) and `build` clean at both commits.
 
-### Task 18: the listening list = Gate B (2026-11-29) — **open: his ear has not been asked for yet**
+### Task 18: the listening list = Gate B (2026-11-29) — answered 2026-11-30 (see "Gate B" below)
 
 **The list is built and confirmed programmatically; Crawford has not listened.** This is the gate the plan itself
 calls a stop for his ear (spec §5.4), unlike Checkpoints A–C, which his "don't wait for me for checkpoints or gates"
@@ -1056,3 +1059,66 @@ none in the spec:
 After those changes: "with the new volume changes and red indicator circle i can now say i hear the melody and it
 sounds good." Device not stated. The fleet-wide loudness and the bass-register problem behind this went to backlog 96
 (`docs/backlog-96-fleet-loudness`). The six questions above, and the phone half, are still open.
+
+### Gate B (2026-11-30): answered on desktop
+
+Crawford answered the six questions on desktop, after the singer lift and the red ring. The phone listen is deferred
+on his word: "i don't think i need a phone listen yet, ftr."
+
+| # | Question | His answer | What it moves |
+|---|---|---|---|
+| 1 | Is the tune one he would know again, in each of the four? | Yes, in all four | Nothing |
+| 2 | Duet: the overlap, and the clash on the worst-chord worlds | Good as is | Nothing (B2's ringing note stays) |
+| 3 | Wandering: the hand-offs, and the new singer's ramp-in | Smooth, no dip heard | Nothing |
+| 4 | Sparse: its two edges, with the gap between | Works well | Nothing |
+| 5 | A slow robot giving a first hearing | Heard it, "too smeared" | One rule: Task 19 below |
+| 6 | The mix of the four without the switch | Not listened long enough | Nothing yet: the 4:3:2:1 weights stand, and the question stays open for a longer listen |
+
+### Task 19: what Gate B moved (2026-11-30)
+
+**One rule moved: a span only too-slow robots can open carries no tune** (spec §1.5, B17). Asked what should happen
+when a slow robot gives a span's first hearing, he chose "no tune that span". As first built, any slow robot counted,
+and the Gate A census (Task 7) showed that would silence 39.3 % of spans with every robot out (53.4 % at Light), against
+his Gate A call that fewer tune spans was "way too sparse". Claude stopped before committing it and ran the census
+again for a cut on how much of the tune the opener ties away. The script is throwaway (`task19-cut.ts`, scratchpad),
+the same sim as Task 7's (shift-sim roster, 60 BPM, 2,000 measures, dial 100, 121 worlds). It reproduces Task 7's
+5,901 of 15,026 at the 0 % row. Its Light rows count against every span start, including the 497 where nobody can
+sing, so its 0 % row reads 51.6 % where Task 7 gave 53.4 %.
+
+Spans silenced when even the least-slow robot able to open the span ties away more than the cut:
+
+| Cut (share of the tune's notes tied away) | Full | Light |
+|---|---|---|
+| 0 % (any) | 5901 (39.3 %) | 7754 (51.6 %) |
+| 25 % | 3732 (24.8 %) | 5725 (38.1 %) |
+| **50 % (his pick)** | **1192 (7.9 %)** | **2286 (15.2 %)** |
+| 75 % | 349 (2.3 %) | 784 (5.2 %) |
+
+**As built:**
+
+- `tiedAwayShare(tune, floor)` (`worldTune.ts`): the share of the tune's notes a floor ties away.
+- `TUNE_OPENER_TIED_AWAY_MAX = 0.5` (`src/constants/index.ts`).
+- `tooSlowToOpen` and a three-way `quickFirstOrder` (quick, then slow within the cut, then too slow) in
+  `AudioEngine.ts`, so a slow opener is the least smeared one.
+- `spanOpener` decides at the span's first read whether the span can be opened: 'open', 'tooSlow' or 'none'.
+  - 'tooSlow' is kept as no tune for the whole span. A quick robot that comes out mid-span waits for the next span.
+  - 'none' (nobody able at all) decides nothing, and the next measure asks again, as feature A does.
+  - The `?lead=` robot opens a span however slow.
+
+**Tests:**
+
+- RED: `AudioEngine.tune.test.ts`'s Gate B describe (every robot too slow: no cast and no dip on any measure; a slow
+  robot within the cut opens ahead of too-slow robots earlier in the order; decided once per span; `?lead=` wins) and
+  `worldTune.test.ts`'s `tiedAwayShare` cases.
+- Re-pinned to the rule:
+  - Task 11's "with no quick robot able to sing, the first slow robot in the order leads" is now "with only robots too
+    slow to open it able to sing, the span carries no tune".
+  - Task 11's "keeps the cycle's lead though a robot is made quick mid-cycle" now opens with a quick lead, then swaps
+    the speeds mid-cycle.
+  - The singer-lift slow-attack case and feature A's "a slow lead ties away the short notes" (`AudioEngine.test.ts`)
+    name their slow lead with `?lead=`.
+- Everything else is unchanged.
+
+Before the rule, Claude also built three changes outside the plan, on Crawford's asks after his first listen (above):
+the red singer ring, the singer bus lift, and the reverted velocity lift. The ring is "for now"; the lift's
+`TUNE_LIFT_REFERENCE` (1.8) and +12 dB cap are first cuts, untuned by ear.
