@@ -9948,7 +9948,14 @@ describe('the world tune: the ramp on a change, and killAll (roadmap 95 Task 23)
     ctx.AudioEngine.setTuneAmount(50);
     const start = ctx.firstMeasure((m) => {
       const place = ctx.presentation.tunePlaceAt(tuneWorld.KEY, 50, m);
-      return place !== null && place.span.start === m && place.clear && place.span.end - m >= 8 && ctx.presentation.tunePlaceAt(tuneWorld.KEY, 50, place.span.end) === null;
+      return (
+        place !== null &&
+        place.span.start === m &&
+        place.presentation === 'alternating' &&
+        place.clear &&
+        place.span.end - m >= 8 &&
+        ctx.presentation.tunePlaceAt(tuneWorld.KEY, 50, place.span.end) === null
+      );
     });
     const { span } = ctx.presentation.tunePlaceAt(tuneWorld.KEY, 50, start)!;
     const order = ctx.orderAt(start, 50);
@@ -10135,8 +10142,16 @@ describe('the world tune: the listening switch in the engine (roadmap 95 Task 33
     expect(tuneLeadAt(0)).toEqual({ robotId: first, bar: 0, clear: false });
     expect(tuneLeadAt(1)).toEqual({ robotId: first, bar: 1, clear: false });
     expect(tuneLeadAt(2)).toEqual({ robotId: first, bar: null, clear: false });
-    // Every measure of the first hundred has a lead, at 0.
-    for (let m = 0; m < 100; m++) expect(tuneLeadAt(m), `measure ${m}`).not.toBeNull();
+    // Every measure of the first hundred has a lead, at 0, but for a sparse span's middle bars (roadmap 95 feature B
+    // Task 14, spec B §1.4): those have no part at all, drawn presentation or not.
+    for (let m = 0; m < 100; m++) {
+      const place = presentation.tunePlaceAt(tuneWorld.KEY, 0, m, true)!;
+      if (place.presentation === 'sparse' && place.barOfSpan !== 0 && m !== place.span.end - 1) {
+        expect(tuneLeadAt(m), `measure ${m}`).toBeNull();
+      } else {
+        expect(tuneLeadAt(m), `measure ${m}`).not.toBeNull();
+      }
+    }
   });
 
   it('under ?tune=always the world first statement, in the clear without the switch, is not', async () => {

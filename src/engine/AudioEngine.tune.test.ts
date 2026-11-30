@@ -122,18 +122,7 @@ describe('tuneCastAt: alternating, as feature A heard it (roadmap 95 feature B T
     expect(tuneCastAt(2)).toEqual({ presentation: 'alternating', parts: [{ robotId: orderAt(0)[0], sings: 'own' }], clear: false });
   });
 
-  it('casts sparse as alternating for now (duet and wandering are Tasks 12 and 13\'s own, below)', async () => {
-    const { AudioEngine, tuneCastAt, presentation, firstMeasure, key } = await setUp();
-    AudioEngine.setTuneAmount(100);
-    const start = firstMeasure((m) => {
-      const place = presentation.tunePlaceAt(key, 100, m);
-      return place !== null && place.span.start === m && place.presentation === 'sparse';
-    });
-    expect(tuneCastAt(start)?.presentation).toBe('alternating');
-    expect(tuneCastAt(start)?.parts).toHaveLength(1);
-  });
-
-  it('equals feature A over 400 measures of eight worlds on every span but duet and wandering (Tasks 12 and 13 cast those for real): the one part, the bar, clear, and the dip each measure', async () => {
+  it('equals feature A over 400 measures of eight worlds on every span but duet, wandering and sparse (Tasks 12, 13 and 14 cast those for real): the one part, the bar, clear, and the dip each measure', async () => {
     const WORLDS = [{ x: 0, y: 80 }, { x: 21, y: -188 }, { x: 0, y: 0 }, { x: 3, y: 7 }, { x: -40, y: 12 }, { x: 100, y: 100 }, { x: 7, y: -3 }, { x: -12, y: -77 }];
     let tuneBars = 0;
     let clearBars = 0;
@@ -153,9 +142,9 @@ describe('tuneCastAt: alternating, as feature A heard it (roadmap 95 feature B T
           silent++;
           continue;
         }
-        // A duet or wandering span is Tasks 12 and 13's own cast, not feature A's shape: their own describes cover
-        // them below.
-        if (place.presentation === 'duet' || place.presentation === 'wandering') continue;
+        // A duet, wandering or sparse span is Tasks 12, 13 and 14's own cast, not feature A's shape: their own
+        // describes cover them below.
+        if (place.presentation !== 'alternating') continue;
         // Every robot can sing, so feature A's lead is the quick-first order's first (every robot quick here), for
         // the whole span.
         const lead = presentation.tuneOrder(key, roster(), place.carried)[0];
@@ -380,6 +369,80 @@ describe('tuneCastAt: wandering, a rotation (roadmap 95 feature B Task 13)', () 
 });
 
 // ========================================
+// TASK 14: SPARSE (spec B §1.4, §1.5, §1.7, B10, B11)
+// ========================================
+describe('tuneCastAt: sparse (roadmap 95 feature B Task 14)', () => {
+  /** The first measure of a sparse span at least `bars` bars long. */
+  const sparseStart = (
+    ctx: { presentation: Awaited<ReturnType<typeof setUp>>['presentation']; firstMeasure: Awaited<ReturnType<typeof setUp>>['firstMeasure']; key: string },
+    bars = 6,
+  ) =>
+    ctx.firstMeasure((m) => {
+      const place = ctx.presentation.tunePlaceAt(ctx.key, 100, m);
+      return place !== null && place.span.start === m && place.presentation === 'sparse' && place.span.end - m >= bars;
+    });
+
+  it('sings its two edges with two different robots when two can; the same robot again when it is the only one able', async () => {
+    const ctx = await setUp();
+    const { AudioEngine, tuneCastAt, presentation, key } = ctx;
+    AudioEngine.setTuneAmount(100);
+    const start = sparseStart(ctx);
+    const { span } = presentation.tunePlaceAt(key, 100, start)!;
+    const first = tuneCastAt(start)!.parts[0].robotId;
+    const last = tuneCastAt(span.end - 1)!.parts[0].robotId;
+    expect(last).not.toBe(first);
+
+    vi.resetModules();
+    const solo = await setUp();
+    solo.AudioEngine.setTuneAmount(100);
+    const soloStart = sparseStart(solo);
+    const { span: soloSpan } = solo.presentation.tunePlaceAt(solo.key, 100, soloStart)!;
+    const alone = roster()[0].id;
+    solo.put({ audioMode: 'mute' }, ...roster().slice(1).map((r) => r.id));
+    expect(solo.tuneCastAt(soloStart)?.parts[0]?.robotId).toBe(alone);
+    expect(solo.tuneCastAt(soloSpan.end - 1)?.parts[0]?.robotId).toBe(alone);
+  });
+
+  it('sits the middle bars at everyone\'s own level and melody, with no part and no dip; the edges exempt their own singer', async () => {
+    const ctx = await setUp();
+    const { AudioEngine, tuneCastAt, presentation, key, firstStep, builtAt } = ctx;
+    AudioEngine.setTuneAmount(100);
+    const start = sparseStart(ctx);
+    const { span } = presentation.tunePlaceAt(key, 100, start)!;
+    firstStep(start);
+    expect(tuneCastAt(start)).not.toBeNull();
+    const first = tuneCastAt(start)!.parts[0].robotId;
+    expect(builtAt(first)).toBe(robotBusGain(0.8));
+    expect(builtAt('late')).toBeLessThan(robotBusGain(0.8));
+
+    const middle = start + 1;
+    expect(middle).toBeLessThan(span.end - 1);
+    firstStep(middle);
+    expect(tuneCastAt(middle)).toBeNull();
+    for (const r of roster()) expect(builtAt(r.id), r.id).toBe(robotBusGain(0.8));
+
+    firstStep(span.end - 1);
+    expect(tuneCastAt(span.end - 1)).not.toBeNull();
+    const last = tuneCastAt(span.end - 1)!.parts[0].robotId;
+    expect(builtAt(last)).toBe(robotBusGain(0.8));
+    expect(builtAt('late')).toBeLessThan(robotBusGain(0.8));
+  });
+
+  it('is in the clear on its first bar alone, after a span without the tune (a longer sparse span kills the mutant: clear on its first two)', async () => {
+    const ctx = await setUp();
+    const { AudioEngine, tuneCastAt, presentation, key } = ctx;
+    AudioEngine.setTuneAmount(50);
+    const start = ctx.firstMeasure((m) => {
+      const place = presentation.tunePlaceAt(key, 50, m);
+      return place !== null && place.span.start === m && place.presentation === 'sparse' && place.clear && place.span.end - m >= 6;
+    });
+    const { span } = presentation.tunePlaceAt(key, 50, start)!;
+    expect(tuneCastAt(start)?.clear).toBe(true);
+    expect(tuneCastAt(span.end - 1)?.clear).toBe(false);
+  });
+});
+
+// ========================================
 // TASK 11: QUICK FIRST (spec B §1.5, B6)
 // ========================================
 // Moved here from AudioEngine.test.ts's "the order picks the lead, however slow" (Crawford, 2026-11-29, "Order,
@@ -461,7 +524,7 @@ describe('tuneCastAt: quick first, every first hearing (roadmap 95 feature B Tas
     AudioEngine.setTuneAmount(100);
     const start = firstMeasure((m) => {
       const place = presentation.tunePlaceAt(key, 100, m);
-      return place !== null && place.span.start === m && place.span.end - m >= 8;
+      return place !== null && place.span.start === m && place.span.end - m >= 8 && place.presentation === 'alternating';
     });
     const [first] = orderAt(start);
     expect(tuneCastAt(start)?.parts[0]?.robotId).toBe(first);

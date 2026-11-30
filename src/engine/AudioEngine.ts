@@ -1118,16 +1118,56 @@ function castWandering(
   return [{ robotId: list[place.barOfSpan % list.length], sings: parts.first.sings }];
 }
 
+/**
+ * Sparse's edges on `place`'s measure (spec B §1.5, B10): the first bar's singer is the first of the quick-first
+ * order that can sing it, kept while it still leads (partRobot, as its own one-bar part); the last bar's is the
+ * first of the quick-first order that can sing it and is not the first bar's singer as kept — fetched here even when
+ * bar 0 was never itself read, so it is always "as the engine kept it" — else that singer again. The bars between
+ * have no part (tunePartsAt), so no dip (§1.7).
+ */
+function castSparse(
+  memo: CastMemo,
+  roster: readonly Robot[],
+  worldKey: string,
+  place: TunePlace,
+  bpmTop: number,
+  first: string | undefined,
+): TunePart[] {
+  const parts = tunePartsAt(worldKey, place, 'sparse');
+  if (!parts.first) return [];
+  const { sings, cycleStart } = parts.first;
+  const robotOf = (robotId: string) => roster.find((r) => r.id === robotId);
+  const able = (measure: number) =>
+    quickFirstOrder(roster, worldKey, place.carried, bpmTop, first).find((id) => {
+      const robot = robotOf(id);
+      return robot !== undefined && canSing(robot, measure, 1);
+    });
+  const firstBarMeasure = place.span.start;
+  const firstId = partRobot(memo, `first@${firstBarMeasure}`, robotOf, () => able(firstBarMeasure));
+  if (cycleStart === firstBarMeasure) return firstId === undefined ? [] : [{ robotId: firstId, sings }];
+  const robotId = partRobot(memo, `second@${cycleStart}`, robotOf, () => {
+    const other = quickFirstOrder(roster, worldKey, place.carried, bpmTop, first).find((id) => {
+      const robot = robotOf(id);
+      return id !== firstId && robot !== undefined && canSing(robot, cycleStart, 1);
+    });
+    if (other !== undefined) return other;
+    const kept = firstId !== undefined ? robotOf(firstId) : undefined;
+    return kept !== undefined && canSing(kept, cycleStart, 1) ? firstId : undefined;
+  });
+  return robotId === undefined ? [] : [{ robotId, sings }];
+}
+
 /** How many of the span's casts after the fallback are kept (presentationFor), as the measures and cycles are. */
 const TUNE_SPANS_KEPT = 3;
 
 /**
- * The presentation `place`'s span is cast as, after the fallback (spec B §1.5, B4): alternating for a drawn
- * presentation not yet built (plan, Architecture Decisions: sparse, until Task 14). For duet and wandering, decided
- * once, at the first measure of the span this is asked for (a jump into the middle of a span decides it there): duet
- * when castDuet casts both its parts there, wandering when two robots or more can sing a one-bar part there
- * (wanderingAble), else alternating for the whole span. Kept per span (duet's own read of castDuet also fills its
- * parts' first choices, so the cast built straight after reuses them).
+ * The presentation `place`'s span is cast as, after the fallback (spec B §1.5, B4), decided once, at the first
+ * measure of the span this is asked for (a jump into the middle of a span decides it there), and kept per span:
+ *  - duet, when castDuet casts both its parts there;
+ *  - wandering, when two robots or more can sing a one-bar part there (wanderingAble);
+ *  - sparse, when one robot or more can sing a one-bar part at the span's first bar;
+ * else alternating for the whole span. Duet's own read of castDuet also fills its parts' first choices, so the cast
+ * built straight after reuses them.
  */
 function presentationFor(
   memo: CastMemo,
@@ -1137,27 +1177,31 @@ function presentationFor(
   bpmTop: number,
   first: string | undefined,
 ): TunePresentation {
-  if (place.presentation !== 'duet' && place.presentation !== 'wandering') return 'alternating';
+  if (place.presentation === 'alternating') return 'alternating';
   const spanKey = place.span.start;
   const kept = memo.bySpan.get(spanKey);
   if (kept !== undefined) return kept;
-  const decided: TunePresentation =
-    place.presentation === 'duet'
-      ? castDuet(memo, roster, worldKey, place, bpmTop, first).length === 2
-        ? 'duet'
-        : 'alternating'
-      : wanderingAble(roster, worldKey, place, first).length >= 2
-        ? 'wandering'
-        : 'alternating';
+  let decided: TunePresentation;
+  if (place.presentation === 'duet') {
+    decided = castDuet(memo, roster, worldKey, place, bpmTop, first).length === 2 ? 'duet' : 'alternating';
+  } else if (place.presentation === 'wandering') {
+    decided = wanderingAble(roster, worldKey, place, first).length >= 2 ? 'wandering' : 'alternating';
+  } else {
+    const ableAtFirstBar = quickFirstOrder(roster, worldKey, place.carried, bpmTop, first).some((id) => {
+      const robot = roster.find((r) => r.id === id);
+      return robot !== undefined && canSing(robot, place.span.start, 1);
+    });
+    decided = ableAtFirstBar ? 'sparse' : 'alternating';
+  }
   keepNewest(memo.bySpan, spanKey, decided, TUNE_SPANS_KEPT);
   return decided;
 }
 
 /**
  * The cast of `place`'s measure (spec B §1.5), or null when no part has a robot. The presentation the span is cast as
- * (presentationFor) says what each part sings and who may sing it (castSingle, castDuet, castWandering). The cast is
- * in the clear on the span's first TUNE_BARS bars where a part sings the tune, after a span without it (B11), which
- * on alternating is feature A's statement in the clear.
+ * (presentationFor) says what each part sings and who may sing it (castSingle, castDuet, castWandering, castSparse).
+ * The cast is in the clear on the span's first TUNE_BARS bars where a part sings the tune, after a span without it
+ * (B11), which on alternating is feature A's statement in the clear.
  */
 function castOn(memo: CastMemo, roster: readonly Robot[], worldKey: string, place: TunePlace): MeasureCast | null {
   // The switch's other half: the robot at a place of the roster, counted from 1, put first in the order.
@@ -1170,7 +1214,9 @@ function castOn(memo: CastMemo, roster: readonly Robot[], worldKey: string, plac
       ? castDuet(memo, roster, worldKey, place, bpmTop, first)
       : presentation === 'wandering'
         ? castWandering(roster, worldKey, place, bpmTop, first)
-        : castSingle(memo, roster, worldKey, place, bpmTop, first);
+        : presentation === 'sparse'
+          ? castSparse(memo, roster, worldKey, place, bpmTop, first)
+          : castSingle(memo, roster, worldKey, place, bpmTop, first);
   if (cast.length === 0) return null;
   const clear = place.afterSilence && place.barOfSpan < TUNE_BARS && cast.some(({ sings }) => sings === 0 || sings === 1);
   return { presentation, parts: cast, clear };
