@@ -25,6 +25,7 @@ import type { Robot } from '@/types/Robot';
 import type { OscillatorLayer } from '@/types/layeredAudio';
 import { emitRobotNote, hasRobotNoteListener } from '@/engine/noteEvents';
 import { setWorldState } from '@/systems/worldState';
+import * as debugParams from '@/utils/debugParams';
 
 const ORBITER_CORNERS = ['tl', 'tr', 'bl', 'br'] as const;
 
@@ -756,3 +757,25 @@ describe('RobotBody — the note cloud is the avatar’s alone', () => {
   });
 });
 
+
+describe('RobotBody — the tune-singer ring, in the world and on the dev server alone (Crawford, 2026-11-30)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    cleanup();
+  });
+
+  it('draws the ring on a world body when the switch is on, never on the avatar or a card', () => {
+    vi.spyOn(debugParams, 'isTuneRingEnabled').mockReturnValue(true);
+    const ring = (motion?: 'world' | 'avatar') =>
+      render(<svg><RobotBody robot={makeRobot({ id: `r-ring-${motion ?? 'card'}` })} motion={motion} /></svg>).container.querySelector('.gem__tune-ring');
+    expect(ring('world')).not.toBeNull();
+    expect(ring('avatar')).toBeNull();
+    expect(ring()).toBeNull();
+  });
+
+  it('draws no ring in a built app: the switch off, a world body has none', () => {
+    vi.spyOn(debugParams, 'isTuneRingEnabled').mockReturnValue(false);
+    const { container } = render(<svg><RobotBody robot={makeRobot({ id: 'r-ring-built' })} motion="world" /></svg>);
+    expect(container.querySelector('.gem__tune-ring')).toBeNull();
+  });
+});

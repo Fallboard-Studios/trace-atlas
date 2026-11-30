@@ -27,6 +27,7 @@ import { orbiterPlan } from './gem/orbiterMotion';
 import { useNoteCloud } from './notes/useNoteCloud';
 import { noteColor } from './notes/noteRows';
 import { useTuneSingerRing } from './gem/useTuneSingerRing';
+import { isTuneRingEnabled } from '../../utils/debugParams';
 
 // ========================================
 // TYPES
@@ -184,9 +185,10 @@ export const RobotBody = memo(function RobotBody({ robot, ignoreDaylight, ignore
     pxPerUnit: () => parseFloat(gemRef.current?.closest<HTMLElement>('[data-note-cloud]')?.style.getPropertyValue('--note-fit-scale') ?? ''),
   });
 
-  // The tune-singer ring (world melody B, Crawford 2026-11-30: "for now"), in the world alone — it is how he is
-  // trying to hear which robot carries the tune, so it has no business on the avatar or a card.
-  useTuneSingerRing({ root: gemRef, robotId: robot.id, enabled: motion === 'world' });
+  // The tune-singer ring (world melody B, Crawford 2026-11-30), in the world alone and on the dev server alone: a
+  // listening aid, not one of the Visual Mapping guardrail's overlays, so a built app draws none.
+  const tuneRing = motion === 'world' && isTuneRingEnabled();
+  useTuneSingerRing({ root: gemRef, robotId: robot.id, enabled: tuneRing });
 
   return (
     <RobotGem
@@ -197,7 +199,7 @@ export const RobotBody = memo(function RobotBody({ robot, ignoreDaylight, ignore
       scale={ignoreScale ? 1 : audio.scale}
       orbiters={orbiters}
       halo={halo}
-      tuneRing={motion === 'world'}
+      tuneRing={tuneRing}
     />
   );
 });

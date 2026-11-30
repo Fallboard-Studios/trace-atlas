@@ -227,6 +227,17 @@ describe('boot-time URL params', () => {
     }
   });
 
+  it('shows the tune-singer ring on the dev server alone, whatever the query (Crawford, 2026-11-30: "Dev-server only")', async () => {
+    expect((await loadFreshWithQuery('')).isTuneRingEnabled()).toBe(true);
+    vi.doMock('../constants', async (importOriginal) => ({ ...(await importOriginal<typeof import('../constants')>()), DEV_TUNING: false }));
+    try {
+      expect((await loadFreshWithQuery('')).isTuneRingEnabled()).toBe(false);
+      expect((await loadFreshWithQuery('?tune=duet&debug')).isTuneRingEnabled()).toBe(false);
+    } finally {
+      vi.doUnmock('../constants');
+    }
+  });
+
   it('ignores an invalid ?latency= value', async () => {
     const fresh = await loadFreshWithQuery('?latency=warp');
     expect(fresh.getLatencyOverride()).toBeNull();
