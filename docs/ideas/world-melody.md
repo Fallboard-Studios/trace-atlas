@@ -4,7 +4,9 @@
 built and merged** (2026-11-30, PR #664; its spec's §8, "As built"): alternating, duet, wandering and
 sparse picked per span, quick robots first, and Gate B passed on desktop. Its [intent](../intent/world-melody-b.md),
 [spec](../specs/WORLD_MELODY_B.md) and [plan](../tasks/WORLD_MELODY_B.md) are the record for it. The
-rest of B, and C, are ideas ([What comes next](#what-comes-next-2026-11-29)). Refined with Crawford in
+rest of B, and C, are one feature, **interviewed, specced and planned 2026-12-01**: its [intent](../intent/world-melody-c.md),
+[spec](../specs/WORLD_MELODY_C.md) (approved 2026-12-01) and [plan](../tasks/WORLD_MELODY_C.md) are the record (three chorus presentations in roles, a lead
+and two chairs on seeded harmony parts, wandering's lone part; see [What comes next](#what-comes-next-2026-11-29)). Refined with Crawford in
 one `/idea-refine` session, 2026-11-27. The first feature
 was interviewed, specced and planned the same day: its [intent](../intent/world-melody.md), its
 [spec](../specs/WORLD_MELODY.md) (approved 2026-11-27) and its [plan](../tasks/WORLD_MELODY.md) are the record for
@@ -315,6 +317,11 @@ span its first hearing. The [intent](../intent/world-melody-b.md), the [spec](..
    presentation (B above), so the variations and where slow robots sit in them are B's opening question, not a
    separate piece of work. The ten types in B's table are the rest of B, for the same interview or later slices.
 2. **Feature C, harmony parts,** after B: a chorus is a presentation, so C stands on B. It gets its own interview.
+   **Interviewed 2026-12-01** with the three chorus types as one feature: the [intent](../intent/world-melody-c.md) is
+   the record, the [spec](../specs/WORLD_MELODY_C.md) (written and approved the same day) fills its gaps, and the
+   [plan](../tasks/WORLD_MELODY_C.md) (the same day, 26 tasks) orders the build. Where it differs from C above (a part is a role, not one interval: a lead, a second chair at 90 / 7 / 3
+   for two, one and no chord notes away, a third chair at 35 / 25 / 40 for three, four and five; a part may sound
+   without its lead in wandering; the mixed chorus trades bars rather than overlapping), the intent stands.
 
 **Loose ends from A, for B's listen:**
 

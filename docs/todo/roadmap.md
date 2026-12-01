@@ -689,7 +689,13 @@ ten types restated (second); harmony parts (third).
   behind them is backlog [96](backlog.md), whose loudness floor (merged, PR #667) replaced that singer lift: a singer
   now sits 3 dB over the loudest robot that is not singing.
 - **What is left:** the rest of B is the three chorus types (growing, static, mixed), and every one needs harmony
-  parts, which is feature C. So the rest of B and C are one piece of work, not yet interviewed.
+  parts, which is feature C. So the rest of B and C are one piece of work, **interviewed 2026-12-01**
+  ([intent](../intent/world-melody-c.md)): a company sings in roles (a lead on the melody, a second chair two chord
+  notes away, a third chair three to five, more members round robin), static, growing and mixed choruses on
+  alternating's cycle, wandering's one-in-three roll to a lone part, two members out a chorus, fallback to
+  alternating, the lead alone lifted. Its [spec](../specs/WORLD_MELODY_C.md) was written and approved 2026-12-01 (every
+  §7.2 default) and its [plan](../tasks/WORLD_MELODY_C.md) written the same day (26 tasks, six phases, Gate A after
+  Task 12, Gate B at Task 22); the build is next, on `feature/world-melody-c`.
 - The Melody Logic guardrail is kept by storing places in the chord table's commonest notes, never a letter
   (Crawford's yes, 2026-11-27), and CLAUDE.md says so in that guardrail and on its MELODY_SYSTEM.md line (Task 37).
 - Chords of variable measure length are coming (Crawford, 2026-11-27): the tune is two bars for now, and whether its
