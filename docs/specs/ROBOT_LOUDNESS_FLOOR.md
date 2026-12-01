@@ -153,6 +153,10 @@ recomputed only when a setting it reads has changed (§1.7).
   Volume of 65 % sits 14 dB under the floor's level.
 - **Nothing is turned down.** The lift is never under 0 dB.
 - **A robot the cap cannot reach stays quiet.**
+- **Kept at Gate A** (Crawford, 2026-12-01: "keep them all"): the floor at −26 and the cap at +12, read against the
+  built probe's tables ([the plan's Results, "Task 7"](../tasks/ROBOT_LOUDNESS_FLOOR.md#task-7-2026-12-01-the-run-and-the-two-offsets)).
+  On the fleet after the seed rule they lift 26.7 % (a median 3.8 dB; 2.6 % at the cap) and leave 4.3 / 1.4 / 0.3 %
+  at 10 / 15 / 20 LU.
 
 **What it does to the seeded fleet (run),** the lift added to each reading by arithmetic, at a floor of −26 and a cap
 of +12:
@@ -195,6 +199,9 @@ Taken once a measure by `takeTuneDip`, as today, for each robot singing a bar of
 - **A Highlight still wins.** A singer that a live Highlight dips keeps its floor lift and loses the rest, as it loses
   `tuneLift` today.
 - **`tuneLift` is retired:** the function, its test, `TUNE_LIFT_REFERENCE` and `TUNE_LIFT_MAX_*`.
+- **Kept at Gate A** (Crawford, 2026-12-01): the margin at 3 dB and the cap at +12. On the built probe the singer is
+  as loud as every other robot for 66.0 %, as three in four for 89.6 %, as the median for 95.2 % (a median lift
+  6.7 dB, 21.6 % at the cap).
 
 **What it does (run).** Each robot in turn as its world's one singer, the rest on their own melodies under the floor
 and the dip (−4 dB), the lifts added by arithmetic:
@@ -219,7 +226,7 @@ says a band-pass takes from a one-layer pure robot a median 34 dB at bass, 28 at
 treble. The cap is 12. The census agrees where it has robots: the four pure band-pass robots at bass read a median
 −57 with Volume at 100 % (three of them read nothing on at least one programme), the eight at mid −45 (five of them still 3 LU or more under the floor
 after +12), against −22.5 for the fleet. There is no pure band-pass robot at low in the census; the estimate puts it
-between the two. So "the low octaves" are bass, low and mid (**F12**).
+between the two. So "the low octaves" are bass, low and mid (**F12**). Kept at Gate A (Crawford, 2026-12-01).
 
 **Which side gives way (F11, Q1).** This spec proposes that the **filter** gives way: such a robot takes the accent's
 low-pass, at the cutoff and Q it drew. Its register, its melody, its seeded Volume and its body are what they were.
@@ -447,7 +454,8 @@ programme; the tail with the floor's lift added; the singer's table.
 
 ### 5.5 Success criteria
 
-First cuts; Gate A may move any of them.
+First cuts; Gate A may move any of them. Gate A (2026-12-01) kept them all, and every probe criterion below was met
+on the built probe (the plan's Results, "Task 7").
 
 - **His ear (Gate B):** no robot he has to hunt for, and the tune always clear.
 - The voice level follows the render to 2.5 LU (sd) on the tune and 4.5 LU on the own melody (the probe).

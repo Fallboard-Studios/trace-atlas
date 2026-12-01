@@ -44,15 +44,16 @@ export const SUNG_LEVEL_OFFSET_DB = -16.12;
 /** The loudness floor (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4, F6): a robot whose voice level is under it has its
  *  bus raised by the difference. A fixed level in the probe's units with Volume at 100 %, not a place in the robot's
  *  world, so one robot's lift never moves with another's settings: 3.5 LU under the median seeded robot (−22.5) on the
- *  2026-11-30 run, about its 25th percentile. First cut; Gate A reads it. */
+ *  2026-11-30 run, about its 25th percentile. Kept at Gate A (Crawford, 2026-12-01: "keep them all"). */
 export const LOUDNESS_FLOOR_LKFS = -26;
 
 /** The most any lift raises a bus (spec §1.4, F7): feature B's cap. On the 2026-11-30 run a higher one bought under half
- *  a point of the tail. */
+ *  a point of the tail. Kept at Gate A (Crawford, 2026-12-01). */
 export const LOUDNESS_LIFT_MAX_DB = 12;
 
 /** How far over the loudest other robot, as it sounds this measure, a singer of the world's tune is lifted (spec §1.5,
- *  F9; Crawford, 2026-11-30: "i still want the melody to be louder than the rest"). First cut; Gate A reads it. */
+ *  F9; Crawford, 2026-11-30: "i still want the melody to be louder than the rest"). Kept at Gate A
+ *  (Crawford, 2026-12-01). */
 export const TUNE_SINGER_MARGIN_DB = 3;
 
 /** A robot's live bus gain for a Volume slider position: the shared taper, then the trim. The master slider uses

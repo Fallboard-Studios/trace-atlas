@@ -15,8 +15,8 @@ C's checks pass, its listen is not done and its review box is his. **Phase 5 bui
 **Phase 6 built 2026-12-01** (Tasks 16–18) on Crawford's prompt, before his Checkpoint D review and still ahead of
 Task 7 and Gate A: `?floor=off` is in, and the listening list is in Results, "Phase 6". **Gate B passed
 2026-12-01** ("everything sounds good"): it moved nothing, so Task 19 is ticked with no change. **Task 7 run 2026-12-01**, last of the build tasks: the
-offsets moved by +0.04 and −0.02 dB, every §5.5 probe criterion met (Results, "Task 7"). Next: Gate A (his read of
-those tables), Task 8, then Phase 7's docs. **The spec is not approved in words.** Crawford asked for this plan on
+offsets moved by +0.04 and −0.02 dB, every §5.5 probe criterion met (Results, "Task 7"). **Gate A passed 2026-12-01** ("keep them all"): it
+moved nothing, so Task 8 is ticked with no change. Next: Phase 7's docs (Tasks 20–22). **The spec is not approved in words.** Crawford asked for this plan on
 2026-11-30 without answering the spec's §7.2, so the plan takes each of its six defaults as standing. "Open
 Questions", at the end, names the tasks a different answer would move. The build branch is
 `feature/robot-loudness-floor`, from `main` once the intent, the spec and this plan are on it (spec §6).
@@ -303,10 +303,11 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 ### Checkpoint = Gate A: the numbers (stop)
 - [x] `npm run build:types`, `npm run lint`, `npm test` clean. *(2026-12-01, after Task 7: 15,476 passed, 0 failed,
       2 skipped.)*
-- [ ] Crawford has read Results' three tables and kept or moved the floor, the cap, the margin and the seed rule's
-      registers, or sent the estimate back. *(His box. Nothing is heard yet.)*
+- [x] Crawford has read Results' three tables and kept or moved the floor, the cap, the margin and the seed rule's
+      registers, or sent the estimate back. *(His box. Nothing is heard yet. Ticked on his word, 2026-12-01: "keep
+      them all".)*
 
-- [ ] **Task 8: The picks, pinned**
+- [x] **Task 8: The picks, pinned** *(2026-12-01: nothing moved; see Results, "Task 8".)*
 
   **Description:** Whatever Gate A moved is changed in `headroom.ts` and the spec, and `--summarize` is run again
   over Task 7's file for the tables it touches. If he moved nothing, this task is ticked with that written in Results.
@@ -315,12 +316,13 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   most moves need none); otherwise Read.
 
   **Acceptance criteria:**
-  - [ ] The constants are Gate A's, each moved one with his date in its comment.
-  - [ ] The spec's §1.4 and §1.5 say what he chose, and Results has the tables at his picks.
+  - [x] The constants are Gate A's, each moved one with his date in its comment. *(None moved; each kept one's
+        comment now says so, dated.)*
+  - [x] The spec's §1.4 and §1.5 say what he chose, and Results has the tables at his picks.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/loudnessFloor.test.ts src/engine/voiceLevel.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/loudnessFloor.test.ts src/engine/voiceLevel.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Gate A.
 
@@ -1162,3 +1164,12 @@ Verification: `npx vitest run` over `voiceLevel.test.ts`, `headroom.test.ts`, `l
 `headroom`); `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings); `npm test` 15,476 passed,
 0 failed, 2 skipped. The two JSON files
 (`loudness-t7.json`, `loudness-t7b.json`) are in this session's scratchpad only.
+
+### Task 8 (2026-12-01): the picks, pinned
+
+**Gate A passed and moved nothing.** Crawford's answer, 2026-12-01: "keep them all": the floor −26 LKFS, the cap
++12 dB, the singer's margin 3 dB, the seed rule's registers bass, low and mid, and the estimate as built. No value
+changed, so no test and no `--summarize` re-run: the tables at his picks are Task 7's run 2 above. `headroom.ts`'s
+comments on the floor, the cap and the margin said "First cut; Gate A reads it"; they now say each was kept, dated.
+The spec's §1.4, §1.5 and §1.6 each gain a "Kept at Gate A" line, §1.4's and §1.5's with run 2's numbers, and §5.5
+says the probe criteria were met. Proof: Read (no behaviour changed).
