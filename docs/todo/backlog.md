@@ -887,8 +887,9 @@ oscillator patch (`src/engine/tonePatches.ts`) disconnects a node's frequency in
 runs every timeout before it renders. The probe replaced that handler in its own page, for offline contexts only. The
 app never calls `Tone.Offline`, so nothing a user hears is affected.
 
-The probe was scratch files (a page-side renderer and a Node driver over `scripts/perf/cdp-lib.mjs`) and is not in the
-repo.
+The probe is `npm run perf:loudness` (`scripts/perf/robot-loudness.mjs`;
+[PERFORMANCE.md](../PERFORMANCE.md#robot-loudness--npm-run-perfloudness-backlog-96-2026-11-30) has the method and the
+flags). The live cross-check was a scratch script and is not in the repo.
 
 **Open, nothing decided:**
 
