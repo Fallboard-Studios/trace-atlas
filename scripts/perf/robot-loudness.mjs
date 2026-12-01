@@ -78,6 +78,10 @@ function positiveNumber(name, raw) {
  * robot indices, the shared phase, detune and pulse width through `set`, then `robotBusGain(masterVolume)` and the bus
  * filter from the raw context. Left out: the panner (centre), the sends, the master chain, LFO links, the Dynamics
  * velocity roll, the journey's level, and the tune's dip and lift (the lift is reported beside the reading).
+ *
+ * Each row also carries the loudness floor's reads (docs/specs/ROBOT_LOUDNESS_FLOOR.md), worked out by the app's own
+ * `engine/voiceLevel.ts` and `engine/loudnessFloor.ts`: `level.own` and `level.sung`, `floorLiftDb`, and, once the
+ * world's twelve are read, `singerLiftDb` with the robot as the world's one singer. None of them moves a render.
  */
 async function installProbe(makeReader) {
   const base = new URL('src/', globalThis.location.href).pathname;
@@ -85,7 +89,9 @@ async function installProbe(makeReader) {
   const toneUrl = globalThis.performance.getEntriesByType('resource').map((entry) => entry.name).find((name) => /\/deps\/tone\.js/.test(name));
   if (!toneUrl) throw new Error('the tone module was not found among the page resources: is this the dev server?');
   const Tone = await import(toneUrl);
-  const [cv, headroom, busFilter, registry, regen, dev, harmony, wt, lift, art, spawn, sim, seeded, bands, constants] = await Promise.all([
+  const [voiceLevel, loudnessFloor, cv, headroom, busFilter, registry, regen, dev, harmony, wt, lift, art, spawn, sim, seeded, bands, constants] = await Promise.all([
+    load('engine/voiceLevel.ts'),
+    load('engine/loudnessFloor.ts'),
     load('engine/audioEngine/compositeVoice.ts'),
     load('engine/audioEngine/headroom.ts'),
     load('engine/audioEngine/busFilter.ts'),
@@ -245,6 +251,17 @@ async function installProbe(makeReader) {
     const tuneReading = tune.length ? reader.measure(await render(robot, tune, START + TUNE_MEASURES * measureSeconds + TAIL_SECONDS)) : null;
 
     const reach = (notes) => (notes.length && adsr.attack > 0 ? notes.reduce((sum, note) => sum + Math.min(1, note.duration / adsr.attack), 0) / notes.length : 1);
+    // The loudness floor's reads (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.3, §1.4), from the app's own functions.
+    const voice = {
+      layers,
+      adsr,
+      filterFreq: robot.audioAttributes.filterFreq,
+      filterQ: robot.audioAttributes.filterQ,
+      filterType: robot.audioAttributes.filterType,
+      octaveRange: robot.octaveRange,
+    };
+    const ownLevel = voiceLevel.ownVoiceLevel(voice);
+    const sungLevel = voiceLevel.sungVoiceLevel(voice);
     return {
       world: worldKey,
       index,
@@ -270,20 +287,44 @@ async function installProbe(makeReader) {
       tuneNotes: tune.length,
       tuneReach: round(reach(tune)),
       tuneLiftDb: round(20 * Math.log10(tuneLift)),
+      level: { own: round(ownLevel), sung: round(sungLevel) },
+      floorLiftDb: round(loudnessFloor.floorLiftDb(ownLevel)),
+      // Worked out by renderWorld once the world's twelve are read: this robot as the world's one singer.
+      singerLiftDb: null,
       held: heldReading,
       own: ownReading,
       tune: tuneReading,
+      // Unrounded, for renderWorld's singer lifts; dropped before the row leaves the page.
+      exact: { ownLevel, sungLevel, taperDb: 20 * Math.log10(headroom.robotBusGain(robot.masterVolume)) - headroom.HEADROOM_TRIM_DB },
     };
+  }
+
+  /**
+   * Each robot's lift as its world's one singer (spec §1.5), as the engine will take it: its sung level plus its Volume
+   * taper, against every other robot at its own level plus its floor lift plus its taper plus the tune's dip.
+   */
+  function withSingerLifts(rows) {
+    const asRest = rows.map(({ exact }) => exact.ownLevel + loudnessFloor.floorLiftDb(exact.ownLevel) + exact.taperDb + headroom.TUNE_DIP_DB);
+    return rows.map(({ exact, ...row }, i) => ({
+      ...row,
+      singerLiftDb: round(loudnessFloor.singerLiftDb(exact.sungLevel + exact.taperDb, asRest.filter((_, j) => j !== i), loudnessFloor.floorLiftDb(exact.ownLevel))),
+    }));
   }
 
   globalThis.__robotLoudness = {
     coords: () => sim.SIM_SEED_COORDS.map(({ x, y }) => ({ x, y })),
-    context: () => ({ bpmBand: bands.getBand('bpm'), robotsAWorld: constants.MAX_ROBOTS, tone: Tone.version }),
+    context: () => ({
+      bpmBand: bands.getBand('bpm'),
+      robotsAWorld: constants.MAX_ROBOTS,
+      tone: Tone.version,
+      // What the summary's floor tables take (robot-loudness-lib.mjs): the lift's cap, the tune's dip, the bus trim.
+      floor: { capDb: headroom.LOUDNESS_LIFT_MAX_DB, dipDb: headroom.TUNE_DIP_DB, trimDb: headroom.HEADROOM_TRIM_DB, floorLkfs: headroom.LOUDNESS_FLOOR_LKFS, marginDb: headroom.TUNE_SINGER_MARGIN_DB },
+    }),
     async renderWorld(x, y, bpm) {
       const baselines = spawn.generateRobotRosterBaseline(sim.simNoiseMap(x, y), constants.MAX_ROBOTS);
       const rows = [];
       for (let i = 0; i < baselines.length; i++) rows.push(await renderRobot(baselines[i], i, x, y, bpm));
-      return rows;
+      return withSingerLifts(rows);
     },
     /** The render path against known answers: a full-scale 997 Hz sine through Tone.Offline is -3.01 LKFS, and a
      *  released note keeps its pitch (220 Hz, counted from the zero crossings of half a second). The note's release
@@ -392,6 +433,8 @@ function report(summary, bpm) {
   console.log(`The singer's lift: the tune's spread is ${f(lift.asSung.spread)} LU as sung and ${f(lift.lifted.spread)} lifted. No lift for ${pct(lift.none)}, median ${f(lift.median)} dB, p90 ${f(lift.p90)} dB, at the cap ${pct(lift.capped)}.`);
   console.log(`Against the tune's 75th percentile (${f(lift.reference)} LKFS): 6 LU or more under, ${pct(lift.under6.asSung)} as sung and ${pct(lift.under6.lifted)} lifted; 12 or more, ${pct(lift.under12.asSung)} and ${pct(lift.under12.lifted)}; lifted 3 or more over it, ${pct(lift.over3)}. The lift follows the shortfall with R2 ${lift.r2 === null ? '-' : pct(lift.r2)}.`);
 
+  reportFloor(summary);
+
   const lost = (group) => ({ 'lost at 200 Hz': f(group.lost200.median), '200 p90': f(group.lost200.p90), 'lost at 400 Hz': f(group.lost400.median), '400 p90': f(group.lost400.p90), '400: over 12 LU': pct(group.lost400.over12) });
   console.log('\nThe register and the small-speaker models (own melody; LU lost under each high-pass):');
   console.table(Object.fromEntries(summary.registers.map((group) => [group.register, { n: group.n, LKFS: f(group.own), 'A-weighted': f(group.ownA), ...lost(group) }])));
@@ -401,14 +444,39 @@ function report(summary, bpm) {
   }
 }
 
+/** The loudness floor's three tables (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.3-§1.5), when the rows carry its fields. */
+function reportFloor(summary) {
+  if (summary.estimate === null) {
+    console.log("\nThe loudness floor: this run's rows carry no voice levels (a run from before them).");
+    return;
+  }
+  console.log('\nThe voice level against the render: each reading less its Volume taper, less the level (LU; the offset should read 0):');
+  console.table(Object.fromEntries(Object.entries(summary.estimate).map(([programme, e]) => [programme, {
+    'against the level': e.level, offset: f(e.offset, 2), 'error sd': f(e.sd, 2), p05: f(e.p05), p95: f(e.p95),
+  }])));
+
+  const { floor } = summary;
+  const tail = (shares) => `${pct(shares[6])} / ${pct(shares[10])} / ${pct(shares[15])} / ${pct(shares[20])}`;
+  console.log(`The floor (own melody, the lift added by arithmetic): ${pct(floor.lifted)} lifted, a median ${f(floor.medianLift)} dB, ${pct(floor.capped)} at the cap.`);
+  console.log(`Under their world's median by 6 / 10 / 15 / 20 LU or more: as seeded ${tail(floor.under.before)}; with the floor ${tail(floor.under.after)}.`);
+  const sums = (s) => `${f(s.median)}, ${f(s.p90)}, ${f(s.max)}`;
+  console.log(`A world's summed level (median, p90, loudest): as seeded ${sums(floor.worldSum.before)}; with the floor ${sums(floor.worldSum.after)}; the most any world rose ${f(floor.worldSum.rise, 2)} dB.`);
+
+  const { singer } = summary;
+  console.log(`\nThe singer: each of ${singer.n} robots as its world's one singer, against the rest on their own melodies under the floor and the dip.`);
+  console.table(Object.fromEntries([['no lift', singer.none], ['tuneLift', singer.tuneLift], ['singerLift', singer.singerLift]].map(([label, column]) => [label, {
+    'as loud as every other': pct(column.every), 'as three in four': pct(column.threeInFour), 'as the median': pct(column.median), 'median lift': f(column.medianLift), 'at the cap': pct(column.capped),
+  }])));
+}
+
 async function main() {
   if (opts.summarize) {
     const saved = JSON.parse(readFileSync(opts.summarize, 'utf8'));
-    report(summarizeLoudness(saved.rows), saved.bpm);
+    report(summarizeLoudness(saved.rows, saved.context?.floor), saved.bpm);
     return;
   }
   const run = await measure({ url: opts.url, bpm: positiveNumber('bpm', opts.bpm), worlds: Math.floor(positiveNumber('worlds', opts.worlds)) });
-  const summary = summarizeLoudness(run.rows);
+  const summary = summarizeLoudness(run.rows, run.context.floor);
   report(summary, run.bpm);
   if (opts.json) {
     writeFileSync(opts.json, `${JSON.stringify({ ...run, summary })}\n`);

@@ -219,17 +219,17 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Proof:** RED test — `scripts/perf/robot-loudness-lib.test.mjs`, from made-up rows.
 
   **Acceptance criteria:**
-  - [ ] `estimate` reads an offset of 0 and an sd of 0 for rows whose levels equal their readings less the taper, and
+  - [x] `estimate` reads an offset of 0 and an sd of 0 for rows whose levels equal their readings less the taper, and
         the known offset and sd for rows written to have them.
-  - [ ] `floor`: a made-up world with one robot 16 LU under its median and a lift of 8 moves that robot out of the
+  - [x] `floor`: a made-up world with one robot 16 LU under its median and a lift of 8 moves that robot out of the
         15 LU row and leaves it in the 6 LU row; the world's sum rises by the amount the arithmetic gives.
-  - [ ] `singer`: a made-up world gives the three shares by hand for each of the three lifts; a robot the dip does
+  - [x] `singer`: a made-up world gives the three shares by hand for each of the three lifts; a robot the dip does
         not reach is not dipped.
-  - [ ] A saved run from before this task still summarises, the new tables null.
+  - [x] A saved run from before this task still summarises, the new tables null.
 
   **Verification:**
-  - [ ] `npx vitest run scripts/perf/robot-loudness-lib.test.mjs` passes.
-  - [ ] `npm run lint` clean.
+  - [x] `npx vitest run scripts/perf/robot-loudness-lib.test.mjs` passes.
+  - [x] `npm run lint` clean.
 
   **Dependencies:** Task 4 (the fields' meaning).
 
@@ -248,14 +248,14 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   the four fields, the three tables print. Into Results.
 
   **Acceptance criteria:**
-  - [ ] The two-world run prints the three tables and exits 0.
-  - [ ] A row's `floorLiftDb` is `floorLiftDb(level.own)` and its levels are the app's functions' (checked on three
+  - [x] The two-world run prints the three tables and exits 0.
+  - [x] A row's `floorLiftDb` is `floorLiftDb(level.own)` and its levels are the app's functions' (checked on three
         rows by hand from the JSON).
-  - [ ] `--summarize` over the 2026-11-30 saved run, if it is still on disk, prints as before.
+  - [x] `--summarize` over the 2026-11-30 saved run, if it is still on disk, prints as before.
 
   **Verification:**
-  - [ ] The run above, its output in Results.
-  - [ ] `npm run lint` clean.
+  - [x] The run above, its output in Results.
+  - [x] `npm run lint` clean.
 
   **Dependencies:** Task 5.
 
@@ -770,3 +770,27 @@ What the build settled that the spec and the plan did not say:
   lift, and a NaN or negative floor lift reads as 0.
 - **One case of mine was wrong at GREEN** (Task 2): it expected a 2 s note to read louder than a 1 s note at a
   sustain of 0.5, which decays further over 2 s. The case was removed; the code did not change.
+
+### Phase 2 (2026-11-30): the numbers
+
+**Task 5** (96d172c5). `summarizeLoudness(rows, { capDb, dipDb, trimDb })`; 20 new cases, 50 in the file. 24 mutants,
+all killed after one more case (the tail read against the world's median before the lifts survived the first pass).
+What the build settled: the held note is read against the sung level (2 s, as spec §1.3's table has it); the
+estimate's 5th and 95th percentiles are of the error about its mean, so they read the same before and after Task 7
+moves the offsets; the floor's median lift is over the robots lifted, its share at the cap over them all; the tail
+"with the floor" takes each world's median with the lifts added; a singer whose world has nobody else read is left out.
+
+**Task 6.** The page side imports `engine/voiceLevel.ts` and `engine/loudnessFloor.ts`; `context()` hands the summary
+the cap, the dip and the trim from `headroom.ts` (saved in the JSON, so `--summarize` reads them back).
+`npm run perf:loudness -- --worlds 2` on the dev server (this branch, 96d172c5 plus the change): both self-checks pass
+(−3.01 LKFS, 220 Hz), 24 of 24 robots read, the three tables print, exit 0. Two worlds only, so these are not Gate A's
+numbers: offsets +0.40 (held), +0.68 (own), +1.93 (tune); error sd 2.69, 5.90, 3.54; 50 % lifted at a median 4.3 dB;
+the singer as loud as every other 8.3 % with no lift, 25.0 % with `tuneLift`, 54.2 % with `singerLiftDb`.
+Three rows checked by hand (rows 0, 5 and 17 of the JSON, a scratch `vite-node` script calling the app's functions on
+each row's saved settings): `level.own`, `level.sung`, `floorLiftDb` = `floorLiftDb(level.own)`, and `singerLiftDb`
+all match to the hundredth. `--summarize` over the 2026-11-30 saved run prints as before, with one line saying its
+rows carry no voice levels.
+
+**Noticed, not touched:** the engine hands every layer the first layer's pulse width (`reserveVoice` and the live
+patch read `layers[0].pulseWidth`), and so does the probe's render; `voiceLevel.ts` reads each layer's own. The two
+differ only for a pulse layer whose own width is not the first layer's. Task 7 counts the seeded robots it touches.
