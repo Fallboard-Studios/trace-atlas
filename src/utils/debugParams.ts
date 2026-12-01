@@ -89,6 +89,22 @@ export function readTuneSwitch(search: string, dev: boolean): TuneSwitch {
   return { always, presentation, lead: parseLeadParam(params.get('lead')) };
 }
 
+/**
+ * Parse a `?floor=` URL param, the loudness floor's comparison switch (docs/specs/ROBOT_LOUDNESS_FLOOR.md Q5): true
+ * (the floor is off) for `off` alone, in any case. Absent, a bare `?floor` and any other value leave the floor on.
+ */
+export function parseFloorParam(raw: string | null | undefined): boolean {
+  return raw?.toLowerCase() === 'off';
+}
+
+/**
+ * Whether `?floor=off` turns the loudness floor and the singer's lift off, read only when `dev` is true (DEV_TUNING:
+ * the dev server), as `?tune=` is. Outside it the floor is on whatever the query says. Pure: the flag is handed in.
+ */
+export function readFloorOff(search: string, dev: boolean): boolean {
+  return dev && parseFloorParam(new URLSearchParams(search).get('floor'));
+}
+
 // ========================================
 // BOOT-TIME URL READ (browser only)
 // ========================================
@@ -97,6 +113,7 @@ let LATENCY_OVERRIDE: LatencyHint | null = null;
 let DEBUG_ENABLED = false;
 let NOTE_CLOUD_ENABLED = true;
 let TUNE_SWITCH: TuneSwitch = { always: false, presentation: null, lead: null };
+let FLOOR_OFF = false;
 
 if (typeof window !== 'undefined') {
   const params = new URLSearchParams(window.location.search);
@@ -104,6 +121,7 @@ if (typeof window !== 'undefined') {
   DEBUG_ENABLED = parseDebugParam(params.get('debug'));
   NOTE_CLOUD_ENABLED = parseNotesParam(params.get('notes'));
   TUNE_SWITCH = readTuneSwitch(window.location.search, DEV_TUNING);
+  FLOOR_OFF = readFloorOff(window.location.search, DEV_TUNING);
 }
 
 /** The `?latency=` override, or `null` when none was given (or it was invalid). */
@@ -143,4 +161,10 @@ export function getTunePresentationOverride(): TunePresentation | null {
  *  saved or linked. */
 export function getLeadOverride(): number | null {
   return TUNE_SWITCH.lead;
+}
+
+/** Whether `?floor=off` turned the loudness floor and the singer's lift off, for the ear gate's comparison: the dev
+ *  server only. Never stored, saved or linked. */
+export function isFloorOff(): boolean {
+  return FLOOR_OFF;
 }

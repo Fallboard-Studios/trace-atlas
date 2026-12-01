@@ -21,8 +21,9 @@ import { readContextSeconds } from './nativeContext';
 import { DEFAULT_DYNAMICS } from './melodyGenerator';
 import { resolveArticulation } from './articulation';
 import { robotJourney, worldKeyOf } from './melodyJourney';
-import { singersTune, tiedAwayShare, tiesAway, worldTune } from './worldTune';
-import { tuneLift } from './tuneLift';
+import { tiedAwayShare, tiesAway, worldTune } from './worldTune';
+import { ownVoiceLevel, sungVoiceLevel, type VoiceSettings } from './voiceLevel';
+import { floorLiftDb, singerLiftDb } from './loudnessFloor';
 import { tuneOrder, tunePartsAt, tunePlaceAt, type TunePlace, type TunePresentation } from './tunePresentation';
 import {
   entriesForStep,
@@ -42,7 +43,7 @@ import { tryGetLocaleNoiseMap } from '../utils/noiseMaps';
 import { devWarn } from '../utils/helpers';
 import { clampSend } from '../utils/clampSend';
 import { isRobotAudible } from '../utils/robotAudibility';
-import { getLeadOverride, getTunePresentationOverride, isTuneAlways } from '../utils/debugParams';
+import { getLeadOverride, getTunePresentationOverride, isFloorOff, isTuneAlways } from '../utils/debugParams';
 import { resolveLfoBankForEngine } from '../utils/tempoSync';
 import { lfoEngine } from './lfoEngine';
 import { calculatePanFromPosition } from './audioEngine/panning';
@@ -57,6 +58,7 @@ import {
   type BusFilterContext,
 } from './audioEngine/busFilter';
 import { HIGHLIGHT_DIP_GAIN, TUNE_CLEAR_GAIN, TUNE_DIP_GAIN, robotBusGain } from './audioEngine/headroom';
+import { volumePositionToGain } from './audioEngine/volumeTaper';
 import { getToneCtor, toneHasWebAudio, makeStubPanner, makeStubGain, makeStubFilter, type MinimalToneNode, type ModulationTarget } from './audioEngine/toneHelpers';
 import { createCompositeVoice, type CompositeVoice } from './audioEngine/compositeVoice';
 import { disposeVoiceNodes, rampOrSet, rampOver, type RampableParam, type VoiceEntry } from './audioEngine/voiceEntry';
@@ -230,6 +232,22 @@ let tuneCasts: CastMemo | null = null;
 // part in it (exempt), and the gain every other robot sits at (the dip, or the clear level). No part, no dip.
 // busGainTarget reads it. killAll clears it, so a replaced world starts with none.
 let tuneDip: { measure: number; exempt: ReadonlySet<string>; gain: number; lift: ReadonlyMap<string, number> } | null = null;
+// The loudness floor's lifts (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4, §1.7; backlog 96): robotId → the gain its bus is
+// raised by, as the melody tick last took it (takeFloorLifts), beside what it was read from (FloorReads). busGainTarget
+// multiplies the gain in. Kept across a rebuilt voice, so the new voice is built where its robot's lift was; killAll
+// drops every one with the world.
+/** What a robot's voice level reads off the store, compared each step (F14): the layers and the envelope by identity,
+ *  the filter's three values and the octave range's two. */
+interface FloorReads {
+  layers: unknown;
+  adsr: unknown;
+  filterFreq: unknown;
+  filterQ: unknown;
+  filterType: unknown;
+  low: unknown;
+  high: unknown;
+}
+const floorLifts = new Map<string, { gain: number; reads: FloorReads }>();
 // Global FX chain (compressor, reverb/delay/limiter/EQ/filters, master
 // gain) lives in src/engine/audioEngine/globalFx.ts as its own module state.
 
@@ -283,37 +301,159 @@ function continueStationFade(robotId: string, busGain: Tone.Gain): void {
  *  live and this robot is not one (docs/specs/MONITOR_MODE_TRUSTWORTHY.md §1.2), by the world tune's level while the
  *  measure has a cast and this robot has no part in it (docs/specs/WORLD_MELODY.md §1.14; WORLD_MELODY_B.md §1.7), and
  *  0 once its station fade has run its course (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5). A robot under both dips
- *  takes the deeper of the two, never their product (A20). Every bus-gain write goes through it. */
+ *  takes the deeper of the two, never their product (A20). The loudness floor's lift multiplies all of it
+ *  (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4): it is part of the robot's own level. Every bus-gain write goes through it. */
 function busGainTarget(robotId: string, masterVolume: number): number {
   const underHighlight = highlightedLive.size > 0 && !highlightedLive.has(robotId) ? HIGHLIGHT_DIP_GAIN : 1;
   const underTune = tuneDip !== null && tuneDip.exempt.size > 0 && !tuneDip.exempt.has(robotId) ? tuneDip.gain : 1;
-  // A singer's lift (tuneLift) is lost to a Highlight that dips it: the Highlight wins.
-  const lift = underHighlight < 1 ? 1 : (tuneDip?.lift.get(robotId) ?? 1);
+  // A singer takes the larger of its floor lift and its singer lift, and its floor lift alone under a Highlight that
+  // dips it: the Highlight wins.
+  const floor = floorLifts.get(robotId)?.gain ?? 1;
+  const lift = underHighlight < 1 ? floor : Math.max(floor, tuneDip?.lift.get(robotId) ?? 1);
   return robotBusGain(masterVolume) * Math.min(underHighlight, underTune) * lift * stationFadeFactor(robotId);
 }
 
+/** What the voice level reads off a stored robot (voiceLevel.ts), or null when the store holds no layers for it. A
+ *  layer with no gain sounds, as reserveVoice builds it. */
+function storedVoiceOf(robot: Robot): VoiceSettings | null {
+  const audio = robot.audioAttributes;
+  const layers = audio?.layers;
+  if (!layers?.length) return null;
+  return {
+    layers: layers.map((layer) => ({ type: layer.type, gain: layer.gain ?? 1, pulseWidth: layer.pulseWidth })),
+    adsr: audio.adsr,
+    filterFreq: audio.filterFreq,
+    filterQ: audio.filterQ,
+    filterType: audio.filterType,
+    octaveRange: robot.octaveRange ?? [DEFAULT_NOTE_OCTAVE, DEFAULT_NOTE_OCTAVE],
+  };
+}
+
+/** What `storedVoiceOf` reads off a stored robot (or off none), for the step's comparison. */
+function floorReadsOf(robot: Robot | undefined): FloorReads {
+  const audio = robot?.audioAttributes;
+  return {
+    layers: audio?.layers,
+    adsr: audio?.adsr,
+    filterFreq: audio?.filterFreq,
+    filterQ: audio?.filterQ,
+    filterType: audio?.filterType,
+    low: robot?.octaveRange?.[0],
+    high: robot?.octaveRange?.[1],
+  };
+}
+
+/** Whether two reads are the same: each field by identity (`Object.is`, so a NaN matches itself). */
+function sameFloorReads(a: FloorReads, b: FloorReads): boolean {
+  return (Object.keys(a) as (keyof FloorReads)[]).every((key) => Object.is(a[key], b[key]));
+}
+
 /**
- * Each singer's bus lift for `measure` (tuneLift; Crawford, 2026-11-30): its layer-gain sum and its attack against the
- * notes it sings there (singersTune at its own floor and range), at the live tempo. A robot the roster does not hold,
- * or one whose layers it does not hold, gets none. Read once a measure, by takeTuneDip, for the one or two singers.
+ * The loudness floor's lifts for the step (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4, §1.7), from the step's own read of
+ * the store: for each robot with a voice and no station fade, its own voice level through `floorLiftDb`, as a gain. The
+ * level is worked out again only when what it reads has changed since the robot's last look (F14), so a step with no
+ * edit costs a comparison a robot and no arithmetic, and an edit is followed within one sixteenth whatever made it (a
+ * hand edit, a broadcast, the deal, a load, a swell; F15). A robot the roster does not hold, or whose layers it does
+ * not hold, gets none. A robot with a station fade recorded is left to its fade and its lift as it was. A step with no
+ * melody registered plays nothing, so it takes nothing and reads nothing (as the notes do, `stepNotes`). Under the dev
+ * server's `?floor=off` (utils/debugParams, spec Q5) it takes nothing either, so every robot sits at its Volume.
+ *
+ * Takes the lifts only: it hands back each robot whose lift moved, with whether it is the robot's first, and
+ * `writeFloorLifts` writes them once the measure's dip has been taken.
  */
-function singerLifts(singing: ReadonlySet<string>, world: () => ActiveWorld, measure: number): ReadonlyMap<string, number> {
-  const lifts = new Map<string, number>();
-  if (singing.size === 0) return lifts;
+function takeFloorLifts(world: () => ActiveWorld): ReadonlyMap<string, boolean> {
+  const moved = new Map<string, boolean>();
+  if (compositeVoices.size === 0 || !hasRegisteredMelodies() || isFloorOff()) return moved;
+  let roster: readonly Robot[];
   try {
-    const { roster, worldKey } = world();
-    const bpmTop = getBand('bpm').max;
-    const sixteenth = Tone.Time('16n').toSeconds();
-    const palette = paletteForMeasure(measure);
-    for (const robotId of singing) {
+    roster = world().roster;
+  } catch (err) {
+    devWarn('[AudioEngine] the floor lift could not read the world', err);
+    return moved;
+  }
+  for (const robotId of compositeVoices.keys()) {
+    if (stationFades.has(robotId)) continue;
+    try {
       const robot = roster.find((r) => r.id === robotId);
-      const layers = robot?.audioAttributes?.layers;
-      if (!robot || !layers?.length) continue;
-      const journey = robotJourney(robot, worldKey, bpmTop);
-      const octaveRange = journey.octaveRange ?? ([DEFAULT_NOTE_OCTAVE, DEFAULT_NOTE_OCTAVE] as const);
-      const notes = singersTune(worldTune(worldKey), palette, { floor: journey.floor, octaveRange }).flat();
-      const gainSum = layers.reduce((sum, layer) => sum + (layer.gain ?? 1), 0);
-      lifts.set(robotId, tuneLift(gainSum, robot.audioAttributes.adsr?.attack ?? 0, notes.map((e) => (e.sixteenths ?? 1) * sixteenth)));
+      const reads = floorReadsOf(robot);
+      const kept = floorLifts.get(robotId);
+      if (kept !== undefined && sameFloorReads(kept.reads, reads)) continue;
+      const voice = robot ? storedVoiceOf(robot) : null;
+      const lift = voice ? 10 ** (floorLiftDb(ownVoiceLevel(voice)) / 20) : 1;
+      floorLifts.set(robotId, { gain: lift, reads });
+      if ((kept?.gain ?? 1) !== lift) moved.set(robotId, kept === undefined);
+    } catch (err) {
+      devWarn('[AudioEngine] the floor lift failed', err);
+    }
+  }
+  return moved;
+}
+
+/**
+ * Write the step's moved floor lifts (`takeFloorLifts`): a bus whose lift moved ramps to its new target over one tick
+ * from `time`, and a robot's first lift lands as a point at `time`, before its first note (plan Q7). A bus the measure's
+ * dip has just ramped (`dipped`) already carries the move on the dip's own ramp, so it gets no second write: one write
+ * a bus a step (spec §1.7).
+ */
+function writeFloorLifts(moved: ReadonlyMap<string, boolean>, dipped: ReadonlySet<string>, time: number): void {
+  for (const [robotId, first] of moved) {
+    const entry = compositeVoices.get(robotId);
+    if (!entry || dipped.has(robotId)) continue;
+    try {
+      const target = busGainTarget(robotId, entry.masterVolume);
+      const gain = entry.busGain.gain as unknown as RampableParam;
+      if (first && typeof gain.setValueAtTime === 'function') gain.setValueAtTime(target, time);
+      else writeBusGain(robotId, entry, target, VOLUME_RAMP_SECONDS, time);
+    } catch (err) {
+      devWarn('[AudioEngine] the floor lift failed', err);
+    }
+  }
+}
+
+/** A Volume's taper alone, in dB: 0 at full Volume, `-Infinity` at 0 (spec §1.5, F10). The trim every bus shares is
+ *  left out, since it moves the singer and the rest alike. */
+function volumeTaperDb(masterVolume: number): number {
+  return 20 * Math.log10(volumePositionToGain(masterVolume));
+}
+
+/**
+ * Each singer's bus lift for the measure (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.5, F9, F10; backlog 96), as a gain: put
+ * `TUNE_SINGER_MARGIN_DB` over the loudest robot of the rest as it sounds, never under the singer's own floor lift and
+ * never over the cap (`singerLiftDb`). The rest is every other robot with a voice that is not singing this measure and
+ * has no station fade, each read at its own voice level, its floor lift, its Volume's taper, and the measure's `dip`
+ * where it is not exempt. The singer is read at its sung level and its voice's Volume taper; a cast singer always has a
+ * voice (canSing), and one without has no bus to lift. A robot the roster does not hold, or whose layers it does not
+ * hold, is in neither: such a singer gets no lift. Read once a measure, by takeTuneDip, for the one or two singers.
+ * Under the dev server's `?floor=off` (spec Q5) no singer is lifted, and nothing is read.
+ */
+function singerLifts(
+  singing: ReadonlySet<string>,
+  world: () => ActiveWorld,
+  dip: { exempt: ReadonlySet<string>; gain: number },
+): ReadonlyMap<string, number> {
+  const lifts = new Map<string, number>();
+  if (singing.size === 0 || isFloorOff()) return lifts;
+  try {
+    const { roster } = world();
+    const voiceAt = (robotId: string) => {
+      const robot = roster.find((r) => r.id === robotId);
+      return robot ? storedVoiceOf(robot) : null;
+    };
+    const dipDb = 20 * Math.log10(dip.gain);
+    const rest: number[] = [];
+    for (const [robotId, entry] of compositeVoices) {
+      if (singing.has(robotId) || stationFades.has(robotId)) continue;
+      const voice = voiceAt(robotId);
+      if (!voice) continue;
+      const own = ownVoiceLevel(voice);
+      rest.push(own + floorLiftDb(own) + volumeTaperDb(entry.masterVolume) + (dip.exempt.has(robotId) ? 0 : dipDb));
+    }
+    for (const robotId of singing) {
+      const entry = compositeVoices.get(robotId);
+      const voice = entry ? voiceAt(robotId) : null;
+      if (!entry || !voice) continue;
+      const lift = singerLiftDb(sungVoiceLevel(voice) + volumeTaperDb(entry.masterVolume), rest, floorLiftDb(ownVoiceLevel(voice)));
+      lifts.set(robotId, 10 ** (lift / 20));
     }
   } catch (err) {
     devWarn('[AudioEngine] the singer lift failed', err);
@@ -349,24 +489,31 @@ export function singingIdsOf(cast: MeasureCast | null): ReadonlySet<string> {
  * the next under the same lead at the same level, a robot already deeper under a Highlight. A robot with a station
  * fade recorded is left to its fade, as in writeBusGain. So nothing is written but on a change, and only by the
  * measure's first step.
+ *
+ * Hands back the robots whose bus it ramped. The step's floor lifts are taken before it, so a ramp here lands on the
+ * new lift too, and `writeFloorLifts` leaves those buses alone (backlog 96, spec §1.7).
  */
-function takeTuneDip(measure: number, world: () => ActiveWorld, time: number): void {
-  if (tuneDip !== null && tuneDip.measure === measure) return;
+function takeTuneDip(measure: number, world: () => ActiveWorld, time: number): ReadonlySet<string> {
+  const ramped = new Set<string>();
+  if (tuneDip !== null && tuneDip.measure === measure) return ramped;
   const cast = castIn(world, measure);
   const ramping = [...compositeVoices].filter(([robotId]) => !stationFades.has(robotId));
   const before = ramping.map(([robotId, entry]) => busGainTarget(robotId, entry.masterVolume));
   const singing = singingIdsOf(cast);
-  tuneDip = { measure, ...tuneDipOf(cast), lift: singerLifts(singing, world, measure) };
+  const dip = tuneDipOf(cast);
+  tuneDip = { measure, ...dip, lift: singerLifts(singing, world, dip) };
   emitTuneSingers(singing);
   ramping.forEach(([robotId, entry], i) => {
     const target = busGainTarget(robotId, entry.masterVolume);
     if (target === before[i]) return;
     try {
       rampOver(entry.busGain.gain as unknown as RampableParam, target, TUNE_DIP_RAMP_SECONDS, time);
+      ramped.add(robotId);
     } catch (err) {
       devWarn('[AudioEngine] the tune dip ramp failed', err);
     }
   });
+  return ramped;
 }
 
 /**
@@ -2143,9 +2290,13 @@ export const AudioEngine = {
     // One read of the store for the step, by whichever asks first: the measure's dip, or the notes.
     let world: ActiveWorld | undefined;
     const worldOnce = () => (world ??= activeWorld());
+    // The loudness floor (backlog 96, §1.7): every robot's lift from this step's read, taken before the measure's dip
+    // and written after it, where the dip's own ramp has not already carried it: one write a bus a step.
+    const movedLifts = takeFloorLifts(worldOnce);
     // The world tune's dip (world melody §1.14): taken once a measure, before the measure's first notes, and ramped
     // from this tick's time where it moves a bus.
-    takeTuneDip(at.measure, worldOnce, time);
+    const dipped = takeTuneDip(at.measure, worldOnce, time);
+    writeFloorLifts(movedLifts, dipped, time);
     // Resolve, then schedule each (note cloud plan Task 32): stepNotes is the one place a step becomes notes.
     for (const params of stepNotes(at, time, worldOnce)) {
       // Each note is isolated: an exception from one robot's scheduleNote must not drop the rest of the step.
@@ -2403,6 +2554,8 @@ export const AudioEngine = {
       // The world tune's kept leads and its dip go with the world (world melody §1.13, §1.14); the dial stays.
       tuneCasts = null;
       tuneDip = null;
+      // The loudness floor's lifts go with the world too (backlog 96, §1.7).
+      floorLifts.clear();
       emitTuneSingers(new Set());
       // Reset beatClock so initBeatClock() re-registers its internal tick on next start.
       // transport.cancel() above cleared the old 16n tick; resetBeatClock() lets it be recreated.

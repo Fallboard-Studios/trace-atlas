@@ -211,8 +211,6 @@ const GATE_LKFS = -70;
 const REGISTERS = { 1: 'bass', 2: 'low', 3: 'mid', 4: 'high', 5: 'treble' };
 /** The waves with little or nothing above their fundamental. */
 const PURE_WAVES = new Set(['sine', 'triangle']);
-/** The singer's lift is capped at +12 dB (TUNE_LIFT_MAX_DB): a reading this close is at the cap. */
-const LIFT_CAP_DB = 11.99;
 
 /** A setting the fit reads off a robot, as a number that moves the level about evenly. */
 const FACTORS = [
@@ -312,12 +310,111 @@ function fitSettings(read, own) {
   return { factors, models };
 }
 
+// ========================================
+// THE LOUDNESS FLOOR (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.3-§1.5, §5.3)
+// ========================================
+
+/** Which voice level each programme is read against: the tune and the held note are long notes (2 s), the own
+ *  melody the everyday reading (1 s). */
+const LEVEL_OF_PROGRAMME = { held: 'sung', own: 'own', tune: 'sung' };
+
+/** True when a row carries the four fields the probe writes for the floor (Task 6). */
+const hasFloorFields = (row) =>
+  typeof row.level?.own === 'number' && typeof row.level?.sung === 'number' && typeof row.floorLiftDb === 'number' && typeof row.singerLiftDb === 'number';
+
+/** A row's Volume taper alone, in dB: its bus gain less the bus trim, so 0 at Volume 100 %. */
+const taperOf = (row, trimDb) => row.busGainDb - trimDb;
+
+/** The summed level of `levels` (LKFS) played together, in power. */
+const summedDb = (levels) => 10 * Math.log10(levels.reduce((sum, level) => sum + 10 ** (level / 10), 0));
+
+/** For each programme, the reading less the Volume taper against the robot's level: the mean error (`offset`), and
+ *  the error's sd and its 5th and 95th percentiles about that mean. */
+function estimateTable(read, trimDb) {
+  return Object.fromEntries(Object.entries(LEVEL_OF_PROGRAMME).map(([programme, level]) => {
+    const errors = read.map((r) => r[programme].lk - taperOf(r, trimDb) - r.level[level]);
+    const offset = mean(errors);
+    const centred = errors.map((e) => e - offset);
+    return [programme, { level, offset, sd: deviation(errors), p05: quantile(centred, 0.05), p95: quantile(centred, 0.95) }];
+  }));
+}
+
+/** The shares of robots 6, 10, 15 and 20 LU or more under their own world's median, each robot at `levelOf`. */
+function underWorld(byWorld, levelOf) {
+  const offsets = [];
+  for (const robots of byWorld.values()) {
+    const median = quantile(robots.map(levelOf), 0.5);
+    for (const r of robots) offsets.push(levelOf(r) - median);
+  }
+  return Object.fromEntries([6, 10, 15, 20].map((lu) => [lu, share(offsets, (v) => v <= -lu)]));
+}
+
+/** What the floor's lifts do, added to the own melody's readings by arithmetic (the render stops at the bus). */
+function floorTable(read, byWorld, capDb) {
+  const lifts = read.map((r) => r.floorLiftDb);
+  const lifted = lifts.filter((v) => v > 0);
+  const after = (r) => r.own.lk + r.floorLiftDb;
+  const worlds = [...byWorld.values()];
+  const before = worlds.map((robots) => summedDb(robots.map((r) => r.own.lk)));
+  const afterSums = worlds.map((robots) => summedDb(robots.map(after)));
+  const sums = (values) => ({ median: quantile(values, 0.5), p90: quantile(values, 0.9), max: Math.max(...values) });
+  return {
+    lifted: share(lifts, (v) => v > 0),
+    medianLift: quantile(lifted, 0.5),
+    capped: share(lifts, (v) => v >= capDb - 0.01),
+    under: { before: underWorld(byWorld, (r) => r.own.lk), after: underWorld(byWorld, after) },
+    worldSum: { before: sums(before), after: sums(afterSums), rise: Math.max(...afterSums.map((sum, i) => sum - before[i])) },
+  };
+}
+
+/**
+ * Each robot as its world's one singer: its tune reading plus a lift, undipped, against every other robot of its
+ * world on its own melody plus its floor lift plus the dip. For no lift and for `singerLiftDb`: the share as loud as
+ * every other, as three in four of them and as their median, the median lift and the share at the cap. A singer with
+ * nobody else read in its world is left out.
+ */
+function singerTable(byWorld, capDb, dipDb) {
+  const columns = { none: () => 0, singerLift: (r) => r.singerLiftDb };
+  const cases = [];
+  for (const robots of byWorld.values()) {
+    for (const singer of robots) {
+      const rest = robots.filter((r) => r !== singer).map((r) => r.own.lk + r.floorLiftDb + dipDb);
+      if (rest.length > 0) cases.push({ singer, loudest: Math.max(...rest), threeInFour: quantile(rest, 0.75), median: quantile(rest, 0.5) });
+    }
+  }
+  const table = { n: cases.length };
+  for (const [name, liftOf] of Object.entries(columns)) {
+    const sung = (c) => c.singer.tune.lk + liftOf(c.singer);
+    const lifts = cases.map((c) => liftOf(c.singer));
+    table[name] = {
+      every: share(cases, (c) => sung(c) >= c.loudest),
+      threeInFour: share(cases, (c) => sung(c) >= c.threeInFour),
+      median: share(cases, (c) => sung(c) >= c.median),
+      medianLift: quantile(lifts, 0.5),
+      capped: share(lifts, (v) => v >= capDb - 0.01),
+    };
+  }
+  return table;
+}
+
+/** The three floor tables, or null for each when any read robot lacks the floor's fields (a run from before them). */
+function floorTables(read, byWorld, options) {
+  if (read.length === 0 || !read.every(hasFloorFields)) return { estimate: null, floor: null, singer: null };
+  for (const name of ['capDb', 'dipDb', 'trimDb']) {
+    if (typeof options?.[name] !== 'number') throw new Error(`summarizeLoudness: rows carry the floor's fields, so ${name} is needed`);
+  }
+  return {
+    estimate: estimateTable(read, options.trimDb),
+    floor: floorTable(read, byWorld, options.capDb),
+    singer: singerTable(byWorld, options.capDb, options.dipDb),
+  };
+}
+
 /**
  * Every robot's readings (the probe's rows: a robot's settings and its `held`, `own` and `tune` readings), summarised.
  * A robot counts once every programme read above the gate (`read`); `unread` says how many each programme lost.
  *
- * - `levels`: the shape of the own-melody level (LKFS), the tune's, the tune's with each singer's lift added, the held
- *   note's, and the own melody A-weighted.
+ * - `levels`: the shape of the own-melody level (LKFS), the tune's, the held note's, and the own melody A-weighted.
  * - `withinWorld`: each robot against its own world's median (`offset`), each world's loudest less its quietest
  *   (`range`), and the share of robots 6, 10, 15 and 20 LU or more under their world, and 6 and 10 or more over.
  * - `filters`: the same by bus filter type.
@@ -325,27 +422,34 @@ function fitSettings(read, own) {
  *   each setting's p10 and p90, its LU per unit, the swing between the two, the variance it explains alone and the
  *   share lost without it. `models`: the spread left by a trim that counts a few settings, then more. Both null when
  *   there are too few robots to fit.
- * - `lift`: the singer's lift against the tune as sung, measured from the 75th percentile of the tune (`reference`).
  * - `registers`: by register, the levels and what each small-speaker model takes; `lowRegisters` splits bass and low
  *   by whether their sounding layers are pure waves.
+ * - The loudness floor's three tables, read off each row's `level.own`, `level.sung`, `floorLiftDb` and
+ *   `singerLiftDb`; null when a read robot lacks them. `options` gives the lift's cap (`capDb`), the tune's dip
+ *   (`dipDb`) and the bus trim (`trimDb`, so a row's Volume taper is its `busGainDb` less it); they are needed only
+ *   when the rows carry the fields.
+ *   - `estimate`: by programme, the reading less the taper against the level (§1.3's table).
+ *   - `floor`: the share lifted, the median of the lifts given, the share at the cap, the shares 6, 10, 15 and 20 LU
+ *     under their world before and with the lift, and each world's summed level before and after (§1.4's table).
+ *   - `singer`: each robot as its world's one singer against the rest under the floor and the dip (§1.5's table).
  */
-export function summarizeLoudness(rows) {
+export function summarizeLoudness(rows, options) {
   const programmes = ['held', 'own', 'tune'];
   const isRead = (reading) => typeof reading?.lk === 'number';
   const unread = Object.fromEntries(programmes.map((p) => [p, rows.filter((r) => !isRead(r[p])).length]));
   const read = rows.filter((r) => programmes.every((p) => isRead(r[p]))).map(withSettings);
   const summary = { robots: rows.length, worlds: new Set(rows.map((r) => r.world)).size, read: read.length, unread };
   if (read.length === 0) {
-    return { ...summary, levels: null, withinWorld: null, filters: {}, factors: null, models: null, lift: null, registers: [], lowRegisters: [] };
+    return {
+      ...summary, levels: null, withinWorld: null, filters: {}, factors: null, models: null, registers: [], lowRegisters: [],
+      estimate: null, floor: null, singer: null,
+    };
   }
 
   const own = read.map((r) => r.own.lk);
-  const tune = read.map((r) => r.tune.lk);
-  const lifted = read.map((r) => r.tune.lk + r.tuneLiftDb);
   const levels = {
     own: distribution(own),
-    tune: distribution(tune),
-    tuneLifted: distribution(lifted),
+    tune: distribution(read.map((r) => r.tune.lk)),
     held: distribution(read.map((r) => r.held.lk)),
     ownA: distribution(read.map((r) => r.own.la).filter((v) => typeof v === 'number')),
   };
@@ -379,24 +483,6 @@ export function summarizeLoudness(rows) {
     };
   }
 
-  const reference = quantile(tune, 0.75);
-  const lifts = read.map((r) => r.tuneLiftDb);
-  const liftVaries = lifts.some((v) => v !== lifts[0]);
-  const lift = {
-    reference,
-    asSung: { spread: levels.tune.spread, sd: levels.tune.sd },
-    lifted: { spread: levels.tuneLifted.spread, sd: levels.tuneLifted.sd },
-    none: share(lifts, (v) => v === 0),
-    median: quantile(lifts, 0.5),
-    p90: quantile(lifts, 0.9),
-    capped: share(lifts, (v) => v >= LIFT_CAP_DB),
-    under6: { asSung: share(tune, (v) => reference - v >= 6), lifted: share(lifted, (v) => reference - v >= 6) },
-    under12: { asSung: share(tune, (v) => reference - v >= 12), lifted: share(lifted, (v) => reference - v >= 12) },
-    over3: share(read, (r) => r.tuneLiftDb > 0 && r.tune.lk + r.tuneLiftDb - reference >= 3),
-    // How well the lift follows the real shortfall under the mark.
-    r2: liftVaries ? leastSquares(lifts.map((v) => [v]), tune.map((v) => Math.max(0, reference - v))).r2 : null,
-  };
-
   const registers = Object.values(REGISTERS).map((register) => read.filter((r) => r.register === register)).filter((robots) => robots.length > 0).map((robots) => ({
     register: robots[0].register,
     n: robots.length,
@@ -420,5 +506,5 @@ export function summarizeLoudness(rows) {
     };
   })).filter(Boolean);
 
-  return { ...summary, levels, withinWorld, filters, ...fitSettings(read, own), lift, registers, lowRegisters };
+  return { ...summary, levels, withinWorld, filters, ...fitSettings(read, own), registers, lowRegisters, ...floorTables(read, byWorld, options) };
 }

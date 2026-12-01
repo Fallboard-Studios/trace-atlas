@@ -795,7 +795,8 @@ lifted by `TUNE_LIFT_REFERENCE` (1.8) over its layer-gain sum times how far its 
 capped at +12 dB (`src/engine/tuneLift.ts`). Over the census that is no lift for 27.5 %, a median of +2.4 dB, +9.7 dB
 at p90, and 6.7 % at the cap. It counts layer gain and attack only: not sustain, register, waveform or filter, and
 nothing at all for a robot playing its own melody. A flat ×1.4 velocity lift was tried first and reverted: note
-velocity is clamped at 1, so it topped out around +3 dB.
+velocity is clamped at 1, so it topped out around +3 dB. (Retired by open point 2's floor, below: `tuneLift` is
+deleted.)
 
 **Measured, 2026-11-30 (open point 1).** Every robot's level, read from a render of its own voice.
 
@@ -904,8 +905,25 @@ flags). The live cross-check was a scratch script and is not in the repo.
    hidden lift, worked out live from a robot's settings, raises the quiet tail and leaves the spread; the Volume slider
    keeps its whole range; a singer is louder than the rest, on the same estimate, which retires feature B's formula;
    and on seed a band-pass robot of sine or triangle layers is not dealt the low octaves. The
-   [spec](../specs/ROBOT_LOUDNESS_FLOOR.md) and the [plan](../tasks/ROBOT_LOUDNESS_FLOOR.md) follow it (2026-11-30);
-   the spec's six questions are not yet answered, and nothing is built.
+   [spec](../specs/ROBOT_LOUDNESS_FLOOR.md) and the [plan](../tasks/ROBOT_LOUDNESS_FLOOR.md) follow it (2026-11-30).
+   **Answered: built 2026-11-30 to 12-01** on `feature/robot-loudness-floor` (the plan's 22 tasks; the spec's
+   [§8, "As built"](../specs/ROBOT_LOUDNESS_FLOOR.md#8-as-built)). Every robot's bus is lifted up to a floor of
+   −26 LKFS (read with Volume at 100 %), by at most +12 dB, from an estimate of its voice level worked out from its
+   settings (`src/engine/voiceLevel.ts`) and followed within a sixteenth of any edit; a robot singing the tune is
+   lifted to 3 dB over the loudest robot that is not, on the same estimate and the same cap, and `tuneLift` is deleted;
+   and on seed a band-pass robot whose sounding layers are all sines or triangles, at bass, low or mid, takes the
+   low-pass. Nothing is shown, stored or saved. Both gates kept every pick (Crawford, 2026-12-01). The probe's run
+   (121 worlds at 70 BPM, the fleet as it ships): robots 10 / 15 / 20 LU or more under their world's median go from
+   8.1 / 3.7 / 1.2 % to 4.3 / 1.4 / 0.3 %, with 26.7 % lifted (a median 3.8 dB); the singer is as loud as every other
+   robot in 66.0 % of cases (20.5 % unlifted) and as three in four in 89.6 % (45.4 %); the loudest world's summed
+   level does not move.
+   **Still open after it:** the tail is smaller, not gone (the floor leaves a quiet seeded Volume alone by design, and
+   the estimate does not read a sparse melody or a slow attack on short notes); the band-pass robots at bass whose
+   layers are not all pure, which the seed rule does not cover (the census's sixteen read around −45, twelve of them
+   still 3 LU or more under the floor after +12; spec Q2); Trench now deals no band-pass robot at all, since the rule
+   moves every one, which is his to keep or rule on; the spec's Q1 to Q5 were built at their defaults, not answered
+   in words; and `perf:level --robot-volume-full` no longer finds the Volume slider (since Levels' sub-tabs,
+   roadmap 91), so the floor's effect on a hand-pushed master is unmeasured.
 3. **The octave.** Options include narrowing or raising the bass registers, singing the tune higher than the middle of
    a low robot's range, favouring harmonic-rich waveforms for bass robots, or accepting it as how the bass registers
    sound on small speakers. What the measurement adds: it is the sine and triangle bass robots that vanish (a median

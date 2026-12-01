@@ -51,7 +51,7 @@ Guardrails (must not be relaxed)
 - UI Shell: "All interactive UI (transport, navigation, controls) lives inside ScreenViewport only — never in the decorative SleeveContainer."
 
 Reference docs
-- `docs/AUDIO_SYSTEM.md`: AudioEngine architecture, MIN_LEAD, polyphony rules, scheduling examples, the Audio Load Budget (the dial that caps sounding robots, polyphony and LFOs), power as a pause (the suspended context, the `cold / running / paused` world state, the teardown of a replaced paused world), and the band table (Classic, the theme and aspect columns, the derive functions the deal shares with spawn; roadmap 57).
+- `docs/AUDIO_SYSTEM.md`: AudioEngine architecture, MIN_LEAD, polyphony rules, scheduling examples, the Audio Load Budget (the dial that caps sounding robots, polyphony and LFOs), power as a pause (the suspended context, the `cold / running / paused` world state, the teardown of a replaced paused world), the loudness floor (a hidden lift on a quiet robot's bus, and on a world-tune singer's, worked out from its voice settings; backlog 96), and the band table (Classic, the theme and aspect columns, the derive functions the deal shares with spawn; roadmap 57).
 - `docs/BEAT_CLOCK.md`: How to initialize and use the BeatClock/Transport for measure-based scheduling.
 - `docs/MELODY_SYSTEM.md`: Melody generation rules and step/registry semantics for robot melodies, and the world tune (a seeded two-bar tune, its notes on each chord, a singer's version, the four presentations a span picks from - alternating, duet, wandering, sparse - and who sings each part when; roadmap 95).
 - `docs/HARMONY_SYSTEM.md`: Harmony progression rules and chord selection used by the systems.

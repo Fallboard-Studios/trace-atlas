@@ -3214,22 +3214,42 @@ width), then `robotBusGain(masterVolume)` and the bus filter. Each robot plays t
 - **a held note**: 4 s, in the middle of its range;
 - **its home melody**: `composeRobotMelody`, with the motif accent, the rests and the marks as `stepNotes` reads them
   at a journey level of 0, for 8 measures over the chord table's first four chords;
-- **the world's tune**: `singersTune` at the robot's own floor and range, for 4 measures. The singer's lift
-  (`tuneLift`) is reported beside the reading and added by arithmetic, not rendered.
+- **the world's tune**: `singersTune` at the robot's own floor and range, for 4 measures.
+
+**The loudness floor's reads** (backlog 96, [specs/ROBOT_LOUDNESS_FLOOR.md](specs/ROBOT_LOUDNESS_FLOOR.md)) ride on each
+row beside its readings, worked out by the app's own `src/engine/voiceLevel.ts` and `src/engine/loudnessFloor.ts`:
+`level.own` and `level.sung` (`ownVoiceLevel`, `sungVoiceLevel`), `floorLiftDb`, and `singerLiftDb`, the robot's lift
+as its world's one singer against the other eleven, each at its own level plus its floor lift, its Volume's taper and
+the tune's dip (`TUNE_DIP_DB`). None of them is rendered: the tables add the lifts to the readings by arithmetic, so
+the probe measures the estimate the engine runs, and what the lifts would do, without the engine.
 
 Each render is read four ways: loudness as BS.1770 defines it (K-weighted, gated, in LKFS; a difference is in LU, which
 is a dB), the same A-weighted, and K-weighted after a 4th-order high-pass at 200 Hz and at 400 Hz. The last two are
 stand-ins for a small speaker: models, not measurements of a device.
 
 **Not in the render:** the panner (centre for every robot), the sends and rooms, the master chain, a robot's LFO links,
-the Dynamics velocity roll, the journey's level, and the tune's dip. A slow robot's level follows its journey (its
+the Dynamics velocity roll, the journey's level, the tune's dip, and the floor's and the singer's lifts. A slow robot's level follows its journey (its
 ties lengthen its notes), so for a robot whose attack is long against its home melody's notes the reading is the quiet
 end of what it does live.
 
 It prints the spread of each programme's level; each robot against its own world's median; the same by bus filter
 type; a straight-line fit of the own-melody level on eleven settings (what each one moves, and the spread a trim
-counting a few of them would leave); the singer's lift against the tune as sung; and, by register, what each
-small-speaker model takes.
+counting a few of them would leave); the loudness floor's three tables; and, by register, what each small-speaker
+model takes. The floor's tables:
+
+- **The voice level against the render.** For each programme (the own melody against `level.own`; the tune and the
+  held note against `level.sung`), the reading less its Volume taper, less the level: the mean error, which is how far
+  the offset is out and should read 0, and the error's sd and 5th to 95th percentile about it.
+- **The floor**, on the own melody: the share lifted, the median lift and the share at the cap; the shares 6, 10, 15
+  and 20 LU or more under their world's median as seeded and with the lift; and a world's summed level (median, p90,
+  loudest) as seeded and with the lift, and the most any one world rose.
+- **The singer**, each robot in turn as its world's one singer, its tune reading against the rest on their own melodies
+  under the floor and the dip: with no lift and with `singerLiftDb`, the share as loud as every other robot, as three
+  in four of them and as their median, the median lift and the share at the cap.
+
+A saved run from before these fields prints a line saying it has no voice levels instead. **`--summarize` reads the
+levels and lifts a run saved**, worked out at the constants that run had, so it cannot show a moved offset, floor, cap
+or margin: after moving one, make a full run.
 
 | Flag | Meaning |
 |---|---|
@@ -3260,6 +3280,45 @@ backlog's numbers (a median −31.5 LKFS and 17.8 LU from p10 to p90 on the own 
 the offline fix switched off the run stopped at the pitch check (0 Hz) and exited 1; with no server it exited 1 naming
 the problem. The full run took 32 minutes. The backlog's live cross-check (a powered-on world's robots tapped through
 a copy of their bus: 11 of 12 within 3 LU of their offline number) was a scratch script and is not part of this probe.
+
+### The loudness floor's run (2026-12-01, backlog 96)
+
+The fleet as it ships: the seed rule in, the offsets, the floor (−26 LKFS), the cap (+12 dB) and the singer's margin
+(3 dB) at their shipped values. `feature/robot-loudness-floor` with the two offsets moved (the plan's Task 7, run 2), a
+fresh dev server, all 121 sim worlds at 70 BPM, 1,946 s; both self-checks pass; 1,452 of 1,452 robots read in every
+programme; 78 band-pass robots. The run before the offsets moved (Task 7's run 1, at the first cuts −14.4 and −16.1)
+read the plan's Task 15 run to the last printed digit, and set the offsets from its mean errors (+0.04, −0.02).
+
+| The voice level against the render | Offset | Error sd | 5th to 95th percentile |
+|---|---|---|---|
+| Own melody, against `level.own` | +0.00 | 4.29 LU | −7.2 to +6.4 |
+| The tune, against `level.sung` | +0.00 | 2.31 LU | −3.4 to +4.1 |
+| A held note, against `level.sung` | −1.75 | 2.30 LU | −3.5 to +4.0 |
+
+| The floor (own melody) | As seeded | With the floor |
+|---|---|---|
+| Robots lifted | none | 26.7 % (a median 3.8 dB; 2.6 % at the cap) |
+| 6 / 10 / 15 / 20 LU or more under their world's median | 16.0 / 8.1 / 3.7 / 1.2 % | 12.7 / 4.3 / 1.4 / 0.3 % |
+| A world's summed level: median, p90, loudest | −18.2, −14.8, −11.0 | −17.8, −14.5, −11.0 |
+
+The most any one world rose is 5.64 dB: a quiet world whose quiet robots were lifted.
+
+| The singer is as loud as, or louder than | No lift | `singerLiftDb` |
+|---|---|---|
+| every other robot | 20.5 % | 66.0 % |
+| three in four of the others | 45.4 % | 89.6 % |
+| the others' median | 64.1 % | 95.2 % |
+| median lift / at the cap | — | 6.7 dB / 21.6 % |
+
+Every probe criterion of the spec's §5.5 is met; the full reading, and each number beside the spec's, is in
+[tasks/ROBOT_LOUDNESS_FLOOR.md](tasks/ROBOT_LOUDNESS_FLOOR.md), Results, "Task 7". The JSON was not kept; a re-run is
+about 33 minutes.
+
+**What the floor costs.** `ownVoiceLevel` took 32.1 µs a call on this desktop under Node (a throwaway script: a bass
+robot of three sawtooth layers, median of five runs of 10,000), so 0.39 ms for twelve at once, against a sixteenth of
+150 ms at 100 BPM; the engine works a level out again only when a setting it reads has changed. A phone was not
+timed. With the floor on, `perf:level`'s seven links stayed under full scale; see
+[AUDIO_SYSTEM.md](AUDIO_SYSTEM.md) Headroom, "Measured", for that run's two limits.
 
 ## Recording a new baseline
 

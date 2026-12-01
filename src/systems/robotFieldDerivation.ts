@@ -44,8 +44,9 @@ const LAYER_GAIN_STEP = 0.01;
 /** Rounds each oscillator layer's Detune to a whole cent (SEEDED_SLIDER_VALUE_QUANTIZATION follow-up). */
 const DETUNE_STEP = 1;
 
-/** Share of accent robots that are bandpass rather than lowpass (never highpass: it would thin a robot out of the mix).
- *  A plain coin over the accent robots, not a band. */
+/** Share of accent robots the type coin lands bandpass rather than lowpass (never highpass: it would thin a robot out of
+ *  the mix). A plain coin over the accent robots, not a band; the seed rule (deriveVoiceFields) turns a few of its
+ *  bandpass robots lowpass, so the dealt share is a little under it. */
 const ACCENT_BANDPASS_SHARE = 0.4;
 /** Mirrors the Resonance slider's own step (SEEDED_SLIDER_VALUE_QUANTIZATION). */
 const FILTER_Q_STEP = 0.1;
@@ -263,6 +264,24 @@ export function currentVoiceBands(): Pick<BandTable, VoiceDrawKey> {
 /** The voice a robot draws: its bus filter, its base waveform and its fixed 3-layer Signature Array. */
 type VoiceFields = Pick<AudioAttributes, 'filterFreq' | 'filterQ' | 'filterType' | 'waveform' | 'layers'>;
 
+/** The registers a band-pass takes too much from a pure voice for the loudness floor's cap to give back
+ *  (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.6, F12: a median 34, 28 and 21 dB against a cap of 12). */
+const SEED_RULE_REGISTERS: readonly OctaveRegisterId[] = ['bass', 'low', 'mid'];
+
+/** The waves with no upper harmonics worth the name: a band-pass over the accent band leaves them nothing at low pitch. */
+const PURE_WAVES: ReadonlySet<WaveformType> = new Set(['sine', 'triangle']);
+
+/** Whether `octaveRange` is one of the seed rule's registers. A range that is none of the five registers is not. */
+function inSeedRuleRegister(octaveRange: readonly [number, number]): boolean {
+  return SEED_RULE_REGISTERS.some((id) => OCTAVE_REGISTERS[id][0] === octaveRange[0] && OCTAVE_REGISTERS[id][1] === octaveRange[1]);
+}
+
+/** Whether every sounding layer (dealt a gain above 0, spec F13) is a sine or a triangle, and one sounds. */
+function isPureVoice(layers: readonly OscillatorLayer[]): boolean {
+  const sounding = layers.filter((layer) => layer.gain > 0);
+  return sounding.length > 0 && sounding.every((layer) => PURE_WAVES.has(layer.type));
+}
+
 /**
  * A robot's seeded voice at `offset` under `bands` - the theme's at spawn (currentVoiceBands), a Voice aspect's when the
  * deal re-derives it (docs/tasks/OFF_SCREEN_REVISIONS.md Task 10: resolveBands(theme, { voice })). Extracted from
@@ -271,9 +290,21 @@ type VoiceFields = Pick<AudioAttributes, 'filterFreq' | 'filterQ' | 'filterType'
  * detune, phase), the waveforms now picked through the robot.waveform PickBand (pickWaveform). The layers' detune draws
  * centred over the robot.detune band (docs/tasks/THEME_AND_ASPECTS_REFINEMENT.md T6), so most layers sit at or near its
  * middle, 0 cents under Classic; the phase follows no band. Every draw is even (docs/specs/EVEN_SEEDED_DRAWS.md), so
- * each `lit` and ACCENT_BANDPASS_SHARE is the share it names.
+ * each `lit` and ACCENT_BANDPASS_SHARE is the share the coin lands on.
+ *
+ * The seed rule (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.6): `octaveRange` is the robot's seeded register (the spawn's own
+ * draw, the deal's `audioAttributes.octaveRange`). A robot whose coin lands band-pass, whose every sounding layer is a
+ * sine or a triangle, and whose register is bass, low or mid takes the low-pass instead, at the cutoff and Q it drew: no
+ * lift can reach such a voice. The filter gives way, not the register (F11), so the register, the melody and the seeded
+ * Volume stand. Every draw is still taken at its dataId and offset; only the type moves, so the dealt band-pass share
+ * is a little under the coin's. Undefined (a register not known) leaves the coin's type. A hand edit is never bent.
  */
-export function deriveVoiceFields(noiseMap: NoiseFunction2D, offset: number, bands: Pick<BandTable, VoiceDrawKey>): VoiceFields {
+export function deriveVoiceFields(
+  noiseMap: NoiseFunction2D,
+  offset: number,
+  bands: Pick<BandTable, VoiceDrawKey>,
+  octaveRange: readonly [number, number] | undefined,
+): VoiceFields {
   // Seeded bus filter (determines detail level): a common robot is an open lowpass, an accent robot
   // a darker, resonant one (lowpass or bandpass). The cutoff keeps its own dataId in both tiers.
   // The accent band's `lit` is the accent share (robot.accentFilterFreq); the open cutoff and the accent Q are bands too.
@@ -285,7 +316,7 @@ export function deriveVoiceFields(noiseMap: NoiseFunction2D, offset: number, ban
   const filterQ = accent
     ? quantizeToStep(getUniformSeededVal(noiseMap, 'robot.audio.filterQ', offset, accentQ.min, accentQ.max), 0, FILTER_Q_STEP)
     : ROBOT_BUS_FILTER_Q;
-  const filterType: RobotFilterType = accent && getUniformSeededVal(noiseMap, 'robot.audio.filter.type', offset, 0, 1) < ACCENT_BANDPASS_SHARE
+  const coinType: RobotFilterType = accent && getUniformSeededVal(noiseMap, 'robot.audio.filter.type', offset, 0, 1) < ACCENT_BANDPASS_SHARE
     ? 'bandpass'
     : 'lowpass';
 
@@ -312,6 +343,11 @@ export function deriveVoiceFields(noiseMap: NoiseFunction2D, offset: number, ban
     };
     layers.push(layerWave);
   }
+
+  // The seed rule (spec §1.6), read once the layers are drawn: a pure voice in the low octaves is a lowpass, which only
+  // moves a robot whose coin landed bandpass.
+  const filterType: RobotFilterType =
+    octaveRange !== undefined && inSeedRuleRegister(octaveRange) && isPureVoice(layers) ? 'lowpass' : coinType;
   return { filterFreq, filterQ, filterType, waveform, layers };
 }
 

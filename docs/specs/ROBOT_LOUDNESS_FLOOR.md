@@ -17,7 +17,9 @@ the restate, "write the intent file"). Backlog
 [96](../todo/backlog.md#96-audio-robots-are-wildly-uneven-in-loudness-and-bass-robots-vanish-on-small-speakers), open
 point 2. Open point 3 (bass on small speakers) is not here. **Not yet approved in words.** Crawford asked for the plan
 on 2026-11-30 without answering §7.2, so [the plan](../tasks/ROBOT_LOUDNESS_FLOOR.md) takes each default as standing
-and names the tasks a different answer would move.
+and names the tasks a different answer would move. **Built 2026-11-30 to 2026-12-01** on
+`feature/robot-loudness-floor`; both gates kept every pick, and every §5.5 criterion is met (one by the code rather
+than a test). See [§8, "As built"](#8-as-built).
 
 **Where the facts come from.** Everything marked **(code)** was read on 2026-11-30 on `docs/backlog-96-intent`, which
 sits on `main` at 3930d3ed (PR #665). Everything marked **(run)** is arithmetic over the saved full run of
@@ -153,6 +155,10 @@ recomputed only when a setting it reads has changed (§1.7).
   Volume of 65 % sits 14 dB under the floor's level.
 - **Nothing is turned down.** The lift is never under 0 dB.
 - **A robot the cap cannot reach stays quiet.**
+- **Kept at Gate A** (Crawford, 2026-12-01: "keep them all"): the floor at −26 and the cap at +12, read against the
+  built probe's tables ([the plan's Results, "Task 7"](../tasks/ROBOT_LOUDNESS_FLOOR.md#task-7-2026-12-01-the-run-and-the-two-offsets)).
+  On the fleet after the seed rule they lift 26.7 % (a median 3.8 dB; 2.6 % at the cap) and leave 4.3 / 1.4 / 0.3 %
+  at 10 / 15 / 20 LU.
 
 **What it does to the seeded fleet (run),** the lift added to each reading by arithmetic, at a floor of −26 and a cap
 of +12:
@@ -195,6 +201,9 @@ Taken once a measure by `takeTuneDip`, as today, for each robot singing a bar of
 - **A Highlight still wins.** A singer that a live Highlight dips keeps its floor lift and loses the rest, as it loses
   `tuneLift` today.
 - **`tuneLift` is retired:** the function, its test, `TUNE_LIFT_REFERENCE` and `TUNE_LIFT_MAX_*`.
+- **Kept at Gate A** (Crawford, 2026-12-01): the margin at 3 dB and the cap at +12. On the built probe the singer is
+  as loud as every other robot for 66.0 %, as three in four for 89.6 %, as the median for 95.2 % (a median lift
+  6.7 dB, 21.6 % at the cap).
 
 **What it does (run).** Each robot in turn as its world's one singer, the rest on their own melodies under the floor
 and the dip (−4 dB), the lifts added by arithmetic:
@@ -219,7 +228,7 @@ says a band-pass takes from a one-layer pure robot a median 34 dB at bass, 28 at
 treble. The cap is 12. The census agrees where it has robots: the four pure band-pass robots at bass read a median
 −57 with Volume at 100 % (three of them read nothing on at least one programme), the eight at mid −45 (five of them still 3 LU or more under the floor
 after +12), against −22.5 for the fleet. There is no pure band-pass robot at low in the census; the estimate puts it
-between the two. So "the low octaves" are bass, low and mid (**F12**).
+between the two. So "the low octaves" are bass, low and mid (**F12**). Kept at Gate A (Crawford, 2026-12-01).
 
 **Which side gives way (F11, Q1).** This spec proposes that the **filter** gives way: such a robot takes the accent's
 low-pass, at the cutoff and Q it drew. Its register, its melody, its seeded Volume and its body are what they were.
@@ -447,7 +456,8 @@ programme; the tail with the floor's lift added; the singer's table.
 
 ### 5.5 Success criteria
 
-First cuts; Gate A may move any of them.
+First cuts; Gate A may move any of them. Gate A (2026-12-01) kept them all, and every probe criterion below was met
+on the built probe (the plan's Results, "Task 7").
 
 - **His ear (Gate B):** no robot he has to hunt for, and the tune always clear.
 - The voice level follows the render to 2.5 LU (sd) on the tune and 4.5 LU on the own melody (the probe).
@@ -527,3 +537,94 @@ First cuts; Gate A may move any of them.
 - **Q5. A dev-server switch, `?floor=off`,** for the ear gate's comparison? *Default: yes, dev only, as `?tune=` is.*
 - **Q6. CLAUDE.md:** may AUDIO_SYSTEM.md's reference line name the loudness floor? *Default: yes, one clause, his
   wording.*
+
+---
+
+## 8. As built
+
+Built 2026-11-30 to 2026-12-01 on `feature/robot-loudness-floor`, the plan's 22 tasks one commit each
+([the plan](../tasks/ROBOT_LOUDNESS_FLOOR.md); its Results hold every run, mutant count and check). Q1 to Q5 were
+built at their defaults, not answered in words. Q6 was answered at Task 22 (Crawford, 2026-12-01): CLAUDE.md's
+AUDIO_SYSTEM.md line gains one clause, "the loudness floor (a hidden lift on a quiet robot's bus, and on a world-tune
+singer's, worked out from its voice settings; backlog 96)", the wording shown to him and picked before its commit. The docs §2 names are updated (AUDIO_SYSTEM.md,
+MELODY_SYSTEM.md, PERFORMANCE.md, PROCEDURAL_GENERATION.md, backlog 96); COMPANIES.md needed nothing, since it names
+`deriveVoiceFields` without its inputs.
+
+### 8.1 The constants as shipped
+
+All in `src/engine/audioEngine/headroom.ts` unless named.
+
+| Constant | Value | Where it came from |
+|---|---|---|
+| `LOUDNESS_FLOOR_LKFS` | −26 | first cut, kept at Gate A |
+| `LOUDNESS_LIFT_MAX_DB` | 12 | first cut, kept at Gate A |
+| `TUNE_SINGER_MARGIN_DB` | 3 | first cut, kept at Gate A |
+| `FLOOR_NOTE_SECONDS`, `TUNE_NOTE_SECONDS` | 1, 2 | F3, unchanged |
+| `OWN_LEVEL_OFFSET_DB` | −14.36 | first cut −14.4, moved +0.04 by the plan's Task 7 run |
+| `SUNG_LEVEL_OFFSET_DB` | −16.12 | first cut −16.1, moved −0.02 by the same run |
+| The seed rule's registers (`SEED_RULE_REGISTERS`, `robotFieldDerivation.ts`) | bass, low, mid | F12, kept at Gate A |
+| A moved lift's ramp (`VOLUME_RAMP_SECONDS`, `AudioEngine.ts`) | 0.05 s | the Volume's own ramp; a first lift is a point |
+
+### 8.2 What each gate moved
+
+- **Gate B** (Crawford, 2026-12-01, desktop, on the first-cut constants): "everything sounds good". Nothing moved.
+- **Gate A** (Crawford, 2026-12-01, on the plan's Task 7 tables): "keep them all". Nothing moved.
+- **The order was not §5.4's.** The engine (Phases 3 and 4), the seed rule (Phase 5) and Gate B (Phase 6) were built
+  on Crawford's prompts before the plan's Task 7 run and Gate A, so the live branch lifted robots on first cuts before
+  anyone had read the built estimate's numbers, and Gate B heard them. Task 7 then read the fleet after the seed rule,
+  not the census before it, and moved the two offsets by 0.04 and 0.02 dB: a floor lift under the cap is 0.04 dB
+  lower than what Gate B heard, and a singer's lift set by the mark 0.02 to 0.06 dB higher.
+
+### 8.3 §5.5, criterion by criterion
+
+| Criterion | Built | |
+|---|---|---|
+| His ear: no robot to hunt for, the tune always clear | "everything sounds good" (Gate B, desktop) | met |
+| The level follows the render: tune ≤ 2.5 LU sd, own melody ≤ 4.5 | 2.31, 4.29 | met |
+| With the floor, 10 / 15 / 20 LU under the world's median: ≤ 5 / 2 / 0.5 % | 4.3 / 1.4 / 0.3 % (8.1 / 3.7 / 1.2 as seeded) | met |
+| A singer as loud as three in four of the others, as dipped: ≥ 85 % | 89.6 % (45.4 % unlifted) | met |
+| A singer as loud as every other: ≥ 60 % | 66.0 % (20.5 % unlifted) | met |
+| The loudest world's summed level rises ≤ 0.5 dB | 0.0 dB (one quiet world rose 5.64 dB) | met |
+| `perf:level` keeps the master under full scale | 0 of 239 readings at full scale on all seven links, peak −3.8 dB | met, with two limits (below) |
+| No lift under 0 dB or over the cap; a Volume of 0 is silence (tests) | `loudnessFloor.test.ts`; `AudioEngine.floor.test.ts` ("keeps a Volume of 0 at 0 whatever the lift", "lifts a buried robot by the cap and no more") | met |
+| No robot's stored setting is written (tests) | no test asserts it; the lift code reads `world().roster` and has no store write | met by the code, not by a test |
+| An edit moves the lift within one sixteenth, by a ramp (tests) | `AudioEngine.floor.test.ts`, Task 10's describe | met |
+| No dealt robot band-pass, all pure and at bass, low or mid, under Classic and Trench (a test) | `spawnSystem.evenDraws.test.ts` | met |
+| `tuneLift` and its constants gone; §2's docs updated; Gate B's answers recorded | `tuneLift.ts` and its test deleted (Task 13); docs Tasks 20 to 22; the plan's Results, "Phase 6" | met |
+
+`perf:level`'s two limits: its hand-pushed runs went without their robot Volumes at 100 %, because
+`--robot-volume-full` no longer finds the Volume slider (likely since Levels' sub-tabs, roadmap 91; not fixed here),
+and every world now reads far quieter than at roadmap 54's gate, so what the floor adds to the master is not isolated.
+
+### 8.4 Where the build left this spec
+
+- **A moved lift ramps over `VOLUME_RAMP_SECONDS` (0.05 s), not over one tick** (§1.7 said "over one tick"); a
+  robot's first lift is a point at the tick, so its first note starts lifted (the plan's Q7).
+- **No lift when no melody is registered**, as the notes take none; and a robot whose layers the store does not hold
+  gets no lift, as §1.5 says of the singer.
+- **The level reads `robot.octaveRange`**, the stored register, not the journey's live range, and a layer with no gain
+  as sounding at 1, as `reserveVoice` builds it.
+- **The singer's rest works its floor lifts out again** from the store rather than reading the kept ones; the
+  singer's and the rest's Volumes are the voices' own, so a Volume edit reaches the singer's lift at the next bar line.
+- **The names the plan pinned:** `ownVoiceLevel` and `sungVoiceLevel` over `estimateVoiceLevel`; the engine's floor
+  tests in their own file, `AudioEngine.floor.test.ts` (36 cases).
+- **The seed rule reads the register by its range**, one of the three registers end for end; a range that is none of
+  the five, or an unknown register (`undefined`), keeps the coin; a voice with no sounding layer is not pure. It moves
+  12 of 1,452 robots under Classic and **every band-pass robot under Trench**, so Trench deals none (foreseen in §1.6,
+  reason 1; his to keep or rule on). The dealt band-pass share under Classic is 0.33 to 0.38 of the accents.
+- **`?floor=off` reads `off` alone** (any case), once at boot; `0`, `false` and a bare `?floor` leave the floor on.
+- **A held note reads 1.75 LU under the sung level.** It is not one of the two programmes an offset is set for, so
+  it is left there.
+- **`--summarize` cannot show a moved constant**: it reads the levels and lifts a run saved. Task 7 made a second full
+  run after moving the offsets.
+- **The estimate costs 32.1 µs a call** on a desktop under Node, 0.39 ms for twelve, against a 150 ms sixteenth at
+  100 BPM; it runs only on a change. A phone was not timed.
+- **Noticed, not touched:** the engine and the probe give every layer the first layer's pulse width, where the
+  estimate reads each layer's own. No seeded robot carries a pulse width, so only a hand edit reaches it.
+
+### 8.5 Not done
+
+No listen or look at Checkpoints B, C or D in session. Crawford listened, and on 2026-12-01 called Checkpoints A to
+D checked, their review boxes included ("call the checkpoints checked. i listened."). Not run: a phone, a
+theme other than Classic in the probe (Trench only in the seed rule's test), 40 BPM. Backlog 96's open point 3 (bass
+on small speakers) waits for his phone listen.
