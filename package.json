@@ -20,6 +20,7 @@
     "perf:audio-census": "node scripts/perf/audio-census.mjs",
     "perf:idle": "node scripts/perf/idle-paint.mjs",
     "perf:level": "node scripts/perf/output-level.mjs",
+    "perf:loudness": "node scripts/perf/robot-loudness.mjs",
     "perf:trace": "node --max-old-space-size=6000 scripts/perf/trace-summary.mjs",
     "sketch:bands": "vitest run --config vitest.sketch.config.ts"
   },

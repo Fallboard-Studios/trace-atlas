@@ -3191,6 +3191,76 @@ quiet re-run above replaces it. Before any `perf:audio` run, close the dev page 
 **Not measured:** a phone. The journey's busy side and the fleet moving together were heard on Crawford's desktop
 only.
 
+## Robot loudness — `npm run perf:loudness` (backlog 96, 2026-11-30)
+
+Where `perf:level` reads how loud the whole output is, this reads **how loud each seeded robot is, alone on its bus**.
+Built for backlog [96](todo/backlog.md) (robots uneven in loudness), whose "Measured" section holds the first full
+run's findings. It is the tool for re-measuring when a trim or a seeding change is tried.
+
+```
+npm run dev                                              # terminal 1: the DEV server (a served build will not do)
+npm run perf:loudness -- --worlds 2                      # terminal 2: a two-world trial, about a minute
+npm run perf:loudness -- --json loudness.json            # all 121 sim worlds, about half an hour
+npm run perf:loudness -- --summarize loudness.json       # the tables again from a saved run, no browser
+```
+
+It drives headless Chrome over the DevTools Protocol as the other probes do, loads the app's page without powering it
+on, and renders there, offline (`Tone.Offline`, mono, 48 kHz), every robot `generateRobotRosterBaseline` seeds for
+each sim world (`SIM_SEED_COORDS`, 12 robots a world, under the bands the page loads with: Classic). It needs the dev
+server because the page-side code imports the app's source modules by path. The voice is the engine's own:
+`createCompositeVoice` built as `reserveVoice` builds it (the sounding layers, the shared phase, detune and pulse
+width), then `robotBusGain(masterVolume)` and the bus filter. Each robot plays three programmes at `--bpm`:
+
+- **a held note**: 4 s, in the middle of its range;
+- **its home melody**: `composeRobotMelody`, with the motif accent, the rests and the marks as `stepNotes` reads them
+  at a journey level of 0, for 8 measures over the chord table's first four chords;
+- **the world's tune**: `singersTune` at the robot's own floor and range, for 4 measures. The singer's lift
+  (`tuneLift`) is reported beside the reading and added by arithmetic, not rendered.
+
+Each render is read four ways: loudness as BS.1770 defines it (K-weighted, gated, in LKFS; a difference is in LU, which
+is a dB), the same A-weighted, and K-weighted after a 4th-order high-pass at 200 Hz and at 400 Hz. The last two are
+stand-ins for a small speaker: models, not measurements of a device.
+
+**Not in the render:** the panner (centre for every robot), the sends and rooms, the master chain, a robot's LFO links,
+the Dynamics velocity roll, the journey's level, and the tune's dip. A slow robot's level follows its journey (its
+ties lengthen its notes), so for a robot whose attack is long against its home melody's notes the reading is the quiet
+end of what it does live.
+
+It prints the spread of each programme's level; each robot against its own world's median; the same by bus filter
+type; a straight-line fit of the own-melody level on eleven settings (what each one moves, and the spread a trim
+counting a few of them would leave); the singer's lift against the tune as sung; and, by register, what each
+small-speaker model takes.
+
+| Flag | Meaning |
+|---|---|
+| `--url` | The dev server's app URL (default `http://localhost:5173/trace-atlas/`). |
+| `--bpm` | The tempo every programme is played at (default 70, the middle of Classic's band). |
+| `--worlds` | How many of the 121 sim worlds to render, from the first (default 121). |
+| `--json path` | Also write every robot's settings and readings, and the summary. |
+| `--summarize path` | Print the summary of a file `--json` wrote, without a browser. |
+| `--chrome` / `--port` | As `perf:audio`; the port defaults to 9337. |
+
+**Every run checks itself first** and stops if a check fails: a full-scale 997 Hz sine through `Tone.Offline` must read
+−3.01 LKFS, and a released note must keep its pitch (220 Hz). The second is there for a trap. Inside the app's page,
+`Tone.Offline` renders every released note at 0 Hz: the oscillator patch ([src/engine/tonePatches.ts](../src/engine/tonePatches.ts))
+disconnects a node's frequency in `onended`, and Tone's offline context runs every timeout before it renders. A 0 Hz
+note is a constant, so its plain level looks right while its loudness reads as silence. The probe drops that handler in
+its own page, for offline contexts only. The app never calls `Tone.Offline`, so nothing a user hears is affected.
+
+An offline render is not a timing measurement: other work on the machine slows it down and changes no number, so the
+idle-machine rule of [measurement hygiene](#measurement-hygiene) does not apply. The orphaned-Chrome check does (the
+temp profiles carry the same `trace-atlas-perf` prefix).
+
+Only the loudness reader and the summary are unit-tested (`scripts/perf/robot-loudness-lib.mjs`); the page-side render
+and the Chrome plumbing are verified by real runs.
+
+Verified 2026-11-30 (dev server on `docs/backlog-96-measure`): a two-world run read the same as the scratch probe the
+backlog's numbers came from (360 readings, no difference); `--summarize` over that probe's saved full run printed the
+backlog's numbers (a median −31.5 LKFS and 17.8 LU from p10 to p90 on the own melody, 1,449 of 1,452 robots read); with
+the offline fix switched off the run stopped at the pitch check (0 Hz) and exited 1; with no server it exited 1 naming
+the problem. The full run took 32 minutes. The backlog's live cross-check (a powered-on world's robots tapped through
+a copy of their bus: 11 of 12 within 3 LU of their offline number) was a scratch script and is not part of this probe.
+
 ## Recording a new baseline
 
 After a fix from 17.2.2–17.2.5, re-run `npm run perf` 3× at the same settings, compare medians against the table above, and add a dated row/section here rather than overwriting it, so the history of what each fix bought stays visible.

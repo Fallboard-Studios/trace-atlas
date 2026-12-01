@@ -29,7 +29,7 @@ never reused or renumbered when an item moves.
 **Numbering (Crawford, 2026-11-02): one counter across the three todo files.** From 58 on, a new roadmap phase or
 backlog item takes the next number after the highest in *either* file, so a number names one item wherever it is
 written (roadmap 58 and 59, backlog 60–63 were the first). The earlier overlap (roadmap and backlog each run from 1
-into the 50s) stays as it is: nothing is renumbered. The next free number is 96.
+into the 50s) stays as it is: nothing is renumbered. The next free number is 97.
 
 ## Open items
 
@@ -774,7 +774,9 @@ p10 to p90):
 - **Attack**: median 0.75 s; 40 % of robots over 1 s. A note shorter than the attack never reaches full level, though the
   development floor (`developmentFloor`, `ATTACK_REACH_SHARE` 0.5) already ties away notes the attack cannot climb halfway.
 - **Sustain**: 0.11 to 0.91, so a long note's level after the decay can sit anywhere from about −19 dB to about −1 dB.
-- **Volume** (`robot.masterVolume`): 0.65 to 0.90, only about 3 dB.
+- **Volume** (`robot.masterVolume`): 0.65 to 0.90 of the slider, which the 40 dB taper (`volumePositionToGain`) turns
+  into about 10 dB of bus gain. (Corrected 2026-11-30 by the measurement below. This line first said "only about 3 dB",
+  which read the slider position as a gain.)
 - **Filter**: 6.2 % of robots are bandpass accent robots, and 5.4 % have a cutoff under 1 kHz (`robot.accentFilterFreq`,
   400–2500 Hz, Q 3–8).
 - **Waveform**: each layer is an even five-way pick (`robot.waveform`), so about two in five layers are sine or
@@ -795,17 +797,114 @@ at p90, and 6.7 % at the cap. It counts layer gain and attack only: not sustain,
 nothing at all for a robot playing its own melody. A flat ×1.4 velocity lift was tried first and reverted: note
 velocity is clamped at 1, so it topped out around +3 dB.
 
+**Measured, 2026-11-30 (open point 1).** Every robot's level, read from a render of its own voice.
+
+*Method.* An offline render (`Tone.Offline`, mono, 48 kHz) of each of the 1,452 census robots (about 740 distinct
+voices: a company member has its founder's), run in the dev server's page in headless Chrome. The voice is the engine's own:
+`createCompositeVoice` built as `reserveVoice` builds it (the sounding layers, the shared phase, detune and pulse width),
+then `robotBusGain(masterVolume)` and the bus filter. Each robot plays three programmes at 70 BPM: one 4 s note in the
+middle of its range; its home melody (`composeRobotMelody`, with the motif accent, rests and marks as `stepNotes` reads
+them at a journey level of 0, velocity 0.6) for 8 measures over the table's first four chords; and the world's tune
+(`singersTune` at its own floor and range) for 4 measures. The reading is loudness as BS.1770 defines it (K-weighted,
+gated, in LKFS; a difference is in LU, which is a dB). Three more readings ride with it: A-weighted, and K-weighted after
+a 4th-order high-pass at 200 Hz and at 400 Hz, two stand-ins for a small speaker. Those two are models: no laptop or
+phone was measured.
+
+*The tool, checked.* A full-scale 997 Hz sine reads −3.01 LKFS, in the reader alone and through `Tone.Offline`. The A
+curve is within 0.1 dB of the standard from 63 Hz to 1 kHz (0.3 dB over at 4 kHz). Against the live engine: in a
+powered-on world (0:0, 78 BPM, the tune dial at 0) each robot's composite output was tapped through a copy of its bus
+for five minutes. Eleven of the twelve read within 3 LU of their offline number (mean 0.7 under, the largest gaps 2.9
+under and 3.0 over). The twelfth read 10.2 LU over; it is the journey case under "Limits".
+
+*Not in the render:* the panner (centre for all), the sends and rooms, the master chain, a robot's LFO links, the
+Dynamics velocity roll, the journey's level, and the tune's dip and lift (the lift is added to the tune's reading by
+arithmetic).
+
+**What it found.**
+
+1. **The spread is real and large.** On its own melody a robot reads a median −31.5 LKFS, p10 −42.0, p90 −24.2: 17.8 LU
+   from p10 to p90. Inside one world the loudest and the quietest robot are a median 20.6 LU apart (11.5 to 31.8 over
+   p10 to p90 of the worlds). Against its own world's median, 16.4 % of robots sit 6 LU or more under (two of twelve),
+   8.6 % 10 or more (one of twelve), 4.1 % 15 or more and 1.5 % 20 or more. On the tune the spread is 16.8 LU.
+2. **The near-silent robots are the band-pass ones.** The 6.2 % of robots with a band-pass bus filter (90 of 1,452)
+   read a median −46.3 LKFS against −31.0 for a low-pass robot: 15 LU quieter, a median 12.3 LU under their own world's
+   median and 24.9 under at p10. Of the 22 robots 20 LU or more under their world, 17 are band-pass. The only three
+   robots that read nothing above −70 LKFS are band-pass bass robots of sine and triangle layers: the band sits at 800
+   to 2,500 Hz (Q 5 to 7), the notes under 250 Hz, and those waves have little or nothing up there to pass.
+   Without the band-pass robots the tail shrinks (5.3 % are 10 LU or more under their world) but the spread stays:
+   16.3 LU.
+3. **What moves the level, ranked** (a straight-line fit of the own-melody reading on eleven settings; the swing is
+   the fit's change from a setting's p10 to its p90):
+
+   | Setting | Swing | Note |
+   |---|---|---|
+   | Band-pass filter | 16.5 LU | for the 6.2 % that have one |
+   | Layer-gain sum | 10.5 LU | 0.9 LU a dB over 11.6 dB of setting; the largest share of the variance |
+   | Volume | 10.0 LU | 10 dB of bus gain; the register bias puts bass 8 dB over treble (median 88 % against 68 %) |
+   | Notes a bar | 8.4 LU | denser is louder: a median −33.4 at 1 to 3 notes, about −29.5 at 8 or more |
+   | Register | 4.1 LU | about 1 LU an octave, higher is louder, with Volume held |
+   | Attack | about 3 LU | a median −31.2 under 0.2 s, −34.2 at 1.5 s and over |
+   | Sustain | under 1 LU | 7 LU on a held note, but a melody's notes end before the decay (median 0.9 s) gets there |
+
+   Waveform also counts: among one-layer robots a square or pulse reads about 5 LU over a triangle or a sawtooth. The
+   fit explains 72 % of the variance and leaves 9.6 LU from p10 to p90.
+4. **What a trim worked out from the settings could reach** (the spread left, p10 to p90, by a straight-line model):
+   17.8 LU as seeded; 13.9 counting Volume and layer gain; 13.2 adding the attack's reach (feature B's two factors);
+   10.7 adding sustain, the register and the filter (the filter is nearly all of that step); 9.6 with all eleven. The
+   rest is in how wave, filter, register and envelope combine, which a render reads and a straight line does not.
+5. **The singer's lift helps, bluntly.** It takes the tune's spread from 16.8 to 13.3 LU. Singers 6 LU or more under
+   the 75th percentile fall from 36.1 % to 14.6 %, and those 12 or more under from 13.5 % to 5.7 %; 17.5 % of singers
+   are pushed 3 LU or more over that mark. The lift follows the real shortfall weakly (R² 21 %): it sees neither
+   Volume nor the filter. Its attack term is nearly idle, because `singersTune` has already tied away the short notes:
+   a singer's attack reaches a median 100 % on the tune's notes (p10 94 % at 70 BPM, 84 % at 100).
+6. **The register and the small speaker** (own melody; the loss is the drop under each high-pass model, median and
+   p90):
+
+   | Register | LKFS | A-weighted | Lost at 200 Hz | Lost at 400 Hz |
+   |---|---|---|---|---|
+   | bass | −29.6 | −39.2 | 5.6, 13.4 | 9.0, 23.9 |
+   | low | −30.9 | −38.4 | 2.2, 9.6 | 6.3, 19.1 |
+   | mid | −32.3 | −36.3 | 0.1, 3.7 | 2.4, 8.2 |
+   | high | −31.9 | −34.0 | 0.0, 0.1 | 0.2, 3.3 |
+   | treble | −33.0 | −34.4 | 0.0, 0.0 | 0.0, 0.1 |
+
+   A bass robot whose every layer is a sine or a triangle (71 of 337) loses a median 8.5 LU at 200 Hz and 23.7 at
+   400 Hz; one with no such layer loses 4.8 and 7.3. Under the 400 Hz model a third of bass robots and a fifth of low
+   ones sit 15 LU or more under the fleet's median (about 5 % and 3 % full range). Volume's register bias makes bass
+   the loudest register on the K scale and still leaves it 5 dB under treble A-weighted, so how even the registers
+   sound depends on the speaker and on how loud it is played.
+7. **Tempo hardly moves it.** The same 360 robots at 100 BPM read a median 0.1 LU from their 70 BPM number; those with
+   an attack of 1.5 s or more read 1.2 LU quieter (2.9 at p10). 40 BPM was not run.
+
+*Limits.* A slow robot's level follows its journey, and the render plays the home melody only. In the live check the
+robot that read 10.2 LU over its offline number has a 1.83 s attack and a home melody of six quarter-second notes: it
+reads −49.4 on that melody, −34.4 on a held note and −39.2 live, where the journey's ties lengthen its notes. For 7.9 %
+of robots the home melody reads 6 LU or more under their held note, so for those the numbers above are the quiet end.
+No phone or laptop speaker was measured.
+
+*A trap for the next offline probe.* Inside the app's page, `Tone.Offline` renders every released note at 0 Hz: the
+oscillator patch (`src/engine/tonePatches.ts`) disconnects a node's frequency in `onended`, and Tone's offline context
+runs every timeout before it renders. The probe replaced that handler in its own page, for offline contexts only. The
+app never calls `Tone.Offline`, so nothing a user hears is affected.
+
+The probe is `npm run perf:loudness` (`scripts/perf/robot-loudness.mjs`;
+[PERFORMANCE.md](../PERFORMANCE.md#robot-loudness--npm-run-perfloudness-backlog-96-2026-11-30) has the method and the
+flags). The live cross-check was a scratch script and is not in the repo.
+
 **Open, nothing decided:**
 
-1. **Measure before modelling.** Nothing reads a single robot's level today: the `?debug` HUD and `npm run perf:level`
-   read the master bus only. A per-robot reading (a meter on each bus in a probe, or an offline render of one note per
-   robot) would show which of the factors above actually dominates, on desktop and on a phone.
+1. ~~**Measure before modelling.**~~ Done on 2026-11-30, above. Still unmeasured: a real phone or laptop speaker.
 2. **Fleet-wide evenness.** For example, a seeded trim on each robot's bus from a loudness estimate (layers, sustain,
    waveform, filter, register), so robots start roughly even and the Volume slider means the same on every robot. That
-   would replace feature B's singer-only lift, or set its reference.
+   would replace feature B's singer-only lift, or set its reference. What the measurement adds: the band-pass robots
+   are the largest single step (15 LU, 6 % of robots); layer gain and the seeded Volume are about 10 LU each; sustain
+   need not be counted; and a straight-line estimate stops near 10 LU of spread, so the choice is between a better
+   estimate and a trim taken from a render.
 3. **The octave.** Options include narrowing or raising the bass registers, singing the tune higher than the middle of
    a low robot's range, favouring harmonic-rich waveforms for bass robots, or accepting it as how the bass registers
-   sound on small speakers. That is Crawford's ear's call, on a phone.
+   sound on small speakers. What the measurement adds: it is the sine and triangle bass robots that vanish (a median
+   24 LU lost under the 400 Hz model, against 7 for a bass robot with no such layer), and Volume's register bias
+   already lifts bass by 8 dB over treble. That is Crawford's ear's call, on a phone.
 
 Not yet placed in plan.md.
 
