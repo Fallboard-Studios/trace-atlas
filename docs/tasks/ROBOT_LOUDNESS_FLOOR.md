@@ -12,7 +12,10 @@ Checkpoint B's checks pass, its look-and-listen is not done and its review box i
 (Tasks 12–13) on Crawford's prompt, before his Checkpoint B review and still ahead of Task 7 and Gate A; Checkpoint
 C's checks pass, its listen is not done and its review box is his. **Phase 5 built 2026-11-30 – 12-01** (Tasks
 14–15) on Crawford's prompt, still ahead of Task 7 and Gate A; Checkpoint D's checks pass and its review box is his.
-Next: Task 7 (the run, which also sets what the live world now hears), then Gate A. **The spec is not approved in words.** Crawford asked for this plan on
+**Phase 6 built 2026-12-01** (Tasks 16–18) on Crawford's prompt, before his Checkpoint D review and still ahead of
+Task 7 and Gate A: `?floor=off` is in, and the listening list is in Results, "Phase 6". **Stopped at Gate B** (his ear);
+Task 19 follows his answers. Next: Gate B, then Task 7 (the run, which also sets what the live world now hears) and
+Gate A. **The spec is not approved in words.** Crawford asked for this plan on
 2026-11-30 without answering the spec's §7.2, so the plan takes each of its six defaults as standing. "Open
 Questions", at the end, names the tasks a different answer would move. The build branch is
 `feature/robot-loudness-floor`, from `main` once the intent, the spec and this plan are on it (spec §6).
@@ -605,12 +608,12 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Proof:** Read — the list in Results; then his ear, on desktop. A phone is not part of this gate.
 
   **Acceptance criteria:**
-  - [ ] Results names three worlds, each with its two links, its robot and its lift, checked to load on the dev
+  - [x] Results names three worlds, each with its two links, its robot and its lift, checked to load on the dev
         server.
   - [ ] Crawford's answers to the four questions are in Results. *(His.)*
 
   **Verification:**
-  - [ ] Each link opened once on the dev server; the named robot is in the roster.
+  - [x] Each link opened once on the dev server; the named robot is in the roster.
 
   **Dependencies:** Tasks 15 and 17.
 
@@ -980,3 +983,91 @@ sawtooth layers, a low-pass at 1.2 kHz, 2,000 calls of warm-up then five runs of
 **32.1 µs a call** (median of the five; 31.6 to 32.3), so **0.39 ms for twelve at once**. A sixteenth at 100 BPM is
 150 ms. The step only works a level out again when a setting it reads has changed (Task 10), and the singer's rest
 on a measure whose dip is taken with a singer (Phase 4's note). A phone was not timed.
+
+### Phase 6 (2026-12-01): the comparison switch, and the listening list
+
+**Built before Checkpoint D's review** (his box, unticked) and still ahead of Task 7 and Gate A, on Crawford's prompt
+for this session. The engine still reads the first-cut constants (Phase 3's note).
+
+**Task 16** (bc26326b). `parseFloorParam(raw)` is true (the floor off) for `off` alone, in any case;
+`readFloorOff(search, dev)` is the pure boot read with the dev flag handed in, as `readTuneSwitch` is; `isFloorOff()`
+reads it once at boot under `DEV_TUNING`. 5 new cases, 29 in `debugParams.test.ts`. 9 mutants, all killed.
+
+**Task 17** (60fb9edf). Under `isFloorOff()`, `takeFloorLifts` takes nothing and `singerLifts` lifts nobody, so no
+level is worked out and every bus sits at its Volume times the Highlight's and the measure's dips, as before Task 9.
+3 new cases, 36 in `AudioEngine.floor.test.ts`: off, a quiet fleet's singer at its Volume and a dipped robot at its
+Volume times the dip, with no `ownVoiceLevel` or `sungVoiceLevel` call; on, the same fleet lifted; off, a buried robot
+unlifted through an edit and under a Highlight. 4 mutants (each guard removed, each inverted), all killed. The floor
+and tune files 87 passed; the four files that mock `debugParams` 386 passed; `npm test` 15,476 passed, 0 failed, 2
+skipped; `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings).
+
+What the build settled that the spec and the plan did not say:
+
+- **`?floor=off` reads `off` alone.** `0`, `false`, `no` and a bare `?floor` leave the floor on (`?notes=` reads `0`
+  and `false` as off too; the plan's criterion says "any other value read as on", so this one does not).
+- **The switch is read once, at boot,** so a page opened without it and then edited to add it does nothing until a
+  reload, and no kept lift ever needs clearing.
+- **One case of mine was wrong at GREEN** (Task 17): it read a bus after `builtAt` had rebuilt that robot's voice, so
+  it read the disposed bus, and its "no write" check was empty. The case now reads the bus before rebuilding. The
+  code did not change.
+
+**Task 18: the listening list.** Three worlds from Task 15's saved run (`loudness-t15.json`), each the nearest to 0:0
+of its kind. Every link below was opened once on a fresh dev server of this branch at 60fb9edf (headless, a scratch
+CDP script, not committed): each loaded its twelve robots, and every robot's name, filter type, Volume and floor lift
+matched the saved run's row; `isFloorOff()` read true on each `&floor=off` link and false on the others, and
+`isTuneAlways()` and the lead read as written. The name "Kryndara" sets the tempo (96 BPM as loaded, 2.50 s a
+measure; the run rendered at 70) and the seeded dial; the robots come from the coordinates alone. The lifts are the app's own (`ownVoiceLevel`,
+`floorLiftDb`) on the loaded robots; a singer's lift is the run's, worked out with the other eleven all sounding
+under the dip, so live it can differ when some are docked.
+
+**How to listen.**
+
+1. `npm run dev` on this branch (60fb9edf or later), then open a link under the dev server's address, for example
+   `http://localhost:5173/trace-atlas/?seed=Kryndara&x=-40&y=0`.
+2. **Hard-reload first** (Ctrl+Shift+R). This branch edited the engine; a page left open across an edit has its audio
+   graph split.
+3. Power on. Each world has a plain link and the same with `&floor=off`: the A/B. `&floor=off` turns off both the
+   floor lift and the singer's lift; the dips stay.
+4. `&tune=always&lead=<n>` makes every span carry the tune from measure 0 with robot n first in the order of singers.
+   The red ring marks who is singing: a lead that is docked at the start cannot sing until it is out, and the next in
+   the order sings instead.
+5. Hard-reload between an A and its B: the switch is read at boot only.
+
+**World −40:0: band-pass robots lifted to the cap.** Six of twelve lifted (#3, #11, #12 by 0.8 dB; #7 by 5.9; #5 and #10
+by 12).
+
+- A: `?seed=Kryndara&x=-40&y=0` B: `?seed=Kryndara&x=-40&y=0&floor=off`
+- **Listen for robot 10, Rust Nomad**: band-pass at 1,369 Hz, Q 7.2, two pulse layers, octaves 2–4, Volume 0.86.
+  Floor lift **+12 dB** (the cap; its own level reads −41.95 against the floor's −26). Rendered, its own melody read
+  −39.3 LKFS.
+- Also robot 5, Rust Courier (band-pass at 2,368 Hz, Q 8, one pulse layer at 0.25, +12 dB): rendered at −54.5 LKFS,
+  15 LU under Rust Nomad, and both get the same cap, so it is the robot to ask "do I still have to hunt for it?" about.
+- As the singer: `?seed=Kryndara&x=-40&y=0&tune=always&lead=10`, and the same with `&floor=off`. Singer lift **+12 dB**
+  (the cap).
+
+**World 40:−40: a low-pass robot the floor lifts, nobody at the cap.** Three of twelve lifted (#2 by 4.2 dB, #3 by 7.7,
+#9 by 4.7), no band-pass robot in the world.
+
+- A: `?seed=Kryndara&x=40&y=-40` B: `?seed=Kryndara&x=40&y=-40&floor=off`
+- **Listen for robot 9, Iron Seeker**: low-pass at 2,197 Hz, one triangle at 0.81, octaves 2–4, Volume 0.91. Floor
+  lift **+4.67 dB**. Rendered, its own melody read −33.2 LKFS, near its estimate of −30.7.
+- As the singer: `?seed=Kryndara&x=40&y=-40&tune=always&lead=9`, and the same with `&floor=off`. Singer lift **+12 dB**
+  (the cap): a quiet triangle at the bottom of the register singing over eleven others.
+
+**World 0:80: the floor leaves it alone** (the coordinates of feature A's second listening world, under another
+name). Nobody lifted; every robot is low-pass.
+
+- A: `?seed=Kryndara&x=0&y=80` B: `?seed=Kryndara&x=0&y=80&floor=off`: **the two should sound the same.**
+- **Listen for robot 1, Iron Wisp** (two pulse layers, low-pass at 2,823 Hz, octaves 1–3, Volume 0.9): floor lift
+  **0 dB**.
+- As the singer: `?seed=Kryndara&x=0&y=80&tune=always&lead=1`, and the same with `&floor=off`. Singer lift **+2.61 dB**:
+  the only thing the switch moves in this world.
+
+**His four questions (Gate B, desktop):**
+
+1. Is there a robot he has to hunt for? *(His answer.)*
+2. Is the tune always clear? *(His answer.)*
+3. Does a lifted robot sound like itself? *(His answer.)*
+4. Does the lift breathe when he drags a filter or a layer gain? *(His answer.)*
+
+**Not done in session:** no listen (Gate B is his ear), and no look for console warnings on a powered-on world.
