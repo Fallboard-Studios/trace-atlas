@@ -14,8 +14,8 @@ C's checks pass, its listen is not done and its review box is his. **Phase 5 bui
 14–15) on Crawford's prompt, still ahead of Task 7 and Gate A; Checkpoint D's checks pass and its review box is his.
 **Phase 6 built 2026-12-01** (Tasks 16–18) on Crawford's prompt, before his Checkpoint D review and still ahead of
 Task 7 and Gate A: `?floor=off` is in, and the listening list is in Results, "Phase 6". **Gate B passed
-2026-12-01** ("everything sounds good"): it moved nothing. Next: Task 19, then Task 7 (the run, which also sets what
-the live world now hears) and Gate A. **The spec is not approved in words.** Crawford asked for this plan on
+2026-12-01** ("everything sounds good"): it moved nothing, so Task 19 is ticked with no change. Next: Task 7 (the run,
+which also sets what the live world now hears) and Gate A, then Phase 7's docs. **The spec is not approved in words.** Crawford asked for this plan on
 2026-11-30 without answering the spec's §7.2, so the plan takes each of its six defaults as standing. "Open
 Questions", at the end, names the tasks a different answer would move. The build branch is
 `feature/robot-loudness-floor`, from `main` once the intent, the spec and this plan are on it (spec §6).
@@ -625,7 +625,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 - [x] Crawford has listened on desktop and answered. *(His box; ticked on his word, 2026-12-01: "everything sounds
       good.")*
 
-- [ ] **Task 19: What Gate B moved**
+- [x] **Task 19: What Gate B moved** *(2026-12-01: nothing moved; see Results, Phase 6.)*
 
   **Description:** Whatever he moved (the floor, the cap, the margin, the ramp, a rule) is changed, with its tests
   where it changes behaviour, and `--summarize` is run again for the tables a moved constant touches. If he moved
@@ -1073,5 +1073,9 @@ name). Nobody lifted; every robot is low-pass.
 
 **His answer (2026-12-01), one for all four:** "everything sounds good." Gate B passes and moves nothing. He heard
 the first-cut constants (Task 7 and Gate A have not run).
+
+**Task 19: what Gate B moved.** Nothing: no constant, ramp or rule changed, so no code, test or spec edit, and the
+tables at his picks are Task 15's above, unchanged (no `--summarize` re-run, since no constant moved). Gate A can
+still move the constants; if it does, that is Task 8's to change.
 
 **Not done in session:** no listen (Gate B is his ear), and no look for console warnings on a powered-on world.
