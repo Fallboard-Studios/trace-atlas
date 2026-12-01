@@ -28,13 +28,6 @@ export const TUNE_DIP_GAIN = 10 ** (TUNE_DIP_DB / 20);
 export const TUNE_CLEAR_DB = -12;
 export const TUNE_CLEAR_GAIN = 10 ** (TUNE_CLEAR_DB / 20);
 
-/** The singer's lift (Crawford, 2026-11-30: quiet robots were silent even on the tune): a singer's bus is raised until
- *  its layer-gain sum, times how far its attack climbs on its sung notes, reaches the reference — about the 75th
- *  percentile of seeded layer-gain sums at full level — never by more than the cap. First cuts, untuned by ear. */
-export const TUNE_LIFT_REFERENCE = 1.8;
-export const TUNE_LIFT_MAX_DB = 12;
-export const TUNE_LIFT_MAX_GAIN = 10 ** (TUNE_LIFT_MAX_DB / 20);
-
 /** The voice level's note lengths (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.3, F3): the everyday reading over a note's
  *  first second, and a singer's over two, since `singersTune` ties the tune's short notes away. Chosen on the
  *  2026-11-30 run: 1 s followed the own melody best (4.3 LU sd), 2 s the tune (2.3). */

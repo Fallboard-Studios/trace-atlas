@@ -77,7 +77,8 @@ function positiveNumber(name, raw) {
  * The voice is built as AudioEngine.reserveVoice builds it: the sounding layers through createCompositeVoice with their
  * robot indices, the shared phase, detune and pulse width through `set`, then `robotBusGain(masterVolume)` and the bus
  * filter from the raw context. Left out: the panner (centre), the sends, the master chain, LFO links, the Dynamics
- * velocity roll, the journey's level, and the tune's dip and lift (the lift is reported beside the reading).
+ * velocity roll, the journey's level, the tune's dip, and the floor's and the singer's lifts (worked out beside the
+ * reading, below).
  *
  * Each row also carries the loudness floor's reads (docs/specs/ROBOT_LOUDNESS_FLOOR.md), worked out by the app's own
  * `engine/voiceLevel.ts` and `engine/loudnessFloor.ts`: `level.own` and `level.sung`, `floorLiftDb`, and, once the
@@ -89,7 +90,7 @@ async function installProbe(makeReader) {
   const toneUrl = globalThis.performance.getEntriesByType('resource').map((entry) => entry.name).find((name) => /\/deps\/tone\.js/.test(name));
   if (!toneUrl) throw new Error('the tone module was not found among the page resources: is this the dev server?');
   const Tone = await import(toneUrl);
-  const [voiceLevel, loudnessFloor, cv, headroom, busFilter, registry, regen, dev, harmony, wt, lift, art, spawn, sim, seeded, bands, constants] = await Promise.all([
+  const [voiceLevel, loudnessFloor, cv, headroom, busFilter, registry, regen, dev, harmony, wt, art, spawn, sim, seeded, bands, constants] = await Promise.all([
     load('engine/voiceLevel.ts'),
     load('engine/loudnessFloor.ts'),
     load('engine/audioEngine/compositeVoice.ts'),
@@ -100,7 +101,6 @@ async function installProbe(makeReader) {
     load('engine/melodyDevelopment.ts'),
     load('engine/harmonySystem.ts'),
     load('engine/worldTune.ts'),
-    load('engine/tuneLift.ts'),
     load('engine/articulation.ts'),
     load('systems/spawnSystem.ts'),
     load('systems/lifecycleSim.ts'),
@@ -240,10 +240,6 @@ async function installProbe(makeReader) {
         if (note) tune.push(note);
       }
     }
-    // The singer's lift as AudioEngine.singerLifts works it out: every layer's gain, the attack, the sung lengths.
-    const sungSeconds = wt.singersTune(wt.worldTune(worldKey), harmony.paletteForMeasure(0), singer).flat().map((event) => dev.eventSixteenths(event) * sixteenth);
-    const gainSum = layers.reduce((sum, layer) => sum + (layer.gain ?? 1), 0);
-    const tuneLift = lift.tuneLift(gainSum, adsr.attack ?? 0, sungSeconds);
 
     const measureSeconds = 16 * sixteenth;
     const heldReading = reader.measure(await render(robot, held, START + HELD_SECONDS + TAIL_SECONDS));
@@ -286,7 +282,6 @@ async function installProbe(makeReader) {
       ownReach: round(reach(own)),
       tuneNotes: tune.length,
       tuneReach: round(reach(tune)),
-      tuneLiftDb: round(20 * Math.log10(tuneLift)),
       level: { own: round(ownLevel), sung: round(sungLevel) },
       floorLiftDb: round(loudnessFloor.floorLiftDb(ownLevel)),
       // Worked out by renderWorld once the world's twelve are read: this robot as the world's one singer.
@@ -401,7 +396,6 @@ function report(summary, bpm) {
   console.table({
     'own melody': shape(summary.levels.own),
     'the tune': shape(summary.levels.tune),
-    'the tune, lifted': shape(summary.levels.tuneLifted),
     'a held note': shape(summary.levels.held),
     'own melody, A-weighted': shape(summary.levels.ownA),
   });
@@ -428,10 +422,6 @@ function report(summary, bpm) {
   } else {
     console.log('Too few robots for the fit of settings.');
   }
-
-  const { lift } = summary;
-  console.log(`The singer's lift: the tune's spread is ${f(lift.asSung.spread)} LU as sung and ${f(lift.lifted.spread)} lifted. No lift for ${pct(lift.none)}, median ${f(lift.median)} dB, p90 ${f(lift.p90)} dB, at the cap ${pct(lift.capped)}.`);
-  console.log(`Against the tune's 75th percentile (${f(lift.reference)} LKFS): 6 LU or more under, ${pct(lift.under6.asSung)} as sung and ${pct(lift.under6.lifted)} lifted; 12 or more, ${pct(lift.under12.asSung)} and ${pct(lift.under12.lifted)}; lifted 3 or more over it, ${pct(lift.over3)}. The lift follows the shortfall with R2 ${lift.r2 === null ? '-' : pct(lift.r2)}.`);
 
   reportFloor(summary);
 
@@ -464,7 +454,7 @@ function reportFloor(summary) {
 
   const { singer } = summary;
   console.log(`\nThe singer: each of ${singer.n} robots as its world's one singer, against the rest on their own melodies under the floor and the dip.`);
-  console.table(Object.fromEntries([['no lift', singer.none], ['tuneLift', singer.tuneLift], ['singerLift', singer.singerLift]].map(([label, column]) => [label, {
+  console.table(Object.fromEntries([['no lift', singer.none], ['singerLift', singer.singerLift]].map(([label, column]) => [label, {
     'as loud as every other': pct(column.every), 'as three in four': pct(column.threeInFour), 'as the median': pct(column.median), 'median lift': f(column.medianLift), 'at the cap': pct(column.capped),
   }])));
 }

@@ -42,7 +42,6 @@ function row(world, index, own, over = {}) {
     ownMeanSeconds: 0.2,
     ownReach: 1,
     tuneReach: 1,
-    tuneLiftDb: 0,
     held: { lk: own, la: own, lk200: own, lk400: own },
     own: { lk: own, la: own - 2, lk200: own, lk400: own },
     tune: { lk: own, la: own, lk200: own, lk400: own },
@@ -193,8 +192,8 @@ describe('summarizeLoudness', () => {
     expect(summary.unread).toEqual({ held: 1, own: 1, tune: 1 });
   });
 
-  it('gives each programme its spread from p10 to p90, and the tune with each lift added', () => {
-    const rows = [-40, -35, -30, -25, -20].map((own, i) => row('0:0', i, own, { tuneLiftDb: own === -40 ? 6 : 0, held: { lk: own - 3 } }));
+  it('gives each programme its spread from p10 to p90', () => {
+    const rows = [-40, -35, -30, -25, -20].map((own, i) => row('0:0', i, own, { held: { lk: own - 3 } }));
     const { levels } = summarizeLoudness(rows);
     expect(levels.held.median).toBe(-33);
     expect(levels.own.median).toBe(-30);
@@ -203,7 +202,6 @@ describe('summarizeLoudness', () => {
     expect(levels.own.spread).toBeCloseTo(16, 6);
     expect(levels.ownA.median).toBe(-32);
     expect(levels.tune.min).toBe(-40);
-    expect(levels.tuneLifted.min).toBe(-35);
   });
 
   it('sets each robot against its own world, not the fleet', () => {
@@ -230,53 +228,6 @@ describe('summarizeLoudness', () => {
     expect(filters.bandpass.n).toBe(1);
     expect(filters.bandpass.own.median).toBe(-46);
     expect(filters.bandpass.offset.median).toBe(-16);
-  });
-
-  it('reads the lift against the 75th percentile of the tune as sung', () => {
-    const rows = [
-      row('0:0', 0, -40, { tuneLiftDb: 12 }),
-      row('0:0', 1, -38, { tuneLiftDb: 2 }),
-      row('0:0', 2, -30),
-      row('0:0', 3, -28),
-      row('0:0', 4, -26),
-    ];
-    const { lift } = summarizeLoudness(rows);
-    expect(lift.reference).toBe(-28);
-    expect(lift.none).toBeCloseTo(3 / 5, 6);
-    expect(lift.capped).toBeCloseTo(1 / 5, 6);
-    expect(lift.under6).toEqual({ asSung: 2 / 5, lifted: 1 / 5 });
-    expect(lift.under12).toEqual({ asSung: 1 / 5, lifted: 0 });
-    expect(lift.over3).toBe(0);
-    expect(lift.lifted.spread).toBeLessThan(lift.asSung.spread);
-  });
-
-  it('counts a singer exactly 6 LU under the mark as under it, and one exactly 3 over as over', () => {
-    const rows = [
-      row('0:0', 0, -36, { tuneLiftDb: 9 }),
-      row('0:0', 1, -30), row('0:0', 2, -30), row('0:0', 3, -30), row('0:0', 4, -30),
-    ];
-    const { lift } = summarizeLoudness(rows);
-    expect(lift.reference).toBe(-30);
-    expect(lift.under6.asSung).toBeCloseTo(1 / 5, 6);
-    expect(lift.over3).toBeCloseTo(1 / 5, 6);
-  });
-
-  it('counts a lifted singer that ends 3 LU or more over the mark, and never one that was not lifted', () => {
-    const rows = [
-      row('0:0', 0, -30, { tuneLiftDb: 12 }),
-      row('0:0', 1, -20), row('0:0', 2, -30), row('0:0', 3, -30), row('0:0', 4, -30), row('0:0', 5, -30),
-    ];
-    // The mark is -30: the robot at -20 is 10 over it with no lift, and is not counted.
-    expect(summarizeLoudness(rows).lift.over3).toBeCloseTo(1 / 6, 6);
-  });
-
-  it('says how well the lift follows the shortfall: all of it when they match, none to say when no robot is lifted', () => {
-    const matched = [-40, -36, -32, -28, -28, -28, -28, -28].map((own, i) => row('0:0', i, own, { tuneLiftDb: -28 - own }));
-    expect(summarizeLoudness(matched).lift.r2).toBeCloseTo(1, 6);
-    // A singer over the mark has no shortfall: its level does not count against the lift.
-    const withOneOver = [...matched, row('0:0', 8, -10)];
-    expect(summarizeLoudness(withOneOver).lift.r2).toBeCloseTo(1, 6);
-    expect(summarizeLoudness([row('0:0', 0, -30), row('0:0', 1, -40)]).lift.r2).toBeNull();
   });
 
   it('groups by register, and reads what each small-speaker model takes', () => {
@@ -385,7 +336,6 @@ describe('summarizeLoudness', () => {
     expect(none.read).toBe(0);
     expect(none.levels).toBeNull();
     expect(none.withinWorld).toBeNull();
-    expect(none.lift).toBeNull();
     expect(none.registers).toEqual([]);
   });
 });
@@ -525,13 +475,11 @@ describe("summarizeLoudness: the singer's table", () => {
    * One world of four. As the rest, each sits at its own melody plus its floor lift plus the dip (-4): A -24, B -28,
    * C -32, D -32 (its floor lift of 2 counted). As the singer, each sings its tune reading plus a lift, undipped.
    */
-  function world(singerLifts = [0, 0, 0, 0], tuneLifts = [0, 0, 0, 0]) {
+  function world(singerLifts = [0, 0, 0, 0]) {
     const owns = [-20, -24, -28, -30];
     const floors = [0, 0, 0, 2];
     const tunes = [-30, -26, -25, -40];
-    return owns.map((own, i) =>
-      leveled('0:0', i, own, { floorLiftDb: floors[i], tune: { lk: tunes[i] }, tuneLiftDb: tuneLifts[i], singerLiftDb: singerLifts[i] }),
-    );
+    return owns.map((own, i) => leveled('0:0', i, own, { floorLiftDb: floors[i], tune: { lk: tunes[i] }, singerLiftDb: singerLifts[i] }));
   }
 
   it('reads with no lift how often the singer is as loud as every other, three in four of them, and their median', () => {
@@ -540,16 +488,14 @@ describe("summarizeLoudness: the singer's table", () => {
     expect(singer.none).toMatchObject({ every: 0, threeInFour: 3 / 4, median: 3 / 4 });
   });
 
-  it("reads the same with each robot's tuneLift and with each robot's singerLift added", () => {
-    const { singer } = summarizeLoudness(world([5, 3, 2, 12], [2, 0, 0, 0]), FLOOR_OPTIONS);
-    expect(singer.tuneLift).toMatchObject({ every: 1 / 4, threeInFour: 3 / 4, median: 3 / 4 });
+  it("reads the same with each robot's singerLift added", () => {
+    const { singer } = summarizeLoudness(world([5, 3, 2, 12]), FLOOR_OPTIONS);
     expect(singer.singerLift).toMatchObject({ every: 3 / 4, threeInFour: 3 / 4, median: 1 });
   });
 
   it('reads the median lift and the share at the cap for each column', () => {
-    const { singer } = summarizeLoudness(world([5, 3, 2, 12], [2, 0, 0, 0]), FLOOR_OPTIONS);
+    const { singer } = summarizeLoudness(world([5, 3, 2, 12]), FLOOR_OPTIONS);
     expect(singer.singerLift).toMatchObject({ medianLift: 4, capped: 1 / 4 });
-    expect(singer.tuneLift).toMatchObject({ medianLift: 0, capped: 0 });
     expect(singer.none).toMatchObject({ medianLift: 0, capped: 0 });
   });
 
@@ -579,7 +525,6 @@ describe("summarizeLoudness: a run from before the floor's fields", () => {
     const rows = [-40, -35, -30, -25, -20].map((own, i) => row('0:0', i, own));
     const summary = summarizeLoudness(rows, FLOOR_OPTIONS);
     expect(summary.levels.own.median).toBe(-30);
-    expect(summary.lift.reference).toBe(-25);
     expect(summary.estimate).toBeNull();
     expect(summary.floor).toBeNull();
     expect(summary.singer).toBeNull();

@@ -8,8 +8,10 @@ point 2.
 **Status:** written 2026-11-30. **Phase 1 built 2026-11-30** on `feature/robot-loudness-floor` (Tasks 1–4, one
 commit each); Checkpoint A's checks pass and its review box is Crawford's. **Phase 3 built 2026-11-30** (Tasks 9–11)
 on Crawford's prompt, **ahead of Task 7, Gate A and Task 8**, on the first-cut constants (see Results, Phase 3);
-Checkpoint B's checks pass, its look-and-listen is not done and its review box is his. Next: Task 7 (the run, which
-also sets what the live world now hears), then Gate A. **The spec is not approved in words.** Crawford asked for this plan on
+Checkpoint B's checks pass, its look-and-listen is not done and its review box is his. **Phase 4 built 2026-11-30**
+(Tasks 12–13) on Crawford's prompt, before his Checkpoint B review and still ahead of Task 7 and Gate A; Checkpoint
+C's checks pass, its listen is not done and its review box is his. Next: Task 7 (the run, which also sets what the
+live world now hears), then Gate A. **The spec is not approved in words.** Crawford asked for this plan on
 2026-11-30 without answering the spec's §7.2, so the plan takes each of its six defaults as standing. "Open
 Questions", at the end, names the tasks a different answer would move. The build branch is
 `feature/robot-loudness-floor`, from `main` once the intent, the spec and this plan are on it (spec §6).
@@ -445,7 +447,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
   **Estimated scope:** M
 
-- [ ] **Task 13: `tuneLift` deleted**
+- [x] **Task 13: `tuneLift` deleted**
 
   **Description:** Spec §1.5 (the intent retires it). Delete `src/engine/tuneLift.ts`, its test, and
   `TUNE_LIFT_REFERENCE`, `TUNE_LIFT_MAX_DB` and `TUNE_LIFT_MAX_GAIN`. The probe stops loading it: `tuneLiftDb`, the
@@ -455,12 +457,12 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   stated in the commit), and a two-world probe run exits 0.
 
   **Acceptance criteria:**
-  - [ ] The four names are gone from the code, and the suite is green without them.
-  - [ ] `npm run perf:loudness -- --worlds 2` prints the estimate, floor and singer tables and exits 0.
+  - [x] The four names are gone from the code, and the suite is green without them.
+  - [x] `npm run perf:loudness -- --worlds 2` prints the estimate, floor and singer tables and exits 0.
 
   **Verification:**
-  - [ ] `npm test` passes (the full suite: a deletion's reach is wider than its files).
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npm test` passes (the full suite: a deletion's reach is wider than its files).
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 12.
 
@@ -470,9 +472,9 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Estimated scope:** S
 
 ### Checkpoint C: the singer
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
 - [ ] With `?tune=always` on the dev server the red ring's robot is heard over the rest in one world (a listen,
-      recorded in Results, or flagged if not done).
+      recorded in Results, or flagged if not done). *(Not done in session: flagged in Results, Phase 4.)*
 - [ ] Reviewed with Crawford before Phase 5. *(His box.)*
 
 ---
@@ -840,3 +842,41 @@ What the build settled that the spec and the plan did not say:
 
 **Not done in session (Checkpoint B's second box):** no dev-server look for console warnings and no listen. The
 engine changed under any open dev page, so a hard reload (Ctrl+Shift+R) comes before a listen.
+
+### Phase 4 (2026-11-30): the singer
+
+**Built before Checkpoint B's review** (his box, unticked) and, like Phase 3, ahead of Task 7 and Gate A, on
+Crawford's prompt for this session. The singer's lift reads the first-cut constants too: `SUNG_LEVEL_OFFSET_DB`
+−16.1, `TUNE_SINGER_MARGIN_DB` 3, the cap 12. **From Task 12 on, the live world on this branch lifts a singer by the
+new rule**, before anyone has read the built estimate's numbers.
+
+Two commits: 47ee9855 (Task 12), and Task 13's. The tune file's singer-lift describe is 15 cases (it was 7). Task 12's
+mutants: 13 distinct, 12 killed (two after a new case each: the rest's floor lift left out, and the clear level read
+as the plain dip), one equivalent (the singer's floor lift handed to `singerLiftDb` as 0: `busGainTarget` takes the
+larger of it and the same step's kept floor lift, so nothing moves). Task 12's commit message miscounts them (says 15
+and 14). Task 13: a search of `src/` and `scripts/` finds no `tuneLift`, `TUNE_LIFT_` or `tuneLifted`; the lib's
+`lift` summary and `levels.tuneLifted` went with the singer table's middle column, and with them four lib cases
+(50 to 46) and the lines of four others that read them. Checkpoint C: `npm run build:types` clean, `npm run lint` 0 errors (the same 4 warnings),
+`npm test` 15,454 passed, 0 failed, 2 skipped, `npm run build` clean. `npm run perf:loudness -- --worlds 2` (this
+branch, Task 13's tree, the dev server already running): both self-checks pass, 24 of 24 robots read, the three
+tables print, exit 0; its numbers are Phase 2's two-world run's (offsets +0.40, +0.68, +1.93; the singer as loud as
+every other 8.3 % with no lift, 54.2 % with `singerLiftDb`), as they should be: the probe works the lifts out from
+the same functions and renders without them.
+
+What the build settled that the spec and the plan did not say:
+
+- **The rest's Volume and the singer's are the voices' own** (`masterVolume` on the engine's entry, as
+  `busGainTarget` reads it), not the store's. A Volume edit reaches the singer's lift at the next bar line.
+- **A singer with no voice gets no lift.** A cast singer always has one (`canSing` asks `mayRobotTrigger`, which
+  needs a voice), so this only says what an odd caller gets; the first draft's fallback to the stored Volume was dead
+  code and was dropped.
+- **A part that is exempt from the dip but not singing** (a duet's second part on its rest bar, a lead on its own
+  bar) is in the rest, undipped, as spec §1.5 reads.
+- **The rest's floor lift is worked out again in `singerLifts`** from the store, not read from the kept floor lifts,
+  so the tune harness (which registers no melody, so takes no floor lift) still sees it. It costs one estimate a rest
+  robot on a measure whose dip is taken with a singer; Task 15 times the estimate.
+- **The Highlight case reads the floor lift as kept**: the tune file's new describe registers a melody for each robot,
+  so the floor's own lift is taken on the step there, as in the app.
+
+**Not done in session (Checkpoint C's second box):** no listen with `?tune=always`. The engine changed under any open
+dev page, so a hard reload comes before it.
