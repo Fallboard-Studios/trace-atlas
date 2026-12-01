@@ -57,6 +57,10 @@ export const LOUDNESS_FLOOR_LKFS = -26;
  *  a point of the tail. */
 export const LOUDNESS_LIFT_MAX_DB = 12;
 
+/** How far over the loudest other robot, as it sounds this measure, a singer of the world's tune is lifted (spec §1.5,
+ *  F9; Crawford, 2026-11-30: "i still want the melody to be louder than the rest"). First cut; Gate A reads it. */
+export const TUNE_SINGER_MARGIN_DB = 3;
+
 /** A robot's live bus gain for a Volume slider position: the shared taper, then the trim. The master slider uses
  *  the taper alone and keeps unity at 1. */
 export function robotBusGain(position: number): number {
