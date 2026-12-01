@@ -5,7 +5,9 @@ Source spec: [docs/specs/ROBOT_LOUDNESS_FLOOR.md](../specs/ROBOT_LOUDNESS_FLOOR.
 [96](../todo/backlog.md#96-audio-robots-are-wildly-uneven-in-loudness-and-bass-robots-vanish-on-small-speakers), open
 point 2.
 
-**Status:** written 2026-11-30; nothing built. **The spec is not approved in words.** Crawford asked for this plan on
+**Status:** written 2026-11-30. **Phase 1 built 2026-11-30** on `feature/robot-loudness-floor` (Tasks 1–4, one
+commit each); Checkpoint A's checks pass and its review box is Crawford's. Next: Task 5. **The spec is not approved
+in words.** Crawford asked for this plan on
 2026-11-30 without answering the spec's §7.2, so the plan takes each of its six defaults as standing. "Open
 Questions", at the end, names the tasks a different answer would move. The build branch is
 `feature/robot-loudness-floor`, from `main` once the intent, the spec and this plan are on it (spec §6).
@@ -94,7 +96,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
 ### Phase 1: The pure reads (nothing calls them)
 
-- [ ] **Task 1: `voiceLevel.ts` — the spectrum**
+- [x] **Task 1: `voiceLevel.ts` — the spectrum**
 
   **Description:** Spec §1.3, F1. `VoiceSettings` and `voiceSpectrumDb(voice)`: for the middle of each octave in the
   range, the power of every harmonic of every sounding layer, weighed by the bus biquad and the K curve, averaged
@@ -103,19 +105,19 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Proof:** RED test — `src/engine/voiceLevel.test.ts`.
 
   **Acceptance criteria:**
-  - [ ] A sine an octave under a band-pass's centre reads far under the same sine at the centre; a sawtooth under the
+  - [x] A sine an octave under a band-pass's centre reads far under the same sine at the centre; a sawtooth under the
         same band loses less than the sine does.
-  - [ ] A low-pass cutoff under the fundamental lowers the level and one far over it does not; a cutoff of 0 reads as
+  - [x] A low-pass cutoff under the fundamental lowers the level and one far over it does not; a cutoff of 0 reads as
         open; a high-pass over the range lowers it.
-  - [ ] Doubling every layer's gain adds 6 dB; a muted layer adds nothing; a second sounding layer adds its power; a
+  - [x] Doubling every layer's gain adds 6 dB; a muted layer adds nothing; a second sounding layer adds its power; a
         pulse width near 1 reads under one at Tone's default.
-  - [ ] No sounding layer, and NaN fields, give a finite low value, never NaN or `-Infinity`.
-  - [ ] Mutants killed: Q read as plain for a low-pass; the mean taken over the top octave only; a layer's gain
+  - [x] No sounding layer, and NaN fields, give a finite low value, never NaN or `-Infinity`.
+  - [x] Mutants killed: Q read as plain for a low-pass; the mean taken over the top octave only; a layer's gain
         unsquared.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/voiceLevel.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/voiceLevel.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** None.
 
@@ -123,7 +125,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
   **Estimated scope:** M (one new module; the arithmetic is the work)
 
-- [ ] **Task 2: `voiceLevel.ts` — the envelope's share, and the two levels**
+- [x] **Task 2: `voiceLevel.ts` — the envelope's share, and the two levels**
 
   **Description:** Spec §1.3, F2, F3. The envelope's mean square over a note's first `noteSeconds`;
   `estimateVoiceLevel(voice, noteSeconds)` is the spectrum plus it. `ownVoiceLevel` and `sungVoiceLevel` add their
@@ -132,15 +134,15 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Proof:** RED test — `src/engine/voiceLevel.test.ts`.
 
   **Acceptance criteria:**
-  - [ ] An attack longer than the note lowers the level, and a longer note recovers it.
-  - [ ] A lower sustain lowers a long note, and does not move a note shorter than the attack.
-  - [ ] An attack of 0 and a sustain of 1 add 0 dB at any note length.
-  - [ ] `ownVoiceLevel` and `sungVoiceLevel` are `estimateVoiceLevel` at 1 s and 2 s plus their offsets.
-  - [ ] Mutant killed: the envelope's share dropped.
+  - [x] An attack longer than the note lowers the level, and a longer note recovers it.
+  - [x] A lower sustain lowers a long note, and does not move a note shorter than the attack.
+  - [x] An attack of 0 and a sustain of 1 add 0 dB at any note length.
+  - [x] `ownVoiceLevel` and `sungVoiceLevel` are `estimateVoiceLevel` at 1 s and 2 s plus their offsets.
+  - [x] Mutant killed: the envelope's share dropped.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/voiceLevel.test.ts src/engine/audioEngine/headroom.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/voiceLevel.test.ts src/engine/audioEngine/headroom.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 1.
 
@@ -148,7 +150,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
   **Estimated scope:** S
 
-- [ ] **Task 3: `loudnessFloor.ts` — `floorLiftDb`**
+- [x] **Task 3: `loudnessFloor.ts` — `floorLiftDb`**
 
   **Description:** Spec §1.4. `clamp(LOUDNESS_FLOOR_LKFS − level, 0, LOUDNESS_LIFT_MAX_DB)`. The two constants join
   `headroom.ts`. `TUNE_LIFT_*` stay until Task 13.
@@ -156,13 +158,13 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Proof:** RED test — `src/engine/loudnessFloor.test.ts`.
 
   **Acceptance criteria:**
-  - [ ] 0 at the floor and over it; the difference under it; the cap past it.
-  - [ ] 0 for a NaN level.
-  - [ ] Mutant killed: the cap not applied.
+  - [x] 0 at the floor and over it; the difference under it; the cap past it.
+  - [x] 0 for a NaN level.
+  - [x] Mutant killed: the cap not applied.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/loudnessFloor.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/loudnessFloor.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 2 (the constants' file).
 
@@ -170,7 +172,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
   **Estimated scope:** XS
 
-- [ ] **Task 4: `loudnessFloor.ts` — `singerLiftDb`**
+- [x] **Task 4: `loudnessFloor.ts` — `singerLiftDb`**
 
   **Description:** Spec §1.5, F9. `singerLiftDb(singerLevel, restLevels, floorLift)`: the mark is the loudest of
   `restLevels`; the lift is `clamp(max(floorLift, mark + TUNE_SINGER_MARGIN_DB − singerLevel), 0, cap)`. The caller
@@ -179,14 +181,14 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Proof:** RED test — `src/engine/loudnessFloor.test.ts`.
 
   **Acceptance criteria:**
-  - [ ] The floor lift when the singer is over the mark by the margin; the shortfall when it is under; the cap.
-  - [ ] The floor lift when `restLevels` is empty.
-  - [ ] A rest level 4 dB lower lowers the lift by 4 dB; the lift is never under the floor lift.
-  - [ ] Mutants killed: the margin's sign; the mark taken as the quietest.
+  - [x] The floor lift when the singer is over the mark by the margin; the shortfall when it is under; the cap.
+  - [x] The floor lift when `restLevels` is empty.
+  - [x] A rest level 4 dB lower lowers the lift by 4 dB; the lift is never under the floor lift.
+  - [x] Mutants killed: the margin's sign; the mark taken as the quietest.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/loudnessFloor.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/loudnessFloor.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 3.
 
@@ -195,8 +197,8 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Estimated scope:** XS
 
 ### Checkpoint A: the pure reads
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
-- [ ] Nothing in `src/` imports `voiceLevel.ts` or `loudnessFloor.ts` but their tests: no note and no bus target has
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean.
+- [x] Nothing in `src/` imports `voiceLevel.ts` or `loudnessFloor.ts` but their tests: no note and no bus target has
       moved.
 - [ ] Reviewed with Crawford before Phase 2. *(His box.)*
 
@@ -741,4 +743,30 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
 ## Results
 
-Nothing built. The spec's §1.3, §1.4 and §1.5 hold the 2026-11-30 arithmetic that Task 7 is read against.
+The spec's §1.3, §1.4 and §1.5 hold the 2026-11-30 arithmetic that Task 7 is read against.
+
+### Phase 1 (2026-11-30): the pure reads
+
+Four commits on `feature/robot-loudness-floor`: 8692f77f (Task 1), 28d46acc (Task 2), 1b166d2b (Task 3), 1ef21f4a
+(Task 4). `voiceLevel.test.ts` 30 cases, `loudnessFloor.test.ts` 12. Mutants, each distinct and every one killed: 13
+on Task 1 (one survivor, the muted-layer filter, killed after a new case), 15 on Task 2 (two survivors, the NaN
+sustain and the note-length guard, killed after new cases; Task 2's commit message says 17, a miscount), 4 on Task 3,
+7 on Task 4. Checkpoint A: `npm run build:types` clean, `npm run lint` 0 errors (the 4 warnings are
+in files this branch does not touch), `npm test` 15,403 passed, 0 failed, 2 skipped.
+
+What the build settled that the spec and the plan did not say:
+
+- **The spectrum is the throwaway script's "power, all octaves" variant**, ported: the same biquad (the cutoff held
+  to 10 Hz – Nyquist, a band-pass Q to at least 0.0001), the same K coefficients, C4 at 261.6256 Hz (the spec's
+  text rounds it to 261.63). So the offsets' first cuts still apply to it.
+- **The envelope follows Tone exactly, its closing straight ramp included** (the last tenth of the decay). Checked in
+  `Envelope.triggerAttack`: Tone decays only for `decay && sustain < 1`, so a decay of 0, or a NaN sustain, holds the
+  peak. The estimate does the same. A NaN or negative attack or decay reads as 0.
+- **A note length that is not a positive finite number reads the spectrum alone** (no envelope share). Only the
+  constants are ever passed; this pins what an odd caller gets.
+- **Nothing to sound reads −120 dB**, never `-Infinity` or NaN; a NaN layer gain is a muted layer.
+- **`singerLiftDb` with silent or NaN levels:** a rest level of `-Infinity` (a Volume of 0) sets no mark, a NaN one is
+  skipped, a silent singer is lifted to the cap (a multiplier on zero, so still silence), a NaN singer gets its floor
+  lift, and a NaN or negative floor lift reads as 0.
+- **One case of mine was wrong at GREEN** (Task 2): it expected a 2 s note to read louder than a 1 s note at a
+  sustain of 0.5, which decays further over 2 s. The case was removed; the code did not change.
