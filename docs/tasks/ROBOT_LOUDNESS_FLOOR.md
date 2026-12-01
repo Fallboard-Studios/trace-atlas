@@ -14,8 +14,9 @@ C's checks pass, its listen is not done and its review box is his. **Phase 5 bui
 14–15) on Crawford's prompt, still ahead of Task 7 and Gate A; Checkpoint D's checks pass and its review box is his.
 **Phase 6 built 2026-12-01** (Tasks 16–18) on Crawford's prompt, before his Checkpoint D review and still ahead of
 Task 7 and Gate A: `?floor=off` is in, and the listening list is in Results, "Phase 6". **Gate B passed
-2026-12-01** ("everything sounds good"): it moved nothing, so Task 19 is ticked with no change. Next: Task 7 (the run,
-which also sets what the live world now hears) and Gate A, then Phase 7's docs. **The spec is not approved in words.** Crawford asked for this plan on
+2026-12-01** ("everything sounds good"): it moved nothing, so Task 19 is ticked with no change. **Task 7 run 2026-12-01**, last of the build tasks: the
+offsets moved by +0.04 and −0.02 dB, every §5.5 probe criterion met (Results, "Task 7"). Next: Gate A (his read of
+those tables), Task 8, then Phase 7's docs. **The spec is not approved in words.** Crawford asked for this plan on
 2026-11-30 without answering the spec's §7.2, so the plan takes each of its six defaults as standing. "Open
 Questions", at the end, names the tasks a different answer would move. The build branch is
 `feature/robot-loudness-floor`, from `main` once the intent, the spec and this plan are on it (spec §6).
@@ -271,7 +272,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
   **Estimated scope:** S
 
-- [ ] **Task 7: The run, and the two offsets**
+- [x] **Task 7: The run, and the two offsets** *(2026-12-01, after Phase 6; see Results, "Task 7".)*
 
   **Description:** `npm run perf:loudness -- --json <path>` over the 121 sim worlds (about half an hour: start it in
   the background and wait for it; nothing else heavy on the dev server meanwhile). Set `OWN_LEVEL_OFFSET_DB` and
@@ -282,16 +283,16 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Proof:** Run — the full run's tables in Results.
 
   **Acceptance criteria:**
-  - [ ] Results holds the estimate's error for each programme, the floor's table and the singer's table, from the
+  - [x] Results holds the estimate's error for each programme, the floor's table and the singer's table, from the
         built code, each beside the spec's number.
-  - [ ] The two offsets are the run's, each with its date in its comment, and the `estimate` table reads within
-        0.05 dB of 0 for the own melody and the tune.
-  - [ ] Each of spec §5.5's probe criteria is marked met or missed.
+  - [x] The two offsets are the run's, each with its date in its comment, and the `estimate` table reads within
+        0.05 dB of 0 for the own melody and the tune. *(By a second full run, not `--summarize`: see Results.)*
+  - [x] Each of spec §5.5's probe criteria is marked met or missed.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/voiceLevel.test.ts src/engine/audioEngine/headroom.test.ts` passes after the
+  - [x] `npx vitest run src/engine/voiceLevel.test.ts src/engine/audioEngine/headroom.test.ts` passes after the
         offsets move.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 6.
 
@@ -300,7 +301,8 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Estimated scope:** S
 
 ### Checkpoint = Gate A: the numbers (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean. *(2026-12-01, after Task 7: 15,476 passed, 0 failed,
+      2 skipped.)*
 - [ ] Crawford has read Results' three tables and kept or moved the floor, the cap, the margin and the seed rule's
       registers, or sent the estimate back. *(His box. Nothing is heard yet.)*
 
@@ -1079,3 +1081,84 @@ tables at his picks are Task 15's above, unchanged (no `--summarize` re-run, sin
 still move the constants; if it does, that is Task 8's to change.
 
 **Not done in session:** no listen (Gate B is his ear), and no look for console warnings on a powered-on world.
+
+### Task 7 (2026-12-01): the run, and the two offsets
+
+**Run out of the plan's order, last of the build tasks.** Phases 3 to 6 were built first, so this run reads the fleet
+after the seed rule (Task 14), not the census before it the plan meant Task 7 to set the offsets on. That fleet is
+the one that ships.
+
+**Two full runs**, both on `feature/robot-loudness-floor` at 760ce3e9 (the second with the offsets moved), on a fresh
+dev server of this branch on :5190 started for them, nothing else run against it, one at a time: `npm run
+perf:loudness -- --url http://localhost:5190/trace-atlas/ --json …`, all 121 sim worlds at 70 BPM, 1,950 s and
+1,946 s. Both self-checks pass (−3.01 LKFS, 220 Hz); 1,452 of 1,452 robots read above the gate in every programme; 78
+band-pass robots.
+
+- **Run 1, at the first cuts** (−14.4, −16.1), **reads Task 15's run to the last printed digit**: the same fleet and
+  the same render, and nothing Phase 6 changed is read by the probe. Its offsets, unrounded from the JSON: **own
+  +0.0409, tune −0.0198** (held −1.7704).
+- **The offsets moved by those amounts:** `OWN_LEVEL_OFFSET_DB` −14.4 → **−14.36**, `SUNG_LEVEL_OFFSET_DB` −16.1 →
+  **−16.12**, dated in `headroom.ts`'s comment.
+- **Run 2, at the moved offsets:** **own +0.0009, tune +0.0002** (held −1.7504). Within 0.05 of 0: met.
+- **Why a second full run, not `--summarize`.** The plan said to re-run `--summarize` after the move. `--summarize`
+  reads the levels and lifts the run saved in the JSON, worked out at the offsets of that run, so it cannot show a
+  moved offset. The tables below are run 2's: the code at the constants it ships with.
+
+**The estimate against the render** (each reading less its Volume taper, less the level; run 2):
+
+| Programme | Against | Offset | Error sd | 5th to 95th percentile | Spec §1.3 | §5.5 criterion | |
+|---|---|---|---|---|---|---|---|
+| Its own melody | 1 s (`own`) | +0.00 | 4.29 LU | −7.2 to +6.4 | 4.3 (−7.4 to +6.4) | ≤ 4.5 | met |
+| The world's tune | 2 s (`sung`) | +0.00 | 2.31 LU | −3.4 to +4.1 | 2.3 (−3.5 to +4.1) | ≤ 2.5 | met |
+| A held note | 2 s (`sung`) | −1.75 | 2.30 LU | −3.5 to +4.0 | 2.3 | — | |
+
+The held note reads 1.75 LU under the sung level: it is not one of the two programmes an offset is set for (spec
+§1.3 lists its error only), so it is left there.
+
+**The floor** (own melody, the lift added by arithmetic; floor −26, cap +12; run 2):
+
+| | As seeded | With the floor | Spec §1.4 (pre-rule census) | §5.5 criterion | |
+|---|---|---|---|---|---|
+| Robots lifted | none | 26.7 % (median 3.8 dB; 2.6 % at the cap) | 27.6 % (3.8 dB; 3.2 %) | — | |
+| 6 LU or more under their world's median | 16.0 % | 12.7 % | 16.4 → 12.8 % | — | |
+| 10 LU or more under | 8.1 % | 4.3 % | 8.6 → 4.6 % | ≤ 5 % | met |
+| 15 LU or more under | 3.7 % | 1.4 % | 4.1 → 1.7 % | ≤ 2 % | met |
+| 20 LU or more under | 1.2 % | 0.3 % | 1.5 → 0.3 % | ≤ 0.5 % | met |
+| A world's summed level: median, p90, loudest | −18.2, −14.8, −11.0 | −17.8, −14.5, −11.0 | −18.3, −14.8, −11.0 → −17.8, −14.5, −11.0 | loudest rises ≤ 0.5 dB | met (0.0) |
+
+The most any one world rose is 5.64 dB, as in Task 15 (a quiet world whose quiet robots were lifted; the criterion
+reads the loudest world). Against run 1 the move took the share lifted from 27.4 % to 26.7 % and the 10 LU tail from
+4.2 % to 4.3 %: the own level rose 0.04 dB, so the robots that sat within 0.04 dB under the floor are no longer
+lifted. Every other figure above is run 1's.
+
+**The singer** (each robot as its world's one singer, the rest on their own melodies under the floor and the dip,
+−4 dB; run 2):
+
+| The singer is as loud as, or louder than | No lift | `singerLiftDb` | Spec §1.5 (no lift / this spec) | §5.5 criterion | |
+|---|---|---|---|---|---|
+| every other robot | 20.5 % | 66.0 % | 20.6 / 65.6 % | ≥ 60 % | met |
+| three in four of the others | 45.4 % | 89.6 % | 45.1 / 89.0 % | ≥ 85 % | met |
+| the others' median | 64.1 % | 95.2 % | 63.8 / 94.8 % | — | |
+| median lift / at the cap | — | 6.7 dB / 21.6 % | 6.7 dB / 22 % | — | |
+
+Run 1 read 65.5 / 89.4 / 95.2 % and 21.4 % at the cap; the move lowered every sung level by 0.02 dB against the rest's
+0.04 rise (where the loudest of the rest is not lifted), so a singer is lifted a touch more.
+
+**Spec §5.5's probe criteria: all met** (the five rows marked above). The rest of §5.5 is not this task's: the
+master under full scale is Task 15's (met, with its two limits); Gate B's ear passed; the tests' criteria are
+Phases 3 to 5's.
+
+**What the live world hears now.** A floor lift under the cap is 0.04 dB lower, and a singer's lift that is set by
+the mark and under the cap 0.02 to 0.06 dB higher (0.06 where the mark is a robot the floor does not lift), than at
+Gate B, where he heard the first cuts. No test moved: they read the offsets by name.
+
+**Phase 2's count, made here.** No seeded robot meets the engine's first-layer pulse width (Phase 2's "Noticed, not
+touched"): no row of the run carries a `pulseWidth` on any layer, and `robotFieldDerivation.ts` draws none, so every
+seeded pulse layer is at Tone's default in the engine, the render and the estimate alike. Only a hand edit of a
+pulse layer other than the first can reach it.
+
+Verification: `npx vitest run` over `voiceLevel.test.ts`, `headroom.test.ts`, `loudnessFloor.test.ts`,
+`AudioEngine.floor.test.ts` and `AudioEngine.tune.test.ts` 152 passed after the move (no test file mocks
+`headroom`); `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings); `npm test` 15,476 passed,
+0 failed, 2 skipped. The two JSON files
+(`loudness-t7.json`, `loudness-t7b.json`) are in this session's scratchpad only.

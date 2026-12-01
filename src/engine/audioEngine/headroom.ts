@@ -35,10 +35,11 @@ export const FLOOR_NOTE_SECONDS = 1;
 export const TUNE_NOTE_SECONDS = 2;
 
 /** What puts each voice level in the probe's units (`npm run perf:loudness`, K-weighted gated loudness with Volume at
- *  100 %), so the floor reads as an LKFS figure (spec F2). First cuts from the 2026-11-30 throwaway run, the own
- *  melody's at 1 s and the tune's at 2 s; Task 7's run of the built probe sets them. */
-export const OWN_LEVEL_OFFSET_DB = -14.4;
-export const SUNG_LEVEL_OFFSET_DB = -16.1;
+ *  100 %), so the floor reads as an LKFS figure (spec F2). Set 2026-12-01 by the built probe's full run (121 worlds at
+ *  70 BPM, the fleet after the seed rule), the own melody's at 1 s and the tune's at 2 s: the first cuts (−14.4 and
+ *  −16.1, the 2026-11-30 throwaway run) read +0.04 and −0.02 off it. */
+export const OWN_LEVEL_OFFSET_DB = -14.36;
+export const SUNG_LEVEL_OFFSET_DB = -16.12;
 
 /** The loudness floor (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4, F6): a robot whose voice level is under it has its
  *  bus raised by the difference. A fixed level in the probe's units with Volume at 100 %, not a place in the robot's
