@@ -17,8 +17,8 @@ Task 7 and Gate A: `?floor=off` is in, and the listening list is in Results, "Ph
 2026-12-01** ("everything sounds good"): it moved nothing, so Task 19 is ticked with no change. **Task 7 run 2026-12-01**, last of the build tasks: the
 offsets moved by +0.04 and −0.02 dB, every §5.5 probe criterion met (Results, "Task 7"). **Gate A passed 2026-12-01** ("keep them all"): it
 moved nothing, so Task 8 is ticked with no change. **Phase 7 done 2026-12-01** (Tasks 20–22, docs; CLAUDE.md's
-clause picked by Crawford from the wording shown); the spec has its §8, "As built". Next: Checkpoint Complete, then
-Crawford's PR. **The spec is not approved in words.** Crawford asked for this plan on
+clause picked by Crawford from the wording shown); the spec has its §8, "As built". **Checkpoint Complete passed
+2026-12-01.** Next: Crawford's PR. **The spec is not approved in words.** Crawford asked for this plan on
 2026-11-30 without answering the spec's §7.2, so the plan takes each of its six defaults as standing. "Open
 Questions", at the end, names the tasks a different answer would move. The build branch is
 `feature/robot-loudness-floor`, from `main` once the intent, the spec and this plan are on it (spec §6).
@@ -217,7 +217,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
 ### Phase 2: The numbers (nothing is heard yet)
 
-- [ ] **Task 5: `robot-loudness-lib.mjs` — the estimate's tables**
+- [x] **Task 5: `robot-loudness-lib.mjs` — the estimate's tables**
 
   **Description:** Spec §5.3. `summarizeLoudness` reads four new fields off a row (`level.own`, `level.sung`,
   `floorLiftDb`, `singerLiftDb`) and adds three tables: `estimate` (for each programme, the reading less the Volume
@@ -248,7 +248,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
   **Estimated scope:** M
 
-- [ ] **Task 6: `robot-loudness.mjs` — each robot's level and lifts**
+- [x] **Task 6: `robot-loudness.mjs` — each robot's level and lifts**
 
   **Description:** The page-side code loads `engine/voiceLevel.ts` and `engine/loudnessFloor.ts` and writes the four
   fields on each row: the two levels from the robot's settings, `floorLiftDb`, and, once a world's twelve are read,
@@ -725,11 +725,15 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Estimated scope:** S (docs only)
 
 ### Checkpoint: Complete
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] Every acceptance criterion above is met, or its miss is written in Results with what was decided.
-- [ ] Docs name only what the source has.
-- [ ] Any listen or look not done in session is flagged here, never silently skipped.
-- [ ] Ready for Crawford's PR.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean. *(2026-12-01, at 8240db41.)*
+- [x] Every acceptance criterion above is met, or its miss is written in Results with what was decided. *(Task 19's
+      four boxes stay empty: Gate B moved nothing, so there was nothing to change or test; Results, "Phase 6".)*
+- [x] Docs name only what the source has. *(Each docs task's commit lists its spot-check.)*
+- [x] Any listen or look not done in session is flagged here, never silently skipped. *(Not done in session:
+      Checkpoint B's dev-server look for console warnings and its listen; Checkpoint C's `?tune=always` listen; a
+      phone; a theme other than Classic in the probe. Gate B's desktop listen is the one listen made, by Crawford.
+      The four "Reviewed with Crawford" boxes, A to D, are his.)*
+- [x] Ready for Crawford's PR.
 
 ## Risks and Mitigations
 
@@ -1176,3 +1180,28 @@ changed, so no test and no `--summarize` re-run: the tables at his picks are Tas
 comments on the floor, the cap and the margin said "First cut; Gate A reads it"; they now say each was kept, dated.
 The spec's §1.4, §1.5 and §1.6 each gain a "Kept at Gate A" line, §1.4's and §1.5's with run 2's numbers, and §5.5
 says the probe criteria were met. Proof: Read (no behaviour changed).
+
+### Phase 7 (2026-12-01): docs, and Checkpoint Complete
+
+Three commits, docs only, each with its spot-check against the source in its message: 4df3b2d6 (Task 20,
+AUDIO_SYSTEM.md and MELODY_SYSTEM.md), e6ceb2d4 (Task 21, PERFORMANCE.md and PROCEDURAL_GENERATION.md), 8240db41 (Task
+22, backlog 96, the spec's §8, CLAUDE.md). Proof: Read for each; `npm run lint` 0 errors (the same 4 warnings) at each.
+
+What the docs tasks settled that the plan did not say:
+
+- **COMPANIES.md is unchanged.** Its two mentions of `deriveVoiceFields` list the derive functions by name and describe
+  none of their inputs, so Task 21's "if either describes its inputs" did not apply.
+- **PROCEDURAL_GENERATION.md's accent-filter row named `spawnSystem.ts`** for `ACCENT_BANDPASS_SHARE`, stale since the
+  derive functions moved to `robotFieldDerivation.ts`; Task 21 corrected it with the seed rule.
+- **PERFORMANCE.md's dated run is Task 7's run 2**, not Task 15's: it is the fleet at the shipped constants, Task 15 and
+  Task 7's run 1 read the same to the last digit, and Task 19 ran nothing.
+- **CLAUDE.md (Q6):** two wordings and "leave it alone" were shown to Crawford before the commit; he picked the
+  one-clause wording, "the loudness floor (a hidden lift on a quiet robot's bus, and on a world-tune singer's, worked
+  out from its voice settings; backlog 96)".
+- **Spec §5.5's "no robot's stored setting is written (tests)"** has no test asserting it: §8.3 marks it met by the
+  code (the lift paths read `world().roster` and write no store), not by a test.
+- **Tasks 5 and 6's header boxes** were left unticked by the session that built them (every criterion under each was
+  ticked, the commits are 96d172c5 and 663ebdae); ticked here.
+
+Checkpoint Complete at 8240db41: `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings); `npm
+test` 15,476 passed, 0 failed, 2 skipped; `npm run build` clean (the usual chunk-size and dynamic-import notes).
