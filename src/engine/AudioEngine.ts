@@ -233,9 +233,21 @@ let tuneCasts: CastMemo | null = null;
 // busGainTarget reads it. killAll clears it, so a replaced world starts with none.
 let tuneDip: { measure: number; exempt: ReadonlySet<string>; gain: number; lift: ReadonlyMap<string, number> } | null = null;
 // The loudness floor's lifts (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4, §1.7; backlog 96): robotId → the gain its bus is
-// raised by, as the melody tick last took it (takeFloorLifts). busGainTarget multiplies it in. Kept across a rebuilt
-// voice, so the new voice is built where its robot's lift was; killAll drops every one with the world.
-const floorLifts = new Map<string, number>();
+// raised by, as the melody tick last took it (takeFloorLifts), beside what it was read from (FloorReads). busGainTarget
+// multiplies the gain in. Kept across a rebuilt voice, so the new voice is built where its robot's lift was; killAll
+// drops every one with the world.
+/** What a robot's voice level reads off the store, compared each step (F14): the layers and the envelope by identity,
+ *  the filter's three values and the octave range's two. */
+interface FloorReads {
+  layers: unknown;
+  adsr: unknown;
+  filterFreq: unknown;
+  filterQ: unknown;
+  filterType: unknown;
+  low: unknown;
+  high: unknown;
+}
+const floorLifts = new Map<string, { gain: number; reads: FloorReads }>();
 // Global FX chain (compressor, reverb/delay/limiter/EQ/filters, master
 // gain) lives in src/engine/audioEngine/globalFx.ts as its own module state.
 
@@ -296,7 +308,7 @@ function busGainTarget(robotId: string, masterVolume: number): number {
   const underTune = tuneDip !== null && tuneDip.exempt.size > 0 && !tuneDip.exempt.has(robotId) ? tuneDip.gain : 1;
   // A singer's lift (tuneLift) is lost to a Highlight that dips it: the Highlight wins.
   const lift = underHighlight < 1 ? 1 : (tuneDip?.lift.get(robotId) ?? 1);
-  const floor = floorLifts.get(robotId) ?? 1;
+  const floor = floorLifts.get(robotId)?.gain ?? 1;
   return robotBusGain(masterVolume) * Math.min(underHighlight, underTune) * lift * floor * stationFadeFactor(robotId);
 }
 
@@ -316,10 +328,32 @@ function storedVoiceOf(robot: Robot): VoiceSettings | null {
   };
 }
 
+/** What `storedVoiceOf` reads off a stored robot (or off none), for the step's comparison. */
+function floorReadsOf(robot: Robot | undefined): FloorReads {
+  const audio = robot?.audioAttributes;
+  return {
+    layers: audio?.layers,
+    adsr: audio?.adsr,
+    filterFreq: audio?.filterFreq,
+    filterQ: audio?.filterQ,
+    filterType: audio?.filterType,
+    low: robot?.octaveRange?.[0],
+    high: robot?.octaveRange?.[1],
+  };
+}
+
+/** Whether two reads are the same: each field by identity (`Object.is`, so a NaN matches itself). */
+function sameFloorReads(a: FloorReads, b: FloorReads): boolean {
+  return (Object.keys(a) as (keyof FloorReads)[]).every((key) => Object.is(a[key], b[key]));
+}
+
 /**
  * The loudness floor's lifts for the step (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4, §1.7), from the step's own read of
- * the store: for each robot with a voice and no station fade, its own voice level through `floorLiftDb`, as a gain. A
- * robot the roster does not hold, or whose layers it does not hold, gets none. A bus whose lift moved ramps to its new
+ * the store: for each robot with a voice and no station fade, its own voice level through `floorLiftDb`, as a gain. The
+ * level is worked out again only when what it reads has changed since the robot's last look (F14), so a step with no
+ * edit costs a comparison a robot and no arithmetic, and an edit is followed within one sixteenth whatever made it (a
+ * hand edit, a broadcast, the deal, a load, a swell; F15). A robot the roster does not hold, or whose layers it does
+ * not hold, gets none. A bus whose lift moved ramps to its new
  * target over one tick from `time`; a robot's first lift lands as a point at `time`, before its first note (plan Q7).
  * A robot with a station fade recorded is left to its fade and its lift as it was. A step with no melody registered
  * plays nothing, so it takes nothing and reads nothing (as the notes do, `stepNotes`).
@@ -337,11 +371,13 @@ function takeFloorLifts(world: () => ActiveWorld, time: number): void {
     if (stationFades.has(robotId)) continue;
     try {
       const robot = roster.find((r) => r.id === robotId);
+      const reads = floorReadsOf(robot);
+      const kept = floorLifts.get(robotId);
+      if (kept !== undefined && sameFloorReads(kept.reads, reads)) continue;
       const voice = robot ? storedVoiceOf(robot) : null;
       const lift = voice ? 10 ** (floorLiftDb(ownVoiceLevel(voice)) / 20) : 1;
-      const kept = floorLifts.get(robotId);
-      floorLifts.set(robotId, lift);
-      if ((kept ?? 1) === lift) continue;
+      floorLifts.set(robotId, { gain: lift, reads });
+      if ((kept?.gain ?? 1) === lift) continue;
       const target = busGainTarget(robotId, entry.masterVolume);
       const gain = entry.busGain.gain as unknown as RampableParam;
       if (kept === undefined && typeof gain.setValueAtTime === 'function') gain.setValueAtTime(target, time);

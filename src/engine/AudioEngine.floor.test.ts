@@ -247,3 +247,105 @@ describe('the loudness floor: a quiet robot is lifted on the step (backlog 96 Ta
     expect(bus.setValueAtTime.mock.calls[0][1]).toBe(TIME + 0.25);
   });
 });
+
+// ========================================
+// TASK 10: THE LIFT FOLLOWS AN EDIT, AND A QUIET STEP COSTS NOTHING
+// ========================================
+describe('the loudness floor follows an edit, and a quiet step costs nothing (backlog 96 Task 10, spec §1.7, F14, F15)', () => {
+  /** The second step's time. */
+  const T2 = TIME + 0.25;
+  type Edit = (r: FloorRobot) => FloorRobot;
+  const audio = (r: FloorRobot, change: Record<string, unknown>): FloorRobot => ({ ...r, audioAttributes: { ...r.audioAttributes, ...change } });
+
+  /** A quiet sine through a band-pass, for the edits an open filter would not hear. */
+  const BANDED = { ...QUIET, layers: [sine(0.5)], filterType: 'bandpass', filterFreq: 700, filterQ: 1 };
+  it.each<[string, Edit, Record<string, unknown>]>([
+    ['the cutoff', (r) => audio(r, { filterFreq: 300 }), QUIET],
+    ['a layer gain', (r) => audio(r, { layers: [sine(0.06)] }), QUIET],
+    ['the attack', (r) => audio(r, { adsr: { ...ADSR, attack: 2 } }), QUIET],
+    ['the Q', (r) => audio(r, { filterQ: 8 }), BANDED],
+    ['the filter type', (r) => audio(r, { filterType: 'highpass' }), BANDED],
+    ['the bottom of the octave range', (r) => ({ ...r, octaveRange: [1, 5] as [number, number] }), QUIET],
+    ['the top of the octave range', (r) => ({ ...r, octaveRange: [3, 7] as [number, number] }), QUIET],
+  ])('moves the bus on the next step when %s is edited in the store, by a ramp from the tick time', async (_, edit, start) => {
+    const quiet = robot('q', start);
+    const edited = edit(quiet);
+    // Precondition: the edit moves the lift, so there is a move to see.
+    expect(Math.abs(liftOf(edited) - liftOf(quiet))).toBeGreaterThan(0.01);
+    const { buses, step, put } = await setUp([quiet]);
+    step(1);
+    put('q', edit);
+    step(2, T2);
+    const bus = buses.get('q')!;
+    expect(bus.setValueAtTime).toHaveBeenCalledTimes(1);
+    expect(bus.rampTo).toHaveBeenCalledTimes(1);
+    const [target, , from] = bus.rampTo.mock.calls[0];
+    expect(target).toBeCloseTo(robotBusGain(VOLUME) * liftOf(edited), 12);
+    expect(from).toBe(T2);
+  });
+
+  it('lifts a robot over the floor once an edit puts it under, by a ramp, not a point', async () => {
+    const loud = robot('l', LOUD);
+    const buried: Edit = (r) => audio(r, BURIED);
+    const { buses, step, put } = await setUp([loud]);
+    step(1);
+    put('l', buried);
+    step(2, T2);
+    const bus = buses.get('l')!;
+    expect(bus.setValueAtTime).not.toHaveBeenCalled();
+    expect(bus.rampTo.mock.calls[0][0]).toBeCloseTo(robotBusGain(VOLUME) * liftOf(buried(loud)), 12);
+    expect(bus.rampTo.mock.calls[0][2]).toBe(T2);
+  });
+
+  it('ramps a lifted robot back to its Volume when the store stops holding its layers', async () => {
+    const { buses, step, put } = await setUp([robot('b', BURIED)]);
+    step(1);
+    put('b', (r) => audio(r, { layers: undefined }));
+    step(2, T2);
+    const [target, , from] = buses.get('b')!.rampTo.mock.calls[0];
+    expect(target).toBe(robotBusGain(VOLUME));
+    expect(from).toBe(T2);
+  });
+
+  it('calls the estimate for no robot on a step with nothing changed, and writes no bus', async () => {
+    const { buses, step, writes } = await setUp([robot('q', QUIET), robot('l', LOUD), robot('b', BURIED)]);
+    step(1);
+    const voiceLevel = await import('./voiceLevel');
+    const estimate = vi.spyOn(voiceLevel, 'ownVoiceLevel');
+    const before = [...buses.values()].map(writes);
+    step(2, T2);
+    expect(estimate).not.toHaveBeenCalled();
+    expect([...buses.values()].map(writes)).toEqual(before);
+  });
+
+  it('calls the estimate for no robot on a quiet step when a stored filter value is NaN (a NaN matches itself)', async () => {
+    const { step } = await setUp([robot('n', { ...BURIED, filterQ: Number.NaN, filterFreq: Number.NaN })]);
+    step(1);
+    const voiceLevel = await import('./voiceLevel');
+    const estimate = vi.spyOn(voiceLevel, 'ownVoiceLevel');
+    step(2, T2);
+    expect(estimate).not.toHaveBeenCalled();
+  });
+
+  it('calls the estimate for no robot when only settings the level does not read are edited', async () => {
+    const { step, put } = await setUp([robot('q', QUIET)]);
+    step(1);
+    const voiceLevel = await import('./voiceLevel');
+    const estimate = vi.spyOn(voiceLevel, 'ownVoiceLevel');
+    // A send, the density, the pan, the Volume, and a new audioAttributes object around the same layers and envelope.
+    put('q', (r) => ({ ...audio(r, { portamento: 0.2 }), reverbSend: 0.5, delaySend: 0.4, rhythmicDensity: 0.7, pan: 0.3, masterVolume: 0.4 }));
+    step(2, T2);
+    expect(estimate).not.toHaveBeenCalled();
+  });
+
+  it('works the level out again on an edit that leaves the lift where it was, and writes nothing', async () => {
+    const { buses, step, put, writes } = await setUp([robot('l', LOUD)]);
+    step(1);
+    const voiceLevel = await import('./voiceLevel');
+    const estimate = vi.spyOn(voiceLevel, 'ownVoiceLevel');
+    put('l', (r) => audio(r, { filterFreq: 15000 }));
+    step(2, T2);
+    expect(estimate).toHaveBeenCalledTimes(1);
+    expect(writes(buses.get('l')!)).toBe(0);
+  });
+});
