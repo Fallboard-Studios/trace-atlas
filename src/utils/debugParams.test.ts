@@ -3,7 +3,16 @@
 // ========================================
 import { describe, it, expect, afterEach, vi } from 'vitest';
 
-import { parseLatencyParam, parseDebugParam, parseNotesParam, parseTuneParam, parseLeadParam, readTuneSwitch } from './debugParams';
+import {
+  parseLatencyParam,
+  parseDebugParam,
+  parseNotesParam,
+  parseTuneParam,
+  parseLeadParam,
+  readTuneSwitch,
+  parseFloorParam,
+  readFloorOff,
+} from './debugParams';
 import { MAX_ROBOTS } from '../constants';
 
 // ========================================
@@ -136,6 +145,39 @@ describe('readTuneSwitch (the three parameters, on the dev server only)', () => 
   });
 });
 
+describe('parseFloorParam (the loudness floor comparison switch, backlog 96 Task 16)', () => {
+  it('reads off for off in any case', () => {
+    for (const off of ['off', 'OFF', 'Off', 'oFf']) expect(parseFloorParam(off), off).toBe(true);
+  });
+
+  it('reads on when absent, bare, or any other value', () => {
+    expect(parseFloorParam(null)).toBe(false);
+    expect(parseFloorParam(undefined)).toBe(false);
+    for (const other of ['', 'on', '0', 'false', 'no', ' off', 'off ', 'offf', 'of', 'always', '1']) {
+      expect(parseFloorParam(other), JSON.stringify(other)).toBe(false);
+    }
+  });
+});
+
+describe('readFloorOff (?floor=off, on the dev server only)', () => {
+  it('reads ?floor=off from a query string when the dev flag is on', () => {
+    expect(readFloorOff('?floor=off', true)).toBe(true);
+    expect(readFloorOff('?floor=OFF', true)).toBe(true);
+    expect(readFloorOff('?debug&tune=always&floor=off&lead=2', true)).toBe(true);
+    expect(readFloorOff('', true)).toBe(false);
+    expect(readFloorOff('?floor', true)).toBe(false);
+    expect(readFloorOff('?floor=on', true)).toBe(false);
+    expect(readFloorOff('?floor=0', true)).toBe(false);
+    expect(readFloorOff('?tune=always', true)).toBe(false);
+  });
+
+  it('reads on with the dev flag off, whatever the query says', () => {
+    for (const query of ['?floor=off', '?floor=OFF', '?debug&floor=off', '', '?floor=on']) {
+      expect(readFloorOff(query, false), query).toBe(false);
+    }
+  });
+});
+
 describe('boot-time URL params', () => {
   afterEach(() => {
     window.history.replaceState({}, '', '/');
@@ -233,6 +275,22 @@ describe('boot-time URL params', () => {
     try {
       expect((await loadFreshWithQuery('')).isTuneRingEnabled()).toBe(false);
       expect((await loadFreshWithQuery('?tune=duet&debug')).isTuneRingEnabled()).toBe(false);
+    } finally {
+      vi.doUnmock('../constants');
+    }
+  });
+
+  it('reads ?floor=off at boot on the dev server alone (backlog 96 Task 16)', async () => {
+    expect((await loadFreshWithQuery('')).isFloorOff()).toBe(false);
+    expect((await loadFreshWithQuery('?floor=on')).isFloorOff()).toBe(false);
+    const off = await loadFreshWithQuery('?floor=Off&tune=always');
+    expect(off.isFloorOff()).toBe(true);
+    expect(off.isTuneAlways()).toBe(true);
+    vi.doMock('../constants', async (importOriginal) => ({ ...(await importOriginal<typeof import('../constants')>()), DEV_TUNING: false }));
+    try {
+      const built = await loadFreshWithQuery('?floor=off&debug');
+      expect(built.isFloorOff()).toBe(false);
+      expect(built.isDebugEnabled()).toBe(true);
     } finally {
       vi.doUnmock('../constants');
     }

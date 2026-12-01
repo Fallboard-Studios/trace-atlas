@@ -551,7 +551,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
 ### Phase 6: The comparison switch, and his ear
 
-- [ ] **Task 16: `debugParams.ts` — `?floor=off`**
+- [x] **Task 16: `debugParams.ts` — `?floor=off`**
 
   **Description:** Spec Q5. `parseFloorParam(raw)` and `isFloorOff()`, read only on the dev server (`DEV_TUNING`),
   after `?tune=`'s shape. Never stored, saved or linked.
@@ -559,12 +559,12 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Proof:** RED test — `src/utils/debugParams.test.ts`.
 
   **Acceptance criteria:**
-  - [ ] `?floor=off` (any case) reads as off on the dev server; absent, bare, and any other value read as on.
-  - [ ] Outside the dev server `?floor=off` reads as on.
+  - [x] `?floor=off` (any case) reads as off on the dev server; absent, bare, and any other value read as on.
+  - [x] Outside the dev server `?floor=off` reads as on.
 
   **Verification:**
-  - [ ] `npx vitest run src/utils/debugParams.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/utils/debugParams.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** None.
 
