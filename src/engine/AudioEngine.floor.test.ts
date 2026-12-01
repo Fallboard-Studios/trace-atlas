@@ -439,3 +439,76 @@ describe('the loudness floor with the dips and the station fade (backlog 96 Task
     expect(bus.rampTo.mock.calls.at(-1)![0]).toBe(robotBusGain(VOLUME));
   });
 });
+
+// ========================================
+// TASK 17: ?floor=off, THE WORLD AS IT WAS BEFORE TASK 9
+// ========================================
+describe('?floor=off: no floor lift and no singer lift, the dips kept (backlog 96 Task 17, spec Q5)', () => {
+  /** Turns the switch the engine reads, on the fresh debugParams the engine is about to import. */
+  async function floorOff(off: boolean) {
+    const debug = await import('../utils/debugParams');
+    vi.spyOn(debug, 'isFloorOff').mockReturnValue(off);
+  }
+
+  /** Five quiet robots, the dial at 100, and the first step of measure 0: its cast, the singer and a dipped robot. */
+  async function quietFleetWithTune() {
+    const quiet = ['q1', 'q2', 'q3', 'q4', 'q5'].map((id) => robot(id, QUIET));
+    const set = await setUp(quiet);
+    set.AudioEngine.setTuneAmount(100);
+    const cast = set.tuneCastAt(0);
+    const dip = set.tuneDipOf(cast);
+    const singing = set.singingIdsOf(cast);
+    // Preconditions: a cast with a robot singing, and a robot outside it.
+    expect(singing.size).toBeGreaterThan(0);
+    const singerId = [...singing][0];
+    const dipped = quiet.find((r) => !dip.exempt.has(r.id))!;
+    expect(dipped).toBeDefined();
+    return { ...set, quiet, dip, singerId, dippedId: dipped.id };
+  }
+
+  it('keeps a quiet robot and a quiet singer at their Volume times the measure dip, and calls no estimate', async () => {
+    await floorOff(true);
+    const { buses, step, builtAt, dip, singerId, dippedId, quiet } = await quietFleetWithTune();
+    // Precondition: with the floor on, both would be lifted.
+    expect(liftOf(quiet[0])).toBeGreaterThan(1.05);
+    const voiceLevel = await import('./voiceLevel');
+    const own = vi.spyOn(voiceLevel, 'ownVoiceLevel');
+    const sung = vi.spyOn(voiceLevel, 'sungVoiceLevel');
+    step(1);
+    expect(own).not.toHaveBeenCalled();
+    expect(sung).not.toHaveBeenCalled();
+    expect(buses.get(singerId)!.setValueAtTime).not.toHaveBeenCalled();
+    expect(buses.get(singerId)!.rampTo).not.toHaveBeenCalled();
+    expect(builtAt(singerId)).toBe(robotBusGain(VOLUME));
+    expect(buses.get(dippedId)!.rampTo.mock.calls[0][0]).toBe(robotBusGain(VOLUME) * dip.gain);
+    expect(builtAt(dippedId)).toBe(robotBusGain(VOLUME) * dip.gain);
+  });
+
+  it('lifts the same fleet with the switch on: the singer over its Volume, the dipped robot by its floor lift', async () => {
+    await floorOff(false);
+    const { step, builtAt, dip, singerId, dippedId, quiet } = await quietFleetWithTune();
+    step(1);
+    expect(builtAt(singerId)).toBeGreaterThan(robotBusGain(VOLUME) * 1.05);
+    expect(builtAt(dippedId)).toBeCloseTo(robotBusGain(VOLUME) * dip.gain * liftOf(quiet[0]), 12);
+  });
+
+  it('keeps a buried robot at its Volume through an edit, and one under a Highlight of another at the Highlight dip', async () => {
+    await floorOff(true);
+    const { AudioEngine, buses, step, put, builtAt, writes } = await setUp([robot('b', BURIED), robot('q', QUIET)]);
+    const bus = buses.get('b')!;
+    step(1);
+    expect(writes(bus)).toBe(0);
+    const voiceLevel = await import('./voiceLevel');
+    const own = vi.spyOn(voiceLevel, 'ownVoiceLevel');
+    put('b', (r) => ({ ...r, audioAttributes: { ...r.audioAttributes, filterFreq: 300 } }));
+    step(2, TIME + 0.25);
+    expect(own).not.toHaveBeenCalled();
+    expect(writes(bus)).toBe(0);
+    AudioEngine.setHighlightedRobots(['q']);
+    expect(bus.rampTo).toHaveBeenCalledTimes(1);
+    expect(bus.rampTo.mock.calls[0][0]).toBe(robotBusGain(VOLUME) * HIGHLIGHT_DIP_GAIN);
+    // A voice rebuilt after it is built there, and the highlighted robot at its Volume.
+    expect(builtAt('b')).toBe(robotBusGain(VOLUME) * HIGHLIGHT_DIP_GAIN);
+    expect(builtAt('q')).toBe(robotBusGain(VOLUME));
+  });
+});

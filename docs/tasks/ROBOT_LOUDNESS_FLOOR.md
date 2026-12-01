@@ -572,7 +572,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
   **Estimated scope:** XS
 
-- [ ] **Task 17: `AudioEngine.ts` — the engine reads the switch**
+- [x] **Task 17: `AudioEngine.ts` — the engine reads the switch**
 
   **Description:** With the switch off, every floor lift and every singer's lift is 0 dB: the world sounds as it did
   before Task 9, the dips included.
@@ -580,13 +580,13 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Proof:** RED test — `src/engine/AudioEngine.floor.test.ts`.
 
   **Acceptance criteria:**
-  - [ ] With `isFloorOff()` true, a robot under the floor and a quiet singer both sit at their Volume times the
+  - [x] With `isFloorOff()` true, a robot under the floor and a quiet singer both sit at their Volume times the
         measure's dip, and no estimate is called.
-  - [ ] With it false, Tasks 9 and 12's cases hold.
+  - [x] With it false, Tasks 9 and 12's cases hold.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/AudioEngine.floor.test.ts src/engine/AudioEngine.tune.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/AudioEngine.floor.test.ts src/engine/AudioEngine.tune.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Tasks 12 and 16.
 

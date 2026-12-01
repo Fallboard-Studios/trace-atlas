@@ -43,7 +43,7 @@ import { tryGetLocaleNoiseMap } from '../utils/noiseMaps';
 import { devWarn } from '../utils/helpers';
 import { clampSend } from '../utils/clampSend';
 import { isRobotAudible } from '../utils/robotAudibility';
-import { getLeadOverride, getTunePresentationOverride, isTuneAlways } from '../utils/debugParams';
+import { getLeadOverride, getTunePresentationOverride, isFloorOff, isTuneAlways } from '../utils/debugParams';
 import { resolveLfoBankForEngine } from '../utils/tempoSync';
 import { lfoEngine } from './lfoEngine';
 import { calculatePanFromPosition } from './audioEngine/panning';
@@ -355,14 +355,15 @@ function sameFloorReads(a: FloorReads, b: FloorReads): boolean {
  * edit costs a comparison a robot and no arithmetic, and an edit is followed within one sixteenth whatever made it (a
  * hand edit, a broadcast, the deal, a load, a swell; F15). A robot the roster does not hold, or whose layers it does
  * not hold, gets none. A robot with a station fade recorded is left to its fade and its lift as it was. A step with no
- * melody registered plays nothing, so it takes nothing and reads nothing (as the notes do, `stepNotes`).
+ * melody registered plays nothing, so it takes nothing and reads nothing (as the notes do, `stepNotes`). Under the dev
+ * server's `?floor=off` (utils/debugParams, spec Q5) it takes nothing either, so every robot sits at its Volume.
  *
  * Takes the lifts only: it hands back each robot whose lift moved, with whether it is the robot's first, and
  * `writeFloorLifts` writes them once the measure's dip has been taken.
  */
 function takeFloorLifts(world: () => ActiveWorld): ReadonlyMap<string, boolean> {
   const moved = new Map<string, boolean>();
-  if (compositeVoices.size === 0 || !hasRegisteredMelodies()) return moved;
+  if (compositeVoices.size === 0 || !hasRegisteredMelodies() || isFloorOff()) return moved;
   let roster: readonly Robot[];
   try {
     roster = world().roster;
@@ -423,6 +424,7 @@ function volumeTaperDb(masterVolume: number): number {
  * where it is not exempt. The singer is read at its sung level and its voice's Volume taper; a cast singer always has a
  * voice (canSing), and one without has no bus to lift. A robot the roster does not hold, or whose layers it does not
  * hold, is in neither: such a singer gets no lift. Read once a measure, by takeTuneDip, for the one or two singers.
+ * Under the dev server's `?floor=off` (spec Q5) no singer is lifted, and nothing is read.
  */
 function singerLifts(
   singing: ReadonlySet<string>,
@@ -430,7 +432,7 @@ function singerLifts(
   dip: { exempt: ReadonlySet<string>; gain: number },
 ): ReadonlyMap<string, number> {
   const lifts = new Map<string, number>();
-  if (singing.size === 0) return lifts;
+  if (singing.size === 0 || isFloorOff()) return lifts;
   try {
     const { roster } = world();
     const voiceAt = (robotId: string) => {
