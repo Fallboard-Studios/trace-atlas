@@ -9,7 +9,7 @@
 // id. The store robots carry layers, an envelope, a filter and an octave range, so the voice level reads what the
 // app would; the expected lift is worked out by the app's own voiceLevel and loudnessFloor.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { LOUDNESS_LIFT_MAX_DB, robotBusGain } from './audioEngine/headroom';
+import { HIGHLIGHT_DIP_GAIN, LOUDNESS_LIFT_MAX_DB, robotBusGain } from './audioEngine/headroom';
 import { ownVoiceLevel, type VoiceSettings } from './voiceLevel';
 import { floorLiftDb } from './loudnessFloor';
 
@@ -347,5 +347,95 @@ describe('the loudness floor follows an edit, and a quiet step costs nothing (ba
     step(2, T2);
     expect(estimate).toHaveBeenCalledTimes(1);
     expect(writes(buses.get('l')!)).toBe(0);
+  });
+});
+
+// ========================================
+// TASK 11: THE LIFT WITH THE DIPS AND THE STATION FADE
+// ========================================
+describe('the loudness floor with the dips and the station fade (backlog 96 Task 11, spec §1.7, F16)', () => {
+  it('sits a lifted robot under a live Highlight of another at its Volume times the dip times its lift', async () => {
+    const quiet = robot('q', QUIET);
+    const { AudioEngine, buses, step, builtAt } = await setUp([quiet, robot('l', LOUD)]);
+    step();
+    AudioEngine.setHighlightedRobots(['l']);
+    const want = robotBusGain(VOLUME) * HIGHLIGHT_DIP_GAIN * liftOf(quiet);
+    expect(buses.get('q')!.rampTo.mock.calls.at(-1)![0]).toBeCloseTo(want, 12);
+    expect(builtAt('q')).toBeCloseTo(want, 12);
+  });
+
+  it('keeps the lift of the highlighted robot itself', async () => {
+    const quiet = robot('q', QUIET);
+    const { AudioEngine, step, builtAt } = await setUp([quiet, robot('l', LOUD)]);
+    step();
+    AudioEngine.setHighlightedRobots(['q']);
+    expect(builtAt('q')).toBeCloseTo(robotBusGain(VOLUME) * liftOf(quiet), 12);
+  });
+
+  it('sits a lifted robot with no part in the cast at its Volume times the tune level times its lift, by one ramp, the dip one, on the measure first step', async () => {
+    const quiet = ['q1', 'q2', 'q3'].map((id) => robot(id, QUIET));
+    const loud = ['l1', 'l2'].map((id) => robot(id, LOUD));
+    const { AudioEngine, tuneCastAt, tuneDipOf, buses, step, builtAt } = await setUp([...quiet, ...loud]);
+    AudioEngine.setTuneAmount(100);
+    const dip = tuneDipOf(tuneCastAt(0));
+    // Preconditions: a cast, and a quiet and a loud robot outside it.
+    expect(dip.exempt.size).toBeGreaterThan(0);
+    const dippedQuiet = quiet.find((r) => !dip.exempt.has(r.id))!;
+    const dippedLoud = loud.find((r) => !dip.exempt.has(r.id))!;
+    step(1);
+    const bus = buses.get(dippedQuiet.id)!;
+    const want = robotBusGain(VOLUME) * dip.gain * liftOf(dippedQuiet);
+    expect(bus.setValueAtTime).not.toHaveBeenCalled();
+    expect(bus.rampTo).toHaveBeenCalledTimes(1);
+    const [target, seconds, from] = bus.rampTo.mock.calls[0];
+    expect(target).toBeCloseTo(want, 12);
+    expect(from).toBe(TIME);
+    // The dip's own ramp: the length the unlifted robot under the same dip is ramped over.
+    expect(seconds).toBe(buses.get(dippedLoud.id)!.rampTo.mock.calls[0][1]);
+    expect(builtAt(dippedQuiet.id)).toBeCloseTo(want, 12);
+  });
+
+  it('lifts a quiet robot in the cast by its point alone, the dip leaving its target where it was', async () => {
+    // Loud layers (a gain sum over TUNE_LIFT_REFERENCE, so no singer lift moves the singer) through a band-pass
+    // that puts the voice under the floor.
+    const LOUD_LAYERS_BANDED = { layers: [sine(2)], filterType: 'bandpass', filterFreq: 2500, filterQ: 8 };
+    const quiet = ['q1', 'q2', 'q3'].map((id) => robot(id, LOUD_LAYERS_BANDED));
+    expect(liftOf(quiet[0])).toBeGreaterThan(1.05);
+    const { AudioEngine, tuneCastAt, tuneDipOf, buses, step } = await setUp(quiet);
+    AudioEngine.setTuneAmount(100);
+    const dip = tuneDipOf(tuneCastAt(0));
+    const singer = quiet.find((r) => dip.exempt.has(r.id))!;
+    step(1);
+    const bus = buses.get(singer.id)!;
+    expect(bus.rampTo).not.toHaveBeenCalled();
+    expect(bus.setValueAtTime).toHaveBeenCalledTimes(1);
+    expect(bus.setValueAtTime.mock.calls[0][0]).toBeCloseTo(robotBusGain(VOLUME) * liftOf(singer), 12);
+  });
+
+  it('writes nothing to a lifted robot under a station fade, and a cancelled fade ramps it to its Volume times its lift', async () => {
+    const quiet = robot('q', QUIET);
+    const { AudioEngine, buses, step, put, writes } = await setUp([quiet]);
+    step(1);
+    AudioEngine.scheduleStationFade('q', TIME + 0.1, 2);
+    const bus = buses.get('q')!;
+    const before = writes(bus);
+    put('q', (r) => ({ ...r, audioAttributes: { ...r.audioAttributes, layers: [sine(0.06)] } }));
+    step(2, TIME + 0.25);
+    expect(writes(bus)).toBe(before);
+    AudioEngine.cancelStationFade('q', TIME + 0.5);
+    const [target, , from] = bus.rampTo.mock.calls.at(-1)!;
+    expect(target).toBeCloseTo(robotBusGain(VOLUME) * liftOf(quiet), 12);
+    expect(from).toBe(TIME + 0.5);
+  });
+
+  it('takes no first lift for a robot under a station fade', async () => {
+    const { AudioEngine, buses, step, writes } = await setUp([robot('b', BURIED)]);
+    AudioEngine.scheduleStationFade('b', TIME - 1, 2);
+    const bus = buses.get('b')!;
+    const before = writes(bus);
+    step(1);
+    expect(writes(bus)).toBe(before);
+    AudioEngine.cancelStationFade('b', TIME + 0.5);
+    expect(bus.rampTo.mock.calls.at(-1)![0]).toBe(robotBusGain(VOLUME));
   });
 });

@@ -353,21 +353,23 @@ function sameFloorReads(a: FloorReads, b: FloorReads): boolean {
  * level is worked out again only when what it reads has changed since the robot's last look (F14), so a step with no
  * edit costs a comparison a robot and no arithmetic, and an edit is followed within one sixteenth whatever made it (a
  * hand edit, a broadcast, the deal, a load, a swell; F15). A robot the roster does not hold, or whose layers it does
- * not hold, gets none. A bus whose lift moved ramps to its new
- * target over one tick from `time`; a robot's first lift lands as a point at `time`, before its first note (plan Q7).
- * A robot with a station fade recorded is left to its fade and its lift as it was. A step with no melody registered
- * plays nothing, so it takes nothing and reads nothing (as the notes do, `stepNotes`).
+ * not hold, gets none. A robot with a station fade recorded is left to its fade and its lift as it was. A step with no
+ * melody registered plays nothing, so it takes nothing and reads nothing (as the notes do, `stepNotes`).
+ *
+ * Takes the lifts only: it hands back each robot whose lift moved, with whether it is the robot's first, and
+ * `writeFloorLifts` writes them once the measure's dip has been taken.
  */
-function takeFloorLifts(world: () => ActiveWorld, time: number): void {
-  if (compositeVoices.size === 0 || !hasRegisteredMelodies()) return;
+function takeFloorLifts(world: () => ActiveWorld): ReadonlyMap<string, boolean> {
+  const moved = new Map<string, boolean>();
+  if (compositeVoices.size === 0 || !hasRegisteredMelodies()) return moved;
   let roster: readonly Robot[];
   try {
     roster = world().roster;
   } catch (err) {
     devWarn('[AudioEngine] the floor lift could not read the world', err);
-    return;
+    return moved;
   }
-  for (const [robotId, entry] of compositeVoices) {
+  for (const robotId of compositeVoices.keys()) {
     if (stationFades.has(robotId)) continue;
     try {
       const robot = roster.find((r) => r.id === robotId);
@@ -377,10 +379,28 @@ function takeFloorLifts(world: () => ActiveWorld, time: number): void {
       const voice = robot ? storedVoiceOf(robot) : null;
       const lift = voice ? 10 ** (floorLiftDb(ownVoiceLevel(voice)) / 20) : 1;
       floorLifts.set(robotId, { gain: lift, reads });
-      if ((kept?.gain ?? 1) === lift) continue;
+      if ((kept?.gain ?? 1) !== lift) moved.set(robotId, kept === undefined);
+    } catch (err) {
+      devWarn('[AudioEngine] the floor lift failed', err);
+    }
+  }
+  return moved;
+}
+
+/**
+ * Write the step's moved floor lifts (`takeFloorLifts`): a bus whose lift moved ramps to its new target over one tick
+ * from `time`, and a robot's first lift lands as a point at `time`, before its first note (plan Q7). A bus the measure's
+ * dip has just ramped (`dipped`) already carries the move on the dip's own ramp, so it gets no second write: one write
+ * a bus a step (spec §1.7).
+ */
+function writeFloorLifts(moved: ReadonlyMap<string, boolean>, dipped: ReadonlySet<string>, time: number): void {
+  for (const [robotId, first] of moved) {
+    const entry = compositeVoices.get(robotId);
+    if (!entry || dipped.has(robotId)) continue;
+    try {
       const target = busGainTarget(robotId, entry.masterVolume);
       const gain = entry.busGain.gain as unknown as RampableParam;
-      if (kept === undefined && typeof gain.setValueAtTime === 'function') gain.setValueAtTime(target, time);
+      if (first && typeof gain.setValueAtTime === 'function') gain.setValueAtTime(target, time);
       else writeBusGain(robotId, entry, target, VOLUME_RAMP_SECONDS, time);
     } catch (err) {
       devWarn('[AudioEngine] the floor lift failed', err);
@@ -445,9 +465,13 @@ export function singingIdsOf(cast: MeasureCast | null): ReadonlySet<string> {
  * the next under the same lead at the same level, a robot already deeper under a Highlight. A robot with a station
  * fade recorded is left to its fade, as in writeBusGain. So nothing is written but on a change, and only by the
  * measure's first step.
+ *
+ * Hands back the robots whose bus it ramped. The step's floor lifts are taken before it, so a ramp here lands on the
+ * new lift too, and `writeFloorLifts` leaves those buses alone (backlog 96, spec §1.7).
  */
-function takeTuneDip(measure: number, world: () => ActiveWorld, time: number): void {
-  if (tuneDip !== null && tuneDip.measure === measure) return;
+function takeTuneDip(measure: number, world: () => ActiveWorld, time: number): ReadonlySet<string> {
+  const ramped = new Set<string>();
+  if (tuneDip !== null && tuneDip.measure === measure) return ramped;
   const cast = castIn(world, measure);
   const ramping = [...compositeVoices].filter(([robotId]) => !stationFades.has(robotId));
   const before = ramping.map(([robotId, entry]) => busGainTarget(robotId, entry.masterVolume));
@@ -459,10 +483,12 @@ function takeTuneDip(measure: number, world: () => ActiveWorld, time: number): v
     if (target === before[i]) return;
     try {
       rampOver(entry.busGain.gain as unknown as RampableParam, target, TUNE_DIP_RAMP_SECONDS, time);
+      ramped.add(robotId);
     } catch (err) {
       devWarn('[AudioEngine] the tune dip ramp failed', err);
     }
   });
+  return ramped;
 }
 
 /**
@@ -2239,11 +2265,13 @@ export const AudioEngine = {
     // One read of the store for the step, by whichever asks first: the measure's dip, or the notes.
     let world: ActiveWorld | undefined;
     const worldOnce = () => (world ??= activeWorld());
-    // The loudness floor (backlog 96, §1.7): every robot's lift from this step's read, before the measure's dip.
-    takeFloorLifts(worldOnce, time);
+    // The loudness floor (backlog 96, §1.7): every robot's lift from this step's read, taken before the measure's dip
+    // and written after it, where the dip's own ramp has not already carried it: one write a bus a step.
+    const movedLifts = takeFloorLifts(worldOnce);
     // The world tune's dip (world melody §1.14): taken once a measure, before the measure's first notes, and ramped
     // from this tick's time where it moves a bus.
-    takeTuneDip(at.measure, worldOnce, time);
+    const dipped = takeTuneDip(at.measure, worldOnce, time);
+    writeFloorLifts(movedLifts, dipped, time);
     // Resolve, then schedule each (note cloud plan Task 32): stepNotes is the one place a step becomes notes.
     for (const params of stepNotes(at, time, worldOnce)) {
       // Each note is isolated: an exception from one robot's scheduleNote must not drop the rest of the step.
