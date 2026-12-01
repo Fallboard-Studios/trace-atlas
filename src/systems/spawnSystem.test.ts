@@ -454,12 +454,16 @@ describe('spawnSystem', () => {
     });
 
     describe('at the extremes of the noise range', () => {
-      it('noise -1 (every draw at its min) is a glider with the accent bandpass: 0.05 s, 400 Hz, Q 3, first non-linear curves', () => {
+      it('noise -1 (every draw at its min) is a glider with the accent filter at 400 Hz, Q 3, first non-linear curves; a sine at bass, so its bandpass coin is the seed rule\'s lowpass', () => {
         const a = generateAudioAttributes(constantNoiseMap(-1), 0);
         expect(a.portamento).toBeCloseTo(0.05, 9);
         expect(a.filterFreq).toBe(400);
         expect(a.filterQ).toBeCloseTo(3, 9);
-        expect(a.filterType).toBe('bandpass');
+        // The type coin lands bandpass (0 < 0.4), but the register is bass and the one sounding layer a sine
+        // (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.6).
+        expect(a.octaveRange).toEqual([1, 3]);
+        expect((a.layers ?? []).filter((layer) => layer.gain > 0).map((layer) => layer.type)).toEqual(['sine']);
+        expect(a.filterType).toBe('lowpass');
         expect(a.adsr.attackCurve).toBe('exponential'); // shaped roll 0 < 0.15, index 0 of the six non-linear names
         expect(a.adsr.releaseCurve).toBe('exponential');
         // A shaped stage is short enough for its shape to be heard: the bottom of the shaped ranges.
@@ -4291,7 +4295,7 @@ describe('spawnSystem', () => {
         for (const wave of WAVEFORMS) {
           const bands = { ...resolveBands('classic', {}), 'robot.waveform': onlyWeight(wave) };
           for (let i = 0; i < 40; i++) {
-            const voice = deriveVoiceFields(noiseMap, i, bands);
+            const voice = deriveVoiceFields(noiseMap, i, bands, undefined);
             expect(voice.waveform, `${wave} robot ${i}`).toBe(wave);
             for (const layer of voice.layers ?? []) expect(layer.type, `${wave} robot ${i}`).toBe(wave);
           }
@@ -4303,7 +4307,7 @@ describe('spawnSystem', () => {
           ...resolveBands('classic', {}),
           'robot.waveform': { weights: { sine: 1, square: 0, triangle: 0, sawtooth: 0, pulse: 1 } },
         };
-        const drawn = Array.from({ length: 200 }, (_, i) => deriveVoiceFields(noiseMap, i, bands).waveform);
+        const drawn = Array.from({ length: 200 }, (_, i) => deriveVoiceFields(noiseMap, i, bands, undefined).waveform);
         expect(new Set(drawn)).toEqual(new Set(['sine', 'pulse']));
       });
 
@@ -4313,7 +4317,7 @@ describe('spawnSystem', () => {
           ...resolveBands('classic', {}),
           'robot.waveform': { weights: { sine: 1, square: 1, triangle: 0, sawtooth: 0, pulse: 0 } },
         };
-        const drawn = Array.from({ length: 400 }, (_, i) => deriveVoiceFields(map, i, bands).waveform);
+        const drawn = Array.from({ length: 400 }, (_, i) => deriveVoiceFields(map, i, bands, undefined).waveform);
         const sineShare = drawn.filter((w) => w === 'sine').length / drawn.length;
         expect(sineShare).toBeGreaterThan(0.35);
         expect(sineShare).toBeLessThan(0.65);
@@ -4324,7 +4328,7 @@ describe('spawnSystem', () => {
         await forceSeededDraws({ 'robot.audio.waveform': top, 'robot.audio.layer.waveform': top });
         try {
           const bands = { ...resolveBands('classic', {}), 'robot.waveform': { weights: { sine: 1, square: 2, triangle: 0, sawtooth: 0, pulse: 0 } } };
-          const voice = deriveVoiceFields(noiseMap, 3, bands);
+          const voice = deriveVoiceFields(noiseMap, 3, bands, undefined);
           expect(voice.waveform).toBe('square');
           for (const layer of voice.layers ?? []) expect(layer.type).toBe('square');
           expect(generateAudioAttributes(noiseMap, 3).waveform).toBe('pulse'); // Classic: the old clamp's last waveform
@@ -4333,9 +4337,10 @@ describe('spawnSystem', () => {
         }
       });
 
-      it('generateAudioAttributes draws its voice through deriveVoiceFields under the installed bands', () => {
+      it('generateAudioAttributes draws its voice through deriveVoiceFields under the installed bands, at the register it drew', () => {
         for (let i = 0; i < 6; i++) {
-          expect(voiceOf(generateAudioAttributes(noiseMap, i))).toEqual(deriveVoiceFields(noiseMap, i, resolveBands('classic', {})));
+          const attributes = generateAudioAttributes(noiseMap, i);
+          expect(voiceOf(attributes)).toEqual(deriveVoiceFields(noiseMap, i, resolveBands('classic', {}), attributes.octaveRange));
         }
       });
 
@@ -4344,7 +4349,7 @@ describe('spawnSystem', () => {
         const bands = resolveBands('classic', { voice: 'woody' });
         dealt.forEach((baseline, i) => {
           expect(baseline.loadedUnder, `robot ${i}`).toEqual({ voice: 'woody' });
-          expect(voiceOf(baseline.audioAttributes), `robot ${i}`).toEqual(deriveVoiceFields(noiseMap, at(i), bands));
+          expect(voiceOf(baseline.audioAttributes), `robot ${i}`).toEqual(deriveVoiceFields(noiseMap, at(i), bands, baseline.audioAttributes.octaveRange));
           // Everything outside the voice - the adsr, the register, the glide, the phase, detune and pulse width - as it was.
           const { filterFreq: _f, filterQ: _q, filterType: _t, waveform: _w, layers: _l, ...outside } = baseline.audioAttributes;
           const { filterFreq: _uf, filterQ: _uq, filterType: _ut, waveform: _uw, layers: _ul, ...outsideUndealt } = undealt[i].audioAttributes;
@@ -4386,7 +4391,7 @@ describe('spawnSystem', () => {
         // The parity rule: Classic's accent band (400-2500 Hz, Q 3-8), at Hollow's accent share, lands some robot outside
         // Hollow's, so the bounds above cannot hold by coincidence.
         const classicAtHollowShare = { ...resolveBands('classic', {}), 'robot.accentFilterFreq': { ...CLASSIC_ACCENT, lit: 0.45 } };
-        const classicAccents = dealt.map((_, i) => deriveVoiceFields(noiseMap, i, classicAtHollowShare)).filter((v) => v.filterQ !== 1);
+        const classicAccents = dealt.map((_, i) => deriveVoiceFields(noiseMap, i, classicAtHollowShare, undefined)).filter((v) => v.filterQ !== 1);
         expect(classicAccents.some((v) => v.filterFreq < 600 || v.filterFreq > 2000 || (v.filterQ ?? 0) < 6)).toBe(true);
       });
 
@@ -4395,7 +4400,9 @@ describe('spawnSystem', () => {
         dealt.forEach((baseline, i) => {
           expect(baseline.loadedUnder, `robot ${i}`).toEqual({ envelope: 'held', voice: 'woody' });
           expect(baseline.audioAttributes.adsr).toEqual(deriveEnvelopeFields(noiseMap, at(i), resolveBands('classic', { envelope: 'held' })));
-          expect(voiceOf(baseline.audioAttributes)).toEqual(deriveVoiceFields(noiseMap, at(i), resolveBands('classic', { voice: 'woody' })));
+          expect(voiceOf(baseline.audioAttributes)).toEqual(
+            deriveVoiceFields(noiseMap, at(i), resolveBands('classic', { voice: 'woody' }), baseline.audioAttributes.octaveRange),
+          );
         });
       });
 

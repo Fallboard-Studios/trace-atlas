@@ -296,8 +296,9 @@ export function generateAudioAttributes(noiseMap: NoiseFunction2D, offset: numbe
   const octaveRange = deriveOctaveRange(noiseMap, offset, getBand('robot.octaveRegister'));
 
   // The voice - the bus filter, the waveform and the 3-layer Signature Array - through the Voice family's one
-  // derivation (revisions Task 10).
-  const { filterFreq, filterQ, filterType, waveform, layers } = deriveVoiceFields(noiseMap, offset, currentVoiceBands());
+  // derivation (revisions Task 10), handed the register just drawn for the seed rule (docs/specs/ROBOT_LOUDNESS_FLOOR.md
+  // §1.6).
+  const { filterFreq, filterQ, filterType, waveform, layers } = deriveVoiceFields(noiseMap, offset, currentVoiceBands(), octaveRange);
 
   // Phase: 0..360 degrees (used for oscillator phase)
   const phase = Math.floor(getUniformSeededVal(noiseMap, 'robot.audio.phase', offset, 0, 361));

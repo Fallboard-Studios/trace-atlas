@@ -10,6 +10,8 @@ import { getCentredSeededVal, getSeededVal, getUniformSeededVal } from '../utils
 import { quantizeToStep } from '../utils/math';
 import { ATTACK_REACH_SHARE, ENVELOPE_ATTACK_MIN_SECONDS, ROBOT_BUS_FILTER_Q } from '../constants';
 import { correlation, outerTenths } from '../testUtils/spread';
+import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
+import type { OscillatorLayer } from '../types/layeredAudio';
 import {
   audibleDensityBand,
   composeSends,
@@ -32,6 +34,8 @@ const WORLD_COUNT = 400;
 const ROBOTS_PER_WORLD = 12;
 const WORLDS = Array.from({ length: WORLD_COUNT }, (_, i) => createNoise2D(alea(`${i * 37 - 7000}:${i * 91 - 18000}`)));
 const ROBOT_SLOTS = WORLDS.flatMap((noiseMap) => Array.from({ length: ROBOTS_PER_WORLD }, (_, offset) => ({ noiseMap, offset })));
+/** A register the seed rule never touches (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.6): a voice drawn there is the coin's. */
+const HIGH = OCTAVE_REGISTERS.high;
 
 // ========================================
 // TESTS
@@ -338,7 +342,7 @@ describe('deriveVoiceFields — even draws, the layer detune centred (Even Seede
   const VOICE_SLOTS = Array.from({ length: 1000 }, (_, i) => createNoise2D(alea(`voice:${i}`))).flatMap((noiseMap) =>
     Array.from({ length: ROBOTS_PER_WORLD }, (_, offset) => ({ noiseMap, offset })),
   );
-  const VOICES = VOICE_SLOTS.map(({ noiseMap, offset }) => deriveVoiceFields(noiseMap, offset, CLASSIC));
+  const VOICES = VOICE_SLOTS.map(({ noiseMap, offset }) => deriveVoiceFields(noiseMap, offset, CLASSIC, HIGH));
   const isAccent = (v: (typeof VOICES)[number]) => v.filterQ !== ROBOT_BUS_FILTER_Q;
   const WAVEFORMS = ['sine', 'square', 'triangle', 'sawtooth', 'pulse'] as const;
 
@@ -396,7 +400,7 @@ describe('deriveVoiceFields — even draws, the layer detune centred (Even Seede
     const even = (noiseMap: (typeof VOICE_SLOTS)[number]['noiseMap'], dataId: string, offset: number, min = 0, max = 1) =>
       getUniformSeededVal(noiseMap, dataId, offset, min, max);
     for (const { noiseMap, offset } of VOICE_SLOTS.slice(0, 120)) {
-      const v = deriveVoiceFields(noiseMap, offset, CLASSIC);
+      const v = deriveVoiceFields(noiseMap, offset, CLASSIC, HIGH);
       const accent = even(noiseMap, 'robot.audio.filter.accent', offset) < accentBand.lit;
       const range = accent ? accentBand : CLASSIC['robot.filterFreq'];
       expect(isAccent(v)).toBe(accent);
@@ -415,6 +419,112 @@ describe('deriveVoiceFields — even draws, the layer detune centred (Even Seede
         expect(layer.detune).toBe(quantizeToStep(getCentredSeededVal(noiseMap, 'robot.audio.layer.detune', layerOffset, -2, 2), 0, 1));
         expect(layer.phase).toBe(Math.floor(even(noiseMap, 'robot.audio.layer.phase', layerOffset, 0, 361)) || 0);
       });
+    }
+  });
+});
+
+// docs/tasks/ROBOT_LOUDNESS_FLOOR.md Task 14 (spec §1.6, F11-F13): no robot is dealt a band-pass bus filter, sounding
+// layers that are every one a sine or a triangle, and a register of bass, low or mid. The filter gives way: such a
+// robot takes the low-pass, at the cutoff and Q it drew. A voice drawn at `high` is the coin's (the rule never touches
+// it), so each case reads the rule's work against it.
+describe('deriveVoiceFields — the seed rule: no band-pass pure voice in the low octaves (Robot Loudness Floor Task 14)', () => {
+  const { bass, low, mid, treble } = OCTAVE_REGISTERS;
+  const LOW_REGISTERS = { bass, low, mid };
+  const ROUND_ONLY = { ...CLASSIC, 'robot.waveform': { weights: { sine: 1, square: 0, triangle: 1, sawtooth: 0, pulse: 0 } } };
+  const SAW_ONLY = { ...CLASSIC, 'robot.waveform': { weights: { sine: 0, square: 0, triangle: 0, sawtooth: 1, pulse: 0 } } };
+  // 300 worlds x 12 robots: about 290 band-pass robots under Classic's accent share and type coin. A voice costs about
+  // 0.15 ms, so each slot's coin is drawn once here and each case draws only the registers it reads.
+  const SLOTS = Array.from({ length: 300 }, (_, i) => createNoise2D(alea(`seed-rule:${i}`))).flatMap((noiseMap) =>
+    Array.from({ length: ROBOTS_PER_WORLD }, (_, offset) => ({ noiseMap, offset })),
+  );
+  const coinsUnder = (bands: typeof CLASSIC) =>
+    SLOTS.map(({ noiseMap, offset }) => ({ noiseMap, offset, coin: deriveVoiceFields(noiseMap, offset, bands, HIGH) }));
+  const ROUND_COINS = coinsUnder(ROUND_ONLY);
+  const CLASSIC_COINS = coinsUnder(CLASSIC);
+  const PURE_WAVES = new Set(['sine', 'triangle']);
+  const sounding = (layers: OscillatorLayer[] | undefined) => (layers ?? []).filter((layer) => layer.gain > 0);
+  const muted = (layers: OscillatorLayer[] | undefined) => (layers ?? []).filter((layer) => !(layer.gain > 0));
+
+  // The filter's draws read no waveform band, so a slot's coin lands band-pass under every waveform weighting alike.
+  const BANDPASS = ROUND_COINS.filter(({ coin }) => coin.filterType === 'bandpass');
+
+  it('a pure robot at bass, low or mid whose coin lands band-pass is a low-pass at the cutoff and Q it drew; at treble it stays band-pass', () => {
+    expect(BANDPASS.length).toBeGreaterThan(100); // precondition: the coin lands band-pass often enough to read the rule
+    for (const { noiseMap, offset, coin } of BANDPASS) {
+      for (const [name, register] of Object.entries(LOW_REGISTERS)) {
+        expect(deriveVoiceFields(noiseMap, offset, ROUND_ONLY, register), `${name} robot ${offset}`).toStrictEqual({ ...coin, filterType: 'lowpass' });
+      }
+      expect(deriveVoiceFields(noiseMap, offset, ROUND_ONLY, treble), `treble robot ${offset}`).toStrictEqual(coin);
+    }
+  });
+
+  it('a robot of sawtooth layers alone stays band-pass at bass, low and mid', () => {
+    for (const { noiseMap, offset } of BANDPASS) {
+      const coin = deriveVoiceFields(noiseMap, offset, SAW_ONLY, HIGH);
+      expect(coin.filterType).toBe('bandpass'); // precondition
+      for (const register of Object.values(LOW_REGISTERS)) {
+        expect(deriveVoiceFields(noiseMap, offset, SAW_ONLY, register), `robot ${offset}`).toStrictEqual(coin);
+      }
+    }
+  });
+
+  it('under Classic, one sounding layer that is not a sine or a triangle keeps a band-pass robot band-pass at bass, beside pure ones', () => {
+    const mixed = CLASSIC_COINS.filter(
+      ({ coin }) =>
+        coin.filterType === 'bandpass' &&
+        sounding(coin.layers).some((layer) => PURE_WAVES.has(layer.type)) &&
+        sounding(coin.layers).some((layer) => !PURE_WAVES.has(layer.type)),
+    );
+    expect(mixed.length).toBeGreaterThan(15); // precondition
+    for (const { noiseMap, offset, coin } of mixed) {
+      expect(deriveVoiceFields(noiseMap, offset, CLASSIC, bass), `robot ${offset}`).toStrictEqual(coin);
+    }
+  });
+
+  it('under Classic, a muted layer does not count: pure sounding layers beside a muted sawtooth, square or pulse are a pure robot', () => {
+    const pureBesideMuted = CLASSIC_COINS.filter(
+      ({ coin }) =>
+        coin.filterType === 'bandpass' &&
+        sounding(coin.layers).every((layer) => PURE_WAVES.has(layer.type)) &&
+        muted(coin.layers).some((layer) => !PURE_WAVES.has(layer.type)),
+    );
+    expect(pureBesideMuted.length).toBeGreaterThan(15); // precondition
+    for (const { noiseMap, offset, coin } of pureBesideMuted) {
+      expect(deriveVoiceFields(noiseMap, offset, CLASSIC, bass), `robot ${offset}`).toStrictEqual({ ...coin, filterType: 'lowpass' });
+    }
+  });
+
+  it('a low-pass accent and a common robot are what the coin drew at bass, low and mid', () => {
+    const lowpassAccents = ROUND_COINS.filter(({ coin }) => coin.filterType === 'lowpass' && coin.filterQ !== ROBOT_BUS_FILTER_Q);
+    const common = ROUND_COINS.filter(({ coin }) => coin.filterQ === ROBOT_BUS_FILTER_Q).slice(0, 200);
+    expect(lowpassAccents.length).toBeGreaterThan(100); // precondition
+    for (const { noiseMap, offset, coin } of [...lowpassAccents, ...common]) {
+      for (const register of Object.values(LOW_REGISTERS)) {
+        expect(deriveVoiceFields(noiseMap, offset, ROUND_ONLY, register), `robot ${offset}`).toStrictEqual(coin);
+      }
+    }
+  });
+
+  it('a voice with no layer sounding (every gain 0) is not pure: it keeps the coin\'s band-pass at bass', () => {
+    const silent = { ...ROUND_ONLY, 'robot.layerGain': { ...CLASSIC['robot.layerGain'], min: 0, max: 0 } };
+    for (const { noiseMap, offset } of BANDPASS.slice(0, 50)) {
+      const voice = deriveVoiceFields(noiseMap, offset, silent, bass);
+      expect(voice.layers!.map((layer) => layer.gain)).toEqual([0, 0, 0]); // precondition
+      expect(voice.filterType, `robot ${offset}`).toBe('bandpass');
+    }
+  });
+
+  it('a register it is not handed (undefined) leaves the voice as the coin drew it', () => {
+    for (const { noiseMap, offset, coin } of BANDPASS) {
+      expect(deriveVoiceFields(noiseMap, offset, ROUND_ONLY, undefined)).toStrictEqual(coin);
+    }
+  });
+
+  it('a range that is none of the five registers ([1, 7], [3, 4]) leaves the voice as the coin drew it', () => {
+    for (const range of [[1, 7], [3, 4]] as const) {
+      for (const { noiseMap, offset, coin } of BANDPASS.slice(0, 50)) {
+        expect(deriveVoiceFields(noiseMap, offset, ROUND_ONLY, range), `${range.join('-')} robot ${offset}`).toStrictEqual(coin);
+      }
     }
   });
 });
@@ -509,7 +619,7 @@ describe('the two new robot keys: robot.detune and robot.octaveRegister (themes-
 
   it('under Classic every layer detune is the old centred draw, layer for layer', () => {
     for (const { noiseMap, offset } of ROBOT_SLOTS) {
-      const layers = deriveVoiceFields(noiseMap, offset, CLASSIC).layers!;
+      const layers = deriveVoiceFields(noiseMap, offset, CLASSIC, HIGH).layers!;
       layers.forEach((layer, i) => expect(layer.detune).toBe(oldLayerDetune(noiseMap, offset * 10 + i)));
     }
   });
@@ -536,16 +646,16 @@ describe('the two new robot keys: robot.detune and robot.octaveRegister (themes-
 
   it('a detune band moves every layer inside it: none at all, or wide apart', () => {
     for (const { noiseMap, offset } of ROBOT_SLOTS.slice(0, 600)) {
-      const none = deriveVoiceFields(noiseMap, offset, { ...CLASSIC, 'robot.detune': { min: 0, max: 0 } }).layers!;
+      const none = deriveVoiceFields(noiseMap, offset, { ...CLASSIC, 'robot.detune': { min: 0, max: 0 } }, HIGH).layers!;
       expect(none.map((layer) => layer.detune)).toEqual([0, 0, 0]);
-      const wide = deriveVoiceFields(noiseMap, offset, { ...CLASSIC, 'robot.detune': { min: -20, max: 20 } }).layers!;
+      const wide = deriveVoiceFields(noiseMap, offset, { ...CLASSIC, 'robot.detune': { min: -20, max: 20 } }, HIGH).layers!;
       for (const layer of wide) {
         expect(layer.detune).toBeGreaterThanOrEqual(-20);
         expect(layer.detune).toBeLessThanOrEqual(20);
       }
     }
     const spread = ROBOT_SLOTS.slice(0, 600).flatMap(({ noiseMap, offset }) =>
-      deriveVoiceFields(noiseMap, offset, { ...CLASSIC, 'robot.detune': { min: -20, max: 20 } }).layers!.map((l) => Math.abs(l.detune)),
+      deriveVoiceFields(noiseMap, offset, { ...CLASSIC, 'robot.detune': { min: -20, max: 20 } }, HIGH).layers!.map((l) => Math.abs(l.detune)),
     );
     expect(Math.max(...spread)).toBeGreaterThan(10);
   });

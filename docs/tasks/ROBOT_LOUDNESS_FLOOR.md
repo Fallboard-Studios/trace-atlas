@@ -481,7 +481,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
 ### Phase 5: The seed rule, and the second run
 
-- [ ] **Task 14: `robotFieldDerivation.ts` — the seed rule**
+- [x] **Task 14: `robotFieldDerivation.ts` — the seed rule**
 
   **Description:** Spec §1.6, F11–F13. `deriveVoiceFields(noiseMap, offset, bands, octaveRange)`: the layers are
   drawn first, and where the type coin lands band-pass on a robot whose every sounding layer is a sine or a triangle
@@ -493,19 +493,19 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Proof:** RED test — `src/systems/robotFieldDerivation.test.ts`.
 
   **Acceptance criteria:**
-  - [ ] A pure robot at bass, low or mid whose coin lands band-pass is a low-pass at the cutoff and Q it drew; the
+  - [x] A pure robot at bass, low or mid whose coin lands band-pass is a low-pass at the cutoff and Q it drew; the
         same draws at high or treble stay band-pass.
-  - [ ] A robot with one sawtooth layer sounding stays band-pass at bass; a muted pure layer beside a sounding
+  - [x] A robot with one sawtooth layer sounding stays band-pass at bass; a muted pure layer beside a sounding
         sawtooth does not make it pure.
-  - [ ] Over the 121 sim worlds under Classic and under Trench, no dealt robot has all three, and every robot's
+  - [x] Over the 121 sim worlds under Classic and under Trench, no dealt robot has all three, and every robot's
         voice equals the one drawn for a register the rule never touches, but for the filter type of the robots it
         changes.
-  - [ ] The roster baseline and the live deal still agree field for field (the existing parity cases pass).
-  - [ ] Mutants killed: mid left out; the muted layers counted; the rule applied to a low-pass accent.
+  - [x] The roster baseline and the live deal still agree field for field (the existing parity cases pass).
+  - [x] Mutants killed: mid left out; the muted layers counted; the rule applied to a low-pass accent.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/robotFieldDerivation.test.ts src/systems/spawnSystem.evenDraws.test.ts src/systems/spawnSystem.test.ts` and the deal's and the session diff's test files pass.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/systems/robotFieldDerivation.test.ts src/systems/spawnSystem.evenDraws.test.ts src/systems/spawnSystem.test.ts` and the deal's and the session diff's test files pass.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Gate A (which may move the registers). Nothing in Phases 3 or 4.
 
@@ -880,3 +880,39 @@ What the build settled that the spec and the plan did not say:
 
 **Not done in session (Checkpoint C's second box):** no listen with `?tune=always`. The engine changed under any open
 dev page, so a hard reload comes before it.
+
+### Phase 5 (2026-11-30): the seed rule, and the second run
+
+**Built before Checkpoint C's review** (his box, unticked) and still ahead of Task 7 and Gate A, on Crawford's prompt
+for this session. Task 14 depends on Gate A only through the registers, which Gate A has not moved: it uses the
+spec's bass, low and mid.
+
+**Task 14.** `deriveVoiceFields(noiseMap, offset, bands, octaveRange)`. The seed rule's describe in
+`robotFieldDerivation.test.ts` is 8 cases; `spawnSystem.evenDraws.test.ts` gains 6 (the grid under Classic and under
+Trench, every Voice aspect through `applyDealToBaselines` over the Classic grid, and the dealt share). 16 mutants,
+every one killed after one change and one new case: "the rule widened to every accent" survived as an equivalent (the
+rule can only turn low-pass into low-pass), so the redundant `coinType === 'bandpass'` check was deleted; "the
+register's top ignored" survived, killed by a new case (a range that is none of the five registers, `[1, 7]` or
+`[3, 4]`, keeps the coin). Verification files 803 passed; `npm run build:types` clean; `npm run lint` 0 errors (the
+same 4 warnings); the full suite 15,468 passed, 0 failed, 2 skipped.
+
+Over the 121 sim worlds (a scratch `vite-node` count): **Classic** 90 coins land band-pass, the rule moves 12 (spec
+§1.6's 12 of 1,452), 78 are dealt. **Trench** 90 coins land band-pass and the rule moves all 90: every Trench robot is
+a sine or a triangle at bass or low, so **Trench now deals no band-pass robot at all.** The spec foresaw it (§1.6,
+reason 1); it is said here because it is a theme losing a filter type outright, his to keep or rule on.
+
+What the build settled that the spec and the plan did not say:
+
+- **The rule reads the register by its range:** one of `OCTAVE_REGISTERS`' bass, low or mid, both ends. A range that
+  is none of the five (only a hand edit makes one, and the deal never reads a hand edit) keeps the coin.
+- **`undefined` is a register not known, and keeps the coin.** The deal hands in `robot.audioAttributes.octaveRange`,
+  which is optional in the type; the seeded register is always set there, and a hand edit writes the top-level
+  `octaveRange`, never this one, so the deal reads what the spawn read.
+- **A voice with no layer sounding is not pure**, so it keeps the coin. No Classic robot is one (layer 0 always
+  sounds); a theme whose layer gain reaches 0 could deal one.
+- **One existing case moved with the rule:** `spawnSystem.test.ts`'s "noise −1, every draw at its min" robot is a sine
+  at bass whose coin lands band-pass, so it is now the rule's low-pass; the case says so and checks the register and
+  the sounding layer that make it so. The other existing callers hand in `undefined` where only the waveform or the
+  accent band is read, and the robot's own register where a dealt voice is compared.
+- **The dealt band-pass share** over 24,000 Classic robots reads between 0.33 and 0.38 of the accents (the coin's 0.4
+  is still pinned at `high`, where the rule never moves it).

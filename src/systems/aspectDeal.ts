@@ -101,7 +101,14 @@ function deriveFamilyFields(
     case 'distance':
       return deriveSendFields(noiseMap, spawnIndex, bands);
     case 'voice':
-      return { audioAttributes: { ...robot.audioAttributes, ...deriveVoiceFields(noiseMap, spawnIndex, bands) } };
+      // The register as seeded under the loaded theme (a hand edit writes the top-level octaveRange, never this one), so
+      // the seed rule reads what the spawn read (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.6).
+      return {
+        audioAttributes: {
+          ...robot.audioAttributes,
+          ...deriveVoiceFields(noiseMap, spawnIndex, bands, robot.audioAttributes.octaveRange),
+        },
+      };
     case 'motion': {
       const { portamento, lfoLinks } = deriveMotionFields(noiseMap, spawnIndex, bands, priorLanes());
       return { audioAttributes: { ...robot.audioAttributes, portamento }, lfoLinks };

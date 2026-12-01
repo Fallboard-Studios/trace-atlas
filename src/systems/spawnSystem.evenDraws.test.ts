@@ -9,8 +9,15 @@ import { CLASSIC } from '../data/bands/classic';
 import { getCentredSeededVal, getUniformSeededVal } from '../utils/getSeededVal';
 import { quantizeToStep } from '../utils/math';
 import { outerTenths } from '../testUtils/spread';
-import { audibleDensityBand } from './robotFieldDerivation';
-import { generateAudioAttributes, generateRobotRosterBaseline } from './spawnSystem';
+import { OCTAVE_REGISTERS as REGISTERS } from '../data/octaveRegisters';
+import { resolveBands } from '../data/bands/resolveBands';
+import { ASPECT_IDS_BY_FAMILY } from '../data/bands/aspects';
+import { withLoading } from '../data/bands/loadingContext';
+import type { ThemeId } from '../data/bands/themes';
+import { audibleDensityBand, currentVoiceBands, deriveVoiceFields } from './robotFieldDerivation';
+import { SIM_SEED_COORDS, simNoiseMap } from './lifecycleSim';
+import { applyDealToBaselines } from './aspectDeal';
+import { companyFounders, generateAudioAttributes, generateCompanyMembership, generateRobotRosterBaseline } from './spawnSystem';
 
 // ========================================
 // THE SAMPLE
@@ -131,5 +138,94 @@ describe('generateRobotRosterBaseline — the attack rail', () => {
     const narrowed = ROSTER.filter((r) => audibleDensityBand(CLASSIC['robot.rhythmicDensity'], r.audioAttributes.adsr.attack, CLASSIC.bpm).max < 100);
     expect(narrowed.length).toBeGreaterThan(ROSTER.length * 0.2);
     expect(ROSTER.some((r) => r.rhythmicDensity >= 95)).toBe(true);
+  });
+});
+
+// docs/tasks/ROBOT_LOUDNESS_FLOOR.md Task 14 (spec §1.6): over the 121 sim worlds, no robot the seed deals is band-pass,
+// pure (every sounding layer a sine or a triangle) and in the low octaves (bass, low or mid).
+describe('the seed rule over the 121 sim worlds (Robot Loudness Floor Task 14)', () => {
+  const LOW_OCTAVES = [REGISTERS.bass, REGISTERS.low, REGISTERS.mid].map((range) => range.join('-'));
+  const isLow = (range: readonly [number, number] | undefined) => range !== undefined && LOW_OCTAVES.includes(range.join('-'));
+  const isPure = (a: Pick<AudioAttributes, 'layers'>) => {
+    const sounding = (a.layers ?? []).filter((layer) => layer.gain > 0);
+    return sounding.length > 0 && sounding.every((layer) => layer.type === 'sine' || layer.type === 'triangle');
+  };
+  const allThree = (a: AudioAttributes) => a.filterType === 'bandpass' && isPure(a) && isLow(a.octaveRange);
+  const voiceOf = (a: Pick<AudioAttributes, 'filterFreq' | 'filterQ' | 'filterType' | 'waveform' | 'layers'>) => ({
+    filterFreq: a.filterFreq, filterQ: a.filterQ, filterType: a.filterType, waveform: a.waveform, layers: a.layers,
+  });
+
+  /** Each world's roster as the seed deals it under `theme`, with the spawn index each robot's voice is drawn at (a
+   *  company member's founder's, B6) and the voice drawn there at `high`, the coin's own. */
+  function grid(theme: ThemeId) {
+    return withLoading({ theme, aspects: {} }, () =>
+      SIM_SEED_COORDS.map(({ x, y }) => {
+        const noiseMap = simNoiseMap(x, y);
+        const founders = companyFounders(generateCompanyMembership(noiseMap, ROBOTS_PER_WORLD));
+        return generateRobotRosterBaseline(noiseMap, ROBOTS_PER_WORLD).map((robot, i) => {
+          const at = founders.get(i) ?? i;
+          return { key: `${x}:${y} robot ${i}`, noiseMap, at, robot, coin: deriveVoiceFields(noiseMap, at, currentVoiceBands(), REGISTERS.high) };
+        });
+      }).flat(),
+    );
+  }
+
+  for (const theme of ['classic', 'trench'] as const) {
+    describe(theme, () => {
+      const ROBOTS = grid(theme);
+
+      it('no robot is all three: band-pass, pure and in the low octaves', () => {
+        expect(ROBOTS).toHaveLength(121 * ROBOTS_PER_WORLD);
+        for (const { key, robot } of ROBOTS) expect(allThree(robot.audioAttributes), key).toBe(false);
+      });
+
+      it('every voice is the coin\'s, but for the filter type of the robots the rule changes, each one a low-pass', () => {
+        let changed = 0;
+        for (const { key, robot, coin } of ROBOTS) {
+          const voice = voiceOf(robot.audioAttributes);
+          if (voice.filterType !== coin.filterType) {
+            changed++;
+            expect(voice, key).toStrictEqual({ ...coin, filterType: 'lowpass' });
+            expect(isLow(robot.audioAttributes.octaveRange) && isPure(coin), key).toBe(true);
+          } else {
+            expect(voice, key).toStrictEqual(coin);
+          }
+        }
+        expect(changed).toBeGreaterThan(0); // precondition: the rule has robots to change in this theme
+      });
+    });
+  }
+
+  // Six aspects over 121 worlds is about 17,000 voices at some 0.15 ms each, and as many coins: past the default 5 s.
+  it('each Voice aspect, dealt by the deal pass over every Classic world, deals none of the three either', { timeout: 30_000 }, () => {
+    const ROBOT_IDS = Array.from({ length: ROBOTS_PER_WORLD }, (_, i) => `robot-${i}`);
+    const WORLDS = SIM_SEED_COORDS.map(({ x, y }) => {
+      const noiseMap = simNoiseMap(x, y);
+      return {
+        x, y, noiseMap,
+        baselines: generateRobotRosterBaseline(noiseMap, ROBOTS_PER_WORLD),
+        founders: companyFounders(generateCompanyMembership(noiseMap, ROBOTS_PER_WORLD)),
+      };
+    });
+    let pureLowCoins = 0;
+    for (const voice of ASPECT_IDS_BY_FAMILY.voice) {
+      for (const { x, y, noiseMap, baselines, founders } of WORLDS) {
+        const dealt = applyDealToBaselines(baselines, ROBOT_IDS, [], { theme: 'classic', aspects: { voice: [voice] } }, noiseMap);
+        dealt.forEach((robot, i) => {
+          expect(robot.loadedUnder, `${voice} ${x}:${y} robot ${i}`).toEqual({ voice }); // precondition: every robot dealt
+          expect(allThree(robot.audioAttributes), `${voice} ${x}:${y} robot ${i}`).toBe(false);
+          const coin = deriveVoiceFields(noiseMap, founders.get(i) ?? i, resolveBands('classic', { voice }), REGISTERS.high);
+          if (coin.filterType === 'bandpass' && isPure(coin) && isLow(robot.audioAttributes.octaveRange)) pureLowCoins++;
+        });
+      }
+    }
+    expect(pureLowCoins).toBeGreaterThan(0); // precondition: the aspects' coins land on robots the rule must change
+  });
+
+  it('the coin is still 0.4 of the accent robots; the dealt band-pass share is a little under it (0.33-0.38)', () => {
+    const accents = ATTRIBUTES.filter((a) => a.filterQ !== 1);
+    const dealt = accents.filter((a) => a.filterType === 'bandpass').length / accents.length;
+    expect(dealt).toBeGreaterThanOrEqual(0.33);
+    expect(dealt).toBeLessThanOrEqual(0.38);
   });
 });
