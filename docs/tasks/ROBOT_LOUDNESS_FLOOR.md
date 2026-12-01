@@ -10,8 +10,9 @@ commit each); Checkpoint A's checks pass and its review box is Crawford's. **Pha
 on Crawford's prompt, **ahead of Task 7, Gate A and Task 8**, on the first-cut constants (see Results, Phase 3);
 Checkpoint B's checks pass, its look-and-listen is not done and its review box is his. **Phase 4 built 2026-11-30**
 (Tasks 12–13) on Crawford's prompt, before his Checkpoint B review and still ahead of Task 7 and Gate A; Checkpoint
-C's checks pass, its listen is not done and its review box is his. Next: Task 7 (the run, which also sets what the
-live world now hears), then Gate A. **The spec is not approved in words.** Crawford asked for this plan on
+C's checks pass, its listen is not done and its review box is his. **Phase 5 built 2026-11-30 – 12-01** (Tasks
+14–15) on Crawford's prompt, still ahead of Task 7 and Gate A; Checkpoint D's checks pass and its review box is his.
+Next: Task 7 (the run, which also sets what the live world now hears), then Gate A. **The spec is not approved in words.** Crawford asked for this plan on
 2026-11-30 without answering the spec's §7.2, so the plan takes each of its six defaults as standing. "Open
 Questions", at the end, names the tasks a different answer would move. The build branch is
 `feature/robot-loudness-floor`, from `main` once the intent, the spec and this plan are on it (spec §6).
@@ -514,7 +515,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
   **Estimated scope:** M
 
-- [ ] **Task 15: The second run, the output level, and the cost**
+- [x] **Task 15: The second run, the output level, and the cost**
 
   **Description:** Spec §5.3. The full probe again, for the fleet the rule leaves; `npm run perf:level` on the
   roadmap-54 worlds with the floor on; and one throwaway script timing `ownVoiceLevel` for a bass robot of three
@@ -524,13 +525,15 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Proof:** Run — the three results in Results.
 
   **Acceptance criteria:**
-  - [ ] Results holds the floor's and the singer's tables after the rule, beside Task 7's.
-  - [ ] Results holds `perf:level`'s master peak for each world, each under full scale or reported as a miss.
-  - [ ] Results holds the time of one estimate, and what twelve at once would cost a step.
+  - [x] Results holds the floor's and the singer's tables after the rule, beside Task 7's. *(Beside the spec's
+        numbers: Task 7's run has not been made. See Results, Phase 5.)*
+  - [x] Results holds `perf:level`'s master peak for each world, each under full scale or reported as a miss. *(H1
+        and H2 without their robot Volumes pushed: the probe's push is broken. See Results.)*
+  - [x] Results holds the time of one estimate, and what twelve at once would cost a step.
 
   **Verification:**
-  - [ ] The three runs above.
-  - [ ] No file under `src/` changes in this task.
+  - [x] The three runs above.
+  - [x] No file under `src/` changes in this task.
 
   **Dependencies:** Tasks 13 and 14.
 
@@ -539,8 +542,9 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Estimated scope:** S
 
 ### Checkpoint D: the fleet as it will ship
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] Each of spec §5.5's probe criteria is marked met or missed in Results, with the number.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean. *(At 073492f3; Task 15 changes no
+      source.)*
+- [x] Each of spec §5.5's probe criteria is marked met or missed in Results, with the number.
 - [ ] Reviewed with Crawford before Phase 6. *(His box.)*
 
 ---
@@ -916,3 +920,63 @@ What the build settled that the spec and the plan did not say:
   accent band is read, and the robot's own register where a dealt voice is compared.
 - **The dealt band-pass share** over 24,000 Classic robots reads between 0.33 and 0.38 of the accents (the coin's 0.4
   is still pinned at `high`, where the rule never moves it).
+
+**Task 15.** Three runs on `feature/robot-loudness-floor` at 073492f3 (Task 14's commit), one at a time, orphaned
+probe Chrome 0 before and after. **Task 7's run has never been made**, so there is no Task 7 column to set these
+beside: each number below stands beside the spec's (its 2026-11-30 arithmetic over the saved pre-floor census) and
+§5.5's criterion. The engine reads the first-cut constants throughout (Phase 3's note).
+
+*The probe after the seed rule* (`npm run perf:loudness -- --json …`, dev server, all 121 worlds at 70 BPM, 2,323 s;
+self-checks −3.01 LKFS and 220 Hz; 1,452 of 1,452 robots read in every programme; 78 band-pass robots, the rule's 12
+gone):
+
+| Read | This run | Spec (pre-rule census) | §5.5 criterion | |
+|---|---|---|---|---|
+| Estimate error sd, own melody | 4.29 LU (offset +0.04) | 4.3 | ≤ 4.5 | met |
+| Estimate error sd, the tune | 2.31 LU (offset −0.02) | 2.3 | ≤ 2.5 | met |
+| Estimate error sd, a held note | 2.30 LU (offset −1.77) | — | — | |
+| Lifted / median lift / at the cap | 27.4 % / 3.8 dB / 2.6 % | — | — | |
+| Under the world's median by 10 LU, with the floor | 4.2 % (8.1 % as seeded) | 4.6 % (8.6 %) | ≤ 5 % | met |
+| … by 15 LU | 1.4 % (3.7 %) | 1.7 % (4.1 %) | ≤ 2 % | met |
+| … by 20 LU | 0.3 % (1.2 %) | 0.3 % (1.5 %) | ≤ 0.5 % | met |
+| … by 6 LU | 12.7 % (16.0 %) | — | — | |
+| A singer as loud as three in four, as dipped | 89.4 % (45.4 % no lift) | — | ≥ 85 % | met |
+| A singer as loud as every other | 65.5 % (20.5 % no lift) | — | ≥ 60 % | met |
+| Singer: median lift / at the cap | 6.7 dB / 21.4 % | — | — | |
+| The loudest world's summed level | −11.0 → −11.0 dB | did not move | rises ≤ 0.5 dB | met |
+
+Two things to read at Gate A. **The first-cut offsets already read within 0.05 of 0** for the own melody (+0.04) and
+the tune (−0.02) on this fleet, Task 7's own criterion, though Task 7 is to set them on the fleet before the rule.
+**One world's summed level rose 5.64 dB** with the floor (the median world 0.4, the p90 world 0.3, the loudest 0): a
+quiet world whose quiet robots were lifted. The criterion reads the loudest world only, so it is met; the jump is
+said here because it is the largest change any one world hears.
+
+*The output level, the floor on* (`npm run perf:level`, the seven roadmap-54 links, a production build of 073492f3
+served by `vite preview` on :4173, headless Chrome, 8 s warm-up, 120 s, 239 readings each; D1–D3 in one call, D4–D5
+in the next, H1–H2 in a third). Every `fin` ok:
+
+| Run | `out` peak max | `out` peak mean | `out` RMS mean | `out` ≥ 0 dBFS | `pre` peak max | `pre` peak mean |
+|---|---|---|---|---|---|---|
+| D1 `56c2t2t8` | −7.3 | −17.0 | −28.4 | 0 of 239 | −8.2 | −22.4 |
+| D2 `charlie` | −12.1 | −16.9 | −27.4 | 0 of 239 | −10.1 | −20.8 |
+| D3 `alpha` | −3.8 | −8.2 | −18.4 | 0 of 239 | −1.6 | −9.1 |
+| D4 `delta` | −8.7 | −14.8 | −25.1 | 0 of 239, 2 silent | −5.1 | −16.2 |
+| D5 `bravo` | −8.3 | −16.7 | −26.3 | 0 of 239 | −6.6 | −21.7 |
+| H1 `56c2t2t8`, the link's push only | −6.4 | −14.6 | −24.8 | 0 of 239 | −5.1 | −17.2 |
+| H2 `bravo`, the link's push only | −7.3 | −13.3 | −22.3 | 0 of 239 | −4.1 | −14.0 |
+
+**The master stays under full scale on all seven: met.** Two limits on what that proves. (1) **H1 and H2 ran without
+their robot Volumes at 100 %.** `--robot-volume-full` stopped with "The All Probes form's "Volume" slider never
+appeared": the probe's click path (Probes → All Probes → Levels → Volume, `scripts/perf/output-level.mjs`'s `LABEL_*`
+and its `.company-screen` query) no longer finds the slider, likely since Levels gained its Mix and Sends sub-tabs
+(roadmap 91). Not fixed here (no tangent on this branch); a follow-up for the probe. (2) **Every world reads far
+quieter than at roadmap 54's gate** (D1's `out` peak max −7.3 against −1.8 to −2.3 then, H1's `pre` −5.1 against
++11.1), from whatever has changed in the mix since 2026-10-23, so these worlds no longer press on the ceiling. What
+the floor adds to the master is not isolated by this run: that needs a same-session A/B with the floor off, which is
+`?floor=off` (Tasks 16–17), not built yet.
+
+*The estimate's cost* (a throwaway `vite-node` script, not committed: `ownVoiceLevel` for a bass robot of three
+sawtooth layers, a low-pass at 1.2 kHz, 2,000 calls of warm-up then five runs of 10,000, on this desktop under Node):
+**32.1 µs a call** (median of the five; 31.6 to 32.3), so **0.39 ms for twelve at once**. A sixteenth at 100 BPM is
+150 ms. The step only works a level out again when a setting it reads has changed (Task 10), and the singer's rest
+on a measure whose dip is taken with a singer (Phase 4's note). A phone was not timed.
