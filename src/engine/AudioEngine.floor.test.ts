@@ -396,8 +396,8 @@ describe('the loudness floor with the dips and the station fade (backlog 96 Task
   });
 
   it('lifts a quiet robot in the cast by its point alone, the dip leaving its target where it was', async () => {
-    // Loud layers (a gain sum over TUNE_LIFT_REFERENCE, so no singer lift moves the singer) through a band-pass
-    // that puts the voice under the floor.
+    // Loud layers through a band-pass that puts the voice under the floor. The three alike, so the rest, at the clear
+    // level on the span's first bar, sit far under the singer and its singer lift is its floor lift.
     const LOUD_LAYERS_BANDED = { layers: [sine(2)], filterType: 'bandpass', filterFreq: 2500, filterQ: 8 };
     const quiet = ['q1', 'q2', 'q3'].map((id) => robot(id, LOUD_LAYERS_BANDED));
     expect(liftOf(quiet[0])).toBeGreaterThan(1.05);

@@ -10,7 +10,10 @@
 // singers are the real ones, so every measure a case reads is found with tunePlaceAt, and the expected singers are
 // tuneOrder's.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { HIGHLIGHT_DIP_GAIN, robotBusGain, TUNE_CLEAR_GAIN, TUNE_DIP_GAIN, TUNE_LIFT_REFERENCE } from './audioEngine/headroom';
+import { HIGHLIGHT_DIP_GAIN, LOUDNESS_LIFT_MAX_DB, robotBusGain, TUNE_CLEAR_DB, TUNE_CLEAR_GAIN, TUNE_DIP_DB, TUNE_DIP_GAIN, TUNE_SINGER_MARGIN_DB } from './audioEngine/headroom';
+import { volumePositionToGain } from './audioEngine/volumeTaper';
+import { ownVoiceLevel, sungVoiceLevel, type VoiceSettings } from './voiceLevel';
+import { floorLiftDb, singerLiftDb } from './loudnessFloor';
 import { tiedAwayShare, worldTune } from './worldTune';
 import { developmentFloor } from './melodyDevelopment';
 import { getBand } from '../data/bands/loadingContext';
@@ -277,87 +280,240 @@ describe('the tune singer overlay: takeTuneDip tells tuneSingerEvents what the d
   });
 });
 
-describe('the singer lift: a singer bus is raised by how far below the reference its tune notes come out (Crawford, 2026-11-30)', () => {
-  /** Every robot with one layer at `gain` and an attack of `attack` seconds. */
-  const voiced = (gain: number, attack = 0.01) =>
-    roster().map((r) => ({ ...r, audioAttributes: { ...r.audioAttributes, adsr: { ...ADSR, attack }, layers: [{ type: 'sine', gain, detune: 0, phase: 0 }] } }));
+describe('the singer lift: a singer is lifted over the loudest other robot as it sounds (backlog 96 Task 12, spec §1.5, F9, F10)', () => {
+  // Each robot's voice is read off the store (voiceLevel.ts), so the cases give the store robots layers and an open
+  // filter, and register a melody for each (one note late in the bar, so a first step plays nothing) so the floor's own
+  // lift is taken on the step too, as it is in the app. The voices setUp reserves are at Volume 1 until a case rebuilds
+  // one at another; the expected lift is worked out by the app's voiceLevel and loudnessFloor.
+  const saw = (gain: number) => ({ type: 'sawtooth', gain, detune: 0, phase: 0 });
+  const sine = (gain: number) => ({ type: 'sine', gain, detune: 0, phase: 0 });
+  type Audio = { adsr: typeof ADSR; waveform: string; filterFreq: number; filterType: string; filterQ?: number; layers: ReturnType<typeof saw>[] };
+  const audio = (layers: ReturnType<typeof saw>[], extra: Partial<Audio> = {}): Audio => ({ adsr: ADSR, waveform: 'sine', filterFreq: 0, filterType: 'lowpass', layers, ...extra });
+  /** Over the floor, and the loudest robot out. */
+  const LOUD = audio([saw(0.9), saw(0.9)]);
+  /** A little under the floor: a floor lift short of the cap. */
+  const MID = audio([saw(0.4)]);
+  /** Far under the floor, at the cap, and still far under every other fixture. */
+  const BURIED = audio([sine(0.3)], { filterType: 'bandpass', filterFreq: 2500, filterQ: 8 });
 
-  it('lifts a quiet singer on its tune bars by reference over its layer gain, and not on its own bars', async () => {
-    const { AudioEngine, firstStep, builtAt, orderAt } = await setUp(voiced(TUNE_LIFT_REFERENCE / 2));
-    AudioEngine.setTuneAmount(100);
-    const [leadId] = orderAt(0);
-    firstStep(0);
-    expect(builtAt(leadId)).toBeCloseTo(robotBusGain(0.8) * 2, 12);
-    firstStep(2);
-    expect(builtAt(leadId)).toBe(robotBusGain(0.8));
+  const voiceOf = (a: Audio): VoiceSettings => ({ layers: a.layers as VoiceSettings['layers'], adsr: a.adsr, filterFreq: a.filterFreq, filterQ: a.filterQ, filterType: a.filterType as VoiceSettings['filterType'], octaveRange: [3, 5] });
+  /** A Volume's taper alone, in dB (0 at 1). */
+  const taperDb = (volume: number) => 20 * Math.log10(volumePositionToGain(volume));
+  const floorOf = (a: Audio) => floorLiftDb(ownVoiceLevel(voiceOf(a)));
+  /** A robot as the rest of the fleet sounds to a singer: its own level, its floor lift, its Volume, the measure's dip. */
+  const asRest = (a: Audio, volume: number, dipDb: number) => ownVoiceLevel(voiceOf(a)) + floorOf(a) + taperDb(volume) + dipDb;
+  /** The singer's lift the spec asks for, in dB. */
+  const want = (a: Audio, volume: number, rest: number[]) => singerLiftDb(sungVoiceLevel(voiceOf(a)) + taperDb(volume), rest, floorOf(a));
+  const gainOf = (db: number) => 10 ** (db / 20);
+
+  /** setUp with every robot at `all`, a melody each, the dial at 100, and `at` (robot id → audio) written over it. */
+  async function sing(all: Audio = LOUD) {
+    const set = await setUp(roster().map((r) => ({ ...r, audioAttributes: all })) as TuneRobot[]);
+    for (const r of roster()) set.AudioEngine.registerRobotMelody(r.id, [{ id: 'h', startStep: 9, length: '8n', noteIndex: 0, octave: 4 }] as never);
+    set.AudioEngine.setTuneAmount(100);
+    const at = (robotId: string, a: Audio) => set.put({ audioAttributes: a }, robotId);
+    /** The first measure of an alternating span's tune bar out of the clear (the dip, not the clear level), its singer,
+     *  and the first measure after it where that singer is on its own bar. */
+    const tuneBar = () => {
+      const m = set.firstMeasure((x) => {
+        const cast = set.tuneCastAt(x);
+        return cast?.presentation === 'alternating' && typeof cast.parts[0].sings === 'number' && !cast.clear;
+      });
+      const leadId = set.tuneCastAt(m)!.parts[0].robotId;
+      const own = set.firstMeasure((x) => {
+        const cast = set.tuneCastAt(x);
+        return cast?.presentation === 'alternating' && cast.parts[0].robotId === leadId && cast.parts[0].sings === 'own';
+      }, m + 1);
+      const others = roster().map((r) => r.id).filter((id) => id !== leadId);
+      return { m, leadId, own, others };
+    };
+    return { ...set, at, tuneBar };
+  }
+
+  it('fixtures: LOUD is over the floor, MID under it short of the cap, BURIED at the cap', () => {
+    expect(floorOf(LOUD)).toBe(0);
+    expect(floorOf(MID)).toBeGreaterThan(1);
+    expect(floorOf(MID)).toBeLessThan(LOUDNESS_LIFT_MAX_DB - 1);
+    expect(floorOf(BURIED)).toBe(LOUDNESS_LIFT_MAX_DB);
   });
 
-  it('lifts nobody else: the others still sit at the dip', async () => {
-    const { AudioEngine, firstStep, builtAt, orderAt } = await setUp(voiced(TUNE_LIFT_REFERENCE / 2));
-    AudioEngine.setTuneAmount(100);
-    const other = orderAt(0)[1];
-    firstStep(0);
-    expect(builtAt(other)).toBeCloseTo(robotBusGain(0.8) * TUNE_CLEAR_GAIN, 12);
+  it('lifts a quiet singer to the loudest other robot as dipped, plus the margin, on its tune bar; back to its floor lift on its own bar', async () => {
+    const { firstStep, builtAt, at, tuneBar } = await sing(LOUD);
+    const { m, leadId, own, others } = tuneBar();
+    at(leadId, MID);
+    const lift = want(MID, 1, [asRest(LOUD, 1, TUNE_DIP_DB)]);
+    // Preconditions: the lift is the mark's, over the floor lift and short of the cap, and leaving the dip out of the
+    // rest's level would move it.
+    expect(lift).toBeCloseTo(asRest(LOUD, 1, TUNE_DIP_DB) + TUNE_SINGER_MARGIN_DB - sungVoiceLevel(voiceOf(MID)), 12);
+    expect(lift).toBeGreaterThan(floorOf(MID) + 1);
+    expect(lift).toBeLessThan(LOUDNESS_LIFT_MAX_DB - 1);
+    expect(Math.abs(want(MID, 1, [asRest(LOUD, 1, 0)]) - lift)).toBeGreaterThan(1);
+    firstStep(m);
+    expect(builtAt(leadId, 1)).toBeCloseTo(robotBusGain(1) * gainOf(lift), 12);
+    // Nobody else is lifted: the others sit at the dip.
+    expect(builtAt(others[0], 1)).toBeCloseTo(robotBusGain(1) * TUNE_DIP_GAIN, 12);
+    firstStep(own);
+    expect(builtAt(leadId, 1)).toBeCloseTo(robotBusGain(1) * gainOf(floorOf(MID)), 12);
   });
 
-  it('lifts a loud singer not at all', async () => {
-    const { AudioEngine, firstStep, builtAt, orderAt } = await setUp(voiced(TUNE_LIFT_REFERENCE * 1.5));
-    AudioEngine.setTuneAmount(100);
+  it('counts the rest at the clear level on a tune bar in the clear', async () => {
+    const { tuneCastAt, firstStep, builtAt, at } = await sing(LOUD);
+    const cast = tuneCastAt(0)!;
+    expect(cast.clear).toBe(true);
+    const leadId = cast.parts[0].robotId;
+    at(leadId, MID);
+    builtAt(leadId, 0.9);
+    const lift = want(MID, 0.9, [asRest(LOUD, 1, TUNE_CLEAR_DB)]);
+    // Preconditions: short of the cap, and the plain dip would move it.
+    expect(lift).toBeLessThan(LOUDNESS_LIFT_MAX_DB - 1);
+    expect(want(MID, 0.9, [asRest(LOUD, 1, TUNE_DIP_DB)]) - lift).toBeGreaterThan(1);
     firstStep(0);
-    expect(builtAt(orderAt(0)[0])).toBe(robotBusGain(0.8));
+    expect(builtAt(leadId, 0.9)).toBeCloseTo(robotBusGain(0.9) * gainOf(lift), 12);
   });
 
-  it('counts a slow attack on the notes the singer actually sings, at the live tempo', async () => {
-    // The floor ties away every note the attack cannot climb halfway at the top of the bpm band, so at the harness's
-    // slower live tempo a sung note falls short of the top only when the floor passes the tune's longest note (always
-    // kept): an attack of 4 s does that.
-    const ATTACK = 4;
-    // Every robot that slow, so the listening switch names the singer: a span no quick robot can open carries no tune
-    // otherwise (Task 19), and ?lead= is the one way a slow robot gives a first hearing.
+  it("counts each of the rest's own floor lift", async () => {
+    const { firstStep, builtAt, tuneBar } = await sing(MID);
+    const { m, leadId } = tuneBar();
+    builtAt(leadId, 0.9);
+    const lift = want(MID, 0.9, [asRest(MID, 1, TUNE_DIP_DB)]);
+    // Preconditions: over the singer's floor lift, short of the cap, and the rest's floor lift moves it.
+    expect(lift).toBeGreaterThan(floorOf(MID) + 1);
+    expect(lift).toBeLessThan(LOUDNESS_LIFT_MAX_DB - 1);
+    expect(lift - want(MID, 0.9, [asRest(MID, 1, TUNE_DIP_DB) - floorOf(MID)])).toBeGreaterThan(1);
+    firstStep(m);
+    expect(builtAt(leadId, 0.9)).toBeCloseTo(robotBusGain(0.9) * gainOf(lift), 12);
+  });
+
+  it('gives a singer already over the mark by the margin its floor lift and no more', async () => {
+    const { firstStep, builtAt, at, tuneBar } = await sing(BURIED);
+    const { m, leadId } = tuneBar();
+    at(leadId, MID);
+    // Precondition: the mark is far under the singer, so the spec's lift is the floor's.
+    expect(want(MID, 1, [asRest(BURIED, 1, TUNE_DIP_DB)])).toBe(floorOf(MID));
+    firstStep(m);
+    expect(builtAt(leadId, 1)).toBeCloseTo(robotBusGain(1) * gainOf(floorOf(MID)), 12);
+  });
+
+  it('holds a singer the mark is far over at the cap', async () => {
+    const { firstStep, builtAt, at, tuneBar } = await sing(LOUD);
+    const { m, leadId } = tuneBar();
+    at(leadId, BURIED);
+    expect(want(BURIED, 1, [asRest(LOUD, 1, TUNE_DIP_DB)])).toBe(LOUDNESS_LIFT_MAX_DB);
+    firstStep(m);
+    expect(builtAt(leadId, 1)).toBeCloseTo(robotBusGain(1) * gainOf(LOUDNESS_LIFT_MAX_DB), 12);
+  });
+
+  it('lowers the singer lift when the loudest other robot is turned down', async () => {
+    const { firstStep, builtAt, at, tuneBar } = await sing(BURIED);
+    const { m, leadId, others } = tuneBar();
+    at(leadId, MID);
+    at(others[0], LOUD);
+    builtAt(others[0], 0.9);
+    const lift = want(MID, 1, [asRest(LOUD, 0.9, TUNE_DIP_DB), asRest(BURIED, 1, TUNE_DIP_DB)]);
+    // Precondition: lower than with the loud robot at full Volume, and still over the floor lift.
+    expect(lift).toBeLessThan(want(MID, 1, [asRest(LOUD, 1, TUNE_DIP_DB)]) - 1);
+    expect(lift).toBeGreaterThan(floorOf(MID) + 1);
+    firstStep(m);
+    expect(builtAt(leadId, 1)).toBeCloseTo(robotBusGain(1) * gainOf(lift), 12);
+  });
+
+  it('raises the singer lift when the singer itself is turned down', async () => {
+    const { firstStep, builtAt, at, tuneBar } = await sing(BURIED);
+    const { m, leadId, others } = tuneBar();
+    at(leadId, MID);
+    at(others[0], LOUD);
+    builtAt(others[0], 0.9);
+    builtAt(leadId, 0.9);
+    const rest = [asRest(LOUD, 0.9, TUNE_DIP_DB)];
+    const lift = want(MID, 0.9, rest);
+    // Precondition: higher than at full Volume, and short of the cap.
+    expect(lift).toBeGreaterThan(want(MID, 1, rest) + 1);
+    expect(lift).toBeLessThan(LOUDNESS_LIFT_MAX_DB - 1);
+    firstStep(m);
+    expect(builtAt(leadId, 0.9)).toBeCloseTo(robotBusGain(0.9) * gainOf(lift), 12);
+  });
+
+  it('leaves a robot with no voice out of the rest', async () => {
+    const { AudioEngine, firstStep, builtAt, at, tuneBar } = await sing(BURIED);
+    const { m, leadId, others } = tuneBar();
+    at(leadId, MID);
+    at(others[0], LOUD);
+    AudioEngine.releaseVoice(others[0]);
+    firstStep(m);
+    expect(builtAt(leadId, 1)).toBeCloseTo(robotBusGain(1) * gainOf(floorOf(MID)), 12);
+  });
+
+  it('leaves a robot under a station fade out of the rest', async () => {
+    const { AudioEngine, firstStep, builtAt, at, tuneBar } = await sing(BURIED);
+    const { m, leadId, others } = tuneBar();
+    at(leadId, MID);
+    at(others[0], LOUD);
+    AudioEngine.scheduleStationFade(others[0], TIME, 2);
+    firstStep(m);
+    expect(builtAt(leadId, 1)).toBeCloseTo(robotBusGain(1) * gainOf(floorOf(MID)), 12);
+  });
+
+  it("leaves a duet's other singer out of each singer's rest", async () => {
     const debug = await import('../utils/debugParams');
-    vi.spyOn(debug, 'getLeadOverride').mockReturnValue(1);
-    const { AudioEngine, firstStep, builtAt, key } = await setUp(voiced(TUNE_LIFT_REFERENCE, ATTACK));
-    const Tone = await import('tone');
-    const { worldTune, singersTune } = await import('./worldTune');
-    const { robotJourney } = await import('./melodyJourney');
-    const { getBand } = await import('../data/bands/loadingContext');
-    const { paletteForMeasure } = await import('./harmonySystem');
-    const { tuneLift } = await import('./tuneLift');
-    AudioEngine.setTuneAmount(100);
-    const leadId = 'f1';
-    const lead = voiced(TUNE_LIFT_REFERENCE, ATTACK).find((r) => r.id === leadId)!;
-    const { floor } = robotJourney(lead as never, key, getBand('bpm').max);
-    const notes = singersTune(worldTune(key), paletteForMeasure(0), { floor, octaveRange: [3, 5] }).flat();
-    const want = tuneLift(TUNE_LIFT_REFERENCE, ATTACK, notes.map((e) => (e.sixteenths ?? 1) * Tone.Time('16n').toSeconds()));
-    // Precondition: the attack climbs short of the top on at least one note, so there is a lift to see.
-    expect(want).toBeGreaterThan(1);
-    firstStep(0);
-    expect(builtAt(leadId)).toBeCloseTo(robotBusGain(0.8) * want, 12);
+    vi.spyOn(debug, 'isTuneAlways').mockReturnValue(true);
+    vi.spyOn(debug, 'getTunePresentationOverride').mockReturnValue('duet');
+    const { AudioEngine, tuneCastAt, firstStep, builtAt, at } = await sing(BURIED);
+    AudioEngine.setTuneAmount(0);
+    // The cycle's second bar: both parts sing.
+    const cast = tuneCastAt(1)!;
+    expect(cast.parts.map((p) => p.sings)).toEqual([0, 1]);
+    const [first, second] = cast.parts.map((p) => p.robotId);
+    at(first, MID);
+    at(second, LOUD);
+    firstStep(1);
+    expect(builtAt(first, 1)).toBeCloseTo(robotBusGain(1) * gainOf(floorOf(MID)), 12);
+    expect(builtAt(second, 1)).toBe(robotBusGain(1));
   });
 
-  it('lifts a singer whose layers the store does not hold not at all', async () => {
+  it("counts a duet's resting part in the rest, undipped, as the dip exempts it", async () => {
+    const debug = await import('../utils/debugParams');
+    vi.spyOn(debug, 'isTuneAlways').mockReturnValue(true);
+    vi.spyOn(debug, 'getTunePresentationOverride').mockReturnValue('duet');
+    const { AudioEngine, tuneCastAt, firstStep, builtAt, at } = await sing(BURIED);
+    AudioEngine.setTuneAmount(0);
+    // The cycle's first bar: the first part sings, the second rests.
+    const cast = tuneCastAt(0)!;
+    expect(cast.parts.map((p) => p.sings)).toEqual([0, 'rest']);
+    const [first, second] = cast.parts.map((p) => p.robotId);
+    at(first, MID);
+    at(second, LOUD);
+    builtAt(second, 0.9);
+    const lift = want(MID, 1, [asRest(LOUD, 0.9, 0), asRest(BURIED, 1, TUNE_DIP_DB)]);
+    // Preconditions: short of the cap, and dipping the resting part would move it.
+    expect(lift).toBeLessThan(LOUDNESS_LIFT_MAX_DB - 1);
+    expect(lift - want(MID, 1, [asRest(LOUD, 0.9, TUNE_DIP_DB)])).toBeGreaterThan(1);
+    firstStep(0);
+    expect(builtAt(first, 1)).toBeCloseTo(robotBusGain(1) * gainOf(lift), 12);
+  });
+
+  it('gives no lift to a singer whose layers the store does not hold', async () => {
     const { AudioEngine, firstStep, builtAt, orderAt } = await setUp();
     AudioEngine.setTuneAmount(100);
     firstStep(0);
     expect(builtAt(orderAt(0)[0])).toBe(robotBusGain(0.8));
   });
 
-  it('lifts no singer a Highlight has dipped: the Highlight wins', async () => {
-    const { AudioEngine, firstStep, builtAt, orderAt } = await setUp(voiced(TUNE_LIFT_REFERENCE / 2));
-    AudioEngine.setTuneAmount(100);
-    const [leadId, other] = orderAt(0);
-    AudioEngine.setHighlightedRobots([other]);
-    firstStep(0);
-    expect(builtAt(leadId)).toBeCloseTo(robotBusGain(0.8) * HIGHLIGHT_DIP_GAIN, 12);
+  it('keeps a singer a Highlight dips at its floor lift alone: the Highlight wins', async () => {
+    const { AudioEngine, firstStep, builtAt, at, tuneBar } = await sing(LOUD);
+    const { m, leadId, others } = tuneBar();
+    at(leadId, MID);
+    AudioEngine.setHighlightedRobots([others[0]]);
+    firstStep(m);
+    expect(builtAt(leadId, 1)).toBeCloseTo(robotBusGain(1) * HIGHLIGHT_DIP_GAIN * gainOf(floorOf(MID)), 12);
   });
 
   it('lets the lift go on killAll', async () => {
-    const { AudioEngine, firstStep, builtAt, orderAt } = await setUp(voiced(TUNE_LIFT_REFERENCE / 2));
-    AudioEngine.setTuneAmount(100);
-    const [leadId] = orderAt(0);
-    firstStep(0);
+    const { AudioEngine, firstStep, builtAt, at, tuneBar } = await sing(LOUD);
+    const { m, leadId } = tuneBar();
+    at(leadId, MID);
+    firstStep(m);
     AudioEngine.killAll();
-    expect(builtAt(leadId)).toBe(robotBusGain(0.8));
+    expect(builtAt(leadId, 1)).toBe(robotBusGain(1));
   });
 });
 

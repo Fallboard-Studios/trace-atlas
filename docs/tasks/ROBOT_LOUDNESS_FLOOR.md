@@ -415,7 +415,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
 ### Phase 4: The singer
 
-- [ ] **Task 12: `AudioEngine.ts` — the singer's lift**
+- [x] **Task 12: `AudioEngine.ts` — the singer's lift**
 
   **Description:** Spec §1.5, F9, F10. `singerLifts` is rewritten: for each robot singing this measure, the rest's
   levels (every other robot with a voice that is not singing and has no station fade: `ownVoiceLevel`, plus its floor
@@ -427,17 +427,17 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Proof:** RED test — `src/engine/AudioEngine.tune.test.ts`.
 
   **Acceptance criteria:**
-  - [ ] A quiet singer is lifted to the loudest other robot as dipped, plus the margin, on its tune bars, and is back
+  - [x] A quiet singer is lifted to the loudest other robot as dipped, plus the margin, on its tune bars, and is back
         at its floor lift on its own bars.
-  - [ ] A singer already over the mark by the margin has its floor lift only; a singer at the cap stays at the cap.
-  - [ ] Turning the loudest other robot's Volume down lowers the singer's lift; turning the singer's down raises it.
-  - [ ] A duet's second singer, a robot with no voice and a robot under a station fade are not in the rest.
-  - [ ] A singer a Highlight dips keeps its floor lift and loses the rest; `killAll` drops it.
-  - [ ] Mutants killed: the rest's dip left out; the singer's own Volume left out.
+  - [x] A singer already over the mark by the margin has its floor lift only; a singer at the cap stays at the cap.
+  - [x] Turning the loudest other robot's Volume down lowers the singer's lift; turning the singer's down raises it.
+  - [x] A duet's second singer, a robot with no voice and a robot under a station fade are not in the rest.
+  - [x] A singer a Highlight dips keeps its floor lift and loses the rest; `killAll` drops it.
+  - [x] Mutants killed: the rest's dip left out; the singer's own Volume left out.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/AudioEngine.tune.test.ts src/engine/AudioEngine.floor.test.ts src/engine/AudioEngine.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/AudioEngine.tune.test.ts src/engine/AudioEngine.floor.test.ts src/engine/AudioEngine.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 11.
 
