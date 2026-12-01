@@ -16,7 +16,9 @@ C's checks pass, its listen is not done and its review box is his. **Phase 5 bui
 Task 7 and Gate A: `?floor=off` is in, and the listening list is in Results, "Phase 6". **Gate B passed
 2026-12-01** ("everything sounds good"): it moved nothing, so Task 19 is ticked with no change. **Task 7 run 2026-12-01**, last of the build tasks: the
 offsets moved by +0.04 and −0.02 dB, every §5.5 probe criterion met (Results, "Task 7"). **Gate A passed 2026-12-01** ("keep them all"): it
-moved nothing, so Task 8 is ticked with no change. Next: Phase 7's docs (Tasks 20–22). **The spec is not approved in words.** Crawford asked for this plan on
+moved nothing, so Task 8 is ticked with no change. **Phase 7 done 2026-12-01** (Tasks 20–22, docs; CLAUDE.md's
+clause picked by Crawford from the wording shown); the spec has its §8, "As built". Next: Checkpoint Complete, then
+Crawford's PR. **The spec is not approved in words.** Crawford asked for this plan on
 2026-11-30 without answering the spec's §7.2, so the plan takes each of its six defaults as standing. "Open
 Questions", at the end, names the tasks a different answer would move. The build branch is
 `feature/robot-loudness-floor`, from `main` once the intent, the spec and this plan are on it (spec §6).
@@ -699,7 +701,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
   **Estimated scope:** S (docs only)
 
-- [ ] **Task 22: The backlog, the spec's "As built", and CLAUDE.md's line**
+- [x] **Task 22: The backlog, the spec's "As built", and CLAUDE.md's line**
 
   **Description:** Backlog 96: open point 2 answered, with the run's numbers and what is still open (point 3, and the
   band-pass robots at bass the rule does not cover). The spec gains §8 "As built": the constants as shipped, what
@@ -709,12 +711,12 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Backlog 96 says what shipped and what is open; no doc carries a "keep the existing sound" clause.
-  - [ ] The spec's §8 gives each §5.5 criterion as met or missed, with its number.
-  - [ ] CLAUDE.md's clause is his wording, or the line is left alone on his word.
+  - [x] Backlog 96 says what shipped and what is open; no doc carries a "keep the existing sound" clause.
+  - [x] The spec's §8 gives each §5.5 criterion as met or missed, with its number.
+  - [x] CLAUDE.md's clause is his wording, or the line is left alone on his word.
 
   **Verification:**
-  - [ ] Links and anchors checked. `npm run lint` clean.
+  - [x] Links and anchors checked. `npm run lint` clean.
 
   **Dependencies:** Tasks 20 and 21.
 
@@ -754,7 +756,8 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 4. **Q4, a sparse robot is not lifted.** **Taken at its default.** A yes adds a term to Task 2 and re-opens Gate A.
 5. **Q5, `?floor=off`.** **Taken at its default** (yes, dev only). A no drops Tasks 16 and 17, and Gate B loses its
    comparison.
-6. **Q6, CLAUDE.md's line.** **Open until Task 22**, where the wording is shown first.
+6. **Q6, CLAUDE.md's line.** **Answered at Task 22** (Crawford, 2026-12-01): one clause, picked from the wording
+   shown to him before the commit (spec §8).
 7. **Does the first lift need to be a point at the tick** (Task 9), or may it ramp like every later one? **Settled at
    Task 9: a point**, unless the measure's dip ramps the same bus on that step (Task 11). See Results, Phase 3.
 
