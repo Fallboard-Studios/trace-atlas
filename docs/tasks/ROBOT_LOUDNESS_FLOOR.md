@@ -6,8 +6,10 @@ Source spec: [docs/specs/ROBOT_LOUDNESS_FLOOR.md](../specs/ROBOT_LOUDNESS_FLOOR.
 point 2.
 
 **Status:** written 2026-11-30. **Phase 1 built 2026-11-30** on `feature/robot-loudness-floor` (Tasks 1–4, one
-commit each); Checkpoint A's checks pass and its review box is Crawford's. Next: Task 5. **The spec is not approved
-in words.** Crawford asked for this plan on
+commit each); Checkpoint A's checks pass and its review box is Crawford's. **Phase 3 built 2026-11-30** (Tasks 9–11)
+on Crawford's prompt, **ahead of Task 7, Gate A and Task 8**, on the first-cut constants (see Results, Phase 3);
+Checkpoint B's checks pass, its look-and-listen is not done and its review box is his. Next: Task 7 (the run, which
+also sets what the live world now hears), then Gate A. **The spec is not approved in words.** Crawford asked for this plan on
 2026-11-30 without answering the spec's §7.2, so the plan takes each of its six defaults as standing. "Open
 Questions", at the end, names the tasks a different answer would move. The build branch is
 `feature/robot-loudness-floor`, from `main` once the intent, the spec and this plan are on it (spec §6).
@@ -323,7 +325,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
 ### Phase 3: The floor in the engine (the live world changes at Task 9)
 
-- [ ] **Task 9: `AudioEngine.ts` — the floor lift, taken on the step**
+- [x] **Task 9: `AudioEngine.ts` — the floor lift, taken on the step**
 
   **Description:** Spec §1.4, §1.7. A kept lift for each robot id (module state), a factor in `busGainTarget`. On
   every `processMelodyStep`, before `takeTuneDip`, each robot with a voice and no station fade has its lift worked
@@ -334,17 +336,17 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Proof:** RED test — `src/engine/AudioEngine.floor.test.ts`.
 
   **Acceptance criteria:**
-  - [ ] After one step, a robot under the floor has a bus target of `robotBusGain(volume)` times its lift, and a
+  - [x] After one step, a robot under the floor has a bus target of `robotBusGain(volume)` times its lift, and a
         voice rebuilt for it is built there.
-  - [ ] A robot at or over the floor, and one whose layers the store does not hold, get no write and keep
+  - [x] A robot at or over the floor, and one whose layers the store does not hold, get no write and keep
         `robotBusGain(volume)`.
-  - [ ] A Volume of 0 is a target of 0 whatever the lift; a Volume edit keeps the lift.
-  - [ ] After `killAll` a rebuilt voice is at `robotBusGain(volume)`.
-  - [ ] Every existing case in `AudioEngine.test.ts` and `AudioEngine.tune.test.ts` passes unchanged.
+  - [x] A Volume of 0 is a target of 0 whatever the lift; a Volume edit keeps the lift.
+  - [x] After `killAll` a rebuilt voice is at `robotBusGain(volume)`.
+  - [x] Every existing case in `AudioEngine.test.ts` and `AudioEngine.tune.test.ts` passes unchanged.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/AudioEngine.floor.test.ts src/engine/AudioEngine.tune.test.ts src/engine/AudioEngine.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/AudioEngine.floor.test.ts src/engine/AudioEngine.tune.test.ts src/engine/AudioEngine.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 8.
 
@@ -352,7 +354,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
   **Estimated scope:** M
 
-- [ ] **Task 10: `AudioEngine.ts` — the lift follows an edit, and a quiet step costs nothing**
+- [x] **Task 10: `AudioEngine.ts` — the lift follows an edit, and a quiet step costs nothing**
 
   **Description:** Spec §1.7, F14, F15. The engine keeps, beside each lift, what the level was read from (the layers
   and the envelope by identity, the filter's three values, the octave range's two) and works the level out again only
@@ -361,15 +363,15 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Proof:** RED test — `src/engine/AudioEngine.floor.test.ts`.
 
   **Acceptance criteria:**
-  - [ ] A store edit of the cutoff, of a layer's gain, of the attack, and of the octave range each moves the bus
+  - [x] A store edit of the cutoff, of a layer's gain, of the attack, and of the octave range each moves the bus
         target on the next step, by a ramp from the tick's time.
-  - [ ] A step with no setting changed calls the estimate for no robot and writes no bus.
-  - [ ] An edit of a setting the level does not read (a send, the density, the pan) calls the estimate for no robot.
-  - [ ] Mutant killed: the refresh skipped when only the octave range moved.
+  - [x] A step with no setting changed calls the estimate for no robot and writes no bus.
+  - [x] An edit of a setting the level does not read (a send, the density, the pan) calls the estimate for no robot.
+  - [x] Mutant killed: the refresh skipped when only the octave range moved.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/AudioEngine.floor.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/AudioEngine.floor.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 9.
 
@@ -377,7 +379,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
   **Estimated scope:** S
 
-- [ ] **Task 11: `AudioEngine.ts` — the lift with the dips and the station fade**
+- [x] **Task 11: `AudioEngine.ts` — the lift with the dips and the station fade**
 
   **Description:** Spec §1.7, F16. The floor lift multiplies a Highlight's dip and the tune's dip. When the measure's
   dip moves on the same step as a lift, the bus gets one ramp, the dip's (`TUNE_DIP_RAMP_SECONDS`). A robot with a
@@ -386,15 +388,15 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Proof:** RED test — `src/engine/AudioEngine.floor.test.ts`.
 
   **Acceptance criteria:**
-  - [ ] A lifted robot under a live Highlight of another robot sits at `robotBusGain × HIGHLIGHT_DIP_GAIN × lift`.
-  - [ ] A lifted robot with no part in the measure's cast sits at `robotBusGain × the tune's level × lift`, written by
+  - [x] A lifted robot under a live Highlight of another robot sits at `robotBusGain × HIGHLIGHT_DIP_GAIN × lift`.
+  - [x] A lifted robot with no part in the measure's cast sits at `robotBusGain × the tune's level × lift`, written by
         one ramp on the measure's first step.
-  - [ ] A lifted robot under a station fade gets no write on the step; `cancelStationFade` ramps it to its Volume
+  - [x] A lifted robot under a station fade gets no write on the step; `cancelStationFade` ramps it to its Volume
         times its lift.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/AudioEngine.floor.test.ts src/engine/AudioEngine.tune.test.ts src/engine/AudioEngine.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/AudioEngine.floor.test.ts src/engine/AudioEngine.tune.test.ts src/engine/AudioEngine.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 10.
 
@@ -403,9 +405,10 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Estimated scope:** S
 
 ### Checkpoint B: the floor
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
 - [ ] In the dev server, a world plays with no console warning from the lift, and a quiet robot is heard to rise when
       its filter is closed over its notes (a look and a listen, recorded in Results, or flagged if not done).
+      *(Not done in session: flagged in Results, Phase 3.)*
 - [ ] Reviewed with Crawford before Phase 4. *(His box.)*
 
 ---
@@ -738,8 +741,8 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 5. **Q5, `?floor=off`.** **Taken at its default** (yes, dev only). A no drops Tasks 16 and 17, and Gate B loses its
    comparison.
 6. **Q6, CLAUDE.md's line.** **Open until Task 22**, where the wording is shown first.
-7. **Does the first lift need to be a point at the tick** (Task 9), or may it ramp like every later one? **Open,
-   Claude's to settle at Task 9's RED**, and written in Results either way.
+7. **Does the first lift need to be a point at the tick** (Task 9), or may it ramp like every later one? **Settled at
+   Task 9: a point**, unless the measure's dip ramps the same bus on that step (Task 11). See Results, Phase 3.
 
 ## Results
 
@@ -794,3 +797,46 @@ rows carry no voice levels.
 **Noticed, not touched:** the engine hands every layer the first layer's pulse width (`reserveVoice` and the live
 patch read `layers[0].pulseWidth`), and so does the probe's render; `voiceLevel.ts` reads each layer's own. The two
 differ only for a pulse layer whose own width is not the first layer's. Task 7 counts the seeded robots it touches.
+
+### Phase 3 (2026-11-30): the floor in the engine
+
+**Built out of the plan's order.** Crawford's prompt for this session asked for Phase 3. Task 7 (the full run and the
+two offsets), Gate A and Task 8 have not happened, so the engine reads the first-cut constants: `OWN_LEVEL_OFFSET_DB`
+−14.4, `LOUDNESS_FLOOR_LKFS` −26, `LOUDNESS_LIFT_MAX_DB` 12. The engine's tests read every constant by name, so a
+pick Gate A moves changes what is heard and no test. **From Task 9 on, the live world on this branch lifts quiet
+robots by those first cuts**, before anyone has read the built estimate's numbers.
+
+Three commits: 2427016b (Task 9), fd735f0b (Task 10), ac73f6c0 (Task 11). `AudioEngine.floor.test.ts` 33 cases.
+Mutants, each distinct and every one killed: 10 on Task 9 (two survivors: a redundant `kept === lift` check,
+deleted; a gainless layer read as muted, killed after a new case), 12 on Task 10 (one survivor, `===` for
+`Object.is`, killed after a NaN case), 6 on Task 11. Checkpoint B: `npm run build:types` clean, `npm run lint` 0
+errors (the same 4 warnings), `npm test` 15,456 passed, 0 failed, 2 skipped, `npm run build` clean.
+
+What the build settled that the spec and the plan did not say:
+
+- **Q7: a robot's first lift is a point at the tick** (`setValueAtTime`), so a lifted robot's first note on that tick
+  starts lifted; every later move ramps over one tick (`writeBusGain`, `VOLUME_RAMP_SECONDS` with no tick length).
+  When the measure's dip ramps the same bus on that step, the dip's ramp carries the first lift too.
+- **A step with no melody registered takes no lift and reads nothing**, as `stepNotes` does. The plan did not say
+  so; without it, `AudioEngine.test.ts`'s "reads nothing for the dip while the dial is at 0" case (a step with voices
+  and no melody reads the store 0 times) failed.
+- **The plan's risk table was wrong about the fixtures.** It said the engine tests' store robots hold no layers. The
+  tune file's six "singer lift" cases do (`voiced`). They pass unchanged only because the tune harness registers no
+  melody, so the floor never runs there. Task 12 rewrites those cases; a harness that registers melodies will see
+  the floor.
+- **One write a bus a step** is done by order, not by a second pass: `takeFloorLifts` takes the lifts first and
+  hands back the moved ones, `takeTuneDip` (whose before and after both include the new lifts) hands back the buses
+  it ramped, and `writeFloorLifts` writes the rest.
+- **The level reads `robot.octaveRange`**, the stored register (as the probe does), not the journey's live range,
+  and a layer with no gain as gain 1 (as `reserveVoice` sounds it; `voiceLevel.ts` alone reads it as muted).
+- **What a level reads is compared by identity** (`Object.is`, so a stored NaN does not recompute every step): the
+  layers array, the envelope object, the cutoff, Q, type, and the octave range's two ends.
+- **One case of mine was wrong at RED** (Task 11): a quiet singer whose point it expected was also moved by
+  `tuneLift` on that step, so the dip's ramp rightly carried it. The case now gives its singers a gain sum over
+  `TUNE_LIFT_REFERENCE` through a band-pass. It leans on `tuneLift`, so Task 12 reads it again.
+- **One full-suite failure, once:** after Task 9, `aspectDeal.widened.test.ts`'s "tuneAmount: a theme band moves the
+  dial" failed on `halfMoves`' own output (before the engine), passed alone, and passed in Checkpoint B's full run.
+  Not chased.
+
+**Not done in session (Checkpoint B's second box):** no dev-server look for console warnings and no listen. The
+engine changed under any open dev page, so a hard reload (Ctrl+Shift+R) comes before a listen.
