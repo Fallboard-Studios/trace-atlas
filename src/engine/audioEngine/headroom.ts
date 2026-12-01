@@ -35,6 +35,18 @@ export const TUNE_LIFT_REFERENCE = 1.8;
 export const TUNE_LIFT_MAX_DB = 12;
 export const TUNE_LIFT_MAX_GAIN = 10 ** (TUNE_LIFT_MAX_DB / 20);
 
+/** The voice level's note lengths (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.3, F3): the everyday reading over a note's
+ *  first second, and a singer's over two, since `singersTune` ties the tune's short notes away. Chosen on the
+ *  2026-11-30 run: 1 s followed the own melody best (4.3 LU sd), 2 s the tune (2.3). */
+export const FLOOR_NOTE_SECONDS = 1;
+export const TUNE_NOTE_SECONDS = 2;
+
+/** What puts each voice level in the probe's units (`npm run perf:loudness`, K-weighted gated loudness with Volume at
+ *  100 %), so the floor reads as an LKFS figure (spec F2). First cuts from the 2026-11-30 throwaway run, the own
+ *  melody's at 1 s and the tune's at 2 s; Task 7's run of the built probe sets them. */
+export const OWN_LEVEL_OFFSET_DB = -14.4;
+export const SUNG_LEVEL_OFFSET_DB = -16.1;
+
 /** A robot's live bus gain for a Volume slider position: the shared taper, then the trim. The master slider uses
  *  the taper alone and keeps unity at 1. */
 export function robotBusGain(position: number): number {

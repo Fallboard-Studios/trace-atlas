@@ -4,6 +4,12 @@
  * floor and the singer's lift both read it (`loudnessFloor.ts`). Pure: no store, no clock, no Tone.
  */
 import { resolveBusFilterCutoff, resolveBusFilterQ, resolveBusFilterType } from './audioEngine/busFilter';
+import {
+  FLOOR_NOTE_SECONDS,
+  OWN_LEVEL_OFFSET_DB,
+  SUNG_LEVEL_OFFSET_DB,
+  TUNE_NOTE_SECONDS,
+} from './audioEngine/headroom';
 import type { OscillatorLayer } from '@/types/layeredAudio';
 import type { ADSREnvelope, RobotFilterType, WaveformType } from '@/types/Robot';
 
@@ -129,4 +135,63 @@ export function voiceSpectrumDb(voice: VoiceSettings): number {
   }
   const power = octaves > 0 ? sum / octaves : 0;
   return power > 0 ? Math.max(SILENT_DB, 10 * Math.log10(power)) : SILENT_DB;
+}
+
+/**
+ * The envelope's mean square over a note's first `seconds`, as Tone shapes it (spec F17): a straight attack to 1, then,
+ * only for a decay and a sustain under 1 (`Envelope.triggerAttack`), `exponentialApproachValueAtTime` onto the sustain
+ * (time constant ln(decay + 1) / ln(200) until 90 % of the decay, then a straight ramp to it), then the sustain held.
+ * A NaN or negative attack or decay reads as 0; a NaN sustain as 1, which Tone also never decays to. A shaped attack
+ * curve is counted as a straight one (F4).
+ */
+function envelopeMeanSquare(adsr: VoiceSettings['adsr'], seconds: number): number {
+  const attack = adsr.attack > 0 ? adsr.attack : 0;
+  const decay = Number.isFinite(adsr.decay) && adsr.decay > 0 ? adsr.decay : 0;
+  const sustain = Number.isNaN(adsr.sustain) ? 1 : Math.min(1, Math.max(0, adsr.sustain));
+
+  // The attack: a straight climb, ∫(t / attack)² dt.
+  const attackEnd = Math.min(attack, seconds);
+  let energy = attack > 0 ? attackEnd ** 3 / (3 * attack ** 2) : 0;
+  let held = 1;
+  let from = attack;
+  if (decay > 0 && sustain < 1) {
+    // The approach: sustain + (1 − sustain)·e^(−u/τ), squared and integrated in closed form.
+    const tau = Math.log(decay + 1) / Math.log(200);
+    const rest = 1 - sustain;
+    const approach = Math.max(0, Math.min(seconds, attack + 0.9 * decay) - attack);
+    energy +=
+      sustain ** 2 * approach +
+      2 * sustain * rest * tau * (1 - Math.exp(-approach / tau)) +
+      rest ** 2 * (tau / 2) * (1 - Math.exp((-2 * approach) / tau));
+    // The closing ramp: a straight line from where the approach got to, onto the sustain over the last tenth.
+    const start = sustain + rest * Math.exp((-0.9 * decay) / tau);
+    const slope = (sustain - start) / (0.1 * decay);
+    const ramp = Math.max(0, Math.min(seconds, attack + decay) - (attack + 0.9 * decay));
+    energy += start ** 2 * ramp + start * slope * ramp ** 2 + (slope ** 2 * ramp ** 3) / 3;
+    held = sustain;
+    from = attack + decay;
+  }
+  energy += held ** 2 * Math.max(0, seconds - from);
+  return energy / seconds;
+}
+
+/**
+ * The voice level before its offset, in dB: the spectrum plus the envelope's share over a note's first
+ * `noteSeconds`. A note length that is not a positive finite number reads no envelope share. Pure.
+ */
+export function estimateVoiceLevel(voice: VoiceSettings, noteSeconds: number): number {
+  const spectrum = voiceSpectrumDb(voice);
+  if (!(noteSeconds > 0) || !Number.isFinite(noteSeconds)) return spectrum;
+  const meanSquare = envelopeMeanSquare(voice.adsr, noteSeconds);
+  return spectrum + (meanSquare > 0 ? Math.max(SILENT_DB, 10 * Math.log10(meanSquare)) : SILENT_DB);
+}
+
+/** The everyday voice level, in the probe's units: the floor reads it (spec §1.4). */
+export function ownVoiceLevel(voice: VoiceSettings): number {
+  return estimateVoiceLevel(voice, FLOOR_NOTE_SECONDS) + OWN_LEVEL_OFFSET_DB;
+}
+
+/** A singer's voice level, in the probe's units: the singer's lift reads it (spec §1.5). */
+export function sungVoiceLevel(voice: VoiceSettings): number {
+  return estimateVoiceLevel(voice, TUNE_NOTE_SECONDS) + SUNG_LEVEL_OFFSET_DB;
 }

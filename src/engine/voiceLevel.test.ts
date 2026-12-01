@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { voiceSpectrumDb, type VoiceSettings } from './voiceLevel';
+import { OWN_LEVEL_OFFSET_DB, SUNG_LEVEL_OFFSET_DB } from './audioEngine/headroom';
+import {
+  estimateVoiceLevel,
+  ownVoiceLevel,
+  sungVoiceLevel,
+  voiceSpectrumDb,
+  type VoiceSettings,
+} from './voiceLevel';
 import type { WaveformType } from '@/types/Robot';
 
 // The middle of octave o (its F sharp), as spec §1.3 writes it: worked out here, not read from the module.
@@ -172,5 +179,110 @@ describe('voiceSpectrumDb: the voice spectrum through the bus filter and the K c
       const level = voiceSpectrumDb(voice({ octaveRange: [Number.NaN, Number.NaN] }));
       expect(Number.isFinite(level)).toBe(true);
     });
+  });
+});
+
+type Adsr = VoiceSettings['adsr'];
+
+/** Tone's envelope at time t after the attack starts, as Envelope.triggerAttack and
+ *  Param.exponentialApproachValueAtTime schedule it (spec F17): a straight attack, then an approach to the sustain
+ *  with time constant ln(decay + 1) / ln(200) until 90 % of the decay, then a straight ramp onto the sustain. */
+function toneEnvelope(t: number, { attack, decay, sustain }: Adsr): number {
+  if (t < attack) return t / attack;
+  if (!(decay > 0 && sustain < 1)) return 1;
+  const u = t - attack;
+  const tau = Math.log(decay + 1) / Math.log(200);
+  if (u < 0.9 * decay) return sustain + (1 - sustain) * Math.exp(-u / tau);
+  if (u < decay) {
+    const from = sustain + (1 - sustain) * Math.exp((-0.9 * decay) / tau);
+    return from + ((sustain - from) * (u - 0.9 * decay)) / (0.1 * decay);
+  }
+  return sustain;
+}
+
+/** The envelope mean square over a note first `seconds`, in dB, by sampling: the closed form's oracle. */
+function sampledEnvelopeDb(adsr: Adsr, seconds: number): number {
+  const steps = 200_000;
+  let sum = 0;
+  for (let i = 0; i < steps; i++) sum += toneEnvelope(((i + 0.5) / steps) * seconds, adsr) ** 2;
+  return toDb(sum / steps);
+}
+
+describe('estimateVoiceLevel: the spectrum plus the envelope share over a note (roadmap backlog 96, Task 2)', () => {
+  const withAdsr = (adsr: Adsr) => voice({ layers: [layer('sawtooth', 0.6)], adsr });
+  const share = (adsr: Adsr, seconds: number) =>
+    estimateVoiceLevel(withAdsr(adsr), seconds) - voiceSpectrumDb(withAdsr(adsr));
+
+  it('lowers the level for an attack longer than the note, and a longer note recovers it', () => {
+    const slow = { attack: 2, decay: 0.1, sustain: 1 };
+    // A straight climb to a third of the way: its mean square over the first second is 1 / 12.
+    expect(share(slow, 1)).toBeCloseTo(toDb(1 / 12), 6);
+    // Over 8 s: the climb (2 / 3 of a second at full) and 6 s at full, out of 8.
+    expect(share(slow, 8)).toBeCloseTo(toDb((2 / 3 + 6) / 8), 6);
+    expect(share(slow, 8)).toBeGreaterThan(share(slow, 1));
+  });
+
+  it('lowers a long note for a lower sustain, and does not move a note shorter than the attack', () => {
+    const at = (sustain: number, seconds: number) => share({ attack: 0.5, decay: 0.3, sustain }, seconds);
+    expect(at(0.3, 2)).toBeLessThan(at(0.8, 2) - 3);
+    expect(at(0.3, 0.4)).toBe(at(0.8, 0.4));
+  });
+
+  it('adds 0 dB at any note length for an attack of 0 and a sustain of 1', () => {
+    for (const seconds of [0.05, 1, 2, 10]) {
+      expect(share({ attack: 0, decay: 0.4, sustain: 1 }, seconds)).toBeCloseTo(0, 10);
+    }
+  });
+
+  it('follows Tone decay: the approach, its closing straight ramp, and the hold on the sustain', () => {
+    const adsr = { attack: 0.1, decay: 0.8, sustain: 0.25 };
+    // Inside the attack, inside the approach, inside the closing ramp (0.82 to 0.9 s), and on the sustain.
+    for (const seconds of [0.05, 0.5, 0.85, 2]) {
+      expect(share(adsr, seconds)).toBeCloseTo(sampledEnvelopeDb(adsr, seconds), 3);
+    }
+    expect(share({ attack: 0, decay: 2, sustain: 0 }, 1.5)).toBeCloseTo(
+      sampledEnvelopeDb({ attack: 0, decay: 2, sustain: 0 }, 1.5),
+      3,
+    );
+  });
+
+  it('holds the peak for a decay of 0, as Tone does (it decays only for a decay and a sustain under 1)', () => {
+    expect(share({ attack: 0.2, decay: 0, sustain: 0.1 }, 1)).toBeCloseTo(
+      share({ attack: 0.2, decay: 0.5, sustain: 1 }, 1),
+      10,
+    );
+  });
+
+  it('reads NaN and negative envelope fields, and a note length that is not a positive number, as finite', () => {
+    const odd = [
+      { attack: Number.NaN, decay: Number.NaN, sustain: Number.NaN },
+      { attack: -1, decay: -1, sustain: -1 },
+      { attack: 0.3, decay: 0.2, sustain: 2 },
+    ];
+    for (const adsr of odd) {
+      for (const seconds of [1, 0, -1, Number.NaN]) {
+        expect(Number.isFinite(estimateVoiceLevel(withAdsr(adsr), seconds))).toBe(true);
+      }
+    }
+  });
+
+  it('reads a NaN sustain as 1, which Tone never decays to (NaN < 1 is false)', () => {
+    expect(share({ attack: 0.2, decay: 0.5, sustain: Number.NaN }, 1)).toBeCloseTo(
+      share({ attack: 0.2, decay: 0.5, sustain: 1 }, 1),
+      10,
+    );
+  });
+
+  it('reads the spectrum alone for a note length that is not a positive finite number', () => {
+    const v = withAdsr({ attack: 0.3, decay: 0.2, sustain: 0.5 });
+    for (const seconds of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(estimateVoiceLevel(v, seconds)).toBe(voiceSpectrumDb(v));
+    }
+  });
+
+  it('reads the own level at 1 s and the sung level at 2 s, each plus its offset', () => {
+    const v = withAdsr({ attack: 0.4, decay: 0.5, sustain: 0.5 });
+    expect(ownVoiceLevel(v)).toBe(estimateVoiceLevel(v, 1) + OWN_LEVEL_OFFSET_DB);
+    expect(sungVoiceLevel(v)).toBe(estimateVoiceLevel(v, 2) + SUNG_LEVEL_OFFSET_DB);
   });
 });
