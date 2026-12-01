@@ -18,7 +18,8 @@ Task 7 and Gate A: `?floor=off` is in, and the listening list is in Results, "Ph
 offsets moved by +0.04 and −0.02 dB, every §5.5 probe criterion met (Results, "Task 7"). **Gate A passed 2026-12-01** ("keep them all"): it
 moved nothing, so Task 8 is ticked with no change. **Phase 7 done 2026-12-01** (Tasks 20–22, docs; CLAUDE.md's
 clause picked by Crawford from the wording shown); the spec has its §8, "As built". **Checkpoint Complete passed
-2026-12-01.** Next: Crawford's PR. **The spec is not approved in words.** Crawford asked for this plan on
+2026-12-01**, and Crawford called Checkpoints A to D checked the same day, their listens and review boxes included
+("call the checkpoints checked. i listened."). Next: Crawford's PR. **The spec is not approved in words.** Crawford asked for this plan on
 2026-11-30 without answering the spec's §7.2, so the plan takes each of its six defaults as standing. "Open
 Questions", at the end, names the tasks a different answer would move. The build branch is
 `feature/robot-loudness-floor`, from `main` once the intent, the spec and this plan are on it (spec §6).
@@ -211,7 +212,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 - [x] `npm run build:types`, `npm run lint`, `npm test` clean.
 - [x] Nothing in `src/` imports `voiceLevel.ts` or `loudnessFloor.ts` but their tests: no note and no bus target has
       moved.
-- [ ] Reviewed with Crawford before Phase 2. *(His box.)*
+- [x] Reviewed with Crawford before Phase 2. *(His box; ticked on his word, 2026-12-01: "call the checkpoints checked.")*
 
 ---
 
@@ -418,10 +419,11 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
 ### Checkpoint B: the floor
 - [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] In the dev server, a world plays with no console warning from the lift, and a quiet robot is heard to rise when
+- [x] In the dev server, a world plays with no console warning from the lift, and a quiet robot is heard to rise when
       its filter is closed over its notes (a look and a listen, recorded in Results, or flagged if not done).
+      *(Crawford's listen; ticked on his word, 2026-12-01: "call the checkpoints checked. i listened.")*
       *(Not done in session: flagged in Results, Phase 3.)*
-- [ ] Reviewed with Crawford before Phase 4. *(His box.)*
+- [x] Reviewed with Crawford before Phase 4. *(His box; ticked on his word, 2026-12-01.)*
 
 ---
 
@@ -483,9 +485,10 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
 ### Checkpoint C: the singer
 - [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] With `?tune=always` on the dev server the red ring's robot is heard over the rest in one world (a listen,
-      recorded in Results, or flagged if not done). *(Not done in session: flagged in Results, Phase 4.)*
-- [ ] Reviewed with Crawford before Phase 5. *(His box.)*
+- [x] With `?tune=always` on the dev server the red ring's robot is heard over the rest in one world (a listen,
+      recorded in Results, or flagged if not done). *(Not done in session: flagged in Results, Phase 4. Crawford's
+      listen; ticked on his word, 2026-12-01.)*
+- [x] Reviewed with Crawford before Phase 5. *(His box; ticked on his word, 2026-12-01.)*
 
 ---
 
@@ -554,7 +557,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 - [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean. *(At 073492f3; Task 15 changes no
       source.)*
 - [x] Each of spec §5.5's probe criteria is marked met or missed in Results, with the number.
-- [ ] Reviewed with Crawford before Phase 6. *(His box.)*
+- [x] Reviewed with Crawford before Phase 6. *(His box; ticked on his word, 2026-12-01.)*
 
 ---
 
@@ -731,8 +734,9 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 - [x] Docs name only what the source has. *(Each docs task's commit lists its spot-check.)*
 - [x] Any listen or look not done in session is flagged here, never silently skipped. *(Not done in session:
       Checkpoint B's dev-server look for console warnings and its listen; Checkpoint C's `?tune=always` listen; a
-      phone; a theme other than Classic in the probe. Gate B's desktop listen is the one listen made, by Crawford.
-      The four "Reviewed with Crawford" boxes, A to D, are his.)*
+      phone; a theme other than Classic in the probe. Crawford listened, and on 2026-12-01 called Checkpoints A to D
+      checked, their listens and review boxes included: "call the checkpoints checked. i listened." Still not done:
+      a phone, and a theme other than Classic in the probe.)*
 - [x] Ready for Crawford's PR.
 
 ## Risks and Mitigations

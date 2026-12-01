@@ -624,6 +624,7 @@ and every world now reads far quieter than at roadmap 54's gate, so what the flo
 
 ### 8.5 Not done
 
-No listen or look at Checkpoints B, C or D in session, and their review boxes are Crawford's. Not run: a phone, a
+No listen or look at Checkpoints B, C or D in session. Crawford listened, and on 2026-12-01 called Checkpoints A to
+D checked, their review boxes included ("call the checkpoints checked. i listened."). Not run: a phone, a
 theme other than Classic in the probe (Trench only in the seed rule's test), 40 BPM. Backlog 96's open point 3 (bass
 on small speakers) waits for his phone listen.
