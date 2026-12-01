@@ -47,6 +47,16 @@ export const TUNE_NOTE_SECONDS = 2;
 export const OWN_LEVEL_OFFSET_DB = -14.4;
 export const SUNG_LEVEL_OFFSET_DB = -16.1;
 
+/** The loudness floor (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4, F6): a robot whose voice level is under it has its
+ *  bus raised by the difference. A fixed level in the probe's units with Volume at 100 %, not a place in the robot's
+ *  world, so one robot's lift never moves with another's settings: 3.5 LU under the median seeded robot (−22.5) on the
+ *  2026-11-30 run, about its 25th percentile. First cut; Gate A reads it. */
+export const LOUDNESS_FLOOR_LKFS = -26;
+
+/** The most any lift raises a bus (spec §1.4, F7): feature B's cap. On the 2026-11-30 run a higher one bought under half
+ *  a point of the tail. */
+export const LOUDNESS_LIFT_MAX_DB = 12;
+
 /** A robot's live bus gain for a Volume slider position: the shared taper, then the trim. The master slider uses
  *  the taper alone and keeps unity at 1. */
 export function robotBusGain(position: number): number {
