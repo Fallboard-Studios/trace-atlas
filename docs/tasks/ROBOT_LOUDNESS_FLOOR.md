@@ -655,7 +655,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
 ### Phase 7: Docs
 
-- [ ] **Task 20: `AUDIO_SYSTEM.md` and `MELODY_SYSTEM.md` — the lifts**
+- [x] **Task 20: `AUDIO_SYSTEM.md` and `MELODY_SYSTEM.md` — the lifts**
 
   **Description:** AUDIO_SYSTEM.md's Note Resolution Pipeline step 3 and its Headroom section: `busGainTarget`'s
   factors as shipped, the floor lift, the singer's lift, where each is taken and how it ramps, what the level reads
@@ -665,11 +665,11 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Both docs describe the shipped behaviour, and neither names `tuneLift` or a `TUNE_LIFT_` constant.
-  - [ ] Every function, constant and number named is spot-checked against the source.
+  - [x] Both docs describe the shipped behaviour, and neither names `tuneLift` or a `TUNE_LIFT_` constant.
+  - [x] Every function, constant and number named is spot-checked against the source.
 
   **Verification:**
-  - [ ] The spot-check, stated in the commit. `npm run lint` clean.
+  - [x] The spot-check, stated in the commit. `npm run lint` clean.
 
   **Dependencies:** Task 19.
 

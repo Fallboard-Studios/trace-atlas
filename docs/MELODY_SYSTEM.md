@@ -643,8 +643,8 @@ is in the clear, or null. `tuneLeadAt(measure)` still reads its first part, feat
   (`tuneOnStep`, kept per bar, chord, range, floor and world). On `'rest'` it gets nothing; on `'own'`, and with no
   part, its own melody.
 - **How it sounds.** Every robot with a part is exempt from the dip (`tuneDipOf`), and a singing robot's bus is lifted
-  by how quiet it is (`singerLifts`, `tuneLift`), both in
-  [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline). The robots singing a measure (`singingIdsOf`) are told
+  to `TUNE_SINGER_MARGIN_DB` (3 dB) over the loudest robot that is not singing, as each sounds, up to +12 dB
+  (`singerLifts`, `singerLiftDb`; backlog 96), both in [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline). The robots singing a measure (`singingIdsOf`) are told
   to the animation layer through `tuneSingerEvents` for the world view's red ring (`useTuneSingerRing`). The ring is
   a listening aid drawn on the dev server alone (`isTuneRingEnabled`), not one of [ROBOT_DESIGN.md](ROBOT_DESIGN.md)'s
   overlays.
@@ -698,7 +698,7 @@ alternating, 30.2 % duet, 20.6 % wandering, 9.7 % sparse; 5.3 % fall back to alt
   `TUNE_LEAP_ODDS = 0.2`, `TUNE_STEP_RUNGS = 2`, `TUNE_LEAP_RUNGS = 4`, `TUNE_MIN_PITCHES = 4`, `TUNE_LINE_TRIES = 8`;
   `TUNE_SHORT_TRIP_MEASURES = 4`; the dial `TUNE_AMOUNT_MIN`/`MAX = 0`/`100`. Feature B's: `TUNE_PRESENTATION_WEIGHTS =
   [4, 3, 2, 1]`, `TUNE_WANDER_PRIMARY_ODDS = 2 / 3`, and `TUNE_OPENER_TIED_AWAY_MAX = 0.5`, the one value Gate B set
-  (Crawford's pick, 2026-11-30). The dip's and the singer lift's are in AUDIO_SYSTEM.md.
+  (Crawford's pick, 2026-11-30). The dip's and the singer's lift's are in AUDIO_SYSTEM.md.
 - `OCTAVE_JUMP_CHANCE = 0.15` — before each note after the first, the chance the melody jumps to another octave: any octave
   inside Octave Min–Max other than the one it is in, near or far, picked evenly. Until 2026-11-13 a jump went only to an octave
   more than one away: in the three-octave registers a melody that started at an edge leapt straight to the other edge and never
