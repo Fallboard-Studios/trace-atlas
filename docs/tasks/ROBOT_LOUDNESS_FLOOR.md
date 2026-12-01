@@ -677,7 +677,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
   **Estimated scope:** S (docs only)
 
-- [ ] **Task 21: `PERFORMANCE.md`, `PROCEDURAL_GENERATION.md`, `COMPANIES.md` — the probe and the seed**
+- [x] **Task 21: `PERFORMANCE.md`, `PROCEDURAL_GENERATION.md`, `COMPANIES.md` — the probe and the seed**
 
   **Description:** PERFORMANCE.md's "Robot loudness" section: the new columns and tables, what is added by
   arithmetic, and a dated run (Task 15's, and Task 19's if it differs). PROCEDURAL_GENERATION.md's accent-filter line
@@ -687,11 +687,11 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] PERFORMANCE.md's flags, tables and run match the shipped probe and Results.
-  - [ ] The seed rule is written where the accent filter's draw is.
+  - [x] PERFORMANCE.md's flags, tables and run match the shipped probe and Results.
+  - [x] The seed rule is written where the accent filter's draw is.
 
   **Verification:**
-  - [ ] The spot-check, stated in the commit. `npm run lint` clean.
+  - [x] The spot-check, stated in the commit. `npm run lint` clean.
 
   **Dependencies:** Task 19.
 
