@@ -891,7 +891,7 @@ The probe is `npm run perf:loudness` (`scripts/perf/robot-loudness.mjs`;
 [PERFORMANCE.md](../PERFORMANCE.md#robot-loudness--npm-run-perfloudness-backlog-96-2026-11-30) has the method and the
 flags). The live cross-check was a scratch script and is not in the repo.
 
-**Open, nothing decided:**
+**Open:**
 
 1. ~~**Measure before modelling.**~~ Done on 2026-11-30, above. Still unmeasured: a real phone or laptop speaker.
 2. **Fleet-wide evenness.** For example, a seeded trim on each robot's bus from a loudness estimate (layers, sustain,
@@ -900,11 +900,18 @@ flags). The live cross-check was a scratch script and is not in the repo.
    are the largest single step (15 LU, 6 % of robots); layer gain and the seeded Volume are about 10 LU each; sustain
    need not be counted; and a straight-line estimate stops near 10 LU of spread, so the choice is between a better
    estimate and a trim taken from a render.
+   **Interviewed 2026-11-30** ([intent](../intent/robot-loudness-floor.md)): Crawford wants a floor, not evenness. A
+   hidden lift, worked out live from a robot's settings, raises the quiet tail and leaves the spread; the Volume slider
+   keeps its whole range; a singer is louder than the rest, on the same estimate, which retires feature B's formula;
+   and on seed a band-pass robot of sine or triangle layers is not dealt the low octaves. The
+   [spec](../specs/ROBOT_LOUDNESS_FLOOR.md) and the [plan](../tasks/ROBOT_LOUDNESS_FLOOR.md) follow it (2026-11-30);
+   the spec's six questions are not yet answered, and nothing is built.
 3. **The octave.** Options include narrowing or raising the bass registers, singing the tune higher than the middle of
    a low robot's range, favouring harmonic-rich waveforms for bass robots, or accepting it as how the bass registers
    sound on small speakers. What the measurement adds: it is the sine and triangle bass robots that vanish (a median
    24 LU lost under the 400 Hz model, against 7 for a bass robot with no such layer), and Volume's register bias
-   already lifts bass by 8 dB over treble. That is Crawford's ear's call, on a phone.
+   already lifts bass by 8 dB over treble. That is Crawford's ear's call, on a phone. Left out of the intent above on
+   his word (2026-11-30): it waits for that listen.
 
 Not yet placed in plan.md.
 
