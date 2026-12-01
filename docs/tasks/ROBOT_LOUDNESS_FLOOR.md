@@ -13,9 +13,9 @@ Checkpoint B's checks pass, its look-and-listen is not done and its review box i
 C's checks pass, its listen is not done and its review box is his. **Phase 5 built 2026-11-30 – 12-01** (Tasks
 14–15) on Crawford's prompt, still ahead of Task 7 and Gate A; Checkpoint D's checks pass and its review box is his.
 **Phase 6 built 2026-12-01** (Tasks 16–18) on Crawford's prompt, before his Checkpoint D review and still ahead of
-Task 7 and Gate A: `?floor=off` is in, and the listening list is in Results, "Phase 6". **Stopped at Gate B** (his ear);
-Task 19 follows his answers. Next: Gate B, then Task 7 (the run, which also sets what the live world now hears) and
-Gate A. **The spec is not approved in words.** Crawford asked for this plan on
+Task 7 and Gate A: `?floor=off` is in, and the listening list is in Results, "Phase 6". **Gate B passed
+2026-12-01** ("everything sounds good"): it moved nothing. Next: Task 19, then Task 7 (the run, which also sets what
+the live world now hears) and Gate A. **The spec is not approved in words.** Crawford asked for this plan on
 2026-11-30 without answering the spec's §7.2, so the plan takes each of its six defaults as standing. "Open
 Questions", at the end, names the tasks a different answer would move. The build branch is
 `feature/robot-loudness-floor`, from `main` once the intent, the spec and this plan are on it (spec §6).
@@ -597,7 +597,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
 
   **Estimated scope:** XS
 
-- [ ] **Task 18: The listening list = Gate B (stop)**
+- [x] **Task 18: The listening list = Gate B (stop)**
 
   **Description:** Spec §5.4. From Task 15's saved run, pick three worlds: one with a band-pass robot lifted to the
   cap, one with a low-pass robot the floor lifts, one the floor leaves alone. Write into Results, for each, its link
@@ -610,7 +610,7 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Acceptance criteria:**
   - [x] Results names three worlds, each with its two links, its robot and its lift, checked to load on the dev
         server.
-  - [ ] Crawford's answers to the four questions are in Results. *(His.)*
+  - [x] Crawford's answers to the four questions are in Results. *(His.)*
 
   **Verification:**
   - [x] Each link opened once on the dev server; the named robot is in the roster.
@@ -622,7 +622,8 @@ mock (`headroom`, `debugParams`, `tuneLift`), find the mocks (`vi.mock(` naming 
   **Estimated scope:** XS
 
 ### Checkpoint = Gate B: his ear (stop)
-- [ ] Crawford has listened on desktop and answered. *(His box.)*
+- [x] Crawford has listened on desktop and answered. *(His box; ticked on his word, 2026-12-01: "everything sounds
+      good.")*
 
 - [ ] **Task 19: What Gate B moved**
 
@@ -1065,9 +1066,12 @@ name). Nobody lifted; every robot is low-pass.
 
 **His four questions (Gate B, desktop):**
 
-1. Is there a robot he has to hunt for? *(His answer.)*
-2. Is the tune always clear? *(His answer.)*
-3. Does a lifted robot sound like itself? *(His answer.)*
-4. Does the lift breathe when he drags a filter or a layer gain? *(His answer.)*
+1. Is there a robot he has to hunt for?
+2. Is the tune always clear?
+3. Does a lifted robot sound like itself?
+4. Does the lift breathe when he drags a filter or a layer gain?
+
+**His answer (2026-12-01), one for all four:** "everything sounds good." Gate B passes and moves nothing. He heard
+the first-cut constants (Task 7 and Gate A have not run).
 
 **Not done in session:** no listen (Gate B is his ear), and no look for console warnings on a powered-on world.
