@@ -668,8 +668,8 @@ ten types restated (second); harmony parts (third).
 
 ### Open
 
-- **The first feature is built** on `feature/world-melody` (unpushed; his PR), Tasks 1 to 37 with Task 34a, and both
-  gates are passed. What they moved: **Gate A** set the dial's band to 70 to 100 (from 30 to 70) and kept the label
+- **The first feature is built and merged** (PR #662, 2026-11-29), Tasks 1 to 37 with Task 34a, and both gates are
+  passed. What they moved: **Gate A** set the dial's band to 70 to 100 (from 30 to 70) and kept the label
   "Melody"; **his first listen** (2026-11-28) changed six rules, so a world opens on its tune and the tune is a shaped
   line whose second bar answers its first; **Gate B** (2026-11-29) let slow robots lead too, the order picking the
   lead and a slow lead tying away what its attack cannot reach. A plot move under the same name keeps a hand-set dial,
@@ -682,11 +682,14 @@ ten types restated (second); harmony parts (third).
   slice is interviewed ([intent](../intent/world-melody-b.md), 2026-11-29): alternating, duet, wandering and sparse,
   picked per span, with slow robots kept off a span's first hearing. Specced ([spec](../specs/WORLD_MELODY_B.md),
   approved 2026-11-29 with every default of its open questions), planned ([plan](../tasks/WORLD_MELODY_B.md), 22
-  tasks, two gates) and **built** (2026-11-30, on `feature/world-melody-b`, his PR; the spec's §8, "As built"). Gate B
+  tasks, two gates), **built** (2026-11-30; the spec's §8, "As built") and **merged** (PR #664). Gate B
   passed on desktop (the phone listen deferred on his word; the mix of the four "feels right") and
   moved one rule: a span only robots too slow to open it can sing carries no tune (B17). Built outside the plan, on
   his asks after his first listen: a singer bus lift, and a red ring on the singer on the dev server alone. The fleet-wide loudness
-  behind them is backlog [96](backlog.md).
+  behind them is backlog [96](backlog.md), whose loudness floor (merged, PR #667) replaced that singer lift: a singer
+  now sits 3 dB over the loudest robot that is not singing.
+- **What is left:** the rest of B is the three chorus types (growing, static, mixed), and every one needs harmony
+  parts, which is feature C. So the rest of B and C are one piece of work, not yet interviewed.
 - The Melody Logic guardrail is kept by storing places in the chord table's commonest notes, never a letter
   (Crawford's yes, 2026-11-27), and CLAUDE.md says so in that guardrail and on its MELODY_SYSTEM.md line (Task 37).
 - Chords of variable measure length are coming (Crawford, 2026-11-27): the tune is two bars for now, and whether its
