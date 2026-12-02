@@ -19,10 +19,11 @@ below. A stage's own item that has no number yet takes one when its interview op
 
 ## Stage 1 — Songs on today's notes
 
-- No number yet. **The song form** — a world plays a setlist of songs built from sections, and a section says who is
-  out: the written shapes, the gap after an outro, the opener, chords that restart with each section, every robot
-  still on its own melody, and the world tune (roadmap
-  [95](roadmap.md#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots)) off `main`. Interview first
+- Roadmap [97](roadmap.md#97-the-song-form-a-world-plays-songs-built-from-sections) **The song form** — a world plays
+  a setlist of songs built from sections, and a section says who is out: the written shapes, the gap after an outro,
+  the opener, chords that restart with each section, every robot still on its own melody, and the world tune (roadmap
+  [95](roadmap.md#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots)) off `main`. Interviewed 2026-12-02
+  ([intent](../intent/song-form.md)); spec next
   ([scope](../ideas/songs-and-sections.md#scope-in-order), step 1). **The stop point:** if it does not sound like
   songs, Stages 1 to 4 fall back to the launch scope's melody and chords
   ([items 1 and 2](../ideas/launch-scope.md#scope-in-order)).
@@ -45,7 +46,9 @@ below. A stage's own item that has no number yet takes one when its interview op
   is home. Interview first ([scope](../ideas/songs-and-sections.md#scope-in-order), step 4; backlog
   [17](archive/backlog-archive.md#17-audit-lfo-drift--audio-swells--ping-variance--replayability-findings)'s archived
   audit notes feed its determinism design).
-- No number yet. **The variation rows** — the section variations filled to Crawford's 28, by ear.
+- No number yet. **The variation rows** — the section variations filled to Crawford's 28, by ear, with the two fade
+  endings and the doubled chorus he described in Stage 1's interview
+  ([intent](../intent/song-form.md#for-stage-4)).
 
 ## Stage 5 — The line on the Deck
 
@@ -108,7 +111,8 @@ Stages 1 to 4 and 6 change what a seed plays, so they land before the preset lin
 - **Audio:** backlog [6](backlog.md#6-audio-groove-feature) **Groove**; backlog
   [65](backlog.md#65-robot-a-melody-strip-under-the-accents-slider-and-later-editing-the-notes) **Melody strip** (the
   read-only strip; its editing half closed 2026-12-02); sections that set the mix, a tempo that eases in an outro, a
-  vamp and alternate verses ([songs and sections](../ideas/songs-and-sections.md#not-doing-and-why)).
+  vamp and alternate verses ([songs and sections](../ideas/songs-and-sections.md#not-doing-and-why)); a lower tempo
+  cap with 32nd notes ([the song form](../intent/song-form.md#tempo)).
 - **Stats:** backlog [18](backlog.md#18-telemetry-charts-of-notes-played-jobs-worked-fleet-activity) **Telemetry charts**
   (needs the visit log; shares its storage decision with 25).
 - **World:** backlog [25](backlog.md#25-neighbourhood-map-coherent-districts-and-the-visited-log) **Neighbourhood map,

@@ -677,6 +677,24 @@ ten types restated (second); harmony parts (third).
 - Chords of variable measure length are coming (Crawford, 2026-11-27): the tune is two bars for now, and whether its
   length follows a chord's is open, with roadmap
   [90](#90-the-score-editable-chords-a-clock-with-two-rulers-hand-edited-parts) (closed 2026-12-02).
-- On [plan.md](plan.md) since 2026-12-02 as Stage 1: its removal.
+- On [plan.md](plan.md) since 2026-12-02 as Stage 1: its removal, in roadmap
+  [97](#97-the-song-form-a-world-plays-songs-built-from-sections).
+
+## 97. The Song Form: A World Plays Songs Built from Sections
+
+Step 1 of [songs and sections](../ideas/songs-and-sections.md#scope-in-order) and Stage 1 of [plan.md](plan.md): a
+world plays a setlist of songs built from sections, a section says who is out and which chords it plays, and every
+robot still plays its own melody. Interviewed 2026-12-02 ([intent](../intent/song-form.md)); the spec is next, and
+nothing is built. The number is this step's alone (Crawford, 2026-12-02: "97 alone"); each later step takes its own
+when its interview opens.
+
+### Open
+
+- **The stop point.** Crawford listens on the feature branch before it merges. If it does not sound like songs,
+  plan.md's Stages 1 to 4 fall back to the launch scope's melody and chords
+  ([items 1 and 2](../ideas/launch-scope.md#scope-in-order)).
+- **The world tune comes off `main` in this build** (roadmap
+  [95](#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots)).
+- **CLAUDE.md's Melody Logic guardrail names the world tune;** Crawford rewords it.
 
 

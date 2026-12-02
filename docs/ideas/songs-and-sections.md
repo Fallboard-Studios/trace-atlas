@@ -6,6 +6,10 @@ the melody, which paused at its third question when the answer turned out to nee
 This doc revises that doc's items 1 and 2 (melody and chords): both become steps of the build below.
 [plan.md](../todo/plan.md) was re-ordered to the five steps the same day (its Stages 1 to 5).
 
+**Step 1 interviewed 2026-12-02:** [the song form](../intent/song-form.md). For step 1 it settles four of the open
+questions below: which way a silent robot leaves, how a song holds its length across tempos, how long a section is,
+and what a tempo drag or a user's edit does mid-song. It also corrects the seeded tempo given below.
+
 Crawford's points, Claude's leans and the open questions are kept apart below. A lean is not a decision.
 
 ## Problem statement
@@ -103,7 +107,8 @@ Both replace launch-scope.md's "each time a company comes out, it draws one arra
   roadmap 94). A gap between songs reverses that rule.
 - **Nothing live replays the lifecycle.** `replayLifecycle` is proven by a test and has no caller, so replacing the
   planner breaks no save and no link.
-- **Tempo is seeded between 40 and 100 BPM** (Classic's band), and the user can drag it. Sixteen bars last 96 seconds
+- **Tempo is seeded between 25 and 160 BPM** across the themes (corrected 2026-12-02: 40 to 100 is Classic's band
+  alone), and the user can drag it from 20 to 200. Sixteen bars last 96 seconds
   at 40 and 38 seconds at 100.
 - **The Light tier sounds four robots at once** (the Audio Load Budget's tier for phones,
   [AUDIO_SYSTEM.md](../AUDIO_SYSTEM.md#audio-load-budget)).
@@ -254,8 +259,8 @@ a seed plays, so they land before the preset links.
   sings, and which arrangements a variation may name (launch-scope.md's candidates).
 - **CLAUDE.md.** Its Melody Logic guardrail names the world tune, and its reference list describes the lifecycle's
   plan. Crawford rewords the guardrail; the rest follows the build.
-- **The numbers.** Each step is a stage of [plan.md](../todo/plan.md) with no number yet; whether each takes its own
-  when its interview opens, or the five share one, is not settled.
+- **The numbers.** Settled 2026-12-02 (Crawford: "97 alone"): each step takes its own number when its interview
+  opens, and step 1 is roadmap [97](../todo/roadmap.md#97-the-song-form-a-world-plays-songs-built-from-sections).
 
 ## What comes next
 
