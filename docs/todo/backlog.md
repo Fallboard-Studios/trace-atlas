@@ -52,7 +52,7 @@ text wordmark or sits alongside it. Blocked only on the logo artwork itself (a f
 cube, `public/favicon.svg`, exists but isn't a wordmark-scale logo).
 
 **Note 2026-12-02 (Crawford):** "i'll make the logo." It is part of the launch list's UI pass
-([the launch scope](../ideas/launch-scope.md)). Plan.md Stage 6.
+([the launch scope](../ideas/launch-scope.md)). Plan.md Stage 9.
 
 ### 6. Audio: Groove Feature
 
@@ -100,7 +100,14 @@ second on the list, in a smaller form: the catalogue, the tags and the seeded ch
 filter and the Mood row are not built. "C major is home"; how many progressions is to be decided. Roadmap 90 and item
 20 were closed the same day, so the note above and the phase-two paragraph at the end no longer hold: the seeded chain
 is a system of its own again. The interview still decides the music, from the "Open" list below less its filter
-questions. Plan.md Stage 2.
+questions.
+
+**Note 2026-12-02, later the same day ([songs and sections](../ideas/songs-and-sections.md)):** the catalogue is now
+picked by a song's sections, not walked by a chain. Each progression is tagged with the sections it can go in
+(Crawford: "i think just tagging each chord progression with sections it can go in is probably fine") and with a mood;
+a song keeps one mood, and launch has one mood, two at most. He also raised a list on each progression of what can come
+next; whether that ships at launch is open in that doc. So the tag queue of his 2026-10-09 design below, and the chain
+leans under it, are superseded where they say how the next progression is chosen. That doc's step 4; plan.md Stage 4.
 
 **What exists (verified 2026-10-09).** `src/engine/harmonySystem.ts` holds one fixed progression,
 `HARMONY_PALETTES`: 12 entries of 8 pitch-class names (`EighthNotes`, no octave), cycled
@@ -389,7 +396,7 @@ keyboard navigation through the nav panel, the section tabs, the roster and the 
 screen's veil and footer; labels and roles on the 13 control primitives and the dialogs. CLAUDE.md asks for basic a11y
 checks on every PR; roadmap 18 (Cabinetry Verification: Accessibility & Performance) was the last planned pass and was
 cut on 2026-10-22 before it ran, and the UI has been rebuilt since (roadmap 45, 57). Not yet scoped: a short interview
-decides the checklist and the tools (an axe run in the browser, a keyboard walk, a screen-reader pass). Plan.md Stage 8, as a bounded pass
+decides the checklist and the tools (an axe run in the browser, a keyboard walk, a screen-reader pass). Plan.md Stage 11, as a bounded pass
 (keyboard, focus, contrast, reduced motion; [the launch scope](../ideas/launch-scope.md)).
 
 Inputs from the 2026-11-14 component review ([archive/component-fixes.md](archive/component-fixes.md), items M8, M10,
@@ -419,7 +426,7 @@ yet a thing to build:
 ### 62. Misc Review Items (a Bucket)
 
 Opened by Crawford at the 2026-11-02 plan review: a place to add small review findings as he finds them, text content
-included, to fix in one pass (plan.md Stage 5). One bullet per item, dated; when the pass runs, each bullet becomes its
+included, to fix in one pass (plan.md Stage 8). One bullet per item, dated; when the pass runs, each bullet becomes its
 own commit, and the item archives when the list is empty.
 
 - 2026-11-02 — Roadmap 57's copy stand-ins, all marked in `src/content/`: the five theme sentences, the Melody label and
@@ -454,7 +461,7 @@ own commit, and the item archives when the list is empty.
 ### 63. Style Fixes (a Bucket)
 
 Opened by Crawford at the 2026-11-02 plan review: visual chrome fixes collected as he finds them, to fix in one pass
-(plan.md Stage 6, beside backlog [1](#1-onload-better-power-off-background) and [3](#3-onload-sleeve-logo)). One bullet
+(plan.md Stage 9, beside backlog [1](#1-onload-better-power-off-background) and [3](#3-onload-sleeve-logo)). One bullet
 per item, dated; each becomes its own commit when the pass runs, and the item archives when the list is empty.
 
 - (none yet)
@@ -494,7 +501,7 @@ prominent and obvious. Today the fourteen themes sit in the Loading axis's row, 
 "select one" (`home.off.loading`, `home.off.loadingHint` in `src/content/copy/home.ts`), above the aspect rows ("Trace
 Aspects", "select many"). Open: what doesn't read today (the row's label, where it sits, how the picked theme and its
 sentence show). A sketch first. The theme sentences are still stand-ins on backlog
-[62](#62-misc-review-items-a-bucket)'s list, so the wording pass can take them too. Plan.md Stage 6.
+[62](#62-misc-review-items-a-bucket)'s list, so the wording pass can take them too. Plan.md Stage 9.
 ### 80. Audio: Notes Too Short to Hear the Instrument — More Guardrails
 
 Raised by Crawford on 2026-11-11, "the most important one": many robots still play notes too short to hear their
@@ -534,7 +541,7 @@ Azure Nomad and Rust Seeker in that world), which the attack rail does not guard
 **Then, to work out from what the listen finds:** which notes count as too short (against the attack, the attack plus
 decay, or a fixed floor per voice), and which lever guards it: the seeded bands (density, note lengths, envelope), the
 cut release (62's recommended option: release short only when the attack fits inside the written note), or a floor at
-play time. An interview after the listen, then a spec. Plan.md Stage 3.
+play time. An interview after the listen, then a spec. Plan.md Stage 6.
 
 ### 88. Power: The World Timelines Resume Before the Audio Clock
 
@@ -575,7 +582,7 @@ lift on a quiet robot's bus, merged via PR #667 on 2026-12-01) are in
 
 1. **The octave, on a small speaker** (the record's point 3). Sine and triangle bass robots lose a median 24 LU under
    a 400 Hz high-pass model, against 7 for a bass robot with no such layer; no phone or laptop speaker has been
-   measured. It waits for Crawford's listen on a phone, which the mix holds ([plan.md](plan.md) Stage 3).
+   measured. It waits for Crawford's listen on a phone, which the mix holds ([plan.md](plan.md) Stage 6).
 2. **What the floor left** (the record's "Still open after it"). The quiet tail is smaller, not gone. Band-pass robots
    at bass whose layers are not all pure are not covered by the seed rule
    ([spec](../specs/ROBOT_LOUDNESS_FLOOR.md) Q2). Trench now deals no band-pass robot at all, which is Crawford's to

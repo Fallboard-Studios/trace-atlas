@@ -7,6 +7,13 @@ when its turn comes. This doc replaces the world melody's direction (roadmap
 [idea](world-melody.md)): the world tune is to be removed and feature C is not continued. [plan.md](../todo/plan.md)
 was re-ordered to this list the same day, and the six items outside the line were closed.
 
+**Revised 2026-12-02, in a second session ([songs and sections](songs-and-sections.md)).** Scope items 1 and 2 are
+now that doc's five steps, built in its order. Three things written below no longer hold: a visit does not draw an
+arrangement (a section's variation says who sings); the chords are not a meander with no structure (a song's sections
+pick progressions tagged for them, in one mood); and the fleet's journey, its spans and each company's own comings
+and goings give way to one song form. Items 3 to 8 stand. If that doc's first step does not sound like songs, items 1
+and 2 as written here are the fallback.
+
 Crawford's points, Claude's leans and the open questions are kept apart below. A lean is not a decision.
 
 ## Problem statement
@@ -143,7 +150,8 @@ swap is one voice in one register.
 
 ## Scope, in order
 
-Each "done when" is Claude's first cut, to be settled in the item's own interview.
+Each "done when" is Claude's first cut, to be settled in the item's own interview. Items 1 and 2 are revised by
+[songs and sections](songs-and-sections.md#scope-in-order) and stand as written only as its fallback.
 
 1. **Melody.** The company melody by seat, the arrangements by visit, the world tune and its dial removed. Build from
    `main`; `feature/world-melody-c` is kept as a parts bin (the chord ladder, the chair rule and its rolls, the
@@ -227,5 +235,7 @@ Items 1 to 3 change what a seed plays, so they land before the preset links.
 
 ## What comes next
 
-`/interview-me` on item 1, the melody, from this doc. [plan.md](../todo/plan.md) holds the order, and roadmap 95's entry
+The interview on item 1, the melody, opened on 2026-12-02 and paused at its third question. It led to
+[songs and sections](songs-and-sections.md), whose step 1 is interviewed next. [plan.md](../todo/plan.md) holds the
+order, and roadmap 95's entry
 points here.

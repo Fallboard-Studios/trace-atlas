@@ -388,7 +388,7 @@ window that shows everything, rather than a branch of nav pages; the interview s
 
 **Crawford, 2026-12-02 ([the launch scope](../ideas/launch-scope.md)):** the first audience is curious non-musicians.
 This is the last item before the launch checks and the first to slip; one line on the Deck that says what the app is
-comes before it. [plan.md](plan.md) Stage 7.
+comes before it. [plan.md](plan.md) Stage 10.
 
 ### About
 
@@ -621,9 +621,14 @@ draft, his decisions, the measurements, the leans and the later features are in
 
 **Replaced 2026-12-02 (Crawford):** the world tune is to be removed. "we already have a melody and harmonies written per
 company. Let's just use that, no need for this other primary/secondray melody stuff." A company sings its lead's melody
-with harmonies by seat instead ([the launch scope](../ideas/launch-scope.md); [plan.md](plan.md) Stage 1). Features A
+with harmonies by seat instead ([the launch scope](../ideas/launch-scope.md); [plan.md](plan.md) Stage 2). Features A
 and B stay on `main` until that build removes them. Feature C, built to its Gate B on `feature/world-melody-c`, is not
 merged and not continued; its chair rules are reused. This entry is archived when the removal ships.
+
+**Note 2026-12-02, later the same day (Crawford):** the melody's home is now songs and sections
+([the idea](../ideas/songs-and-sections.md)): a world plays songs built from sections, and a section's variation says
+which company sings. The world tune comes off `main` in that idea's step 1 ([plan.md](plan.md) Stage 1), and the
+company melody is its step 2 (Stage 2).
 
 ### About
 
