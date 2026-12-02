@@ -5,7 +5,7 @@ Source spec: [docs/specs/ONE_MUSIC_CLOCK.md](../specs/ONE_MUSIC_CLOCK.md) (appro
 [82](../todo/archive/backlog-archive.md#82-audio-the-chord-cycle-does-not-always-change-on-time) and
 [83](../todo/archive/backlog-archive.md#83-audio-melody-steps-may-sit-one-sixteenth-off-the-measure); measured in
 [CHORD_CYCLE_TIMING.md](CHORD_CYCLE_TIMING.md). Part two is backlog
-[86](../todo/backlog.md#86-world-move-the-whole-world-to-a-measure).
+[86](../todo/archive/backlog-archive.md#86-world-move-the-whole-world-to-a-measure).
 
 **Status:** Phases 1–3 done 2026-11-12 (Task 1: nothing needs a started transport; Tasks 2–3: `positionFromTicks`,
 `positionAt`, BeatClock's tick on its own time; Tasks 4–9: `paletteForMeasure`, the melody and swell ticks on their

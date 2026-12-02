@@ -2,7 +2,7 @@
 
 Source spec: [docs/specs/PLAY_UNTIL_IN_THE_STATION.md](../specs/PLAY_UNTIL_IN_THE_STATION.md). Source intent:
 [docs/intent/play-until-in-the-station.md](../intent/play-until-in-the-station.md). Backlog slot:
-[84](../todo/backlog.md#84-audio-keep-a-robot-playing-until-it-is-in-the-station), first item of plan.md Stage 4.
+[84](../todo/archive/backlog-archive.md#84-audio-keep-a-robot-playing-until-it-is-in-the-station), first item of plan.md Stage 4.
 
 **Status:** plan written 2026-11-14 from the spec, with every §7.1 assumption at its default and §7.2 Q1–Q2 open for
 the gate; revised the same day for Crawford's answer 4 (the hold only when less than half a measure is left; otherwise

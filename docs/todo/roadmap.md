@@ -262,13 +262,7 @@ The order the open phases and backlog items get done in is [plan.md](plan.md); t
 
 ## 32. Robot Melody History / Configuration Scrubber
 
-Requested by Crawford, 2026-09-28, out of the same `/idea-refine` session as [31](#31-deterministic-robot-melody-generation) (Deterministic Robot Melody Generation), which this phase depends on shipping first. Deliberately split out of that work rather than bundled with it — too much to land in one pass. Also depends on [20.5](#205-world-clock-deterministic-lifecycle-replay) (World Clock) if the scrubber is to recompute full world state (battery/docking/job, not just melody) at an arbitrary point — melody alone is already scrubbable once 31 ships. Not yet interviewed/specced; the UI shape is genuinely open.
-
-### About
-
-Once melody is a pure function of a robot's current attribute tuple, every edit a user makes during a session implicitly produces a new point in a short history of past tuples (and therefore past melodies) for that robot. This phase is about letting a user navigate back to one — "what did this robot sound like two edits ago" — without needing to remember or manually re-dial the old values.
-
-The `/idea-refine` session flagged the obvious framing (an audio scrubber) as likely wrong: these melodies loop indefinitely, so there's no fixed track length to scrub across, and a slider-styled scrub bar would misleadingly imply navigating elapsed playback time of one continuous performance rather than jumping between distinct generated melodies. The working recommendation is a small bounded history (recent distinct tuples, deduped so a slider drag doesn't spam entries) navigated by discrete stepping (prev/next, or a compact list) rather than a continuous timeline — closer to browser back/forward than a scrubber — but this wasn't settled, and Crawford was explicitly unsure what UI shape fits. Needs its own `/interview-me` or `/idea-refine` pass before a spec: open questions include whether history is per-robot or per-session, whether it survives a reload (Session Storage does not persist it today), how large a bound feels right, and whether "jump to a past tuple" should be a full commit (overwrites the current dialed-in values) or a preview-then-commit interaction.
+**Closed 2026-12-02, not built (Crawford: "close all six").** A history of a robot's past settings is not part of a music box's launch ([the launch scope](../ideas/launch-scope.md)). Moved to [the archive](archive/roadmap-archive.md#32-robot-melody-history--configuration-scrubber).
 
 ## 33. Free | Sync Toggle
 
@@ -391,6 +385,10 @@ that phase's shell, nav panel and `SectionTabs`.
 
 **Crawford, 2026-10-22:** a large undertaking, to be approached as such. The likely shape is one tabbed
 window that shows everything, rather than a branch of nav pages; the interview starts from that.
+
+**Crawford, 2026-12-02 ([the launch scope](../ideas/launch-scope.md)):** the first audience is curious non-musicians.
+This is the last item before the launch checks and the first to slip; one line on the Deck that says what the app is
+comes before it. [plan.md](plan.md) Stage 7.
 
 ### About
 
@@ -553,40 +551,7 @@ prices are in [scratchy-audio-phones.md](scratchy-audio-phones.md#backlog-67-the
 
 ## 90. The Score: Editable Chords, a Clock with Two Rulers, Hand-Edited Parts
 
-Raised by Crawford on 2026-11-14 as "make the chord palette editable", with more behind it: time signature changes,
-several chord palettes to rotate through or arrange, and, eventually, users editing a robot's note indices and rhythms.
-Not yet interviewed or specced. The idea, his points, the leans and the open questions are in
-[docs/ideas/the-score.md](../ideas/the-score.md).
-
-### About
-
-One model for the whole of it, built in pieces. The music is three layers of plain data (the clock, the harmony, each
-robot's part), each read through a position, and each piece of data owned by the seed or by the user's hand. The clock
-gets two rulers: bars, which follow the tempo, for anything musical; and pace, which does not, for the battery and
-docking cycle. Crawford's complaint about today's timing is that everything is counted in measures, so a faster tempo
-makes the docking cycle too quick (a full shift and charge is 2.7 to 5.3 minutes at 40 BPM and 32 to 64 seconds at
-200), and he sometimes wants the chords to last twice as long at faster tempos.
-
-It takes in backlog [7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) (the seeded
-chain would fill the arrangement), [20](backlog.md#20-audio-user-authored-progressions-and-tags-editor-ui--maybe) (the
-chord editor: eight slots with a note picker each, his call of 2026-11-14) and
-[65](backlog.md#65-robot-a-melody-strip-under-the-accents-slider-and-later-editing-the-notes) (editing a robot's notes),
-and its pace ruler changes what backlog [86](backlog.md#86-world-move-the-whole-world-to-a-measure) replays.
-
-### Open
-
-- The eight questions at the end of the idea doc; the interview starts from them.
-- Its order against the nav and views layout redo. Crawford's lean: this first, because it informs that redesign.
-  Claude's lean: the design and the sketches first, the editors built onto the new layout.
-- Not yet placed in [plan.md](plan.md).
-- **Note 2026-11-17:** how a part develops over time was taken out as roadmap
-  [92](#92-the-melody-journey-a-home-melody-and-a-seeded-walk-that-makes-it-busier-and-calmer) (the melody journey),
-  built first. It keeps the one-bar part and removes docking drift; "an edited note reuses `pitchLocked`" (the leans
-  above) needs a second look, since the drift that flag resisted is gone.
-- **Note 2026-11-27:** roadmap [95](#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots) (the world
-  melody) works its tune's notes out from the chord table (the notes the chords use most) and reads each bar against
-  its own measure's chord, so an editable table and chords of variable measure length, which Crawford expects, change
-  the tune without a rework. Whether the tune's length should follow a chord's is open there.
+**Closed 2026-12-02, not built (Crawford: "close all six").** The app is a music box, not a composition tool, so nothing in it lets a user edit chords, notes or time signatures ([the launch scope](../ideas/launch-scope.md)). Of what it took in, backlog [7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) stays open as the launch list's chords, without a tag filter; backlog [20](archive/backlog-archive.md#20-audio-user-authored-progressions-and-tags-editor-ui--maybe), [86](archive/backlog-archive.md#86-world-move-the-whole-world-to-a-measure) and [87](archive/backlog-archive.md#87-composition-loops-recordings-from-measure-to-measure-links-at-a-measure) closed with it, as did the editing half of [65](backlog.md#65-robot-a-melody-strip-under-the-accents-slider-and-later-editing-the-notes). Moved to [the archive](archive/roadmap-archive.md#90-the-score-editable-chords-a-clock-with-two-rulers-hand-edited-parts).
 
 ## 91. Control Layout: Tabs, Sub-tabs, Boxes and Rows for Fleet Params and the Probes
 
@@ -654,6 +619,12 @@ answers to its seven questions), planned ([plan](../tasks/WORLD_MELODY.md), 37 t
 draft, his decisions, the measurements, the leans and the later features are in
 [docs/ideas/world-melody.md](../ideas/world-melody.md).
 
+**Replaced 2026-12-02 (Crawford):** the world tune is to be removed. "we already have a melody and harmonies written per
+company. Let's just use that, no need for this other primary/secondray melody stuff." A company sings its lead's melody
+with harmonies by seat instead ([the launch scope](../ideas/launch-scope.md); [plan.md](plan.md) Stage 1). Features A
+and B stay on `main` until that build removes them. Feature C, built to its Gate B on `feature/world-melody-c`, is not
+merged and not continued; its chair rules are reused. This entry is archived when the removal ships.
+
 ### About
 
 Each world gets one two-bar tune from its coordinates, and its robots take turns singing it in place of their own
@@ -700,7 +671,7 @@ ten types restated (second); harmony parts (third).
   (Crawford's yes, 2026-11-27), and CLAUDE.md says so in that guardrail and on its MELODY_SYSTEM.md line (Task 37).
 - Chords of variable measure length are coming (Crawford, 2026-11-27): the tune is two bars for now, and whether its
   length follows a chord's is open, with roadmap
-  [90](#90-the-score-editable-chords-a-clock-with-two-rulers-hand-edited-parts).
-- Not yet placed in [plan.md](plan.md).
+  [90](#90-the-score-editable-chords-a-clock-with-two-rulers-hand-edited-parts) (closed 2026-12-02).
+- On [plan.md](plan.md) since 2026-12-02 as Stage 1: its removal.
 
 
