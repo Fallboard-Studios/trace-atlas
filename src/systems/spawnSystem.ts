@@ -30,6 +30,7 @@ import { entranceOf, forecast, openSong, runEnd } from '../engine/songForm';
 import type { LaidSection, SongState } from '../types/song';
 import { recordByField, robotSendLevels, type RobotSendField } from '../data/robotSends';
 import { getBand } from '../data/bands/loadingContext';
+import { founderBands } from '../data/bands/founder';
 import type { RobotAspects } from '../data/bands/dealAspects';
 import useLocaleStore from '../stores/localeStore';
 import { primeRobotLinks, primeRosterLinks } from './robotLfoLinks';
@@ -417,19 +418,23 @@ export interface RobotAudioBaseline {
  * for the LFO lane tally) — pure, no store read/write. A company member's baseline is not this but
  * its founder's (memberBaseline, generateRobotRosterBaseline). Only the real-noiseMap path is
  * replayed; spawnRobot's own no-noiseMap `alea(...)` fallback (used only when a locale/coordinates
- * don't exist yet) has nothing meaningful to diff against, so it's not mirrored here.
+ * don't exist yet) has nothing meaningful to diff against, so it's not mirrored here. A seeded company's founder
+ * (`founder`, founderIndices) draws its Melody fields under the founder band (docs/specs/COMPANY_MELODY.md §1.7), as
+ * spawnRobot's `founder` option does.
  */
 export function generateRobotAudioBaseline(
   noiseMap: NoiseFunction2D,
   spawnCount: number,
   priorBaselines: readonly RobotAudioBaseline[],
+  founder = false,
 ): RobotAudioBaseline {
   const name = generateRobotName(noiseMap, spawnCount);
   const sends = generateRobotSends(noiseMap, spawnCount);
 
   const audioAttributes = generateAudioAttributes(noiseMap, spawnCount);
   const octaveRange = audioAttributes.octaveRange ?? [2, 4] as [number, number];
-  const { rhythmicDensity, rhythmicMotifLength, noteVariance, pitchRepeat, journeyMaxIntensity } = deriveMelodyFields(noiseMap, spawnCount, currentMelodyBands(), audioAttributes.adsr.attack);
+  const melodyBands = founder ? founderBands(currentMelodyBands()) : currentMelodyBands();
+  const { rhythmicDensity, rhythmicMotifLength, noteVariance, pitchRepeat, journeyMaxIntensity } = deriveMelodyFields(noiseMap, spawnCount, melodyBands, audioAttributes.adsr.attack);
   const { dynamics, rests, accents } = derivePerformanceFields(noiseMap, spawnCount, currentPerformanceBands());
   const priorLaneCounts = tallyLanes(priorBaselines.flatMap((b) => Object.values(b.lfoLinks)));
   const lfoLinks = generateRobotLfoLinks(noiseMap, spawnCount, priorLaneCounts);
@@ -464,18 +469,33 @@ export function companyFounders(membership: readonly (readonly number[])[]): Map
 }
 
 /**
+ * The roster indices of the seeded companies' founders for a `count`-robot roster (docs/specs/COMPANY_MELODY.md §1.7;
+ * roadmap 99 plan, Architecture Decisions): each company's lowest index (B6). The one reading of "a founder" that spawn
+ * (spawnInitialRoster), the roster baseline and the deal (aspectDeal.ts) share, so they narrow a founder's Melody draw
+ * alike and an untouched world still diffs to no overrides. A hand-added robot is never in it.
+ */
+export function founderIndices(noiseMap: NoiseFunction2D, count: number): ReadonlySet<number> {
+  return new Set(generateCompanyMembership(noiseMap, count).map((members) => Math.min(...members)));
+}
+
+/**
  * Replays spawnInitialRoster's robots for a full `count`-robot roster in spawn order, purely from the noise map: an
- * original through generateRobotAudioBaseline, a company member (generateCompanyMembership) as its founder's baseline
- * with its own name and volume. Used by sessionDiff.ts to compute what a locale's whole roster would look like from the
- * seed alone, to diff a live roster against.
+ * original through generateRobotAudioBaseline (a seeded founder under the founder band), a company member
+ * (generateCompanyMembership) as its founder's baseline with its own name and volume. Used by sessionDiff.ts to compute
+ * what a locale's whole roster would look like from the seed alone, to diff a live roster against.
  */
 export function generateRobotRosterBaseline(noiseMap: NoiseFunction2D, count: number): RobotAudioBaseline[] {
   const membership = generateCompanyMembership(noiseMap, count);
   const founders = companyFounders(membership);
+  const founderSet = founderIndices(noiseMap, count);
   const baselines: RobotAudioBaseline[] = [];
   for (let i = 0; i < count; i++) {
     const founder = founders.get(i);
-    baselines.push(founder === undefined ? generateRobotAudioBaseline(noiseMap, i, baselines) : memberBaseline(noiseMap, i, baselines[founder]));
+    baselines.push(
+      founder === undefined
+        ? generateRobotAudioBaseline(noiseMap, i, baselines, founderSet.has(i))
+        : memberBaseline(noiseMap, i, baselines[founder]),
+    );
   }
   // spawnInitialCompanies' Journey write (docs/specs/MELODY_JOURNEY.md §1.9): every index of a seeded company, the
   // founder too, travels on its company's journey.
@@ -553,8 +573,14 @@ export function generateCompanyRosterBaseline(noiseMap: NoiseFunction2D, robotId
  *   the robot already in the store at that index. The member takes its voice, composition and
  *   performance settings, LFO links and five sends, and draws the rest as an original does at its
  *   own spawn count; it carries `lineage: { founderIndex }`. Absent, or with no robot there: an original.
+ * @param options.founder A seeded company's founder (founderIndices; docs/specs/COMPANY_MELODY.md §1.7): an original
+ *   that draws its Melody fields under the founder band, the alea fallback too. spawnInitialRoster sets it; a lone
+ *   spawn leaves it off, so a hand-added robot is never narrowed.
  */
-export function spawnRobot(localeId: string, options?: { docking?: DockingState; batteryLevel?: number; founderIndex?: number }): void {
+export function spawnRobot(
+  localeId: string,
+  options?: { docking?: DockingState; batteryLevel?: number; founderIndex?: number; founder?: boolean },
+): void {
   const docking = options?.docking ?? DockingState.Active;
   const batteryLevel = options?.batteryLevel ?? 100;
 
@@ -622,8 +648,9 @@ export function spawnRobot(localeId: string, options?: { docking?: DockingState;
 
     // The Melody fields from the loading context's bands (band-table T21) - one derivation shared with the baseline
     // and the deal pass (deriveMelodyFields, Task 27); the alea fallbacks map into the same bands. The density reads the
-    // attack just drawn (the attack rail, audibleDensityBand).
-    const melodyBands = currentMelodyBands();
+    // attack just drawn (the attack rail, audibleDensityBand). A seeded founder's bands are narrowed to the founder band
+    // first (docs/specs/COMPANY_MELODY.md §1.7), so the rail still wins (A18).
+    const melodyBands = options?.founder ? founderBands(currentMelodyBands()) : currentMelodyBands();
     if (noiseMap) {
       ({
         rhythmicDensity: spawnRhythmicDensity,
@@ -868,6 +895,8 @@ export function spawnInitialRoster(localeId: string, { bpm = START_DEFAULT_BPM }
   // The companies first (Company Families §1.11): each member spawns from its founder, which has the
   // lower index and so is already in the store. spawnInitialCompanies makes the same companies after.
   const founders = noiseMap ? companyFounders(generateCompanyMembership(noiseMap, MAX_ROBOTS)) : new Map<number, number>();
+  // Each company's founder draws under the founder band (docs/specs/COMPANY_MELODY.md §1.7); its members inherit it.
+  const founderSet = noiseMap ? founderIndices(noiseMap, MAX_ROBOTS) : new Set<number>();
 
   // A world starts on its opener (roadmap 97, spec §1.11), from the noise map at the tempo the caller hands in, the
   // world's key and the measure it was created at.
@@ -880,7 +909,12 @@ export function spawnInitialRoster(localeId: string, { bpm = START_DEFAULT_BPM }
   if (!start) return;
 
   for (let i = 0; i < MAX_ROBOTS; i++) {
-    spawnRobot(localeId, { docking: start.entries[i].docking, batteryLevel: start.entries[i].batteryLevel, founderIndex: founders.get(i) });
+    spawnRobot(localeId, {
+      docking: start.entries[i].docking,
+      batteryLevel: start.entries[i].batteryLevel,
+      founderIndex: founders.get(i),
+      founder: founderSet.has(i),
+    });
   }
 
   placeRosterAtStations(localeId, start);

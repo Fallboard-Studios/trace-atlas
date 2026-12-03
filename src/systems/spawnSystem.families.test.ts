@@ -11,8 +11,12 @@ import { SIM_SEED_COORDS, simNoiseMap } from './lifecycleSim';
 import { getBand } from '../data/bands/loadingContext';
 import { journeyAt, robotJourney } from '../engine/melodyJourney';
 import { calmLimit, developMelody, eventSixteenths } from '../engine/melodyDevelopment';
+import { founderBands } from '../data/bands/founder';
+import { audibleDensityBand, currentMelodyBands, deriveMelodyFields } from './robotFieldDerivation';
 import {
+  founderIndices,
   generateCompanyMembership,
+  generateRobotAudioBaseline,
   generateRobotRosterBaseline,
   spawnInitialCompanies,
   spawnInitialRoster,
@@ -261,9 +265,13 @@ describe('a seeded company is a family at spawn (Company Families Task 5)', () =
       }
     });
 
-    it('the share of robots that are not members and load above 0 is the band lit share, within five points', () => {
-      const originals = WORLDS.flatMap(({ robots }) => robots.filter((r) => !r.lineage));
-      const lit = originals.filter((r) => r.journeyMaxIntensity! > 0).length / originals.length;
+    // Roadmap 99 Task 2: founders are always lit now (the founder band), so the share is the freelancers'.
+    it('the share of freelancers that load above 0 is the band lit share, within five points', () => {
+      const freelancers = WORLDS.flatMap(({ robots, companies }) => {
+        const members = new Set(companies.flatMap((c) => c.robotIds));
+        return robots.filter((r) => !members.has(r.id));
+      });
+      const lit = freelancers.filter((r) => r.journeyMaxIntensity! > 0).length / freelancers.length;
       const band = getBand('robot.journeyMaxIntensity');
       expect(lit).toBeGreaterThanOrEqual(band.lit - 0.05);
       expect(lit).toBeLessThanOrEqual(band.lit + 0.05);
@@ -284,9 +292,11 @@ describe('a seeded company is a family at spawn (Company Families Task 5)', () =
           else home++;
         }
       }
-      // Precondition: the run holds companies that move and companies at home.
+      // Precondition: the run holds companies that move and companies at home. Since the founder band (roadmap 99 Task 2)
+      // no seeded company has a max intensity of 0, so a company stays home only when its journey never leaves position 0
+      // in the run: 2 over the grid (was over 10).
       expect(moved).toBeGreaterThan(50);
-      expect(home).toBeGreaterThan(10);
+      expect(home).toBeGreaterThanOrEqual(1);
     });
   });
 
@@ -305,5 +315,110 @@ describe('a seeded company is a family at spawn (Company Families Task 5)', () =
     expect(moved.companyId).toBe(companies[1].id);
     expect(moved.lineage).toEqual(member.lineage);
     expect(moved.melody).toBe(member.melody);
+  });
+});
+
+// Roadmap 99 Task 2 (docs/tasks/COMPANY_MELODY.md; spec §1.7): a seeded founder draws its Melody fields from the founder
+// band nested in the theme's, its members inherit them, a freelancer draws the theme's.
+describe('the founder band at spawn (roadmap 99 Task 2)', () => {
+  /** The five Melody fields a robot carries. */
+  const melodyOf = (r: Pick<Robot, 'rhythmicDensity' | 'rhythmicMotifLength' | 'noteVariance' | 'pitchRepeat' | 'journeyMaxIntensity'>) => ({
+    rhythmicDensity: r.rhythmicDensity,
+    rhythmicMotifLength: r.rhythmicMotifLength,
+    noteVariance: r.noteVariance,
+    pitchRepeat: r.pitchRepeat,
+    journeyMaxIntensity: r.journeyMaxIntensity,
+  });
+
+  const GRID = SIM_SEED_COORDS.map(({ x, y }) => {
+    const { robots } = spawnWorld(x, y);
+    const membership = generateCompanyMembership(simNoiseMap(x, y));
+    const founders = new Set(membership.map((members) => Math.min(...members)));
+    const members = new Set(membership.flat());
+    return { key: `${x}:${y}`, x, y, robots, membership, founders, members };
+  });
+  const FOUNDERS = GRID.flatMap(({ key, x, y, robots, founders }) => [...founders].map((i) => ({ key, x, y, i, robot: robots[i] })));
+  const FREELANCERS = GRID.flatMap(({ key, x, y, robots, members }) =>
+    robots.flatMap((robot, i) => (members.has(i) ? [] : [{ key, x, y, i, robot }])),
+  );
+
+  it('founderIndices is each seeded company\'s lowest index, and nothing else', () => {
+    for (const { key, x, y, membership, founders } of GRID) {
+      expect(founderIndices(simNoiseMap(x, y), 12), key).toEqual(founders);
+      expect(founderIndices(simNoiseMap(x, y), 12).size, key).toBe(membership.length);
+    }
+  });
+
+  it('every seeded founder draws its Melody fields under the founder band, at its own index', () => {
+    expect(FOUNDERS.length).toBeGreaterThan(200); // precondition: two or three companies a world
+    for (const { key, x, y, i, robot } of FOUNDERS) {
+      const expected = deriveMelodyFields(simNoiseMap(x, y), i, founderBands(currentMelodyBands()), robot.audioAttributes.adsr.attack);
+      expect(melodyOf(robot), `${key} robot ${i}`).toEqual(expected);
+    }
+  });
+
+  it('every founder and member is in the band: density at or over 40 or on the rail\'s cap, Note Variance off or at least 3, max intensity over 0', () => {
+    for (const { key, robots, members } of GRID) {
+      for (const i of members) {
+        const robot = robots[i];
+        const cap = audibleDensityBand(currentMelodyBands()['robot.rhythmicDensity'], robot.audioAttributes.adsr.attack, currentMelodyBands().bpm).max;
+        expect(robot.rhythmicDensity, `${key} robot ${i}`).toBeGreaterThanOrEqual(Math.round(Math.min(40, cap)));
+        if (robot.noteVariance!.active) expect(robot.noteVariance!.value, `${key} robot ${i}`).toBeGreaterThanOrEqual(3);
+        expect(robot.journeyMaxIntensity, `${key} robot ${i}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('every freelancer draws the theme\'s bands, unnarrowed: some sit under each floor over the grid', () => {
+    for (const { key, x, y, i, robot } of FREELANCERS) {
+      const expected = deriveMelodyFields(simNoiseMap(x, y), i, currentMelodyBands(), robot.audioAttributes.adsr.attack);
+      expect(melodyOf(robot), `${key} robot ${i}`).toEqual(expected);
+    }
+    expect(FREELANCERS.some(({ robot }) => robot.rhythmicDensity! < 40)).toBe(true);
+    expect(FREELANCERS.some(({ robot }) => robot.noteVariance!.active && robot.noteVariance!.value < 3)).toBe(true);
+    expect(FREELANCERS.some(({ robot }) => robot.journeyMaxIntensity === 0)).toBe(true);
+  });
+
+  it('the band moves only the three fields: Motif Length and Pitch Repeat are what the theme draws at the founder\'s index', () => {
+    for (const { key, x, y, i, robot } of FOUNDERS) {
+      const plain = deriveMelodyFields(simNoiseMap(x, y), i, currentMelodyBands(), robot.audioAttributes.adsr.attack);
+      expect(robot.rhythmicMotifLength, `${key} robot ${i}`).toEqual(plain.rhythmicMotifLength);
+      expect(robot.pitchRepeat, `${key} robot ${i}`).toBe(plain.pitchRepeat);
+    }
+  });
+
+  it('generateRobotRosterBaseline mirrors spawnInitialRoster: every robot\'s Melody fields equal its baseline\'s', () => {
+    for (const { key, x, y, robots } of GRID) {
+      const baselines = generateRobotRosterBaseline(simNoiseMap(x, y), robots.length);
+      robots.forEach((robot, i) => expect(melodyOf(robot), `${key} robot ${i}`).toEqual(melodyOf(baselines[i])));
+    }
+  });
+
+  it('a lone spawnRobot with no options is not narrowed; with founder: true it is', () => {
+    const { localeId } = spawnWorld(40, 0);
+    withEngineStubbed(() => {
+      spawnRobot(localeId);
+      spawnRobot(localeId, { founder: true });
+    });
+    const robots = useLocaleStore.getState().getLocaleById(localeId)!.robots;
+    const noiseMap = simNoiseMap(40, 0);
+    const [lone, founder] = [robots[12], robots[13]];
+    expect(melodyOf(lone)).toEqual(deriveMelodyFields(noiseMap, 12, currentMelodyBands(), lone.audioAttributes.adsr.attack));
+    expect(melodyOf(founder)).toEqual(deriveMelodyFields(noiseMap, 13, founderBands(currentMelodyBands()), founder.audioAttributes.adsr.attack));
+    expect(lone.lineage).toBeUndefined();
+    expect(founder.lineage).toBeUndefined();
+  });
+
+  it('generateRobotAudioBaseline narrows with its founder flag and not without it', () => {
+    const noiseMap = simNoiseMap(40, 0);
+    for (let i = 0; i < 12; i++) {
+      const plain = generateRobotAudioBaseline(noiseMap, i, []);
+      const founder = generateRobotAudioBaseline(noiseMap, i, [], true);
+      expect(melodyOf(plain), `index ${i}`).toEqual(deriveMelodyFields(noiseMap, i, currentMelodyBands(), plain.audioAttributes.adsr.attack));
+      expect(melodyOf(founder), `index ${i}`).toEqual(deriveMelodyFields(noiseMap, i, founderBands(currentMelodyBands()), founder.audioAttributes.adsr.attack));
+      const { rhythmicDensity: _a, noteVariance: _b, journeyMaxIntensity: _c, ...plainRest } = plain;
+      const { rhythmicDensity: _d, noteVariance: _e, journeyMaxIntensity: _f, ...founderRest } = founder;
+      expect(founderRest, `index ${i}: nothing else moves`).toEqual(plainRest);
+    }
   });
 });

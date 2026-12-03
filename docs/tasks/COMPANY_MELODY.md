@@ -223,7 +223,7 @@ ending with the session's attribution line.
 
   **Estimated scope:** S (one new module, two test files)
 
-- [ ] **Task 2: `spawnSystem.ts` — `founderIndices`; spawn and the roster baseline narrow a founder's Melody draw**
+- [x] **Task 2: `spawnSystem.ts` — `founderIndices`; spawn and the roster baseline narrow a founder's Melody draw**
 
   **Description:** `founderIndices(noiseMap, count)` beside `companyFounders`. `spawnRobot` gains a `founder?: boolean`
   option; its original branch draws its Melody fields from `founderBands(currentMelodyBands())` when set, in the noise
@@ -241,18 +241,25 @@ ending with the session's attribution line.
   baseline" case re-run); a lone `spawnRobot` with no options is not narrowed.
 
   **Acceptance criteria:**
-  - [ ] Every seeded founder and member is in the founder band or on the rail's cap; every freelancer draws the theme's.
-  - [ ] An untouched world still saves as `robotOverrides: {}` (`sessionDiff.test.ts`'s case passes).
-  - [ ] No dataId or offset moves: every field of every robot outside the three is as before (the `even*` files pass,
+  - [x] Every seeded founder and member is in the founder band or on the rail's cap; every freelancer draws the theme's.
+  - [x] An untouched world still saves as `robotOverrides: {}` (`sessionDiff.test.ts`'s case passes).
+  - [x] No dataId or offset moves: every field of every robot outside the three is as before (the `even*` files pass,
         their pinned rows re-pinned only where a founder's three moved).
-  - [ ] The lit-share case reads freelancers only and passes within its five points.
+  - [x] The lit-share case reads freelancers only and passes within its five points.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/spawnSystem.families.test.ts src/systems/spawnSystem.evenDraws.test.ts
+  - [x] `npx vitest run src/systems/spawnSystem.families.test.ts src/systems/spawnSystem.evenDraws.test.ts
         src/systems/spawnSystem.evenWorld.test.ts src/systems/spawnSystem.evenCopies.test.ts
         src/systems/spawnSystem.evenLinks.test.ts src/utils/sessionDiff.test.ts src/engine/melodyDevelopment.worlds.test.ts`
         passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npm run build:types`, `npm run lint` clean.
+
+  **As built:** no `even*` or `sessionDiff.test.ts` pin moved. Two pins in `spawnSystem.families.test.ts` moved: the
+  lit-share case reads freelancers only; the 100-measure run's precondition of over 10 companies at home became at least
+  1 (2 over the grid: no seeded company has a max intensity of 0 now). The full suite at this commit has one failure,
+  `spawnSystem.test.ts`'s "applyDealToBaselines: … nothing else moves": the deal still re-derives a dealt founder's Max
+  Intensity under the theme's band, so it moves outside the four fields the case strips. That is Task 3's gap, and the
+  case is Task 3's RED. The alea fallback narrows too, but no test reaches it: with no locale the store drops the robot.
 
   **Dependencies:** Task 1.
 
