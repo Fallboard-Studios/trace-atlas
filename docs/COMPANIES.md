@@ -40,9 +40,9 @@ Freelance robot is always an original: the 30 % roll that once let any robot cop
   `lfoLinks` and the five sends (`reverbSend`, `delaySend`, `gritSend`, `shimmerSend`, `doubleSend`), so a section
   sits in one space.
 - **A member keeps its own** id, name, identity colour, gem, `compositionSeed`, master volume (drawn as an original's,
-  over the inherited register), pan (Auto at centre, as every robot starts) and battery size. Its own composition seed
-  gives it its own notes. It does not keep its own coming and going: since roadmap 94 a company comes and goes as one
-  (see "A company comes and goes as one", below).
+  over the inherited register) and pan (Auto at centre, as every robot starts). Its own composition seed gives it its
+  own notes. It does not keep its own coming and going: the song form casts a company whole (see "What a company is to
+  the song", below).
 - **The rhythm follows from the settings.** A rhythm belongs to the world and the rhythm shape, the onsets that a
   robot's Density and Motif Length make of a measure ([MELODY_SYSTEM.md](MELODY_SYSTEM.md), "The rhythm stream"), so
   a member, whose density and motif are its founder's, plays the founder's onsets and note lengths exactly; with the
@@ -192,31 +192,37 @@ dimmed while Max Intensity is 0. Their handlers, `onJourneyMaxIntensityChange` a
 
 Broadcast-not-link applies as everywhere else.
 
-## A company comes and goes as one (roadmap 94)
+## What a company is to the song (roadmap 97)
 
-A company is a **group** for the robot lifecycle ([ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md#the-plan-roadmap-94),
-[spec](specs/COMPANIES_TOGETHER_ON_JOURNEY_TURNS.md)); a freelancer is a group of one. Any company counts, a seeded one
-or one made by hand.
+Who is out is the song form's ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-cast), [spec](specs/SONG_FORM.md) §1.7). A
+section's cast is one of four groups, `chorus`, `verse`, `bridge` and `elsewhere`, and a company is how those groups
+are made: `castGroups(roster, songIndex)` lists the companies in roster order (by each one's first robot), turns the
+list one place a song, and hands out the groups by place. Any company counts, a seeded one or one made by hand; the
+cast reads company membership only (`id` and `companyId`), never Mute, Solo or a setting.
 
-- **A world starts by groups.** A company starts out whole or home whole (`generateRosterStart`).
-- **Its moves are planned on its company's journey's turns**, whatever each member's Journey setting says (Journey
-  decides what a member plays, nothing else): when its first member comes out, every member's exit turn is drawn; when
-  its last member is home, every member's entrance. Most exits are **group exits**, every member on one turn, the
-  likelier the bigger the move that ends there and always after a drop; the rest drift, the members leaving on
-  successive turns. Most entrances are together; the rest are staggered 2 bars apart, narrower for a company of five
-  or more so its last member is out before its mates can be home again. The odds are
-  [ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md#the-plan-roadmap-94)'s.
-- **It ends together.** Its members are recalled on one measure, the lead before the exit turn, swim home and wait at
-  their ports, still playing, so their fades end on one bar line.
-- **Its pace** is set by its founder's battery size (the member earliest in the roster) and scaled by the tempo.
-- **The last group out stays whole.** A company due to leave with no robot outside it out stays, every member, until
-  someone else comes out. A company that holds every robot has nobody outside it, so its members come and go one by
-  one and the last `Active` robot stays (Crawford, 2026-11-21).
-- **A member moved in or out** takes its new group's moves: a robot moved into a company that is out, while it is
-  home, waits and comes out at the company's next entrance.
-- **Nothing is added to `Company` or the snapshot**: the plan lives on each robot (`entersAtMeasure`,
-  `exitsAtMeasure`, `shiftBpm`, and `entersAim` / `exitsAim` after a tempo change), live lifecycle state, never saved
-  or linked. No control and no readout belong to it.
+- **With three companies**, the first in the song's order plays the chorus, the second the verse, the third the
+  bridge, and the freelancers the intro. **With four or more** the fourth joins the freelancers, a fifth the verse
+  and a sixth the bridge. **With two**, the first the chorus and the other the verse, the freelancers the bridge and
+  the intro. **With one**, the company plays the chorus and the freelancers share the rest. A company that holds every
+  robot is cast as if there were none: every third robot. The full table is
+  [SONG_SYSTEM.md](SONG_SYSTEM.md#the-cast)'s.
+- **Each company takes the chorus in its turn** (Crawford, 2026-12-02: "turn it"), so no two songs in a row have the
+  same company on it. Which company starts is not a rule.
+- **A company comes out and goes home whole.** A section casts whole groups, so its members land `Active` on one bar
+  line, are recalled on one measure (the lead before the last bar of their run), swim home and wait at their ports,
+  still playing, and their fades end on one bar line, as the next group lands.
+- **A company cast by two sections in a row stays out:** the verse company plays through the verse outro, the chorus
+  company through the chorus outro or the outro. The small sections and the outro borrow their neighbour's players.
+- **A company edit** (making or deleting a company, or moving a robot between companies) changes nothing in the
+  section playing: a moved robot stays where it is, out or home. The next section is cast from the companies as they
+  then stand. An edit in a section's last 24 seconds is put right on the bar line: a robot already recalled that the
+  new cast wants docks and comes straight back out, and one left out is recalled.
+- **Nothing is added to `Company` or the snapshot**: each robot's two moves (`entersAtMeasure`, `exitsAtMeasure`) are
+  written again from the form every measure, and the song lives on the locale (`Locale.song`), live lifecycle state,
+  never saved or linked. No control and no readout belong to it.
+
+From roadmap 94 to 97 a company came and went on its own journey's turns, by a plan drawn ahead
+([spec](specs/COMPANIES_TOGETHER_ON_JOURNEY_TURNS.md)); the song form replaced the plan.
 
 ## Company Membership
 

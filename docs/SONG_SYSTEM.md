@@ -253,8 +253,9 @@ exit, 100 on the entrance. The docking machine itself, its transitions, the tick
 
 **"At the next section."** For the chords this is exact. For the cast it is exact unless a company changes in a
 section's last 24 seconds: then the bar line reads the companies fresh, and the machine puts it right with what it
-already has. A robot sent home that the new cast wants turns back; one left out that it does not want is recalled and
-plays its way home. A big tempo jump upward late in a section can recall a robot with less than its trip left; it
+already has. A robot already recalled that the new cast wants lands `Docked` on its hold and comes straight back out
+(a turn-back, if it is not yet in its station); one left `Active` that the cast does not want is recalled on that
+tick and plays its way home. A big tempo jump upward late in a section can recall a robot with less than its trip left; it
 plays until it is in its station.
 
 | The user | The section playing | The next section |

@@ -24,7 +24,7 @@ import {
 |---|---|
 | `BEATS_PER_MEASURE` | `4` (4/4 time) |
 
-Measures count **music and the fleet's lifecycle** (battery, docking, the harmony palette, the melody journey) — never a day. The in-world day is wall-clock: a fixed `DAY_DURATION_MS` (6 real minutes, `src/constants/time.ts`) from each locale's own `dayStartTimestamp`, read through `computeLocaleHour`. Tempo cannot shorten or stretch it, and nothing here derives an hour.
+Measures count **music, the song form and the fleet's lifecycle** (battery, docking, the song and its chords, the melody journey) — never a day. The in-world day is wall-clock: a fixed `DAY_DURATION_MS` (6 real minutes, `src/constants/time.ts`) from each locale's own `dayStartTimestamp`, read through `computeLocaleHour`. Tempo cannot shorten or stretch it, and nothing here derives an hour.
 
 ## The music position
 
@@ -108,4 +108,4 @@ Day/night is **not** derived from the beat clock: the lighting helpers take the 
 ## Integration Notes
 
 - **GSAP:** trigger timelines from a scheduled beat-clock callback (discrete events), or drive an existing timeline's `timeScale(currentBPM / baseBPM)` for tempo-synced continuous loops. Never the reverse (GSAP calling into audio).
-- **AudioEngine's own playback tick** (the melody tick, `'16n'` from `0`, in `startMelodyPlayback`) is internal to `AudioEngine.ts`, not part of this module. It registers on the transport directly, reads `positionAt(time)` and hands the position to `processMelodyStep` — see [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#playback-loop) for how the step reads `stepRegistry` and `paletteForMeasure` each tick.
+- **AudioEngine's own playback tick** (the melody tick, `'16n'` from `0`, in `startMelodyPlayback`) is internal to `AudioEngine.ts`, not part of this module. It registers on the transport directly, reads `positionAt(time)` and hands the position to `processMelodyStep` — see [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#playback-loop) for how the step reads each robot's entries (`entriesForStep`) and the section's chord (`chordRowAt`, [SONG_SYSTEM.md](SONG_SYSTEM.md#the-chord)) each tick.

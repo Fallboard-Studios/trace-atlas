@@ -163,7 +163,7 @@ A world change while paused — a save pick or an editor commit on the off scree
 
 ### Playback loop
 
-The melody tick (`startMelodyPlayback`, private to `AudioEngine.ts`) is a `16n` repeat on the transport from `0`. Each firing reads `positionAt(time)` for its own time, updates the panners once, and calls `AudioEngine.processMelodyStep(at, time)`: each registered robot's events on `at.step` from its melody for `at.measure` (`entriesOnStep`: the home melody's entries by step, or its journey's developed ones, kept per position; the Note Resolution Pipeline), the palette `paletteForMeasure(at.measure)` ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)), and `at.sixteenth` as the roll position for velocity and Humanize (the Note Resolution Pipeline, below). `processMelodyStep` is "resolve, then schedule each": `stepNotes(at, time)` turns the step into its notes as `NoteParams` (pitch, articulated length and release, accent, the start at `time + MIN_LEAD` plus Humanize, the roll position), and each goes to `AudioEngine.scheduleNote`. While the note cloud asks for early notes, the firing then announces a later step (Note events, below). A firing with no position (no transport) does nothing. Step 1 is the measure's first sixteenth, so the chord changes on the bar with the step that starts it; a lost or late firing cannot shift the steps after it, because nothing counts firings.
+The melody tick (`startMelodyPlayback`, private to `AudioEngine.ts`) is a `16n` repeat on the transport from `0`. Each firing reads `positionAt(time)` for its own time, updates the panners once, and calls `AudioEngine.processMelodyStep(at, time)`: each registered robot's events on `at.step` from its melody for `at.measure` (`entriesOnStep`: the home melody's entries by step, or its journey's developed ones, kept per position; the Note Resolution Pipeline), the chord of the section `at.measure` falls in, `chordRow(chordRowAt(song, at.measure, env))` ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md), [SONG_SYSTEM.md](SONG_SYSTEM.md#the-chord)), and `at.sixteenth` as the roll position for velocity and Humanize (the Note Resolution Pipeline, below). `processMelodyStep` is "resolve, then schedule each": `stepNotes(at, time)` turns the step into its notes as `NoteParams` (pitch, articulated length and release, accent, the start at `time + MIN_LEAD` plus Humanize, the roll position), and each goes to `AudioEngine.scheduleNote`. While the note cloud asks for early notes, the firing then announces a later step (Note events, below). A firing with no position (no transport) does nothing. Step 1 is the measure's first sixteenth, so the chord changes on the bar with the step that starts it; a lost or late firing cannot shift the steps after it, because nothing counts firings.
 
 **For complete BeatClock implementation details, see [BEAT_CLOCK.md](BEAT_CLOCK.md).**
 
@@ -239,15 +239,15 @@ Every value a **fresh** world or robot may seed is drawn into a band from one ta
 
 ## Harmony System
 
-The Harmony System provides dynamic 8-note palettes that cycle sequentially through a fixed 12-entry set as the transport's measure count advances — each entry holds for `MEASURES_PER_PALETTE_ENTRY` (2) measures before advancing to the next, wrapping back to the first once it reaches the end. This allows robot melodies to adapt without regenerating the melody events themselves.
+The Harmony System is a fixed 12-row chord table of 8-note rows (`harmonySystem.ts`, read by row with `chordRow`). Which row a measure plays is the song form's (roadmap 97): the section the measure falls in names a progression of rows, every section starts on its progression's first chord, and a chord lasts the section's hold of 1, 2 or 4 bars, set by the tempo on the section's first bar. This allows robot melodies to adapt without regenerating the melody events themselves.
 
 **Key concepts:**
-- Robots store note **indices (0-7)**, not pitch strings
-- The palette is `paletteForMeasure(measure)`, a pure function of the measure the note sounds in (read from the note's own callback time), so it changes on the bar and nothing can leave it out of step
-- Melody events remain immutable; only the palette changes
-- There is no harmony repeat and no harmony state: nothing to schedule, stop or reset
+- Robots store note **indices (0-7)**, not pitch strings; a progression stores rows of the table, never a letter
+- The chord is `chordRow(chordRowAt(song, measure, env))`, a pure function of the locale's song and the measure the note sounds in (read from the note's own callback time), so it changes on the bar and nothing can leave it out of step. A measure past the section playing is read from the forecast, so the engine and the lifecycle's tick agree whichever runs first
+- Melody events remain immutable; only the chord changes
+- There is no harmony repeat and no harmony state in the engine: nothing to schedule, stop or reset. The song is the locale's (`Locale.song`), stepped by the lifecycle's measure tick
 
-**For complete Harmony System implementation details, see [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md).**
+**For complete Harmony System implementation details, see [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md); for the song form, [SONG_SYSTEM.md](SONG_SYSTEM.md).**
 
 ## Melody Generation
 
@@ -658,7 +658,7 @@ alike, so both read the same measure's melody by construction.
 - **The motif accent** (step 2, below) stays on the home event that had it, by id: a note a change adds is never
   accented, and an accented note tied away takes its accent with it. A home note keeps its `rest` and `mark`; an added
   one has neither.
-- **`pitchStep`.** After `paletteForMeasure(at.measure)` gives the eight names, an event with a `pitchStep` plays
+- **`pitchStep`.** After `chordRow(chordRowAt(song, at.measure, env))` gives the eight names, an event with a `pitchStep` plays
   `stepInPalette(palette, noteIndex, octave, pitchStep, octaveRange)` (`harmonySystem.ts`): that many places through the
   palette's distinct pitch classes in rising order from the event's own note, the octave carried across B to C. A
   neighbour outside the stored robot's `octaveRange` takes the opposite step, and if that leaves too, the event's own
