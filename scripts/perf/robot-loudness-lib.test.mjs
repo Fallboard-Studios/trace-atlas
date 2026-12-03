@@ -26,7 +26,7 @@ function gainAt(filter, hz) {
   return reader.rmsDb(filter(tone), FS) - reader.rmsDb(tone, FS);
 }
 
-/** One probe row: a robot's settings and its three readings, every field the summary reads. */
+/** One probe row: a robot's settings and its two readings, every field the summary reads. */
 function row(world, index, own, over = {}) {
   return {
     world,
@@ -41,10 +41,8 @@ function row(world, index, own, over = {}) {
     ownNotesPerBar: 8,
     ownMeanSeconds: 0.2,
     ownReach: 1,
-    tuneReach: 1,
     held: { lk: own, la: own, lk200: own, lk400: own },
     own: { lk: own, la: own - 2, lk200: own, lk400: own },
-    tune: { lk: own, la: own, lk200: own, lk400: own },
     ...over,
   };
 }
@@ -184,12 +182,12 @@ describe('summarizeLoudness', () => {
     const summary = summarizeLoudness([
       row('0:0', 0, -30),
       row('0:0', 1, -30, { held: { lk: null } }),
-      row('40:0', 0, -30, { own: { lk: null }, tune: { lk: null } }),
+      row('40:0', 0, -30, { own: { lk: null } }),
     ]);
     expect(summary.robots).toBe(3);
     expect(summary.worlds).toBe(2);
     expect(summary.read).toBe(1);
-    expect(summary.unread).toEqual({ held: 1, own: 1, tune: 1 });
+    expect(summary.unread).toEqual({ held: 1, own: 1 });
   });
 
   it('gives each programme its spread from p10 to p90', () => {
@@ -201,7 +199,6 @@ describe('summarizeLoudness', () => {
     expect(levels.own.max).toBe(-20);
     expect(levels.own.spread).toBeCloseTo(16, 6);
     expect(levels.ownA.median).toBe(-32);
-    expect(levels.tune.min).toBe(-40);
   });
 
   it('sets each robot against its own world, not the fleet', () => {
@@ -237,7 +234,6 @@ describe('summarizeLoudness', () => {
         middle: 2,
         layers,
         own: { lk: own, la: own - 9, lk200, lk400 },
-        tune: { lk: own, la: own, lk200: own - 3, lk400: own - 6 },
       });
     const { registers, lowRegisters } = summarizeLoudness([
       bass(0, -30, -38, -54, [{ type: 'sine', gain: 0.5 }, { type: 'triangle', gain: 0.5 }]),
@@ -250,7 +246,6 @@ describe('summarizeLoudness', () => {
     expect(registers[0].lost200).toMatchObject({ median: 5, over6: 1 / 3, over12: 0 });
     expect(registers[0].lost400).toMatchObject({ median: 10, over6: 1, over12: 1 / 3 });
     expect(registers[0].lost400.p90).toBeCloseTo(21.2, 6);
-    expect(registers[0]).toMatchObject({ tuneLost200: 3, tuneLost400: 6 });
     expect(registers[1].lost400.median).toBe(0);
     expect(lowRegisters.map((g) => [g.group, g.n, g.lost400.median])).toEqual([
       ['bass, pure', 1, 24],
@@ -344,20 +339,19 @@ describe('summarizeLoudness', () => {
 // THE LOUDNESS FLOOR'S TABLES (roadmap: docs/tasks/ROBOT_LOUDNESS_FLOOR.md Task 5)
 // ========================================
 
-/** The probe's constants as the summary takes them: the lift's cap, the tune's dip, the bus trim (Volume at 100 %). */
-const FLOOR_OPTIONS = { capDb: 12, dipDb: -4, trimDb: -12 };
+/** The probe's constants as the summary takes them: the lift's cap and the bus trim (Volume at 100 %). */
+const FLOOR_OPTIONS = { capDb: 12, trimDb: -12 };
 
 /**
- * A row carrying the floor's four fields. Its bus gain is -20 dB, so its Volume taper is -8 (-20 less the -12 trim),
- * and its levels are its readings less that taper unless `over` says otherwise.
+ * A row carrying the floor's two fields. Its bus gain is -20 dB, so its Volume taper is -8 (-20 less the -12 trim),
+ * and its level is its own reading less that taper unless `over` says otherwise.
  */
 function leveled(world, index, own, over = {}) {
   const base = row(world, index, own, { busGainDb: -20 });
   return {
     ...base,
-    level: { own: own + 8, sung: own + 8 },
+    level: { own: own + 8 },
     floorLiftDb: 0,
-    singerLiftDb: 0,
     ...over,
   };
 }
@@ -366,34 +360,22 @@ describe('summarizeLoudness: the estimate against the readings', () => {
   it('reads an offset and an error of 0 for levels that are the readings less the Volume taper', () => {
     const rows = [-40, -35, -30, -25].map((own, i) => leveled('0:0', i, own));
     const { estimate } = summarizeLoudness(rows, FLOOR_OPTIONS);
-    for (const programme of ['held', 'own', 'tune']) {
-      expect(estimate[programme].offset).toBeCloseTo(0, 9);
-      expect(estimate[programme].sd).toBeCloseTo(0, 9);
-      expect(estimate[programme].p05).toBeCloseTo(0, 9);
-      expect(estimate[programme].p95).toBeCloseTo(0, 9);
-    }
+    expect(Object.keys(estimate)).toEqual(['own']);
+    expect(estimate.own.offset).toBeCloseTo(0, 9);
+    expect(estimate.own.sd).toBeCloseTo(0, 9);
+    expect(estimate.own.p05).toBeCloseTo(0, 9);
+    expect(estimate.own.p95).toBeCloseTo(0, 9);
   });
 
   it('reads the offset as the mean error, and the sd and percentiles of the error about it', () => {
     // Own levels 2 dB under their readings, give or take 3 and 1: errors 5, 3, 1, -1, so a mean of 2.
     const misses = [3, 1, -1, -3];
-    const rows = [-40, -35, -30, -25].map((own, i) => leveled('0:0', i, own, { level: { own: own + 8 - 2 - misses[i], sung: own + 8 } }));
+    const rows = [-40, -35, -30, -25].map((own, i) => leveled('0:0', i, own, { level: { own: own + 8 - 2 - misses[i] } }));
     const { estimate } = summarizeLoudness(rows, FLOOR_OPTIONS);
     expect(estimate.own.offset).toBeCloseTo(2, 9);
     expect(estimate.own.sd).toBeCloseTo(Math.sqrt(5), 9);
     expect(estimate.own.p05).toBeCloseTo(-2.7, 9);
     expect(estimate.own.p95).toBeCloseTo(2.7, 9);
-    expect(estimate.tune.offset).toBeCloseTo(0, 9);
-  });
-
-  it('reads the held note and the tune against the sung level, the own melody against the own level', () => {
-    const rows = [-40, -30].map((own, i) =>
-      leveled('0:0', i, own, { level: { own: own + 8 + 1, sung: own + 8 - 4 }, held: { lk: own - 1 } }),
-    );
-    const { estimate } = summarizeLoudness(rows, FLOOR_OPTIONS);
-    expect(estimate.own.offset).toBeCloseTo(-1, 9);
-    expect(estimate.tune.offset).toBeCloseTo(4, 9);
-    expect(estimate.held.offset).toBeCloseTo(3, 9);
   });
 
   it('takes the taper from the trim it is given', () => {
@@ -470,64 +452,13 @@ describe("summarizeLoudness: the floor's table", () => {
   });
 });
 
-describe("summarizeLoudness: the singer's table", () => {
-  /**
-   * One world of four. As the rest, each sits at its own melody plus its floor lift plus the dip (-4): A -24, B -28,
-   * C -32, D -32 (its floor lift of 2 counted). As the singer, each sings its tune reading plus a lift, undipped.
-   */
-  function world(singerLifts = [0, 0, 0, 0]) {
-    const owns = [-20, -24, -28, -30];
-    const floors = [0, 0, 0, 2];
-    const tunes = [-30, -26, -25, -40];
-    return owns.map((own, i) => leveled('0:0', i, own, { floorLiftDb: floors[i], tune: { lk: tunes[i] }, singerLiftDb: singerLifts[i] }));
-  }
-
-  it('reads with no lift how often the singer is as loud as every other, three in four of them, and their median', () => {
-    // A -30 against -28 -32 -32; B -26 against -24 -32 -32; C -25 against -24 -28 -32; D -40 against -24 -28 -32.
-    const { singer } = summarizeLoudness(world(), FLOOR_OPTIONS);
-    expect(singer.none).toMatchObject({ every: 0, threeInFour: 3 / 4, median: 3 / 4 });
-  });
-
-  it("reads the same with each robot's singerLift added", () => {
-    const { singer } = summarizeLoudness(world([5, 3, 2, 12]), FLOOR_OPTIONS);
-    expect(singer.singerLift).toMatchObject({ every: 3 / 4, threeInFour: 3 / 4, median: 1 });
-  });
-
-  it('reads the median lift and the share at the cap for each column', () => {
-    const { singer } = summarizeLoudness(world([5, 3, 2, 12]), FLOOR_OPTIONS);
-    expect(singer.singerLift).toMatchObject({ medianLift: 4, capped: 1 / 4 });
-    expect(singer.none).toMatchObject({ medianLift: 0, capped: 0 });
-  });
-
-  it('dips the rest by the dip it is given, and never the singer', () => {
-    // With no dip the rest sit 4 dB higher (A -20, B -24, C -28, D -28): only B's -26 reaches its rest's median, -28.
-    const { singer } = summarizeLoudness(world(), { ...FLOOR_OPTIONS, dipDb: 0 });
-    expect(singer.none).toMatchObject({ every: 0, threeInFour: 0, median: 1 / 4 });
-  });
-
-  it("counts the rest's floor lifts", () => {
-    // D's floor lift of 8 puts it at -26 as the rest: A (-30) now reaches neither mark, B (-26) only the median.
-    const rows = world().map((r, i) => (i === 3 ? { ...r, floorLiftDb: 8 } : r));
-    const { singer } = summarizeLoudness(rows, FLOOR_OPTIONS);
-    expect(singer.none).toMatchObject({ every: 0, threeInFour: 1 / 4, median: 2 / 4 });
-  });
-
-  it('sets each singer against its own world only, and leaves out a singer with nobody else read', () => {
-    const rows = [...world(), leveled('40:0', 0, -10, { tune: { lk: -90 } })];
-    const { singer } = summarizeLoudness(rows, FLOOR_OPTIONS);
-    expect(singer.n).toBe(4);
-    expect(singer.none).toMatchObject({ every: 0, threeInFour: 3 / 4, median: 3 / 4 });
-  });
-});
-
 describe("summarizeLoudness: a run from before the floor's fields", () => {
-  it('summarises as before, with the three new tables null', () => {
+  it('summarises as before, with the two new tables null', () => {
     const rows = [-40, -35, -30, -25, -20].map((own, i) => row('0:0', i, own));
     const summary = summarizeLoudness(rows, FLOOR_OPTIONS);
     expect(summary.levels.own.median).toBe(-30);
     expect(summary.estimate).toBeNull();
     expect(summary.floor).toBeNull();
-    expect(summary.singer).toBeNull();
     expect(summarizeLoudness(rows).estimate).toBeNull();
   });
 
@@ -536,19 +467,17 @@ describe("summarizeLoudness: a run from before the floor's fields", () => {
     const summary = summarizeLoudness(rows, FLOOR_OPTIONS);
     expect(summary.estimate).toBeNull();
     expect(summary.floor).toBeNull();
-    expect(summary.singer).toBeNull();
   });
 
   it('gives the new tables null for no robots at all', () => {
     const none = summarizeLoudness([], FLOOR_OPTIONS);
     expect(none.estimate).toBeNull();
     expect(none.floor).toBeNull();
-    expect(none.singer).toBeNull();
   });
 
-  it('refuses rows that carry the fields when the cap, the dip or the trim is missing', () => {
+  it('refuses rows that carry the fields when the cap or the trim is missing', () => {
     const rows = [leveled('0:0', 0, -30), leveled('0:0', 1, -32)];
     expect(() => summarizeLoudness(rows)).toThrow(/capDb/);
-    expect(() => summarizeLoudness(rows, { ...FLOOR_OPTIONS, dipDb: undefined })).toThrow(/dipDb/);
+    expect(() => summarizeLoudness(rows, { ...FLOOR_OPTIONS, trimDb: undefined })).toThrow(/trimDb/);
   });
 });
