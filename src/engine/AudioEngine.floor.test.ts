@@ -372,46 +372,6 @@ describe('the loudness floor with the dips and the station fade (backlog 96 Task
     expect(builtAt('q')).toBeCloseTo(robotBusGain(VOLUME) * liftOf(quiet), 12);
   });
 
-  it('sits a lifted robot with no part in the cast at its Volume times the tune level times its lift, by one ramp, the dip one, on the measure first step', async () => {
-    const quiet = ['q1', 'q2', 'q3'].map((id) => robot(id, QUIET));
-    const loud = ['l1', 'l2'].map((id) => robot(id, LOUD));
-    const { AudioEngine, tuneCastAt, tuneDipOf, buses, step, builtAt } = await setUp([...quiet, ...loud]);
-    AudioEngine.setTuneAmount(100);
-    const dip = tuneDipOf(tuneCastAt(0));
-    // Preconditions: a cast, and a quiet and a loud robot outside it.
-    expect(dip.exempt.size).toBeGreaterThan(0);
-    const dippedQuiet = quiet.find((r) => !dip.exempt.has(r.id))!;
-    const dippedLoud = loud.find((r) => !dip.exempt.has(r.id))!;
-    step(1);
-    const bus = buses.get(dippedQuiet.id)!;
-    const want = robotBusGain(VOLUME) * dip.gain * liftOf(dippedQuiet);
-    expect(bus.setValueAtTime).not.toHaveBeenCalled();
-    expect(bus.rampTo).toHaveBeenCalledTimes(1);
-    const [target, seconds, from] = bus.rampTo.mock.calls[0];
-    expect(target).toBeCloseTo(want, 12);
-    expect(from).toBe(TIME);
-    // The dip's own ramp: the length the unlifted robot under the same dip is ramped over.
-    expect(seconds).toBe(buses.get(dippedLoud.id)!.rampTo.mock.calls[0][1]);
-    expect(builtAt(dippedQuiet.id)).toBeCloseTo(want, 12);
-  });
-
-  it('lifts a quiet robot in the cast by its point alone, the dip leaving its target where it was', async () => {
-    // Loud layers through a band-pass that puts the voice under the floor. The three alike, so the rest, at the clear
-    // level on the span's first bar, sit far under the singer and its singer lift is its floor lift.
-    const LOUD_LAYERS_BANDED = { layers: [sine(2)], filterType: 'bandpass', filterFreq: 2500, filterQ: 8 };
-    const quiet = ['q1', 'q2', 'q3'].map((id) => robot(id, LOUD_LAYERS_BANDED));
-    expect(liftOf(quiet[0])).toBeGreaterThan(1.05);
-    const { AudioEngine, tuneCastAt, tuneDipOf, buses, step } = await setUp(quiet);
-    AudioEngine.setTuneAmount(100);
-    const dip = tuneDipOf(tuneCastAt(0));
-    const singer = quiet.find((r) => dip.exempt.has(r.id))!;
-    step(1);
-    const bus = buses.get(singer.id)!;
-    expect(bus.rampTo).not.toHaveBeenCalled();
-    expect(bus.setValueAtTime).toHaveBeenCalledTimes(1);
-    expect(bus.setValueAtTime.mock.calls[0][0]).toBeCloseTo(robotBusGain(VOLUME) * liftOf(singer), 12);
-  });
-
   it('writes nothing to a lifted robot under a station fade, and a cancelled fade ramps it to its Volume times its lift', async () => {
     const quiet = robot('q', QUIET);
     const { AudioEngine, buses, step, put, writes } = await setUp([quiet]);
@@ -443,54 +403,12 @@ describe('the loudness floor with the dips and the station fade (backlog 96 Task
 // ========================================
 // TASK 17: ?floor=off, THE WORLD AS IT WAS BEFORE TASK 9
 // ========================================
-describe('?floor=off: no floor lift and no singer lift, the dips kept (backlog 96 Task 17, spec Q5)', () => {
+describe('?floor=off: no floor lift, the Highlight dip kept (backlog 96 Task 17, spec Q5)', () => {
   /** Turns the switch the engine reads, on the fresh debugParams the engine is about to import. */
   async function floorOff(off: boolean) {
     const debug = await import('../utils/debugParams');
     vi.spyOn(debug, 'isFloorOff').mockReturnValue(off);
   }
-
-  /** Five quiet robots, the dial at 100, and the first step of measure 0: its cast, the singer and a dipped robot. */
-  async function quietFleetWithTune() {
-    const quiet = ['q1', 'q2', 'q3', 'q4', 'q5'].map((id) => robot(id, QUIET));
-    const set = await setUp(quiet);
-    set.AudioEngine.setTuneAmount(100);
-    const cast = set.tuneCastAt(0);
-    const dip = set.tuneDipOf(cast);
-    const singing = set.singingIdsOf(cast);
-    // Preconditions: a cast with a robot singing, and a robot outside it.
-    expect(singing.size).toBeGreaterThan(0);
-    const singerId = [...singing][0];
-    const dipped = quiet.find((r) => !dip.exempt.has(r.id))!;
-    expect(dipped).toBeDefined();
-    return { ...set, quiet, dip, singerId, dippedId: dipped.id };
-  }
-
-  it('keeps a quiet robot and a quiet singer at their Volume times the measure dip, and calls no estimate', async () => {
-    await floorOff(true);
-    const { buses, step, builtAt, dip, singerId, dippedId, quiet } = await quietFleetWithTune();
-    // Precondition: with the floor on, both would be lifted.
-    expect(liftOf(quiet[0])).toBeGreaterThan(1.05);
-    const voiceLevel = await import('./voiceLevel');
-    const own = vi.spyOn(voiceLevel, 'ownVoiceLevel');
-    const sung = vi.spyOn(voiceLevel, 'sungVoiceLevel');
-    step(1);
-    expect(own).not.toHaveBeenCalled();
-    expect(sung).not.toHaveBeenCalled();
-    expect(buses.get(singerId)!.setValueAtTime).not.toHaveBeenCalled();
-    expect(buses.get(singerId)!.rampTo).not.toHaveBeenCalled();
-    expect(builtAt(singerId)).toBe(robotBusGain(VOLUME));
-    expect(buses.get(dippedId)!.rampTo.mock.calls[0][0]).toBe(robotBusGain(VOLUME) * dip.gain);
-    expect(builtAt(dippedId)).toBe(robotBusGain(VOLUME) * dip.gain);
-  });
-
-  it('lifts the same fleet with the switch on: the singer over its Volume, the dipped robot by its floor lift', async () => {
-    await floorOff(false);
-    const { step, builtAt, dip, singerId, dippedId, quiet } = await quietFleetWithTune();
-    step(1);
-    expect(builtAt(singerId)).toBeGreaterThan(robotBusGain(VOLUME) * 1.05);
-    expect(builtAt(dippedId)).toBeCloseTo(robotBusGain(VOLUME) * dip.gain * liftOf(quiet[0]), 12);
-  });
 
   it('keeps a buried robot at its Volume through an edit, and one under a Highlight of another at the Highlight dip', async () => {
     await floorOff(true);
