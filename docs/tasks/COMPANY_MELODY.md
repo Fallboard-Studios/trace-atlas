@@ -186,7 +186,7 @@ ending with the session's attribution line.
 
 ## Phase 1: The founder band
 
-- [ ] **Task 1: `src/data/bands/founder.ts` — `FOUNDER_BANDS` and `founderBands(bands)`**
+- [x] **Task 1: `src/data/bands/founder.ts` — `FOUNDER_BANDS` and `founderBands(bands)`**
 
   **Description:** A new partial band table, three keys (`robot.rhythmicDensity` `{ min: 40 }`, `robot.noteVariance`
   `{ min: 3 }`, `robot.journeyMaxIntensity` `{ lit: 1 }`, spec §1.7's first cuts), and `founderBands(bands:
@@ -203,15 +203,19 @@ ending with the session's attribution line.
   under 3, never a max intensity of 0; its `rhythmicMotifLength` and `pitchRepeat` equal the unnarrowed draw's.
 
   **Acceptance criteria:**
-  - [ ] `founderBands` narrows a range to `[max(min), min(max)]` and leaves it when that is empty.
-  - [ ] `founderBands` leaves a toggle's `offShare`, narrows its `min`/`max`, leaves both when empty.
-  - [ ] `founderBands` sets `lit` to `max(theme, founder)` and leaves the lit range.
-  - [ ] `deriveMelodyFields` with the narrowed bands draws the same dataIds and offsets as today (the even-draw cases in
+  - [x] `founderBands` narrows a range to `[max(min), min(max)]` and leaves it when that is empty.
+  - [x] `founderBands` leaves a toggle's `offShare`, narrows its `min`/`max`, leaves both when empty.
+  - [x] `founderBands` sets `lit` to `max(theme, founder)` and leaves the lit range.
+  - [x] `deriveMelodyFields` with the narrowed bands draws the same dataIds and offsets as today (the even-draw cases in
         `robotFieldDerivation.test.ts` pass unmodified).
 
   **Verification:**
-  - [ ] `npx vitest run src/data/bands/founder.test.ts src/systems/robotFieldDerivation.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/data/bands/founder.test.ts src/systems/robotFieldDerivation.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
+
+  **As built:** the spec's "Sparse's Density (5 to 20)" names no band in the code; the Telegraph aspect's Density is the
+  5 to 20 band, so the test uses Telegraph. Mutants run by hand: an empty intersection taken instead of the band
+  standing (2 cases fail); the lit share left the theme's (4 fail).
 
   **Dependencies:** None.
 

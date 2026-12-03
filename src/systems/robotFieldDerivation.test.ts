@@ -12,6 +12,8 @@ import { ATTACK_REACH_SHARE, ENVELOPE_ATTACK_MIN_SECONDS, ROBOT_BUS_FILTER_Q } f
 import { correlation, outerTenths } from '../testUtils/spread';
 import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
 import type { OscillatorLayer } from '../types/layeredAudio';
+import { founderBands } from '../data/bands/founder';
+import { SIM_SEED_COORDS, simNoiseMap } from './lifecycleSim';
 import {
   audibleDensityBand,
   composeSends,
@@ -332,6 +334,73 @@ describe('deriveMelodyFields — max intensity (docs/tasks/MELODY_JOURNEY.md Tas
         ENVELOPE_ATTACK_MIN_SECONDS,
       );
       expect(moved).toStrictEqual(classic);
+    }
+  });
+});
+
+describe('deriveMelodyFields — under the founder band (docs/specs/COMPANY_MELODY.md §1.7, A17, A18)', () => {
+  // The 121 sim worlds' twelve spawn indices each, at a short attack (the rail never narrows) and a slow one (it does).
+  const SIM_SLOTS = SIM_SEED_COORDS.flatMap(({ x, y }) => {
+    const noiseMap = simNoiseMap(x, y);
+    return Array.from({ length: ROBOTS_PER_WORLD }, (_, offset) => ({ noiseMap, offset }));
+  });
+  const FOUNDER = founderBands(CLASSIC);
+  const SLOW = 1.14;
+
+  it('density is never under the floor of 40 at a short attack, and is at least the rail\'s cap when the cap is under it', () => {
+    for (const attack of [ENVELOPE_ATTACK_MIN_SECONDS, SLOW]) {
+      const cap = audibleDensityBand(CLASSIC['robot.rhythmicDensity'], attack, CLASSIC.bpm).max;
+      const floor = Math.round(Math.min(40, cap));
+      for (const { noiseMap, offset } of SIM_SLOTS) {
+        const { rhythmicDensity } = deriveMelodyFields(noiseMap, offset, FOUNDER, attack);
+        expect(rhythmicDensity, `attack ${attack}`).toBeGreaterThanOrEqual(floor);
+        expect(rhythmicDensity, `attack ${attack}`).toBeLessThanOrEqual(Math.round(Math.min(100, cap)));
+      }
+    }
+  });
+
+  it('the slow attack\'s cap sits under the floor, so the rail wins over it (A18)', () => {
+    expect(audibleDensityBand(CLASSIC['robot.rhythmicDensity'], SLOW, CLASSIC.bpm).max).toBeLessThan(40);
+  });
+
+  it('Note Variance is off or at least 3; the off share is the theme\'s draw, the same robots off as without the band', () => {
+    for (const { noiseMap, offset } of SIM_SLOTS) {
+      const founder = deriveMelodyFields(noiseMap, offset, FOUNDER, ENVELOPE_ATTACK_MIN_SECONDS).noteVariance;
+      const plain = deriveMelodyFields(noiseMap, offset, CLASSIC, ENVELOPE_ATTACK_MIN_SECONDS).noteVariance;
+      expect(founder.active).toBe(plain.active);
+      if (founder.active) expect(founder.value).toBeGreaterThanOrEqual(3);
+      else expect(founder.value).toBe(0);
+    }
+  });
+
+  it('max intensity is never 0', () => {
+    for (const { noiseMap, offset } of SIM_SLOTS) {
+      expect(deriveMelodyFields(noiseMap, offset, FOUNDER, ENVELOPE_ATTACK_MIN_SECONDS).journeyMaxIntensity).toBeGreaterThan(0);
+    }
+  });
+
+  it('the band reaches thin robots: some unnarrowed draws sit under each floor', () => {
+    const plain = SIM_SLOTS.map(({ noiseMap, offset }) => deriveMelodyFields(noiseMap, offset, CLASSIC, ENVELOPE_ATTACK_MIN_SECONDS));
+    expect(plain.some((m) => m.rhythmicDensity < 40)).toBe(true);
+    expect(plain.some((m) => m.noteVariance.active && m.noteVariance.value < 3)).toBe(true);
+    expect(plain.some((m) => m.journeyMaxIntensity === 0)).toBe(true);
+  });
+
+  it('Motif Length and Pitch Repeat are what the unnarrowed draw gives', () => {
+    for (const { noiseMap, offset } of SIM_SLOTS) {
+      const founder = deriveMelodyFields(noiseMap, offset, FOUNDER, ENVELOPE_ATTACK_MIN_SECONDS);
+      const plain = deriveMelodyFields(noiseMap, offset, CLASSIC, ENVELOPE_ATTACK_MIN_SECONDS);
+      expect(founder.rhythmicMotifLength).toStrictEqual(plain.rhythmicMotifLength);
+      expect(founder.pitchRepeat).toBe(plain.pitchRepeat);
+    }
+  });
+
+  it('the same draws land higher: density and max intensity are the even draws at their own dataIds into the narrowed band', () => {
+    for (const { noiseMap, offset } of SIM_SLOTS.slice(0, 120)) {
+      const m = deriveMelodyFields(noiseMap, offset, FOUNDER, ENVELOPE_ATTACK_MIN_SECONDS);
+      expect(m.rhythmicDensity).toBe(Math.round(getUniformSeededVal(noiseMap, 'robot.rhythmicDensity', offset, 40, 100)));
+      const stop = 1 + Math.min(15, Math.floor(getUniformSeededVal(noiseMap, 'robot.journeyMaxIntensity', offset, 0, 1) * 16));
+      expect(m.journeyMaxIntensity).toBe(stop);
     }
   });
 });
