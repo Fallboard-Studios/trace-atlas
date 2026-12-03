@@ -1072,7 +1072,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** M (the tick's body and one type)
 
-- [ ] **Task 31: `spawnInitialRoster` — a world starts on its opener**
+- [x] **Task 31: `spawnInitialRoster` — a world starts on its opener**
 
   **Description:** Spawn reads `generateSongStart` in place of `generateRosterStart`, places each robot with its
   start, and writes `Locale.song` with the cast's placeholders swapped for the real ids by roster index (spec
@@ -1081,21 +1081,26 @@ names it in the commit. One commit per task.
   **Proof:** RED test — `src/systems/spawnSystem.songStart.test.ts`: a real locale brought online.
 
   **Acceptance criteria:**
-  - [ ] After spawn the locale holds the opener's first section on its `createdAtMeasure`, its cast real robot ids,
+  - [x] After spawn the locale holds the opener's first section on its `createdAtMeasure`, its cast real robot ids,
         those robots `Active` at 100 and the rest `Docked`.
-  - [ ] The cast drawn by index is the cast `castGroups` gives from the store once the companies exist.
-  - [ ] The sim's roster matches the real spawn field for field (`lifecycleSim.test.ts`'s existing check,
+  - [x] The cast drawn by index is the cast `castGroups` gives from the store once the companies exist.
+  - [x] The sim's roster matches the real spawn field for field (`lifecycleSim.test.ts`'s existing check,
         re-pointed).
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/spawnSystem.songStart.test.ts src/systems/lifecycleSim.test.ts src/systems/worldTransition.test.ts`
+  - [x] `npx vitest run src/systems/spawnSystem.songStart.test.ts src/systems/lifecycleSim.test.ts src/systems/worldTransition.test.ts`
         passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 30.
 
   **Files:** `src/systems/spawnSystem.ts`, `src/systems/spawnSystem.songStart.test.ts`,
   `src/systems/lifecycleSim.test.ts`, `src/systems/worldTransition.ts` (one comment)
+
+  **As built (2026-12-03):** the song is written in the same store update as the roster's placement, so spawn keeps
+  its one write after the last spawn (`spawnSystem.test.ts` pins it). `spawnSystem.rosterStart.test.ts` lost its two
+  spawn cases (roadmap 94 Task 23): one is superseded by the new spawn cases, the other (companies whole, out
+  members 'exiting', home ones 'charging') moved to the song-start file, re-pinned on the opener.
 
   **Estimated scope:** M (spawn's start and placement, two test files)
 

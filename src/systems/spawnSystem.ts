@@ -939,9 +939,13 @@ export function generateSongStart(
 
 /**
  * Create the full fixed-size roster (MAX_ROBOTS robots) once, at locale load.
- * The world starts by groups (generateRosterStart, roadmap 94): each company
- * and freelancer whole, out or home, with its first move. Then
- * every robot is placed at its station's port (placeRosterAtStations). Does
+ * The world starts on its opener (generateSongStart, roadmap 97): the opener's
+ * first section laid out on the locale's createdAtMeasure, its cast out and
+ * everyone else home, each robot with the moves the song step writes. Then
+ * every robot is placed at its station's port (placeRosterAtStations), and
+ * `Locale.song` is written with the cast's placeholders swapped for the real
+ * ids by roster index. spawnInitialCompanies runs after and makes the same
+ * companies from the same membership, so the cast matches the store. Does
  * NOT assign jobs — worldTransition.ts's initializeLocale does that for the
  * initially-Active robots immediately after this returns (see
  * docs/specs/archive/ROBOT_SYSTEMS_ENGINE.md's Architecture Decisions on why job
@@ -955,18 +959,18 @@ export function spawnInitialRoster(localeId: string, { bpm = SHIFT_REFERENCE_BPM
   // lower index and so is already in the store. spawnInitialCompanies makes the same companies after.
   const founders = noiseMap ? companyFounders(generateCompanyMembership(noiseMap, MAX_ROBOTS)) : new Map<number, number>();
 
-  // A world starts by groups (roadmap 94, spec §1.13): each company and freelancer whole, out or home, with its first
-  // move, from the noise map at the tempo the caller hands in, the world's key and the measure it was created at.
+  // A world starts on its opener (roadmap 97, spec §1.11), from the noise map at the tempo the caller hands in, the
+  // world's key and the measure it was created at.
   const start =
     noiseMap && locale
-      ? generateRosterStart(noiseMap, { bpm, worldKey: worldKeyOf(locale.coordinates), startMeasure: locale.createdAtMeasure ?? 0 })
+      ? generateSongStart(noiseMap, { bpm, worldKey: worldKeyOf(locale.coordinates), startMeasure: locale.createdAtMeasure ?? 0 })
       : undefined;
 
   // No locale, nothing to spawn into: the store drops a robot with no locale.
   if (!start) return;
 
   for (let i = 0; i < MAX_ROBOTS; i++) {
-    spawnRobot(localeId, { docking: start[i].docking, batteryLevel: start[i].batteryLevel, founderIndex: founders.get(i) });
+    spawnRobot(localeId, { docking: start.entries[i].docking, batteryLevel: start.entries[i].batteryLevel, founderIndex: founders.get(i) });
   }
 
   placeRosterAtStations(localeId, start);
@@ -975,18 +979,21 @@ export function spawnInitialRoster(localeId: string, { bpm = SHIFT_REFERENCE_BPM
 /**
  * Phase 43 (docs/specs/ROBOT_JOBS_AND_STATIONS.md §1.6, correction 2): every robot starts at its
  * station's port — assigned by roster index modulo station count — Docked ones 'charging', Active
- * ones 'exiting'. With a start (roadmap 94), each robot carries its first move too. One store write
- * for the whole roster, after the last spawn.
+ * ones 'exiting'. With a start (roadmap 97), each robot carries its two moves too, and the locale its
+ * song, the cast's placeholders (`roster-3`) swapped for the real ids by roster index. One store
+ * write for the whole roster and the song, after the last spawn.
  */
-function placeRosterAtStations(localeId: string, start?: readonly RosterStartEntry[]): void {
+function placeRosterAtStations(localeId: string, start?: { entries: readonly SongStartEntry[]; song: SongState }): void {
   const robots = useLocaleStore.getState().getLocaleById(localeId)?.robots ?? [];
   const stations = getStations(localeId);
   const stationById = new Map(stations.map((s) => [s.id, s]));
   const assigned = assignStationsAtLoad(robots.map((r) => r.id), stations);
+  const realId = (placeholder: string) => robots[Number(placeholder.slice('roster-'.length))].id;
   useLocaleStore.getState().setLocaleData(localeId, {
+    ...(start ? { song: { ...start.song, section: { ...start.song.section, cast: start.song.section.cast.map(realId) } } } : {}),
     robots: robots.map((r, i) => {
       const station = stationById.get(assigned[r.id])!;
-      const move = start?.[i];
+      const move = start?.entries[i];
       return {
         ...r,
         stationId: station.id,
@@ -996,7 +1003,6 @@ function placeRosterAtStations(localeId: string, start?: readonly RosterStartEnt
           ? {
               ...(move.entersAtMeasure !== undefined ? { entersAtMeasure: move.entersAtMeasure } : {}),
               ...(move.exitsAtMeasure !== undefined ? { exitsAtMeasure: move.exitsAtMeasure } : {}),
-              shiftBpm: move.shiftBpm,
             }
           : {}),
       };

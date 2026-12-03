@@ -47,7 +47,13 @@ import {
   type ReadinessRow,
   type ReadinessSeedRow,
 } from './lifecycleSim';
-import { stepShiftLifecycle, stepSongLifecycle, type RobotLifecycleSnapshot, type ShiftLifecycleSnapshot } from './robotSystems';
+import {
+  stepShiftLifecycle,
+  stepSongLifecycle,
+  type RobotLifecycleSnapshot,
+  type ShiftLifecycleSnapshot,
+  type SongLifecycleSnapshot,
+} from './robotSystems';
 import { songOf } from '../engine/songForm';
 import type { SectionType, Song, SongState } from '../types/song';
 import { robotLoadToLimits } from '../utils/audioBudget';
@@ -126,49 +132,54 @@ describe('lifecycleSim', () => {
   });
 
   describe('the sim roster against the real spawn', () => {
-    // Roadmap 94 Task 23: spawn starts by groups, and buildShiftSimRoster matches it.
-    it('the shift sim roster matches the real spawn path robot for robot — spawnInitialRoster, same coordinates', () => {
+    /** What the song step reads of a robot, less its id and hold: the fields spawn and the song sim both set. */
+    const songFields = (s: SongLifecycleSnapshot | Robot) => ({
+      docking: s.docking,
+      batteryLevel: s.batteryLevel,
+      companyId: s.companyId,
+      entersAtMeasure: s.entersAtMeasure,
+      exitsAtMeasure: s.exitsAtMeasure,
+    });
+
+    // Roadmap 97 Task 31: spawn starts on the opener, and buildSongSimRoster matches it (it matched buildShiftSimRoster
+    // from roadmap 94 Task 23 until then).
+    it('the song sim roster matches the real spawn path robot for robot — spawnInitialRoster, same coordinates', () => {
       const x = 40;
       const y = -80;
       const localeId = 'lifecycle-sim-parity';
       registerLocale(localeId, x, y);
       spawnInitialRoster(localeId);
-      const real = useLocaleStore.getState().getLocaleById(localeId)!.robots;
+      spawnInitialCompanies(localeId);
+      const locale = useLocaleStore.getState().getLocaleById(localeId)!;
+      const real = locale.robots;
 
-      const sim = buildShiftSimRoster(simNoiseMap(x, y), { bpm: 60, worldKey: `${x}:${y}` });
-      const fields = (s: ShiftLifecycleSnapshot | Robot) => ({
-        docking: s.docking,
-        batteryLevel: s.batteryLevel,
-        batterySize: s.batterySize,
-        entersAtMeasure: s.entersAtMeasure,
-        exitsAtMeasure: s.exitsAtMeasure,
-        shiftBpm: s.shiftBpm,
+      const sim = buildSongSimRoster(simNoiseMap(x, y), { bpm: 60, worldKey: `${x}:${y}` });
+      expect(sim.roster.map(songFields)).toEqual(real.map(songFields));
+      // The song too: the same section, its cast the same robots by roster index.
+      const byIndex = (ids: readonly string[], roster: readonly { id: string }[]) => ids.map((id) => roster.findIndex((r) => r.id === id));
+      expect({ ...locale.song!.section, cast: byIndex(locale.song!.section.cast, real) }).toEqual({
+        ...sim.song.section,
+        cast: byIndex(sim.song.section.cast, sim.roster),
       });
-      expect(sim.map(fields)).toEqual(real.map(fields));
 
-      // Guard against a coincidental pass on defaults: this seed must actually vary, and carry real sizes.
+      // Guard against a coincidental pass on defaults: this seed must actually vary, out and home, with both moves.
       expect(new Set(real.filter((r) => r.docking === DockingState.Docked).map((r) => r.batteryLevel)).size).toBeGreaterThan(1);
-      expect(real.every((r) => r.batterySize !== undefined && r.batterySize !== 1)).toBe(true);
-      expect(new Set(real.map((r) => r.batterySize)).size).toBe(MAX_ROBOTS);
+      expect(real.some((r) => r.docking === DockingState.Active && r.exitsAtMeasure !== undefined)).toBe(true);
+      expect(real.some((r) => r.docking === DockingState.Docked && r.entersAtMeasure !== undefined)).toBe(true);
     });
 
-    // Even World Draws T3 (docs/specs/EVEN_WORLD_DRAWS.md §1.1), re-pinned at roadmap 94 Task 23: spawn starts by
-    // groups, so it agrees with the shift sim roster. (The old roster-index start's two draws went with Task 27.)
+    // Even World Draws T3 (docs/specs/EVEN_WORLD_DRAWS.md §1.1), re-pinned at roadmap 94 Task 23 and again at roadmap
+    // 97 Task 31: spawn starts on the opener, so it agrees with the song sim roster.
     describe('the roster draws (Even World Draws T3)', () => {
-      it('spawn and the shift sim make the same draws: docking, battery and moves agree index for index on 30 grid worlds', () => {
-        const fields = (s: ShiftLifecycleSnapshot | Robot) => ({
-          docking: s.docking,
-          batteryLevel: s.batteryLevel,
-          entersAtMeasure: s.entersAtMeasure,
-          exitsAtMeasure: s.exitsAtMeasure,
-        });
+      it('spawn and the song sim make the same draws: docking, battery and moves agree index for index on 30 grid worlds', () => {
         const activeCounts = new Set<number>();
         for (const [i, { x, y }] of SIM_SEED_COORDS.slice(0, 30).entries()) {
           const localeId = `even-world-roster-parity-${i}`;
           registerLocale(localeId, x, y);
           spawnInitialRoster(localeId);
+          spawnInitialCompanies(localeId);
           const real = useLocaleStore.getState().getLocaleById(localeId)!.robots;
-          expect(buildShiftSimRoster(simNoiseMap(x, y), { bpm: 60, worldKey: `${x}:${y}` }).map(fields), `${x}:${y}`).toEqual(real.map(fields));
+          expect(buildSongSimRoster(simNoiseMap(x, y), { bpm: 60, worldKey: `${x}:${y}` }).roster.map(songFields), `${x}:${y}`).toEqual(real.map(songFields));
           activeCounts.add(real.filter((r) => r.docking === DockingState.Active).length);
         }
         // Not vacuous: the worlds compared start with several different numbers of robots out.
