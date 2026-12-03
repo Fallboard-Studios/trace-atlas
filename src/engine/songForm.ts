@@ -17,8 +17,15 @@ import {
   SETLIST_MAX,
   SETLIST_MIN,
 } from '../constants';
-import { OPENER, PROGRESSIONS, SHAPES } from '../data/songTables';
-import type { Progression, SectionType, Song, SongShape } from '../types/song';
+import { CAST_ROWS, OPENER, PROGRESSIONS, SHAPES } from '../data/songTables';
+import type { Robot } from '../types/Robot';
+import type { CastRole, Progression, SectionType, Song, SongShape } from '../types/song';
+
+/** What the cast reads of a robot, in roster order (§1.7): its id and its company, nothing else. */
+export type CastRobot = Pick<Robot, 'id' | 'companyId'>;
+
+/** The four groups a song casts from, each a list of robot ids in roster order (§1.7). */
+export type CastGroups = Record<CastRole, string[]>;
 
 // ========================================
 // THE HOLD, THE PASSES AND A SECTION'S BARS (§1.4)
@@ -166,4 +173,84 @@ export function songOf(worldKey: string, songIndex: number): Song {
   const { opener, slots } = setlistOf(worldKey);
   const song = songIndex < 1 ? opener : slots[(songIndex - 1) % slots.length];
   return { ...song, sections: song.sections.map((s) => ({ ...s })) };
+}
+
+// ========================================
+// THE CAST (§1.7)
+// ========================================
+
+/** Every `step`th robot of `robots` from place `from`. */
+const everyNth = (robots: readonly string[], step: number, from: number) => robots.filter((_, i) => i % step === from);
+
+/**
+ * The four groups of song `songIndex` from the roster (§1.7's second table), each in roster order. The companies are
+ * listed by their first robot and turned `songIndex` places, so each takes the chorus in its turn:
+ * - four or more: the first, the second and the third take the chorus, the verse and the bridge; the fourth is
+ *   elsewhere with the freelancers; a fifth joins the verse, a sixth the bridge, and so on, turn about;
+ * - three: the same, and the freelancers are elsewhere;
+ * - two: the first the chorus, the other the verse, the freelancers the bridge and elsewhere;
+ * - one, with freelancers: the company the chorus, every second freelancer from the first the verse, the others the
+ *   bridge and elsewhere;
+ * - none, or one that holds every robot: every third robot from the second, the first and the third; the bridge group
+ *   is elsewhere too.
+ * A group with nobody in it takes the verse group's robots, so no section is left empty. Reads a robot's id and
+ * company only.
+ */
+export function castGroups(roster: readonly CastRobot[], songIndex: number): CastGroups {
+  const robotIds: string[] = [];
+  const freelancers: string[] = [];
+  const members = new Map<string, string[]>();
+  for (const robot of roster) {
+    const id = robot.id;
+    const companyId = robot.companyId;
+    robotIds.push(id);
+    if (!companyId) freelancers.push(id);
+    else members.set(companyId, [...(members.get(companyId) ?? []), id]);
+  }
+  const companies = [...members.values()];
+
+  let groups: CastGroups;
+  if (companies.length === 0 || (companies.length === 1 && freelancers.length === 0)) {
+    const bridge = everyNth(robotIds, 3, 2);
+    groups = { chorus: everyNth(robotIds, 3, 1), verse: everyNth(robotIds, 3, 0), bridge, elsewhere: bridge };
+  } else if (companies.length === 1) {
+    const bridge = everyNth(freelancers, 2, 1);
+    groups = { chorus: companies[0], verse: everyNth(freelancers, 2, 0), bridge, elsewhere: bridge };
+  } else {
+    const turn = songIndex % companies.length;
+    const order = [...companies.slice(turn), ...companies.slice(0, turn)];
+    if (order.length === 2) {
+      groups = { chorus: order[0], verse: order[1], bridge: freelancers, elsewhere: freelancers };
+    } else {
+      const inRoster = (ids: Set<string>) => robotIds.filter((id) => ids.has(id));
+      const verse = new Set(order[1]);
+      const bridge = new Set(order[2]);
+      const elsewhere = new Set([...(order[3] ?? []), ...freelancers]);
+      order.slice(4).forEach((company, i) => company.forEach((id) => (i % 2 === 0 ? verse : bridge).add(id)));
+      groups = { chorus: order[0], verse: inRoster(verse), bridge: inRoster(bridge), elsewhere: inRoster(elsewhere) };
+    }
+  }
+
+  const fill = (group: string[]) => [...(group.length > 0 ? group : groups.verse)];
+  return {
+    chorus: fill(groups.chorus),
+    verse: [...groups.verse],
+    bridge: fill(groups.bridge),
+    elsewhere: fill(groups.elsewhere),
+  };
+}
+
+/**
+ * The players of section `index` of `song` (§1.7's first table): the groups its row names, or, for a borrower, the
+ * players of the section beside it (the verse intro and the chorus intro the next one's, the verse outro, the chorus
+ * outro and the outro the one before). Nobody past the song's sections: the gap. In roster order, since every row
+ * names one group (a row of two, which spec §3 asks Crawford about first, would list its groups one after the other).
+ */
+export function castOf(song: Song, index: number, groups: CastGroups): string[] {
+  const section = song.sections[index];
+  if (!section) return [];
+  const row = CAST_ROWS[section.type];
+  if ('borrows' in row) return castOf(song, row.borrows === 'next' ? index + 1 : index - 1, groups);
+  const ids = new Set(row.out.flatMap((role) => groups[role]));
+  return [...ids];
 }
