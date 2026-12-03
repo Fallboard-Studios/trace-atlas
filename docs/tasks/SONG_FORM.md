@@ -1805,7 +1805,8 @@ the 24-second lead. A Recalled robot keeps its moves (spec §1.9), so the outro 
 turned for home on 71 with exit 75. Sounding was 0 on 69 and 70, about 3 s, mid-outro, then the same five came back
 out. It is the forecast wrong by the bar line (Risks), put right with a second trip out rather than a turn-back. Spec
 §5.5's "no measure inside a song has nobody out" is at a steady tempo, and this was not. Nothing changed: it goes to
-his look at a tempo drag. The overlay's sounding count trails the docking by about a bar (69–70, 89), as it samples.
+his look at a tempo drag, and is backlog [98](../todo/backlog.md#98-songs-a-tempo-drag-up-can-empty-an-outro-for-two-bars)
+(Crawford, 2026-12-03: he gets to it if it persists). The overlay's sounding count trails the docking by about a bar (69–70, 89), as it samples.
 
 The task names drags across 60 and 120, the hold's edges when the plan was written; since Gate A they are 80 and
 160, and the two drags crossed all four. Mine were one world; the three presets, the fast world, the company edit by
