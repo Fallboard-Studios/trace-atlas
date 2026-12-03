@@ -372,7 +372,6 @@ export function buildSessionPayload(): SessionPayload {
     swellFrequency: audioState.swellFrequency,
     swellDuration: audioState.swellDuration,
     humanize: audioState.humanize,
-    tuneAmount: audioState.tuneAmount,
     pingVarianceAutomation: audioState.pingVarianceAutomation,
     lfoBank,
     globalLfoLinks,
@@ -552,11 +551,6 @@ export function applySessionPayload(payload: SessionPayload, options?: { skipLoc
   if (payload.swellDuration !== undefined) useAudioStore.getState().setSwellDuration(payload.swellDuration);
   // Robot Performance: setHumanize clamps and pushes to AudioEngine.setHumanize, the one path to the playback loop.
   if (payload.humanize !== undefined) useAudioStore.getState().setHumanize(payload.humanize);
-  // The world tune's dial (docs/specs/WORLD_MELODY.md §1.15): the world change above drew it from the name where the
-  // name changed, and the save's value wins over that draw. A payload is untrusted here, so anything that is not a
-  // finite number is ignored and the dial stays as the world change left it; setTuneAmount clamps and truncates a
-  // number, and pushes it to AudioEngine.setTuneAmount.
-  if (typeof payload.tuneAmount === 'number' && Number.isFinite(payload.tuneAmount)) useAudioStore.getState().setTuneAmount(payload.tuneAmount);
   if (payload.pingVarianceAutomation !== undefined) useAudioStore.getState().setPingVarianceAutomation(payload.pingVarianceAutomation);
 
   // LFO Bank (docs/tasks/LFO_BANK.md Task 18): independently optional, same convention as the
