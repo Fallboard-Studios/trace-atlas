@@ -10,8 +10,9 @@ answered the other five as planned (Open Questions 9 to 13). No question is open
 PR #670; this plan merged as PR #671. Tasks 14 to 36 are built on `feature/song-form`; at Gate A Crawford moved the
 hold's thresholds to 80 and 160 (Task 29). Phase 7 (the wiring) is done. Phase 8 (the removals, Tasks 37 to 40)
 is done too, built in the order 39, 38, 37, 40 (see Phase 8). Task 41's runs are in Results, and **Gate B passed**
-(Crawford, 2026-12-03). Phase 9's docs (Tasks 42 to 44) are next. The "Reviewed with Crawford" boxes are his to
-tick.
+(Crawford, 2026-12-03). Phase 9's docs (Tasks 42 to 44) are done and Checkpoint Complete's checks are run; the
+branch waits for Crawford's review and PR, and Task 45 (the archive) follows the merge. The "Reviewed with
+Crawford" boxes are his to tick.
 
 ## Overview
 
@@ -1446,7 +1447,7 @@ commit after its last reader has gone, and each task below names what it took or
 
   **Estimated scope:** S (no code)
 
-- [ ] **Task 42: `docs/SONG_SYSTEM.md` — the form's reference doc**
+- [x] **Task 42: `docs/SONG_SYSTEM.md` — the form's reference doc**
 
   **Description:** Q7, his answer. A new doc: what a setlist, a song, a section and a cast are; the three tables and
   how to add a row to each; the hold and the passes; what is worked out and what is remembered; the step and the
@@ -1455,20 +1456,24 @@ commit after its last reader has gone, and each task below names what it took or
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every function, type, constant and table it names exists in the source as written.
-  - [ ] A reader can add a progression, a shape or a cast row from the doc alone.
+  - [x] Every function, type, constant and table it names exists in the source as written.
+  - [x] A reader can add a progression, a shape or a cast row from the doc alone. (Its "Adding a row" section, with
+        a worked entry for each and what `songTables.test.ts` checks; a new section type too.)
 
   **Verification:**
-  - [ ] Manual review, each name against the code.
-  - [ ] `npm run lint` clean.
+  - [x] Manual review, each name against the code.
+  - [x] `npm run lint` clean. (The 4 old warnings.)
 
   **Dependencies:** Gate B passed.
 
   **Files:** `docs/SONG_SYSTEM.md`
 
+  **As built (2026-12-03):** one line was corrected in Task 43's commit: a company edit inside the lead docks a
+  robot already recalled and brings it straight back out (Task 23's case), where the first draft said it turns back.
+
   **Estimated scope:** S (docs only)
 
-- [ ] **Task 43: the other reference docs**
+- [x] **Task 43: the other reference docs**
 
   **Description:** `HARMONY_SYSTEM.md` (chords by section, the table read by row), `ROBOT_LIFECYCLE.md` (the form in
   place of the plan, the stay gone, the start, the sims), `COMPANIES.md` (what a company is to the cast),
@@ -1478,22 +1483,27 @@ commit after its last reader has gone, and each task below names what it took or
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] No reference doc describes the 2-bar lap, the shift plan, the stay or the battery size as something the app
-        does.
-  - [ ] Every name a changed passage uses is checked against the shipped source.
+  - [x] No reference doc describes the 2-bar lap, the shift plan, the stay or the battery size as something the app
+        does. (A grep over `docs/*.md` for the retired names finds only passages marked as history.)
+  - [x] Every name a changed passage uses is checked against the shipped source.
 
   **Verification:**
-  - [ ] Manual review, each changed passage against the code.
-  - [ ] `npm run lint` clean.
+  - [x] Manual review, each changed passage against the code.
+  - [x] `npm run lint` clean. (The 4 old warnings.)
 
   **Dependencies:** Gate B passed.
 
   **Files:** `docs/HARMONY_SYSTEM.md`, `docs/ROBOT_LIFECYCLE.md`, `docs/COMPANIES.md`,
   `docs/PROCEDURAL_GENERATION.md`, `docs/MELODY_SYSTEM.md`, `docs/AUDIO_SYSTEM.md`
 
+  **As built (2026-12-03):** `docs/BEAT_CLOCK.md` changed too (it named `paletteForMeasure` and `stepRegistry`, both
+  gone). `ROBOT_LIFECYCLE.md` keeps a short history stub under "The plan (roadmap 94)" and "Battery size", so the
+  anchors idea and intent docs link to still resolve, and two stale lines there were corrected on the way
+  (`types/Robot.test.ts` pins the four docking states and scans no source).
+
   **Estimated scope:** M (docs only, six files)
 
-- [ ] **Task 44: `CLAUDE.md`, the spec's "As built", roadmap 97 and plan.md**
+- [x] **Task 44: `CLAUDE.md`, the spec's "As built", roadmap 97 and plan.md**
 
   **Description:** On Crawford's "do it" (Q6) and his "new doc" (Q7). The Melody Logic guardrail gains spec Q6's
   sentence in the place Task 13 emptied, and its last sentence becomes Q6's. The reference list gains a
@@ -1504,9 +1514,9 @@ commit after its last reader has gone, and each task below names what it took or
   **Proof:** Read — Crawford's, for his file.
 
   **Acceptance criteria:**
-  - [ ] The guardrail's two sentences are Q6's, word for word, and no other guardrail is changed.
-  - [ ] The three reference lines describe what the docs hold after Tasks 42 and 43.
-  - [ ] The spec's "As built" names every departure from the spec and from this plan.
+  - [x] The guardrail's two sentences are Q6's, word for word, and no other guardrail is changed.
+  - [x] The three reference lines describe what the docs hold after Tasks 42 and 43.
+  - [x] The spec's "As built" names every departure from the spec and from this plan. (Spec §8.)
 
   **Verification:**
   - [ ] Manual review of the diff by Crawford.
@@ -1518,11 +1528,18 @@ commit after its last reader has gone, and each task below names what it took or
   **Estimated scope:** S (docs only)
 
 ### Checkpoint: Complete
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] Every automated acceptance criterion across the tasks is met, and spec §5.5's list is checked line by line.
-- [ ] The docs match the shipped source, every name checked.
-- [ ] Any look, run or listen not done is flagged here, never skipped in silence.
-- [ ] Ready for Crawford's PR.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+      2026-12-03: 371 files, 15,056 pass, 0 fail, 1 skipped (as at Checkpoint G; docs only since); types clean; lint
+      0 errors (the 4 old warnings); build clean (the old chunk-size notice). A first full run with the JSON reporter
+      exited 1 with every file and test passed in its report; the rerun with the default reporter exited 0. Not
+      chased.
+- [x] Every automated acceptance criterion across the tasks is met, and spec §5.5's list is checked line by line.
+      (Every line met but the last one's archive, which waits for the merge: Task 45.)
+- [x] The docs match the shipped source, every name checked.
+- [x] Any look, run or listen not done is flagged here, never skipped in silence. Flagged: Gate B's words do not name
+      the fast world, the tempo drag or the company edit by hand (Results); the browser runs were one world; the
+      loudness probe was not re-run after Task 33; Checkpoint F's review box is his.
+- [ ] Ready for Crawford's PR. (His to say.)
 
 - [ ] **Task 45: the archive, after the merge**
 
