@@ -326,6 +326,27 @@ export function stepSong(song: SongState, measure: number, env: SongEnv, roster:
 }
 
 // ========================================
+// A ROBOT'S RUN AND ITS ENTRANCE (§1.9)
+// ========================================
+// What the step writes as a robot's two moves, read off the section playing and the forecast. Here, not in
+// robotSystems.ts, so the start (spawnSystem.ts) reads the same rule without the import cycle robotSystems.ts brings.
+
+/** The last bar of `id`'s run (§1.9): the unbroken row of sections, from the first, that cast it. The first casts it. */
+export function runEnd(sections: readonly LaidSection[], id: string): number {
+  let last = sections[0];
+  for (const section of sections) {
+    if (!section.cast.includes(id)) break;
+    last = section;
+  }
+  return last.start + last.bars - 1;
+}
+
+/** The first bar of the first of `sections` that casts `id` (§1.9), or none. */
+export function entranceOf(sections: readonly LaidSection[], id: string): number | undefined {
+  return sections.find((s) => s.cast.includes(id))?.start;
+}
+
+// ========================================
 // THE FORECAST AND THE CHORDS (§1.8, §1.10)
 // ========================================
 

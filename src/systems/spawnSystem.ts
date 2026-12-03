@@ -26,7 +26,7 @@ import {
   DEFAULT_JOURNEY_MAX_INTENSITY,
 } from '../constants';
 import { worldKeyOf } from '../engine/melodyJourney';
-import { forecast, openSong } from '../engine/songForm';
+import { entranceOf, forecast, openSong, runEnd } from '../engine/songForm';
 import type { SongState } from '../types/song';
 import { recordByField, robotSendLevels, type RobotSendField } from '../data/robotSends';
 import { getBand } from '../data/bands/loadingContext';
@@ -806,8 +806,9 @@ export interface SongStartEntry {
  * The start of a world on its opener, per roster index (spec §1.11). Pure, from the noise map alone, with placeholder
  * ids (`roster-0` to `roster-11`) for the cast, which spawnInitialRoster swaps by index. The opener's first section is
  * laid out on `startMeasure` at `bpm` (openSong); its cast starts Active at 100, everyone else Docked at its own
- * 'roster.dockedBattery' draw. Each robot carries the moves the song step writes (spec §1.9): an out robot's exit on
- * the last bar of its run, a home robot's entrance on the first bar of the first section to come that casts it.
+ * 'roster.dockedBattery' draw. Each robot carries the moves the song step writes (spec §1.9), by the step's own rule
+ * (runEnd, entranceOf): an out robot's exit on the last bar of its run, a home robot's entrance on the first bar of the
+ * first section to come that casts it.
  */
 export function generateSongStart(
   noiseMap: NoiseFunction2D,
@@ -822,12 +823,9 @@ export function generateSongStart(
   const entries = roster.map(({ id, companyId }, i): SongStartEntry => {
     const company = companyId !== undefined ? { companyId } : {};
     if (song.section.cast.includes(id)) {
-      // The last bar of its run: the unbroken row of sections, from the one playing, that cast it.
-      const run = sections.findIndex((s) => !s.cast.includes(id));
-      const last = sections[(run === -1 ? sections.length : run) - 1];
-      return { ...company, docking: DockingState.Active, batteryLevel: 100, exitsAtMeasure: last.start + last.bars - 1 };
+      return { ...company, docking: DockingState.Active, batteryLevel: 100, exitsAtMeasure: runEnd(sections, id) };
     }
-    const entersAtMeasure = sections.find((s) => s.cast.includes(id))?.start;
+    const entersAtMeasure = entranceOf(sections, id);
     return {
       ...company,
       docking: DockingState.Docked,

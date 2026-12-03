@@ -9,7 +9,7 @@ import { subscribeToMeasure, getCurrentMeasure } from '../engine/beatClock';
 import { AudioEngine } from '../engine/AudioEngine';
 import { onLifecycleChange } from './workLoop';
 import { worldKeyOf } from '../engine/melodyJourney';
-import { forecast, openSong, stepSong, type SongEnv } from '../engine/songForm';
+import { entranceOf, forecast, openSong, runEnd, stepSong, type SongEnv } from '../engine/songForm';
 import type { LaidSection, SongState } from '../types/song';
 import {
   BATTERY_CRITICAL_THRESHOLD,
@@ -141,16 +141,6 @@ export interface SongLifecycleSnapshot {
   exitsAtMeasure?: number;
 }
 
-/** The last bar of `id`'s run (spec §1.9): the unbroken row of sections, from the one playing, that cast it. */
-function runEnd(sections: readonly LaidSection[], id: string): number {
-  let last = sections[0];
-  for (const section of sections) {
-    if (!section.cast.includes(id)) break;
-    last = section;
-  }
-  return last.start + last.bars - 1;
-}
-
 /**
  * A robot's two moves from the form (spec §1.9's table), `sections` the one playing then the forecast. Active, in the
  * playing cast: its exit is the last bar of its run. Active, not in it: it leaves at once, on an exit it has that is
@@ -165,7 +155,7 @@ function writeSongMoves(robot: SongLifecycleSnapshot, sections: readonly LaidSec
     robot.exitsAtMeasure = cast ? runEnd(sections, robot.id) : Math.min(robot.exitsAtMeasure ?? Infinity, measure + lead);
   } else if (robot.docking === DockingState.Docked) {
     robot.exitsAtMeasure = undefined;
-    robot.entersAtMeasure = cast ? measure + 1 : ahead.find((s) => s.cast.includes(robot.id))?.start;
+    robot.entersAtMeasure = cast ? measure + 1 : entranceOf(ahead, robot.id);
   }
 }
 
