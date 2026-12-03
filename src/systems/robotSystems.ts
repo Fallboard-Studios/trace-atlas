@@ -19,6 +19,8 @@ import {
   type ShiftEnv,
 } from './shiftPlan';
 import { journeyTurns, worldKeyOf } from '../engine/melodyJourney';
+import { forecast, stepSong, type SongEnv } from '../engine/songForm';
+import type { LaidSection, SongState } from '../types/song';
 import {
   BATTERY_CRITICAL_THRESHOLD,
   BATTERY_FULL_THRESHOLD,
@@ -374,6 +376,107 @@ export function stepShiftLifecycle(
     robot.batteryLevel = gaugeLevel(robot.batteryLevel, s.out, s.exit ?? robot.exitsAtMeasure, s.enter ?? robot.entersAtMeasure, measure);
   });
   return working;
+}
+
+// ========================================
+// THE SONG STEP (roadmap 97, docs/specs/SONG_FORM.md §1.8, §1.9)
+// ========================================
+
+/** What the song step reads and writes of a robot (spec §1.9): its docking, battery and hold, its company (the cast
+ *  reads it) and its two moves, written again from the form every measure. */
+export interface SongLifecycleSnapshot {
+  id: string;
+  docking: DockingState;
+  batteryLevel: number;
+  dockingHoldUntilMeasure?: number;
+  companyId?: string;
+  entersAtMeasure?: number;
+  exitsAtMeasure?: number;
+}
+
+/** The last bar of `id`'s run (spec §1.9): the unbroken row of sections, from the one playing, that cast it. */
+function runEnd(sections: readonly LaidSection[], id: string): number {
+  let last = sections[0];
+  for (const section of sections) {
+    if (!section.cast.includes(id)) break;
+    last = section;
+  }
+  return last.start + last.bars - 1;
+}
+
+/**
+ * A robot's two moves from the form (spec §1.9's table), `sections` the one playing then the forecast. Active, in the
+ * playing cast: its exit is the last bar of its run. Active, not in it: it leaves at once, on an exit it has that is
+ * sooner, or the lead from now (a later one is a forecast the bar line proved wrong). Docked: the next measure when the
+ * playing section casts it, else the first bar of the first section to come that does, else none; its exit is spent.
+ * Undocking and Recalled keep their hold and their moves.
+ */
+function writeSongMoves(robot: SongLifecycleSnapshot, sections: readonly LaidSection[], measure: number, lead: number): void {
+  const [playing, ...ahead] = sections;
+  const cast = playing.cast.includes(robot.id);
+  if (robot.docking === DockingState.Active) {
+    robot.exitsAtMeasure = cast ? runEnd(sections, robot.id) : Math.min(robot.exitsAtMeasure ?? Infinity, measure + lead);
+  } else if (robot.docking === DockingState.Docked) {
+    robot.exitsAtMeasure = undefined;
+    robot.entersAtMeasure = cast ? measure + 1 : ahead.find((s) => s.cast.includes(robot.id))?.start;
+  }
+}
+
+/**
+ * One state at most (spec §1.9, today's transitions): Docked begins Undocking the measure before its entrance, held to
+ * it; Undocking lands Active on its hold, the entrance spent; Active is Recalled the lead before its exit, held to the
+ * bar line after it; Recalled lands Docked on its hold, the exit spent. A hold is never nearer than the next measure.
+ */
+function stepSongDocking(robot: SongLifecycleSnapshot, measure: number, lead: number): void {
+  const held = robot.dockingHoldUntilMeasure !== undefined && measure < robot.dockingHoldUntilMeasure;
+  switch (robot.docking) {
+    case DockingState.Docked:
+      if (robot.entersAtMeasure !== undefined && measure >= robot.entersAtMeasure - 1) {
+        robot.docking = DockingState.Undocking;
+        robot.dockingHoldUntilMeasure = Math.max(robot.entersAtMeasure, measure + 1);
+      }
+      break;
+    case DockingState.Undocking:
+      if (held) break;
+      robot.docking = DockingState.Active;
+      robot.dockingHoldUntilMeasure = undefined;
+      robot.entersAtMeasure = undefined;
+      break;
+    case DockingState.Active:
+      if (robot.exitsAtMeasure !== undefined && measure >= robot.exitsAtMeasure - lead) {
+        robot.docking = DockingState.Recalled;
+        robot.dockingHoldUntilMeasure = Math.max(robot.exitsAtMeasure + 1, measure + 1);
+      }
+      break;
+    case DockingState.Recalled:
+      if (held) break;
+      robot.docking = DockingState.Docked;
+      robot.dockingHoldUntilMeasure = undefined;
+      robot.exitsAtMeasure = undefined;
+      break;
+  }
+}
+
+/**
+ * One measure of the docking machine for a whole roster when the song form decides who is out (spec §1.8, §1.9). Pure:
+ * a working copy in roster order, no store and no clock. The song moves on first (stepSong: the same object inside a
+ * section, the next laid out on its bar line); then the forecast is read once, each robot's two moves are written from
+ * the section playing and the sections to come, and each robot moves at most one state. Returns the roster and the
+ * song at `measure`; neither input is changed.
+ */
+export function stepSongLifecycle(
+  roster: readonly SongLifecycleSnapshot[],
+  song: SongState,
+  measure: number,
+  env: SongEnv,
+): { roster: SongLifecycleSnapshot[]; song: SongState } {
+  const working = roster.map((r) => ({ ...r }));
+  const now = stepSong(song, measure, env, working);
+  const sections = [now.section, ...forecast(now, env, working)];
+  const lead = recallLeadBars(env.bpm);
+  for (const robot of working) writeSongMoves(robot, sections, measure, lead);
+  for (const robot of working) stepSongDocking(robot, measure, lead);
+  return { roster: working, song: now };
 }
 
 /** Builds this robot's ShiftLifecycleSnapshot from live store state: every field the shift step reads or writes. */
