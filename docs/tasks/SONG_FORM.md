@@ -5,9 +5,9 @@ its seven questions). Source intent: [docs/intent/song-form.md](../intent/song-f
 [97](../todo/roadmap.md#97-the-song-form-a-world-plays-songs-built-from-sections); Stage 1 of
 [plan.md](../todo/plan.md).
 
-**Status:** plan written 2026-12-02. Crawford read it the same day, changed one decision (Open Question 8) and had
-the docs committed. Open Questions 9 to 13 are not ruled on and stand as planned unless he says otherwise. Nothing is
-built; the build starts at Task 1.
+**Status:** plan written 2026-12-02. Crawford read it the same day, changed one decision (Open Question 8) and
+answered the other five as planned (Open Questions 9 to 13). No question is open. Nothing is built; the build starts
+at Task 1.
 
 ## Overview
 
@@ -1492,18 +1492,20 @@ Spec §7.2's seven, all answered by Crawford on 2026-12-02:
 6. CLAUDE.md's guardrail. **Resolved:** "do it" (Tasks 13 and 44).
 7. A new reference doc. **Resolved:** `docs/SONG_SYSTEM.md` (Task 42).
 
-Decisions this plan made that he has not ruled on. Each is in Architecture Decisions; a "no" to any moves the task
-named:
+Decisions this plan made, each in Architecture Decisions, put to him on 2026-12-02:
 
 8. Which company the turn starts on. **Resolved** (Crawford, 2026-12-02: "no need to start specifically on the
    biggest company, just make sure they change"): roster order, turned one place a song, and Task 18 tests that no
    two songs in a row have the same company on the chorus. The turn counts songs begun, so a song that comes back
    may have other players.
-9. **Open — his.** A borrower reads its neighbour's groups fresh, not the robots already out (Task 18).
-10. **Open — his.** The removals come before Gate B, so he hears what merges (Tasks 37 to 40).
-11. **Open — his.** CLAUDE.md's guardrail is edited once on each branch (Tasks 13 and 44).
-12. **Open — his.** The loudness probe loses its tune half and keeps the rest (Task 7).
-13. **Open — his.** Gate A also shows the loop sim's numbers, earlier than the spec listed them (Task 28).
+9. Who plays a short section after a company edit. **Resolved** (Crawford, 2026-12-02): the companies as they stand.
+   A borrower reads its neighbour's groups fresh on its own first bar, not the robots already out (Task 18).
+10. When the old code goes. **Resolved** (Crawford, 2026-12-02): before Gate B, so he hears what merges (Tasks 37 to
+    40).
+11. When CLAUDE.md's guardrail is edited. **Resolved** (Crawford, 2026-12-02): once on each branch (Tasks 13 and 44).
+12. The loudness probe. **Resolved** (Crawford, 2026-12-02): it loses its tune half and keeps the rest (Task 7).
+13. The loop sim's numbers. **Resolved** (Crawford, 2026-12-02): at Gate A too, and again after the wiring (Tasks 28
+    and 36).
 
 ## Results
 

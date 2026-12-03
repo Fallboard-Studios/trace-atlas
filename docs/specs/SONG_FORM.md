@@ -794,7 +794,8 @@ First cuts; Gate A may move any of them.
 - **A18. The chord names in §1.3** are a reading of each row's eight notes, for striking on paper. The code stores
   rows.
 - **A19. A borrower reads its neighbour's groups fresh** on its own first bar (§1.7), so §1.12's rule has no
-  exception. A company edited mid-verse can then move a robot for a 16-second verse outro. Written with the plan.
+  exception. A company edited mid-verse can then move a robot for a 16-second verse outro. Written with the plan;
+  confirmed by Crawford, 2026-12-02 ("the companies as they stand").
 - **A20. The gap's bars are rounded to the nearest bar** (§1.11). Written with the plan.
 
 ### 7.2 Questions, answered by Crawford on 2026-12-02
