@@ -15,6 +15,8 @@ import {
   SIM_MEASURES,
   simNoiseMap,
   buildShiftSimRoster,
+  buildSongSimRoster,
+  runSongSim,
   percentile,
   SIM_LOOP_SECONDS,
   SIM_LOOP_BPMS,
@@ -42,11 +44,13 @@ import {
   type ReadinessRow,
   type ReadinessSeedRow,
 } from './lifecycleSim';
-import { stepShiftLifecycle, type RobotLifecycleSnapshot, type ShiftLifecycleSnapshot } from './robotSystems';
+import { stepShiftLifecycle, stepSongLifecycle, type RobotLifecycleSnapshot, type ShiftLifecycleSnapshot } from './robotSystems';
+import { songOf } from '../engine/songForm';
 import {
   generateCompanyId,
   generateCompanyMembership,
   generateRosterStart,
+  generateSongStart,
   spawnInitialCompanies,
   spawnInitialRoster,
 } from './spawnSystem';
@@ -591,6 +595,113 @@ describe('runShiftCoverSim (roadmap 94 Task 17)', () => {
     const rows = runShiftCoverSim({ measures: SIM_MEASURES, bpms: SHIFT_TEMPOS });
     console.log(`\n${formatShiftCoverReport(rows)}`);
   }, 600_000);
+});
+
+// ========================================
+// THE SONG SIM (roadmap 97 Task 26, docs/specs/SONG_FORM.md §5.1)
+// ========================================
+
+/** The setlist's length, read off songOf alone: the first song after the opener to come round again. Two slots of a
+ *  setlist are never alike, so the first match is the setlist's size. */
+function setlistLength(worldKey: string): number {
+  const first = JSON.stringify(songOf(worldKey, 1));
+  const k = [1, 2, 3, 4, 5, 6].find((n) => JSON.stringify(songOf(worldKey, 1 + n)) === first);
+  if (k === undefined) throw new Error(`no setlist found for ${worldKey}`);
+  return k;
+}
+
+/** Out: Active or Recalled, so heard in the world. */
+const isOutDocking = (d: DockingState) => d === DockingState.Active || d === DockingState.Recalled;
+
+describe('the song sim (roadmap 97 Task 26)', () => {
+  const ONE = { x: 40, y: -80 };
+  const keyOf = ({ x, y }: { x: number; y: number }) => `${x}:${y}`;
+
+  it('buildSongSimRoster is generateSongStart, robot for robot, under sim ids, the cast named by them', () => {
+    for (const { x, y } of FEW_COORDS) {
+      for (const bpm of [20, 60, 200]) {
+        const env = { bpm, worldKey: `${x}:${y}` };
+        const { roster, song } = buildSongSimRoster(simNoiseMap(x, y), env);
+        const start = generateSongStart(simNoiseMap(x, y), { ...env, startMeasure: 0 });
+        expect(roster).toHaveLength(MAX_ROBOTS);
+        roster.forEach((r, i) => {
+          const { id, ...rest } = r;
+          expect(id).toBe(`sim-${i}`);
+          expect(rest).toEqual(start.entries[i]);
+        });
+        expect(song.section.cast).toEqual(start.song.section.cast.map((id) => id.replace('roster-', 'sim-')));
+        expect({ ...song, section: { ...song.section, cast: [] } }).toEqual({ ...start.song, section: { ...start.song.section, cast: [] } });
+        expect(song.section.cast.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('one world: the start, then every measure stepSongLifecycle gives, through the opener and one whole setlist', () => {
+    for (const bpm of [20, 60, 200]) {
+      const env = { bpm, worldKey: keyOf(ONE) };
+      const [world] = runSongSim({ coords: [ONE], bpm });
+      expect({ x: world.x, y: world.y, bpm: world.bpm }).toEqual({ ...ONE, bpm });
+
+      let { roster, song } = buildSongSimRoster(simNoiseMap(ONE.x, ONE.y), env);
+      expect(world.robots).toEqual(roster.map((r) => ({ id: r.id, companyId: r.companyId })));
+      expect(world.frames[0]).toEqual({ measure: 0, song, docking: roster.map((r) => r.docking) });
+      for (let n = 1; n < world.frames.length; n++) {
+        ({ roster, song } = stepSongLifecycle(roster, song, n, env));
+        expect(world.frames[n], `@${bpm} measure ${n}`).toEqual({ measure: n, song, docking: roster.map((r) => r.docking) });
+      }
+      // It ends on the first bar of the song after the setlist: the opener and every slot have played, gaps included.
+      const last = world.frames[world.frames.length - 1];
+      expect({ songIndex: last.song.songIndex, index: last.song.section.index, start: last.song.section.start }).toEqual({
+        songIndex: 1 + setlistLength(keyOf(ONE)),
+        index: 0,
+        start: last.measure,
+      });
+      expect(world.frames.slice(0, -1).every((f) => f.song.songIndex < 1 + setlistLength(keyOf(ONE)))).toBe(true);
+    }
+  });
+
+  it('over the grid at 60 BPM: no section has an empty cast, nobody-out never happens inside a song, and nobody is out in a gap', () => {
+    const worlds = runSongSim({ coords: SIM_SEED_COORDS, bpm: 60 });
+    expect(worlds).toHaveLength(SIM_SEED_COORDS.length);
+    let gapMeasures = 0;
+    let sections = 0;
+    for (const w of worlds) {
+      const key = keyOf(w);
+      expect(new Set(w.frames.map((f) => f.song.songIndex)).size, key).toBe(2 + setlistLength(key));
+      const laid = new Set<string>();
+      for (const f of w.frames) {
+        const shape = songOf(key, f.song.songIndex).sections;
+        const inGap = f.song.section.index >= shape.length;
+        const out = f.docking.filter(isOutDocking).length;
+        if (inGap) {
+          gapMeasures++;
+          expect(out, `${key} measure ${f.measure} (a gap)`).toBe(0);
+          expect(f.song.section.cast, `${key} measure ${f.measure}`).toEqual([]);
+        } else {
+          expect(out, `${key} measure ${f.measure} (${shape[f.song.section.index].type})`).toBeGreaterThan(0);
+          const id = `${f.song.songIndex}:${f.song.section.index}`;
+          if (!laid.has(id)) {
+            laid.add(id);
+            sections++;
+            expect(f.song.section.cast.length, `${key} song ${id}`).toBeGreaterThan(0);
+          }
+        }
+      }
+    }
+    // Not vacuous: every world has gaps, and the sections laid run to thousands.
+    expect(gapMeasures).toBeGreaterThan(worlds.length * 4 * 2);
+    expect(sections).toBeGreaterThan(worlds.length * 30);
+  }, 120_000);
+
+  it('is pure: the same options give the same result, and no store and no clock is read', () => {
+    const a = runSongSim({ coords: [ONE, { x: -200, y: 80 }], bpm: 97 });
+    const getState = vi.spyOn(useLocaleStore, 'getState');
+    const b = runSongSim({ coords: [ONE, { x: -200, y: 80 }], bpm: 97 });
+    expect(b).toEqual(a);
+    expect(getState).not.toHaveBeenCalled();
+    expect(subscribeToMeasure).not.toHaveBeenCalled();
+    expect(getCurrentMeasure).not.toHaveBeenCalled();
+  });
 });
 
 // ========================================

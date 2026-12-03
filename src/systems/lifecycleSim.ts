@@ -7,9 +7,11 @@ import { createNoise2D, type NoiseFunction2D } from 'simplex-noise';
 import { DockingState, type JobType, type RobotActivity } from '../types/Robot';
 import type { Actor } from '../types/Actor';
 import type { Vec2 } from '../types/Vec2';
-import { generateRosterStart } from './spawnSystem';
-import { stepShiftLifecycle } from './robotSystems';
-import type { RobotLifecycleSnapshot, ShiftLifecycleSnapshot } from './robotSystems';
+import { generateRosterStart, generateSongStart } from './spawnSystem';
+import { stepShiftLifecycle, stepSongLifecycle } from './robotSystems';
+import type { RobotLifecycleSnapshot, ShiftLifecycleSnapshot, SongLifecycleSnapshot } from './robotSystems';
+import { setlistSize, type SongEnv } from '../engine/songForm';
+import type { SongState } from '../types/song';
 import { groupIdOf, groupJourneyKey, type ShiftEnv } from './shiftPlan';
 import { journeyTurns } from '../engine/melodyJourney';
 import { isWorkSiteEligible } from './jobHosts';
@@ -34,6 +36,7 @@ import {
  * the real stepShiftLifecycle, no store, no BeatClock, no GSAP.
  *
  * - Shift cover (roadmap 94 Task 17): silence, groups and turns over the grid at a tempo.
+ * - Songs (roadmap 97 Task 26): each world through its opener and one whole setlist on stepSongLifecycle.
  * - Loop (Task 15): the work loop's decisions (spec §1.7) in seconds against the lifecycle in
  *   measures at a given BPM — readiness (waiting, switches) and handoff (turn-backs, a robot
  *   charging while visible). Pins the COOLDOWN_* constants.
@@ -503,6 +506,66 @@ export function formatShiftCoverReport(rows: readonly ShiftCoverRow[]): string {
     );
   }
   return lines.join('\n');
+}
+
+// ========================================
+// THE SONG SIM (roadmap 97 Task 26, docs/specs/SONG_FORM.md §5.1, §5.3)
+// ========================================
+
+/**
+ * The roster and song a fresh locale on this noise map starts with on the song form (spec §1.11): generateSongStart's
+ * start at `env`'s tempo and world from measure 0, as snapshots for stepSongLifecycle, under the ids `sim-0` to
+ * `sim-11`, and the opener's first section with its cast named by them (as spawn swaps the placeholders by index).
+ */
+export function buildSongSimRoster(noiseMap: NoiseFunction2D, env: SongEnv): { roster: SongLifecycleSnapshot[]; song: SongState } {
+  const { entries, song } = generateSongStart(noiseMap, { ...env, startMeasure: 0 });
+  const simId = (placeholder: string) => placeholder.replace('roster-', 'sim-');
+  return {
+    roster: entries.map((entry, i) => ({ id: `sim-${i}`, ...entry })),
+    song: { ...song, section: { ...song.section, cast: song.section.cast.map(simId) } },
+  };
+}
+
+/** One measure of a song sim: the song and every robot's docking after that measure's step (measure 0: the start). */
+export interface SongSimFrame {
+  measure: number;
+  song: SongState;
+  /** In roster order. */
+  docking: DockingState[];
+}
+
+/** One world's song sim at one tempo. */
+export interface SongSimWorld {
+  x: number;
+  y: number;
+  bpm: number;
+  /** The roster's ids and companies, in roster order. */
+  robots: { id: string; companyId?: string }[];
+  /** The start, then one frame a measure, ending on the first bar of the song after the setlist. */
+  frames: SongSimFrame[];
+}
+
+/** A bound no song sim reaches: a whole setlist at the slider's 200 BPM is a few thousand measures. */
+const SONG_SIM_MEASURE_CAP = 100_000;
+
+/**
+ * The song sim (spec §5.1, §5.3): each world's roster from buildSongSimRoster stepped by stepSongLifecycle at a steady
+ * `bpm` through its opener and one whole setlist, gaps included, to the first bar of the song after it. Hands back
+ * what happened on every measure. Pure: no store, no BeatClock.
+ */
+export function runSongSim({ coords = SIM_SEED_COORDS, bpm }: { coords?: ReadonlyArray<{ x: number; y: number }>; bpm: number }): SongSimWorld[] {
+  return coords.map(({ x, y }) => {
+    const env = { bpm, worldKey: `${x}:${y}` };
+    let { roster, song } = buildSongSimRoster(simNoiseMap(x, y), env);
+    const frames: SongSimFrame[] = [{ measure: 0, song, docking: roster.map((r) => r.docking) }];
+    const end = 1 + setlistSize(env.worldKey);
+    for (let measure = 1; song.songIndex < end; measure++) {
+      if (measure > SONG_SIM_MEASURE_CAP) throw new Error(`runSongSim: ${env.worldKey} at ${bpm} BPM never ended its setlist`);
+      ({ roster, song } = stepSongLifecycle(roster, song, measure, env));
+      frames.push({ measure, song, docking: roster.map((r) => r.docking) });
+    }
+    return { x, y, bpm, robots: roster.map((r) => ({ id: r.id, ...(r.companyId !== undefined ? { companyId: r.companyId } : {}) })), frames };
+  });
 }
 
 // ========================================

@@ -183,6 +183,11 @@ export function songOf(worldKey: string, songIndex: number): Song {
   return { ...song, sections: song.sections.map((s) => ({ ...s })) };
 }
 
+/** How many songs the setlist of `worldKey` holds (§1.6): 3 or 4, the opener not among them. */
+export function setlistSize(worldKey: string): number {
+  return setlistOf(worldKey).slots.length;
+}
+
 // ========================================
 // THE CAST (§1.7)
 // ========================================
