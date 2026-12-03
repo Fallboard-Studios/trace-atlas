@@ -8,8 +8,9 @@ its seven questions). Source intent: [docs/intent/song-form.md](../intent/song-f
 **Status:** plan written 2026-12-02. Crawford read it the same day, changed one decision (Open Question 8) and
 answered the other five as planned (Open Questions 9 to 13). No question is open. Part 1 (Tasks 1 to 13) merged as
 PR #670; this plan merged as PR #671. Tasks 14 to 36 are built on `feature/song-form`; at Gate A Crawford moved the
-hold's thresholds to 80 and 160 (Task 29). Phase 7 (the wiring) is done and the build is stopped at Checkpoint F for
-Crawford's review; Task 37 is next. The "Reviewed with Crawford" boxes are his to tick.
+hold's thresholds to 80 and 160 (Task 29). Phase 7 (the wiring) is done. Phase 8 (the removals, Tasks 37 to 40)
+is done too, built in the order 39, 38, 37, 40 (see Phase 8). The build is stopped at Checkpoint G for Crawford's
+review; Task 41 (the browser runs, then Gate B) is next. The "Reviewed with Crawford" boxes are his to tick.
 
 ## Overview
 
@@ -1400,9 +1401,14 @@ commit after its last reader has gone, and each task below names what it took or
   **Estimated scope:** M (four source files, fixtures in several test files; deletion)
 
 ### Checkpoint G: what merges
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] Nothing of the shift plan, the old start or the battery size is left; the song form is the only thing that
-      decides the chords and who is out.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+      2026-12-03: 371 files, 15,056 pass, 0 fail, 1 skipped (Checkpoint F: 373 files, 15,199 pass, 2 skipped; the
+      two test files deleted, the shift, start and size cases cut, and the env-gated shift report gone with them);
+      types clean; lint 0 errors (the 4 old warnings); build clean (the old chunk-size and dynamic-import notices).
+- [x] Nothing of the shift plan, the old start or the battery size is left; the song form is the only thing that
+      decides the chords and who is out. (Grep over `src/` and `scripts/` for `shiftPlan`, `stepShiftLifecycle`,
+      `generateRosterStart`, `journeyTurns`, the rescale fields and `batterySize`: only history comments name the
+      first three. The chord comes from `chordRowAt` since Task 33.)
 - [ ] Reviewed with Crawford before Gate B.
 
 ---
