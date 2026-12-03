@@ -461,7 +461,8 @@ function stepSongDocking(robot: SongLifecycleSnapshot, measure: number, lead: nu
  * One measure of the docking machine for a whole roster when the song form decides who is out (spec §1.8, §1.9). Pure:
  * a working copy in roster order, no store and no clock. The song moves on first (stepSong: the same object inside a
  * section, the next laid out on its bar line); then the forecast is read once, each robot's two moves are written from
- * the section playing and the sections to come, and each robot moves at most one state. Returns the roster and the
+ * the section playing and the sections to come, each robot moves at most one state, and each battery steps today's
+ * gauge on those moves (gaugeLevel: 10 on the bar line after the exit, 100 on the entrance). Returns the roster and the
  * song at `measure`; neither input is changed.
  */
 export function stepSongLifecycle(
@@ -475,7 +476,13 @@ export function stepSongLifecycle(
   const sections = [now.section, ...forecast(now, env, working)];
   const lead = recallLeadBars(env.bpm);
   for (const robot of working) writeSongMoves(robot, sections, measure, lead);
+  // The gauge reads each robot as it stood at the top of the tick, with the moves the form has just written: a robot
+  // landing this tick is still finishing the phase it was in, so it lands on its target exactly (spec §1.11).
+  const top = working.map((r) => ({ out: isOut(r), exit: r.exitsAtMeasure, enter: r.entersAtMeasure }));
   for (const robot of working) stepSongDocking(robot, measure, lead);
+  working.forEach((robot, i) => {
+    robot.batteryLevel = gaugeLevel(robot.batteryLevel, top[i].out, top[i].exit, top[i].enter, measure);
+  });
   return { roster: working, song: now };
 }
 

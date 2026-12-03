@@ -14,7 +14,7 @@ import {
   toLifecycleSnapshot,
 } from './robotSystems';
 import type { ShiftLifecycleSnapshot, SongLifecycleSnapshot } from './robotSystems';
-import { forecast, stepSong, type SongEnv } from '../engine/songForm';
+import { forecast, openSong, stepSong, type SongEnv } from '../engine/songForm';
 import type { SongState } from '../types/song';
 import { planEntrance, planExit, rescaleMove, shiftWindow, type ShiftEnv } from './shiftPlan';
 import { journeyKey, journeyTurns } from '../engine/melodyJourney';
@@ -2028,6 +2028,76 @@ describe('stepSongLifecycle (roadmap 97)', () => {
       const late = stepOne(INTRO, 110, { b1: { docking: DockingState.Active, exitsAtMeasure: 95 } }, 'b1');
       expect(late.docking).toBe(DockingState.Recalled);
       expect(late.dockingHoldUntilMeasure).toBe(111);
+    });
+  });
+
+  describe('the gauge on the form’s moves, and purity (Task 24, spec §1.11)', () => {
+    /** Steps the seven robots from `song`, `from` to `to`, and reads `id`'s battery on each measure (and on `from - 1`,
+     *  as it started). */
+    function batteryOf(overrides: Record<string, Partial<SongLifecycleSnapshot>>, song: SongState, from: number, to: number, id: string) {
+      let roster = rosterOf(overrides);
+      let now = song;
+      const levels = new Map<number, number>([[from - 1, roster.find((r) => r.id === id)!.batteryLevel]]);
+      for (let m = from; m <= to; m++) {
+        ({ roster, song: now } = stepSongLifecycle(roster, now, m, ENV));
+        levels.set(m, roster.find((r) => r.id === id)!.batteryLevel);
+      }
+      return (measure: number) => levels.get(measure)!;
+    }
+
+    it('out, the battery falls every measure and reaches 10 on the bar line after its exit', () => {
+      // f1 plays the intro (exit 111).
+      const level = batteryOf({ f1: { docking: DockingState.Active, batteryLevel: 60 } }, INTRO, 100, 112, 'f1');
+      for (let m = 100; m <= 112; m++) expect(level(m), `m${m}`).toBeLessThan(level(m - 1));
+      expect(level(112)).toBeCloseTo(BATTERY_CRITICAL_THRESHOLD, 9);
+    });
+
+    it('home, it rises every measure and reaches 100 on its entrance; then out, it falls to 10 on the bar line after its exit', () => {
+      // a1 comes out for the chorus (112-135).
+      const level = batteryOf({ a1: { batteryLevel: 30 } }, INTRO, 100, 136, 'a1');
+      for (let m = 100; m <= 112; m++) expect(level(m), `m${m}`).toBeGreaterThan(level(m - 1));
+      expect(level(112)).toBeCloseTo(BATTERY_FULL_THRESHOLD, 9);
+      for (let m = 113; m <= 136; m++) expect(level(m), `m${m}`).toBeLessThan(level(m - 1));
+      expect(level(136)).toBeCloseTo(BATTERY_CRITICAL_THRESHOLD, 9);
+    });
+
+    it('a robot with no move eases, as today', () => {
+      // No section to come from the chorus casts f1; a1 Undocking on a hold carries no entrance.
+      const f1 = stepOne(CHORUS, 113, { f1: { batteryLevel: 40 } }, 'f1');
+      expect(f1.entersAtMeasure).toBeUndefined();
+      expect(f1.batteryLevel).toBeCloseTo(40 + (BATTERY_FULL_THRESHOLD - 40) * BATTERY_EASE_SHARE, 9);
+      const a1 = stepOne(INTRO, 105, { a1: { docking: DockingState.Undocking, dockingHoldUntilMeasure: 112, batteryLevel: 40 } }, 'a1');
+      expect(a1.batteryLevel).toBeCloseTo(40 + (BATTERY_FULL_THRESHOLD - 40) * BATTERY_EASE_SHARE, 9);
+    });
+
+    it('a 12-robot roster stepped 400 measures twice from one frozen start gives two results equal field for field', () => {
+      const companies = ['co-1', 'co-1', 'co-1', 'co-2', 'co-2', undefined, 'co-3', 'co-3', 'co-3', 'co-3', undefined, undefined];
+      const env: SongEnv = { bpm: 60, worldKey: '3:-2' };
+      const deepFreeze = <T,>(o: T): T => {
+        Object.values(o as object).forEach((v) => typeof v === 'object' && v !== null && deepFreeze(v));
+        return Object.freeze(o);
+      };
+      const start = deepFreeze(
+        companies.map((companyId, i) => ({ id: `r${i}`, companyId, docking: DockingState.Docked, batteryLevel: 20 + i * 5 })),
+      );
+      const song = deepFreeze(openSong(1, env, start));
+      const run = () => {
+        let roster: SongLifecycleSnapshot[] = start;
+        let now = song;
+        const trace: unknown[] = [];
+        for (let m = 1; m <= 400; m++) {
+          ({ roster, song: now } = stepSongLifecycle(roster, now, m, env));
+          trace.push(structuredClone({ roster, now }));
+        }
+        return { roster, now, trace };
+      };
+      const first = run();
+      const second = run();
+      expect(second.trace).toEqual(first.trace);
+      expect(second.roster).toEqual(first.roster);
+      expect(second.now).toEqual(first.now);
+      // Through more than one boundary, an ending and a gap: the opener has been played out.
+      expect(first.now.songIndex).toBeGreaterThanOrEqual(1);
     });
   });
 
