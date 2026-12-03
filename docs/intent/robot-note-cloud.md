@@ -121,7 +121,7 @@ Separate items:
 - **Shapes driven by oscillators and envelopes.** Crawford's idea from the same session: a look question, and a
   large one, with its own guardrail change. Not recorded anywhere yet.
 - **Keeping a robot playing until it is in its station** is backlog
-  [84](../todo/backlog.md#84-audio-keep-a-robot-playing-until-it-is-in-the-station). Until then a recalled robot
+  [84](../todo/archive/backlog-archive.md#84-audio-keep-a-robot-playing-until-it-is-in-the-station). Until then a recalled robot
   goes quiet within a measure and its notes stop with it, part-way home.
 - **The chord cycle's timing and the melody's step alignment** are backlog 82 and 83 (see the note below).
 

@@ -1358,6 +1358,18 @@ Session Storage's existing robot-override diff (already covers all five seed-for
 
 **Done** — see [docs/intent/deterministic-robot-melody-generation.md](../../intent/deterministic-robot-melody-generation.md), [docs/specs/DETERMINISTIC_ROBOT_MELODY_GENERATION.md](../../specs/DETERMINISTIC_ROBOT_MELODY_GENERATION.md), and [docs/tasks/DETERMINISTIC_ROBOT_MELODY_GENERATION.md](../../tasks/DETERMINISTIC_ROBOT_MELODY_GENERATION.md). Implemented on `feature/deterministic-robot-melody`, one commit per task (9 tasks), full `interview-me` → `spec-driven-development` → `planning-and-task-breakdown` → TDD pipeline before any code changed. **Shipped scope is broader than this section's own "About" framing**, resolved during the spec pass before Task 1 started: this phase doesn't just seed `regenerateMelody.ts` — it unifies spawn-time and edit-time melody generation under one shared formula (`melodyGenerator.ts`'s new `buildSeededComposition`), retiring `spawnSystem.ts`'s separate `'melody.rand'`/`melodyCallIndex` mechanic. Without that unification, a robot's very first post-spawn edit — even reverted to its original value — would have permanently shifted it off its spawn-time melody; that "no first-edit ratchet" guarantee is the phase's actual capstone acceptance criterion, proven by a dedicated test in `spawnSystem.test.ts`. Also, `compositionSeed` feeds `generateMelodyForRobot` via its existing `opts.rand` (not `opts.seed` as this section's "About" describes) — `opts.seed` only accepts one stringified number, which can't cleanly fold in five additional attribute values; confirmed with Crawford before implementation, conditioned on the substitution introducing zero incidental randomness (verified with a `Math.random` spy in tests). One real, unplanned bug was found and fixed via the TDD cycle itself: `sessionDiff.ts`'s `applySessionPayload` patched a restored robot's attribute fields but never called `regenerateMelody`, so a robot's melody stayed the fresh seed-baseline one instead of matching its overridden attributes after a session load — `SessionPayload`'s shape needed no change (as this section predicted), but the apply logic did. Full suite at completion: 195 files / 4042 tests, `build:types`/`lint`/`build` all clean. **Manual browser verification not yet performed** — no live browser available during implementation, flagged rather than skipped.
 
+## 32. Robot Melody History / Configuration Scrubber
+
+**Closed 2026-12-02, not built; archived the same day.** Crawford closed it with five more items ("close all six") when he drew the line for launch: a music box, not a composition tool ([the launch scope](../../ideas/launch-scope.md)). The text below is the record as it stood.
+
+Requested by Crawford, 2026-09-28, out of the same `/idea-refine` session as [31](#31-deterministic-robot-melody-generation) (Deterministic Robot Melody Generation), which this phase depends on shipping first. Deliberately split out of that work rather than bundled with it — too much to land in one pass. Also depends on [20.5](#205-world-clock-deterministic-lifecycle-replay) (World Clock) if the scrubber is to recompute full world state (battery/docking/job, not just melody) at an arbitrary point — melody alone is already scrubbable once 31 ships. Not yet interviewed/specced; the UI shape is genuinely open.
+
+### About
+
+Once melody is a pure function of a robot's current attribute tuple, every edit a user makes during a session implicitly produces a new point in a short history of past tuples (and therefore past melodies) for that robot. This phase is about letting a user navigate back to one — "what did this robot sound like two edits ago" — without needing to remember or manually re-dial the old values.
+
+The `/idea-refine` session flagged the obvious framing (an audio scrubber) as likely wrong: these melodies loop indefinitely, so there's no fixed track length to scrub across, and a slider-styled scrub bar would misleadingly imply navigating elapsed playback time of one continuous performance rather than jumping between distinct generated melodies. The working recommendation is a small bounded history (recent distinct tuples, deduped so a slider drag doesn't spam entries) navigated by discrete stepping (prev/next, or a compact list) rather than a continuous timeline — closer to browser back/forward than a scrubber — but this wasn't settled, and Crawford was explicitly unsure what UI shape fits. Needs its own `/interview-me` or `/idea-refine` pass before a spec: open questions include whether history is per-robot or per-session, whether it survives a reload (Session Storage does not persist it today), how large a bound feels right, and whether "jump to a past tuple" should be a full commit (overwrites the current dialed-in values) or a preview-then-commit interaction.
+
 ## 33. Free | Sync Toggle
 
 Requested by Crawford, 2026-09-30; re-scoped 2026-10-02 after the LFO Bank ([17.2.8](#1728-performance-lfo-bank)) replaced the per-target LFO Rate this was first designed against. Intent: [docs/intent/free-sync-toggle.md](../../intent/free-sync-toggle.md) (its dated re-scope section wins), spec [docs/specs/FREE_SYNC_TOGGLE.md](../../specs/FREE_SYNC_TOGGLE.md), plan [docs/tasks/FREE_SYNC_TOGGLE.md](../../tasks/FREE_SYNC_TOGGLE.md). **Implemented — all 15 tasks on `feature/sync-toggle` (unpushed, unmerged as of writing); the manual checkpoints (A, D, E: tempo seeding, seeded mix + persistence, the final browser/Pixel pass) are with Crawford.**
@@ -3523,6 +3535,45 @@ of 2026-10-31 and 2026-11-01 as a starting point, not a finish. The grids hold t
   not steer the count (the interview's rule); Crawford expects no axis to pass eight.
 - Whether a theme should preset a Mood once backlog 7 lands.
 
+## 90. The Score: Editable Chords, a Clock with Two Rulers, Hand-Edited Parts
+
+**Closed 2026-12-02, not built; archived the same day.** Crawford closed it with five more items ("close all six") when he drew the line for launch: a music box, not a composition tool ([the launch scope](../../ideas/launch-scope.md)). Of what it took in, backlog [7](../backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) stays open as the launch list's chords, without a tag filter; backlog [20](backlog-archive.md#20-audio-user-authored-progressions-and-tags-editor-ui--maybe), [86](backlog-archive.md#86-world-move-the-whole-world-to-a-measure) and [87](backlog-archive.md#87-composition-loops-recordings-from-measure-to-measure-links-at-a-measure) closed with it. The [idea doc](../../ideas/the-score.md) is kept as it was. The text below is the record as it stood.
+
+Raised by Crawford on 2026-11-14 as "make the chord palette editable", with more behind it: time signature changes,
+several chord palettes to rotate through or arrange, and, eventually, users editing a robot's note indices and rhythms.
+Not yet interviewed or specced. The idea, his points, the leans and the open questions are in
+[docs/ideas/the-score.md](../../ideas/the-score.md).
+
+### About
+
+One model for the whole of it, built in pieces. The music is three layers of plain data (the clock, the harmony, each
+robot's part), each read through a position, and each piece of data owned by the seed or by the user's hand. The clock
+gets two rulers: bars, which follow the tempo, for anything musical; and pace, which does not, for the battery and
+docking cycle. Crawford's complaint about today's timing is that everything is counted in measures, so a faster tempo
+makes the docking cycle too quick (a full shift and charge is 2.7 to 5.3 minutes at 40 BPM and 32 to 64 seconds at
+200), and he sometimes wants the chords to last twice as long at faster tempos.
+
+It takes in backlog [7](../backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) (the seeded
+chain would fill the arrangement), [20](backlog-archive.md#20-audio-user-authored-progressions-and-tags-editor-ui--maybe) (the
+chord editor: eight slots with a note picker each, his call of 2026-11-14) and
+[65](../backlog.md#65-robot-a-melody-strip-under-the-accents-slider-and-later-editing-the-notes) (editing a robot's notes),
+and its pace ruler changes what backlog [86](backlog-archive.md#86-world-move-the-whole-world-to-a-measure) replays.
+
+### Open
+
+- The eight questions at the end of the idea doc; the interview starts from them.
+- Its order against the nav and views layout redo. Crawford's lean: this first, because it informs that redesign.
+  Claude's lean: the design and the sketches first, the editors built onto the new layout.
+- Not yet placed in [plan.md](../plan.md).
+- **Note 2026-11-17:** how a part develops over time was taken out as roadmap
+  [92](#92-the-melody-journey-a-home-melody-and-a-seeded-walk-that-makes-it-busier-and-calmer) (the melody journey),
+  built first. It keeps the one-bar part and removes docking drift; "an edited note reuses `pitchLocked`" (the leans
+  above) needs a second look, since the drift that flag resisted is gone.
+- **Note 2026-11-27:** roadmap [95](../roadmap.md#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots) (the world
+  melody) works its tune's notes out from the chord table (the notes the chords use most) and reads each bar against
+  its own measure's chord, so an editable table and chords of variable measure length, which Crawford expects, change
+  the tune without a rework. Whether the tune's length should follow a chord's is open there.
+
 ## 92. The Melody Journey: A Home Melody, and a Seeded Walk That Makes It Busier and Calmer
 
 **Merged via PR #656 (`feature/melody-journey`), 2026-11-19; archived 2026-11-22.** The text below is the record as
@@ -3532,7 +3583,7 @@ stands waived, and roadmap [93](#93-journey-dynamics-a-melody-journey-you-can-he
 Raised by Crawford on 2026-11-16 as an overhaul of how robot melodies are created and develop over time, and settled
 in conversation that day and the next. Intent [melody-journey.md](../../intent/melody-journey.md), spec
 [MELODY_JOURNEY.md](../../specs/MELODY_JOURNEY.md) (written 2026-11-17). Next in
-[plan.md](../plan.md#stage-3--audio-refinement), before launch.
+[plan.md](../plan.md), before launch.
 
 ### About
 

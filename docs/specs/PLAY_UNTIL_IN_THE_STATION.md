@@ -15,7 +15,7 @@ Crawford's three answers of the same day to the intent's open notes: (1) "I don'
 functionality, it's just volume ramping down"; (2) "if re-activated, the volume just ramps back up to normal";
 (3) "audio stays the same"; and his fourth, on reading the plan: (4) the hold happens "only if there's less than half a
 measure left when the robot hits the station", otherwise the fade starts at once and runs to the next bar line (his
-pick of the two readings offered). Backlog [84](../todo/backlog.md#84-audio-keep-a-robot-playing-until-it-is-in-the-station),
+pick of the two readings offered). Backlog [84](../todo/archive/backlog-archive.md#84-audio-keep-a-robot-playing-until-it-is-in-the-station),
 first item of [plan.md](../todo/plan.md)'s Stage 4. **Plan written the same day:** [docs/tasks/PLAY_UNTIL_IN_THE_STATION.md](../tasks/PLAY_UNTIL_IN_THE_STATION.md), eighteen tasks in five phases, every §7.1 default kept, Q1–Q3 for the gate; awaiting Crawford's approval before the build.
 **Built 2026-11-14; Checkpoint B passed the same day.** What shipped, the gate's answers and what is left open are in
 §8, "As built".
@@ -499,7 +499,7 @@ the eye-and-ear half and asked for three fixes (§8.4). His answers:
 - **Q1, the overlap at one station: acceptable as is.** He passed the gate with no change to the exit and accepted
   "fine as is" when asked. Task 13a (the exit waits for a fading occupant) is **not built**.
 - **Q2, a ramp up on the way out: not wanted now.** Same: no change asked. The exit is as it was; a fade-in stays
-  backlog [74](../todo/backlog.md#74-audio-fade-a-robot-in-and-out-on-its-station-arcs)'s follow-up, off the plan.
+  backlog [74](../todo/archive/backlog-archive.md#74-audio-fade-a-robot-in-and-out-on-its-station-arcs)'s follow-up, off the plan.
 - **Q3, the hold:** answered before the build (§7.2): the hold only with less than half a measure left.
 - **The provisional items of the intent** (the stretched arc, the half-measure boundary, the fade's length): all kept
   as specified.
