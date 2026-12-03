@@ -1262,6 +1262,11 @@ names it in the commit. One commit per task.
 
 ### Phase 8: What the form replaces
 
+**Built in the order 39, 38, 37, 40** (2026-12-03). In the plan's order Task 37 could not compile: the shift cover
+sim (Task 39) calls `stepShiftLifecycle`, and the cover sim and `generateRosterStart` (Task 38) import `shiftPlan.ts`.
+By the plan's own rule (outside in, so every commit compiles) the readers go first. Each piece goes in the first
+commit after its last reader has gone, and each task below names what it took or handed on.
+
 - [ ] **Task 37: the old step and `shiftPlan.ts` go**
 
   **Description:** Spec §1.13. Removes `stepShiftLifecycle` and everything only it calls from `robotSystems.ts` (the
@@ -1313,21 +1318,29 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** M (three source files, one test file deleted)
 
-- [ ] **Task 39: the shift cover sim and `journeyTurns` go**
+- [x] **Task 39: the shift cover sim and `journeyTurns` go**
 
   **Description:** Removes from `lifecycleSim.ts` the shift cover sim, its report, its group tally and its roster
   builder, with their tests, and the cover tally too if the song sim does not read it. `journeyTurns` and
   `JourneyTurn` then have no caller and go from `melodyJourney.ts`.
 
+  **As built (first of the four):** the cover sim, its report and row, both tallies (the song sim reads neither),
+  `buildShiftSimRoster` and `SIM_MEASURES` (only the cover sim read it) went, with their tests and the shift-roster
+  half of the "sim roster against the real spawn" cases. `Spread`, `percentile` and `isOutDocking` stay: the loop
+  sim's readiness rows and the song run read them. The loop sim's door now reads a `SongLifecycleSnapshot`.
+  `journeyTurns` and `JourneyTurn` could not go yet, because `shiftPlan.ts`, the shift step and `generateRosterStart`
+  still call them. They go in Task 37.
+
   **Proof:** Read — a deletion.
 
   **Acceptance criteria:**
-  - [ ] `lifecycleSim.ts` holds the song sim, the loop sim and what they share, and nothing of the shift plan.
-  - [ ] `journeyAt`, `journeyShares` and `robotJourney` pass their tests unmodified.
+  - [x] `lifecycleSim.ts` holds the song sim, the loop sim and what they share, and nothing of the shift plan.
+  - [x] `journeyAt`, `journeyShares` and `robotJourney` pass their tests unmodified.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/lifecycleSim.test.ts src/engine/melodyJourney.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/systems/lifecycleSim.test.ts src/engine/melodyJourney.test.ts` passes. (129 pass, 1
+        skipped: the door report, which needs `LIFECYCLE_SIM_REPORT`.)
+  - [x] `npm run build:types`, `npm run lint` clean. (Lint: the 4 old warnings.)
 
   **Dependencies:** Task 37.
 

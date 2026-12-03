@@ -7,15 +7,13 @@ import { createNoise2D, type NoiseFunction2D } from 'simplex-noise';
 import { DockingState, type JobType, type RobotActivity } from '../types/Robot';
 import type { Actor } from '../types/Actor';
 import type { Vec2 } from '../types/Vec2';
-import { generateRosterStart, generateSongStart } from './spawnSystem';
-import { stepShiftLifecycle, stepSongLifecycle } from './robotSystems';
-import type { RobotLifecycleSnapshot, ShiftLifecycleSnapshot, SongLifecycleSnapshot } from './robotSystems';
+import { generateSongStart } from './spawnSystem';
+import { stepSongLifecycle } from './robotSystems';
+import type { RobotLifecycleSnapshot, SongLifecycleSnapshot } from './robotSystems';
 import { setlistSize, songOf, type SongEnv } from '../engine/songForm';
 import { OPENER, SHAPES } from '../data/songTables';
 import type { SectionType, Song, SongState } from '../types/song';
 import { robotLoadToLimits } from '../utils/audioBudget';
-import { groupIdOf, groupJourneyKey, type ShiftEnv } from './shiftPlan';
-import { journeyTurns } from '../engine/melodyJourney';
 import { isWorkSiteEligible } from './jobHosts';
 import { getWorkSite } from './workSites';
 import { assignStationsAtLoad, deriveStations, hostObstacles, nearestFreeStation, type Station } from './stations';
@@ -31,14 +29,12 @@ import {
   STATION_ARC_SECONDS,
   SWIM_SPEED,
   WAIT_RETRY_SECONDS,
-  BATTERY_CRITICAL_THRESHOLD,
 } from '../constants';
 
 /**
  * Headless lifecycle sims (docs/specs/ROBOT_JOBS_AND_STATIONS.md §5.2). Pure: real seeded rosters,
- * the real stepShiftLifecycle, no store, no BeatClock, no GSAP.
+ * the real stepSongLifecycle, no store, no BeatClock, no GSAP.
  *
- * - Shift cover (roadmap 94 Task 17): silence, groups and turns over the grid at a tempo.
  * - Songs (roadmap 97 Task 26): each world through its opener and one whole setlist on stepSongLifecycle.
  * - Loop (Task 15): the work loop's decisions (spec §1.7) in seconds against the lifecycle in
  *   measures at a given BPM — readiness (waiting, switches) and handoff (turn-backs, a robot
@@ -54,25 +50,10 @@ const GRID_AXIS = [-200, -160, -120, -80, -40, 0, 40, 80, 120, 160, 200];
 /** The districts tests' 121 real locale coordinates (src/systems/districts.test.ts). */
 export const SIM_SEED_COORDS: ReadonlyArray<{ x: number; y: number }> = GRID_AXIS.flatMap((x) => GRID_AXIS.map((y) => ({ x, y })));
 
-/** Measures per seed per candidate. */
-export const SIM_MEASURES = 2000;
-
 /** The noise map a live locale at (x, y) gets (noiseMaps.ts's getLocaleNoiseMap with no
  *  attenuation-style override) — built directly, so the sim never reads or fills that cache. */
 export function simNoiseMap(x: number, y: number): NoiseFunction2D {
   return createNoise2D(alea(`${x}:${y}`));
-}
-
-// ========================================
-// ROSTER
-// ========================================
-
-/**
- * The roster a fresh locale on this noise map starts with under the shift plan (roadmap 94 Task 15, spec §1.13):
- * generateRosterStart's start at `env`'s tempo and world from measure 0, as snapshots for stepShiftLifecycle.
- */
-export function buildShiftSimRoster(noiseMap: NoiseFunction2D, env: ShiftEnv): ShiftLifecycleSnapshot[] {
-  return generateRosterStart(noiseMap, { ...env, startMeasure: 0 }).map((start, i) => ({ id: `sim-${i}`, ...start }));
 }
 
 // ========================================
@@ -87,261 +68,6 @@ export function percentile(values: readonly number[], p: number): number {
   return sorted[rank - 1];
 }
 
-// ========================================
-// COVER TALLY (no-silence Task 1)
-// ========================================
-
-/** What the cover tally reads off a roster — nothing else. */
-export type CoverSnapshot = Pick<RobotLifecycleSnapshot, 'id' | 'docking' | 'batteryLevel'>;
-
-export interface CoverTallyRobot {
-  id: string;
-  /** Measures on which the robot became Active (it was not Active the measure before). */
-  landings: number[];
-  /** The commonest gap between landings, the shorter on a tie; undefined with fewer than two landings. */
-  cycle?: number;
-  /** Measures sounding (Active or Recalled) over measures observed; 0 when none were. */
-  heardShare: number;
-}
-
-export interface CoverTallyResult {
-  measures: number;
-  /** soundingHistogram[n]: the measures after which n robots were sounding. */
-  soundingHistogram: number[];
-  silentMeasures: number;
-  /** Every stay's length in measures, in the order they ended; one still open at the end counts at its length so far. */
-  stays: number[];
-  /** Measures after which at least one robot was in a stay. */
-  stayMeasures: number;
-  /** In start-roster order. */
-  robots: CoverTallyRobot[];
-}
-
-export interface CoverTally {
-  /** One post-tick roster: measure 1 first, then 2, and so on. */
-  observe(roster: readonly CoverSnapshot[]): void;
-  result(): CoverTallyResult;
-}
-
-/** Spec §1.1: a robot is sounding while Active or Recalled. Since backlog 84 a Docked robot still on its way home also
- *  sounds (the silence begins at 'charging'), and this docking-only sim cannot see that, so it under-counts sounding
- *  robots: its "never silent" result is a floor and still holds (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §7.1 A6). */
-const isSounding = (r: CoverSnapshot) => r.docking === DockingState.Active || r.docking === DockingState.Recalled;
-
-/** Spec §1.1: a stay is a robot still Active at or below critical after a tick. */
-const isStaying = (r: CoverSnapshot) => r.docking === DockingState.Active && r.batteryLevel <= BATTERY_CRITICAL_THRESHOLD;
-
-/** The commonest value, the smaller on a tie; undefined for an empty list. */
-function commonest(values: readonly number[]): number | undefined {
-  const counts = new Map<number, number>();
-  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
-  let best: number | undefined;
-  for (const [v, n] of counts) {
-    const bestCount = best === undefined ? 0 : counts.get(best)!;
-    if (n > bestCount || (n === bestCount && v < best!)) best = v;
-  }
-  return best;
-}
-
-/**
- * The cover sim's accumulator (spec §1.5): fed one post-tick roster per measure, it counts silent
- * measures, stays, robots sounding and each robot's landings on Active. Seeded with the starting
- * roster so the first measure's landings are known. Reads id, docking and battery only; keeps its own
- * copies, so the rosters it is handed are never touched.
- */
-export function createCoverTally(
-  startRoster: readonly CoverSnapshot[],
-  /** What counts as a stay; the battery rule (Active at or under critical) unless handed another (the shift step's:
-   *  Active with no exit turn, roadmap 94). */
-  staying: (r: CoverSnapshot) => boolean = isStaying,
-): CoverTally {
-  let measures = 0;
-  const soundingHistogram: number[] = [];
-  let silentMeasures = 0;
-  const stays: number[] = [];
-  let stayMeasures = 0;
-  const robots = new Map(
-    startRoster.map((r) => [r.id, { wasActive: r.docking === DockingState.Active, landings: [] as number[], sounding: 0, stay: 0 }]),
-  );
-
-  return {
-    observe(roster) {
-      measures++;
-      let sounding = 0;
-      let anyStaying = false;
-      for (const r of roster) {
-        let robot = robots.get(r.id);
-        if (!robot) {
-          robot = { wasActive: false, landings: [], sounding: 0, stay: 0 };
-          robots.set(r.id, robot);
-        }
-        const active = r.docking === DockingState.Active;
-        if (active && !robot.wasActive) robot.landings.push(measures);
-        robot.wasActive = active;
-        if (isSounding(r)) {
-          sounding++;
-          robot.sounding++;
-        }
-        if (staying(r)) {
-          robot.stay++;
-          anyStaying = true;
-        } else if (robot.stay > 0) {
-          stays.push(robot.stay);
-          robot.stay = 0;
-        }
-      }
-      while (soundingHistogram.length <= sounding) soundingHistogram.push(0);
-      soundingHistogram[sounding]++;
-      if (anyStaying) stayMeasures++;
-      if (sounding === 0) silentMeasures++;
-    },
-
-    result() {
-      // Read open stays without closing them, so result() can be called again.
-      const openStays = [...robots.values()].filter((r) => r.stay > 0).map((r) => r.stay);
-      return {
-        measures,
-        soundingHistogram: [...soundingHistogram],
-        silentMeasures,
-        stays: [...stays, ...openStays],
-        stayMeasures,
-        robots: [...robots].map(([id, r]) => {
-          const gaps = r.landings.slice(1).map((m, i) => m - r.landings[i]);
-          return { id, landings: [...r.landings], cycle: commonest(gaps), heardShare: measures > 0 ? r.sounding / measures : 0 };
-        }),
-      };
-    },
-  };
-}
-
-// ========================================
-// GROUP TALLY (roadmap 94 Task 16, docs/specs/COMPANIES_TOGETHER_ON_JOURNEY_TURNS.md §5.3)
-// ========================================
-
-/** What the group tally reads off a roster: id, docking and the group. */
-export type GroupSnapshot = Pick<ShiftLifecycleSnapshot, 'id' | 'docking' | 'companyId'>;
-
-/** Whether `measure` is a turning measure of `robot`'s group's journey. */
-export type TurnReader = (robot: Pick<GroupSnapshot, 'companyId'>, measure: number) => boolean;
-
-export interface GroupTallyResult {
-  /** Measures, summed over companies, with any member sounding (Active or Recalled). */
-  companySounding: number;
-  /** Of those, the measures with not every member sounding. */
-  companyApart: number;
-  /** A company going from out (any member sounding) to home (none). */
-  companyExits: number;
-  /** Of those, the ones whose members all docked on one measure. */
-  groupExits: number;
-  /** Every robot docking from out. */
-  exits: number;
-  /** Of those, the ones whose exit turn, the bar before the landing, is a turning measure of the group's journey. */
-  exitsOnTurn: number;
-  /** Every group coming out (its first member sounding after none was). */
-  entrances: number;
-  /** Of those, the ones landing on a turning measure. */
-  entrancesOnTurn: number;
-  /** Every group span out, from coming out to the measure it is all home, in bars; spans begun before the start are
-   *  not counted, nor one still open at the end. */
-  timesOut: number[];
-  /** Every group span home, from all home to coming out again, in bars; counted as timesOut is. */
-  timesHome: number[];
-}
-
-export interface GroupTally {
-  /** One post-tick roster: measure 1 first, then 2, and so on. */
-  observe(roster: readonly GroupSnapshot[]): void;
-  result(): GroupTallyResult;
-}
-
-const isOutDocking = (d: DockingState) => d === DockingState.Active || d === DockingState.Recalled;
-
-/**
- * The group tally (spec §5.3), beside the cover tally: fed one post-tick roster per measure and a turn reader, it
- * counts each company's apart share and group exits, each exit's and group entrance's landing on a turn, and every
- * group's spans out and home. A group is a company (`companyId`) or one robot alone. Reads id, docking and the group
- * only, so it runs on either step; keeps its own state, so the rosters it is handed are never touched.
- */
-export function createGroupTally(startRoster: readonly GroupSnapshot[], isTurn: TurnReader): GroupTally {
-  const groupOf = (r: GroupSnapshot) => r.companyId ?? r.id;
-  let measure = 0;
-  const wasOut = new Map(startRoster.map((r) => [r.id, isOutDocking(r.docking)]));
-  /** Per group: out now, the measure its current span began (undefined if before the start), the first member docking
-   *  in its current span out. */
-  const groups = new Map<string, { out: boolean; since?: number; firstDock?: number }>();
-  for (const r of startRoster) {
-    const g = groups.get(groupOf(r)) ?? { out: false };
-    g.out = g.out || isOutDocking(r.docking);
-    groups.set(groupOf(r), g);
-  }
-  const totals = {
-    companySounding: 0,
-    companyApart: 0,
-    companyExits: 0,
-    groupExits: 0,
-    exits: 0,
-    exitsOnTurn: 0,
-    entrances: 0,
-    entrancesOnTurn: 0,
-  };
-  const timesOut: number[] = [];
-  const timesHome: number[] = [];
-
-  return {
-    observe(roster) {
-      measure++;
-      const members = new Map<string, GroupSnapshot[]>();
-      for (const r of roster) {
-        const list = members.get(groupOf(r)) ?? [];
-        list.push(r);
-        members.set(groupOf(r), list);
-        const out = isOutDocking(r.docking);
-        if (wasOut.get(r.id) && !out) {
-          totals.exits++;
-          if (isTurn(r, measure - 1)) totals.exitsOnTurn++;
-          const g = groups.get(groupOf(r));
-          if (g && g.firstDock === undefined) g.firstDock = measure;
-        }
-        wasOut.set(r.id, out);
-      }
-      for (const [id, list] of members) {
-        const g = groups.get(id) ?? { out: false };
-        groups.set(id, g);
-        const sounding = list.filter((r) => isOutDocking(r.docking)).length;
-        const out = sounding > 0;
-        if (list[0].companyId !== undefined && out) {
-          totals.companySounding++;
-          if (sounding < list.length) totals.companyApart++;
-        }
-        if (out && !g.out) {
-          totals.entrances++;
-          if (isTurn(list[0], measure)) totals.entrancesOnTurn++;
-          if (g.since !== undefined) timesHome.push(measure - g.since);
-          g.since = measure;
-          g.firstDock = undefined;
-        } else if (!out && g.out) {
-          if (list[0].companyId !== undefined) {
-            totals.companyExits++;
-            if (g.firstDock === undefined || g.firstDock === measure) totals.groupExits++;
-          }
-          if (g.since !== undefined) timesOut.push(measure - g.since);
-          g.since = measure;
-          g.firstDock = undefined;
-        }
-        g.out = out;
-      }
-    },
-
-    result() {
-      return { ...totals, timesOut: [...timesOut], timesHome: [...timesHome] };
-    },
-  };
-}
-
-// ========================================
-// THE SHIFT COVER SIM (roadmap 94 Task 17, docs/specs/COMPANIES_TOGETHER_ON_JOURNEY_TURNS.md §5.3)
-// ========================================
-
 /** Median, p90 and longest of a list, all 0 for an empty one. */
 export interface Spread {
   median: number;
@@ -349,167 +75,8 @@ export interface Spread {
   longest: number;
 }
 
-export interface ShiftCoverRow {
-  bpm: number;
-  worlds: number;
-  /** Per world. */
-  measures: number;
-  /** Silent measures over every (world, measure). */
-  silentShare: number;
-  worldsWithSilence: number;
-  /** Robots sounding (Active or Recalled) over every (world, measure). */
-  sounding: { mean: number; p10: number; p90: number };
-  /** Of the measures a company has any member sounding, the share where not all do. */
-  apartShare: number;
-  companyExits: number;
-  /** Company exits where every member docked on one measure, over all company exits. */
-  groupExitShare: number;
-  exits: number;
-  /** Robot exits whose exit turn (the bar before the landing) is a turn of the group's journey. */
-  exitsOnTurnShare: number;
-  entrances: number;
-  /** Group entrances (the first member out) landing on a turn of the group's journey. */
-  entrancesOnTurnShare: number;
-  /** Distinct exit turns written that are no turn of the group's journey. */
-  plannedOffTurn: number;
-  /** Group spans out and home, in bars and in seconds at the row's tempo. */
-  timeOut: Spread;
-  timeHome: Spread;
-  timeOutSeconds: Spread;
-  timeHomeSeconds: Spread;
-  /** Stays per 1,000 measures per world, and their lengths in measures: an Active robot with no exit turn. */
-  staysPer1000: number;
-  stayLength: Spread;
-  /** Each robot's heard share, lowest and highest across the grid. */
-  heardShare: { lowest: number; highest: number };
-}
-
-/** The shift step's stay (spec §1.9): Active with no exit turn. */
-const isShiftStaying = (r: CoverSnapshot & { exitsAtMeasure?: number }) => r.docking === DockingState.Active && r.exitsAtMeasure === undefined;
-
-/** Whether `measure` is a turn of `robot`'s group's journey in `worldKey`. */
-const turnReaderFor =
-  (worldKey: string): TurnReader =>
-  (robot, measure) =>
-    journeyTurns(groupJourneyKey(worldKey, robot), measure, measure).length === 1;
-
-/**
- * The cover sim on the shift step at each tempo (spec §5.3): every world's roster stepped `measures` times, fed to a
- * cover tally and a group tally, pooled into one row per tempo. Pure: no store, no BeatClock.
- */
-export function runShiftCoverSim(options: {
-  coords?: ReadonlyArray<{ x: number; y: number }>;
-  measures?: number;
-  bpms?: readonly number[];
-} = {}): ShiftCoverRow[] {
-  const { coords = SIM_SEED_COORDS, measures = SIM_MEASURES, bpms = [60] } = options;
-  return bpms.map((bpm) => shiftCoverRow(coords, measures, bpm));
-}
-
-/** A row's two spans in seconds at its own tempo. */
-function withSeconds(row: ShiftCoverRow): ShiftCoverRow {
-  const toSeconds = (s: Spread): Spread => {
-    const k = (BEATS_PER_MEASURE * 60) / row.bpm;
-    return { median: s.median * k, p90: s.p90 * k, longest: s.longest * k };
-  };
-  return { ...row, timeOutSeconds: toSeconds(row.timeOut), timeHomeSeconds: toSeconds(row.timeHome) };
-}
-
-function shiftCoverRow(coords: ReadonlyArray<{ x: number; y: number }>, measures: number, bpm: number): ShiftCoverRow {
-  const sounding: number[] = [];
-  const stays: number[] = [];
-  const heard: number[] = [];
-  const timesOut: number[] = [];
-  const timesHome: number[] = [];
-  const counts = { companySounding: 0, companyApart: 0, companyExits: 0, groupExits: 0, exits: 0, exitsOnTurn: 0, entrances: 0, entrancesOnTurn: 0 };
-  let silentMeasures = 0;
-  let worldsWithSilence = 0;
-  let plannedOffTurn = 0;
-
-  for (const { x, y } of coords) {
-    const worldKey = `${x}:${y}`;
-    const env = { bpm, worldKey };
-    const noiseMap = simNoiseMap(x, y);
-    const isTurn = turnReaderFor(worldKey);
-    let roster = buildShiftSimRoster(noiseMap, env);
-    const cover = createCoverTally(roster, isShiftStaying);
-    const groups = createGroupTally(roster, isTurn);
-    const planned = new Set<string>();
-    for (let measure = 1; measure <= measures; measure++) {
-      roster = stepShiftLifecycle(roster, measure, env);
-      cover.observe(roster);
-      groups.observe(roster);
-      for (const r of roster) {
-        if (r.exitsAtMeasure === undefined) continue;
-        const key = `${groupIdOf(r)}@${r.exitsAtMeasure}`;
-        if (planned.has(key)) continue;
-        planned.add(key);
-        if (!isTurn(r, r.exitsAtMeasure)) plannedOffTurn++;
-      }
-    }
-    const c = cover.result();
-    c.soundingHistogram.forEach((count, n) => {
-      for (let i = 0; i < count; i++) sounding.push(n);
-    });
-    silentMeasures += c.silentMeasures;
-    if (c.silentMeasures > 0) worldsWithSilence++;
-    stays.push(...c.stays);
-    for (const r of c.robots) heard.push(r.heardShare);
-    const g = groups.result();
-    for (const k of Object.keys(counts) as (keyof typeof counts)[]) counts[k] += g[k];
-    timesOut.push(...g.timesOut);
-    timesHome.push(...g.timesHome);
-  }
-
-  const samples = coords.length * measures;
-  const spread = (values: readonly number[]): Spread =>
-    values.length > 0 ? { median: percentile(values, 50), p90: percentile(values, 90), longest: percentile(values, 100) } : { median: 0, p90: 0, longest: 0 };
-  const share = (n: number, of: number) => (of > 0 ? n / of : 0);
-  return withSeconds({
-    bpm,
-    worlds: coords.length,
-    measures,
-    silentShare: share(silentMeasures, samples),
-    worldsWithSilence,
-    sounding: {
-      mean: sounding.length > 0 ? sounding.reduce((s, v) => s + v, 0) / sounding.length : 0,
-      p10: sounding.length > 0 ? percentile(sounding, 10) : 0,
-      p90: sounding.length > 0 ? percentile(sounding, 90) : 0,
-    },
-    apartShare: share(counts.companyApart, counts.companySounding),
-    companyExits: counts.companyExits,
-    groupExitShare: share(counts.groupExits, counts.companyExits),
-    exits: counts.exits,
-    exitsOnTurnShare: share(counts.exitsOnTurn, counts.exits),
-    entrances: counts.entrances,
-    entrancesOnTurnShare: share(counts.entrancesOnTurn, counts.entrances),
-    plannedOffTurn,
-    timeOut: spread(timesOut),
-    timeHome: spread(timesHome),
-    timeOutSeconds: spread([]),
-    timeHomeSeconds: spread([]),
-    staysPer1000: share(stays.length, samples) * 1000,
-    stayLength: spread(stays),
-    heardShare: { lowest: heard.length > 0 ? Math.min(...heard) : 0, highest: Math.max(0, ...heard) },
-  });
-}
-
-/** The shift cover rows as a markdown table — for Results. Seconds at the row's tempo. */
-export function formatShiftCoverReport(rows: readonly ShiftCoverRow[]): string {
-  const pct = (v: number) => `${(v * 100).toFixed(1)} %`;
-  const bars = (s: Spread) => `${s.median}, ${s.p90}, ${s.longest}`;
-  const secs = (s: Spread) => `${Math.round(s.median)}, ${Math.round(s.p90)}, ${Math.round(s.longest)}`;
-  const lines = [
-    '| BPM | Silent | Sounding (mean, p10–p90) | Apart | Group exits | Exits on a turn | Entrances on a turn | Time out, bars (median, p90, longest) | Time out, s | Time home, bars | Time home, s | Stays / 1,000 | Stay length | Heard share (lowest–highest) |',
-    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
-  ];
-  for (const r of rows) {
-    lines.push(
-      `| ${r.bpm} | ${pct(r.silentShare)} | ${r.sounding.mean.toFixed(2)}, ${r.sounding.p10}–${r.sounding.p90} | ${pct(r.apartShare)} | ${pct(r.groupExitShare)} of ${r.companyExits} | ${pct(r.exitsOnTurnShare)} | ${pct(r.entrancesOnTurnShare)} | ${bars(r.timeOut)} | ${secs(r.timeOutSeconds)} | ${bars(r.timeHome)} | ${secs(r.timeHomeSeconds)} | ${r.staysPer1000.toFixed(2)} | ${bars(r.stayLength)} | ${pct(r.heardShare.lowest)}–${pct(r.heardShare.highest)} |`,
-    );
-  }
-  return lines.join('\n');
-}
+/** Out: Active or Recalled, so heard in the world. */
+const isOutDocking = (d: DockingState) => d === DockingState.Active || d === DockingState.Recalled;
 
 // ========================================
 // THE SONG SIM (roadmap 97 Task 26, docs/specs/SONG_FORM.md §5.1, §5.3)
@@ -1101,7 +668,7 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
    *  late. On time: the bar line of its hold, its fade over the hold's last bar (or what is left of it). Late: the next
    *  bar line with half a measure or more left, else the one after. */
   const atTheDoor = (r: SimRobot, t: number): number => {
-    const snapshot = lifecycle[robots.indexOf(r)] as ShiftLifecycleSnapshot;
+    const snapshot = lifecycle[robots.indexOf(r)] as SongLifecycleSnapshot;
     const member = snapshot.companyId !== undefined;
     const half = measureSeconds / 2;
     result.arrivals++;
