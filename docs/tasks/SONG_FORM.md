@@ -1126,7 +1126,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** S (one function re-pointed, one test)
 
-- [ ] **Task 33: `AudioEngine.stepNotes` — a note takes its chord from the section**
+- [x] **Task 33: `AudioEngine.stepNotes` — a note takes its chord from the section**
 
   **Description:** Spec §1.10. `activeWorld()` hands on the locale's `song`, and `stepNotes` reads the measure's
   chord as `chordRow(chordRowAt(song, at.measure, env))` with the engine's own tempo. `paletteForMeasure` and its
@@ -1137,20 +1137,26 @@ names it in the commit. One commit per task.
   old lap's chord for that measure.
 
   **Acceptance criteria:**
-  - [ ] A note is pitched from the playing section's chord, and the first step of a new section from that section's
+  - [x] A note is pitched from the playing section's chord, and the first step of a new section from that section's
         first chord, whichever of the engine and the tick runs first.
-  - [ ] In a gap a soloed robot in its station plays the song's last chord; with no song a note plays row 0.
-  - [ ] `harmonySystem.ts` exports no `paletteForMeasure`; `stepInPalette`'s tests pass on `chordRow` fixtures.
+  - [x] In a gap a soloed robot in its station plays the song's last chord; with no song a note plays row 0.
+  - [x] `harmonySystem.ts` exports no `paletteForMeasure`; `stepInPalette`'s tests pass on `chordRow` fixtures.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/AudioEngine.test.ts src/engine/harmonySystem.test.ts` passes.
-  - [ ] Each test file that mocks `harmonySystem` is found with Grep and run.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/AudioEngine.test.ts src/engine/harmonySystem.test.ts` passes.
+  - [x] Each test file that mocks `harmonySystem` is found with Grep and run.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 30.
 
   **Files:** `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.test.ts`, `src/engine/harmonySystem.ts`,
   `src/engine/harmonySystem.test.ts`
+
+  **As built (2026-12-03):** the engine's own tempo is its transport's `bpm` (which `setBPM` writes), or Tone's
+  default 120 before there is a reading; it only lays out a section not yet laid. `scripts/perf/robot-loudness.mjs`
+  called `paletteForMeasure` too, which the plan did not list: its held note reads row 0 (the same C as before) and
+  its own-melody run reads the world opener's chords. The probe was not re-run, so its recorded runs
+  (`docs/PERFORMANCE.md`, `docs/tasks/ROBOT_LOUDNESS_FLOOR.md`) predate the change. Only `AudioEngine.test.ts` mocks `harmonySystem`.
 
   **Estimated scope:** M (one read changed, one export removed, two test files)
 

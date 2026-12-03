@@ -1,49 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { CHORD_ROW_COUNT, chordRow, paletteForMeasure, stepInPalette } from './harmonySystem';
+import { CHORD_ROW_COUNT, chordRow, stepInPalette } from './harmonySystem';
 
 // The chord table read by row (docs/specs/SONG_FORM.md §1.3, §1.10): a progression names rows, so a row is read by
-// its number, not by a measure's lap.
+// its number, not by a measure's lap. The lap (paletteForMeasure and its two measures a row) went with roadmap 97
+// Task 33; its literal table stays here, read by row.
 describe('chordRow', () => {
-  const C_ROW = ['C', 'G', 'E', 'D', 'B', 'C', 'E', 'G'];
-  const E7_ROW = ['E', 'C', 'G#', 'D', 'Bb', 'E', 'G#', 'B'];
-
-  it('holds twelve rows', () => {
-    expect(CHORD_ROW_COUNT).toBe(12);
-  });
-
-  it('reads row 0 as the C row and row 11 as the E7 row, eight note names each', () => {
-    expect(chordRow(0)).toEqual(C_ROW);
-    expect(chordRow(11)).toEqual(E7_ROW);
-  });
-
-  it('reads every row as the palette that plays it today: paletteForMeasure(m) is chordRow(floor(m / 2)) for 48 measures', () => {
-    for (let m = 0; m < 48; m += 1) expect(chordRow(Math.floor(m / 2))).toEqual(paletteForMeasure(m));
-  });
-
-  it('returns a copy: changing a returned row leaves the next read unchanged', () => {
-    const first = chordRow(0);
-    first[0] = 'Z';
-    first.push('X');
-    expect(chordRow(0)).toEqual(C_ROW);
-    expect(paletteForMeasure(0)).toEqual(C_ROW);
-  });
-
-  it('wraps a row outside 0 to 11 round the table, both ways, so no read is undefined', () => {
-    expect(chordRow(12)).toEqual(C_ROW);
-    expect(chordRow(23)).toEqual(E7_ROW);
-    expect(chordRow(25)).toEqual(chordRow(1));
-    expect(chordRow(-1)).toEqual(E7_ROW);
-    expect(chordRow(-12)).toEqual(C_ROW);
-    expect(chordRow(-13)).toEqual(E7_ROW);
-  });
-});
-
-// The palette is a pure function of the measure (docs/specs/ONE_MUSIC_CLOCK.md §4.3): no repeat, no stored palette,
-// so nothing here mocks the clock.
-describe('paletteForMeasure', () => {
-  // The twelve entries as literal note content, so a drift in the table or the index math fails on a wrong note.
-  const ENTRIES = [
+  // The twelve rows as literal note content, so a drift in the table or the index math fails on a wrong note.
+  const ROWS = [
     ['C', 'G', 'E', 'D', 'B', 'C', 'E', 'G'],
     ['C', 'G', 'F', 'D', 'A', 'C', 'F', 'F'],
     ['D', 'A', 'F', 'D', 'A', 'C', 'F', 'D'],
@@ -57,31 +21,31 @@ describe('paletteForMeasure', () => {
     ['B', 'F#', 'D#', 'C#', 'A', 'B', 'D#', 'F#'],
     ['E', 'C', 'G#', 'D', 'Bb', 'E', 'G#', 'B'],
   ];
-  // Measure m plays entry floor(m / 2) % 12, written out rather than recomputed.
-  const ENTRY_AT_MEASURE = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 0, 0];
+  const C_ROW = ROWS[0];
+  const E7_ROW = ROWS[11];
 
-  it.each(ENTRY_AT_MEASURE.map((entry, measure) => [measure, entry]))('measure %i plays entry %i', (measure, entry) => {
-    expect(paletteForMeasure(measure)).toEqual(ENTRIES[entry]);
+  it('holds twelve rows', () => {
+    expect(CHORD_ROW_COUNT).toBe(12);
   });
 
-  it('holds each entry for two measures: 1 is still entry 0, 23 still entry 11', () => {
-    expect(paletteForMeasure(1)).toEqual(ENTRIES[0]);
-    expect(paletteForMeasure(23)).toEqual(ENTRIES[11]);
+  it.each(ROWS.map((row, i) => [i, row]))('reads row %i as written, eight note names', (i, row) => {
+    expect(chordRow(i as number)).toEqual(row);
   });
 
-  it('wraps on every lap, not only the first: measure 24 and 48 give entry 0, 241 entry 0, 263 entry 11', () => {
-    expect(paletteForMeasure(24)).toEqual(ENTRIES[0]);
-    expect(paletteForMeasure(48)).toEqual(ENTRIES[0]);
-    expect(paletteForMeasure(241)).toEqual(ENTRIES[0]);
-    expect(paletteForMeasure(263)).toEqual(ENTRIES[11]);
-  });
-
-  it('returns a copy: mutating the result leaves the next call unchanged', () => {
-    const first = paletteForMeasure(4);
+  it('returns a copy: changing a returned row leaves the next read unchanged', () => {
+    const first = chordRow(4);
     first[0] = 'Z';
     first.push('X');
-    expect(paletteForMeasure(4)).toEqual(ENTRIES[2]);
-    expect(paletteForMeasure(5)).toEqual(ENTRIES[2]);
+    expect(chordRow(4)).toEqual(ROWS[4]);
+  });
+
+  it('wraps a row outside 0 to 11 round the table, both ways, so no read is undefined', () => {
+    expect(chordRow(12)).toEqual(C_ROW);
+    expect(chordRow(23)).toEqual(E7_ROW);
+    expect(chordRow(25)).toEqual(chordRow(1));
+    expect(chordRow(-1)).toEqual(E7_ROW);
+    expect(chordRow(-12)).toEqual(C_ROW);
+    expect(chordRow(-13)).toEqual(E7_ROW);
   });
 });
 
@@ -159,9 +123,9 @@ describe('stepInPalette', () => {
     expect(stepInPalette(CGE, 2, 4, 6, [4, 4])).toEqual({ note: 'E', octave: 4 });
   });
 
-  it('every step from every slot of every palette lands inside the range when the event is inside it', () => {
-    for (let measure = 0; measure < 24; measure += 2) {
-      const palette = paletteForMeasure(measure);
+  it('every step from every slot of every row lands inside the range when the event is inside it', () => {
+    for (let row = 0; row < CHORD_ROW_COUNT; row += 1) {
+      const palette = chordRow(row);
       for (let slot = 0; slot < 8; slot++) {
         for (const octave of [3, 4]) {
           for (let step = -7; step <= 7; step++) {

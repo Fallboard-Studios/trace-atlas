@@ -12,7 +12,9 @@ import type { ADSREnvelope, MelodyEvent, NoteDuration, WaveformType, Robot, Robo
 import type { OscillatorLayer } from '../types/layeredAudio';
 import { GLOBAL_LFO_TARGET_IDS, type RobotLfoTargetId } from '../types/lfo';
 import { ROBOT_SENDS, isRoomSendKey, recordByEngineKey, robotSendLevels, type SendEngineKey } from '../data/robotSends';
-import { paletteForMeasure, stepInPalette } from './harmonySystem';
+import { chordRow, stepInPalette } from './harmonySystem';
+import { chordRowAt } from './songForm';
+import type { SongState } from '../types/song';
 import { resetBeatClock, initBeatClock, positionAt, getTickSeconds, type MusicPosition } from './beatClock';
 import { MIN_LEAD, MAX_POLYPHONY, FILTER_RAMP_SECONDS, PERFORMANCE_MIN, PERFORMANCE_MAX, HUMANIZE_MIN_MS, HUMANIZE_MAX_MS, MIN_SOUNDING_SECONDS, CUT_RELEASE_SECONDS, NOTE_LATENCY_MAX_SECONDS, STATION_FADE_RECOVER_SECONDS, DEFAULT_NOTE_OCTAVE, JOURNEY_BUSY_ACCENT_GAIN, JOURNEY_BUSY_LENGTH_CUT, JOURNEY_CALM_VELOCITY_CUT } from '../constants';
 import { emitRobotNote, getNotePreviewSeconds, hasRobotNoteListener } from './noteEvents';
@@ -956,17 +958,33 @@ function humanizeOffsetFor(position: number, roster: readonly Robot[]): (robotId
 // A STEP'S NOTES
 // ========================================
 
-/** The active world as a step reads it: its robots, and its key (its coordinates; the locale's id for one with none). */
+/** The active world as a step reads it: its robots, its key (its coordinates; the locale's id for one with none), and
+ *  where it is in its setlist (the locale's song; none before the lifecycle's first tick). */
 export interface ActiveWorld {
   roster: readonly Robot[];
   worldKey: string;
+  song?: SongState;
 }
 
 /** One read of the store for the active world. */
 function activeWorld(): ActiveWorld {
   const localeId = getActiveLocaleId();
   const locale = useLocaleStore.getState().locales?.[localeId];
-  return { roster: locale?.robots ?? [], worldKey: locale?.coordinates ? worldKeyOf(locale.coordinates) : localeId };
+  return { roster: locale?.robots ?? [], worldKey: locale?.coordinates ? worldKeyOf(locale.coordinates) : localeId, song: locale?.song };
+}
+
+/** Tone's own transport tempo, read when the engine's transport has none to give (a section laid ahead needs one). */
+const TONE_DEFAULT_BPM = 120;
+
+/** The engine's own tempo: its transport's, which setBPM writes; Tone's default before there is a reading. */
+function engineBpm(): number {
+  try {
+    const bpm = (_transport ?? Tone.getTransport())?.bpm?.value;
+    if (typeof bpm === 'number' && Number.isFinite(bpm) && bpm > 0) return bpm;
+  } catch {
+    // No transport: the default below.
+  }
+  return TONE_DEFAULT_BPM;
 }
 
 /**
@@ -975,8 +993,9 @@ function activeWorld(): ActiveWorld {
  * The one place that turns a step into notes, so the trigger (processMelodyStep) and an early announcement read the
  * same thing and cannot drift. Pure as far as the audio goes: it schedules nothing and counts no voice.
  *
- * - pitch: `paletteForMeasure(at.measure)` at the event's note index, with its octave (4 if none), moved `pitchStep`
- *   palette steps when the event has one (stepInPalette, inside the stored robot's octave range; melody journey §1.7);
+ * - pitch: the chord-table row of the section `at.measure` falls in (chordRowAt on the locale's song, roadmap 97) at
+ *   the event's note index, with its octave (4 if none), moved `pitchStep` palette steps when the event has one
+ *   (stepInPalette, inside the stored robot's octave range; melody journey §1.7);
  * - length: the written NoteDuration, or `sixteenths` sixteenths in seconds at the live tempo when the event has one
  *   (melody journey §1.4), or, for a rested or clipped note, its sounding length in seconds at the live tempo
  *   (floored at MIN_SOUNDING_SECONDS, never longer than written) with a short release (docs/specs/
@@ -993,12 +1012,14 @@ export function stepNotes(at: MusicPosition, time: number, readWorld: () => Acti
   if (!hasRegisteredMelodies()) return [];
   // One store read per step (melody journey §1.7): the robots' settings, the world key and the Humanize seeds. The
   // trigger hands in its own read (`readWorld`), which the step's floor lifts share.
-  const { roster, worldKey } = readWorld();
+  const { roster, worldKey, song } = readWorld();
   const robotOf = (robotId: string) => roster.find((r) => r.id === robotId);
   const bpmTop = getBand('bpm').max;
   const events = entriesForStep(robotOf, worldKey, bpmTop, at);
   if (events.length === 0) return [];
-  const notes = paletteForMeasure(at.measure);
+  // The chord of the section the measure falls in (docs/specs/SONG_FORM.md §1.10): one ahead of the lifecycle's tick is
+  // read from the forecast at the engine's own tempo, so the engine and the tick agree whichever runs first.
+  const notes = chordRow(chordRowAt(song, at.measure, { bpm: engineBpm(), worldKey }));
   const position = at.sixteenth;
   const humanizeOffset = humanizeOffsetFor(position, roster);
   const out: NoteParams[] = [];
