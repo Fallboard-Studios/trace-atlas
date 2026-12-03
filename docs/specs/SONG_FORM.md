@@ -895,15 +895,16 @@ the detail.
   `sessionDiff.test.ts`; Task 33 changed `scripts/perf/robot-loudness.mjs`, which also called `paletteForMeasure`
   (its held note reads row 0; its own-melody run reads the opener's chords). The loudness probe was not re-run, so
   its recorded runs (`docs/PERFORMANCE.md`, `docs/tasks/ROBOT_LOUDNESS_FLOOR.md`) predate the change.
-- **Task 36's tidy was not done:** the song-run harness's `loopRow` duplicates `runReadinessSim` with the shipped
-  cooldown; folding it in was left for Phase 8 and Phase 8 did not take it.
+- **Task 36's tidy came after Phase 9,** not in Phase 8 as the task said: the song-run harness's `loopRow`, which
+  duplicated `runReadinessSim` with the shipped cooldown, became a call to `runReadinessSim` with that candidate
+  alone (Crawford, 2026-12-03: "fix ... the task 36 tidy item"). The run's printed tables, all 494 lines, are the same
+  before and after.
+- **Source comments that described the plan** (found at Task 43, fixed after Phase 9 at the same word):
+  `src/types/Robot.ts`'s `dockingHoldUntilMeasure`, `batteryLevel`, `entersAtMeasure` and `exitsAtMeasure`;
+  `src/constants/index.ts`'s gauge, recall-lead and ease comments; "exit turn" and the old spec's section numbers in
+  `robotSystems.ts` and `stationFadeSystem.ts`.
 
 ### 8.4 Left as it is
 
-- **Source comments that still describe the plan,** found while writing the docs (Task 43) and not changed, since
-  Phase 9 is docs only: `src/types/Robot.ts`'s `batteryLevel` ("Drains while Active, recharges while Docked"),
-  `entersAtMeasure` (cites roadmap 94's spec) and `exitsAtMeasure` ("Absent on an Active robot: it is staying");
-  `src/constants/index.ts`'s `BATTERY_CRITICAL_THRESHOLD` ("the gauge follows the plan"). Several comments in
-  `robotSystems.ts` and `stationFadeSystem.ts` still say "exit turn" for the exit.
 - **Checkpoint F's "Reviewed with Crawford" box** in the plan is unticked; it is his to tick.
 - **Roadmap 97's archive** waits for the merge (the plan's Task 45).

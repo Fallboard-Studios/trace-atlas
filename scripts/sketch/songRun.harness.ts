@@ -8,8 +8,8 @@
 //   for the before and after of Gate A's move) and the slider's ends (20, 200), as formatSongReport's four
 //   tables, then each shape's seconds beside spec §1.5's worked table at that tempo, then each song's first bar after
 //   its gap (the gaps of one bar, and the first cast's robots not yet Active on it: the plan's risk table);
-// - the loop sim on the song step: the work loop over the placed grid at 20, 110 and 200 BPM for ten minutes, the door
-//   on, as formatDoorReport's table;
+// - the loop sim on the song step: runReadinessSim with the shipped site cooldown, the work loop over the placed grid
+//   at 20, 110 and 200 BPM for ten minutes, the door on, as formatDoorReport's table;
 // - spec §5.5's measured criteria, each met or missed: the opener's chorus inside 70 seconds at every seeded tempo, the
 //   song lengths inside the worked table, late members under 5 % of member exits at each loop tempo.
 // Read the output and copy the rows into the plan's Results. A miss is reported as a miss.
@@ -17,28 +17,21 @@
 // ========================================
 // IMPORTS
 // ========================================
-import alea from 'alea';
 import { it } from 'vitest';
 import { BEATS_PER_MEASURE } from '@/constants';
 import { holdFor } from '@/engine/songForm';
 import { placeDistrict } from '@/systems/districts';
 import {
-  SIM_LOOP_BPMS,
+  COOLDOWN_CANDIDATES,
   SIM_LOOP_SECONDS,
   SIM_SEED_COORDS,
-  buildLoopWorld,
-  buildSongSimRoster,
   formatDoorReport,
   formatSongReport,
-  percentile,
-  runLoopSim,
+  runReadinessSim,
   runSongSim,
-  simNoiseMap,
   tallySongRun,
-  type ReadinessRow,
   type SongRunRow,
 } from '@/systems/lifecycleSim';
-import { stepSongLifecycle, type SongLifecycleSnapshot } from '@/systems/robotSystems';
 import { useLocaleStore } from '@/stores/localeStore';
 import { DockingState } from '@/types/Robot';
 import type { SongState } from '@/types/song';
@@ -126,65 +119,6 @@ function firstBars(worlds: ReturnType<typeof runSongSim>): { cast: number; late:
   return out;
 }
 
-/** The work loop on the song step over the placed grid at `bpm`, the door on, pooled as formatDoorReport reads it. */
-function loopRow(worlds: ReadonlyArray<{ x: number; y: number; actors: ReturnType<typeof placeDistrict> }>, bpm: number): ReadinessRow {
-  let memberExits = 0;
-  let lateMembers = 0;
-  let turnBacks = 0;
-  let chargingWhileVisible = 0;
-  let longestDockedVisible = 0;
-  const doorWaits: number[] = [];
-  const waits: number[] = [];
-  const shares: number[] = [];
-  let switches = 0;
-  let stints = 0;
-  for (const { x, y, actors } of worlds) {
-    const noiseMap = simNoiseMap(x, y);
-    const env = { bpm, worldKey: `${x}:${y}` };
-    const start = buildSongSimRoster(noiseMap, env);
-    let song = start.song;
-    const r = runLoopSim({
-      world: buildLoopWorld(actors, noiseMap),
-      roster: start.roster,
-      bpm,
-      seconds: SIM_LOOP_SECONDS,
-      rand: alea(`loop-sim:${x}:${y}:${bpm}`),
-      step: (roster, measure) => {
-        const next = stepSongLifecycle(roster as SongLifecycleSnapshot[], song, measure, env);
-        song = next.song;
-        return next.roster;
-      },
-      door: true,
-    });
-    memberExits += r.memberExits;
-    lateMembers += r.lateMembers;
-    turnBacks += r.turnBacks;
-    chargingWhileVisible += r.chargingWhileVisible;
-    longestDockedVisible = Math.max(longestDockedVisible, r.longestDockedVisible);
-    doorWaits.push(...r.doorWaits);
-    waits.push(...r.waits);
-    shares.push(r.activeSeconds > 0 ? r.waitingSeconds / r.activeSeconds : 0);
-    switches += r.switches;
-    stints += r.stints;
-  }
-  const spread = (v: number[]) => (v.length > 0 ? { median: percentile(v, 50), p90: percentile(v, 90), longest: percentile(v, 100) } : { median: 0, p90: 0, longest: 0 });
-  return {
-    label: 'song step',
-    bpm,
-    meanWaitingShare: shares.reduce((s, v) => s + v, 0) / Math.max(1, shares.length),
-    p95WaitingShare: shares.length > 0 ? percentile(shares, 95) : 0,
-    longestWait: Math.max(0, ...waits),
-    p95Wait: waits.length > 0 ? percentile(waits, 95) : 0,
-    switchesPerStint: stints > 0 ? switches / stints : 0,
-    turnBacks,
-    chargingWhileVisible,
-    longestDockedVisible,
-    memberExits,
-    lateMembers,
-    doorWait: spread(doorWaits),
-  };
-}
-
 it('the song run and the loop sim on the song step (spec §5.3)', () => {
   const started = Date.now();
   const runs = SONG_BPMS.map((bpm) => runSongSim({ coords: SIM_SEED_COORDS, bpm }));
@@ -214,7 +148,9 @@ it('the song run and the loop sim on the song step (spec §5.3)', () => {
     });
     return { x, y, actors: placeDistrict(id) };
   });
-  const loopRows = SIM_LOOP_BPMS.map((bpm) => loopRow(placed, bpm));
+  // The loop sim on the song step: runReadinessSim with the shipped cooldown only (its first candidate), at
+  // SIM_LOOP_BPMS for SIM_LOOP_SECONDS, the door on.
+  const loopRows = runReadinessSim({ worlds: placed, candidates: [COOLDOWN_CANDIDATES[0]] }).rows;
 
   const criteria: string[] = [];
   const seeded = songRows.filter((r) => r.bpm >= SEEDED_MIN_BPM && r.bpm <= SEEDED_MAX_BPM);

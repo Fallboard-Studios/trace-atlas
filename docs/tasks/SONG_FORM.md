@@ -1787,8 +1787,9 @@ robots charging while visible. The run again, `npm run sketch:songs`, 121 placed
 
 Row for row as at Gate A: the harness ran its own loop on the song step from Task 28, with the same draws and the
 shipped cooldown, so the wiring moved none of its numbers. Late members are 0 % of member exits at all three tempos
-(the criterion is under 5 %). The harness's `loopRow` now duplicates `runReadinessSim` with the shipped candidate;
-folding it in is a tidy left for Phase 8 (not done, outside this task's files).
+(the criterion is under 5 %). The harness's `loopRow` duplicated `runReadinessSim` with the shipped candidate;
+folding it in was left for Phase 8, which did not take it. Done after Phase 9 (2026-12-03): the harness calls
+`runReadinessSim` with the shipped cooldown alone, and every table it prints, these rows included, is the same.
 
 ### The browser runs, `?debug` on (Task 41, 2026-12-03)
 
