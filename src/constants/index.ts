@@ -196,20 +196,6 @@ export const SEND_STEP_PERCENT = 1;
  * See docs/specs/archive/ROBOT_SYSTEMS_ENGINE.md and src/systems/robotSystems.ts.
  */
 
-/**
- * A robot's battery size when it carries none (a hand-built robot or snapshot). A company's founder's size scales its
- * shift windows (roadmap 94, shiftPlan.ts's groupSize).
- */
-export const DEFAULT_BATTERY_SIZE = 1;
-
-/**
- * The band every spawned robot's battery size is drawn from, evenly ('robot.batterySize', spawnSystem.ts's
- * generateBatterySize). Crawford's pick at Gate A, 2026-11-11 (docs/tasks/NO_SILENCE_AND_COMPANY_FAMILIES.md, the
- * Gate A summary): the widest of the three bands run, fifteen cycle lengths from 27 to 53 measures.
- */
-export const BATTERY_SIZE_MIN = 0.67;
-export const BATTERY_SIZE_MAX = 1.5;
-
 /** The battery gauge's level on the bar line after a robot's exit turn (roadmap 94: the gauge follows the plan). */
 export const BATTERY_CRITICAL_THRESHOLD = 10;
 /** The battery gauge's level on a robot's entrance. */

@@ -26,8 +26,6 @@ import type { Robot } from '../types/Robot';
 import {
   BATTERY_CRITICAL_THRESHOLD,
   BATTERY_FULL_THRESHOLD,
-  BATTERY_SIZE_MIN,
-  BATTERY_SIZE_MAX,
   BATTERY_EASE_SHARE,
   MAX_ROBOTS,
 } from '../constants';
@@ -143,12 +141,6 @@ describe('robotSystems', () => {
   beforeEach(() => {
     useLocaleStore.setState({ locales: { [DEFAULT_LOCALE_ID]: DEFAULT_LOCALE } });
     vi.clearAllMocks();
-  });
-
-  describe('battery constants', () => {
-    it('the battery-size band is Gate A\'s pick, 0.67-1.5 (Crawford, 2026-11-11)', () => {
-      expect([BATTERY_SIZE_MIN, BATTERY_SIZE_MAX]).toEqual([0.67, 1.5]);
-    });
   });
 
   // Roadmap 97 Task 30 (docs/specs/SONG_FORM.md §1.8, §1.9, §1.11): the tick runs the song step. The shift step's tick

@@ -1366,25 +1366,31 @@ commit after its last reader has gone, and each task below names what it took or
 
   **Estimated scope:** M (two source files, two test files; deletion)
 
-- [ ] **Task 40: `batterySize` goes**
+- [x] **Task 40: `batterySize` goes**
 
   **Description:** Q5, his word. Removes `Robot.batterySize`, `generateBatterySize` and its `'robot.batterySize'`
   draw, the field from the snapshot and the spawn, and `BATTERY_SIZE_MIN`, `BATTERY_SIZE_MAX` and
   `DEFAULT_BATTERY_SIZE`. The battery itself, its gauge and its two thresholds stay.
 
+  **As built (last of the four):** as described, the no-noise-map `alea` fallback for the size too. The cases that
+  pinned the size went: `spawnSystem.test.ts`'s `spawnRobot — batterySize` block (six cases), `robotSystems.test.ts`'s
+  battery-size band case, and the families file's two size lines (its "keeps its own" case lost "battery size" from
+  its title and its field list). `outerTenths` left `spawnSystem.test.ts`'s imports; other files still use it.
+
   **Proof:** Read — a deletion. The roster's seeded pins are the check that no other draw moved.
 
   **Acceptance criteria:**
-  - [ ] No robot, snapshot or constant names a battery size.
-  - [ ] Every other seeded robot value passes its pinned test unmodified.
-  - [ ] The gauge's cases pass unmodified. A save never held the field (it is seeded, not an override), so no save
+  - [x] No robot, snapshot or constant names a battery size. (Grep over `src/` and `scripts/`: no match.)
+  - [x] Every other seeded robot value passes its pinned test unmodified.
+  - [x] The gauge's cases pass unmodified. A save never held the field (it is seeded, not an override), so no save
         changes.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/spawnSystem.test.ts src/systems/spawnSystem.evenDraws.test.ts src/systems/spawnSystem.families.test.ts src/systems/robotSystems.test.ts`
-        passes.
-  - [ ] Each test file that builds a robot with a `batterySize` is found with Grep and run.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/systems/spawnSystem.test.ts src/systems/spawnSystem.evenDraws.test.ts src/systems/spawnSystem.families.test.ts src/systems/robotSystems.test.ts`
+        passes. (With `spawnSystem.songStart.test.ts` and `lifecycleSim.test.ts`: 465 pass, 1 skipped.)
+  - [x] Each test file that builds a robot with a `batterySize` is found with Grep and run. (Those three; no other
+        file set it.)
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 38.
 

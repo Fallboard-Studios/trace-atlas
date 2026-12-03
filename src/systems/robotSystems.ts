@@ -63,9 +63,6 @@ export interface RobotLifecycleSnapshot {
   docking: DockingState;
   batteryLevel: number;
   dockingHoldUntilMeasure?: number;
-  /** The robot's seeded battery size; a company's founder's sizes the company's shift windows (roadmap 94). Absent
-   *  reads as DEFAULT_BATTERY_SIZE. */
-  batterySize?: number;
 }
 
 /**

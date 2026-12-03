@@ -261,13 +261,6 @@ export interface Robot {
   /** 0-100. Drains while Active, recharges while Docked. Seeded at spawn. */
   batteryLevel: number;
   /**
-   * Divides both the drain and the recharge, so a big battery is a long shift and a long charge
-   * (docs/specs/NO_SILENCE_AND_COMPANY_FAMILIES.md §1.3). Drawn once at spawn ('robot.batterySize'),
-   * never user-edited, never shown, never diffed into a session — regenerated identically from the
-   * world seed. Absent reads as DEFAULT_BATTERY_SIZE, the flat rates.
-   */
-  batterySize?: number;
-  /**
    * The measure this robot next lands Active on: its group's entrance turn, or a staggered bar after it
    * (docs/specs/COMPANIES_TOGETHER_ON_JOURNEY_TURNS.md §1.7). Set while it is home. Live lifecycle state like
    * `docking`: replayed, never saved, linked or shown.

@@ -12,7 +12,6 @@ import { getBand } from '../data/bands/loadingContext';
 import { journeyAt, robotJourney } from '../engine/melodyJourney';
 import { calmLimit, developMelody, eventSixteenths } from '../engine/melodyDevelopment';
 import {
-  generateBatterySize,
   generateCompanyMembership,
   generateRobotRosterBaseline,
   spawnInitialCompanies,
@@ -126,16 +125,15 @@ describe('a seeded company is a family at spawn (Company Families Task 5)', () =
       expect(differ.length / MEMBERS.length).toBeGreaterThan(0.5);
     });
 
-    it('a member keeps its own id, name, colour, gem, composition seed, battery size and start', () => {
+    it('a member keeps its own id, name, colour, gem, composition seed and start', () => {
       for (const { key, x, y, member, founder, robot, source } of MEMBERS) {
         const noiseMap = simNoiseMap(x, y);
         expect(founder, `${key} robot ${member}`).toBeLessThan(member);
         expect(robot.id, `${key} robot ${member}`).not.toBe(source.id);
         expect(robot.compositionSeed, `${key} robot ${member}`).toBe(getUniformSeededVal(noiseMap, 'robot.compositionSeed', member));
-        expect(robot.batterySize, `${key} robot ${member}`).toBe(generateBatterySize(noiseMap, member));
       }
       // Across the grid the own draws really are their own, not the founder's by coincidence.
-      for (const field of ['name', 'identityColor', 'gemSeed', 'compositionSeed', 'batterySize', 'masterVolume'] as const) {
+      for (const field of ['name', 'identityColor', 'gemSeed', 'compositionSeed', 'masterVolume'] as const) {
         expect(MEMBERS.some(({ robot, source }) => robot[field] !== source[field]), field).toBe(true);
       }
     });
@@ -206,7 +204,6 @@ describe('a seeded company is a family at spawn (Company Families Task 5)', () =
       expect(inheritedOf(member)).toEqual(inheritedOf(founder));
       expect(member.lineage).toEqual({ founderIndex: 1 });
       expect(member.compositionSeed).toBe(getUniformSeededVal(simNoiseMap(80, -40), 'robot.compositionSeed', 2));
-      expect(member.batterySize).toBe(generateBatterySize(simNoiseMap(80, -40), 2));
     });
 
     it('a founder index with no robot behind it spawns an original', () => {
