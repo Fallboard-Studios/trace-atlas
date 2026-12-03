@@ -8,24 +8,15 @@ import { useAudioStore } from '../stores/audioStore';
 import { subscribeToMeasure, getCurrentMeasure } from '../engine/beatClock';
 import { AudioEngine } from '../engine/AudioEngine';
 import { onLifecycleChange } from './workLoop';
-import {
-  groupIdOf,
-  groupJourneyKey,
-  planEntrance,
-  planExit,
-  recallLeadBars,
-  rescaleAim,
-  turnAtOrAfter,
-  type ShiftEnv,
-} from './shiftPlan';
-import { journeyTurns, worldKeyOf } from '../engine/melodyJourney';
+import { worldKeyOf } from '../engine/melodyJourney';
 import { forecast, openSong, stepSong, type SongEnv } from '../engine/songForm';
 import type { LaidSection, SongState } from '../types/song';
 import {
   BATTERY_CRITICAL_THRESHOLD,
   BATTERY_FULL_THRESHOLD,
   BATTERY_EASE_SHARE,
-  JOURNEY_TIME_MAX,
+  BEATS_PER_MEASURE,
+  RECALL_LEAD_SECONDS,
 } from '../constants';
 
 // ========================================
@@ -100,41 +91,18 @@ export function replayLifecycle(
 }
 
 // ========================================
-// THE SHIFT STEP (roadmap 94, docs/specs/COMPANIES_TOGETHER_ON_JOURNEY_TURNS.md §1.8)
+// THE RECALL LEAD AND THE GAUGE
 // ========================================
 
-/** What the shift step reads and writes of a robot: today's snapshot, the robot's next moves, the tempo they were
- *  scaled at and where they aim (spec §4), and what finds its group (`companyId`, `compositionSeed`). */
-export interface ShiftLifecycleSnapshot extends RobotLifecycleSnapshot {
-  companyId?: string;
-  compositionSeed: number;
-  entersAtMeasure?: number;
-  exitsAtMeasure?: number;
-  shiftBpm?: number;
-  entersAim?: number;
-  exitsAim?: number;
-}
-
-/** Write a robot's entrance and the aim it came from (absent: the entrance itself, as drawn or taken). Every write of
- *  an entrance goes through here, so an aim never outlives its move. */
-function setEntrance(robot: ShiftLifecycleSnapshot, move: number | undefined, aim?: number): void {
-  robot.entersAtMeasure = move;
-  robot.entersAim = aim;
-}
-
-/** Write a robot's exit turn and its aim, as setEntrance. */
-function setExit(robot: ShiftLifecycleSnapshot, move: number | undefined, aim?: number): void {
-  robot.exitsAtMeasure = move;
-  robot.exitsAim = aim;
+/** How many measures before its exit turn a robot is recalled (spec §1.11): RECALL_LEAD_SECONDS in bars at `bpm`,
+ *  rounded up, so the lead is never shorter than the seconds. */
+export function recallLeadBars(bpm: number): number {
+  return Math.ceil((RECALL_LEAD_SECONDS * bpm) / (BEATS_PER_MEASURE * 60));
 }
 
 /** Out: Active or Recalled, so heard in the world (spec §1.8). */
-const isOut = (r: Pick<ShiftLifecycleSnapshot, 'docking'>): boolean =>
+const isOut = (r: Pick<SongLifecycleSnapshot, 'docking'>): boolean =>
   r.docking === DockingState.Active || r.docking === DockingState.Recalled;
-
-/** Home: Docked. An Undocking robot is neither out nor home: it lands Active on its hold, whatever its group does, so
- *  a group's entrance waits for it to come back in (review 2026-11-21). */
-const isHome = (r: Pick<ShiftLifecycleSnapshot, 'docking'>): boolean => r.docking === DockingState.Docked;
 
 /** One measure of a straight line from `level` to `target`, arriving on measure `at` (spec §1.10). */
 function stepToward(level: number, target: number, at: number, measure: number): number {
@@ -158,226 +126,6 @@ function gaugeLevel(level: number, out: boolean, exit: number | undefined, enter
   return enter !== undefined && enter >= measure
     ? stepToward(level, BATTERY_FULL_THRESHOLD, enter, measure)
     : level + (BATTERY_FULL_THRESHOLD - level) * BATTERY_EASE_SHARE;
-}
-
-/**
- * How the step groups a roster's robots: by company, a freelancer alone (groupIdOf), except when one company holds
- * every robot. Then no robot outside the group could ever relieve its stay, so it would stay out for ever; each member
- * comes and goes as its own group instead, and the last Active robot stays, today's rule (review 2026-11-21, Crawford:
- * "last robot stays"). Its journey and draws stay the company's.
- */
-function lifecycleGroupOf(roster: readonly ShiftLifecycleSnapshot[]): (robot: ShiftLifecycleSnapshot) => string {
-  const companyId = roster[0]?.companyId;
-  const wholeRoster = companyId !== undefined && roster.every((r) => r.companyId === companyId);
-  return wholeRoster ? (robot) => robot.id : groupIdOf;
-}
-
-/** One tick of the shift step: the working copy of the roster (written in place, in roster order), the measure, the
- *  world and its tempo, the recall lead in bars at that tempo, and how the roster's robots group. */
-interface ShiftPass {
-  working: ShiftLifecycleSnapshot[];
-  measure: number;
-  env: ShiftEnv;
-  lead: number;
-  groupOf: (robot: ShiftLifecycleSnapshot) => string;
-}
-
-/** `robot`'s group in the working copy, itself included, in roster order. */
-function matesOf(pass: ShiftPass, robot: ShiftLifecycleSnapshot): ShiftLifecycleSnapshot[] {
-  return pass.working.filter((m) => pass.groupOf(m) === pass.groupOf(robot));
-}
-
-/** `robot`'s mates, itself left out. */
-function othersOf(pass: ShiftPass, robot: ShiftLifecycleSnapshot): ShiftLifecycleSnapshot[] {
-  return matesOf(pass, robot).filter((m) => m !== robot);
-}
-
-/** Whether a robot outside `robot`'s group is Active right now, on the working copy (spec §1.9). */
-function outsideActive(pass: ShiftPass, robot: ShiftLifecycleSnapshot): boolean {
-  return pass.working.some((m) => m.docking === DockingState.Active && pass.groupOf(m) !== pass.groupOf(robot));
-}
-
-/** An exit turn a robot brought from another group (spec §1.14): no mate shares it, it is no turn of the group's
- *  journey, and a mate is out on an exit turn of its own. Every exit the plan draws is a turn of the group's journey,
- *  a drifting member's included, so a planned exit is never stray. */
-function isStrayExit(pass: ShiftPass, robot: ShiftLifecycleSnapshot, exit: number): boolean {
-  const others = othersOf(pass, robot);
-  return (
-    others.some((m) => isOut(m) && m.exitsAtMeasure !== undefined) &&
-    !others.some((m) => m.exitsAtMeasure === exit) &&
-    journeyTurns(groupJourneyKey(pass.env.worldKey, robot), exit, exit).length === 0
-  );
-}
-
-/**
- * A tempo change (spec §1.12): a move scaled at another tempo keeps its seconds to go and snaps to a turn, never so
- * near that it fires on this tick. The aim is scaled, not the turn, so a run of changes snaps once (review
- * 2026-11-21). A Recalled or Undocking robot keeps its hold.
- */
-function rescaleForTempo({ measure, env, lead }: ShiftPass, robot: ShiftLifecycleSnapshot): void {
-  if (robot.shiftBpm === undefined || robot.shiftBpm === env.bpm) return;
-  const fromBpm = robot.shiftBpm;
-  const rescale = (move: number, aim: number | undefined, least: number, set: typeof setExit) => {
-    const next = rescaleAim({ aim: aim ?? move, measure, fromBpm, toBpm: env.bpm, least });
-    set(robot, turnAtOrAfter(env.worldKey, robot, next), next);
-  };
-  if (robot.exitsAtMeasure !== undefined && robot.docking !== DockingState.Recalled) {
-    rescale(robot.exitsAtMeasure, robot.exitsAim, lead + 1, setExit);
-  }
-  if (robot.entersAtMeasure !== undefined && robot.docking === DockingState.Docked) {
-    rescale(robot.entersAtMeasure, robot.entersAim, 2, setEntrance);
-  }
-  robot.shiftBpm = env.bpm;
-}
-
-/** The group's exit, drawn from this measure for every member, those still home included (spec §1.6). */
-function drawExit({ measure, env }: ShiftPass, members: ShiftLifecycleSnapshot[]): void {
-  const exits = planExit({ worldKey: env.worldKey, members, from: measure, bpm: env.bpm });
-  members.forEach((m, i) => {
-    setExit(m, exits[i]);
-    m.shiftBpm = env.bpm;
-  });
-}
-
-/** The group's entrance, drawn from this measure for every member, all home; the exits are spent (spec §1.7). */
-function drawEntrance({ measure, env }: ShiftPass, members: ShiftLifecycleSnapshot[]): void {
-  const entrances = planEntrance({ worldKey: env.worldKey, members, from: measure, bpm: env.bpm });
-  members.forEach((m, i) => {
-    setEntrance(m, entrances[i]);
-    setExit(m, undefined);
-    m.shiftBpm = env.bpm;
-  });
-}
-
-/** Docked: begins Undocking one measure before its entrance, holding until it. Out of step (spec §1.14), it first
- *  drops another group's entrance, or takes its group's. */
-function stepDocked(pass: ShiftPass, robot: ShiftLifecycleSnapshot): void {
-  const { measure, env } = pass;
-  // An entrance while its group is out, and no exit drawn with the group's, is another group's: dropped, so the robot
-  // waits for its company's next entrance.
-  if (robot.entersAtMeasure !== undefined && robot.exitsAtMeasure === undefined && othersOf(pass, robot).some(isOut)) {
-    setEntrance(robot, undefined);
-  }
-  if (robot.entersAtMeasure === undefined && othersOf(pass, robot).every(isHome)) {
-    // Home with none, and the whole group home: a mate's entrance (and its aim), or with none, the group's drawn now.
-    const mate = othersOf(pass, robot).find((m) => m.entersAtMeasure !== undefined);
-    if (mate) {
-      setEntrance(robot, mate.entersAtMeasure, mate.entersAim);
-      robot.shiftBpm = env.bpm;
-    } else {
-      drawEntrance(pass, matesOf(pass, robot));
-    }
-  }
-  if (robot.entersAtMeasure !== undefined && measure >= robot.entersAtMeasure - 1) {
-    robot.docking = DockingState.Undocking;
-    robot.dockingHoldUntilMeasure = Math.max(robot.entersAtMeasure, measure + 1);
-  }
-}
-
-/** Undocking: lands Active on its hold, its entrance spent. The group's first member out draws the exit. */
-function stepUndocking(pass: ShiftPass, robot: ShiftLifecycleSnapshot): void {
-  if (robot.dockingHoldUntilMeasure !== undefined && pass.measure < robot.dockingHoldUntilMeasure) return;
-  robot.docking = DockingState.Active;
-  robot.dockingHoldUntilMeasure = undefined;
-  setEntrance(robot, undefined);
-  const members = matesOf(pass, robot);
-  if (!members.some((m) => m.exitsAtMeasure !== undefined)) drawExit(pass, members);
-}
-
-/** Active: recalled with its group the lead before its exit turn, held to the bar line after it, while a robot outside
- *  the group is Active; otherwise the group stays (spec §1.9). Out of step, it drops a stray exit and takes its
- *  group's (spec §1.14). */
-function stepActive(pass: ShiftPass, robot: ShiftLifecycleSnapshot): void {
-  const { measure, env, lead } = pass;
-  if (robot.exitsAtMeasure !== undefined && isStrayExit(pass, robot, robot.exitsAtMeasure)) setExit(robot, undefined);
-  if (robot.exitsAtMeasure === undefined) {
-    // A mate's exit turn it can still make, the earliest, and its aim.
-    const reachable = othersOf(pass, robot)
-      .filter((m) => m.exitsAtMeasure !== undefined && m.exitsAtMeasure - lead > measure)
-      .sort((a, b) => a.exitsAtMeasure! - b.exitsAtMeasure!)[0];
-    if (reachable) {
-      setExit(robot, reachable.exitsAtMeasure, reachable.exitsAim);
-      robot.shiftBpm = env.bpm;
-    } else if (outsideActive(pass, robot)) {
-      // Staying: once a robot outside the group is Active, every staying member takes the first turn of the group's
-      // journey the lead allows, together.
-      const from = measure + lead + 1;
-      const turn = journeyTurns(groupJourneyKey(env.worldKey, robot), from, from + JOURNEY_TIME_MAX)[0];
-      for (const m of matesOf(pass, robot)) {
-        if (m.docking !== DockingState.Active || m.exitsAtMeasure !== undefined) continue;
-        setExit(m, turn.measure);
-        m.shiftBpm = env.bpm;
-      }
-    }
-    return;
-  }
-  if (measure < robot.exitsAtMeasure - lead) return;
-  if (outsideActive(pass, robot)) {
-    // The group goes: every Active member due now is recalled on this tick, held to its exit turn's bar line.
-    for (const m of matesOf(pass, robot)) {
-      if (m.docking !== DockingState.Active || m.exitsAtMeasure === undefined || measure < m.exitsAtMeasure - lead) continue;
-      m.docking = DockingState.Recalled;
-      m.dockingHoldUntilMeasure = Math.max(m.exitsAtMeasure + 1, measure + 1);
-    }
-  } else {
-    // Never silent: nobody outside is out, so the whole group stays, losing its exit turns.
-    for (const m of matesOf(pass, robot)) if (m.docking === DockingState.Active) setExit(m, undefined);
-  }
-}
-
-/** Recalled: lands Docked on its hold. The group's last member home draws the entrance; a member still Undocking (the
- *  last of a stagger) is not home, so it keeps the group's exit and goes in on it first. */
-function stepRecalled(pass: ShiftPass, robot: ShiftLifecycleSnapshot): void {
-  if (robot.dockingHoldUntilMeasure !== undefined && pass.measure < robot.dockingHoldUntilMeasure) return;
-  robot.docking = DockingState.Docked;
-  robot.dockingHoldUntilMeasure = undefined;
-  const members = matesOf(pass, robot);
-  if (members.every(isHome)) drawEntrance(pass, members);
-}
-
-/**
- * One measure of the docking machine for a whole roster when a group's plan on its journey's turns decides when a
- * robot comes and goes (spec §1.8). Pure: one pass over a working copy in roster order, so within-measure ordering
- * matches a real tick; imports no store and no clock. First every robot's moves follow a tempo change
- * (rescaleForTempo); then each robot steps from its docking (stepDocked, stepUndocking, stepActive, stepRecalled), a
- * group's draws written to every member as the first or last of them lands; then each battery steps its gauge. A robot
- * moves at most one state a tick, so a hold is never nearer than the next measure.
- */
-export function stepShiftLifecycle(
-  roster: readonly ShiftLifecycleSnapshot[],
-  measure: number,
-  env: ShiftEnv,
-): ShiftLifecycleSnapshot[] {
-  const working = roster.map((r) => ({ ...r }));
-  const pass: ShiftPass = { working, measure, env, lead: recallLeadBars(env.bpm), groupOf: lifecycleGroupOf(working) };
-
-  for (const robot of working) rescaleForTempo(pass, robot);
-  // The gauge reads each robot as it stood at the top of the tick: a robot landing this tick is still finishing the
-  // phase it was in, so it lands on its target exactly (spec §1.10).
-  const start = working.map((r) => ({ out: isOut(r), exit: r.exitsAtMeasure, enter: r.entersAtMeasure }));
-
-  for (const robot of working) {
-    switch (robot.docking) {
-      case DockingState.Docked:
-        stepDocked(pass, robot);
-        break;
-      case DockingState.Undocking:
-        stepUndocking(pass, robot);
-        break;
-      case DockingState.Active:
-        stepActive(pass, robot);
-        break;
-      case DockingState.Recalled:
-        stepRecalled(pass, robot);
-        break;
-    }
-  }
-
-  working.forEach((robot, i) => {
-    const s = start[i];
-    robot.batteryLevel = gaugeLevel(robot.batteryLevel, s.out, s.exit ?? robot.exitsAtMeasure, s.enter ?? robot.entersAtMeasure, measure);
-  });
-  return working;
 }
 
 // ========================================
@@ -488,26 +236,8 @@ export function stepSongLifecycle(
   return { roster: working, song: now };
 }
 
-/** Builds this robot's ShiftLifecycleSnapshot from live store state: every field the shift step reads or writes. */
-export function toLifecycleSnapshot(robot: Robot): ShiftLifecycleSnapshot {
-  return {
-    id: robot.id,
-    docking: robot.docking,
-    batteryLevel: robot.batteryLevel,
-    dockingHoldUntilMeasure: robot.dockingHoldUntilMeasure,
-    batterySize: robot.batterySize,
-    companyId: robot.companyId,
-    compositionSeed: robot.compositionSeed,
-    entersAtMeasure: robot.entersAtMeasure,
-    exitsAtMeasure: robot.exitsAtMeasure,
-    shiftBpm: robot.shiftBpm,
-    entersAim: robot.entersAim,
-    exitsAim: robot.exitsAim,
-  };
-}
-
 /** Builds this robot's SongLifecycleSnapshot from live store state: every field the song step reads or writes. */
-function toSongSnapshot(robot: Robot): SongLifecycleSnapshot {
+export function toLifecycleSnapshot(robot: Robot): SongLifecycleSnapshot {
   return {
     id: robot.id,
     docking: robot.docking,
@@ -540,7 +270,7 @@ export function tickRobotLifecycle(localeId: string, measure: number): void {
   const robots = locale.robots;
   const env: SongEnv = { bpm: useAudioStore.getState().bpm, worldKey: worldKeyOf(locale.coordinates) };
 
-  const before = robots.map(toSongSnapshot);
+  const before = robots.map(toLifecycleSnapshot);
   const song = locale.song ?? openSong(locale.createdAtMeasure, env, before);
   const { roster: after, song: now } = stepSongLifecycle(before, song, measure, env);
   // The song moves on before the robots, so a landing effect reads the section that begins on this bar line.

@@ -1267,23 +1267,33 @@ sim (Task 39) calls `stepShiftLifecycle`, and the cover sim and `generateRosterS
 By the plan's own rule (outside in, so every commit compiles) the readers go first. Each piece goes in the first
 commit after its last reader has gone, and each task below names what it took or handed on.
 
-- [ ] **Task 37: the old step and `shiftPlan.ts` go**
+- [x] **Task 37: the old step and `shiftPlan.ts` go**
 
   **Description:** Spec §1.13. Removes `stepShiftLifecycle` and everything only it calls from `robotSystems.ts` (the
   grouping, the stay, the out-of-step rules, the tempo rescale, the two draws), and deletes `shiftPlan.ts` with its
   test. `recallLeadBars` moves into `robotSystems.ts`, and `toLifecycleSnapshot` hands back the song step's
   snapshot.
 
+  **As built (third of the four):** as described, with `ShiftLifecycleSnapshot` and its stepping cases. The shift
+  `toLifecycleSnapshot` (it had no caller) went, and the tick's `toSongSnapshot` took its name, exported.
+  `isOut`, `stepToward` and `gaugeLevel` stay, since the song step reads them; they sit under a new "recall lead and
+  gauge" heading with `recallLeadBars`. It also took what Tasks 38 and 39 handed on, once their last readers had gone:
+  `journeyTurns` and `JourneyTurn` from `melodyJourney.ts` with their cases; `shiftBpm`, `entersAim` and `exitsAim`
+  from `Robot`, and one tick fixture's `shiftBpm: 60`, which nothing had read since Task 30; and the 12 other
+  `SHIFT_*`, `GROUP_EXIT_*` and `ENTRANCE_*` constants. `workLoop.integration.test.ts` imports `recallLeadBars` from
+  `robotSystems`. `RobotLifecycleSnapshot` stays: the loop sim's step type reads it. Its `batterySize` goes in Task 40.
+
   **Proof:** Read — a deletion and one function moved. `recallLeadBars`'s cases move with it, unmodified.
 
   **Acceptance criteria:**
-  - [ ] Nothing in `src/` imports `shiftPlan.ts`; `recallLeadBars` gives the same bars at the same tempos.
-  - [ ] The song step's tests and the tick's pass unmodified.
+  - [x] Nothing in `src/` imports `shiftPlan.ts`; `recallLeadBars` gives the same bars at the same tempos.
+  - [x] The song step's tests and the tick's pass unmodified.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/robotSystems.test.ts src/systems/lifecycleSim.test.ts src/systems/workLoop.integration.test.ts`
-        passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/systems/robotSystems.test.ts src/systems/lifecycleSim.test.ts src/systems/workLoop.integration.test.ts`
+        passes. (With `melodyJourney.test.ts` and the three files that mock `robotSystems`, `powerController` and
+        both `OceanScene` files: 315 pass, 1 skipped.)
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Checkpoint F.
 

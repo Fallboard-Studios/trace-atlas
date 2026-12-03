@@ -16,7 +16,7 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } 
 import { startWorkLoop, stopWorkLoop, onRobotMounted } from './workLoop';
 import { startStationFades, stopStationFades } from './stationFadeSystem';
 import * as decorTierModule from '../animation/jobMoves/decor/decorTier';
-import { tickRobotLifecycle } from './robotSystems';
+import { recallLeadBars, tickRobotLifecycle } from './robotSystems';
 import { placeDistrict } from './districts';
 import { getStations } from './stations';
 import { getTimeline, killAllTimelines } from '../animation/timelineMap';
@@ -28,7 +28,6 @@ import { chargingColorsKey } from '../components/stations/stationOccupancy';
 import { setRef, clearRefs } from '../utils/refs';
 import { useLocaleStore } from '../stores/localeStore';
 import { useAudioStore } from '../stores/audioStore';
-import { recallLeadBars } from './shiftPlan';
 import { isDockMuted } from '../utils/robotAudibility';
 import { AudioEngine } from '../engine/AudioEngine';
 import type { Actor } from '../types/Actor';
