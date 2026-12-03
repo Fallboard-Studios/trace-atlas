@@ -10,7 +10,7 @@ import { IntroPanel } from '@/components/ui/controls/IntroPanel';
 import { SectionTabs, type SectionTabItem } from '@/components/ui/controls/SectionTabs';
 import { SliderLinear } from '@/components/ui/controls/SliderLinear';
 import { SliderLog } from '@/components/ui/controls/SliderLog';
-import { BPM_SCHEMA, HUMANIZE_SCHEMA, TUNE_AMOUNT_SCHEMA, SWELL_FREQUENCY_SCHEMA, SWELL_DURATION_SCHEMA, type AudioRigEffectKey } from '@/data/audioRigConfig';
+import { BPM_SCHEMA, HUMANIZE_SCHEMA, SWELL_FREQUENCY_SCHEMA, SWELL_DURATION_SCHEMA, type AudioRigEffectKey } from '@/data/audioRigConfig';
 import { laneTitle } from '@/data/lfoConfig';
 import { useUIStore, type FleetParamsGroup, type SelectedFleetParamsEffect } from '@/stores/uiStore';
 import { useAudioStore } from '@/stores/audioStore';
@@ -49,8 +49,8 @@ const SETTINGS_TRAIT_STYLE = getTraitColorStyle('seed');
 const INTRO = introProps('fleet.root');
 const INTRO_NAME = labels('fleet.root').humanLabel;
 
-/** Pacing's six leaves as two boxes (docs/specs/CONTENT_LAYOUT.md §1.2): P1 Tempo over Humanize
- *  (docs/specs/ROBOT_PERFORMANCE.md §1.6) over the world tune's dial (docs/specs/WORLD_MELODY.md §1.15); P2 Automation Rate over Automation Length beside the intensity drawer
+/** Pacing's five leaves as two boxes (docs/specs/CONTENT_LAYOUT.md §1.2): P1 Tempo over Humanize
+ *  (docs/specs/ROBOT_PERFORMANCE.md §1.6); P2 Automation Rate over Automation Length beside the intensity drawer
  *  (Automation Range), that pair a 'responsive' row, side by side on desktop and stacked below it. No heading:
  *  Pacing's boxes never had one. Tempo and Automation Rate are featured (§1.4, on their schemas). */
 const PACING_P1_SCHEMA: DirectionalPanelSchema = { id: 'fleetParams.pacing.p1', type: 'directionalPanel', orientation: 'column' };
@@ -58,7 +58,6 @@ const PACING_P2_SCHEMA: DirectionalPanelSchema = { id: 'fleetParams.pacing.p2', 
 const PACING_P2_R2_SCHEMA: DirectionalPanelSchema = { id: 'fleetParams.pacing.p2.r2', type: 'directionalPanel', orientation: 'responsive' };
 const TEMPO_CELL = withFeaturedClass('audio-rig-drawer__param-row', BPM_SCHEMA);
 const HUMANIZE_CELL = withFeaturedClass('audio-rig-drawer__param-row', HUMANIZE_SCHEMA);
-const TUNE_AMOUNT_CELL = withFeaturedClass('audio-rig-drawer__param-row', TUNE_AMOUNT_SCHEMA);
 const RATE_CELL = withFeaturedClass('audio-rig-drawer__param-row', SWELL_FREQUENCY_SCHEMA);
 const LENGTH_CELL = withFeaturedClass('audio-rig-drawer__param-row', SWELL_DURATION_SCHEMA);
 
@@ -67,19 +66,16 @@ const LENGTH_CELL = withFeaturedClass('audio-rig-drawer__param-row', SWELL_DURAT
 const setBPM = (v: number) => useAudioStore.getState().setBPM(v);
 // The store's setHumanize also pushes the value to the playback engine; this screen never touches the engine itself.
 const setHumanize = (v: number) => useAudioStore.getState().setHumanize(v);
-// So does setTuneAmount (docs/specs/WORLD_MELODY.md §1.15).
-const setTuneAmount = (v: number) => useAudioStore.getState().setTuneAmount(v);
 const setSwellFrequency = (v: number) => useAudioStore.getState().setSwellFrequency(v);
 const setSwellDuration = (v: number) => useAudioStore.getState().setSwellDuration(v);
 const setSection = (section: FleetParamsGroup) => useUIStore.getState().setFleetParamsSection(section);
 const setSubsection = (sub: SelectedFleetParamsEffect) => useUIStore.getState().setFleetParamsSubsection(sub);
 
-/** Subscribes to its own five values, so a tempo change re-renders Pacing only, and nothing at all
+/** Subscribes to its own four values, so a tempo change re-renders Pacing only, and nothing at all
  *  while another section is open. */
 function PacingPanel() {
   const bpm = useAudioStore((s) => s.bpm);
   const humanize = useAudioStore((s) => s.humanize);
-  const tuneAmount = useAudioStore((s) => s.tuneAmount);
   const swellFrequency = useAudioStore((s) => s.swellFrequency);
   const swellDuration = useAudioStore((s) => s.swellDuration);
   return (
@@ -90,9 +86,6 @@ function PacingPanel() {
         </div>
         <div className={HUMANIZE_CELL}>
           <SliderLinear schema={HUMANIZE_SCHEMA} value={humanize} onChange={setHumanize} />
-        </div>
-        <div className={TUNE_AMOUNT_CELL}>
-          <SliderLinear schema={TUNE_AMOUNT_SCHEMA} value={tuneAmount} onChange={setTuneAmount} />
         </div>
       </DirectionalPanel>
       <DirectionalPanel schema={PACING_P2_SCHEMA}>

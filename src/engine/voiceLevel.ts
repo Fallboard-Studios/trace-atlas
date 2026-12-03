@@ -1,15 +1,10 @@
 /**
  * A robot's voice level (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.3, backlog 96): an estimate, in dB, of how loud its
  * notes come out with Volume at 100 %, worked out from its sound-shaping settings alone, with no render. The loudness
- * floor and the singer's lift both read it (`loudnessFloor.ts`). Pure: no store, no clock, no Tone.
+ * floor reads it (`loudnessFloor.ts`). Pure: no store, no clock, no Tone.
  */
 import { resolveBusFilterCutoff, resolveBusFilterQ, resolveBusFilterType } from './audioEngine/busFilter';
-import {
-  FLOOR_NOTE_SECONDS,
-  OWN_LEVEL_OFFSET_DB,
-  SUNG_LEVEL_OFFSET_DB,
-  TUNE_NOTE_SECONDS,
-} from './audioEngine/headroom';
+import { FLOOR_NOTE_SECONDS, OWN_LEVEL_OFFSET_DB } from './audioEngine/headroom';
 import type { OscillatorLayer } from '@/types/layeredAudio';
 import type { ADSREnvelope, RobotFilterType, WaveformType } from '@/types/Robot';
 
@@ -189,9 +184,4 @@ export function estimateVoiceLevel(voice: VoiceSettings, noteSeconds: number): n
 /** The everyday voice level, in the probe's units: the floor reads it (spec §1.4). */
 export function ownVoiceLevel(voice: VoiceSettings): number {
   return estimateVoiceLevel(voice, FLOOR_NOTE_SECONDS) + OWN_LEVEL_OFFSET_DB;
-}
-
-/** A singer's voice level, in the probe's units: the singer's lift reads it (spec §1.5). */
-export function sungVoiceLevel(voice: VoiceSettings): number {
-  return estimateVoiceLevel(voice, TUNE_NOTE_SECONDS) + SUNG_LEVEL_OFFSET_DB;
 }

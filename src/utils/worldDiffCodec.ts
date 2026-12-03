@@ -25,15 +25,14 @@ import { PAN_MIN, PAN_MAX, SEND_MIN, SEND_MAX } from '../constants';
  *  the identity (`v` / `n` / `c` -- the link's own `seed` / `x` / `y` params carry it, and wire version 1 implies payload
  *  version 2), and every world-level field partial: `g` holds only the Audio Rig blocks that differ from the seed, each
  *  whole (assumption 4), `lb` only the lanes, `gll` only the targets, and a pacing scalar only when it differs. `r` / `d`
- *  / `u` are exactly as before. Every key is omitted when it carries nothing. */
+ *  / `u` are exactly as before. Every key is omitted when it carries nothing. `ta` (the world tune's dial, removed by
+ *  roadmap 97) is retired: links made before carry it and it is ignored, whatever it holds, so the code is never reused. */
 interface CompactWorldDiff {
   g?: Partial<GlobalAudioSettings>;
   b?: number;
   sf?: number;
   sd?: number;
   hm?: number;
-  /** The world tune's dial (docs/specs/WORLD_MELODY.md §1.15). */
-  ta?: number;
   pv?: number;
   lb?: Partial<Record<LfoLaneId, CompactBankLfoSettings>>;
   gll?: Partial<Record<GlobalLfoTargetId, CompactLfoLink>>;
@@ -373,7 +372,6 @@ export function toCompactWorldDiff(diff: WorldDiff): CompactWorldDiff {
   if (diff.swellFrequency !== undefined) compact.sf = diff.swellFrequency;
   if (diff.swellDuration !== undefined) compact.sd = diff.swellDuration;
   if (diff.humanize !== undefined) compact.hm = diff.humanize;
-  if (diff.tuneAmount !== undefined) compact.ta = diff.tuneAmount;
   if (diff.pingVarianceAutomation !== undefined) compact.pv = diff.pingVarianceAutomation;
   if (diff.lfoBank !== undefined && isNonEmpty(diff.lfoBank)) {
     compact.lb = Object.fromEntries(
@@ -400,8 +398,8 @@ export function toCompactWorldDiff(diff: WorldDiff): CompactWorldDiff {
  *  are checked field by field as they decode. */
 export function isValidCompactWorldDiff(parsed: unknown): parsed is CompactWorldDiff {
   if (!isPlainObject(parsed)) return false;
-  const { g, b, sf, sd, hm, ta, pv, lb, gll, r, d, u } = parsed;
-  for (const scalar of [b, sf, sd, hm, ta, pv]) if (scalar !== undefined && typeof scalar !== 'number') return false;
+  const { g, b, sf, sd, hm, pv, lb, gll, r, d, u } = parsed;
+  for (const scalar of [b, sf, sd, hm, pv]) if (scalar !== undefined && typeof scalar !== 'number') return false;
   for (const record of [g, lb, gll, r, d]) if (record !== undefined && !isPlainObject(record)) return false;
   if (u !== undefined && !Array.isArray(u)) return false;
   return true;
@@ -421,7 +419,6 @@ export function fromCompactWorldDiff(parsed: unknown): WorldDiff | null {
   if (parsed.sf !== undefined) diff.swellFrequency = parsed.sf;
   if (parsed.sd !== undefined) diff.swellDuration = parsed.sd;
   if (parsed.hm !== undefined) diff.humanize = parsed.hm;
-  if (parsed.ta !== undefined) diff.tuneAmount = parsed.ta;
   if (parsed.pv !== undefined) diff.pingVarianceAutomation = parsed.pv;
   if (parsed.lb !== undefined) {
     const lanes = decodeKnownIds(LFO_LANE_IDS, parsed.lb as Record<string, unknown>, fromCompactBankLfoSettings);

@@ -35,7 +35,6 @@ export function untouchedWorld(
     swellFrequency: b.swellFrequency,
     swellDuration: b.swellDuration,
     humanize: b.humanize,
-    tuneAmount: b.tuneAmount,
     pingVarianceAutomation: b.pingVarianceAutomation,
     robotOverrides: {},
     companyDiffs: {},
@@ -92,8 +91,6 @@ export function fullyEditedWorld(
   p.swellFrequency = p.swellFrequency! + 1;
   p.swellDuration = p.swellDuration! + 1;
   p.humanize = p.humanize! + 1;
-  // The world tune's dial (roadmap 95): off its seed by a step count no other scalar moves by.
-  p.tuneAmount = p.tuneAmount! + 9;
   p.pingVarianceAutomation = p.pingVarianceAutomation === 0.6 ? 0.2 : 0.6;
 
   for (let i = 0; i < 12; i++) {

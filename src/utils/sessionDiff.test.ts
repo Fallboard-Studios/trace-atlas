@@ -81,7 +81,6 @@ import { noteValueHz } from '../data/noteValues';
 import { resolveLaneRateHz, resolveDelayTimeSeconds, resolveSyncedRateHz } from './tempoSync';
 import { lfoEngine } from '../engine/lfoEngine';
 import { AudioEngine } from '../engine/AudioEngine';
-import { generateTuneAmount } from './globalAudioSeed';
 import { DEFAULT_LOADING, useLoadingStore } from '../stores/loadingStore';
 
 afterEach(() => {
@@ -1866,120 +1865,40 @@ describe('applySessionPayload', () => {
     });
   });
 
-  // docs/specs/WORLD_MELODY.md §1.15 / docs/tasks/WORLD_MELODY.md Task 30: the world tune's dial is written into every
-  // save and restored through audioStore.setTuneAmount, after the world change, so a save's value wins over the draw
-  // of the new world's name.
-  describe('the tune dial across a session save and load (roadmap 95 Task 30)', () => {
-    afterEach(() => {
-      vi.restoreAllMocks();
-    });
+  // docs/specs/SONG_FORM.md §1.13 (roadmap 97 Task 3): the world tune's dial is gone. A save made while it existed
+  // carries `tuneAmount`: it still loads, and the key is one nobody reads, whatever it holds. The store is read
+  // through a plain record, so these cases hold whether or not the store still has the field.
+  describe('a save made before the world tune went (roadmap 97 Task 3)', () => {
+    const storeDial = () => (useAudioStore.getState() as unknown as Record<string, unknown>).tuneAmount;
 
-    /** The draw the loaded world's name gives the dial: what a world change leaves it at. */
-    const drawnForCurrentWorld = () => {
-      const style = useAttenuationStyleStore.getState().attenuationStyles.find((p) => p.id === useAttenuationStyleStore.getState().currentAttenuationStyleId)!;
-      return generateTuneAmount(style.id, style.name);
-    };
-
-    it('captures audioStore.tuneAmount, a 0 included', () => {
+    it('a built payload carries no tuneAmount key', () => {
       const localeId = setupWorld();
       spawnInitialRoster(localeId);
-      useAudioStore.getState().setTuneAmount(83);
-      expect(buildSessionPayload().tuneAmount).toBe(83);
-      useAudioStore.getState().setTuneAmount(0);
-      expect(buildSessionPayload().tuneAmount).toBe(0);
+      expect('tuneAmount' in buildSessionPayload()).toBe(false);
     });
 
-    it('restores it through setTuneAmount, so the engine is pushed too, whatever the dial was', () => {
-      const localeId = setupWorld();
-      spawnInitialRoster(localeId);
-      useAudioStore.getState().setTuneAmount(83);
-      const payload = buildSessionPayload();
-      useAudioStore.getState().setTuneAmount(12);
-      const push = vi.spyOn(AudioEngine, 'setTuneAmount');
-
-      applySessionPayload(payload);
-
-      expect(useAudioStore.getState().tuneAmount).toBe(83);
-      expect(push).toHaveBeenLastCalledWith(83);
-    });
-
-    it('restores a saved 0: a save with the tune off loads with the tune off', () => {
-      const localeId = setupWorld();
-      spawnInitialRoster(localeId);
-      useAudioStore.getState().setTuneAmount(0);
-      const payload = buildSessionPayload();
-      useAudioStore.getState().setTuneAmount(55);
-
-      applySessionPayload(payload);
-
-      expect(useAudioStore.getState().tuneAmount).toBe(0);
-    });
-
-    it('a save under another world name wins over that name own draw: the dial is set after the world change', () => {
-      const localeId = setupWorld();
-      spawnInitialRoster(localeId);
-      useAudioStore.getState().setTuneAmount(83); // outside the [30, 70] band, so it cannot be a draw
-      const payload = { ...buildSessionPayload(), attenuationStyleName: 'Tune Dial Second World' };
-      useAudioStore.getState().setTuneAmount(12);
-      const push = vi.spyOn(AudioEngine, 'setTuneAmount');
-
-      applySessionPayload(payload);
-
-      // The world change drew the new name's dial first, then the save set its own.
-      expect(push.mock.calls.map(([amount]) => amount)).toEqual([drawnForCurrentWorld(), 83]);
-      expect(useAudioStore.getState().tuneAmount).toBe(83);
-    });
-
-    it('leaves the dial as the world change left it when the payload has no tuneAmount', () => {
-      const localeId = setupWorld();
-      spawnInitialRoster(localeId);
-      const { tuneAmount: _ta, ...oldShapePayload } = buildSessionPayload();
-
-      // The same name: no draw, so a hand-set dial stays where it is and nothing is pushed.
-      useAudioStore.getState().setTuneAmount(7);
-      const push = vi.spyOn(AudioEngine, 'setTuneAmount');
-      applySessionPayload(oldShapePayload as SessionPayload);
-      expect(useAudioStore.getState().tuneAmount).toBe(7);
-      expect(push).not.toHaveBeenCalled();
-
-      // Another name: the world change draws it, and the load adds nothing.
-      applySessionPayload({ ...oldShapePayload, attenuationStyleName: 'Tune Dial Third World' } as SessionPayload);
-      expect(useAudioStore.getState().tuneAmount).toBe(drawnForCurrentWorld());
-      expect(push).toHaveBeenCalledTimes(1);
-    });
-
-    it.each([
+    it.each<[string, unknown]>([
+      ['80', 80],
+      ['0', 0],
+      ['250, out of range', 250],
       ['a string', '45'],
-      ['a NaN', NaN],
-      ['an infinity', Infinity],
-      ['a negative infinity', -Infinity],
       ['null', null],
-      ['an object', { value: 45 }],
-      ['true', true],
-    ])('ignores a tuneAmount that is not a finite number (%s): the dial stays as the world change left it', (_what, bad) => {
+      ['NaN', NaN],
+    ])('an old payload with tuneAmount %s applies whole and leaves the dial as the world change left it', (_what, old) => {
       const localeId = setupWorld();
       spawnInitialRoster(localeId);
-      const payload = { ...buildSessionPayload(), tuneAmount: bad } as unknown as SessionPayload;
-      useAudioStore.getState().setTuneAmount(7);
-      const push = vi.spyOn(AudioEngine, 'setTuneAmount');
+      useAudioStore.getState().setHumanize(12);
+      useAudioStore.getState().setBPM(77);
+      const payload = { ...buildSessionPayload(), tuneAmount: old } as unknown as SessionPayload;
+      useAudioStore.getState().setHumanize(3);
+      useAudioStore.getState().setBPM(91);
+      const dialBefore = storeDial();
 
       applySessionPayload(payload);
 
-      expect(useAudioStore.getState().tuneAmount).toBe(7);
-      expect(push).not.toHaveBeenCalled();
-    });
-
-    it('a finite number out of range is still a number: the setter clamps it and truncates it', () => {
-      const localeId = setupWorld();
-      spawnInitialRoster(localeId);
-      const payload = buildSessionPayload();
-
-      applySessionPayload({ ...payload, tuneAmount: 250 });
-      expect(useAudioStore.getState().tuneAmount).toBe(100);
-      applySessionPayload({ ...payload, tuneAmount: -3 });
-      expect(useAudioStore.getState().tuneAmount).toBe(0);
-      applySessionPayload({ ...payload, tuneAmount: 41.7 });
-      expect(useAudioStore.getState().tuneAmount).toBe(41);
+      expect(useAudioStore.getState().humanize).toBe(12);
+      expect(useAudioStore.getState().bpm).toBe(77);
+      expect(storeDial()).toBe(dialBefore);
     });
   });
 

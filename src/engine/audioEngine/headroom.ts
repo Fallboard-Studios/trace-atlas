@@ -19,27 +19,15 @@ export const HEADROOM_TRIM_GAIN = 10 ** (HEADROOM_TRIM_DB / 20);
 export const HIGHLIGHT_DIP_DB = -10;
 export const HIGHLIGHT_DIP_GAIN = 10 ** (HIGHLIGHT_DIP_DB / 20);
 
-/** The world tune (docs/specs/WORLD_MELODY.md §1.14, A20, A21): while a measure has a lead, every other robot's bus
- *  gain is multiplied by the dip; for the tune's bars of a statement in the clear, by the clear level. A robot under
- *  one of these and a Highlight takes the deeper of the two, never their product. First cuts: Crawford's ear names the
- *  numbers (Gate B). */
-export const TUNE_DIP_DB = -4;
-export const TUNE_DIP_GAIN = 10 ** (TUNE_DIP_DB / 20);
-export const TUNE_CLEAR_DB = -12;
-export const TUNE_CLEAR_GAIN = 10 ** (TUNE_CLEAR_DB / 20);
-
-/** The voice level's note lengths (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.3, F3): the everyday reading over a note's
- *  first second, and a singer's over two, since `singersTune` ties the tune's short notes away. Chosen on the
- *  2026-11-30 run: 1 s followed the own melody best (4.3 LU sd), 2 s the tune (2.3). */
+/** The voice level's note length (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.3, F3): the everyday reading over a note's
+ *  first second. Chosen on the 2026-11-30 run: 1 s followed the own melody best (4.3 LU sd). */
 export const FLOOR_NOTE_SECONDS = 1;
-export const TUNE_NOTE_SECONDS = 2;
 
-/** What puts each voice level in the probe's units (`npm run perf:loudness`, K-weighted gated loudness with Volume at
+/** What puts the voice level in the probe's units (`npm run perf:loudness`, K-weighted gated loudness with Volume at
  *  100 %), so the floor reads as an LKFS figure (spec F2). Set 2026-12-01 by the built probe's full run (121 worlds at
- *  70 BPM, the fleet after the seed rule), the own melody's at 1 s and the tune's at 2 s: the first cuts (−14.4 and
- *  −16.1, the 2026-11-30 throwaway run) read +0.04 and −0.02 off it. */
+ *  70 BPM, the fleet after the seed rule), the own melody's at 1 s: the first cut (−14.4, the 2026-11-30 throwaway
+ *  run) read +0.04 off it. */
 export const OWN_LEVEL_OFFSET_DB = -14.36;
-export const SUNG_LEVEL_OFFSET_DB = -16.12;
 
 /** The loudness floor (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4, F6): a robot whose voice level is under it has its
  *  bus raised by the difference. A fixed level in the probe's units with Volume at 100 %, not a place in the robot's
@@ -50,11 +38,6 @@ export const LOUDNESS_FLOOR_LKFS = -26;
 /** The most any lift raises a bus (spec §1.4, F7): feature B's cap. On the 2026-11-30 run a higher one bought under half
  *  a point of the tail. Kept at Gate A (Crawford, 2026-12-01). */
 export const LOUDNESS_LIFT_MAX_DB = 12;
-
-/** How far over the loudest other robot, as it sounds this measure, a singer of the world's tune is lifted (spec §1.5,
- *  F9; Crawford, 2026-11-30: "i still want the melody to be louder than the rest"). Kept at Gate A
- *  (Crawford, 2026-12-01). */
-export const TUNE_SINGER_MARGIN_DB = 3;
 
 /** A robot's live bus gain for a Volume slider position: the shared taper, then the trim. The master slider uses
  *  the taper alone and keeps unity at 1. */

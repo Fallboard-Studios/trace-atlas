@@ -284,7 +284,7 @@ describe('FleetParamsScreen — World > Pacing, five controls (docs/specs/CONTEN
   // not the check; the re-render is. Paired with the re-render test below, it places the subscription
   // in Pacing's own panel.
   // Each value moves off the seeded one, which a fixed number could equal (and so change nothing).
-  it.each(['bpm', 'swellFrequency', 'swellDuration', 'humanize', 'tuneAmount'] as const)('re-renders on a %s change while Pacing is open', (field) => {
+  it.each(['bpm', 'swellFrequency', 'swellDuration', 'humanize'] as const)('re-renders on a %s change while Pacing is open', (field) => {
     let renders = 0;
     render(
       <Profiler id="fleet" onRender={() => renders++}>
@@ -335,18 +335,15 @@ describe('FleetParamsScreen — World > Pacing, two boxes (docs/specs/CONTENT_LA
     expect(box(container, 1).compareDocumentPosition(box(container, 2)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("P1 holds Tempo, Humanize, then the Melody dial, a row each, and only Tempo's cell is featured", () => {
+  it("P1 holds Tempo then Humanize, a row each, and only Tempo's cell is featured", () => {
     const { container } = render(<FleetParamsScreen />);
     const rows = [...contentOf(box(container, 1)).children];
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(2);
     expect(within(rows[0] as HTMLElement).getByRole('slider', { name: /tempo/i })).toBeTruthy();
     expect(within(rows[1] as HTMLElement).getByRole('slider', { name: new RegExp('^' + human('fleet.pacing.humanize'), 'i') })).toBeTruthy();
-    expect(within(rows[2] as HTMLElement).getByRole('slider', { name: new RegExp('^' + human('fleet.pacing.tuneAmount'), 'i') })).toBeTruthy();
-    // One slider a row: the dial has a row of its own (roadmap 95 Task 29).
     rows.forEach((row) => expect(within(row as HTMLElement).getAllByRole('slider')).toHaveLength(1));
     expect(rows[0].classList.contains('sc-featured')).toBe(true);
     expect(rows[1].classList.contains('sc-featured')).toBe(false);
-    expect(rows[2].classList.contains('sc-featured')).toBe(false);
   });
 
   it("P2 holds Automation Rate, featured, then one shared row: Automation Length beside Automation Range", () => {
@@ -510,85 +507,6 @@ describe('FleetParamsScreen — Pacing: Humanize (Robot Performance Task 13)', (
   });
 });
 
-// docs/specs/WORLD_MELODY.md §1.15, Q3 (docs/tasks/WORLD_MELODY.md Task 29): the world tune's dial, the third row of
-// Pacing's first box, under Tempo and Humanize.
-describe('FleetParamsScreen — Pacing: the Melody dial (roadmap 95 Task 29)', () => {
-  beforeEach(() => {
-    useUIStore.setState({ fleetParamsSection: 'world' });
-  });
-
-  const dial = () => screen.getByRole('slider', { name: new RegExp('^' + CONTENT['fleet.pacing.tuneAmount'].human, 'i') });
-
-  it('reads its value from audioStore, with a 0..100 range', () => {
-    useAudioStore.setState({ tuneAmount: 42 });
-    render(<FleetParamsScreen />);
-
-    expect(dial().getAttribute('aria-valuenow')).toBe('42');
-    expect(dial().getAttribute('aria-valuemin')).toBe('0');
-    expect(dial().getAttribute('aria-valuemax')).toBe('100');
-  });
-
-  it.each([0, 100])('shows %s at either end of the travel', (amount) => {
-    useAudioStore.setState({ tuneAmount: amount });
-    render(<FleetParamsScreen />);
-    expect(dial().getAttribute('aria-valuenow')).toBe(String(amount));
-  });
-
-  it('an edit calls audioStore.setTuneAmount with the next whole number, once, and no other Pacing setter', () => {
-    useAudioStore.setState({ tuneAmount: 42 });
-    render(<FleetParamsScreen />);
-    const tune = vi.spyOn(useAudioStore.getState(), 'setTuneAmount');
-    const others = (['setBPM', 'setHumanize', 'setSwellFrequency', 'setSwellDuration'] as const).map((setter) => vi.spyOn(useAudioStore.getState(), setter));
-
-    fireEvent.keyDown(dial(), { key: 'ArrowRight' });
-
-    expect(tune).toHaveBeenCalledTimes(1);
-    expect(tune).toHaveBeenCalledWith(43);
-    others.forEach((spy) => expect(spy).not.toHaveBeenCalled());
-  });
-
-  it('Home and End drive it to 0 and 100', () => {
-    useAudioStore.setState({ tuneAmount: 42 });
-    render(<FleetParamsScreen />);
-    const tune = vi.spyOn(useAudioStore.getState(), 'setTuneAmount');
-
-    fireEvent.keyDown(dial(), { key: 'End' });
-    fireEvent.keyDown(dial(), { key: 'Home' });
-
-    expect(tune.mock.calls.map(([amount]) => amount)).toEqual([100, 0]);
-  });
-
-  it('a drag reaches the engine through the store: the screen itself never calls AudioEngine', async () => {
-    const { AudioEngine } = await import('@/engine/AudioEngine');
-    const push = vi.spyOn(AudioEngine, 'setTuneAmount');
-    useAudioStore.setState({ tuneAmount: 42 });
-    render(<FleetParamsScreen />);
-
-    fireEvent.keyDown(dial(), { key: 'ArrowRight' });
-
-    expect(useAudioStore.getState().tuneAmount).toBe(43);
-    expect(push).toHaveBeenCalledTimes(1);
-    expect(push).toHaveBeenCalledWith(43);
-  });
-
-  it('carries a help button named for it, and the component writes no display string for it', () => {
-    render(<FleetParamsScreen />);
-    expect(screen.getByRole('button', { name: fill('ui.help', { name: CONTENT['fleet.pacing.tuneAmount'].human }) })).toBeTruthy();
-  });
-
-  it('the other rows keep their own values when the dial moves, and it keeps its own when they do', () => {
-    useAudioStore.setState({ bpm: 88, humanize: 5, tuneAmount: 42 });
-    render(<FleetParamsScreen />);
-    act(() => useAudioStore.setState({ tuneAmount: 60 }));
-
-    expect(screen.getByRole('slider', { name: /tempo/i }).getAttribute('aria-valuenow')).toBe('88');
-    expect(screen.getByRole('slider', { name: new RegExp('^' + CONTENT['fleet.pacing.humanize'].human, 'i') }).getAttribute('aria-valuenow')).toBe('5');
-
-    fireEvent.keyDown(screen.getByRole('slider', { name: /tempo/i }), { key: 'ArrowRight' });
-    expect(useAudioStore.getState().tuneAmount).toBe(60);
-  });
-});
-
 describe('FleetParamsScreen — trait colours', () => {
   it.each(GROUPS)('%s: the open panel sits in its group\'s trait (%s, %s), as the group accordions coloured it', (group, _key, trait) => {
     useUIStore.setState({ fleetParamsSection: group });
@@ -704,7 +622,7 @@ describe('FleetParamsScreen — re-render discipline', () => {
     const before = renders;
     act(() => useAudioStore.setState({
       bpm: AUDIO_INITIAL.bpm + 1, swellFrequency: AUDIO_INITIAL.swellFrequency + 1, swellDuration: AUDIO_INITIAL.swellDuration + 1,
-      humanize: AUDIO_INITIAL.humanize + 1, tuneAmount: AUDIO_INITIAL.tuneAmount + 1,
+      humanize: AUDIO_INITIAL.humanize + 1,
     }));
     expect(renders).toBe(before);
   });

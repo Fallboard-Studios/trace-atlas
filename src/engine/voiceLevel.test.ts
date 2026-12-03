@@ -1,12 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { OWN_LEVEL_OFFSET_DB, SUNG_LEVEL_OFFSET_DB } from './audioEngine/headroom';
-import {
-  estimateVoiceLevel,
-  ownVoiceLevel,
-  sungVoiceLevel,
-  voiceSpectrumDb,
-  type VoiceSettings,
-} from './voiceLevel';
+import { OWN_LEVEL_OFFSET_DB } from './audioEngine/headroom';
+import { estimateVoiceLevel, ownVoiceLevel, voiceSpectrumDb, type VoiceSettings } from './voiceLevel';
 import type { WaveformType } from '@/types/Robot';
 
 // The middle of octave o (its F sharp), as spec §1.3 writes it: worked out here, not read from the module.
@@ -280,9 +274,8 @@ describe('estimateVoiceLevel: the spectrum plus the envelope share over a note (
     }
   });
 
-  it('reads the own level at 1 s and the sung level at 2 s, each plus its offset', () => {
+  it('reads the own level at 1 s, plus its offset', () => {
     const v = withAdsr({ attack: 0.4, decay: 0.5, sustain: 0.5 });
     expect(ownVoiceLevel(v)).toBe(estimateVoiceLevel(v, 1) + OWN_LEVEL_OFFSET_DB);
-    expect(sungVoiceLevel(v)).toBe(estimateVoiceLevel(v, 2) + SUNG_LEVEL_OFFSET_DB);
   });
 });

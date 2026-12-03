@@ -63,45 +63,23 @@ palette set of any size works unchanged (docs/specs/archive/HARMONY_PALETTE_SEQU
 
 ## API
 
-**File: `src/engine/harmonySystem.ts`** — every export is pure, besides the `EighthNotes`, `SteppedNote` and
-`ChordSlot` types:
+**File: `src/engine/harmonySystem.ts`** — every export is pure, besides the `EighthNotes` and `SteppedNote`
+types:
 
 ```typescript
 // The palette a measure plays: entry floor(measure / MEASURES_PER_PALETTE_ENTRY) % HARMONY_PALETTES.length,
 // as a copy. Worked out from the measure and the table, nothing remembered.
 export function paletteForMeasure(measure: number): string[];
 
-// The first measure at or after `measure` on which a chord begins: a chord's first measure gives itself, a
-// measure inside a chord the next chord's first. The one read of how long a chord holds that leaves this file.
-export function nextChordStart(measure: number): number;
-
 // A neighbour in the palette (the melody journey's pitchStep): `pitchStep` places from palette[noteIndex]
 // through the palette's distinct pitch classes, C to B, the octave carried across the ends. A result outside
 // `octaveRange` takes the opposite step; if that leaves too, the note itself.
 export function stepInPalette(palette, noteIndex, octave, pitchStep, octaveRange?): SteppedNote;
-
-// The table's eight commonest notes, commonest first: by how many chords hold each, then how many slots,
-// then from C up. A note is a pitch class under the table's first spelling (G# counts as Ab).
-export function commonNotes(palettes = HARMONY_PALETTES): string[];
-
-// commonNotes' places from the lowest note to the highest, C upward.
-export function commonLadder(palettes = HARMONY_PALETTES): number[];
-
-// A note on a chord: the first slot that holds it; where the chord lacks it, the closest chord note, a tie
-// to the one not in `inUse`, else the lower; octaveShift −1 / +1 for a bend past C or B.
-export function noteOnChord(palette, name, inUse?): ChordSlot;   // { noteIndex, octaveShift }
 ```
 
 The measure is the never-wrapping count from the transport's tick 0, the `measure` of a `MusicPosition`
 ([BEAT_CLOCK.md](BEAT_CLOCK.md#the-music-position)). There is nothing to start, stop or reset: a power-on
 plays measure 0 on entry 0 because the transport starts at tick 0.
-
-**The world tune's reads** (roadmap 95, [MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-world-tune-roadmap-95)).
-`commonNotes`, `commonLadder` and `noteOnChord` are how a world's tune keeps its notes as places in the
-table's commonest notes (D, C, G, F, A, B, Bb, Ab) and plays each as a slot index worked out for each chord,
-never a letter. `commonNotes` of the table is worked out once and handed out as a copy; `palettes` is for a
-table a test writes. `nextChordStart` is where a tune span begins, so a palette setting that changed a
-chord's length would move the spans with it and nothing else.
 
 ## Usage in Melody Playback
 
@@ -174,9 +152,8 @@ When creating custom `HARMONY_PALETTES` entries:
    sequencing/mood arcs are a property of the order you list entries in the array, not a fixed clock
    position.
 
-A palette setting (backlog 7) would enter through `paletteForMeasure`, the one place a measure's chord is read
-(the world tune's `commonNotes` reads the table as a whole). It
-keeps no history: after a change, every measure, earlier ones included, plays the palettes as they are then
+A palette setting (backlog 7) would enter through `paletteForMeasure`, the one place a measure's chord is read.
+It keeps no history: after a change, every measure, earlier ones included, plays the palettes as they are then
 set.
 
 ## Index Safety

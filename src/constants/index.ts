@@ -287,62 +287,6 @@ export const JOURNEY_CALM_VELOCITY_CUT = 0.4;
 export const JOURNEY_BUSY_LENGTH_CUT = 0.4;
 export const JOURNEY_BUSY_ACCENT_GAIN = 0.5;
 
-// ========================================
-// THE WORLD TUNE (docs/specs/WORLD_MELODY.md)
-// ========================================
-/** How many bars a world's tune runs over (§1.2; Crawford, 2026-11-27: "for now let's go with two bars"). */
-export const TUNE_BARS = 2;
-/** The tune's three shares (§1.3's table; first cuts, Crawford's to move at Gate A). The odds and the leader's ranges
- *  are his draft's: long notes lead on a roll under LEAD_ODDS_LONG, short notes on the next LEAD_ODDS_SHORT, rests on
- *  what is left (0.2). The leader takes a share of the tune drawn evenly from LEAD_SHARE_MIN to MAX, or from
- *  REST_LEAD_SHARE_MIN to MAX when rests lead. The second share takes SECOND_SHARE_MIN to MAX of what the leader
- *  leaves: the rests' when notes lead, the short notes' when rests lead. The third share is the remainder. */
-export const TUNE_LEAD_ODDS_LONG = 0.5;
-export const TUNE_LEAD_ODDS_SHORT = 0.3;
-export const TUNE_LEAD_SHARE_MIN = 0.5;
-export const TUNE_LEAD_SHARE_MAX = 0.7;
-export const TUNE_REST_LEAD_SHARE_MIN = 0.4;
-export const TUNE_REST_LEAD_SHARE_MAX = 0.6;
-export const TUNE_SECOND_SHARE_MIN = 0.15;
-export const TUNE_SECOND_SHARE_MAX = 0.25;
-/** A tune's note lengths in sixteenths (§1.4, A3; first cuts). A long note is LONG_MIN (longer than a quarter) to
- *  NOTE_MAX (a bar) long. */
-export const TUNE_LONG_MIN_SIXTEENTHS = 5;
-export const TUNE_NOTE_MAX_SIXTEENTHS = 16;
-/** A tune's Pitch Repeat (§1.6; Crawford's draft, reread 2026-11-28): the share of bar 2's notes, its last aside, that
- *  open it as bar 1 opened, drawn evenly from MIN to MAX for each world. */
-export const TUNE_PITCH_REPEAT_MIN = 0.2;
-export const TUNE_PITCH_REPEAT_MAX = 1;
-/** A tune's line (§1.6; Crawford, 2026-11-28: the first tunes were boring; first cuts). A note moves from the note
- *  before it on the ladder of the commonest notes, lowest to highest: a step of 1 to STEP_RUNGS rungs, or on a roll
- *  under LEAP_ODDS a leap of more than that, up to LEAP_RUNGS. */
-export const TUNE_LEAP_ODDS = 0.2;
-export const TUNE_STEP_RUNGS = 2;
-export const TUNE_LEAP_RUNGS = 4;
-/** A tune's shape (§1.6; Crawford, 2026-11-28; first cuts). LINE_TRIES lines are drawn and the first with the shape is
- *  kept: MIN_PITCHES different pitches or more (as many as it has notes of its own, if fewer), one highest note, and
- *  an ending on the commonest note that is a step or a leap. */
-export const TUNE_MIN_PITCHES = 4;
-export const TUNE_LINE_TRIES = 8;
-/** A trip of the fleet's journey this many measures long or shorter starts no span of the tune's presentation: it
- *  joins the span before (§1.9, A14; a first cut, Crawford's to move at Gate A). */
-export const TUNE_SHORT_TRIP_MEASURES = 4;
-/** The dial's range (§1.15, A23): the share of spans that carry the tune, in percent. MIN is off. */
-export const TUNE_AMOUNT_MIN = 0;
-export const TUNE_AMOUNT_MAX = 100;
-/** A later carrying span's presentation is drawn against these weights, in tunePresentation's TUNE_PRESENTATIONS
- *  order: alternating, duet, wandering, sparse (docs/specs/WORLD_MELODY_B.md §1.3, B3; Crawford's "front-weighted
- *  seeded list", the numbers a first cut he took with the spec's defaults, 2026-11-29). */
-export const TUNE_PRESENTATION_WEIGHTS = [4, 3, 2, 1] as const;
-/** A wandering span's bar after its first sings the primary on a roll under this, the secondary otherwise
- *  (docs/specs/WORLD_MELODY_B.md §1.4; Crawford's draft: "33 % secondary"). */
-export const TUNE_WANDER_PRIMARY_ODDS = 2 / 3;
-/** A robot whose floor ties away more than this share of the world tune's notes (tiedAwayShare) is too slow to give a
- *  span its first hearing; a span only such robots can open carries no tune (roadmap 95 feature B Task 19, Gate B:
- *  Crawford, 2026-11-30, a slow first hearing is "too smeared"; the cut his pick of the census in the plan's Results:
- *  about 8 % of spans silenced with every robot out, 15 % at Light). */
-export const TUNE_OPENER_TIED_AWAY_MAX = 0.5;
-
 /**
  * Whether background-depth buildings host work sites (jobHosts.ts's isWorkSiteEligible). True
  * since Phase 43 J4 (Task 34) landed the back robot row; false puts the world back to midground

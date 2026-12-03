@@ -100,10 +100,9 @@ export const ROBOT_PICK_KEYS = ['robot.waveform', 'robot.octaveRegister'] as con
 /**
  * The world keys outside the global chain's loading rows (docs/tasks/THEME_AND_ASPECTS_REFINEMENT.md T6): Humanize, the
  * timing scatter on every note, a plain range in ms; and the master low-pass cutoff's tie to the global LFO bank, a lit
- * band - the share of worlds whose tie is live, and its depth window in percent. And the world tune's dial
- * (docs/specs/WORLD_MELODY.md §1.15): the share of the fleet's spans that carry the tune, a plain range in percent.
+ * band - the share of worlds whose tie is live, and its depth window in percent.
  */
-export const WORLD_RANGE_KEYS = ['humanize', 'tuneAmount'] as const;
+export const WORLD_RANGE_KEYS = ['humanize'] as const;
 export const WORLD_LIT_KEYS = ['lfoLink.lpf.frequency'] as const;
 
 export type RobotRangeKey = (typeof ROBOT_RANGE_KEYS)[number];
