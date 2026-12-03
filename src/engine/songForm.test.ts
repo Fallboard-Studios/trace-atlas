@@ -218,6 +218,33 @@ describe('songOf (spec §1.6, the setlist)', () => {
     }
   });
 
+  // Tables that allow one song of a shape: a setlist of four deals that shape every slot, and every slot matches the
+  // first. A fresh copy of the module on mocked tables and constants, unmocked after.
+  it('throws, naming the slot and the shape, when the tables allow too few songs to fill a setlist', async () => {
+    vi.resetModules();
+    vi.doMock('../data/songTables', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('../data/songTables')>()),
+      PROGRESSIONS: [{ id: 'one', chords: [0, 4], sections: ['outro'] }],
+      OPENER: { id: 'opener', sections: ['outro'] },
+      SHAPES: [{ id: 'only', sections: ['outro'] }],
+    }));
+    vi.doMock('../constants', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('../constants')>()),
+      GAP_SECONDS_MIN: 10,
+      GAP_SECONDS_MAX: 10,
+      SETLIST_MIN: 4,
+      SETLIST_MAX: 4,
+    }));
+    try {
+      const narrow = await import('./songForm');
+      expect(() => narrow.songOf('narrow', 1)).toThrow(/slot 1 of narrow matched an earlier song \d+ times; the tables allow too few only songs/);
+    } finally {
+      vi.doUnmock('../data/songTables');
+      vi.doUnmock('../constants');
+      vi.resetModules();
+    }
+  });
+
   it('lays each song out on its shape: its sections are the shape s, in order', () => {
     const shapes = new Map([OPENER, ...SHAPES].map((s) => [s.id, s.sections]));
     for (const key of WORLD_KEYS) {
