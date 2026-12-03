@@ -189,7 +189,9 @@ progression (an even pick from those tagged for the type, in the order intro, ve
 chorusIntro, chorus, chorusOutro, bridge, outro), one for the chorus's passes, one per section of the shape for its
 passes, and one for the gap (`GAP_SECONDS_MIN` to `GAP_SECONDS_MAX`, 10 to 20 whole seconds). A section type keeps one
 progression for the whole song. A slot that comes out alike in every draw to an earlier slot draws again from its own
-stream, so no two songs of a setlist are alike. A song comes back as itself: at the same tempo with the same
+stream, so no two songs of a setlist are alike. It draws again at most 100 times (`SLOT_REDRAWS_MAX`, local to
+`songForm.ts`; a match is about 1 in 350), then throws: tables that allow too few songs of a shape to fill a setlist
+fail on the first read instead of looping. A song comes back as itself: at the same tempo with the same
 companies it is the same bar for bar.
 
 ## The cast

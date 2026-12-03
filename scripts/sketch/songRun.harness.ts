@@ -3,7 +3,7 @@
 // ========================================
 // Gate A's numbers. Not a test: it asserts nothing, because a measurement is not a gate. Run it with
 // `npm run sketch:songs` (vitest.sketch.config.ts with this file named), so `npm test` never runs it. It prints:
-// - the song run: the song sim over the 121-coordinate grid, the opener and one whole setlist a world, at the seeded
+// - the song run: the song sim over the 121-coordinate grid, the opener and one whole setlist a world, at the
 //   seeded tempos 25 and 40, the tempos the hold turns on (79, 80, 159, 160), 60 and 120 (the hold's old edges, kept
 //   for the before and after of Gate A's move) and the slider's ends (20, 200), as formatSongReport's four
 //   tables, then each shape's seconds beside spec §1.5's worked table at that tempo, then each song's first bar after
