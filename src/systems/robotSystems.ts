@@ -19,7 +19,7 @@ import {
   type ShiftEnv,
 } from './shiftPlan';
 import { journeyTurns, worldKeyOf } from '../engine/melodyJourney';
-import { forecast, stepSong, type SongEnv } from '../engine/songForm';
+import { forecast, openSong, stepSong, type SongEnv } from '../engine/songForm';
 import type { LaidSection, SongState } from '../types/song';
 import {
   BATTERY_CRITICAL_THRESHOLD,
@@ -504,41 +504,55 @@ export function toLifecycleSnapshot(robot: Robot): ShiftLifecycleSnapshot {
   };
 }
 
+/** Builds this robot's SongLifecycleSnapshot from live store state: every field the song step reads or writes. */
+function toSongSnapshot(robot: Robot): SongLifecycleSnapshot {
+  return {
+    id: robot.id,
+    docking: robot.docking,
+    batteryLevel: robot.batteryLevel,
+    dockingHoldUntilMeasure: robot.dockingHoldUntilMeasure,
+    companyId: robot.companyId,
+    entersAtMeasure: robot.entersAtMeasure,
+    exitsAtMeasure: robot.exitsAtMeasure,
+  };
+}
+
 /**
  * One measure's worth of Battery/Docking evaluation for every robot in a locale. Pure with
  * respect to its inputs (measure is passed in, not read from BeatClock directly) so tests can
  * drive it without a real transport — see startRobotLifecycle for the BeatClock-wired entry
  * point.
  *
- * Delegates the docking arithmetic to stepShiftLifecycle (roadmap 94: the group's plan on its journey's turns), handed
- * the live tempo (useAudioStore, as the work loop reads it) and the world's key (worldKeyOf on the locale's
- * coordinates). This function's own job is writing each robot's battery and its next moves, then comparing pre/post
- * snapshots and firing the landing effects (beginRecall/beginUndocking/landOnActive/landOnDocked) exactly where a
- * transition happened. Those write docking + audio only; anything visual goes through the onLifecycleChange seam
- * (Phase 43). The job never enters the comparison: it is live visual state the seam writes, and the replay never
- * reads it.
+ * Delegates the docking arithmetic to stepSongLifecycle (roadmap 97: the song form decides who is out), handed the
+ * locale's song, the live tempo (useAudioStore, as the work loop reads it) and the world's key (worldKeyOf on the
+ * locale's coordinates). A locale with no song (one built by hand) has its opener opened on its createdAtMeasure, and
+ * the step catches it up. This function's own job is writing `Locale.song` on the measure a section begins (stepSong
+ * hands back the same object inside one), each robot's battery and its two moves, then comparing pre/post snapshots
+ * and firing the landing effects (beginRecall/beginUndocking/landOnActive/landOnDocked) exactly where a transition
+ * happened. Those write docking + audio only; anything visual goes through the onLifecycleChange seam (Phase 43). The
+ * job never enters the comparison: it is live visual state the seam writes, and the replay never reads it.
  */
 export function tickRobotLifecycle(localeId: string, measure: number): void {
   const locale = useLocaleStore.getState().getLocaleById(localeId);
   if (!locale) return;
   const robots = locale.robots;
-  const env: ShiftEnv = { bpm: useAudioStore.getState().bpm, worldKey: worldKeyOf(locale.coordinates) };
+  const env: SongEnv = { bpm: useAudioStore.getState().bpm, worldKey: worldKeyOf(locale.coordinates) };
 
-  const before = robots.map(toLifecycleSnapshot);
-  const after = stepShiftLifecycle(before, measure, env);
+  const before = robots.map(toSongSnapshot);
+  const song = locale.song ?? openSong(locale.createdAtMeasure, env, before);
+  const { roster: after, song: now } = stepSongLifecycle(before, song, measure, env);
+  // The song moves on before the robots, so a landing effect reads the section that begins on this bar line.
+  if (now !== locale.song) useLocaleStore.getState().setLocaleData(localeId, { song: now });
 
   robots.forEach((robot, i) => {
     const preState = before[i];
     const postState = after[i];
 
-    // The gauge moves every measure (spec §1.10), and the step may have written the robot's next moves.
+    // The gauge moves every measure (spec §1.11), and the form writes the robot's two moves every measure (§1.9).
     useLocaleStore.getState().updateRobot(localeId, robot.id, {
       batteryLevel: postState.batteryLevel,
       entersAtMeasure: postState.entersAtMeasure,
       exitsAtMeasure: postState.exitsAtMeasure,
-      shiftBpm: postState.shiftBpm,
-      entersAim: postState.entersAim,
-      exitsAim: postState.exitsAim,
     });
 
     if (preState.docking === postState.docking) return;

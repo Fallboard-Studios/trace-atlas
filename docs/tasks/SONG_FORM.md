@@ -1038,7 +1038,7 @@ names it in the commit. One commit per task.
 
 ### Phase 7: Wiring
 
-- [ ] **Task 30: `types/locale.ts`, `tickRobotLifecycle` — the tick steps the song, then the robots**
+- [x] **Task 30: `types/locale.ts`, `tickRobotLifecycle` — the tick steps the song, then the robots**
 
   **Description:** `Locale` gains `song?: SongState` (spec §1.11). The tick calls `stepSongLifecycle` in place of
   `stepShiftLifecycle`, writes each robot's battery and two moves, writes `Locale.song` on the measure the section
@@ -1048,21 +1048,27 @@ names it in the commit. One commit per task.
   **Proof:** RED test — `src/systems/robotSystems.test.ts`: the real tick on a real locale across a section change.
 
   **Acceptance criteria:**
-  - [ ] The tick writes `Locale.song` on the measure a section begins and on no other measure, and the four landing
+  - [x] The tick writes `Locale.song` on the measure a section begins and on no other measure, and the four landing
         effects fire exactly where a robot changed state.
-  - [ ] A locale with no song is given its opener on the first tick; the song is plain JSON; a session payload built
+  - [x] A locale with no song is given its opener on the first tick; the song is plain JSON; a session payload built
         mid-song holds no song.
-  - [ ] The tick's existing cases pass, each one that pinned the old plan's timing re-pinned and named in the
+  - [x] The tick's existing cases pass, each one that pinned the old plan's timing re-pinned and named in the
         commit.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/robotSystems.test.ts src/utils/sessionDiff.test.ts` passes.
-  - [ ] Each test file that drives `tickRobotLifecycle` is found with Grep and run.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/systems/robotSystems.test.ts src/utils/sessionDiff.test.ts` passes.
+  - [x] Each test file that drives `tickRobotLifecycle` is found with Grep and run.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 29.
 
   **Files:** `src/types/locale.ts`, `src/systems/robotSystems.ts`, `src/systems/robotSystems.test.ts`
+
+  **As built (2026-12-03):** `src/systems/workLoop.integration.test.ts` and `src/utils/sessionDiff.test.ts` changed
+  too. The integration file's cases drove the tick with the shift step's exit turns, so they broke when the tick
+  moved; they are re-driven here by a song on the locale (one long section that casts every robot, `castOut` and
+  `castIn`), so the suite stays green. Task 35 adds the boundary and ending cases on top. The shift step's
+  prove-it went (the tick no longer runs that step); Task 32 writes the song step's.
 
   **Estimated scope:** M (the tick's body and one type)
 

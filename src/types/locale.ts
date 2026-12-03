@@ -1,6 +1,7 @@
 import type { Actor } from './Actor';
 import type { Robot } from './Robot';
 import type { Company, CompanyOptionsSnapshot } from './Company';
+import type { SongState } from './song';
 
 export interface LocaleCoordinates {
   x: number;
@@ -31,6 +32,10 @@ export interface Locale {
    *  a stale full clone" shape CompanyOptionsSnapshot already documents. Resets naturally on
    *  retransmit along with everything else on the Locale object — no separate cleanup needed. */
   allRobotsLastEditedOptions?: CompanyOptionsSnapshot;
+  /** Where the world is in its setlist (docs/specs/SONG_FORM.md §1.11): the song's number and the section playing as
+   *  laid out on its first bar. Live state like `docking`: the lifecycle tick writes it on the measure a section
+   *  begins, and it is never saved, linked or shown. Absent until the first tick on a locale built without one. */
+  song?: SongState;
 }
 
 export interface LocaleState {

@@ -11,7 +11,6 @@ import {
   replayLifecycle,
   stepShiftLifecycle,
   stepSongLifecycle,
-  toLifecycleSnapshot,
 } from './robotSystems';
 import type { ShiftLifecycleSnapshot, SongLifecycleSnapshot } from './robotSystems';
 import { forecast, openSong, stepSong, type SongEnv } from '../engine/songForm';
@@ -31,7 +30,6 @@ import {
   BATTERY_SIZE_MIN,
   BATTERY_SIZE_MAX,
   BATTERY_EASE_SHARE,
-  MAX_ROBOTS,
 } from '../constants';
 
 // ========================================
@@ -103,6 +101,40 @@ function setupLocaleWithRobots(robots: Robot[]): void {
   });
 }
 
+// The tick on the song step (roadmap 97 Task 30). World '0:0' at 80 BPM (a hold of 2), the opener laid out from
+// measure 100 on the seven robots below, as the stepSongLifecycle fixture pins it: the intro 100-111 casts the
+// freelancers, the chorus 112-135 company A, the verse 136-159 company B. The recall lead at 80 BPM is 8 bars.
+const SONG_ENV: SongEnv = { bpm: 80, worldKey: '0:0' };
+const SONG_COMPANY_OF: Record<string, string | undefined> = { a1: 'A', a2: 'A', b1: 'B', b2: 'B', c1: 'C', f1: undefined, f2: undefined };
+const SONG_INTRO: SongState = { songIndex: 0, section: { index: 0, start: 100, bars: 12, hold: 2, cast: ['f1', 'f2'] } };
+const SONG_CHORUS: SongState = { songIndex: 0, section: { index: 1, start: 112, bars: 24, hold: 2, cast: ['a1', 'a2'] } };
+
+/** The seven robots of the song fixture in roster order, Docked at 50 unless `overrides` says otherwise, on a locale at
+ *  (0, 0) created on `createdAtMeasure` that carries `song` (no `song` key at all when null). */
+function setupSongWorld(
+  overrides: Record<string, Partial<Robot>> = {},
+  song: SongState | null = SONG_INTRO,
+  createdAtMeasure = 100,
+): Robot[] {
+  const robots = Object.keys(SONG_COMPANY_OF).map((id, i) =>
+    makeRobot({ id, companyId: SONG_COMPANY_OF[id], compositionSeed: (i + 1) / 17, docking: DockingState.Docked, batteryLevel: 50, ...overrides[id] }),
+  );
+  const locale = { ...DEFAULT_LOCALE, coordinates: { x: 0, y: 0 }, createdAtMeasure, robots, ...(song ? { song } : {}) };
+  useLocaleStore.setState({ locales: { [DEFAULT_LOCALE_ID]: locale } });
+  return robots;
+}
+
+/** What the song step reads and writes of a robot. */
+const songSnapshotOf = (r: Robot): SongLifecycleSnapshot => ({
+  id: r.id,
+  docking: r.docking,
+  batteryLevel: r.batteryLevel,
+  dockingHoldUntilMeasure: r.dockingHoldUntilMeasure,
+  companyId: r.companyId,
+  entersAtMeasure: r.entersAtMeasure,
+  exitsAtMeasure: r.exitsAtMeasure,
+});
+
 // ========================================
 // TESTS
 // ========================================
@@ -119,255 +151,206 @@ describe('robotSystems', () => {
     });
   });
 
-  // Roadmap 94 Task 21 (docs/specs/COMPANIES_TOGETHER_ON_JOURNEY_TURNS.md §1.8): the tick runs the shift step. The
-  // battery-driven cases that stood here were re-aimed at moves: a robot carries its exit turn or its entrance, and the
-  // battery is the gauge. The locale is pinned to (0, 0), so its journeys are the same on every run.
-  describe('tickRobotLifecycle — the shift step (roadmap 94 Task 21)', () => {
-    const ENV: ShiftEnv = { bpm: 60, worldKey: '0:0' };
+  // Roadmap 97 Task 30 (docs/specs/SONG_FORM.md §1.8, §1.9, §1.11): the tick runs the song step. The shift step's tick
+  // cases that stood here were re-pinned onto the song fixture above (setupSongWorld); the stay's six cases and the
+  // tempo drag's aims went, as the song step has neither (§1.9: "the stay goes", no rescale).
+  describe('tickRobotLifecycle — the song step (roadmap 97 Task 30)', () => {
     const robotIn = (id: string) => useLocaleStore.getState().getRobotById(DEFAULT_LOCALE_ID, id)!;
     const docking = (id: string) => robotIn(id).docking;
-    /** A freelancer out for good, so a recall is never a stay. */
-    const keeper = () => makeRobot({ id: 'robot-keeper', compositionSeed: 0.9, exitsAtMeasure: 100_000, shiftBpm: 60 });
-    const snapshotOf = (r: Robot): ShiftLifecycleSnapshot => ({
-      id: r.id,
-      docking: r.docking,
-      batteryLevel: r.batteryLevel,
-      dockingHoldUntilMeasure: r.dockingHoldUntilMeasure,
-      batterySize: r.batterySize,
-      companyId: r.companyId,
-      compositionSeed: r.compositionSeed,
-      entersAtMeasure: r.entersAtMeasure,
-      exitsAtMeasure: r.exitsAtMeasure,
-      shiftBpm: r.shiftBpm,
-      entersAim: r.entersAim,
-      exitsAim: r.exitsAim,
-    });
-    const member = (id: string, o: Partial<Robot> = {}) => makeRobot({ id, companyId: 'co-t', compositionSeed: id.length / 16, ...o });
+    const localeSong = () => useLocaleStore.getState().getLocaleById(DEFAULT_LOCALE_ID)!.song;
 
     beforeEach(() => {
-      useAudioStore.setState({ bpm: 60 });
+      useAudioStore.setState({ bpm: 80 });
     });
 
-    it("writes each robot's docking, hold, battery and moves as stepShiftLifecycle gives them, at the store tempo and the locale key", () => {
-      const robots = [
-        makeRobot({ id: 'a', compositionSeed: 0.1, exitsAtMeasure: 40, shiftBpm: 60, batteryLevel: 70 }),
-        makeRobot({ id: 'b', compositionSeed: 0.2, docking: DockingState.Docked, entersAtMeasure: 30, shiftBpm: 60, batteryLevel: 20 }),
-        makeRobot({ id: 'c', compositionSeed: 0.3, docking: DockingState.Recalled, dockingHoldUntilMeasure: 12, exitsAtMeasure: 11, shiftBpm: 60, batteryLevel: 14 }),
-        makeRobot({ id: 'd', compositionSeed: 0.4, docking: DockingState.Undocking, dockingHoldUntilMeasure: 11, entersAtMeasure: 11, shiftBpm: 60, batteryLevel: 95 }),
-        makeRobot({ id: 'e', compositionSeed: 0.5, docking: DockingState.Docked, batteryLevel: 50 }),
-      ];
-      setupLocaleWithRobots(robots);
-      const want = stepShiftLifecycle(robots.map(snapshotOf), 10, ENV);
+    it('the fixture: the locale is the world the song was laid out for, its opener from 100 the song it carries', () => {
+      const robots = setupSongWorld();
+      expect(openSong(100, SONG_ENV, robots)).toEqual(SONG_INTRO);
+      expect(stepSong(SONG_INTRO, 112, SONG_ENV, robots)).toEqual(SONG_CHORUS);
+    });
 
-      tickRobotLifecycle(DEFAULT_LOCALE_ID, 10);
+    it("writes each robot's docking, hold, battery and two moves as stepSongLifecycle gives them, at the store tempo and the locale key", () => {
+      const robots = setupSongWorld({
+        f1: { docking: DockingState.Active, batteryLevel: 70 },
+        f2: { docking: DockingState.Recalled, dockingHoldUntilMeasure: 108, exitsAtMeasure: 107, batteryLevel: 20 },
+        a1: { docking: DockingState.Undocking, dockingHoldUntilMeasure: 112, entersAtMeasure: 112, batteryLevel: 90 },
+        b1: { docking: DockingState.Active, batteryLevel: 60 },
+      });
+      const want = stepSongLifecycle(robots.map(songSnapshotOf), SONG_INTRO, 105, SONG_ENV).roster;
 
-      for (const w of want) {
-        const got = robotIn(w.id);
-        expect(snapshotOf(got), w.id).toEqual(w);
+      tickRobotLifecycle(DEFAULT_LOCALE_ID, 105);
+
+      for (const w of want) expect(songSnapshotOf(robotIn(w.id)), w.id).toEqual(w);
+      // Not vacuous: the battery moved for every robot, the form wrote both moves, and b1, out uncast, was recalled.
+      robots.forEach((r) => expect(robotIn(r.id).batteryLevel, r.id).not.toBe(r.batteryLevel));
+      expect(robotIn('f1').exitsAtMeasure).toBe(111);
+      expect(robotIn('b2').entersAtMeasure).toBe(136);
+      expect(docking('b1')).toBe(DockingState.Recalled);
+    });
+
+    it('writes Locale.song on the measure a section begins and on no other', () => {
+      const robots = setupSongWorld({ f1: { docking: DockingState.Active }, f2: { docking: DockingState.Active } });
+      const setLocaleData = vi.spyOn(useLocaleStore.getState(), 'setLocaleData');
+      const written: number[] = [];
+      try {
+        for (let m = 100; m <= 140; m++) {
+          setLocaleData.mockClear();
+          tickRobotLifecycle(DEFAULT_LOCALE_ID, m);
+          if (setLocaleData.mock.calls.some(([, partial]) => 'song' in partial)) written.push(m);
+          if (m === 111) expect(localeSong()).toBe(SONG_INTRO);
+          if (m === 112) expect(localeSong()).toEqual(stepSong(SONG_INTRO, 112, SONG_ENV, robots));
+        }
+      } finally {
+        setLocaleData.mockRestore();
       }
-      // Not vacuous: the battery moved for every robot, and the freelancer with none drew an entrance.
-      robots.forEach((r) => expect(robotIn(r.id).batteryLevel).not.toBe(r.batteryLevel));
-      expect(robotIn('e').entersAtMeasure).toBeDefined();
+      expect(written).toEqual([112, 136]);
+      expect(localeSong()!.section).toEqual({ index: 2, start: 136, bars: 24, hold: 2, cast: ['b1', 'b2'] });
     });
 
-    it('a tempo drag through the live tick keeps each move aim in the store, landing where the pure step does', () => {
-      const bpms = [70, 90, 120, 160, 200, 160, 120, 90, 70, 60];
-      const robots = [
-        member('a', { exitsAtMeasure: 40, shiftBpm: 60 }),
-        makeRobot({ id: 'f', compositionSeed: 0.3, docking: DockingState.Docked, entersAtMeasure: 50, shiftBpm: 60 }),
-        makeRobot({ id: 'k', compositionSeed: 0.9, exitsAtMeasure: 2_000, shiftBpm: 60 }),
-      ];
-      setupLocaleWithRobots(robots);
-      let want = robots.map(snapshotOf);
-      bpms.forEach((bpm, i) => {
-        useAudioStore.setState({ bpm });
-        tickRobotLifecycle(DEFAULT_LOCALE_ID, i + 1);
-        want = stepShiftLifecycle(want, i + 1, { ...ENV, bpm });
-        for (const w of want) expect(snapshotOf(robotIn(w.id)), `${w.id} at tick ${i + 1}`).toEqual(w);
+    it('fires the landing effects exactly where a robot changed state, in roster order, each after its write', () => {
+      const robots = setupSongWorld({ f1: { docking: DockingState.Active }, f2: { docking: DockingState.Active } });
+      // The transitions the pure step makes, measure by measure, from the same start.
+      const want: [number, string, string][] = [];
+      let roster = robots.map(songSnapshotOf);
+      let song = SONG_INTRO;
+      const LANDING: Record<string, string> = {
+        [`${DockingState.Active}>${DockingState.Recalled}`]: 'recalled',
+        [`${DockingState.Undocking}>${DockingState.Active}`]: 'active',
+        [`${DockingState.Recalled}>${DockingState.Docked}`]: 'docked',
+      };
+      const got: [number, string, string][] = [];
+      let measure = 0;
+      seam.mockImplementation((_l: string, id: string, to: string) => {
+        got.push([measure, id, to]);
+        // Each after its robot's write: the store already holds the state the seam names.
+        expect(docking(id), `${id} at ${measure}`).toBe(
+          { recalled: DockingState.Recalled, active: DockingState.Active, docked: DockingState.Docked }[to],
+        );
       });
-      // Not vacuous: the drag left aims on the moves.
-      expect(robotIn('a').exitsAim).toBeDefined();
-      expect(robotIn('f').entersAim).toBeDefined();
+      try {
+        for (measure = 100; measure <= 140; measure++) {
+          const next = stepSongLifecycle(roster, song, measure, SONG_ENV);
+          next.roster.forEach((r, i) => {
+            const to = LANDING[`${roster[i].docking}>${r.docking}`];
+            if (to) want.push([measure, r.id, to]);
+          });
+          ({ roster, song } = next);
+          tickRobotLifecycle(DEFAULT_LOCALE_ID, measure);
+        }
+      } finally {
+        seam.mockReset();
+      }
+      expect(got).toEqual(want);
+      // Read off the fixture: the intro's players go on the chorus's bar line as company A lands, and A goes as B lands.
+      expect(got).toEqual(
+        expect.arrayContaining([
+          [103, 'f1', 'recalled'], [112, 'f1', 'docked'], [112, 'a1', 'active'],
+          [127, 'a1', 'recalled'], [136, 'a1', 'docked'], [136, 'b1', 'active'],
+        ]),
+      );
     });
 
-    it('reads the tempo from the audio store: at 200 BPM the same exit turn recalls 20 measures ahead, not 6', () => {
+    it('a locale with no song is given its opener on the first tick, opened on its createdAtMeasure and caught up', () => {
+      const robots = setupSongWorld({}, null, 100);
+      expect(localeSong()).toBeUndefined();
+      const opened = openSong(100, SONG_ENV, robots);
+      const want = stepSongLifecycle(robots.map(songSnapshotOf), opened, 130, SONG_ENV);
+
+      tickRobotLifecycle(DEFAULT_LOCALE_ID, 130);
+
+      expect(localeSong()).toEqual(want.song);
+      expect(localeSong()!.section.start).toBe(112);
+      for (const w of want.roster) expect(songSnapshotOf(robotIn(w.id)), w.id).toEqual(w);
+      // On its first bar it is the opener itself.
+      setupSongWorld({}, null, 100);
+      tickRobotLifecycle(DEFAULT_LOCALE_ID, 100);
+      expect(localeSong()).toEqual(SONG_INTRO);
+    });
+
+    it('the song on the locale is plain JSON', () => {
+      setupSongWorld({}, null, 100);
+      for (let m = 100; m <= 140; m++) tickRobotLifecycle(DEFAULT_LOCALE_ID, m);
+      const song = localeSong();
+      expect(song).toBeDefined();
+      expect(JSON.parse(JSON.stringify(song))).toEqual(song);
+      expect(structuredClone(song)).toEqual(song);
+    });
+
+    it('reads the tempo from the audio store: at 200 BPM company A, out in the chorus, is recalled 20 bars before its exit, not 8', () => {
       useAudioStore.setState({ bpm: 200 });
-      setupLocaleWithRobots([makeRobot({ id: 'a', exitsAtMeasure: 100, shiftBpm: 200 }), makeRobot({ id: 'k', compositionSeed: 0.9, exitsAtMeasure: 100_000, shiftBpm: 200 })]);
-      tickRobotLifecycle(DEFAULT_LOCALE_ID, 79);
-      expect(docking('a')).toBe(DockingState.Active);
-      tickRobotLifecycle(DEFAULT_LOCALE_ID, 80);
-      expect(docking('a')).toBe(DockingState.Recalled);
-      expect(robotIn('a').dockingHoldUntilMeasure).toBe(101);
-    });
-
-    it("recalls a company on one tick from its exit turn: the seam once per member, each after that member's Recalled write", () => {
-      setupLocaleWithRobots([member('m1', { exitsAtMeasure: 50, shiftBpm: 60 }), member('m22', { exitsAtMeasure: 50, shiftBpm: 60 }), member('m333', { exitsAtMeasure: 50, shiftBpm: 60 }), keeper()]);
-      const dockingAtSeam: Record<string, DockingState | undefined> = {};
-      seam.mockImplementation((_l: string, id: string) => {
-        dockingAtSeam[id] = robotIn(id).docking;
-      });
-
-      tickRobotLifecycle(DEFAULT_LOCALE_ID, 43);
-      expect(seam).not.toHaveBeenCalled();
-      tickRobotLifecycle(DEFAULT_LOCALE_ID, 44);
-
-      expect(seam.mock.calls).toEqual([
-        [DEFAULT_LOCALE_ID, 'm1', 'recalled'],
-        [DEFAULT_LOCALE_ID, 'm22', 'recalled'],
-        [DEFAULT_LOCALE_ID, 'm333', 'recalled'],
-      ]);
-      expect(dockingAtSeam).toEqual({ m1: DockingState.Recalled, m22: DockingState.Recalled, m333: DockingState.Recalled });
-      for (const id of ['m1', 'm22', 'm333']) expect(robotIn(id).dockingHoldUntilMeasure).toBe(51);
-      seam.mockReset();
+      setupSongWorld({ a1: { docking: DockingState.Active }, a2: { docking: DockingState.Active } }, SONG_CHORUS);
+      tickRobotLifecycle(DEFAULT_LOCALE_ID, 114);
+      expect(docking('a1')).toBe(DockingState.Active);
+      tickRobotLifecycle(DEFAULT_LOCALE_ID, 115);
+      expect([docking('a1'), docking('a2')]).toEqual([DockingState.Recalled, DockingState.Recalled]);
+      expect(robotIn('a1').dockingHoldUntilMeasure).toBe(136);
     });
 
     it('beginRecall writes no visual state itself: no position or activity (the seam tells the loop)', () => {
-      const robot = makeRobot({ position: { x: 960, y: 540 }, activity: 'working', exitsAtMeasure: 16, shiftBpm: 60 });
-      setupLocaleWithRobots([robot, keeper()]);
+      setupSongWorld({ b1: { docking: DockingState.Active, position: { x: 960, y: 540 }, activity: 'working' } });
 
-      tickRobotLifecycle(DEFAULT_LOCALE_ID, 10);
+      tickRobotLifecycle(DEFAULT_LOCALE_ID, 105);
 
-      const updated = robotIn(robot.id);
+      const updated = robotIn('b1');
       expect(updated.docking).toBe(DockingState.Recalled);
-      expect(updated.position).toEqual(robot.position);
-      expect(updated.activity).toBe(robot.activity);
+      expect(updated.position).toEqual({ x: 960, y: 540 });
+      expect(updated.activity).toBe('working');
     });
 
     it('a Docked robot begins Undocking the measure before its entrance, holding until it; the seam is not called', () => {
-      setupLocaleWithRobots([makeRobot({ docking: DockingState.Docked, entersAtMeasure: 21, shiftBpm: 60, batteryLevel: 40 }), keeper()]);
+      // The intro's players are on their way home already, so nothing but a1's Undocking happens on these two ticks.
+      const homebound = { docking: DockingState.Recalled, dockingHoldUntilMeasure: 112, exitsAtMeasure: 111 };
+      setupSongWorld({ f1: homebound, f2: homebound });
 
-      tickRobotLifecycle(DEFAULT_LOCALE_ID, 19);
-      expect(docking('robot-1')).toBe(DockingState.Docked);
-      tickRobotLifecycle(DEFAULT_LOCALE_ID, 20);
+      tickRobotLifecycle(DEFAULT_LOCALE_ID, 110);
+      expect(docking('a1')).toBe(DockingState.Docked);
+      tickRobotLifecycle(DEFAULT_LOCALE_ID, 111);
 
-      expect(docking('robot-1')).toBe(DockingState.Undocking);
-      expect(robotIn('robot-1').dockingHoldUntilMeasure).toBe(21);
+      expect(docking('a1')).toBe(DockingState.Undocking);
+      expect(robotIn('a1').dockingHoldUntilMeasure).toBe(112);
       expect(seam).not.toHaveBeenCalled();
     });
 
     it('moves the battery through the holds: a Recalled robot falls to 10 on its hold, an Undocking one rises to 100', () => {
-      setupLocaleWithRobots([
-        makeRobot({ id: 'in', docking: DockingState.Recalled, dockingHoldUntilMeasure: 12, exitsAtMeasure: 11, shiftBpm: 60, batteryLevel: 30 }),
-        makeRobot({ id: 'out', compositionSeed: 0.2, docking: DockingState.Undocking, dockingHoldUntilMeasure: 12, entersAtMeasure: 12, shiftBpm: 60, batteryLevel: 80 }),
-        keeper(),
-      ]);
-      tickRobotLifecycle(DEFAULT_LOCALE_ID, 11);
-      expect(robotIn('in').batteryLevel).toBe(20);
-      expect(robotIn('out').batteryLevel).toBe(90);
-      tickRobotLifecycle(DEFAULT_LOCALE_ID, 12);
-      expect(robotIn('in').batteryLevel).toBe(BATTERY_CRITICAL_THRESHOLD);
-      expect(robotIn('in').docking).toBe(DockingState.Docked);
-      expect(robotIn('out').batteryLevel).toBe(BATTERY_FULL_THRESHOLD);
-      expect(robotIn('out').docking).toBe(DockingState.Active);
+      setupSongWorld({
+        f1: { docking: DockingState.Recalled, dockingHoldUntilMeasure: 112, exitsAtMeasure: 111, batteryLevel: 30 },
+        a1: { docking: DockingState.Undocking, dockingHoldUntilMeasure: 112, entersAtMeasure: 112, batteryLevel: 80 },
+      });
+      tickRobotLifecycle(DEFAULT_LOCALE_ID, 111);
+      expect(robotIn('f1').batteryLevel).toBe(20);
+      expect(robotIn('a1').batteryLevel).toBe(90);
+      tickRobotLifecycle(DEFAULT_LOCALE_ID, 112);
+      expect(robotIn('f1').batteryLevel).toBe(BATTERY_CRITICAL_THRESHOLD);
+      expect(docking('f1')).toBe(DockingState.Docked);
+      expect(robotIn('a1').batteryLevel).toBe(BATTERY_FULL_THRESHOLD);
+      expect(docking('a1')).toBe(DockingState.Active);
     });
 
-    it('writes nothing new but the battery, the docking and the moves, and never audioMode', () => {
-      setupLocaleWithRobots([
-        makeRobot({ id: 'a', exitsAtMeasure: 16, shiftBpm: 60, audioMode: 'solo' }),
-        makeRobot({ id: 'b', compositionSeed: 0.2, docking: DockingState.Docked, audioMode: 'mute' }),
-        makeRobot({ id: 'c', compositionSeed: 0.3, docking: DockingState.Undocking, dockingHoldUntilMeasure: 10, entersAtMeasure: 10, shiftBpm: 60 }),
-        keeper(),
-      ]);
+    it('writes nothing on a robot but the battery, the docking, the hold and the two moves, and never audioMode', () => {
+      setupSongWorld({
+        f1: { docking: DockingState.Active, audioMode: 'solo' },
+        b1: { docking: DockingState.Active, audioMode: 'mute' },
+        a1: { docking: DockingState.Undocking, dockingHoldUntilMeasure: 105, entersAtMeasure: 105 },
+      });
       const update = vi.spyOn(useLocaleStore.getState(), 'updateRobot');
       try {
-        tickRobotLifecycle(DEFAULT_LOCALE_ID, 10);
-        const allowed = new Set([
-          'batteryLevel', 'entersAtMeasure', 'exitsAtMeasure', 'shiftBpm', 'entersAim', 'exitsAim', 'docking', 'dockingHoldUntilMeasure',
-        ]);
+        tickRobotLifecycle(DEFAULT_LOCALE_ID, 105);
+        const allowed = new Set(['batteryLevel', 'entersAtMeasure', 'exitsAtMeasure', 'docking', 'dockingHoldUntilMeasure']);
         expect(update).toHaveBeenCalled();
         for (const [, , patch] of update.mock.calls) for (const key of Object.keys(patch)) expect(allowed.has(key), key).toBe(true);
       } finally {
         update.mockRestore();
       }
-      expect(robotIn('a').audioMode).toBe('solo');
-      expect(robotIn('b').audioMode).toBe('mute');
+      expect(robotIn('f1').audioMode).toBe('solo');
+      expect(robotIn('b1').audioMode).toBe('mute');
     });
 
-    it('does not throw for robots with no moves at all', () => {
-      // A locale always has coordinates (Locale.coordinates is required); the no-coordinates half of this case, and the
-      // tick's fallback to (0, 0) for it, went with review 2026-11-21.
+    it('does not throw for robots with no moves and a locale with no song', () => {
       setupLocaleWithRobots([makeRobot({ id: 'a' }), makeRobot({ id: 'b', compositionSeed: 0.3, docking: DockingState.Docked })]);
       expect(() => {
         for (let m = 1; m <= 30; m++) tickRobotLifecycle(DEFAULT_LOCALE_ID, m);
       }).not.toThrow();
-      expect(robotIn('b').entersAtMeasure).toBeDefined();
-    });
-
-    // The stay (spec §1.9), the no-silence cases re-aimed: a group due for recall goes only while a robot outside it
-    // is Active.
-    describe('the stay', () => {
-      it('the sole Active robot due for recall stays Active: no hold set, its exit turn dropped, no seam (case 1)', () => {
-        setupLocaleWithRobots([makeRobot({ exitsAtMeasure: 16, shiftBpm: 60 }), makeRobot({ id: 'robot-docked', compositionSeed: 0.2, docking: DockingState.Docked, entersAtMeasure: 500, shiftBpm: 60 })]);
-
-        tickRobotLifecycle(DEFAULT_LOCALE_ID, 10);
-
-        expect(docking('robot-1')).toBe(DockingState.Active);
-        expect(robotIn('robot-1').dockingHoldUntilMeasure).toBeUndefined();
-        expect(robotIn('robot-1').exitsAtMeasure).toBeUndefined();
-        expect(seam).not.toHaveBeenCalled();
-      });
-
-      it('while it stays its battery falls every measure and never reaches 0, still Active (case 2)', () => {
-        setupLocaleWithRobots([makeRobot({ exitsAtMeasure: 16, shiftBpm: 60, batteryLevel: 30 })]);
-        let last = 30;
-        for (let m = 10; m <= 60; m++) {
-          tickRobotLifecycle(DEFAULT_LOCALE_ID, m);
-          expect(docking('robot-1')).toBe(DockingState.Active);
-          expect(robotIn('robot-1').batteryLevel).toBeLessThan(last);
-          expect(robotIn('robot-1').batteryLevel).toBeGreaterThan(0);
-          last = robotIn('robot-1').batteryLevel;
-        }
-        expect(seam).not.toHaveBeenCalled();
-      });
-
-      it('relief landing earlier in the roster gives the staying robot its exit turn the same tick (case 3)', () => {
-        const lander = makeRobot({ id: 'robot-lander', compositionSeed: 0.2, docking: DockingState.Undocking, dockingHoldUntilMeasure: 10, entersAtMeasure: 10, shiftBpm: 60 });
-        const staying = makeRobot({ id: 'robot-staying', compositionSeed: 0.3 });
-        setupLocaleWithRobots([lander, staying]);
-
-        tickRobotLifecycle(DEFAULT_LOCALE_ID, 10);
-
-        expect(docking(lander.id)).toBe(DockingState.Active);
-        expect(robotIn(staying.id).exitsAtMeasure).toBeGreaterThan(10 + 6);
-        expect(seam.mock.calls).toEqual([[DEFAULT_LOCALE_ID, lander.id, 'active']]);
-      });
-
-      it('relief landing later in the roster gives it the next tick (case 3)', () => {
-        const staying = makeRobot({ id: 'robot-staying', compositionSeed: 0.3 });
-        const lander = makeRobot({ id: 'robot-lander', compositionSeed: 0.2, docking: DockingState.Undocking, dockingHoldUntilMeasure: 10, entersAtMeasure: 10, shiftBpm: 60 });
-        setupLocaleWithRobots([staying, lander]);
-
-        tickRobotLifecycle(DEFAULT_LOCALE_ID, 10);
-        expect(robotIn(staying.id).exitsAtMeasure).toBeUndefined();
-        tickRobotLifecycle(DEFAULT_LOCALE_ID, 11);
-        expect(robotIn(staying.id).exitsAtMeasure).toBeGreaterThan(11 + 6);
-      });
-
-      it('two groups due on one tick with no third Active: the earlier departs, the later stays (case 4)', () => {
-        setupLocaleWithRobots([makeRobot({ id: 'robot-a', compositionSeed: 0.2, exitsAtMeasure: 16, shiftBpm: 60 }), makeRobot({ id: 'robot-b', compositionSeed: 0.3, exitsAtMeasure: 16, shiftBpm: 60 })]);
-
-        tickRobotLifecycle(DEFAULT_LOCALE_ID, 10);
-
-        expect([docking('robot-a'), docking('robot-b')]).toEqual([DockingState.Recalled, DockingState.Active]);
-        expect(seam.mock.calls).toEqual([[DEFAULT_LOCALE_ID, 'robot-a', 'recalled']]);
-      });
-
-      it('with a third robot Active, two groups due together both depart (case 4)', () => {
-        setupLocaleWithRobots([makeRobot({ id: 'robot-a', compositionSeed: 0.2, exitsAtMeasure: 16, shiftBpm: 60 }), makeRobot({ id: 'robot-b', compositionSeed: 0.3, exitsAtMeasure: 16, shiftBpm: 60 }), keeper()]);
-
-        tickRobotLifecycle(DEFAULT_LOCALE_ID, 10);
-
-        expect([docking('robot-a'), docking('robot-b')]).toEqual([DockingState.Recalled, DockingState.Recalled]);
-      });
-
-      it('a muted last robot still stays: the rule reads docking, not audioMode (case 6)', () => {
-        setupLocaleWithRobots([makeRobot({ exitsAtMeasure: 16, shiftBpm: 60, audioMode: 'mute' }), makeRobot({ id: 'robot-docked', compositionSeed: 0.2, docking: DockingState.Docked, entersAtMeasure: 500, shiftBpm: 60 })]);
-
-        tickRobotLifecycle(DEFAULT_LOCALE_ID, 10);
-
-        expect(docking('robot-1')).toBe(DockingState.Active);
-        expect(seam).not.toHaveBeenCalled();
-      });
+      expect(localeSong()).toBeDefined();
     });
   });
 
@@ -455,42 +438,42 @@ describe('robotSystems', () => {
     });
   });
 
-  describe('tickRobotLifecycle — multi-measure integration (re-aimed at an exit turn, roadmap 94 Task 21)', () => {
+  describe('tickRobotLifecycle — multi-measure integration (re-pinned on the song, roadmap 97 Task 30)', () => {
     it('drives a full Active -> Recalled -> Docked cycle across real ticks, the gauge landing on 10 as it docks', () => {
-      useAudioStore.setState({ bpm: 60 });
-      // Exit turn 10 at 60 BPM: recalled at 4 (the lead is 6), held to 11, Docked on 11 with the battery at 10.
-      const robot = makeRobot({ id: 'integration-robot', batteryLevel: 28, job: undefined, exitsAtMeasure: 10, shiftBpm: 60 });
-      const companion = makeRobot({ id: 'integration-companion', compositionSeed: 0.9, batteryLevel: 100, job: undefined, exitsAtMeasure: 100_000, shiftBpm: 60 });
-      setupLocaleWithRobots([robot, companion]);
-      const at = () => useLocaleStore.getState().getRobotById(DEFAULT_LOCALE_ID, robot.id)!;
+      useAudioStore.setState({ bpm: 80 });
+      // f1 plays the intro (100-111) at 80 BPM: its exit is 111, so it is recalled on 103 (the lead is 8), held to 112,
+      // and Docked on 112 with the battery at 10. Its partner f2 is out with it.
+      setupSongWorld({ f1: { batteryLevel: 28, job: undefined, docking: DockingState.Active }, f2: { docking: DockingState.Active } });
+      const at = () => useLocaleStore.getState().getRobotById(DEFAULT_LOCALE_ID, 'f1')!;
+      const f1Calls = () => seam.mock.calls.filter(([, id]) => id === 'f1');
 
-      tickRobotLifecycle(DEFAULT_LOCALE_ID, 1);
-      expect(at().batteryLevel).toBeCloseTo(28 - 18 / 11, 12);
+      tickRobotLifecycle(DEFAULT_LOCALE_ID, 100);
+      expect(at().batteryLevel).toBeCloseTo(28 - 18 / 13, 12);
       expect(at().docking).toBe(DockingState.Active);
 
-      for (let m = 2; m <= 3; m++) tickRobotLifecycle(DEFAULT_LOCALE_ID, m);
+      for (let m = 101; m <= 102; m++) tickRobotLifecycle(DEFAULT_LOCALE_ID, m);
       expect(at().docking).toBe(DockingState.Active);
-      expect(seam).not.toHaveBeenCalled();
+      expect(f1Calls()).toEqual([]);
 
-      tickRobotLifecycle(DEFAULT_LOCALE_ID, 4);
+      tickRobotLifecycle(DEFAULT_LOCALE_ID, 103);
       expect(at().docking).toBe(DockingState.Recalled);
-      expect(at().dockingHoldUntilMeasure).toBe(11);
-      expect(seam.mock.calls).toEqual([[DEFAULT_LOCALE_ID, robot.id, 'recalled']]);
+      expect(at().dockingHoldUntilMeasure).toBe(112);
+      expect(f1Calls()).toEqual([[DEFAULT_LOCALE_ID, 'f1', 'recalled']]);
 
-      for (let m = 5; m <= 10; m++) tickRobotLifecycle(DEFAULT_LOCALE_ID, m);
+      for (let m = 104; m <= 111; m++) tickRobotLifecycle(DEFAULT_LOCALE_ID, m);
       expect(at().docking).toBe(DockingState.Recalled);
       expect(at().batteryLevel).toBeGreaterThan(BATTERY_CRITICAL_THRESHOLD);
 
-      tickRobotLifecycle(DEFAULT_LOCALE_ID, 11);
+      tickRobotLifecycle(DEFAULT_LOCALE_ID, 112);
       expect(at().docking).toBe(DockingState.Docked);
       expect(at().dockingHoldUntilMeasure).toBeUndefined();
       expect(at().batteryLevel).toBe(BATTERY_CRITICAL_THRESHOLD);
-      expect(seam.mock.calls).toEqual([
-        [DEFAULT_LOCALE_ID, robot.id, 'recalled'],
-        [DEFAULT_LOCALE_ID, robot.id, 'docked'],
+      expect(f1Calls()).toEqual([
+        [DEFAULT_LOCALE_ID, 'f1', 'recalled'],
+        [DEFAULT_LOCALE_ID, 'f1', 'docked'],
       ]);
-      // Alone home, it drew its entrance on the landing.
-      expect(at().entersAtMeasure).toBeGreaterThan(11);
+      // No section to come casts it (the rest of the opener, its gap, song 1's first): no entrance.
+      expect(at().entersAtMeasure).toBeUndefined();
     });
   });
 
@@ -771,21 +754,19 @@ describe('robotSystems', () => {
       // here it is deliberately 0 while the true count is 1247.
       (getCurrentMeasure as ReturnType<typeof vi.fn>).mockReturnValueOnce(1247);
 
-      // Re-aimed at an exit turn (roadmap 94 Task 21): at 60 BPM the lead is 6, so an exit turn of 1253 is due on 1247
-      // and nowhere near on 0.
-      useAudioStore.setState({ bpm: 60 });
-      const robot = makeRobot({ exitsAtMeasure: 1253, shiftBpm: 60, job: undefined });
-      // A second Active robot outside its group, so the robot due is recalled, not staying.
-      setupLocaleWithRobots([robot, makeRobot({ id: 'robot-companion', compositionSeed: 0.9, exitsAtMeasure: 100_000, shiftBpm: 60, job: undefined })]);
+      // Re-pinned on the song (roadmap 97 Task 30): a section from 1240 casts company A, so a1, home, enters on the next
+      // measure: on 1247 it begins Undocking held to 1248; on 0 it would hold to 1.
+      useAudioStore.setState({ bpm: 80 });
+      setupSongWorld({}, { songIndex: 0, section: { index: 1, start: 1240, bars: 24, hold: 2, cast: ['a1', 'a2'] } });
 
       startRobotLifecycle(DEFAULT_LOCALE_ID);
       const tickCallback = (subscribeToMeasure as ReturnType<typeof vi.fn>).mock.calls[0][0];
       tickCallback(0); // an argument that disagrees with the true count; the tick must ignore it
 
-      const updated = useLocaleStore.getState().getRobotById(DEFAULT_LOCALE_ID, robot.id);
-      // Must be derived from getCurrentMeasure() (1247), not the callback argument (0): on 0 it would still be Active.
-      expect(updated?.docking).toBe(DockingState.Recalled);
-      expect(updated?.dockingHoldUntilMeasure).toBe(1254);
+      const updated = useLocaleStore.getState().getRobotById(DEFAULT_LOCALE_ID, 'a1');
+      // Must be derived from getCurrentMeasure() (1247), not the callback argument (0).
+      expect(updated?.docking).toBe(DockingState.Undocking);
+      expect(updated?.dockingHoldUntilMeasure).toBe(1248);
 
       stopRobotLifecycle();
     });
@@ -856,84 +837,8 @@ describe('robotSystems', () => {
     });
   });
 
-  // The prove-it (roadmap 94 Task 22, spec §5.1): the live tick and the replay give the same roster, field for field,
-  // the moves included, through a stay and its relief, a group exit and a drifting exit, each checked in the run.
-  describe('prove-it: replay matches realtime on the shift step (roadmap 94 Task 22)', () => {
-    it('N real ticks of a 12-robot roster with two companies and one replay converge, through all four events', () => {
-      const BPM = 60;
-      useAudioStore.setState({ bpm: BPM });
-      const env: ShiftEnv = { bpm: BPM, worldKey: '0:0' };
-      const turns = (companyId: string, from: number) =>
-        journeyTurns(journeyKey('0:0', { kind: 'company', companyId }), from, from + 200).map((t) => t.measure);
-      // Company A is the only group out, so it stays when it is due (exit tA, due tA - 6). Freelancer K lands four
-      // measures later, the relief; A then leaves together on the first turn the lead allows. Company B comes out after
-      // K, carrying exits on three successive turns of its journey: it drifts home. Everyone else stays home.
-      const tA = turns('co-a', 12)[0];
-      const relief = tA - 6 + 4;
-      const [b0, b1, b2] = turns('co-b', relief + 30);
-      const SIZES = [0.71, 1.12, 0.93, 1.31, 0.84, 1.07, 1.44, 0.68, 1.19, 0.97, 1.26, 0.79];
-      // A's founder's size decides A's entrance window when A docks after its relief exit: pick one whose entrance a
-      // size-1 robot would not draw, so a tick that dropped the size would part from the replay.
-      const reliefExit = turns('co-a', relief + 1 + 7)[0];
-      const aEntrance = (size: number) =>
-        planEntrance({
-          worldKey: '0:0',
-          members: [0, 1, 2].map((i) => ({ id: `a${i}`, companyId: 'co-a', compositionSeed: (i + 1) / 17, ...(i === 0 ? { batterySize: size } : {}) })),
-          from: reliefExit + 1,
-          bpm: BPM,
-        })[0];
-      SIZES[0] = [1.5, 0.67, 1.4, 0.75, 1.3, 0.8].find((s) => aEntrance(s) !== aEntrance(1))!;
-      expect(SIZES[0]).toBeDefined();
-      const robots: Robot[] = [
-        ...[0, 1, 2].map((i) => makeRobot({ id: `a${i}`, companyId: 'co-a', compositionSeed: (i + 1) / 17, exitsAtMeasure: tA, shiftBpm: BPM, batteryLevel: 100, batterySize: SIZES[i] })),
-        makeRobot({ id: 'k', compositionSeed: 0.61, docking: DockingState.Undocking, dockingHoldUntilMeasure: relief, entersAtMeasure: relief, exitsAtMeasure: 100_000, shiftBpm: BPM, batteryLevel: 90, batterySize: SIZES[3] }),
-        ...[0, 1, 2].map((i) =>
-          makeRobot({ id: `b${i}`, companyId: 'co-b', compositionSeed: (i + 5) / 17, docking: DockingState.Docked, entersAtMeasure: relief + 3, exitsAtMeasure: [b0, b1, b2][i], shiftBpm: BPM, batteryLevel: 30 + i, batterySize: SIZES[4 + i] }),
-        ),
-        ...[0, 1, 2, 3, 4].map((i) => makeRobot({ id: `f${i}`, compositionSeed: (i + 10) / 17, docking: DockingState.Docked, entersAtMeasure: 5_000, shiftBpm: BPM, batteryLevel: 20 + i, batterySize: SIZES[7 + i] })),
-      ];
-      expect(robots).toHaveLength(MAX_ROBOTS);
-      setupLocaleWithRobots(robots);
-      const initial = robots.map(toLifecycleSnapshot);
-
-      const N = b2 + 4;
-      const timeline: Robot[][] = [];
-      for (let m = 1; m <= N; m++) {
-        tickRobotLifecycle(DEFAULT_LOCALE_ID, m);
-        timeline.push(useLocaleStore.getState().getLocaleById(DEFAULT_LOCALE_ID)!.robots);
-      }
-      const live = timeline[N - 1];
-      const replayed = replayLifecycle(initial, 0, N, env);
-
-      // Field for field, the moves and the battery included.
-      expect(live.map(toLifecycleSnapshot)).toEqual(replayed);
-
-      // The four events happened, read off the live run.
-      const at = (m: number, id: string) => timeline[m - 1].find((r) => r.id === id)!;
-      const dockedOn = (id: string) => {
-        for (let m = 2; m <= N; m++) if (at(m - 1, id).docking === DockingState.Recalled && at(m, id).docking === DockingState.Docked) return m;
-        return -1;
-      };
-      // The stay: A was due on tA - 6 and Active with no exit turn after it, all three.
-      for (const id of ['a0', 'a1', 'a2']) {
-        expect(at(tA - 6, id).docking).toBe(DockingState.Active);
-        expect(at(tA - 6, id).exitsAtMeasure).toBeUndefined();
-      }
-      // Its relief: K landed on `relief`; it is later in the roster, so A took one new exit turn the tick after.
-      expect(at(relief, 'k').docking).toBe(DockingState.Active);
-      expect(at(relief, 'a0').exitsAtMeasure).toBeUndefined();
-      const newExit = at(relief + 1, 'a0').exitsAtMeasure!;
-      expect(newExit).toBeGreaterThan(relief + 1 + 6);
-      expect(['a1', 'a2'].map((id) => at(relief + 1, id).exitsAtMeasure)).toEqual([newExit, newExit]);
-      // A group exit: all three docked on one measure, the bar line after the new exit turn.
-      expect(['a0', 'a1', 'a2'].map(dockedOn)).toEqual([newExit + 1, newExit + 1, newExit + 1]);
-      expect(newExit).toBe(reliefExit);
-      // Its entrance, drawn as it docked, on the founder's size.
-      expect(at(newExit + 1, 'a0').entersAtMeasure).toBe(aEntrance(SIZES[0]));
-      // A drifting exit: B's three docked on three measures, after their three turns.
-      expect(['b0', 'b1', 'b2'].map(dockedOn)).toEqual([b0 + 1, b1 + 1, b2 + 1]);
-    });
-  });
+  // The shift step's prove-it (roadmap 94 Task 22) went with roadmap 97 Task 30, when the tick left the shift step;
+  // the song step's takes its place in Task 32.
 });
 
 // ========================================

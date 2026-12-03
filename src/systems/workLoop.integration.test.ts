@@ -28,11 +28,12 @@ import { chargingColorsKey } from '../components/stations/stationOccupancy';
 import { setRef, clearRefs } from '../utils/refs';
 import { useLocaleStore } from '../stores/localeStore';
 import { useAudioStore } from '../stores/audioStore';
-import { recallLeadBars, shiftWindow } from './shiftPlan';
+import { recallLeadBars } from './shiftPlan';
 import { isDockMuted } from '../utils/robotAudibility';
 import { AudioEngine } from '../engine/AudioEngine';
 import type { Actor } from '../types/Actor';
 import type { Locale } from '../types/locale';
+import type { SongState } from '../types/song';
 import type { DockingState, Robot, RobotActivity } from '../types/Robot';
 import type { Vec2 } from '../types/Vec2';
 
@@ -68,11 +69,15 @@ const gem = getRobotGem(GEM_SEED);
 const COLOR = '#88ccff';
 /** One frame of GSAP time. */
 const DT = 1 / 30;
-/** Measures from a recall back to Active at `bpm` (roadmap 94: the plan, not the battery): the lead to the exit turn,
- *  the bar after it, the longest home window for a size-1 robot, and the Undocking hold. */
-const measuresToActive = (bpm: number) => recallLeadBars(bpm) + 2 + shiftWindow('home', 1, bpm).most + 1;
-/** Far enough off that the plan never recalls a robot during a case. */
+/** Measures from a recall back to Active at `bpm` when the robot is cast again at once (roadmap 97: the song form): the
+ *  lead to its exit, the bar after it (Docked), the measure it begins Undocking and the one it lands Active, and one to
+ *  spare. */
+const measuresToActive = (bpm: number) => recallLeadBars(bpm) + 4;
+/** Far enough off that the form never ends the section a case plays in. */
 const FAR = 100_000;
+/** One section from measure 0 that casts `cast` for the whole case (roadmap 97 Task 30): the form recalls nobody in it
+ *  until a case takes a robot out of its cast. */
+const sectionCasting = (cast: string[]): SongState => ({ songIndex: 0, section: { index: 0, start: 0, bars: FAR, hold: 1, cast } });
 
 let WORLD: Actor[] = [];
 /** The placed world's locale record, kept so each test can rebuild LOCALE from it. */
@@ -130,15 +135,14 @@ function simulate(bpm: number, { company = false }: { company?: boolean } = {}) 
   const [s0, s1] = getStations(LOCALE);
   // With `company` (roadmap 94 Task 25), r1 to r3 are one company and a freelancer, r4, stays out beside them.
   const co = company ? { companyId: 'co' } : {};
-  useLocaleStore.getState().setLocaleData(LOCALE, {
-    // Exit turns far off (roadmap 94): nobody is recalled until a case sets r1's exit turn near.
-    robots: [
-      robot('r1', s0.port, { activity: 'exiting', stationId: s0.id, exitsAtMeasure: FAR, shiftBpm: bpm, ...co }),
-      robot('r2', s1.port, { activity: 'exiting', stationId: s1.id, compositionSeed: 0.25, exitsAtMeasure: FAR, shiftBpm: bpm, ...co }),
-      robot('r3', s1.port, { activity: 'exiting', stationId: s1.id, compositionSeed: 0.75, exitsAtMeasure: FAR, shiftBpm: bpm, ...co }),
-      ...(company ? [robot('r4', s0.port, { activity: 'exiting', stationId: s0.id, compositionSeed: 0.125, exitsAtMeasure: FAR, shiftBpm: bpm })] : []),
-    ],
-  });
+  const robots = [
+    robot('r1', s0.port, { activity: 'exiting', stationId: s0.id, ...co }),
+    robot('r2', s1.port, { activity: 'exiting', stationId: s1.id, compositionSeed: 0.25, ...co }),
+    robot('r3', s1.port, { activity: 'exiting', stationId: s1.id, compositionSeed: 0.75, ...co }),
+    ...(company ? [robot('r4', s0.port, { activity: 'exiting', stationId: s0.id, compositionSeed: 0.125 })] : []),
+  ];
+  // Every robot cast by one long section (roadmap 97): nobody is recalled until a case takes r1 out of the cast.
+  useLocaleStore.getState().setLocaleData(LOCALE, { robots, song: sectionCasting(robots.map((r) => r.id)) });
 
   let gsapT = 0;
   let transportT = 0;
@@ -218,15 +222,20 @@ function simulate(bpm: number, { company = false }: { company?: boolean } = {}) 
     return done();
   };
   const activity = () => get('r1').activity;
-  /** Sets the exit turn of `ids` (r1 by default) so the next measure's tick recalls them, the rest still Active. */
-  const recallNext = (ids: readonly string[] = ['r1']) => {
+  /** Takes `ids` (r1 by default) out of the playing section's cast, so the next measure's tick has them leave at once
+   *  (spec §1.9: out and not cast, the lead from now) and recalls them, the rest still Active. Returns their exit. */
+  const castOut = (ids: readonly string[] = ['r1']) => {
     const next = Math.floor(sixteenth / 16) + 1;
-    for (const id of ids) useLocaleStore.getState().updateRobot(LOCALE, id, { exitsAtMeasure: next + recallLeadBars(bpm), shiftBpm: bpm });
+    const cast = robots.map((r) => r.id).filter((id) => !ids.includes(id));
+    useLocaleStore.getState().setLocaleData(LOCALE, { song: sectionCasting(cast) });
+    return next + recallLeadBars(bpm);
   };
+  /** Puts every robot back in the playing section's cast, so the form brings a robot home out again at once. */
+  const castIn = () => useLocaleStore.getState().setLocaleData(LOCALE, { song: sectionCasting(robots.map((r) => r.id)) });
   /** The Transport's sixteenth count so far. */
   const sixteenths = () => sixteenth;
 
-  return { el, row, trace, charging, decorate, runUntil, activity, measureSeconds, unsubscribe, recallNext, sixteenths };
+  return { el, row, trace, charging, decorate, runUntil, activity, measureSeconds, unsubscribe, castOut, castIn, sixteenths };
 }
 
 /** `wanted` appears in order (not necessarily adjacent) among the trace's activities. */
@@ -299,11 +308,12 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
     (bpm) => {
       sim = simulate(bpm);
       expect(sim.runUntil(() => sim!.activity() === 'working', 120)).toBe(true);
-      // The next measure crosses critical: a recall, with r2 and r3 still Active.
-      sim.recallNext();
+      // Out of the cast: the next measure recalls it, with r2 and r3 still Active. Once it is in, it is cast again.
+      sim.castOut();
       const recalledFrom = sim.trace.length;
-      expect(sim.runUntil(() => sim!.activity() === 'charging', 120)).toBe(true);
-      expect(sim.runUntil(() => sim!.activity() === 'working', (measuresToActive(bpm) + 4) * sim!.measureSeconds + 60)).toBe(true);
+      expect(sim.runUntil(() => sim!.activity() === 'charging', (recallLeadBars(bpm) + 2) * sim!.measureSeconds + 60)).toBe(true);
+      sim.castIn();
+      expect(sim.runUntil(() => sim!.activity() === 'working', 4 * sim!.measureSeconds + 60)).toBe(true);
 
       expect(hasSubsequence(sim.trace, ['exiting', 'transit', 'working', 'returning', 'entering', 'charging', 'exiting', 'transit', 'working'])).toBe(true);
       // It goes home only once the tick has recalled it.
@@ -327,8 +337,10 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
   it('200 BPM, a hidden tab on the swim home: Active lands before it gets there, and it turns back to work without entering', () => {
     sim = simulate(200);
     expect(sim.runUntil(() => sim!.activity() === 'working', 120)).toBe(true);
-    sim.recallNext();
+    sim.castOut();
     expect(sim.runUntil(() => sim!.activity() === 'returning', 60)).toBe(true);
+    // Cast again as it sets off: it docks on its hold and comes straight back out.
+    sim.castIn();
     const home = getTimeline('swim-r1')!.duration();
     expect(home).toBeGreaterThan(0.5); // a real swim, so there's time to turn back in
     const from = sim.trace.length - 1;
@@ -348,12 +360,12 @@ describe('the work loop under the real lifecycle tick (Phase 43 Task 24)', () =>
   it('200 BPM, a hidden tab during the entry: it turns back from the port to work, never exiting or charging (backlog 84 Task 13)', () => {
     sim = simulate(200);
     expect(sim.runUntil(() => sim!.activity() === 'working', 120)).toBe(true);
-    sim.recallNext();
+    sim.castOut();
     expect(sim.runUntil(() => sim!.activity() === 'entering', 120)).toBe(true);
+    sim.castIn();
     const from = sim.trace.length - 1;
 
-    // Throttled only until it lands Active (in the hold or the arc) — any longer and the fast Transport would drain it
-    // into a second recall before it is back at work.
+    // Throttled only until it lands Active (in the hold or the arc).
     const rate = Math.ceil((measuresToActive(200) + 1) * sim.measureSeconds / 0.5);
     expect(sim.runUntil(() => get('r1').docking === 'active', 0.9, rate)).toBe(true);
     // At once from the hold; from the arc, once the reverse has run back to its start (at most the arc's length).
@@ -395,8 +407,8 @@ describe('a company goes in on one bar line (roadmap 94 Task 25)', () => {
         fades.push({ id, time, seconds });
         return realFade(id, time, seconds);
       });
-      sim.recallNext(MEMBERS);
-      const exitTurn = get('r1').exitsAtMeasure!;
+      // The three out of the cast together (roadmap 97: the form, not the company's exit turn); the freelancer stays in.
+      const exitTurn = sim.castOut(MEMBERS);
       const barLine = (exitTurn + 1) * 16;
       const unsubscribe = useLocaleStore.subscribe(() => {
         for (const id of MEMBERS) {
