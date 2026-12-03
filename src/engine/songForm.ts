@@ -142,10 +142,15 @@ interface Setlist {
 
 const setlistsByKey = new Map<string, Setlist>();
 
+/** Redraws a slot may make before the setlist gives up (§1.6). With the shipped tables a slot matches an earlier song
+ *  about 1 time in 350, so reaching this means the tables allow too few songs of a shape to fill a setlist. */
+const SLOT_REDRAWS_MAX = 100;
+
 /**
  * The opener and the setlist of `worldKey` (§1.6). Three streams on the key: the setlist's (its size, then the shapes'
  * order, dealt round so every shape is in before one repeats), one a slot, and the opener's. A slot that comes out
- * alike in every draw to an earlier one draws again from its own stream. Memoised per key.
+ * alike in every draw to an earlier one draws again from its own stream, up to SLOT_REDRAWS_MAX times; past that the
+ * tables are at fault, and it throws. Memoised per key.
  */
 function setlistOf(worldKey: string): Setlist {
   const memo = setlistsByKey.get(worldKey);
@@ -164,7 +169,12 @@ function setlistOf(worldKey: string): Setlist {
     const slotRand = alea(`${worldKey}:song:slot:${i}`);
     const shape = order[i % order.length];
     let song = drawSong(slotRand, shape);
-    while (slots.some((earlier) => sameSong(earlier, song))) song = drawSong(slotRand, shape);
+    for (let redraws = 0; slots.some((earlier) => sameSong(earlier, song)); redraws += 1) {
+      if (redraws === SLOT_REDRAWS_MAX) {
+        throw new Error(`songForm: slot ${i} of ${worldKey} matched an earlier song ${SLOT_REDRAWS_MAX} times; the tables allow too few ${shape.id} songs`);
+      }
+      song = drawSong(slotRand, shape);
+    }
     slots.push(song);
   }
   const setlist = { opener: drawSong(alea(`${worldKey}:song:opener`), OPENER), slots };
@@ -323,6 +333,27 @@ export function stepSong(song: SongState, measure: number, env: SongEnv, roster:
     now = { songIndex, section: layOut(songIndex, index, now.section.start + now.section.bars, env, roster) };
   }
   return now;
+}
+
+// ========================================
+// A ROBOT'S RUN AND ITS ENTRANCE (§1.9)
+// ========================================
+// What the step writes as a robot's two moves, read off the section playing and the forecast. Here, not in
+// robotSystems.ts, so the start (spawnSystem.ts) reads the same rule without the import cycle robotSystems.ts brings.
+
+/** The last bar of `id`'s run (§1.9): the unbroken row of sections, from the first, that cast it. The first casts it. */
+export function runEnd(sections: readonly LaidSection[], id: string): number {
+  let last = sections[0];
+  for (const section of sections) {
+    if (!section.cast.includes(id)) break;
+    last = section;
+  }
+  return last.start + last.bars - 1;
+}
+
+/** The first bar of the first of `sections` that casts `id` (§1.9), or none. */
+export function entranceOf(sections: readonly LaidSection[], id: string): number | undefined {
+  return sections.find((s) => s.cast.includes(id))?.start;
 }
 
 // ========================================

@@ -4,10 +4,12 @@ import {
   castGroups,
   castOf,
   chordRowAt,
+  entranceOf,
   forecast,
   holdFor,
   openSong,
   passChoices,
+  runEnd,
   sectionBars,
   songOf,
   stepSong,
@@ -213,6 +215,33 @@ describe('songOf (spec §1.6, the setlist)', () => {
       const key = `setlist-probe:${i}`;
       const slots = slotsOf(key).map((s) => JSON.stringify(s));
       expect(new Set(slots).size, key).toBe(slots.length);
+    }
+  });
+
+  // Tables that allow one song of a shape: a setlist of four deals that shape every slot, and every slot matches the
+  // first. A fresh copy of the module on mocked tables and constants, unmocked after.
+  it('throws, naming the slot and the shape, when the tables allow too few songs to fill a setlist', async () => {
+    vi.resetModules();
+    vi.doMock('../data/songTables', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('../data/songTables')>()),
+      PROGRESSIONS: [{ id: 'one', chords: [0, 4], sections: ['outro'] }],
+      OPENER: { id: 'opener', sections: ['outro'] },
+      SHAPES: [{ id: 'only', sections: ['outro'] }],
+    }));
+    vi.doMock('../constants', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('../constants')>()),
+      GAP_SECONDS_MIN: 10,
+      GAP_SECONDS_MAX: 10,
+      SETLIST_MIN: 4,
+      SETLIST_MAX: 4,
+    }));
+    try {
+      const narrow = await import('./songForm');
+      expect(() => narrow.songOf('narrow', 1)).toThrow(/slot 1 of narrow matched an earlier song \d+ times; the tables allow too few only songs/);
+    } finally {
+      vi.doUnmock('../data/songTables');
+      vi.doUnmock('../constants');
+      vi.resetModules();
     }
   });
 
@@ -713,6 +742,41 @@ describe('forecast (spec §1.8)', () => {
     expect(ahead[0]).toEqual(expectedSection(0, 1, opened.section.bars, 170, moved));
     expect(ahead.every((s) => s.hold === 4)).toBe(true);
     expect(ahead[0].cast).toContain('r6');
+  });
+});
+
+// ========================================
+// A ROBOT'S RUN AND ITS ENTRANCE (§1.9)
+// ========================================
+
+/** A section laid out on `start` for `bars`, casting `cast`: what runEnd and entranceOf read. */
+const laid = (start: number, bars: number, cast: string[]): LaidSection => ({ index: 0, start, bars, hold: 1, cast });
+
+/** Four sections in a row: x and y, then x, then y, then x again. */
+const ROW = [laid(0, 10, ['x', 'y']), laid(10, 10, ['x']), laid(20, 5, ['y']), laid(25, 5, ['x'])];
+
+describe('runEnd (spec §1.9)', () => {
+  it('is the last bar of the unbroken row of sections, from the first, that cast the robot', () => {
+    expect(runEnd(ROW, 'x')).toBe(19);
+    expect(runEnd(ROW, 'y')).toBe(9);
+  });
+
+  it('ends on the last bar of the last section when every section casts the robot', () => {
+    expect(runEnd(ROW.slice(0, 2), 'x')).toBe(19);
+    expect(runEnd([ROW[0]], 'y')).toBe(9);
+  });
+});
+
+describe('entranceOf (spec §1.9)', () => {
+  it('is the first bar of the first section that casts the robot', () => {
+    expect(entranceOf(ROW, 'y')).toBe(0);
+    expect(entranceOf(ROW.slice(1), 'y')).toBe(20);
+    expect(entranceOf(ROW.slice(2), 'x')).toBe(25);
+  });
+
+  it('is none when no section casts the robot, or there is no section', () => {
+    expect(entranceOf(ROW, 'z')).toBeUndefined();
+    expect(entranceOf([], 'x')).toBeUndefined();
   });
 });
 

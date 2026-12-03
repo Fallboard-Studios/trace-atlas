@@ -7,7 +7,7 @@ import { createNoise2D, type NoiseFunction2D } from 'simplex-noise';
 import { DockingState, type JobType, type RobotActivity } from '../types/Robot';
 import type { Actor } from '../types/Actor';
 import type { Vec2 } from '../types/Vec2';
-import { generateSongStart } from './spawnSystem';
+import { generateSongStart, songStartState } from './spawnSystem';
 import { stepSongLifecycle } from './robotSystems';
 import type { RobotLifecycleSnapshot, SongLifecycleSnapshot } from './robotSystems';
 import { setlistSize, songOf, type SongEnv } from '../engine/songForm';
@@ -85,15 +85,12 @@ const isOutDocking = (d: DockingState) => d === DockingState.Active || d === Doc
 /**
  * The roster and song a fresh locale on this noise map starts with on the song form (spec §1.11): generateSongStart's
  * start at `env`'s tempo and world from measure 0, as snapshots for stepSongLifecycle, under the ids `sim-0` to
- * `sim-11`, and the opener's first section with its cast named by them (as spawn swaps the placeholders by index).
+ * `sim-11`, and the opener's first section with its cast named by them (songStartState, as spawn names it).
  */
 export function buildSongSimRoster(noiseMap: NoiseFunction2D, env: SongEnv): { roster: SongLifecycleSnapshot[]; song: SongState } {
-  const { entries, song } = generateSongStart(noiseMap, { ...env, startMeasure: 0 });
-  const simId = (placeholder: string) => placeholder.replace('roster-', 'sim-');
-  return {
-    roster: entries.map((entry, i) => ({ id: `sim-${i}`, ...entry })),
-    song: { ...song, section: { ...song.section, cast: song.section.cast.map(simId) } },
-  };
+  const { entries, section } = generateSongStart(noiseMap, { ...env, startMeasure: 0 });
+  const roster = entries.map((entry, i) => ({ id: `sim-${i}`, ...entry }));
+  return { roster, song: songStartState(section, roster.map((r) => r.id)) };
 }
 
 /** One measure of a song sim: the song and every robot's docking after that measure's step (measure 0: the start). */

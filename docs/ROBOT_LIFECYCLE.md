@@ -650,15 +650,17 @@ at locale load. Since roadmap 97 a world starts **on its opener**
 none is), the world's key and the locale's `createdAtMeasure`:
 
 - The opener's first section, its intro, is laid out on the start measure (`openSong`), cast from
-  `generateCompanyMembership`'s companies by roster index (`companyIdsByIndex`) with placeholder ids
-  `roster-0` to `roster-11`. A cast is never empty, so at least one robot starts out in every world.
-- The cast starts `Active` at full battery, its exit on the last bar of its run.
+  `generateCompanyMembership`'s companies by roster index (`companyIdsByIndex`). The start runs before
+  the robots exist, so it hands the section back with its cast as roster indices (`StartSection`). A
+  cast is never empty, so at least one robot starts out in every world.
+- The cast starts `Active` at full battery, its exit on the last bar of its run (`runEnd`, the step's
+  own rule, in `songForm.ts`).
 - Everyone else starts `Docked` at its own varied starting battery (an even draw per robot,
   `'roster.dockedBattery'`, offset = roster index, 0–99), its entrance on the first bar of the first
-  section to come that casts it.
-- `placeRosterAtStations` writes each robot's first moves and the locale's song (`Locale.song`, the
-  cast's placeholders swapped for the real ids by roster index) in its one store write for the
-  placement. `spawnInitialCompanies` then makes the same companies from the same membership, so the
+  section to come that casts it (`entranceOf`).
+- `placeRosterAtStations` writes each robot's first moves and the locale's song (`Locale.song`,
+  `songStartState(section, ids)`: the cast's indices named by the spawned robots' ids) in its one
+  store write for the placement. `spawnInitialCompanies` then makes the same companies from the same membership, so the
   cast matches the store. If the tempo or the companies change before the first tick, the tick
   writes the moves again.
 - `lifecycleSim.ts`'s `buildSongSimRoster` makes the same start, so the sims replay spawn's roster.

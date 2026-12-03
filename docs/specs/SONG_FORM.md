@@ -406,7 +406,8 @@ progression's first chord, and a pass starts the progression again.
 | Makes or deletes a company, or moves a robot between companies | Keeps its cast. A moved robot stays where it is, out or home | Is cast from the companies as they stand |
 | Changes a robot's sound, Mute, Solo or Highlight | At once, as today | — |
 
-- **A hold that changes mid-song.** A tempo dragged across 60 or 120 gives the next section a different hold. A chorus
+- **A hold that changes mid-song.** A tempo dragged across 80 or 160 (60 or 120 until Gate A) gives the next section
+  a different hold. A chorus
   that returns on the other side has the same chords, passes and players, half or twice the bars, and about the same
   seconds. That is what "a chorus returns as itself" means here.
 - **The cost he accepted:** after a big drag the rest of one section is hectic or sluggish.
@@ -903,6 +904,15 @@ the detail.
   `src/types/Robot.ts`'s `dockingHoldUntilMeasure`, `batteryLevel`, `entersAtMeasure` and `exitsAtMeasure`;
   `src/constants/index.ts`'s gauge, recall-lead and ease comments; "exit turn" and the old spec's section numbers in
   `robotSystems.ts` and `stationFadeSystem.ts`.
+- **After the five-axis review** (2026-12-03, Crawford: "fix the two consider items and the nits"):
+  - `runEnd` moved from `robotSystems.ts` to `songForm.ts`, beside a new `entranceOf`. The start had worked the two
+    moves out itself, a copy of the step's rule, because `spawnSystem.ts` importing `robotSystems.ts` would cycle.
+  - `generateSongStart` hands back `{ entries, section }`, the section's cast as roster indices (`StartSection`), and
+    `songStartState(section, ids)` names them. The placeholder ids `roster-0` to `roster-11`, which spawn and the song
+    sim took apart again as strings, are gone from its output.
+  - A setlist slot draws again at most 100 times (`SLOT_REDRAWS_MAX`), then `songOf` throws: before, tables that
+    allow too few songs of a shape would have looped for ever.
+  - §1.12's hold thresholds read 80 and 160; a doubled word in the song-run harness's header.
 
 ### 8.4 Left as it is
 
