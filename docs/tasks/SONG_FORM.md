@@ -6,8 +6,9 @@ its seven questions). Source intent: [docs/intent/song-form.md](../intent/song-f
 [plan.md](../todo/plan.md).
 
 **Status:** plan written 2026-12-02. Crawford read it the same day, changed one decision (Open Question 8) and
-answered the other five as planned (Open Questions 9 to 13). No question is open. Nothing is built; the build starts
-at Task 1.
+answered the other five as planned (Open Questions 9 to 13). No question is open. Part 1 (Tasks 1 to 13) merged as
+PR #670; this plan merged as PR #671. Tasks 14 to 28 are built on `feature/song-form`. The build is stopped at Gate A
+(Checkpoint E) for Crawford's read; Task 29 is next. The "Reviewed with Crawford" boxes are his to tick.
 
 ## Overview
 
@@ -188,7 +189,7 @@ names it in the commit. One commit per task.
 
 ### Phase 1: The dial
 
-- [ ] **Task 1: `FleetParamsScreen.tsx` — the Tune slider leaves the Fleet screen**
+- [x] **Task 1: `FleetParamsScreen.tsx` — the Tune slider leaves the Fleet screen**
 
   **Description:** Removes the slider's cell, its setter wrapper, the `tuneAmount` selector and the `SliderLinear`
   row from `FleetParamsScreen.tsx`, and the slider's cases from its test. The store's field, the schema and the
@@ -198,13 +199,13 @@ names it in the commit. One commit per task.
   empty cell where it was, at phone width and desktop.
 
   **Acceptance criteria:**
-  - [ ] The Fleet screen renders no control for the dial, and its other rows keep their order.
-  - [ ] The file's remaining tests pass with only the slider's cases removed.
+  - [x] The Fleet screen renders no control for the dial, and its other rows keep their order.
+  - [x] The file's remaining tests pass with only the slider's cases removed.
 
   **Verification:**
-  - [ ] The Look above, recorded in the commit.
-  - [ ] `npx vitest run src/components/panels/screen/screens/FleetParamsScreen.test.tsx` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] The Look above, recorded in the commit.
+  - [x] `npx vitest run src/components/panels/screen/screens/FleetParamsScreen.test.tsx` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** None.
 
@@ -213,7 +214,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** S (one component, deletion)
 
-- [ ] **Task 2: the world link — the dial leaves the diff and the codec, and an old link still opens**
+- [x] **Task 2: the world link — the dial leaves the diff and the codec, and an old link still opens**
 
   **Description:** `WorldSeedBaseline` and `WorldDiff` lose `tuneAmount` (`seedBaseline.ts`: the two fields, the key
   list, the baseline draw, the fill). `worldDiffCodec.ts` stops writing and reading `ta`, and the shape check stops
@@ -225,14 +226,14 @@ names it in the commit. One commit per task.
   decodes (today the shape check rejects it).
 
   **Acceptance criteria:**
-  - [ ] `toCompactWorldDiff` writes no `ta`; `fromCompactWorldDiff` ignores a `ta` of any kind and decodes the rest.
-  - [ ] No baseline or diff carries `tuneAmount`; every other baseline row passes its test unmodified.
-  - [ ] A link round trip (`worldLink.test.ts`) passes with the dial's rows removed and nothing else changed.
+  - [x] `toCompactWorldDiff` writes no `ta`; `fromCompactWorldDiff` ignores a `ta` of any kind and decodes the rest.
+  - [x] No baseline or diff carries `tuneAmount`; every other baseline row passes its test unmodified.
+  - [x] A link round trip (`worldLink.test.ts`) passes with the dial's rows removed and nothing else changed.
 
   **Verification:**
-  - [ ] `npx vitest run src/utils/worldDiffCodec.test.ts src/utils/seedBaseline.test.ts src/utils/worldLink.test.ts`
+  - [x] `npx vitest run src/utils/worldDiffCodec.test.ts src/utils/seedBaseline.test.ts src/utils/worldLink.test.ts`
         passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** None.
 
@@ -241,7 +242,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** M (three source files, three test files; deletion and one new case)
 
-- [ ] **Task 3: the save — the dial leaves the session payload, and an old save still loads**
+- [x] **Task 3: the save — the dial leaves the session payload, and an old save still loads**
 
   **Description:** `SessionPayload` loses `tuneAmount` (`types/session.ts`); `sessionDiff.ts` stops writing it in
   `buildSessionPayload` and stops applying it. A save made before this still loads: its `tuneAmount` is a key nobody
@@ -252,13 +253,13 @@ names it in the commit. One commit per task.
   `buildSessionPayload()` has no `tuneAmount` key.
 
   **Acceptance criteria:**
-  - [ ] An old payload's dial is ignored whole, whatever its value, and the rest of the payload applies.
-  - [ ] A built payload carries no dial.
-  - [ ] The file's other cases pass unmodified apart from the dial's own, which are removed.
+  - [x] An old payload's dial is ignored whole, whatever its value, and the rest of the payload applies.
+  - [x] A built payload carries no dial.
+  - [x] The file's other cases pass unmodified apart from the dial's own, which are removed.
 
   **Verification:**
-  - [ ] `npx vitest run src/utils/sessionDiff.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/utils/sessionDiff.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** None.
 
@@ -266,7 +267,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** S (two source files, one test file)
 
-- [ ] **Task 4: the store and the seed — `tuneAmount` leaves `audioStore`, the world change and `globalAudioSeed`**
+- [x] **Task 4: the store and the seed — `tuneAmount` leaves `audioStore`, the world change and `globalAudioSeed`**
 
   **Description:** Removes from `audioStore.ts` the state field, `setTuneAmount`, `regenerateTuneAmountFromSeed`, the
   dial's entries in the loading moves and the module-load sync call; from `worldTransition.ts` its call; from
@@ -276,16 +277,16 @@ names it in the commit. One commit per task.
   **Proof:** Read — a deletion. The seeded pins that stay are the check that no other draw moved.
 
   **Acceptance criteria:**
-  - [ ] The store has no `tuneAmount`, `setTuneAmount` or `regenerateTuneAmountFromSeed`, and no code draws the dial.
-  - [ ] Every other seeded global value passes its pinned test unmodified (the dial was drawn at a dataId of its
+  - [x] The store has no `tuneAmount`, `setTuneAmount` or `regenerateTuneAmountFromSeed`, and no code draws the dial.
+  - [x] Every other seeded global value passes its pinned test unmodified (the dial was drawn at a dataId of its
         own).
-  - [ ] Every test file that mocks `audioStore` or `AudioEngine` with a fixed method list still loads.
+  - [x] Every test file that mocks `audioStore` or `AudioEngine` with a fixed method list still loads.
 
   **Verification:**
-  - [ ] `npx vitest run src/stores/audioStore.test.ts src/stores/audioStore.tempoSync.test.ts src/systems/worldTransition.test.ts src/utils/globalAudioSeed.test.ts`
+  - [x] `npx vitest run src/stores/audioStore.test.ts src/stores/audioStore.tempoSync.test.ts src/systems/worldTransition.test.ts src/utils/globalAudioSeed.test.ts`
         passes.
-  - [ ] Each test file that mocks `audioStore` or `AudioEngine` is found with Grep and run.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] Each test file that mocks `audioStore` or `AudioEngine` is found with Grep and run.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Tasks 1, 2, 3.
 
@@ -295,7 +296,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** M (three source files, four test files; deletion)
 
-- [ ] **Task 5: the band, the schema and the copy — the last of the dial outside the engine**
+- [x] **Task 5: the band, the schema and the copy — the last of the dial outside the engine**
 
   **Description:** Removes Classic's `tuneAmount` band (`classic.ts`), the key from `WORLD_RANGE_KEYS`
   (`bandKeys.ts`), `TUNE_AMOUNT_SCHEMA` (`audioRigConfig.ts`) and the content entry `fleet.pacing.tuneAmount`
@@ -304,14 +305,14 @@ names it in the commit. One commit per task.
   **Proof:** Read — a deletion.
 
   **Acceptance criteria:**
-  - [ ] `WORLD_RANGE_KEYS` is `['humanize']`, and no band table, theme or aspect names the dial.
-  - [ ] No schema and no content entry names the dial; `src/content/content.test.ts` passes.
-  - [ ] The band and deal tests pass with the dial's rows removed and nothing else changed.
+  - [x] `WORLD_RANGE_KEYS` is `['humanize']`, and no band table, theme or aspect names the dial.
+  - [x] No schema and no content entry names the dial; `src/content/content.test.ts` passes.
+  - [x] The band and deal tests pass with the dial's rows removed and nothing else changed.
 
   **Verification:**
-  - [ ] `npx vitest run src/data/bands/resolveBands.test.ts src/data/audioRigConfig.test.ts src/systems/aspectDeal.widened.test.ts src/content/content.test.ts`
+  - [x] `npx vitest run src/data/bands/resolveBands.test.ts src/data/audioRigConfig.test.ts src/systems/aspectDeal.widened.test.ts src/content/content.test.ts`
         passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 4.
 
@@ -322,8 +323,8 @@ names it in the commit. One commit per task.
   **Estimated scope:** M (four source files, three test files; deletion)
 
 ### Checkpoint A: the dial is gone
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (any failure that was there before is named).
-- [ ] No screen, save, link, store, band or content entry holds the dial; an old save and an old link load (Tasks 2
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (any failure that was there before is named).
+- [x] No screen, save, link, store, band or content entry holds the dial; an old save and an old link load (Tasks 2
       and 3's tests).
 - [ ] Reviewed with Crawford before Phase 2.
 
@@ -331,7 +332,7 @@ names it in the commit. One commit per task.
 
 ### Phase 2: The engine
 
-- [ ] **Task 6: the dev ring leaves the robot**
+- [x] **Task 6: the dev ring leaves the robot**
 
   **Description:** The red ring the dev server drew on the robot singing the tune. Removes the hook's use from
   `RobotBody.tsx`, the `tuneRing` prop, its three constants and the ring's ellipse from `RobotGem.tsx`,
@@ -342,15 +343,15 @@ names it in the commit. One commit per task.
   the cards are unchanged.
 
   **Acceptance criteria:**
-  - [ ] `RobotGem` takes no `tuneRing` and renders no ring; `RobotBody` calls no ring hook.
-  - [ ] `RobotGem`'s and `RobotBody`'s other render tests pass unmodified.
-  - [ ] Every test file that mocks `debugParams` still loads.
+  - [x] `RobotGem` takes no `tuneRing` and renders no ring; `RobotBody` calls no ring hook.
+  - [x] `RobotGem`'s and `RobotBody`'s other render tests pass unmodified.
+  - [x] Every test file that mocks `debugParams` still loads.
 
   **Verification:**
-  - [ ] The Look above, recorded in the commit.
-  - [ ] `npx vitest run src/components/robot/RobotBody.test.tsx src/components/robot/gem/RobotGem.test.tsx src/utils/debugParams.test.ts`
+  - [x] The Look above, recorded in the commit.
+  - [x] `npx vitest run src/components/robot/RobotBody.test.tsx src/components/robot/gem/RobotGem.test.tsx src/utils/debugParams.test.ts`
         passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Checkpoint A.
 
@@ -362,7 +363,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** M (three source files edited, two files deleted, three test files cut)
 
-- [ ] **Task 7: the loudness probe reads the own melody only**
+- [x] **Task 7: the loudness probe reads the own melody only**
 
   **Description:** `npm run perf:loudness` renders each robot's own melody and the world tune as it would sing it,
   and reports the singer's margin and the dip. The tune's render, the sung level and the dip and margin columns go
@@ -373,15 +374,15 @@ names it in the commit. One commit per task.
   [PERFORMANCE.md](../PERFORMANCE.md) describes): the own-melody rows are the same in both.
 
   **Acceptance criteria:**
-  - [ ] The probe loads no `worldTune.ts` and reads no `sungVoiceLevel`, dip level or singer margin.
-  - [ ] Its own-melody rows match the run made before the edit.
-  - [ ] The lib's remaining tests pass unmodified.
+  - [x] The probe loads no `worldTune.ts` and reads no `sungVoiceLevel`, dip level or singer margin.
+  - [x] Its own-melody rows match the run made before the edit.
+  - [x] The lib's remaining tests pass unmodified.
 
   **Verification:**
-  - [ ] The two runs, their own-melody rows compared, recorded in the commit; flagged at Checkpoint B if the probe
+  - [x] The two runs, their own-melody rows compared, recorded in the commit; flagged at Checkpoint B if the probe
         could not be run this session.
-  - [ ] `npx vitest run scripts/perf/robot-loudness-lib.test.mjs` passes.
-  - [ ] `npm run lint` clean.
+  - [x] `npx vitest run scripts/perf/robot-loudness-lib.test.mjs` passes.
+  - [x] `npm run lint` clean.
 
   **Dependencies:** Checkpoint A.
 
@@ -390,7 +391,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** M (two scripts and a test file; deletion)
 
-- [ ] **Task 8: `AudioEngine.ts` — the dip and the singer's lift go**
+- [x] **Task 8: `AudioEngine.ts` — the dip and the singer's lift go**
 
   **Description:** Removes the tune's dip (`tuneDip`, `takeTuneDip`, `tuneDipOf`, its ramp constant and its call in
   the melody tick), the singer's lift (`singerLifts`), the two terms they add to a robot's bus gain, and the
@@ -401,15 +402,15 @@ names it in the commit. One commit per task.
   stays.
 
   **Acceptance criteria:**
-  - [ ] No bus is dipped or lifted for the tune, and nothing emits a singing event.
-  - [ ] The quiet robot's floor lift, the Highlight dip and the station fade pass their tests unmodified.
-  - [ ] Every test file that mocks `AudioEngine` still loads.
+  - [x] No bus is dipped or lifted for the tune, and nothing emits a singing event.
+  - [x] The quiet robot's floor lift, the Highlight dip and the station fade pass their tests unmodified.
+  - [x] Every test file that mocks `AudioEngine` still loads.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/AudioEngine.test.ts src/engine/AudioEngine.floor.test.ts src/engine/AudioEngine.tune.test.ts`
+  - [x] `npx vitest run src/engine/AudioEngine.test.ts src/engine/AudioEngine.floor.test.ts src/engine/AudioEngine.tune.test.ts`
         passes, with the dip's and the lift's cases removed.
-  - [ ] Each test file that mocks `AudioEngine` is found with Grep and run.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] Each test file that mocks `AudioEngine` is found with Grep and run.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Tasks 6, 7.
 
@@ -418,7 +419,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** M (one module, one file deleted, three test files cut)
 
-- [ ] **Task 9: `AudioEngine.ts`, `melodyRegistry.ts` — the cast goes, and every robot plays its own melody**
+- [x] **Task 9: `AudioEngine.ts`, `melodyRegistry.ts` — the cast goes, and every robot plays its own melody**
 
   **Description:** Removes the engine's dial (`tuneAmount`, `setTuneAmount`), the cast and its memos (`tuneCastAt`,
   `tuneLeadAt` and everything only they call), the tune's branch of `stepNotes` and the reset lines in `killAll`.
@@ -430,15 +431,15 @@ names it in the commit. One commit per task.
   of what stays.
 
   **Acceptance criteria:**
-  - [ ] `stepNotes` hands back each robot's own entries on every measure, and the registry holds nothing of the
+  - [x] `stepNotes` hands back each robot's own entries on every measure, and the registry holds nothing of the
         tune.
-  - [ ] No export of the engine or the registry names the tune.
-  - [ ] The own-melody cases of both test files pass unmodified; every test file that mocks `AudioEngine` loads.
+  - [x] No export of the engine or the registry names the tune.
+  - [x] The own-melody cases of both test files pass unmodified; every test file that mocks `AudioEngine` loads.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/AudioEngine.test.ts src/engine/audioEngine/melodyRegistry.test.ts` passes.
-  - [ ] Each test file that mocks `AudioEngine` is found with Grep and run.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/AudioEngine.test.ts src/engine/audioEngine/melodyRegistry.test.ts` passes.
+  - [x] Each test file that mocks `AudioEngine` is found with Grep and run.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 8.
 
@@ -448,7 +449,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** M (two modules and a constant pair; about 400 lines out of `AudioEngine.ts`)
 
-- [ ] **Task 10: what the engine left with no caller — the singer's lift maths and the listening switch**
+- [x] **Task 10: what the engine left with no caller — the singer's lift maths and the listening switch**
 
   **Description:** Removes `singerLiftDb` (`loudnessFloor.ts`), `sungVoiceLevel` (`voiceLevel.ts`), and from
   `headroom.ts` the two dip levels with their gains, `TUNE_NOTE_SECONDS`, `SUNG_LEVEL_OFFSET_DB` and
@@ -458,15 +459,15 @@ names it in the commit. One commit per task.
   **Proof:** Read — a deletion.
 
   **Acceptance criteria:**
-  - [ ] `floorLiftDb` and `ownVoiceLevel` are untouched and their tests pass unmodified.
-  - [ ] `?debug`, `?latency=` and `?floor=off` still parse, their tests unmodified; nothing parses `?tune=` or
+  - [x] `floorLiftDb` and `ownVoiceLevel` are untouched and their tests pass unmodified.
+  - [x] `?debug`, `?latency=` and `?floor=off` still parse, their tests unmodified; nothing parses `?tune=` or
         `?lead=`.
-  - [ ] Every test file that mocks `debugParams` still loads.
+  - [x] Every test file that mocks `debugParams` still loads.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/loudnessFloor.test.ts src/engine/voiceLevel.test.ts src/utils/debugParams.test.ts`
+  - [x] `npx vitest run src/engine/loudnessFloor.test.ts src/engine/voiceLevel.test.ts src/utils/debugParams.test.ts`
         passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 9.
 
@@ -476,7 +477,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** M (four source files, three test files; deletion)
 
-- [ ] **Task 11: the tune's own files go — `worldTune.ts`, `tunePresentation.ts`, the chord helpers, `journeyTripAt`**
+- [x] **Task 11: the tune's own files go — `worldTune.ts`, `tunePresentation.ts`, the chord helpers, `journeyTripAt`**
 
   **Description:** Deletes `worldTune.ts` and `tunePresentation.ts` with their three test files. Removes from
   `harmonySystem.ts` `nextChordStart`, `commonNotes`, `commonLadder`, `noteOnChord` and `ChordSlot`; from
@@ -486,14 +487,14 @@ names it in the commit. One commit per task.
   **Proof:** Read — a deletion. Nothing reads these after Task 10; types and lint are the check.
 
   **Acceptance criteria:**
-  - [ ] `harmonySystem.ts` exports the table's reads (`paletteForMeasure`, `stepInPalette` and their types) and
+  - [x] `harmonySystem.ts` exports the table's reads (`paletteForMeasure`, `stepInPalette` and their types) and
         nothing of the tune's; their tests pass unmodified.
-  - [ ] `journeyTurns`, `journeyAt` and `robotJourney` pass their tests unmodified.
-  - [ ] No `TUNE_` constant is left in `src/constants/index.ts`.
+  - [x] `journeyTurns`, `journeyAt` and `robotJourney` pass their tests unmodified.
+  - [x] No `TUNE_` constant is left in `src/constants/index.ts`.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/harmonySystem.test.ts src/engine/melodyJourney.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/harmonySystem.test.ts src/engine/melodyJourney.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 10.
 
@@ -505,18 +506,18 @@ names it in the commit. One commit per task.
   **Estimated scope:** M (five files deleted, four source files and two test files cut; nothing added)
 
 ### Checkpoint B: the tune is out of the code
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] Nothing in `src/` or `scripts/` reads the world tune: types and lint pass with its files gone.
-- [ ] A world plays in the browser with every robot on its own melody, no dip and no ring; flagged here if not
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+- [x] Nothing in `src/` or `scripts/` reads the world tune: types and lint pass with its files gone.
+- [x] A world plays in the browser with every robot on its own melody, no dip and no ring; flagged here if not
       looked at this session.
-- [ ] Task 7's probe run is recorded, or flagged here.
+- [x] Task 7's probe run is recorded, or flagged here.
 - [ ] Reviewed with Crawford before the docs.
 
 ---
 
 ### Phase 3: The removal's docs
 
-- [ ] **Task 12: the reference docs — the world tune comes out**
+- [x] **Task 12: the reference docs — the world tune comes out**
 
   **Description:** Removes or rewrites what each reference doc says of the tune: `MELODY_SYSTEM.md` (its world tune
   section), `AUDIO_SYSTEM.md` (the dip, the singer's lift, the dial, the singer's half of the loudness floor),
@@ -528,12 +529,12 @@ names it in the commit. One commit per task.
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] No top-level doc in `docs/` describes the tune, its dial, its dip or its ring as something the app does.
-  - [ ] Every name a changed passage still uses is checked against the source after Task 11.
+  - [x] No top-level doc in `docs/` describes the tune, its dial, its dip or its ring as something the app does.
+  - [x] Every name a changed passage still uses is checked against the source after Task 11.
 
   **Verification:**
-  - [ ] Manual review, each changed passage against the code.
-  - [ ] `npm run lint` clean.
+  - [x] Manual review, each changed passage against the code.
+  - [x] `npm run lint` clean.
 
   **Dependencies:** Checkpoint B.
 
@@ -542,7 +543,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** S (docs only)
 
-- [ ] **Task 13: `CLAUDE.md` and roadmap 95 — the guardrail's tune sentence and two reference lines**
+- [x] **Task 13: `CLAUDE.md` and roadmap 95 — the guardrail's tune sentence and two reference lines**
 
   **Description:** On Crawford's "do it" (spec Q6). The Melody Logic guardrail loses its sentence about the world
   tune and keeps the rest word for word. The reference list's `AUDIO_SYSTEM.md` line loses the world-tune singer's
@@ -552,8 +553,8 @@ names it in the commit. One commit per task.
   **Proof:** Read — Crawford's, since the file is his.
 
   **Acceptance criteria:**
-  - [ ] The guardrail names no world tune, and no other guardrail or forbidden rule is changed.
-  - [ ] The two reference lines describe what the docs hold after Task 12.
+  - [x] The guardrail names no world tune, and no other guardrail or forbidden rule is changed.
+  - [x] The two reference lines describe what the docs hold after Task 12.
 
   **Verification:**
   - [ ] Manual review of the diff by Crawford.
@@ -565,10 +566,12 @@ names it in the commit. One commit per task.
   **Estimated scope:** XS (docs only)
 
 ### Checkpoint: Part 1 complete
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] An old save and an old link load (Tasks 2 and 3's tests).
-- [ ] Any look or run not done this session is flagged here.
-- [ ] Ready for Crawford's PR. **Part 2 starts from `main` after it has merged.**
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+- [x] An old save and an old link load (Tasks 2 and 3's tests).
+- [x] Any look or run not done this session is flagged here. Flagged 2026-12-02: no ear listen of the removal (no
+      dip and no ring were checked by code and by the Checkpoint B look, not heard); Task 13's read by Crawford is
+      still owed.
+- [x] Ready for Crawford's PR. **Part 2 starts from `main` after it has merged.**
 
 ---
 
@@ -576,7 +579,7 @@ names it in the commit. One commit per task.
 
 ### Phase 4: The tables and the form (pure; nothing calls them)
 
-- [ ] **Task 14: `harmonySystem.ts` — the chord table read by row**
+- [x] **Task 14: `harmonySystem.ts` — the chord table read by row**
 
   **Description:** `chordRow(row)` hands back a copy of one row of the table, and `CHORD_ROW_COUNT` is its length
   (spec §1.3, §1.10). `paletteForMeasure` stays until Task 33.
@@ -585,14 +588,14 @@ names it in the commit. One commit per task.
   row; changing a returned row does not change the next read.
 
   **Acceptance criteria:**
-  - [ ] A row read is a copy of that row's eight note names.
-  - [ ] A row outside 0 to 11 wraps round the table, so no read is ever undefined.
-  - [ ] `paletteForMeasure(m)` equals `chordRow(floor(m ÷ 2))` for the first 48 measures; its own tests are
+  - [x] A row read is a copy of that row's eight note names.
+  - [x] A row outside 0 to 11 wraps round the table, so no read is ever undefined.
+  - [x] `paletteForMeasure(m)` equals `chordRow(floor(m ÷ 2))` for the first 48 measures; its own tests are
         unmodified.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/harmonySystem.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/harmonySystem.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Part 1 merged.
 
@@ -600,7 +603,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** XS (one export and a constant)
 
-- [ ] **Task 15: `types/song.ts`, `data/songTables.ts`, the constants — the types and the three tables**
+- [x] **Task 15: `types/song.ts`, `data/songTables.ts`, the constants — the types and the three tables**
 
   **Description:** Spec §4's types plus `SongSection` and `Song`; `PROGRESSIONS` (§1.3's twelve), `OPENER` and
   `SHAPES` (§1.5), `CAST_ROWS` (§1.7's first table); and §4's eleven constants. The tables hold ids and row numbers
@@ -610,15 +613,15 @@ names it in the commit. One commit per task.
   module.
 
   **Acceptance criteria:**
-  - [ ] Every progression's id is its own, and every row it names is a whole number under `CHORD_ROW_COUNT`.
-  - [ ] Every section type a shape uses has a progression tagged for it, and verse, chorus and bridge have two each;
+  - [x] Every progression's id is its own, and every row it names is a whole number under `CHORD_ROW_COUNT`.
+  - [x] Every section type a shape uses has a progression tagged for it, and verse, chorus and bridge have two each;
         the opener and the three shapes use all nine section types between them.
-  - [ ] `CAST_ROWS` has a row for each of the nine types; in every shape no `'next'` borrower is last, no `'before'`
+  - [x] `CAST_ROWS` has a row for each of the nine types; in every shape no `'next'` borrower is last, no `'before'`
         borrower is first, and every chain of borrowers ends on a section with groups of its own.
 
   **Verification:**
-  - [ ] `npx vitest run src/data/songTables.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/data/songTables.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 14.
 
@@ -626,7 +629,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** M (two new files, one test file, the constants)
 
-- [ ] **Task 16: `songForm.ts` — the hold, the passes and a section's bars**
+- [x] **Task 16: `songForm.ts` — the hold, the passes and a section's bars**
 
   **Description:** The new file's first functions (spec §1.4): `holdFor(bpm)`, `passChoices(type, chordCount)` (the
   pass counts a section may draw from) and `sectionBars(chordCount, hold, passes)`. The task also confirms what the
@@ -635,15 +638,15 @@ names it in the commit. One commit per task.
   **Proof:** RED test — `src/engine/songForm.test.ts`: spec §1.4's two tables, row by row.
 
   **Acceptance criteria:**
-  - [ ] The hold is 1 at 20 and 59 BPM, 2 at 60 and 119, 4 at 120 and 200.
-  - [ ] A verse and a chorus may draw 2 or 3 passes on five chords and 3 or 4 on two or four chords; a bridge and an
+  - [x] The hold is 1 at 20 and 59 BPM, 2 at 60 and 119, 4 at 120 and 200.
+  - [x] A verse and a chorus may draw 2 or 3 passes on five chords and 3 or 4 on two or four chords; a bridge and an
         intro have 2; an outro and the four small sections have 1.
-  - [ ] A section's bars are its chords times its hold times its passes.
+  - [x] A section's bars are its chords times its hold times its passes.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songForm.test.ts` passes.
-  - [ ] The file's imports are read: no store, no clock, no Tone, no GSAP.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/songForm.test.ts` passes.
+  - [x] The file's imports are read: no store, no clock, no Tone, no GSAP.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 15.
 
@@ -651,7 +654,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** S (one new file, three small functions)
 
-- [ ] **Task 17: `songForm.ts` — `songOf`: a world's setlist and each slot's draws**
+- [x] **Task 17: `songForm.ts` — `songOf`: a world's setlist and each slot's draws**
 
   **Description:** Spec §1.6. `songOf(worldKey, songIndex)` gives a song: its shape and, for each section, its type,
   its progression and its passes, with the gap's whole seconds. Song 0 is the opener; songs 1 and on cycle the
@@ -660,17 +663,17 @@ names it in the commit. One commit per task.
   **Proof:** RED test — `src/engine/songForm.test.ts`: the setlist's rules below, over the 121 grid worlds.
 
   **Acceptance criteria:**
-  - [ ] The same key gives the same songs whichever is asked first; song 0 has the opener's shape and no slot does;
+  - [x] The same key gives the same songs whichever is asked first; song 0 has the opener's shape and no slot does;
         `songOf(k, n)` equals `songOf(k, n + size)` for every n from 1.
-  - [ ] A setlist has 3 or 4 slots, both sizes occur on the grid, every shape is in it before one repeats, and no two
+  - [x] A setlist has 3 or 4 slots, both sizes occur on the grid, every shape is in it before one repeats, and no two
         of its songs are alike in every draw.
-  - [ ] In a song a section type keeps one progression, tagged for it; every chorus has the same passes; two verses
+  - [x] In a song a section type keeps one progression, tagged for it; every chorus has the same passes; two verses
         differ by one pass at most; the gap is a whole number of seconds from 10 to 20.
-  - [ ] Mutant killed: the chorus's passes drawn for each chorus.
+  - [x] Mutant killed: the chorus's passes drawn for each chorus.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songForm.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/songForm.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 16.
 
@@ -678,7 +681,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** M (one function, its memo and a full test block)
 
-- [ ] **Task 18: `songForm.ts` — the cast: the four groups and a section's players**
+- [x] **Task 18: `songForm.ts` — the cast: the four groups and a section's players**
 
   **Description:** Spec §1.7 as his "turn it" left it. `castGroups(roster, songIndex)` hands out the verse, chorus,
   bridge and elsewhere groups from `{ id, companyId }` in roster order. `castOf(song, index, groups)` gives a
@@ -687,19 +690,19 @@ names it in the commit. One commit per task.
   **Proof:** RED test — `src/engine/songForm.test.ts`: every row of §1.7's second table on a hand-built roster.
 
   **Acceptance criteria:**
-  - [ ] Each of the table's five rows casts as written, and so do the rosters it does not name: two and three
+  - [x] Each of the table's five rows casts as written, and so do the rosters it does not name: two and three
         companies with no freelancers, six companies of two, one company of eleven with one freelancer, one company
         of all twelve. No section of any shape has an empty cast on any of them.
-  - [ ] The order is roster order (by each company's first robot), turned one place a song: three companies are cast
+  - [x] The order is roster order (by each company's first robot), turned one place a song: three companies are cast
         chorus, verse, bridge on song 0, bridge, chorus, verse on song 1, and on song 3 as on song 0. With two or
         more companies no two songs in a row have the same company on the chorus.
-  - [ ] A verse outro has the verse's players, a chorus intro the chorus's, and an outro those of the section before
+  - [x] A verse outro has the verse's players, a chorus intro the chorus's, and an outro those of the section before
         it, whichever that is; a cast is in roster order and reads nothing of a robot but its id and company.
-  - [ ] Mutant killed: the turn by song dropped.
+  - [x] Mutant killed: the turn by song dropped.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songForm.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/songForm.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 17.
 
@@ -707,7 +710,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** M (two functions, eleven hand-built rosters)
 
-- [ ] **Task 19: `songForm.ts` — `openSong` and `stepSong`: a section laid out on its first bar**
+- [x] **Task 19: `songForm.ts` — `openSong` and `stepSong`: a section laid out on its first bar**
 
   **Description:** Spec §1.8 and §1.11. `openSong(start, env, roster)` lays out the opener's first section.
   `stepSong(song, measure, env, roster)` hands back the same object inside a section, and on the bar line lays out
@@ -718,19 +721,19 @@ names it in the commit. One commit per task.
   gap into the next song.
 
   **Acceptance criteria:**
-  - [ ] Inside a section the step returns the object it was given. On the section's last bar plus one it returns the
+  - [x] Inside a section the step returns the object it was given. On the section's last bar plus one it returns the
         next, starting there, with the hold of the tempo then and the cast of the roster then. A jump of many
         measures lands on the same section as stepping each one.
-  - [ ] After a song's last section comes its gap, with no cast and `max(1, round(seconds × bpm ÷ 240))` bars: 1 or
+  - [x] After a song's last section comes its gap, with no cast and `max(1, round(seconds × bpm ÷ 240))` bars: 1 or
         2 at 25 BPM, 8 to 17 at 200. After the gap comes the next song's first section, and the opener never comes
         back.
-  - [ ] A tempo change inside a section leaves its bars and hold; a robot moved between companies inside it leaves
+  - [x] A tempo change inside a section leaves its bars and hold; a robot moved between companies inside it leaves
         its cast. The next section takes both.
-  - [ ] Mutants killed: the hold read from the live tempo mid-section; the cast read again mid-section.
+  - [x] Mutants killed: the hold read from the live tempo mid-section; the cast read again mid-section.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songForm.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/songForm.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 18.
 
@@ -738,7 +741,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** M (two functions and the layout they share)
 
-- [ ] **Task 20: `songForm.ts` — `forecast` and `chordRowAt`**
+- [x] **Task 20: `songForm.ts` — `forecast` and `chordRowAt`**
 
   **Description:** Spec §1.8 and §1.10. `forecast(song, env, roster)` gives the sections after the one playing,
   through the next song's first, laid out as they would be at the tempo and companies handed in. `chordRowAt(song,
@@ -748,17 +751,17 @@ names it in the commit. One commit per task.
   a hand-laid section.
 
   **Acceptance criteria:**
-  - [ ] At a steady tempo and roster the forecast equals what `stepSong` then lays out, section for section, the gap
+  - [x] At a steady tempo and roster the forecast equals what `stepSong` then lays out, section for section, the gap
         included; from inside a gap it is the next song's first section.
-  - [ ] A section's first bar plays its progression's first row, a row lasts the hold, and a pass starts the
+  - [x] A section's first bar plays its progression's first row, a row lasts the hold, and a pass starts the
         progression again. A measure past the section playing plays the forecast's row.
-  - [ ] In the gap the row is the last one the song played; with no song it is row 0; a measure before the section's
+  - [x] In the gap the row is the last one the song played; with no song it is row 0; a measure before the section's
         first bar plays its first row.
-  - [ ] Mutant killed: the chord counted from the measure and not from the section's first bar.
+  - [x] Mutant killed: the chord counted from the measure and not from the section's first bar.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songForm.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/songForm.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 19.
 
@@ -767,8 +770,8 @@ names it in the commit. One commit per task.
   **Estimated scope:** M (two functions)
 
 ### Checkpoint C: the form
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
-- [ ] The form is whole and pure: a world's key gives its setlist, a section is laid out on its first bar, and the
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean.
+- [x] The form is whole and pure: a world's key gives its setlist, a section is laid out on its first bar, and the
       chord of any measure can be read. Nothing in the app calls it yet.
 - [ ] Reviewed with Crawford before Phase 5.
 
@@ -776,7 +779,7 @@ names it in the commit. One commit per task.
 
 ### Phase 5: The step (pure, beside today's)
 
-- [ ] **Task 21: `robotSystems.ts` — `stepSongLifecycle`: the song moves on, the moves come from the form, the four transitions**
+- [x] **Task 21: `robotSystems.ts` — `stepSongLifecycle`: the song moves on, the moves come from the form, the four transitions**
 
   **Description:** Spec §1.8 and §1.9. A new pure function beside `stepShiftLifecycle`:
   `stepSongLifecycle(roster, song, measure, env)` returns `{ roster, song }`. It steps the song first, reads the
@@ -787,18 +790,18 @@ names it in the commit. One commit per task.
   **Proof:** RED test — `src/systems/robotSystems.test.ts`: §1.9's table on hand-built rosters and a hand-laid song.
 
   **Acceptance criteria:**
-  - [ ] Each of the table's five rows writes the move it names: the run's last bar; the exit it has or the lead from
+  - [x] Each of the table's five rows writes the move it names: the run's last bar; the exit it has or the lead from
         now; the first section to come that casts it; the next measure; and a hold kept.
-  - [ ] `Docked` becomes `Undocking` the measure before its entrance and `Active` on it; `Active` becomes `Recalled`
+  - [x] `Docked` becomes `Undocking` the measure before its entrance and `Active` on it; `Active` becomes `Recalled`
         the lead before its exit and `Docked` on the bar line after it. At a boundary the leavers land `Docked` and
         the arrivals land `Active` on one measure.
-  - [ ] The song handed back is `stepSong`'s for that measure, and neither input is changed.
-  - [ ] Mutants killed: the recall without the lead; the entrance read from the playing section only; the exit on
+  - [x] The song handed back is `stepSong`'s for that measure, and neither input is changed.
+  - [x] Mutants killed: the recall without the lead; the entrance read from the playing section only; the exit on
         the next section's first bar; the song stepped after the robots.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/robotSystems.test.ts` passes, today's step's cases unmodified.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/systems/robotSystems.test.ts` passes, today's step's cases unmodified.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Checkpoint C.
 
@@ -806,7 +809,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** M (one new step and its helpers, beside the old)
 
-- [ ] **Task 22: the step — a run, the ending, the gap and the next song's first cast**
+- [x] **Task 22: the step — a run, the ending, the gap and the next song's first cast**
 
   **Description:** Spec §1.9 and §1.11, with no new rule expected: these are the cases the table has to get right
   across more than one section. Any code change is a fix to Task 21's step.
@@ -815,17 +818,17 @@ names it in the commit. One commit per task.
   last section, its gap and the next song's first bar.
 
   **Acceptance criteria:**
-  - [ ] A robot cast by two sections in a row is not recalled between them, and its exit is the later one's last
+  - [x] A robot cast by two sections in a row is not recalled between them, and its exit is the later one's last
         bar.
-  - [ ] At an ending every robot that is out lands `Docked` on the gap's first bar, and nobody is out on any bar of
+  - [x] At an ending every robot that is out lands `Docked` on the gap's first bar, and nobody is out on any bar of
         the gap.
-  - [ ] The next song's first cast begins `Undocking` on the gap's last bar and lands `Active` on the song's first
+  - [x] The next song's first cast begins `Undocking` on the gap's last bar and lands `Active` on the song's first
         bar. In a one-bar gap, a robot that was in the last cast and is in the first lands one bar late, and the
         test says so.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/robotSystems.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/systems/robotSystems.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 21.
 
@@ -833,7 +836,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** S (tests, and fixes if they find any)
 
-- [ ] **Task 23: the step — a company changed inside the lead, and a tempo jump**
+- [x] **Task 23: the step — a company changed inside the lead, and a tempo jump**
 
   **Description:** Spec §1.8's last paragraph and §1.9's tempo drag. The forecast can be wrong by the bar line, and
   the machine puts it right with what it has.
@@ -842,16 +845,16 @@ names it in the commit. One commit per task.
   tempo raised late in a section.
 
   **Acceptance criteria:**
-  - [ ] A robot recalled on the forecast that the bar line's cast includes lands `Docked` on its hold and comes
+  - [x] A robot recalled on the forecast that the bar line's cast includes lands `Docked` on its hold and comes
         straight back out, a state a measure, and is never stuck.
-  - [ ] A robot left `Active` that the bar line's cast does not include is recalled on that tick, held the lead and
+  - [x] A robot left `Active` that the bar line's cast does not include is recalled on that tick, held the lead and
         one bar.
-  - [ ] A tempo jump that puts a recall in the past recalls on that tick, held to the bar line after its exit and to
+  - [x] A tempo jump that puts a recall in the past recalls on that tick, held to the bar line after its exit and to
         the next measure at least.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/robotSystems.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/systems/robotSystems.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 21.
 
@@ -859,7 +862,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** S (tests, and fixes if they find any)
 
-- [ ] **Task 24: the step — the gauge on the form's moves, and purity**
+- [x] **Task 24: the step — the gauge on the form's moves, and purity**
 
   **Description:** Spec §1.11's battery. The step runs today's `gaugeLevel` on the moves the form wrote, as the
   robot stood at the top of the tick. The task also proves the step pure, the first half of the prove-it.
@@ -868,15 +871,15 @@ names it in the commit. One commit per task.
   stepped twice.
 
   **Acceptance criteria:**
-  - [ ] A robot's battery reaches 10 on the bar line after its exit and 100 on its entrance, falls every measure it
+  - [x] A robot's battery reaches 10 on the bar line after its exit and 100 on its entrance, falls every measure it
         is out and rises every measure it is home.
-  - [ ] A robot with no move eases, as today.
-  - [ ] A 12-robot roster stepped 400 measures twice from one start gives two results equal field for field, the
+  - [x] A robot with no move eases, as today.
+  - [x] A 12-robot roster stepped 400 measures twice from one start gives two results equal field for field, the
         song included, with the inputs frozen.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/robotSystems.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/systems/robotSystems.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 21.
 
@@ -885,8 +888,8 @@ names it in the commit. One commit per task.
   **Estimated scope:** S (one call wired in, two test blocks)
 
 ### Checkpoint D: the step
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
-- [ ] A pure step moves a roster through a whole song by the form: boundaries on one bar line, an ending, a gap, a
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean.
+- [x] A pure step moves a roster through a whole song by the form: boundaries on one bar line, an ending, a gap, a
       company edit and a tempo jump. The live tick still runs today's step.
 - [ ] Reviewed with Crawford before Phase 6.
 
@@ -894,7 +897,7 @@ names it in the commit. One commit per task.
 
 ### Phase 6: The start, the sim and the run
 
-- [ ] **Task 25: `spawnSystem.ts` — `generateSongStart`: a world starts on its opener (pure)**
+- [x] **Task 25: `spawnSystem.ts` — `generateSongStart`: a world starts on its opener (pure)**
 
   **Description:** Spec §1.11. A new pure function beside `generateRosterStart`: from the noise map, the tempo, the
   world's key and the start measure it gives each roster index its start, and the opener's first section with its
@@ -904,15 +907,15 @@ names it in the commit. One commit per task.
   **Proof:** RED test — `src/systems/spawnSystem.songStart.test.ts`: the start of the 121 grid worlds.
 
   **Acceptance criteria:**
-  - [ ] The opener's first cast is `Active` at 100 and every other robot `Docked` at its seeded level; at least one
+  - [x] The opener's first cast is `Active` at 100 and every other robot `Docked` at its seeded level; at least one
         robot starts out in every grid world.
-  - [ ] The section is the opener's first, on the start measure, with the hold of the tempo handed in.
-  - [ ] Stepping the start once with `stepSongLifecycle` changes no robot's moves: the start wrote the ones the step
+  - [x] The section is the opener's first, on the start measure, with the hold of the tempo handed in.
+  - [x] Stepping the start once with `stepSongLifecycle` changes no robot's moves: the start wrote the ones the step
         writes.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/spawnSystem.songStart.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/systems/spawnSystem.songStart.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Checkpoint D.
 
@@ -920,7 +923,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** M (one function, one new test file)
 
-- [ ] **Task 26: `lifecycleSim.ts` — the song sim and its always-on rows**
+- [x] **Task 26: `lifecycleSim.ts` — the song sim and its always-on rows**
 
   **Description:** `buildSongSimRoster(noiseMap, env)` builds a world's roster from `generateSongStart`.
   `runSongSim({ coords, bpm })` steps each world through its opener and one whole setlist and hands back what
@@ -929,14 +932,14 @@ names it in the commit. One commit per task.
   **Proof:** RED test — `src/systems/lifecycleSim.test.ts`: the three rows below, on the grid.
 
   **Acceptance criteria:**
-  - [ ] No section of any song on the grid has an empty cast.
-  - [ ] No measure inside a song has nobody out, and nobody is out on any bar of a gap.
-  - [ ] The sim is pure: the same options give the same result, and no store is read.
+  - [x] No section of any song on the grid has an empty cast.
+  - [x] No measure inside a song has nobody out, and nobody is out on any bar of a gap.
+  - [x] The sim is pure: the same options give the same result, and no store is read.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/lifecycleSim.test.ts` passes; the file's run time before and after is noted in
+  - [x] `npx vitest run src/systems/lifecycleSim.test.ts` passes; the file's run time before and after is noted in
         the commit.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 25.
 
@@ -944,7 +947,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** M (two functions, one grid pass)
 
-- [ ] **Task 27: `lifecycleSim.ts` — the song run's rows**
+- [x] **Task 27: `lifecycleSim.ts` — the song run's rows**
 
   **Description:** Spec §5.3's six readings as a tally over `runSongSim`'s output, and `formatSongReport` to print
   them. The Light tier's count is read from the Audio Load budget's own limits, not a number written here.
@@ -953,16 +956,16 @@ names it in the commit. One commit per task.
   by hand.
 
   **Acceptance criteria:**
-  - [ ] Each song's seconds by shape (shortest, median, longest), the share from 2 to 7 minutes, and the opener's
+  - [x] Each song's seconds by shape (shortest, median, longest), the share from 2 to 7 minutes, and the opener's
         seconds to its first chorus.
-  - [ ] Each section type's cast (fewest, median, most) and how many of it the Light tier sounds; the chorus's cast
+  - [x] Each section type's cast (fewest, median, most) and how many of it the Light tier sounds; the chorus's cast
         against the verse's (larger, equal, smaller).
-  - [ ] Each group's and each robot's share of a setlist's bars out, any robot cast in no song, and the seconds a
+  - [x] Each group's and each robot's share of a setlist's bars out, any robot cast in no song, and the seconds a
         robot is out before it turns for home, by section type (median and lowest tenth).
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/lifecycleSim.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/systems/lifecycleSim.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 26.
 
@@ -970,7 +973,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** M (one tally, one formatter)
 
-- [ ] **Task 28: the harness and the run — `npm run sketch:songs`**
+- [x] **Task 28: the harness and the run — `npm run sketch:songs`**
 
   **Description:** `scripts/sketch/songRun.harness.ts`, beside the bands harness and run the same way. It runs the
   song sim over the grid at 25, 59, 60, 119, 120 and 160 BPM and at the slider's 20 and 200, and the loop sim on
@@ -981,16 +984,16 @@ names it in the commit. One commit per task.
   **Proof:** Run — `npm run sketch:songs`.
 
   **Acceptance criteria:**
-  - [ ] The plain command completes and prints every row of spec §5.3; `npm test` does not run it, and
+  - [x] The plain command completes and prints every row of spec §5.3; `npm test` does not run it, and
         `npm run sketch:bands` still writes only its own file.
-  - [ ] Results holds the rows, and marks each of §5.5's measured criteria met or missed: the opener's chorus inside
+  - [x] Results holds the rows, and marks each of §5.5's measured criteria met or missed: the opener's chorus inside
         70 seconds at every seeded tempo, the song lengths against the worked table, late members under 5 % of
         member exits at each loop tempo.
-  - [ ] A miss is reported as a miss. No constant, table row or criterion is changed to pass.
+  - [x] A miss is reported as a miss. No constant, table row or criterion is changed to pass.
 
   **Verification:**
-  - [ ] The run's output, read; the rows copied into Results.
-  - [ ] `npm run build:types` (it checks the sketch config), `npm run lint` clean.
+  - [x] The run's output, read; the rows copied into Results.
+  - [x] `npm run build:types` (it checks the sketch config), `npm run lint` clean.
 
   **Dependencies:** Task 27.
 
@@ -999,8 +1002,8 @@ names it in the commit. One commit per task.
   **Estimated scope:** M (one harness, two script lines, the Results rows)
 
 ### Checkpoint E: Gate A, the numbers (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
-- [ ] Results holds the song run and the loop sim, with every miss named.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean.
+- [x] Results holds the song run and the loop sim, with every miss named.
 - [ ] **Crawford reads the run** and keeps or moves a shape, a row, a pass count or a threshold (spec §5.4; Q1's
       three levers are his here). Nothing has been heard yet.
 - [ ] Reviewed with Crawford before Task 29. The build does not go on without his word.
