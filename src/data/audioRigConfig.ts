@@ -22,7 +22,7 @@ import { DELAY_TIME_RANGE_SECONDS, DELAY_TIME_STEP_SECONDS, PEDAL_RATE_RANGE_HZ,
 import { formatDisplayValue } from '@/components/ui/controls/formatDisplayValue';
 import { fixedReadout } from '@/components/ui/controls/formatReadout';
 import { CONTENT, labels, options, fill, type ContentKey } from '@/content';
-import { HUMANIZE_MIN_MS, HUMANIZE_MAX_MS, TUNE_AMOUNT_MAX, TUNE_AMOUNT_MIN } from '@/constants';
+import { HUMANIZE_MIN_MS, HUMANIZE_MAX_MS } from '@/constants';
 
 // ========================================
 // TYPES
@@ -597,22 +597,6 @@ export const HUMANIZE_SCHEMA: SliderLinearSchema = {
   ...labels('fleet.pacing.humanize'),
   min: HUMANIZE_MIN_MS,
   max: HUMANIZE_MAX_MS,
-  step: 1,
-  orientation: 'horizontal',
-};
-
-/**
- * "Melody" — the world tune's dial (docs/specs/WORLD_MELODY.md §1.15): the share of the fleet's spans that carry the
- * tune, in whole percent, with 0 as off. A bare Pacing meta-setting like BPM_SCHEMA and HUMANIZE_SCHEMA above, never
- * in AUDIO_RIG_CONFIG's array. Stored in the display unit (audioStore.tuneAmount is percent, no conversion); the
- * bounds are the constants the engine clamps with.
- */
-export const TUNE_AMOUNT_SCHEMA: SliderLinearSchema = {
-  id: 'audioRig.tuneAmount',
-  type: 'sliderLinear',
-  ...labels('fleet.pacing.tuneAmount'),
-  min: TUNE_AMOUNT_MIN,
-  max: TUNE_AMOUNT_MAX,
   step: 1,
   orientation: 'horizontal',
 };
