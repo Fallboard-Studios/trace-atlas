@@ -290,7 +290,6 @@ function retransmitCoordsOnly(
 function regenerateGlobalHalfFromSeed(attenuationStyle: AttenuationStyle): void {
   const audio = useAudioStore.getState();
   audio.regenerateBpmFromSeed(attenuationStyle.id, attenuationStyle.name);
-  audio.regenerateTuneAmountFromSeed(attenuationStyle.id, attenuationStyle.name);
   audio.regenerateGlobalAudioFromSeed(attenuationStyle.id, attenuationStyle.name);
   audio.regenerateLfoBankFromSeed(attenuationStyle.id, attenuationStyle.name);
   audio.regenerateGlobalLfoLinksFromSeed(attenuationStyle.id, attenuationStyle.name);
