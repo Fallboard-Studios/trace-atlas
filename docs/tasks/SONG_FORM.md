@@ -7,8 +7,9 @@ its seven questions). Source intent: [docs/intent/song-form.md](../intent/song-f
 
 **Status:** plan written 2026-12-02. Crawford read it the same day, changed one decision (Open Question 8) and
 answered the other five as planned (Open Questions 9 to 13). No question is open. Part 1 (Tasks 1 to 13) merged as
-PR #670; this plan merged as PR #671. Tasks 14 to 29 are built on `feature/song-form`; at Gate A Crawford moved the
-hold's thresholds to 80 and 160 (Task 29). Task 30 is next. The "Reviewed with Crawford" boxes are his to tick.
+PR #670; this plan merged as PR #671. Tasks 14 to 36 are built on `feature/song-form`; at Gate A Crawford moved the
+hold's thresholds to 80 and 160 (Task 29). Phase 7 (the wiring) is done and the build is stopped at Checkpoint F for
+Crawford's review; Task 37 is next. The "Reviewed with Crawford" boxes are his to tick.
 
 ## Overview
 
@@ -1249,10 +1250,12 @@ names it in the commit. One commit per task.
   **Estimated scope:** M (the sim's roster and step, its pins)
 
 ### Checkpoint F: wired
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (any failure that was there before is named).
-- [ ] `npm run build` clean.
-- [ ] A world starts on its opener, the tick moves it through its songs, and a note takes its chord from the
-      section. Live tick and replay are identical.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (any failure that was there before is named).
+      2026-12-03: 373 files, 15,199 pass, 0 fail, 2 skipped; types clean; lint 0 errors (the 4 old warnings).
+- [x] `npm run build` clean. (The old chunk-size notice only.)
+- [x] A world starts on its opener, the tick moves it through its songs, and a note takes its chord from the
+      section. Live tick and replay are identical. (Tasks 31, 30, 33 and 32's tests; the `?debug` look in Task 34
+      watched Kryndara's opener go from its intro into its chorus.)
 - [ ] Reviewed with Crawford before Phase 8.
 
 ---
