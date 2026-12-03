@@ -690,16 +690,28 @@ world plays a setlist of songs built from sections, a section says who is out an
 robot still plays its own melody. Interviewed 2026-12-02 ([intent](../intent/song-form.md)); the
 [spec](../specs/SONG_FORM.md) was written and approved the same day, with his answers to its seven questions and
 its three tables left as drafted. The [plan](../tasks/SONG_FORM.md), 45 tasks in two parts (the world tune's removal
-on its own branch, then the form), was read by him and committed the same day. Nothing is built. The number is this step's alone (Crawford, 2026-12-02: "97 alone"); each later step takes its own
-when its interview opens.
+on its own branch, then the form), was read by him and committed the same day. The number is this step's alone
+(Crawford, 2026-12-02: "97 alone"); each later step takes its own when its interview opens.
+
+### Shipped
+
+- **Part 1, the world tune off `main`** (roadmap [95](#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots)):
+  merged as PR #670. Its dial, its engine code and its docs are gone; an old save or link still loads.
+- **Part 2, the song form**, on `feature/song-form`: a world starts on its opener and plays a setlist of 3 or 4 songs
+  worked out from its key, cycled; each section's progression sets the chords (the chord table read by row, the hold
+  1, 2 or 4 bars by the tempo), and its cast, read from the companies on its first bar, says who is out. The shift
+  plan, its step and start, `journeyTurns` and `Robot.batterySize` went. Reference doc:
+  [SONG_SYSTEM.md](../SONG_SYSTEM.md); what the build changed from the spec is its
+  [As built](../specs/SONG_FORM.md#8-as-built).
+- **Gate A** (2026-12-03): Crawford moved the hold's thresholds from 60 and 120 to 80 and 160 ("go with option 2").
+- **Gate B, the stop point, passed** (2026-12-03): "gate b passed, sections sound different and songs end. phone
+  sounds good too."
+- **CLAUDE.md's Melody Logic guardrail** carries his Q6 sentences, and the reference list a `SONG_SYSTEM.md` line.
 
 ### Open
 
-- **The stop point.** Crawford listens on the feature branch before it merges. If it does not sound like songs,
-  plan.md's Stages 1 to 4 fall back to the launch scope's melody and chords
-  ([items 1 and 2](../ideas/launch-scope.md#scope-in-order)).
-- **The world tune comes off `main` in this build** (roadmap
-  [95](#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots)).
-- **CLAUDE.md's Melody Logic guardrail names the world tune;** Crawford rewords it.
+- **The merge** of `feature/song-form` is Crawford's PR; the archive follows it (the plan's Task 45).
+- **A tempo drag up can empty an outro for two bars:** backlog
+  [98](backlog.md#98-songs-a-tempo-drag-up-can-empty-an-outro-for-two-bars), his "if it persists".
 
 

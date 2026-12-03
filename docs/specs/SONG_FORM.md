@@ -16,7 +16,10 @@
 [plan.md](../todo/plan.md), step 1 of [songs and sections](../ideas/songs-and-sections.md#scope-in-order).
 **Approved by Crawford, 2026-12-02,** with his answers to §7.2's seven questions written in below. He struck nothing
 from the three tables (§1.3, §1.5, §1.7), so they stand as drafted, and Gate A can still move a row. The plan is
-[docs/tasks/SONG_FORM.md](../tasks/SONG_FORM.md). Nothing is built.
+[docs/tasks/SONG_FORM.md](../tasks/SONG_FORM.md). **Built** on `feature/world-tune-removal` (merged, PR #670) and
+`feature/song-form`; Gate A moved the hold's thresholds, and **Gate B passed** (Crawford, 2026-12-03). What the build
+changed from this spec and from the plan is in §8, "As built". The reference doc is
+[docs/SONG_SYSTEM.md](../SONG_SYSTEM.md).
 
 **Where the facts come from.** Everything marked **(code)** was read on 2026-12-02 on `docs/launch-scope` (b3223df7:
 three docs commits on `main` d760b96b, so the source is `main`'s). Numbers marked **(worked)** are arithmetic from this
@@ -827,3 +830,80 @@ First cuts; Gate A may move any of them.
   made in two steps, one on each branch, is the plan's.
 - **Q7. A new reference doc.** **Answered: a new doc.** `docs/SONG_SYSTEM.md` for the form and its tables, with a
   line in CLAUDE.md's list.
+
+---
+
+## 8. As built
+
+Written at the plan's Task 44, 2026-12-03. The plan's Results hold the numbers; each task's "As built" note holds
+the detail.
+
+### 8.1 The gates
+
+- **Gate A, 2026-12-03** (the plan's Task 28 run, Task 29's move). The first run put 30.6 % of songs inside 2 to 7
+  minutes at 60 and 120 BPM. Crawford's answer, of four options: **"go with option 2"**, the hold's thresholds from
+  60 and 120 to **80 and 160** (`HOLD_SLOW_BELOW_BPM`, `HOLD_FAST_FROM_BPM`). No shape struck, no pass count, cast row
+  or progression changed. Written into §1.4, §1.5, §5.1, §5.3, A2 and Q1. After the move: 100 % of songs inside 2 to
+  7 minutes at 60, 79, 120, 159 and 200 BPM and 91.3 % at 40, 80 and 160; under 40 BPM nothing changed and nothing
+  can. §5.5's three measured criteria met.
+- **Gate B, 2026-12-03.** Crawford: **"gate b passed, sections sound different and songs end. phone sounds good
+  too."** His listen on the three preset worlds and one phone. His words do not name the fast world, the tempo drag
+  or the company edit by hand, which §5.4 also asks him to look at.
+- **The browser runs** (§5.3, the plan's Task 41) were made on one world, Kryndara (12, 68), with `?debug` on, by a
+  scratch script reading the page's own modules. The drags crossed 80 and 160 as well as §5.3's 60 and 120. One
+  finding: **a tempo drag up can empty an outro for two bars**, because a robot recalled on the old forecast keeps
+  its moves (§1.9) and the outro grows under it. §5.5's "no measure inside a song has nobody out" is at a steady
+  tempo, so nothing was changed; it is backlog
+  [98](../todo/backlog.md#98-songs-a-tempo-drag-up-can-empty-an-outro-for-two-bars) (Crawford: he gets to it if it
+  persists).
+
+### 8.2 Departures from this spec
+
+- **The hold's thresholds** are 80 and 160, not §4's 60 and 120 (Gate A, above).
+- **Names.** §4 left them provisional; the plan pinned them and they shipped as pinned: `chordRow` and
+  `CHORD_ROW_COUNT` (`harmonySystem.ts`); `holdFor`, `passChoices`, `sectionBars`, `songOf`, `setlistSize`,
+  `castGroups`, `castOf`, `openSong`, `stepSong`, `forecast`, `chordRowAt`, `SongEnv` and `CastRobot`
+  (`songForm.ts`); `stepSongLifecycle` and `SongLifecycleSnapshot` (`robotSystems.ts`); `generateSongStart`,
+  `SongStartEntry` and `companyIdsByIndex` (`spawnSystem.ts`; §1.11 and §2 call the start by its old name,
+  `generateRosterStart`, which is gone); `buildSongSimRoster`, `runSongSim`, `tallySongRun` and `formatSongReport`
+  (`lifecycleSim.ts`). Two types joined §4's: `SongSection` and `Song`. `setlistSize` is new beside the plan's list:
+  the song sim reads it to know where a setlist ends.
+- **`toLifecycleSnapshot`** hands back a `SongLifecycleSnapshot` (the shift version went with the old step);
+  `RobotLifecycleSnapshot` stays, narrower, for the loop sim's scripted steps.
+- **The engine's tempo** for `chordRowAt` is its transport's `bpm`, or Tone's default 120 before there is a reading;
+  it matters only for a section not yet laid out.
+- **The prove-it** came in two halves: purity with the step (Task 24), the live tick against one replay after the
+  tick existed (Task 32). §6 listed it before Gate A.
+- **One bar line, as the integration test measured it** (Task 35): the docking states and the sound change on one bar
+  line, as §1.9 says, but a leaving robot's `'charging'` write comes one bar before it, when its station fade starts,
+  and its fade ends on the boundary.
+- **The spawn's default tempo** is `START_DEFAULT_BPM` (60, local to `spawnSystem.ts`), in place of the removed
+  `SHIFT_REFERENCE_BPM`.
+- **The docs** (§2) also changed `BEAT_CLOCK.md`, which named `paletteForMeasure`. `CLAUDE.md` changed the Melody
+  Logic guardrail (Q6's two sentences, word for word) and three reference lines (`HARMONY_SYSTEM.md`, the new
+  `SONG_SYSTEM.md`, `ROBOT_LIFECYCLE.md`); §2's "four" counted the lines across both branches (Part 1's Task 13
+  changed `AUDIO_SYSTEM.md`'s and `MELODY_SYSTEM.md`'s). `COMPANIES.md`'s line is unchanged: it does not describe the
+  plan.
+
+### 8.3 Departures from the plan
+
+- **Phase 8 was built in the order 39, 38, 37, 40.** In the plan's order Task 37 could not compile: the shift cover
+  sim and the old start still read `shiftPlan.ts`. Each removal went in the first commit after its last reader had
+  gone; Task 37 took `journeyTurns`, the rescale fields and the remaining `SHIFT_*`, `GROUP_EXIT_*` and
+  `ENTRANCE_*` constants that Tasks 38 and 39 could not yet remove.
+- **Files beyond a task's list:** Task 30 changed `workLoop.integration.test.ts` (re-driven by a song) and
+  `sessionDiff.test.ts`; Task 33 changed `scripts/perf/robot-loudness.mjs`, which also called `paletteForMeasure`
+  (its held note reads row 0; its own-melody run reads the opener's chords). The loudness probe was not re-run, so
+  its recorded runs (`docs/PERFORMANCE.md`, `docs/tasks/ROBOT_LOUDNESS_FLOOR.md`) predate the change.
+- **Task 36's tidy was not done:** the song-run harness's `loopRow` duplicates `runReadinessSim` with the shipped
+  cooldown; folding it in was left for Phase 8 and Phase 8 did not take it.
+
+### 8.4 Left as it is
+
+- **Source comments that still describe the plan,** found while writing the docs (Task 43) and not changed, since
+  Phase 9 is docs only: `src/types/Robot.ts`'s `batteryLevel` ("Drains while Active, recharges while Docked"),
+  `entersAtMeasure` (cites roadmap 94's spec) and `exitsAtMeasure` ("Absent on an Active robot: it is staying");
+  `src/constants/index.ts`'s `BATTERY_CRITICAL_THRESHOLD` ("the gauge follows the plan"). Several comments in
+  `robotSystems.ts` and `stationFadeSystem.ts` still say "exit turn" for the exit.
+- **Checkpoint F's "Reviewed with Crawford" box** in the plan is unticked; it is his to tick.
+- **Roadmap 97's archive** waits for the merge (the plan's Task 45).
