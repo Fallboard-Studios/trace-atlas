@@ -1,11 +1,22 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { castGroups, castOf, holdFor, passChoices, sectionBars, songOf, type CastRobot } from './songForm';
+import {
+  castGroups,
+  castOf,
+  holdFor,
+  openSong,
+  passChoices,
+  sectionBars,
+  songOf,
+  stepSong,
+  type CastRobot,
+  type SongEnv,
+} from './songForm';
 import { worldKeyOf } from './melodyJourney';
 import { OPENER, PROGRESSIONS, SHAPES } from '../data/songTables';
 import { GAP_SECONDS_MAX, GAP_SECONDS_MIN, SETLIST_MAX, SETLIST_MIN } from '../constants';
 import { SIM_SEED_COORDS } from '../systems/lifecycleSim';
-import type { CastRole, SectionType, Song, SongShape } from '../types/song';
+import type { CastRole, LaidSection, SectionType, Song, SongShape, SongState } from '../types/song';
 
 // The song form (docs/specs/SONG_FORM.md). Pure: a world's key and the measure, the tempo and the companies handed in.
 
@@ -487,4 +498,171 @@ describe('castOf (spec §1.7, a section players)', () => {
       }
     },
   );
+});
+
+// ========================================
+// THE STEP (§1.8, §1.11)
+// ========================================
+
+/** Kryndara, one of the three preset worlds (spec §1.1). */
+const KEY = '12:68';
+const envAt = (bpm: number): SongEnv => ({ bpm, worldKey: KEY });
+const chordsOf = (progressionId: string) => PROGRESSIONS.find((p) => p.id === progressionId)!.chords.length;
+
+/** An oracle written from §1.4 and §1.11, not read from the step: section `index` of song `songIndex` laid out on
+ *  `start` at `bpm` with `roster`; one past the last section is the gap. */
+function expectedSection(songIndex: number, index: number, start: number, bpm: number, roster: CastRobot[]): LaidSection {
+  const song = songOf(KEY, songIndex);
+  const hold = holdFor(bpm);
+  if (index === song.sections.length) {
+    return { index, start, bars: Math.max(1, Math.round((song.gapSeconds * bpm) / 240)), hold, cast: [] };
+  }
+  const section = song.sections[index];
+  const bars = chordsOf(section.progressionId) * hold * section.passes;
+  return { index, start, bars, hold, cast: castOf(song, index, castGroups(roster, songIndex)) };
+}
+
+/** The oracle's first `count` sections from the opener laid out on `start`, at a steady tempo and roster. */
+function expectedRun(count: number, start: number, bpm: number, roster: CastRobot[]): SongState[] {
+  const run: SongState[] = [];
+  let songIndex = 0;
+  let index = 0;
+  let at = start;
+  for (let i = 0; i < count; i += 1) {
+    const section = expectedSection(songIndex, index, at, bpm, roster);
+    run.push({ songIndex, section });
+    at += section.bars;
+    if (index === songOf(KEY, songIndex).sections.length) {
+      songIndex += 1;
+      index = 0;
+    } else {
+      index += 1;
+    }
+  }
+  return run;
+}
+
+/** Steps `song` once a measure from `from` to `to` inclusive, and lists each state it hands back that is not the one
+ *  it was given. Walks the measures, never the step's output, so a broken step fails rather than hangs. */
+function stepEach(song: SongState, from: number, to: number, env: SongEnv, roster: CastRobot[]) {
+  const seen: SongState[] = [song];
+  let now = song;
+  for (let m = from; m <= to; m += 1) {
+    const next = stepSong(now, m, env, roster);
+    if (next !== now) seen.push(next);
+    now = next;
+  }
+  return { seen, last: now };
+}
+
+describe('openSong (spec §1.11)', () => {
+  it.each([30, 60, 150])('lays out the opener first section on its start at %i BPM: the intro, cast elsewhere', (bpm) => {
+    const opened = openSong(7, envAt(bpm), R.four);
+    expect(opened).toEqual({ songIndex: 0, section: expectedSection(0, 0, 7, bpm, R.four) });
+    expect(opened.section.hold).toBe(holdFor(bpm));
+    expect(opened.section.cast).toEqual(castGroups(R.four, 0).elsewhere);
+  });
+});
+
+describe('stepSong (spec §1.8, §1.11)', () => {
+  it('hands back the object it was given inside a section, and before its first bar', () => {
+    const opened = openSong(7, envAt(60), R.four);
+    for (let m = 0; m < 7 + opened.section.bars; m += 1) expect(stepSong(opened, m, envAt(60), R.four), `${m}`).toBe(opened);
+  });
+
+  it('lays out the next section on the bar line after the last, from the opener through its gap and two more songs', () => {
+    const opened = openSong(7, envAt(60), R.four);
+    const run = expectedRun(30, 7, 60, R.four);
+    const end = run[run.length - 1].section.start;
+    const { seen } = stepEach(opened, 7, end, envAt(60), R.four);
+    expect(seen).toEqual(run);
+    // The run reached song 2, so the walk passed two gaps.
+    expect(run[run.length - 1].songIndex).toBeGreaterThanOrEqual(2);
+  });
+
+  it('follows a song last section with its gap, which casts nobody, then the next song first section', () => {
+    const opened = openSong(0, envAt(60), R.four);
+    const sections = songOf(KEY, 0).sections.length;
+    const run = expectedRun(sections + 2, 0, 60, R.four);
+    const gap = run[sections];
+    expect(gap.songIndex).toBe(0);
+    expect(gap.section.index).toBe(sections);
+    expect(gap.section.cast).toEqual([]);
+    const after = stepSong(opened, gap.section.start + gap.section.bars, envAt(60), R.four);
+    expect(after).toEqual(run[sections + 1]);
+    expect(after.songIndex).toBe(1);
+    expect(after.section.index).toBe(0);
+  });
+
+  it('never brings the opener back: the songs after it count up one at a time, through six songs', () => {
+    const run = expectedRun(60, 0, 120, R.four);
+    const { seen } = stepEach(openSong(0, envAt(120), R.four), 0, run[run.length - 1].section.start, envAt(120), R.four);
+    const songs = [...new Set(seen.map((s) => s.songIndex))];
+    expect(songs).toEqual(Array.from({ length: songs.length }, (_, i) => i));
+    expect(songs.length).toBeGreaterThanOrEqual(6);
+    for (const n of songs.slice(1)) expect(songOf(KEY, n).shapeId).not.toBe(OPENER.id);
+  });
+
+  it.each([1, 13, 37, 200, 999])('lands a jump to measure %i on the same section as stepping each measure', (to) => {
+    const opened = openSong(0, envAt(60), R.four);
+    expect(stepSong(opened, to, envAt(60), R.four)).toEqual(stepEach(opened, 1, to, envAt(60), R.four).last);
+  });
+
+  it.each([
+    [25, 1, 2],
+    [60, 3, 5],
+    [200, 8, 17],
+  ])('gives the gap max(1, round(seconds x bpm / 240)) bars: at %i BPM, %i to %i', (bpm, fewest, most) => {
+    // The gap of each of the first five songs, read by jumping to it.
+    const run = expectedRun(60, 0, bpm, R.four);
+    const gaps = run.filter((s) => s.section.index === songOf(KEY, s.songIndex).sections.length);
+    expect(gaps.length).toBeGreaterThanOrEqual(5);
+    for (const gap of gaps) {
+      const laid = stepSong(openSong(0, envAt(bpm), R.four), gap.section.start, envAt(bpm), R.four);
+      const seconds = songOf(KEY, gap.songIndex).gapSeconds;
+      expect(laid.section.bars, `song ${gap.songIndex}`).toBe(Math.max(1, Math.round((seconds * bpm) / 240)));
+      expect(laid.section.bars).toBeGreaterThanOrEqual(fewest);
+      expect(laid.section.bars).toBeLessThanOrEqual(most);
+      expect(laid.section.cast).toEqual([]);
+    }
+  });
+
+  it('never gives the gap under one bar, even far under the slider floor', () => {
+    const run = expectedRun(20, 0, 5, R.four);
+    const gap = run.find((s) => s.section.index === songOf(KEY, s.songIndex).sections.length)!;
+    expect(Math.round((songOf(KEY, 0).gapSeconds * 5) / 240)).toBe(0);
+    const laid = stepSong(openSong(0, envAt(5), R.four), gap.section.start, envAt(5), R.four);
+    expect(laid.section.index).toBe(gap.section.index);
+    expect(laid.section.bars).toBe(1);
+  });
+
+  it('keeps a section bars and hold through a tempo change inside it; the next takes the hold of the tempo then', () => {
+    const opened = openSong(0, envAt(60), R.four);
+    const end = opened.section.bars;
+    for (let m = 1; m < end; m += 1) expect(stepSong(opened, m, envAt(150), R.four)).toBe(opened);
+    const next = stepSong(opened, end, envAt(150), R.four);
+    expect(next.section).toEqual(expectedSection(0, 1, end, 150, R.four));
+    expect(next.section.hold).toBe(4);
+    expect(opened.section.hold).toBe(2);
+  });
+
+  it('keeps a section cast through a company edit inside it; the next section reads the companies then', () => {
+    const opened = openSong(0, envAt(60), R.four);
+    // r6 (company D, out for the intro) joins company B, the chorus.
+    const moved = R.four.map((r) => (r.id === 'r6' ? { ...r, companyId: 'co-B' } : r));
+    const end = opened.section.bars;
+    for (let m = 1; m < end; m += 1) expect(stepSong(opened, m, envAt(60), moved)).toBe(opened);
+    expect(opened.section.cast).toContain('r6');
+    const next = stepSong(opened, end, envAt(60), moved);
+    expect(songOf(KEY, 0).sections[1].type).toBe('chorus');
+    expect(next.section.cast).toEqual(castGroups(moved, 0).chorus);
+    expect(next.section.cast).toContain('r6');
+  });
+
+  it('leaves the state it was given as it was', () => {
+    const opened = openSong(0, envAt(60), R.four);
+    const before = JSON.stringify(opened);
+    stepSong(opened, 500, envAt(150), R.three);
+    expect(JSON.stringify(opened)).toBe(before);
+  });
 });

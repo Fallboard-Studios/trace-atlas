@@ -5,6 +5,7 @@
 // tempo and companies handed in. No store, no clock, no Tone, no GSAP; the memos only save redrawing.
 import alea from 'alea';
 import {
+  BEATS_PER_MEASURE,
   GAP_SECONDS_MAX,
   GAP_SECONDS_MIN,
   HOLD_FAST_FROM_BPM,
@@ -19,7 +20,14 @@ import {
 } from '../constants';
 import { CAST_ROWS, OPENER, PROGRESSIONS, SHAPES } from '../data/songTables';
 import type { Robot } from '../types/Robot';
-import type { CastRole, Progression, SectionType, Song, SongShape } from '../types/song';
+import type { CastRole, LaidSection, Progression, SectionType, Song, SongShape, SongState } from '../types/song';
+
+/** What the form reads of the world each measure (§4): the tempo, and the key its setlist is drawn from. */
+export interface SongEnv {
+  bpm: number;
+  /** worldKeyOf(coordinates): the key the setlist is drawn from. */
+  worldKey: string;
+}
 
 /** What the cast reads of a robot, in roster order (§1.7): its id and its company, nothing else. */
 export type CastRobot = Pick<Robot, 'id' | 'companyId'>;
@@ -253,4 +261,61 @@ export function castOf(song: Song, index: number, groups: CastGroups): string[] 
   if ('borrows' in row) return castOf(song, row.borrows === 'next' ? index + 1 : index - 1, groups);
   const ids = new Set(row.out.flatMap((role) => groups[role]));
   return [...ids];
+}
+
+// ========================================
+// THE STEP (§1.8, §1.11)
+// ========================================
+
+/** A progression's chord count, by id. */
+function chordCountOf(progressionId: string): number {
+  const progression = PROGRESSIONS.find((p) => p.id === progressionId);
+  if (!progression) throw new Error(`songForm: no progression ${progressionId}`);
+  return progression.chords.length;
+}
+
+/**
+ * Section `index` of song `songIndex` laid out on `start` (§1.8): its hold from the tempo now, its bars from its
+ * chords, hold and passes, and its cast from the roster now. One past the song's last section is its gap (§1.11): no
+ * cast, and its seconds in bars at the tempo now, rounded, at least one.
+ */
+function layOut(songIndex: number, index: number, start: number, env: SongEnv, roster: readonly CastRobot[]): LaidSection {
+  const song = songOf(env.worldKey, songIndex);
+  const hold = holdFor(env.bpm);
+  const section = song.sections[index];
+  if (!section) {
+    const bars = Math.max(1, Math.round((song.gapSeconds * env.bpm) / (60 * BEATS_PER_MEASURE)));
+    return { index: song.sections.length, start, bars, hold, cast: [] };
+  }
+  const bars = sectionBars(chordCountOf(section.progressionId), hold, section.passes);
+  return { index, start, bars, hold, cast: castOf(song, index, castGroups(roster, songIndex)) };
+}
+
+/** Where the section after `song`'s playing one sits: the next of the song, the gap after the last, the next song's
+ *  first after the gap. */
+function nextPlace(song: SongState, env: SongEnv): { songIndex: number; index: number } {
+  const sections = songOf(env.worldKey, song.songIndex).sections.length;
+  return song.section.index >= sections
+    ? { songIndex: song.songIndex + 1, index: 0 }
+    : { songIndex: song.songIndex, index: song.section.index + 1 };
+}
+
+/** The opener's first section laid out on `start` (§1.11): song 0, its intro, cast from the roster now. */
+export function openSong(start: number, env: SongEnv, roster: readonly CastRobot[]): SongState {
+  return { songIndex: 0, section: layOut(0, 0, start, env, roster) };
+}
+
+/**
+ * The song at `measure` (§1.8). Inside the section playing, the same object: its bars, hold and cast stay as they were
+ * laid out, whatever the tempo and the companies do. On the bar line after its last, the section that follows is laid
+ * out there with the tempo and the roster now: the next of the song, the gap after the last, the next song's first
+ * after the gap. A jump of many measures lays each section out in turn.
+ */
+export function stepSong(song: SongState, measure: number, env: SongEnv, roster: readonly CastRobot[]): SongState {
+  let now = song;
+  while (measure >= now.section.start + now.section.bars) {
+    const { songIndex, index } = nextPlace(now, env);
+    now = { songIndex, section: layOut(songIndex, index, now.section.start + now.section.bars, env, roster) };
+  }
+  return now;
 }
