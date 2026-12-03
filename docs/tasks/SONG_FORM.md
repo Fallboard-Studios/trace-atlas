@@ -9,8 +9,9 @@ its seven questions). Source intent: [docs/intent/song-form.md](../intent/song-f
 answered the other five as planned (Open Questions 9 to 13). No question is open. Part 1 (Tasks 1 to 13) merged as
 PR #670; this plan merged as PR #671. Tasks 14 to 36 are built on `feature/song-form`; at Gate A Crawford moved the
 hold's thresholds to 80 and 160 (Task 29). Phase 7 (the wiring) is done. Phase 8 (the removals, Tasks 37 to 40)
-is done too, built in the order 39, 38, 37, 40 (see Phase 8). The build is stopped at Checkpoint G for Crawford's
-review; Task 41 (the browser runs, then Gate B) is next. The "Reviewed with Crawford" boxes are his to tick.
+is done too, built in the order 39, 38, 37, 40 (see Phase 8). Task 41's runs are in Results, and **Gate B passed**
+(Crawford, 2026-12-03). Phase 9's docs (Tasks 42 to 44) are next. The "Reviewed with Crawford" boxes are his to
+tick.
 
 ## Overview
 
@@ -1415,7 +1416,7 @@ commit after its last reader has gone, and each task below names what it took or
 
 ### Phase 9: Gate B, then the docs
 
-- [ ] **Task 41: the browser runs, then Gate B (stop)**
+- [x] **Task 41: the browser runs, then Gate B (stop)**
 
   **Description:** Spec §5.3's browser list with `?debug` on, then Crawford's listen (spec §5.4). The runs are mine
   and are recorded in Results. The listen is his: the three preset worlds, Kryndara (12, 68), Vessport Null
@@ -1431,8 +1432,9 @@ commit after its last reader has gone, and each task below names what it took or
         the outro with nobody out for two bars; in Results, nothing changed.)
   - [x] Crawford's listen, and with it his look at a fast world, a tempo drag, a company edit mid-song and one
         phone. His words are in Results.
-  - [ ] A fail stops the work: the branch is not merged, and plan.md's Stages 1 to 4 fall back to the launch scope's
-        melody and chords. Nothing is retuned to pass.
+  - [x] A fail stops the work: the branch is not merged, and plan.md's Stages 1 to 4 fall back to the launch scope's
+        melody and chords. Nothing is retuned to pass. (Not needed: Gate B passed on 2026-12-03, and nothing was
+        retuned after the runs. The drag's two empty outro bars went to backlog 98 unchanged.)
 
   **Verification:**
   - [x] The runs recorded; any not done this session flagged here. (All of §5.3's browser list done, on one world.)
