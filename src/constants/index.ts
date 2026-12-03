@@ -196,16 +196,18 @@ export const SEND_STEP_PERCENT = 1;
  * See docs/specs/archive/ROBOT_SYSTEMS_ENGINE.md and src/systems/robotSystems.ts.
  */
 
-/** The battery gauge's level on the bar line after a robot's exit turn (roadmap 94: the gauge follows the plan). */
+/** The battery gauge's level on the bar line after a robot's exit (docs/specs/SONG_FORM.md §1.11: the gauge follows
+ *  the moves the song form writes). */
 export const BATTERY_CRITICAL_THRESHOLD = 10;
 /** The battery gauge's level on a robot's entrance. */
 export const BATTERY_FULL_THRESHOLD = 100;
 
-/** How many seconds before its exit turn a robot is recalled: the longest trip home on record (~22 s, backlog 84's
- *  loop sim) and a little over (§1.11). Turned into bars by the tempo, never by a robot's own trip. */
+/** How many seconds before its exit a robot is recalled: the longest trip home on record (~22 s, backlog 84's loop
+ *  sim) and a little over (docs/specs/SONG_FORM.md §1.8). Turned into bars by the tempo, never by a robot's own trip. */
 export const RECALL_LEAD_SECONDS = 24;
-/** The battery is a gauge (§1.10): where a robot has no move to aim at (staying, or home with no entrance yet), it loses
- *  this share of its level, or gains this share of what is missing, each measure, so it never sits still or jumps. */
+/** The battery is a gauge (docs/specs/SONG_FORM.md §1.11): where a robot has no move to aim at (out with no exit, or
+ *  past it; home with no section to come that casts it), it loses this share of its level, or gains this share of what
+ *  is missing, each measure, so it never sits still or jumps. */
 export const BATTERY_EASE_SHARE = 0.125;
 
 // ========================================

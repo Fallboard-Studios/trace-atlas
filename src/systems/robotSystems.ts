@@ -29,7 +29,7 @@ let lifecycleUnsubscribe: (() => void) | null = null;
 // ========================================
 
 /**
- * Begin the Recalled hold, until `holdUntil` (the step's: the bar line after the exit turn, roadmap 94). The visual
+ * Begin the Recalled hold, until `holdUntil` (the step's: the bar line after the robot's exit). The visual
  * consequence (the work loop sends it home) is the onLifecycleChange seam's — this writes docking state only
  * (Phase 43, spec §1.1).
  */
@@ -91,8 +91,8 @@ export function replayLifecycle(
 // THE RECALL LEAD AND THE GAUGE
 // ========================================
 
-/** How many measures before its exit turn a robot is recalled (spec §1.11): RECALL_LEAD_SECONDS in bars at `bpm`,
- *  rounded up, so the lead is never shorter than the seconds. */
+/** How many measures before its exit a robot is recalled (docs/specs/SONG_FORM.md §1.8): RECALL_LEAD_SECONDS in bars at
+ *  `bpm`, rounded up, so the lead is never shorter than the seconds. */
 export function recallLeadBars(bpm: number): number {
   return Math.ceil((RECALL_LEAD_SECONDS * bpm) / (BEATS_PER_MEASURE * 60));
 }
@@ -101,18 +101,18 @@ export function recallLeadBars(bpm: number): number {
 const isOut = (r: Pick<SongLifecycleSnapshot, 'docking'>): boolean =>
   r.docking === DockingState.Active || r.docking === DockingState.Recalled;
 
-/** One measure of a straight line from `level` to `target`, arriving on measure `at` (spec §1.10). */
+/** One measure of a straight line from `level` to `target`, arriving on measure `at` (the gauge, SONG_FORM.md §1.11). */
 function stepToward(level: number, target: number, at: number, measure: number): number {
   const remaining = at - measure + 1;
   return remaining <= 1 ? target : level + (target - level) / remaining;
 }
 
 /**
- * The gauge's next level (spec §1.10). Out (the robot's docking at the top of the tick, so Recalled counts until it
- * has landed): a straight line to BATTERY_CRITICAL_THRESHOLD on the bar line after its exit turn; with no exit turn
- * (a stay), or once at or under that level (it has stayed), it loses BATTERY_EASE_SHARE of its level. Home (Undocking
- * included): a straight line to BATTERY_FULL_THRESHOLD on its entrance; with none yet, it gains BATTERY_EASE_SHARE of
- * what is missing. So the level falls every measure out and rises every measure home, and never reaches 0.
+ * The gauge's next level (docs/specs/SONG_FORM.md §1.11). Out (the robot's docking at the top of the tick, so Recalled
+ * counts until it has landed): a straight line to BATTERY_CRITICAL_THRESHOLD on the bar line after its exit; with no
+ * exit, with the bar line after it passed, or once at or under that level (a late member), it loses BATTERY_EASE_SHARE
+ * of its level. Home (Undocking included): a straight line to BATTERY_FULL_THRESHOLD on its entrance; with none (no
+ * section to come casts it), it gains BATTERY_EASE_SHARE of what is missing. So the level falls every measure out and rises every measure home, and never reaches 0.
  */
 function gaugeLevel(level: number, out: boolean, exit: number | undefined, enter: number | undefined, measure: number): number {
   if (out) {

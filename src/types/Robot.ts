@@ -255,20 +255,22 @@ export interface Robot {
   /**
    * Measure at which an Undocking/Recalled hold ends and the robot lands on
    * Active/Docked. Undefined when docking is Docked or Active (no hold in
-   * progress). Set by robotSystems.ts on threshold crossing.
+   * progress). Set by robotSystems.ts's song step when the robot begins undocking or is recalled.
    */
   dockingHoldUntilMeasure?: number;
-  /** 0-100. Drains while Active, recharges while Docked. Seeded at spawn. */
+  /** 0-100, fractional. A gauge (docs/specs/SONG_FORM.md §1.11): falls while out, toward 10 on the bar line after
+   *  its exit; rises while home, toward 100 on its entrance. Never the cause of a move. Seeded at spawn. */
   batteryLevel: number;
   /**
-   * The measure this robot next lands Active on: its group's entrance turn, or a staggered bar after it
-   * (docs/specs/COMPANIES_TOGETHER_ON_JOURNEY_TURNS.md §1.7). Set while it is home. Live lifecycle state like
-   * `docking`: replayed, never saved, linked or shown.
+   * The measure this robot next lands Active on: the first bar of the first section that casts it, or the next
+   * measure when the section playing does (docs/specs/SONG_FORM.md §1.9). Set while it is home, written again from
+   * the song form every measure. Live lifecycle state like `docking`: replayed, never saved, linked or shown.
    */
   entersAtMeasure?: number;
   /**
-   * The turning measure this robot fades over (spec §1.6); its sound ends on the bar line after. Set while it is out.
-   * Absent on an Active robot: it is staying (spec §1.9). Live lifecycle state, as entersAtMeasure.
+   * The measure this robot fades over, the last bar of its run: the unbroken row of sections, from the one playing,
+   * that cast it (docs/specs/SONG_FORM.md §1.9); its sound ends on the bar line after. Set while it is out, written
+   * again from the song form every measure. Live lifecycle state, as entersAtMeasure.
    */
   exitsAtMeasure?: number;
   /** Taken with a site by the work loop (chooseNextSite) and kept across sites until none ready
