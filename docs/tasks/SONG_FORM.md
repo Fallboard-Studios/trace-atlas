@@ -1160,7 +1160,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** M (one read changed, one export removed, two test files)
 
-- [ ] **Task 34: `hudLines.ts` — the `?debug` line**
+- [x] **Task 34: `hudLines.ts` — the `?debug` line**
 
   **Description:** Spec §7.1 A17. One more line on the dev overlay: the song's number, the section's type and place
   in its shape, the bar in the section, the hold and the cast's size. `AudioDebugHud.tsx` hands it the locale's
@@ -1170,19 +1170,25 @@ names it in the commit. One commit per task.
   no song.
 
   **Acceptance criteria:**
-  - [ ] Mid-section the line reads as `song 2 · chorus 4/8 · bar 5/16 · hold 2 · cast 4`.
-  - [ ] In a gap it names the gap and its bar; with no song it shows a dash.
-  - [ ] The overlay's other lines are unchanged.
+  - [x] Mid-section the line reads as `song 2 · chorus 4/8 · bar 5/16 · hold 2 · cast 4`.
+  - [x] In a gap it names the gap and its bar; with no song it shows a dash.
+  - [x] The overlay's other lines are unchanged.
 
   **Verification:**
-  - [ ] `npx vitest run src/components/debug/hudLines.test.ts src/components/debug/AudioDebugHud.test.tsx` passes.
-  - [ ] Dev server with `?debug`: the line moves on with the music.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/components/debug/hudLines.test.ts src/components/debug/AudioDebugHud.test.tsx` passes.
+  - [x] Dev server with `?debug`: the line moves on with the music.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 30.
 
   **Files:** `src/components/debug/hudLines.ts`, `src/components/debug/hudLines.test.ts`,
   `src/components/debug/AudioDebugHud.tsx`
+
+  **As built (2026-12-03):** the song's number is `songIndex` as the code counts it (0 is the opener). The line sits
+  after the underruns line, before the event log, so no other line moves. The overlay reads the measure from the
+  BeatClock with `useSyncExternalStore` (`subscribeToMeasure`, `getCurrentMeasure`); `AudioDebugHud.test.tsx` gained
+  three cases with the clock mocked. The look: Kryndara (12, 68) on the dev server, powered on, read every 3 s for
+  45 s: `song 0 · intro 1/5 · bar 1/12 · hold 2 · cast 4` up to `bar 12/12`, then `song 0 · chorus 2/5 · bar 1/24`.
 
   **Estimated scope:** S (one line builder, one prop)
 

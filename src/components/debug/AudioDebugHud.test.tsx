@@ -24,6 +24,18 @@ vi.mock('../../engine/audioDiagnostics', () => ({
   getDiagnosticsSnapshot: () => currentSnapshot,
 }));
 
+// The measure the song line reads (roadmap 97 Task 34), and the listener a measure tick calls.
+const clock = vi.hoisted(() => ({ measure: 0, listeners: [] as Array<(m: number) => void> }));
+vi.mock('../../engine/beatClock', () => ({
+  getCurrentMeasure: () => clock.measure,
+  subscribeToMeasure: (listener: (m: number) => void) => {
+    clock.listeners.push(listener);
+    return () => {
+      clock.listeners = clock.listeners.filter((l) => l !== listener);
+    };
+  },
+}));
+
 import { AudioDebugHud } from './AudioDebugHud';
 
 // ========================================
@@ -154,6 +166,50 @@ describe('AudioDebugHud', () => {
         });
       });
       expect(commits).toBe(before);
+    });
+  });
+
+  // Roadmap 97 Task 34 (docs/specs/SONG_FORM.md §7.1 A17): the song line reads the locale's song and the measure.
+  describe('the song line', () => {
+    const songText = (container: HTMLElement) =>
+      [...container.querySelectorAll('.audio-debug-hud > div')].map((d) => d.textContent!).find((t) => t.startsWith('song '));
+    const INTRO = { songIndex: 0, section: { index: 0, start: 100, bars: 12, hold: 2 as const, cast: ['f1', 'f2'] } };
+
+    beforeEach(() => {
+      clock.measure = 0;
+      clock.listeners = [];
+      useAttenuationStyleStore.setState({ attenuationStyles: [{ ...DEFAULT_PELAGOS }], currentAttenuationStyleId: DEFAULT_PELAGOS.id });
+      useLocaleStore.setState({
+        locales: { [DEFAULT_LOCALE_ID]: { ...DEFAULT_LOCALE, coordinates: { x: 0, y: 0 }, song: INTRO } },
+      });
+    });
+
+    it("names the locale's song at the current measure, and moves on with the measure", () => {
+      clock.measure = 104;
+      const { container } = render(<AudioDebugHud />);
+      expect(songText(container)).toMatch(/^song 0 · intro 1\/\d+ · bar 5\/12 · hold 2 · cast 2$/);
+      act(() => {
+        clock.measure = 105;
+        for (const l of clock.listeners) l(105);
+      });
+      expect(songText(container)).toContain('· bar 6/12 ·');
+    });
+
+    it('follows the song the tick writes on a section change', () => {
+      clock.measure = 112;
+      const { container } = render(<AudioDebugHud />);
+      act(() => {
+        useLocaleStore.getState().setLocaleData(DEFAULT_LOCALE_ID, {
+          song: { songIndex: 0, section: { index: 1, start: 112, bars: 24, hold: 2, cast: ['a1', 'a2'] } },
+        });
+      });
+      expect(songText(container)).toMatch(/^song 0 · chorus 2\/\d+ · bar 1\/24 · hold 2 · cast 2$/);
+    });
+
+    it('shows a dash with no song on the locale', () => {
+      useLocaleStore.setState({ locales: { [DEFAULT_LOCALE_ID]: { ...DEFAULT_LOCALE, coordinates: { x: 0, y: 0 } } } });
+      const { container } = render(<AudioDebugHud />);
+      expect(songText(container)).toBe('song -');
     });
   });
 });
