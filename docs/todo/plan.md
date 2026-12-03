@@ -4,7 +4,9 @@ The order in which the open work gets done, agreed with Crawford on 2026-10-22, 
 re-ordered again on 2026-12-02 to his launch scope: a music box, not a music generator
 ([the idea](../ideas/launch-scope.md)). Later the same day its melody and chords became songs and sections
 ([the idea](../ideas/songs-and-sections.md)): Stages 1 to 5 follow that doc's "Scope, in order", and Stages 6 to 11
-follow the launch scope's items 3 to 8.
+follow the launch scope's items 3 to 8. Stage 1, the song form (roadmap
+[97](archive/roadmap-archive.md#97-the-song-form-a-world-plays-songs-built-from-sections)), shipped on 2026-12-03, so
+Stage 2 is next; the stages keep their numbers.
 This file is an opinion, re-ordered whenever priorities move; the records it points at are [roadmap.md](roadmap.md)
 (phases) and [backlog.md](backlog.md) (smaller items), which since 2026-11-02 share one counter, so a number names one
 item across the three files (the overlap below 58 predates the rule and stays). Nothing is described twice: each line
@@ -16,18 +18,6 @@ Reading the stages: each one ends at a point where Crawford listens or looks bef
 
 **Until launch, no number is opened for a new idea** (Crawford, 2026-12-02): a new idea goes on the After launch list
 below. A stage's own item that has no number yet takes one when its interview opens.
-
-## Stage 1 — Songs on today's notes
-
-- Roadmap [97](roadmap.md#97-the-song-form-a-world-plays-songs-built-from-sections) **The song form** — a world plays
-  a setlist of songs built from sections, and a section says who is out: the written shapes, the gap after an outro,
-  the opener, chords that restart with each section, every robot still on its own melody, and the world tune (roadmap
-  [95](roadmap.md#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots)) off `main`. Interviewed 2026-12-02
-  ([intent](../intent/song-form.md)); [spec](../specs/SONG_FORM.md) approved 2026-12-02;
-  [plan](../tasks/SONG_FORM.md) written the same day ([scope](../ideas/songs-and-sections.md#scope-in-order), step
-  1). **Built:** the world tune's removal merged (PR #670); the form is built on `feature/song-form`, and **the stop
-  point passed** (Gate B, 2026-12-03: "sections sound different and songs end"), so Stages 2 to 4 go ahead on songs
-  and sections. Next: his PR, then the archive.
 
 ## Stage 2 — The company melody
 
