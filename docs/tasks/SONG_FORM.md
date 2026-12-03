@@ -1409,7 +1409,7 @@ commit after its last reader has gone, and each task below names what it took or
       decides the chords and who is out. (Grep over `src/` and `scripts/` for `shiftPlan`, `stepShiftLifecycle`,
       `generateRosterStart`, `journeyTurns`, the rescale fields and `batterySize`: only history comments name the
       first three. The chord comes from `chordRowAt` since Task 33.)
-- [ ] Reviewed with Crawford before Gate B.
+- [x] Reviewed with Crawford before Gate B.
 
 ---
 
@@ -1425,15 +1425,17 @@ commit after its last reader has gone, and each task below names what it took or
   chorus he cannot pick out is not a fail.
 
   **Acceptance criteria:**
-  - [ ] Watched end to end with `?debug`: a boundary, an ending and a gap; a tempo drag across 60 and across 120
+  - [x] Watched end to end with `?debug`: a boundary, an ending and a gap; a tempo drag across 60 and across 120
         mid-section; a robot moved between companies mid-section. What was seen is in Results.
+        (2026-12-03, Kryndara; the drags also crossed 80 and 160, the edges since Gate A. Found: the drag up left
+        the outro with nobody out for two bars; in Results, nothing changed.)
   - [ ] Crawford's listen, and with it his look at a fast world, a tempo drag, a company edit mid-song and one
         phone. His words are in Results.
   - [ ] A fail stops the work: the branch is not merged, and plan.md's Stages 1 to 4 fall back to the launch scope's
         melody and chords. Nothing is retuned to pass.
 
   **Verification:**
-  - [ ] The runs recorded; any not done this session flagged here.
+  - [x] The runs recorded; any not done this session flagged here. (All of §5.3's browser list done, on one world.)
   - [ ] Crawford's answer recorded with its date.
 
   **Dependencies:** Checkpoint G.
@@ -1768,3 +1770,43 @@ Row for row as at Gate A: the harness ran its own loop on the song step from Tas
 shipped cooldown, so the wiring moved none of its numbers. Late members are 0 % of member exits at all three tempos
 (the criterion is under 5 %). The harness's `loopRow` now duplicates `runReadinessSim` with the shipped candidate;
 folding it in is a tidy left for Phase 8 (not done, outside this task's files).
+
+### The browser runs, `?debug` on (Task 41, 2026-12-03)
+
+Kryndara (12, 68) at its seeded 96 BPM, on the dev server in a muted headless Chrome at 1440 × 900, sampled every
+measure from power-on to bar 7 of the second song (4 min 20 s). A scratch script, not committed, read the locale's
+song, each robot's docking and the chord row from the page's own modules (`songOf`, `forecast`, `chordRowAt`). The
+tempo was dragged through the store's `setBPM`, one BPM a step, and the robot moved with `assignRobotToCompany`, the
+calls the slider and the company picker make. No page exception, no console error or warning.
+
+| Measure | What was done | What was seen |
+|---|---|---|
+| 0 | Power on | The opener's intro: `song 0 · intro 1/5 · bar 1/12 · hold 2 · cast 4`, 4 robots Active |
+| 12 | A boundary, intro → chorus | The 4 intro players landed Docked and the 4 chorus players Active on the same bar line |
+| 14 | A drag, 96 → 55 BPM (about 2.5 s), across 80 and 60 | The chorus playing kept its first bar, its 24 bars, hold 2 and its cast. The forecast verse went to hold 1 |
+| 36 | chorus → verse | The verse on hold 1, 12 bars, with the cast the forecast named; leavers and arrivals on one bar line |
+| 37 | A company edit: a verse player moved from company 0 to company 1, the chorus's | The verse playing unchanged (cast 4, the robot still in it). The forecast chorus and outro took it (cast 4 → 5), and its exit moved from 47 to 63 on the next tick |
+| 48 | verse → chorus | The chorus cast 5, from the companies as they stood. The moved robot stayed out across the bar line |
+| 49 | A drag, 55 → 170 BPM (about 7 s), across 60, 80, 120 and 160 | The chorus playing kept its 12 bars and hold 1. The forecast outro went to hold 4, 16 bars |
+| 60 | chorus → outro | The outro on hold 4 as forecast, its 5 players borrowed from the chorus; nobody moved |
+| 68–69 | — | **Nobody out, mid-outro** (below) |
+| 76 | The ending, outro → gap | All 5 players landed Docked on the outro's last bar line; `song 0 · gap · bar 1/13` |
+| 76–88 | The gap | Nobody out on any bar, sounding 0 from its second bar. 18.4 s by the wall clock: 13 bars at 170 BPM, against the song's drawn 19 s |
+| 89 | The next song | Song 1, two-verses, on its intro (24 bars, hold 4, cast 4); its 4 players landed Active on its first bar |
+| 95 | — | Bar 7 of that intro: its 4 players Recalled, still sounding. Gate A's fast-world intro turn |
+
+Every section began on its progression's first chord, and the chord moved on the section's hold: every 2 bars in the
+opener's chorus at 96 BPM, every bar in the verse at 55, every 4 in the outro at 170 (`close`: rows 2, 4, 1, 0).
+
+**Found: the drag up emptied the outro for two bars.** The chorus players were Recalled during the drag (measure
+54), while the tempo was in the middle band: the outro was forecast at 8 bars (hold 2), so their exit was 67, inside
+the 24-second lead. A Recalled robot keeps its moves (spec §1.9), so the outro growing to 16 bars on its first bar, at
+170 BPM, did not reach them. They landed Docked on 68, the step cast them again (Undocking 69, Active 70), and they
+turned for home on 71 with exit 75. Sounding was 0 on 69 and 70, about 3 s, mid-outro, then the same five came back
+out. It is the forecast wrong by the bar line (Risks), put right with a second trip out rather than a turn-back. Spec
+§5.5's "no measure inside a song has nobody out" is at a steady tempo, and this was not. Nothing changed: it goes to
+his look at a tempo drag. The overlay's sounding count trails the docking by about a bar (69–70, 89), as it samples.
+
+The task names drags across 60 and 120, the hold's edges when the plan was written; since Gate A they are 80 and
+160, and the two drags crossed all four. Mine were one world; the three presets, the fast world, the company edit by
+hand and the phone are his (Gate B).
