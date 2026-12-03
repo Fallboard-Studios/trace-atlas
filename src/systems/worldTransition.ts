@@ -278,7 +278,7 @@ function retransmitCoordsOnly(
 }
 
 /**
- * The global half from seed under the bands now installed - bpm, the world tune's dial, the Audio Rig, the LFO Bank,
+ * The global half from seed under the bands now installed - bpm, the Audio Rig, the LFO Bank,
  * the global links, in the style-sync subscription's order (audioStore.ts) - for a loading change riding on a plot move under an unchanged
  * Attenuation Style, where that subscription does not fire (docs/specs/OFF_SCREEN.md assumption 10; band-table T25). A
  * theme on its own no longer comes here: it writes only what it moves (deriveGlobalHalfMoves, final fixes F17). The seed-once fields (ping

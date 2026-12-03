@@ -301,38 +301,6 @@ export function journeyAt(key: string, bounds: JourneyBounds, measure: number): 
   return { position, trip: crossed ? trips[i] : trips[i - 1], level: level === 0 ? 0 : level };
 }
 
-/** One trip of a journey and the measures it runs over (docs/specs/WORLD_MELODY.md §1.9). */
-export interface JourneyTrip {
-  /** Which stretch away from home this is, counted from 0 on the journey's shares (tripOfNext): the count
-   *  JourneyRead.trip reads once a robot has crossed, never one robot's lagging read. */
-  index: number;
-  /** Its first measure: 0, or the turning measure its first pair sets out from. */
-  start: number;
-  /** The turning measure its last pair ends on, which is the next trip's first measure: it runs over [start, end). */
-  end: number;
-}
-
-/**
- * The trip of `key`'s journey that `measure` falls in (docs/specs/WORLD_MELODY.md §1.9), at JOURNEY_TIME_MAX (the max
- * time every robot travels at, as journeyTurns reads). A trip runs over every pair the shares count on it, so it
- * starts on an odd measure when it opens with a drop. Draws as far ahead as the trip's end needs, on the memos the
- * shares and pairAt keep, so every other read of the key is what it was. The first trip at a negative or non-finite
- * measure. Pure.
- */
-export function journeyTripAt(key: string, measure: number): JourneyTrip {
-  let { i: last, ends } = pairAt(key, JOURNEY_TIME_MAX, Number.isFinite(measure) ? measure : 0);
-  const { trips } = drawnTo(key, last + 1);
-  const index = trips[last];
-  // Back to the trip's first pair.
-  let first = last;
-  while (first > 0 && trips[first - 1] === index) first--;
-  // On to its last pair: the turning measure a pair ends on is the first measure of the pair after it.
-  while (drawnTo(key, last + 2).trips[last + 1] === index) {
-    ({ i: last, ends } = pairAt(key, JOURNEY_TIME_MAX, ends[last]));
-  }
-  return { index, start: first === 0 ? 0 : ends[first - 1], end: ends[last] };
-}
-
 // ========================================
 // THE ROBOT'S JOURNEY (§1.7, §1.9)
 // ========================================

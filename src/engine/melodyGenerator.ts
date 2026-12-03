@@ -235,7 +235,7 @@ export const REST_SPAN = 0.5;
 const OCTAVE_JUMP_CHANCE = 0.15;
 
 /** How likely each note index is where a pick is weighted, the lower the likelier: a Note Variance pick among a
- *  robot's established notes here, and a world tune's places in the commonest notes (worldTune.ts's tunePlaces). */
+ *  robot's established notes. */
 export const NOTE_INDEX_WEIGHTS: readonly number[] = [0.35, 0.2, 0.15, 0.1, 0.07, 0.06, 0.04, 0.03];
 
 /**

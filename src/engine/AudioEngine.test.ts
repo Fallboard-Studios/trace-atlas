@@ -259,8 +259,6 @@ vi.mock('tone', () => ({
 vi.mock('./harmonySystem', async () => {
   const actual = await vi.importActual<typeof import('./harmonySystem')>('./harmonySystem');
   return {
-    // The world tune reads the rest of the module as it is (roadmap 95): a span starts on nextChordStart, and a
-    // singer's tune is commonNotes and noteOnChord over whichever palette is in place.
     ...actual,
     // processMelodyStep reads the palette of its measure (one music clock). Every measure plays the same names here
     // (they carry an octave digit, so a note reads e.g. 'C43'); the palette cases swap in the real function.
