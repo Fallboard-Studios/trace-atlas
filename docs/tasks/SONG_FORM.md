@@ -12,7 +12,7 @@ hold's thresholds to 80 and 160 (Task 29). Phase 7 (the wiring) is done. Phase 8
 is done too, built in the order 39, 38, 37, 40 (see Phase 8). Task 41's runs are in Results, and **Gate B passed**
 (Crawford, 2026-12-03). Phase 9's docs (Tasks 42 to 44) are done and Checkpoint Complete's checks are run.
 `feature/song-form` merged as PRs #672 and #673 (2026-12-03), and Task 45 archived roadmap 95 and 97 the same day.
-The "Reviewed with Crawford" boxes are his to tick.
+Every box is ticked, the review boxes on Crawford's word (2026-12-03).
 
 ## Overview
 
@@ -330,7 +330,7 @@ names it in the commit. One commit per task.
 - [x] `npm run build:types`, `npm run lint`, `npm test` clean (any failure that was there before is named).
 - [x] No screen, save, link, store, band or content entry holds the dial; an old save and an old link load (Tasks 2
       and 3's tests).
-- [ ] Reviewed with Crawford before Phase 2.
+- [x] Reviewed with Crawford before Phase 2.
 
 ---
 
@@ -515,7 +515,7 @@ names it in the commit. One commit per task.
 - [x] A world plays in the browser with every robot on its own melody, no dip and no ring; flagged here if not
       looked at this session.
 - [x] Task 7's probe run is recorded, or flagged here.
-- [ ] Reviewed with Crawford before the docs.
+- [x] Reviewed with Crawford before the docs.
 
 ---
 
@@ -561,7 +561,7 @@ names it in the commit. One commit per task.
   - [x] The two reference lines describe what the docs hold after Task 12.
 
   **Verification:**
-  - [ ] Manual review of the diff by Crawford.
+  - [x] Manual review of the diff by Crawford.
 
   **Dependencies:** Task 12.
 
@@ -777,7 +777,7 @@ names it in the commit. One commit per task.
 - [x] `npm run build:types`, `npm run lint`, `npm test` clean.
 - [x] The form is whole and pure: a world's key gives its setlist, a section is laid out on its first bar, and the
       chord of any measure can be read. Nothing in the app calls it yet.
-- [ ] Reviewed with Crawford before Phase 5.
+- [x] Reviewed with Crawford before Phase 5.
 
 ---
 
@@ -895,7 +895,7 @@ names it in the commit. One commit per task.
 - [x] `npm run build:types`, `npm run lint`, `npm test` clean.
 - [x] A pure step moves a roster through a whole song by the form: boundaries on one bar line, an ending, a gap, a
       company edit and a tempo jump. The live tick still runs today's step.
-- [ ] Reviewed with Crawford before Phase 6.
+- [x] Reviewed with Crawford before Phase 6.
 
 ---
 
@@ -1011,7 +1011,7 @@ names it in the commit. One commit per task.
 - [x] **Crawford reads the run** and keeps or moves a shape, a row, a pass count or a threshold (spec §5.4; Q1's
       three levers are his here). Nothing has been heard yet. 2026-12-03: "go with option 2", the thresholds to 80
       and 160 (Results).
-- [ ] Reviewed with Crawford before Task 29. The build does not go on without his word.
+- [x] Reviewed with Crawford before Task 29. The build does not go on without his word.
 
 - [x] **Task 29: the picks, pinned**
 
@@ -1259,7 +1259,7 @@ names it in the commit. One commit per task.
 - [x] A world starts on its opener, the tick moves it through its songs, and a note takes its chord from the
       section. Live tick and replay are identical. (Tasks 31, 30, 33 and 32's tests; the `?debug` look in Task 34
       watched Kryndara's opener go from its intro into its chorus.)
-- [ ] Reviewed with Crawford before Phase 8.
+- [x] Reviewed with Crawford before Phase 8.
 
 ---
 
@@ -1519,7 +1519,7 @@ commit after its last reader has gone, and each task below names what it took or
   - [x] The spec's "As built" names every departure from the spec and from this plan. (Spec §8.)
 
   **Verification:**
-  - [ ] Manual review of the diff by Crawford.
+  - [x] Manual review of the diff by Crawford.
 
   **Dependencies:** Tasks 42, 43.
 
@@ -1539,7 +1539,7 @@ commit after its last reader has gone, and each task below names what it took or
 - [x] Any look, run or listen not done is flagged here, never skipped in silence. Flagged: Gate B's words do not name
       the fast world, the tempo drag or the company edit by hand (Results); the browser runs were one world; the
       loudness probe was not re-run after Task 33; Checkpoint F's review box is his.
-- [ ] Ready for Crawford's PR. (His to say.)
+- [x] Ready for Crawford's PR. (His to say.)
 
 - [x] **Task 45: the archive, after the merge**
 
@@ -1554,7 +1554,7 @@ commit after its last reader has gone, and each task below names what it took or
   - [x] plan.md's Stage 1 line is gone and Stage 2 is the next stage.
 
   **Verification:**
-  - [ ] Manual review by Crawford. Each moved link was checked by a script (file and heading anchor) on 2026-12-03:
+  - [x] Manual review by Crawford. Each moved link was checked by a script (file and heading anchor) on 2026-12-03:
         the archived 95 and 97 (30 links), the stubs, plan.md, backlog.md and this file, none broken.
 
   **Dependencies:** The merge.
