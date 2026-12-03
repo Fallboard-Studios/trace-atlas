@@ -1509,5 +1509,106 @@ Decisions this plan made, each in Architecture Decisions, put to him on 2026-12-
 
 ## Results
 
-Empty until the build. Task 28 writes Gate A's rows here beside spec §1.5's worked table, Task 29 his moves, Task 36
-the loop rows after wiring, and Task 41 the browser runs and Gate B's answers.
+Task 29 writes his moves here, Task 36 the loop rows after wiring, and Task 41 the browser runs and Gate B's answers.
+
+### Gate A: the song run and the loop sim (Task 28, 2026-12-03)
+
+`npm run sketch:songs` on `feature/song-form`, after Task 27: 121 grid worlds, each the opener and one whole setlist
+(540 whole songs a tempo), on `stepSongLifecycle` at a steady tempo with the companies as seeded. The run takes 12 s.
+(It runs twice, once under each of the base config's two Vitest projects, with the same output: `sketch:bands` does
+the same. Not changed here.)
+
+**§5.5's measured criteria: all three met.**
+
+- The opener's chorus inside 70 seconds at every seeded tempo: **met.** Longest: 58 s at 25 BPM, 48 s at 60 and 120,
+  36 s at 160, 24 s at 59 and 119. (72 s at the slider's 20, which is not a seeded tempo.)
+- The song lengths against §1.5's worked table: **met.** Every shape's shortest and longest equal the worked table's
+  ends to the second at all eight tempos.
+- Late members under 5 % of member exits at each loop tempo: **met.** 0 at 20, 110 and 200 BPM.
+
+**The songs, in m:ss (count: shortest, median, longest).**
+
+| BPM | opener | two-verses | bridge | back-to-verse | 2–7 min | Opener to its chorus |
+|---|---|---|---|---|---|---|
+| 20 | 121: 8:48, 10:00, 11:36 | 139: 11:36, 13:36, 15:36 | 139: 11:12, 12:24, 14:00 | 141: 8:24, 10:12, 11:36 | 0.0 % | 1:12, 1:12, 1:12 |
+| 25 | 121: 7:02, 8:00, 9:17 | 139: 9:17, 10:53, 12:29 | 139: 8:58, 9:55, 11:12 | 141: 6:43, 8:10, 9:17 | 2.0 % | 0:58, 0:58, 0:58 |
+| 59 | 121: 2:59, 3:23, 3:56 | 139: 3:56, 4:37, 5:17 | 139: 3:48, 4:12, 4:45 | 141: 2:51, 3:27, 3:56 | 100.0 % | 0:24, 0:24, 0:24 |
+| 60 | 121: 5:52, 6:40, 7:44 | 139: 7:44, 9:04, 10:24 | 139: 7:28, 8:16, 9:20 | 141: 5:36, 6:48, 7:44 | 30.6 % | 0:48, 0:48, 0:48 |
+| 119 | 121: 2:57, 3:22, 3:54 | 139: 3:54, 4:34, 5:15 | 139: 3:46, 4:10, 4:42 | 141: 2:49, 3:26, 3:54 | 100.0 % | 0:24, 0:24, 0:24 |
+| 120 | 121: 5:52, 6:40, 7:44 | 139: 7:44, 9:04, 10:24 | 139: 7:28, 8:16, 9:20 | 141: 5:36, 6:48, 7:44 | 30.6 % | 0:48, 0:48, 0:48 |
+| 160 | 121: 4:24, 5:00, 5:48 | 139: 5:48, 6:48, 7:48 | 139: 5:36, 6:12, 7:00 | 141: 4:12, 5:06, 5:48 | 91.3 % | 0:36, 0:36, 0:36 |
+| 200 | 121: 3:31, 4:00, 4:38 | 139: 4:38, 5:26, 6:14 | 139: 4:29, 4:58, 5:36 | 141: 3:22, 4:05, 4:38 | 100.0 % | 0:29, 0:29, 0:29 |
+
+**The casts.** The same at all eight tempos (a cast reads the companies, never the tempo). Robots out, and how many of
+them the Light tier sounds (4, the Audio Load budget's own limit at its Light preset):
+
+| Section | Sections | Cast (fewest, median, most) | Light tier sounds (fewest, median, most) |
+|---|---|---|---|
+| intro | 399 | 2, 4, 6 | 2, 4, 4 |
+| verseIntro | 282 | 3, 3, 4 | 3, 3, 4 |
+| verse | 820 | 3, 3, 4 | 3, 3, 4 |
+| verseOutro | 278 | 3, 4, 4 | 3, 4, 4 |
+| chorusIntro | 278 | 3, 3, 4 | 3, 3, 4 |
+| chorus | 939 | 3, 3, 4 | 3, 3, 4 |
+| chorusOutro | 141 | 3, 4, 4 | 3, 4, 4 |
+| bridge | 139 | 3, 4, 6 | 3, 4, 4 |
+| outro | 540 | 3, 3, 4 | 3, 3, 4 |
+
+**Who is out.** The chorus's cast against the verse's, of the 540 songs with both (the same at every tempo); then each
+company's share of a setlist's bars with a member out, the freelancers', each robot's (lowest, median, highest), and
+the robots no section of a setlist casts:
+
+| BPM | Chorus against verse | Companies | Freelancers | Robots | Never cast |
+|---|---|---|---|---|---|
+| 20 | 129 larger, 283 equal, 128 smaller | 11.0 %, 38.1 %, 56.8 % | 4.8 %, 9.1 %, 13.9 % | 4.8 %, 32.0 %, 56.8 % | 0 |
+| 25 | 129 larger, 283 equal, 128 smaller | 11.0 %, 38.0 %, 57.0 % | 4.8 %, 9.1 %, 13.8 % | 4.8 %, 31.9 %, 57.0 % | 0 |
+| 59 | 129 larger, 283 equal, 128 smaller | 10.7 %, 36.8 %, 55.2 % | 4.7 %, 8.7 %, 13.3 % | 4.7 %, 30.7 %, 55.2 % | 0 |
+| 60 | 129 larger, 283 equal, 128 smaller | 10.9 %, 37.8 %, 56.5 % | 4.8 %, 9.0 %, 13.7 % | 4.8 %, 31.7 %, 56.5 % | 0 |
+| 119 | 129 larger, 283 equal, 128 smaller | 10.7 %, 36.8 %, 55.2 % | 4.6 %, 8.8 %, 13.3 % | 4.6 %, 30.9 %, 55.2 % | 0 |
+| 120 | 129 larger, 283 equal, 128 smaller | 10.9 %, 37.9 %, 56.6 % | 4.8 %, 9.0 %, 13.7 % | 4.8 %, 31.7 %, 56.6 % | 0 |
+| 160 | 129 larger, 283 equal, 128 smaller | 10.9 %, 37.5 %, 56.2 % | 4.7 %, 8.9 %, 13.6 % | 4.7 %, 31.4 %, 56.2 % | 0 |
+| 200 | 129 larger, 283 equal, 128 smaller | 10.8 %, 37.1 %, 55.6 % | 4.7 %, 8.8 %, 13.4 % | 4.7 %, 31.0 %, 55.6 % | 0 |
+
+**Seconds out before turning for home,** by the section playing when the robot landed (median, lowest tenth). Nobody
+lands on a verse outro, a chorus outro or an outro: their players are already out.
+
+| Section | 20 | 25 | 59 | 60 | 119 | 120 | 160 | 200 |
+|---|---|---|---|---|---|---|---|---|
+| intro | 36, 36 | 19, 19 | 4, 4 | 20, 20 | 2, 2 | 22, 22 | 11, 11 | 4, 4 |
+| verseIntro | 168, 108 | 125, 77 | 41, 20 | 108, 68 | 42, 22 | 110, 70 | 77, 47 | 56, 32 |
+| verse | 144, 84 | 106, 58 | 33, 12 | 92, 52 | 34, 14 | 94, 54 | 65, 35 | 47, 23 |
+| chorusIntro | 180, 132 | 134, 96 | 45, 28 | 116, 84 | 46, 30 | 118, 86 | 83, 59 | 61, 42 |
+| chorus | 156, 108 | 115, 77 | 37, 20 | 100, 68 | 38, 22 | 102, 70 | 71, 47 | 52, 32 |
+| bridge | 60, 60 | 38, 38 | 4, 4 | 36, 36 | 6, 6 | 38, 38 | 23, 23 | 13, 13 |
+
+Stints at every tempo: intro 1,498, verse intro 982, verse 1,877, chorus intro 960, chorus 2,306, bridge 584.
+
+**A song's first bar after its gap** (the risk table's one-bar gap, Task 22). Of 540 gaps and 540 first bars a tempo:
+
+| BPM | One-bar gaps | Thin first bars | First casts' robots not yet Active, of 1,968 |
+|---|---|---|---|
+| 20 | 380 | 78 | 280 |
+| 25 | 244 | 49 | 178 |
+| 59 to 200 | 0 | 0 | 0 |
+
+**The loop sim on the song step** (121 placed worlds, ten minutes, the door on):
+
+| BPM | Member exits | Late members | Door wait (median, p90, longest) | Turn-backs | Charging visible | Longest Docked visible |
+|---|---|---|---|---|---|---|
+| 20 | 1101 | 0 (0.0 %) | 16.5 s, 20.8 s, 23.0 s | 0 | 0 | 0.0 s |
+| 110 | 3094 | 0 (0.0 %) | 18.5 s, 20.6 s, 23.6 s | 0 | 0 | 0.0 s |
+| 200 | 2811 | 0 (0.0 %) | 18.4 s, 21.4 s, 23.4 s | 0 | 0 | 0.0 s |
+
+**What the run shows, for his reading (Claude's, not decisions):**
+
+- **Length.** At the slow end of each hold (60 and 120 BPM) 30.6 % of songs fall from 2 to 7 minutes; Two verses
+  runs 7:44 to 10:24 and The bridge 7:28 to 9:20 there, as §1.5 worked out. At 25 BPM 2.0 % do, at 20 none. From
+  just under each threshold (59, 119) and at 200 every song does. Q1's three levers are his.
+- **The intro and the bridge are short stays.** Intro players turn for home 2 s after landing at 119 BPM and 4 s at
+  59 and 200; bridge players 4 s at 59 and 6 s at 119. They are heard for the whole section either way (§1.7).
+- **Casts over four.** Only the intro and the bridge reach 5 or 6 (the elsewhere group with many freelancers, or a
+  bridge of freelancers); the Light tier sounds 4 of them. Every other section casts 3 or 4.
+- **The chorus is no bigger than the verse** in most songs: equal in 283 of 540, larger in 129, smaller in 128.
+- **Freelancers are out little**: a median 9 % of a setlist's bars (no world's freelancers above 14 %); every robot
+  is cast at least once in every setlist.
+- **Thin first bars** happen only at 20 and 25 BPM, where a gap is often one bar: 78 and 49 songs of 540.
