@@ -23,7 +23,8 @@ below. A stage's own item that has no number yet takes one when its interview op
   a setlist of songs built from sections, and a section says who is out: the written shapes, the gap after an outro,
   the opener, chords that restart with each section, every robot still on its own melody, and the world tune (roadmap
   [95](roadmap.md#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots)) off `main`. Interviewed 2026-12-02
-  ([intent](../intent/song-form.md)); spec next
+  ([intent](../intent/song-form.md)); [spec](../specs/SONG_FORM.md) approved 2026-12-02;
+  [plan](../tasks/SONG_FORM.md) written the same day, not yet built
   ([scope](../ideas/songs-and-sections.md#scope-in-order), step 1). **The stop point:** if it does not sound like
   songs, Stages 1 to 4 fall back to the launch scope's melody and chords
   ([items 1 and 2](../ideas/launch-scope.md#scope-in-order)).

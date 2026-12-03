@@ -684,8 +684,10 @@ ten types restated (second); harmony parts (third).
 
 Step 1 of [songs and sections](../ideas/songs-and-sections.md#scope-in-order) and Stage 1 of [plan.md](plan.md): a
 world plays a setlist of songs built from sections, a section says who is out and which chords it plays, and every
-robot still plays its own melody. Interviewed 2026-12-02 ([intent](../intent/song-form.md)); the spec is next, and
-nothing is built. The number is this step's alone (Crawford, 2026-12-02: "97 alone"); each later step takes its own
+robot still plays its own melody. Interviewed 2026-12-02 ([intent](../intent/song-form.md)); the
+[spec](../specs/SONG_FORM.md) was written and approved the same day, with his answers to its seven questions and
+its three tables left as drafted. The [plan](../tasks/SONG_FORM.md), 45 tasks in two parts (the world tune's removal
+on its own branch, then the form), was read by him and committed the same day. Nothing is built. The number is this step's alone (Crawford, 2026-12-02: "97 alone"); each later step takes its own
 when its interview opens.
 
 ### Open
