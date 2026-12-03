@@ -1787,17 +1787,21 @@ describe('stepSongLifecycle (roadmap 97)', () => {
   function stepOne(song: SongState, measure: number, overrides: Record<string, Partial<SongLifecycleSnapshot>>, id: string) {
     return stepSongLifecycle(rosterOf(overrides), song, measure, ENV).roster.find((r) => r.id === id)!;
   }
-  /** Steps the roster from `song` measure by measure, `from` to `to`, and reads each robot's docking on each measure. */
-  function walk(overrides: Record<string, Partial<SongLifecycleSnapshot>>, song: SongState, from: number, to: number) {
+  /** Steps `start` from `song` measure by measure, `from` to `to`, and reads each robot's docking on each measure. */
+  function walkRoster(start: SongLifecycleSnapshot[], song: SongState, from: number, to: number, env: SongEnv = ENV) {
     const seen = new Map<number, Record<string, DockingState>>();
-    let roster = rosterOf(overrides);
+    let roster = start;
     let now = song;
     for (let m = from; m <= to; m++) {
-      ({ roster, song: now } = stepSongLifecycle(roster, now, m, ENV));
+      ({ roster, song: now } = stepSongLifecycle(roster, now, m, env));
       seen.set(m, Object.fromEntries(roster.map((r) => [r.id, r.docking])));
     }
     return (measure: number, id: string) => seen.get(measure)![id];
   }
+  /** walkRoster on the seven robots, with `overrides`. */
+  const walk = (overrides: Record<string, Partial<SongLifecycleSnapshot>>, song: SongState, from: number, to: number) =>
+    walkRoster(rosterOf(overrides), song, from, to);
+  const isOut = (docking: DockingState) => docking === DockingState.Active || docking === DockingState.Recalled;
 
   it('the fixture: the opener of world 0:0 laid out from measure 100 on this roster', () => {
     const ahead = forecast(INTRO, ENV, rosterOf()).map((s) => [s.index, s.start, s.bars, s.cast]);
@@ -1895,6 +1899,54 @@ describe('stepSongLifecycle (roadmap 97)', () => {
         DockingState.Docked, DockingState.Docked, DockingState.Active, DockingState.Active, DockingState.Docked,
         DockingState.Docked, DockingState.Docked,
       ]);
+    });
+  });
+
+  describe('a run, the ending, the gap and the next song (Task 22, spec §1.9, §1.11)', () => {
+    it('a robot cast by two sections in a row is not recalled between them, and exits on the later one’s last bar', () => {
+      // The last chorus (160-183) and the outro (184-191) both cast company A.
+      const at = walk({ a1: { docking: DockingState.Active }, a2: { docking: DockingState.Active } }, LAST_CHORUS, 160, 192);
+      for (let m = 160; m < 191 - LEAD; m++) expect(at(m, 'a1'), `m${m}`).toBe(DockingState.Active);
+      expect(at(191 - LEAD, 'a1')).toBe(DockingState.Recalled);
+      expect(at(191, 'a2')).toBe(DockingState.Recalled);
+      expect(at(192, 'a1')).toBe(DockingState.Docked);
+    });
+
+    it('at an ending every robot out lands Docked on the gap’s first bar, and nobody is out on any bar of the gap', () => {
+      // Company A plays the song out; company B, out from an earlier section, is let go at once.
+      const out = { docking: DockingState.Active };
+      const at = walk({ a1: out, a2: out, b1: out, b2: out }, LAST_CHORUS, 160, 194);
+      for (const id of IDS) expect(at(192, id) === DockingState.Docked || id === 'c1', id).toBe(true);
+      for (let m = 192; m <= 194; m++) for (const id of IDS) expect(isOut(at(m, id)), `${id} m${m}`).toBe(false);
+    });
+
+    it('the next song’s first cast begins Undocking on the gap’s last bar and lands Active on the song’s first bar', () => {
+      const at = walk({}, LAST_CHORUS, 160, 195);
+      expect([at(193, 'c1'), at(194, 'c1'), at(195, 'c1')]).toEqual([DockingState.Docked, DockingState.Undocking, DockingState.Active]);
+      // Nobody else: song 1's verse intro casts company C alone.
+      expect(IDS.filter((id) => at(195, id) === DockingState.Active)).toEqual(['c1']);
+    });
+
+    it('in a one-bar gap, a robot in the last cast and the first lands one bar late', () => {
+      // Two companies and no freelancers: company A has the opener's chorus and outro, and song 1's first section
+      // (it takes the verse there, and the verse intro and the intro read it). At 20 BPM the hold is 1, the lead 2 bars,
+      // and the opener's 12-second gap is one bar: the outro 184-187, the gap 188, song 1 from 189.
+      const env: SongEnv = { bpm: 20, worldKey: '0:0' };
+      const roster = ['a1', 'a2', 'b1', 'b2'].map((id) => ({
+        id,
+        companyId: id[0].toUpperCase(),
+        docking: id[0] === 'a' ? DockingState.Active : DockingState.Docked,
+        batteryLevel: 50,
+      }));
+      const outro = laid(0, 4, 184, 4, ['a1', 'a2']);
+      const ahead = forecast(outro, env, roster);
+      expect(ahead.map((s) => [s.index, s.start, s.cast])).toEqual([[5, 188, []], [0, 189, ['a1', 'a2']]]);
+      expect(ahead[0].bars).toBe(1);
+
+      const at = walkRoster(roster, outro, 184, 191, env);
+      expect([at(185, 'a1'), at(187, 'a1'), at(188, 'a1')]).toEqual([DockingState.Recalled, DockingState.Recalled, DockingState.Docked]);
+      // Home on the gap's one bar, it cannot begin Undocking until the song's first bar has come: it lands on the next.
+      expect([at(189, 'a1'), at(190, 'a1')]).toEqual([DockingState.Undocking, DockingState.Active]);
     });
   });
 
