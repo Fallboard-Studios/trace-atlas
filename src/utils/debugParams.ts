@@ -145,12 +145,6 @@ export function isTuneAlways(): boolean {
   return TUNE_SWITCH.always;
 }
 
-/** Whether the world view draws the red ring on the robot singing the tune: on the dev server alone (DEV_TUNING), so a
- *  built app shows none (Crawford, 2026-11-30: "Dev-server only"; it is not one of the guardrail's overlays). */
-export function isTuneRingEnabled(): boolean {
-  return DEV_TUNING;
-}
-
 /** The presentation `?tune=<presentation>` named (spec B §1.8, B14), or `null` for a plain `?tune=always` or no
  *  switch: the dev server only. Never stored, saved or linked. */
 export function getTunePresentationOverride(): TunePresentation | null {
