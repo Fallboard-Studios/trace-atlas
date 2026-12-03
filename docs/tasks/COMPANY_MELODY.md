@@ -268,7 +268,7 @@ ending with the session's attribution line.
 
   **Estimated scope:** M (one source file, two to four test files; the pins)
 
-- [ ] **Task 3: `aspectDeal.ts` — the deal narrows at a founder's deal index, live and in the baseline**
+- [x] **Task 3: `aspectDeal.ts` — the deal narrows at a founder's deal index, live and in the baseline**
 
   **Description:** `dealtFields` gains a `founder: boolean` parameter; its `melody` case (and the `envelope` case's
   density re-draw) passes `founderBands(bands)` when set. `applyDealToBaselines` reads `founderIndices(noiseMap,
@@ -283,14 +283,25 @@ ending with the session's attribution line.
   density re-draw on a founder reads the narrowed band.
 
   **Acceptance criteria:**
-  - [ ] Live deal and baseline deal agree field for field on every dealt robot of a sim world under each Melody aspect.
-  - [ ] The theme's or aspect's band stands where the founder's would empty it.
-  - [ ] A dealt freelancer draws the aspect's bands unnarrowed.
+  - [x] Live deal and baseline deal agree field for field on every dealt robot of a sim world under each Melody aspect.
+  - [x] The theme's or aspect's band stands where the founder's would empty it.
+  - [x] A dealt freelancer draws the aspect's bands unnarrowed.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/aspectDeal.test.ts src/data/bands/dealAspects.test.ts src/utils/sessionDiff.test.ts`
+  - [x] `npx vitest run src/systems/aspectDeal.test.ts src/data/bands/dealAspects.test.ts src/utils/sessionDiff.test.ts`
         passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npm run build:types`, `npm run lint` clean.
+
+  **As built:** a third caller the plan did not name: `rederiveLoading` (a theme or aspect change in place) deals
+  through `dealtFields` too, so it narrows at a founder's deal index from the same `founderIndices`, or a re-dealt
+  founder would differ from a fresh build under the new loading. `dealtFields` narrows the resolved bands for every
+  family it derives; only Melody's draw and Envelope's density re-draw read the three keys. Pins moved: three cases
+  computed their expected value under the theme's band at what is a founder's index and now narrow there:
+  `spawnSystem.test.ts`'s "applyDealToBaselines: … nothing else moves" (Task 2's red case) and "a robot dealt Plucked
+  …", and `aspectDeal.test.ts`'s B15 case. Mutants run by hand: the baseline deal not narrowing (10 fail), the live
+  re-derive not narrowing (3 fail; the new re-derive case first survived on Hypnotic, which the band does not move,
+  and was turned to Wandering), the Envelope path not narrowing (2 fail). Spec §5.1's "a founder under Sparse": Sparse
+  names no band; the case uses Telegraph (Density 5 to 20, Note Variance 1 to 2, both standing).
 
   **Dependencies:** Task 2.
 
@@ -299,8 +310,11 @@ ending with the session's attribution line.
   **Estimated scope:** S (one source file, one test file)
 
 ### Checkpoint A: the founder band
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite; any pre-existing unrelated failure named).
-- [ ] Spawn, the baseline and the deal narrow alike: an untouched world diffs to `{}`, a dealt one to its aspect.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (full suite; any pre-existing unrelated failure named).
+      Run 2026-12-03 at Task 3: 372 files, 15,107 pass, 0 fail, 1 skipped; types clean; lint 0 errors (the 4 old
+      `gemShape.tsx` warnings).
+- [x] Spawn, the baseline and the deal narrow alike: an untouched world diffs to `{}`, a dealt one to its aspect.
+      (`sessionDiff.test.ts`'s untouched and dealt cases; Task 3's live-against-baseline cases under each Melody aspect.)
 - [ ] Reviewed with Crawford before Phase 2 (a read, not a listen: nothing new is heard yet).
 
 ---
