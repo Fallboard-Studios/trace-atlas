@@ -1429,14 +1429,14 @@ commit after its last reader has gone, and each task below names what it took or
         mid-section; a robot moved between companies mid-section. What was seen is in Results.
         (2026-12-03, Kryndara; the drags also crossed 80 and 160, the edges since Gate A. Found: the drag up left
         the outro with nobody out for two bars; in Results, nothing changed.)
-  - [ ] Crawford's listen, and with it his look at a fast world, a tempo drag, a company edit mid-song and one
+  - [x] Crawford's listen, and with it his look at a fast world, a tempo drag, a company edit mid-song and one
         phone. His words are in Results.
   - [ ] A fail stops the work: the branch is not merged, and plan.md's Stages 1 to 4 fall back to the launch scope's
         melody and chords. Nothing is retuned to pass.
 
   **Verification:**
   - [x] The runs recorded; any not done this session flagged here. (All of §5.3's browser list done, on one world.)
-  - [ ] Crawford's answer recorded with its date.
+  - [x] Crawford's answer recorded with its date.
 
   **Dependencies:** Checkpoint G.
 
@@ -1811,3 +1811,10 @@ his look at a tempo drag, and is backlog [98](../todo/backlog.md#98-songs-a-temp
 The task names drags across 60 and 120, the hold's edges when the plan was written; since Gate A they are 80 and
 160, and the two drags crossed all four. Mine were one world; the three presets, the fast world, the company edit by
 hand and the phone are his (Gate B).
+
+### Gate B: passed (Task 41, 2026-12-03)
+
+**Crawford, 2026-12-03:** "gate b passed, sections sound different and songs end. phone sounds good too." His listen
+on the three preset worlds, Kryndara (12, 68), Vessport Null (−84, 131) and Halcyon Drift (143, −57), and one phone.
+His words do not name the fast world, the tempo drag or the company edit by hand. The drag's two empty outro bars are
+backlog 98.
