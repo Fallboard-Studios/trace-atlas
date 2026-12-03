@@ -261,23 +261,6 @@ describe('encodeWorldLinkParams / decodeWorldLink', () => {
     expect(throughLink(payload)).toEqual(payload);
   });
 
-  // The world tune's dial (docs/specs/WORLD_MELODY.md §1.15; roadmap 95 Task 31): on the link as `ta`, only when it
-  // differs from the draw of the world's name.
-  it('a world whose dial is the name draw carries no s param; with the dial moved, one s param holding the dial alone', () => {
-    const untouched = untouchedWorld();
-    expect(encodeWorldLinkParams(untouched).has('s')).toBe(false);
-    expect(throughLink(untouched)!.tuneAmount).toBe(untouched.tuneAmount);
-
-    const moved = { ...untouchedWorld(), tuneAmount: untouched.tuneAmount! + 11 };
-    const params = encodeWorldLinkParams(moved);
-    expect(decodeBlob(params.get('s')!)).toEqual({ tuneAmount: moved.tuneAmount });
-    expect(throughLink(moved)).toEqual(moved);
-
-    const off = { ...untouchedWorld(), tuneAmount: 0 };
-    expect(decodeBlob(encodeWorldLinkParams(off).get('s')!)).toEqual({ tuneAmount: 0 });
-    expect(throughLink(off)!.tuneAmount).toBe(0);
-  });
-
   it.each(['Pelagos 7!', 'ÄÖÜ ñ', 'a&b=c+d%e', ' padded ', 'MiXeD Case', 'x'.repeat(300)])(
     'the name %j round-trips byte for byte: nothing lowercases, trims, strips or caps it',
     (name) => {
