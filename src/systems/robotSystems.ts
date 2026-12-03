@@ -78,21 +78,23 @@ export interface RobotLifecycleSnapshot {
 }
 
 /**
- * Replays fromMeasure+1 .. toMeasure inclusive via stepShiftLifecycle (roadmap 94 Task 22), in a tight loop, at one
- * environment for the whole span (spec §7.1 A7: one tempo, as the journey's settings are read as if they had always
- * held) -- zero side effects, zero store access. toMeasure < fromMeasure + 1 is a no-op (returns roster unchanged).
- * Callers choose fromMeasure (the locale's own createdAtMeasure, per the "always replay from creation" decision); this
- * function doesn't enforce it. The one caller-facing entry point for headless lifecycle replay.
+ * Replays fromMeasure+1 .. toMeasure inclusive via stepSongLifecycle (roadmap 97 Task 32), in a tight loop, carrying
+ * the song from step to step, at one environment for the whole span (one tempo, as if it had always held) -- zero side
+ * effects, zero store access. toMeasure < fromMeasure + 1 hands back the roster and the song it was given. Callers
+ * choose fromMeasure (the locale's own createdAtMeasure, per the "always replay from creation" decision) and the song
+ * that stood on it; this function doesn't enforce either. The one caller-facing entry point for headless lifecycle
+ * replay (kept with no live caller, Q5).
  */
 export function replayLifecycle(
-  roster: ShiftLifecycleSnapshot[],
+  roster: readonly SongLifecycleSnapshot[],
+  song: SongState,
   fromMeasure: number,
   toMeasure: number,
-  env: ShiftEnv,
-): ShiftLifecycleSnapshot[] {
-  let working = roster;
+  env: SongEnv,
+): { roster: readonly SongLifecycleSnapshot[]; song: SongState } {
+  let working: { roster: readonly SongLifecycleSnapshot[]; song: SongState } = { roster, song };
   for (let measure = fromMeasure + 1; measure <= toMeasure; measure++) {
-    working = stepShiftLifecycle(working, measure, env);
+    working = stepSongLifecycle(working.roster, working.song, measure, env);
   }
   return working;
 }

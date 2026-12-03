@@ -13,7 +13,8 @@ import {
   stepSongLifecycle,
 } from './robotSystems';
 import type { ShiftLifecycleSnapshot, SongLifecycleSnapshot } from './robotSystems';
-import { forecast, openSong, stepSong, type SongEnv } from '../engine/songForm';
+import { forecast, openSong, songOf, stepSong, type SongEnv } from '../engine/songForm';
+import { spawnInitialCompanies, spawnInitialRoster } from './spawnSystem';
 import type { SongState } from '../types/song';
 import { planEntrance, planExit, rescaleMove, shiftWindow, type ShiftEnv } from './shiftPlan';
 import { journeyKey, journeyTurns } from '../engine/melodyJourney';
@@ -30,6 +31,7 @@ import {
   BATTERY_SIZE_MIN,
   BATTERY_SIZE_MAX,
   BATTERY_EASE_SHARE,
+  MAX_ROBOTS,
 } from '../constants';
 
 // ========================================
@@ -772,73 +774,105 @@ describe('robotSystems', () => {
     });
   });
 
-  // Roadmap 94 Task 22: replayLifecycle loops the shift step (it took a drain rule for today's step before).
-  describe('replayLifecycle (pure; the shift step since roadmap 94 Task 22)', () => {
-    const ENV: ShiftEnv = { bpm: 60, worldKey: '0:0' };
-    function makeSnapshot(overrides: Partial<ShiftLifecycleSnapshot> = {}): ShiftLifecycleSnapshot {
-      return {
-        id: overrides.id ?? 'robot-1',
-        docking: DockingState.Active,
-        batteryLevel: 100,
-        compositionSeed: 0.5,
-        exitsAtMeasure: 30,
-        shiftBpm: 60,
-        ...overrides,
-      };
-    }
-    const keeper = makeSnapshot({ id: 'keeper', compositionSeed: 0.9, exitsAtMeasure: 100_000 });
+  // Roadmap 97 Task 32 (Q5: kept): replayLifecycle loops the song step, carrying the song (it looped the shift step
+  // from roadmap 94 Task 22).
+  describe('replayLifecycle (pure; the song step since roadmap 97 Task 32)', () => {
+    /** The seven robots of the song fixture as snapshots, Docked at 50 unless `overrides` says otherwise. */
+    const rosterOf = (overrides: Record<string, Partial<SongLifecycleSnapshot>> = {}): SongLifecycleSnapshot[] =>
+      Object.keys(SONG_COMPANY_OF).map((id) => ({ id, companyId: SONG_COMPANY_OF[id], docking: DockingState.Docked, batteryLevel: 50, ...overrides[id] }));
+    /** stepSongLifecycle in a hand-written loop, from+1 .. to. */
+    const handRolled = (roster: SongLifecycleSnapshot[], song: SongState, from: number, to: number, env: SongEnv = SONG_ENV) => {
+      let now = { roster, song };
+      for (let m = from + 1; m <= to; m++) now = stepSongLifecycle(now.roster, now.song, m, env);
+      return now;
+    };
 
-    it('toMeasure < fromMeasure + 1 is a no-op -- returns the roster unchanged', () => {
-      const snap = makeSnapshot({ batteryLevel: 50 });
-      expect(replayLifecycle([snap], 10, 10, ENV)).toEqual([snap]);
-      expect(replayLifecycle([snap], 10, 5, ENV)).toEqual([snap]);
+    it('a replay of no measures hands back what it was given', () => {
+      const roster = rosterOf({ f1: { docking: DockingState.Active } });
+      for (const [from, to] of [[110, 110], [110, 105]]) {
+        const replayed = replayLifecycle(roster, SONG_INTRO, from, to, SONG_ENV);
+        expect(replayed.roster).toBe(roster);
+        expect(replayed.song).toBe(SONG_INTRO);
+      }
     });
 
-    it('replaying N measures matches calling stepShiftLifecycle N times in a hand-written loop', () => {
-      const roster = [makeSnapshot({ batteryLevel: 50 }), keeper];
-      let handRolled = roster;
-      for (let m = 1; m <= 40; m++) handRolled = stepShiftLifecycle(handRolled, m, ENV);
-
-      const replayed = replayLifecycle(roster, 0, 40, ENV);
-      expect(replayed).toEqual(handRolled);
-      // Not vacuous: the robot went in and came back with a plan.
-      expect(replayed[0].docking).toBe(DockingState.Docked);
-      expect(replayed[0].entersAtMeasure).toBeDefined();
+    it('replaying N measures matches stepSongLifecycle N times in a hand-written loop, the song carried', () => {
+      const roster = rosterOf({ f1: { docking: DockingState.Active }, f2: { docking: DockingState.Active } });
+      const replayed = replayLifecycle(roster, SONG_INTRO, 99, 140, SONG_ENV);
+      expect(replayed).toEqual(handRolled(roster, SONG_INTRO, 99, 140));
+      // Not vacuous: the song moved on twice, the intro's players went home and company B came out.
+      expect(replayed.song.section).toEqual({ index: 2, start: 136, bars: 24, hold: 2, cast: ['b1', 'b2'] });
+      expect(replayed.roster.find((r) => r.id === 'f1')!.docking).toBe(DockingState.Docked);
+      expect(replayed.roster.find((r) => r.id === 'b1')!.docking).toBe(DockingState.Active);
     });
 
     it('replays measures fromMeasure+1 .. toMeasure inclusive, not fromMeasure itself', () => {
-      // Due for recall from 24 on (exit 30, lead 6): replaying from 23 to 24 steps 24 alone and recalls it; from 22 to 23
-      // steps 23 alone and does not.
-      const roster = [makeSnapshot(), keeper];
-      let handRolled = roster;
-      for (let m = 24; m <= 28; m++) handRolled = stepShiftLifecycle(handRolled, m, ENV);
-      expect(replayLifecycle(roster, 23, 28, ENV)).toEqual(handRolled);
-      expect(replayLifecycle(roster, 23, 24, ENV)[0].docking).toBe(DockingState.Recalled);
-      expect(replayLifecycle(roster, 22, 23, ENV)[0].docking).toBe(DockingState.Active);
+      // f1 plays the intro, its exit 111: recalled on 103 (the lead at 80 BPM is 8), not on 102.
+      const roster = rosterOf({ f1: { docking: DockingState.Active, exitsAtMeasure: 111 } });
+      const f1 = (r: { roster: readonly SongLifecycleSnapshot[] }) => r.roster.find((s) => s.id === 'f1')!.docking;
+      expect(f1(replayLifecycle(roster, SONG_INTRO, 102, 103, SONG_ENV))).toBe(DockingState.Recalled);
+      expect(f1(replayLifecycle(roster, SONG_INTRO, 101, 102, SONG_ENV))).toBe(DockingState.Active);
+      expect(replayLifecycle(roster, SONG_INTRO, 102, 108, SONG_ENV)).toEqual(handRolled(roster, SONG_INTRO, 102, 108));
     });
 
     it('imports neither useLocaleStore nor getCurrentMeasure -- unaffected by whatever is in the live store', () => {
       useLocaleStore.setState({ locales: { [DEFAULT_LOCALE_ID]: { ...DEFAULT_LOCALE, robots: [makeRobot({ id: 'unrelated-robot', batteryLevel: 1 })] } } });
-      const roster = [makeSnapshot({ batteryLevel: 50 }), keeper];
-      let handRolled = roster;
-      for (let m = 1; m <= 3; m++) handRolled = stepShiftLifecycle(handRolled, m, ENV);
-      expect(replayLifecycle(roster, 0, 3, ENV)).toEqual(handRolled);
+      const roster = rosterOf({ f1: { docking: DockingState.Active } });
+      expect(replayLifecycle(roster, SONG_INTRO, 99, 115, SONG_ENV)).toEqual(handRolled(roster, SONG_INTRO, 99, 115));
       expect(getCurrentMeasure).not.toHaveBeenCalled();
     });
 
-    it('hands its environment to every replayed step: the tempo and the world change the run', () => {
-      const roster = [makeSnapshot({ exitsAtMeasure: 100 }), keeper];
-      const fast = { bpm: 200, worldKey: '0:0' };
-      let handRolled = roster;
-      for (let m = 1; m <= 82; m++) handRolled = stepShiftLifecycle(handRolled, m, fast);
-      const replayed = replayLifecycle(roster, 0, 82, fast);
-      expect(replayed).toEqual(handRolled);
-      expect(replayed).not.toEqual(replayLifecycle(roster, 0, 82, ENV));
+    it('hands its environment to every replayed step: the tempo changes the run', () => {
+      const roster = rosterOf({ a1: { docking: DockingState.Active }, a2: { docking: DockingState.Active } });
+      const fast = { ...SONG_ENV, bpm: 200 };
+      const replayed = replayLifecycle(roster, SONG_CHORUS, 111, 200, fast);
+      expect(replayed).toEqual(handRolled(roster, SONG_CHORUS, 111, 200, fast));
+      expect(replayed).not.toEqual(replayLifecycle(roster, SONG_CHORUS, 111, 200, SONG_ENV));
     });
   });
 
-  // The shift step's prove-it (roadmap 94 Task 22) went with roadmap 97 Task 30, when the tick left the shift step;
-  // the song step's takes its place in Task 32.
+  // The prove-it (roadmap 97 Task 32, spec §5.1): the live tick and one replay give the same roster and song, field for
+  // field, through two section boundaries, an ending and a gap, each checked in the run.
+  describe('prove-it: replay matches realtime on the song step (roadmap 97 Task 32)', () => {
+    it('a spawned 12-robot roster ticked into its second song and one replay from its start converge', () => {
+      const BPM = 80;
+      useAudioStore.setState({ bpm: BPM });
+      const localeId = 'prove-it-song';
+      const coordinates = { x: 40, y: -80 };
+      useLocaleStore.setState({ locales: {} });
+      useLocaleStore.getState().addLocale('pelagos', {
+        id: localeId, attenuationStyleId: 'pelagos', name: localeId, coordinates, dayStartTimestamp: 0, createdAtMeasure: 0, robots: [], actors: [], companies: [],
+      });
+      spawnInitialRoster(localeId, { bpm: BPM });
+      spawnInitialCompanies(localeId);
+      const locale = () => useLocaleStore.getState().getLocaleById(localeId)!;
+      expect(locale().robots).toHaveLength(MAX_ROBOTS);
+      const env: SongEnv = { bpm: BPM, worldKey: '40:-80' };
+      const initial = { roster: locale().robots.map(songSnapshotOf), song: locale().song! };
+
+      // Tick until song 1 has played a few bars past its first.
+      const timeline: SongState[] = [];
+      let m = 0;
+      while (timeline.length === 0 || timeline[timeline.length - 1].songIndex < 1 || m < timeline[timeline.length - 1].section.start + 4) {
+        m += 1;
+        tickRobotLifecycle(localeId, m);
+        timeline.push(locale().song!);
+      }
+      const replayed = replayLifecycle(initial.roster, initial.song, 0, m, env);
+
+      // Field for field, the moves, the battery and the song included.
+      expect(locale().robots.map(songSnapshotOf)).toEqual(replayed.roster);
+      expect(locale().song).toEqual(replayed.song);
+
+      // What the run went through, read off the live run: at least two boundaries inside the opener, its ending into
+      // the gap (a section past its last), and song 1's first section.
+      const opener = songOf(env.worldKey, 0);
+      const starts = new Set(timeline.filter((s) => s.songIndex === 0).map((s) => s.section.index));
+      expect(starts.size).toBeGreaterThanOrEqual(3);
+      expect(starts.has(opener.sections.length)).toBe(true);
+      expect(timeline[timeline.length - 1]).toMatchObject({ songIndex: 1, section: { index: 0 } });
+    });
+  });
 });
 
 // ========================================

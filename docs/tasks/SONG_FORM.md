@@ -1104,7 +1104,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** M (spawn's start and placement, two test files)
 
-- [ ] **Task 32: `replayLifecycle` on the song step, and the prove-it**
+- [x] **Task 32: `replayLifecycle` on the song step, and the prove-it**
 
   **Description:** Q5 keeps `replayLifecycle`. It becomes a loop over `stepSongLifecycle` that carries the song, and
   its test is spec §5.1's prove-it: the live tick against one replay.
@@ -1113,12 +1113,12 @@ names it in the commit. One commit per task.
   an ending and a gap, then replayed once from its start.
 
   **Acceptance criteria:**
-  - [ ] The ticked roster and the replayed one are equal field for field, the song included.
-  - [ ] A replay of no measures hands back what it was given.
+  - [x] The ticked roster and the replayed one are equal field for field, the song included.
+  - [x] A replay of no measures hands back what it was given.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/robotSystems.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/systems/robotSystems.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 31.
 
