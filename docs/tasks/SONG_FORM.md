@@ -10,9 +10,9 @@ answered the other five as planned (Open Questions 9 to 13). No question is open
 PR #670; this plan merged as PR #671. Tasks 14 to 36 are built on `feature/song-form`; at Gate A Crawford moved the
 hold's thresholds to 80 and 160 (Task 29). Phase 7 (the wiring) is done. Phase 8 (the removals, Tasks 37 to 40)
 is done too, built in the order 39, 38, 37, 40 (see Phase 8). Task 41's runs are in Results, and **Gate B passed**
-(Crawford, 2026-12-03). Phase 9's docs (Tasks 42 to 44) are done and Checkpoint Complete's checks are run; the
-branch waits for Crawford's review and PR, and Task 45 (the archive) follows the merge. The "Reviewed with
-Crawford" boxes are his to tick.
+(Crawford, 2026-12-03). Phase 9's docs (Tasks 42 to 44) are done and Checkpoint Complete's checks are run.
+`feature/song-form` merged as PRs #672 and #673 (2026-12-03), and Task 45 archived roadmap 95 and 97 the same day.
+The "Reviewed with Crawford" boxes are his to tick.
 
 ## Overview
 
@@ -1541,7 +1541,7 @@ commit after its last reader has gone, and each task below names what it took or
       loudness probe was not re-run after Task 33; Checkpoint F's review box is his.
 - [ ] Ready for Crawford's PR. (His to say.)
 
-- [ ] **Task 45: the archive, after the merge**
+- [x] **Task 45: the archive, after the merge**
 
   **Description:** Once `feature/song-form` has merged: roadmap 97 becomes a stub that points at the archive, its
   line leaves plan.md's Stage 1, and links are rebased as the archive conventions say. Roadmap 95's stub is checked
@@ -1550,17 +1550,23 @@ commit after its last reader has gone, and each task below names what it took or
   **Proof:** Read — human review.
 
   **Acceptance criteria:**
-  - [ ] Roadmap 97's entry is in the archive with its PR numbers, and its stub and every link to it resolve.
-  - [ ] plan.md's Stage 1 line is gone and Stage 2 is the next stage.
+  - [x] Roadmap 97's entry is in the archive with its PR numbers, and its stub and every link to it resolve.
+  - [x] plan.md's Stage 1 line is gone and Stage 2 is the next stage.
 
   **Verification:**
-  - [ ] Manual review; each moved link opened.
+  - [ ] Manual review by Crawford. Each moved link was checked by a script (file and heading anchor) on 2026-12-03:
+        the archived 95 and 97 (30 links), the stubs, plan.md, backlog.md and this file, none broken.
 
   **Dependencies:** The merge.
 
   **Files:** `docs/todo/roadmap.md`, `docs/todo/archive/roadmap-archive.md`, `docs/todo/plan.md`
 
   **Estimated scope:** XS (docs only)
+
+  **As built (2026-12-03):** Part 2 merged as two PRs, #672 (the form) and #673 (the review's follow-ups), and the
+  archive names both. Roadmap 95 moved to the archive in the same commit, as its stub said it would once the removal
+  shipped (PR #670). Roadmap 97's stub keeps one open item, backlog 98. plan.md keeps its stage numbers: Stage 1's
+  section is gone and the intro says Stage 2 is next.
 
 ## Risks and Mitigations
 

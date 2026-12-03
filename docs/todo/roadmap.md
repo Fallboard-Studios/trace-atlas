@@ -611,106 +611,18 @@ at three widths passed on 2026-11-15 (Fleet Params, then the robot, company and 
 
 ## 95. The World Melody: A Tune Each World Keeps, Sung by Its Robots
 
-Raised by Crawford on 2026-11-27: with the companies and the journey as a backdrop, "we now need a melody to be
-highlighted above all the rest." Refined with him the same day (`/idea-refine`), and its first feature interviewed
-([intent](../intent/world-melody.md)), specced ([spec](../specs/WORLD_MELODY.md), approved 2026-11-27 with his
-answers to its seven questions), planned ([plan](../tasks/WORLD_MELODY.md), 37 tasks and Task 34a) and built
-(2026-11-29, on `feature/world-melody`; the spec's §8, "As built"). His
-draft, his decisions, the measurements, the leans and the later features are in
-[docs/ideas/world-melody.md](../ideas/world-melody.md).
-
-**Replaced 2026-12-02 (Crawford):** the world tune is to be removed. "we already have a melody and harmonies written per
-company. Let's just use that, no need for this other primary/secondray melody stuff." A company sings its lead's melody
-with harmonies by seat instead ([the launch scope](../ideas/launch-scope.md); [plan.md](plan.md) Stage 2). Features A
-and B stay on `main` until that build removes them. Feature C, built to its Gate B on `feature/world-melody-c`, is not
-merged and not continued; its chair rules are reused. This entry is archived when the removal ships.
-
-**Note 2026-12-02, later the same day (Crawford):** the melody's home is now songs and sections
-([the idea](../ideas/songs-and-sections.md)): a world plays songs built from sections, and a section's variation says
-which company sings. The world tune comes off `main` in that idea's step 1 ([plan.md](plan.md) Stage 1), and the
-company melody is its step 2 (Stage 2).
-
-### About
-
-Each world gets one two-bar tune from its coordinates, and its robots take turns singing it in place of their own
-melodies, with the others turned down a little. Crawford's measure of success is "a tune I'd know again". The tune's
-rhythm comes from seeded shares of long notes, short notes and rests. Its notes come from the notes the chords use
-most, and on a chord that lacks one the note bends to the closest chord note, so the tune keeps its notes and its
-shape while the chords move. Who sings, and how, changes with the trips of the fleet's journey, and some trips have no
-tune. One fleet dial sets how much of it there is.
-
-It is planned as three features: the tune with one singer (first, his yes); the presentations a trip picks from, his
-ten types restated (second); harmony parts (third).
-
-### Open
-
-- **The first feature is built and merged** (PR #662, 2026-11-29), Tasks 1 to 37 with Task 34a, and both gates are
-  passed. What they moved: **Gate A** set the dial's band to 70 to 100 (from 30 to 70) and kept the label
-  "Melody"; **his first listen** (2026-11-28) changed six rules, so a world opens on its tune and the tune is a shaped
-  line whose second bar answers its first; **Gate B** (2026-11-29) let slow robots lead too, the order picking the
-  lead and a slow lead tying away what its attack cannot reach. A plot move under the same name keeps a hand-set dial,
-  as it keeps the tempo (his "B", 2026-11-28). The spec's §8 has the rest. Not heard at Gate B: the bends on the Db
-  and B chords, and the statement in the clear; no phone listen is recorded.
-- **Next, his (2026-11-29, not built):** variations of the two-bars-on, two-bars-off cycle, "at that point i think
-  i'll silo out slow robots to play only during certain variations". The second and third features (the
-  presentations a trip picks from, harmony parts) still wait for their interviews, so this entry is not archived. The
-  order (B first, with the variations as its first slice, then C) is in the idea doc's "What comes next". B's first
-  slice is interviewed ([intent](../intent/world-melody-b.md), 2026-11-29): alternating, duet, wandering and sparse,
-  picked per span, with slow robots kept off a span's first hearing. Specced ([spec](../specs/WORLD_MELODY_B.md),
-  approved 2026-11-29 with every default of its open questions), planned ([plan](../tasks/WORLD_MELODY_B.md), 22
-  tasks, two gates), **built** (2026-11-30; the spec's §8, "As built") and **merged** (PR #664). Gate B
-  passed on desktop (the phone listen deferred on his word; the mix of the four "feels right") and
-  moved one rule: a span only robots too slow to open it can sing carries no tune (B17). Built outside the plan, on
-  his asks after his first listen: a singer bus lift, and a red ring on the singer on the dev server alone. The fleet-wide loudness
-  behind them is backlog [96](backlog.md), whose loudness floor (merged, PR #667) replaced that singer lift: a singer
-  now sits 3 dB over the loudest robot that is not singing.
-- **What is left:** the rest of B is the three chorus types (growing, static, mixed), and every one needs harmony
-  parts, which is feature C. So the rest of B and C are one piece of work, **interviewed 2026-12-01**
-  ([intent](../intent/world-melody-c.md)): a company sings in roles (a lead on the melody, a second chair two chord
-  notes away, a third chair three to five, more members round robin), static, growing and mixed choruses on
-  alternating's cycle, wandering's one-in-three roll to a lone part, two members out a chorus, fallback to
-  alternating, the lead alone lifted. Its [spec](../specs/WORLD_MELODY_C.md) was written and approved 2026-12-01 (every
-  §7.2 default) and its [plan](../tasks/WORLD_MELODY_C.md) written the same day (26 tasks, six phases, Gate A after
-  Task 12, Gate B at Task 22); the build is next, on `feature/world-melody-c`.
-- **Removed by roadmap [97](#97-the-song-form-a-world-plays-songs-built-from-sections)'s Part 1** (2026-12-02,
-  `feature/world-tune-removal`): features A and B come off `main` with that branch, and CLAUDE.md's Melody Logic
-  guardrail and its MELODY_SYSTEM.md line no longer name the tune, so the next bullet is history.
-- The Melody Logic guardrail is kept by storing places in the chord table's commonest notes, never a letter
-  (Crawford's yes, 2026-11-27), and CLAUDE.md says so in that guardrail and on its MELODY_SYSTEM.md line (Task 37).
-- Chords of variable measure length are coming (Crawford, 2026-11-27): the tune is two bars for now, and whether its
-  length follows a chord's is open, with roadmap
-  [90](#90-the-score-editable-chords-a-clock-with-two-rulers-hand-edited-parts) (closed 2026-12-02).
-- On [plan.md](plan.md) since 2026-12-02 as Stage 1: its removal, in roadmap
-  [97](#97-the-song-form-a-world-plays-songs-built-from-sections).
+**Done — merged via PRs #662 and #664 (features A and B), then removed from `main` via PR #670
+(`feature/world-tune-removal`), 2026-12-02, in roadmap
+[97](#97-the-song-form-a-world-plays-songs-built-from-sections)'s Part 1. Moved to
+[the archive](archive/roadmap-archive.md#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots).**
 
 ## 97. The Song Form: A World Plays Songs Built from Sections
 
-Step 1 of [songs and sections](../ideas/songs-and-sections.md#scope-in-order) and Stage 1 of [plan.md](plan.md): a
-world plays a setlist of songs built from sections, a section says who is out and which chords it plays, and every
-robot still plays its own melody. Interviewed 2026-12-02 ([intent](../intent/song-form.md)); the
-[spec](../specs/SONG_FORM.md) was written and approved the same day, with his answers to its seven questions and
-its three tables left as drafted. The [plan](../tasks/SONG_FORM.md), 45 tasks in two parts (the world tune's removal
-on its own branch, then the form), was read by him and committed the same day. The number is this step's alone
-(Crawford, 2026-12-02: "97 alone"); each later step takes its own when its interview opens.
-
-### Shipped
-
-- **Part 1, the world tune off `main`** (roadmap [95](#95-the-world-melody-a-tune-each-world-keeps-sung-by-its-robots)):
-  merged as PR #670. Its dial, its engine code and its docs are gone; an old save or link still loads.
-- **Part 2, the song form**, on `feature/song-form`: a world starts on its opener and plays a setlist of 3 or 4 songs
-  worked out from its key, cycled; each section's progression sets the chords (the chord table read by row, the hold
-  1, 2 or 4 bars by the tempo), and its cast, read from the companies on its first bar, says who is out. The shift
-  plan, its step and start, `journeyTurns` and `Robot.batterySize` went. Reference doc:
-  [SONG_SYSTEM.md](../SONG_SYSTEM.md); what the build changed from the spec is its
-  [As built](../specs/SONG_FORM.md#8-as-built).
-- **Gate A** (2026-12-03): Crawford moved the hold's thresholds from 60 and 120 to 80 and 160 ("go with option 2").
-- **Gate B, the stop point, passed** (2026-12-03): "gate b passed, sections sound different and songs end. phone
-  sounds good too."
-- **CLAUDE.md's Melody Logic guardrail** carries his Q6 sentences, and the reference list a `SONG_SYSTEM.md` line.
+**Done — merged via PR #670 (`feature/world-tune-removal`), 2026-12-02, and PRs #672 and #673 (`feature/song-form`),
+2026-12-03. Moved to [the archive](archive/roadmap-archive.md#97-the-song-form-a-world-plays-songs-built-from-sections).**
 
 ### Open
 
-- **The merge** of `feature/song-form` is Crawford's PR; the archive follows it (the plan's Task 45).
 - **A tempo drag up can empty an outro for two bars:** backlog
   [98](backlog.md#98-songs-a-tempo-drag-up-can-empty-an-outro-for-two-bars), his "if it persists".
 
