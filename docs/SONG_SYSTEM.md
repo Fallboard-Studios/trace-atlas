@@ -24,11 +24,11 @@ the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled    
 |---|---|
 | [`src/types/song.ts`](../src/types/song.ts) | `SectionType`, `CastRole`, `Progression`, `SongShape`, `CastRow`, `SongSection`, `Song`, `LaidSection`, `SongState` |
 | [`src/data/songTables.ts`](../src/data/songTables.ts) | The three tables: `PROGRESSIONS`, `OPENER` and `SHAPES`, `CAST_ROWS`. Ids and chord-table row numbers only |
-| [`src/engine/songForm.ts`](../src/engine/songForm.ts) | The form, pure: `holdFor`, `passChoices`, `sectionBars`, `songOf`, `setlistSize`, `castGroups`, `castOf`, `openSong`, `stepSong`, `forecast`, `chordRowAt` |
+| [`src/engine/songForm.ts`](../src/engine/songForm.ts) | The form, pure: `holdFor`, `passChoices`, `sectionBars`, `songOf`, `setlistSize`, `castGroups`, `castOf`, `openSong`, `stepSong`, `forecast`, `chordRowAt`; a robot's two moves, `runEnd` and `entranceOf` |
 | [`src/constants/index.ts`](../src/constants/index.ts) | `HOLD_SLOW_BELOW_BPM`, `HOLD_FAST_FROM_BPM`, `LONG_PROGRESSION_OVER`, `PASSES_LONG`, `PASSES_SHORT`, `PASSES_BRIDGE`, `PASSES_INTRO`, `SETLIST_MIN`, `SETLIST_MAX`, `GAP_SECONDS_MIN`, `GAP_SECONDS_MAX`; `RECALL_LEAD_SECONDS` |
 | [`src/engine/harmonySystem.ts`](../src/engine/harmonySystem.ts) | The chord table, read by row: `chordRow`, `CHORD_ROW_COUNT` ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)) |
 | [`src/systems/robotSystems.ts`](../src/systems/robotSystems.ts) | The docking step on the form: `stepSongLifecycle`, `SongLifecycleSnapshot`, `recallLeadBars`, the tick `tickRobotLifecycle`, `replayLifecycle` ([ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md)) |
-| [`src/systems/spawnSystem.ts`](../src/systems/spawnSystem.ts) | The start on the opener: `generateSongStart`, `SongStartEntry`, `companyIdsByIndex`, `spawnInitialRoster` |
+| [`src/systems/spawnSystem.ts`](../src/systems/spawnSystem.ts) | The start on the opener: `generateSongStart`, `SongStartEntry`, `StartSection`, `songStartState`, `companyIdsByIndex`, `spawnInitialRoster` |
 | [`src/engine/AudioEngine.ts`](../src/engine/AudioEngine.ts) | `stepNotes` reads a note's chord as `chordRow(chordRowAt(song, at.measure, env))` |
 | [`src/systems/lifecycleSim.ts`](../src/systems/lifecycleSim.ts) | The song sim and the song run's rows: `buildSongSimRoster`, `runSongSim`, `tallySongRun`, `formatSongReport` |
 | [`scripts/sketch/songRun.harness.ts`](../scripts/sketch/songRun.harness.ts) | The song run, `npm run sketch:songs` |
@@ -283,11 +283,12 @@ pitch is in [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md).
 ## The start
 
 A world starts on its opener. `generateSongStart(noiseMap, { bpm, worldKey, startMeasure })` is pure, from the noise
-map, with placeholder ids `roster-0` to `roster-11`: it lays the opener's intro out on `startMeasure` with
-`companyIdsByIndex`'s companies, starts its cast `Active` at 100 with its exit on the last bar of its run, and every
-other robot `Docked` at its `'roster.dockedBattery'` draw with its entrance on the first section that casts it.
-`spawnInitialRoster` places the roster, swaps the placeholders for the real ids by roster index, and writes
-`Locale.song` in the same store write; `spawnInitialCompanies` then makes the same companies from the same
+map: it lays the opener's intro out on `startMeasure` with `companyIdsByIndex`'s companies, starts its cast `Active`
+at 100 with its exit on the last bar of its run, and every other robot `Docked` at its `'roster.dockedBattery'` draw
+with its entrance on the first section that casts it. The two moves come from `runEnd` and `entranceOf`, the step's
+own rule. It runs before the robots exist, so it hands the section back with its cast as roster indices
+(`StartSection`). `spawnInitialRoster` places the roster and writes `Locale.song` in the same store write, the
+indices named by the spawned robots' ids (`songStartState(section, ids)`); `spawnInitialCompanies` then makes the same companies from the same
 membership, so the cast matches the store. A locale with no song (one a test builds by hand) is given its opener on
 its `createdAtMeasure` by the first tick, and caught up.
 

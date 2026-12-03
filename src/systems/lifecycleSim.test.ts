@@ -46,6 +46,7 @@ import type { SectionType, Song, SongState } from '../types/song';
 import { robotLoadToLimits } from '../utils/audioBudget';
 import {
   generateSongStart,
+  songStartState,
   spawnInitialCompanies,
   spawnInitialRoster,
 } from './spawnSystem';
@@ -227,8 +228,7 @@ describe('the song sim (roadmap 97 Task 26)', () => {
           expect(id).toBe(`sim-${i}`);
           expect(rest).toEqual(start.entries[i]);
         });
-        expect(song.section.cast).toEqual(start.song.section.cast.map((id) => id.replace('roster-', 'sim-')));
-        expect({ ...song, section: { ...song.section, cast: [] } }).toEqual({ ...start.song, section: { ...start.song.section, cast: [] } });
+        expect(song).toEqual(songStartState(start.section, roster.map((r) => r.id)));
         expect(song.section.cast.length).toBeGreaterThan(0);
       }
     }
