@@ -1292,24 +1292,31 @@ commit after its last reader has gone, and each task below names what it took or
 
   **Estimated scope:** M (two files deleted, about 250 lines out of the step)
 
-- [ ] **Task 38: the old start, the rescale fields and the plan's constants go**
+- [x] **Task 38: the old start, the rescale fields and the plan's constants go**
 
   **Description:** Removes `generateRosterStart`, `rosterGroupDraws` and `RosterStartEntry` from `spawnSystem.ts`
   with `spawnSystem.rosterStart.test.ts`; `shiftBpm`, `entersAim` and `exitsAim` from `Robot`; and the `SHIFT_*`,
   `GROUP_EXIT_*` and `ENTRANCE_*` constants. `RECALL_LEAD_SECONDS` stays.
 
+  **As built (second of the four):** `generateRosterStart`, `rosterGroupDraws`, `RosterStartEntry`, `withoutId` and
+  `spawnSystem.rosterStart.test.ts` went, and `SHIFT_START_OUT_ODDS` with them (nothing else read it).
+  `spawnInitialRoster`'s default tempo is `START_DEFAULT_BPM` (60, local to `spawnSystem.ts`), not
+  `SHIFT_REFERENCE_BPM`. `companyIdsByIndex` stays: `generateSongStart` reads it. The rescale fields and the other
+  `SHIFT_*`, `GROUP_EXIT_*` and `ENTRANCE_*` constants could not go yet, because the shift step and `shiftPlan.ts`
+  still read them. They go in Task 37.
+
   **Proof:** Read — a deletion.
 
   **Acceptance criteria:**
-  - [ ] No robot carries a rescale field, and nothing draws `'roster.groupStartsOut'` or
+  - [x] No robot carries a rescale field (done in Task 37), and nothing draws `'roster.groupStartsOut'` or
         `'roster.groupFirstEntrance'`.
-  - [ ] `spawnInitialRoster`'s default tempo no longer names a removed constant.
-  - [ ] Every other spawn test passes unmodified.
+  - [x] `spawnInitialRoster`'s default tempo no longer names a removed constant.
+  - [x] Every other spawn test passes unmodified.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/spawnSystem.test.ts src/systems/spawnSystem.songStart.test.ts src/systems/spawnSystem.families.test.ts`
-        passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/systems/spawnSystem.test.ts src/systems/spawnSystem.songStart.test.ts src/systems/spawnSystem.families.test.ts`
+        passes. (With `lifecycleSim.test.ts`, whose parity cases read the default tempo: 375 pass, 1 skipped.)
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 37.
 
