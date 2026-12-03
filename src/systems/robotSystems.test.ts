@@ -1950,6 +1950,87 @@ describe('stepSongLifecycle (roadmap 97)', () => {
     });
   });
 
+  describe('a company changed inside the lead, and a tempo jump (Task 23, spec §1.8, §1.9)', () => {
+    /** Steps the seven robots from `song`, `from` to `to`, `edit` applied to the roster before each tick and the tempo
+     *  `bpmAt` the measure, and reads each robot's snapshot on each measure. */
+    function drive(
+      overrides: Record<string, Partial<SongLifecycleSnapshot>>,
+      song: SongState,
+      from: number,
+      to: number,
+      edit: (measure: number, roster: SongLifecycleSnapshot[]) => SongLifecycleSnapshot[] = (_, r) => r,
+      bpmAt: (measure: number) => number = () => ENV.bpm,
+    ) {
+      const seen = new Map<number, SongLifecycleSnapshot[]>();
+      let roster = rosterOf(overrides);
+      let now = song;
+      for (let m = from; m <= to; m++) {
+        ({ roster, song: now } = stepSongLifecycle(edit(m, roster), now, m, { ...ENV, bpm: bpmAt(m) }));
+        seen.set(m, roster);
+      }
+      return (measure: number, id: string) => seen.get(measure)!.find((r) => r.id === id)!;
+    }
+    /** `id` moved to `companyId` (undefined: a freelancer) on the tick of `measure` and after. */
+    const moveOn = (measure: number, id: string, companyId: string | undefined) => (m: number, roster: SongLifecycleSnapshot[]) =>
+      m === measure ? roster.map((r) => (r.id === id ? { ...r, companyId } : r)) : roster;
+
+    it('a robot recalled on the forecast that the bar line’s cast includes lands Docked on its hold, then comes straight back out', () => {
+      // f1 plays the intro and is recalled on 105 for the chorus, which casts company A. On the bar line it joins A.
+      const at = drive({ f1: { docking: DockingState.Active } }, INTRO, 100, 140, moveOn(112, 'f1', 'A'));
+      expect(at(105, 'f1').docking).toBe(DockingState.Recalled);
+      expect(at(112, 'f1').docking).toBe(DockingState.Docked);
+      expect(at(113, 'f1').docking).toBe(DockingState.Undocking);
+      expect(at(114, 'f1').docking).toBe(DockingState.Active);
+      // Not stuck: out for the rest of the chorus, home on the bar line after it with the rest of company A.
+      for (let m = 114; m < 135 - LEAD; m++) expect(at(m, 'f1').docking, `m${m}`).toBe(DockingState.Active);
+      expect([at(136, 'f1').docking, at(136, 'a1').docking]).toEqual([DockingState.Docked, DockingState.Docked]);
+    });
+
+    it('a robot recalled on the forecast that the bar line’s cast includes changes one state a measure', () => {
+      const at = drive({ f1: { docking: DockingState.Active } }, INTRO, 100, 120, moveOn(112, 'f1', 'A'));
+      const order = [DockingState.Docked, DockingState.Undocking, DockingState.Active, DockingState.Recalled];
+      for (let m = 101; m <= 120; m++) {
+        const step = (order.indexOf(at(m, 'f1').docking) - order.indexOf(at(m - 1, 'f1').docking) + 4) % 4;
+        expect(step, `m${m}`).toBeLessThanOrEqual(1);
+      }
+    });
+
+    it('a robot left Active that the bar line’s cast does not include is recalled on that tick, held the lead and one bar', () => {
+      // f1 joins company A before the intro's lead, so the forecast keeps it out for the chorus. On the bar line it
+      // leaves A, and the chorus is cast without it.
+      const join = moveOn(101, 'f1', 'A');
+      const leave = moveOn(112, 'f1', undefined);
+      const at = drive({ f1: { docking: DockingState.Active } }, INTRO, 100, 120, (m, r) => leave(m, join(m, r)));
+      expect(at(111, 'f1').docking).toBe(DockingState.Active);
+      expect(at(111, 'f1').exitsAtMeasure).toBe(135);
+      const recalled = at(112, 'f1');
+      expect(recalled.docking).toBe(DockingState.Recalled);
+      expect(recalled.exitsAtMeasure).toBe(112 + LEAD);
+      expect(recalled.dockingHoldUntilMeasure).toBe(112 + LEAD + 1);
+      expect(at(112 + LEAD + 1, 'f1').docking).toBe(DockingState.Docked);
+    });
+
+    it('a tempo jump that puts a recall in the past recalls on that tick, held to the bar line after its exit', () => {
+      // The chorus (112-135) was laid at 60 BPM, a lead of 6 bars (a recall on 129); at 200 BPM the lead is 20. A jump
+      // on any measure from 116 to 128 puts company A's recall (135 - 20 = 115) behind it.
+      for (const jump of [116, 122, 128]) {
+        const at = drive({ a1: { docking: DockingState.Active } }, CHORUS, 112, 136, undefined, (m) => (m >= jump ? 200 : 60));
+        expect(at(jump - 1, 'a1').docking, `jump ${jump}`).toBe(DockingState.Active);
+        const recalled = at(jump, 'a1');
+        expect(recalled.docking, `jump ${jump}`).toBe(DockingState.Recalled);
+        expect(recalled.dockingHoldUntilMeasure, `jump ${jump}`).toBe(136);
+        expect(recalled.dockingHoldUntilMeasure!, `jump ${jump}`).toBeGreaterThanOrEqual(jump + 1);
+        expect(at(136, 'a1').docking, `jump ${jump}`).toBe(DockingState.Docked);
+      }
+    });
+
+    it('a recall whose exit is already behind it is held to the next measure', () => {
+      const late = stepOne(INTRO, 110, { b1: { docking: DockingState.Active, exitsAtMeasure: 95 } }, 'b1');
+      expect(late.docking).toBe(DockingState.Recalled);
+      expect(late.dockingHoldUntilMeasure).toBe(111);
+    });
+  });
+
   describe('the song (Task 21, spec §1.8)', () => {
     it("hands back stepSong's song for the measure: the same object inside a section, the next on its bar line", () => {
       expect(stepSongLifecycle(rosterOf(), INTRO, 105, ENV).song).toBe(INTRO);
