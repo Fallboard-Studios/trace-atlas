@@ -17,6 +17,9 @@ import {
   buildShiftSimRoster,
   buildSongSimRoster,
   runSongSim,
+  tallySongRun,
+  formatSongReport,
+  type SongSimWorld,
   percentile,
   SIM_LOOP_SECONDS,
   SIM_LOOP_BPMS,
@@ -46,6 +49,8 @@ import {
 } from './lifecycleSim';
 import { stepShiftLifecycle, stepSongLifecycle, type RobotLifecycleSnapshot, type ShiftLifecycleSnapshot } from './robotSystems';
 import { songOf } from '../engine/songForm';
+import type { SectionType, Song, SongState } from '../types/song';
+import { robotLoadToLimits } from '../utils/audioBudget';
 import {
   generateCompanyId,
   generateCompanyMembership,
@@ -66,6 +71,7 @@ import { getLocaleNoiseMap } from '../utils/noiseMaps';
 import { DockingState, JobType, type Robot } from '../types/Robot';
 import type { Actor } from '../types/Actor';
 import {
+  AUDIO_LOAD_PRESETS,
   MAX_ROBOTS,
   SWIM_SPEED,
   STATION_ARC_SECONDS,
@@ -701,6 +707,180 @@ describe('the song sim (roadmap 97 Task 26)', () => {
     expect(getState).not.toHaveBeenCalled();
     expect(subscribeToMeasure).not.toHaveBeenCalled();
     expect(getCurrentMeasure).not.toHaveBeenCalled();
+  });
+});
+
+// ========================================
+// THE SONG RUN'S ROWS (roadmap 97 Task 27, docs/specs/SONG_FORM.md §5.3)
+// ========================================
+
+/**
+ * A hand-built trace of two whole songs and the first bar of a third, at 4 BPM so a bar is 60 seconds. Seven robots:
+ * r0 and r1 company A; r2, r5 and r6 company B; r3 and r4 freelancers. r5 and r6 are cast in song 1's chorus and outro
+ * but stay Docked (the tally reads the laid casts and the dockings apart); r4 is cast in the opener's intro only, so
+ * never in the setlist, and stays Docked.
+ *
+ *   measure   0  1  2  3  4  5  6  7  8  9  10 11 12 13 14
+ *   song 0    intro chorus  outro gap
+ *             [r3 r4] [r0 r1] [r0 r1]
+ *   song 1                   verse (5 bars) chorus outro gap
+ *                            [r2]          [r0 r1 r3 r5 r6] (both)
+ *   song 2                                                   verse [r2]
+ */
+function handTrace(): SongSimWorld {
+  const sec = (type: SectionType) => ({ type, progressionId: 'p', passes: 1 });
+  const songs: Song[] = [
+    { shapeId: 'opener', sections: [sec('intro'), sec('chorus'), sec('outro')], gapSeconds: 60 },
+    { shapeId: 'back-to-verse', sections: [sec('verse'), sec('chorus'), sec('outro')], gapSeconds: 60 },
+    { shapeId: 'bridge', sections: [sec('verse')], gapSeconds: 60 },
+  ];
+  const laid = (songIndex: number, index: number, start: number, bars: number, cast: string[]): SongState => ({
+    songIndex,
+    section: { index, start, bars, hold: 1, cast },
+  });
+  const chorus1 = ['r0', 'r1', 'r3', 'r5', 'r6'];
+  const plan = [
+    laid(0, 0, 0, 1, ['r3', 'r4']),
+    laid(0, 1, 1, 2, ['r0', 'r1']),
+    laid(0, 2, 3, 1, ['r0', 'r1']),
+    laid(0, 3, 4, 1, []),
+    laid(1, 0, 5, 5, ['r2']),
+    laid(1, 1, 10, 2, chorus1),
+    laid(1, 2, 12, 1, chorus1),
+    laid(1, 3, 13, 1, []),
+    laid(2, 0, 14, 1, ['r2']),
+  ];
+  const letters: Record<string, DockingState> = { D: DockingState.Docked, U: DockingState.Undocking, A: DockingState.Active, R: DockingState.Recalled };
+  const timelines = {
+    r0: 'DAARDDDDDUAARDD',
+    r1: 'DARRDDDDDUARRDD',
+    r2: 'DDDDUAAARRDDDUA',
+    r3: 'ARDDDDDDDUAARDD',
+    r4: 'DDDDDDDDDDDDDDD',
+    r5: 'DDDDDDDDDDDDDDD',
+    r6: 'DDDDDDDDDDDDDDD',
+  };
+  const ids = Object.keys(timelines) as (keyof typeof timelines)[];
+  const companyOf: Record<string, string | undefined> = { r0: 'A', r1: 'A', r2: 'B', r5: 'B', r6: 'B' };
+  return {
+    x: 0,
+    y: 0,
+    bpm: BEATS_PER_MEASURE,
+    robots: ids.map((id) => ({ id, ...(companyOf[id] ? { companyId: companyOf[id] } : {}) })),
+    songs,
+    frames: Array.from({ length: 15 }, (_, measure) => ({
+      measure,
+      song: plan.find((s) => measure >= s.section.start && measure < s.section.start + s.section.bars)!,
+      docking: ids.map((id) => letters[timelines[id][measure]]),
+    })),
+  };
+}
+
+describe("the song run's rows (roadmap 97 Task 27)", () => {
+  const LIGHT = robotLoadToLimits(AUDIO_LOAD_PRESETS.light).maxAudibleRobots;
+  const spread = (count: number, least: number, median: number, most: number) => ({ count, least, median, most });
+
+  it('a hand-built two-song trace gives the rows worked out by hand', () => {
+    expect(LIGHT).toBe(4);
+    expect(tallySongRun([handTrace()])).toEqual({
+      bpm: BEATS_PER_MEASURE,
+      worlds: 1,
+      // Song 0: 1 + 2 + 1 bars = 240 s; song 1: 5 + 2 + 1 bars = 480 s, past 7 minutes. Song 2 is not whole.
+      songSeconds: [
+        { shapeId: 'opener', seconds: spread(1, 240, 240, 240) },
+        { shapeId: 'back-to-verse', seconds: spread(1, 480, 480, 480) },
+      ],
+      twoToSevenShare: 0.5,
+      openerToChorus: spread(1, 60, 60, 60),
+      lightTier: LIGHT,
+      // Every laid section of a whole song, in section-type order; the Light tier sounds at most four of a cast.
+      casts: [
+        { type: 'intro', cast: spread(1, 2, 2, 2), light: spread(1, 2, 2, 2) },
+        { type: 'verse', cast: spread(1, 1, 1, 1), light: spread(1, 1, 1, 1) },
+        { type: 'chorus', cast: spread(2, 2, 2, 5), light: spread(2, 2, 2, 4) },
+        { type: 'outro', cast: spread(2, 2, 2, 5), light: spread(2, 2, 2, 4) },
+      ],
+      // Only song 1 is whole with both: its chorus casts five, its verse one.
+      chorusAgainstVerse: { songs: 1, larger: 1, equal: 0, smaller: 0 },
+      // The setlist's bars are measures 5 to 13 (song 1 and its gap): 9. Out = Active or Recalled.
+      outShare: {
+        companies: spread(2, 3 / 9, 3 / 9, 5 / 9),
+        freelancers: spread(1, 3 / 9, 3 / 9, 3 / 9),
+        robots: spread(7, 0, 3 / 9, 5 / 9),
+      },
+      neverCast: 1,
+      // A stint is a landing on Active (or Active at the start) to its recall, by the section playing on the landing.
+      // r2's landing on 14 never turns and is not counted.
+      turnSeconds: [
+        { type: 'intro', count: 1, median: 60, lowestTenth: 60 },
+        { type: 'verse', count: 1, median: 180, lowestTenth: 180 },
+        { type: 'chorus', count: 5, median: 120, lowestTenth: 60 },
+      ],
+    });
+  });
+
+  it('pools worlds: two copies of the trace double every count and keep every spread', () => {
+    const one = tallySongRun([handTrace()]);
+    const two = tallySongRun([handTrace(), handTrace()]);
+    expect(two.worlds).toBe(2);
+    expect(two.neverCast).toBe(2);
+    expect(two.songSeconds.map((s) => s.seconds.count)).toEqual([2, 2]);
+    expect(two.turnSeconds.map((t) => t.count)).toEqual([2, 2, 10]);
+    expect(two.chorusAgainstVerse).toEqual({ songs: 2, larger: 1, equal: 0, smaller: 0 });
+    expect(two.outShare.robots).toEqual({ ...one.outShare.robots, count: 14 });
+    expect(two.casts.map((c) => c.cast.median)).toEqual(one.casts.map((c) => c.cast.median));
+  });
+
+  it('counts an equal and a smaller chorus against its verse, and a song with no verse not at all', () => {
+    const w = handTrace();
+    const frames = w.frames.map((f) => {
+      if (f.song.songIndex !== 1) return f;
+      const cast = f.song.section.index === 0 ? ['r2', 'r4', 'r5', 'r6', 'r0', 'r1'] : f.song.section.cast;
+      return { ...f, song: { ...f.song, section: { ...f.song.section, cast } } };
+    });
+    expect(tallySongRun([{ ...w, frames }]).chorusAgainstVerse).toEqual({ songs: 1, larger: 0, equal: 0, smaller: 1 });
+    const same = w.frames.map((f) =>
+      f.song.songIndex === 1 && f.song.section.index === 0 ? { ...f, song: { ...f.song, section: { ...f.song.section, cast: ['r0', 'r1', 'r2', 'r3', 'r4'] } } } : f,
+    );
+    expect(tallySongRun([{ ...w, frames: same }]).chorusAgainstVerse).toEqual({ songs: 1, larger: 0, equal: 1, smaller: 0 });
+  });
+
+  it('reads the same row from a trace that starts three measures later', () => {
+    const w = handTrace();
+    const later = w.frames.map((f) => ({ ...f, measure: f.measure + 3, song: { ...f.song, section: { ...f.song.section, start: f.song.section.start + 3 } } }));
+    expect(tallySongRun([{ ...w, frames: later }])).toEqual(tallySongRun([w]));
+  });
+
+  it('refuses no worlds, and worlds at two tempos', () => {
+    expect(() => tallySongRun([])).toThrow();
+    expect(() => tallySongRun([handTrace(), { ...handTrace(), bpm: 60 }])).toThrow();
+  });
+
+  it("runSongSim's worlds carry the songs they played, as songOf draws them", () => {
+    const [w] = runSongSim({ coords: [{ x: 40, y: -80 }], bpm: 60 });
+    const last = w.frames[w.frames.length - 1].song.songIndex;
+    expect(w.songs).toEqual(Array.from({ length: last + 1 }, (_, i) => songOf('40:-80', i)));
+  });
+
+  it('formatSongReport prints the four tables, a line a tempo (a line a tempo and section type for the casts and turns)', () => {
+    const row = tallySongRun([handTrace()]);
+    const blocks = formatSongReport([row]).split('\n\n');
+    expect(blocks).toHaveLength(4);
+    const [songs, casts, out, turns] = blocks.map((b) => b.split('\n'));
+    expect(songs).toEqual([
+      '| BPM | opener | back-to-verse | 2–7 min | Opener to its chorus |',
+      '|---|---|---|---|---|',
+      '| 4 | 1: 4:00, 4:00, 4:00 | 1: 8:00, 8:00, 8:00 | 50.0 % | 1:00, 1:00, 1:00 |',
+    ]);
+    expect(casts).toHaveLength(2 + 4);
+    expect(casts[4]).toBe('| 4 | chorus | 2 | 2, 2, 5 | 2, 2, 4 |');
+    expect(out).toEqual([
+      out[0],
+      out[1],
+      '| 4 | 1 larger, 0 equal, 0 smaller | 33.3 %, 33.3 %, 55.6 % | 33.3 %, 33.3 %, 33.3 % | 0.0 %, 33.3 %, 55.6 % | 1 |',
+    ]);
+    expect(turns).toHaveLength(2 + 3);
+    expect(turns[4]).toBe('| 4 | chorus | 5 | 120, 60 |');
   });
 });
 

@@ -10,8 +10,10 @@ import type { Vec2 } from '../types/Vec2';
 import { generateRosterStart, generateSongStart } from './spawnSystem';
 import { stepShiftLifecycle, stepSongLifecycle } from './robotSystems';
 import type { RobotLifecycleSnapshot, ShiftLifecycleSnapshot, SongLifecycleSnapshot } from './robotSystems';
-import { setlistSize, type SongEnv } from '../engine/songForm';
-import type { SongState } from '../types/song';
+import { setlistSize, songOf, type SongEnv } from '../engine/songForm';
+import { OPENER, SHAPES } from '../data/songTables';
+import type { SectionType, Song, SongState } from '../types/song';
+import { robotLoadToLimits } from '../utils/audioBudget';
 import { groupIdOf, groupJourneyKey, type ShiftEnv } from './shiftPlan';
 import { journeyTurns } from '../engine/melodyJourney';
 import { isWorkSiteEligible } from './jobHosts';
@@ -20,6 +22,7 @@ import { assignStationsAtLoad, deriveStations, hostObstacles, nearestFreeStation
 import { chooseNextSite, heldJobs, siteCooldown } from './siteChoice';
 import { jobDuration } from '../animation/jobMoves/jobDuration';
 import {
+  AUDIO_LOAD_PRESETS,
   BACK_HOSTS_ENABLED,
   BEATS_PER_MEASURE,
   COOLDOWN_MAX,
@@ -541,6 +544,9 @@ export interface SongSimWorld {
   bpm: number;
   /** The roster's ids and companies, in roster order. */
   robots: { id: string; companyId?: string }[];
+  /** Every song the frames reach, by song index, as songOf draws them: what a section's type and a song's shape are
+   *  read from. */
+  songs: Song[];
   /** The start, then one frame a measure, ending on the first bar of the song after the setlist. */
   frames: SongSimFrame[];
 }
@@ -564,8 +570,233 @@ export function runSongSim({ coords = SIM_SEED_COORDS, bpm }: { coords?: Readonl
       ({ roster, song } = stepSongLifecycle(roster, song, measure, env));
       frames.push({ measure, song, docking: roster.map((r) => r.docking) });
     }
-    return { x, y, bpm, robots: roster.map((r) => ({ id: r.id, ...(r.companyId !== undefined ? { companyId: r.companyId } : {}) })), frames };
+    return {
+      x,
+      y,
+      bpm,
+      robots: roster.map((r) => ({ id: r.id, ...(r.companyId !== undefined ? { companyId: r.companyId } : {}) })),
+      songs: Array.from({ length: end + 1 }, (_, i) => songOf(env.worldKey, i)),
+      frames,
+    };
   });
+}
+
+// ========================================
+// THE SONG RUN'S ROWS (roadmap 97 Task 27, docs/specs/SONG_FORM.md §5.3)
+// ========================================
+
+/** A pooled reading: how many values, and the least, the median (nearest rank) and the most. */
+export interface SongRunSpread {
+  count: number;
+  least: number;
+  median: number;
+  most: number;
+}
+
+/** Spec §5.3's six readings at one tempo, pooled over the worlds handed in. Seconds at the row's tempo. */
+export interface SongRunRow {
+  bpm: number;
+  worlds: number;
+  /** Each whole song's seconds (its sections, not its gap), by shape, in the tables' order. */
+  songSeconds: { shapeId: string; seconds: SongRunSpread }[];
+  /** Of every whole song, the share from 2 to 7 minutes, both ends in. */
+  twoToSevenShare: number;
+  /** The opener's seconds from its first bar to its first chorus's. */
+  openerToChorus: SongRunSpread;
+  /** The robots the Light tier sounds at once (the Audio Load budget's own limit at its Light preset). */
+  lightTier: number;
+  /** Each section type's cast over every section of a whole song, and how many of it the Light tier sounds. */
+  casts: { type: SectionType; cast: SongRunSpread; light: SongRunSpread }[];
+  /** Of the whole songs with a chorus and a verse, the share where the first chorus casts more, as many, fewer. */
+  chorusAgainstVerse: { songs: number; larger: number; equal: number; smaller: number };
+  /** Over the setlist's measures (songs 1 and on, gaps in, the trailing first bar out), the share each company has a
+   *  member out, the freelancers have one out, and each robot is out. Out = Active or Recalled. */
+  outShare: { companies: SongRunSpread; freelancers: SongRunSpread; robots: SongRunSpread };
+  /** Robots no section of the setlist casts, summed over the worlds. */
+  neverCast: number;
+  /** A robot's seconds out before it turns for home (its landing on Active, or Active at the start, to its recall), by
+   *  the type of the section playing on its landing. A landing that never turns is not counted. */
+  turnSeconds: { type: SectionType; count: number; median: number; lowestTenth: number }[];
+}
+
+/** The nine section types in the report's order. */
+const SECTION_ORDER: readonly SectionType[] = ['intro', 'verseIntro', 'verse', 'verseOutro', 'chorusIntro', 'chorus', 'chorusOutro', 'bridge', 'outro'];
+
+/** The shapes in the report's order; a shape not in the tables follows, in the order seen. */
+const SHAPE_ORDER: readonly string[] = [OPENER.id, ...SHAPES.map((s) => s.id)];
+
+const spreadOf = (values: readonly number[]): SongRunSpread =>
+  values.length > 0
+    ? { count: values.length, least: percentile(values, 0), median: percentile(values, 50), most: percentile(values, 100) }
+    : { count: 0, least: 0, median: 0, most: 0 };
+
+/** Push `value` onto `key`'s list. */
+function pushTo<K>(lists: Map<K, number[]>, key: K, value: number): void {
+  const list = lists.get(key);
+  if (list) list.push(value);
+  else lists.set(key, [value]);
+}
+
+/**
+ * Spec §5.3's song-run rows over runSongSim's worlds at one tempo, pooled into one row. A song is whole when the frames
+ * reach the song after it; the setlist is songs 1 and on. Reads the frames, the songs and the robots only.
+ */
+export function tallySongRun(worlds: readonly SongSimWorld[]): SongRunRow {
+  if (worlds.length === 0) throw new Error('tallySongRun: no worlds');
+  const bpm = worlds[0].bpm;
+  if (worlds.some((w) => w.bpm !== bpm)) throw new Error('tallySongRun: worlds at more than one tempo');
+  const secondsPerBar = (BEATS_PER_MEASURE * 60) / bpm;
+  const lightTier = robotLoadToLimits(AUDIO_LOAD_PRESETS.light).maxAudibleRobots;
+
+  const songSeconds = new Map<string, number[]>();
+  const openerToChorus: number[] = [];
+  const casts = new Map<SectionType, number[]>();
+  const turns = new Map<SectionType, number[]>();
+  const against = { songs: 0, larger: 0, equal: 0, smaller: 0 };
+  const companyShares: number[] = [];
+  const freelancerShares: number[] = [];
+  const robotShares: number[] = [];
+  let neverCast = 0;
+  let songsInRange = 0;
+  let songCount = 0;
+
+  for (const world of worlds) {
+    const { frames, songs, robots } = world;
+    const whole = frames[frames.length - 1].song.songIndex;
+    const typeOf = (s: SongState) => songs[s.songIndex].sections[s.section.index]?.type;
+
+    // Each section of a whole song as it was laid, in order.
+    const laidBySong = new Map<number, SongState[]>();
+    for (const f of frames) {
+      if (f.song.songIndex >= whole || typeOf(f.song) === undefined) continue;
+      const list = laidBySong.get(f.song.songIndex) ?? [];
+      if (list[list.length - 1]?.section.index !== f.song.section.index) list.push(f.song);
+      laidBySong.set(f.song.songIndex, list);
+    }
+    for (const [songIndex, laid] of laidBySong) {
+      const bars = laid.reduce((sum, s) => sum + s.section.bars, 0);
+      const seconds = bars * secondsPerBar;
+      pushTo(songSeconds, songs[songIndex].shapeId, seconds);
+      songCount++;
+      if (seconds >= 120 && seconds <= 420) songsInRange++;
+      if (songIndex === 0) {
+        const chorus = laid.find((s) => typeOf(s) === 'chorus');
+        if (chorus) openerToChorus.push((chorus.section.start - laid[0].section.start) * secondsPerBar);
+      }
+      for (const s of laid) pushTo(casts, typeOf(s)!, s.section.cast.length);
+      const chorus = laid.find((s) => typeOf(s) === 'chorus');
+      const verse = laid.find((s) => typeOf(s) === 'verse');
+      if (chorus && verse) {
+        against.songs++;
+        const a = chorus.section.cast.length;
+        const b = verse.section.cast.length;
+        if (a > b) against.larger++;
+        else if (a === b) against.equal++;
+        else against.smaller++;
+      }
+    }
+
+    // The setlist's measures: songs 1 and on, before the trailing first bar.
+    const setlist = frames.filter((f) => f.song.songIndex >= 1 && f.song.songIndex < whole);
+    if (setlist.length > 0) {
+      const outCount = (indices: readonly number[]) => setlist.filter((f) => indices.some((i) => isOutDocking(f.docking[i]))).length / setlist.length;
+      const groups = new Map<string | undefined, number[]>();
+      robots.forEach((r, i) => groups.set(r.companyId, [...(groups.get(r.companyId) ?? []), i]));
+      for (const [companyId, indices] of groups) (companyId === undefined ? freelancerShares : companyShares).push(outCount(indices));
+      robots.forEach((_, i) => robotShares.push(outCount([i])));
+      const cast = new Set<string>();
+      for (const [songIndex, laid] of laidBySong) if (songIndex >= 1) for (const s of laid) for (const id of s.section.cast) cast.add(id);
+      neverCast += robots.filter((r) => !cast.has(r.id)).length;
+    }
+
+    // Stints: a landing on Active (or Active on the start frame) to the recall that ends it.
+    robots.forEach((_, i) => {
+      let landing: SongSimFrame | undefined;
+      frames.forEach((f, n) => {
+        const was = n > 0 ? frames[n - 1].docking[i] : undefined;
+        const now = f.docking[i];
+        if (now === DockingState.Active && was !== DockingState.Active) landing = f;
+        if (now === DockingState.Recalled && was !== DockingState.Recalled && landing) {
+          const type = typeOf(landing.song);
+          if (type !== undefined) pushTo(turns, type, (f.measure - landing.measure) * secondsPerBar);
+          landing = undefined;
+        }
+      });
+    });
+  }
+
+  const byShape = [...songSeconds.keys()].sort((a, b) => rank(SHAPE_ORDER, a) - rank(SHAPE_ORDER, b));
+  const types = (lists: Map<SectionType, number[]>) => SECTION_ORDER.filter((t) => lists.has(t));
+  return {
+    bpm,
+    worlds: worlds.length,
+    songSeconds: byShape.map((shapeId) => ({ shapeId, seconds: spreadOf(songSeconds.get(shapeId)!) })),
+    twoToSevenShare: songCount > 0 ? songsInRange / songCount : 0,
+    openerToChorus: spreadOf(openerToChorus),
+    lightTier,
+    casts: types(casts).map((type) => ({
+      type,
+      cast: spreadOf(casts.get(type)!),
+      light: spreadOf(casts.get(type)!.map((n) => Math.min(n, lightTier))),
+    })),
+    chorusAgainstVerse:
+      against.songs > 0
+        ? { songs: against.songs, larger: against.larger / against.songs, equal: against.equal / against.songs, smaller: against.smaller / against.songs }
+        : against,
+    outShare: { companies: spreadOf(companyShares), freelancers: spreadOf(freelancerShares), robots: spreadOf(robotShares) },
+    neverCast,
+    turnSeconds: types(turns).map((type) => {
+      const values = turns.get(type)!;
+      return { type, count: values.length, median: percentile(values, 50), lowestTenth: percentile(values, 10) };
+    }),
+  };
+}
+
+/** Where `id` sits in `order`; past the end when it is not there. */
+const rank = (order: readonly string[], id: string): number => {
+  const i = order.indexOf(id);
+  return i === -1 ? order.length : i;
+};
+
+/** The song-run rows as four markdown tables — for Results. Seconds as m:ss for songs, whole seconds for turns. */
+export function formatSongReport(rows: readonly SongRunRow[]): string {
+  const mmss = (s: number) => {
+    const total = Math.round(s);
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+  };
+  const pct = (v: number) => `${(v * 100).toFixed(1)} %`;
+  const three = (s: SongRunSpread, f: (v: number) => string) => `${f(s.least)}, ${f(s.median)}, ${f(s.most)}`;
+  const shapes = [...new Set(rows.flatMap((r) => r.songSeconds.map((s) => s.shapeId)))].sort((a, b) => rank(SHAPE_ORDER, a) - rank(SHAPE_ORDER, b));
+
+  const songs = [`| BPM | ${shapes.join(' | ')} | 2–7 min | Opener to its chorus |`, `|---|${shapes.map(() => '---|').join('')}---|---|`];
+  for (const r of rows) {
+    const cells = shapes.map((id) => {
+      const s = r.songSeconds.find((x) => x.shapeId === id);
+      return s ? `${s.seconds.count}: ${three(s.seconds, mmss)}` : '–';
+    });
+    songs.push(`| ${r.bpm} | ${cells.join(' | ')} | ${pct(r.twoToSevenShare)} | ${three(r.openerToChorus, mmss)} |`);
+  }
+
+  const light = rows[0]?.lightTier ?? 0;
+  const casts = [`| BPM | Section | Sections | Cast (fewest, median, most) | Light tier sounds, of ${light} (fewest, median, most) |`, '|---|---|---|---|---|'];
+  for (const r of rows) for (const c of r.casts) casts.push(`| ${r.bpm} | ${c.type} | ${c.cast.count} | ${three(c.cast, String)} | ${three(c.light, String)} |`);
+
+  const out = [
+    '| BPM | Chorus against verse | Bars out: companies (lowest, median, highest) | Freelancers | Robots | Robots never cast |',
+    '|---|---|---|---|---|---|',
+  ];
+  for (const r of rows) {
+    const v = r.chorusAgainstVerse;
+    const n = (share: number) => Math.round(share * v.songs);
+    out.push(
+      `| ${r.bpm} | ${n(v.larger)} larger, ${n(v.equal)} equal, ${n(v.smaller)} smaller | ${three(r.outShare.companies, pct)} | ${three(r.outShare.freelancers, pct)} | ${three(r.outShare.robots, pct)} | ${r.neverCast} |`,
+    );
+  }
+
+  const turns = ['| BPM | Section | Stints | Out before turning, s (median, lowest tenth) |', '|---|---|---|---|'];
+  for (const r of rows) for (const t of r.turnSeconds) turns.push(`| ${r.bpm} | ${t.type} | ${t.count} | ${Math.round(t.median)}, ${Math.round(t.lowestTenth)} |`);
+
+  return [songs, casts, out, turns].map((t) => t.join('\n')).join('\n\n');
 }
 
 // ========================================
