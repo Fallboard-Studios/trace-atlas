@@ -34,13 +34,24 @@ const MEASURES_PER_PALETTE_ENTRY = 2;
 // EXPORTS
 // ========================================
 
+/** Rows in the chord table: a progression names rows 0 to CHORD_ROW_COUNT - 1 (docs/specs/SONG_FORM.md §1.3). */
+export const CHORD_ROW_COUNT = HARMONY_PALETTES.length;
+
+/**
+ * One row of the chord table, as a copy of its eight note names (docs/specs/SONG_FORM.md §1.3, §1.10). A row outside
+ * 0 to CHORD_ROW_COUNT - 1 wraps round the table either way, so no read is undefined.
+ */
+export function chordRow(row: number): string[] {
+  return [...HARMONY_PALETTES[((row % CHORD_ROW_COUNT) + CHORD_ROW_COUNT) % CHORD_ROW_COUNT]];
+}
+
 /**
  * The palette a measure plays: entry floor(measure / MEASURES_PER_PALETTE_ENTRY) % HARMONY_PALETTES.length, as a copy.
  * Worked out from the measure and the table, nothing remembered, so a note reads the chord of the measure it sounds
  * in (docs/specs/ONE_MUSIC_CLOCK.md §4.3).
  */
 export function paletteForMeasure(measure: number): string[] {
-  return [...HARMONY_PALETTES[Math.floor(measure / MEASURES_PER_PALETTE_ENTRY) % HARMONY_PALETTES.length]];
+  return chordRow(Math.floor(measure / MEASURES_PER_PALETTE_ENTRY));
 }
 
 /** Semitones above C per letter; an accidental moves it (pitchClass). */

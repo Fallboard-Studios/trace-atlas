@@ -1,6 +1,43 @@
 import { describe, expect, it } from 'vitest';
 
-import { paletteForMeasure, stepInPalette } from './harmonySystem';
+import { CHORD_ROW_COUNT, chordRow, paletteForMeasure, stepInPalette } from './harmonySystem';
+
+// The chord table read by row (docs/specs/SONG_FORM.md §1.3, §1.10): a progression names rows, so a row is read by
+// its number, not by a measure's lap.
+describe('chordRow', () => {
+  const C_ROW = ['C', 'G', 'E', 'D', 'B', 'C', 'E', 'G'];
+  const E7_ROW = ['E', 'C', 'G#', 'D', 'Bb', 'E', 'G#', 'B'];
+
+  it('holds twelve rows', () => {
+    expect(CHORD_ROW_COUNT).toBe(12);
+  });
+
+  it('reads row 0 as the C row and row 11 as the E7 row, eight note names each', () => {
+    expect(chordRow(0)).toEqual(C_ROW);
+    expect(chordRow(11)).toEqual(E7_ROW);
+  });
+
+  it('reads every row as the palette that plays it today: paletteForMeasure(m) is chordRow(floor(m / 2)) for 48 measures', () => {
+    for (let m = 0; m < 48; m += 1) expect(chordRow(Math.floor(m / 2))).toEqual(paletteForMeasure(m));
+  });
+
+  it('returns a copy: changing a returned row leaves the next read unchanged', () => {
+    const first = chordRow(0);
+    first[0] = 'Z';
+    first.push('X');
+    expect(chordRow(0)).toEqual(C_ROW);
+    expect(paletteForMeasure(0)).toEqual(C_ROW);
+  });
+
+  it('wraps a row outside 0 to 11 round the table, both ways, so no read is undefined', () => {
+    expect(chordRow(12)).toEqual(C_ROW);
+    expect(chordRow(23)).toEqual(E7_ROW);
+    expect(chordRow(25)).toEqual(chordRow(1));
+    expect(chordRow(-1)).toEqual(E7_ROW);
+    expect(chordRow(-12)).toEqual(C_ROW);
+    expect(chordRow(-13)).toEqual(E7_ROW);
+  });
+});
 
 // The palette is a pure function of the measure (docs/specs/ONE_MUSIC_CLOCK.md §4.3): no repeat, no stored palette,
 // so nothing here mocks the clock.
