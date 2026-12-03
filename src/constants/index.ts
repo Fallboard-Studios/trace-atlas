@@ -287,6 +287,29 @@ export const JOURNEY_CALM_VELOCITY_CUT = 0.4;
 export const JOURNEY_BUSY_LENGTH_CUT = 0.4;
 export const JOURNEY_BUSY_ACCENT_GAIN = 0.5;
 
+// ========================================
+// THE SONG FORM (docs/specs/SONG_FORM.md §4)
+// ========================================
+/** The hold (§1.4): the bars one chord lasts, the world's alone. Under HOLD_SLOW_BELOW_BPM a chord holds 1 bar; from
+ *  HOLD_FAST_FROM_BPM, 4; between the two, 2. The intent's "about 60 and 120", kept at Crawford's "keep" (Q1). */
+export const HOLD_SLOW_BELOW_BPM = 60;
+export const HOLD_FAST_FROM_BPM = 120;
+/** A long progression is more than this many chords (Crawford: "a long chord progression is more than 4 chords"). */
+export const LONG_PROGRESSION_OVER = 4;
+/** The passes a verse or a chorus may draw (§1.4): on a long progression (Crawford's), and on a shorter one (a first
+ *  cut). A verse draws for each verse in the shape; a chorus draws once a song. */
+export const PASSES_LONG = [2, 3] as const;
+export const PASSES_SHORT = [3, 4] as const;
+/** The passes of a bridge and an intro (§1.4, first cuts). An outro and the four small sections play once. */
+export const PASSES_BRIDGE = 2;
+export const PASSES_INTRO = 2;
+/** The songs in a world's setlist, after the opener (§1.6, §7.1 A5; first cuts). */
+export const SETLIST_MIN = 3;
+export const SETLIST_MAX = 4;
+/** The gap after a song, in whole seconds (§1.11; Crawford's "10 to 20 seconds"). */
+export const GAP_SECONDS_MIN = 10;
+export const GAP_SECONDS_MAX = 20;
+
 /**
  * Whether background-depth buildings host work sites (jobHosts.ts's isWorkSiteEligible). True
  * since Phase 43 J4 (Task 34) landed the back robot row; false puts the world back to midground

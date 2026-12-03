@@ -1,0 +1,77 @@
+// ========================================
+// THE SONG FORM'S TABLES (docs/specs/SONG_FORM.md §1.3, §1.5, §1.7)
+// ========================================
+// Ids and chord-table row numbers only: no letter and no display text. A chord is a row of harmonySystem.ts's table
+// (chordRow), so a progression never stores a pitch (CLAUDE.md, Melody Logic). Every row here is a first cut that
+// Crawford left unstruck on 2026-12-02; Gate A may move one. Stage 4 adds rows; it does not change the shapes.
+import type { CastRow, Progression, SectionType, SongShape } from '../types/song';
+
+/**
+ * The twelve progressions (spec §1.3), each cut from the chord table: its rows in playing order and the section types
+ * it can go in. The chord names in the comments are a reading of each row's eight notes.
+ */
+export const PROGRESSIONS: readonly Progression[] = [
+  /** C · C sus · Dm7 · G: stays near home and ends on G, which leads back to C. */
+  { id: 'home-walk', chords: [0, 1, 2, 4], sections: ['verse'] },
+  /** C · Dm7 · G7/F · G · Am11: the table's own opening run less one row; the long one. */
+  { id: 'long-climb', chords: [0, 2, 3, 4, 5], sections: ['verse'] },
+  /** C · G · Am11 · C sus: home, five, six, four. */
+  { id: 'lift', chords: [0, 4, 5, 1], sections: ['chorus'] },
+  /** C · B♭ · A♭ · G: steps down through the flat chords and lands on G. */
+  { id: 'flat-side', chords: [0, 6, 8, 4], sections: ['chorus'] },
+  /** B♭ · B♭ sus · A♭ · D♭: rows 6 to 9 as the table has them, away from home. */
+  { id: 'far-side', chords: [6, 7, 8, 9], sections: ['bridge'] },
+  /** A♭ · D♭ · B9 · E7: rows 8 to 11 as the table has them, the way back to C. */
+  { id: 'turn-home', chords: [8, 9, 10, 11], sections: ['bridge'] },
+  /** C · C sus · G: sets up home and leaves on G. */
+  { id: 'open', chords: [0, 1, 4], sections: ['intro'] },
+  /** Dm7 · G · C sus · C: ends on home, the sus resolving on the last chord. */
+  { id: 'close', chords: [2, 4, 1, 0], sections: ['outro'] },
+  /** G7/F · G: two chords that pull to C. */
+  { id: 'pre-verse', chords: [3, 4], sections: ['verseIntro'] },
+  /** Dm7 · G7/F: a lift into the chorus. */
+  { id: 'pre-chorus', chords: [2, 3], sections: ['verseOutro', 'chorusIntro'] },
+  /** B9 · E7: the table's last two rows, which lead to C. */
+  { id: 'turnaround', chords: [10, 11], sections: ['chorusIntro'] },
+  /** C sus · C: comes to rest after a chorus. */
+  { id: 'settle', chords: [1, 0], sections: ['chorusOutro'] },
+];
+
+/** The opener (spec §1.5): song 0 of every world, played once, never a setlist slot. Starts on its intro (Q2). */
+export const OPENER: SongShape = {
+  id: 'opener',
+  sections: ['intro', 'chorus', 'verse', 'chorus', 'outro'],
+};
+
+/** The three shapes a setlist deals round (spec §1.5, §1.6). */
+export const SHAPES: readonly SongShape[] = [
+  {
+    id: 'two-verses',
+    sections: ['intro', 'verse', 'verseOutro', 'chorus', 'verse', 'verseOutro', 'chorus', 'outro'],
+  },
+  {
+    id: 'bridge',
+    sections: ['intro', 'verse', 'chorusIntro', 'chorus', 'bridge', 'chorusIntro', 'chorus', 'outro'],
+  },
+  {
+    id: 'back-to-verse',
+    sections: ['verseIntro', 'verse', 'chorus', 'chorusOutro', 'verseIntro', 'verse', 'outro'],
+  },
+];
+
+/**
+ * Who each section type has out (spec §1.7's first table): a group of its own, or the players of the section beside
+ * it. A borrower borrows the groups, read fresh on its own first bar (§7.1 A19). The short sections and the outro
+ * borrow, so nobody comes out for a section shorter than the trip home.
+ */
+export const CAST_ROWS: Readonly<Record<SectionType, CastRow>> = {
+  intro: { out: ['elsewhere'] },
+  verseIntro: { borrows: 'next' },
+  verse: { out: ['verse'] },
+  verseOutro: { borrows: 'before' },
+  chorusIntro: { borrows: 'next' },
+  chorus: { out: ['chorus'] },
+  chorusOutro: { borrows: 'before' },
+  bridge: { out: ['bridge'] },
+  outro: { borrows: 'before' },
+};
