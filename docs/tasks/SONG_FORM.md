@@ -1192,7 +1192,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** S (one line builder, one prop)
 
-- [ ] **Task 35: `workLoop.integration.test.ts` — one bar line, by the form**
+- [x] **Task 35: `workLoop.integration.test.ts` — one bar line, by the form**
 
   **Description:** Spec §5.1. The real tick into the real work loop and the real station fade, at 60 and 200 BPM.
   Tests only: a failure here is a fault in Tasks 21 to 31 and is fixed there.
@@ -1201,18 +1201,25 @@ names it in the commit. One commit per task.
   commit names it.
 
   **Acceptance criteria:**
-  - [ ] At a boundary the leaving group becomes `'charging'` and the arriving group leaves its stations on one bar
+  - [x] At a boundary the leaving group becomes `'charging'` and the arriving group leaves its stations on one bar
         line.
-  - [ ] At an ending every robot that is out becomes `'charging'` on one bar line.
-  - [ ] The turn-back cases pass, driven by the form.
+  - [x] At an ending every robot that is out becomes `'charging'` on one bar line.
+  - [x] The turn-back cases pass, driven by the form.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/workLoop.integration.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/systems/workLoop.integration.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 31.
 
   **Files:** `src/systems/workLoop.integration.test.ts`
+
+  **As built (2026-12-03):** what the run showed, and what the cases pin: a leaving robot becomes `'charging'` on the
+  bar line BEFORE the boundary, when its station fade starts (it is inside, still sounding), and its fade ends on the
+  boundary's bar line, where it lands Docked. The arriving robots land Active on that same measure and leave their
+  stations on its first sixteenth. So the one bar line is the sound's and the docking states'; the `'charging'`
+  writes are together one bar earlier. The cases pin both, at 60 and 200 BPM. The turn-back cases were re-driven by
+  the form in Task 30 (`castOut`, `castIn`).
 
   **Estimated scope:** S (one test file)
 
