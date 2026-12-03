@@ -236,6 +236,7 @@ Items 1 to 3 change what a seed plays, so they land before the preset links.
 ## What comes next
 
 The interview on item 1, the melody, opened on 2026-12-02 and paused at its third question. It led to
-[songs and sections](songs-and-sections.md), whose step 1 is interviewed next. [plan.md](../todo/plan.md) holds the
+[songs and sections](songs-and-sections.md), whose step 1 shipped as roadmap 97 on 2026-12-03; the melody interview
+resumed and closed the same day as its step 2 ([the company melody](../intent/company-melody.md), roadmap 99). [plan.md](../todo/plan.md) holds the
 order, and roadmap 95's entry
 points here.
