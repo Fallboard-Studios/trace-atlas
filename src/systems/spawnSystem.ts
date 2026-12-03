@@ -28,6 +28,8 @@ import {
 } from '../constants';
 import { journeyTurns, worldKeyOf } from '../engine/melodyJourney';
 import { groupJourneyKey, planExit } from './shiftPlan';
+import { forecast, openSong } from '../engine/songForm';
+import type { SongState } from '../types/song';
 import { recordByField, robotSendLevels, type RobotSendField } from '../data/robotSends';
 import { getBand } from '../data/bands/loadingContext';
 import type { RobotAspects } from '../data/bands/dealAspects';
@@ -883,6 +885,56 @@ export function generateRosterStart(
 /** A start robot's fields less its placeholder id. */
 function withoutId({ companyId, compositionSeed, batterySize }: { companyId?: string; compositionSeed: number; batterySize: number }) {
   return { ...(companyId !== undefined ? { companyId } : {}), compositionSeed, batterySize };
+}
+
+// ========================================
+// THE START OF A WORLD, ON ITS OPENER (roadmap 97, docs/specs/SONG_FORM.md §1.11)
+// ========================================
+
+/** One roster index's start on the song form: its company, its docking and battery, and the two moves the song step
+ *  would write for it. */
+export interface SongStartEntry {
+  companyId?: string;
+  docking: DockingState;
+  batteryLevel: number;
+  entersAtMeasure?: number;
+  exitsAtMeasure?: number;
+}
+
+/**
+ * The start of a world on its opener, per roster index (spec §1.11). Pure, from the noise map alone, with placeholder
+ * ids (`roster-0` to `roster-11`) for the cast, as generateRosterStart has them. The opener's first section is laid
+ * out on `startMeasure` at `bpm` (openSong); its cast starts Active at 100, everyone else Docked at its own
+ * 'roster.dockedBattery' draw. Each robot carries the moves the song step writes (spec §1.9): an out robot's exit on
+ * the last bar of its run, a home robot's entrance on the first bar of the first section to come that casts it.
+ */
+export function generateSongStart(
+  noiseMap: NoiseFunction2D,
+  { bpm, worldKey, startMeasure }: { bpm: number; worldKey: string; startMeasure: number },
+): { entries: SongStartEntry[]; song: SongState } {
+  const companyOf = companyIdsByIndex(noiseMap);
+  const roster = Array.from({ length: MAX_ROBOTS }, (_, i) => ({ id: `roster-${i}`, companyId: companyOf.get(i) }));
+  const env = { bpm, worldKey };
+  const song = openSong(startMeasure, env, roster);
+  const sections = [song.section, ...forecast(song, env, roster)];
+
+  const entries = roster.map(({ id, companyId }, i): SongStartEntry => {
+    const company = companyId !== undefined ? { companyId } : {};
+    if (song.section.cast.includes(id)) {
+      // The last bar of its run: the unbroken row of sections, from the one playing, that cast it.
+      const run = sections.findIndex((s) => !s.cast.includes(id));
+      const last = sections[(run === -1 ? sections.length : run) - 1];
+      return { ...company, docking: DockingState.Active, batteryLevel: 100, exitsAtMeasure: last.start + last.bars - 1 };
+    }
+    const entersAtMeasure = sections.find((s) => s.cast.includes(id))?.start;
+    return {
+      ...company,
+      docking: DockingState.Docked,
+      batteryLevel: Math.floor(getUniformSeededVal(noiseMap, 'roster.dockedBattery', i, 0, 100)),
+      ...(entersAtMeasure !== undefined ? { entersAtMeasure } : {}),
+    };
+  });
+  return { entries, song };
 }
 
 /**
