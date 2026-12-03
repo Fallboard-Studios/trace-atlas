@@ -696,6 +696,9 @@ ten types restated (second); harmony parts (third).
   alternating, the lead alone lifted. Its [spec](../specs/WORLD_MELODY_C.md) was written and approved 2026-12-01 (every
   §7.2 default) and its [plan](../tasks/WORLD_MELODY_C.md) written the same day (26 tasks, six phases, Gate A after
   Task 12, Gate B at Task 22); the build is next, on `feature/world-melody-c`.
+- **Removed by roadmap [97](#97-the-song-form-a-world-plays-songs-built-from-sections)'s Part 1** (2026-12-02,
+  `feature/world-tune-removal`): features A and B come off `main` with that branch, and CLAUDE.md's Melody Logic
+  guardrail and its MELODY_SYSTEM.md line no longer name the tune, so the next bullet is history.
 - The Melody Logic guardrail is kept by storing places in the chord table's commonest notes, never a letter
   (Crawford's yes, 2026-11-27), and CLAUDE.md says so in that guardrail and on its MELODY_SYSTEM.md line (Task 37).
 - Chords of variable measure length are coming (Crawford, 2026-11-27): the tune is two bars for now, and whether its
