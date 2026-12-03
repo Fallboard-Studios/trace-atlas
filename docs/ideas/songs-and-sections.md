@@ -8,7 +8,17 @@ This doc revises that doc's items 1 and 2 (melody and chords): both become steps
 
 **Step 1 interviewed 2026-12-02:** [the song form](../intent/song-form.md). For step 1 it settles four of the open
 questions below: which way a silent robot leaves, how a song holds its length across tempos, how long a section is,
-and what a tempo drag or a user's edit does mid-song. It also corrects the seeded tempo given below.
+and what a tempo drag or a user's edit does mid-song. It also corrects the seeded tempo given below. Step 1 shipped
+as roadmap 97 on 2026-12-03.
+
+**Step 2 interviewed 2026-12-03:** [the company melody](../intent/company-melody.md), roadmap 99. It settles the
+questions carried from the paused melody interview (below): the cast company sings every time it is out, with no
+row field until Stage 4; seats past three go round again; a hand-built company sings as a seeded one; a chair's
+composition controls are dimmed, values kept, under a note that the probe is syncing; the lead is lifted over its
+chairs and nobody is dipped; alternating and the other arrangements are Stage 4's rows. It also settles "a thin lead
+does not sink a chorus" with a founder band at spawn, and changes one rule of step 1's: a company edit changes who
+sings on the next downbeat, while who is out still waits for the next section. One line under "What the code says"
+is out of date: the engine's silent part (`sings === 'rest'`) went with the world tune in roadmap 97's Part 1.
 
 Crawford's points, Claude's leans and the open questions are kept apart below. A lean is not a decision.
 

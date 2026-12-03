@@ -21,8 +21,11 @@ below. A stage's own item that has no number yet takes one when its interview op
 
 ## Stage 2 — The company melody
 
-- No number yet. **The company melody** — a company sings its lead's melody with harmonies by seat, and a section's
-  variation says who sings and how. The interview paused on 2026-12-02 resumes here
+- Roadmap [99](roadmap.md#99-the-company-melody-a-company-sings-its-leads-melody-by-seat) **The company melody** —
+  a company that is cast sings its lead's melody with harmonies by seat; the paused melody interview resumed and
+  closed on 2026-12-03 ([intent](../intent/company-melody.md)); spec written the same day
+  ([spec](../specs/COMPANY_MELODY.md)) and approved with its plan ([plan](../tasks/COMPANY_MELODY.md), 25 tasks, Gate A
+  after Task 9, Gate B after Task 20); the build is next, on `feature/company-melody`
   ([scope](../ideas/songs-and-sections.md#scope-in-order), step 2).
 
 ## Stage 3 — How busy
