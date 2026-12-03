@@ -5,8 +5,7 @@
 // THE LOUDNESS FLOOR IN THE ENGINE (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4, §1.7; backlog 96)
 // ========================================
 // The floor's engine cases, in a file of their own (plan: AudioEngine.test.ts is left for Crawford's re-org). The
-// harness follows AudioEngine.tune.test.ts's: Tone's few constructors a voice is built from, and the active locale's
-// id. The store robots carry layers, an envelope, a filter and an octave range, so the voice level reads what the
+// harness mocks Tone's few constructors a voice is built from, and the active locale's id. The store robots carry layers, an envelope, a filter and an octave range, so the voice level reads what the
 // app would; the expected lift is worked out by the app's own voiceLevel and loudnessFloor.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { HIGHLIGHT_DIP_GAIN, LOUDNESS_LIFT_MAX_DB, robotBusGain } from './audioEngine/headroom';

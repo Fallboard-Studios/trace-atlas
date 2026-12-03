@@ -327,9 +327,6 @@ export const TUNE_LINE_TRIES = 8;
 /** A trip of the fleet's journey this many measures long or shorter starts no span of the tune's presentation: it
  *  joins the span before (§1.9, A14; a first cut, Crawford's to move at Gate A). */
 export const TUNE_SHORT_TRIP_MEASURES = 4;
-/** The dial's range (§1.15, A23): the share of spans that carry the tune, in percent. MIN is off. */
-export const TUNE_AMOUNT_MIN = 0;
-export const TUNE_AMOUNT_MAX = 100;
 /** A later carrying span's presentation is drawn against these weights, in tunePresentation's TUNE_PRESENTATIONS
  *  order: alternating, duet, wandering, sparse (docs/specs/WORLD_MELODY_B.md §1.3, B3; Crawford's "front-weighted
  *  seeded list", the numbers a first cut he took with the spec's defaults, 2026-11-29). */

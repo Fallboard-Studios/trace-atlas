@@ -9,9 +9,6 @@ import type { MusicPosition } from '../beatClock';
 import { buildClickTrackMelody } from '../clickTrack';
 import { journeyAt, robotJourney, type RobotJourney } from '../melodyJourney';
 import { calmLimit, developMelody } from '../melodyDevelopment';
-import { singersTune, worldTune } from '../worldTune';
-import type { TunePresentation, TuneSings } from '../tunePresentation';
-import { DEFAULT_NOTE_OCTAVE, TUNE_BARS } from '../../constants';
 
 /** One event a robot plays on a step, as stepNotes reads it. */
 export interface MelodyEventEntry {
@@ -31,55 +28,22 @@ export interface MelodyEventEntry {
   floor?: number;
 }
 
-/** The robot singing the world's tune in a measure (docs/specs/WORLD_MELODY.md §1.12, §1.13). */
-export interface TuneLead {
-  robotId: string;
-  /** The bar of the tune this measure plays, from 0, or null on the bars that are the lead's own. */
-  bar: number | null;
-  /** A statement in the clear (§1.14): the others sit lower still for it. */
-  clear: boolean;
-}
-
-/** One robot's part in a measure (docs/specs/WORLD_MELODY_B.md §1.6): what it sings there. */
-export interface TunePart {
-  robotId: string;
-  sings: TuneSings;
-}
-
-/** A measure's cast (spec B §1.5, §1.7): the presentation its span is cast as, the robots with a part on the measure
- *  and what each sings, and whether every other robot sits at the clear level. */
-export interface MeasureCast {
-  presentation: TunePresentation;
-  parts: readonly TunePart[];
-  clear: boolean;
-}
-
-/** What entriesForStep is handed for a measure with a cast (spec B §1.6): the robots with a part and what each sings,
- *  and the measure's palette, which the caller has already read, so nothing here reads the chord table. */
-export interface MeasureTune {
-  parts: readonly TunePart[];
-  palette: readonly string[];
-}
-
 /** Entries by step. */
 type EntriesByStep = Map<number, MelodyEventEntry[]>;
 
 /** One robot's registration (melody journey Tasks 13, 14): the melody it registered (the click track's while that is
  *  on), the ids of the events carrying the motif accent, the click-track flag, its entries by step, built once here,
- *  its developed entries by step for the positions it read most recently (entriesOnStep), and its entries by step for
- *  the bars of the world's tune it sang most recently (tuneOnStep). */
+ *  and its developed entries by step for the positions it read most recently (entriesOnStep). */
 interface RegisteredRobot {
   melody: MelodyEvent[];
   accented: ReadonlySet<string>;
   clickTrack: boolean;
   byStep: EntriesByStep;
   developed: Map<string, EntriesByStep>;
-  tune: Map<string, EntriesByStep>;
 }
 
 /** How many developed positions a robot keeps (melody journey §1.7): the trigger and the early announcement read
- *  measures either side of a bar line, and a position moves at most twice a measure. A lead keeps as many bars of the
- *  tune (world melody §1.13): the same two reads, either side of a bar line or a chord change. */
+ *  measures either side of a bar line, and a position moves at most twice a measure. */
 const DEVELOPED_KEPT = 4;
 
 /**
@@ -151,7 +115,7 @@ export function registerMelody(robotId: string, melody: MelodyEvent[], robot: Ro
     entries.push({ robotId, event, isGroupAccent, ...(clickTrack ? { clickTrack: true } : {}) });
     byStep.set(event.startStep, entries);
   });
-  melodyRegistry.set(robotId, { melody: effectiveMelody, accented, clickTrack, byStep, developed: new Map(), tune: new Map() });
+  melodyRegistry.set(robotId, { melody: effectiveMelody, accented, clickTrack, byStep, developed: new Map() });
 }
 
 /** Removes every trace of `robotId`'s registration. */
@@ -182,11 +146,6 @@ export function registeredEvents(robotId: string): MelodyEvent[] {
  * hold, a Click Track robot, and a robot at position 0 play what is registered. The accent stays on the home event
  * that had it (by id); a note a change adds is never accented. Away from a level of 0 each entry handed back is a copy
  * carrying the level and the robot's floor, for the performance to follow (stepNotes).
- *
- * A robot with a part in the measure's cast (spec B §1.6): on the primary or the secondary it gets that bar of the
- * world's tune in place of its own entries (world melody §1.13, tuneOnStep), at its own floor and register; on `rest`
- * it gets nothing; on `own` it gets what it gets with no part. A robot the store does not hold, or one on the Click
- * Track, still plays what is registered whatever its part, and so does one named on a bar the tune does not have.
  */
 function entriesOnStep(
   robotId: string,
@@ -195,16 +154,9 @@ function entriesOnStep(
   worldKey: string,
   bpmTop: number,
   at: MusicPosition,
-  tune: MeasureTune | undefined,
 ): MelodyEventEntry[] | undefined {
   if (registered.clickTrack || !robot) return registered.byStep.get(at.step);
-  const sings = tune?.parts.find((part) => part.robotId === robotId)?.sings;
-  if (sings === 'rest') return undefined;
   const journey = robotJourney(robot, worldKey, bpmTop);
-  if (tune && sings !== undefined && sings !== 'own') {
-    const sung = tuneOnStep(robotId, registered, journey, worldKey, sings, tune.palette);
-    if (sung) return sung.get(at.step);
-  }
   const bounds = { maxIntensity: journey.maxIntensity, maxTime: journey.maxTime, calmLimit: calmLimit(registered.melody) };
   const { position, trip, level } = journeyAt(journey.key, bounds, at.measure);
   const onStep = position === 0 ? registered.byStep.get(at.step) : developedOnStep(robotId, registered, journey, position, trip, at.step);
@@ -236,50 +188,19 @@ function developedOnStep(
 }
 
 /**
- * The lead's entries by step for bar `bar` of the world's tune on the chord `palette` (world melody §1.13), or
- * undefined for a bar the tune does not have. The events are singersTune's: the tune of `worldKey` on that chord, in
- * the middle of the robot's octave range (the default octave for a robot with none), at the lead's own floor: the
- * journey's read of its attack as stored now (robotJourney), so a slow lead ties away the short notes its attack
- * cannot reach (A13; Crawford, 2026-11-29: "Order, ties away", turning back the 2026-11-28 rule that a lead sang
- * every note). Each entry is the event alone: no accent, no level, no floor, so stepNotes plays it as written. Kept
- * per bar, chord, octave range, floor and world key, as the developed melodies are (keptByStep), so a step reads a
- * kept map and the tune is worked out again only when one of those changes.
- */
-function tuneOnStep(
-  robotId: string,
-  registered: RegisteredRobot,
-  journey: RobotJourney,
-  worldKey: string,
-  bar: number,
-  palette: readonly string[],
-): EntriesByStep | undefined {
-  if (!Number.isInteger(bar) || bar < 0 || bar >= TUNE_BARS) return undefined;
-  const octaveRange = journey.octaveRange ?? ([DEFAULT_NOTE_OCTAVE, DEFAULT_NOTE_OCTAVE] as const);
-  const { floor } = journey;
-  const kept = `${bar}:${palette.join(' ')}:${octaveRange.join('-')}:${floor}:${worldKey}`;
-  return keptByStep(registered.tune, kept, () =>
-    singersTune(worldTune(worldKey), palette, { floor, octaveRange })[bar].map((event) => ({ robotId, event })),
-  );
-}
-
-/**
  * Every registered robot's entries on `at.step`, in registration order, each from its melody for `at.measure`
  * (entriesOnStep). `robotOf` finds the stored robot (undefined when the store does not hold it); `worldKey` and `bpmTop`
- * are the active world's key and the top of the theme's bpm band, read once per step by the caller. `tune` is the
- * measure's cast and palette when the measure has one (spec B §1.6): a robot on the primary or the secondary gets
- * that bar of the world's tune in place of its own entries, a robot on `rest` none. Every other robot, and a robot on
- * `own`, gets what it gets without it.
+ * are the active world's key and the top of the theme's bpm band, read once per step by the caller.
  */
 export function entriesForStep(
   robotOf: (robotId: string) => Robot | undefined,
   worldKey: string,
   bpmTop: number,
   at: MusicPosition,
-  tune?: MeasureTune,
 ): MelodyEventEntry[] {
   const events: MelodyEventEntry[] = [];
   melodyRegistry.forEach((registered, robotId) => {
-    const onStep = entriesOnStep(robotId, registered, robotOf(robotId), worldKey, bpmTop, at, tune);
+    const onStep = entriesOnStep(robotId, registered, robotOf(robotId), worldKey, bpmTop, at);
     if (onStep) events.push(...onStep);
   });
   return events;
