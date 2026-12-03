@@ -837,7 +837,7 @@ export function buildLoopWorld(actors: Actor[], noiseMap: NoiseFunction2D): Loop
 // LOOP SIM — ONE WORLD
 // ========================================
 
-/** One lifecycle measure over the roster — stepShiftLifecycle in the grid sim; scripted in tests. */
+/** One lifecycle measure over the roster — stepSongLifecycle in the grid sim, carrying the song; scripted in tests. */
 export type LifecycleStep = (roster: RobotLifecycleSnapshot[], measure: number) => RobotLifecycleSnapshot[];
 
 export interface LoopSimOptions {
@@ -1279,7 +1279,8 @@ export interface ReadinessSeedRow {
 
 /**
  * Every candidate × tempo over every placed world, `seconds` each, on the real roster, lifecycle,
- * sites and stations: buildShiftSimRoster at each tempo, stepShiftLifecycle, and the door on (roadmap 94). Each
+ * sites and stations: buildSongSimRoster at each tempo, stepSongLifecycle with the song carried (roadmap 97 Task 36;
+ * the shift step's until then), and the door on (roadmap 94). Each
  * world's rand is seeded by coordinates and tempo, so candidates are compared on the same draws. Store-free once the
  * worlds are placed.
  */
@@ -1311,13 +1312,20 @@ export function runReadinessSim(options: {
       const doorWaits: number[] = [];
       for (const w of prepared) {
         const env = { bpm, worldKey: `${w.x}:${w.y}` };
+        // The song step (roadmap 97 Task 36), the world's song carried from measure to measure as the tick carries it.
+        const start = buildSongSimRoster(w.noiseMap, env);
+        let song = start.song;
         const r = runLoopSim({
           world: w.world,
-          roster: buildShiftSimRoster(w.noiseMap, env),
+          roster: start.roster,
           bpm,
           seconds,
           rand: alea(`loop-sim:${w.x}:${w.y}:${bpm}`),
-          step: (roster, measure) => stepShiftLifecycle(roster as ShiftLifecycleSnapshot[], measure, env),
+          step: (roster, measure) => {
+            const next = stepSongLifecycle(roster as SongLifecycleSnapshot[], song, measure, env);
+            song = next.song;
+            return next.roster;
+          },
           cooldown,
           door: true,
         });

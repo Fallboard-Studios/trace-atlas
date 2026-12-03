@@ -1223,7 +1223,7 @@ names it in the commit. One commit per task.
 
   **Estimated scope:** S (one test file)
 
-- [ ] **Task 36: the loop sim's always-on rows, driven by the form**
+- [x] **Task 36: the loop sim's always-on rows, driven by the form**
 
   **Description:** `runReadinessSim` builds its roster with `buildSongSimRoster` and steps it with
   `stepSongLifecycle`. Its always-on row stays what it is: zero robots charging while visible, over the grid at 20,
@@ -1233,14 +1233,14 @@ names it in the commit. One commit per task.
   changed first and fails.
 
   **Acceptance criteria:**
-  - [ ] Zero robots charge while visible at the three tempos.
-  - [ ] Late members are under 5 % of member exits at each tempo, in the run.
-  - [ ] Every pin that moved is named in the commit, old to new.
+  - [x] Zero robots charge while visible at the three tempos.
+  - [x] Late members are under 5 % of member exits at each tempo, in the run.
+  - [x] Every pin that moved is named in the commit, old to new.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/lifecycleSim.test.ts` passes.
-  - [ ] `npm run sketch:songs`, its loop rows copied into Results.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/systems/lifecycleSim.test.ts` passes.
+  - [x] `npm run sketch:songs`, its loop rows copied into Results.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 31.
 
@@ -1706,3 +1706,20 @@ Shorter sections mean shorter stays: at 79 and 159 a verse's lowest tenth turn f
 78 and 49), and the loop sim at 20, 110 and 200 BPM, row for row (110 BPM holds 2 bars under both thresholds). The
 share of bars out moves by a point at most (companies' median 36.0 % to 38.1 % across the tempos). §5.5's three
 measured criteria: all met (the opener's chorus at most 58 s, at 25 BPM).
+
+### The loop sim, driven by the form (Task 36, 2026-12-03)
+
+`runReadinessSim` now builds its roster with `buildSongSimRoster` and steps it with `stepSongLifecycle`, the song
+carried. Its always-on case (the full grid at 20, 110 and 200 BPM, ten minutes, every cooldown candidate) holds: zero
+robots charging while visible. The run again, `npm run sketch:songs`, 121 placed worlds, ten minutes, the door on:
+
+| BPM | Member exits | Late members | Door wait (median, p90, longest) | Turn-backs | Charging visible | Longest Docked visible |
+|---|---|---|---|---|---|---|
+| 20 | 1101 | 0 (0.0 %) | 16.5 s, 20.8 s, 23.0 s | 0 | 0 | 0.0 s |
+| 110 | 3094 | 0 (0.0 %) | 18.5 s, 20.6 s, 23.6 s | 0 | 0 | 0.0 s |
+| 200 | 2811 | 0 (0.0 %) | 18.4 s, 21.4 s, 23.4 s | 0 | 0 | 0.0 s |
+
+Row for row as at Gate A: the harness ran its own loop on the song step from Task 28, with the same draws and the
+shipped cooldown, so the wiring moved none of its numbers. Late members are 0 % of member exits at all three tempos
+(the criterion is under 5 %). The harness's `loopRow` now duplicates `runReadinessSim` with the shipped candidate;
+folding it in is a tidy left for Phase 8 (not done, outside this task's files).

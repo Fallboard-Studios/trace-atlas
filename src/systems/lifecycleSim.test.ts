@@ -1371,6 +1371,44 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
       expect(seeds).toHaveLength(rows.length * worlds.length);
     });
 
+    // Roadmap 97 Task 36: the readiness rows run on the form, as the live tick does since Task 30.
+    it('runs the song step: each seed row is runLoopSim on buildSongSimRoster, stepped by stepSongLifecycle with the song carried', () => {
+      const bpm = 110;
+      const [shipped] = COOLDOWN_CANDIDATES;
+      const { seeds } = runReadinessSim({ worlds, seconds: 240, bpms: [bpm], candidates: [shipped] });
+      worlds.forEach(({ x, y, actors }, i) => {
+        const noiseMap = simNoiseMap(x, y);
+        const env = { bpm, worldKey: `${x}:${y}` };
+        const start = buildSongSimRoster(noiseMap, env);
+        let song = start.song;
+        const r = runLoopSim({
+          world: buildLoopWorld(actors, noiseMap),
+          roster: start.roster,
+          bpm,
+          seconds: 240,
+          rand: alea(`loop-sim:${x}:${y}:${bpm}`),
+          step: (roster, measure) => {
+            const next = stepSongLifecycle(roster as SongLifecycleSnapshot[], song, measure, env);
+            song = next.song;
+            return next.roster;
+          },
+          cooldown: shipped.cooldown,
+          door: true,
+        });
+        expect(seeds[i], `${x}:${y}`).toEqual({
+          label: shipped.label,
+          bpm,
+          x,
+          y,
+          sites: buildLoopWorld(actors, noiseMap).sites.length,
+          waitingShare: r.activeSeconds > 0 ? r.waitingSeconds / r.activeSeconds : 0,
+          longestWait: Math.max(0, ...r.waits),
+          switchesPerStint: r.stints > 0 ? r.switches / r.stints : 0,
+          turnBacks: r.turnBacks,
+        });
+      });
+    });
+
     it('is deterministic and store-free once the worlds are placed', () => {
       const a = runReadinessSim({ worlds, seconds: 60 });
       const getState = vi.spyOn(useLocaleStore, 'getState');
@@ -1386,7 +1424,7 @@ describe('loop sim (Phase 43 Task 15 — readiness and handoff, spec §5.2)', ()
       if (process.env.LIFECYCLE_SIM_REPORT) console.log(`\n${formatReadinessReport(rows, seeds)}`);
     }, 120_000);
 
-    // Roadmap 94 Task 19: the shift step with the door on.
+    // Roadmap 94 Task 19: the door on (the song step since roadmap 97 Task 36).
     it('a few worlds at 110 BPM: members reach their ports, nobody charges while visible', () => {
       const few = SIM_SEED_COORDS.slice(0, 121).filter((_, i) => i % 30 === 0).map(({ x, y }) => ({ x, y, actors: placedWorld(x, y).actors }));
       const { rows } = runReadinessSim({ worlds: few, bpms: [110], candidates: COOLDOWN_CANDIDATES.slice(0, 1) });
