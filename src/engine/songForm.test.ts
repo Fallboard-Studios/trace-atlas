@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   castGroups,
   castOf,
+  chordRowAt,
+  forecast,
   holdFor,
   openSong,
   passChoices,
@@ -664,5 +666,125 @@ describe('stepSong (spec §1.8, §1.11)', () => {
     const before = JSON.stringify(opened);
     stepSong(opened, 500, envAt(150), R.three);
     expect(JSON.stringify(opened)).toBe(before);
+  });
+});
+
+// ========================================
+// THE FORECAST AND THE CHORDS (§1.8, §1.10)
+// ========================================
+
+/** Whether a state is in its song's gap. */
+const inGap = (s: SongState) => s.section.index === songOf(KEY, s.songIndex).sections.length;
+
+/** The chord-table row of a measure inside `state`'s section, written from §1.10: chord floor((m - first bar) / hold)
+ *  of its progression, round and round; in a gap, the song's last section's last row. */
+function oracleRow(state: SongState, m: number): number {
+  const song = songOf(KEY, state.songIndex);
+  const section = song.sections[state.section.index] ?? song.sections[song.sections.length - 1];
+  const rows = PROGRESSIONS.find((p) => p.id === section.progressionId)!.chords;
+  if (inGap(state)) return rows[rows.length - 1];
+  return rows[Math.floor((m - state.section.start) / state.section.hold) % rows.length];
+}
+
+describe('forecast (spec §1.8)', () => {
+  it('equals what stepSong then lays out, section for section through the next song first, from every section of three songs', () => {
+    const run = expectedRun(40, 0, 60, R.four);
+    // Every state of the run whose next song's first section is still inside the run.
+    const lastFirst = run.map((s, i) => (s.section.index === 0 ? i : -1)).filter((i) => i >= 0).pop()!;
+    for (let i = 0; i < lastFirst; i += 1) {
+      const nextFirst = run.findIndex((s, j) => j > i && s.section.index === 0);
+      expect(forecast(run[i], envAt(60), R.four), `from ${i}`).toEqual(run.slice(i + 1, nextFirst + 1).map((s) => s.section));
+    }
+  });
+
+  it('includes the gap, and from inside a gap is the next song first section alone', () => {
+    const run = expectedRun(20, 0, 60, R.four);
+    const gapAt = run.findIndex(inGap);
+    const fromLast = forecast(run[gapAt - 1], envAt(60), R.four);
+    expect(fromLast).toEqual([run[gapAt].section, run[gapAt + 1].section]);
+    expect(fromLast[0].cast).toEqual([]);
+    expect(forecast(run[gapAt], envAt(60), R.four)).toEqual([run[gapAt + 1].section]);
+  });
+
+  it('lays the sections to come out at the tempo and the companies handed in, not those of the section playing', () => {
+    const opened = openSong(0, envAt(60), R.four);
+    const moved = R.four.map((r) => (r.id === 'r6' ? { ...r, companyId: 'co-B' } : r));
+    const ahead = forecast(opened, envAt(150), moved);
+    expect(ahead[0]).toEqual(expectedSection(0, 1, opened.section.bars, 150, moved));
+    expect(ahead.every((s) => s.hold === 4)).toBe(true);
+    expect(ahead[0].cast).toContain('r6');
+  });
+});
+
+describe('chordRowAt (spec §1.10)', () => {
+  /** The chorus of Kryndara's opener, laid by hand on measure 101 with a hold of 2. */
+  const chorusIndex = songOf(KEY, 0).sections.findIndex((s) => s.type === 'chorus');
+  const chorus = songOf(KEY, 0).sections[chorusIndex];
+  const rows = PROGRESSIONS.find((p) => p.id === chorus.progressionId)!.chords;
+  const laid: SongState = {
+    songIndex: 0,
+    section: { index: chorusIndex, start: 101, bars: rows.length * 2 * chorus.passes, hold: 2, cast: [] },
+  };
+
+  it('plays the progression first row on the section first bar, a row for the hold, and starts again each pass', () => {
+    for (let bar = 0; bar < laid.section.bars; bar += 1) {
+      expect(chordRowAt(laid, 101 + bar, envAt(60)), `bar ${bar}`).toBe(rows[Math.floor(bar / 2) % rows.length]);
+    }
+    expect(chordRowAt(laid, 101, envAt(60))).toBe(rows[0]);
+    expect(chordRowAt(laid, 101 + rows.length * 2, envAt(60))).toBe(rows[0]);
+  });
+
+  it('counts the chord from the section first bar, not from the measure: a hold of 4 on measure 6', () => {
+    const odd: SongState = { ...laid, section: { ...laid.section, start: 6, hold: 4, bars: rows.length * 4 * chorus.passes } };
+    expect(chordRowAt(odd, 6, envAt(150))).toBe(rows[0]);
+    expect(chordRowAt(odd, 9, envAt(150))).toBe(rows[0]);
+    expect(chordRowAt(odd, 10, envAt(150))).toBe(rows[1]);
+  });
+
+  it('plays the first row before the section first bar', () => {
+    expect(chordRowAt(laid, 100, envAt(60))).toBe(rows[0]);
+    expect(chordRowAt(laid, 0, envAt(60))).toBe(rows[0]);
+  });
+
+  it('reads a measure past the section playing from the forecast, through the gap and into the next song', () => {
+    const run = expectedRun(20, 0, 60, R.four);
+    const from = run.findIndex(inGap) - 2;
+    const nextFirst = run.findIndex((s, j) => j > from && s.section.index === 0);
+    for (const state of run.slice(from + 1, nextFirst + 1)) {
+      for (let bar = 0; bar < state.section.bars; bar += 1) {
+        const m = state.section.start + bar;
+        expect(chordRowAt(run[from], m, envAt(60)), `song ${state.songIndex} section ${state.section.index} bar ${bar}`).toBe(
+          oracleRow(state, m),
+        );
+      }
+    }
+  });
+
+  it('holds the last row the song played through its gap, whether playing or forecast', () => {
+    const song = songOf(KEY, 0);
+    const last = song.sections[song.sections.length - 1];
+    const lastRows = PROGRESSIONS.find((p) => p.id === last.progressionId)!.chords;
+    const lastRow = lastRows[lastRows.length - 1];
+    const run = expectedRun(20, 0, 60, R.four);
+    const gap = run.find(inGap)!;
+    for (let bar = 0; bar < gap.section.bars; bar += 1) {
+      expect(chordRowAt(gap, gap.section.start + bar, envAt(60))).toBe(lastRow);
+      expect(chordRowAt(run[0], gap.section.start + bar, envAt(60))).toBe(lastRow);
+    }
+  });
+
+  it('agrees with stepping: the row of every measure of three songs is the same read from the opener or from the section playing', () => {
+    const run = expectedRun(30, 0, 60, R.four);
+    const end = run[run.length - 1].section.start;
+    let now = run[0];
+    for (let m = 0; m < end; m += 1) {
+      now = stepSong(now, m, envAt(60), R.four);
+      expect(chordRowAt(run[0], m, envAt(60)), `${m}`).toBe(chordRowAt(now, m, envAt(60)));
+    }
+  });
+
+  it('is row 0 with no song', () => {
+    expect(chordRowAt(undefined, 0, envAt(60))).toBe(0);
+    expect(chordRowAt(undefined, 977, envAt(60))).toBe(0);
   });
 });

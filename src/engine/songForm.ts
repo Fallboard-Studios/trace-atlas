@@ -267,11 +267,11 @@ export function castOf(song: Song, index: number, groups: CastGroups): string[] 
 // THE STEP (§1.8, §1.11)
 // ========================================
 
-/** A progression's chord count, by id. */
-function chordCountOf(progressionId: string): number {
+/** A progression's chord-table rows, by id. */
+function rowsOf(progressionId: string): readonly number[] {
   const progression = PROGRESSIONS.find((p) => p.id === progressionId);
   if (!progression) throw new Error(`songForm: no progression ${progressionId}`);
-  return progression.chords.length;
+  return progression.chords;
 }
 
 /**
@@ -287,7 +287,7 @@ function layOut(songIndex: number, index: number, start: number, env: SongEnv, r
     const bars = Math.max(1, Math.round((song.gapSeconds * env.bpm) / (60 * BEATS_PER_MEASURE)));
     return { index: song.sections.length, start, bars, hold, cast: [] };
   }
-  const bars = sectionBars(chordCountOf(section.progressionId), hold, section.passes);
+  const bars = sectionBars(rowsOf(section.progressionId).length, hold, section.passes);
   return { index, start, bars, hold, cast: castOf(song, index, castGroups(roster, songIndex)) };
 }
 
@@ -318,4 +318,45 @@ export function stepSong(song: SongState, measure: number, env: SongEnv, roster:
     now = { songIndex, section: layOut(songIndex, index, now.section.start + now.section.bars, env, roster) };
   }
   return now;
+}
+
+// ========================================
+// THE FORECAST AND THE CHORDS (§1.8, §1.10)
+// ========================================
+
+/**
+ * The sections after the one playing, through the next song's first (§1.8), laid out as stepSong would lay them if the
+ * tempo and the companies stayed as handed in: the rest of the song, its gap, the next song's first section. From
+ * inside a gap, the next song's first section alone. What the docking step reads to move robots before a bar line.
+ */
+export function forecast(song: SongState, env: SongEnv, roster: readonly CastRobot[]): LaidSection[] {
+  const ahead: LaidSection[] = [];
+  let now = song;
+  do {
+    const { songIndex, index } = nextPlace(now, env);
+    now = { songIndex, section: layOut(songIndex, index, now.section.start + now.section.bars, env, roster) };
+    ahead.push(now.section);
+  } while (now.section.index !== 0);
+  return ahead;
+}
+
+/**
+ * The chord-table row `measure` plays (§1.10). In the section it falls in, chord floor((measure − its first bar) ÷ its
+ * hold) of its progression, round and round, so every section starts on its first chord and a pass starts it again. A
+ * measure past the section playing is read from the sections to come, laid out at `env` as the forecast lays them (a
+ * section's bars never depend on its cast, so no roster is read). In a gap, the last row the song played; before the
+ * section's first bar, its first row; with no song, row 0.
+ */
+export function chordRowAt(song: SongState | undefined, measure: number, env: SongEnv): number {
+  if (!song) return 0;
+  const at = stepSong(song, measure, env, []);
+  const sections = songOf(env.worldKey, at.songIndex).sections;
+  const section = sections[at.section.index];
+  if (!section) {
+    const lastRows = rowsOf(sections[sections.length - 1].progressionId);
+    return lastRows[lastRows.length - 1];
+  }
+  const rows = rowsOf(section.progressionId);
+  const chord = Math.max(0, Math.floor((measure - at.section.start) / at.section.hold));
+  return rows[chord % rows.length];
 }
