@@ -2,7 +2,7 @@
 
 Confirmed via `interview-me` on 2026-11-14 (five questions; the first guess was wrong and reshaped the work: not
 "silent when hidden" but a measure-long fade at the port), ahead of a `spec-driven-development` pass. Backlog
-[84](../todo/backlog.md#84-audio-keep-a-robot-playing-until-it-is-in-the-station), raised during the note cloud's
+[84](../todo/archive/backlog-archive.md#84-audio-keep-a-robot-playing-until-it-is-in-the-station), raised during the note cloud's
 spike ([intent](robot-note-cloud.md)): the cloud shows what a robot plays, so a robot that goes quiet mid-swim shows it.
 
 ## Outcome
@@ -81,7 +81,7 @@ for one more entire measure, but the volume should ramp down to 0 during that me
 
 - **A fade-in on the way out.** No ramp up; the exit is unchanged. If the asymmetry shows once the entry is seen, it is
   a follow-up, not part of this.
-- **Backlog [74](../todo/backlog.md#74-audio-fade-a-robot-in-and-out-on-its-station-arcs)'s fade** is not built. Its
+- **Backlog [74](../todo/archive/backlog-archive.md#74-audio-fade-a-robot-in-and-out-on-its-station-arcs)'s fade** is not built. Its
   fade-out is superseded by this item on the way in; its fade-in is the follow-up above. 74 stays off the plan.
 - **Moving the landing.** The `Recalled` → `Docked` landing does not wait for the swim; that would put wall-clock swim
   times into the docking machine and break replay.

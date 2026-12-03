@@ -1,13 +1,15 @@
 # Idea: The score — editable chords, a clock with two rulers, hand-edited parts
 
-**Status: idea**, 2026-11-14. A conversation with Crawford that began as "make the chord palette editable" and widened
+**Status: closed 2026-12-02, not built** (Crawford: the app is a music box, not a composition tool, so roadmap 90 is
+archived; see [the launch scope](launch-scope.md)). An idea of 2026-11-14:
+a conversation with Crawford that began as "make the chord palette editable" and widened
 to the mental model behind it. Not interviewed, not specced, nothing built. Recorded as roadmap
 [90](../todo/roadmap.md#90-the-score-editable-chords-a-clock-with-two-rulers-hand-edited-parts). It takes in backlog
 [7](../todo/backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter),
-[20](../todo/backlog.md#20-audio-user-authored-progressions-and-tags-editor-ui--maybe) and
+[20](../todo/archive/backlog-archive.md#20-audio-user-authored-progressions-and-tags-editor-ui--maybe) and
 [65](../todo/backlog.md#65-robot-a-melody-strip-under-the-accents-slider-and-later-editing-the-notes), and touches
-[86](../todo/backlog.md#86-world-move-the-whole-world-to-a-measure) and
-[87](../todo/backlog.md#87-composition-loops-recordings-from-measure-to-measure-links-at-a-measure).
+[86](../todo/archive/backlog-archive.md#86-world-move-the-whole-world-to-a-measure) and
+[87](../todo/archive/backlog-archive.md#87-composition-loops-recordings-from-measure-to-measure-links-at-a-measure).
 
 Crawford's points, Claude's leans and the open questions are kept apart below. A lean is not a decision.
 

@@ -345,7 +345,7 @@ Separate items:
 - **Fixed-width boundary lines and the edit flicker's removal** — backlog 85 (Crawford, 2026-11-12: yes, as its own
   item).
 - **Keeping a robot playing until it is in its station** — backlog
-  [84](../todo/backlog.md#84-audio-keep-a-robot-playing-until-it-is-in-the-station). Until then a recalled robot goes
+  [84](../todo/archive/backlog-archive.md#84-audio-keep-a-robot-playing-until-it-is-in-the-station). Until then a recalled robot goes
   quiet within a measure and its notes stop with it, part-way home.
 - **The chord cycle's timing and the steps' alignment** — backlog 82 and 83, fixed and archived (PR #635).
 - **Moving the world to a measure, and loops, recordings and links at a measure** — backlog 86 and 87. The cloud
