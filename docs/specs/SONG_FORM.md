@@ -149,22 +149,25 @@ bit".
 
 **bars = chords in the progression × the hold × the passes.**
 
-**The hold** is the bars one chord lasts. It is the world's alone (§7.1 A1): 1 bar under 60 BPM, 2 from 60 to under
-120, 4 from 120. A section takes its hold from the tempo on its first bar and keeps it to its last.
+**The hold** is the bars one chord lasts. It is the world's alone (§7.1 A1): 1 bar under 80 BPM, 2 from 80 to under
+160, 4 from 160. A section takes its hold from the tempo on its first bar and keeps it to its last. **Moved at Gate A**
+(Crawford, 2026-12-03, "go with option 2"): the thresholds were the intent's 60 and 120, which gave a chord 4 to 8
+seconds from 30 BPM up and put most of the long shapes past seven minutes (§1.5).
 
 | Tempo | Hold | One chord lasts |
 |---|---|---|
 | 20 (the slider's floor) | 1 | 12 s |
 | 25 (the slowest seeded) | 1 | 9.6 s |
-| 30 | 1 | 8 s |
-| 59 | 1 | 4.1 s |
-| 60 | 2 | 8 s |
-| 119 | 2 | 4.0 s |
-| 120 | 4 | 8 s |
+| 40 | 1 | 6 s |
+| 79 | 1 | 3.0 s |
+| 80 | 2 | 6 s |
+| 120 | 2 | 4 s |
+| 159 | 2 | 3.0 s |
 | 160 (the fastest seeded) | 4 | 6 s |
 | 200 (the slider's top) | 4 | 4.8 s |
 
-So from 30 BPM up a chord lasts 4 to 8 seconds, as the intent has it. **(worked)**
+So from 40 BPM up a chord lasts 3 to 6 seconds. Under 40 a chord holds one bar and cannot be shorter: 6 to 9.6
+seconds across the seeded tempos. **(worked)**
 
 **The passes:**
 
@@ -177,16 +180,16 @@ So from 30 BPM up a chord lasts 4 to 8 seconds, as the intent has it. **(worked)
 | Outro | 1 | Claude's |
 | The four small sections | 1 | His |
 
-With the drafted progressions **(worked)**, at 4 and at 8 seconds a chord:
+With the drafted progressions **(worked)**, at 3 and at 6 seconds a chord (Gate A's thresholds):
 
 | Section | Chords | Lasts |
 |---|---|---|
-| Intro | 6 | 24 to 48 s |
-| Verse | 10, 12, 15 or 16 | 40 to 128 s |
-| Chorus | 12 or 16 | 48 to 128 s |
-| Bridge | 8 | 32 to 64 s |
-| Outro | 4 | 16 to 32 s |
-| A small section | 2 | 8 to 16 s |
+| Intro | 6 | 18 to 36 s |
+| Verse | 10, 12, 15 or 16 | 30 to 96 s |
+| Chorus | 12 or 16 | 36 to 96 s |
+| Bridge | 8 | 24 to 48 s |
+| Outro | 4 | 12 to 24 s |
+| A small section | 2 | 6 to 12 s |
 
 Two verses of one song differ by one pass at most, on the same chords with the same robots.
 
@@ -203,26 +206,29 @@ the nine section types is used. The opener starts on its intro (Q2, his answer).
 | **Back to the verse** | Verse intro · Verse · Chorus · Chorus outro · Verse intro · Verse · Outro | 42 to 58 |
 
 **How long each lasts (worked).** The intent asked for every shape in seconds at both ends of each hold before a
-shape is written. A chord lasts 4 seconds at the fast end of a hold (59, 119 BPM) and 8 at the slow end (30, 60, 120
-BPM):
+shape is written. With Gate A's thresholds a chord lasts about 3 seconds at the fast end of a hold (79, 159 BPM) and 6
+at the slow end (40, 80, 160 BPM):
 
-| Shape | Fast end of a hold (4 s) | Slow end (8 s) | At 25 BPM (9.6 s) |
+| Shape | Fast end of a hold (3 s) | Slow end (6 s) | At 25 BPM (9.6 s) |
 |---|---|---|---|
-| The opener | 2:56 to 3:52 | 5:52 to 7:44 | 7:02 to 9:17 |
-| Two verses | 3:52 to 5:12 | 7:44 to 10:24 | 9:17 to 12:29 |
-| The bridge | 3:44 to 4:40 | 7:28 to 9:20 | 8:58 to 11:12 |
-| Back to the verse | 2:48 to 3:52 | 5:36 to 7:44 | 6:43 to 9:17 |
+| The opener | 2:12 to 2:54 | 4:24 to 5:48 | 7:02 to 9:17 |
+| Two verses | 2:54 to 3:54 | 5:48 to 7:48 | 9:17 to 12:29 |
+| The bridge | 2:48 to 3:30 | 5:36 to 7:00 | 8:58 to 11:12 |
+| Back to the verse | 2:06 to 2:54 | 4:12 to 5:48 | 6:43 to 9:17 |
 
-- **"2 to 7 minutes, roughly" does not hold for the two four-section shapes.** A song with two verses and two
-  choruses, at his repeat counts and a chord of 4 to 8 seconds, runs 3:52 to 10:24. Where a chord lasts 6 seconds or
-  more (40 BPM and under, 60 to 80, 120 to 160) the longer draws of Two verses and The bridge run past seven minutes,
-  and at 8 seconds a chord every draw of them does. The two three-section shapes fit, or nearly, from 30 BPM up.
-- **Three levers, all his** (Q1): strike a shape; strike the "4" from "3 or 4"; or move the hold's thresholds. At 80
-  and 160 BPM a chord lasts 3 to 6 seconds from 40 BPM up, and Two verses runs 2:54 to 7:48. The cost is that worlds
-  from 60 to 80 BPM then change chord twice as often as today, as the slow ones already will.
-- **Kept as drafted (Q1; Crawford, 2026-12-02: "keep"):** the intent's 60 and 120, with all four shapes, and Gate
-  A's run in front of him before he listens. The three levers stay his at Gate A.
-- **The opener reaches its chorus in 24 to 48 seconds** from 30 BPM up (58 at 25 BPM, 72 at the slider's floor), so
+- **From 40 BPM up, "2 to 7 minutes, roughly" holds but for the longest Two verses.** Every shape fits at the fast
+  end of a hold. At the slow end the Two verses draws of more than 70 chords run past seven minutes, to 7:48; The
+  bridge reaches 7:00 at most. Gate A's run: 91.3 % of songs inside 2 to 7 minutes at 40, 80 and 160 BPM, 100 % at
+  60, 79, 120, 159 and 200.
+- **Under 40 BPM the songs run long,** and no threshold can help: a chord already holds one bar. At 25 BPM (the
+  slowest seeded tempo, not in Classic's 40 to 100) 2.0 % of songs fit, and at the slider's 20 none.
+- **Three levers, all his** (Q1): strike a shape; strike the "4" from "3 or 4"; or move the hold's thresholds.
+- **At Gate A he moved the thresholds** (Crawford, 2026-12-03: "go with option 2", from 60 and 120 to 80 and 160).
+  The cost: worlds from 60 to 80 BPM change chord every bar where they would have held two, and worlds from 120 to
+  160 every two bars where they would have held four. With 60 and 120 (as drafted and kept on 2026-12-02 at his
+  "keep") a chord lasted 4 to 8 seconds from 30 BPM up and the slow end of each hold ran 5:36 to 10:24; Gate A's first
+  run put 30.6 % of songs inside 2 to 7 minutes at 60 and 120 BPM. No shape was struck and no pass count changed.
+- **The opener reaches its chorus in 18 to 36 seconds** from 40 BPM up (58 at 25 BPM, 72 at the slider's floor), so
   "inside about 70 seconds" holds for every seeded tempo.
 
 ### 1.6 The setlist
@@ -632,7 +638,7 @@ export const GAP_SECONDS_MAX = 20;         // Crawford
 
 **`songForm.test.ts`**
 
-- The hold at 20, 59, 60, 119, 120 and 200 BPM.
+- The hold at 20, 25, 40, 79, 80, 120, 159, 160 and 200 BPM (Gate A's thresholds).
 - The passes for each section type and for progressions of 2, 4 and 5 chords; a section's bars.
 - A world's setlist is the same whichever song is asked first; every shape is in it before one repeats; no two songs
   alike; song 0 is the opener and is never a slot.
@@ -696,8 +702,9 @@ and adds a case only if they do not.
 
 ### 5.3 Runs (the proof; not tests)
 
-**The song run,** over the 121-coordinate grid, the opener and one whole setlist a world, at 25, 59, 60, 119, 120 and
-160 BPM, and at the slider's 20 and 200:
+**The song run,** over the 121-coordinate grid, the opener and one whole setlist a world, at 25, 40, 79, 80, 159 and
+160 BPM (the seeded ends and the hold's edges since Gate A), 60 and 120 (the old edges), and at the slider's 20 and
+200:
 
 - each song in seconds, by shape (shortest, median, longest), beside §1.5's worked table, and the share from 2 to 7
   minutes;
@@ -766,7 +773,8 @@ First cuts; Gate A may move any of them.
 
 - **A1. The hold is the world's alone.** A progression does not say how long its own chords hold. The intent left
   this to the spec.
-- **A2. The thresholds stay at 60 and 120,** the intent's "about", though §1.5 shows what they cost (Q1).
+- **A2. The thresholds stay at 60 and 120,** the intent's "about", though §1.5 shows what they cost (Q1). **Moved at
+  Gate A** to 80 and 160 (Crawford, 2026-12-03: "go with option 2"; §1.4, §1.5).
 - **A3. The passes not his:** 3 or 4 for a shorter progression, 2 for a bridge and an intro, 1 for an outro.
 - **A4. Twelve progressions, and the small ones are two chords,** against the intent's "a handful" of "three to
   six".
@@ -802,6 +810,8 @@ First cuts; Gate A may move any of them.
 
 - **Q1. The long songs.** Two verses and The bridge run past seven minutes wherever a chord lasts 6 seconds or more,
   and to 10:24 at the longest (§1.5). **Answered: keep.** All four shapes on 60 and 120; Gate A's run decides.
+  **Gate A, 2026-12-03:** the run put 30.6 % of songs inside 2 to 7 minutes at 60 and 120 BPM; Crawford moved the
+  thresholds to 80 and 160 ("go with option 2") and kept all four shapes and the pass counts.
 - **Q2. The opener.** **Answered: the intro.** It starts on an intro, so a stranger hears a section change inside 48
   seconds; the intro's players are then out for under 24 seconds before they turn.
 - **Q3. Who takes the chorus.** **Answered: "turn it".** The chorus turns with the song as the verse does (§1.7).

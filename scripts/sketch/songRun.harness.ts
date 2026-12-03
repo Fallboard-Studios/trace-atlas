@@ -4,7 +4,8 @@
 // Gate A's numbers. Not a test: it asserts nothing, because a measurement is not a gate. Run it with
 // `npm run sketch:songs` (vitest.sketch.config.ts with this file named), so `npm test` never runs it. It prints:
 // - the song run: the song sim over the 121-coordinate grid, the opener and one whole setlist a world, at the seeded
-//   tempos the hold turns on (25, 59, 60, 119, 120, 160) and the slider's ends (20, 200), as formatSongReport's four
+//   seeded tempos 25 and 40, the tempos the hold turns on (79, 80, 159, 160), 60 and 120 (the hold's old edges, kept
+//   for the before and after of Gate A's move) and the slider's ends (20, 200), as formatSongReport's four
 //   tables, then each shape's seconds beside spec §1.5's worked table at that tempo, then each song's first bar after
 //   its gap (the gaps of one bar, and the first cast's robots not yet Active on it: the plan's risk table);
 // - the loop sim on the song step: the work loop over the placed grid at 20, 110 and 200 BPM for ten minutes, the door
@@ -46,8 +47,9 @@ import type { SongState } from '@/types/song';
 // CONSTANTS
 // ========================================
 
-/** The song run's tempos (spec §5.3): the slider's floor, the seeded ends and the hold's edges, the slider's top. */
-const SONG_BPMS = [20, 25, 59, 60, 119, 120, 160, 200];
+/** The song run's tempos (spec §5.3): the slider's floor, the seeded ends and the hold's edges (80 and 160 since Gate
+ *  A), 40 (where a chord's 3 to 6 seconds begins), 60 and 120 (the old edges), the slider's top. */
+const SONG_BPMS = [20, 25, 40, 60, 79, 80, 120, 159, 160, 200];
 
 /** The seeded tempos (spec §1.4: 25 to 160 across the themes), where the opener's chorus is held to 70 seconds. */
 const SEEDED_MIN_BPM = 25;

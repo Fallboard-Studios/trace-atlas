@@ -30,15 +30,15 @@ import type { CastRole, LaidSection, SectionType, Song, SongShape, SongState } f
 const barSeconds = (bpm: number) => 240 / bpm;
 
 describe('holdFor (spec §1.4, the hold table)', () => {
-  // [tempo, hold, seconds one chord lasts], as §1.4's table has them.
+  // [tempo, hold, seconds one chord lasts], as §1.4's table has them (thresholds 80 and 160, Gate A, 2026-12-03).
   const TABLE: [number, 1 | 2 | 4, number][] = [
     [20, 1, 12],
     [25, 1, 9.6],
-    [30, 1, 8],
-    [59, 1, 4.1],
-    [60, 2, 8],
-    [119, 2, 4.0],
-    [120, 4, 8],
+    [40, 1, 6],
+    [79, 1, 3.0],
+    [80, 2, 6],
+    [120, 2, 4],
+    [159, 2, 3.0],
     [160, 4, 6],
     [200, 4, 4.8],
   ];
@@ -48,18 +48,18 @@ describe('holdFor (spec §1.4, the hold table)', () => {
     expect(holdFor(bpm) * barSeconds(bpm)).toBeCloseTo(seconds, 1);
   });
 
-  it('changes on the thresholds, not either side of them: 59.99 is 1, 60 is 2, 119.99 is 2, 120 is 4', () => {
-    expect(holdFor(59.99)).toBe(1);
-    expect(holdFor(60)).toBe(2);
-    expect(holdFor(119.99)).toBe(2);
-    expect(holdFor(120)).toBe(4);
+  it('changes on the thresholds, not either side of them: 79.99 is 1, 80 is 2, 159.99 is 2, 160 is 4', () => {
+    expect(holdFor(79.99)).toBe(1);
+    expect(holdFor(80)).toBe(2);
+    expect(holdFor(159.99)).toBe(2);
+    expect(holdFor(160)).toBe(4);
   });
 
-  it('from 30 BPM up a chord lasts 4 to 8 seconds, at every whole tempo to 200', () => {
-    for (let bpm = 30; bpm <= 200; bpm += 1) {
+  it('from 40 BPM up a chord lasts 3 to 6 seconds, at every whole tempo to 200', () => {
+    for (let bpm = 40; bpm <= 200; bpm += 1) {
       const seconds = holdFor(bpm) * barSeconds(bpm);
-      expect(seconds, `${bpm} BPM`).toBeGreaterThanOrEqual(4);
-      expect(seconds, `${bpm} BPM`).toBeLessThanOrEqual(8);
+      expect(seconds, `${bpm} BPM`).toBeGreaterThanOrEqual(3);
+      expect(seconds, `${bpm} BPM`).toBeLessThanOrEqual(6);
     }
   });
 });
@@ -641,11 +641,11 @@ describe('stepSong (spec §1.8, §1.11)', () => {
   it('keeps a section bars and hold through a tempo change inside it; the next takes the hold of the tempo then', () => {
     const opened = openSong(0, envAt(60), R.four);
     const end = opened.section.bars;
-    for (let m = 1; m < end; m += 1) expect(stepSong(opened, m, envAt(150), R.four)).toBe(opened);
-    const next = stepSong(opened, end, envAt(150), R.four);
-    expect(next.section).toEqual(expectedSection(0, 1, end, 150, R.four));
+    for (let m = 1; m < end; m += 1) expect(stepSong(opened, m, envAt(170), R.four)).toBe(opened);
+    const next = stepSong(opened, end, envAt(170), R.four);
+    expect(next.section).toEqual(expectedSection(0, 1, end, 170, R.four));
     expect(next.section.hold).toBe(4);
-    expect(opened.section.hold).toBe(2);
+    expect(opened.section.hold).toBe(1);
   });
 
   it('keeps a section cast through a company edit inside it; the next section reads the companies then', () => {
@@ -709,8 +709,8 @@ describe('forecast (spec §1.8)', () => {
   it('lays the sections to come out at the tempo and the companies handed in, not those of the section playing', () => {
     const opened = openSong(0, envAt(60), R.four);
     const moved = R.four.map((r) => (r.id === 'r6' ? { ...r, companyId: 'co-B' } : r));
-    const ahead = forecast(opened, envAt(150), moved);
-    expect(ahead[0]).toEqual(expectedSection(0, 1, opened.section.bars, 150, moved));
+    const ahead = forecast(opened, envAt(170), moved);
+    expect(ahead[0]).toEqual(expectedSection(0, 1, opened.section.bars, 170, moved));
     expect(ahead.every((s) => s.hold === 4)).toBe(true);
     expect(ahead[0].cast).toContain('r6');
   });

@@ -1763,12 +1763,12 @@ describe('stepShiftLifecycle (roadmap 94)', () => {
 // THE SONG STEP (roadmap 97, docs/specs/SONG_FORM.md §1.8, §1.9, §1.11)
 // ========================================
 describe('stepSongLifecycle (roadmap 97)', () => {
-  // World '0:0' at 60 BPM, its opener laid out from measure 100 on the roster below (the fixture case pins it): the
-  // intro 100-111 casts the freelancers, the chorus 112-135 company A, the verse 136-159 company B, the chorus 160-183
-  // and the outro 184-191 company A, the gap 192-194 nobody, and song 1's verse intro from 195 company C (the companies
-  // turn one place a song). The recall lead at 60 BPM is 6 bars.
-  const ENV: SongEnv = { bpm: 60, worldKey: '0:0' };
-  const LEAD = 6;
+  // World '0:0' at 80 BPM (a hold of 2), its opener laid out from measure 100 on the roster below (the fixture case
+  // pins it): the intro 100-111 casts the freelancers, the chorus 112-135 company A, the verse 136-159 company B, the
+  // chorus 160-183 and the outro 184-191 company A, the gap 192-195 nobody, and song 1's verse intro from 196 company C
+  // (the companies turn one place a song). The recall lead at 80 BPM is 8 bars.
+  const ENV: SongEnv = { bpm: 80, worldKey: '0:0' };
+  const LEAD = 8;
   const COMPANY_OF: Record<string, string | undefined> = { a1: 'A', a2: 'A', b1: 'B', b2: 'B', c1: 'C', f1: undefined, f2: undefined };
   const IDS = Object.keys(COMPANY_OF);
   const laid = (songIndex: number, index: number, start: number, bars: number, cast: string[]): SongState => ({
@@ -1810,8 +1810,8 @@ describe('stepSongLifecycle (roadmap 97)', () => {
       [2, 136, 24, ['b1', 'b2']],
       [3, 160, 24, ['a1', 'a2']],
       [4, 184, 8, ['a1', 'a2']],
-      [5, 192, 3, []],
-      [0, 195, 4, ['c1']],
+      [5, 192, 4, []],
+      [0, 196, 4, ['c1']],
     ]);
   });
 
@@ -1846,7 +1846,7 @@ describe('stepSongLifecycle (roadmap 97)', () => {
       expect(stepOne(INTRO, 101, {}, 'a1').entersAtMeasure).toBe(112);
       expect(stepOne(INTRO, 101, {}, 'b1').entersAtMeasure).toBe(136);
       // The next song's first section is in the forecast too.
-      expect(stepOne(INTRO, 101, {}, 'c1').entersAtMeasure).toBe(195);
+      expect(stepOne(INTRO, 101, {}, 'c1').entersAtMeasure).toBe(196);
       // From the last chorus no section to come casts company B: no entrance, and a stale one is dropped.
       const b1 = stepOne(LAST_CHORUS, 161, { b1: { entersAtMeasure: 170, exitsAtMeasure: 159 } }, 'b1');
       expect(b1.entersAtMeasure).toBeUndefined();
@@ -1915,16 +1915,16 @@ describe('stepSongLifecycle (roadmap 97)', () => {
     it('at an ending every robot out lands Docked on the gap’s first bar, and nobody is out on any bar of the gap', () => {
       // Company A plays the song out; company B, out from an earlier section, is let go at once.
       const out = { docking: DockingState.Active };
-      const at = walk({ a1: out, a2: out, b1: out, b2: out }, LAST_CHORUS, 160, 194);
+      const at = walk({ a1: out, a2: out, b1: out, b2: out }, LAST_CHORUS, 160, 195);
       for (const id of IDS) expect(at(192, id) === DockingState.Docked || id === 'c1', id).toBe(true);
-      for (let m = 192; m <= 194; m++) for (const id of IDS) expect(isOut(at(m, id)), `${id} m${m}`).toBe(false);
+      for (let m = 192; m <= 195; m++) for (const id of IDS) expect(isOut(at(m, id)), `${id} m${m}`).toBe(false);
     });
 
     it('the next song’s first cast begins Undocking on the gap’s last bar and lands Active on the song’s first bar', () => {
-      const at = walk({}, LAST_CHORUS, 160, 195);
-      expect([at(193, 'c1'), at(194, 'c1'), at(195, 'c1')]).toEqual([DockingState.Docked, DockingState.Undocking, DockingState.Active]);
+      const at = walk({}, LAST_CHORUS, 160, 196);
+      expect([at(194, 'c1'), at(195, 'c1'), at(196, 'c1')]).toEqual([DockingState.Docked, DockingState.Undocking, DockingState.Active]);
       // Nobody else: song 1's verse intro casts company C alone.
-      expect(IDS.filter((id) => at(195, id) === DockingState.Active)).toEqual(['c1']);
+      expect(IDS.filter((id) => at(196, id) === DockingState.Active)).toEqual(['c1']);
     });
 
     it('in a one-bar gap, a robot in the last cast and the first lands one bar late', () => {
@@ -1975,9 +1975,10 @@ describe('stepSongLifecycle (roadmap 97)', () => {
       m === measure ? roster.map((r) => (r.id === id ? { ...r, companyId } : r)) : roster;
 
     it('a robot recalled on the forecast that the bar line’s cast includes lands Docked on its hold, then comes straight back out', () => {
-      // f1 plays the intro and is recalled on 105 for the chorus, which casts company A. On the bar line it joins A.
+      // f1 plays the intro and is recalled on 103 for the chorus, which casts company A. On the bar line it joins A.
       const at = drive({ f1: { docking: DockingState.Active } }, INTRO, 100, 140, moveOn(112, 'f1', 'A'));
-      expect(at(105, 'f1').docking).toBe(DockingState.Recalled);
+      expect(at(102, 'f1').docking).toBe(DockingState.Active);
+      expect(at(103, 'f1').docking).toBe(DockingState.Recalled);
       expect(at(112, 'f1').docking).toBe(DockingState.Docked);
       expect(at(113, 'f1').docking).toBe(DockingState.Undocking);
       expect(at(114, 'f1').docking).toBe(DockingState.Active);
@@ -2000,7 +2001,7 @@ describe('stepSongLifecycle (roadmap 97)', () => {
       // leaves A, and the chorus is cast without it.
       const join = moveOn(101, 'f1', 'A');
       const leave = moveOn(112, 'f1', undefined);
-      const at = drive({ f1: { docking: DockingState.Active } }, INTRO, 100, 120, (m, r) => leave(m, join(m, r)));
+      const at = drive({ f1: { docking: DockingState.Active } }, INTRO, 100, 124, (m, r) => leave(m, join(m, r)));
       expect(at(111, 'f1').docking).toBe(DockingState.Active);
       expect(at(111, 'f1').exitsAtMeasure).toBe(135);
       const recalled = at(112, 'f1');
@@ -2011,10 +2012,10 @@ describe('stepSongLifecycle (roadmap 97)', () => {
     });
 
     it('a tempo jump that puts a recall in the past recalls on that tick, held to the bar line after its exit', () => {
-      // The chorus (112-135) was laid at 60 BPM, a lead of 6 bars (a recall on 129); at 200 BPM the lead is 20. A jump
-      // on any measure from 116 to 128 puts company A's recall (135 - 20 = 115) behind it.
-      for (const jump of [116, 122, 128]) {
-        const at = drive({ a1: { docking: DockingState.Active } }, CHORUS, 112, 136, undefined, (m) => (m >= jump ? 200 : 60));
+      // The chorus (112-135) was laid at 80 BPM, a lead of 8 bars (a recall on 127); at 200 BPM the lead is 20. A jump
+      // on any measure from 116 to 126 puts company A's recall (135 - 20 = 115) behind it.
+      for (const jump of [116, 121, 126]) {
+        const at = drive({ a1: { docking: DockingState.Active } }, CHORUS, 112, 136, undefined, (m) => (m >= jump ? 200 : 80));
         expect(at(jump - 1, 'a1').docking, `jump ${jump}`).toBe(DockingState.Active);
         const recalled = at(jump, 'a1');
         expect(recalled.docking, `jump ${jump}`).toBe(DockingState.Recalled);

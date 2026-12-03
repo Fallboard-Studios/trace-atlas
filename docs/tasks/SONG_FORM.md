@@ -7,8 +7,8 @@ its seven questions). Source intent: [docs/intent/song-form.md](../intent/song-f
 
 **Status:** plan written 2026-12-02. Crawford read it the same day, changed one decision (Open Question 8) and
 answered the other five as planned (Open Questions 9 to 13). No question is open. Part 1 (Tasks 1 to 13) merged as
-PR #670; this plan merged as PR #671. Tasks 14 to 28 are built on `feature/song-form`. The build is stopped at Gate A
-(Checkpoint E) for Crawford's read; Task 29 is next. The "Reviewed with Crawford" boxes are his to tick.
+PR #670; this plan merged as PR #671. Tasks 14 to 29 are built on `feature/song-form`; at Gate A Crawford moved the
+hold's thresholds to 80 and 160 (Task 29). Task 30 is next. The "Reviewed with Crawford" boxes are his to tick.
 
 ## Overview
 
@@ -1004,11 +1004,12 @@ names it in the commit. One commit per task.
 ### Checkpoint E: Gate A, the numbers (stop)
 - [x] `npm run build:types`, `npm run lint`, `npm test` clean.
 - [x] Results holds the song run and the loop sim, with every miss named.
-- [ ] **Crawford reads the run** and keeps or moves a shape, a row, a pass count or a threshold (spec §5.4; Q1's
-      three levers are his here). Nothing has been heard yet.
+- [x] **Crawford reads the run** and keeps or moves a shape, a row, a pass count or a threshold (spec §5.4; Q1's
+      three levers are his here). Nothing has been heard yet. 2026-12-03: "go with option 2", the thresholds to 80
+      and 160 (Results).
 - [ ] Reviewed with Crawford before Task 29. The build does not go on without his word.
 
-- [ ] **Task 29: the picks, pinned**
+- [x] **Task 29: the picks, pinned**
 
   **Description:** Crawford's moves at Gate A, applied to `songTables.ts` and the constants, written into the spec's
   tables, and the run made again. With no move this task is one line in Results saying so.
@@ -1017,14 +1018,14 @@ names it in the commit. One commit per task.
   and fails); Run — `npm run sketch:songs` again where only a number changes.
 
   **Acceptance criteria:**
-  - [ ] Every move he made is in the code, in the spec and in Results, with the date and his words.
-  - [ ] The run's rows after the moves are in Results beside the rows before.
-  - [ ] Each pin a move shifts is named in the commit, old to new.
+  - [x] Every move he made is in the code, in the spec and in Results, with the date and his words.
+  - [x] The run's rows after the moves are in Results beside the rows before.
+  - [x] Each pin a move shifts is named in the commit, old to new.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songForm.test.ts src/data/songTables.test.ts src/systems/lifecycleSim.test.ts`
+  - [x] `npx vitest run src/engine/songForm.test.ts src/data/songTables.test.ts src/systems/lifecycleSim.test.ts`
         passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Gate A.
 
@@ -1615,3 +1616,63 @@ Stints at every tempo: intro 1,498, verse intro 982, verse 1,877, chorus intro 9
 - **Freelancers are out little**: a median 9 % of a setlist's bars (no world's freelancers above 14 %); every robot
   is cast at least once in every setlist.
 - **Thin first bars** happen only at 20 and 25 BPM, where a gap is often one bar: 78 and 49 songs of 540.
+
+### Gate A's move: the hold's thresholds to 80 and 160 (Task 29, 2026-12-03)
+
+**Crawford's read, 2026-12-03:** "go with option 2", of four put to him in plain terms (keep; move the thresholds
+from 60 and 120 to 80 and 160; strike the "4" from "3 or 4"; strike a shape). `HOLD_SLOW_BELOW_BPM` 60 → 80 and
+`HOLD_FAST_FROM_BPM` 120 → 160. No shape struck, no pass count or cast row changed. Written into spec §1.4, §1.5, §5.1,
+§5.3, A2 and Q1.
+
+The run again, `npm run sketch:songs`. Its tempos moved with the edges: 40, 79, 80 and 159 are new; 59 and 119 are
+gone; 60 and 120 stay for the before and after.
+
+**The songs after the move, in m:ss (count: shortest, median, longest).**
+
+| BPM | opener | two-verses | bridge | back-to-verse | 2–7 min | Opener to its chorus |
+|---|---|---|---|---|---|---|
+| 20 | 121: 8:48, 10:00, 11:36 | 139: 11:36, 13:36, 15:36 | 139: 11:12, 12:24, 14:00 | 141: 8:24, 10:12, 11:36 | 0.0 % | 1:12, 1:12, 1:12 |
+| 25 | 121: 7:02, 8:00, 9:17 | 139: 9:17, 10:53, 12:29 | 139: 8:58, 9:55, 11:12 | 141: 6:43, 8:10, 9:17 | 2.0 % | 0:58, 0:58, 0:58 |
+| 40 | 121: 4:24, 5:00, 5:48 | 139: 5:48, 6:48, 7:48 | 139: 5:36, 6:12, 7:00 | 141: 4:12, 5:06, 5:48 | 91.3 % | 0:36, 0:36, 0:36 |
+| 60 | 121: 2:56, 3:20, 3:52 | 139: 3:52, 4:32, 5:12 | 139: 3:44, 4:08, 4:40 | 141: 2:48, 3:24, 3:52 | 100.0 % | 0:24, 0:24, 0:24 |
+| 79 | 121: 2:14, 2:32, 2:56 | 139: 2:56, 3:27, 3:57 | 139: 2:50, 3:08, 3:33 | 141: 2:08, 2:35, 2:56 | 100.0 % | 0:18, 0:18, 0:18 |
+| 80 | 121: 4:24, 5:00, 5:48 | 139: 5:48, 6:48, 7:48 | 139: 5:36, 6:12, 7:00 | 141: 4:12, 5:06, 5:48 | 91.3 % | 0:36, 0:36, 0:36 |
+| 120 | 121: 2:56, 3:20, 3:52 | 139: 3:52, 4:32, 5:12 | 139: 3:44, 4:08, 4:40 | 141: 2:48, 3:24, 3:52 | 100.0 % | 0:24, 0:24, 0:24 |
+| 159 | 121: 2:13, 2:31, 2:55 | 139: 2:55, 3:25, 3:55 | 139: 2:49, 3:07, 3:31 | 141: 2:07, 2:34, 2:55 | 100.0 % | 0:18, 0:18, 0:18 |
+| 160 | 121: 4:24, 5:00, 5:48 | 139: 5:48, 6:48, 7:48 | 139: 5:36, 6:12, 7:00 | 141: 4:12, 5:06, 5:48 | 91.3 % | 0:36, 0:36, 0:36 |
+| 200 | 121: 3:31, 4:00, 4:38 | 139: 4:38, 5:26, 6:14 | 139: 4:29, 4:58, 5:36 | 141: 3:22, 4:05, 4:38 | 100.0 % | 0:29, 0:29, 0:29 |
+
+**Before and after, at the tempos in both runs:**
+
+| BPM | Hold before → after | 2–7 min before → after | Longest song before → after | Opener to its chorus before → after |
+|---|---|---|---|---|
+| 20 | 1 → 1 | 0.0 % → 0.0 % | 15:36 → 15:36 | 1:12 → 1:12 |
+| 25 | 1 → 1 | 2.0 % → 2.0 % | 12:29 → 12:29 | 0:58 → 0:58 |
+| 60 | 2 → 1 | 30.6 % → 100.0 % | 10:24 → 5:12 | 0:48 → 0:24 |
+| 120 | 4 → 2 | 30.6 % → 100.0 % | 10:24 → 5:12 | 0:48 → 0:24 |
+| 160 | 4 → 4 | 91.3 % → 91.3 % | 7:48 → 7:48 | 0:36 → 0:36 |
+| 200 | 4 → 4 | 100.0 % → 100.0 % | 6:14 → 6:14 | 0:29 → 0:29 |
+
+The slow end of each hold is now 40, 80 and 160 BPM, a chord of 6 s: 91.3 % inside 2 to 7 minutes, the only songs
+outside being the longest Two verses (to 7:48). Under 40 BPM nothing changed and nothing can: a chord already holds
+one bar.
+
+**Seconds out before turning for home** (median, lowest tenth), the intro and the bridge, at the new tempos (the
+other rows at 20, 25, 60, 120, 160 and 200 are as they were at those holds):
+
+| Section | 40 | 79 | 80 | 159 |
+|---|---|---|---|---|
+| intro | 6, 6 | 3, 3 | 9, 9 | 2, 2 |
+| verseIntro | 72, 42 | 24, 9 | 75, 45 | 26, 11 |
+| verse | 60, 30 | 18, 3 | 63, 33 | 20, 5 |
+| chorusIntro | 78, 54 | 27, 15 | 81, 57 | 29, 17 |
+| chorus | 66, 42 | 21, 9 | 69, 45 | 23, 11 |
+| bridge | 18, 18 | 3, 3 | 21, 21 | 2, 2 |
+
+Shorter sections mean shorter stays: at 79 and 159 a verse's lowest tenth turn for home 3 and 5 s after landing.
+
+**Unchanged by the move:** the casts by section (the same at every tempo, as before), the chorus against the verse
+(129 larger, 283 equal, 128 smaller), robots never cast (0), the first bars after a gap (thin only at 20 and 25 BPM:
+78 and 49), and the loop sim at 20, 110 and 200 BPM, row for row (110 BPM holds 2 bars under both thresholds). The
+share of bars out moves by a point at most (companies' median 36.0 % to 38.1 % across the tempos). §5.5's three
+measured criteria: all met (the opener's chorus at most 58 s, at 25 BPM).

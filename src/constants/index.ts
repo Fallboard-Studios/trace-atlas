@@ -291,9 +291,11 @@ export const JOURNEY_BUSY_ACCENT_GAIN = 0.5;
 // THE SONG FORM (docs/specs/SONG_FORM.md §4)
 // ========================================
 /** The hold (§1.4): the bars one chord lasts, the world's alone. Under HOLD_SLOW_BELOW_BPM a chord holds 1 bar; from
- *  HOLD_FAST_FROM_BPM, 4; between the two, 2. The intent's "about 60 and 120", kept at Crawford's "keep" (Q1). */
-export const HOLD_SLOW_BELOW_BPM = 60;
-export const HOLD_FAST_FROM_BPM = 120;
+ *  HOLD_FAST_FROM_BPM, 4; between the two, 2. Moved from the intent's 60 and 120 to 80 and 160 at Gate A (Crawford,
+ *  2026-12-03, "go with option 2"), so a chord lasts 3 to 6 seconds from 40 BPM up and the long shapes come nearer 7
+ *  minutes. */
+export const HOLD_SLOW_BELOW_BPM = 80;
+export const HOLD_FAST_FROM_BPM = 160;
 /** A long progression is more than this many chords (Crawford: "a long chord progression is more than 4 chords"). */
 export const LONG_PROGRESSION_OVER = 4;
 /** The passes a verse or a chorus may draw (§1.4): on a long progression (Crawford's), and on a shorter one (a first
