@@ -68,7 +68,7 @@ import { SIM_SEED_COORDS } from '../systems/lifecycleSim';
 import { applyAspectDeal, rederiveLoading } from '../systems/aspectDeal';
 import { ASPECT_FAMILIES } from '../data/bands/aspects';
 import * as worldTransition from '../systems/worldTransition';
-import { stopRobotLifecycle } from '../systems/robotSystems';
+import { stopRobotLifecycle, tickRobotLifecycle } from '../systems/robotSystems';
 import { stopAudioSwells, tickAudioSwells, getActiveSwellSnapshot } from '../systems/audioSwells';
 import * as audioSwells from '../systems/audioSwells';
 import { constantNoiseMap, noiseMapForDataIds } from '../testUtils/seededDraws';
@@ -1863,6 +1863,18 @@ describe('applySessionPayload', () => {
       expect(useAudioStore.getState().humanize).toBe(7);
       expect(push).not.toHaveBeenCalled();
     });
+  });
+
+  // docs/specs/SONG_FORM.md §1.11 (roadmap 97 Task 30): where the song is, is live state like docking, never saved.
+  it('a payload built mid-song holds no song', () => {
+    const localeId = setupWorld();
+    spawnInitialRoster(localeId);
+    for (let m = 1; m <= 40; m++) tickRobotLifecycle(localeId, m);
+    expect(useLocaleStore.getState().getLocaleById(localeId)!.song).toBeDefined();
+
+    const saved = JSON.stringify(buildSessionPayload());
+
+    expect(saved).not.toMatch(/"song"|songIndex|"section"/);
   });
 
   // docs/specs/SONG_FORM.md §1.13 (roadmap 97 Task 3): the world tune's dial is gone. A save made while it existed

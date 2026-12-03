@@ -1,0 +1,367 @@
+// ========================================
+// THE SONG FORM (docs/specs/SONG_FORM.md)
+// ========================================
+// A world plays songs built from sections. Pure: what a world plays is worked out from its key, the measure, and the
+// tempo and companies handed in. No store, no clock, no Tone, no GSAP; the memos only save redrawing.
+import alea from 'alea';
+import {
+  BEATS_PER_MEASURE,
+  GAP_SECONDS_MAX,
+  GAP_SECONDS_MIN,
+  HOLD_FAST_FROM_BPM,
+  HOLD_SLOW_BELOW_BPM,
+  LONG_PROGRESSION_OVER,
+  PASSES_BRIDGE,
+  PASSES_INTRO,
+  PASSES_LONG,
+  PASSES_SHORT,
+  SETLIST_MAX,
+  SETLIST_MIN,
+} from '../constants';
+import { CAST_ROWS, OPENER, PROGRESSIONS, SHAPES } from '../data/songTables';
+import type { Robot } from '../types/Robot';
+import type { CastRole, LaidSection, Progression, SectionType, Song, SongShape, SongState } from '../types/song';
+
+/** What the form reads of the world each measure (§4): the tempo, and the key its setlist is drawn from. */
+export interface SongEnv {
+  bpm: number;
+  /** worldKeyOf(coordinates): the key the setlist is drawn from. */
+  worldKey: string;
+}
+
+/** What the cast reads of a robot, in roster order (§1.7): its id and its company, nothing else. */
+export type CastRobot = Pick<Robot, 'id' | 'companyId'>;
+
+/** The four groups a song casts from, each a list of robot ids in roster order (§1.7). */
+export type CastGroups = Record<CastRole, string[]>;
+
+// ========================================
+// THE HOLD, THE PASSES AND A SECTION'S BARS (§1.4)
+// ========================================
+
+/** Bars one chord lasts at `bpm` (§1.4): 1 under HOLD_SLOW_BELOW_BPM, 4 from HOLD_FAST_FROM_BPM, 2 between. */
+export function holdFor(bpm: number): 1 | 2 | 4 {
+  if (bpm < HOLD_SLOW_BELOW_BPM) return 1;
+  return bpm < HOLD_FAST_FROM_BPM ? 2 : 4;
+}
+
+/**
+ * The pass counts a section of `type` may draw on a progression of `chordCount` chords (§1.4's passes table). A verse
+ * and a chorus draw from PASSES_LONG on a progression of more than LONG_PROGRESSION_OVER chords and PASSES_SHORT on a
+ * shorter one; a bridge and an intro have one count each; an outro and the four small sections play once. A new list
+ * each call.
+ */
+export function passChoices(type: SectionType, chordCount: number): number[] {
+  switch (type) {
+    case 'verse':
+    case 'chorus':
+      return chordCount > LONG_PROGRESSION_OVER ? [...PASSES_LONG] : [...PASSES_SHORT];
+    case 'bridge':
+      return [PASSES_BRIDGE];
+    case 'intro':
+      return [PASSES_INTRO];
+    case 'outro':
+    case 'verseIntro':
+    case 'verseOutro':
+    case 'chorusIntro':
+    case 'chorusOutro':
+      return [1];
+  }
+}
+
+/** A section's bars (§1.4): its progression's chords times its hold times its passes. */
+export function sectionBars(chordCount: number, hold: number, passes: number): number {
+  return chordCount * hold * passes;
+}
+
+// ========================================
+// THE SETLIST (§1.6)
+// ========================================
+
+/** The order a song draws its progressions in: one draw for each section type, used or not. */
+const SECTION_TYPES: readonly SectionType[] = [
+  'intro',
+  'verseIntro',
+  'verse',
+  'verseOutro',
+  'chorusIntro',
+  'chorus',
+  'chorusOutro',
+  'bridge',
+  'outro',
+];
+
+/** An even pick from `list` on a draw from 0 to 1. */
+const pick = <T>(list: readonly T[], draw: number): T => list[Math.min(list.length - 1, Math.floor(draw * list.length))];
+
+/** A whole number from `min` to `max`, evenly, on a draw from 0 to 1. */
+const wholeBetween = (min: number, max: number, draw: number): number =>
+  Math.min(max, min + Math.floor(draw * (max - min + 1)));
+
+/**
+ * One song of `shape` from `rand` (§1.6). A fixed number of draws for a shape, whatever they are used for: one a
+ * section type for its progression, one for the chorus's passes, one a section of the shape for its passes (a verse
+ * reads its own, so each verse draws; the rest have one choice), and one for the gap.
+ */
+function drawSong(rand: () => number, shape: SongShape): Song {
+  const progressionOf = new Map<SectionType, Progression>();
+  for (const type of SECTION_TYPES) {
+    const draw = rand();
+    const tagged = PROGRESSIONS.filter((p) => p.sections.includes(type));
+    if (tagged.length > 0) progressionOf.set(type, pick(tagged, draw));
+  }
+  const chorusDraw = rand();
+  const sectionDraws = shape.sections.map(() => rand());
+  const gapDraw = rand();
+
+  const sections = shape.sections.map((type, i) => {
+    const progression = progressionOf.get(type);
+    if (!progression) throw new Error(`songForm: no progression is tagged for a ${type} (${shape.id})`);
+    const choices = passChoices(type, progression.chords.length);
+    const passes = pick(choices, type === 'chorus' ? chorusDraw : sectionDraws[i]);
+    return { type, progressionId: progression.id, passes };
+  });
+  return { shapeId: shape.id, sections, gapSeconds: wholeBetween(GAP_SECONDS_MIN, GAP_SECONDS_MAX, gapDraw) };
+}
+
+/** Whether two songs are alike in every draw. */
+function sameSong(a: Song, b: Song): boolean {
+  return (
+    a.shapeId === b.shapeId &&
+    a.gapSeconds === b.gapSeconds &&
+    a.sections.length === b.sections.length &&
+    a.sections.every((s, i) => s.progressionId === b.sections[i].progressionId && s.passes === b.sections[i].passes)
+  );
+}
+
+/** A world's opener and setlist, drawn whole on the first read of its key. */
+interface Setlist {
+  opener: Song;
+  slots: Song[];
+}
+
+const setlistsByKey = new Map<string, Setlist>();
+
+/**
+ * The opener and the setlist of `worldKey` (§1.6). Three streams on the key: the setlist's (its size, then the shapes'
+ * order, dealt round so every shape is in before one repeats), one a slot, and the opener's. A slot that comes out
+ * alike in every draw to an earlier one draws again from its own stream. Memoised per key.
+ */
+function setlistOf(worldKey: string): Setlist {
+  const memo = setlistsByKey.get(worldKey);
+  if (memo) return memo;
+
+  const rand = alea(`${worldKey}:song:setlist`);
+  const size = wholeBetween(SETLIST_MIN, SETLIST_MAX, rand());
+  const order = [...SHAPES];
+  for (let i = order.length - 1; i > 0; i -= 1) {
+    const j = wholeBetween(0, i, rand());
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+
+  const slots: Song[] = [];
+  for (let i = 0; i < size; i += 1) {
+    const slotRand = alea(`${worldKey}:song:slot:${i}`);
+    const shape = order[i % order.length];
+    let song = drawSong(slotRand, shape);
+    while (slots.some((earlier) => sameSong(earlier, song))) song = drawSong(slotRand, shape);
+    slots.push(song);
+  }
+  const setlist = { opener: drawSong(alea(`${worldKey}:song:opener`), OPENER), slots };
+  setlistsByKey.set(worldKey, setlist);
+  return setlist;
+}
+
+/**
+ * Song `songIndex` of the world `worldKey` (§1.6): its shape, a progression for each section type, each section's
+ * passes and its gap in whole seconds. Song 0 is the opener; songs 1 and on take the setlist's 3 or 4 slots in turn,
+ * round and round. The same key gives the same songs whichever is asked first. A copy, so the memo stays as drawn.
+ */
+export function songOf(worldKey: string, songIndex: number): Song {
+  const { opener, slots } = setlistOf(worldKey);
+  const song = songIndex < 1 ? opener : slots[(songIndex - 1) % slots.length];
+  return { ...song, sections: song.sections.map((s) => ({ ...s })) };
+}
+
+/** How many songs the setlist of `worldKey` holds (§1.6): 3 or 4, the opener not among them. */
+export function setlistSize(worldKey: string): number {
+  return setlistOf(worldKey).slots.length;
+}
+
+// ========================================
+// THE CAST (§1.7)
+// ========================================
+
+/** Every `step`th robot of `robots` from place `from`. */
+const everyNth = (robots: readonly string[], step: number, from: number) => robots.filter((_, i) => i % step === from);
+
+/**
+ * The four groups of song `songIndex` from the roster (§1.7's second table), each in roster order. The companies are
+ * listed by their first robot and turned `songIndex` places, so each takes the chorus in its turn:
+ * - four or more: the first, the second and the third take the chorus, the verse and the bridge; the fourth is
+ *   elsewhere with the freelancers; a fifth joins the verse, a sixth the bridge, and so on, turn about;
+ * - three: the same, and the freelancers are elsewhere;
+ * - two: the first the chorus, the other the verse, the freelancers the bridge and elsewhere;
+ * - one, with freelancers: the company the chorus, every second freelancer from the first the verse, the others the
+ *   bridge and elsewhere;
+ * - none, or one that holds every robot: every third robot from the second, the first and the third; the bridge group
+ *   is elsewhere too.
+ * A group with nobody in it takes the verse group's robots, so no section is left empty. Reads a robot's id and
+ * company only.
+ */
+export function castGroups(roster: readonly CastRobot[], songIndex: number): CastGroups {
+  const robotIds: string[] = [];
+  const freelancers: string[] = [];
+  const members = new Map<string, string[]>();
+  for (const robot of roster) {
+    const id = robot.id;
+    const companyId = robot.companyId;
+    robotIds.push(id);
+    if (!companyId) freelancers.push(id);
+    else members.set(companyId, [...(members.get(companyId) ?? []), id]);
+  }
+  const companies = [...members.values()];
+
+  let groups: CastGroups;
+  if (companies.length === 0 || (companies.length === 1 && freelancers.length === 0)) {
+    const bridge = everyNth(robotIds, 3, 2);
+    groups = { chorus: everyNth(robotIds, 3, 1), verse: everyNth(robotIds, 3, 0), bridge, elsewhere: bridge };
+  } else if (companies.length === 1) {
+    const bridge = everyNth(freelancers, 2, 1);
+    groups = { chorus: companies[0], verse: everyNth(freelancers, 2, 0), bridge, elsewhere: bridge };
+  } else {
+    const turn = songIndex % companies.length;
+    const order = [...companies.slice(turn), ...companies.slice(0, turn)];
+    if (order.length === 2) {
+      groups = { chorus: order[0], verse: order[1], bridge: freelancers, elsewhere: freelancers };
+    } else {
+      const inRoster = (ids: Set<string>) => robotIds.filter((id) => ids.has(id));
+      const verse = new Set(order[1]);
+      const bridge = new Set(order[2]);
+      const elsewhere = new Set([...(order[3] ?? []), ...freelancers]);
+      order.slice(4).forEach((company, i) => company.forEach((id) => (i % 2 === 0 ? verse : bridge).add(id)));
+      groups = { chorus: order[0], verse: inRoster(verse), bridge: inRoster(bridge), elsewhere: inRoster(elsewhere) };
+    }
+  }
+
+  const fill = (group: string[]) => [...(group.length > 0 ? group : groups.verse)];
+  return {
+    chorus: fill(groups.chorus),
+    verse: [...groups.verse],
+    bridge: fill(groups.bridge),
+    elsewhere: fill(groups.elsewhere),
+  };
+}
+
+/**
+ * The players of section `index` of `song` (§1.7's first table): the groups its row names, or, for a borrower, the
+ * players of the section beside it (the verse intro and the chorus intro the next one's, the verse outro, the chorus
+ * outro and the outro the one before). Nobody past the song's sections: the gap. In roster order, since every row
+ * names one group (a row of two, which spec §3 asks Crawford about first, would list its groups one after the other).
+ */
+export function castOf(song: Song, index: number, groups: CastGroups): string[] {
+  const section = song.sections[index];
+  if (!section) return [];
+  const row = CAST_ROWS[section.type];
+  if ('borrows' in row) return castOf(song, row.borrows === 'next' ? index + 1 : index - 1, groups);
+  const ids = new Set(row.out.flatMap((role) => groups[role]));
+  return [...ids];
+}
+
+// ========================================
+// THE STEP (§1.8, §1.11)
+// ========================================
+
+/** A progression's chord-table rows, by id. */
+function rowsOf(progressionId: string): readonly number[] {
+  const progression = PROGRESSIONS.find((p) => p.id === progressionId);
+  if (!progression) throw new Error(`songForm: no progression ${progressionId}`);
+  return progression.chords;
+}
+
+/**
+ * Section `index` of song `songIndex` laid out on `start` (§1.8): its hold from the tempo now, its bars from its
+ * chords, hold and passes, and its cast from the roster now. One past the song's last section is its gap (§1.11): no
+ * cast, and its seconds in bars at the tempo now, rounded, at least one.
+ */
+function layOut(songIndex: number, index: number, start: number, env: SongEnv, roster: readonly CastRobot[]): LaidSection {
+  const song = songOf(env.worldKey, songIndex);
+  const hold = holdFor(env.bpm);
+  const section = song.sections[index];
+  if (!section) {
+    const bars = Math.max(1, Math.round((song.gapSeconds * env.bpm) / (60 * BEATS_PER_MEASURE)));
+    return { index: song.sections.length, start, bars, hold, cast: [] };
+  }
+  const bars = sectionBars(rowsOf(section.progressionId).length, hold, section.passes);
+  return { index, start, bars, hold, cast: castOf(song, index, castGroups(roster, songIndex)) };
+}
+
+/** Where the section after `song`'s playing one sits: the next of the song, the gap after the last, the next song's
+ *  first after the gap. */
+function nextPlace(song: SongState, env: SongEnv): { songIndex: number; index: number } {
+  const sections = songOf(env.worldKey, song.songIndex).sections.length;
+  return song.section.index >= sections
+    ? { songIndex: song.songIndex + 1, index: 0 }
+    : { songIndex: song.songIndex, index: song.section.index + 1 };
+}
+
+/** The opener's first section laid out on `start` (§1.11): song 0, its intro, cast from the roster now. */
+export function openSong(start: number, env: SongEnv, roster: readonly CastRobot[]): SongState {
+  return { songIndex: 0, section: layOut(0, 0, start, env, roster) };
+}
+
+/**
+ * The song at `measure` (§1.8). Inside the section playing, the same object: its bars, hold and cast stay as they were
+ * laid out, whatever the tempo and the companies do. On the bar line after its last, the section that follows is laid
+ * out there with the tempo and the roster now: the next of the song, the gap after the last, the next song's first
+ * after the gap. A jump of many measures lays each section out in turn.
+ */
+export function stepSong(song: SongState, measure: number, env: SongEnv, roster: readonly CastRobot[]): SongState {
+  let now = song;
+  while (measure >= now.section.start + now.section.bars) {
+    const { songIndex, index } = nextPlace(now, env);
+    now = { songIndex, section: layOut(songIndex, index, now.section.start + now.section.bars, env, roster) };
+  }
+  return now;
+}
+
+// ========================================
+// THE FORECAST AND THE CHORDS (§1.8, §1.10)
+// ========================================
+
+/**
+ * The sections after the one playing, through the next song's first (§1.8), laid out as stepSong would lay them if the
+ * tempo and the companies stayed as handed in: the rest of the song, its gap, the next song's first section. From
+ * inside a gap, the next song's first section alone. What the docking step reads to move robots before a bar line.
+ */
+export function forecast(song: SongState, env: SongEnv, roster: readonly CastRobot[]): LaidSection[] {
+  const ahead: LaidSection[] = [];
+  let now = song;
+  do {
+    const { songIndex, index } = nextPlace(now, env);
+    now = { songIndex, section: layOut(songIndex, index, now.section.start + now.section.bars, env, roster) };
+    ahead.push(now.section);
+  } while (now.section.index !== 0);
+  return ahead;
+}
+
+/**
+ * The chord-table row `measure` plays (§1.10). In the section it falls in, chord floor((measure − its first bar) ÷ its
+ * hold) of its progression, round and round, so every section starts on its first chord and a pass starts it again. A
+ * measure past the section playing is read from the sections to come, laid out at `env` as the forecast lays them (a
+ * section's bars never depend on its cast, so no roster is read). In a gap, the last row the song played; before the
+ * section's first bar, its first row; with no song, row 0.
+ */
+export function chordRowAt(song: SongState | undefined, measure: number, env: SongEnv): number {
+  if (!song) return 0;
+  const at = stepSong(song, measure, env, []);
+  const sections = songOf(env.worldKey, at.songIndex).sections;
+  const section = sections[at.section.index];
+  if (!section) {
+    const lastRows = rowsOf(sections[sections.length - 1].progressionId);
+    return lastRows[lastRows.length - 1];
+  }
+  const rows = rowsOf(section.progressionId);
+  const chord = Math.max(0, Math.floor((measure - at.section.start) / at.section.hold));
+  return rows[chord % rows.length];
+}

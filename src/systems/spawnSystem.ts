@@ -23,11 +23,11 @@ import type { Company } from '../types/Company';
 import {
   DEV_TUNING, MAX_ROBOTS,
   INITIAL_COMPANIES_MIN, INITIAL_COMPANIES_MAX, COMPANY_SIZE_MIN, COMPANY_SIZE_MAX, FREELANCERS_MIN,
-  BATTERY_SIZE_MIN, BATTERY_SIZE_MAX, DEFAULT_JOURNEY_MAX_INTENSITY,
-  JOURNEY_TIME_MAX, SHIFT_HOME_MAX_BARS, SHIFT_REFERENCE_BPM, SHIFT_START_OUT_ODDS,
+  DEFAULT_JOURNEY_MAX_INTENSITY,
 } from '../constants';
-import { journeyTurns, worldKeyOf } from '../engine/melodyJourney';
-import { groupJourneyKey, planExit } from './shiftPlan';
+import { worldKeyOf } from '../engine/melodyJourney';
+import { forecast, openSong } from '../engine/songForm';
+import type { SongState } from '../types/song';
 import { recordByField, robotSendLevels, type RobotSendField } from '../data/robotSends';
 import { getBand } from '../data/bands/loadingContext';
 import type { RobotAspects } from '../data/bands/dealAspects';
@@ -71,6 +71,9 @@ const WORLD_WIDTH = 1920;
 const WORLD_HEIGHT = 1080;
 /** Distance outside the SVG viewBox where robots spawn before swimming on-screen. */
 const OFFSCREEN_OFFSET = 150;
+/** The tempo a world's opener is laid out at when spawnInitialRoster's caller names none (a test; the live caller,
+ *  worldTransition.ts, hands in the audio store's): 60, the tempo the sims are run at. */
+const START_DEFAULT_BPM = 60;
 
 // The robot seeding bands - the ADSR and its shaped stages, the articulation traits and their shares, the Signature
 // Array gain, the master volume, the LFO depth windows, the Melody and performance fields - live in the band table
@@ -149,15 +152,6 @@ const GEM_SEED_MAX = 2 ** 31;
  */
 function generateGemSeed(noiseMap: NoiseFunction2D, offset: number): number {
   return Math.min(GEM_SEED_MAX - 1, Math.floor(getUniformSeededVal(noiseMap, 'robot.gem.seed', offset, 0, GEM_SEED_MAX)));
-}
-
-/**
- * A robot's battery size (docs/specs/NO_SILENCE_AND_COMPANY_FAMILIES.md §1.3): one even draw per robot, so the sizes
- * fill the band rather than bunch in its middle. Drawn at spawn, a company member's too (B2). Pure and exported,
- * so lifecycleSim.ts's roster shares it; the band is an argument so the sims can try others.
- */
-export function generateBatterySize(noiseMap: NoiseFunction2D, spawnCount: number, min = BATTERY_SIZE_MIN, max = BATTERY_SIZE_MAX): number {
-  return getUniformSeededVal(noiseMap, 'robot.batterySize', spawnCount, min, max);
 }
 
 // Phase 37's seeded greeble set (generateGreebles, GREEBLE_COUNT_RANGE and its three count/kind/
@@ -737,10 +731,6 @@ export function spawnRobot(localeId: string, options?: { docking?: DockingState;
     // The work loop's starting state (spec §1.2); placeRosterAtStations sets it again at the port.
     activity: docking === DockingState.Active ? 'exiting' : 'charging',
     batteryLevel,
-    // Always its own draw, a member's too (spec §1.3, B2); the alea fallback maps into the same band.
-    batterySize: noiseMap
-      ? generateBatterySize(noiseMap, spawnCount)
-      : BATTERY_SIZE_MIN + alea(`${localeId}:${spawnCount}:batterySize`)() * (BATTERY_SIZE_MAX - BATTERY_SIZE_MIN),
     // Members only (spec §1.11): the founder the deal derives it from. Kept when it is moved by hand (B15).
     ...(founder && founderIndex !== undefined ? { lineage: { founderIndex } } : {}),
   };
@@ -785,31 +775,8 @@ export function spawnRobot(localeId: string, options?: { docking?: DockingState;
 }
 
 // ========================================
-// THE START OF A WORLD (roadmap 94, docs/specs/COMPANIES_TOGETHER_ON_JOURNEY_TURNS.md §1.13)
+// THE START OF A WORLD, ON ITS OPENER (roadmap 97, docs/specs/SONG_FORM.md §1.11)
 // ========================================
-
-/** One roster index's start: its group (companyId; compositionSeed and batterySize as spawn draws them at that spawn
- *  count), its docking and battery, and its first move at the tempo it was planned at. */
-export interface RosterStartEntry {
-  companyId?: string;
-  compositionSeed: number;
-  batterySize: number;
-  docking: DockingState;
-  batteryLevel: number;
-  entersAtMeasure?: number;
-  exitsAtMeasure?: number;
-  shiftBpm: number;
-}
-
-/** A group's two start draws at its earliest member's roster index, both even (spec §1.13): whether it starts out
- *  ('roster.groupStartsOut', under SHIFT_START_OUT_ODDS), and how far in its first entrance is
- *  ('roster.groupFirstEntrance', a share of SHIFT_HOME_MAX_BARS). */
-export function rosterGroupDraws(noiseMap: NoiseFunction2D, earliest: number): { startsOut: number; firstEntrance: number } {
-  return {
-    startsOut: getUniformSeededVal(noiseMap, 'roster.groupStartsOut', earliest, 0, 1),
-    firstEntrance: getUniformSeededVal(noiseMap, 'roster.groupFirstEntrance', earliest, 0, 1),
-  };
-}
 
 /** Each seeded company member's company id, by roster index: generateCompanyMembership's companies (handed in when
  *  the caller has them) named by generateCompanyId, as spawnInitialCompanies names them. Pure. */
@@ -825,77 +792,67 @@ export function companyIdsByIndex(
   return companyOf;
 }
 
-/**
- * The start of a world by groups, per roster index (spec §1.13). Pure, from the noise map alone. The groups are
- * generateCompanyMembership's companies and each freelancer alone. A group starts out when its startsOut draw is under
- * SHIFT_START_OUT_ODDS; when none does, the group earliest in the roster does. A group starting out has every member
- * Active at 100, its exit drawn by planExit as if it came out on `startMeasure`; a group starting home has every member
- * Docked at its own 'roster.dockedBattery' draw and one entrance: the first turn of its journey at or after
- * max(1, round(firstEntrance × SHIFT_HOME_MAX_BARS × bpm ÷ 60)) measures in.
- */
-export function generateRosterStart(
-  noiseMap: NoiseFunction2D,
-  { bpm, worldKey, startMeasure }: { bpm: number; worldKey: string; startMeasure: number },
-): RosterStartEntry[] {
-  const membership = generateCompanyMembership(noiseMap, MAX_ROBOTS);
-  const companyOf = companyIdsByIndex(noiseMap, membership);
-  const robots = Array.from({ length: MAX_ROBOTS }, (_, i) => ({
-    id: `roster-${i}`,
-    companyId: companyOf.get(i),
-    compositionSeed: generateCompositionSeed(noiseMap, i),
-    batterySize: generateBatterySize(noiseMap, i),
-  }));
-  // Each group's members in roster order, the groups by their earliest member.
-  const groups = [
-    ...membership.map((members) => [...members].sort((a, b) => a - b)),
-    ...robots.flatMap((r, i) => (r.companyId === undefined ? [[i]] : [])),
-  ].sort((a, b) => a[0] - b[0]);
-
-  const startsOut = groups.map((g) => rosterGroupDraws(noiseMap, g[0]).startsOut < SHIFT_START_OUT_ODDS);
-  if (!startsOut.some(Boolean)) startsOut[0] = true;
-
-  const entries = new Array<RosterStartEntry>(MAX_ROBOTS);
-  groups.forEach((group, g) => {
-    const members = group.map((i) => robots[i]);
-    if (startsOut[g]) {
-      const exits = planExit({ worldKey, members, from: startMeasure, bpm });
-      group.forEach((i, n) => {
-        entries[i] = { ...withoutId(robots[i]), docking: DockingState.Active, batteryLevel: 100, exitsAtMeasure: exits[n], shiftBpm: bpm };
-      });
-    } else {
-      const offset = Math.max(1, Math.round((rosterGroupDraws(noiseMap, group[0]).firstEntrance * SHIFT_HOME_MAX_BARS * bpm) / SHIFT_REFERENCE_BPM));
-      const from = startMeasure + offset;
-      const entrance = journeyTurns(groupJourneyKey(worldKey, members[0]), from, from + JOURNEY_TIME_MAX)[0].measure;
-      group.forEach((i) => {
-        entries[i] = {
-          ...withoutId(robots[i]),
-          docking: DockingState.Docked,
-          batteryLevel: Math.floor(getUniformSeededVal(noiseMap, 'roster.dockedBattery', i, 0, 100)),
-          entersAtMeasure: entrance,
-          shiftBpm: bpm,
-        };
-      });
-    }
-  });
-  return entries;
+/** One roster index's start on the song form: its company, its docking and battery, and the two moves the song step
+ *  would write for it. */
+export interface SongStartEntry {
+  companyId?: string;
+  docking: DockingState;
+  batteryLevel: number;
+  entersAtMeasure?: number;
+  exitsAtMeasure?: number;
 }
 
-/** A start robot's fields less its placeholder id. */
-function withoutId({ companyId, compositionSeed, batterySize }: { companyId?: string; compositionSeed: number; batterySize: number }) {
-  return { ...(companyId !== undefined ? { companyId } : {}), compositionSeed, batterySize };
+/**
+ * The start of a world on its opener, per roster index (spec §1.11). Pure, from the noise map alone, with placeholder
+ * ids (`roster-0` to `roster-11`) for the cast, which spawnInitialRoster swaps by index. The opener's first section is
+ * laid out on `startMeasure` at `bpm` (openSong); its cast starts Active at 100, everyone else Docked at its own
+ * 'roster.dockedBattery' draw. Each robot carries the moves the song step writes (spec §1.9): an out robot's exit on
+ * the last bar of its run, a home robot's entrance on the first bar of the first section to come that casts it.
+ */
+export function generateSongStart(
+  noiseMap: NoiseFunction2D,
+  { bpm, worldKey, startMeasure }: { bpm: number; worldKey: string; startMeasure: number },
+): { entries: SongStartEntry[]; song: SongState } {
+  const companyOf = companyIdsByIndex(noiseMap);
+  const roster = Array.from({ length: MAX_ROBOTS }, (_, i) => ({ id: `roster-${i}`, companyId: companyOf.get(i) }));
+  const env = { bpm, worldKey };
+  const song = openSong(startMeasure, env, roster);
+  const sections = [song.section, ...forecast(song, env, roster)];
+
+  const entries = roster.map(({ id, companyId }, i): SongStartEntry => {
+    const company = companyId !== undefined ? { companyId } : {};
+    if (song.section.cast.includes(id)) {
+      // The last bar of its run: the unbroken row of sections, from the one playing, that cast it.
+      const run = sections.findIndex((s) => !s.cast.includes(id));
+      const last = sections[(run === -1 ? sections.length : run) - 1];
+      return { ...company, docking: DockingState.Active, batteryLevel: 100, exitsAtMeasure: last.start + last.bars - 1 };
+    }
+    const entersAtMeasure = sections.find((s) => s.cast.includes(id))?.start;
+    return {
+      ...company,
+      docking: DockingState.Docked,
+      batteryLevel: Math.floor(getUniformSeededVal(noiseMap, 'roster.dockedBattery', i, 0, 100)),
+      ...(entersAtMeasure !== undefined ? { entersAtMeasure } : {}),
+    };
+  });
+  return { entries, song };
 }
 
 /**
  * Create the full fixed-size roster (MAX_ROBOTS robots) once, at locale load.
- * The world starts by groups (generateRosterStart, roadmap 94): each company
- * and freelancer whole, out or home, with its first move. Then
- * every robot is placed at its station's port (placeRosterAtStations). Does
+ * The world starts on its opener (generateSongStart, roadmap 97): the opener's
+ * first section laid out on the locale's createdAtMeasure, its cast out and
+ * everyone else home, each robot with the moves the song step writes. Then
+ * every robot is placed at its station's port (placeRosterAtStations), and
+ * `Locale.song` is written with the cast's placeholders swapped for the real
+ * ids by roster index. spawnInitialCompanies runs after and makes the same
+ * companies from the same membership, so the cast matches the store. Does
  * NOT assign jobs — worldTransition.ts's initializeLocale does that for the
  * initially-Active robots immediately after this returns (see
  * docs/specs/archive/ROBOT_SYSTEMS_ENGINE.md's Architecture Decisions on why job
  * assignment isn't done here: avoids an import cycle with robotSystems.ts).
  */
-export function spawnInitialRoster(localeId: string, { bpm = SHIFT_REFERENCE_BPM }: { bpm?: number } = {}): void {
+export function spawnInitialRoster(localeId: string, { bpm = START_DEFAULT_BPM }: { bpm?: number } = {}): void {
   const locale = useLocaleStore.getState().getLocaleById(localeId);
   const noiseMap = locale ? getLocaleNoiseMap(localeId, locale.coordinates.x, locale.coordinates.y) : null;
 
@@ -903,18 +860,18 @@ export function spawnInitialRoster(localeId: string, { bpm = SHIFT_REFERENCE_BPM
   // lower index and so is already in the store. spawnInitialCompanies makes the same companies after.
   const founders = noiseMap ? companyFounders(generateCompanyMembership(noiseMap, MAX_ROBOTS)) : new Map<number, number>();
 
-  // A world starts by groups (roadmap 94, spec §1.13): each company and freelancer whole, out or home, with its first
-  // move, from the noise map at the tempo the caller hands in, the world's key and the measure it was created at.
+  // A world starts on its opener (roadmap 97, spec §1.11), from the noise map at the tempo the caller hands in, the
+  // world's key and the measure it was created at.
   const start =
     noiseMap && locale
-      ? generateRosterStart(noiseMap, { bpm, worldKey: worldKeyOf(locale.coordinates), startMeasure: locale.createdAtMeasure ?? 0 })
+      ? generateSongStart(noiseMap, { bpm, worldKey: worldKeyOf(locale.coordinates), startMeasure: locale.createdAtMeasure ?? 0 })
       : undefined;
 
   // No locale, nothing to spawn into: the store drops a robot with no locale.
   if (!start) return;
 
   for (let i = 0; i < MAX_ROBOTS; i++) {
-    spawnRobot(localeId, { docking: start[i].docking, batteryLevel: start[i].batteryLevel, founderIndex: founders.get(i) });
+    spawnRobot(localeId, { docking: start.entries[i].docking, batteryLevel: start.entries[i].batteryLevel, founderIndex: founders.get(i) });
   }
 
   placeRosterAtStations(localeId, start);
@@ -923,18 +880,21 @@ export function spawnInitialRoster(localeId: string, { bpm = SHIFT_REFERENCE_BPM
 /**
  * Phase 43 (docs/specs/ROBOT_JOBS_AND_STATIONS.md §1.6, correction 2): every robot starts at its
  * station's port — assigned by roster index modulo station count — Docked ones 'charging', Active
- * ones 'exiting'. With a start (roadmap 94), each robot carries its first move too. One store write
- * for the whole roster, after the last spawn.
+ * ones 'exiting'. With a start (roadmap 97), each robot carries its two moves too, and the locale its
+ * song, the cast's placeholders (`roster-3`) swapped for the real ids by roster index. One store
+ * write for the whole roster and the song, after the last spawn.
  */
-function placeRosterAtStations(localeId: string, start?: readonly RosterStartEntry[]): void {
+function placeRosterAtStations(localeId: string, start?: { entries: readonly SongStartEntry[]; song: SongState }): void {
   const robots = useLocaleStore.getState().getLocaleById(localeId)?.robots ?? [];
   const stations = getStations(localeId);
   const stationById = new Map(stations.map((s) => [s.id, s]));
   const assigned = assignStationsAtLoad(robots.map((r) => r.id), stations);
+  const realId = (placeholder: string) => robots[Number(placeholder.slice('roster-'.length))].id;
   useLocaleStore.getState().setLocaleData(localeId, {
+    ...(start ? { song: { ...start.song, section: { ...start.song.section, cast: start.song.section.cast.map(realId) } } } : {}),
     robots: robots.map((r, i) => {
       const station = stationById.get(assigned[r.id])!;
-      const move = start?.[i];
+      const move = start?.entries[i];
       return {
         ...r,
         stationId: station.id,
@@ -944,7 +904,6 @@ function placeRosterAtStations(localeId: string, start?: readonly RosterStartEnt
           ? {
               ...(move.entersAtMeasure !== undefined ? { entersAtMeasure: move.entersAtMeasure } : {}),
               ...(move.exitsAtMeasure !== undefined ? { exitsAtMeasure: move.exitsAtMeasure } : {}),
-              shiftBpm: move.shiftBpm,
             }
           : {}),
       };

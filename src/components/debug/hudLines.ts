@@ -5,16 +5,22 @@ import { formatUptime, peakToDb, STALL_RATE_THRESHOLD } from '../../utils/audioH
 import { effectsLoadToLimits } from '../../utils/audioBudget';
 import { BYPASS_KEYS } from '../../engine/audioEngine/bypassCell';
 import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
+import { songOf } from '../../engine/songForm';
+import { worldKeyOf } from '../../engine/melodyJourney';
+import type { SongState } from '../../types/song';
 
 // ========================================
 // TYPES
 // ========================================
 
-/** What world this session loaded — printed so a screenshot of the HUD identifies it. */
+/** What world this session loaded — printed so a screenshot of the HUD identifies it — and where it is in its setlist:
+ *  the locale's song and the current measure (roadmap 97), each absent when there is none. */
 export interface HudWorld {
   seed: string | null;
   x: number | undefined;
   y: number | undefined;
+  song?: SongState;
+  measure?: number;
 }
 
 // ========================================
@@ -110,6 +116,22 @@ function underrunLine({ playback }: DiagInfo): string {
   return `underruns ${events} (${withUnit(msNum(playback.underrunDuration))}) · lat ${withUnit(msNum(playback.averageLatency))} (${range})`;
 }
 
+/**
+ * Where the world is in its setlist, in one line (docs/specs/SONG_FORM.md §7.1 A17): the song's number (0 is the
+ * opener), the section's type and its place in the song's shape, the bar in the section, the hold and the cast's size,
+ * as `song 2 · chorus 4/8 · bar 5/16 · hold 2 · cast 4`. In a gap, `song 2 · gap · bar 3/9`. A dash with no song, no
+ * measure or no coordinates (the shape is read from the world's key).
+ */
+function songLine({ song, measure, x, y }: HudWorld): string {
+  if (!song || measure === undefined || x === undefined || y === undefined) return `song ${DASH}`;
+  const { section } = song;
+  const sections = songOf(worldKeyOf({ x, y }), song.songIndex).sections;
+  const bar = `bar ${measure - section.start + 1}/${section.bars}`;
+  const type = sections[section.index]?.type;
+  if (!type) return `song ${song.songIndex} · gap · ${bar}`;
+  return `song ${song.songIndex} · ${type} ${section.index + 1}/${sections.length} · ${bar} · hold ${section.hold} · cast ${section.cast.length}`;
+}
+
 /** The HUD's text, one string per line. `uptimeMs` is the time since diagnostics started. */
 export function buildHudLines(snapshot: DiagSnapshot, world: HudWorld, uptimeMs: number): string[] {
   const { timing, info } = snapshot;
@@ -129,6 +151,7 @@ export function buildHudLines(snapshot: DiagSnapshot, world: HudWorld, uptimeMs:
     `fps ${fps}   lag ${ms(timing.lagMs)} (max ${ms(timing.maxLagMs)})`,
     outputLine(info),
     underrunLine(info),
+    songLine(world),
   ];
 
   if (timing.events.length === 0) {

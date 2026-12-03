@@ -87,7 +87,7 @@ async function installProbe(makeReader) {
   const toneUrl = globalThis.performance.getEntriesByType('resource').map((entry) => entry.name).find((name) => /\/deps\/tone\.js/.test(name));
   if (!toneUrl) throw new Error('the tone module was not found among the page resources: is this the dev server?');
   const Tone = await import(toneUrl);
-  const [voiceLevel, loudnessFloor, cv, headroom, busFilter, registry, regen, dev, harmony, art, spawn, sim, seeded, bands, constants] = await Promise.all([
+  const [voiceLevel, loudnessFloor, cv, headroom, busFilter, registry, regen, dev, harmony, form, art, spawn, sim, seeded, bands, constants] = await Promise.all([
     load('engine/voiceLevel.ts'),
     load('engine/loudnessFloor.ts'),
     load('engine/audioEngine/compositeVoice.ts'),
@@ -97,6 +97,7 @@ async function installProbe(makeReader) {
     load('engine/regenerateMelody.ts'),
     load('engine/melodyDevelopment.ts'),
     load('engine/harmonySystem.ts'),
+    load('engine/songForm.ts'),
     load('engine/articulation.ts'),
     load('systems/spawnSystem.ts'),
     load('systems/lifecycleSim.ts'),
@@ -210,13 +211,16 @@ async function installProbe(makeReader) {
     const [lowest, highest] = robot.octaveRange;
     const middle = Math.floor((lowest + highest) / 2);
 
-    const held = [{ note: `${harmony.paletteForMeasure(0)[0]}${middle}`, duration: HELD_SECONDS, time: START, velocity: VELOCITY_BASELINE }];
+    const held = [{ note: `${harmony.chordRow(0)[0]}${middle}`, duration: HELD_SECONDS, time: START, velocity: VELOCITY_BASELINE }];
 
     const home = regen.composeRobotMelody(robot, worldKey);
     const byStep = homeEntries(`loudness-${worldKey}-${index}`, home, robot, worldKey, bpmTop);
+    // The world's opener from measure 0 (roadmap 97): each measure plays the chord of its section, as the engine reads it.
+    const env = { bpm, worldKey };
+    const opener = form.openSong(0, env, []);
     const own = [];
     for (let measure = 0; measure < OWN_MEASURES; measure++) {
-      const palette = harmony.paletteForMeasure(measure);
+      const palette = harmony.chordRow(form.chordRowAt(opener, measure, env));
       for (let step = 1; step <= 16; step++) {
         for (const { event, isGroupAccent } of byStep[step]) {
           const note = noteOf(robot, event, isGroupAccent, palette, sixteenth, START + (measure * 16 + step - 1) * sixteenth);

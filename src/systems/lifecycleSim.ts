@@ -7,17 +7,20 @@ import { createNoise2D, type NoiseFunction2D } from 'simplex-noise';
 import { DockingState, type JobType, type RobotActivity } from '../types/Robot';
 import type { Actor } from '../types/Actor';
 import type { Vec2 } from '../types/Vec2';
-import { generateRosterStart } from './spawnSystem';
-import { stepShiftLifecycle } from './robotSystems';
-import type { RobotLifecycleSnapshot, ShiftLifecycleSnapshot } from './robotSystems';
-import { groupIdOf, groupJourneyKey, type ShiftEnv } from './shiftPlan';
-import { journeyTurns } from '../engine/melodyJourney';
+import { generateSongStart } from './spawnSystem';
+import { stepSongLifecycle } from './robotSystems';
+import type { RobotLifecycleSnapshot, SongLifecycleSnapshot } from './robotSystems';
+import { setlistSize, songOf, type SongEnv } from '../engine/songForm';
+import { OPENER, SHAPES } from '../data/songTables';
+import type { SectionType, Song, SongState } from '../types/song';
+import { robotLoadToLimits } from '../utils/audioBudget';
 import { isWorkSiteEligible } from './jobHosts';
 import { getWorkSite } from './workSites';
 import { assignStationsAtLoad, deriveStations, hostObstacles, nearestFreeStation, type Station } from './stations';
 import { chooseNextSite, heldJobs, siteCooldown } from './siteChoice';
 import { jobDuration } from '../animation/jobMoves/jobDuration';
 import {
+  AUDIO_LOAD_PRESETS,
   BACK_HOSTS_ENABLED,
   BEATS_PER_MEASURE,
   COOLDOWN_MAX,
@@ -26,14 +29,13 @@ import {
   STATION_ARC_SECONDS,
   SWIM_SPEED,
   WAIT_RETRY_SECONDS,
-  BATTERY_CRITICAL_THRESHOLD,
 } from '../constants';
 
 /**
  * Headless lifecycle sims (docs/specs/ROBOT_JOBS_AND_STATIONS.md §5.2). Pure: real seeded rosters,
- * the real stepShiftLifecycle, no store, no BeatClock, no GSAP.
+ * the real stepSongLifecycle, no store, no BeatClock, no GSAP.
  *
- * - Shift cover (roadmap 94 Task 17): silence, groups and turns over the grid at a tempo.
+ * - Songs (roadmap 97 Task 26): each world through its opener and one whole setlist on stepSongLifecycle.
  * - Loop (Task 15): the work loop's decisions (spec §1.7) in seconds against the lifecycle in
  *   measures at a given BPM — readiness (waiting, switches) and handoff (turn-backs, a robot
  *   charging while visible). Pins the COOLDOWN_* constants.
@@ -48,25 +50,10 @@ const GRID_AXIS = [-200, -160, -120, -80, -40, 0, 40, 80, 120, 160, 200];
 /** The districts tests' 121 real locale coordinates (src/systems/districts.test.ts). */
 export const SIM_SEED_COORDS: ReadonlyArray<{ x: number; y: number }> = GRID_AXIS.flatMap((x) => GRID_AXIS.map((y) => ({ x, y })));
 
-/** Measures per seed per candidate. */
-export const SIM_MEASURES = 2000;
-
 /** The noise map a live locale at (x, y) gets (noiseMaps.ts's getLocaleNoiseMap with no
  *  attenuation-style override) — built directly, so the sim never reads or fills that cache. */
 export function simNoiseMap(x: number, y: number): NoiseFunction2D {
   return createNoise2D(alea(`${x}:${y}`));
-}
-
-// ========================================
-// ROSTER
-// ========================================
-
-/**
- * The roster a fresh locale on this noise map starts with under the shift plan (roadmap 94 Task 15, spec §1.13):
- * generateRosterStart's start at `env`'s tempo and world from measure 0, as snapshots for stepShiftLifecycle.
- */
-export function buildShiftSimRoster(noiseMap: NoiseFunction2D, env: ShiftEnv): ShiftLifecycleSnapshot[] {
-  return generateRosterStart(noiseMap, { ...env, startMeasure: 0 }).map((start, i) => ({ id: `sim-${i}`, ...start }));
 }
 
 // ========================================
@@ -81,261 +68,6 @@ export function percentile(values: readonly number[], p: number): number {
   return sorted[rank - 1];
 }
 
-// ========================================
-// COVER TALLY (no-silence Task 1)
-// ========================================
-
-/** What the cover tally reads off a roster — nothing else. */
-export type CoverSnapshot = Pick<RobotLifecycleSnapshot, 'id' | 'docking' | 'batteryLevel'>;
-
-export interface CoverTallyRobot {
-  id: string;
-  /** Measures on which the robot became Active (it was not Active the measure before). */
-  landings: number[];
-  /** The commonest gap between landings, the shorter on a tie; undefined with fewer than two landings. */
-  cycle?: number;
-  /** Measures sounding (Active or Recalled) over measures observed; 0 when none were. */
-  heardShare: number;
-}
-
-export interface CoverTallyResult {
-  measures: number;
-  /** soundingHistogram[n]: the measures after which n robots were sounding. */
-  soundingHistogram: number[];
-  silentMeasures: number;
-  /** Every stay's length in measures, in the order they ended; one still open at the end counts at its length so far. */
-  stays: number[];
-  /** Measures after which at least one robot was in a stay. */
-  stayMeasures: number;
-  /** In start-roster order. */
-  robots: CoverTallyRobot[];
-}
-
-export interface CoverTally {
-  /** One post-tick roster: measure 1 first, then 2, and so on. */
-  observe(roster: readonly CoverSnapshot[]): void;
-  result(): CoverTallyResult;
-}
-
-/** Spec §1.1: a robot is sounding while Active or Recalled. Since backlog 84 a Docked robot still on its way home also
- *  sounds (the silence begins at 'charging'), and this docking-only sim cannot see that, so it under-counts sounding
- *  robots: its "never silent" result is a floor and still holds (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §7.1 A6). */
-const isSounding = (r: CoverSnapshot) => r.docking === DockingState.Active || r.docking === DockingState.Recalled;
-
-/** Spec §1.1: a stay is a robot still Active at or below critical after a tick. */
-const isStaying = (r: CoverSnapshot) => r.docking === DockingState.Active && r.batteryLevel <= BATTERY_CRITICAL_THRESHOLD;
-
-/** The commonest value, the smaller on a tie; undefined for an empty list. */
-function commonest(values: readonly number[]): number | undefined {
-  const counts = new Map<number, number>();
-  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
-  let best: number | undefined;
-  for (const [v, n] of counts) {
-    const bestCount = best === undefined ? 0 : counts.get(best)!;
-    if (n > bestCount || (n === bestCount && v < best!)) best = v;
-  }
-  return best;
-}
-
-/**
- * The cover sim's accumulator (spec §1.5): fed one post-tick roster per measure, it counts silent
- * measures, stays, robots sounding and each robot's landings on Active. Seeded with the starting
- * roster so the first measure's landings are known. Reads id, docking and battery only; keeps its own
- * copies, so the rosters it is handed are never touched.
- */
-export function createCoverTally(
-  startRoster: readonly CoverSnapshot[],
-  /** What counts as a stay; the battery rule (Active at or under critical) unless handed another (the shift step's:
-   *  Active with no exit turn, roadmap 94). */
-  staying: (r: CoverSnapshot) => boolean = isStaying,
-): CoverTally {
-  let measures = 0;
-  const soundingHistogram: number[] = [];
-  let silentMeasures = 0;
-  const stays: number[] = [];
-  let stayMeasures = 0;
-  const robots = new Map(
-    startRoster.map((r) => [r.id, { wasActive: r.docking === DockingState.Active, landings: [] as number[], sounding: 0, stay: 0 }]),
-  );
-
-  return {
-    observe(roster) {
-      measures++;
-      let sounding = 0;
-      let anyStaying = false;
-      for (const r of roster) {
-        let robot = robots.get(r.id);
-        if (!robot) {
-          robot = { wasActive: false, landings: [], sounding: 0, stay: 0 };
-          robots.set(r.id, robot);
-        }
-        const active = r.docking === DockingState.Active;
-        if (active && !robot.wasActive) robot.landings.push(measures);
-        robot.wasActive = active;
-        if (isSounding(r)) {
-          sounding++;
-          robot.sounding++;
-        }
-        if (staying(r)) {
-          robot.stay++;
-          anyStaying = true;
-        } else if (robot.stay > 0) {
-          stays.push(robot.stay);
-          robot.stay = 0;
-        }
-      }
-      while (soundingHistogram.length <= sounding) soundingHistogram.push(0);
-      soundingHistogram[sounding]++;
-      if (anyStaying) stayMeasures++;
-      if (sounding === 0) silentMeasures++;
-    },
-
-    result() {
-      // Read open stays without closing them, so result() can be called again.
-      const openStays = [...robots.values()].filter((r) => r.stay > 0).map((r) => r.stay);
-      return {
-        measures,
-        soundingHistogram: [...soundingHistogram],
-        silentMeasures,
-        stays: [...stays, ...openStays],
-        stayMeasures,
-        robots: [...robots].map(([id, r]) => {
-          const gaps = r.landings.slice(1).map((m, i) => m - r.landings[i]);
-          return { id, landings: [...r.landings], cycle: commonest(gaps), heardShare: measures > 0 ? r.sounding / measures : 0 };
-        }),
-      };
-    },
-  };
-}
-
-// ========================================
-// GROUP TALLY (roadmap 94 Task 16, docs/specs/COMPANIES_TOGETHER_ON_JOURNEY_TURNS.md §5.3)
-// ========================================
-
-/** What the group tally reads off a roster: id, docking and the group. */
-export type GroupSnapshot = Pick<ShiftLifecycleSnapshot, 'id' | 'docking' | 'companyId'>;
-
-/** Whether `measure` is a turning measure of `robot`'s group's journey. */
-export type TurnReader = (robot: Pick<GroupSnapshot, 'companyId'>, measure: number) => boolean;
-
-export interface GroupTallyResult {
-  /** Measures, summed over companies, with any member sounding (Active or Recalled). */
-  companySounding: number;
-  /** Of those, the measures with not every member sounding. */
-  companyApart: number;
-  /** A company going from out (any member sounding) to home (none). */
-  companyExits: number;
-  /** Of those, the ones whose members all docked on one measure. */
-  groupExits: number;
-  /** Every robot docking from out. */
-  exits: number;
-  /** Of those, the ones whose exit turn, the bar before the landing, is a turning measure of the group's journey. */
-  exitsOnTurn: number;
-  /** Every group coming out (its first member sounding after none was). */
-  entrances: number;
-  /** Of those, the ones landing on a turning measure. */
-  entrancesOnTurn: number;
-  /** Every group span out, from coming out to the measure it is all home, in bars; spans begun before the start are
-   *  not counted, nor one still open at the end. */
-  timesOut: number[];
-  /** Every group span home, from all home to coming out again, in bars; counted as timesOut is. */
-  timesHome: number[];
-}
-
-export interface GroupTally {
-  /** One post-tick roster: measure 1 first, then 2, and so on. */
-  observe(roster: readonly GroupSnapshot[]): void;
-  result(): GroupTallyResult;
-}
-
-const isOutDocking = (d: DockingState) => d === DockingState.Active || d === DockingState.Recalled;
-
-/**
- * The group tally (spec §5.3), beside the cover tally: fed one post-tick roster per measure and a turn reader, it
- * counts each company's apart share and group exits, each exit's and group entrance's landing on a turn, and every
- * group's spans out and home. A group is a company (`companyId`) or one robot alone. Reads id, docking and the group
- * only, so it runs on either step; keeps its own state, so the rosters it is handed are never touched.
- */
-export function createGroupTally(startRoster: readonly GroupSnapshot[], isTurn: TurnReader): GroupTally {
-  const groupOf = (r: GroupSnapshot) => r.companyId ?? r.id;
-  let measure = 0;
-  const wasOut = new Map(startRoster.map((r) => [r.id, isOutDocking(r.docking)]));
-  /** Per group: out now, the measure its current span began (undefined if before the start), the first member docking
-   *  in its current span out. */
-  const groups = new Map<string, { out: boolean; since?: number; firstDock?: number }>();
-  for (const r of startRoster) {
-    const g = groups.get(groupOf(r)) ?? { out: false };
-    g.out = g.out || isOutDocking(r.docking);
-    groups.set(groupOf(r), g);
-  }
-  const totals = {
-    companySounding: 0,
-    companyApart: 0,
-    companyExits: 0,
-    groupExits: 0,
-    exits: 0,
-    exitsOnTurn: 0,
-    entrances: 0,
-    entrancesOnTurn: 0,
-  };
-  const timesOut: number[] = [];
-  const timesHome: number[] = [];
-
-  return {
-    observe(roster) {
-      measure++;
-      const members = new Map<string, GroupSnapshot[]>();
-      for (const r of roster) {
-        const list = members.get(groupOf(r)) ?? [];
-        list.push(r);
-        members.set(groupOf(r), list);
-        const out = isOutDocking(r.docking);
-        if (wasOut.get(r.id) && !out) {
-          totals.exits++;
-          if (isTurn(r, measure - 1)) totals.exitsOnTurn++;
-          const g = groups.get(groupOf(r));
-          if (g && g.firstDock === undefined) g.firstDock = measure;
-        }
-        wasOut.set(r.id, out);
-      }
-      for (const [id, list] of members) {
-        const g = groups.get(id) ?? { out: false };
-        groups.set(id, g);
-        const sounding = list.filter((r) => isOutDocking(r.docking)).length;
-        const out = sounding > 0;
-        if (list[0].companyId !== undefined && out) {
-          totals.companySounding++;
-          if (sounding < list.length) totals.companyApart++;
-        }
-        if (out && !g.out) {
-          totals.entrances++;
-          if (isTurn(list[0], measure)) totals.entrancesOnTurn++;
-          if (g.since !== undefined) timesHome.push(measure - g.since);
-          g.since = measure;
-          g.firstDock = undefined;
-        } else if (!out && g.out) {
-          if (list[0].companyId !== undefined) {
-            totals.companyExits++;
-            if (g.firstDock === undefined || g.firstDock === measure) totals.groupExits++;
-          }
-          if (g.since !== undefined) timesOut.push(measure - g.since);
-          g.since = measure;
-          g.firstDock = undefined;
-        }
-        g.out = out;
-      }
-    },
-
-    result() {
-      return { ...totals, timesOut: [...timesOut], timesHome: [...timesHome] };
-    },
-  };
-}
-
-// ========================================
-// THE SHIFT COVER SIM (roadmap 94 Task 17, docs/specs/COMPANIES_TOGETHER_ON_JOURNEY_TURNS.md §5.3)
-// ========================================
-
 /** Median, p90 and longest of a list, all 0 for an empty one. */
 export interface Spread {
   median: number;
@@ -343,166 +75,295 @@ export interface Spread {
   longest: number;
 }
 
-export interface ShiftCoverRow {
-  bpm: number;
-  worlds: number;
-  /** Per world. */
-  measures: number;
-  /** Silent measures over every (world, measure). */
-  silentShare: number;
-  worldsWithSilence: number;
-  /** Robots sounding (Active or Recalled) over every (world, measure). */
-  sounding: { mean: number; p10: number; p90: number };
-  /** Of the measures a company has any member sounding, the share where not all do. */
-  apartShare: number;
-  companyExits: number;
-  /** Company exits where every member docked on one measure, over all company exits. */
-  groupExitShare: number;
-  exits: number;
-  /** Robot exits whose exit turn (the bar before the landing) is a turn of the group's journey. */
-  exitsOnTurnShare: number;
-  entrances: number;
-  /** Group entrances (the first member out) landing on a turn of the group's journey. */
-  entrancesOnTurnShare: number;
-  /** Distinct exit turns written that are no turn of the group's journey. */
-  plannedOffTurn: number;
-  /** Group spans out and home, in bars and in seconds at the row's tempo. */
-  timeOut: Spread;
-  timeHome: Spread;
-  timeOutSeconds: Spread;
-  timeHomeSeconds: Spread;
-  /** Stays per 1,000 measures per world, and their lengths in measures: an Active robot with no exit turn. */
-  staysPer1000: number;
-  stayLength: Spread;
-  /** Each robot's heard share, lowest and highest across the grid. */
-  heardShare: { lowest: number; highest: number };
-}
+/** Out: Active or Recalled, so heard in the world. */
+const isOutDocking = (d: DockingState) => d === DockingState.Active || d === DockingState.Recalled;
 
-/** The shift step's stay (spec §1.9): Active with no exit turn. */
-const isShiftStaying = (r: CoverSnapshot & { exitsAtMeasure?: number }) => r.docking === DockingState.Active && r.exitsAtMeasure === undefined;
-
-/** Whether `measure` is a turn of `robot`'s group's journey in `worldKey`. */
-const turnReaderFor =
-  (worldKey: string): TurnReader =>
-  (robot, measure) =>
-    journeyTurns(groupJourneyKey(worldKey, robot), measure, measure).length === 1;
+// ========================================
+// THE SONG SIM (roadmap 97 Task 26, docs/specs/SONG_FORM.md §5.1, §5.3)
+// ========================================
 
 /**
- * The cover sim on the shift step at each tempo (spec §5.3): every world's roster stepped `measures` times, fed to a
- * cover tally and a group tally, pooled into one row per tempo. Pure: no store, no BeatClock.
+ * The roster and song a fresh locale on this noise map starts with on the song form (spec §1.11): generateSongStart's
+ * start at `env`'s tempo and world from measure 0, as snapshots for stepSongLifecycle, under the ids `sim-0` to
+ * `sim-11`, and the opener's first section with its cast named by them (as spawn swaps the placeholders by index).
  */
-export function runShiftCoverSim(options: {
-  coords?: ReadonlyArray<{ x: number; y: number }>;
-  measures?: number;
-  bpms?: readonly number[];
-} = {}): ShiftCoverRow[] {
-  const { coords = SIM_SEED_COORDS, measures = SIM_MEASURES, bpms = [60] } = options;
-  return bpms.map((bpm) => shiftCoverRow(coords, measures, bpm));
-}
-
-/** A row's two spans in seconds at its own tempo. */
-function withSeconds(row: ShiftCoverRow): ShiftCoverRow {
-  const toSeconds = (s: Spread): Spread => {
-    const k = (BEATS_PER_MEASURE * 60) / row.bpm;
-    return { median: s.median * k, p90: s.p90 * k, longest: s.longest * k };
+export function buildSongSimRoster(noiseMap: NoiseFunction2D, env: SongEnv): { roster: SongLifecycleSnapshot[]; song: SongState } {
+  const { entries, song } = generateSongStart(noiseMap, { ...env, startMeasure: 0 });
+  const simId = (placeholder: string) => placeholder.replace('roster-', 'sim-');
+  return {
+    roster: entries.map((entry, i) => ({ id: `sim-${i}`, ...entry })),
+    song: { ...song, section: { ...song.section, cast: song.section.cast.map(simId) } },
   };
-  return { ...row, timeOutSeconds: toSeconds(row.timeOut), timeHomeSeconds: toSeconds(row.timeHome) };
 }
 
-function shiftCoverRow(coords: ReadonlyArray<{ x: number; y: number }>, measures: number, bpm: number): ShiftCoverRow {
-  const sounding: number[] = [];
-  const stays: number[] = [];
-  const heard: number[] = [];
-  const timesOut: number[] = [];
-  const timesHome: number[] = [];
-  const counts = { companySounding: 0, companyApart: 0, companyExits: 0, groupExits: 0, exits: 0, exitsOnTurn: 0, entrances: 0, entrancesOnTurn: 0 };
-  let silentMeasures = 0;
-  let worldsWithSilence = 0;
-  let plannedOffTurn = 0;
+/** One measure of a song sim: the song and every robot's docking after that measure's step (measure 0: the start). */
+export interface SongSimFrame {
+  measure: number;
+  song: SongState;
+  /** In roster order. */
+  docking: DockingState[];
+}
 
-  for (const { x, y } of coords) {
-    const worldKey = `${x}:${y}`;
-    const env = { bpm, worldKey };
-    const noiseMap = simNoiseMap(x, y);
-    const isTurn = turnReaderFor(worldKey);
-    let roster = buildShiftSimRoster(noiseMap, env);
-    const cover = createCoverTally(roster, isShiftStaying);
-    const groups = createGroupTally(roster, isTurn);
-    const planned = new Set<string>();
-    for (let measure = 1; measure <= measures; measure++) {
-      roster = stepShiftLifecycle(roster, measure, env);
-      cover.observe(roster);
-      groups.observe(roster);
-      for (const r of roster) {
-        if (r.exitsAtMeasure === undefined) continue;
-        const key = `${groupIdOf(r)}@${r.exitsAtMeasure}`;
-        if (planned.has(key)) continue;
-        planned.add(key);
-        if (!isTurn(r, r.exitsAtMeasure)) plannedOffTurn++;
-      }
+/** One world's song sim at one tempo. */
+export interface SongSimWorld {
+  x: number;
+  y: number;
+  bpm: number;
+  /** The roster's ids and companies, in roster order. */
+  robots: { id: string; companyId?: string }[];
+  /** Every song the frames reach, by song index, as songOf draws them: what a section's type and a song's shape are
+   *  read from. */
+  songs: Song[];
+  /** The start, then one frame a measure, ending on the first bar of the song after the setlist. */
+  frames: SongSimFrame[];
+}
+
+/** A bound no song sim reaches: a whole setlist at the slider's 200 BPM is a few thousand measures. */
+const SONG_SIM_MEASURE_CAP = 100_000;
+
+/**
+ * The song sim (spec §5.1, §5.3): each world's roster from buildSongSimRoster stepped by stepSongLifecycle at a steady
+ * `bpm` through its opener and one whole setlist, gaps included, to the first bar of the song after it. Hands back
+ * what happened on every measure. Pure: no store, no BeatClock.
+ */
+export function runSongSim({ coords = SIM_SEED_COORDS, bpm }: { coords?: ReadonlyArray<{ x: number; y: number }>; bpm: number }): SongSimWorld[] {
+  return coords.map(({ x, y }) => {
+    const env = { bpm, worldKey: `${x}:${y}` };
+    let { roster, song } = buildSongSimRoster(simNoiseMap(x, y), env);
+    const frames: SongSimFrame[] = [{ measure: 0, song, docking: roster.map((r) => r.docking) }];
+    const end = 1 + setlistSize(env.worldKey);
+    for (let measure = 1; song.songIndex < end; measure++) {
+      if (measure > SONG_SIM_MEASURE_CAP) throw new Error(`runSongSim: ${env.worldKey} at ${bpm} BPM never ended its setlist`);
+      ({ roster, song } = stepSongLifecycle(roster, song, measure, env));
+      frames.push({ measure, song, docking: roster.map((r) => r.docking) });
     }
-    const c = cover.result();
-    c.soundingHistogram.forEach((count, n) => {
-      for (let i = 0; i < count; i++) sounding.push(n);
-    });
-    silentMeasures += c.silentMeasures;
-    if (c.silentMeasures > 0) worldsWithSilence++;
-    stays.push(...c.stays);
-    for (const r of c.robots) heard.push(r.heardShare);
-    const g = groups.result();
-    for (const k of Object.keys(counts) as (keyof typeof counts)[]) counts[k] += g[k];
-    timesOut.push(...g.timesOut);
-    timesHome.push(...g.timesHome);
-  }
-
-  const samples = coords.length * measures;
-  const spread = (values: readonly number[]): Spread =>
-    values.length > 0 ? { median: percentile(values, 50), p90: percentile(values, 90), longest: percentile(values, 100) } : { median: 0, p90: 0, longest: 0 };
-  const share = (n: number, of: number) => (of > 0 ? n / of : 0);
-  return withSeconds({
-    bpm,
-    worlds: coords.length,
-    measures,
-    silentShare: share(silentMeasures, samples),
-    worldsWithSilence,
-    sounding: {
-      mean: sounding.length > 0 ? sounding.reduce((s, v) => s + v, 0) / sounding.length : 0,
-      p10: sounding.length > 0 ? percentile(sounding, 10) : 0,
-      p90: sounding.length > 0 ? percentile(sounding, 90) : 0,
-    },
-    apartShare: share(counts.companyApart, counts.companySounding),
-    companyExits: counts.companyExits,
-    groupExitShare: share(counts.groupExits, counts.companyExits),
-    exits: counts.exits,
-    exitsOnTurnShare: share(counts.exitsOnTurn, counts.exits),
-    entrances: counts.entrances,
-    entrancesOnTurnShare: share(counts.entrancesOnTurn, counts.entrances),
-    plannedOffTurn,
-    timeOut: spread(timesOut),
-    timeHome: spread(timesHome),
-    timeOutSeconds: spread([]),
-    timeHomeSeconds: spread([]),
-    staysPer1000: share(stays.length, samples) * 1000,
-    stayLength: spread(stays),
-    heardShare: { lowest: heard.length > 0 ? Math.min(...heard) : 0, highest: Math.max(0, ...heard) },
+    return {
+      x,
+      y,
+      bpm,
+      robots: roster.map((r) => ({ id: r.id, ...(r.companyId !== undefined ? { companyId: r.companyId } : {}) })),
+      songs: Array.from({ length: end + 1 }, (_, i) => songOf(env.worldKey, i)),
+      frames,
+    };
   });
 }
 
-/** The shift cover rows as a markdown table — for Results. Seconds at the row's tempo. */
-export function formatShiftCoverReport(rows: readonly ShiftCoverRow[]): string {
+// ========================================
+// THE SONG RUN'S ROWS (roadmap 97 Task 27, docs/specs/SONG_FORM.md §5.3)
+// ========================================
+
+/** A pooled reading: how many values, and the least, the median (nearest rank) and the most. */
+export interface SongRunSpread {
+  count: number;
+  least: number;
+  median: number;
+  most: number;
+}
+
+/** Spec §5.3's six readings at one tempo, pooled over the worlds handed in. Seconds at the row's tempo. */
+export interface SongRunRow {
+  bpm: number;
+  worlds: number;
+  /** Each whole song's seconds (its sections, not its gap), by shape, in the tables' order. */
+  songSeconds: { shapeId: string; seconds: SongRunSpread }[];
+  /** Of every whole song, the share from 2 to 7 minutes, both ends in. */
+  twoToSevenShare: number;
+  /** The opener's seconds from its first bar to its first chorus's. */
+  openerToChorus: SongRunSpread;
+  /** The robots the Light tier sounds at once (the Audio Load budget's own limit at its Light preset). */
+  lightTier: number;
+  /** Each section type's cast over every section of a whole song, and how many of it the Light tier sounds. */
+  casts: { type: SectionType; cast: SongRunSpread; light: SongRunSpread }[];
+  /** Of the whole songs with a chorus and a verse, the share where the first chorus casts more, as many, fewer. */
+  chorusAgainstVerse: { songs: number; larger: number; equal: number; smaller: number };
+  /** Over the setlist's measures (songs 1 and on, gaps in, the trailing first bar out), the share each company has a
+   *  member out, the freelancers have one out, and each robot is out. Out = Active or Recalled. */
+  outShare: { companies: SongRunSpread; freelancers: SongRunSpread; robots: SongRunSpread };
+  /** Robots no section of the setlist casts, summed over the worlds. */
+  neverCast: number;
+  /** A robot's seconds out before it turns for home (its landing on Active, or Active at the start, to its recall), by
+   *  the type of the section playing on its landing. A landing that never turns is not counted. */
+  turnSeconds: { type: SectionType; count: number; median: number; lowestTenth: number }[];
+}
+
+/** The nine section types in the report's order. */
+const SECTION_ORDER: readonly SectionType[] = ['intro', 'verseIntro', 'verse', 'verseOutro', 'chorusIntro', 'chorus', 'chorusOutro', 'bridge', 'outro'];
+
+/** The shapes in the report's order; a shape not in the tables follows, in the order seen. */
+const SHAPE_ORDER: readonly string[] = [OPENER.id, ...SHAPES.map((s) => s.id)];
+
+const spreadOf = (values: readonly number[]): SongRunSpread =>
+  values.length > 0
+    ? { count: values.length, least: percentile(values, 0), median: percentile(values, 50), most: percentile(values, 100) }
+    : { count: 0, least: 0, median: 0, most: 0 };
+
+/** Push `value` onto `key`'s list. */
+function pushTo<K>(lists: Map<K, number[]>, key: K, value: number): void {
+  const list = lists.get(key);
+  if (list) list.push(value);
+  else lists.set(key, [value]);
+}
+
+/**
+ * Spec §5.3's song-run rows over runSongSim's worlds at one tempo, pooled into one row. A song is whole when the frames
+ * reach the song after it; the setlist is songs 1 and on. Reads the frames, the songs and the robots only.
+ */
+export function tallySongRun(worlds: readonly SongSimWorld[]): SongRunRow {
+  if (worlds.length === 0) throw new Error('tallySongRun: no worlds');
+  const bpm = worlds[0].bpm;
+  if (worlds.some((w) => w.bpm !== bpm)) throw new Error('tallySongRun: worlds at more than one tempo');
+  const secondsPerBar = (BEATS_PER_MEASURE * 60) / bpm;
+  const lightTier = robotLoadToLimits(AUDIO_LOAD_PRESETS.light).maxAudibleRobots;
+
+  const songSeconds = new Map<string, number[]>();
+  const openerToChorus: number[] = [];
+  const casts = new Map<SectionType, number[]>();
+  const turns = new Map<SectionType, number[]>();
+  const against = { songs: 0, larger: 0, equal: 0, smaller: 0 };
+  const companyShares: number[] = [];
+  const freelancerShares: number[] = [];
+  const robotShares: number[] = [];
+  let neverCast = 0;
+  let songsInRange = 0;
+  let songCount = 0;
+
+  for (const world of worlds) {
+    const { frames, songs, robots } = world;
+    const whole = frames[frames.length - 1].song.songIndex;
+    const typeOf = (s: SongState) => songs[s.songIndex].sections[s.section.index]?.type;
+
+    // Each section of a whole song as it was laid, in order.
+    const laidBySong = new Map<number, SongState[]>();
+    for (const f of frames) {
+      if (f.song.songIndex >= whole || typeOf(f.song) === undefined) continue;
+      const list = laidBySong.get(f.song.songIndex) ?? [];
+      if (list[list.length - 1]?.section.index !== f.song.section.index) list.push(f.song);
+      laidBySong.set(f.song.songIndex, list);
+    }
+    for (const [songIndex, laid] of laidBySong) {
+      const bars = laid.reduce((sum, s) => sum + s.section.bars, 0);
+      const seconds = bars * secondsPerBar;
+      pushTo(songSeconds, songs[songIndex].shapeId, seconds);
+      songCount++;
+      if (seconds >= 120 && seconds <= 420) songsInRange++;
+      if (songIndex === 0) {
+        const chorus = laid.find((s) => typeOf(s) === 'chorus');
+        if (chorus) openerToChorus.push((chorus.section.start - laid[0].section.start) * secondsPerBar);
+      }
+      for (const s of laid) pushTo(casts, typeOf(s)!, s.section.cast.length);
+      const chorus = laid.find((s) => typeOf(s) === 'chorus');
+      const verse = laid.find((s) => typeOf(s) === 'verse');
+      if (chorus && verse) {
+        against.songs++;
+        const a = chorus.section.cast.length;
+        const b = verse.section.cast.length;
+        if (a > b) against.larger++;
+        else if (a === b) against.equal++;
+        else against.smaller++;
+      }
+    }
+
+    // The setlist's measures: songs 1 and on, before the trailing first bar.
+    const setlist = frames.filter((f) => f.song.songIndex >= 1 && f.song.songIndex < whole);
+    if (setlist.length > 0) {
+      const outCount = (indices: readonly number[]) => setlist.filter((f) => indices.some((i) => isOutDocking(f.docking[i]))).length / setlist.length;
+      const groups = new Map<string | undefined, number[]>();
+      robots.forEach((r, i) => groups.set(r.companyId, [...(groups.get(r.companyId) ?? []), i]));
+      for (const [companyId, indices] of groups) (companyId === undefined ? freelancerShares : companyShares).push(outCount(indices));
+      robots.forEach((_, i) => robotShares.push(outCount([i])));
+      const cast = new Set<string>();
+      for (const [songIndex, laid] of laidBySong) if (songIndex >= 1) for (const s of laid) for (const id of s.section.cast) cast.add(id);
+      neverCast += robots.filter((r) => !cast.has(r.id)).length;
+    }
+
+    // Stints: a landing on Active (or Active on the start frame) to the recall that ends it.
+    robots.forEach((_, i) => {
+      let landing: SongSimFrame | undefined;
+      frames.forEach((f, n) => {
+        const was = n > 0 ? frames[n - 1].docking[i] : undefined;
+        const now = f.docking[i];
+        if (now === DockingState.Active && was !== DockingState.Active) landing = f;
+        if (now === DockingState.Recalled && was !== DockingState.Recalled && landing) {
+          const type = typeOf(landing.song);
+          if (type !== undefined) pushTo(turns, type, (f.measure - landing.measure) * secondsPerBar);
+          landing = undefined;
+        }
+      });
+    });
+  }
+
+  const byShape = [...songSeconds.keys()].sort((a, b) => rank(SHAPE_ORDER, a) - rank(SHAPE_ORDER, b));
+  const types = (lists: Map<SectionType, number[]>) => SECTION_ORDER.filter((t) => lists.has(t));
+  return {
+    bpm,
+    worlds: worlds.length,
+    songSeconds: byShape.map((shapeId) => ({ shapeId, seconds: spreadOf(songSeconds.get(shapeId)!) })),
+    twoToSevenShare: songCount > 0 ? songsInRange / songCount : 0,
+    openerToChorus: spreadOf(openerToChorus),
+    lightTier,
+    casts: types(casts).map((type) => ({
+      type,
+      cast: spreadOf(casts.get(type)!),
+      light: spreadOf(casts.get(type)!.map((n) => Math.min(n, lightTier))),
+    })),
+    chorusAgainstVerse:
+      against.songs > 0
+        ? { songs: against.songs, larger: against.larger / against.songs, equal: against.equal / against.songs, smaller: against.smaller / against.songs }
+        : against,
+    outShare: { companies: spreadOf(companyShares), freelancers: spreadOf(freelancerShares), robots: spreadOf(robotShares) },
+    neverCast,
+    turnSeconds: types(turns).map((type) => {
+      const values = turns.get(type)!;
+      return { type, count: values.length, median: percentile(values, 50), lowestTenth: percentile(values, 10) };
+    }),
+  };
+}
+
+/** Where `id` sits in `order`; past the end when it is not there. */
+const rank = (order: readonly string[], id: string): number => {
+  const i = order.indexOf(id);
+  return i === -1 ? order.length : i;
+};
+
+/** The song-run rows as four markdown tables — for Results. Seconds as m:ss for songs, whole seconds for turns. */
+export function formatSongReport(rows: readonly SongRunRow[]): string {
+  const mmss = (s: number) => {
+    const total = Math.round(s);
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+  };
   const pct = (v: number) => `${(v * 100).toFixed(1)} %`;
-  const bars = (s: Spread) => `${s.median}, ${s.p90}, ${s.longest}`;
-  const secs = (s: Spread) => `${Math.round(s.median)}, ${Math.round(s.p90)}, ${Math.round(s.longest)}`;
-  const lines = [
-    '| BPM | Silent | Sounding (mean, p10–p90) | Apart | Group exits | Exits on a turn | Entrances on a turn | Time out, bars (median, p90, longest) | Time out, s | Time home, bars | Time home, s | Stays / 1,000 | Stay length | Heard share (lowest–highest) |',
-    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+  const three = (s: SongRunSpread, f: (v: number) => string) => `${f(s.least)}, ${f(s.median)}, ${f(s.most)}`;
+  const shapes = [...new Set(rows.flatMap((r) => r.songSeconds.map((s) => s.shapeId)))].sort((a, b) => rank(SHAPE_ORDER, a) - rank(SHAPE_ORDER, b));
+
+  const songs = [`| BPM | ${shapes.join(' | ')} | 2–7 min | Opener to its chorus |`, `|---|${shapes.map(() => '---|').join('')}---|---|`];
+  for (const r of rows) {
+    const cells = shapes.map((id) => {
+      const s = r.songSeconds.find((x) => x.shapeId === id);
+      return s ? `${s.seconds.count}: ${three(s.seconds, mmss)}` : '–';
+    });
+    songs.push(`| ${r.bpm} | ${cells.join(' | ')} | ${pct(r.twoToSevenShare)} | ${three(r.openerToChorus, mmss)} |`);
+  }
+
+  const light = rows[0]?.lightTier ?? 0;
+  const casts = [`| BPM | Section | Sections | Cast (fewest, median, most) | Light tier sounds, of ${light} (fewest, median, most) |`, '|---|---|---|---|---|'];
+  for (const r of rows) for (const c of r.casts) casts.push(`| ${r.bpm} | ${c.type} | ${c.cast.count} | ${three(c.cast, String)} | ${three(c.light, String)} |`);
+
+  const out = [
+    '| BPM | Chorus against verse | Bars out: companies (lowest, median, highest) | Freelancers | Robots | Robots never cast |',
+    '|---|---|---|---|---|---|',
   ];
   for (const r of rows) {
-    lines.push(
-      `| ${r.bpm} | ${pct(r.silentShare)} | ${r.sounding.mean.toFixed(2)}, ${r.sounding.p10}–${r.sounding.p90} | ${pct(r.apartShare)} | ${pct(r.groupExitShare)} of ${r.companyExits} | ${pct(r.exitsOnTurnShare)} | ${pct(r.entrancesOnTurnShare)} | ${bars(r.timeOut)} | ${secs(r.timeOutSeconds)} | ${bars(r.timeHome)} | ${secs(r.timeHomeSeconds)} | ${r.staysPer1000.toFixed(2)} | ${bars(r.stayLength)} | ${pct(r.heardShare.lowest)}–${pct(r.heardShare.highest)} |`,
+    const v = r.chorusAgainstVerse;
+    const n = (share: number) => Math.round(share * v.songs);
+    out.push(
+      `| ${r.bpm} | ${n(v.larger)} larger, ${n(v.equal)} equal, ${n(v.smaller)} smaller | ${three(r.outShare.companies, pct)} | ${three(r.outShare.freelancers, pct)} | ${three(r.outShare.robots, pct)} | ${r.neverCast} |`,
     );
   }
-  return lines.join('\n');
+
+  const turns = ['| BPM | Section | Stints | Out before turning, s (median, lowest tenth) |', '|---|---|---|---|'];
+  for (const r of rows) for (const t of r.turnSeconds) turns.push(`| ${r.bpm} | ${t.type} | ${t.count} | ${Math.round(t.median)}, ${Math.round(t.lowestTenth)} |`);
+
+  return [songs, casts, out, turns].map((t) => t.join('\n')).join('\n\n');
 }
 
 // ========================================
@@ -543,7 +404,7 @@ export function buildLoopWorld(actors: Actor[], noiseMap: NoiseFunction2D): Loop
 // LOOP SIM — ONE WORLD
 // ========================================
 
-/** One lifecycle measure over the roster — stepShiftLifecycle in the grid sim; scripted in tests. */
+/** One lifecycle measure over the roster — stepSongLifecycle in the grid sim, carrying the song; scripted in tests. */
 export type LifecycleStep = (roster: RobotLifecycleSnapshot[], measure: number) => RobotLifecycleSnapshot[];
 
 export interface LoopSimOptions {
@@ -807,7 +668,7 @@ export function runLoopSim(options: LoopSimOptions): LoopSimResult {
    *  late. On time: the bar line of its hold, its fade over the hold's last bar (or what is left of it). Late: the next
    *  bar line with half a measure or more left, else the one after. */
   const atTheDoor = (r: SimRobot, t: number): number => {
-    const snapshot = lifecycle[robots.indexOf(r)] as ShiftLifecycleSnapshot;
+    const snapshot = lifecycle[robots.indexOf(r)] as SongLifecycleSnapshot;
     const member = snapshot.companyId !== undefined;
     const half = measureSeconds / 2;
     result.arrivals++;
@@ -985,7 +846,8 @@ export interface ReadinessSeedRow {
 
 /**
  * Every candidate × tempo over every placed world, `seconds` each, on the real roster, lifecycle,
- * sites and stations: buildShiftSimRoster at each tempo, stepShiftLifecycle, and the door on (roadmap 94). Each
+ * sites and stations: buildSongSimRoster at each tempo, stepSongLifecycle with the song carried (roadmap 97 Task 36;
+ * the shift step's until then), and the door on (roadmap 94). Each
  * world's rand is seeded by coordinates and tempo, so candidates are compared on the same draws. Store-free once the
  * worlds are placed.
  */
@@ -1017,13 +879,20 @@ export function runReadinessSim(options: {
       const doorWaits: number[] = [];
       for (const w of prepared) {
         const env = { bpm, worldKey: `${w.x}:${w.y}` };
+        // The song step (roadmap 97 Task 36), the world's song carried from measure to measure as the tick carries it.
+        const start = buildSongSimRoster(w.noiseMap, env);
+        let song = start.song;
         const r = runLoopSim({
           world: w.world,
-          roster: buildShiftSimRoster(w.noiseMap, env),
+          roster: start.roster,
           bpm,
           seconds,
           rand: alea(`loop-sim:${w.x}:${w.y}:${bpm}`),
-          step: (roster, measure) => stepShiftLifecycle(roster as ShiftLifecycleSnapshot[], measure, env),
+          step: (roster, measure) => {
+            const next = stepSongLifecycle(roster as SongLifecycleSnapshot[], song, measure, env);
+            song = next.song;
+            return next.roster;
+          },
           cooldown,
           door: true,
         });

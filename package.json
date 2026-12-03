@@ -22,7 +22,8 @@
     "perf:level": "node scripts/perf/output-level.mjs",
     "perf:loudness": "node scripts/perf/robot-loudness.mjs",
     "perf:trace": "node --max-old-space-size=6000 scripts/perf/trace-summary.mjs",
-    "sketch:bands": "vitest run --config vitest.sketch.config.ts"
+    "sketch:bands": "vitest run --config vitest.sketch.config.ts scripts/sketch/measureBands.harness.ts",
+    "sketch:songs": "vitest run --config vitest.sketch.config.ts scripts/sketch/songRun.harness.ts"
   },
   "dependencies": {
     "@fontsource/fugaz-one": "^5.3.0",

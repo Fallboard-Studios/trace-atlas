@@ -7,6 +7,8 @@ import { buildHudLines, hudStatus } from './hudLines';
 import { BYPASS_KEYS } from '../../engine/audioEngine/bypassCell';
 import { initDiagState, type DiagState } from '../../utils/audioHealth';
 import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
+import { songOf } from '../../engine/songForm';
+import type { SongState } from '../../types/song';
 
 // ========================================
 // HELPERS
@@ -467,5 +469,46 @@ describe('buildHudLines', () => {
 
   it('says so when no events have happened yet', () => {
     expect(buildHudLines(snap(), world, 0).join('\n')).toMatch(/no events/i);
+  });
+});
+
+// Roadmap 97 Task 34 (docs/specs/SONG_FORM.md §7.1 A17): one line names where the world is in its setlist, so a listen
+// can be checked against what played. World 0:0's song 1, as songOf draws it.
+describe('buildHudLines — the song line (roadmap 97 Task 34)', () => {
+  const at00 = { seed: 'bravo', x: 0, y: 0 };
+  const shape = songOf('0:0', 1);
+  const chorus = shape.sections.findIndex((s) => s.type === 'chorus');
+  const songLines = (lines: string[]) => lines.filter((l) => l.startsWith('song '));
+  const inChorus: SongState = { songIndex: 1, section: { index: chorus, start: 200, bars: 16, hold: 2, cast: ['a', 'b', 'c', 'd'] } };
+
+  it('mid-section: the song, the section and its place in the shape, the bar in the section, the hold and the cast size', () => {
+    expect(chorus).toBeGreaterThan(0);
+    const lines = buildHudLines(snap(), { ...at00, song: inChorus, measure: 204 }, 0);
+    expect(songLines(lines)).toEqual([`song 1 · chorus ${chorus + 1}/${shape.sections.length} · bar 5/16 · hold 2 · cast 4`]);
+  });
+
+  it('counts the bar from 1 on the section first bar to its bars on its last', () => {
+    expect(songLines(buildHudLines(snap(), { ...at00, song: inChorus, measure: 200 }, 0))[0]).toContain('· bar 1/16 ·');
+    expect(songLines(buildHudLines(snap(), { ...at00, song: inChorus, measure: 215 }, 0))[0]).toContain('· bar 16/16 ·');
+  });
+
+  it('in a gap names the gap and its bar', () => {
+    const gap: SongState = { songIndex: 1, section: { index: shape.sections.length, start: 300, bars: 9, hold: 4, cast: [] } };
+    expect(songLines(buildHudLines(snap(), { ...at00, song: gap, measure: 302 }, 0))).toEqual(['song 1 · gap · bar 3/9']);
+  });
+
+  it('with no song, or no measure, shows a dash', () => {
+    expect(songLines(buildHudLines(snap(), at00, 0))).toEqual(['song -']);
+    expect(songLines(buildHudLines(snap(), { ...at00, song: inChorus }, 0))).toEqual(['song -']);
+    expect(songLines(buildHudLines(snap(), { seed: null, x: undefined, y: undefined, song: inChorus, measure: 204 }, 0))).toEqual(['song -']);
+  });
+
+  it('the other lines are unchanged, and the song line sits after the underruns, before the events', () => {
+    const without = buildHudLines(snap(), at00, 0);
+    const withSong = buildHudLines(snap(), { ...at00, song: inChorus, measure: 204 }, 0);
+    expect(withSong.filter((l) => !l.startsWith('song '))).toEqual(without.filter((l) => !l.startsWith('song ')));
+    const line = withSong.findIndex((l) => l.startsWith('song '));
+    expect(withSong[line - 1]).toMatch(/^underruns /);
+    expect(withSong[line + 1]).toMatch(/no events/);
   });
 });

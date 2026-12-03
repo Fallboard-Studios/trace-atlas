@@ -29,7 +29,7 @@ never reused or renumbered when an item moves.
 **Numbering (Crawford, 2026-11-02): one counter across the three todo files.** From 58 on, a new roadmap phase or
 backlog item takes the next number after the highest in *either* file, so a number names one item wherever it is
 written (roadmap 58 and 59, backlog 60–63 were the first). The earlier overlap (roadmap and backlog each run from 1
-into the 50s) stays as it is: nothing is renumbered. The next free number is 97.
+into the 50s) stays as it is: nothing is renumbered. The next free number is 99.
 
 ## Open items
 
@@ -589,3 +589,21 @@ lift on a quiet robot's bus, merged via PR #667 on 2026-12-01) are in
    keep or rule on. The spec's Q1 to Q5 were built at their defaults, not answered in words. And
    `perf:level --robot-volume-full` no longer finds the Volume slider (since roadmap 91's sub-tabs), so the floor's
    effect on a hand-pushed master is unmeasured.
+
+### 98. Songs: A Tempo Drag Up Can Empty an Outro for Two Bars
+
+Found by roadmap [97](roadmap.md#97-the-song-form-a-world-plays-songs-built-from-sections)'s browser runs on
+2026-12-03 ([plan](../tasks/SONG_FORM.md#the-browser-runs-debug-on-task-41-2026-12-03), Task 41), on Kryndara
+(12, 68). A drag from 55 to 170 BPM in the middle of a chorus left the outro after it with nobody out for two bars
+(about 3 s of silence, mid-song), then sent the same five robots back out.
+
+What happened: the chorus's players were Recalled during the drag, while the tempo was between 80 and 160 (hold 2).
+At that hold the outro, which borrows the chorus's players, was forecast at 8 bars, so their exit was the outro's
+eighth bar, inside the 24-second recall lead. A Recalled robot keeps its moves (spec
+[§1.9](../specs/SONG_FORM.md)), so when the outro began at 170 BPM (hold 4) and was laid out at 16 bars, they still
+docked on its ninth. The step cast them again (Undocking, then Active a bar later) and they turned for home at once,
+landing on the outro's last bar line as it should.
+
+Only a tempo change reaches it: the forecast is wrong by the bar line (the plan's Risks), here put right with a second
+trip out rather than a turn-back. At a steady tempo no measure inside a song has nobody out (spec §5.5, tested).
+Crawford, 2026-12-03: he gets to it if it persists as a problem. Not yet placed in plan.md.

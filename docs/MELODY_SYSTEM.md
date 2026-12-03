@@ -376,8 +376,9 @@ drift went with this piece.
   robot has: it reaches the calm limit only on a full calm share, and never goes past it. Time: the share times max time, rounded to the nearest even number of measures, never under 2. A drop's time
   is 1, and the pair before a drop is one measure shorter.
 - **Turning measures.** A pair's turning measure, where it plays its intensity, is the sum of the times up to its own.
-  Each is even, so it is a chord change (`MEASURES_PER_PALETTE_ENTRY` is 2); the pair before a drop turns on the odd
-  measure, and the drop lands on the chord change after it.
+  Each is even; the pair before a drop turns on the odd measure, and the drop lands on the even measure after it. (The
+  even measures were the old 2-bar chord lap's changes. Since roadmap 97 a chord lasts its section's hold, so a turn
+  need not fall on a chord change: [SONG_SYSTEM.md](SONG_SYSTEM.md#the-chord).)
 - **Max time is the journey's.** `robotJourney` hands every robot `JOURNEY_TIME_MAX` (16), so robots on one journey
   turn on the same measures, each to its own depth: a company on Company and the fleet on Fleet move in lock step.
 - **Where a robot is.** `positionInPairs(pairs, measure)`: in a pair from `a` on measure `s` to `b` on `s + T`, measure
@@ -397,13 +398,9 @@ drift went with this piece.
   the trip and the level, without walking there: each key's turning measures are memoised per max time, drawn one pair
   at a time as a read needs them, and searched by halving. A max intensity of 0, measure 0 and a negative or
   non-finite measure give `{ position: 0, trip: 0, level: 0 }` without drawing.
-- **The turns, for the lifecycle** (roadmap 94). `journeyTurns(key, from, to)` lists the turning measures of `key`'s
-  journey in `[from, to]` at `JOURNEY_TIME_MAX`, each with its pair `index`, its `move` (the shares' distance,
-  `|share[i] − share[i−1]|`, the first pair's from home, 0 to 2, never one robot's scaled pairs) and whether it is a
-  `drop`. It reads the same memo `journeyAt` does and draws nothing a journey would not. The robot lifecycle reads it
-  to plan when a group comes and goes: a company leaves and comes back on turns of its company's journey, a freelancer
-  on the fleet's ([ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md#the-plan-roadmap-94)). The lifecycle only reads the journey;
-  nothing it does changes a journey or a melody.
+- **Nothing else reads the turns.** The robot lifecycle does not read the journey: the song form decides who is out
+  ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-step)), and nothing it does changes a journey or a melody. (From roadmap 94 to
+  97 a group came and went on its journey's turns, read through `journeyTurns`; that read went with the plan.)
 - **The stored robot's journey.** `robotJourney(robot, worldKey, bpmTop)` turns a stored robot into a `RobotJourney`:
   the key its Journey setting names, its max intensity (absent reads as `DEFAULT_JOURNEY_MAX_INTENSITY`, 0),
   `JOURNEY_TIME_MAX`, and the things the changes read: the floor, the seed and the octave range (absent when the robot
@@ -572,7 +569,7 @@ via a step registry keyed by `startStep`.
 
 ## Playback Integration
 
-The playback layer plays each measure's melody: the registered home melody, developed for that measure by the robot's journey ([The melody journey](#the-melody-journey-roadmap-92); the engine's read is in [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)). It uses the melody events as index-based cues and applies the palette of the note's own measure (`paletteForMeasure`, [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)) at scheduling time. The generator itself only produces the event structure; the actual pitch is resolved by the engine when the note is scheduled. An event's `rest` and `mark` are resolved there too (`resolveArticulation` in `processMelodyStep`): a shortened note is scheduled as seconds at the live tempo, floored at `MIN_SOUNDING_SECONDS`, and a mark's velocity factor rides the `accentMultiplier` beside the motif-group accent — see [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline).
+The playback layer plays each measure's melody: the registered home melody, developed for that measure by the robot's journey ([The melody journey](#the-melody-journey-roadmap-92); the engine's read is in [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)). It uses the melody events as index-based cues and applies the chord of the note's own measure (`chordRow(chordRowAt(song, measure, env))`: the row the section that measure falls in plays, [SONG_SYSTEM.md](SONG_SYSTEM.md#the-chord), [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)) at scheduling time. The generator itself only produces the event structure; the actual pitch is resolved by the engine when the note is scheduled. An event's `rest` and `mark` are resolved there too (`resolveArticulation` in `stepNotes`, which `processMelodyStep` calls): a shortened note is scheduled as seconds at the live tempo, floored at `MIN_SOUNDING_SECONDS`, and a mark's velocity factor rides the `accentMultiplier` beside the motif-group accent — see [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline).
 
 `AudioEngine`'s playback scheduler ticks on `'16n'` — 16 ticks per measure — so the 16 `startStep` slots this generator produces map 1:1 onto a single measure, exactly matching the "one measure, 16 subdivisions" model above. (This alignment was previously broken — the scheduler ticked on `'8n'`, stretching every melody's loop to 2 measures at half the tuned density — and was fixed to match this generator's model rather than the other way around.)
 

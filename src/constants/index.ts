@@ -196,63 +196,19 @@ export const SEND_STEP_PERCENT = 1;
  * See docs/specs/archive/ROBOT_SYSTEMS_ENGINE.md and src/systems/robotSystems.ts.
  */
 
-/**
- * A robot's battery size when it carries none (a hand-built robot or snapshot). A company's founder's size scales its
- * shift windows (roadmap 94, shiftPlan.ts's groupSize).
- */
-export const DEFAULT_BATTERY_SIZE = 1;
-
-/**
- * The band every spawned robot's battery size is drawn from, evenly ('robot.batterySize', spawnSystem.ts's
- * generateBatterySize). Crawford's pick at Gate A, 2026-11-11 (docs/tasks/NO_SILENCE_AND_COMPANY_FAMILIES.md, the
- * Gate A summary): the widest of the three bands run, fifteen cycle lengths from 27 to 53 measures.
- */
-export const BATTERY_SIZE_MIN = 0.67;
-export const BATTERY_SIZE_MAX = 1.5;
-
-/** The battery gauge's level on the bar line after a robot's exit turn (roadmap 94: the gauge follows the plan). */
+/** The battery gauge's level on the bar line after a robot's exit (docs/specs/SONG_FORM.md §1.11: the gauge follows
+ *  the moves the song form writes). */
 export const BATTERY_CRITICAL_THRESHOLD = 10;
 /** The battery gauge's level on a robot's entrance. */
 export const BATTERY_FULL_THRESHOLD = 100;
 
-/**
- * The pace of a shift (roadmap 94, docs/specs/COMPANIES_TOGETHER_ON_JOURNEY_TURNS.md §1.5, §4): every length is written
- * in bars at SHIFT_REFERENCE_BPM and scaled by bpm ÷ 60 at the live tempo (Crawford, 2026-11-20: "numbers given are for
- * 60bpm and we should scale them for faster and slower tempos"). First cuts for Gate A unless dated.
- */
-export const SHIFT_REFERENCE_BPM = 60;
-/** The least time out and home for a group of battery size 1. A group's size multiplies them. First cut 15 and 20
- *  (the old size-1 robot); 20 % shorter at Crawford's ear, 2026-11-21 ("robots linger slightly too long, and it takes a
- *  little too long for them to reappear. by like, 20%"). */
-export const SHIFT_OUT_BASE_BARS = 12;
-export const SHIFT_HOME_BASE_BARS = 16;
-/** The most time out and home, whatever the size. First cut 40 and 50 (Crawford, 2026-11-20); 20 % shorter with the
- *  bases, 2026-11-21. */
-export const SHIFT_OUT_MAX_BARS = 32;
-export const SHIFT_HOME_MAX_BARS = 40;
-/** How many seconds before its exit turn a robot is recalled: the longest trip home on record (~22 s, backlog 84's
- *  loop sim) and a little over (§1.11). Turned into bars by the tempo, never by a robot's own trip. */
+/** How many seconds before its exit a robot is recalled: the longest trip home on record (~22 s, backlog 84's loop
+ *  sim) and a little over (docs/specs/SONG_FORM.md §1.8). Turned into bars by the tempo, never by a robot's own trip. */
 export const RECALL_LEAD_SECONDS = 24;
-/** The odds a group leaves on a candidate turn of its out window (§1.6): from MIN after the smallest move to MAX after a
- *  move weighing 1 (half the journey's range or more), always after a drop. */
-export const SHIFT_LEAVE_ODDS_MIN = 0.35;
-export const SHIFT_LEAVE_ODDS_MAX = 0.95;
-/** The odds a company's exit is a group exit, on the same weight (§1.6; Crawford, 2026-11-20: "never worse than a coin
- *  flip", near certain after a big move); always after a drop. */
-export const GROUP_EXIT_ODDS_MIN = 0.5;
-export const GROUP_EXIT_ODDS_MAX = 0.95;
-/** The odds a group comes out on a candidate turn of its home window, whatever the move (§1.7). */
-export const SHIFT_ENTER_ODDS = 0.5;
-/** The odds a company comes out together; otherwise its members land ENTRANCE_STAGGER_BARS apart (§1.7, one chord
- *  change, so a company of four is all in within six bars). */
-export const ENTRANCE_TOGETHER_ODDS = 0.7;
-export const ENTRANCE_STAGGER_BARS = 2;
-/** The battery is a gauge (§1.10): where a robot has no move to aim at (staying, or home with no entrance yet), it loses
- *  this share of its level, or gains this share of what is missing, each measure, so it never sits still or jumps. */
+/** The battery is a gauge (docs/specs/SONG_FORM.md §1.11): where a robot has no move to aim at (out with no exit, or
+ *  past it; home with no section to come that casts it), it loses this share of its level, or gains this share of what
+ *  is missing, each measure, so it never sits still or jumps. */
 export const BATTERY_EASE_SHARE = 0.125;
-/** The odds a group starts a world out (§1.13), on its even 'roster.groupStartsOut' draw; when none does, the group
- *  earliest in the roster does. */
-export const SHIFT_START_OUT_ODDS = 0.45;
 
 // ========================================
 // THE MELODY JOURNEY (docs/specs/MELODY_JOURNEY.md)
@@ -286,6 +242,31 @@ export const JOURNEY_TIME_MAX = 16;
 export const JOURNEY_CALM_VELOCITY_CUT = 0.4;
 export const JOURNEY_BUSY_LENGTH_CUT = 0.4;
 export const JOURNEY_BUSY_ACCENT_GAIN = 0.5;
+
+// ========================================
+// THE SONG FORM (docs/specs/SONG_FORM.md §4)
+// ========================================
+/** The hold (§1.4): the bars one chord lasts, the world's alone. Under HOLD_SLOW_BELOW_BPM a chord holds 1 bar; from
+ *  HOLD_FAST_FROM_BPM, 4; between the two, 2. Moved from the intent's 60 and 120 to 80 and 160 at Gate A (Crawford,
+ *  2026-12-03, "go with option 2"), so a chord lasts 3 to 6 seconds from 40 BPM up and the long shapes come nearer 7
+ *  minutes. */
+export const HOLD_SLOW_BELOW_BPM = 80;
+export const HOLD_FAST_FROM_BPM = 160;
+/** A long progression is more than this many chords (Crawford: "a long chord progression is more than 4 chords"). */
+export const LONG_PROGRESSION_OVER = 4;
+/** The passes a verse or a chorus may draw (§1.4): on a long progression (Crawford's), and on a shorter one (a first
+ *  cut). A verse draws for each verse in the shape; a chorus draws once a song. */
+export const PASSES_LONG = [2, 3] as const;
+export const PASSES_SHORT = [3, 4] as const;
+/** The passes of a bridge and an intro (§1.4, first cuts). An outro and the four small sections play once. */
+export const PASSES_BRIDGE = 2;
+export const PASSES_INTRO = 2;
+/** The songs in a world's setlist, after the opener (§1.6, §7.1 A5; first cuts). */
+export const SETLIST_MIN = 3;
+export const SETLIST_MAX = 4;
+/** The gap after a song, in whole seconds (§1.11; Crawford's "10 to 20 seconds"). */
+export const GAP_SECONDS_MIN = 10;
+export const GAP_SECONDS_MAX = 20;
 
 /**
  * Whether background-depth buildings host work sites (jobHosts.ts's isWorkSiteEligible). True

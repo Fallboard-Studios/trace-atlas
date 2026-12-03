@@ -8,6 +8,7 @@ import {
   startAudioDiagnostics,
   subscribeDiagnostics,
 } from '../../engine/audioDiagnostics';
+import { getCurrentMeasure, subscribeToMeasure } from '../../engine/beatClock';
 import { useAttenuationStyleStore, selectCurrentAttenuationStyle } from '../../stores/attenuationStyleStore';
 import { useLocaleStore } from '../../stores/localeStore';
 
@@ -38,10 +39,14 @@ export function AudioDebugHud() {
   // The live style's name, and only the name (as narrow as the two above). null, printed "random", only when
   // there is no current style at all (docs/specs/SHORT_WORLD_LINK.md Task 10).
   const styleName = useAttenuationStyleStore((s) => selectCurrentAttenuationStyle(s)?.name ?? null);
+  // Where the world is in its setlist (docs/specs/SONG_FORM.md §7.1 A17): the locale's song, which the lifecycle tick
+  // writes only when a section begins, and the measure, read from the BeatClock as an external store.
+  const song = useLocaleStore((s) => (currentLocaleId ? s.locales[currentLocaleId]?.song : undefined));
+  const measure = useSyncExternalStore(subscribeToMeasure, getCurrentMeasure, getCurrentMeasure);
 
   // Derived from the last sample (not performance.now() during render, which would be impure).
   const uptimeMs = Math.max(0, (snapshot.timing.last?.wallMs ?? snapshot.timing.startWallMs) - snapshot.timing.startWallMs);
-  const lines = buildHudLines(snapshot, { seed: styleName, x: coordinates?.x, y: coordinates?.y }, uptimeMs);
+  const lines = buildHudLines(snapshot, { seed: styleName, x: coordinates?.x, y: coordinates?.y, song, measure }, uptimeMs);
   const bad = hudStatus(snapshot) === 'bad';
 
   return (
