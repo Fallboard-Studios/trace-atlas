@@ -1,7 +1,8 @@
+import alea from 'alea';
 import { describe, expect, it } from 'vitest';
 
 import { DockingState, type RobotActivity } from '../types/Robot';
-import { type Seat, type SeatRobot, seatsAt } from './companySeats';
+import { chairInterval, type Seat, seatChair, type SeatRobot, seatsAt } from './companySeats';
 
 /** A roster robot: out (Active, working) unless told otherwise. */
 function bot(
@@ -173,5 +174,70 @@ describe('seatsAt', () => {
     const before = JSON.stringify(roster);
     expect(rows(seatsAt(roster))).toEqual(rows(seatsAt(roster)));
     expect(JSON.stringify(roster)).toBe(before);
+  });
+});
+
+// A chair's seeded version (docs/specs/COMPANY_MELODY.md §1.5, A7): the stream world:seat:robot, its direction on the
+// first draw, then one roll per sixteenth of the bar, sixteen of them, used or not.
+describe('seatChair', () => {
+  const KEY = '12:68';
+
+  it('reads the stream world:seat:robot: the direction under one half, then sixteen rolls', () => {
+    for (const robotId of ['r-1', 'r-2', 'robot-abc', 'x']) {
+      const rand = alea(`${KEY}:seat:${robotId}`);
+      const up = rand() < 0.5;
+      const rolls = Array.from({ length: 16 }, () => rand());
+      expect(seatChair(KEY, robotId), robotId).toEqual({ up, rolls });
+    }
+  });
+
+  it('gives exactly sixteen rolls, each under 1', () => {
+    const { rolls } = seatChair(KEY, 'r-1');
+    expect(rolls).toHaveLength(16);
+    for (const roll of rolls) {
+      expect(roll).toBeGreaterThanOrEqual(0);
+      expect(roll).toBeLessThan(1);
+    }
+  });
+
+  it('gives the same robot the same chair twice, two robots different chairs, one robot different chairs in two worlds', () => {
+    expect(seatChair(KEY, 'r-1')).toEqual(seatChair(KEY, 'r-1'));
+    expect(seatChair(KEY, 'r-1').rolls).not.toEqual(seatChair(KEY, 'r-2').rolls);
+    expect(seatChair(KEY, 'r-1').rolls).not.toEqual(seatChair('0:0', 'r-1').rolls);
+  });
+
+  it('points up for about half of robots: within three points of 50 % over 2,000 ids', () => {
+    let up = 0;
+    for (let i = 0; i < 2000; i++) if (seatChair(KEY, `robot-${i}`).up) up++;
+    expect(Math.abs(up / 2000 - 0.5)).toBeLessThan(0.03);
+  });
+});
+
+// A roll read against its role's table (spec §1.5; Crawford's tables of 2026-12-01).
+describe('chairInterval', () => {
+  it('reads the second chair as 2 under 0.90, 1 under 0.97, 0 otherwise; a roll on a boundary goes to the later one', () => {
+    const at = (roll: number) => chairInterval('second', roll);
+    expect([0, 0.5, 0.89].map(at)).toEqual([2, 2, 2]);
+    expect([0.9, 0.96].map(at)).toEqual([1, 1]);
+    expect([0.97, 0.99, 0.999999].map(at)).toEqual([0, 0, 0]);
+  });
+
+  it('reads the third chair as 3 under 0.35, 4 under 0.60, 5 otherwise; a roll on a boundary goes to the later one', () => {
+    const at = (roll: number) => chairInterval('third', roll);
+    expect([0, 0.2, 0.34].map(at)).toEqual([3, 3, 3]);
+    expect([0.35, 0.59].map(at)).toEqual([4, 4]);
+    expect([0.6, 0.99, 0.999999].map(at)).toEqual([5, 5, 5]);
+  });
+
+  it('over 10,000 even rolls sits within two points of 90 / 7 / 3 and 35 / 25 / 40', () => {
+    const shares = (role: 'second' | 'third', intervals: number[]) => {
+      const counts = intervals.map(() => 0);
+      for (let i = 0; i < 10000; i++) counts[intervals.indexOf(chairInterval(role, (i + 0.5) / 10000))]++;
+      return counts.map((count) => count / 10000);
+    };
+    const near = (got: number[], want: number[]) =>
+      got.forEach((share, i) => expect(Math.abs(share - want[i])).toBeLessThan(0.02));
+    near(shares('second', [2, 1, 0]), [0.9, 0.07, 0.03]);
+    near(shares('third', [3, 4, 5]), [0.35, 0.25, 0.4]);
   });
 });

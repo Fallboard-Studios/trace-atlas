@@ -386,7 +386,7 @@ ending with the session's attribution line.
 
   **Estimated scope:** S (one new module, one test file)
 
-- [ ] **Task 6: `companySeats.ts`, `constants/index.ts` — `seatChair`, `chairInterval` and the three constants**
+- [x] **Task 6: `companySeats.ts`, `constants/index.ts` — `seatChair`, `chairInterval` and the three constants**
 
   **Description:** `SEAT_CHAIR_UP_ODDS` 0.5, `SEAT_SECOND_CHAIR_ODDS` `[0.9, 0.07, 0.03]`, `SEAT_THIRD_CHAIR_ODDS`
   `[0.35, 0.25, 0.4]` in the constants (the parts bin's `TUNE_*` values under the seat names, with a comment naming
@@ -401,12 +401,17 @@ ending with the session's attribution line.
   35/25/40 within two points. Mutant: the interval read against the wrong table.
 
   **Acceptance criteria:**
-  - [ ] A chair's stream is `1 + DEFAULT_SUBDIVISIONS` draws, seeded on the world key and robot id alone.
-  - [ ] The two tables read as Crawford wrote them, boundaries included.
+  - [x] A chair's stream is `1 + DEFAULT_SUBDIVISIONS` draws, seeded on the world key and robot id alone.
+  - [x] The two tables read as Crawford wrote them, boundaries included.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/companySeats.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/companySeats.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
+
+  **As built:** the parts bin's `chairInterval` and its tests carried over; `seatChair` is `tuneChair` with a fixed 16
+  rolls, and its stream case holds it to an `alea` oracle drawn in the test. Mutants run by hand: the interval read
+  against the wrong table (3 fail); a boundary going to the earlier interval (2); the stream keyed on the robot alone
+  (2); the direction drawn after the rolls (1); fifteen rolls (2).
 
   **Dependencies:** None.
 
