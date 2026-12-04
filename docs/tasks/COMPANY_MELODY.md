@@ -16,8 +16,8 @@ day (Results, "Gate A decisions"): floors and tables kept, a Pitch Repeat ceilin
 lead's melody. Task 10 built the first two the same day (the chord-pulse count now 0). Phase 3 (Tasks 11 to 16) built
 the same day, stopped at Checkpoint C for Crawford's review. Phase 4 (Tasks 17 to 20) built the same day, stopped
 at Gate B (Checkpoint D): the cost bar missed (Results, "Task 20"), the browser runs seen, not heard. Gate B passed
-the same day, nothing moved; on the cost he chose a memo of a chair's `seatChair` (Results, "Gate B"). Next: Task 21
-(the memo), then the docs.
+the same day, nothing moved; on the cost he chose a memo of a chair's `seatChair` (Results, "Gate B"), built as Task
+21 (about 6.5 µs a chair off; the bar still missed). Next: the docs, Task 22.
 
 ## Overview
 
@@ -1052,7 +1052,7 @@ ending with the session's attribution line.
       the next bar; the dim and the note on a chair; one phone. Stop here until he has.
       **Passed, nothing moved** (Crawford, 2026-12-03; Results, "Gate B"). On the cost miss he chose the memo (Task 21).
 
-- [ ] **Task 21: what he moved, pinned**
+- [x] **Task 21: what he moved, pinned**
 
   **Description:** Whatever Gate B moves: the chair tables, the margin, the floors, and the tests that pin them. The
   leads run again; its rows and his words go into the spec's "As built" (Task 24) and Results below. If he moves
@@ -1060,17 +1060,31 @@ ending with the session's attribution line.
 
   **Proof:** Run — `npm run sketch:leads` after the move; the pinned tests pass.
 
+  **As built:** Gate B moved no number (Results, "Gate B"). On Task 20's cost miss Crawford chose "Add the memo
+  first", so this task is the memo, proved by a RED test: `melodyRegistry.ts` keeps a chair's `seatChair` on its
+  registration with the world it was drawn in (`keptChair`), drawn on its first read as a chair in a world, drawn again
+  in a new world or after a new registration. The chair's kept-bar key gains the world key: without it a chair whose
+  direction is the same in two worlds sang the first world's moved home bar in the second (found while writing the
+  memo's cases; it was so before the memo too, the rolls are the world's). Six cases in `melodyRegistry.test.ts` (the
+  mock now wraps `seatChair` too): one draw a chair over 48 steps; none for a first or later lead; the kept version
+  sings what a fresh draw gives; a new world draws again and sings at once; a new world keeping the direction sings
+  its own rolls; a new registration draws again. RED 4 of them (48 draws, 4 draws, 96 draws; and the stale home bar).
+  Hand mutants, both killed: the memo blind to the world (2 fail); the world left out of the kept key (1). The leads
+  run's tables read exactly as at Task 10 (the memo changes no note). The cost, A/B in one session (Results, "Task
+  21"): about 6.5 µs a chair less, still over the 1.5 µs bar.
+
   **Acceptance criteria:**
-  - [ ] The constants hold his numbers; the tests pin them; Results show before and after.
+  - [x] The constants hold his numbers (none moved); the tests pin them; Results show before and after (the cost).
 
   **Verification:**
-  - [ ] `npx vitest run src/data/bands/founder.test.ts src/engine/companySeats.test.ts src/engine/loudnessFloor.test.ts`
-        passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/data/bands/founder.test.ts src/engine/companySeats.test.ts src/engine/loudnessFloor.test.ts`
+        passes (84 tests; nothing in them moved). The memo: `melodyRegistry.test.ts`, `companySeats.test.ts`,
+        `AudioEngine.test.ts` and `AudioEngine.floor.test.ts`, 683 tests, pass.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Gate B.
 
-  **Files:** `src/data/bands/founder.ts`, `src/constants/index.ts`, `src/engine/audioEngine/headroom.ts`, their tests
+  **Files:** `src/engine/audioEngine/melodyRegistry.ts`, `src/engine/audioEngine/melodyRegistry.test.ts`
 
   **Estimated scope:** XS
 
@@ -1424,6 +1438,26 @@ His answers, picked in a question dialog: Gate B **"Passed, nothing moved"**: th
 the lead's margin (`SEAT_LEAD_MARGIN_DB` 3) and the founder band (Density floor 40, Note Variance floor 3, lit 1, Pitch
 Repeat ceiling 40) stand as built. On Task 20's cost miss: **"Add the memo first"**: a chair's `seatChair` is kept
 rather than drawn every step, built RED first as Task 21 before the docs, and the cost run again.
+
+### Task 21: the memo's cost (2026-12-03)
+
+`npm run sketch:leads -t cost`, A/B in one session: B (the memo) twice, then A (the per-step draw put back by hand),
+then B again. Each run prints both projects' tables; all four B tables and both A tables are below. The machine ran
+slower than at Task 20 (the no-seats read was 16 to 17 µs a step then, 30 to 37 now, with rounds from 15 to 60), so
+only the A/B within this session is a fair comparison; Task 20's absolute numbers are not.
+
+| Run | No seats, µs a step | Company of three: a chair | Company of six: a chair | Company of six: a seated member |
+|---|---|---|---|---|
+| B, the memo (run 1) | 33.35 / 31.07 | 2.78 / 3.88 µs | 3.63 / 4.05 µs | 2.90 / 3.24 µs |
+| B, the memo (run 2) | 31.69 / 29.89 | 4.40 / 3.05 µs | 3.29 / 3.28 µs | 2.63 / 2.62 µs |
+| A, a draw every step | 36.67 / 31.32 | 10.14 / 9.69 µs | 11.07 / 9.94 µs | 8.86 / 7.95 µs |
+| B, the memo (run 3) | 33.86 / 30.76 | 3.88 / 3.81 µs | 3.67 / 3.52 µs | 2.94 / 2.82 µs |
+
+**The memo takes about 6.5 µs a chair off in this session (about two thirds of a chair's cost); the bar (1.5 µs a
+chair) is still MISSED,** at 2.8 to 4.4 µs here. Scaled by the no-seats read to Task 20's machine (about 1.9 times
+faster), a chair would be about 1.8 to 2.1 µs: over the bar, by much less than Task 20's 5.2. What is left, from Task
+20's scratch timing: the lead's `barOnMeasure` read again for each chair, `robotJourney` for the chair's floor (0.07
+µs) and the kept-bar key string (0.20 µs). Not chased further: a miss is flagged, not fixed (spec §5.5).
 
 ## Risks and Mitigations
 

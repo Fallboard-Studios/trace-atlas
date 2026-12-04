@@ -7,7 +7,7 @@
 import type { MelodyEvent, Robot } from '../../types/Robot';
 import type { MusicPosition } from '../beatClock';
 import { buildClickTrackMelody } from '../clickTrack';
-import { chairEvents, seatChair, type Seat } from '../companySeats';
+import { chairEvents, seatChair, type Seat, type SeatChair } from '../companySeats';
 import { journeyAt, robotJourney, type RobotJourney } from '../melodyJourney';
 import { calmLimit, developMelody } from '../melodyDevelopment';
 
@@ -34,8 +34,9 @@ type EntriesByStep = Map<number, MelodyEventEntry[]>;
 
 /** One robot's registration (melody journey Tasks 13, 14): the melody it registered (the click track's while that is
  *  on), the ids of the events carrying the motif accent, the click-track flag, its entries by step, built once here,
- *  its developed entries by step for the positions it read most recently (entriesOnStep), and its registration's
- *  generation, so a chair's bar kept from an earlier registration of its lead is never read again (seatedOnStep). */
+ *  its developed entries by step for the positions it read most recently (entriesOnStep), its registration's
+ *  generation, so a chair's bar kept from an earlier registration of its lead is never read again (seatedOnStep), and
+ *  its seeded chair version with the world it was drawn in, once it has sat in a chair (keptChair). */
 interface RegisteredRobot {
   melody: MelodyEvent[];
   accented: ReadonlySet<string>;
@@ -43,6 +44,7 @@ interface RegisteredRobot {
   byStep: EntriesByStep;
   developed: Map<string, EntriesByStep>;
   generation: number;
+  chair?: { worldKey: string; version: SeatChair };
 }
 
 /** Counts registrations, so each has its own generation. */
@@ -232,15 +234,26 @@ function seatedCopies(entries: MelodyEventEntry[] | undefined, robotId: string, 
 }
 
 /**
+ * A chair robot's seeded version in `worldKey` (seatChair; roadmap 99 Task 21): drawn on its first read in a world and
+ * kept on its registration, so a chair reads it as a field every step rather than seeding a stream and taking 17
+ * draws. A new world draws again; a new registration starts with none.
+ */
+function keptChair(registered: RegisteredRobot, worldKey: string, robotId: string): SeatChair {
+  if (registered.chair?.worldKey !== worldKey) registered.chair = { worldKey, version: seatChair(worldKey, robotId) };
+  return registered.chair.version;
+}
+
+/**
  * A seated robot's entries on `at.step` when its seat sings its lead's melody (docs/specs/COMPANY_MELODY.md §1.5, A9 to
  * A13; roadmap 99 Task 12), or null when it plays its own: no seat, the first lead's own seat, a Click Track robot
  * (A13), a robot the store does not hold, and a lead with nothing registered or not in the store (A12).
  *
  * - A later lead (seated `lead`, naming the first lead; Gate A) sings the first lead's entries as they are.
  * - A chair (`second`, `third`) sings the first lead's whole bar for the measure (barOnMeasure) moved by chairEvents on
- *   `palette`, with the chair's seeded direction and rolls (seatChair) and its own octave range. The moved bar is kept
- *   in the chair's own `developed` map under a key of the role, the direction, the chair's range, the chord, the
- *   lead's registration and the lead's bar key, so a bar is moved once and read as a map while nothing changes.
+ *   `palette`, with the chair's seeded direction and rolls (keptChair) and its own octave range. The moved bar is kept
+ *   in the chair's own `developed` map under a key of the role, the direction, the world (whose draw the rolls are),
+ *   the chair's range, the chord, the lead's registration and the lead's bar key, so a bar is moved once and read as a
+ *   map while nothing changes.
  *
  * Either way the robot's entries keep the lead's accent and rhythm, take the lead's journey level and the robot's own
  * floor (A9), and are named the robot's.
@@ -263,9 +276,9 @@ function seatedOnStep(
   const leadBar = barOnMeasure(seat.leadId, leadRegistered, lead, worldKey, bpmTop, at.measure);
   const floor = robotJourney(robot, worldKey, bpmTop).floor;
   if (seat.role === 'lead') return seatedCopies(leadBar.byStep.get(at.step), robotId, leadBar.level, floor);
-  const chair = seatChair(worldKey, robotId);
+  const chair = keptChair(registered, worldKey, robotId);
   const range = robot.octaveRange;
-  const key = `seat:${seat.role}:${chair.up ? 'u' : 'd'}:${range.join('-')}:${palette.join(',')}:${leadRegistered.generation}:${leadBar.key}`;
+  const key = `seat:${seat.role}:${chair.up ? 'u' : 'd'}:${worldKey}:${range.join('-')}:${palette.join(',')}:${leadRegistered.generation}:${leadBar.key}`;
   const byStep = keptByStep(registered.developed, key, () => {
     const leadEntries = [...leadBar.byStep.values()].flat();
     const moved = chairEvents(palette, leadEntries.map((entry) => entry.event), seat.role, chair, lead.octaveRange, range);

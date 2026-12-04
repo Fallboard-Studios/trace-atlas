@@ -12,10 +12,11 @@ import { calmLimit, developMelody } from '../melodyDevelopment';
 import { journeyAt, robotJourney } from '../melodyJourney';
 import { entriesForStep, registerMelody, unregisterMelody, type MelodyEventEntry } from './melodyRegistry';
 
-// The chair's move, wrapped so a case can count how often a chair's bar is built (roadmap 99 Task 12).
+// The chair's move and its seeded version, wrapped so a case can count how often a chair's bar is built (roadmap 99
+// Task 12) and how often its version is drawn (Task 21).
 vi.mock('../companySeats', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../companySeats')>();
-  return { ...actual, chairEvents: vi.fn(actual.chairEvents) };
+  return { ...actual, chairEvents: vi.fn(actual.chairEvents), seatChair: vi.fn(actual.seatChair) };
 });
 
 // ========================================
@@ -333,5 +334,96 @@ describe('entriesForStep — a chair sings its lead\'s bar, moved (roadmap 99 Ta
     // At home (no level), the later lead's entries carry neither level nor floor, as the first lead's do not.
     const home = of(entriesForStep(lookup, WORLD, BPM_TOP, at(0, 5), ROW_0, four), 'l2');
     expect(home.map((e) => [e.event.id, e.level, e.floor])).toEqual([['L-1', undefined, undefined]]);
+  });
+});
+
+// Roadmap 99 Task 21 (Gate B, Crawford 2026-12-03: "Add the memo first"): a chair's seeded version (seatChair) never
+// changes inside a world, so it is drawn once and kept, not drawn again every step (Task 20's cost run).
+describe('entriesForStep — a chair\'s seeded version is kept (roadmap 99 Task 21)', () => {
+  const draw = vi.mocked(seatChair);
+  const LEAD = robot('lead', { companyId: 'co' });
+  const CHAIR_2 = robot('c2', { companyId: 'co', compositionSeed: 0.81, octaveRange: [4, 5] });
+  const CHAIR_3 = robot('c3', { companyId: 'co', compositionSeed: 0.12 });
+  const LATER = robot('l2', { companyId: 'co', compositionSeed: 0.55 });
+  const FOUR = seats(['lead', 'lead', 'lead'], ['c2', 'second', 'lead'], ['c3', 'third', 'lead'], ['l2', 'lead', 'lead']);
+  const OTHER_WORLD = '0:0';
+
+  /** The draws for one robot id since the last clear, by world key. */
+  const drawsOf = (id: string) => draw.mock.calls.filter(([, robotId]) => robotId === id).map(([worldKey]) => worldKey);
+
+  /** Every step of measures 3 to 5 read once. */
+  const readThreeMeasures = (lookup: (id: string) => Robot | undefined, worldKey = WORLD) => {
+    for (const measure of [3, 4, 5]) for (let step = 1; step <= 16; step++) entriesForStep(lookup, worldKey, BPM_TOP, at(measure, step), ROW_0, FOUR);
+  };
+
+  /** A chair's notes over the home bar's four steps, in one world. */
+  const chairNotes = (lookup: (id: string) => Robot | undefined, worldKey: string) =>
+    [1, 5, 9, 13].flatMap((step) => of(entriesForStep(lookup, worldKey, BPM_TOP, at(3, step), ROW_0, FOUR), 'c2').map((e) => e.event));
+
+  beforeEach(() => {
+    register('lead', homeBar('L'), LEAD);
+    register('c2', homeBar('own2'), CHAIR_2);
+    register('c3', homeBar('own3'), CHAIR_3);
+    register('l2', homeBar('own4'), LATER);
+    draw.mockClear();
+  });
+
+  it('each chair draws its version once over three measures of steps', () => {
+    readThreeMeasures(storeOf(LEAD, CHAIR_2, CHAIR_3, LATER));
+    expect(drawsOf('c2')).toEqual([WORLD]);
+    expect(drawsOf('c3')).toEqual([WORLD]);
+  });
+
+  it('the first lead and a later lead draw none', () => {
+    readThreeMeasures(storeOf(LEAD, CHAIR_2, CHAIR_3, LATER));
+    expect(drawsOf('lead')).toEqual([]);
+    expect(drawsOf('l2')).toEqual([]);
+  });
+
+  it('the kept version sings what a fresh draw gives, on every read', () => {
+    const lookup = storeOf(LEAD, CHAIR_2, CHAIR_3, LATER);
+    const fresh = chairEvents(ROW_0, homeBar('L'), 'second', seatChair(WORLD, 'c2'), LEAD.octaveRange, CHAIR_2.octaveRange);
+    expect(chairNotes(lookup, WORLD)).toEqual(fresh);
+    expect(chairNotes(lookup, WORLD)).toEqual(fresh);
+  });
+
+  it('a new world draws again, and the chair sings the new world\'s version at once', () => {
+    const lookup = storeOf(LEAD, CHAIR_2, CHAIR_3, LATER);
+    const inOther = chairEvents(ROW_0, homeBar('L'), 'second', seatChair(OTHER_WORLD, 'c2'), LEAD.octaveRange, CHAIR_2.octaveRange);
+    const inWorld = chairEvents(ROW_0, homeBar('L'), 'second', seatChair(WORLD, 'c2'), LEAD.octaveRange, CHAIR_2.octaveRange);
+    expect(inOther, 'the two worlds move the home bar differently').not.toEqual(inWorld); // precondition
+    expect(chairNotes(lookup, WORLD)).toEqual(inWorld);
+    draw.mockClear();
+    expect(chairNotes(lookup, OTHER_WORLD)).toEqual(inOther);
+    expect(drawsOf('c2')).toEqual([OTHER_WORLD]);
+    expect(chairNotes(lookup, WORLD)).toEqual(inWorld);
+  });
+
+  it('a new world whose draw keeps the chair\'s direction still sings the new world\'s rolls, not the kept bar', () => {
+    // An oracle list of ids: the first whose direction is the same in both worlds while its moved home bar is not.
+    const movedIn = (worldKey: string, id: string) =>
+      chairEvents(ROW_0, homeBar('L'), 'second', seatChair(worldKey, id), LEAD.octaveRange, CHAIR_2.octaveRange);
+    const id = Array.from({ length: 50 }, (_, i) => `same-way-${i}`).find(
+      (candidate) =>
+        seatChair(WORLD, candidate).up === seatChair(OTHER_WORLD, candidate).up &&
+        JSON.stringify(movedIn(WORLD, candidate)) !== JSON.stringify(movedIn(OTHER_WORLD, candidate)),
+    );
+    expect(id, 'an id keeping its direction across the two worlds within 50').toBeDefined();
+    const chair = robot(id!, { companyId: 'co', octaveRange: [4, 5] });
+    register(id!, homeBar('own'), chair);
+    const lookup = storeOf(LEAD, chair);
+    const two = seats(['lead', 'lead', 'lead'], [id!, 'second', 'lead']);
+    const notesIn = (worldKey: string) =>
+      [1, 5, 9, 13].flatMap((step) => of(entriesForStep(lookup, worldKey, BPM_TOP, at(3, step), ROW_0, two), id!).map((e) => e.event));
+    expect(notesIn(WORLD)).toEqual(movedIn(WORLD, id!));
+    expect(notesIn(OTHER_WORLD)).toEqual(movedIn(OTHER_WORLD, id!));
+  });
+
+  it('a chair registered again draws again', () => {
+    const lookup = storeOf(LEAD, CHAIR_2, CHAIR_3, LATER);
+    readThreeMeasures(lookup);
+    register('c2', homeBar('again'), CHAIR_2);
+    readThreeMeasures(lookup);
+    expect(drawsOf('c2')).toEqual([WORLD, WORLD]);
   });
 });
