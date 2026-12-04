@@ -13,11 +13,19 @@ first on a low Robot Load (new Tasks 18b and 30b), **Q7** "as written" is a full
 24). §7.1's ten were put to him in plain terms and none was struck; §7.3's numbers stand as first cuts for Gate A.
 Every code claim was read on `docs/how-busy-intent` (on `main` at d8a9940b) the same day.
 
-**Built so far:** Phase 1 (Tasks 1 to 5) on `feature/how-busy`, 2026-12-04, unpushed. Checkpoint A's checks ran
-clean; its read is Crawford's. **Next: Task 6** (Phase 2), at his word. Three things from Phase 1 are his to look
-at, each under its task's "As built": Anchor's column names two song keys, not three (Task 2); "within 2 of the
-song map" holds for 99.9 % of songs, not all, where a point is held at 0 or 100 (Task 4); a small section that
-closes a song ends on the song map's last point (Task 4).
+**Built so far:** Phases 1 and 2 (Tasks 1 to 11) on `feature/how-busy`, 2026-12-04, unpushed. Checkpoint A's
+checks ran clean. Checkpoint B's ran too, but the full suite exits 1 on backlog 66's worker timeout with no test
+failing (see the checkpoint). Both reads are Crawford's. **Next: Task 12** (Phase 3), at his word. These are his to
+look at, each under its task's "As built":
+- From Phase 1:
+  - Anchor's column names two song keys, not three (Task 2).
+  - "Within 2 of the song map" holds for 99.9 % of songs, not all: it fails where a point is held at 0 or 100
+    (Task 4).
+  - A small section that closes a song ends on the song map's last point (Task 4).
+- From Phase 2:
+  - Task 8's RED was proved after its code, by stashing the source.
+  - `fadeBarsFor` is exported, because the fade's cap at half the spell never binds with the first cuts (Task 9).
+  - Freelancer groups are rolled `own` too, so Tasks 20 and 31 count and mark `own` on companies alone (Task 9).
 
 ## Overview
 
@@ -761,8 +769,17 @@ per task, in the repo's voice, ending with the session's attribution line. Every
 
 ### Checkpoint B: the groups, pure
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
-- [ ] `songMap.ts` and `sectionGroups.ts` import no store, no clock, no Tone, no GSAP and not `songForm.ts`.
+- [x] `songMap.ts` and `sectionGroups.ts` import no store, no clock, no Tone, no GSAP and not `songForm.ts`.
 - [ ] Reviewed with Crawford before Phase 3 (a read; nothing calls the new modules yet).
+
+**Ran (2026-12-04), at `ba45c19f`:** the types are clean, and lint has 0 errors (4 warnings, in `Scenery.tsx` and
+`gemShape.tsx`, which this branch does not touch). The full suite ran twice: 377 files, 15,512 pass, 0 fail, 1
+skipped. **Both runs exit 1** on one unhandled `[vitest-worker]: Timeout calling "onTaskUpdate"`. That is backlog
+66's error, back under its eight-worker pin: the suite had 13,615 tests when the pin was set and has 15,513 now.
+No test fails with it, and this branch changes neither the config nor a slow file (its new tests run in under a
+second). It was not run on `main`. So the first box is left open for Crawford. The two modules import `alea`,
+`songMap.ts` (from `sectionGroups.ts`), the constants, `songTables.ts` and types, and none of those import a module
+in turn (`constants/time.ts` imports nothing).
 
 ---
 
