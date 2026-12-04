@@ -7963,6 +7963,20 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       expect(of(stepNotes(atStep(1, 6), 0), 'b'), 'the next bar line').toEqual([ownNote(6)]);
     });
 
+    // The note cloud's announcement reads a step up to 0.46 s ahead (announceUpcomingStep), so the next bar's seats are
+    // read while the trigger is still in this one: the measure being played must not be the one let go (SEATS_KEPT).
+    it('a member moved out late in a bar is still a chair to its end, though the next bar was read early', async () => {
+      const robots = [member('a', 'co'), member('b', 'co')];
+      const { AudioEngine, stepNotes, stateSpy, chairNote, ownNote, of } = await setupSeats(robots);
+      AudioEngine.registerRobotMelody('a', LEAD_BAR as never);
+      AudioEngine.registerRobotMelody('b', OWN_BAR('b') as never);
+      expect(of(stepNotes(atStep(1, 5), 0), 'b')).toEqual([chairNote('b', 'second', 5, 1).name]);
+      const moved = [member('a', 'co'), member('b', undefined)];
+      stateSpy.mockReturnValue({ locales: { testLocale: { robots: moved, song: TEST_INTRO } } } as never);
+      expect(of(stepNotes(atStep(1, 6), 0), 'b'), 'the next bar, read early').toEqual([ownNote(6)]);
+      expect(of(stepNotes(atStep(6, 5), 0), 'b'), 'the rest of this bar').toEqual([chairNote('b', 'second', 5, 6).name]);
+    });
+
     it('killAll forgets the seats: measure numbers start again, so a measure read before it is read afresh', async () => {
       const robots = [member('a', 'co'), member('b', 'co')];
       const { AudioEngine, stepNotes, stateSpy, chairNote, ownNote, of } = await setupSeats(robots);
