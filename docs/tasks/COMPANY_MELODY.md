@@ -749,7 +749,7 @@ ending with the session's attribution line.
 
   **Estimated scope:** S (one source file, one test file)
 
-- [ ] **Task 14: `loudnessFloor.ts`, `headroom.ts` — `leadLiftDb` and `SEAT_LEAD_MARGIN_DB`**
+- [x] **Task 14: `loudnessFloor.ts`, `headroom.ts` — `leadLiftDb` and `SEAT_LEAD_MARGIN_DB`**
 
   **Description:** `SEAT_LEAD_MARGIN_DB = 3` in `headroom.ts` (Crawford: "about 3 dB"). `leadLiftDb(leadLevel,
   chairLevels, floorLift)` in `loudnessFloor.ts`: `max(clampLift(floorLift), clampLift(max(chairLevels) + margin −
@@ -760,11 +760,19 @@ ending with the session's attribution line.
   lift; never over `LOUDNESS_LIFT_MAX_DB`; no chairs gives the floor lift; a NaN level gives the floor lift.
 
   **Acceptance criteria:**
-  - [ ] `leadLiftDb(−30, [−30, −28], 0)` is 5; `leadLiftDb(−20, [−40], 2)` is 2; `leadLiftDb(−40, [−20], 0)` is 12.
+  - [x] `leadLiftDb(−30, [−30, −28], 0)` is 5; `leadLiftDb(−20, [−40], 2)` is 2; `leadLiftDb(−40, [−20], 0)` is 12.
+
+  **As built:** two lines: the loudest chair level (a NaN chair passed over), then `max(clampLift(floorLift),
+  clampLift(loudest + margin − lead))`. The first cut had an early return for no chairs or a NaN lead; its mutant lived,
+  because the loudest of no chairs is −Infinity and a NaN sum clamps to 0, so both already give the floor lift; it was
+  deleted. Beyond the plan's cases: a NaN chair passed over, a silent chair (−Infinity) marking nothing, a silent lead
+  lifted to the cap, a floor lift over the cap held at it, a NaN floor lift read as 0. Mutants run by hand, all killed:
+  the floor lift not the least (10 fail); no cap on the seat lift (4); the floor lift unclamped (2); the quietest chair
+  marking (5); NaN chairs kept (1); no margin (5).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/loudnessFloor.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/loudnessFloor.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** None.
 

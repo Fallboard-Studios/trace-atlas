@@ -1,6 +1,67 @@
 import { describe, it, expect } from 'vitest';
-import { LOUDNESS_FLOOR_LKFS, LOUDNESS_LIFT_MAX_DB } from './audioEngine/headroom';
-import { floorLiftDb } from './loudnessFloor';
+import { LOUDNESS_FLOOR_LKFS, LOUDNESS_LIFT_MAX_DB, SEAT_LEAD_MARGIN_DB } from './audioEngine/headroom';
+import { floorLiftDb, leadLiftDb } from './loudnessFloor';
+
+// Roadmap 99 Task 14 (docs/specs/COMPANY_MELODY.md §1.6, A14): the lead sits SEAT_LEAD_MARGIN_DB over the loudest of its
+// own chairs as they sound, never under its floor lift, never over the cap.
+describe('leadLiftDb: the lead over its loudest chair (roadmap 99 Task 14)', () => {
+  it('the margin is about 3 dB (Crawford)', () => {
+    expect(SEAT_LEAD_MARGIN_DB).toBe(3);
+  });
+
+  it('the plan\'s three: 5 over two chairs, the floor lift where the lead is louder, the cap where it is far under', () => {
+    expect(leadLiftDb(-30, [-30, -28], 0)).toBeCloseTo(5, 10);
+    expect(leadLiftDb(-20, [-40], 2)).toBe(2);
+    expect(leadLiftDb(-40, [-20], 0)).toBe(LOUDNESS_LIFT_MAX_DB);
+  });
+
+  it('a lead level with its chairs: the margin over the loudest, whichever order they come in', () => {
+    expect(leadLiftDb(-30, [-30], 0)).toBeCloseTo(SEAT_LEAD_MARGIN_DB, 10);
+    expect(leadLiftDb(-30, [-28, -35, -30], 0)).toBeCloseTo(5, 10);
+    expect(leadLiftDb(-30, [-35, -28], 0)).toBeCloseTo(5, 10);
+  });
+
+  it('never under the floor lift: a lead already loud enough keeps its floor lift', () => {
+    expect(leadLiftDb(-30, [-30], 4)).toBe(4);
+    expect(leadLiftDb(-30, [-40], 1.5)).toBe(1.5);
+    expect(leadLiftDb(-30, [-33], 0)).toBe(0); // exactly the margin over: no lift
+  });
+
+  it('the larger of the floor lift and the seat lift wins', () => {
+    expect(leadLiftDb(-30, [-29], 2)).toBeCloseTo(4, 10);
+    expect(leadLiftDb(-30, [-29], 6)).toBe(6);
+  });
+
+  it('never over the cap, a floor lift over the cap included', () => {
+    expect(leadLiftDb(-60, [-10], 0)).toBe(LOUDNESS_LIFT_MAX_DB);
+    expect(leadLiftDb(-30, [-30], LOUDNESS_LIFT_MAX_DB + 5)).toBe(LOUDNESS_LIFT_MAX_DB);
+  });
+
+  it('no chairs gives the floor lift', () => {
+    expect(leadLiftDb(-30, [], 0)).toBe(0);
+    expect(leadLiftDb(-30, [], 3.5)).toBe(3.5);
+  });
+
+  it('a NaN lead level gives the floor lift', () => {
+    expect(leadLiftDb(Number.NaN, [-30], 0)).toBe(0);
+    expect(leadLiftDb(Number.NaN, [-30], 2.5)).toBe(2.5);
+  });
+
+  it('a NaN chair level is passed over: the other chairs mark it, and with none left it is the floor lift', () => {
+    expect(leadLiftDb(-30, [Number.NaN, -29], 0)).toBeCloseTo(4, 10);
+    expect(leadLiftDb(-30, [Number.NaN], 1)).toBe(1);
+  });
+
+  it('a silent chair (-Infinity) marks nothing; a silent lead is lifted to the cap', () => {
+    expect(leadLiftDb(-30, [Number.NEGATIVE_INFINITY], 0)).toBe(0);
+    expect(leadLiftDb(Number.NEGATIVE_INFINITY, [-30], 0)).toBe(LOUDNESS_LIFT_MAX_DB);
+  });
+
+  it('a NaN floor lift reads as 0', () => {
+    expect(leadLiftDb(-30, [], Number.NaN)).toBe(0);
+    expect(leadLiftDb(-30, [-29], Number.NaN)).toBeCloseTo(4, 10);
+  });
+});
 
 describe('floorLiftDb: the lift that brings a quiet voice up to the floor (roadmap backlog 96, Task 3)', () => {
   it('lifts nothing at the floor or over it', () => {

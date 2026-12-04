@@ -3,7 +3,7 @@
  * is `voiceLevel.ts`'s; this module knows only levels: the floor and the cap. Pure: no store, no clock, no Tone. A lift
  * is never under 0 dB and never over `LOUDNESS_LIFT_MAX_DB`.
  */
-import { LOUDNESS_FLOOR_LKFS, LOUDNESS_LIFT_MAX_DB } from './audioEngine/headroom';
+import { LOUDNESS_FLOOR_LKFS, LOUDNESS_LIFT_MAX_DB, SEAT_LEAD_MARGIN_DB } from './audioEngine/headroom';
 
 /** `value` held to [0, the cap]; NaN reads as 0. */
 function clampLift(value: number): number {
@@ -14,4 +14,16 @@ function clampLift(value: number): number {
  *  the cap. A NaN level lifts nothing. */
 export function floorLiftDb(level: number): number {
   return clampLift(LOUDNESS_FLOOR_LKFS - level);
+}
+
+/**
+ * The lead's lift over its own chairs (docs/specs/COMPANY_MELODY.md §1.6, A14; the parts bin's singerLiftDb shape), in
+ * dB: SEAT_LEAD_MARGIN_DB over the loudest of `chairLevels` as they sound, from `leadLevel` as it sounds, never under
+ * the lead's own `floorLift` and never over the cap. A NaN chair level is passed over; with no chair level left (the
+ * loudest of none is −Infinity) or a NaN lead level (clampLift reads NaN as 0) it is the floor lift. Levels are in dB,
+ * each robot's voice level with its floor lift and Volume's taper already in (the engine reads them).
+ */
+export function leadLiftDb(leadLevel: number, chairLevels: readonly number[], floorLift: number): number {
+  const loudest = Math.max(...chairLevels.filter((level) => !Number.isNaN(level)));
+  return Math.max(clampLift(floorLift), clampLift(loudest + SEAT_LEAD_MARGIN_DB - leadLevel));
 }
