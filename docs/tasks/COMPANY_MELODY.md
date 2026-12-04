@@ -1092,7 +1092,7 @@ ending with the session's attribution line.
 
 ## Phase 5: The docs
 
-- [ ] **Task 22: `MELODY_SYSTEM.md`, `HARMONY_SYSTEM.md`, `AUDIO_SYSTEM.md` — the company melody, the ladder, the lift**
+- [x] **Task 22: `MELODY_SYSTEM.md`, `HARMONY_SYSTEM.md`, `AUDIO_SYSTEM.md` — the company melody, the ladder, the lift**
 
   **Description:** `MELODY_SYSTEM.md` gains a section, "The company melody": the seats (§1.3, §1.4), a chair's part
   (§1.5, the sixteenth-keyed roll, the no-room fall, the octave rule), the lift (§1.6), the `?debug` line, and what a
@@ -1102,13 +1102,27 @@ ending with the session's attribution line.
 
   **Proof:** Read — human review. No test file.
 
+  **As built:** `MELODY_SYSTEM.md` gains "The company melody (roadmap 99)" (the seats, a chair's part, the lead's lift,
+  what a user's edit does, the `?debug` seats line, the founder band) before the world tune's stub, whose last line
+  and the Playback Integration paragraph now point at it. The edit table departs from spec §1.8 in one row, as built: a
+  lead's edit is followed on the chairs' next read, not the next bar line (a new registration is a new kept bar, Task
+  12's case). `HARMONY_SYSTEM.md`'s API block gains `pitchClass` and `chordLadder`, a paragraph on the ladder a chair
+  walks, and its `stepNotes` sketch reads the chord before the entries. `AUDIO_SYSTEM.md`'s Note Resolution Pipeline
+  gains the seats and the chord read first, the lead's lift, `liftOf`, `takeSeatLifts`, `writeBusLifts` (it named
+  `writeFloorLifts`, renamed at Task 15) and `?floor=off` dropping the lead lift. Names spot-checked against the
+  source: `seatsAt`, `Seat`, `seatsOn`, `seatsForMeasure`, `seatChair`, `keptChair`, `chairInterval`, `leadSounding`,
+  `chairSlot`, `chairEvents`, `seatedOnStep`, `barOnMeasure`, `entriesForStep`, `chordLadder`, `pitchClass`,
+  `leadLiftDb`, `SEAT_LEAD_MARGIN_DB`, `SEAT_CHAIR_UP_ODDS`, `SEAT_SECOND_CHAIR_ODDS`, `SEAT_THIRD_CHAIR_ODDS`,
+  `takeSeatLifts`, `seatLifts`, `liftOf`, `writeBusLifts`, `isFloorOff`, `seatsLine`, `FOUNDER_BANDS`, `founderBands`,
+  `founderIndices`.
+
   **Acceptance criteria:**
-  - [ ] Each named function, constant and map exists in the shipped source under that name.
-  - [ ] No "keep the existing sound" clause (pre-v1).
+  - [x] Each named function, constant and map exists in the shipped source under that name.
+  - [x] No "keep the existing sound" clause (pre-v1).
 
   **Verification:**
-  - [ ] Manual review against the final code.
-  - [ ] `npm run build:types`, `npm run lint` clean (docs-only).
+  - [x] Manual review against the final code (mine; Crawford's read is his).
+  - [x] `npm run build:types`, `npm run lint` clean (docs-only).
 
   **Dependencies:** Task 21.
 

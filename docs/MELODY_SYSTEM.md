@@ -502,11 +502,124 @@ side, up to `JOURNEY_CALM_VELOCITY_CUT` (0.4) quieter on the calm side (same sec
   ([COMPANIES.md](COMPANIES.md#editing-semantics-broadcast-not-link)); a save and a world link carry both as overrides
   ([SESSION_STORAGE.md](SESSION_STORAGE.md)). The home melody is still not saved.
 
+## The company melody (roadmap 99)
+
+Spec [docs/specs/COMPANY_MELODY.md](specs/COMPANY_MELODY.md); plan
+[docs/tasks/COMPANY_MELODY.md](tasks/COMPANY_MELODY.md). A company out sings its lead's melody by seat: the lead plays
+its own developed melody, and its chairs harmonise it, note for note, on the chord of the measure. Freelancers play
+their own melodies. Nothing is stored: the seats, a chair's part and the lead's lift are each read live from the
+roster, the voices and the chord. Every member of a seeded company is a founder's family
+([COMPANIES.md](COMPANIES.md#what-a-company-is-to-the-song)), and the founder draws from a band that keeps the tune
+full (the founder band, below).
+
+### The seats (`src/engine/companySeats.ts`)
+
+- **Who is out.** A member is out when the sound would hear it: not `isDockMuted(docking, activity)`
+  (`src/utils/robotAudibility.ts`). A recalled member swimming home still sings its seat, and one landed Docked but
+  still `'returning'` sings until it is in its station; an Undocking member is not yet out.
+- **`seatsAt(roster)`** walks the roster in the store's `locale.robots` order (the order the roster board draws) and
+  deals each company's members out `lead`, `second`, `third` round robin. A robot with no `companyId` has no seat. It
+  hands back a `Seat` (`role`, `leadId`) per seated robot. Every seat names the company's **first** lead: the first
+  lead names itself, and a later lead (the fourth out, the seventh) names the first and sings the first lead's melody
+  (Crawford at Gate A, 2026-12-03: "a fourth member should play the first lead's melody").
+- **A company of one out** has a lead and no chair: it plays its own melody, unlifted, its controls live.
+- **At a handover** each company out has its own seats and its own lead.
+- **Mute, Solo and the Audio Load budget are not read.** A muted lead still leads, and its chairs harmonise a tune
+  nobody hears.
+- **Read once a measure.** `stepNotes` reads the seats for `at.measure` through `seatsOn` (`AudioEngine.ts`), from
+  the step's one store read, and keeps the two measures read most recently (`seatsForMeasure`), as the trigger and
+  the note cloud's early announcement read either side of a bar line. So a company edit, or a member docking or
+  landing mid-measure, is heard on the next bar line (Crawford: "i'm happy with it taking over at the next available
+  down beat"). `killAll()` clears them.
+
+### A chair's part
+
+- **The lead's bar.** A chair is moved from its first lead's whole bar for the measure, exactly as the lead plays it:
+  its home melody, or its developed melody at the journey's position (`barOnMeasure` in
+  `src/engine/audioEngine/melodyRegistry.ts`).
+- **The ladder.** `chordLadder(palette)` (`harmonySystem.ts`) gives the slots of the chord's distinct pitch classes,
+  lowest to highest from C: four to six rungs on today's table ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#api)).
+- **Where the lead sounds.** `leadSounding(palette, event, octaveRange)` reads the slot and octave the lead's event
+  sounds on: its `noteIndex` at its octave, moved by its `pitchStep` as `stepInPalette` moves it inside the lead's own
+  octave range. So a chair follows the lead as it is heard, not as it was drawn.
+- **The chair's seeded version.** `seatChair(worldKey, robotId)` draws from
+  `` alea(`${worldKey}:seat:${robotId}`) ``: the direction first (up under `SEAT_CHAIR_UP_ODDS`, 0.5), then
+  `DEFAULT_SUBDIVISIONS` (16) rolls, one per sixteenth, taken whether a lead note starts there or not. A note's roll is
+  the roll of the sixteenth it starts on (`rolls[startStep - 1]`), not its place in the bar, so a note keeps its
+  harmony as the lead develops around it. It is the robot's own, the same in either chair role. The registry keeps it
+  on the chair's registration with the world it was drawn in (`keptChair`, roadmap 99 Task 21), so a chair draws it
+  once a world rather than every step.
+- **The interval.** `chairInterval(role, roll)` reads the roll against the role's table, in rungs of the ladder
+  (Crawford's tables, kept at both gates):
+
+  | Role | Interval (rungs away) | Odds (`src/constants/index.ts`) |
+  |---|---|---|
+  | `second` | 2, 1, or 0 (the lead's own note) | `SEAT_SECOND_CHAIR_ODDS` `[0.9, 0.07, 0.03]` |
+  | `third` | 3, 4 or 5 | `SEAT_THIRD_CHAIR_ODDS` `[0.35, 0.25, 0.4]` |
+
+- **The move.** `chairSlot(palette, lead, interval, up, range)`: from the rung of the lead's pitch class, in the lead's
+  octave when that is inside the chair's octave range, else the range's middle octave, `interval` rungs in the chair's
+  direction. Past the ladder's ends it walks on into the next octave, rung for rung, as far as the chair's range
+  reaches; where there is no room the interval falls by one in the same direction until it fits, down to the lead's
+  own rung, so a note with no room at all doubles the lead in the chair's register. The result is a slot (the first
+  that holds its note) and an octave inside the chair's range. A slot is index data: no letter is stored.
+- **A chair's bar.** `chairEvents(palette, leadEvents, role, chair, leadRange, chairRange)` moves each lead event and
+  keeps its `id`, `startStep`, `length`, `sixteenths`, `rest` and `mark`; the moved event carries no `pitchStep` (its
+  slot is already moved) and no `pitchLocked`. A `lead` role hands the events back as given.
+- **In the registry.** `entriesForStep(robotOf, worldKey, bpmTop, at, palette, seats)` takes the measure's chord and
+  seats, so the registry still reads no store. For each registered robot `seatedOnStep` decides: a robot with no
+  seat, the first lead itself, a Click Track robot, a robot the store does not hold, and a robot whose lead has
+  nothing registered or is not in the store play their own (`entriesOnStep`, as before). A later lead sings the first
+  lead's entries as they are. A chair sings the lead's bar moved by `chairEvents`, kept in its own `developed` map
+  (`keptByStep`, `DEVELOPED_KEPT`) under a key of the role, the direction, the world, the chair's octave range, the
+  chord, the lead's registration and the lead's bar key, so a bar is moved once and read as a map while nothing
+  changes. Either way the robot's entries keep the lead's motif accent, rests and marks, take the lead's journey level
+  and the robot's own floor, and are named the robot's. A Click Track lead is followed as registered.
+
+### The lead's lift
+
+The first lead of a company with a chair out sits `SEAT_LEAD_MARGIN_DB` (3 dB, `audioEngine/headroom.ts`) over its
+loudest chair as each sounds: `leadLiftDb` in `loudnessFloor.ts`, worked out once a measure in the engine
+(`takeSeatLifts`). A later lead is neither one of its chairs nor lifted. The bus side is in
+[AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline).
+
+### What a user's edit does
+
+| The user | The next bar line | The next section |
+|---|---|---|
+| Moves a robot out of a singing company | It plays its own melody; the company's seats close up down the roster | Who is out is re-cast |
+| Moves a robot into a singing company while that company is out | It takes its seat from the next bar: the lead's, if it is earlier in the roster than every other member out | — |
+| Moves a robot into a singing company while it is docked | Nothing is heard | It waits to be cast |
+| Makes or deletes a company | A deleted company's members are freelancers and play their own melodies from the next bar | Re-cast |
+| Edits a lead's composition controls | The lead's melody regenerates at once; its chairs follow the new notes from the next read (a new registration is a new kept bar) | — |
+| Edits a chair's composition controls | It cannot: the controls are dimmed while it sits a chair ([UI_SHELL.md](UI_SHELL.md)) | — |
+| Drags the tempo, Mute, Solo, Highlight, a sound setting | As before, at once | — |
+
+Nothing is written to a robot or a company.
+
+### Seeing it: the `?debug` seats line
+
+The dev overlay prints one line after the song line, from the same `seatsAt` read of the locale's robots:
+`seats <lead> L · <name> 2 · <name> 3 | <lead> L · <name> 2`, each company by its first lead in roster order, a later
+lead marked `L` in its place, whole names; `seats -` with nobody seated (`seatsLine` in
+`src/components/debug/hudLines.ts`). The overlay reads it when React renders, so on a section's arrival bar it can
+show the old seats for that bar while the engine already sings the new ones.
+
+### The founder band
+
+A founder (`founderIndices` in `src/systems/spawnSystem.ts`) draws its Melody fields from `FOUNDER_BANDS`
+(`src/data/bands/founder.ts`) nested inside the theme's or aspect's bands by `founderBands`: Density at least 40, Note
+Variance at least 3 when it is on, Pitch Repeat at most 40, and a Max Intensity that is never 0 (`lit` 1). A tighter
+theme or aspect band stands, and the attack rail still caps Density after the narrowing. Spawn, the roster baseline and
+the deal narrow alike; [COMPANIES.md](COMPANIES.md#the-founder-band) has the callers. With the band, none of the 288
+seeded company leads of the 121 sim worlds is one pitch repeated (19.4 % were before), and 86.1 % play four notes or
+more on three pitches or more (51.4 % before; `npm run sketch:leads`).
+
 ## The world tune (roadmap 95)
 
 Removed. Roadmap 95 gave each world a seeded two-bar tune that robots sang in place of their own melody, under a
-Melody dial in Fleet Params. Roadmap 97's Part 1 took it out of the app: every robot plays its own melody, as the
-sections above describe. Its record is spec [docs/specs/WORLD_MELODY.md](specs/WORLD_MELODY.md), spec
+Melody dial in Fleet Params. Roadmap 97's Part 1 took it out of the app: every robot played its own melody again, as
+the sections above describe, until roadmap 99's company melody (above) gave a company out its lead's. Its record is spec [docs/specs/WORLD_MELODY.md](specs/WORLD_MELODY.md), spec
 [docs/specs/WORLD_MELODY_B.md](specs/WORLD_MELODY_B.md) and their plans; an old save or link that carries the dial
 still loads ([SESSION_STORAGE.md](SESSION_STORAGE.md#the-world-tunes-dial-retired-roadmap-97)).
 
@@ -569,7 +682,7 @@ via a step registry keyed by `startStep`.
 
 ## Playback Integration
 
-The playback layer plays each measure's melody: the registered home melody, developed for that measure by the robot's journey ([The melody journey](#the-melody-journey-roadmap-92); the engine's read is in [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)). It uses the melody events as index-based cues and applies the chord of the note's own measure (`chordRow(chordRowAt(song, measure, env))`: the row the section that measure falls in plays, [SONG_SYSTEM.md](SONG_SYSTEM.md#the-chord), [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)) at scheduling time. The generator itself only produces the event structure; the actual pitch is resolved by the engine when the note is scheduled. An event's `rest` and `mark` are resolved there too (`resolveArticulation` in `stepNotes`, which `processMelodyStep` calls): a shortened note is scheduled as seconds at the live tempo, floored at `MIN_SOUNDING_SECONDS`, and a mark's velocity factor rides the `accentMultiplier` beside the motif-group accent — see [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline).
+The playback layer plays each measure's melody: the registered home melody, developed for that measure by the robot's journey ([The melody journey](#the-melody-journey-roadmap-92); the engine's read is in [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)), or, for a robot seated under a company's first lead, that lead's bar, moved for a chair ([The company melody](#the-company-melody-roadmap-99)). It uses the melody events as index-based cues and applies the chord of the note's own measure (`chordRow(chordRowAt(song, measure, env))`: the row the section that measure falls in plays, [SONG_SYSTEM.md](SONG_SYSTEM.md#the-chord), [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)) at scheduling time. The generator itself only produces the event structure; the actual pitch is resolved by the engine when the note is scheduled. An event's `rest` and `mark` are resolved there too (`resolveArticulation` in `stepNotes`, which `processMelodyStep` calls): a shortened note is scheduled as seconds at the live tempo, floored at `MIN_SOUNDING_SECONDS`, and a mark's velocity factor rides the `accentMultiplier` beside the motif-group accent — see [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline).
 
 `AudioEngine`'s playback scheduler ticks on `'16n'` — 16 ticks per measure — so the 16 `startStep` slots this generator produces map 1:1 onto a single measure, exactly matching the "one measure, 16 subdivisions" model above. (This alignment was previously broken — the scheduler ticked on `'8n'`, stretching every melody's loop to 2 measures at half the tuned density — and was fixed to match this generator's model rather than the other way around.)
 

@@ -79,7 +79,21 @@ export function chordRow(row: number): string[];
 // palette's distinct pitch classes, C to B, the octave carried across the ends. A result outside `octaveRange` takes
 // the opposite step; if that leaves too, the note itself.
 export function stepInPalette(palette, noteIndex, octave, pitchStep, octaveRange?): SteppedNote;
+
+// A note name's pitch class, 0 (C) to 11 (B), as stepInPalette and chordLadder read it.
+export function pitchClass(name: string): number;
+
+// A chord's ladder (the company melody, roadmap 99): the slots of its distinct pitch classes, lowest to highest from
+// C, each the first slot that holds it: stepInPalette's rising classes, as slots. Four to six rungs on today's table;
+// one octave and no wrap of its own.
+export function chordLadder(palette: readonly string[]): number[];
 ```
+
+**The ladder is what a chair walks.** A company's chair sings its lead's note moved a few rungs up or down the
+measure's ladder, octave on octave inside its own range (`chairSlot` in `src/engine/companySeats.ts`;
+[MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-company-melody-roadmap-99)). So `stepInPalette` and a chair's move count the
+same rungs: `stepInPalette` from a slot by `pitchStep`, a chair from the lead's sounding rung by its interval. Both are
+slots of the row: no letter is stored.
 
 **Which row a measure plays** is `chordRowAt(song, measure, env)` in `src/engine/songForm.ts`
 ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-chord)). The measure is the never-wrapping count from the transport's tick 0, the
@@ -100,8 +114,10 @@ transport.scheduleRepeat((time: number) => {
 
 // stepNotes(at: MusicPosition, time: number): one store read for the world (its robots, its key, its song).
 const { roster, worldKey, song } = readWorld();
-// The chord of the section the measure falls in, at the engine's own tempo.
+// The chord of the section the measure falls in, at the engine's own tempo, read before the entries: a company's
+// chairs are moved on it (roadmap 99).
 const notes = chordRow(chordRowAt(song, at.measure, { bpm: engineBpm(), worldKey }));
+const events = entriesForStep(robotOf, worldKey, bpmTop, at, notes, seatsOn(at.measure, roster));
 events.forEach(({ robotId, event }) => {
   const noteName = notes[event.noteIndex];        // e.g. 'C'
   const note = `${noteName}${event.octave ?? 4}`; // e.g. 'C4' — octave baked in at spawn
