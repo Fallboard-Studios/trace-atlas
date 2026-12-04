@@ -1081,8 +1081,8 @@ function engineBpm(): number {
 }
 
 /**
- * A step's notes (note cloud spec §1.9; plan Task 32): every registered robot's events on `at.step`, from its melody
- * for `at.measure` (entriesOnStep, melody journey §1.7), read as it will sound.
+ * A step's notes (note cloud spec §1.9; plan Task 32): every registered robot's events on `at.step`, from its bar for
+ * `at.measure` (entriesForStep: its own, melody journey §1.7, or its lead's by seat, roadmap 99), read as it will sound.
  * The one place that turns a step into notes, so the trigger (processMelodyStep) and an early announcement read the
  * same thing and cannot drift. Pure as far as the audio goes: it schedules nothing and counts no voice.
  *

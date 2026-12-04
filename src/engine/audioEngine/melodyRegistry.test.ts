@@ -335,6 +335,25 @@ describe('entriesForStep — a chair sings its lead\'s bar, moved (roadmap 99 Ta
     const home = of(entriesForStep(lookup, WORLD, BPM_TOP, at(0, 5), ROW_0, four), 'l2');
     expect(home.map((e) => [e.event.id, e.level, e.floor])).toEqual([['L-1', undefined, undefined]]);
   });
+
+  it('a later lead follows the first lead\'s bar as it changes: a new position, then a new melody', () => {
+    const lead = robot('lead', { companyId: 'co', journeyMaxIntensity: 16 });
+    const fourth = robot('l2', { companyId: 'co', compositionSeed: 0.55 });
+    const melody = homeBar('L');
+    register('lead', melody, lead);
+    register('l2', homeBar('own4'), fourth);
+    const seated = seats(['lead', 'lead', 'lead'], ['l2', 'lead', 'lead']);
+    const lookup = storeOf(lead, fourth);
+    const { measure: away, bar } = developedMeasure(lead, melody);
+    const later = (measure: number, step: number) =>
+      of(entriesForStep(lookup, WORLD, BPM_TOP, at(measure, step), ROW_0, seated), 'l2').map((e) => e.event);
+    const steps = (events: MelodyEvent[]) => [...new Set(events.map((e) => e.startStep))];
+    for (const step of steps(melody)) expect(later(0, step), `home, step ${step}`).toEqual(melody.filter((e) => e.startStep === step));
+    for (const step of steps(bar)) expect(later(away, step), `away, step ${step}`).toEqual(bar.filter((e) => e.startStep === step));
+    const edited = homeBar('E', [1, 3, 5, 7]);
+    register('lead', edited, lead);
+    for (const step of steps(edited)) expect(later(0, step), `edited, step ${step}`).toEqual(edited.filter((e) => e.startStep === step));
+  });
 });
 
 // Roadmap 99 Task 21 (Gate B, Crawford 2026-12-03: "Add the memo first"): a chair's seeded version (seatChair) never

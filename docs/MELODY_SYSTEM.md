@@ -567,14 +567,15 @@ full (the founder band, below).
   keeps its `id`, `startStep`, `length`, `sixteenths`, `rest` and `mark`; the moved event carries no `pitchStep` (its
   slot is already moved) and no `pitchLocked`. A `lead` role hands the events back as given.
 - **In the registry.** `entriesForStep(robotOf, worldKey, bpmTop, at, palette, seats)` takes the measure's chord and
-  seats, so the registry still reads no store. For each registered robot `seatedOnStep` decides: a robot with no
-  seat, the first lead itself, a Click Track robot, a robot the store does not hold, and a robot whose lead has
-  nothing registered or is not in the store play their own (`entriesOnStep`, as before). A later lead sings the first
-  lead's entries as they are. A chair sings the lead's bar moved by `chairEvents`, kept in its own `developed` map
-  (`keptByStep`, `DEVELOPED_KEPT`) under a key of the role, the direction, the world, the chair's octave range, the
-  chord, the lead's registration and the lead's bar key, so a bar is moved once and read as a map while nothing
-  changes. Either way the robot's entries keep the lead's motif accent, rests and marks, take the lead's journey level
-  and the robot's own floor, and are named the robot's. A Click Track lead is followed as registered.
+  seats, so the registry still reads no store. For each registered robot `seatedBar` decides which bar it plays: a
+  robot with no seat, the first lead itself, a Click Track robot, a robot the store does not hold, and a robot whose
+  lead has nothing registered or is not in the store play their own (`barOnMeasure`, as before). A later lead sings the
+  first lead's bar as it is. A chair sings the lead's bar moved by `chairEvents`. Either way the bar is the lead's
+  entries named the robot's, kept in its own `developed` map (`keptByStep`, `DEVELOPED_KEPT`): a later lead's under the
+  lead's registration and bar key, a chair's under those and its role, its direction, the world, its octave range and
+  the chord, so a bar is built once and read as a map while nothing changes. The entries keep the lead's motif accent,
+  rests and marks; the bar carries the lead's journey level and the robot's own floor. One read (`entriesOn`) hands
+  back a step's entries from whichever bar it is. A Click Track lead is followed as registered.
 
 ### The lead's lift
 
