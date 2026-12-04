@@ -269,6 +269,16 @@ export const GAP_SECONDS_MIN = 10;
 export const GAP_SECONDS_MAX = 20;
 
 // ========================================
+// HOW BUSY (docs/specs/HOW_BUSY.md §7.3)
+// ========================================
+// First cuts, each Claude's unless marked Crawford's; that spec's Gate A measures them.
+/** A song map's points (§1.3): the odds of two, three and four, laid end to end on one draw. Usually two. */
+export const SONG_MAP_POINT_ODDS = [0.7, 0.2, 0.1] as const;
+/** How far a song map's middle point may sit from the straight line between its ends, in ratings, either way (§1.3):
+ *  so a three-point climb can fill early and hold, or stay low and fill late, and a level song can arch. */
+export const SONG_MAP_BEND = 25;
+
+// ========================================
 // THE COMPANY'S SEATS (docs/specs/COMPANY_MELODY.md §1.5)
 // ========================================
 /** A chair's seeded direction (companySeats' seatChair): it moves up the chord's ladder on its stream's first draw

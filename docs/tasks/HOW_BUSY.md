@@ -327,7 +327,7 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   top; Polar Low allowed to hold level; Anchor naming Classic's direction; Wreck's direction left out; Trench's low
   end under 0.
 
-- [ ] **Task 3: `src/engine/songMap.ts` — `songMapOf`, the song map**
+- [x] **Task 3: `src/engine/songMap.ts` — `songMapOf`, the song map**
 
   **Description:** A new pure module. `placeName(place)` (`opener`, `slot:${place − 1}`) and `songMapOf(worldKey,
   place, bands)`: six draws from `` `${worldKey}:busy:${placeName}:map` `` whatever is used (direction, point count,
@@ -341,19 +341,31 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   inside 0 to 100; another theme's bands give another map from the same draws.
 
   **Acceptance criteria:**
-  - [ ] Every rating is from 0 to 100 and a map has two, three or four points.
-  - [ ] The direction's shares over the grid follow the band's weights; a weight of 0 is never drawn.
-  - [ ] The memo holds one entry per key, place and bands: changing a band's value gives a new map, not a stale one.
+  - [x] Every rating is from 0 to 100 and a map has two, three or four points.
+  - [x] The direction's shares over the grid follow the band's weights; a weight of 0 is never drawn.
+  - [x] The memo holds one entry per key, place and bands: changing a band's value gives a new map, not a stale one.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songMap.test.ts` passes.
-  - [ ] Mutant by hand: the high band read for the low end (fails).
+  - [x] `npx vitest run src/engine/songMap.test.ts` passes.
+  - [x] Mutant by hand: the high band read for the low end (fails).
 
   **Dependencies:** Task 1.
 
   **Files:** `src/engine/songMap.ts`, `src/engine/songMap.test.ts`, `src/constants/index.ts`
 
   **Estimated scope:** S (one new module, its test, two constants)
+
+  **As built (2026-12-04):** as planned, 26 cases. Three choices the plan left open, each Claude's. **A map's
+  points are not rounded**: a rating is made whole where it is read on a bar (`ratingAt`, Task 5), so a line
+  between two points is not bent by rounding its ends first. **Only a middle point is held inside 0 to 100**: an
+  end is an even draw in its band, and the bands are inside 0 to 100 by Task 1's field check. **The list handed
+  back is frozen**, so a caller cannot write into the memo. A place under 1 reads as the opener. The test works
+  each map out a second way from the stream's six draws and holds every theme to it. Twelve mutants by hand, each
+  killed: the plan's (the high band read for the low end, 13 cases); a middle point not held inside 0 to 100; the
+  memo keyed without the bands' values; the stream without the song's place; the directions out of the pick's
+  order; two points on the odds of three; a level song holding its low end; a bend only ever upward; a four-point
+  map's two middles on one bend; the low and high draws taken the other way round; the list handed out unfrozen;
+  a place under 1 named a slot.
 
 - [ ] **Task 4: `songMap.ts`, `songTables.ts` — `sectionMapsOf`, the section maps**
 
