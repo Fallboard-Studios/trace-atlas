@@ -20,6 +20,14 @@ does not sink a chorus" with a founder band at spawn, and changes one rule of st
 sings on the next downbeat, while who is out still waits for the next section. One line under "What the code says"
 is out of date: the engine's silent part (`sings === 'rest'`) went with the world tune in roadmap 97's Part 1.
 
+**Step 3 interviewed 2026-12-04:** [how busy](../intent/how-busy.md), roadmap 100. It settles two of the open
+questions below: how "how busy" is written (a rating from 0 to 100 on each bar of a section, shared out among the
+groups that are out), and what happens to Journey and Max Intensity (Journey goes; Max Intensity stays as how busy a
+robot gets at the top). It also changes three things this doc says. How busy is rolled for each song from an
+intensity map the theme weights, not written on a variation row. A section can have more than one group out, and a
+group can join partway through it. And a company that joins behind the section's own may play its members' own
+melodies in place of its tune by seat.
+
 Crawford's points, Claude's leans and the open questions are kept apart below. A lean is not a decision.
 
 ## Problem statement

@@ -631,4 +631,22 @@ at three widths passed on 2026-11-15 (Fleet Params, then the robot, company and 
 **Done — merged via PR #676 (`feature/company-melody`), 2026-12-04. Moved to
 [the archive](archive/roadmap-archive.md#99-the-company-melody-a-company-sings-its-leads-melody-by-seat).**
 
+## 100. How Busy: A Song's Intensity Map Sets Who Is Out and How Developed They Play
+
+**Interviewed 2026-12-04 ([intent](../intent/how-busy.md)); the spec is written
+([docs/specs/HOW_BUSY.md](../specs/HOW_BUSY.md)) and awaits Crawford's approval; the plan
+([docs/tasks/HOW_BUSY.md](../tasks/HOW_BUSY.md), 46 tasks, two gates) is written on the spec's defaults; nothing is
+built.** Step 3 of
+[songs and sections](../ideas/songs-and-sections.md#scope-in-order) and Stage 3 of [plan.md](plan.md): how busy the
+music is follows the song, in place of the journeys' random walks. Each song rolls a song map, its intensity as a
+line of two to four points (most climb, some stay level, a few come down; the theme sets the odds), and each section
+rolls a section map of two or three points that loosely follows it. A section's rating on a bar, 0 to 100, sets how
+many groups are out (one up to 33, up to two to 50, up to three to 66, up to four above) and each group's fullness,
+where 0 is one note a bar, 50 the melody as written and 100 as busy as it goes. The section's own group is in front; a group that joins
+plays at about 75 %, may join partway through a section, with a fade in or without, and if it is a company it sings
+by seat or plays its members' own melodies, by a roll. The freelancers count as one group. The Journey control is
+removed; Max Intensity stays as how busy a robot gets at 100. The user edits none of it. Done when a last chorus is
+usually fuller than a first and a group joining never sounds like a mistake, on the three preset worlds and one with
+no companies. The number is this step's alone; each later step takes its own when its interview opens.
+
 

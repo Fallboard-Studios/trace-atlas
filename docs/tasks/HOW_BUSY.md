@@ -1,0 +1,1664 @@
+# Implementation Plan: How Busy — a song's intensity map sets who is out and how developed they play
+
+Source spec: [docs/specs/HOW_BUSY.md](../specs/HOW_BUSY.md) (written 2026-12-04, awaiting Crawford's approval).
+Source intent: [docs/intent/how-busy.md](../intent/how-busy.md). Roadmap
+[100](../todo/roadmap.md#100-how-busy-a-songs-intensity-map-sets-who-is-out-and-how-developed-they-play); Stage 3 of
+[plan.md](../todo/plan.md); step 3 of [songs and sections](../ideas/songs-and-sections.md#scope-in-order).
+
+**Status:** plan written 2026-12-04 from the spec as it stands, **before Crawford's answers to its §7.4**. It is
+planned on the spec's eight defaults (Q1 one branch, Q2 join ratings, Q3 a gain of 0.75, Q4 the fade as written, Q5
+the phone's cap left and counted, Q6 all thirteen theme rows, Q7 the thinness read at Gate A, Q8 three CLAUDE.md
+reference lines), on §7.1's eight assumptions and on §7.3's first-cut numbers. His answers go into the spec and into
+Open Questions below before Task 1. Every code claim was read on `docs/how-busy-intent` (on `main` at d8a9940b) the
+same day. Nothing is built.
+
+## Overview
+
+One branch, `feature/how-busy`, from `main` once the intent, the spec and this plan are on it (Q1). Forty-six tasks
+in seven phases. Two phases end in a stop for Crawford.
+
+1. **The bands and the maps** (Tasks 1 to 5): the three band keys, Classic's and the thirteen themes', then
+   `songMap.ts`: the song map, the section maps, the rating on a bar. Pure. Nothing calls them.
+2. **The groups, pure** (Tasks 6 to 11): a song's place and its groups, then `sectionGroups.ts`: the table as
+   arithmetic, a section's spells, the two rolls of a spell, who is out on a bar, a robot's part. Nothing calls them.
+3. **The laid section and the lifecycle** (Tasks 12 to 16): `layOut` lays the map, the take and the groups; the step
+   and the start write a robot's two moves from spells; the sims' rows; `cast` deleted. From Task 13 the live world
+   has groups behind coming out, each still on its journey's walk.
+4. **The numbers** (Tasks 17 to 21): the worlds sweep, fullness as a position, the busy run's tallies and its
+   harness. Then **Gate A: the numbers** (stop), and Task 22 pins his picks.
+5. **Fullness in the engine** (Tasks 23 to 30): the registry reads a robot's part, `stepNotes` reads the measure's
+   laid section, the seats leave out a company on its own melodies, the level behind and the fade in on the bus.
+   The live world plays by fullness from Task 25.
+6. **The overlay, Journey's removal and the runs** (Tasks 31 to 40): the `?debug` busy line, the walk and the
+   Journey setting taken out, the cost run and the browser runs. Then **Gate B: the listen** (stop), and Task 41
+   pins what he moved.
+7. **The docs** (Tasks 42 to 46): eight docs, the theme sheets, CLAUDE.md's three lines, the spec's "As built", and
+   the archive after the merge.
+
+Three places stop for Crawford: **Gate A** after Task 21, **Gate B** after Task 40, and the merge (his PR).
+
+## Architecture Decisions
+
+Where a decision departs from the spec's §2 or §4 (whose names are "provisional; the plan pins them"), it says so.
+
+- **One branch (Q1, default).** The Journey control only stops meaning something once fullness exists, so its
+  removal is Phase 6 of the same branch and nothing merges before Gate B.
+- **Three pure modules in one direction: `songForm.ts` → `sectionGroups.ts` → `songMap.ts`.** The spec's signatures
+  have `songMap.ts` and `sectionGroups.ts` read a song by `songIndex`, which needs `songOf` and `castGroups` from
+  `songForm.ts`, while `songForm.ts`'s `layOut` needs both modules: an import cycle. So the two new modules take
+  what they need as data and `songForm.ts` assembles:
+  - `songMap.ts`: `songMapOf(worldKey, place, bands)`, `sectionMapsOf(worldKey, place, sections, bands)` (every
+    section's map of one song at once, since A3's centring is over the whole song; `sections` is each section's
+    type and chords), `sectionDraws(worldKey, place, index)` and `ratingAt(section, measure)`.
+  - `sectionGroups.ts`: `groupFullness`, `barsFor`, `typeRollOf`, `layGroups`, `groupsOutOn`, `outOn`,
+    `borrowGroups`, `partsAt`, `ownIds`. It is handed the song's groups as lists of ids.
+  - `songForm.ts` gains `songPlace` and `songGroups` (the spec had `songGroups` in `sectionGroups.ts`; it reads
+    `castGroups`, so it lives beside it) and `layOut` calls the rest.
+- **A song's place is a number.** `songPlace(worldKey, songIndex)`: 0 for the opener, 1 + the slot for songs 1 and
+  on (`1 + (songIndex − 1) % slots`). The streams are named from it (`opener`, `slot:${place − 1}`), so a song keeps
+  its map, its type rolls and its groups' paths when it comes round again (A2).
+- **The band types.** `SongDirection` (`'climb' | 'level' | 'fall'`) in `types/song.ts`; `SongBands`, `SONG_PICK_KEYS`
+  (`'song.direction'`) and `SONG_RANGE_KEYS` (`'song.low'`, `'song.high'`) in `bandKeys.ts`, with `BandFor` giving
+  the pick `PickBand<SongDirection>`; `songBandsOf(table)` in `resolveBands.ts`; `currentSongBands()` in
+  `loadingContext.ts`. The spec had `SongBands` in `songMap.ts`; `bandKeys.ts` is where the band kinds live.
+- **`SongEnv.bands` is optional, and absent reads as Classic's.** The loading context itself is Classic until a
+  world installs its theme, so the default means the same thing. `chordRowAt` and every test that reads only bars
+  and chords pass none. The three live callers that lay a section a robot or a note reads (the lifecycle's tick, the
+  engine's read, the start) each hand `currentSongBands()` in, and each has a RED case under a theme (Tasks 12 and
+  25). The pure modules never read the loading context.
+- **The themes' columns come before Gate A,** not after Journey's removal as spec §6's rough order has it. The busy
+  run is "under Classic and then each theme" (§5.3) and Q6's default judges the themes by the run's numbers, so the
+  thirteen rows are Task 2. Task 2 is the one task Q6's other answer removes.
+- **`cast` gives way to `groups` by expand and contract.** Task 12 adds `map`, `take` and `groups` to a laid
+  section and keeps `cast` as it is today (the group in front's robots), so the lifecycle is unchanged in that
+  commit. Tasks 13 to 15 move the step, the start and the sims to spells. Task 16 moves the last two readers (the
+  `?debug` song line and the song-run harness) and deletes the field. The suite is green at each.
+- **The step and the start move to spells in one task (Task 13).** `runEnd` and `entranceOf` are shared by
+  `writeSongMoves` and `generateSongStart`, and `spawnSystem.songStart.test.ts` holds the start's moves to the
+  step's, so neither can move alone.
+- **A borrower takes its neighbour's groups, re-derived on its own first bar.** A small section or an outro lays
+  nothing of its own (A8). `layOut` works its neighbour's groups out at the tempo and the companies now (the
+  recursion `castOf` has today, and the "read fresh" Crawford chose for the song form's borrowers), takes the groups
+  out on the neighbour's edge bar (`groupsOutOn`), and gives each its whole length with the neighbour's order,
+  weights, take and `own`, and no fade (`borrowGroups`). With a steady tempo and no company edit it is exactly who
+  was out. The spec does not say where a borrower's weights and take come from; the neighbour's keep every group's
+  fullness continuous across the bar line.
+- **A run of small sections is one line.** `back-to-verse` has a chorus outro followed by a verse intro. Spec §1.4
+  runs each small section's map from the section before it to the section after it, which is circular for two in a
+  row. So a run of small sections shares one line, from the last point of the drawn section before the run to the
+  first point of the drawn section after it, each taking its share by chords. A spec gap, filled here (Open
+  Question 9).
+- **Seconds to bars is one function,** `barsFor(seconds, bpm)` in `sectionGroups.ts`: rounded up, as
+  `recallLeadBars` rounds. `robotSystems.ts` cannot be imported there (the import cycle `songForm.ts`'s comment
+  names), so Task 8 tests that `barsFor(SPELL_EDGE_SECONDS, bpm)` equals `recallLeadBars(bpm)` at every whole tempo
+  from 20 to 200. A fade's bars are the one exception: `JOIN_FADE_SECONDS` rounded to the nearest bar, at least one,
+  at most half the spell (the spec's example prints `fade 1/3` at 100 BPM).
+- **Crawford's numbers are constants too.** `RATING_BRACKETS` (33, 50, 66, 75), `ALLOWANCE_AT_66` (0.5),
+  `ALLOWANCE_AT_75` (0.75) and `GROUP_WEIGHT_MAX` (2) in `constants/index.ts`, marked his. Changing one is "ask
+  first" (spec §3).
+- **"No step at 50, 66 or 75" is under 4 points.** Spec §5.1 says "a few". Worked through the table at a take of 1
+  and the most uneven weights, a rating one higher moves a group by 3.4 points at most, so the test's bound is 4.
+- **A group's path in a song.** `developMelody`'s variation keeps its shape. `groupPath(worldKey, companyId, place)`
+  gives `{ key: '${worldKey}:${companyId ?? 'fleet'}', trip: place }`, read from the robot's company as the store
+  has it. The kept-bar key carries the position, the path and the options, as today's carries the trip.
+- **What is left of `robotJourney`** is `developmentOptionsOf(robot, bpmTop)` in `melodyDevelopment.ts`: the floor,
+  the seed, the octave range and Max Intensity. `worldKeyOf` moves to `src/utils/worldKey.ts`, which the engine,
+  the systems and the overlay can all import (as they import `utils/robotAudibility.ts`).
+- **The measure's read in the engine.** `seatsForMeasure` becomes `readsForMeasure`: for each of the last two
+  measures read, the seats, the parts and the song's place (`MeasureRead`). `sectionOn(measure, world)` gives the
+  laid section: the locale's own while the measure is inside it, else `stepSong` at the engine's tempo with the
+  roster and `currentSongBands()`, so a measure one ahead of the lifecycle's tick is laid as the tick will lay it.
+  With no song there are no parts and every robot plays as written (A14).
+- **`entriesForStep` gains the parts and the place** and loses nothing: `entriesForStep(robotOf, worldKey, bpmTop,
+  at, palette, seats, parts, place)`. Task 24 changes the signature and `stepNotes` passes an empty map, so between
+  Tasks 24 and 25 the branch plays every melody as written. The registry still reads no store.
+- **Own melodies are a fact of the laid section, not of the bar.** A group's `own` holds for its whole spell and
+  it has one spell a section, so `ownIds(section)` needs no measure. The engine and `useIsChair` both read
+  `seatsAt(roster, ownIds(section))`.
+- **The fade is written step by step, not as one ramp a bar.** Spec §1.10 ramps the bus across each bar from the
+  bar line. Every other bus write (a Volume edit, a Volume swell, Highlight, a rebuilt voice) goes through
+  `busGainTarget` and would cut a bar-long ramp short. So `takeGroupLevels(at, parts)` runs each step: a robot's
+  level is `BEHIND_GAIN` if its group is behind, times the fade's share at the step's end (`start + (end − start) ×
+  step ÷ 16`), kept by robot id in `busLifts.ts` and read by `busGainTarget` (`groupLevelOf`). The moved buses are
+  written with the lifts' one-tick ramp, so the fade is sixteen short ramps a bar. It is still read from the laid
+  section, the measure and the step and nothing else, and the spec's mutant (the fade read from the clock) still
+  fails. A fade's first write lands as a point at the tick's time, as a first floor lift does, so the bus is at the
+  fade's floor before the first note.
+- **Outside its spell a robot's fade share is 1.** A14 reads the nearer end of the spell for fullness. For the fade
+  that would hold a robot at 0 before its spell, and a robot soloed in its station would be silent. So the fade's
+  share applies on the fade's own bars only.
+- **A fading group's weight counts by its share at the bar's end** (A12): on bar k of N it weighs k ÷ N of its
+  weight, and its full weight from the fade's last bar.
+- **The busy run's tallies are a module of their own,** `src/systems/busyRun.ts` with its test file, not more rows
+  in `lifecycleSim.ts` (988 lines today). The harness is `scripts/sketch/howBusy.harness.ts`, `npm run sketch:busy`,
+  a plain command as `sketch:songs` is. The cost timing is a second `it` in it, run after the registry is wired
+  (Task 40).
+- **Journey comes out in the order the world tune did:** the walk first (nothing reads it after Task 24), then the
+  control, the company option, the link, the save, and last the field with the store's branch and spawn's writes.
+  The save stops diffing `journey` (Task 37) before spawn and the baseline stop writing it (Task 38), so an
+  untouched world diffs to `{}` at every commit.
+- **A pin moves in the commit that moves it,** named old to new: `resolveBands.test.ts`'s 84 bands and each theme's
+  sheet keys (Tasks 1, 2), the laid-section fixtures (Task 12), the moves table and the sims' rows (Tasks 13 to 15).
+- **A task's named tests are not its blast radius.** Tasks 24, 25 and 29 change `melodyRegistry.ts` and
+  `AudioEngine.ts`, which other tests mock with a fixed method list; Task 34 changes `CompositionSections`, which
+  `RobotScreen.test.tsx` mocks. Each runs every test file that mocks the module before it commits.
+- **Names, pinned:** `SongDirection`, `LaidGroup` in `types/song.ts`; `SongBands`, `SONG_PICK_KEYS`,
+  `SONG_RANGE_KEYS` in `bandKeys.ts`; `songBandsOf`, `currentSongBands`; `MAP_ROWS`, `MapRow` in `songTables.ts`;
+  `placeName`, `songMapOf`, `MapSection`, `sectionMapsOf`, `sectionDraws`, `ratingAt` in `songMap.ts`; `songPlace`,
+  `songGroups` in `songForm.ts`; `groupFullness`, `barsFor`, `TypeRoll`, `typeRollOf`, `layGroups`, `groupsOutOn`,
+  `outOn`, `borrowGroups`, `Part`, `partsAt`, `ownIds` in `sectionGroups.ts`; `spellOf` in `songForm.ts`;
+  `positionAtFullness`, `levelAtFullness`, `developmentOptionsOf`, `groupPath` in `melodyDevelopment.ts`;
+  `MeasureRead`, `readsForMeasure`, `sectionOn` in `AudioEngine.ts`; `takeGroupLevels`, `groupLevelOf`,
+  `dropGroupLevels` in `busLifts.ts`; `BEHIND_GAIN` in `headroom.ts`; `tallyBusyRun`, `formatBusyReport` in
+  `busyRun.ts`; the twelve first-cut constants of spec §7.3 under the names it gives.
+
+## Dependency Graph
+
+```
+PHASE 1  the bands and the maps
+Task 1 (band keys, Classic's, SongBands)
+        │
+Task 2 (the thirteen themes' columns)        Task 3 (songMapOf — needs 1)
+                                                     │
+                                             Task 4 (sectionMapsOf, MAP_ROWS)
+                                                     │
+                                             Task 5 (ratingAt)
+  Checkpoint A
+
+PHASE 2  the groups, pure
+Task 6 (songPlace, songGroups)      Task 7 (groupFullness)      Task 8 (layGroups: spells — needs 5)
+                                            │                           │
+                                            │                   Task 9 (own and fade — needs 4's sectionDraws)
+                                            │                           │
+                                            │                   Task 10 (groupsOutOn, outOn, borrowGroups)
+                                            └─────────────┬─────────────┘
+                                                  Task 11 (partsAt, ownIds — needs 7, 10)
+  Checkpoint B
+
+PHASE 3  the laid section and the lifecycle
+Task 12 (layOut lays map, take, groups; SongEnv.bands — needs 4, 6, 9, 10)
+        │
+Task 13 (the two moves on spells: step + start)
+        │
+Task 14 (lifecycle integration) ── Task 15 (the sims' rows) ── Task 16 (cast's last readers; cast deleted)
+  Checkpoint C
+
+PHASE 4  the numbers
+Task 17 (worlds sweep — needs 11, 12)      Task 18 (positionAtFullness, levelAtFullness)
+Task 19 (busy tallies: maps, who is out, joins — needs 15)
+        │
+Task 20 (busy tallies: fullness, notes, own, the phone — needs 11, 18, 19)
+        │
+Task 21 (the harness and the runs — needs 2, 17, 20)
+  Checkpoint D = Gate A (stop) ── Task 22 (his picks, pinned)
+
+PHASE 5  fullness in the engine
+Task 23 (developmentOptionsOf, groupPath)      Task 26 (seatsAt onOwn)      Task 28 (BEHIND_GAIN, group levels)
+        │                                              │                            │
+Task 24 (registry reads a part — needs 18, 23)         │                            │
+        │                                              │                            │
+Task 25 (engine: the measure's read — needs 11, 12, 24)│                            │
+        ├──────────────────────────────────────────────┘                            │
+Task 27 (engine + useIsChair: own groups — needs 25, 26)                            │
+        ├───────────────────────────────────────────────────────────────────────────┘
+Task 29 (engine: the level behind and the fade — needs 25, 28)
+        │
+Task 30 (integration: a join, a leave, a boundary)
+  Checkpoint E
+
+PHASE 6  the overlay, Journey's removal, the runs
+Task 31 (?debug busy line — needs 11, 16)
+Task 32 (worldKeyOf moved) ── Task 33 (the walk deleted — needs 24)
+Task 34 (the control off the screens — needs 25) ── Task 35 (the company option, applyJourney)
+Task 36 (the link's jy) ── Task 37 (the save's journey) ── Task 38 (the field, the store, spawn — needs 33, 35, 37)
+Task 39 (Max Intensity's help copy — needs 34)
+Task 40 (the cost run, the browser runs — needs all of the above)
+  Checkpoint F = Gate B (stop) ── Task 41 (what he moved, pinned)
+
+PHASE 7  the docs
+Task 42 (SONG_SYSTEM, ROBOT_LIFECYCLE)   Task 43 (MELODY, AUDIO, COMPANIES)   Task 44 (SESSION_STORAGE,
+                                                                               PROCEDURAL_GENERATION, theme sheets)
+        └──────────────────────┬────────────────────────────┘
+              Task 45 (CLAUDE.md's lines, the spec's As built, roadmap and plan.md)
+                               │
+  Checkpoint: Complete ── his PR ── Task 46 (archive, after the merge)
+```
+
+Independent of each other: Tasks 2 and 3; Tasks 6, 7 and 8; Tasks 17 and 18; Tasks 23, 26 and 28; Tasks 31, 32,
+34 and 36; Tasks 42, 43 and 44.
+
+## Task List
+
+Every task names its **Proof**: **RED test** for behaviour (a test that imports or renders the code and fails
+first), **Look** for something seen in the browser, **Read** for docs, copy and deletions, **Run** for a
+measurement, **Ear** for Crawford's gate. Only a RED-test task lists a `*.test.ts` it adds to. No file-text tests
+(CLAUDE.md). Where the spec names a mutant (§5.1), its task runs it by hand and names it in the commit. One commit
+per task, in the repo's voice, ending with the session's attribution line. Every task's verification ends with
+`npm run build:types` and `npm run lint` clean; it is not repeated below.
+
+## Phase 1: The bands and the maps
+
+- [ ] **Task 1: `bandKeys.ts`, `classic.ts`, `resolveBands.ts`, `loadingContext.ts` — the three song bands**
+
+  **Description:** `SongDirection` in `types/song.ts`. In `bandKeys.ts`: `SONG_PICK_KEYS` (`'song.direction'`),
+  `SONG_RANGE_KEYS` (`'song.low'`, `'song.high'`), both in `BandKey`, `BandFor<'song.direction'>` a
+  `PickBand<SongDirection>`, and `SongBands` (`direction`, `low`, `high`). Classic's three in `classic.ts`: 7 to 2
+  to 1, 20 to 40, 70 to 100 (spec §7.3). `songBandsOf(table)` in `resolveBands.ts` and `currentSongBands()` in
+  `loadingContext.ts`. No reader yet.
+
+  **Proof:** RED test — `src/data/bands/classic.test.ts`, `resolveBands.test.ts`, `loadingContext.test.ts`: Classic
+  holds the three keys at the first cuts; every theme's resolved table has all three (Classic's, until Task 2);
+  `currentSongBands()` is Classic's before a theme is installed, the theme's after `setLoading`, and restored by
+  `withLoading`.
+
+  **Acceptance criteria:**
+  - [ ] `CLASSIC` holds 87 bands (the pin moves 84 to 87, named in the commit).
+  - [ ] For each of the fourteen themes, `songBandsOf(resolveBands(theme, {}))` has weights none negative and not
+        all 0, `low` and `high` inside 0 to 100 with `min` under `max`, and `low.max` under `high.min`.
+  - [ ] A theme column may name a song key and it compiles; no aspect family lists one.
+
+  **Verification:**
+  - [ ] `npx vitest run src/data/bands` passes.
+
+  **Dependencies:** None.
+
+  **Files:** `src/types/song.ts`, `src/data/bands/bandKeys.ts`, `src/data/bands/classic.ts`,
+  `src/data/bands/resolveBands.ts`, `src/data/bands/loadingContext.ts`, and the three test files
+
+  **Estimated scope:** M (five source files, a few lines each)
+
+- [ ] **Task 2: `themes.ts` — the thirteen themes' three keys (Q6, default)**
+
+  **Description:** Each theme's column gains `'song.direction'`, `'song.low'` and `'song.high'` from spec §7.3's
+  table, row for row as it stands when the build starts (he strikes rows on paper first). `resolveBands.test.ts`'s
+  sheet-key pins gain the three keys for each theme, in this commit. The reference sheet is Task 44's, after Gate A
+  may have moved a row.
+
+  **Proof:** RED test — `src/data/bands/resolveBands.test.ts`: each theme "names exactly the keys its sheet owns"
+  with the three song keys added to its sheet, each band of its kind and inside its field.
+
+  **Acceptance criteria:**
+  - [ ] All thirteen themes resolve to their own row of §7.3's table.
+  - [ ] Task 1's field checks pass on every theme's own bands (Beacon's 35 to 50 under 55 to 70 the tightest).
+  - [ ] No other key of any theme moves.
+
+  **Verification:**
+  - [ ] `npx vitest run src/data/bands` passes.
+
+  **Dependencies:** Task 1.
+
+  **Files:** `src/data/bands/themes.ts`, `src/data/bands/resolveBands.test.ts`
+
+  **Estimated scope:** S (one data file, one test file's pins)
+
+- [ ] **Task 3: `src/engine/songMap.ts` — `songMapOf`, the song map**
+
+  **Description:** A new pure module. `placeName(place)` (`opener`, `slot:${place − 1}`) and `songMapOf(worldKey,
+  place, bands)`: six draws from `` `${worldKey}:busy:${placeName}:map` `` whatever is used (direction, point count,
+  low end, high end, two bends), spec §1.3. Two to four ratings, evenly spaced. Memoised on the key, the place and
+  the bands' values. `SONG_MAP_POINT_ODDS` and `SONG_MAP_BEND` join `constants/index.ts`. No caller yet.
+
+  **Proof:** RED test — `src/engine/songMap.test.ts`: the same key, place and bands give the same map whichever
+  place is asked first (two fresh copies of the module); two, three and four points in the odds' shares over many
+  keys; a climb's first point is in the low band and its last in the high, a fall the other way, a level song's
+  ends are one number (the midpoint of the two draws); a middle point is within the bend of the straight line and
+  inside 0 to 100; another theme's bands give another map from the same draws.
+
+  **Acceptance criteria:**
+  - [ ] Every rating is from 0 to 100 and a map has two, three or four points.
+  - [ ] The direction's shares over the grid follow the band's weights; a weight of 0 is never drawn.
+  - [ ] The memo holds one entry per key, place and bands: changing a band's value gives a new map, not a stale one.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/songMap.test.ts` passes.
+  - [ ] Mutant by hand: the high band read for the low end (fails).
+
+  **Dependencies:** Task 1.
+
+  **Files:** `src/engine/songMap.ts`, `src/engine/songMap.test.ts`, `src/constants/index.ts`
+
+  **Estimated scope:** S (one new module, its test, two constants)
+
+- [ ] **Task 4: `songMap.ts`, `songTables.ts` — `sectionMapsOf`, the section maps**
+
+  **Description:** `MAP_ROWS` in `songTables.ts`: the lean and the tilt band of `intro`, `verse`, `chorus`, `bridge`
+  and `outro` (spec §1.4's table); a type with no row is a small section. `sectionDraws(worldKey, place, index)`:
+  the nine draws of `` `${worldKey}:busy:${placeName}:section:${index}` `` (drift, tilt, bend, then three fade
+  rolls and three own rolls for Task 9), memoised. `sectionMapsOf(worldKey, place, sections, bands)`: each
+  section's map, `sections` being every section's type and chords in order. A centre is the song map's average
+  over the section's share of the song's chords, plus its lean, plus its drift; the leans and drifts are shifted by
+  their chord-weighted average (A3); the tilt sets the two ends; a section of `SECTION_LONG_CHORDS` or more takes a
+  third point bent by up to `SECTION_BEND`; a run of small sections is one line between its neighbours
+  (Architecture Decisions). `SECTION_DRIFT`, `SECTION_LONG_CHORDS`, `SECTION_BEND` join the constants.
+
+  **Proof:** RED test — `src/engine/songMap.test.ts`: two points, three at 14 chords or more and never under; a
+  centre within the lean and the drift of the song map's average there; the drawn sections' centres average to the
+  song map's, weighted by chords, within 2; each type's tilt inside its band; a small section runs from the section
+  before's last point to the section after's first, from the song map's first point when it opens a song, and two
+  small sections in a row share one line.
+
+  **Acceptance criteria:**
+  - [ ] Every point of every map is from 0 to 100.
+  - [ ] A small section reads no draw: its map is the same whatever its own stream would give.
+  - [ ] Both choruses of a song have their own maps (a section's draws are its own) and one chorus is read the same
+        whichever section is asked first.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/songMap.test.ts` passes.
+  - [ ] Mutants by hand: the centring left out; a small section drawing its own (each fails).
+
+  **Dependencies:** Task 3.
+
+  **Files:** `src/engine/songMap.ts`, `src/engine/songMap.test.ts`, `src/data/songTables.ts`,
+  `src/constants/index.ts`
+
+  **Estimated scope:** M (one module's main function, a table, three constants)
+
+- [ ] **Task 5: `songMap.ts` — `ratingAt`, the rating on a bar**
+
+  **Description:** `ratingAt(section, measure)` reads `start`, `bars` and `map`: the first bar plays the first
+  point, the last bar the last, a third point falls halfway, the bars between are on the straight lines, rounded to
+  a whole number (spec §1.4). A one-bar section plays its first point. A measure outside the section reads the
+  nearer end. An empty map (a gap) has no rating: it returns `undefined`.
+
+  **Proof:** RED test — `src/engine/songMap.test.ts`: the spec's chorus (32 bars, map 44 · 60 · 70) reads 44 on
+  bar 1, 57 on bar 14, 58 on bar 15 and 70 on bar 32; the one-bar, outside and gap cases.
+
+  **Acceptance criteria:**
+  - [ ] Every rating is a whole number from 0 to 100.
+  - [ ] A two-point map is one straight line; a three-point map turns on the middle bar.
+  - [ ] A gap gives no rating.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/songMap.test.ts` passes.
+
+  **Dependencies:** Task 4.
+
+  **Files:** `src/engine/songMap.ts`, `src/engine/songMap.test.ts`
+
+  **Estimated scope:** XS (one function)
+
+### Checkpoint A: the bands and the maps
+- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite; any pre-existing unrelated failure named).
+- [ ] A world's song maps and section maps are worked out from its key, the song's place and the theme's bands, and
+      nothing calls them yet.
+- [ ] Reviewed with Crawford before Phase 2 (a read, not a listen: nothing new is heard).
+
+---
+
+## Phase 2: The groups, pure
+
+- [ ] **Task 6: `songForm.ts` — `songPlace` and `songGroups`**
+
+  **Description:** `songPlace(worldKey, songIndex)`: 0 for the opener, `1 + (songIndex − 1) % slots` after it.
+  `songGroups(roster, songIndex)`: the distinct lists `castGroups` hands out, each once, in the order chorus,
+  verse, bridge, elsewhere, two roles with the same robots counted once (A5). A second form gives the same lists
+  with a section's own group first: the list its type's `CAST_ROWS` row names, a borrower's being its neighbour's,
+  as `castOf` reads it. Pure. No caller yet.
+
+  **Proof:** RED test — `src/engine/songForm.test.ts`: four groups with three companies and freelancers; three with
+  two companies; three with one company and freelancers; three with none; two with two companies and no freelancers
+  (the fill is not counted twice); song 5 of a four-slot setlist has song 1's place, and the opener's is never a
+  slot's; `songMapOf` at that place gives song 5 song 1's map (A2).
+
+  **Acceptance criteria:**
+  - [ ] Every robot of the roster is in exactly one group, in roster order inside it.
+  - [ ] The group in front of a verse, a chorus, a bridge and an intro is the list `castOf` gives today.
+  - [ ] `castGroups` and `castOf` are unchanged: their cases pass unmodified.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/songForm.test.ts` passes.
+  - [ ] Mutant by hand: the place keyed on the song's number (the song-5 case fails).
+
+  **Dependencies:** None (the A2 case needs Task 3).
+
+  **Files:** `src/engine/songForm.ts`, `src/engine/songForm.test.ts`
+
+  **Estimated scope:** S (two functions)
+
+- [ ] **Task 7: `src/engine/sectionGroups.ts` — `groupFullness`, the table as arithmetic**
+
+  **Description:** A new pure module. `groupFullness(rating, weights, take)`: the fullness of each group out, in
+  the order of `weights` (spec §1.6). One group plays the rating. Up to 50 the total is the rating. From 50 to 75
+  the total is the rating times one plus the allowance times the take, the allowance growing in a straight line from
+  0 at 50 to `ALLOWANCE_AT_66` at 66 and to `ALLOWANCE_AT_75` at 75. The total is shared by weight. Over 75 each
+  group climbs in a straight line from where it stands at 75 to 100. No group is over 100. Unrounded. The four
+  constants that are Crawford's (`RATING_BRACKETS`, the two allowances, `GROUP_WEIGHT_MAX`) join
+  `constants/index.ts`.
+
+  **Proof:** RED test — `src/engine/sectionGroups.test.ts`: one group is the rating at every rating; two groups at
+  34 to 50 add up to the rating; the total at 66 and at 75 is the rating times 1.5 and 1.75 at a take of 1, and
+  halfway there at a take of 0.5; a rating one higher moves no group by more than 4 points, at every rating and
+  across 50, 66 and 75; no group over double another for weights from 1 to 2; every group at 100 at a rating of
+  100; none over 100. The spec's worked rows (44, 57, 58, 70 with weights 1.9, 1.2, 1.6 and a take of 0.8) come
+  out at 27 and 17; 41 and 26; 28, 18 and 24; 42, 27 and 35, rounded.
+
+  **Acceptance criteria:**
+  - [ ] The four worked rows of spec §1.6 match.
+  - [ ] The limits hold for one to four groups at every whole rating from 0 to 100.
+  - [ ] A weight of 0 (a group not yet faded in) takes nothing and leaves the others the whole total.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/sectionGroups.test.ts` passes.
+  - [ ] Mutants by hand: the allowance stepped at 51; the climb started from 76's own share (each fails).
+
+  **Dependencies:** None.
+
+  **Files:** `src/engine/sectionGroups.ts`, `src/engine/sectionGroups.test.ts`, `src/constants/index.ts`
+
+  **Estimated scope:** S (one function, four constants)
+
+- [ ] **Task 8: `sectionGroups.ts`, `types/song.ts` — `layGroups`, a section's groups and their spells**
+
+  **Description:** `LaidGroup` in `types/song.ts` (`ids`, `from`, `to`, `weight`, and the optional `own` and
+  `fadeBars` Task 9 writes). `barsFor(seconds, bpm)`, rounded up. `typeRollOf(worldKey, place, type)`: the eleven
+  draws of `` `${worldKey}:busy:${placeName}:type:${type}` `` (the order of the groups behind, three join ratings
+  inside 34 to 50, 51 to 66 and 67 to 75, four weights from 1 to `GROUP_WEIGHT_MAX`, the take from `TAKE_MIN` to
+  1), memoised. `layGroups(input)` for a section with a group of its own: the group in front first, out for the
+  whole section with the largest weight (A11); each group behind wanted on every bar at or over its join rating
+  (`ratingAt` on the section's map), one spell from the first wanted bar to the last, squared to the section's ends
+  inside `SPELL_EDGE_SECONDS`, dropped when an edge is partway and it is shorter than `SPELL_MIN_SECONDS` (spec
+  §1.5). It hands back the groups and the take. `TAKE_MIN`, `SPELL_EDGE_SECONDS`, `SPELL_MIN_SECONDS` join the
+  constants.
+
+  **Proof:** RED test — `src/engine/sectionGroups.test.ts`: the spec's chorus (32 bars at 100 BPM, join ratings
+  41, 58, 70) lays the group in front and the first behind for all 32 bars, the second from bar 15 to 32, and drops
+  the third; one spell is played through a dip; a spell starting inside the lead of the first bar starts on it, and
+  one ending inside the lead of the last ends on it; a spell covering the section is kept however short the
+  section; the order, join ratings, weights and take are the same for two sections of one type in a song and differ
+  between places; a song of three groups never lays a fourth; `barsFor(SPELL_EDGE_SECONDS, bpm)` equals
+  `recallLeadBars(bpm)` at every whole tempo from 20 to 200.
+
+  **Acceptance criteria:**
+  - [ ] The group in front is first, spans the section, and no weight is over double another's or over its own.
+  - [ ] No spell with an edge partway is shorter than the least, and no edge partway is inside the lead of an end.
+  - [ ] Eleven draws are taken whatever the song's group count.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/sectionGroups.test.ts` passes.
+  - [ ] Mutants by hand: the edge rule on one end only; the least spell applied to a whole-section spell; the order
+        keyed on the section, not its type (each fails).
+
+  **Dependencies:** Task 5.
+
+  **Files:** `src/engine/sectionGroups.ts`, `src/engine/sectionGroups.test.ts`, `src/types/song.ts`,
+  `src/constants/index.ts`
+
+  **Estimated scope:** M (the module's main function, a type, three constants)
+
+- [ ] **Task 9: `sectionGroups.ts` — a spell's two rolls: own melodies and the fade in**
+
+  **Description:** `layGroups` reads draws 3 to 8 of the section's own stream (`sectionDraws`, Task 4): for each of
+  the three groups behind, a fade roll and an own roll, taken whether used or not. A group behind is `own` when its
+  roll is under the odds at the rating on its spell's first bar: `OWN_ODDS_MIN` at the floor of the bracket that
+  rating is in, `OWN_ODDS_MAX` at its top, a straight line between (spec §1.8). A group that joins partway fades in
+  when its roll is under `JOIN_FADE_ODDS`: `fadeBars` is `JOIN_FADE_SECONDS` at the section's tempo to the nearest
+  bar, at least one, at most half the spell (§1.10). A group out from the section's first bar, and the group in
+  front, never fade. The four constants join `constants/index.ts`.
+
+  **Proof:** RED test — `src/engine/sectionGroups.test.ts`: over many keys, the share of spells on their own
+  melodies is near 0.1 for a spell starting at a bracket's floor and near 0.9 at its top; the group in front is
+  never `own`; about half of partway joins fade and no first-bar join does; a fade at 100 BPM is 3 bars, at 20 BPM
+  1 bar, and never over half its spell.
+
+  **Acceptance criteria:**
+  - [ ] `own` and `fadeBars` are absent, not `false` or 0, when they do not apply (the laid section stays small).
+  - [ ] The two rolls of a group are the same draws whichever groups the song has.
+  - [ ] Task 8's cases pass unmodified.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/sectionGroups.test.ts` passes.
+  - [ ] Mutant by hand: the own odds read at the spell's last bar (fails on a tilted section).
+
+  **Dependencies:** Tasks 4, 8.
+
+  **Files:** `src/engine/sectionGroups.ts`, `src/engine/sectionGroups.test.ts`, `src/constants/index.ts`
+
+  **Estimated scope:** S (two rolls in one function, four constants)
+
+- [ ] **Task 10: `sectionGroups.ts` — who is out on a bar, and a borrower's groups**
+
+  **Description:** `groupsOutOn(section, measure)`: the laid groups whose spell holds the measure, the group in
+  front first. `outOn(section, measure)`: their robots, each once. `borrowGroups(neighbour, edge, start, bars)`: the
+  neighbour's groups out on `edge` (its last bar for a `'before'` borrower, its first for a `'next'`), each given
+  the borrower's whole length with its order, weight and `own` kept and no fade (A8; Architecture Decisions). All
+  read `groups`, `start` and `bars` only.
+
+  **Proof:** RED test — `src/engine/sectionGroups.test.ts`: on the spec's chorus two groups are out on bar 14 and
+  three on bar 15; a `'before'` borrower of it has the three groups of bar 32 for its whole length and a `'next'`
+  borrower the two of bar 1; a group that left partway is not borrowed; a fading group is borrowed with no fade; a
+  gap has nobody out.
+
+  **Acceptance criteria:**
+  - [ ] The group in front is out on every bar of its section and first in every answer.
+  - [ ] A borrower's groups all span it, and its group in front is its neighbour's.
+  - [ ] Nothing here reads a tempo, a roster or a stream.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/sectionGroups.test.ts` passes.
+
+  **Dependencies:** Task 8.
+
+  **Files:** `src/engine/sectionGroups.ts`, `src/engine/sectionGroups.test.ts`
+
+  **Estimated scope:** S (three small functions)
+
+- [ ] **Task 11: `sectionGroups.ts` — `partsAt` and `ownIds`, a robot's part on a bar**
+
+  **Description:** `Part` (`fullness`, `behind`, `own`, `fade`). `partsAt(section, measure)`: every robot the
+  section has a spell for, with its part (spec §1.6 to §1.10, A12, A14). The rating is `ratingAt`; the groups out
+  share the total by `groupFullness`, a fading group's weight counted by its share at the bar's end; every robot of
+  a group has its group's fullness; the group in front is not behind and every other group is; `own` as laid;
+  `fade` is the share at the bar's start and end on the fade's bars and `[1, 1]` on every other bar. A robot
+  outside its spell reads its group's fullness on the nearer end of the spell, and its fade share is 1. A robot
+  the section has no spell for is not in the map. `ownIds(section)`: the robots of the groups laid `own`.
+
+  **Proof:** RED test — `src/engine/sectionGroups.test.ts`: on the spec's chorus the three groups read 28, 18 and
+  24 on bar 15 with the join in at full; with a three-bar fade the joining group's two shares rise 0 to 1/3, 1/3
+  to 2/3, 2/3 to 1 and the groups already out thin bar by bar as it arrives, not a bar ahead; before bar 15 the
+  joining group's robots read bar 15's fullness and a fade of `[1, 1]`; a robot of no group is absent; a gap gives
+  an empty map.
+
+  **Acceptance criteria:**
+  - [ ] Every fullness is from 0 to 100, and on a bar with no fade none is over double another's.
+  - [ ] Every robot of one group has the same part.
+  - [ ] `partsAt` is a function of the laid section and the measure alone: frozen inputs, the same answer twice.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/sectionGroups.test.ts` passes.
+  - [ ] Mutant by hand: the fade's share applied to the level only, the weight left whole (the thinning case fails).
+
+  **Dependencies:** Tasks 7, 10.
+
+  **Files:** `src/engine/sectionGroups.ts`, `src/engine/sectionGroups.test.ts`
+
+  **Estimated scope:** S (two functions, one type)
+
+### Checkpoint B: the groups, pure
+- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
+- [ ] `songMap.ts` and `sectionGroups.ts` import no store, no clock, no Tone, no GSAP and not `songForm.ts`.
+- [ ] Reviewed with Crawford before Phase 3 (a read; nothing calls the new modules yet).
+
+---
+
+## Phase 3: The laid section and the lifecycle
+
+- [ ] **Task 12: `types/song.ts`, `songForm.ts` — a laid section holds its map, its take and its groups**
+
+  **Description:** `SongEnv` gains `bands?: SongBands` (absent reads as Classic's). `LaidSection` gains `map`,
+  `take` and `groups`; `cast` stays as it is today until Task 16. `layOut` writes them on the section's first bar:
+  the map from `sectionMapsOf` at the song's place; the groups and the take from `layGroups` for a section with a
+  group of its own (the song's groups from `songGroups`, the section's own first), and from `borrowGroups` over its
+  neighbour's groups, laid at the tempo and the companies now, for a borrower. The gap has an empty map and no
+  groups. The three callers that lay a section for the world hand the theme's bands in: `tickRobotLifecycle` and
+  `spawnInitialRoster` pass `currentSongBands()`, `generateSongStart` and `runSongSim` take `bands` in their
+  options. Hand-written laid sections in other test files gain the three fields, named in the commit.
+
+  **Proof:** RED test — `src/engine/songForm.test.ts`: a laid section holds the map `sectionMapsOf` gives and the
+  groups `layGroups` gives; a tempo drag or a company edit inside it changes nothing of it, and the next section is
+  laid from the tempo, the companies and the bands then; a verse outro has the groups out on its verse's last bar
+  and a chorus intro those on its chorus's first; the gap has neither; `forecast` equals what `stepSong` then lays,
+  groups and all. `src/systems/robotSystems.test.ts`: under an installed theme the tick writes a `Locale.song` whose
+  section map is that theme's.
+
+  **Acceptance criteria:**
+  - [ ] `cast` is what it is today on every section, so every lifecycle case passes with its fixture's shape alone
+        changed.
+  - [ ] A laid section is plain JSON: it round-trips through `JSON.stringify`.
+  - [ ] `chordRowAt` gives the rows it gives today (its cases pass unmodified).
+  - [ ] An env with no bands lays Classic's map.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/songForm.test.ts src/systems/robotSystems.test.ts
+        src/systems/spawnSystem.songStart.test.ts src/systems/lifecycleSim.test.ts
+        src/systems/workLoop.integration.test.ts src/components/debug src/engine/AudioEngine.test.ts` passes.
+
+  **Dependencies:** Tasks 4, 6, 9, 10.
+
+  **Files:** `src/types/song.ts`, `src/engine/songForm.ts`, `src/systems/robotSystems.ts`,
+  `src/systems/spawnSystem.ts`, `src/systems/lifecycleSim.ts`, `src/engine/songForm.test.ts`,
+  `src/systems/robotSystems.test.ts`, and the test files whose fixtures gain the fields
+
+  **Estimated scope:** M (two source files of substance, three one-line callers, fixtures)
+
+- [ ] **Task 13: `songForm.ts`, `robotSystems.ts`, `spawnSystem.ts` — a robot's two moves from spells**
+
+  **Description:** `spellOf(section, id)`: the spell of the robot's group in a laid section, or none. `runEnd`:
+  the spell's last bar, and on through the next section's spell when this one ends on its section's last bar and
+  that one starts on its section's first. `entranceOf(sections, id, measure)`: the first bar of the robot's first
+  spell not yet over, later in the section playing before any in the sections to come. `writeSongMoves` reads
+  spells where it read the cast, row for row of spec §1.11's table. `generateSongStart` starts Active the robots
+  out on the opener's first bar (`outOn`), and `StartSection` carries each group's ids as roster indices. The step
+  and the start move together because the start's moves are held to the step's. From this commit the live world
+  has groups behind coming out.
+
+  **Proof:** RED test — `src/systems/robotSystems.test.ts`: the moves table on spells, a row a case; a group that
+  joins partway begins `Undocking` one bar before its spell and lands `Active` on its first bar, whole; a group
+  that leaves partway is recalled the lead before its last bar and lands `Docked` on the bar line after it, as the
+  others play on. `src/engine/songForm.test.ts`: `runEnd` runs through a spell that ends on a section's last bar
+  into one that starts on the next's first, and stops at a spell that ends partway; `entranceOf` finds a spell
+  later in the section playing first. `src/systems/spawnSystem.songStart.test.ts`: the start's `Active` robots are
+  the opener's first bar's, and the start's moves equal the step's.
+
+  **Acceptance criteria:**
+  - [ ] An `Active` robot outside any spell on the measure leaves on the sooner of the exit it has and the lead from
+        now (today's rule).
+  - [ ] `Undocking` and `Recalled` keep their hold and their moves; the docking machine's four transitions and the
+        gauge are untouched (`stepSongDocking` and `gaugeLevel` are not edited).
+  - [ ] Every pinned row that moves is re-pinned here and named in the commit.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/songForm.test.ts src/systems/robotSystems.test.ts
+        src/systems/spawnSystem.songStart.test.ts src/systems/spawnSystem.test.ts
+        src/systems/workLoop.integration.test.ts src/systems/lifecycleSim.test.ts` passes.
+  - [ ] Mutant by hand: a run carried into a next spell that starts partway (fails).
+
+  **Dependencies:** Task 12.
+
+  **Files:** `src/engine/songForm.ts`, `src/systems/robotSystems.ts`, `src/systems/spawnSystem.ts`, and the three
+  test files named
+
+  **Estimated scope:** M (three source files, one rule, three test files)
+
+- [ ] **Task 14: the lifecycle on spells, end to end**
+
+  **Description:** Tests only. The prove-it (the live tick against one `replayLifecycle`) through a join partway,
+  a section boundary and a song's ending; a group out in two sections in a row stays out across the bar line; a
+  group behind that stays out through a two-chord section; the ending and the gap as today (everyone home on the
+  bar line after the outro, nobody out in the gap); a jump of many measures lands every robot where stepping would.
+  `workLoop.integration.test.ts`'s cases are re-driven where a group behind now comes out.
+
+  **Proof:** RED test where the case finds a gap in Task 13. A case that passes on its first run is proven by a
+  hand-run mutant instead, named in the commit (the song form's Tasks 22 and 23 did the same).
+
+  **Acceptance criteria:**
+  - [ ] Live and replayed rosters and songs are equal on every measure of the three stretches.
+  - [ ] A group comes out and goes home whole on one bar line: a section's, or its spell's.
+  - [ ] No robot is out in a gap, and no bar of a section has nobody out.
+
+  **Verification:**
+  - [ ] `npx vitest run src/systems/robotSystems.test.ts src/systems/workLoop.integration.test.ts` passes.
+  - [ ] Mutants by hand: the entrance read from the sections to come only; the exit of a leave partway moved to the
+        section's end (each fails).
+
+  **Dependencies:** Task 13.
+
+  **Files:** `src/systems/robotSystems.test.ts`, `src/systems/workLoop.integration.test.ts`
+
+  **Estimated scope:** S (two test files)
+
+- [ ] **Task 15: `lifecycleSim.ts` — the sims' rows on groups**
+
+  **Description:** `tallySongRun` reads groups where it read the cast: a section's players are the robots it has a
+  spell for, the chorus-against-verse row compares those, and "never cast" is a robot no section of the setlist has
+  a spell for. `runSongSim` and `buildSongSimRoster` hand the env's bands through, so a sim can run under a theme.
+  The always-on rows are re-stated on the new step.
+
+  **Proof:** RED test — `src/systems/lifecycleSim.test.ts`: over the grid at 60 and 120 BPM no bar of any section
+  has nobody out and nobody is out in a gap; the casts row counts a section's spelled robots; a sim under Trench's
+  bands lays other maps than Classic's from the same worlds.
+
+  **Acceptance criteria:**
+  - [ ] The always-on rows hold on every world of the grid.
+  - [ ] The loop sim and the readiness sim run on the new step with no change to their own code.
+  - [ ] Every pinned sim row that moves is re-pinned and named in the commit.
+
+  **Verification:**
+  - [ ] `npx vitest run src/systems/lifecycleSim.test.ts` passes.
+
+  **Dependencies:** Task 13.
+
+  **Files:** `src/systems/lifecycleSim.ts`, `src/systems/lifecycleSim.test.ts`
+
+  **Estimated scope:** S (one source file, one test file)
+
+- [ ] **Task 16: `hudLines.ts`, `songRun.harness.ts`, `types/song.ts` — `cast`'s last readers, and the field goes**
+
+  **Description:** The `?debug` song line prints `out 7`, the robots the section has out on the bar (`outOn`), where
+  it printed `cast 4` (spec §1.14). The song-run harness's first-bar rows read the robots out on a section's first
+  bar. Then `LaidSection.cast` is deleted, with `layOut`'s write of it and `StartSection`'s copy. `castOf` stays:
+  it is how a section's own group is found.
+
+  **Proof:** RED test — `src/components/debug/hudLines.test.ts`: the song line reads `out 4` on the bar before a
+  join and `out 7` on the bar of it; the gap's line is unchanged.
+
+  **Acceptance criteria:**
+  - [ ] No source or test reads a laid section's `cast` (it no longer compiles).
+  - [ ] `npm run sketch:songs` still runs and prints its tables.
+  - [ ] The song line stays inside the overlay's 52 columns.
+
+  **Verification:**
+  - [ ] `npx vitest run src/components/debug src/engine/songForm.test.ts src/systems` passes.
+  - [ ] `npm run sketch:songs` runs to the end.
+
+  **Dependencies:** Tasks 14, 15.
+
+  **Files:** `src/components/debug/hudLines.ts`, `src/components/debug/hudLines.test.ts`,
+  `scripts/sketch/songRun.harness.ts`, `src/types/song.ts`, `src/engine/songForm.ts`, `src/systems/spawnSystem.ts`,
+  and the test fixtures that still write `cast`
+
+  **Estimated scope:** M (one behaviour, one deletion across four source files)
+
+### Checkpoint C: the laid section and the lifecycle
+- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite; pins moved named).
+- [ ] Look, `?debug` on, Kryndara (12, 68): the song line's `out` count rises partway through a long chorus or
+      verse and the robots are seen to swim out for it; nobody is out in a gap. Development is still the journeys'.
+- [ ] Reviewed with Crawford before Phase 4.
+
+---
+
+## Phase 4: The numbers
+
+- [ ] **Task 17: `src/engine/sectionGroups.worlds.test.ts` — the worlds sweep**
+
+  **Description:** Every section of the opener and one whole setlist of the 121 sim worlds, at 25, 60, 100 and 160
+  BPM, laid with `openSong` and `stepSong` over the sim's roster (no docking sim, so the file stays quick). On
+  every bar: the group in front is out; the rating is a whole number from 0 to 100; no group behind is out under
+  its join rating except inside a dip or a borrowed section; no spell with an edge partway is under the least, and
+  no edge partway is inside the lead of a section's end; every fullness is from 0 to 100 and, on a bar with no
+  fade, none more than double another's; every robot of a group has the same fullness (spec §5.1).
+
+  **Proof:** RED test where the sweep finds something. Where it passes on its first run, hand-run mutants, named in
+  the commit: the edge rule on one end only; the drop left out; a weight drawn to 2.5.
+
+  **Acceptance criteria:**
+  - [ ] All 121 worlds at all four tempos pass every row above.
+  - [ ] The file runs in under 10 seconds alone.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/sectionGroups.worlds.test.ts` passes.
+
+  **Dependencies:** Tasks 11, 12.
+
+  **Files:** `src/engine/sectionGroups.worlds.test.ts`
+
+  **Estimated scope:** S (one test file)
+
+- [ ] **Task 18: `melodyDevelopment.ts` — `positionAtFullness` and `levelAtFullness`**
+
+  **Description:** `positionAtFullness(fullness, maxIntensity, calmLimit)`: 0 at 50; under 50, `−round((50 −
+  fullness) ÷ 50 × calmLimit)`; over 50, `round((fullness − 50) ÷ 50 × maxIntensity)` (spec §1.7).
+  `levelAtFullness(fullness)`: `(fullness − 50) ÷ 50`. Pure. No caller yet; Task 20's notes row and Task 24 read
+  them.
+
+  **Proof:** RED test — `src/engine/melodyDevelopment.test.ts`: 0 at 50, minus the calm limit at 0, Max Intensity
+  at 100, whole and never turning back between; a Max Intensity of 0 gives a negative position under 50 and 0 from
+  50 up; a one-note melody (a calm limit of 0) stays at 0 below 50; the level is −1, 0 and 1 at 0, 50 and 100.
+
+  **Acceptance criteria:**
+  - [ ] The position is a whole number, never `−0`, rounded alike on both sides of 50.
+  - [ ] The calm side is not capped by Max Intensity.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/melodyDevelopment.test.ts` passes.
+  - [ ] Mutant by hand: the calm side capped at the smaller of Max Intensity and the calm limit (fails).
+
+  **Dependencies:** None.
+
+  **Files:** `src/engine/melodyDevelopment.ts`, `src/engine/melodyDevelopment.test.ts`
+
+  **Estimated scope:** XS (two functions)
+
+- [ ] **Task 19: `src/systems/busyRun.ts` — the busy run's tallies: the maps, who is out, the joins**
+
+  **Description:** A new module beside `lifecycleSim.ts`. `tallyBusyRun(worlds, bands)` over `runSongSim`'s worlds
+  at one tempo, the first half of spec §5.3's rows: the song maps (the share that climb, hold level and fall; the
+  share with two, three and four points; the first and last rating, median and range); the done-when in numbers
+  (of songs with two choruses, the share whose last chorus has a higher average rating than its first, and a higher
+  total fullness; the place in each shape that holds the song's highest rating, as a spread); who is out (the share
+  of bars with one, two, three and four groups out; robots out on a bar, median and most; the share of bars over 4,
+  8 and 12); joins and leaves partway (how many a song; the share of verses and choruses long enough to have one;
+  the shortest spell in seconds; fades against in at full).
+
+  **Proof:** RED test — `src/systems/busyRun.test.ts`: on two small hand-checked worlds each row equals the count
+  worked by hand from their laid sections; a tally over worlds at two tempos throws, as `tallySongRun` does.
+
+  **Acceptance criteria:**
+  - [ ] Every share is from 0 to 1 and each set of shares adds to 1.
+  - [ ] The tally reads the frames' laid sections and the songs only: no store, no clock.
+
+  **Verification:**
+  - [ ] `npx vitest run src/systems/busyRun.test.ts` passes.
+
+  **Dependencies:** Tasks 11, 15.
+
+  **Files:** `src/systems/busyRun.ts`, `src/systems/busyRun.test.ts`
+
+  **Estimated scope:** M (one new module, its test)
+
+- [ ] **Task 20: `busyRun.ts` — the tallies: how thin, the notes, own melodies, the phone**
+
+  **Description:** The second half of spec §5.3's rows, and `formatBusyReport(rows)` as markdown tables for
+  Results. How thin it is: each group's fullness as a spread; the share of group-bars at 50 or over, by song and
+  over all; the share of songs in which no group ever reaches 50 (§1.6's consequence, Q7). Notes a bar, by bracket:
+  each robot out plays its home melody (composed as `melodyDevelopment.worlds.test.ts` composes it) developed at
+  `positionAtFullness` of its group's fullness, its own Max Intensity and calm limit. A join's thinning: on the bar
+  a group joins, how far the fullness of the groups already out falls. By seat or own: the share of spells of a
+  company behind on its own melodies, by where in the bracket it joined. The phone (Q5): on a bar where a group
+  stays out behind an arriving group in front, how many of the group in front would wait at a Robot Load of 4 and
+  of 8, first come first served.
+
+  **Proof:** RED test — `src/systems/busyRun.test.ts`: on the two hand-checked worlds each row equals the count
+  worked by hand; the notes row rises with the bracket on a hand-built section; the report has a table a row group
+  and a line for every tempo handed in.
+
+  **Acceptance criteria:**
+  - [ ] The notes row reads no engine module but `melodyDevelopment.ts` and the melody composer.
+  - [ ] The phone row counts a robot already out as holding its slot, as `orderByArrival` does.
+  - [ ] `formatBusyReport` prints nothing but what the rows hold: no number is worked out in the harness.
+
+  **Verification:**
+  - [ ] `npx vitest run src/systems/busyRun.test.ts` passes.
+
+  **Dependencies:** Tasks 18, 19.
+
+  **Files:** `src/systems/busyRun.ts`, `src/systems/busyRun.test.ts`
+
+  **Estimated scope:** M (five rows and a formatter)
+
+- [ ] **Task 21: `scripts/sketch/howBusy.harness.ts`, `package.json` — the busy run, and the song run again**
+
+  **Description:** The harness: `runSongSim` over the 121 worlds at 25, 60, 100 and 160 BPM under Classic, then
+  under each of the thirteen themes, each tallied and printed by `formatBusyReport`. `"sketch:busy"` in
+  `package.json`, in `sketch:songs`'s form. Run it, and run `npm run sketch:songs` again for the song lengths, the
+  players and the readiness rows on the new step (late members and turn-backs at 20, 110 and 200 BPM). The tables
+  go into Results under "Gate A", beside the success criteria of spec §5.5 each marked met or missed.
+
+  **Proof:** Run — `npm run sketch:busy` and `npm run sketch:songs`, their output in Results. No test: a harness
+  prints, it asserts nothing.
+
+  **Acceptance criteria:**
+  - [ ] Results holds every row of spec §5.3's busy run under Classic, and the map and thinness rows for each
+        theme.
+  - [ ] Each §5.5 number is stated beside its bar: 70 % of two-chorus songs with a fuller last chorus; three places
+        or more for the highest rating in each shape; notes a bar rising bracket to bracket at the median; 0 late
+        members and 0 turn-backs, or the difference flagged.
+  - [ ] The share of songs in which no group reaches 50, and the phone's count at 4 and 8, are called out for Q7
+        and Q5.
+
+  **Verification:**
+  - [ ] Both commands run to the end with no error.
+  - [ ] `npm test` does not run either harness.
+
+  **Dependencies:** Tasks 2, 17, 20.
+
+  **Files:** `scripts/sketch/howBusy.harness.ts`, `package.json`, `docs/tasks/HOW_BUSY.md` (Results)
+
+  **Estimated scope:** S (one harness, one script line, the tables)
+
+### Checkpoint D = Gate A: the numbers (stop)
+- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
+- [ ] Results holds Gate A's tables and each §5.5 number against its bar.
+- [ ] **Crawford reads the run** and keeps or moves the first cuts of spec §7.3: the theme rows, the point odds
+      and bends, the leans and tilts, the join brackets' use, the take, the two spell lengths, the fade's odds, the
+      own odds. With it he answers Q7 (how thin it is: the theme's high band, the allowance, or where "as written"
+      sits on the scale) and takes a first view on Q5 (the phone). Nothing is heard as intended yet. **Stop here.**
+
+- [ ] **Task 22: his picks, pinned**
+
+  **Description:** Each number Gate A moved is changed where it lives (`constants/index.ts`, `songTables.ts`,
+  `classic.ts`, `themes.ts`), the tests that pin it are re-pinned old to new, and both runs are made again. His
+  words and the new tables go into Results under "Gate A decisions" and "Task 22", and into spec §7.3. If he moves
+  nothing, this task records that and re-runs nothing. A change to the brackets, the two allowances or the "no
+  more than double" limit is his alone to make (spec §3).
+
+  **Proof:** RED test for each moved number that a test pins (the test is moved first and fails on the old number).
+  Run for the rest.
+
+  **Acceptance criteria:**
+  - [ ] Every number in Results' "Gate A decisions" is the number in the code.
+  - [ ] The worlds sweep and the always-on sim rows hold on the moved numbers.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine src/systems src/data/bands` passes.
+  - [ ] `npm run sketch:busy` run again, its tables in Results.
+
+  **Dependencies:** Gate A.
+
+  **Files:** whichever of `src/constants/index.ts`, `src/data/songTables.ts`, `src/data/bands/classic.ts`,
+  `src/data/bands/themes.ts` and their tests his picks touch; `docs/specs/HOW_BUSY.md`, `docs/tasks/HOW_BUSY.md`
+
+  **Estimated scope:** S (numbers and their pins)
+
+---
+
+## Phase 5: Fullness in the engine
+
+- [ ] **Task 23: `melodyDevelopment.ts` — `developmentOptionsOf` and `groupPath`**
+
+  **Description:** `developmentOptionsOf(robot, bpmTop)`: what is left of `robotJourney` (spec §1.13): the floor
+  from the robot's attack at `bpmTop`, its composition seed, its octave range (absent when it has none) and its Max
+  Intensity (absent reads as `DEFAULT_JOURNEY_MAX_INTENSITY`). `groupPath(worldKey, companyId, place)`: the
+  variation `developMelody` reads, keyed on the robot's company in this world (the fleet's for a freelancer) with
+  the song's place as its trip (§1.7). `DevelopmentVariation` keeps its shape; its doc comment says what the two
+  fields now mean. No caller yet.
+
+  **Proof:** RED test — `src/engine/melodyDevelopment.test.ts`: the four options from a stored robot, each default
+  included; two robots of one company with one rhythm, developed at one position on one place, make the same
+  changes; another place gives another order; a freelancer's path is the fleet's, and two companies' paths differ.
+
+  **Acceptance criteria:**
+  - [ ] `developMelody`'s own cases pass unmodified: no change, split, fill, jump, shift or tie is touched.
+  - [ ] `developmentOptionsOf` gives the floor, seed and range `robotJourney` gives today for the same robot.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/melodyDevelopment.test.ts src/engine/melodyDevelopment.worlds.test.ts` passes.
+
+  **Dependencies:** None.
+
+  **Files:** `src/engine/melodyDevelopment.ts`, `src/engine/melodyDevelopment.test.ts`
+
+  **Estimated scope:** S (two functions)
+
+- [ ] **Task 24: `melodyRegistry.ts` — a robot's bar from its part**
+
+  **Description:** `entriesForStep` gains `parts` (the measure's parts by robot id) and `place`. `barOnMeasure`
+  reads the robot's part where it read `journeyAt`: the position from `positionAtFullness` (the part's fullness,
+  the robot's Max Intensity, its melody's calm limit), the level from `levelAtFullness`, the path from `groupPath`.
+  A robot with no part, a Click Track robot and a robot the store does not hold play what is registered at level 0
+  (A14). The developed bar is kept under the position, the options and the path, as today's is under the trip. A
+  chair's bar is its lead's bar at the lead's part, with the chair's own floor. The registry imports nothing from
+  `melodyJourney.ts` after this. `stepNotes` passes an empty map and place 0, so until Task 25 the branch plays
+  every melody as written; `AudioEngine.test.ts`'s cases that drove a journey are removed or re-driven here, named
+  in the commit, and the leads harness's cost `it` takes the new arguments.
+
+  **Proof:** RED test — `src/engine/audioEngine/melodyRegistry.test.ts`: a robot's bar is its home melody at a
+  fullness of 50, thinned below it and developed above it to its Max Intensity; a robot at Max Intensity 0 thins
+  under 50 and plays as written from 50 up; two members of a seeded company at one fullness make the same rhythm
+  changes; the entries carry the fullness's level and the robot's floor, whatever its Max Intensity (A13); a chair
+  follows its lead's bar at the company's fullness; a robot with no part plays its home bar at level 0; a developed
+  bar is rebuilt when the fullness moves the position and is the same object when it does not.
+
+  **Acceptance criteria:**
+  - [ ] The registry reads no store and no clock, and the engine hands it everything.
+  - [ ] An edit to Max Intensity is heard on the robot's next bar (the kept key holds the position).
+  - [ ] Roadmap 99's seat cases pass with the new arguments and no other change.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/audioEngine/melodyRegistry.test.ts src/engine/AudioEngine.test.ts
+        src/engine/AudioEngine.floor.test.ts` passes, and every test file that mocks `melodyRegistry.ts` is run.
+  - [ ] Mutant by hand: the calm side capped by Max Intensity (fails).
+
+  **Dependencies:** Tasks 18, 23.
+
+  **Files:** `src/engine/audioEngine/melodyRegistry.ts`, `src/engine/audioEngine/melodyRegistry.test.ts`,
+  `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.test.ts`, `scripts/sketch/companyLeads.harness.ts`
+
+  **Estimated scope:** M (one module's read, its test, the engine's call)
+
+- [ ] **Task 25: `AudioEngine.ts` — `stepNotes` reads the measure's laid section**
+
+  **Description:** `sectionOn(measure, world)`: the locale's own section while the measure is inside it, else
+  `stepSong` from it at the engine's tempo with the roster and `currentSongBands()`; none with no song.
+  `readsForMeasure` takes `seatsForMeasure`'s place: for the last two measures read, the seats, `partsAt` of the
+  section and the song's place (`MeasureRead`), worked out on the measure's first read and cleared by `killAll`.
+  `stepNotes` hands the parts and the place to `entriesForStep`; `takeBusLifts` reads the same seats. The level the
+  performance follows is now the fullness's (the three `JOURNEY_*` performance constants are read as before). From
+  this commit the live world plays by fullness.
+
+  **Proof:** RED test — `src/engine/AudioEngine.test.ts`: `stepNotes` on a measure inside the locale's section
+  plays each robot at its group's fullness; on a measure one ahead of the lifecycle's tick it lays the next section
+  itself, and that section equals the one the tick then writes; under an installed theme it lays that theme's map;
+  a robot outside every group plays as written; with no song every robot plays as written; a busy group's notes
+  are shorter and its accents deeper, a sparse group's notes quieter.
+
+  **Acceptance criteria:**
+  - [ ] One store read a step, as today; the section is laid at most once a measure.
+  - [ ] The trigger and the note cloud's early announcement read the same parts for a measure.
+  - [ ] The notes go through `scheduleNote` with `MIN_LEAD`; no timer and no new node.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/AudioEngine.test.ts src/engine/AudioEngine.floor.test.ts
+        src/engine/noteEvents.test.ts` passes, and every test file that mocks `AudioEngine.ts` is run.
+  - [ ] Mutant by hand: `readsForMeasure` keeping one measure (the early-read case fails).
+
+  **Dependencies:** Tasks 11, 12, 24.
+
+  **Files:** `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.test.ts`
+
+  **Estimated scope:** M (one source file, the engine's read and its memo)
+
+- [ ] **Task 26: `companySeats.ts` — `seatsAt(roster, onOwn)`**
+
+  **Description:** `seatsAt` takes an optional set of robot ids and gives none of them a seat (spec §1.8). The
+  members of a company that are not in the set are seated among themselves, in roster order, as today. With no set
+  the seats are today's exactly.
+
+  **Proof:** RED test — `src/engine/companySeats.test.ts`: a company wholly in the set has no seats; with no set,
+  today's seats; a member moved in mid-section (not in the set) is a lead alone and names itself.
+
+  **Acceptance criteria:**
+  - [ ] Every existing `seatsAt` case passes unmodified.
+  - [ ] A robot in the set is absent from the map, not seated with a role of its own.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/companySeats.test.ts src/engine/companySeats.worlds.test.ts` passes.
+
+  **Dependencies:** None.
+
+  **Files:** `src/engine/companySeats.ts`, `src/engine/companySeats.test.ts`
+
+  **Estimated scope:** XS (one parameter)
+
+- [ ] **Task 27: `AudioEngine.ts`, `useIsChair.ts` — a company on its own melodies has no seats**
+
+  **Description:** The measure's read seats the roster with `seatsAt(roster, ownIds(section))`, so a company behind
+  that rolled its own melodies plays each member's own bar and its lead is not lifted. `useIsChair` reads the same:
+  `seatsAt` over the active locale's roster with `ownIds` of the locale's playing section. The group in front, when
+  it is a company, sings by seat every time (roadmap 99's rule, now the group in front's alone).
+
+  **Proof:** RED test — `src/engine/AudioEngine.test.ts`: a company behind laid `own` plays its members' own notes,
+  none of them its lead's, and its lead's bus carries no lead lift; a company behind not laid `own` sings by seat
+  with its lead lifted; the company in front sings by seat. `src/hooks/useIsChair.test.ts` (new): a member of a
+  company on its own melodies is no chair, a second member of the company in front is, and the answer flips on the
+  section's first bar.
+
+  **Acceptance criteria:**
+  - [ ] The screen's dim and the sound read one function with one set.
+  - [ ] A robot moved into a company on its own melodies mid-section plays its own melody too.
+  - [ ] `useIsChair` still hands back one boolean and re-renders only on a flip.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/AudioEngine.test.ts src/engine/AudioEngine.floor.test.ts
+        src/hooks/useIsChair.test.ts src/components/panels/screen/screens/RobotScreen.test.tsx` passes.
+
+  **Dependencies:** Tasks 25, 26.
+
+  **Files:** `src/engine/AudioEngine.ts`, `src/hooks/useIsChair.ts`, `src/engine/AudioEngine.test.ts`,
+  `src/hooks/useIsChair.test.ts`
+
+  **Estimated scope:** S (two source files, a line each)
+
+- [ ] **Task 28: `headroom.ts`, `busLifts.ts` — `BEHIND_GAIN` and the group levels**
+
+  **Description:** `BEHIND_GAIN` (0.75) in `headroom.ts`. In `busLifts.ts`, beside the two lifts:
+  `takeGroupLevels(at, parts)` works each robot's level out for the step, `BEHIND_GAIN` when its group is behind
+  times the fade's share at the step's end, keeps it by robot id, and hands back the robots whose level moved, each
+  flagged when the write is a fade's first (the measure's first step with a start share of 0). A robot in no part
+  goes back to 1. `groupLevelOf(robotId)` reads it. `dropGroupLevels()` puts every robot at 1 (`?floor=off`, A17).
+  `clearBusLifts` clears them with the world. Nothing reads the clock.
+
+  **Proof:** RED test — `src/engine/audioEngine/busLifts.test.ts` (new): a robot behind is at 0.75 and one in front
+  at 1; across the sixteen steps of each bar of a three-bar fade the level rises from 0 to the group's own level in
+  48 even steps and holds there after; a level that did not move is not handed back; a robot that leaves the parts
+  is handed back at 1; `dropGroupLevels` and `clearBusLifts` leave every robot at 1.
+  `src/engine/audioEngine/headroom.test.ts`: `BEHIND_GAIN` is about 2.5 dB down.
+
+  **Acceptance criteria:**
+  - [ ] The level is a function of the parts, the measure and the step alone.
+  - [ ] The floor's and the lead's lifts are untouched: their cases pass unmodified.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/audioEngine/busLifts.test.ts src/engine/audioEngine/headroom.test.ts
+        src/engine/AudioEngine.floor.test.ts` passes.
+
+  **Dependencies:** Task 11.
+
+  **Files:** `src/engine/audioEngine/busLifts.ts`, `src/engine/audioEngine/headroom.ts`,
+  `src/engine/audioEngine/busLifts.test.ts`, `src/engine/audioEngine/headroom.test.ts`
+
+  **Estimated scope:** S (one constant, three functions, a new test file)
+
+- [ ] **Task 29: `AudioEngine.ts` — the level behind and the fade in on the bus**
+
+  **Description:** `busGainTarget` multiplies `groupLevelOf(robotId)` in, beside the lifts. `takeBusLifts` takes
+  the group levels each step from the measure's parts, and `writeBusLifts` writes the moved buses: a fade's first
+  write as a point at the tick's time, every other with the lifts' one-tick ramp. Under `?floor=off` the levels are
+  dropped with the lead's lifts, so every robot sits at its Volume. A robot with a station fade recorded is left to
+  it, as today. No timer, no GSAP, no new node.
+
+  **Proof:** RED test — `src/engine/AudioEngine.floor.test.ts`: a group behind's bus target carries `BEHIND_GAIN`
+  and the group in front's does not; a company behind that sings by seat keeps its lead's lift under it; a group
+  behind that becomes the group in front comes up on that section's first bar; a fading group's bus rises across
+  each bar of its fade and holds at its level after; a Volume edit in mid-fade lands on the fade's share, and the
+  next step carries on from it; a voice built in mid-fade starts where the fade is; `?floor=off` leaves every robot
+  at its Volume.
+
+  **Acceptance criteria:**
+  - [ ] Every bus write still goes through `busGainTarget`, one write a bus a step.
+  - [ ] A robot going home is ended by its station fade and nothing else.
+  - [ ] Highlight's dip and the two lifts multiply with the level behind as they multiply with each other.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/AudioEngine.floor.test.ts src/engine/AudioEngine.test.ts
+        src/systems/stationFadeSystem.test.ts src/systems/audioBudgetSystem.test.ts` passes.
+  - [ ] Mutants by hand: the level behind applied to the group in front; the fade read from the clock (each fails).
+
+  **Dependencies:** Tasks 25, 28.
+
+  **Files:** `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.floor.test.ts`
+
+  **Estimated scope:** S (one source file, three small edits)
+
+- [ ] **Task 30: integration — a join, a leave and a boundary**
+
+  **Description:** Tests only, the live tick and the engine together on a store world. Through a long chorus with a
+  join partway that fades, a leave partway and the bar line into the next section: on every bar the robots the
+  engine gives a part are the robots the lifecycle has out or on their way; the joining group lands `Active` on
+  the bar its fade begins; the leaving group plays its way home at its last fullness; the groups already out thin
+  as the join arrives. One case moves a robot between companies mid-section: it keeps its laid group's fullness
+  to the section's end and takes its new seat on the next bar line (A19). One drags the tempo across a join: the
+  section keeps its bars and its spells.
+
+  **Proof:** RED test where a case finds a gap; a case that passes on its first run is proven by a hand-run mutant,
+  named in the commit.
+
+  **Acceptance criteria:**
+  - [ ] The engine's parts and the lifecycle's moves agree on every bar of the stretch.
+  - [ ] Nothing the stretch reads is counted as the music plays: a jump to its middle gives the same parts and
+        levels as playing to it.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/AudioEngine.test.ts src/systems/workLoop.integration.test.ts` passes.
+  - [ ] Mutant by hand: the engine's read laid with an empty roster (fails).
+
+  **Dependencies:** Tasks 27, 29.
+
+  **Files:** `src/engine/AudioEngine.test.ts`, `src/systems/workLoop.integration.test.ts`
+
+  **Estimated scope:** S (two test files)
+
+### Checkpoint E: fullness in the engine
+- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean (full suite, production bundle).
+- [ ] Look and a first listen of Claude's own, headless, on Kryndara (12, 68): every robot out reaches
+      `scheduleNote`, a group behind's notes are fewer than the group in front's in a low bracket, no console
+      error. Flagged if not done this session. The judging listen is Gate B's, not this.
+- [ ] Reviewed with Crawford before Phase 6.
+
+---
+
+## Phase 6: The overlay, Journey's removal and the runs
+
+- [ ] **Task 31: `hudLines.ts` — the `?debug` busy line**
+
+  **Description:** One line after the song line (spec §1.14, A18), from the locale's song, the measure and the
+  roster the overlay already holds: the rating, then each group out on the bar by its first robot's name, the
+  group in front first, with its fullness rounded; `own` after a company on its members' own melodies; `fade 1/3`
+  on the bars of a fade in. `busy -` in a gap, with no song or with no measure.
+
+  **Proof:** RED test — `src/components/debug/hudLines.test.ts`: the line for one group, for three groups, for a
+  group on its own melodies, on each bar of a fade, and in a gap; it sits between the song line and the seats line.
+
+  **Acceptance criteria:**
+  - [ ] The numbers are `ratingAt` and `partsAt` of the same laid section the engine reads.
+  - [ ] A freelancer group is never marked `own`.
+  - [ ] It is a dev overlay line only: nothing on the Deck reads it.
+
+  **Verification:**
+  - [ ] `npx vitest run src/components/debug` passes.
+
+  **Dependencies:** Tasks 11, 16.
+
+  **Files:** `src/components/debug/hudLines.ts`, `src/components/debug/hudLines.test.ts`
+
+  **Estimated scope:** S (one function, one test file)
+
+- [ ] **Task 32: `src/utils/worldKey.ts` — `worldKeyOf` moves out of `melodyJourney.ts`**
+
+  **Description:** `worldKeyOf(coordinates)` moves, unchanged, to a module of its own. Its five source importers
+  (`AudioEngine.ts`, `regenerateMelody.ts`, `robotSystems.ts`, `spawnSystem.ts`, `hudLines.ts`) and two test
+  importers (`songForm.test.ts`, `workLoop.integration.test.ts`) read it from there, and its one case moves with it
+  from `melodyJourney.test.ts` to `src/utils/worldKey.test.ts`. `melodyJourney.ts` does not re-export it.
+
+  **Proof:** Read — a move with no behaviour. The compiler and the suite are the check; the moved case is the
+  function's own and no test is added.
+
+  **Acceptance criteria:**
+  - [ ] Nothing imports `worldKeyOf` from `melodyJourney.ts`, which no longer exports it.
+  - [ ] The suite passes with no test changed beyond an import line and the one moved case.
+
+  **Verification:**
+  - [ ] `npm test` passes.
+
+  **Dependencies:** None.
+
+  **Files:** `src/utils/worldKey.ts`, `src/utils/worldKey.test.ts`, `src/engine/melodyJourney.ts`,
+  `src/engine/melodyJourney.test.ts`, the five source importers and the two test importers
+
+  **Estimated scope:** S (one function and one case moved, import lines)
+
+- [ ] **Task 33: `melodyJourney.ts` — the walk goes**
+
+  **Description:** `melodyJourney.ts` and `melodyJourney.test.ts` are deleted: `journeyKey`, `journeyShares`,
+  `robotPairs`, `positionInPairs`, `journeyAt`, `robotJourney` and their types. The six constants only the walk
+  reads go from `constants/index.ts` (`JOURNEY_HOME_ODDS`, `JOURNEY_MIN_MOVE`, `JOURNEY_TIME_LEAN`,
+  `JOURNEY_DROP_ODDS`, `JOURNEY_DROP_MIN_MOVE`, `JOURNEY_TIME_MAX`). The three performance constants,
+  `JOURNEY_INTENSITY_MAX` and `DEFAULT_JOURNEY_MAX_INTENSITY` stay (A21). The one case outside those files that
+  still drives a walk goes, named in the commit: `spawnSystem.families.test.ts`'s "the members of a company share
+  one journey key ... at every measure of a 100-measure run", with its `rhythmByMeasure` helper. What it held is
+  held by Task 24's "two members of a seeded company at one fullness make the same rhythm changes" and by the case
+  beside it, "a member's max intensity is its founder's", which stays. Source comments that cite `journeyAt` or
+  `robotJourney` are brought up to date.
+
+  **Proof:** Read — a deletion. No test is added.
+
+  **Acceptance criteria:**
+  - [ ] No source, test or script names a deleted function or constant.
+  - [ ] The suite passes; the count of cases removed is stated in the commit.
+
+  **Verification:**
+  - [ ] `npm test` passes.
+  - [ ] `npm run sketch:leads` and `npm run sketch:busy` still run.
+
+  **Dependencies:** Tasks 24, 32.
+
+  **Files:** `src/engine/melodyJourney.ts` (deleted), `src/engine/melodyJourney.test.ts` (deleted),
+  `src/constants/index.ts`, `src/systems/spawnSystem.families.test.ts`, and the files whose comments name the walk
+
+  **Estimated scope:** M (two files deleted, constants, a handful of comments and cases)
+
+- [ ] **Task 34: `CompositionSections.tsx`, `robotOptionsConfig.ts`, `content/copy/probe.ts` — the Journey control goes**
+
+  **Description:** The Journey radio leaves the Composition section, with `journey` in its value, its
+  `onJourneyChange` prop and the rule that dimmed it at a Max Intensity of 0. `JOURNEY_SCHEMA` leaves
+  `robotOptionsConfig.ts` and the `probe.composition.journey` entry leaves the content. The robot screen and the
+  company section stop passing the two props. `useCompanyOptions` still hands back `onJourneyChange` until Task 35.
+  Max Intensity keeps its place in the row, and a chair still dims it.
+
+  **Proof:** RED test — `src/components/robot/CompositionSections.test.tsx`,
+  `src/components/panels/screen/screens/RobotScreen.test.tsx`, `src/components/company/CompanyOptionsSection.test.tsx`:
+  no Journey control renders on the robot, company or All Probes screens; Max Intensity renders live at 0.
+
+  **Acceptance criteria:**
+  - [ ] No control or label of Journey is in the rendered Composition tab at any Max Intensity.
+  - [ ] The row holds its size with Max Intensity alone (a Look at 390 px and 1440 px, recorded in the commit).
+  - [ ] `src/content/content.test.ts` passes: no entry is left without a reader.
+
+  **Verification:**
+  - [ ] `npx vitest run src/components/robot src/components/company src/components/panels/screen/screens
+        src/content` passes.
+  - [ ] The Look above, or flagged at the checkpoint if not done this session.
+
+  **Dependencies:** Task 25.
+
+  **Files:** `src/components/robot/CompositionSections.tsx`, `src/data/robotOptionsConfig.ts`,
+  `src/content/copy/probe.ts`, `src/components/panels/screen/screens/RobotScreen.tsx`,
+  `src/components/company/CompanyOptionsSection.tsx`, and the three test files
+
+  **Estimated scope:** M (five source files, each a few lines out)
+
+- [ ] **Task 35: `useCompanyOptions.ts`, `companyOptions.ts`, `Company.ts`, `robotOptionsActions.ts` — the company option goes**
+
+  **Description:** The company's Journey option goes: `journey` from `CompanyOptionsSnapshot`, from the snapshot
+  `companyOptions.ts` builds and from `useCompanyOptions`'s defaults, resolved value and `onJourneyChange`.
+  `applyJourney` goes from `robotOptionsActions.ts`. Max Intensity's broadcast is untouched.
+
+  **Proof:** Read — a deletion. The cases of `applyJourney` and of the option's broadcast are removed, named in the
+  commit; the Max Intensity cases beside them are the check that nothing else moved.
+
+  **Acceptance criteria:**
+  - [ ] No source reads or writes a company's `journey`.
+  - [ ] `useCompanyOptions.test.ts`'s Max Intensity cases pass unmodified.
+
+  **Verification:**
+  - [ ] `npx vitest run src/components/company src/systems/companyOptions.test.ts
+        src/systems/robotOptionsActions.test.ts` passes.
+
+  **Dependencies:** Task 34.
+
+  **Files:** `src/components/company/useCompanyOptions.ts`, `src/systems/companyOptions.ts`, `src/types/Company.ts`,
+  `src/systems/robotOptionsActions.ts`, and their test files
+
+  **Estimated scope:** S (four source files, lines out)
+
+- [ ] **Task 36: `worldDiffCodec.ts` — the link's `jy` is retired**
+
+  **Description:** The link's `jy` code is retired as `ta` was (spec §1.13): ignored whatever it holds, never
+  written, never reused. `ji` (Max Intensity) is untouched.
+
+  **Proof:** RED test — `src/utils/worldDiffCodec.test.ts`: a link that carries `jy` loads and its diff has no
+  `journey`; a diff is never encoded with a `jy`; `ji` round-trips, a 0 included.
+
+  **Acceptance criteria:**
+  - [ ] A link made before this change loads every other field it carries.
+  - [ ] The codec's doc comment lists `jy` as retired, beside `ta`.
+
+  **Verification:**
+  - [ ] `npx vitest run src/utils/worldDiffCodec.test.ts` passes.
+
+  **Dependencies:** None.
+
+  **Files:** `src/utils/worldDiffCodec.ts`, `src/utils/worldDiffCodec.test.ts`
+
+  **Estimated scope:** XS (one code out of two functions)
+
+- [ ] **Task 37: `sessionDiff.ts`, `types/session.ts` — the save's `journey` is ignored**
+
+  **Description:** The robot override no longer has a `journey` key: the diff does not compare it and the apply
+  does not read it, so a save that carries it loads with the key ignored, as `tuneAmount` is. This lands before
+  spawn stops writing the field (Task 38), so an untouched world diffs to `{}` at both commits.
+
+  **Proof:** RED test — `src/utils/sessionDiff.test.ts`: a payload whose override carries `journey` is applied and
+  the robot's `journey` is left as it was; a robot whose `journey` differs from its baseline's writes no override
+  for it; an untouched world diffs to `{}`; Max Intensity still round-trips.
+
+  **Acceptance criteria:**
+  - [ ] A save made before this change loads every other field it carries.
+  - [ ] No save written after it holds a `journey` key.
+
+  **Verification:**
+  - [ ] `npx vitest run src/utils/sessionDiff.test.ts src/utils/worldDiffCodec.test.ts` passes.
+
+  **Dependencies:** Task 36.
+
+  **Files:** `src/utils/sessionDiff.ts`, `src/types/session.ts`, `src/utils/sessionDiff.test.ts`
+
+  **Estimated scope:** S (two source files, one test file)
+
+- [ ] **Task 38: `Robot.ts`, `localeStore.ts`, `spawnSystem.ts` — the Journey field goes**
+
+  **Description:** `Robot.journey`, `JourneySetting`, `JOURNEY_SETTINGS` and `DEFAULT_JOURNEY` go, with the store's
+  normaliser branch and spawn's four writes, in one commit: `generateRobotAudioBaseline`'s `'fleet'`,
+  `generateRobotRosterBaseline`'s `'company'`, `spawnRobot`'s `'fleet'` and `spawnInitialCompanies`'s `'company'`,
+  and `RobotAudioBaseline.journey`. Spawn and the baseline stop writing it together (spec §3). The loudness probe's
+  read of `robot.journey` goes with it. `Robot.journeyMaxIntensity` and its normaliser branch stay.
+
+  **Proof:** RED test — `src/systems/spawnSystem.test.ts`: no spawned robot and no baseline carries a `journey`
+  field, a seeded company's members included. `src/utils/sessionDiff.test.ts`: a save that carries `journey` loads
+  and the robot has no such field; an untouched world diffs to `{}`. Removed or re-pinned, each named in the
+  commit: the store's "journey normalisation" cases; `spawnSystem.families.test.ts`'s "every robot of a seeded
+  company ... is on Company; every freelancer on Fleet" (removed) and "a spawned roster equals its baseline in both
+  settings" (now Max Intensity alone). Test fixtures that set the field lose it; the compiler lists them.
+
+  **Acceptance criteria:**
+  - [ ] No source names `journey` as a robot's field; `journeyMaxIntensity` is untouched everywhere.
+  - [ ] A spawned roster still equals its baseline field for field (the existing case).
+  - [ ] An untouched world still shares as a link with no overrides.
+
+  **Verification:**
+  - [ ] `npx vitest run src/systems src/stores src/utils/sessionDiff.test.ts src/utils/worldDiffCodec.test.ts`
+        passes.
+
+  **Dependencies:** Tasks 33, 35, 37.
+
+  **Files:** `src/types/Robot.ts`, `src/stores/localeStore.ts`, `src/systems/spawnSystem.ts`,
+  `src/constants/index.ts`, `scripts/perf/robot-loudness.mjs`, the four test files named
+  (`spawnSystem.test.ts`, `spawnSystem.families.test.ts`, `localeStore.test.ts`, `sessionDiff.test.ts`), and the
+  fixtures the compiler lists
+
+  **Estimated scope:** M (four source files, one script, four test files; fixture lines beyond them)
+
+- [ ] **Task 39: `content/copy/probe.ts` — Max Intensity's help, a stand-in**
+
+  **Description:** The help of `probe.composition.journeyMaxIntensity` is rewritten for what the control now does:
+  how busy this probe gets when the song is at its fullest, with 0 meaning it never plays busier than written and
+  still thins out in a quiet section. A stand-in; the final words are Stage 8's. The entry's key and label stay.
+
+  **Proof:** Read — copy only, by Crawford. No test.
+
+  **Acceptance criteria:**
+  - [ ] The help names no journey, trip or wandering, and follows `docs/reference/copy-tone-guide.md`.
+  - [ ] `src/content/content.test.ts` passes.
+
+  **Verification:**
+  - [ ] `npx vitest run src/content` passes.
+
+  **Dependencies:** Task 34.
+
+  **Files:** `src/content/copy/probe.ts`
+
+  **Estimated scope:** XS (one string)
+
+- [ ] **Task 40: the cost run and the browser runs**
+
+  **Description:** Three measurements and a set of looks, written into Results under "Task 40".
+  - **The cost:** a second `it` in `howBusy.harness.ts` times `entriesForStep` a step with twelve robots registered
+    and a rating that moves every bar, beside the same read with every robot held at 50. Reported in µs and as a
+    share of a step at 200 BPM. No bar is set (A20). One run at a time, in the foreground, both in one session.
+  - **The busy run again,** on the build as it now stands.
+  - **In the browser,** `?debug` on, on Kryndara (12, 68): a song watched end to end with the busy line; a join
+    partway with a fade and one without; a leave partway; a robot moved out of a group behind mid-section; a tempo
+    drag across a join, and one across a section's end into a two-chord section (the borrower's risk, below).
+  - **The listen links** for Gate B: the three presets, and one of them with its companies deleted by hand.
+
+  **Proof:** Run and Look. No test.
+
+  **Acceptance criteria:**
+  - [ ] Results holds the cost in µs and as a share, and the busy run's tables.
+  - [ ] Each browser run is recorded as seen or not seen, with what was found. Anything found is recorded, not
+        fixed, unless it is a bug in a task above.
+  - [ ] No console error in any run.
+
+  **Verification:**
+  - [ ] `npm run sketch:busy` runs to the end.
+  - [ ] The dev server is stopped and its port freed after the runs.
+
+  **Dependencies:** Tasks 30, 31, 38, 39.
+
+  **Files:** `scripts/sketch/howBusy.harness.ts`, `docs/tasks/HOW_BUSY.md` (Results)
+
+  **Estimated scope:** S (one harness `it`, the runs)
+
+### Checkpoint F = Gate B: the listen (stop)
+- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean (full suite, production bundle).
+- [ ] Results holds Task 40's numbers and runs.
+- [ ] **Crawford listens,** on `feature/how-busy` before the merge: numbers first, then his ear, then his phone. On
+      Kryndara (12, 68), Vessport Null (−84, 131), Halcyon Drift (143, −57), and one of them with its companies
+      deleted by hand. **It passes if a last chorus is usually fuller than a first, songs differ in where they fill
+      out, a quiet section sounds quiet, and a group joining never sounds like a mistake.** With it: the level
+      behind by ear (Q3); the fade's length (Q4); a join's thinning; a melody thinned to half still read as its
+      company's tune; the phone on a low Robot Load (Q5). **Stop here.** Record only what he names.
+
+- [ ] **Task 41: what he moved, pinned**
+
+  **Description:** Each thing Gate B moved is changed where it lives, RED first where a test pins it, and his words
+  go into Results under "Gate B". If Q5 is answered "put the group in front ahead", that is a change to the Audio
+  Load budget's admission rule and a new task with its own tests, written here before it is built. If he moves
+  nothing, this task records that.
+
+  **Proof:** RED test for each moved behaviour; Run for a moved number no test pins.
+
+  **Acceptance criteria:**
+  - [ ] Every item in Results' "Gate B" is in the code or recorded as left.
+  - [ ] The full suite passes on what he moved.
+
+  **Verification:**
+  - [ ] `npm test` passes.
+
+  **Dependencies:** Gate B.
+
+  **Files:** whichever his answers touch; `docs/tasks/HOW_BUSY.md` (Results)
+
+  **Estimated scope:** S, unless Q5 turns
+
+---
+
+## Phase 7: The docs
+
+Every doc task spot-checks each name it writes against the shipped source, not against this plan. No doc gains a
+"keep the existing sound" clause.
+
+- [ ] **Task 42: `SONG_SYSTEM.md`, `ROBOT_LIFECYCLE.md` — the maps, the groups and the moves**
+
+  **Description:** `SONG_SYSTEM.md`: the song map, the section maps and the rating; a song's place and the three
+  new streams; the groups a section has out, the join ratings, a spell and its two edges, a borrower's groups;
+  the table as arithmetic; what is remembered (`Locale.song`'s laid section as it now is); the `?debug` lines; Gate
+  A's numbers. `ROBOT_LIFECYCLE.md`: the moves table on spells, a join and a leave partway, what the start starts.
+
+  **Proof:** Read — human review. No test.
+
+  **Acceptance criteria:**
+  - [ ] Every function, constant and field named exists in the source under that name.
+  - [ ] The cast's dealing and turning are described as unchanged, and `cast` as a laid field is gone from both.
+  - [ ] Anchors that other docs link to still resolve.
+
+  **Verification:**
+  - [ ] Manual review against the shipped code.
+
+  **Dependencies:** Task 41.
+
+  **Files:** `docs/SONG_SYSTEM.md`, `docs/ROBOT_LIFECYCLE.md`
+
+  **Estimated scope:** S (docs only)
+
+- [ ] **Task 43: `MELODY_SYSTEM.md`, `AUDIO_SYSTEM.md`, `COMPANIES.md` — fullness, the bus and who sings**
+
+  **Description:** `MELODY_SYSTEM.md`: "The melody journey" becomes fullness (a short stub stays under the old
+  heading so the intent's and the archived specs' anchors land); fullness to a position; a group's path in a song;
+  the two settings become one. `AUDIO_SYSTEM.md`: the level behind and the fade in beside the two lifts, how the
+  fade is written, the level the performance follows, `?floor=off`. `COMPANIES.md`: the Journey option gone; the
+  group in front sings by seat, a company behind by its roll.
+
+  **Proof:** Read — human review. No test.
+
+  **Acceptance criteria:**
+  - [ ] Every name matches the shipped source.
+  - [ ] "Nobody is dipped" (roadmap 99) is corrected wherever it stands.
+
+  **Verification:**
+  - [ ] Manual review against the shipped code.
+
+  **Dependencies:** Task 41.
+
+  **Files:** `docs/MELODY_SYSTEM.md`, `docs/AUDIO_SYSTEM.md`, `docs/COMPANIES.md`
+
+  **Estimated scope:** S (docs only)
+
+- [ ] **Task 44: `SESSION_STORAGE.md`, `PROCEDURAL_GENERATION.md`, the theme sheets — what is retired, what is seeded**
+
+  **Description:** `SESSION_STORAGE.md`: `journey` and the link's `jy` in the retired rows, beside `tuneAmount` and
+  `ta`. `PROCEDURAL_GENERATION.md`: the three streams, their fixed draw counts and the three band keys.
+  `docs/reference/THEME_AND_ASPECT_SHEETS.md`: each theme's three song keys, as they stand after Gate A.
+
+  **Proof:** Read — human review. No test.
+
+  **Acceptance criteria:**
+  - [ ] Each theme's row in the sheet equals its column in `themes.ts`.
+  - [ ] The draw counts match the code's.
+
+  **Verification:**
+  - [ ] Manual review against the shipped code.
+
+  **Dependencies:** Task 41.
+
+  **Files:** `docs/SESSION_STORAGE.md`, `docs/PROCEDURAL_GENERATION.md`, `docs/reference/THEME_AND_ASPECT_SHEETS.md`
+
+  **Estimated scope:** S (docs only)
+
+- [ ] **Task 45: `CLAUDE.md`'s three lines, the spec's "As built", roadmap 100 and plan.md**
+
+  **Description:** CLAUDE.md's reference lines for `ROBOT_LIFECYCLE.md`, `SONG_SYSTEM.md` and `MELODY_SYSTEM.md`
+  take spec Q8's drafts, **shown to Crawford and approved before the commit** (ask first). No guardrail changes.
+  The spec gains an "As built" section: where the build departed from it (this plan's Architecture Decisions), what
+  the two gates moved, whether backlog 98 was seen. Roadmap 100 gains Shipped and Open; plan.md's Stage 3 says
+  built.
+
+  **Proof:** Read — Crawford's, of CLAUDE.md's three lines first.
+
+  **Acceptance criteria:**
+  - [ ] CLAUDE.md changes in those three lines and nowhere else.
+  - [ ] "As built" names every departure and every moved number.
+  - [ ] Links in the four files resolve.
+
+  **Verification:**
+  - [ ] Manual review; his approval of the CLAUDE.md lines recorded in the commit.
+
+  **Dependencies:** Tasks 42, 43, 44.
+
+  **Files:** `CLAUDE.md`, `docs/specs/HOW_BUSY.md`, `docs/todo/roadmap.md`, `docs/todo/plan.md`
+
+  **Estimated scope:** S (docs only)
+
+### Checkpoint: Complete
+- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [ ] Every automated acceptance criterion above is met; every pin that moved is named in its commit.
+- [ ] Docs reflect the shipped code, each name spot-checked against source.
+- [ ] Any Look or Run not done in its session is flagged here, never silently skipped.
+- [ ] Ready for Crawford's PR.
+
+- [ ] **Task 46: the archive, after the merge**
+
+  **Description:** On a docs branch from `main` after `feature/how-busy` merges: roadmap 100 moves whole to the
+  roadmap archive with a stub left behind, plan.md's Stage 3 section goes and its intro names 100 in the archive,
+  and this plan's Status says merged. Links are rebased on the move.
+
+  **Proof:** Read — the link check on the moved entry and the files that point at it.
+
+  **Acceptance criteria:**
+  - [ ] No link to roadmap 100 is broken by the move.
+  - [ ] The next free number is unchanged by this task.
+
+  **Verification:**
+  - [ ] The link check run on the touched files, its counts in the commit.
+
+  **Dependencies:** The merge.
+
+  **Files:** `docs/todo/roadmap.md`, `docs/todo/archive/roadmap-archive.md`, `docs/todo/plan.md`,
+  `docs/tasks/HOW_BUSY.md`
+
+  **Estimated scope:** XS (docs only)
+
+## Results
+
+Filled in as the build goes. Empty until then.
+
+### Gate A: the busy run (Task 21)
+
+### Gate A decisions (Crawford)
+
+### Task 22: the run after his picks
+
+### Task 40: the cost run and the browser runs
+
+### Gate B (Crawford)
+
+### Task 41: what he moved
+
+## Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Under his table with 50 as written, a group sits at a third or less until a rating of 75, so most songs never play a melody as written (spec §1.6, Q7) | High | Task 20's rows count it (group-bars at 50 or over; songs where no group reaches 50) and Gate A decides before anything is wired. The levers are named: the theme's high band, the allowance, where "as written" sits |
+| A join thins the groups already out on one bar line and reads as a mistake | Medium | The group in front takes the largest weight (A11) and a fading group's weight arrives with it (A12); Task 20 prints the fall; Gate B's ear |
+| The spec is not approved and this plan stands on its eight defaults | Medium | His answers go into the spec and Open Questions before Task 1. What each answer would change is named there, task by task |
+| More robots are out at once (up to twelve), so the audio load and the phone's cap are reached more often | Medium | Task 19's share of bars over 4, 8 and 12; Task 20's phone row; the Audio Load budget is untouched; the phone at Gate B; Task 40's cost |
+| On a low Robot Load the group that stays out keeps its slots and the section's own group waits (Q5) | Medium | Counted at Gate A, heard at Gate B. Changing the budget's admission rule is "ask first" and would be a new task (Task 41) |
+| `SongEnv.bands` is optional, so a live caller that forgets it plays Classic's maps in a themed world | Medium | Three live callers only; each has a RED case under a theme (Tasks 12, 25). The pure modules cannot read the loading context |
+| An untouched world stops diffing to `{}` partway through Journey's removal | High | The save stops reading `journey` (Task 37) before spawn and the baseline stop writing it, together, in Task 38; the untouched-world case runs in both |
+| The engine lays a section one bar ahead of the tick, from a roster or a tempo that then changes before the bar line | Low | Task 25's case holds the two equal; the engine reads the locale's own section from the next measure on. The same half-second window roadmap 99's seats have |
+| A borrower's groups are re-derived on its first bar, so after a tempo drag across a spell's threshold a group can be called out for a two-chord section | Low | Only after a drag inside the section before it; the robot leaves by today's "the bar line proved the forecast wrong" rule. Task 40 drags the tempo there and records what happens |
+| The fade as sixteen short ramps a bar is heard as steps, or its first write clicks | Low | Each ramp is one tick long, as the lifts' are; the first write is a point before the first note. Task 40 watches a faded join; Gate B's ear. The fallback is one ramp a bar, at the cost named in Architecture Decisions |
+| The laid section's shape changes under five source files and eight test files | Medium | Expand and contract over Tasks 12 to 16, the suite green at each; every moved pin and fixture named in its commit |
+| The worlds sweep and the tallies slow the suite | Low | The sweep lays sections and runs no docking sim (under 10 s alone); the harness is not part of `npm test` |
+| Backlog [98](../todo/backlog.md#98-songs-a-tempo-drag-up-can-empty-an-outro-for-two-bars) is still there | Low | Not aimed at (spec §1.12). An outro with more than one group out is harder to empty; "As built" says whether it was seen |
+
+## Open Questions
+
+Spec §7.4's eight, none answered yet. Each is planned on its default.
+
+1. **One branch or two? (Q1)** **Open** — planned as one, `feature/how-busy`. Two would lift Tasks 34 to 39 onto a
+   branch of their own first, with Task 33 left behind.
+2. **The count inside "up to" (Q2).** **Open** — planned as join ratings. A coin for each section would change
+   Task 8 alone.
+3. **The 75 % (Q3).** **Open** — planned as a gain of 0.75. The Volume reading would change Tasks 28 and 29.
+4. **The fade in (Q4).** **Open** — planned as one join in two, over 8 seconds, no fade on a leave. Changes Task 9's
+   two constants.
+5. **The phone (Q5).** **Open** — planned as "leave it and count it". The other answer is a new task at Task 41.
+6. **The themes (Q6).** **Open** — planned as all thirteen rows now (Task 2). Classic's alone drops Task 2.
+7. **How thin it is (Q7).** **Open** — built as written; Gate A reads the number and Task 22 pins what he moves.
+8. **CLAUDE.md (Q8).** **Open** — planned as the three reference lines, shown to him before Task 45's commit.
+
+Also his to strike before Task 1: spec §7.1's eight assumptions and two readings, and §7.3's numbers and theme
+table. Every task builds on them as they stand.
+
+What this plan filled in beyond the spec. Each is Claude's, and each is in "As built" when the spec gains it.
+
+9. **Two small sections in a row share one line** on the section map, since each would otherwise run to the other
+   (`back-to-verse`'s chorus outro and verse intro). **Planned**; a spec gap.
+10. **A borrower takes its neighbour's order, weights, take and `own`,** worked out again on its own first bar from
+    the tempo and the companies then. **Planned.** The other choice hands the neighbour's laid groups down as they
+    were, which holds through a tempo drag and keeps old robot ids through a company edit.
+11. **The fade is written each sixteenth,** not as one ramp a bar, so a Volume edit or swell in mid-fade does not
+    cut it short. **Planned.**
+12. **Outside its spell a robot's fade share is 1,** so a robot soloed in its station is heard before its group
+    fades in. **Planned.**
+13. **`SongEnv.bands` is optional and absent means Classic's.** **Planned.** Required bands would catch a missed
+    caller at compile time, at the cost of some 25 test environments.
+14. **The themes' columns are built before Gate A,** so the run can print every theme. **Planned.**
+15. **"A few points" is 4** in the no-step test. **Planned.**
+16. **A robot's path follows its company as the store has it now.** A robot moved between companies mid-section
+    keeps its laid group's fullness (A19) and takes its new company's path on its next bar. **Planned.**
+17. **Where things live:** `songGroups` in `songForm.ts`, the tallies in `busyRun.ts`, `worldKeyOf` in
+    `utils/worldKey.ts`, `SongBands` in `bandKeys.ts`. **Planned.**
+18. **Journey's removal is before Gate B,** as the song form's removals were, so the listen is on what merges.
+    **Planned.**
