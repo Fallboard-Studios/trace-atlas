@@ -63,10 +63,11 @@ function spawnWorld(x: number, y: number): { localeId: string; robots: Robot[] }
 }
 
 /** What a member takes from its founder (spec §1.9, B5): the voice, the composition settings, the performance
- *  settings, the LFO links and the five sends. */
+ *  settings, the LFO links and the five sends; and its Volume (roadmap 99, after the five-axis review: the lead's lift
+ *  reads voices, not Volume, so a seeded lead sits over its chairs only if a company shares one Volume). */
 const INHERITED = [
   'audioAttributes', 'octaveRange', 'rhythmicDensity', 'rhythmicMotifLength', 'noteVariance', 'pitchRepeat',
-  'dynamics', 'rests', 'accents', 'lfoLinks', ...ROBOT_SEND_FIELDS,
+  'dynamics', 'rests', 'accents', 'lfoLinks', ...ROBOT_SEND_FIELDS, 'masterVolume',
 ] as const satisfies readonly (keyof Robot)[];
 const inheritedOf = (robot: Robot) => Object.fromEntries(INHERITED.map((field) => [field, robot[field]]));
 /** A melody's rhythm: each event's onset and length (and its rest and accent stamps, which ride the same stream). */
@@ -112,7 +113,7 @@ describe('a seeded company is a family at spawn (Company Families Task 5)', () =
       }
     });
 
-    it('every member carries its founder\'s voice, composition and performance settings, LFO links and five sends', () => {
+    it('every member carries its founder\'s voice, composition and performance settings, LFO links, five sends and Volume', () => {
       for (const { key, member, founder, robot, source } of MEMBERS) {
         expect(inheritedOf(robot), `${key} robot ${member} from ${founder}`).toEqual(inheritedOf(source));
       }
@@ -137,7 +138,7 @@ describe('a seeded company is a family at spawn (Company Families Task 5)', () =
         expect(robot.compositionSeed, `${key} robot ${member}`).toBe(getUniformSeededVal(noiseMap, 'robot.compositionSeed', member));
       }
       // Across the grid the own draws really are their own, not the founder's by coincidence.
-      for (const field of ['name', 'identityColor', 'gemSeed', 'compositionSeed', 'masterVolume'] as const) {
+      for (const field of ['name', 'identityColor', 'gemSeed', 'compositionSeed'] as const) {
         expect(MEMBERS.some(({ robot, source }) => robot[field] !== source[field]), field).toBe(true);
       }
     });
@@ -151,15 +152,15 @@ describe('a seeded company is a family at spawn (Company Families Task 5)', () =
       }
     });
 
-    it('generateRobotRosterBaseline mirrors it: a member\'s baseline is its founder\'s, with its own name and volume', () => {
+    it('generateRobotRosterBaseline mirrors it: a member\'s baseline is its founder\'s, Volume included, with its own name', () => {
       for (const { key, x, y, robots, founders } of GRID) {
         const baselines = generateRobotRosterBaseline(simNoiseMap(x, y), 12);
         for (const [member, founder] of founders) {
-          const { name, masterVolume, ...inherited } = baselines[member];
-          const { name: _n, masterVolume: _v, ...founderInherited } = baselines[founder];
+          const { name, ...inherited } = baselines[member];
+          const { name: _n, ...founderInherited } = baselines[founder];
           expect(inherited, `${key} robot ${member}`).toEqual(founderInherited);
           expect(name, `${key} robot ${member}`).toBe(robots[member].name);
-          expect(masterVolume, `${key} robot ${member}`).toBe(robots[member].masterVolume);
+          expect(inherited.masterVolume, `${key} robot ${member}`).toBe(robots[member].masterVolume);
         }
       }
     });

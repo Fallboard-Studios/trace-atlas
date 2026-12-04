@@ -105,9 +105,10 @@ function masterVolumeFrom(seeded: number, octaveRange: readonly [number, number]
   return quantizeToStep(raw * 100, 0, VOLUME_STEP_PERCENT) / 100;
 }
 
-/** A robot's seeded master volume at `spawnCount`: drawn even in the loaded world's band, a company member's too (it
- *  draws its own, biased by its inherited register). spawnRobot and the roster baseline share it, so
- *  a loading change can compare it (docs/tasks/THEME_AND_ASPECTS_REFINEMENT.md T6). */
+/** An original's seeded master volume at `spawnCount`: drawn even in the loaded world's band, biased by its register. A
+ *  company member draws none: it takes its founder's (docs/specs/COMPANY_MELODY.md §1.6, after the five-axis review).
+ *  spawnRobot and the roster baseline share it, so a loading change can compare it
+ *  (docs/tasks/THEME_AND_ASPECTS_REFINEMENT.md T6). */
 function seedMasterVolume(noiseMap: NoiseFunction2D, spawnCount: number, octaveRange: readonly [number, number]): number {
   const volume = getBand('robot.masterVolume');
   return masterVolumeFrom(getUniformSeededVal(noiseMap, 'robot.masterVolume', spawnCount, volume.min, volume.max), octaveRange);
@@ -404,8 +405,10 @@ export interface RobotAudioBaseline {
   gritSend: number;
   shimmerSend: number;
   doubleSend: number;
-  /** Always the robot's own draw, like `name`, biased by the (possibly inherited) register (seedMasterVolume): what a loading change
-   *  compares (docs/tasks/THEME_AND_ASPECTS_REFINEMENT.md T6). A listening choice, so the session diff never reads it. */
+  /** An original's own draw, biased by its register (seedMasterVolume); a member's its founder's, so a seeded company
+   *  shares one Volume and its lead sits over its chairs by the lift alone (docs/specs/COMPANY_MELODY.md §1.6). What a
+   *  loading change compares (docs/tasks/THEME_AND_ASPECTS_REFINEMENT.md T6). A listening choice, so the session diff
+   *  never reads it. */
   masterVolume: number;
   /** What the deal loaded this robot under (docs/specs/OFF_SCREEN.md assumption 22), as Robot.loadedUnder; set by
    *  applyDealToBaselines on a dealt robot, absent on the rest. Not a diffed field. */
@@ -445,14 +448,10 @@ export function generateRobotAudioBaseline(
 }
 
 /** A company member's baseline at `spawnCount` (Company Families §1.11): its founder's, every field inherited — the
- *  voice, the composition and performance settings, the LFO links and the five sends (B5) — with its own name and its
- *  own volume, drawn as an original's over the inherited register. spawnRobot's founder branch, replayed. */
+ *  voice, the composition and performance settings, the LFO links and the five sends (B5), and the Volume
+ *  (docs/specs/COMPANY_MELODY.md §1.6) — with its own name. spawnRobot's founder branch, replayed. */
 function memberBaseline(noiseMap: NoiseFunction2D, spawnCount: number, founder: RobotAudioBaseline): RobotAudioBaseline {
-  return {
-    ...founder,
-    name: generateRobotName(noiseMap, spawnCount),
-    masterVolume: seedMasterVolume(noiseMap, spawnCount, founder.octaveRange),
-  };
+  return { ...founder, name: generateRobotName(noiseMap, spawnCount) };
 }
 
 /**
@@ -481,7 +480,7 @@ export function founderIndices(noiseMap: NoiseFunction2D, count: number): Readon
 /**
  * Replays spawnInitialRoster's robots for a full `count`-robot roster in spawn order, purely from the noise map: an
  * original through generateRobotAudioBaseline (a seeded founder under the founder band), a company member
- * (generateCompanyMembership) as its founder's baseline with its own name and volume. Used by sessionDiff.ts to compute
+ * (generateCompanyMembership) as its founder's baseline with its own name. Used by sessionDiff.ts to compute
  * what a locale's whole roster would look like from the seed alone, to diff a live roster against.
  */
 export function generateRobotRosterBaseline(noiseMap: NoiseFunction2D, count: number): RobotAudioBaseline[] {
@@ -571,8 +570,9 @@ export function generateCompanyRosterBaseline(noiseMap: NoiseFunction2D, robotId
  * @param options.batteryLevel Starting battery (0-100). Default: 100.
  * @param options.founderIndex A company member's founder, by roster index (Company Families §1.11):
  *   the robot already in the store at that index. The member takes its voice, composition and
- *   performance settings, LFO links and five sends, and draws the rest as an original does at its
- *   own spawn count; it carries `lineage: { founderIndex }`. Absent, or with no robot there: an original.
+ *   performance settings, LFO links, five sends and Volume (docs/specs/COMPANY_MELODY.md §1.6), and
+ *   draws the rest as an original does at its own spawn count; it carries `lineage: { founderIndex }`.
+ *   Absent, or with no robot there: an original.
  * @param options.founder A seeded company's founder (founderIndices; docs/specs/COMPANY_MELODY.md §1.7): an original
  *   that draws its Melody fields under the founder band, the alea fallback too. spawnInitialRoster sets it; a lone
  *   spawn leaves it off, so a hand-added robot is never narrowed.
@@ -739,7 +739,9 @@ export function spawnRobot(
     rests: spawnRests,
     accents: spawnAccents,
     lfoLinks: spawnLfoLinks,
+    // A member's is its founder's (docs/specs/COMPANY_MELODY.md §1.6): the lead's lift reads voices, not Volume.
     masterVolume: (() => {
+      if (founder) return founder.masterVolume;
       const volume = getBand('robot.masterVolume');
       return noiseMap
         ? seedMasterVolume(noiseMap, spawnCount, octaveRange)
