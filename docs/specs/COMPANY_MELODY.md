@@ -142,7 +142,9 @@ Freelancers play their own melodies, as today. The journeys, the cast and the ch
   desktop"; the roster board lists the locale's robots in roster order filtered by `companyId`,
   [rosterRows.ts](../../src/utils/rosterRows.ts), not `Company.robotIds` order). The seats run down the roster from
   there: lead, second chair, third chair, lead, second, third, … (Crawford: "if there are four robots in a company
-  there are two leads, one second chair, and one third chair").
+  there are two leads, one second chair, and one third chair"). **A later lead sings the first lead's melody** (Gate A,
+  Crawford 2026-12-03: "a fourth member should play the first lead's melody"): every seat names the company's first
+  lead, a later lead included, and the first lead's entry alone names itself.
 - **A company with one member out** has a lead and no chair: it plays its own melody, unlifted, its controls live.
 - **Freelancer groups never sing by seat.** The intro (the elsewhere group, freelancers in every seeded world) and a
   bridge played by freelancers are where everyone plays their own melody.
@@ -159,7 +161,8 @@ Freelancers play their own melodies, as today. The journeys, the cast and the ch
 A pure read, `seatsAt(roster)` in a new `src/engine/companySeats.ts` (**A4**): the roster in order, grouped by
 `companyId` (a robot with none is a freelancer and has no seat), each company's members that are out (§1.3) dealt
 `lead`, `second`, `third` round robin in roster order. It hands back, per robot with a seat, its role and its lead's
-id; a lead's entry names itself. A company with no member out has no seats.
+id; the first lead's entry names itself, and a later lead's names the first lead (Gate A, §1.3). A company with no
+member out has no seats.
 
 - **Read once a measure, in the engine's step.** `stepNotes` reads the seats for `at.measure` from the same store read
   it already makes for the roster, memoised on the measure (**A5**: a bar line is where the seats may change, since the
@@ -256,6 +259,11 @@ than a tune.
     'robot.journeyMaxIntensity': { lit: 1 },        // never a max intensity of 0 (Crawford)
   } as const;
   ```
+
+  **Gate A (Crawford, 2026-12-03):** the three first cuts stay, and the band takes a fourth key,
+  `'robot.pitchRepeat': { max: 40 }`, narrowed as a range (the theme's or aspect's band standing when the
+  intersection is empty). The leads run found 17 of 288 banded leads still one pitch, every one with a Pitch Repeat of
+  58 to 99; a ceiling of 40 took that to 0 (the plan's Results). His answer: "sure".
 
 - **A tighter band wins** (Crawford: "any theme etc that has tighter rules takes precedence of course").
   `founderBands(bands)` narrows the Melody draw's bands field by field (**A17**):

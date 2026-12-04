@@ -11,8 +11,9 @@ took the five defaults (Q1 one branch, Q2 dim Rests and Accents, Q3 the first-cu
 CLAUDE.md line, Q5 the lift over the lead's own chairs), "defaults are fine for all five". No question is open. Every
 code claim below was read on `docs/company-melody-intent` (on `main` at d0691445) the same day; the chair rule's
 source was read on `feature/world-melody-c` (62e50256), the parts bin. Built on `feature/company-melody`: Phase 1
-(Tasks 1 to 3) and Phase 2 (Tasks 4 to 9), stopped at Gate A (Checkpoint B) on 2026-12-03. Next: Crawford's read of
-the leads run in Results, then Task 10.
+(Tasks 1 to 3) and Phase 2 (Tasks 4 to 9), stopped at Gate A (Checkpoint B) on 2026-12-03. Gate A answered the same
+day (Results, "Gate A decisions"): floors and tables kept, a Pitch Repeat ceiling of 40, a later lead sings the first
+lead's melody. Next: Task 10, in a fresh session.
 
 ## Overview
 
@@ -549,8 +550,11 @@ ending with the session's attribution line.
 - [x] The leads run's rows are in Results: the chord-pulse count under the band (spec §5.5 wants 0 over the 121 worlds),
       the founders the rail holds, the chair intervals per role. The chord-pulse count is 17, a miss; Results gives
       the cause and a what-if.
-- [ ] **Crawford reads the run and keeps or moves the two floors (`FOUNDER_BANDS`) and the chair tables
-      (`SEAT_*_CHAIR_ODDS`).** Nothing is heard yet. Stop here until he has.
+- [x] **Crawford reads the run and keeps or moves the two floors (`FOUNDER_BANDS`) and the chair tables
+      (`SEAT_*_CHAIR_ODDS`).** Nothing is heard yet. Stop here until he has. Read 2026-12-03, his answers to the four
+      Gate A questions in Results: "1) keep 2) sure. 3) fine for now. 4) a fourth member should play the first lead's
+      melody". So the floors and the tables stay; the founder band takes a Pitch Repeat ceiling of 40; a later lead
+      sings the first lead's melody. Task 10 builds the first two moves; Task 12 the last.
 
 - [ ] **Task 10: his picks, pinned**
 
@@ -558,6 +562,20 @@ ending with the session's attribution line.
   that pin them (`founder.test.ts`'s narrowed values, `companySeats.test.ts`'s boundaries and shares). The run is run
   again and its rows replace Gate A's in Results. If he keeps everything, this task is the Results note alone and no
   commit.
+
+  **Amended at Gate A (2026-12-03, his answers in Results):** the floors and the chair tables stay as they are. Two
+  moves, both RED tests first:
+  - `FOUNDER_BANDS` takes a fourth key, `'robot.pitchRepeat': { max: 40 }` (his "sure" to a ceiling of 40, the value
+    the what-if took to 0 pulses). `founderBands` narrows it as a range: `[min, min(max, 40)]`, the theme's or
+    aspect's band standing when that is empty. `founder.test.ts` pins Classic's 0 to 40 and a band that stands;
+    `robotFieldDerivation.test.ts`'s founder sweep adds "never a Pitch Repeat over 40 unless the theme's floor is";
+    `spawnSystem.families.test.ts` and `aspectDeal.test.ts` check a founder's Pitch Repeat with the other three. Spec
+    §1.7 gains the key (written at Gate A); the spec's "three keys" wording elsewhere follows in Phase 5.
+  - `seatsAt`: a later lead (the fourth member out, the seventh, ...) names the company's FIRST lead as its `leadId`,
+    not itself (his "a fourth member should play the first lead's melody"). Task 5's "four out" and "six out" cases
+    move to name the first lead. What a later lead sings is Task 12's.
+
+  The run is then run again and its rows go beside Gate A's in Results; the chord-pulse count should read 0.
 
   **Proof:** Run — `npm run sketch:leads` after the move; the pinned tests pass at the new values.
 
@@ -622,6 +640,13 @@ ending with the session's attribution line.
   world is unchanged until Task 13. Before the commit, the caller check of A10: every reader of `event.id` downstream
   of `stepNotes` (the note cloud, the accent set, the voice reservation) is per robot, and the check is named in the
   commit.
+
+  **Amended at Gate A (2026-12-03):** Crawford: "a fourth member should play the first lead's melody". A robot seated
+  `lead` whose `leadId` is not its own (a later lead, from Task 10) gets the first lead's entries on the step as they
+  are, not moved, and not its own; the test adds the case ("four out: the fourth sings the first lead's notes"). Not
+  settled by his answer, so to be planned in the session that builds this task and put to him if it matters: whether
+  a later lead plays at its own floor (as a chair does, A9) and whether the lift (Task 15) treats it as one of the first
+  lead's chairs or leaves it out.
 
   **Proof:** RED test — `src/engine/audioEngine/melodyRegistry.test.ts`: a second chair on a step gets its lead's
   entries with moved slots, the lead's rhythm, level and marks, its own floor; a third chair gets different slots; a
@@ -1108,6 +1133,20 @@ a fourth key, a Pitch Repeat ceiling (40 reaches 0 pulses here; a spec change, �
 the chair tables. One more question from Task 5: a company's fourth member out is dealt `lead` again and, as the spec
 reads ("a lead's entry names itself"), has no chairs and plays its own melody. For a seeded family that is a different
 tune from the first lead's. Keep it, or have a second lead double the first lead's melody (Task 12's to build)?
+
+#### Gate A decisions (Crawford, 2026-12-03)
+
+His words, to the four questions above in order: "1) keep 2) sure. 3) fine for now. 4) a fourth member should play
+the first lead's melody".
+
+1. **The floors stay:** Density 40, Note Variance 3 (and lit 1).
+2. **The founder band takes a Pitch Repeat ceiling of 40** (`'robot.pitchRepeat': { max: 40 }`), the value the what-if
+   took to 0 chord pulses. Built in Task 10; spec §1.7 amended.
+3. **The chair tables stay** (90/7/3 and 35/25/40), "fine for now": Gate B may move them by ear.
+4. **A later lead sings the first lead's melody,** not its own: `seatsAt` names the first lead as its `leadId` (Task
+   10), and the registry gives it the first lead's entries (Task 12). Spec §1.3 amended.
+
+Not built yet: Task 10 starts in a fresh session, at his word.
 
 ## Risks and Mitigations
 
