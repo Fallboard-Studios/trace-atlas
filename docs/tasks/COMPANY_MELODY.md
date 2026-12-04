@@ -18,7 +18,10 @@ the same day, stopped at Checkpoint C for Crawford's review. Phase 4 (Tasks 17 t
 at Gate B (Checkpoint D): the cost bar missed (Results, "Task 20"), the browser runs seen, not heard. Gate B passed
 the same day, nothing moved; on the cost he chose a memo of a chair's `seatChair` (Results, "Gate B"), built as Task
 21 (about 6.5 µs a chair off; the bar still missed). The docs, Tasks 22 to 24, written the same day, and
-Checkpoint Complete run. Next: Crawford's PR; Task 25 after the merge.
+Checkpoint Complete run. A five-axis review of the branch the same day found one required change (the lead's lift
+undid the lead's Volume); Crawford took option A with the review's Consider items and nits, built 2026-12-04
+(Results, "After the five-axis review"; spec §8.6), Checkpoint Complete run again. Next: Crawford's PR; Task 25 after
+the merge.
 
 ## Overview
 
@@ -1501,6 +1504,25 @@ faster), a chair would be about 1.8 to 2.1 µs: over the bar, by much less than 
 20's scratch timing: the lead's `barOnMeasure` read again for each chair, `robotJourney` for the chair's floor (0.07
 µs) and the kept-bar key string (0.20 µs). Not chased further: a miss is flagged, not fixed (spec §5.5).
 
+### After the five-axis review (2026-12-04)
+
+The review (correctness, readability, architecture, security, performance) of Tasks 1 to 24 found one required change;
+Crawford: "go with A, and fix the consider items and nits". Spec §8.6 has the why. Five commits, each with its proof:
+
+| Commit | What | Proof |
+|---|---|---|
+| `b1f0acd8` feat | A seeded member takes its founder's Volume (spawn and the roster baseline) | RED first: the families test's inherited fields gain `masterVolume` |
+| `e42b886e` feat | The lead's lift reads voices, not Volume (`seatLevelOf` drops the taper) | RED first: "a chair's Volume does not move the lead's lift", "the lead's Volume edit stands across the bar line"; Task 15's cases moved from Volume to voice, named old to new in the commit; 2 mutants killed |
+| `7631e4a5` refactor | `seatedBar` and `entriesOn` in place of `seatedOnStep`'s three-way answer | The registry and engine cases unmodified; one case added for a survivor (a later lead's kept copy keyed without the lead's bar); 4 mutants killed |
+| `eefde54d` refactor | The lifts move to `src/engine/audioEngine/busLifts.ts`; the engine's `takeBusLifts` decides when | The engine and floor cases unmodified (1,456); one case added for a survivor there before the move (`killAll` keeping the lift's measure); 5 mutants killed |
+| `7a133f77` refactor | `founderIndices(membership)` with one `founderOf` rule; `founderBands` generic | `src/systems` and `src/data/bands` unmodified but for the callers handing the membership in (2,914); 1 mutant killed |
+
+Then the docs (this section, spec §1.6 and §8.6, AUDIO_SYSTEM.md, MELODY_SYSTEM.md, COMPANIES.md; CLAUDE.md's line
+needed no change) and Checkpoint Complete again: 375 files, 15,284 pass, 0 fail, 1 skipped (+4: the review's four
+new cases); types clean; lint 0 errors (the 4 old warnings); build clean. **Not listened to:** the out-of-the-box mix
+moves (members at their founder's Volume, the lead's lift by voice), so a listen is Crawford's. Left open, not asked
+for: no test pins `SEATS_KEPT` at 2, and the cost bar stays missed (spec §8.6).
+
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
@@ -1510,7 +1532,7 @@ faster), a chair would be about 1.8 to 2.1 µs: over the bar, by much less than 
 | A chair's kept bar goes stale: the key misses an input (the lead's position, the chord, the role) and a chair sings last measure's harmony | High | The kept key is pinned in the Architecture Decisions; Task 12's rebuild/reuse case and its mutant (the role left out). |
 | The lead's whole bar is not reachable from one step's read, and a chair is built from a partial bar | Medium | Task 11's refactor makes `barOnMeasure` the one source; parity by the existing `stepNotes` cases. |
 | The seats memo keyed on the measure misses a company edit for up to a whole bar (4 s at 60 BPM, 12 s at the slider's 20 BPM) | Low | By design (A5, Crawford's "next available down beat"); Task 13's test pins it; Gate B hears it. |
-| The lift's level formula (own level + taper + floor lift) misreads a hand-built company, lifting a quiet lead to the cap or not at all | Medium | Task 15's seeded-family case (about 3 dB at parity) and the cap case; Gate B's listen with the margin his to move (Task 21). |
+| The lift's level formula (own level + taper + floor lift; the taper dropped after the five-axis review, as it undid a lead's Volume) misreads a hand-built company, lifting a quiet lead to the cap or not at all | Medium | Task 15's seeded-family case (about 3 dB at parity) and the cap case; Gate B's listen with the margin his to move (Task 21). |
 | `entriesForStep`'s cost rises past the bar on a company of six | Low | Task 20 measures it; a miss is flagged, not fixed (spec §5.5). |
 | `useIsChair` runs a roster pass on every store write (battery ticks included) across every open robot screen | Low | One screen is open at a time; a pass over twelve robots is microseconds; Task 18's test proves no re-render on a tick. |
 | The 288-lead sweep (Task 9) slows the suite | Medium | Its own file, in parallel as the other `*.worlds.test.ts` files run; if it passes 10 s, it is thinned to the 121 founders' home and position-2 melodies and the plan says so. |

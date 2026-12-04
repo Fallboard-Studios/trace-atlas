@@ -231,12 +231,14 @@ than a tune.
 
 ### 1.6 The lead's lift
 
-- **The lead sits `SEAT_LEAD_MARGIN_DB` (3) over its loudest chair as it sounds** (Crawford: "about 3 dB", C §1.10
-  carried over): each chair read at its own voice level (`ownVoiceLevel`), its floor lift and its Volume's taper; the
-  lead at its own voice level and taper; the lift `max(the lead's floor lift, mark + margin − lead level)`, never over
-  `LOUDNESS_LIFT_MAX_DB` (`leadLiftDb`, `singerLiftDb`'s shape, in `loudnessFloor.ts`). For a seeded family the voices
-  are one, so the lead comes out about 3 dB over its chairs at Volume parity; a hand-built company with a quiet lead
-  is lifted further, up to the cap.
+- **The lead sits `SEAT_LEAD_MARGIN_DB` (3) over its loudest chair by voice** (Crawford: "about 3 dB", C §1.10
+  carried over): each chair read at its own voice level (`ownVoiceLevel`) and its floor lift; the lead at its own
+  voice level; the lift `max(the lead's floor lift, mark + margin − lead level)`, never over `LOUDNESS_LIFT_MAX_DB`
+  (`leadLiftDb`, `singerLiftDb`'s shape, in `loudnessFloor.ts`). Volume is not read: it acts on top, so a lead or
+  chair turned up or down, by hand or by a swell, is heard so across bar lines. A seeded member takes its founder's
+  Volume, so for a seeded family (one voice, one Volume) the lead comes out about 3 dB over its chairs; a hand-built
+  company with a quiet lead is lifted further, up to the cap. *Amended after the five-axis review (§8.6, option A):
+  as first written, each level carried its Volume's taper, which undid a lead's Volume on the next bar line.*
 - **The rest is the lead's own chairs, not the fleet** (**A14**). C lifted the lead over everyone not lifted, for a
   tune competing with eleven robots; here nothing is dipped and robots out beside the singing company play at their
   own level (intent, "No dip"), so the lift is a fact about the company alone. At a handover each lead is lifted over
@@ -827,15 +829,16 @@ read again per chair, the chair's journey read for its floor and the kept-bar ke
 
 Each is in the plan's Architecture Decisions or a task's "As built".
 
-- **One reading of a founder,** `founderIndices(noiseMap, count)` in `spawnSystem.ts`, read by `spawnInitialRoster`
+- **One reading of a founder,** `founderIndices(membership)` in `spawnSystem.ts` (it took the noise map and the count
+  until §8.6), read by `spawnInitialRoster`
   (which hands `spawnRobot` a `founder: true` option), `generateRobotRosterBaseline`, `applyDealToBaselines`,
   `applyAspectDeal` and **`rederiveLoading`**, a third deal caller §1.7 did not name (Task 3).
 - **A chair's bar is one pure function,** `chairEvents(palette, leadEvents, role, chair, leadRange, chairRange)` in
   `companySeats.ts`, which the registry and the worlds sweep both call. `chairSlot` takes a `SoundingSlot` and the
   chair's range; `leadSounding` gives the slot.
 - **The lead's whole bar is reachable:** `barOnMeasure` in `melodyRegistry.ts` (Task 11, a refactor), so a chair is
-  moved from the lead's whole developed bar. `entriesForStep` takes the chord's notes and the seats; `seatedOnStep`
-  decides per robot.
+  moved from the lead's whole developed bar. `entriesForStep` takes the chord's notes and the seats; `seatedBar`
+  gives a later lead's or a chair's bar, or none (`seatedOnStep` handed back a step until §8.6).
 - **The kept bar's key** holds the role, the direction, **the world**, the chair's range, the chord, **the lead's
   registration** and the lead's bar key (§1.5 named five of the seven). The registration means a lead's edit is
   followed on its chairs' next read, not on the next bar line as §1.8's table says (Task 12). The world was added at
@@ -846,7 +849,8 @@ Each is in the plan's Architecture Decisions or a task's "As built".
   `killAll`.
 - **The lift's mechanism** (§1.6 left it to the plan): a `seatLifts` map taken once a measure by `takeSeatLifts`;
   `liftOf` reads `seatLifts.get(id) ?? floorLifts.get(id)?.gain ?? 1`, the lead lift standing in for the floor lift
-  it already holds; `writeFloorLifts` became `writeBusLifts`, one write a bus a step for either lift.
+  it already holds; `writeFloorLifts` became `writeBusLifts`, one write a bus a step for either lift. Since §8.6 the
+  lifts live in `src/engine/audioEngine/busLifts.ts`; the engine's `takeBusLifts` decides when they are taken.
 - **The dim is a `chair` prop,** not the sections' `disabled` (§1.9 said "through the sections' existing
   `disabled`"), because `disabled` dims the octaves too. `useIsChair` lives in `src/hooks/useIsChair.ts` and is read
   in `useRobotSubsectionRenderer`. The note is a `<p role="note">` in the held-off note's look.
@@ -861,3 +865,29 @@ Each is in the plan's Architecture Decisions or a task's "As built".
 - **The browser run "a robot from earlier in the roster moved in"** could not be done as written under the song form
   (no robot out sits earlier than a singing lead outside a handover bar); it was done as the lead moved out and back
   in, the lead changing on the next bar both ways.
+
+### 8.6 After the five-axis review (2026-12-03, built 2026-12-04)
+
+A review of the branch across correctness, readability, architecture, security and performance found one required
+change. Crawford: "go with A, and fix the consider items and nits".
+
+- **Required, the lead's lift read Volume.** Each level carried its Volume's taper (§1.6 as first written), so while
+  a lead had a chair its Volume slider and a Volume swell were undone on the next bar line inside the lift's 0 to
+  12 dB window: with a chair at 0.8, every lead Volume from 0.60 to 0.85 gave the same bus. **Option A:** the lift
+  reads voices alone, as the floor lift does (§1.6 amended), and **a seeded member takes its founder's Volume**
+  (`spawnRobot`, `generateRobotRosterBaseline`), so a seeded company still starts with its lead about 3 dB over its
+  chairs. A member drew its own Volume until then, up to 8 dB off its founder's. The out-of-the-box mix moves:
+  members sound at their founder's level.
+- **Consider, the registry's three-way answer.** `seatedOnStep` handed back entries, null (nothing on this step) or
+  undefined (not seated, play your own). `seatedBar` now hands back the measure's bar or null, and one `entriesOn`
+  reads the step; a later lead's renamed copy is kept per lead bar, as a chair's is.
+- **Consider, the lift code in the engine.** The floor's and the lead's lifts move to
+  `src/engine/audioEngine/busLifts.ts`; the engine keeps when they are taken (`takeBusLifts`) and the writes. A test
+  gap found by a mutant on the move, and there before it: `killAll` forgetting the measure the lead's lifts were
+  taken on passed every test (the count starting again would skip the lead's lift for its first bar). A case covers
+  it.
+- **Nits.** `founderIndices` takes the membership, the founder rule (`founderOf`) read once by it and
+  `companyFounders`; `founderBands` is generic over the table it narrows, so the deal no longer merges twice.
+- **Left open (not asked for):** no test pins `SEATS_KEPT` at 2 (1 passes every test), though the note cloud reads
+  the next bar's notes up to 0.46 s early, so with one kept a mid-bar edit in a bar's last steps would be heard
+  early; and the cost bar (§8.3) stays missed, about 0.03 % of a step at 200 BPM for a company of six.

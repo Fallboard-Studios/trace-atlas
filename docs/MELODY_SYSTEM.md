@@ -580,8 +580,11 @@ full (the founder band, below).
 ### The lead's lift
 
 The first lead of a company with a chair out sits `SEAT_LEAD_MARGIN_DB` (3 dB, `audioEngine/headroom.ts`) over its
-loudest chair as each sounds: `leadLiftDb` in `loudnessFloor.ts`, worked out once a measure in the engine
-(`takeSeatLifts`). A later lead is neither one of its chairs nor lifted. The bus side is in
+loudest chair by voice: `leadLiftDb` in `loudnessFloor.ts`, worked out once a measure (`takeSeatLifts`,
+`audioEngine/busLifts.ts`) from the lead's voice level and each chair's voice level and floor lift. Volume is not
+read: it acts on top, so a lead or chair turned up or down, by hand or by a swell, is heard so across bar lines. A
+seeded member takes its founder's Volume ([COMPANIES.md](COMPANIES.md)), so out of the box the lead comes out about
+3 dB over its chairs. A later lead is neither one of its chairs nor lifted. The bus side is in
 [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline).
 
 ### What a user's edit does

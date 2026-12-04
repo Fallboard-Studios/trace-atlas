@@ -26,8 +26,8 @@ below. A stage's own item that has no number yet takes one when its interview op
   a company that is cast sings its lead's melody with harmonies by seat; the paused melody interview resumed and
   closed on 2026-12-03 ([intent](../intent/company-melody.md)); spec written the same day
   ([spec](../specs/COMPANY_MELODY.md)) and approved with its plan ([plan](../tasks/COMPANY_MELODY.md), 25 tasks, Gate A
-  after Task 9, Gate B after Task 20); **done** on `feature/company-melody` 2026-12-03, both gates passed, the merge his
-  PR; Stage 3 is next ([scope](../ideas/songs-and-sections.md#scope-in-order), step 2).
+  after Task 9, Gate B after Task 20); **done** on `feature/company-melody` 2026-12-03, both gates passed, the five-axis
+  review's follow-ups built 2026-12-04, the merge his PR; Stage 3 is next ([scope](../ideas/songs-and-sections.md#scope-in-order), step 2).
 
 ## Stage 3 — How busy
 

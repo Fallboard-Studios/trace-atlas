@@ -632,7 +632,9 @@ at three widths passed on 2026-11-15 (Fleet Params, then the robot, company and 
 ([spec](../specs/COMPANY_MELODY.md), its five questions on their defaults); plan written
 ([plan](../tasks/COMPANY_MELODY.md), 25 tasks, Gate A after Task 9, Gate B after Task 20). Built 2026-12-03 on
 `feature/company-melody` (Tasks 1 to 24), Gate A and Gate B passed ([As built](../specs/COMPANY_MELODY.md#8-as-built));
-the merge is pending, his PR, then Task 25 archives this entry.** Step 2 of
+the five-axis review's follow-ups built 2026-12-04 (a seeded member takes its founder's Volume, the lead's lift reads
+voices: [§8.6](../specs/COMPANY_MELODY.md#86-after-the-five-axis-review-2026-12-03-built-2026-12-04)); the merge is
+pending, his PR, then Task 25 archives this entry.** Step 2 of
 [songs and sections](../ideas/songs-and-sections.md#scope-in-order) and Stage 2 of [plan.md](plan.md): whenever a
 section casts a company, the company sings its lead's melody by seat. The lead is its first member in roster order
 and plays its own melody, developed on the company's journey; the other members take second and third chair round

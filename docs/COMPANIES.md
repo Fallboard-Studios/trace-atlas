@@ -37,10 +37,13 @@ Freelance robot is always an original: the 30 % roll that once let any robot cop
 - **A member inherits** (`spawnRobot(localeId, { …, founderIndex })`, which reads the founder from the store at that
   index): `audioAttributes` (the voice), `octaveRange`, `rhythmicDensity`, `rhythmicMotifLength`, `noteVariance`,
   `pitchRepeat`, `journeyMaxIntensity` (the melody journey's bound, since roadmap 92), `dynamics`, `rests`, `accents`,
-  `lfoLinks` and the five sends (`reverbSend`, `delaySend`, `gritSend`, `shimmerSend`, `doubleSend`), so a section
-  sits in one space.
-- **A member keeps its own** id, name, identity colour, gem, `compositionSeed`, master volume (drawn as an original's,
-  over the inherited register) and pan (Auto at centre, as every robot starts). Its own composition seed gives it its
+  `lfoLinks`, the five sends (`reverbSend`, `delaySend`, `gritSend`, `shimmerSend`, `doubleSend`), so a section
+  sits in one space, and `masterVolume` (roadmap 99, after the five-axis review), so a company starts at one Volume
+  and its lead's lift, worked out by voice, puts the lead about 3 dB over its chairs
+  ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-leads-lift)). Until then a member drew its own, as an original does, up to
+  8 dB off its founder's.
+- **A member keeps its own** id, name, identity colour, gem, `compositionSeed` and pan (Auto at centre, as every
+  robot starts). Its own composition seed gives it its
   own notes. It does not keep its own coming and going: the song form casts a company whole (see "What a company is to
   the song", below).
 - **The rhythm follows from the settings.** A rhythm belongs to the world and the rhythm shape, the onsets that a
@@ -64,7 +67,7 @@ Freelance robot is always an original: the 30 % roll that once let any robot cop
   freelancers carry none. Only the deal reads it (below). It is set at spawn, never edited, never shown and never
   diffed into a session (regenerated from the seed), and a robot moved by hand into another company keeps it.
 - **The baselines mirror spawn.** `generateRobotRosterBaseline` gives a member its founder's baseline with its own
-  name and volume (`generateRobotAudioBaseline` is an original's only), so an untouched world still saves as
+  name (`generateRobotAudioBaseline` is an original's only), so an untouched world still saves as
   `robotOverrides: {}` ([SESSION_STORAGE.md](SESSION_STORAGE.md)).
 
 Over the 121 grid worlds, 4 to 7 robots a world are members (mean 5.84; 5.95 on the plain draws), so a world has between 5 and 8 distinct
