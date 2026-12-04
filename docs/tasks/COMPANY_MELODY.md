@@ -611,7 +611,7 @@ ending with the session's attribution line.
 
 ## Phase 3: The registry and the engine
 
-- [ ] **Task 11: `melodyRegistry.ts` — `barOnMeasure`, the lead's bar for a measure (a refactor)**
+- [x] **Task 11: `melodyRegistry.ts` — `barOnMeasure`, the lead's bar for a measure (a refactor)**
 
   **Description:** `entriesOnStep` is split: `barOnMeasure(robotId, registered, robot, worldKey, bpmTop, measure)`
   hands back `{ byStep, level, floor, key }` (the home `byStep` with key `home` at position 0 or for a Click Track or
@@ -626,12 +626,18 @@ ending with the session's attribution line.
   commit names them as the pin.
 
   **Acceptance criteria:**
-  - [ ] Every `AudioEngine.test.ts` case on `stepNotes` passes unmodified.
-  - [ ] `entriesForStep`'s output is identical before and after for the three new cases.
+  - [x] Every `AudioEngine.test.ts` case on `stepNotes` passes unmodified.
+  - [x] `entriesForStep`'s output is identical before and after for the three new cases.
+
+  **As built:** `barOnMeasure` hands back `{ byStep, level, floor, key }` (`HOME_KEY` = `'home'`); the developed key
+  moved into `developedKey` and the build into `developedBar`, both read by `barOnMeasure`. The pin has five cases,
+  the plan's three plus a step with no note and a robot the store does not hold; they passed on today's code before
+  the split and after it. Mutants run by hand, each killed (1 fail): always the home bar; the level dropped; the click
+  track developed; a storeless robot read into a journey.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/audioEngine/melodyRegistry.test.ts src/engine/AudioEngine.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/audioEngine/melodyRegistry.test.ts src/engine/AudioEngine.test.ts` passes (553).
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** None (Phase 3 may start while Gate A is read; nothing here changes what is heard).
 

@@ -137,15 +137,71 @@ export function registeredEvents(robotId: string): MelodyEvent[] {
   return out;
 }
 
+/** The key of a robot's home bar (barOnMeasure): what it registered. */
+const HOME_KEY = 'home';
+
+/** A robot's whole bar for one measure (barOnMeasure): its entries by step, its journey level there (0 at home, off
+ *  its journey and on the click track), its floor (set with a journey read) and the key the bar is kept under. */
+interface MeasureBar {
+  byStep: EntriesByStep;
+  level: number;
+  floor?: number;
+  key: string;
+}
+
 /**
- * One robot's entries on `at.step`, from its melody for `at.measure` (melody journey §1.7): the stored robot's journey
- * (robotJourney: its key and two bounds) and the registered melody's calm limit give the position and the trip
- * (journeyAt), and developMelody the events there, on that trip's path. The developed events by step are kept per
- * robot for the DEVELOPED_KEPT positions it read most recently and rebuilt only when the position, the trip or an
- * input (the floor, the seed, the octave range, the journey) changes. A robot the store does not
- * hold, a Click Track robot, and a robot at position 0 play what is registered. The accent stays on the home event
- * that had it (by id); a note a change adds is never accented. Away from a level of 0 each entry handed back is a copy
- * carrying the level and the robot's floor, for the performance to follow (stepNotes).
+ * One robot's bar for `measure` (melody journey §1.7; roadmap 99 Task 11): the stored robot's journey (robotJourney: its
+ * key and two bounds) and the registered melody's calm limit give the position and the trip (journeyAt), and
+ * developMelody the events there, on that trip's path. The developed bar is kept per robot for the DEVELOPED_KEPT
+ * positions it read most recently and rebuilt only when the position, the trip or an input (the floor, the seed, the
+ * octave range, the journey) changes. A robot the store does not hold, a Click Track robot, and a robot at position 0
+ * play what is registered, under HOME_KEY. The accent stays on the home event that had it (by id); a note a change adds
+ * is never accented. The whole bar is reachable so a chair can be moved from its lead's (Task 12).
+ */
+function barOnMeasure(
+  robotId: string,
+  registered: RegisteredRobot,
+  robot: Robot | undefined,
+  worldKey: string,
+  bpmTop: number,
+  measure: number,
+): MeasureBar {
+  if (registered.clickTrack || !robot) return { byStep: registered.byStep, level: 0, key: HOME_KEY };
+  const journey = robotJourney(robot, worldKey, bpmTop);
+  const bounds = { maxIntensity: journey.maxIntensity, maxTime: journey.maxTime, calmLimit: calmLimit(registered.melody) };
+  const { position, trip, level } = journeyAt(journey.key, bounds, measure);
+  if (position === 0) return { byStep: registered.byStep, level, floor: journey.floor, key: HOME_KEY };
+  const key = developedKey(journey, position, trip);
+  return { byStep: developedBar(robotId, registered, journey, position, trip, key), level, floor: journey.floor, key };
+}
+
+/** The key a developed bar is kept under: the changes take a different path each trip, so the trip (and the journey
+ *  it is counted on) is part of what a developed melody is. */
+function developedKey(journey: RobotJourney, position: number, trip: number): string {
+  return `${position}:${journey.floor}:${journey.seed}:${journey.octaveRange?.join('-') ?? ''}:${trip}:${journey.key}`;
+}
+
+/** One robot's bar at a position other than home, on `trip`'s path: built by developMelody and kept under `key`. */
+function developedBar(
+  robotId: string,
+  registered: RegisteredRobot,
+  journey: RobotJourney,
+  position: number,
+  trip: number,
+  key: string,
+): EntriesByStep {
+  return keptByStep(registered.developed, key, () =>
+    developMelody(registered.melody, position, { ...journey, variation: { key: journey.key, trip } }).map((event) => ({
+      robotId,
+      event,
+      isGroupAccent: registered.accented.has(event.id),
+    })),
+  );
+}
+
+/**
+ * One robot's entries on `at.step`, from its bar for `at.measure` (barOnMeasure). Away from a level of 0 each entry
+ * handed back is a copy carrying the level and the robot's floor, for the performance to follow (stepNotes).
  */
 function entriesOnStep(
   robotId: string,
@@ -155,36 +211,11 @@ function entriesOnStep(
   bpmTop: number,
   at: MusicPosition,
 ): MelodyEventEntry[] | undefined {
-  if (registered.clickTrack || !robot) return registered.byStep.get(at.step);
-  const journey = robotJourney(robot, worldKey, bpmTop);
-  const bounds = { maxIntensity: journey.maxIntensity, maxTime: journey.maxTime, calmLimit: calmLimit(registered.melody) };
-  const { position, trip, level } = journeyAt(journey.key, bounds, at.measure);
-  const onStep = position === 0 ? registered.byStep.get(at.step) : developedOnStep(robotId, registered, journey, position, trip, at.step);
+  const { byStep, level, floor } = barOnMeasure(robotId, registered, robot, worldKey, bpmTop, at.measure);
+  const onStep = byStep.get(at.step);
   // The level moves every measure, so it rides on a copy of each entry; the kept entries stay as they were built.
   if (!onStep || level === 0) return onStep;
-  return onStep.map((entry) => ({ ...entry, level, floor: journey.floor }));
-}
-
-/** One robot's entries on `step` at a position other than home, on `trip`'s path: built by developMelody and kept
- *  (entriesOnStep). */
-function developedOnStep(
-  robotId: string,
-  registered: RegisteredRobot,
-  journey: RobotJourney,
-  position: number,
-  trip: number,
-  step: number,
-): MelodyEventEntry[] | undefined {
-  // The changes take a different path each trip, so the trip (and the journey it is counted on) is part of what a
-  // developed melody is.
-  const kept = `${position}:${journey.floor}:${journey.seed}:${journey.octaveRange?.join('-') ?? ''}:${trip}:${journey.key}`;
-  return keptByStep(registered.developed, kept, () =>
-    developMelody(registered.melody, position, { ...journey, variation: { key: journey.key, trip } }).map((event) => ({
-      robotId,
-      event,
-      isGroupAccent: registered.accented.has(event.id),
-    })),
-  ).get(step);
+  return onStep.map((entry) => ({ ...entry, level, floor }));
 }
 
 /**
