@@ -213,3 +213,44 @@ export function layGroups(input: GroupsInput): { groups: LaidGroup[]; take: numb
     });
   return { groups, take: roll.take };
 }
+
+// ========================================
+// WHO IS OUT ON A BAR, AND A BORROWER'S GROUPS (§1.5, A8)
+// ========================================
+
+/** What these read of a laid section: its groups, and for a neighbour its first bar and its bars. songForm.ts's
+ *  LaidSection fits it. */
+interface Grouped {
+  start: number;
+  bars: number;
+  groups: readonly LaidGroup[];
+}
+
+/** The laid groups out on `measure` (§1.5): those whose spell holds it, in their laid order, so the group in front
+ *  first. None outside the section, and none in a gap. Reads the section's groups alone. */
+export function groupsOutOn(section: Pick<Grouped, 'groups'>, measure: number): LaidGroup[] {
+  return section.groups.filter((group) => group.from <= measure && measure <= group.to);
+}
+
+/** The robots out on `measure` (§1.5): groupsOutOn's, each once, the group in front's first. */
+export function outOn(section: Pick<Grouped, 'groups'>, measure: number): string[] {
+  return [...new Set(groupsOutOn(section, measure).flatMap((group) => group.ids))];
+}
+
+/**
+ * A borrower's groups (§1.5, A8): the groups `neighbour` has out on its last bar for a `'before'` borrower, on its
+ * first for a `'next'`, each out for the borrower's whole length (`bars` from `start`) with its order, its weight and
+ * its `own` kept, and no fade: so nobody goes home for a small section, and a song that ends full ends with everyone. A
+ * group that left the neighbour partway is not out on its last bar and stays home. A copy of each group's robots.
+ * Reads the neighbour's groups, first bar and bars, nothing else.
+ */
+export function borrowGroups(neighbour: Grouped, borrows: 'before' | 'next', start: number, bars: number): LaidGroup[] {
+  const edge = borrows === 'before' ? neighbour.start + neighbour.bars - 1 : neighbour.start;
+  return groupsOutOn(neighbour, edge).map((group) => ({
+    ids: [...group.ids],
+    from: start,
+    to: start + bars - 1,
+    weight: group.weight,
+    ...(group.own ? { own: true as const } : {}),
+  }));
+}

@@ -678,7 +678,7 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   under one bar; every section on the first section's stream. The survivor, a fade held to half the section rather
   than the spell, is equivalent while the cap never binds.
 
-- [ ] **Task 10: `sectionGroups.ts` — who is out on a bar, and a borrower's groups**
+- [x] **Task 10: `sectionGroups.ts` — who is out on a bar, and a borrower's groups**
 
   **Description:** `groupsOutOn(section, measure)`: the laid groups whose spell holds the measure, the group in
   front first. `outOn(section, measure)`: their robots, each once. `borrowGroups(neighbour, edge, start, bars)`: the
@@ -692,18 +692,27 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   gap has nobody out.
 
   **Acceptance criteria:**
-  - [ ] The group in front is out on every bar of its section and first in every answer.
-  - [ ] A borrower's groups all span it, and its group in front is its neighbour's.
-  - [ ] Nothing here reads a tempo, a roster or a stream.
+  - [x] The group in front is out on every bar of its section and first in every answer.
+  - [x] A borrower's groups all span it, and its group in front is its neighbour's.
+  - [x] Nothing here reads a tempo, a roster or a stream.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/sectionGroups.test.ts` passes.
+  - [x] `npx vitest run src/engine/sectionGroups.test.ts` passes.
 
   **Dependencies:** Task 8.
 
   **Files:** `src/engine/sectionGroups.ts`, `src/engine/sectionGroups.test.ts`
 
   **Estimated scope:** S (three small functions)
+
+  **As built (2026-12-04):** as planned, 12 cases. `borrowGroups`'s second argument is `borrows` (`'before'` or
+  `'next'`, as `CAST_ROWS` writes it), not a measure: the neighbour's edge bar comes from its own start and bars.
+  The borrower's take is not here; Task 12 copies the neighbour's. `outOn` lists a robot once even if two groups
+  held it (they never do: `songGroups` is a partition). A test proxy throws on reading anything of a section but
+  its groups, start and bars. Ten mutants by hand, each killed: a spell's first bar left out of it; its last bar;
+  the borrowers' edges swapped; a `'before'` borrower reading the bar after its neighbour; every group of the
+  neighbour borrowed; a borrowed group keeping its fade; losing `own`; its robots not copied; a borrower a bar too
+  long; a robot in two groups listed twice.
 
 - [ ] **Task 11: `sectionGroups.ts` — `partsAt` and `ownIds`, a robot's part on a bar**
 

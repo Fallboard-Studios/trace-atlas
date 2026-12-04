@@ -3,9 +3,12 @@ import { describe, expect, it } from 'vitest';
 
 import {
   barsFor,
+  borrowGroups,
   fadeBarsFor,
   groupFullness,
+  groupsOutOn,
   layGroups,
+  outOn,
   typeRollOf,
   type GroupsInput,
   type TypeRoll,
@@ -645,5 +648,139 @@ describe('a spell s two rolls (§1.8, §1.10)', () => {
       return JSON.stringify(at(1)) !== JSON.stringify(at(3));
     });
     expect(differ.length).toBeGreaterThan(50);
+  });
+});
+
+// ========================================
+// WHO IS OUT ON A BAR, AND A BORROWER'S GROUPS (§1.5, A8)
+// ========================================
+
+/** The spec's chorus as laid (§1.5, §1.6): 32 bars from measure 100, the group in front and the first behind for all
+ *  of it, the second behind joining on bar 15 (measure 114), weights 1.9, 1.2 and 1.6, a take of 0.8. */
+const SPEC_CHORUS = {
+  start: 100,
+  bars: 32,
+  map: [44, 60, 70],
+  take: 0.8,
+  groups: [
+    { ids: ['f1', 'f2'], from: 100, to: 131, weight: 1.9 },
+    { ids: ['a1'], from: 100, to: 131, weight: 1.2 },
+    { ids: ['b1', 'b2'], from: 114, to: 131, weight: 1.6 },
+  ] as LaidGroup[],
+};
+
+/** A section with every kind of group: in front; behind on its own melodies; one that left on bar 18 (measure 117);
+ *  and one fading in over 3 bars from bar 21 (measure 120). */
+const MIXED = {
+  start: 100,
+  bars: 32,
+  groups: [
+    { ids: ['f1', 'f2'], from: 100, to: 131, weight: 1.9 },
+    { ids: ['a1'], from: 100, to: 131, weight: 1.2, own: true },
+    { ids: ['c1', 'c2'], from: 100, to: 117, weight: 1.4 },
+    { ids: ['b1', 'b2'], from: 120, to: 131, weight: 1.6, fadeBars: 3 },
+  ] as LaidGroup[],
+};
+
+/** A section that throws on reading anything but its groups, its start and its bars. */
+function watched<T extends object>(section: T): T {
+  return new Proxy(section, {
+    get(target, prop) {
+      if (prop !== 'groups' && prop !== 'start' && prop !== 'bars') throw new Error(`read ${String(prop)}`);
+      return target[prop as keyof T];
+    },
+  });
+}
+
+describe('groupsOutOn and outOn (§1.5): who is out on a bar', () => {
+  it('has two groups out on the spec s chorus on bar 14 and three on bar 15', () => {
+    expect(groupsOutOn(SPEC_CHORUS, 113)).toEqual(SPEC_CHORUS.groups.slice(0, 2));
+    expect(groupsOutOn(SPEC_CHORUS, 114)).toEqual(SPEC_CHORUS.groups);
+    expect(outOn(SPEC_CHORUS, 113)).toEqual(['f1', 'f2', 'a1']);
+    expect(outOn(SPEC_CHORUS, 114)).toEqual(['f1', 'f2', 'a1', 'b1', 'b2']);
+  });
+
+  it('counts a spell s first and last bars in it, and the bars either side out of it', () => {
+    expect(outOn(MIXED, 117)).toContain('c1');
+    expect(outOn(MIXED, 118)).not.toContain('c1');
+    expect(outOn(MIXED, 119)).not.toContain('b1');
+    expect(outOn(MIXED, 120)).toContain('b1');
+  });
+
+  it('puts the group in front out on every bar of its section, first in every answer', () => {
+    for (let measure = 100; measure <= 131; measure += 1) {
+      expect(groupsOutOn(MIXED, measure)[0], `${measure}`).toBe(MIXED.groups[0]);
+      expect(outOn(MIXED, measure).slice(0, 2), `${measure}`).toEqual(['f1', 'f2']);
+    }
+  });
+
+  it('has nobody out outside the section, nor in a gap', () => {
+    expect(outOn(MIXED, 99)).toEqual([]);
+    expect(outOn(MIXED, 132)).toEqual([]);
+    expect(groupsOutOn({ groups: [] }, 100)).toEqual([]);
+    expect(outOn({ groups: [] }, 100)).toEqual([]);
+  });
+
+  it('lists a robot once, even in two groups', () => {
+    const doubled = { groups: [{ ids: ['x', 'y'], from: 0, to: 9, weight: 2 }, { ids: ['y', 'z'], from: 0, to: 9, weight: 1 }] };
+    expect(outOn(doubled, 4)).toEqual(['x', 'y', 'z']);
+  });
+
+  it('reads nothing of a section but its groups', () => {
+    expect(groupsOutOn(watched(MIXED), 121)).toEqual(groupsOutOn(MIXED, 121));
+    expect(outOn(watched(MIXED), 121)).toEqual(outOn(MIXED, 121));
+  });
+});
+
+describe('borrowGroups (§1.5, A8): a small section or an outro keeps out whoever is out beside it', () => {
+  it('gives a before borrower of the spec s chorus the three groups of its bar 32, for the borrower s whole length', () => {
+    expect(borrowGroups(SPEC_CHORUS, 'before', 132, 4)).toEqual([
+      { ids: ['f1', 'f2'], from: 132, to: 135, weight: 1.9 },
+      { ids: ['a1'], from: 132, to: 135, weight: 1.2 },
+      { ids: ['b1', 'b2'], from: 132, to: 135, weight: 1.6 },
+    ]);
+  });
+
+  it('gives a next borrower of the spec s chorus the two groups of its bar 1', () => {
+    expect(borrowGroups(SPEC_CHORUS, 'next', 96, 4)).toEqual([
+      { ids: ['f1', 'f2'], from: 96, to: 99, weight: 1.9 },
+      { ids: ['a1'], from: 96, to: 99, weight: 1.2 },
+    ]);
+  });
+
+  it('borrows no group that left partway, keeps own, and takes a fading group in at full', () => {
+    expect(borrowGroups(MIXED, 'before', 132, 2)).toEqual([
+      { ids: ['f1', 'f2'], from: 132, to: 133, weight: 1.9 },
+      { ids: ['a1'], from: 132, to: 133, weight: 1.2, own: true },
+      { ids: ['b1', 'b2'], from: 132, to: 133, weight: 1.6 },
+    ]);
+    expect(borrowGroups(MIXED, 'next', 90, 10)).toEqual([
+      { ids: ['f1', 'f2'], from: 90, to: 99, weight: 1.9 },
+      { ids: ['a1'], from: 90, to: 99, weight: 1.2, own: true },
+      { ids: ['c1', 'c2'], from: 90, to: 99, weight: 1.4 },
+    ]);
+  });
+
+  it('spans the borrower with every group, its neighbour s group in front first', () => {
+    for (const [borrows, start, bars] of [
+      ['before', 132, 1],
+      ['before', 132, 9],
+      ['next', 95, 5],
+    ] as const) {
+      const groups = borrowGroups(MIXED, borrows, start, bars);
+      expect(groups[0].ids).toEqual(MIXED.groups[0].ids);
+      for (const group of groups) expect([group.from, group.to]).toEqual([start, start + bars - 1]);
+    }
+  });
+
+  it('borrows nobody from a gap', () => {
+    expect(borrowGroups({ start: 200, bars: 6, groups: [] }, 'before', 206, 2)).toEqual([]);
+  });
+
+  it('copies each group s robots, and reads nothing of the neighbour but its groups, start and bars', () => {
+    const borrowed = borrowGroups(watched(MIXED), 'before', 132, 2);
+    expect(borrowed).toEqual(borrowGroups(MIXED, 'before', 132, 2));
+    borrowed[0].ids.push('late');
+    expect(MIXED.groups[0].ids).toEqual(['f1', 'f2']);
   });
 });
