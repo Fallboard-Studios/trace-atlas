@@ -91,3 +91,18 @@ export function stepInPalette(
   const back = step(-pitchStep);
   return inside(back) ? back : own;
 }
+
+/**
+ * A chord's ladder (docs/specs/COMPANY_MELODY.md §1.5; the parts bin's, roadmap 95 C1): the slots of its distinct
+ * pitch classes, lowest to highest from C, each the first slot that holds it, so stepInPalette's classes as slots.
+ * Four to six rungs on today's table. One octave and no wrap of its own: a chair walks it octave on octave
+ * (companySeats' chairSlot). Pure.
+ */
+export function chordLadder(palette: readonly string[]): number[] {
+  const firsts: { pc: number; slot: number }[] = [];
+  palette.forEach((name, slot) => {
+    const pc = pitchClass(name);
+    if (!firsts.some((rung) => rung.pc === pc)) firsts.push({ pc, slot });
+  });
+  return firsts.sort((a, b) => a.pc - b.pc).map((rung) => rung.slot);
+}

@@ -321,7 +321,7 @@ ending with the session's attribution line.
 
 ## Phase 2: The seats, pure
 
-- [ ] **Task 4: `harmonySystem.ts` — `chordLadder(palette)`**
+- [x] **Task 4: `harmonySystem.ts` — `chordLadder(palette)`**
 
   **Description:** The parts bin's function, verbatim, beside `stepInPalette`: the slots of a chord's distinct pitch
   classes, lowest to highest from C, each the first slot that holds its class. Four to six rungs on today's twelve
@@ -332,12 +332,16 @@ ending with the session's attribution line.
   the test with a repeat later keeps the first slot. Mutant: the last slot kept for a repeat.
 
   **Acceptance criteria:**
-  - [ ] `chordLadder(chordRow(r))` for r in 0 to 11 is sorted by pitch class with no class twice.
-  - [ ] A class the row holds in two slots maps to the lower slot.
+  - [x] `chordLadder(chordRow(r))` for r in 0 to 11 is sorted by pitch class with no class twice.
+  - [x] A class the row holds in two slots maps to the lower slot.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/harmonySystem.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/harmonySystem.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
+
+  **As built:** verbatim from the parts bin. Two more cases than the plan names: two spellings of one class (Eb, D#)
+  are one rung, and a one-class row is one rung. Mutants run by hand: the last slot kept for a repeat (16 fail); the
+  rungs in slot order, not pitch order (14 fail).
 
   **Dependencies:** None.
 
