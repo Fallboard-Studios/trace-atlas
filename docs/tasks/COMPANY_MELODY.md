@@ -17,8 +17,8 @@ lead's melody. Task 10 built the first two the same day (the chord-pulse count n
 the same day, stopped at Checkpoint C for Crawford's review. Phase 4 (Tasks 17 to 20) built the same day, stopped
 at Gate B (Checkpoint D): the cost bar missed (Results, "Task 20"), the browser runs seen, not heard. Gate B passed
 the same day, nothing moved; on the cost he chose a memo of a chair's `seatChair` (Results, "Gate B"), built as Task
-21 (about 6.5 µs a chair off; the bar still missed). The docs, Tasks 22 to 24, written the same day. Next:
-Checkpoint Complete, then Crawford's PR; Task 25 after the merge.
+21 (about 6.5 µs a chair off; the bar still missed). The docs, Tasks 22 to 24, written the same day, and
+Checkpoint Complete run. Next: Crawford's PR; Task 25 after the merge.
 
 ## Overview
 
@@ -1197,11 +1197,17 @@ ending with the session's attribution line.
   **Estimated scope:** XS (docs only)
 
 ### Checkpoint: Complete
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] Every automated acceptance criterion across the tasks is met; every box above is ticked or its miss named.
-- [ ] Docs reflect the shipped API: every documented name spot-checked against source.
-- [ ] Any Look not done this session is named here, never silently skipped.
-- [ ] Ready for Crawford's PR. **He opens and merges it.**
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+      Run 2026-12-03 after Task 24: 375 files, 15,280 pass, 0 fail, 1 skipped (+6: Task 21's cases); types clean;
+      lint 0 errors (the 4 old warnings); build clean (the old chunk-size and dynamic-import notices).
+- [x] Every automated acceptance criterion across the tasks is met; every box above is ticked or its miss named.
+      Named misses: the cost bar (§5.5), missed at Task 20 and still missed after Task 21's memo (Results, "Task
+      21"); Task 25 waits on the merge. Checkpoints A and C's "Reviewed with Crawford" boxes are his.
+- [x] Docs reflect the shipped API: every documented name spot-checked against source (Tasks 22 to 24's As built).
+- [x] Any Look not done this session is named here, never silently skipped. No browser look was run after Task 21:
+      the memo changes no note (the leads run's tables read as at Task 10, and the registry's cases pin the chair's
+      notes to a fresh draw), so Task 20's runs and Gate B's listen stand for it.
+- [x] Ready for Crawford's PR. **He opens and merges it.**
 
 - [ ] **Task 25: the archive, after the merge**
 
