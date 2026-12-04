@@ -5,12 +5,16 @@
 // ids, and everything read on a bar is a function of the laid section and the measure. No store, no clock, no Tone, no
 // GSAP, and no songForm.ts (which reads this module).
 import alea from 'alea';
-import { placeName, ratingAt } from './songMap';
+import { placeName, ratingAt, sectionDraws } from './songMap';
 import {
   ALLOWANCE_AT_66,
   ALLOWANCE_AT_75,
   BEATS_PER_MEASURE,
   GROUP_WEIGHT_MAX,
+  JOIN_FADE_ODDS,
+  JOIN_FADE_SECONDS,
+  OWN_ODDS_MAX,
+  OWN_ODDS_MIN,
   RATING_BRACKETS,
   SPELL_EDGE_SECONDS,
   SPELL_MIN_SECONDS,
@@ -122,6 +126,8 @@ export interface GroupsInput {
   worldKey: string;
   /** The song's place in the setlist (songForm.ts's songPlace). */
   place: number;
+  /** The section's place in the song: its own stream (songMap.ts's sectionDraws), which its groups' rolls read. */
+  index: number;
   type: SectionType;
   /** Its first bar's measure, its bars and its map (songMap.ts). */
   start: number;
@@ -133,6 +139,25 @@ export interface GroupsInput {
   groups: readonly (readonly string[])[];
 }
 
+/** The tops of the brackets a rating can be in (§1.8): 0 to 33, 34 to 50, 51 to 66, 67 to 75 and 76 to 100. */
+const BRACKET_TOPS = [...RATING_BRACKETS, 100];
+
+/** The odds a group behind plays its members' own melodies at `rating` (§1.8): OWN_ODDS_MIN at the floor of the
+ *  bracket the rating is in, OWN_ODDS_MAX at its top, a straight line between. */
+function ownOddsAt(rating: number): number {
+  const bracket = BRACKET_TOPS.findIndex((top) => rating <= top);
+  const top = BRACKET_TOPS[bracket];
+  const floor = bracket > 0 ? BRACKET_TOPS[bracket - 1] + 1 : 0;
+  return OWN_ODDS_MIN + ((OWN_ODDS_MAX - OWN_ODDS_MIN) * (rating - floor)) / (top - floor);
+}
+
+/** A fade in's bars at `bpm` for a spell of `spellBars` (§1.10): JOIN_FADE_SECONDS to the nearest bar, at least one,
+ *  at most half the spell. With the first cuts the half never binds (a partway spell is 36 seconds or more). */
+export function fadeBarsFor(bpm: number, spellBars: number): number {
+  const bars = Math.round((JOIN_FADE_SECONDS * bpm) / (BEATS_PER_MEASURE * 60));
+  return Math.max(1, Math.min(bars, Math.floor(spellBars / 2)));
+}
+
 /**
  * A section's groups and the take (§1.5): the group in front first, out for the whole section with the largest weight
  * (A11); then each group behind in its type's order, with that order's join rating and weight. A group behind is
@@ -142,9 +167,17 @@ export interface GroupsInput {
  * it, both in bars at `bpm`. A spell with an edge partway and shorter than SPELL_MIN_SECONDS is dropped; one that
  * covers the section is kept, however short. A group never wanted is not laid, so a song of three groups lays at most
  * three. Each group's robots are a copy.
+ *
+ * Each group behind takes two rolls from the section's own stream (sectionDraws, draws 3 to 8), by its place in the
+ * order of coming out, so the same draws whichever groups the song has, and used or not (§1.8, §1.10, A15). It is
+ * `own` when its own roll is under the odds at the rating on its spell's first bar (ownOddsAt). It fades in when it
+ * joins partway and its fade roll is under JOIN_FADE_ODDS, over fadeBarsFor's bars. A group out from the first bar,
+ * and the group in front, never fade; the group in front is never `own`. Either is left out, not false or 0, where it
+ * does not apply.
  */
 export function layGroups(input: GroupsInput): { groups: LaidGroup[]; take: number } {
   const roll = typeRollOf(input.worldKey, input.place, input.type);
+  const draws = sectionDraws(input.worldKey, input.place, input.index);
   const [front, ...behind] = input.groups;
   if (!front) return { groups: [], take: roll.take };
 
@@ -167,7 +200,16 @@ export function layGroups(input: GroupsInput): { groups: LaidGroup[]; take: numb
       const to = input.bars - 1 - lastWanted < lead ? last : first + lastWanted;
       const partway = from > first || to < last;
       if (partway && to - from + 1 < least) return;
-      groups.push({ ids: [...behind[at]], from, to, weight: roll.behind[k] });
+      const own = draws[6 + k] < ownOddsAt(ratings[from - first] ?? 0);
+      const fades = from > first && draws[3 + k] < JOIN_FADE_ODDS;
+      groups.push({
+        ids: [...behind[at]],
+        from,
+        to,
+        weight: roll.behind[k],
+        ...(own ? { own: true as const } : {}),
+        ...(fades ? { fadeBars: fadeBarsFor(input.bpm, to - from + 1) } : {}),
+      });
     });
   return { groups, take: roll.take };
 }

@@ -1,12 +1,24 @@
 import alea from 'alea';
 import { describe, expect, it } from 'vitest';
 
-import { barsFor, groupFullness, layGroups, typeRollOf, type GroupsInput, type TypeRoll } from './sectionGroups';
-import { ratingAt } from './songMap';
+import {
+  barsFor,
+  fadeBarsFor,
+  groupFullness,
+  layGroups,
+  typeRollOf,
+  type GroupsInput,
+  type TypeRoll,
+} from './sectionGroups';
+import { ratingAt, sectionDraws } from './songMap';
 import {
   ALLOWANCE_AT_66,
   ALLOWANCE_AT_75,
   GROUP_WEIGHT_MAX,
+  JOIN_FADE_ODDS,
+  JOIN_FADE_SECONDS,
+  OWN_ODDS_MAX,
+  OWN_ODDS_MIN,
   RATING_BRACKETS,
   SPELL_EDGE_SECONDS,
   SPELL_MIN_SECONDS,
@@ -248,6 +260,7 @@ const SPEC_KEY = 'busy-chorus:9500';
 const chorus = (over: Partial<GroupsInput> = {}): GroupsInput => ({
   worldKey: SPEC_KEY,
   place: 1,
+  index: 3,
   type: 'chorus',
   start: 100,
   bars: 32,
@@ -491,5 +504,146 @@ describe('layGroups (§1.5): a section s groups and their spells', () => {
       }
     }
     expect(broken).toEqual([]);
+  });
+});
+
+// ========================================
+// A SPELL'S TWO ROLLS: OWN MELODIES AND THE FADE IN (§1.8, §1.10)
+// ========================================
+
+/** The odds a group behind plays its members' own melodies at a rating, from the spec's words (§1.8): 0.1 at the floor
+ *  of the bracket the rating is in, 0.9 at its top, straight between. The brackets: 0-33, 34-50, 51-66, 67-75, 76-100. */
+function ownOddsAt(rating: number): number {
+  const brackets = [
+    [0, 33],
+    [34, 50],
+    [51, 66],
+    [67, 75],
+    [76, 100],
+  ];
+  const [floor, top] = brackets.find(([lo, hi]) => rating >= lo && rating <= hi)!;
+  return 0.1 + (0.8 * (rating - floor)) / (top - floor);
+}
+
+/** A fade's bars from the spec's words (§1.10): 8 seconds at the tempo to the nearest bar, at least one, at most half
+ *  the spell. */
+const expectedFade = (bpm: number, spellBars: number) => Math.max(1, Math.min(Math.round((8 * bpm) / 240), Math.floor(spellBars / 2)));
+
+describe('a spell s two rolls (§1.8, §1.10)', () => {
+  it('holds the first cuts: own odds 0.1 to 0.9 across a bracket, a fade 1 in 2 over 8 seconds', () => {
+    expect([OWN_ODDS_MIN, OWN_ODDS_MAX, JOIN_FADE_ODDS, JOIN_FADE_SECONDS]).toEqual([0.1, 0.9, 0.5, 8]);
+  });
+
+  it('rolls each group behind from its section s own stream, read at the rating on its spell s first bar', () => {
+    const rand = alea('roll-sweep');
+    const wrong: string[] = [];
+    for (let i = 0; i < 60; i += 1) {
+      for (const bpm of [25, 60, 100, 160]) {
+        for (const groups of [[F, A, B, C], [F, A, B], [F, C]]) {
+          const bars = 1 + Math.floor(rand() * 80);
+          const map = Array.from({ length: rand() < 0.5 ? 2 : 3 }, () => Math.round(rand() * 100));
+          const input = chorus({ worldKey: `roll-probe:${i}`, place: i % 3, index: i % 5, type: TYPES[i % 4], bpm, bars, map, groups });
+          const draws = sectionDraws(input.worldKey, input.place, input.index);
+          const laid = layGroups(input).groups;
+          const where = `${input.worldKey} ${input.index} ${bpm} BPM ${bars} bars [${map}] ${groups.length} groups`;
+          if ('own' in laid[0] || 'fadeBars' in laid[0]) wrong.push(`${where}: the group in front rolled`);
+          laid.slice(1).forEach((group, k) => {
+            const own = draws[6 + k] < ownOddsAt(ratingAt(input, group.from)!);
+            if (('own' in group) !== own || (own && group.own !== true)) wrong.push(`${where}: group ${k} own ${group.own}`);
+            const fades = group.from > input.start && draws[3 + k] < 0.5;
+            const fade = fades ? expectedFade(bpm, group.to - group.from + 1) : undefined;
+            if (group.fadeBars !== fade || ('fadeBars' in group) !== fades) wrong.push(`${where}: group ${k} fade ${group.fadeBars}`);
+          });
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it.each([
+    // [flat rating, the place in its bracket, the odds there]
+    [50, 'the top of 34 to 50', 0.9],
+    [51, 'the floor of 51 to 66', 0.1],
+    [66, 'the top of 51 to 66', 0.9],
+    [76, 'the floor of 76 to 100', 0.1],
+    [100, 'the top of 76 to 100', 0.9],
+  ])('puts a group out at %s, %s, on its own melodies about %s of the time', (rating, _where, odds) => {
+    let spells = 0;
+    let own = 0;
+    for (let i = 0; i < 1500; i += 1) {
+      for (const group of layGroups(chorus({ worldKey: `own-probe:${i}`, bars: 40, map: [rating, rating] })).groups.slice(1)) {
+        spells += 1;
+        if (group.own) own += 1;
+      }
+    }
+    expect(spells).toBeGreaterThan(1400);
+    expect(Math.abs(own / spells - odds)).toBeLessThan(0.03);
+  });
+
+  it('fades about half of the joins partway in, and never one out from the first bar', () => {
+    let partway = 0;
+    let faded = 0;
+    for (let i = 0; i < 1500; i += 1) {
+      // 60 bars at 100 BPM rising 20 to 90: every group behind joins partway.
+      for (const group of layGroups(chorus({ worldKey: `fade-probe:${i}`, bars: 60, map: [20, 90] })).groups.slice(1)) {
+        expect(group.from).toBeGreaterThan(100);
+        partway += 1;
+        if (group.fadeBars) faded += 1;
+      }
+      for (const group of layGroups(chorus({ worldKey: `fade-probe:${i}`, bars: 60, map: [90, 90] })).groups) {
+        expect(group).not.toHaveProperty('fadeBars');
+      }
+    }
+    expect(partway).toBeGreaterThan(2000);
+    expect(Math.abs(faded / partway - 0.5)).toBeLessThan(0.04);
+  });
+
+  it('fades over 3 bars at 100 BPM and 1 bar at 20 BPM', () => {
+    const fadesAt = (bpm: number, bars: number) =>
+      Array.from({ length: 200 }, (_, i) => layGroups(chorus({ worldKey: `fade-bars:${i}`, bpm, bars, map: [20, 90] })))
+        .flatMap((laid) => laid.groups)
+        .flatMap((group) => (group.fadeBars ? [group.fadeBars] : []));
+    expect(new Set(fadesAt(100, 60))).toEqual(new Set([3]));
+    expect(new Set(fadesAt(20, 20))).toEqual(new Set([1]));
+  });
+
+  it('counts a fade in bars: 8 seconds to the nearest bar, at least one, never over half the spell', () => {
+    expect(fadeBarsFor(100, 18)).toBe(3);
+    expect(fadeBarsFor(20, 18)).toBe(1);
+    expect(fadeBarsFor(5, 18)).toBe(1);
+    expect(fadeBarsFor(200, 40)).toBe(7);
+    expect(fadeBarsFor(200, 10)).toBe(5);
+    expect(fadeBarsFor(200, 9)).toBe(4);
+    expect(fadeBarsFor(100, 2)).toBe(1);
+    for (let bpm = 20; bpm <= 200; bpm += 1) {
+      for (let spell = 2; spell <= 40; spell += 1) expect(fadeBarsFor(bpm, spell), `${bpm} ${spell}`).toBe(expectedFade(bpm, spell));
+    }
+  });
+
+  it('leaves own and fadeBars out, not false or 0, where they do not apply', () => {
+    for (let i = 0; i < 200; i += 1) {
+      for (const group of layGroups(chorus({ worldKey: `absent-probe:${i}`, bars: 60, map: [20, 90] })).groups) {
+        if ('own' in group) expect(group.own).toBe(true);
+        if ('fadeBars' in group) expect(group.fadeBars).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('takes a group s two rolls from the same draws whichever groups the song has', () => {
+    for (let i = 0; i < 200; i += 1) {
+      const four = layGroups(chorus({ worldKey: `count-probe:${i}`, bars: 40, map: [70, 70] })).groups;
+      const three = layGroups(chorus({ worldKey: `count-probe:${i}`, bars: 40, map: [70, 70], groups: [F, B, C] })).groups;
+      // At 70 the first two to come out are wanted for the whole section, in a song of three groups or four.
+      expect(three).toHaveLength(3);
+      expect(three.slice(1).map((g) => g.own)).toEqual(four.slice(1, 3).map((g) => g.own));
+    }
+  });
+
+  it('gives each section its own rolls: two choruses of a song differ somewhere', () => {
+    const differ = Array.from({ length: 100 }, (_, i) => `section-probe:${i}`).filter((key) => {
+      const at = (index: number) => layGroups(chorus({ worldKey: key, index, bars: 60, map: [20, 90] })).groups;
+      return JSON.stringify(at(1)) !== JSON.stringify(at(3));
+    });
+    expect(differ.length).toBeGreaterThan(50);
   });
 });

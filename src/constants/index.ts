@@ -303,6 +303,16 @@ export const SPELL_EDGE_SECONDS = RECALL_LEAD_SECONDS;
 /** The least spell (§1.5): one with an edge partway and shorter than this is not played. One that covers its section
  *  is always kept. */
 export const SPELL_MIN_SECONDS = 36;
+/** The odds a company behind plays its members' own melodies, not by seat (§1.8): this at the floor of the bracket its
+ *  rating is in on its spell's first bar, OWN_ODDS_MAX at the bracket's top, a straight line between. Crawford: "more
+ *  likely to play their own individual melodies the higher the intensity rating is within the current intensity
+ *  band". */
+export const OWN_ODDS_MIN = 0.1;
+export const OWN_ODDS_MAX = 0.9;
+/** The odds a group joining partway fades in, not in at full on its first bar (§1.10, Q4: 1 in 2). */
+export const JOIN_FADE_ODDS = 0.5;
+/** How long a fade in lasts (§1.10), in whole bars at the section's tempo: at least one, at most half the spell. */
+export const JOIN_FADE_SECONDS = 8;
 
 // ========================================
 // THE COMPANY'S SEATS (docs/specs/COMPANY_MELODY.md §1.5)

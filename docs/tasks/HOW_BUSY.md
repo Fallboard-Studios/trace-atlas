@@ -630,7 +630,7 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   HUNG the suite (a walk with no floor ran past a one-bar section's start), so the walk now stops on the first
   wanted bar; that floor is the survivor, equivalent, since the first wanted bar stops the walk anyway.
 
-- [ ] **Task 9: `sectionGroups.ts` — a spell's two rolls: own melodies and the fade in**
+- [x] **Task 9: `sectionGroups.ts` — a spell's two rolls: own melodies and the fade in**
 
   **Description:** `layGroups` reads draws 3 to 8 of the section's own stream (`sectionDraws`, Task 4): for each of
   the three groups behind, a fade roll and an own roll, taken whether used or not. A group behind is `own` when its
@@ -646,19 +646,37 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   1 bar, and never over half its spell.
 
   **Acceptance criteria:**
-  - [ ] `own` and `fadeBars` are absent, not `false` or 0, when they do not apply (the laid section stays small).
-  - [ ] The two rolls of a group are the same draws whichever groups the song has.
-  - [ ] Task 8's cases pass unmodified.
+  - [x] `own` and `fadeBars` are absent, not `false` or 0, when they do not apply (the laid section stays small).
+  - [x] The two rolls of a group are the same draws whichever groups the song has.
+  - [x] Task 8's cases pass unmodified.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/sectionGroups.test.ts` passes.
-  - [ ] Mutant by hand: the own odds read at the spell's last bar (fails on a tilted section).
+  - [x] `npx vitest run src/engine/sectionGroups.test.ts` passes.
+  - [x] Mutant by hand: the own odds read at the spell's last bar (fails on a tilted section).
 
   **Dependencies:** Tasks 4, 8.
 
   **Files:** `src/engine/sectionGroups.ts`, `src/engine/sectionGroups.test.ts`, `src/constants/index.ts`
 
   **Estimated scope:** S (two rolls in one function, four constants)
+
+  **As built (2026-12-04):** as planned, 13 cases. `GroupsInput` gains `index`, the section's place in its song
+  (its own stream); Task 8's cases pass with their bodies unmodified, their input helper gaining `index`. The k-th
+  group to come out reads draw 3 + k for its fade and 6 + k for its own melodies (Task 4's "three fade rolls and
+  three own rolls"). One export beyond the plan's names: **`fadeBarsFor(bpm, spellBars)`**, so the cap at half the
+  spell can be tested at all. **With the first cuts that cap never binds**: a fade is 8 seconds and a spell with an
+  edge partway is 36 seconds or more, so half of it is 18 or more. Readings, each Claude's. **The brackets for the
+  odds are 0 to 33, 34 to 50, 51 to 66, 67 to 75 and 76 to 100**, each floor one over the last top (ratings are
+  whole), so the odds are 0.1 at 34 and 0.9 at 50. **A spell squared to the first bar reads the rating there**, which
+  can sit in a lower bracket than its join rating, even 0 to 33. **Every group behind is rolled, freelancers too**:
+  `layGroups` knows robots, not companies, and a freelancer group's `own` changes nothing (freelancers have no
+  seats); the busy run (Task 20) should count `own` on companies alone. 18 mutants by hand, 17 killed: the plan's
+  (the own odds read at the spell's last bar, 1 case); own rolled on the fade's draw; the fade on the own draw; each
+  rolled by the group's place in the song, not the order; a first-bar join fading; the group in front rolling own;
+  own written `false`; `fadeBars` written 0; the fade odds 0.4; a bracket's floor its last one's top; no bracket
+  over 75; the odds the wrong way across a bracket; a fade's bars rounded up; not held to half the spell; allowed
+  under one bar; every section on the first section's stream. The survivor, a fade held to half the section rather
+  than the spell, is equivalent while the cap never binds.
 
 - [ ] **Task 10: `sectionGroups.ts` — who is out on a bar, and a borrower's groups**
 
