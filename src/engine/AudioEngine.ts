@@ -25,7 +25,7 @@ import { worldKeyOf } from './melodyJourney';
 import { ownVoiceLevel, type VoiceSettings } from './voiceLevel';
 import { floorLiftDb } from './loudnessFloor';
 import { entriesForStep, hasRegisteredMelodies, registerMelody, registeredEvents, unregisterMelody } from './audioEngine/melodyRegistry';
-import type { Seat } from './companySeats';
+import { seatsAt, type Seat } from './companySeats';
 import { getBand } from '../data/bands/loadingContext';
 
 import { getRef } from '../utils/refs';
@@ -974,8 +974,23 @@ function activeWorld(): ActiveWorld {
   return { roster: locale?.robots ?? [], worldKey: locale?.coordinates ? worldKeyOf(locale.coordinates) : localeId, song: locale?.song };
 }
 
-/** No seats: every robot plays its own (roadmap 99 Task 12; Task 13 reads the measure's seats). */
-const NO_SEATS: ReadonlyMap<string, Seat> = new Map();
+// The seats of the measures read most recently (docs/specs/COMPANY_MELODY.md §1.4, A5; roadmap 99 Task 13): measure →
+// seatsAt over the roster as the measure's first read found it. Read once a measure, so a company edit or a member
+// docking mid-measure is heard on the next bar line. Two are kept, as the trigger and the early announcement read the
+// measures either side of a bar line. killAll clears them with the transport's position.
+const seatsForMeasure = new Map<number, ReadonlyMap<string, Seat>>();
+const SEATS_KEPT = 2;
+
+/** The seats of `measure`: kept from its first read, or worked out from `roster` now (seatsForMeasure). */
+function seatsOn(measure: number, roster: readonly Robot[]): ReadonlyMap<string, Seat> {
+  let seats = seatsForMeasure.get(measure);
+  if (!seats) {
+    seats = seatsAt(roster);
+    if (seatsForMeasure.size >= SEATS_KEPT) seatsForMeasure.delete(seatsForMeasure.keys().next().value!);
+    seatsForMeasure.set(measure, seats);
+  }
+  return seats;
+}
 
 /** Tone's own transport tempo, read when the engine's transport has none to give (a section laid ahead needs one). */
 const TONE_DEFAULT_BPM = 120;
@@ -1023,7 +1038,7 @@ export function stepNotes(at: MusicPosition, time: number, readWorld: () => Acti
   // read from the forecast at the engine's own tempo, so the engine and the tick agree whichever runs first. A chair's
   // part is moved on it (roadmap 99), so it is read before the entries.
   const notes = chordRow(chordRowAt(song, at.measure, { bpm: engineBpm(), worldKey }));
-  const events = entriesForStep(robotOf, worldKey, bpmTop, at, notes, NO_SEATS);
+  const events = entriesForStep(robotOf, worldKey, bpmTop, at, notes, seatsOn(at.measure, roster));
   if (events.length === 0) return [];
   const position = at.sixteenth;
   const humanizeOffset = humanizeOffsetFor(position, roster);
@@ -2016,6 +2031,8 @@ export const AudioEngine = {
       stationFades.clear();
       // The loudness floor's lifts go with the world (backlog 96, §1.7).
       floorLifts.clear();
+      // The seats go with the transport's position (roadmap 99 Task 13): measure numbers start again.
+      seatsForMeasure.clear();
       // Reset beatClock so initBeatClock() re-registers its internal tick on next start.
       // transport.cancel() above cleared the old 16n tick; resetBeatClock() lets it be recreated.
       resetBeatClock();

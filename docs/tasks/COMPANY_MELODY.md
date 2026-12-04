@@ -708,7 +708,7 @@ ending with the session's attribution line.
 
   **Estimated scope:** M (two source files, one test file)
 
-- [ ] **Task 13: `AudioEngine.ts` — `stepNotes` reads the seats once a measure and hands them in**
+- [x] **Task 13: `AudioEngine.ts` — `stepNotes` reads the seats once a measure and hands them in**
 
   **Description:** A module-level `seatsForMeasure: Map<number, ReadonlyMap<string, Seat>>` keeping the last two
   measures read. `stepNotes` asks it for `at.measure`, building from `seatsAt(roster)` on the first read of a measure
@@ -722,14 +722,26 @@ ending with the session's attribution line.
   plays its own melody; two companies out at once each follow their own lead. Mutant: the seats re-read each step.
 
   **Acceptance criteria:**
-  - [ ] The seats are read once a measure and a mid-measure edit is heard on the next bar line, not before.
-  - [ ] A chair's note is a slot of the measure's chord inside its own range.
-  - [ ] Every other `stepNotes` case passes unmodified.
+  - [x] The seats are read once a measure and a mid-measure edit is heard on the next bar line, not before.
+  - [x] A chair's note is a slot of the measure's chord inside its own range.
+  - [x] Every other `stepNotes` case passes unmodified, but one, re-pinned (below).
+
+  **As built:** `seatsOn(measure, roster)` over a module `seatsForMeasure` map (two kept, the oldest read dropped);
+  `killAll` clears it, as it puts the transport back at 0. One pin moved: the melody journey's "members of one Company
+  journey at different max intensities" had two company members out, so the shallow one became the deep one's second
+  chair; its shallow member is now Docked and `'charging'` (no seat; `stepNotes` reads it all the same), so the case
+  still checks the journey and nothing else. Beyond the plan: a `killAll` case (a measure read before it is read
+  afresh) and "a measure first read after the edit seats from that read". Mutants run with `-t "roadmap 99 Task 13"`,
+  all killed: the seats re-read each step (1 fail); no seats handed in (4); a missing measure reading the newest kept
+  seats (1); the chair moved on row 0, not the measure's chord (4); `killAll` keeping the seats (1). Full suite: 375
+  files, 15,212 pass, 0 fail, 1 skipped.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/AudioEngine.test.ts` passes, and the files that mock `AudioEngine` pass.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/AudioEngine.test.ts` passes, and the files that mock `AudioEngine` pass.
+  - [x] `npm run build:types`, `npm run lint` clean.
   - [ ] Look — dev server on Kryndara (12, 68): a company's section sounds as harmony, not twelve independent lines.
+        Not done: a listen is an ear's, and the `?debug` seats line that would show the seats lands in Task 19. Owed
+        at Checkpoint C.
 
   **Dependencies:** Tasks 5, 12.
 
