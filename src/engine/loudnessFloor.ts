@@ -18,10 +18,11 @@ export function floorLiftDb(level: number): number {
 
 /**
  * The lead's lift over its own chairs (docs/specs/COMPANY_MELODY.md §1.6, A14; the parts bin's singerLiftDb shape), in
- * dB: SEAT_LEAD_MARGIN_DB over the loudest of `chairLevels` as they sound, from `leadLevel` as it sounds, never under
- * the lead's own `floorLift` and never over the cap. A NaN chair level is passed over; with no chair level left (the
- * loudest of none is −Infinity) or a NaN lead level (clampLift reads NaN as 0) it is the floor lift. Levels are in dB,
- * each robot's voice level with its floor lift and Volume's taper already in (the engine reads them).
+ * dB: SEAT_LEAD_MARGIN_DB over the loudest of `chairLevels`, from `leadLevel`, never under the lead's own `floorLift`
+ * and never over the cap. A NaN chair level is passed over; with no chair level left (the loudest of none is −Infinity)
+ * or a NaN lead level (clampLift reads NaN as 0) it is the floor lift. Levels are in dB, by voice: the lead's voice
+ * level, each chair's voice level with its floor lift in (the engine reads them). Volume is not in them: it is the
+ * user's, on top of the lift.
  */
 export function leadLiftDb(leadLevel: number, chairLevels: readonly number[], floorLift: number): number {
   const loudest = Math.max(...chairLevels.filter((level) => !Number.isNaN(level)));

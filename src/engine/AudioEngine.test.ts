@@ -8052,13 +8052,11 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
         const { ownVoiceLevel } = await import('./voiceLevel');
         const { floorLiftDb, leadLiftDb } = await import('./loudnessFloor');
         const { robotBusGain } = await import('./audioEngine/headroom');
-        const taper = 20 * Math.log10(robotBusGain(VOLUME));
         const own = (r: WorldRobot) =>
           ownVoiceLevel({ layers: layersOf(r), adsr: TEST_ADSR, filterFreq: 0, filterType: 'lowpass', octaveRange: [3, 5] } as never);
-        /** The bus target of `lead` lifted over `chairs`, each chair at its level, floor lift and taper. */
+        /** The bus target of `lead` lifted over `chairs` by voice, each chair at its level and floor lift (no Volume). */
         const leadTarget = (lead: WorldRobot, chairs: WorldRobot[]) =>
-          robotBusGain(VOLUME) *
-          10 ** (leadLiftDb(own(lead) + taper, chairs.map((c) => own(c) + floorLiftDb(own(c)) + taper), floorLiftDb(own(lead))) / 20);
+          robotBusGain(VOLUME) * 10 ** (leadLiftDb(own(lead), chairs.map((c) => own(c) + floorLiftDb(own(c))), floorLiftDb(own(lead))) / 20);
         /** The bus target of `r` with its floor lift alone. */
         const floorTarget = (r: WorldRobot) => robotBusGain(VOLUME) * 10 ** (floorLiftDb(own(r)) / 20);
         const writes = (id: string) => buses.get(id)!.rampTo.mock.calls.length + buses.get(id)!.setValueAtTime.mock.calls.length;

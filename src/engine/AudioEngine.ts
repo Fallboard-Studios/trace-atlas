@@ -359,25 +359,25 @@ function takeFloorLifts(world: () => ActiveWorld): ReadonlyMap<string, boolean> 
   return moved;
 }
 
-/** A seated robot's level as the lift reads it (docs/specs/COMPANY_MELODY.md §1.6), in dB: its own voice level, its
- *  floor lift and its Volume's taper (its voice's, as the bus is set from it). Undefined for a robot with no voice; a
- *  voice level of NaN (no stored layers) where the store holds no layers for it. */
-function seatLevelOf(robotId: string, roster: readonly Robot[]): { own: number; floor: number; taper: number } | undefined {
-  const entry = compositeVoices.get(robotId);
-  if (!entry) return undefined;
+/** A seated robot's level as the lift reads it (docs/specs/COMPANY_MELODY.md §1.6), in dB: its own voice level and its
+ *  floor lift. Volume is not read: it is the user's, on top of the lift (after the five-axis review). Undefined for a
+ *  robot with no voice; a voice level of NaN (no stored layers) where the store holds no layers for it. */
+function seatLevelOf(robotId: string, roster: readonly Robot[]): { own: number; floor: number } | undefined {
+  if (!compositeVoices.has(robotId)) return undefined;
   const robot = roster.find((r) => r.id === robotId);
   const voice = robot ? storedVoiceOf(robot) : null;
   const own = voice ? ownVoiceLevel(voice) : Number.NaN;
-  return { own, floor: floorLiftDb(own), taper: 20 * Math.log10(robotBusGain(entry.masterVolume)) };
+  return { own, floor: floorLiftDb(own) };
 }
 
 /**
  * The lead's lifts for the measure (docs/specs/COMPANY_MELODY.md §1.6, A14, A15; roadmap 99 Task 15), taken on the first
  * step the melody tick plays of `at.measure`, from the step's own store read and the measure's seats (seatsOn, the
- * same the notes read): each company's first lead with a chair out is lifted over its own chairs (leadLiftDb: the
- * lead at its voice level and taper, each chair at its voice level, floor lift and taper), as a gain. A later lead is
- * neither one of the first lead's chairs nor lifted (Gate A). A robot no longer leading with a chair loses its lift,
- * so its floor lift stands again. Under ?floor=off nothing is lifted and any lift is dropped (A15).
+ * same the notes read): each company's first lead with a chair out is lifted over its own chairs by voice (leadLiftDb:
+ * the lead at its voice level, each chair at its voice level and floor lift), as a gain. Volume is not read, so a
+ * Volume edit or swell on the lead or a chair stands across the bar line. A later lead is neither one of the first
+ * lead's chairs nor lifted (Gate A). A robot no longer leading with a chair loses its lift, so its floor lift stands
+ * again. Under ?floor=off nothing is lifted and any lift is dropped (A15).
  *
  * Takes the lifts only: it hands back each robot whose lift (as busGainTarget reads it) moved, and writeBusLifts
  * writes them.
@@ -405,9 +405,9 @@ function takeSeatLifts(world: () => ActiveWorld, at: MusicPosition): ReadonlySet
         if (!lead) continue;
         const chairs = chairIds.map((id) => {
           const chair = seatLevelOf(id, roster);
-          return chair ? chair.own + chair.floor + chair.taper : Number.NaN;
+          return chair ? chair.own + chair.floor : Number.NaN;
         });
-        next.set(leadId, 10 ** (leadLiftDb(lead.own + lead.taper, chairs, lead.floor) / 20));
+        next.set(leadId, 10 ** (leadLiftDb(lead.own, chairs, lead.floor) / 20));
       } catch (err) {
         devWarn('[AudioEngine] the lead lift failed', err);
       }

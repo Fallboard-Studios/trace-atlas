@@ -434,23 +434,27 @@ describe('?floor=off: no floor lift, the Highlight dip kept (backlog 96 Task 17,
 // ROADMAP 99 TASK 15: THE LEAD'S LIFT OVER ITS OWN CHAIRS
 // ========================================
 // The lead's lift (docs/specs/COMPANY_MELODY.md §1.6, A14, A15; Gate A): a company's first lead sits SEAT_LEAD_MARGIN_DB
-// over the loudest of its own chairs as they sound, taken on the measure's first step with the seats, in place of its
-// floor lift (never under it). Beside the floor's cases, as it shares their bus (plan: AudioEngine.test.ts; moved here).
+// over the loudest of its own chairs by voice, taken on the measure's first step with the seats, in place of its floor
+// lift (never under it). Volume is not read (after the five-axis review, option A): the sliders act on top of the lift.
+// Beside the floor's cases, as it shares their bus (plan: AudioEngine.test.ts; moved here).
 describe('the lead\'s lift over its own chairs (roadmap 99 Task 15, spec §1.6)', () => {
   /** A company member out (Active, in transit). */
   const member = (id: string, audio: Record<string, unknown> = LOUD, extra: Record<string, unknown> = {}) =>
     robot(id, audio, { companyId: 'co', ...extra });
   /** Home in its station: no seat. */
   const HOME = { docking: 'docked', activity: 'charging' };
-  /** A robot's level as it sounds, in dB, at `volume`: its voice level, its floor lift if `lifted`, its Volume's taper. */
-  const soundingDb = (r: FloorRobot, volume = VOLUME, lifted = true) => {
+  /** Louder than LOUD: three loud sawtooths. */
+  const LOUDER = { layers: [saw(0.9), saw(0.9), saw(0.9)] };
+  /** Far quieter than QUIET, so even lifted to the cap it is more than 3 dB under QUIET's own level. */
+  const FAINT = { layers: [sine(0.01)] };
+  /** A robot's level by voice, in dB: its voice level, and its floor lift if `lifted`. No Volume. */
+  const voiceDb = (r: FloorRobot, lifted = true) => {
     const own = ownVoiceLevel(voiceOf(r));
-    return own + (lifted ? floorLiftDb(own) : 0) + 20 * Math.log10(robotBusGain(volume));
+    return own + (lifted ? floorLiftDb(own) : 0);
   };
-  /** The lead's bus target, worked out by the app's own functions, over `chairs` (each at its Volume). */
-  const leadTarget = (lead: FloorRobot, chairs: Array<[FloorRobot, number]>, volume = VOLUME) =>
-    robotBusGain(volume) *
-    10 ** (leadLiftDb(soundingDb(lead, volume, false), chairs.map(([c, v]) => soundingDb(c, v)), floorLiftDb(ownVoiceLevel(voiceOf(lead)))) / 20);
+  /** The lead's bus target at `volume`, worked out by the app's own functions, over `chairs` by voice. */
+  const leadTarget = (lead: FloorRobot, chairs: FloorRobot[], volume = VOLUME) =>
+    robotBusGain(volume) * 10 ** (leadLiftDb(voiceDb(lead, false), chairs.map((c) => voiceDb(c)), floorLiftDb(ownVoiceLevel(voiceOf(lead)))) / 20);
   /** The last value written to a bus, by ramp or point; undefined with none. */
   const lastWrite = (bus: Bus) => {
     const ramp = bus.rampTo.mock.calls.at(-1)?.[0] as number | undefined;
@@ -500,7 +504,7 @@ describe('the lead\'s lift over its own chairs (roadmap 99 Task 15, spec §1.6)'
     expect(builtAt('b')).toBeCloseTo(robotBusGain(VOLUME) * liftOf(quiet), 12);
     // QUIET's floor lift is near the cap, so floor + 3 dB is held at the cap: were the chair read without its floor
     // lift, the lead would sit 3 dB over its bare level instead.
-    expect(lastWrite(buses.get('a')!)).toBeCloseTo(leadTarget(member('a', QUIET), [[quiet, VOLUME]]), 12);
+    expect(lastWrite(buses.get('a')!)).toBeCloseTo(leadTarget(member('a', QUIET), [quiet]), 12);
     expect(builtAt('a')).toBeCloseTo(robotBusGain(VOLUME) * 10 ** (LOUDNESS_LIFT_MAX_DB / 20), 12);
   });
 
@@ -513,59 +517,78 @@ describe('the lead\'s lift over its own chairs (roadmap 99 Task 15, spec §1.6)'
 
   it('a quiet lead over a quieter chair keeps its floor lift: the seat lift is never under it', async () => {
     const lead = member('a', QUIET);
-    const { AudioEngine, at, builtAt } = await setUpSeats([lead, member('b')]);
-    AudioEngine.updateRobotMasterVolume('b', 0.05);
-    // Precondition: 3 dB over the chair as it sounds is under the lead's own floor lift.
-    const chairDb = soundingDb(member('b'), 0.05);
-    expect(chairDb + SEAT_LEAD_MARGIN_DB - soundingDb(lead, VOLUME, false)).toBeLessThan(floorLiftDb(ownVoiceLevel(voiceOf(lead))));
+    const { at, builtAt } = await setUpSeats([lead, member('b', FAINT)]);
+    // Precondition: 3 dB over the chair by voice, lifted, is under the lead's own floor lift.
+    expect(voiceDb(member('b', FAINT)) + SEAT_LEAD_MARGIN_DB - voiceDb(lead, false)).toBeLessThan(floorLiftDb(ownVoiceLevel(voiceOf(lead))));
     at(0);
     expect(builtAt('a')).toBeCloseTo(robotBusGain(VOLUME) * liftOf(lead), 12);
   });
 
   it('a chair edited mid-measure moves the lead\'s lift on the next bar line, not before', async () => {
-    const { AudioEngine, buses, at, writes } = await setUpSeats([member('a'), member('b')]);
+    const { buses, at, put, writes } = await setUpSeats([member('a'), member('b')]);
     at(0, 1);
     expect(writes(buses.get('a')!)).toBe(1);
-    AudioEngine.updateRobotMasterVolume('b', 1);
+    put('b', (r) => ({ ...r, audioAttributes: { ...r.audioAttributes, ...LOUDER } }));
     at(0, 2, TIME + 0.25);
     expect(writes(buses.get('a')!)).toBe(1);
     at(1, 1, TIME + 2);
     expect(writes(buses.get('a')!)).toBe(2);
-    expect(lastWrite(buses.get('a')!)).toBeCloseTo(leadTarget(member('a'), [[member('b'), 1]]), 12);
+    expect(lastWrite(buses.get('a')!)).toBeCloseTo(leadTarget(member('a'), [member('b', LOUDER)]), 12);
   });
 
-  it('a chair at a louder Volume lifts the lead further', async () => {
+  it('a chair with a louder voice lifts the lead further', async () => {
+    const { buses, at } = await setUpSeats([member('a'), member('b', LOUDER)]);
+    at(0);
+    const want = leadTarget(member('a'), [member('b', LOUDER)]);
+    expect(want / robotBusGain(VOLUME)).toBeGreaterThan(10 ** (SEAT_LEAD_MARGIN_DB / 20) + 0.01); // precondition
+    expect(lastWrite(buses.get('a')!)).toBeCloseTo(want, 12);
+  });
+
+  // After the five-axis review (option A, Crawford 2026-12-04): Volume is the user's, on top of the lift.
+  it('a chair\'s Volume does not move the lead\'s lift: a chair turned up is heard louder', async () => {
     const { AudioEngine, buses, at } = await setUpSeats([member('a'), member('b')]);
     AudioEngine.updateRobotMasterVolume('b', 1);
     at(0);
-    const want = leadTarget(member('a'), [[member('b'), 1]]);
-    expect(want / robotBusGain(VOLUME)).toBeGreaterThan(10 ** (SEAT_LEAD_MARGIN_DB / 20) + 0.01); // precondition
-    expect(lastWrite(buses.get('a')!)).toBeCloseTo(want, 12);
+    expect(lastWrite(buses.get('a')!)! / robotBusGain(VOLUME)).toBeCloseTo(10 ** (SEAT_LEAD_MARGIN_DB / 20), 10);
+    expect(lastWrite(buses.get('b')!)).toBe(robotBusGain(1)); // the Volume edit, unlifted: LOUD is over the floor
+  });
+
+  it('the lead\'s Volume edit stands across the bar line: the lift does not undo it', async () => {
+    const { AudioEngine, buses, at, writes } = await setUpSeats([member('a'), member('b')]);
+    at(0, 1);
+    const lift = lastWrite(buses.get('a')!)! / robotBusGain(VOLUME);
+    expect(lift).toBeCloseTo(10 ** (SEAT_LEAD_MARGIN_DB / 20), 10); // precondition: the lead is lifted
+    AudioEngine.updateRobotMasterVolume('a', 0.6);
+    expect(lastWrite(buses.get('a')!)).toBeCloseTo(robotBusGain(0.6) * lift, 12);
+    const before = writes(buses.get('a')!);
+    at(1, 1, TIME + 2);
+    at(2, 1, TIME + 4);
+    expect(writes(buses.get('a')!)).toBe(before);
+    expect(lastWrite(buses.get('a')!)).toBeCloseTo(robotBusGain(0.6) * lift, 12);
   });
 
   it('the loudest of two chairs marks the lift', async () => {
     const { buses, at } = await setUpSeats([member('a', QUIET), member('b', QUIET), member('c')]);
     at(0);
-    expect(lastWrite(buses.get('a')!)).toBeCloseTo(leadTarget(member('a', QUIET), [[member('b', QUIET), VOLUME], [member('c'), VOLUME]]), 12);
+    expect(lastWrite(buses.get('a')!)).toBeCloseTo(leadTarget(member('a', QUIET), [member('b', QUIET), member('c')]), 12);
   });
 
   it('a louder freelancer beside the company does not move the lift', async () => {
-    const free = robot('f', LOUD, { masterVolume: 1 });
-    const { AudioEngine, buses, at } = await setUpSeats([member('a'), member('b'), free]);
-    AudioEngine.updateRobotMasterVolume('f', 1);
+    const { buses, at } = await setUpSeats([member('a'), member('b'), robot('f', LOUDER)]);
     at(0);
-    expect(lastWrite(buses.get('a')!)).toBeCloseTo(leadTarget(member('a'), [[member('b'), VOLUME]]), 12);
+    const want = leadTarget(member('a'), [member('b')]);
+    expect(want).not.toBeCloseTo(leadTarget(member('a'), [member('b'), robot('f', LOUDER)]), 3); // precondition
+    expect(lastWrite(buses.get('a')!)).toBeCloseTo(want, 12);
   });
 
   // Gate A (Crawford, 2026-12-03): "leave it out".
   it('four out: the fourth, a later lead, neither moves the first lead\'s lift nor is lifted', async () => {
-    const { AudioEngine, buses, at } = await setUpSeats([member('a'), member('b'), member('c'), member('d')]);
-    AudioEngine.updateRobotMasterVolume('d', 1); // louder than every chair: were it counted, it would mark the lift
+    const { buses, at, writes } = await setUpSeats([member('a'), member('b'), member('c'), member('d', LOUDER)]);
     at(0);
-    const want = leadTarget(member('a'), [[member('b'), VOLUME], [member('c'), VOLUME]]);
-    expect(want).not.toBeCloseTo(leadTarget(member('a'), [[member('d'), 1]]), 3); // precondition
+    const want = leadTarget(member('a'), [member('b'), member('c')]);
+    expect(want).not.toBeCloseTo(leadTarget(member('a'), [member('d', LOUDER)]), 3); // precondition: louder than every chair
     expect(lastWrite(buses.get('a')!)).toBeCloseTo(want, 12);
-    expect(buses.get('d')!.rampTo.mock.calls.length).toBe(1); // the Volume edit alone
+    expect(writes(buses.get('d')!)).toBe(0); // LOUDER is over the floor: no floor lift, and no seat lift
   });
 
   it('one write a bus a measure: a second step and a second measure with nothing changed write nothing', async () => {
@@ -591,13 +614,12 @@ describe('the lead\'s lift over its own chairs (roadmap 99 Task 15, spec §1.6)'
   });
 
   it('the chair that becomes the lead is lifted over the new chairs on that bar line', async () => {
-    const { AudioEngine, buses, at, put, writes } = await setUpSeats([member('a'), member('b'), member('c')]);
-    AudioEngine.updateRobotMasterVolume('c', 1);
+    const { buses, at, put, writes } = await setUpSeats([member('a'), member('b'), member('c', LOUDER)]);
     at(0, 1);
     expect(writes(buses.get('b')!)).toBe(0); // a chair, at its Volume
     put('a', (r) => ({ ...r, ...HOME }));
     at(1, 1, TIME + 2);
-    expect(lastWrite(buses.get('b')!)).toBeCloseTo(leadTarget(member('b'), [[member('c'), 1]]), 12);
+    expect(lastWrite(buses.get('b')!)).toBeCloseTo(leadTarget(member('b'), [member('c', LOUDER)]), 12);
   });
 
   it('?floor=off lifts no lead', async () => {
