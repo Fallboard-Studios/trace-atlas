@@ -17,8 +17,9 @@ paused on 2026-12-02, resumed on the song form, seven questions and the restate)
 [plan.md](../todo/plan.md), step 2 of [songs and sections](../ideas/songs-and-sections.md#scope-in-order). **Approved
 by Crawford, 2026-12-03:** "defaults are fine for all five" (§7.2, each answer written in). §7.1 lists what this spec
 filled in on its own. The plan is [docs/tasks/COMPANY_MELODY.md](../tasks/COMPANY_MELODY.md), written the same day;
-where it departs from this spec its Architecture Decisions say so, and an "As built" section here records them after
-Gate B.
+where it departs from this spec its Architecture Decisions say so. **Built 2026-12-03** on `feature/company-melody`,
+Gates A and B passed; [§8, "As built"](#8-as-built) records the gates, the cost and every departure. The merge is
+Crawford's PR.
 
 **Where the facts come from.** Everything marked **(code)** was read on 2026-12-03 on `docs/company-melody-intent`,
 which sits on `main` at d0691445 with roadmap 97 merged (PRs #670 to #674). Numbers marked **(measured)** are the
@@ -784,3 +785,79 @@ First cuts; Gate A may move any of them.
 - **Q5. The lift's rest.** The lead over its own chairs (A14), not over everyone not lifted as C had it. With a dip
   gone, over-everyone would lift a lead over a louder freelancer beside it and reintroduce the dominance the intent
   struck. **Default: its chairs.** **Answered: its chairs.**
+
+---
+
+## 8. As built
+
+Built on `feature/company-melody` (from `main` f508cdde, after the docs merged as PR #675), Tasks 1 to 24 of
+[the plan](../tasks/COMPANY_MELODY.md), 2026-12-03. Both gates passed; the merge is Crawford's PR, and Task 25 (the
+archive) follows it. The plan's Results hold every table.
+
+### 8.1 Gate A (Crawford, 2026-12-03)
+
+The leads run (`npm run sketch:leads`, 288 seeded company leads over the 121 sim worlds) with the first cuts found 17
+leads still one pitch, every one with a Pitch Repeat of 58 to 99. His words, to the four questions: "1) keep 2) sure.
+3) fine for now. 4) a fourth member should play the first lead's melody"; and to two follow-ups, "1) a later lead
+plays at its own floor. 2) leave it out."
+
+- **The floors stay:** Density 40, Note Variance 3, `lit` 1.
+- **The founder band takes a fourth key,** `'robot.pitchRepeat': { max: 40 }` (§1.7 amended; A16's "three keys" is
+  four). One-pitch leads 17 to **0**; leads of four notes or more on three pitches or more 79.9 % to 86.1 % (51.4 %
+  with no band).
+- **The chair tables stay,** 90/7/3 and 35/25/40. The second chair lands a third, fourth or fifth on 74.7 % of its
+  notes (C's 83.6 %), because a founder's own range runs out of room more often than C's fixed `[3, 5]` did.
+- **A later lead sings the first lead's melody** (§1.3 amended), at its own floor, and is left out of the lift (§1.5,
+  §1.6 amended).
+
+### 8.2 Gate B (Crawford, 2026-12-03)
+
+**Passed, nothing moved:** the tables, the margin (`SEAT_LEAD_MARGIN_DB` 3) and the band stand as built. On the cost
+miss below he chose the memo, built as the plan's Task 21.
+
+### 8.3 The cost (§5.3, §5.5)
+
+**The bar (1.5 µs a step per chair over the no-seat read) is missed.** At Task 20 a chair cost about 5.2 µs a step,
+most of it `seatChair` seeding its stream and taking 17 draws on every step. Task 21 keeps a chair's version on its
+registration (`keptChair`): measured A/B in one session (a slower machine that day), a chair went from 9.7 to 11.1 µs
+to 2.8 to 4.4 µs, about 6.5 µs off; scaled to Task 20's machine about 1.8 to 2.1 µs. What is left is the lead's bar
+read again per chair, the chair's journey read for its floor and the kept-bar key. Flagged, not chased.
+
+### 8.4 Where the build departs from this spec
+
+Each is in the plan's Architecture Decisions or a task's "As built".
+
+- **One reading of a founder,** `founderIndices(noiseMap, count)` in `spawnSystem.ts`, read by `spawnInitialRoster`
+  (which hands `spawnRobot` a `founder: true` option), `generateRobotRosterBaseline`, `applyDealToBaselines`,
+  `applyAspectDeal` and **`rederiveLoading`**, a third deal caller §1.7 did not name (Task 3).
+- **A chair's bar is one pure function,** `chairEvents(palette, leadEvents, role, chair, leadRange, chairRange)` in
+  `companySeats.ts`, which the registry and the worlds sweep both call. `chairSlot` takes a `SoundingSlot` and the
+  chair's range; `leadSounding` gives the slot.
+- **The lead's whole bar is reachable:** `barOnMeasure` in `melodyRegistry.ts` (Task 11, a refactor), so a chair is
+  moved from the lead's whole developed bar. `entriesForStep` takes the chord's notes and the seats; `seatedOnStep`
+  decides per robot.
+- **The kept bar's key** holds the role, the direction, **the world**, the chair's range, the chord, **the lead's
+  registration** and the lead's bar key (§1.5 named five of the seven). The registration means a lead's edit is
+  followed on its chairs' next read, not on the next bar line as §1.8's table says (Task 12). The world was added at
+  Task 21: without it a chair whose direction is the same in two worlds sang the first world's moved home bar in the
+  second.
+- **A chair's seeded version is kept** on its registration with its world (`keptChair`, Task 21; Gate B's choice).
+- **The seats are kept per measure in the engine,** `seatsOn` over `seatsForMeasure` (two measures), cleared by
+  `killAll`.
+- **The lift's mechanism** (§1.6 left it to the plan): a `seatLifts` map taken once a measure by `takeSeatLifts`;
+  `liftOf` reads `seatLifts.get(id) ?? floorLifts.get(id)?.gain ?? 1`, the lead lift standing in for the floor lift
+  it already holds; `writeFloorLifts` became `writeBusLifts`, one write a bus a step for either lift.
+- **The dim is a `chair` prop,** not the sections' `disabled` (§1.9 said "through the sections' existing
+  `disabled`"), because `disabled` dims the octaves too. `useIsChair` lives in `src/hooks/useIsChair.ts` and is read
+  in `useRobotSubsectionRenderer`. The note is a `<p role="note">` in the held-off note's look.
+- **The `?debug` seats line** prints whole names, a later lead marked `L` in its first lead's company.
+
+### 8.5 Found along the way, left open
+
+- **Two robots can share a name** (Kryndara: Null Nomad at roster 3 and 10, in different companies), so the seats
+  line, which prints names, can read the same name twice.
+- **The overlay's seats line lags a bar on a section's arrival bar:** it is read when React renders, while the engine
+  already sings the new seats.
+- **The browser run "a robot from earlier in the roster moved in"** could not be done as written under the song form
+  (no robot out sits earlier than a singing lead outside a handover bar); it was done as the lead moved out and back
+  in, the lead changing on the next bar both ways.

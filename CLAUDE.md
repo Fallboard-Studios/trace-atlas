@@ -53,7 +53,7 @@ Guardrails (must not be relaxed)
 Reference docs
 - `docs/AUDIO_SYSTEM.md`: AudioEngine architecture, MIN_LEAD, polyphony rules, scheduling examples, the Audio Load Budget (the dial that caps sounding robots, polyphony and LFOs), power as a pause (the suspended context, the `cold / running / paused` world state, the teardown of a replaced paused world), the loudness floor (a hidden lift on a quiet robot's bus, worked out from its voice settings; backlog 96), and the band table (Classic, the theme and aspect columns, the derive functions the deal shares with spawn; roadmap 57).
 - `docs/BEAT_CLOCK.md`: How to initialize and use the BeatClock/Transport for measure-based scheduling.
-- `docs/MELODY_SYSTEM.md`: Melody generation rules and step/registry semantics for robot melodies.
+- `docs/MELODY_SYSTEM.md`: Melody generation rules and step/registry semantics for robot melodies, and the company melody: the seats, a chair's part and the lead's lift (roadmap 99).
 - `docs/HARMONY_SYSTEM.md`: The chord table (twelve 8-note rows, read by row with `chordRow`), how a note's index takes its letter from the chord of the measure it sounds in, and the row a measure plays from its section (`chordRowAt`).
 - `docs/SONG_SYSTEM.md`: The song form (roadmap 97) — a world's setlist worked out from its key (the opener, then 3 or 4 songs, cycled), songs built from sections, the three tables (progressions, shapes, cast rows) and how to add a row to each, the hold and the passes, the cast from the companies turned song by song, the step and the forecast, the chord of a measure, what is remembered (`Locale.song`) and the `?debug` line, and the gates' numbers.
 - `docs/POLYPHONY_GUIDE.md`: Voice management, polyphony budget, and voice-stealing policies.

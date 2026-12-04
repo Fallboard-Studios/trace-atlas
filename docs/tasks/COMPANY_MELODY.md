@@ -17,7 +17,8 @@ lead's melody. Task 10 built the first two the same day (the chord-pulse count n
 the same day, stopped at Checkpoint C for Crawford's review. Phase 4 (Tasks 17 to 20) built the same day, stopped
 at Gate B (Checkpoint D): the cost bar missed (Results, "Task 20"), the browser runs seen, not heard. Gate B passed
 the same day, nothing moved; on the cost he chose a memo of a chair's `seatChair` (Results, "Gate B"), built as Task
-21 (about 6.5 µs a chair off; the bar still missed). Next: the docs, Task 22.
+21 (about 6.5 µs a chair off; the bar still missed). The docs, Tasks 22 to 24, written the same day. Next:
+Checkpoint Complete, then Crawford's PR; Task 25 after the merge.
 
 ## Overview
 
@@ -1164,7 +1165,7 @@ ending with the session's attribution line.
 
   **Estimated scope:** S (docs only)
 
-- [ ] **Task 24: `CLAUDE.md`'s line, the spec's "As built", roadmap 99 and plan.md**
+- [x] **Task 24: `CLAUDE.md`'s line, the spec's "As built", roadmap 99 and plan.md**
 
   **Description:** On Crawford's yes to Q4 (2026-12-03), the diff shown to him before the commit: `CLAUDE.md`'s
   `MELODY_SYSTEM.md` reference line gains "the
@@ -1176,13 +1177,18 @@ ending with the session's attribution line.
 
   **Proof:** Read — human review. No test file.
 
+  **As built:** CLAUDE.md's `MELODY_SYSTEM.md` line gains Q4's words, the diff shown to Crawford before the commit.
+  The spec gains §8 "As built" (Gate A's numbers and words, Gate B's, the cost before and after the memo, the nine
+  departures, three things found and left open) and its status line says built. Roadmap 99 says built, both gates
+  passed, the merge pending, and names Pitch Repeat among the founder's keys; plan.md's Stage 2 says done, Stage 3 next.
+
   **Acceptance criteria:**
-  - [ ] CLAUDE.md's one line changed and nothing else in it.
-  - [ ] "As built" records every number he moved and every decision that departed from the spec.
+  - [x] CLAUDE.md's one line changed and nothing else in it.
+  - [x] "As built" records every number he moved and every decision that departed from the spec.
 
   **Verification:**
-  - [ ] Manual review.
-  - [ ] `npm run build:types`, `npm run lint` clean (docs-only).
+  - [x] Manual review (mine; Crawford's read is his).
+  - [x] `npm run build:types`, `npm run lint` clean (docs-only).
 
   **Dependencies:** Tasks 22, 23.
 

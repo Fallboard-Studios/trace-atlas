@@ -5,8 +5,9 @@ re-ordered again on 2026-12-02 to his launch scope: a music box, not a music gen
 ([the idea](../ideas/launch-scope.md)). Later the same day its melody and chords became songs and sections
 ([the idea](../ideas/songs-and-sections.md)): Stages 1 to 5 follow that doc's "Scope, in order", and Stages 6 to 11
 follow the launch scope's items 3 to 8. Stage 1, the song form (roadmap
-[97](archive/roadmap-archive.md#97-the-song-form-a-world-plays-songs-built-from-sections)), shipped on 2026-12-03, so
-Stage 2 is next; the stages keep their numbers.
+[97](archive/roadmap-archive.md#97-the-song-form-a-world-plays-songs-built-from-sections)), shipped on 2026-12-03, and
+Stage 2, the company melody, was built the same day (its merge pending), so Stage 3 is next; the stages keep their
+numbers.
 This file is an opinion, re-ordered whenever priorities move; the records it points at are [roadmap.md](roadmap.md)
 (phases) and [backlog.md](backlog.md) (smaller items), which since 2026-11-02 share one counter, so a number names one
 item across the three files (the overlap below 58 predates the rule and stays). Nothing is described twice: each line
@@ -25,8 +26,8 @@ below. A stage's own item that has no number yet takes one when its interview op
   a company that is cast sings its lead's melody with harmonies by seat; the paused melody interview resumed and
   closed on 2026-12-03 ([intent](../intent/company-melody.md)); spec written the same day
   ([spec](../specs/COMPANY_MELODY.md)) and approved with its plan ([plan](../tasks/COMPANY_MELODY.md), 25 tasks, Gate A
-  after Task 9, Gate B after Task 20); the build is next, on `feature/company-melody`
-  ([scope](../ideas/songs-and-sections.md#scope-in-order), step 2).
+  after Task 9, Gate B after Task 20); **done** on `feature/company-melody` 2026-12-03, both gates passed, the merge his
+  PR; Stage 3 is next ([scope](../ideas/songs-and-sections.md#scope-in-order), step 2).
 
 ## Stage 3 — How busy
 
