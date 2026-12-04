@@ -198,6 +198,15 @@ export function setlistSize(worldKey: string): number {
   return setlistOf(worldKey).slots.length;
 }
 
+/**
+ * Song `songIndex`'s place in the setlist of `worldKey` (docs/specs/HOW_BUSY.md §1.3, A2): 0 for the opener, and 1 and
+ * on for the slot it plays, `1 + (songIndex − 1) % slots`. A song keeps its place when it comes round again, so the
+ * streams keyed on it (its map, its type rolls, its groups' paths) give it the same answers each time.
+ */
+export function songPlace(worldKey: string, songIndex: number): number {
+  return songIndex < 1 ? 0 : 1 + ((songIndex - 1) % setlistSize(worldKey));
+}
+
 // ========================================
 // THE CAST (§1.7)
 // ========================================
@@ -276,6 +285,36 @@ export function castOf(song: Song, index: number, groups: CastGroups): string[] 
   if ('borrows' in row) return castOf(song, row.borrows === 'next' ? index + 1 : index - 1, groups);
   const ids = new Set(row.out.flatMap((role) => groups[role]));
   return [...ids];
+}
+
+/** Whether two lists hold the same robots in the same order. */
+const sameIds = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((id, i) => id === b[i]);
+
+/** The order songGroups lists a song's groups in: the order of the first role that hands each out. */
+const GROUP_ROLES: readonly CastRole[] = ['chorus', 'verse', 'bridge', 'elsewhere'];
+
+/**
+ * The groups of song `songIndex` (docs/specs/HOW_BUSY.md §1.5, A5): the distinct lists castGroups hands out, each once,
+ * in the order chorus, verse, bridge, elsewhere; two roles with the same robots are one group, and a list with nobody
+ * in it is none. Every robot of the roster is in one group, in roster order inside it.
+ *
+ * With a section, the section's own group comes first and the rest keep their order: the list castOf gives it (a
+ * borrower's being its neighbour's). Past the song's last section, the gap, nothing moves.
+ */
+export function songGroups(
+  roster: readonly CastRobot[],
+  songIndex: number,
+  section?: { song: Song; index: number },
+): string[][] {
+  const cast = castGroups(roster, songIndex);
+  const groups: string[][] = [];
+  for (const role of GROUP_ROLES) {
+    const list = cast[role];
+    if (list.length > 0 && !groups.some((group) => sameIds(group, list))) groups.push(list);
+  }
+  const front = section ? castOf(section.song, section.index, cast) : [];
+  const at = groups.findIndex((group) => sameIds(group, front));
+  return at < 0 ? groups : [groups[at], ...groups.filter((_, i) => i !== at)];
 }
 
 // ========================================

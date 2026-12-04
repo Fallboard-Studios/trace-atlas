@@ -487,7 +487,7 @@ per task, in the repo's voice, ending with the session's attribution line. Every
 
 ## Phase 2: The groups, pure
 
-- [ ] **Task 6: `songForm.ts` — `songPlace` and `songGroups`**
+- [x] **Task 6: `songForm.ts` — `songPlace` and `songGroups`**
 
   **Description:** `songPlace(worldKey, songIndex)`: 0 for the opener, `1 + (songIndex − 1) % slots` after it.
   `songGroups(roster, songIndex)`: the distinct lists `castGroups` hands out, each once, in the order chorus,
@@ -501,19 +501,29 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   slot's; `songMapOf` at that place gives song 5 song 1's map (A2).
 
   **Acceptance criteria:**
-  - [ ] Every robot of the roster is in exactly one group, in roster order inside it.
-  - [ ] The group in front of a verse, a chorus, a bridge and an intro is the list `castOf` gives today.
-  - [ ] `castGroups` and `castOf` are unchanged: their cases pass unmodified.
+  - [x] Every robot of the roster is in exactly one group, in roster order inside it.
+  - [x] The group in front of a verse, a chorus, a bridge and an intro is the list `castOf` gives today.
+  - [x] `castGroups` and `castOf` are unchanged: their cases pass unmodified.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songForm.test.ts` passes.
-  - [ ] Mutant by hand: the place keyed on the song's number (the song-5 case fails).
+  - [x] `npx vitest run src/engine/songForm.test.ts` passes.
+  - [x] Mutant by hand: the place keyed on the song's number (the song-5 case fails).
 
   **Dependencies:** None (the A2 case needs Task 3).
 
   **Files:** `src/engine/songForm.ts`, `src/engine/songForm.test.ts`
 
   **Estimated scope:** S (two functions)
+
+  **As built (2026-12-04):** as planned, 43 cases. The second form is a third argument, `{ song, index }`: the song
+  as `songOf` gives it and the section's place in it, which is what `castOf` reads. Two things the plan did not say,
+  each Claude's. **A list with nobody in it is no group**, so an empty roster has none (only an empty roster has an
+  empty list: `castGroups` fills every other from the verse). **Past the song's last section nothing moves**: the
+  gap has no group of its own, and the plain order comes back. Nine mutants by hand, eight killed: the plan's (the
+  place keyed on the song's number, 2 cases); the slots counted one too many; an empty list kept; two roles with the
+  same robots kept twice; lists alike by length alone; the section's own group not moved first; the rest reversed
+  behind it; the verse listed before the chorus. The ninth, song 0 sent through the slot sum, is equivalent: `1 +
+  (−1 % slots)` is 0.
 
 - [ ] **Task 7: `src/engine/sectionGroups.ts` — `groupFullness`, the table as arithmetic**
 

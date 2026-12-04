@@ -11,12 +11,17 @@ import {
   passChoices,
   runEnd,
   sectionBars,
+  songGroups,
   songOf,
+  songPlace,
   stepSong,
   type CastRobot,
   type SongEnv,
 } from './songForm';
 import { worldKeyOf } from './melodyJourney';
+import { songMapOf } from './songMap';
+import { CLASSIC } from '../data/bands/classic';
+import { songBandsOf } from '../data/bands/resolveBands';
 import { OPENER, PROGRESSIONS, SHAPES } from '../data/songTables';
 import { GAP_SECONDS_MAX, GAP_SECONDS_MIN, SETLIST_MAX, SETLIST_MIN } from '../constants';
 import { SIM_SEED_COORDS } from '../systems/lifecycleSim';
@@ -524,6 +529,147 @@ describe('castOf (spec §1.7, a section players)', () => {
             expect(cast.length, where).toBeGreaterThan(0);
             expect(cast, where).toEqual([...cast].sort((a, b) => order.indexOf(a) - order.indexOf(b)));
             expect(new Set(cast).size, where).toBe(cast.length);
+          });
+        }
+      }
+    },
+  );
+});
+
+// ========================================
+// A SONG'S PLACE AND ITS GROUPS (docs/specs/HOW_BUSY.md §1.3 A2, §1.5 A5)
+// ========================================
+
+describe('songPlace (HOW_BUSY §1.3, A2: a song keeps its place when it comes round again)', () => {
+  it('is 0 for the opener, and the opener is never a slot', () => {
+    for (const key of WORLD_KEYS) {
+      expect(songPlace(key, 0), key).toBe(0);
+      expect(songPlace(key, -1), key).toBe(0);
+      for (let n = 1; n <= 12; n += 1) expect(songPlace(key, n), `${key} song ${n}`).toBeGreaterThan(0);
+    }
+  });
+
+  it('is the slot the song plays: songOf at the place is the song, and every slot has its own place', () => {
+    for (const key of WORLD_KEYS) {
+      const size = setlistSizeOf(key);
+      const places = Array.from({ length: size }, (_, i) => songPlace(key, i + 1));
+      expect(new Set(places).size, key).toBe(size);
+      for (let n = 1; n <= 3 * size; n += 1) {
+        const place = songPlace(key, n);
+        expect(place, `${key} song ${n}`).toBeLessThanOrEqual(size);
+        expect(songOf(key, place), `${key} song ${n}`).toEqual(songOf(key, n));
+        expect(songPlace(key, n + size), `${key} song ${n}`).toBe(place);
+      }
+    }
+  });
+
+  it('gives song 5 of a four-slot setlist song 1 s place, and so song 1 s map (A2)', () => {
+    const key = WORLD_KEYS.find((k) => setlistSizeOf(k) === 4);
+    if (!key) throw new Error('the grid has a four-slot setlist');
+    expect(songPlace(key, 5)).toBe(songPlace(key, 1));
+    expect(songPlace(key, 5)).toBe(1);
+    const bands = songBandsOf(CLASSIC);
+    expect(songMapOf(key, songPlace(key, 5), bands)).toEqual(songMapOf(key, songPlace(key, 1), bands));
+    expect(songMapOf(key, songPlace(key, 5), bands)).not.toEqual(songMapOf(key, songPlace(key, 2), bands));
+  });
+});
+
+describe('songGroups (HOW_BUSY §1.5, A5: the cast s distinct groups, each once)', () => {
+  it.each<[string, CastRobot[], number[][]]>([
+    ['four groups: four companies and freelancers', R.four, [[0, 5, 9], [1, 2, 7], [4, 8], [3, 6, 10, 11]]],
+    ['four groups: three companies and freelancers', R.three, [[0, 1, 6], [2, 3, 8], [4, 5, 10], [7, 9, 11]]],
+    ['three groups: two companies and freelancers', R.two, [[0, 1, 2, 9], [3, 4, 5, 10], [6, 7, 8, 11]]],
+    ['three groups: one company and freelancers', R.one, [[1, 3, 5, 7], [0, 4, 8, 10], [2, 6, 9, 11]]],
+    ['three groups: no company', R.none, [[1, 4, 7, 10], [0, 3, 6, 9], [2, 5, 8, 11]]],
+    ['three groups: one company of all twelve', R.allTwelve, [[1, 4, 7, 10], [0, 3, 6, 9], [2, 5, 8, 11]]],
+    ['three groups: three companies, no freelancers', R.threeNoFree, [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11]]],
+    // The fill gives the bridge and elsewhere the verse group: counted once, not three times.
+    ['two groups: two companies, no freelancers', R.twoNoFree, [[0, 1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11]]],
+    ['two groups: one company of eleven and a freelancer', R.elevenAndOne, [[0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11], [5]]],
+    ['four groups: seven companies', R.seven, [[0, 7], [1, 4, 6, 8, 11], [2, 5, 9], [3, 10]]],
+  ])('has %s, in the order chorus, verse, bridge, elsewhere', (_name, roster, groups) => {
+    expect(songGroups(roster, 0)).toEqual(groups.map(ids));
+  });
+
+  it('gives the smallest rosters their groups: none for nobody, one robot one, a group with nobody in it none', () => {
+    expect(songGroups([], 0)).toEqual([]);
+    expect(songGroups(rosterOf('-'), 0)).toEqual([ids([0])]);
+    expect(songGroups(rosterOf('- -'), 0)).toEqual([ids([1]), ids([0])]);
+    expect(songGroups(rosterOf('A -'), 0)).toEqual([ids([0]), ids([1])]);
+  });
+
+  it('turns with the cast: on song 1 of three companies the second company has the chorus, so its group is first', () => {
+    // R.three's companies: A is r0, B is r2, C is r4. On song 1 B has the chorus, C the verse, A the bridge.
+    expect(songGroups(R.three, 1)).toEqual([ids([2, 3, 8]), ids([4, 5, 10]), ids([0, 1, 6]), ids([7, 9, 11])]);
+  });
+
+  it.each(Object.keys(R) as (keyof typeof R)[])(
+    'with %s, songs 0 to 5: every robot in exactly one group, in roster order, and every group one the cast hands out',
+    (name) => {
+      const order = R[name].map((r) => r.id);
+      for (let songIndex = 0; songIndex < 6; songIndex += 1) {
+        const where = `${name} song ${songIndex}`;
+        const groups = songGroups(R[name], songIndex);
+        expect(groups.flat().sort(), where).toEqual([...order].sort());
+        for (const group of groups) {
+          expect(group.length, where).toBeGreaterThan(0);
+          expect(group, where).toEqual([...group].sort((a, b) => order.indexOf(a) - order.indexOf(b)));
+        }
+        const cast = castGroups(R[name], songIndex);
+        const roles = (['chorus', 'verse', 'bridge', 'elsewhere'] as const).map((role) => cast[role]);
+        for (const group of groups) expect(roles, where).toContainEqual(group);
+        for (const list of roles) expect(groups, where).toContainEqual(list);
+        // Each in the place of the first role that hands it out.
+        const firstRole = (group: string[]) => roles.findIndex((list) => JSON.stringify(list) === JSON.stringify(group));
+        expect(groups.map(firstRole), where).toEqual([...groups.map(firstRole)].sort((a, b) => a - b));
+      }
+    },
+  );
+
+  it('leaves castGroups and castOf as they were: reading the groups changes neither answer', () => {
+    const before = castGroups(R.four, 2);
+    songGroups(R.four, 2);
+    expect(castGroups(R.four, 2)).toEqual(before);
+  });
+});
+
+describe('songGroups with a section (HOW_BUSY §1.5: the section s own group first)', () => {
+  const [opener, twoVerses, bridge, backToVerse] = [OPENER, ...SHAPES].map(songOfShape);
+
+  it('puts the group castOf gives a verse, a chorus, a bridge and an intro first, the rest in their order', () => {
+    // R.four on song 0: chorus [0, 5, 9], verse [1, 2, 7], bridge [4, 8], elsewhere [3, 6, 10, 11].
+    const [chorus, verse, bridgeGroup, elsewhere] = [[0, 5, 9], [1, 2, 7], [4, 8], [3, 6, 10, 11]].map(ids);
+    expect(songGroups(R.four, 0, { song: opener, index: 0 })).toEqual([elsewhere, chorus, verse, bridgeGroup]);
+    expect(songGroups(R.four, 0, { song: opener, index: 1 })).toEqual([chorus, verse, bridgeGroup, elsewhere]);
+    expect(songGroups(R.four, 0, { song: opener, index: 2 })).toEqual([verse, chorus, bridgeGroup, elsewhere]);
+    expect(songGroups(R.four, 0, { song: bridge, index: 4 })).toEqual([bridgeGroup, chorus, verse, elsewhere]);
+  });
+
+  it('gives a borrower its neighbour s group first, as castOf reads it', () => {
+    const [chorus, verse] = [[0, 5, 9], [1, 2, 7]].map(ids);
+    expect(songGroups(R.four, 0, { song: twoVerses, index: 2 })[0]).toEqual(verse);
+    expect(songGroups(R.four, 0, { song: bridge, index: 2 })[0]).toEqual(chorus);
+    expect(songGroups(R.four, 0, { song: backToVerse, index: 0 })[0]).toEqual(verse);
+    expect(songGroups(R.four, 0, { song: opener, index: 4 })[0]).toEqual(chorus);
+  });
+
+  it('keeps the plain order past the last section: the gap has no group of its own', () => {
+    expect(songGroups(R.four, 0, { song: opener, index: opener.sections.length })).toEqual(songGroups(R.four, 0));
+  });
+
+  it.each(Object.keys(R) as (keyof typeof R)[])(
+    'with %s, every section of every shape, songs 0 to 5: castOf s group first, the same lists, the others in order',
+    (name) => {
+      for (let songIndex = 0; songIndex < 6; songIndex += 1) {
+        const plain = songGroups(R[name], songIndex);
+        const cast = castGroups(R[name], songIndex);
+        for (const song of [opener, twoVerses, bridge, backToVerse]) {
+          song.sections.forEach((section, index) => {
+            const where = `${name} song ${songIndex} ${song.shapeId} ${index} ${section.type}`;
+            const front = castOf(song, index, cast);
+            const groups = songGroups(R[name], songIndex, { song, index });
+            expect(groups[0], where).toEqual(front);
+            expect(groups.slice(1), where).toEqual(plain.filter((g) => JSON.stringify(g) !== JSON.stringify(front)));
           });
         }
       }
