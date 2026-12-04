@@ -344,9 +344,9 @@ describe('the founder band at spawn (roadmap 99 Task 2)', () => {
   );
 
   it('founderIndices is each seeded company\'s lowest index, and nothing else', () => {
-    for (const { key, x, y, membership, founders } of GRID) {
-      expect(founderIndices(simNoiseMap(x, y), 12), key).toEqual(founders);
-      expect(founderIndices(simNoiseMap(x, y), 12).size, key).toBe(membership.length);
+    for (const { key, membership, founders } of GRID) {
+      expect(founderIndices(membership), key).toEqual(founders);
+      expect(founderIndices(membership).size, key).toBe(membership.length);
     }
   });
 

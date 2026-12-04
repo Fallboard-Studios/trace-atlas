@@ -160,7 +160,7 @@ function dealtFields(
     const aspect = aspects[family];
     if (aspect === undefined) continue;
     const resolved = resolveBands(theme, { [family]: aspect });
-    const bands: BandTable = founder ? { ...resolved, ...founderBands(resolved) } : resolved;
+    const bands = founder ? founderBands(resolved) : resolved;
     fields = { ...fields, ...deriveFamilyFields(family, noiseMap, spawnIndex, bands, { ...robot, ...fields }, priorLanes) };
   }
   return fields;
@@ -183,8 +183,9 @@ export function applyDealToBaselines(
 ): RobotAudioBaseline[] {
   const dealt = dealAspects(identity, companies, robotIds.map((id) => ({ id })), noiseMap);
   if (dealt.size === 0) return baselines;
-  const founders = companyFounders(generateCompanyMembership(noiseMap, robotIds.length));
-  const founderSet = founderIndices(noiseMap, robotIds.length);
+  const membership = generateCompanyMembership(noiseMap, robotIds.length);
+  const founders = companyFounders(membership);
+  const founderSet = founderIndices(membership);
   return baselines.map((baseline, i) => {
     const aspects = dealt.get(robotIds[i]);
     if (!aspects) return baseline;
@@ -283,7 +284,7 @@ export function applyAspectDeal(localeId: string): void {
   const { theme, aspects } = useLoadingStore.getState();
   const noiseMap = getLocaleNoiseMap(localeId, locale.coordinates.x, locale.coordinates.y);
   const dealt = dealAspects({ aspects }, locale.companies, locale.robots, noiseMap);
-  const founderSet = founderIndices(noiseMap, locale.robots.length);
+  const founderSet = founderIndices(generateCompanyMembership(noiseMap, locale.robots.length));
   locale.robots.forEach((robot, i) => {
     const robotAspects = dealt.get(robot.id);
     if (!robotAspects) return;
@@ -454,7 +455,7 @@ export function rederiveLoading(
   const noiseMap = getLocaleNoiseMap(localeId, locale.coordinates.x, locale.coordinates.y);
   const ids = locale.robots.map((robot) => robot.id);
   // A seeded founder's deal index narrows here as in the live deal and the baseline (docs/specs/COMPANY_MELODY.md §1.7).
-  const founderSet = founderIndices(noiseMap, ids.length);
+  const founderSet = founderIndices(generateCompanyMembership(noiseMap, ids.length));
   // The deal runs over the companies as they stand, not the seeded ones a rebuild or the session baseline deals over,
   // under both loadings. A robot's aspects change only in the families whose deal the change moves for it; every other
   // family keeps the robot's own `loadedUnder`. So a robot moved to another company keeps what it rolled until a change

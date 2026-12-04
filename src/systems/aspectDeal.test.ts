@@ -4,7 +4,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import type { Robot } from '../types/Robot';
 import { JobType } from '../types/Robot';
-import { founderIndices, spawnInitialRoster, spawnInitialCompanies } from './spawnSystem';
+import { founderIndices, generateCompanyMembership, spawnInitialRoster, spawnInitialCompanies } from './spawnSystem';
 import { founderBands } from '../data/bands/founder';
 import { applyAspectDeal, generateDealtRosterBaseline, rederiveLoading } from './aspectDeal';
 import { DEFAULT_LOADING, useLoadingStore, type LoadingIdentity } from '../stores/loadingStore';
@@ -617,7 +617,7 @@ describe('the deal narrows a founder (roadmap 99 Task 3)', () => {
     for (const { x, y } of GRID) {
       const localeId = buildWorld(loading, x, y);
       const noiseMap = getLocaleNoiseMap(localeId, x, y);
-      const seeded = founderIndices(noiseMap, 12);
+      const seeded = founderIndices(generateCompanyMembership(noiseMap, 12));
       const { robots, companies } = useLocaleStore.getState().getLocaleById(localeId)!;
       const members = new Set(companies.flatMap((c) => c.robotIds));
       robots.forEach((robot, i) => {
@@ -652,7 +652,7 @@ describe('the deal narrows a founder (roadmap 99 Task 3)', () => {
     let founders = 0;
     for (const { x, y } of GRID) {
       const localeId = buildWorld({ theme: 'classic', aspects: { melody: ['telegraph'] } }, x, y);
-      const seeded = founderIndices(getLocaleNoiseMap(localeId, x, y), 12);
+      const seeded = founderIndices(generateCompanyMembership(getLocaleNoiseMap(localeId, x, y), 12));
       robotsOf(localeId).forEach((robot, i) => {
         if (!seeded.has(i)) return;
         founders++;
@@ -670,7 +670,7 @@ describe('the deal narrows a founder (roadmap 99 Task 3)', () => {
     let founders = 0;
     for (const { x, y } of GRID) {
       const localeId = buildWorld({ theme: 'classic', aspects: { melody: ['mechanical'] } }, x, y);
-      const seeded = founderIndices(getLocaleNoiseMap(localeId, x, y), 12);
+      const seeded = founderIndices(generateCompanyMembership(getLocaleNoiseMap(localeId, x, y), 12));
       robotsOf(localeId).forEach((robot, i) => {
         if (!seeded.has(i)) return;
         founders++;
@@ -687,7 +687,7 @@ describe('the deal narrows a founder (roadmap 99 Task 3)', () => {
     for (const { x, y } of GRID) {
       const localeId = buildWorld(loading, x, y);
       const noiseMap = getLocaleNoiseMap(localeId, x, y);
-      const seeded = founderIndices(noiseMap, 12);
+      const seeded = founderIndices(generateCompanyMembership(noiseMap, 12));
       robotsOf(localeId).forEach((robot, i) => {
         if (!seeded.has(i) || robot.loadedUnder?.envelope === undefined) return;
         checked++;

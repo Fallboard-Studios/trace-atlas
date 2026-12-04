@@ -38,10 +38,11 @@ function ceilinged<B extends RangeBand>(band: B, ceiling: number): B {
  * `bands` narrowed to the founder band where the founder's is tighter (spec §1.7, A17): a range's intersection, a
  * toggle's min and max (its off share the theme's), a lit band's lit the larger (its range the theme's). A band the
  * founder's would empty stands as it is: Crawford's "any theme etc that has tighter rules takes precedence of course".
- * The keys the founder band does not name pass through as the same objects. The attack rail is not applied here;
- * deriveMelodyFields applies it after, so it still wins (A18). Pure.
+ * The keys the founder band does not name pass through as the same objects, so a whole band table comes back whole
+ * (the deal's) and a Melody table as a Melody table (spawn's). The attack rail is not applied here; deriveMelodyFields
+ * applies it after, so it still wins (A18). Pure.
  */
-export function founderBands(bands: MelodyDrawBands): MelodyDrawBands {
+export function founderBands<T extends MelodyDrawBands>(bands: T): T {
   const density: RangeBand = floored(bands['robot.rhythmicDensity'], FOUNDER_BANDS['robot.rhythmicDensity'].min);
   const noteVariance: ToggleBand = floored(bands['robot.noteVariance'], FOUNDER_BANDS['robot.noteVariance'].min);
   const intensity = bands['robot.journeyMaxIntensity'];

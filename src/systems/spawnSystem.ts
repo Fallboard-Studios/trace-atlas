@@ -454,27 +454,33 @@ function memberBaseline(noiseMap: NoiseFunction2D, spawnCount: number, founder: 
   return { ...founder, name: generateRobotName(noiseMap, spawnCount) };
 }
 
+/** A seeded company's founder (Company Families B6): its lowest roster index. */
+function founderOf(members: readonly number[]): number {
+  return Math.min(...members);
+}
+
 /**
- * Each company member's founder, by roster index (Company Families B6): the company's lowest index. Founders and
- * freelancers are absent. One reading of generateCompanyMembership for spawnInitialRoster and the baselines alike.
+ * Each company member's founder, by roster index (Company Families B6, founderOf). Founders and freelancers are absent.
+ * One reading of generateCompanyMembership for spawnInitialRoster and the baselines alike.
  */
 export function companyFounders(membership: readonly (readonly number[])[]): Map<number, number> {
   const founders = new Map<number, number>();
   for (const members of membership) {
-    const founder = Math.min(...members);
+    const founder = founderOf(members);
     for (const member of members) if (member !== founder) founders.set(member, founder);
   }
   return founders;
 }
 
 /**
- * The roster indices of the seeded companies' founders for a `count`-robot roster (docs/specs/COMPANY_MELODY.md §1.7;
- * roadmap 99 plan, Architecture Decisions): each company's lowest index (B6). The one reading of "a founder" that spawn
- * (spawnInitialRoster), the roster baseline and the deal (aspectDeal.ts) share, so they narrow a founder's Melody draw
- * alike and an untouched world still diffs to no overrides. A hand-added robot is never in it.
+ * The roster indices of the seeded companies' founders in `membership` (generateCompanyMembership's;
+ * docs/specs/COMPANY_MELODY.md §1.7; roadmap 99 plan, Architecture Decisions): founderOf each company. The one reading
+ * of "a founder" that spawn (spawnInitialRoster), the roster baseline and the deal (aspectDeal.ts) share, so they
+ * narrow a founder's Melody draw alike and an untouched world still diffs to no overrides. A hand-added robot is never
+ * in it.
  */
-export function founderIndices(noiseMap: NoiseFunction2D, count: number): ReadonlySet<number> {
-  return new Set(generateCompanyMembership(noiseMap, count).map((members) => Math.min(...members)));
+export function founderIndices(membership: readonly (readonly number[])[]): ReadonlySet<number> {
+  return new Set(membership.map(founderOf));
 }
 
 /**
@@ -486,7 +492,7 @@ export function founderIndices(noiseMap: NoiseFunction2D, count: number): Readon
 export function generateRobotRosterBaseline(noiseMap: NoiseFunction2D, count: number): RobotAudioBaseline[] {
   const membership = generateCompanyMembership(noiseMap, count);
   const founders = companyFounders(membership);
-  const founderSet = founderIndices(noiseMap, count);
+  const founderSet = founderIndices(membership);
   const baselines: RobotAudioBaseline[] = [];
   for (let i = 0; i < count; i++) {
     const founder = founders.get(i);
@@ -896,9 +902,10 @@ export function spawnInitialRoster(localeId: string, { bpm = START_DEFAULT_BPM }
 
   // The companies first (Company Families §1.11): each member spawns from its founder, which has the
   // lower index and so is already in the store. spawnInitialCompanies makes the same companies after.
-  const founders = noiseMap ? companyFounders(generateCompanyMembership(noiseMap, MAX_ROBOTS)) : new Map<number, number>();
+  const membership = noiseMap ? generateCompanyMembership(noiseMap, MAX_ROBOTS) : [];
+  const founders = companyFounders(membership);
   // Each company's founder draws under the founder band (docs/specs/COMPANY_MELODY.md §1.7); its members inherit it.
-  const founderSet = noiseMap ? founderIndices(noiseMap, MAX_ROBOTS) : new Set<number>();
+  const founderSet = founderIndices(membership);
 
   // A world starts on its opener (roadmap 97, spec §1.11), from the noise map at the tempo the caller hands in, the
   // world's key and the measure it was created at.

@@ -3848,7 +3848,7 @@ describe('spawnSystem', () => {
     /** The index a robot is dealt from: a member's founder's, an original's own (Company Families Task 6). */
     const at = (i: number) => MEMBERS.get(i) ?? i;
     /** Whether a deal index is a seeded founder's, where the deal narrows to the founder band (roadmap 99 Task 3). */
-    const FOUNDERS = founderIndices(noiseMap, ROSTER);
+    const FOUNDERS = founderIndices(generateCompanyMembership(noiseMap, ROSTER));
     const melodyFieldsOf =(robot: Pick<Robot, 'rhythmicDensity' | 'rhythmicMotifLength' | 'noteVariance' | 'pitchRepeat'>) => ({
       rhythmicDensity: robot.rhythmicDensity,
       rhythmicMotifLength: robot.rhythmicMotifLength,
@@ -3997,7 +3997,7 @@ describe('spawnSystem', () => {
     /** The index a robot is dealt from: a member's founder's, an original's own (Company Families Task 6). */
     const at = (i: number) => MEMBERS.get(i) ?? i;
     /** Whether a deal index is a seeded founder's, where the deal narrows to the founder band (roadmap 99 Task 3). */
-    const FOUNDERS = founderIndices(noiseMap, ROSTER);
+    const FOUNDERS = founderIndices(generateCompanyMembership(noiseMap, ROSTER));
     const deal = (aspects: LoadingIdentity['aspects'], theme: LoadingIdentity['theme'] = 'classic') => {
       const undealt = generateRobotRosterBaseline(noiseMap, ROSTER);
       return { undealt, dealt: applyDealToBaselines(undealt, ids, companies, { theme, aspects }, noiseMap) };
