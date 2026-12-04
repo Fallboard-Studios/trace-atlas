@@ -15,8 +15,9 @@ source was read on `feature/world-melody-c` (62e50256), the parts bin. Built on 
 day (Results, "Gate A decisions"): floors and tables kept, a Pitch Repeat ceiling of 40, a later lead sings the first
 lead's melody. Task 10 built the first two the same day (the chord-pulse count now 0). Phase 3 (Tasks 11 to 16) built
 the same day, stopped at Checkpoint C for Crawford's review. Phase 4 (Tasks 17 to 20) built the same day, stopped
-at Gate B (Checkpoint D): the cost bar missed (Results, "Task 20"), the browser runs seen, not heard. Next: Crawford's
-listen (Gate B), then Task 21.
+at Gate B (Checkpoint D): the cost bar missed (Results, "Task 20"), the browser runs seen, not heard. Gate B passed
+the same day, nothing moved; on the cost he chose a memo of a chair's `seatChair` (Results, "Gate B"). Next: Task 21
+(the memo), then the docs.
 
 ## Overview
 
@@ -1026,8 +1027,8 @@ ending with the session's attribution line.
 
   **Acceptance criteria:**
   - [x] The cost rows are in Results, met or missed.
-  - [ ] The five browser runs are in Results with what was seen and heard. Seen, all five (run 3 as its equivalent);
-        not heard: the listen is Gate B's. Left unticked for that.
+  - [x] The five browser runs are in Results with what was seen and heard. Seen, all five (run 3 as its equivalent);
+        not heard: the listen is Gate B's. Left unticked for that; ticked when Gate B passed (Results, "Gate B").
 
   **Verification:**
   - [x] `npm run sketch:leads` run; the browser runs done on the dev server; both recorded.
@@ -1045,10 +1046,11 @@ ending with the session's attribution line.
       types clean; lint 0 errors (the 4 old warnings); build clean (the old chunk-size and dynamic-import notices).
 - [x] Results hold Task 20's rows and runs. The cost bar is MISSED (about 5.2 µs a chair against 1.5), flagged with
       its likely cause for his call.
-- [ ] **Crawford's listen on the three preset worlds (Kryndara 12, 68; Vessport Null −84, 131; Halcyon Drift 143,
+- [x] **Crawford's listen on the three preset worlds (Kryndara 12, 68; Vessport Null −84, 131; Halcyon Drift 143,
       −57), eyes off the screen: it passes if he knows a company by its tune the second time its section comes round,
       and no chorus is a one-pitch pulse.** With it: the lead on top of its chairs; a company edit mid-section heard on
       the next bar; the dim and the note on a chair; one phone. Stop here until he has.
+      **Passed, nothing moved** (Crawford, 2026-12-03; Results, "Gate B"). On the cost miss he chose the memo (Task 21).
 
 - [ ] **Task 21: what he moved, pinned**
 
@@ -1415,6 +1417,13 @@ Seen along the way, for Gate B: **two robots share the name Null Nomad** (roster
 in Azure Courier's), so the seats line, which prints names, reads the same name in both companies. The overlay's line
 is read when React renders, so on a section's arrival bar it can show the old seats for that one bar (m12, m36 above)
 while the engine already sings the new ones.
+
+### Gate B (Crawford, 2026-12-03)
+
+His answers, picked in a question dialog: Gate B **"Passed, nothing moved"**: the chair tables (90/7/3 and 35/25/40),
+the lead's margin (`SEAT_LEAD_MARGIN_DB` 3) and the founder band (Density floor 40, Note Variance floor 3, lit 1, Pitch
+Repeat ceiling 40) stand as built. On Task 20's cost miss: **"Add the memo first"**: a chair's `seatChair` is kept
+rather than drawn every step, built RED first as Task 21 before the docs, and the cost run again.
 
 ## Risks and Mitigations
 
