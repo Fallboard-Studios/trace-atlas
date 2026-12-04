@@ -7,6 +7,7 @@
 import type { MelodyEvent, Robot } from '../../types/Robot';
 import type { MusicPosition } from '../beatClock';
 import { buildClickTrackMelody } from '../clickTrack';
+import { chairEvents, seatChair, type Seat } from '../companySeats';
 import { journeyAt, robotJourney, type RobotJourney } from '../melodyJourney';
 import { calmLimit, developMelody } from '../melodyDevelopment';
 
@@ -33,14 +34,19 @@ type EntriesByStep = Map<number, MelodyEventEntry[]>;
 
 /** One robot's registration (melody journey Tasks 13, 14): the melody it registered (the click track's while that is
  *  on), the ids of the events carrying the motif accent, the click-track flag, its entries by step, built once here,
- *  and its developed entries by step for the positions it read most recently (entriesOnStep). */
+ *  its developed entries by step for the positions it read most recently (entriesOnStep), and its registration's
+ *  generation, so a chair's bar kept from an earlier registration of its lead is never read again (seatedOnStep). */
 interface RegisteredRobot {
   melody: MelodyEvent[];
   accented: ReadonlySet<string>;
   clickTrack: boolean;
   byStep: EntriesByStep;
   developed: Map<string, EntriesByStep>;
+  generation: number;
 }
+
+/** Counts registrations, so each has its own generation. */
+let generations = 0;
 
 /** How many developed positions a robot keeps (melody journey §1.7): the trigger and the early announcement read
  *  measures either side of a bar line, and a position moves at most twice a measure. */
@@ -115,7 +121,7 @@ export function registerMelody(robotId: string, melody: MelodyEvent[], robot: Ro
     entries.push({ robotId, event, isGroupAccent, ...(clickTrack ? { clickTrack: true } : {}) });
     byStep.set(event.startStep, entries);
   });
-  melodyRegistry.set(robotId, { melody: effectiveMelody, accented, clickTrack, byStep, developed: new Map() });
+  melodyRegistry.set(robotId, { melody: effectiveMelody, accented, clickTrack, byStep, developed: new Map(), generation: ++generations });
 }
 
 /** Removes every trace of `robotId`'s registration. */
@@ -218,20 +224,76 @@ function entriesOnStep(
   return onStep.map((entry) => ({ ...entry, level, floor }));
 }
 
+/** The entries of a seated robot's bar handed back on a step: a copy of each, named the robot's, carrying the lead's
+ *  level and the robot's own floor away from a level of 0 (A9). */
+function seatedCopies(entries: MelodyEventEntry[] | undefined, robotId: string, level: number, floor: number): MelodyEventEntry[] | undefined {
+  if (!entries) return undefined;
+  return entries.map((entry) => ({ ...entry, robotId, ...(level === 0 ? {} : { level, floor }) }));
+}
+
+/**
+ * A seated robot's entries on `at.step` when its seat sings its lead's melody (docs/specs/COMPANY_MELODY.md §1.5, A9 to
+ * A13; roadmap 99 Task 12), or null when it plays its own: no seat, the first lead's own seat, a Click Track robot
+ * (A13), a robot the store does not hold, and a lead with nothing registered or not in the store (A12).
+ *
+ * - A later lead (seated `lead`, naming the first lead; Gate A) sings the first lead's entries as they are.
+ * - A chair (`second`, `third`) sings the first lead's whole bar for the measure (barOnMeasure) moved by chairEvents on
+ *   `palette`, with the chair's seeded direction and rolls (seatChair) and its own octave range. The moved bar is kept
+ *   in the chair's own `developed` map under a key of the role, the direction, the chair's range, the chord, the
+ *   lead's registration and the lead's bar key, so a bar is moved once and read as a map while nothing changes.
+ *
+ * Either way the robot's entries keep the lead's accent and rhythm, take the lead's journey level and the robot's own
+ * floor (A9), and are named the robot's.
+ */
+function seatedOnStep(
+  robotId: string,
+  registered: RegisteredRobot,
+  robot: Robot | undefined,
+  seat: Seat | undefined,
+  robotOf: (robotId: string) => Robot | undefined,
+  worldKey: string,
+  bpmTop: number,
+  at: MusicPosition,
+  palette: readonly string[],
+): MelodyEventEntry[] | undefined | null {
+  if (!seat || seat.leadId === robotId || registered.clickTrack || !robot) return null;
+  const leadRegistered = melodyRegistry.get(seat.leadId);
+  const lead = robotOf(seat.leadId);
+  if (!leadRegistered || !lead) return null;
+  const leadBar = barOnMeasure(seat.leadId, leadRegistered, lead, worldKey, bpmTop, at.measure);
+  const floor = robotJourney(robot, worldKey, bpmTop).floor;
+  if (seat.role === 'lead') return seatedCopies(leadBar.byStep.get(at.step), robotId, leadBar.level, floor);
+  const chair = seatChair(worldKey, robotId);
+  const range = robot.octaveRange;
+  const key = `seat:${seat.role}:${chair.up ? 'u' : 'd'}:${range.join('-')}:${palette.join(',')}:${leadRegistered.generation}:${leadBar.key}`;
+  const byStep = keptByStep(registered.developed, key, () => {
+    const leadEntries = [...leadBar.byStep.values()].flat();
+    const moved = chairEvents(palette, leadEntries.map((entry) => entry.event), seat.role, chair, lead.octaveRange, range);
+    return leadEntries.map((entry, i) => ({ ...entry, event: moved[i] }));
+  });
+  return seatedCopies(byStep.get(at.step), robotId, leadBar.level, floor);
+}
+
 /**
  * Every registered robot's entries on `at.step`, in registration order, each from its melody for `at.measure`
- * (entriesOnStep). `robotOf` finds the stored robot (undefined when the store does not hold it); `worldKey` and `bpmTop`
- * are the active world's key and the top of the theme's bpm band, read once per step by the caller.
+ * (entriesOnStep), or, for a robot `seats` seats under another robot, from that lead's (seatedOnStep). `robotOf` finds
+ * the stored robot (undefined when the store does not hold it); `worldKey` and `bpmTop` are the active world's key and
+ * the top of the theme's bpm band; `palette` is the measure's chord (its notes) and `seats` the measure's seats
+ * (seatsAt), all read once per step by the caller.
  */
 export function entriesForStep(
   robotOf: (robotId: string) => Robot | undefined,
   worldKey: string,
   bpmTop: number,
   at: MusicPosition,
+  palette: readonly string[],
+  seats: ReadonlyMap<string, Seat>,
 ): MelodyEventEntry[] {
   const events: MelodyEventEntry[] = [];
   melodyRegistry.forEach((registered, robotId) => {
-    const onStep = entriesOnStep(robotId, registered, robotOf(robotId), worldKey, bpmTop, at);
+    const robot = robotOf(robotId);
+    const seated = seatedOnStep(robotId, registered, robot, seats.get(robotId), robotOf, worldKey, bpmTop, at, palette);
+    const onStep = seated === null ? entriesOnStep(robotId, registered, robot, worldKey, bpmTop, at) : seated;
     if (onStep) events.push(...onStep);
   });
   return events;

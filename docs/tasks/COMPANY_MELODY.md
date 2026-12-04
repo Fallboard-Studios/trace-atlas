@@ -645,7 +645,7 @@ ending with the session's attribution line.
 
   **Estimated scope:** S (one source file, one new test file)
 
-- [ ] **Task 12: `melodyRegistry.ts` — `entriesForStep` takes the chord's notes and the seats; a chair's entries built
+- [x] **Task 12: `melodyRegistry.ts` — `entriesForStep` takes the chord's notes and the seats; a chair's entries built
   from its lead's and kept**
 
   **Description:** `entriesForStep(robotOf, worldKey, bpmTop, at, palette, seats)` (spec §4). For a robot whose seat
@@ -675,15 +675,32 @@ ending with the session's attribution line.
   click track. Mutants: the role left out of the kept key; the chair's own entries returned beside its lead's.
 
   **Acceptance criteria:**
-  - [ ] A chair's entries are its lead's bar moved, never its own, while its seat is a chair.
-  - [ ] A chair's event carries no `pitchStep`; its `noteIndex` is 0 to 7.
-  - [ ] The kept key covers role, direction, chair range, palette and the lead's key; a bar is built once per key.
-  - [ ] Every test file that mocks `melodyRegistry` or `AudioEngine` passes.
+  - [x] A chair's entries are its lead's bar moved, never its own, while its seat is a chair.
+  - [x] A chair's event carries no `pitchStep`; its `noteIndex` is 0 to 7.
+  - [x] The kept key covers role, direction, chair range, palette and the lead's key; a bar is built once per key.
+  - [x] Every test file that mocks `melodyRegistry` or `AudioEngine` passes.
+
+  **As built:** `seatedOnStep` in the registry, read by `entriesForStep` before `entriesOnStep`; it hands back null
+  where the robot plays its own (no seat, the first lead's own seat, a Click Track robot, a robot or a lead the store
+  does not hold, a lead with nothing registered). **The kept key takes one more part than the plan pinned: the lead's
+  registration generation** (a counter on `registerMelody`). Without it, a lead that registers a new melody (an edit)
+  leaves the chair reading its kept bar of the old one under the same `home` key; the case "a lead that registers a new
+  melody is followed at once" pins it. The chair's entries are the lead's entries with the moved event, so the accent
+  and the click-track flag are the lead's. `stepNotes` now works out the chord before the entries (it was after) and
+  hands in a module `NO_SEATS`. A10's caller check: `NoteParams` carries no event id, so nothing downstream of
+  `stepNotes` (the note cloud, the voice reservation) reads one; inside the registry the id keys only the robot's own
+  accent set. Mutants run by hand, killed: the role, the chord, the generation or the lead's bar key left out of the
+  kept key (1 fail each); the chair's own entries beside the lead's (5); the floor the lead's (2); the level dropped
+  (2); the chair's range the lead's (2); the lead's range ignored (1, after the developed case was given a one-octave
+  lead whose range turns a stepped note back; it lived on the first run); the lead's `pitchStep` ignored (1); the
+  accent dropped (1); a Click Track chair seated (1); a lead the store does not hold followed (1); a later lead
+  playing its own (1). One equivalent: the later lead's branch removed, so it goes through `chairEvents`, whose `lead`
+  role hands the events back as given; the branch is a shortcut (no `seatChair`, no kept copy per chord), kept.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/audioEngine/melodyRegistry.test.ts src/engine/AudioEngine.test.ts` passes, and the
-        files found by `Grep "vi.mock('.*melodyRegistry'\|vi.mock('.*AudioEngine'"` pass.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/audioEngine/melodyRegistry.test.ts src/engine/AudioEngine.test.ts` passes, and the
+        files found by `Grep "vi.mock('.*melodyRegistry'\|vi.mock('.*AudioEngine'"` pass (11 files, 1,352 tests).
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Tasks 8, 11.
 

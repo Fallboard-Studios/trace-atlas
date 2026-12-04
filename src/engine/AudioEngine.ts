@@ -25,6 +25,7 @@ import { worldKeyOf } from './melodyJourney';
 import { ownVoiceLevel, type VoiceSettings } from './voiceLevel';
 import { floorLiftDb } from './loudnessFloor';
 import { entriesForStep, hasRegisteredMelodies, registerMelody, registeredEvents, unregisterMelody } from './audioEngine/melodyRegistry';
+import type { Seat } from './companySeats';
 import { getBand } from '../data/bands/loadingContext';
 
 import { getRef } from '../utils/refs';
@@ -973,6 +974,9 @@ function activeWorld(): ActiveWorld {
   return { roster: locale?.robots ?? [], worldKey: locale?.coordinates ? worldKeyOf(locale.coordinates) : localeId, song: locale?.song };
 }
 
+/** No seats: every robot plays its own (roadmap 99 Task 12; Task 13 reads the measure's seats). */
+const NO_SEATS: ReadonlyMap<string, Seat> = new Map();
+
 /** Tone's own transport tempo, read when the engine's transport has none to give (a section laid ahead needs one). */
 const TONE_DEFAULT_BPM = 120;
 
@@ -1015,11 +1019,12 @@ export function stepNotes(at: MusicPosition, time: number, readWorld: () => Acti
   const { roster, worldKey, song } = readWorld();
   const robotOf = (robotId: string) => roster.find((r) => r.id === robotId);
   const bpmTop = getBand('bpm').max;
-  const events = entriesForStep(robotOf, worldKey, bpmTop, at);
-  if (events.length === 0) return [];
   // The chord of the section the measure falls in (docs/specs/SONG_FORM.md §1.10): one ahead of the lifecycle's tick is
-  // read from the forecast at the engine's own tempo, so the engine and the tick agree whichever runs first.
+  // read from the forecast at the engine's own tempo, so the engine and the tick agree whichever runs first. A chair's
+  // part is moved on it (roadmap 99), so it is read before the entries.
   const notes = chordRow(chordRowAt(song, at.measure, { bpm: engineBpm(), worldKey }));
+  const events = entriesForStep(robotOf, worldKey, bpmTop, at, notes, NO_SEATS);
+  if (events.length === 0) return [];
   const position = at.sixteenth;
   const humanizeOffset = humanizeOffsetFor(position, roster);
   const out: NoteParams[] = [];
