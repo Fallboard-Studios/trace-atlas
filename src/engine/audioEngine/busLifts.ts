@@ -1,0 +1,184 @@
+/**
+ * The bus lifts: what a robot's bus is raised by on top of its Volume, kept per robot as the melody tick last took
+ * them. Two lifts, one read (`liftOf`): the loudness floor's (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4, §1.7; backlog
+ * 96), a quiet voice raised toward the floor, taken each step; and the lead's (docs/specs/COMPANY_MELODY.md §1.6, A14,
+ * A15; roadmap 99), a company's first lead raised over its own chairs, taken once a measure with the seats. Both read
+ * voices alone, never Volume: Volume is the user's, on top.
+ *
+ * The engine (AudioEngine.ts) decides when a lift is taken (a voice, a melody registered, `?floor=off`, the step's one
+ * store read) and writes the moved buses; this module works the lifts out and keeps them. killAll drops them with the
+ * world (`clearBusLifts`).
+ */
+import type { Robot } from '../../types/Robot';
+import { DEFAULT_NOTE_OCTAVE } from '../../constants';
+import { devWarn } from '../../utils/helpers';
+import type { Seat } from '../companySeats';
+import { floorLiftDb, leadLiftDb } from '../loudnessFloor';
+import { ownVoiceLevel, type VoiceSettings } from '../voiceLevel';
+
+/** What a robot's voice level reads off the store, compared each step (F14): the layers and the envelope by identity,
+ *  the filter's three values and the octave range's two. */
+interface FloorReads {
+  layers: unknown;
+  adsr: unknown;
+  filterFreq: unknown;
+  filterQ: unknown;
+  filterType: unknown;
+  low: unknown;
+  high: unknown;
+}
+
+// The loudness floor's lifts: robotId → the gain its bus is raised by, beside what it was read from. Kept across a
+// rebuilt voice, so the new voice is built where its robot's lift was.
+const floorLifts = new Map<string, { gain: number; reads: FloorReads }>();
+// The lead's lifts: robotId → the gain a company's first lead's bus is raised by over its own chairs. It already holds
+// the lead's floor lift (leadLiftDb is never under it), so liftOf reads it in place of the floor lift.
+const seatLifts = new Map<string, number>();
+/** The measure the lead's lifts were last taken on: they are taken once a measure, with the seats. */
+let seatLiftsMeasure: number | undefined;
+
+/** A robot's lift as a gain: the lead's lift while it leads with a chair, else the floor's, else 1. */
+export function liftOf(robotId: string): number {
+  return seatLifts.get(robotId) ?? floorLifts.get(robotId)?.gain ?? 1;
+}
+
+/** What the voice level reads off a stored robot (voiceLevel.ts), or null when the store holds no layers for it. A
+ *  layer with no gain sounds, as reserveVoice builds it. */
+function storedVoiceOf(robot: Robot): VoiceSettings | null {
+  const audio = robot.audioAttributes;
+  const layers = audio?.layers;
+  if (!layers?.length) return null;
+  return {
+    layers: layers.map((layer) => ({ type: layer.type, gain: layer.gain ?? 1, pulseWidth: layer.pulseWidth })),
+    adsr: audio.adsr,
+    filterFreq: audio.filterFreq,
+    filterQ: audio.filterQ,
+    filterType: audio.filterType,
+    octaveRange: robot.octaveRange ?? [DEFAULT_NOTE_OCTAVE, DEFAULT_NOTE_OCTAVE],
+  };
+}
+
+/** What `storedVoiceOf` reads off a stored robot (or off none), for the step's comparison. */
+function floorReadsOf(robot: Robot | undefined): FloorReads {
+  const audio = robot?.audioAttributes;
+  return {
+    layers: audio?.layers,
+    adsr: audio?.adsr,
+    filterFreq: audio?.filterFreq,
+    filterQ: audio?.filterQ,
+    filterType: audio?.filterType,
+    low: robot?.octaveRange?.[0],
+    high: robot?.octaveRange?.[1],
+  };
+}
+
+/** Whether two reads are the same: each field by identity (`Object.is`, so a NaN matches itself). */
+function sameFloorReads(a: FloorReads, b: FloorReads): boolean {
+  return (Object.keys(a) as (keyof FloorReads)[]).every((key) => Object.is(a[key], b[key]));
+}
+
+/**
+ * The loudness floor's lifts for the step (§1.4, §1.7), from the step's read of the store: for each of `robotIds`, its
+ * own voice level through `floorLiftDb`, as a gain. The level is worked out again only when what it reads has changed
+ * since the robot's last look (F14), so a step with no edit costs a comparison a robot and no arithmetic, and an edit
+ * is followed within one sixteenth whatever made it (a hand edit, a broadcast, the deal, a load, a swell; F15). A
+ * robot the roster does not hold, or whose layers it does not hold, gets none. A robot left out of `robotIds` keeps
+ * its lift as it was.
+ *
+ * Takes the lifts only: it hands back each robot whose lift moved, with whether it is the robot's first.
+ */
+export function takeFloorLifts(robotIds: Iterable<string>, roster: readonly Robot[]): ReadonlyMap<string, boolean> {
+  const moved = new Map<string, boolean>();
+  for (const robotId of robotIds) {
+    try {
+      const robot = roster.find((r) => r.id === robotId);
+      const reads = floorReadsOf(robot);
+      const kept = floorLifts.get(robotId);
+      if (kept !== undefined && sameFloorReads(kept.reads, reads)) continue;
+      const voice = robot ? storedVoiceOf(robot) : null;
+      const lift = voice ? 10 ** (floorLiftDb(ownVoiceLevel(voice)) / 20) : 1;
+      floorLifts.set(robotId, { gain: lift, reads });
+      if ((kept?.gain ?? 1) !== lift) moved.set(robotId, kept === undefined);
+    } catch (err) {
+      devWarn('[AudioEngine] the floor lift failed', err);
+    }
+  }
+  return moved;
+}
+
+/** A seated robot's level as the lift reads it (§1.6), in dB: its own voice level and its floor lift. Volume is not
+ *  read: it is the user's, on top of the lift (after the five-axis review). Undefined for a robot with no voice; a
+ *  voice level of NaN where the store holds no layers for it. */
+function seatLevelOf(robotId: string, roster: readonly Robot[], voiced: (robotId: string) => boolean): { own: number; floor: number } | undefined {
+  if (!voiced(robotId)) return undefined;
+  const robot = roster.find((r) => r.id === robotId);
+  const voice = robot ? storedVoiceOf(robot) : null;
+  const own = voice ? ownVoiceLevel(voice) : Number.NaN;
+  return { own, floor: floorLiftDb(own) };
+}
+
+/**
+ * The lead's lifts for `measure` (§1.6, A14, A15), taken once a measure: the first call for a measure takes them, a
+ * second hands back nothing. From the step's read of the store and the measure's `seats` (the same the notes read),
+ * each company's first lead with a chair out and a voice (`voiced`) is lifted over its own chairs by voice
+ * (leadLiftDb: the lead at its voice level, each chair at its voice level and floor lift), as a gain. Volume is not
+ * read, so a Volume edit or swell on the lead or a chair stands across the bar line. A later lead is neither one of
+ * the first lead's chairs nor lifted (Gate A). A robot no longer leading with a chair loses its lift, so its floor
+ * lift stands again: take the floor's lifts for the step first.
+ *
+ * Takes the lifts only: it hands back each robot whose lift (as liftOf reads it) moved.
+ */
+export function takeSeatLifts(
+  measure: number,
+  roster: readonly Robot[],
+  seats: ReadonlyMap<string, Seat>,
+  voiced: (robotId: string) => boolean,
+): ReadonlySet<string> {
+  if (measure === seatLiftsMeasure) return new Set();
+  seatLiftsMeasure = measure;
+  const chairsOf = new Map<string, string[]>();
+  for (const [robotId, seat] of seats) {
+    if (seat.role !== 'lead') chairsOf.set(seat.leadId, [...(chairsOf.get(seat.leadId) ?? []), robotId]);
+  }
+  const next = new Map<string, number>();
+  for (const [leadId, chairIds] of chairsOf) {
+    try {
+      const lead = seatLevelOf(leadId, roster, voiced);
+      if (!lead) continue;
+      const chairs = chairIds.map((id) => {
+        const chair = seatLevelOf(id, roster, voiced);
+        return chair ? chair.own + chair.floor : Number.NaN;
+      });
+      next.set(leadId, 10 ** (leadLiftDb(lead.own, chairs, lead.floor) / 20));
+    } catch (err) {
+      devWarn('[AudioEngine] the lead lift failed', err);
+    }
+  }
+  return replaceSeatLifts(next);
+}
+
+/** Drop every lead's lift (`?floor=off`, A15), so each robot's floor lift stands again; hands back the robots whose
+ *  lift moved. */
+export function dropSeatLifts(): ReadonlySet<string> {
+  return replaceSeatLifts(new Map());
+}
+
+/** Put `next` in place of the lead's lifts, and hand back each robot whose lift (as liftOf reads it) moved. */
+function replaceSeatLifts(next: ReadonlyMap<string, number>): ReadonlySet<string> {
+  const moved = new Set<string>();
+  for (const robotId of new Set([...seatLifts.keys(), ...next.keys()])) {
+    const floor = floorLifts.get(robotId)?.gain ?? 1;
+    if ((seatLifts.get(robotId) ?? floor) !== (next.get(robotId) ?? floor)) moved.add(robotId);
+  }
+  seatLifts.clear();
+  for (const [robotId, gain] of next) seatLifts.set(robotId, gain);
+  return moved;
+}
+
+/** Drop every lift, the floor's and the lead's, with the world and the transport's position (killAll): measure
+ *  numbers start again. */
+export function clearBusLifts(): void {
+  floorLifts.clear();
+  seatLifts.clear();
+  seatLiftsMeasure = undefined;
+}

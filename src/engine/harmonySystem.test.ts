@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CHORD_ROW_COUNT, chordRow, stepInPalette } from './harmonySystem';
+import { CHORD_ROW_COUNT, chordLadder, chordRow, stepInPalette } from './harmonySystem';
 
 // The chord table read by row (docs/specs/SONG_FORM.md §1.3, §1.10): a progression names rows, so a row is read by
 // its number, not by a measure's lap. The lap (paletteForMeasure and its two measures a row) went with roadmap 97
@@ -136,5 +136,52 @@ describe('stepInPalette', () => {
         }
       }
     }
+  });
+});
+
+// A chord's ladder (docs/specs/COMPANY_MELODY.md §1.5; the parts bin's): the slots of its distinct pitch classes,
+// lowest to highest from C, each the first slot that holds its class. Four to six rungs, one octave.
+describe('chordLadder', () => {
+  // Semitones above C, read independently of harmonySystem's own pitchClass.
+  const SEMIS: Record<string, number> = {
+    C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6,
+    G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11,
+  };
+
+  it.each(Array.from({ length: 12 }, (_, row) => row))(
+    'row %i: four to six rungs, each the first slot of a distinct class, in rising pitch class',
+    (row) => {
+      const palette = chordRow(row);
+      const ladder = chordLadder(palette);
+      expect(ladder.length).toBeGreaterThanOrEqual(4);
+      expect(ladder.length).toBeLessThanOrEqual(6);
+      const classes = ladder.map((slot) => SEMIS[palette[slot]]);
+      // Rising, so no class twice.
+      for (let i = 1; i < classes.length; i++) expect(classes[i]).toBeGreaterThan(classes[i - 1]);
+      // Every class the row holds has a rung.
+      expect(new Set(classes)).toEqual(new Set(palette.map((name) => SEMIS[name])));
+      // Each rung is the first slot holding its class.
+      for (const slot of ladder) {
+        expect(palette.findIndex((name) => SEMIS[name] === SEMIS[palette[slot]])).toBe(slot);
+      }
+    },
+  );
+
+  it('the C row C G E D B C E G is C D E G B at slots 0 3 2 1 4', () => {
+    expect(chordLadder(chordRow(0))).toEqual([0, 3, 2, 1, 4]);
+  });
+
+  it('a class the row holds twice maps to the lower slot, not the later one', () => {
+    // G C E C G E B D: G at 0 and 4, C at 1 and 3, E at 2 and 5. Rungs C D E G B.
+    expect(chordLadder(['G', 'C', 'E', 'C', 'G', 'E', 'B', 'D'])).toEqual([1, 7, 2, 0, 6]);
+  });
+
+  it('two spellings of one class are one rung, at the first spelling slot', () => {
+    // Eb at 1 and D# at 4 are one class.
+    expect(chordLadder(['C', 'Eb', 'G', 'C', 'D#', 'G', 'Bb', 'C'])).toEqual([0, 1, 2, 6]);
+  });
+
+  it('a one-class row is one rung', () => {
+    expect(chordLadder(['A', 'A', 'A', 'A', 'A', 'A', 'A', 'A'])).toEqual([0]);
   });
 });

@@ -37,10 +37,13 @@ Freelance robot is always an original: the 30 % roll that once let any robot cop
 - **A member inherits** (`spawnRobot(localeId, { …, founderIndex })`, which reads the founder from the store at that
   index): `audioAttributes` (the voice), `octaveRange`, `rhythmicDensity`, `rhythmicMotifLength`, `noteVariance`,
   `pitchRepeat`, `journeyMaxIntensity` (the melody journey's bound, since roadmap 92), `dynamics`, `rests`, `accents`,
-  `lfoLinks` and the five sends (`reverbSend`, `delaySend`, `gritSend`, `shimmerSend`, `doubleSend`), so a section
-  sits in one space.
-- **A member keeps its own** id, name, identity colour, gem, `compositionSeed`, master volume (drawn as an original's,
-  over the inherited register) and pan (Auto at centre, as every robot starts). Its own composition seed gives it its
+  `lfoLinks`, the five sends (`reverbSend`, `delaySend`, `gritSend`, `shimmerSend`, `doubleSend`), so a section
+  sits in one space, and `masterVolume` (roadmap 99, after the five-axis review), so a company starts at one Volume
+  and its lead's lift, worked out by voice, puts the lead about 3 dB over its chairs
+  ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-leads-lift)). Until then a member drew its own, as an original does, up to
+  8 dB off its founder's.
+- **A member keeps its own** id, name, identity colour, gem, `compositionSeed` and pan (Auto at centre, as every
+  robot starts). Its own composition seed gives it its
   own notes. It does not keep its own coming and going: the song form casts a company whole (see "What a company is to
   the song", below).
 - **The rhythm follows from the settings.** A rhythm belongs to the world and the rhythm shape, the onsets that a
@@ -56,14 +59,15 @@ Freelance robot is always an original: the 30 % roll that once let any robot cop
   tie and fill the same notes on the same measures, each with its own neighbour notes; each trip takes a new path,
   drawn from the journey and the trip and never a member's own seed, so they stay together on it (roadmap 93).
   Freelancers spawn on **Fleet**, so they rise and fall together (roadmap 93; they spawned on Own until then).
-  A founder that draws a max intensity of 0 (three in ten, the band's `lit` of 0.7) keeps its whole company at home:
-  over the 121 grid worlds 206 of the 288 seeded companies move within 100 measures and 82 stay home
-  ([docs/tasks/MELODY_JOURNEY.md](tasks/MELODY_JOURNEY.md), Checkpoint I).
+  Until roadmap 99 a founder that drew a max intensity of 0 (three in ten, the band's `lit` of 0.7) kept its whole
+  company at home: over the 121 grid worlds 82 of the 288 seeded companies stayed home
+  ([docs/tasks/MELODY_JOURNEY.md](tasks/MELODY_JOURNEY.md), Checkpoint I). The founder band's `lit` of 1 (below) ends
+  that: no founder draws 0, so every seeded company travels.
 - **The lineage.** A member carries `lineage: { founderIndex }` (`Robot.lineage`, `src/types/Robot.ts`); founders and
   freelancers carry none. Only the deal reads it (below). It is set at spawn, never edited, never shown and never
   diffed into a session (regenerated from the seed), and a robot moved by hand into another company keeps it.
 - **The baselines mirror spawn.** `generateRobotRosterBaseline` gives a member its founder's baseline with its own
-  name and volume (`generateRobotAudioBaseline` is an original's only), so an untouched world still saves as
+  name (`generateRobotAudioBaseline` is an original's only), so an untouched world still saves as
   `robotOverrides: {}` ([SESSION_STORAGE.md](SESSION_STORAGE.md)).
 
 Over the 121 grid worlds, 4 to 7 robots a world are members (mean 5.84; 5.95 on the plain draws), so a world has between 5 and 8 distinct
@@ -78,6 +82,38 @@ it play that company's rhythm, family or not, and changing them takes it out aga
 Length broadcast puts every member on one shape, so on one rhythm. The same holds by chance: in one world any two
 robots that draw the same shape play together, and before families 66 % of robots already shared a rhythm with
 another (Task 3a's Run, [docs/tasks/COMPANY_FAMILIES.md](tasks/COMPANY_FAMILIES.md), Results; accepted by Crawford).
+
+### The founder band (roadmap 99)
+
+A company out sings its first lead's melody ([What a company is to the song](#what-a-company-is-to-the-song-roadmap-97),
+below), so a seeded founder draws its Melody fields from a band that keeps its tune full: `FOUNDER_BANDS`
+(`src/data/bands/founder.ts`, [specs/COMPANY_MELODY.md](specs/COMPANY_MELODY.md) §1.7), four keys, kept by Crawford at
+both gates.
+
+| Key | Founder band | Narrowed as |
+|---|---|---|
+| `robot.rhythmicDensity` | at least 40 | a range: the intersection |
+| `robot.noteVariance` | at least 3 when on (off stays off) | a toggle: `min` and `max` the intersection, `offShare` the theme's |
+| `robot.pitchRepeat` | at most 40 (Gate A, 2026-12-03) | a range: the intersection |
+| `robot.journeyMaxIntensity` | `lit` 1: never 0 | a lit band: the larger `lit`, the range the theme's |
+
+- **A tighter band wins.** `founderBands(bands)` narrows the theme's or aspect's bands key by key; where the
+  intersection is empty (a band wholly under the floor, as the Telegraph aspect's Density of 5 to 20 is) that band stands
+  (Crawford: "any theme etc that has tighter rules takes precedence of course"). The attack rail is applied after, in
+  `deriveMelodyFields`, so it still caps a slow-attack founder's Density under the floor.
+- **One reading of "a founder".** `founderIndices(noiseMap, count)` (`spawnSystem.ts`): each seeded company's lowest
+  roster index, from `generateCompanyMembership`. Every caller that draws a founder's Melody fields reads it:
+  `spawnInitialRoster` (it hands `spawnRobot` the `founder: true` option, so the alea fallback narrows too),
+  `generateRobotRosterBaseline` (`generateRobotAudioBaseline`'s `founder` flag), and the deal at a founder's deal index:
+  `applyDealToBaselines`, `applyAspectDeal` and `rederiveLoading` (`aspectDeal.ts`), before the Melody draw and
+  Envelope's density re-draw. So an untouched world still saves and shares as `robotOverrides: {}`, and a dealt founder
+  is what it would have been had it spawned under the aspect. A member inherits its founder's fields as before, so the
+  whole company carries the band; a hand-added robot is never a founder.
+- **Freelancers keep the theme's bands.** A thin freelancer is texture.
+- **What it does** (the leads run, `npm run sketch:leads`, the 288 seeded company leads of the 121 sim worlds,
+  Classic): one-pitch leads 56 (19.4 %) to 0; leads of four notes or more on three pitches or more 51.4 % to 86.1 %;
+  leads that never develop 27.8 % to 0. The rail still holds 138 founders (47.9 %) under the Density floor
+  ([tasks/COMPANY_MELODY.md](tasks/COMPANY_MELODY.md), Results).
 
 ### The deal (roadmap 57, docs/specs/OFF_SCREEN.md assumptions 21, 22 and 24)
 
@@ -220,6 +256,22 @@ cast reads company membership only (`id` and `companyId`), never Mute, Solo or a
 - **Nothing is added to `Company` or the snapshot**: each robot's two moves (`entersAtMeasure`, `exitsAtMeasure`) are
   written again from the form every measure, and the song lives on the locale (`Locale.song`), live lifecycle state,
   never saved or linked. No control and no readout belong to it.
+
+**A company out sings by seat** (roadmap 99, [MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-company-melody-roadmap-99),
+[spec](specs/COMPANY_MELODY.md) §1.3). Its members out (not `isDockMuted`), in roster order, are dealt lead, second
+chair, third chair, round robin (`seatsAt` in `src/engine/companySeats.ts`): the first lead plays its own melody, each
+chair sings that melody moved a few rungs along the measure's chord, and a later lead (the fourth out) sings the
+first lead's melody as it is. The first lead sits about 3 dB over its chairs. Freelancers play their own melodies.
+
+- **The order is the roster's,** the board's order (`locale.robots` filtered by `companyId`), not `Company.robotIds`.
+  So a robot from earlier in the roster moved into a company out leads it from the next bar, its melody the company's
+  tune.
+- **Read once a bar.** A company edit, or a member docking or landing, is heard on the next bar line; nothing is
+  written to `Company`, the snapshot or a robot.
+- **A company of one out** plays its own melody. A company with every member home has no seats.
+- **A chair's own composition controls are dimmed** on the robot screen, values kept, with a note saying why
+  ([UI_SHELL.md](UI_SHELL.md)). The company and All Probes screens broadcast to every member as before, lead and chairs
+  alike, so they carry no dim.
 
 From roadmap 94 to 97 a company came and went on its own journey's turns, by a plan drawn ahead
 ([spec](specs/COMPANIES_TOGETHER_ON_JOURNEY_TURNS.md)); the song form replaced the plan.

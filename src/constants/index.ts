@@ -268,6 +268,18 @@ export const SETLIST_MAX = 4;
 export const GAP_SECONDS_MIN = 10;
 export const GAP_SECONDS_MAX = 20;
 
+// ========================================
+// THE COMPANY'S SEATS (docs/specs/COMPANY_MELODY.md §1.5)
+// ========================================
+/** A chair's seeded direction (companySeats' seatChair): it moves up the chord's ladder on its stream's first draw
+ *  under this, down otherwise. The parts bin's TUNE_CHAIR_UP_ODDS (roadmap 95 feature C). */
+export const SEAT_CHAIR_UP_ODDS = 0.5;
+/** A chair's interval tables (Crawford, 2026-12-01; the parts bin's TUNE_*_CHAIR_ODDS), each a roll's share for its
+ *  interval in rungs of the chord's ladder, laid end to end: the second chair 2, 1, then 0 (the lead's own note); the
+ *  third chair 3, 4, then 5. Gate A may move them. */
+export const SEAT_SECOND_CHAIR_ODDS = [0.9, 0.07, 0.03] as const;
+export const SEAT_THIRD_CHAIR_ODDS = [0.35, 0.25, 0.4] as const;
+
 /**
  * Whether background-depth buildings host work sites (jobHosts.ts's isWorkSiteEligible). True
  * since Phase 43 J4 (Task 34) landed the back robot row; false puts the world back to midground

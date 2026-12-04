@@ -46,7 +46,7 @@ export function chordRow(row: number): string[] {
 const LETTER_SEMITONES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
 /** A note name's pitch class, 0 (C) to 11 (B): its letter, raised a semitone per `#` and lowered one per `b`. */
-function pitchClass(name: string): number {
+export function pitchClass(name: string): number {
   let semis = LETTER_SEMITONES[name[0].toUpperCase()] ?? 0;
   for (const ch of name.slice(1)) semis += ch === '#' ? 1 : ch === 'b' ? -1 : 0;
   return ((semis % 12) + 12) % 12;
@@ -90,4 +90,19 @@ export function stepInPalette(
   if (inside(forward)) return forward;
   const back = step(-pitchStep);
   return inside(back) ? back : own;
+}
+
+/**
+ * A chord's ladder (docs/specs/COMPANY_MELODY.md §1.5; the parts bin's, roadmap 95 C1): the slots of its distinct
+ * pitch classes, lowest to highest from C, each the first slot that holds it, so stepInPalette's classes as slots.
+ * Four to six rungs on today's table. One octave and no wrap of its own: a chair walks it octave on octave
+ * (companySeats' chairSlot). Pure.
+ */
+export function chordLadder(palette: readonly string[]): number[] {
+  const firsts: { pc: number; slot: number }[] = [];
+  palette.forEach((name, slot) => {
+    const pc = pitchClass(name);
+    if (!firsts.some((rung) => rung.pc === pc)) firsts.push({ pc, slot });
+  });
+  return firsts.sort((a, b) => a.pc - b.pc).map((rung) => rung.slot);
 }

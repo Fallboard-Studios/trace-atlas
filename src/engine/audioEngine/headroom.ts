@@ -39,6 +39,10 @@ export const LOUDNESS_FLOOR_LKFS = -26;
  *  a point of the tail. Kept at Gate A (Crawford, 2026-12-01). */
 export const LOUDNESS_LIFT_MAX_DB = 12;
 
+/** How far a company's lead sits over the loudest of its own chairs (docs/specs/COMPANY_MELODY.md §1.6; roadmap 99):
+ *  Crawford's "about 3 dB", the C branch's singer margin carried over. leadLiftDb reads it. */
+export const SEAT_LEAD_MARGIN_DB = 3;
+
 /** A robot's live bus gain for a Volume slider position: the shared taper, then the trim. The master slider uses
  *  the taper alone and keeps unity at 1. */
 export function robotBusGain(position: number): number {

@@ -7,10 +7,11 @@ import { createNoise2D, type NoiseFunction2D } from 'simplex-noise';
 import type { AudioAttributes, Robot } from '../types/Robot';
 import { ENVELOPE_CURVE_NAMES } from '../types/Robot';
 
-import { generateSpawnPosition, generateAudioAttributes, generateRobotLfoLinks, generateRobotSends, generateRobotAudioBaseline, generateRobotRosterBaseline, generateCompanyRosterBaseline, generateCompanyMembership, companyFounders, spawnRobot, spawnInitialRoster, spawnInitialCompanies, generateCompanyName, generateCompanyIdentityColor, reRegisterAllRobotsAudio, ADJECTIVES, COMPANY_NOUNS } from './spawnSystem';
+import { generateSpawnPosition, generateAudioAttributes, generateRobotLfoLinks, generateRobotSends, generateRobotAudioBaseline, generateRobotRosterBaseline, generateCompanyRosterBaseline, generateCompanyMembership, companyFounders, founderIndices, spawnRobot, spawnInitialRoster, spawnInitialCompanies, generateCompanyName, generateCompanyIdentityColor, reRegisterAllRobotsAudio, ADJECTIVES, COMPANY_NOUNS } from './spawnSystem';
 import { audibleDensityBand, deriveEnvelopeFields, deriveMelodyFields, deriveRhythmicDensity, deriveSendFields, deriveVoiceFields } from './robotFieldDerivation';
 import { generateDealtRosterBaseline, applyDealToBaselines, applyAspectDeal, rederiveLoading } from './aspectDeal';
 import { resolveBands } from '../data/bands/resolveBands';
+import { founderBands } from '../data/bands/founder';
 import { DEFAULT_LOADING, useLoadingStore, type LoadingIdentity } from '../stores/loadingStore';
 import { getRobotGem } from '../components/robot/gem/polygon';
 import { useLocaleStore, DEFAULT_LOCALE } from '../stores/localeStore';
@@ -3846,7 +3847,9 @@ describe('spawnSystem', () => {
     const MEMBERS = companyFounders(generateCompanyMembership(noiseMap, ROSTER));
     /** The index a robot is dealt from: a member's founder's, an original's own (Company Families Task 6). */
     const at = (i: number) => MEMBERS.get(i) ?? i;
-    const melodyFieldsOf = (robot: Pick<Robot, 'rhythmicDensity' | 'rhythmicMotifLength' | 'noteVariance' | 'pitchRepeat'>) => ({
+    /** Whether a deal index is a seeded founder's, where the deal narrows to the founder band (roadmap 99 Task 3). */
+    const FOUNDERS = founderIndices(generateCompanyMembership(noiseMap, ROSTER));
+    const melodyFieldsOf =(robot: Pick<Robot, 'rhythmicDensity' | 'rhythmicMotifLength' | 'noteVariance' | 'pitchRepeat'>) => ({
       rhythmicDensity: robot.rhythmicDensity,
       rhythmicMotifLength: robot.rhythmicMotifLength,
       noteVariance: robot.noteVariance,
@@ -3877,7 +3880,7 @@ describe('spawnSystem', () => {
         expect(rest, `robot ${i} outside the family`).toEqual(restUndealt);
         if (loadedUnder?.melody === 'hypnotic') {
           // Calm carries Hypnotic's column: a fresh robot at the deal index under Calm is the exact re-derivation.
-          const expected = withLoading({ theme: 'float', aspects: {} }, () => generateRobotAudioBaseline(noiseMap, at(i), []));
+          const expected = withLoading({ theme: 'float', aspects: {} }, () => generateRobotAudioBaseline(noiseMap, at(i), [], FOUNDERS.has(at(i))));
           expect(melodyFieldsOf(baseline), `robot ${i}`).toEqual(melodyFieldsOf(expected));
         } else {
           expect(loadedUnder, `robot ${i}`).toEqual({ melody: 'mechanical' });
@@ -3888,7 +3891,7 @@ describe('spawnSystem', () => {
           expect(baseline.rhythmicMotifLength.active).toBe(true);
           expect([6, 7, 8]).toContain(baseline.rhythmicMotifLength.value);
           // The band Mechanical leaves alone is still re-derived from the deal index, under Classic's band.
-          expect(baseline.noteVariance).toEqual(generateRobotAudioBaseline(noiseMap, at(i), []).noteVariance);
+          expect(baseline.noteVariance).toEqual(generateRobotAudioBaseline(noiseMap, at(i), [], FOUNDERS.has(at(i))).noteVariance);
         }
       });
     });
@@ -3993,6 +3996,8 @@ describe('spawnSystem', () => {
     const MEMBERS = companyFounders(generateCompanyMembership(noiseMap, ROSTER));
     /** The index a robot is dealt from: a member's founder's, an original's own (Company Families Task 6). */
     const at = (i: number) => MEMBERS.get(i) ?? i;
+    /** Whether a deal index is a seeded founder's, where the deal narrows to the founder band (roadmap 99 Task 3). */
+    const FOUNDERS = founderIndices(generateCompanyMembership(noiseMap, ROSTER));
     const deal = (aspects: LoadingIdentity['aspects'], theme: LoadingIdentity['theme'] = 'classic') => {
       const undealt = generateRobotRosterBaseline(noiseMap, ROSTER);
       return { undealt, dealt: applyDealToBaselines(undealt, ids, companies, { theme, aspects }, noiseMap) };
@@ -4043,8 +4048,11 @@ describe('spawnSystem', () => {
         expect(baseline.loadedUnder, `robot ${i}`).toEqual({ envelope: 'plucked' });
         expect(baseline.audioAttributes.adsr, `robot ${i}`).toEqual(deriveEnvelopeFields(noiseMap, at(i), bands));
         expect(baseline.audioAttributes.adsr.attack, `robot ${i}`).toBeLessThanOrEqual(0.04);
-        // The attack rail: the density re-drawn at its index under Classic's band against the plucked attack.
-        expect(baseline.rhythmicDensity, `robot ${i}`).toBe(deriveRhythmicDensity(noiseMap, at(i), resolveBands('classic', {}), baseline.audioAttributes.adsr.attack));
+        // The attack rail: the density re-drawn at its index under Classic's band against the plucked attack, the
+        // founder band's at a founder's index (roadmap 99 Task 3).
+        const classic = resolveBands('classic', {});
+        const melodyBands = FOUNDERS.has(at(i)) ? { ...classic, ...founderBands(classic) } : classic;
+        expect(baseline.rhythmicDensity, `robot ${i}`).toBe(deriveRhythmicDensity(noiseMap, at(i), melodyBands, baseline.audioAttributes.adsr.attack));
         expect(sendsOf(baseline), `robot ${i}`).toEqual(sendsOf(undealt[i]));
         const { rhythmicDensity: _dealt, ...rest } = restOf(baseline);
         const { rhythmicDensity: _undealt, ...restUndealt } = restOf(undealt[i]);

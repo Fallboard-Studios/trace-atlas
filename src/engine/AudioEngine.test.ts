@@ -7886,6 +7886,260 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
     });
   });
 
+  // Roadmap 99 Task 13 (docs/specs/COMPANY_MELODY.md §1.4, §1.5, A5): stepNotes reads the seats once a measure from its
+  // own store read and hands them to the registry, so a company out sings its lead's melody by seat.
+  describe('a company out sings by seat (roadmap 99 Task 13)', () => {
+    /** A member out (Active, working), at home on its journey, over octaves 3 to 5. */
+    const member = (id: string, companyId: string | undefined, extra: Record<string, unknown> = {}) =>
+      robotFixture(id, { companyId, journeyMaxIntensity: 0, docking: 'active', activity: 'working', octaveRange: [3, 5], ...extra });
+    // The lead's bar: a stepped note on 1 (heard one place up), a plain one on 6. A member's own: slot 7 low down.
+    const LEAD_BAR = [
+      eventFixture({ id: 'l1', startStep: 1, noteIndex: 2, octave: 4, pitchStep: 1 }),
+      eventFixture({ id: 'l2', startStep: 6, noteIndex: 4, octave: 4 }),
+    ];
+    const OWN_BAR = (id: string) => [
+      eventFixture({ id: `${id}1`, startStep: 1, noteIndex: 7, octave: 3 }),
+      eventFixture({ id: `${id}6`, startStep: 6, noteIndex: 7, octave: 3 }),
+    ];
+    // TEST_INTRO's chords: measure 5 plays row 4, measure 6 row 0.
+    const ROW_OF: Record<number, number> = { 5: 4, 6: 0 };
+
+    /** setup with the real chord table and TEST_INTRO on the locale; `chairNote` reads what a chair sings straight
+     *  from companySeats, `ownNote` a member's own slot 7 in octave 3. */
+    async function setupSeats(robots: Array<ReturnType<typeof robotFixture>>) {
+      const ctx = await setup(robots);
+      const real = await vi.importActual<typeof import('./harmonySystem')>('./harmonySystem');
+      const harmony = await import('./harmonySystem');
+      vi.mocked(harmony.chordRow).mockImplementation(real.chordRow);
+      ctx.stateSpy.mockReturnValue({ locales: { testLocale: { robots, song: TEST_INTRO } } } as never);
+      const seats = await import('./companySeats');
+      const chairNote = (chairId: string, role: 'second' | 'third', measure: number, step: number) => {
+        const palette = real.chordRow(ROW_OF[measure]);
+        const moved = seats
+          .chairEvents(palette, LEAD_BAR as never, role, seats.seatChair('testLocale', chairId), [3, 5], [3, 5])
+          .find((e) => e.startStep === step)!;
+        return { name: `${palette[moved.noteIndex]}${moved.octave}`, octave: moved.octave };
+      };
+      const ownNote = (measure: number) => `${real.chordRow(ROW_OF[measure])[7]}3`;
+      const of = (notes: Array<{ robotId: string; note: string }>, id: string) => notes.filter((n) => n.robotId === id).map((n) => n.note);
+      return { ...ctx, real, chairNote, ownNote, of };
+    }
+
+    it('a second chair is pitched from its lead\'s note as heard, on the measure\'s chord, inside its own range', async () => {
+      const robots = [member('a', 'co'), member('b', 'co')];
+      const { AudioEngine, stepNotes, chairNote, ownNote, of } = await setupSeats(robots);
+      AudioEngine.registerRobotMelody('a', LEAD_BAR as never);
+      AudioEngine.registerRobotMelody('b', OWN_BAR('b') as never);
+      for (const step of [1, 6]) {
+        const expected = chairNote('b', 'second', 5, step);
+        expect(expected.name, 'precondition: the chair does not sing its own note').not.toBe(ownNote(5));
+        expect(of(stepNotes(atStep(step, 5), 0), 'b'), `step ${step}`).toEqual([expected.name]);
+        expect(expected.octave).toBeGreaterThanOrEqual(3);
+        expect(expected.octave).toBeLessThanOrEqual(5);
+      }
+    });
+
+    it('the chair\'s note name is the moved slot\'s: no pitchStep is applied to it again', async () => {
+      const robots = [member('a', 'co'), member('b', 'co')];
+      const { AudioEngine, stepNotes, chairNote, real, of } = await setupSeats(robots);
+      AudioEngine.registerRobotMelody('a', LEAD_BAR as never);
+      AudioEngine.registerRobotMelody('b', OWN_BAR('b') as never);
+      const palette = real.chordRow(4);
+      const notes = stepNotes(atStep(1, 5), 0);
+      const stepped = real.stepInPalette(palette, 2, 4, 1, [3, 5]);
+      expect(of(notes, 'a')).toEqual([`${stepped.note}${stepped.octave}`]);
+      expect(of(notes, 'b')).toEqual([chairNote('b', 'second', 5, 1).name]);
+    });
+
+    it('a member moved out of the company on step 5 is still a chair on step 6, and plays its own from the next bar', async () => {
+      const robots = [member('a', 'co'), member('b', 'co')];
+      const { AudioEngine, stepNotes, stateSpy, chairNote, ownNote, of } = await setupSeats(robots);
+      AudioEngine.registerRobotMelody('a', LEAD_BAR as never);
+      AudioEngine.registerRobotMelody('b', OWN_BAR('b') as never);
+      expect(of(stepNotes(atStep(1, 5), 0), 'b')).toEqual([chairNote('b', 'second', 5, 1).name]);
+      const moved = [member('a', 'co'), member('b', undefined)];
+      stateSpy.mockReturnValue({ locales: { testLocale: { robots: moved, song: TEST_INTRO } } } as never);
+      expect(of(stepNotes(atStep(6, 5), 0), 'b'), 'the same measure').toEqual([chairNote('b', 'second', 5, 6).name]);
+      expect(of(stepNotes(atStep(1, 6), 0), 'b'), 'the next bar line').toEqual([ownNote(6)]);
+    });
+
+    // The note cloud's announcement reads a step up to 0.46 s ahead (announceUpcomingStep), so the next bar's seats are
+    // read while the trigger is still in this one: the measure being played must not be the one let go (SEATS_KEPT).
+    it('a member moved out late in a bar is still a chair to its end, though the next bar was read early', async () => {
+      const robots = [member('a', 'co'), member('b', 'co')];
+      const { AudioEngine, stepNotes, stateSpy, chairNote, ownNote, of } = await setupSeats(robots);
+      AudioEngine.registerRobotMelody('a', LEAD_BAR as never);
+      AudioEngine.registerRobotMelody('b', OWN_BAR('b') as never);
+      expect(of(stepNotes(atStep(1, 5), 0), 'b')).toEqual([chairNote('b', 'second', 5, 1).name]);
+      const moved = [member('a', 'co'), member('b', undefined)];
+      stateSpy.mockReturnValue({ locales: { testLocale: { robots: moved, song: TEST_INTRO } } } as never);
+      expect(of(stepNotes(atStep(1, 6), 0), 'b'), 'the next bar, read early').toEqual([ownNote(6)]);
+      expect(of(stepNotes(atStep(6, 5), 0), 'b'), 'the rest of this bar').toEqual([chairNote('b', 'second', 5, 6).name]);
+    });
+
+    it('killAll forgets the seats: measure numbers start again, so a measure read before it is read afresh', async () => {
+      const robots = [member('a', 'co'), member('b', 'co')];
+      const { AudioEngine, stepNotes, stateSpy, chairNote, ownNote, of } = await setupSeats(robots);
+      AudioEngine.registerRobotMelody('a', LEAD_BAR as never);
+      AudioEngine.registerRobotMelody('b', OWN_BAR('b') as never);
+      expect(of(stepNotes(atStep(1, 5), 0), 'b')).toEqual([chairNote('b', 'second', 5, 1).name]);
+      stateSpy.mockReturnValue({ locales: { testLocale: { robots: [member('a', 'co'), member('b', undefined)], song: TEST_INTRO } } } as never);
+      AudioEngine.killAll();
+      expect(of(stepNotes(atStep(1, 5), 0), 'b')).toEqual([ownNote(5)]);
+    });
+
+    it('a measure first read after the edit seats from that read', async () => {
+      const robots = [member('a', 'co'), member('b', 'co')];
+      const { AudioEngine, stepNotes, stateSpy, ownNote, of } = await setupSeats(robots);
+      AudioEngine.registerRobotMelody('a', LEAD_BAR as never);
+      AudioEngine.registerRobotMelody('b', OWN_BAR('b') as never);
+      stateSpy.mockReturnValue({ locales: { testLocale: { robots: [member('a', 'co'), member('b', undefined)], song: TEST_INTRO } } } as never);
+      expect(of(stepNotes(atStep(6, 6), 0), 'b')).toEqual([ownNote(6)]);
+    });
+
+    it('a company of one out plays its own melody; a docked member beside it has no seat and plays its own', async () => {
+      const robots = [member('a', 'co', { docking: 'docked', activity: 'charging' }), member('b', 'co')];
+      const { AudioEngine, stepNotes, ownNote, of } = await setupSeats(robots);
+      AudioEngine.registerRobotMelody('a', OWN_BAR('a') as never);
+      AudioEngine.registerRobotMelody('b', OWN_BAR('b') as never);
+      const notes = stepNotes(atStep(1, 5), 0);
+      expect(of(notes, 'a')).toEqual([ownNote(5)]);
+      expect(of(notes, 'b')).toEqual([ownNote(5)]);
+    });
+
+    it('two companies out at once each follow their own lead', async () => {
+      const robots = [member('a', 'one'), member('c', 'two'), member('b', 'one'), member('d', 'two')];
+      const { AudioEngine, stepNotes, chairNote, real, of } = await setupSeats(robots);
+      AudioEngine.registerRobotMelody('a', LEAD_BAR as never);
+      // The second company's lead plays the lead bar a slot lower, so its chair's notes differ from the first's.
+      const lower = LEAD_BAR.map((e) => ({ ...e, noteIndex: e.noteIndex - 1 }));
+      AudioEngine.registerRobotMelody('c', lower as never);
+      AudioEngine.registerRobotMelody('b', OWN_BAR('b') as never);
+      AudioEngine.registerRobotMelody('d', OWN_BAR('d') as never);
+      const notes = stepNotes(atStep(6, 5), 0);
+      expect(of(notes, 'b')).toEqual([chairNote('b', 'second', 5, 6).name]);
+      const palette = real.chordRow(4);
+      const seats = await import('./companySeats');
+      const fromC = seats.chairEvents(palette, lower as never, 'second', seats.seatChair('testLocale', 'd'), [3, 5], [3, 5]).find((e) => e.startStep === 6)!;
+      expect(of(notes, 'd')).toEqual([`${palette[fromC.noteIndex]}${fromC.octave}`]);
+    });
+
+    // Roadmap 99 Task 16 (spec §1.4-§1.6, A2): the notes and the lifts on one step of a built world, as the melody tick
+    // plays it: voices reserved with buses that record their writes, the store holding the voices the level reads.
+    describe('integration: one bar line and a handover (roadmap 99 Task 16)', () => {
+      type Bus = { value: number; rampTo: ReturnType<typeof vi.fn>; setValueAtTime: ReturnType<typeof vi.fn> };
+      type Layer = { type: string; gain: number; detune: number; phase: number };
+      type WorldRobot = ReturnType<typeof robotFixture>;
+      const VOLUME = 0.8;
+      const TIME = 10;
+      const saws = (...gains: number[]): Layer[] => gains.map((gain) => ({ type: 'sawtooth', gain, detune: 0, phase: 0 }));
+      /** Over the floor: two loud sawtooths through an open filter. */
+      const LOUD = saws(0.9, 0.9);
+      /** `r` with a voice the level reads: `layers` through an open low-pass. */
+      const voiced = (r: WorldRobot, layers: Layer[]) =>
+        ({ ...r, masterVolume: VOLUME, audioAttributes: { adsr: TEST_ADSR, waveform: 'sawtooth', filterFreq: 0, filterType: 'lowpass', layers } }) as WorldRobot;
+      const layersOf = (r: WorldRobot) => (r.audioAttributes as unknown as { layers: Layer[] }).layers;
+
+      /** setupSeats, with a voice reserved for each robot at VOLUME on a bus that records its ramps and points, and the
+       *  lead's bus target worked out by the app's own functions. */
+      async function setUpWorld(robots: WorldRobot[]) {
+        const ctx = await setupSeats(robots);
+        const Tone = await import('tone');
+        const Gain = Tone.Gain as unknown as ReturnType<typeof vi.fn>;
+        const shared = Gain.getMockImplementation(); // the mocked module outlives resetModules: put it back after
+        Gain.mockImplementation((value?: number) => ({
+          connect: vi.fn().mockReturnThis(),
+          disconnect: vi.fn(),
+          toDestination: vi.fn(),
+          gain: { value: value ?? 1, rampTo: vi.fn(), setValueAtTime: vi.fn() },
+        }));
+        const buses = new Map<string, Bus>();
+        try {
+          for (const r of robots) {
+            ctx.AudioEngine.reserveVoice(r.id, layersOf(r) as never, TEST_ADSR, undefined, undefined, undefined, VOLUME);
+            const results = Gain.mock.results as { value: { gain: Bus } }[];
+            buses.set(r.id, results[results.length - BUS_GAIN_FROM_END].value.gain);
+          }
+        } finally {
+          Gain.mockImplementation(shared!);
+        }
+        const { ownVoiceLevel } = await import('./voiceLevel');
+        const { floorLiftDb, leadLiftDb } = await import('./loudnessFloor');
+        const { robotBusGain } = await import('./audioEngine/headroom');
+        const own = (r: WorldRobot) =>
+          ownVoiceLevel({ layers: layersOf(r), adsr: TEST_ADSR, filterFreq: 0, filterType: 'lowpass', octaveRange: [3, 5] } as never);
+        /** The bus target of `lead` lifted over `chairs` by voice, each chair at its level and floor lift (no Volume). */
+        const leadTarget = (lead: WorldRobot, chairs: WorldRobot[]) =>
+          robotBusGain(VOLUME) * 10 ** (leadLiftDb(own(lead), chairs.map((c) => own(c) + floorLiftDb(own(c))), floorLiftDb(own(lead))) / 20);
+        /** The bus target of `r` with its floor lift alone. */
+        const floorTarget = (r: WorldRobot) => robotBusGain(VOLUME) * 10 ** (floorLiftDb(own(r)) / 20);
+        const writes = (id: string) => buses.get(id)!.rampTo.mock.calls.length + buses.get(id)!.setValueAtTime.mock.calls.length;
+        /** The last value written to `id`'s bus, by ramp or point. */
+        const lastWrite = (id: string) =>
+          (buses.get(id)!.rampTo.mock.calls.at(-1)?.[0] ?? buses.get(id)!.setValueAtTime.mock.calls.at(-1)?.[0]) as number | undefined;
+        return { ...ctx, leadTarget, floorTarget, writes, lastWrite };
+      }
+
+      it("a company of three out on a known section: on one step the lead's slot and two moved slots, all of the measure's chord, and one lifted bus", async () => {
+        const robots = ['a', 'b', 'c'].map((id) => voiced(member(id, 'co'), LOUD));
+        const { AudioEngine, params, real, chairNote, ownNote, leadTarget, floorTarget, writes, lastWrite } = await setUpWorld(robots);
+        AudioEngine.registerRobotMelody('a', LEAD_BAR as never);
+        AudioEngine.registerRobotMelody('b', OWN_BAR('b') as never);
+        AudioEngine.registerRobotMelody('c', OWN_BAR('c') as never);
+        AudioEngine.processMelodyStep(atStep(6, 5), TIME);
+
+        const sounding = params();
+        expect(sounding.map((n) => n.robotId).sort()).toEqual(['a', 'b', 'c']);
+        const noteOf = Object.fromEntries(sounding.map((n) => [n.robotId, n.note]));
+        const palette = real.chordRow(ROW_OF[5]);
+        expect(noteOf.a, "the lead's own slot").toBe(`${palette[4]}4`);
+        expect(noteOf.b, 'the second chair, moved').toBe(chairNote('b', 'second', 5, 6).name);
+        expect(noteOf.c, 'the third chair, moved').toBe(chairNote('c', 'third', 5, 6).name);
+        expect(noteOf.b).not.toBe(ownNote(5));
+        expect(noteOf.c).not.toBe(ownNote(5));
+        for (const { robotId, note } of sounding) expect(palette, robotId).toContain(note.replace(/-?\d+$/, ''));
+
+        // One lifted bus: the lead's, over its two chairs of the same voice; the chairs, over the floor, untouched.
+        expect(lastWrite('a')).toBeCloseTo(leadTarget(robots[0], robots.slice(1)), 12);
+        expect(lastWrite('a')!).toBeGreaterThan(floorTarget(robots[0]));
+        expect(writes('b')).toBe(0);
+        expect(writes('c')).toBe(0);
+      });
+
+      it('at a handover each company has its own lead, lifted over its own chairs, and a docked first member leaves the lead to the next out', async () => {
+        // The leaving company on its way home (Active, returning); the arriving one out, its first member still charging.
+        const RETURNING = { docking: 'active', activity: 'returning' };
+        const robots = [
+          voiced(member('l1', 'leaving', RETURNING), LOUD),
+          voiced(member('l2', 'leaving', RETURNING), LOUD),
+          voiced(member('a1', 'arriving', { docking: 'docked', activity: 'charging' }), LOUD),
+          voiced(member('a2', 'arriving'), saws(0.2)),
+          voiced(member('a3', 'arriving'), saws(0.25)),
+        ];
+        const [l1, l2, , a2, a3] = robots;
+        const { AudioEngine, params, chairNote, leadTarget, floorTarget, writes, lastWrite } = await setUpWorld(robots);
+        AudioEngine.registerRobotMelody('l1', LEAD_BAR.map((e) => ({ ...e, noteIndex: e.noteIndex - 1 })) as never);
+        AudioEngine.registerRobotMelody('a2', LEAD_BAR as never);
+        for (const id of ['l2', 'a1', 'a3']) AudioEngine.registerRobotMelody(id, OWN_BAR(id) as never);
+        // Preconditions: the other company's chair is louder than the arriving lead's own, so a lift over the fleet
+        // differs; the arriving chair sits under the floor, so its level counts its floor lift.
+        expect(leadTarget(a2, [a3])).not.toBeCloseTo(leadTarget(a2, [a3, l2]), 6);
+        expect(floorTarget(a3)).toBeGreaterThan(floorTarget(l2));
+        AudioEngine.processMelodyStep(atStep(6, 5), TIME);
+
+        // Two leads, two lifts, each over its own chairs only.
+        expect(lastWrite('l1')).toBeCloseTo(leadTarget(l1, [l2]), 12);
+        expect(lastWrite('l1')!).toBeGreaterThan(floorTarget(l1));
+        expect(lastWrite('a2')).toBeCloseTo(leadTarget(a2, [a3]), 12);
+        expect(lastWrite('a2')!).toBeGreaterThan(floorTarget(a2));
+        // The docked first member leads nothing: its bus is untouched, and its next member out leads the third.
+        expect(writes('a1')).toBe(0);
+        expect(writes('l2')).toBe(0);
+        expect(params().find((n) => n.robotId === 'a3')?.note).toBe(chairNote('a3', 'second', 5, 6).name);
+      });
+    });
+  });
+
   // The melody journey's two event fields (docs/specs/MELODY_JOURNEY.md §1.4, §1.7; roadmap 92 Task 11): a changed
   // event may carry a neighbour (`pitchStep`, palette steps resolved when it plays) and a length in sixteenths.
   describe('stepNotes honours pitchStep and sixteenths (melody journey Task 11)', () => {
@@ -8228,6 +8482,10 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
         journeyMaxIntensity: 3,
         journeyMaxTime: 2, // a leftover from an old save: never read
         compositionSeed: 0.9,
+        // Home in its station, so it has no seat and both play their own melodies (roadmap 99 Task 13: with both out,
+        // the shallow member would be the deep one's second chair). stepNotes reads it all the same.
+        docking: 'docked',
+        activity: 'charging',
       });
       const { AudioEngine, played, expected, optionsOf, perfOf, journey, real, bpmTop } = await setupJourney([deep, shallow]);
       AudioEngine.registerRobotMelody('deep', HOME as never);

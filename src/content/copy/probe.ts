@@ -227,6 +227,9 @@ export const probe = {
   // Composition's two sub-tabs (docs/specs/CONTENT_LAYOUT.md §1.5): human words only; lore is the content sweep's.
   'probe.composition.rhythmMelody': { human: 'Rhythm & Melody' },
   'probe.composition.details': { human: 'Details' },
+  // The line above a chair's dimmed controls (docs/specs/COMPANY_MELODY.md §1.9): Crawford's stand-in words; the final
+  // ones are Stage 8's content pass.
+  'probe.composition.syncing': { human: 'This probe is currently syncing; please wait for changes' },
   'probe.composition.clickTrack': {
     human: 'Click Track',
     lore: 'CALIBRATION PULSE',

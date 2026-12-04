@@ -43,10 +43,13 @@ export function AudioDebugHud() {
   // writes only when a section begins, and the measure, read from the BeatClock as an external store.
   const song = useLocaleStore((s) => (currentLocaleId ? s.locales[currentLocaleId]?.song : undefined));
   const measure = useSyncExternalStore(subscribeToMeasure, getCurrentMeasure, getCurrentMeasure);
+  // Who sits where (docs/specs/COMPANY_MELODY.md A21): the roster the engine's seats read. The whole array, so a robot
+  // write re-renders the overlay: a dev overlay, which the diagnostics sampler re-renders every 500 ms anyway.
+  const robots = useLocaleStore((s) => (currentLocaleId ? s.locales[currentLocaleId]?.robots : undefined));
 
   // Derived from the last sample (not performance.now() during render, which would be impure).
   const uptimeMs = Math.max(0, (snapshot.timing.last?.wallMs ?? snapshot.timing.startWallMs) - snapshot.timing.startWallMs);
-  const lines = buildHudLines(snapshot, { seed: styleName, x: coordinates?.x, y: coordinates?.y, song, measure }, uptimeMs);
+  const lines = buildHudLines(snapshot, { seed: styleName, x: coordinates?.x, y: coordinates?.y, song, measure, robots }, uptimeMs);
   const bad = hudStatus(snapshot) === 'bad';
 
   return (

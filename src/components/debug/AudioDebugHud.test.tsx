@@ -212,4 +212,33 @@ describe('AudioDebugHud', () => {
       expect(songText(container)).toBe('song -');
     });
   });
+
+  // Roadmap 99 Task 19 (docs/specs/COMPANY_MELODY.md A21): the seats line reads the locale's robots.
+  describe('the seats line', () => {
+    const seatsText = (container: HTMLElement) =>
+      [...container.querySelectorAll('.audio-debug-hud > div')].map((d) => d.textContent!).find((t) => t.startsWith('seats'));
+    const member = (id: string, name: string, docking: 'active' | 'docked' = 'active') =>
+      ({ id, name, companyId: 'c1', docking, activity: docking === 'active' ? 'working' : 'charging' });
+
+    beforeEach(() => {
+      useAttenuationStyleStore.setState({ attenuationStyles: [{ ...DEFAULT_PELAGOS }], currentAttenuationStyleId: DEFAULT_PELAGOS.id });
+      useLocaleStore.setState({
+        locales: {
+          [DEFAULT_LOCALE_ID]: {
+            ...DEFAULT_LOCALE,
+            robots: [member('r1', 'Solar Seeker'), member('r2', 'Glass Pilot')],
+          } as unknown as typeof DEFAULT_LOCALE,
+        },
+      });
+    });
+
+    it("names the locale's seats, and follows a member docking", () => {
+      const { container } = render(<AudioDebugHud />);
+      expect(seatsText(container)).toBe('seats Solar Seeker L · Glass Pilot 2');
+      act(() => {
+        useLocaleStore.getState().updateRobot(DEFAULT_LOCALE_ID, 'r1', { docking: 'docked', activity: 'charging' });
+      });
+      expect(seatsText(container)).toBe('seats Glass Pilot L');
+    });
+  });
 });

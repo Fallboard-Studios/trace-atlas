@@ -376,6 +376,9 @@ the door in the loop sim on the song step, at 20, 110 and 200 BPM). What happens
 - **Working**: the job runs to its full length (the orbiters reattach and the bob ends at rest),
   then the job's own `next()` sees `docking` isn't Active and sends it home. The site gets its
   normal cooldown. It is heard throughout, and on the swim home, until it is in its station (rule 6).
+  A recalled company member keeps its seat (lead or chair) all the way home, since the seats read the
+  same test (`isDockMuted`): it leaves them on the first bar line after it is in its station
+  (roadmap 99, [MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-company-melody-roadmap-99)).
 - **In transit or waiting**: the swim or bob is killed and the robot heads home at once. It never
   worked at the site it held, so the site is released with **no cooldown** (`readyAt = now`).
 - **Exiting**: the arc finishes, and its `next()` sends it straight back.

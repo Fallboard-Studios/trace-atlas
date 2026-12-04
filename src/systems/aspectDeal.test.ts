@@ -4,7 +4,8 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import type { Robot } from '../types/Robot';
 import { JobType } from '../types/Robot';
-import { spawnInitialRoster, spawnInitialCompanies } from './spawnSystem';
+import { founderIndices, generateCompanyMembership, spawnInitialRoster, spawnInitialCompanies } from './spawnSystem';
+import { founderBands } from '../data/bands/founder';
 import { applyAspectDeal, generateDealtRosterBaseline, rederiveLoading } from './aspectDeal';
 import { DEFAULT_LOADING, useLoadingStore, type LoadingIdentity } from '../stores/loadingStore';
 import { useLocaleStore, DEFAULT_LOCALE } from '../stores/localeStore';
@@ -556,11 +557,158 @@ describe('the deal by founder (Company Families Task 6)', () => {
     expect(moved.lineage).toEqual({ founderIndex });
     expect(moved.loadedUnder?.melody).toBe(pick);
     expect(after[founderIndex].loadedUnder?.melody).not.toBe(pick);
-    const bands = resolveBands('classic', { melody: pick });
+    // Its lineage is a seeded founder's index, so the deal narrows there (roadmap 99 Task 3).
+    const bands = founderBands(resolveBands('classic', { melody: pick }));
     const attack = moved.audioAttributes.adsr.attack;
     const fromLineage = deriveMelodyFields(noiseMap, founderIndex, bands, attack);
     expect(fromLineage).not.toEqual(deriveMelodyFields(noiseMap, memberIndex, bands, attack)); // precondition
     expect([moved.rhythmicDensity, moved.rhythmicMotifLength, moved.noteVariance, moved.pitchRepeat])
       .toEqual([fromLineage.rhythmicDensity, fromLineage.rhythmicMotifLength, fromLineage.noteVariance, fromLineage.pitchRepeat]);
+  });
+});
+
+// Roadmap 99 Task 3 (docs/tasks/COMPANY_MELODY.md; spec §1.7): the deal narrows at a founder's deal index, live and in the
+// baseline alike, so a dealt founder is what it would have been had it spawned under the aspect, and a member (dealt at
+// its founder's index) narrows with it.
+describe('the deal narrows a founder (roadmap 99 Task 3)', () => {
+  let worlds = 0;
+  const MELODY_ASPECTS = ['hypnotic', 'mechanical', 'wandering', 'chanting', 'tumbling', 'telegraph'] as const;
+  const GRID = SIM_SEED_COORDS.filter((_, i) => i % 8 === 0); // 16 worlds
+  const buildWorld = (loading: LoadingIdentity, x: number, y: number) => {
+    useLoadingStore.getState().setLoading(loading);
+    const localeId = `deal-founder-band-${worlds++}`;
+    useLocaleStore.setState((state) => ({
+      locales: { ...state.locales, [localeId]: { ...DEFAULT_LOCALE, id: localeId, coordinates: { x, y }, robots: [], companies: [] } },
+    }));
+    spawnInitialRoster(localeId);
+    spawnInitialCompanies(localeId);
+    applyAspectDeal(localeId);
+    return localeId;
+  };
+  const robotsOf = (localeId: string) => useLocaleStore.getState().getLocaleById(localeId)!.robots;
+  const melodyOf = (r: Pick<Robot, 'rhythmicDensity' | 'rhythmicMotifLength' | 'noteVariance' | 'pitchRepeat' | 'journeyMaxIntensity'>) => [
+    r.rhythmicDensity,
+    r.rhythmicMotifLength,
+    r.noteVariance,
+    r.pitchRepeat,
+    r.journeyMaxIntensity,
+  ];
+  const stubEngine = () => {
+    vi.spyOn(AudioEngine, 'reserveVoice').mockReturnValue(true);
+    vi.spyOn(AudioEngine, 'registerRobotMelody').mockImplementation(() => {});
+    vi.spyOn(AudioEngine, 'updateRobotSends').mockImplementation(() => {});
+    vi.spyOn(AudioEngine, 'updateVoiceEnvelope').mockImplementation(() => {});
+    vi.spyOn(AudioEngine, 'reReserveVoice').mockImplementation(() => true);
+    vi.spyOn(AudioEngine, 'updateVoicePortamento').mockImplementation(() => {});
+    vi.spyOn(AudioEngine, 'updateRobotMasterVolume').mockImplementation(() => {});
+  };
+
+  afterEach(() => {
+    useLoadingStore.getState().setLoading(DEFAULT_LOADING);
+    vi.restoreAllMocks();
+  });
+
+  it.each(MELODY_ASPECTS)('under %s, a dealt founder is the narrowed draw at its index and a dealt freelancer the aspect\'s own', (aspect) => {
+    stubEngine();
+    const loading: LoadingIdentity = { theme: 'classic', aspects: { melody: [aspect] } };
+    const bands = resolveBands('classic', { melody: aspect });
+    let founders = 0;
+    let freelancers = 0;
+    for (const { x, y } of GRID) {
+      const localeId = buildWorld(loading, x, y);
+      const noiseMap = getLocaleNoiseMap(localeId, x, y);
+      const seeded = founderIndices(generateCompanyMembership(noiseMap, 12));
+      const { robots, companies } = useLocaleStore.getState().getLocaleById(localeId)!;
+      const members = new Set(companies.flatMap((c) => c.robotIds));
+      robots.forEach((robot, i) => {
+        expect(robot.loadedUnder?.melody, `${x}:${y} robot ${i}`).toBe(aspect);
+        const attack = robot.audioAttributes.adsr.attack;
+        if (seeded.has(i)) {
+          founders++;
+          expect(melodyOf(robot), `${x}:${y} founder ${i}`).toEqual(melodyOf(deriveMelodyFields(noiseMap, i, founderBands(bands), attack)));
+        } else if (!members.has(robot.id)) {
+          freelancers++;
+          expect(melodyOf(robot), `${x}:${y} freelancer ${i}`).toEqual(melodyOf(deriveMelodyFields(noiseMap, i, bands, attack)));
+        }
+      });
+    }
+    expect(founders).toBeGreaterThanOrEqual(GRID.length * 2); // precondition
+    expect(freelancers).toBeGreaterThan(0);
+  });
+
+  it.each(MELODY_ASPECTS)('under %s, the live deal and the baseline deal agree field for field on every robot', (aspect) => {
+    stubEngine();
+    const loading: LoadingIdentity = { theme: 'classic', aspects: { melody: [aspect] } };
+    for (const { x, y } of GRID) {
+      const localeId = buildWorld(loading, x, y);
+      const robots = robotsOf(localeId);
+      const { robots: baselines } = generateDealtRosterBaseline(getLocaleNoiseMap(localeId, x, y), robots.map((r) => r.id), loading);
+      robots.forEach((robot, i) => expect(melodyOf(robot), `${x}:${y} robot ${i}`).toEqual(melodyOf(baselines[i])));
+    }
+  });
+
+  it('a founder dealt Telegraph keeps Telegraph\'s Density (5 to 20) and Note Variance (1 to 2), its Pitch Repeat cut to 40', () => {
+    stubEngine();
+    let founders = 0;
+    for (const { x, y } of GRID) {
+      const localeId = buildWorld({ theme: 'classic', aspects: { melody: ['telegraph'] } }, x, y);
+      const seeded = founderIndices(generateCompanyMembership(getLocaleNoiseMap(localeId, x, y), 12));
+      robotsOf(localeId).forEach((robot, i) => {
+        if (!seeded.has(i)) return;
+        founders++;
+        expect(robot.rhythmicDensity, `${x}:${y} founder ${i}`).toBeLessThanOrEqual(20);
+        expect(robot.noteVariance!.value, `${x}:${y} founder ${i}`).toBeLessThanOrEqual(2);
+        expect(robot.journeyMaxIntensity, `${x}:${y} founder ${i}`).toBeGreaterThan(0);
+        expect(robot.pitchRepeat, `${x}:${y} founder ${i}`).toBe(40); // Telegraph's 40 to 60 cut at the ceiling
+      });
+    }
+    expect(founders).toBeGreaterThan(0);
+  });
+
+  it('a founder dealt Mechanical keeps Mechanical\'s Pitch Repeat (70 to 100): the tighter band stands', () => {
+    stubEngine();
+    let founders = 0;
+    for (const { x, y } of GRID) {
+      const localeId = buildWorld({ theme: 'classic', aspects: { melody: ['mechanical'] } }, x, y);
+      const seeded = founderIndices(generateCompanyMembership(getLocaleNoiseMap(localeId, x, y), 12));
+      robotsOf(localeId).forEach((robot, i) => {
+        if (!seeded.has(i)) return;
+        founders++;
+        expect(robot.pitchRepeat, `${x}:${y} founder ${i}`).toBeGreaterThanOrEqual(70);
+      });
+    }
+    expect(founders).toBeGreaterThan(0);
+  });
+
+  it('an Envelope deal re-draws a founder\'s density in the narrowed band against the dealt attack', () => {
+    stubEngine();
+    const loading: LoadingIdentity = { theme: 'classic', aspects: { envelope: ['bowed', 'plucked'] } };
+    let checked = 0;
+    for (const { x, y } of GRID) {
+      const localeId = buildWorld(loading, x, y);
+      const noiseMap = getLocaleNoiseMap(localeId, x, y);
+      const seeded = founderIndices(generateCompanyMembership(noiseMap, 12));
+      robotsOf(localeId).forEach((robot, i) => {
+        if (!seeded.has(i) || robot.loadedUnder?.envelope === undefined) return;
+        checked++;
+        const expected = deriveMelodyFields(noiseMap, i, founderBands(CLASSIC), robot.audioAttributes.adsr.attack).rhythmicDensity;
+        expect(robot.rhythmicDensity, `${x}:${y} founder ${i}`).toBe(expected);
+      });
+    }
+    expect(checked).toBeGreaterThanOrEqual(GRID.length * 2);
+  });
+
+  it('a theme change through rederiveLoading leaves a dealt world what a fresh build under the new loading gives', () => {
+    stubEngine();
+    // To Wandering (Density 20 to 50), which the founder band moves (to 40 to 50); Hypnotic it leaves as it is.
+    const from: LoadingIdentity = { theme: 'float', aspects: { melody: ['hypnotic'] } };
+    const to: LoadingIdentity = { theme: 'classic', aspects: { melody: ['wandering'] } };
+    for (const { x, y } of GRID.slice(0, 6)) {
+      const live = buildWorld(from, x, y);
+      const fresh = robotsOf(buildWorld(to, x, y));
+      useLoadingStore.getState().setLoading(to);
+      rederiveLoading(live, from, vi.fn());
+      robotsOf(live).forEach((robot, i) => expect(melodyOf(robot), `${x}:${y} robot ${i}`).toEqual(melodyOf(fresh[i])));
+    }
   });
 });
