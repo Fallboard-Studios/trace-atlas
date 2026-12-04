@@ -569,7 +569,7 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   0 counted as a group out; no hold at 100 under 75; a weight of 0 climbing over 75; the climb aimed one short of
   100; the total shared evenly, not by weight.
 
-- [ ] **Task 8: `sectionGroups.ts`, `types/song.ts` — `layGroups`, a section's groups and their spells**
+- [x] **Task 8: `sectionGroups.ts`, `types/song.ts` — `layGroups`, a section's groups and their spells**
 
   **Description:** `LaidGroup` in `types/song.ts` (`ids`, `from`, `to`, `weight`, and the optional `own` and
   `fadeBars` Task 9 writes). `barsFor(seconds, bpm)`, rounded up. `typeRollOf(worldKey, place, type)`: the eleven
@@ -591,13 +591,13 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   `recallLeadBars(bpm)` at every whole tempo from 20 to 200.
 
   **Acceptance criteria:**
-  - [ ] The group in front is first, spans the section, and no weight is over double another's or over its own.
-  - [ ] No spell with an edge partway is shorter than the least, and no edge partway is inside the lead of an end.
-  - [ ] Eleven draws are taken whatever the song's group count.
+  - [x] The group in front is first, spans the section, and no weight is over double another's or over its own.
+  - [x] No spell with an edge partway is shorter than the least, and no edge partway is inside the lead of an end.
+  - [x] Eleven draws are taken whatever the song's group count.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/sectionGroups.test.ts` passes.
-  - [ ] Mutants by hand: the edge rule on one end only; the least spell applied to a whole-section spell; the order
+  - [x] `npx vitest run src/engine/sectionGroups.test.ts` passes.
+  - [x] Mutants by hand: the edge rule on one end only; the least spell applied to a whole-section spell; the order
         keyed on the section, not its type (each fails).
 
   **Dependencies:** Task 5.
@@ -606,6 +606,29 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   `src/constants/index.ts`
 
   **Estimated scope:** M (the module's main function, a type, three constants)
+
+  **As built (2026-12-04):** as planned, 20 cases. `layGroups` takes a `GroupsInput` (the key, the place, the
+  type, the section's start, bars and map, the tempo on its first bar, and the song's groups with its own first)
+  and hands back `{ groups, take }`. `TypeRoll` holds `order`, `joins`, `front`, `behind` and `take`. Choices the
+  plan left open, each Claude's. **The order**: each of the three groups behind takes one of the first three draws
+  and the lowest comes out first; with two behind, the two keep their draws' order. **The weights**: the group in
+  front takes the largest of all four drawn, whatever the song's group count, and the groups behind the other three
+  in the order drawn, by their place in the order of coming out. **"Within the lead" is fewer bars than the lead**:
+  at 100 BPM a spell 9 bars in starts on the first bar and one 10 bars in starts partway (the spec's "10 bars or
+  more in"). **`SPELL_EDGE_SECONDS` is defined as `RECALL_LEAD_SECONDS`**, so the two cannot drift apart. The spec's
+  chorus is world key `busy-chorus:9500` at place 1, found by a search of the stream for joins 41, 58, 70. Found
+  while testing, and held by the sweep: the groups behind that are laid are always the first of the order, each
+  spell inside the one before (a higher join is wanted on fewer bars, and squaring and dropping keep that).
+  The RED was proved after the code was written: the source was stashed and the 20 new cases run against Task 7's
+  module (each failed on a missing export). 24 mutants by hand, 23 killed: the plan's three (the edge rule on one
+  end only, 2 cases; the least spell applied to a whole-section spell, 1; the order keyed on the section, 11); the
+  start's edge rule dropped; a start, and an end, on the lead counted inside it; a spell of the least dropped; a dip
+  ending the spell; wanted only over the join rating; a join and a weight read by the group's place in the song,
+  not the order; the front's weight the first drawn; the weights behind the last three drawn; each join bracket one
+  lower; the order reversed; the take from 0; the front's robots not copied; the roll not memoised; bars rounded,
+  not up; the stream keyed on the place's number; ten draws; the walk back a bar short. The last of those first
+  HUNG the suite (a walk with no floor ran past a one-bar section's start), so the walk now stops on the first
+  wanted bar; that floor is the survivor, equivalent, since the first wanted bar stops the walk anyway.
 
 - [ ] **Task 9: `sectionGroups.ts` — a spell's two rolls: own melodies and the fade in**
 

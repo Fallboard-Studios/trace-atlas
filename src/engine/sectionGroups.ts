@@ -4,7 +4,19 @@
 // Who a section has out, when, and how each group plays on a bar. Pure: the song's groups come in as lists of robot
 // ids, and everything read on a bar is a function of the laid section and the measure. No store, no clock, no Tone, no
 // GSAP, and no songForm.ts (which reads this module).
-import { ALLOWANCE_AT_66, ALLOWANCE_AT_75, RATING_BRACKETS } from '../constants';
+import alea from 'alea';
+import { placeName, ratingAt } from './songMap';
+import {
+  ALLOWANCE_AT_66,
+  ALLOWANCE_AT_75,
+  BEATS_PER_MEASURE,
+  GROUP_WEIGHT_MAX,
+  RATING_BRACKETS,
+  SPELL_EDGE_SECONDS,
+  SPELL_MIN_SECONDS,
+  TAKE_MIN,
+} from '../constants';
+import type { LaidGroup, SectionType } from '../types/song';
 
 // ========================================
 // FULLNESS: THE TABLE AS ARITHMETIC (§1.6)
@@ -44,4 +56,118 @@ export function groupFullness(rating: number, weights: readonly number[], take: 
   if (rating <= CLIMB_FROM) return sharedAt(rating);
   const along = (rating - CLIMB_FROM) / (100 - CLIMB_FROM);
   return sharedAt(CLIMB_FROM).map((at, i) => (weights[i] > 0 ? Math.min(100, at + (100 - at) * along) : 0));
+}
+
+// ========================================
+// A SECTION'S GROUPS AND THEIR SPELLS (§1.5)
+// ========================================
+
+/** `seconds` in whole bars at `bpm` (§1.5), rounded up as the recall lead is (robotSystems.ts's recallLeadBars, which
+ *  this module cannot import), so a spell's edge in bars is never shorter than its seconds. */
+export function barsFor(seconds: number, bpm: number): number {
+  return Math.ceil((seconds * bpm) / (BEATS_PER_MEASURE * 60));
+}
+
+/** A section type's roll for a whole song (§1.5, §1.6, A6, A7, A10, A11): every section of that type in the song
+ *  brings its groups out the same way. */
+export interface TypeRoll {
+  /** The groups behind in the order they come out, each by its place among the song's groups behind (0 to 2). */
+  order: readonly number[];
+  /** The join ratings of the first, second and third to come out: inside 34 to 50, 51 to 66 and 67 to 75. */
+  joins: readonly number[];
+  /** The group in front's weight: the largest of the four drawn (A11). */
+  front: number;
+  /** The weights of the first, second and third to come out: the other three, in the order drawn. */
+  behind: readonly number[];
+  /** How much of a bracket's allowance the groups use, TAKE_MIN to 1 (A10). */
+  take: number;
+}
+
+/** A whole number from `min` to `max`, evenly, on a draw from 0 to 1. */
+const wholeBetween = (min: number, max: number, draw: number): number => Math.min(max, min + Math.floor(draw * (max - min + 1)));
+
+const typeRolls = new Map<string, TypeRoll>();
+
+/**
+ * The roll of section type `type` in the song at `place` (§4's table): the eleven draws of its own stream, taken
+ * whatever the song's groups. Three for the order of the groups behind (each takes one, the lowest comes out first),
+ * three for their join ratings (one inside each bracket from 34 to 75, RATING_BRACKETS), four weights from 1 to
+ * GROUP_WEIGHT_MAX (the group in front takes the largest, the groups behind the other three as drawn), and the take.
+ * Memoised; frozen.
+ */
+export function typeRollOf(worldKey: string, place: number, type: SectionType): TypeRoll {
+  const stream = `${worldKey}:busy:${placeName(place)}:type:${type}`;
+  const memo = typeRolls.get(stream);
+  if (memo) return memo;
+
+  const rand = alea(stream);
+  const draws = Array.from({ length: 11 }, () => rand());
+  const order = [0, 1, 2].sort((a, b) => draws[a] - draws[b]);
+  const joins = [0, 1, 2].map((k) => wholeBetween(RATING_BRACKETS[k] + 1, RATING_BRACKETS[k + 1], draws[3 + k]));
+  const weights = draws.slice(6, 10).map((draw) => 1 + draw * (GROUP_WEIGHT_MAX - 1));
+  const largest = weights.indexOf(Math.max(...weights));
+  const roll: TypeRoll = Object.freeze({
+    order: Object.freeze(order),
+    joins: Object.freeze(joins),
+    front: weights[largest],
+    behind: Object.freeze(weights.filter((_, i) => i !== largest)),
+    take: TAKE_MIN + draws[10] * (1 - TAKE_MIN),
+  });
+  typeRolls.set(stream, roll);
+  return roll;
+}
+
+/** What layGroups reads of a section with a group of its own (§1.5). */
+export interface GroupsInput {
+  worldKey: string;
+  /** The song's place in the setlist (songForm.ts's songPlace). */
+  place: number;
+  type: SectionType;
+  /** Its first bar's measure, its bars and its map (songMap.ts). */
+  start: number;
+  bars: number;
+  map: readonly number[];
+  /** The tempo on its first bar. */
+  bpm: number;
+  /** The song's groups, the section's own first (songForm.ts's songGroups with the section). */
+  groups: readonly (readonly string[])[];
+}
+
+/**
+ * A section's groups and the take (§1.5): the group in front first, out for the whole section with the largest weight
+ * (A11); then each group behind in its type's order, with that order's join rating and weight. A group behind is
+ * wanted on every bar whose rating (ratingAt on the section's map) is at or over its join rating, and has one spell
+ * from the first bar it is wanted on to the last, played through any dip between. A spell that would start within
+ * SPELL_EDGE_SECONDS of the section's first bar starts on it, and one that would end within it of the last bar ends on
+ * it, both in bars at `bpm`. A spell with an edge partway and shorter than SPELL_MIN_SECONDS is dropped; one that
+ * covers the section is kept, however short. A group never wanted is not laid, so a song of three groups lays at most
+ * three. Each group's robots are a copy.
+ */
+export function layGroups(input: GroupsInput): { groups: LaidGroup[]; take: number } {
+  const roll = typeRollOf(input.worldKey, input.place, input.type);
+  const [front, ...behind] = input.groups;
+  if (!front) return { groups: [], take: roll.take };
+
+  const first = input.start;
+  const last = input.start + input.bars - 1;
+  const lead = barsFor(SPELL_EDGE_SECONDS, input.bpm);
+  const least = barsFor(SPELL_MIN_SECONDS, input.bpm);
+  const ratings = Array.from({ length: input.bars }, (_, bar) => ratingAt(input, first + bar));
+
+  const groups: LaidGroup[] = [{ ids: [...front], from: first, to: last, weight: roll.front }];
+  roll.order
+    .filter((at) => at < behind.length)
+    .forEach((at, k) => {
+      const wanted = (rating: number | undefined) => rating !== undefined && rating >= roll.joins[k];
+      const firstWanted = ratings.findIndex(wanted);
+      if (firstWanted < 0) return;
+      let lastWanted = ratings.length - 1;
+      while (lastWanted > firstWanted && !wanted(ratings[lastWanted])) lastWanted -= 1;
+      const from = firstWanted < lead ? first : first + firstWanted;
+      const to = input.bars - 1 - lastWanted < lead ? last : first + lastWanted;
+      const partway = from > first || to < last;
+      if (partway && to - from + 1 < least) return;
+      groups.push({ ids: [...behind[at]], from, to, weight: roll.behind[k] });
+    });
+  return { groups, take: roll.take };
 }

@@ -1,7 +1,19 @@
+import alea from 'alea';
 import { describe, expect, it } from 'vitest';
 
-import { groupFullness } from './sectionGroups';
-import { ALLOWANCE_AT_66, ALLOWANCE_AT_75, GROUP_WEIGHT_MAX, RATING_BRACKETS } from '../constants';
+import { barsFor, groupFullness, layGroups, typeRollOf, type GroupsInput, type TypeRoll } from './sectionGroups';
+import { ratingAt } from './songMap';
+import {
+  ALLOWANCE_AT_66,
+  ALLOWANCE_AT_75,
+  GROUP_WEIGHT_MAX,
+  RATING_BRACKETS,
+  SPELL_EDGE_SECONDS,
+  SPELL_MIN_SECONDS,
+  TAKE_MIN,
+} from '../constants';
+import { recallLeadBars } from '../systems/robotSystems';
+import type { LaidGroup, SectionType } from '../types/song';
 
 // How Busy (docs/specs/HOW_BUSY.md §1.5 to §1.10): a section's groups, their spells, and each group's part on a bar.
 // Pure: the laid section and the measure, and what a caller hands in.
@@ -189,5 +201,295 @@ describe('groupFullness (§1.6)', () => {
 
   it('gives no group out nothing', () => {
     expect(groupFullness(60, [], 1)).toEqual([]);
+  });
+});
+
+// ========================================
+// A SECTION'S GROUPS AND THEIR SPELLS (§1.5)
+// ========================================
+
+/** The stream name of a place, as spec §4 writes it: the opener, or the slot. Spelled out here, not read from the
+ *  module, so a stream keyed on anything else fails. */
+const streamPlace = (place: number): string => (place < 1 ? 'opener' : 'slot:' + (place - 1));
+
+/** A whole number from `min` to `max`, evenly, on a draw from 0 to 1. */
+const wholeOn = (min: number, max: number, draw: number) => Math.min(max, min + Math.floor(draw * (max - min + 1)));
+
+/**
+ * A section type's roll worked out from the spec's words and the eleven draws of its stream (§4's table), read with
+ * alea itself: the order of the groups behind (each takes a draw, the lowest comes out first), three join ratings
+ * inside 34 to 50, 51 to 66 and 67 to 75, four weights from 1 to 2 (the group in front takes the largest, the groups
+ * behind the other three in draw order), and the take from 0.5 to 1.
+ */
+function expectedRoll(key: string, place: number, type: SectionType): TypeRoll {
+  const rand = alea(key + ':busy:' + streamPlace(place) + ':type:' + type);
+  const d = Array.from({ length: 11 }, () => rand());
+  const order = [0, 1, 2].sort((a, b) => d[a] - d[b]);
+  const [b0, b1, b2, b3] = RATING_BRACKETS;
+  const joins = [wholeOn(b0 + 1, b1, d[3]), wholeOn(b1 + 1, b2, d[4]), wholeOn(b2 + 1, b3, d[5])];
+  const weights = d.slice(6, 10).map((x) => 1 + x * (GROUP_WEIGHT_MAX - 1));
+  const largest = weights.indexOf(Math.max(...weights));
+  return {
+    order,
+    joins,
+    front: weights[largest],
+    behind: weights.filter((_, i) => i !== largest),
+    take: TAKE_MIN + d[10] * (1 - TAKE_MIN),
+  };
+}
+
+/** Four groups: the section's own first, then three behind in the song's order. */
+const [F, A, B, C] = [['f1', 'f2'], ['a1'], ['b1', 'b2'], ['c1', 'c2', 'c3']];
+
+/** A key whose chorus at place 1 draws the spec's join ratings, 41, 58 and 70 (found by a search over the stream). */
+const SPEC_KEY = 'busy-chorus:9500';
+
+/** The spec's chorus (§1.5): 32 bars at 100 BPM, its map 44 · 60 · 70, in a world of four groups. */
+const chorus = (over: Partial<GroupsInput> = {}): GroupsInput => ({
+  worldKey: SPEC_KEY,
+  place: 1,
+  type: 'chorus',
+  start: 100,
+  bars: 32,
+  map: [44, 60, 70],
+  bpm: 100,
+  groups: [F, A, B, C],
+  ...over,
+});
+
+/** A laid group's spell and weight alone, without what Task 9 adds. */
+const spellOf = ({ ids, from, to, weight }: LaidGroup) => ({ ids, from, to, weight });
+
+/** A group behind by its place in the order it comes out, under `roll`, from the groups A, B and C. */
+const behindOf = (roll: TypeRoll, k: number) => [A, B, C][roll.order[k]];
+
+const TYPES: readonly SectionType[] = ['intro', 'verse', 'chorus', 'bridge'];
+
+describe('barsFor (§1.5): seconds in bars at a tempo, rounded up', () => {
+  it('turns the spell edge into the recall lead at every whole tempo from 20 to 200', () => {
+    for (let bpm = 20; bpm <= 200; bpm += 1) expect(barsFor(SPELL_EDGE_SECONDS, bpm), `${bpm}`).toBe(recallLeadBars(bpm));
+  });
+
+  it('gives the spec s chorus a lead of 10 bars and a least spell of 15 at 100 BPM, and rounds a part bar up', () => {
+    expect(barsFor(SPELL_EDGE_SECONDS, 100)).toBe(10);
+    expect(barsFor(SPELL_MIN_SECONDS, 100)).toBe(15);
+    expect(barsFor(24, 25)).toBe(3);
+    expect(barsFor(36, 20)).toBe(3);
+  });
+
+  it('holds the first cuts: a take from a half, an edge of 24 s, a least spell of 36 s', () => {
+    expect([TAKE_MIN, SPELL_EDGE_SECONDS, SPELL_MIN_SECONDS]).toEqual([0.5, 24, 36]);
+  });
+});
+
+describe('typeRollOf (§1.5, §1.6, A6: one roll for a section type in a song)', () => {
+  it('reads the eleven draws of the type s own stream, in the spec s order', () => {
+    for (const key of Array.from({ length: 60 }, (_, i) => `roll-probe:${i}`)) {
+      for (const place of [0, 1, 2, 4]) {
+        for (const type of TYPES) expect(typeRollOf(key, place, type), `${key} ${place} ${type}`).toEqual(expectedRoll(key, place, type));
+      }
+    }
+  });
+
+  it('draws each join rating as a whole number inside its bracket, every value of it somewhere', () => {
+    const seen = [new Set<number>(), new Set<number>(), new Set<number>()];
+    for (let i = 0; i < 2000; i += 1) {
+      const { joins } = typeRollOf(`join-probe:${i}`, 1, 'chorus');
+      joins.forEach((join, k) => seen[k].add(join));
+    }
+    const ranges = [
+      [34, 50],
+      [51, 66],
+      [67, 75],
+    ];
+    ranges.forEach(([min, max], k) =>
+      expect([...seen[k]].sort((a, b) => a - b), `join ${k}`).toEqual(Array.from({ length: max - min + 1 }, (_, i) => min + i)),
+    );
+  });
+
+  it('gives the group in front the largest weight, every weight from 1 to 2, and a take from a half to 1', () => {
+    for (let i = 0; i < 500; i += 1) {
+      const roll = typeRollOf(`weight-probe:${i}`, 2, 'verse');
+      for (const weight of [roll.front, ...roll.behind]) {
+        expect(weight).toBeGreaterThanOrEqual(1);
+        expect(weight).toBeLessThanOrEqual(GROUP_WEIGHT_MAX);
+        expect(weight).toBeLessThanOrEqual(roll.front);
+      }
+      expect(roll.behind).toHaveLength(3);
+      expect(roll.take).toBeGreaterThanOrEqual(TAKE_MIN);
+      expect(roll.take).toBeLessThanOrEqual(1);
+      expect([...roll.order].sort()).toEqual([0, 1, 2]);
+    }
+  });
+
+  it('differs between places and between types of one song', () => {
+    const keys = Array.from({ length: 50 }, (_, i) => `place-probe:${i}`);
+    const same = (a: TypeRoll, b: TypeRoll) => JSON.stringify(a) === JSON.stringify(b);
+    expect(keys.filter((k) => same(typeRollOf(k, 1, 'chorus'), typeRollOf(k, 2, 'chorus')))).toEqual([]);
+    expect(keys.filter((k) => same(typeRollOf(k, 0, 'chorus'), typeRollOf(k, 1, 'chorus')))).toEqual([]);
+    expect(keys.filter((k) => same(typeRollOf(k, 1, 'chorus'), typeRollOf(k, 1, 'verse')))).toEqual([]);
+  });
+
+  it('is memoised and frozen: the same roll whichever is asked first, and no caller can write into it', () => {
+    const roll = typeRollOf('memo-probe', 3, 'bridge');
+    expect(typeRollOf('memo-probe', 3, 'bridge')).toBe(roll);
+    expect(Object.isFrozen(roll)).toBe(true);
+  });
+});
+
+describe('layGroups (§1.5): a section s groups and their spells', () => {
+  it('lays the spec s chorus: the group in front and the first behind for all 32 bars, the second from bar 15, no third', () => {
+    const roll = typeRollOf(SPEC_KEY, 1, 'chorus');
+    expect(roll.joins).toEqual([41, 58, 70]);
+    const laid = layGroups(chorus());
+    expect(laid.take).toBe(roll.take);
+    expect(laid.groups.map(spellOf)).toEqual([
+      { ids: F, from: 100, to: 131, weight: roll.front },
+      { ids: behindOf(roll, 0), from: 100, to: 131, weight: roll.behind[0] },
+      { ids: behindOf(roll, 1), from: 114, to: 131, weight: roll.behind[1] },
+    ]);
+  });
+
+  it('plays one spell through a dip: a group out on both sides of it is out under it too', () => {
+    // 60 bars, 70 down to 20 and back to 70: every group behind is wanted on the first and last bars.
+    const laid = layGroups(chorus({ bars: 60, map: [70, 20, 70] }));
+    expect(laid.groups).toHaveLength(4);
+    for (const group of laid.groups) expect([group.from, group.to]).toEqual([100, 159]);
+    expect(ratingAt({ start: 100, bars: 60, map: [70, 20, 70] }, 130)).toBeLessThan(41);
+  });
+
+  it('starts a spell on the section s first bar when it would start inside the lead (9 bars in), not 10 bars in', () => {
+    const roll = typeRollOf(SPEC_KEY, 1, 'chorus');
+    // 41 bars rising one rating a bar: [32, 72] reaches 41 on bar offset 9, [31, 71] on offset 10.
+    const inside = layGroups(chorus({ bars: 41, map: [32, 72] })).groups.map(spellOf);
+    const outside = layGroups(chorus({ bars: 41, map: [31, 71] })).groups.map(spellOf);
+    expect(inside[1]).toEqual({ ids: behindOf(roll, 0), from: 100, to: 140, weight: roll.behind[0] });
+    expect(outside[1]).toEqual({ ids: behindOf(roll, 0), from: 110, to: 140, weight: roll.behind[0] });
+  });
+
+  it('ends a spell on the section s last bar when it would end inside the lead (9 bars short), not 10 bars short', () => {
+    const roll = typeRollOf(SPEC_KEY, 1, 'chorus');
+    // 41 bars falling one rating a bar: [72, 32] is last at 41 on offset 31, [71, 31] on offset 30.
+    const inside = layGroups(chorus({ bars: 41, map: [72, 32] })).groups.map(spellOf);
+    const outside = layGroups(chorus({ bars: 41, map: [71, 31] })).groups.map(spellOf);
+    expect(inside[1]).toEqual({ ids: behindOf(roll, 0), from: 100, to: 140, weight: roll.behind[0] });
+    expect(outside[1]).toEqual({ ids: behindOf(roll, 0), from: 100, to: 130, weight: roll.behind[0] });
+  });
+
+  it('keeps a spell with an edge partway at the least, 15 bars, and drops one at 14', () => {
+    const roll = typeRollOf(SPEC_KEY, 1, 'chorus');
+    // The second behind joins at 58: on offset 26 of [32, 72] (15 bars to the end), on 27 of [31, 71] (14).
+    expect(layGroups(chorus({ bars: 41, map: [32, 72] })).groups.map(spellOf)[2]).toEqual({
+      ids: behindOf(roll, 1),
+      from: 126,
+      to: 140,
+      weight: roll.behind[1],
+    });
+    expect(layGroups(chorus({ bars: 41, map: [31, 71] })).groups).toHaveLength(2);
+    // And leaving: [72, 32] holds 58 to offset 14 (15 bars), [71, 31] to offset 13 (14).
+    expect(layGroups(chorus({ bars: 41, map: [72, 32] })).groups.map(spellOf)[2]).toMatchObject({ from: 100, to: 114 });
+    expect(layGroups(chorus({ bars: 41, map: [71, 31] })).groups).toHaveLength(2);
+  });
+
+  it('keeps a spell that covers the section, however short the section', () => {
+    const roll = typeRollOf(SPEC_KEY, 1, 'chorus');
+    const short = layGroups(chorus({ bars: 4, map: [90, 90] }));
+    expect(short.groups.map((g) => [g.from, g.to])).toEqual([
+      [100, 103],
+      [100, 103],
+      [100, 103],
+      [100, 103],
+    ]);
+    // 8 bars from 38 up one a bar: the first behind is wanted from offset 3, inside the lead, so it covers all 8.
+    expect(layGroups(chorus({ bars: 8, map: [38, 45] })).groups.map(spellOf)).toEqual([
+      { ids: F, from: 100, to: 107, weight: roll.front },
+      { ids: behindOf(roll, 0), from: 100, to: 107, weight: roll.behind[0] },
+    ]);
+  });
+
+  it('lays nothing for a group behind that is never wanted', () => {
+    expect(layGroups(chorus({ map: [20, 30] })).groups.map(spellOf)).toEqual([
+      { ids: F, from: 100, to: 131, weight: typeRollOf(SPEC_KEY, 1, 'chorus').front },
+    ]);
+  });
+
+  it('never lays a fourth group in a song of three, and keeps each group behind on its draws by the order', () => {
+    const roll = typeRollOf(SPEC_KEY, 1, 'chorus');
+    // Two groups behind, A and B: the order's first to come out of the two joins at 41 and takes the first weight.
+    const twoBehind = roll.order.filter((i) => i < 2).map((i) => [A, B][i]);
+    const laid = layGroups(chorus({ map: [100, 100], groups: [F, A, B] }));
+    expect(laid.groups.map(spellOf)).toEqual([
+      { ids: F, from: 100, to: 131, weight: roll.front },
+      { ids: twoBehind[0], from: 100, to: 131, weight: roll.behind[0] },
+      { ids: twoBehind[1], from: 100, to: 131, weight: roll.behind[1] },
+    ]);
+    expect(layGroups(chorus({ map: [100, 100], groups: [F] })).groups.map(spellOf)).toEqual([
+      { ids: F, from: 100, to: 131, weight: roll.front },
+    ]);
+  });
+
+  it('lays nobody with no groups, and still hands back the take', () => {
+    expect(layGroups(chorus({ groups: [] }))).toEqual({ groups: [], take: typeRollOf(SPEC_KEY, 1, 'chorus').take });
+  });
+
+  it('gives two sections of one type in a song the same order, joins, weights and take, wherever they sit', () => {
+    const first = layGroups(chorus());
+    const later = layGroups(chorus({ start: 300 }));
+    expect(later.take).toBe(first.take);
+    expect(later.groups.map(spellOf)).toEqual(first.groups.map((g) => ({ ...spellOf(g), from: g.from + 200, to: g.to + 200 })));
+    // Another map, the same weight for each group, and the same order of coming out.
+    const fuller = layGroups(chorus({ start: 300, bars: 40, map: [80, 90] }));
+    const weightOf = (laid: { groups: LaidGroup[] }) => new Map(laid.groups.map((g) => [g.ids.join(), g.weight]));
+    for (const [ids, weight] of weightOf(first)) expect(weightOf(fuller).get(ids)).toBe(weight);
+    expect(fuller.groups.slice(0, first.groups.length).map((g) => g.ids)).toEqual(first.groups.map((g) => g.ids));
+  });
+
+  it('copies each group s robots: changing the input s lists leaves the laid groups as laid', () => {
+    const groups = [[...F], [...A], [...B], [...C]];
+    const laid = layGroups(chorus({ groups, map: [100, 100] }));
+    groups.forEach((g) => g.push('late'));
+    for (const group of laid.groups) expect(group.ids).not.toContain('late');
+  });
+
+  it('holds its rules over many keys, types, tempos and maps: the group in front, the edges, the least, the nesting', () => {
+    const rand = alea('lay-sweep');
+    const broken: string[] = [];
+    for (let i = 0; i < 40; i += 1) {
+      for (const type of TYPES) {
+        for (const bpm of [25, 60, 100, 160]) {
+          const bars = 1 + Math.floor(rand() * 80);
+          const map = Array.from({ length: rand() < 0.5 ? 2 : 3 }, () => Math.round(rand() * 100));
+          const input = chorus({ worldKey: `lay-probe:${i}`, place: i % 4, type, bpm, bars, map, start: 7 });
+          const { groups } = layGroups(input);
+          const roll = typeRollOf(input.worldKey, input.place, type);
+          const last = 7 + bars - 1;
+          const lead = barsFor(SPELL_EDGE_SECONDS, bpm);
+          const least = barsFor(SPELL_MIN_SECONDS, bpm);
+          const where = `${input.worldKey} ${type} ${bpm} BPM ${bars} bars [${map}]`;
+          const [front, ...behind] = groups;
+          if (front.ids.join() !== F.join()) broken.push(`${where}: front is not the section s own`);
+          if (front.from !== 7 || front.to !== last) broken.push(`${where}: front does not span`);
+          if (front.weight !== roll.front) broken.push(`${where}: front weight`);
+          behind.forEach((group, k) => {
+            const rating = (m: number) => ratingAt(input, m)!;
+            if (group.ids.join() !== behindOf(roll, k).join()) broken.push(`${where}: group ${k} out of order`);
+            if (group.weight !== roll.behind[k]) broken.push(`${where}: group ${k} weight`);
+            if (group.weight > 2 * Math.min(...groups.map((g) => g.weight))) broken.push(`${where}: over double`);
+            if (group.from < 7 || group.to > last || group.from > group.to) broken.push(`${where}: group ${k} outside`);
+            const partway = group.from > 7 || group.to < last;
+            if (partway && group.to - group.from + 1 < least) broken.push(`${where}: group ${k} under the least`);
+            if (group.from > 7 && group.from - 7 < lead) broken.push(`${where}: group ${k} starts inside the lead`);
+            if (group.to < last && last - group.to < lead) broken.push(`${where}: group ${k} ends inside the lead`);
+            if (group.from > 7 && rating(group.from) < roll.joins[k]) broken.push(`${where}: group ${k} starts unwanted`);
+            if (group.to < last && rating(group.to) < roll.joins[k]) broken.push(`${where}: group ${k} ends unwanted`);
+            if (group.from > 7 && rating(group.from - 1) >= roll.joins[k]) broken.push(`${where}: group ${k} starts late`);
+            if (group.to < last && rating(group.to + 1) >= roll.joins[k]) broken.push(`${where}: group ${k} ends early`);
+            const earlier = groups[k];
+            if (k > 0 && (group.from < earlier.from || group.to > earlier.to)) broken.push(`${where}: group ${k} not nested`);
+          });
+        }
+      }
+    }
+    expect(broken).toEqual([]);
   });
 });

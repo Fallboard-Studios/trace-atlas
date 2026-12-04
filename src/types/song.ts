@@ -50,6 +50,22 @@ export interface Song {
   gapSeconds: number;
 }
 
+/** One group a section has out (docs/specs/HOW_BUSY.md §1.5): its robots, its spell and how it plays. Plain JSON.
+ *  The first of a section's groups is the group in front, out for the whole section. */
+export interface LaidGroup {
+  /** Its robots, in roster order, from the companies as they stood on the section's first bar. */
+  ids: string[];
+  /** The measures of the first and last bar of its spell. */
+  from: number;
+  to: number;
+  /** Its share of the total, 1 to GROUP_WEIGHT_MAX (§1.6). */
+  weight: number;
+  /** A group behind whose companies play their members' own melodies, not by seat (§1.8). */
+  own?: true;
+  /** A group behind that fades in over this many bars from `from` (§1.10). */
+  fadeBars?: number;
+}
+
 /** A section as it was laid out on its first bar (spec §1.8). Plain JSON. */
 export interface LaidSection {
   /** Its place in the song's shape; one past the last is the gap. */

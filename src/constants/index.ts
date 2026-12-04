@@ -294,6 +294,15 @@ export const ALLOWANCE_AT_75 = 0.75;
 /** The most a group's weight is drawn at, the least being 1 (§1.6; Crawford's limit): no group's fullness is more than
  *  double another's. */
 export const GROUP_WEIGHT_MAX = 2;
+/** The least of a bracket's allowance a section type's groups use (§1.6, A10): its take is drawn from this to 1. */
+export const TAKE_MIN = 0.5;
+/** A spell's edge (§1.5): one that would start within this of a section's first bar starts on it, and one that would
+ *  end within it of the last bar ends on it. The recall lead, so a group is never sent home seconds before everyone
+ *  changes anyway, nor called straight back. */
+export const SPELL_EDGE_SECONDS = RECALL_LEAD_SECONDS;
+/** The least spell (§1.5): one with an edge partway and shorter than this is not played. One that covers its section
+ *  is always kept. */
+export const SPELL_MIN_SECONDS = 36;
 
 // ========================================
 // THE COMPANY'S SEATS (docs/specs/COMPANY_MELODY.md §1.5)
