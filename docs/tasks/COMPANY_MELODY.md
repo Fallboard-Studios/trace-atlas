@@ -14,7 +14,9 @@ source was read on `feature/world-melody-c` (62e50256), the parts bin. Built on 
 (Tasks 1 to 3) and Phase 2 (Tasks 4 to 9), stopped at Gate A (Checkpoint B) on 2026-12-03. Gate A answered the same
 day (Results, "Gate A decisions"): floors and tables kept, a Pitch Repeat ceiling of 40, a later lead sings the first
 lead's melody. Task 10 built the first two the same day (the chord-pulse count now 0). Phase 3 (Tasks 11 to 16) built
-the same day, stopped at Checkpoint C for Crawford's review. Next: Phase 4, Task 17, at his word.
+the same day, stopped at Checkpoint C for Crawford's review. Phase 4 (Tasks 17 to 20) built the same day, stopped
+at Gate B (Checkpoint D): the cost bar missed (Results, "Task 20"), the browser runs seen, not heard. Next: Crawford's
+listen (Gate B), then Task 21.
 
 ## Overview
 
@@ -1038,8 +1040,11 @@ ending with the session's attribution line.
   **Estimated scope:** S (one harness file; the runs)
 
 ### Checkpoint D = Gate B: the stop point (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
-- [ ] Results hold Task 20's rows and runs.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean.
+      Run 2026-12-03 at Task 20: 375 files, 15,274 pass, 0 fail, 1 skipped (+32: Tasks 17, 18, 19's 14, 10 and 8);
+      types clean; lint 0 errors (the 4 old warnings); build clean (the old chunk-size and dynamic-import notices).
+- [x] Results hold Task 20's rows and runs. The cost bar is MISSED (about 5.2 µs a chair against 1.5), flagged with
+      its likely cause for his call.
 - [ ] **Crawford's listen on the three preset worlds (Kryndara 12, 68; Vessport Null −84, 131; Halcyon Drift 143,
       −57), eyes off the screen: it passes if he knows a company by its tune the second time its section comes round,
       and no chorus is a one-pitch pulse.** With it: the lead on top of its chairs; a company edit mid-section heard on
