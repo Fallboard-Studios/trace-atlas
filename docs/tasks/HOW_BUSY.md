@@ -11,7 +11,13 @@ ratings, Q4 the fade as written, Q6 all thirteen theme rows, Q8 three CLAUDE.md 
 **Q3** the level behind is his Volume at three quarters (Tasks 28 and 29), **Q5** the group in front is admitted
 first on a low Robot Load (new Tasks 18b and 30b), **Q7** "as written" is a fullness of 25, not 50 (Tasks 18, 20 and
 24). §7.1's ten were put to him in plain terms and none was struck; §7.3's numbers stand as first cuts for Gate A.
-Every code claim was read on `docs/how-busy-intent` (on `main` at d8a9940b) the same day. Nothing is built.
+Every code claim was read on `docs/how-busy-intent` (on `main` at d8a9940b) the same day.
+
+**Built so far:** Phase 1 (Tasks 1 to 5) on `feature/how-busy`, 2026-12-04, unpushed. Checkpoint A's checks ran
+clean; its read is Crawford's. **Next: Task 6** (Phase 2), at his word. Three things from Phase 1 are his to look
+at, each under its task's "As built": Anchor's column names two song keys, not three (Task 2); "within 2 of the
+song map" holds for 99.9 % of songs, not all, where a point is held at 0 or 100 (Task 4); a small section that
+closes a song ends on the song map's last point (Task 4).
 
 ## Overview
 
@@ -469,9 +475,12 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   one-point map not set apart; the first line read on past the third point.
 
 ### Checkpoint A: the bands and the maps
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite; any pre-existing unrelated failure named).
-- [ ] A world's song maps and section maps are worked out from its key, the song's place and the theme's bands, and
-      nothing calls them yet.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (full suite; any pre-existing unrelated failure named).
+      Run 2026-12-04 at f549ee15: types clean; lint 0 errors (the 4 old react-refresh warnings in `Scenery.tsx` and
+      `gemShape.tsx`); 15,398 tests passed in 2,931 suites, none failed, 1 skipped (the lifecycle sim's door
+      report, which runs only with `LIFECYCLE_SIM_REPORT` set).
+- [x] A world's song maps and section maps are worked out from its key, the song's place and the theme's bands, and
+      nothing calls them yet. `songMap.ts` is imported by its test file alone, and `currentSongBands` has no caller.
 - [ ] Reviewed with Crawford before Phase 2 (a read, not a listen: nothing new is heard).
 
 ---
