@@ -1,8 +1,17 @@
 import alea from 'alea';
 import { describe, expect, it } from 'vitest';
 
-import { DockingState, type RobotActivity } from '../types/Robot';
-import { chairInterval, type Seat, seatChair, type SeatRobot, seatsAt } from './companySeats';
+import { DockingState, type MelodyEvent, type RobotActivity } from '../types/Robot';
+import {
+  chairInterval,
+  chairSlot,
+  leadSounding,
+  type Seat,
+  seatChair,
+  type SeatRobot,
+  seatsAt,
+} from './companySeats';
+import { chordLadder, chordRow, stepInPalette } from './harmonySystem';
 
 /** A roster robot: out (Active, working) unless told otherwise. */
 function bot(
@@ -239,5 +248,150 @@ describe('chairInterval', () => {
       got.forEach((share, i) => expect(Math.abs(share - want[i])).toBeLessThan(0.02));
     near(shares('second', [2, 1, 0]), [0.9, 0.07, 0.03]);
     near(shares('third', [3, 4, 5]), [0.35, 0.25, 0.4]);
+  });
+});
+
+/** A lead event on the grid's first sixteenth. */
+function ev(noteIndex: number, octave: number, pitchStep?: number): MelodyEvent {
+  return { id: 'e', startStep: 1, length: '4n', noteIndex, octave, ...(pitchStep === undefined ? {} : { pitchStep }) };
+}
+
+// C G E D B C E G: the ladder C D E G B at slots 0 3 2 1 4.
+const CGE = chordRow(0);
+
+// The lead's note as it sounds (spec §1.5, A6): its slot moved pitchStep places as stepInPalette moves it.
+describe('leadSounding', () => {
+  it('a home event (no pitchStep) is its own slot and octave', () => {
+    expect(leadSounding(CGE, ev(2, 4), [3, 5])).toEqual({ noteIndex: 2, octave: 4 });
+    expect(leadSounding(CGE, ev(6, 3), undefined)).toEqual({ noteIndex: 6, octave: 3 });
+    expect(leadSounding(CGE, ev(1, 5, 0), [3, 5])).toEqual({ noteIndex: 1, octave: 5 });
+  });
+
+  it('a home event outside the range is not turned: the engine sounds it where it is written', () => {
+    expect(leadSounding(CGE, ev(2, 6), [3, 4])).toEqual({ noteIndex: 2, octave: 6 });
+  });
+
+  it('an event with no octave sounds in octave 4, as the engine reads it', () => {
+    const event = { ...ev(2, 0), octave: undefined } as unknown as MelodyEvent;
+    expect(leadSounding(CGE, event, undefined)).toEqual({ noteIndex: 2, octave: 4 });
+  });
+
+  it('a stepped event lands where stepInPalette lands it, the octave carried across the top', () => {
+    // Up one from B4 is C5: slot 0, octave 5.
+    expect(leadSounding(CGE, ev(4, 4, 1), undefined)).toEqual({ noteIndex: 0, octave: 5 });
+    // Down one from C4 is B3.
+    expect(leadSounding(CGE, ev(0, 4, -1), [3, 5])).toEqual({ noteIndex: 4, octave: 3 });
+  });
+
+  it('a stepped event is turned back inside the range: up one from B4 in [3, 4] is G4', () => {
+    expect(leadSounding(CGE, ev(4, 4, 1), [3, 4])).toEqual({ noteIndex: 1, octave: 4 });
+  });
+
+  it('a step onto a class the chord holds twice lands on its first slot', () => {
+    // Up one from D4 (slot 3) is E4: E is at slots 2 and 6, so slot 2.
+    expect(leadSounding(CGE, ev(3, 4, 1), undefined)).toEqual({ noteIndex: 2, octave: 4 });
+  });
+
+  it('agrees with stepInPalette for every slot, step and row, inside a range', () => {
+    for (let row = 0; row < 12; row++) {
+      const palette = chordRow(row);
+      for (let slot = 0; slot < 8; slot++) {
+        for (let step = -4; step <= 4; step++) {
+          const heard = stepInPalette(palette, slot, 4, step, [3, 5]);
+          const got = leadSounding(palette, ev(slot, 4, step), [3, 5]);
+          expect(palette[got.noteIndex]).toBe(heard.note);
+          expect(got.octave).toBe(heard.octave);
+        }
+      }
+    }
+  });
+});
+
+// The slot a chair sings (spec §1.5, A8): interval rungs along the ladder laid over the chair's range, in its
+// direction, falling by one while there is no room.
+describe('chairSlot', () => {
+  it('two rungs up from the bottom of a five-rung chord: C4 up two is E4', () => {
+    expect(chairSlot(CGE, { noteIndex: 0, octave: 4 }, 2, true, [4, 4])).toEqual({ noteIndex: 2, octave: 4 });
+  });
+
+  it('two rungs down: E4 down two is C4; an interval of 0 is the lead own rung', () => {
+    expect(chairSlot(CGE, { noteIndex: 2, octave: 4 }, 2, false, [4, 4])).toEqual({ noteIndex: 0, octave: 4 });
+    expect(chairSlot(CGE, { noteIndex: 1, octave: 4 }, 0, true, [4, 4])).toEqual({ noteIndex: 1, octave: 4 });
+  });
+
+  it('with a one-octave range a move past the top falls to the largest that fits: G4 up two is B4', () => {
+    expect(chairSlot(CGE, { noteIndex: 1, octave: 4 }, 2, true, [4, 4])).toEqual({ noteIndex: 4, octave: 4 });
+  });
+
+  it('a move from the top rung upward in a one-octave range is the lead own slot', () => {
+    expect(chairSlot(CGE, { noteIndex: 4, octave: 4 }, 3, true, [4, 4])).toEqual({ noteIndex: 4, octave: 4 });
+  });
+
+  it('a move from the bottom rung downward in a one-octave range is the lead own slot', () => {
+    expect(chairSlot(CGE, { noteIndex: 0, octave: 4 }, 2, false, [4, 4])).toEqual({ noteIndex: 0, octave: 4 });
+    // D4 down two has room for one: C4.
+    expect(chairSlot(CGE, { noteIndex: 3, octave: 4 }, 2, false, [4, 4])).toEqual({ noteIndex: 0, octave: 4 });
+  });
+
+  it('with two octaves of range it walks into the next octave: G4 up two is C5, C4 down two is G3', () => {
+    expect(chairSlot(CGE, { noteIndex: 1, octave: 4 }, 2, true, [4, 5])).toEqual({ noteIndex: 0, octave: 5 });
+    expect(chairSlot(CGE, { noteIndex: 0, octave: 4 }, 2, false, [3, 4])).toEqual({ noteIndex: 1, octave: 3 });
+  });
+
+  it('with two octaves it falls only past the range end: G4 up five is G5, G5 up five is B5', () => {
+    expect(chairSlot(CGE, { noteIndex: 1, octave: 4 }, 5, true, [4, 5])).toEqual({ noteIndex: 1, octave: 5 });
+    expect(chairSlot(CGE, { noteIndex: 1, octave: 5 }, 5, true, [4, 5])).toEqual({ noteIndex: 4, octave: 5 });
+  });
+
+  it('a chord with a repeated class moves by classes, not slots', () => {
+    // G C E C G E B D: the ladder C D E G B at slots 1 7 2 0 6. C at slot 3 (a repeat) up two is E (slot 2);
+    // G at slot 4 (a repeat) up one is B (slot 6).
+    const repeats = ['G', 'C', 'E', 'C', 'G', 'E', 'B', 'D'];
+    expect(chairSlot(repeats, { noteIndex: 3, octave: 4 }, 2, true, [4, 4])).toEqual({ noteIndex: 2, octave: 4 });
+    expect(chairSlot(repeats, { noteIndex: 4, octave: 4 }, 1, true, [4, 4])).toEqual({ noteIndex: 6, octave: 4 });
+    // A lead on a repeat with no room moves to its class's rung slot, the same note.
+    expect(chairSlot(repeats, { noteIndex: 4, octave: 4 }, 0, true, [4, 4])).toEqual({ noteIndex: 0, octave: 4 });
+  });
+
+  it('starts from the lead octave when it is inside the range, else from the range middle', () => {
+    // Lead E6, range [3, 4]: the middle is 3, so E3 up two is B3.
+    expect(chairSlot(CGE, { noteIndex: 2, octave: 6 }, 2, true, [3, 4])).toEqual({ noteIndex: 4, octave: 3 });
+    // Lead E2, range [3, 5]: the middle is 4, so E4 down one is D4.
+    expect(chairSlot(CGE, { noteIndex: 2, octave: 2 }, 1, false, [3, 5])).toEqual({ noteIndex: 3, octave: 4 });
+    // Lead E5, range [3, 5]: inside, so E5 up two is B5.
+    expect(chairSlot(CGE, { noteIndex: 2, octave: 5 }, 2, true, [3, 5])).toEqual({ noteIndex: 4, octave: 5 });
+  });
+
+  it('a lead outside the range with no room at all gives its slot in the chair start octave', () => {
+    // Lead B6, range [4, 4]: start B4, up has no room.
+    expect(chairSlot(CGE, { noteIndex: 4, octave: 6 }, 2, true, [4, 4])).toEqual({ noteIndex: 4, octave: 4 });
+  });
+
+  it('every result is a ladder slot inside the range, min(interval, room) rungs from the start', () => {
+    for (let row = 0; row < 12; row++) {
+      const palette = chordRow(row);
+      const ladder = chordLadder(palette);
+      const rungOf = (slot: number) => ladder.findIndex((s) => palette[s] === palette[slot]);
+      for (let slot = 0; slot < 8; slot++) {
+        for (const [lo, hi] of [[4, 4], [3, 5], [2, 3]] as const) {
+          for (const leadOctave of [1, 3, 4, 6]) {
+            for (let interval = 0; interval <= 5; interval++) {
+              for (const up of [true, false]) {
+                const got = chairSlot(palette, { noteIndex: slot, octave: leadOctave }, interval, up, [lo, hi]);
+                expect(ladder).toContain(got.noteIndex);
+                expect(got.octave).toBeGreaterThanOrEqual(lo);
+                expect(got.octave).toBeLessThanOrEqual(hi);
+                const startOctave = leadOctave >= lo && leadOctave <= hi ? leadOctave : Math.floor((lo + hi) / 2);
+                const from = startOctave * ladder.length + rungOf(slot);
+                const room = up ? (hi + 1) * ladder.length - 1 - from : from - lo * ladder.length;
+                const to = got.octave * ladder.length + ladder.indexOf(got.noteIndex);
+                expect(Math.abs(to - from)).toBe(Math.min(interval, room));
+                if (to !== from) expect(to > from).toBe(up);
+              }
+            }
+          }
+        }
+      }
+    }
   });
 });

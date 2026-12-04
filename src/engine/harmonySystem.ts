@@ -46,7 +46,7 @@ export function chordRow(row: number): string[] {
 const LETTER_SEMITONES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
 /** A note name's pitch class, 0 (C) to 11 (B): its letter, raised a semitone per `#` and lowered one per `b`. */
-function pitchClass(name: string): number {
+export function pitchClass(name: string): number {
   let semis = LETTER_SEMITONES[name[0].toUpperCase()] ?? 0;
   for (const ch of name.slice(1)) semis += ch === '#' ? 1 : ch === 'b' ? -1 : 0;
   return ((semis % 12) + 12) % 12;

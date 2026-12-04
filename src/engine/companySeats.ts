@@ -6,9 +6,10 @@
 // from the roster, the world key, the chord and the lead's events handed in. No store, no clock, no Tone, no GSAP.
 import alea from 'alea';
 
-import { SEAT_CHAIR_UP_ODDS, SEAT_SECOND_CHAIR_ODDS, SEAT_THIRD_CHAIR_ODDS } from '../constants';
-import type { Robot } from '../types/Robot';
+import { DEFAULT_NOTE_OCTAVE, SEAT_CHAIR_UP_ODDS, SEAT_SECOND_CHAIR_ODDS, SEAT_THIRD_CHAIR_ODDS } from '../constants';
+import type { MelodyEvent, Robot } from '../types/Robot';
 import { isDockMuted } from '../utils/robotAudibility';
+import { chordLadder, pitchClass, stepInPalette } from './harmonySystem';
 import { DEFAULT_SUBDIVISIONS } from './melodyGenerator';
 
 // ========================================
@@ -93,4 +94,60 @@ export function chairInterval(role: 'second' | 'third', roll: number): number {
     if (roll < end) return intervals[i];
   }
   return intervals[intervals.length - 1];
+}
+
+// ========================================
+// THE MOVE (§1.5)
+// ========================================
+
+/** A slot of the chord and the octave it sounds in. */
+export interface SoundingSlot {
+  noteIndex: number;
+  octave: number;
+}
+
+/**
+ * The slot and octave a lead's event sounds on `palette` (spec §1.5, A6): its noteIndex at its octave (DEFAULT_NOTE_OCTAVE
+ * if it has none), moved pitchStep places as stepInPalette moves it inside `octaveRange`, exactly as the engine's step
+ * sounds it. A stepped note is named by the first slot that holds it. So a chair follows the lead as it is heard, not
+ * as it was drawn. Pure.
+ */
+export function leadSounding(
+  palette: readonly string[],
+  event: MelodyEvent,
+  octaveRange: readonly [number, number] | undefined,
+): SoundingSlot {
+  const octave = event.octave ?? DEFAULT_NOTE_OCTAVE;
+  if (!event.pitchStep) return { noteIndex: event.noteIndex, octave };
+  const stepped = stepInPalette(palette, event.noteIndex, octave, event.pitchStep, octaveRange);
+  return { noteIndex: palette.indexOf(stepped.note), octave: stepped.octave };
+}
+
+/**
+ * The slot a chair sings for the lead's sounding slot (spec §1.5, A8; the parts bin's chairSlot, its room counted into
+ * the chair's range): from the lead's rung of chordLadder(palette) (the rung of its pitch class, so a lead on a slot
+ * the chord repeats moves from its class's rung), in the lead's octave when that is inside `range`, else the range's
+ * middle, `interval` rungs up or down. Past the ladder's ends the move walks on into the next octave, rung for rung,
+ * as far as `range` reaches; where there is no room the interval falls by one in the same direction until it fits,
+ * down to the lead's own rung, so a note with no room at all doubles the lead in the chair's register. The result is
+ * the rung's slot, the first that holds its note, and the octave the move ends in, inside `range`. Pure.
+ */
+export function chairSlot(
+  palette: readonly string[],
+  lead: SoundingSlot,
+  interval: number,
+  up: boolean,
+  range: readonly [number, number],
+): SoundingSlot {
+  const ladder = chordLadder(palette);
+  const leadClass = pitchClass(palette[lead.noteIndex]);
+  const rung = ladder.findIndex((slot) => pitchClass(palette[slot]) === leadClass);
+  const [min, max] = range;
+  const octave = lead.octave >= min && lead.octave <= max ? lead.octave : Math.floor((min + max) / 2);
+  // Positions along the ladder laid octave on octave over the range: the start, and the room either way.
+  const from = octave * ladder.length + rung;
+  const room = up ? (max + 1) * ladder.length - 1 - from : from - min * ladder.length;
+  const moved = from + (up ? 1 : -1) * Math.min(interval, room);
+  const crossed = Math.floor(moved / ladder.length);
+  return { noteIndex: ladder[moved - crossed * ladder.length], octave: crossed };
 }

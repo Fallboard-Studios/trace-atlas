@@ -419,7 +419,7 @@ ending with the session's attribution line.
 
   **Estimated scope:** S (two source files, one test file)
 
-- [ ] **Task 7: `companySeats.ts` — `leadSounding` and `chairSlot`**
+- [x] **Task 7: `companySeats.ts` — `leadSounding` and `chairSlot`**
 
   **Description:** `SoundingSlot { noteIndex, octave }`. `leadSounding(palette, event, octaveRange)` resolves the
   lead's `noteIndex` and `octave` (4 if none) by `pitchStep` exactly as `stepInPalette` does (it calls `stepInPalette`
@@ -438,12 +438,22 @@ ending with the session's attribution line.
   room counted without the range.
 
   **Acceptance criteria:**
-  - [ ] Every result's `noteIndex` is a slot of `chordLadder(palette)` and its `octave` is inside `range`.
-  - [ ] A move with no room at all returns the lead's slot in the chair's start octave.
+  - [x] Every result's `noteIndex` is a slot of `chordLadder(palette)` and its `octave` is inside `range`.
+  - [x] A move with no room at all returns the lead's slot in the chair's start octave.
+
+  **As built:** `harmonySystem.ts`'s `pitchClass` is now exported (the lead's rung is found by class). A home event
+  is not turned back inside the range, since the engine sounds it where it is written; an event with no octave sounds
+  in `DEFAULT_NOTE_OCTAVE`, as the engine reads it. "The lead's slot" with no room is its class's rung slot (the same
+  note; a lead on a repeated slot moves to the first). Two sweeps: `leadSounding` against `stepInPalette` over every
+  row, slot and step from -4 to 4; `chairSlot` over every row, slot, three ranges, four lead octaves, intervals 0 to 5
+  and both directions against an independent reading of the start, the room and `min(interval, room)`. Mutants run by
+  hand: the fall in the other direction (6 fail); the room counted without the range (3); the start always the lead's
+  octave (2); the start always the middle (4); the rung read by slot, not class (2); `pitchStep` ignored (4); the range
+  ignored (1); a default octave of 3 (1).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/companySeats.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/companySeats.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Tasks 4, 6.
 
