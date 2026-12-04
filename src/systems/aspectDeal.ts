@@ -145,7 +145,7 @@ const DERIVE_ORDER: readonly AspectFamilyId[] = ['envelope', ...ASPECT_FAMILY_ID
  *  The founder band (docs/specs/COMPANY_MELODY.md §1.7): at a seeded founder's deal index (`founder`, founderIndices) the
  *  resolved bands are narrowed by founderBands before the Melody draw and Envelope's density re-draw, as spawn narrows
  *  them, so a dealt founder - and a member, dealt at its founder's index - is what it would have been had it spawned
- *  under the aspect. founderBands moves only three Melody keys; the other families read none of them. */
+ *  under the aspect. founderBands moves only four Melody keys; the other families read none of them. */
 function dealtFields(
   noiseMap: NoiseFunction2D,
   spawnIndex: number,

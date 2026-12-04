@@ -3,8 +3,9 @@
 A world plays songs built from sections. The song form decides two things: **the chord** every note takes, and **who
 is out** of their stations playing. It is roadmap 97, built from the spec
 [docs/specs/SONG_FORM.md](specs/SONG_FORM.md) and the plan [docs/tasks/SONG_FORM.md](tasks/SONG_FORM.md), whose
-Results hold the gates' numbers. Every robot still plays its own melody; the melody journey still develops it
-([MELODY_SYSTEM.md](MELODY_SYSTEM.md)).
+Results hold the gates' numbers. A cast company sings by seat: its first lead plays its own melody and the members
+out with it harmonise or double it (the company melody, roadmap 99, [The cast](#the-cast)); freelancers play their
+own. The melody journey still develops each melody ([MELODY_SYSTEM.md](MELODY_SYSTEM.md)).
 
 ```
 the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled          (worked out, never stored)
@@ -216,6 +217,13 @@ which keeps its first-come rule (a cast larger than the tier is heard in part).
 `castOf(song, index, groups)` is the players of section `index`: the groups its row names, or a borrower's
 neighbour's. Past the song's sections (the gap) it is nobody.
 
+**What a cast company plays** is not the cast's to say: whenever a group is a company, its members out sing by seat
+(roadmap 99, [MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-company-melody-roadmap-99)). `seatsAt(roster)` deals each
+company's members out, in roster order, lead, second chair, third chair, round robin; the first lead plays its own
+melody, the chairs harmonise it on the measure's chord, a later lead doubles it, and the first lead sits about 3 dB
+over its chairs. A freelancer group (the intro in every seeded world, a bridge with two companies) plays its own
+melodies. At a handover each company out has its own seats. No row field says so: an arrangement field is Stage 4's.
+
 ## The step
 
 Once a measure, inside the lifecycle's own tick and before any robot moves, the song moves on (`stepSong`). Inside the
@@ -304,6 +312,10 @@ song 2 · chorus 4/8 · bar 5/16 · hold 2 · cast 4     the song's number (0 is
 song 2 · gap · bar 3/9                               in a gap
 song -                                               no song
 ```
+
+The line after it shows the seats of the companies out (roadmap 99,
+[MELODY_SYSTEM.md](MELODY_SYSTEM.md#seeing-it-the-debug-seats-line)): `seats Solar Seeker L · Glass Pilot 2 · Null
+Nomad 3`, or `seats -`.
 
 ## The runs and the gates
 

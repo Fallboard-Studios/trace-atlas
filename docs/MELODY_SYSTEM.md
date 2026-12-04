@@ -509,7 +509,7 @@ Spec [docs/specs/COMPANY_MELODY.md](specs/COMPANY_MELODY.md); plan
 its own developed melody, and its chairs harmonise it, note for note, on the chord of the measure. Freelancers play
 their own melodies. Nothing is stored: the seats, a chair's part and the lead's lift are each read live from the
 roster, the voices and the chord. Every member of a seeded company is a founder's family
-([COMPANIES.md](COMPANIES.md#what-a-company-is-to-the-song)), and the founder draws from a band that keeps the tune
+([COMPANIES.md](COMPANIES.md#what-a-company-is-to-the-song-roadmap-97)), and the founder draws from a band that keeps the tune
 full (the founder band, below).
 
 ### The seats (`src/engine/companySeats.ts`)
@@ -611,7 +611,7 @@ A founder (`founderIndices` in `src/systems/spawnSystem.ts`) draws its Melody fi
 (`src/data/bands/founder.ts`) nested inside the theme's or aspect's bands by `founderBands`: Density at least 40, Note
 Variance at least 3 when it is on, Pitch Repeat at most 40, and a Max Intensity that is never 0 (`lit` 1). A tighter
 theme or aspect band stands, and the attack rail still caps Density after the narrowing. Spawn, the roster baseline and
-the deal narrow alike; [COMPANIES.md](COMPANIES.md#the-founder-band) has the callers. With the band, none of the 288
+the deal narrow alike; [COMPANIES.md](COMPANIES.md#the-founder-band-roadmap-99) has the callers. With the band, none of the 288
 seeded company leads of the 121 sim worlds is one pitch repeated (19.4 % were before), and 86.1 % play four notes or
 more on three pitches or more (51.4 % before; `npm run sketch:leads`).
 

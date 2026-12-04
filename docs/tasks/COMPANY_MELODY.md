@@ -1130,7 +1130,7 @@ ending with the session's attribution line.
 
   **Estimated scope:** S (docs only)
 
-- [ ] **Task 23: `COMPANIES.md`, `SONG_SYSTEM.md`, `PROCEDURAL_GENERATION.md`, `ROBOT_LIFECYCLE.md`, `UI_SHELL.md`**
+- [x] **Task 23: `COMPANIES.md`, `SONG_SYSTEM.md`, `PROCEDURAL_GENERATION.md`, `ROBOT_LIFECYCLE.md`, `UI_SHELL.md`**
 
   **Description:** `COMPANIES.md`: "What a company is to the song" (the seats) and the founder band under families
   (`founderIndices`, `founderBands`, the three callers). `SONG_SYSTEM.md`: "Every robot still plays its own melody"
@@ -1140,12 +1140,23 @@ ending with the session's attribution line.
 
   **Proof:** Read — human review. No test file.
 
+  **As built:** `COMPANIES.md` gains "The founder band (roadmap 99)" under the family (the four keys, how each narrows,
+  `founderIndices` and its five readers: `spawnInitialRoster` (which hands `spawnRobot` its `founder` option),
+  `generateRobotRosterBaseline`, `applyDealToBaselines`, `applyAspectDeal`, `rederiveLoading`; the leads run's numbers), its "max intensity
+  of 0 keeps the company home" line put in the past, and "A company out sings by seat" in "What a company is to the
+  song". `SONG_SYSTEM.md`'s opening line and "The cast" say a cast company sings by seat, and the `?debug` section names
+  the seats line. `PROCEDURAL_GENERATION.md` gains a table: the founder band (the same draws into a narrower band), the
+  `:seat:` stream and its 17 draws, the seats (no draw). `ROBOT_LIFECYCLE.md`'s Recall gains the line on the seat kept
+  to the station. `UI_SHELL.md`'s screens gain the chair's dim, the note, `useIsChair` and `chair` against `disabled`.
+  Task 22's two COMPANIES links were pointed at the headings' real anchors. One stale source comment fixed beside it:
+  `aspectDeal.ts` said `founderBands` moves "three" Melody keys (four since Gate A).
+
   **Acceptance criteria:**
-  - [ ] Each named identifier exists in the shipped source under that name.
+  - [x] Each named identifier exists in the shipped source under that name.
 
   **Verification:**
-  - [ ] Manual review against the final code.
-  - [ ] `npm run build:types`, `npm run lint` clean (docs-only).
+  - [x] Manual review against the final code (mine; Crawford's read is his).
+  - [x] `npm run build:types`, `npm run lint` clean (docs-only).
 
   **Dependencies:** Task 21.
 

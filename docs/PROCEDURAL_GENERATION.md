@@ -139,6 +139,17 @@ no draw and retired two:
 The rhythm and the stamps are no noise-map draws either: they are `alea` streams on the world's coordinates and the
 rhythm shape (Melody's call-site row above), and a member's rhythm is its founder's because its settings are.
 
+### The company melody: the founder band and the `:seat:` stream (roadmap 99)
+
+The company melody ([docs/specs/COMPANY_MELODY.md](specs/COMPANY_MELODY.md), [MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-company-melody-roadmap-99))
+added no noise-map draw and moved none:
+
+| What | How it is drawn |
+|---|---|
+| **The founder band** | **The same draws, into a narrower band.** A seeded founder (`founderIndices(noiseMap, count)`, `spawnSystem.ts`: each company's lowest roster index from `generateCompanyMembership`) draws `robot.rhythmicDensity`, `robot.noteVariance.active` (one draw: the toggle and its value), `robot.pitchRepeat`, `robot.journeyMaxIntensity.lit` and `robot.journeyMaxIntensity` at the same dataIds and offsets, each even, into its bands narrowed by `founderBands` (`src/data/bands/founder.ts`: Density at least 40, Note Variance at least 3 when on, Pitch Repeat at most 40, `lit` 1). Spawn, the roster baseline and the deal narrow alike, so an untouched world still diffs to no overrides. A founder's roll lands higher (or lower, for Pitch Repeat) in the same band, so every other field of every robot is as before ([COMPANIES.md](COMPANIES.md#the-founder-band-roadmap-99)) |
+| **A chair's seeded version** | **Not a noise-map draw:** `seatChair(worldKey, robotId)` (`src/engine/companySeats.ts`) opens `` alea(`${worldKey}:seat:${robotId}`) `` and takes exactly 17 draws: the direction (up under `SEAT_CHAIR_UP_ODDS`, 0.5), then one interval roll per sixteenth of the bar (`DEFAULT_SUBDIVISIONS`, 16), every roll taken whether a lead note starts there or not. Keyed on the robot's id and the world, so a robot's chair is the same in either chair role and in every bar; keyed on the sixteenth, so a note keeps its harmony as the lead develops around it. Drawn once a world per registration (`keptChair`, `melodyRegistry.ts`), never stored |
+| **The seats** | **No draw at all:** `seatsAt(roster)` deals each company's members out in roster order |
+
 **Not noise-map draws any more:** the per-note rolls the playback loop makes — the velocity roll and its variance, and the Humanize
 offset — are `performanceRoll(compositionSeed, purpose, position)` in `AudioEngine.ts`, an `alea` hash of the robot's seed, the
 purpose and the tick (Robot Performance T20). They used to sample the noise map at `compositionSeed + position`, but
