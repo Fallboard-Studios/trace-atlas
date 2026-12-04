@@ -349,7 +349,7 @@ ending with the session's attribution line.
 
   **Estimated scope:** XS (one function, one test file)
 
-- [ ] **Task 5: `src/engine/companySeats.ts` — `seatsAt(roster)`**
+- [x] **Task 5: `src/engine/companySeats.ts` — `seatsAt(roster)`**
 
   **Description:** The new pure module's first half (spec §1.4, §4): `SeatRole`, `SeatRobot` (`Pick<Robot, 'id' |
   'companyId' | 'docking' | 'activity'>`), `Seat { role, leadId }` and `seatsAt(roster): ReadonlyMap<string, Seat>`.
@@ -365,12 +365,20 @@ ending with the session's attribution line.
   read from the lowest id; a recalled (Active, `'returning'`) member skipped; the deal starting on second.
 
   **Acceptance criteria:**
-  - [ ] The seat map matches §1.3's rules for every case above.
-  - [ ] The same roster gives the same map (a pure function; the test calls it twice).
+  - [x] The seat map matches §1.3's rules for every case above.
+  - [x] The same roster gives the same map (a pure function; the test calls it twice).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/companySeats.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/companySeats.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
+
+  **As built:** a chair names its company's FIRST lead; a lead names itself, the fourth member (dealt `lead` again)
+  included, as the spec's "a lead's entry names itself" reads. So a second lead has no chairs and, once Task 12 reads
+  the seats, plays its own melody: flagged to Crawford at Gate A, since for a seeded family that is a different tune
+  from the first lead's. Cases beyond the plan's: six out (two rounds, the second round's chairs following the first
+  lead), a docked member mid-company, a Docked member `'entering'`, a robot with no activity yet. Mutants run by hand:
+  the lead read from the lowest id (5 fail); a recalled `'returning'` member skipped (2); the deal starting on second
+  (14); out read as Active only (3); a chair naming the latest lead (1); freelancers seated as one company (1).
 
   **Dependencies:** None.
 
