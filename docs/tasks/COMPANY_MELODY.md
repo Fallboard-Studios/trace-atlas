@@ -780,7 +780,7 @@ ending with the session's attribution line.
 
   **Estimated scope:** XS
 
-- [ ] **Task 15: `AudioEngine.ts` — the lead's lift on the bus, beside the floor lift**
+- [x] **Task 15: `AudioEngine.ts` — the lead's lift on the bus, beside the floor lift**
 
   **Description:** `seatLifts: Map<string, { gain: number }>`; `takeSeatLifts(world, at)` on the first step of a
   measure (or a measure whose seats were just read for the first time), from the same store read: the seats of the
@@ -803,13 +803,33 @@ ending with the session's attribution line.
   lift kept after the lead docks.
 
   **Acceptance criteria:**
-  - [ ] The lift is a fact about the lead and its own chairs (a louder freelancer beside them does not move it).
-  - [ ] One write a bus a step; a lift that did not move writes nothing.
-  - [ ] No new audio node; the floor lift's cases pass unmodified.
+  - [x] The lift is a fact about the lead and its own chairs (a louder freelancer beside them does not move it).
+  - [x] One write a bus a step; a lift that did not move writes nothing.
+  - [x] No new audio node; the floor lift's cases pass unmodified.
+
+  **As built:** the cases went into `src/engine/AudioEngine.floor.test.ts`, not `AudioEngine.test.ts`: the floor lift's
+  engine cases live there with the harness that reads a bus (reserveVoice's Gains), and the seat lift shares that bus.
+  `seatLifts` is a `Map<string, number>` (a gain); `busGainTarget` reads `liftOf(id)`: the seat lift, else the floor
+  lift, else 1. `takeSeatLifts(world, at)` runs on the first step the melody tick plays of a measure (`seatLiftsMeasure`
+  marks it), reads the same memoised seats as the notes (`seatsOn`), and lifts each first lead with a chair through
+  `seatLevelOf` (voice level, floor lift, and the Volume taper of the robot's own voice entry, as the bus is set from
+  it). A robot counts as moved when its lift as `busGainTarget` reads it moved, so a lead whose seat lift equals its
+  floor lift writes nothing. `processMelodyStep` merges the floor's and the seats' moves into one `writeBusLifts` (the
+  renamed `writeFloorLifts`): one write a bus a step, a seat move a ramp over `VOLUME_RAMP_SECONDS`. `?floor=off` takes
+  nothing and drops every lift on its next step; `killAll` clears the map and the measure. Cases beyond the plan's:
+  written as a ramp; a lead already 3 dB over keeps its floor lift and writes nothing; a quiet lead over a quieter chair
+  keeps its floor lift; the loudest of two chairs marks; a chair at a louder Volume lifts further; a chair edited
+  mid-measure moves the lift on the next bar line; the chair that becomes the lead is lifted on that bar line; `?floor
+  =off` turned on mid-world. Mutants run by hand, all killed: the chairs replaced by the fleet (2 fail); the lift kept
+  after the lead docks (2); a later lead counted as a chair (1); the chair's floor lift left out (1); the chair's Volume
+  taper left out (2); the lead's floor lift not the least (1, after a case was added; it lived first); taken every step
+  (1, likewise); `?floor=off` ignored (2); `busGainTarget` reading the floor lift first (8); moves read raw, not as
+  `busGainTarget` reads them (1); seat moves not written (9); `killAll` keeping the lifts (1).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/AudioEngine.test.ts` passes, and the files that mock `AudioEngine` pass.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/AudioEngine.floor.test.ts src/engine/AudioEngine.test.ts` passes, and the files that
+        mock `AudioEngine` pass (12 files, 1,408 tests).
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Tasks 13, 14.
 

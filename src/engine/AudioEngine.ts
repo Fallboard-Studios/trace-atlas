@@ -23,7 +23,7 @@ import { DEFAULT_DYNAMICS } from './melodyGenerator';
 import { resolveArticulation } from './articulation';
 import { worldKeyOf } from './melodyJourney';
 import { ownVoiceLevel, type VoiceSettings } from './voiceLevel';
-import { floorLiftDb } from './loudnessFloor';
+import { floorLiftDb, leadLiftDb } from './loudnessFloor';
 import { entriesForStep, hasRegisteredMelodies, registerMelody, registeredEvents, unregisterMelody } from './audioEngine/melodyRegistry';
 import { seatsAt, type Seat } from './companySeats';
 import { getBand } from '../data/bands/loadingContext';
@@ -213,6 +213,13 @@ interface FloorReads {
   high: unknown;
 }
 const floorLifts = new Map<string, { gain: number; reads: FloorReads }>();
+// The lead's lifts (docs/specs/COMPANY_MELODY.md §1.6, A14, A15; roadmap 99 Task 15): robotId → the gain a company's
+// first lead's bus is raised by over its own chairs, as the measure's first step took it (takeSeatLifts). It already
+// holds the lead's floor lift (leadLiftDb is never under it), so busGainTarget reads it in place of the floor lift.
+// killAll and ?floor=off drop them.
+const seatLifts = new Map<string, number>();
+/** The measure the lead's lifts were last taken on: they are taken once a measure, with the seats. */
+let seatLiftsMeasure: number | undefined;
 // Global FX chain (compressor, reverb/delay/limiter/EQ/filters, master
 // gain) lives in src/engine/audioEngine/globalFx.ts as its own module state.
 
@@ -268,8 +275,12 @@ function continueStationFade(robotId: string, busGain: Tone.Gain): void {
  *  (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4): it is part of the robot's own level. Every bus-gain write goes through it. */
 function busGainTarget(robotId: string, masterVolume: number): number {
   const underHighlight = highlightedLive.size > 0 && !highlightedLive.has(robotId) ? HIGHLIGHT_DIP_GAIN : 1;
-  const floor = floorLifts.get(robotId)?.gain ?? 1;
-  return robotBusGain(masterVolume) * underHighlight * floor * stationFadeFactor(robotId);
+  return robotBusGain(masterVolume) * underHighlight * liftOf(robotId) * stationFadeFactor(robotId);
+}
+
+/** A robot's lift as a gain: the lead's lift while it leads with a chair (roadmap 99), else the floor's, else 1. */
+function liftOf(robotId: string): number {
+  return seatLifts.get(robotId) ?? floorLifts.get(robotId)?.gain ?? 1;
 }
 
 /** What the voice level reads off a stored robot (voiceLevel.ts), or null when the store holds no layers for it. A
@@ -318,7 +329,7 @@ function sameFloorReads(a: FloorReads, b: FloorReads): boolean {
  * server's `?floor=off` (utils/debugParams, spec Q5) it takes nothing either, so every robot sits at its Volume.
  *
  * Takes the lifts only: it hands back each robot whose lift moved, with whether it is the robot's first, and
- * `writeFloorLifts` writes them.
+ * `writeBusLifts` writes them.
  */
 function takeFloorLifts(world: () => ActiveWorld): ReadonlyMap<string, boolean> {
   const moved = new Map<string, boolean>();
@@ -348,12 +359,75 @@ function takeFloorLifts(world: () => ActiveWorld): ReadonlyMap<string, boolean> 
   return moved;
 }
 
+/** A seated robot's level as the lift reads it (docs/specs/COMPANY_MELODY.md §1.6), in dB: its own voice level, its
+ *  floor lift and its Volume's taper (its voice's, as the bus is set from it). Undefined for a robot with no voice; a
+ *  voice level of NaN (no stored layers) where the store holds no layers for it. */
+function seatLevelOf(robotId: string, roster: readonly Robot[]): { own: number; floor: number; taper: number } | undefined {
+  const entry = compositeVoices.get(robotId);
+  if (!entry) return undefined;
+  const robot = roster.find((r) => r.id === robotId);
+  const voice = robot ? storedVoiceOf(robot) : null;
+  const own = voice ? ownVoiceLevel(voice) : Number.NaN;
+  return { own, floor: floorLiftDb(own), taper: 20 * Math.log10(robotBusGain(entry.masterVolume)) };
+}
+
 /**
- * Write the step's moved floor lifts (`takeFloorLifts`): a bus whose lift moved ramps to its new target over one tick
- * from `time`, and a robot's first lift lands as a point at `time`, before its first note (plan Q7). One write a bus a
- * step (spec §1.7).
+ * The lead's lifts for the measure (docs/specs/COMPANY_MELODY.md §1.6, A14, A15; roadmap 99 Task 15), taken on the first
+ * step the melody tick plays of `at.measure`, from the step's own store read and the measure's seats (seatsOn, the
+ * same the notes read): each company's first lead with a chair out is lifted over its own chairs (leadLiftDb: the
+ * lead at its voice level and taper, each chair at its voice level, floor lift and taper), as a gain. A later lead is
+ * neither one of the first lead's chairs nor lifted (Gate A). A robot no longer leading with a chair loses its lift,
+ * so its floor lift stands again. Under ?floor=off nothing is lifted and any lift is dropped (A15).
+ *
+ * Takes the lifts only: it hands back each robot whose lift (as busGainTarget reads it) moved, and writeBusLifts
+ * writes them.
  */
-function writeFloorLifts(moved: ReadonlyMap<string, boolean>, time: number): void {
+function takeSeatLifts(world: () => ActiveWorld, at: MusicPosition): ReadonlySet<string> {
+  const moved = new Set<string>();
+  const next = new Map<string, number>();
+  if (!isFloorOff()) {
+    if (at.measure === seatLiftsMeasure || compositeVoices.size === 0 || !hasRegisteredMelodies()) return moved;
+    let roster: readonly Robot[];
+    try {
+      roster = world().roster;
+    } catch (err) {
+      devWarn('[AudioEngine] the lead lift could not read the world', err);
+      return moved;
+    }
+    seatLiftsMeasure = at.measure;
+    const chairsOf = new Map<string, string[]>();
+    for (const [robotId, seat] of seatsOn(at.measure, roster)) {
+      if (seat.role !== 'lead') chairsOf.set(seat.leadId, [...(chairsOf.get(seat.leadId) ?? []), robotId]);
+    }
+    for (const [leadId, chairIds] of chairsOf) {
+      try {
+        const lead = seatLevelOf(leadId, roster);
+        if (!lead) continue;
+        const chairs = chairIds.map((id) => {
+          const chair = seatLevelOf(id, roster);
+          return chair ? chair.own + chair.floor + chair.taper : Number.NaN;
+        });
+        next.set(leadId, 10 ** (leadLiftDb(lead.own + lead.taper, chairs, lead.floor) / 20));
+      } catch (err) {
+        devWarn('[AudioEngine] the lead lift failed', err);
+      }
+    }
+  }
+  for (const robotId of new Set([...seatLifts.keys(), ...next.keys()])) {
+    const floor = floorLifts.get(robotId)?.gain ?? 1;
+    if ((seatLifts.get(robotId) ?? floor) !== (next.get(robotId) ?? floor)) moved.add(robotId);
+  }
+  seatLifts.clear();
+  for (const [robotId, gain] of next) seatLifts.set(robotId, gain);
+  return moved;
+}
+
+/**
+ * Write the step's moved lifts (`takeFloorLifts`, `takeSeatLifts`): a bus whose lift moved ramps to its new target over
+ * one tick from `time`, and a robot's first floor lift lands as a point at `time`, before its first note (plan Q7). One
+ * write a bus a step (spec §1.7), whichever lift moved.
+ */
+function writeBusLifts(moved: ReadonlyMap<string, boolean>, time: number): void {
   for (const [robotId, first] of moved) {
     const entry = compositeVoices.get(robotId);
     if (!entry) continue;
@@ -1782,9 +1856,11 @@ export const AudioEngine = {
     // One read of the store for the step, by whichever asks first: the floor lifts, or the notes.
     let world: ActiveWorld | undefined;
     const worldOnce = () => (world ??= activeWorld());
-    // The loudness floor (backlog 96, §1.7): every robot's lift from this step's read, before the step's notes: one
-    // write a bus a step.
-    writeFloorLifts(takeFloorLifts(worldOnce), time);
+    // The loudness floor (backlog 96, §1.7) and the lead's lift over its chairs (roadmap 99, once a measure): every
+    // robot's lift from this step's read, before the step's notes: one write a bus a step.
+    const moved = new Map(takeFloorLifts(worldOnce));
+    for (const robotId of takeSeatLifts(worldOnce, at)) if (!moved.has(robotId)) moved.set(robotId, false);
+    writeBusLifts(moved, time);
     // Resolve, then schedule each (note cloud plan Task 32): stepNotes is the one place a step becomes notes.
     for (const params of stepNotes(at, time, worldOnce)) {
       // Each note is isolated: an exception from one robot's scheduleNote must not drop the rest of the step.
@@ -2031,8 +2107,11 @@ export const AudioEngine = {
       stationFades.clear();
       // The loudness floor's lifts go with the world (backlog 96, §1.7).
       floorLifts.clear();
-      // The seats go with the transport's position (roadmap 99 Task 13): measure numbers start again.
+      // The seats and the lead's lifts go with the transport's position (roadmap 99 Tasks 13, 15): measure numbers
+      // start again.
       seatsForMeasure.clear();
+      seatLifts.clear();
+      seatLiftsMeasure = undefined;
       // Reset beatClock so initBeatClock() re-registers its internal tick on next start.
       // transport.cancel() above cleared the old 16n tick; resetBeatClock() lets it be recreated.
       resetBeatClock();
