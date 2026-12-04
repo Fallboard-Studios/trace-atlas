@@ -647,4 +647,15 @@ describe('the lead\'s lift over its own chairs (roadmap 99 Task 15, spec §1.6)'
     AudioEngine.killAll();
     expect(builtAt('a')).toBe(robotBusGain(VOLUME));
   });
+
+  it('killAll forgets the measure the lifts were taken on: the count starting again lifts the lead on its first bar', async () => {
+    const { AudioEngine, buses, at, writes } = await setUpSeats([member('a'), member('b')]);
+    const bus = buses.get('a')!;
+    at(0);
+    const before = writes(bus);
+    AudioEngine.killAll();
+    at(0);
+    expect(writes(bus)).toBe(before + 1);
+    expect(lastWrite(bus)).toBeCloseTo(leadTarget(member('a'), [member('b')]), 12);
+  });
 });
