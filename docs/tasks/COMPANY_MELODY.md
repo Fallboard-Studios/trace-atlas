@@ -13,7 +13,8 @@ code claim below was read on `docs/company-melody-intent` (on `main` at d0691445
 source was read on `feature/world-melody-c` (62e50256), the parts bin. Built on `feature/company-melody`: Phase 1
 (Tasks 1 to 3) and Phase 2 (Tasks 4 to 9), stopped at Gate A (Checkpoint B) on 2026-12-03. Gate A answered the same
 day (Results, "Gate A decisions"): floors and tables kept, a Pitch Repeat ceiling of 40, a later lead sings the first
-lead's melody. Task 10 built the first two the same day (the chord-pulse count now 0). Next: Phase 3, Task 11.
+lead's melody. Task 10 built the first two the same day (the chord-pulse count now 0). Phase 3 (Tasks 11 to 16) built
+the same day, stopped at Checkpoint C for Crawford's review. Next: Phase 4, Task 17, at his word.
 
 ## Overview
 
@@ -741,7 +742,8 @@ ending with the session's attribution line.
   - [x] `npm run build:types`, `npm run lint` clean.
   - [ ] Look — dev server on Kryndara (12, 68): a company's section sounds as harmony, not twelve independent lines.
         Not done: a listen is an ear's, and the `?debug` seats line that would show the seats lands in Task 19. Owed
-        at Checkpoint C.
+        at Checkpoint C. At Checkpoint C a probe showed what it can without an ear (see Checkpoint C): each company
+        out sings as one, its chairs on its lead's steps. The listen stays his.
 
   **Dependencies:** Tasks 5, 12.
 
@@ -873,9 +875,22 @@ ending with the session's attribution line.
   **Estimated scope:** S (one test file)
 
 ### Checkpoint C: the registry and the engine
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite; any pre-existing unrelated failure named).
-- [ ] `npm run build` clean.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (full suite; any pre-existing unrelated failure named).
+      Run 2026-12-03 at Task 16: 375 files, 15,242 pass, 0 fail, 1 skipped; types clean; lint 0 errors (the 4 old
+      warnings).
+- [x] `npm run build` clean (the old chunk-size notice only).
 - [ ] A cast company sings by seat on the dev server, the lead on top; a company of one plays as before.
+      Seen, not heard (2026-12-03): a headless probe on the dev server (Vite on 5199) played the three presets for 2
+      to 2.5 minutes each, wrapping `processMelodyStep` and `scheduleNote` in the page and reading `seatsAt` over the
+      store's roster each measure. Every company out sang by seat: Kryndara 56 measures (92 chair bars, 46 later-lead
+      bars), Halcyon Drift 48 (76, 0), Vessport Null 39 (72, 36). Every chair note fell on a step its lead sounded, and
+      every lead step was matched by each chair (774 of 774, 536 of 536, 804 of 804). A later lead sang its first
+      lead's notes unmoved. At Kryndara's handover (m36) both companies were out, each with its own lead and chairs.
+      No console error or page exception on any world. Not seen: no company of one came out on any preset in that
+      time (its own melody is held by Task 13's case); "the lead on top" is a level the page cannot read without a
+      hook into Tone, so it rests on Tasks 15 and 16 and his ear. Seen, for Gate B: a third chair high in its range
+      repeats one pitch while its lead moves in some bars (Kryndara 5 of 46 third-chair bars, at B6, Bb6 or Ab6;
+      Halcyon Drift 2 of 38; Vessport Null 0 of 36). Left unticked: the box asks for a listen.
 - [ ] Reviewed with Crawford before Phase 4.
 
 ---
