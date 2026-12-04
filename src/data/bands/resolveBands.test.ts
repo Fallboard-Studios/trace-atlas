@@ -707,6 +707,9 @@ describe('the shipped columns (docs/specs/THEME_AND_ASPECTS_REFINEMENT.md)', () 
       'reverb.decay',
       'reverb.preDelay',
       'reverbSend',
+      'song.direction',
+      'song.low',
+      'song.high',
     ],
     anchor: [
       'robot.attack',
@@ -722,6 +725,9 @@ describe('the shipped columns (docs/specs/THEME_AND_ASPECTS_REFINEMENT.md)', () 
       'eq3.high',
       'eq3.mid',
       'limiter.threshold',
+      // Anchor's direction is Classic's own 7 to 2 to 1, so its sheet owns the two ends alone (no key moved for nothing).
+      'song.low',
+      'song.high',
     ],
     shatter: [
       'gritSend',
@@ -749,6 +755,9 @@ describe('the shipped columns (docs/specs/THEME_AND_ASPECTS_REFINEMENT.md)', () 
       'delay.feedback',
       'delaySend',
       'reverbSend',
+      'song.direction',
+      'song.low',
+      'song.high',
     ],
     undertow: [
       'robot.portamento',
@@ -767,6 +776,9 @@ describe('the shipped columns (docs/specs/THEME_AND_ASPECTS_REFINEMENT.md)', () 
       'lfoLink.lpf.frequency',
       'delay.feedback',
       'delaySend',
+      'song.direction',
+      'song.low',
+      'song.high',
     ],
     trench: [
       'filterLPF.frequency',
@@ -782,6 +794,9 @@ describe('the shipped columns (docs/specs/THEME_AND_ASPECTS_REFINEMENT.md)', () 
       'robot.release',
       'robot.waveform',
       'robot.octaveRegister',
+      'song.direction',
+      'song.low',
+      'song.high',
     ],
     tidepool: [
       'reverb.decay',
@@ -801,6 +816,9 @@ describe('the shipped columns (docs/specs/THEME_AND_ASPECTS_REFINEMENT.md)', () 
       'robot.layerGain',
       'robot.accentFilterFreq',
       'robot.rhythmicDensity',
+      'song.direction',
+      'song.low',
+      'song.high',
     ],
     floe: [
       'shimmerSend',
@@ -817,6 +835,9 @@ describe('the shipped columns (docs/specs/THEME_AND_ASPECTS_REFINEMENT.md)', () 
       'filterHPF.frequency',
       'reverb.decay',
       'reverbSend',
+      'song.direction',
+      'song.low',
+      'song.high',
     ],
     thicket: [
       'doubleSend',
@@ -833,6 +854,9 @@ describe('the shipped columns (docs/specs/THEME_AND_ASPECTS_REFINEMENT.md)', () 
       'robot.sustain',
       'robot.release',
       'reverbSend',
+      'song.direction',
+      'song.low',
+      'song.high',
     ],
     wreck: [
       'gritSend',
@@ -848,6 +872,9 @@ describe('the shipped columns (docs/specs/THEME_AND_ASPECTS_REFINEMENT.md)', () 
       'robot.pitchRepeat',
       'robot.waveform',
       'robot.accentFilterFreq',
+      'song.direction',
+      'song.low',
+      'song.high',
     ],
     openWater: [
       'reverb.decay',
@@ -862,6 +889,9 @@ describe('the shipped columns (docs/specs/THEME_AND_ASPECTS_REFINEMENT.md)', () 
       'stereoWidener.width',
       'filterLPF.frequency',
       'bpm',
+      'song.direction',
+      'song.low',
+      'song.high',
     ],
     ventField: [
       'robot.accentFilterFreq',
@@ -880,6 +910,9 @@ describe('the shipped columns (docs/specs/THEME_AND_ASPECTS_REFINEMENT.md)', () 
       'autoWah.wet',
       'autoWah.baseFrequency',
       'autoWah.Q',
+      'song.direction',
+      'song.low',
+      'song.high',
     ],
     beacon: [
       'robot.rhythmicMotifLength',
@@ -894,6 +927,9 @@ describe('the shipped columns (docs/specs/THEME_AND_ASPECTS_REFINEMENT.md)', () 
       'bpm',
       'robot.rhythmicDensity',
       'humanize',
+      'song.direction',
+      'song.low',
+      'song.high',
     ],
     polarLow: [
       'robot.dynamics',
@@ -911,9 +947,53 @@ describe('the shipped columns (docs/specs/THEME_AND_ASPECTS_REFINEMENT.md)', () 
       'tremolo.wet',
       'tremolo.depth',
       'tremolo.rate',
+      'song.direction',
+      'song.low',
+      'song.high',
     ],
   };
   const SURVIVORS = Object.keys(SHEET_KEYS) as (keyof typeof SHEET_KEYS)[];
+
+  // How Busy Task 2 (docs/specs/HOW_BUSY.md §7.3, "What a theme sets, key by key"): each theme's row of that table,
+  // typed in here from the spec (not read from the column under test): the odds a song map climbs, holds level or
+  // falls, then the band its low end and the band its high end are drawn in. The song keys in SHEET_KEYS above are from
+  // the same table; the reference sheets gain them with the docs.
+  const SONG_ROWS: Record<ThemeId, readonly [climb: number, level: number, fall: number, low: readonly [number, number], high: readonly [number, number]]> = {
+    classic: [7, 2, 1, [20, 40], [70, 100]],
+    float: [3, 5, 2, [15, 30], [45, 65]],
+    anchor: [7, 2, 1, [30, 45], [80, 100]],
+    shatter: [6, 1, 3, [30, 50], [85, 100]],
+    undertow: [5, 3, 2, [20, 35], [60, 85]],
+    trench: [3, 5, 2, [10, 25], [40, 60]],
+    tidepool: [6, 3, 1, [25, 40], [65, 85]],
+    floe: [2, 6, 2, [15, 30], [40, 60]],
+    thicket: [6, 3, 1, [30, 45], [75, 100]],
+    wreck: [3, 3, 4, [20, 35], [60, 85]],
+    openWater: [4, 4, 2, [10, 25], [45, 70]],
+    ventField: [7, 1, 2, [25, 40], [80, 100]],
+    beacon: [2, 7, 1, [35, 50], [55, 70]],
+    polarLow: [5, 0, 5, [10, 30], [85, 100]],
+  };
+
+  it.each(THEME_IDS)('%s resolves to its own row of the song table: its direction odds, its low end and its high end', (theme) => {
+    const [climb, level, fall, [lowMin, lowMax], [highMin, highMax]] = SONG_ROWS[theme];
+    expect(songBandsOf(overlayBands(CLASSIC, themeColumn(theme)))).toStrictEqual({
+      direction: { weights: { climb, level, fall } },
+      low: { min: lowMin, max: lowMax },
+      high: { min: highMin, max: highMax },
+    });
+  });
+
+  it('the song table gives no two themes one row, and Beacon the narrowest song: its low band ends 5 under its high', () => {
+    const rows = THEME_IDS.map((theme) => JSON.stringify(SONG_ROWS[theme]));
+    expect(new Set(rows).size).toBe(THEME_IDS.length);
+    const gapOf = (theme: ThemeId) => {
+      const { low, high } = songBandsOf(overlayBands(CLASSIC, themeColumn(theme)));
+      return high.min - low.max;
+    };
+    expect(gapOf('beacon')).toBe(5);
+    for (const theme of THEME_IDS) expect(gapOf(theme), theme).toBeGreaterThanOrEqual(5);
+  });
 
   it('the sheet literal covers every theme but Classic, and no sheet lists a key twice', () => {
     expect([...SURVIVORS].sort()).toEqual(THEME_IDS.filter((id) => id !== 'classic').sort());

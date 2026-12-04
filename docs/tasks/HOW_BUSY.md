@@ -293,7 +293,7 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   the high end; `currentSongBands` reading Classic, not the installed table; Classic's weights swapped; Classic's
   low band reaching into the high.
 
-- [ ] **Task 2: `themes.ts` — the thirteen themes' three keys (Q6, his answer)**
+- [x] **Task 2: `themes.ts` — the thirteen themes' three keys (Q6, his answer)**
 
   **Description:** Each theme's column gains `'song.direction'`, `'song.low'` and `'song.high'` from spec §7.3's
   table, row for row as it stands when the build starts (he strikes rows on paper first). `resolveBands.test.ts`'s
@@ -304,18 +304,28 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   with the three song keys added to its sheet, each band of its kind and inside its field.
 
   **Acceptance criteria:**
-  - [ ] All thirteen themes resolve to their own row of §7.3's table.
-  - [ ] Task 1's field checks pass on every theme's own bands (Beacon's 35 to 50 under 55 to 70 the tightest).
-  - [ ] No other key of any theme moves.
+  - [x] All thirteen themes resolve to their own row of §7.3's table.
+  - [x] Task 1's field checks pass on every theme's own bands (Beacon's 35 to 50 under 55 to 70 the tightest).
+  - [x] No other key of any theme moves.
 
   **Verification:**
-  - [ ] `npx vitest run src/data/bands` passes.
+  - [x] `npx vitest run src/data/bands` passes.
 
   **Dependencies:** Task 1.
 
   **Files:** `src/data/bands/themes.ts`, `src/data/bands/resolveBands.test.ts`
 
   **Estimated scope:** S (one data file, one test file's pins)
+
+  **As built (2026-12-04):** twelve columns name all three keys; **Anchor names two**. Its direction in §7.3 is 7 to
+  2 to 1, Classic's own, and the standing rule on every column is that it names no band equal to Classic's (a key
+  moved for nothing), so Anchor's column holds its two ends and Classic's direction shows through. It still
+  resolves to its row: the test types §7.3's fourteen rows in and reads each theme's resolved table against its
+  own. Built on the table as it stood, no row struck. `npm run sketch:bands` ran clean over all fourteen themes
+  with the song keys in (the run Task 1's harness line waited for); its data files were put back, not committed,
+  the sheets being Task 44's. Five mutants by hand, each killed: Beacon's high band starting on its low band's
+  top; Polar Low allowed to hold level; Anchor naming Classic's direction; Wreck's direction left out; Trench's low
+  end under 0.
 
 - [ ] **Task 3: `src/engine/songMap.ts` — `songMapOf`, the song map**
 
