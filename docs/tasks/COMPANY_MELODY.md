@@ -322,7 +322,8 @@ ending with the session's attribution line.
       `gemShape.tsx` warnings).
 - [x] Spawn, the baseline and the deal narrow alike: an untouched world diffs to `{}`, a dealt one to its aspect.
       (`sessionDiff.test.ts`'s untouched and dealt cases; Task 3's live-against-baseline cases under each Melody aspect.)
-- [ ] Reviewed with Crawford before Phase 2 (a read, not a listen: nothing new is heard yet).
+- [x] Reviewed with Crawford before Phase 2 (a read, not a listen: nothing new is heard yet).
+      Passed (Crawford, 2026-12-03, after Gate B: "ok, then i'm calling those checkpoints passed").
 
 ---
 
@@ -744,7 +745,8 @@ ending with the session's attribution line.
   **Verification:**
   - [x] `npx vitest run src/engine/AudioEngine.test.ts` passes, and the files that mock `AudioEngine` pass.
   - [x] `npm run build:types`, `npm run lint` clean.
-  - [ ] Look — dev server on Kryndara (12, 68): a company's section sounds as harmony, not twelve independent lines.
+  - [x] Look — dev server on Kryndara (12, 68): a company's section sounds as harmony, not twelve independent lines.
+        Heard at Gate B, passed (Crawford, 2026-12-03); ticked on his "ok, then i'm calling those checkpoints passed".
         Not done: a listen is an ear's, and the `?debug` seats line that would show the seats lands in Task 19. Owed
         at Checkpoint C. At Checkpoint C a probe showed what it can without an ear (see Checkpoint C): each company
         out sings as one, its chairs on its lead's steps. The listen stays his.
@@ -883,7 +885,8 @@ ending with the session's attribution line.
       Run 2026-12-03 at Task 16: 375 files, 15,242 pass, 0 fail, 1 skipped; types clean; lint 0 errors (the 4 old
       warnings).
 - [x] `npm run build` clean (the old chunk-size notice only).
-- [ ] A cast company sings by seat on the dev server, the lead on top; a company of one plays as before.
+- [x] A cast company sings by seat on the dev server, the lead on top; a company of one plays as before.
+      Heard at Gate B, passed (Crawford, 2026-12-03); ticked on his "ok, then i'm calling those checkpoints passed".
       Seen, not heard (2026-12-03): a headless probe on the dev server (Vite on 5199) played the three presets for 2
       to 2.5 minutes each, wrapping `processMelodyStep` and `scheduleNote` in the page and reading `seatsAt` over the
       store's roster each measure. Every company out sang by seat: Kryndara 56 measures (92 chair bars, 46 later-lead
@@ -895,7 +898,8 @@ ending with the session's attribution line.
       hook into Tone, so it rests on Tasks 15 and 16 and his ear. Seen, for Gate B: a third chair high in its range
       repeats one pitch while its lead moves in some bars (Kryndara 5 of 46 third-chair bars, at B6, Bb6 or Ab6;
       Halcyon Drift 2 of 38; Vessport Null 0 of 36). Left unticked: the box asks for a listen.
-- [ ] Reviewed with Crawford before Phase 4.
+- [x] Reviewed with Crawford before Phase 4.
+      Passed (Crawford, 2026-12-03, after Gate B: "ok, then i'm calling those checkpoints passed").
 
 ---
 
@@ -1202,7 +1206,8 @@ ending with the session's attribution line.
       lint 0 errors (the 4 old warnings); build clean (the old chunk-size and dynamic-import notices).
 - [x] Every automated acceptance criterion across the tasks is met; every box above is ticked or its miss named.
       Named misses: the cost bar (§5.5), missed at Task 20 and still missed after Task 21's memo (Results, "Task
-      21"); Task 25 waits on the merge. Checkpoints A and C's "Reviewed with Crawford" boxes are his.
+      21"); Task 25 waits on the merge. Checkpoints A and C's "Reviewed with Crawford" boxes, Task 16's listen and
+      Checkpoint C's listen: passed by Crawford the same day ("ok, then i'm calling those checkpoints passed").
 - [x] Docs reflect the shipped API: every documented name spot-checked against source (Tasks 22 to 24's As built).
 - [x] Any Look not done this session is named here, never silently skipped. No browser look was run after Task 21:
       the memo changes no note (the leads run's tables read as at Task 10, and the registry's cases pin the chair's
