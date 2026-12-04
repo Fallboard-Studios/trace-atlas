@@ -1005,7 +1005,7 @@ ending with the session's attribution line.
 
   **Estimated scope:** S
 
-- [ ] **Task 20: the cost run and the browser runs**
+- [x] **Task 20: the cost run and the browser runs**
 
   **Description:** The harness's second `it`: `entriesForStep`'s time a step with twelve robots registered, a company
   of three seated and of six, beside the no-seat read, over enough steps to average (spec §5.3; the bar is 1.5 µs a
@@ -1017,13 +1017,19 @@ ending with the session's attribution line.
 
   **Proof:** Run — `npm run sketch:leads` prints the cost rows. Look — the five browser runs above, recorded in Results.
 
+  **As built:** the cost is the harness's second `it`. **The bar is MISSED: about 5.2 µs a step a chair** (Results,
+  "Task 20"), most of it `seatChair` re-seeded every step; flagged, not fixed. The browser runs were headless (seen,
+  not heard); run 3 could not be done as written under the song form and was done as the lead moved out and back in
+  (Results says why).
+
   **Acceptance criteria:**
-  - [ ] The cost rows are in Results, met or missed.
-  - [ ] The five browser runs are in Results with what was seen and heard.
+  - [x] The cost rows are in Results, met or missed.
+  - [ ] The five browser runs are in Results with what was seen and heard. Seen, all five (run 3 as its equivalent);
+        not heard: the listen is Gate B's. Left unticked for that.
 
   **Verification:**
-  - [ ] `npm run sketch:leads` run; the browser runs done on the dev server; both recorded.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npm run sketch:leads` run; the browser runs done on the dev server; both recorded.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Tasks 16, 18, 19.
 
@@ -1347,6 +1353,63 @@ What moved, in short: no seeded lead is a chord pulse now (17 to 0); a lead meet
 from 79.9 % to 86.1 %; the chairs' shares moved by under a point each (the second chair's third, fourth or fifth 75.0 %
 to 74.7 %, its same note 9.2 % to 9.4 %). Under Telegraph a founder's Pitch Repeat is 40 exactly, and its one-pitch
 leads fall from 152 to 110.
+
+### Task 20: the cost run and the browser runs (2026-12-03)
+
+#### The cost (`npm run sketch:leads`, its second `it`)
+
+`entriesForStep` a step, twelve robots registered, as the engine reads it (`robotOf` a roster find, the measure's chord
+row, the seats worked out once a measure outside the step's time), over the first 8 sim worlds, 1,024 steps a case a
+round, 7 rounds a world, the three cases timed in turn; a case's time is the median of its 56 rounds. The sketch config
+runs the harness twice (its two projects); both runs:
+
+| Case | Chairs | Later leads | µs a step | Over no seats | A chair | A seated member | Bar (1.5 µs a chair) |
+|---|---|---|---|---|---|---|---|
+| no seats | 0 | 0 | 16.93 / 16.01 | - | - | - | - |
+| a company of three | 2 | 0 | 27.22 / 26.68 | 10.29 / 10.67 µs | 5.14 / 5.34 µs | 5.14 / 5.34 µs | **MISSED** |
+| a company of six | 4 | 1 | 37.87 / 36.97 | 20.94 / 20.97 µs | 5.23 / 5.24 µs | 4.19 / 4.19 µs | **MISSED** |
+
+**The bar is missed, about 3.5 times over** (spec §5.5: "a miss is flagged, not fixed"; nothing changed). Where it
+goes, from a scratch timing of the pieces `seatedOnStep` runs each step for each chair (not in the repo): `seatChair`
+(an alea seeded on the world key and robot id, then 17 draws) **2.95 µs a call**, re-run every step though its answer
+never changes within a world; `robotJourney` 0.07 µs; the chair's kept-bar key string 0.20 µs; the rest is the lead's
+`barOnMeasure` read again for each chair. Holding the chord on one row (so a chair's bar is moved once, not once a
+measure) saves only 0.4 to 0.5 µs a chair (4.99 and 5.24 against 5.49 and 5.65 in that run), so the move itself is not
+the cost. Context: twelve robots with no seats read in 16 to 17 µs a step, and a step at the top tempo (200 BPM) is
+75 ms apart; a company of six adds 21 µs a step. A memo of `seatChair` by world key and robot id would take about
+3 µs a chair off; that is a change for Crawford to choose, not made here.
+
+#### The browser runs (Kryndara 12, 68, `?debug`, headless on the dev server)
+
+Seen, not heard: two headless runs on Vite (port 5199) wrapped `processMelodyStep` and `scheduleNote` in the page and
+logged, each measure, `seatsAt` over the store's roster, the overlay's song and seats lines, and every robot's notes.
+No console error or page exception in either run.
+
+1. **A chorus end to end with the seats line.** Song 0's chorus (section 2 of 5, 24 bars) from its first bar, m13, to
+   m36: `seats Solar Seeker L · Glass Pilot 2 · Null Nomad 3 · Drift Beacon L` on every bar, every chair note on a step
+   its lead sounded (8 of 8 a bar). The verse that followed (m37 to m60, Azure Courier's company) and song 1's verse,
+   verse outro and chorus held the same way; 156 measures in all, every chair note on its lead's steps.
+2. **A chair moved out mid-section.** Solar Courier (second chair, Azure Courier's company) was made a freelancer at
+   m36 step 7, its company's arrival bar before the verse: it sang its chair through m36 (nine notes, every one on
+   its lead's steps), and from m37 its own melody (4 of 4 and 5 of 5 notes on its own registered steps); the line closed up on the
+   next bar, `Azure Courier L · Solar Courier 2 · Glass Seeker 3 · Null Nomad L` to `Azure Courier L · Glass Seeker 2 ·
+   Null Nomad 3`.
+3. **A robot from earlier in the roster moved in.** Not as written: under the song form every robot out belongs to the
+   cast company outside a handover bar, so in 7 minutes no robot out sat earlier in the roster than a singing lead.
+   Done instead in a second run: the lead Solar Seeker (roster 0) made a freelancer at m12 step 6, so Glass Pilot
+   (roster 1) led from m13 (`Glass Pilot L · Null Nomad 2 · Drift Beacon 3`); Solar Seeker, out and earlier in the
+   roster, moved back in at m14 step 4 (chorus bar 2) and led again from m15 (`Solar Seeker L · Glass Pilot 2 · Null
+   Nomad 3 · Drift Beacon L`), the chairs on its steps (8 of 8). In both directions the lead changed on the next bar.
+4. **A handover.** Two leads seated on m36, m60 and m145, each the bar where the arriving company is out before its
+   section's first bar and the leaving one has not yet gone home; each company sang by its own seats there (m36: 26 of
+   26 chair notes on their own lead's steps).
+5. **The dim and the note on a chair.** Task 18's look: Glass Pilot (second chair) dimmed with the note, its lead
+   Solar Seeker live, at 1440 and 390 wide.
+
+Seen along the way, for Gate B: **two robots share the name Null Nomad** (roster 3 in Solar Seeker's company, roster 10
+in Azure Courier's), so the seats line, which prints names, reads the same name in both companies. The overlay's line
+is read when React renders, so on a section's arrival bar it can show the old seats for that one bar (m12, m36 above)
+while the engine already sings the new ones.
 
 ## Risks and Mitigations
 

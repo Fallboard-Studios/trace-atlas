@@ -27,7 +27,8 @@ import { ASPECT_IDS_BY_FAMILY } from '@/data/bands/aspects';
 import { FOUNDER_BANDS, founderBands } from '@/data/bands/founder';
 import { getBand } from '@/data/bands/loadingContext';
 import { resolveBands } from '@/data/bands/resolveBands';
-import { chairEvents, chairInterval, leadSounding, seatChair, type SeatChair } from '@/engine/companySeats';
+import { entriesForStep, registerMelody, unregisterMelody } from '@/engine/audioEngine/melodyRegistry';
+import { chairEvents, chairInterval, leadSounding, seatChair, seatsAt, type SeatChair } from '@/engine/companySeats';
 import { CHORD_ROW_COUNT, chordLadder, chordRow, pitchClass } from '@/engine/harmonySystem';
 import { developMelody, developmentFloor } from '@/engine/melodyDevelopment';
 import { composeRobotMelody } from '@/engine/regenerateMelody';
@@ -39,7 +40,7 @@ import {
   generateRobotRosterBaseline,
   type RobotAudioBaseline,
 } from '@/systems/spawnSystem';
-import type { MelodyEvent } from '@/types/Robot';
+import type { MelodyEvent, Robot } from '@/types/Robot';
 import { getUniformSeededVal } from '@/utils/getSeededVal';
 
 // ========================================
@@ -281,5 +282,96 @@ it('the leads run (spec §5.3)', () => {
     );
   }
   out.push('', `(${((Date.now() - started) / 1000).toFixed(0)} s)`);
+  console.log(out.join('\n'));
+});
+
+// ========================================
+// THE COST (spec §5.3, §5.5; plan Task 20)
+// ========================================
+// `entriesForStep`'s time a step with twelve robots registered, beside today's no-seat read: the same registry and the
+// same steps with no seats, a company of three out (lead, second, third) and a company of six (lead, second, third, a
+// later lead, second, third), every robot out. As the engine reads it: `robotOf` a roster find, `bpmTop` the tempo
+// band's top, the chord row of the measure, the seats worked out once a measure (the engine's `seatsOn` memo, so their
+// roster pass is outside the step's time). The three cases are timed in turn, round after round, over the same
+// measures of each world, and a case's time is its median round. The bar: no more than 1.5 µs a step per chair over the
+// no-seat read; the C branch's duet miss, 1.25 µs a part, is the reference. A miss is flagged, not fixed.
+
+const COST_WORLDS = 8;
+const COST_MEASURES = 64;
+const COST_ROUNDS = 7;
+const COST_WARMUP_MEASURES = 16;
+
+it('the cost of the seats (spec §5.3)', () => {
+  const cases = [
+    { label: 'no seats', company: 0 },
+    { label: 'a company of three', company: 3 },
+    { label: 'a company of six', company: 6 },
+  ] as const;
+  type CaseLabel = (typeof cases)[number]['label'];
+  const perCase = new Map<CaseLabel, number[]>(cases.map((c) => [c.label, []]));
+  const bpmTop = getBand('bpm').max;
+  let steps = 0;
+
+  for (const { x, y } of SIM_SEED_COORDS.slice(0, COST_WORLDS)) {
+    const noiseMap = simNoiseMap(x, y);
+    const worldKey = `${x}:${y}`;
+    const baselines = generateRobotRosterBaseline(noiseMap, MAX_ROBOTS);
+    const robots = baselines.map((baseline, i) => {
+      const compositionSeed = getUniformSeededVal(noiseMap, 'robot.compositionSeed', i, 0, 1);
+      const robot = { ...baseline, compositionSeed, id: `cost-${i}`, name: `R${i}`, docking: 'active', activity: 'working' } as unknown as Robot;
+      return { ...robot, melody: composeRobotMelody(robot, worldKey) } as Robot;
+    });
+    const rosters = new Map(cases.map((c) => [c.label, robots.map((r, i) => ({ ...r, companyId: i < c.company ? 'cost-co' : undefined }))]));
+    for (const r of robots) registerMelody(r.id, r.melody, r);
+
+    const runMeasures = (label: CaseLabel, from: number, count: number): number => {
+      const roster = rosters.get(label)!;
+      const robotOf = (id: string) => roster.find((r) => r.id === id);
+      let took = 0;
+      for (let measure = from; measure < from + count; measure++) {
+        const seats = seatsAt(roster);
+        const palette = chordRow(measure % CHORD_ROW_COUNT);
+        const start = performance.now();
+        for (let step = 1; step <= 16; step++) {
+          entriesForStep(robotOf, worldKey, bpmTop, { sixteenth: measure * 16 + step - 1, measure, step }, palette, seats);
+        }
+        took += performance.now() - start;
+      }
+      return took;
+    };
+
+    for (const c of cases) runMeasures(c.label, 0, COST_WARMUP_MEASURES);
+    for (let round = 0; round < COST_ROUNDS; round++) {
+      for (const c of cases) {
+        const ms = runMeasures(c.label, COST_WARMUP_MEASURES, COST_MEASURES);
+        perCase.get(c.label)!.push((ms * 1000) / (COST_MEASURES * 16));
+      }
+    }
+    steps += COST_MEASURES * 16;
+    for (const r of robots) unregisterMelody(r.id);
+  }
+
+  // The median round of each case over every world's rounds, in µs a step.
+  const medianOf = (label: CaseLabel) => median(perCase.get(label)!);
+  const none = medianOf('no seats');
+  // Chairs (second and third) and later leads (the fourth out sings the first lead's melody, through the same seated read).
+  const seatedOf = { 'no seats': [0, 0], 'a company of three': [2, 0], 'a company of six': [4, 1] } as const;
+  const out = [
+    '',
+    `## The cost of the seats (${COST_WORLDS} worlds, 12 robots registered, ${COST_MEASURES * 16} steps a case a round, ${COST_ROUNDS} rounds a world, ${steps} steps a case a round in all)`,
+    '',
+    '| Case | Chairs | Later leads | µs a step (median round) | Over no seats | A chair (over / chairs) | A seated member (over / chairs and later leads) | Bar (1.5 µs a chair) |',
+    '|---|---|---|---|---|---|---|---|',
+  ];
+  for (const c of cases) {
+    const t = medianOf(c.label);
+    const [chairs, later] = seatedOf[c.label];
+    const over = t - none;
+    const perChair = chairs === 0 ? '-' : `${(over / chairs).toFixed(2)} µs`;
+    const perSeated = chairs === 0 ? '-' : `${(over / (chairs + later)).toFixed(2)} µs`;
+    const bar = chairs === 0 ? '-' : over / chairs <= 1.5 ? 'met' : 'MISSED';
+    out.push(`| ${c.label} | ${chairs} | ${later} | ${t.toFixed(2)} | ${chairs === 0 ? '-' : `${over.toFixed(2)} µs`} | ${perChair} | ${perSeated} | ${bar} |`);
+  }
+  out.push('', `(the rounds, µs a step: ${cases.map((c) => `${c.label} ${perCase.get(c.label)!.map((v) => v.toFixed(2)).join(' ')}`).join('; ')})`);
   console.log(out.join('\n'));
 });
