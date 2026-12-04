@@ -509,6 +509,58 @@ describe('buildHudLines — the song line (roadmap 97 Task 34)', () => {
     expect(withSong.filter((l) => !l.startsWith('song '))).toEqual(without.filter((l) => !l.startsWith('song ')));
     const line = withSong.findIndex((l) => l.startsWith('song '));
     expect(withSong[line - 1]).toMatch(/^underruns /);
-    expect(withSong[line + 1]).toMatch(/no events/);
+    expect(withSong[line + 1]).toMatch(/^seats /);
+  });
+});
+
+// Roadmap 99 Task 19 (docs/specs/COMPANY_MELODY.md §1.10, A21): one line names who sits where, read from the same seatsAt
+// the engine reads, each company by its lead in roster order, so a listen can be checked against the seats.
+describe('buildHudLines — the seats line (roadmap 99 Task 19)', () => {
+  const at00 = { seed: 'bravo', x: 0, y: 0 };
+  const OUT = { docking: 'active', activity: 'working' } as const;
+  const HOME = { docking: 'docked', activity: 'charging' } as const;
+  type Row = { id: string; name: string; companyId?: string; docking: 'active' | 'docked'; activity: 'working' | 'charging' };
+  const robot = (name: string, companyId: string | undefined, state: typeof OUT | typeof HOME = OUT): Row =>
+    ({ id: `id-${name}`, name, companyId, ...state });
+  const seatsOf = (robots: Row[] | undefined) =>
+    buildHudLines(snap(), { ...at00, robots }, 0).filter((l) => l.startsWith('seats'));
+
+  it('one company of three out: its lead, then its second and third chairs', () => {
+    expect(seatsOf([robot('A', 'c1'), robot('B', 'c1'), robot('C', 'c1')])).toEqual(['seats A L · B 2 · C 3']);
+  });
+
+  it('two companies, in roster order of their leads, joined by a bar, each member in roster order', () => {
+    const roster = [robot('X', 'c2'), robot('A', 'c1'), robot('Y', 'c2'), robot('B', 'c1'), robot('Z', 'c2')];
+    expect(seatsOf(roster)).toEqual(['seats X L · Y 2 · Z 3 | A L · B 2']);
+  });
+
+  it('a fourth member out sits with its company as a later lead', () => {
+    const roster = [robot('A', 'c1'), robot('B', 'c1'), robot('C', 'c1'), robot('D', 'c1')];
+    expect(seatsOf(roster)).toEqual(['seats A L · B 2 · C 3 · D L']);
+  });
+
+  it('a company of one out is its lead alone', () => {
+    expect(seatsOf([robot('A', 'c1'), robot('B', 'c1', HOME)])).toEqual(['seats A L']);
+  });
+
+  it('leaves out freelancers and members home in their station, the next member out taking the lead', () => {
+    const roster = [robot('F', undefined), robot('A', 'c1', HOME), robot('B', 'c1'), robot('G', undefined), robot('C', 'c1')];
+    expect(seatsOf(roster)).toEqual(['seats B L · C 2']);
+  });
+
+  it('nobody seated, an empty roster or no roster at all shows a dash', () => {
+    expect(seatsOf([robot('F', undefined), robot('A', 'c1', HOME)])).toEqual(['seats -']);
+    expect(seatsOf([])).toEqual(['seats -']);
+    expect(seatsOf(undefined)).toEqual(['seats -']);
+  });
+
+  it('the other lines are unchanged, and the seats line sits after the song line, before the events', () => {
+    const without = buildHudLines(snap(), at00, 0);
+    const withSeats = buildHudLines(snap(), { ...at00, robots: [robot('A', 'c1'), robot('B', 'c1')] }, 0);
+    expect(withSeats.filter((l) => !l.startsWith('seats'))).toEqual(without.filter((l) => !l.startsWith('seats')));
+    const line = withSeats.findIndex((l) => l.startsWith('seats'));
+    expect(withSeats[line - 1]).toMatch(/^song /);
+    expect(withSeats[line + 1]).toMatch(/no events/);
+    expect(withSeats).toHaveLength(without.length);
   });
 });

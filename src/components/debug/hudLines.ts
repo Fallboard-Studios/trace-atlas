@@ -7,20 +7,27 @@ import { BYPASS_KEYS } from '../../engine/audioEngine/bypassCell';
 import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
 import { songOf } from '../../engine/songForm';
 import { worldKeyOf } from '../../engine/melodyJourney';
+import { seatsAt, type SeatRole } from '../../engine/companySeats';
+import type { Robot } from '../../types/Robot';
 import type { SongState } from '../../types/song';
 
 // ========================================
 // TYPES
 // ========================================
 
+/** What the seats line reads of a robot (roadmap 99): what `seatsAt` reads, and the name it prints. */
+export type HudRobot = Pick<Robot, 'id' | 'name' | 'companyId' | 'docking' | 'activity'>;
+
 /** What world this session loaded — printed so a screenshot of the HUD identifies it — and where it is in its setlist:
- *  the locale's song and the current measure (roadmap 97), each absent when there is none. */
+ *  the locale's song and the current measure (roadmap 97), each absent when there is none; and its roster in order,
+ *  for the seats (roadmap 99). */
 export interface HudWorld {
   seed: string | null;
   x: number | undefined;
   y: number | undefined;
   song?: SongState;
   measure?: number;
+  robots?: readonly HudRobot[];
 }
 
 // ========================================
@@ -132,6 +139,27 @@ function songLine({ song, measure, x, y }: HudWorld): string {
   return `song ${song.songIndex} · ${type} ${section.index + 1}/${sections.length} · ${bar} · hold ${section.hold} · cast ${section.cast.length}`;
 }
 
+/** A seat as the seats line prints it: the lead L (a later lead too), the chairs by their number. */
+const SEAT_MARK: Record<SeatRole, string> = { lead: 'L', second: '2', third: '3' };
+
+/**
+ * Who sits where, in one line (docs/specs/COMPANY_MELODY.md A21), from the `seatsAt` the engine reads: each company
+ * out by its first lead, in roster order, as `<name> L · <name> 2 · <name> 3`, a later lead marked L in its place;
+ * companies joined by ` | `, as `seats A L · B 2 | X L · Y 2`. A dash with nobody seated or no roster.
+ */
+function seatsLine({ robots }: HudWorld): string {
+  if (!robots) return `seats ${DASH}`;
+  const names = new Map(robots.map((r) => [r.id, r.name]));
+  const companies = new Map<string, string[]>();
+  for (const [id, seat] of seatsAt(robots)) {
+    const row = companies.get(seat.leadId) ?? [];
+    row.push(`${names.get(id)} ${SEAT_MARK[seat.role]}`);
+    companies.set(seat.leadId, row);
+  }
+  if (companies.size === 0) return `seats ${DASH}`;
+  return `seats ${[...companies.values()].map((row) => row.join(' · ')).join(' | ')}`;
+}
+
 /** The HUD's text, one string per line. `uptimeMs` is the time since diagnostics started. */
 export function buildHudLines(snapshot: DiagSnapshot, world: HudWorld, uptimeMs: number): string[] {
   const { timing, info } = snapshot;
@@ -152,6 +180,7 @@ export function buildHudLines(snapshot: DiagSnapshot, world: HudWorld, uptimeMs:
     outputLine(info),
     underrunLine(info),
     songLine(world),
+    seatsLine(world),
   ];
 
   if (timing.events.length === 0) {

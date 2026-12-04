@@ -972,7 +972,7 @@ ending with the session's attribution line.
 
   **Estimated scope:** S (one new hook, one component, one test file)
 
-- [ ] **Task 19: `hudLines.ts`, `AudioDebugHud.tsx` — the `?debug` seats line**
+- [x] **Task 19: `hudLines.ts`, `AudioDebugHud.tsx` — the `?debug` seats line**
 
   **Description:** `HudWorld` gains `robots?: readonly HudRobot[]`; `AudioDebugHud` passes the locale's robots;
   `seatsLine(world)` groups `seatsAt(robots)` by lead in roster order, each company as `<lead name> L · <name> 2 ·
@@ -982,13 +982,22 @@ ending with the session's attribution line.
   **Proof:** RED test — `src/components/debug/hudLines.test.ts`: one company of three gives `seats A L · B 2 · C 3`;
   two companies give both joined by ` | `, in roster order; nobody seated gives `seats -`; no robots gives `seats -`.
 
+  **As built:** a later lead sits with its first lead's company, marked `L` in its place (`seats A L · B 2 · C 3 · D
+  L`). Seven `hudLines` cases (one company, two in their leads' roster order, a later lead, a company of one,
+  freelancers and members home left out, the three dashes, the placement) and one `AudioDebugHud` case (the locale's
+  seats, then a member docking). RED 9: those eight and the song line's placement case, whose next line is now the
+  seats line, not the events (a pin moved, `no events` to `^seats `). The overlay selects the locale's whole robot
+  array, so a battery tick re-renders it; it re-renders on the 500 ms diagnostics sample anyway. Hand mutant killed:
+  no dash with nobody seated (1 fails).
+
   **Acceptance criteria:**
-  - [ ] The line is in roster order and reads the same `seatsAt` the engine reads.
-  - [ ] `AudioDebugHud.test.tsx` passes with the new prop.
+  - [x] The line is in roster order and reads the same `seatsAt` the engine reads.
+  - [x] `AudioDebugHud.test.tsx` passes with the new prop.
 
   **Verification:**
-  - [ ] `npx vitest run src/components/debug/hudLines.test.ts src/components/debug/AudioDebugHud.test.tsx` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/components/debug/hudLines.test.ts src/components/debug/AudioDebugHud.test.tsx` passes (87
+        tests; `App.test.tsx`, which mounts the overlay, passes too).
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 5.
 
