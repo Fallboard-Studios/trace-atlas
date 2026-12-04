@@ -367,7 +367,7 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   map's two middles on one bend; the low and high draws taken the other way round; the list handed out unfrozen;
   a place under 1 named a slot.
 
-- [ ] **Task 4: `songMap.ts`, `songTables.ts` — `sectionMapsOf`, the section maps**
+- [x] **Task 4: `songMap.ts`, `songTables.ts` — `sectionMapsOf`, the section maps**
 
   **Description:** `MAP_ROWS` in `songTables.ts`: the lean and the tilt band of `intro`, `verse`, `chorus`, `bridge`
   and `outro` (spec §1.4's table); a type with no row is a small section. `sectionDraws(worldKey, place, index)`:
@@ -386,14 +386,14 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   small sections in a row share one line.
 
   **Acceptance criteria:**
-  - [ ] Every point of every map is from 0 to 100.
-  - [ ] A small section reads no draw: its map is the same whatever its own stream would give.
-  - [ ] Both choruses of a song have their own maps (a section's draws are its own) and one chorus is read the same
+  - [x] Every point of every map is from 0 to 100.
+  - [x] A small section reads no draw: its map is the same whatever its own stream would give.
+  - [x] Both choruses of a song have their own maps (a section's draws are its own) and one chorus is read the same
         whichever section is asked first.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songMap.test.ts` passes.
-  - [ ] Mutants by hand: the centring left out; a small section drawing its own (each fails).
+  - [x] `npx vitest run src/engine/songMap.test.ts` passes.
+  - [x] Mutants by hand: the centring left out; a small section drawing its own (each fails).
 
   **Dependencies:** Task 3.
 
@@ -401,6 +401,37 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   `src/constants/index.ts`
 
   **Estimated scope:** M (one module's main function, a table, three constants)
+
+  **As built (2026-12-04):** as planned, 29 cases, with one line of the Proof **not true as written**.
+
+  **"Within 2" holds for 99.9 % of songs, not all.** With no point held at 0 or 100, a song's drawn sections
+  average to the song map over their own chords exactly (worst 0.000000 over the 25,401 such songs of the run
+  below). A point held at an edge moves its section's centre inward and nothing gives it back, so a song that
+  reaches an edge sits further off. Measured over 2,000 songs a theme (500 keys, the opener and three slots):
+  2,599 of 28,000 have a point held at an edge (Classic 137, Polar Low 510, Trench 369, Open Water 368, Beacon
+  none), and 22 are more than 2 off, every one of them held. Classic 1 (worst 2.12), Anchor 5 (2.61), Shatter 6 (3.45), Thicket 4 (2.50),
+  Vent Field 4 (2.43), Polar Low 2 (2.05), and none under the other eight. Against the whole song's average (the
+  small sections' chords counted too) it is 2 of 2,000 under Classic (worst 2.53) and 8 under Shatter (4.21). The
+  test holds three things: exact when nothing is held; a song held at 100 alone sits no higher than its song map
+  and one held at 0 alone no lower; and no theme has more than 1 song in 100 over 2. Whether a song at an edge
+  should be re-centred is Crawford's to say; nothing here does it.
+
+  Choices the plan left open, each Claude's. `sectionDraws` hands back the nine as one frozen list (0 the drift, 1
+  the tilt, 2 the bend, 3 to 8 Task 9's). `sectionMapsOf` is not memoised (a song's maps are a few sums) and hands
+  back new lists. A long section's third point is the middle of its two ends as held, moved by its bend and held
+  inside 0 to 100. A small section has two points whatever its chords. **A small section that closes a song ends on
+  the song map's last point** (the spec gives only the one that opens a song), and a song of small sections alone
+  runs the song map from end to end; no shape has either today. A section's chords are 1 or more: 0 is not guarded.
+
+  24 mutants by hand, each killed: the plan's two (the centring left out, 11 cases; a small section drawing its
+  own, 9); the shift not weighted by chords; a section placed by its count, not its chords; the song map read at a
+  section's middle, not averaged over it; a third point from 15 chords; a first, a last and a third point not held
+  inside 0 to 100; the tilt read off the drift's draw; the lean left out; the drift at half its reach; a bend only
+  ever upward; a run of small sections shared by count; a small section opening a song from 0; one closing a song
+  on the song map's first point; a small section run to the last point of the section after it, and from the first
+  point of the section before it; every section of a song on one stream; a section's stream without the song's
+  place; eight draws, not nine; the nine handed out unfrozen; a chorus's lean halved in the table; an outro's tilt
+  band turned upward.
 
 - [ ] **Task 5: `songMap.ts` — `ratingAt`, the rating on a bar**
 

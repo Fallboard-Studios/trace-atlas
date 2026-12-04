@@ -277,6 +277,13 @@ export const SONG_MAP_POINT_ODDS = [0.7, 0.2, 0.1] as const;
 /** How far a song map's middle point may sit from the straight line between its ends, in ratings, either way (§1.3):
  *  so a three-point climb can fill early and hold, or stay low and fill late, and a level song can arch. */
 export const SONG_MAP_BEND = 25;
+/** How far a section's centre drifts from the song map there, in ratings, either way, before its type's lean (§1.4). */
+export const SECTION_DRIFT = 8;
+/** A long section (§1.4): one of this many chords or more takes a third point in its middle. A verse or a chorus on
+ *  its larger pass count (15 or 16 chords), 45 seconds or more. */
+export const SECTION_LONG_CHORDS = 14;
+/** How far a long section's third point may sit from the middle of its line, in ratings, either way (§1.4). */
+export const SECTION_BEND = 12;
 
 // ========================================
 // THE COMPANY'S SEATS (docs/specs/COMPANY_MELODY.md §1.5)

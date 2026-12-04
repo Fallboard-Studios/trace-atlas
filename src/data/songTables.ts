@@ -75,3 +75,25 @@ export const CAST_ROWS: Readonly<Record<SectionType, CastRow>> = {
   bridge: { out: ['bridge'] },
   outro: { borrows: 'before' },
 };
+
+/** A section type's row of the section-map table (docs/specs/HOW_BUSY.md §1.4), in ratings. */
+export interface MapRow {
+  /** How far its centre sits from the song map there: over it or under it. */
+  lean: number;
+  /** The band its tilt is drawn in, least then most: how far its last point sits above its first. */
+  tilt: readonly [number, number];
+}
+
+/**
+ * How each section type sits on its song's map (docs/specs/HOW_BUSY.md §1.4's table): an intro starts under the song
+ * and builds in, a verse is a little under and usually rising, a chorus is over the song and holding, a bridge goes
+ * either way, an outro winds down. A type with no row is a small section: it draws nothing and its map joins the
+ * sections either side of it. First cuts, each Claude's; that spec's Gate A measures them.
+ */
+export const MAP_ROWS: Readonly<Partial<Record<SectionType, MapRow>>> = {
+  intro: { lean: -10, tilt: [0, 20] },
+  verse: { lean: -5, tilt: [-5, 20] },
+  chorus: { lean: 10, tilt: [-5, 10] },
+  bridge: { lean: -5, tilt: [-20, 20] },
+  outro: { lean: -10, tilt: [-25, 0] },
+};
