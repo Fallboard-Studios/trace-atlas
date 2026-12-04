@@ -384,14 +384,29 @@ describe('deriveMelodyFields — under the founder band (docs/specs/COMPANY_MELO
     expect(plain.some((m) => m.rhythmicDensity < 40)).toBe(true);
     expect(plain.some((m) => m.noteVariance.active && m.noteVariance.value < 3)).toBe(true);
     expect(plain.some((m) => m.journeyMaxIntensity === 0)).toBe(true);
+    expect(plain.some((m) => m.pitchRepeat > 40)).toBe(true);
   });
 
-  it('Motif Length and Pitch Repeat are what the unnarrowed draw gives', () => {
+  it('Pitch Repeat is never over 40 (Gate A), and is the even draw at its own dataId into 0 to 40', () => {
+    for (const { noiseMap, offset } of SIM_SLOTS) {
+      const { pitchRepeat } = deriveMelodyFields(noiseMap, offset, FOUNDER, ENVELOPE_ATTACK_MIN_SECONDS);
+      expect(pitchRepeat).toBeLessThanOrEqual(40);
+      expect(pitchRepeat).toBe(Math.round(getUniformSeededVal(noiseMap, 'robot.pitchRepeat', offset, 0, 40)));
+    }
+  });
+
+  it('Pitch Repeat is over 40 only where the theme floor is: a band of 50 to 100 stands as it is', () => {
+    const repeating = founderBands({ ...CLASSIC, 'robot.pitchRepeat': { min: 50, max: 100 } });
+    for (const { noiseMap, offset } of SIM_SLOTS.slice(0, 120)) {
+      expect(deriveMelodyFields(noiseMap, offset, repeating, ENVELOPE_ATTACK_MIN_SECONDS).pitchRepeat).toBeGreaterThanOrEqual(50);
+    }
+  });
+
+  it('Motif Length is what the unnarrowed draw gives', () => {
     for (const { noiseMap, offset } of SIM_SLOTS) {
       const founder = deriveMelodyFields(noiseMap, offset, FOUNDER, ENVELOPE_ATTACK_MIN_SECONDS);
       const plain = deriveMelodyFields(noiseMap, offset, CLASSIC, ENVELOPE_ATTACK_MIN_SECONDS);
       expect(founder.rhythmicMotifLength).toStrictEqual(plain.rhythmicMotifLength);
-      expect(founder.pitchRepeat).toBe(plain.pitchRepeat);
     }
   });
 

@@ -13,7 +13,7 @@ code claim below was read on `docs/company-melody-intent` (on `main` at d0691445
 source was read on `feature/world-melody-c` (62e50256), the parts bin. Built on `feature/company-melody`: Phase 1
 (Tasks 1 to 3) and Phase 2 (Tasks 4 to 9), stopped at Gate A (Checkpoint B) on 2026-12-03. Gate A answered the same
 day (Results, "Gate A decisions"): floors and tables kept, a Pitch Repeat ceiling of 40, a later lead sings the first
-lead's melody. Next: Task 10, in a fresh session.
+lead's melody. Task 10 built the first two the same day (the chord-pulse count now 0). Next: Phase 3, Task 11.
 
 ## Overview
 
@@ -556,7 +556,7 @@ ending with the session's attribution line.
       melody". So the floors and the tables stay; the founder band takes a Pitch Repeat ceiling of 40; a later lead
       sings the first lead's melody. Task 10 builds the first two moves; Task 12 the last.
 
-- [ ] **Task 10: his picks, pinned**
+- [x] **Task 10: his picks, pinned**
 
   **Description:** Whatever Gate A moves: the floors in `founder.ts`, the odds in `constants/index.ts`, and the tests
   that pin them (`founder.test.ts`'s narrowed values, `companySeats.test.ts`'s boundaries and shares). The run is run
@@ -580,13 +580,26 @@ ending with the session's attribution line.
   **Proof:** Run — `npm run sketch:leads` after the move; the pinned tests pass at the new values.
 
   **Acceptance criteria:**
-  - [ ] The constants hold his numbers and the tests pin them.
-  - [ ] Results show the before and after rows.
+  - [x] The constants hold his numbers and the tests pin them.
+  - [x] Results show the before and after rows.
+
+  **As built:** `founderBands` cuts Pitch Repeat with a `ceilinged` helper beside `floored` (a range's `[min, min(max,
+  40)]`, the band standing when that is empty). `seatsAt` names `company.leadId` on every seat. Pins moved, old to new:
+  `founder.test.ts`'s "three keys pass through" is now two (Pitch Repeat is narrowed);
+  `robotFieldDerivation.test.ts`'s "Motif Length and Pitch Repeat are the unnarrowed draw" is Motif Length alone, with
+  a Pitch Repeat case beside it; `spawnSystem.families.test.ts`'s "the band moves only the three fields" is four, and
+  the baseline's "nothing else moves" leaves Pitch Repeat out too; `companySeats.test.ts`'s "four out" and "six out"
+  name the first lead. New cases: Pitch Repeat bands that stand (Hypnotic, Mechanical, Chanting), one cut (Telegraph
+  40 to 60 to 40), ones untouched (Wandering, Tumbling), one touching the ceiling; the sweep's even draw into 0 to 40;
+  a founder dealt Telegraph at 40, one dealt Mechanical at 70 or more; seven out and two interleaved companies' later
+  leads. Mutants run by hand: the ceiling not applied (4 fail); the ceiling always cut, the tighter band never standing
+  (2); a touching band standing, `<` to `<=` (2); the ceiling taken as a floor (4); a later lead naming itself (4).
+  Full suite: 374 files, 15,185 pass, 0 fail, 1 skipped.
 
   **Verification:**
-  - [ ] `npx vitest run src/data/bands/founder.test.ts src/engine/companySeats.test.ts src/engine/companySeats.worlds.test.ts`
+  - [x] `npx vitest run src/data/bands/founder.test.ts src/engine/companySeats.test.ts src/engine/companySeats.worlds.test.ts`
         passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Gate A.
 
@@ -1154,7 +1167,71 @@ the first lead's melody".
    at its own floor, as a chair does (Task 12), and the lead's lift leaves it out, neither counted as a chair nor
    lifted itself (Task 15). Spec §1.5 and §1.6 amended.
 
-Not built yet: Task 10 starts in a fresh session, at his word.
+### Task 10: the run after his picks (2026-12-03)
+
+`npm run sketch:leads` with the Pitch Repeat ceiling of 40 in the founder band (the floors and the chair tables as at
+Gate A). Only the rows that moved are shown: the five Melody aspects other than Telegraph read exactly as at Gate A
+(Hypnotic, Mechanical and Chanting stand, their Pitch Repeat bands lying wholly over 40; Wandering's and Tumbling's lie
+wholly under it).
+
+#### The lead probe (home melodies, Classic), after
+
+| Run | Leads | Notes a bar (median) | 3 or fewer | Pitches a bar (median) | One pitch (chord pulse) | 4+ notes and 3+ pitches | Never develops | Worlds with a one-pitch lead | Founders under the Density floor |
+|---|---|---|---|---|---|---|---|---|---|
+| band on, Gate A | 288 | 8 | 13.9 % | 5 | 17 (5.9 %) | 79.9 % | 0.0 % | 16 of 121 | 138 (47.9 %) |
+| band on, after | 288 | 8 | 13.9 % | 5 | **0 (0.0 %)** | 86.1 % | 0.0 % | 0 of 121 | 138 (47.9 %) |
+| band off | 288 | 5 | 33.7 % | 3 | 56 (19.4 %) | 51.4 % | 27.8 % | 44 of 121 | 214 (74.3 %) |
+
+The chord-pulse count reads 0, as spec §5.5 wants.
+
+#### Telegraph, after (its 40 to 60 cut to 40 for a founder)
+
+| Run | Leads | Notes a bar (median) | 3 or fewer | Pitches a bar (median) | One pitch (chord pulse) | 4+ notes and 3+ pitches | Never develops | Worlds with a one-pitch lead | Founders under the Density floor |
+|---|---|---|---|---|---|---|---|---|---|
+| telegraph, band on, Gate A | 288 | 2 | 97.2 % | 1 | 152 (52.8 %) | 1.0 % | 0.0 % | 98 of 121 | 288 (100.0 %) |
+| telegraph, band on, after | 288 | 2 | 97.2 % | 2 | 110 (38.2 %) | 0.7 % | 0.0 % | 82 of 121 | 288 (100.0 %) |
+
+#### Chair intervals, after (the leads moved, so the chairs' notes did)
+
+| Role | Direction | Chair notes | Third, fourth or fifth | Second or tritone | Same note | Same note an octave away |
+|---|---|---|---|---|---|---|
+| second | up | 147336 | 73.8 % | 16.1 % | 10.0 % | 0.0 % |
+| second | down | 147336 | 75.5 % | 15.6 % | 8.8 % | 0.0 % |
+| second | both | 294672 | 74.7 % | 15.9 % | 9.4 % | 0.0 % |
+| third | up | 147336 | 51.9 % | 20.4 % | 7.3 % | 20.4 % |
+| third | down | 147336 | 49.9 % | 23.5 % | 6.1 % | 20.4 % |
+| third | both | 294672 | 50.9 % | 22.0 % | 6.7 % | 20.4 % |
+
+| Chord | Rungs | Second: 3rd/4th/5th | Second: 2nd/tritone | Second: same | Second: octave | Third: 3rd/4th/5th | Third: 2nd/tritone | Third: same | Third: octave |
+|---|---|---|---|---|---|---|---|---|---|
+| C G E D B | 5 | 84.2 % | 6.0 % | 9.8 % | 0.0 % | 49.3 % | 16.6 % | 7.2 % | 26.9 % |
+| C G F D A | 5 | 81.7 % | 8.6 % | 9.7 % | 0.0 % | 51.8 % | 14.3 % | 7.0 % | 26.9 % |
+| D A F C | 4 | 83.3 % | 7.9 % | 8.8 % | 0.0 % | 55.6 % | 19.7 % | 6.1 % | 18.7 % |
+| F G B D | 4 | 63.2 % | 27.9 % | 8.8 % | 0.0 % | 55.6 % | 19.3 % | 6.1 % | 18.9 % |
+| G D B A | 4 | 82.0 % | 7.3 % | 10.7 % | 0.0 % | 43.0 % | 29.7 % | 7.9 % | 19.4 % |
+| A D C G E | 5 | 80.2 % | 8.6 % | 11.2 % | 0.0 % | 50.5 % | 14.2 % | 8.6 % | 26.8 % |
+| Bb D C G F | 5 | 82.8 % | 6.0 % | 11.2 % | 0.0 % | 46.3 % | 18.4 % | 8.6 % | 26.8 % |
+| Bb Eb C G F D | 6 | 83.3 % | 7.4 % | 9.3 % | 0.0 % | 67.1 % | 26.3 % | 6.6 % | 0.0 % |
+| Ab Eb C G D | 5 | 65.7 % | 23.2 % | 11.0 % | 0.0 % | 40.5 % | 24.4 % | 8.4 % | 26.8 % |
+| Db F C Ab Bb | 5 | 81.6 % | 11.7 % | 6.7 % | 0.0 % | 48.9 % | 20.4 % | 3.9 % | 26.8 % |
+| B F# D# C# A | 5 | 65.5 % | 25.1 % | 9.4 % | 0.0 % | 42.3 % | 24.1 % | 6.7 % | 26.9 % |
+| E C G# D Bb B | 6 | 42.5 % | 50.8 % | 6.7 % | 0.0 % | 60.1 % | 36.1 % | 3.9 % | 0.0 % |
+
+#### No room, after
+
+| Role | Direction | Rolled 0 | Walked into another octave | No room, fell part way | No room, fell to the lead | No room, all |
+|---|---|---|---|---|---|---|
+| second | up | 2.9 % | 24.6 % | 6.2 % | 7.1 % | 13.3 % |
+| second | down | 2.9 % | 24.1 % | 6.3 % | 5.9 % | 12.2 % |
+| second | both | 2.9 % | 24.3 % | 6.2 % | 6.5 % | 12.8 % |
+| third | up | 0.0 % | 54.0 % | 21.8 % | 7.3 % | 29.1 % |
+| third | down | 0.0 % | 54.4 % | 21.7 % | 6.1 % | 27.8 % |
+| third | both | 0.0 % | 54.2 % | 21.7 % | 6.7 % | 28.5 % |
+
+What moved, in short: no seeded lead is a chord pulse now (17 to 0); a lead meeting four notes and three pitches rose
+from 79.9 % to 86.1 %; the chairs' shares moved by under a point each (the second chair's third, fourth or fifth 75.0 %
+to 74.7 %, its same note 9.2 % to 9.4 %). Under Telegraph a founder's Pitch Repeat is 40 exactly, and its one-pitch
+leads fall from 152 to 110.
 
 ## Risks and Mitigations
 

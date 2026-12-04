@@ -357,7 +357,7 @@ describe('the founder band at spawn (roadmap 99 Task 2)', () => {
     }
   });
 
-  it('every founder and member is in the band: density at or over 40 or on the rail\'s cap, Note Variance off or at least 3, max intensity over 0', () => {
+  it('every founder and member is in the band: density at or over 40 or on the rail\'s cap, Note Variance off or at least 3, max intensity over 0, Pitch Repeat at most 40', () => {
     for (const { key, robots, members } of GRID) {
       for (const i of members) {
         const robot = robots[i];
@@ -365,6 +365,7 @@ describe('the founder band at spawn (roadmap 99 Task 2)', () => {
         expect(robot.rhythmicDensity, `${key} robot ${i}`).toBeGreaterThanOrEqual(Math.round(Math.min(40, cap)));
         if (robot.noteVariance!.active) expect(robot.noteVariance!.value, `${key} robot ${i}`).toBeGreaterThanOrEqual(3);
         expect(robot.journeyMaxIntensity, `${key} robot ${i}`).toBeGreaterThan(0);
+        expect(robot.pitchRepeat, `${key} robot ${i}`).toBeLessThanOrEqual(40);
       }
     }
   });
@@ -377,13 +378,13 @@ describe('the founder band at spawn (roadmap 99 Task 2)', () => {
     expect(FREELANCERS.some(({ robot }) => robot.rhythmicDensity! < 40)).toBe(true);
     expect(FREELANCERS.some(({ robot }) => robot.noteVariance!.active && robot.noteVariance!.value < 3)).toBe(true);
     expect(FREELANCERS.some(({ robot }) => robot.journeyMaxIntensity === 0)).toBe(true);
+    expect(FREELANCERS.some(({ robot }) => robot.pitchRepeat! > 40)).toBe(true);
   });
 
-  it('the band moves only the three fields: Motif Length and Pitch Repeat are what the theme draws at the founder\'s index', () => {
+  it('the band moves only the four fields: Motif Length is what the theme draws at the founder\'s index', () => {
     for (const { key, x, y, i, robot } of FOUNDERS) {
       const plain = deriveMelodyFields(simNoiseMap(x, y), i, currentMelodyBands(), robot.audioAttributes.adsr.attack);
       expect(robot.rhythmicMotifLength, `${key} robot ${i}`).toEqual(plain.rhythmicMotifLength);
-      expect(robot.pitchRepeat, `${key} robot ${i}`).toBe(plain.pitchRepeat);
     }
   });
 
@@ -416,8 +417,8 @@ describe('the founder band at spawn (roadmap 99 Task 2)', () => {
       const founder = generateRobotAudioBaseline(noiseMap, i, [], true);
       expect(melodyOf(plain), `index ${i}`).toEqual(deriveMelodyFields(noiseMap, i, currentMelodyBands(), plain.audioAttributes.adsr.attack));
       expect(melodyOf(founder), `index ${i}`).toEqual(deriveMelodyFields(noiseMap, i, founderBands(currentMelodyBands()), founder.audioAttributes.adsr.attack));
-      const { rhythmicDensity: _a, noteVariance: _b, journeyMaxIntensity: _c, ...plainRest } = plain;
-      const { rhythmicDensity: _d, noteVariance: _e, journeyMaxIntensity: _f, ...founderRest } = founder;
+      const { rhythmicDensity: _a, noteVariance: _b, journeyMaxIntensity: _c, pitchRepeat: _g, ...plainRest } = plain;
+      const { rhythmicDensity: _d, noteVariance: _e, journeyMaxIntensity: _f, pitchRepeat: _h, ...founderRest } = founder;
       expect(founderRest, `index ${i}: nothing else moves`).toEqual(plainRest);
     }
   });

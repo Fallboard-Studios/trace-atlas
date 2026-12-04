@@ -22,7 +22,7 @@ export type SeatRole = 'lead' | 'second' | 'third';
 /** What the seats read of a robot, in roster order: its id, its company, and whether it is out. */
 export type SeatRobot = Pick<Robot, 'id' | 'companyId' | 'docking' | 'activity'>;
 
-/** A robot's seat this measure: its role and its company's lead (itself, for a lead). */
+/** A robot's seat this measure: its role and its company's first lead (itself, for the first lead). */
 export interface Seat {
   role: SeatRole;
   leadId: string;
@@ -33,8 +33,10 @@ const SEAT_ORDER: readonly SeatRole[] = ['lead', 'second', 'third'];
 
 /**
  * The seats of every company with members out, by robot id (spec §1.4): the members out (not isDockMuted, A1) of each
- * company in roster order, dealt lead, second, third round robin. A chair names its company's first lead; a lead
- * names itself. A freelancer, a docked member and a company with nobody out have none. Mute, Solo and the Audio Load
+ * company in roster order, dealt lead, second, third round robin. Every seat names its company's first lead: the
+ * first lead names itself, and a later lead (the fourth out, the seventh, ...) names the first, whose melody it sings
+ * (Gate A, Crawford 2026-12-03: "a fourth member should play the first lead's melody"). A freelancer, a docked
+ * member and a company with nobody out have none. Mute, Solo and the Audio Load
  * budget are not read (A3). Entries are in roster order. Pure.
  */
 export function seatsAt(roster: readonly SeatRobot[]): ReadonlyMap<string, Seat> {
@@ -44,7 +46,7 @@ export function seatsAt(roster: readonly SeatRobot[]): ReadonlyMap<string, Seat>
     if (robot.companyId === undefined || isDockMuted(robot.docking, robot.activity)) continue;
     const company = dealt.get(robot.companyId) ?? { count: 0, leadId: robot.id };
     const role = SEAT_ORDER[company.count % SEAT_ORDER.length];
-    seats.set(robot.id, { role, leadId: role === 'lead' ? robot.id : company.leadId });
+    seats.set(robot.id, { role, leadId: company.leadId });
     company.count += 1;
     dealt.set(robot.companyId, company);
   }

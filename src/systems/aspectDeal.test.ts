@@ -647,7 +647,7 @@ describe('the deal narrows a founder (roadmap 99 Task 3)', () => {
     }
   });
 
-  it('a founder dealt Telegraph keeps Telegraph\'s Density (5 to 20) and Note Variance (1 to 2): the tighter band stands', () => {
+  it('a founder dealt Telegraph keeps Telegraph\'s Density (5 to 20) and Note Variance (1 to 2), its Pitch Repeat cut to 40', () => {
     stubEngine();
     let founders = 0;
     for (const { x, y } of GRID) {
@@ -659,6 +659,22 @@ describe('the deal narrows a founder (roadmap 99 Task 3)', () => {
         expect(robot.rhythmicDensity, `${x}:${y} founder ${i}`).toBeLessThanOrEqual(20);
         expect(robot.noteVariance!.value, `${x}:${y} founder ${i}`).toBeLessThanOrEqual(2);
         expect(robot.journeyMaxIntensity, `${x}:${y} founder ${i}`).toBeGreaterThan(0);
+        expect(robot.pitchRepeat, `${x}:${y} founder ${i}`).toBe(40); // Telegraph's 40 to 60 cut at the ceiling
+      });
+    }
+    expect(founders).toBeGreaterThan(0);
+  });
+
+  it('a founder dealt Mechanical keeps Mechanical\'s Pitch Repeat (70 to 100): the tighter band stands', () => {
+    stubEngine();
+    let founders = 0;
+    for (const { x, y } of GRID) {
+      const localeId = buildWorld({ theme: 'classic', aspects: { melody: ['mechanical'] } }, x, y);
+      const seeded = founderIndices(getLocaleNoiseMap(localeId, x, y), 12);
+      robotsOf(localeId).forEach((robot, i) => {
+        if (!seeded.has(i)) return;
+        founders++;
+        expect(robot.pitchRepeat, `${x}:${y} founder ${i}`).toBeGreaterThanOrEqual(70);
       });
     }
     expect(founders).toBeGreaterThan(0);

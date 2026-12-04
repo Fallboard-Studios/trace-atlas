@@ -41,23 +41,36 @@ describe('seatsAt', () => {
     ]);
   });
 
-  it('four out give lead, second, third, lead; a lead names itself', () => {
+  // Gate A (Crawford, 2026-12-03): "a fourth member should play the first lead's melody".
+  it('four out give lead, second, third, lead; the later lead names the first lead', () => {
     const roster = [bot('r9', 'a'), bot('r2', 'a'), bot('r5', 'a'), bot('r1', 'a')];
     expect(rows(seatsAt(roster))).toEqual([
       ['r9', 'lead', 'r9'],
       ['r2', 'second', 'r9'],
       ['r5', 'third', 'r9'],
-      ['r1', 'lead', 'r1'],
+      ['r1', 'lead', 'r9'],
     ]);
   });
 
-  it('six out go round twice; the second round of chairs follows the first lead', () => {
+  it('seven out: the third round opens on another later lead, naming the first', () => {
+    const roster = ['g', 'f', 'e', 'd', 'c', 'b', 'a'].map((id) => bot(id, 'co'));
+    expect(seatsAt(roster).get('a')).toEqual({ role: 'lead', leadId: 'g' });
+  });
+
+  it('a later lead in each of two interleaved companies names its own company first lead', () => {
+    const roster = ['a1', 'b1', 'a2', 'b2', 'a3', 'b3', 'a4', 'b4'].map((id) => bot(id, id[0]));
+    const seats = seatsAt(roster);
+    expect(seats.get('a4')).toEqual({ role: 'lead', leadId: 'a1' });
+    expect(seats.get('b4')).toEqual({ role: 'lead', leadId: 'b1' });
+  });
+
+  it('six out go round twice; the later lead and the second round of chairs all follow the first lead', () => {
     const roster = ['f', 'e', 'd', 'c', 'b', 'a'].map((id) => bot(id, 'co'));
     expect(rows(seatsAt(roster))).toEqual([
       ['f', 'lead', 'f'],
       ['e', 'second', 'f'],
       ['d', 'third', 'f'],
-      ['c', 'lead', 'c'],
+      ['c', 'lead', 'f'],
       ['b', 'second', 'f'],
       ['a', 'third', 'f'],
     ]);
