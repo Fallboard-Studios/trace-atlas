@@ -284,6 +284,16 @@ export const SECTION_DRIFT = 8;
 export const SECTION_LONG_CHORDS = 14;
 /** How far a long section's third point may sit from the middle of its line, in ratings, either way (§1.4). */
 export const SECTION_BEND = 12;
+/** The brackets (§1.5, §1.6; Crawford's, ask before moving one): one group out to 33, up to two to 50, up to three
+ *  to 66, up to four above. The allowance grows from 50 to 75, and over 75 every group climbs to 100. */
+export const RATING_BRACKETS = [33, 50, 66, 75] as const;
+/** How much more than the rating the groups out may add up to (§1.6; Crawford's "up to 50 % more" and "up to 75 %
+ *  more"): half as much again at 66 and three quarters at 75, from none at 50, in straight lines between (A9). */
+export const ALLOWANCE_AT_66 = 0.5;
+export const ALLOWANCE_AT_75 = 0.75;
+/** The most a group's weight is drawn at, the least being 1 (§1.6; Crawford's limit): no group's fullness is more than
+ *  double another's. */
+export const GROUP_WEIGHT_MAX = 2;
 
 // ========================================
 // THE COMPANY'S SEATS (docs/specs/COMPANY_MELODY.md §1.5)

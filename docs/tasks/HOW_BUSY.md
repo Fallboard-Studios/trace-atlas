@@ -525,7 +525,7 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   behind it; the verse listed before the chorus. The ninth, song 0 sent through the slot sum, is equivalent: `1 +
   (−1 % slots)` is 0.
 
-- [ ] **Task 7: `src/engine/sectionGroups.ts` — `groupFullness`, the table as arithmetic**
+- [x] **Task 7: `src/engine/sectionGroups.ts` — `groupFullness`, the table as arithmetic**
 
   **Description:** A new pure module. `groupFullness(rating, weights, take)`: the fullness of each group out, in
   the order of `weights` (spec §1.6). One group plays the rating. Up to 50 the total is the rating. From 50 to 75
@@ -543,19 +543,31 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   out at 27 and 17; 41 and 26; 28, 18 and 24; 42, 27 and 35, rounded.
 
   **Acceptance criteria:**
-  - [ ] The four worked rows of spec §1.6 match.
-  - [ ] The limits hold for one to four groups at every whole rating from 0 to 100.
-  - [ ] A weight of 0 (a group not yet faded in) takes nothing and leaves the others the whole total.
+  - [x] The four worked rows of spec §1.6 match.
+  - [x] The limits hold for one to four groups at every whole rating from 0 to 100.
+  - [x] A weight of 0 (a group not yet faded in) takes nothing and leaves the others the whole total.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/sectionGroups.test.ts` passes.
-  - [ ] Mutants by hand: the allowance stepped at 51; the climb started from 76's own share (each fails).
+  - [x] `npx vitest run src/engine/sectionGroups.test.ts` passes.
+  - [x] Mutants by hand: the allowance stepped at 51; the climb started from 76's own share (each fails).
 
   **Dependencies:** None.
 
   **Files:** `src/engine/sectionGroups.ts`, `src/engine/sectionGroups.test.ts`, `src/constants/index.ts`
 
   **Estimated scope:** S (one function, four constants)
+
+  **As built (2026-12-04):** as planned, 15 cases. The largest move for a rating one higher, over 780 sets of
+  weights from 1 to 2 (one to four groups) and takes from 0.5 to 1, is 3.41 points: the lightest of four groups at a
+  take of 0.5, anywhere on the climb over 75 (the plan's 3.4). Two readings, each Claude's. **A weight of 0 is no
+  group**: the groups out are those with a weight over 0, so `[w, 0]` is one group and plays the rating, and any
+  set with a 0 added shares exactly what it shares without it. **The hold at 100 is for a group barely faded in**:
+  with weights from 1 to 2 no group passes 87.5 (two groups at 2 to 1, a rating of 75, a take of 1), but a fading
+  group's small weight leaves the others nearly the whole total (`[2, 0.1]` at 75 would put the first at 125). Ten
+  mutants by hand, each killed: the plan's two (the allowance stepped at 51, 3 cases; the climb started from 76's
+  own share, 1); the second bracket's line started from 0; the take not read; one group not set apart; a weight of
+  0 counted as a group out; no hold at 100 under 75; a weight of 0 climbing over 75; the climb aimed one short of
+  100; the total shared evenly, not by weight.
 
 - [ ] **Task 8: `sectionGroups.ts`, `types/song.ts` — `layGroups`, a section's groups and their spells**
 
