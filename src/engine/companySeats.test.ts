@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DockingState, type MelodyEvent, type RobotActivity } from '../types/Robot';
 import {
+  chairEvents,
   chairInterval,
   chairSlot,
   leadSounding,
@@ -393,5 +394,102 @@ describe('chairSlot', () => {
         }
       }
     }
+  });
+});
+
+// A chair's bar from its lead's (spec §1.5, A9, A10): the lead's rhythm note for note, each slot moved by the roll of
+// its note's sixteenth.
+describe('chairEvents', () => {
+  /** A chair whose rolls are 0.5 (second: 2, third: 4) except where given, by sixteenth. */
+  function handChair(up: boolean, rollsAt: Record<number, number> = {}) {
+    return { up, rolls: Array.from({ length: 16 }, (_, i) => rollsAt[i + 1] ?? 0.5) };
+  }
+
+  // On C G E D B C E G, ranges [4, 5]: C4 at 1, G4 at 5 (rested, accented), E4 on the repeat slot 6 at 9 (a tied
+  // length), and B4 stepped up one (sounding C5) at 13.
+  const LEAD: MelodyEvent[] = [
+    { id: 'a', startStep: 1, length: '4n', noteIndex: 0, octave: 4 },
+    { id: 'b', startStep: 5, length: '8n', noteIndex: 1, octave: 4, rest: 0.25, mark: 'accent' },
+    { id: 'c', startStep: 9, length: '4n', noteIndex: 6, octave: 4, sixteenths: 3 },
+    { id: 'd', startStep: 13, length: '4n', noteIndex: 4, octave: 4, pitchStep: 1, pitchLocked: true },
+  ];
+  // Rolls: 0.5 at 1 and 13, 0.95 at 5, 0.99 at 9.
+  const CHAIR = handChair(true, { 5: 0.95, 9: 0.99 });
+
+  it('a second chair moves each note by the roll of its sixteenth, keeping the lead rhythm, marks and ids', () => {
+    expect(chairEvents(CGE, LEAD, 'second', CHAIR, [4, 5], [4, 5])).toEqual([
+      // 2 up from C4: E4.
+      { id: 'a', startStep: 1, length: '4n', noteIndex: 2, octave: 4 },
+      // 1 up from G4: B4.
+      { id: 'b', startStep: 5, length: '8n', noteIndex: 4, octave: 4, rest: 0.25, mark: 'accent' },
+      // 0: E4, at its class's first slot.
+      { id: 'c', startStep: 9, length: '4n', noteIndex: 2, octave: 4, sixteenths: 3 },
+      // The lead sounds C5; 2 up: E5. No pitchStep, no pitchLocked.
+      { id: 'd', startStep: 13, length: '4n', noteIndex: 2, octave: 5 },
+    ]);
+  });
+
+  it('a third chair on the same bar and rolls sings different slots from the second', () => {
+    const third = chairEvents(CGE, LEAD, 'third', CHAIR, [4, 5], [4, 5]);
+    // 4 up from C4: B4; 5 up from G4: G5; 5 up from E4: E5; 4 up from C5: B5.
+    expect(third.map((e) => [e.noteIndex, e.octave])).toEqual([
+      [4, 4],
+      [1, 5],
+      [2, 5],
+      [4, 5],
+    ]);
+    const second = chairEvents(CGE, LEAD, 'second', CHAIR, [4, 5], [4, 5]);
+    expect(third.map((e) => [e.noteIndex, e.octave])).not.toEqual(second.map((e) => [e.noteIndex, e.octave]));
+  });
+
+  it('follows the direction: a chair down moves each note down', () => {
+    const down = chairEvents(CGE, LEAD.slice(0, 1), 'second', handChair(false), [4, 5], [3, 5]);
+    // 2 down from C4: G3.
+    expect(down.map((e) => [e.noteIndex, e.octave])).toEqual([[1, 3]]);
+  });
+
+  it('follows a developed lead as heard: the stepped note is moved from where it sounds', () => {
+    const [moved] = chairEvents(CGE, [LEAD[3]], 'second', handChair(true), [4, 4], [4, 5]);
+    // In a [4, 4] lead range B4 up one turns back to G4; 2 up from G4 is C5.
+    expect([moved.noteIndex, moved.octave]).toEqual([0, 5]);
+    expect('pitchStep' in moved).toBe(false);
+  });
+
+  it('a note added later in start order leaves the other notes harmony unchanged (the roll is keyed on the sixteenth)', () => {
+    // In order, the second and third notes would take rolls 2 and 3; keyed on the sixteenth they take 9 and 13.
+    const chair = handChair(true, { 2: 0.95, 3: 0.99 });
+    const sparse = [LEAD[0], LEAD[2]];
+    const filled = [LEAD[0], { ...LEAD[1], startStep: 3 }, LEAD[2]];
+    const before = chairEvents(CGE, sparse, 'second', chair, [4, 5], [4, 5]);
+    const after = chairEvents(CGE, filled, 'second', chair, [4, 5], [4, 5]);
+    expect(after[0]).toEqual(before[0]);
+    expect(after[2]).toEqual(before[1]);
+    // And the note's own roll at sixteenth 3 (0.99, interval 0) is what the added note took.
+    expect([after[1].noteIndex, after[1].octave]).toEqual([1, 4]);
+  });
+
+  it('agrees with leadSounding then chairSlot on each note, for a seeded chair', () => {
+    const chair = seatChair('12:68', 'r-3');
+    for (const role of ['second', 'third'] as const) {
+      const got = chairEvents(CGE, LEAD, role, chair, [4, 5], [3, 5]);
+      LEAD.forEach((event, i) => {
+        const want = chairSlot(
+          CGE,
+          leadSounding(CGE, event, [4, 5]),
+          chairInterval(role, chair.rolls[event.startStep - 1]),
+          chair.up,
+          [3, 5],
+        );
+        expect({ noteIndex: got[i].noteIndex, octave: got[i].octave }).toEqual(want);
+      });
+    }
+  });
+
+  it('a lead role returns the events as given; an empty bar is empty; the lead bar is not changed', () => {
+    const before = JSON.stringify(LEAD);
+    expect(chairEvents(CGE, LEAD, 'lead', CHAIR, [4, 5], [4, 5])).toEqual(LEAD);
+    expect(chairEvents(CGE, [], 'second', CHAIR, [4, 5], [4, 5])).toEqual([]);
+    chairEvents(CGE, LEAD, 'third', CHAIR, [4, 5], [4, 5]);
+    expect(JSON.stringify(LEAD)).toBe(before);
   });
 });

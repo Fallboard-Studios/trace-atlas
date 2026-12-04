@@ -461,7 +461,7 @@ ending with the session's attribution line.
 
   **Estimated scope:** S (two functions, one test file)
 
-- [ ] **Task 8: `companySeats.ts` — `chairEvents`, a chair's bar from its lead's**
+- [x] **Task 8: `companySeats.ts` — `chairEvents`, a chair's bar from its lead's**
 
   **Description:** `chairEvents(palette, leadEvents, role, chair, leadRange, chairRange): MelodyEvent[]`: each lead
   event moved by `leadSounding` then `chairSlot(…, chairInterval(role, chair.rolls[startStep - 1]), chair.up,
@@ -476,12 +476,17 @@ ending with the session's attribution line.
   the order). Mutant: the roll keyed on the note's order.
 
   **Acceptance criteria:**
-  - [ ] The chair's bar is the lead's rhythm note for note with moved slots and no `pitchStep`.
-  - [ ] A note's harmony depends on its sixteenth, the chord, the role, the direction and the ranges only.
+  - [x] The chair's bar is the lead's rhythm note for note with moved slots and no `pitchStep`.
+  - [x] A note's harmony depends on its sixteenth, the chord, the role, the direction and the ranges only.
+
+  **As built:** a moved event drops `pitchLocked` too (a generation flag, never read in play); `sixteenths`, `rest` and
+  `mark` are written only when the lead's event has them, so absent stays absent. Mutants run by hand: the roll keyed
+  on the note's order (4 fail); the lead read unsounded, `pitchStep` ignored (4); the lead's range used for the chair
+  (3); the rest dropped (1); the `pitchStep` kept (2); the roll off by one sixteenth (4).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/companySeats.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/companySeats.test.ts` passes.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 7.
 

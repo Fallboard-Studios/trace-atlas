@@ -151,3 +151,36 @@ export function chairSlot(
   const crossed = Math.floor(moved / ladder.length);
   return { noteIndex: ladder[moved - crossed * ladder.length], octave: crossed };
 }
+
+/**
+ * A chair's bar from its lead's (spec §1.5, A9, A10): each of `leadEvents` sounded on `palette` inside `leadRange`
+ * (leadSounding), then moved by chairSlot the interval its sixteenth's roll gives `role`, in the chair's direction,
+ * inside `chairRange`. The lead event's id, startStep, length, sixteenths, rest and mark are kept; the moved noteIndex
+ * and octave replace its own; it carries no pitchStep (the slot is already moved) and no pitchLocked. A `lead` role
+ * returns the events as given. Pure.
+ */
+export function chairEvents(
+  palette: readonly string[],
+  leadEvents: readonly MelodyEvent[],
+  role: SeatRole,
+  chair: SeatChair,
+  leadRange: readonly [number, number] | undefined,
+  chairRange: readonly [number, number],
+): MelodyEvent[] {
+  if (role === 'lead') return [...leadEvents];
+  return leadEvents.map((event) => {
+    const interval = chairInterval(role, chair.rolls[event.startStep - 1]);
+    const slot = chairSlot(palette, leadSounding(palette, event, leadRange), interval, chair.up, chairRange);
+    const moved: MelodyEvent = {
+      id: event.id,
+      startStep: event.startStep,
+      length: event.length,
+      noteIndex: slot.noteIndex,
+      octave: slot.octave,
+    };
+    if (event.sixteenths !== undefined) moved.sixteenths = event.sixteenths;
+    if (event.rest !== undefined) moved.rest = event.rest;
+    if (event.mark !== undefined) moved.mark = event.mark;
+    return moved;
+  });
+}
