@@ -9,8 +9,11 @@ import {
   groupsOutOn,
   layGroups,
   outOn,
+  ownIds,
+  partsAt,
   typeRollOf,
   type GroupsInput,
+  type Part,
   type TypeRoll,
 } from './sectionGroups';
 import { ratingAt, sectionDraws } from './songMap';
@@ -782,5 +785,146 @@ describe('borrowGroups (§1.5, A8): a small section or an outro keeps out whoeve
     expect(borrowed).toEqual(borrowGroups(MIXED, 'before', 132, 2));
     borrowed[0].ids.push('late');
     expect(MIXED.groups[0].ids).toEqual(['f1', 'f2']);
+  });
+});
+
+// ========================================
+// A ROBOT'S PART ON A BAR (§1.6 to §1.10, A12, A14)
+// ========================================
+
+/** The spec's chorus with its join fading in over three bars from bar 15 (measure 114). */
+const FADING_CHORUS = {
+  ...SPEC_CHORUS,
+  groups: [SPEC_CHORUS.groups[0], SPEC_CHORUS.groups[1], { ...SPEC_CHORUS.groups[2], fadeBars: 3 }] as LaidGroup[],
+};
+
+/** MIXED as it plays: the spec's chorus map and take. */
+const MIXED_PLAYING = { ...MIXED, map: [44, 60, 70], take: 0.8 };
+
+/** A part's fullness rounded, by robot. */
+const roundedOf = (parts: ReadonlyMap<string, Part>, ids: string[]) => ids.map((id) => Math.round(parts.get(id)!.fullness));
+
+/** The rating the spec's chorus plays on a measure. */
+const specRating = (measure: number) => ratingAt(SPEC_CHORUS, measure)!;
+
+/** A laid section frozen all the way down. */
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === 'object') {
+    Object.values(value).forEach(deepFreeze);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+describe('partsAt (§1.6 to §1.10): a robot s part on a bar', () => {
+  it('works the spec s chorus rows out by group: 27 17 on bar 1, 41 26 on bar 14, 28 18 24 on bar 15, 42 27 35 on bar 32', () => {
+    const ids = ['f1', 'a1', 'b1'];
+    expect(roundedOf(partsAt(SPEC_CHORUS, 100), ids.slice(0, 2))).toEqual([27, 17]);
+    expect(roundedOf(partsAt(SPEC_CHORUS, 113), ids.slice(0, 2))).toEqual([41, 26]);
+    expect(roundedOf(partsAt(SPEC_CHORUS, 114), ids)).toEqual([28, 18, 24]);
+    expect(roundedOf(partsAt(SPEC_CHORUS, 131), ids)).toEqual([42, 27, 35]);
+  });
+
+  it('gives every robot of a group its group s part, the group in front not behind and every other behind', () => {
+    const parts = partsAt(MIXED_PLAYING, 121);
+    expect(parts.get('f2')).toEqual(parts.get('f1'));
+    expect(parts.get('c2')).toEqual(parts.get('c1'));
+    expect(parts.get('b2')).toEqual(parts.get('b1'));
+    expect(parts.get('f1')!.behind).toBe(false);
+    for (const id of ['a1', 'c1', 'b1']) expect(parts.get(id)!.behind, id).toBe(true);
+  });
+
+  it('reads own as laid', () => {
+    const parts = partsAt(MIXED_PLAYING, 121);
+    expect(parts.get('a1')!.own).toBe(true);
+    for (const id of ['f1', 'c1', 'b1']) expect(parts.get(id)!.own, id).toBe(false);
+  });
+
+  it('raises a three-bar fade s two shares 0 to 1/3, 1/3 to 2/3, 2/3 to 1, and holds it at 1 after', () => {
+    const fadeOn = (measure: number) => partsAt(FADING_CHORUS, measure).get('b1')!.fade;
+    expect(fadeOn(114)).toEqual([0, 1 / 3]);
+    expect(fadeOn(115)).toEqual([1 / 3, 2 / 3]);
+    expect(fadeOn(116)).toEqual([2 / 3, 1]);
+    expect(fadeOn(117)).toEqual([1, 1]);
+    expect(fadeOn(131)).toEqual([1, 1]);
+    for (const measure of [100, 114, 115, 131]) expect(partsAt(FADING_CHORUS, measure).get('f1')!.fade).toEqual([1, 1]);
+  });
+
+  it('thins the groups already out bar by bar as a fading group arrives, by its share at the bar s end, not a bar ahead', () => {
+    const shares = [1 / 3, 2 / 3, 1];
+    // Bar 14, before the join: two groups share the rating, untouched by the group to come.
+    expect(partsAt(FADING_CHORUS, 113).get('f1')!.fullness).toBeCloseTo(groupFullness(specRating(113), [1.9, 1.2], 0.8)[0], 9);
+    shares.forEach((share, k) => {
+      const measure = 114 + k;
+      const expected = groupFullness(specRating(measure), [1.9, 1.2, 1.6 * share], 0.8);
+      const parts = partsAt(FADING_CHORUS, measure);
+      ['f1', 'a1', 'b1'].forEach((id, i) => expect(parts.get(id)!.fullness, `${id} on ${measure}`).toBeCloseTo(expected[i], 9));
+    });
+    // In at full from the fade's last bar on: the same as the join with no fade.
+    expect(partsAt(FADING_CHORUS, 117)).toEqual(partsAt(SPEC_CHORUS, 117));
+  });
+
+  it('reads a robot before its spell at its spell s first bar, and after it at its last, with no fade', () => {
+    const before = partsAt(FADING_CHORUS, 104).get('b1')!;
+    const first = partsAt(FADING_CHORUS, 114).get('b1')!;
+    expect(before.fullness).toBe(first.fullness);
+    expect(before.fade).toEqual([1, 1]);
+    expect(before.behind).toBe(true);
+    const after = partsAt(MIXED_PLAYING, 126).get('c1')!;
+    expect(after.fullness).toBe(partsAt(MIXED_PLAYING, 117).get('c1')!.fullness);
+    expect(after.fade).toEqual([1, 1]);
+  });
+
+  it('leaves out a robot the section has no spell for, and gives a gap an empty map', () => {
+    const parts = partsAt(MIXED_PLAYING, 121);
+    expect([...parts.keys()].sort()).toEqual(['a1', 'b1', 'b2', 'c1', 'c2', 'f1', 'f2']);
+    expect(parts.has('zz')).toBe(false);
+    expect(partsAt({ start: 300, bars: 8, map: [], take: 0.7, groups: [] }, 302).size).toBe(0);
+  });
+
+  it('is a function of the laid section and the measure alone: frozen inputs, the same answer twice', () => {
+    const frozen = deepFreeze(structuredClone(FADING_CHORUS));
+    for (let measure = 98; measure <= 134; measure += 1) {
+      expect(partsAt(frozen, measure), `${measure}`).toEqual(partsAt(frozen, measure));
+      expect(partsAt(frozen, measure), `${measure}`).toEqual(partsAt(FADING_CHORUS, measure));
+    }
+  });
+
+  it('holds over laid sections of many keys and maps: fullness 0 to 100, none over double another on a bar with no fade', () => {
+    const rand = alea('parts-sweep');
+    const broken: string[] = [];
+    for (let i = 0; i < 80; i += 1) {
+      const bars = 1 + Math.floor(rand() * 80);
+      const map = Array.from({ length: rand() < 0.5 ? 2 : 3 }, () => Math.round(rand() * 100));
+      const input = chorus({ worldKey: `parts-probe:${i}`, index: i % 6, bpm: [25, 60, 100, 160][i % 4], bars, map, start: 50 });
+      const section = { start: 50, bars, map, ...layGroups(input) };
+      for (let measure = 45; measure < 50 + bars + 5; measure += 1) {
+        const parts = partsAt(section, measure);
+        const where = `parts-probe:${i} [${map}] ${bars} bars on ${measure}`;
+        const out = outOn(section, measure);
+        for (const [id, part] of parts) if (part.fullness < 0 || part.fullness > 100) broken.push(`${where}: ${id} ${part.fullness}`);
+        const fading = out.some((id) => parts.get(id)!.fade[1] < 1);
+        const each = out.map((id) => parts.get(id)!.fullness);
+        if (!fading && each.length > 0 && Math.max(...each) > 2 * Math.min(...each) + 1e-9) broken.push(`${where}: over double ${each}`);
+        for (const group of section.groups) {
+          const first = parts.get(group.ids[0]);
+          for (const id of group.ids) if (JSON.stringify(parts.get(id)) !== JSON.stringify(first)) broken.push(`${where}: ${id} apart`);
+        }
+      }
+    }
+    expect(broken).toEqual([]);
+  });
+});
+
+describe('ownIds (§1.8): the robots of the groups laid on their own melodies', () => {
+  it('is the robots of every group laid own, and nobody else', () => {
+    expect([...ownIds(MIXED)]).toEqual(['a1']);
+    const both = { groups: [...MIXED.groups.slice(0, 2), { ...MIXED.groups[2], own: true }] as LaidGroup[] };
+    expect([...ownIds(both)].sort()).toEqual(['a1', 'c1', 'c2']);
+  });
+
+  it('is empty for a section with no group on its own melodies, and for a gap', () => {
+    expect(ownIds(SPEC_CHORUS).size).toBe(0);
+    expect(ownIds({ groups: [] }).size).toBe(0);
   });
 });

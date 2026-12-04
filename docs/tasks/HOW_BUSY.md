@@ -714,7 +714,7 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   neighbour borrowed; a borrowed group keeping its fade; losing `own`; its robots not copied; a borrower a bar too
   long; a robot in two groups listed twice.
 
-- [ ] **Task 11: `sectionGroups.ts` — `partsAt` and `ownIds`, a robot's part on a bar**
+- [x] **Task 11: `sectionGroups.ts` — `partsAt` and `ownIds`, a robot's part on a bar**
 
   **Description:** `Part` (`fullness`, `behind`, `own`, `fade`). `partsAt(section, measure)`: every robot the
   section has a spell for, with its part (spec §1.6 to §1.10, A12, A14). The rating is `ratingAt`; the groups out
@@ -731,19 +731,33 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   an empty map.
 
   **Acceptance criteria:**
-  - [ ] Every fullness is from 0 to 100, and on a bar with no fade none is over double another's.
-  - [ ] Every robot of one group has the same part.
-  - [ ] `partsAt` is a function of the laid section and the measure alone: frozen inputs, the same answer twice.
+  - [x] Every fullness is from 0 to 100, and on a bar with no fade none is over double another's.
+  - [x] Every robot of one group has the same part.
+  - [x] `partsAt` is a function of the laid section and the measure alone: frozen inputs, the same answer twice.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/sectionGroups.test.ts` passes.
-  - [ ] Mutant by hand: the fade's share applied to the level only, the weight left whole (the thinning case fails).
+  - [x] `npx vitest run src/engine/sectionGroups.test.ts` passes.
+  - [x] Mutant by hand: the fade's share applied to the level only, the weight left whole (the thinning case fails).
 
   **Dependencies:** Tasks 7, 10.
 
   **Files:** `src/engine/sectionGroups.ts`, `src/engine/sectionGroups.test.ts`
 
   **Estimated scope:** S (two functions, one type)
+
+  **As built (2026-12-04):** as planned, 11 cases, 71 in the file; RED first (11 failed on the two missing
+  functions). `partsAt` reads a section's groups, start, bars, map and take, a structural type the laid section of
+  Task 12 will fit; `ownIds` reads its groups alone. The spec's chorus works out to 27 and 17 on bar 1, 41 and 26 on
+  bar 14, 28, 18 and 24 on bar 15, 42, 27 and 35 on bar 32. The robots of one group share one `Part` object. A
+  robot outside its spell reads its group's fullness on the nearer end of the spell, with the groups out there, and
+  a fade of `[1, 1]`. A sweep over many keys and maps holds the first acceptance line. Three checks the mutants
+  showed could never fire were taken out: an early return for an empty map (a gap has no groups, so the loop gives
+  an empty map anyway), a guard against a robot already in the map (`songGroups` is a partition), and a fade read
+  before its first bar (every caller clamps the bar into the spell). Eleven mutants by hand, each killed: the
+  plan's (the fade's share applied to the level only, the weight left whole); a fading weight counted at the bar's
+  start; a robot outside its spell read on the measure; a robot after its spell read on its first bar; a robot
+  outside its spell keeping the fade of its nearer end; the group in front behind; `own` never read; a fade's start
+  share a bar ahead; a fade a bar longer; the take not handed on; every group's robots on their own melodies.
 
 ### Checkpoint B: the groups, pure
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).

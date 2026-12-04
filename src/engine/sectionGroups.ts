@@ -254,3 +254,71 @@ export function borrowGroups(neighbour: Grouped, borrows: 'before' | 'next', sta
     ...(group.own ? { own: true as const } : {}),
   }));
 }
+
+// ========================================
+// A ROBOT'S PART ON A BAR (§1.6 to §1.10, A12, A14)
+// ========================================
+
+/** What a robot does on a bar (§1.6 to §1.10). */
+export interface Part {
+  /** Its group's fullness, 0 to 100 (§1.6). */
+  fullness: number;
+  /** Its group is behind: every group but the one in front (§1.9). */
+  behind: boolean;
+  /** Its group plays its members' own melodies: no seat (§1.8). */
+  own: boolean;
+  /** The fade's share at the bar's start and at its end (§1.10); [1, 1] off the fade's bars. */
+  fade: readonly [number, number];
+}
+
+/** What partsAt reads of a laid section: its first bar, its bars, its map, its take and its groups. */
+interface Playing extends Grouped {
+  map: readonly number[];
+  take: number;
+}
+
+/** A group's fade shares on `measure`, a bar of its spell (§1.10): on bar k of a fade of N bars, k ÷ N at the bar's
+ *  start and (k + 1) ÷ N at its end; [1, 1] past the fade's bars and with no fade. */
+function fadeOn(group: LaidGroup, measure: number): [number, number] {
+  const bar = measure - group.from;
+  if (!group.fadeBars || bar >= group.fadeBars) return [1, 1];
+  return [bar / group.fadeBars, (bar + 1) / group.fadeBars];
+}
+
+/** The fullness of each group out on `measure`, by group (§1.6, A12): the rating there shared by groupFullness, a
+ *  fading group's weight counted by its share at the bar's end. */
+function fullnessOn(section: Playing, measure: number): Map<LaidGroup, number> {
+  const out = groupsOutOn(section, measure);
+  const weights = out.map((group) => group.weight * fadeOn(group, measure)[1]);
+  const each = groupFullness(ratingAt(section, measure) ?? 0, weights, section.take);
+  return new Map(out.map((group, i) => [group, each[i]]));
+}
+
+/**
+ * Every robot the section has a spell for, and its part on `measure` (§1.6 to §1.10, A12, A14). The groups out share
+ * the rating by their weights (a fading group's counted by its share at the bar's end, so the others thin as it
+ * arrives); every robot of a group has its group's part; the group in front is not behind and every other group is;
+ * `own` as laid; the fade's two shares on the fade's bars. A robot outside its spell reads its group's fullness on the
+ * nearer end of the spell, with a fade of [1, 1]. A robot the section has no spell for is not in the map, and a gap's
+ * map is empty. Pure: the laid section and the measure, nothing else.
+ */
+export function partsAt(section: Playing, measure: number): ReadonlyMap<string, Part> {
+  const parts = new Map<string, Part>();
+  section.groups.forEach((group, i) => {
+    const at = Math.min(group.to, Math.max(group.from, measure));
+    const part: Part = {
+      fullness: fullnessOn(section, at).get(group) ?? 0,
+      behind: i > 0,
+      own: group.own === true,
+      fade: at === measure ? fadeOn(group, measure) : [1, 1],
+    };
+    for (const id of group.ids) parts.set(id, part);
+  });
+  return parts;
+}
+
+/** The robots of the section's groups laid on their own melodies (§1.8): companySeats.ts gives them no seat. A gap has
+ *  none. */
+export function ownIds(section: Pick<Grouped, 'groups'>): ReadonlySet<string> {
+  return new Set(section.groups.filter((group) => group.own).flatMap((group) => group.ids));
+}
