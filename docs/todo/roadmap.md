@@ -628,24 +628,7 @@ at three widths passed on 2026-11-15 (Fleet Params, then the robot, company and 
 
 ## 99. The Company Melody: A Company Sings Its Lead's Melody by Seat
 
-**Interviewed 2026-12-03 ([intent](../intent/company-melody.md)); spec written and approved the same day
-([spec](../specs/COMPANY_MELODY.md), its five questions on their defaults); plan written
-([plan](../tasks/COMPANY_MELODY.md), 25 tasks, Gate A after Task 9, Gate B after Task 20). Built 2026-12-03 on
-`feature/company-melody` (Tasks 1 to 24), Gate A and Gate B passed ([As built](../specs/COMPANY_MELODY.md#8-as-built));
-the five-axis review's follow-ups built 2026-12-04 (a seeded member takes its founder's Volume, the lead's lift reads
-voices: [§8.6](../specs/COMPANY_MELODY.md#86-after-the-five-axis-review-2026-12-03-built-2026-12-04)); the merge is
-pending, his PR, then Task 25 archives this entry.** Step 2 of
-[songs and sections](../ideas/songs-and-sections.md#scope-in-order) and Stage 2 of [plan.md](plan.md): whenever a
-section casts a company, the company sings its lead's melody by seat. The lead is its first member in roster order
-and plays its own melody, developed on the company's journey; the other members take second and third chair round
-robin and sing harmonies of the lead's developed notes on the chord of the measure, by the chair rule built for the
-world melody's feature C (`feature/world-melody-c`, read as a parts bin, not merged). The lead sits about 3 dB over
-its chairs; nothing is dipped. Freelancers play their own melodies. Seats are read from the live companies every
-measure, so a company edit is audible on the next downbeat; who is out still changes at the next section. Founders
-draw Density, Note Variance, Pitch Repeat and Max Intensity from a founder band nested inside the theme's or aspect's
-band, the tighter winning, so no chorus is a one-pitch pulse. A chair's composition controls are dimmed, values kept, under a
-note that the probe is syncing. Done when Crawford knows a company by its tune the second time its section comes
-round, on the three preset worlds. The number is this step's alone; each later step takes its own when its interview
-opens.
+**Done — merged via PR #676 (`feature/company-melody`), 2026-12-04. Moved to
+[the archive](archive/roadmap-archive.md#99-the-company-melody-a-company-sings-its-leads-melody-by-seat).**
 
 

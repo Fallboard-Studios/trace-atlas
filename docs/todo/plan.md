@@ -6,8 +6,9 @@ re-ordered again on 2026-12-02 to his launch scope: a music box, not a music gen
 ([the idea](../ideas/songs-and-sections.md)): Stages 1 to 5 follow that doc's "Scope, in order", and Stages 6 to 11
 follow the launch scope's items 3 to 8. Stage 1, the song form (roadmap
 [97](archive/roadmap-archive.md#97-the-song-form-a-world-plays-songs-built-from-sections)), shipped on 2026-12-03, and
-Stage 2, the company melody, was built the same day (its merge pending), so Stage 3 is next; the stages keep their
-numbers.
+Stage 2, the company melody (roadmap
+[99](archive/roadmap-archive.md#99-the-company-melody-a-company-sings-its-leads-melody-by-seat)), on 2026-12-04, so
+Stage 3 is next; the stages keep their numbers.
 This file is an opinion, re-ordered whenever priorities move; the records it points at are [roadmap.md](roadmap.md)
 (phases) and [backlog.md](backlog.md) (smaller items), which since 2026-11-02 share one counter, so a number names one
 item across the three files (the overlap below 58 predates the rule and stays). Nothing is described twice: each line
@@ -19,15 +20,6 @@ Reading the stages: each one ends at a point where Crawford listens or looks bef
 
 **Until launch, no number is opened for a new idea** (Crawford, 2026-12-02): a new idea goes on the After launch list
 below. A stage's own item that has no number yet takes one when its interview opens.
-
-## Stage 2 — The company melody
-
-- Roadmap [99](roadmap.md#99-the-company-melody-a-company-sings-its-leads-melody-by-seat) **The company melody** —
-  a company that is cast sings its lead's melody with harmonies by seat; the paused melody interview resumed and
-  closed on 2026-12-03 ([intent](../intent/company-melody.md)); spec written the same day
-  ([spec](../specs/COMPANY_MELODY.md)) and approved with its plan ([plan](../tasks/COMPANY_MELODY.md), 25 tasks, Gate A
-  after Task 9, Gate B after Task 20); **done** on `feature/company-melody` 2026-12-03, both gates passed, the five-axis
-  review's follow-ups built 2026-12-04, the merge his PR; Stage 3 is next ([scope](../ideas/songs-and-sections.md#scope-in-order), step 2).
 
 ## Stage 3 — How busy
 

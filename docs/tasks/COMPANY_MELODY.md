@@ -22,7 +22,7 @@ Checkpoint Complete run. A five-axis review of the branch the same day found one
 undid the lead's Volume); Crawford took option A with the review's Consider items and nits, built 2026-12-04
 (Results, "After the five-axis review"; spec §8.6), Checkpoint Complete run again. The review's two open items closed
 2026-12-04 (Results, "The test and the bar"): a test pins `SEATS_KEPT`, and the cost bar is closed at the measured
-cost. Next: Crawford's PR; Task 25 after the merge.
+cost. `feature/company-melody` merged as PR #676 (2026-12-04), and Task 25 archived roadmap 99 the same day.
 
 ## Overview
 
@@ -1219,7 +1219,7 @@ ending with the session's attribution line.
       notes to a fresh draw), so Task 20's runs and Gate B's listen stand for it.
 - [x] Ready for Crawford's PR. **He opens and merges it.**
 
-- [ ] **Task 25: the archive, after the merge**
+- [x] **Task 25: the archive, after the merge**
 
   **Description:** On a docs branch from `main` after the merge: roadmap 99 to `docs/todo/archive/` with its stub
   (the archive conventions), the plan's boxes ticked on his word, and plan.md's Stage 2 line pointing at the archive.
@@ -1227,16 +1227,23 @@ ending with the session's attribution line.
   **Proof:** Read — human review.
 
   **Acceptance criteria:**
-  - [ ] Roadmap 99 archived with a stub; plan.md's stage line updated.
+  - [x] Roadmap 99 archived with a stub; plan.md's stage line updated.
 
   **Verification:**
-  - [ ] `npm run lint` clean (docs-only).
+  - [x] `npm run lint` clean (docs-only).
+  - [ ] Manual review by Crawford. Each link was checked by a script (file and heading anchor) on 2026-12-04: the
+        archived 99, the stub, plan.md, backlog.md and this file, none broken.
 
   **Dependencies:** The merge.
 
   **Files:** `docs/todo/roadmap.md`, `docs/todo/archive/…`, `docs/todo/plan.md`, this file
 
   **Estimated scope:** XS
+
+  **As built (2026-12-04):** on `docs/archive-99` from `main` at the merge (PR #676). Roadmap 99 moved whole to the
+  archive, links rebased; its stub keeps the heading and has no open item. plan.md does as it did for Stage 1 (roadmap
+  97's Task 45): Stage 2's section is gone and the intro names roadmap 99 in the archive and says Stage 3 is next, the
+  stage numbers kept.
 
 ## Results
 
