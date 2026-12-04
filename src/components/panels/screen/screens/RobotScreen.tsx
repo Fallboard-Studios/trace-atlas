@@ -8,6 +8,7 @@ import { gemMotionViewBox } from '@/components/robot/gem/orbiterMotion';
 import { NoteCloudLayer } from '@/components/robot/notes/NoteCloudLayers';
 import { LevelsMixSection, LevelsSendsSection, type AudioSettingValue } from '@/components/robot/LevelsSections';
 import { useHeldOffSends } from '@/components/robot/useHeldOffSends';
+import { useIsChair } from '@/hooks/useIsChair';
 import { CompositionDetailsSection, CompositionRhythmMelodySection, type PingControlsValue } from '@/components/robot/CompositionSections';
 import { EnvelopeCharacterSection, EnvelopeContourSection } from '@/components/robot/EnvelopeSections';
 import { SignatureArrayLayer, type SignatureArrayValue } from '@/components/robot/SignatureArrayDrawer';
@@ -223,6 +224,9 @@ function useRobotSubsectionRenderer(robot: Robot, localeId: string) {
   const layer0Swelling = useLayerSwellingFlags(robot.id, 0, robot.audioAttributes.layers?.[0]);
   const layer1Swelling = useLayerSwellingFlags(robot.id, 1, robot.audioAttributes.layers?.[1]);
   const layer2Swelling = useLayerSwellingFlags(robot.id, 2, robot.audioAttributes.layers?.[2]);
+  // A chair's composition controls dim with a note (docs/specs/COMPANY_MELODY.md §1.9). Read here, not in the sections:
+  // the company and All Probes screens broadcast to the lead too, so they pass no chair.
+  const chair = useIsChair(robot.id);
 
   const audioSettingValue: AudioSettingValue = useMemo(() => ({
     audioMode: robot.audioMode ?? 'none',
@@ -383,6 +387,7 @@ function useRobotSubsectionRenderer(robot: Robot, localeId: string) {
             onNoteVarianceChange={handleNoteVarianceChange}
             onJourneyMaxIntensityChange={handleJourneyMaxIntensityChange}
             onJourneyChange={handleJourneyChange}
+            chair={chair}
           />
         );
       case 'details':
@@ -393,6 +398,7 @@ function useRobotSubsectionRenderer(robot: Robot, localeId: string) {
             onAccentsChange={handleAccentsChange}
             onOctaveMinChange={handleOctaveMinChange}
             onOctaveMaxChange={handleOctaveMaxChange}
+            chair={chair}
           />
         );
       case 'envelopeContour':
@@ -442,7 +448,7 @@ function useRobotSubsectionRenderer(robot: Robot, localeId: string) {
     handleSendChange, handleDynamicsChange, sendSwelling,
     pingControlsValue, handleDensityChange, handleMotifLengthChange, handlePitchRepeatChange,
     handleOctaveMinChange, handleOctaveMaxChange, handleNoteVarianceChange, handleRestsChange, handleAccentsChange,
-    handleClickTrackActiveChange, handleJourneyMaxIntensityChange, handleJourneyChange,
+    handleClickTrackActiveChange, handleJourneyMaxIntensityChange, handleJourneyChange, chair,
     robot.audioAttributes.adsr, handleAdsrChange, portamento, handlePortamentoChange, adsrSwelling,
     signatureArrayValue, layer0Swelling, layer1Swelling, layer2Swelling,
     handleLayerTypeChange, handleLayerParamChange, handleLayerLfoFieldChange,

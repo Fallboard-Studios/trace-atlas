@@ -931,7 +931,7 @@ ending with the session's attribution line.
 
   **Estimated scope:** S (two source files, one test file)
 
-- [ ] **Task 18: `src/hooks/useIsChair.ts`, `RobotScreen.tsx` — the chair read on the robot screen**
+- [x] **Task 18: `src/hooks/useIsChair.ts`, `RobotScreen.tsx` — the chair read on the robot screen**
 
   **Description:** `useIsChair(robotId)`: `useLocaleStore((s) => { const role = seatsAt(s.locales[localeId]?.robots ??
   []).get(robotId)?.role; return role === 'second' || role === 'third'; })`, with `localeId` from `useActiveLocaleId`.
@@ -944,15 +944,27 @@ ending with the session's attribution line.
   `false` on the next render, and one that lands a member out flips it `true`; a battery tick on another robot (an
   `updateRobot` of `batteryLevel`) does not re-render the screen (a render counter on the mocked section).
 
+  **As built:** `useIsChair` is read in `useRobotSubsectionRenderer` (it runs in `RobotScreenPanel`) and joins the
+  renderer's deps. Ten cases (the second and third of a company out are chairs; the lead, a later fourth lead and a
+  freelancer are not; Details gets the same answer; a member home in its station is not out; a dock write flips a
+  chair to false, a landing flips it to true; two battery ticks re-render neither the screen nor the section), all ten
+  RED first (`chair` reached the stubs as `undefined`). Hand mutants, all killed: only `second` a chair (1 fails); any
+  seat a chair (6); the hook subscribed to the whole roster and worked the seats out after (1, the battery case).
+
   **Acceptance criteria:**
-  - [ ] The screen and the engine agree by construction: both read `seatsAt` of the same roster.
-  - [ ] A battery tick does not re-render; a seat flip does.
+  - [x] The screen and the engine agree by construction: both read `seatsAt` of the same roster.
+  - [x] A battery tick does not re-render; a seat flip does.
 
   **Verification:**
-  - [ ] `npx vitest run src/components/panels/screen/screens/RobotScreen.test.tsx` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
-  - [ ] Look — dev server on Kryndara, a chair selected during its company's section: the eight controls dimmed with
+  - [x] `npx vitest run src/components/panels/screen/screens/RobotScreen.test.tsx` passes (290 tests).
+  - [x] `npm run build:types`, `npm run lint` clean.
+  - [x] Look — dev server on Kryndara, a chair selected during its company's section: the eight controls dimmed with
         the note, the octaves live; its lead selected: everything live, no note; phone width and desktop.
+        Done 2026-12-03, headless on the dev server (Vite on 5199), 1440 and 390 wide: the chair Glass Pilot (second
+        seat; lead Solar Seeker) showed the note above each box, Density, Phrase Length, Pitch Repeat, Note Variance,
+        Max Intensity, the three Journey options, Rests and Accents dimmed, Octave Min and Max and the Click Track
+        live; Solar Seeker showed nothing dimmed and no note. The role was read again at each look (second, lead). No
+        console error or page exception.
 
   **Dependencies:** Tasks 5, 17.
 

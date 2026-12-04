@@ -163,12 +163,14 @@ vi.mock('@/components/robot/CompositionSections', () => ({
     onNoteVarianceChange: (v: number) => void;
     onJourneyMaxIntensityChange?: (v: number) => void;
     onJourneyChange?: (v: 'own' | 'company' | 'fleet') => void;
+    chair?: boolean;
   }) => {
     compositionStub.record({ onDensityChange: props.onDensityChange });
     return (
       <div
         data-testid="composition-stub"
         data-half="rhythmMelody"
+        data-chair={String(props.chair)}
         data-density={props.value.rhythmicDensity}
         data-pitch-repeat={props.value.pitchRepeat}
         data-click-track={String(props.value.clickTrackActive)}
@@ -191,10 +193,11 @@ vi.mock('@/components/robot/CompositionSections', () => ({
     onOctaveMaxChange: (v: number) => void;
     onRestsChange: (v: number) => void;
     onAccentsChange: (v: number) => void;
+    chair?: boolean;
   }) => {
     compositionStub.record({ onRestsChange: props.onRestsChange, onAccentsChange: props.onAccentsChange });
     return (
-      <div data-testid="composition-stub" data-half="details" data-rests={props.value.rests} data-accents={props.value.accents}>
+      <div data-testid="composition-stub" data-half="details" data-chair={String(props.chair)} data-rests={props.value.rests} data-accents={props.value.accents}>
         <button onClick={() => props.onOctaveMinChange(4)}>probe-octave-min</button>
         <button onClick={() => props.onOctaveMaxChange(6)}>probe-octave-max</button>
         <button onClick={() => props.onRestsChange(100)}>probe-rests</button>
@@ -1582,6 +1585,92 @@ describe('RobotScreen — each section reaches the robot as before (moved from R
         expect(maxIntensity.mock.calls[0].slice(1)).toEqual([localeId, 11]);
         expect(journey).toHaveBeenCalledTimes(1);
         expect(journey.mock.calls[0].slice(1)).toEqual([localeId, 'fleet']);
+      });
+    });
+
+    // docs/specs/COMPANY_MELODY.md §1.9 (docs/tasks/COMPANY_MELODY.md Task 18): the screen asks seatsAt over the same
+    // roster the engine reads whether the robot sings a chair, and hands both halves `chair`. A boolean selector: a seat
+    // flip re-renders, a battery tick does not.
+    describe('the chair (company melody Task 18)', () => {
+      const chairOf = () => screen.getByTestId('composition-stub').getAttribute('data-chair');
+      const OUT = { docking: 'active', activity: 'working' } as const;
+      const HOME = { docking: 'docked', activity: 'charging' } as const;
+      /** A company of `size` members (m1, m2, ...) in roster order with the given states, plus a freelancer f1 out. */
+      function seedCompany(states: readonly (typeof OUT | typeof HOME)[]) {
+        states.forEach((state, i) => useLocaleStore.getState().addRobot(localeId, makeRobot(`m${i + 1}`, { companyId: 'c1', ...state })));
+        useLocaleStore.getState().addRobot(localeId, makeRobot('f1', OUT));
+      }
+      const select = (id: string, subsection: RobotSubsection | null = null) => {
+        useUIStore.getState().selectRobot(id);
+        useUIStore.getState().setSelectedSection('melody');
+        useUIStore.getState().setSelectedSubsection(subsection);
+      };
+
+      it.each([
+        ['the second of two out is a chair', 2, 'm2', 'true'],
+        ['the third of three out is a chair', 3, 'm3', 'true'],
+        ['the lead is no chair', 2, 'm1', 'false'],
+        ['the fourth of four out, a later lead, is no chair', 4, 'm4', 'false'],
+        ['a freelancer is no chair', 2, 'f1', 'false'],
+      ] as const)('Rhythm & Melody: %s', (_name, size, id, expected) => {
+        seedCompany(Array.from({ length: size }, () => OUT));
+        select(id);
+        render(<RobotScreen />);
+        expect(chairOf()).toBe(expected);
+      });
+
+      it('Details gets the same answer: true for a chair, false for its lead', () => {
+        seedCompany([OUT, OUT]);
+        select('m2', 'details');
+        const chair = render(<RobotScreen />);
+        expect(screen.getByTestId('composition-stub').getAttribute('data-half')).toBe('details');
+        expect(chairOf()).toBe('true');
+        chair.unmount();
+        select('m1', 'details');
+        render(<RobotScreen />);
+        expect(chairOf()).toBe('false');
+      });
+
+      it('a member home in its station is not out: the second of two, its lead home, is no chair', () => {
+        seedCompany([HOME, OUT]);
+        select('m2');
+        render(<RobotScreen />);
+        expect(chairOf()).toBe('false');
+      });
+
+      it('a store write that docks the lead into charging flips its chair to false on the next render', () => {
+        seedCompany([OUT, OUT]);
+        select('m2');
+        render(<RobotScreen />);
+        expect(chairOf()).toBe('true');
+        act(() => useLocaleStore.getState().updateRobot(localeId, 'm1', HOME));
+        expect(chairOf()).toBe('false');
+      });
+
+      it('a store write that lands a member out ahead of it flips it to true', () => {
+        seedCompany([HOME, OUT]);
+        select('m2');
+        render(<RobotScreen />);
+        expect(chairOf()).toBe('false');
+        act(() => useLocaleStore.getState().updateRobot(localeId, 'm1', OUT));
+        expect(chairOf()).toBe('true');
+      });
+
+      it('a battery tick on another robot does not re-render the screen or the section, a chair selected', () => {
+        seedCompany([OUT, OUT, OUT]);
+        select('m2');
+        let renders = 0;
+        render(
+          <Profiler id="robot" onRender={() => renders++}>
+            <RobotScreen />
+          </Profiler>,
+        );
+        const before = { screen: renders, section: compositionStub.renders };
+        act(() => useLocaleStore.getState().updateRobot(localeId, 'm3', { batteryLevel: 10 }));
+        act(() => useLocaleStore.getState().updateRobot(localeId, 'm1', { batteryLevel: 11 }));
+        expect(renders).toBe(before.screen);
+        expect(compositionStub.renders).toBe(before.section);
+        expect(chairOf()).toBe('true');
       });
     });
 
