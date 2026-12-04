@@ -691,7 +691,8 @@ First cuts; Gate A may move any of them.
 - A chair's eight composition controls are dimmed with the note, its Octave Range live, and the screen does not
   re-render on a battery tick (tests).
 - `entriesForStep` costs no more than 1.5 µs a step per chair over today's read, on a company of three and of six (a
-  run); the C branch's duet miss (1.25 µs a part) is the reference; a miss is flagged, not fixed.
+  run); the C branch's duet miss (1.25 µs a part) is the reference; a miss is flagged, not fixed. *Closed after the
+  build (Crawford, 2026-12-04, "close the bar"): missed, then accepted at the measured cost (§8.3).*
 - Gate A's tables in the plan's Results; Gate B passed with his answers in an "As built" section; §2's docs updated;
   roadmap 99 archived after the merge.
 
@@ -822,8 +823,17 @@ miss below he chose the memo, built as the plan's Task 21.
 **The bar (1.5 µs a step per chair over the no-seat read) is missed.** At Task 20 a chair cost about 5.2 µs a step,
 most of it `seatChair` seeding its stream and taking 17 draws on every step. Task 21 keeps a chair's version on its
 registration (`keptChair`): measured A/B in one session (a slower machine that day), a chair went from 9.7 to 11.1 µs
-to 2.8 to 4.4 µs, about 6.5 µs off; scaled to Task 20's machine about 1.8 to 2.1 µs. What is left is the lead's bar
-read again per chair, the chair's journey read for its floor and the kept-bar key. Flagged, not chased.
+to 2.8 to 4.4 µs, about 6.5 µs off; scaled to Task 20's machine about 1.8 to 2.1 µs. What is left was put down to the
+lead's bar read again per chair, the chair's journey read for its floor and the kept-bar key. On a later read of the
+code the first is doubtful: a seated chair skips its own bar's read, so reading its lead's mostly stands in for a cost
+the no-seat read already pays, and the kept-bar key (a new string each step, the chord's notes and the lead's bar key
+joined into it) is the likelier part. Not measured.
+
+**Closed (Crawford, 2026-12-04: "close the bar").** The bar is accepted at the measured cost, not met. It was a guess
+taken from the C branch's duet miss, not a measured need: a chair's extra is about one more robot's own read (twelve
+robots read in about 16 µs a step), and at the top tempo (200 BPM) a step is 75 ms apart, so a company of six costs
+under 0.03 % of one. If it is ever reopened, time the parts on the code first; two cheap changes are named, neither
+built: key the chord by its row rather than its notes joined, and share a lead's bar between its chairs within a step.
 
 ### 8.4 Where the build departs from this spec
 
@@ -888,6 +898,8 @@ change. Crawford: "go with A, and fix the consider items and nits".
   it.
 - **Nits.** `founderIndices` takes the membership, the founder rule (`founderOf`) read once by it and
   `companyFounders`; `founderBands` is generic over the table it narrows, so the deal no longer merges twice.
-- **Left open (not asked for):** no test pins `SEATS_KEPT` at 2 (1 passes every test), though the note cloud reads
-  the next bar's notes up to 0.46 s early, so with one kept a mid-bar edit in a bar's last steps would be heard
-  early; and the cost bar (§8.3) stays missed, about 0.03 % of a step at 200 BPM for a company of six.
+- **Left open by the review, both closed 2026-12-04** (Crawford: "fix the test. close the bar."): no test pinned
+  `SEATS_KEPT` at 2 (1 passed every test), though the note cloud reads the next bar's notes up to 0.46 s early, so
+  with one kept a mid-bar edit in a bar's last steps would be heard early; a case in Task 13's block now fails alone
+  under that mutant. The cost bar (§8.3), missed at under 0.03 % of a step at 200 BPM for a company of six, is closed
+  at the measured cost.

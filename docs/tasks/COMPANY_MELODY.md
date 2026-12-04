@@ -20,8 +20,9 @@ the same day, nothing moved; on the cost he chose a memo of a chair's `seatChair
 21 (about 6.5 µs a chair off; the bar still missed). The docs, Tasks 22 to 24, written the same day, and
 Checkpoint Complete run. A five-axis review of the branch the same day found one required change (the lead's lift
 undid the lead's Volume); Crawford took option A with the review's Consider items and nits, built 2026-12-04
-(Results, "After the five-axis review"; spec §8.6), Checkpoint Complete run again. Next: Crawford's PR; Task 25 after
-the merge.
+(Results, "After the five-axis review"; spec §8.6), Checkpoint Complete run again. The review's two open items closed
+2026-12-04 (Results, "The test and the bar"): a test pins `SEATS_KEPT`, and the cost bar is closed at the measured
+cost. Next: Crawford's PR; Task 25 after the merge.
 
 ## Overview
 
@@ -1209,7 +1210,8 @@ ending with the session's attribution line.
       lint 0 errors (the 4 old warnings); build clean (the old chunk-size and dynamic-import notices).
 - [x] Every automated acceptance criterion across the tasks is met; every box above is ticked or its miss named.
       Named misses: the cost bar (§5.5), missed at Task 20 and still missed after Task 21's memo (Results, "Task
-      21"); Task 25 waits on the merge. Checkpoints A and C's "Reviewed with Crawford" boxes, Task 16's listen and
+      21"), then closed at the measured cost (Crawford, 2026-12-04; Results, "The test and the bar"); Task 25 waits
+      on the merge. Checkpoints A and C's "Reviewed with Crawford" boxes, Task 16's listen and
       Checkpoint C's listen: passed by Crawford the same day ("ok, then i'm calling those checkpoints passed").
 - [x] Docs reflect the shipped API: every documented name spot-checked against source (Tasks 22 to 24's As built).
 - [x] Any Look not done this session is named here, never silently skipped. No browser look was run after Task 21:
@@ -1523,6 +1525,19 @@ new cases); types clean; lint 0 errors (the 4 old warnings); build clean. **Not 
 moves (members at their founder's Volume, the lead's lift by voice), so a listen is Crawford's. Left open, not asked
 for: no test pins `SEATS_KEPT` at 2, and the cost bar stays missed (spec §8.6).
 
+### The test and the bar (2026-12-04)
+
+The review's two open items, at Crawford's word: "fix the test. close the bar."
+
+| Commit | What | Proof |
+|---|---|---|
+| `4a1ae4e6` test | "A member moved out late in a bar is still a chair to its end, though the next bar was read early", in Task 13's block of `AudioEngine.test.ts` | Passes on the code as it stood (no source change); the mutant `SEATS_KEPT = 1` fails this case alone, the block's other nine pass under it; types and lint clean; `AudioEngine.test.ts` 558 pass. The full suite was not run again (one case added) |
+
+**The cost bar is closed at the measured cost** (spec §5.5, §8.3): not met, accepted. The bar was a guess; a chair's
+extra is about one more robot's own read, and a company of six costs under 0.03 % of a step at 200 BPM. Task 20's
+reading of what is left (the lead's bar read again per chair) is doubtful on a later read of the code, the kept-bar key
+the likelier part; not measured. Spec §8.3 names two cheap changes should it ever reopen, neither built.
+
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
@@ -1533,7 +1548,7 @@ for: no test pins `SEATS_KEPT` at 2, and the cost bar stays missed (spec §8.6).
 | The lead's whole bar is not reachable from one step's read, and a chair is built from a partial bar | Medium | Task 11's refactor makes `barOnMeasure` the one source; parity by the existing `stepNotes` cases. |
 | The seats memo keyed on the measure misses a company edit for up to a whole bar (4 s at 60 BPM, 12 s at the slider's 20 BPM) | Low | By design (A5, Crawford's "next available down beat"); Task 13's test pins it; Gate B hears it. |
 | The lift's level formula (own level + taper + floor lift; the taper dropped after the five-axis review, as it undid a lead's Volume) misreads a hand-built company, lifting a quiet lead to the cap or not at all | Medium | Task 15's seeded-family case (about 3 dB at parity) and the cap case; Gate B's listen with the margin his to move (Task 21). |
-| `entriesForStep`'s cost rises past the bar on a company of six | Low | Task 20 measures it; a miss is flagged, not fixed (spec §5.5). |
+| `entriesForStep`'s cost rises past the bar on a company of six | Low | Task 20 measures it; a miss is flagged, not fixed (spec §5.5). It missed, and was closed at the measured cost (Crawford, 2026-12-04). |
 | `useIsChair` runs a roster pass on every store write (battery ticks included) across every open robot screen | Low | One screen is open at a time; a pass over twelve robots is microseconds; Task 18's test proves no re-render on a tick. |
 | The 288-lead sweep (Task 9) slows the suite | Medium | Its own file, in parallel as the other `*.worlds.test.ts` files run; if it passes 10 s, it is thinned to the 121 founders' home and position-2 melodies and the plan says so. |
 | Gate A moves the chair tables after Phase 2's tests pin them | Low | Task 10 is the re-pin, run before any wiring. |
