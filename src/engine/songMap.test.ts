@@ -1,7 +1,7 @@
 import alea from 'alea';
 import { describe, expect, it, vi } from 'vitest';
 
-import { placeName, sectionDraws, sectionMapsOf, songMapOf, type MapSection } from './songMap';
+import { placeName, ratingAt, sectionDraws, sectionMapsOf, songMapOf, type MapSection } from './songMap';
 import { songOf } from './songForm';
 import { SECTION_BEND, SECTION_DRIFT, SECTION_LONG_CHORDS, SONG_MAP_BEND, SONG_MAP_POINT_ODDS } from '../constants';
 import { CLASSIC } from '../data/bands/classic';
@@ -945,5 +945,123 @@ describe('sectionMapsOf (spec §1.4, the section maps)', () => {
     }
     expect(sectionMapsOf(key, place, sections, CLASSIC_SONG).map((map) => [...map])).toEqual(copy);
     expect(sectionMapsOf(key, place, [], CLASSIC_SONG)).toEqual([]);
+  });
+});
+
+// ========================================
+// THE RATING ON A BAR (§1.4)
+// ========================================
+
+describe('ratingAt (spec §1.4, the rating on a bar)', () => {
+  /** The chorus of spec §1.5: 32 bars, its map 44 · 60 · 70. It starts on measure 200 here. */
+  const CHORUS = { start: 200, bars: 32, map: [44, 60, 70] };
+  const barsOf = (section: { start: number; bars: number; map: readonly number[] }) =>
+    Array.from({ length: section.bars }, (_, bar) => ratingAt(section, section.start + bar));
+
+  it('reads the chorus of the spec: 44 on bar 1, 57 on bar 14, 58 on bar 15 and 70 on bar 32', () => {
+    expect(ratingAt(CHORUS, 200)).toBe(44);
+    expect(ratingAt(CHORUS, 213)).toBe(57);
+    expect(ratingAt(CHORUS, 214)).toBe(58);
+    expect(ratingAt(CHORUS, 231)).toBe(70);
+  });
+
+  it('reads that chorus bar by bar along its two straight lines, each rating rounded to the nearest whole number', () => {
+    // Worked by hand: bar k (from 0) is 2k/31 of the way through the two spans; 16 a span up to 60, then 10.
+    expect(barsOf(CHORUS)).toEqual([
+      44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 62, 63, 64, 64, 65, 65, 66, 67, 67, 68, 69, 69, 70,
+    ]);
+  });
+
+  it('plays the first point on the first bar and the last point on the last, wherever the section starts', () => {
+    for (const start of [0, 1, 17, 200, 4096]) {
+      for (const map of [[31.4, 68.6], [68.6, 31.4], [12.2, 90.9, 40.3]]) {
+        for (const bars of [2, 3, 8, 32, 33, 64]) {
+          const section = { start, bars, map };
+          expect(ratingAt(section, start), `${start} ${bars} ${map}`).toBe(Math.round(map[0]));
+          expect(ratingAt(section, start + bars - 1), `${start} ${bars} ${map}`).toBe(Math.round(map[map.length - 1]));
+        }
+      }
+    }
+  });
+
+  it('is one straight line on a two-point map: the same step from each bar to the next, up or down', () => {
+    // 62 over 31 steps is 2 a bar.
+    expect(barsOf({ start: 9, bars: 32, map: [20, 82] })).toEqual(Array.from({ length: 32 }, (_, bar) => 20 + 2 * bar));
+    expect(barsOf({ start: 9, bars: 32, map: [82, 20] })).toEqual(Array.from({ length: 32 }, (_, bar) => 82 - 2 * bar));
+    // A level section plays one rating on every bar.
+    expect(new Set(barsOf({ start: 0, bars: 24, map: [57.3, 57.3] }))).toEqual(new Set([57]));
+  });
+
+  it('turns on the middle bar of a three-point map: the third point plays halfway, with a straight line either side', () => {
+    // 33 bars: bar 17 is the middle one. 80 over 16 steps is 5 a bar up; 32 over 16 steps is 2 a bar down.
+    const turning = barsOf({ start: 40, bars: 33, map: [10, 90, 58] });
+    expect(turning[16]).toBe(90);
+    expect(turning.slice(0, 17)).toEqual(Array.from({ length: 17 }, (_, bar) => 10 + 5 * bar));
+    expect(turning.slice(16)).toEqual(Array.from({ length: 17 }, (_, bar) => 90 - 2 * bar));
+  });
+
+  it('with an even number of bars the third point falls between the two middle bars: they play alike and neither plays the point', () => {
+    const peaked = barsOf({ start: 0, bars: 32, map: [10, 90, 10] });
+    expect(peaked[15]).toBe(peaked[16]);
+    expect(peaked[15]).toBe(87);
+    expect(Math.max(...(peaked as number[]))).toBe(87);
+    // And the line is the same read from either end.
+    expect([...peaked].reverse()).toEqual(peaked);
+  });
+
+  it('plays its first point on every measure of a one-bar section, and a one-point map plays that point', () => {
+    const oneBar = { start: 5, bars: 1, map: [30.2, 99, 80] };
+    for (const measure of [4, 5, 6, 50]) expect(ratingAt(oneBar, measure), `measure ${measure}`).toBe(30);
+    for (const measure of [7, 8, 12, 99]) expect(ratingAt({ start: 8, bars: 4, map: [61.7] }, measure), `measure ${measure}`).toBe(62);
+  });
+
+  it('reads the nearer end on a measure outside the section', () => {
+    for (const measure of [199, 100, 0, -5]) expect(ratingAt(CHORUS, measure), `measure ${measure}`).toBe(44);
+    for (const measure of [232, 233, 500]) expect(ratingAt(CHORUS, measure), `measure ${measure}`).toBe(70);
+  });
+
+  it('has no rating in a gap: an empty map gives undefined on every measure', () => {
+    const gap = { start: 300, bars: 6, map: [] };
+    for (const measure of [299, 300, 303, 305, 306]) expect(ratingAt(gap, measure), `measure ${measure}`).toBeUndefined();
+  });
+
+  it('reads a laid section by its start, bars and map alone, and does not write to it', () => {
+    const laid = { index: 3, start: 200, bars: 32, hold: 2 as const, cast: ['a', 'b'], map: [44, 60, 70] };
+    const before = JSON.stringify(laid);
+    expect(ratingAt(laid, 214)).toBe(58);
+    expect(JSON.stringify(laid)).toBe(before);
+  });
+
+  it('is a whole number from 0 to 100 on every bar of every section of real songs, on its lines to within the rounding', () => {
+    /** The line of a two- or three-point map at bar `bar` (from 0) of `bars`, written out for each. */
+    const lineAt = (map: readonly number[], bar: number, bars: number): number => {
+      if (bars === 1) return map[0];
+      if (map.length === 2) return map[0] + ((map[1] - map[0]) * bar) / (bars - 1);
+      const half = (bars - 1) / 2;
+      return bar <= half ? map[0] + ((map[1] - map[0]) * bar) / half : map[1] + ((map[2] - map[1]) * (bar - half)) / half;
+    };
+    // Every bar is checked and the ones that fail are listed: one expect, not one a bar, so the sweep stays quick.
+    let read = 0;
+    const wrong: string[] = [];
+    for (const theme of ['classic', 'polarLow', 'trench'] as const) {
+      const bands = bandsOf(theme);
+      for (const { key, place, sections } of songsOf(40)) {
+        const maps = sectionMapsOf(key, place, sections, bands);
+        sections.forEach((section, i) => {
+          for (const hold of [1, 2, 4]) {
+            const laid = { start: 1000 + i, bars: section.chords * hold, map: maps[i] };
+            for (let bar = 0; bar < laid.bars; bar += 1) {
+              const rating = ratingAt(laid, laid.start + bar);
+              read += 1;
+              const whole = rating !== undefined && Number.isInteger(rating) && rating >= 0 && rating <= 100;
+              const onLine = rating !== undefined && Math.abs(rating - lineAt(maps[i], bar, laid.bars)) <= 0.5 + 1e-9;
+              if (!whole || !onLine) wrong.push(`${theme} ${key} place ${place} section ${i} hold ${hold} bar ${bar}: ${rating}`);
+            }
+          }
+        });
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(read).toBeGreaterThan(50000);
   });
 });

@@ -433,7 +433,7 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   place; eight draws, not nine; the nine handed out unfrozen; a chorus's lean halved in the table; an outro's tilt
   band turned upward.
 
-- [ ] **Task 5: `songMap.ts` — `ratingAt`, the rating on a bar**
+- [x] **Task 5: `songMap.ts` — `ratingAt`, the rating on a bar**
 
   **Description:** `ratingAt(section, measure)` reads `start`, `bars` and `map`: the first bar plays the first
   point, the last bar the last, a third point falls halfway, the bars between are on the straight lines, rounded to
@@ -444,18 +444,29 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   bar 1, 57 on bar 14, 58 on bar 15 and 70 on bar 32; the one-bar, outside and gap cases.
 
   **Acceptance criteria:**
-  - [ ] Every rating is a whole number from 0 to 100.
-  - [ ] A two-point map is one straight line; a three-point map turns on the middle bar.
-  - [ ] A gap gives no rating.
+  - [x] Every rating is a whole number from 0 to 100.
+  - [x] A two-point map is one straight line; a three-point map turns on the middle bar.
+  - [x] A gap gives no rating.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songMap.test.ts` passes.
+  - [x] `npx vitest run src/engine/songMap.test.ts` passes.
 
   **Dependencies:** Task 4.
 
   **Files:** `src/engine/songMap.ts`, `src/engine/songMap.test.ts`
 
   **Estimated scope:** XS (one function)
+
+  **As built (2026-12-04):** as planned, 11 cases, the spec's chorus pinned on all 32 bars. `LaidSection` has no
+  `map` until Task 12, so `ratingAt` takes any object with a `start`, `bars` and `map`; a laid section fits it
+  as it is. Three things the plan did not say, each Claude's. A half rounds up (`Math.round`). With an even number
+  of bars a third point falls between the two middle bars and no bar sits on it (the spec's 32-bar chorus reads
+  59.5 and 60.3 either side of its 60, so 59 on bar 16 and 60 on bar 17). A one-point map plays its point on every
+  bar. A rating is not held inside 0 to 100 here: a map's points already are (Tasks 3 and 4). Twelve
+  mutants by hand, each killed: a rating rounded down, rounded up, not rounded; the last bar short of the last
+  point; a measure past the end read on along the line, and one before the start read back; the measure read
+  without the section's start; a gap rated 0; a one-bar section playing its last point; a one-bar section and a
+  one-point map not set apart; the first line read on past the third point.
 
 ### Checkpoint A: the bands and the maps
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite; any pre-existing unrelated failure named).

@@ -220,3 +220,26 @@ export function sectionMapsOf(worldKey: string, place: number, sections: readonl
   }
   return maps;
 }
+
+// ========================================
+// THE RATING ON A BAR (§1.4)
+// ========================================
+
+/**
+ * The rating on `measure` of a laid section (§1.4): its map read bar by bar, a whole number. The first bar plays the
+ * first point and the last bar the last; a third point falls halfway; the bars between are on the straight lines,
+ * rounded. A one-bar section plays its first point. A measure outside the section reads the nearer end. An empty map
+ * is a gap, which has no rating: `undefined`. Reads the section's `start`, `bars` and `map` and nothing else.
+ */
+export function ratingAt(section: { start: number; bars: number; map: readonly number[] }, measure: number): number | undefined {
+  const { start, bars, map } = section;
+  if (map.length === 0) return undefined;
+  if (map.length === 1 || bars <= 1) return Math.round(map[0]);
+  const spans = map.length - 1;
+  const bar = Math.min(bars - 1, Math.max(0, measure - start));
+  const at = (bar / (bars - 1)) * spans;
+  const from = Math.min(spans - 1, Math.floor(at));
+  const along = at - from;
+  // Weighted both ways, so a bar that sits on a point plays that point to the last digit.
+  return Math.round(map[from] * (1 - along) + map[from + 1] * along);
+}
