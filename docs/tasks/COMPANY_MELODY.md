@@ -10,8 +10,9 @@ questions answered on their defaults: "defaults are fine for all five"). Source 
 took the five defaults (Q1 one branch, Q2 dim Rests and Accents, Q3 the first-cut floors for Gate A, Q4 the one
 CLAUDE.md line, Q5 the lift over the lead's own chairs), "defaults are fine for all five". No question is open. Every
 code claim below was read on `docs/company-melody-intent` (on `main` at d0691445) the same day; the chair rule's
-source was read on `feature/world-melody-c` (62e50256), the parts bin. Nothing is built; the build starts at Task 1 on
-`feature/company-melody` once these docs are on `main`.
+source was read on `feature/world-melody-c` (62e50256), the parts bin. Built on `feature/company-melody`: Phase 1
+(Tasks 1 to 3) and Phase 2 (Tasks 4 to 9), stopped at Gate A (Checkpoint B) on 2026-12-03. Next: Crawford's read of
+the leads run in Results, then Task 10.
 
 ## Overview
 
@@ -494,7 +495,7 @@ ending with the session's attribution line.
 
   **Estimated scope:** S (one function, one test file)
 
-- [ ] **Task 9: the worlds sweep and the leads run**
+- [x] **Task 9: the worlds sweep and the leads run**
 
   **Description:** Two files. `src/engine/companySeats.worlds.test.ts`, as `melodyDevelopment.worlds.test.ts` is built:
   the 121 sim worlds' roster baselines, each seeded company's founder as its lead (the lowest index), its home melody
@@ -513,14 +514,27 @@ ending with the session's attribution line.
   interval was 0 or there was no room. Run — `npm run sketch:leads` prints its tables.
 
   **Acceptance criteria:**
-  - [ ] The sweep passes for all 288 leads, 5 positions, 2 roles, 2 directions, 12 rows.
-  - [ ] The harness runs under `npm run sketch:leads` and `npm test` does not pick it up.
-  - [ ] Its rows are copied into Results (Gate A) below.
+  - [x] The sweep passes for all 288 leads, 5 positions, 2 roles, 2 directions, 12 rows.
+  - [x] The harness runs under `npm run sketch:leads` and `npm test` does not pick it up.
+  - [x] Its rows are copied into Results (Gate A) below.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/companySeats.worlds.test.ts` passes.
-  - [ ] `npm run sketch:leads` prints the tables; the output is pasted into Results.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/companySeats.worlds.test.ts` passes.
+  - [x] `npm run sketch:leads` prints the tables; the output is pasted into Results.
+  - [x] `npm run build:types`, `npm run lint` clean.
+
+  **As built:** the sweep tests code built in Tasks 4 to 8, so it passed on its first run; its proof is hand-run
+  mutants against the worlds file alone. A first run left "the interval read against the wrong table" alive, because
+  the sweep read `chairInterval` as its own oracle; it now reads Crawford's table written out in the test, and the
+  mutant dies. All killed (1 of 3 cases each): the fall in the other direction, the room counted without the range,
+  the roll keyed on the note's order, the lead read unsounded, the wrong table, the mark dropped, the start always the
+  range's middle. A chair in the sweep is the company's second member's `seatChair(worldKey, 'sim-<index>')` with its
+  direction forced both ways; in the harness every other member is a chair, in both roles (707 chairs). The lead's
+  octave range serves its chairs too (a seeded member's is its founder's). "Pitches a bar" counts distinct slot and
+  octave pairs, as the 2026-12-02 probe did, and the band-off row reproduces that probe exactly. "Under each Melody
+  aspect" is every founder dealt the aspect, drawn as the deal draws (`deriveMelodyFields` at the founder's index
+  under `resolveBands('classic', { melody })`, narrowed or not). The harness runs twice (the base config's two
+  projects), as `sketch:songs` does; the outputs are identical.
 
   **Dependencies:** Tasks 2, 5, 8.
 
@@ -529,9 +543,12 @@ ending with the session's attribution line.
   **Estimated scope:** M (one test file, one harness, one script line)
 
 ### Checkpoint B = Gate A: the numbers (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean.
-- [ ] The leads run's rows are in Results: the chord-pulse count under the band (spec §5.5 wants 0 over the 121 worlds),
-      the founders the rail holds, the chair intervals per role.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean. Run 2026-12-03 at Task 9: 374 files, 15,175 pass, 0
+      fail, 1 skipped (+68: 16 `chordLadder`, 49 `companySeats`, 3 worlds sweep); types clean; lint 0 errors (the 4
+      old `gemShape.tsx` warnings).
+- [x] The leads run's rows are in Results: the chord-pulse count under the band (spec §5.5 wants 0 over the 121 worlds),
+      the founders the rail holds, the chair intervals per role. The chord-pulse count is 17, a miss; Results gives
+      the cause and a what-if.
 - [ ] **Crawford reads the run and keeps or moves the two floors (`FOUNDER_BANDS`) and the chair tables
       (`SEAT_*_CHAIR_ODDS`).** Nothing is heard yet. Stop here until he has.
 
@@ -995,6 +1012,102 @@ Filled in as the gates are run. Gate A: the leads run's tables (Task 9), with th
 each Melody aspect; the chord-pulse count; the founders the rail holds; the chair intervals per role. Task 10: his
 picks, before and after. Task 20: the cost rows and the five browser runs. Gate B: his words on the three worlds and
 the phone; Task 21: what he moved, before and after.
+
+### Gate A: the leads run (Task 9, 2026-12-03)
+
+`npm run sketch:leads` at the Task 9 commit, first cuts in place (Density floor 40, Note Variance floor 3, lit 1; the
+chair tables 90/7/3 and 35/25/40). 121 worlds, 288 seeded company leads. The tables are as the harness wrote them.
+
+#### The lead probe (home melodies, Classic)
+
+| Run | Leads | Notes a bar (median) | 3 or fewer | Pitches a bar (median) | One pitch (chord pulse) | 4+ notes and 3+ pitches | Never develops | Worlds with a one-pitch lead | Founders under the Density floor |
+|---|---|---|---|---|---|---|---|---|---|
+| band on | 288 | 8 | 13.9 % | 5 | 17 (5.9 %) | 79.9 % | 0.0 % | 16 of 121 | 138 (47.9 %) |
+| band off | 288 | 5 | 33.7 % | 3 | 56 (19.4 %) | 51.4 % | 27.8 % | 44 of 121 | 214 (74.3 %) |
+
+The band-off row is the 2026-12-02 probe, row for row. "Founders under the Density floor" with the band on are the
+ones the attack rail holds (a slow attack caps density below 40).
+
+#### Every founder dealt each Melody aspect (home melodies)
+
+| Run | Leads | Notes a bar (median) | 3 or fewer | Pitches a bar (median) | One pitch (chord pulse) | 4+ notes and 3+ pitches | Never develops | Worlds with a one-pitch lead | Founders under the Density floor |
+|---|---|---|---|---|---|---|---|---|---|
+| hypnotic, band on | 288 | 7 | 13.9 % | 2 | 68 (23.6 %) | 29.5 % | 0.0 % | 59 of 121 | 138 (47.9 %) |
+| hypnotic, band off | 288 | 7 | 13.9 % | 2 | 68 (23.6 %) | 29.5 % | 27.8 % | 59 of 121 | 138 (47.9 %) |
+| mechanical, band on | 288 | 7 | 21.2 % | 4 | 44 (15.3 %) | 70.8 % | 0.0 % | 37 of 121 | 138 (47.9 %) |
+| mechanical, band off | 288 | 7 | 21.2 % | 2 | 68 (23.6 %) | 47.2 % | 27.8 % | 58 of 121 | 138 (47.9 %) |
+| wandering, band on | 288 | 6 | 19.1 % | 6 | 0 (0.0 %) | 80.9 % | 0.0 % | 0 of 121 | 138 (47.9 %) |
+| wandering, band off | 288 | 4 | 25.7 % | 4 | 0 (0.0 %) | 74.3 % | 27.8 % | 0 of 121 | 237 (82.3 %) |
+| chanting, band on | 288 | 8 | 0.0 % | 2 | 73 (25.3 %) | 28.1 % | 0.0 % | 62 of 121 | 138 (47.9 %) |
+| chanting, band off | 288 | 8 | 0.0 % | 2 | 73 (25.3 %) | 28.1 % | 27.8 % | 62 of 121 | 138 (47.9 %) |
+| tumbling, band on | 288 | 7 | 20.8 % | 6 | 0 (0.0 %) | 79.2 % | 0.0 % | 0 of 121 | 138 (47.9 %) |
+| tumbling, band off | 288 | 7 | 20.8 % | 6 | 0 (0.0 %) | 79.2 % | 27.8 % | 0 of 121 | 138 (47.9 %) |
+| telegraph, band on | 288 | 2 | 97.2 % | 1 | 152 (52.8 %) | 1.0 % | 0.0 % | 98 of 121 | 288 (100.0 %) |
+| telegraph, band off | 288 | 2 | 97.2 % | 1 | 152 (52.8 %) | 1.0 % | 27.8 % | 98 of 121 | 288 (100.0 %) |
+
+#### Chair intervals (home and position 2; 707 chairs, each in both roles and both directions; each lead's own range)
+
+| Role | Direction | Chair notes | Third, fourth or fifth | Second or tritone | Same note | Same note an octave away |
+|---|---|---|---|---|---|---|
+| second | up | 147336 | 74.3 % | 15.9 % | 9.8 % | 0.0 % |
+| second | down | 147336 | 75.7 % | 15.8 % | 8.6 % | 0.0 % |
+| second | both | 294672 | 75.0 % | 15.8 % | 9.2 % | 0.0 % |
+| third | up | 147336 | 52.3 % | 20.2 % | 7.1 % | 20.4 % |
+| third | down | 147336 | 51.2 % | 22.8 % | 5.8 % | 20.1 % |
+| third | both | 294672 | 51.8 % | 21.5 % | 6.5 % | 20.3 % |
+
+| Chord | Rungs | Second: 3rd/4th/5th | Second: 2nd/tritone | Second: same | Second: octave | Third: 3rd/4th/5th | Third: 2nd/tritone | Third: same | Third: octave |
+|---|---|---|---|---|---|---|---|---|---|
+| C G E D B | 5 | 85.1 % | 5.5 % | 9.4 % | 0.0 % | 51.3 % | 15.5 % | 6.7 % | 26.5 % |
+| C G F D A | 5 | 82.3 % | 8.4 % | 9.3 % | 0.0 % | 52.8 % | 14.2 % | 6.6 % | 26.5 % |
+| D A F C | 4 | 83.4 % | 7.6 % | 9.0 % | 0.0 % | 56.2 % | 18.6 % | 6.3 % | 18.9 % |
+| F G B D | 4 | 63.3 % | 28.1 % | 8.6 % | 0.0 % | 56.2 % | 19.2 % | 5.8 % | 18.8 % |
+| G D B A | 4 | 82.4 % | 7.0 % | 10.5 % | 0.0 % | 43.8 % | 28.6 % | 7.8 % | 19.8 % |
+| A D C G E | 5 | 81.0 % | 8.3 % | 10.7 % | 0.0 % | 51.6 % | 14.0 % | 7.9 % | 26.5 % |
+| Bb D C G F | 5 | 83.4 % | 6.0 % | 10.7 % | 0.0 % | 47.9 % | 17.7 % | 7.9 % | 26.5 % |
+| Bb Eb C G F D | 6 | 83.5 % | 7.6 % | 8.9 % | 0.0 % | 67.5 % | 26.3 % | 6.1 % | 0.0 % |
+| Ab Eb C G D | 5 | 66.6 % | 22.5 % | 10.9 % | 0.0 % | 41.4 % | 23.9 % | 8.2 % | 26.5 % |
+| Db F C Ab Bb | 5 | 82.3 % | 10.7 % | 7.0 % | 0.0 % | 49.8 % | 19.5 % | 4.2 % | 26.5 % |
+| B F# D# C# A | 5 | 64.1 % | 27.2 % | 8.7 % | 0.0 % | 43.1 % | 24.5 % | 5.9 % | 26.5 % |
+| E C G# D Bb B | 6 | 42.4 % | 50.9 % | 6.7 % | 0.0 % | 59.7 % | 36.4 % | 3.9 % | 0.0 % |
+
+#### No room (share of chair notes; a rolled 0 is not a fall)
+
+| Role | Direction | Rolled 0 | Walked into another octave | No room, fell part way | No room, fell to the lead | No room, all |
+|---|---|---|---|---|---|---|
+| second | up | 2.9 % | 25.3 % | 6.1 % | 6.9 % | 13.1 % |
+| second | down | 2.9 % | 22.7 % | 6.0 % | 5.7 % | 11.6 % |
+| second | both | 2.9 % | 24.0 % | 6.0 % | 6.3 % | 12.3 % |
+| third | up | 0.0 % | 55.4 % | 21.6 % | 7.1 % | 28.7 % |
+| third | down | 0.0 % | 54.5 % | 21.9 % | 5.8 % | 27.7 % |
+| third | both | 0.0 % | 54.9 % | 21.8 % | 6.5 % | 28.2 % |
+
+#### What the run says (my reading; nothing moved)
+
+- **The chord-pulse count is 17, not 0 (spec §5.5 MISSED).** 17 of 288 banded leads (5.9 %, 16 worlds) are still one
+  pitch, down from 56 (19.4 %, 44 worlds). Every one of the 17 has a high Pitch Repeat (58 to 99), which the founder
+  band does not touch; 15 of them are also held by the attack rail at a density of 15 to 30 (2 or 3 notes a bar), and
+  5 have Note Variance off. A scratch what-if outside the harness (the founder's Melody fields drawn at its index under
+  the narrowed Classic bands plus one more key), one-pitch leads of 288: the band as built 17 (16 worlds); plus a
+  Pitch Repeat ceiling of 60, 3; of 40, **0**; Note Variance's off share at 0 alone, 15; both with a ceiling of 60, 2;
+  both with 40, 0. The median of five pitches a bar and the 40 leads with three notes or fewer do not move in any of
+  them.
+- **The rail holds 47.9 % of founders under the Density floor** (138 of 288): the floor reaches about half of them.
+  Raising it would not reach the rest; the rail wins (A18).
+- **The second chair lands a third, fourth or fifth on 75.0 % of its notes** (the C branch's final run: 83.6 %), the
+  lead's own note on 9.2 % (C: 2.9 %), because a founder's own octave range runs out of room more often than C's fixed
+  `[3, 5]` did: 12.3 % of second-chair notes and 28.2 % of third-chair notes fell for want of room. Rough chords for
+  the second chair: E C G# D Bb (50.9 % seconds or tritones), F G B D (28.1 %), B F# D# C# A (27.2 %), Ab Eb C G (22.5 %).
+- **The third chair doubles the lead an octave away on 20.3 % of its notes** (C: 31.2 %) and in unison on 6.5 %; on
+  the two six-rung chords it never doubles at the octave.
+- **The theme stands where it is tighter, as designed:** Telegraph's leads are 52.8 % one-pitch with the band on or
+  off, Chanting's 25.3 %, Hypnotic's 23.6 %, Mechanical's 15.3 % (23.6 % off). Wandering and Tumbling have none.
+
+**For Gate A (his):** keep or move the Density floor (40) and Note Variance floor (3); whether the founder band takes
+a fourth key, a Pitch Repeat ceiling (40 reaches 0 pulses here; a spec change, §1.7 names three keys); keep or move
+the chair tables. One more question from Task 5: a company's fourth member out is dealt `lead` again and, as the spec
+reads ("a lead's entry names itself"), has no chairs and plays its own melody. For a seeded family that is a different
+tune from the first lead's. Keep it, or have a second lead double the first lead's melody (Task 12's to build)?
 
 ## Risks and Mitigations
 
