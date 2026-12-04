@@ -8009,6 +8009,123 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       const fromC = seats.chairEvents(palette, lower as never, 'second', seats.seatChair('testLocale', 'd'), [3, 5], [3, 5]).find((e) => e.startStep === 6)!;
       expect(of(notes, 'd')).toEqual([`${palette[fromC.noteIndex]}${fromC.octave}`]);
     });
+
+    // Roadmap 99 Task 16 (spec §1.4-§1.6, A2): the notes and the lifts on one step of a built world, as the melody tick
+    // plays it: voices reserved with buses that record their writes, the store holding the voices the level reads.
+    describe('integration: one bar line and a handover (roadmap 99 Task 16)', () => {
+      type Bus = { value: number; rampTo: ReturnType<typeof vi.fn>; setValueAtTime: ReturnType<typeof vi.fn> };
+      type Layer = { type: string; gain: number; detune: number; phase: number };
+      type WorldRobot = ReturnType<typeof robotFixture>;
+      const VOLUME = 0.8;
+      const TIME = 10;
+      const saws = (...gains: number[]): Layer[] => gains.map((gain) => ({ type: 'sawtooth', gain, detune: 0, phase: 0 }));
+      /** Over the floor: two loud sawtooths through an open filter. */
+      const LOUD = saws(0.9, 0.9);
+      /** `r` with a voice the level reads: `layers` through an open low-pass. */
+      const voiced = (r: WorldRobot, layers: Layer[]) =>
+        ({ ...r, masterVolume: VOLUME, audioAttributes: { adsr: TEST_ADSR, waveform: 'sawtooth', filterFreq: 0, filterType: 'lowpass', layers } }) as WorldRobot;
+      const layersOf = (r: WorldRobot) => (r.audioAttributes as unknown as { layers: Layer[] }).layers;
+
+      /** setupSeats, with a voice reserved for each robot at VOLUME on a bus that records its ramps and points, and the
+       *  lead's bus target worked out by the app's own functions. */
+      async function setUpWorld(robots: WorldRobot[]) {
+        const ctx = await setupSeats(robots);
+        const Tone = await import('tone');
+        const Gain = Tone.Gain as unknown as ReturnType<typeof vi.fn>;
+        const shared = Gain.getMockImplementation(); // the mocked module outlives resetModules: put it back after
+        Gain.mockImplementation((value?: number) => ({
+          connect: vi.fn().mockReturnThis(),
+          disconnect: vi.fn(),
+          toDestination: vi.fn(),
+          gain: { value: value ?? 1, rampTo: vi.fn(), setValueAtTime: vi.fn() },
+        }));
+        const buses = new Map<string, Bus>();
+        try {
+          for (const r of robots) {
+            ctx.AudioEngine.reserveVoice(r.id, layersOf(r) as never, TEST_ADSR, undefined, undefined, undefined, VOLUME);
+            const results = Gain.mock.results as { value: { gain: Bus } }[];
+            buses.set(r.id, results[results.length - BUS_GAIN_FROM_END].value.gain);
+          }
+        } finally {
+          Gain.mockImplementation(shared!);
+        }
+        const { ownVoiceLevel } = await import('./voiceLevel');
+        const { floorLiftDb, leadLiftDb } = await import('./loudnessFloor');
+        const { robotBusGain } = await import('./audioEngine/headroom');
+        const taper = 20 * Math.log10(robotBusGain(VOLUME));
+        const own = (r: WorldRobot) =>
+          ownVoiceLevel({ layers: layersOf(r), adsr: TEST_ADSR, filterFreq: 0, filterType: 'lowpass', octaveRange: [3, 5] } as never);
+        /** The bus target of `lead` lifted over `chairs`, each chair at its level, floor lift and taper. */
+        const leadTarget = (lead: WorldRobot, chairs: WorldRobot[]) =>
+          robotBusGain(VOLUME) *
+          10 ** (leadLiftDb(own(lead) + taper, chairs.map((c) => own(c) + floorLiftDb(own(c)) + taper), floorLiftDb(own(lead))) / 20);
+        /** The bus target of `r` with its floor lift alone. */
+        const floorTarget = (r: WorldRobot) => robotBusGain(VOLUME) * 10 ** (floorLiftDb(own(r)) / 20);
+        const writes = (id: string) => buses.get(id)!.rampTo.mock.calls.length + buses.get(id)!.setValueAtTime.mock.calls.length;
+        /** The last value written to `id`'s bus, by ramp or point. */
+        const lastWrite = (id: string) =>
+          (buses.get(id)!.rampTo.mock.calls.at(-1)?.[0] ?? buses.get(id)!.setValueAtTime.mock.calls.at(-1)?.[0]) as number | undefined;
+        return { ...ctx, leadTarget, floorTarget, writes, lastWrite };
+      }
+
+      it("a company of three out on a known section: on one step the lead's slot and two moved slots, all of the measure's chord, and one lifted bus", async () => {
+        const robots = ['a', 'b', 'c'].map((id) => voiced(member(id, 'co'), LOUD));
+        const { AudioEngine, params, real, chairNote, ownNote, leadTarget, floorTarget, writes, lastWrite } = await setUpWorld(robots);
+        AudioEngine.registerRobotMelody('a', LEAD_BAR as never);
+        AudioEngine.registerRobotMelody('b', OWN_BAR('b') as never);
+        AudioEngine.registerRobotMelody('c', OWN_BAR('c') as never);
+        AudioEngine.processMelodyStep(atStep(6, 5), TIME);
+
+        const sounding = params();
+        expect(sounding.map((n) => n.robotId).sort()).toEqual(['a', 'b', 'c']);
+        const noteOf = Object.fromEntries(sounding.map((n) => [n.robotId, n.note]));
+        const palette = real.chordRow(ROW_OF[5]);
+        expect(noteOf.a, "the lead's own slot").toBe(`${palette[4]}4`);
+        expect(noteOf.b, 'the second chair, moved').toBe(chairNote('b', 'second', 5, 6).name);
+        expect(noteOf.c, 'the third chair, moved').toBe(chairNote('c', 'third', 5, 6).name);
+        expect(noteOf.b).not.toBe(ownNote(5));
+        expect(noteOf.c).not.toBe(ownNote(5));
+        for (const { robotId, note } of sounding) expect(palette, robotId).toContain(note.replace(/-?\d+$/, ''));
+
+        // One lifted bus: the lead's, over its two chairs of the same voice; the chairs, over the floor, untouched.
+        expect(lastWrite('a')).toBeCloseTo(leadTarget(robots[0], robots.slice(1)), 12);
+        expect(lastWrite('a')!).toBeGreaterThan(floorTarget(robots[0]));
+        expect(writes('b')).toBe(0);
+        expect(writes('c')).toBe(0);
+      });
+
+      it('at a handover each company has its own lead, lifted over its own chairs, and a docked first member leaves the lead to the next out', async () => {
+        // The leaving company on its way home (Active, returning); the arriving one out, its first member still charging.
+        const RETURNING = { docking: 'active', activity: 'returning' };
+        const robots = [
+          voiced(member('l1', 'leaving', RETURNING), LOUD),
+          voiced(member('l2', 'leaving', RETURNING), LOUD),
+          voiced(member('a1', 'arriving', { docking: 'docked', activity: 'charging' }), LOUD),
+          voiced(member('a2', 'arriving'), saws(0.2)),
+          voiced(member('a3', 'arriving'), saws(0.25)),
+        ];
+        const [l1, l2, , a2, a3] = robots;
+        const { AudioEngine, params, chairNote, leadTarget, floorTarget, writes, lastWrite } = await setUpWorld(robots);
+        AudioEngine.registerRobotMelody('l1', LEAD_BAR.map((e) => ({ ...e, noteIndex: e.noteIndex - 1 })) as never);
+        AudioEngine.registerRobotMelody('a2', LEAD_BAR as never);
+        for (const id of ['l2', 'a1', 'a3']) AudioEngine.registerRobotMelody(id, OWN_BAR(id) as never);
+        // Preconditions: the other company's chair is louder than the arriving lead's own, so a lift over the fleet
+        // differs; the arriving chair sits under the floor, so its level counts its floor lift.
+        expect(leadTarget(a2, [a3])).not.toBeCloseTo(leadTarget(a2, [a3, l2]), 6);
+        expect(floorTarget(a3)).toBeGreaterThan(floorTarget(l2));
+        AudioEngine.processMelodyStep(atStep(6, 5), TIME);
+
+        // Two leads, two lifts, each over its own chairs only.
+        expect(lastWrite('l1')).toBeCloseTo(leadTarget(l1, [l2]), 12);
+        expect(lastWrite('l1')!).toBeGreaterThan(floorTarget(l1));
+        expect(lastWrite('a2')).toBeCloseTo(leadTarget(a2, [a3]), 12);
+        expect(lastWrite('a2')!).toBeGreaterThan(floorTarget(a2));
+        // The docked first member leads nothing: its bus is untouched, and its next member out leads the third.
+        expect(writes('a1')).toBe(0);
+        expect(writes('l2')).toBe(0);
+        expect(params().find((n) => n.robotId === 'a3')?.note).toBe(chairNote('a3', 'second', 5, 6).name);
+      });
+    });
   });
 
   // The melody journey's two event fields (docs/specs/MELODY_JOURNEY.md §1.4, §1.7; roadmap 92 Task 11): a changed

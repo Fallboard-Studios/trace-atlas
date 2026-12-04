@@ -837,7 +837,7 @@ ending with the session's attribution line.
 
   **Estimated scope:** M (one large source file, one test file)
 
-- [ ] **Task 16: integration — one bar line and a handover**
+- [x] **Task 16: integration — one bar line and a handover**
 
   **Description:** Two `AudioEngine.test.ts` cases over a built store world (the pattern of the song form's Task 35):
   a company of three out on a known section plays, on one step, the lead's slot and two moved slots that are all slots
@@ -848,12 +848,23 @@ ending with the session's attribution line.
   **Proof:** RED test — `src/engine/AudioEngine.test.ts`: the two cases above.
 
   **Acceptance criteria:**
-  - [ ] Three sounding notes on the step, three distinct robot ids, three chord slots, one lifted bus.
-  - [ ] Two leads at a handover, two lifts, each over its own chairs' levels.
+  - [x] Three sounding notes on the step, three distinct robot ids, three chord slots, one lifted bus.
+  - [x] Two leads at a handover, two lifts, each over its own chairs' levels.
+
+  **As built:** a describe nested in Task 13's (it shares its fixtures: the lead's bar, the members' own bars, the
+  chord rows of `TEST_INTRO`), over the store as `setupSeats` holds it, not a run of the lifecycle: each robot carries
+  a voice the level reads, and a voice reserved on a bus that records its ramps and points (the Gain swapped for the
+  reserve, as the fade cases do). One `processMelodyStep` on step 6 of measure 5 (row 4) plays both cases; the lifts
+  are worked out by the app's own `ownVoiceLevel`, `floorLiftDb` and `leadLiftDb`. In the handover the arriving
+  company is quiet, so its chair counts its floor lift, and the leaving company's chair is louder than it, so a lift
+  over the fleet would differ (both checked as preconditions). As the code was built, both cases passed on their first
+  run; they were proved by mutants run by hand, all killed: no seats handed in (2 fail); the chord read from row 0 (2);
+  the chairs replaced by the fleet (1); seat moves not written (2); a docked member takes a seat (1); one lead for
+  every company (1); the chairs' floor lift left out (1, after the arriving company was made quiet; it lived first).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/AudioEngine.test.ts` passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/engine/AudioEngine.test.ts` passes (557 tests).
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** Task 15.
 
