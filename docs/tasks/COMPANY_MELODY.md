@@ -897,7 +897,7 @@ ending with the session's attribution line.
 
 ## Phase 4: The screen, the overlay and the runs
 
-- [ ] **Task 17: `CompositionSections.tsx`, `content/copy/probe.ts` — the `chair` prop, the dim and the note**
+- [x] **Task 17: `CompositionSections.tsx`, `content/copy/probe.ts` — the `chair` prop, the dim and the note**
 
   **Description:** `'probe.composition.syncing': { human: 'This probe is currently syncing; please wait for changes' }`
   (Crawford's stand-in; Stage 8's words come later). Both sections gain `chair?: boolean`:
@@ -911,14 +911,19 @@ ending with the session's attribution line.
   `disabled` and the note renders with the entry's text; Octave Min and Max and the Click Track toggle stay live;
   without `chair` nothing is dimmed and no note renders; `disabled` alone dims everything as today, octaves included.
 
+  **As built:** each section returns its box with the note in front of it (a fragment); the note is a
+  `<p role="note">` in the held-off note's class (`HeldOffNote.css`, imported by the sections), the look the app
+  already gives a line beside dimmed controls. Fourteen cases, RED 5 of them before the prop was read. Hand mutants, both
+  killed: the Click Track dimmed by a chair (1 fails); Octave Min dimmed by a chair (2).
+
   **Acceptance criteria:**
-  - [ ] Eight controls dimmed, values kept; two octave sliders and the dev toggle live; one note line per open section.
-  - [ ] `disabled`'s behaviour is unchanged (the company screen's cases pass).
+  - [x] Eight controls dimmed, values kept; two octave sliders and the dev toggle live; one note line per open section.
+  - [x] `disabled`'s behaviour is unchanged (the company screen's cases pass).
 
   **Verification:**
-  - [ ] `npx vitest run src/components/robot/CompositionSections.test.tsx src/content/content.test.ts` passes, and
-        `RobotScreen.test.tsx` (which mocks the sections) passes.
-  - [ ] `npm run build:types`, `npm run lint` clean.
+  - [x] `npx vitest run src/components/robot/CompositionSections.test.tsx src/content/content.test.ts` passes, and
+        `RobotScreen.test.tsx` (which mocks the sections) passes. With `CompanyScreen.test.tsx`: 4 files, 518 tests.
+  - [x] `npm run build:types`, `npm run lint` clean.
 
   **Dependencies:** None.
 

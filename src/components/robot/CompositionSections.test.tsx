@@ -534,3 +534,130 @@ describe('CompositionDetailsSection — Articulation row (Robot Performance Task
     expect(screen.getByRole('button', { name: fill('ui.help', { name: CONTENT['probe.composition.accents'].human }) })).toBeTruthy();
   });
 });
+
+// docs/specs/COMPANY_MELODY.md §1.9 (docs/tasks/COMPANY_MELODY.md Task 17): while a robot sings a chair, its own melody
+// is not heard, so the controls that shape it are dimmed, their values kept, with one note above the box saying why.
+// Octave Min and Max stay live (a chair sings in its own range), and so does the dev Click Track (it overrides the seat).
+describe('a chair: the dim and the note (company melody Task 17)', () => {
+  const RHYTHM_HANDLERS = { onDensityChange: () => {}, onMotifLengthChange: () => {}, onPitchRepeatChange: () => {}, onNoteVarianceChange: () => {}, ...JOURNEY_HANDLERS };
+  const DETAILS_HANDLERS = { onRestsChange: () => {}, onAccentsChange: () => {}, onOctaveMinChange: () => {}, onOctaveMaxChange: () => {} };
+  const RHYTHM_SLIDERS = [/density/i, /phrase length/i, /pitch repeat/i, /note variance/i, /max intensity/i];
+  const JOURNEY_OPTIONS = ['Own', 'Company', 'Fleet'];
+  const NOTE = () => CONTENT['probe.composition.syncing'].human;
+  const isDimmed = (el: HTMLElement) => el.getAttribute('data-disabled') === '';
+  const slider = (name: RegExp) => screen.getByRole('slider', { name });
+  const clickTrack = () => screen.getByRole('switch', { name: /Click Track/i }) as HTMLButtonElement;
+  const notes = () => screen.queryAllByRole('note');
+  // Every value away from the ones that dim a control on their own (Phrase Length 0 dims Pitch Repeat, Max Intensity 0
+  // dims Journey), so a dim seen here is the chair's.
+  const LIVE = { rhythmicMotifLength: 4, journeyMaxIntensity: 6, journey: 'company', pitchRepeat: 30, rests: 35, accents: 80 } as const;
+
+  function renderRhythm(extra: { chair?: boolean; disabled?: boolean } = {}) {
+    return render(
+      <CompositionRhythmMelodySection value={makeValue(LIVE)} {...RHYTHM_HANDLERS} onClickTrackActiveChange={() => {}} {...extra} />,
+    );
+  }
+  function renderDetails(extra: { chair?: boolean; disabled?: boolean } = {}, h: Partial<typeof DETAILS_HANDLERS> = {}) {
+    return render(<CompositionDetailsSection value={makeValue({ ...LIVE, octaveRange: [2, 6] })} {...DETAILS_HANDLERS} {...h} {...extra} />);
+  }
+
+  beforeEach(() => {
+    mockDevTuning = true;
+    stubMatchMedia({ mobile: false, tablet: false });
+  });
+
+  describe('Rhythm & Melody', () => {
+    it('a chair dims Density, Phrase Length, Pitch Repeat, Note Variance, Max Intensity and Journey', () => {
+      renderRhythm({ chair: true });
+      for (const name of RHYTHM_SLIDERS) expect(isDimmed(slider(name)), String(name)).toBe(true);
+      for (const name of JOURNEY_OPTIONS) expect(isDimmed(screen.getByRole('radio', { name })), name).toBe(true);
+    });
+
+    it('a chair keeps every stored value on show', () => {
+      renderRhythm({ chair: true });
+      expect(slider(/density/i).getAttribute('aria-valuenow')).toBe('50');
+      expect(slider(/phrase length/i).getAttribute('aria-valuenow')).toBe('4');
+      expect(slider(/pitch repeat/i).getAttribute('aria-valuenow')).toBe('30');
+      expect(slider(/max intensity/i).getAttribute('aria-valuenow')).toBe('6');
+      expect(screen.getByRole('radio', { name: 'Company' }).getAttribute('aria-checked')).toBe('true');
+    });
+
+    it('a chair leaves the dev Click Track live', () => {
+      renderRhythm({ chair: true });
+      expect(clickTrack().disabled).toBe(false);
+    });
+
+    it('a chair renders one note, the content line, above the box', () => {
+      const { container } = renderRhythm({ chair: true });
+      expect(notes()).toHaveLength(1);
+      expect(notes()[0].textContent).toBe(NOTE());
+      const box = container.querySelector('[data-panel-id="robotOptions.rhythmMelody.p1"]')!;
+      expect(box.contains(notes()[0])).toBe(false);
+      expect(!!(notes()[0].compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    });
+
+    it.each([[false], [undefined]])('chair %s dims nothing and renders no note', (chair) => {
+      renderRhythm({ chair });
+      for (const name of RHYTHM_SLIDERS) expect(isDimmed(slider(name)), String(name)).toBe(false);
+      for (const name of JOURNEY_OPTIONS) expect(isDimmed(screen.getByRole('radio', { name })), name).toBe(false);
+      expect(clickTrack().disabled).toBe(false);
+      expect(notes()).toHaveLength(0);
+    });
+
+    it('disabled alone dims everything as before, the Click Track included, and renders no note', () => {
+      renderRhythm({ disabled: true });
+      for (const name of RHYTHM_SLIDERS) expect(isDimmed(slider(name)), String(name)).toBe(true);
+      for (const name of JOURNEY_OPTIONS) expect(isDimmed(screen.getByRole('radio', { name })), name).toBe(true);
+      expect(clickTrack().disabled).toBe(true);
+      expect(notes()).toHaveLength(0);
+    });
+
+    it('disabled with a chair still dims the Click Track', () => {
+      renderRhythm({ chair: true, disabled: true });
+      expect(clickTrack().disabled).toBe(true);
+    });
+  });
+
+  describe('Details', () => {
+    it('a chair dims Rests and Accents and leaves Octave Min and Max live', () => {
+      renderDetails({ chair: true });
+      expect(isDimmed(slider(/^rests/i))).toBe(true);
+      expect(isDimmed(slider(/^accents/i))).toBe(true);
+      expect(isDimmed(slider(/octave min/i))).toBe(false);
+      expect(isDimmed(slider(/octave max/i))).toBe(false);
+    });
+
+    it('a chair keeps the stored values, and an octave step still reaches its handler', () => {
+      const onOctaveMinChange = vi.fn();
+      const onRestsChange = vi.fn();
+      renderDetails({ chair: true }, { onOctaveMinChange, onRestsChange });
+      expect(slider(/^rests/i).getAttribute('aria-valuenow')).toBe('35');
+      expect(slider(/^accents/i).getAttribute('aria-valuenow')).toBe('80');
+      fireEvent.keyDown(slider(/octave min/i), { key: 'ArrowRight' });
+      fireEvent.keyDown(slider(/^rests/i), { key: 'ArrowRight' });
+      expect(onOctaveMinChange).toHaveBeenCalledWith(3);
+      expect(onRestsChange).not.toHaveBeenCalled();
+    });
+
+    it('a chair renders one note, the content line, above the box', () => {
+      const { container } = renderDetails({ chair: true });
+      expect(notes()).toHaveLength(1);
+      expect(notes()[0].textContent).toBe(NOTE());
+      const box = container.querySelector('[data-panel-id="robotOptions.details.p1"]')!;
+      expect(box.contains(notes()[0])).toBe(false);
+      expect(!!(notes()[0].compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    });
+
+    it.each([[false], [undefined]])('chair %s dims nothing and renders no note', (chair) => {
+      renderDetails({ chair });
+      for (const name of [/^rests/i, /^accents/i, /octave min/i, /octave max/i]) expect(isDimmed(slider(name)), String(name)).toBe(false);
+      expect(notes()).toHaveLength(0);
+    });
+
+    it('disabled alone dims all four as before, the octaves included, and renders no note', () => {
+      renderDetails({ disabled: true });
+      for (const name of [/^rests/i, /^accents/i, /octave min/i, /octave max/i]) expect(isDimmed(slider(name)), String(name)).toBe(true);
+      expect(notes()).toHaveLength(0);
+    });
+  });
+});
