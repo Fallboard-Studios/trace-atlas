@@ -123,6 +123,9 @@ As Claude read it back, five brackets, "total" being the groups' fullness added 
   ("correct") with its consequence in front of him: a company alone at the start of a song, at a rating of 25 or 30,
   plays its melody with about half its notes taken out, and the melody as written is first heard when a section
   reaches the middle of the scale.
+  **Moved 2026-12-04, after the spec:** shown that his table then gave a melody as written only from a rating of
+  about 80, he moved "as written" to **25** ("how's 25?"; [spec](../specs/HOW_BUSY.md) §1.6 and Q7). Read "50" in
+  the bullets below as that point on the scale. A company alone at 25 or 30 now plays its melody as written.
 - **The changes are the ones the app has.** Below 50 notes are tied away; above 50 notes are split, gaps filled,
   octaves jumped and pitches shifted ([melodyDevelopment.ts](../../src/engine/melodyDevelopment.ts)). Only what picks
   the amount is new.

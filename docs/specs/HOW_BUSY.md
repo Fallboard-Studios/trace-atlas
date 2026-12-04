@@ -13,11 +13,13 @@
 **Status:** spec written 2026-12-04 from the confirmed intent [docs/intent/how-busy.md](../intent/how-busy.md)
 (`interview-me`, 2026-12-04: ten questions and the restate). Roadmap
 [100](../todo/roadmap.md#100-how-busy-a-songs-intensity-map-sets-who-is-out-and-how-developed-they-play), Stage 3 of
-[plan.md](../todo/plan.md), step 3 of [songs and sections](../ideas/songs-and-sections.md#scope-in-order). **Awaiting
-Crawford's approval.** Nothing is built. The plan is [docs/tasks/HOW_BUSY.md](../tasks/HOW_BUSY.md), written the
-same day on this spec's defaults, before his answers. §7.1 puts the intent's eight assumptions in front of
-him again, §7.2 lists what this spec filled in on its own, §7.3 holds every first-cut number in one place for him to
-strike, and §7.4 has the eight questions that need his answer.
+[plan.md](../todo/plan.md), step 3 of [songs and sections](../ideas/songs-and-sections.md#scope-in-order).
+**Crawford answered §7.4's eight questions on 2026-12-04:** one branch; join ratings; the level behind as his Volume
+at three quarters (not the default); the fade as written; the group in front admitted first on a low Robot Load (not
+the default); all thirteen theme rows; "as written" moved from 50 to 25 (his number); the three CLAUDE.md lines.
+§7.1's ten were put to him in plain terms with them and he struck none. Nothing is built. The plan is
+[docs/tasks/HOW_BUSY.md](../tasks/HOW_BUSY.md). §7.2 lists what this spec filled in on its own and §7.3 holds every
+first-cut number in one place; both are still his to strike, and Gate A measures the numbers.
 
 **Where the facts come from.** Everything marked **(code)** was read on 2026-12-04 on `docs/how-busy-intent`, which
 sits on `main` at d8a9940b with roadmap 99 merged and archived (PRs #676, #677). Numbers marked **(measured)** are the
@@ -43,7 +45,7 @@ Four pieces, built in order and judged together at one listen.
 |---|---|---|
 | `song-maps` | The song map and the section maps, rolled from the world's key and the theme's three new bands; the rating on a bar | — |
 | `groups-out` | Who is out bar by bar: a laid section's groups and their spells, and the lifecycle's two moves read from them | `song-maps` |
-| `fullness` | Each group's fullness on a bar, and what the engine does with it: the notes, who sings, the level behind, the fade in, the `?debug` line | `groups-out` |
+| `fullness` | Each group's fullness on a bar, and what the engine does with it: the notes, who sings, the level behind, the fade in, the group in front admitted first on a low Robot Load (Q5), the `?debug` line | `groups-out` |
 | `journey-removal` | The Journey control and the journeys' walks taken out; an old save or link still loads | `fullness` (the engine must no longer read a journey) |
 
 Build order: `song-maps` → `groups-out` → `fullness` → `journey-removal`, on **one branch** (§6; Q1). The first two
@@ -262,25 +264,35 @@ The chorus of §1.5, with weights 1.9 (in front), 1.2 and 1.6 and a take of 0.8:
 | 15 (the join, in at full) | 58 | 3 | 70 | 28 | 18 | 24 |
 | 32 | 70 | 3 | 104 | 42 | 27 | 35 |
 
-**What the table gives, which he should see before the listen.** Shared out this way, a group sits at about a third
-or less until the rating reaches 75, however many are out (one group at 33; two at 25 each at 50; three at 33 each at
-66; four at about 33 each at 75). A group passes 50, its melody as written, at a rating of about 80 in a world of
-four groups. So for most of most songs every group plays its melody with notes taken out, and everything busier
-than written happens in the top fifth of the scale. A song whose sections all stay under about 80 never plays a
-melody as written. Under Classic's first cut the song map's high end is drawn from 70 to 100 and a chorus leans 10
-over it, so that is a minority of songs; how large is not known until the run counts it. This is the table as he
-wrote it with 50 as written, and he confirmed its consequence for the start of a song. The run prints how often a
-group is at 50 or over (§5.3), and Gate A is where he moves it if it is too thin. The levers are the theme's high
-band, the allowance, and where "as written" sits on the scale.
+**Where "as written" sits (Q7, his answer).** Shared out this way, a group sits at about a third or less until the
+rating reaches 75, however many are out (one group at 33; two at 25 each at 50; three at 33 each at 66; four at
+about 33 each at 75). With 50 as the melody as written, this spec's first reading, a group reached it only at a
+rating of about 80, and a song that stayed under that never played a melody whole. Crawford moved it on 2026-12-04
+("how's 25?"): **`FULLNESS_AS_WRITTEN` is 25,** the number his table shares out around.
+
+| Groups out | The rating at which the average group plays as written |
+|---|---|
+| One | 25 |
+| Two | 50, the top of the bracket (the group in front sooner: from about 38 at the most uneven weights) |
+| Three | about 59 to 63, by the take |
+| Four | about 67 to 74, by the take |
+
+Just after a join the groups out sit under it (about 17 each at 34 and at 51), a third of the way to one note a
+bar, and fill back to it across the bracket. From 75 up every group climbs past it to its busiest. **The price:** a
+song's quiet opening is no longer thin. One group alone at a rating of 25 or 30 plays its melody as written, where
+with 50 it played about half of it, the consequence he confirmed in the interview. If an opening should still be
+thin, the lever is the theme's low band. The run prints how often a group is at as written or over (§5.3), and Gate
+A reads it.
 
 ### 1.7 Fullness to notes
 
-- **A robot's position** comes from its group's fullness on the bar (`positionAtFullness`):
-  - at 50, position 0: the melody as written;
-  - under 50, `−round((50 − fullness) ÷ 50 × its calm limit)`: at 0, the bar's first note alone;
-  - over 50, `round((fullness − 50) ÷ 50 × its Max Intensity)`: at 100, its Max Intensity.
+- **A robot's position** comes from its group's fullness on the bar (`positionAtFullness`), around
+  `FULLNESS_AS_WRITTEN` (25; Q7):
+  - at 25, position 0: the melody as written;
+  - under 25, `−round((25 − fullness) ÷ 25 × its calm limit)`: at 0, the bar's first note alone;
+  - over 25, `round((fullness − 25) ÷ 75 × its Max Intensity)`: at 100, its Max Intensity.
 - **The sparse side is the song's.** The cap that held a robot at Max Intensity 0 still goes: it thins with its
-  group below 50 and plays as written from 50 up.
+  group below 25 and plays as written from 25 up.
 - **A group's robots share its fullness** (§7.1), each scaled by its own Max Intensity and its own melody's calm
   limit. A seeded company's members take both from their founder's fields and rhythm, so they move together.
 - **The changes are today's.** `developMelody` is handed the position as now. Nothing in the splits, fills, jumps,
@@ -289,8 +301,8 @@ band, the allowance, and where "as written" sits on the scale.
   meaning: the key is the robot's company in this world (the fleet's, for a freelancer) and the "trip" is the song.
   So the order a company's notes are added or taken away in is the same every time a section of that song comes
   round, and a different one in the next song.
-- **The performance follows fullness** (§7.1): the level `stepNotes` reads is `(fullness − 50) ÷ 50`, from −1 to 1,
-  in place of the journey's. It is the group's, whatever a robot's Max Intensity (**A13**): a robot at 0 plays no
+- **The performance follows fullness** (§7.1): the level `stepNotes` reads runs from −1 at 0 through 0 at as
+  written to 1 at 100 (`(fullness − 25) ÷ 25` under 25, `(fullness − 25) ÷ 75` over it), in place of the journey's. It is the group's, whatever a robot's Max Intensity (**A13**): a robot at 0 plays no
   busier than written at 100, but its notes shorten and its accents deepen with its group's.
 - **A chair follows its lead's developed bar,** as roadmap 99 built it; the lead's bar is now the bar at the
   company's fullness.
@@ -316,17 +328,22 @@ band, the allowance, and where "as written" sits on the scale.
 
 ### 1.9 In front and behind
 
-- **Every robot of a group behind plays at `BEHIND_GAIN` (0.75) on its bus,** for its whole spell: about 2.5 dB
-  down (Q3). The group in front plays at its own level.
-- **Whichever kind of group is in front or behind** (**A16**): a company behind freelancers is at 0.75 as freelancers
-  behind a company are. The intent has the group in front "at full volume, whether it is a company or the
-  freelancers".
-- **This ends roadmap 99's "nobody is dipped".** The lead's lift stays a fact about one company: a company behind
-  that sings by seat still has its lead 3 dB over its chairs, and the whole company 2.5 dB down.
-- **Where.** One more factor in `busGainTarget`, beside the lifts: read from the laid section once a measure, with
-  the seats, and written where it moved with the lifts' ramp. A group behind that becomes the group in front on a
-  section's first bar comes up on that bar line. `?floor=off` leaves it out, so the switch still means "every robot
-  at its Volume" (**A17**).
+- **Every robot of a group behind is read at three quarters of its Volume** (`BEHIND_VOLUME`, 0.75), for its whole
+  spell (Q3, his answer): its bus sits where it would with its Volume slider at three quarters of where it is. On
+  the slider's taper that is 10 dB down for a robot at full Volume and less for a quieter one: 6.5 to 8.5 dB on a
+  seeded robot (seeded Volumes run from 65 to 85 %), close to Highlight's 10 dB dip. The slider does not move and
+  nothing is saved. The group in front plays at its own level.
+- **Whichever kind of group is in front or behind** (**A16**): a company behind freelancers is turned down as
+  freelancers behind a company are. The intent has the group in front "at full volume, whether it is a company or
+  the freelancers".
+- **This ends roadmap 99's "nobody is dipped".** The lead's lift stays a fact about one company: it reads voices,
+  not Volume, so a company behind that sings by seat keeps it. A seeded company's members share their founder's
+  Volume and come down together, the lead still 3 dB over its chairs. Where the user has set a company's Volumes
+  apart, the louder robot comes down further, so the company's own balance narrows a little while it is behind.
+- **Where.** In `busGainTarget`, the Volume position is multiplied by the robot's level behind before the taper. It
+  is read from the laid section once a measure, with the seats, and written where it moved with the lifts' ramp. A
+  group behind that becomes the group in front on a section's first bar comes up on that bar line. `?floor=off`
+  leaves it out, so the switch still means "every robot at its Volume" (**A17**).
 
 ### 1.10 The fade in
 
@@ -378,9 +395,19 @@ is unchanged in shape; `writeSongMoves` reads spells where it read the cast:
 
 - **Mute, Solo and the Audio Load budget are not read** by the maps, the groups or the fullness, as the cast and the
   seats do not read them.
-- **The phone's cap stands** (§7.1), with one consequence worth his eye (Q5). A robot already sounding keeps its
-  slot. So when a group stays out from one section into the next as a group behind, on a low Robot Load it holds the
-  slots, and the section's own group, arriving on that bar line, can be the one that waits.
+- **The phone's cap stands, and the group in front is admitted first** (Q5, his answer). Today a robot already
+  sounding keeps its slot, so a group that stayed out into the next section as a group behind would hold the slots
+  on a low Robot Load, and the section's own group could be the one that waits. So the budget's admission gains one
+  rank: **Solo, then Highlight, then the group in front, then everyone else** (**A22**).
+  - A robot of the playing section's group in front that is not sounding takes a free slot, else the slot of the
+    newest robot of the lowest rank: a group behind's, or a late robot's on its way home. That robot stands by, as
+    one a Solo puts out does today.
+  - One that finds only the group in front, Highlights and Solos in the slots waits, first come first served.
+  - When the cap falls, the lowest rank gives up its slots first.
+  - The budget reads who is in front from the laid section (`frontIds`) and reconciles when that changes, so a group
+    behind that becomes the group in front on a bar line takes its slots then, and a group that was in front and
+    stays out behind drops to the lowest rank on the same bar line.
+  - With no song laid, the order is today's.
 - **Backlog [98](../todo/backlog.md#98-songs-a-tempo-drag-up-can-empty-an-outro-for-two-bars)** is not fixed and not
   aimed at. Its cause (a robot recalled on the old forecast keeps its moves) is untouched. An outro with more than
   one group out is harder to empty, so it may be seen less; the run does not drag the tempo and cannot say.
@@ -450,9 +477,11 @@ src/engine/
 ├── companySeats.ts                  # seatsAt(roster, onOwn)
 ├── audioEngine/melodyRegistry.ts    # barOnMeasure reads a robot's fullness, not journeyAt
 ├── audioEngine/busLifts.ts          # + the level behind and the fade's share, taken once a measure
-├── audioEngine/headroom.ts          # + BEHIND_GAIN
+├── audioEngine/headroom.ts          # + BEHIND_VOLUME
 └── AudioEngine.ts                   # stepNotes reads the laid section of the measure and hands its parts in;
-                                     #   busGainTarget's two new factors; the fade's ramp on the bar line
+                                     #   busGainTarget reads the level behind and the fade's share
+src/utils/audioBudget.ts             # reconcileSounding: the group in front ranks over the rest (§1.12, Q5)
+src/systems/audioBudgetSystem.ts     # hands the playing section's group in front to the admission
 src/types/song.ts                    # LaidGroup; LaidSection: + map, take, groups; cast gives way to groups
 src/data/songTables.ts               # + the lean and tilt of each section type (§1.4)
 src/data/bands/bandKeys.ts           # + 'song.direction', 'song.low', 'song.high'
@@ -483,7 +512,8 @@ src/utils/sessionDiff.ts, src/utils/worldDiffCodec.ts
 docs/SONG_SYSTEM.md                  # the song map, the section maps, the rating, the groups and their spells, the step
 docs/MELODY_SYSTEM.md                # "The melody journey" becomes fullness; the two settings become one
 docs/ROBOT_LIFECYCLE.md              # the moves table on spells; a join and a leave partway
-docs/AUDIO_SYSTEM.md                 # the level behind and the fade in on the bus; the level the performance follows
+docs/AUDIO_SYSTEM.md                 # the level behind and the fade in on the bus; the level the performance follows;
+                                     #   the Audio Load budget's new rank
 docs/COMPANIES.md                    # the Journey option gone; who sings by seat
 docs/SESSION_STORAGE.md              # the retired field and link code
 docs/PROCEDURAL_GENERATION.md        # the new streams and band keys
@@ -495,7 +525,7 @@ docs/tasks/HOW_BUSY.md               # the plan, from TASK_TEMPLATE.md, once thi
 ```
 
 `harmonySystem.ts`, `melodyGenerator.ts`, `loudnessFloor.ts`, `stationFadeSystem.ts`, `workLoop.ts`,
-`audioBudgetSystem.ts`, `audioBudget.ts`, `founder.ts`, the company store and every component but the two
+`founder.ts`, the company store and every component but the two
 Composition sections, the two screens that feed them and the dev overlay are untouched.
 
 ---
@@ -528,7 +558,8 @@ Composition sections, the two screens that feed them and the dev overlay are unt
   Gate A and Gate B record.
 - Any change to how the cast deals or turns its groups, to the recall lead, the station fade or the docking machine.
 - Any change to `developMelody`'s changes, or to Max Intensity's range.
-- Any change to how the Audio Load budget admits robots (Q5).
+- Any change to how the Audio Load budget admits robots beyond the one rank Q5's answer adds (§1.12), or to its
+  caps.
 - A field on `Robot`, `Company` or `Locale` beyond the laid section; anything saved or linked.
 - A control or readout of a map, a rating or a fullness (the `?debug` line is the one exception).
 - A mix move beyond the level behind (Stage 6's).
@@ -619,7 +650,7 @@ export function songGroups(roster: readonly CastRobot[], songIndex: number): str
 export interface Part {
   /** Its group's fullness, 0 to 100. */
   fullness: number;
-  /** Its group is behind: BEHIND_GAIN on its bus. */
+  /** Its group is behind: its bus is read at BEHIND_VOLUME of its Volume. */
   behind: boolean;
   /** Its group plays its members' own melodies: no seat. */
   own: boolean;
@@ -631,23 +662,36 @@ export interface Part {
  *  section and the measure, nothing else. */
 export function partsAt(section: LaidSection, measure: number): ReadonlyMap<string, Part>;
 
+/** The robots of the section's group in front (spec §1.12): what the Audio Load budget admits first. */
+export function frontIds(section: LaidSection): readonly string[];
+
 /** The fullness of each of `weights`' groups at `rating` (spec §1.6): the total by the bracket's allowance and the
  *  take, shared by weight; the straight climb to 100 over 75. Pure. */
 export function groupFullness(rating: number, weights: readonly number[], take: number): number[];
 
 // src/engine/melodyDevelopment.ts
 
-/** A robot's position at its group's fullness (spec §1.7): 0 at 50; down to minus its calm limit at 0; up to its
- *  Max Intensity at 100; whole changes, rounded alike on both sides. Pure. */
+/** A robot's position at its group's fullness (spec §1.7): 0 at FULLNESS_AS_WRITTEN (25); down to minus its calm
+ *  limit at 0; up to its Max Intensity at 100; whole changes, rounded alike on both sides. Pure. */
 export function positionAtFullness(fullness: number, maxIntensity: number, calmLimit: number): number;
 
-/** The level the performance follows (spec §1.7): (fullness − 50) ÷ 50, −1 to 1. */
+/** The level the performance follows (spec §1.7): −1 at 0, 0 at FULLNESS_AS_WRITTEN, 1 at 100, straight between. */
 export function levelAtFullness(fullness: number): number;
 
 // src/engine/companySeats.ts
 
 /** As today, less the robots in `onOwn`, which get no seat (spec §1.8). */
 export function seatsAt(roster: readonly SeatRobot[], onOwn?: ReadonlySet<string>): ReadonlyMap<string, Seat>;
+
+// src/utils/audioBudget.ts
+
+export interface AdmissionRanks {
+  soloIds: readonly string[];
+  highlightIds: readonly string[];
+  /** The robots of the playing section's group in front (spec §1.12, Q5): ranked over the rest, under a
+   *  Highlight. Absent or empty, the order is today's. */
+  frontIds?: readonly string[];
+}
 ```
 
 | Stream | Draws (a fixed count, used or not) |
@@ -721,23 +765,24 @@ tempo and the companies do; the gap has neither; `runEnd` runs through a spell t
 into one that starts on the next's first, and stops at a spell that ends partway; `entranceOf` finds a spell later
 in the section playing before one in a section to come; `chordRowAt` gives the rows it gives today.
 
-**`melodyDevelopment.test.ts`** — `positionAtFullness`: 0 at 50, minus the calm limit at 0, Max Intensity at 100,
-whole and monotone between; a Max Intensity of 0 gives a negative position under 50 and 0 from 50 up; a one-note
-melody stays at 0. `levelAtFullness`: −1, 0 and 1 at 0, 50 and 100. The same group and song give the same order
+**`melodyDevelopment.test.ts`** — `positionAtFullness`: 0 at 25, minus the calm limit at 0, Max Intensity at 100,
+whole and monotone between; a Max Intensity of 0 gives a negative position under 25 and 0 from 25 up; a one-note
+melody stays at 0. `levelAtFullness`: −1, 0 and 1 at 0, 25 and 100. The same group and song give the same order
 draws, and another song others.
 
 **`companySeats.test.ts`** — `seatsAt` with `onOwn`: a company wholly on its own melodies has no seats; with none,
 today's seats exactly; a member moved in mid-section (not in the set) is a lead alone.
 
-**`audioEngine/melodyRegistry.test.ts`** — a robot's bar is its home melody at fullness 50, thinned below it and
+**`audioEngine/melodyRegistry.test.ts`** — a robot's bar is its home melody at fullness 25, thinned below it and
 developed above it to its Max Intensity; a robot at Max Intensity 0 thins; two members of a seeded company at one
 fullness make the same rhythm changes; the entries carry the fullness's level; a chair follows its lead's bar at
 the company's fullness; a robot with no part plays its home bar at level 0; a developed bar is rebuilt when the
 fullness moves the position and reused when it does not. Mutant: the calm side capped by Max Intensity.
 
 **`AudioEngine.test.ts`** — `stepNotes` reads the laid section of the measure, one bar ahead of the lifecycle's tick
-included, and the two agree; a group behind's bus target carries `BEHIND_GAIN` and the group in front's does not; a
-company behind that sings by seat keeps its lead's lift under it; a company behind on its own melodies has no seat
+included, and the two agree; a group behind's bus target is its Volume at `BEHIND_VOLUME` (10 dB down at full
+Volume, 6.5 dB at 65 %) and the group in front's is its own; a company behind that sings by seat keeps its lead's
+lift under it; a company behind on its own melodies has no seat
 and no lift; a fading group's bus rises across each bar of its fade and holds at its level after; `?floor=off`
 leaves every robot at its Volume. Mutants: the level behind applied to the group in front; the fade read from the
 clock.
@@ -749,6 +794,12 @@ out in two sections in a row stays out; the ending and the gap as today; the pro
 `replayLifecycle`) through a join partway, a boundary and an ending.
 
 **`lifecycleSim.test.ts`** — the always-on rows still hold on the new step.
+
+**`audioBudget.test.ts`, `audioBudgetSystem.test.ts`** — a robot of the group in front takes a free slot, else the
+newest slot of the lowest rank, and waits when every slot holds the group in front, a Highlight or a Solo; a
+Highlight and a Solo still outrank it; a falling cap puts out the lowest rank first; with no front ids every case
+of today's passes unmodified. The system hands in the playing section's group in front and reconciles when it
+changes with no robot docking; with no song laid it hands in none. Mutant: the group in front ranked with the rest.
 
 **`resolveBands.test.ts`, `classic.test.ts`** — the three new keys are in every theme's resolved table, each inside
 its field (a rating 0 to 100, low under high, weights not all 0).
@@ -781,16 +832,18 @@ world, at 25, 60, 100 and 160 BPM), under Classic and then each theme:
   and the share of bars over 4, 8 and 12, the Robot Load's caps;
 - **joins and leaves partway:** how many a song; the share of verses and choruses long enough to have one; the
   shortest spell in seconds; fades against in-at-full;
-- **how thin it is:** each group's fullness as a spread; the share of group-bars at 50 or over, by song and over
-  all; the share of songs in which no group ever reaches 50 (§1.6's consequence);
+- **how thin it is:** each group's fullness as a spread; the share of group-bars at as written (25) or over, by song
+  and over all; the share of songs in which no group ever reaches it; the fullness of a song's first bar (§1.6's
+  price);
 - **notes a bar:** the notes all robots out play in a bar, by bracket (the home melodies as
   `melodyDevelopment.worlds.test.ts` composes them, developed at each robot's position), so a quiet section is shown
   to be quiet;
 - **a join's thinning:** on the bar a group joins, how far the fullness of the groups already out falls;
 - **by seat or own:** the share of spells of a company behind on its own melodies, by where in the bracket it
   joined;
-- **the phone:** on bars where a group stays out behind an arriving group in front, how many of the group in front
-  would wait at a Robot Load of 4 and of 8 (Q5).
+- **the phone:** at a Robot Load of 4 and of 8, under the new rank (Q5): how often a robot of a group behind is put
+  out to make room for the group in front, how many a song, and how often a robot of the group in front still waits
+  (a group in front larger than the cap).
 
 **The song run and the loop sim again** (`npm run sketch:songs`): song lengths, casts and the readiness rows on the
 new step, beside the numbers in [SONG_SYSTEM.md](../SONG_SYSTEM.md#the-runs-and-the-gates). Late members and
@@ -802,12 +855,13 @@ closed at the measured cost.
 
 **In the browser,** `?debug` on, on Kryndara (12, 68): a song watched end to end with the busy line; a join partway
 with a fade and one without; a leave partway; a robot moved out of a group behind mid-section; a tempo drag across a
-join.
+join; and at a Robot Load of 4, a section whose own group arrives while another group stays out behind.
 
 ### 5.4 Gates (stop)
 
 - **On paper.** Crawford answers §7.4, keeps or strikes §7.1's eight, and strikes or keeps §7.3's numbers and its
-  theme table. His answers are written into this spec.
+  theme table. His answers are written into this spec. **Done 2026-12-04** for §7.4 and §7.1; §7.3's numbers stand
+  as first cuts for Gate A.
 - **Gate A, the numbers.** After `song-maps` and `groups-out` (the bands, the two pure modules, the laid section,
   the lifecycle's moves on spells) and the busy run; before the engine is wired. He reads the run and keeps or moves
   the first cuts. Nothing is heard yet.
@@ -816,7 +870,9 @@ join.
   its companies deleted by hand, since no seeded world has none. **It passes if a last chorus is usually fuller than
   a first, songs differ in where they fill out, a quiet section sounds quiet, and a group joining never sounds like
   a mistake.** With it: the level behind by ear; the fade's length; a join's thinning; a melody thinned to half
-  still read as its company's tune; one phone. Numbers first, then his ear, then his phone. What he moves is
+  still read as its company's tune; a song's opening at "as written" 25; one phone, on a low Robot Load, where a
+  robot of a group behind put out for the group in front must not sound like a mistake either. Numbers first, then
+  his ear, then his phone. What he moves is
   recorded in "As built".
 
 ### 5.5 Success criteria
@@ -838,8 +894,11 @@ First cuts; Gate A may move any of them.
 - The place in a shape that holds a song's highest rating differs between songs: at least three places for each
   shape over the 121 worlds, with the spread printed (the run).
 - The notes robots out play in a bar rise from each bracket to the next, at the median (the run).
-- A robot at Max Intensity 0 thins under 50 and never plays busier than written (tests).
-- A group behind is `BEHIND_GAIN` down and the group in front is not; a fade rises from 0 over its bars (tests).
+- A robot at Max Intensity 0 thins under 25 and never plays busier than written (tests).
+- A group behind is read at `BEHIND_VOLUME` of its Volume and the group in front is not; a fade rises from 0 over
+  its bars (tests).
+- At any cap, a robot of the group in front waits only when every slot holds the group in front, a Highlight or a
+  Solo (tests).
 - An untouched world saves and shares as no overrides; a save and a link that carry a Journey setting load (tests).
 - No Journey control on any screen; Max Intensity is live (tests).
 - Gate A's tables in the plan's Results; Gate B passed with his answers in an "As built" section; §2's docs updated;
@@ -878,11 +937,14 @@ them. Each is built on below; strike any.
 | 4 | The performance follows fullness: shorter notes and deeper accents when busy, quieter notes when sparse | §1.7; A13 |
 | 5 | A group can leave partway, when the rating falls | §1.5; a leave is the ordinary trip home |
 | 6 | Nothing new is saved, and an old save or link with a Journey setting still loads | §1.2, §1.13 |
-| 7 | The phone's cap stands | §1.12; Q5 names what it costs |
+| 7 | The phone's cap stands | §1.12; Q5's answer keeps the cap and changes who is admitted first |
 | 8 | From 34 to 50 the two groups add up to the rating (the other reading: each at the rating) | §1.6 |
 
 Two more were Claude's readings, in the read-back he answered without objecting: **the rating moves bar by bar and
 the small sections have maps too** (§1.4, A4), and **the section's own company always sings by seat** (§1.8).
+
+**Put to him again on 2026-12-04,** all ten in plain terms beside §7.4's questions ("strike any"). He answered the
+eight questions and struck none of these, so each stands.
 
 ### 7.2 What this spec filled in (each is Claude's, not Crawford's)
 
@@ -917,6 +979,9 @@ the small sections have maps too** (§1.4, A4), and **the section's own company 
 - **A20. No perf gate.** The cost is measured and reported (§5.3).
 - **A21. The three performance constants and `journeyMaxIntensity` keep their names.** Renaming them is churn with
   no behaviour.
+- **A22. "Put the group in front ahead" is a rank, not a reserve of slots** (added 2026-12-04 with Q5's answer):
+  under a Highlight, over everyone else, and it puts out the newest robot of the lowest rank as a Solo does today.
+  The other reading holds slots empty for a group in front that has not arrived.
 
 ### 7.3 The first cuts, in one table
 
@@ -927,6 +992,7 @@ Every number below is Claude's unless marked his. Strike or change any on paper;
 | The brackets | 33, 50, 66, 75 (**his**) | — |
 | The allowances | 1.5 at 66, 1.75 at 75 (**his**) | — |
 | No group over double another | weights 1 to 2 (**his limit**) | — |
+| The melody as written | a fullness of 25 (**his**, Q7; this spec's first reading was 50) | `FULLNESS_AS_WRITTEN` |
 | A song map's points | two 70 %, three 20 %, four 10 % | `SONG_MAP_POINT_ODDS` |
 | How far a middle point bends | 25 | `SONG_MAP_BEND` |
 | How far a section drifts from the song map | 8, before its lean | `SECTION_DRIFT` |
@@ -938,7 +1004,7 @@ Every number below is Claude's unless marked his. Strike or change any on paper;
 | The least spell | 36 s | `SPELL_MIN_SECONDS` |
 | A fade in | 1 in 2, 8 s | `JOIN_FADE_ODDS`, `JOIN_FADE_SECONDS` |
 | Own melodies, across a bracket | 10 % at its floor to 90 % at its top | `OWN_ODDS_MIN`, `OWN_ODDS_MAX` |
-| The level behind | 0.75, about −2.5 dB | `BEHIND_GAIN` |
+| The level behind | its Volume at three quarters: 6.5 to 8.5 dB down on a seeded robot (**his**, Q3) | `BEHIND_VOLUME` |
 
 **What a theme sets, key by key (a draft, Q6).** Three keys: the direction's odds (climb to level to fall), where
 the low end is drawn and where the high end is drawn. Each row leans on the theme's own column comments in
@@ -963,24 +1029,30 @@ the low end is drawn and where the high end is drawn. Each row leans on the them
 
 ### 7.4 Questions for Crawford
 
+**Answered 2026-12-04,** asked in plain terms: "1) A 2) A 3) B 4) A 5) B 6) A 7) B, how's 25? 8) A". Each question
+keeps its text as asked; his answer follows it. Three are not the default: Q3, Q5 and Q7.
+
 - **Q1. One branch or two?** Stage 1 took the old thing out on its own branch first; Stage 2 used one.
   - *One* (`feature/how-busy`): Journey's control is removed on it once the engine no longer reads a journey.
   - *Two:* Journey's control removed first, on its own branch and PR, with every robot travelling as seeded worlds
     already do until the second lands.
   - **Default: one.** The control only stops meaning something once fullness exists, so removing it first would
     land a change whose reason is not built yet, and a failed listen would leave the walks with no control.
+  - **Answer: one.**
 - **Q2. The count inside "up to".** Each group behind has a join rating drawn inside its bracket, and is out
   whenever the section is at or over it (A7). So low in a bracket fewer are out, and near its top the next has
   joined. The other answer is a coin for each section, which lets a section at 74 have one group out.
-  **Default: join ratings.**
+  **Default: join ratings.** **Answer: join ratings.**
 - **Q3. The 75 %.** Two readings.
   - *A gain of 0.75:* every robot behind is about 2.5 dB down, the same for all. A little less than the 3 dB a lead
     sits over its chairs.
   - *The Volume slider at three quarters of where it is:* 6.5 to 8.5 dB down on seeded robots (more for a louder
     one), close to Highlight's 10 dB dip.
   - **Default: the gain,** moved by ear at Gate B. It applies whichever kind of group is in front (A16).
+  - **Answer: the Volume slider at three quarters** (not the default). §1.9 is written on it; `BEHIND_VOLUME`
+    (0.75) takes `BEHIND_GAIN`'s place. Still his to move by ear at Gate B.
 - **Q4. The fade in.** One join partway in two fades in, over 8 seconds; a group that leaves partway gets no new
-  fade, since its trip home already ends in the station fade. **Default: as written.**
+  fade, since its trip home already ends in the station fade. **Default: as written.** **Answer: as written.**
 - **Q5. The phone.** The cap stands (§7.1), and a robot already sounding keeps its slot. So when a group stays out
   into the next section as a group behind, on a low Robot Load the section's own group can be the one that waits,
   and what is heard is the group behind at 0.75.
@@ -988,14 +1060,20 @@ the low end is drawn and where the high end is drawn. Each row leans on the them
   - *Put the group in front ahead:* the budget admits the group in front before a group behind. A change to the
     budget's admission rule, which no stage has touched.
   - **Default: leave it, and decide at Gate B with the count in hand.**
+  - **Answer: put the group in front ahead** (not the default). §1.12 has the rule, one new rank in the admission
+    (A22); the run counts what it puts out and the phone at Gate B hears it.
 - **Q6. The themes.** §7.3's table gives all thirteen themes their three keys now, struck row by row on paper. The
   listen's three worlds are Classic unless he picks a theme, so the themes are judged by the run's numbers and not
   by ear until Stage 6. The other answer builds Classic's alone and leaves the thirteen on Classic's bands until
-  then. **Default: build the table.**
+  then. **Default: build the table.** **Answer: build the table.**
 - **Q7. How thin it is.** §1.6: with his table and 50 as written, a group plays its melody as written only from a
   rating of about 80, and a song whose sections stay under that never does. Nothing to decide on paper unless he already knows
   it is wrong; the run prints the share and Gate A is where it moves. **Default: build it as written and read the
   number.**
+  - **Answer: change it now; "how's 25?"** (not the default). Worked through his table, 25 is the number it shares
+    out around (two groups at 50 are at 25 each), so a group plays as written by the top of each bracket and not
+    only from 80. §1.6 has the table and the price (a song's opening is no longer thin); §1.7 reads
+    `FULLNESS_AS_WRITTEN`. A first cut like the rest: the run prints it and Gate A reads it.
 - **Q8. CLAUDE.md.** Three lines of the reference list change; no guardrail does. Drafts:
   - `docs/ROBOT_LIFECYCLE.md`: "a cast coming out and going home whole on a section's bar line" becomes "a section's
     own group out for all of it and the groups behind for their spell of it, each coming out and going home whole on
@@ -1005,3 +1083,6 @@ the low end is drawn and where the high end is drawn. Each row leans on the them
   - `docs/MELODY_SYSTEM.md` gains "and fullness: how a group's number from the song becomes each robot's notes
     (roadmap 100)".
   - **Default: the three lines,** written on the branch that builds what they name.
+  - **Answer: the three lines,** their wording shown to him before the commit. Q5's answer adds the Audio Load
+    budget's new rank to what `docs/AUDIO_SYSTEM.md` describes; if its CLAUDE.md line needs a word for that, it is
+    shown with the three.

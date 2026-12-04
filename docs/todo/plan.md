@@ -26,8 +26,8 @@ below. A stage's own item that has no number yet takes one when its interview op
 - Roadmap [100](roadmap.md#100-how-busy-a-songs-intensity-map-sets-who-is-out-and-how-developed-they-play)
   **Development by song** — each song rolls an intensity map, and a section's rating sets how many groups are out
   and how developed each plays, in place of the journeys. Interviewed 2026-12-04
-  ([intent](../intent/how-busy.md)); the [spec](../specs/HOW_BUSY.md) is written and awaits his approval; the
-  [plan](../tasks/HOW_BUSY.md) is written on the spec's defaults.
+  ([intent](../intent/how-busy.md)); the [spec](../specs/HOW_BUSY.md)'s eight questions are answered (2026-12-04)
+  and the [plan](../tasks/HOW_BUSY.md) is written to them. Nothing is built.
 
 ## Stage 4 — The catalogue
 

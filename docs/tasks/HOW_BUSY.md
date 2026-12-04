@@ -5,17 +5,19 @@ Source intent: [docs/intent/how-busy.md](../intent/how-busy.md). Roadmap
 [100](../todo/roadmap.md#100-how-busy-a-songs-intensity-map-sets-who-is-out-and-how-developed-they-play); Stage 3 of
 [plan.md](../todo/plan.md); step 3 of [songs and sections](../ideas/songs-and-sections.md#scope-in-order).
 
-**Status:** plan written 2026-12-04 from the spec as it stands, **before Crawford's answers to its §7.4**. It is
-planned on the spec's eight defaults (Q1 one branch, Q2 join ratings, Q3 a gain of 0.75, Q4 the fade as written, Q5
-the phone's cap left and counted, Q6 all thirteen theme rows, Q7 the thinness read at Gate A, Q8 three CLAUDE.md
-reference lines), on §7.1's eight assumptions and on §7.3's first-cut numbers. His answers go into the spec and into
-Open Questions below before Task 1. Every code claim was read on `docs/how-busy-intent` (on `main` at d8a9940b) the
-same day. Nothing is built.
+**Status:** plan written 2026-12-04 on the spec's defaults, then **revised the same day to Crawford's answers to its
+§7.4** ("1) A 2) A 3) B 4) A 5) B 6) A 7) B, how's 25? 8) A"). Five are the defaults (Q1 one branch, Q2 join
+ratings, Q4 the fade as written, Q6 all thirteen theme rows, Q8 three CLAUDE.md reference lines). Three are not:
+**Q3** the level behind is his Volume at three quarters (Tasks 28 and 29), **Q5** the group in front is admitted
+first on a low Robot Load (new Tasks 18b and 30b), **Q7** "as written" is a fullness of 25, not 50 (Tasks 18, 20 and
+24). §7.1's ten were put to him in plain terms and none was struck; §7.3's numbers stand as first cuts for Gate A.
+Every code claim was read on `docs/how-busy-intent` (on `main` at d8a9940b) the same day. Nothing is built.
 
 ## Overview
 
-One branch, `feature/how-busy`, from `main` once the intent, the spec and this plan are on it (Q1). Forty-six tasks
-in seven phases. Two phases end in a stop for Crawford.
+One branch, `feature/how-busy`, from `main` once the intent, the spec and this plan are on it (Q1). Forty-eight
+tasks in seven phases: 1 to 46, and 18b and 30b, added for Q5's answer and lettered so the others keep their
+numbers. Two phases end in a stop for Crawford.
 
 1. **The bands and the maps** (Tasks 1 to 5): the three band keys, Classic's and the thirteen themes', then
    `songMap.ts`: the song map, the section maps, the rating on a bar. Pure. Nothing calls them.
@@ -24,11 +26,12 @@ in seven phases. Two phases end in a stop for Crawford.
 3. **The laid section and the lifecycle** (Tasks 12 to 16): `layOut` lays the map, the take and the groups; the step
    and the start write a robot's two moves from spells; the sims' rows; `cast` deleted. From Task 13 the live world
    has groups behind coming out, each still on its journey's walk.
-4. **The numbers** (Tasks 17 to 21): the worlds sweep, fullness as a position, the busy run's tallies and its
-   harness. Then **Gate A: the numbers** (stop), and Task 22 pins his picks.
-5. **Fullness in the engine** (Tasks 23 to 30): the registry reads a robot's part, `stepNotes` reads the measure's
-   laid section, the seats leave out a company on its own melodies, the level behind and the fade in on the bus.
-   The live world plays by fullness from Task 25.
+4. **The numbers** (Tasks 17 to 21, with 18b): the worlds sweep, fullness as a position, the admission's new rank
+   as a pure function, the busy run's tallies and its harness. Then **Gate A: the numbers** (stop), and Task 22
+   pins his picks.
+5. **Fullness in the engine** (Tasks 23 to 30, with 30b): the registry reads a robot's part, `stepNotes` reads the
+   measure's laid section, the seats leave out a company on its own melodies, the level behind and the fade in on
+   the bus, the Audio Load budget told who is in front. The live world plays by fullness from Task 25.
 6. **The overlay, Journey's removal and the runs** (Tasks 31 to 40): the `?debug` busy line, the walk and the
    Journey setting taken out, the cost run and the browser runs. Then **Gate B: the listen** (stop), and Task 41
    pins what he moved.
@@ -41,8 +44,18 @@ Three places stop for Crawford: **Gate A** after Task 21, **Gate B** after Task 
 
 Where a decision departs from the spec's §2 or §4 (whose names are "provisional; the plan pins them"), it says so.
 
-- **One branch (Q1, default).** The Journey control only stops meaning something once fullness exists, so its
+- **One branch (Q1, his answer).** The Journey control only stops meaning something once fullness exists, so its
   removal is Phase 6 of the same branch and nothing merges before Gate B.
+- **"As written" is one constant,** `FULLNESS_AS_WRITTEN` (25) in `constants/index.ts`, marked his (Q7: "how's
+  25?"). `positionAtFullness` and `levelAtFullness` are the only readers; the table's arithmetic (`groupFullness`)
+  does not know it. Moving it again is one number and Task 18's pins.
+- **The group in front is a rank in the admission (Q5, his answer; spec A22).** `reconcileSounding`'s
+  `AdmissionRanks` gains an optional `frontIds`, ranked under a Highlight and over everyone else: a robot in it
+  takes a free slot, else the slot of the newest robot of the lowest rank, which stands by as one a Solo puts out
+  does today. Absent or empty, the order is today's, so Task 18b lands with no caller changed. `frontIds(section)`
+  in `sectionGroups.ts` gives the playing section's group in front, and `audioBudgetSystem.ts` hands it in and adds
+  it to its signature, so a section's first bar reconciles even when no robot docks (Task 30b). The budget's caps,
+  its tiers and its polyphony ceiling are untouched.
 - **Three pure modules in one direction: `songForm.ts` → `sectionGroups.ts` → `songMap.ts`.** The spec's signatures
   have `songMap.ts` and `sectionGroups.ts` read a song by `songIndex`, which needs `songOf` and `castGroups` from
   `songForm.ts`, while `songForm.ts`'s `layOut` needs both modules: an import cycle. So the two new modules take
@@ -68,7 +81,7 @@ Where a decision departs from the spec's §2 or §4 (whose names are "provisiona
   25). The pure modules never read the loading context.
 - **The themes' columns come before Gate A,** not after Journey's removal as spec §6's rough order has it. The busy
   run is "under Classic and then each theme" (§5.3) and Q6's default judges the themes by the run's numbers, so the
-  thirteen rows are Task 2. Task 2 is the one task Q6's other answer removes.
+  thirteen rows are Task 2. His answer to Q6 is the whole table, so Task 2 stands.
 - **`cast` gives way to `groups` by expand and contract.** Task 12 adds `map`, `take` and `groups` to a laid
   section and keeps `cast` as it is today (the group in front's robots), so the lifecycle is unchanged in that
   commit. Tasks 13 to 15 move the step, the start and the sims to spells. Task 16 moves the last two readers (the
@@ -117,10 +130,12 @@ Where a decision departs from the spec's §2 or §4 (whose names are "provisiona
   `seatsAt(roster, ownIds(section))`.
 - **The fade is written step by step, not as one ramp a bar.** Spec §1.10 ramps the bus across each bar from the
   bar line. Every other bus write (a Volume edit, a Volume swell, Highlight, a rebuilt voice) goes through
-  `busGainTarget` and would cut a bar-long ramp short. So `takeGroupLevels(at, parts)` runs each step: a robot's
-  level is `BEHIND_GAIN` if its group is behind, times the fade's share at the step's end (`start + (end − start) ×
-  step ÷ 16`), kept by robot id in `busLifts.ts` and read by `busGainTarget` (`groupLevelOf`). The moved buses are
-  written with the lifts' one-tick ramp, so the fade is sixteen short ramps a bar. It is still read from the laid
+  `busGainTarget` and would cut a bar-long ramp short. So `takeGroupLevels(at, parts)` runs each step and keeps a
+  robot's level by id in `busLifts.ts` as two numbers: its **volume** (`BEHIND_VOLUME` if its group is behind, else
+  1) and its **share** (the fade's, at the step's end: `start + (end − start) × step ÷ 16`). `busGainTarget` reads
+  both (`groupLevelOf`): the volume multiplies the Volume position before the taper (Q3: the slider at three
+  quarters), the share multiplies the gain. The moved buses are written with the lifts' one-tick ramp, so the fade
+  is sixteen short ramps a bar. It is still read from the laid
   section, the measure and the step and nothing else, and the spec's mutant (the fade read from the clock) still
   fails. A fade's first write lands as a point at the tick's time, as a first floor lift does, so the bus is at the
   fade's floor before the first note.
@@ -146,11 +161,12 @@ Where a decision departs from the spec's §2 or §4 (whose names are "provisiona
   `SONG_RANGE_KEYS` in `bandKeys.ts`; `songBandsOf`, `currentSongBands`; `MAP_ROWS`, `MapRow` in `songTables.ts`;
   `placeName`, `songMapOf`, `MapSection`, `sectionMapsOf`, `sectionDraws`, `ratingAt` in `songMap.ts`; `songPlace`,
   `songGroups` in `songForm.ts`; `groupFullness`, `barsFor`, `TypeRoll`, `typeRollOf`, `layGroups`, `groupsOutOn`,
-  `outOn`, `borrowGroups`, `Part`, `partsAt`, `ownIds` in `sectionGroups.ts`; `spellOf` in `songForm.ts`;
-  `positionAtFullness`, `levelAtFullness`, `developmentOptionsOf`, `groupPath` in `melodyDevelopment.ts`;
-  `MeasureRead`, `readsForMeasure`, `sectionOn` in `AudioEngine.ts`; `takeGroupLevels`, `groupLevelOf`,
-  `dropGroupLevels` in `busLifts.ts`; `BEHIND_GAIN` in `headroom.ts`; `tallyBusyRun`, `formatBusyReport` in
-  `busyRun.ts`; the twelve first-cut constants of spec §7.3 under the names it gives.
+  `outOn`, `borrowGroups`, `Part`, `partsAt`, `ownIds`, `frontIds` in `sectionGroups.ts`; `spellOf` in
+  `songForm.ts`; `positionAtFullness`, `levelAtFullness`, `developmentOptionsOf`, `groupPath` in
+  `melodyDevelopment.ts`; `MeasureRead`, `readsForMeasure`, `sectionOn` in `AudioEngine.ts`; `takeGroupLevels`,
+  `groupLevelOf`, `dropGroupLevels` in `busLifts.ts`; `BEHIND_VOLUME` in `headroom.ts`; `AdmissionRanks.frontIds`
+  in `audioBudget.ts`; `tallyBusyRun`, `formatBusyReport` in `busyRun.ts`; `FULLNESS_AS_WRITTEN` and the first-cut
+  constants of spec §7.3 under the names it gives.
 
 ## Dependency Graph
 
@@ -185,15 +201,16 @@ Task 14 (lifecycle integration) ── Task 15 (the sims' rows) ── Task 16 (
 
 PHASE 4  the numbers
 Task 17 (worlds sweep — needs 11, 12)      Task 18 (positionAtFullness, levelAtFullness)
+Task 18b (the admission's rank for the group in front: pure, no caller)
 Task 19 (busy tallies: maps, who is out, joins — needs 15)
         │
-Task 20 (busy tallies: fullness, notes, own, the phone — needs 11, 18, 19)
+Task 20 (busy tallies: fullness, notes, own, the phone — needs 11, 18, 18b, 19)
         │
 Task 21 (the harness and the runs — needs 2, 17, 20)
   Checkpoint D = Gate A (stop) ── Task 22 (his picks, pinned)
 
 PHASE 5  fullness in the engine
-Task 23 (developmentOptionsOf, groupPath)      Task 26 (seatsAt onOwn)      Task 28 (BEHIND_GAIN, group levels)
+Task 23 (developmentOptionsOf, groupPath)      Task 26 (seatsAt onOwn)      Task 28 (BEHIND_VOLUME, group levels)
         │                                              │                            │
 Task 24 (registry reads a part — needs 18, 23)         │                            │
         │                                              │                            │
@@ -204,6 +221,7 @@ Task 27 (engine + useIsChair: own groups — needs 25, 26)                      
 Task 29 (engine: the level behind and the fade — needs 25, 28)
         │
 Task 30 (integration: a join, a leave, a boundary)
+Task 30b (the budget reads the group in front — needs 12, 18b)
   Checkpoint E
 
 PHASE 6  the overlay, Journey's removal, the runs
@@ -224,8 +242,8 @@ Task 42 (SONG_SYSTEM, ROBOT_LIFECYCLE)   Task 43 (MELODY, AUDIO, COMPANIES)   Ta
   Checkpoint: Complete ── his PR ── Task 46 (archive, after the merge)
 ```
 
-Independent of each other: Tasks 2 and 3; Tasks 6, 7 and 8; Tasks 17 and 18; Tasks 23, 26 and 28; Tasks 31, 32,
-34 and 36; Tasks 42, 43 and 44.
+Independent of each other: Tasks 2 and 3; Tasks 6, 7 and 8; Tasks 17, 18 and 18b; Tasks 23, 26, 28 and 30b; Tasks
+31, 32, 34 and 36; Tasks 42, 43 and 44.
 
 ## Task List
 
@@ -267,7 +285,7 @@ per task, in the repo's voice, ending with the session's attribution line. Every
 
   **Estimated scope:** M (five source files, a few lines each)
 
-- [ ] **Task 2: `themes.ts` — the thirteen themes' three keys (Q6, default)**
+- [ ] **Task 2: `themes.ts` — the thirteen themes' three keys (Q6, his answer)**
 
   **Description:** Each theme's column gains `'song.direction'`, `'song.low'` and `'song.high'` from spec §7.3's
   table, row for row as it stands when the build starts (he strikes rows on paper first). `resolveBands.test.ts`'s
@@ -776,18 +794,21 @@ per task, in the repo's voice, ending with the session's attribution line. Every
 
 - [ ] **Task 18: `melodyDevelopment.ts` — `positionAtFullness` and `levelAtFullness`**
 
-  **Description:** `positionAtFullness(fullness, maxIntensity, calmLimit)`: 0 at 50; under 50, `−round((50 −
-  fullness) ÷ 50 × calmLimit)`; over 50, `round((fullness − 50) ÷ 50 × maxIntensity)` (spec §1.7).
-  `levelAtFullness(fullness)`: `(fullness − 50) ÷ 50`. Pure. No caller yet; Task 20's notes row and Task 24 read
-  them.
+  **Description:** `FULLNESS_AS_WRITTEN` (25, his: Q7) in `constants/index.ts`. `positionAtFullness(fullness,
+  maxIntensity, calmLimit)`: 0 at 25; under it, `−round((25 − fullness) ÷ 25 × calmLimit)`; over it,
+  `round((fullness − 25) ÷ 75 × maxIntensity)` (spec §1.7). `levelAtFullness(fullness)`: `(fullness − 25) ÷ 25`
+  under 25 and `(fullness − 25) ÷ 75` over it, so −1 at 0, 0 at as written and 1 at 100. Both read the constant,
+  not the number. Pure. No caller yet; Task 20's notes row and Task 24 read them.
 
-  **Proof:** RED test — `src/engine/melodyDevelopment.test.ts`: 0 at 50, minus the calm limit at 0, Max Intensity
-  at 100, whole and never turning back between; a Max Intensity of 0 gives a negative position under 50 and 0 from
-  50 up; a one-note melody (a calm limit of 0) stays at 0 below 50; the level is −1, 0 and 1 at 0, 50 and 100.
+  **Proof:** RED test — `src/engine/melodyDevelopment.test.ts`: 0 at 25, minus the calm limit at 0, Max Intensity
+  at 100, whole and never turning back between; a Max Intensity of 0 gives a negative position under 25 and 0 from
+  25 up; a one-note melody (a calm limit of 0) stays at 0 below 25; the level is −1, 0 and 1 at 0, 25 and 100 and
+  never turns back between.
 
   **Acceptance criteria:**
-  - [ ] The position is a whole number, never `−0`, rounded alike on both sides of 50.
+  - [ ] The position is a whole number, never `−0`, rounded alike on both sides of as written.
   - [ ] The calm side is not capped by Max Intensity.
+  - [ ] The cases name `FULLNESS_AS_WRITTEN` where they mean it, so a moved number re-pins in one place.
 
   **Verification:**
   - [ ] `npx vitest run src/engine/melodyDevelopment.test.ts` passes.
@@ -795,9 +816,38 @@ per task, in the repo's voice, ending with the session's attribution line. Every
 
   **Dependencies:** None.
 
-  **Files:** `src/engine/melodyDevelopment.ts`, `src/engine/melodyDevelopment.test.ts`
+  **Files:** `src/engine/melodyDevelopment.ts`, `src/engine/melodyDevelopment.test.ts`, `src/constants/index.ts`
 
-  **Estimated scope:** XS (two functions)
+  **Estimated scope:** XS (one constant, two functions)
+
+- [ ] **Task 18b: `audioBudget.ts` — the group in front is admitted before the rest (Q5)**
+
+  **Description:** `AdmissionRanks` gains an optional `frontIds`, and `reconcileSounding` a rank for it between a
+  Highlight and an Auto robot (spec §1.12, A22). A robot of the group in front that is not sounding takes a free
+  slot, else the slot of the newest Auto robot; one that finds only the group in front, Highlights and Solos waits,
+  first come first served. A Highlight may now put out a robot of the group in front once no Auto robot is left,
+  and a Solo either. A falling cap puts out the newest of the lowest rank first, as today. An id in two lists takes
+  its highest rank; one that is not eligible is ignored. Pure. No caller hands `frontIds` in until Task 30b, so
+  the live order is unchanged by this commit.
+
+  **Proof:** RED test — `src/utils/audioBudget.test.ts`: at a cap of 4 with four Auto robots sounding, three
+  robots of the group in front arriving put out the three newest and sound; with the four slots held by the group
+  in front, a fifth of it waits; a Highlight and a Solo still outrank it; a falling cap puts out Auto, then the
+  group in front, then Highlight, then Solo; the same input twice returns `previous` itself.
+
+  **Acceptance criteria:**
+  - [ ] With no `frontIds`, or an empty list, every existing case passes unmodified.
+  - [ ] The doc comment's numbered steps are brought up to the four ranks.
+
+  **Verification:**
+  - [ ] `npx vitest run src/utils/audioBudget.test.ts src/systems/audioBudgetSystem.test.ts` passes.
+  - [ ] Mutant by hand: the group in front ranked with the Auto robots (the first case fails).
+
+  **Dependencies:** None.
+
+  **Files:** `src/utils/audioBudget.ts`, `src/utils/audioBudget.test.ts`
+
+  **Estimated scope:** S (one function's ranks, its test)
 
 - [ ] **Task 19: `src/systems/busyRun.ts` — the busy run's tallies: the maps, who is out, the joins**
 
@@ -829,14 +879,16 @@ per task, in the repo's voice, ending with the session's attribution line. Every
 - [ ] **Task 20: `busyRun.ts` — the tallies: how thin, the notes, own melodies, the phone**
 
   **Description:** The second half of spec §5.3's rows, and `formatBusyReport(rows)` as markdown tables for
-  Results. How thin it is: each group's fullness as a spread; the share of group-bars at 50 or over, by song and
-  over all; the share of songs in which no group ever reaches 50 (§1.6's consequence, Q7). Notes a bar, by bracket:
+  Results. How thin it is: each group's fullness as a spread; the share of group-bars at as written
+  (`FULLNESS_AS_WRITTEN`) or over, by song and over all; the share of songs in which no group ever reaches it; the
+  fullness on a song's first bar, as a spread (§1.6's price, Q7). Notes a bar, by bracket:
   each robot out plays its home melody (composed as `melodyDevelopment.worlds.test.ts` composes it) developed at
   `positionAtFullness` of its group's fullness, its own Max Intensity and calm limit. A join's thinning: on the bar
   a group joins, how far the fullness of the groups already out falls. By seat or own: the share of spells of a
-  company behind on its own melodies, by where in the bracket it joined. The phone (Q5): on a bar where a group
-  stays out behind an arriving group in front, how many of the group in front would wait at a Robot Load of 4 and
-  of 8, first come first served.
+  company behind on its own melodies, by where in the bracket it joined. The phone (Q5): at a cap of 4 and of 8,
+  `reconcileSounding` run bar by bar over who is out with the section's group in front handed in: how often a robot
+  of a group behind is put out for the group in front (a song, and as a share of section starts), and how often a
+  robot of the group in front still waits.
 
   **Proof:** RED test — `src/systems/busyRun.test.ts`: on the two hand-checked worlds each row equals the count
   worked by hand; the notes row rises with the bracket on a hand-built section; the report has a table a row group
@@ -844,13 +896,14 @@ per task, in the repo's voice, ending with the session's attribution line. Every
 
   **Acceptance criteria:**
   - [ ] The notes row reads no engine module but `melodyDevelopment.ts` and the melody composer.
-  - [ ] The phone row counts a robot already out as holding its slot, as `orderByArrival` does.
+  - [ ] The phone row is the real admission (`orderByArrival`, then `reconcileSounding` with `frontIds`), not a
+        count worked beside it.
   - [ ] `formatBusyReport` prints nothing but what the rows hold: no number is worked out in the harness.
 
   **Verification:**
   - [ ] `npx vitest run src/systems/busyRun.test.ts` passes.
 
-  **Dependencies:** Tasks 18, 19.
+  **Dependencies:** Tasks 18, 18b, 19.
 
   **Files:** `src/systems/busyRun.ts`, `src/systems/busyRun.test.ts`
 
@@ -873,8 +926,8 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   - [ ] Each §5.5 number is stated beside its bar: 70 % of two-chorus songs with a fuller last chorus; three places
         or more for the highest rating in each shape; notes a bar rising bracket to bracket at the median; 0 late
         members and 0 turn-backs, or the difference flagged.
-  - [ ] The share of songs in which no group reaches 50, and the phone's count at 4 and 8, are called out for Q7
-        and Q5.
+  - [ ] The share of group-bars at as written or over, the fullness of a song's first bar, and the phone's counts
+        at 4 and 8 are called out: they are what his answers to Q7 and Q5 are read against.
 
   **Verification:**
   - [ ] Both commands run to the end with no error.
@@ -891,8 +944,10 @@ per task, in the repo's voice, ending with the session's attribution line. Every
 - [ ] Results holds Gate A's tables and each §5.5 number against its bar.
 - [ ] **Crawford reads the run** and keeps or moves the first cuts of spec §7.3: the theme rows, the point odds
       and bends, the leans and tilts, the join brackets' use, the take, the two spell lengths, the fade's odds, the
-      own odds. With it he answers Q7 (how thin it is: the theme's high band, the allowance, or where "as written"
-      sits on the scale) and takes a first view on Q5 (the phone). Nothing is heard as intended yet. **Stop here.**
+      own odds. With it he reads his two changed answers against the numbers: Q7 ("as written" at 25: how often a
+      group is at it or over, and how full a song's first bar is; the theme's low band is the lever if openings
+      should be thin) and Q5 (how often the new rank puts a robot out). Nothing is heard as intended yet. **Stop
+      here.**
 
 - [ ] **Task 22: his picks, pinned**
 
@@ -963,8 +1018,8 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   in the commit, and the leads harness's cost `it` takes the new arguments.
 
   **Proof:** RED test — `src/engine/audioEngine/melodyRegistry.test.ts`: a robot's bar is its home melody at a
-  fullness of 50, thinned below it and developed above it to its Max Intensity; a robot at Max Intensity 0 thins
-  under 50 and plays as written from 50 up; two members of a seeded company at one fullness make the same rhythm
+  fullness of 25 (`FULLNESS_AS_WRITTEN`), thinned below it and developed above it to its Max Intensity; a robot at
+  Max Intensity 0 thins under it and plays as written from it up; two members of a seeded company at one fullness make the same rhythm
   changes; the entries carry the fullness's level and the robot's floor, whatever its Max Intensity (A13); a chair
   follows its lead's bar at the company's fullness; a robot with no part plays its home bar at level 0; a developed
   bar is rebuilt when the fullness moves the position and is the same object when it does not.
@@ -1069,20 +1124,22 @@ per task, in the repo's voice, ending with the session's attribution line. Every
 
   **Estimated scope:** S (two source files, a line each)
 
-- [ ] **Task 28: `headroom.ts`, `busLifts.ts` — `BEHIND_GAIN` and the group levels**
+- [ ] **Task 28: `headroom.ts`, `busLifts.ts` — `BEHIND_VOLUME` and the group levels**
 
-  **Description:** `BEHIND_GAIN` (0.75) in `headroom.ts`. In `busLifts.ts`, beside the two lifts:
-  `takeGroupLevels(at, parts)` works each robot's level out for the step, `BEHIND_GAIN` when its group is behind
-  times the fade's share at the step's end, keeps it by robot id, and hands back the robots whose level moved, each
-  flagged when the write is a fade's first (the measure's first step with a start share of 0). A robot in no part
-  goes back to 1. `groupLevelOf(robotId)` reads it. `dropGroupLevels()` puts every robot at 1 (`?floor=off`, A17).
-  `clearBusLifts` clears them with the world. Nothing reads the clock.
+  **Description:** `BEHIND_VOLUME` (0.75, his: Q3) in `headroom.ts`: how much of its Volume a robot behind is read
+  at. In `busLifts.ts`, beside the two lifts: `takeGroupLevels(at, parts)` works each robot's level out for the
+  step as two numbers, its **volume** (`BEHIND_VOLUME` when its group is behind, else 1) and its **share** (the
+  fade's at the step's end, 1 with no fade), keeps them by robot id, and hands back the robots whose level moved,
+  each flagged when the write is a fade's first (the measure's first step with a start share of 0). A robot in no
+  part goes back to 1 and 1. `groupLevelOf(robotId)` reads the pair. `dropGroupLevels()` puts every robot at 1 and
+  1 (`?floor=off`, A17). `clearBusLifts` clears them with the world. Nothing reads the clock.
 
-  **Proof:** RED test — `src/engine/audioEngine/busLifts.test.ts` (new): a robot behind is at 0.75 and one in front
-  at 1; across the sixteen steps of each bar of a three-bar fade the level rises from 0 to the group's own level in
-  48 even steps and holds there after; a level that did not move is not handed back; a robot that leaves the parts
-  is handed back at 1; `dropGroupLevels` and `clearBusLifts` leave every robot at 1.
-  `src/engine/audioEngine/headroom.test.ts`: `BEHIND_GAIN` is about 2.5 dB down.
+  **Proof:** RED test — `src/engine/audioEngine/busLifts.test.ts` (new): a robot behind has a volume of 0.75 and
+  one in front 1; across the sixteen steps of each bar of a three-bar fade the share rises from 0 to 1 in 48 even
+  steps and holds there after, the volume unchanged throughout; a level that did not move is not handed back; a
+  robot that leaves the parts is handed back at 1 and 1; `dropGroupLevels` and `clearBusLifts` leave every robot
+  there. `src/engine/audioEngine/headroom.test.ts`: `robotBusGain(position × BEHIND_VOLUME)` is 10 dB under
+  `robotBusGain(position)` at full Volume, 8.5 dB at 85 % and 6.5 dB at 65 %.
 
   **Acceptance criteria:**
   - [ ] The level is a function of the parts, the measure and the step alone.
@@ -1101,23 +1158,26 @@ per task, in the repo's voice, ending with the session's attribution line. Every
 
 - [ ] **Task 29: `AudioEngine.ts` — the level behind and the fade in on the bus**
 
-  **Description:** `busGainTarget` multiplies `groupLevelOf(robotId)` in, beside the lifts. `takeBusLifts` takes
-  the group levels each step from the measure's parts, and `writeBusLifts` writes the moved buses: a fade's first
-  write as a point at the tick's time, every other with the lifts' one-tick ramp. Under `?floor=off` the levels are
-  dropped with the lead's lifts, so every robot sits at its Volume. A robot with a station fade recorded is left to
-  it, as today. No timer, no GSAP, no new node.
+  **Description:** `busGainTarget` reads `groupLevelOf(robotId)`: the level's volume multiplies the Volume
+  position before the taper (`robotBusGain(masterVolume × volume)`, the slider at three quarters for a robot
+  behind; Q3), and its share multiplies the gain, beside the lifts. The robot's stored Volume and its slider do not
+  move. `takeBusLifts` takes the group levels each step from the measure's parts, and `writeBusLifts` writes the
+  moved buses: a fade's first write as a point at the tick's time, every other with the lifts' one-tick ramp. Under
+  `?floor=off` the levels are dropped with the lead's lifts, so every robot sits at its Volume. A robot with a
+  station fade recorded is left to it, as today. No timer, no GSAP, no new node.
 
-  **Proof:** RED test — `src/engine/AudioEngine.floor.test.ts`: a group behind's bus target carries `BEHIND_GAIN`
-  and the group in front's does not; a company behind that sings by seat keeps its lead's lift under it; a group
-  behind that becomes the group in front comes up on that section's first bar; a fading group's bus rises across
-  each bar of its fade and holds at its level after; a Volume edit in mid-fade lands on the fade's share, and the
-  next step carries on from it; a voice built in mid-fade starts where the fade is; `?floor=off` leaves every robot
-  at its Volume.
+  **Proof:** RED test — `src/engine/AudioEngine.floor.test.ts`: a group behind's bus target is its Volume at
+  three quarters (10 dB down at full Volume, 6.5 dB at 65 %) and the group in front's is its own; a company behind
+  that sings by seat keeps its lead's lift under it; a group behind that becomes the group in front comes up on
+  that section's first bar; a fading group's bus rises across each bar of its fade and holds at its level after; a
+  Volume edit in mid-fade lands on the fade's share at three quarters of the new Volume, and the next step carries
+  on from it; a voice built in mid-fade starts where the fade is; `?floor=off` leaves every robot at its Volume.
 
   **Acceptance criteria:**
   - [ ] Every bus write still goes through `busGainTarget`, one write a bus a step.
   - [ ] A robot going home is ended by its station fade and nothing else.
   - [ ] Highlight's dip and the two lifts multiply with the level behind as they multiply with each other.
+  - [ ] No store write: `Robot.masterVolume` is the same before and after a spell behind.
 
   **Verification:**
   - [ ] `npx vitest run src/engine/AudioEngine.floor.test.ts src/engine/AudioEngine.test.ts
@@ -1157,6 +1217,39 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   **Files:** `src/engine/AudioEngine.test.ts`, `src/systems/workLoop.integration.test.ts`
 
   **Estimated scope:** S (two test files)
+
+- [ ] **Task 30b: `sectionGroups.ts`, `audioBudgetSystem.ts` — the budget reads the group in front (Q5)**
+
+  **Description:** `frontIds(section)` in `sectionGroups.ts`: the robots of the laid section's first group, none
+  in a gap. `audioBudgetSystem.ts`'s `reconcile` reads the active locale's `song`, hands `frontIds` of its section
+  to `reconcileSounding`, and its signature gains them, so the measure tick that lays a new section reconciles
+  even when no robot's docking changes. With no song it hands in none and the order is today's. Nothing else in
+  the system moves: the standing-by list, the Highlight set, the polyphony cap and the tiers are pushed as now. From
+  this commit a robot of a group behind gives its slot to an arriving robot of the group in front.
+
+  **Proof:** RED test — `src/engine/sectionGroups.test.ts`: `frontIds` is the first group's ids and empty for a
+  gap. `src/systems/audioBudgetSystem.test.ts`: at a Robot Load whose cap is 4, with a group of four sounding that
+  stays out behind and a group in front of three arriving on the section's first bar, the three sound and three of
+  the four stand by; a new section with the same robots out and a new group in front reconciles with no docking
+  change; a soloed and a highlighted robot keep their slots over the group in front; with no song the sounding set
+  is the one today's rule gives.
+
+  **Acceptance criteria:**
+  - [ ] The system reads the store's laid section and nothing of the engine's read; no new subscription.
+  - [ ] A battery tick or a swell write that changes no front id does not reconcile (the signature's point).
+  - [ ] A robot put out stands by with no voice and is rebuilt and primed when readmitted, as today's path does.
+
+  **Verification:**
+  - [ ] `npx vitest run src/systems/audioBudgetSystem.test.ts src/engine/sectionGroups.test.ts
+        src/utils/audioBudget.test.ts` passes.
+  - [ ] Mutant by hand: the front ids left out of the signature (the no-docking-change case fails).
+
+  **Dependencies:** Tasks 12, 18b.
+
+  **Files:** `src/engine/sectionGroups.ts`, `src/engine/sectionGroups.test.ts`,
+  `src/systems/audioBudgetSystem.ts`, `src/systems/audioBudgetSystem.test.ts`
+
+  **Estimated scope:** S (one small function, the system's read and signature)
 
 ### Checkpoint E: fullness in the engine
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean (full suite, production bundle).
@@ -1403,12 +1496,14 @@ per task, in the repo's voice, ending with the session's attribution line. Every
 
   **Description:** Three measurements and a set of looks, written into Results under "Task 40".
   - **The cost:** a second `it` in `howBusy.harness.ts` times `entriesForStep` a step with twelve robots registered
-    and a rating that moves every bar, beside the same read with every robot held at 50. Reported in µs and as a
+    and a rating that moves every bar, beside the same read with every robot held at as written. Reported in µs and as a
     share of a step at 200 BPM. No bar is set (A20). One run at a time, in the foreground, both in one session.
   - **The busy run again,** on the build as it now stands.
   - **In the browser,** `?debug` on, on Kryndara (12, 68): a song watched end to end with the busy line; a join
     partway with a fade and one without; a leave partway; a robot moved out of a group behind mid-section; a tempo
-    drag across a join, and one across a section's end into a two-chord section (the borrower's risk, below).
+    drag across a join, and one across a section's end into a two-chord section (the borrower's risk, below). Then
+    with `?load=` at a cap of 4: a section whose own group arrives while another stays out behind, watched on the
+    seats and busy lines and the sounding count, for who is put out and when against the bar line.
   - **The listen links** for Gate B: the three presets, and one of them with its companies deleted by hand.
 
   **Proof:** Run and Look. No test.
@@ -1423,7 +1518,7 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   - [ ] `npm run sketch:busy` runs to the end.
   - [ ] The dev server is stopped and its port freed after the runs.
 
-  **Dependencies:** Tasks 30, 31, 38, 39.
+  **Dependencies:** Tasks 30, 30b, 31, 38, 39.
 
   **Files:** `scripts/sketch/howBusy.harness.ts`, `docs/tasks/HOW_BUSY.md` (Results)
 
@@ -1436,15 +1531,17 @@ per task, in the repo's voice, ending with the session's attribution line. Every
       Kryndara (12, 68), Vessport Null (−84, 131), Halcyon Drift (143, −57), and one of them with its companies
       deleted by hand. **It passes if a last chorus is usually fuller than a first, songs differ in where they fill
       out, a quiet section sounds quiet, and a group joining never sounds like a mistake.** With it: the level
-      behind by ear (Q3); the fade's length (Q4); a join's thinning; a melody thinned to half still read as its
-      company's tune; the phone on a low Robot Load (Q5). **Stop here.** Record only what he names.
+      behind by ear (Q3: his Volume at three quarters, 6.5 to 8.5 dB on seeded robots); the fade's length (Q4); a
+      join's thinning; a melody thinned to half still read as its company's tune; a song's opening with "as
+      written" at 25 (Q7); the phone on a low Robot Load, where a robot of a group behind put out for the group in
+      front must not sound like a mistake either (Q5). **Stop here.** Record only what he names.
 
 - [ ] **Task 41: what he moved, pinned**
 
   **Description:** Each thing Gate B moved is changed where it lives, RED first where a test pins it, and his words
-  go into Results under "Gate B". If Q5 is answered "put the group in front ahead", that is a change to the Audio
-  Load budget's admission rule and a new task with its own tests, written here before it is built. If he moves
-  nothing, this task records that.
+  go into Results under "Gate B". A change to the admission beyond Task 18b's rank (a reserve of slots, a softer
+  way out for a robot put out) is "ask first" and a new task with its own tests, written here before it is built.
+  If he moves nothing, this task records that.
 
   **Proof:** RED test for each moved behaviour; Run for a moved number no test pins.
 
@@ -1459,7 +1556,7 @@ per task, in the repo's voice, ending with the session's attribution line. Every
 
   **Files:** whichever his answers touch; `docs/tasks/HOW_BUSY.md` (Results)
 
-  **Estimated scope:** S, unless Q5 turns
+  **Estimated scope:** S, unless the admission turns again
 
 ---
 
@@ -1495,8 +1592,9 @@ Every doc task spot-checks each name it writes against the shipped source, not a
 
   **Description:** `MELODY_SYSTEM.md`: "The melody journey" becomes fullness (a short stub stays under the old
   heading so the intent's and the archived specs' anchors land); fullness to a position; a group's path in a song;
-  the two settings become one. `AUDIO_SYSTEM.md`: the level behind and the fade in beside the two lifts, how the
-  fade is written, the level the performance follows, `?floor=off`. `COMPANIES.md`: the Journey option gone; the
+  the two settings become one. `AUDIO_SYSTEM.md`: the level behind (a Volume reading, not a gain) and the fade in
+  beside the two lifts, how the fade is written, the level the performance follows, `?floor=off`; and in the Audio
+  Load Budget's admission, the group in front's rank and where the budget reads it. `COMPANIES.md`: the Journey option gone; the
   group in front sings by seat, a company behind by its roll.
 
   **Proof:** Read — human review. No test.
@@ -1538,7 +1636,8 @@ Every doc task spot-checks each name it writes against the shipped source, not a
 - [ ] **Task 45: `CLAUDE.md`'s three lines, the spec's "As built", roadmap 100 and plan.md**
 
   **Description:** CLAUDE.md's reference lines for `ROBOT_LIFECYCLE.md`, `SONG_SYSTEM.md` and `MELODY_SYSTEM.md`
-  take spec Q8's drafts, **shown to Crawford and approved before the commit** (ask first). No guardrail changes.
+  take spec Q8's drafts, **shown to Crawford and approved before the commit** (ask first). If the
+  `AUDIO_SYSTEM.md` line needs a word for the admission's new rank, it is shown with them. No guardrail changes.
   The spec gains an "As built" section: where the build departed from it (this plan's Architecture Decisions), what
   the two gates moved, whether backlog 98 was seen. Roadmap 100 gains Shipped and Open; plan.md's Stage 3 says
   built.
@@ -1608,11 +1707,13 @@ Filled in as the build goes. Empty until then.
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Under his table with 50 as written, a group sits at a third or less until a rating of 75, so most songs never play a melody as written (spec §1.6, Q7) | High | Task 20's rows count it (group-bars at 50 or over; songs where no group reaches 50) and Gate A decides before anything is wired. The levers are named: the theme's high band, the allowance, where "as written" sits |
-| A join thins the groups already out on one bar line and reads as a mistake | Medium | The group in front takes the largest weight (A11) and a fading group's weight arrives with it (A12); Task 20 prints the fall; Gate B's ear |
-| The spec is not approved and this plan stands on its eight defaults | Medium | His answers go into the spec and Open Questions before Task 1. What each answer would change is named there, task by task |
-| More robots are out at once (up to twelve), so the audio load and the phone's cap are reached more often | Medium | Task 19's share of bars over 4, 8 and 12; Task 20's phone row; the Audio Load budget is untouched; the phone at Gate B; Task 40's cost |
-| On a low Robot Load the group that stays out keeps its slots and the section's own group waits (Q5) | Medium | Counted at Gate A, heard at Gate B. Changing the budget's admission rule is "ask first" and would be a new task (Task 41) |
+| With "as written" at 25 (Q7) a song's quiet opening is no longer thin: one group alone at 25 or 30 plays its melody whole, where he had confirmed half of it | Medium | Task 20 prints the fullness of a song's first bar and the share of group-bars at as written or over; Gate A reads them before anything is wired. The lever is the theme's low band; the number itself is one constant |
+| Just after a join every group out sits under as written (about 17), so the bar a group joins on is thinner per robot than the bar before | Medium | It is his table; the group in front takes the largest weight (A11) and a fade spreads it (A12). Task 20 prints the fall; Gate B's ear |
+| A robot of a group behind is put out on a low Robot Load when the group in front arrives (Q5), and is heard to drop out mid-phrase, a little before the bar line | Medium | It leaves as a robot a Solo puts out does today, a path already in use. Task 20 counts how often; Task 40 watches one against the bar line; the phone at Gate B. A softer way out is a new task (Task 41) |
+| The level behind as a Volume reading (Q3) turns a louder robot down further, so a company with Volumes set apart narrows while it is behind; a robot at full Volume is 10 dB down | Low | Seeded members share their founder's Volume and move together. Tested at three Volumes (Task 28); Gate B's ear moves `BEHIND_VOLUME` |
+| Spec §7.2's choices (A1 to A22) and §7.3's first-cut numbers are Claude's and were not gone through one by one | Medium | Each is listed for him to strike; the numbers are what Gate A measures; a struck choice names its task in Open Questions |
+| More robots are out at once (up to twelve), so the audio load and the phone's cap are reached more often | Medium | Task 19's share of bars over 4, 8 and 12; Task 20's phone row; the budget's caps are untouched; the phone at Gate B; Task 40's cost |
+| The admission's new rank changes who sounds in every world on a low Robot Load, not only at a section's start | Medium | `frontIds` is optional and empty with no song (Task 18b's unmodified cases); Solo and Highlight still outrank it (Tasks 18b, 30b); the signature gains only the front ids, so battery ticks do not reconcile |
 | `SongEnv.bands` is optional, so a live caller that forgets it plays Classic's maps in a themed world | Medium | Three live callers only; each has a RED case under a theme (Tasks 12, 25). The pure modules cannot read the loading context |
 | An untouched world stops diffing to `{}` partway through Journey's removal | High | The save stops reading `journey` (Task 37) before spawn and the baseline stop writing it, together, in Task 38; the untouched-world case runs in both |
 | The engine lays a section one bar ahead of the tick, from a roster or a tempo that then changes before the bar line | Low | Task 25's case holds the two equal; the engine reads the locale's own section from the next measure on. The same half-second window roadmap 99's seats have |
@@ -1624,22 +1725,24 @@ Filled in as the build goes. Empty until then.
 
 ## Open Questions
 
-Spec §7.4's eight, none answered yet. Each is planned on its default.
+Spec §7.4's eight, **answered by Crawford on 2026-12-04** ("1) A 2) A 3) B 4) A 5) B 6) A 7) B, how's 25? 8) A").
 
-1. **One branch or two? (Q1)** **Open** — planned as one, `feature/how-busy`. Two would lift Tasks 34 to 39 onto a
-   branch of their own first, with Task 33 left behind.
-2. **The count inside "up to" (Q2).** **Open** — planned as join ratings. A coin for each section would change
-   Task 8 alone.
-3. **The 75 % (Q3).** **Open** — planned as a gain of 0.75. The Volume reading would change Tasks 28 and 29.
-4. **The fade in (Q4).** **Open** — planned as one join in two, over 8 seconds, no fade on a leave. Changes Task 9's
-   two constants.
-5. **The phone (Q5).** **Open** — planned as "leave it and count it". The other answer is a new task at Task 41.
-6. **The themes (Q6).** **Open** — planned as all thirteen rows now (Task 2). Classic's alone drops Task 2.
-7. **How thin it is (Q7).** **Open** — built as written; Gate A reads the number and Task 22 pins what he moves.
-8. **CLAUDE.md (Q8).** **Open** — planned as the three reference lines, shown to him before Task 45's commit.
+1. **One branch or two? (Q1)** **Answered: one,** `feature/how-busy`.
+2. **The count inside "up to" (Q2).** **Answered: join ratings** (Task 8).
+3. **The 75 % (Q3).** **Answered: his Volume slider at three quarters,** not a fixed gain. Tasks 28 and 29 are
+   written on it (`BEHIND_VOLUME`); 6.5 to 8.5 dB down on a seeded robot, his to move by ear at Gate B.
+4. **The fade in (Q4).** **Answered: as written,** one join in two, over 8 seconds, no fade on a leave (Task 9).
+5. **The phone (Q5).** **Answered: put the group in front ahead.** New Tasks 18b (the rank, pure) and 30b (the
+   budget told who is in front); Task 20's phone row counts what it puts out.
+6. **The themes (Q6).** **Answered: all thirteen rows now** (Task 2).
+7. **How thin it is (Q7).** **Answered: change it now, "how's 25?"** Worked through his table, 25 is the number it
+   shares out around, so it is `FULLNESS_AS_WRITTEN` (Tasks 18, 20, 24). The price, a song's opening no longer thin,
+   is the first risk above and is read at Gate A.
+8. **CLAUDE.md (Q8).** **Answered: the three reference lines,** shown to him before Task 45's commit.
 
-Also his to strike before Task 1: spec §7.1's eight assumptions and two readings, and §7.3's numbers and theme
-table. Every task builds on them as they stand.
+Spec §7.1's eight assumptions and two readings were put to him in plain terms with the questions; he struck none.
+Still his to strike before Task 1: §7.2's choices (A1 to A22) and §7.3's numbers and theme table. Every task builds
+on them as they stand.
 
 What this plan filled in beyond the spec. Each is Claude's, and each is in "As built" when the spec gains it.
 
@@ -1662,3 +1765,10 @@ What this plan filled in beyond the spec. Each is Claude's, and each is in "As b
     `utils/worldKey.ts`, `SongBands` in `bandKeys.ts`. **Planned.**
 18. **Journey's removal is before Gate B,** as the song form's removals were, so the listen is on what merges.
     **Planned.**
+19. **"Put the group in front ahead" is a rank, not a reserve** (spec A22): under a Highlight, over everyone else,
+    and a robot it puts out stands by at once, as one a Solo puts out does. **Planned,** from his answer to Q5. The
+    other reading keeps slots empty for a group in front that has not arrived.
+20. **Two tasks carry a letter** (18b, 30b) so the 46 written before his answers keep their numbers. **Planned.**
+
+Numbers 10, 12 and 16 were shown to him in plain terms on 2026-12-04 with the questions ("three of the plan's own
+choices you could notice"); he struck none.
