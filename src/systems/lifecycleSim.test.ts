@@ -42,7 +42,7 @@ import {
   type SongLifecycleSnapshot,
 } from './robotSystems';
 import { songOf } from '../engine/songForm';
-import type { SectionType, Song, SongState } from '../types/song';
+import type { LaidSection, SectionType, Song, SongState } from '../types/song';
 import { robotLoadToLimits } from '../utils/audioBudget';
 import {
   generateSongStart,
@@ -135,12 +135,14 @@ describe('lifecycleSim', () => {
 
       const sim = buildSongSimRoster(simNoiseMap(x, y), { bpm: 60, worldKey: `${x}:${y}` });
       expect(sim.roster.map(songFields)).toEqual(real.map(songFields));
-      // The song too: the same section, its cast the same robots by roster index.
+      // The song too: the same section, its cast and its groups the same robots by roster index (groups: HOW_BUSY Task 12).
       const byIndex = (ids: readonly string[], roster: readonly { id: string }[]) => ids.map((id) => roster.findIndex((r) => r.id === id));
-      expect({ ...locale.song!.section, cast: byIndex(locale.song!.section.cast, real) }).toEqual({
-        ...sim.song.section,
-        cast: byIndex(sim.song.section.cast, sim.roster),
+      const indexed = (section: LaidSection, roster: readonly { id: string }[]) => ({
+        ...section,
+        cast: byIndex(section.cast, roster),
+        groups: section.groups.map((group) => ({ ...group, ids: byIndex(group.ids, roster) })),
       });
+      expect(indexed(locale.song!.section, real)).toEqual(indexed(sim.song.section, sim.roster));
 
       // Guard against a coincidental pass on defaults: this seed must actually vary, out and home, with both moves.
       expect(new Set(real.filter((r) => r.docking === DockingState.Docked).map((r) => r.batteryLevel)).size).toBeGreaterThan(1);
@@ -328,7 +330,16 @@ function handTrace(): SongSimWorld {
   ];
   const laid = (songIndex: number, index: number, start: number, bars: number, cast: string[]): SongState => ({
     songIndex,
-    section: { index, start, bars, hold: 1, cast },
+    section: {
+      index,
+      start,
+      bars,
+      hold: 1,
+      cast,
+      map: cast.length > 0 ? [50, 50] : [],
+      take: cast.length > 0 ? 1 : 0,
+      groups: cast.length > 0 ? [{ ids: cast, from: start, to: start + bars - 1, weight: 1 }] : [],
+    },
   });
   const chorus1 = ['r0', 'r1', 'r3', 'r5', 'r6'];
   const plan = [

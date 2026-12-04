@@ -6,8 +6,10 @@ import { describe, it, expect } from 'vitest';
 import { companyIdsByIndex, generateSongStart, songStartState, spawnInitialCompanies, spawnInitialRoster } from './spawnSystem';
 import { SIM_SEED_COORDS, simNoiseMap } from './lifecycleSim';
 import { stepSongLifecycle, type SongLifecycleSnapshot } from './robotSystems';
-import { castGroups, castOf, holdFor, sectionBars, songOf } from '../engine/songForm';
+import { castGroups, castOf, holdFor, openSong, sectionBars, songOf } from '../engine/songForm';
 import { PROGRESSIONS } from '../data/songTables';
+import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
+import { withLoading } from '../data/bands/loadingContext';
 import { useLocaleStore } from '../stores/localeStore';
 import { getUniformSeededVal } from '../utils/getSeededVal';
 import { DockingState, type Robot } from '../types/Robot';
@@ -29,13 +31,20 @@ const IDS = Array.from({ length: MAX_ROBOTS }, (_, i) => `robot-${i}`);
 const snapshotsOf = (entries: ReturnType<typeof startOf>['entries']): SongLifecycleSnapshot[] =>
   entries.map((e, i) => ({ id: IDS[i], ...e }));
 
+/** The seeded roster under IDS: each id and its company by roster index. */
+function rosterUnderIds(c: { x: number; y: number }) {
+  const companyOf = companyIdsByIndex(simNoiseMap(c.x, c.y));
+  return IDS.map((id, i) => ({ id, companyId: companyOf.get(i) }));
+}
+
 /** The opener's first cast under IDS, read independently: the seeded companies by roster index, cast by songForm's
  *  own rule. */
 function openerCast(c: { x: number; y: number }): string[] {
-  const companyOf = companyIdsByIndex(simNoiseMap(c.x, c.y));
-  const roster = IDS.map((id, i) => ({ id, companyId: companyOf.get(i) }));
-  return castOf(songOf(keyOf(c), 0), 0, castGroups(roster, 0));
+  return castOf(songOf(keyOf(c), 0), 0, castGroups(rosterUnderIds(c), 0));
 }
+
+/** Trench's three song bands (docs/specs/HOW_BUSY.md §1.3). */
+const TRENCH_SONG = songBandsOf(resolveBands('trench', {}));
 
 /** A live robot as the song step's snapshot. */
 const songSnapshotOf = (r: Robot): SongLifecycleSnapshot => ({
@@ -103,7 +112,8 @@ describe('generateSongStart (roadmap 97 Task 25, spec §1.11)', () => {
           const intro = songOf(keyOf(c), 0).sections[0];
           const chords = PROGRESSIONS.find((p) => p.id === intro.progressionId)!.chords.length;
           expect(intro.type).toBe('intro');
-          expect(song, `${keyOf(c)} @${bpm} from ${startMeasure}`).toEqual({
+          // HOW_BUSY Task 12: the section also holds its map, take and groups (pinned in the case below).
+          expect(song, `${keyOf(c)} @${bpm} from ${startMeasure}`).toMatchObject({
             songIndex: 0,
             section: {
               index: 0,
@@ -163,27 +173,49 @@ describe('generateSongStart (roadmap 97 Task 25, spec §1.11)', () => {
     for (const c of SIM_SEED_COORDS.slice(0, 10)) expect(startOf(c, 87, 12)).toEqual(startOf(c, 87, 12));
   });
 
-  it('names the cast by roster index: each a whole index into the roster, once, in roster order', () => {
+  it('lays the opener s first section as the form does, in the bands handed in (Classic s with none), its groups by roster index (HOW_BUSY Task 12)', () => {
+    for (const c of SIM_SEED_COORDS.slice(0, 12)) {
+      const env = { bpm: 120, worldKey: keyOf(c) };
+      const plain = songStartState(startOf(c, 120, 5).section, IDS);
+      const themed = songStartState(generateSongStart(simNoiseMap(c.x, c.y), { ...env, startMeasure: 5, bands: TRENCH_SONG }).section, IDS);
+      expect(plain, keyOf(c)).toEqual(openSong(5, env, rosterUnderIds(c)));
+      expect(themed, keyOf(c)).toEqual(openSong(5, { ...env, bands: TRENCH_SONG }, rosterUnderIds(c)));
+      expect(themed.section.map, keyOf(c)).not.toEqual(plain.section.map);
+    }
+  });
+
+  it('names the cast and each group by roster index: each a whole index into the roster, once, in roster order', () => {
     for (const c of SIM_SEED_COORDS.slice(0, 20)) {
-      const { cast } = startOf(c).section;
-      for (const i of cast) expect(Number.isInteger(i) && i >= 0 && i < MAX_ROBOTS, `${keyOf(c)} ${i}`).toBe(true);
-      expect(cast, keyOf(c)).toEqual([...new Set(cast)].sort((a, b) => a - b));
+      const { cast, groups } = startOf(c).section;
+      for (const list of [cast, ...groups.map((g) => g.ids)]) {
+        for (const i of list) expect(Number.isInteger(i) && i >= 0 && i < MAX_ROBOTS, `${keyOf(c)} ${i}`).toBe(true);
+        expect(list, keyOf(c)).toEqual([...new Set(list)].sort((a, b) => a - b));
+      }
+      expect(groups.length, keyOf(c)).toBeGreaterThan(0);
     }
   });
 });
 
 describe('songStartState (spec §1.11)', () => {
   const { section } = startOf(SIM_SEED_COORDS[3]);
+  const named = (ids: readonly string[]) => ({
+    songIndex: 0,
+    section: { ...section, cast: section.cast.map((i) => ids[i]), groups: section.groups.map((g) => ({ ...g, ids: g.ids.map((i) => ids[i]) })) },
+  });
 
-  it('is song 0 on the start section, each cast index named by the id at that place', () => {
-    expect(songStartState(section, IDS)).toEqual({ songIndex: 0, section: { ...section, cast: section.cast.map((i) => IDS[i]) } });
+  it('is song 0 on the start section, each cast and group index named by the id at that place', () => {
+    expect(songStartState(section, IDS)).toEqual(named(IDS));
     const reversed = [...IDS].reverse();
-    expect(songStartState(section, reversed).section.cast).toEqual(section.cast.map((i) => reversed[i]));
+    expect(songStartState(section, reversed)).toEqual(named(reversed));
+    expect(section.groups.length).toBeGreaterThan(0);
   });
 
   it('leaves the section it is handed as it was', () => {
     const before = JSON.stringify(section);
-    songStartState(section, IDS).section.cast.push('extra');
+    const song = songStartState(section, IDS);
+    song.section.cast.push('extra');
+    song.section.groups[0].ids.push('extra');
+    song.section.map.push(1);
     expect(JSON.stringify(section)).toBe(before);
   });
 });
@@ -230,6 +262,8 @@ describe('spawnInitialRoster on the opener (roadmap 97 Task 31, spec §1.11)', (
       const locale = spawnAt(c, { companies: true });
       companies += locale.companies.length;
       expect(locale.song!.section.cast, keyOf(c)).toEqual(castOf(songOf(keyOf(c), 0), 0, castGroups(locale.robots, 0)));
+      // The whole section, its groups by the real ids, is the opener the form lays from the store (HOW_BUSY Task 12).
+      expect(locale.song, keyOf(c)).toEqual(openSong(0, { bpm: 60, worldKey: keyOf(c) }, locale.robots));
       // And the sections to come, read from the store, agree with the moves spawn wrote.
       const env = { bpm: 60, worldKey: keyOf(c) };
       const after = stepSongLifecycle(locale.robots.map(songSnapshotOf), locale.song!, 1, env);
@@ -237,6 +271,13 @@ describe('spawnInitialRoster on the opener (roadmap 97 Task 31, spec §1.11)', (
     }
     // Not vacuous: the worlds have companies.
     expect(companies).toBeGreaterThan(30);
+  });
+
+  it('lays the opener in the installed theme s bands (HOW_BUSY Task 12)', () => {
+    for (const c of SIM_SEED_COORDS.slice(0, 6)) {
+      const locale = withLoading({ theme: 'trench', aspects: {} }, () => spawnAt(c, { companies: true }));
+      expect(locale.song, keyOf(c)).toEqual(openSong(0, { bpm: 60, worldKey: keyOf(c), bands: TRENCH_SONG }, locale.robots));
+    }
   });
 
   // Moved from spawnSystem.rosterStart.test.ts (roadmap 94 Task 23), re-pinned on the opener: its first cast is one

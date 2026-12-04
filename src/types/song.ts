@@ -77,6 +77,14 @@ export interface LaidSection {
   hold: 1 | 2 | 4;
   /** The robots it has out, from the companies as they stood on its first bar. */
   cast: string[];
+  /** Its section map (docs/specs/HOW_BUSY.md §1.4): two ratings, or three for a long section, unrounded. Empty in a
+   *  gap. */
+  map: number[];
+  /** How much of a bracket's allowance its groups use (HOW_BUSY §1.6): TAKE_MIN to 1, a borrower's its neighbour's.
+   *  0 in a gap, which has no groups. */
+  take: number;
+  /** The groups it has out, the group in front first (HOW_BUSY §1.5). Empty in a gap. */
+  groups: LaidGroup[];
 }
 
 /** Where a world is in its setlist (spec §1.11). Live state like `docking`: never saved, linked or shown. */

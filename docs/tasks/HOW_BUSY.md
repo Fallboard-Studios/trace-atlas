@@ -785,7 +785,7 @@ in turn (`constants/time.ts` imports nothing).
 
 ## Phase 3: The laid section and the lifecycle
 
-- [ ] **Task 12: `types/song.ts`, `songForm.ts` — a laid section holds its map, its take and its groups**
+- [x] **Task 12: `types/song.ts`, `songForm.ts` — a laid section holds its map, its take and its groups**
 
   **Description:** `SongEnv` gains `bands?: SongBands` (absent reads as Classic's). `LaidSection` gains `map`,
   `take` and `groups`; `cast` stays as it is today until Task 16. `layOut` writes them on the section's first bar:
@@ -804,14 +804,14 @@ in turn (`constants/time.ts` imports nothing).
   section map is that theme's.
 
   **Acceptance criteria:**
-  - [ ] `cast` is what it is today on every section, so every lifecycle case passes with its fixture's shape alone
+  - [x] `cast` is what it is today on every section, so every lifecycle case passes with its fixture's shape alone
         changed.
-  - [ ] A laid section is plain JSON: it round-trips through `JSON.stringify`.
-  - [ ] `chordRowAt` gives the rows it gives today (its cases pass unmodified).
-  - [ ] An env with no bands lays Classic's map.
+  - [x] A laid section is plain JSON: it round-trips through `JSON.stringify`.
+  - [x] `chordRowAt` gives the rows it gives today (its cases pass unmodified).
+  - [x] An env with no bands lays Classic's map.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songForm.test.ts src/systems/robotSystems.test.ts
+  - [x] `npx vitest run src/engine/songForm.test.ts src/systems/robotSystems.test.ts
         src/systems/spawnSystem.songStart.test.ts src/systems/lifecycleSim.test.ts
         src/systems/workLoop.integration.test.ts src/components/debug src/engine/AudioEngine.test.ts` passes.
 
@@ -822,6 +822,40 @@ in turn (`constants/time.ts` imports nothing).
   `src/systems/robotSystems.test.ts`, and the test files whose fixtures gain the fields
 
   **Estimated scope:** M (two source files of substance, three one-line callers, fixtures)
+
+  **As built (2026-12-04):** as planned, RED first (14 songForm cases failed on the missing fields, the tick's theme
+  case on Classic's maps, six start cases on the start's own ids and the bands not handed through). 9 new cases in
+  `songForm.test.ts`, 1 in `robotSystems.test.ts`, 2 in `spawnSystem.songStart.test.ts`; the songForm oracle
+  (`expectedSection`) lays the three fields from the pure modules, so every walk and forecast case checks them. Four
+  things beyond the plan's words, each Claude's:
+  - **The gap's take is 0** ("none taken": it has no groups). The type's comment says so.
+  - **The start names its groups by roster index now, not at Task 13.** `StartSection` gains `groups` of
+    `StartGroup` (ids as indices) and `songStartState` names them, or spawn would have written the start's own
+    `start-i` ids into the locale's song from this commit.
+  - **A memo on the laid section.** The forecast lays every section to the next song's first each measure, and the
+    maps and groups made that about 70 µs a measure (the readiness sim went from 9.5 s to 39.6 s). `layOut` now
+    remembers a section by everything it reads (the key, the tempo, the bands, each robot's id and company, the song,
+    the section and its first bar), at most 1,024, emptied when full, and hands out a copy: 11 to 15 µs a measure,
+    the readiness sim 10.5 s.
+  - **Fixtures laid by the form.** `robotSystems.test.ts`'s `SONG_INTRO`, `SONG_CHORUS`, `INTRO`, `CHORUS`,
+    `LAST_CHORUS` and the 1240 chorus are `openSong`/`stepSong`'s own, each pinned on its old five fields with
+    `toMatchObject`, so they hold real groups for Task 13. Hand-laid ones (the 20 BPM outro there, `laid` in
+    `songForm.test.ts` and `lifecycleSim.test.ts`, `sectionCasting` and the last chorus in
+    `workLoop.integration.test.ts`, the two in `AudioDebugHud.test.tsx`, `hudLines.test.ts`'s chorus) give their cast
+    as one group out for the whole section, a map of `[50, 50]` and a take of 1; a hand gap, or an intro casting
+    nobody (`AudioEngine.test.ts`'s two), has no groups. Three pins of a laid section in `robotSystems.test.ts`, one
+    in the start's tests, moved from `toEqual` to `toMatchObject`; the sim's parity pin compares groups by roster
+    index too.
+
+  Twenty-two mutants by hand, twenty-one killed: the bands ignored; the map keyed on the song's number; a
+  borrower's take 0; a borrower reading the other edge; the section's own group not first; the gap's take 1; the
+  memo key without the bands, the roster, the tempo, the companies, the first bar, the song (killed only after a case
+  was added that lays two songs' sections, and two sections of one song, on one bar), the section, the world; the
+  memo's own object handed out (killed by a case added for it); a copy sharing its groups' robots; the tick, spawn and
+  the start each dropping the bands; the start keeping its own ids; `songStartState` sharing the map. The survivor, a
+  `'before'` borrower's neighbour laid a bar later, is equivalent: spells, ratings and rolls are all read from a
+  section's own first bar, so where the neighbour is laid never changes what is borrowed. It is laid in its real
+  place anyway, so it is a memo hit on the section the forecast laid.
 
 - [ ] **Task 13: `songForm.ts`, `robotSystems.ts`, `spawnSystem.ts` — a robot's two moves from spells**
 

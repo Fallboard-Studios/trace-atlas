@@ -11,6 +11,7 @@ import { generateSongStart, songStartState } from './spawnSystem';
 import { stepSongLifecycle } from './robotSystems';
 import type { RobotLifecycleSnapshot, SongLifecycleSnapshot } from './robotSystems';
 import { setlistSize, songOf, type SongEnv } from '../engine/songForm';
+import type { SongBands } from '../data/bands/bandKeys';
 import { OPENER, SHAPES } from '../data/songTables';
 import type { SectionType, Song, SongState } from '../types/song';
 import { robotLoadToLimits } from '../utils/audioBudget';
@@ -84,8 +85,8 @@ const isOutDocking = (d: DockingState) => d === DockingState.Active || d === Doc
 
 /**
  * The roster and song a fresh locale on this noise map starts with on the song form (spec §1.11): generateSongStart's
- * start at `env`'s tempo and world from measure 0, as snapshots for stepSongLifecycle, under the ids `sim-0` to
- * `sim-11`, and the opener's first section with its cast named by them (songStartState, as spawn names it).
+ * start at `env`'s tempo, world and bands from measure 0, as snapshots for stepSongLifecycle, under the ids `sim-0` to
+ * `sim-11`, and the opener's first section with its cast and groups named by them (songStartState, as spawn names it).
  */
 export function buildSongSimRoster(noiseMap: NoiseFunction2D, env: SongEnv): { roster: SongLifecycleSnapshot[]; song: SongState } {
   const { entries, section } = generateSongStart(noiseMap, { ...env, startMeasure: 0 });
@@ -120,12 +121,21 @@ const SONG_SIM_MEASURE_CAP = 100_000;
 
 /**
  * The song sim (spec §5.1, §5.3): each world's roster from buildSongSimRoster stepped by stepSongLifecycle at a steady
- * `bpm` through its opener and one whole setlist, gaps included, to the first bar of the song after it. Hands back
- * what happened on every measure. Pure: no store, no BeatClock.
+ * `bpm` through its opener and one whole setlist, gaps included, to the first bar of the song after it, its sections
+ * laid in `bands` (a theme's song bands, docs/specs/HOW_BUSY.md §1.3; Classic's with none). Hands back what happened on
+ * every measure. Pure: no store, no BeatClock.
  */
-export function runSongSim({ coords = SIM_SEED_COORDS, bpm }: { coords?: ReadonlyArray<{ x: number; y: number }>; bpm: number }): SongSimWorld[] {
+export function runSongSim({
+  coords = SIM_SEED_COORDS,
+  bpm,
+  bands,
+}: {
+  coords?: ReadonlyArray<{ x: number; y: number }>;
+  bpm: number;
+  bands?: SongBands;
+}): SongSimWorld[] {
   return coords.map(({ x, y }) => {
-    const env = { bpm, worldKey: `${x}:${y}` };
+    const env: SongEnv = { bpm, worldKey: `${x}:${y}`, ...(bands ? { bands } : {}) };
     let { roster, song } = buildSongSimRoster(simNoiseMap(x, y), env);
     const frames: SongSimFrame[] = [{ measure: 0, song, docking: roster.map((r) => r.docking) }];
     const end = 1 + setlistSize(env.worldKey);

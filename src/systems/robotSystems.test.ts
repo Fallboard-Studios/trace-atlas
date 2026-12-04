@@ -15,6 +15,8 @@ import {
 import type { SongLifecycleSnapshot } from './robotSystems';
 import { forecast, openSong, songOf, stepSong, type SongEnv } from '../engine/songForm';
 import { spawnInitialCompanies, spawnInitialRoster } from './spawnSystem';
+import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
+import { withLoading } from '../data/bands/loadingContext';
 import type { SongState } from '../types/song';
 import { useLocaleStore, DEFAULT_LOCALE } from '../stores/localeStore';
 import { useAudioStore } from '../stores/audioStore';
@@ -104,8 +106,10 @@ function setupLocaleWithRobots(robots: Robot[]): void {
 // freelancers, the chorus 112-135 company A, the verse 136-159 company B. The recall lead at 80 BPM is 8 bars.
 const SONG_ENV: SongEnv = { bpm: 80, worldKey: '0:0' };
 const SONG_COMPANY_OF: Record<string, string | undefined> = { a1: 'A', a2: 'A', b1: 'B', b2: 'B', c1: 'C', f1: undefined, f2: undefined };
-const SONG_INTRO: SongState = { songIndex: 0, section: { index: 0, start: 100, bars: 12, hold: 2, cast: ['f1', 'f2'] } };
-const SONG_CHORUS: SongState = { songIndex: 0, section: { index: 1, start: 112, bars: 24, hold: 2, cast: ['a1', 'a2'] } };
+const SONG_ROSTER = Object.keys(SONG_COMPANY_OF).map((id) => ({ id, companyId: SONG_COMPANY_OF[id] }));
+// Laid by the form, so each holds its map, take and groups too (HOW_BUSY Task 12); the fixture case pins the rest.
+const SONG_INTRO: SongState = openSong(100, SONG_ENV, SONG_ROSTER);
+const SONG_CHORUS: SongState = stepSong(SONG_INTRO, 112, SONG_ENV, SONG_ROSTER);
 
 /** The seven robots of the song fixture in roster order, Docked at 50 unless `overrides` says otherwise, on a locale at
  *  (0, 0) created on `createdAtMeasure` that carries `song` (no `song` key at all when null). */
@@ -159,6 +163,8 @@ describe('robotSystems', () => {
       const robots = setupSongWorld();
       expect(openSong(100, SONG_ENV, robots)).toEqual(SONG_INTRO);
       expect(stepSong(SONG_INTRO, 112, SONG_ENV, robots)).toEqual(SONG_CHORUS);
+      expect(SONG_INTRO).toMatchObject({ songIndex: 0, section: { index: 0, start: 100, bars: 12, hold: 2, cast: ['f1', 'f2'] } });
+      expect(SONG_CHORUS).toMatchObject({ songIndex: 0, section: { index: 1, start: 112, bars: 24, hold: 2, cast: ['a1', 'a2'] } });
     });
 
     it("writes each robot's docking, hold, battery and two moves as stepSongLifecycle gives them, at the store tempo and the locale key", () => {
@@ -196,7 +202,7 @@ describe('robotSystems', () => {
         setLocaleData.mockRestore();
       }
       expect(written).toEqual([112, 136]);
-      expect(localeSong()!.section).toEqual({ index: 2, start: 136, bars: 24, hold: 2, cast: ['b1', 'b2'] });
+      expect(localeSong()!.section).toMatchObject({ index: 2, start: 136, bars: 24, hold: 2, cast: ['b1', 'b2'] });
     });
 
     it('fires the landing effects exactly where a robot changed state, in roster order, each after its write', () => {
@@ -257,6 +263,25 @@ describe('robotSystems', () => {
       setupSongWorld({}, null, 100);
       tickRobotLifecycle(DEFAULT_LOCALE_ID, 100);
       expect(localeSong()).toEqual(SONG_INTRO);
+    });
+
+    it('lays each section in the installed theme s bands: the song it writes holds that theme s section maps (HOW_BUSY Task 12)', () => {
+      const robots = setupSongWorld({}, null, 100);
+      const trench: SongEnv = { ...SONG_ENV, bands: songBandsOf(resolveBands('trench', {})) };
+      const songs: SongState[] = [];
+      withLoading({ theme: 'trench', aspects: {} }, () => {
+        for (const m of [100, 111, 112]) {
+          tickRobotLifecycle(DEFAULT_LOCALE_ID, m);
+          songs.push(localeSong()!);
+        }
+      });
+      // The opener, opened on the first tick, and the chorus laid on its bar line, each as the form lays them in Trench.
+      const opened = openSong(100, trench, robots);
+      expect(songs[0]).toEqual(opened);
+      expect(songs[2]).toEqual(stepSong(opened, 112, trench, robots));
+      // Not Classic's: the theme moved the maps.
+      expect(songs[0].section.map).not.toEqual(openSong(100, SONG_ENV, robots).section.map);
+      expect(songs[2].section.map).not.toEqual(stepSong(SONG_INTRO, 112, SONG_ENV, robots).section.map);
     });
 
     it('the song on the locale is plain JSON', () => {
@@ -749,7 +774,10 @@ describe('robotSystems', () => {
       // Re-pinned on the song (roadmap 97 Task 30): a section from 1240 casts company A, so a1, home, enters on the next
       // measure: on 1247 it begins Undocking held to 1248; on 0 it would hold to 1.
       useAudioStore.setState({ bpm: 80 });
-      setupSongWorld({}, { songIndex: 0, section: { index: 1, start: 1240, bars: 24, hold: 2, cast: ['a1', 'a2'] } });
+      // The opener laid from 1228, so its chorus, laid by the form, runs from 1240 (HOW_BUSY Task 12).
+      const chorus = stepSong(openSong(1228, SONG_ENV, SONG_ROSTER), 1240, SONG_ENV, SONG_ROSTER);
+      expect(chorus.section).toMatchObject({ index: 1, start: 1240, bars: 24, hold: 2, cast: ['a1', 'a2'] });
+      setupSongWorld({}, chorus);
 
       startRobotLifecycle(DEFAULT_LOCALE_ID);
       const tickCallback = (subscribeToMeasure as ReturnType<typeof vi.fn>).mock.calls[0][0];
@@ -791,7 +819,7 @@ describe('robotSystems', () => {
       const replayed = replayLifecycle(roster, SONG_INTRO, 99, 140, SONG_ENV);
       expect(replayed).toEqual(handRolled(roster, SONG_INTRO, 99, 140));
       // Not vacuous: the song moved on twice, the intro's players went home and company B came out.
-      expect(replayed.song.section).toEqual({ index: 2, start: 136, bars: 24, hold: 2, cast: ['b1', 'b2'] });
+      expect(replayed.song.section).toMatchObject({ index: 2, start: 136, bars: 24, hold: 2, cast: ['b1', 'b2'] });
       expect(replayed.roster.find((r) => r.id === 'f1')!.docking).toBe(DockingState.Docked);
       expect(replayed.roster.find((r) => r.id === 'b1')!.docking).toBe(DockingState.Active);
     });
@@ -877,13 +905,17 @@ describe('stepSongLifecycle (roadmap 97)', () => {
   const LEAD = 8;
   const COMPANY_OF: Record<string, string | undefined> = { a1: 'A', a2: 'A', b1: 'B', b2: 'B', c1: 'C', f1: undefined, f2: undefined };
   const IDS = Object.keys(COMPANY_OF);
+  /** A section laid by hand, for a tempo the fixture is not laid at: `cast` its one group, out for all of it. */
   const laid = (songIndex: number, index: number, start: number, bars: number, cast: string[]): SongState => ({
     songIndex,
-    section: { index, start, bars, hold: 2, cast },
+    section: { index, start, bars, hold: 2, cast, map: [50, 50], take: 1, groups: [{ ids: cast, from: start, to: start + bars - 1, weight: 1 }] },
   });
-  const INTRO = laid(0, 0, 100, 12, ['f1', 'f2']);
-  const CHORUS = laid(0, 1, 112, 24, ['a1', 'a2']);
-  const LAST_CHORUS = laid(0, 3, 160, 24, ['a1', 'a2']);
+  /** The opener's section playing on `measure`, laid by the form from 100 at ENV on this roster, so it holds its map,
+   *  take and groups (HOW_BUSY Task 12). The fixture case pins the rest. */
+  const laidOn = (measure: number): SongState => stepSong(openSong(100, ENV, rosterOf()), measure, ENV, rosterOf());
+  const INTRO = laidOn(100);
+  const CHORUS = laidOn(112);
+  const LAST_CHORUS = laidOn(160);
 
   /** The seven robots in roster order, Docked at 50 with no moves unless `overrides` says otherwise. */
   function rosterOf(overrides: Record<string, Partial<SongLifecycleSnapshot>> = {}): SongLifecycleSnapshot[] {
@@ -910,6 +942,12 @@ describe('stepSongLifecycle (roadmap 97)', () => {
   const isOut = (docking: DockingState) => docking === DockingState.Active || docking === DockingState.Recalled;
 
   it('the fixture: the opener of world 0:0 laid out from measure 100 on this roster', () => {
+    const fields = (s: SongState) => [s.songIndex, s.section.index, s.section.start, s.section.bars, s.section.hold, s.section.cast];
+    expect([INTRO, CHORUS, LAST_CHORUS].map(fields)).toEqual([
+      [0, 0, 100, 12, 2, ['f1', 'f2']],
+      [0, 1, 112, 24, 2, ['a1', 'a2']],
+      [0, 3, 160, 24, 2, ['a1', 'a2']],
+    ]);
     const ahead = forecast(INTRO, ENV, rosterOf()).map((s) => [s.index, s.start, s.bars, s.cast]);
     expect(ahead).toEqual([
       [1, 112, 24, ['a1', 'a2']],
@@ -1213,7 +1251,7 @@ describe('stepSongLifecycle (roadmap 97)', () => {
       expect(stepSongLifecycle(rosterOf(), INTRO, 105, ENV).song).toBe(INTRO);
       const next = stepSongLifecycle(rosterOf(), INTRO, 112, ENV).song;
       expect(next).toEqual(stepSong(INTRO, 112, ENV, rosterOf()));
-      expect(next.section).toEqual({ index: 1, start: 112, bars: 24, hold: 2, cast: ['a1', 'a2'] });
+      expect(next.section).toMatchObject({ index: 1, start: 112, bars: 24, hold: 2, cast: ['a1', 'a2'] });
     });
 
     it('steps the song before the robots: on the bar line the moves read the section that starts there', () => {

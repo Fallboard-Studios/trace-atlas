@@ -479,7 +479,10 @@ describe('buildHudLines — the song line (roadmap 97 Task 34)', () => {
   const shape = songOf('0:0', 1);
   const chorus = shape.sections.findIndex((s) => s.type === 'chorus');
   const songLines = (lines: string[]) => lines.filter((l) => l.startsWith('song '));
-  const inChorus: SongState = { songIndex: 1, section: { index: chorus, start: 200, bars: 16, hold: 2, cast: ['a', 'b', 'c', 'd'] } };
+  const inChorus: SongState = {
+    songIndex: 1,
+    section: { index: chorus, start: 200, bars: 16, hold: 2, cast: ['a', 'b', 'c', 'd'], map: [50, 50], take: 1, groups: [{ ids: ['a', 'b', 'c', 'd'], from: 200, to: 215, weight: 1 }] },
+  };
 
   it('mid-section: the song, the section and its place in the shape, the bar in the section, the hold and the cast size', () => {
     expect(chorus).toBeGreaterThan(0);
@@ -493,7 +496,7 @@ describe('buildHudLines — the song line (roadmap 97 Task 34)', () => {
   });
 
   it('in a gap names the gap and its bar', () => {
-    const gap: SongState = { songIndex: 1, section: { index: shape.sections.length, start: 300, bars: 9, hold: 4, cast: [] } };
+    const gap: SongState = { songIndex: 1, section: { index: shape.sections.length, start: 300, bars: 9, hold: 4, cast: [], map: [], take: 0, groups: [] } };
     expect(songLines(buildHudLines(snap(), { ...at00, song: gap, measure: 302 }, 0))).toEqual(['song 1 · gap · bar 3/9']);
   });
 

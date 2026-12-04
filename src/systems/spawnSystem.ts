@@ -27,9 +27,10 @@ import {
 } from '../constants';
 import { worldKeyOf } from '../engine/melodyJourney';
 import { entranceOf, forecast, openSong, runEnd } from '../engine/songForm';
-import type { LaidSection, SongState } from '../types/song';
+import type { LaidGroup, LaidSection, SongState } from '../types/song';
 import { recordByField, robotSendLevels, type RobotSendField } from '../data/robotSends';
-import { getBand } from '../data/bands/loadingContext';
+import { currentSongBands, getBand } from '../data/bands/loadingContext';
+import type { SongBands } from '../data/bands/bandKeys';
 import { founderBands } from '../data/bands/founder';
 import type { RobotAspects } from '../data/bands/dealAspects';
 import useLocaleStore from '../stores/localeStore';
@@ -837,26 +838,30 @@ export interface SongStartEntry {
   exitsAtMeasure?: number;
 }
 
-/** The opener's first section as the start lays it out, its cast as roster indices: the start runs before the robots
- *  exist, so each caller names the indices by its own robots' ids (songStartState). */
-export type StartSection = Omit<LaidSection, 'cast'> & { cast: number[] };
+/** A laid group as the start lays it out, its robots as roster indices (docs/specs/HOW_BUSY.md §1.5). */
+export type StartGroup = Omit<LaidGroup, 'ids'> & { ids: number[] };
+
+/** The opener's first section as the start lays it out, its cast and each group's robots as roster indices: the start
+ *  runs before the robots exist, so each caller names the indices by its own robots' ids (songStartState). */
+export type StartSection = Omit<LaidSection, 'cast' | 'groups'> & { cast: number[]; groups: StartGroup[] };
 
 /**
  * The start of a world on its opener, per roster index (spec §1.11). Pure, from the noise map alone. The opener's
- * first section is laid out on `startMeasure` at `bpm` (openSong); its cast starts Active at 100, everyone else Docked
- * at its own 'roster.dockedBattery' draw. Each robot carries the moves the song step writes (spec §1.9), by the step's
- * own rule (runEnd, entranceOf): an out robot's exit on the last bar of its run, a home robot's entrance on the first
- * bar of the first section to come that casts it. The section comes back with its cast as roster indices.
+ * first section is laid out on `startMeasure` at `bpm` in `bands` (openSong; Classic's with none, HOW_BUSY §1.3); its
+ * cast starts Active at 100, everyone else Docked at its own 'roster.dockedBattery' draw. Each robot carries the moves
+ * the song step writes (spec §1.9), by the step's own rule (runEnd, entranceOf): an out robot's exit on the last bar of
+ * its run, a home robot's entrance on the first bar of the first section to come that casts it. The section comes back
+ * with its cast and its groups' robots as roster indices.
  */
 export function generateSongStart(
   noiseMap: NoiseFunction2D,
-  { bpm, worldKey, startMeasure }: { bpm: number; worldKey: string; startMeasure: number },
+  { bpm, worldKey, startMeasure, bands }: { bpm: number; worldKey: string; startMeasure: number; bands?: SongBands },
 ): { entries: SongStartEntry[]; section: StartSection } {
   const companyOf = companyIdsByIndex(noiseMap);
   // Ids of the start's own, read back to indices through `indexOf` and never seen outside it.
   const roster = Array.from({ length: MAX_ROBOTS }, (_, i) => ({ id: `start-${i}`, companyId: companyOf.get(i) }));
   const indexOf = new Map(roster.map(({ id }, i) => [id, i]));
-  const env = { bpm, worldKey };
+  const env = { bpm, worldKey, ...(bands ? { bands } : {}) };
   const song = openSong(startMeasure, env, roster);
   const sections = [song.section, ...forecast(song, env, roster)];
 
@@ -873,13 +878,30 @@ export function generateSongStart(
       ...(entersAtMeasure !== undefined ? { entersAtMeasure } : {}),
     };
   });
-  return { entries, section: { ...song.section, cast: song.section.cast.map((id) => indexOf.get(id)!) } };
+  const toIndices = (list: readonly string[]) => list.map((id) => indexOf.get(id)!);
+  return {
+    entries,
+    section: {
+      ...song.section,
+      cast: toIndices(song.section.cast),
+      groups: song.section.groups.map((group) => ({ ...group, ids: toIndices(group.ids) })),
+    },
+  };
 }
 
-/** The song a start begins (spec §1.11): song 0 on the start's section, each cast index named by `ids[index]`, the
- *  roster's ids in roster order. */
+/** The song a start begins (spec §1.11): song 0 on the start's section, each cast and group index named by
+ *  `ids[index]`, the roster's ids in roster order. A copy: nothing of the start's section is shared. */
 export function songStartState(section: StartSection, ids: readonly string[]): SongState {
-  return { songIndex: 0, section: { ...section, cast: section.cast.map((i) => ids[i]) } };
+  const toIds = (list: readonly number[]) => list.map((i) => ids[i]);
+  return {
+    songIndex: 0,
+    section: {
+      ...section,
+      cast: toIds(section.cast),
+      map: [...section.map],
+      groups: section.groups.map((group) => ({ ...group, ids: toIds(group.ids) })),
+    },
+  };
 }
 
 /**
@@ -908,10 +930,15 @@ export function spawnInitialRoster(localeId: string, { bpm = START_DEFAULT_BPM }
   const founderSet = founderIndices(membership);
 
   // A world starts on its opener (roadmap 97, spec §1.11), from the noise map at the tempo the caller hands in, the
-  // world's key and the measure it was created at.
+  // world's key, the measure it was created at and the installed theme's song bands (HOW_BUSY §1.3).
   const start =
     noiseMap && locale
-      ? generateSongStart(noiseMap, { bpm, worldKey: worldKeyOf(locale.coordinates), startMeasure: locale.createdAtMeasure ?? 0 })
+      ? generateSongStart(noiseMap, {
+          bpm,
+          worldKey: worldKeyOf(locale.coordinates),
+          startMeasure: locale.createdAtMeasure ?? 0,
+          bands: currentSongBands(),
+        })
       : undefined;
 
   // No locale, nothing to spawn into: the store drops a robot with no locale.

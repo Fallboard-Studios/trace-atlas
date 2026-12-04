@@ -7226,7 +7226,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
   /** The test locale's opener intro as the song form lays it at 120 BPM from measure 0 (roadmap 97 Task 33; the locale
    *  has no coordinates, so its key is 'testLocale'): rows 0, 1, 4, two bars each, over 0-11, so measure 5 plays row 4
    *  and measure 6 row 0. The palette cases put it on the locale in place of the lap they read before. */
-  const TEST_INTRO: SongState = { songIndex: 0, section: { index: 0, start: 0, bars: 12, hold: 2, cast: [] } };
+  const TEST_INTRO: SongState = { songIndex: 0, section: { index: 0, start: 0, bars: 12, hold: 2, cast: [], map: [50, 50], take: 1, groups: [] } };
 
   afterEach(() => {
     vi.doUnmock('../utils/noiseMaps');
@@ -9183,7 +9183,7 @@ describe('the engine announces a step ahead of its trigger (note cloud Task 34)'
   type Heard = import('./noteEvents').RobotNoteEvent;
 
   /** World 0:0's opener intro at 120 BPM from measure 0 (roadmap 97 Task 33): rows 0, 1, 4, two bars each, over 0-11. */
-  const INTRO_0_0: SongState = { songIndex: 0, section: { index: 0, start: 0, bars: 12, hold: 2, cast: [] } };
+  const INTRO_0_0: SongState = { songIndex: 0, section: { index: 0, start: 0, bars: 12, hold: 2, cast: [], map: [50, 50], take: 1, groups: [] } };
 
   /** Puts `robots` in the active locale at (0, 0) with a noise map (so Humanize rolls), the real chord table, the
    *  opener's intro (INTRO_0_0) and a 120 BPM clock; starts the engine, reserves a voice for each, listens to robot

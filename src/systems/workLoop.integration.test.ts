@@ -77,8 +77,11 @@ const measuresToActive = (bpm: number) => recallLeadBars(bpm) + 4;
 /** Far enough off that the form never ends the section a case plays in. */
 const FAR = 100_000;
 /** One section from measure 0 that casts `cast` for the whole case (roadmap 97 Task 30): the form recalls nobody in it
- *  until a case takes a robot out of its cast. */
-const sectionCasting = (cast: string[]): SongState => ({ songIndex: 0, section: { index: 0, start: 0, bars: FAR, hold: 1, cast } });
+ *  until a case takes a robot out of its cast. Its one group is its cast, out for all of it (HOW_BUSY Task 12). */
+const sectionCasting = (cast: string[]): SongState => ({
+  songIndex: 0,
+  section: { index: 0, start: 0, bars: FAR, hold: 1, cast, map: [50, 50], take: 1, groups: [{ ids: cast, from: 0, to: FAR - 1, weight: 1 }] },
+});
 
 let WORLD: Actor[] = [];
 /** The placed world's locale record, kept so each test can rebuild LOCALE from it. */
@@ -563,7 +566,11 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
           const env = { bpm, worldKey: worldKey() };
           const opener = songOf(worldKey(), 0);
           expect(opener.sections.map((s) => s.type).slice(3)).toEqual(['chorus', 'outro']);
-          const lastChorus: SongState = { songIndex: 0, section: { index: 3, start: 1, bars: recallLeadBars(bpm) + 8, hold: 1, cast: COMPANY } };
+          const bars = recallLeadBars(bpm) + 8;
+          const lastChorus: SongState = {
+            songIndex: 0,
+            section: { index: 3, start: 1, bars, hold: 1, cast: COMPANY, map: [50, 50], take: 1, groups: [{ ids: COMPANY, from: 1, to: bars, weight: 1 }] },
+          };
           const [outro, gap] = forecast(lastChorus, env, robots);
           expect([outro.cast, gap.index, gap.cast]).toEqual([COMPANY, 5, []]);
           gapStart = gap.start;
