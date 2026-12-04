@@ -256,7 +256,7 @@ per task, in the repo's voice, ending with the session's attribution line. Every
 
 ## Phase 1: The bands and the maps
 
-- [ ] **Task 1: `bandKeys.ts`, `classic.ts`, `resolveBands.ts`, `loadingContext.ts` — the three song bands**
+- [x] **Task 1: `bandKeys.ts`, `classic.ts`, `resolveBands.ts`, `loadingContext.ts` — the three song bands**
 
   **Description:** `SongDirection` in `types/song.ts`. In `bandKeys.ts`: `SONG_PICK_KEYS` (`'song.direction'`),
   `SONG_RANGE_KEYS` (`'song.low'`, `'song.high'`), both in `BandKey`, `BandFor<'song.direction'>` a
@@ -270,13 +270,13 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   `withLoading`.
 
   **Acceptance criteria:**
-  - [ ] `CLASSIC` holds 87 bands (the pin moves 84 to 87, named in the commit).
-  - [ ] For each of the fourteen themes, `songBandsOf(resolveBands(theme, {}))` has weights none negative and not
+  - [x] `CLASSIC` holds 87 bands (the pin moves 84 to 87, named in the commit).
+  - [x] For each of the fourteen themes, `songBandsOf(resolveBands(theme, {}))` has weights none negative and not
         all 0, `low` and `high` inside 0 to 100 with `min` under `max`, and `low.max` under `high.min`.
-  - [ ] A theme column may name a song key and it compiles; no aspect family lists one.
+  - [x] A theme column may name a song key and it compiles; no aspect family lists one.
 
   **Verification:**
-  - [ ] `npx vitest run src/data/bands` passes.
+  - [x] `npx vitest run src/data/bands` passes.
 
   **Dependencies:** None.
 
@@ -284,6 +284,14 @@ per task, in the repo's voice, ending with the session's attribution line. Every
   `src/data/bands/resolveBands.ts`, `src/data/bands/loadingContext.ts`, and the three test files
 
   **Estimated scope:** M (five source files, a few lines each)
+
+  **As built (2026-12-04):** as planned, with `SongPickKey`, `SongRangeKey` and `SongBandKey` beside the two key
+  lists. The fourteen themes' field check reads each real column over Classic (`overlayBands`), since the test file
+  mocks three columns. One file beyond the list: `scripts/sketch/measureBands.harness.ts`, whose world reader would
+  have looked a song key up in the Audio Rig and thrown; a song key seeds no field, so it reads nothing there
+  (type-checked here, run at Task 2). Four mutants by hand, each killed: `songBandsOf` handing the low band back as
+  the high end; `currentSongBands` reading Classic, not the installed table; Classic's weights swapped; Classic's
+  low band reaching into the high.
 
 - [ ] **Task 2: `themes.ts` — the thirteen themes' three keys (Q6, his answer)**
 

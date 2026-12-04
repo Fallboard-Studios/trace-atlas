@@ -20,13 +20,15 @@ import {
 import { GLOBAL_AUDIO_SEED_RANGES, type LoadingRangeKey } from '../globalAudioSeedRanges';
 import { ROBOT_SEND_FIELDS } from '../robotSends';
 import { LFO_DEPTH_MAX, LFO_DEPTH_MIN } from '../../types/lfo';
-import { overlayBands, resolveBands } from './resolveBands';
+import { overlayBands, resolveBands, songBandsOf } from './resolveBands';
 import { CLASSIC } from './classic';
 import {
   ROBOT_LIT_KEYS,
   ROBOT_PICK_KEYS,
   ROBOT_RANGE_KEYS,
   ROBOT_TOGGLE_KEYS,
+  SONG_PICK_KEYS,
+  SONG_RANGE_KEYS,
   WORLD_LIT_KEYS,
   WORLD_RANGE_KEYS,
   type BandKey,
@@ -34,6 +36,7 @@ import {
   type RangeBand,
   type RobotPickKey,
   type SendBand,
+  type SongPickKey,
   type ToggleBand,
 } from './bandKeys';
 import { THEME_IDS, THEMES, isThemeId, themeLights, type ThemeColumn, type ThemeId } from './themes';
@@ -157,6 +160,12 @@ const EXPECTED: BandTable = {
   humanize: { min: 2, max: 6 },
   'lfoLink.lpf.frequency': { min: 5, max: 60, lit: 0.66 },
 
+  // The three song keys new at How Busy Task 1 (docs/specs/HOW_BUSY.md §7.3, typed in from its table of first cuts): a
+  // song map climbs, holds level or falls 7 to 2 to 1, from a low end in 20 to 40 to a high end in 70 to 100.
+  'song.direction': { weights: { climb: 7, level: 2, fall: 1 } },
+  'song.low': { min: 20, max: 40 },
+  'song.high': { min: 70, max: 100 },
+
   // Robots (spawnSystem.ts). ATTACK/DECAY/SUSTAIN/RELEASE_RANGE (to ENVELOPE_TIME_MAX_SECONDS, 0-1); Attack and Release
   // start at their sliders' floors (15 ms, 20 ms: shorter edges click).
   'robot.attack': { min: 0.015, max: 2 },
@@ -221,11 +230,14 @@ describe('resolveBands - Classic parity (docs/specs/OFF_SCREEN.md §5.2, plan Ta
     expect(CLASSIC).toStrictEqual(EXPECTED);
   });
 
-  it('holds 84 bands: one tempo, fifty global rows, two world keys, twenty-six robot bands and five sends', () => {
-    expect(Object.keys(CLASSIC)).toHaveLength(84);
+  // 84 until How Busy Task 1 added the three song keys (docs/specs/HOW_BUSY.md §1.3).
+  it('holds 87 bands: one tempo, fifty global rows, two world keys, three song keys, twenty-six robot bands and five sends', () => {
+    expect(Object.keys(CLASSIC)).toHaveLength(87);
     expect(ROBOT_RANGE_KEYS.length + ROBOT_LIT_KEYS.length + ROBOT_TOGGLE_KEYS.length + ROBOT_PICK_KEYS.length).toBe(26);
     expect(WORLD_RANGE_KEYS.length + WORLD_LIT_KEYS.length).toBe(2);
     expect(WORLD_RANGE_KEYS).toEqual(['humanize']);
+    expect(SONG_PICK_KEYS).toEqual(['song.direction']);
+    expect(SONG_RANGE_KEYS).toEqual(['song.low', 'song.high']);
   });
 
   it('keeps every lit share and off share a real share in (0, 1], every band min <= max, and every pick a real weighting', () => {
@@ -253,6 +265,11 @@ describe('resolveBands - Classic parity (docs/specs/OFF_SCREEN.md §5.2, plan Ta
     for (const key of ROBOT_LIT_KEYS) expect(Object.keys(CLASSIC[key]).sort(), key).toEqual(['lit', 'max', 'min']);
     for (const key of ROBOT_PICK_KEYS) expect(Object.keys(CLASSIC[key]), key).toEqual(['weights']);
     for (const key of ROBOT_RANGE_KEYS) expect(Object.keys(CLASSIC[key]).sort(), key).toEqual(['max', 'min']);
+  });
+
+  it('shapes the song kinds by key: the direction has weights alone, each end min and max alone', () => {
+    for (const key of SONG_PICK_KEYS) expect(Object.keys(CLASSIC[key]), key).toEqual(['weights']);
+    for (const key of SONG_RANGE_KEYS) expect(Object.keys(CLASSIC[key]).sort(), key).toEqual(['max', 'min']);
   });
 
   it('Classic weights the five waveforms equally, in WAVEFORMS order', () => {
@@ -465,6 +482,40 @@ describe('resolveBands - themes and aspects (spec assumptions 15-17, plan Task 1
     expect(resolveBands('anchor', {})).toStrictEqual(CLASSIC);
   });
 
+  // How Busy Task 1 (docs/specs/HOW_BUSY.md §1.3): the three song bands, read off a resolved table as one object.
+  it('songBandsOf reads the three song bands off a table: Classic resolves to its own three', () => {
+    expect(songBandsOf(resolveBands('classic', {}))).toStrictEqual({
+      direction: { weights: { climb: 7, level: 2, fall: 1 } },
+      low: { min: 20, max: 40 },
+      high: { min: 70, max: 100 },
+    });
+  });
+
+  it('songBandsOf follows an overlay key for key: a column naming one end moves it and leaves the other two', () => {
+    const table = overlayBands(CLASSIC, { 'song.high': { min: 45, max: 65 } });
+    expect(songBandsOf(table)).toStrictEqual({
+      direction: CLASSIC['song.direction'],
+      low: CLASSIC['song.low'],
+      high: { min: 45, max: 65 },
+    });
+  });
+
+  it('songBandsOf: a column naming the direction replaces the pick whole, a zero weight included', () => {
+    const table = overlayBands(CLASSIC, { 'song.direction': { weights: { climb: 5, level: 0, fall: 5 } } });
+    expect(songBandsOf(table).direction).toStrictEqual({ weights: { climb: 5, level: 0, fall: 5 } });
+    expect(songBandsOf(table).low).toStrictEqual(CLASSIC['song.low']);
+  });
+
+  it('no aspect moves a song band: every option of every family resolves to the three it was given', () => {
+    const classic = songBandsOf(CLASSIC);
+    for (const family of ASPECT_FAMILY_IDS) {
+      for (const option of ASPECT_IDS_BY_FAMILY[family]) {
+        const aspects = { [family]: option } as Parameters<typeof resolveBands>[1];
+        expect(songBandsOf(resolveBands('classic', aspects)), `${family} ${option}`).toStrictEqual(classic);
+      }
+    }
+  });
+
   it('an aspect option replaces only its family keys: Hypnotic differs from Classic at noteVariance and nowhere else', () => {
     const hypnotic = resolveBands('classic', { melody: 'hypnotic' });
     expect(hypnotic['robot.noteVariance']).toStrictEqual({ offShare: 0, min: 1, max: 2 });
@@ -532,8 +583,24 @@ describe('resolveBands - themes and aspects (spec assumptions 15-17, plan Task 1
       gritSend: { min: 0, max: 0.1, lit: 0.1 },
       'robot.noteVariance': { offShare: 0.5, min: 1, max: 3 },
       'robot.waveform': { weights: { sine: 1, square: 0, triangle: 0, sawtooth: 0, pulse: 0 } },
+      // How Busy Task 1 (docs/specs/HOW_BUSY.md §1.3): a theme sets the song map's direction and its two ends.
+      'song.direction': { weights: { climb: 0, level: 1, fall: 0 } },
+      'song.low': { min: 10, max: 25 },
+      'song.high': { min: 40, max: 60 },
     };
     expect(allowed).toBeDefined();
+    // @ts-expect-error - the song map is the theme's: no family owns a song key
+    const songAspect: MelodyOption = { 'song.low': { min: 0, max: 10 } };
+    expect(songAspect).toBeDefined();
+    // @ts-expect-error - the direction is a pick, never a range
+    const directionAsRange: ThemeColumn = { 'song.direction': { min: 0, max: 2 } };
+    expect(directionAsRange).toBeDefined();
+    // @ts-expect-error - the direction pick names climb, level and fall and nothing else
+    const directionStranger: ThemeColumn = { 'song.direction': { weights: { climb: 1, level: 1, fall: 1, wander: 1 } } };
+    expect(directionStranger).toBeDefined();
+    // @ts-expect-error - an end is a plain range: it takes no lit share
+    const endAsLit: ThemeColumn = { 'song.high': { min: 70, max: 100, lit: 0.5 } };
+    expect(endAsLit).toBeDefined();
     // @ts-expect-error - a theme column cannot name a key outside the table
     const outside: ThemeColumn = { 'robot.nope': { min: 0, max: 10 } };
     expect(outside).toBeDefined();
@@ -892,6 +959,23 @@ describe('the shipped columns (docs/specs/THEME_AND_ASPECTS_REFINEMENT.md)', () 
     expect(new Set(columns).size).toBe(SURVIVORS.length);
   });
 
+  // How Busy Task 1 (docs/specs/HOW_BUSY.md §1.3): every theme's table carries the three song bands, each inside its
+  // field, Classic's own until its column names one. The low band sits wholly under the high band, so a climb always
+  // rises and a fall always drops.
+  it.each(THEME_IDS)('%s resolves to three song bands inside their fields: a real weighting, both ends ratings, low under high', (theme) => {
+    const { direction, low, high } = songBandsOf(overlayBands(CLASSIC, themeColumn(theme)));
+    const weights = Object.values(direction.weights);
+    expect(Object.keys(direction.weights).sort()).toEqual(['climb', 'fall', 'level']);
+    expect(weights.every((w) => Number.isFinite(w) && w >= 0)).toBe(true);
+    expect(weights.some((w) => w > 0)).toBe(true);
+    for (const band of [low, high]) {
+      expect(band.min).toBeGreaterThanOrEqual(0);
+      expect(band.max).toBeLessThanOrEqual(100);
+      expect(band.min).toBeLessThan(band.max);
+    }
+    expect(low.max).toBeLessThan(high.min);
+  });
+
   // docs/tasks/THEME_AND_ASPECTS_REFINEMENT.md T9: each option's "Keys owned", typed in from the sheets file (not read
   // from the column under test). An option band equal to Classic's is allowed - it still overrides a theme that moves
   // the key - but an option must differ from the theme-less table somewhere.
@@ -1100,8 +1184,13 @@ describe('the shipped columns (docs/specs/THEME_AND_ASPECTS_REFINEMENT.md)', () 
  * loading band. A complete record, so a key added to the table without a bound here fails to compile. The global rows'
  * full ranges are GLOBAL_AUDIO_SEED_RANGES (the GLOBAL_CHAIN_GRID.md Unit / Range column). The waveform pick has none.
  */
-const ROBOT_BOUNDS: Record<Exclude<BandKey, LoadingRangeKey | RobotPickKey>, readonly [number, number]> = {
+type PickKey = RobotPickKey | SongPickKey;
+
+const ROBOT_BOUNDS: Record<Exclude<BandKey, LoadingRangeKey | PickKey>, readonly [number, number]> = {
   bpm: [20, 200], // the tempo the clock runs (src/constants/index.ts)
+  // A song map's two ends are ratings, 0 to 100 (docs/specs/HOW_BUSY.md §1.3).
+  'song.low': [0, 100],
+  'song.high': [0, 100],
   // Attack and Release start at their sliders' floors, curved or not: a shorter edge clicks.
   'robot.attack': [ENVELOPE_ATTACK_MIN_SECONDS, ENVELOPE_TIME_MAX_SECONDS],
   'robot.decay': [0, ENVELOPE_TIME_MAX_SECONDS],
@@ -1139,23 +1228,25 @@ const ROBOT_BOUNDS: Record<Exclude<BandKey, LoadingRangeKey | RobotPickKey>, rea
   'lfoLink.lpf.frequency': [LFO_DEPTH_MIN, LFO_DEPTH_MAX],
 };
 
-/** The names a pick's weights must carry, per pick key: the waveforms, or the octave registers. */
-const PICK_NAMES: Record<RobotPickKey, readonly string[]> = {
+/** The names a pick's weights must carry, per pick key: the waveforms, the octave registers, or the song map's three
+ *  directions. */
+const PICK_NAMES: Record<PickKey, readonly string[]> = {
   'robot.waveform': ['sine', 'square', 'triangle', 'sawtooth', 'pulse'],
   'robot.octaveRegister': ['bass', 'low', 'mid', 'high', 'treble'],
+  'song.direction': ['climb', 'level', 'fall'],
 };
 
 /** A key's full field range: its robot bound, or its global row's seed range. */
-function boundsOf(key: Exclude<BandKey, RobotPickKey>): readonly [number, number] {
+function boundsOf(key: Exclude<BandKey, PickKey>): readonly [number, number] {
   if (key in ROBOT_BOUNDS) return ROBOT_BOUNDS[key as keyof typeof ROBOT_BOUNDS];
   const range = GLOBAL_AUDIO_SEED_RANGES[key as LoadingRangeKey];
   return [range.min, range.max];
 }
 
 /** The fields a band of this key's kind carries, sorted: a lit share on a lit key or a send, an off share on a toggle,
- *  weights on the pick, a plain range otherwise. */
+ *  weights on a pick, a plain range otherwise. */
 function kindFieldsOf(key: BandKey): string[] {
-  if ((ROBOT_PICK_KEYS as readonly string[]).includes(key)) return ['weights'];
+  if (([...ROBOT_PICK_KEYS, ...SONG_PICK_KEYS] as readonly string[]).includes(key)) return ['weights'];
   if ((ROBOT_TOGGLE_KEYS as readonly string[]).includes(key)) return ['max', 'min', 'offShare'];
   const litKeys: readonly string[] = [...ROBOT_LIT_KEYS, ...ROBOT_SEND_FIELDS, ...WORLD_LIT_KEYS];
   if (litKeys.includes(key)) return ['lit', 'max', 'min'];
@@ -1171,14 +1262,14 @@ function bandProblems(key: BandKey, band: object): string[] {
   if ('weights' in band) {
     // A pick: every weight a non-negative number, at least one above zero, and exactly its own names weighed.
     const weights = band.weights as Record<string, number>;
-    const names = [...PICK_NAMES[key as RobotPickKey]].sort();
+    const names = [...PICK_NAMES[key as PickKey]].sort();
     if (JSON.stringify(Object.keys(weights).sort()) !== JSON.stringify(names)) problems.push('weights: not its own names');
     if (!Object.values(weights).every((w) => Number.isFinite(w) && w >= 0)) problems.push('weights: a negative weight');
     if (!Object.values(weights).some((w) => w > 0)) problems.push('weights: nothing to draw');
     return problems;
   }
   const { min, max } = band as RangeBand;
-  const [low, high] = boundsOf(key as Exclude<BandKey, RobotPickKey>);
+  const [low, high] = boundsOf(key as Exclude<BandKey, PickKey>);
   if (!(min <= max)) problems.push(`min ${min} > max ${max}`);
   if (min < low || max > high) problems.push(`outside the field's ${low}-${high}`);
   // A lit share of 0 is a column's "none" (T8: Float's Grit send, Anchor's glide and rooms): no robot carries the trait.
@@ -1246,6 +1337,23 @@ describe('the kind-and-bounds check itself (docs/tasks/THEME_AND_ASPECTS_REFINEM
     expect(bandProblems('robot.octaveRegister', { weights: { sine: 1, square: 1, triangle: 1, sawtooth: 1, pulse: 1 } })).not.toEqual([]);
     expect(bandProblems('robot.waveform', { weights: { bass: 1, low: 1, mid: 1, high: 1, treble: 1 } })).not.toEqual([]);
     expect(bandProblems('robot.octaveRegister', { weights: { bass: 1, low: 0, mid: 0, high: 0, treble: 0 } })).toEqual([]);
+  });
+
+  // How Busy Task 1 (docs/specs/HOW_BUSY.md §1.3): the direction is a pick over its own three names; an end is a plain
+  // range of ratings.
+  it('knows the three song keys: a pick over climb, level and fall, and two plain ranges inside 0 to 100', () => {
+    expect(bandProblems('song.direction', { weights: { climb: 5, level: 0, fall: 5 } })).toEqual([]);
+    expect(bandProblems('song.direction', { min: 0, max: 2 })).not.toEqual([]);
+    expect(bandProblems('song.direction', { weights: { sine: 1, square: 1, triangle: 1, sawtooth: 1, pulse: 1 } })).not.toEqual([]);
+    expect(bandProblems('song.direction', { weights: { climb: 1, level: 1 } })).not.toEqual([]);
+    expect(bandProblems('song.direction', { weights: { climb: 0, level: 0, fall: 0 } })).not.toEqual([]);
+    expect(bandProblems('song.direction', { weights: { climb: 1, level: -1, fall: 1 } })).not.toEqual([]);
+    expect(bandProblems('song.low', { min: 0, max: 100 })).toEqual([]);
+    expect(bandProblems('song.low', { min: -5, max: 20 })).not.toEqual([]);
+    expect(bandProblems('song.high', { min: 70, max: 101 })).not.toEqual([]);
+    expect(bandProblems('song.high', { min: 80, max: 70 })).not.toEqual([]);
+    expect(bandProblems('song.high', { min: 70, max: 100, lit: 0.5 })).not.toEqual([]);
+    expect(bandProblems('robot.waveform', { weights: { climb: 1, level: 1, fall: 1 } })).not.toEqual([]);
   });
 
   it('fails a pick that names a stranger, weighs one below zero, or weighs nothing', () => {

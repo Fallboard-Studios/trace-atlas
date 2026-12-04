@@ -210,6 +210,9 @@ function worldReader(key: Exclude<BandKey, RobotKey>): Reader<WorldSeedBaseline>
   if (key === 'lfoLink.lpf.frequency') {
     return (w) => [lit(w.globalLfoLinks['lpf.frequency'].lane !== null, w.globalLfoLinks['lpf.frequency'].depth)];
   }
+  // A song key seeds no field of a world or a robot: a song map is worked out from the world's key as the music plays
+  // (docs/specs/HOW_BUSY.md §1.3), so there is nothing here to read. The busy run measures what the three realise.
+  if (key === 'song.direction' || key === 'song.low' || key === 'song.high') return () => [];
   const [block, param] = key.split('.');
   return (w) => {
     const value = (w.globalAudio as unknown as Record<string, Record<string, number>>)[block][param];

@@ -16,6 +16,10 @@ export type SectionType =
 /** The four groups a song casts from (spec §1.7). */
 export type CastRole = 'verse' | 'chorus' | 'bridge' | 'elsewhere';
 
+/** The way a song map runs from its first point to its last (docs/specs/HOW_BUSY.md §1.3): low to high, one rating
+ *  held, or high to low. A theme weights the pick ('song.direction', bandKeys.ts). */
+export type SongDirection = 'climb' | 'level' | 'fall';
+
 /** Rows of the chord table in playing order, and the section types it can go in (spec §1.3). */
 export interface Progression {
   id: string;

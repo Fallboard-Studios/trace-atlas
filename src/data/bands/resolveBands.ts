@@ -4,7 +4,7 @@
 import { CLASSIC } from './classic';
 import { THEMES, type ThemeId } from './themes';
 import { ASPECT_FAMILIES, type AspectFamilyId, type AspectId, type FamilyAspects } from './aspects';
-import type { BandTable } from './bandKeys';
+import type { BandTable, SongBandKey, SongBands } from './bandKeys';
 
 // ========================================
 // FUNCTIONS
@@ -35,6 +35,12 @@ export function resolveBands(theme: ThemeId, aspects: FamilyAspects): BandTable 
     if (column) table = overlayBands(table, column);
   }
   return table;
+}
+
+/** A table's three song bands as one object (docs/specs/HOW_BUSY.md §1.3): what a song map is drawn from. The table's
+ *  own bands, not copies; a theme column that names one has already replaced it whole (overlayBands). */
+export function songBandsOf(table: Pick<BandTable, SongBandKey>): SongBands {
+  return { direction: table['song.direction'], low: table['song.low'], high: table['song.high'] };
 }
 
 /** The column `aspect` moves in `family`, or undefined when the family has no such option: an aspect never reaches

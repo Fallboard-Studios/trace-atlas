@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 
 import { CLASSIC } from './classic';
-import type { RangeBand } from './bandKeys';
+import type { BandTable, RangeBand } from './bandKeys';
 import {
   GLOBAL_AUDIO_SEED_RANGES,
   RETURN_FIELD_KEYS,
@@ -362,5 +362,40 @@ describe('CLASSIC: the global loading rows', () => {
       const { min, max } = CLASSIC[key];
       expect(min, `${key}: min should be < max`).toBeLessThan(max);
     }
+  });
+});
+
+// How Busy (docs/specs/HOW_BUSY.md §1.3, §7.3; roadmap 100 Task 1): the three bands a song map is drawn from, at their
+// first cuts. Gate A's run measures them; a moved number is a deliberate change here too.
+describe('CLASSIC: the song map bands', () => {
+  it('weights a song map to climb 7, hold level 2 and fall 1, in the pick order climb, level, fall', () => {
+    expect(CLASSIC['song.direction']).toStrictEqual({ weights: { climb: 7, level: 2, fall: 1 } });
+    expect(Object.keys(CLASSIC['song.direction'].weights)).toEqual(['climb', 'level', 'fall']);
+  });
+
+  it('draws a low end from 20 to 40 and a high end from 70 to 100', () => {
+    expect(CLASSIC['song.low']).toStrictEqual({ min: 20, max: 40 });
+    expect(CLASSIC['song.high']).toStrictEqual({ min: 70, max: 100 });
+  });
+
+  it('keeps both ends ratings, 0 to 100, with the low band wholly under the high band', () => {
+    const low = CLASSIC['song.low'];
+    const high = CLASSIC['song.high'];
+    for (const band of [low, high]) {
+      expect(band.min).toBeGreaterThanOrEqual(0);
+      expect(band.max).toBeLessThanOrEqual(100);
+      expect(band.min).toBeLessThan(band.max);
+    }
+    expect(low.max).toBeLessThan(high.min);
+  });
+
+  it('types the direction as a pick over the three directions and the ends as plain ranges', () => {
+    // @ts-expect-error - the direction is a pick: it has weights, not a range
+    expect(CLASSIC['song.direction'].min).toBeUndefined();
+    // @ts-expect-error - an end is a plain range: it carries no lit share
+    expect(CLASSIC['song.low'].lit).toBeUndefined();
+    // @ts-expect-error - a direction pick names climb, level and fall, never a waveform
+    const waves: BandTable['song.direction'] = { weights: { sine: 1, square: 1, triangle: 1, sawtooth: 1, pulse: 1 } };
+    expect(waves).toBeDefined();
   });
 });
