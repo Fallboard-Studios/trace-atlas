@@ -643,10 +643,10 @@ ending with the session's attribution line.
 
   **Amended at Gate A (2026-12-03):** Crawford: "a fourth member should play the first lead's melody". A robot seated
   `lead` whose `leadId` is not its own (a later lead, from Task 10) gets the first lead's entries on the step as they
-  are, not moved, and not its own; the test adds the case ("four out: the fourth sings the first lead's notes"). Not
-  settled by his answer, so to be planned in the session that builds this task and put to him if it matters: whether
-  a later lead plays at its own floor (as a chair does, A9) and whether the lift (Task 15) treats it as one of the first
-  lead's chairs or leaves it out.
+  are, not moved, and not its own; the test adds the case ("four out: the fourth sings the first lead's notes"). Two
+  follow-ups, answered the same day (Crawford: "1) a later lead plays at its own floor. 2) leave it out."): a later
+  lead plays at its own floor, as a chair does (A9), with the first lead's level; and the lift (Task 15) leaves it
+  out, so it is not one of the first lead's chairs for `leadLiftDb` and is not lifted itself.
 
   **Proof:** RED test — `src/engine/audioEngine/melodyRegistry.test.ts`: a second chair on a step gets its lead's
   entries with moved slots, the lead's rhythm, level and marks, its own floor; a third chair gets different slots; a
@@ -734,6 +734,11 @@ ending with the session's attribution line.
   place of the floor lift where there is one. `writeFloorLifts` becomes `writeBusLifts` and writes both maps' moves,
   one write a bus a step with `VOLUME_RAMP_SECONDS`. `isFloorOff()` takes nothing and clears the map (A15); `killAll`
   clears it.
+
+  **Amended at Gate A (Crawford, 2026-12-03: "leave it out"):** a later lead (seated `lead`, naming the first lead) is
+  left out of the lift: it is not counted among the first lead's chairs, and it takes no seat lift of its own (its
+  floor lift stands). "A lead with a chair" means the first lead; the test adds "four out: the fourth's level does not
+  move the first lead's lift, and the fourth is not lifted".
 
   **Proof:** RED test — `src/engine/AudioEngine.test.ts`: the lead's bus target carries the lift while it leads with a
   chair (about 3 dB over a same-voice chair at Volume parity, read as a gain ratio); not when alone; not when nobody is
@@ -1145,6 +1150,9 @@ the first lead's melody".
 3. **The chair tables stay** (90/7/3 and 35/25/40), "fine for now": Gate B may move them by ear.
 4. **A later lead sings the first lead's melody,** not its own: `seatsAt` names the first lead as its `leadId` (Task
    10), and the registry gives it the first lead's entries (Task 12). Spec §1.3 amended.
+5. **Follow-ups on the later lead** (his words: "1) a later lead plays at its own floor. 2) leave it out."): it plays
+   at its own floor, as a chair does (Task 12), and the lead's lift leaves it out, neither counted as a chair nor
+   lifted itself (Task 15). Spec §1.5 and §1.6 amended.
 
 Not built yet: Task 10 starts in a fresh session, at his word.
 

@@ -215,7 +215,9 @@ than a tune.
   motif-group accent are the lead's entry's; the journey `level` is the lead's (one journey); the `floor` is the
   chair's own, as its attack gives it (**A9**). A chair's event carries no `pitchStep` (its slot is already moved) and
   keeps the lead event's `id` (**A10**: nothing keys an event across robots; the note cloud and the accent are per
-  robot; the plan's caller check confirms).
+  robot; the plan's caller check confirms). **A later lead** (§1.3, Gate A) sings the first lead's entries as they are,
+  unmoved, with the first lead's level and at its own floor (Crawford, 2026-12-03: "a later lead plays at its own
+  floor").
 - **Where the part is built.** `entriesForStep` gains the chord's notes and the seats (§1.4) and, for a robot with a
   chair, hands back its lead's entries on the step moved as above instead of its own (**A11**). The moved entries are
   kept per chair as developed positions are kept (`keptByStep`, `DEVELOPED_KEPT`), keyed on the lead's developed key,
@@ -239,6 +241,8 @@ than a tune.
   own level (intent, "No dip"), so the lift is a fact about the company alone. At a handover each lead is lifted over
   its own chairs (**A2**).
 - **A lead with no chair is not lifted** beyond its floor lift. A company of one member out sounds as today.
+- **A later lead is left out of the lift** (Gate A, Crawford 2026-12-03: "leave it out"): it is not one of the first
+  lead's chairs in `leadLiftDb`, and it is not lifted itself beyond its floor lift.
 - **Per robot, per measure.** The lift is re-read with the seats on the bar line and written where it moved, with the
   floor lift's one-tick ramp, through `busGainTarget` (a `seatLifts` map beside `floorLifts`, or the floor lift
   replaced by the larger lead lift while a robot leads; the plan pins the mechanism). A robot that stops leading
