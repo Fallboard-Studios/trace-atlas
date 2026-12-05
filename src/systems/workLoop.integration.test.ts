@@ -33,7 +33,7 @@ import { AudioEngine } from '../engine/AudioEngine';
 import type { Actor } from '../types/Actor';
 import type { Locale } from '../types/locale';
 import type { SongState } from '../types/song';
-import { forecast, songOf } from '../engine/songForm';
+import { forecast, openSong, songOf, stepSong } from '../engine/songForm';
 import { worldKeyOf } from '../engine/melodyJourney';
 import type { DockingState, Robot, RobotActivity } from '../types/Robot';
 import type { Vec2 } from '../types/Vec2';
@@ -561,6 +561,51 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
     60_000,
   );
 
+  // HOW_BUSY Task 14: on the form's own sections, where a group behind now comes out.
+  it.each([60, 200])(
+    'at %i BPM, a group behind plays on: the freelancer stays out behind the company, which comes out of its stations on the chorus bar line',
+    (bpm) => {
+      let barLine = 0;
+      sim = simulate(bpm, {
+        company: true,
+        bodies: ['r2', 'r3', 'r4'],
+        start: (id) => (id === 'r4' ? {} : HOME),
+        // The opener laid by the form from measure 1 on this roster: its intro has the freelancer out, its chorus the
+        // company in front and the freelancer behind, each for all of it.
+        song: (robots) => {
+          const env = { bpm, worldKey: worldKey() };
+          const intro = openSong(1, env, robots);
+          const [chorus] = forecast(intro, env, robots);
+          const end = chorus.start + chorus.bars - 1;
+          expect([intro.section.groups, chorus.groups].map((groups) => groups.map((g) => [g.ids, g.from, g.to]))).toEqual([
+            [[['r4'], 1, chorus.start - 1]],
+            [[COMPANY, chorus.start, end], [['r4'], chorus.start, end]],
+          ]);
+          barLine = chorus.start;
+          return intro;
+        },
+      });
+      const seen = watch(sim);
+      try {
+        expect(sim.runUntil(() => sim!.sixteenths() > barLine * 16 + 4, (barLine + 2) * sim.measureSeconds + 30)).toBe(true);
+      } finally {
+        seen.stop();
+      }
+
+      // Nobody goes in: no fade, and the freelancer is out throughout, never recalled and never in its station.
+      expect(seen.fades).toEqual([]);
+      expect(seen.changes.r4.map((c) => c.activity)).not.toContain('charging');
+      expect(seen.landedOn('r4', 'recalled' as DockingState)).toBeUndefined();
+      expect(get('r4').docking).toBe('active');
+      // The company lands Active on the chorus's bar line and leaves its stations on its first sixteenth, not before.
+      for (const id of COMPANY) {
+        expect(seen.landedOn(id, 'active' as DockingState), id).toBe(barLine);
+        expect(seen.firstAt(id, 'charging', true), id).toBe(barLine * 16);
+      }
+    },
+    60_000,
+  );
+
   it.each([60, 200])(
     'at %i BPM, an ending: every robot out goes in on the gap first bar line, together',
     (bpm) => {
@@ -568,24 +613,25 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
       sim = simulate(bpm, {
         company: true,
         bodies: ['r2', 'r3', 'r4'],
-        // The opener's last chorus laid by hand from measure 1 as the form lays it in this world, the company in front
-        // and the freelancer behind, both for all of it (HOW_BUSY Task 13: the freelancer no longer stays home); the
-        // form lays the outro, which borrows the chorus's groups, and then the gap.
+        // The opener laid by the form so that its last chorus ends the lead and 8 bars after measure 1 (HOW_BUSY Task
+        // 14; Task 13 laid that chorus by hand): the company in front and the freelancer behind, each for all of it. The
+        // outro borrows the chorus's groups, and then the gap.
         song: (robots) => {
           const env = { bpm, worldKey: worldKey() };
-          const opener = songOf(worldKey(), 0);
-          expect(opener.sections.map((s) => s.type).slice(3)).toEqual(['chorus', 'outro']);
-          const bars = recallLeadBars(bpm) + 8;
-          const lastChorus: SongState = {
-            songIndex: 0,
-            section: {
-              index: 3, start: 1, bars, hold: 1, cast: COMPANY, map: [50, 50], take: 1,
-              groups: [{ ids: COMPANY, from: 1, to: bars, weight: 1 }, { ids: ['r4'], from: 1, to: bars, weight: 1 }],
-            },
-          };
+          const types = songOf(worldKey(), 0).sections.map((s) => s.type);
+          expect(types.slice(3)).toEqual(['chorus', 'outro']);
+          const from0 = openSong(0, env, robots);
+          const last = forecast(from0, env, robots).find((s) => s.index === 3)!;
+          const shift = recallLeadBars(bpm) + 8 - (last.start + last.bars - 1);
+          const lastChorus = stepSong(openSong(shift, env, robots), 1, env, robots);
+          const end = recallLeadBars(bpm) + 8;
+          expect(lastChorus.section.index).toBe(3);
+          expect(lastChorus.section.groups.map((g) => [g.ids, g.from, g.to])).toEqual([
+            [COMPANY, lastChorus.section.start, end], [['r4'], lastChorus.section.start, end],
+          ]);
           const [outro, gap] = forecast(lastChorus, env, robots);
           expect([outro.groups.map((g) => [g.ids, g.from, g.to]), gap.index, gap.groups]).toEqual([
-            [[COMPANY, outro.start, gap.start - 1], [['r4'], outro.start, gap.start - 1]], 5, [],
+            [[COMPANY, end + 1, gap.start - 1], [['r4'], end + 1, gap.start - 1]], 5, [],
           ]);
           gapStart = gap.start;
           return lastChorus;

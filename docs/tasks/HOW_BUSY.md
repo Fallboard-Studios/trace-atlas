@@ -927,7 +927,7 @@ in turn (`constants/time.ts` imports nothing).
   entrance from the sections to come only; an Active robot inside keeping an earlier exit; the start's `Active` set by
   the cast and by every group of the section; the start's entrance from the sections to come only.
 
-- [ ] **Task 14: the lifecycle on spells, end to end**
+- [x] **Task 14: the lifecycle on spells, end to end**
 
   **Description:** Tests only. The prove-it (the live tick against one `replayLifecycle`) through a join partway,
   a section boundary and a song's ending; a group out in two sections in a row stays out across the bar line; a
@@ -939,13 +939,13 @@ in turn (`constants/time.ts` imports nothing).
   hand-run mutant instead, named in the commit (the song form's Tasks 22 and 23 did the same).
 
   **Acceptance criteria:**
-  - [ ] Live and replayed rosters and songs are equal on every measure of the three stretches.
-  - [ ] A group comes out and goes home whole on one bar line: a section's, or its spell's.
-  - [ ] No robot is out in a gap, and no bar of a section has nobody out.
+  - [x] Live and replayed rosters and songs are equal on every measure of the three stretches.
+  - [x] A group comes out and goes home whole on one bar line: a section's, or its spell's.
+  - [x] No robot is out in a gap, and no bar of a section has nobody out.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/robotSystems.test.ts src/systems/workLoop.integration.test.ts` passes.
-  - [ ] Mutants by hand: the entrance read from the sections to come only; the exit of a leave partway moved to the
+  - [x] `npx vitest run src/systems/robotSystems.test.ts src/systems/workLoop.integration.test.ts` passes.
+  - [x] Mutants by hand: the entrance read from the sections to come only; the exit of a leave partway moved to the
         section's end (each fails).
 
   **Dependencies:** Task 13.
@@ -953,6 +953,35 @@ in turn (`constants/time.ts` imports nothing).
   **Files:** `src/systems/robotSystems.test.ts`, `src/systems/workLoop.integration.test.ts`
 
   **Estimated scope:** S (two test files)
+
+  **As built (2026-12-04):** every case passed on its first run (Task 13 left no gap), so each is proven by a hand-run
+  mutant. In `robotSystems.test.ts`, on world 4:18 from bar 100 (Task 13's fixture, its helpers lifted to the describe
+  that both share) and world 0:0:
+  - **The prove-it** ticks the live locale from 100 to 220 and, on every measure, compares the store's roster and song
+    with one `replayLifecycle` from the start. Each replay is a jump of as many measures, so this is also the plan's
+    "a jump of many measures lands every robot where stepping would": the tick catches nothing up itself, and replay
+    is the one path a jump takes. It runs through the freelancers' join and leave partway, the verse's bar line, the
+    ending, the gap and song 1's first bars.
+  - **Two sections in a row:** company B (verse and last chorus whole) and company A (joins the verse partway) stay out
+    across the bar line to the outro's end; world 0:0's freelancers stay out across four.
+  - **A two-chord section:** world 0:0's second song, a chorus outro of two chords between its chorus and a verse
+    intro. Company C is out behind through it, on one run to 297; company A, out behind in the chorus and its outro
+    only, goes home on the verse intro's bar line, not the chorus outro's.
+  - **Whole, on one bar line:** every robot of a group is in one state on every measure, every `Active` landing is on
+    a spell's first bar and every `Docked` landing on the bar after a spell's last, and the landings are pinned.
+  - **The ending and the gap:** everyone home on 208, nobody out in 208-213, somebody out on every other bar.
+
+  In `workLoop.integration.test.ts`, on the form's own sections: a new case where the freelancer plays on behind the
+  company across the intro's bar line (no fade, never in its station, the company out on the first sixteenth), and the
+  ending re-driven on the form's own last chorus, laid from a shifted start so it ends the lead and 8 bars after
+  measure 1 (Task 13 laid it by hand). Task 13's hand-laid boundary case stays: in this world no bar line has one group
+  go in as another comes out.
+
+  Seven mutants by hand, run against these nine cases alone, all killed: the plan's two (the entrance read from the
+  sections to come only; a leave partway's exit moved to its section's end), a run never carried into the next
+  section, a borrower laying only the group in front, a borrower's spells one bar past its end, the tick never writing
+  the song, the tick writing the entrance the robot had. Each case fails under at least one; the work loop's
+  group-behind case under the run not carried.
 
 - [ ] **Task 15: `lifecycleSim.ts` — the sims' rows on groups**
 
