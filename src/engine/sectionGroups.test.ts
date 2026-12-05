@@ -5,6 +5,7 @@ import {
   barsFor,
   borrowGroups,
   fadeBarsFor,
+  frontIds,
   groupFullness,
   groupsOutOn,
   layGroups,
@@ -926,5 +927,17 @@ describe('ownIds (§1.8): the robots of the groups laid on their own melodies', 
   it('is empty for a section with no group on its own melodies, and for a gap', () => {
     expect(ownIds(SPEC_CHORUS).size).toBe(0);
     expect(ownIds({ groups: [] }).size).toBe(0);
+  });
+});
+
+describe('frontIds (§1.12, A22, HOW_BUSY Task 30b): the robots of the group in front, for the budget', () => {
+  it('is the first group\'s robots, in their laid order, and no robot behind', () => {
+    expect(frontIds(MIXED)).toEqual(['f1', 'f2']);
+    expect(frontIds(SPEC_CHORUS)).toEqual(['f1', 'f2']);
+    expect(frontIds({ groups: [MIXED.groups[3], MIXED.groups[0]] })).toEqual(['b1', 'b2']);
+  });
+
+  it('is empty for a gap', () => {
+    expect(frontIds({ groups: [] })).toEqual([]);
   });
 });

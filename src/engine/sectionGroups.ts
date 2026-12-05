@@ -322,3 +322,9 @@ export function partsAt(section: Playing, measure: number): ReadonlyMap<string, 
 export function ownIds(section: Pick<Grouped, 'groups'>): ReadonlySet<string> {
   return new Set(section.groups.filter((group) => group.own).flatMap((group) => group.ids));
 }
+
+/** The robots of the section's group in front, its first group, in their laid order (§1.5, §1.12, A22): the rank the
+ *  Audio Load Budget admits before the rest (audioBudget.ts's AdmissionRanks). A gap has none. */
+export function frontIds(section: Pick<Grouped, 'groups'>): readonly string[] {
+  return section.groups[0]?.ids ?? [];
+}

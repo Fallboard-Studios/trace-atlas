@@ -1864,7 +1864,7 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
     ends, on the bar line after the fade, which in the stepped time lands on the bar's last sixteenth.
   - **A19's seat is read off a1's bus** (its lead's lift there to 125, gone from 126): the seats are the engine's own.
 
-- [ ] **Task 30b: `sectionGroups.ts`, `audioBudgetSystem.ts` — the budget reads the group in front (Q5)**
+- [x] **Task 30b: `sectionGroups.ts`, `audioBudgetSystem.ts` — the budget reads the group in front (Q5)**
 
   **Description:** `frontIds(section)` in `sectionGroups.ts`: the robots of the laid section's first group, none
   in a gap. `audioBudgetSystem.ts`'s `reconcile` reads the active locale's `song`, hands `frontIds` of its section
@@ -1881,14 +1881,14 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
   is the one today's rule gives.
 
   **Acceptance criteria:**
-  - [ ] The system reads the store's laid section and nothing of the engine's read; no new subscription.
-  - [ ] A battery tick or a swell write that changes no front id does not reconcile (the signature's point).
-  - [ ] A robot put out stands by with no voice and is rebuilt and primed when readmitted, as today's path does.
+  - [x] The system reads the store's laid section and nothing of the engine's read; no new subscription.
+  - [x] A battery tick or a swell write that changes no front id does not reconcile (the signature's point).
+  - [x] A robot put out stands by with no voice and is rebuilt and primed when readmitted, as today's path does.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/audioBudgetSystem.test.ts src/engine/sectionGroups.test.ts
+  - [x] `npx vitest run src/systems/audioBudgetSystem.test.ts src/engine/sectionGroups.test.ts
         src/utils/audioBudget.test.ts` passes.
-  - [ ] Mutant by hand: the front ids left out of the signature (the no-docking-change case fails).
+  - [x] Mutant by hand: the front ids left out of the signature (the no-docking-change case fails).
 
   **Dependencies:** Tasks 12, 18b.
 
@@ -1896,6 +1896,24 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
   `src/systems/audioBudgetSystem.ts`, `src/systems/audioBudgetSystem.test.ts`
 
   **Estimated scope:** S (one small function, the system's read and signature)
+
+  **As built (2026-12-04):** RED first: two `frontIds` cases in `sectionGroups.test.ts` (`frontIds` not there) and
+  three of five in a new describe in `audioBudgetSystem.test.ts` failed, then passed. The three: at four slots a group
+  in front of three arriving on a section's first bar sounds beside one of the four behind, the other three standing
+  by; a new section with a new group in front reconciles with no docking change; a Highlight keeps its slot over the
+  group in front, and a Solo still silences it. The other two passed before and after, as guards: with no song, or in a
+  gap, the order is today's; a battery tick, or a new section with the same group in front, does not reconcile. Five
+  hand-run mutants killed: the plan's (the front ids left out of the signature: the no-docking-change case fails); no
+  front ids handed to the admission; the section's start in the signature too (the guard fails); `frontIds` giving
+  every group's robots; and giving the last group's. The plan's set, with `AudioLoadPanel`, `robotSystems` and
+  `AudioEngine`: 999 pass; no test file mocks either module. Types, lint clean. Claude's:
+  - **`activeFrontIds()` reads the active locale's `song` from the store** in both `reconcile` and the signature: the
+    section the lifecycle's tick wrote, never the engine's read. The existing locale subscription carries it; no new
+    one.
+  - **The front ids go last in the signature,** after the robots, joined in their laid order: a section laid with the
+    same group in front changes nothing.
+  - **The standing-by robot's voice is today's path, unchanged** (`applyStandingBy`, then `primeRebuilt` on
+    readmission): the new cases check the standing-by list the engine is handed, not the voices.
 
 ### Checkpoint E: fullness in the engine
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean (full suite, production bundle).

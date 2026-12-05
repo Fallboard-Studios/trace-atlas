@@ -3,6 +3,7 @@
 // ========================================
 import { AudioEngine } from '../engine/AudioEngine';
 import { lfoEngine } from '../engine/lfoEngine';
+import { frontIds } from '../engine/sectionGroups';
 import { useAttenuationStyleStore } from '../stores/attenuationStyleStore';
 import { useAudioStore } from '../stores/audioStore';
 import { useLocaleStore } from '../stores/localeStore';
@@ -59,16 +60,26 @@ function activeRobots() {
   return useLocaleStore.getState().locales[getActiveLocaleId()]?.robots ?? [];
 }
 
+/** The robots of the group in front of the active locale's laid section (docs/specs/HOW_BUSY.md §1.12, A22): the
+ *  store's section, the one the lifecycle's tick wrote, never the engine's read. None with no song, or in a gap. */
+function activeFrontIds(): readonly string[] {
+  const song = useLocaleStore.getState().locales[getActiveLocaleId()]?.song;
+  return song ? frontIds(song.section) : [];
+}
+
 /**
- * The active locale plus `id:audioMode:docking:inStation` per robot. `updateRobot` rewrites the locale on every
- * battery tick and swell write (backlog items 21–27), so subscribing to the robots themselves would run
- * this 12×/measure; the signature only changes when a robot's audibility can. `inStation` is one bit of `activity`
- * (`'charging'`, backlog 84: the dock's silence begins there), so the work loop's other legs change nothing.
+ * The active locale plus `id:audioMode:docking:inStation` per robot, then the ids of the group in front. `updateRobot`
+ * rewrites the locale on every battery tick and swell write (backlog items 21–27), so subscribing to the robots
+ * themselves would run this 12×/measure; the signature only changes when a robot's audibility or rank can. `inStation`
+ * is one bit of `activity` (`'charging'`, backlog 84: the dock's silence begins there), so the work loop's other legs
+ * change nothing. The group in front (HOW_BUSY Task 30b) moves only on a section's bar line, so the tick that lays a
+ * new section reconciles even when no robot's docking changes.
  */
 function signature(): string {
   const localeId = getActiveLocaleId();
   const robots = useLocaleStore.getState().locales[localeId]?.robots ?? [];
-  return `${localeId}|${robots.map((r) => `${r.id}:${r.audioMode ?? ''}:${r.docking}:${r.activity === 'charging' ? 1 : 0}`).join(',')}`;
+  const robotsPart = robots.map((r) => `${r.id}:${r.audioMode ?? ''}:${r.docking}:${r.activity === 'charging' ? 1 : 0}`).join(',');
+  return `${localeId}|${robotsPart}|${activeFrontIds().join(',')}`;
 }
 
 function applySet(next: readonly string[]): void {
@@ -124,7 +135,10 @@ function reconcile(force = false): void {
   const limits: LoadLimits = { ...robotLoadToLimits(robotLoad), ...effectsLoadToLimits(effectsLoad) };
 
   arrivalOrder = orderByArrival(arrivalOrder, eligible);
-  const next = reconcileSounding(sounding, arrivalOrder, { soloIds, highlightIds: [...highlighted] }, limits.maxAudibleRobots);
+  // The group in front is admitted before the rest (HOW_BUSY §1.12, Q5): a robot of a group behind gives its slot to
+  // an arriving robot of the group in front.
+  const ranks = { soloIds, highlightIds: [...highlighted], frontIds: activeFrontIds() };
+  const next = reconcileSounding(sounding, arrivalOrder, ranks, limits.maxAudibleRobots);
   applyHighlighted(next.filter((id) => highlighted.has(id)), force);
   if (force || next !== sounding) applySet(next);
   const soundingNow = new Set(next);
