@@ -2775,11 +2775,27 @@ Every doc task spot-checks each name it writes against the shipped source, not a
   **Estimated scope:** S (docs only)
 
 ### Checkpoint: Complete
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] Every automated acceptance criterion above is met; every pin that moved is named in its commit.
-- [ ] Docs reflect the shipped code, each name spot-checked against source.
-- [ ] Any Look or Run not done in its session is flagged here, never silently skipped.
-- [ ] Ready for Crawford's PR.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [x] Every automated acceptance criterion above is met; every pin that moved is named in its commit.
+- [x] Docs reflect the shipped code, each name spot-checked against source.
+- [x] Any Look or Run not done in its session is flagged here, never silently skipped.
+- [x] Ready for Crawford's PR.
+
+**Record (2026-12-05, at `b34b8cba`).** Since Checkpoint F's run at `a65c2dc8` only docs have changed.
+- `npm run build:types`: clean.
+- `npm run lint`: 0 errors. It printed 4 warnings (`react-refresh/only-export-components`), in `Scenery.tsx` and
+  `gemShape.tsx`, which this branch does not touch.
+- `npm test`: the full suite, alone, on its first run: 15,677 tests, 15,676 passed, 0 failed, 0 failed files, exit 0.
+- `npm run build`: built. Its warnings are the usual ones: the dynamic-import notes and the chunk over 500 kB.
+
+**Left unticked above, each on purpose:**
+- **Checkpoint B's full-suite box.** That run exited 1 on backlog 66's worker timeout with no test failing. Every
+  later checkpoint's run, and this one, is clean.
+- **Checkpoint C's Look,** a count rising partway. It cannot be seen on Kryndara and is pointed at (4, 18) at 80
+  BPM. It is his.
+- **Task 22's two verification boxes.** Gate A moved nothing, so by the task's own rule nothing was re-run.
+- **Task 34's 390 px box.** The row is shorter there by the radio's height, and he kept it at Gate B.
+- **The "Reviewed with Crawford" boxes** of Checkpoints A to C are his.
 
 - [ ] **Task 46: the archive, after the merge**
 
