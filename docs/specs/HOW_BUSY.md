@@ -987,6 +987,9 @@ eight questions and struck none of these, so each stands.
 
 Every number below is Claude's unless marked his. Strike or change any on paper; Gate A's run then measures them.
 
+**Gate A, 2026-12-05:** Crawford's word, after Phase 6: "all sounds good". Every number below is kept as it stands;
+the plan's Results hold the run ("Gate A") and his words ("Gate A decisions").
+
 | What | First cut | Constant or band |
 |---|---|---|
 | The brackets | 33, 50, 66, 75 (**his**) | — |

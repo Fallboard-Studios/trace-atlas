@@ -14,7 +14,8 @@ first on a low Robot Load (new Tasks 18b and 30b), **Q7** "as written" is a full
 Every code claim was read on `docs/how-busy-intent` (on `main` at d8a9940b) the same day.
 
 **Built so far:** Phases 1 to 6 on `feature/how-busy`, unpushed. Phases 1 to 5 on 2026-12-04: Tasks 1 to 21 with
-18b, and 23 to 30 with 30b. Phase 6 on 2026-12-05: Tasks 31 to 40. Task 22 waits on Gate A.
+18b, and 23 to 30 with 30b. Phase 6 on 2026-12-05: Tasks 31 to 40. Task 22 recorded on 2026-12-05: Gate A moved
+nothing.
 - Checkpoint A's checks ran clean.
 - Checkpoint B's ran too, but the full suite exits 1 on backlog 66's worker timeout with no test failing (see the
   checkpoint).
@@ -27,9 +28,10 @@ Every code claim was read on `docs/how-busy-intent` (on `main` at d8a9940b) the 
 - Checkpoint F's checks ran clean on the second full run (see the checkpoint). Task 40's cost, busy run, looks and
   listen links are in Results under "Task 40".
 
-The reads are Crawford's. **Next: Gate A**, his read of the run, then Task 22 at his word. Phases 5 and 6 were built
-at his word before Gate A. Checkpoint E's review is his too, and **Gate B**, his listen at Checkpoint F, is where
-Phase 6 stops. These are his to look at, each under its task's "As built" or its checkpoint:
+Phases 5 and 6 were built at his word before Gate A. On 2026-12-05, after Phase 6, his word on Gate A was **"all
+sounds good"**: nothing moved (Results, "Gate A decisions"). Checkpoint E's review is his, and **Gate B**, his listen
+at Checkpoint F, is where Phase 6 stops. These are his to look at, each under its task's "As built" or its
+checkpoint:
 - From Phase 1:
   - Anchor's column names two song keys, not three (Task 2).
   - "Within 2 of the song map" holds for 99.9 % of songs, not all: it fails where a point is held at 0 or 100
@@ -1455,12 +1457,13 @@ of it **cannot be seen on Kryndara**:
 ### Checkpoint D = Gate A: the numbers (stop)
 - [x] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
 - [x] Results holds Gate A's tables and each §5.5 number against its bar.
-- [ ] **Crawford reads the run** and keeps or moves the first cuts of spec §7.3: the theme rows, the point odds
+- [x] **Crawford reads the run** and keeps or moves the first cuts of spec §7.3: the theme rows, the point odds
       and bends, the leans and tilts, the join brackets' use, the take, the two spell lengths, the fade's odds, the
       own odds. With it he reads his two changed answers against the numbers: Q7 ("as written" at 25: how often a
       group is at it or over, and how full a song's first bar is; the theme's low band is the lever if openings
       should be thin) and Q5 (how often the new rank puts a robot out). Nothing is heard as intended yet. **Stop
-      here.**
+      here.** *(2026-12-05, after Phase 6: "all sounds good". Every first cut kept; see Results, "Gate A
+      decisions".)*
 
 **Ran (2026-12-04), at `b277b634`:** the types are clean, and lint has 0 errors (the same 4 warnings, in files this
 branch does not touch). The full suite's first run, alone, took 380 s, against about 250 s usually. It failed 7 tests,
@@ -1477,7 +1480,7 @@ tables and the song run's under "Gate A", with each §5.5 number beside its bar,
 **What Crawford reads** is in Results, under "Gate A": first "What Q7 and Q5 are read against", then "Worth his
 eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
 
-- [ ] **Task 22: his picks, pinned**
+- [x] **Task 22: his picks, pinned**
 
   **Description:** Each number Gate A moved is changed where it lives (`constants/index.ts`, `songTables.ts`,
   `classic.ts`, `themes.ts`), the tests that pin it are re-pinned old to new, and both runs are made again. His
@@ -1489,12 +1492,17 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
   Run for the rest.
 
   **Acceptance criteria:**
-  - [ ] Every number in Results' "Gate A decisions" is the number in the code.
-  - [ ] The worlds sweep and the always-on sim rows hold on the moved numbers.
+  - [x] Every number in Results' "Gate A decisions" is the number in the code.
+  - [x] The worlds sweep and the always-on sim rows hold on the moved numbers.
 
   **Verification:**
   - [ ] `npx vitest run src/engine src/systems src/data/bands` passes.
   - [ ] `npm run sketch:busy` run again, its tables in Results.
+
+  **As built (2026-12-05):** He moved nothing, so by the task's own rule it records that and re-runs nothing; the
+  two Verification boxes stay unticked because neither was run for it. The numbers in the code are Gate A's, and
+  the busy run was made again anyway by Task 40 on Tasks 1 to 39, matching Gate A row for row (Results, "Task 40").
+  Spec §7.3 says the first cuts were kept.
 
   **Dependencies:** Gate A.
 
@@ -3030,7 +3038,14 @@ tempos (40 of 40 inside).
 
 ### Gate A decisions (Crawford)
 
+2026-12-05, after Phase 6 was built and reported: **"all sounds good."** Read as Gate A kept whole: every first cut
+of spec §7.3 stands as the busy run measured it, and so do his two changed answers, Q7 ("as written" at 25) and Q5
+(the group in front admitted first). The items under "Worth his eye" above are left as they are. Nothing moved.
+
 ### Task 22: the run after his picks
+
+Nothing moved, so nothing was re-pinned or run again for this task. Gate A's tables above are the run on the
+numbers in the code; Task 40's busy run, on Tasks 1 to 39, matched them row for row.
 
 ### Task 40: the cost run and the browser runs
 
