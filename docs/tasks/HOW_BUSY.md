@@ -13,8 +13,8 @@ first on a low Robot Load (new Tasks 18b and 30b), **Q7** "as written" is a full
 24). §7.1's ten were put to him in plain terms and none was struck; §7.3's numbers stand as first cuts for Gate A.
 Every code claim was read on `docs/how-busy-intent` (on `main` at d8a9940b) the same day.
 
-**Built so far:** Phases 1 to 5 on `feature/how-busy`, 2026-12-04, unpushed: Tasks 1 to 21 with 18b, and 23 to 30
-with 30b. Task 22 waits on Gate A.
+**Built so far:** Phases 1 to 6 on `feature/how-busy`, unpushed. Phases 1 to 5 on 2026-12-04: Tasks 1 to 21 with
+18b, and 23 to 30 with 30b. Phase 6 on 2026-12-05: Tasks 31 to 40. Task 22 waits on Gate A.
 - Checkpoint A's checks ran clean.
 - Checkpoint B's ran too, but the full suite exits 1 on backlog 66's worker timeout with no test failing (see the
   checkpoint).
@@ -24,10 +24,12 @@ with 30b. Task 22 waits on Gate A.
 - The busy run is in Results under "Gate A", and every §5.5 number is MET.
 - Checkpoint E's checks ran clean on the first full run, and the headless look on Kryndara met its three points (see
   the checkpoint).
+- Checkpoint F's checks ran clean on the second full run (see the checkpoint). Task 40's cost, busy run, looks and
+  listen links are in Results under "Task 40".
 
-The three reads are Crawford's. **Next: Gate A**, his read of the run, then Task 22 at his word. Phase 5 was built
-at his word before Gate A, and Checkpoint E's review is his too, before Phase 6. These are his to look at, each
-under its task's "As built" or its checkpoint:
+The reads are Crawford's. **Next: Gate A**, his read of the run, then Task 22 at his word. Phases 5 and 6 were built
+at his word before Gate A. Checkpoint E's review is his too, and **Gate B**, his listen at Checkpoint F, is where
+Phase 6 stops. These are his to look at, each under its task's "As built" or its checkpoint:
 - From Phase 1:
   - Anchor's column names two song keys, not three (Task 2).
   - "Within 2 of the song map" holds for 99.9 % of songs, not all: it fails where a point is held at 0 or 100
@@ -42,8 +44,9 @@ under its task's "As built" or its checkpoint:
   - Task 14's cases all passed on their first run, so each is proven by a hand-run mutant.
   - At 20 and 25 BPM, far more robots land a bar late on a song's first bar after a one-bar gap (Task 16's harness
     row).
-  - No spell partway on any grid world at 66 to 79 or 159 BPM, so Kryndara at its own 66 BPM never shows the count
-    rise; the Look is pointed at (4, 18) at 80 BPM (Checkpoint C).
+  - No spell partway on any grid world at 66 to 79 or 159 BPM, so Kryndara at 66 BPM never shows the count rise; the
+    Look is pointed at (4, 18) at 80 BPM (Checkpoint C). Kryndara's own tempo is 89 BPM, not 66, and it lays none
+    there either (Task 40).
 - From Phase 4 (Results, "Gate A", under "Worth his eye"):
   - Joins partway are rare: none in a song at the median, at most 4 at 25 BPM.
   - A join's fall in points before the fade spreads it.
@@ -61,6 +64,20 @@ under its task's "As built" or its checkpoint:
     gives held its bar as written (Checkpoint E).
   - The look on Kryndara had 2,742 underruns in three minutes, headless and not measured against `main`
     (Checkpoint E).
+- From Phase 6:
+  - The seats line now reads `ownIds`, as the engine does. Since Task 27 it had seated a company on its own melodies
+    (Task 31, beyond the plan).
+  - One more case went than Task 33 named: Task 23's parity check against the walk.
+  - At 1440 px Max Intensity now fills its row alone; an empty cell would keep it at half width. At 390 px the row
+    and its panel are shorter by the radio's height (Task 34; its "row holds its size" box is left unticked).
+  - `docs/reference/ROBOT_DATA_GRID.md` still has a Journey row, and no task names the file (Task 36).
+  - The lore label "Drift Reach" still suggests the journey (Task 39).
+  - In Results under "Task 40":
+    - after a leave partway, the groups left rise about 10 points on one bar, with no fade;
+    - the borrower's risk showed after a drag, on a four-chord outro;
+    - a link cannot carry a deleted company, so the fourth listen is by hand or by an emptied-companies link;
+    - a tempo set before Power on does not reach the opener's first section, which was laid when the world was
+      built.
 
 ## Overview
 
@@ -2513,8 +2530,8 @@ and docking sampled once a second; a scratch probe, not committed):
     "the cost"`: 1 pass, 14 skipped. Types and lint are clean.
 
 ### Checkpoint F = Gate B: the listen (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean (full suite, production bundle).
-- [ ] Results holds Task 40's numbers and runs.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean (full suite, production bundle).
+- [x] Results holds Task 40's numbers and runs.
 - [ ] **Crawford listens,** on `feature/how-busy` before the merge: numbers first, then his ear, then his phone. On
       Kryndara (12, 68), Vessport Null (−84, 131), Halcyon Drift (143, −57), and one of them with its companies
       deleted by hand. **It passes if a last chorus is usually fuller than a first, songs differ in where they fill
@@ -2523,6 +2540,17 @@ and docking sampled once a second; a scratch probe, not committed):
       join's thinning; a melody thinned to half still read as its company's tune; a song's opening with "as
       written" at 25 (Q7); the phone on a low Robot Load, where a robot of a group behind put out for the group in
       front must not sound like a mistake either (Q5). **Stop here.** Record only what he names.
+
+**Ran (2026-12-05), at `a65c2dc8`:**
+- **Types** are clean.
+- **Lint** has 0 errors. The same 4 warnings remain, in `Scenery.tsx` and `gemShape.tsx`, which this branch does not
+  touch.
+- **The full suite, first run, alone:** 381 files, 15,676 pass, 0 fail, 1 skipped. It exited 1 on backlog 66's worker
+  timeout ("Timeout calling onTaskUpdate"), with no test failing.
+- **The second run, alone:** the same counts, exit 0, 272 s.
+- **The production build:** exit 0, with the usual warning about chunks over 500 kB.
+
+The numbers, the busy run, the looks and the listen links are in Results under "Task 40".
 
 - [ ] **Task 41: what he moved, pinned**
 
@@ -3044,8 +3072,9 @@ Four runs on the dev server, in headless Chrome with `?debug` on. A script read 
 **No console error in any run,** nor in the two link runs below. The dev server was stopped after the runs and its
 port freed.
 
-**Why another world.** Kryndara lays no join and no leave partway at its own tempo, 89 BPM. In the song sim its
-whole setlist has one join partway, with no fade, in its fourth song, and only at 20 to 30 BPM. It has no leave
+**Why another world.** Kryndara lays no join and no leave partway at its own tempo, 89 BPM. The page sets that from
+the seed before Power on; the 66 BPM the status block calls its own is the audio store's starting tempo. In the song
+sim its whole setlist has one join partway, with no fade, in its fourth song, and only at 20 to 30 BPM. It has no leave
 partway at any tempo from 20 to 200. So those looks ran on (160, −160) at 160 BPM, where the sim lays a join without
 a fade, one with a fade and a leave in the opener.
 - The tempo was set to 160 before Power on.
