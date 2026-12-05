@@ -479,10 +479,12 @@ export function spellOf(section: Pick<LaidSection, 'groups'>, id: string): Spell
  * The last bar of `id`'s run (HOW_BUSY §1.11): its spell's last bar in the first of `sections`, and on through the next
  * section's spell for as long as one ends on its section's last bar and the next starts on its section's first. So a
  * run stops at a spell that ends partway, at one that starts partway, and at a section with no spell for it (the gap
- * has none). The first holds its spell: the step and the start ask only for a robot out in it.
+ * has none). None for a robot with no spell in the first (the step and the start ask only for a robot out in it).
  */
-export function runEnd(sections: readonly LaidSection[], id: string): number {
-  let end = spellOf(sections[0], id)!.to;
+export function runEnd(sections: readonly LaidSection[], id: string): number | undefined {
+  const first = spellOf(sections[0], id);
+  if (first === undefined) return undefined;
+  let end = first.to;
   for (let i = 1; i < sections.length; i++) {
     const before = sections[i - 1];
     const next = spellOf(sections[i], id);

@@ -1213,6 +1213,11 @@ describe('runEnd (HOW_BUSY §1.11)', () => {
     expect(runEnd([spelled(0, 10, [['x'], 0, 9])], 'x')).toBe(9);
     expect(runEnd([spelled(0, 10, [['x'], 0, 9]), spelled(10, 10, [['x'], 10, 19])], 'x')).toBe(19);
   });
+
+  it('is none for a robot with no spell in the first section, and for everyone in a gap, whatever comes after', () => {
+    expect(runEnd([spelled(0, 20, [['y'], 0, 19]), spelled(20, 10, [['x'], 20, 29])], 'x')).toBeUndefined();
+    expect(runEnd([spelled(0, 4), spelled(4, 10, [['x'], 4, 13])], 'x')).toBeUndefined();
+  });
 });
 
 describe('entranceOf (HOW_BUSY §1.11)', () => {
