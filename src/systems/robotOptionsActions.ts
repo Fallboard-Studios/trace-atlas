@@ -112,8 +112,9 @@ export function applyDynamics(robot: Robot, localeId: string, value: number): vo
 }
 
 // The melody journey (docs/specs/MELODY_JOURNEY.md §1.9): the engine reads both settings from the store when a note
-// plays (robotJourney), so each writes its field only, as Dynamics does: the home melody is untouched, no engine call.
-// Max intensity is the bound on the robot's journey; the store owns its clamp and stop.
+// plays (developmentOptionsOf, docs/specs/HOW_BUSY.md §1.13), so each writes its field only, as Dynamics does: the home
+// melody is untouched, no engine call. Max intensity is how busy the robot plays at a fullness of 100; the store owns
+// its clamp and stop.
 export function applyJourneyMaxIntensity(robot: Robot, localeId: string, value: number): void {
   useLocaleStore.getState().updateRobot(localeId, robot.id, { journeyMaxIntensity: value });
 }

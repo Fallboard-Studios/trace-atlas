@@ -13,7 +13,6 @@ import {
   levelAtFullness,
   positionAtFullness,
 } from './melodyDevelopment';
-import { robotJourney } from './melodyJourney';
 import { DEFAULT_JOURNEY_MAX_INTENSITY, FULLNESS_AS_WRITTEN } from '../constants';
 import type { MelodyEvent, NoteDuration } from '../types/Robot';
 
@@ -768,21 +767,6 @@ describe('developmentOptionsOf (HOW_BUSY §1.13)', () => {
     const options = developmentOptionsOf(stored() as never, 100);
     expect('octaveRange' in options).toBe(false);
     expect('variation' in options).toBe(false);
-  });
-
-  it('gives the floor, the seed and the range robotJourney gives for the same robot (Task 33 deletes this case with the walk)', () => {
-    for (const extra of [{}, { octaveRange: [3, 6], journeyMaxIntensity: 7 }, { audioAttributes: { adsr: { attack: 0.6, ...ADSR } } }]) {
-      for (const bpmTop of [50, 100, 160]) {
-        const before = robotJourney(stored(extra) as never, '4:18', bpmTop);
-        const after = developmentOptionsOf(stored(extra) as never, bpmTop);
-        expect({ floor: after.floor, seed: after.seed, octaveRange: after.octaveRange, maxIntensity: after.maxIntensity }).toEqual({
-          floor: before.floor,
-          seed: before.seed,
-          octaveRange: before.octaveRange,
-          maxIntensity: before.maxIntensity,
-        });
-      }
-    }
   });
 });
 

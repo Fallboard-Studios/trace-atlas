@@ -2045,7 +2045,7 @@ and docking sampled once a second; a scratch probe, not committed):
   keys "its rhythms, its setlist and its songs", where it said "its rhythms and journeys". Types and lint are clean.
   The full suite ran clean: 382 files, 15,741 pass, 1 skipped, exit 0.
 
-- [ ] **Task 33: `melodyJourney.ts` — the walk goes**
+- [x] **Task 33: `melodyJourney.ts` — the walk goes**
 
   **Description:** `melodyJourney.ts` and `melodyJourney.test.ts` are deleted: `journeyKey`, `journeyShares`,
   `robotPairs`, `positionInPairs`, `journeyAt`, `robotJourney` and their types. The six constants only the walk
@@ -2061,12 +2061,12 @@ and docking sampled once a second; a scratch probe, not committed):
   **Proof:** Read — a deletion. No test is added.
 
   **Acceptance criteria:**
-  - [ ] No source, test or script names a deleted function or constant.
-  - [ ] The suite passes; the count of cases removed is stated in the commit.
+  - [x] No source, test or script names a deleted function or constant.
+  - [x] The suite passes; the count of cases removed is stated in the commit.
 
   **Verification:**
-  - [ ] `npm test` passes.
-  - [ ] `npm run sketch:leads` and `npm run sketch:busy` still run.
+  - [x] `npm test` passes.
+  - [x] `npm run sketch:leads` and `npm run sketch:busy` still run.
 
   **Dependencies:** Tasks 24, 32.
 
@@ -2074,6 +2074,19 @@ and docking sampled once a second; a scratch probe, not committed):
   `src/constants/index.ts`, `src/systems/spawnSystem.families.test.ts`, and the files whose comments name the walk
 
   **Estimated scope:** M (two files deleted, constants, a handful of comments and cases)
+
+  **As built (2026-12-05):** 69 cases removed: 67 in `melodyJourney.test.ts`, the families case the task names, and
+  one more the task did not name. That one is `melodyDevelopment.test.ts`'s "gives the floor, the seed and the range
+  robotJourney gives for the same robot". It was Task 23's parity check against the walk, and its title said Task 33
+  deletes it.
+  - **The comments brought up to date:** `JOURNEY_INTENSITY_MAX`'s and the performance constants' in
+    `constants/index.ts`, `robotOptionsActions.ts`'s note on the two settings, and `Robot.journeyMaxIntensity`'s. Each
+    now names `developmentOptionsOf` or `levelAtFullness`.
+  - **Left for Task 38:** `DEFAULT_JOURNEY` and the section heading above it. Also the families describe's title, "the
+    melody journey over the grid": its other cases still read `journey`.
+  - **The checks:** types and lint are clean. The full suite: 381 files, 15,672 pass, 1 skipped, exit 0.
+    `npm run sketch:leads` (4 cases) and `npm run sketch:busy` (28 cases, 128 s) both ran to the end with exit 0, and
+    neither left a file changed.
 
 - [ ] **Task 34: `CompositionSections.tsx`, `robotOptionsConfig.ts`, `content/copy/probe.ts` — the Journey control goes**
 

@@ -342,9 +342,10 @@ export interface Robot {
    */
   accents?: number;
   /**
-   * The melody journey (docs/specs/MELODY_JOURNEY.md §1.9): how far from home the journey may head, in whole changes,
-   * 0 to 16 (JOURNEY_INTENSITY_MAX). 0 = the home melody always. Read by the engine when it plays (robotJourney), so
-   * an edit never regenerates the home melody. Absent = 0 (DEFAULT_JOURNEY_MAX_INTENSITY).
+   * Max Intensity (docs/specs/HOW_BUSY.md §1.13): how many whole changes over its melody as written the robot plays
+   * when its group is at a fullness of 100, 0 to 16 (JOURNEY_INTENSITY_MAX). 0 = never busier than written; it still
+   * thins in a quiet section. Read by the engine when it plays (developmentOptionsOf), so an edit never regenerates the
+   * home melody. Absent = 0 (DEFAULT_JOURNEY_MAX_INTENSITY).
    */
   journeyMaxIntensity?: number;
   /**

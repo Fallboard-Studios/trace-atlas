@@ -215,25 +215,14 @@ export const BATTERY_EASE_SHARE = 0.125;
 // ========================================
 /** What an absent `Robot.journey` reads as (§1.9): travelling alone. */
 export const DEFAULT_JOURNEY = 'own';
-/** The journey's shares (§1.3's table; B2-B7, first cuts, Crawford's to move at Gate A). A pair heads home when its
- *  home roll is under HOME_ODDS × how far out it starts, and only from MIN_MOVE out; otherwise it moves at least
- *  MIN_MOVE. TIME_LEAN is the share of a pair's time set by how far out it heads (near home = longer), the rest drawn.
- *  A pair is a drop DROP_ODDS of the time when it moves DROP_MIN_MOVE or more. All in shares of the robot's bounds. */
-export const JOURNEY_HOME_ODDS = 0.5;
-export const JOURNEY_MIN_MOVE = 0.125;
-export const JOURNEY_TIME_LEAN = 0.5;
-export const JOURNEY_DROP_ODDS = 0.3;
-export const JOURNEY_DROP_MIN_MOVE = 0.5;
-/** A robot's bound on its journey (§1.9): max intensity in whole changes from home, 0 to 16 (the sixteen notes a
- *  measure can hold). Absent reads as 0, so a robot built by hand plays its home melody. */
+/** A robot's Max Intensity (§1.9; docs/specs/HOW_BUSY.md §1.13): the whole changes over its melody as written it plays
+ *  at a fullness of 100, 0 to 16 (the sixteen notes a measure can hold). Absent reads as 0, so a robot built by hand
+ *  never plays busier than written. */
 export const JOURNEY_INTENSITY_MAX = 16;
 export const DEFAULT_JOURNEY_MAX_INTENSITY = 0;
-/** Every journey's max time, in measures (§7.4): not a robot setting, so robots on one journey turn together. A pair's
- *  time is its share of this, rounded to an even number from 2 (Crawford, 2026-11-17: "one max journey time of 16 for
- *  now"). */
-export const JOURNEY_TIME_MAX = 16;
-/** How a robot's performance follows its journey's level (journeyAt; journey dynamics, 2026-11-18). First cuts,
- *  Crawford's to move by ear. Each is scaled by the level, so each moves a little every measure and never pops.
+/** How a robot's performance follows its group's level (levelAtFullness, docs/specs/HOW_BUSY.md §1.7; journey
+ *  dynamics, 2026-11-18). First cuts, Crawford's to move by ear. Each is scaled by the level, so each moves a little
+ *  every measure and never pops.
  *  - CALM_VELOCITY_CUT: at a full calm level a note is this share quieter (0.4: about 4.4 dB). Nothing is louder on
  *    the busy side, so the output headroom holds.
  *  - BUSY_LENGTH_CUT: at a full busy level a note sounds this share shorter, never under the robot's attack floor
