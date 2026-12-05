@@ -13,9 +13,10 @@ first on a low Robot Load (new Tasks 18b and 30b), **Q7** "as written" is a full
 24). §7.1's ten were put to him in plain terms and none was struck; §7.3's numbers stand as first cuts for Gate A.
 Every code claim was read on `docs/how-busy-intent` (on `main` at d8a9940b) the same day.
 
-**Built so far:** Phases 1 to 6 on `feature/how-busy`, unpushed. Phases 1 to 5 on 2026-12-04: Tasks 1 to 21 with
-18b, and 23 to 30 with 30b. Phase 6 on 2026-12-05: Tasks 31 to 40. Tasks 22 and 41 recorded on 2026-12-05: Gates
-A and B moved nothing.
+**Built:** Phases 1 to 7 on `feature/how-busy`, unpushed. Phases 1 to 5 on 2026-12-04: Tasks 1 to 21 with 18b,
+and 23 to 30 with 30b. Phase 6 on 2026-12-05: Tasks 31 to 40. Tasks 22 and 41 recorded on 2026-12-05: Gates A and B
+moved nothing. Phase 7, the docs, on 2026-12-05: Tasks 42 to 45, then Checkpoint Complete. Task 46 waits for the
+merge.
 - Checkpoint A's checks ran clean.
 - Checkpoint B's ran too, but the full suite exits 1 on backlog 66's worker timeout with no test failing (see the
   checkpoint).
@@ -30,8 +31,8 @@ A and B moved nothing.
 
 Phases 5 and 6 were built at his word before Gate A. On 2026-12-05, after Phase 6, his word on Gate A, Checkpoint
 E's review and Gate B was **"all sounds good"**: nothing moved (Results, "Gate A decisions" and "Gate B"). **Next:
-Phase 7, the docs, at his word.** The items below were his to look at, each under its task's "As built" or its
-checkpoint; none moved:
+his PR; then Task 46, the archive.** The items below were his to look at, each under its task's "As built" or its
+checkpoint, and none moved. The spec's §8.5 gathers them.
 - From Phase 1:
   - Anchor's column names two song keys, not three (Task 2).
   - "Within 2 of the song map" holds for 99.9 % of songs, not all: it fails where a point is held at 0 or 100
@@ -2728,7 +2729,7 @@ Every doc task spot-checks each name it writes against the shipped source, not a
 
   **Estimated scope:** S (docs only)
 
-- [ ] **Task 45: `CLAUDE.md`'s three lines, the spec's "As built", roadmap 100 and plan.md**
+- [x] **Task 45: `CLAUDE.md`'s three lines, the spec's "As built", roadmap 100 and plan.md**
 
   **Description:** CLAUDE.md's reference lines for `ROBOT_LIFECYCLE.md`, `SONG_SYSTEM.md` and `MELODY_SYSTEM.md`
   take spec Q8's drafts, **shown to Crawford and approved before the commit** (ask first). If the
@@ -2740,12 +2741,32 @@ Every doc task spot-checks each name it writes against the shipped source, not a
   **Proof:** Read — Crawford's, of CLAUDE.md's three lines first.
 
   **Acceptance criteria:**
-  - [ ] CLAUDE.md changes in those three lines and nowhere else.
-  - [ ] "As built" names every departure and every moved number.
-  - [ ] Links in the four files resolve.
+  - [x] CLAUDE.md changes in those three lines and nowhere else. *(Four: the `AUDIO_SYSTEM.md` line too, which the
+        description allows when shown with them. He chose it.)*
+  - [x] "As built" names every departure and every moved number.
+  - [x] Links in the four files resolve.
 
   **Verification:**
-  - [ ] Manual review; his approval of the CLAUDE.md lines recorded in the commit.
+  - [x] Manual review; his approval of the CLAUDE.md lines recorded in the commit.
+
+  **As built (2026-12-05):** **CLAUDE.md, approved by Crawford before the commit.** Shown the drafts, he chose "Commit
+  as drafted" for the three lines and "The rank only" for the `AUDIO_SYSTEM.md` line. The other two choices for that
+  line were the rank and the bus, or no change.
+  - `ROBOT_LIFECYCLE.md`'s line now has a section's own group out for all of it and the groups behind for their
+    spell, each coming out and going home whole on a bar line.
+  - `SONG_SYSTEM.md`'s line gains the song map, the section maps and the rating, and the groups with their spells and
+    fullness.
+  - `MELODY_SYSTEM.md`'s line gains fullness.
+  - `AUDIO_SYSTEM.md`'s budget "admits the section's group in front first".
+
+  The spec gains "§8. As built": the two gates (nothing moved), the cost, every departure in the plan's Architecture
+  Decisions and the tasks' "As built" notes, what was found and left as it is, and backlog 98 (not seen). Its status
+  says built. Its one link to the deleted `melodyJourney.ts` is now plain text. Roadmap 100's status says built, and it
+  gains Shipped and Open. plan.md's Stage 3 says built.
+
+  Checked: 237 links in `CLAUDE.md`, the spec, `roadmap.md`, `plan.md` and this plan, none broken. Of the names added,
+  four are not in the source, and each appears only where the doc says it is gone (`journeyAt`, `melodyJourney`,
+  `robotJourney`, `seatsForMeasure`).
 
   **Dependencies:** Tasks 42, 43, 44.
 

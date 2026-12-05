@@ -27,7 +27,8 @@ below. A stage's own item that has no number yet takes one when its interview op
   **Development by song** — each song rolls an intensity map, and a section's rating sets how many groups are out
   and how developed each plays, in place of the journeys. Interviewed 2026-12-04
   ([intent](../intent/how-busy.md)); the [spec](../specs/HOW_BUSY.md)'s eight questions are answered (2026-12-04)
-  and the [plan](../tasks/HOW_BUSY.md) is written to them. Nothing is built.
+  and the [plan](../tasks/HOW_BUSY.md) is written to them. **Built 2026-12-05** on `feature/how-busy`. Gates A and
+  B passed with nothing moved. The merge is his PR.
 
 ## Stage 4 — The catalogue
 
