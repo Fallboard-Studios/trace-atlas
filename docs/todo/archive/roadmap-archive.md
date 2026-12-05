@@ -3879,3 +3879,64 @@ band, the tighter winning, so no chorus is a one-pitch pulse. A chair's composit
 note that the probe is syncing. Done when Crawford knows a company by its tune the second time its section comes
 round, on the three preset worlds. The number is this step's alone; each later step takes its own when its interview
 opens.
+
+## 100. How Busy: A Song's Intensity Map Sets Who Is Out and How Developed They Play
+
+**Merged via PR #679 (`feature/how-busy`), 2026-12-05; archived 2026-12-05.** The text below is the record as it
+stood at the merge. Its Open list stays on the live stub.
+
+**Interviewed 2026-12-04 ([intent](../../intent/how-busy.md)); the spec is written
+([docs/specs/HOW_BUSY.md](../../specs/HOW_BUSY.md)) and its eight questions are answered (2026-12-04); the plan
+([docs/tasks/HOW_BUSY.md](../../tasks/HOW_BUSY.md), 48 tasks, two gates) is written to his answers. Built
+2026-12-04 to 2026-12-05 on `feature/how-busy` (Tasks 1 to 45, with 18b and 30b). Gates A and B passed with nothing
+moved ([As built](../../specs/HOW_BUSY.md#8-as-built)). The merge is pending as his PR; then Task 46 archives this
+entry.** Step 3 of
+[songs and sections](../../ideas/songs-and-sections.md#scope-in-order) and Stage 3 of [plan.md](../plan.md): how busy the
+music is follows the song, in place of the journeys' random walks. Each song rolls a song map, its intensity as a
+line of two to four points (most climb, some stay level, a few come down; the theme sets the odds), and each section
+rolls a section map of two or three points that loosely follows it. A section's rating on a bar, 0 to 100, sets how
+many groups are out (one up to 33, up to two to 50, up to three to 66, up to four above) and each group's fullness,
+where 0 is one note a bar, 25 the melody as written (his number, moved from 50 on 2026-12-04) and 100 as busy as it
+goes. The section's own group is in front, and is admitted first on a low Robot Load; a group that joins plays with
+its Volume read at three quarters, may join partway through a section, with a fade in or without, and if it is a company it sings
+by seat or plays its members' own melodies, by a roll. The freelancers count as one group. The Journey control is
+removed; Max Intensity stays as how busy a robot gets at 100. The user edits none of it. Done when a last chorus is
+usually fuller than a first and a group joining never sounds like a mistake, on the three preset worlds and one with
+no companies. The number is this step's alone; each later step takes its own when its interview opens.
+
+### Shipped
+
+- **The song map and the section maps:** a song's intensity line from its theme's three song keys, and each
+  section's map that follows it loosely. A section's rating on a bar comes from its map.
+- **The groups:** the section's own group in front for all of the section, and the groups behind for their spell of
+  it. A group behind comes out when the rating reaches its join rating: at the section's start or partway, with a
+  fade in or without. Every group comes out and goes home whole on a bar line. The lifecycle writes a robot's two
+  moves from the spells. Nobody is out in a song's gap.
+- **Fullness:** each group's number from the table, 25 the melody as written, turned into each robot's notes by
+  `developMelody` on its group's path in the song. The performance follows the level.
+- **The bus:**
+  - a group behind plays at its Volume read at three quarters (`BEHIND_VOLUME`);
+  - a joining group may fade in, written step by step;
+  - `?floor=off` drops both.
+- **Who sings:** a company in front sings by seat. A company behind sings by seat or plays its members' own melodies,
+  by a roll.
+- **The admission:** on a low Robot Load, the group in front is admitted before everyone but a Solo or a Highlight.
+- **Journey removed:** the walk, the control, the company option, the save's `journey` and the link's `jy`.
+  Max Intensity stays, as how busy a robot gets at 100.
+- **The `?debug` busy line,** and `npm run sketch:busy`.
+
+### Open
+
+- **A link or a save cannot carry a deleted company.** It is the session diff's gap (roadmap Phases 20 and 21),
+  found by Task 40.
+- **Left as they are at Gate B,** each his to raise again
+  ([As built §8.5](../../specs/HOW_BUSY.md#85-found-and-left-as-it-is)):
+  - after a leave partway, the groups left rise about 10 points on one bar;
+  - the borrower's risk after a tempo drag;
+  - a tempo set before Power on misses the opener's first section;
+  - Max Intensity's row is shorter at 390 px;
+  - the lore label "Drift Reach".
+- **Checkpoint C's Look** (a count rising partway) is his, at (4, 18) and 80 BPM.
+- **The look's 2,742 underruns on Kryndara** were not measured against `main`.
+- **Backlog [98](../backlog.md#98-songs-a-tempo-drag-up-can-empty-an-outro-for-two-bars)** was not seen, and it stays
+  open.

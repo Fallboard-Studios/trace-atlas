@@ -7,8 +7,10 @@ re-ordered again on 2026-12-02 to his launch scope: a music box, not a music gen
 follow the launch scope's items 3 to 8. Stage 1, the song form (roadmap
 [97](archive/roadmap-archive.md#97-the-song-form-a-world-plays-songs-built-from-sections)), shipped on 2026-12-03, and
 Stage 2, the company melody (roadmap
-[99](archive/roadmap-archive.md#99-the-company-melody-a-company-sings-its-leads-melody-by-seat)), on 2026-12-04, so
-Stage 3 is next; the stages keep their numbers.
+[99](archive/roadmap-archive.md#99-the-company-melody-a-company-sings-its-leads-melody-by-seat)), on 2026-12-04, and
+Stage 3, how busy (roadmap
+[100](archive/roadmap-archive.md#100-how-busy-a-songs-intensity-map-sets-who-is-out-and-how-developed-they-play)), on
+2026-12-05, so Stage 4 is next; the stages keep their numbers.
 This file is an opinion, re-ordered whenever priorities move; the records it points at are [roadmap.md](roadmap.md)
 (phases) and [backlog.md](backlog.md) (smaller items), which since 2026-11-02 share one counter, so a number names one
 item across the three files (the overlap below 58 predates the rule and stays). Nothing is described twice: each line
@@ -20,15 +22,6 @@ Reading the stages: each one ends at a point where Crawford listens or looks bef
 
 **Until launch, no number is opened for a new idea** (Crawford, 2026-12-02): a new idea goes on the After launch list
 below. A stage's own item that has no number yet takes one when its interview opens.
-
-## Stage 3 — How busy
-
-- Roadmap [100](roadmap.md#100-how-busy-a-songs-intensity-map-sets-who-is-out-and-how-developed-they-play)
-  **Development by song** — each song rolls an intensity map, and a section's rating sets how many groups are out
-  and how developed each plays, in place of the journeys. Interviewed 2026-12-04
-  ([intent](../intent/how-busy.md)); the [spec](../specs/HOW_BUSY.md)'s eight questions are answered (2026-12-04)
-  and the [plan](../tasks/HOW_BUSY.md) is written to them. **Built 2026-12-05** on `feature/how-busy`. Gates A and
-  B passed with nothing moved. The merge is his PR.
 
 ## Stage 4 — The catalogue
 
