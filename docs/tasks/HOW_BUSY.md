@@ -1192,7 +1192,7 @@ of it **cannot be seen on Kryndara**:
   plan's (the calm side capped by Max Intensity), the calm side rounded toward plus infinity, the calm side negated
   (−0), the level's calm side over 75, and the busy side over 100.
 
-- [ ] **Task 18b: `audioBudget.ts` — the group in front is admitted before the rest (Q5)**
+- [x] **Task 18b: `audioBudget.ts` — the group in front is admitted before the rest (Q5)**
 
   **Description:** `AdmissionRanks` gains an optional `frontIds`, and `reconcileSounding` a rank for it between a
   Highlight and an Auto robot (spec §1.12, A22). A robot of the group in front that is not sounding takes a free
@@ -1208,18 +1208,30 @@ of it **cannot be seen on Kryndara**:
   group in front, then Highlight, then Solo; the same input twice returns `previous` itself.
 
   **Acceptance criteria:**
-  - [ ] With no `frontIds`, or an empty list, every existing case passes unmodified.
-  - [ ] The doc comment's numbered steps are brought up to the four ranks.
+  - [x] With no `frontIds`, or an empty list, every existing case passes unmodified.
+  - [x] The doc comment's numbered steps are brought up to the four ranks.
 
   **Verification:**
-  - [ ] `npx vitest run src/utils/audioBudget.test.ts src/systems/audioBudgetSystem.test.ts` passes.
-  - [ ] Mutant by hand: the group in front ranked with the Auto robots (the first case fails).
+  - [x] `npx vitest run src/utils/audioBudget.test.ts src/systems/audioBudgetSystem.test.ts` passes.
+  - [x] Mutant by hand: the group in front ranked with the Auto robots (the first case fails).
 
   **Dependencies:** None.
 
   **Files:** `src/utils/audioBudget.ts`, `src/utils/audioBudget.test.ts`
 
   **Estimated scope:** S (one function's ranks, its test)
+
+  **As built (2026-12-04):** as planned, RED first (6 of the 14 new cases failed: the group in front read as Auto; the
+  other 8 hold today too, such as a front robot taking a free slot). The ranks are now 0 to 3 (Auto, the group in
+  front, Highlight, Solo), and `admit` runs a third time for the group in front after Solo and Highlight, so the one
+  loop gives every rank its "evicts only the ranks below it". Beyond the plan's cases: a front robot never puts out a
+  Highlight or a Solo; a later Auto arrival never puts out a front robot; a front id that is not eligible is
+  ignored; `frontIds: []` and `frontIds: undefined` each give what no `frontIds` gives on four of today's inputs; and
+  a fourth random property check beside the three-way one (a waiting Solo means all Solos, a waiting Highlight all
+  Solos and Highlights, a waiting front robot no Auto; never over the cap; work-conserving; a fixed point). Mutants
+  by hand, 4, all killed: the plan's (the group in front ranked with Auto), `admit(FRONT)` left out, the group in
+  front ranked over a Highlight, and a Highlight still putting out Auto robots only. Nothing mocks `audioBudget`,
+  and no caller hands `frontIds` in yet (Task 30b).
 
 - [ ] **Task 19: `src/systems/busyRun.ts` — the busy run's tallies: the maps, who is out, the joins**
 
