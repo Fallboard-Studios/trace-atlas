@@ -1802,7 +1802,7 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
   - **The level is taken in `takeBusLifts` from the same measure read as the notes** (`readOn`), and a robot's
     write is a point if either its first floor lift or its fade's first step asks for one in the step.
 
-- [ ] **Task 30: integration — a join, a leave and a boundary**
+- [x] **Task 30: integration — a join, a leave and a boundary**
 
   **Description:** Tests only, the live tick and the engine together on a store world. Through a long chorus with a
   join partway that fades, a leave partway and the bar line into the next section: on every bar the robots the
@@ -1816,19 +1816,53 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
   named in the commit.
 
   **Acceptance criteria:**
-  - [ ] The engine's parts and the lifecycle's moves agree on every bar of the stretch.
-  - [ ] Nothing the stretch reads is counted as the music plays: a jump to its middle gives the same parts and
+  - [x] The engine's parts and the lifecycle's moves agree on every bar of the stretch.
+  - [x] Nothing the stretch reads is counted as the music plays: a jump to its middle gives the same parts and
         levels as playing to it.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/AudioEngine.test.ts src/systems/workLoop.integration.test.ts` passes.
-  - [ ] Mutant by hand: the engine's read laid with an empty roster (fails).
+  - [x] `npx vitest run src/engine/AudioEngine.test.ts src/systems/workLoop.integration.test.ts` passes.
+  - [x] Mutant by hand: the engine's read laid with an empty roster (fails).
 
   **Dependencies:** Tasks 27, 29.
 
   **Files:** `src/engine/AudioEngine.test.ts`, `src/systems/workLoop.integration.test.ts`
 
   **Estimated scope:** S (two test files)
+
+  **As built (2026-12-04):** No case found a gap: every one passed on its first run, so each is proven by its own
+  hand-run mutant, all seven killed. `AudioEngine.test.ts`, a new describe: the real lifecycle tick on the real store,
+  on world 4:18's opener at 80 BPM from measure 100 (the world `robotSystems.test.ts` pins), with the engine's parts
+  for a bar read off its one `partsAt` call a measure through a call-through spy.
+  - **The stretch, 100 to 160:** the chorus's freelancers join on 120 with a three-bar fade and leave after 135, and the
+    bar lines on 112 and 144, where company A joins the verse on 155 with a fade. On every bar: the engine's parts are
+    the parts of the section the tick laid; a robot is out exactly when the bar is in its group's spell; its level
+    after the bar is its part's. Each join lands Active on its fade's first bar and rises in 48 even steps at three
+    quarters; the groups out thin on each bar of it; the freelancers are recalled the lead before 135, Docked on
+    136, their part then holding 135's. Mutant: the plan's (the read laid with an empty roster).
+  - **A19:** a2 moved from company A to B partway through bar 125 keeps A's part to 143 and is out in front with B on
+    144; a1 is lifted over it as its chair to the end of 125 and is at its own level from 126. Mutants: the seats kept
+    for the section; a robot's part read from its company's group now, not the laid ids.
+  - **A tempo drag** from 80 to 140 on bar 116: the chorus stands as laid, the join and the leave on their bars, and the
+    verse laid at 140 by both. Mutant: the engine keeping the first tempo it read.
+  - **A jump** to bar 121, mid-fade, on a fresh engine and store: bars 121 to 126 read the same parts and the same
+    levels on every step as playing to them. Mutant: the fade's share counted from the steps played.
+
+  `workLoop.integration.test.ts`, at 60 and 200 BPM: a section laid by hand with the freelancer in front and the
+  company behind it from bar 3 to the lead and four bars on, fading in. The company lands Active on 3 and leaves its
+  stations on its first sixteenth; it is recalled the lead before its last bar, fades from that bar's line to the next,
+  and is Docked on it; the freelancer is never recalled. Mutants: a spell's entrance at its section's first bar; a run
+  that ends at its section's last bar.
+
+  The two files: 583 pass. Types, lint clean. Claude's:
+  - **"The robots the engine gives a part are the robots the lifecycle has out or on their way"** is read as two
+    checks on every bar: the engine's parts are `partsAt` of the section the tick laid (a robot outside its spell
+    still has a part, its spell's nearer end), and a robot is out (Active or Recalled) exactly when the bar is in its
+    group's spell. Before it a robot is home or undocking, after it home.
+  - **A bar's first step is read before the tick,** the engine a bar ahead, the stricter of the two orders.
+  - **The work loop case asserts 'charging' inside the last bar, not on its line:** the entry's arc writes it as it
+    ends, on the bar line after the fade, which in the stepped time lands on the bar's last sixteenth.
+  - **A19's seat is read off a1's bus** (its lead's lift there to 125, gone from 126): the seats are the engine's own.
 
 - [ ] **Task 30b: `sectionGroups.ts`, `audioBudgetSystem.ts` — the budget reads the group in front (Q5)**
 

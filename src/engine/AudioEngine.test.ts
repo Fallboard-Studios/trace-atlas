@@ -336,6 +336,7 @@ import { BEHIND_VOLUME, HEADROOM_TRIM_GAIN, HIGHLIGHT_DIP_GAIN, robotBusGain } f
 import { precomputeDataX } from '../utils/getSeededVal';
 import { robotSendLevels } from '../data/robotSends';
 import type { LaidGroup, LaidSection, SongState } from '../types/song';
+import type { Part } from './sectionGroups';
 
 /** Shared placeholder ADSR for tests that don't care about specific envelope values —
  * reserveVoice's adsr parameter is required (Roadmap Phase 9), so every call needs one. */
@@ -8786,6 +8787,253 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
         expect(b.duration).toBeCloseTo(6 * 0.075, 10);
         expect(at(stepNotes(atStep(1, 3), 0), 'r')[0].accentMultiplier).toBeCloseTo(1.25 * quiet, 10);
       });
+    });
+  });
+
+  // HOW_BUSY Task 30 (docs/specs/HOW_BUSY.md §1.5, §1.9 to §1.12, A19): the live tick and the engine together on one
+  // store world. World 4:18's opener at 80 BPM, laid by the form from measure 100 on seven robots (robotSystems.test.ts
+  // pins it): the intro 100-111 has the freelancers out; the chorus 112-143 companies A and C for all of it and the
+  // freelancers from 120 to 135, fading in over three bars; the verse 144-167 company B and the freelancers for all of
+  // it and company A from 155, fading in over three bars. A bar is played as the melody tick plays it: its first step
+  // before the lifecycle's tick on its bar line (the engine a bar ahead, Task 25), its other fifteen after it. The
+  // engine's parts for a bar are read off its one partsAt call a measure, through a call-through spy.
+  describe('the live tick and the engine on one world (HOW_BUSY Task 30)', () => {
+    const COMPANY_OF: Record<string, string | undefined> = { a1: 'A', a2: 'A', b1: 'B', b2: 'B', c1: 'C', f1: undefined, f2: undefined };
+    const IDS = Object.keys(COMPANY_OF);
+    const VOLUME = 0.8;
+    const TEMPO = 80;
+    /** Two loud sawtooths through an open low-pass: over the floor, so no floor lift moves a bus. */
+    const LOUD = [0.9, 0.9].map((gain) => ({ type: 'sawtooth', gain, detune: 0, phase: 0 }));
+    const HOME = [
+      eventFixture({ id: 'A', startStep: 1, length: '2n', noteIndex: 0 }),
+      eventFixture({ id: 'B', startStep: 9, length: '4n', noteIndex: 2 }),
+      eventFixture({ id: 'C', startStep: 13, length: '8n', noteIndex: 4 }),
+    ];
+    type Level = { volume: number; share: number };
+    /** One bar played: the parts the engine read for it, each robot's level after each of its sixteen steps, and after
+     *  the bar the song the tick laid, each robot's docking and the last value written to each robot's bus. */
+    interface Bar {
+      parts: ReadonlyMap<string, Part>;
+      levels: Array<Record<string, Level>>;
+      song: SongState;
+      docking: Record<string, string>;
+      bus: Record<string, number | undefined>;
+    }
+
+    /** The engine's tempo (its transport's); the tick's is the audio store's. A drag moves both. */
+    const tempo = { bpm: TEMPO };
+    let restoreTransport: (() => void) | undefined;
+    afterEach(() => {
+      restoreTransport?.();
+      restoreTransport = undefined;
+      vi.doUnmock('./sectionGroups');
+    });
+
+    /** The seven robots, the freelancers out on the opener's first bar as the start has them. */
+    const sevenRobots = () =>
+      IDS.map((id, i) =>
+        robotFixture(id, {
+          companyId: COMPANY_OF[id],
+          compositionSeed: (i + 1) / 17,
+          journeyMaxIntensity: 16,
+          octaveRange: [2, 6],
+          masterVolume: VOLUME,
+          batteryLevel: 100,
+          audioAttributes: { adsr: TEST_ADSR, waveform: 'sawtooth', filterFreq: 0, filterType: 'lowpass', layers: LOUD },
+          ...(COMPANY_OF[id] ? { docking: 'docked', activity: 'charging' } : { docking: 'active', activity: 'working' }),
+        }),
+      );
+
+    /** A fresh engine on the real store holding world 4:18 (`locale`, else the opener from 100 on the seven robots),
+     *  each robot's melody registered and its voice reserved at VOLUME on a bus that logs every value written to it. */
+    async function setUpLive(locale?: Record<string, any>) {
+      vi.doMock('./sectionGroups', async () => {
+        const actual = await vi.importActual<typeof import('./sectionGroups')>('./sectionGroups');
+        return { ...actual, partsAt: vi.fn(actual.partsAt) };
+      });
+      const ctx = await setup([]);
+      ctx.stateSpy.mockRestore();
+      tempo.bpm = TEMPO;
+      const transport = ctx.Tone.getTransport as unknown as ReturnType<typeof vi.fn>;
+      const before = transport.getMockImplementation()!;
+      transport.mockImplementation(() => ({ bpm: { value: tempo.bpm } }));
+      restoreTransport = () => transport.mockImplementation(before);
+
+      const { useLocaleStore: store, DEFAULT_LOCALE } = await import('../stores/localeStore');
+      const { useAudioStore } = await import('../stores/audioStore');
+      const lifecycle = await import('../systems/robotSystems');
+      const form = await import('./songForm');
+      const sections = await import('./sectionGroups');
+      const busLifts = await import('./audioEngine/busLifts');
+      const { currentSongBands } = await import('../data/bands/loadingContext');
+      const real = await vi.importActual<typeof import('./sectionGroups')>('./sectionGroups');
+      const envAt = (bpm: number) => ({ bpm, worldKey: '4:18', bands: currentSongBands() });
+      const robots = (locale?.robots ?? sevenRobots()) as Array<ReturnType<typeof robotFixture>>;
+      useAudioStore.setState({ bpm: TEMPO });
+      const opener = { ...DEFAULT_LOCALE, id: 'testLocale', coordinates: { x: 4, y: 18 }, createdAtMeasure: 100, robots, song: form.openSong(100, envAt(TEMPO), robots as never) };
+      store.setState({ locales: { testLocale: locale ?? opener } } as never);
+
+      const Gain = ctx.Tone.Gain as unknown as ReturnType<typeof vi.fn>;
+      const shared = Gain.getMockImplementation(); // the mocked module outlives resetModules: put it back after
+      Gain.mockImplementation((value?: number) => {
+        const log: number[] = [];
+        const write = vi.fn((v: number) => {
+          log.push(v);
+        });
+        return { connect: vi.fn().mockReturnThis(), disconnect: vi.fn(), toDestination: vi.fn(), gain: { value: value ?? 1, log, rampTo: write, setValueAtTime: write } };
+      });
+      const buses = new Map<string, number[]>();
+      try {
+        for (const r of robots) {
+          ctx.AudioEngine.registerRobotMelody(r.id, HOME as never);
+          ctx.AudioEngine.reserveVoice(r.id, LOUD as never, TEST_ADSR, undefined, undefined, undefined, VOLUME);
+          const results = Gain.mock.results as { value: { gain: { log: number[] } } }[];
+          buses.set(r.id, results[results.length - BUS_GAIN_FROM_END].value.gain.log);
+        }
+      } finally {
+        Gain.mockImplementation(shared!);
+      }
+
+      const partsAt = sections.partsAt as unknown as ReturnType<typeof vi.fn>;
+      const localeNow = () => store.getState().locales.testLocale!;
+      const levelsNow = () => Object.fromEntries(IDS.map((id) => [id, { ...busLifts.groupLevelOf(id) }]));
+      const bars = new Map<number, Bar>();
+      /** Plays bar `m` as the melody tick plays it, with the lifecycle's tick on its bar line after the first step and
+       *  `after` (a user's edit) after the tick. */
+      const playBar = (m: number, after?: () => void): Bar => {
+        partsAt.mockClear();
+        ctx.AudioEngine.processMelodyStep(atStep(1, m), m);
+        expect(partsAt, `m${m}: the engine reads the measure once`).toHaveBeenCalledTimes(1);
+        const parts = partsAt.mock.results[0].value as ReadonlyMap<string, Part>;
+        const levels = [levelsNow()];
+        lifecycle.tickRobotLifecycle('testLocale', m);
+        after?.();
+        for (let step = 2; step <= 16; step++) {
+          ctx.AudioEngine.processMelodyStep(atStep(step, m), m + (step - 1) / 16);
+          levels.push(levelsNow());
+        }
+        const { song, robots: now } = localeNow();
+        return {
+          parts,
+          levels,
+          song: song!,
+          docking: Object.fromEntries(now.map((r) => [r.id, r.docking as string])),
+          bus: Object.fromEntries(IDS.map((id) => [id, buses.get(id)!.at(-1)])),
+        };
+      };
+      /** Plays bars `from` to `to`, with `after[m]` after bar m's tick; every bar played is kept in `bars`. */
+      const play = (from: number, to: number, after: Record<number, () => void> = {}) => {
+        for (let m = from; m <= to; m++) bars.set(m, playBar(m, after[m]));
+        return bars;
+      };
+      /** Drags the tempo: the engine's and the tick's. */
+      const dragTo = (bpm: number) => {
+        tempo.bpm = bpm;
+        useAudioStore.setState({ bpm });
+      };
+      return { ...ctx, store, lifecycle, form, real, envAt, robots, localeNow, play, dragTo };
+    }
+
+    /** Bar `m` played: the engine's parts are the parts of the section the tick laid; a robot is out (Active or
+     *  Recalled) exactly when the bar is in its group's spell; and its level after the bar's last step is its part's
+     *  (three quarters of its Volume behind, the fade's share at the bar's end), or 1 and 1 with no part. */
+    function expectAgreed(bar: Bar, m: number, partsAt: (section: SongState['section'], measure: number) => ReadonlyMap<string, Part>) {
+      const { section } = bar.song;
+      expect(bar.parts, `m${m}: the engine's parts`).toEqual(partsAt(section, m));
+      for (const id of IDS) {
+        const group = section.groups.find((g) => g.ids.includes(id));
+        const inSpell = group !== undefined && group.from <= m && m <= group.to;
+        expect(bar.docking[id] === 'active' || bar.docking[id] === 'recalled', `${id} m${m}: out (${bar.docking[id]})`).toBe(inSpell);
+        const part = bar.parts.get(id);
+        const want = part ? { volume: part.behind ? BEHIND_VOLUME : 1, share: part.fade[1] } : { volume: 1, share: 1 };
+        expect(bar.levels[15][id].volume, `${id} m${m}: volume`).toBe(want.volume);
+        expect(bar.levels[15][id].share, `${id} m${m}: share`).toBeCloseTo(want.share, 12);
+      }
+    }
+    const spellsOf = (song: SongState) => song.section.groups.map((g) => [g.ids.join(), g.from, g.to, g.fadeBars]);
+
+    it('through a join partway with its fade, a leave partway and two bar lines, the engine plays every bar by the section the tick lays, and the robots out are the ones in their spells', async () => {
+      const live = await setUpLive();
+      const bars = live.play(100, 160);
+      expect(spellsOf(bars.get(112)!.song), 'precondition: the chorus').toEqual([
+        ['a1,a2', 112, 143, undefined], ['c1', 112, 143, undefined], ['f1,f2', 120, 135, 3],
+      ]);
+      expect(spellsOf(bars.get(144)!.song), 'precondition: the verse').toEqual([
+        ['b1,b2', 144, 167, undefined], ['f1,f2', 144, 167, undefined], ['a1,a2', 155, 167, 3],
+      ]);
+      for (const [m, bar] of bars) expectAgreed(bar, m, live.real.partsAt);
+
+      // Each join: the group begins Undocking on the bar before its spell and lands Active on the bar its fade begins;
+      // its level rises in 48 even steps across the fade's three bars, at three quarters of its Volume; and each group
+      // already out thins on every bar of it.
+      const fullness = (m: number, id: string) => bars.get(m)!.parts.get(id)!.fullness;
+      const joins = [{ joiners: ['f1', 'f2'], from: 120, out: ['a1', 'c1'] }, { joiners: ['a1', 'a2'], from: 155, out: ['b1', 'f1'] }];
+      for (const { joiners, from, out } of joins) {
+        for (const id of joiners) {
+          expect([bars.get(from - 1)!.docking[id], bars.get(from)!.docking[id]], `${id} joins on ${from}`).toEqual(['undocking', 'active']);
+          for (let k = 0; k < 3; k++) {
+            bars.get(from + k)!.levels.forEach((level, s) => {
+              expect(level[id].volume, `${id} m${from + k} step ${s + 1}`).toBe(BEHIND_VOLUME);
+              expect(level[id].share, `${id} m${from + k} step ${s + 1}`).toBeCloseTo((16 * k + s + 1) / 48, 12);
+            });
+          }
+        }
+        for (const id of out) {
+          for (let m = from; m < from + 3; m++) expect(fullness(m, id), `${id} thins on ${m}`).toBeLessThan(fullness(m - 1, id));
+        }
+      }
+
+      // The leave: the freelancers are recalled the lead before their spell's last bar, play every bar to it at their
+      // group's part, and land Docked on the bar line after it; from there their part holds the last bar's.
+      const lead = live.lifecycle.recallLeadBars(TEMPO);
+      expect(bars.get(135 - lead - 1)!.docking.f1).toBe('active');
+      for (let m = 135 - lead; m <= 135; m++) expect(bars.get(m)!.docking.f1, `m${m}`).toBe('recalled');
+      expect(bars.get(136)!.docking.f1).toBe('docked');
+      for (let m = 136; m <= 143; m++) expect(bars.get(m)!.parts.get('f1'), `m${m}`).toEqual(bars.get(135)!.parts.get('f1'));
+    });
+
+    it('a robot moved between companies mid-section keeps its laid group\'s part to the section\'s end and takes its new seat on the next bar line (A19)', async () => {
+      const live = await setUpLive();
+      // a2 joins company B partway through bar 125 of the chorus, where company A is in front and company B at home.
+      const moveA2 = () => live.store.getState().updateRobot('testLocale', 'a2', { companyId: 'B' });
+      const bars = live.play(100, 150, { 125: moveA2 });
+      for (const [m, bar] of bars) expectAgreed(bar, m, live.real.partsAt);
+      // Its part: company A's group's, in front, to the chorus's last bar; on the verse's bar line it is out in front
+      // with company B.
+      for (let m = 125; m <= 143; m++) expect(bars.get(m)!.parts.get('a2'), `m${m}`).toEqual(bars.get(m)!.parts.get('a1'));
+      expect(bars.get(144)!.song.section.groups[0].ids).toEqual(['a2', 'b1', 'b2']);
+      // Its seat: a1's chair to the end of bar 125, a1 lifted over it; from 126 each is a company of one out, a1 back
+      // at its own level.
+      expect(bars.get(125)!.bus.a1!).toBeGreaterThan(robotBusGain(VOLUME) * 1.001);
+      expect(bars.get(126)!.bus.a1).toBeCloseTo(robotBusGain(VOLUME), 12);
+    });
+
+    it('a tempo drag across a join: the section keeps its bars and its spells, and both lay the next at the new tempo', async () => {
+      const live = await setUpLive();
+      const DRAG = 140;
+      live.play(100, 115);
+      const chorus = live.localeNow().song!;
+      live.dragTo(DRAG);
+      const bars = live.play(116, 150);
+      for (const [m, bar] of bars) expectAgreed(bar, m, live.real.partsAt);
+      for (let m = 116; m <= 143; m++) expect(bars.get(m)!.song, `m${m}`).toEqual(chorus);
+      expect([119, 120, 135, 136].map((m) => bars.get(m)!.docking.f1)).toEqual(['undocking', 'active', 'recalled', 'docked']);
+      const verseAt = (bpm: number) => live.form.stepSong(chorus, 144, live.envAt(bpm), live.robots as never);
+      expect(verseAt(DRAG), 'precondition: the tempo is heard in the verse').not.toEqual(verseAt(TEMPO));
+      expect(bars.get(144)!.song).toEqual(verseAt(DRAG));
+    });
+
+    it('a jump into the middle of a fade reads the same parts and levels as playing to it', async () => {
+      const played = await setUpLive();
+      played.play(100, 120);
+      const jumpedTo = JSON.parse(JSON.stringify(played.localeNow()));
+      const through = played.play(121, 126);
+      expect(through.get(121)!.levels[0].f1.share, 'precondition: inside the fade').toBeCloseTo(17 / 48, 12);
+      const jumped = (await setUpLive(jumpedTo)).play(121, 126);
+      for (let m = 121; m <= 126; m++) {
+        expect(jumped.get(m)!.parts, `m${m}`).toEqual(through.get(m)!.parts);
+        expect(jumped.get(m)!.levels, `m${m}`).toEqual(through.get(m)!.levels);
+      }
     });
   });
 });

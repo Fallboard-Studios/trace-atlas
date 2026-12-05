@@ -660,6 +660,64 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
     },
     60_000,
   );
+
+  // HOW_BUSY Task 30 (docs/specs/HOW_BUSY.md §1.5, §1.10, §1.11): a join and a leave partway, under the live tick, the
+  // work loop and the engine's station fade. One section laid by hand from measure 1 with the freelancer in front for
+  // all of it, and the company behind it from bar 3 to the lead and four bars on, fading in over two bars.
+  it.each([60, 200])(
+    'at %i BPM, a join and a leave partway: the company comes out of its stations on the bar its fade begins, and goes in through a fade on its last bar, the freelancer out throughout',
+    (bpm) => {
+      const JOIN = 3;
+      const LAST = JOIN + recallLeadBars(bpm) + 4;
+      sim = simulate(bpm, {
+        company: true,
+        bodies: ['r2', 'r3', 'r4'],
+        start: (id) => (id === 'r4' ? {} : HOME),
+        song: () => ({
+          songIndex: 0,
+          section: {
+            index: 0, start: 1, bars: FAR, hold: 1, map: [50, 50], take: 1,
+            groups: [{ ids: ['r4'], from: 1, to: FAR, weight: 1 }, { ids: COMPANY, from: JOIN, to: LAST, weight: 1, fadeBars: 2 }],
+          },
+        }),
+      });
+      const seen = watch(sim);
+      const docking = () => COMPANY.map((id) => get(id).docking);
+      let beforeBarLine: DockingState[] = [];
+      try {
+        // To the last sixteenth of the spell's last bar, then past the bar line after it.
+        expect(sim.runUntil(() => sim!.sixteenths() >= (LAST + 1) * 16 - 1, (LAST + 2) * sim.measureSeconds + 30)).toBe(true);
+        beforeBarLine = docking();
+        expect(sim.runUntil(() => sim!.sixteenths() > (LAST + 1) * 16 + 4, 2 * sim.measureSeconds + 30)).toBe(true);
+      } finally {
+        seen.stop();
+      }
+
+      for (const id of COMPANY) {
+        // In: Active on the bar its fade begins, and out of its station on that bar's first sixteenth.
+        expect(seen.landedOn(id, 'active' as DockingState), id).toBe(JOIN);
+        expect(seen.firstAt(id, 'charging', true), id).toBe(JOIN * 16);
+        // Home: recalled the lead before its spell's last bar, and in its station by the end of that bar (the entry's
+        // arc writes 'charging' as it ends, with the fade).
+        expect(seen.landedOn(id, 'recalled' as DockingState), id).toBe(LAST - recallLeadBars(bpm));
+        expect(seen.firstAt(id, 'charging'), id).toBeGreaterThanOrEqual(LAST * 16);
+        expect(seen.firstAt(id, 'charging'), id).toBeLessThan((LAST + 1) * 16);
+      }
+      // Docked on the bar line after its spell, not before.
+      expect(beforeBarLine).toEqual(['recalled', 'recalled', 'recalled']);
+      expect(docking()).toEqual(['docked', 'docked', 'docked']);
+      // One fade each: it sounds through its spell's last bar, to the bar line after it.
+      expect(seen.fades.map((f) => f.id).sort()).toEqual(COMPANY);
+      for (const f of seen.fades) {
+        expect(f.time, f.id).toBeCloseTo(LAST * sim.measureSeconds, 9);
+        expect(f.time + f.seconds, f.id).toBeCloseTo((LAST + 1) * sim.measureSeconds, 9);
+      }
+      // The freelancer in front: never recalled, never in its station.
+      expect(seen.landedOn('r4', 'recalled' as DockingState)).toBeUndefined();
+      expect(seen.changes.r4.map((c) => c.activity)).not.toContain('charging');
+    },
+    60_000,
+  );
 });
 
 // ========================================
