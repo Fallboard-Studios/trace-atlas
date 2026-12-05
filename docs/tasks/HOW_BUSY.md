@@ -2596,7 +2596,7 @@ The numbers, the busy run, the looks and the listen links are in Results under "
 Every doc task spot-checks each name it writes against the shipped source, not against this plan. No doc gains a
 "keep the existing sound" clause.
 
-- [ ] **Task 42: `SONG_SYSTEM.md`, `ROBOT_LIFECYCLE.md` — the maps, the groups and the moves**
+- [x] **Task 42: `SONG_SYSTEM.md`, `ROBOT_LIFECYCLE.md` — the maps, the groups and the moves**
 
   **Description:** `SONG_SYSTEM.md`: the song map, the section maps and the rating; a song's place and the three
   new streams; the groups a section has out, the join ratings, a spell and its two edges, a borrower's groups;
@@ -2606,12 +2606,27 @@ Every doc task spot-checks each name it writes against the shipped source, not a
   **Proof:** Read — human review. No test.
 
   **Acceptance criteria:**
-  - [ ] Every function, constant and field named exists in the source under that name.
-  - [ ] The cast's dealing and turning are described as unchanged, and `cast` as a laid field is gone from both.
-  - [ ] Anchors that other docs link to still resolve.
+  - [x] Every function, constant and field named exists in the source under that name.
+  - [x] The cast's dealing and turning are described as unchanged, and `cast` as a laid field is gone from both.
+  - [x] Anchors that other docs link to still resolve.
 
   **Verification:**
-  - [ ] Manual review against the shipped code.
+  - [x] Manual review against the shipped code.
+
+  **As built (2026-12-05):** `SONG_SYSTEM.md` gains a section "How busy (roadmap 100)" after "The cast": the song map,
+  the section maps and the rating, the groups a section has out (with spec §1.5's worked chorus), fullness, a robot's
+  part, and who sings. The setlist section gains the three streams and their draw counts, and the runs section the
+  busy run and Gate A's numbers. Beyond the task's list:
+  - "Adding a row" gains a map row and a theme's song bands.
+  - The song form's own numbers there (the players, the loop sim) are now the run again on roadmap 100's groups, from
+    this plan's Results.
+  - `ROBOT_LIFECYCLE.md`'s other mentions of the walk and the cast are brought up to date too: the power-off pause,
+    "No melody changes at a docking", the replay, the turn-back argument, the admission's order and the testing
+    notes.
+
+  Checked: a scratch script found every backticked name added to either doc in `src/` or `scripts/` (179 of 179).
+  The link check found no broken link into either doc from the docs that link to them. Four links to
+  `MELODY_SYSTEM.md#fullness-roadmap-100` land with Task 43, which adds that heading. Crawford's read is the proof.
 
   **Dependencies:** Task 41.
 

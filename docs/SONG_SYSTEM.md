@@ -1,42 +1,55 @@
 # Song System Guide
 
-A world plays songs built from sections. The song form decides two things: **the chord** every note takes, and **who
-is out** of their stations playing. It is roadmap 97, built from the spec
-[docs/specs/SONG_FORM.md](specs/SONG_FORM.md) and the plan [docs/tasks/SONG_FORM.md](tasks/SONG_FORM.md), whose
-Results hold the gates' numbers. A cast company sings by seat: its first lead plays its own melody and the members
-out with it harmonise or double it (the company melody, roadmap 99, [The cast](#the-cast)); freelancers play their
-own. The melody journey still develops each melody ([MELODY_SYSTEM.md](MELODY_SYSTEM.md)).
+A world plays songs built from sections. The song form decides three things: **the chord** every note takes, **who is
+out** of their stations playing, and **how busy** each group out plays. The first two are roadmap 97, built from the
+spec [docs/specs/SONG_FORM.md](specs/SONG_FORM.md) and the plan [docs/tasks/SONG_FORM.md](tasks/SONG_FORM.md). The
+third is roadmap 100, "How busy" ([spec](specs/HOW_BUSY.md), [plan](tasks/HOW_BUSY.md)): each song rolls a **song
+map**, each section a **section map** that loosely follows it, and the **rating** on a bar sets how many groups are
+out and each one's **fullness** ([How busy](#how-busy-roadmap-100)). Each plan's Results hold its gates' numbers.
+The group in front sings by seat when it is a company (the company melody, roadmap 99, [The cast](#the-cast)); a
+company behind sings by seat or plays its members' own melodies, by a roll; freelancers play their own. How fullness
+becomes a robot's notes is in [MELODY_SYSTEM.md](MELODY_SYSTEM.md#fullness-roadmap-100), and its level on the bus in
+[AUDIO_SYSTEM.md](AUDIO_SYSTEM.md).
 
 ```
 the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled          (worked out, never stored)
-                      └─ a song: a shape, a progression for each section type,
-                         each section's passes, its gap
-                              └─ the section playing: first bar, bars, hold, cast  (remembered on the locale)
+  and the theme's     └─ a song: a shape, a progression for each section type,
+  three song bands       each section's passes, its gap; its song map, and a
+                         map for each section
+                              └─ the section playing: first bar, bars, hold,    (remembered on the locale)
+                                 its map, its take, its groups and their spells
                                      │
-                     ┌───────────────┴────────────────┐
-              the chord                          who is out
-   (stepNotes reads chordRowAt for          (stepSongLifecycle writes each
-    the measure a note sounds in)            robot's two moves from the cast)
+                     ┌───────────────┼──────────────────────────┐
+              the chord          who is out                each group's fullness
+   (stepNotes reads chordRowAt   (stepSongLifecycle writes  (stepNotes reads partsAt for
+    for the measure a note        each robot's two moves     the measure: the notes, who
+    sounds in)                    from its group's spell)    sings by seat, the bus)
 ```
 
 ## Where it lives
 
 | File | What it holds |
 |---|---|
-| [`src/types/song.ts`](../src/types/song.ts) | `SectionType`, `CastRole`, `Progression`, `SongShape`, `CastRow`, `SongSection`, `Song`, `LaidSection`, `SongState` |
-| [`src/data/songTables.ts`](../src/data/songTables.ts) | The three tables: `PROGRESSIONS`, `OPENER` and `SHAPES`, `CAST_ROWS`. Ids and chord-table row numbers only |
-| [`src/engine/songForm.ts`](../src/engine/songForm.ts) | The form, pure: `holdFor`, `passChoices`, `sectionBars`, `songOf`, `setlistSize`, `castGroups`, `castOf`, `openSong`, `stepSong`, `forecast`, `chordRowAt`; a robot's two moves, `runEnd` and `entranceOf` |
-| [`src/constants/index.ts`](../src/constants/index.ts) | `HOLD_SLOW_BELOW_BPM`, `HOLD_FAST_FROM_BPM`, `LONG_PROGRESSION_OVER`, `PASSES_LONG`, `PASSES_SHORT`, `PASSES_BRIDGE`, `PASSES_INTRO`, `SETLIST_MIN`, `SETLIST_MAX`, `GAP_SECONDS_MIN`, `GAP_SECONDS_MAX`; `RECALL_LEAD_SECONDS` |
+| [`src/types/song.ts`](../src/types/song.ts) | `SectionType`, `CastRole`, `SongDirection`, `Progression`, `SongShape`, `CastRow`, `SongSection`, `Song`, `LaidGroup`, `LaidSection`, `SongState` |
+| [`src/data/songTables.ts`](../src/data/songTables.ts) | The four tables: `PROGRESSIONS`, `OPENER` and `SHAPES`, `CAST_ROWS`, and `MAP_ROWS` (`MapRow`: each section type's lean and tilt). Ids, chord-table row numbers and ratings only |
+| [`src/engine/songForm.ts`](../src/engine/songForm.ts) | The form, pure: `holdFor`, `passChoices`, `sectionBars`, `songOf`, `setlistSize`, `songPlace`, `castGroups`, `castOf`, `songGroups`, `openSong`, `stepSong`, `forecast`, `chordRowAt`; a robot's two moves, `spellOf` (`Spell`), `runEnd` and `entranceOf` |
+| [`src/engine/songMap.ts`](../src/engine/songMap.ts) | The maps, pure (roadmap 100): `placeName`, `songMapOf`, `MapSection`, `sectionMapsOf`, `sectionDraws`, `ratingAt` |
+| [`src/engine/sectionGroups.ts`](../src/engine/sectionGroups.ts) | A section's groups, pure (roadmap 100): `groupFullness`, `barsFor`, `TypeRoll`, `typeRollOf`, `GroupsInput`, `layGroups`, `fadeBarsFor`, `groupsOutOn`, `outOn`, `borrowGroups`, `Part`, `partsAt`, `ownIds`, `frontIds` |
+| [`src/constants/index.ts`](../src/constants/index.ts) | `HOLD_SLOW_BELOW_BPM`, `HOLD_FAST_FROM_BPM`, `LONG_PROGRESSION_OVER`, `PASSES_LONG`, `PASSES_SHORT`, `PASSES_BRIDGE`, `PASSES_INTRO`, `SETLIST_MIN`, `SETLIST_MAX`, `GAP_SECONDS_MIN`, `GAP_SECONDS_MAX`; `RECALL_LEAD_SECONDS`; roadmap 100's `SONG_MAP_POINT_ODDS`, `SONG_MAP_BEND`, `SECTION_DRIFT`, `SECTION_LONG_CHORDS`, `SECTION_BEND`, `RATING_BRACKETS`, `ALLOWANCE_AT_66`, `ALLOWANCE_AT_75`, `GROUP_WEIGHT_MAX`, `TAKE_MIN`, `FULLNESS_AS_WRITTEN`, `SPELL_EDGE_SECONDS`, `SPELL_MIN_SECONDS`, `OWN_ODDS_MIN`, `OWN_ODDS_MAX`, `JOIN_FADE_ODDS`, `JOIN_FADE_SECONDS` |
+| [`src/data/bands/`](../src/data/bands/) | The theme's three song bands: `SONG_PICK_KEYS`, `SONG_RANGE_KEYS` and `SongBands` (`bandKeys.ts`), Classic's (`classic.ts`), the thirteen themes' (`themes.ts`), `songBandsOf` (`resolveBands.ts`), `currentSongBands` (`loadingContext.ts`) |
 | [`src/engine/harmonySystem.ts`](../src/engine/harmonySystem.ts) | The chord table, read by row: `chordRow`, `CHORD_ROW_COUNT` ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)) |
 | [`src/systems/robotSystems.ts`](../src/systems/robotSystems.ts) | The docking step on the form: `stepSongLifecycle`, `SongLifecycleSnapshot`, `recallLeadBars`, the tick `tickRobotLifecycle`, `replayLifecycle` ([ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md)) |
-| [`src/systems/spawnSystem.ts`](../src/systems/spawnSystem.ts) | The start on the opener: `generateSongStart`, `SongStartEntry`, `StartSection`, `songStartState`, `companyIdsByIndex`, `spawnInitialRoster` |
-| [`src/engine/AudioEngine.ts`](../src/engine/AudioEngine.ts) | `stepNotes` reads a note's chord as `chordRow(chordRowAt(song, at.measure, env))` |
+| [`src/systems/spawnSystem.ts`](../src/systems/spawnSystem.ts) | The start on the opener: `generateSongStart`, `SongStartEntry`, `StartGroup`, `StartSection`, `songStartState`, `companyIdsByIndex`, `spawnInitialRoster` |
+| [`src/engine/AudioEngine.ts`](../src/engine/AudioEngine.ts) | `stepNotes` reads a note's chord as `chordRow(chordRowAt(song, at.measure, env))`, and each measure's `MeasureRead` (its seats, its parts, the song's place) from the section `sectionOn` gives |
 | [`src/systems/lifecycleSim.ts`](../src/systems/lifecycleSim.ts) | The song sim and the song run's rows: `buildSongSimRoster`, `runSongSim`, `tallySongRun`, `formatSongReport` |
-| [`scripts/sketch/songRun.harness.ts`](../scripts/sketch/songRun.harness.ts) | The song run, `npm run sketch:songs` |
-| [`src/components/debug/hudLines.ts`](../src/components/debug/hudLines.ts) | The `?debug` overlay's song line |
+| [`src/systems/busyRun.ts`](../src/systems/busyRun.ts) | The busy run's rows (roadmap 100): `tallyBusyRun`, `simPlayersOf`, `formatBusyReport` |
+| [`scripts/sketch/songRun.harness.ts`](../scripts/sketch/songRun.harness.ts), [`scripts/sketch/howBusy.harness.ts`](../scripts/sketch/howBusy.harness.ts) | The song run, `npm run sketch:songs`; the busy run, `npm run sketch:busy` |
+| [`src/components/debug/hudLines.ts`](../src/components/debug/hudLines.ts) | The `?debug` overlay's song line and busy line |
 
-`songForm.ts` imports `alea`, the constants, `songTables.ts` and types, and nothing else: no store, no clock, no Tone,
-no GSAP. Its memo only saves redrawing.
+`songForm.ts`, `songMap.ts` and `sectionGroups.ts` are pure: no store, no clock, no Tone, no GSAP. They import one
+way, `songForm.ts` → `sectionGroups.ts` → `songMap.ts`, and beyond each other only `alea`, the constants, the
+tables, types and (`songForm.ts`, for an env with no bands) Classic's song bands. The theme's bands are handed in;
+none of them reads the loading context. Their memos only save redrawing.
 
 ## The words
 
@@ -51,26 +64,39 @@ no GSAP. Its memo only saves redrawing.
 - **The setlist** is a world's opener and the 3 or 4 songs after it. Song 0 is the opener, played once; songs 1, 2, 3
   and on take the setlist's slots in turn, round and round.
 - **The hold** is the bars one chord lasts. **A pass** is one time through a section's progression.
-- **The cast** is the robots a section has out. It is drawn from **four groups** (`CastRole`): `verse`, `chorus`,
-  `bridge` and `elsewhere`.
-- **The gap** is the silence after a song: no cast, the last chord held.
+- **The cast** is dealt from **four groups** (`CastRole`): `verse`, `chorus`, `bridge` and `elsewhere`. A section's
+  type casts one of them, **the group in front**, out for the whole section. Any other group out with it is **a group
+  behind**.
+- **The gap** is the silence after a song: nobody out, the last chord held.
+- **The song map** is a line of two to four ratings along a song; **a section map** is two or three along a section.
+  **The rating** is a whole number from 0 to 100 read on a bar from the section map. **A bracket** is one of its
+  ranges: 0 to 33, 34 to 50, 51 to 66, 67 to 75, 76 to 100.
+- **A join rating** is the rating at which one group behind comes out. **A spell** is the bars one group is out for
+  inside one section.
+- **Fullness** is how developed a group plays on a bar, 0 to 100: its share of the rating. **The take** and each
+  group's **weight** set how the rating is shared.
 - **A laid section** (`LaidSection`) is a section as it was laid out on its first bar: its place in the shape
-  (`index`; one past the last is the gap), its first bar (`start`), its `bars`, its `hold` and its `cast`.
+  (`index`; one past the last is the gap), its first bar (`start`), its `bars`, its `hold`, its section map (`map`),
+  its `take` and its `groups` (`LaidGroup`: each group's robots, its spell `from` and `to`, its `weight`, and `own` and
+  `fadeBars` where they apply), the group in front first.
 - **The forecast** is the sections after the one playing, through the next song's first, laid out as they would be if
-  the tempo and the companies stayed as they are now.
+  the tempo, the companies and the theme stayed as they are now.
 
 ## What is worked out, and what is remembered
 
 **Worked out from the world's key alone,** every time it is asked (`songOf`), never stored: which songs, each song's
 shape, which progression each section type plays, how many passes, how long the gap. The same world plays the same
-songs, whichever song is asked for first.
+songs, whichever song is asked for first. **Worked out from the world's key and the theme** (roadmap 100), never
+stored either: each song's map and its sections' maps (`songMapOf`, `sectionMapsOf`).
 
 **Remembered** on the locale as `Locale.song` (a `SongState`: `songIndex` and the laid `section`), because a section
-is laid out once and then kept: where it began, its bars, the hold it took from the tempo on its first bar, and the
-robots it cast from the companies as they stood then. It is plain JSON and live state like `docking`: the lifecycle
-tick writes it on the measure a section begins and on no other, and it is never saved, linked or shown. A new world, a
-loaded save and an opened link each build a new locale, so each starts on its opener. A power-off pause freezes the
-measures, so the song resumes on the bar it stopped on.
+is laid out once and then kept: where it began, its bars, the hold it took from the tempo on its first bar, its map in
+the theme loaded then, its take, and its groups and their spells, from the companies as they stood then. Everything
+read on a bar (the rating, who is out, each group's fullness, who is behind, the fade) is a pure function of the laid
+section and the measure, so nothing is counted as the music plays. It is plain JSON and live state like `docking`:
+the lifecycle tick writes it on the measure a section begins and on no other, and it is never saved, linked or shown.
+A new world, a loaded save and an opened link each build a new locale, so each starts on its opener. A power-off pause
+freezes the measures, so the song resumes on the bar it stopped on.
 
 ## The three tables
 
@@ -138,8 +164,9 @@ the section beside it (`{ borrows: 'next' | 'before' }`).
 The small sections and the outro borrow, so nobody comes out for a section shorter than the trip home. A borrower
 borrows the **groups**, not the robots: it reads its neighbour's row from the companies as they stand on its own first
 bar, as every section does (`castOf` recurses to the neighbour with the same groups). With the companies unchanged
-that is the neighbour's robots exactly. Every row names one group, so at a boundary one group goes home and another
-comes out.
+that is the neighbour's robots exactly. Every row names one group, the group in front. Since roadmap 100 the groups
+behind come out by the rating ([How busy](#how-busy-roadmap-100)), and a borrower keeps out every group its neighbour
+has out beside it.
 
 ## A section's length: the hold and the passes
 
@@ -176,8 +203,9 @@ own, so two verses of one song differ by one pass at most, on the same chords wi
 ## The setlist and its draws
 
 `songOf(worldKey, songIndex)` hands back a copy of song `songIndex` of a world; `setlistSize(worldKey)` how many songs
-its setlist holds (3 or 4, the opener not among them). The key is `worldKeyOf(coordinates)` (`melodyJourney.ts`),
-`${x}:${y}`. Three kinds of `alea` stream on it, each read once and memoised per key:
+its setlist holds (3 or 4, the opener not among them). The key is `worldKeyOf(coordinates)`
+([`src/utils/worldKey.ts`](../src/utils/worldKey.ts)), `${x}:${y}`. Three kinds of `alea` stream on it, each read
+once and memoised per key:
 
 | Stream | Draws |
 |---|---|
@@ -195,6 +223,21 @@ stream, so no two songs of a setlist are alike. It draws again at most 100 times
 fail on the first read instead of looping. A song comes back as itself: at the same tempo with the same
 companies it is the same bar for bar.
 
+**How busy reads three more kinds of stream** (roadmap 100), keyed on a song's **place** in the setlist, not on how
+many songs have played: `songPlace(worldKey, songIndex)` is 0 for the opener and `1 + (songIndex − 1) % slots` after
+it, and `placeName(place)` names it `opener` or `slot:${place − 1}`. So a song keeps its map, its type rolls and its
+groups' paths when it comes round again. The song form's own three streams above are untouched. Each stream takes a
+fixed number of draws, used or not:
+
+| Stream | Draws |
+|---|---|
+| `${worldKey}:busy:${place}:map` | The song map (`songMapOf`, 6): its direction, its point count, its low end, its high end, two bends |
+| `${worldKey}:busy:${place}:section:${index}` | Section `index`'s own (`sectionDraws`, 9): its drift, its tilt, its bend; then a fade roll for each of three groups behind, then an own roll for each |
+| `${worldKey}:busy:${place}:type:${type}` | A section type's, for the whole song (`typeRollOf`, 11): the order of the groups behind (3), their join ratings (3), four weights, the take |
+
+`${place}` here is `placeName`'s. The theme's three song bands are read on the draws, not in them, so a theme
+change gives another map from the same draws.
+
 ## The cast
 
 `castGroups(roster, songIndex)` hands out the four groups from a roster (`CastRobot`: a robot's `id` and `companyId`,
@@ -211,71 +254,247 @@ songs in a row have the same company on it (Crawford, 2026-12-02: "turn it"; whi
 | None, or one that holds every robot | Every third robot, from the second | Every third robot, from the first | Every third robot, from the third | The bridge group |
 
 With one company or none there is nothing to turn. A group with nobody in it takes the verse group's robots, so no
-section is left empty. The cast reads company membership only: never Mute or Solo, and never the Audio Load budget,
-which keeps its first-come rule (a cast larger than the tier is heard in part).
+section is left empty. Roadmap 100 left the dealing and the turning as they were: it reads these groups and adds who
+else is out beside the cast. The cast reads company membership only: never Mute or Solo, and never the Audio Load budget.
+The budget reads the cast's group in front: it admits that group's robots before the rest on a low Robot Load
+(roadmap 100, [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#audio-load-budget)), and past its cap more robots are out than are
+heard.
 
 `castOf(song, index, groups)` is the players of section `index`: the groups its row names, or a borrower's
-neighbour's. Past the song's sections (the gap) it is nobody.
+neighbour's. Past the song's sections (the gap) it is nobody. Since roadmap 100 it is the section's group in front:
+`songGroups(roster, songIndex, { song, index })` lists the song's distinct groups with `castOf`'s first.
 
-**What a cast company plays** is not the cast's to say: whenever a group is a company, its members out sing by seat
-(roadmap 99, [MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-company-melody-roadmap-99)). `seatsAt(roster)` deals each
-company's members out, in roster order, lead, second chair, third chair, round robin; the first lead plays its own
-melody, the chairs harmonise it on the measure's chord, a later lead doubles it, and the first lead sits about 3 dB
-over its chairs. A freelancer group (the intro in every seeded world, a bridge with two companies) plays its own
-melodies. At a handover each company out has its own seats. No row field says so: an arrangement field is Stage 4's.
+**What a cast company plays** is not the cast's to say: a company in front sings by seat (roadmap 99,
+[MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-company-melody-roadmap-99)). `seatsAt(roster, onOwn)` deals each company's
+members out, in roster order, lead, second chair, third chair, round robin; the first lead plays its own melody, the
+chairs harmonise it on the measure's chord, a later lead doubles it, and the first lead sits about 3 dB over its
+chairs. A company behind sings by seat too, unless its spell rolled its members' own melodies (roadmap 100,
+[Who sings](#who-sings)): then its robots are in `onOwn` (`ownIds`) and get no seat. A freelancer group (the intro in
+every seeded world, a bridge with two companies) plays its own melodies. Each company out has its own seats. No row
+field says so: an arrangement field is Stage 4's.
+
+## How busy (roadmap 100)
+
+Each song rolls a map of how busy it is along its length, and each section a map of its own that loosely follows
+it. The rating read off a section's map on a bar sets which groups are out and how full each plays. Nothing about it
+is a fixed rule: no check says a chorus never comes back thinner or that a song starts thin. The maps and the groups
+are `songMap.ts` and `sectionGroups.ts`; `songForm.ts`'s `layOut` lays them on a section's first bar.
+
+### The song map
+
+`songMapOf(worldKey, place, bands)`: two to four points, each a rating from 0 to 100, spaced evenly along the song
+**in chords** (each section's chords × its passes), so a tempo drag does not move where a section sits on it.
+
+- **The direction** is a weighted pick from the theme's `'song.direction'` band: `climb`, `level` or `fall`
+  (`SongDirection`). Classic's weights are 7, 2 and 1.
+- **The two ends.** The low end is an even draw in `'song.low'` (Classic 20 to 40) and the high end in `'song.high'`
+  (Classic 70 to 100). A climb runs low to high, a fall high to low, and a level song holds the midpoint of the two
+  draws at both ends.
+- **The points:** two 70 % of the time, three 20 %, four 10 % (`SONG_MAP_POINT_ODDS`). A middle point sits on the
+  straight line between the ends, moved either way by an even draw of up to `SONG_MAP_BEND` (25), kept inside 0 to
+  100. So a three-point climb can fill early and hold, or stay low and fill late, and a level song can arch.
+- Unrounded; memoised on the key, the place and the bands.
+
+### The section maps and the rating
+
+`sectionMapsOf(worldKey, place, sections, bands)` lays every section's map of a song at once (`sections` is each
+section's type and chords, `MapSection`), since the centring is over the whole song.
+
+- **A section's centre** is the song map's average over the section's share of the song's chords, plus its type's
+  **lean**, plus a **drift**: an even draw of up to `SECTION_DRIFT` (8) either way. The drawn sections' leans and
+  drifts are shifted by their average, weighted by chords, so over a song they cancel.
+- **Its tilt** is how far its last point sits above its first, an even draw in its type's band; the two points are
+  half the tilt either side of the centre, each kept inside 0 to 100.
+- **A long section** (`SECTION_LONG_CHORDS`, 14 chords or more: a verse or a chorus on its larger pass count) takes a
+  third point in its middle, moved by up to `SECTION_BEND` (12) either way.
+- **A small section draws nothing.** A run of small sections (the types with no row in `MAP_ROWS`) is one line from
+  the last point of the drawn section before it to the first point of the drawn section after it, each section its
+  share by chords. With no drawn section before it, the line starts on the song map's first point; with none after,
+  it ends on the last.
+
+| Section type | Lean | Tilt (last point less first) | Reads as |
+|---|---|---|---|
+| `intro` | −10 | 0 to +20 | Starts under the song and builds in |
+| `verse` | −5 | −5 to +20 | A little under, and usually rising |
+| `chorus` | +10 | −5 to +10 | Over the song, and holding |
+| `bridge` | −5 | −20 to +20 | Either way |
+| `outro` | −10 | −25 to 0 | Winds down |
+
+**The rating on a bar** is `ratingAt(section, measure)`: the first bar plays the map's first point and the last bar
+its last, a third point falls halfway, and the bars between are on the straight lines, rounded to a whole number. A
+measure outside the section reads the nearer end. In a gap (an empty map) there is no rating.
+
+### The groups a section has out
+
+**The song's groups** are `songGroups(roster, songIndex)`: the distinct lists `castGroups` hands out, each once,
+chorus, verse, bridge, elsewhere; two roles with the same robots are one group. A world with three companies and
+freelancers has four, one with two companies three, and one with one company or none three (the cast's own dealing).
+For a section the list is turned so its group in front is first.
+
+**A section type's roll** (`typeRollOf(worldKey, place, type)`, a `TypeRoll`) is drawn once for the whole song, so
+every section of that type in the song brings its groups out the same way and a chorus that returns fuller is the
+earlier chorus with a group added:
+
+- `order`: the order the groups behind come out in;
+- `joins`: their join ratings, one in each bracket from 34 to 75 (`RATING_BRACKETS`): the first between 34 and 50,
+  the second between 51 and 66, the third between 67 and 75;
+- `front` and `behind`: four weights from 1 to `GROUP_WEIGHT_MAX` (2), the largest the group in front's;
+- `take`: from `TAKE_MIN` (0.5) to 1.
+
+**The spells** (`layGroups(input)`, read from the section's map at the tempo on its first bar):
+
+- The group in front is out for the whole section, never `own` and never fading.
+- A group behind is **wanted** on every bar whose rating is at or over its join rating. Its spell runs from the first
+  bar it is wanted on to the last, played through any dip between. A group never wanted is not laid, and a world of
+  three groups lays at most three.
+- **A spell is squared to the section's ends:** one that would start within `SPELL_EDGE_SECONDS` (24, the recall
+  lead) of the first bar starts on it, and one that would end within it of the last bar ends on it, in bars at the
+  tempo (`barsFor`, rounded up as `recallLeadBars` is). So nobody is sent home seconds before everyone changes, and a
+  group that has just gone home is not called straight back.
+- **A short spell is dropped:** one with an edge partway that is shorter than `SPELL_MIN_SECONDS` (36) is not played.
+  One that covers the whole section is always kept. So a group joins or leaves partway only in a section of a minute
+  or more.
+- **Its two rolls**, from the section's own stream by the group's place in the order: it is `own` when its own roll is
+  under the odds at the rating on its spell's first bar, which run from `OWN_ODDS_MIN` (0.1) at the floor of that
+  rating's bracket to `OWN_ODDS_MAX` (0.9) at its top. It fades in (`fadeBars`) only when it joins partway and its fade
+  roll is under `JOIN_FADE_ODDS` (1 in 2), over `JOIN_FADE_SECONDS` (8) to the nearest bar, at least one, at most half
+  the spell (`fadeBarsFor`). A group that leaves partway has no fade of its own: it plays its way home and the station
+  fade ends it.
+
+**A borrower lays nothing of its own.** A small section or an outro lays its neighbour beside it, at the tempo and
+the companies now, and has out the groups its neighbour has out on the bar beside it (the section before's last bar
+for a `'before'` borrower, the section after's first for a `'next'`) for its whole length, with their order, weights
+and `own`, no fade, and the neighbour's take (`borrowGroups`). So nobody goes home for a two-chord section, and a song
+that ends full ends with everyone and stops together. A group that left the neighbour partway stays home.
+
+**Who is out on a bar** is `groupsOutOn(section, measure)` (the groups whose spell holds it, the group in front
+first) and `outOn(section, measure)` (their robots, each once). A gap has none.
+
+A chorus of 32 bars at 100 BPM (16 chords, a hold of 2; the lead is 10 bars, the least spell 15), its map 44 · 60 · 70,
+in a world of four groups, with join ratings 41, 58 and 70:
+
+| Group | Wanted from | What happens |
+|---|---|---|
+| In front | — | Out for all 32 bars |
+| First behind (41) | Bar 1 (the rating is 44) | Out for all 32 bars |
+| Second behind (58) | Bar 15 | Joins on bar 15, 10 bars or more in, for 18 bars (43 s): kept |
+| Third behind (70) | Bar 32 | One bar: dropped |
+
+### Fullness: the table as arithmetic
+
+`groupFullness(rating, weights, take)` is Crawford's table made into a number for any rating and any count of
+groups out. "Total" is the groups' fullness added together.
+
+- One group out plays the rating.
+- Up to 50 the total is the rating.
+- From 50 to 75 the total may be more than the rating, by an allowance that grows in a straight line: none at 50,
+  `ALLOWANCE_AT_66` (half as much again) at 66, `ALLOWANCE_AT_75` (three quarters) at 75. The take sets how much of
+  it the groups use.
+- The groups share the total by weight, so no group's fullness is more than double another's.
+- Over 75 every group climbs in a straight line from where it stands at 75 to 100. No group is over 100.
+- While a group fades in, its weight counts by its share at the bar's end, so the groups already out thin as it
+  arrives and not a bar ahead of it.
+
+The brackets, the two allowances and the limit of double are Crawford's, and so is `FULLNESS_AS_WRITTEN` (25), the
+fullness at which a robot plays its melody as written: it is the number the table shares out around (two groups at
+50 are at 25 each), so a group plays as written by the top of each bracket. One group alone at 25 or 30 plays its
+melody whole; a song's opening is thin only where the theme's low band puts it under 25.
+
+**A robot's part on a bar** is `partsAt(section, measure)`, a `Part` for every robot the section has a spell for:
+
+| Field | What it is |
+|---|---|
+| `fullness` | Its group's, 0 to 100 |
+| `behind` | Its group is not the group in front |
+| `own` | Its group rolled its members' own melodies |
+| `fade` | The fade's share at the bar's start and at its end; `[1, 1]` off the fade's bars |
+
+A robot outside its spell reads its group's fullness on the nearer end of the spell, with no fade. A robot the
+section has no spell for is not in the map, and plays as written. Pure: the laid section and the measure, nothing
+else, so a jump to any measure rebuilds it. `ownIds(section)` is the robots of the groups laid `own`, and
+`frontIds(section)` the robots of the group in front.
+
+What the engine does with a part: the notes (`positionAtFullness`) and the performance (`levelAtFullness`) are in
+[MELODY_SYSTEM.md](MELODY_SYSTEM.md#fullness-roadmap-100); the level behind and the fade on the bus, and the
+budget's rank for the group in front, in [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md).
+
+### Who sings
+
+- **The group in front sings by seat** when it is a company.
+- **A company behind** sings by seat or plays its members' own melodies, by its spell's own roll, for the whole
+  spell. With no seat a robot plays its own bar, its company's lead is not lifted, and its composition controls are
+  live (`useIsChair` reads `seatsAt` with the same `ownIds`).
+- **Freelancers play their own melodies,** in front or behind.
+- A robot moved into a company on its own melodies mid-section is not in the laid group, so it is seated alone and
+  plays its own melody too.
 
 ## The step
 
 Once a measure, inside the lifecycle's own tick and before any robot moves, the song moves on (`stepSong`). Inside the
-section playing it hands back **the same object**: its bars, hold and cast stay as laid out, whatever the tempo and
-the companies do. On the bar line after its last bar, the next section is laid out there, with its hold from the tempo
-then and its cast from the companies as they then stand: the next section of the song, the gap after the last, the
-next song's first after the gap. A jump of many measures lays each section out in turn. `openSong(start, env,
-roster)` lays the opener's intro out on `start`.
+section playing it hands back **the same object**: its bars, hold, map, take and groups stay as laid out, whatever the
+tempo, the companies and the theme do. On the bar line after its last bar, the next section is laid out there, with
+its hold from the tempo then, its map in the theme then and its groups from the companies as they then stand: the
+next section of the song, the gap after the last, the next song's first after the gap. A jump of many measures lays
+each section out in turn. `openSong(start, env, roster)` lays the opener's intro out on `start`. `layOut` remembers
+what it laid by everything it read (the world's key, the tempo, the bands, each robot's id and company), so the step
+and the forecast do not lay the same section again each measure.
+
+**The env** (`SongEnv`) is the tempo, the world's key and the theme's song bands (`bands`). The three live callers
+that lay a section a robot or a note reads (the lifecycle's tick, the engine's `sectionOn`, the start) hand
+`currentSongBands()` in, so a section is laid in the theme loaded on its first bar. An env with no bands lays Classic's,
+which is what the loading context holds until a world installs its theme; `chordRowAt` reads only bars and chords and
+passes none.
 
 **The gap** is the song's gap seconds in bars at the tempo on its first bar, rounded to the nearest bar and at least
-one: 1 or 2 bars at 25 BPM, 8 to 17 at 200. It casts nobody, so the run of every robot out ends on the song's last
-bar, and the sound stops together on that bar line. The ending needs no code of its own.
+one: 1 or 2 bars at 25 BPM, 8 to 17 at 200. It has no map and no groups, so the run of every robot out ends on the
+song's last bar, and the sound stops together on that bar line. The ending needs no code of its own.
 
 **The forecast** (`forecast(song, env, roster)`) is what lets robots move before a bar line: a robot leaving at a
 boundary is recalled `recallLeadBars(bpm)` before it (`RECALL_LEAD_SECONDS`, 24 s, in bars rounded up), and one
 coming out begins `Undocking` one bar before it, because the docking machine moves one state a measure. From inside a
-gap the forecast is the next song's first section alone.
+gap the forecast is the next song's first section alone. A join partway needs no forecast: it is laid on its
+section's first bar and is at least the lead after it, so the robot has its 24 seconds and its bar of undocking.
 
 `stepSongLifecycle(roster, song, measure, env)` returns `{ roster, song }`. It steps the song, reads the forecast once,
 writes each robot's two moves from the section playing and the forecast, moves each robot one state at most, and
 steps each battery's gauge. The moves are written again every measure, so a tempo change or a company edit is read on
-the next tick:
+the next tick. A robot's spell in a laid section is `spellOf(section, id)`:
 
 | Robot | Its move |
 |---|---|
-| `Active`, in the playing section's cast | `exitsAtMeasure` is the last bar of its **run**: the unbroken row of sections, from the one playing, that cast it |
-| `Active`, not in the playing cast | It leaves at once: the exit it has if sooner, or the lead from now |
-| `Docked`, in the playing cast | `entersAtMeasure` is the next measure |
-| `Docked`, cast by a section to come | `entersAtMeasure` is the first bar of the first section to come that casts it |
+| `Active`, inside its group's spell on the measure | `exitsAtMeasure` is the last bar of its **run** (`runEnd`): its spell's last bar, and on through the next section's spell while one ends on its section's last bar and the next starts on its section's first |
+| `Active`, outside any spell on the measure | It leaves at once: the exit it has if sooner, or the lead from now |
+| `Docked`, inside its group's spell | `entersAtMeasure` is the next measure |
+| `Docked`, with a spell to come | `entersAtMeasure` is that spell's first bar (`entranceOf`): later in the section playing, else the first in the sections to come |
 | `Undocking` or `Recalled` | It keeps its hold and its moves |
 
-So everyone changes on one bar line: at a boundary the leavers land `Docked` and the arrivals land `Active` on the
-same measure, and the station fade ends the leavers' sound on it. A robot cast by two sections in a row stays out (a
-verse company plays through the verse outro). The battery is a gauge on the two moves: 10 on the bar line after the
-exit, 100 on the entrance. The docking machine itself, its transitions, the tick and the replay are in
-[ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md).
+So a group comes out and goes home whole, on one bar line: a section's, or its spell's. At a boundary the leavers
+land `Docked` and the arrivals land `Active` on the same measure, and the station fade ends the leavers' sound on it.
+A robot whose spells run on from one section into the next stays out (a verse company plays through the verse outro,
+and a group behind that is out to a section's end stays out if the next section has it out from its first bar). A
+group that leaves partway is recalled the lead before its spell's last bar and plays its way home. The battery is a
+gauge on the two moves: 10 on the bar line after the exit, 100 on the entrance. The docking machine itself, its
+transitions, the tick and the replay are in [ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md).
 
-**"At the next section."** For the chords this is exact. For the cast it is exact unless a company changes in a
+**"At the next section."** For the chords this is exact. For who is out it is exact unless a company changes in a
 section's last 24 seconds: then the bar line reads the companies fresh, and the machine puts it right with what it
-already has. A robot already recalled that the new cast wants lands `Docked` on its hold and comes straight back out
-(a turn-back, if it is not yet in its station); one left `Active` that the cast does not want is recalled on that
-tick and plays its way home. A big tempo jump upward late in a section can recall a robot with less than its trip left; it
-plays until it is in its station.
+already has. A robot already recalled that the new groups want lands `Docked` on its hold and comes straight back out
+(a turn-back, if it is not yet in its station); one left `Active` that the new groups do not want is recalled on that
+tick and plays its way home. A big tempo jump upward late in a section can recall a robot with less than its trip
+left; it plays until it is in its station. A borrower is laid fresh too, so a tempo drag inside the section before it
+can change which groups the borrower has out, and call a group back out for it.
 
 | The user | The section playing | The next section |
 |---|---|---|
-| Drags the tempo | Keeps its bars, its hold and its cast; its notes speed up or slow down at once | Takes its hold from the tempo on its first bar |
-| Makes or deletes a company, or moves a robot between companies | Keeps its cast; a moved robot stays where it is | Is cast from the companies as they stand |
+| Drags the tempo | Keeps its bars, its hold, its map, its groups and their spells, in bars; its notes speed up or slow down at once | Is laid at the tempo on its first bar: its hold, and the lead and the least spell in bars |
+| Makes or deletes a company, or moves a robot between companies | Keeps its groups; a moved robot stays where it is, out or home, keeps its group's fullness and level, and takes its new seat on the next bar line | Is laid from the companies as they stand |
+| Changes the theme on a live world | Keeps its map | Is laid on the new theme's song map |
+| Edits Max Intensity | Heard on the robot's next bar | — |
 | Changes a robot's sound, Mute, Solo or Highlight | At once | — |
 
-A chorus that returns on the other side of a hold edge has the same chords, passes and players, half or twice the
-bars, and about the same seconds.
+Mute, Solo and the Audio Load budget are not read by the maps, the groups or the fullness. A chorus that returns on
+the other side of a hold edge has the same chords, passes, map and groups, half or twice the bars, and about the same
+seconds.
 
 ## The chord
 
@@ -283,7 +502,7 @@ bars, and about the same seconds.
 `floor((measure − its first bar) ÷ its hold)` of its progression, round and round. So every section starts on its
 progression's first chord, and a pass starts it again. A measure past the section playing is read from the sections to
 come, laid out at `env` as the forecast lays them, so the engine and the lifecycle tick give the same chord whichever
-runs first (a section's bars never depend on its cast, so no roster is read). In a gap it is the last row the song
+runs first (a section's bars never depend on who is out, so no roster is read). In a gap it is the last row the song
 played; with no song (no locale) it is row 0.
 
 `stepNotes` reads it with the engine's own tempo (its transport's `bpm`) and the locale's `song`, and takes the note
@@ -292,30 +511,46 @@ pitch is in [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md).
 
 ## The start
 
-A world starts on its opener. `generateSongStart(noiseMap, { bpm, worldKey, startMeasure })` is pure, from the noise
-map: it lays the opener's intro out on `startMeasure` with `companyIdsByIndex`'s companies, starts its cast `Active`
-at 100 with its exit on the last bar of its run, and every other robot `Docked` at its `'roster.dockedBattery'` draw
-with its entrance on the first section that casts it. The two moves come from `runEnd` and `entranceOf`, the step's
-own rule. It runs before the robots exist, so it hands the section back with its cast as roster indices
-(`StartSection`). `spawnInitialRoster` places the roster and writes `Locale.song` in the same store write, the
-indices named by the spawned robots' ids (`songStartState(section, ids)`); `spawnInitialCompanies` then makes the same companies from the same
-membership, so the cast matches the store. A locale with no song (one a test builds by hand) is given its opener on
-its `createdAtMeasure` by the first tick, and caught up.
+A world starts on its opener. `generateSongStart(noiseMap, { bpm, worldKey, startMeasure, bands })` is pure, from the
+noise map: it lays the opener's intro out on `startMeasure` in `bands` (Classic's with none) with
+`companyIdsByIndex`'s companies, starts the robots its groups have out on that bar (`outOn`) `Active` at 100 with
+their exit on the last bar of their run, and every other robot `Docked` at its `'roster.dockedBattery'` draw with its
+entrance on the first bar of its first spell to come. The two moves come from `runEnd` and `entranceOf`, the step's
+own rule. It runs before the robots exist, so it hands the section back with each group's robots as roster indices
+(`StartSection`, `StartGroup`). `spawnInitialRoster` hands in `currentSongBands()`, places the roster and writes
+`Locale.song` in the same store write, the indices named by the spawned robots' ids (`songStartState(section, ids)`);
+`spawnInitialCompanies` then makes the same companies from the same membership, so the groups match the store. A
+locale with no song (one a test builds by hand) is given its opener on its `createdAtMeasure` by the first tick, and
+caught up. The opener's first section is laid when the world is built, at the tempo then, so a tempo set before
+Power on reaches the sections after it.
 
 ## Seeing it: the `?debug` line
 
 With `?debug` on, the overlay shows where the world is in its setlist, from the locale's song and the measure:
 
 ```
-song 2 · chorus 4/8 · bar 5/16 · hold 2 · cast 4     the song's number (0 is the opener), the section type and its
-                                                     place in the shape, the bar in the section, the hold, the cast
+song 2 · chorus 4/8 · bar 5/16 · hold 2 · out 7      the song's number (0 is the opener), the section type and its
+                                                     place in the shape, the bar in the section, the hold, the robots
+                                                     out on the bar (outOn)
 song 2 · gap · bar 3/9                               in a gap
 song -                                               no song
 ```
 
-The line after it shows the seats of the companies out (roadmap 99,
+The line after it (roadmap 100) shows what the song asks for on the bar, from the laid section as the engine reads
+it:
+
+```
+busy 58 · Solar Seeker 28 · Glass Pilot 18 · Null Nomad 24 own fade 1/3
+busy -                                               in a gap, or with no song
+```
+
+The rating, then each group out on the bar by its first robot's name, the group in front first, with its fullness
+rounded; `own` after a group laid on its own melodies that holds a company member (a group of freelancers alone is
+never marked); `fade k/N` on bar k of a fade in of N bars. It is a dev overlay for checking a listen, not a readout.
+
+The line after that shows the seats of the companies out (roadmap 99,
 [MELODY_SYSTEM.md](MELODY_SYSTEM.md#seeing-it-the-debug-seats-line)): `seats Solar Seeker L · Glass Pilot 2 · Null
-Nomad 3`, or `seats -`.
+Nomad 3`, or `seats -`. A company the section laid on its own melodies has no seats there, as the engine reads it.
 
 ## The runs and the gates
 
@@ -325,36 +560,75 @@ the opener and one whole setlist a world, at 20, 25, 40, 60, 79, 80, 120, 159, 1
 `tallySongRun` and printed by `formatSongReport`), each shape beside the spec's worked table, the first bars after a
 gap, the loop sim on the song step at 20, 110 and 200 BPM, and the spec's measured criteria, met or missed.
 
-Always on in `npm test` (`lifecycleSim.test.ts`, one grid pass at 60 BPM): no section with an empty cast, no measure
-inside a song with nobody out, nobody out in a gap; and the loop sim's readiness rows on the form (nobody charging
-while visible at 20, 110 and 200 BPM).
+`npm run sketch:busy` runs [`scripts/sketch/howBusy.harness.ts`](../scripts/sketch/howBusy.harness.ts) (roadmap 100),
+a harness too. It prints the busy run: the song sim over the same grid at 25, 60, 100 and 160 BPM, tallied by
+`tallyBusyRun` and printed by `formatBusyReport` under Classic (the song maps, the two choruses, where a song peaks,
+who is out, joins and leaves partway, how thin it is, notes a bar by bracket, a join's thinning, by seat or own, and
+the phone's admission at a cap of 4 and 8), then the maps and how thin it is under each of the thirteen themes, the
+spec's measured criteria met or missed, and the cost of `entriesForStep` a step. The robots play their Classic
+melodies under every theme, so the notes are printed under Classic alone.
 
-**The numbers** (the plan's Results, 2026-12-03, after Gate A's move):
+Always on in `npm test`:
+- `lifecycleSim.test.ts`, a grid pass at 60 and at 120 BPM: every bar of a section has a group out on it and somebody
+  out, and nobody is out in a gap; and the loop sim's readiness rows on the form (nobody charging while visible at 20,
+  110 and 200 BPM).
+- `sectionGroups.worlds.test.ts`, every section of the opener and one setlist of the 121 worlds at 25, 60, 100 and
+  160 BPM: every bar has its group in front out, first; every rating is whole, 0 to 100; no group behind is out under
+  its join rating but in a dip, the lead of an end or a borrower; no spell with an edge partway is under the least or
+  inside the lead of an end; no world lays more groups than its song has, and no robot is in two; every fullness is 0
+  to 100, none more than double another off a fade, and a group's robots share it.
+
+**The song form's numbers** (roadmap 97's plan's Results, 2026-12-03, after Gate A's move; the players run again on
+roadmap 100's groups, [its plan's Results](tasks/HOW_BUSY.md#results)):
 
 - **Song lengths:** from 40 BPM up, 100 % of songs run 2 to 7 minutes at 60, 79, 120, 159 and 200 BPM, and 91.3 % at
   40, 80 and 160 (only the longest Two verses run over, to 7:48). Under 40 BPM songs run long: 2.0 % fit at 25, none
   at 20.
 - **The opener reaches its chorus** in 18 to 36 seconds from 40 BPM up, 58 at 25 BPM, 72 at the slider's 20.
-- **Casts:** 3 or 4 robots a section, but the intro and the bridge, which reach 5 or 6 (the Light tier sounds 4). The
-  chorus is no bigger than the verse in most songs (283 equal, 129 larger, 128 smaller, of 540).
-- **Every robot is cast** in every setlist; freelancers are out a median 9 % of a setlist's bars.
-- **Thin first bars** (a one-bar gap, a first-cast robot not yet `Active`) only at 20 and 25 BPM.
+- **The players,** with the groups behind out: the first chorus has more robots out than the verse in most songs (427
+  larger, 76 equal, 37 smaller of 540 at 60 BPM). More than 4 robots are out on about 82 % of bars, more than 8 on
+  about 55 %, never more than 12.
+- **Every robot is out** in every setlist; freelancers are out a median 65 to 67 % of a setlist's bars.
+- **Thin first bars** (a one-bar gap, a first-out robot not yet `Active`) only at 20 and 25 BPM (345 and 223 of 540).
 - **The loop sim** on the form: 0 late members, 0 turn-backs and 0 robots charging while visible at 20, 110 and 200
-  BPM; door waits a median 16.5 to 18.5 s.
+  BPM; door waits a median 17.0 to 18.8 s.
 
-**Gate A** (the numbers, before anything was heard): Crawford moved the hold's thresholds to 80 and 160. **Gate B**
-(his listen on the three preset worlds, Kryndara (12, 68), Vessport Null (−84, 131) and Halcyon Drift (143, −57), and
-one phone): passed, 2026-12-03, "sections sound different and songs end". One thing seen in the browser runs is open
-as backlog [98](todo/backlog.md#98-songs-a-tempo-drag-up-can-empty-an-outro-for-two-bars): a tempo drag up can leave
-an outro with nobody out for two bars, because a robot recalled on the old forecast keeps its moves.
+**How busy's numbers** (roadmap 100's Gate A, the busy run under Classic, 2026-12-04):
+
+- **The last chorus is higher** than the first in 81.2 % of the 399 songs with two choruses (the bar was 70 %).
+- **Where a song peaks:** 5 to 7 places in each shape hold a song's highest rating (the bar was 3). In three shapes it
+  is most often the last chorus; in back-to-verse, the outro (65 of 141).
+- **Notes a bar** at the median rise bracket to bracket: 22, 43, 68, 90 and 107.
+- **As written:** 71 to 73 % of group-bars are at a fullness of 25 or over; a group on a song's first bar is at 21 to
+  23 at the median, so it plays thinned. Under four themes (float, trench, floe, openWater) about half, with one to
+  three songs of 540 never at it.
+- **Joins partway are rare:** none in a song at the median, at most 4 at 25 BPM. A join in at full drops the groups
+  already out about 9 to 10 points; a fade spreads the fall.
+- **By seat or own:** about half the spells of a company behind play their own melodies.
+- **The phone:** at a cap of 4 a song puts out 6 robots at the median for the group in front; at a cap of 8, 1.
+- **The cost:** about 19 µs a step for `entriesForStep` on a rating that moves every bar, 9 µs held, 0.025 % of a
+  step at 200 BPM. No bar was set.
+
+**Roadmap 97's gates.** Gate A (the numbers, before anything was heard): Crawford moved the hold's thresholds to 80 and
+160. Gate B (his listen on the three preset worlds, Kryndara (12, 68), Vessport Null (−84, 131) and Halcyon Drift (143,
+−57), and one phone): passed, 2026-12-03, "sections sound different and songs end". One thing seen in the browser runs
+is open as backlog [98](todo/backlog.md#98-songs-a-tempo-drag-up-can-empty-an-outro-for-two-bars): a tempo drag up can
+leave an outro with nobody out for two bars, because a robot recalled on the old forecast keeps its moves.
+
+**Roadmap 100's gates.** Gate A and Gate B both passed on 2026-12-05 with nothing moved ("all sounds good"): every
+first cut stands. Left as they are: after a leave partway the groups left rise about 10 points on one bar, with no
+fade; and a borrower laid fresh after a tempo drag can call a group back out for it.
 
 ## Adding a row
 
 Each change below moves what seeded worlds play: an even pick reads the length of the list it picks from, so a new
 row changes other worlds' draws, and the sims' numbers move. Run `npx vitest run src/data/songTables.test.ts
-src/engine/songForm.test.ts src/systems/lifecycleSim.test.ts`, then `npm run sketch:songs` and read the song lengths
-and casts against the numbers above. The spec asks Crawford first for a new chord row, a progression not cut from the
-twelve, and a cast row that names more than one group (spec §3, "Ask first").
+src/engine/songForm.test.ts src/engine/songMap.test.ts src/engine/sectionGroups.test.ts
+src/engine/sectionGroups.worlds.test.ts src/systems/lifecycleSim.test.ts`, then `npm run sketch:songs` and
+`npm run sketch:busy` and read the song lengths, the players and the busy run against the numbers above. The specs ask
+Crawford first for a new chord row, a progression not cut from the twelve, a cast row that names more than one group
+(SONG_FORM spec §3, "Ask first"), and any fixed rule on a map, or a change to the brackets, the two allowances or the
+limit of double (HOW_BUSY spec §3).
 
 ### A progression
 
@@ -400,14 +674,31 @@ with `{ out: ['verse'] }` (any of `'verse'`, `'chorus'`, `'bridge'`, `'elsewhere
 `{ borrows: 'next' }` or `{ borrows: 'before' }`. Who is in each group is `castGroups`'s table above, not a row of
 `CAST_ROWS`. A row of two groups lists both groups' robots, the first group's first; none does yet, and the spec asks
 Crawford first. A short section given players of its own brings robots out for less than their trip home (16 to 22
-seconds); the run's turn seconds show it.
+seconds); the run's turn seconds show it. A section type that gains players of its own should gain a row in
+`MAP_ROWS` too, or its map joins its neighbours' as a small section's does.
+
+### A map row
+
+`MAP_ROWS` has a row for each section type that draws its own map (`intro`, `verse`, `chorus`, `bridge`, `outro`);
+a type with none is a small section. Change a row's `lean` (how far its centre sits over or under the song map) or
+its `tilt` band (least then most: how far its last point sits above its first). The leans are centred over each song,
+so a lean moves a type against the song's other sections, not the song as a whole. The busy run's peaks and choruses
+tables show it.
+
+### A theme's song bands
+
+Each theme's column in `src/data/bands/themes.ts` may name the three song keys: `'song.direction'` (weights for
+climb, level and fall), `'song.low'` and `'song.high'` (ranges of ratings). A key a theme does not name is Classic's:
+Anchor names only the two ends, so it climbs as Classic does. Keep the low band under the high band, or a climb can
+fall. The busy run prints each theme's maps and how thin it is.
 
 ### A new section type
 
 A ninth type is not a row but a change to the form: add it to `SectionType` (`src/types/song.ts`); give it a row in
-`CAST_ROWS` and a progression tagged for it; give it a case in `passChoices` (TypeScript fails the build until it has
-one); and add it to `SECTION_TYPES` in `songForm.ts` (the draw order, so every song's draws move), to `SECTION_ORDER`
-in `lifecycleSim.ts` (the report's order) and to the list in `songTables.test.ts`.
+`CAST_ROWS` and a progression tagged for it, and a row in `MAP_ROWS` unless it is a small section; give it a case in
+`passChoices` (TypeScript fails the build until it has one); and add it to `SECTION_TYPES` in `songForm.ts` (the draw
+order, so every song's draws move), to `SECTION_ORDER` in `lifecycleSim.ts` (the report's order) and to the list in
+`songTables.test.ts`.
 
 ## Testing
 
@@ -415,13 +706,23 @@ in `lifecycleSim.ts` (the report's order) and to the list in `songTables.test.ts
 - `src/engine/songForm.test.ts`: the hold at the edges, the passes and bars, the setlist (the same whichever is asked
   first, every shape before a repeat, no two alike, the opener never a slot), the cast for every roster row and the
   rosters it does not name, the turn, the borrowers, the step (the same object inside a section, the gap, the next
-  song, a jump), a tempo change or company edit inside a section, the gap's bars, the forecast, and the chord.
-- `src/systems/robotSystems.test.ts`: the moves table row by row, one bar line at a boundary, the ending and the gap, a
-  company changed inside the lead, a tempo jump, the gauge, the tick writing `Locale.song` only when it changes, and
-  the prove-it (the live tick against one `replayLifecycle`, through two boundaries, an ending and a gap).
-- `src/systems/spawnSystem.songStart.test.ts`: the start on the opener, the cast matching the store.
-- `src/engine/AudioEngine.test.ts`: a note pitched from the section's chord, and the first step of a new section.
+  song, a jump), a tempo change, a company edit or a theme change inside a section, the gap's bars, the forecast, and
+  the chord; a song's place and groups, a laid section's map, take and groups, a spell, a run and an entrance.
+- `src/engine/songMap.test.ts`: the song map (the same whichever song is asked first, the point odds, a climb, a fall
+  and a level song, the bends, a song that comes round again, another theme's bands), each section's draws, the
+  section maps (the third point, the centring, the tilts, a run of small sections) and the rating on a bar.
+- `src/engine/sectionGroups.test.ts`: the table as arithmetic at every bracket, seconds to bars, a type's roll, the
+  spells (the edges, the least, a dip), a spell's two rolls, who is out, a borrower's groups, a robot's part, and the
+  robots on their own melodies and in front. `sectionGroups.worlds.test.ts`: the worlds sweep (above).
+- `src/systems/robotSystems.test.ts`: the moves table row by row on spells, one bar line at a boundary, a join and a
+  leave partway, the ending and the gap, a company changed inside the lead, a tempo jump, the gauge, the tick writing
+  `Locale.song` only when it changes and laying it in the installed theme, and the prove-it (the live tick against one
+  `replayLifecycle`, through two boundaries, an ending and a gap).
+- `src/systems/spawnSystem.songStart.test.ts`: the start on the opener, the groups matching the store.
+- `src/engine/AudioEngine.test.ts`: a note pitched from the section's chord, the first step of a new section, and a
+  note played at its group's fullness.
 - `src/systems/workLoop.integration.test.ts`: the real tick into the real work loop and station fade, at 60 and 200
-  BPM: a boundary and an ending on one bar line.
+  BPM: a boundary and an ending on one bar line, a join and a leave partway.
 - `src/systems/lifecycleSim.test.ts`: the always-on rows (above), and the run's rows on hand-built traces.
-- `src/components/debug/hudLines.test.ts`: the `?debug` line.
+  `src/systems/busyRun.test.ts`: the busy run's rows on two hand-laid worlds.
+- `src/components/debug/hudLines.test.ts`: the `?debug` song line and busy line.
