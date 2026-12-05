@@ -14,8 +14,8 @@ first on a low Robot Load (new Tasks 18b and 30b), **Q7** "as written" is a full
 Every code claim was read on `docs/how-busy-intent` (on `main` at d8a9940b) the same day.
 
 **Built so far:** Phases 1 to 6 on `feature/how-busy`, unpushed. Phases 1 to 5 on 2026-12-04: Tasks 1 to 21 with
-18b, and 23 to 30 with 30b. Phase 6 on 2026-12-05: Tasks 31 to 40. Task 22 recorded on 2026-12-05: Gate A moved
-nothing.
+18b, and 23 to 30 with 30b. Phase 6 on 2026-12-05: Tasks 31 to 40. Tasks 22 and 41 recorded on 2026-12-05: Gates
+A and B moved nothing.
 - Checkpoint A's checks ran clean.
 - Checkpoint B's ran too, but the full suite exits 1 on backlog 66's worker timeout with no test failing (see the
   checkpoint).
@@ -28,10 +28,10 @@ nothing.
 - Checkpoint F's checks ran clean on the second full run (see the checkpoint). Task 40's cost, busy run, looks and
   listen links are in Results under "Task 40".
 
-Phases 5 and 6 were built at his word before Gate A. On 2026-12-05, after Phase 6, his word on Gate A was **"all
-sounds good"**: nothing moved (Results, "Gate A decisions"). Checkpoint E's review is his, and **Gate B**, his listen
-at Checkpoint F, is where Phase 6 stops. These are his to look at, each under its task's "As built" or its
-checkpoint:
+Phases 5 and 6 were built at his word before Gate A. On 2026-12-05, after Phase 6, his word on Gate A, Checkpoint
+E's review and Gate B was **"all sounds good"**: nothing moved (Results, "Gate A decisions" and "Gate B"). **Next:
+Phase 7, the docs, at his word.** The items below were his to look at, each under its task's "As built" or its
+checkpoint; none moved:
 - From Phase 1:
   - Anchor's column names two song keys, not three (Task 2).
   - "Within 2 of the song map" holds for 99.9 % of songs, not all: it fails where a point is held at 0 or 100
@@ -1960,7 +1960,8 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
 - [x] Look and a first listen of Claude's own, headless, on Kryndara (12, 68): every robot out reaches
       `scheduleNote`, a group behind's notes are fewer than the group in front's in a low bracket, no console
       error. Flagged if not done this session. The judging listen is Gate B's, not this.
-- [ ] Reviewed with Crawford before Phase 6.
+- [x] Reviewed with Crawford before Phase 6. *(Phase 6 was built at his word first; on 2026-12-05, after it, his
+      word was "all sounds good".)*
 
 **Ran (2026-12-04), at `9bd6b458`:** the types are clean, and lint has 0 errors (the same 4 warnings, in
 `Scenery.tsx` and `gemShape.tsx`, which this branch does not touch). The full suite's first run, alone: 381 files,
@@ -2540,14 +2541,15 @@ and docking sampled once a second; a scratch probe, not committed):
 ### Checkpoint F = Gate B: the listen (stop)
 - [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean (full suite, production bundle).
 - [x] Results holds Task 40's numbers and runs.
-- [ ] **Crawford listens,** on `feature/how-busy` before the merge: numbers first, then his ear, then his phone. On
+- [x] **Crawford listens,** on `feature/how-busy` before the merge: numbers first, then his ear, then his phone. On
       Kryndara (12, 68), Vessport Null (−84, 131), Halcyon Drift (143, −57), and one of them with its companies
       deleted by hand. **It passes if a last chorus is usually fuller than a first, songs differ in where they fill
       out, a quiet section sounds quiet, and a group joining never sounds like a mistake.** With it: the level
       behind by ear (Q3: his Volume at three quarters, 6.5 to 8.5 dB on seeded robots); the fade's length (Q4); a
       join's thinning; a melody thinned to half still read as its company's tune; a song's opening with "as
       written" at 25 (Q7); the phone on a low Robot Load, where a robot of a group behind put out for the group in
-      front must not sound like a mistake either (Q5). **Stop here.** Record only what he names.
+      front must not sound like a mistake either (Q5). **Stop here.** Record only what he names. *(2026-12-05:
+      "all sounds good". Nothing moved; see Results, "Gate B".)*
 
 **Ran (2026-12-05), at `a65c2dc8`:**
 - **Types** are clean.
@@ -2560,7 +2562,7 @@ and docking sampled once a second; a scratch probe, not committed):
 
 The numbers, the busy run, the looks and the listen links are in Results under "Task 40".
 
-- [ ] **Task 41: what he moved, pinned**
+- [x] **Task 41: what he moved, pinned**
 
   **Description:** Each thing Gate B moved is changed where it lives, RED first where a test pins it, and his words
   go into Results under "Gate B". A change to the admission beyond Task 18b's rank (a reserve of slots, a softer
@@ -2570,11 +2572,16 @@ The numbers, the busy run, the looks and the listen links are in Results under "
   **Proof:** RED test for each moved behaviour; Run for a moved number no test pins.
 
   **Acceptance criteria:**
-  - [ ] Every item in Results' "Gate B" is in the code or recorded as left.
-  - [ ] The full suite passes on what he moved.
+  - [x] Every item in Results' "Gate B" is in the code or recorded as left.
+  - [x] The full suite passes on what he moved.
 
   **Verification:**
-  - [ ] `npm test` passes.
+  - [x] `npm test` passes.
+
+  **As built (2026-12-05):** He moved nothing, so this task records that. Every item put to him is in Results'
+  "Gate B", recorded as left. No code has changed since Checkpoint F's full run at `a65c2dc8` (`05e3015f` and
+  Task 22's commit are docs only), so that run, clean on its second pass, is the suite on what he moved. It was not
+  run again.
 
   **Dependencies:** Gate B.
 
@@ -3185,7 +3192,24 @@ Each goes after the dev server's `/trace-atlas/`; `debug&` puts the busy line on
 
 ### Gate B (Crawford)
 
+2026-12-05, after Phase 6 was built and reported with the listen links above: **"all sounds good."** Read as Gate B
+passed with nothing moved: the level behind (`BEHIND_VOLUME`), the fade's odds and length, a join's thinning and
+"as written" at 25 stay as built, and the admission stays Task 18b's rank. Which worlds and which devices he heard
+is not recorded; he did not name them.
+
+Left as they are, each put to him with the report:
+- After a leave partway, the groups left rise about 10 points on one bar, with no fade (Task 40, look 4).
+- The borrower's risk, seen after a drag on a four-chord outro (Task 40, look 7).
+- A link or a save cannot carry a deleted company. It is the session diff's, not this plan's (Task 40, "Found").
+- A tempo set before Power on does not reach the opener's first section (Task 40).
+- Max Intensity fills its row alone at 1440 px; at 390 px the row is shorter by the radio's height (Task 34).
+- `docs/reference/ROBOT_DATA_GRID.md` still has a Journey row (Task 36); the lore label "Drift Reach" still suggests
+  the journey (Task 39).
+
 ### Task 41: what he moved
+
+Nothing, so nothing was changed or re-pinned. The suite on the code as it stands is Checkpoint F's run at
+`a65c2dc8`; no code has changed since.
 
 ## Risks and Mitigations
 
