@@ -27,6 +27,7 @@ import {
 } from '../constants';
 import { worldKeyOf } from '../engine/melodyJourney';
 import { entranceOf, forecast, openSong, runEnd } from '../engine/songForm';
+import { outOn } from '../engine/sectionGroups';
 import type { LaidGroup, LaidSection, SongState } from '../types/song';
 import { recordByField, robotSendLevels, type RobotSendField } from '../data/robotSends';
 import { currentSongBands, getBand } from '../data/bands/loadingContext';
@@ -847,11 +848,12 @@ export type StartSection = Omit<LaidSection, 'cast' | 'groups'> & { cast: number
 
 /**
  * The start of a world on its opener, per roster index (spec §1.11). Pure, from the noise map alone. The opener's
- * first section is laid out on `startMeasure` at `bpm` in `bands` (openSong; Classic's with none, HOW_BUSY §1.3); its
- * cast starts Active at 100, everyone else Docked at its own 'roster.dockedBattery' draw. Each robot carries the moves
- * the song step writes (spec §1.9), by the step's own rule (runEnd, entranceOf): an out robot's exit on the last bar of
- * its run, a home robot's entrance on the first bar of the first section to come that casts it. The section comes back
- * with its cast and its groups' robots as roster indices.
+ * first section is laid out on `startMeasure` at `bpm` in `bands` (openSong; Classic's with none, HOW_BUSY §1.3); the
+ * robots its groups have out on that bar (outOn, HOW_BUSY §1.11) start Active at 100, everyone else Docked at its own
+ * 'roster.dockedBattery' draw. Each robot carries the moves the song step writes, by the step's own rule (runEnd,
+ * entranceOf): an out robot's exit on the last bar of its run, a home robot's entrance on the first bar of its first
+ * spell to come, later in the opener's first section before any after it. The section comes back with its cast and its
+ * groups' robots as roster indices.
  */
 export function generateSongStart(
   noiseMap: NoiseFunction2D,
@@ -864,13 +866,14 @@ export function generateSongStart(
   const env = { bpm, worldKey, ...(bands ? { bands } : {}) };
   const song = openSong(startMeasure, env, roster);
   const sections = [song.section, ...forecast(song, env, roster)];
+  const out = new Set(outOn(song.section, startMeasure));
 
   const entries = roster.map(({ id, companyId }, i): SongStartEntry => {
     const company = companyId !== undefined ? { companyId } : {};
-    if (song.section.cast.includes(id)) {
+    if (out.has(id)) {
       return { ...company, docking: DockingState.Active, batteryLevel: 100, exitsAtMeasure: runEnd(sections, id) };
     }
-    const entersAtMeasure = entranceOf(sections, id);
+    const entersAtMeasure = entranceOf(sections, id, startMeasure);
     return {
       ...company,
       docking: DockingState.Docked,
@@ -907,12 +910,13 @@ export function songStartState(section: StartSection, ids: readonly string[]): S
 /**
  * Create the full fixed-size roster (MAX_ROBOTS robots) once, at locale load.
  * The world starts on its opener (generateSongStart, roadmap 97): the opener's
- * first section laid out on the locale's createdAtMeasure, its cast out and
- * everyone else home, each robot with the moves the song step writes. Then
- * every robot is placed at its station's port (placeRosterAtStations), and
- * `Locale.song` is written with the cast's roster indices named by the real
- * ids (songStartState). spawnInitialCompanies runs after and makes the same
- * companies from the same membership, so the cast matches the store. Does
+ * first section laid out on the locale's createdAtMeasure, the robots its
+ * groups have out on that bar Active and everyone else home (HOW_BUSY §1.11),
+ * each robot with the moves the song step writes. Then every robot is placed
+ * at its station's port (placeRosterAtStations), and `Locale.song` is written
+ * with its cast's and groups' roster indices named by the real ids
+ * (songStartState). spawnInitialCompanies runs after and makes the same
+ * companies from the same membership, so the groups match the store. Does
  * NOT assign jobs — worldTransition.ts's initializeLocale does that for the
  * initially-Active robots immediately after this returns (see
  * docs/specs/archive/ROBOT_SYSTEMS_ENGINE.md's Architecture Decisions on why job

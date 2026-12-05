@@ -857,7 +857,7 @@ in turn (`constants/time.ts` imports nothing).
   section's own first bar, so where the neighbour is laid never changes what is borrowed. It is laid in its real
   place anyway, so it is a memo hit on the section the forecast laid.
 
-- [ ] **Task 13: `songForm.ts`, `robotSystems.ts`, `spawnSystem.ts` — a robot's two moves from spells**
+- [x] **Task 13: `songForm.ts`, `robotSystems.ts`, `spawnSystem.ts` — a robot's two moves from spells**
 
   **Description:** `spellOf(section, id)`: the spell of the robot's group in a laid section, or none. `runEnd`:
   the spell's last bar, and on through the next section's spell when this one ends on its section's last bar and
@@ -877,17 +877,17 @@ in turn (`constants/time.ts` imports nothing).
   the opener's first bar's, and the start's moves equal the step's.
 
   **Acceptance criteria:**
-  - [ ] An `Active` robot outside any spell on the measure leaves on the sooner of the exit it has and the lead from
+  - [x] An `Active` robot outside any spell on the measure leaves on the sooner of the exit it has and the lead from
         now (today's rule).
-  - [ ] `Undocking` and `Recalled` keep their hold and their moves; the docking machine's four transitions and the
+  - [x] `Undocking` and `Recalled` keep their hold and their moves; the docking machine's four transitions and the
         gauge are untouched (`stepSongDocking` and `gaugeLevel` are not edited).
-  - [ ] Every pinned row that moves is re-pinned here and named in the commit.
+  - [x] Every pinned row that moves is re-pinned here and named in the commit.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songForm.test.ts src/systems/robotSystems.test.ts
+  - [x] `npx vitest run src/engine/songForm.test.ts src/systems/robotSystems.test.ts
         src/systems/spawnSystem.songStart.test.ts src/systems/spawnSystem.test.ts
         src/systems/workLoop.integration.test.ts src/systems/lifecycleSim.test.ts` passes.
-  - [ ] Mutant by hand: a run carried into a next spell that starts partway (fails).
+  - [x] Mutant by hand: a run carried into a next spell that starts partway (fails).
 
   **Dependencies:** Task 12.
 
@@ -895,6 +895,37 @@ in turn (`constants/time.ts` imports nothing).
   test files named
 
   **Estimated scope:** M (three source files, one rule, three test files)
+
+  **As built (2026-12-04):** as planned, RED first (15 cases failed: `spellOf` missing, `runEnd` and `entranceOf`
+  bounded by the cast, the step's three spell rows and its join and leave walks, the start's `Active` set, its moves
+  and spawn's `Active` set). The new cases ride a second world, 4:18 at 80 BPM from bar 100 on the same seven robots:
+  its chorus has the freelancers join on 120 and leave on 135, its verse has company A join on 155, and world 0:0
+  lays no spell that starts or ends partway. Four things beyond the plan's words, each Claude's:
+  - **`spellOf` hands back a `Spell`** (`{ from, to }`), not the group; **`runEnd`'s first section holds the robot's
+    spell**, a stated precondition (the step and the start ask only for a robot out in it).
+  - **A spell is "not yet over" through its last bar,** as `outOn` reads it: on that bar a home robot inside it is sent
+    out on the next measure (today's rule at a section's last bar), and `entranceOf` hands back the first bar of a spell
+    the robot is inside of; the step asks it only when the robot is outside every spell.
+  - **The pins that moved,** each named in the commit. World 0:0's sections now have their groups behind out whole
+    (the freelancers' run is 100-191, company B's 136-191, company C's 160-191), so the cases that watched the
+    freelancers go home on 112 watch company A on the chorus's bar line, and Task 23's three cases move from the
+    intro's bar line to the verse's. Outside the verification list: `spawnSystem.test.ts` (three cases) and
+    `ChargingStation.test.tsx` (one) spawn at 100 BPM, because at 60 the default locale, Kryndara, starts every robot
+    out (its 24-second intro has all three groups out); `aspectDeal.test.ts`'s comparison drops the start's
+    lifecycle fields, because a fresh build under a new theme starts the robots its own opener has out in that
+    theme's bands while a live world keeps where it stands (§1.12); `workLoop.integration.test.ts`'s boundary case
+    moves to the verse's bar line with the chorus hand-laid with the company alone out, and its ending's last chorus
+    is hand-laid with both groups out, as the form lays it. Task 14 re-drives these on the form's own sections.
+  - **Kryndara at 60 BPM starts with everyone out** (a flag for Checkpoint C's Look, not a change): its opener's
+    intro is 6 bars with a map of 45 · 65 and three groups, each out for all of it.
+
+  Nineteen mutants by hand, all killed: the plan's (a run carried into a spell that starts partway); a run carried on
+  from a spell that ends partway; a carried run ending on its section's last bar; the run starting from the first
+  section's end; `spellOf` reading the first group; `entranceOf` with a spell over on its last bar, with only spells
+  not begun, with any spell, and with the sections to come only; the step's inside with no range, without the first
+  bar, without the last, off by one at the end; a Docked robot inside its spell given its entrance; the step's
+  entrance from the sections to come only; an Active robot inside keeping an earlier exit; the start's `Active` set by
+  the cast and by every group of the section; the start's entrance from the sections to come only.
 
 - [ ] **Task 14: the lifecycle on spells, end to end**
 

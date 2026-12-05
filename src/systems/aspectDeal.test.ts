@@ -44,9 +44,15 @@ describe('rederiveLoading: a loading change re-derives the live roster in place 
     return localeId;
   };
   const robotsOf = (localeId: string) => useLocaleStore.getState().getLocaleById(localeId)!.robots;
-  /** Two worlds' robots, comparable whole: a melody event's id is a fresh UUID per generation, never seeded. */
+  /** Two worlds' robots, comparable whole: a melody event's id is a fresh UUID per generation, never seeded. Less the
+   *  start's lifecycle fields, the song's and not the deal's: since HOW_BUSY Task 13 a fresh build under a theme starts
+   *  out the robots its own opener has out on its first bar, laid in that theme's bands, while a live world keeps its
+   *  laid section and its robots where they stand (HOW_BUSY §1.12, and the case below that keeps them). */
   const comparable = (robots: readonly Robot[]) =>
-    robots.map(({ melody, ...rest }) => ({ ...rest, melody: melody.map(({ id: _id, ...event }) => event) }));
+    robots.map(({ melody, docking: _d, activity: _a, batteryLevel: _b, entersAtMeasure: _e, exitsAtMeasure: _x, ...rest }) => ({
+      ...rest,
+      melody: melody.map(({ id: _id, ...event }) => event),
+    }));
   /** The loading change as retransmitWorld runs it: the store set to `to` first, then the re-derive from `from`, the
    *  loading the live world was built under (named, since building the comparison world moves the store). */
   const rederive = (

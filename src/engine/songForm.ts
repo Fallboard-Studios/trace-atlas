@@ -459,24 +459,51 @@ export function stepSong(song: SongState, measure: number, env: SongEnv, roster:
 }
 
 // ========================================
-// A ROBOT'S RUN AND ITS ENTRANCE (§1.9)
+// A ROBOT'S SPELL, ITS RUN AND ITS ENTRANCE (HOW_BUSY §1.11)
 // ========================================
 // What the step writes as a robot's two moves, read off the section playing and the forecast. Here, not in
 // robotSystems.ts, so the start (spawnSystem.ts) reads the same rule without the import cycle robotSystems.ts brings.
 
-/** The last bar of `id`'s run (§1.9): the unbroken row of sections, from the first, that cast it. The first casts it. */
-export function runEnd(sections: readonly LaidSection[], id: string): number {
-  let last = sections[0];
-  for (const section of sections) {
-    if (!section.cast.includes(id)) break;
-    last = section;
-  }
-  return last.start + last.bars - 1;
+/** The bars a group is out for in a laid section, its first and its last (HOW_BUSY §1.5). */
+export interface Spell {
+  from: number;
+  to: number;
 }
 
-/** The first bar of the first of `sections` that casts `id` (§1.9), or none. */
-export function entranceOf(sections: readonly LaidSection[], id: string): number | undefined {
-  return sections.find((s) => s.cast.includes(id))?.start;
+/** The spell of the group `id` is in, in a laid section (HOW_BUSY §1.11), or none: for a robot in no group of it, and
+ *  for everyone in a gap. */
+export function spellOf(section: Pick<LaidSection, 'groups'>, id: string): Spell | undefined {
+  const group = section.groups.find((g) => g.ids.includes(id));
+  return group && { from: group.from, to: group.to };
+}
+
+/**
+ * The last bar of `id`'s run (HOW_BUSY §1.11): its spell's last bar in the first of `sections`, and on through the next
+ * section's spell for as long as one ends on its section's last bar and the next starts on its section's first. So a
+ * run stops at a spell that ends partway, at one that starts partway, and at a section with no spell for it (the gap
+ * has none). The first holds its spell: the step and the start ask only for a robot out in it.
+ */
+export function runEnd(sections: readonly LaidSection[], id: string): number {
+  let end = spellOf(sections[0], id)!.to;
+  for (let i = 1; i < sections.length; i++) {
+    const before = sections[i - 1];
+    const next = spellOf(sections[i], id);
+    if (end !== before.start + before.bars - 1 || next?.from !== sections[i].start) break;
+    end = next.to;
+  }
+  return end;
+}
+
+/**
+ * The first bar of `id`'s first spell not yet over on `measure` (HOW_BUSY §1.11), or none: a spell later in the first
+ * of `sections`, the section playing, before any in the sections to come. A spell is over after its last bar.
+ */
+export function entranceOf(sections: readonly LaidSection[], id: string, measure: number): number | undefined {
+  for (const section of sections) {
+    const spell = spellOf(section, id);
+    if (spell && spell.to >= measure) return spell.from;
+  }
+  return undefined;
 }
 
 // ========================================

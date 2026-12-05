@@ -122,7 +122,9 @@ describe('ChargingStation (Phase 43 Task 20, spec §1.6)', () => {
 
   it('a freshly spawned roster lights exactly its Docked robots, each at its own station (Task 21)', () => {
     useLocaleStore.setState({ locales: { [DEFAULT_LOCALE_ID]: { ...DEFAULT_LOCALE, robots: [], actors: [] } } });
-    spawnInitialRoster(DEFAULT_LOCALE_ID);
+    // At 100 BPM: at 60, the start's own, the default locale's intro has all three of its groups out and every robot
+    // starts Active (HOW_BUSY Task 13), so nothing would be lit.
+    spawnInitialRoster(DEFAULT_LOCALE_ID, { bpm: 100 });
     const robots = useLocaleStore.getState().getLocaleById(DEFAULT_LOCALE_ID)!.robots;
     const docked = robots.filter((r) => r.docking === 'docked');
     expect(docked.length).toBeGreaterThan(0);

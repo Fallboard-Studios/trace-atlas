@@ -14,6 +14,7 @@ import {
   songGroups,
   songOf,
   songPlace,
+  spellOf,
   stepSong,
   type CastRobot,
   type SongEnv,
@@ -1116,47 +1117,133 @@ describe('a laid section holds its map, its take and its groups (HOW_BUSY Task 1
 });
 
 // ========================================
-// A ROBOT'S RUN AND ITS ENTRANCE (§1.9)
+// A ROBOT'S SPELL, ITS RUN AND ITS ENTRANCE (HOW_BUSY §1.11)
 // ========================================
 
-/** A section laid out on `start` for `bars`, casting `cast`: what runEnd and entranceOf read. Its one group is its cast,
- *  out for the whole section (HOW_BUSY Task 12's fields; nothing here reads them yet). */
-const laid = (start: number, bars: number, cast: string[]): LaidSection => ({
+/** A section laid out on `start` for `bars`, each of `spells` a group out from its first bar to its last: what spellOf,
+ *  runEnd and entranceOf read. Its cast is its first group's robots, as the form lays it (Task 16 deletes the field).
+ *  With no spells, a gap. */
+const spelled = (start: number, bars: number, ...spells: [ids: string[], from: number, to: number][]): LaidSection => ({
   index: 0,
   start,
   bars,
   hold: 1,
-  cast,
-  map: [50, 50],
-  take: 1,
-  groups: [{ ids: cast, from: start, to: start + bars - 1, weight: 1 }],
+  cast: spells[0]?.[0] ?? [],
+  map: spells.length > 0 ? [50, 50] : [],
+  take: spells.length > 0 ? 1 : 0,
+  groups: spells.map(([ids, from, to]) => ({ ids, from, to, weight: 1 })),
 });
 
-/** Four sections in a row: x and y, then x, then y, then x again. */
-const ROW = [laid(0, 10, ['x', 'y']), laid(10, 10, ['x']), laid(20, 5, ['y']), laid(25, 5, ['x'])];
+/** World 4:18's opener at 80 BPM (a hold of 2, the lead 8 bars) laid by the form from bar 100 on seven robots, two of
+ *  company A, two of B, one of C and two freelancers, with the forecast from its intro: the fixture case pins its
+ *  spells. Its chorus lays a group that joins and leaves partway, and its verse one that joins partway. */
+const SPELL_ENV: SongEnv = { bpm: 80, worldKey: '4:18' };
+const SPELL_ROSTER: CastRobot[] = (
+  [['a1', 'A'], ['a2', 'A'], ['b1', 'B'], ['b2', 'B'], ['c1', 'C'], ['f1', undefined], ['f2', undefined]] as const
+).map(([id, companyId]) => ({ id, companyId }));
+const SPELLS: LaidSection[] = (() => {
+  const song = openSong(100, SPELL_ENV, SPELL_ROSTER);
+  return [song.section, ...forecast(song, SPELL_ENV, SPELL_ROSTER)];
+})();
 
-describe('runEnd (spec §1.9)', () => {
-  it('is the last bar of the unbroken row of sections, from the first, that cast the robot', () => {
-    expect(runEnd(ROW, 'x')).toBe(19);
-    expect(runEnd(ROW, 'y')).toBe(9);
-  });
-
-  it('ends on the last bar of the last section when every section casts the robot', () => {
-    expect(runEnd(ROW.slice(0, 2), 'x')).toBe(19);
-    expect(runEnd([ROW[0]], 'y')).toBe(9);
+describe("a robot's spell, run and entrance on world 4:18 (HOW_BUSY Task 13)", () => {
+  it('the fixture: the opener of world 4:18 from bar 100 at 80 BPM, each section its groups and their spells', () => {
+    const A = ['a1', 'a2'];
+    const B = ['b1', 'b2'];
+    const C = ['c1'];
+    const F = ['f1', 'f2'];
+    expect(SPELLS.map((s) => [s.index, s.start, s.bars, s.groups.map((g) => [g.ids, g.from, g.to])])).toEqual([
+      [0, 100, 12, [[F, 100, 111]]],
+      [1, 112, 32, [[A, 112, 143], [C, 112, 143], [F, 120, 135]]],
+      [2, 144, 24, [[B, 144, 167], [F, 144, 167], [A, 155, 167]]],
+      [3, 168, 32, [[A, 168, 199], [C, 168, 199], [F, 168, 199], [B, 168, 199]]],
+      [4, 200, 8, [[A, 200, 207], [C, 200, 207], [F, 200, 207], [B, 200, 207]]],
+      [5, 208, 6, []],
+      [0, 214, 12, [[F, 214, 225]]],
+    ]);
   });
 });
 
-describe('entranceOf (spec §1.9)', () => {
-  it('is the first bar of the first section that casts the robot', () => {
-    expect(entranceOf(ROW, 'y')).toBe(0);
-    expect(entranceOf(ROW.slice(1), 'y')).toBe(20);
-    expect(entranceOf(ROW.slice(2), 'x')).toBe(25);
+describe('spellOf (HOW_BUSY §1.11)', () => {
+  it('is the first and last bar of the spell of the group the robot is in', () => {
+    const section = spelled(0, 20, [['x', 'y'], 0, 19], [['z'], 6, 13]);
+    expect(spellOf(section, 'y')).toEqual({ from: 0, to: 19 });
+    expect(spellOf(section, 'z')).toEqual({ from: 6, to: 13 });
+    expect(spellOf(SPELLS[1], 'f2')).toEqual({ from: 120, to: 135 });
+    expect(spellOf(SPELLS[2], 'a1')).toEqual({ from: 155, to: 167 });
   });
 
-  it('is none when no section casts the robot, or there is no section', () => {
-    expect(entranceOf(ROW, 'z')).toBeUndefined();
-    expect(entranceOf([], 'x')).toBeUndefined();
+  it('is none for a robot in no group of the section, and for everyone in a gap', () => {
+    expect(spellOf(spelled(0, 20, [['x'], 0, 19]), 'z')).toBeUndefined();
+    expect(spellOf(spelled(0, 4), 'x')).toBeUndefined();
+    expect(spellOf(SPELLS[0], 'a1')).toBeUndefined();
+    expect(spellOf(SPELLS[5], 'a1')).toBeUndefined();
+  });
+});
+
+describe('runEnd (HOW_BUSY §1.11)', () => {
+  it("is its spell's last bar when that ends partway, whatever the next section has", () => {
+    expect(runEnd([spelled(0, 20, [['x'], 0, 19], [['y'], 0, 12]), spelled(20, 10, [['x', 'y'], 20, 29])], 'y')).toBe(12);
+    // The chorus lets the freelancers go on 135; the verse has them from its first bar, 144.
+    expect(runEnd(SPELLS.slice(1), 'f1')).toBe(135);
+  });
+
+  it("runs on through the next section's spell when this one ends on its section's last bar and that one starts on its first", () => {
+    expect(runEnd([spelled(0, 20, [['x'], 4, 19]), spelled(20, 10, [['x'], 20, 29]), spelled(30, 10, [['x'], 30, 34])], 'x')).toBe(34);
+    // Company A joins the verse on 155 and stays to its end; the last chorus and the outro have it out whole.
+    expect(runEnd(SPELLS.slice(2), 'a1')).toBe(207);
+    expect(runEnd(SPELLS.slice(2), 'b2')).toBe(207);
+  });
+
+  it('stops at a spell in the next section that starts partway', () => {
+    expect(runEnd([spelled(0, 20, [['x'], 0, 19]), spelled(20, 10, [['y'], 20, 29], [['x'], 24, 29])], 'x')).toBe(19);
+    // The freelancers' intro ends on 111 and their chorus spell starts on 120; company A's chorus ends on 143 and its
+    // verse spell starts on 155.
+    expect(runEnd(SPELLS, 'f1')).toBe(111);
+    expect(runEnd(SPELLS.slice(1), 'a2')).toBe(143);
+  });
+
+  it('stops where the next section has no spell for the robot, and at the gap', () => {
+    expect(runEnd([spelled(0, 20, [['x'], 0, 19]), spelled(20, 10, [['y'], 20, 29])], 'x')).toBe(19);
+    expect(runEnd([spelled(0, 20, [['x'], 0, 19]), spelled(20, 4), spelled(24, 10, [['x'], 24, 33])], 'x')).toBe(19);
+    // Company C is out for the whole chorus and not in the verse.
+    expect(runEnd(SPELLS.slice(1), 'c1')).toBe(143);
+  });
+
+  it('ends on the last section when every section has the robot out to its end', () => {
+    expect(runEnd([spelled(0, 10, [['x'], 0, 9])], 'x')).toBe(9);
+    expect(runEnd([spelled(0, 10, [['x'], 0, 9]), spelled(10, 10, [['x'], 10, 19])], 'x')).toBe(19);
+  });
+});
+
+describe('entranceOf (HOW_BUSY §1.11)', () => {
+  it('is the first bar of a spell later in the section playing, before any in the sections to come', () => {
+    expect(entranceOf([spelled(0, 20, [['x'], 0, 19], [['y'], 12, 19]), spelled(20, 10, [['y'], 20, 29])], 'y', 3)).toBe(12);
+    // The freelancers join the chorus on 120, not the verse on 144; company A the verse on 155, not the chorus on 168.
+    expect(entranceOf(SPELLS.slice(1), 'f1', 113)).toBe(120);
+    expect(entranceOf(SPELLS.slice(2), 'a1', 145)).toBe(155);
+  });
+
+  it('passes a spell over in the section playing, for the first in the sections to come', () => {
+    expect(entranceOf([spelled(0, 20, [['x'], 0, 19], [['y'], 0, 8]), spelled(20, 10, [['y'], 20, 29])], 'y', 10)).toBe(20);
+    expect(entranceOf(SPELLS.slice(1), 'f1', 137)).toBe(144);
+    expect(entranceOf(SPELLS.slice(1), 'b1', 113)).toBe(144);
+    expect(entranceOf(SPELLS, 'c1', 101)).toBe(112);
+    // The next song's first section is one of the sections to come.
+    expect(entranceOf(SPELLS.slice(5), 'f2', 209)).toBe(214);
+  });
+
+  it('holds a spell to its last bar: on it, the spell is not over yet; after it, it is', () => {
+    const sections = [spelled(0, 20, [['x'], 0, 19], [['y'], 0, 8]), spelled(20, 10, [['y'], 20, 29])];
+    expect(entranceOf(sections, 'y', 8)).toBe(0);
+    expect(entranceOf(sections, 'y', 9)).toBe(20);
+  });
+
+  it('is none when no spell is to come, or there is no section', () => {
+    expect(entranceOf([spelled(0, 20, [['x'], 0, 19], [['y'], 0, 8])], 'y', 9)).toBeUndefined();
+    expect(entranceOf([spelled(0, 20, [['x'], 0, 19]), spelled(20, 4)], 'z', 0)).toBeUndefined();
+    expect(entranceOf([], 'x', 0)).toBeUndefined();
+    expect(entranceOf(SPELLS.slice(4), 'c1', 208)).toBeUndefined();
   });
 });
 

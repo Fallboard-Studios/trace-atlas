@@ -9,7 +9,7 @@ import { subscribeToMeasure, getCurrentMeasure } from '../engine/beatClock';
 import { AudioEngine } from '../engine/AudioEngine';
 import { onLifecycleChange } from './workLoop';
 import { worldKeyOf } from '../engine/melodyJourney';
-import { entranceOf, forecast, openSong, runEnd, stepSong, type SongEnv } from '../engine/songForm';
+import { entranceOf, forecast, openSong, runEnd, spellOf, stepSong, type SongEnv } from '../engine/songForm';
 import { currentSongBands } from '../data/bands/loadingContext';
 import type { LaidSection, SongState } from '../types/song';
 import {
@@ -143,20 +143,21 @@ export interface SongLifecycleSnapshot {
 }
 
 /**
- * A robot's two moves from the form (spec §1.9's table), `sections` the one playing then the forecast. Active, in the
- * playing cast: its exit is the last bar of its run. Active, not in it: it leaves at once, on an exit it has that is
- * sooner, or the lead from now (a later one is a forecast the bar line proved wrong). Docked: the next measure when the
- * playing section casts it, else the first bar of the first section to come that does, else none; its exit is spent.
- * Undocking and Recalled keep their hold and their moves.
+ * A robot's two moves from the form (docs/specs/HOW_BUSY.md §1.11's table), `sections` the one playing then the
+ * forecast. Active, inside its group's spell on the measure: its exit is the last bar of its run. Active, outside any
+ * spell: it leaves at once, on an exit it has that is sooner, or the lead from now (a later one is a forecast the bar
+ * line proved wrong). Docked, inside its spell: the next measure; else the first bar of its first spell not yet over,
+ * later in the section playing before any to come, else none; its exit is spent. Undocking and Recalled keep their
+ * hold and their moves.
  */
 function writeSongMoves(robot: SongLifecycleSnapshot, sections: readonly LaidSection[], measure: number, lead: number): void {
-  const [playing, ...ahead] = sections;
-  const cast = playing.cast.includes(robot.id);
+  const spell = spellOf(sections[0], robot.id);
+  const inside = spell !== undefined && spell.from <= measure && measure <= spell.to;
   if (robot.docking === DockingState.Active) {
-    robot.exitsAtMeasure = cast ? runEnd(sections, robot.id) : Math.min(robot.exitsAtMeasure ?? Infinity, measure + lead);
+    robot.exitsAtMeasure = inside ? runEnd(sections, robot.id) : Math.min(robot.exitsAtMeasure ?? Infinity, measure + lead);
   } else if (robot.docking === DockingState.Docked) {
     robot.exitsAtMeasure = undefined;
-    robot.entersAtMeasure = cast ? measure + 1 : entranceOf(ahead, robot.id);
+    robot.entersAtMeasure = inside ? measure + 1 : entranceOf(sections, robot.id, measure);
   }
 }
 

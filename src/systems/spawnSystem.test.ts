@@ -2337,11 +2337,15 @@ describe('spawnSystem', () => {
 
     // Re-pinned at roadmap 94 Task 23: a world starts by groups, not a seeded count of roster indices (2 to 4 Active);
     // spawnSystem.rosterStart.test.ts holds the start's own cases.
+    // At 60 BPM, the start's tempo by default, the default locale's intro has all three of its groups out (HOW_BUSY
+    // Task 13), so every robot starts Active; at 100 BPM the third stays home. The cases that need a Docked robot spawn
+    // at 100.
     it('starts at least one robot Active and the rest Docked, each Active one with an exit turn and each Docked one an entrance', () => {
-      spawnInitialRoster(DEFAULT_LOCALE_ID);
+      spawnInitialRoster(DEFAULT_LOCALE_ID, { bpm: 100 });
       const robots = useLocaleStore.getState().getLocaleById(DEFAULT_LOCALE_ID)?.robots ?? [];
       const active = robots.filter((r) => r.docking === DockingState.Active);
       expect(active.length).toBeGreaterThanOrEqual(1);
+      expect(active.length).toBeLessThan(MAX_ROBOTS);
       expect(robots.filter((r) => r.docking === DockingState.Docked)).toHaveLength(MAX_ROBOTS - active.length);
       for (const r of robots) {
         if (r.docking === DockingState.Active) expect(r.exitsAtMeasure).toBeDefined();
@@ -2356,7 +2360,7 @@ describe('spawnSystem', () => {
     });
 
     it('seeds varied (not uniform) starting battery levels for Docked robots', () => {
-      spawnInitialRoster(DEFAULT_LOCALE_ID);
+      spawnInitialRoster(DEFAULT_LOCALE_ID, { bpm: 100 });
       const robots = useLocaleStore.getState().getLocaleById(DEFAULT_LOCALE_ID)?.robots ?? [];
       const dockedLevels = robots.filter((r) => r.docking === DockingState.Docked).map((r) => r.batteryLevel);
       expect(new Set(dockedLevels).size).toBeGreaterThan(1);
@@ -2482,7 +2486,8 @@ describe('spawnSystem', () => {
     });
 
     it("Docked robots start 'charging', Active robots 'exiting' (correction 2); nobody holds a site", () => {
-      spawnInitialRoster(DEFAULT_LOCALE_ID);
+      // At 100 BPM: at 60 every robot of the default locale starts Active (HOW_BUSY Task 13).
+      spawnInitialRoster(DEFAULT_LOCALE_ID, { bpm: 100 });
       const robots = roster();
       // The seeded split must include both, or this test proves only one branch.
       expect(robots.some((r) => r.docking === DockingState.Docked)).toBe(true);
