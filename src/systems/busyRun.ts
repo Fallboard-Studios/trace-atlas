@@ -2,15 +2,29 @@
 // THE BUSY RUN (docs/specs/HOW_BUSY.md §5.3)
 // ========================================
 // What Gate A reads: the song sim's worlds at one tempo, tallied into the busy run's rows. Pure: the frames' laid
-// sections, the songs, and the bands the song maps are drawn in. No store, no clock, no BeatClock, no Tone.
-import { AUDIO_LOAD_PRESETS, BEATS_PER_MEASURE, SPELL_EDGE_SECONDS, SPELL_MIN_SECONDS } from '../constants';
+// sections, the songs, the bands the song maps are drawn in, and the robots' home melodies for the notes. No store, no
+// clock, no BeatClock, no Tone.
+import {
+  AUDIO_LOAD_PRESETS,
+  BEATS_PER_MEASURE,
+  FULLNESS_AS_WRITTEN,
+  RATING_BRACKETS,
+  SPELL_EDGE_SECONDS,
+  SPELL_MIN_SECONDS,
+} from '../constants';
 import { songPlace } from '../engine/songForm';
 import { ratingAt, songMapOf } from '../engine/songMap';
-import { barsFor, groupsOutOn, partsAt } from '../engine/sectionGroups';
-import { robotLoadToLimits } from '../utils/audioBudget';
-import { percentile, type SongRunSpread, type SongSimWorld } from './lifecycleSim';
+import { barsFor, groupsOutOn, outOn, partsAt } from '../engine/sectionGroups';
+import { calmLimit, developMelody, developmentFloor, positionAtFullness, type DevelopmentOptions } from '../engine/melodyDevelopment';
+import { composeRobotMelody } from '../engine/regenerateMelody';
+import { orderByArrival, reconcileSounding, robotLoadToLimits } from '../utils/audioBudget';
+import { percentile, simNoiseMap, type SongRunSpread, type SongSimWorld } from './lifecycleSim';
+import { generateCompositionSeed, generateRobotRosterBaseline } from './spawnSystem';
+import { CAST_ROWS } from '../data/songTables';
+import { getBand } from '../data/bands/loadingContext';
 import type { SongBands } from '../data/bands/bandKeys';
-import type { LaidSection, SectionType, Song } from '../types/song';
+import type { MelodyEvent } from '../types/Robot';
+import type { LaidGroup, LaidSection, SectionType, Song } from '../types/song';
 
 // ========================================
 // THE ROWS
@@ -63,6 +77,63 @@ export interface BusyRunRow {
     fades: number;
     inAtFull: number;
   };
+  /** How thin it is (§1.6, Q7), over every bar a group is out (a group-bar). */
+  thin: {
+    /** Each group's fullness on each bar it is out, unrounded. */
+    fullness: SongRunSpread;
+    /** The share of group-bars at `at` (FULLNESS_AS_WRITTEN) or over: over all, and a song's share as a spread. */
+    asWritten: { at: number; overAll: number; bySong: SongRunSpread };
+    /** The share of songs in which no group is ever at as written. */
+    neverAsWritten: number;
+    /** Each group's fullness on a song's first bar (§1.6's price). */
+    firstBar: SongRunSpread;
+  };
+  /** Notes a bar (§1.7), by the bracket of the bar's rating, lowest first: the notes every robot out plays, each its
+   *  home melody developed at its position at its group's fullness. */
+  notes: { from: number; to: number; notes: SongRunSpread }[];
+  /** A join's thinning (§1.6, A12): on the bar a group joins partway, how far the fullness of each group already out
+   *  falls, in points, for the joins that fade in and those in at full. */
+  joinThinning: { fades: SongRunSpread; inAtFull: SongRunSpread };
+  /** By seat or own (§1.8): the spells of a group behind with a company in it, in a section that lays its own groups,
+   *  and the share on their own melodies; then the same by where the rating on the spell's first bar sits in its
+   *  bracket, in thirds (from and to are shares of the bracket). */
+  own: { spells: number; share: number; byPlace: { from: number; to: number; spells: number; share: number }[] };
+  /** The phone (§1.12, Q5): at the Light and Standard presets' caps, the real admission run bar by bar over who is out,
+   *  the section's group in front handed in. The robots put out to make room for it, a song; the share of section
+   *  starts on which one is; the share of bars on which a robot of the group in front waits. */
+  phone: { cap: number; putOut: SongRunSpread; startsPuttingOut: number; frontWaits: number }[];
+}
+
+/** What the notes row reads of a robot (§5.3): its home melody, its Max Intensity, and what its changes read. */
+export interface BusyPlayer {
+  home: MelodyEvent[];
+  maxIntensity: number;
+  options: DevelopmentOptions;
+}
+
+/** Each robot of a world, by id, as the notes row plays it. */
+export type BusyPlayersOf = (world: SongSimWorld) => ReadonlyMap<string, BusyPlayer>;
+
+/**
+ * Each robot of a sim world as the notes row plays it (§5.3), as melodyDevelopment.worlds.test.ts composes it: the
+ * roster baseline at its roster index (generateRobotRosterBaseline, a company member's fields its founder's), its own
+ * composition seed (generateCompositionSeed), its home melody composed on the world's key, its Max Intensity, and its
+ * changes' floor at the top of the loaded theme's bpm band, its seed and its octave range, as the engine hands them in.
+ * The world's robots are read in roster order, as runSongSim lists them. Reads the loading context's bands.
+ */
+export function simPlayersOf(world: SongSimWorld): ReadonlyMap<string, BusyPlayer> {
+  const noiseMap = simNoiseMap(world.x, world.y);
+  const baselines = generateRobotRosterBaseline(noiseMap, world.robots.length);
+  const bpmTop = getBand('bpm').max;
+  return new Map(
+    world.robots.map((robot, i) => {
+      const b = baselines[i];
+      const seed = generateCompositionSeed(noiseMap, i);
+      const home = composeRobotMelody({ ...b, compositionSeed: seed }, `${world.x}:${world.y}`);
+      const options = { floor: developmentFloor(b.audioAttributes.adsr.attack, bpmTop), seed, octaveRange: b.octaveRange };
+      return [robot.id, { home, maxIntensity: b.journeyMaxIntensity, options }];
+    }),
+  );
 }
 
 // ========================================
@@ -105,26 +176,117 @@ const barsOf = (section: LaidSection): number[] => Array.from({ length: section.
 /** The average of `values`, 0 for none. */
 const mean = (values: readonly number[]): number => (values.length > 0 ? values.reduce((total, v) => total + v, 0) / values.length : 0);
 
-/** The groups out on `measure` added together (§1.6): each group's fullness once, read off its first robot's part. */
-function totalFullnessOn(section: LaidSection, measure: number): number {
+/** Each group out on `measure` with its fullness (§1.6), in laid order: read off its first robot's part. */
+function groupFullnessOn(section: LaidSection, measure: number): { group: LaidGroup; fullness: number }[] {
   const parts = partsAt(section, measure);
-  return groupsOutOn(section, measure).reduce((total, group) => total + (parts.get(group.ids[0])?.fullness ?? 0), 0);
+  return groupsOutOn(section, measure).map((group) => ({ group, fullness: parts.get(group.ids[0])?.fullness ?? 0 }));
 }
+
+/** The groups out on `measure` added together (§1.6): each group's fullness once. */
+const totalFullnessOn = (section: LaidSection, measure: number): number =>
+  groupFullnessOn(section, measure).reduce((total, { fullness }) => total + fullness, 0);
 
 /** The Robot Load presets' caps on robots sounding, Light first. */
 const PRESET_CAPS: readonly number[] = Object.values(AUDIO_LOAD_PRESETS).map((load) => robotLoadToLimits(load).maxAudibleRobots);
+
+/** The phone's caps (Q5): the Light and Standard presets'. */
+const PHONE_CAPS: readonly number[] = [AUDIO_LOAD_PRESETS.light, AUDIO_LOAD_PRESETS.standard].map((load) => robotLoadToLimits(load).maxAudibleRobots);
+
+/** The top of each rating bracket (§1.5), the last 100. */
+const BRACKET_TOPS: readonly number[] = [...RATING_BRACKETS, 100];
+
+/** The bracket a whole-number rating is in, by its index in BRACKET_TOPS. */
+const bracketOf = (rating: number): number => BRACKET_TOPS.findIndex((top) => rating <= top);
+
+/** The first rating of bracket `bracket`. */
+const bracketFloor = (bracket: number): number => (bracket > 0 ? BRACKET_TOPS[bracket - 1] + 1 : 0);
+
+/** Where `rating` sits in its bracket, 0 at its floor and 1 at its top: the line sectionGroups.ts's own odds run on. */
+function placeInBracket(rating: number): number {
+  const bracket = bracketOf(rating);
+  return (rating - bracketFloor(bracket)) / (BRACKET_TOPS[bracket] - bracketFloor(bracket));
+}
+
+/** The own row's places in a bracket: thirds. */
+const OWN_PLACES = 3;
+
+/** A robot's notes on a bar at its group's `fullness` (§1.7): its home melody developed at positionAtFullness of the
+ *  fullness, its Max Intensity and its calm limit. Remembered by robot and position for one world. Throws on a robot
+ *  with no player. */
+function notesFor(players: ReadonlyMap<string, BusyPlayer>, worldKey: string): (id: string, fullness: number) => number {
+  const memo = new Map<string, number>();
+  return (id, fullness) => {
+    const player = players.get(id);
+    if (!player) throw new Error(`tallyBusyRun: no player for ${id} in ${worldKey}`);
+    const position = positionAtFullness(fullness, player.maxIntensity, calmLimit(player.home));
+    const key = `${id}:${position}`;
+    let notes = memo.get(key);
+    if (notes === undefined) {
+      notes = developMelody(player.home, position, player.options).length;
+      memo.set(key, notes);
+    }
+    return notes;
+  };
+}
+
+/** One world's phone at `cap` (§1.12, Q5), tallied on the bars of `songs` (gaps out). */
+interface PhoneRun {
+  /** Robots put out for the group in front, in each of `songs`. */
+  putOut: number[];
+  starts: number;
+  startsPuttingOut: number;
+  bars: number;
+  frontWaits: number;
+}
+
+/**
+ * The real admission on every frame of `world`, in order: orderByArrival over the robots out on the measure (outOn), in
+ * roster order, then reconcileSounding with the section's group in front as `frontIds`, no Solo and no Highlight, at
+ * `cap`. A robot put out is one sounding before the bar, still out on it and not sounding after: with the cap held and
+ * no Solo or Highlight, only the group in front puts a robot out.
+ */
+function phoneOf(world: SongSimWorld, songs: readonly WholeSong[], cap: number): PhoneRun {
+  const rosterIds = world.robots.map((robot) => robot.id);
+  const putOut = new Map(songs.map(({ songIndex }) => [songIndex, 0]));
+  const run: PhoneRun = { putOut: [], starts: 0, startsPuttingOut: 0, bars: 0, frontWaits: 0 };
+  let order: readonly string[] = [];
+  let sounding: readonly string[] = [];
+  for (const { measure, song } of world.frames) {
+    const { songIndex, section } = song;
+    const out = new Set(outOn(section, measure));
+    const frontIds = section.groups[0]?.ids ?? [];
+    order = orderByArrival(order, rosterIds.filter((id) => out.has(id)));
+    const next = reconcileSounding(sounding, order, { soloIds: [], highlightIds: [], frontIds }, cap);
+    const playing = putOut.has(songIndex) && world.songs[songIndex].sections[section.index] !== undefined;
+    if (playing) {
+      const sounds = new Set(next);
+      const put = sounding.filter((id) => out.has(id) && !sounds.has(id)).length;
+      putOut.set(songIndex, putOut.get(songIndex)! + put);
+      run.bars++;
+      if (frontIds.some((id) => !sounds.has(id))) run.frontWaits++;
+      if (measure === section.start) {
+        run.starts++;
+        if (put > 0) run.startsPuttingOut++;
+      }
+    }
+    sounding = next;
+  }
+  return { ...run, putOut: [...putOut.values()] };
+}
 
 // ========================================
 // THE TALLY
 // ========================================
 
 /**
- * The busy run's first rows (§5.3) over runSongSim's worlds at one tempo, laid in `bands` (the bands the run was laid
- * in, which the song maps are drawn in again here): the song maps, the done-when in numbers, who is out, and the spells
- * partway. Throws on no worlds, and on worlds at more than one tempo. Reads the frames' laid sections, the songs and
- * the song maps, nothing else.
+ * The busy run's rows (§5.3) over runSongSim's worlds at one tempo, laid in `bands` (the bands the run was laid in,
+ * which the song maps are drawn in again here): the song maps, the done-when in numbers, who is out, the spells
+ * partway, how thin it is, notes a bar, a join's thinning, by seat or own, and the phone. `playersOf` gives each world's
+ * robots as the notes row plays them (simPlayersOf for runSongSim's). Throws on no worlds, on worlds at more than one
+ * tempo, and on a robot out with no player. Reads the frames' laid sections, the songs, the song maps, the robots'
+ * companies and the players, nothing else.
  */
-export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands): BusyRunRow {
+export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, playersOf: BusyPlayersOf): BusyRunRow {
   if (worlds.length === 0) throw new Error('tallyBusyRun: no worlds');
   const bpm = worlds[0].bpm;
   if (worlds.some((w) => w.bpm !== bpm)) throw new Error('tallyBusyRun: worlds at more than one tempo');
@@ -146,10 +308,22 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands):
   let fades = 0;
   let inAtFull = 0;
   let songCount = 0;
+  const fullnesses: number[] = [];
+  const written = { groupBars: 0, atOrOver: 0 };
+  const songShares: number[] = [];
+  let neverWritten = 0;
+  const firstBars: number[] = [];
+  const notesByBracket: number[][] = BRACKET_TOPS.map(() => []);
+  const thinning = { fades: [] as number[], inAtFull: [] as number[] };
+  const ownPlaces = Array.from({ length: OWN_PLACES }, () => ({ spells: 0, own: 0 }));
+  const phones = PHONE_CAPS.map((cap) => ({ cap, putOut: [] as number[], starts: 0, startsPuttingOut: 0, bars: 0, frontWaits: 0 }));
 
   for (const world of worlds) {
     const worldKey = `${world.x}:${world.y}`;
-    for (const { songIndex, song, sections } of wholeSongsOf(world)) {
+    const notesOf = notesFor(playersOf(world), worldKey);
+    const companyOf = new Map(world.robots.map((robot) => [robot.id, robot.companyId]));
+    const wholeSongs = wholeSongsOf(world);
+    for (const { songIndex, song, sections } of wholeSongs) {
       songCount++;
       const typeOf = (section: LaidSection) => song.sections[section.index].type;
 
@@ -178,14 +352,24 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands):
       places.set(peak.index, { ...place, songs: place.songs + 1 });
       peaks.set(song.shapeId, places);
 
-      // Who is out, and the spells partway.
+      // Who is out, how thin it is, the notes, the spells partway and their joins' thinning, and by seat or own.
       let songJoins = 0;
       let songLeaves = 0;
+      let songGroupBars = 0;
+      let songWritten = 0;
       for (const section of sections) {
         for (const m of barsOf(section)) {
-          const out = groupsOutOn(section, m);
+          const out = groupFullnessOn(section, m);
           groupBars[out.length - 1]++;
-          robotsOut.push(new Set(out.flatMap((g) => g.ids)).size);
+          robotsOut.push(new Set(out.flatMap(({ group }) => group.ids)).size);
+          let notes = 0;
+          for (const { group, fullness } of out) {
+            fullnesses.push(fullness);
+            songGroupBars++;
+            if (fullness >= FULLNESS_AS_WRITTEN) songWritten++;
+            for (const id of group.ids) notes += notesOf(id, fullness);
+          }
+          notesByBracket[bracketOf(ratingAt(section, m)!)].push(notes);
         }
         const type = typeOf(section);
         if (type === 'verse' || type === 'chorus') {
@@ -200,6 +384,11 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands):
             songJoins++;
             if (group.fadeBars) fades++;
             else inAtFull++;
+            const before = new Map(groupFullnessOn(section, group.from - 1).map((was) => [was.group, was.fullness]));
+            for (const now of groupFullnessOn(section, group.from)) {
+              const was = before.get(now.group);
+              if (was !== undefined) (group.fadeBars ? thinning.fades : thinning.inAtFull).push(was - now.fullness);
+            }
           }
           if (leavesPartway) songLeaves++;
           if (joinsPartway || leavesPartway) {
@@ -207,13 +396,37 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands):
             shortest = shortest === null ? seconds : Math.min(shortest, seconds);
           }
         }
+        if (!('borrows' in CAST_ROWS[type])) {
+          for (const group of section.groups.slice(1)) {
+            if (!group.ids.some((id) => companyOf.get(id) !== undefined)) continue;
+            const place = ownPlaces[Math.min(OWN_PLACES - 1, Math.floor(placeInBracket(ratingAt(section, group.from)!) * OWN_PLACES))];
+            place.spells++;
+            if (group.own) place.own++;
+          }
+        }
       }
       joins.push(songJoins);
       leaves.push(songLeaves);
+      firstBars.push(...groupFullnessOn(sections[0], sections[0].start).map(({ fullness }) => fullness));
+      written.groupBars += songGroupBars;
+      written.atOrOver += songWritten;
+      songShares.push(shareOf(songWritten, songGroupBars));
+      if (songWritten === 0) neverWritten++;
+    }
+
+    // The phone, on every frame of the world in order.
+    for (const phone of phones) {
+      const run = phoneOf(world, wholeSongs, phone.cap);
+      phone.putOut.push(...run.putOut);
+      phone.starts += run.starts;
+      phone.startsPuttingOut += run.startsPuttingOut;
+      phone.bars += run.bars;
+      phone.frontWaits += run.frontWaits;
     }
   }
 
   const bars = robotsOut.length;
+  const ownSpells = ownPlaces.reduce((total, place) => total + place.spells, 0);
   return {
     bpm,
     worlds: worlds.length,
@@ -257,5 +470,98 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands):
       fades,
       inAtFull,
     },
+    thin: {
+      fullness: spreadOf(fullnesses),
+      asWritten: { at: FULLNESS_AS_WRITTEN, overAll: shareOf(written.atOrOver, written.groupBars), bySong: spreadOf(songShares) },
+      neverAsWritten: shareOf(neverWritten, songCount),
+      firstBar: spreadOf(firstBars),
+    },
+    notes: BRACKET_TOPS.map((to, bracket) => ({ from: bracketFloor(bracket), to, notes: spreadOf(notesByBracket[bracket]) })),
+    joinThinning: { fades: spreadOf(thinning.fades), inAtFull: spreadOf(thinning.inAtFull) },
+    own: {
+      spells: ownSpells,
+      share: shareOf(
+        ownPlaces.reduce((total, place) => total + place.own, 0),
+        ownSpells,
+      ),
+      byPlace: ownPlaces.map((place, k) => ({ from: k / OWN_PLACES, to: (k + 1) / OWN_PLACES, spells: place.spells, share: shareOf(place.own, place.spells) })),
+    },
+    phone: phones.map((phone) => ({
+      cap: phone.cap,
+      putOut: spreadOf(phone.putOut),
+      startsPuttingOut: shareOf(phone.startsPuttingOut, phone.starts),
+      frontWaits: shareOf(phone.frontWaits, phone.bars),
+    })),
   };
+}
+
+// ========================================
+// THE REPORT
+// ========================================
+
+/**
+ * The busy run's rows as ten markdown tables, for Results: the song maps, the choruses, the peaks (a line a tempo and
+ * shape, places by their index from 0), who is out, the spells partway, how thin it is, notes a bar by bracket, a join's
+ * thinning, by seat or own, and the phone (a line a tempo and cap). Every other table has a line a tempo. Prints what
+ * the rows hold and works nothing out: shares as percentages, fullness and ratings to a tenth, a spread as its least,
+ * median and most (with its count where the row's count is not the table's), an empty spread or no spell as "–".
+ */
+export function formatBusyReport(rows: readonly BusyRunRow[]): string {
+  const pct = (v: number) => `${(v * 100).toFixed(1)} %`;
+  const tenth = (v: number) => v.toFixed(1);
+  const three = (s: SongRunSpread, f: (v: number) => string) => `${f(s.least)}, ${f(s.median)}, ${f(s.most)}`;
+  const counted = (s: SongRunSpread, f: (v: number) => string) => (s.count > 0 ? `${s.count}: ${three(s, f)}` : '–');
+  const header = (cells: string[]) => [`| ${cells.join(' | ')} |`, `|${cells.map(() => '---|').join('')}`];
+  const line = (cells: (string | number)[]) => `| ${cells.join(' | ')} |`;
+  const first = rows[0];
+
+  const maps = header(['BPM', 'Songs', 'Climb, level, fall', 'Two, three, four points', 'First rating (least, median, most)', 'Last rating (least, median, most)']);
+  for (const r of rows) {
+    const { direction: d, points: p } = r.maps;
+    maps.push(line([r.bpm, r.songs, `${pct(d.climb)}, ${pct(d.level)}, ${pct(d.fall)}`, `${pct(p.two)}, ${pct(p.three)}, ${pct(p.four)}`, three(r.maps.first, tenth), three(r.maps.last, tenth)]));
+  }
+
+  const rise = header(['BPM', 'Songs with two choruses', 'Last chorus higher', 'Last chorus fuller']);
+  for (const r of rows) rise.push(line([r.bpm, r.chorusesRise.songs, pct(r.chorusesRise.higherRating), pct(r.chorusesRise.fuller)]));
+
+  const peaks = header(['BPM', 'Shape', 'Songs', 'Where the highest rating is (section index: songs)']);
+  for (const r of rows) {
+    for (const shape of r.peaks) peaks.push(line([r.bpm, shape.shapeId, shape.songs, shape.places.map((p) => `#${p.index} ${p.type}: ${p.songs}`).join(', ')]));
+  }
+
+  const out = header(['BPM', 'Bars', 'One, two, three, four groups', 'Robots out (least, median, most)', ...(first?.out.overCaps ?? []).map((c) => `Over ${c.cap}`)]);
+  for (const r of rows) {
+    const g = r.out.groups;
+    out.push(line([r.bpm, r.out.bars, `${pct(g.one)}, ${pct(g.two)}, ${pct(g.three)}, ${pct(g.four)}`, three(r.out.robots, String), ...r.out.overCaps.map((c) => pct(c.share))]));
+  }
+
+  const partway = header(['BPM', 'Joins a song (least, median, most)', 'Leaves a song', 'Verses and choruses long enough', 'Shortest spell partway, s', 'Fades, in at full']);
+  for (const r of rows) {
+    const p = r.partway;
+    partway.push(line([r.bpm, three(p.joins, String), three(p.leaves, String), `${p.longEnough.sections}: ${pct(p.longEnough.share)}`, p.shortestSeconds === null ? '–' : Math.round(p.shortestSeconds), `${p.fades}, ${p.inAtFull}`]));
+  }
+
+  const at = first?.thin.asWritten.at ?? FULLNESS_AS_WRITTEN;
+  const thin = header(['BPM', 'Group fullness (least, median, most)', `At ${at} or over`, 'A song (least, median, most)', 'Songs never at it', 'First bar (least, median, most)']);
+  for (const r of rows) {
+    const t = r.thin;
+    thin.push(line([r.bpm, three(t.fullness, tenth), pct(t.asWritten.overAll), three(t.asWritten.bySong, pct), pct(t.neverAsWritten), three(t.firstBar, tenth)]));
+  }
+
+  const notes = header(['BPM', ...(first?.notes ?? []).map((b) => `${b.from}–${b.to}`)]);
+  for (const r of rows) notes.push(line([r.bpm, ...r.notes.map((b) => counted(b.notes, String))]));
+
+  const thinning = header(['BPM', 'Fading in: falls (least, median, most)', 'In at full: falls']);
+  for (const r of rows) thinning.push(line([r.bpm, counted(r.joinThinning.fades, tenth), counted(r.joinThinning.inAtFull, tenth)]));
+
+  const places = (first?.own.byPlace ?? []).map((p, k) => `${Math.round(p.from * 100)}–${Math.round(p.to * 100)} %${k === 0 ? ' up the bracket' : ''}`);
+  const own = header(['BPM', 'Spells', 'On their own melodies', ...places]);
+  for (const r of rows) own.push(line([r.bpm, r.own.spells, pct(r.own.share), ...r.own.byPlace.map((p) => `${p.spells}: ${pct(p.share)}`)]));
+
+  const phone = header(['BPM', 'Cap', 'Put out for the group in front, a song (least, median, most)', 'Section starts putting one out', 'Bars a robot in front waits']);
+  for (const r of rows) {
+    for (const p of r.phone) phone.push(line([r.bpm, p.cap, three(p.putOut, String), pct(p.startsPuttingOut), pct(p.frontWaits)]));
+  }
+
+  return [maps, rise, peaks, out, partway, thin, notes, thinning, own, phone].map((table) => table.join('\n')).join('\n\n');
 }

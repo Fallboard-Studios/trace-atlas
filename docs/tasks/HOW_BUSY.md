@@ -1285,7 +1285,7 @@ of it **cannot be seen on Kryndara**:
   tie; over a cap read as at or over; long enough read as more than the bars; the longest spell for the shortest;
   fades and in at full swapped; a leave counted as a join; robots out counted by group.
 
-- [ ] **Task 20: `busyRun.ts` — the tallies: how thin, the notes, own melodies, the phone**
+- [x] **Task 20: `busyRun.ts` — the tallies: how thin, the notes, own melodies, the phone**
 
   **Description:** The second half of spec §5.3's rows, and `formatBusyReport(rows)` as markdown tables for
   Results. How thin it is: each group's fullness as a spread; the share of group-bars at as written
@@ -1304,19 +1304,58 @@ of it **cannot be seen on Kryndara**:
   and a line for every tempo handed in.
 
   **Acceptance criteria:**
-  - [ ] The notes row reads no engine module but `melodyDevelopment.ts` and the melody composer.
-  - [ ] The phone row is the real admission (`orderByArrival`, then `reconcileSounding` with `frontIds`), not a
+  - [x] The notes row reads no engine module but `melodyDevelopment.ts` and the melody composer.
+  - [x] The phone row is the real admission (`orderByArrival`, then `reconcileSounding` with `frontIds`), not a
         count worked beside it.
-  - [ ] `formatBusyReport` prints nothing but what the rows hold: no number is worked out in the harness.
+  - [x] `formatBusyReport` prints nothing but what the rows hold: no number is worked out in the harness.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/busyRun.test.ts` passes.
+  - [x] `npx vitest run src/systems/busyRun.test.ts` passes.
 
   **Dependencies:** Tasks 18, 18b, 19.
 
   **Files:** `src/systems/busyRun.ts`, `src/systems/busyRun.test.ts`
 
   **Estimated scope:** M (five rows and a formatter)
+
+  **As built (2026-12-04):** RED first (the suite failed on the missing exports), 18 new cases (37 in the file).
+  `BusyRunRow` gains `thin` (`fullness`, `asWritten` with its `at`, `overAll` and `bySong`, `neverAsWritten`,
+  `firstBar`), `notes` (one spread a bracket, 0–33 to 76–100), `joinThinning` (`fades`, `inAtFull`), `own`
+  (`spells`, `share`, `byPlace` in thirds) and `phone` (one a cap: `putOut`, `startsPuttingOut`, `frontWaits`).
+  `formatBusyReport(rows)` prints ten tables: the song maps, the choruses, the peaks (a line a tempo and shape, places
+  by section index from 0), who is out, the spells partway, how thin, notes a bar, a join's thinning, by seat or own,
+  the phone (a line a tempo and cap); every other table has a line a tempo. Decisions the plan left open, each Claude's:
+  - **`tallyBusyRun` takes a third argument,** `playersOf` (`BusyPlayersOf`): each world's robots as the notes row
+    plays them, so a hand-laid world hands in its own. `simPlayersOf(world)` is runSongSim's: the roster baseline at
+    each roster index (a member's fields its founder's), `generateCompositionSeed` (exported, so used rather than
+    mirrored), `composeRobotMelody` on the world's key, its Max Intensity, and the floor at the loaded theme's bpm top,
+    its seed and its octave range, as the engine hands them in. No `variation`: the counts do not read it. The players
+    are the loading context's, Classic in the harness, so under a theme the notes row is Classic's melodies on that
+    theme's songs. A robot out with no player throws.
+  - **How thin:** a group-bar is a group on a bar it is out; "at as written or over" is 25 itself and up. "By song" is
+    each whole song's share, as a spread. "The fullness of a song's first bar" is every group out on it, not the group
+    in front alone and not their total.
+  - **Notes a bar** is the count of the developed events (a home melody is one bar), summed over every robot out,
+    filed by the bracket of the bar's rating.
+  - **A join's thinning** is in points: each group out on the bar before a join partway and on the join's bar, the
+    first less the second, fades and joins in at full apart.
+  - **By seat or own** counts a group behind with any company's robot in it (castGroups' "elsewhere" can be a company
+    with freelancers; a freelancers' group is left out, Phase 2's flag), in a section that lays its own groups (a
+    borrower's are copies of its neighbour's roll). Its place is the rating on the spell's own first bar, from the
+    bracket's floor (0) to its top (1), the line `ownOddsAt` runs on; that bracket arithmetic is repeated in
+    `busyRun.ts`, since `sectionGroups.ts` does not export it.
+  - **The phone** runs on who is out by the laid section (`outOn`), in roster order, not on the sim's docking: a late
+    member or a robot swimming home holds no slot here (the readiness rows count those). The caps are the Light and
+    Standard presets' (4 and 8). A robot put out was sounding before the bar, is still out on it, and is not sounding
+    after; with the cap held and no Solo or Highlight, only the group in front puts one out. "A song" is a spread of
+    each whole song's count; "a share of section starts" is the starts on which one is put out; "still waits" is the
+    share of bars on which a robot of the group in front is not sounding.
+  The test's worlds grow companies (a, c, q, r1) and `own` on four groups behind; four more small worlds take one row
+  each: D (a mixed group, a freelancers' group and a borrower; a song never at as written), F (a bar in each bracket;
+  the notes rise 3, 5, 9, 14, 21), G (the phone: four put out, 2 of 3 starts, a front of six waiting 4 bars at a cap
+  of 4), H (a join's own place read on its own bar), K (a freed slot goes to the robot that waited longest). Mutants
+  by hand, 25: 24 killed; the 25th (a bracket's top read as the next bracket's) broke the suite on a crash in the own
+  row rather than failing a case, and its notes-only twin is killed.
 
 - [ ] **Task 21: `scripts/sketch/howBusy.harness.ts`, `package.json` — the busy run, and the song run again**
 
