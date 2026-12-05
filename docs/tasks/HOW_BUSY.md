@@ -1751,7 +1751,7 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
     A level that first moves on any other step (a voice or a section met mid-bar) is a plain move.
   - **`dropGroupLevels` hands back the robots that moved,** as `dropSeatLifts` does, so the engine writes them.
 
-- [ ] **Task 29: `AudioEngine.ts` — the level behind and the fade in on the bus**
+- [x] **Task 29: `AudioEngine.ts` — the level behind and the fade in on the bus**
 
   **Description:** `busGainTarget` reads `groupLevelOf(robotId)`: the level's volume multiplies the Volume
   position before the taper (`robotBusGain(masterVolume × volume)`, the slider at three quarters for a robot
@@ -1769,21 +1769,38 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
   on from it; a voice built in mid-fade starts where the fade is; `?floor=off` leaves every robot at its Volume.
 
   **Acceptance criteria:**
-  - [ ] Every bus write still goes through `busGainTarget`, one write a bus a step.
-  - [ ] A robot going home is ended by its station fade and nothing else.
-  - [ ] Highlight's dip and the two lifts multiply with the level behind as they multiply with each other.
-  - [ ] No store write: `Robot.masterVolume` is the same before and after a spell behind.
+  - [x] Every bus write still goes through `busGainTarget`, one write a bus a step.
+  - [x] A robot going home is ended by its station fade and nothing else.
+  - [x] Highlight's dip and the two lifts multiply with the level behind as they multiply with each other.
+  - [x] No store write: `Robot.masterVolume` is the same before and after a spell behind.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/AudioEngine.floor.test.ts src/engine/AudioEngine.test.ts
+  - [x] `npx vitest run src/engine/AudioEngine.floor.test.ts src/engine/AudioEngine.test.ts
         src/systems/stationFadeSystem.test.ts src/systems/audioBudgetSystem.test.ts` passes.
-  - [ ] Mutants by hand: the level behind applied to the group in front; the fade read from the clock (each fails).
+  - [x] Mutants by hand: the level behind applied to the group in front; the fade read from the clock (each fails).
 
   **Dependencies:** Tasks 25, 28.
 
   **Files:** `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.floor.test.ts`
 
   **Estimated scope:** S (one source file, three small edits)
+
+  **As built (2026-12-04):** RED first: eight cases in a new describe in `AudioEngine.floor.test.ts` failed (the
+  level behind and the group in front, 10 and 6.5 dB, the store's Volume unmoved; the lead's lift under it in one
+  write; Highlight's dip; behind to front on the next section's first bar; a three-bar fade a point on its first
+  step, then 47 one-tick ramps at k/48, then holding; a Volume edit at 24/48 and the next step at 25/48; a voice
+  built mid-fade; `?floor=off`), then passed. A ninth case, a robot with a station fade recorded before its fade in
+  begins, came with the guard below and is proven by its mutant. Two of Task 27's engine cases (a company behind
+  with no seats) now expect its bus at the level behind, their notes unchanged. Eight hand-run mutants killed: the
+  plan's two, the share left off the bus, the level behind applied after the taper, `?floor=off` keeping the
+  levels, a fade's first write as a ramp, a station-faded robot written anyway, and the levels never taken. The
+  Task 29 set, the eight files that mock `AudioEngine.ts`, `noteEvents`, `spawnSystem`, `worldTransition` and
+  `busLifts`: 1726 pass. Types, lint clean. Claude's:
+  - **`writeBusLifts` now skips a robot with a station fade recorded,** as `writeBusGain` already did. Before,
+    its only point was a first floor lift, and the floor lifts skip a faded robot; a fade in's first write is a
+    point too, and the group levels skip no one, so without the guard it would cut the station fade's ramp.
+  - **The level is taken in `takeBusLifts` from the same measure read as the notes** (`readOn`), and a robot's
+    write is a point if either its first floor lift or its fade's first step asks for one in the step.
 
 - [ ] **Task 30: integration — a join, a leave and a boundary**
 

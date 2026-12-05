@@ -8,7 +8,7 @@
 // harness mocks Tone's few constructors a voice is built from, and the active locale's id. The store robots carry layers, an envelope, a filter and an octave range, so the voice level reads what the
 // app would; the expected lift is worked out by the app's own voiceLevel and loudnessFloor.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { HIGHLIGHT_DIP_GAIN, LOUDNESS_LIFT_MAX_DB, SEAT_LEAD_MARGIN_DB, robotBusGain } from './audioEngine/headroom';
+import { BEHIND_VOLUME, HIGHLIGHT_DIP_GAIN, LOUDNESS_LIFT_MAX_DB, SEAT_LEAD_MARGIN_DB, robotBusGain } from './audioEngine/headroom';
 import { ownVoiceLevel, type VoiceSettings } from './voiceLevel';
 import { floorLiftDb, leadLiftDb } from './loudnessFloor';
 
@@ -657,5 +657,166 @@ describe('the lead\'s lift over its own chairs (roadmap 99 Task 15, spec §1.6)'
     at(0);
     expect(writes(bus)).toBe(before + 1);
     expect(lastWrite(bus)).toBeCloseTo(leadTarget(member('a'), [member('b')]), 12);
+  });
+});
+
+// ========================================
+// HOW_BUSY TASK 29: THE LEVEL BEHIND AND THE FADE IN ON THE BUS
+// ========================================
+// docs/specs/HOW_BUSY.md §1.9, §1.10 (Q3, A17): a robot of a group behind sits at three quarters of its Volume, read
+// before the taper, and a group fading in rises from 0 to its level across the fade's bars, a step at a time. Both are
+// taken each step from the measure's parts and multiply with the Highlight dip and the two lifts in busGainTarget.
+describe('the level behind and the fade in on the bus (HOW_BUSY Task 29, spec §1.9, §1.10)', () => {
+  /** A company member out (Active, in transit). */
+  const member = (id: string, audio: Record<string, unknown> = LOUD) => robot(id, audio, { companyId: 'co' });
+  const group = (ids: string[], from = 0, to = 15, extra: Record<string, unknown> = {}) => ({ ids, from, to, weight: 1, ...extra });
+  /** A section laid on `start` for `bars` bars, its groups the group in front first (fullness 25 each at rating 50). */
+  const songWith = (groups: ReturnType<typeof group>[], start = 0, bars = 16) => ({
+    songIndex: 0,
+    section: { index: 0, start, bars, hold: 2, map: [50, 50], take: 1, groups },
+  });
+  /** A robot's bus at three quarters of `volume`: a robot behind, with no lift. */
+  const behind = (volume = VOLUME) => robotBusGain(volume * BEHIND_VOLUME);
+  /** The audio time of step `step` of `measure`, an eighth of a second a step. */
+  const timeOf = (measure: number, step: number) => TIME + (measure * 16 + step - 1) * 0.125;
+  /** The last value written to a bus, by ramp or point. */
+  const lastWrite = (bus: Bus) => {
+    const ramp = bus.rampTo.mock.calls.at(-1)?.[0] as number | undefined;
+    const point = bus.setValueAtTime.mock.calls.at(-1)?.[0] as number | undefined;
+    return ramp ?? point;
+  };
+
+  /** setUp, with `song` on the active locale and a step at any measure, at its own time. */
+  async function setUpSection(robots: FloorRobot[], song: ReturnType<typeof songWith>) {
+    const ctx = await setUp(robots);
+    const { DEFAULT_LOCALE_ID } = await import('../stores/attenuationStyleStore');
+    const setSong = (s: ReturnType<typeof songWith>) => ctx.store.getState().setLocaleData(DEFAULT_LOCALE_ID, { song: s as never });
+    setSong(song);
+    const at = (measure: number, step = 1) =>
+      ctx.AudioEngine.processMelodyStep({ sixteenth: measure * 16 + step - 1, measure, step }, timeOf(measure, step));
+    /** Every step of `measure`, from `from`, up to `to`. */
+    const bar = (measure: number, from = 1, to = 16) => {
+      for (let step = from; step <= to; step++) at(measure, step);
+    };
+    const stored = (robotId: string) => (ctx.store.getState().locales[DEFAULT_LOCALE_ID].robots as unknown as FloorRobot[]).find((r) => r.id === robotId)!;
+    return { ...ctx, setSong, at, bar, stored };
+  }
+
+  it('a group behind sits at its Volume at three quarters, the group in front at its own; the slider and the store do not move', async () => {
+    const { buses, at, builtAt, writes, stored } = await setUpSection([robot('f', LOUD), robot('b', LOUD)], songWith([group(['f']), group(['b'])]));
+    at(0, 1);
+    expect(writes(buses.get('f')!), 'the group in front: nothing to write').toBe(0);
+    expect(lastWrite(buses.get('b')!)).toBeCloseTo(behind(), 12);
+    // A voice built now, at full Volume and at 65 %: 10 dB and 6.5 dB under its own level.
+    expect(20 * Math.log10(builtAt('b', 1) / robotBusGain(1))).toBeCloseTo(-10, 10);
+    expect(20 * Math.log10(builtAt('b', 0.65) / robotBusGain(0.65))).toBeCloseTo(-6.5, 10);
+    expect(builtAt('f', 1)).toBe(robotBusGain(1));
+    expect(stored('b').masterVolume).toBe(VOLUME);
+  });
+
+  it('a company behind that sings by seat keeps its lead\'s lift under the level behind, in one write a bus', async () => {
+    const { buses, at, writes } = await setUpSection([robot('f', LOUD), member('a'), member('b')], songWith([group(['f']), group(['a', 'b'])]));
+    at(0, 1);
+    expect(writes(buses.get('a')!)).toBe(1);
+    expect(lastWrite(buses.get('a')!)! / behind()).toBeCloseTo(10 ** (SEAT_LEAD_MARGIN_DB / 20), 10);
+    expect(lastWrite(buses.get('b')!)).toBeCloseTo(behind(), 12);
+  });
+
+  it('Highlight\'s dip multiplies with the level behind', async () => {
+    const { AudioEngine, buses, at } = await setUpSection([robot('f', LOUD), robot('b', LOUD)], songWith([group(['f']), group(['b'])]));
+    at(0, 1);
+    AudioEngine.setHighlightedRobots(['f']);
+    expect(lastWrite(buses.get('b')!)).toBeCloseTo(behind() * HIGHLIGHT_DIP_GAIN, 12);
+  });
+
+  it('a group behind that becomes the group in front comes up on that section\'s first bar', async () => {
+    const { buses, setSong, at, writes } = await setUpSection([robot('f', LOUD), robot('b', LOUD)], songWith([group(['f'], 0, 3), group(['b'], 0, 3)], 0, 4));
+    at(3, 16);
+    expect(lastWrite(buses.get('b')!)).toBeCloseTo(behind(), 12);
+    const before = writes(buses.get('b')!);
+    // The lifecycle's tick writes the next section on its first bar, b in front of f.
+    setSong(songWith([group(['b'], 4, 19), group(['f'], 4, 19)], 4));
+    at(4, 1);
+    const bus = buses.get('b')!;
+    expect(writes(bus)).toBe(before + 1);
+    expect(bus.rampTo.mock.calls.at(-1)).toEqual([robotBusGain(VOLUME), expect.any(Number), timeOf(4, 1)]);
+    expect(lastWrite(buses.get('f')!)).toBeCloseTo(behind(), 12);
+  });
+
+  it('a fading group\'s bus rises across each bar of its fade, a point on its first step and a ramp from each step after, then holds', async () => {
+    const song = songWith([group(['f']), group(['b'], 2, 15, { fadeBars: 3 })]);
+    const { buses, bar, writes } = await setUpSection([robot('f', LOUD), robot('b', LOUD)], song);
+    const bus = buses.get('b')!;
+    bar(0);
+    bar(1);
+    // Before its spell, b reads the spell's nearer end at its full share: behind, written once.
+    expect(lastWrite(bus)).toBeCloseTo(behind(), 12);
+    const rampsBefore = bus.rampTo.mock.calls.length;
+    for (const m of [2, 3, 4]) bar(m);
+    expect(bus.setValueAtTime.mock.calls).toEqual([[expect.closeTo(behind() / 48, 12), timeOf(2, 1)]]);
+    const ramps = bus.rampTo.mock.calls.slice(rampsBefore);
+    expect(ramps).toHaveLength(47);
+    ramps.forEach(([target, , time], i) => {
+      const k = i + 2;
+      expect(target, `step ${k} of the fade`).toBeCloseTo((behind() * k) / 48, 12);
+      expect(time).toBe(timeOf(2 + Math.floor((k - 1) / 16), ((k - 1) % 16) + 1));
+    });
+    const held = writes(bus);
+    bar(5);
+    expect(writes(bus), 'held at its level after the fade').toBe(held);
+  });
+
+  it('a Volume edit in mid-fade lands on the fade\'s share at three quarters of the new Volume, and the next step carries on from it', async () => {
+    const song = songWith([group(['f']), group(['b'], 2, 15, { fadeBars: 3 })]);
+    const { AudioEngine, buses, bar, at, stored } = await setUpSection([robot('f', LOUD), robot('b', LOUD)], song);
+    bar(2);
+    bar(3, 1, 8);
+    AudioEngine.updateRobotMasterVolume('b', 0.6);
+    expect(lastWrite(buses.get('b')!)).toBeCloseTo((behind(0.6) * 24) / 48, 12);
+    at(3, 9);
+    expect(lastWrite(buses.get('b')!)).toBeCloseTo((behind(0.6) * 25) / 48, 12);
+    expect(stored('b').masterVolume).toBe(VOLUME);
+  });
+
+  it('a voice built in mid-fade starts where the fade is', async () => {
+    const song = songWith([group(['f']), group(['b'], 2, 15, { fadeBars: 3 })]);
+    const { bar, builtAt } = await setUpSection([robot('f', LOUD), robot('b', LOUD)], song);
+    bar(2);
+    bar(3, 1, 8);
+    expect(builtAt('b')).toBeCloseTo((behind() * 24) / 48, 12);
+  });
+
+  it('a robot with a station fade is left to it: neither its fade in\'s first point nor its ramps are written', async () => {
+    const song = songWith([group(['f']), group(['b'], 2, 15, { fadeBars: 3 })]);
+    const { AudioEngine, buses, bar, writes } = await setUpSection([robot('f', LOUD), robot('b', LOUD)], song);
+    bar(1, 1, 8);
+    AudioEngine.scheduleStationFade('b', timeOf(1, 9), 1);
+    const afterFade = writes(buses.get('b')!);
+    bar(1, 9);
+    bar(2);
+    bar(3);
+    expect(writes(buses.get('b')!)).toBe(afterFade);
+  });
+
+  it('?floor=off leaves every robot at its Volume, and turned on mid-world drops the level on the next step', async () => {
+    const debug = await import('../utils/debugParams');
+    const off = vi.spyOn(debug, 'isFloorOff').mockReturnValue(true);
+    const song = songWith([group(['f']), group(['b'], 2, 15, { fadeBars: 3 })]);
+    const offWorld = await setUpSection([robot('f', LOUD), robot('b', LOUD)], song);
+    offWorld.bar(0);
+    offWorld.bar(2);
+    expect(offWorld.writes(offWorld.buses.get('b')!)).toBe(0);
+    expect(offWorld.builtAt('b')).toBe(robotBusGain(VOLUME));
+
+    vi.resetModules();
+    const debugAgain = await import('../utils/debugParams');
+    const turned = vi.spyOn(debugAgain, 'isFloorOff').mockReturnValue(false);
+    const onWorld = await setUpSection([robot('f', LOUD), robot('b', LOUD)], songWith([group(['f']), group(['b'])]));
+    onWorld.at(0, 1);
+    expect(lastWrite(onWorld.buses.get('b')!)).toBeCloseTo(behind(), 12);
+    turned.mockReturnValue(true);
+    onWorld.at(0, 2);
+    expect(lastWrite(onWorld.buses.get('b')!)).toBe(robotBusGain(VOLUME));
+    off.mockRestore();
   });
 });

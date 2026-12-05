@@ -332,7 +332,7 @@ vi.mock('../systems/robotLfoLinks', () => ({
 import { AudioEngine } from './AudioEngine';
 import { useLocaleStore } from '../stores/localeStore';
 import { volumePositionToGain } from './audioEngine/volumeTaper';
-import { HEADROOM_TRIM_GAIN, HIGHLIGHT_DIP_GAIN, robotBusGain } from './audioEngine/headroom';
+import { BEHIND_VOLUME, HEADROOM_TRIM_GAIN, HIGHLIGHT_DIP_GAIN, robotBusGain } from './audioEngine/headroom';
 import { precomputeDataX } from '../utils/getSeededVal';
 import { robotSendLevels } from '../data/robotSends';
 import type { LaidGroup, LaidSection, SongState } from '../types/song';
@@ -8166,20 +8166,24 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
 
         it('a company behind laid on its own melodies: each member plays its own notes, none its lead\'s, and its lead is not lifted', async () => {
           const robots = world();
-          const { noteOf, real, chairNote, ownNote, writes } = await setUpSection(robots, songOf(true));
+          const { noteOf, real, chairNote, ownNote, lastWrite } = await setUpSection(robots, songOf(true));
           expect(noteOf.a, "the lead's own slot").toBe(`${real.chordRow(ROW_OF[5])[4]}4`);
           expect(noteOf.b, 'its own slot').toBe(ownNote(5));
           expect(chairNote('b', 'second', 5, 6).name, 'precondition: a chair would sing another note').not.toBe(ownNote(5));
-          expect(writes('a'), 'no lead lift (LOUD is over the floor)').toBe(0);
-          expect(writes('b')).toBe(0);
+          // Behind, each bus sits at three quarters of its Volume (HOW_BUSY Task 29), with no lead lift on top (LOUD is
+          // over the floor).
+          expect(lastWrite('a'), 'no lead lift').toBeCloseTo(robotBusGain(VOLUME * BEHIND_VOLUME), 12);
+          expect(lastWrite('b')).toBeCloseTo(robotBusGain(VOLUME * BEHIND_VOLUME), 12);
         });
 
         it('a company behind not laid on its own melodies sings by seat, its lead lifted over its chair', async () => {
           const robots = world();
           const { noteOf, chairNote, leadTarget, floorTarget, lastWrite } = await setUpSection(robots, songOf(false));
           expect(noteOf.b).toBe(chairNote('b', 'second', 5, 6).name);
-          expect(lastWrite('a')).toBeCloseTo(leadTarget(robots[2], [robots[3]]), 12);
-          expect(lastWrite('a')!).toBeGreaterThan(floorTarget(robots[2]));
+          // Behind (HOW_BUSY Task 29): the lead's lift sits on three quarters of its Volume.
+          const atBehind = robotBusGain(VOLUME * BEHIND_VOLUME) / robotBusGain(VOLUME);
+          expect(lastWrite('a')).toBeCloseTo(leadTarget(robots[2], [robots[3]]) * atBehind, 12);
+          expect(lastWrite('a')!).toBeGreaterThan(floorTarget(robots[2]) * atBehind);
         });
 
         it('the company in front sings by seat, its lead lifted, whether the company behind is on its own melodies or not', async () => {

@@ -22,7 +22,7 @@ import { readContextSeconds } from './nativeContext';
 import { DEFAULT_DYNAMICS } from './melodyGenerator';
 import { resolveArticulation } from './articulation';
 import { worldKeyOf } from './melodyJourney';
-import { clearBusLifts, dropSeatLifts, liftOf, takeFloorLifts, takeSeatLifts } from './audioEngine/busLifts';
+import { clearBusLifts, dropGroupLevels, dropSeatLifts, groupLevelOf, liftOf, takeFloorLifts, takeGroupLevels, takeSeatLifts } from './audioEngine/busLifts';
 import { entriesForStep, hasRegisteredMelodies, registerMelody, registeredEvents, unregisterMelody } from './audioEngine/melodyRegistry';
 import { seatsAt, type Seat } from './companySeats';
 import { ownIds, partsAt, type Part } from './sectionGroups';
@@ -251,27 +251,34 @@ function continueStationFade(robotId: string, busGain: Tone.Gain): void {
 /** A robot's bus gain target: its Volume through `robotBusGain`, dipped by `HIGHLIGHT_DIP_GAIN` while a Highlight is
  *  live and this robot is not one (docs/specs/MONITOR_MODE_TRUSTWORTHY.md §1.2), and 0 once its station fade has run
  *  its course (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5). The loudness floor's lift multiplies all of it
- *  (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4): it is part of the robot's own level. Every bus-gain write goes through it. */
+ *  (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4): it is part of the robot's own level. Its group level
+ *  (docs/specs/HOW_BUSY.md §1.9, §1.10; groupLevelOf) reads the Volume position at BEHIND_VOLUME for a group behind,
+ *  before the taper, and multiplies in a fading group's share; the stored Volume and its slider do not move. Every
+ *  bus-gain write goes through it. */
 function busGainTarget(robotId: string, masterVolume: number): number {
   const underHighlight = highlightedLive.size > 0 && !highlightedLive.has(robotId) ? HIGHLIGHT_DIP_GAIN : 1;
-  return robotBusGain(masterVolume) * underHighlight * liftOf(robotId) * stationFadeFactor(robotId);
+  const level = groupLevelOf(robotId);
+  return robotBusGain(masterVolume * level.volume) * level.share * underHighlight * liftOf(robotId) * stationFadeFactor(robotId);
 }
 
 /**
  * Take the step's bus lifts (busLifts.ts), before its notes, from the step's own read of the store: the loudness floor's
  * (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4, §1.7) for each robot with a voice and no station fade (a robot with a fade
  * recorded is left to its fade and its lift as it was), then the lead's over its chairs (docs/specs/COMPANY_MELODY.md
- * §1.6; roadmap 99), once a measure with the measure's seats (readOn, the same the notes read). A step with no voice or
- * no melody registered plays nothing, so it takes nothing and reads nothing (as the notes do, `stepNotes`). Under the
- * dev server's `?floor=off` (utils/debugParams, spec Q5, A15) it takes no lift and drops any lead's, so every robot sits
- * at its Volume.
+ * §1.6; roadmap 99), once a measure with the measure's seats (readOn, the same the notes read), then the group levels
+ * (docs/specs/HOW_BUSY.md §1.9, §1.10), each step from the same read's parts. A step with no voice or no melody
+ * registered plays nothing, so it takes nothing and reads nothing (as the notes do, `stepNotes`). Under the dev
+ * server's `?floor=off` (utils/debugParams, spec Q5, A15; HOW_BUSY A17) it takes no lift and drops any lead's and every
+ * group level, so every robot sits at its Volume.
  *
- * Hands back each robot whose lift moved, with whether it is the robot's first floor lift; `writeBusLifts` writes them.
+ * Hands back each robot whose lift or level moved, with whether it is written as a point (the robot's first floor
+ * lift, or a fade's first step); `writeBusLifts` writes them.
  */
 function takeBusLifts(world: () => ActiveWorld, at: MusicPosition): ReadonlyMap<string, boolean> {
   const moved = new Map<string, boolean>();
   if (isFloorOff()) {
     for (const robotId of dropSeatLifts()) moved.set(robotId, false);
+    for (const robotId of dropGroupLevels()) moved.set(robotId, false);
     return moved;
   }
   if (compositeVoices.size === 0 || !hasRegisteredMelodies()) return moved;
@@ -285,22 +292,24 @@ function takeBusLifts(world: () => ActiveWorld, at: MusicPosition): ReadonlyMap<
   const { roster } = read;
   const unfaded = [...compositeVoices.keys()].filter((robotId) => !stationFades.has(robotId));
   for (const [robotId, first] of takeFloorLifts(unfaded, roster)) moved.set(robotId, first);
-  const { seats } = readOn(at.measure, read);
+  const { seats, parts } = readOn(at.measure, read);
   for (const robotId of takeSeatLifts(at.measure, roster, seats, (id) => compositeVoices.has(id))) {
     if (!moved.has(robotId)) moved.set(robotId, false);
   }
+  for (const [robotId, first] of takeGroupLevels(at, parts)) moved.set(robotId, first || (moved.get(robotId) ?? false));
   return moved;
 }
 
 /**
- * Write the step's moved lifts (`takeBusLifts`): a bus whose lift moved ramps to its new target over
- * one tick from `time`, and a robot's first floor lift lands as a point at `time`, before its first note (plan Q7). One
- * write a bus a step (spec §1.7), whichever lift moved.
+ * Write the step's moved lifts and levels (`takeBusLifts`): a bus whose lift or level moved ramps to its new target
+ * over one tick from `time`, and a robot's first floor lift or a fade's first step lands as a point at `time`, before
+ * the step's note (plan Q7; HOW_BUSY Task 29). One write a bus a step (spec §1.7), whichever moved. A robot with a
+ * station fade recorded is left to its fade (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5), as `writeBusGain` leaves it.
  */
 function writeBusLifts(moved: ReadonlyMap<string, boolean>, time: number): void {
   for (const [robotId, first] of moved) {
     const entry = compositeVoices.get(robotId);
-    if (!entry) continue;
+    if (!entry || stationFades.has(robotId)) continue;
     try {
       const target = busGainTarget(robotId, entry.masterVolume);
       const gain = entry.busGain.gain as unknown as RampableParam;
