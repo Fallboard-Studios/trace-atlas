@@ -211,29 +211,16 @@ export const RECALL_LEAD_SECONDS = 24;
 export const BATTERY_EASE_SHARE = 0.125;
 
 // ========================================
-// THE MELODY JOURNEY (docs/specs/MELODY_JOURNEY.md)
+// MAX INTENSITY AND THE PERFORMANCE (docs/specs/HOW_BUSY.md; the melody journey, docs/specs/MELODY_JOURNEY.md, before it)
 // ========================================
-/** What an absent `Robot.journey` reads as (§1.9): travelling alone. */
-export const DEFAULT_JOURNEY = 'own';
-/** The journey's shares (§1.3's table; B2-B7, first cuts, Crawford's to move at Gate A). A pair heads home when its
- *  home roll is under HOME_ODDS × how far out it starts, and only from MIN_MOVE out; otherwise it moves at least
- *  MIN_MOVE. TIME_LEAN is the share of a pair's time set by how far out it heads (near home = longer), the rest drawn.
- *  A pair is a drop DROP_ODDS of the time when it moves DROP_MIN_MOVE or more. All in shares of the robot's bounds. */
-export const JOURNEY_HOME_ODDS = 0.5;
-export const JOURNEY_MIN_MOVE = 0.125;
-export const JOURNEY_TIME_LEAN = 0.5;
-export const JOURNEY_DROP_ODDS = 0.3;
-export const JOURNEY_DROP_MIN_MOVE = 0.5;
-/** A robot's bound on its journey (§1.9): max intensity in whole changes from home, 0 to 16 (the sixteen notes a
- *  measure can hold). Absent reads as 0, so a robot built by hand plays its home melody. */
+/** A robot's Max Intensity (§1.9; docs/specs/HOW_BUSY.md §1.13): the whole changes over its melody as written it plays
+ *  at a fullness of 100, 0 to 16 (the sixteen notes a measure can hold). Absent reads as 0, so a robot built by hand
+ *  never plays busier than written. */
 export const JOURNEY_INTENSITY_MAX = 16;
 export const DEFAULT_JOURNEY_MAX_INTENSITY = 0;
-/** Every journey's max time, in measures (§7.4): not a robot setting, so robots on one journey turn together. A pair's
- *  time is its share of this, rounded to an even number from 2 (Crawford, 2026-11-17: "one max journey time of 16 for
- *  now"). */
-export const JOURNEY_TIME_MAX = 16;
-/** How a robot's performance follows its journey's level (journeyAt; journey dynamics, 2026-11-18). First cuts,
- *  Crawford's to move by ear. Each is scaled by the level, so each moves a little every measure and never pops.
+/** How a robot's performance follows its group's level (levelAtFullness, docs/specs/HOW_BUSY.md §1.7; journey
+ *  dynamics, 2026-11-18). First cuts, Crawford's to move by ear. Each is scaled by the level, so each moves a little
+ *  every measure and never pops.
  *  - CALM_VELOCITY_CUT: at a full calm level a note is this share quieter (0.4: about 4.4 dB). Nothing is louder on
  *    the busy side, so the output headroom holds.
  *  - BUSY_LENGTH_CUT: at a full busy level a note sounds this share shorter, never under the robot's attack floor
@@ -267,6 +254,55 @@ export const SETLIST_MAX = 4;
 /** The gap after a song, in whole seconds (§1.11; Crawford's "10 to 20 seconds"). */
 export const GAP_SECONDS_MIN = 10;
 export const GAP_SECONDS_MAX = 20;
+
+// ========================================
+// HOW BUSY (docs/specs/HOW_BUSY.md §7.3)
+// ========================================
+// First cuts, each Claude's unless marked Crawford's; that spec's Gate A measures them.
+/** A song map's points (§1.3): the odds of two, three and four, laid end to end on one draw. Usually two. */
+export const SONG_MAP_POINT_ODDS = [0.7, 0.2, 0.1] as const;
+/** How far a song map's middle point may sit from the straight line between its ends, in ratings, either way (§1.3):
+ *  so a three-point climb can fill early and hold, or stay low and fill late, and a level song can arch. */
+export const SONG_MAP_BEND = 25;
+/** How far a section's centre drifts from the song map there, in ratings, either way, before its type's lean (§1.4). */
+export const SECTION_DRIFT = 8;
+/** A long section (§1.4): one of this many chords or more takes a third point in its middle. A verse or a chorus on
+ *  its larger pass count (15 or 16 chords), 45 seconds or more. */
+export const SECTION_LONG_CHORDS = 14;
+/** How far a long section's third point may sit from the middle of its line, in ratings, either way (§1.4). */
+export const SECTION_BEND = 12;
+/** The brackets (§1.5, §1.6; Crawford's, ask before moving one): one group out to 33, up to two to 50, up to three
+ *  to 66, up to four above. The allowance grows from 50 to 75, and over 75 every group climbs to 100. */
+export const RATING_BRACKETS = [33, 50, 66, 75] as const;
+/** How much more than the rating the groups out may add up to (§1.6; Crawford's "up to 50 % more" and "up to 75 %
+ *  more"): half as much again at 66 and three quarters at 75, from none at 50, in straight lines between (A9). */
+export const ALLOWANCE_AT_66 = 0.5;
+export const ALLOWANCE_AT_75 = 0.75;
+/** The most a group's weight is drawn at, the least being 1 (§1.6; Crawford's limit): no group's fullness is more than
+ *  double another's. */
+export const GROUP_WEIGHT_MAX = 2;
+/** The least of a bracket's allowance a section type's groups use (§1.6, A10): its take is drawn from this to 1. */
+export const TAKE_MIN = 0.5;
+/** The fullness at which a robot plays its melody as written (§1.6, §1.7; Crawford's, Q7: "how's 25?", moved from 50):
+ *  thinner under it, developed toward its Max Intensity over it. The number his table shares out around. */
+export const FULLNESS_AS_WRITTEN = 25;
+/** A spell's edge (§1.5): one that would start within this of a section's first bar starts on it, and one that would
+ *  end within it of the last bar ends on it. The recall lead, so a group is never sent home seconds before everyone
+ *  changes anyway, nor called straight back. */
+export const SPELL_EDGE_SECONDS = RECALL_LEAD_SECONDS;
+/** The least spell (§1.5): one with an edge partway and shorter than this is not played. One that covers its section
+ *  is always kept. */
+export const SPELL_MIN_SECONDS = 36;
+/** The odds a company behind plays its members' own melodies, not by seat (§1.8): this at the floor of the bracket its
+ *  rating is in on its spell's first bar, OWN_ODDS_MAX at the bracket's top, a straight line between. Crawford: "more
+ *  likely to play their own individual melodies the higher the intensity rating is within the current intensity
+ *  band". */
+export const OWN_ODDS_MIN = 0.1;
+export const OWN_ODDS_MAX = 0.9;
+/** The odds a group joining partway fades in, not in at full on its first bar (§1.10, Q4: 1 in 2). */
+export const JOIN_FADE_ODDS = 0.5;
+/** How long a fade in lasts (§1.10), in whole bars at the section's tempo: at least one, at most half the spell. */
+export const JOIN_FADE_SECONDS = 8;
 
 // ========================================
 // THE COMPANY'S SEATS (docs/specs/COMPANY_MELODY.md §1.5)

@@ -16,6 +16,10 @@ export type SectionType =
 /** The four groups a song casts from (spec §1.7). */
 export type CastRole = 'verse' | 'chorus' | 'bridge' | 'elsewhere';
 
+/** The way a song map runs from its first point to its last (docs/specs/HOW_BUSY.md §1.3): low to high, one rating
+ *  held, or high to low. A theme weights the pick ('song.direction', bandKeys.ts). */
+export type SongDirection = 'climb' | 'level' | 'fall';
+
 /** Rows of the chord table in playing order, and the section types it can go in (spec §1.3). */
 export interface Progression {
   id: string;
@@ -46,6 +50,22 @@ export interface Song {
   gapSeconds: number;
 }
 
+/** One group a section has out (docs/specs/HOW_BUSY.md §1.5): its robots, its spell and how it plays. Plain JSON.
+ *  The first of a section's groups is the group in front, out for the whole section. */
+export interface LaidGroup {
+  /** Its robots, in roster order, from the companies as they stood on the section's first bar. */
+  ids: string[];
+  /** The measures of the first and last bar of its spell. */
+  from: number;
+  to: number;
+  /** Its share of the total, 1 to GROUP_WEIGHT_MAX (§1.6). */
+  weight: number;
+  /** A group behind whose companies play their members' own melodies, not by seat (§1.8). */
+  own?: true;
+  /** A group behind that fades in over this many bars from `from` (§1.10). */
+  fadeBars?: number;
+}
+
 /** A section as it was laid out on its first bar (spec §1.8). Plain JSON. */
 export interface LaidSection {
   /** Its place in the song's shape; one past the last is the gap. */
@@ -55,8 +75,14 @@ export interface LaidSection {
   bars: number;
   /** Bars a chord holds in it: the tempo's, read on its first bar. */
   hold: 1 | 2 | 4;
-  /** The robots it has out, from the companies as they stood on its first bar. */
-  cast: string[];
+  /** Its section map (docs/specs/HOW_BUSY.md §1.4): two ratings, or three for a long section, unrounded. Empty in a
+   *  gap. */
+  map: number[];
+  /** How much of a bracket's allowance its groups use (HOW_BUSY §1.6): TAKE_MIN to 1, a borrower's its neighbour's.
+   *  0 in a gap, which has no groups. */
+  take: number;
+  /** The groups it has out, the group in front first (HOW_BUSY §1.5). Empty in a gap. */
+  groups: LaidGroup[];
 }
 
 /** Where a world is in its setlist (spec §1.11). Live state like `docking`: never saved, linked or shown. */

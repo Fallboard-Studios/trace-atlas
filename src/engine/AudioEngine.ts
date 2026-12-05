@@ -13,7 +13,7 @@ import type { OscillatorLayer } from '../types/layeredAudio';
 import { GLOBAL_LFO_TARGET_IDS, type RobotLfoTargetId } from '../types/lfo';
 import { ROBOT_SENDS, isRoomSendKey, recordByEngineKey, robotSendLevels, type SendEngineKey } from '../data/robotSends';
 import { chordRow, stepInPalette } from './harmonySystem';
-import { chordRowAt } from './songForm';
+import { chordRowAt, songPlace, stepSong } from './songForm';
 import type { SongState } from '../types/song';
 import { resetBeatClock, initBeatClock, positionAt, getTickSeconds, type MusicPosition } from './beatClock';
 import { MIN_LEAD, MAX_POLYPHONY, FILTER_RAMP_SECONDS, PERFORMANCE_MIN, PERFORMANCE_MAX, HUMANIZE_MIN_MS, HUMANIZE_MAX_MS, MIN_SOUNDING_SECONDS, CUT_RELEASE_SECONDS, NOTE_LATENCY_MAX_SECONDS, STATION_FADE_RECOVER_SECONDS, DEFAULT_NOTE_OCTAVE, JOURNEY_BUSY_ACCENT_GAIN, JOURNEY_BUSY_LENGTH_CUT, JOURNEY_CALM_VELOCITY_CUT } from '../constants';
@@ -21,11 +21,12 @@ import { emitRobotNote, getNotePreviewSeconds, hasRobotNoteListener } from './no
 import { readContextSeconds } from './nativeContext';
 import { DEFAULT_DYNAMICS } from './melodyGenerator';
 import { resolveArticulation } from './articulation';
-import { worldKeyOf } from './melodyJourney';
-import { clearBusLifts, dropSeatLifts, liftOf, takeFloorLifts, takeSeatLifts } from './audioEngine/busLifts';
+import { worldKeyOf } from '../utils/worldKey';
+import { clearBusLifts, dropGroupLevels, dropSeatLifts, groupLevelOf, liftOf, takeFloorLifts, takeGroupLevels, takeSeatLifts } from './audioEngine/busLifts';
 import { entriesForStep, hasRegisteredMelodies, registerMelody, registeredEvents, unregisterMelody } from './audioEngine/melodyRegistry';
 import { seatsAt, type Seat } from './companySeats';
-import { getBand } from '../data/bands/loadingContext';
+import { ownIds, partsAt, type Part } from './sectionGroups';
+import { currentSongBands, getBand } from '../data/bands/loadingContext';
 
 import { getRef } from '../utils/refs';
 import { precomputeDataX } from '../utils/getSeededVal';
@@ -250,55 +251,65 @@ function continueStationFade(robotId: string, busGain: Tone.Gain): void {
 /** A robot's bus gain target: its Volume through `robotBusGain`, dipped by `HIGHLIGHT_DIP_GAIN` while a Highlight is
  *  live and this robot is not one (docs/specs/MONITOR_MODE_TRUSTWORTHY.md §1.2), and 0 once its station fade has run
  *  its course (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5). The loudness floor's lift multiplies all of it
- *  (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4): it is part of the robot's own level. Every bus-gain write goes through it. */
+ *  (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4): it is part of the robot's own level. Its group level
+ *  (docs/specs/HOW_BUSY.md §1.9, §1.10; groupLevelOf) reads the Volume position at BEHIND_VOLUME for a group behind,
+ *  before the taper, and multiplies in a fading group's share; the stored Volume and its slider do not move. Every
+ *  bus-gain write goes through it. */
 function busGainTarget(robotId: string, masterVolume: number): number {
   const underHighlight = highlightedLive.size > 0 && !highlightedLive.has(robotId) ? HIGHLIGHT_DIP_GAIN : 1;
-  return robotBusGain(masterVolume) * underHighlight * liftOf(robotId) * stationFadeFactor(robotId);
+  const level = groupLevelOf(robotId);
+  return robotBusGain(masterVolume * level.volume) * level.share * underHighlight * liftOf(robotId) * stationFadeFactor(robotId);
 }
 
 /**
  * Take the step's bus lifts (busLifts.ts), before its notes, from the step's own read of the store: the loudness floor's
  * (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4, §1.7) for each robot with a voice and no station fade (a robot with a fade
  * recorded is left to its fade and its lift as it was), then the lead's over its chairs (docs/specs/COMPANY_MELODY.md
- * §1.6; roadmap 99), once a measure with the measure's seats (seatsOn, the same the notes read). A step with no voice or
- * no melody registered plays nothing, so it takes nothing and reads nothing (as the notes do, `stepNotes`). Under the
- * dev server's `?floor=off` (utils/debugParams, spec Q5, A15) it takes no lift and drops any lead's, so every robot sits
- * at its Volume.
+ * §1.6; roadmap 99), once a measure with the measure's seats (readOn, the same the notes read), then the group levels
+ * (docs/specs/HOW_BUSY.md §1.9, §1.10), each step from the same read's parts. A step with no voice or no melody
+ * registered plays nothing, so it takes nothing and reads nothing (as the notes do, `stepNotes`). Under the dev
+ * server's `?floor=off` (utils/debugParams, spec Q5, A15; HOW_BUSY A17) it takes no lift and drops any lead's and every
+ * group level, so every robot sits at its Volume.
  *
- * Hands back each robot whose lift moved, with whether it is the robot's first floor lift; `writeBusLifts` writes them.
+ * Hands back each robot whose lift or level moved, with whether it is written as a point (the robot's first floor
+ * lift, or a fade's first step); `writeBusLifts` writes them.
  */
 function takeBusLifts(world: () => ActiveWorld, at: MusicPosition): ReadonlyMap<string, boolean> {
   const moved = new Map<string, boolean>();
   if (isFloorOff()) {
     for (const robotId of dropSeatLifts()) moved.set(robotId, false);
+    for (const robotId of dropGroupLevels()) moved.set(robotId, false);
     return moved;
   }
   if (compositeVoices.size === 0 || !hasRegisteredMelodies()) return moved;
-  let roster: readonly Robot[];
+  let read: ActiveWorld;
   try {
-    roster = world().roster;
+    read = world();
   } catch (err) {
     devWarn('[AudioEngine] the bus lifts could not read the world', err);
     return moved;
   }
+  const { roster } = read;
   const unfaded = [...compositeVoices.keys()].filter((robotId) => !stationFades.has(robotId));
   for (const [robotId, first] of takeFloorLifts(unfaded, roster)) moved.set(robotId, first);
-  const seats = seatsOn(at.measure, roster);
+  const { seats, parts } = readOn(at.measure, read);
   for (const robotId of takeSeatLifts(at.measure, roster, seats, (id) => compositeVoices.has(id))) {
     if (!moved.has(robotId)) moved.set(robotId, false);
   }
+  for (const [robotId, first] of takeGroupLevels(at, parts)) moved.set(robotId, first || (moved.get(robotId) ?? false));
   return moved;
 }
 
 /**
- * Write the step's moved lifts (`takeBusLifts`): a bus whose lift moved ramps to its new target over
- * one tick from `time`, and a robot's first floor lift lands as a point at `time`, before its first note (plan Q7). One
- * write a bus a step (spec §1.7), whichever lift moved.
+ * Write the step's moved lifts and levels (`takeBusLifts`): a bus whose lift or level moved ramps to its new target
+ * over one tick from `time`, and a robot's first floor lift or a fade's first step lands as a point at `time`, before
+ * the step's note (plan Q7; HOW_BUSY Task 29). One write a bus a step (spec §1.7), whichever moved. A robot with a
+ * station fade recorded is left to its fade (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5), as `writeBusGain` leaves it.
  */
 function writeBusLifts(moved: ReadonlyMap<string, boolean>, time: number): void {
   for (const [robotId, first] of moved) {
     const entry = compositeVoices.get(robotId);
-    if (!entry) continue;
+    if (!entry || stationFades.has(robotId)) continue;
     try {
       const target = busGainTarget(robotId, entry.masterVolume);
       const gain = entry.busGain.gain as unknown as RampableParam;
@@ -916,22 +927,51 @@ function activeWorld(): ActiveWorld {
   return { roster: locale?.robots ?? [], worldKey: locale?.coordinates ? worldKeyOf(locale.coordinates) : localeId, song: locale?.song };
 }
 
-// The seats of the measures read most recently (docs/specs/COMPANY_MELODY.md §1.4, A5; roadmap 99 Task 13): measure →
-// seatsAt over the roster as the measure's first read found it. Read once a measure, so a company edit or a member
-// docking mid-measure is heard on the next bar line. Two are kept, as the trigger and the early announcement read the
-// measures either side of a bar line. killAll clears them with the transport's position.
-const seatsForMeasure = new Map<number, ReadonlyMap<string, Seat>>();
-const SEATS_KEPT = 2;
+/** What a measure plays by, worked out on its first read (docs/specs/COMPANY_MELODY.md §1.4, A5; docs/specs/HOW_BUSY.md
+ *  §1.7): the companies' seats, each robot's part in the section the measure falls in, and the song's place. */
+export interface MeasureRead {
+  seats: ReadonlyMap<string, Seat>;
+  parts: ReadonlyMap<string, Part>;
+  place: number;
+}
 
-/** The seats of `measure`: kept from its first read, or worked out from `roster` now (seatsForMeasure). */
-function seatsOn(measure: number, roster: readonly Robot[]): ReadonlyMap<string, Seat> {
-  let seats = seatsForMeasure.get(measure);
-  if (!seats) {
-    seats = seatsAt(roster);
-    if (seatsForMeasure.size >= SEATS_KEPT) seatsForMeasure.delete(seatsForMeasure.keys().next().value!);
-    seatsForMeasure.set(measure, seats);
+// The reads of the measures read most recently (roadmap 99 Task 13; HOW_BUSY Task 25): measure → its MeasureRead, as
+// the measure's first read found the store. Read once a measure, so a company edit, a member docking mid-measure or a
+// section the tick lays mid-measure is heard on the next bar line, and the section is laid at most once a measure. Two
+// are kept, as the trigger and the early announcement read the measures either side of a bar line. killAll clears them
+// with the transport's position.
+const readsForMeasure = new Map<number, MeasureRead>();
+const READS_KEPT = 2;
+
+/** No section, no parts: every robot plays as written (HOW_BUSY A14). */
+const NO_PARTS: ReadonlyMap<string, Part> = new Map();
+
+/**
+ * The song at `measure` (docs/specs/HOW_BUSY.md §1.12): the locale's own while the measure is inside its section; one
+ * ahead of the lifecycle's tick, the section that follows as stepSong lays it from there at the engine's tempo, with
+ * the roster and the installed theme's song bands, so the engine and the tick lay the same one whichever runs first.
+ * None with no song (a world before the lifecycle's first tick).
+ */
+export function sectionOn(measure: number, world: ActiveWorld): SongState | undefined {
+  if (!world.song) return undefined;
+  return stepSong(world.song, measure, { bpm: engineBpm(), worldKey: world.worldKey, bands: currentSongBands() }, world.roster);
+}
+
+/** `measure`'s read: kept from its first read, or worked out from `world` now (readsForMeasure). */
+function readOn(measure: number, world: ActiveWorld): MeasureRead {
+  let read = readsForMeasure.get(measure);
+  if (!read) {
+    const at = sectionOn(measure, world);
+    read = {
+      // A group behind laid on its members' own melodies has no seats (HOW_BUSY §1.8, Task 27).
+      seats: seatsAt(world.roster, at ? ownIds(at.section) : undefined),
+      parts: at ? partsAt(at.section, measure) : NO_PARTS,
+      place: at ? songPlace(world.worldKey, at.songIndex) : 0,
+    };
+    if (readsForMeasure.size >= READS_KEPT) readsForMeasure.delete(readsForMeasure.keys().next().value!);
+    readsForMeasure.set(measure, read);
   }
-  return seats;
+  return read;
 }
 
 /** Tone's own transport tempo, read when the engine's transport has none to give (a section laid ahead needs one). */
@@ -950,7 +990,8 @@ function engineBpm(): number {
 
 /**
  * A step's notes (note cloud spec §1.9; plan Task 32): every registered robot's events on `at.step`, from its bar for
- * `at.measure` (entriesForStep: its own, melody journey §1.7, or its lead's by seat, roadmap 99), read as it will sound.
+ * `at.measure` (entriesForStep: its own developed by its part, docs/specs/HOW_BUSY.md §1.7, or its lead's by seat,
+ * roadmap 99; the measure's read, readOn, gives the seats, the parts and the song's place), read as it will sound.
  * The one place that turns a step into notes, so the trigger (processMelodyStep) and an early announcement read the
  * same thing and cannot drift. Pure as far as the audio goes: it schedules nothing and counts no voice.
  *
@@ -962,8 +1003,9 @@ function engineBpm(): number {
  *   (floored at MIN_SOUNDING_SECONDS, never longer than written) with a short release (docs/specs/
  *   ROBOT_PERFORMANCE.md §1.3; docs/tasks/THEME_AND_ASPECTS_REFINEMENT.md R2b);
  * - accent: the motif-group accent times the mark's velocity, absent when 1;
- * - the journey's level (the entry's `level`, journeyAt): on the busy side the note sounds shorter, never under the
- *   robot's floor, and an accent lifts further; on the calm side the note is quieter (journey dynamics);
+ * - the level of its group's fullness (the entry's `level`, levelAtFullness; 0 with no part): on the busy side the
+ *   note sounds shorter, never under the robot's floor, and an accent lifts further; on the calm side the note is
+ *   quieter (journey dynamics, HOW_BUSY §1.7, A13);
  * - start: `time + MIN_LEAD` plus the Humanize roll at `at.sixteenth` (none for a Click Track entry);
  * - position: `at.sixteenth`, the roll position the velocity roll keys off (docs/specs/ONE_MUSIC_CLOCK.md §4.4).
  *
@@ -980,7 +1022,9 @@ export function stepNotes(at: MusicPosition, time: number, readWorld: () => Acti
   // read from the forecast at the engine's own tempo, so the engine and the tick agree whichever runs first. A chair's
   // part is moved on it (roadmap 99), so it is read before the entries.
   const notes = chordRow(chordRowAt(song, at.measure, { bpm: engineBpm(), worldKey }));
-  const events = entriesForStep(robotOf, worldKey, bpmTop, at, notes, seatsOn(at.measure, roster));
+  // The measure's read (HOW_BUSY Task 25): its seats, each robot's part and the song's place, from its first read.
+  const { seats, parts, place } = readOn(at.measure, { roster, worldKey, song });
+  const events = entriesForStep(robotOf, worldKey, bpmTop, at, notes, seats, parts, place);
   if (events.length === 0) return [];
   const position = at.sixteenth;
   const humanizeOffset = humanizeOffsetFor(position, roster);
@@ -1018,7 +1062,7 @@ export function stepNotes(at: MusicPosition, time: number, readWorld: () => Acti
         const ownRelease = robotOf(robotId)?.audioAttributes?.adsr?.release;
         release = typeof ownRelease === 'number' ? Math.min(CUT_RELEASE_SECONDS, ownRelease) : CUT_RELEASE_SECONDS;
       }
-      // The performance follows the journey's level (journey dynamics). Busy: the note sounds shorter by the level's
+      // The performance follows the level of the group's fullness (journey dynamics, HOW_BUSY §1.7). Busy: the note sounds shorter by the level's
       // share of the busy cut, never under the robot's floor (its attack would not climb) and on its own release, so
       // nothing but the length moves. A note already at or under the floor is left as it is.
       if (level > 0) {
@@ -1971,10 +2015,10 @@ export const AudioEngine = {
       activeVoices = 0;
       initialized = false;
       stationFades.clear();
-      // The bus lifts go with the world (backlog 96, §1.7), and the seats and the lead's lifts with the transport's
-      // position (roadmap 99 Tasks 13, 15): measure numbers start again.
+      // The bus lifts go with the world (backlog 96, §1.7), and the measures' reads and the lead's lifts with the
+      // transport's position (roadmap 99 Tasks 13, 15; HOW_BUSY Task 25): measure numbers start again.
       clearBusLifts();
-      seatsForMeasure.clear();
+      readsForMeasure.clear();
       // Reset beatClock so initBeatClock() re-registers its internal tick on next start.
       // transport.cancel() above cleared the old 16n tick; resetBeatClock() lets it be recreated.
       resetBeatClock();

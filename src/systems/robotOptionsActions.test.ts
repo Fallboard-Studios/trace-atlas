@@ -5,7 +5,7 @@ import {
   applyDensity, applyMotifLength, applyNoteVariance, applyOctaveMin, applyOctaveMax,
   applyAdsr, applyLayersContinuous, applyLayersStructural, applyLayerLfoLink, applyClickTrackActive,
   applyPitchRepeat, applyDynamics, applyRests, applyAccents, applyPortamento, applyBusFilter,
-  applySend, applySendValue, applyJourney, applyJourneyMaxIntensity,
+  applySend, applySendValue, applyJourneyMaxIntensity,
 } from './robotOptionsActions';
 // Namespace import so a removed export can be asserted absent at runtime (same pattern
 // robotOptionsConfig.test.ts uses for its own removed schemas).
@@ -554,11 +554,10 @@ describe('robotOptionsActions', () => {
     });
   });
 
-  // The melody journey's two settings (docs/specs/MELODY_JOURNEY.md §1.9; roadmap 92 Tasks 15, 29): read by the engine
-  // when it plays, so each apply writes its field and nothing else.
-  describe('applyJourney and applyJourneyMaxIntensity', () => {
+  // Max Intensity (roadmap 92 Tasks 15, 29; docs/specs/HOW_BUSY.md §1.13): read by the engine when it plays, so the
+  // apply writes its field and nothing else. applyJourney went with HOW_BUSY Task 35.
+  describe('applyJourneyMaxIntensity', () => {
     const cases = [
-      { name: 'applyJourney', apply: (r: Robot) => applyJourney(r, localeId, 'fleet'), field: 'journey', value: 'fleet' },
       // Roadmap 92 Task 29: max intensity, the bound that replaces Development (spec §1.9).
       { name: 'applyJourneyMaxIntensity', apply: (r: Robot) => applyJourneyMaxIntensity(r, localeId, 11), field: 'journeyMaxIntensity', value: 11 },
     ] as const;
@@ -601,15 +600,6 @@ describe('robotOptionsActions', () => {
       expect(stored()).toBe(16);
       applyJourneyMaxIntensity(robot, localeId, -1);
       expect(stored()).toBe(0);
-    });
-
-    it('applyJourney writes each of the three settings', () => {
-      const robot = makeRobot();
-      useLocaleStore.getState().addRobot(localeId, robot);
-      for (const journey of ['company', 'own', 'fleet'] as const) {
-        applyJourney(robot, localeId, journey);
-        expect(useLocaleStore.getState().getLocaleById(localeId)?.robots[0].journey).toBe(journey);
-      }
     });
   });
 

@@ -288,36 +288,6 @@ describe('localeStore', () => {
       });
     });
 
-    // The melody journey's setting (docs/specs/MELODY_JOURNEY.md §1.9; roadmap 92 Task 12).
-    describe('journey normalisation', () => {
-      const stored = () => useLocaleStore.getState().locales[DEFAULT_LOCALE_ID].robots[0];
-      const update = (updates: Record<string, unknown>) =>
-        useLocaleStore.getState().updateRobot(DEFAULT_LOCALE_ID, 'r1', updates as never);
-
-      it('stores each known journey', () => {
-        useLocaleStore.getState().addRobot(DEFAULT_LOCALE_ID, makeRobot('r1'));
-        for (const journey of ['own', 'company', 'fleet']) {
-          update({ journey });
-          expect(stored().journey).toBe(journey);
-        }
-      });
-
-      it('drops an unknown journey, keeping the stored value and the rest of the update', () => {
-        useLocaleStore.getState().addRobot(DEFAULT_LOCALE_ID, makeRobot('r1'));
-        update({ journey: 'fleet' });
-        update({ journey: 'galaxy', masterVolume: 0.4 });
-        expect(stored().journey).toBe('fleet');
-        expect(stored().masterVolume).toBe(0.4);
-        update({ journey: 7 });
-        expect(stored().journey).toBe('fleet');
-      });
-
-      it('keeps the field absent on a robot updated without it', () => {
-        useLocaleStore.getState().addRobot(DEFAULT_LOCALE_ID, makeRobot('r1'));
-        update({ masterVolume: 0.4 });
-        expect('journey' in stored()).toBe(false);
-      });
-    });
 
     // A robot's journey bound (docs/specs/MELODY_JOURNEY.md §1.9; roadmap 92 Tasks 27 and 38).
     describe('journey max intensity normalisation', () => {

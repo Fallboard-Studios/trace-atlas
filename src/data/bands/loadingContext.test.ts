@@ -3,7 +3,7 @@
 // ========================================
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
-import { getBand, setLoading, withLoading } from './loadingContext';
+import { currentSongBands, getBand, setLoading, withLoading } from './loadingContext';
 import { CLASSIC } from './classic';
 import { DEFAULT_LOADING, type LoadingIdentity } from './loadingIdentity';
 import type { BandKey } from './bandKeys';
@@ -23,6 +23,13 @@ vi.mock('./themes', async (importOriginal) => {
       float: { bpm: { min: 150, max: 160 } },
       anchor: { 'robot.rests': { min: 0, max: 10 } },
       shatter: {},
+      // How Busy Task 1: Trench names all three song keys, Floe the high end alone.
+      trench: {
+        'song.direction': { weights: { climb: 0, level: 1, fall: 0 } },
+        'song.low': { min: 10, max: 25 },
+        'song.high': { min: 40, max: 60 },
+      },
+      floe: { 'song.high': { min: 45, max: 65 } },
     },
   };
 });
@@ -134,5 +141,69 @@ describe('loadingContext (docs/specs/OFF_SCREEN.md assumption 15, plan Task 20)'
     expect(getBand('reverbSend').lit).toBe(1);
     // @ts-expect-error - a range band carries no lit share
     expect(getBand('bpm').lit).toBeUndefined();
+  });
+});
+
+// How Busy (docs/specs/HOW_BUSY.md §1.3; roadmap 100 Task 1): the three song bands of the loaded world, read as one
+// object by the callers that lay a section. The pure song modules are handed it; they never read the context.
+describe('currentSongBands (docs/specs/HOW_BUSY.md §1.3)', () => {
+  const TRENCH: LoadingIdentity = { theme: 'trench', aspects: {} };
+  const FLOE: LoadingIdentity = { theme: 'floe', aspects: {} };
+  const CLASSIC_SONG = {
+    direction: { weights: { climb: 7, level: 2, fall: 1 } },
+    low: { min: 20, max: 40 },
+    high: { min: 70, max: 100 },
+  };
+  const TRENCH_SONG = {
+    direction: { weights: { climb: 0, level: 1, fall: 0 } },
+    low: { min: 10, max: 25 },
+    high: { min: 40, max: 60 },
+  };
+
+  it('is the three song bands of Classic until a world installs a theme', () => {
+    expect(currentSongBands()).toStrictEqual(CLASSIC_SONG);
+  });
+
+  it('is the theme column after setLoading: Trench (injected) names all three', () => {
+    setLoading(TRENCH);
+    expect(currentSongBands()).toStrictEqual(TRENCH_SONG);
+  });
+
+  it('a theme naming one song key moves it and keeps the other two as Classic has them: Floe (injected)', () => {
+    setLoading(FLOE);
+    expect(currentSongBands()).toStrictEqual({ ...CLASSIC_SONG, high: { min: 45, max: 65 } });
+  });
+
+  it('a theme naming no song key reads as Classic: Float (injected) moves bpm alone', () => {
+    setLoading(CALM);
+    expect(currentSongBands()).toStrictEqual(CLASSIC_SONG);
+  });
+
+  it('follows the installed theme at each read, never a copy kept from an earlier one', () => {
+    setLoading(TRENCH);
+    expect(currentSongBands()).toStrictEqual(TRENCH_SONG);
+    setLoading(DEFAULT_LOADING);
+    expect(currentSongBands()).toStrictEqual(CLASSIC_SONG);
+  });
+
+  it('withLoading installs the theme for the duration of fn and restores what was installed before, not Classic', () => {
+    setLoading(FLOE);
+    const inside = withLoading(TRENCH, () => currentSongBands());
+    expect(inside).toStrictEqual(TRENCH_SONG);
+    expect(currentSongBands()).toStrictEqual({ ...CLASSIC_SONG, high: { min: 45, max: 65 } });
+  });
+
+  it('withLoading restores the song bands after a throw', () => {
+    expect(() =>
+      withLoading(TRENCH, () => {
+        throw new Error('boom');
+      }),
+    ).toThrow('boom');
+    expect(currentSongBands()).toStrictEqual(CLASSIC_SONG);
+  });
+
+  it('aspects in the identity never move a song band', () => {
+    setLoading({ theme: 'trench', aspects: { melody: ['hypnotic'] } });
+    expect(currentSongBands()).toStrictEqual(TRENCH_SONG);
   });
 });

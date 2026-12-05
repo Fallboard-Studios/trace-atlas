@@ -173,7 +173,10 @@ describe('AudioDebugHud', () => {
   describe('the song line', () => {
     const songText = (container: HTMLElement) =>
       [...container.querySelectorAll('.audio-debug-hud > div')].map((d) => d.textContent!).find((t) => t.startsWith('song '));
-    const INTRO = { songIndex: 0, section: { index: 0, start: 100, bars: 12, hold: 2 as const, cast: ['f1', 'f2'] } };
+    const INTRO = {
+      songIndex: 0,
+      section: { index: 0, start: 100, bars: 12, hold: 2 as const, map: [50, 50], take: 1, groups: [{ ids: ['f1', 'f2'], from: 100, to: 111, weight: 1 }] },
+    };
 
     beforeEach(() => {
       clock.measure = 0;
@@ -187,7 +190,7 @@ describe('AudioDebugHud', () => {
     it("names the locale's song at the current measure, and moves on with the measure", () => {
       clock.measure = 104;
       const { container } = render(<AudioDebugHud />);
-      expect(songText(container)).toMatch(/^song 0 · intro 1\/\d+ · bar 5\/12 · hold 2 · cast 2$/);
+      expect(songText(container)).toMatch(/^song 0 · intro 1\/\d+ · bar 5\/12 · hold 2 · out 2$/);
       act(() => {
         clock.measure = 105;
         for (const l of clock.listeners) l(105);
@@ -200,10 +203,13 @@ describe('AudioDebugHud', () => {
       const { container } = render(<AudioDebugHud />);
       act(() => {
         useLocaleStore.getState().setLocaleData(DEFAULT_LOCALE_ID, {
-          song: { songIndex: 0, section: { index: 1, start: 112, bars: 24, hold: 2, cast: ['a1', 'a2'] } },
+          song: {
+            songIndex: 0,
+            section: { index: 1, start: 112, bars: 24, hold: 2, map: [50, 50], take: 1, groups: [{ ids: ['a1', 'a2'], from: 112, to: 135, weight: 1 }] },
+          },
         });
       });
-      expect(songText(container)).toMatch(/^song 0 · chorus 2\/\d+ · bar 1\/24 · hold 2 · cast 2$/);
+      expect(songText(container)).toMatch(/^song 0 · chorus 2\/\d+ · bar 1\/24 · hold 2 · out 2$/);
     });
 
     it('shows a dash with no song on the locale', () => {

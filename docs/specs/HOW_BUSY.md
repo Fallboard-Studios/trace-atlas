@@ -17,9 +17,11 @@
 **Crawford answered §7.4's eight questions on 2026-12-04:** one branch; join ratings; the level behind as his Volume
 at three quarters (not the default); the fade as written; the group in front admitted first on a low Robot Load (not
 the default); all thirteen theme rows; "as written" moved from 50 to 25 (his number); the three CLAUDE.md lines.
-§7.1's ten were put to him in plain terms with them and he struck none. Nothing is built. The plan is
+§7.1's ten were put to him in plain terms with them and he struck none. The plan is
 [docs/tasks/HOW_BUSY.md](../tasks/HOW_BUSY.md). §7.2 lists what this spec filled in on its own and §7.3 holds every
-first-cut number in one place; both are still his to strike, and Gate A measures the numbers.
+first-cut number in one place. **Built 2026-12-04 to 2026-12-05** on `feature/how-busy`. Gates A and B passed with
+nothing moved. [§8, "As built"](#8-as-built) records the gates, the cost, every departure and what was left as it
+is, and §8.7 the five-axis review, his answer to its one question and its follow-ups. The merge is Crawford's PR.
 
 **Where the facts come from.** Everything marked **(code)** was read on 2026-12-04 on `docs/how-busy-intent`, which
 sits on `main` at d8a9940b with roadmap 99 merged and archived (PRs #676, #677). Numbers marked **(measured)** are the
@@ -60,7 +62,7 @@ fourth removes a control that only stops meaning something once the third exists
 
 - **Development is a seeded walk that knows nothing of the song.** `barOnMeasure`
   ([melodyRegistry.ts](../../src/engine/audioEngine/melodyRegistry.ts)) reads `robotJourney(robot, worldKey, bpmTop)`
-  and `journeyAt(journey.key, bounds, measure)` ([melodyJourney.ts](../../src/engine/melodyJourney.ts)) for a robot's
+  and `journeyAt(journey.key, bounds, measure)` (`melodyJourney.ts`, removed by this phase) for a robot's
   **position** (whole changes from home), its **trip** and its **level** (−1 to 1), and hands the position to
   `developMelody` with `{ key, trip }` as the variation
   ([melodyDevelopment.ts](../../src/engine/melodyDevelopment.ts)). The walk starts at home on measure 0 and is keyed on
@@ -987,6 +989,9 @@ eight questions and struck none of these, so each stands.
 
 Every number below is Claude's unless marked his. Strike or change any on paper; Gate A's run then measures them.
 
+**Gate A, 2026-12-05:** Crawford's word, after Phase 6: "all sounds good". Every number below is kept as it stands;
+the plan's Results hold the run ("Gate A") and his words ("Gate A decisions").
+
 | What | First cut | Constant or band |
 |---|---|---|
 | The brackets | 33, 50, 66, 75 (**his**) | — |
@@ -1086,3 +1091,165 @@ keeps its text as asked; his answer follows it. Three are not the default: Q3, Q
   - **Answer: the three lines,** their wording shown to him before the commit. Q5's answer adds the Audio Load
     budget's new rank to what `docs/AUDIO_SYSTEM.md` describes; if its CLAUDE.md line needs a word for that, it is
     shown with the three.
+
+## 8. As built
+
+Built on `feature/how-busy`, from `main` after the docs merged (PR #678). That is Tasks 1 to 45 of
+[the plan](../tasks/HOW_BUSY.md), with 18b and 30b, built 2026-12-04 to 2026-12-05. Phases 5 and 6 were built at his
+word before Gate A. Both gates passed on 2026-12-05 and moved nothing. The merge is Crawford's PR, and Task 46 (the
+archive) follows it. The plan's Results hold every table.
+
+### 8.1 Gate A (Crawford, 2026-12-05)
+
+His word, after Phase 6: **"all sounds good."** It is read as Gate A kept whole. Every first cut of §7.3 stands as
+the busy run measured it, as §7.3 records, and so do his two changed answers: Q7 ("as written" at 25) and Q5 (the
+group in front admitted first). The busy run (`npm run sketch:busy`) met every §5.5 number. Four things were put to
+him under "Worth his eye", and he moved none:
+- joins partway are rare: none in a song at the median, at most 4 at 25 BPM;
+- a join's fall in points, before the fade spreads it;
+- back-to-verse peaks on its outro in 65 of 141 songs;
+- four themes (Float, Trench, Floe, Open Water) have one to three songs never at as written.
+
+### 8.2 Gate B (Crawford, 2026-12-05)
+
+His word, after Phase 6 with the listen links: **"all sounds good."** It is read as passed with nothing moved:
+- the level behind (`BEHIND_VOLUME`, 0.75);
+- the fade's odds and length;
+- a join's thinning;
+- "as written" at 25;
+- the admission as Task 18b's rank.
+
+Which worlds and which devices he heard is not recorded.
+
+### 8.3 The cost (§5.3, A20: reported, no bar)
+
+`entriesForStep` was timed on Kryndara's twelve robots, two companies seated:
+- **18.7 µs a step** with a rating that moves every bar;
+- **8.8 µs** with every robot held at as written;
+- at the top tempo (200 BPM) a step is 75 ms, so the moving read is 0.025 % of one.
+
+The slowest single step, 1.7 to 2.6 ms, came in both reads, so it does not come from the moving rating. It is most
+likely the runtime pausing (plan Results, "Task 40").
+
+### 8.4 Where the build departs from this spec
+
+Each item is in the plan's Architecture Decisions or a task's "As built".
+
+**Where the code lives**
+- **The modules take data, and import one way:** `songForm.ts` → `sectionGroups.ts` → `songMap.ts`. §2's
+  signatures read a song by `songIndex`, which would make an import cycle. So:
+  - the two new modules are handed the song's sections and groups;
+  - `songForm.ts` assembles them;
+  - `songGroups` lives in `songForm.ts`, not in `sectionGroups.ts`;
+  - `sectionMapsOf` lays every section map of a song at once, because A3 centres them over the whole song.
+- **`SongBands` lives in `bandKeys.ts`,** with the other band kinds, not in `songMap.ts`.
+- **`SongEnv.bands` is optional** and reads as Classic's when absent. The three live callers (the tick, the engine's
+  read and the start) hand in `currentSongBands()`, each tested under a theme.
+
+**The order of the work**
+- **The themes' columns came before Gate A** (Task 2), not after Journey's removal as §6's rough order had it, so the
+  busy run could print every theme.
+
+**The bands and the maps**
+- **Anchor's column names two song keys, not three.** Its direction in §7.3 is Classic's, and a column names no band
+  equal to Classic's.
+- **A run of small sections is one line** on the section map. It runs from the drawn section before the run to the
+  one after it. §1.4 runs each small section to its neighbours, which goes round in a circle when two come in a row
+  (`back-to-verse`'s chorus outro and verse intro).
+- **A small section that closes a song** ends on the song map's last point.
+- **"Within 2 of the song map"** (§5.1) holds for 99.9 % of songs, not all. It fails where a point is held at 0 or
+  100.
+
+**The groups**
+- **A borrower re-derives its neighbour's groups on its own first bar,** at the tempo and with the companies then. It
+  takes the neighbour's order, weights, take and `own`, and no fade. The spec did not say where a borrower's weights
+  and take come from.
+- **"A few points" (§5.1) is 4** in the no-step test.
+- **Seconds to bars is one function,** `barsFor`, rounded up as `recallLeadBars` rounds. A fade's bars are the
+  exception: `JOIN_FADE_SECONDS` rounded to the nearest bar, at least one, at most half the spell (`fadeBarsFor`,
+  exported). With the first cuts that cap never binds.
+- **Every group behind is rolled for its own melodies, freelancers too.** A freelancer group's roll changes nothing,
+  because freelancers have no seats, so the busy run and the `?debug` line count and mark `own` on companies alone.
+
+**Fullness in the engine**
+- **The engine reads the measure once.** `seatsForMeasure` became `readsForMeasure`: a `MeasureRead` (seats, parts,
+  place) for each of the last two measures. `sectionOn` lays a measure one ahead at the engine's tempo, as the tick
+  will lay it.
+- **`entriesForStep` gains the parts and the place.**
+- **What is left of `robotJourney`** is `developmentOptionsOf` in `melodyDevelopment.ts`. `worldKeyOf` moved to
+  `src/utils/worldKey.ts`.
+
+**The bus**
+- **The fade is written step by step, not as one ramp a bar** (§1.10). Each step writes the moved buses with the
+  lifts' one-tick ramp, so a fade is sixteen short ramps a bar. One ramp a bar would be cut short by every other bus
+  write: a Volume edit, a swell, Highlight, a rebuilt voice. A fade's first write lands as a point, so the bus is at
+  the fade's floor before the first note.
+- **Outside its spell a robot's fade share is 1.** A14's nearer end applies to fullness only. Applied to the fade, a
+  robot soloed in its station would be silent before its group faded in.
+- **`writeBusLifts` skips a robot with a station fade** (Task 29), so a fade in's first write cannot cut the
+  station's ramp.
+
+**Beyond the plan**
+- **The seats line reads `ownIds`,** as the engine does (Task 31). It had been seating a company on its own melodies.
+- **Max Intensity fills its row alone.** At 390 px that row and its panel are shorter by the radio's height (Task 34).
+- **One more test case went** than Task 33 named: Task 23's parity check against the walk.
+
+### 8.5 Found and left as it is
+
+Each was put to him with a gate's report, and none moved:
+- **After a leave partway,** the groups left rise about 10 points on one bar, with no fade (Task 40, look 4).
+- **The borrower's risk happened:** after a tempo drag inside a last chorus, its four-chord outro borrowed three groups
+  where it would have borrowed two, and the freelancers were called back out for it, on time (Task 40, look 7).
+- **A link or a save cannot carry a deleted company.** The payload diffs only the companies still live. The gap is
+  the session diff's (roadmap Phases 20 and 21), not this phase's.
+- **A tempo set before Power on does not reach the opener's first section,** which was laid when the world was
+  built.
+- **For a moment around a bar line,** the engine's seats and `useIsChair`'s can differ (Task 27).
+- **Kryndara's company 1 never got busier on the look.** Its attack moved slow while it played, and the floor that
+  gives held its bar as written (Checkpoint E).
+- **The look on Kryndara had 2,742 underruns in three minutes,** headless and not measured against `main`
+  (Checkpoint E).
+- **At 20 and 25 BPM,** more robots land a bar late on a song's first bar after a one-bar gap (Task 16).
+- **No spell starts or ends partway on Kryndara at its own tempo.** Its own tempo is 89 BPM, so Checkpoint C's Look
+  is pointed at (4, 18) at 80 BPM, and it is his.
+- **The lore label "Drift Reach"** still suggests the journey (Task 39).
+
+### 8.6 Backlog 98
+
+**Not seen.** No run dragged the tempo up across an outro, the drag backlog 98 needs. The nearest was a drag down
+(look 7 above), and its outro had groups out throughout. As §1.12 said, the cause is untouched: a robot recalled on
+the old forecast keeps its moves. Backlog
+[98](../todo/backlog.md#98-songs-a-tempo-drag-up-can-empty-an-outro-for-two-bars) stays open.
+
+### 8.7 The five-axis review (2026-12-05)
+
+`code-review-and-quality`'s five axes, run on Tasks 1 to 45 at `35e85d50`. The verdict was approve. 43 conditions in
+the new code were flipped one at a time: 41 failed a test, one changes nothing (a borrower's neighbour laid on the
+wrong side gives the same groups), and one was a real gap.
+
+**His answer to its one question: A, "keep it".** The spec did not say whether the level behind (§1.9) reaches a
+robot nothing else moves. It does, and that is now the rule: Solo plays a robot as it sits in the mix.
+- **A soloed robot** takes no station fade, so it follows its group's level wherever its group goes: at a bar line
+  it moves 6.5 to 10 dB as its group goes from in front to behind or out, or back.
+- **A late robot,** still swimming home with no fade yet after the next section starts, comes back up to its full
+  Volume on that bar line. The sims count none.
+
+B, which he did not pick, would have played both at the robot's own Volume.
+
+**Built from it, at his word ("add the test and fix the nits"),** each its own commit:
+- **The gap's test.** On a world's first step a quiet robot behind takes its first floor lift and its level behind
+  together; `takeBusLifts` keeps the lift a point. `AudioEngine.floor.test.ts` now pins it, and fails with the line
+  cut to the floor's `first` alone.
+- **The rating brackets are written once.** `sectionGroups.ts` exports `BRACKET_TOPS`, `bracketOf`, `bracketFloor`
+  and `placeInBracket`; `ownOddsAt` is the straight line on `placeInBracket`, and the busy run imports them in place
+  of its copies.
+- **`partsAt` works out a bar's shares once a call,** not once a group.
+- **`runEnd` is none** for a robot with no spell in the first section, as `spellOf` and `entranceOf` are. It had
+  thrown on a `!`. Neither caller asks it that.
+
+**Left, not asked for:**
+- `AudioEngine.ts` is 2,058 lines. The measure read (`MeasureRead`, `readsForMeasure`, `sectionOn`, `readOn`) could
+  move under `audioEngine/`, as `busLifts.ts` did in roadmap 99.
+- `busyRun.ts`'s header says it uses no Tone, but `regenerateMelody` brings the engine in. It runs only in the sketch
+  harness and its tests.
+- The PR is 59 commits, because of Q1's one branch; it reads phase by phase.

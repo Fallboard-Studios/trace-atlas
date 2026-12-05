@@ -143,6 +143,15 @@ export const CLASSIC: BandTable = {
   humanize: { min: 2, max: 6 },
   'lfoLink.lpf.frequency': { min: 5, max: 60, lit: 0.66 },
 
+  // ---- The song map (docs/specs/HOW_BUSY.md §1.3, §7.3) ----------------------------------------------------------
+  // What a song's map is drawn from, first cuts for Gate A's run. The direction is a weighted pick in the order climb,
+  // level, fall: 7 to 2 to 1, so seven songs in ten start low and fill out (Crawford: "most will start at low numbers
+  // and get more intense"). The two ends are ratings, 0 to 100, each an even draw in its band; the low band sits wholly
+  // under the high band, so a climb always rises and a fall always drops. A level song holds the midpoint of the two.
+  'song.direction': { weights: { climb: 7, level: 2, fall: 1 } },
+  'song.low': { min: 20, max: 40 },
+  'song.high': { min: 70, max: 100 },
+
   // ---- Robots (spawnSystem.ts, robotFieldDerivation.ts) --------------------------------------------------------------
   // ADSR. Roadmap Phase 9 unified attack/decay/release to one flat 0-5 s range, kept narrower than the Ping Contour
   // drawer's 0-10 s edit range; all three have since been narrowed to their sliders' 0-2 s (ENVELOPE_TIME_MAX_SECONDS),

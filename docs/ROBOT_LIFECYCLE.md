@@ -6,15 +6,18 @@ doing on screen, on wall-clock time: work sites, charging stations, recall and t
 
 Robot Lifecycle (Roadmap Phase 7) replaced the dynamic spawn/despawn/persistence machinery that
 existed through Phases 4–6 as test scaffolding. A locale's roster is created once, in full, at
-locale load. Every robot cycles between `Docked` and `Active` for the rest of the session, cast by
-the song form (roadmap 97, below). Nothing is ever removed from the roster.
+locale load. Every robot cycles between `Docked` and `Active` for the rest of the session, sent out
+by the song form (roadmaps 97 and 100, below). Nothing is ever removed from the roster.
 
 The Song Form (Roadmap 97, [spec](specs/SONG_FORM.md), [plan](tasks/SONG_FORM.md),
 [SONG_SYSTEM.md](SONG_SYSTEM.md)) decides who is out: a world plays songs built from sections, each
-section has a **cast** read from the companies on its first bar, and each measure the step writes
-every robot's two moves from the section playing and the sections to come. A company comes out and
-goes home whole, recalled together and waiting at its ports so its sound ends on the section's last
-bar line, as the next cast lands; the battery is a gauge that follows the moves. Before it, from
+section lays out its **groups** from the companies on its first bar, and each measure the step writes
+every robot's two moves from the section playing and the sections to come. Since roadmap 100 ("How
+busy", [spec](specs/HOW_BUSY.md)) a section's own group, the group in front, is out for all of it,
+and the groups behind for their **spell** of it, which the rating on the section's map sets. A group
+comes out and goes home whole, recalled together and waiting at its ports so its sound ends on a bar
+line (the section's, or its spell's), as the next group lands; the battery is a gauge that follows the
+moves. Before it, from
 2026-11-20 (roadmap 94, [spec](specs/COMPANIES_TOGETHER_ON_JOURNEY_TURNS.md)), each group (a company,
 or one freelancer) came and went on its journey's turns by a plan drawn ahead, and the last group out
 stayed; until then a robot was recalled when its own battery reached 10 and undocked when it reached
@@ -40,7 +43,7 @@ either state machine.
 5. **One seam to the visuals**: the tick writes docking and battery, then calls `onLifecycleChange(localeId, robotId, to)` for the transitions that have a visual consequence. It never starts a swim, writes a position or picks a job itself.
 6. **The dock mutes; Solo beats it**: a robot in its station (`Docked`, or `Undocking` on its way out, and `'charging'`) is silent because of where it is (`isDockMuted(docking, activity)` in `src/utils/robotAudibility.ts`), never because of its `audioMode`. The silence begins at `'charging'`, not at the `Docked` landing: a recalled robot is heard all the way home, through the swim and its station fade, and a `Docked` robot that is `'returning'` or `'entering'` still sounds (backlog 84, [specs/PLAY_UNTIL_IN_THE_STATION.md](specs/PLAY_UNTIL_IN_THE_STATION.md) §1.3; `activity` is a required parameter, so no reader can leave it out). `audioMode` is the user's alone (Robot Options' and the company screen's Monitor Mode: Auto, Mute, Solo, Highlight; Auto is `'none'`), and nothing in the lifecycle writes it, so a Solo, Mute or Highlight survives every dock and undock (Crawford, 2026-11-11; until then the landings wrote `'mute'` and `'none'` over it). A soloed robot is heard even in its station; Auto and Highlight never make a robot in its station heard. A Highlight counts only while its robot is heard: one in its station, silenced by another robot's Solo, or standing by is not in the live Highlight set the Audio Load budget pushes, so it dips nobody (backlog 81, [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#audio-load-budget)). The melody stays registered the whole time, exactly like an `Active` robot's. The `AudioEngine` voice does not: the Audio Load budget stands every muted robot by — muted by the user, or by the dock unless soloed — so the voice is released after its last note and rebuilt when the budget admits the robot again (backlog 67's G1, [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#audio-load-budget)). The rule is enforced at the note trigger (`isRobotAudible` in `triggerWithCap`).
 7. **Animation never touches audio**: every work-loop timeline callback calls only work-loop functions or store writes, never `AudioEngine` (the Strict Separation guardrail). Animation speed doesn't follow the music, except that a job's length is read from the tempo when it starts (`jobDuration(bpm)`).
-8. **A pause freezes measures; the day runs**: the power rocker pauses the world rather than tearing it down (`docs/specs/OFF_SCREEN.md` assumption 5; [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#power-is-a-pause)). The AudioContext is suspended, so the measure tick, and with it the song, the battery gauge, the transition hold, the chords and the melody journey, stop where they are and continue from there on resume — a replay by elapsed measures is unaffected, since no measure elapsed. The work loop's clock is shifted by the paused span and its `'world'` timelines are paused in place, so every robot is where it was and every site cooldown means what it did. The in-world day is wall clock (`DAY_DURATION_MS` from `dayStartTimestamp`) and is never gated: the light moves on while the tablet is off, and a world resumed after ten minutes resumes into a later hour.
+8. **A pause freezes measures; the day runs**: the power rocker pauses the world rather than tearing it down (`docs/specs/OFF_SCREEN.md` assumption 5; [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#power-is-a-pause)). The AudioContext is suspended, so the measure tick, and with it the song, the battery gauge, the transition hold, the chords and each group's fullness, stop where they are and continue from there on resume — a replay by elapsed measures is unaffected, since no measure elapsed. The work loop's clock is shifted by the paused span and its `'world'` timelines are paused in place, so every robot is where it was and every site cooldown means what it did. The in-world day is wall clock (`DAY_DURATION_MS` from `dayStartTimestamp`) and is never gated: the light moves on while the tablet is off, and a world resumed after ten minutes resumes into a later hour.
 
 ## Data Structures
 
@@ -80,8 +83,8 @@ docking: DockingState;
 dockingHoldUntilMeasure?: number;
 /** 0-100, fractional. A gauge: falls while out, rises while home. Seeded at spawn. */
 batteryLevel: number;
-/** The measure this robot next lands Active on: the first bar of the first section that casts it. Set while home,
- *  written again from the form every measure. */
+/** The measure this robot next lands Active on: the first bar of its first spell to come. Set while home, written
+ *  again from the form every measure. */
 entersAtMeasure?: number;
 /** The last bar of its run, which it fades over; its sound ends on the bar line after. Set while out, written again
  *  from the form every measure. */
@@ -103,7 +106,8 @@ All of these are plain JSON. None of `job`, `activity`, `stationId`, `siteId` or
 replayed or saved in a session (see [SESSION_STORAGE.md](SESSION_STORAGE.md)). The two move
 fields are live lifecycle state like `docking`: replayed, never saved, linked or shown; a loaded
 world starts again from "Roster Creation". So is the locale's song (`Locale.song`, a `SongState`:
-the song's number and the section playing as it was laid out), which the tick writes on the measure
+the song's number and the section playing as it was laid out, its map and its groups with their
+spells included), which the tick writes on the measure
 a section begins ([SONG_SYSTEM.md](SONG_SYSTEM.md#what-is-worked-out-and-what-is-remembered)). Timelines, site cooldowns and DOM refs live outside the
 store.
 
@@ -121,7 +125,8 @@ Docked ─────────────────────▶ Undock
 ```
 
 The step is `stepSongLifecycle(roster, song, measure, env)` (`robotSystems.ts`, roadmap 97), `env`
-the tempo and the world's key (`SongEnv`), the song carried from step to step; it returns
+the tempo, the world's key and the theme's song bands (`SongEnv`), the song carried from step to
+step; it returns
 `{ roster, song }`. One pass over a working copy in roster order, pure: the song moves on first
 (`stepSong`), the forecast of the sections to come is read once, each robot's two moves are written
 from them (see "The song decides who is out"), each robot moves at most one state, and each battery
@@ -133,8 +138,8 @@ steps its gauge.
 - **`Undocking` → `Active`**: on its hold, the entrance; the entrance is spent.
 - **`Active` → `Recalled`**: the lead before its exit (`exitsAtMeasure − recallLeadBars(bpm)`), held
   until the bar line after its exit. `beginRecall` writes the docking state and hold, then calls
-  `onLifecycleChange(…, 'recalled')` (see "Recall" below). Every member of a cast whose run ends on one
-  bar is recalled on the same measure.
+  `onLifecycleChange(…, 'recalled')` (see "Recall" below). Every member of a group whose run ends on
+  one bar is recalled on the same measure.
 - **`Recalled` → `Docked`**: on its hold; the exit is spent.
 - **The holds**: an `Undocking` robot's is its entrance; a `Recalled` robot's is the bar line after its
   exit, so its sound can end there (see "Recall"). A move that is overdue (a company edit or a tempo
@@ -142,51 +147,66 @@ steps its gauge.
   one tick. No visual's duration governs a landing: a late member can land on `Docked` while it is
   still on its way in, and the work loop simply finishes the trip.
 - **Never silent inside a song, silent in the gap.** There is no stay: inside a song every section
-  casts someone, so nobody has to be kept out, and the gap after a song casts nobody, so every robot
-  out goes home and the sound stops together on the song's last bar line. The rule reads company
-  membership only, never `audioMode` or the Audio Load budget. At a steady tempo the always-on song
-  sim holds both halves over the grid; a tempo drag upward can leave an outro with nobody out for
-  two bars (backlog [98](todo/backlog.md#98-songs-a-tempo-drag-up-can-empty-an-outro-for-two-bars)).
-- **A tempo change** (spec §1.12): nothing is rescaled. The section playing keeps its bars and hold;
-  the lead is read in bars at the new tempo on the next tick, and the next section takes its hold from
-  the tempo on its first bar. A big jump upward late in a section can recall a robot with less than
-  its trip left: it is a late member and plays until it is in its station. A `Recalled` or
-  `Undocking` robot keeps its hold.
-- **A company edit** (spec §1.12): the section playing keeps its cast, so a moved robot stays where it
-  is, out or home. The moves read the forecast, cast from the companies as they now stand, so the
+  has its group in front out for all of it, so nobody has to be kept out, and the gap after a song
+  has nobody out, so every robot out goes home and the sound stops together on the song's last bar
+  line. The rule reads company membership only, never `audioMode` or the Audio Load budget. At a
+  steady tempo the always-on song sim holds both halves over the grid; a tempo drag upward can leave
+  an outro with nobody out for two bars (backlog
+  [98](todo/backlog.md#98-songs-a-tempo-drag-up-can-empty-an-outro-for-two-bars), not fixed by
+  roadmap 100; an outro with more than one group out is harder to empty).
+- **A tempo change** (spec §1.12): nothing is rescaled. The section playing keeps its bars, hold and
+  groups' spells, in bars; the lead is read in bars at the new tempo on the next tick, and the next
+  section is laid at the tempo on its first bar (its hold, and its spells' edges and least in bars).
+  A big jump upward late in a section can recall a robot with less than its trip left: it is a late
+  member and plays until it is in its station. A `Recalled` or `Undocking` robot keeps its hold. A
+  borrower is laid fresh beside its neighbour, so a drag inside the section before it can change which
+  groups it has out and call a group back out for it.
+- **A company edit** (spec §1.12): the section playing keeps its groups, so a moved robot stays where
+  it is, out or home. The moves read the forecast, laid from the companies as they now stand, so the
   edit reaches the sections to come on the next tick. An edit in a section's last 24 seconds is put
   right on the bar line, which reads the companies fresh: a robot already `Recalled` that the new
-  cast wants keeps its hold, lands `Docked` and comes straight back out, a state a measure (in the
-  work loop a turn-back, if it is not yet in its station), and one left `Active` that the cast does
-  not want leaves at once, recalled on that tick and held the lead and one bar.
+  groups want keeps its hold, lands `Docked` and comes straight back out, a state a measure (in the
+  work loop a turn-back, if it is not yet in its station), and one left `Active` that they do not
+  want leaves at once, recalled on that tick and held the lead and one bar.
 - **Landing effects** (`landOnActive`/`landOnDocked` in `robotSystems.ts`) are where audio and
   docking authoritatively change; each then calls the seam.
 
 ### The song decides who is out (roadmap 97)
 
-The form is [`src/engine/songForm.ts`](../src/engine/songForm.ts), pure; what a setlist, a section
-and a cast are, and the tables, are in [SONG_SYSTEM.md](SONG_SYSTEM.md). The step reads two things
-of it: the section playing, as it was laid out on its first bar (its first bar, bars, hold and cast),
-and the forecast, the sections after it through the next song's first, laid out as they would be at
-the tempo and the companies now. From those it writes each robot's two moves every measure
-(`writeSongMoves`):
+The form is [`src/engine/songForm.ts`](../src/engine/songForm.ts), pure; what a setlist, a section,
+a group and a spell are, and the tables, are in [SONG_SYSTEM.md](SONG_SYSTEM.md#how-busy-roadmap-100).
+The step reads two things of it: the section playing, as it was laid out on its first bar (its first
+bar, bars, hold, map, take and groups, each group with its spell), and the forecast, the sections
+after it through the next song's first, laid out as they would be at the tempo, the companies and
+the theme now. From those it writes each robot's two moves every measure (`writeSongMoves`), reading a
+robot's spell in a section with `spellOf`:
 
 | Robot | Its move |
 |---|---|
-| `Active`, in the playing section's cast | `exitsAtMeasure` is the last bar of its **run**: the unbroken row of sections, from the one playing, that cast it |
-| `Active`, not in the playing cast | It leaves at once: the exit it has if that is sooner, or the lead from now |
-| `Docked`, in the playing cast | `entersAtMeasure` is the next measure |
-| `Docked`, cast by a section to come | `entersAtMeasure` is the first bar of the first section that casts it; none if no section to come does |
+| `Active`, inside its group's spell on the measure | `exitsAtMeasure` is the last bar of its **run** (`runEnd`): its spell's last bar, and on through the next section's spell while one ends on its section's last bar and the next starts on its section's first |
+| `Active`, outside any spell on the measure | It leaves at once: the exit it has if that is sooner, or the lead from now |
+| `Docked`, inside its group's spell | `entersAtMeasure` is the next measure |
+| `Docked`, with a spell to come | `entersAtMeasure` is that spell's first bar (`entranceOf`): later in the section playing, else the first in the sections to come; none if there is none |
 | `Undocking` or `Recalled` | It keeps its hold and its moves |
 
-- **Everyone changes on one bar line.** At a boundary the leaving cast is recalled the lead before
-  the section's last bar and lands `Docked` on the bar line after it, as the arriving cast, which
-  began `Undocking` one bar before, lands `Active`. The station fade ends the leavers' sound on that
-  bar line.
-- **A robot cast by two sections in a row stays out:** a verse company plays through the verse
-  outro; a chorus company plays the outro and then goes home.
-- **The ending** needs nothing of its own: the gap casts nobody, so every run ends on the song's last
-  bar. The next song's first cast begins `Undocking` on the gap's last bar.
+- **A group comes out and goes home whole, on one bar line:** a section's bar line, or its spell's.
+  At a boundary the leaving groups are recalled the lead before the section's last bar and land
+  `Docked` on the bar line after it, as the arriving groups, which began `Undocking` one bar before,
+  land `Active`. The station fade ends the leavers' sound on that bar line.
+- **A join partway.** A group behind whose spell starts partway is laid on the section's first bar,
+  and a spell never starts inside the lead of it (`SPELL_EDGE_SECONDS`, 24 s), so the group has its
+  24 seconds and its bar of undocking: it begins `Undocking` the bar before its spell and lands
+  `Active` on its first bar, whole. A join on a section's first bar is in the forecast, as any
+  boundary is. A join may fade in on the bus; the lifecycle does not know
+  ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md)).
+- **A leave partway.** A group whose spell ends partway is recalled the lead before its spell's last
+  bar and lands `Docked` on the bar line after it, as the others play on. It has no fade of its own:
+  it plays its way home and the station fade ends it, as for every robot going home.
+- **A robot out in two sections in a row stays out** when its spell runs to the first section's last
+  bar and its next spell starts on the next section's first: a verse company plays through the verse
+  outro, and a group behind out to a chorus's end plays the outro and then goes home.
+- **The ending** needs nothing of its own: the gap has nobody out, so every run ends on the song's
+  last bar. The next song's first groups begin `Undocking` on the gap's last bar.
 - **The lead** (`recallLeadBars`): `RECALL_LEAD_SECONDS` (24) in bars at the tempo, rounded up: 2,
   4, 6, 10 and 20 bars at 20, 40, 60, 100 and 200 BPM.
 
@@ -399,11 +419,11 @@ If a robot lands on `Active` again before it is inside its station, it turns bac
   `Active` guard (exit again) for a landing that skipped the seam.
 
 **A turn-back can't happen at a steady tempo with the companies unchanged.** A robot is recalled the
-lead before the last bar of its run and goes in on the bar line after it, and at least one section
-that does not cast it lies between that bar line and the next that does, so it is in its station
-before it is `Active` again —
+lead before the last bar of its run and goes in on the bar line after it, and a spell that starts or
+ends partway is never within the lead of its section's ends, so it is in its station before it is
+`Active` again —
 the loop sim measures 0 turn-backs at 20, 110 and 200 BPM on the song step. Two paths remain: a
-**company edit in a section's last 24 seconds** that casts a robot already recalled (see "The
+**company edit in a section's last 24 seconds** that puts a robot already recalled in a group out (see "The
 Docking State Machine"), and a **hidden tab**: the browser slows GSAP, but the Transport keeps ticking, so the lifecycle runs
 ahead of the visuals. Because every decision reads `docking`, the visuals converge however far
 behind they fall. `workLoop.integration.test.ts` drives both turn-back cases at 200 BPM by running
@@ -423,7 +443,7 @@ moves the form has just written (so a robot landing this tick finishes its phase
 | Out (`Active` or `Recalled`) with an exit not yet passed, above 10 | a straight line to `BATTERY_CRITICAL_THRESHOLD` (10) on the bar line after the exit |
 | Out with no exit, or at or under 10 | loses `BATTERY_EASE_SHARE` (⅛) of its level; never reaches 0 |
 | Home (`Docked` or `Undocking`) with an entrance | a straight line to `BATTERY_FULL_THRESHOLD` (100) on the entrance |
-| Home with no entrance yet (no section to come casts it) | gains ⅛ of what is missing; never reaches 100 |
+| Home with no entrance yet (no spell to come for it) | gains ⅛ of what is missing; never reaches 100 |
 
 So the battery falls on every measure a robot is out and rises on every measure it is home, holds
 included, reads 10 as its sound ends and 100 as it comes out, and never jumps or sits still. With
@@ -512,10 +532,10 @@ the docking state alone, and the Audio Load budget releases the voice (rule 6).
 **No melody changes at a docking.** Docking pitch drift (a re-roll of a quarter of a robot's notes
 at every `Docked` landing, with the dock-cycle count it read) was removed by roadmap 92, the melody
 journey ([specs/MELODY_JOURNEY.md](specs/MELODY_JOURNEY.md) §1.11): it ignored the robot's Note
-Variance set, any composition edit wiped it, and it happened while the robot was silent. A robot's
-melody now develops on its journey, measure by measure, whether it is docked or not, and that is a
-pure function of the measure ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-melody-journey-roadmap-92)),
-so the lifecycle has no part in it.
+Variance set, any composition edit wiped it, and it happened while the robot was silent. Since
+roadmap 100 a robot's melody develops by its group's fullness on the bar, a pure function of the
+laid section and the measure ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#fullness-roadmap-100)), so the
+lifecycle has no part in it.
 
 ## Deterministic Replay (Roadmap Phase 20.5 — World Clock)
 
@@ -535,7 +555,7 @@ that moment. Elapsed measures for replay purposes is always
 
 **`SongLifecycleSnapshot`** (`robotSystems.ts`, roadmap 97) — the subset of `Robot` a replay reads
 or writes, deliberately narrower than `Robot`: `id`, `docking`, `batteryLevel`,
-`dockingHoldUntilMeasure`, `companyId` (the cast reads it) and the two move fields
+`dockingHoldUntilMeasure`, `companyId` (the groups read it) and the two move fields
 (`entersAtMeasure`, `exitsAtMeasure`). `toLifecycleSnapshot` builds it from a live robot.
 `RobotLifecycleSnapshot` (`id`, `docking`, `batteryLevel`, `dockingHoldUntilMeasure`) is the narrower
 shape the loop sim's scripted steps use. Phase 43 dropped `job`, `octaveRange`, `rhythmicDensity` and
@@ -545,7 +565,8 @@ three rescale fields.
 
 **`stepSongLifecycle(roster, song, measure, env): { roster, song }`** (`robotSystems.ts`) — one
 measure's worth of transition for an entire roster, pure: "The Docking State Machine", "The song
-decides who is out" and "Battery" above. `env` is `{ bpm, worldKey }`. It mutates a local working
+decides who is out" and "Battery" above. `env` is `{ bpm, worldKey, bands }` (`bands` optional,
+Classic's when absent). It mutates a local working
 array in roster order and changes neither input. It takes no noise map and draws nothing: the song's
 draws are the world key's own streams, worked out by `songOf`.
 
@@ -556,8 +577,8 @@ given) if `toMeasure < fromMeasure + 1`. The one caller-facing entry point for h
 with no live caller (roadmap 97, spec Q5: "keep"). In practice always called with `fromMeasure` = the locale's own
 `createdAtMeasure` — replay always fully re-simulates from roster creation, never resumes from a
 mid-point checkpoint. The melody needs no replay: the melody of any measure is worked out from the
-home melody, the robot's journey settings and the measure
-([MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-melody-journey-roadmap-92)).
+home melody, the robot's Max Intensity and company, the song, its laid section and the measure
+([MELODY_SYSTEM.md](MELODY_SYSTEM.md#fullness-roadmap-100)).
 
 **What replay does *not* reproduce, and why that's fine:** on-screen position, motion, the job and
 the activity are not measure-snapshot state — there's no "position at elapsed measure N" to replay
@@ -587,10 +608,11 @@ roster, `buildSongSimRoster(noiseMap, env)`, is `generateSongStart`'s start and 
 section, matching `spawnInitialRoster` robot for robot.
 
 - **Song sim** (`runSongSim`, roadmap 97 Task 26) — each world's roster stepped at a steady tempo
-  through its opener and one whole setlist, gaps included, a frame a measure. Always on, over the grid
-  at 60 BPM: no section with an empty cast, no measure inside a song with nobody out, and nobody out in
-  a gap. `tallySongRun` and `formatSongReport` turn the frames into the song run's rows (song lengths
-  by shape, the opener's seconds to its chorus, casts by section type, the chorus against the verse,
+  through its opener and one whole setlist, gaps included, a frame a measure, its sections laid in the
+  bands handed in (Classic's with none). Always on, over the grid at 60 and 120 BPM: every bar of a
+  section has a group out on it and somebody out, and nobody is out in a gap. `tallySongRun` and
+  `formatSongReport` turn the frames into the song run's rows (song lengths by shape, the opener's
+  seconds to its chorus, the robots each section type has a spell for, the chorus against the verse,
   shares of bars out, the seconds out before a robot turns for home), which `npm run sketch:songs`
   prints ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-runs-and-the-gates); the numbers are in
   [the plan's Results](tasks/SONG_FORM.md#results)).
@@ -648,24 +670,28 @@ Set `LIFECYCLE_SIM_REPORT=1` to print the readiness and door reports from `npx v
 
 `spawnInitialRoster(localeId, { bpm })` (`spawnSystem.ts`) creates exactly `MAX_ROBOTS` robots once,
 at locale load. Since roadmap 97 a world starts **on its opener**
-(`generateSongStart(noiseMap, { bpm, worldKey, startMeasure })`, pure, [spec](specs/SONG_FORM.md)
-§1.11), at the tempo `initializeLocale` hands in (the audio store's; `START_DEFAULT_BPM`, 60, when
-none is), the world's key and the locale's `createdAtMeasure`:
+(`generateSongStart(noiseMap, { bpm, worldKey, startMeasure, bands })`, pure,
+[spec](specs/SONG_FORM.md) §1.11), at the tempo `initializeLocale` hands in (the audio store's;
+`START_DEFAULT_BPM`, 60, when none is), the world's key, the locale's `createdAtMeasure` and the
+installed theme's song bands (`currentSongBands()`, roadmap 100):
 
-- The opener's first section, its intro, is laid out on the start measure (`openSong`), cast from
-  `generateCompanyMembership`'s companies by roster index (`companyIdsByIndex`). The start runs before
-  the robots exist, so it hands the section back with its cast as roster indices (`StartSection`). A
-  cast is never empty, so at least one robot starts out in every world.
-- The cast starts `Active` at full battery, its exit on the last bar of its run (`runEnd`, the step's
-  own rule, in `songForm.ts`).
+- The opener's first section, its intro, is laid out on the start measure (`openSong`), its groups
+  from `generateCompanyMembership`'s companies by roster index (`companyIdsByIndex`). The start runs
+  before the robots exist, so it hands the section back with each group's robots as roster indices
+  (`StartSection`, `StartGroup`). The group in front is never empty, so at least one robot starts out
+  in every world.
+- **The start starts the groups out on the opener's first bar** (`outOn`): the group in front, and
+  every group behind whose spell starts on that bar. Each starts `Active` at full battery, its exit on
+  the last bar of its run (`runEnd`, the step's own rule, in `songForm.ts`). In some worlds that is
+  everyone: Kryndara at 60 BPM starts with all three groups out.
 - Everyone else starts `Docked` at its own varied starting battery (an even draw per robot,
-  `'roster.dockedBattery'`, offset = roster index, 0–99), its entrance on the first bar of the first
-  section to come that casts it (`entranceOf`).
+  `'roster.dockedBattery'`, offset = roster index, 0–99), its entrance on the first bar of its first
+  spell to come (`entranceOf`): a join partway in the opener's intro, else a later section.
 - `placeRosterAtStations` writes each robot's first moves and the locale's song (`Locale.song`,
-  `songStartState(section, ids)`: the cast's indices named by the spawned robots' ids) in its one
-  store write for the placement. `spawnInitialCompanies` then makes the same companies from the same membership, so the
-  cast matches the store. If the tempo or the companies change before the first tick, the tick
-  writes the moves again.
+  `songStartState(section, ids)`: each group's indices named by the spawned robots' ids) in its one
+  store write for the placement. `spawnInitialCompanies` then makes the same companies from the same
+  membership, so the groups match the store. If the tempo or the companies change before the first
+  tick, the tick writes the moves again; the opener's first section keeps the tempo it was laid at.
 - `lifecycleSim.ts`'s `buildSongSimRoster` makes the same start, so the sims replay spawn's roster.
   With no locale, `spawnInitialRoster` spawns nothing.
 - `spawnRobot(localeId, { docking, batteryLevel })` sets `activity` from `docking` (Active →
@@ -681,9 +707,9 @@ none is), the world's key and the locale's `createdAtMeasure`:
 
 ## Audibility and the Audio Load Budget
 
-Whether a robot is *heard* is now two independent things. **Eligibility** (`isRobotAudible` in `src/utils/robotAudibility.ts`) reads the user's `audioMode`, the robot's docking and its `activity`: Mute always silences; under any Solo only the soloed robots are heard, in their station or not; otherwise a robot in its station (`Docked` or `Undocking`, and `'charging'`) is silent (rule 6). On the way in, the volume does not cut at `'charging'`: the station fade system ramps the robot's bus to 0 over the entry arc, ending on the bar line where `'charging'` is written (see "Charging Stations"; the engine's side is [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#audio-load-budget)). A homebound `Docked` robot keeps its budget slot and its voice until `'charging'`; only then is it stood by. **The Audio Load budget** ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#audio-load-budget)) then caps how many *eligible* robots may sound at once (2–12 by the Robot Load slider; all 12 at Full — the separate Effects Load slider doesn't affect this cap): `audioBudgetSystem` admits them first come, first served, ranked Solo, then Highlight, then Auto, and one that is eligible but over the cap **stands by** — silent, its card's mode light dim, otherwise unchanged.
+Whether a robot is *heard* is now two independent things. **Eligibility** (`isRobotAudible` in `src/utils/robotAudibility.ts`) reads the user's `audioMode`, the robot's docking and its `activity`: Mute always silences; under any Solo only the soloed robots are heard, in their station or not; otherwise a robot in its station (`Docked` or `Undocking`, and `'charging'`) is silent (rule 6). On the way in, the volume does not cut at `'charging'`: the station fade system ramps the robot's bus to 0 over the entry arc, ending on the bar line where `'charging'` is written (see "Charging Stations"; the engine's side is [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#audio-load-budget)). A homebound `Docked` robot keeps its budget slot and its voice until `'charging'`; only then is it stood by. **The Audio Load budget** ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#audio-load-budget)) then caps how many *eligible* robots may sound at once (2–12 by the Robot Load slider; all 12 at Full — the separate Effects Load slider doesn't affect this cap): `audioBudgetSystem` admits them first come, first served, ranked Solo, then Highlight, then the playing section's group in front (roadmap 100), then everyone else, and one that is eligible but over the cap **stands by** — silent, its card's mode light dim, otherwise unchanged.
 
-Standing-by robots keep the whole lifecycle: they work, dock and undock as the song casts them, and keep their registered melody. Only the sound stops: the note trigger is gated (`triggerWithCap`), and the voice is released after the last note and rebuilt on admission ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#audio-load-budget)). The cast reads company membership only, never the budget, so a cast larger than the tier is heard in part. So the sections are what supply the turnover — a robot docking frees its slot for the earliest waiter within a measure or two. An explicit unmute of a robot when the set is full does not jump the queue (its light stays dim until a slot frees); a soloed robot evicts the newest Auto robot, else the newest Highlight, and waits only when every slot holds a Solo; a highlighted robot evicts the newest Auto robot only. The lifecycle code itself is untouched — the budget system only reads `audioMode` and `docking` through a signature and writes nothing back to a robot.
+Standing-by robots keep the whole lifecycle: they work, dock and undock as the song sends them out, and keep their registered melody. Only the sound stops: the note trigger is gated (`triggerWithCap`), and the voice is released after the last note and rebuilt on admission ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#audio-load-budget)). The groups read company membership only, never the budget, so more robots out than the tier holds are heard in part: the group in front first (roadmap 100), a robot of a group behind standing by for it. So the sections are what supply the turnover — a robot docking frees its slot for the earliest waiter within a measure or two. An explicit unmute of a robot when the set is full does not jump the queue (its light stays dim until a slot frees); a soloed robot evicts the newest Auto robot, else the newest of the group in front, else the newest Highlight, and waits only when every slot holds a Solo; a highlighted robot evicts the newest Auto robot, else the newest of the group in front; a robot of the group in front evicts the newest Auto robot only. The lifecycle code itself is untouched — the budget system only reads `audioMode` and `docking` through a signature and writes nothing back to a robot.
 
 The robot's cards show its own Monitor Mode, never an audibility word ([specs/MONITOR_MODE_TRUSTWORTHY.md](specs/MONITOR_MODE_TRUSTWORTHY.md) §1.5–1.6, backlog 81): the Status is the mode word (Auto, Solo, Mute, Highlight) in every state, led by a small light in the mode's colour (Auto green, Solo yellow, Mute red, Highlight blue). The light is lit only while the robot is heard, `isRobotEmitting` (eligible and in the sounding set), and dim for any silence: in its station, under another robot's Solo, standing by, or muted. The roster tile reads `{status} · {job} · {dockingState} · {activity}`; the robot screen's Status well comes first, and its phone band reads `{status} · {job} · {dockingState} · {activity} · {battery}`.
 
@@ -771,7 +797,7 @@ robots silent afterward.
 `spawnSystem.test.ts`, `spawnSystem.songStart.test.ts`, `worldTransition.test.ts` and
 `powerController.test.ts` cover (the form's own cases, `songForm.test.ts` and `songTables.test.ts`,
 are listed in [SONG_SYSTEM.md](SONG_SYSTEM.md#testing)):
-- the song step (roadmap 97, the spec's named mutants run by hand; the commits name them): spec §1.9's moves table row by row; the four transitions; at a boundary the leavers landing `Docked` and the arrivals `Active` on one measure; a robot cast by two sections in a row not recalled between them; the ending (every robot out landing `Docked` on the gap's first bar, nobody out in the gap) and the next song's first cast landing on its first bar; a company changed inside the lead (a robot recalled on the forecast that the bar line's cast includes docking and coming straight back out, a state a measure; one left `Active` that it does not include recalled on that tick); a tempo jump that puts a recall in the past recalling on that tick, held to the bar line after its exit; the gauge (10 on the bar line after the exit, 100 on the entrance, never the wrong way); the song stepped before the robots; neither input changed
+- the song step (roadmap 97, the spec's named mutants run by hand; the commits name them): the moves table row by row (on spells since roadmap 100, HOW_BUSY spec §1.11); the four transitions; at a boundary the leavers landing `Docked` and the arrivals `Active` on one measure; a robot out in two sections in a row not recalled between them; a group joining partway (Undocking the bar before its spell, Active on its first bar, whole) and leaving partway (recalled the lead before its last bar, Docked on the bar line after it, as the others play on); the ending (every robot out landing `Docked` on the gap's first bar, nobody out in the gap) and the next song's first groups landing on its first bar; a company changed inside the lead (a robot recalled on the forecast that the bar line's groups include docking and coming straight back out, a state a measure; one left `Active` that they do not include recalled on that tick); a tempo jump that puts a recall in the past recalling on that tick, held to the bar line after its exit; the gauge (10 on the bar line after the exit, 100 on the entrance, never the wrong way); the song stepped before the robots; neither input changed
 - `recallLeadBars`: 24 seconds in bars, rounded up, at the five tempos and at 110 and 25 BPM
 - the tick writing what the step gives at the store's tempo and the locale's key, `Locale.song` on the measure a section begins and on no other, a locale with no song given its opener and caught up, the song plain JSON, and never `audioMode`; the prove-it (a spawned 12-robot roster ticked into its second song and one replay identical field for field, the song included, through two boundaries, an ending and a gap)
 - the station fade waiting for a `Recalled` robot's hold (nothing two bars ahead, the whole last bar from its bar line, a late arrival a bar behind) and, in the integration test, a company of three recalled from out in the world at 60 and 200 BPM whose fades all end on the hold's bar line; at a boundary, driven by the form at 60 and 200 BPM, the leaving group's fades ending and the arriving group landing `Active` on one bar line, and at an ending every robot out going in together
@@ -785,10 +811,10 @@ are listed in [SONG_SYSTEM.md](SONG_SYSTEM.md#testing)):
 - the two robot rows (J4; plus `layerSwitch.test.ts` and `midgroundSilhouettes.test.tsx`): front → back and back → front legs, the switch point's clear run, the skip with no switch point, the 0.75 row scale, the dissolve copy in both directions and every interruption of it (stop, recall, a dropped leg's re-mount, an overlapping fade), exits into the back row, and `stations.test.ts`' guards that no station box or exiting robot overlaps a midground silhouette (0 of 284 over the grid). The J1–J3 loop tests run with `backHosts: false`
 - the real tick into the real loop at 20/110/200 BPM: exit → transit → working → recall → the job finishes at full length → returning → entering → charging (hidden, slot lit) → undock → exit → working, plus the two hidden-tab turn-backs at 200 BPM (removing the returning turn-back fails that case; the entering one now turns back from the port with no `'exiting'` and no `'charging'`). Since backlog 84 the integration test runs the real station fade system: a partial `beatClock` mock captures its `'16n'` callback and the simulated Transport runs it at every sixteenth it crosses, the lifecycle tick first on a bar line
 - the station fade (backlog 84): `stationFadeSystem.test.ts` (the half-measure rule at steps 1, 5, 9 and 10–16, the fade and the arc started once per entry with the same seconds, the tick's own length, Solo getting the arc only and a Solo mid-fade cancelled once, a re-entry started again, the edges with no position or tick length, stop and restart; mutants at the boundary, a fade every tick, the Solo check and the set never cleared all killed); `workLoop.test.ts` (`enterOnBar` over the given seconds with the halo, the ripple and reduced motion, its no-op cases including a finished earlier arc not counting as running; the hold at the port; the turn-back in the hold and mid-arc, a power-off during the reverse, a re-recall during it; the `AudioEngine` pin through a hold, an `enterOnBar` and a charge); `robotAudibility.test.ts` and the budget's tests for the silence beginning at `'charging'`; `robotSystems.test.ts` for `landOnActive`'s cancel
-- `spawnInitialRoster`'s start on the opener (`generateSongStart`: the opener's first cast `Active` at 100 and everyone else `Docked` at its seeded level in all 121 grid worlds, at least one robot out in every grid world at every tempo, the moves the step would write, the locale holding the opener's first section with the real ids, the cast drawn by index the cast `castGroups` gives from the store, each company whole), seeded battery variation, determinism, every robot at its station's port with the right `activity`, one store write, and every robot (Docked included) holding a reserved voice/registered melody, every one with `audioMode: 'none'`
+- `spawnInitialRoster`'s start on the opener (`generateSongStart`: the robots out on the opener's first bar `Active` at 100 and everyone else `Docked` at its seeded level in all 121 grid worlds, at least one robot out in every grid world at every tempo, the moves the step would write, the locale holding the opener's first section with the real ids, the group in front drawn by index the one `castGroups` gives from the store, each company whole, the section laid in the bands handed in and the live world's in the installed theme's), seeded battery variation, determinism, every robot at its station's port with the right `activity`, one store write, and every robot (Docked included) holding a reserved voice/registered melody, every one with `audioMode: 'none'`
 - `startRobotLifecycle`/`stopRobotLifecycle` and `startWorkLoop`/`stopWorkLoop` idempotency; `pauseWorkLoop`/`resumeWorkLoop` (a cooldown stamped before a pause is unexpired after it, two pauses accumulate, a start resets); `powerController.test.ts`'s pause and resume orders, the cold path, `markHeardWorld` once, and the fade awaited before either path
 - `types/Robot.test.ts`: the four docking states
-- `lifecycleSim.ts`: the song sim roster matching the real spawn path (docking, battery and moves, index for index), determinism, no store/BeatClock (and no GSAP for the loop sim), over the grid at 60 BPM no section with an empty cast, no measure inside a song with nobody out and nobody out in a gap, the song run's rows on hand-built traces, the readiness sim on the song step with nobody charging while visible, and the loop sim's hand-worked timelines for each work-loop branch
+- `lifecycleSim.ts`: the song sim roster matching the real spawn path (docking, battery and moves, index for index), determinism, no store/BeatClock (and no GSAP for the loop sim), over the grid at 60 and 120 BPM every bar of a section with a group out on it and somebody out and nobody out in a gap, the song run's rows on hand-built traces, the readiness sim on the song step with nobody charging while visible, and the loop sim's hand-worked timelines for each work-loop branch
 
 ## Removed in Phase 43
 

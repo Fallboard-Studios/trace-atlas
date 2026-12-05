@@ -8,8 +8,9 @@ import { useAudioStore } from '../stores/audioStore';
 import { subscribeToMeasure, getCurrentMeasure } from '../engine/beatClock';
 import { AudioEngine } from '../engine/AudioEngine';
 import { onLifecycleChange } from './workLoop';
-import { worldKeyOf } from '../engine/melodyJourney';
-import { entranceOf, forecast, openSong, runEnd, stepSong, type SongEnv } from '../engine/songForm';
+import { worldKeyOf } from '../utils/worldKey';
+import { entranceOf, forecast, openSong, runEnd, spellOf, stepSong, type SongEnv } from '../engine/songForm';
+import { currentSongBands } from '../data/bands/loadingContext';
 import type { LaidSection, SongState } from '../types/song';
 import {
   BATTERY_CRITICAL_THRESHOLD,
@@ -142,20 +143,21 @@ export interface SongLifecycleSnapshot {
 }
 
 /**
- * A robot's two moves from the form (spec §1.9's table), `sections` the one playing then the forecast. Active, in the
- * playing cast: its exit is the last bar of its run. Active, not in it: it leaves at once, on an exit it has that is
- * sooner, or the lead from now (a later one is a forecast the bar line proved wrong). Docked: the next measure when the
- * playing section casts it, else the first bar of the first section to come that does, else none; its exit is spent.
- * Undocking and Recalled keep their hold and their moves.
+ * A robot's two moves from the form (docs/specs/HOW_BUSY.md §1.11's table), `sections` the one playing then the
+ * forecast. Active, inside its group's spell on the measure: its exit is the last bar of its run. Active, outside any
+ * spell: it leaves at once, on an exit it has that is sooner, or the lead from now (a later one is a forecast the bar
+ * line proved wrong). Docked, inside its spell: the next measure; else the first bar of its first spell not yet over,
+ * later in the section playing before any to come, else none; its exit is spent. Undocking and Recalled keep their
+ * hold and their moves.
  */
 function writeSongMoves(robot: SongLifecycleSnapshot, sections: readonly LaidSection[], measure: number, lead: number): void {
-  const [playing, ...ahead] = sections;
-  const cast = playing.cast.includes(robot.id);
+  const spell = spellOf(sections[0], robot.id);
+  const inside = spell !== undefined && spell.from <= measure && measure <= spell.to;
   if (robot.docking === DockingState.Active) {
-    robot.exitsAtMeasure = cast ? runEnd(sections, robot.id) : Math.min(robot.exitsAtMeasure ?? Infinity, measure + lead);
+    robot.exitsAtMeasure = inside ? runEnd(sections, robot.id) : Math.min(robot.exitsAtMeasure ?? Infinity, measure + lead);
   } else if (robot.docking === DockingState.Docked) {
     robot.exitsAtMeasure = undefined;
-    robot.entersAtMeasure = cast ? measure + 1 : entranceOf(ahead, robot.id);
+    robot.entersAtMeasure = inside ? measure + 1 : entranceOf(sections, robot.id, measure);
   }
 }
 
@@ -243,11 +245,12 @@ export function toLifecycleSnapshot(robot: Robot): SongLifecycleSnapshot {
  * point.
  *
  * Delegates the docking arithmetic to stepSongLifecycle (roadmap 97: the song form decides who is out), handed the
- * locale's song, the live tempo (useAudioStore, as the work loop reads it) and the world's key (worldKeyOf on the
- * locale's coordinates). A locale with no song (one built by hand) has its opener opened on its createdAtMeasure, and
- * the step catches it up. This function's own job is writing `Locale.song` on the measure a section begins (stepSong
- * hands back the same object inside one), each robot's battery and its two moves, then comparing pre/post snapshots
- * and firing the landing effects (beginRecall/beginUndocking/landOnActive/landOnDocked) exactly where a transition
+ * locale's song, the live tempo (useAudioStore, as the work loop reads it), the world's key (worldKeyOf on the
+ * locale's coordinates) and the installed theme's song bands (currentSongBands, docs/specs/HOW_BUSY.md §1.3), so a
+ * section is laid in the theme loaded on its first bar. A locale with no song (one built by hand) has its opener opened
+ * on its createdAtMeasure, and the step catches it up. This function's own job is writing `Locale.song` on the measure
+ * a section begins (stepSong hands back the same object inside one), each robot's battery and its two moves, then
+ * comparing pre/post snapshots and firing the landing effects (beginRecall/beginUndocking/landOnActive/landOnDocked) exactly where a transition
  * happened. Those write docking + audio only; anything visual goes through the onLifecycleChange seam (Phase 43). The
  * job never enters the comparison: it is live visual state the seam writes, and the replay never reads it.
  */
@@ -255,7 +258,7 @@ export function tickRobotLifecycle(localeId: string, measure: number): void {
   const locale = useLocaleStore.getState().getLocaleById(localeId);
   if (!locale) return;
   const robots = locale.robots;
-  const env: SongEnv = { bpm: useAudioStore.getState().bpm, worldKey: worldKeyOf(locale.coordinates) };
+  const env: SongEnv = { bpm: useAudioStore.getState().bpm, worldKey: worldKeyOf(locale.coordinates), bands: currentSongBands() };
 
   const before = robots.map(toLifecycleSnapshot);
   const song = locale.song ?? openSong(locale.createdAtMeasure, env, before);

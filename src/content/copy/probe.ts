@@ -280,22 +280,12 @@ export const probe = {
     lore: 'Ping Variance',
     help: { human: 'How many different notes the melody leans on, out of the eight it can choose from. Low values keep it circling a few notes; 8 uses all of them. 0 picks every note at random.' },
   },
-  // The melody journey (docs/specs/MELODY_JOURNEY.md §1.10). Stand-in copy, human and lore, until backlog 62's content
-  // pass.
+  // Max Intensity (docs/specs/HOW_BUSY.md §1.13). Stand-in copy, human and lore, until Stage 8's words (backlog 62's
+  // content pass).
   'probe.composition.journeyMaxIntensity': {
     human: 'Max Intensity',
     lore: 'Drift Reach',
-    help: { human: 'How far this probe’s melody may wander from its home tune: busier, with notes split, gaps filled and some notes leaping an octave, played shorter with sharper accents; or calmer, with notes tied together and played softer. It travels there and back on its journey, by a different path each time, sometimes dropping straight back on a bar line. The number is how many changes from home it may go; 0 always plays the home tune.' },
-  },
-  'probe.composition.journey': {
-    human: 'Journey',
-    lore: 'Drift Formation',
-    options: {
-      own: { human: 'Own', lore: 'Solo Drift' },
-      company: { human: 'Company', lore: 'Convoy Drift' },
-      fleet: { human: 'Fleet', lore: 'Fleet Drift' },
-    },
-    help: { human: 'Who this probe’s melody wanders with. Own takes its own path; Company follows the same path as every member set to Company, so they get busier and calmer together; Fleet follows one path shared by every probe set to Fleet. A probe with no company on Company follows the fleet’s path. It does nothing while Max Intensity is 0.' },
+    help: { human: 'How busy this probe’s melody gets when the song is at its fullest. As the song builds, the probe adds to its melody: notes split, gaps fill in and some notes leap an octave. The number is how many of these changes it can make at the peak; at 0 it never plays more than its own melody. In a quiet section it still thins out, whatever the number.' },
   },
 
   // ---------------------------------------------------------------- Envelope

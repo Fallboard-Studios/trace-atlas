@@ -4,9 +4,9 @@
 // The home melody at a position: busier changes above 0, calmer below it, home at 0. Pure: everything it reads is an
 // argument, as composeRobotMelody's is.
 import alea from 'alea';
-import { ATTACK_REACH_SHARE, DEFAULT_NOTE_OCTAVE } from '../constants';
+import { ATTACK_REACH_SHARE, DEFAULT_JOURNEY_MAX_INTENSITY, DEFAULT_NOTE_OCTAVE, FULLNESS_AS_WRITTEN } from '../constants';
 import { DEFAULT_SUBDIVISIONS } from './melodyGenerator';
-import type { MelodyEvent, NoteDuration } from '../types/Robot';
+import type { MelodyEvent, NoteDuration, Robot } from '../types/Robot';
 
 // ========================================
 // LENGTHS
@@ -54,11 +54,12 @@ export function developmentFloor(attackSeconds: number, bpmTop: number): number 
 // THE WORKING BAR
 // ========================================
 
-/** Which trip of which journey a robot is on (journeyAt): what makes one trip's path differ from the next. */
+/** Which path a robot's changes take (groupPath, HOW_BUSY §1.7): what makes one song's path differ from the next. */
 export interface DevelopmentVariation {
-  /** The journey's key, shared by every robot on the journey. */
+  /** The path's key: the robot's company in this world, or the fleet's for a freelancer, so a company's members
+   *  share it. */
   key: string;
-  /** The trip, counted from 0 (journeyAt). */
+  /** The song's place in the setlist (songPlace), so a song keeps its path each time it comes round. */
   trip: number;
 }
 
@@ -336,6 +337,67 @@ function busier(home: MelodyEvent[], steps: number, options: DevelopmentOptions)
  *  journey is brought in to minus this on the calm side, so it reaches its floor on a turning measure. Pure. */
 export function calmLimit(home: readonly MelodyEvent[]): number {
   return Math.max(0, home.length - 1);
+}
+
+// ========================================
+// FULLNESS TO A POSITION AND A LEVEL (docs/specs/HOW_BUSY.md §1.7)
+// ========================================
+
+/**
+ * A robot's position at its group's `fullness`, 0 to 100 (HOW_BUSY §1.7): 0 at FULLNESS_AS_WRITTEN, the melody as
+ * written; under it, minus `calmLimit` scaled by how far under, so the bar's first note alone at 0; over it,
+ * `maxIntensity` scaled by how far over, so its Max Intensity at 100. Rounded half away from as written on both sides,
+ * a whole number, never −0. The calm side is the song's: Max Intensity does not cap it. Pure.
+ */
+export function positionAtFullness(fullness: number, maxIntensity: number, calmLimit: number): number {
+  if (fullness < FULLNESS_AS_WRITTEN) return 0 - Math.round(((FULLNESS_AS_WRITTEN - fullness) / FULLNESS_AS_WRITTEN) * calmLimit);
+  return Math.round(((fullness - FULLNESS_AS_WRITTEN) / (100 - FULLNESS_AS_WRITTEN)) * maxIntensity);
+}
+
+/** The performance level at a group's `fullness` (HOW_BUSY §1.7, A13): −1 at 0, 0 at FULLNESS_AS_WRITTEN and 1 at 100,
+ *  a straight line on each side. The group's, whatever a robot's Max Intensity. Pure. */
+export function levelAtFullness(fullness: number): number {
+  if (fullness < FULLNESS_AS_WRITTEN) return (fullness - FULLNESS_AS_WRITTEN) / FULLNESS_AS_WRITTEN;
+  return (fullness - FULLNESS_AS_WRITTEN) / (100 - FULLNESS_AS_WRITTEN);
+}
+
+// ========================================
+// A ROBOT'S OPTIONS AND A GROUP'S PATH (docs/specs/HOW_BUSY.md §1.7, §1.13)
+// ========================================
+
+/** What developmentOptionsOf reads from a stored robot; the fields absent read as their defaults. */
+export type DevelopmentInputs = Pick<Robot, 'compositionSeed' | 'journeyMaxIntensity'> & {
+  audioAttributes?: { adsr?: { attack?: number } };
+  octaveRange?: Robot['octaveRange'];
+};
+
+/** A robot's development options and its Max Intensity: what the registry reads besides its part and its path. */
+export interface RobotDevelopment extends DevelopmentOptions {
+  maxIntensity: number;
+}
+
+/**
+ * What is left of a robot's journey (HOW_BUSY §1.13): its floor from its attack at `bpmTop` (the top of the theme's
+ * bpm band, handed in by the caller), its composition seed, its octave range (absent when it has none) and its Max
+ * Intensity (absent reads as DEFAULT_JOURNEY_MAX_INTENSITY). No variation: the path is its group's (groupPath). Pure.
+ */
+export function developmentOptionsOf(robot: DevelopmentInputs, bpmTop: number): RobotDevelopment {
+  return {
+    floor: developmentFloor(robot.audioAttributes?.adsr?.attack ?? 0, bpmTop),
+    seed: robot.compositionSeed,
+    ...(robot.octaveRange ? { octaveRange: robot.octaveRange } : {}),
+    maxIntensity: robot.journeyMaxIntensity ?? DEFAULT_JOURNEY_MAX_INTENSITY,
+  };
+}
+
+/**
+ * The path a robot's changes take in a song (HOW_BUSY §1.7): keyed on its company in this world (the fleet's for a
+ * freelancer, `companyId` undefined), with the song's `place` (songPlace) as its trip. So a company's members make
+ * the same changes to one rhythm, the same order each time a section of the song comes round, and another order in
+ * the next song. Pure.
+ */
+export function groupPath(worldKey: string, companyId: string | undefined, place: number): DevelopmentVariation {
+  return { key: `${worldKey}:${companyId ?? 'fleet'}`, trip: place };
 }
 
 /** The home melody at `position` (§1.5, §1.6): that many busy changes above 0, calm changes below it, home itself at

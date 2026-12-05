@@ -1708,6 +1708,39 @@ and Shatter's wall turns to gusts; Float's rests deepen.
 
 ---
 
+## The song bands (roadmap 100)
+
+Roadmap 100, how busy ([spec](../specs/HOW_BUSY.md) §1.3 and §7.3; [SONG_SYSTEM.md](../SONG_SYSTEM.md#the-song-map)),
+added three keys a theme may own: `song.direction`, the odds a song's map climbs, holds level or falls (a weighted
+pick); `song.low`, where its low end is drawn; and `song.high`, where its high end is drawn (two ranges of ratings, 0
+to 100). They set how busy a world's songs get, not any probe, so no aspect family owns one. Crawford took the table
+whole (his answer to the spec's Q6) and kept every row at Gate A (2026-12-05: "all sounds good").
+
+Each row below is the theme's column in `src/data/bands/themes.ts` over Classic's band in `classic.ts`. The last column
+is the sentence from the theme's own sheet the row leans on, so each key a column names has its sentence (the
+importance test) without a line in every sheet's "Keys owned".
+
+| Theme | `song.direction` (climb : level : fall) | `song.low` | `song.high` | Leaning on |
+|---|---|---|---|---|
+| Classic | 7 : 2 : 1 | 20 to 40 | 70 to 100 | Classic's own band, the table every column overlays (its column is empty). Crawford: "most will start at low numbers and get more intense" |
+| Float | 3 : 5 : 2 | 15 to 30 | 45 to 65 | "each probe speaks seldom" |
+| Anchor | 7 : 2 : 1, Classic's (not named) | 30 to 45 | 80 to 100 | "the note lands". Its column names the two ends only: its direction is Classic's, and a column names no band equal to Classic's |
+| Shatter | 6 : 1 : 3 | 30 to 50 | 85 to 100 | "jagged" |
+| Undertow | 5 : 3 : 2 | 20 to 35 | 60 to 85 | "notes arrive slowly" |
+| Trench | 3 : 5 : 2 | 10 to 25 | 40 to 60 | "the pulse is a crawl" |
+| Tidepool | 6 : 3 : 1 | 25 to 40 | 65 to 85 | "a light, quick-ish pulse" |
+| Floe | 2 : 6 : 2 | 15 to 30 | 40 to 60 | "slow and still" |
+| Thicket | 6 : 3 : 1 | 30 to 45 | 75 to 100 | "two or three of itself" |
+| Wreck | 3 : 3 : 4 | 20 to 35 | 60 to 85 | "a grain on the notes", "slow" |
+| Open Water | 4 : 4 : 2 | 10 to 25 | 45 to 70 | "every call comes back late" |
+| Vent Field | 7 : 1 : 2 | 25 to 40 | 80 to 100 | "the filter sweeps on most of them" |
+| Beacon | 2 : 7 : 1 | 35 to 50 | 55 to 70 | "a long figure that is always on" |
+| Polar Low | 5 : 0 : 5 | 10 to 30 | 85 to 100 | "surges and drops" |
+
+`resolveBands.test.ts` holds each theme's column to its keys with these three added (Anchor's two) and reads every
+theme's resolved table against its own row of the spec's §7.3 table. `npm run sketch:busy` measures what each row
+makes of a song (the plan's Results, "Gate A").
+
 ## Survivor table
 
 Every key any survivor column names (plan T4; spec §1.5 "what a widened key costs"), the robot field or global row it

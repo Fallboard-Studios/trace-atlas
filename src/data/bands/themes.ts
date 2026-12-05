@@ -78,6 +78,10 @@ export function themeLights(column: ThemeColumn): ReadonlySet<ThemeLight> {
  * carries at most one (composeExclusiveSends), so a theme raising the Shimmer or the Double share realises less than its
  * `lit` beside Classic's Grit share; the sketch shows how much (Floe's, Thicket's and Undertow's sheets say so). And the
  * layers' detune draws centred over its band, so most layers sit near the band's middle.
+ *
+ * Each column ends on its song map keys (docs/specs/HOW_BUSY.md §1.3, §7.3's table "What a theme sets, key by key"): the
+ * odds a song climbs, holds level or falls, and the bands its low end and its high end are drawn in. First cuts for
+ * that spec's Gate A, each leaning on a sentence of the column above it; the low band always ends under the high one.
  */
 export const THEMES: Record<ThemeId, ThemeColumn> = {
   classic: {},
@@ -98,6 +102,10 @@ export const THEMES: Record<ThemeId, ThemeColumn> = {
     'reverb.decay': { min: 2, max: 3.5 }, // a generous room
     'reverb.preDelay': { min: 0, max: 0.02 }, // near: its walls close, warm rather than vast
     reverbSend: { min: 0.35, max: 0.6, lit: 1 }, // every probe in it
+    // The song map, leaning on "each probe speaks seldom".
+    'song.direction': { weights: { climb: 3, level: 5, fall: 2 } }, // half its songs hold level
+    'song.low': { min: 15, max: 30 }, // a song starts thin
+    'song.high': { min: 45, max: 65 }, // and never fills far
   },
 
   // Anchor: the hold on the sea floor.
@@ -115,6 +123,9 @@ export const THEMES: Record<ThemeId, ThemeColumn> = {
     'eq3.high': { min: -1, max: 1 }, // flat
     'eq3.mid': { min: 1, max: 3 }, // but for a slight lift: the weight sits low-mid
     'limiter.threshold': { min: -6, max: -4 }, // held tight: the punch never spikes
+    // The song map, leaning on "the note lands". Its direction is Classic's own 7 to 2 to 1, so the column leaves it.
+    'song.low': { min: 30, max: 45 }, // a song starts already present
+    'song.high': { min: 80, max: 100 }, // and fills to the top
   },
 
   // Shatter: breaking glass. Naming all three colour nodes lights all three in every world (the lit rule).
@@ -144,6 +155,10 @@ export const THEMES: Record<ThemeId, ThemeColumn> = {
     'delay.feedback': { min: 0.5, max: 0.7 }, // with high feedback: a rattle
     delaySend: { min: 0.2, max: 0.4, lit: 1 }, // on every probe
     reverbSend: { min: 0.1, max: 0.6, lit: 0 }, // dry of wash
+    // The song map, leaning on "jagged".
+    'song.direction': { weights: { climb: 6, level: 1, fall: 3 } }, // seldom level: three songs in ten fall
+    'song.low': { min: 30, max: 50 }, // even its low end is busy
+    'song.high': { min: 85, max: 100 }, // and its high end is the wall
   },
 
   // Undertow: everything slides, and water moves over the whole sound. Naming the Vibrato's rows lights it in every world.
@@ -164,6 +179,10 @@ export const THEMES: Record<ThemeId, ThemeColumn> = {
     'lfoLink.lpf.frequency': { min: 10, max: 40, lit: 1 }, // the master filter tied to the world's slow oscillator
     'delay.feedback': { min: 0.3, max: 0.5 }, // moderate: each note ripples a few times
     delaySend: { min: 0.15, max: 0.35, lit: 0.9 }, // most probes sent into it
+    // The song map, leaning on "notes arrive slowly".
+    'song.direction': { weights: { climb: 5, level: 3, fall: 2 } }, // half its songs climb
+    'song.low': { min: 20, max: 35 }, // from a thin start
+    'song.high': { min: 60, max: 85 }, // to a top short of full
   },
 
   // Trench: the deep.
@@ -181,6 +200,10 @@ export const THEMES: Record<ThemeId, ThemeColumn> = {
     'robot.release': { min: 1, max: 2 }, // its notes fade long
     'robot.waveform': { weights: { sine: 1, square: 0, triangle: 1, sawtooth: 0, pulse: 0 } }, // round, with no edges
     'robot.octaveRegister': { weights: { bass: 1, low: 1, mid: 0, high: 0, treble: 0 } }, // set low in the register
+    // The song map, leaning on "the pulse is a crawl".
+    'song.direction': { weights: { climb: 3, level: 5, fall: 2 } }, // half its songs hold level
+    'song.low': { min: 10, max: 25 }, // a song starts near empty
+    'song.high': { min: 40, max: 60 }, // and stays sparse at its fullest
   },
 
   // Tidepool: a small bright pool at low tide.
@@ -202,6 +225,10 @@ export const THEMES: Record<ThemeId, ThemeColumn> = {
     'robot.layerGain': { min: 0.2, max: 1.2, lit: 0 }, // one voice each, partners quiet
     'robot.accentFilterFreq': { min: 400, max: 2500, lit: 0 }, // no probe is resonant
     'robot.rhythmicDensity': { min: 35, max: 65 }, // a middling rate: the pool ticks
+    // The song map, leaning on "a light, quick-ish pulse".
+    'song.direction': { weights: { climb: 6, level: 3, fall: 1 } }, // most songs climb, few fall
+    'song.low': { min: 25, max: 40 }, // from a light start
+    'song.high': { min: 65, max: 85 }, // to a top that stays light
   },
 
   // Floe: pack ice, slow and glassy.
@@ -220,6 +247,10 @@ export const THEMES: Record<ThemeId, ThemeColumn> = {
     'filterHPF.frequency': { min: 200, max: 400 }, // the low floor removed: nothing underneath
     'reverb.decay': { min: 4, max: 7 }, // a large room with a long tail
     reverbSend: { min: 0.4, max: 0.7, lit: 1 }, // every probe in it
+    // The song map, leaning on "slow and still".
+    'song.direction': { weights: { climb: 2, level: 6, fall: 2 } }, // six songs in ten hold level
+    'song.low': { min: 15, max: 30 }, // a song starts thin
+    'song.high': { min: 40, max: 60 }, // and stays sparse at its fullest
   },
 
   // Thicket: a kelp forest, thick and swaying.
@@ -238,6 +269,10 @@ export const THEMES: Record<ThemeId, ThemeColumn> = {
     'robot.sustain': { min: 0.6, max: 0.9 }, // notes hold
     'robot.release': { min: 0.8, max: 1.6 }, // and are let go slowly
     reverbSend: { min: 0.2, max: 0.4, lit: 1 }, // moderately in the wash
+    // The song map, leaning on "two or three of itself".
+    'song.direction': { weights: { climb: 6, level: 3, fall: 1 } }, // most songs climb, few fall
+    'song.low': { min: 30, max: 45 }, // a song starts already thick
+    'song.high': { min: 75, max: 100 }, // and fills to the top
   },
 
   // Wreck: a rusted hulk. Naming the drive's and the crush's rows lights both in every world; the fold is the coin's.
@@ -255,6 +290,10 @@ export const THEMES: Record<ThemeId, ThemeColumn> = {
     'robot.pitchRepeat': { min: 60, max: 100 }, // the same notes returning
     'robot.waveform': { weights: { sine: 0, square: 1, triangle: 0, sawtooth: 1, pulse: 1 } }, // hard-edged voices
     'robot.accentFilterFreq': { min: 400, max: 2500, lit: 0.5 }, // more probes than usual on a resonant filter: some creak
+    // The song map, leaning on "a grain on the notes" and "slow".
+    'song.direction': { weights: { climb: 3, level: 3, fall: 4 } }, // more songs fall than climb: it winds down
+    'song.low': { min: 20, max: 35 }, // a thin low end
+    'song.high': { min: 60, max: 85 }, // and a top short of full
   },
 
   // Open Water: the pelagic, a vast space with nothing near.
@@ -271,6 +310,10 @@ export const THEMES: Record<ThemeId, ThemeColumn> = {
     'stereoWidener.width': { min: 0.75, max: 0.95 }, // wide across the field
     'filterLPF.frequency': { min: 3000, max: 7000 }, // partly closed: distance dulls
     bpm: { min: 45, max: 75 }, // slow to middling
+    // The song map, leaning on "every call comes back late".
+    'song.direction': { weights: { climb: 4, level: 4, fall: 2 } }, // as many songs hold level as climb
+    'song.low': { min: 10, max: 25 }, // a song starts near empty
+    'song.high': { min: 45, max: 70 }, // and leaves room at its fullest
   },
 
   // Vent Field: hydrothermal vents, hot and bubbling. Naming the Auto-Wah's rows lights it in every world.
@@ -291,6 +334,10 @@ export const THEMES: Record<ThemeId, ThemeColumn> = {
     'autoWah.wet': { min: 0.45, max: 0.6 }, // the whole world's filter chews on the loud notes too
     'autoWah.baseFrequency': { min: 50, max: 120 }, // set low: the squelch starts in the mud
     'autoWah.Q': { min: 5, max: 9 }, // sharp: it whistles as it opens
+    // The song map, leaning on "the filter sweeps on most of them".
+    'song.direction': { weights: { climb: 7, level: 1, fall: 2 } }, // seldom level: seven songs in ten climb
+    'song.low': { min: 25, max: 40 }, // from a busy enough start
+    'song.high': { min: 80, max: 100 }, // to the top
   },
 
   // Beacon: the lighthouse, one phrase round and round.
@@ -307,6 +354,10 @@ export const THEMES: Record<ThemeId, ThemeColumn> = {
     bpm: { min: 50, max: 80 }, // slow to middling
     'robot.rhythmicDensity': { min: 20, max: 45 }, // a middling-low rate
     humanize: { min: 0, max: 0 }, // no timing scatter: the phrase comes round exactly
+    // The song map, leaning on "a long figure that is always on".
+    'song.direction': { weights: { climb: 2, level: 7, fall: 1 } }, // seven songs in ten hold level
+    'song.low': { min: 35, max: 50 }, // the two ends close together
+    'song.high': { min: 55, max: 70 }, // so even a climb moves little
   },
 
   // Polar Low (first named Squall, then Abyss): a storm. Naming the Tremolo's rows lights it in every world.
@@ -326,5 +377,9 @@ export const THEMES: Record<ThemeId, ThemeColumn> = {
     'tremolo.wet': { min: 0.45, max: 0.6 }, // the whole world throbs under the gusts
     'tremolo.depth': { min: 0.7, max: 0.95 }, // deep: a throb, not a shimmer
     'tremolo.rate': { min: 0.5, max: 2.5 }, // slow to middling: weather, not a buzz
+    // The song map, leaning on "surges and drops".
+    'song.direction': { weights: { climb: 5, level: 0, fall: 5 } }, // never level: a song surges or it drops
+    'song.low': { min: 10, max: 30 }, // from near empty
+    'song.high': { min: 85, max: 100 }, // to the top, or the other way
   },
 };

@@ -820,6 +820,100 @@ describe('reconcileSounding', () => {
     });
   });
 
+  describe('the group in front ranks between Highlight and Auto (HOW_BUSY §1.12, A22, Q5)', () => {
+    const fronts = (...frontIds: string[]): AdmissionRanks => ({ soloIds: none, highlightIds: none, frontIds });
+
+    it('at a cap of 4 with four Auto robots sounding, three of the group in front arriving put out the three newest', () => {
+      const previous = ['a1', 'a2', 'a3', 'a4'];
+      const eligible = [...previous, 'f1', 'f2', 'f3'];
+      expect(reconcileSounding(previous, eligible, fronts('f1', 'f2', 'f3'), 4)).toEqual(['a1', 'f1', 'f2', 'f3']);
+    });
+
+    it('takes a free slot without putting anyone out', () => {
+      expect(reconcileSounding(['a1'], ['a1', 'f1'], fronts('f1'), 4)).toEqual(['a1', 'f1']);
+    });
+
+    it('with every slot held by the group in front, a fifth of it waits', () => {
+      const previous = ['f1', 'f2', 'f3', 'f4'];
+      expect(reconcileSounding(previous, [...previous, 'f5'], fronts('f1', 'f2', 'f3', 'f4', 'f5'), 4)).toBe(previous);
+    });
+
+    it('waits first come first served: the earlier arrival takes the one Auto slot there is', () => {
+      expect(reconcileSounding(['fa', 'a1'], ['fa', 'a1', 'fc', 'fb'], fronts('fa', 'fb', 'fc'), 2)).toEqual(['fa', 'fc']);
+    });
+
+    it('never puts out a Highlight or a Solo', () => {
+      const previous = ['s', 'h'];
+      const ranks: AdmissionRanks = { soloIds: ['s'], highlightIds: ['h'], frontIds: ['f'] };
+      expect(reconcileSounding(previous, ['s', 'h', 'f'], ranks, 2)).toBe(previous);
+    });
+
+    it('a Highlight puts out the newest Auto first, then the newest of the group in front once no Auto is left', () => {
+      const ranks: AdmissionRanks = { soloIds: none, highlightIds: ['h'], frontIds: ['f1', 'f2'] };
+      expect(reconcileSounding(['f1', 'a1', 'f2'], ['f1', 'a1', 'f2', 'h'], ranks, 3)).toEqual(['f1', 'f2', 'h']);
+      expect(reconcileSounding(['f1', 'f2'], ['f1', 'f2', 'h'], ranks, 2)).toEqual(['f1', 'h']);
+    });
+
+    it('a Solo puts out the newest Auto, then the newest of the group in front, then the newest Highlight', () => {
+      const ranks: AdmissionRanks = { soloIds: ['s'], highlightIds: ['h'], frontIds: ['f1', 'f2'] };
+      expect(reconcileSounding(['h', 'f1', 'a1', 'f2'], ['h', 'f1', 'a1', 'f2', 's'], ranks, 4)).toEqual(['h', 'f1', 'f2', 's']);
+      expect(reconcileSounding(['h', 'f1', 'f2'], ['h', 'f1', 'f2', 's'], ranks, 3)).toEqual(['h', 'f1', 's']);
+      expect(reconcileSounding(['h', 'f1'], ['h', 'f1', 's'], ranks, 2)).toEqual(['h', 's']);
+      expect(reconcileSounding(['h', 'h2'], ['h', 'h2', 's'], { ...ranks, highlightIds: ['h', 'h2'] }, 2)).toEqual(['h', 's']);
+    });
+
+    it('a fallen cap puts out the newest Auto, then of the group in front, then Highlight, then Solo', () => {
+      const previous = ['s1', 'a1', 'f1', 'h1', 'a2', 'f2', 's2', 'h2'];
+      const ranks: AdmissionRanks = { soloIds: ['s1', 's2'], highlightIds: ['h1', 'h2'], frontIds: ['f1', 'f2'] };
+      const at = (cap: number) => reconcileSounding(previous, previous, ranks, cap);
+      expect(at(7)).toEqual(['s1', 'a1', 'f1', 'h1', 'f2', 's2', 'h2']);
+      expect(at(6)).toEqual(['s1', 'f1', 'h1', 'f2', 's2', 'h2']);
+      expect(at(5)).toEqual(['s1', 'f1', 'h1', 's2', 'h2']);
+      expect(at(4)).toEqual(['s1', 'h1', 's2', 'h2']);
+      expect(at(3)).toEqual(['s1', 'h1', 's2']);
+      expect(at(2)).toEqual(['s1', 's2']);
+      expect(at(1)).toEqual(['s1']);
+    });
+
+    it('a later Auto arrival never puts out the group in front', () => {
+      expect(reconcileSounding(['f'], ['f', 'a'], fronts('f'), 1)).toEqual(['f']);
+    });
+
+    it('an id in two lists takes its highest rank', () => {
+      // x is in front and highlighted: as a Highlight it puts out the newest of the group in front; in front, it would wait.
+      const highlighted: AdmissionRanks = { soloIds: none, highlightIds: ['x'], frontIds: ['f1', 'f2', 'x'] };
+      expect(reconcileSounding(['f1', 'f2'], ['f1', 'f2', 'x'], highlighted, 2)).toEqual(['f1', 'x']);
+      // y is in front and soloed: as a Solo it puts out the newest Highlight; in front, it would wait.
+      const soloed: AdmissionRanks = { soloIds: ['y'], highlightIds: ['h1', 'h2'], frontIds: ['y'] };
+      expect(reconcileSounding(['h1', 'h2'], ['h1', 'h2', 'y'], soloed, 2)).toEqual(['h1', 'y']);
+    });
+
+    it('ignores a frontId that is not eligible', () => {
+      expect(reconcileSounding(['a'], ['a', 'b'], fronts('ghost'), 1)).toEqual(['a']);
+    });
+
+    it('returns previous itself when the group in front changes nothing, and the same input twice gives the same array', () => {
+      const previous = ['f1', 'a1'];
+      expect(reconcileSounding(previous, ['f1', 'a1', 'a2'], fronts('f1'), 2)).toBe(previous);
+      const once = reconcileSounding(['a1', 'a2'], ['a1', 'a2', 'f1'], fronts('f1'), 2);
+      expect(reconcileSounding(once, ['a1', 'a2', 'f1'], fronts('f1'), 2)).toBe(once);
+    });
+
+    it('with no frontIds, or an empty list, admits as before', () => {
+      const cases: [string[], string[], AdmissionRanks, number][] = [
+        [['a', 'b', 'c', 'd'], ['a', 'b', 'c', 'd', 's'], solos('s'), 4],
+        [['b', 's', 'h1'], ['b', 's', 'h1', 'h2'], { soloIds: ['s'], highlightIds: ['h1', 'h2'] }, 3],
+        [['a', 'b', 'c', 'd'], ['a', 'b', 'c', 'd'], noRanks, 2],
+        [none, ['a', 'b', 'c', 'd', 'e'], noRanks, 3],
+      ];
+      for (const [previous, eligible, ranks, cap] of cases) {
+        const without = reconcileSounding(previous, eligible, ranks, cap);
+        expect(reconcileSounding(previous, eligible, { ...ranks, frontIds: [] }, cap)).toEqual(without);
+        expect(reconcileSounding(previous, eligible, { ...ranks, frontIds: undefined }, cap)).toEqual(without);
+      }
+    });
+  });
+
   describe('reference stability and purity', () => {
     it('returns the very same array when nothing changed (so the caller can skip the store write)', () => {
       const previous = ['a', 'b'];
@@ -928,6 +1022,50 @@ describe('reconcileSounding', () => {
           const survivors = sounding.filter((id) => next.includes(id));
           expect(next.filter((id) => survivors.includes(id)), label).toEqual(survivors);
           expect(reconcileSounding(next, arrival, { soloIds, highlightIds }, cap), label).toBe(next);
+
+          sounding = next;
+        }
+      }
+    });
+
+    it('holds the four-way rank over random Solo / Highlight / group in front / cap changes (HOW_BUSY A22)', () => {
+      for (let seed = 1; seed <= 60; seed++) {
+        const random = makeRandom(seed);
+        let sounding: readonly string[] = [];
+        let arrival: readonly string[] = [];
+        for (let step = 0; step < 80; step++) {
+          const eligibleNow = ids.filter(() => random() < 0.6);
+          const soloIds = eligibleNow.filter(() => random() < 0.1);
+          const highlightIds = eligibleNow.filter(() => random() < 0.15);
+          // The group in front: a run of the roster, some of it not eligible, some of it highlighted or soloed too.
+          const from = Math.floor(random() * ids.length);
+          const frontIds = ids.slice(from, from + 1 + Math.floor(random() * 5));
+          const cap = Math.floor(random() * 14);
+          arrival = orderByArrival(arrival, eligibleNow);
+          const ranks: AdmissionRanks = { soloIds, highlightIds, frontIds };
+
+          const next = reconcileSounding(sounding, arrival, ranks, cap);
+          const label = `seed ${seed} step ${step} cap ${cap}`;
+          const isSolo = (id: string) => soloIds.includes(id);
+          const isHighlight = (id: string) => !isSolo(id) && highlightIds.includes(id);
+          const isFront = (id: string) => !isSolo(id) && !isHighlight(id) && frontIds.includes(id);
+          const isAuto = (id: string) => !isSolo(id) && !isHighlight(id) && !isFront(id);
+          const waits = (test: (id: string) => boolean) => cap > 0 && eligibleNow.some((id) => test(id) && !next.includes(id));
+
+          expect(next.length, label).toBeLessThanOrEqual(cap);
+          expect(next.every((id) => eligibleNow.includes(id)), label).toBe(true);
+          expect(new Set(next).size, label).toBe(next.length);
+          if (next.length < cap) expect(next.length, label).toBe(eligibleNow.length);
+
+          // A waiting Solo means every slot holds a Solo; a waiting Highlight, a Solo or a Highlight; a waiting robot
+          // of the group in front, no Auto robot.
+          if (waits(isSolo)) expect(next.every(isSolo), label).toBe(true);
+          if (waits(isHighlight)) expect(next.every((id) => isSolo(id) || isHighlight(id)), label).toBe(true);
+          if (waits(isFront)) expect(next.some(isAuto), label).toBe(false);
+
+          const survivors = sounding.filter((id) => next.includes(id));
+          expect(next.filter((id) => survivors.includes(id)), label).toEqual(survivors);
+          expect(reconcileSounding(next, arrival, ranks, cap), label).toBe(next);
 
           sounding = next;
         }

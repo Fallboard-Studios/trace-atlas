@@ -6,7 +6,9 @@ import { effectsLoadToLimits } from '../../utils/audioBudget';
 import { BYPASS_KEYS } from '../../engine/audioEngine/bypassCell';
 import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
 import { songOf } from '../../engine/songForm';
-import { worldKeyOf } from '../../engine/melodyJourney';
+import { groupsOutOn, outOn, ownIds, partsAt } from '../../engine/sectionGroups';
+import { ratingAt } from '../../engine/songMap';
+import { worldKeyOf } from '../../utils/worldKey';
 import { seatsAt, type SeatRole } from '../../engine/companySeats';
 import type { Robot } from '../../types/Robot';
 import type { SongState } from '../../types/song';
@@ -125,9 +127,10 @@ function underrunLine({ playback }: DiagInfo): string {
 
 /**
  * Where the world is in its setlist, in one line (docs/specs/SONG_FORM.md §7.1 A17): the song's number (0 is the
- * opener), the section's type and its place in the song's shape, the bar in the section, the hold and the cast's size,
- * as `song 2 · chorus 4/8 · bar 5/16 · hold 2 · cast 4`. In a gap, `song 2 · gap · bar 3/9`. A dash with no song, no
- * measure or no coordinates (the shape is read from the world's key).
+ * opener), the section's type and its place in the song's shape, the bar in the section, the hold and the robots the
+ * section has out on the bar (`outOn`, docs/specs/HOW_BUSY.md §1.14), as `song 2 · chorus 4/8 · bar 5/16 · hold 2 ·
+ * out 7`. In a gap, `song 2 · gap · bar 3/9`. A dash with no song, no measure or no coordinates (the shape is read from
+ * the world's key).
  */
 function songLine({ song, measure, x, y }: HudWorld): string {
   if (!song || measure === undefined || x === undefined || y === undefined) return `song ${DASH}`;
@@ -136,7 +139,33 @@ function songLine({ song, measure, x, y }: HudWorld): string {
   const bar = `bar ${measure - section.start + 1}/${section.bars}`;
   const type = sections[section.index]?.type;
   if (!type) return `song ${song.songIndex} · gap · ${bar}`;
-  return `song ${song.songIndex} · ${type} ${section.index + 1}/${sections.length} · ${bar} · hold ${section.hold} · cast ${section.cast.length}`;
+  return `song ${song.songIndex} · ${type} ${section.index + 1}/${sections.length} · ${bar} · hold ${section.hold} · out ${outOn(section, measure).length}`;
+}
+
+/**
+ * What the song asks for on the bar, in one line (docs/specs/HOW_BUSY.md §1.14, A18), from the locale's laid section
+ * as the engine reads it: the rating (`ratingAt`), then each group out on the bar (`groupsOutOn`) by its first robot's
+ * name, the group in front first, with its fullness (`partsAt`) rounded, as `busy 58 · Solar Seeker 28 · Glass Pilot
+ * 18`. `own` after a group laid on its own melodies that holds a company member (freelancers have no seat to leave, so
+ * a group of freelancers alone is never marked); `fade k/N` on bar k of a fade in of N bars. With no roster a group is
+ * named by its first robot's id. A dash in a gap, with no song or with no measure.
+ */
+function busyLine({ song, measure, robots }: HudWorld): string {
+  if (!song || measure === undefined) return `busy ${DASH}`;
+  const { section } = song;
+  const rating = ratingAt(section, measure);
+  if (rating === undefined) return `busy ${DASH}`;
+  const parts = partsAt(section, measure);
+  const byId = new Map((robots ?? []).map((r) => [r.id, r]));
+  const groups = groupsOutOn(section, measure).map(({ ids, own, fadeBars, from }) => {
+    const [first] = ids;
+    const name = byId.get(first)?.name ?? first;
+    const fullness = Math.round(parts.get(first)?.fullness ?? 0);
+    const owned = own && ids.some((id) => byId.get(id)?.companyId !== undefined) ? ' own' : '';
+    const fade = fadeBars && measure - from < fadeBars ? ` fade ${measure - from + 1}/${fadeBars}` : '';
+    return `${name} ${fullness}${owned}${fade}`;
+  });
+  return `busy ${[String(rating), ...groups].join(' · ')}`;
 }
 
 /** A seat as the seats line prints it: the lead L (a later lead too), the chairs by their number. */
@@ -145,13 +174,15 @@ const SEAT_MARK: Record<SeatRole, string> = { lead: 'L', second: '2', third: '3'
 /**
  * Who sits where, in one line (docs/specs/COMPANY_MELODY.md A21), from the `seatsAt` the engine reads: each company
  * out by its first lead, in roster order, as `<name> L · <name> 2 · <name> 3`, a later lead marked L in its place;
- * companies joined by ` | `, as `seats A L · B 2 | X L · Y 2`. A dash with nobody seated or no roster.
+ * companies joined by ` | `, as `seats A L · B 2 | X L · Y 2`. A company the locale's section laid on its own melodies
+ * has no seats (`ownIds`, docs/specs/HOW_BUSY.md §1.8), as the engine and `useIsChair` read it. A dash with nobody
+ * seated or no roster.
  */
-function seatsLine({ robots }: HudWorld): string {
+function seatsLine({ robots, song }: HudWorld): string {
   if (!robots) return `seats ${DASH}`;
   const names = new Map(robots.map((r) => [r.id, r.name]));
   const companies = new Map<string, string[]>();
-  for (const [id, seat] of seatsAt(robots)) {
+  for (const [id, seat] of seatsAt(robots, song ? ownIds(song.section) : undefined)) {
     const row = companies.get(seat.leadId) ?? [];
     row.push(`${names.get(id)} ${SEAT_MARK[seat.role]}`);
     companies.set(seat.leadId, row);
@@ -180,6 +211,7 @@ export function buildHudLines(snapshot: DiagSnapshot, world: HudWorld, uptimeMs:
     outputLine(info),
     underrunLine(info),
     songLine(world),
+    busyLine(world),
     seatsLine(world),
   ];
 

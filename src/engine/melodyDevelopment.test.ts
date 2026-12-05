@@ -3,7 +3,17 @@
 // ========================================
 import { describe, it, expect } from 'vitest';
 import alea from 'alea';
-import { calmLimit, developMelody, developmentFloor, eventSixteenths } from './melodyDevelopment';
+import {
+  calmLimit,
+  developMelody,
+  developmentFloor,
+  developmentOptionsOf,
+  eventSixteenths,
+  groupPath,
+  levelAtFullness,
+  positionAtFullness,
+} from './melodyDevelopment';
+import { DEFAULT_JOURNEY_MAX_INTENSITY, FULLNESS_AS_WRITTEN } from '../constants';
 import type { MelodyEvent, NoteDuration } from '../types/Robot';
 
 // ========================================
@@ -610,5 +620,194 @@ describe('developMelody: busier, the shifts (spec §1.5, phase 4)', () => {
     const five = developMelody(twelve, 5, OPTS);
     expect(bar(five)).toBe(bar(four));
     expect(five[0].pitchStep).toBe(dirs(OPTS.seed, 5)[4]);
+  });
+});
+
+// ========================================
+// FULLNESS TO A POSITION AND A LEVEL (docs/specs/HOW_BUSY.md §1.7)
+// ========================================
+
+/** As written (Crawford's, Q7: "how's 25?"). */
+const AS_WRITTEN = FULLNESS_AS_WRITTEN;
+
+/** Fullness from 0 to 100 by a twentieth, so every rounding edge on both sides is crossed. */
+const FULLNESS_STEPS = Array.from({ length: 2001 }, (_, i) => i / 20);
+
+/** [Max Intensity, calm limit] pairs: none, one, the most uneven both ways, and the largest a melody has. */
+const SCALES: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [0, 7],
+  [4, 0],
+  [1, 1],
+  [2, 7],
+  [7, 2],
+  [4, 15],
+  [12, 15],
+];
+
+describe('positionAtFullness (HOW_BUSY §1.7)', () => {
+  it('reads as written at 25: Crawford s number, moved from 50 (Q7)', () => {
+    expect(FULLNESS_AS_WRITTEN).toBe(25);
+  });
+
+  it.each(SCALES)('is 0 at as written, minus the calm limit at 0 and Max Intensity at 100 (Max Intensity %i, calm limit %i)', (max, calm) => {
+    expect(positionAtFullness(AS_WRITTEN, max, calm)).toBe(0);
+    expect(positionAtFullness(0, max, calm)).toBe(calm === 0 ? 0 : -calm);
+    expect(positionAtFullness(100, max, calm)).toBe(max);
+  });
+
+  it.each(SCALES)('is whole, never -0, and never turns back from 0 to 100 (Max Intensity %i, calm limit %i)', (max, calm) => {
+    let last = -Infinity;
+    for (const fullness of FULLNESS_STEPS) {
+      const position = positionAtFullness(fullness, max, calm);
+      expect(Number.isInteger(position), `${fullness}`).toBe(true);
+      expect(Object.is(position, -0), `${fullness}`).toBe(false);
+      expect(position, `${fullness}`).toBeGreaterThanOrEqual(last);
+      last = position;
+    }
+  });
+
+  it('under as written is minus the calm limit scaled by how far under, rounded', () => {
+    // Calm limit 8: a quarter of the way down is -2, halfway -4, three quarters -6.
+    expect(positionAtFullness(AS_WRITTEN * 0.75, 3, 8)).toBe(-2);
+    expect(positionAtFullness(AS_WRITTEN * 0.5, 3, 8)).toBe(-4);
+    expect(positionAtFullness(AS_WRITTEN * 0.25, 3, 8)).toBe(-6);
+  });
+
+  it('over as written is Max Intensity scaled by how far over, rounded', () => {
+    // Max Intensity 8: a quarter of the way up is 2, halfway 4, three quarters 6.
+    const over = (share: number) => AS_WRITTEN + (100 - AS_WRITTEN) * share;
+    expect(positionAtFullness(over(0.25), 8, 3)).toBe(2);
+    expect(positionAtFullness(over(0.5), 8, 3)).toBe(4);
+    expect(positionAtFullness(over(0.75), 8, 3)).toBe(6);
+  });
+
+  it('rounds a half away from as written on both sides alike', () => {
+    // Calm limit 5 halfway down is -2.5, Max Intensity 5 halfway up is 2.5: -3 and 3, not -2 and 3.
+    expect(positionAtFullness(AS_WRITTEN * 0.5, 5, 5)).toBe(-3);
+    expect(positionAtFullness(AS_WRITTEN + (100 - AS_WRITTEN) * 0.5, 5, 5)).toBe(3);
+  });
+
+  it('a Max Intensity of 0 thins under as written and plays as written from it up', () => {
+    expect(positionAtFullness(0, 0, 6)).toBe(-6);
+    expect(positionAtFullness(AS_WRITTEN * 0.5, 0, 6)).toBe(-3);
+    for (const fullness of FULLNESS_STEPS.filter((f) => f >= AS_WRITTEN)) expect(positionAtFullness(fullness, 0, 6), `${fullness}`).toBe(0);
+  });
+
+  it('a one-note melody (a calm limit of 0) stays at 0 under as written', () => {
+    for (const fullness of FULLNESS_STEPS.filter((f) => f <= AS_WRITTEN)) expect(positionAtFullness(fullness, 5, 0), `${fullness}`).toBe(0);
+    expect(positionAtFullness(100, 5, 0)).toBe(5);
+  });
+
+  it('does not cap the calm side by Max Intensity', () => {
+    expect(positionAtFullness(0, 2, 7)).toBe(-7);
+    expect(positionAtFullness(AS_WRITTEN * 0.2, 1, 10)).toBe(-8);
+  });
+});
+
+describe('levelAtFullness (HOW_BUSY §1.7)', () => {
+  it('is -1 at 0, 0 at as written and 1 at 100', () => {
+    expect(levelAtFullness(0)).toBe(-1);
+    expect(levelAtFullness(AS_WRITTEN)).toBe(0);
+    expect(Object.is(levelAtFullness(AS_WRITTEN), -0)).toBe(false);
+    expect(levelAtFullness(100)).toBe(1);
+  });
+
+  it('is a straight line on each side of as written', () => {
+    expect(levelAtFullness(AS_WRITTEN * 0.5)).toBeCloseTo(-0.5, 12);
+    expect(levelAtFullness(AS_WRITTEN * 0.2)).toBeCloseTo(-0.8, 12);
+    expect(levelAtFullness(AS_WRITTEN + (100 - AS_WRITTEN) * 0.5)).toBeCloseTo(0.5, 12);
+    expect(levelAtFullness(AS_WRITTEN + (100 - AS_WRITTEN) * 0.8)).toBeCloseTo(0.8, 12);
+  });
+
+  it('never turns back from 0 to 100', () => {
+    let last = -Infinity;
+    for (const fullness of FULLNESS_STEPS) {
+      const level = levelAtFullness(fullness);
+      expect(level, `${fullness}`).toBeGreaterThanOrEqual(last);
+      expect(level, `${fullness}`).toBeGreaterThanOrEqual(-1);
+      expect(level, `${fullness}`).toBeLessThanOrEqual(1);
+      last = level;
+    }
+  });
+});
+
+// ========================================
+// WHAT IS LEFT OF A ROBOT'S JOURNEY, AND A GROUP'S PATH (docs/specs/HOW_BUSY.md §1.7, §1.13)
+// ========================================
+
+describe('developmentOptionsOf (HOW_BUSY §1.13)', () => {
+  const ADSR = { decay: 0.1, sustain: 0.8, release: 0.5 };
+  const stored = (extra: Record<string, unknown> = {}) => ({
+    compositionSeed: 0.8125,
+    audioAttributes: { adsr: { attack: 1.14, ...ADSR } },
+    ...extra,
+  });
+
+  it('reads the floor from the attack at the bpm top, the composition seed, the octave range and Max Intensity', () => {
+    const options = developmentOptionsOf(stored({ octaveRange: [2, 5], journeyMaxIntensity: 11 }) as never, 100);
+    expect(options).toEqual({ floor: 4, seed: 0.8125, octaveRange: [2, 5], maxIntensity: 11 });
+  });
+
+  it('follows the bpm top for the floor: 1.14 s is 4 at 100 and 2 at 50, and 0.01 s is 1', () => {
+    expect(developmentOptionsOf(stored() as never, 100).floor).toBe(4);
+    expect(developmentOptionsOf(stored() as never, 50).floor).toBe(2);
+    expect(developmentOptionsOf(stored({ audioAttributes: { adsr: { attack: 0.01, ...ADSR } } }) as never, 100).floor).toBe(1);
+    expect(developmentOptionsOf(stored({ audioAttributes: { adsr: { attack: 0.6, ...ADSR } } }) as never, 100).floor).toBe(developmentFloor(0.6, 100));
+  });
+
+  it('reads an absent Max Intensity as the default, 0, and an absent attack as a floor of 1', () => {
+    const options = developmentOptionsOf({ compositionSeed: 0.25 } as never, 100);
+    expect(options.maxIntensity).toBe(DEFAULT_JOURNEY_MAX_INTENSITY);
+    expect(options.maxIntensity).toBe(0);
+    expect(options.floor).toBe(1);
+  });
+
+  it('hands on no octave range when the robot has none, and no variation ever', () => {
+    const options = developmentOptionsOf(stored() as never, 100);
+    expect('octaveRange' in options).toBe(false);
+    expect('variation' in options).toBe(false);
+  });
+});
+
+describe('groupPath (HOW_BUSY §1.7)', () => {
+  // T = 2; the three quarters are the first pass candidates, and every note but the first a calm candidate.
+  const melody = [ev(1, '8n'), ev(3, '4n'), ev(7, '4n'), ev(11, '4n'), ev(15, '8n')];
+  const PLACES = Array.from({ length: 8 }, (_, p) => p);
+  const POSITIONS = Array.from({ length: 19 }, (_, i) => i - 4);
+  const develop = (seed: number, position: number, variation: { key: string; trip: number }) =>
+    bar(developMelody(melody, position, { ...OPTS, seed, variation }));
+
+  it('keys the path on the world and the company, and takes the song place as its trip', () => {
+    expect(groupPath('4:18', 'co-1', 3)).toEqual({ key: '4:18:co-1', trip: 3 });
+    expect(groupPath('-84:131', 'co-2', 0)).toEqual({ key: '-84:131:co-2', trip: 0 });
+  });
+
+  it('gives a freelancer the fleet path', () => {
+    expect(groupPath('4:18', undefined, 2)).toEqual({ key: '4:18:fleet', trip: 2 });
+  });
+
+  it('two members of one company with one rhythm, at one position on one place, make the same changes', () => {
+    for (const place of PLACES) {
+      for (const position of POSITIONS) {
+        expect(develop(0.1, position, groupPath('4:18', 'co-1', place)), `place ${place} position ${position}`).toBe(
+          develop(0.9, position, groupPath('4:18', 'co-1', place)),
+        );
+      }
+    }
+  });
+
+  it('gives another place another order: the first busy change differs between places', () => {
+    expect(new Set(PLACES.map((place) => develop(0.1, 1, groupPath('4:18', 'co-1', place)))).size).toBeGreaterThan(1);
+  });
+
+  it('gives two companies, and a company and the fleet, other orders on some place', () => {
+    const paths = (companyId: string | undefined) => PLACES.map((place) => develop(0.1, 1, groupPath('4:18', companyId, place))).join(' / ');
+    expect(paths('co-1')).not.toBe(paths('co-2'));
+    expect(paths('co-1')).not.toBe(paths(undefined));
+  });
+
+  it('gives one world another path from another world', () => {
+    expect(groupPath('4:18', 'co-1', 1).key).not.toBe(groupPath('12:68', 'co-1', 1).key);
   });
 });

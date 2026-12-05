@@ -256,31 +256,39 @@ export function orderByArrival(previousOrder: readonly string[], eligibleNow: re
   return sameOrder(next, previousOrder) ? previousOrder : next;
 }
 
-/** Admission rank: a Solo outranks a Highlight, which outranks an Auto robot. */
+/** Admission rank: a Solo outranks a Highlight, which outranks the group in front, which outranks an Auto robot. */
 const AUTO = 0;
-const HIGHLIGHT = 1;
-const SOLO = 2;
+const FRONT = 1;
+const HIGHLIGHT = 2;
+const SOLO = 3;
 
-/** The ranked subsets of the eligible robots, named so the two lists cannot be swapped at a call site. An id in both
- *  ranks as a Solo; an id that is not eligible is ignored. */
+/** The ranked subsets of the eligible robots, named so the lists cannot be swapped at a call site. An id in more than
+ *  one takes its highest rank; an id that is not eligible is ignored. */
 export interface AdmissionRanks {
   soloIds: readonly string[];
   highlightIds: readonly string[];
+  /** The playing section's group in front (docs/specs/HOW_BUSY.md §1.12, A22; sectionGroups.ts's frontIds). Absent or
+   *  empty, nobody holds the rank and the order is the three ranks above. */
+  frontIds?: readonly string[];
 }
 
 /**
- * First-come-first-served admission ranked Solo, then Highlight, then Auto (docs/specs/archive/AUDIO_LOAD_BUDGET.md
- * §1.3; docs/specs/MONITOR_MODE_TRUSTWORTHY.md §1.4). `previous` is the current sounding set in admission order;
- * `eligible` is every robot `isRobotAudible` allows, **in arrival order** (see `orderByArrival`); `ranks` holds the
- * soloed and highlighted subsets (`AdmissionRanks`).
+ * First-come-first-served admission ranked Solo, then Highlight, then the group in front, then Auto
+ * (docs/specs/archive/AUDIO_LOAD_BUDGET.md §1.3; docs/specs/MONITOR_MODE_TRUSTWORTHY.md §1.4; docs/specs/HOW_BUSY.md
+ * §1.12, A22). `previous` is the current sounding set in admission order; `eligible` is every robot `isRobotAudible`
+ * allows, **in arrival order** (see `orderByArrival`); `ranks` holds the soloed, highlighted and in-front subsets
+ * (`AdmissionRanks`).
  *
  * 1. Keep every still-eligible member of `previous`, in order.
- * 2. If the cap fell, evict the newest Auto robot, then the newest Highlight, then the newest Solo, until it fits.
+ * 2. If the cap fell, evict the newest Auto robot, then the newest of the group in front, then the newest Highlight,
+ *    then the newest Solo, until it fits.
  * 3. Admit each Solo not yet in, in arrival order: into a free slot, else by evicting the newest Auto robot, else the
- *    newest Highlight; a Solo that finds only Solos waits (first-come).
- * 4. Admit each Highlight not yet in, in arrival order: into a free slot, else by evicting the newest Auto robot only;
- *    one that finds only Solos and Highlights waits (first-come).
- * 5. Fill any free slots from arrival order, so a freed slot goes to the earliest waiter.
+ *    newest of the group in front, else the newest Highlight; a Solo that finds only Solos waits (first-come).
+ * 4. Admit each Highlight not yet in, in arrival order: into a free slot, else by evicting the newest Auto robot, else
+ *    the newest of the group in front; one that finds only Solos and Highlights waits (first-come).
+ * 5. Admit each robot of the group in front not yet in, in arrival order: into a free slot, else by evicting the newest
+ *    Auto robot only; one that finds only the group in front, Highlights and Solos waits (first-come).
+ * 6. Fill any free slots from arrival order, so a freed slot goes to the earliest waiter.
  *
  * Returns `previous` itself (same reference) when nothing changed, so the caller can skip the store write.
  * A NaN cap means no cap.
@@ -288,7 +296,7 @@ export interface AdmissionRanks {
 export function reconcileSounding(
   previous: readonly string[],
   eligible: readonly string[],
-  { soloIds, highlightIds }: AdmissionRanks,
+  { soloIds, highlightIds, frontIds = [] }: AdmissionRanks,
   maxAudibleRobots: number,
 ): readonly string[] {
   const cap = Number.isNaN(maxAudibleRobots) ? Infinity : Math.max(0, Math.floor(maxAudibleRobots));
@@ -296,7 +304,8 @@ export function reconcileSounding(
   const eligibleSet = new Set(arrival);
   const solo = new Set(soloIds.filter((id) => eligibleSet.has(id)));
   const highlight = new Set(highlightIds.filter((id) => eligibleSet.has(id)));
-  const rank = (id: string): number => (solo.has(id) ? SOLO : highlight.has(id) ? HIGHLIGHT : AUTO);
+  const front = new Set(frontIds.filter((id) => eligibleSet.has(id)));
+  const rank = (id: string): number => (solo.has(id) ? SOLO : highlight.has(id) ? HIGHLIGHT : front.has(id) ? FRONT : AUTO);
 
   const next = unique(previous).filter((id) => eligibleSet.has(id));
   const newestOfRank = (r: number): number => lastIndexWhere(next, (id) => rank(id) === r);
@@ -307,7 +316,7 @@ export function reconcileSounding(
     next.splice(newestOfRank(lowest), 1);
   }
 
-  // Steps 3 and 4: each rank evicts only the ranks below it, newest of the lowest first.
+  // Steps 3 to 5: each rank evicts only the ranks below it, newest of the lowest first.
   const admit = (r: number): void => {
     for (const id of arrival) {
       if (rank(id) !== r || next.includes(id)) continue;
@@ -322,6 +331,7 @@ export function reconcileSounding(
   };
   admit(SOLO);
   admit(HIGHLIGHT);
+  admit(FRONT);
 
   for (const id of arrival) {
     if (next.length >= cap) break;

@@ -12,6 +12,7 @@ import { DEFAULT_LOCALE_ID, useAttenuationStyleStore } from '../stores/attenuati
 import { useLocaleStore, DEFAULT_LOCALE } from '../stores/localeStore';
 import { DockingState } from '../types/Robot';
 import type { Robot } from '../types/Robot';
+import type { SongState } from '../types/song';
 import { MAX_POLYPHONY } from '../constants';
 import { resolveInitialAudioLoad, resolveInitialEffectsLoad } from '../utils/audioBudget';
 import { isRobotAudible } from '../utils/robotAudibility';
@@ -856,6 +857,90 @@ describe('audioBudgetSystem', () => {
       startAudioBudget();
 
       expect(engineHighlight.mock.calls).toEqual([[['h']]]);
+    });
+  });
+
+  // HOW_BUSY Task 30b (docs/specs/HOW_BUSY.md §1.12, Q5, A22): the system reads the active locale's laid section and
+  // admits the robots of its group in front before the rest; its signature carries their ids, so the tick that lays a
+  // new section reconciles even when no robot's docking changes.
+  describe('the group in front is admitted first (HOW_BUSY Task 30b)', () => {
+    /** A section of 32 bars from measure 0 with `groups` out for all of it, the group in front first; none is a gap. */
+    const sectionOf = (...groups: string[][]): SongState => ({
+      songIndex: 0,
+      section: { index: 0, start: 0, bars: 32, hold: 2, map: [50, 50], take: 1, groups: groups.map((ids) => ({ ids, from: 0, to: 31, weight: 1 })) },
+    });
+    const setWorld = (robots: Robot[], song?: SongState): void =>
+      useLocaleStore.setState({ locales: { [DEFAULT_LOCALE_ID]: { ...DEFAULT_LOCALE, robots, ...(song ? { song } : {}) } } });
+    const setSong = (song: SongState): void => useLocaleStore.getState().setLocaleData(DEFAULT_LOCALE_ID, { song });
+    const HOME = { docking: DockingState.Docked, activity: 'charging' as const };
+
+    beforeEach(() => {
+      useAudioStore.setState({ robotLoad: 0.2 }); // 4 slots
+    });
+
+    it("a group in front of three arriving on a section's first bar sounds, and three of a group of four that stays out behind stand by", () => {
+      const behind = ['b1', 'b2', 'b3', 'b4'];
+      const front = ['f1', 'f2', 'f3'];
+      setWorld([...behind.map((id) => makeRobot(id)), ...front.map((id) => makeRobot(id, HOME))], sectionOf(behind));
+      startAudioBudget();
+      expect(sounding()).toEqual(behind);
+
+      // The bar line as the tick writes it: the new section, then the group in front landing Active and leaving its
+      // stations, one robot at a time.
+      setSong(sectionOf(front, behind));
+      for (const id of front) update(id, { docking: DockingState.Active, activity: 'exiting' });
+
+      expect(sounding()).toEqual(['b1', ...front]);
+      expect(engineStandBy).toHaveBeenLastCalledWith(['b2', 'b3', 'b4']);
+    });
+
+    it('a new section with the same robots out and a new group in front reconciles, though no docking changes', () => {
+      const a = ['a1', 'a2', 'a3'];
+      const b = ['b1', 'b2', 'b3'];
+      setWorld([...a, ...b].map((id) => makeRobot(id)), sectionOf(a, b));
+      startAudioBudget();
+      expect(sounding()).toEqual([...a, 'b1']);
+
+      setSong(sectionOf(b, a));
+
+      expect(sounding()).toEqual(['a1', ...b]);
+      expect(engineStandBy).toHaveBeenLastCalledWith(['a2', 'a3']);
+    });
+
+    it('a Highlight keeps its slot over the group in front, and a Solo still silences the group in front', () => {
+      const front = ['f1', 'f2', 'f3', 'f4'];
+      setWorld([makeRobot('h', { audioMode: 'highlight' }), makeRobot('a'), ...front.map((id) => makeRobot(id))], sectionOf(front, ['h', 'a']));
+      startAudioBudget();
+      expect(sounding()).toEqual(['h', 'f1', 'f2', 'f3']);
+      expect(engineStandBy).toHaveBeenLastCalledWith(['a', 'f4']);
+
+      update('a', { audioMode: 'solo' });
+
+      expect(sounding()).toEqual(['a']);
+    });
+
+    it("with no song, or in a gap, nobody is in front: the order is today's", () => {
+      setWorld(roster(6));
+      startAudioBudget();
+      expect(sounding()).toEqual(['r1', 'r2', 'r3', 'r4']);
+
+      setSong(sectionOf());
+
+      expect(sounding()).toEqual(['r1', 'r2', 'r3', 'r4']);
+    });
+
+    it('a write that changes no front id does not reconcile: a battery tick, or a new section with the same group in front', () => {
+      setWorld(['f1', 'f2', 'b1'].map((id) => makeRobot(id)), sectionOf(['f1', 'f2'], ['b1']));
+      startAudioBudget();
+      vi.mocked(isRobotAudible).mockClear();
+      engineSet.mockClear();
+
+      update('f1', { batteryLevel: 60 });
+      setSong({ songIndex: 0, section: { ...sectionOf(['f1', 'f2'], ['b1']).section, index: 1, start: 32 } });
+      setSong({ songIndex: 1, section: sectionOf(['f1', 'f2']).section });
+
+      expect(isRobotAudible).not.toHaveBeenCalled();
+      expect(engineSet).not.toHaveBeenCalled();
     });
   });
 

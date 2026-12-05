@@ -42,7 +42,9 @@ import {
   type SongLifecycleSnapshot,
 } from './robotSystems';
 import { songOf } from '../engine/songForm';
-import type { SectionType, Song, SongState } from '../types/song';
+import { outOn } from '../engine/sectionGroups';
+import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
+import type { LaidSection, SectionType, Song, SongState } from '../types/song';
 import { robotLoadToLimits } from '../utils/audioBudget';
 import {
   generateSongStart,
@@ -135,12 +137,13 @@ describe('lifecycleSim', () => {
 
       const sim = buildSongSimRoster(simNoiseMap(x, y), { bpm: 60, worldKey: `${x}:${y}` });
       expect(sim.roster.map(songFields)).toEqual(real.map(songFields));
-      // The song too: the same section, its cast the same robots by roster index.
+      // The song too: the same section, its groups the same robots by roster index (groups: HOW_BUSY Task 12).
       const byIndex = (ids: readonly string[], roster: readonly { id: string }[]) => ids.map((id) => roster.findIndex((r) => r.id === id));
-      expect({ ...locale.song!.section, cast: byIndex(locale.song!.section.cast, real) }).toEqual({
-        ...sim.song.section,
-        cast: byIndex(sim.song.section.cast, sim.roster),
+      const indexed = (section: LaidSection, roster: readonly { id: string }[]) => ({
+        ...section,
+        groups: section.groups.map((group) => ({ ...group, ids: byIndex(group.ids, roster) })),
       });
+      expect(indexed(locale.song!.section, real)).toEqual(indexed(sim.song.section, sim.roster));
 
       // Guard against a coincidental pass on defaults: this seed must actually vary, out and home, with both moves.
       expect(new Set(real.filter((r) => r.docking === DockingState.Docked).map((r) => r.batteryLevel)).size).toBeGreaterThan(1);
@@ -216,7 +219,7 @@ describe('the song sim (roadmap 97 Task 26)', () => {
   const ONE = { x: 40, y: -80 };
   const keyOf = ({ x, y }: { x: number; y: number }) => `${x}:${y}`;
 
-  it('buildSongSimRoster is generateSongStart, robot for robot, under sim ids, the cast named by them', () => {
+  it('buildSongSimRoster is generateSongStart, robot for robot, under sim ids, the groups named by them', () => {
     for (const { x, y } of FEW_COORDS) {
       for (const bpm of [20, 60, 200]) {
         const env = { bpm, worldKey: `${x}:${y}` };
@@ -229,9 +232,25 @@ describe('the song sim (roadmap 97 Task 26)', () => {
           expect(rest).toEqual(start.entries[i]);
         });
         expect(song).toEqual(songStartState(start.section, roster.map((r) => r.id)));
-        expect(song.section.cast.length).toBeGreaterThan(0);
+        const ids = new Set(roster.map((r) => r.id));
+        expect(song.section.groups.length).toBeGreaterThan(0);
+        expect(song.section.groups.flatMap((g) => g.ids).every((id) => ids.has(id))).toBe(true);
       }
     }
+  });
+
+  it("buildSongSimRoster and runSongSim hand the bands through: under Trench's the same worlds lay other maps than under Classic's, from the start", () => {
+    const TRENCH = songBandsOf(resolveBands('trench', {}));
+    const classic = runSongSim({ coords: FEW_COORDS, bpm: 60 });
+    const trench = runSongSim({ coords: FEW_COORDS, bpm: 60, bands: TRENCH });
+    /** Each laid section's map, in the order laid. */
+    const maps = (w: SongSimWorld) => w.frames.filter((f) => f.measure === f.song.section.start).map((f) => f.song.section.map);
+    FEW_COORDS.forEach(({ x, y }, i) => {
+      const key = `${x}:${y}`;
+      expect(trench[i].frames[0].song.section.map, key).not.toEqual(classic[i].frames[0].song.section.map);
+      expect(trench[i].frames[0].song, key).toEqual(buildSongSimRoster(simNoiseMap(x, y), { bpm: 60, worldKey: key, bands: TRENCH }).song);
+      expect(maps(trench[i]), key).not.toEqual(maps(classic[i]));
+    });
   });
 
   it('one world: the start, then every measure stepSongLifecycle gives, through the opener and one whole setlist', () => {
@@ -258,38 +277,38 @@ describe('the song sim (roadmap 97 Task 26)', () => {
     }
   });
 
-  it('over the grid at 60 BPM: no section has an empty cast, nobody-out never happens inside a song, and nobody is out in a gap', () => {
-    const worlds = runSongSim({ coords: SIM_SEED_COORDS, bpm: 60 });
-    expect(worlds).toHaveLength(SIM_SEED_COORDS.length);
-    let gapMeasures = 0;
-    let sections = 0;
-    for (const w of worlds) {
-      const key = keyOf(w);
-      expect(new Set(w.frames.map((f) => f.song.songIndex)).size, key).toBe(2 + setlistLength(key));
-      const laid = new Set<string>();
-      for (const f of w.frames) {
-        const shape = songOf(key, f.song.songIndex).sections;
-        const inGap = f.song.section.index >= shape.length;
-        const out = f.docking.filter(isOutDocking).length;
-        if (inGap) {
-          gapMeasures++;
-          expect(out, `${key} measure ${f.measure} (a gap)`).toBe(0);
-          expect(f.song.section.cast, `${key} measure ${f.measure}`).toEqual([]);
-        } else {
-          expect(out, `${key} measure ${f.measure} (${shape[f.song.section.index].type})`).toBeGreaterThan(0);
-          const id = `${f.song.songIndex}:${f.song.section.index}`;
-          if (!laid.has(id)) {
-            laid.add(id);
-            sections++;
-            expect(f.song.section.cast.length, `${key} song ${id}`).toBeGreaterThan(0);
+  it.each([60, 120])(
+    'over the grid at %i BPM: every bar of a section has a group out on it and somebody out, and nobody is out in a gap',
+    (bpm) => {
+      const worlds = runSongSim({ coords: SIM_SEED_COORDS, bpm });
+      expect(worlds).toHaveLength(SIM_SEED_COORDS.length);
+      let gapMeasures = 0;
+      let sectionBars = 0;
+      for (const w of worlds) {
+        const key = keyOf(w);
+        expect(new Set(w.frames.map((f) => f.song.songIndex)).size, key).toBe(2 + setlistLength(key));
+        for (const f of w.frames) {
+          const shape = songOf(key, f.song.songIndex).sections;
+          const inGap = f.song.section.index >= shape.length;
+          const out = f.docking.filter(isOutDocking).length;
+          if (inGap) {
+            gapMeasures++;
+            expect(out, `${key} measure ${f.measure} (a gap)`).toBe(0);
+            expect(f.song.section.groups, `${key} measure ${f.measure}`).toEqual([]);
+          } else {
+            sectionBars++;
+            const at = `${key} measure ${f.measure} (${shape[f.song.section.index].type})`;
+            expect(out, at).toBeGreaterThan(0);
+            expect(outOn(f.song.section, f.measure).length, at).toBeGreaterThan(0);
           }
         }
       }
-    }
-    // Not vacuous: every world has gaps, and the sections laid run to thousands.
-    expect(gapMeasures).toBeGreaterThan(worlds.length * 4 * 2);
-    expect(sections).toBeGreaterThan(worlds.length * 30);
-  }, 120_000);
+      // Not vacuous: every world has gaps, and the bars of sections run to tens of thousands.
+      expect(gapMeasures).toBeGreaterThan(worlds.length * 4 * 2);
+      expect(sectionBars).toBeGreaterThan(worlds.length * 200);
+    },
+    120_000,
+  );
 
   it('is pure: the same options give the same result, and no store and no clock is read', () => {
     const a = runSongSim({ coords: [ONE, { x: -200, y: 80 }], bpm: 97 });
@@ -308,15 +327,17 @@ describe('the song sim (roadmap 97 Task 26)', () => {
 
 /**
  * A hand-built trace of two whole songs and the first bar of a third, at 4 BPM so a bar is 60 seconds. Seven robots:
- * r0 and r1 company A; r2, r5 and r6 company B; r3 and r4 freelancers. r5 and r6 are cast in song 1's chorus and outro
- * but stay Docked (the tally reads the laid casts and the dockings apart); r4 is cast in the opener's intro only, so
- * never in the setlist, and stays Docked.
+ * r0 and r1 company A; r2, r5 and r6 company B; r3 and r4 freelancers. A section is laid with its groups, each with its
+ * spell (whole, unless a range is given), so a section's players are more than its group in front. r3 has a spell
+ * partway through song 1's verse (its last three bars) and r5 and r6 spells in song 1's chorus and outro, but they stay
+ * Docked there (the tally reads the laid spells and the dockings apart); r4 has a spell in the opener's intro only, so
+ * none in the setlist, and stays Docked.
  *
  *   measure   0  1  2  3  4  5  6  7  8  9  10 11 12 13 14
  *   song 0    intro chorus  outro gap
  *             [r3 r4] [r0 r1] [r0 r1]
  *   song 1                   verse (5 bars) chorus outro gap
- *                            [r2]          [r0 r1 r3 r5 r6] (both)
+ *                            [r2] [r3 7-9]  [r0 r1] [r3] [r5 r6] (both)
  *   song 2                                                   verse [r2]
  */
 function handTrace(): SongSimWorld {
@@ -326,21 +347,32 @@ function handTrace(): SongSimWorld {
     { shapeId: 'back-to-verse', sections: [sec('verse'), sec('chorus'), sec('outro')], gapSeconds: 60 },
     { shapeId: 'bridge', sections: [sec('verse')], gapSeconds: 60 },
   ];
-  const laid = (songIndex: number, index: number, start: number, bars: number, cast: string[]): SongState => ({
+  /** A group: out for the whole section, unless its spell is given. */
+  type Group = { ids: string[]; spell?: [number, number] };
+  const g = (ids: string[], spell?: [number, number]): Group => ({ ids, spell });
+  const laid = (songIndex: number, index: number, start: number, bars: number, groups: Group[]): SongState => ({
     songIndex,
-    section: { index, start, bars, hold: 1, cast },
+    section: {
+      index,
+      start,
+      bars,
+      hold: 1,
+      map: groups.length > 0 ? [50, 50] : [],
+      take: groups.length > 0 ? 1 : 0,
+      groups: groups.map(({ ids, spell: [from, to] = [start, start + bars - 1] }) => ({ ids, from, to, weight: 1 })),
+    },
   });
-  const chorus1 = ['r0', 'r1', 'r3', 'r5', 'r6'];
+  const chorus1 = [g(['r0', 'r1']), g(['r3']), g(['r5', 'r6'])];
   const plan = [
-    laid(0, 0, 0, 1, ['r3', 'r4']),
-    laid(0, 1, 1, 2, ['r0', 'r1']),
-    laid(0, 2, 3, 1, ['r0', 'r1']),
+    laid(0, 0, 0, 1, [g(['r3', 'r4'])]),
+    laid(0, 1, 1, 2, [g(['r0', 'r1'])]),
+    laid(0, 2, 3, 1, [g(['r0', 'r1'])]),
     laid(0, 3, 4, 1, []),
-    laid(1, 0, 5, 5, ['r2']),
+    laid(1, 0, 5, 5, [g(['r2']), g(['r3'], [7, 9])]),
     laid(1, 1, 10, 2, chorus1),
     laid(1, 2, 12, 1, chorus1),
     laid(1, 3, 13, 1, []),
-    laid(2, 0, 14, 1, ['r2']),
+    laid(2, 0, 14, 1, [g(['r2'])]),
   ];
   const letters: Record<string, DockingState> = { D: DockingState.Docked, U: DockingState.Undocking, A: DockingState.Active, R: DockingState.Recalled };
   const timelines = {
@@ -385,14 +417,15 @@ describe("the song run's rows (roadmap 97 Task 27)", () => {
       twoToSevenShare: 0.5,
       openerToChorus: spread(1, 60, 60, 60),
       lightTier: LIGHT,
-      // Every laid section of a whole song, in section-type order; the Light tier sounds at most four of a cast.
+      // Every laid section of a whole song, in section-type order: the robots it has a spell for, a spell partway
+      // included (song 1's verse: r2, and r3 from its third bar); the Light tier sounds at most four of them.
       casts: [
         { type: 'intro', cast: spread(1, 2, 2, 2), light: spread(1, 2, 2, 2) },
-        { type: 'verse', cast: spread(1, 1, 1, 1), light: spread(1, 1, 1, 1) },
+        { type: 'verse', cast: spread(1, 2, 2, 2), light: spread(1, 2, 2, 2) },
         { type: 'chorus', cast: spread(2, 2, 2, 5), light: spread(2, 2, 2, 4) },
         { type: 'outro', cast: spread(2, 2, 2, 5), light: spread(2, 2, 2, 4) },
       ],
-      // Only song 1 is whole with both: its chorus casts five, its verse one.
+      // Only song 1 is whole with both: its chorus has spells for five, its verse for two.
       chorusAgainstVerse: { songs: 1, larger: 1, equal: 0, smaller: 0 },
       // The setlist's bars are measures 5 to 13 (song 1 and its gap): 9. Out = Active or Recalled.
       outShare: {
@@ -400,6 +433,7 @@ describe("the song run's rows (roadmap 97 Task 27)", () => {
         freelancers: spread(1, 3 / 9, 3 / 9, 3 / 9),
         robots: spread(7, 0, 3 / 9, 5 / 9),
       },
+      // r4: its one spell is in the opener. r3, r5 and r6 have spells in song 1 behind its sections' groups in front.
       neverCast: 1,
       // A stint is a landing on Active (or Active at the start) to its recall, by the section playing on the landing.
       // r2's landing on 14 never turns and is not counted.
@@ -423,23 +457,29 @@ describe("the song run's rows (roadmap 97 Task 27)", () => {
     expect(two.casts.map((c) => c.cast.median)).toEqual(one.casts.map((c) => c.cast.median));
   });
 
-  it('counts an equal and a smaller chorus against its verse, and a song with no verse not at all', () => {
+  it('counts an equal and a smaller chorus against its verse, by the robots each has a spell for, and a song with no verse not at all', () => {
     const w = handTrace();
-    const frames = w.frames.map((f) => {
-      if (f.song.songIndex !== 1) return f;
-      const cast = f.song.section.index === 0 ? ['r2', 'r4', 'r5', 'r6', 'r0', 'r1'] : f.song.section.cast;
-      return { ...f, song: { ...f.song, section: { ...f.song.section, cast } } };
-    });
-    expect(tallySongRun([{ ...w, frames }]).chorusAgainstVerse).toEqual({ songs: 1, larger: 0, equal: 0, smaller: 1 });
-    const same = w.frames.map((f) =>
-      f.song.songIndex === 1 && f.song.section.index === 0 ? { ...f, song: { ...f.song, section: { ...f.song.section, cast: ['r0', 'r1', 'r2', 'r3', 'r4'] } } } : f,
-    );
-    expect(tallySongRun([{ ...w, frames: same }]).chorusAgainstVerse).toEqual({ songs: 1, larger: 0, equal: 1, smaller: 0 });
+    /** Song 1's verse with spells for `ids`, in two groups, the second partway. */
+    const verseOf = (ids: string[]) =>
+      w.frames.map((f) => {
+        if (f.song.songIndex !== 1 || f.song.section.index !== 0) return f;
+        const groups = [
+          { ids: ids.slice(0, 1), from: 5, to: 9, weight: 1 },
+          { ids: ids.slice(1), from: 8, to: 9, weight: 1 },
+        ];
+        return { ...f, song: { ...f.song, section: { ...f.song.section, groups } } };
+      });
+    expect(tallySongRun([{ ...w, frames: verseOf(['r2', 'r4', 'r5', 'r6', 'r0', 'r1']) }]).chorusAgainstVerse).toEqual({ songs: 1, larger: 0, equal: 0, smaller: 1 });
+    expect(tallySongRun([{ ...w, frames: verseOf(['r0', 'r1', 'r2', 'r3', 'r4']) }]).chorusAgainstVerse).toEqual({ songs: 1, larger: 0, equal: 1, smaller: 0 });
   });
 
   it('reads the same row from a trace that starts three measures later', () => {
     const w = handTrace();
-    const later = w.frames.map((f) => ({ ...f, measure: f.measure + 3, song: { ...f.song, section: { ...f.song.section, start: f.song.section.start + 3 } } }));
+    const later = w.frames.map((f) => {
+      const { start, groups } = f.song.section;
+      const section = { ...f.song.section, start: start + 3, groups: groups.map((g) => ({ ...g, from: g.from + 3, to: g.to + 3 })) };
+      return { ...f, measure: f.measure + 3, song: { ...f.song, section } };
+    });
     expect(tallySongRun([{ ...w, frames: later }])).toEqual(tallySongRun([w]));
   });
 

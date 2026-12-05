@@ -15,7 +15,7 @@ as roadmap 97 on 2026-12-03.
 questions carried from the paused melody interview (below): the cast company sings every time it is out, with no
 row field until Stage 4; seats past three go round again; a hand-built company sings as a seeded one; a chair's
 composition controls are dimmed, values kept, under a note that the probe is syncing; the lead is lifted over its
-chairs and nobody is dipped; alternating and the other arrangements are Stage 4's rows. It also settles "a thin lead
+chairs and nobody is dipped (until step 3, which reads a group behind at three quarters of its Volume); alternating and the other arrangements are Stage 4's rows. It also settles "a thin lead
 does not sink a chorus" with a founder band at spawn, and changes one rule of step 1's: a company edit changes who
 sings on the next downbeat, while who is out still waits for the next section. One line under "What the code says"
 is out of date: the engine's silent part (`sings === 'rest'`) went with the world tune in roadmap 97's Part 1.

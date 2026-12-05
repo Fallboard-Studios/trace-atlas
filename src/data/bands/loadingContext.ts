@@ -2,9 +2,9 @@
 // IMPORTS
 // ========================================
 import { CLASSIC } from './classic';
-import { resolveBands } from './resolveBands';
+import { resolveBands, songBandsOf } from './resolveBands';
 import { THEMES, themeLights, type ThemeLight } from './themes';
-import type { BandFor, BandKey, BandTable } from './bandKeys';
+import type { BandFor, BandKey, BandTable, SongBands } from './bandKeys';
 import type { LoadingIdentity } from './loadingIdentity';
 
 // ========================================
@@ -28,6 +28,12 @@ let lights: ReadonlySet<ThemeLight> = new Set();
  *  cached at module scope: the table changes per world. */
 export function getBand<K extends BandKey>(key: K): BandFor<K> {
   return current[key];
+}
+
+/** The loaded world's three song bands (docs/specs/HOW_BUSY.md §1.3): Classic's until a world installs its theme. Read
+ *  by the callers that lay a section out, at the point of the read, and handed to the pure song modules. */
+export function currentSongBands(): SongBands {
+  return songBandsOf(current);
 }
 
 /** Whether the installed theme lights this pedal or colour node in every world (docs/tasks/THEME_AND_ASPECTS_REFINEMENT.md

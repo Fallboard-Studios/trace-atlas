@@ -33,8 +33,8 @@ import { AudioEngine } from '../engine/AudioEngine';
 import type { Actor } from '../types/Actor';
 import type { Locale } from '../types/locale';
 import type { SongState } from '../types/song';
-import { forecast, openSong, songOf } from '../engine/songForm';
-import { worldKeyOf } from '../engine/melodyJourney';
+import { forecast, openSong, songOf, stepSong } from '../engine/songForm';
+import { worldKeyOf } from '../utils/worldKey';
 import type { DockingState, Robot, RobotActivity } from '../types/Robot';
 import type { Vec2 } from '../types/Vec2';
 
@@ -77,8 +77,11 @@ const measuresToActive = (bpm: number) => recallLeadBars(bpm) + 4;
 /** Far enough off that the form never ends the section a case plays in. */
 const FAR = 100_000;
 /** One section from measure 0 that casts `cast` for the whole case (roadmap 97 Task 30): the form recalls nobody in it
- *  until a case takes a robot out of its cast. */
-const sectionCasting = (cast: string[]): SongState => ({ songIndex: 0, section: { index: 0, start: 0, bars: FAR, hold: 1, cast } });
+ *  until a case takes a robot out of its cast. Its one group is its cast, out for all of it (HOW_BUSY Task 12). */
+const sectionCasting = (cast: string[]): SongState => ({
+  songIndex: 0,
+  section: { index: 0, start: 0, bars: FAR, hold: 1, map: [50, 50], take: 1, groups: [{ ids: cast, from: 0, to: FAR - 1, weight: 1 }] },
+});
 
 let WORLD: Actor[] = [];
 /** The placed world's locale record, kept so each test can rebuild LOCALE from it. */
@@ -508,20 +511,76 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
     return { changes, fades, stop, firstAt, landedOn };
   }
 
+  // HOW_BUSY Task 13 re-pinned this from the intro's bar line: in this world the freelancer is out behind the company
+  // in the chorus, so nobody goes in there. The chorus is laid by hand with the company alone out (a chorus whose group
+  // behind stays home), and the form lays the verse, which has the freelancer alone out.
   it.each([60, 200])(
-    'at %i BPM, a boundary: the intro freelancer goes in and the chorus company comes out of its stations on one bar line',
+    'at %i BPM, a boundary: the chorus company goes in and the verse freelancer comes out of its station on one bar line',
+    (bpm) => {
+      let barLine = 0;
+      sim = simulate(bpm, {
+        company: true,
+        bodies: ['r2', 'r3', 'r4'],
+        start: (id) => (id === 'r4' ? HOME : {}),
+        song: (robots) => {
+          const env = { bpm, worldKey: worldKey() };
+          expect(songOf(worldKey(), 0).sections.map((s) => s.type).slice(1, 3)).toEqual(['chorus', 'verse']);
+          const bars = recallLeadBars(bpm) + 8;
+          const chorus: SongState = {
+            songIndex: 0,
+            section: { index: 1, start: 1, bars, hold: 1, map: [50, 50], take: 1, groups: [{ ids: COMPANY, from: 1, to: bars, weight: 1 }] },
+          };
+          const [verse] = forecast(chorus, env, robots);
+          expect([verse.index, verse.groups.map((g) => [g.ids, g.from, g.to])]).toEqual([2, [[['r4'], verse.start, verse.start + verse.bars - 1]]]);
+          barLine = verse.start;
+          return chorus;
+        },
+      });
+      const seen = watch(sim);
+      try {
+        expect(sim.runUntil(() => sim!.sixteenths() > barLine * 16 + 4, (barLine + 2) * sim.measureSeconds + 30)).toBe(true);
+      } finally {
+        seen.stop();
+      }
+
+      // The company goes into its stations on the chorus's last bar line, sounding through one fade each that ends on
+      // the verse's bar line, where it lands Docked.
+      expect(seen.fades.map((f) => f.id).sort()).toEqual(COMPANY);
+      for (const f of seen.fades) {
+        expect(f.time, f.id).toBeCloseTo((barLine - 1) * sim.measureSeconds, 9);
+        expect(f.time + f.seconds, f.id).toBeCloseTo(barLine * sim.measureSeconds, 9);
+      }
+      for (const id of COMPANY) {
+        expect(seen.firstAt(id, 'charging'), id).toBe((barLine - 1) * 16);
+        expect(seen.landedOn(id, 'docked' as DockingState), id).toBe(barLine);
+      }
+      // The freelancer lands Active on that same bar line and leaves its station on its first sixteenth, not before.
+      expect(seen.landedOn('r4', 'active' as DockingState)).toBe(barLine);
+      expect(seen.firstAt('r4', 'charging', true)).toBe(barLine * 16);
+    },
+    60_000,
+  );
+
+  // HOW_BUSY Task 14: on the form's own sections, where a group behind now comes out.
+  it.each([60, 200])(
+    'at %i BPM, a group behind plays on: the freelancer stays out behind the company, which comes out of its stations on the chorus bar line',
     (bpm) => {
       let barLine = 0;
       sim = simulate(bpm, {
         company: true,
         bodies: ['r2', 'r3', 'r4'],
         start: (id) => (id === 'r4' ? {} : HOME),
-        // The opener laid from measure 1 on this roster: its intro casts the freelancer, its chorus the company.
+        // The opener laid by the form from measure 1 on this roster: its intro has the freelancer out, its chorus the
+        // company in front and the freelancer behind, each for all of it.
         song: (robots) => {
           const env = { bpm, worldKey: worldKey() };
           const intro = openSong(1, env, robots);
           const [chorus] = forecast(intro, env, robots);
-          expect([intro.section.cast, chorus.cast]).toEqual([['r4'], COMPANY]);
+          const end = chorus.start + chorus.bars - 1;
+          expect([intro.section.groups, chorus.groups].map((groups) => groups.map((g) => [g.ids, g.from, g.to]))).toEqual([
+            [[['r4'], 1, chorus.start - 1]],
+            [[COMPANY, chorus.start, end], [['r4'], chorus.start, end]],
+          ]);
           barLine = chorus.start;
           return intro;
         },
@@ -533,14 +592,12 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
         seen.stop();
       }
 
-      // The freelancer goes into its station on the intro's last bar line, sounding through one fade that ends on the
-      // chorus's bar line, where it lands Docked.
-      expect(seen.fades.map((f) => f.id)).toEqual(['r4']);
-      expect(seen.fades[0].time).toBeCloseTo((barLine - 1) * sim.measureSeconds, 9);
-      expect(seen.fades[0].time + seen.fades[0].seconds).toBeCloseTo(barLine * sim.measureSeconds, 9);
-      expect(seen.firstAt('r4', 'charging')).toBe((barLine - 1) * 16);
-      expect(seen.landedOn('r4', 'docked' as DockingState)).toBe(barLine);
-      // The company lands Active on that same bar line and leaves its stations on its first sixteenth, not before.
+      // Nobody goes in: no fade, and the freelancer is out throughout, never recalled and never in its station.
+      expect(seen.fades).toEqual([]);
+      expect(seen.changes.r4.map((c) => c.activity)).not.toContain('charging');
+      expect(seen.landedOn('r4', 'recalled' as DockingState)).toBeUndefined();
+      expect(get('r4').docking).toBe('active');
+      // The company lands Active on the chorus's bar line and leaves its stations on its first sixteenth, not before.
       for (const id of COMPANY) {
         expect(seen.landedOn(id, 'active' as DockingState), id).toBe(barLine);
         expect(seen.firstAt(id, 'charging', true), id).toBe(barLine * 16);
@@ -556,16 +613,26 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
       sim = simulate(bpm, {
         company: true,
         bodies: ['r2', 'r3', 'r4'],
-        start: (id) => (id === 'r4' ? HOME : {}),
-        // The opener's last chorus laid by hand from measure 1, casting the company; the form lays the outro (which
-        // borrows the chorus's players) and then the gap.
+        // The opener laid by the form so that its last chorus ends the lead and 8 bars after measure 1 (HOW_BUSY Task
+        // 14; Task 13 laid that chorus by hand): the company in front and the freelancer behind, each for all of it. The
+        // outro borrows the chorus's groups, and then the gap.
         song: (robots) => {
           const env = { bpm, worldKey: worldKey() };
-          const opener = songOf(worldKey(), 0);
-          expect(opener.sections.map((s) => s.type).slice(3)).toEqual(['chorus', 'outro']);
-          const lastChorus: SongState = { songIndex: 0, section: { index: 3, start: 1, bars: recallLeadBars(bpm) + 8, hold: 1, cast: COMPANY } };
+          const types = songOf(worldKey(), 0).sections.map((s) => s.type);
+          expect(types.slice(3)).toEqual(['chorus', 'outro']);
+          const from0 = openSong(0, env, robots);
+          const last = forecast(from0, env, robots).find((s) => s.index === 3)!;
+          const shift = recallLeadBars(bpm) + 8 - (last.start + last.bars - 1);
+          const lastChorus = stepSong(openSong(shift, env, robots), 1, env, robots);
+          const end = recallLeadBars(bpm) + 8;
+          expect(lastChorus.section.index).toBe(3);
+          expect(lastChorus.section.groups.map((g) => [g.ids, g.from, g.to])).toEqual([
+            [COMPANY, lastChorus.section.start, end], [['r4'], lastChorus.section.start, end],
+          ]);
           const [outro, gap] = forecast(lastChorus, env, robots);
-          expect([outro.cast, gap.index, gap.cast]).toEqual([COMPANY, 5, []]);
+          expect([outro.groups.map((g) => [g.ids, g.from, g.to]), gap.index, gap.groups]).toEqual([
+            [[COMPANY, end + 1, gap.start - 1], [['r4'], end + 1, gap.start - 1]], 5, [],
+          ]);
           gapStart = gap.start;
           return lastChorus;
         },
@@ -577,20 +644,77 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
         seen.stop();
       }
 
-      // All three go into their stations on the outro's last bar line, sounding through one fade each that ends on the
-      // gap's first bar line, where all three land Docked.
-      expect(seen.fades.map((f) => f.id).sort()).toEqual(COMPANY);
+      // All four go into their stations on the outro's last bar line, sounding through one fade each that ends on the
+      // gap's first bar line, where all four land Docked.
+      expect(seen.fades.map((f) => f.id).sort()).toEqual(ALL);
       for (const f of seen.fades) {
         expect(f.time, f.id).toBeCloseTo((gapStart - 1) * sim.measureSeconds, 9);
         expect(f.time + f.seconds, f.id).toBeCloseTo(gapStart * sim.measureSeconds, 9);
       }
-      for (const id of COMPANY) {
+      for (const id of ALL) {
         expect(seen.firstAt(id, 'charging'), id).toBe((gapStart - 1) * 16);
         expect(seen.landedOn(id, 'docked' as DockingState), id).toBe(gapStart);
       }
-      // Nobody out in the gap: the freelancer stayed home.
-      expect(seen.changes.r4).toEqual([]);
+      // Nobody out in the gap.
       expect(useLocaleStore.getState().getLocaleById(LOCALE)!.song!.section.index).toBe(5);
+    },
+    60_000,
+  );
+
+  // HOW_BUSY Task 30 (docs/specs/HOW_BUSY.md §1.5, §1.10, §1.11): a join and a leave partway, under the live tick, the
+  // work loop and the engine's station fade. One section laid by hand from measure 1 with the freelancer in front for
+  // all of it, and the company behind it from bar 3 to the lead and four bars on, fading in over two bars.
+  it.each([60, 200])(
+    'at %i BPM, a join and a leave partway: the company comes out of its stations on the bar its fade begins, and goes in through a fade on its last bar, the freelancer out throughout',
+    (bpm) => {
+      const JOIN = 3;
+      const LAST = JOIN + recallLeadBars(bpm) + 4;
+      sim = simulate(bpm, {
+        company: true,
+        bodies: ['r2', 'r3', 'r4'],
+        start: (id) => (id === 'r4' ? {} : HOME),
+        song: () => ({
+          songIndex: 0,
+          section: {
+            index: 0, start: 1, bars: FAR, hold: 1, map: [50, 50], take: 1,
+            groups: [{ ids: ['r4'], from: 1, to: FAR, weight: 1 }, { ids: COMPANY, from: JOIN, to: LAST, weight: 1, fadeBars: 2 }],
+          },
+        }),
+      });
+      const seen = watch(sim);
+      const docking = () => COMPANY.map((id) => get(id).docking);
+      let beforeBarLine: DockingState[] = [];
+      try {
+        // To the last sixteenth of the spell's last bar, then past the bar line after it.
+        expect(sim.runUntil(() => sim!.sixteenths() >= (LAST + 1) * 16 - 1, (LAST + 2) * sim.measureSeconds + 30)).toBe(true);
+        beforeBarLine = docking();
+        expect(sim.runUntil(() => sim!.sixteenths() > (LAST + 1) * 16 + 4, 2 * sim.measureSeconds + 30)).toBe(true);
+      } finally {
+        seen.stop();
+      }
+
+      for (const id of COMPANY) {
+        // In: Active on the bar its fade begins, and out of its station on that bar's first sixteenth.
+        expect(seen.landedOn(id, 'active' as DockingState), id).toBe(JOIN);
+        expect(seen.firstAt(id, 'charging', true), id).toBe(JOIN * 16);
+        // Home: recalled the lead before its spell's last bar, and in its station by the end of that bar (the entry's
+        // arc writes 'charging' as it ends, with the fade).
+        expect(seen.landedOn(id, 'recalled' as DockingState), id).toBe(LAST - recallLeadBars(bpm));
+        expect(seen.firstAt(id, 'charging'), id).toBeGreaterThanOrEqual(LAST * 16);
+        expect(seen.firstAt(id, 'charging'), id).toBeLessThan((LAST + 1) * 16);
+      }
+      // Docked on the bar line after its spell, not before.
+      expect(beforeBarLine).toEqual(['recalled', 'recalled', 'recalled']);
+      expect(docking()).toEqual(['docked', 'docked', 'docked']);
+      // One fade each: it sounds through its spell's last bar, to the bar line after it.
+      expect(seen.fades.map((f) => f.id).sort()).toEqual(COMPANY);
+      for (const f of seen.fades) {
+        expect(f.time, f.id).toBeCloseTo(LAST * sim.measureSeconds, 9);
+        expect(f.time + f.seconds, f.id).toBeCloseTo((LAST + 1) * sim.measureSeconds, 9);
+      }
+      // The freelancer in front: never recalled, never in its station.
+      expect(seen.landedOn('r4', 'recalled' as DockingState)).toBeUndefined();
+      expect(seen.changes.r4.map((c) => c.activity)).not.toContain('charging');
     },
     60_000,
   );

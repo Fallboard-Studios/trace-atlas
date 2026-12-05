@@ -11,16 +11,24 @@ import {
   passChoices,
   runEnd,
   sectionBars,
+  songGroups,
   songOf,
+  songPlace,
+  spellOf,
   stepSong,
   type CastRobot,
   type SongEnv,
 } from './songForm';
-import { worldKeyOf } from './melodyJourney';
-import { OPENER, PROGRESSIONS, SHAPES } from '../data/songTables';
+import { worldKeyOf } from '../utils/worldKey';
+import { sectionMapsOf, songMapOf, type MapSection } from './songMap';
+import { borrowGroups, groupsOutOn, layGroups } from './sectionGroups';
+import { CLASSIC } from '../data/bands/classic';
+import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
+import type { SongBands } from '../data/bands/bandKeys';
+import { CAST_ROWS, OPENER, PROGRESSIONS, SHAPES } from '../data/songTables';
 import { GAP_SECONDS_MAX, GAP_SECONDS_MIN, SETLIST_MAX, SETLIST_MIN } from '../constants';
 import { SIM_SEED_COORDS } from '../systems/lifecycleSim';
-import type { CastRole, LaidSection, SectionType, Song, SongShape, SongState } from '../types/song';
+import type { CastRole, LaidGroup, LaidSection, SectionType, Song, SongShape, SongState } from '../types/song';
 
 // The song form (docs/specs/SONG_FORM.md). Pure: a world's key and the measure, the tempo and the companies handed in.
 
@@ -532,6 +540,147 @@ describe('castOf (spec §1.7, a section players)', () => {
 });
 
 // ========================================
+// A SONG'S PLACE AND ITS GROUPS (docs/specs/HOW_BUSY.md §1.3 A2, §1.5 A5)
+// ========================================
+
+describe('songPlace (HOW_BUSY §1.3, A2: a song keeps its place when it comes round again)', () => {
+  it('is 0 for the opener, and the opener is never a slot', () => {
+    for (const key of WORLD_KEYS) {
+      expect(songPlace(key, 0), key).toBe(0);
+      expect(songPlace(key, -1), key).toBe(0);
+      for (let n = 1; n <= 12; n += 1) expect(songPlace(key, n), `${key} song ${n}`).toBeGreaterThan(0);
+    }
+  });
+
+  it('is the slot the song plays: songOf at the place is the song, and every slot has its own place', () => {
+    for (const key of WORLD_KEYS) {
+      const size = setlistSizeOf(key);
+      const places = Array.from({ length: size }, (_, i) => songPlace(key, i + 1));
+      expect(new Set(places).size, key).toBe(size);
+      for (let n = 1; n <= 3 * size; n += 1) {
+        const place = songPlace(key, n);
+        expect(place, `${key} song ${n}`).toBeLessThanOrEqual(size);
+        expect(songOf(key, place), `${key} song ${n}`).toEqual(songOf(key, n));
+        expect(songPlace(key, n + size), `${key} song ${n}`).toBe(place);
+      }
+    }
+  });
+
+  it('gives song 5 of a four-slot setlist song 1 s place, and so song 1 s map (A2)', () => {
+    const key = WORLD_KEYS.find((k) => setlistSizeOf(k) === 4);
+    if (!key) throw new Error('the grid has a four-slot setlist');
+    expect(songPlace(key, 5)).toBe(songPlace(key, 1));
+    expect(songPlace(key, 5)).toBe(1);
+    const bands = songBandsOf(CLASSIC);
+    expect(songMapOf(key, songPlace(key, 5), bands)).toEqual(songMapOf(key, songPlace(key, 1), bands));
+    expect(songMapOf(key, songPlace(key, 5), bands)).not.toEqual(songMapOf(key, songPlace(key, 2), bands));
+  });
+});
+
+describe('songGroups (HOW_BUSY §1.5, A5: the cast s distinct groups, each once)', () => {
+  it.each<[string, CastRobot[], number[][]]>([
+    ['four groups: four companies and freelancers', R.four, [[0, 5, 9], [1, 2, 7], [4, 8], [3, 6, 10, 11]]],
+    ['four groups: three companies and freelancers', R.three, [[0, 1, 6], [2, 3, 8], [4, 5, 10], [7, 9, 11]]],
+    ['three groups: two companies and freelancers', R.two, [[0, 1, 2, 9], [3, 4, 5, 10], [6, 7, 8, 11]]],
+    ['three groups: one company and freelancers', R.one, [[1, 3, 5, 7], [0, 4, 8, 10], [2, 6, 9, 11]]],
+    ['three groups: no company', R.none, [[1, 4, 7, 10], [0, 3, 6, 9], [2, 5, 8, 11]]],
+    ['three groups: one company of all twelve', R.allTwelve, [[1, 4, 7, 10], [0, 3, 6, 9], [2, 5, 8, 11]]],
+    ['three groups: three companies, no freelancers', R.threeNoFree, [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11]]],
+    // The fill gives the bridge and elsewhere the verse group: counted once, not three times.
+    ['two groups: two companies, no freelancers', R.twoNoFree, [[0, 1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11]]],
+    ['two groups: one company of eleven and a freelancer', R.elevenAndOne, [[0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11], [5]]],
+    ['four groups: seven companies', R.seven, [[0, 7], [1, 4, 6, 8, 11], [2, 5, 9], [3, 10]]],
+  ])('has %s, in the order chorus, verse, bridge, elsewhere', (_name, roster, groups) => {
+    expect(songGroups(roster, 0)).toEqual(groups.map(ids));
+  });
+
+  it('gives the smallest rosters their groups: none for nobody, one robot one, a group with nobody in it none', () => {
+    expect(songGroups([], 0)).toEqual([]);
+    expect(songGroups(rosterOf('-'), 0)).toEqual([ids([0])]);
+    expect(songGroups(rosterOf('- -'), 0)).toEqual([ids([1]), ids([0])]);
+    expect(songGroups(rosterOf('A -'), 0)).toEqual([ids([0]), ids([1])]);
+  });
+
+  it('turns with the cast: on song 1 of three companies the second company has the chorus, so its group is first', () => {
+    // R.three's companies: A is r0, B is r2, C is r4. On song 1 B has the chorus, C the verse, A the bridge.
+    expect(songGroups(R.three, 1)).toEqual([ids([2, 3, 8]), ids([4, 5, 10]), ids([0, 1, 6]), ids([7, 9, 11])]);
+  });
+
+  it.each(Object.keys(R) as (keyof typeof R)[])(
+    'with %s, songs 0 to 5: every robot in exactly one group, in roster order, and every group one the cast hands out',
+    (name) => {
+      const order = R[name].map((r) => r.id);
+      for (let songIndex = 0; songIndex < 6; songIndex += 1) {
+        const where = `${name} song ${songIndex}`;
+        const groups = songGroups(R[name], songIndex);
+        expect(groups.flat().sort(), where).toEqual([...order].sort());
+        for (const group of groups) {
+          expect(group.length, where).toBeGreaterThan(0);
+          expect(group, where).toEqual([...group].sort((a, b) => order.indexOf(a) - order.indexOf(b)));
+        }
+        const cast = castGroups(R[name], songIndex);
+        const roles = (['chorus', 'verse', 'bridge', 'elsewhere'] as const).map((role) => cast[role]);
+        for (const group of groups) expect(roles, where).toContainEqual(group);
+        for (const list of roles) expect(groups, where).toContainEqual(list);
+        // Each in the place of the first role that hands it out.
+        const firstRole = (group: string[]) => roles.findIndex((list) => JSON.stringify(list) === JSON.stringify(group));
+        expect(groups.map(firstRole), where).toEqual([...groups.map(firstRole)].sort((a, b) => a - b));
+      }
+    },
+  );
+
+  it('leaves castGroups and castOf as they were: reading the groups changes neither answer', () => {
+    const before = castGroups(R.four, 2);
+    songGroups(R.four, 2);
+    expect(castGroups(R.four, 2)).toEqual(before);
+  });
+});
+
+describe('songGroups with a section (HOW_BUSY §1.5: the section s own group first)', () => {
+  const [opener, twoVerses, bridge, backToVerse] = [OPENER, ...SHAPES].map(songOfShape);
+
+  it('puts the group castOf gives a verse, a chorus, a bridge and an intro first, the rest in their order', () => {
+    // R.four on song 0: chorus [0, 5, 9], verse [1, 2, 7], bridge [4, 8], elsewhere [3, 6, 10, 11].
+    const [chorus, verse, bridgeGroup, elsewhere] = [[0, 5, 9], [1, 2, 7], [4, 8], [3, 6, 10, 11]].map(ids);
+    expect(songGroups(R.four, 0, { song: opener, index: 0 })).toEqual([elsewhere, chorus, verse, bridgeGroup]);
+    expect(songGroups(R.four, 0, { song: opener, index: 1 })).toEqual([chorus, verse, bridgeGroup, elsewhere]);
+    expect(songGroups(R.four, 0, { song: opener, index: 2 })).toEqual([verse, chorus, bridgeGroup, elsewhere]);
+    expect(songGroups(R.four, 0, { song: bridge, index: 4 })).toEqual([bridgeGroup, chorus, verse, elsewhere]);
+  });
+
+  it('gives a borrower its neighbour s group first, as castOf reads it', () => {
+    const [chorus, verse] = [[0, 5, 9], [1, 2, 7]].map(ids);
+    expect(songGroups(R.four, 0, { song: twoVerses, index: 2 })[0]).toEqual(verse);
+    expect(songGroups(R.four, 0, { song: bridge, index: 2 })[0]).toEqual(chorus);
+    expect(songGroups(R.four, 0, { song: backToVerse, index: 0 })[0]).toEqual(verse);
+    expect(songGroups(R.four, 0, { song: opener, index: 4 })[0]).toEqual(chorus);
+  });
+
+  it('keeps the plain order past the last section: the gap has no group of its own', () => {
+    expect(songGroups(R.four, 0, { song: opener, index: opener.sections.length })).toEqual(songGroups(R.four, 0));
+  });
+
+  it.each(Object.keys(R) as (keyof typeof R)[])(
+    'with %s, every section of every shape, songs 0 to 5: castOf s group first, the same lists, the others in order',
+    (name) => {
+      for (let songIndex = 0; songIndex < 6; songIndex += 1) {
+        const plain = songGroups(R[name], songIndex);
+        const cast = castGroups(R[name], songIndex);
+        for (const song of [opener, twoVerses, bridge, backToVerse]) {
+          song.sections.forEach((section, index) => {
+            const where = `${name} song ${songIndex} ${song.shapeId} ${index} ${section.type}`;
+            const front = castOf(song, index, cast);
+            const groups = songGroups(R[name], songIndex, { song, index });
+            expect(groups[0], where).toEqual(front);
+            expect(groups.slice(1), where).toEqual(plain.filter((g) => JSON.stringify(g) !== JSON.stringify(front)));
+          });
+        }
+      }
+    },
+  );
+});
+
+// ========================================
 // THE STEP (§1.8, §1.11)
 // ========================================
 
@@ -540,17 +689,49 @@ const KEY = '12:68';
 const envAt = (bpm: number): SongEnv => ({ bpm, worldKey: KEY });
 const chordsOf = (progressionId: string) => PROGRESSIONS.find((p) => p.id === progressionId)!.chords.length;
 
+/** Classic's three song bands, and Trench's (HOW_BUSY §1.3): its high end is lower than Classic's. */
+const CLASSIC_SONG = songBandsOf(CLASSIC);
+const TRENCH_SONG = songBandsOf(resolveBands('trench', {}));
+
+/** A song's sections as the maps read them (HOW_BUSY §1.4): each one's type, and its chords times its passes. */
+const mapSectionsOf = (song: Song): MapSection[] => song.sections.map((s) => ({ type: s.type, chords: chordsOf(s.progressionId) * s.passes }));
+
+/** A laid section's group in front: the first of its groups (HOW_BUSY §1.5); none in a gap. */
+const inFront = (section: Pick<LaidSection, 'groups'>): string[] => section.groups[0]?.ids ?? [];
+
 /** An oracle written from §1.4 and §1.11, not read from the step: section `index` of song `songIndex` laid out on
- *  `start` at `bpm` with `roster`; one past the last section is the gap. */
-function expectedSection(songIndex: number, index: number, start: number, bpm: number, roster: CastRobot[]): LaidSection {
+ *  `start` at `bpm` with `roster`; one past the last section is the gap. With HOW_BUSY §1.4, §1.5 and A8 (Task 12): its
+ *  section map at its song's place under `bands`; a section with a group of its own its groups and take from
+ *  layGroups, the song's groups with its own first; a borrower the groups its neighbour, laid beside it at the same
+ *  tempo and roster, has out on the edge bar, for its whole length, and the neighbour's take; the gap no map, no take
+ *  and no groups. */
+function expectedSection(
+  songIndex: number,
+  index: number,
+  start: number,
+  bpm: number,
+  roster: CastRobot[],
+  bands: SongBands = CLASSIC_SONG,
+): LaidSection {
   const song = songOf(KEY, songIndex);
   const hold = holdFor(bpm);
   if (index === song.sections.length) {
-    return { index, start, bars: Math.max(1, Math.round((song.gapSeconds * bpm) / 240)), hold, cast: [] };
+    return { index, start, bars: Math.max(1, Math.round((song.gapSeconds * bpm) / 240)), hold, map: [], take: 0, groups: [] };
   }
   const section = song.sections[index];
   const bars = chordsOf(section.progressionId) * hold * section.passes;
-  return { index, start, bars, hold, cast: castOf(song, index, castGroups(roster, songIndex)) };
+  const place = songPlace(KEY, songIndex);
+  const map = sectionMapsOf(KEY, place, mapSectionsOf(song), bands)[index];
+  const row = CAST_ROWS[section.type];
+  if ('borrows' in row) {
+    const at = row.borrows === 'next' ? index + 1 : index - 1;
+    const beside = song.sections[at];
+    const besideBars = chordsOf(beside.progressionId) * hold * beside.passes;
+    const neighbour = expectedSection(songIndex, at, row.borrows === 'next' ? start + bars : start - besideBars, bpm, roster, bands);
+    return { index, start, bars, hold, map, take: neighbour.take, groups: borrowGroups(neighbour, row.borrows, start, bars) };
+  }
+  const groups = songGroups(roster, songIndex, { song, index });
+  return { index, start, bars, hold, map, ...layGroups({ worldKey: KEY, place, index, type: section.type, start, bars, map, bpm, groups }) };
 }
 
 /** The oracle's first `count` sections from the opener laid out on `start`, at a steady tempo and roster. */
@@ -587,11 +768,11 @@ function stepEach(song: SongState, from: number, to: number, env: SongEnv, roste
 }
 
 describe('openSong (spec §1.11)', () => {
-  it.each([30, 60, 150])('lays out the opener first section on its start at %i BPM: the intro, cast elsewhere', (bpm) => {
+  it.each([30, 60, 150])('lays out the opener first section on its start at %i BPM: the intro, the elsewhere group in front', (bpm) => {
     const opened = openSong(7, envAt(bpm), R.four);
     expect(opened).toEqual({ songIndex: 0, section: expectedSection(0, 0, 7, bpm, R.four) });
     expect(opened.section.hold).toBe(holdFor(bpm));
-    expect(opened.section.cast).toEqual(castGroups(R.four, 0).elsewhere);
+    expect(inFront(opened.section)).toEqual(castGroups(R.four, 0).elsewhere);
   });
 });
 
@@ -611,14 +792,14 @@ describe('stepSong (spec §1.8, §1.11)', () => {
     expect(run[run.length - 1].songIndex).toBeGreaterThanOrEqual(2);
   });
 
-  it('follows a song last section with its gap, which casts nobody, then the next song first section', () => {
+  it('follows a song last section with its gap, which has nobody out, then the next song first section', () => {
     const opened = openSong(0, envAt(60), R.four);
     const sections = songOf(KEY, 0).sections.length;
     const run = expectedRun(sections + 2, 0, 60, R.four);
     const gap = run[sections];
     expect(gap.songIndex).toBe(0);
     expect(gap.section.index).toBe(sections);
-    expect(gap.section.cast).toEqual([]);
+    expect(gap.section.groups).toEqual([]);
     const after = stepSong(opened, gap.section.start + gap.section.bars, envAt(60), R.four);
     expect(after).toEqual(run[sections + 1]);
     expect(after.songIndex).toBe(1);
@@ -654,7 +835,7 @@ describe('stepSong (spec §1.8, §1.11)', () => {
       expect(laid.section.bars, `song ${gap.songIndex}`).toBe(Math.max(1, Math.round((seconds * bpm) / 240)));
       expect(laid.section.bars).toBeGreaterThanOrEqual(fewest);
       expect(laid.section.bars).toBeLessThanOrEqual(most);
-      expect(laid.section.cast).toEqual([]);
+      expect(laid.section.groups).toEqual([]);
     }
   });
 
@@ -677,17 +858,17 @@ describe('stepSong (spec §1.8, §1.11)', () => {
     expect(opened.section.hold).toBe(1);
   });
 
-  it('keeps a section cast through a company edit inside it; the next section reads the companies then', () => {
+  it('keeps a section groups through a company edit inside it; the next section reads the companies then', () => {
     const opened = openSong(0, envAt(60), R.four);
-    // r6 (company D, out for the intro) joins company B, the chorus.
+    // r6 (company D, in front for the intro) joins company B, the chorus.
     const moved = R.four.map((r) => (r.id === 'r6' ? { ...r, companyId: 'co-B' } : r));
     const end = opened.section.bars;
     for (let m = 1; m < end; m += 1) expect(stepSong(opened, m, envAt(60), moved)).toBe(opened);
-    expect(opened.section.cast).toContain('r6');
+    expect(inFront(opened.section)).toContain('r6');
     const next = stepSong(opened, end, envAt(60), moved);
     expect(songOf(KEY, 0).sections[1].type).toBe('chorus');
-    expect(next.section.cast).toEqual(castGroups(moved, 0).chorus);
-    expect(next.section.cast).toContain('r6');
+    expect(inFront(next.section)).toEqual(castGroups(moved, 0).chorus);
+    expect(inFront(next.section)).toContain('r6');
   });
 
   it('leaves the state it was given as it was', () => {
@@ -731,7 +912,7 @@ describe('forecast (spec §1.8)', () => {
     const gapAt = run.findIndex(inGap);
     const fromLast = forecast(run[gapAt - 1], envAt(60), R.four);
     expect(fromLast).toEqual([run[gapAt].section, run[gapAt + 1].section]);
-    expect(fromLast[0].cast).toEqual([]);
+    expect(fromLast[0].groups).toEqual([]);
     expect(forecast(run[gapAt], envAt(60), R.four)).toEqual([run[gapAt + 1].section]);
   });
 
@@ -741,42 +922,332 @@ describe('forecast (spec §1.8)', () => {
     const ahead = forecast(opened, envAt(170), moved);
     expect(ahead[0]).toEqual(expectedSection(0, 1, opened.section.bars, 170, moved));
     expect(ahead.every((s) => s.hold === 4)).toBe(true);
-    expect(ahead[0].cast).toContain('r6');
+    expect(inFront(ahead[0])).toContain('r6');
   });
 });
 
 // ========================================
-// A ROBOT'S RUN AND ITS ENTRANCE (§1.9)
+// THE LAID SECTION'S MAP, TAKE AND GROUPS (docs/specs/HOW_BUSY.md §1.4, §1.5, A8; Task 12)
 // ========================================
 
-/** A section laid out on `start` for `bars`, casting `cast`: what runEnd and entranceOf read. */
-const laid = (start: number, bars: number, cast: string[]): LaidSection => ({ index: 0, start, bars, hold: 1, cast });
+describe('a laid section holds its map, its take and its groups (HOW_BUSY Task 12)', () => {
+  /** A bound no walk below reaches: four songs at 120 BPM are a few hundred measures. */
+  const WALK_CAP = 5_000;
 
-/** Four sections in a row: x and y, then x, then y, then x again. */
-const ROW = [laid(0, 10, ['x', 'y']), laid(10, 10, ['x']), laid(20, 5, ['y']), laid(25, 5, ['x'])];
+  /** Every state stepSong hands back from the opener laid on measure 0 through the first section of song `songs`, at
+   *  a steady env and roster. Walks the measures up to WALK_CAP, so a broken step fails rather than hangs. */
+  function walkLaid(env: SongEnv, roster: CastRobot[], songs = 4): SongState[] {
+    const seen = [openSong(0, env, roster)];
+    for (let m = 1; m <= WALK_CAP && seen[seen.length - 1].songIndex < songs; m += 1) {
+      const next = stepSong(seen[seen.length - 1], m, env, roster);
+      if (next !== seen[seen.length - 1]) seen.push(next);
+    }
+    expect(seen[seen.length - 1].songIndex, `${env.worldKey} @${env.bpm}`).toBe(songs);
+    return seen;
+  }
 
-describe('runEnd (spec §1.9)', () => {
-  it('is the last bar of the unbroken row of sections, from the first, that cast the robot', () => {
-    expect(runEnd(ROW, 'x')).toBe(19);
-    expect(runEnd(ROW, 'y')).toBe(9);
+  /** The grid's first worlds, two tempos either side of the 80 BPM hold step, and rosters of four groups and of three. */
+  const SWEEP = WORLD_KEYS.slice(0, 24).flatMap((worldKey) =>
+    [60, 120].flatMap((bpm) => [R.four, R.two, R.none].map((roster) => ({ env: { bpm, worldKey }, roster }))),
+  );
+  const walks = () => SWEEP.map(({ env, roster }) => ({ env, roster, laid: walkLaid(env, roster) }));
+
+  it('a section with a group of its own holds the map sectionMapsOf gives at its song s place, and the groups and take layGroups gives', () => {
+    let partway = 0;
+    let own = 0;
+    let fades = 0;
+    let checked = 0;
+    for (const { env, roster, laid } of walks()) {
+      for (const { songIndex, section } of laid) {
+        const song = songOf(env.worldKey, songIndex);
+        const type = song.sections[section.index]?.type;
+        if (type === undefined) continue;
+        const where = `${env.worldKey} @${env.bpm} song ${songIndex} ${section.index} ${type}`;
+        const place = songPlace(env.worldKey, songIndex);
+        const map = sectionMapsOf(env.worldKey, place, mapSectionsOf(song), CLASSIC_SONG)[section.index];
+        expect(section.map, where).toEqual(map);
+        if ('borrows' in CAST_ROWS[type]) continue;
+        const groups = songGroups(roster, songIndex, { song, index: section.index });
+        const want = layGroups({ worldKey: env.worldKey, place, index: section.index, type, start: section.start, bars: section.bars, map, bpm: env.bpm, groups });
+        expect({ groups: section.groups, take: section.take }, where).toEqual(want);
+        // The group in front is the section's own group, as castOf finds it.
+        expect(section.groups[0].ids, where).toEqual(castOf(song, section.index, castGroups(roster, songIndex)));
+        checked += 1;
+        partway += section.groups.filter((g) => g.from > section.start || g.to < section.start + section.bars - 1).length;
+        own += section.groups.filter((g) => g.own).length;
+        fades += section.groups.filter((g) => g.fadeBars !== undefined).length;
+      }
+    }
+    // Not vacuous: groups behind joined and left partway, some on their own melodies, some fading in.
+    expect(checked).toBeGreaterThan(1000);
+    expect(partway).toBeGreaterThan(0);
+    expect(own).toBeGreaterThan(0);
+    expect(fades).toBeGreaterThan(0);
   });
 
-  it('ends on the last bar of the last section when every section casts the robot', () => {
-    expect(runEnd(ROW.slice(0, 2), 'x')).toBe(19);
-    expect(runEnd([ROW[0]], 'y')).toBe(9);
+  it('a borrower holds the groups its neighbour, as laid, has out on its edge bar, for its whole length, with the neighbour s take and no fade', () => {
+    const types = new Map<SectionType, number>();
+    let edgeMattered = 0;
+    let behind = 0;
+    for (const { env, laid } of walks()) {
+      laid.forEach(({ songIndex, section }, at) => {
+        const type = songOf(env.worldKey, songIndex).sections[section.index]?.type;
+        if (type === undefined) return;
+        const row = CAST_ROWS[type];
+        if (!('borrows' in row)) return;
+        const where = `${env.worldKey} @${env.bpm} song ${songIndex} ${section.index} ${type}`;
+        // The walk ends on a song's first section: a verse intro there has its verse past the walk.
+        if (row.borrows === 'next' && at === laid.length - 1) return;
+        const beside = laid[row.borrows === 'next' ? at + 1 : at - 1];
+        expect([beside.songIndex, beside.section.index], where).toEqual([songIndex, section.index + (row.borrows === 'next' ? 1 : -1)]);
+        const neighbour = beside.section;
+        const edge = row.borrows === 'next' ? neighbour.start : neighbour.start + neighbour.bars - 1;
+        const out = groupsOutOn(neighbour, edge);
+        const want: LaidGroup[] = out.map((g) => ({
+          ids: g.ids,
+          from: section.start,
+          to: section.start + section.bars - 1,
+          weight: g.weight,
+          ...(g.own ? { own: true as const } : {}),
+        }));
+        expect(section.groups, where).toEqual(want);
+        expect(section.take, where).toBe(neighbour.take);
+        expect(section.groups[0].ids, where).toEqual(neighbour.groups[0].ids);
+        types.set(type, (types.get(type) ?? 0) + 1);
+        if (out.length < neighbour.groups.length) edgeMattered += 1;
+        if (section.groups.length > 1) behind += 1;
+      });
+    }
+    // Not vacuous: every kind of borrower, groups behind borrowed, and a neighbour with a group that was not out on its
+    // edge bar (it joined after a chorus's first bar, or left before a verse's last).
+    expect([...types.keys()].sort()).toEqual(['chorusIntro', 'chorusOutro', 'outro', 'verseIntro', 'verseOutro']);
+    expect(behind).toBeGreaterThan(0);
+    expect(edgeMattered).toBeGreaterThan(0);
+  });
+
+  it('the gap has no map and no groups', () => {
+    let gaps = 0;
+    for (const { env, laid } of walks().slice(0, 12)) {
+      for (const { songIndex, section } of laid) {
+        if (section.index !== songOf(env.worldKey, songIndex).sections.length) continue;
+        expect([section.map, section.groups], `${env.worldKey} song ${songIndex}`).toEqual([[], []]);
+        gaps += 1;
+      }
+    }
+    expect(gaps).toBeGreaterThan(12);
+  });
+
+  it('keeps its map, take and groups through a tempo drag, a company edit and a theme change inside it; the next is laid from those then', () => {
+    const opened = openSong(0, envAt(60), R.four);
+    const kept = structuredClone(opened);
+    const moved = R.four.map((r) => (r.id === 'r6' ? { ...r, companyId: 'co-B' } : r));
+    const changed: SongEnv = { ...envAt(170), bands: TRENCH_SONG };
+    const end = opened.section.bars;
+    for (let m = 1; m < end; m += 1) expect(stepSong(opened, m, changed, moved), `${m}`).toBe(opened);
+    expect(opened).toEqual(kept);
+    const next = stepSong(opened, end, changed, moved);
+    expect(next.section).toEqual(expectedSection(0, 1, end, 170, moved, TRENCH_SONG));
+    // Not vacuous: the theme moved the next section's map and the edit its groups.
+    expect(next.section.map).not.toEqual(expectedSection(0, 1, end, 170, moved).map);
+    expect(next.section.groups[0].ids).toContain('r6');
+  });
+
+  it('lays Classic s maps with no bands handed in, and a theme s from its bands', () => {
+    for (const worldKey of WORLD_KEYS.slice(0, 12)) {
+      const plain = walkLaid({ bpm: 120, worldKey }, R.four, 2);
+      const classic = walkLaid({ bpm: 120, worldKey, bands: CLASSIC_SONG }, R.four, 2);
+      const trench = walkLaid({ bpm: 120, worldKey, bands: TRENCH_SONG }, R.four, 2);
+      expect(plain, worldKey).toEqual(classic);
+      // The same sections, bars and groups in front: only the maps (and so the groups behind) are the theme's.
+      expect(trench.map((s) => [s.songIndex, s.section.index, s.section.start, inFront(s.section)]), worldKey).toEqual(
+        classic.map((s) => [s.songIndex, s.section.index, s.section.start, inFront(s.section)]),
+      );
+      for (const { songIndex, section } of trench) {
+        const song = songOf(worldKey, songIndex);
+        if (section.index === song.sections.length) continue;
+        const want = sectionMapsOf(worldKey, songPlace(worldKey, songIndex), mapSectionsOf(song), TRENCH_SONG)[section.index];
+        expect(section.map, `${worldKey} song ${songIndex} ${section.index}`).toEqual(want);
+      }
+      expect(trench.map((s) => s.section.map), worldKey).not.toEqual(classic.map((s) => s.section.map));
+    }
+  });
+
+  it('forecast equals what stepSong then lays, groups and all, under a theme, at another tempo and roster', () => {
+    const env: SongEnv = { bpm: 120, worldKey: KEY, bands: TRENCH_SONG };
+    const laid = walkLaid(env, R.two, 3);
+    const lastFirst = laid.map((s, i) => (s.section.index === 0 ? i : -1)).filter((i) => i >= 0).pop()!;
+    for (let i = 0; i < lastFirst; i += 1) {
+      const nextFirst = laid.findIndex((s, j) => j > i && s.section.index === 0);
+      expect(forecast(laid[i], env, R.two), `from ${i}`).toEqual(laid.slice(i + 1, nextFirst + 1).map((s) => s.section));
+    }
+  });
+
+  it('lays each section of each song as its own on a bar, whichever section had been laid on that bar before', () => {
+    const env = envAt(120);
+    const intro = openSong(0, env, R.four).section;
+    // The opener's intro handed in as song 0's, as song 1's and as song 0's second section: the section after each is
+    // laid on the same bar.
+    const after0 = stepSong({ songIndex: 0, section: intro }, intro.bars, env, R.four);
+    const after1 = stepSong({ songIndex: 1, section: intro }, intro.bars, env, R.four);
+    const afterSecond = stepSong({ songIndex: 0, section: { ...intro, index: 1 } }, intro.bars, env, R.four);
+    expect(after0).toEqual({ songIndex: 0, section: expectedSection(0, 1, intro.bars, 120, R.four) });
+    expect(after1).toEqual({ songIndex: 1, section: expectedSection(1, 1, intro.bars, 120, R.four) });
+    expect(afterSecond).toEqual({ songIndex: 0, section: expectedSection(0, 2, intro.bars, 120, R.four) });
+    expect(after1.section).not.toEqual(after0.section);
+    expect(afterSecond.section).not.toEqual(after0.section);
+  });
+
+  it('hands back a copy: changing a laid section leaves the next one laid the same way unchanged', () => {
+    const opened = openSong(0, envAt(120), R.four);
+    const ahead = forecast(opened, envAt(120), R.four);
+    const kept = structuredClone({ opened, ahead });
+    for (const section of [opened.section, ...ahead]) {
+      section.map.push(1);
+      section.groups[0]?.ids.push('x');
+      section.groups.push({ ids: ['x'], from: 0, to: 0, weight: 1 });
+    }
+    expect(openSong(0, envAt(120), R.four)).toEqual(kept.opened);
+    expect(forecast(kept.opened, envAt(120), R.four)).toEqual(kept.ahead);
+  });
+
+  it('is plain JSON: every laid section round-trips through JSON.stringify', () => {
+    for (const { laid } of walks().slice(0, 12)) {
+      for (const state of laid) expect(JSON.parse(JSON.stringify(state))).toStrictEqual(state);
+    }
   });
 });
 
-describe('entranceOf (spec §1.9)', () => {
-  it('is the first bar of the first section that casts the robot', () => {
-    expect(entranceOf(ROW, 'y')).toBe(0);
-    expect(entranceOf(ROW.slice(1), 'y')).toBe(20);
-    expect(entranceOf(ROW.slice(2), 'x')).toBe(25);
+// ========================================
+// A ROBOT'S SPELL, ITS RUN AND ITS ENTRANCE (HOW_BUSY §1.11)
+// ========================================
+
+/** A section laid out on `start` for `bars`, each of `spells` a group out from its first bar to its last: what spellOf,
+ *  runEnd and entranceOf read. With no spells, a gap. */
+const spelled = (start: number, bars: number, ...spells: [ids: string[], from: number, to: number][]): LaidSection => ({
+  index: 0,
+  start,
+  bars,
+  hold: 1,
+  map: spells.length > 0 ? [50, 50] : [],
+  take: spells.length > 0 ? 1 : 0,
+  groups: spells.map(([ids, from, to]) => ({ ids, from, to, weight: 1 })),
+});
+
+/** World 4:18's opener at 80 BPM (a hold of 2, the lead 8 bars) laid by the form from bar 100 on seven robots, two of
+ *  company A, two of B, one of C and two freelancers, with the forecast from its intro: the fixture case pins its
+ *  spells. Its chorus lays a group that joins and leaves partway, and its verse one that joins partway. */
+const SPELL_ENV: SongEnv = { bpm: 80, worldKey: '4:18' };
+const SPELL_ROSTER: CastRobot[] = (
+  [['a1', 'A'], ['a2', 'A'], ['b1', 'B'], ['b2', 'B'], ['c1', 'C'], ['f1', undefined], ['f2', undefined]] as const
+).map(([id, companyId]) => ({ id, companyId }));
+const SPELLS: LaidSection[] = (() => {
+  const song = openSong(100, SPELL_ENV, SPELL_ROSTER);
+  return [song.section, ...forecast(song, SPELL_ENV, SPELL_ROSTER)];
+})();
+
+describe("a robot's spell, run and entrance on world 4:18 (HOW_BUSY Task 13)", () => {
+  it('the fixture: the opener of world 4:18 from bar 100 at 80 BPM, each section its groups and their spells', () => {
+    const A = ['a1', 'a2'];
+    const B = ['b1', 'b2'];
+    const C = ['c1'];
+    const F = ['f1', 'f2'];
+    expect(SPELLS.map((s) => [s.index, s.start, s.bars, s.groups.map((g) => [g.ids, g.from, g.to])])).toEqual([
+      [0, 100, 12, [[F, 100, 111]]],
+      [1, 112, 32, [[A, 112, 143], [C, 112, 143], [F, 120, 135]]],
+      [2, 144, 24, [[B, 144, 167], [F, 144, 167], [A, 155, 167]]],
+      [3, 168, 32, [[A, 168, 199], [C, 168, 199], [F, 168, 199], [B, 168, 199]]],
+      [4, 200, 8, [[A, 200, 207], [C, 200, 207], [F, 200, 207], [B, 200, 207]]],
+      [5, 208, 6, []],
+      [0, 214, 12, [[F, 214, 225]]],
+    ]);
+  });
+});
+
+describe('spellOf (HOW_BUSY §1.11)', () => {
+  it('is the first and last bar of the spell of the group the robot is in', () => {
+    const section = spelled(0, 20, [['x', 'y'], 0, 19], [['z'], 6, 13]);
+    expect(spellOf(section, 'y')).toEqual({ from: 0, to: 19 });
+    expect(spellOf(section, 'z')).toEqual({ from: 6, to: 13 });
+    expect(spellOf(SPELLS[1], 'f2')).toEqual({ from: 120, to: 135 });
+    expect(spellOf(SPELLS[2], 'a1')).toEqual({ from: 155, to: 167 });
   });
 
-  it('is none when no section casts the robot, or there is no section', () => {
-    expect(entranceOf(ROW, 'z')).toBeUndefined();
-    expect(entranceOf([], 'x')).toBeUndefined();
+  it('is none for a robot in no group of the section, and for everyone in a gap', () => {
+    expect(spellOf(spelled(0, 20, [['x'], 0, 19]), 'z')).toBeUndefined();
+    expect(spellOf(spelled(0, 4), 'x')).toBeUndefined();
+    expect(spellOf(SPELLS[0], 'a1')).toBeUndefined();
+    expect(spellOf(SPELLS[5], 'a1')).toBeUndefined();
+  });
+});
+
+describe('runEnd (HOW_BUSY §1.11)', () => {
+  it("is its spell's last bar when that ends partway, whatever the next section has", () => {
+    expect(runEnd([spelled(0, 20, [['x'], 0, 19], [['y'], 0, 12]), spelled(20, 10, [['x', 'y'], 20, 29])], 'y')).toBe(12);
+    // The chorus lets the freelancers go on 135; the verse has them from its first bar, 144.
+    expect(runEnd(SPELLS.slice(1), 'f1')).toBe(135);
+  });
+
+  it("runs on through the next section's spell when this one ends on its section's last bar and that one starts on its first", () => {
+    expect(runEnd([spelled(0, 20, [['x'], 4, 19]), spelled(20, 10, [['x'], 20, 29]), spelled(30, 10, [['x'], 30, 34])], 'x')).toBe(34);
+    // Company A joins the verse on 155 and stays to its end; the last chorus and the outro have it out whole.
+    expect(runEnd(SPELLS.slice(2), 'a1')).toBe(207);
+    expect(runEnd(SPELLS.slice(2), 'b2')).toBe(207);
+  });
+
+  it('stops at a spell in the next section that starts partway', () => {
+    expect(runEnd([spelled(0, 20, [['x'], 0, 19]), spelled(20, 10, [['y'], 20, 29], [['x'], 24, 29])], 'x')).toBe(19);
+    // The freelancers' intro ends on 111 and their chorus spell starts on 120; company A's chorus ends on 143 and its
+    // verse spell starts on 155.
+    expect(runEnd(SPELLS, 'f1')).toBe(111);
+    expect(runEnd(SPELLS.slice(1), 'a2')).toBe(143);
+  });
+
+  it('stops where the next section has no spell for the robot, and at the gap', () => {
+    expect(runEnd([spelled(0, 20, [['x'], 0, 19]), spelled(20, 10, [['y'], 20, 29])], 'x')).toBe(19);
+    expect(runEnd([spelled(0, 20, [['x'], 0, 19]), spelled(20, 4), spelled(24, 10, [['x'], 24, 33])], 'x')).toBe(19);
+    // Company C is out for the whole chorus and not in the verse.
+    expect(runEnd(SPELLS.slice(1), 'c1')).toBe(143);
+  });
+
+  it('ends on the last section when every section has the robot out to its end', () => {
+    expect(runEnd([spelled(0, 10, [['x'], 0, 9])], 'x')).toBe(9);
+    expect(runEnd([spelled(0, 10, [['x'], 0, 9]), spelled(10, 10, [['x'], 10, 19])], 'x')).toBe(19);
+  });
+
+  it('is none for a robot with no spell in the first section, and for everyone in a gap, whatever comes after', () => {
+    expect(runEnd([spelled(0, 20, [['y'], 0, 19]), spelled(20, 10, [['x'], 20, 29])], 'x')).toBeUndefined();
+    expect(runEnd([spelled(0, 4), spelled(4, 10, [['x'], 4, 13])], 'x')).toBeUndefined();
+  });
+});
+
+describe('entranceOf (HOW_BUSY §1.11)', () => {
+  it('is the first bar of a spell later in the section playing, before any in the sections to come', () => {
+    expect(entranceOf([spelled(0, 20, [['x'], 0, 19], [['y'], 12, 19]), spelled(20, 10, [['y'], 20, 29])], 'y', 3)).toBe(12);
+    // The freelancers join the chorus on 120, not the verse on 144; company A the verse on 155, not the chorus on 168.
+    expect(entranceOf(SPELLS.slice(1), 'f1', 113)).toBe(120);
+    expect(entranceOf(SPELLS.slice(2), 'a1', 145)).toBe(155);
+  });
+
+  it('passes a spell over in the section playing, for the first in the sections to come', () => {
+    expect(entranceOf([spelled(0, 20, [['x'], 0, 19], [['y'], 0, 8]), spelled(20, 10, [['y'], 20, 29])], 'y', 10)).toBe(20);
+    expect(entranceOf(SPELLS.slice(1), 'f1', 137)).toBe(144);
+    expect(entranceOf(SPELLS.slice(1), 'b1', 113)).toBe(144);
+    expect(entranceOf(SPELLS, 'c1', 101)).toBe(112);
+    // The next song's first section is one of the sections to come.
+    expect(entranceOf(SPELLS.slice(5), 'f2', 209)).toBe(214);
+  });
+
+  it('holds a spell to its last bar: on it, the spell is not over yet; after it, it is', () => {
+    const sections = [spelled(0, 20, [['x'], 0, 19], [['y'], 0, 8]), spelled(20, 10, [['y'], 20, 29])];
+    expect(entranceOf(sections, 'y', 8)).toBe(0);
+    expect(entranceOf(sections, 'y', 9)).toBe(20);
+  });
+
+  it('is none when no spell is to come, or there is no section', () => {
+    expect(entranceOf([spelled(0, 20, [['x'], 0, 19], [['y'], 0, 8])], 'y', 9)).toBeUndefined();
+    expect(entranceOf([spelled(0, 20, [['x'], 0, 19]), spelled(20, 4)], 'z', 0)).toBeUndefined();
+    expect(entranceOf([], 'x', 0)).toBeUndefined();
+    expect(entranceOf(SPELLS.slice(4), 'c1', 208)).toBeUndefined();
   });
 });
 
@@ -787,7 +1258,7 @@ describe('chordRowAt (spec §1.10)', () => {
   const rows = PROGRESSIONS.find((p) => p.id === chorus.progressionId)!.chords;
   const laid: SongState = {
     songIndex: 0,
-    section: { index: chorusIndex, start: 101, bars: rows.length * 2 * chorus.passes, hold: 2, cast: [] },
+    section: { index: chorusIndex, start: 101, bars: rows.length * 2 * chorus.passes, hold: 2, map: [50, 50], take: 1, groups: [] },
   };
 
   it('plays the progression first row on the section first bar, a row for the hold, and starts again each pass', () => {
