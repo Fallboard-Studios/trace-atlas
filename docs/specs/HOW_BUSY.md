@@ -21,7 +21,8 @@ the default); all thirteen theme rows; "as written" moved from 50 to 25 (his num
 [docs/tasks/HOW_BUSY.md](../tasks/HOW_BUSY.md). §7.2 lists what this spec filled in on its own and §7.3 holds every
 first-cut number in one place. **Built 2026-12-04 to 2026-12-05** on `feature/how-busy`. Gates A and B passed with
 nothing moved. [§8, "As built"](#8-as-built) records the gates, the cost, every departure and what was left as it
-is, and §8.7 the five-axis review, his answer to its one question and its follow-ups. The merge is Crawford's PR.
+is, and §8.7 the five-axis review, his answer to its one question and its follow-ups. **Merged as PR #679
+(2026-12-05)**, and roadmap 100 archived the same day (the plan's Task 46).
 
 **Where the facts come from.** Everything marked **(code)** was read on 2026-12-04 on `docs/how-busy-intent`, which
 sits on `main` at d8a9940b with roadmap 99 merged and archived (PRs #676, #677). Numbers marked **(measured)** are the
@@ -1096,8 +1097,8 @@ keeps its text as asked; his answer follows it. Three are not the default: Q3, Q
 
 Built on `feature/how-busy`, from `main` after the docs merged (PR #678). That is Tasks 1 to 45 of
 [the plan](../tasks/HOW_BUSY.md), with 18b and 30b, built 2026-12-04 to 2026-12-05. Phases 5 and 6 were built at his
-word before Gate A. Both gates passed on 2026-12-05 and moved nothing. The merge is Crawford's PR, and Task 46 (the
-archive) follows it. The plan's Results hold every table.
+word before Gate A. Both gates passed on 2026-12-05 and moved nothing. It merged as PR #679 on 2026-12-05, and Task
+46 archived roadmap 100 the same day. The plan's Results hold every table.
 
 ### 8.1 Gate A (Crawford, 2026-12-05)
 

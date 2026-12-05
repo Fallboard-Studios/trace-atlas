@@ -13,10 +13,10 @@ first on a low Robot Load (new Tasks 18b and 30b), **Q7** "as written" is a full
 24). §7.1's ten were put to him in plain terms and none was struck; §7.3's numbers stand as first cuts for Gate A.
 Every code claim was read on `docs/how-busy-intent` (on `main` at d8a9940b) the same day.
 
-**Built:** Phases 1 to 7 on `feature/how-busy`, unpushed. Phases 1 to 5 on 2026-12-04: Tasks 1 to 21 with 18b,
+**Built:** Phases 1 to 7 on `feature/how-busy`. Phases 1 to 5 on 2026-12-04: Tasks 1 to 21 with 18b,
 and 23 to 30 with 30b. Phase 6 on 2026-12-05: Tasks 31 to 40. Tasks 22 and 41 recorded on 2026-12-05: Gates A and B
-moved nothing. Phase 7, the docs, on 2026-12-05: Tasks 42 to 45, then Checkpoint Complete. Task 46 waits for the
-merge.
+moved nothing. Phase 7, the docs, on 2026-12-05: Tasks 42 to 45, then Checkpoint Complete. `feature/how-busy` merged
+as PR #679 (2026-12-05), and Task 46 archived roadmap 100 the same day.
 - Checkpoint A's checks ran clean.
 - Checkpoint B's ran too, but the full suite exits 1 on backlog 66's worker timeout with no test failing (see the
   checkpoint).
@@ -32,8 +32,8 @@ merge.
 Phases 5 and 6 were built at his word before Gate A. On 2026-12-05, after Phase 6, his word on Gate A, Checkpoint
 E's review and Gate B was **"all sounds good"**: nothing moved (Results, "Gate A decisions" and "Gate B"). The
 five-axis review followed on 2026-12-05. He answered its one question A, "keep it", and asked for its test and its
-three nits: four commits, recorded in Results under "The five-axis review". **Next: his PR; then Task 46, the
-archive.** The items below were his to look at, each under its task's "As built" or its
+three nits: four commits, recorded in Results under "The five-axis review". **Merged as PR #679; Task 46 archived
+roadmap 100.** The items below were his to look at, each under its task's "As built" or its
 checkpoint, and none moved. The spec's §8.5 gathers them.
 - From Phase 1:
   - Anchor's column names two song keys, not three (Task 2).
@@ -2801,7 +2801,7 @@ Every doc task spot-checks each name it writes against the shipped source, not a
 - **Task 34's 390 px box.** The row is shorter there by the radio's height, and he kept it at Gate B.
 - **The "Reviewed with Crawford" boxes** of Checkpoints A to C are his.
 
-- [ ] **Task 46: the archive, after the merge**
+- [x] **Task 46: the archive, after the merge**
 
   **Description:** On a docs branch from `main` after `feature/how-busy` merges: roadmap 100 moves whole to the
   roadmap archive with a stub left behind, plan.md's Stage 3 section goes and its intro names 100 in the archive,
@@ -2810,11 +2810,11 @@ Every doc task spot-checks each name it writes against the shipped source, not a
   **Proof:** Read — the link check on the moved entry and the files that point at it.
 
   **Acceptance criteria:**
-  - [ ] No link to roadmap 100 is broken by the move.
-  - [ ] The next free number is unchanged by this task.
+  - [x] No link to roadmap 100 is broken by the move.
+  - [x] The next free number is unchanged by this task.
 
   **Verification:**
-  - [ ] The link check run on the touched files, its counts in the commit.
+  - [x] The link check run on the touched files, its counts in the commit.
 
   **Dependencies:** The merge.
 
@@ -2822,6 +2822,11 @@ Every doc task spot-checks each name it writes against the shipped source, not a
   `docs/tasks/HOW_BUSY.md`
 
   **Estimated scope:** XS (docs only)
+
+  **As built (2026-12-05):** on `docs/archive-100` from `main` at the merge (PR #679). Roadmap 100 moved whole to the
+  archive, links rebased. Its stub keeps the heading and the Open list, as roadmap 97's did, since every item on it is
+  still open. plan.md does as it did for Stages 1 and 2: Stage 3's section is gone, and the intro names roadmap 100 in
+  the archive and says Stage 4 is next, the stage numbers kept. The next free number stays 101.
 
 ## Results
 
