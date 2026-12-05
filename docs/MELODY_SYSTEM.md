@@ -4,12 +4,13 @@ Source of truth: [`src/engine/melodyGenerator.ts`](../src/engine/melodyGenerator
 
 Melody generation creates procedurally generated musical patterns for each robot at spawn time, producing immutable `MelodyEvent[]` values whose note choices are index-based and later resolved by the harmony palette at playback time.
 
-That melody is the robot's **home melody**. What the robot plays in a given measure is the home melody as its journey
-develops it, busier or calmer, worked out when the note plays and never stored ([The melody journey](#the-melody-journey-roadmap-92)).
+That melody is the robot's **home melody**, the melody as written. What the robot plays in a given measure is the home
+melody at its group's fullness in the section playing, busier or calmer, worked out when the note plays and never stored
+([Fullness](#fullness-roadmap-100)).
 
 ## Core Principles
 
-1. **Generated at spawn, developed per measure**: the home melody is generated once per robot (again on a composition edit, below) and registered with AudioEngine; the engine develops it for each measure from the robot's journey and writes nothing back.
+1. **Generated at spawn, developed per measure**: the home melody is generated once per robot (again on a composition edit, below) and registered with AudioEngine; the engine develops it for each measure from its group's fullness on that bar and writes nothing back.
 2. **Index-based**: each event stores a `noteIndex` (0–7), not a literal pitch string.
 3. **16-subdivision grid**: onset positions are chosen across a one-measure grid of 16 subdivisions.
 4. **Motif-based density**: rhythmic structure comes from a motif repetition algorithm rather than a simple random step picker.
@@ -28,13 +29,13 @@ interface MelodyEvent {
   pitchLocked?: boolean; // Pitch Repeat only — see below. undefined everywhere else, including the base cell.
   rest?: number; // Robot Performance — the fraction of this event's length that falls silent (0.25..0.75), stamped by the post-pass; absent = sounds its full length
   mark?: ArticulationMark; // Robot Performance — 'accent' | 'marcato' | 'staccato' | 'staccatissimo' | 'tenuto', stamped by the post-pass; absent = unmarked
-  sixteenths?: number; // the melody journey — a length in sixteenths (1..16), for a length with no note name; developed events only
-  pitchStep?: number; // the melody journey — signed steps through the measure's palette from this event's own note; developed events only
+  sixteenths?: number; // developMelody's changes — a length in sixteenths (1..16), for a length with no note name; developed events only
+  pitchStep?: number; // developMelody's changes — signed steps through the measure's palette from this event's own note; developed events only
 }
 ```
 
-`sixteenths` and `pitchStep` are written only by the journey's changes, on the events of a developed melody, never on a
-home event (`Robot.melody`); see [The melody journey](#the-melody-journey-roadmap-92).
+`sixteenths` and `pitchStep` are written only by `developMelody`'s changes (roadmap 92), on the events of a developed
+melody, never on a home event (`Robot.melody`); see [Fullness](#fullness-roadmap-100).
 
 `rest` and `mark` are **performance stamps**, not note data: they never move an event, and the trigger path turns them into a
 sounding length and a velocity multiplier (`resolveArticulation`, see [Performance Marks](#performance-marks-rests-and-accents) and
@@ -184,7 +185,7 @@ pitches within when tiling is off. `generateMelodyForRobot` never even calls
 **`pitchLocked` has no reader.** Its one reader was the docking re-roll, which kept off locked
 events; the re-roll went with docking pitch drift in roadmap 92 (the melody journey). The stamp is
 still written, and left in place on Crawford's word: it is the hook if a later piece wants the
-journey's changes to keep locked copies in step with their base note
+changes (`developMelody`) to keep locked copies in step with their base note
 ([docs/specs/MELODY_JOURNEY.md](specs/MELODY_JOURNEY.md) §7.2). For now the changes treat a locked
 copy like any other note. Pitch Repeat itself is untouched.
 
@@ -223,9 +224,11 @@ to unseeded `Math.random()`. `generateMelodyForRobot`'s own signature and intern
 Phase 31 — only what its two callers pass as `rand` changed (Company Families later added `rhythmRand`).
 
 **The played melody is determined too.** What a robot plays in a measure is its home melody
-developed by its journey ([The melody journey](#the-melody-journey-roadmap-92)), a pure function of
-the home melody, the robot's two journey settings, its seed and attack, the world and the measure,
-so a reload, a link or a power cycle plays the same notes. (Until roadmap 92 the docking pitch
+at its group's fullness ([Fullness](#fullness-roadmap-100)), a pure function of the home melody,
+the robot's Max Intensity, seed, attack and octave range, its company, the world, and the section
+laid there and the measure (the song form's, itself worked out from the world, the tempo and the
+companies: [SONG_SYSTEM.md](SONG_SYSTEM.md#how-busy-roadmap-100)), so a reload, a link or a power
+cycle plays the same notes. (Until roadmap 92 the docking pitch
 drift re-rolled a quarter of a robot's notes at every Docked landing and was outside this
 determinism; it is gone.) Session Storage's
 `RobotAudioOverrideDiff`/`SessionPayload` (`docs/specs/SESSION_STORAGE.md`) needed no new field for
@@ -328,102 +331,81 @@ at 60.
 `Robot.melody` always carries the stamps the robot's own `rests` / `accents` (0–100, `DEFAULT_RESTS` / `DEFAULT_ACCENTS` = 0)
 imply. A restored session regenerates and therefore re-stamps (SESSION_STORAGE.md).
 
-## The melody journey (roadmap 92)
+## Fullness (roadmap 100)
 
-Spec [docs/specs/MELODY_JOURNEY.md](specs/MELODY_JOURNEY.md) (its §1.3 and §1.5 have worked examples); plan
-[docs/tasks/MELODY_JOURNEY.md](tasks/MELODY_JOURNEY.md). Roadmap 93, journey dynamics, changed it after it was built:
-the calm side's scaling, the trips and the level, the octave jumps, held shifts, a path per trip, and a performance
-that follows the level ([the spec's §10](specs/MELODY_JOURNEY.md#10-journey-dynamics-roadmap-93)). This section
-describes the journey as it is now. `Robot.melody` is the **home melody** and only that. In each
-measure a robot plays its home melody at a **position**: a number of changes from home, positive busier, negative
-calmer, 0 home. The robot's **journey** gives the position for the measure (`melodyJourney.ts`), and `developMelody`
-gives the melody at that position (`melodyDevelopment.ts`). Both modules are pure. Nothing is written to the store as
-the music moves, and the only new saved fields are the two settings. No melody changes at a docking: docking pitch
-drift went with this piece.
+Spec [docs/specs/HOW_BUSY.md](specs/HOW_BUSY.md) §1.7, §1.8 and §1.13; plan [docs/tasks/HOW_BUSY.md](tasks/HOW_BUSY.md).
+`Robot.melody` is the **home melody**, the melody as written, and only that. In each measure a robot plays it at a
+**position**: a number of changes from as written, positive busier, negative calmer, 0 as written. The position comes
+from its group's **fullness** on the bar, a number from 0 to 100 that the song form gives each group a section has out
+([SONG_SYSTEM.md](SONG_SYSTEM.md#how-busy-roadmap-100)), and `developMelody` gives the melody at that position
+(`melodyDevelopment.ts`). Both are pure. Nothing is written to the store as the music moves, and nothing new is saved.
+No melody changes at a docking.
 
-### The journey (`src/engine/melodyJourney.ts`)
+### A robot's part
 
-- **A list of pairs.** A journey is a seeded list of pairs, each an **intensity** (the position it heads for) and a
-  **time** (the measures it takes to get there). Each pair starts where the one before ended; the first starts at home
-  on measure 0, so every world starts at home.
-- **Its key decides who shares it.** `journeyKey(worldKey, scope)` is the `alea` seed:
+- **The part.** `partsAt(section, measure)` (`src/engine/sectionGroups.ts`) gives every robot the section has a spell
+  for its `Part` on the bar: its group's `fullness`, whether the group is `behind`, whether it plays its members' `own`
+  melodies, and the fade's two shares (the bus side: [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)). A
+  group's robots share one part.
+- **Read once a measure.** The engine works the parts out with the seats and the song's place on the measure's first
+  read (`readOn`, a `MeasureRead`) and hands them to `entriesForStep(robotOf, worldKey, bpmTop, at, palette, seats,
+  parts, place)`. The registry reads no store and no clock: the parts carry the measure.
+- **No part, as written** (spec A14). A robot the section has no spell for (a late member from the section before, a
+  robot soloed in its station, anyone in a gap) plays its home melody at level 0, as every robot does with no song
+  laid. A robot outside its own spell, not yet out or on its way home after it, reads its group's fullness on the
+  nearer end of the spell.
 
-  | `Robot.journey` | Key | Who travels together |
-  |---|---|---|
-  | `'own'` | `` `${worldKey}:${compositionSeed}:journey` `` | the robot alone |
-  | `'company'` | `` `${worldKey}:${companyId}:journey` `` | every member of one company on Company |
-  | `'fleet'` | `` `${worldKey}:fleet:journey` `` | every robot on Fleet |
+### Fullness to a position
 
-  `worldKey` is `worldKeyOf(coordinates)`, `` `${x}:${y}` ``, the key the rhythm stream uses (`melodyWorldKey`), so a
-  world reloaded from a save or a link travels the same journeys. A robot on Company with no company travels on Fleet,
-  where the freelancers spawn.
-- **Drawn as shares.** `journeyShares(key, count)` draws each pair as a `JourneyShare`: an intensity share from −1 to
-  1, a time share from 0 to 1, and whether it is a drop. Four draws a pair, taken whether the pair uses them or not
-  (the home roll, the intensity, the time, the drop roll). With `p` the intensity share of the pair before (0 before
-  the first):
+`positionAtFullness(fullness, maxIntensity, calmLimit)`, around `FULLNESS_AS_WRITTEN` (25, Crawford's answer to the
+spec's Q7):
 
-  | Step | Rule |
-  |---|---|
-  | Home | The pair heads home (0) when `p` is at least `JOURNEY_MIN_MOVE` from home and the home roll is under `JOURNEY_HOME_ODDS × \|p\|`: half the time from max intensity. |
-  | Intensity | Otherwise an even draw over −1 to 1 less the stretch within `JOURNEY_MIN_MOVE` of `p` (clipped at −1 and 1). A pair always moves, and may stay on its side or cross home. |
-  | Time | `JOURNEY_TIME_LEAN × (1 − \|intensity\|) + (1 − JOURNEY_TIME_LEAN) × the time draw`: a pair heading near home takes longer. |
-  | Drop | A drop when the drop roll is under `JOURNEY_DROP_ODDS` and the move is at least `JOURNEY_DROP_MIN_MOVE`. The first pair is never a drop, and no drop follows a drop. |
+| Fullness | Position |
+|---|---|
+| 25 | 0: the melody as written |
+| under 25 | −round((25 − fullness) ÷ 25 × the calm limit): at 0, the bar's first note alone |
+| over 25 | round((fullness − 25) ÷ 75 × Max Intensity): at 100, its Max Intensity |
 
-- **A robot's pairs.** `robotPairs(shares, bounds)` scales the shares by the robot's `JourneyBounds` (`maxIntensity`,
-  `maxTime`, `calmLimit`), so one journey is one shape however deep a robot travels it. Intensity: a busy share times
-  max intensity, a calm share times the **calm range** (the smaller of max intensity and the calm limit), rounded to
-  the nearest whole change the same way on both sides of home. So the calm side is spread over the calm changes the
-  robot has: it reaches the calm limit only on a full calm share, and never goes past it. Time: the share times max time, rounded to the nearest even number of measures, never under 2. A drop's time
-  is 1, and the pair before a drop is one measure shorter.
-- **Turning measures.** A pair's turning measure, where it plays its intensity, is the sum of the times up to its own.
-  Each is even; the pair before a drop turns on the odd measure, and the drop lands on the even measure after it. (The
-  even measures were the old 2-bar chord lap's changes. Since roadmap 97 a chord lasts its section's hold, so a turn
-  need not fall on a chord change: [SONG_SYSTEM.md](SONG_SYSTEM.md#the-chord).)
-- **Max time is the journey's.** `robotJourney` hands every robot `JOURNEY_TIME_MAX` (16), so robots on one journey
-  turn on the same measures, each to its own depth: a company on Company and the fleet on Fleet move in lock step.
-- **Where a robot is.** `positionInPairs(pairs, measure)`: in a pair from `a` on measure `s` to `b` on `s + T`, measure
-  `s + k` plays `a + sign(b − a) × floor(|b − a| × k ÷ T)`. The floor leaves a turning measure late and arrives on the
-  next one exactly, never early. Measure 0, a negative or non-finite measure and an empty list give 0.
-- **Trips.** A trip is one stretch away from home on one side. Counted on the shares, so every robot on one journey
-  counts alike: the first pair is trip 0, and a pair starts a new trip when it heads for a side the pair before did not
-  head for (away from home after a pair that headed home, or across home). A pair that heads home, or further along
-  the same side, stays on its trip. A robot still on the side it is leaving reads the trip before, until it is home or
-  across.
-- **The level.** How far out the journey is, from −1 (as calm as it goes) to 1 (as busy): the shares in a straight
-  line across the pair, unrounded, so it moves every measure where the whole-change position waits. It reads neither
-  max intensity nor the calm limit (Crawford, 2026-11-19: the performance swing is the journey's, whatever the depth),
-  so a one-note robot has a calm level too. It is what the performance follows
+Rounded half away from as written on both sides, a whole number, never −0.
+
+- **The calm side is the song's.** Max Intensity does not cap it, so a robot at Max Intensity 0 thins with its group
+  under 25 and plays as written from 25 up. `calmLimit(home)` is the home melody's note count less one.
+- **A group's robots share its fullness,** each scaled by its own Max Intensity and its own melody's calm limit. A
+  seeded company's members take both from their founder (its Max Intensity and its rhythm), so they move together.
+- **The level.** `levelAtFullness(fullness)`: −1 at 0, 0 at 25 and 1 at 100, a straight line on each side, unrounded.
+  It is the group's, whatever a robot's Max Intensity (spec A13): a robot at 0 plays no busier than written at 100,
+  but its notes shorten and its accents deepen with its group's. It is what the performance follows
   ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)).
-- **The engine's read.** `journeyAt(key, bounds, measure)` gives the position (`positionInPairs` over `robotPairs`),
-  the trip and the level, without walking there: each key's turning measures are memoised per max time, drawn one pair
-  at a time as a read needs them, and searched by halving. A max intensity of 0, measure 0 and a negative or
-  non-finite measure give `{ position: 0, trip: 0, level: 0 }` without drawing.
-- **Nothing else reads the turns.** The robot lifecycle does not read the journey: the song form decides who is out
-  ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-step)), and nothing it does changes a journey or a melody. (From roadmap 94 to
-  97 a group came and went on its journey's turns, read through `journeyTurns`; that read went with the plan.)
-- **The stored robot's journey.** `robotJourney(robot, worldKey, bpmTop)` turns a stored robot into a `RobotJourney`:
-  the key its Journey setting names, its max intensity (absent reads as `DEFAULT_JOURNEY_MAX_INTENSITY`, 0),
-  `JOURNEY_TIME_MAX`, and the things the changes read: the floor, the seed and the octave range (absent when the robot
-  has none). The calm limit comes from the registered home melody (`calmLimit`).
-- **A low bound can hold a robot still.** Two pairs can scale to one intensity at a small max intensity or a small
-  calm range; the robot then plays one melody through the second pair.
-- **No history.** An edit to max intensity or to Journey re-reads the journey as if the setting had held from measure
-  0, as the chord settings do.
+- **What else the changes read.** `developmentOptionsOf(robot, bpmTop)`: the floor from the robot's attack at the top
+  of the theme's bpm band, its composition seed, its octave range (absent when it has none) and its Max Intensity
+  (absent reads as `DEFAULT_JOURNEY_MAX_INTENSITY`, 0). It is what is left of roadmap 92's `robotJourney`.
+- **No history.** An edit to Max Intensity is heard on the robot's next bar, as if it had always held.
+
+### A group's path in a song
+
+`groupPath(worldKey, companyId, place)` gives the `variation` `developMelody` reads:
+`` { key: `${worldKey}:${companyId ?? 'fleet'}`, trip: place } ``. The key is the robot's company in this world, or
+the fleet's for a freelancer; the trip is the song's place in the setlist (`songPlace`: 0 for the opener, 1 + the
+slot after it). So a company's members, on one rhythm, make the same changes in the same order each time a section of
+that song comes round, and another order in the next song, and the freelancers share one path. The company is read
+from the store, so a robot moved into another company takes that company's path on its next bar.
 
 ### The changes (`src/engine/melodyDevelopment.ts`)
 
 `developMelody(home, position, options)` applies that many busy changes above 0 and calm changes below it; at 0 it
-returns the home melody itself. Change k+1 is always one change on top of change k, within one trip. `options` is a
+returns the home melody itself. Change k+1 is always one change on top of change k, on one path. `options` is a
 `DevelopmentOptions`: the robot's floor, its composition seed, its octave range (no range, no octave jumps) and the
-`variation`, `{ key, trip }`, the journey and the trip it is on (the registry always hands one in; with none, every
-order is as written and the directions come from the seed alone).
+`variation`, `{ key, trip }`, the group's path in the song (`groupPath`, above; the registry always hands one in; with
+none, every order is as written and the directions come from the seed alone). The changes are roadmap 92's, with
+roadmap 93's octave jumps, held shifts and a path per trip; roadmap 100 changed only where the position and the path
+come from.
 
-- **A different path each trip.** A trip's **order draws**, from `` alea(`${key}:${trip}:order`) ``, set where each
-  visiting order starts on that trip: four draws, always taken in this order, for the first pass, the two thresholds,
+- **A different path each song.** A path's **order draws**, from `` alea(`${key}:${trip}:order`) ``, set where each
+  visiting order starts on that path: four draws, always taken in this order, for the first pass, the two thresholds,
   the octave jumps and the shifts; the calm ties start at the stream's first draw. A visiting order is turned, not
-  reshuffled: the same round, started on another note. They come from the journey's key and the trip and from nothing
-  of the robot's, so robots on one journey with one rhythm (a company's members) make the same rhythm changes on the
-  same measures, every trip (Crawford's condition, 2026-11-18).
+  reshuffled: the same round, started on another note. They come from the path's key and the song's place and from
+  nothing of the robot's, so a company's members, on one rhythm, make the same rhythm changes on the same measures
+  (Crawford's condition, 2026-11-18).
 
 - **Lengths.** `eventSixteenths(event)` is an event's `sixteenths` when present, else its note name's (`16n` 1, `8n` 2,
   `4n` 4, `2n` 8).
@@ -432,82 +414,109 @@ order is as written and the directions come from the seed alone).
   ([Integration at Spawn](#integration-at-spawn)): no change makes a note too short for the robot's attack to climb.
   Under Classic, attacks up to 0.3 s give a floor of 1.
 - **Directions.** One draw per change from `` alea(`${compositionSeed}:development:${trip}`) `` (with no variation,
-  `` `${compositionSeed}:development` ``), up when under 0.5: the robot's own, drawn afresh each trip. Keyed on the
-  seed and the trip, so a composition edit changes the home melody and not the directions.
+  `` `${compositionSeed}:development` ``), up when under 0.5: the robot's own, drawn afresh each song. Keyed on the
+  seed and the song's place, so a composition edit changes the home melody and not the directions.
 - **Busier**, in five phases, each running until it has nothing left. `T` is the shortest home note in sixteenths
   (never under the floor), and the subdivision is the larger of the floor and `floor(T / 2)`. A **split** at `t`
   takes a note at least `2t` long: it keeps `L − t`, and a new `t`-long note starts where it now ends, one palette step
   from it, with the id `` `${id}:d${k}` ``.
   1. **First pass:** the home notes that can split at `T`, sorted by length then start and visited from alternating
-     ends (shortest, longest, second shortest...), the round started where the trip's draw puts it, until half of
+     ends (shortest, longest, second shortest...), the round started where the path's draw puts it, until half of
      them (rounded up) are split.
   2. **Two thresholds:** changes alternate between the subdivision and `T` over every note now in the bar, and the
      pick alternates between the shortest and the longest candidate. As written the subdivision and the shortest go
-     first; a trip's draw of 0.5 or more starts on `T` and the longest. A threshold with no candidate hands its turn to
-     the other. With no subdivision under `T` there is one threshold.
+     first; a path's draw of 0.5 or more starts on `T` and the longest. A threshold with no candidate hands its turn
+     to the other. With no subdivision under `T` there is one threshold.
   3. **Fills:** while a gap of silence in the bar (before the first note, between two, after the last) is at least
      the subdivision long, a subdivision-long note goes at the end of the longest gap (the earliest on a tie), one
      palette step from the note it leads into. The gap after the last note leads into the bar's first.
   4. **Octave jumps** (Crawford, 2026-11-18): a change moves one note an octave, **up from octave 1, 4 or 5 and down
      from any other** (`OCTAVES_THAT_JUMP_UP`). The candidates are the notes whose jump lands inside the robot's octave
      range, a note with no octave read as `DEFAULT_NOTE_OCTAVE` (4); by length then start, from alternating ends, the
-     round started by the trip's draw, until half of them (rounded up) have jumped. A note jumps once, a note a change
+     round started by the path's draw, until half of them (rounded up) have jumped. A note jumps once, a note a change
      added included, and carries the octave it landed in. No octave range, no jumps.
   5. **Shifts:** one note moves one palette step, the notes in start order, round and round, starting where the
-     trip's draw puts it. **A note keeps the way it first went:** a note a split or a fill added carries on the way
+     path's draw puts it. **A note keeps the way it first went:** a note a split or a fill added carries on the way
      that change sent it, and any other takes its first shift's direction and holds it, so the shifts add up to a line
-     and none undoes another. It never runs out, so max intensity is what bounds the busy side; a robot at the top of
-     its journey plays pitch movement on a full rhythm. The engine turns a shift back at the octave range, so a jumped
-     note that shifts stays inside it.
+     and none undoes another. It never runs out, so Max Intensity is what bounds the busy side; a robot at a fullness
+     of 100 plays pitch movement on a full rhythm. The engine turns a shift back at the octave range, so a jumped note
+     that shifts stays inside it.
 - **Calmer.** A **tie** removes a note, and the note before it sounds on to the removed note's end. The candidates
   are every home note but the bar's first, by length then start, from alternating ends, the round started by the
-  trip's draw. The floor is the bar's first note alone, whatever the order, so `calmLimit(home)` is the note count
-  less one, and the journey never asks for more.
+  path's draw. The floor is the bar's first note alone, whatever the order, so `calmLimit(home)` is the note count
+  less one, and a fullness of 0 asks for no more.
 - **What a change never does:** move a home note's start, make two notes overlap, or put a note outside the bar. A
   home note no change touched is the same object; a changed one is a new object keeping its id, slot, octave, rest and
   mark; a note a change adds carries its source's slot and octave, and no rest, mark, motif accent or pitch lock.
-- **So a family develops as a section.** Members share their founder's rhythm, and which note a change picks depends
-  only on lengths, starts, the journey's key and the trip, so members on one journey at one max intensity split, tie
-  and fill the same notes on the same measures, each with its own neighbour notes and octaves.
+- **So a family develops as a section.** Members share their founder's rhythm and Max Intensity, and which note a
+  change picks depends only on lengths, starts, the path's key and the song's place, so members of one company at one
+  fullness split, tie and fill the same notes on the same measures, each with its own neighbour notes and octaves.
 
 The engine resolves the event fields when the note plays: `pitchStep` through `stepInPalette` in the measure's
 palette, `sixteenths` as seconds at the live tempo, `octave` as written
-([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)). It also plays each note to the journey's level: up to
+([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)). It also plays each note to its group's level: up to
 `JOURNEY_BUSY_LENGTH_CUT` (0.4) shorter and with accents up to `JOURNEY_BUSY_ACCENT_GAIN` (0.5) deeper on the busy
-side, up to `JOURNEY_CALM_VELOCITY_CUT` (0.4) quieter on the calm side (same section).
+side, up to `JOURNEY_CALM_VELOCITY_CUT` (0.4) quieter on the calm side (same section). The three keep roadmap 93's
+names.
 
-### The two settings
+### Max Intensity
 
 | Field | Values | At spawn | A company member |
 |---|---|---|---|
-| `Robot.journeyMaxIntensity?: number` | whole changes, 0 to `JOURNEY_INTENSITY_MAX` (16); absent reads as 0, the home melody always | 0 for the share the band's `lit` leaves out, else an even whole number in the band | its founder's |
-| `Robot.journey?: 'own' \| 'company' \| 'fleet'` | whose journey it travels (`JOURNEY_SETTINGS`); absent reads as `DEFAULT_JOURNEY`, `'own'` | `'fleet'` (Crawford, 2026-11-18: freelancers rise and fall together, where journeys of their own cancel out across a fleet); `spawnInitialCompanies` puts every robot of a seeded company, founder included, on `'company'` | `'company'` |
+| `Robot.journeyMaxIntensity?: number` | whole changes over as written at a fullness of 100, 0 to `JOURNEY_INTENSITY_MAX` (16); absent reads as 0, never busier than written | 0 for the share the band's `lit` leaves out, else an even whole number in the band; a founder never 0 ([The founder band](#the-founder-band)) | its founder's |
 
 - **Seeded** in `deriveMelodyFields` (below) with two draws of its own, a lit roll at `'robot.journeyMaxIntensity.lit'`
   and the number at `'robot.journeyMaxIntensity'`, through `seedJourneyMaxIntensity(litRoll, t, band)`: a lit robot is
-  never 0. Classic's band is `'robot.journeyMaxIntensity': { min: 1, max: 16, lit: 0.7 }`, so three robots in ten load
-  at home; it is one of the Melody family's keys, and no theme or aspect column names it yet. The roster baseline a
-  save is diffed against does the same, the seeded companies' robots on `'company'` (`generateRobotRosterBaseline`).
-- **Normalised by the store.** `localeStore.updateRobot` rounds max intensity to a whole number from 0 to 16 and drops
-  a `NaN`, and drops a journey that is not one of the three.
-- **Edited by hand** through `applyJourneyMaxIntensity` and `applyJourney` (`robotOptionsActions.ts`), which write the
-  field and nothing else: no regeneration and no engine call, since the engine reads the stored robot on the next note
+  never 0. Classic's band is `'robot.journeyMaxIntensity': { min: 1, max: 16, lit: 0.7 }`, so three freelancers in
+  ten play no busier than written; it is one of the Melody family's keys, and no theme or aspect column names it yet.
+  The roster baseline a save is diffed against draws it alike (`generateRobotRosterBaseline`).
+- **Normalised by the store.** `localeStore.updateRobot` rounds it to a whole number from 0 to 16 and drops a `NaN`.
+- **Edited by hand** through `applyJourneyMaxIntensity` (`robotOptionsActions.ts`), which writes the field and nothing
+  else: no regeneration and no engine call, since the engine reads the stored robot on the robot's next bar
   ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)). A move between companies and an Attack edit need none
   either.
-- **The controls.** Composition > Rhythm & Melody, row 3: Max Intensity (`JOURNEY_MAX_INTENSITY_SCHEMA`, a slider 0 to
-  16 by 1) beside Journey (`JOURNEY_SCHEMA`, a radio of Own, Company, Fleet), which is dimmed, its value kept, while
-  Max Intensity is 0. The copy is stand-in (`probe.composition.journeyMaxIntensity`, `probe.composition.journey`),
-  marked for backlog 62's content pass.
-- **Broadcast and saved.** The company and All Probes screens set both for every member
-  ([COMPANIES.md](COMPANIES.md#editing-semantics-broadcast-not-link)); a save and a world link carry both as overrides
-  ([SESSION_STORAGE.md](SESSION_STORAGE.md)). The home melody is still not saved.
+- **The control.** Composition > Rhythm & Melody, row 3: Max Intensity alone (`JOURNEY_MAX_INTENSITY_SCHEMA`, a slider
+  0 to 16 by 1), dimmed with the row's other melody controls while the robot sits a chair. The copy is stand-in
+  (`probe.composition.journeyMaxIntensity`: how busy the probe's melody gets when the song is at its fullest), marked
+  for backlog 62's content pass.
+- **Broadcast and saved.** The company and All Probes screens set it for every member
+  ([COMPANIES.md](COMPANIES.md#editing-semantics-broadcast-not-link)); a save and a world link carry it as an override,
+  `ji` on the link ([SESSION_STORAGE.md](SESSION_STORAGE.md)). The home melody is still not saved.
+- **The journey's names stay** on the field (`journeyMaxIntensity`), its band key, `JOURNEY_INTENSITY_MAX` and
+  `DEFAULT_JOURNEY_MAX_INTENSITY`, so saves and links load (spec §1.13).
+
+### Who sings
+
+- **The group in front sings by seat** when it is a company ([The company melody](#the-company-melody-roadmap-99)).
+- **A company behind sings by seat or plays its members' own melodies, by a roll** taken once for its spell (the
+  laid group's `own`; [SONG_SYSTEM.md](SONG_SYSTEM.md#how-busy-roadmap-100)). The higher the rating within its bracket
+  on the spell's first bar, the likelier its own melodies: `OWN_ODDS_MIN` (0.1) at the bracket's floor to
+  `OWN_ODDS_MAX` (0.9) at its top.
+- **Freelancers play their own melodies,** in front or behind.
+- **How.** `ownIds(section)` lists the robots on their own melodies, and `seatsAt(roster, onOwn)` gives none of them a
+  seat: each plays its own bar at its group's fullness, its company's lead is not lifted, and its composition controls
+  are live (`useIsChair` reads the same function with the same set).
+
+## The melody journey (roadmap 92)
+
+Retired by roadmap 100: a robot's position comes from its group's fullness now ([Fullness](#fullness-roadmap-100)).
+Spec [docs/specs/MELODY_JOURNEY.md](specs/MELODY_JOURNEY.md) (its §1.3 and §1.5 have worked examples); plan
+[docs/tasks/MELODY_JOURNEY.md](tasks/MELODY_JOURNEY.md); roadmap 93, journey dynamics, changed it after it was built
+([the spec's §10](specs/MELODY_JOURNEY.md#10-journey-dynamics-roadmap-93)). From roadmap 92 to 100 each robot walked a
+seeded journey, its own, its company's or the fleet's by its Journey setting: a list of pairs, each a position to head
+for and the measures it took to get there, so a melody rose and fell on a clock of its own, apart from the song.
+`melodyJourney.ts`, the Journey setting and the walk's six constants went with roadmap 100. The changes
+(`developMelody`, [above](#the-changes-srcenginemelodydevelopmentts)), Max Intensity, the floor and the performance's
+three constants stayed. An old save or link that carries a Journey setting still loads, the setting ignored
+([SESSION_STORAGE.md](SESSION_STORAGE.md)).
 
 ## The company melody (roadmap 99)
 
 Spec [docs/specs/COMPANY_MELODY.md](specs/COMPANY_MELODY.md); plan
 [docs/tasks/COMPANY_MELODY.md](tasks/COMPANY_MELODY.md). A company out sings its lead's melody by seat: the lead plays
-its own developed melody, and its chairs harmonise it, note for note, on the chord of the measure. Freelancers play
-their own melodies. Nothing is stored: the seats, a chair's part and the lead's lift are each read live from the
+its own developed melody, and its chairs harmonise it, note for note, on the chord of the measure. Since roadmap 100
+that is every company in front and a company behind whose roll did not put it on its own melodies
+([Who sings](#who-sings)). Freelancers play their own melodies. Nothing is stored: the seats, a chair's part and the lead's lift are each read live from the
 roster, the voices and the chord. Every member of a seeded company is a founder's family
 ([COMPANIES.md](COMPANIES.md#what-a-company-is-to-the-song-roadmap-97)), and the founder draws from a band that keeps the tune
 full (the founder band, below).
@@ -517,26 +526,30 @@ full (the founder band, below).
 - **Who is out.** A member is out when the sound would hear it: not `isDockMuted(docking, activity)`
   (`src/utils/robotAudibility.ts`). A recalled member swimming home still sings its seat, and one landed Docked but
   still `'returning'` sings until it is in its station; an Undocking member is not yet out.
-- **`seatsAt(roster)`** walks the roster in the store's `locale.robots` order (the order the roster board draws) and
-  deals each company's members out `lead`, `second`, `third` round robin. A robot with no `companyId` has no seat. It
-  hands back a `Seat` (`role`, `leadId`) per seated robot. Every seat names the company's **first** lead: the first
+- **`seatsAt(roster, onOwn?)`** walks the roster in the store's `locale.robots` order (the order the roster board
+  draws) and deals each company's members out `lead`, `second`, `third` round robin. A robot with no `companyId` has
+  no seat, nor has a robot in `onOwn`, the playing section's robots on their own melodies (`ownIds`, roadmap 100); a
+  company not in it is seated among its own members as before, and with no set, or an empty one, the seats are as
+  before exactly. It hands back a `Seat` (`role`, `leadId`) per seated robot. Every seat names the company's **first** lead: the first
   lead names itself, and a later lead (the fourth out, the seventh) names the first and sings the first lead's melody
   (Crawford at Gate A, 2026-12-03: "a fourth member should play the first lead's melody").
 - **A company of one out** has a lead and no chair: it plays its own melody, unlifted, its controls live.
 - **At a handover** each company out has its own seats and its own lead.
 - **Mute, Solo and the Audio Load budget are not read.** A muted lead still leads, and its chairs harmonise a tune
   nobody hears.
-- **Read once a measure.** `stepNotes` reads the seats for `at.measure` through `seatsOn` (`AudioEngine.ts`), from
-  the step's one store read, and keeps the two measures read most recently (`seatsForMeasure`), as the trigger and
-  the note cloud's early announcement read either side of a bar line. So a company edit, or a member docking or
+- **Read once a measure.** `stepNotes` reads the seats for `at.measure` through `readOn` (`AudioEngine.ts`), with
+  the measure's parts and the song's place (a `MeasureRead`), from the step's one store read, and keeps the two
+  measures read most recently (`readsForMeasure`), as the trigger and the note cloud's early announcement read either
+  side of a bar line. So a company edit, or a member docking or
   landing mid-measure, is heard on the next bar line (Crawford: "i'm happy with it taking over at the next available
   down beat"). `killAll()` clears them.
 
 ### A chair's part
 
 - **The lead's bar.** A chair is moved from its first lead's whole bar for the measure, exactly as the lead plays it:
-  its home melody, or its developed melody at the journey's position (`barOnMeasure` in
-  `src/engine/audioEngine/melodyRegistry.ts`).
+  its home melody, or its developed melody at the lead's part, its group's fullness, on the lead's path (`barOnMeasure`
+  in `src/engine/audioEngine/melodyRegistry.ts`; [Fullness](#fullness-roadmap-100)). A chair's own part is not read
+  for its notes.
 - **The ladder.** `chordLadder(palette)` (`harmonySystem.ts`) gives the slots of the chord's distinct pitch classes,
   lowest to highest from C: four to six rungs on today's table ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#api)).
 - **Where the lead sounds.** `leadSounding(palette, event, octaveRange)` reads the slot and octave the lead's event
@@ -566,15 +579,15 @@ full (the founder band, below).
 - **A chair's bar.** `chairEvents(palette, leadEvents, role, chair, leadRange, chairRange)` moves each lead event and
   keeps its `id`, `startStep`, `length`, `sixteenths`, `rest` and `mark`; the moved event carries no `pitchStep` (its
   slot is already moved) and no `pitchLocked`. A `lead` role hands the events back as given.
-- **In the registry.** `entriesForStep(robotOf, worldKey, bpmTop, at, palette, seats)` takes the measure's chord and
-  seats, so the registry still reads no store. For each registered robot `seatedBar` decides which bar it plays: a
+- **In the registry.** `entriesForStep(robotOf, worldKey, bpmTop, at, palette, seats, parts, place)` takes the
+  measure's chord, seats and parts and the song's place, so the registry still reads no store. For each registered robot `seatedBar` decides which bar it plays: a
   robot with no seat, the first lead itself, a Click Track robot, a robot the store does not hold, and a robot whose
   lead has nothing registered or is not in the store play their own (`barOnMeasure`, as before). A later lead sings the
   first lead's bar as it is. A chair sings the lead's bar moved by `chairEvents`. Either way the bar is the lead's
   entries named the robot's, kept in its own `developed` map (`keptByStep`, `DEVELOPED_KEPT`): a later lead's under the
   lead's registration and bar key, a chair's under those and its role, its direction, the world, its octave range and
   the chord, so a bar is built once and read as a map while nothing changes. The entries keep the lead's motif accent,
-  rests and marks; the bar carries the lead's journey level and the robot's own floor. One read (`entriesOn`) hands
+  rests and marks; the bar carries the lead's level and the robot's own floor. One read (`entriesOn`) hands
   back a step's entries from whichever bar it is. A Click Track lead is followed as registered.
 
 ### The lead's lift
@@ -584,8 +597,9 @@ loudest chair by voice: `leadLiftDb` in `loudnessFloor.ts`, worked out once a me
 `audioEngine/busLifts.ts`) from the lead's voice level and each chair's voice level and floor lift. Volume is not
 read: it acts on top, so a lead or chair turned up or down, by hand or by a swell, is heard so across bar lines. A
 seeded member takes its founder's Volume ([COMPANIES.md](COMPANIES.md)), so out of the box the lead comes out about
-3 dB over its chairs. A later lead is neither one of its chairs nor lifted. The bus side is in
-[AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline).
+3 dB over its chairs. A later lead is neither one of its chairs nor lifted. The lift is a fact about one company, so
+a company behind that sings by seat keeps it, at its level behind; a company on its own melodies has no lead to lift.
+The bus side is in [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline).
 
 ### What a user's edit does
 
@@ -594,6 +608,7 @@ seeded member takes its founder's Volume ([COMPANIES.md](COMPANIES.md)), so out 
 | Moves a robot out of a singing company | It plays its own melody; the company's seats close up down the roster | Who is out is re-cast |
 | Moves a robot into a singing company while that company is out | It takes its seat from the next bar: the lead's, if it is earlier in the roster than every other member out | — |
 | Moves a robot into a singing company while it is docked | Nothing is heard | It waits to be cast |
+| Moves a robot into a company out on its own melodies (roadmap 100) | It is not in the laid group, so it is seated alone and plays its own melody, at the fullness and level of the group it was laid in, to the section's end | — |
 | Makes or deletes a company | A deleted company's members are freelancers and play their own melodies from the next bar | Re-cast |
 | Edits a lead's composition controls | The lead's melody regenerates at once; its chairs follow the new notes from the next read (a new registration is a new kept bar) | — |
 | Edits a chair's composition controls | It cannot: the controls are dimmed while it sits a chair ([UI_SHELL.md](UI_SHELL.md)) | — |
@@ -603,7 +618,8 @@ Nothing is written to a robot or a company.
 
 ### Seeing it: the `?debug` seats line
 
-The dev overlay prints one line after the song line, from the same `seatsAt` read of the locale's robots:
+The dev overlay prints one line after the song line, from the same `seatsAt` read of the locale's robots and the
+playing section's `ownIds` (roadmap 100):
 `seats <lead> L · <name> 2 · <name> 3 | <lead> L · <name> 2`, each company by its first lead in roster order, a later
 lead marked `L` in its place, whole names; `seats -` with nobody seated (`seatsLine` in
 `src/components/debug/hudLines.ts`). The overlay reads it when React renders, so on a section's arrival bar it can
@@ -643,12 +659,13 @@ still loads ([SESSION_STORAGE.md](SESSION_STORAGE.md#the-world-tunes-dial-retire
 - `PITCH_REPEAT_MIN = 0`, `PITCH_REPEAT_MAX = 100` (`src/constants/index.ts`) — the shared 0-100% lock-strength range.
 - `DEFAULT_PITCH_REPEAT = 0` — the neutral/off state (unlike the other three defaults, `0` isn't a mid-range compromise; it's what makes generation at the default statistically indistinguishable from having no Pitch Repeat).
 - `DEFAULT_SUBDIVISIONS = 16`
-- The melody journey (`src/constants/index.ts`; every number a first cut, Crawford's to move by ear):
-  `JOURNEY_HOME_ODDS = 0.5`, `JOURNEY_MIN_MOVE = 0.125`, `JOURNEY_TIME_LEAN = 0.5`, `JOURNEY_DROP_ODDS = 0.3`,
-  `JOURNEY_DROP_MIN_MOVE = 0.5` (all in shares of a robot's bounds); `JOURNEY_INTENSITY_MAX = 16`, the sixteen notes a
-  measure can hold; `DEFAULT_JOURNEY_MAX_INTENSITY = 0`; `JOURNEY_TIME_MAX = 16`, every journey's max time;
-  `DEFAULT_JOURNEY = 'own'`. `JOURNEY_SETTINGS = ['own', 'company', 'fleet']` sits beside its type, `JourneySetting`,
-  in `src/types/Robot.ts`.
+- Fullness (`src/constants/index.ts`; roadmap 100): `FULLNESS_AS_WRITTEN = 25` (Crawford's, the spec's Q7), the
+  fullness that plays a melody as written; `JOURNEY_INTENSITY_MAX = 16`, the sixteen notes a measure can hold, Max
+  Intensity's top; `DEFAULT_JOURNEY_MAX_INTENSITY = 0`; the performance's `JOURNEY_CALM_VELOCITY_CUT = 0.4`,
+  `JOURNEY_BUSY_LENGTH_CUT = 0.4` and `JOURNEY_BUSY_ACCENT_GAIN = 0.5` (first cuts kept on Crawford's listen,
+  2026-11-19); `OWN_ODDS_MIN = 0.1` and `OWN_ODDS_MAX = 0.9`, a company behind's odds of its own melodies. The walk's
+  six constants (`JOURNEY_HOME_ODDS`, `JOURNEY_MIN_MOVE`, `JOURNEY_TIME_LEAN`, `JOURNEY_DROP_ODDS`,
+  `JOURNEY_DROP_MIN_MOVE`, `JOURNEY_TIME_MAX`), `DEFAULT_JOURNEY` and `JOURNEY_SETTINGS` went with it.
 - `OCTAVE_JUMP_CHANCE = 0.15` — before each note after the first, the chance the melody jumps to another octave: any octave
   inside Octave Min–Max other than the one it is in, near or far, picked evenly. Until 2026-11-13 a jump went only to an octave
   more than one away: in the three-octave registers a melody that started at an edge leapt straight to the other edge and never
@@ -680,13 +697,13 @@ const melody = composeRobotMelody(
 `spawnRobot` stores the melody on the robot and registers it with AudioEngine (`registerRobotMelody`), which consumes it
 via a step registry keyed by `startStep`.
 
-**Where the five Melody fields come from (roadmap 57, the band table; `docs/specs/OFF_SCREEN.md` assumptions 15, 21, 22).** `robotFieldDerivation.ts`'s `deriveMelodyFields(noiseMap, spawnIndex, bands, attackSeconds)` is the one derivation of `rhythmicDensity`, `rhythmicMotifLength`, `noteVariance` and `pitchRepeat`, and since roadmap 92 the journey's `journeyMaxIntensity` (its own two draws, [The two settings](#the-two-settings); what follows here is the other four) — at spawn, in the regenerated baseline a save is diffed against, and in the aspect deal. Each is an even draw (`getUniformSeededVal`) from the robot's own spawn index at its dataId (`robot.rhythmicDensity`, `robot.rhythmicMotifLength.active`, `robot.noteVariance.active`, `robot.pitchRepeat`), into a **band** read at the point of the draw: Density and Pitch Repeat from a range band, the two toggle fields through `seedToggleValue(raw, band)` from a `ToggleBand` (`{ offShare, min, max }`: a draw under `offShare` lands the field off, 0; the rest maps uniformly onto the whole numbers `min..max`). The bands are the world's theme's — `getBand(key)` from `src/data/bands/loadingContext.ts`, Classic's `{ 0–100 }`, `{ 0.15, 1–8 }`, `{ 0.15, 1–8 }` and `{ 0–100 }` (`classic.ts`) unless the theme's column moves Density — or, for a robot the deal gave a **Melody aspect** (Hypnotic, Mechanical, Wandering; `src/data/bands/aspects.ts`), that aspect's column over `resolveBands(theme, { melody: aspect })`: the same draws re-derived into the aspect's four bands, so a dealt robot is exactly what it would have been had it spawned under the aspect, and `Robot.loadedUnder.melody` records which. The deal itself — which robots, by company — is in [COMPANIES.md](COMPANIES.md)'s "The deal"; the bands per theme and aspect are tabled in [reference/ROBOT_DATA_GRID.md](reference/ROBOT_DATA_GRID.md). `applyAspectDeal` regenerates each dealt robot's melody from its new fields (`regenerateMelody`, re-registered with the engine) in `initializeLocale`, right after `spawnInitialCompanies`. A hand edit still goes through `applyDensity` and its siblings and is saved as an override, exactly as before; the aspect only moves where a fresh robot starts. A company member draws none of the five: it inherits its founder's at spawn, and the deal derives them at its founder's index ([COMPANIES.md](COMPANIES.md), "A seeded company is a family").
+**Where the five Melody fields come from (roadmap 57, the band table; `docs/specs/OFF_SCREEN.md` assumptions 15, 21, 22).** `robotFieldDerivation.ts`'s `deriveMelodyFields(noiseMap, spawnIndex, bands, attackSeconds)` is the one derivation of `rhythmicDensity`, `rhythmicMotifLength`, `noteVariance` and `pitchRepeat`, and since roadmap 92 Max Intensity, `journeyMaxIntensity` (its own two draws, [Max Intensity](#max-intensity); what follows here is the other four) — at spawn, in the regenerated baseline a save is diffed against, and in the aspect deal. Each is an even draw (`getUniformSeededVal`) from the robot's own spawn index at its dataId (`robot.rhythmicDensity`, `robot.rhythmicMotifLength.active`, `robot.noteVariance.active`, `robot.pitchRepeat`), into a **band** read at the point of the draw: Density and Pitch Repeat from a range band, the two toggle fields through `seedToggleValue(raw, band)` from a `ToggleBand` (`{ offShare, min, max }`: a draw under `offShare` lands the field off, 0; the rest maps uniformly onto the whole numbers `min..max`). The bands are the world's theme's — `getBand(key)` from `src/data/bands/loadingContext.ts`, Classic's `{ 0–100 }`, `{ 0.15, 1–8 }`, `{ 0.15, 1–8 }` and `{ 0–100 }` (`classic.ts`) unless the theme's column moves Density — or, for a robot the deal gave a **Melody aspect** (Hypnotic, Mechanical, Wandering; `src/data/bands/aspects.ts`), that aspect's column over `resolveBands(theme, { melody: aspect })`: the same draws re-derived into the aspect's four bands, so a dealt robot is exactly what it would have been had it spawned under the aspect, and `Robot.loadedUnder.melody` records which. The deal itself — which robots, by company — is in [COMPANIES.md](COMPANIES.md)'s "The deal"; the bands per theme and aspect are tabled in [reference/ROBOT_DATA_GRID.md](reference/ROBOT_DATA_GRID.md). `applyAspectDeal` regenerates each dealt robot's melody from its new fields (`regenerateMelody`, re-registered with the engine) in `initializeLocale`, right after `spawnInitialCompanies`. A hand edit still goes through `applyDensity` and its siblings and is saved as an override, exactly as before; the aspect only moves where a fresh robot starts. A company member draws none of the five: it inherits its founder's at spawn, and the deal derives them at its founder's index ([COMPANIES.md](COMPANIES.md), "A seeded company is a family").
 
 **The attack rail (2026-11-05).** A slow attack on dense notes never climbs: Tone restarts each note's attack from the envelope's current level, so a 1.14 s attack on back-to-back sixteenths reaches about a tenth of its peak per note and plays as a quiet, dull click (Solar Nomad, `?seed=bbng7yv2&x=21&y=-188`, density 88). So the density draw reads the robot's attack: `deriveMelodyFields(noiseMap, spawnIndex, bands, attackSeconds)` draws Density over `audibleDensityBand(band, attack, bpm)`, which caps the band where the mean gap between notes (100 ÷ density sixteenths, density being a fill rate) carries a linear attack to `ATTACK_REACH_SHARE` (0.5, `src/constants/index.ts`) of its peak. The gap is measured at the top of the theme's `bpm` band, the fastest tempo the world can seed, so the rule holds at any seeded tempo without tying a robot to the Attenuation Style that seeds the tempo (robots seed from coordinates alone). Under Classic's 40–100 BPM the cap is 30 ÷ attack: attacks to 0.3 s leave 0–100 whole, Solar Nomad's 1.14 s seeds 0–26. A cap under the band's bottom collapses the band onto the cap, so the rail wins over a dense theme or aspect. The draw stays even inside the narrowed band, at the same dataId. Envelope is drawn first at spawn, so nothing moves in the draw order; the deal derives Envelope before Melody for the same reason, and a robot dealt an Envelope option without a Melody one re-draws its density alone (`deriveRhythmicDensity`) under the theme's band against the dealt attack, its other Melody fields standing; `applyAspectDeal` regenerates its melody only when that moves the density. A company member takes its founder's attack and density together. It is a loading rule only: a hand edit of Density or Attack goes anywhere, and a tempo edit re-checks nothing. Measured over 12,000 Classic robots, it moves the share at density 25 or under from 26 % to 66 % and at 75 or over from 25 % to 7 % (Crawford: "it sounds fine now").
 
 ## Playback Integration
 
-The playback layer plays each measure's melody: the registered home melody, developed for that measure by the robot's journey ([The melody journey](#the-melody-journey-roadmap-92); the engine's read is in [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)), or, for a robot seated under a company's first lead, that lead's bar, moved for a chair ([The company melody](#the-company-melody-roadmap-99)). It uses the melody events as index-based cues and applies the chord of the note's own measure (`chordRow(chordRowAt(song, measure, env))`: the row the section that measure falls in plays, [SONG_SYSTEM.md](SONG_SYSTEM.md#the-chord), [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)) at scheduling time. The generator itself only produces the event structure; the actual pitch is resolved by the engine when the note is scheduled. An event's `rest` and `mark` are resolved there too (`resolveArticulation` in `stepNotes`, which `processMelodyStep` calls): a shortened note is scheduled as seconds at the live tempo, floored at `MIN_SOUNDING_SECONDS`, and a mark's velocity factor rides the `accentMultiplier` beside the motif-group accent — see [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline).
+The playback layer plays each measure's melody: the registered home melody, developed for that measure at its group's fullness ([Fullness](#fullness-roadmap-100); the engine's read is in [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)), or, for a robot seated under a company's first lead, that lead's bar, moved for a chair ([The company melody](#the-company-melody-roadmap-99)). It uses the melody events as index-based cues and applies the chord of the note's own measure (`chordRow(chordRowAt(song, measure, env))`: the row the section that measure falls in plays, [SONG_SYSTEM.md](SONG_SYSTEM.md#the-chord), [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)) at scheduling time. The generator itself only produces the event structure; the actual pitch is resolved by the engine when the note is scheduled. An event's `rest` and `mark` are resolved there too (`resolveArticulation` in `stepNotes`, which `processMelodyStep` calls): a shortened note is scheduled as seconds at the live tempo, floored at `MIN_SOUNDING_SECONDS`, and a mark's velocity factor rides the `accentMultiplier` beside the motif-group accent — see [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline).
 
 `AudioEngine`'s playback scheduler ticks on `'16n'` — 16 ticks per measure — so the 16 `startStep` slots this generator produces map 1:1 onto a single measure, exactly matching the "one measure, 16 subdivisions" model above. (This alignment was previously broken — the scheduler ticked on `'8n'`, stretching every melody's loop to 2 measures at half the tuned density — and was fixed to match this generator's model rather than the other way around.)
 
@@ -694,7 +711,7 @@ The playback layer plays each measure's melody: the registered home melody, deve
 
 ### Click Track (testing aid)
 
-`AudioEngine.registerRobotMelody(robotId, melody)` — the one funnel every melody-registration call site shares (spawn, a Density/Motif Length/Note Variance/Pitch Repeat/Octave Range edit, the deal and a restored session) — ignores its `melody` argument entirely and substitutes a fixed pattern (`src/engine/clickTrack.ts`'s `buildClickTrackMelody`) whenever the robot's own `clickTrackActive` flag (`Robot.ts`) is true: a straight sixteenth on every step, `startStep` 1 to 16, each beat's four on its own noteIndex (`0000 1111 2222 3333` into the measure's palette), all at the robot's lowest octave except step 1, an octave up. So the step, the beat (a change of note) and the downbeat (the high note, where the palette changes every second measure) can each be heard. The override is enforced at that single funnel rather than at each call site, so nothing — including melody changes a user never directly triggered, like the deal's regeneration — can silently fall back to the real melody while the toggle still reads as on. The journey does not develop a Click Track robot: the engine plays the registered click pattern at every measure. Toggled from the last row of Composition > Rhythm & Melody, per robot on the robot screen and broadcast to every member on the company and All Probes screens (`useCompanyOptions`); purely a timing-by-ear testing aid, not part of a robot's generated melody. The toggle itself only renders behind `DEV_TUNING` (`CompositionSections.tsx`'s `CompositionRhythmMelodySection`), so it's unreachable in a production build.
+`AudioEngine.registerRobotMelody(robotId, melody)` — the one funnel every melody-registration call site shares (spawn, a Density/Motif Length/Note Variance/Pitch Repeat/Octave Range edit, the deal and a restored session) — ignores its `melody` argument entirely and substitutes a fixed pattern (`src/engine/clickTrack.ts`'s `buildClickTrackMelody`) whenever the robot's own `clickTrackActive` flag (`Robot.ts`) is true: a straight sixteenth on every step, `startStep` 1 to 16, each beat's four on its own noteIndex (`0000 1111 2222 3333` into the measure's palette), all at the robot's lowest octave except step 1, an octave up. So the step, the beat (a change of note) and the downbeat (the high note, where the palette changes every second measure) can each be heard. The override is enforced at that single funnel rather than at each call site, so nothing — including melody changes a user never directly triggered, like the deal's regeneration — can silently fall back to the real melody while the toggle still reads as on. Fullness does not develop a Click Track robot: the engine plays the registered click pattern at every measure, at level 0. Toggled from the last row of Composition > Rhythm & Melody, per robot on the robot screen and broadcast to every member on the company and All Probes screens (`useCompanyOptions`); purely a timing-by-ear testing aid, not part of a robot's generated melody. The toggle itself only renders behind `DEV_TUNING` (`CompositionSections.tsx`'s `CompositionRhythmMelodySection`), so it's unreachable in a production build.
 
 ## Testing Notes
 
@@ -717,10 +734,10 @@ The current tests cover:
 - `regenerateMelody.test.ts`: determinism across repeated calls, the "edit then revert" case, and two robots with identical attributes but different `compositionSeed` producing different melodies
 - `spawnSystem.families.test.ts`: over the 121 grid worlds, every company member plays its founder's onsets, lengths and stamps exactly, and most members' notes differ from their founder's
 - `sessionDiff.test.ts`: a save → edit → wipe → load round trip reproduces a robot's exact melody, not just its attribute values
-- The melody journey (roadmap 92; each new rule mutation-checked, the runs in [docs/tasks/MELODY_JOURNEY.md](tasks/MELODY_JOURNEY.md)'s Results):
-  - `melodyJourney.test.ts`: `positionInPairs` on pairs written by hand (the spec's worked example, both calm limits; a pair's intensity first on its turning measure; never past it inside a pair); `journeyShares` (the same key gives the same shares, the three scopes differ, the home odds and the time lean as comparisons, the drop's rules); `robotPairs` (the rounding, the calm range, even times, the pair before a drop); `journeyAt` (the position: 0 at measure 0 and at max intensity 0, robots on one key turning together at different max intensities, the memo per max time; the trip: a new one when a pair heads for a new side, the old one until the robot has crossed, one trip for every robot on one side of one journey; the level: the share on each turning measure, a straight line across the pair, the same at every max intensity, no calm limit read); `robotJourney` (the scopes, Company with no company on Fleet, the defaults, one max time for every robot, the octave range)
-  - `melodyDevelopment.test.ts`: the floor, each busy phase and the calm ties, the spec's worked example, `calmLimit`, `eventSixteenths`; the octave jumps (up from 1, 4 and 5, down otherwise, inside the range, half the candidates, none with no range); the shifts holding their directions; a different path each trip (one path per key and trip, the order from the key and the trip and never the seed, so two seeds play one rhythm; the two thresholds starting either way; the same calm floor whatever the order); `melodyDevelopment.worlds.test.ts` sweeps the 121 sim worlds' home melodies from the calm floor to past the last fill (no overlap, nothing outside the bar or under the floor, one change per position, every home note on its slot until the shifts, the same events and ids for the same inputs, the calm floor below it)
+- Fullness (roadmap 100; each new rule mutation-checked, the runs in [docs/tasks/HOW_BUSY.md](tasks/HOW_BUSY.md)'s tasks and Results). The walk's tests (`melodyJourney.test.ts`) went with it.
+  - `melodyDevelopment.test.ts`: the floor, each busy phase and the calm ties, the roadmap 92 spec's worked example, `calmLimit`, `eventSixteenths`; the octave jumps (up from 1, 4 and 5, down otherwise, inside the range, half the candidates, none with no range); the shifts holding their directions; a different path each trip (one path per key and trip, the order from the key and the trip and never the seed, so two seeds play one rhythm; the two thresholds starting either way; the same calm floor whatever the order); `positionAtFullness` (as written at 25, the two sides scaled and rounded half away from it, Max Intensity 0 thinning under 25 and as written from it, a one-note melody, the calm side not capped); `levelAtFullness` (−1, 0 and 1, a straight line each side, never turning back); `developmentOptionsOf` (the floor at the bpm top, the seed, the range, Max Intensity and their defaults, no variation); `groupPath` (keyed on the world and the company, the place as its trip, the fleet's for a freelancer, one company's members making one set of changes, another place, company or world another order); `melodyDevelopment.worlds.test.ts` sweeps the 121 sim worlds' home melodies from the calm floor to past the last fill (no overlap, nothing outside the bar or under the floor, one change per position, every home note on its slot until the shifts, the same events and ids for the same inputs, the calm floor below it)
+  - `melodyRegistry.test.ts`, "a robot plays its part": as written at 25, the oracle bar at every fullness, Max Intensity 0, two members of a seeded company making the same rhythm changes, the level and the floor on the entries (A13), no part as written at level 0 (A14), the path from the company and the place, a bar built once while its position holds and the positions kept, and a store edit (Max Intensity, the company, the attack, the octave range) heard on the next read; a chair following its lead's bar at the lead's part (A19)
   - `harmonySystem.test.ts`: `stepInPalette` (the next pitch class, the octave across B to C, the turn back at the octave range)
-  - `AudioEngine.test.ts`: `stepNotes` reading each measure's own melody from one registration, `sixteenths` sounding at the live tempo, a max intensity of 0 playing home at every measure, never a position below the calm limit, a Click Track robot never developed, the motif accent and the stamps kept on home notes only, and reading measure m, m+1, then m again rebuilding nothing; the performance following the level (calm quieter, busy shorter but never under the floor, accents deeper, every measure of a ramp, nothing at max intensity 0 or on the click track); the octave range and the trip in what a developed melody is kept by
-  - `spawnSystem.families.test.ts`: over the 121 worlds, every company's members play the same starts and lengths at every measure of a run
-  - the settings' seeding (`robotFieldDerivation.test.ts`, `spawnSystem.test.ts`, `aspectDeal.widened.test.ts`), the store's normalisation (`localeStore.test.ts`), the controls and the broadcast (`CompositionSections.test.tsx`, `RobotScreen.test.tsx`, `useCompanyOptions.test.ts`) and the save and the link (`sessionDiff.test.ts`, `worldDiffCodec.test.ts`)
+  - `AudioEngine.test.ts`: with no song every robot plays as written whatever its Max Intensity; a Click Track robot never developed; a step plays each robot at its group's fullness on the song's path, one in no group as written; one bar ahead of the tick the engine lays the next section itself, at its own tempo and in the installed theme's map; the bar being played keeps its parts; `killAll` forgets the reads; the performance following the group's level (a sparse group quieter at its written length, a busy group shorter at Max Intensity 0 too, never under the floor, accents deeper, every bar of a ramp moving where the melody waits); a home note keeping its accent, rest and mark and an added note none; a company on its own melodies has no seats
+  - `companySeats.test.ts`: `seatsAt` with `onOwn` (no seat for a robot in it, the rest of its company seated among themselves, no set or an empty one as before)
+  - Max Intensity's seeding (`robotFieldDerivation.test.ts`, `spawnSystem.test.ts`, `aspectDeal.widened.test.ts`), the store's normalisation (`localeStore.test.ts`), the control and the broadcast (`CompositionSections.test.tsx`, `RobotScreen.test.tsx`, `useCompanyOptions.test.ts`) and the save and the link, with Journey's `journey` and `jy` ignored (`sessionDiff.test.ts`, `worldDiffCodec.test.ts`)

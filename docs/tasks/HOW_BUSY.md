@@ -2634,7 +2634,7 @@ Every doc task spot-checks each name it writes against the shipped source, not a
 
   **Estimated scope:** S (docs only)
 
-- [ ] **Task 43: `MELODY_SYSTEM.md`, `AUDIO_SYSTEM.md`, `COMPANIES.md` — fullness, the bus and who sings**
+- [x] **Task 43: `MELODY_SYSTEM.md`, `AUDIO_SYSTEM.md`, `COMPANIES.md` — fullness, the bus and who sings**
 
   **Description:** `MELODY_SYSTEM.md`: "The melody journey" becomes fullness (a short stub stays under the old
   heading so the intent's and the archived specs' anchors land); fullness to a position; a group's path in a song;
@@ -2646,11 +2646,39 @@ Every doc task spot-checks each name it writes against the shipped source, not a
   **Proof:** Read — human review. No test.
 
   **Acceptance criteria:**
-  - [ ] Every name matches the shipped source.
-  - [ ] "Nobody is dipped" (roadmap 99) is corrected wherever it stands.
+  - [x] Every name matches the shipped source.
+  - [x] "Nobody is dipped" (roadmap 99) is corrected wherever it stands.
 
   **Verification:**
-  - [ ] Manual review against the shipped code.
+  - [x] Manual review against the shipped code.
+
+  **As built (2026-12-05):** `MELODY_SYSTEM.md`'s "The melody journey (roadmap 92)" becomes "Fullness (roadmap 100)":
+  a robot's part, fullness to a position (with the level), a group's path in a song, the changes (kept, a path per song
+  where there was one per trip), Max Intensity (was "The two settings") and who sings. A short stub stays under the old
+  heading. The company melody's seats (`onOwn`), its read once a measure (`readOn`), a chair at its lead's part, the
+  constants and the testing notes are brought up to date, and the user's-edit table gains a robot moved into a company
+  on its own melodies. `AUDIO_SYSTEM.md`: the Note Resolution Pipeline reads the measure's read and fullness; beside the
+  two lifts, the level behind (a Volume reading at `BEHIND_VOLUME`) and the fade in, how the fade is written (step by
+  step, sixteen short ramps a bar, and why), the level the performance follows apart from the bus, and `?floor=off`
+  dropping the group levels; the admission gains the group in front's rank and where the budget reads it (the store's
+  laid section, in the signature). `COMPANIES.md`: the Journey option gone, a company develops as a section on its
+  fullness and its path, the group in front sings by seat and a company behind by its roll. Beyond the task's list:
+  - `AUDIO_SYSTEM.md`'s band table: 84 keys become 87 with the three song keys, `song.direction` the third pick, and
+    `currentSongBands()` among the readers.
+  - `COMPANIES.md`'s "What a company is to the song" moves from the cast to the group in front, the groups behind and
+    their spells.
+  - "Nobody is dipped" stood as a present fact in `AUDIO_SYSTEM.md`'s lead's lift and in
+    `docs/ideas/songs-and-sections.md`; both now say it ended with roadmap 100. The specs, the intents and roadmap
+    99's archived entry keep it as their record.
+  - Four links in three intents pointed at the journey: the retired heading
+    `MELODY_SYSTEM.md#the-journey-srcenginemelodyjourneyts` now lands on the stub, and three links to the deleted
+    `src/engine/melodyJourney.ts` are plain text, "removed by roadmap 100".
+
+  Checked: the name check found 280 backticked names added, each in `src/` or `scripts/` but the nine the docs name
+  as gone (the walk's six constants, `JOURNEY_SETTINGS`, `melodyJourney`, `robotJourney`). The link check found no new
+  break in the three docs (the nine it reports are in lines this task did not touch) and none into them; the eight
+  links to `MELODY_SYSTEM.md#fullness-roadmap-100` land. Task 36's flag (`ROBOT_DATA_GRID.md`'s Journey row) is Task
+  44's. Crawford's read is the proof.
 
   **Dependencies:** Task 41.
 

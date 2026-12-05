@@ -20,7 +20,7 @@ developed each one plays. The journeys' random walks go, and the Journey control
 Today each robot's development is a seeded walk from measure 0, keyed on the world and the robot's Journey setting
 (Own, Company or Fleet), that knows nothing of the song
 ([MELODY_SYSTEM.md](../MELODY_SYSTEM.md#the-melody-journey-roadmap-92),
-[melodyJourney.ts](../../src/engine/melodyJourney.ts)). A section casts one group and every chorus of a song has the
+`melodyJourney.ts`, removed by roadmap 100). A section casts one group and every chorus of a song has the
 same robots, chords and length ([SONG_SYSTEM.md](../SONG_SYSTEM.md#the-cast)), so the only thing that could make a
 last chorus fuller than a first is the walk, and the walk is as likely to make it thinner.
 

@@ -98,7 +98,7 @@ Everything here is a strong tendency, not a rule (Crawford, 2026-11-20: "it does
   robots sounding per measure, and zero silent measures.
 - **Counted in measures, on the one music clock.** Docking transitions stay measure-quantized (BeatClock, never a
   timer), and battery and docking stay replayable headlessly. A journey's turning measures are a pure function of its
-  key and the measure ([melodyJourney.ts](../../src/engine/melodyJourney.ts)), so reading them does not break replay.
+  key and the measure (`melodyJourney.ts`, removed by roadmap 100), so reading them does not break replay.
 - **Strict Separation holds.** The docking machine may call the work loop through the seam; no GSAP callback
   schedules audio. The last notes ending together is the audio side's, as the station fade is.
 - Pre-v1: no "keep the existing sound" clause. Shift lengths, airtime and the sims' pinned rows are allowed to move.

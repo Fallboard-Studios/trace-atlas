@@ -36,7 +36,7 @@ Freelance robot is always an original: the 30 % roll that once let any robot cop
 
 - **A member inherits** (`spawnRobot(localeId, { …, founderIndex })`, which reads the founder from the store at that
   index): `audioAttributes` (the voice), `octaveRange`, `rhythmicDensity`, `rhythmicMotifLength`, `noteVariance`,
-  `pitchRepeat`, `journeyMaxIntensity` (the melody journey's bound, since roadmap 92), `dynamics`, `rests`, `accents`,
+  `pitchRepeat`, `journeyMaxIntensity` (Max Intensity, since roadmap 92), `dynamics`, `rests`, `accents`,
   `lfoLinks`, the five sends (`reverbSend`, `delaySend`, `gritSend`, `shimmerSend`, `doubleSend`), so a section
   sits in one space, and `masterVolume` (roadmap 99, after the five-axis review), so a company starts at one Volume
   and its lead's lift, worked out by voice, puts the lead about 3 dB over its chairs
@@ -44,25 +44,22 @@ Freelance robot is always an original: the 30 % roll that once let any robot cop
   8 dB off its founder's.
 - **A member keeps its own** id, name, identity colour, gem, `compositionSeed` and pan (Auto at centre, as every
   robot starts). Its own composition seed gives it its
-  own notes. It does not keep its own coming and going: the song form casts a company whole (see "What a company is to
+  own notes. It does not keep its own coming and going: the song form brings a company out whole (see "What a company is to
   the song", below).
 - **The rhythm follows from the settings.** A rhythm belongs to the world and the rhythm shape, the onsets that a
   robot's Density and Motif Length make of a measure ([MELODY_SYSTEM.md](MELODY_SYSTEM.md), "The rhythm stream"), so
   a member, whose density and motif are its founder's, plays the founder's onsets and note lengths exactly; with the
   same Rests and Accents (inherited too) it rests and accents with it. Nothing about the family is in the melody
   recipe.
-- **The melody journey: a company develops as a section** (roadmap 92, [MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-melody-journey-roadmap-92)).
-  `spawnInitialCompanies` puts every robot of a seeded company, the founder included, on Journey **Company**
-  (`journey: 'company'`, written with its `companyId`; the roster baseline does the same), so the whole company
-  travels one journey, keyed on the company's id. Every journey has one max time, so the members turn on the same
-  measures, and with the founder's max intensity they travel to the same depth; with the founder's rhythm they split,
-  tie and fill the same notes on the same measures, each with its own neighbour notes; each trip takes a new path,
-  drawn from the journey and the trip and never a member's own seed, so they stay together on it (roadmap 93).
-  Freelancers spawn on **Fleet**, so they rise and fall together (roadmap 93; they spawned on Own until then).
-  Until roadmap 99 a founder that drew a max intensity of 0 (three in ten, the band's `lit` of 0.7) kept its whole
-  company at home: over the 121 grid worlds 82 of the 288 seeded companies stayed home
-  ([docs/tasks/MELODY_JOURNEY.md](tasks/MELODY_JOURNEY.md), Checkpoint I). The founder band's `lit` of 1 (below) ends
-  that: no founder draws 0, so every seeded company travels.
+- **Fullness: a company develops as a section** (roadmap 100, [MELODY_SYSTEM.md](MELODY_SYSTEM.md#fullness-roadmap-100)).
+  A company out is one group of the section's, so its members share one fullness on every bar; with the founder's Max
+  Intensity they develop to the same depth, and with the founder's rhythm they split, tie and fill the same notes on
+  the same measures, each with its own neighbour notes. The changes take the company's path for the song
+  (`groupPath`, keyed on the world and the company's id, the song's place as its trip), never a member's own seed, so
+  they stay together on it. Freelancers share the fleet's path. (From roadmap 92 to 100 a seeded company's robots were
+  put on Journey **Company** at spawn and travelled one journey; the setting went with roadmap 100.) A founder's Max
+  Intensity is never 0 (the founder band's `lit` of 1, below), so every seeded company gets busier as its section
+  fills; any company thins with its group under a fullness of 25, whatever its Max Intensity.
 - **The lineage.** A member carries `lineage: { founderIndex }` (`Robot.lineage`, `src/types/Robot.ts`); founders and
   freelancers carry none. Only the deal reads it (below). It is set at spawn, never edited, never shown and never
   diffed into a session (regenerated from the seed), and a robot moved by hand into another company keeps it.
@@ -75,9 +72,9 @@ voices. The Robot Load cap of the Audio Load Budget stays first come, first serv
 sound as part of a section.
 
 **Joining a rhythm by hand.** Membership and rhythm are separate things. Moving a robot into a company changes none of
-its settings (broadcast-not-link, below). The one thing a move changes is the journey of a robot whose Journey is
-Company: it travels its new company's journey from the next note, as if it had always been on it, and on Fleet when
-it is made Freelance (as Own until roadmap 93). Setting a robot's Density and Motif Length so they make a company's shape makes
+its settings (broadcast-not-link, below). The one thing a move changes in what a robot plays is its path: it takes its
+new company's path for the song from its next bar, and the fleet's when it is made Freelance. Its fullness is its
+laid group's to the section's end ([SONG_SYSTEM.md](SONG_SYSTEM.md#how-busy-roadmap-100)). Setting a robot's Density and Motif Length so they make a company's shape makes
 it play that company's rhythm, family or not, and changing them takes it out again; a company-wide Density or Motif
 Length broadcast puts every member on one shape, so on one rhythm. The same holds by chance: in one world any two
 robots that draw the same shape play together, and before families 66 % of robots already shared a rhythm with
@@ -159,7 +156,7 @@ Every field the company has never been edited for falls back live to `firstMembe
 
 ## Editing Semantics: Broadcast, Not Link
 
-A company-scoped edit is a one-time broadcast, not a live binding. Changing a field on the company screen calls the matching function from `src/systems/robotOptionsActions.ts` — `applyAudioMode`, `applyVolume`, `applyPan`, `applyPanAuto`, `applySend` (any of the five sends, by field), `applyPortamento`, `applyBusFilter`, `applyDensity`, `applyPitchRepeat`, `applyMotifLength`, `applyNoteVariance`, `applyOctaveMin`, `applyOctaveMax`, `applyClickTrackActive`, `applyDynamics`, `applyRests`, `applyAccents`, `applyJourneyMaxIntensity`, `applyJourney`, `applyAdsr`, `applyLayersContinuous`, `applyLayersStructural`, `applyLayerLfoLink` (there is no Volume LFO action any more) — once per current member robot. These are the exact same functions the robot screen calls once for a single robot; nothing about what an edit *does* differs between the two call sites, only how many robots it's called for. Skipping the matching `AudioEngine`/`lfoEngine`/`regenerateMelody` call a company-wide edit would otherwise miss would reproduce the exact stale-cache bug Roadmap Phase 9's post-launch fixes already found and fixed for the single-robot case.
+A company-scoped edit is a one-time broadcast, not a live binding. Changing a field on the company screen calls the matching function from `src/systems/robotOptionsActions.ts` — `applyAudioMode`, `applyVolume`, `applyPan`, `applyPanAuto`, `applySend` (any of the five sends, by field), `applyPortamento`, `applyBusFilter`, `applyDensity`, `applyPitchRepeat`, `applyMotifLength`, `applyNoteVariance`, `applyOctaveMin`, `applyOctaveMax`, `applyClickTrackActive`, `applyDynamics`, `applyRests`, `applyAccents`, `applyJourneyMaxIntensity`, `applyAdsr`, `applyLayersContinuous`, `applyLayersStructural`, `applyLayerLfoLink` (there is no Volume LFO action any more) — once per current member robot. These are the exact same functions the robot screen calls once for a single robot; nothing about what an edit *does* differs between the two call sites, only how many robots it's called for. Skipping the matching `AudioEngine`/`lfoEngine`/`regenerateMelody` call a company-wide edit would otherwise miss would reproduce the exact stale-cache bug Roadmap Phase 9's post-launch fixes already found and fixed for the single-robot case.
 
 Only the one field that was changed propagates into `lastEditedOptions` — never the company's entire resolved snapshot. A user editing a single member robot's value afterward (even from that robot's own screen) changes only that robot; the company's `lastEditedOptions` and every other member robot are untouched. There is no ongoing link between a robot and its company's settings after the broadcast — reassigning a robot to a different company, or leaving it in the same one, doesn't retroactively apply anything.
 
@@ -208,31 +205,35 @@ Broadcast-not-link applies as everywhere else, so members disagree until a slide
 
 Broadcast-not-link applies as everywhere else: a member edited afterwards on its own screen keeps its own value, and the snapshot is not rewritten.
 
-### Max Intensity and Journey (the melody journey, roadmap 92, docs/specs/MELODY_JOURNEY.md §1.9)
+### Max Intensity (roadmap 92; docs/specs/HOW_BUSY.md §1.13)
 
-`CompanyOptionsSnapshot` carries `journeyMaxIntensity` (0…16) and `journey` (`'own' | 'company' | 'fleet'`), as on
-`Robot`. `resolveCompanyOptions` falls back to the first member's own value, then to the default (`0` and `'own'`:
-home, travelling alone). The company and All Probes screens show them on Composition > Rhythm & Melody's third row,
-through the same `CompositionRhythmMelodySection` the robot screen renders: Max Intensity beside Journey, Journey
-dimmed while Max Intensity is 0. Their handlers, `onJourneyMaxIntensityChange` and `onJourneyChange`, live in
+`CompanyOptionsSnapshot` carries `journeyMaxIntensity` (0…16), as on `Robot`: how many changes over its melody as
+written a robot plays when its group is at a fullness of 100 ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#max-intensity)).
+`resolveCompanyOptions` falls back to the first member's own value, then to the default (`0`: never busier than
+written). The company and All Probes screens show it alone on Composition > Rhythm & Melody's third row, through the
+same `CompositionRhythmMelodySection` the robot screen renders; its handler, `onJourneyMaxIntensityChange`, lives in
 `useCompanyOptions`.
 
-- **Moving either** calls `applyJourneyMaxIntensity` / `applyJourney` once per member with the value and records
-  exactly that one key in the snapshot. Each action writes its field alone: no melody is regenerated and no engine
-  call is made, since the engine reads the stored robot on every note.
-- **Fleet on All Probes** puts every robot on one journey; **Company** on a company's screen puts its members on
-  their company's. Each robot still travels to its own max intensity.
-- **The deal.** Max intensity is a Melody family field: a robot dealt a Melody aspect re-derives it with the other
+- **Moving it** calls `applyJourneyMaxIntensity` once per member with the value and records exactly that one key in
+  the snapshot. The action writes the field alone: no melody is regenerated and no engine call is made, since the
+  engine reads the stored robot on its next bar.
+- **The deal.** Max Intensity is a Melody family field: a robot dealt a Melody aspect re-derives it with the other
   four, at its deal index (a member's founder's), so a dealt family keeps one bound. No aspect column names it yet,
-  so it stays the theme's draw. Journey is not dealt.
+  so it stays the theme's draw.
+- **Journey is gone** (roadmap 100). From roadmap 92 to 100 the snapshot also carried `journey` (`'own' | 'company' |
+  'fleet'`), set beside Max Intensity by `onJourneyChange` and `applyJourney`: whose journey a robot travelled. A
+  company's members now share its path for the song whatever is set ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#a-groups-path-in-a-song)),
+  so the option, its control and its action went.
 
 Broadcast-not-link applies as everywhere else.
 
 ## What a company is to the song (roadmap 97)
 
-Who is out is the song form's ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-cast), [spec](specs/SONG_FORM.md) §1.7). A
-section's cast is one of four groups, `chorus`, `verse`, `bridge` and `elsewhere`, and a company is how those groups
-are made: `castGroups(roster, songIndex)` lists the companies in roster order (by each one's first robot), turns the
+Who is out is the song form's ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-cast), [spec](specs/SONG_FORM.md) §1.7; since
+roadmap 100 with its groups and spells, [SONG_SYSTEM.md](SONG_SYSTEM.md#how-busy-roadmap-100)). A section's own group,
+its **group in front**, out for all of it, is one of four groups, `chorus`, `verse`, `bridge` and `elsewhere`; the
+song's other groups may join it as **groups behind**, each for one spell of the section, as the section's map rises
+past their join ratings. A company is how those groups are made: `castGroups(roster, songIndex)` lists the companies in roster order (by each one's first robot), turns the
 list one place a song, and hands out the groups by place. Any company counts, a seeded one or one made by hand; the
 cast reads company membership only (`id` and `companyId`), never Mute, Solo or a setting.
 
@@ -244,31 +245,44 @@ cast reads company membership only (`id` and `companyId`), never Mute, Solo or a
   [SONG_SYSTEM.md](SONG_SYSTEM.md#the-cast)'s.
 - **Each company takes the chorus in its turn** (Crawford, 2026-12-02: "turn it"), so no two songs in a row have the
   same company on it. Which company starts is not a rule.
-- **A company comes out and goes home whole.** A section casts whole groups, so its members land `Active` on one bar
-  line, are recalled on one measure (the lead before the last bar of their run), swim home and wait at their ports,
-  still playing, and their fades end on one bar line, as the next group lands.
-- **A company cast by two sections in a row stays out:** the verse company plays through the verse outro, the chorus
-  company through the chorus outro or the outro. The small sections and the outro borrow their neighbour's players.
+- **A company comes out and goes home whole.** A section brings whole groups out, so a company's members land
+  `Active` on one bar line (the section's first, or the first of their spell), are recalled on one measure (the lead
+  before the last bar of their run), swim home and wait at their ports, still playing, and their fades end on one bar
+  line.
+- **A company out in two sections in a row stays out:** the verse company plays through the verse outro, the chorus
+  company through the chorus outro or the outro, and a spell that runs to a section's last bar runs on through a
+  spell that starts on the next section's first. The small sections and the outro borrow their neighbour's groups.
 - **A company edit** (making or deleting a company, or moving a robot between companies) changes nothing in the
-  section playing: a moved robot stays where it is, out or home. The next section is cast from the companies as they
-  then stand. An edit in a section's last 24 seconds is put right on the bar line: a robot already recalled that the
-  new cast wants docks and comes straight back out, and one left out is recalled.
+  section playing: a moved robot stays where it is, out or home, and keeps its laid group's fullness to the section's
+  end. The next section is laid from the companies as they then stand. An edit in a section's last 24 seconds is put
+  right on the bar line: a robot already recalled that the next section wants docks and comes straight back out, and
+  one left out is recalled.
 - **Nothing is added to `Company` or the snapshot**: each robot's two moves (`entersAtMeasure`, `exitsAtMeasure`) are
   written again from the form every measure, and the song lives on the locale (`Locale.song`), live lifecycle state,
   never saved or linked. No control and no readout belong to it.
 
-**A company out sings by seat** (roadmap 99, [MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-company-melody-roadmap-99),
+**A company in front sings by seat,** every time (roadmap 99, [MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-company-melody-roadmap-99),
 [spec](specs/COMPANY_MELODY.md) §1.3). Its members out (not `isDockMuted`), in roster order, are dealt lead, second
 chair, third chair, round robin (`seatsAt` in `src/engine/companySeats.ts`): the first lead plays its own melody, each
 chair sings that melody moved a few rungs along the measure's chord, and a later lead (the fourth out) sings the
-first lead's melody as it is. The first lead sits about 3 dB over its chairs. Freelancers play their own melodies.
+first lead's melody as it is. The first lead sits about 3 dB over its chairs. Freelancers play their own melodies, in
+front or behind.
+
+**A company behind sings by seat or plays its members' own melodies, by a roll** taken once for its spell (roadmap
+100, [MELODY_SYSTEM.md](MELODY_SYSTEM.md#who-sings), [spec](specs/HOW_BUSY.md) §1.8): the higher the section's rating
+within its bracket on the spell's first bar, the likelier its own melodies, from `OWN_ODDS_MIN` (1 in 10) at the
+bracket's floor to `OWN_ODDS_MAX` (9 in 10) at its top. On its own melodies (the laid group's `own`; `ownIds`) its
+members have no seats: each plays its own melody at the group's fullness, the lead is not lifted, and no chair is
+dimmed. Either way a company behind is read at three quarters of its Volume (`BEHIND_VOLUME`), its balance kept, its
+lead's lift kept when it sings by seat ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)).
 
 - **The order is the roster's,** the board's order (`locale.robots` filtered by `companyId`), not `Company.robotIds`.
   So a robot from earlier in the roster moved into a company out leads it from the next bar, its melody the company's
   tune.
 - **Read once a bar.** A company edit, or a member docking or landing, is heard on the next bar line; nothing is
   written to `Company`, the snapshot or a robot.
-- **A company of one out** plays its own melody. A company with every member home has no seats.
+- **A company of one out** plays its own melody. A company with every member home has no seats. A robot moved into a
+  company out on its own melodies is not in the laid group, so it is seated alone and plays its own melody too.
 - **A chair's own composition controls are dimmed** on the robot screen, values kept, with a note saying why
   ([UI_SHELL.md](UI_SHELL.md)). The company and All Probes screens broadcast to every member as before, lead and chairs
   alike, so they carry no dim.

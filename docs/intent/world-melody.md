@@ -68,7 +68,7 @@ setting with all of the companies and journey etc. We now need a melody to be hi
 
 - **A presentation holds for one trip of the fleet's journey** and changes only on a trip's first measure. "Ideally
   the trips line up with the changes in the melody presentation." A trip is one stretch away from home on one side
-  ([MELODY_SYSTEM.md](../MELODY_SYSTEM.md#the-journey-srcenginemelodyjourneyts)); it starts on a turn of the journey,
+  ([MELODY_SYSTEM.md](../MELODY_SYSTEM.md#the-melody-journey-roadmap-92)); it starts on a turn of the journey,
   where freelancers also come and go.
 - **In a trip that carries the tune, one robot sings it on every other chord** and plays its own melody on the chords
   between ("correct for now"). Its own melody is whatever its journey makes of it, as today.
@@ -154,7 +154,7 @@ setting with all of the companies and journey etc. We now need a melody to be hi
 - **The measurements** behind this are in [the idea](../ideas/world-melody.md#what-was-measured-2026-11-27): the
   trips' lengths, the notes the chords use, how much of a tune survives each chord, the floors, the dip in decibels.
 - **A trip's first and last measure.** The journey counts trips on its shares (`tripOfNext` in
-  [melodyJourney.ts](../../src/engine/melodyJourney.ts)), and nothing exports where a trip starts and ends; the spec
+  `melodyJourney.ts`, removed by roadmap 100), and nothing exports where a trip starts and ends; the spec
   adds a pure read. 18.9 % of trips open with a drop, so they start on an odd measure, a bar before a chord change:
   Claude's lean is that the tune waits for the chord change.
 - **The tune per chord.** Twelve arrays, one per chord, built once per world. A bend that crosses the octave line (C
