@@ -2427,7 +2427,7 @@ and docking sampled once a second; a scratch probe, not committed):
     - `node --check` on the loudness probe is clean.
     - Types and lint are clean.
 
-- [ ] **Task 39: `content/copy/probe.ts` — Max Intensity's help, a stand-in**
+- [x] **Task 39: `content/copy/probe.ts` — Max Intensity's help, a stand-in**
 
   **Description:** The help of `probe.composition.journeyMaxIntensity` is rewritten for what the control now does:
   how busy this probe gets when the song is at its fullest, with 0 meaning it never plays busier than written and
@@ -2436,17 +2436,31 @@ and docking sampled once a second; a scratch probe, not committed):
   **Proof:** Read — copy only, by Crawford. No test.
 
   **Acceptance criteria:**
-  - [ ] The help names no journey, trip or wandering, and follows `docs/reference/copy-tone-guide.md`.
-  - [ ] `src/content/content.test.ts` passes.
+  - [x] The help names no journey, trip or wandering, and follows `docs/reference/copy-tone-guide.md`.
+  - [x] `src/content/content.test.ts` passes.
 
   **Verification:**
-  - [ ] `npx vitest run src/content` passes.
+  - [x] `npx vitest run src/content` passes.
 
   **Dependencies:** Task 34.
 
   **Files:** `src/content/copy/probe.ts`
 
   **Estimated scope:** XS (one string)
+
+  **As built (2026-12-05):** The help now reads:
+
+  > How busy this probe's melody gets when the song is at its fullest. As the song builds, the probe adds to its
+  > melody: notes split, gaps fill in and some notes leap an octave. The number is how many of these changes it can
+  > make at the peak; at 0 it never plays more than its own melody. In a quiet section it still thins out, whatever
+  > the number.
+
+  The key, `Max Intensity` and the lore label `Drift Reach` are unchanged. The comment above the entry now cites
+  HOW_BUSY §1.13 and Stage 8. I wrote it in the guide's Human voice, for someone who does not know music terms.
+  - **What it leaves out:** notes playing shorter and accents deepening as the song fills. That happens whatever the
+    number (A13), so it does not describe this control.
+  - **For Crawford's read:** "Drift Reach" still suggests the journey; the lore label is Stage 8's too.
+  - **Checks:** `npx vitest run src/content`: 2 files, 154 pass.
 
 - [ ] **Task 40: the cost run and the browser runs**
 
