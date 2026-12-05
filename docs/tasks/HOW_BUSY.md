@@ -2223,7 +2223,7 @@ and docking sampled once a second; a scratch probe, not committed):
     run: `audioSwells`, `sessionDiff` and `src/stores`, which import the actions but do not mock them: 10 files,
     1,123 pass.
 
-- [ ] **Task 36: `worldDiffCodec.ts` — the link's `jy` is retired**
+- [x] **Task 36: `worldDiffCodec.ts` — the link's `jy` is retired**
 
   **Description:** The link's `jy` code is retired as `ta` was (spec §1.13): ignored whatever it holds, never
   written, never reused. `ji` (Max Intensity) is untouched.
@@ -2232,17 +2232,53 @@ and docking sampled once a second; a scratch probe, not committed):
   `journey`; a diff is never encoded with a `jy`; `ji` round-trips, a 0 included.
 
   **Acceptance criteria:**
-  - [ ] A link made before this change loads every other field it carries.
-  - [ ] The codec's doc comment lists `jy` as retired, beside `ta`.
+  - [x] A link made before this change loads every other field it carries.
+  - [x] The codec's doc comment lists `jy` as retired, beside `ta`.
 
   **Verification:**
-  - [ ] `npx vitest run src/utils/worldDiffCodec.test.ts` passes.
+  - [x] `npx vitest run src/utils/worldDiffCodec.test.ts` passes.
 
   **Dependencies:** None.
 
   **Files:** `src/utils/worldDiffCodec.ts`, `src/utils/worldDiffCodec.test.ts`
 
   **Estimated scope:** XS (one code out of two functions)
+
+  **As built (2026-12-05):**
+  - **The codec:** `jy` left `CompactRobotOverrideDiff`, the encoder and the decoder. `isJourneySetting` and the
+    imports of `JOURNEY_SETTINGS` and `JourneySetting` went with it. The doc comment on `CompactWorldDiff` now names two
+    retired codes, `ta` and `jy`, and the comment on `ji` says an old `dv` and `jy` are dropped.
+    `RobotAudioOverrideDiff.journey` is still in the types until Task 37, so the encoder now drops a diff's
+    `journey`.
+  - **The tests:** the describe is now "Max Intensity on the wire, and the retired jy".
+    - `ji` round-trips, at 11, 0 and 16. At 0 and 16 the wire is checked as well.
+    - A `jy` that is ignored, an it.each of eight values: the three settings and five values that are not settings.
+    - An entry that carries `jy` alone decodes to an empty entry, as an old `dv` alone does.
+    - The encoder writes no `jy` for an entry with a stray `journey`, beside `ji` and beside `rd`.
+    - Beside the `ta` cases: the full fixture's wire with a `jy` added is still valid and decodes to the fixture.
+  - **Pins moved:** `journey: 'fleet'` left the every-field fixture, and `jy` left the list of codes it writes.
+  - **Cases removed:**
+    - "both round-trip, abbreviated as ji and jy on the wire", now `ji` alone
+    - "round-trips a max intensity of 0 ... with every journey", now 0 and 16 alone
+    - "absent keys stay absent"
+    - "drops a jy that is not a journey setting"
+    - "drops each on its own"
+
+    The last two are held by the it.each.
+  - **RED:** 6 failures. They were the three listed settings being read back, the entry of `jy` alone, the old full
+    link and the encoder writing `jy`. The five values that are not settings already passed, since the old decoder
+    dropped them.
+  - **Mutants:** 6 of 6 killed. Each mutant did one of these:
+    - the decoder reads a listed `jy`
+    - the decoder reads any `jy`
+    - the encoder writes `jy`
+    - the encoder drops a `ji` of 0
+    - the decoder drops `ji`
+    - an entry with `jy` decodes to nothing
+  - **Checks:** the codec, `sessionDiff` and `worldLink` tests: 3 files, 642 pass. Types and lint are clean.
+  - **Flag:** `docs/reference/ROBOT_DATA_GRID.md` still has a Journey row, saved as `jy`, and Max Intensity's row
+    puts it "beside Journey". Task 44 covers `SESSION_STORAGE.md` but no task names this file. It needs a line in
+    Task 43 or 44.
 
 - [ ] **Task 37: `sessionDiff.ts`, `types/session.ts` — the save's `journey` is ignored**
 

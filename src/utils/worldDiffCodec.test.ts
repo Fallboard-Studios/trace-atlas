@@ -76,7 +76,6 @@ describe('CompactWorldDiff codec (toCompactWorldDiff / fromCompactWorldDiff)', (
     noteVariance: { active: false, value: 0 },
     pitchRepeat: 50,
     journeyMaxIntensity: 9,
-    journey: 'fleet',
     pan: -0.6,
     reverbSend: 0,
     delaySend: 1,
@@ -107,7 +106,7 @@ describe('CompactWorldDiff codec (toCompactWorldDiff / fromCompactWorldDiff)', (
   it('writes every robot field under its abbreviated code', () => {
     const wire = wireOf(DIFF) as { r: Record<string, Record<string, unknown>>; d: Record<string, Record<string, unknown>> };
     expect(Object.keys(wire.r['robot-1']).sort()).toEqual(
-      ['a', 'l', 'f', 'po', 'fq', 'ft', 'rd', 'rm', 'nv', 'pr', 'ji', 'jy', 'p', 'rs', 'ds', 'gr', 'sm', 'db', 'dy', 'rt', 'ax', 'or', 'nm', 'll'].sort(),
+      ['a', 'l', 'f', 'po', 'fq', 'ft', 'rd', 'rm', 'nv', 'pr', 'ji', 'p', 'rs', 'ds', 'gr', 'sm', 'db', 'dy', 'rt', 'ax', 'or', 'nm', 'll'].sort(),
     );
     expect(Object.keys(wire.d['company-1']).sort()).toEqual(['n', 'r']);
   });
@@ -163,6 +162,15 @@ describe('CompactWorldDiff codec (toCompactWorldDiff / fromCompactWorldDiff)', (
       const stray = { bpm: 90, tuneAmount: 83 } as unknown as WorldDiff;
       expect(wireOf(stray)).toEqual({ b: 90 });
     });
+  });
+
+  // A robot's Journey is gone too (docs/specs/HOW_BUSY.md §1.13; HOW_BUSY Task 36): its `jy` is retired as `ta` was.
+  // The per-field cases sit with ji, under "the per-robot fields".
+  it('a link made before jy was retired loads every other field it carries (HOW_BUSY Task 36)', () => {
+    const wire = wireOf(DIFF) as { r: Record<string, Record<string, unknown>> } & Record<string, unknown>;
+    const old = { ...wire, r: { 'robot-1': { ...wire.r['robot-1'], jy: 'company' } } };
+    expect(isValidCompactWorldDiff(asWire(old))).toBe(true);
+    expect(fromCompactWorldDiff(asWire(old))).toEqual(DIFF);
   });
 
   it('round-trips user-created companies whole, multi-byte names included', () => {
@@ -596,37 +604,30 @@ describe('CompactWorldDiff: the per-robot fields', () => {
     });
   });
 
-  // docs/tasks/MELODY_JOURNEY.md Tasks 20 and 35 (spec §1.9): max intensity and Journey ride as ji / jy.
-  describe('the melody journey on the wire (ji / jy, roadmap 92 Tasks 20 and 35)', () => {
+  // docs/tasks/MELODY_JOURNEY.md Tasks 20 and 35 (spec §1.9): max intensity rides as ji. Journey rode as jy until
+  // HOW_BUSY Task 36 (spec §1.13) retired it as roadmap 97 retired ta: ignored whatever it holds, never written, never
+  // reused.
+  describe('Max Intensity on the wire, and the retired jy (roadmap 92 Tasks 20 and 35; HOW_BUSY Task 36)', () => {
     /** A real encoded payload whose single robot entry has been replaced with `entry`. */
     function decodeWithRobotWire(entry: Record<string, unknown>) {
       const wire = wireOf(makeDiff({ robotOverrides: { 'robot-1': { rhythmicDensity: 42 } } })) as Record<string, unknown>;
       return fromCompactWorldDiff(asWire({ ...wire, r: { 'robot-1': entry } }));
     }
 
-    it('both round-trip, abbreviated as ji and jy on the wire', () => {
-      const payload = makeDiff({ robotOverrides: { 'robot-1': { journeyMaxIntensity: 11, journey: 'company' } } });
+    it('ji round-trips, abbreviated as ji on the wire', () => {
+      const payload = makeDiff({ robotOverrides: { 'robot-1': { journeyMaxIntensity: 11 } } });
       const wire = wireOf(payload) as { r: Record<string, Record<string, unknown>> };
 
-      expect(wire.r['robot-1']).toEqual({ ji: 11, jy: 'company' });
+      expect(wire.r['robot-1']).toEqual({ ji: 11 });
       expect(roundTrip(payload)).toEqual(payload);
     });
 
-    it('round-trips a max intensity of 0 (a robot set to its home melody must not be dropped as falsy) and of 16, with every journey', () => {
+    it('round-trips a max intensity of 0 (never written must not be dropped as falsy) and of 16', () => {
       for (const journeyMaxIntensity of [0, 16]) {
-        for (const journey of ['own', 'company', 'fleet'] as const) {
-          const payload = makeDiff({ robotOverrides: { 'robot-1': { journeyMaxIntensity, journey } } });
-          expect(roundTrip(payload)).toEqual(payload);
-        }
+        const payload = makeDiff({ robotOverrides: { 'robot-1': { journeyMaxIntensity } } });
+        expect((wireOf(payload) as { r: Record<string, unknown> }).r['robot-1']).toEqual({ ji: journeyMaxIntensity });
+        expect(roundTrip(payload)).toEqual(payload);
       }
-    });
-
-    it('absent keys stay absent: an entry carries only the field it has', () => {
-      const journeyOnly = makeDiff({ robotOverrides: { 'robot-1': { journey: 'fleet' } } });
-      expect((wireOf(journeyOnly) as { r: Record<string, unknown> }).r['robot-1']).toEqual({ jy: 'fleet' });
-      const decoded = roundTrip(journeyOnly);
-      expect(decoded).toEqual(journeyOnly);
-      expect(decoded?.robotOverrides?.['robot-1']).not.toHaveProperty('journeyMaxIntensity');
     });
 
     it('drops a ji that is not a finite number, keeping the rest of the entry', () => {
@@ -635,19 +636,32 @@ describe('CompactWorldDiff: the per-robot fields', () => {
       }
     });
 
-    it('drops a jy that is not a journey setting, keeping the rest of the entry', () => {
-      for (const bad of ['solo', 'Company', '', null, 1, {}]) {
-        expect(decodeWithRobotWire({ rd: 42, jy: bad })?.robotOverrides?.['robot-1']).toEqual({ rhythmicDensity: 42 });
-      }
-    });
-
-    it('drops each on its own: a good ji survives a bad jy, and the reverse', () => {
-      expect(decodeWithRobotWire({ ji: 5, jy: 'x' })?.robotOverrides?.['robot-1']).toEqual({ journeyMaxIntensity: 5 });
-      expect(decodeWithRobotWire({ ji: 'x', jy: 'own' })?.robotOverrides?.['robot-1']).toEqual({ journey: 'own' });
-    });
-
     it('a dv in an old link is ignored, and the rest of the entry decodes', () => {
       expect(decodeWithRobotWire({ rd: 42, dv: 0.625 })?.robotOverrides?.['robot-1']).toEqual({ rhythmicDensity: 42 });
+    });
+
+    it.each<[string, unknown]>([
+      ['own', 'own'],
+      ['company', 'company'],
+      ['fleet', 'fleet'],
+      ['an unlisted string', 'solo'],
+      ['an empty string', ''],
+      ['null', null],
+      ['a number', 1],
+      ['an object', {}],
+    ])('a jy that is %s is ignored: the entry decodes with no journey and keeps the rest', (_label, jy) => {
+      expect(decodeWithRobotWire({ rd: 42, ji: 5, jy })?.robotOverrides?.['robot-1']).toEqual({ rhythmicDensity: 42, journeyMaxIntensity: 5 });
+    });
+
+    it('an entry that carries jy alone decodes to an entry with nothing in it, as a dv alone does', () => {
+      expect(decodeWithRobotWire({ jy: 'fleet' })?.robotOverrides?.['robot-1']).toEqual({});
+    });
+
+    it('the encoder writes no jy, even for an entry that still has a stray journey key', () => {
+      const stray = makeDiff({ robotOverrides: { 'robot-1': { journeyMaxIntensity: 3, journey: 'fleet' } as never } });
+      expect((wireOf(stray) as { r: Record<string, unknown> }).r['robot-1']).toEqual({ ji: 3 });
+      const strayAlone = makeDiff({ robotOverrides: { 'robot-1': { rhythmicDensity: 42, journey: 'own' } as never } });
+      expect((wireOf(strayAlone) as { r: Record<string, unknown> }).r['robot-1']).toEqual({ rd: 42 });
     });
   });
 
