@@ -30,8 +30,10 @@ merge.
   listen links are in Results under "Task 40".
 
 Phases 5 and 6 were built at his word before Gate A. On 2026-12-05, after Phase 6, his word on Gate A, Checkpoint
-E's review and Gate B was **"all sounds good"**: nothing moved (Results, "Gate A decisions" and "Gate B"). **Next:
-his PR; then Task 46, the archive.** The items below were his to look at, each under its task's "As built" or its
+E's review and Gate B was **"all sounds good"**: nothing moved (Results, "Gate A decisions" and "Gate B"). The
+five-axis review followed on 2026-12-05. He answered its one question A, "keep it", and asked for its test and its
+three nits: four commits, recorded in Results under "The five-axis review". **Next: his PR; then Task 46, the
+archive.** The items below were his to look at, each under its task's "As built" or its
 checkpoint, and none moved. The spec's §8.5 gathers them.
 - From Phase 1:
   - Anchor's column names two song keys, not three (Task 2).
@@ -957,7 +959,8 @@ in turn (`constants/time.ts` imports nothing).
   its chorus has the freelancers join on 120 and leave on 135, its verse has company A join on 155, and world 0:0
   lays no spell that starts or ends partway. Four things beyond the plan's words, each Claude's:
   - **`spellOf` hands back a `Spell`** (`{ from, to }`), not the group; **`runEnd`'s first section holds the robot's
-    spell**, a stated precondition (the step and the start ask only for a robot out in it).
+    spell**, a stated precondition (the step and the start ask only for a robot out in it). Since the five-axis
+    review, `runEnd` answers none where it does not (Results, "The five-axis review").
   - **A spell is "not yet over" through its last bar,** as `outOn` reads it: on that bar a home robot inside it is sent
     out on the next measure (today's rule at a section's last bar), and `entranceOf` hands back the first bar of a spell
     the robot is inside of; the step asks it only when the robot is outside every spell.
@@ -1389,8 +1392,9 @@ of it **cannot be seen on Kryndara**:
   - **By seat or own** counts a group behind with any company's robot in it (castGroups' "elsewhere" can be a company
     with freelancers; a freelancers' group is left out, Phase 2's flag), in a section that lays its own groups (a
     borrower's are copies of its neighbour's roll). Its place is the rating on the spell's own first bar, from the
-    bracket's floor (0) to its top (1), the line `ownOddsAt` runs on; that bracket arithmetic is repeated in
-    `busyRun.ts`, since `sectionGroups.ts` does not export it.
+    bracket's floor (0) to its top (1), the line `ownOddsAt` runs on; that bracket arithmetic was repeated in
+    `busyRun.ts`, since `sectionGroups.ts` did not export it. Since the five-axis review it does, and the busy run
+    imports it (Results, "The five-axis review").
   - **The phone** runs on who is out by the laid section (`outOn`), in roster order, not on the sim's docking: a late
     member or a robot swimming home holds no slot here (the readiness rows count those). The caps are the Light and
     Standard presets' (4 and 8). A robot put out was sounding before the bar, is still out on it, and is not sounding
@@ -3311,6 +3315,37 @@ Left as they are, each put to him with the report:
 
 Nothing, so nothing was changed or re-pinned. The suite on the code as it stands is Checkpoint F's run at
 `a65c2dc8`; no code has changed since.
+
+### The five-axis review (2026-12-05)
+
+`code-review-and-quality` on Tasks 1 to 45 at `35e85d50`; the verdict was approve. 43 conditions were flipped one at
+a time: 41 failed a test, one changes nothing (a borrower's neighbour on the wrong side gives the same groups), and
+one was a gap: with `takeBusLifts`'s `first || (moved.get(robotId) ?? false)` cut to `first`, the full suite still
+passed. Spec §8.7 holds the rule his answer made.
+
+**His answer to its question: A, "keep it".** Solo plays a robot as it sits in the mix. A soloed robot (no station
+fade) follows its group's level across bar lines, and a late robot with no fade yet comes back to its full Volume on
+the next section's first bar. B would have played both at their own Volume.
+
+**What he asked for: "add the test and fix the nits".** Four commits:
+- `25b30254` **test:** a quiet robot behind keeps its first floor lift as a point, though its group level moves on
+  the same step. It fails under the gap's flip (1 failed, 61 passed in `AudioEngine.floor.test.ts`).
+- `616ca631` **refactor:** the rating brackets are written once, in `sectionGroups.ts` (`BRACKET_TOPS`, `bracketOf`,
+  `bracketFloor`, `placeInBracket`), and the busy run imports them. No test for it: nothing moves. Its proof is
+  sectionGroups, its worlds sweep, busyRun and songForm's tests passing as they were (326), the own picks against the
+  test's own oracle among them.
+- `75eb813f` **perf:** `partsAt` works out a bar's shares once a call, not once a group. No test for it: nothing
+  moves. Its proof is the tests of every `partsAt` caller passing as they were (862).
+- `65d986d1` **fix:** `runEnd` is none for a robot with no spell in the first section. RED first: the new case threw
+  on the `!`.
+
+**The checks at `65d986d1`:** `npm run build:types` clean, and ESLint clean on every file touched. The full suite
+ran once: 381 files, 15,679 tests, 15,678 passed, 1 skipped, 0 failed. It exited 1 on backlog 66's `onTaskUpdate`
+worker timeout, as Checkpoint B's did. A second run, for a clean exit, was cut off when the machine crashed and was
+not run again.
+
+**Left, not asked for:** the measure read's move out of `AudioEngine.ts`, `busyRun.ts`'s "no Tone" header, and the
+PR's size.
 
 ## Risks and Mitigations
 

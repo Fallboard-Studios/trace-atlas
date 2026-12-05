@@ -21,7 +21,7 @@ the default); all thirteen theme rows; "as written" moved from 50 to 25 (his num
 [docs/tasks/HOW_BUSY.md](../tasks/HOW_BUSY.md). §7.2 lists what this spec filled in on its own and §7.3 holds every
 first-cut number in one place. **Built 2026-12-04 to 2026-12-05** on `feature/how-busy`. Gates A and B passed with
 nothing moved. [§8, "As built"](#8-as-built) records the gates, the cost, every departure and what was left as it
-is. The merge is Crawford's PR.
+is, and §8.7 the five-axis review, his answer to its one question and its follow-ups. The merge is Crawford's PR.
 
 **Where the facts come from.** Everything marked **(code)** was read on 2026-12-04 on `docs/how-busy-intent`, which
 sits on `main` at d8a9940b with roadmap 99 merged and archived (PRs #676, #677). Numbers marked **(measured)** are the
@@ -1220,3 +1220,36 @@ Each was put to him with a gate's report, and none moved:
 (look 7 above), and its outro had groups out throughout. As §1.12 said, the cause is untouched: a robot recalled on
 the old forecast keeps its moves. Backlog
 [98](../todo/backlog.md#98-songs-a-tempo-drag-up-can-empty-an-outro-for-two-bars) stays open.
+
+### 8.7 The five-axis review (2026-12-05)
+
+`code-review-and-quality`'s five axes, run on Tasks 1 to 45 at `35e85d50`. The verdict was approve. 43 conditions in
+the new code were flipped one at a time: 41 failed a test, one changes nothing (a borrower's neighbour laid on the
+wrong side gives the same groups), and one was a real gap.
+
+**His answer to its one question: A, "keep it".** The spec did not say whether the level behind (§1.9) reaches a
+robot nothing else moves. It does, and that is now the rule: Solo plays a robot as it sits in the mix.
+- **A soloed robot** takes no station fade, so it follows its group's level wherever its group goes: at a bar line
+  it moves 6.5 to 10 dB as its group goes from in front to behind or out, or back.
+- **A late robot,** still swimming home with no fade yet after the next section starts, comes back up to its full
+  Volume on that bar line. The sims count none.
+
+B, which he did not pick, would have played both at the robot's own Volume.
+
+**Built from it, at his word ("add the test and fix the nits"),** each its own commit:
+- **The gap's test.** On a world's first step a quiet robot behind takes its first floor lift and its level behind
+  together; `takeBusLifts` keeps the lift a point. `AudioEngine.floor.test.ts` now pins it, and fails with the line
+  cut to the floor's `first` alone.
+- **The rating brackets are written once.** `sectionGroups.ts` exports `BRACKET_TOPS`, `bracketOf`, `bracketFloor`
+  and `placeInBracket`; `ownOddsAt` is the straight line on `placeInBracket`, and the busy run imports them in place
+  of its copies.
+- **`partsAt` works out a bar's shares once a call,** not once a group.
+- **`runEnd` is none** for a robot with no spell in the first section, as `spellOf` and `entranceOf` are. It had
+  thrown on a `!`. Neither caller asks it that.
+
+**Left, not asked for:**
+- `AudioEngine.ts` is 2,058 lines. The measure read (`MeasureRead`, `readsForMeasure`, `sectionOn`, `readOn`) could
+  move under `audioEngine/`, as `busLifts.ts` did in roadmap 99.
+- `busyRun.ts`'s header says it uses no Tone, but `regenerateMelody` brings the engine in. It runs only in the sketch
+  harness and its tests.
+- The PR is 59 commits, because of Q1's one branch; it reads phase by phase.
