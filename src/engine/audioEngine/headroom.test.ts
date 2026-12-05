@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  BEHIND_VOLUME,
   CEILING_CURVE_LENGTH,
   CEILING_KNEE,
   HEADROOM_TRIM_DB,
@@ -41,6 +42,18 @@ describe('robotBusGain', () => {
   it('out-of-range positions clamp the way the taper does', () => {
     expect(robotBusGain(-0.5)).toBe(0);
     expect(robotBusGain(1.5)).toBe(HEADROOM_TRIM_GAIN);
+  });
+});
+
+// The level behind (docs/specs/HOW_BUSY.md §1.9, Q3; Task 28): a robot of a group behind is read at three quarters of
+// its Volume, before the taper, so it sits where its slider would at three quarters of where it is.
+describe('BEHIND_VOLUME', () => {
+  it.each([
+    [1, 10],
+    [0.85, 8.5],
+    [0.65, 6.5],
+  ])('a robot behind at Volume %s sits %s dB under its own level', (position, db) => {
+    expect(20 * Math.log10(robotBusGain(position * BEHIND_VOLUME) / robotBusGain(position))).toBeCloseTo(-db, 10);
   });
 });
 

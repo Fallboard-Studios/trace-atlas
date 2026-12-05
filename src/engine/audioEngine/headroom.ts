@@ -43,6 +43,11 @@ export const LOUDNESS_LIFT_MAX_DB = 12;
  *  Crawford's "about 3 dB", the C branch's singer margin carried over. leadLiftDb reads it. */
 export const SEAT_LEAD_MARGIN_DB = 3;
 
+/** How much of its Volume a robot of a group behind is read at (docs/specs/HOW_BUSY.md §1.9; Crawford's answer to Q3):
+ *  its slider position times this, before the taper. On the taper that is 10 dB down at full Volume, 6.5 to 8.5 dB on
+ *  a seeded robot (65 to 85 %). The slider does not move and nothing is saved. */
+export const BEHIND_VOLUME = 0.75;
+
 /** A robot's live bus gain for a Volume slider position: the shared taper, then the trim. The master slider uses
  *  the taper alone and keeps unity at 1. */
 export function robotBusGain(position: number): number {

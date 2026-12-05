@@ -5,14 +5,20 @@
  * A15; roadmap 99), a company's first lead raised over its own chairs, taken once a measure with the seats. Both read
  * voices alone, never Volume: Volume is the user's, on top.
  *
+ * Beside them, the group levels (docs/specs/HOW_BUSY.md §1.9, §1.10): a robot of a group behind read at three quarters
+ * of its Volume, and a group fading in at its fade's share, taken each step from the measure's parts (`groupLevelOf`).
+ *
  * The engine (AudioEngine.ts) decides when a lift is taken (a voice, a melody registered, `?floor=off`, the step's one
  * store read) and writes the moved buses; this module works the lifts out and keeps them. killAll drops them with the
  * world (`clearBusLifts`).
  */
 import type { Robot } from '../../types/Robot';
-import { DEFAULT_NOTE_OCTAVE } from '../../constants';
+import { BEATS_PER_MEASURE, DEFAULT_NOTE_OCTAVE } from '../../constants';
 import { devWarn } from '../../utils/helpers';
+import type { MusicPosition } from '../beatClock';
 import type { Seat } from '../companySeats';
+import type { Part } from '../sectionGroups';
+import { BEHIND_VOLUME } from './headroom';
 import { floorLiftDb, leadLiftDb } from '../loudnessFloor';
 import { ownVoiceLevel, type VoiceSettings } from '../voiceLevel';
 
@@ -175,10 +181,81 @@ function replaceSeatLifts(next: ReadonlyMap<string, number>): ReadonlySet<string
   return moved;
 }
 
-/** Drop every lift, the floor's and the lead's, with the world and the transport's position (killAll): measure
- *  numbers start again. */
+// ========================================
+// THE GROUP LEVELS (docs/specs/HOW_BUSY.md §1.9, §1.10)
+// ========================================
+
+/** A robot's level from its part on a step: `volume`, what its Volume position is read at (BEHIND_VOLUME for a group
+ *  behind, else 1), and `share`, the fade's share at the step's end (1 with no fade). */
+export interface GroupLevel {
+  volume: number;
+  share: number;
+}
+
+/** What a robot is at with no part, or none kept: its own Volume, no fade. */
+const LEVEL_AS_IS: GroupLevel = { volume: 1, share: 1 };
+
+/** The melody steps in a bar, as the clock counts them (beatClock.ts's positionFromTicks). */
+const STEPS_PER_BAR = BEATS_PER_MEASURE * 4;
+
+// The group levels: robotId → its level as the step last took it. A robot at 1 and 1 is not kept.
+const groupLevels = new Map<string, GroupLevel>();
+
+/** A robot's level as the melody tick last took it (takeGroupLevels): 1 and 1 for a robot with none kept. */
+export function groupLevelOf(robotId: string): GroupLevel {
+  return groupLevels.get(robotId) ?? LEVEL_AS_IS;
+}
+
+/** `part`'s level on step `step` of its bar: the fade's two shares for the bar, read at the step's end. */
+function levelOf(part: Part, step: number): GroupLevel {
+  const [start, end] = part.fade;
+  return { volume: part.behind ? BEHIND_VOLUME : 1, share: start + ((end - start) * step) / STEPS_PER_BAR };
+}
+
+/**
+ * The group levels for the step (§1.9, §1.10), from the measure's parts: each robot with a part at its level there
+ * (levelOf), each robot kept but no longer in a part back at 1 and 1. A function of the parts and the step alone: no
+ * clock, so a tempo drag stretches a fade and a jump reads the same level as playing to it.
+ *
+ * Takes the levels only: it hands back each robot whose level moved, flagged when the write is a fade's first (the
+ * first step of a fade's first bar, its start share 0), which the engine writes as a point.
+ */
+export function takeGroupLevels(at: Pick<MusicPosition, 'step'>, parts: ReadonlyMap<string, Part>): ReadonlyMap<string, boolean> {
+  const next = new Map<string, GroupLevel>();
+  for (const [robotId, part] of parts) next.set(robotId, levelOf(part, at.step));
+  const moved = new Map<string, boolean>();
+  for (const robotId of new Set([...groupLevels.keys(), ...next.keys()])) {
+    const was = groupLevelOf(robotId);
+    const now = next.get(robotId) ?? LEVEL_AS_IS;
+    if (was.volume === now.volume && was.share === now.share) continue;
+    const part = parts.get(robotId);
+    moved.set(robotId, at.step === 1 && part !== undefined && part.fade[0] === 0);
+  }
+  replaceGroupLevels(next);
+  return moved;
+}
+
+/** Put every robot at 1 and 1 (`?floor=off`, A17: every robot at its Volume); hands back the robots whose level
+ *  moved. */
+export function dropGroupLevels(): ReadonlySet<string> {
+  const moved = new Set(groupLevels.keys());
+  groupLevels.clear();
+  return moved;
+}
+
+/** Keep `next`, leaving out each robot at 1 and 1. */
+function replaceGroupLevels(next: ReadonlyMap<string, GroupLevel>): void {
+  groupLevels.clear();
+  for (const [robotId, level] of next) {
+    if (level.volume !== 1 || level.share !== 1) groupLevels.set(robotId, level);
+  }
+}
+
+/** Drop every lift, the floor's and the lead's, and every group level, with the world and the transport's position
+ *  (killAll): measure numbers start again. */
 export function clearBusLifts(): void {
   floorLifts.clear();
   seatLifts.clear();
   seatLiftsMeasure = undefined;
+  groupLevels.clear();
 }

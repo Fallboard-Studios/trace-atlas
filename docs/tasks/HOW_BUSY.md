@@ -1705,7 +1705,7 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
   line); the hook's is the locale's playing section. So around a bar line, between the engine's early read of the
   next bar and the tick's write, the two can differ for a moment, as the seats always could.
 
-- [ ] **Task 28: `headroom.ts`, `busLifts.ts` — `BEHIND_VOLUME` and the group levels**
+- [x] **Task 28: `headroom.ts`, `busLifts.ts` — `BEHIND_VOLUME` and the group levels**
 
   **Description:** `BEHIND_VOLUME` (0.75, his: Q3) in `headroom.ts`: how much of its Volume a robot behind is read
   at. In `busLifts.ts`, beside the two lifts: `takeGroupLevels(at, parts)` works each robot's level out for the
@@ -1723,11 +1723,11 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
   `robotBusGain(position)` at full Volume, 8.5 dB at 85 % and 6.5 dB at 65 %.
 
   **Acceptance criteria:**
-  - [ ] The level is a function of the parts, the measure and the step alone.
-  - [ ] The floor's and the lead's lifts are untouched: their cases pass unmodified.
+  - [x] The level is a function of the parts, the measure and the step alone.
+  - [x] The floor's and the lead's lifts are untouched: their cases pass unmodified.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/audioEngine/busLifts.test.ts src/engine/audioEngine/headroom.test.ts
+  - [x] `npx vitest run src/engine/audioEngine/busLifts.test.ts src/engine/audioEngine/headroom.test.ts
         src/engine/AudioEngine.floor.test.ts` passes.
 
   **Dependencies:** Task 11.
@@ -1736,6 +1736,20 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
   `src/engine/audioEngine/busLifts.test.ts`, `src/engine/audioEngine/headroom.test.ts`
 
   **Estimated scope:** S (one constant, three functions, a new test file)
+
+  **As built (2026-12-04):** RED first: `busLifts.test.ts` (new, eleven cases) and three `BEHIND_VOLUME` cases in
+  `headroom.test.ts` failed, the functions and the constant not there, then passed. On the taper, three quarters of
+  a Volume position `p` is exactly `−10 × p` dB, so the 10, 8.5 and 6.5 dB are exact, not rounded. Seven hand-run
+  mutants killed: `BEHIND_VOLUME` at 0.8, the share at the step's start, the level behind given the group in front,
+  every bar's first step flagged, a robot leaving the parts not handed back, `dropGroupLevels` handing back nobody,
+  and `clearBusLifts` keeping the levels. No test file mocks `busLifts.ts` or `headroom.ts`. Claude's:
+  - **The level is a `GroupLevel` of `{ volume, share }`,** and a robot at 1 and 1 is not kept, so
+    `groupLevelOf` reads 1 and 1 for any robot with no level, never taken or dropped.
+  - **`takeGroupLevels` reads the step alone** (`Pick<MusicPosition, 'step'>`): the measure is already in the parts
+    handed in. It counts a bar's steps as `BEATS_PER_MEASURE × 4`, as `beatClock.ts` does.
+  - **A fade's first write is flagged on the first step of a bar whose start share is 0,** the fade's first bar.
+    A level that first moves on any other step (a voice or a section met mid-bar) is a plain move.
+  - **`dropGroupLevels` hands back the robots that moved,** as `dropSeatLifts` does, so the engine writes them.
 
 - [ ] **Task 29: `AudioEngine.ts` — the level behind and the fade in on the bus**
 
