@@ -2173,7 +2173,7 @@ and docking sampled once a second; a scratch probe, not committed):
     - Volume already spans its panel alone in Mix, so I left it.
     - The alternative is an empty cell beside Max Intensity to keep it at half width.
 
-- [ ] **Task 35: `useCompanyOptions.ts`, `companyOptions.ts`, `Company.ts`, `robotOptionsActions.ts` — the company option goes**
+- [x] **Task 35: `useCompanyOptions.ts`, `companyOptions.ts`, `Company.ts`, `robotOptionsActions.ts` — the company option goes**
 
   **Description:** The company's Journey option goes: `journey` from `CompanyOptionsSnapshot`, from the snapshot
   `companyOptions.ts` builds and from `useCompanyOptions`'s defaults, resolved value and `onJourneyChange`.
@@ -2183,11 +2183,12 @@ and docking sampled once a second; a scratch probe, not committed):
   commit; the Max Intensity cases beside them are the check that nothing else moved.
 
   **Acceptance criteria:**
-  - [ ] No source reads or writes a company's `journey`.
-  - [ ] `useCompanyOptions.test.ts`'s Max Intensity cases pass unmodified.
+  - [x] No source reads or writes a company's `journey`.
+  - [x] `useCompanyOptions.test.ts`'s Max Intensity cases pass unmodified. Five cases that also exercised Journey
+        were edited, see As built.
 
   **Verification:**
-  - [ ] `npx vitest run src/components/company src/systems/companyOptions.test.ts
+  - [x] `npx vitest run src/components/company src/systems/companyOptions.test.ts
         src/systems/robotOptionsActions.test.ts` passes.
 
   **Dependencies:** Task 34.
@@ -2196,6 +2197,31 @@ and docking sampled once a second; a scratch probe, not committed):
   `src/systems/robotOptionsActions.ts`, and their test files
 
   **Estimated scope:** S (four source files, lines out)
+
+  **As built (2026-12-05):** Removed as written. What went:
+  - `useCompanyOptions`: `onJourneyChange`, from the interface, the hook, its return and the memo's dependencies.
+    Task 34 had already taken its defaults and its resolved value.
+  - `companyOptions.ts`: the snapshot's `journey`.
+  - `Company.ts`: `CompanyOptionsSnapshot.journey`.
+  - `robotOptionsActions.ts`: `applyJourney`.
+
+  The comments on Max Intensity there now cite HOW_BUSY §1.13. No save carries a company's snapshot, so no old data
+  can feed it a `journey`.
+  - **Cases removed (three):**
+    - `useCompanyOptions.test.ts`: "a Journey edit writes every member journey and records { journey } alone"
+    - `robotOptionsActions.test.ts`: "applyJourney writes each of the three settings"
+    - the `applyJourney` row of that file's it.each
+  - **Cases edited (five):** each kept every Max Intensity line and lost only its Journey lines.
+    - "each edit goes through its apply once per member", now "an edit ..."
+    - "a robot outside the company is untouched"
+    - "broadcast, not link"
+    - "All Probes"
+    - "the two handlers keep their identity", now "the handler keeps its identity"
+  - **Unmodified:** the Max Intensity cases about the value, "a Max Intensity edit writes every member max
+    intensity" and "a Max Intensity edit of 0".
+  - **Checks:** types and lint are clean. The Verification's run, with the screens added: 15 files, 1,461 pass. Also
+    run: `audioSwells`, `sessionDiff` and `src/stores`, which import the actions but do not mock them: 10 files,
+    1,123 pass.
 
 - [ ] **Task 36: `worldDiffCodec.ts` — the link's `jy` is retired**
 
