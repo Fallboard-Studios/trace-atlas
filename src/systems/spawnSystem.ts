@@ -25,7 +25,7 @@ import {
   INITIAL_COMPANIES_MIN, INITIAL_COMPANIES_MAX, COMPANY_SIZE_MIN, COMPANY_SIZE_MAX, FREELANCERS_MIN,
   DEFAULT_JOURNEY_MAX_INTENSITY,
 } from '../constants';
-import { worldKeyOf } from '../engine/melodyJourney';
+import { worldKeyOf } from '../utils/worldKey';
 import { entranceOf, forecast, openSong, runEnd } from '../engine/songForm';
 import { outOn } from '../engine/sectionGroups';
 import type { LaidGroup, LaidSection, SongState } from '../types/song';

@@ -34,7 +34,7 @@ import type { Actor } from '../types/Actor';
 import type { Locale } from '../types/locale';
 import type { SongState } from '../types/song';
 import { forecast, openSong, songOf, stepSong } from '../engine/songForm';
-import { worldKeyOf } from '../engine/melodyJourney';
+import { worldKeyOf } from '../utils/worldKey';
 import type { DockingState, Robot, RobotActivity } from '../types/Robot';
 import type { Vec2 } from '../types/Vec2';
 

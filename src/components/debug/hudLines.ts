@@ -8,7 +8,7 @@ import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
 import { songOf } from '../../engine/songForm';
 import { groupsOutOn, outOn, ownIds, partsAt } from '../../engine/sectionGroups';
 import { ratingAt } from '../../engine/songMap';
-import { worldKeyOf } from '../../engine/melodyJourney';
+import { worldKeyOf } from '../../utils/worldKey';
 import { seatsAt, type SeatRole } from '../../engine/companySeats';
 import type { Robot } from '../../types/Robot';
 import type { SongState } from '../../types/song';

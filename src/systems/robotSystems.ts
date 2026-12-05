@@ -8,7 +8,7 @@ import { useAudioStore } from '../stores/audioStore';
 import { subscribeToMeasure, getCurrentMeasure } from '../engine/beatClock';
 import { AudioEngine } from '../engine/AudioEngine';
 import { onLifecycleChange } from './workLoop';
-import { worldKeyOf } from '../engine/melodyJourney';
+import { worldKeyOf } from '../utils/worldKey';
 import { entranceOf, forecast, openSong, runEnd, spellOf, stepSong, type SongEnv } from '../engine/songForm';
 import { currentSongBands } from '../data/bands/loadingContext';
 import type { LaidSection, SongState } from '../types/song';

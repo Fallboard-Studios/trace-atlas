@@ -272,12 +272,6 @@ export function journeyAt(key: string, bounds: JourneyBounds, measure: number): 
 // THE ROBOT'S JOURNEY (§1.7, §1.9)
 // ========================================
 
-/** A world's key: its coordinates, `${x}:${y}`, the same input its noise map hashes, so a world reloaded from a save
- *  or a link keys its rhythms and journeys as it did (melodyWorldKey). */
-export function worldKeyOf(coordinates: { x: number; y: number }): string {
-  return `${coordinates.x}:${coordinates.y}`;
-}
-
 /** What robotJourney reads from a stored robot; the settings absent read as their defaults. */
 export type RobotJourneyInputs = Pick<Robot, 'compositionSeed' | 'companyId' | 'journeyMaxIntensity' | 'journey'> & {
   audioAttributes?: { adsr?: { attack?: number } };

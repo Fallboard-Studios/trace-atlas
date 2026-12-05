@@ -15,7 +15,7 @@ import {
   DEFAULT_ACCENTS,
 } from './melodyGenerator';
 import { AudioEngine } from './AudioEngine';
-import { worldKeyOf } from './melodyJourney';
+import { worldKeyOf } from '../utils/worldKey';
 import { useLocaleStore } from '../stores/localeStore';
 import type { MelodyEvent, Robot } from '../types/Robot';
 

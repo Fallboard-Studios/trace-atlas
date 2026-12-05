@@ -19,7 +19,7 @@ import {
   type CastRobot,
   type SongEnv,
 } from './songForm';
-import { worldKeyOf } from './melodyJourney';
+import { worldKeyOf } from '../utils/worldKey';
 import { sectionMapsOf, songMapOf, type MapSection } from './songMap';
 import { borrowGroups, groupsOutOn, layGroups } from './sectionGroups';
 import { CLASSIC } from '../data/bands/classic';

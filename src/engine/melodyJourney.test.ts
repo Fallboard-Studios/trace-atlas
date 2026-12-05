@@ -9,7 +9,6 @@ import {
   positionInPairs,
   robotJourney,
   robotPairs,
-  worldKeyOf,
 } from './melodyJourney';
 import type { JourneyBounds, JourneyPair, JourneyShare } from './melodyJourney';
 import { developmentFloor } from './melodyDevelopment';
@@ -663,13 +662,6 @@ describe('journeyAt: the position and the trip', () => {
 
   it('takes many trips over a long run', () => {
     for (const key of KEYS) expect(journeyAt(key, b(16, 15), RUN).trip).toBeGreaterThan(20);
-  });
-});
-
-describe('worldKeyOf (spec §1.3)', () => {
-  it('is the coordinates as x:y', () => {
-    expect(worldKeyOf({ x: 21, y: -188 })).toBe('21:-188');
-    expect(worldKeyOf({ x: 0, y: 0 })).toBe('0:0');
   });
 });
 

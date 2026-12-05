@@ -21,7 +21,7 @@ import { emitRobotNote, getNotePreviewSeconds, hasRobotNoteListener } from './no
 import { readContextSeconds } from './nativeContext';
 import { DEFAULT_DYNAMICS } from './melodyGenerator';
 import { resolveArticulation } from './articulation';
-import { worldKeyOf } from './melodyJourney';
+import { worldKeyOf } from '../utils/worldKey';
 import { clearBusLifts, dropGroupLevels, dropSeatLifts, groupLevelOf, liftOf, takeFloorLifts, takeGroupLevels, takeSeatLifts } from './audioEngine/busLifts';
 import { entriesForStep, hasRegisteredMelodies, registerMelody, registeredEvents, unregisterMelody } from './audioEngine/melodyRegistry';
 import { seatsAt, type Seat } from './companySeats';

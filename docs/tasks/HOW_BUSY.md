@@ -2017,7 +2017,7 @@ and docking sampled once a second; a scratch probe, not committed):
     counted from 0, no rounding, every group laid rather than out on the bar, the seats line ignoring `own`, and the
     busy line after the seats line.
 
-- [ ] **Task 32: `src/utils/worldKey.ts` — `worldKeyOf` moves out of `melodyJourney.ts`**
+- [x] **Task 32: `src/utils/worldKey.ts` — `worldKeyOf` moves out of `melodyJourney.ts`**
 
   **Description:** `worldKeyOf(coordinates)` moves, unchanged, to a module of its own. Its five source importers
   (`AudioEngine.ts`, `regenerateMelody.ts`, `robotSystems.ts`, `spawnSystem.ts`, `hudLines.ts`) and two test
@@ -2028,11 +2028,11 @@ and docking sampled once a second; a scratch probe, not committed):
   function's own and no test is added.
 
   **Acceptance criteria:**
-  - [ ] Nothing imports `worldKeyOf` from `melodyJourney.ts`, which no longer exports it.
-  - [ ] The suite passes with no test changed beyond an import line and the one moved case.
+  - [x] Nothing imports `worldKeyOf` from `melodyJourney.ts`, which no longer exports it.
+  - [x] The suite passes with no test changed beyond an import line and the one moved case.
 
   **Verification:**
-  - [ ] `npm test` passes.
+  - [x] `npm test` passes.
 
   **Dependencies:** None.
 
@@ -2040,6 +2040,10 @@ and docking sampled once a second; a scratch probe, not committed):
   `src/engine/melodyJourney.test.ts`, the five source importers and the two test importers
 
   **Estimated scope:** S (one function and one case moved, import lines)
+
+  **As built (2026-12-05):** Moved as written. The function's body is unchanged. Its doc comment now says a world
+  keys "its rhythms, its setlist and its songs", where it said "its rhythms and journeys". Types and lint are clean.
+  The full suite ran clean: 382 files, 15,741 pass, 1 skipped, exit 0.
 
 - [ ] **Task 33: `melodyJourney.ts` — the walk goes**
 
