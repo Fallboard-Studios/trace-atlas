@@ -2462,7 +2462,7 @@ and docking sampled once a second; a scratch probe, not committed):
   - **For Crawford's read:** "Drift Reach" still suggests the journey; the lore label is Stage 8's too.
   - **Checks:** `npx vitest run src/content`: 2 files, 154 pass.
 
-- [ ] **Task 40: the cost run and the browser runs**
+- [x] **Task 40: the cost run and the browser runs**
 
   **Description:** Three measurements and a set of looks, written into Results under "Task 40".
   - **The cost:** a second `it` in `howBusy.harness.ts` times `entriesForStep` a step with twelve robots registered
@@ -2479,20 +2479,38 @@ and docking sampled once a second; a scratch probe, not committed):
   **Proof:** Run and Look. No test.
 
   **Acceptance criteria:**
-  - [ ] Results holds the cost in µs and as a share, and the busy run's tables.
-  - [ ] Each browser run is recorded as seen or not seen, with what was found. Anything found is recorded, not
+  - [x] Results holds the cost in µs and as a share, and the busy run's tables.
+  - [x] Each browser run is recorded as seen or not seen, with what was found. Anything found is recorded, not
         fixed, unless it is a bug in a task above.
-  - [ ] No console error in any run.
+  - [x] No console error in any run.
 
   **Verification:**
-  - [ ] `npm run sketch:busy` runs to the end.
-  - [ ] The dev server is stopped and its port freed after the runs.
+  - [x] `npm run sketch:busy` runs to the end.
+  - [x] The dev server is stopped and its port freed after the runs.
 
   **Dependencies:** Tasks 30, 30b, 31, 38, 39.
 
   **Files:** `scripts/sketch/howBusy.harness.ts`, `docs/tasks/HOW_BUSY.md` (Results)
 
   **Estimated scope:** S (one harness `it`, the runs)
+
+  **As built (2026-12-05):** The cost is a second `describe` in `howBusy.harness.ts`, "the cost (Task 40, A20)". It
+  runs on Kryndara's twelve robots built as spawn builds them, each with its seeded company and its home melody
+  registered. `entriesForStep` is timed call by call. The parts, the seats and the chord are built before the clock
+  starts, so only the step's read is timed. The two reads take turns, round by round, in one session, and it prints
+  one table. The numbers, the busy run and the looks are in Results under "Task 40".
+  - **The busy run's tables are not copied again.** Every row matches Gate A's: the 56 under Classic and the 65
+    under the themes. Results says so instead.
+  - **The looks ran headless,** each from a scratch script that powers a world on the dev server with `?debug` and
+    reads the HUD's lines, the sounding robots and each robot's docking every 200 ms.
+  - **Kryndara has no join or leave partway at its own tempo** (89 BPM), so those looks ran on (160, −160) at
+    160 BPM (Results says why).
+  - **For Crawford's read** (each under "Found" in Results):
+    - after a leave partway, the groups left rise about 10 points on one bar;
+    - the borrower's risk showed, on a four-chord outro;
+    - a link cannot carry a deleted company.
+  - **Checks:** `npx vitest run --config vitest.sketch.config.ts scripts/sketch/howBusy.harness.ts --project node -t
+    "the cost"`: 1 pass, 14 skipped. Types and lint are clean.
 
 ### Checkpoint F = Gate B: the listen (stop)
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean (full suite, production bundle).
@@ -2987,6 +3005,139 @@ tempos (40 of 40 inside).
 ### Task 22: the run after his picks
 
 ### Task 40: the cost run and the browser runs
+
+Run 2026-12-05 on `feature/how-busy`, on Tasks 1 to 39 with the cost `it` added.
+
+#### The cost (A20: reported, no bar)
+
+`entriesForStep` was timed one call at a time, on Kryndara's twelve robots as spawn builds them: two companies
+seated, eight seats. Each read is 36,864 steps: 9 rounds of 256 bars, the two reads taking turns after a warm-up. The
+run was the node project alone, in the foreground, with nothing else running.
+
+| Read | Mean | Median | p99 | Most | Mean as a share of a step at 200 BPM (75 ms) | Most as a share |
+|---|---|---|---|---|---|---|
+| A rating that moves every bar | 18.7 µs | 15.0 µs | 104.9 µs | 1,723.6 µs | 0.025 % | 2.3 % |
+| Every robot held at as written | 8.8 µs | 7.9 µs | 15.1 µs | 2,574.7 µs | 0.012 % | 3.4 % |
+
+- **A moving rating costs about 10 µs more a step.** Its median is twice the held read's, and its p99 seven times,
+  so the extra cost sits in a few steps rather than spread over all of them.
+- **"Most" is over 1.7 ms in both reads,** the held one included, so it does not come from the moving rating. It is
+  most likely a pause in the runtime, such as garbage collection.
+- **The other runs agree:**
+  - the same command before a tidy: 18.9 and 8.6 µs;
+  - `npm run sketch:busy`'s two copies, both projects at once: 21.5 and 19.3 µs moving, 9.3 and 8.7 µs held.
+
+#### The busy run again
+
+`npm run sketch:busy` ran to the end: 2 files, 30 pass, 127 s, exit 0. Every table matches Gate A's, row for row: the
+56 rows under Classic and the 65 map and thinness rows under the thirteen themes. Spec §5.5 is MET as Gate A records
+it, and the tables are not copied again.
+
+#### In the browser
+
+Four runs on the dev server, in headless Chrome with `?debug` on. A script read these every 200 ms:
+- the HUD's song, busy and seats lines;
+- the robots the budget lets sound;
+- each robot's docking;
+- the measure.
+
+**No console error in any run,** nor in the two link runs below. The dev server was stopped after the runs and its
+port freed.
+
+**Why another world.** Kryndara lays no join and no leave partway at its own tempo, 89 BPM. In the song sim its
+whole setlist has one join partway, with no fade, in its fourth song, and only at 20 to 30 BPM. It has no leave
+partway at any tempo from 20 to 200. So those looks ran on (160, −160) at 160 BPM, where the sim lays a join without
+a fade, one with a fade and a leave in the opener.
+- The tempo was set to 160 before Power on.
+- The opener's first section had already been laid when the world was built, at the world's own tempo: 12 bars at a
+  hold of 2.
+- So from bar 12 the run was laid 12 bars ahead of the sim. The looks below give the bars the run laid.
+
+1. **A song end to end, Kryndara at 89 BPM: seen.**
+   - **The sections match the sim.** Song 0's five sections and its gap were laid exactly as the song sim lays them
+     at 89 BPM: the starts, lengths, holds, maps and groups.
+   - **The busy line followed the maps:**
+     - it climbed from 45 to 65 through the intro;
+     - 69 to 70 in the first chorus;
+     - 46 to 52 in the verse;
+     - it held 75 in the last chorus;
+     - it fell from 60 to 38 over the outro, which borrowed the last chorus's three groups;
+     - a dash in the gap;
+     - song 1 opened at 14, with the freelancers alone.
+   - **The seats line** showed a company with no seats wherever the busy line marked it `own`.
+   - **Timing.** The song took 249 s and the gap 19 s.
+   - **Found:** on the verse's first bar and the gap's, the seats line showed the company going home still seated for
+     one sample, then cleared. This is the moment around a bar line that Task 27 records.
+2. **A join partway without a fade: seen,** on (160, −160), the first chorus (bars 12 to 75).
+   - The freelancers join on their own melodies at bar 38.
+   - They were called one bar ahead (Undocking on bar 37), and were out and sounding on bar 38.
+   - On that bar the two groups out fell 11 and 10 points (37 to 26, 34 to 24), and the joiners came in at 24. Gate A's
+     median fall is 9.2 to 9.9.
+3. **A join partway with a fade: seen,** on the last chorus (bars 116 to 179).
+   - The same group joins at bar 135 with a fade of 5.
+   - The busy line read `fade 1/5` to `fade 5/5`, with the joiners at 6, 12, 16, 21 and 24. Then it read 24, with no
+     fade.
+   - The two groups out came down 2 to 3 points a bar (37 to 26, 34 to 24), not all at once.
+4. **A leave partway: seen,** the same group leaving after bar 161.
+   - It was recalled on bar 145, 16 bars ahead.
+   - It was out and sounding to bar 161 and docked on bar 162: the out count went from 12 to 8 on the bar.
+   - **Found:** on that bar the two groups left rose 11 and 10 points (26 to 37, 24 to 34). A join can fade in, but
+     a leave has no fade, so the rise is a step. For Crawford's ear at Gate B.
+5. **A robot moved out of a group behind, mid-section: seen,** in the first chorus at bar 20, in a separate run.
+   - Drift Tide, the lead of company 0 (the group behind, seated), was moved to Freelance.
+   - On the next sample the seats line re-seated the three left: Azure Warden L, Tidal Drifter 2, Glass Nomad 3.
+   - The busy line, the out count and the sounding robots did not change. Drift Tide stayed out with its group's
+     fullness (A19).
+   - Its level was not read, because the HUD shows no bus level.
+6. **A tempo drag across a join: seen,** in the same run as 5.
+   - The tempo went from 160 to 90 BPM over 2 s, from bar 37, the bar the joiners were called on.
+   - They were out and sounding on bar 38, at 90 BPM, with the same busy line as without the drag:
+     `61 · 26 · 24 · 24`.
+7. **A tempo drag across a section's end into a borrower: seen, and the borrower's risk happened.**
+   - **The drag** went from 160 to 110 BPM over 2.5 s, from bar 168. That is inside the last chorus, after its
+     freelancers had left on bar 161.
+   - **The outro** (bars 180 to 187) re-derived the chorus at 110 BPM and borrowed three groups. Without the drag it
+     would have borrowed two.
+   - **The freelancers were called back out for it.** They undocked on bar 179 and were out on bar 180, on time, at
+     15 on the busy line. All twelve went home together at the gap. This is the risk table's row: "a group can be
+     called out" for a borrower after a drag inside the section before it.
+   - **Not quite the look named.** That outro has four chords, not two: an outro plays once, so 4 chords at a hold of
+     2 make 8 bars. Song 1's verse intro after it has two chords and borrowed the three groups of the verse's first
+     bar, but the drag had settled by then. So no two-chord borrower was entered right after a drag inside its
+     neighbour.
+8. **The cap of 4 (`?load=light`): seen,** on Kryndara at 89 BPM, bars 0 to 62.
+   - **The intro:** eight are out. The four freelancers, the group in front, sound; company 1, on its own melodies
+     behind, stands by.
+   - **Bar 12, the first chorus.** Company 1 is in front, the freelancers stay out behind, and company 0 arrives on
+     its own melodies. On the bar, the sounding four became company 1's. The freelancers were put out, and company 0
+     stood by with them (8 standing by).
+   - **Bar 36, the verse.** Company 0 is in front, company 1 goes home, and company 0 sounds from the bar.
+   - **Bar 60, the last chorus.** Company 1 is in front again, and company 0 is put out for it on the bar.
+   - **When they are put out.** Nobody sounding was put out partway through a section. Each change showed on the
+     first sample read on the new bar (a measure of exactly 12.00, 36.00 and 60.00). So a robot is put out with the
+     bar's tick.
+   - **What the HUD cannot show** is how far ahead of the bar line that is: the tick runs ahead by the lookahead.
+     Q5's "a little before the bar line" is for his phone at Gate B.
+
+**Found: a link cannot carry a deleted company.**
+- With both of Kryndara's companies removed (`removeCompany`, as the company screen's Delete does), Share's encoder
+  (`encodeWorldLinkParams(buildSessionPayload())`) gives the bare link, and it loads both companies back.
+- The cause: the payload diffs only the companies still live (`companyDiffs`), so a deleted spawn company leaves no
+  trace. A save builds the same payload and has the same gap.
+- It is the session diff's (roadmap Phases 20 and 21), not this plan's. Recorded, not fixed.
+- What a link does carry is a company emptied, with every member moved to Freelance. That link loads two companies
+  with no members and twelve freelancers, and the song lays groups of freelancers alone.
+
+#### The listen links for Gate B
+
+Each goes after the dev server's `/trace-atlas/`; `debug&` puts the busy line on the HUD.
+- Kryndara (12, 68): `?debug&seed=kr1nd4ra&x=12&y=68`
+- Vessport Null (−84, 131): `?debug&seed=qb9mezm3&x=-84&y=131`
+- Halcyon Drift (143, −57): `?debug&seed=h4lcy0n&x=143&y=-57`
+- Kryndara with its companies deleted by hand: open Kryndara's link, then Probes, each company, Delete. Or the link
+  with both companies emptied (above). It lays groups of freelancers alone from its second section; that it sounds
+  the same as a deletion was not checked:
+  `?debug&seed=kr1nd4ra&x=12&y=68&s=1.q1ZKUbKqVkrOzy1IzKvUNdBNTUtOM0pLLQKJAono2FoduKyhbpJ5pWFeRhlYD0S2thYA`
 
 ### Gate B (Crawford)
 

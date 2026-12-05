@@ -12,15 +12,28 @@
 // The robots play their Classic melodies under every theme: simPlayersOf reads the loading context, which this run
 // leaves at Classic, so only Classic's notes are printed. Read the output and copy the tables into the plan's Results.
 // A miss is reported as a miss.
+// - the cost (Task 40, A20): entriesForStep a step with Kryndara's twelve robots registered, on a rating that moves
+//   every bar, beside the same read with every robot held at as written. In µs a step and as a share of a step at
+//   200 BPM. No bar is set.
 
 // ========================================
 // IMPORTS
 // ========================================
 import { afterEach, describe, it } from 'vitest';
 import { formatBusyReport, simPlayersOf, tallyBusyRun, type BusyPlayer, type BusyPlayersOf, type BusyRunRow } from '@/systems/busyRun';
-import { SIM_SEED_COORDS, runSongSim } from '@/systems/lifecycleSim';
+import { SIM_SEED_COORDS, percentile, runSongSim, simNoiseMap } from '@/systems/lifecycleSim';
 import { resolveBands, songBandsOf } from '@/data/bands/resolveBands';
 import { THEME_IDS, type ThemeId } from '@/data/bands/themes';
+import { getBand } from '@/data/bands/loadingContext';
+import { FULLNESS_AS_WRITTEN } from '@/constants';
+import { entriesForStep, registerMelody, unregisterMelody } from '@/engine/audioEngine/melodyRegistry';
+import { seatsAt } from '@/engine/companySeats';
+import { chordRow } from '@/engine/harmonySystem';
+import { composeRobotMelody } from '@/engine/regenerateMelody';
+import type { Part } from '@/engine/sectionGroups';
+import { generateCompanyMembership, generateCompositionSeed, generateRobotRosterBaseline } from '@/systems/spawnSystem';
+import { worldKeyOf } from '@/utils/worldKey';
+import { DockingState, type Robot } from '@/types/Robot';
 
 // ========================================
 // CONSTANTS
@@ -110,5 +123,127 @@ describe('the busy run (spec §5.3)', () => {
   it.each(THEME_IDS.filter((theme) => theme !== 'classic'))('under %s: the song maps and how thin it is', (theme) => {
     const report = formatBusyReport(busyRun(theme, playersOf));
     console.log(['', `### ${theme}`, '', tableOf(report, 'maps'), '', tableOf(report, 'thin')].join('\n'));
+  });
+});
+
+// ========================================
+// THE COST (Task 40, A20)
+// ========================================
+
+/** The cost run's world: Kryndara, twelve robots and its seeded companies. */
+const COST_WORLD = { x: 12, y: 68 };
+
+/** Bars timed in each round of each read, after as many again to warm up. */
+const COST_BARS = 256;
+
+/** Rounds of each read, the two reads taking turns, so both run in one session on an equal footing. */
+const COST_ROUNDS = 9;
+
+/** A step at 200 BPM, a sixteenth, in µs: what the cost is a share of. */
+const STEP_AT_200_US = (60 / 200 / 4) * 1e6;
+
+/** A rating that moves every bar: up from 0 to 100 and back down across sixteen bars, a new fullness on every bar. */
+const MOVING = [0, 12, 25, 37, 50, 62, 75, 87, 100, 87, 75, 62, 50, 37, 25, 12];
+
+/** Every robot held at as written. */
+const HELD = [FULLNESS_AS_WRITTEN];
+
+/** The chord rows the bars cycle through, one a bar, as a progression moves its chord. */
+const COST_ROWS = [0, 5, 7, 3];
+
+/**
+ * Kryndara's twelve robots as the store holds them after spawn, as far as the registry reads them: the roster
+ * baseline's fields (a member's its founder's), its own composition seed, its seeded company, and out. Each with the
+ * home melody it registers (composeRobotMelody, as simPlayersOf composes it).
+ */
+function costRoster(): { robot: Robot; home: ReturnType<typeof composeRobotMelody> }[] {
+  const noiseMap = simNoiseMap(COST_WORLD.x, COST_WORLD.y);
+  const baselines = generateRobotRosterBaseline(noiseMap, 12);
+  const membership = generateCompanyMembership(noiseMap, 12);
+  const companyOf = new Map(membership.flatMap((indices, c) => indices.map((i) => [i, `company-${c}`] as const)));
+  const worldKey = worldKeyOf(COST_WORLD);
+  return baselines.map((b, i) => {
+    const compositionSeed = generateCompositionSeed(noiseMap, i);
+    const robot = {
+      ...b,
+      id: `robot-${i}`,
+      compositionSeed,
+      companyId: companyOf.get(i),
+      docking: DockingState.Active,
+    } as unknown as Robot;
+    return { robot, home: composeRobotMelody({ ...b, compositionSeed }, worldKey) };
+  });
+}
+
+/** One round of one read: every step of `COST_BARS` bars from `firstBar`, each call timed on its own, in µs. */
+function timeRound(roster: readonly Robot[], fullness: readonly number[], firstBar: number): number[] {
+  const byId = new Map(roster.map((robot) => [robot.id, robot]));
+  const robotOf = (id: string) => byId.get(id);
+  const worldKey = worldKeyOf(COST_WORLD);
+  const bpmTop = getBand('bpm').max;
+  const seats = seatsAt(roster);
+  const palettes = COST_ROWS.map(chordRow);
+  // What the caller reads once a measure (the parts, the chord) is built before the clock starts: only the step's read
+  // is timed.
+  const bars = Array.from({ length: COST_BARS }, (_, b) => {
+    const measure = firstBar + b;
+    const part: Part = { fullness: fullness[measure % fullness.length], behind: false, own: false, fade: [1, 1] };
+    return { measure, parts: new Map(roster.map((robot) => [robot.id, part])), palette: palettes[measure % palettes.length] };
+  });
+  const times: number[] = [];
+  let sink = 0;
+  for (const { measure, parts, palette } of bars) {
+    for (let step = 1; step <= 16; step++) {
+      const at = { measure, step, sixteenth: measure * 16 + step - 1 };
+      const start = performance.now();
+      sink += entriesForStep(robotOf, worldKey, bpmTop, at, palette, seats, parts, 0).length;
+      times.push((performance.now() - start) * 1000);
+    }
+  }
+  if (sink < 0) console.log(sink); // never: keeps the reads from being optimised away
+  return times;
+}
+
+const us = (v: number) => `${v.toFixed(1)} µs`;
+const share = (v: number) => `${((v / STEP_AT_200_US) * 100).toFixed(3)} %`;
+
+describe('the cost (Task 40, A20)', () => {
+  it("entriesForStep a step: twelve robots, a rating that moves every bar, beside every robot held at as written", () => {
+    const roster = costRoster();
+    for (const { robot, home } of roster) registerMelody(robot.id, home, robot);
+    try {
+      const robots = roster.map(({ robot }) => robot);
+      const reads = { moving: MOVING, held: HELD } as const;
+      const all: Record<keyof typeof reads, number[]> = { moving: [], held: [] };
+      // Warm up both reads, then take turns: a round of each, the bars running on so the moving read keeps building.
+      for (const name of ['moving', 'held'] as const) timeRound(robots, reads[name], 0);
+      for (let round = 0; round < COST_ROUNDS; round++) {
+        for (const name of ['moving', 'held'] as const) all[name].push(...timeRound(robots, reads[name], (round + 1) * COST_BARS));
+      }
+      const row = (name: keyof typeof reads) => {
+        const times = all[name];
+        const mean = times.reduce((sum, t) => sum + t, 0) / times.length;
+        const median = percentile(times, 50);
+        const p99 = percentile(times, 99);
+        const most = percentile(times, 100);
+        return `| ${name === 'moving' ? 'a rating that moves every bar' : 'every robot held at as written'} | ${times.length} | ${us(mean)} | ${us(median)} | ${us(p99)} | ${us(most)} | ${share(mean)} | ${share(most)} |`;
+      };
+      const companies = new Set(robots.map((r) => r.companyId).filter((c) => c !== undefined)).size;
+      console.log(
+        [
+          '',
+          `## The cost: entriesForStep a step (Kryndara ${COST_WORLD.x}, ${COST_WORLD.y}: ${robots.length} robots, ${companies} companies seated, ${seatsAt(robots).size} seats)`,
+          '',
+          `A step at 200 BPM is ${(STEP_AT_200_US / 1000).toFixed(0)} ms. ${COST_ROUNDS} rounds of ${COST_BARS} bars each, the two reads taking turns after a warm-up.`,
+          '',
+          '| read | steps | mean | median | p99 | most | mean as a share of a step | most as a share |',
+          '|---|---|---|---|---|---|---|---|',
+          row('moving'),
+          row('held'),
+        ].join('\n'),
+      );
+    } finally {
+      for (const { robot } of roster) unregisterMelody(robot.id);
+    }
   });
 });
