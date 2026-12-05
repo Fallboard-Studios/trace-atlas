@@ -1115,7 +1115,7 @@ of it **cannot be seen on Kryndara**:
 
 ## Phase 4: The numbers
 
-- [ ] **Task 17: `src/engine/sectionGroups.worlds.test.ts` — the worlds sweep**
+- [x] **Task 17: `src/engine/sectionGroups.worlds.test.ts` — the worlds sweep**
 
   **Description:** Every section of the opener and one whole setlist of the 121 sim worlds, at 25, 60, 100 and 160
   BPM, laid with `openSong` and `stepSong` over the sim's roster (no docking sim, so the file stays quick). On
@@ -1128,17 +1128,34 @@ of it **cannot be seen on Kryndara**:
   the commit: the edge rule on one end only; the drop left out; a weight drawn to 2.5.
 
   **Acceptance criteria:**
-  - [ ] All 121 worlds at all four tempos pass every row above.
-  - [ ] The file runs in under 10 seconds alone.
+  - [x] All 121 worlds at all four tempos pass every row above.
+  - [x] The file runs in under 10 seconds alone.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/sectionGroups.worlds.test.ts` passes.
+  - [x] `npx vitest run src/engine/sectionGroups.worlds.test.ts` passes.
 
   **Dependencies:** Tasks 11, 12.
 
   **Files:** `src/engine/sectionGroups.worlds.test.ts`
 
   **Estimated scope:** S (one test file)
+
+  **As built (2026-12-04):** 28 cases (seven rows at each of the four tempos), every one passed on its first run, so
+  the proof is hand-run mutants, all killed: the edge rule on the start only, and on the end only (each fails the
+  edge row at every tempo); the drop left out (the same row); a weight drawn to 2.5 (the "no more than double" row
+  at every tempo). Two more, beyond the plan, to show the other rows can fail: a group behind wanted 5 under its
+  join rating (the join row) and the group in front out one bar short (the front row). The file takes 4 s alone,
+  1.4 s of it tests. Where the plan's rows needed reading:
+  - **"Except inside a dip"** also lets through the bars a squared edge adds: a spell squared to a section's first or
+    last bar is out under its join rating there. The row allows a bar under it when a wanted bar is on each side, or
+    when the spell starts (ends) on the section's first (last) bar and the bar is inside the lead of it.
+  - **The join rating** is read from `typeRollOf` by the group's place among `songGroups`' groups behind, and each
+    group behind must be wanted on a bar of its spell. The group in front is checked against `castOf`, not
+    `layGroups`.
+  - **The lead and the least** are checked in seconds at the section's tempo (24 and 36), not through `barsFor`.
+  - Two rows the plan does not list, cheap to add: a gap has no groups and nobody out on its bars; no section lays
+    more groups than its song has, and no robot is in two.
+  - Each tempo asserts it laid all 121 worlds and found spells partway to check, so the edge row is never empty.
 
 - [ ] **Task 18: `melodyDevelopment.ts` — `positionAtFullness` and `levelAtFullness`**
 
