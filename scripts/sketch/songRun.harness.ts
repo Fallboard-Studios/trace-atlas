@@ -7,7 +7,7 @@
 //   seeded tempos 25 and 40, the tempos the hold turns on (79, 80, 159, 160), 60 and 120 (the hold's old edges, kept
 //   for the before and after of Gate A's move) and the slider's ends (20, 200), as formatSongReport's four
 //   tables, then each shape's seconds beside spec §1.5's worked table at that tempo, then each song's first bar after
-//   its gap (the gaps of one bar, and the first cast's robots not yet Active on it: the plan's risk table);
+//   its gap (the gaps of one bar, and the robots out on it not yet Active: the plan's risk table);
 // - the loop sim on the song step: runReadinessSim with the shipped site cooldown, the work loop over the placed grid
 //   at 20, 110 and 200 BPM for ten minutes, the door on, as formatDoorReport's table;
 // - spec §5.5's measured criteria, each met or missed: the opener's chorus inside 70 seconds at every seeded tempo, the
@@ -20,6 +20,7 @@
 import { it } from 'vitest';
 import { BEATS_PER_MEASURE } from '@/constants';
 import { holdFor } from '@/engine/songForm';
+import { outOn } from '@/engine/sectionGroups';
 import { placeDistrict } from '@/systems/districts';
 import {
   COOLDOWN_CANDIDATES,
@@ -92,12 +93,12 @@ function workedTable(rows: readonly SongRunRow[]): { table: string; misses: stri
 }
 
 /**
- * A song's first bar after a gap (the plan's risk table): of the robots the song's first section casts, those not
- * Active on its first bar, and the gaps of one bar. In a one-bar gap a robot in the last cast and the first lands a bar
- * late (Task 22).
+ * A song's first bar after a gap (the plan's risk table): of the robots the song's first section has out on its first
+ * bar (`outOn`, docs/specs/HOW_BUSY.md §1.5), those not Active on it, and the gaps of one bar. In a one-bar gap a robot
+ * out at the song's end and its next one's start lands a bar late (Task 22).
  */
-function firstBars(worlds: ReturnType<typeof runSongSim>): { cast: number; late: number; firstBars: number; thinBars: number; gaps: number; oneBarGaps: number } {
-  const out = { cast: 0, late: 0, firstBars: 0, thinBars: 0, gaps: 0, oneBarGaps: 0 };
+function firstBars(worlds: ReturnType<typeof runSongSim>): { out: number; late: number; firstBars: number; thinBars: number; gaps: number; oneBarGaps: number } {
+  const out = { out: 0, late: 0, firstBars: 0, thinBars: 0, gaps: 0, oneBarGaps: 0 };
   for (const w of worlds) {
     const index = new Map(w.robots.map((r, i) => [r.id, i]));
     let lastGap: SongState | undefined;
@@ -109,9 +110,10 @@ function firstBars(worlds: ReturnType<typeof runSongSim>): { cast: number; late:
         if (song.section.bars === 1) out.oneBarGaps++;
       }
       if (song.songIndex < 1 || song.section.index !== 0 || song.section.start !== f.measure) continue;
-      const late = song.section.cast.filter((id) => f.docking[index.get(id)!] !== DockingState.Active).length;
+      const onFirstBar = outOn(song.section, f.measure);
+      const late = onFirstBar.filter((id) => f.docking[index.get(id)!] !== DockingState.Active).length;
       out.firstBars++;
-      out.cast += song.section.cast.length;
+      out.out += onFirstBar.length;
       out.late += late;
       if (late > 0) out.thinBars++;
     }
@@ -125,11 +127,11 @@ it('the song run and the loop sim on the song step (spec §5.3)', () => {
   const songRows = runs.map((worlds) => tallySongRun(worlds));
   const worked = workedTable(songRows);
   const firstBarLines = [
-    "| BPM | Gaps | One-bar gaps | Songs' first bars | Thin first bars | First casts' robots | Not yet Active |",
+    "| BPM | Gaps | One-bar gaps | Songs' first bars | Thin first bars | Robots out on them | Not yet Active |",
     '|---|---|---|---|---|---|---|',
     ...runs.map((worlds, i) => {
       const f = firstBars(worlds);
-      return `| ${SONG_BPMS[i]} | ${f.gaps} | ${f.oneBarGaps} | ${f.firstBars} | ${f.thinBars} | ${f.cast} | ${f.late} |`;
+      return `| ${SONG_BPMS[i]} | ${f.gaps} | ${f.oneBarGaps} | ${f.firstBars} | ${f.thinBars} | ${f.out} | ${f.late} |`;
     }),
   ];
 

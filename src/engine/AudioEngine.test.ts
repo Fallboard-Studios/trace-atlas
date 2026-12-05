@@ -7226,7 +7226,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
   /** The test locale's opener intro as the song form lays it at 120 BPM from measure 0 (roadmap 97 Task 33; the locale
    *  has no coordinates, so its key is 'testLocale'): rows 0, 1, 4, two bars each, over 0-11, so measure 5 plays row 4
    *  and measure 6 row 0. The palette cases put it on the locale in place of the lap they read before. */
-  const TEST_INTRO: SongState = { songIndex: 0, section: { index: 0, start: 0, bars: 12, hold: 2, cast: [], map: [50, 50], take: 1, groups: [] } };
+  const TEST_INTRO: SongState = { songIndex: 0, section: { index: 0, start: 0, bars: 12, hold: 2, map: [50, 50], take: 1, groups: [] } };
 
   afterEach(() => {
     vi.doUnmock('../utils/noiseMaps');
@@ -7825,7 +7825,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
   // from 12 (rows 0, 6, 8, 4). The old lap played row floor(measure / 2).
   describe('a note takes its chord from the section (roadmap 97 Task 33)', () => {
     const INTRO = TEST_INTRO;
-    const CHORUS = { songIndex: 0, section: { index: 1, start: 12, bars: 32, hold: 2 as const, cast: [] } };
+    const CHORUS = { songIndex: 0, section: { index: 1, start: 12, bars: 32, hold: 2 as const } };
 
     /** setup with the real chord table, and `song` on the test locale. */
     async function setupWithSong(robots: Array<ReturnType<typeof robotFixture>>, song: unknown) {
@@ -7870,7 +7870,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
 
     it("in the gap a note plays the song's last chord", async () => {
       // The opener's outro (rows 2, 4, 1, 0) ends on row 0; its gap from 116. The old lap played row 11 on 118.
-      const GAP = { songIndex: 0, section: { index: 5, start: 116, bars: 7, hold: 2 as const, cast: [] } };
+      const GAP = { songIndex: 0, section: { index: 5, start: 116, bars: 7, hold: 2 as const } };
       const { AudioEngine, stepNotes, pitch } = await setupWithSong([robotFixture('r', { audioMode: 'solo', docking: 'docked' })], GAP);
       AudioEngine.registerRobotMelody('r', [eventFixture({ startStep: 1, noteIndex: 1, octave: 4 })] as never);
       expect(pitch(0, 1)).not.toBe(pitch(11, 1));
@@ -9183,7 +9183,7 @@ describe('the engine announces a step ahead of its trigger (note cloud Task 34)'
   type Heard = import('./noteEvents').RobotNoteEvent;
 
   /** World 0:0's opener intro at 120 BPM from measure 0 (roadmap 97 Task 33): rows 0, 1, 4, two bars each, over 0-11. */
-  const INTRO_0_0: SongState = { songIndex: 0, section: { index: 0, start: 0, bars: 12, hold: 2, cast: [], map: [50, 50], take: 1, groups: [] } };
+  const INTRO_0_0: SongState = { songIndex: 0, section: { index: 0, start: 0, bars: 12, hold: 2, map: [50, 50], take: 1, groups: [] } };
 
   /** Puts `robots` in the active locale at (0, 0) with a noise map (so Humanize rolls), the real chord table, the
    *  opener's intro (INTRO_0_0) and a 120 BPM clock; starts the engine, reserves a voice for each, listens to robot

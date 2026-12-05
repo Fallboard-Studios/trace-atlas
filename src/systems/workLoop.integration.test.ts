@@ -80,7 +80,7 @@ const FAR = 100_000;
  *  until a case takes a robot out of its cast. Its one group is its cast, out for all of it (HOW_BUSY Task 12). */
 const sectionCasting = (cast: string[]): SongState => ({
   songIndex: 0,
-  section: { index: 0, start: 0, bars: FAR, hold: 1, cast, map: [50, 50], take: 1, groups: [{ ids: cast, from: 0, to: FAR - 1, weight: 1 }] },
+  section: { index: 0, start: 0, bars: FAR, hold: 1, map: [50, 50], take: 1, groups: [{ ids: cast, from: 0, to: FAR - 1, weight: 1 }] },
 });
 
 let WORLD: Actor[] = [];
@@ -528,7 +528,7 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
           const bars = recallLeadBars(bpm) + 8;
           const chorus: SongState = {
             songIndex: 0,
-            section: { index: 1, start: 1, bars, hold: 1, cast: COMPANY, map: [50, 50], take: 1, groups: [{ ids: COMPANY, from: 1, to: bars, weight: 1 }] },
+            section: { index: 1, start: 1, bars, hold: 1, map: [50, 50], take: 1, groups: [{ ids: COMPANY, from: 1, to: bars, weight: 1 }] },
           };
           const [verse] = forecast(chorus, env, robots);
           expect([verse.index, verse.groups.map((g) => [g.ids, g.from, g.to])]).toEqual([2, [[['r4'], verse.start, verse.start + verse.bars - 1]]]);

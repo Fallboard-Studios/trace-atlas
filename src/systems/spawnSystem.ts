@@ -842,9 +842,9 @@ export interface SongStartEntry {
 /** A laid group as the start lays it out, its robots as roster indices (docs/specs/HOW_BUSY.md §1.5). */
 export type StartGroup = Omit<LaidGroup, 'ids'> & { ids: number[] };
 
-/** The opener's first section as the start lays it out, its cast and each group's robots as roster indices: the start
- *  runs before the robots exist, so each caller names the indices by its own robots' ids (songStartState). */
-export type StartSection = Omit<LaidSection, 'cast' | 'groups'> & { cast: number[]; groups: StartGroup[] };
+/** The opener's first section as the start lays it out, each group's robots as roster indices: the start runs before
+ *  the robots exist, so each caller names the indices by its own robots' ids (songStartState). */
+export type StartSection = Omit<LaidSection, 'groups'> & { groups: StartGroup[] };
 
 /**
  * The start of a world on its opener, per roster index (spec §1.11). Pure, from the noise map alone. The opener's
@@ -852,8 +852,8 @@ export type StartSection = Omit<LaidSection, 'cast' | 'groups'> & { cast: number
  * robots its groups have out on that bar (outOn, HOW_BUSY §1.11) start Active at 100, everyone else Docked at its own
  * 'roster.dockedBattery' draw. Each robot carries the moves the song step writes, by the step's own rule (runEnd,
  * entranceOf): an out robot's exit on the last bar of its run, a home robot's entrance on the first bar of its first
- * spell to come, later in the opener's first section before any after it. The section comes back with its cast and its
- * groups' robots as roster indices.
+ * spell to come, later in the opener's first section before any after it. The section comes back with its groups'
+ * robots as roster indices.
  */
 export function generateSongStart(
   noiseMap: NoiseFunction2D,
@@ -886,21 +886,19 @@ export function generateSongStart(
     entries,
     section: {
       ...song.section,
-      cast: toIndices(song.section.cast),
       groups: song.section.groups.map((group) => ({ ...group, ids: toIndices(group.ids) })),
     },
   };
 }
 
-/** The song a start begins (spec §1.11): song 0 on the start's section, each cast and group index named by
- *  `ids[index]`, the roster's ids in roster order. A copy: nothing of the start's section is shared. */
+/** The song a start begins (spec §1.11): song 0 on the start's section, each group's indices named by `ids[index]`,
+ *  the roster's ids in roster order. A copy: nothing of the start's section is shared. */
 export function songStartState(section: StartSection, ids: readonly string[]): SongState {
   const toIds = (list: readonly number[]) => list.map((i) => ids[i]);
   return {
     songIndex: 0,
     section: {
       ...section,
-      cast: toIds(section.cast),
       map: [...section.map],
       groups: section.groups.map((group) => ({ ...group, ids: toIds(group.ids) })),
     },
@@ -914,7 +912,7 @@ export function songStartState(section: StartSection, ids: readonly string[]): S
  * groups have out on that bar Active and everyone else home (HOW_BUSY §1.11),
  * each robot with the moves the song step writes. Then every robot is placed
  * at its station's port (placeRosterAtStations), and `Locale.song` is written
- * with its cast's and groups' roster indices named by the real ids
+ * with its groups' roster indices named by the real ids
  * (songStartState). spawnInitialCompanies runs after and makes the same
  * companies from the same membership, so the groups match the store. Does
  * NOT assign jobs — worldTransition.ts's initializeLocale does that for the
@@ -964,7 +962,7 @@ export function spawnInitialRoster(localeId: string, { bpm = START_DEFAULT_BPM }
  * Phase 43 (docs/specs/ROBOT_JOBS_AND_STATIONS.md §1.6, correction 2): every robot starts at its
  * station's port — assigned by roster index modulo station count — Docked ones 'charging', Active
  * ones 'exiting'. With a start (roadmap 97), each robot carries its two moves too, and the locale its
- * song, the cast's roster indices named by the spawned robots' ids (songStartState). One store
+ * song, its groups' roster indices named by the spawned robots' ids (songStartState). One store
  * write for the whole roster and the song, after the last spawn.
  */
 function placeRosterAtStations(localeId: string, start?: { entries: readonly SongStartEntry[]; section: StartSection }): void {

@@ -75,8 +75,6 @@ export interface LaidSection {
   bars: number;
   /** Bars a chord holds in it: the tempo's, read on its first bar. */
   hold: 1 | 2 | 4;
-  /** The robots it has out, from the companies as they stood on its first bar. */
-  cast: string[];
   /** Its section map (docs/specs/HOW_BUSY.md §1.4): two ratings, or three for a long section, unrounded. Empty in a
    *  gap. */
   map: number[];

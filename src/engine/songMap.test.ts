@@ -1026,7 +1026,7 @@ describe('ratingAt (spec §1.4, the rating on a bar)', () => {
   });
 
   it('reads a laid section by its start, bars and map alone, and does not write to it', () => {
-    const laid = { index: 3, start: 200, bars: 32, hold: 2 as const, cast: ['a', 'b'], map: [44, 60, 70] };
+    const laid = { index: 3, start: 200, bars: 32, hold: 2 as const, map: [44, 60, 70], take: 1, groups: [{ ids: ['a', 'b'], from: 200, to: 231, weight: 1 }] };
     const before = JSON.stringify(laid);
     expect(ratingAt(laid, 214)).toBe(58);
     expect(JSON.stringify(laid)).toBe(before);

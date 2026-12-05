@@ -137,11 +137,10 @@ describe('lifecycleSim', () => {
 
       const sim = buildSongSimRoster(simNoiseMap(x, y), { bpm: 60, worldKey: `${x}:${y}` });
       expect(sim.roster.map(songFields)).toEqual(real.map(songFields));
-      // The song too: the same section, its cast and its groups the same robots by roster index (groups: HOW_BUSY Task 12).
+      // The song too: the same section, its groups the same robots by roster index (groups: HOW_BUSY Task 12).
       const byIndex = (ids: readonly string[], roster: readonly { id: string }[]) => ids.map((id) => roster.findIndex((r) => r.id === id));
       const indexed = (section: LaidSection, roster: readonly { id: string }[]) => ({
         ...section,
-        cast: byIndex(section.cast, roster),
         groups: section.groups.map((group) => ({ ...group, ids: byIndex(group.ids, roster) })),
       });
       expect(indexed(locale.song!.section, real)).toEqual(indexed(sim.song.section, sim.roster));
@@ -329,10 +328,10 @@ describe('the song sim (roadmap 97 Task 26)', () => {
 /**
  * A hand-built trace of two whole songs and the first bar of a third, at 4 BPM so a bar is 60 seconds. Seven robots:
  * r0 and r1 company A; r2, r5 and r6 company B; r3 and r4 freelancers. A section is laid with its groups, each with its
- * spell (whole, unless a range is given); its cast is its first group alone, so a tally that read the cast would count
- * short. r3 has a spell partway through song 1's verse (its last three bars) and r5 and r6 spells in song 1's chorus
- * and outro, but they stay Docked there (the tally reads the laid spells and the dockings apart); r4 has a spell in
- * the opener's intro only, so none in the setlist, and stays Docked.
+ * spell (whole, unless a range is given), so a section's players are more than its group in front. r3 has a spell
+ * partway through song 1's verse (its last three bars) and r5 and r6 spells in song 1's chorus and outro, but they stay
+ * Docked there (the tally reads the laid spells and the dockings apart); r4 has a spell in the opener's intro only, so
+ * none in the setlist, and stays Docked.
  *
  *   measure   0  1  2  3  4  5  6  7  8  9  10 11 12 13 14
  *   song 0    intro chorus  outro gap
@@ -358,7 +357,6 @@ function handTrace(): SongSimWorld {
       start,
       bars,
       hold: 1,
-      cast: groups[0]?.ids ?? [],
       map: groups.length > 0 ? [50, 50] : [],
       take: groups.length > 0 ? 1 : 0,
       groups: groups.map(({ ids, spell: [from, to] = [start, start + bars - 1] }) => ({ ids, from, to, weight: 1 })),
@@ -435,7 +433,7 @@ describe("the song run's rows (roadmap 97 Task 27)", () => {
         freelancers: spread(1, 3 / 9, 3 / 9, 3 / 9),
         robots: spread(7, 0, 3 / 9, 5 / 9),
       },
-      // r4: its one spell is in the opener. r3, r5 and r6 have spells in song 1 but are not its sections' casts.
+      // r4: its one spell is in the opener. r3, r5 and r6 have spells in song 1 behind its sections' groups in front.
       neverCast: 1,
       // A stint is a landing on Active (or Active at the start) to its recall, by the section playing on the landing.
       // r2's landing on 14 never turns and is not counted.
@@ -461,7 +459,7 @@ describe("the song run's rows (roadmap 97 Task 27)", () => {
 
   it('counts an equal and a smaller chorus against its verse, by the robots each has a spell for, and a song with no verse not at all', () => {
     const w = handTrace();
-    /** Song 1's verse with spells for `ids`, in two groups, the second partway; its cast left as it was. */
+    /** Song 1's verse with spells for `ids`, in two groups, the second partway. */
     const verseOf = (ids: string[]) =>
       w.frames.map((f) => {
         if (f.song.songIndex !== 1 || f.song.section.index !== 0) return f;

@@ -367,15 +367,14 @@ const LAID_MEMO_MAX = 1024;
 /** A copy of a laid section: nothing of it is shared with the memo or with another caller. */
 const copyOfLaid = (laid: LaidSection): LaidSection => ({
   ...laid,
-  cast: [...laid.cast],
   map: [...laid.map],
   groups: laid.groups.map((group) => ({ ...group, ids: [...group.ids] })),
 });
 
 /**
- * Section `index` of song `songIndex` laid out on `start` (§1.8): its hold from the tempo now, its bars from its
- * chords, hold and passes, and its cast from the roster now. One past the song's last section is its gap (§1.11): no
- * cast, and its seconds in bars at the tempo now, rounded, at least one.
+ * Section `index` of song `songIndex` laid out on `start` (§1.8): its hold from the tempo now and its bars from its
+ * chords, hold and passes. One past the song's last section is its gap (§1.11): nobody out, and its seconds in bars at
+ * the tempo now, rounded, at least one.
  *
  * With how busy it is (docs/specs/HOW_BUSY.md §1.4, §1.5, A8): its section map, from sectionMapsOf at the song's place
  * (songPlace) in the bands. A section with a group of its own has the groups and the take layGroups lays from that map
@@ -406,10 +405,9 @@ function layFresh(songIndex: number, index: number, start: number, laying: Layin
   const section = song.sections[index];
   if (!section) {
     const bars = Math.max(1, Math.round((song.gapSeconds * env.bpm) / (60 * BEATS_PER_MEASURE)));
-    return { index: song.sections.length, start, bars, hold, cast: [], map: [], take: 0, groups: [] };
+    return { index: song.sections.length, start, bars, hold, map: [], take: 0, groups: [] };
   }
   const bars = barsOf(section, hold);
-  const cast = castOf(song, index, castGroups(roster, songIndex));
   const place = songPlace(env.worldKey, songIndex);
   const mapSections = song.sections.map((s) => ({ type: s.type, chords: rowsOf(s.progressionId).length * s.passes }));
   const map = sectionMapsOf(env.worldKey, place, mapSections, laying.bands)[index];
@@ -419,11 +417,11 @@ function layFresh(songIndex: number, index: number, start: number, laying: Layin
     const at = row.borrows === 'next' ? index + 1 : index - 1;
     const besideStart = row.borrows === 'next' ? start + bars : start - barsOf(song.sections[at], hold);
     const neighbour = layOut(songIndex, at, besideStart, laying);
-    return { index, start, bars, hold, cast, map, take: neighbour.take, groups: borrowGroups(neighbour, row.borrows, start, bars) };
+    return { index, start, bars, hold, map, take: neighbour.take, groups: borrowGroups(neighbour, row.borrows, start, bars) };
   }
   const groups = songGroups(roster, songIndex, { song, index });
   const laid = layGroups({ worldKey: env.worldKey, place, index, type: section.type, start, bars, map, bpm: env.bpm, groups });
-  return { index, start, bars, hold, cast, map, take: laid.take, groups: laid.groups };
+  return { index, start, bars, hold, map, take: laid.take, groups: laid.groups };
 }
 
 /** Where the section after `song`'s playing one sits: the next of the song, the gap after the last, the next song's
@@ -435,13 +433,13 @@ function nextPlace(song: SongState, env: SongEnv): { songIndex: number; index: n
     : { songIndex: song.songIndex, index: song.section.index + 1 };
 }
 
-/** The opener's first section laid out on `start` (§1.11): song 0, its intro, cast from the roster now. */
+/** The opener's first section laid out on `start` (§1.11): song 0, its intro, its groups from the roster now. */
 export function openSong(start: number, env: SongEnv, roster: readonly CastRobot[]): SongState {
   return { songIndex: 0, section: layOut(0, 0, start, layingOf(env, roster)) };
 }
 
 /**
- * The song at `measure` (§1.8). Inside the section playing, the same object: its bars, hold, cast, map, take and groups
+ * The song at `measure` (§1.8). Inside the section playing, the same object: its bars, hold, map, take and groups
  * stay as they were laid out, whatever the tempo, the companies and the theme do (HOW_BUSY §1.12). On the bar line after
  * its last, the section that follows is laid out there with the tempo, the roster and the bands now: the next of the
  * song, the gap after the last, the next song's first after the gap. A jump of many measures lays each section out in
@@ -531,7 +529,7 @@ export function forecast(song: SongState, env: SongEnv, roster: readonly CastRob
  * The chord-table row `measure` plays (§1.10). In the section it falls in, chord floor((measure − its first bar) ÷ its
  * hold) of its progression, round and round, so every section starts on its first chord and a pass starts it again. A
  * measure past the section playing is read from the sections to come, laid out at `env` as the forecast lays them (a
- * section's bars never depend on its cast, so no roster is read). In a gap, the last row the song played; before the
+ * section's bars never depend on who is out, so no roster is read). In a gap, the last row the song played; before the
  * section's first bar, its first row; with no song, row 0.
  */
 export function chordRowAt(song: SongState | undefined, measure: number, env: SongEnv): number {

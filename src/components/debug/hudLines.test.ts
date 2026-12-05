@@ -481,13 +481,37 @@ describe('buildHudLines — the song line (roadmap 97 Task 34)', () => {
   const songLines = (lines: string[]) => lines.filter((l) => l.startsWith('song '));
   const inChorus: SongState = {
     songIndex: 1,
-    section: { index: chorus, start: 200, bars: 16, hold: 2, cast: ['a', 'b', 'c', 'd'], map: [50, 50], take: 1, groups: [{ ids: ['a', 'b', 'c', 'd'], from: 200, to: 215, weight: 1 }] },
+    section: { index: chorus, start: 200, bars: 16, hold: 2, map: [50, 50], take: 1, groups: [{ ids: ['a', 'b', 'c', 'd'], from: 200, to: 215, weight: 1 }] },
   };
 
-  it('mid-section: the song, the section and its place in the shape, the bar in the section, the hold and the cast size', () => {
+  it('mid-section: the song, the section and its place in the shape, the bar in the section, the hold and the robots out', () => {
     expect(chorus).toBeGreaterThan(0);
     const lines = buildHudLines(snap(), { ...at00, song: inChorus, measure: 204 }, 0);
-    expect(songLines(lines)).toEqual([`song 1 · chorus ${chorus + 1}/${shape.sections.length} · bar 5/16 · hold 2 · cast 4`]);
+    expect(songLines(lines)).toEqual([`song 1 · chorus ${chorus + 1}/${shape.sections.length} · bar 5/16 · hold 2 · out 4`]);
+  });
+
+  // HOW_BUSY Task 16 (docs/specs/HOW_BUSY.md §1.14): the last token is the robots the section has out on the bar
+  // (outOn), where it was the cast's size, so a group that joins partway lifts it on its spell's first bar.
+  it('counts the robots out on the bar: out 4 on the bar before a group joins, out 7 on the bar it joins', () => {
+    const joins = { ids: ['e', 'f', 'g'], from: 208, to: 215, weight: 0.5 };
+    const joining: SongState = { ...inChorus, section: { ...inChorus.section, groups: [...inChorus.section.groups, joins] } };
+    const head = `song 1 · chorus ${chorus + 1}/${shape.sections.length}`;
+    expect(songLines(buildHudLines(snap(), { ...at00, song: joining, measure: 207 }, 0))).toEqual([`${head} · bar 8/16 · hold 2 · out 4`]);
+    expect(songLines(buildHudLines(snap(), { ...at00, song: joining, measure: 208 }, 0))).toEqual([`${head} · bar 9/16 · hold 2 · out 7`]);
+    expect(songLines(buildHudLines(snap(), { ...at00, song: joining, measure: 215 }, 0))).toEqual([`${head} · bar 16/16 · hold 2 · out 7`]);
+  });
+
+  it('stays inside the 52 columns at its widest: a section of the longest type, all twelve out on its first bar', () => {
+    const longest = shape.sections.reduce((a, s, i) => (s.type.length > shape.sections[a].type.length ? i : a), 0);
+    expect(shape.sections[longest].type).toHaveLength('chorusIntro'.length);
+    const twelve = Array.from({ length: 12 }, (_, i) => `r${i}`);
+    const widest: SongState = {
+      songIndex: 1,
+      section: { index: longest, start: 400, bars: 8, hold: 4, map: [50, 50], take: 1, groups: [{ ids: twelve, from: 400, to: 407, weight: 1 }] },
+    };
+    const [line] = songLines(buildHudLines(snap(), { ...at00, song: widest, measure: 400 }, 0));
+    expect(line).toMatch(/ · out 12$/);
+    expect(line.length).toBeLessThanOrEqual(52);
   });
 
   it('counts the bar from 1 on the section first bar to its bars on its last', () => {
@@ -496,7 +520,7 @@ describe('buildHudLines — the song line (roadmap 97 Task 34)', () => {
   });
 
   it('in a gap names the gap and its bar', () => {
-    const gap: SongState = { songIndex: 1, section: { index: shape.sections.length, start: 300, bars: 9, hold: 4, cast: [], map: [], take: 0, groups: [] } };
+    const gap: SongState = { songIndex: 1, section: { index: shape.sections.length, start: 300, bars: 9, hold: 4, map: [], take: 0, groups: [] } };
     expect(songLines(buildHudLines(snap(), { ...at00, song: gap, measure: 302 }, 0))).toEqual(['song 1 · gap · bar 3/9']);
   });
 

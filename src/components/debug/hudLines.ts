@@ -6,6 +6,7 @@ import { effectsLoadToLimits } from '../../utils/audioBudget';
 import { BYPASS_KEYS } from '../../engine/audioEngine/bypassCell';
 import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
 import { songOf } from '../../engine/songForm';
+import { outOn } from '../../engine/sectionGroups';
 import { worldKeyOf } from '../../engine/melodyJourney';
 import { seatsAt, type SeatRole } from '../../engine/companySeats';
 import type { Robot } from '../../types/Robot';
@@ -125,9 +126,10 @@ function underrunLine({ playback }: DiagInfo): string {
 
 /**
  * Where the world is in its setlist, in one line (docs/specs/SONG_FORM.md §7.1 A17): the song's number (0 is the
- * opener), the section's type and its place in the song's shape, the bar in the section, the hold and the cast's size,
- * as `song 2 · chorus 4/8 · bar 5/16 · hold 2 · cast 4`. In a gap, `song 2 · gap · bar 3/9`. A dash with no song, no
- * measure or no coordinates (the shape is read from the world's key).
+ * opener), the section's type and its place in the song's shape, the bar in the section, the hold and the robots the
+ * section has out on the bar (`outOn`, docs/specs/HOW_BUSY.md §1.14), as `song 2 · chorus 4/8 · bar 5/16 · hold 2 ·
+ * out 7`. In a gap, `song 2 · gap · bar 3/9`. A dash with no song, no measure or no coordinates (the shape is read from
+ * the world's key).
  */
 function songLine({ song, measure, x, y }: HudWorld): string {
   if (!song || measure === undefined || x === undefined || y === undefined) return `song ${DASH}`;
@@ -136,7 +138,7 @@ function songLine({ song, measure, x, y }: HudWorld): string {
   const bar = `bar ${measure - section.start + 1}/${section.bars}`;
   const type = sections[section.index]?.type;
   if (!type) return `song ${song.songIndex} · gap · ${bar}`;
-  return `song ${song.songIndex} · ${type} ${section.index + 1}/${sections.length} · ${bar} · hold ${section.hold} · cast ${section.cast.length}`;
+  return `song ${song.songIndex} · ${type} ${section.index + 1}/${sections.length} · ${bar} · hold ${section.hold} · out ${outOn(section, measure).length}`;
 }
 
 /** A seat as the seats line prints it: the lead L (a later lead too), the chairs by their number. */

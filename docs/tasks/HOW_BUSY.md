@@ -1025,7 +1025,7 @@ in turn (`constants/time.ts` imports nothing).
   `runSongSim`, and `buildSongSimRoster`'s start, dropping the bands; and for the always-on rows a run ending a bar
   late, a start that sends nobody out, and a borrower's spells beginning a bar in.
 
-- [ ] **Task 16: `hudLines.ts`, `songRun.harness.ts`, `types/song.ts` — `cast`'s last readers, and the field goes**
+- [x] **Task 16: `hudLines.ts`, `songRun.harness.ts`, `types/song.ts` — `cast`'s last readers, and the field goes**
 
   **Description:** The `?debug` song line prints `out 7`, the robots the section has out on the bar (`outOn`), where
   it printed `cast 4` (spec §1.14). The song-run harness's first-bar rows read the robots out on a section's first
@@ -1036,13 +1036,13 @@ in turn (`constants/time.ts` imports nothing).
   join and `out 7` on the bar of it; the gap's line is unchanged.
 
   **Acceptance criteria:**
-  - [ ] No source or test reads a laid section's `cast` (it no longer compiles).
-  - [ ] `npm run sketch:songs` still runs and prints its tables.
-  - [ ] The song line stays inside the overlay's 52 columns.
+  - [x] No source or test reads a laid section's `cast` (it no longer compiles).
+  - [x] `npm run sketch:songs` still runs and prints its tables.
+  - [x] The song line stays inside the overlay's 52 columns.
 
   **Verification:**
-  - [ ] `npx vitest run src/components/debug src/engine/songForm.test.ts src/systems` passes.
-  - [ ] `npm run sketch:songs` runs to the end.
+  - [x] `npx vitest run src/components/debug src/engine/songForm.test.ts src/systems` passes.
+  - [x] `npm run sketch:songs` runs to the end.
 
   **Dependencies:** Tasks 14, 15.
 
@@ -1051,6 +1051,28 @@ in turn (`constants/time.ts` imports nothing).
   and the test fixtures that still write `cast`
 
   **Estimated scope:** M (one behaviour, one deletion across four source files)
+
+  **As built (2026-12-04):** the song line's last token is `out N`, `outOn(section, measure)`; the gap's line is
+  unchanged. RED in `hudLines.test.ts`: a chorus with company `a b c d` in front for all of it and `e f g` joining on
+  208 reads `out 4` on 207 and `out 7` on 208 and on its last bar. `AudioDebugHud.test.tsx`'s two song-line pins move
+  from `cast 2` to `out 2`. **The 52 columns:** the widest line the grid's sims show, at 25 to 200 BPM through the
+  opener and one whole setlist, is exactly 52 (`song 1 · chorusIntro 3/8 · bar 1/8 · hold 4 · out 12`), and a new case
+  pins that width. A song numbered 10 or more adds a column, as it did with `cast`. The harness's first-bar row reads
+  the robots out on a song's first bar (its column is now "Robots out on them"). `LaidSection.cast` is gone, with
+  `layOut`'s writes, `copyOfLaid`'s copy, `StartSection`'s and `songStartState`'s; `castOf` stays and is how the
+  section's own group is found (`songGroups`). The fixtures that wrote `cast` no longer do. The pins that read it now
+  read the group in front, `groups[0].ids` (an `inFront` helper in `robotSystems.test.ts` and `songForm.test.ts`), and
+  Task 12's "the group in front is the cast" case now reads "the group in front is `castOf`'s".
+
+  **The harness's first-bar row moved** (a measurement, not a gate; for Checkpoint C). At 20 and 25 BPM, the tempos
+  with one-bar gaps, a song's first bar after its gap has many more robots not yet Active: 345 thin first bars of 540,
+  1,639 of 2,569 robots out on them, at 20 BPM (SONG_FORM's Results: 78, and 280 of 1,968); 223 bars, 1,071 of 2,621
+  at 25 (49, and 178). The groups behind now play the outro out, so most of the roster is out on both sides of a
+  one-bar gap and lands a bar late on the song's first bar (SONG_FORM Task 22's one-bar-gap rule). From 40 BPM up there
+  are no one-bar gaps and none late. Spec §5.5's measured criteria are all met.
+
+  Four mutants by hand, all killed: `out` read on the section's first bar, counting every group (spell or not),
+  counting the group in front only, and `out` printed on the gap's line.
 
 ### Checkpoint C: the laid section and the lifecycle
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite; pins moved named).
