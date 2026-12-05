@@ -309,14 +309,23 @@ function fullnessOn(section: Playing, measure: number): Map<LaidGroup, number> {
  * arrives); every robot of a group has its group's part; the group in front is not behind and every other group is;
  * `own` as laid; the fade's two shares on the fade's bars. A robot outside its spell reads its group's fullness on the
  * nearer end of the spell, with a fade of [1, 1]. A robot the section has no spell for is not in the map, and a gap's
- * map is empty. Pure: the laid section and the measure, nothing else.
+ * map is empty. Each bar's shares are worked out once a call: the measure's for every group out on it, and a spell's
+ * nearer end for a group outside it. Pure: the laid section and the measure, nothing else.
  */
 export function partsAt(section: Playing, measure: number): ReadonlyMap<string, Part> {
   const parts = new Map<string, Part>();
+  const sharesBy = new Map<number, Map<LaidGroup, number>>();
+  const sharesOn = (bar: number): Map<LaidGroup, number> => {
+    const known = sharesBy.get(bar);
+    if (known) return known;
+    const shares = fullnessOn(section, bar);
+    sharesBy.set(bar, shares);
+    return shares;
+  };
   section.groups.forEach((group, i) => {
     const at = Math.min(group.to, Math.max(group.from, measure));
     const part: Part = {
-      fullness: fullnessOn(section, at).get(group) ?? 0,
+      fullness: sharesOn(at).get(group) ?? 0,
       behind: i > 0,
       own: group.own === true,
       fade: at === measure ? fadeOn(group, measure) : [1, 1],
