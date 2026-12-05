@@ -296,6 +296,9 @@ export const ALLOWANCE_AT_75 = 0.75;
 export const GROUP_WEIGHT_MAX = 2;
 /** The least of a bracket's allowance a section type's groups use (§1.6, A10): its take is drawn from this to 1. */
 export const TAKE_MIN = 0.5;
+/** The fullness at which a robot plays its melody as written (§1.6, §1.7; Crawford's, Q7: "how's 25?", moved from 50):
+ *  thinner under it, developed toward its Max Intensity over it. The number his table shares out around. */
+export const FULLNESS_AS_WRITTEN = 25;
 /** A spell's edge (§1.5): one that would start within this of a section's first bar starts on it, and one that would
  *  end within it of the last bar ends on it. The recall lead, so a group is never sent home seconds before everyone
  *  changes anyway, nor called straight back. */

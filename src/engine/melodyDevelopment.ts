@@ -4,7 +4,7 @@
 // The home melody at a position: busier changes above 0, calmer below it, home at 0. Pure: everything it reads is an
 // argument, as composeRobotMelody's is.
 import alea from 'alea';
-import { ATTACK_REACH_SHARE, DEFAULT_NOTE_OCTAVE } from '../constants';
+import { ATTACK_REACH_SHARE, DEFAULT_NOTE_OCTAVE, FULLNESS_AS_WRITTEN } from '../constants';
 import { DEFAULT_SUBDIVISIONS } from './melodyGenerator';
 import type { MelodyEvent, NoteDuration } from '../types/Robot';
 
@@ -336,6 +336,28 @@ function busier(home: MelodyEvent[], steps: number, options: DevelopmentOptions)
  *  journey is brought in to minus this on the calm side, so it reaches its floor on a turning measure. Pure. */
 export function calmLimit(home: readonly MelodyEvent[]): number {
   return Math.max(0, home.length - 1);
+}
+
+// ========================================
+// FULLNESS TO A POSITION AND A LEVEL (docs/specs/HOW_BUSY.md §1.7)
+// ========================================
+
+/**
+ * A robot's position at its group's `fullness`, 0 to 100 (HOW_BUSY §1.7): 0 at FULLNESS_AS_WRITTEN, the melody as
+ * written; under it, minus `calmLimit` scaled by how far under, so the bar's first note alone at 0; over it,
+ * `maxIntensity` scaled by how far over, so its Max Intensity at 100. Rounded half away from as written on both sides,
+ * a whole number, never −0. The calm side is the song's: Max Intensity does not cap it. Pure.
+ */
+export function positionAtFullness(fullness: number, maxIntensity: number, calmLimit: number): number {
+  if (fullness < FULLNESS_AS_WRITTEN) return 0 - Math.round(((FULLNESS_AS_WRITTEN - fullness) / FULLNESS_AS_WRITTEN) * calmLimit);
+  return Math.round(((fullness - FULLNESS_AS_WRITTEN) / (100 - FULLNESS_AS_WRITTEN)) * maxIntensity);
+}
+
+/** The performance level at a group's `fullness` (HOW_BUSY §1.7, A13): −1 at 0, 0 at FULLNESS_AS_WRITTEN and 1 at 100,
+ *  a straight line on each side. The group's, whatever a robot's Max Intensity. Pure. */
+export function levelAtFullness(fullness: number): number {
+  if (fullness < FULLNESS_AS_WRITTEN) return (fullness - FULLNESS_AS_WRITTEN) / FULLNESS_AS_WRITTEN;
+  return (fullness - FULLNESS_AS_WRITTEN) / (100 - FULLNESS_AS_WRITTEN);
 }
 
 /** The home melody at `position` (§1.5, §1.6): that many busy changes above 0, calm changes below it, home itself at

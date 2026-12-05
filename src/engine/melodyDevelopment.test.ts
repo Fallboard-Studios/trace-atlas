@@ -3,7 +3,15 @@
 // ========================================
 import { describe, it, expect } from 'vitest';
 import alea from 'alea';
-import { calmLimit, developMelody, developmentFloor, eventSixteenths } from './melodyDevelopment';
+import {
+  calmLimit,
+  developMelody,
+  developmentFloor,
+  eventSixteenths,
+  levelAtFullness,
+  positionAtFullness,
+} from './melodyDevelopment';
+import { FULLNESS_AS_WRITTEN } from '../constants';
 import type { MelodyEvent, NoteDuration } from '../types/Robot';
 
 // ========================================
@@ -610,5 +618,114 @@ describe('developMelody: busier, the shifts (spec §1.5, phase 4)', () => {
     const five = developMelody(twelve, 5, OPTS);
     expect(bar(five)).toBe(bar(four));
     expect(five[0].pitchStep).toBe(dirs(OPTS.seed, 5)[4]);
+  });
+});
+
+// ========================================
+// FULLNESS TO A POSITION AND A LEVEL (docs/specs/HOW_BUSY.md §1.7)
+// ========================================
+
+/** As written (Crawford's, Q7: "how's 25?"). */
+const AS_WRITTEN = FULLNESS_AS_WRITTEN;
+
+/** Fullness from 0 to 100 by a twentieth, so every rounding edge on both sides is crossed. */
+const FULLNESS_STEPS = Array.from({ length: 2001 }, (_, i) => i / 20);
+
+/** [Max Intensity, calm limit] pairs: none, one, the most uneven both ways, and the largest a melody has. */
+const SCALES: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [0, 7],
+  [4, 0],
+  [1, 1],
+  [2, 7],
+  [7, 2],
+  [4, 15],
+  [12, 15],
+];
+
+describe('positionAtFullness (HOW_BUSY §1.7)', () => {
+  it('reads as written at 25: Crawford s number, moved from 50 (Q7)', () => {
+    expect(FULLNESS_AS_WRITTEN).toBe(25);
+  });
+
+  it.each(SCALES)('is 0 at as written, minus the calm limit at 0 and Max Intensity at 100 (Max Intensity %i, calm limit %i)', (max, calm) => {
+    expect(positionAtFullness(AS_WRITTEN, max, calm)).toBe(0);
+    expect(positionAtFullness(0, max, calm)).toBe(calm === 0 ? 0 : -calm);
+    expect(positionAtFullness(100, max, calm)).toBe(max);
+  });
+
+  it.each(SCALES)('is whole, never -0, and never turns back from 0 to 100 (Max Intensity %i, calm limit %i)', (max, calm) => {
+    let last = -Infinity;
+    for (const fullness of FULLNESS_STEPS) {
+      const position = positionAtFullness(fullness, max, calm);
+      expect(Number.isInteger(position), `${fullness}`).toBe(true);
+      expect(Object.is(position, -0), `${fullness}`).toBe(false);
+      expect(position, `${fullness}`).toBeGreaterThanOrEqual(last);
+      last = position;
+    }
+  });
+
+  it('under as written is minus the calm limit scaled by how far under, rounded', () => {
+    // Calm limit 8: a quarter of the way down is -2, halfway -4, three quarters -6.
+    expect(positionAtFullness(AS_WRITTEN * 0.75, 3, 8)).toBe(-2);
+    expect(positionAtFullness(AS_WRITTEN * 0.5, 3, 8)).toBe(-4);
+    expect(positionAtFullness(AS_WRITTEN * 0.25, 3, 8)).toBe(-6);
+  });
+
+  it('over as written is Max Intensity scaled by how far over, rounded', () => {
+    // Max Intensity 8: a quarter of the way up is 2, halfway 4, three quarters 6.
+    const over = (share: number) => AS_WRITTEN + (100 - AS_WRITTEN) * share;
+    expect(positionAtFullness(over(0.25), 8, 3)).toBe(2);
+    expect(positionAtFullness(over(0.5), 8, 3)).toBe(4);
+    expect(positionAtFullness(over(0.75), 8, 3)).toBe(6);
+  });
+
+  it('rounds a half away from as written on both sides alike', () => {
+    // Calm limit 5 halfway down is -2.5, Max Intensity 5 halfway up is 2.5: -3 and 3, not -2 and 3.
+    expect(positionAtFullness(AS_WRITTEN * 0.5, 5, 5)).toBe(-3);
+    expect(positionAtFullness(AS_WRITTEN + (100 - AS_WRITTEN) * 0.5, 5, 5)).toBe(3);
+  });
+
+  it('a Max Intensity of 0 thins under as written and plays as written from it up', () => {
+    expect(positionAtFullness(0, 0, 6)).toBe(-6);
+    expect(positionAtFullness(AS_WRITTEN * 0.5, 0, 6)).toBe(-3);
+    for (const fullness of FULLNESS_STEPS.filter((f) => f >= AS_WRITTEN)) expect(positionAtFullness(fullness, 0, 6), `${fullness}`).toBe(0);
+  });
+
+  it('a one-note melody (a calm limit of 0) stays at 0 under as written', () => {
+    for (const fullness of FULLNESS_STEPS.filter((f) => f <= AS_WRITTEN)) expect(positionAtFullness(fullness, 5, 0), `${fullness}`).toBe(0);
+    expect(positionAtFullness(100, 5, 0)).toBe(5);
+  });
+
+  it('does not cap the calm side by Max Intensity', () => {
+    expect(positionAtFullness(0, 2, 7)).toBe(-7);
+    expect(positionAtFullness(AS_WRITTEN * 0.2, 1, 10)).toBe(-8);
+  });
+});
+
+describe('levelAtFullness (HOW_BUSY §1.7)', () => {
+  it('is -1 at 0, 0 at as written and 1 at 100', () => {
+    expect(levelAtFullness(0)).toBe(-1);
+    expect(levelAtFullness(AS_WRITTEN)).toBe(0);
+    expect(Object.is(levelAtFullness(AS_WRITTEN), -0)).toBe(false);
+    expect(levelAtFullness(100)).toBe(1);
+  });
+
+  it('is a straight line on each side of as written', () => {
+    expect(levelAtFullness(AS_WRITTEN * 0.5)).toBeCloseTo(-0.5, 12);
+    expect(levelAtFullness(AS_WRITTEN * 0.2)).toBeCloseTo(-0.8, 12);
+    expect(levelAtFullness(AS_WRITTEN + (100 - AS_WRITTEN) * 0.5)).toBeCloseTo(0.5, 12);
+    expect(levelAtFullness(AS_WRITTEN + (100 - AS_WRITTEN) * 0.8)).toBeCloseTo(0.8, 12);
+  });
+
+  it('never turns back from 0 to 100', () => {
+    let last = -Infinity;
+    for (const fullness of FULLNESS_STEPS) {
+      const level = levelAtFullness(fullness);
+      expect(level, `${fullness}`).toBeGreaterThanOrEqual(last);
+      expect(level, `${fullness}`).toBeGreaterThanOrEqual(-1);
+      expect(level, `${fullness}`).toBeLessThanOrEqual(1);
+      last = level;
+    }
   });
 });

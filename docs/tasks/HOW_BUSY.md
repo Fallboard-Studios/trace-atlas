@@ -1157,7 +1157,7 @@ of it **cannot be seen on Kryndara**:
     more groups than its song has, and no robot is in two.
   - Each tempo asserts it laid all 121 worlds and found spells partway to check, so the edge row is never empty.
 
-- [ ] **Task 18: `melodyDevelopment.ts` — `positionAtFullness` and `levelAtFullness`**
+- [x] **Task 18: `melodyDevelopment.ts` — `positionAtFullness` and `levelAtFullness`**
 
   **Description:** `FULLNESS_AS_WRITTEN` (25, his: Q7) in `constants/index.ts`. `positionAtFullness(fullness,
   maxIntensity, calmLimit)`: 0 at 25; under it, `−round((25 − fullness) ÷ 25 × calmLimit)`; over it,
@@ -1171,19 +1171,26 @@ of it **cannot be seen on Kryndara**:
   never turns back between.
 
   **Acceptance criteria:**
-  - [ ] The position is a whole number, never `−0`, rounded alike on both sides of as written.
-  - [ ] The calm side is not capped by Max Intensity.
-  - [ ] The cases name `FULLNESS_AS_WRITTEN` where they mean it, so a moved number re-pins in one place.
+  - [x] The position is a whole number, never `−0`, rounded alike on both sides of as written.
+  - [x] The calm side is not capped by Max Intensity.
+  - [x] The cases name `FULLNESS_AS_WRITTEN` where they mean it, so a moved number re-pins in one place.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/melodyDevelopment.test.ts` passes.
-  - [ ] Mutant by hand: the calm side capped at the smaller of Max Intensity and the calm limit (fails).
+  - [x] `npx vitest run src/engine/melodyDevelopment.test.ts` passes.
+  - [x] Mutant by hand: the calm side capped at the smaller of Max Intensity and the calm limit (fails).
 
   **Dependencies:** None.
 
   **Files:** `src/engine/melodyDevelopment.ts`, `src/engine/melodyDevelopment.test.ts`, `src/constants/index.ts`
 
   **Estimated scope:** XS (one constant, two functions)
+
+  **As built (2026-12-04):** as planned, RED first (26 cases failed on the missing exports and constant), 26 cases.
+  "Rounded alike on both sides" is read as **a half rounds away from as written**: the calm side is
+  `0 − round(…)`, so −2.5 is −3 as 2.5 is 3, and a 0 there is never −0. One case pins `FULLNESS_AS_WRITTEN` at 25;
+  every other case reads the constant, so moving it re-pins that case alone. Mutants by hand, 5, all killed: the
+  plan's (the calm side capped by Max Intensity), the calm side rounded toward plus infinity, the calm side negated
+  (−0), the level's calm side over 75, and the busy side over 100.
 
 - [ ] **Task 18b: `audioBudget.ts` — the group in front is admitted before the rest (Q5)**
 
