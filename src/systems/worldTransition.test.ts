@@ -514,6 +514,9 @@ describe('worldTransition', () => {
         return opening && opening.mark === undefined && opening.rest === undefined ? [{ robot, step: opening.startStep }] : [];
       });
       expect(openings.length, 'a motif-active robot whose first window opens on a plain note').toBeGreaterThan(0);
+      // The registration is what is read here, not the song: a robot with a part plays its bar developed and at its
+      // group's level (HOW_BUSY Task 25), so the song is taken off the locale and every robot plays as written.
+      useLocaleStore.getState().setLocaleData(style.currentLocaleId!, { song: undefined });
       const schedule = vi.spyOn(AudioEngine, 'scheduleNote').mockImplementation(() => {});
       for (const { robot, step } of openings) {
         schedule.mockClear();

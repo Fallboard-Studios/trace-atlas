@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { MAX_POLYPHONY, MIN_LEAD, MIN_SOUNDING_SECONDS, STATION_FADE_RECOVER_SECONDS } from '../constants';
+import { JOURNEY_BUSY_ACCENT_GAIN, JOURNEY_BUSY_LENGTH_CUT, JOURNEY_CALM_VELOCITY_CUT, MAX_POLYPHONY, MIN_LEAD, MIN_SOUNDING_SECONDS, STATION_FADE_RECOVER_SECONDS } from '../constants';
 
 vi.mock('../utils/localeHelpers', () => ({ getActiveLocaleId: vi.fn(() => 'testLocale') }));
 
@@ -335,7 +335,7 @@ import { volumePositionToGain } from './audioEngine/volumeTaper';
 import { HEADROOM_TRIM_GAIN, HIGHLIGHT_DIP_GAIN, robotBusGain } from './audioEngine/headroom';
 import { precomputeDataX } from '../utils/getSeededVal';
 import { robotSendLevels } from '../data/robotSends';
-import type { SongState } from '../types/song';
+import type { LaidGroup, LaidSection, SongState } from '../types/song';
 
 /** Shared placeholder ADSR for tests that don't care about specific envelope values —
  * reserveVoice's adsr parameter is required (Roadmap Phase 9), so every call needs one. */
@@ -7816,7 +7816,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
   // from 12 (rows 0, 6, 8, 4). The old lap played row floor(measure / 2).
   describe('a note takes its chord from the section (roadmap 97 Task 33)', () => {
     const INTRO = TEST_INTRO;
-    const CHORUS = { songIndex: 0, section: { index: 1, start: 12, bars: 32, hold: 2 as const } };
+    const CHORUS: SongState = { songIndex: 0, section: { index: 1, start: 12, bars: 32, hold: 2, map: [50, 50], take: 1, groups: [] } };
 
     /** setup with the real chord table, and `song` on the test locale. */
     async function setupWithSong(robots: Array<ReturnType<typeof robotFixture>>, song: unknown) {
@@ -7861,7 +7861,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
 
     it("in the gap a note plays the song's last chord", async () => {
       // The opener's outro (rows 2, 4, 1, 0) ends on row 0; its gap from 116. The old lap played row 11 on 118.
-      const GAP = { songIndex: 0, section: { index: 5, start: 116, bars: 7, hold: 2 as const } };
+      const GAP: SongState = { songIndex: 0, section: { index: 5, start: 116, bars: 7, hold: 2, map: [], take: 0, groups: [] } };
       const { AudioEngine, stepNotes, pitch } = await setupWithSong([robotFixture('r', { audioMode: 'solo', docking: 'docked' })], GAP);
       AudioEngine.registerRobotMelody('r', [eventFixture({ startStep: 1, noteIndex: 1, octave: 4 })] as never);
       expect(pitch(0, 1)).not.toBe(pitch(11, 1));
@@ -8223,9 +8223,9 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
 
   // The melody journey's contract (docs/specs/MELODY_JOURNEY.md §1.7; roadmap 92 Tasks 14 and 28), now the song's
   // (docs/specs/HOW_BUSY.md §1.7): a robot's events on a step are the events of its melody for that step's measure,
-  // developed by its part. Until the measure's read hands the parts in (HOW_BUSY Task 25) stepNotes hands in none, so
-  // every robot plays as written, whatever its Max Intensity; the cases that drove a journey here were removed in Task
-  // 24 and are re-driven by parts in Task 25.
+  // developed by its part. The locale here has no song, so no robot has a part and every robot plays as written,
+  // whatever its Max Intensity; the cases that drove a journey here were removed in Task 24 and are driven by parts in
+  // the describe after this one (HOW_BUSY Task 25).
   describe('a note reads its own measure melody (melody journey Tasks 14 and 28; HOW_BUSY Task 24)', () => {
     const WORLD = { x: 21, y: -188 };
     /** The spec's worked example (§1.5): a half note at 1, a quarter at 9, an eighth at 13. */
@@ -8273,7 +8273,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       vi.doUnmock('./melodyDevelopment');
     });
 
-    it('with no parts every robot plays its home melody at every measure, whatever its Max Intensity (HOW_BUSY Task 24)', async () => {
+    it('with no song on the locale every robot plays its home melody at every measure, whatever its Max Intensity (HOW_BUSY Tasks 24, 25)', async () => {
       const deep = developing('deep', { journeyMaxIntensity: 16 });
       const zero = developing('zero', { journeyMaxIntensity: 0, journey: 'fleet' });
       const none = robotFixture('none', { octaveRange: RANGE }) as Stored;
@@ -8322,6 +8322,391 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
         clicks.AudioEngine.registerRobotMelody('r', HOME as never);
         const first = at(clicks.stepNotes(atStep(1, 0), 0), 'r');
         for (let m = 0; m <= 64; m++) expect(at(clicks.stepNotes(atStep(1, m), 0), 'r')).toEqual(first.map((n) => ({ ...n, position: m * 16 })));
+      });
+    });
+  });
+
+  // HOW_BUSY Task 25 (docs/specs/HOW_BUSY.md §1.7, §1.12): stepNotes reads the measure's laid section (the locale's own
+  // while the measure is inside it; else the one stepSong lays from it at the engine's tempo, with the roster and the
+  // installed theme's song bands) and hands the registry each robot's part there and the song's place. The engine's
+  // tempo here is Tone's default, 120: the mock transport has none.
+  describe('a step plays each robot at its group\'s fullness (HOW_BUSY Task 25)', () => {
+    const WORLD = { x: 21, y: -188 };
+    const WORLD_KEY = '21:-188';
+    /** The spec's worked example (melody journey §1.5): a half note at 1, a quarter at 9, an eighth at 13. */
+    const HOME = [
+      eventFixture({ id: 'A', startStep: 1, length: '2n', noteIndex: 0 }),
+      eventFixture({ id: 'B', startStep: 9, length: '4n', noteIndex: 2 }),
+      eventFixture({ id: 'C', startStep: 13, length: '8n', noteIndex: 4 }),
+    ];
+    /** This file's fixed palette (the harmony mock): every measure plays it. */
+    const PALETTE = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'];
+    const RANGE: [number, number] = [2, 6];
+    type Stored = ReturnType<typeof robotFixture> & Record<string, unknown>;
+    /** A freelancer (so no seat) at Max Intensity 4, over octaves 2 to 6. */
+    const developing = (id: string, extra: Record<string, unknown> = {}) =>
+      robotFixture(id, { journeyMaxIntensity: 4, octaveRange: RANGE, compositionSeed: 0.4375, ...extra }) as Stored;
+    /** A group out from bar `from` to bar `to`, of weight 1 unless given. */
+    const group = (ids: string[], from: number, to: number, extra: Partial<LaidGroup> = {}): LaidGroup => ({ ids, from, to, weight: 1, ...extra });
+    /** Song `songIndex` playing a section laid on measure 0 for 16 bars, with `map` and `groups` (the group in front first). */
+    const songWith = (groups: LaidGroup[], map: number[], extra: Partial<LaidSection> = {}, songIndex = 0): SongState => ({
+      songIndex,
+      section: { index: 0, start: 0, bars: 16, hold: 2, map, take: 1, groups, ...extra },
+    });
+    const THEME = 'trench';
+
+    /** setup with `robots` and `song` on a locale at WORLD; the oracle reads the module graph the engine reads. */
+    async function setupParts(robots: Stored[], song: SongState | undefined) {
+      const ctx = await setup(robots);
+      const localeWith = (s: SongState | undefined) => ({ locales: { testLocale: { robots, coordinates: WORLD, ...(s ? { song: s } : {}) } } });
+      ctx.stateSpy.mockReturnValue(localeWith(song) as never);
+      const form = await import('./songForm');
+      const sections = await import('./sectionGroups');
+      const real = await import('./melodyDevelopment');
+      const loading = await import('../data/bands/loadingContext');
+      const harmony = await vi.importActual<typeof import('./harmonySystem')>('./harmonySystem');
+
+      const fmt = (step: number, note: string, duration: unknown, accent: number | undefined) =>
+        `${step}|${note}|${typeof duration === 'number' ? duration.toFixed(4) : String(duration)}|${accent === undefined ? '-' : accent.toFixed(4)}`;
+      /** What the engine plays for plain events (no rest, mark or group accent) at `level` with `floor`: the palette's
+       *  note through any palette step; on the busy side the length cut by the level's share, never under the floor;
+       *  on the calm side the velocity cut by it. */
+      const expected = (events: Array<Record<string, any>>, level = 0, floor = 1, range: [number, number] = RANGE) =>
+        events
+          .map((e) => {
+            const n = e.pitchStep
+              ? harmony.stepInPalette(PALETTE, e.noteIndex, e.octave, e.pitchStep, range)
+              : { note: PALETTE[e.noteIndex], octave: e.octave };
+            const written = e.sixteenths !== undefined ? e.sixteenths * SECONDS['16n'] : SECONDS[e.length] ?? 1;
+            const cut = level > 0 ? Math.max(Math.min(written, floor * SECONDS['16n']), written * (1 - JOURNEY_BUSY_LENGTH_CUT * level)) : written;
+            const duration = cut < written ? cut : e.sixteenths !== undefined ? written : e.length;
+            const accent = level < 0 ? 1 + JOURNEY_CALM_VELOCITY_CUT * level : 1;
+            return fmt(e.startStep, `${n.note}${n.octave}`, duration, accent === 1 ? undefined : accent);
+          })
+          .sort();
+      /** What `robot` plays on a bar where its group's fullness is `fullness` (undefined: it has no part) at the song's
+       *  `place`: `home` developed at the fullness's position on the group's path, read at the fullness's level. */
+      const oracle = (robot: Stored, fullness: number | undefined, place: number, home = HOME) => {
+        if (fullness === undefined) return expected(home);
+        const { maxIntensity, ...options } = real.developmentOptionsOf(robot as never, loading.getBand('bpm').max);
+        const position = real.positionAtFullness(fullness, maxIntensity, real.calmLimit(home as never));
+        const variation = real.groupPath(WORLD_KEY, robot.companyId as string | undefined, place);
+        const events = position === 0 ? home : real.developMelody(home as never, position, { ...options, variation });
+        return expected(events as never, real.levelAtFullness(fullness), options.floor, robot.octaveRange as [number, number]);
+      };
+      /** `robotId`'s group's fullness on `measure` of `song`'s section (the real partsAt), or undefined for no part. */
+      const fullnessOf = (s: SongState, robotId: string, measure: number) => sections.partsAt(s.section, measure).get(robotId)?.fullness;
+      const placeOf = (s: SongState) => form.songPlace(WORLD_KEY, s.songIndex);
+      /** Every note the engine reads over the 16 steps of `measure`, by robot. */
+      const playedAll = (measure: number) => {
+        const out = new Map<string, string[]>();
+        for (let step = 1; step <= 16; step++) {
+          for (const n of ctx.stepNotes(atStep(step, measure), 0)) {
+            out.set(n.robotId, [...(out.get(n.robotId) ?? []), fmt(step, n.note, n.duration, n.accentMultiplier)]);
+          }
+        }
+        return (robotId: string) => (out.get(robotId) ?? []).sort();
+      };
+      const played = (robotId: string, measure: number) => playedAll(measure)(robotId);
+      const setSong = (s: SongState | undefined) => ctx.stateSpy.mockReturnValue(localeWith(s) as never);
+      const register = (melody: unknown = HOME) => robots.forEach((r) => ctx.AudioEngine.registerRobotMelody(r.id, melody as never));
+      return { ...ctx, form, sections, real, loading, expected, oracle, fullnessOf, placeOf, playedAll, played, setSong, register };
+    }
+
+    /** Four freelancers: a and b to share the group in front at Max Intensity 4 and 16, c behind, d in neither. */
+    const FOUR = () => [developing('a'), developing('b', { journeyMaxIntensity: 16 }), developing('c'), developing('d')];
+
+    it('on a measure inside the locale\'s section each robot plays its group\'s fullness on the song\'s path; one in no group plays as written', async () => {
+      const robots = FOUR();
+      // A map rising from 10 to 90 over the section: a and b out throughout, c (weight 2) behind them from bar 4 to 11.
+      const song = songWith([group(['a', 'b'], 0, 15), group(['c'], 4, 11, { weight: 2 })], [10, 90], {}, 2);
+      const { playedAll, oracle, fullnessOf, placeOf, register } = await setupParts(robots, song);
+      register();
+      const place = placeOf(song);
+      expect(place, 'precondition: a song with a place of its own').toBeGreaterThan(0);
+      const heard = new Set<string>();
+      let byPlace = false;
+      for (let m = 0; m < 16; m++) {
+        const read = playedAll(m);
+        for (const r of robots) {
+          const fullness = fullnessOf(song, r.id, m);
+          const want = oracle(r, fullness, place);
+          expect(read(r.id), `${r.id} m${m}`).toEqual(want);
+          if (fullness === undefined) continue;
+          if (want.join() !== oracle(r, undefined, place).join()) heard.add(fullness < 25 ? 'calm' : 'busy');
+          if (want.join() !== oracle(r, fullness, 0).join()) byPlace = true;
+        }
+      }
+      expect(fullnessOf(song, 'd', 8), 'precondition: d has no part').toBeUndefined();
+      expect([...heard].sort(), 'precondition: a calm bar and a busy bar are both heard').toEqual(['busy', 'calm']);
+      expect(byPlace, 'precondition: the song\'s place is heard').toBe(true);
+    });
+
+    it('one bar ahead of the lifecycle\'s tick it lays the next section itself, the one the tick then writes', async () => {
+      const robots = FOUR();
+      // The opener's first section as the lifecycle opens it at 120 BPM in Classic from measure 0, and what the tick
+      // writes on the bar after it (stepSong at the same tempo, roster and bands).
+      const probe = await setupParts(robots, undefined);
+      const env = { bpm: 120, worldKey: WORLD_KEY, bands: probe.loading.currentSongBands() };
+      const opened = probe.form.openSong(0, env, robots as never);
+      const m = opened.section.start + opened.section.bars;
+      const written = probe.form.stepSong(opened, m, env, robots as never);
+      expect(written.section.start, 'precondition: a section begins on bar m').toBe(m);
+      const place = probe.placeOf(written);
+      const developed = robots.filter((r) => {
+        const fullness = probe.fullnessOf(written, r.id, m);
+        return fullness !== undefined && probe.oracle(r, fullness, place).join() !== probe.oracle(r, undefined, place).join();
+      });
+      expect(developed.length, 'precondition: the next section moves a robot off as written on bar m').toBeGreaterThan(0);
+
+      const early = await setupParts(robots, opened);
+      early.register();
+      const ahead = early.playedAll(m);
+      const after = await setupParts(robots, written);
+      after.register();
+      const ticked = after.playedAll(m);
+      for (const r of robots) {
+        expect(ahead(r.id), `${r.id}: read ahead, then after the tick`).toEqual(ticked(r.id));
+        expect(ahead(r.id), `${r.id}: its part in the section the tick writes`).toEqual(after.oracle(r, after.fullnessOf(written, r.id, m), place));
+      }
+    });
+
+    it('lays the section ahead at the engine\'s own tempo: at 200 BPM its bars and spells are 200\'s', async () => {
+      const robots = FOUR();
+      const probe = await setupParts(robots, undefined);
+      const envAt = (bpm: number) => ({ bpm, worldKey: WORLD_KEY, bands: probe.loading.currentSongBands() });
+      const opened = probe.form.openSong(0, envAt(120), robots as never);
+      const m = opened.section.start + opened.section.bars;
+      const fast = probe.form.stepSong(opened, m, envAt(200), robots as never);
+      const slow = probe.form.stepSong(opened, m, envAt(120), robots as never);
+      const bars = Array.from({ length: fast.section.bars }, (_, k) => m + k);
+      const place = probe.placeOf(fast);
+      const sounds = (s: SongState) => bars.map((b) => robots.map((r) => probe.oracle(r, probe.fullnessOf(s, r.id, b), place).join()).join('/'));
+      expect(sounds(fast), 'precondition: the tempo is heard over the section').not.toEqual(sounds(slow));
+
+      const ctx = await setupParts(robots, opened);
+      (ctx.Tone.getTransport as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ bpm: { value: 200 } });
+      ctx.register();
+      for (const b of bars) {
+        const read = ctx.playedAll(b);
+        for (const r of robots) expect(read(r.id), `${r.id} m${b}`).toEqual(ctx.oracle(r, ctx.fullnessOf(fast, r.id, b), place));
+      }
+    });
+
+    it('under an installed theme the section it lays ahead is laid in that theme\'s map', async () => {
+      const robots = FOUR();
+      const probe = await setupParts(robots, undefined);
+      const classicEnv = { bpm: 120, worldKey: WORLD_KEY, bands: probe.loading.currentSongBands() };
+      const opened = probe.form.openSong(0, classicEnv, robots as never);
+      const m = opened.section.start + opened.section.bars;
+      const classic = probe.form.stepSong(opened, m, classicEnv, robots as never);
+      probe.loading.setLoading({ theme: THEME, aspects: {} });
+      const themed = probe.form.stepSong(opened, m, { ...classicEnv, bands: probe.loading.currentSongBands() }, robots as never);
+      const place = probe.placeOf(themed);
+      const sounds = (s: SongState) => robots.map((r) => probe.oracle(r, probe.fullnessOf(s, r.id, m), place).join());
+      expect(sounds(themed), 'precondition: the theme\'s map is heard on bar m').not.toEqual(sounds(classic));
+
+      const ctx = await setupParts(robots, opened);
+      ctx.loading.setLoading({ theme: THEME, aspects: {} });
+      ctx.register();
+      const read = ctx.playedAll(m);
+      for (const r of robots) expect(read(r.id), r.id).toEqual(ctx.oracle(r, ctx.fullnessOf(themed, r.id, m), place));
+    });
+
+    // The note cloud's announcement reads a step up to 0.46 s ahead (announceUpcomingStep), so the next bar is read
+    // while the trigger is still in this one: the measure being played must not be the one let go (readsForMeasure).
+    it('the bar being played keeps its parts, though the next bar was read early and the store has moved', async () => {
+      const a = developing('a');
+      const ctx = await setupParts([a], songWith([group(['a'], 0, 15)], [80, 80]));
+      ctx.register();
+      const developed = ctx.oracle(a, 80, 0);
+      const home = ctx.oracle(a, undefined, 0);
+      expect(developed, 'precondition: fullness 80 is heard').not.toEqual(home);
+      ctx.stepNotes(atStep(1, 5), 0);
+      ctx.stepNotes(atStep(1, 6), 0);
+      ctx.setSong(songWith([], [80, 80]));
+      expect(ctx.played('a', 5), 'the bar being played').toEqual(developed);
+      expect(ctx.played('a', 6), 'the bar read early').toEqual(developed);
+      expect(ctx.played('a', 7), 'a bar first read after the move').toEqual(home);
+    });
+
+    it('killAll forgets the reads: a measure read before it is read afresh', async () => {
+      const a = developing('a');
+      const ctx = await setupParts([a], songWith([group(['a'], 0, 15)], [80, 80]));
+      ctx.register();
+      expect(ctx.played('a', 5)).toEqual(ctx.oracle(a, 80, 0));
+      ctx.setSong(songWith([], [80, 80]));
+      ctx.AudioEngine.killAll();
+      ctx.register();
+      expect(ctx.played('a', 5)).toEqual(ctx.oracle(a, undefined, 0));
+    });
+
+    // Journey dynamics (2026-11-18), now the group's (HOW_BUSY §1.7, A13): the performance follows the level of the
+    // group's fullness. A sparse group is quieter; a busy one is shorter, with deeper accents. Nothing is louder than
+    // as written but an accent.
+    describe('the performance follows the group\'s level', () => {
+      const at = <T extends { robotId: string }>(notes: T[], id: string) => notes.filter((n) => n.robotId === id);
+      /** HOME as the engine reads it at `m`, by its home ids' steps: A at 1, B at 9, C at 13. */
+      const homeNotes = (stepNotes: (at: ReturnType<typeof atStep>, time: number) => any[], m: number) =>
+        [1, 9, 13].map((step) => at(stepNotes(atStep(step, m), 0), 'r')[0]);
+      const alone = (map: number[], bars = 16) => songWith([group(['r'], 0, bars - 1)], map, { bars });
+
+      it('a sparse group: each note is quieter by the level share of the calm cut, at its written length, its melody still as written', async () => {
+        // Fullness 20: under as written, too little to take one of HOME's notes away (its calm limit is 2).
+        const r = developing('r');
+        const { stepNotes, real, register } = await setupParts([r], alone([20, 20]));
+        register();
+        const level = real.levelAtFullness(20);
+        expect(real.positionAtFullness(20, 4, real.calmLimit(HOME as never)), 'precondition').toBe(0);
+        const [a, b, c] = homeNotes(stepNotes, 3);
+        for (const n of [a, b, c]) expect(n.accentMultiplier).toBeCloseTo(1 + JOURNEY_CALM_VELOCITY_CUT * level, 10);
+        expect(a.accentMultiplier).toBeLessThan(1);
+        expect([a.duration, b.duration, c.duration]).toEqual(['2n', '4n', '8n']);
+        for (const n of [a, b, c]) expect('release' in n).toBe(false);
+      });
+
+      it('a busy group: each note sounds shorter by the level share of the busy cut, with its own release, at Max Intensity 0 too', async () => {
+        // Max Intensity 0: the melody stays as written; the performance is still the group's (A13).
+        const r = developing('r', { journeyMaxIntensity: 0 });
+        const { stepNotes, real, register } = await setupParts([r], alone([60, 60]));
+        register();
+        const level = real.levelAtFullness(60);
+        expect(level).toBeGreaterThan(0.4);
+        const [a, b, c] = homeNotes(stepNotes, 3);
+        // The pretend tempo: a half note is 1 s, a quarter 0.3 s, an eighth 0.15 s.
+        expect(a.duration).toBeCloseTo(1 * (1 - JOURNEY_BUSY_LENGTH_CUT * level), 10);
+        expect(b.duration).toBeCloseTo(0.3 * (1 - JOURNEY_BUSY_LENGTH_CUT * level), 10);
+        expect(c.duration).toBeCloseTo(0.15 * (1 - JOURNEY_BUSY_LENGTH_CUT * level), 10);
+        for (const n of [a, b, c]) {
+          expect('release' in n).toBe(false);
+          expect(n.accentMultiplier).toBeUndefined();
+        }
+      });
+
+      it('a busy group: an accent lifts further, by the level share of the accent gain', async () => {
+        const r = developing('r', { journeyMaxIntensity: 0, rhythmicMotifLength: { active: true, value: 16 } });
+        const { stepNotes, real, register } = await setupParts([r], alone([60, 60]));
+        register();
+        const level = real.levelAtFullness(60);
+        const [a, b] = homeNotes(stepNotes, 3);
+        expect(a.accentMultiplier).toBeCloseTo(1 + 0.25 * (1 + JOURNEY_BUSY_ACCENT_GAIN * level), 10);
+        expect(a.accentMultiplier).toBeGreaterThan(1.25);
+        expect(b.accentMultiplier).toBeUndefined();
+      });
+
+      it('a busy group: a note is never cut under the robot\'s floor, and a note at or under it keeps its written length', async () => {
+        const r = developing('r', {
+          journeyMaxIntensity: 0,
+          audioAttributes: { adsr: { ...TEST_ADSR, attack: 1.14 }, waveform: 'sine', filterFreq: 100 },
+        });
+        // A full bar of 6, 6 and 4 sixteenths against a floor of 4; bar 0 at fullness 48 (a mild level), bar 1 at 95.
+        const LONG = [
+          eventFixture({ id: 'A', startStep: 1, length: '4n', sixteenths: 6, noteIndex: 0 }),
+          eventFixture({ id: 'B', startStep: 7, length: '4n', sixteenths: 6, noteIndex: 2 }),
+          eventFixture({ id: 'C', startStep: 13, length: '4n', sixteenths: 4, noteIndex: 4 }),
+        ];
+        const { stepNotes, real, loading, register } = await setupParts([r], alone([48, 95], 2));
+        register(LONG);
+        expect(real.developmentOptionsOf(r as never, loading.getBand('bpm').max).floor, 'precondition: the 4-long note is at the floor').toBe(4);
+        const read = (m: number) => [1, 7, 13].map((step) => at(stepNotes(atStep(step, m), 0), 'r')[0]);
+
+        const mild = real.levelAtFullness(48);
+        const [a, b, c] = read(0);
+        expect(a.duration).toBeCloseTo(6 * 0.075 * (1 - JOURNEY_BUSY_LENGTH_CUT * mild), 10);
+        expect(b.duration).toBeCloseTo(6 * 0.075 * (1 - JOURNEY_BUSY_LENGTH_CUT * mild), 10);
+        expect(a.duration).toBeGreaterThan(4 * 0.075);
+        expect(c.duration).toBeCloseTo(4 * 0.075, 10);
+
+        // Fullness 95: the cut would take the long notes under the floor, so they stop at it.
+        expect(6 * (1 - JOURNEY_BUSY_LENGTH_CUT * real.levelAtFullness(95)), 'precondition: under the floor').toBeLessThan(4);
+        for (const n of read(1)) expect(n.duration).toBeCloseTo(4 * 0.075, 10);
+      });
+
+      it('moves every bar of a ramp in the map, where the melody waits as written', async () => {
+        // A map falling from 24 to 19 over six bars: every bar a little sparser, none sparse enough to lose a note.
+        const r = developing('r');
+        const { stepNotes, real, register } = await setupParts([r], alone([24, 19], 6));
+        register();
+        const quiet = [0, 1, 2, 3, 4, 5].map((m) => homeNotes(stepNotes, m)[0].accentMultiplier);
+        for (let m = 1; m < 6; m++) expect(quiet[m], `bar ${m}`).toBeLessThan(quiet[m - 1]!);
+        expect(real.positionAtFullness(19, 4, real.calmLimit(HOME as never)), 'precondition').toBe(0);
+      });
+    });
+
+    describe('accents, rests and marks', () => {
+      const at = <T extends { robotId: string }>(notes: T[], id: string) => notes.filter((n) => n.robotId === id);
+      /** A company of one whose path at place 0 takes the changes at `position` in the order they are written (the
+       *  worked examples are in that order): the rhythm on the path equals the rhythm with no path. */
+      const writtenOrderCompany = (real: typeof import('./melodyDevelopment'), robot: Stored, home: unknown, position: number, bpmTop: number) => {
+        const { maxIntensity: _max, ...options } = real.developmentOptionsOf(robot as never, bpmTop);
+        const rhythm = (events: Array<Record<string, any>>) => JSON.stringify(events.map((e) => [e.id, e.startStep, e.sixteenths]));
+        const plain = rhythm(real.developMelody(home as never, position, options) as never);
+        for (let k = 0; k < 64; k++) {
+          const variation = real.groupPath(WORLD_KEY, `co${k}`, 0);
+          if (rhythm(real.developMelody(home as never, position, { ...options, variation }) as never) === plain) return `co${k}`;
+        }
+        throw new Error('no company within 64 takes the changes in the written order');
+      };
+
+      it('busier: a home note keeps its accent, rest and mark; a note a change adds has none', async () => {
+        // The spec worked example at position 3 (fullness 80 at Max Intensity 4): 1: 6 (A, accented, rested),
+        // 7: 2 (added), 9: 1 (B, tenuto), 10: 1 (added), 11: 2 (added), 13: 2 (C).
+        const marked = [
+          eventFixture({ id: 'A', startStep: 1, length: '2n', noteIndex: 0, rest: 0.5 }),
+          eventFixture({ id: 'B', startStep: 9, length: '4n', noteIndex: 2, mark: 'tenuto' }),
+          eventFixture({ id: 'C', startStep: 13, length: '8n', noteIndex: 4 }),
+        ];
+        const motif = { active: true, value: 16 };
+        const probe = await setupParts([], undefined);
+        const bpmTop = probe.loading.getBand('bpm').max;
+        expect(probe.real.positionAtFullness(80, 4, probe.real.calmLimit(marked as never)), 'precondition').toBe(3);
+        const companyId = writtenOrderCompany(probe.real, developing('x'), marked, 3, bpmTop);
+        const r = developing('r', { companyId, rhythmicMotifLength: motif });
+        const { stepNotes, real, register } = await setupParts([r], songWith([group(['r'], 0, 15)], [80, 80]));
+        register(marked);
+        const read = (step: number) => at(stepNotes(atStep(step, 3), 0), 'r');
+        // A busy bar: the level deepens each accent's lift and shortens each note, never under the floor (one
+        // sixteenth here, 0.075 s).
+        const level = real.levelAtFullness(80);
+        expect(real.developmentOptionsOf(r as never, bpmTop).floor).toBe(1);
+        const lifted = (accent: number) => 1 + (accent - 1) * (1 + JOURNEY_BUSY_ACCENT_GAIN * level);
+        const cut = (seconds: number) => Math.max(Math.min(seconds, 0.075), seconds * (1 - JOURNEY_BUSY_LENGTH_CUT * level));
+
+        const [a] = read(1);
+        expect(a.accentMultiplier).toBeCloseTo(lifted(1.25), 10);
+        expect(a.duration).toBeCloseTo(cut(6 * 0.075 * 0.5), 10);
+        expect(a.release).toBe(0.03);
+        const [b] = read(9);
+        expect(b.accentMultiplier).toBeCloseTo(lifted(1.2), 10);
+        expect(b.duration).toBeCloseTo(0.075, 10);
+        for (const [step, sixteenths] of [[7, 2], [10, 1], [11, 2]]) {
+          const [added] = read(step);
+          expect(added.accentMultiplier).toBeUndefined();
+          expect(added.duration).toBeCloseTo(cut(sixteenths * 0.075), 10);
+          expect('release' in added).toBe(false);
+        }
+        const [c] = read(13);
+        expect(c.accentMultiplier).toBeUndefined();
+        expect(c.duration).toBeCloseTo(cut(0.15), 10);
+        expect('release' in c).toBe(false);
+      });
+
+      it('calmer: a tied-away accented note takes its accent with it; the note before keeps its own', async () => {
+        // Motif windows of 4 accent A (window 0), B (window 2) and C (window 3). Position -1 (fullness 12) ties C into B.
+        const probe = await setupParts([], undefined);
+        const bpmTop = probe.loading.getBand('bpm').max;
+        expect(probe.real.positionAtFullness(12, 4, probe.real.calmLimit(HOME as never)), 'precondition').toBe(-1);
+        const companyId = writtenOrderCompany(probe.real, developing('x'), HOME, -1, bpmTop);
+        const r = developing('r', { companyId, rhythmicMotifLength: { active: true, value: 4 } });
+        const { stepNotes, real, register } = await setupParts([r], songWith([group(['r'], 0, 15)], [12, 12]));
+        register();
+        // A sparse bar: every note is quieter by the level's share of the calm cut, the accent still on top.
+        const quiet = 1 + JOURNEY_CALM_VELOCITY_CUT * real.levelAtFullness(12);
+        expect(at(stepNotes(atStep(13, 3), 0), 'r')).toEqual([]);
+        const [b] = at(stepNotes(atStep(9, 3), 0), 'r');
+        expect(b.accentMultiplier).toBeCloseTo(1.25 * quiet, 10);
+        expect(b.duration).toBeCloseTo(6 * 0.075, 10);
+        expect(at(stepNotes(atStep(1, 3), 0), 'r')[0].accentMultiplier).toBeCloseTo(1.25 * quiet, 10);
       });
     });
   });

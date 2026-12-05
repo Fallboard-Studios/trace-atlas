@@ -1572,7 +1572,7 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
   - **The engine's `NO_PARTS` and place 0** live beside `seatsOn` until Task 25 replaces them with the measure's read.
   - **The leads harness's cost `it`** passes no parts and place 0, so it times the registry as it read before.
 
-- [ ] **Task 25: `AudioEngine.ts` — `stepNotes` reads the measure's laid section**
+- [x] **Task 25: `AudioEngine.ts` — `stepNotes` reads the measure's laid section**
 
   **Description:** `sectionOn(measure, world)`: the locale's own section while the measure is inside it, else
   `stepSong` from it at the engine's tempo with the roster and `currentSongBands()`; none with no song.
@@ -1589,20 +1589,44 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
   are shorter and its accents deeper, a sparse group's notes quieter.
 
   **Acceptance criteria:**
-  - [ ] One store read a step, as today; the section is laid at most once a measure.
-  - [ ] The trigger and the note cloud's early announcement read the same parts for a measure.
-  - [ ] The notes go through `scheduleNote` with `MIN_LEAD`; no timer and no new node.
+  - [x] One store read a step, as today; the section is laid at most once a measure.
+  - [x] The trigger and the note cloud's early announcement read the same parts for a measure.
+  - [x] The notes go through `scheduleNote` with `MIN_LEAD`; no timer and no new node.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/AudioEngine.test.ts src/engine/AudioEngine.floor.test.ts
+  - [x] `npx vitest run src/engine/AudioEngine.test.ts src/engine/AudioEngine.floor.test.ts
         src/engine/noteEvents.test.ts` passes, and every test file that mocks `AudioEngine.ts` is run.
-  - [ ] Mutant by hand: `readsForMeasure` keeping one measure (the early-read case fails).
+  - [x] Mutant by hand: `readsForMeasure` keeping one measure (the early-read case fails).
 
   **Dependencies:** Tasks 11, 12, 24.
 
   **Files:** `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.test.ts`
 
   **Estimated scope:** M (one source file, the engine's read and its memo)
+
+  **As built (2026-12-04):** RED first: a new describe in `AudioEngine.test.ts`, twelve cases, all failed on the
+  robot playing as written where its part says otherwise, then passed. A thirteenth, at 200 BPM (the section laid
+  ahead at the engine's own tempo), was added after the code and is proven by its mutant. Nine hand-run mutants killed:
+  the plan's (`readsForMeasure` keeping one measure: this task's early-read case and roadmap 99's both fail), the
+  section laid ahead with an empty roster, with Classic's bands, at 120 BPM, never laid ahead (the locale's own
+  section only), the place held at 0, no memo, `killAll` keeping the reads, and no parts handed in. Run: the engine,
+  floor, note-event and registry files, the eight files that mock `AudioEngine.ts`, and `spawnSystem.test.ts` and
+  `worldTransition.test.ts`, which drive the real step. What moved, each Claude's:
+  - **The oracle is the real modules,** read from the graph the engine reads: `partsAt` for the part, then
+    `developmentOptionsOf`, `positionAtFullness`, `groupPath` and `developMelody` for the bar, at
+    `levelAtFullness`. The cases cover the proof line and bring back what Task 24 took out: the accents, rests and marks
+    on both sides (each searches for a company of one whose path takes the changes in the written order, as the
+    journey's searched for a measure), and the performance's calm, busy, accent, floor and ramp cases, each at a
+    fullness. The busy cases use Max Intensity 0, so the bar stays as written and only the group's level moves (A13).
+  - **"With no song every robot plays as written"** is the Task 24 block's first case, retitled: its locale has no
+    song. A `killAll` case for the reads sits beside roadmap 99's for the seats.
+  - **Two roadmap 97 chord fixtures were partial laid sections** (no `map`, `take` or `groups`, passed as `unknown`),
+    so `partsAt` threw on them. Completed to the full shape: the chorus with no groups, the gap as a gap is laid.
+  - **`worldTransition.test.ts`'s R5 case** (a melody registered in a rebuild keeps its motif accents) read measure 0
+    of a real world, where the opener now gives some robots a part. It takes the song off the locale before the read,
+    so it reads the registration and not the song.
+  - **The chord's own read is unchanged:** `chordRowAt` still steps the song itself each step. Inside the locale's
+    section that lays nothing; one ahead of the tick it hits the song form's memo.
 
 - [ ] **Task 26: `companySeats.ts` — `seatsAt(roster, onOwn)`**
 
