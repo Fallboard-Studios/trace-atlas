@@ -4,17 +4,10 @@
 // What Gate A reads: the song sim's worlds at one tempo, tallied into the busy run's rows. Pure: the frames' laid
 // sections, the songs, the bands the song maps are drawn in, and the robots' home melodies for the notes. No store, no
 // clock, no BeatClock, no Tone.
-import {
-  AUDIO_LOAD_PRESETS,
-  BEATS_PER_MEASURE,
-  FULLNESS_AS_WRITTEN,
-  RATING_BRACKETS,
-  SPELL_EDGE_SECONDS,
-  SPELL_MIN_SECONDS,
-} from '../constants';
+import { AUDIO_LOAD_PRESETS, BEATS_PER_MEASURE, FULLNESS_AS_WRITTEN, SPELL_EDGE_SECONDS, SPELL_MIN_SECONDS } from '../constants';
 import { songPlace } from '../engine/songForm';
 import { ratingAt, songMapOf } from '../engine/songMap';
-import { barsFor, groupsOutOn, outOn, partsAt } from '../engine/sectionGroups';
+import { BRACKET_TOPS, barsFor, bracketFloor, bracketOf, groupsOutOn, outOn, partsAt, placeInBracket } from '../engine/sectionGroups';
 import { calmLimit, developMelody, developmentFloor, positionAtFullness, type DevelopmentOptions } from '../engine/melodyDevelopment';
 import { composeRobotMelody } from '../engine/regenerateMelody';
 import { orderByArrival, reconcileSounding, robotLoadToLimits } from '../utils/audioBudget';
@@ -192,22 +185,7 @@ const PRESET_CAPS: readonly number[] = Object.values(AUDIO_LOAD_PRESETS).map((lo
 /** The phone's caps (Q5): the Light and Standard presets'. */
 const PHONE_CAPS: readonly number[] = [AUDIO_LOAD_PRESETS.light, AUDIO_LOAD_PRESETS.standard].map((load) => robotLoadToLimits(load).maxAudibleRobots);
 
-/** The top of each rating bracket (§1.5), the last 100. */
-const BRACKET_TOPS: readonly number[] = [...RATING_BRACKETS, 100];
-
-/** The bracket a whole-number rating is in, by its index in BRACKET_TOPS. */
-const bracketOf = (rating: number): number => BRACKET_TOPS.findIndex((top) => rating <= top);
-
-/** The first rating of bracket `bracket`. */
-const bracketFloor = (bracket: number): number => (bracket > 0 ? BRACKET_TOPS[bracket - 1] + 1 : 0);
-
-/** Where `rating` sits in its bracket, 0 at its floor and 1 at its top: the line sectionGroups.ts's own odds run on. */
-function placeInBracket(rating: number): number {
-  const bracket = bracketOf(rating);
-  return (rating - bracketFloor(bracket)) / (BRACKET_TOPS[bracket] - bracketFloor(bracket));
-}
-
-/** The own row's places in a bracket: thirds. */
+/** The own row's places in a bracket (sectionGroups.ts's placeInBracket, the line its own odds run on): thirds. */
 const OWN_PLACES = 3;
 
 /** A robot's notes on a bar at its group's `fullness` (§1.7): its home melody developed at positionAtFullness of the

@@ -140,15 +140,24 @@ export interface GroupsInput {
 }
 
 /** The tops of the brackets a rating can be in (§1.8): 0 to 33, 34 to 50, 51 to 66, 67 to 75 and 76 to 100. */
-const BRACKET_TOPS = [...RATING_BRACKETS, 100];
+export const BRACKET_TOPS: readonly number[] = [...RATING_BRACKETS, 100];
+
+/** The bracket a whole-number rating is in, by its index in BRACKET_TOPS. */
+export const bracketOf = (rating: number): number => BRACKET_TOPS.findIndex((top) => rating <= top);
+
+/** The first rating of bracket `bracket`. */
+export const bracketFloor = (bracket: number): number => (bracket > 0 ? BRACKET_TOPS[bracket - 1] + 1 : 0);
+
+/** Where `rating` sits in its bracket, 0 at its floor and 1 at its top, a straight line between (§1.8). */
+export function placeInBracket(rating: number): number {
+  const bracket = bracketOf(rating);
+  return (rating - bracketFloor(bracket)) / (BRACKET_TOPS[bracket] - bracketFloor(bracket));
+}
 
 /** The odds a group behind plays its members' own melodies at `rating` (§1.8): OWN_ODDS_MIN at the floor of the
  *  bracket the rating is in, OWN_ODDS_MAX at its top, a straight line between. */
 function ownOddsAt(rating: number): number {
-  const bracket = BRACKET_TOPS.findIndex((top) => rating <= top);
-  const top = BRACKET_TOPS[bracket];
-  const floor = bracket > 0 ? BRACKET_TOPS[bracket - 1] + 1 : 0;
-  return OWN_ODDS_MIN + ((OWN_ODDS_MAX - OWN_ODDS_MIN) * (rating - floor)) / (top - floor);
+  return OWN_ODDS_MIN + (OWN_ODDS_MAX - OWN_ODDS_MIN) * placeInBracket(rating);
 }
 
 /** A fade in's bars at `bpm` for a spell of `spellBars` (§1.10): JOIN_FADE_SECONDS to the nearest bar, at least one,
