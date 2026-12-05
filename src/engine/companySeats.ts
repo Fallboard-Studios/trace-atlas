@@ -38,12 +38,16 @@ const SEAT_ORDER: readonly SeatRole[] = ['lead', 'second', 'third'];
  * (Gate A, Crawford 2026-12-03: "a fourth member should play the first lead's melody"). A freelancer, a docked
  * member and a company with nobody out have none. Mute, Solo and the Audio Load
  * budget are not read (A3). Entries are in roster order. Pure.
+ *
+ * `onOwn`: the robots the section playing laid on their own melodies (sectionGroups.ts's ownIds; docs/specs/HOW_BUSY.md
+ * §1.8). None of them has a seat; the members of a company not in it are seated among themselves, as above. With no
+ * set, or an empty one, the seats are as above exactly.
  */
-export function seatsAt(roster: readonly SeatRobot[]): ReadonlyMap<string, Seat> {
+export function seatsAt(roster: readonly SeatRobot[], onOwn?: ReadonlySet<string>): ReadonlyMap<string, Seat> {
   const seats = new Map<string, Seat>();
   const dealt = new Map<string, { count: number; leadId: string }>();
   for (const robot of roster) {
-    if (robot.companyId === undefined || isDockMuted(robot.docking, robot.activity)) continue;
+    if (robot.companyId === undefined || isDockMuted(robot.docking, robot.activity) || onOwn?.has(robot.id)) continue;
     const company = dealt.get(robot.companyId) ?? { count: 0, leadId: robot.id };
     const role = SEAT_ORDER[company.count % SEAT_ORDER.length];
     seats.set(robot.id, { role, leadId: company.leadId });

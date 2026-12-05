@@ -1628,7 +1628,7 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
   - **The chord's own read is unchanged:** `chordRowAt` still steps the song itself each step. Inside the locale's
     section that lays nothing; one ahead of the tick it hits the song form's memo.
 
-- [ ] **Task 26: `companySeats.ts` — `seatsAt(roster, onOwn)`**
+- [x] **Task 26: `companySeats.ts` — `seatsAt(roster, onOwn)`**
 
   **Description:** `seatsAt` takes an optional set of robot ids and gives none of them a seat (spec §1.8). The
   members of a company that are not in the set are seated among themselves, in roster order, as today. With no set
@@ -1638,17 +1638,24 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
   today's seats; a member moved in mid-section (not in the set) is a lead alone and names itself.
 
   **Acceptance criteria:**
-  - [ ] Every existing `seatsAt` case passes unmodified.
-  - [ ] A robot in the set is absent from the map, not seated with a role of its own.
+  - [x] Every existing `seatsAt` case passes unmodified.
+  - [x] A robot in the set is absent from the map, not seated with a role of its own.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/companySeats.test.ts src/engine/companySeats.worlds.test.ts` passes.
+  - [x] `npx vitest run src/engine/companySeats.test.ts src/engine/companySeats.worlds.test.ts` passes.
 
   **Dependencies:** None.
 
   **Files:** `src/engine/companySeats.ts`, `src/engine/companySeats.test.ts`
 
   **Estimated scope:** XS (one parameter)
+
+  **As built (2026-12-04):** RED first: a new describe of six cases, the proof's three plus three more: the members
+  not in the set sit among themselves in roster order, the set reaches no other company, and a robot in the set is
+  absent whether it is out, docked or a freelancer. Five failed on the set being ignored; the sixth (no set or an empty
+  one gives today's seats) passed before and after, as it should. Then all 60 of the two files passed. Three hand-run
+  mutants killed: a robot in the set seated as a lead of its own, one still counted in its company's round, and the
+  set ignored. No caller hands a set in until Task 27.
 
 - [ ] **Task 27: `AudioEngine.ts`, `useIsChair.ts` — a company on its own melodies has no seats**
 

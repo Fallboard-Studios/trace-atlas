@@ -200,6 +200,58 @@ describe('seatsAt', () => {
   });
 });
 
+// A group behind laid on its members' own melodies (docs/specs/HOW_BUSY.md §1.8; Task 26): seatsAt takes the section's
+// robots on their own melodies and gives none of them a seat. The members not in the set sit among themselves.
+describe('seatsAt with robots on their own melodies (HOW_BUSY Task 26)', () => {
+  it('a company wholly in the set has no seats', () => {
+    const roster = [bot('r1', 'a'), bot('r2', 'a'), bot('r3', 'a')];
+    expect(rows(seatsAt(roster, new Set(['r1', 'r2', 'r3'])))).toEqual([]);
+  });
+
+  it('with no set, or an empty one, the seats are today\'s exactly', () => {
+    const roster = [bot('a1', 'A'), bot('f1'), bot('b1', 'B'), bot('a2', 'A'), bot('b2', 'B', DockingState.Docked, 'charging'), bot('a3', 'A'), bot('a4', 'A')];
+    const today = [
+      ['a1', 'lead', 'a1'],
+      ['b1', 'lead', 'b1'],
+      ['a2', 'second', 'a1'],
+      ['a3', 'third', 'a1'],
+      ['a4', 'lead', 'a1'],
+    ];
+    expect(rows(seatsAt(roster))).toEqual(today);
+    expect(rows(seatsAt(roster, undefined))).toEqual(today);
+    expect(rows(seatsAt(roster, new Set()))).toEqual(today);
+  });
+
+  it('a member moved in mid-section, not in the set, is a lead alone and names itself', () => {
+    // r1 and r2 were laid on their own melodies; r3 joined company a after the section's first bar.
+    const roster = [bot('r1', 'a'), bot('r3', 'a'), bot('r2', 'a')];
+    expect(rows(seatsAt(roster, new Set(['r1', 'r2'])))).toEqual([['r3', 'lead', 'r3']]);
+  });
+
+  it('the members of a company not in the set sit among themselves, in roster order', () => {
+    const roster = [bot('r1', 'a'), bot('r2', 'a'), bot('r3', 'a'), bot('r4', 'a')];
+    expect(rows(seatsAt(roster, new Set(['r1', 'r3'])))).toEqual([
+      ['r2', 'lead', 'r2'],
+      ['r4', 'second', 'r2'],
+    ]);
+  });
+
+  it('the set reaches only its own robots: another company is seated as today', () => {
+    const roster = [bot('a1', 'A'), bot('b1', 'B'), bot('a2', 'A'), bot('b2', 'B')];
+    expect(rows(seatsAt(roster, new Set(['a1', 'a2'])))).toEqual([
+      ['b1', 'lead', 'b1'],
+      ['b2', 'second', 'b1'],
+    ]);
+  });
+
+  it('a robot in the set is absent from the map, whatever else it is: out, docked or a freelancer', () => {
+    const roster = [bot('r1', 'a'), bot('r2', 'a', DockingState.Docked, 'charging'), bot('f1'), bot('r3', 'a')];
+    const seats = seatsAt(roster, new Set(['r1', 'r2', 'f1']));
+    for (const id of ['r1', 'r2', 'f1']) expect(seats.has(id), id).toBe(false);
+    expect(rows(seats)).toEqual([['r3', 'lead', 'r3']]);
+  });
+});
+
 // A chair's seeded version (docs/specs/COMPANY_MELODY.md §1.5, A7): the stream world:seat:robot, its direction on the
 // first draw, then one roll per sixteenth of the bar, sixteen of them, used or not.
 describe('seatChair', () => {
