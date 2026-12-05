@@ -86,7 +86,7 @@ const isOutDocking = (d: DockingState) => d === DockingState.Active || d === Doc
 /**
  * The roster and song a fresh locale on this noise map starts with on the song form (spec §1.11): generateSongStart's
  * start at `env`'s tempo, world and bands from measure 0, as snapshots for stepSongLifecycle, under the ids `sim-0` to
- * `sim-11`, and the opener's first section with its cast and groups named by them (songStartState, as spawn names it).
+ * `sim-11`, and the opener's first section with its groups named by them (songStartState, as spawn names it).
  */
 export function buildSongSimRoster(noiseMap: NoiseFunction2D, env: SongEnv): { roster: SongLifecycleSnapshot[]; song: SongState } {
   const { entries, section } = generateSongStart(noiseMap, { ...env, startMeasure: 0 });
@@ -179,14 +179,16 @@ export interface SongRunRow {
   openerToChorus: SongRunSpread;
   /** The robots the Light tier sounds at once (the Audio Load budget's own limit at its Light preset). */
   lightTier: number;
-  /** Each section type's cast over every section of a whole song, and how many of it the Light tier sounds. */
+  /** Each section type's cast over every section of a whole song (the robots the section has a spell for, all of it or
+   *  partway; HOW_BUSY §1.5), and how many of it the Light tier sounds. */
   casts: { type: SectionType; cast: SongRunSpread; light: SongRunSpread }[];
-  /** Of the whole songs with a chorus and a verse, the share where the first chorus casts more, as many, fewer. */
+  /** Of the whole songs with a chorus and a verse, the share where the first chorus has spells for more robots, as many,
+   *  fewer. */
   chorusAgainstVerse: { songs: number; larger: number; equal: number; smaller: number };
   /** Over the setlist's measures (songs 1 and on, gaps in, the trailing first bar out), the share each company has a
    *  member out, the freelancers have one out, and each robot is out. Out = Active or Recalled. */
   outShare: { companies: SongRunSpread; freelancers: SongRunSpread; robots: SongRunSpread };
-  /** Robots no section of the setlist casts, summed over the worlds. */
+  /** Robots no section of the setlist has a spell for, summed over the worlds. */
   neverCast: number;
   /** A robot's seconds out before it turns for home (its landing on Active, or Active at the start, to its recall), by
    *  the type of the section playing on its landing. A landing that never turns is not counted. */
@@ -203,6 +205,9 @@ const spreadOf = (values: readonly number[]): SongRunSpread =>
   values.length > 0
     ? { count: values.length, least: percentile(values, 0), median: percentile(values, 50), most: percentile(values, 100) }
     : { count: 0, least: 0, median: 0, most: 0 };
+
+/** A laid section's players: the robots it has a spell for, out for all of it or partway (docs/specs/HOW_BUSY.md §1.5). */
+const spelledIn = (s: SongState): string[] => [...new Set(s.section.groups.flatMap((group) => group.ids))];
 
 /** Push `value` onto `key`'s list. */
 function pushTo<K>(lists: Map<K, number[]>, key: K, value: number): void {
@@ -257,13 +262,13 @@ export function tallySongRun(worlds: readonly SongSimWorld[]): SongRunRow {
         const chorus = laid.find((s) => typeOf(s) === 'chorus');
         if (chorus) openerToChorus.push((chorus.section.start - laid[0].section.start) * secondsPerBar);
       }
-      for (const s of laid) pushTo(casts, typeOf(s)!, s.section.cast.length);
+      for (const s of laid) pushTo(casts, typeOf(s)!, spelledIn(s).length);
       const chorus = laid.find((s) => typeOf(s) === 'chorus');
       const verse = laid.find((s) => typeOf(s) === 'verse');
       if (chorus && verse) {
         against.songs++;
-        const a = chorus.section.cast.length;
-        const b = verse.section.cast.length;
+        const a = spelledIn(chorus).length;
+        const b = spelledIn(verse).length;
         if (a > b) against.larger++;
         else if (a === b) against.equal++;
         else against.smaller++;
@@ -278,9 +283,9 @@ export function tallySongRun(worlds: readonly SongSimWorld[]): SongRunRow {
       robots.forEach((r, i) => groups.set(r.companyId, [...(groups.get(r.companyId) ?? []), i]));
       for (const [companyId, indices] of groups) (companyId === undefined ? freelancerShares : companyShares).push(outCount(indices));
       robots.forEach((_, i) => robotShares.push(outCount([i])));
-      const cast = new Set<string>();
-      for (const [songIndex, laid] of laidBySong) if (songIndex >= 1) for (const s of laid) for (const id of s.section.cast) cast.add(id);
-      neverCast += robots.filter((r) => !cast.has(r.id)).length;
+      const spelled = new Set<string>();
+      for (const [songIndex, laid] of laidBySong) if (songIndex >= 1) for (const s of laid) for (const id of spelledIn(s)) spelled.add(id);
+      neverCast += robots.filter((r) => !spelled.has(r.id)).length;
     }
 
     // Stints: a landing on Active (or Active on the start frame) to the recall that ends it.

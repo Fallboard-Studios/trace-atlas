@@ -983,7 +983,7 @@ in turn (`constants/time.ts` imports nothing).
   the song, the tick writing the entrance the robot had. Each case fails under at least one; the work loop's
   group-behind case under the run not carried.
 
-- [ ] **Task 15: `lifecycleSim.ts` — the sims' rows on groups**
+- [x] **Task 15: `lifecycleSim.ts` — the sims' rows on groups**
 
   **Description:** `tallySongRun` reads groups where it read the cast: a section's players are the robots it has a
   spell for, the chorus-against-verse row compares those, and "never cast" is a robot no section of the setlist has
@@ -995,18 +995,35 @@ in turn (`constants/time.ts` imports nothing).
   bands lays other maps than Classic's from the same worlds.
 
   **Acceptance criteria:**
-  - [ ] The always-on rows hold on every world of the grid.
-  - [ ] The loop sim and the readiness sim run on the new step with no change to their own code.
-  - [ ] Every pinned sim row that moves is re-pinned and named in the commit.
+  - [x] The always-on rows hold on every world of the grid.
+  - [x] The loop sim and the readiness sim run on the new step with no change to their own code.
+  - [x] Every pinned sim row that moves is re-pinned and named in the commit.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/lifecycleSim.test.ts` passes.
+  - [x] `npx vitest run src/systems/lifecycleSim.test.ts` passes.
 
   **Dependencies:** Task 13.
 
   **Files:** `src/systems/lifecycleSim.ts`, `src/systems/lifecycleSim.test.ts`
 
   **Estimated scope:** S (one source file, one test file)
+
+  **As built (2026-12-04):** a section's players are `spelledIn`, the ids of its groups (a spell partway counts);
+  the casts row, the chorus against the verse and "never cast" read them, and the rows' names stay. The hand-built
+  trace now lays each section with its groups and leaves its cast as the first group alone: song 1's verse has r2 and,
+  from its third bar, r3; its chorus and outro have r0 and r1, r3, and r5 and r6. That RED was the plan's: the casts
+  row, the chorus against the verse and "never cast" (4 where 1 was right) all failed on the cast. The one pin that
+  moved is the hand trace's own verse, now 2 where it was 1, because the trace changed. No row the sims work out was
+  pinned. The bands needed no change: Task 12 already gave `runSongSim` its `bands`, and `buildSongSimRoster` hands
+  its env to `generateSongStart` as it stands, so the Trench case (other maps than Classic's on four worlds, the
+  start's included) passed on its first run and is proven by mutants. The always-on rows are re-stated at 60 and 120 BPM over the grid: every bar of a section has a group out
+  on it (`outOn`) and a robot out, a gap lays no groups and has nobody out. They passed on their first run (Task 13
+  holds them). The loop sim and the readiness sim pass with no change to their code.
+
+  Eleven mutants by hand, all killed: the casts row, the chorus's and the verse's sides of the comparison and "never
+  cast" each read from the cast; the players as the first group only, and with a spell partway left out;
+  `runSongSim`, and `buildSongSimRoster`'s start, dropping the bands; and for the always-on rows a run ending a bar
+  late, a start that sends nobody out, and a borrower's spells beginning a bar in.
 
 - [ ] **Task 16: `hudLines.ts`, `songRun.harness.ts`, `types/song.ts` — `cast`'s last readers, and the field goes**
 
