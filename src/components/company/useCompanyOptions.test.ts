@@ -1419,7 +1419,7 @@ describe('useCompanyOptions', () => {
     // HOW_BUSY Task 34: the value the section shows carries Max Intensity alone; the Journey control is gone.
     describe('the value', () => {
       it('is the first member own max intensity, and carries no journey, until an edit is recorded', () => {
-        twoDistinctMembers({ journeyMaxIntensity: 7, journey: 'fleet' });
+        twoDistinctMembers({ journeyMaxIntensity: 7 });
         const { result } = renderHook(() => useCompanyOptions('c1'));
         expect(result.current.options.pingControlsValue.journeyMaxIntensity).toBe(7);
         expect('journey' in result.current.options.pingControlsValue).toBe(false);

@@ -59,7 +59,6 @@ function robot(id: string, patch: Partial<Robot> = {}): Robot {
   return {
     id,
     compositionSeed: 0.37,
-    journey: 'own',
     journeyMaxIntensity: 0,
     octaveRange: [3, 5],
     audioAttributes: { adsr: { attack: 0.01 } },

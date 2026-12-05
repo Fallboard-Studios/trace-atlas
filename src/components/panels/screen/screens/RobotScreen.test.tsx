@@ -1531,13 +1531,13 @@ describe('RobotScreen — each section reaches the robot as before (moved from R
 
     // Max Intensity (docs/specs/MELODY_JOURNEY.md §1.9, §1.10; roadmap 92 Tasks 16, 30), in Development's place. HOW_BUSY
     // Task 34 (docs/specs/HOW_BUSY.md §1.13): the Journey control beside it is gone, so the screen hands the section
-    // neither a journey value nor its handler, whatever the robot has stored.
+    // neither a journey value nor its handler. Task 38 took the field off the robot.
     describe('Max Intensity, and no Journey (HOW_BUSY Task 34)', () => {
       const stubAttr = (name: string) => screen.getByTestId('composition-stub').getAttribute(name);
       const stored = () => useLocaleStore.getState().locales[localeId].robots.find((r) => r.id === 'r1')!;
 
       it("passes the robot's own max intensity, and neither a journey value nor a journey handler", () => {
-        selectRobot(makeRobot('r1', { journeyMaxIntensity: 9, journey: 'company' }), 'melody');
+        selectRobot(makeRobot('r1', { journeyMaxIntensity: 9 }), 'melody');
         render(<RobotScreen />);
         expect(stubAttr('data-journey-max-intensity')).toBe('9');
         expect(stubAttr('data-has-journey')).toBe('false');

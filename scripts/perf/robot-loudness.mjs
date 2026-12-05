@@ -248,7 +248,6 @@ async function installProbe(makeReader) {
       world: worldKey,
       index,
       name: robot.name,
-      journey: robot.journey,
       octaveRange: robot.octaveRange,
       middle,
       masterVolume: robot.masterVolume,

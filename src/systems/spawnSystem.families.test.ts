@@ -223,19 +223,14 @@ describe('a seeded company is a family at spawn (Company Families Task 5)', () =
   // docs/tasks/MELODY_JOURNEY.md Tasks 19 and 34 (spec §1.8, §1.9, success criterion 3): a family develops as a section.
   // HOW_BUSY Task 33: the walk is gone, and with it the case that drove it over a 100-measure run ("the members of a
   // company share one journey key ... at every measure"). Task 24's "two members of a seeded company at one fullness
-  // make the same rhythm changes" holds what it held, with "a member's max intensity is its founder's" below.
-  describe('the melody journey over the grid (roadmap 92 Tasks 19 and 34)', () => {
+  // make the same rhythm changes" holds what it held, with "a member's max intensity is its founder's" below. HOW_BUSY
+  // Task 38: the Journey field is gone, and with it the case that put a company's robots on Company.
+  describe('max intensity over the grid (roadmap 92 Tasks 19 and 34)', () => {
     const WORLDS = SIM_SEED_COORDS.map(({ x, y }) => {
       const { localeId } = spawnWorld(x, y);
       spawnInitialCompanies(localeId);
       const { robots, companies } = useLocaleStore.getState().getLocaleById(localeId)!;
       return { key: `${x}:${y}`, x, y, robots, companies };
-    });
-    it('every robot of a seeded company, founder included, is on Company; every freelancer on Fleet', () => {
-      for (const { key, robots, companies } of WORLDS) {
-        const members = new Set(companies.flatMap((c) => c.robotIds));
-        for (const robot of robots) expect(robot.journey, `${key} ${robot.id}`).toBe(members.has(robot.id) ? 'company' : 'fleet');
-      }
     });
 
     it('a member\'s max intensity is its founder\'s', () => {
@@ -250,10 +245,10 @@ describe('a seeded company is a family at spawn (Company Families Task 5)', () =
       expect(members).toBeGreaterThan(100); // precondition
     });
 
-    it('a spawned roster equals its baseline in both settings', () => {
+    it('a spawned roster equals its baseline in max intensity', () => {
       for (const { key, x, y, robots } of WORLDS) {
         const baselines = generateRobotRosterBaseline(simNoiseMap(x, y), robots.length);
-        expect(robots.map((r) => [r.journeyMaxIntensity, r.journey]), key).toEqual(baselines.map((b) => [b.journeyMaxIntensity, b.journey]));
+        expect(robots.map((r) => r.journeyMaxIntensity), key).toEqual(baselines.map((b) => b.journeyMaxIntensity));
       }
     });
 

@@ -114,7 +114,6 @@ function makeBaseline(overrides: Partial<RobotAudioBaseline> = {}): RobotAudioBa
     noteVariance: { active: true, value: 2 },
     pitchRepeat: 65,
     journeyMaxIntensity: 8,
-    journey: 'own',
     lfoLinks: makeDefaultLfoLinks(),
     reverbSend: 0.3,
     delaySend: 0.1,
@@ -144,7 +143,6 @@ function makeLiveRobot(baseline: RobotAudioBaseline, overrides: Partial<Robot> =
     noteVariance: baseline.noteVariance,
     pitchRepeat: baseline.pitchRepeat,
     journeyMaxIntensity: baseline.journeyMaxIntensity,
-    journey: baseline.journey,
     reverbSend: baseline.reverbSend,
     delaySend: baseline.delaySend,
     gritSend: baseline.gritSend,
@@ -213,8 +211,8 @@ describe('computeRobotAudioOverrideDiff', () => {
   });
 
   // docs/tasks/MELODY_JOURNEY.md Tasks 20 and 35 (spec §1.9): max intensity diffs like pitchRepeat. Journey diffed the
-  // same way until HOW_BUSY Task 37 (spec §1.13): the save no longer has a journey key.
-  describe('max intensity, and no journey (roadmap 92 Tasks 20 and 35; HOW_BUSY Task 37)', () => {
+  // same way until HOW_BUSY Task 37 (spec §1.13), and Task 38 took the field off the robot.
+  describe('max intensity (roadmap 92 Tasks 20 and 35; HOW_BUSY Tasks 37 and 38)', () => {
     it('diffs max intensity alone when only max intensity changed, a 0 and the top included', () => {
       const baseline = makeBaseline();
       expect(computeRobotAudioOverrideDiff(makeLiveRobot(baseline, { journeyMaxIntensity: 3 }), baseline)).toEqual({ journeyMaxIntensity: 3 });
@@ -222,28 +220,17 @@ describe('computeRobotAudioOverrideDiff', () => {
       expect(computeRobotAudioOverrideDiff(makeLiveRobot(baseline, { journeyMaxIntensity: 16 }), baseline)).toEqual({ journeyMaxIntensity: 16 });
     });
 
-    it.each(['company', 'fleet'] as const)('a robot whose journey (%s) differs from its baseline writes no override for it', (journey) => {
-      const baseline = makeBaseline();
-      expect(computeRobotAudioOverrideDiff(makeLiveRobot(baseline, { journey }), baseline)).toEqual({});
-    });
-
-    it('a journey that differs beside a max intensity that differs writes the max intensity alone', () => {
-      const baseline = makeBaseline();
-      expect(computeRobotAudioOverrideDiff(makeLiveRobot(baseline, { journeyMaxIntensity: 3, journey: 'fleet' }), baseline)).toEqual({ journeyMaxIntensity: 3 });
-    });
-
-    it('a robot at its seeded values writes neither key, a Company baseline at 0 included', () => {
-      const baseline = makeBaseline({ journeyMaxIntensity: 0, journey: 'company' });
+    it('a robot at its seeded value writes no key, a baseline at 0 included', () => {
+      const baseline = makeBaseline({ journeyMaxIntensity: 0 });
       const diff = computeRobotAudioOverrideDiff(makeLiveRobot(baseline), baseline);
       expect(diff).toEqual({});
     });
 
-    it('a live robot that carries neither field writes no key, never an undefined-valued one', () => {
+    it('a live robot that carries no max intensity writes no key, never an undefined-valued one', () => {
       const baseline = makeBaseline();
-      const { journeyMaxIntensity: _m, journey: _j, ...bare } = makeLiveRobot(baseline);
+      const { journeyMaxIntensity: _m, ...bare } = makeLiveRobot(baseline);
       const diff = computeRobotAudioOverrideDiff(bare as Robot, baseline);
       expect('journeyMaxIntensity' in diff).toBe(false);
-      expect('journey' in diff).toBe(false);
     });
   });
 
@@ -1690,8 +1677,9 @@ describe('applySessionPayload', () => {
 
   // docs/tasks/MELODY_JOURNEY.md Tasks 20 and 35 (spec §1.9): max intensity saved as an override of the seeded baseline,
   // restored by a write alone (the engine reads it as it plays). Journey was saved the same way until HOW_BUSY Task 37
-  // (spec §1.13): a save that carries it loads with the key ignored, as `tuneAmount` is.
-  describe('max intensity across a session restore, and journey ignored (roadmap 92 Tasks 20 and 35; HOW_BUSY Task 37)', () => {
+  // (spec §1.13): a save that carries it loads with the key ignored, as `tuneAmount` is, and since Task 38 no robot
+  // carries the field.
+  describe('max intensity across a session restore, and journey ignored (roadmap 92 Tasks 20 and 35; HOW_BUSY Tasks 37 and 38)', () => {
     afterEach(() => {
       vi.restoreAllMocks();
     });
@@ -1707,7 +1695,7 @@ describe('applySessionPayload', () => {
     }
     const stored = (id: string) => currentLocale()!.robots.find((r) => r.id === id)!;
     const shifted = (payload: SessionPayload): SessionPayload => ({ ...payload, coordinates: { x: payload.coordinates.x + 500, y: payload.coordinates.y + 500 } });
-    const settingsOf = (robots: readonly Robot[]) => Object.fromEntries(robots.map((r) => [r.id, [r.journeyMaxIntensity, r.journey]]));
+    const settingsOf = (robots: readonly Robot[]) => Object.fromEntries(robots.map((r) => [r.id, r.journeyMaxIntensity]));
     /** A whole number of the slider no robot in `robots` holds, so an edit to it cannot coincide with a seeded value. */
     const unheld = (robots: readonly Robot[]) => [13, 11, 7, 3].find((m) => robots.every((r) => r.journeyMaxIntensity !== m))!;
 
@@ -1718,12 +1706,11 @@ describe('applySessionPayload', () => {
       expect(buildSessionPayload().robotOverrides).toEqual({});
     });
 
-    it('save, edit, wipe and load brings back max intensity on a robot; a journey edit beside it is not saved', () => {
+    it('save, edit, wipe and load brings back max intensity on a robot, which carries no journey', () => {
       const { localeId, robots } = seededWorld();
       const robot = robots[0];
       const value = unheld(robots);
-      // 'own' is never seeded (a company member spawns on Company, every other robot on Fleet), so this is an edit.
-      useLocaleStore.getState().updateRobot(localeId, robot.id, { journeyMaxIntensity: value, journey: 'own' });
+      useLocaleStore.getState().updateRobot(localeId, robot.id, { journeyMaxIntensity: value });
       const payload = buildSessionPayload();
       expect(payload.robotOverrides[robot.id]).toEqual({ journeyMaxIntensity: value });
 
@@ -1731,18 +1718,11 @@ describe('applySessionPayload', () => {
       applySessionPayload(payload);
 
       expect(stored(robot.id).journeyMaxIntensity).toBe(value);
-      expect(stored(robot.id).journey).toBe(robot.journey);
-    });
-
-    it('a robot whose only edit is its journey writes no override entry at all', () => {
-      const { localeId, robots } = seededWorld();
-      useLocaleStore.getState().updateRobot(localeId, robots[0].id, { journey: 'own' });
-      expect(stored(robots[0].id).journey).toBe('own'); // precondition: the store took the edit
-      expect(buildSessionPayload().robotOverrides).toEqual({});
+      expect('journey' in stored(robot.id)).toBe(false);
     });
 
     it.each(['own', 'company', 'fleet'] as const)(
-      'a payload whose override carries journey %s is applied, and the robot keeps the journey it had',
+      'a payload whose override carries journey %s loads, and the robot has no journey field',
       (journey) => {
         const { robots } = seededWorld();
         const robot = robots[0];
@@ -1755,11 +1735,11 @@ describe('applySessionPayload', () => {
 
         expect(stored(robot.id).rhythmicDensity).toBe(3);
         expect(stored(robot.id).journeyMaxIntensity).toBe(value);
-        expect(stored(robot.id).journey).toBe(robot.journey);
+        expect('journey' in stored(robot.id)).toBe(false);
       },
     );
 
-    it('a max intensity of 0 on a seeded journeying robot is saved and comes back', () => {
+    it('a max intensity of 0 on a robot seeded above 0 is saved and comes back', () => {
       const { localeId, robots } = seededWorld();
       const robot = robots.find((r) => r.journeyMaxIntensity! > 0)!;
       useLocaleStore.getState().updateRobot(localeId, robot.id, { journeyMaxIntensity: 0 });
@@ -1827,7 +1807,7 @@ describe('applySessionPayload', () => {
 
         expect(stored(robot.id).rhythmicDensity, String(badValue)).toBe(3);
         expect(stored(robot.id).journeyMaxIntensity, String(badValue)).toBe(robot.journeyMaxIntensity);
-        expect(stored(robot.id).journey, String(badValue)).toBe(robot.journey);
+        expect('journey' in stored(robot.id), String(badValue)).toBe(false);
       }
     });
 

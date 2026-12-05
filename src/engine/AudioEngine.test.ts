@@ -8354,7 +8354,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
 
     it('with no song on the locale every robot plays its home melody at every measure, whatever its Max Intensity (HOW_BUSY Tasks 24, 25)', async () => {
       const deep = developing('deep', { journeyMaxIntensity: 16 });
-      const zero = developing('zero', { journeyMaxIntensity: 0, journey: 'fleet' });
+      const zero = developing('zero', { journeyMaxIntensity: 0 });
       const none = robotFixture('none', { octaveRange: RANGE }) as Stored;
       const { AudioEngine, played, expected, development } = await setupMelody([deep, zero, none]);
       AudioEngine.registerRobotMelody('deep', HOME as never);

@@ -2336,7 +2336,7 @@ and docking sampled once a second; a scratch probe, not committed):
     - the diff drops a Max Intensity of 0
   - **Checks:** `src/utils` and `src/stores`: 54 files, 2,360 pass. Types and lint are clean.
 
-- [ ] **Task 38: `Robot.ts`, `localeStore.ts`, `spawnSystem.ts` — the Journey field goes**
+- [x] **Task 38: `Robot.ts`, `localeStore.ts`, `spawnSystem.ts` — the Journey field goes**
 
   **Description:** `Robot.journey`, `JourneySetting`, `JOURNEY_SETTINGS` and `DEFAULT_JOURNEY` go, with the store's
   normaliser branch and spawn's four writes, in one commit: `generateRobotAudioBaseline`'s `'fleet'`,
@@ -2352,12 +2352,12 @@ and docking sampled once a second; a scratch probe, not committed):
   settings" (now Max Intensity alone). Test fixtures that set the field lose it; the compiler lists them.
 
   **Acceptance criteria:**
-  - [ ] No source names `journey` as a robot's field; `journeyMaxIntensity` is untouched everywhere.
-  - [ ] A spawned roster still equals its baseline field for field (the existing case).
-  - [ ] An untouched world still shares as a link with no overrides.
+  - [x] No source names `journey` as a robot's field; `journeyMaxIntensity` is untouched everywhere.
+  - [x] A spawned roster still equals its baseline field for field (the existing case).
+  - [x] An untouched world still shares as a link with no overrides.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems src/stores src/utils/sessionDiff.test.ts src/utils/worldDiffCodec.test.ts`
+  - [x] `npx vitest run src/systems src/stores src/utils/sessionDiff.test.ts src/utils/worldDiffCodec.test.ts`
         passes.
 
   **Dependencies:** Tasks 33, 35, 37.
@@ -2368,6 +2368,64 @@ and docking sampled once a second; a scratch probe, not committed):
   fixtures the compiler lists
 
   **Estimated scope:** M (four source files, one script, four test files; fixture lines beyond them)
+
+  **As built (2026-12-05):**
+  - **The source:**
+    - `Robot.ts` loses `JourneySetting`, `JOURNEY_SETTINGS` and `Robot.journey`.
+    - `constants/index.ts` loses `DEFAULT_JOURNEY`. Its section heading is now "Max Intensity and the performance".
+    - `localeStore.ts` loses its normaliser branch, and its comment on Max Intensity now cites HOW_BUSY §1.13.
+    - `spawnSystem.ts` loses `RobotAudioBaseline.journey` and the four writes: the audio baseline's `'fleet'`, the
+      roster baseline's `'company'` loop, `spawnRobot`'s `'fleet'` and `spawnInitialCompanies`' `'company'`. The
+      last write is back to `{ companyId: company.id }`, as before roadmap 92 Task 19.
+    - `robot-loudness.mjs` stops reporting `journey`.
+
+    Task 33 left two things here, both done: `DEFAULT_JOURNEY` with its heading, and the families describe's title.
+  - **RED:** 10 failures, every one a robot or a baseline that still carried `journey`.
+    - `spawnSystem.test.ts`, five cases now check "no journey":
+      - an original
+      - a member
+      - the no-locale fallback
+      - `spawnInitialCompanies` over founders, members and freelancers
+      - `generateRobotRosterBaseline`
+    - `sessionDiff.test.ts`, five more:
+      - the save-and-load of Max Intensity: the robot has no `journey`
+      - an old payload carrying each of the three settings: it loads and the robot has no such field
+      - the bad-value case
+  - **Cases removed (eight):**
+    - `localeStore.test.ts`, the three "journey normalisation" cases
+    - `spawnSystem.families.test.ts`, "every robot of a seeded company, founder included, is on Company; every
+      freelancer on Fleet"
+    - `sessionDiff.test.ts`, the four journey-edit cases Task 37 added, which have no field to edit now: the
+      Company/Fleet it.each (two rows), "a journey that differs beside a max intensity", and "a robot whose only edit is
+      its journey"
+  - **Re-pinned:**
+    - The families case "a spawned roster equals its baseline in both settings" is now "in max intensity".
+    - In `sessionDiff.test.ts`:
+      - the seeded-value and bare-robot unit cases, now Max Intensity alone
+      - `settingsOf`, now Max Intensity alone
+      - the company-wide restore
+    - Two describe titles name Tasks 37 and 38.
+  - **Fixtures:**
+    - The compiler listed eight lines of `spawnSystem.test.ts`'s Classic parity roster, plus one line each in
+      `useCompanyOptions.test.ts` and `RobotScreen.test.tsx`.
+    - Two more set the field behind a cast, where the compiler could not see them: `melodyRegistry.test.ts`'s
+      `robot()` and an `AudioEngine.test.ts` fixture. Both went too.
+    - The save test's `makeBaseline` and `makeLiveRobot` lost the field.
+  - **Mutants:** 6 of 6 killed. Each mutant did one of these:
+    - `spawnRobot` writes `'fleet'`
+    - `spawnInitialCompanies` writes `'company'`
+    - the audio baseline writes `'fleet'`
+    - the roster baseline writes `'company'`
+    - the apply writes a payload's `journey`
+    - the baseline loses Max Intensity
+
+    The first mutant was skipped on its first run, because its `from` text matched twice. It was rerun with more
+    context and killed.
+  - **Checks:**
+    - The Verification's run: 48 files, 3,883 pass, 1 skipped.
+    - The engine, company, screen, robot and `src/utils` tests: 89 files, 4,542 pass.
+    - `node --check` on the loudness probe is clean.
+    - Types and lint are clean.
 
 - [ ] **Task 39: `content/copy/probe.ts` — Max Intensity's help, a stand-in**
 

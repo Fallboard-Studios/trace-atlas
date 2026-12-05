@@ -211,10 +211,8 @@ export const RECALL_LEAD_SECONDS = 24;
 export const BATTERY_EASE_SHARE = 0.125;
 
 // ========================================
-// THE MELODY JOURNEY (docs/specs/MELODY_JOURNEY.md)
+// MAX INTENSITY AND THE PERFORMANCE (docs/specs/HOW_BUSY.md; the melody journey, docs/specs/MELODY_JOURNEY.md, before it)
 // ========================================
-/** What an absent `Robot.journey` reads as (§1.9): travelling alone. */
-export const DEFAULT_JOURNEY = 'own';
 /** A robot's Max Intensity (§1.9; docs/specs/HOW_BUSY.md §1.13): the whole changes over its melody as written it plays
  *  at a fullness of 100, 0 to 16 (the sixteen notes a measure can hold). Absent reads as 0, so a robot built by hand
  *  never plays busier than written. */
