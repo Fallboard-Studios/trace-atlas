@@ -13,7 +13,8 @@ first on a low Robot Load (new Tasks 18b and 30b), **Q7** "as written" is a full
 24). §7.1's ten were put to him in plain terms and none was struck; §7.3's numbers stand as first cuts for Gate A.
 Every code claim was read on `docs/how-busy-intent` (on `main` at d8a9940b) the same day.
 
-**Built so far:** Phases 1 to 4 (Tasks 1 to 21, with 18b) on `feature/how-busy`, 2026-12-04, unpushed.
+**Built so far:** Phases 1 to 5 on `feature/how-busy`, 2026-12-04, unpushed: Tasks 1 to 21 with 18b, and 23 to 30
+with 30b. Task 22 waits on Gate A.
 - Checkpoint A's checks ran clean.
 - Checkpoint B's ran too, but the full suite exits 1 on backlog 66's worker timeout with no test failing (see the
   checkpoint).
@@ -21,9 +22,12 @@ Every code claim was read on `docs/how-busy-intent` (on `main` at d8a9940b) the 
   checkpoint).
 - Checkpoint D's checks ran clean on the second full run (see the checkpoint).
 - The busy run is in Results under "Gate A", and every §5.5 number is MET.
+- Checkpoint E's checks ran clean on the first full run, and the headless look on Kryndara met its three points (see
+  the checkpoint).
 
-The three reads are Crawford's. **Next: Gate A**, his read of the run, then Task 22 at his word. These are his to
-look at, each under its task's "As built" or its checkpoint:
+The three reads are Crawford's. **Next: Gate A**, his read of the run, then Task 22 at his word. Phase 5 was built
+at his word before Gate A, and Checkpoint E's review is his too, before Phase 6. These are his to look at, each
+under its task's "As built" or its checkpoint:
 - From Phase 1:
   - Anchor's column names two song keys, not three (Task 2).
   - "Within 2 of the song map" holds for 99.9 % of songs, not all: it fails where a point is held at 0 or 100
@@ -46,6 +50,17 @@ look at, each under its task's "As built" or its checkpoint:
   - Back-to-verse peaks on its outro in 65 of 141 songs.
   - Four themes (float, trench, floe, openWater) have one to three songs never at as written.
   - The full suite's first run timed out 7 tests (backlog 66). They pass alone, and the second run is clean.
+- From Phase 5:
+  - Task 25's thirteenth case (200 BPM) came after its code; its mutant proves it.
+  - Task 29's `writeBusLifts` skips a robot with a station fade, a guard the plan did not name, so a fade in's
+    first write cannot cut the station's ramp.
+  - Task 30's cases all passed on their first run, so each is proven by a hand-run mutant.
+  - Around a bar line the engine's seats and `useIsChair`'s can differ for a moment, as the seats always could
+    (Task 27).
+  - On the look, Kryndara's company 1 never got busier: its attack moved slow while it played, and the floor that
+    gives held its bar as written (Checkpoint E).
+  - The look on Kryndara had 2,742 underruns in three minutes, headless and not measured against `main`
+    (Checkpoint E).
 
 ## Overview
 
@@ -1916,11 +1931,47 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
     readmission): the new cases check the standing-by list the engine is handed, not the voices.
 
 ### Checkpoint E: fullness in the engine
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean (full suite, production bundle).
-- [ ] Look and a first listen of Claude's own, headless, on Kryndara (12, 68): every robot out reaches
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean (full suite, production bundle).
+- [x] Look and a first listen of Claude's own, headless, on Kryndara (12, 68): every robot out reaches
       `scheduleNote`, a group behind's notes are fewer than the group in front's in a low bracket, no console
       error. Flagged if not done this session. The judging listen is Gate B's, not this.
 - [ ] Reviewed with Crawford before Phase 6.
+
+**Ran (2026-12-04), at `9bd6b458`:** the types are clean, and lint has 0 errors (the same 4 warnings, in
+`Scenery.tsx` and `gemShape.tsx`, which this branch does not touch). The full suite's first run, alone: 381 files,
+15,728 pass, 0 fail, 1 skipped (`lifecycleSim.test.ts`'s door report, skipped before this branch), exit 0, 254 s.
+The production build: exit 0.
+
+**The look** (headless Chrome on the dev server, `?debug&seed=kr1nd4ra&x=12&y=68`, three minutes from power on;
+every note the engine handed `AudioEngine.scheduleNote` counted by robot and bar, the laid section, each robot's part
+and docking sampled once a second; a scratch probe, not committed):
+- **What played:** bars 0 to 60 of song 0, the intro (12 bars, two groups, the one behind on its own melodies) and
+  three 24-bar sections. Every spell ran its section whole, so no join or leave partway showed, as Checkpoint C
+  found.
+- **Every robot out reached `scheduleNote`:** all 12 were out at some point, and none was out (Active or Recalled)
+  for a bar without notes in it.
+- **No console error** and no exception.
+- **The low bracket:** 16 bars rated under 50 with a group behind out. The group in front played 6.1 notes a robot a
+  bar, the group behind 5.2. On bars 36 to 59 (rated 46 to 52) that is fullness at work. The freelancers behind,
+  at 18 to 22, play under their bars as written: Solar Tide 12 to 14 of 16, Tidal Pilot 4 of 5, Drift Tide 3 or 4 of
+  4. Company 0 in front, at 28 to 33, plays its seats at 6 or 7. On bars 1 and 2 the difference is the melodies':
+  company 1 behind is at 21.5 and 22.4, which rounds to its bar as written.
+
+**Worth his eye:**
+- **Company 1 never got busier.** On bars 6 to 35 its parts put it at positions 1 to 3 (fullness 29 to 44), yet its
+  four robots played their 4-note bar as written on every bar. Its stored attack moves while the world plays: 0.55 s
+  on bar 1, 1.15 s on bar 9. That raises its floor from 2 sixteenths to 4 (`developmentOptionsOf`, at the theme's bpm
+  top of 100). At 4 its bar (lengths `2 4 4 1`) has nothing busier to make: no note splits to the floor or over,
+  and no gap fits a fill. At a floor of 2 the same bar takes 5, 6 and 7 notes at positions 1 to 3. No LFO link
+  reaches the attack. A swell, which writes a robot's ADSR to the store, is the likely mover, but that is not
+  confirmed. The floor is §1.13's, read from the stored attack as the journey read it; this phase did not change it.
+- **Elsewhere the busy side is the robots' settings:** three of the four freelancers have Max Intensity 0, and
+  Solar Tide (14) already plays all sixteen sixteenths. Company 0 (Max Intensity 7) is the one group seen busier:
+  7 notes at position 1, against 6 as written.
+- **Underruns:** 2,742 in the three minutes (33 s of them), with the HUD's clock at x0.67 at the end. The first look
+  used the coordinates without the seed (`t4zq1zmh`), which laid the same roster and song. It had 8 underruns, with 7
+  of 16 voices in use against 13 on Kryndara. These are one headless run each, muted, and not measured against
+  `main`.
 
 ---
 
