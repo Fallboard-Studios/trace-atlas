@@ -8,7 +8,7 @@ import { BYPASS_KEYS } from '../../engine/audioEngine/bypassCell';
 import { initDiagState, type DiagState } from '../../utils/audioHealth';
 import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
 import { songOf } from '../../engine/songForm';
-import type { SongState } from '../../types/song';
+import type { LaidGroup, SongState } from '../../types/song';
 
 // ========================================
 // HELPERS
@@ -530,13 +530,16 @@ describe('buildHudLines — the song line (roadmap 97 Task 34)', () => {
     expect(songLines(buildHudLines(snap(), { seed: null, x: undefined, y: undefined, song: inChorus, measure: 204 }, 0))).toEqual(['song -']);
   });
 
-  it('the other lines are unchanged, and the song line sits after the underruns, before the events', () => {
+  // HOW_BUSY Task 31 moved the line after it: the busy line now sits between the song line and the seats line, and
+  // reads the song too, so it is left out of the lines compared.
+  it('the other lines are unchanged, and the song line sits after the underruns, before the busy line', () => {
+    const songOrBusy = (l: string) => l.startsWith('song ') || l.startsWith('busy ');
     const without = buildHudLines(snap(), at00, 0);
     const withSong = buildHudLines(snap(), { ...at00, song: inChorus, measure: 204 }, 0);
-    expect(withSong.filter((l) => !l.startsWith('song '))).toEqual(without.filter((l) => !l.startsWith('song ')));
+    expect(withSong.filter((l) => !songOrBusy(l))).toEqual(without.filter((l) => !songOrBusy(l)));
     const line = withSong.findIndex((l) => l.startsWith('song '));
     expect(withSong[line - 1]).toMatch(/^underruns /);
-    expect(withSong[line + 1]).toMatch(/^seats /);
+    expect(withSong[line + 1]).toMatch(/^busy /);
   });
 });
 
@@ -581,13 +584,124 @@ describe('buildHudLines — the seats line (roadmap 99 Task 19)', () => {
     expect(seatsOf(undefined)).toEqual(['seats -']);
   });
 
-  it('the other lines are unchanged, and the seats line sits after the song line, before the events', () => {
+  // HOW_BUSY Task 31 moved the line before it: the busy line now sits between the song line and the seats line.
+  it('the other lines are unchanged, and the seats line sits after the busy line, before the events', () => {
     const without = buildHudLines(snap(), at00, 0);
     const withSeats = buildHudLines(snap(), { ...at00, robots: [robot('A', 'c1'), robot('B', 'c1')] }, 0);
     expect(withSeats.filter((l) => !l.startsWith('seats'))).toEqual(without.filter((l) => !l.startsWith('seats')));
     const line = withSeats.findIndex((l) => l.startsWith('seats'));
-    expect(withSeats[line - 1]).toMatch(/^song /);
+    expect(withSeats[line - 1]).toMatch(/^busy /);
     expect(withSeats[line + 1]).toMatch(/no events/);
     expect(withSeats).toHaveLength(without.length);
+  });
+});
+
+// HOW_BUSY Task 31 (docs/specs/HOW_BUSY.md §1.14, A18): one line names what the song asks for on the bar, read from the
+// locale's laid section as the engine reads it: the rating, then each group out by its first robot's name, the group
+// in front first, with its fullness rounded; `own` after a company on its members' own melodies; `fade k/N` on the bars
+// of a fade in. The fullness here is worked by hand from spec §1.6 (up to a rating of 50 the groups out share the
+// rating by weight; a fading group's weight counts by its share at the bar's end), not read from sectionGroups.ts.
+describe('buildHudLines — the busy line (HOW_BUSY Task 31)', () => {
+  const at00 = { seed: 'bravo', x: 0, y: 0 };
+  const OUT = { docking: 'active', activity: 'working' } as const;
+  const robot = (id: string, name: string, companyId?: string) => ({ id, name, companyId, ...OUT });
+  // Company c1 (a, b), company c2 (c, d), freelancers e and f, in a roster that puts a freelancer first.
+  const roster = [
+    robot('e', 'Drift Tide'),
+    robot('a', 'Solar Seeker', 'c1'),
+    robot('c', 'Glass Pilot', 'c2'),
+    robot('b', 'Tidal Pilot', 'c1'),
+    robot('d', 'Null Nomad', 'c2'),
+    robot('f', 'Solar Tide'),
+  ];
+  const whole = (ids: string[], weight: number, extra: Partial<LaidGroup> = {}): LaidGroup => ({ ids, from: 200, to: 215, weight, ...extra });
+  const songWith = (groups: LaidGroup[], map = [48, 48]): SongState => ({
+    songIndex: 1,
+    section: { index: 0, start: 200, bars: 16, hold: 2, map, take: 1, groups },
+  });
+  // `null` for no roster: a default parameter would turn an explicit undefined back into the roster.
+  const busyOf = (song: SongState | undefined, measure: number | undefined, robots: typeof roster | null = roster) =>
+    buildHudLines(snap(), { ...at00, song, measure, robots: robots ?? undefined }, 0).filter((l) => l.startsWith('busy'));
+
+  it('one group: the rating, then the group by its first robot with the whole rating as its fullness', () => {
+    expect(busyOf(songWith([whole(['a', 'b'], 1.5)], [58, 58]), 204)).toEqual(['busy 58 · Solar Seeker 58']);
+  });
+
+  it('reads the rating on the bar from the section map, first point on the first bar, last on the last', () => {
+    const climbing = songWith([whole(['a', 'b'], 1)], [40, 70]);
+    expect(busyOf(climbing, 200)).toEqual(['busy 40 · Solar Seeker 40']);
+    expect(busyOf(climbing, 215)).toEqual(['busy 70 · Solar Seeker 70']);
+  });
+
+  it('three groups: the group in front first, then the others in their laid order, each sharing the rating by weight', () => {
+    const three = songWith([whole(['c', 'd'], 2), whole(['a', 'b'], 1), whole(['e', 'f'], 1)]);
+    expect(busyOf(three, 204)).toEqual(['busy 48 · Glass Pilot 24 · Solar Seeker 12 · Drift Tide 12']);
+  });
+
+  it('rounds each fullness to a whole number', () => {
+    // 48 shared 1 : 1.5 is 19.2 and 28.8.
+    const uneven = songWith([whole(['c', 'd'], 1), whole(['a', 'b'], 1.5)]);
+    expect(busyOf(uneven, 204)).toEqual(['busy 48 · Glass Pilot 19 · Solar Seeker 29']);
+  });
+
+  it('marks own after a company on its own melodies, and never after a group of freelancers alone', () => {
+    const own = songWith([whole(['c', 'd'], 2), whole(['a', 'b'], 1, { own: true }), whole(['e', 'f'], 1, { own: true })]);
+    expect(busyOf(own, 204)).toEqual(['busy 48 · Glass Pilot 24 · Solar Seeker 12 own · Drift Tide 12']);
+  });
+
+  it('marks own after a group of a company and freelancers on its own melodies: the company members sing their own', () => {
+    const mixed = songWith([whole(['c', 'd'], 1), whole(['e', 'a', 'b', 'f'], 1, { own: true })]);
+    expect(busyOf(mixed, 204)).toEqual(['busy 48 · Glass Pilot 24 · Drift Tide 24 own']);
+  });
+
+  it('on each bar of a fade in: fade k/N after the joining group, its weight counted by its share at the bar end', () => {
+    const fading = songWith([whole(['c', 'd'], 1), { ids: ['a', 'b'], from: 208, to: 215, weight: 1, fadeBars: 3 }]);
+    expect(busyOf(fading, 207)).toEqual(['busy 48 · Glass Pilot 48']);
+    expect(busyOf(fading, 208)).toEqual(['busy 48 · Glass Pilot 36 · Solar Seeker 12 fade 1/3']);
+    expect(busyOf(fading, 209)).toEqual(['busy 48 · Glass Pilot 29 · Solar Seeker 19 fade 2/3']);
+    expect(busyOf(fading, 210)).toEqual(['busy 48 · Glass Pilot 24 · Solar Seeker 24 fade 3/3']);
+    expect(busyOf(fading, 211)).toEqual(['busy 48 · Glass Pilot 24 · Solar Seeker 24']);
+  });
+
+  it('a group on its own melodies that fades in reads own, then the fade', () => {
+    const both = songWith([whole(['c', 'd'], 1), { ids: ['a', 'b'], from: 208, to: 215, weight: 1, fadeBars: 2, own: true }]);
+    expect(busyOf(both, 208)).toEqual(['busy 48 · Glass Pilot 32 · Solar Seeker 16 own fade 1/2']);
+  });
+
+  it('a group whose spell has ended is not on the line', () => {
+    const leaving = songWith([whole(['c', 'd'], 1), { ids: ['a', 'b'], from: 200, to: 207, weight: 1 }]);
+    expect(busyOf(leaving, 207)).toEqual(['busy 48 · Glass Pilot 24 · Solar Seeker 24']);
+    expect(busyOf(leaving, 208)).toEqual(['busy 48 · Glass Pilot 48']);
+  });
+
+  it('with no roster, names each group by its first robot id and marks nothing own', () => {
+    const own = songWith([whole(['c', 'd'], 2), whole(['a', 'b'], 1, { own: true }), whole(['e', 'f'], 1)]);
+    expect(busyOf(own, 204, null)).toEqual(['busy 48 · c 24 · a 12 · e 12']);
+  });
+
+  it('in a gap, with no song or with no measure, shows a dash', () => {
+    const gap: SongState = { songIndex: 1, section: { index: 9, start: 300, bars: 9, hold: 4, map: [], take: 0, groups: [] } };
+    expect(busyOf(gap, 302)).toEqual(['busy -']);
+    expect(busyOf(undefined, 204)).toEqual(['busy -']);
+    expect(busyOf(songWith([whole(['a', 'b'], 1)]), undefined)).toEqual(['busy -']);
+  });
+
+  it('is one line, between the song line and the seats line', () => {
+    const lines = buildHudLines(snap(), { ...at00, song: songWith([whole(['a', 'b'], 1)]), measure: 204, robots: roster }, 0);
+    expect(lines.filter((l) => l.startsWith('busy'))).toHaveLength(1);
+    const line = lines.findIndex((l) => l.startsWith('busy'));
+    expect(lines[line - 1]).toMatch(/^song /);
+    expect(lines[line + 1]).toMatch(/^seats /);
+  });
+
+  // The seats line reads seatsAt as the engine does since Task 27: a company the section laid on its own melodies
+  // has no seats.
+  it('the seats line leaves out a company on its own melodies, as the engine seats it', () => {
+    const seatsOf = (song: SongState) =>
+      buildHudLines(snap(), { ...at00, song, measure: 204, robots: roster }, 0).filter((l) => l.startsWith('seats'));
+    const bySeat = songWith([whole(['c', 'd'], 2), whole(['a', 'b'], 1), whole(['e', 'f'], 1)]);
+    const onOwn = songWith([whole(['c', 'd'], 2), whole(['a', 'b'], 1, { own: true }), whole(['e', 'f'], 1)]);
+    expect(seatsOf(bySeat)).toEqual(['seats Solar Seeker L · Tidal Pilot 2 | Glass Pilot L · Null Nomad 2']);
+    expect(seatsOf(onOwn)).toEqual(['seats Glass Pilot L · Null Nomad 2']);
   });
 });

@@ -1977,7 +1977,7 @@ and docking sampled once a second; a scratch probe, not committed):
 
 ## Phase 6: The overlay, Journey's removal and the runs
 
-- [ ] **Task 31: `hudLines.ts` — the `?debug` busy line**
+- [x] **Task 31: `hudLines.ts` — the `?debug` busy line**
 
   **Description:** One line after the song line (spec §1.14, A18), from the locale's song, the measure and the
   roster the overlay already holds: the rating, then each group out on the bar by its first robot's name, the
@@ -1988,18 +1988,34 @@ and docking sampled once a second; a scratch probe, not committed):
   group on its own melodies, on each bar of a fade, and in a gap; it sits between the song line and the seats line.
 
   **Acceptance criteria:**
-  - [ ] The numbers are `ratingAt` and `partsAt` of the same laid section the engine reads.
-  - [ ] A freelancer group is never marked `own`.
-  - [ ] It is a dev overlay line only: nothing on the Deck reads it.
+  - [x] The numbers are `ratingAt` and `partsAt` of the same laid section the engine reads.
+  - [x] A freelancer group is never marked `own`.
+  - [x] It is a dev overlay line only: nothing on the Deck reads it.
 
   **Verification:**
-  - [ ] `npx vitest run src/components/debug` passes.
+  - [x] `npx vitest run src/components/debug` passes.
 
   **Dependencies:** Tasks 11, 16.
 
   **Files:** `src/components/debug/hudLines.ts`, `src/components/debug/hudLines.test.ts`
 
   **Estimated scope:** S (one function, one test file)
+
+  **As built (2026-12-05):** RED first: 15 cases failed, 13 new and two placement pins that moved. The song line's
+  case now expects the busy line after it, and leaves the busy line out of the lines it compares. The seats line's
+  case expects the busy line before it.
+  - **The fullness in the cases is worked by hand** from §1.6, not read from `sectionGroups.ts`. For example, a fade
+    of 3 bars at a rating of 48 with weights 1 and 1 reads 36 and 12, then 29 and 19, then 24 and 24.
+  - **Claude's:** `own` is marked on a group laid `own` that holds a company member, so a group of the fourth company
+    and the freelancers is marked. A group of freelancers alone never is. With no roster, a group is named by its
+    first robot's id and nothing is marked `own`. The fade's `k/N` is from the group's `fadeBars` and the bar of its
+    spell.
+  - **Beyond the plan: the seats line now reads `ownIds`.** It called `seatsAt(robots)`, so since Task 27 it seated a
+    company the section laid on its own melodies, which the engine does not seat. It now reads
+    `seatsAt(robots, ownIds(song.section))`, as the engine and `useIsChair` do. This came with its own RED case.
+  - Twelve hand-run mutants, all killed: among them no busy line, `own` on freelancers, the fade on every bar, the fade
+    counted from 0, no rounding, every group laid rather than out on the bar, the seats line ignoring `own`, and the
+    busy line after the seats line.
 
 - [ ] **Task 32: `src/utils/worldKey.ts` — `worldKeyOf` moves out of `melodyJourney.ts`**
 
