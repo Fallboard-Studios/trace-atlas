@@ -92,7 +92,6 @@ vi.mock('@/components/robot/CompositionSections', () => ({
     onNoteVarianceChange: (v: number) => void;
     onClickTrackActiveChange?: (active: boolean) => void;
     onJourneyMaxIntensityChange?: (v: number) => void;
-    onJourneyChange?: (v: 'own' | 'company' | 'fleet') => void;
     disabled?: boolean;
   }) => {
     renderCounts.composition();
@@ -104,6 +103,8 @@ vi.mock('@/components/robot/CompositionSections', () => ({
         data-pitch-repeat={props.value.pitchRepeat}
         data-note-variance={props.value.noteVariance}
         data-journey-max-intensity={String(props.value.journeyMaxIntensity)}
+        data-has-journey={String('journey' in props.value)}
+        data-has-journey-handler={String('onJourneyChange' in props)}
         data-disabled={props.disabled ? '' : undefined}
       >
         <button onClick={() => props.onDensityChange(77)}>probe-density</button>
@@ -112,7 +113,6 @@ vi.mock('@/components/robot/CompositionSections', () => ({
         <button onClick={() => props.onNoteVarianceChange(33)}>probe-note-variance</button>
         {props.onClickTrackActiveChange && <button onClick={() => props.onClickTrackActiveChange!(true)}>probe-click-track</button>}
         {props.onJourneyMaxIntensityChange && <button onClick={() => props.onJourneyMaxIntensityChange!(12)}>probe-journey-max-intensity</button>}
-        {props.onJourneyChange && <button onClick={() => props.onJourneyChange!('fleet')}>probe-journey</button>}
       </div>
     );
   }),
@@ -527,19 +527,27 @@ describe('CompanyOptionsSection: the four section panels in company mode', () =>
       expect(ids(spy)).toEqual(['r1', 'r2']);
     });
 
-    // The melody journey's row (roadmap 92 Tasks 17, 31): the section passes both handlers on the company screens too,
-    // Max Intensity's in Development's place.
-    it.each([
-      ['probe-journey-max-intensity', 'applyJourneyMaxIntensity', 12, { journeyMaxIntensity: 12 }],
-      ['probe-journey', 'applyJourney', 'fleet', { journey: 'fleet' }],
-    ] as const)('Composition: %s calls %s once per member with the value, and is recorded', (probe, action, value, recorded) => {
+    // Max Intensity's row (roadmap 92 Tasks 17, 31): the section passes its handler on the company screens too, in
+    // Development's place.
+    it('Composition: probe-journey-max-intensity calls applyJourneyMaxIntensity once per member with the value, and is recorded', () => {
       twoMembers();
-      const spy = vi.spyOn(robotOptionsActions, action).mockImplementation(() => {});
+      const spy = vi.spyOn(robotOptionsActions, 'applyJourneyMaxIntensity').mockImplementation(() => {});
       render(<Sections target="c1" ids={['rhythmMelody', 'details']} />);
-      click(probe);
+      click('probe-journey-max-intensity');
       expect(ids(spy)).toEqual(['r1', 'r2']);
-      expect(spy.mock.calls.map((c) => c[2])).toEqual([value, value]);
-      expect(useLocaleStore.getState().getCompanyById(localeId, 'c1')?.lastEditedOptions).toEqual(recorded);
+      expect(spy.mock.calls.map((c) => c[2])).toEqual([12, 12]);
+      expect(useLocaleStore.getState().getCompanyById(localeId, 'c1')?.lastEditedOptions).toEqual({ journeyMaxIntensity: 12 });
+    });
+
+    // HOW_BUSY Task 34 (docs/specs/HOW_BUSY.md §1.13): the Journey control is gone, so neither the company screen nor
+    // All Probes hands the section a journey value or its handler.
+    it.each([['c1'], ['all']] as const)('Composition: for %s, the section is handed no journey value and no journey handler', (target) => {
+      twoMembers();
+      render(<Sections target={target} ids={['rhythmMelody']} />);
+      const stub = screen.getByTestId('composition-rhythm-melody-stub');
+      expect(stub.getAttribute('data-has-journey')).toBe('false');
+      expect(stub.getAttribute('data-has-journey-handler')).toBe('false');
+      expect(screen.queryByText('probe-journey')).toBeNull();
     });
 
     it('Composition: for \'all\', Max Intensity reaches every robot, across companies and Freelance, and is shown', () => {

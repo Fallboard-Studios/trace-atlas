@@ -1,11 +1,9 @@
-import { memo, useCallback } from 'react';
+import { memo } from 'react';
 import { SliderLinear } from '@/components/ui/controls/SliderLinear';
 import { Toggle } from '@/components/ui/controls/Toggle';
 import { DirectionalPanel } from '@/components/ui/controls/DirectionalPanel';
-import { RadioButton } from '@/components/ui/controls/RadioButton';
 import {
   JOURNEY_MAX_INTENSITY_SCHEMA,
-  JOURNEY_SCHEMA,
   CLICK_TRACK_SCHEMA,
   DENSITY_SCHEMA,
   MOTIF_LENGTH_SCHEMA,
@@ -18,7 +16,6 @@ import {
 } from '@/data/robotOptionsConfig';
 import { DEV_TUNING } from '@/constants';
 import type { DirectionalPanelSchema } from '@/types/controls';
-import type { JourneySetting } from '@/types/Robot';
 
 import { CONTENT } from '@/content';
 import '@/components/ui/controls/HeldOffNote.css';
@@ -56,12 +53,11 @@ export interface PingControlsValue {
    */
   clickTrackActive: boolean;
   /**
-   * The melody journey (docs/specs/MELODY_JOURNEY.md §1.9, §1.10): max intensity, the bound on the journey in whole
-   * changes from home (0-16), and whose journey it travels. Read by the engine when it plays, so neither regenerates
-   * the melody. Each caller resolves an absent field to DEFAULT_JOURNEY_MAX_INTENSITY and DEFAULT_JOURNEY.
+   * Max Intensity (docs/specs/HOW_BUSY.md §1.13): how many whole changes over its melody as written the robot plays at
+   * a fullness of 100 (0-16). Read by the engine when it plays, so it never regenerates the melody. Each caller resolves
+   * an absent field to DEFAULT_JOURNEY_MAX_INTENSITY.
    */
   journeyMaxIntensity: number;
-  journey: JourneySetting;
 }
 
 // ========================================
@@ -92,9 +88,8 @@ interface CompositionProps {
   onNoteVarianceChange: (value: number) => void;
   onRestsChange: (value: number) => void;
   onAccentsChange: (value: number) => void;
-  /** The melody journey's row: Max Intensity beside Journey (docs/specs/MELODY_JOURNEY.md §1.10, C1). */
+  /** Max Intensity's row (docs/specs/MELODY_JOURNEY.md §1.10, C1), alone since Journey went (HOW_BUSY §1.13). */
   onJourneyMaxIntensityChange: (value: number) => void;
-  onJourneyChange: (value: JourneySetting) => void;
   disabled?: boolean;
   /** The robot sings a chair (docs/specs/COMPANY_MELODY.md §1.9): its own melody is not heard, so the controls that
    *  shape it are dimmed, values kept, and one note above the box says why. The octaves and the dev Click Track stay
@@ -114,15 +109,16 @@ function ChairNote() {
 type RhythmMelodyProps = Pick<
   CompositionProps,
   | 'onClickTrackActiveChange' | 'onDensityChange' | 'onMotifLengthChange' | 'onPitchRepeatChange' | 'onNoteVarianceChange'
-  | 'onJourneyMaxIntensityChange' | 'onJourneyChange' | 'disabled' | 'chair'
+  | 'onJourneyMaxIntensityChange' | 'disabled' | 'chair'
 > & {
-  value: Pick<PingControlsValue, 'rhythmicDensity' | 'rhythmicMotifLength' | 'pitchRepeat' | 'noteVariance' | 'clickTrackActive' | 'journeyMaxIntensity' | 'journey'>;
+  value: Pick<PingControlsValue, 'rhythmicDensity' | 'rhythmicMotifLength' | 'pitchRepeat' | 'noteVariance' | 'clickTrackActive' | 'journeyMaxIntensity'>;
 };
 
 /**
  * Composition > Rhythm & Melody (docs/specs/CONTENT_LAYOUT.md §1.3): one box, Note Density beside Phrase Length, then
- * Pitch Repeat Chance beside Note Variance, then Max Intensity beside Journey (docs/specs/MELODY_JOURNEY.md §1.10), then
- * the dev-only Click Track as its last row when the caller passes
+ * Pitch Repeat Chance beside Note Variance, then Max Intensity alone in its row (docs/specs/MELODY_JOURNEY.md §1.10; the
+ * Journey control beside it went with HOW_BUSY §1.13), then the dev-only Click Track as its last row when the caller
+ * passes
  * `onClickTrackActiveChange` (the robot, company and All Probes screens; docs/tasks/ONE_MUSIC_CLOCK.md Tasks 10a and 10b,
  * so the downbeat can be heard). The sliders stay live while it plays: the engine registers the click pattern in place
  * of any melody while the flag is on (`AudioEngine.registerRobotMelody`), so an edit changes the stored melody heard
@@ -130,19 +126,14 @@ type RhythmMelodyProps = Pick<
  */
 export const CompositionRhythmMelodySection = memo(function CompositionRhythmMelodySection({
   value, onClickTrackActiveChange, onDensityChange, onMotifLengthChange, onPitchRepeatChange, onNoteVarianceChange,
-  onJourneyMaxIntensityChange, onJourneyChange, disabled, chair,
+  onJourneyMaxIntensityChange, disabled, chair,
 }: RhythmMelodyProps) {
-  // A chair's own melody is not heard, so the six controls that shape it dim with the section's own `disabled`; the
+  // A chair's own melody is not heard, so the five controls that shape it dim with the section's own `disabled`; the
   // Click Track reads `disabled` alone, since it overrides the seat (docs/specs/COMPANY_MELODY.md §1.9, A13).
   const melodyDisabled = disabled || chair;
   // Pitch Repeat still needs a tiled motif to lock cells within — no cell concept exists when
   // Motif Length is off (docs/specs/archive/PITCH_REPEAT.md) — unrelated to the removed Click Track gate.
   const pitchRepeatDisabled = melodyDisabled || value.rhythmicMotifLength === 0;
-  // Journey does nothing while Max Intensity is 0: dimmed, its value kept (§1.10).
-  const journeyDisabled = melodyDisabled || value.journeyMaxIntensity === 0;
-  // RadioButton hands back a string; JOURNEY_SCHEMA's options are the three settings. Memoised so an edit to another
-  // field does not hand the memoised radio a new onChange (LevelsSections' Audio Setting, the same way).
-  const handleJourneyChange = useCallback((v: string) => onJourneyChange(v as JourneySetting), [onJourneyChange]);
   return (
     <>
       {chair && <ChairNote />}
@@ -165,12 +156,6 @@ export const CompositionRhythmMelodySection = memo(function CompositionRhythmMel
             value={value.journeyMaxIntensity}
             onChange={onJourneyMaxIntensityChange}
             disabled={melodyDisabled}
-          />
-          <RadioButton
-            schema={JOURNEY_SCHEMA}
-            value={value.journey}
-            onChange={handleJourneyChange}
-            disabled={journeyDisabled}
           />
         </DirectionalPanel>
         {DEV_TUNING && onClickTrackActiveChange && (

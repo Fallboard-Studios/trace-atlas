@@ -92,7 +92,6 @@ export function useCompanySubsectionRenderer(options: CompanyOptions): (subsecti
             onNoteVarianceChange={options.onNoteVarianceChange}
             onClickTrackActiveChange={options.onClickTrackActiveChange}
             onJourneyMaxIntensityChange={options.onJourneyMaxIntensityChange}
-            onJourneyChange={options.onJourneyChange}
           />
         );
       case 'details':

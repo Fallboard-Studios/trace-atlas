@@ -24,13 +24,12 @@ function makeValue(overrides: Partial<PingControlsValue> = {}): PingControlsValu
     octaveRange: [3, 5],
     clickTrackActive: false,
     journeyMaxIntensity: 0,
-    journey: 'own',
     ...overrides,
   };
 }
 
-/** The melody journey row's two handlers: Max Intensity's in Development's place since roadmap 92 Task 30. */
-const JOURNEY_HANDLERS = { onJourneyMaxIntensityChange: () => {}, onJourneyChange: () => {} };
+/** Max Intensity's handler: in Development's place since roadmap 92 Task 30, alone in its row since HOW_BUSY Task 34. */
+const JOURNEY_HANDLERS = { onJourneyMaxIntensityChange: () => {} };
 
 /** Stubs window.matchMedia for the viewport tiers ('640px' is the phone query; every other query reads `tablet`), the
  *  shape LevelsSections.test.tsx's stub has, since a 'responsive' row resolves through the same tier hooks. */
@@ -155,28 +154,25 @@ describe('Composition split into Rhythm & Melody and Details (control layout Tas
   });
 });
 
-// The melody journey's row (docs/specs/MELODY_JOURNEY.md §1.10, C1; roadmap 92 Tasks 16, 30): Max Intensity beside
-// Journey, the third row of Rhythm & Melody, in Development's place.
-describe('Rhythm & Melody: the Max Intensity and Journey row (melody journey Task 30)', () => {
+// Max Intensity's row (docs/specs/MELODY_JOURNEY.md §1.10, C1; roadmap 92 Tasks 16, 30): the third row of Rhythm &
+// Melody, in Development's place. HOW_BUSY Task 34 (docs/specs/HOW_BUSY.md §1.13): the Journey control beside it is
+// gone, with the rule that dimmed it at a Max Intensity of 0; Max Intensity stays, alone in the row.
+describe('Rhythm & Melody: the Max Intensity row (HOW_BUSY Task 34)', () => {
   const RHYTHM_HANDLERS = { onDensityChange: () => {}, onMotifLengthChange: () => {}, onPitchRepeatChange: () => {}, onNoteVarianceChange: () => {} };
   const panel = (container: HTMLElement, id: string) => container.querySelector(`[data-panel-id="${id}"]`) as HTMLElement;
   const maxIntensity = () => screen.getByRole('slider', { name: new RegExp(CONTENT['probe.composition.journeyMaxIntensity'].human, 'i') });
-  const journeyOption = (name: string) => screen.getByRole('radio', { name });
-  const OPTIONS = ['Own', 'Company', 'Fleet'];
 
   function renderRow(overrides: Partial<PingControlsValue> = {}, extra: Record<string, unknown> = {}) {
     const onJourneyMaxIntensityChange = vi.fn();
-    const onJourneyChange = vi.fn();
     const result = render(
       <CompositionRhythmMelodySection
-        value={makeValue({ journeyMaxIntensity: 5, journey: 'own', ...overrides })}
+        value={makeValue({ journeyMaxIntensity: 5, ...overrides })}
         {...RHYTHM_HANDLERS}
         onJourneyMaxIntensityChange={onJourneyMaxIntensityChange}
-        onJourneyChange={onJourneyChange}
         {...extra}
       />,
     );
-    return { ...result, onJourneyMaxIntensityChange, onJourneyChange };
+    return { ...result, onJourneyMaxIntensityChange };
   }
 
   beforeEach(() => {
@@ -184,67 +180,58 @@ describe('Rhythm & Melody: the Max Intensity and Journey row (melody journey Tas
     stubMatchMedia({ mobile: false, tablet: false });
   });
 
-  it('renders Max Intensity beside Journey in a third row, after Pitch Repeat and Note Variance, with their content labels', () => {
+  it('renders Max Intensity alone in a third row, after Pitch Repeat and Note Variance, with its content label', () => {
     const { container } = renderRow();
     const r3 = panel(container, 'robotOptions.rhythmMelody.p1.r3');
     expect(r3).toBeTruthy();
     expect(panel(container, 'robotOptions.rhythmMelody.p1').contains(r3)).toBe(true);
     expect(r3.contains(maxIntensity())).toBe(true);
-    expect(screen.getByRole('group', { name: new RegExp(CONTENT['probe.composition.journey'].human, 'i') })).toBeTruthy();
-    for (const name of OPTIONS) expect(r3.contains(journeyOption(name))).toBe(true);
+    expect(r3.querySelectorAll('[role="slider"], [role="radio"], [role="switch"]')).toHaveLength(1);
     const noteVariance = screen.getByRole('slider', { name: /note variance/i });
     expect(!!(noteVariance.compareDocumentPosition(maxIntensity()) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
 
-  it('shows the stored values: Max Intensity 11 on a 0 to 16 slider, Journey Company', () => {
-    renderRow({ journeyMaxIntensity: 11, journey: 'company' });
+  it.each([0, 1, 8, 16])('has no Journey control or label at Max Intensity %i', (journeyMaxIntensity) => {
+    const { container } = renderRow({ journeyMaxIntensity }, { onClickTrackActiveChange: () => {} });
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.queryByRole('group', { name: /journey/i })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: /journey/i })).toBeNull();
+    expect(container.textContent).not.toMatch(/journey/i);
+    for (const name of ['Own', 'Company', 'Fleet']) expect(screen.queryByText(name)).toBeNull();
+  });
+
+  it('shows the stored value: Max Intensity 11 on a 0 to 16 slider', () => {
+    renderRow({ journeyMaxIntensity: 11 });
     expect(maxIntensity().getAttribute('aria-valuenow')).toBe('11');
     expect(maxIntensity().getAttribute('aria-valuemin')).toBe('0');
     expect(maxIntensity().getAttribute('aria-valuemax')).toBe('16');
-    expect(journeyOption('Company').getAttribute('aria-checked')).toBe('true');
-    expect(journeyOption('Own').getAttribute('aria-checked')).toBe('false');
   });
 
-  it('a Max Intensity step calls its handler with the next whole change (5 to 6), and nothing else', () => {
-    const { onJourneyMaxIntensityChange, onJourneyChange } = renderRow({ journeyMaxIntensity: 5 });
+  it('a Max Intensity step calls its handler with the next whole change (5 to 6)', () => {
+    const { onJourneyMaxIntensityChange } = renderRow({ journeyMaxIntensity: 5 });
     fireEvent.keyDown(maxIntensity(), { key: 'ArrowRight' });
+    expect(onJourneyMaxIntensityChange).toHaveBeenCalledTimes(1);
     expect(onJourneyMaxIntensityChange).toHaveBeenCalledWith(6);
-    expect(onJourneyChange).not.toHaveBeenCalled();
   });
 
-  it('a step down from 1 reaches 0, home', () => {
+  it('a step down from 1 reaches 0, never busier than written', () => {
     const { onJourneyMaxIntensityChange } = renderRow({ journeyMaxIntensity: 1 });
     fireEvent.keyDown(maxIntensity(), { key: 'ArrowLeft' });
     expect(onJourneyMaxIntensityChange).toHaveBeenCalledWith(0);
   });
 
-  it('choosing Fleet calls onJourneyChange with fleet, and nothing else', () => {
-    const { onJourneyMaxIntensityChange, onJourneyChange } = renderRow({ journey: 'own' });
-    fireEvent.click(journeyOption('Fleet'));
-    expect(onJourneyChange).toHaveBeenCalledWith('fleet');
-    expect(onJourneyMaxIntensityChange).not.toHaveBeenCalled();
-  });
-
-  it('Journey is disabled at Max Intensity 0, its stored value still shown, and calls nothing', () => {
-    const { onJourneyChange } = renderRow({ journeyMaxIntensity: 0, journey: 'fleet' });
-    for (const name of OPTIONS) expect(journeyOption(name).getAttribute('data-disabled')).toBe('');
-    expect(journeyOption('Fleet').getAttribute('aria-checked')).toBe('true');
+  it('Max Intensity is live at 0: shown, undimmed, and a step up reaches its handler', () => {
+    const { onJourneyMaxIntensityChange } = renderRow({ journeyMaxIntensity: 0 });
+    expect(maxIntensity().getAttribute('aria-valuenow')).toBe('0');
     expect(maxIntensity().getAttribute('data-disabled')).toBeNull();
-    fireEvent.click(journeyOption('Own'));
-    expect(onJourneyChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(maxIntensity(), { key: 'ArrowRight' });
+    expect(onJourneyMaxIntensityChange).toHaveBeenCalledWith(1);
   });
 
-  it.each([1, 16])('Journey is enabled at Max Intensity %i', (journeyMaxIntensity) => {
-    renderRow({ journeyMaxIntensity });
-    for (const name of OPTIONS) expect(journeyOption(name).getAttribute('data-disabled')).toBeNull();
-  });
-
-  it('a section disabled disables both', () => {
+  it('a section disabled dims Max Intensity', () => {
     renderRow({ journeyMaxIntensity: 8 }, { disabled: true });
     expect(maxIntensity().getAttribute('data-disabled')).toBe('');
-    for (const name of OPTIONS) expect(journeyOption(name).getAttribute('data-disabled')).toBe('');
   });
-
 });
 
 describe('Composition halves (docs/reference/layout-updates.md) — merges Rhythm/Pitches into one accordion', () => {
@@ -542,15 +529,14 @@ describe('a chair: the dim and the note (company melody Task 17)', () => {
   const RHYTHM_HANDLERS = { onDensityChange: () => {}, onMotifLengthChange: () => {}, onPitchRepeatChange: () => {}, onNoteVarianceChange: () => {}, ...JOURNEY_HANDLERS };
   const DETAILS_HANDLERS = { onRestsChange: () => {}, onAccentsChange: () => {}, onOctaveMinChange: () => {}, onOctaveMaxChange: () => {} };
   const RHYTHM_SLIDERS = [/density/i, /phrase length/i, /pitch repeat/i, /note variance/i, /max intensity/i];
-  const JOURNEY_OPTIONS = ['Own', 'Company', 'Fleet'];
   const NOTE = () => CONTENT['probe.composition.syncing'].human;
   const isDimmed = (el: HTMLElement) => el.getAttribute('data-disabled') === '';
   const slider = (name: RegExp) => screen.getByRole('slider', { name });
   const clickTrack = () => screen.getByRole('switch', { name: /Click Track/i }) as HTMLButtonElement;
   const notes = () => screen.queryAllByRole('note');
-  // Every value away from the ones that dim a control on their own (Phrase Length 0 dims Pitch Repeat, Max Intensity 0
-  // dims Journey), so a dim seen here is the chair's.
-  const LIVE = { rhythmicMotifLength: 4, journeyMaxIntensity: 6, journey: 'company', pitchRepeat: 30, rests: 35, accents: 80 } as const;
+  // Every value away from the ones that dim a control on their own (Phrase Length 0 dims Pitch Repeat), so a dim seen
+  // here is the chair's.
+  const LIVE = { rhythmicMotifLength: 4, journeyMaxIntensity: 6, pitchRepeat: 30, rests: 35, accents: 80 } as const;
 
   function renderRhythm(extra: { chair?: boolean; disabled?: boolean } = {}) {
     return render(
@@ -567,10 +553,10 @@ describe('a chair: the dim and the note (company melody Task 17)', () => {
   });
 
   describe('Rhythm & Melody', () => {
-    it('a chair dims Density, Phrase Length, Pitch Repeat, Note Variance, Max Intensity and Journey', () => {
+    // HOW_BUSY Task 34: Journey is gone from the row, so the chair dims the five sliders.
+    it('a chair dims Density, Phrase Length, Pitch Repeat, Note Variance and Max Intensity', () => {
       renderRhythm({ chair: true });
       for (const name of RHYTHM_SLIDERS) expect(isDimmed(slider(name)), String(name)).toBe(true);
-      for (const name of JOURNEY_OPTIONS) expect(isDimmed(screen.getByRole('radio', { name })), name).toBe(true);
     });
 
     it('a chair keeps every stored value on show', () => {
@@ -579,7 +565,6 @@ describe('a chair: the dim and the note (company melody Task 17)', () => {
       expect(slider(/phrase length/i).getAttribute('aria-valuenow')).toBe('4');
       expect(slider(/pitch repeat/i).getAttribute('aria-valuenow')).toBe('30');
       expect(slider(/max intensity/i).getAttribute('aria-valuenow')).toBe('6');
-      expect(screen.getByRole('radio', { name: 'Company' }).getAttribute('aria-checked')).toBe('true');
     });
 
     it('a chair leaves the dev Click Track live', () => {
@@ -599,7 +584,6 @@ describe('a chair: the dim and the note (company melody Task 17)', () => {
     it.each([[false], [undefined]])('chair %s dims nothing and renders no note', (chair) => {
       renderRhythm({ chair });
       for (const name of RHYTHM_SLIDERS) expect(isDimmed(slider(name)), String(name)).toBe(false);
-      for (const name of JOURNEY_OPTIONS) expect(isDimmed(screen.getByRole('radio', { name })), name).toBe(false);
       expect(clickTrack().disabled).toBe(false);
       expect(notes()).toHaveLength(0);
     });
@@ -607,7 +591,6 @@ describe('a chair: the dim and the note (company melody Task 17)', () => {
     it('disabled alone dims everything as before, the Click Track included, and renders no note', () => {
       renderRhythm({ disabled: true });
       for (const name of RHYTHM_SLIDERS) expect(isDimmed(slider(name)), String(name)).toBe(true);
-      for (const name of JOURNEY_OPTIONS) expect(isDimmed(screen.getByRole('radio', { name })), name).toBe(true);
       expect(clickTrack().disabled).toBe(true);
       expect(notes()).toHaveLength(0);
     });

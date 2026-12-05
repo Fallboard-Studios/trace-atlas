@@ -18,7 +18,7 @@ import { cancelSwellForRobotAttribute, isRobotAttributeSwelling } from '@/system
 import { useAdsrSwellingFlags, useLayerSwellingFlags, useSendSwellingFlags } from '@/components/robot/useSwellingFlags';
 import { DEFAULT_LFO_LINK } from '@/data/lfoConfig';
 import type { RobotSendField } from '@/data/robotSends';
-import { DEFAULT_JOURNEY_MAX_INTENSITY, DEFAULT_JOURNEY, PAN_DISPLAY_SCALE, PAN_MAX, PAN_MIN, SEND_DISPLAY_SCALE } from '@/constants';
+import { DEFAULT_JOURNEY_MAX_INTENSITY, PAN_DISPLAY_SCALE, PAN_MAX, PAN_MIN, SEND_DISPLAY_SCALE } from '@/constants';
 import { clampSend } from '@/utils/clampSend';
 import { BUS_FILTER_LFO_TARGET, type SignatureArrayParamSchema } from '@/data/robotOptionsConfig';
 import type { ADSREnvelope, JourneySetting, Robot, WaveformType } from '@/types/Robot';
@@ -56,7 +56,6 @@ const DISABLED_PING_CONTROLS: PingControlsValue = {
   octaveRange: [1, 7],
   clickTrackActive: false,
   journeyMaxIntensity: DEFAULT_JOURNEY_MAX_INTENSITY,
-  journey: DEFAULT_JOURNEY,
 };
 
 const DISABLED_ADSR: ADSREnvelope = { attack: 0, decay: 0, sustain: 0, release: 0 };
@@ -272,7 +271,6 @@ export function useCompanyOptions(target: string): CompanyOptionsResult {
   const resolvedRests = resolved?.rests;
   const resolvedAccents = resolved?.accents;
   const resolvedJourneyMaxIntensity = resolved?.journeyMaxIntensity;
-  const resolvedJourney = resolved?.journey;
   const pingControlsValue: PingControlsValue = useMemo(() => (
     active
       ? {
@@ -285,12 +283,11 @@ export function useCompanyOptions(target: string): CompanyOptionsResult {
         octaveRange: resolvedOctaveRange!,
         clickTrackActive: resolvedClickTrackActive!,
         journeyMaxIntensity: resolvedJourneyMaxIntensity!,
-        journey: resolvedJourney!,
       }
       : DISABLED_PING_CONTROLS
   ), [
     active, resolvedRhythmicDensity, resolvedRhythmicMotifLength, resolvedNoteVariance, resolvedPitchRepeat,
-    resolvedOctaveRange, resolvedClickTrackActive, resolvedRests, resolvedAccents, resolvedJourneyMaxIntensity, resolvedJourney,
+    resolvedOctaveRange, resolvedClickTrackActive, resolvedRests, resolvedAccents, resolvedJourneyMaxIntensity,
   ]);
 
   const resolvedAdsr = resolved?.adsr;

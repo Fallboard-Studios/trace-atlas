@@ -275,8 +275,8 @@ export const OCTAVE_RANGE_MAX_SCHEMA: SliderLinearSchema = {
 };
 
 /**
- * The bound on a robot's journey (docs/specs/MELODY_JOURNEY.md §1.9, §1.10): how many changes from home it may travel,
- * busier or calmer (Robot.journeyMaxIntensity), in whole changes; 0 always plays the home melody.
+ * Max Intensity (docs/specs/MELODY_JOURNEY.md §1.10; docs/specs/HOW_BUSY.md §1.13): how many whole changes over its
+ * melody as written a robot plays at a fullness of 100 (Robot.journeyMaxIntensity); 0 never plays busier than written.
  */
 export const JOURNEY_MAX_INTENSITY_SCHEMA: SliderLinearSchema = {
   id: 'robotOptions.journeyMaxIntensity',
@@ -286,14 +286,6 @@ export const JOURNEY_MAX_INTENSITY_SCHEMA: SliderLinearSchema = {
   max: JOURNEY_INTENSITY_MAX,
   step: 1,
   orientation: 'horizontal',
-};
-
-/** Whose journey the melody travels (Robot.journey): Own, Company or Fleet. Inert while Max Intensity is 0. */
-export const JOURNEY_SCHEMA: RadioButtonSchema = {
-  id: 'robotOptions.journey',
-  type: 'radio',
-  ...labels('probe.composition.journey'),
-  options: options('probe.composition.journey'),
 };
 
 export const NOTE_VARIANCE_SCHEMA: SliderLinearSchema = {

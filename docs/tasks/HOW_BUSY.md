@@ -2088,7 +2088,7 @@ and docking sampled once a second; a scratch probe, not committed):
     `npm run sketch:leads` (4 cases) and `npm run sketch:busy` (28 cases, 128 s) both ran to the end with exit 0, and
     neither left a file changed.
 
-- [ ] **Task 34: `CompositionSections.tsx`, `robotOptionsConfig.ts`, `content/copy/probe.ts` — the Journey control goes**
+- [x] **Task 34: `CompositionSections.tsx`, `robotOptionsConfig.ts`, `content/copy/probe.ts` — the Journey control goes**
 
   **Description:** The Journey radio leaves the Composition section, with `journey` in its value, its
   `onJourneyChange` prop and the rule that dimmed it at a Max Intensity of 0. `JOURNEY_SCHEMA` leaves
@@ -2101,14 +2101,15 @@ and docking sampled once a second; a scratch probe, not committed):
   no Journey control renders on the robot, company or All Probes screens; Max Intensity renders live at 0.
 
   **Acceptance criteria:**
-  - [ ] No control or label of Journey is in the rendered Composition tab at any Max Intensity.
+  - [x] No control or label of Journey is in the rendered Composition tab at any Max Intensity.
   - [ ] The row holds its size with Max Intensity alone (a Look at 390 px and 1440 px, recorded in the commit).
-  - [ ] `src/content/content.test.ts` passes: no entry is left without a reader.
+        Partly: it holds at 1440 px but not at 390 px. Flagged below.
+  - [x] `src/content/content.test.ts` passes: no entry is left without a reader.
 
   **Verification:**
-  - [ ] `npx vitest run src/components/robot src/components/company src/components/panels/screen/screens
+  - [x] `npx vitest run src/components/robot src/components/company src/components/panels/screen/screens
         src/content` passes.
-  - [ ] The Look above, or flagged at the checkpoint if not done this session.
+  - [x] The Look above, or flagged at the checkpoint if not done this session.
 
   **Dependencies:** Task 25.
 
@@ -2117,6 +2118,60 @@ and docking sampled once a second; a scratch probe, not committed):
   `src/components/company/CompanyOptionsSection.tsx`, and the three test files
 
   **Estimated scope:** M (five source files, each a few lines out)
+
+  **As built (2026-12-05):**
+  - **One file more than the plan named:** `useCompanyOptions.ts`, for the types. Its disabled value and its
+    `pingControlsValue` lose `journey`, and with them the resolved journey and its import of `DEFAULT_JOURNEY`. It
+    still hands back `onJourneyChange`, which goes in Task 35. Its test changed four reads of
+    `pingControlsValue.journey` into checks that the key is absent.
+  - **What went from `CompositionSections.tsx`:**
+    - `JOURNEY_SCHEMA` and `JourneySetting`
+    - `journey` from the value, `onJourneyChange` from the props
+    - the rule that dimmed the radio at a Max Intensity of 0, and the handler
+    - the `RadioButton` and `useCallback` imports
+
+    Max Intensity stays first in the row. Only the section and a chair dim it.
+  - **The robot screen** loses `applyJourney`, the value's `journey`, the handler and the prop. The company section
+    loses the prop.
+  - **The tests:**
+    - The section's Journey describe is now "the Max Intensity row":
+      - Max Intensity is alone in its row.
+      - At 0, 1, 8 and 16 there is no radio and no Journey group or text.
+      - It shows its value, takes a step up and a step down, is live at 0 and is dimmed with its section.
+    - The chair describe loses its Journey loops.
+    - The robot screen and company section stubs now record whether a journey value or handler is passed in. The
+      robot screen's Fleet case and its `applyJourney` spy went.
+  - **RED:** with the new fixture, most of the section's cases crashed inside the radio, which read the missing
+    `journey`. For one run I put `journey: 'own'` back in the fixture. Exactly the five new layout and absence cases
+    failed, each because it found three radios. "Live at 0" already passed before the change.
+  - **Mutants:** 7 of 7 killed. Each mutant did one of these:
+    - made the robot screen hand in a journey handler
+    - made the robot screen's value carry `journey`
+    - made the company section hand in a handler
+    - made the company value carry `journey`
+    - dimmed Max Intensity at 0
+    - put a second control in the row
+    - made a chair stop dimming Max Intensity
+  - **Checks:** the four directories in the Verification ran: 420 files, 2,306 cases passed. The run covered every
+    file that mocks the section: the company section, the company screen and the robot screen. Types and lint are
+    clean.
+  - **The Look** was on Kryndara (12, 68), the Solar Seeker's Composition tab, at Max Intensity 0 and 8. The dev
+    server was restarted before the after run.
+
+    | | Before | After |
+    |---|---|---|
+    | 1440 px, Max Intensity's row | 728 × 121, two cells of 360 | 728 × 121, Max Intensity alone at 728 wide |
+    | 1440 px, Max Intensity's slider | 5 boxes | 12 boxes |
+    | 390 px, Max Intensity's row | 290 × 256 | 290 × 105 |
+    | 390 px, Rhythm & Melody panel | 760 tall | 609 tall |
+
+    After the change the tab has no radio and no Journey text, and the console shows 0 errors.
+  - **Flag, his call:**
+    - At 1440 px the row keeps its size, but Max Intensity now fills the whole row. `DirectionalPanel.css` gives
+      every child of a row `flex: 1 1 0`, so a lone child takes the full width.
+    - At 390 px the radio sat below the slider, so the row and the panel are shorter by the radio's height.
+    - Volume already spans its panel alone in Mix, so I left it.
+    - The alternative is an empty cell beside Max Intensity to keep it at half width.
 
 - [ ] **Task 35: `useCompanyOptions.ts`, `companyOptions.ts`, `Company.ts`, `robotOptionsActions.ts` — the company option goes**
 

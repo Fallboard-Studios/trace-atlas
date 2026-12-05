@@ -1416,27 +1416,27 @@ describe('useCompanyOptions', () => {
     const member = (id: string) => useLocaleStore.getState().locales[localeId].robots.find((r) => r.id === id)!;
     const snapshot = () => useLocaleStore.getState().getCompanyById(localeId, 'c1')?.lastEditedOptions;
 
+    // HOW_BUSY Task 34: the value the section shows carries Max Intensity alone; the Journey control is gone.
     describe('the value', () => {
-      it('is the first member own max intensity and journey, until an edit is recorded', () => {
+      it('is the first member own max intensity, and carries no journey, until an edit is recorded', () => {
         twoDistinctMembers({ journeyMaxIntensity: 7, journey: 'fleet' });
         const { result } = renderHook(() => useCompanyOptions('c1'));
         expect(result.current.options.pingControlsValue.journeyMaxIntensity).toBe(7);
-        expect(result.current.options.pingControlsValue.journey).toBe('fleet');
+        expect('journey' in result.current.options.pingControlsValue).toBe(false);
       });
 
-      it('is 0 and own for a first member with neither field', () => {
+      it('is 0 for a first member with no max intensity', () => {
         twoDistinctMembers();
         const { result } = renderHook(() => useCompanyOptions('c1'));
         expect(result.current.options.pingControlsValue.journeyMaxIntensity).toBe(0);
-        expect(result.current.options.pingControlsValue.journey).toBe('own');
       });
 
-      it('is 0 and own with no members', () => {
+      it('is 0 with no members, and carries no journey', () => {
         addCompany('c1', []);
         const { result } = renderHook(() => useCompanyOptions('c1'));
         expect(result.current.options.active).toBe(false);
         expect(result.current.options.pingControlsValue.journeyMaxIntensity).toBe(0);
-        expect(result.current.options.pingControlsValue.journey).toBe('own');
+        expect('journey' in result.current.options.pingControlsValue).toBe(false);
       });
 
       it('is the recorded max intensity once an edit is recorded, over the first member own', () => {
@@ -1476,7 +1476,6 @@ describe('useCompanyOptions', () => {
       expect(member('r1').journey).toBe('company');
       expect(member('r2').journey).toBe('company');
       expect(snapshot()).toEqual({ journey: 'company' });
-      expect(result.current.options.pingControlsValue.journey).toBe('company');
     });
 
     it('each edit goes through its apply once per member', () => {
