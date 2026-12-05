@@ -1475,7 +1475,7 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
 
 ## Phase 5: Fullness in the engine
 
-- [ ] **Task 23: `melodyDevelopment.ts` — `developmentOptionsOf` and `groupPath`**
+- [x] **Task 23: `melodyDevelopment.ts` — `developmentOptionsOf` and `groupPath`**
 
   **Description:** `developmentOptionsOf(robot, bpmTop)`: what is left of `robotJourney` (spec §1.13): the floor
   from the robot's attack at `bpmTop`, its composition seed, its octave range (absent when it has none) and its Max
@@ -1489,17 +1489,28 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
   changes; another place gives another order; a freelancer's path is the fleet's, and two companies' paths differ.
 
   **Acceptance criteria:**
-  - [ ] `developMelody`'s own cases pass unmodified: no change, split, fill, jump, shift or tie is touched.
-  - [ ] `developmentOptionsOf` gives the floor, seed and range `robotJourney` gives today for the same robot.
+  - [x] `developMelody`'s own cases pass unmodified: no change, split, fill, jump, shift or tie is touched.
+  - [x] `developmentOptionsOf` gives the floor, seed and range `robotJourney` gives today for the same robot.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/melodyDevelopment.test.ts src/engine/melodyDevelopment.worlds.test.ts` passes.
+  - [x] `npx vitest run src/engine/melodyDevelopment.test.ts src/engine/melodyDevelopment.worlds.test.ts` passes.
 
   **Dependencies:** None.
 
   **Files:** `src/engine/melodyDevelopment.ts`, `src/engine/melodyDevelopment.test.ts`
 
   **Estimated scope:** S (two functions)
+
+  **As built (2026-12-04):** Eleven cases, RED on the two missing exports, then green; six hand-run mutants killed
+  (the path keyed without the place, the company or the world; Max Intensity's default moved; the octave range
+  always handed on; the floor read at a fixed bpm top). Decisions the plan left open, each Claude's:
+  - **`developmentOptionsOf` hands back `RobotDevelopment`,** the development options plus `maxIntensity`, with no
+    `variation`: the path is handed in apart (`groupPath`), as the part is. Its input type is `DevelopmentInputs`,
+    `robotJourney`'s less the Journey setting and the company.
+  - **"The same changes" is the same rhythm.** The orders come from the path alone, so two members of one company
+    split, fill and tie the same notes; the shifts' directions stay each robot's own (`${seed}:development:${trip}`,
+    unchanged), so their pitch steps may differ, as on a shared journey today.
+  - **The parity case reads `robotJourney`,** so Task 33 deletes it with the walk (its title says so).
 
 - [ ] **Task 24: `melodyRegistry.ts` — a robot's bar from its part**
 

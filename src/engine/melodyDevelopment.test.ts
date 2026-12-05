@@ -7,11 +7,14 @@ import {
   calmLimit,
   developMelody,
   developmentFloor,
+  developmentOptionsOf,
   eventSixteenths,
+  groupPath,
   levelAtFullness,
   positionAtFullness,
 } from './melodyDevelopment';
-import { FULLNESS_AS_WRITTEN } from '../constants';
+import { robotJourney } from './melodyJourney';
+import { DEFAULT_JOURNEY_MAX_INTENSITY, FULLNESS_AS_WRITTEN } from '../constants';
 import type { MelodyEvent, NoteDuration } from '../types/Robot';
 
 // ========================================
@@ -727,5 +730,100 @@ describe('levelAtFullness (HOW_BUSY §1.7)', () => {
       expect(level, `${fullness}`).toBeLessThanOrEqual(1);
       last = level;
     }
+  });
+});
+
+// ========================================
+// WHAT IS LEFT OF A ROBOT'S JOURNEY, AND A GROUP'S PATH (docs/specs/HOW_BUSY.md §1.7, §1.13)
+// ========================================
+
+describe('developmentOptionsOf (HOW_BUSY §1.13)', () => {
+  const ADSR = { decay: 0.1, sustain: 0.8, release: 0.5 };
+  const stored = (extra: Record<string, unknown> = {}) => ({
+    compositionSeed: 0.8125,
+    audioAttributes: { adsr: { attack: 1.14, ...ADSR } },
+    ...extra,
+  });
+
+  it('reads the floor from the attack at the bpm top, the composition seed, the octave range and Max Intensity', () => {
+    const options = developmentOptionsOf(stored({ octaveRange: [2, 5], journeyMaxIntensity: 11 }) as never, 100);
+    expect(options).toEqual({ floor: 4, seed: 0.8125, octaveRange: [2, 5], maxIntensity: 11 });
+  });
+
+  it('follows the bpm top for the floor: 1.14 s is 4 at 100 and 2 at 50, and 0.01 s is 1', () => {
+    expect(developmentOptionsOf(stored() as never, 100).floor).toBe(4);
+    expect(developmentOptionsOf(stored() as never, 50).floor).toBe(2);
+    expect(developmentOptionsOf(stored({ audioAttributes: { adsr: { attack: 0.01, ...ADSR } } }) as never, 100).floor).toBe(1);
+    expect(developmentOptionsOf(stored({ audioAttributes: { adsr: { attack: 0.6, ...ADSR } } }) as never, 100).floor).toBe(developmentFloor(0.6, 100));
+  });
+
+  it('reads an absent Max Intensity as the default, 0, and an absent attack as a floor of 1', () => {
+    const options = developmentOptionsOf({ compositionSeed: 0.25 } as never, 100);
+    expect(options.maxIntensity).toBe(DEFAULT_JOURNEY_MAX_INTENSITY);
+    expect(options.maxIntensity).toBe(0);
+    expect(options.floor).toBe(1);
+  });
+
+  it('hands on no octave range when the robot has none, and no variation ever', () => {
+    const options = developmentOptionsOf(stored() as never, 100);
+    expect('octaveRange' in options).toBe(false);
+    expect('variation' in options).toBe(false);
+  });
+
+  it('gives the floor, the seed and the range robotJourney gives for the same robot (Task 33 deletes this case with the walk)', () => {
+    for (const extra of [{}, { octaveRange: [3, 6], journeyMaxIntensity: 7 }, { audioAttributes: { adsr: { attack: 0.6, ...ADSR } } }]) {
+      for (const bpmTop of [50, 100, 160]) {
+        const before = robotJourney(stored(extra) as never, '4:18', bpmTop);
+        const after = developmentOptionsOf(stored(extra) as never, bpmTop);
+        expect({ floor: after.floor, seed: after.seed, octaveRange: after.octaveRange, maxIntensity: after.maxIntensity }).toEqual({
+          floor: before.floor,
+          seed: before.seed,
+          octaveRange: before.octaveRange,
+          maxIntensity: before.maxIntensity,
+        });
+      }
+    }
+  });
+});
+
+describe('groupPath (HOW_BUSY §1.7)', () => {
+  // T = 2; the three quarters are the first pass candidates, and every note but the first a calm candidate.
+  const melody = [ev(1, '8n'), ev(3, '4n'), ev(7, '4n'), ev(11, '4n'), ev(15, '8n')];
+  const PLACES = Array.from({ length: 8 }, (_, p) => p);
+  const POSITIONS = Array.from({ length: 19 }, (_, i) => i - 4);
+  const develop = (seed: number, position: number, variation: { key: string; trip: number }) =>
+    bar(developMelody(melody, position, { ...OPTS, seed, variation }));
+
+  it('keys the path on the world and the company, and takes the song place as its trip', () => {
+    expect(groupPath('4:18', 'co-1', 3)).toEqual({ key: '4:18:co-1', trip: 3 });
+    expect(groupPath('-84:131', 'co-2', 0)).toEqual({ key: '-84:131:co-2', trip: 0 });
+  });
+
+  it('gives a freelancer the fleet path', () => {
+    expect(groupPath('4:18', undefined, 2)).toEqual({ key: '4:18:fleet', trip: 2 });
+  });
+
+  it('two members of one company with one rhythm, at one position on one place, make the same changes', () => {
+    for (const place of PLACES) {
+      for (const position of POSITIONS) {
+        expect(develop(0.1, position, groupPath('4:18', 'co-1', place)), `place ${place} position ${position}`).toBe(
+          develop(0.9, position, groupPath('4:18', 'co-1', place)),
+        );
+      }
+    }
+  });
+
+  it('gives another place another order: the first busy change differs between places', () => {
+    expect(new Set(PLACES.map((place) => develop(0.1, 1, groupPath('4:18', 'co-1', place)))).size).toBeGreaterThan(1);
+  });
+
+  it('gives two companies, and a company and the fleet, other orders on some place', () => {
+    const paths = (companyId: string | undefined) => PLACES.map((place) => develop(0.1, 1, groupPath('4:18', companyId, place))).join(' / ');
+    expect(paths('co-1')).not.toBe(paths('co-2'));
+    expect(paths('co-1')).not.toBe(paths(undefined));
+  });
+
+  it('gives one world another path from another world', () => {
+    expect(groupPath('4:18', 'co-1', 1).key).not.toBe(groupPath('12:68', 'co-1', 1).key);
   });
 });
