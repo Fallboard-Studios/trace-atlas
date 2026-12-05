@@ -25,7 +25,7 @@ import { worldKeyOf } from './melodyJourney';
 import { clearBusLifts, dropSeatLifts, liftOf, takeFloorLifts, takeSeatLifts } from './audioEngine/busLifts';
 import { entriesForStep, hasRegisteredMelodies, registerMelody, registeredEvents, unregisterMelody } from './audioEngine/melodyRegistry';
 import { seatsAt, type Seat } from './companySeats';
-import { partsAt, type Part } from './sectionGroups';
+import { ownIds, partsAt, type Part } from './sectionGroups';
 import { currentSongBands, getBand } from '../data/bands/loadingContext';
 
 import { getRef } from '../utils/refs';
@@ -954,7 +954,8 @@ function readOn(measure: number, world: ActiveWorld): MeasureRead {
   if (!read) {
     const at = sectionOn(measure, world);
     read = {
-      seats: seatsAt(world.roster),
+      // A group behind laid on its members' own melodies has no seats (HOW_BUSY §1.8, Task 27).
+      seats: seatsAt(world.roster, at ? ownIds(at.section) : undefined),
       parts: at ? partsAt(at.section, measure) : NO_PARTS,
       place: at ? songPlace(world.worldKey, at.songIndex) : 0,
     };

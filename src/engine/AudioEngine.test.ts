@@ -8128,6 +8128,80 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
         expect(writes('l2')).toBe(0);
         expect(params().find((n) => n.robotId === 'a3')?.note).toBe(chairNote('a3', 'second', 5, 6).name);
       });
+
+      // HOW_BUSY Task 27 (docs/specs/HOW_BUSY.md §1.8): the measure's read seats the roster with seatsAt(roster,
+      // ownIds(section)), so a company behind laid on its members' own melodies has no seats: each member plays its own
+      // bar and its lead is not lifted. The group in front, a company, sings by seat every time. TEST_INTRO's bars with
+      // two groups of one weight at a rating of 50: each at a fullness of 25, so every bar is as written.
+      describe('a company on its own melodies has no seats (HOW_BUSY Task 27)', () => {
+        const group = (ids: string[], own?: true): LaidGroup => ({ ids, from: 0, to: 11, weight: 1, ...(own ? { own } : {}) });
+        /** TEST_INTRO with the company f in front and co behind, co laid on its own melodies or not. */
+        const songOf = (ownBehind: boolean): SongState => ({
+          ...TEST_INTRO,
+          section: { ...TEST_INTRO.section, map: [50, 50], groups: [group(['f1', 'f2']), group(['a', 'b'], ownBehind ? true : undefined)] },
+        });
+        const world = (extra: WorldRobot[] = []) => [
+          voiced(member('f1', 'f'), LOUD),
+          voiced(member('f2', 'f'), LOUD),
+          voiced(member('a', 'co'), LOUD),
+          voiced(member('b', 'co'), LOUD),
+          ...extra,
+        ];
+        /** The front company's lead bar: the lead bar a slot lower, so its chair's notes differ from co's. */
+        const LOWER = LEAD_BAR.map((e) => ({ ...e, noteIndex: e.noteIndex - 1 }));
+        async function setUpSection(robots: WorldRobot[], song: SongState) {
+          const ctx = await setUpWorld(robots);
+          ctx.stateSpy.mockReturnValue({ locales: { testLocale: { robots, song } } } as never);
+          ctx.AudioEngine.registerRobotMelody('f1', LOWER as never);
+          ctx.AudioEngine.registerRobotMelody('a', LEAD_BAR as never);
+          for (const r of robots.filter((r) => !['f1', 'a'].includes(r.id))) ctx.AudioEngine.registerRobotMelody(r.id, OWN_BAR(r.id) as never);
+          ctx.AudioEngine.processMelodyStep(atStep(6, 5), TIME);
+          const noteOf = Object.fromEntries(ctx.params().map((n) => [n.robotId, n.note]));
+          // f2's note as the front company's second chair, under LOWER (chairNote reads LEAD_BAR).
+          const seats = await import('./companySeats');
+          const palette = ctx.real.chordRow(ROW_OF[5]);
+          const moved = seats.chairEvents(palette, LOWER as never, 'second', seats.seatChair('testLocale', 'f2'), [3, 5], [3, 5]).find((e) => e.startStep === 6)!;
+          return { ...ctx, noteOf, frontChair: `${palette[moved.noteIndex]}${moved.octave}` };
+        }
+
+        it('a company behind laid on its own melodies: each member plays its own notes, none its lead\'s, and its lead is not lifted', async () => {
+          const robots = world();
+          const { noteOf, real, chairNote, ownNote, writes } = await setUpSection(robots, songOf(true));
+          expect(noteOf.a, "the lead's own slot").toBe(`${real.chordRow(ROW_OF[5])[4]}4`);
+          expect(noteOf.b, 'its own slot').toBe(ownNote(5));
+          expect(chairNote('b', 'second', 5, 6).name, 'precondition: a chair would sing another note').not.toBe(ownNote(5));
+          expect(writes('a'), 'no lead lift (LOUD is over the floor)').toBe(0);
+          expect(writes('b')).toBe(0);
+        });
+
+        it('a company behind not laid on its own melodies sings by seat, its lead lifted over its chair', async () => {
+          const robots = world();
+          const { noteOf, chairNote, leadTarget, floorTarget, lastWrite } = await setUpSection(robots, songOf(false));
+          expect(noteOf.b).toBe(chairNote('b', 'second', 5, 6).name);
+          expect(lastWrite('a')).toBeCloseTo(leadTarget(robots[2], [robots[3]]), 12);
+          expect(lastWrite('a')!).toBeGreaterThan(floorTarget(robots[2]));
+        });
+
+        it('the company in front sings by seat, its lead lifted, whether the company behind is on its own melodies or not', async () => {
+          for (const ownBehind of [true, false]) {
+            const robots = world();
+            const { noteOf, ownNote, frontChair, leadTarget, lastWrite } = await setUpSection(robots, songOf(ownBehind));
+            expect(frontChair, 'precondition: a chair sings another note than its own').not.toBe(ownNote(5));
+            expect(noteOf.f2, `own behind: ${ownBehind}`).toBe(frontChair);
+            expect(lastWrite('f1'), `own behind: ${ownBehind}`).toBeCloseTo(leadTarget(robots[0], [robots[1]]), 12);
+          }
+        });
+
+        it('a robot moved into a company on its own melodies mid-section plays its own melody too', async () => {
+          // c joined co after the section's first bar: in none of its groups, so seated among co's members not on their
+          // own melodies, alone. It leads itself, with no chair and no lift.
+          const robots = world([voiced(member('c', 'co'), LOUD)]);
+          const { noteOf, chairNote, ownNote, writes } = await setUpSection(robots, songOf(true));
+          expect(noteOf.c).toBe(ownNote(5));
+          expect(chairNote('c', 'third', 5, 6).name, 'precondition: a chair would sing another note').not.toBe(ownNote(5));
+          expect(writes('c')).toBe(0);
+        });
+      });
     });
   });
 

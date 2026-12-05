@@ -1657,7 +1657,7 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
   mutants killed: a robot in the set seated as a lead of its own, one still counted in its company's round, and the
   set ignored. No caller hands a set in until Task 27.
 
-- [ ] **Task 27: `AudioEngine.ts`, `useIsChair.ts` — a company on its own melodies has no seats**
+- [x] **Task 27: `AudioEngine.ts`, `useIsChair.ts` — a company on its own melodies has no seats**
 
   **Description:** The measure's read seats the roster with `seatsAt(roster, ownIds(section))`, so a company behind
   that rolled its own melodies plays each member's own bar and its lead is not lifted. `useIsChair` reads the same:
@@ -1671,12 +1671,12 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
   section's first bar.
 
   **Acceptance criteria:**
-  - [ ] The screen's dim and the sound read one function with one set.
-  - [ ] A robot moved into a company on its own melodies mid-section plays its own melody too.
-  - [ ] `useIsChair` still hands back one boolean and re-renders only on a flip.
+  - [x] The screen's dim and the sound read one function with one set.
+  - [x] A robot moved into a company on its own melodies mid-section plays its own melody too.
+  - [x] `useIsChair` still hands back one boolean and re-renders only on a flip.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/AudioEngine.test.ts src/engine/AudioEngine.floor.test.ts
+  - [x] `npx vitest run src/engine/AudioEngine.test.ts src/engine/AudioEngine.floor.test.ts
         src/hooks/useIsChair.test.ts src/components/panels/screen/screens/RobotScreen.test.tsx` passes.
 
   **Dependencies:** Tasks 25, 26.
@@ -1685,6 +1685,25 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
   `src/hooks/useIsChair.test.ts`
 
   **Estimated scope:** S (two source files, a line each)
+
+  **As built (2026-12-04):** RED first, in both files.
+  - `AudioEngine.test.ts`: four cases. They sit inside roadmap 99's integration describe, whose voices record their
+    bus writes, so the lead's lift is read there (the proof line's file). Two cases failed on the set being ignored:
+    a company behind laid `own` (its second member sang as a chair), and a robot moved into that company
+    mid-section (a third chair). Two passed before and after, as they should: a company behind not laid `own` sings
+    by seat with its lead lifted, and the company in front sings by seat with its lead lifted. Each case is on
+    TEST_INTRO's bars with two groups of one weight at a rating of 50, so each group is at a fullness of 25 and every
+    bar is as written; only the seating moves.
+  - `useIsChair.test.ts` (new): seven cases against the real locale store, with the active locale id stubbed. Three
+    failed: a member of a company on its own melodies is no chair, a robot moved in mid-section is no chair, and the
+    answer flips on a section's first bar both ways, rendering once a flip. Four passed before and after: a company
+    behind by seat, the company in front, no song, and no re-render on a section that flips nothing or on a battery
+    tick.
+
+  Four hand-run mutants killed: each reader with no set, and each reading every group's robots as on their own
+  melodies. Claude's: the engine's set is `ownIds` of the measure's section (the one it plays, laid ahead on a bar
+  line); the hook's is the locale's playing section. So around a bar line, between the engine's early read of the
+  next bar and the tick's write, the two can differ for a moment, as the seats always could.
 
 - [ ] **Task 28: `headroom.ts`, `busLifts.ts` — `BEHIND_VOLUME` and the group levels**
 
