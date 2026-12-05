@@ -1233,7 +1233,7 @@ of it **cannot be seen on Kryndara**:
   front ranked over a Highlight, and a Highlight still putting out Auto robots only. Nothing mocks `audioBudget`,
   and no caller hands `frontIds` in yet (Task 30b).
 
-- [ ] **Task 19: `src/systems/busyRun.ts` — the busy run's tallies: the maps, who is out, the joins**
+- [x] **Task 19: `src/systems/busyRun.ts` — the busy run's tallies: the maps, who is out, the joins**
 
   **Description:** A new module beside `lifecycleSim.ts`. `tallyBusyRun(worlds, bands)` over `runSongSim`'s worlds
   at one tempo, the first half of spec §5.3's rows: the song maps (the share that climb, hold level and fall; the
@@ -1248,17 +1248,42 @@ of it **cannot be seen on Kryndara**:
   worked by hand from their laid sections; a tally over worlds at two tempos throws, as `tallySongRun` does.
 
   **Acceptance criteria:**
-  - [ ] Every share is from 0 to 1 and each set of shares adds to 1.
-  - [ ] The tally reads the frames' laid sections and the songs only: no store, no clock.
+  - [x] Every share is from 0 to 1 and each set of shares adds to 1.
+  - [x] The tally reads the frames' laid sections and the songs only: no store, no clock.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/busyRun.test.ts` passes.
+  - [x] `npx vitest run src/systems/busyRun.test.ts` passes.
 
   **Dependencies:** Tasks 11, 15.
 
   **Files:** `src/systems/busyRun.ts`, `src/systems/busyRun.test.ts`
 
   **Estimated scope:** M (one new module, its test)
+
+  **As built (2026-12-04):** RED first (the module missing), 19 cases. `tallyBusyRun(worlds, bands)` returns one
+  `BusyRunRow` at the worlds' tempo: `songs`; `maps` (`direction`, `points`, `first`, `last`); `chorusesRise`;
+  `peaks`; `out` (`bars`, `groups`, `robots`, `overCaps`); `partway` (`joins`, `leaves`, `longEnough`,
+  `shortestSeconds`, `fades`, `inAtFull`). Spreads are lifecycleSim's `SongRunSpread`. Readings the plan left open,
+  each Claude's:
+  - **Whole songs only,** the opener among them, as `tallySongRun` reads them; gaps out of every bar count.
+  - **"The share that climb, hold level and fall"** is read off the song map's ends (`songMapOf` again, with the
+    bands handed in), not the drawn direction, which `songMapOf` does not hand back. No theme's low band reaches its
+    high band, so the two are the same.
+  - **"A higher total fullness"** is the last chorus's average over its bars of the groups out added together, each
+    group once, against the first's. "Two choruses" is two or more, the first against the last.
+  - **The place of the highest rating** is the section whose bars hold the song's highest rating, the first such
+    section on a tie, counted by its index in the shape.
+  - **"Over 4, 8 and 12"** is more robots out than each Robot Load preset's cap sounds (Light 4, Standard 8, Full 12,
+    read from `AUDIO_LOAD_PRESETS`). With twelve robots, over 12 is always 0.
+  - **Joins and leaves a song** are two spreads: spells that start partway and spells that end partway. "Long enough
+    to have one" is a verse or chorus of the lead plus the least spell in bars or more (15 at 60 BPM). The shortest
+    spell is over spells with an edge partway, `null` with none.
+  The test's worlds are three hand-laid ones on keys 2:7, 3:7 and 1:7, under bands whose maps have exact ends (a climb
+  30 to 80, a fall 80 to 30, a level song 55); a precondition case pins the four maps they read. Mutants by hand, 12,
+  all killed (two only after World C was added for them): climb and fall swapped; the song after the setlist counted
+  whole; fullness added by robot; "fuller" read off the rating; the second chorus for the last; the last place on a
+  tie; over a cap read as at or over; long enough read as more than the bars; the longest spell for the shortest;
+  fades and in at full swapped; a leave counted as a join; robots out counted by group.
 
 - [ ] **Task 20: `busyRun.ts` — the tallies: how thin, the notes, own melodies, the phone**
 
