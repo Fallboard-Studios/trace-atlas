@@ -13,10 +13,11 @@ first on a low Robot Load (new Tasks 18b and 30b), **Q7** "as written" is a full
 24). §7.1's ten were put to him in plain terms and none was struck; §7.3's numbers stand as first cuts for Gate A.
 Every code claim was read on `docs/how-busy-intent` (on `main` at d8a9940b) the same day.
 
-**Built so far:** Phases 1 and 2 (Tasks 1 to 11) on `feature/how-busy`, 2026-12-04, unpushed. Checkpoint A's
+**Built so far:** Phases 1 to 3 (Tasks 1 to 16) on `feature/how-busy`, 2026-12-04, unpushed. Checkpoint A's
 checks ran clean. Checkpoint B's ran too, but the full suite exits 1 on backlog 66's worker timeout with no test
-failing (see the checkpoint). Both reads are Crawford's. **Next: Task 12** (Phase 3), at his word. These are his to
-look at, each under its task's "As built":
+failing (see the checkpoint). Checkpoint C's checks ran clean; its Look is left for Crawford, because it cannot be
+seen on Kryndara (see the checkpoint). The three reads are Crawford's. **Next: Task 17** (Phase 4), at his word.
+These are his to look at, each under its task's "As built" or its checkpoint:
 - From Phase 1:
   - Anchor's column names two song keys, not three (Task 2).
   - "Within 2 of the song map" holds for 99.9 % of songs, not all: it fails where a point is held at 0 or 100
@@ -26,6 +27,13 @@ look at, each under its task's "As built":
   - Task 8's RED was proved after its code, by stashing the source.
   - `fadeBarsFor` is exported, because the fade's cap at half the spell never binds with the first cuts (Task 9).
   - Freelancer groups are rolled `own` too, so Tasks 20 and 31 count and mark `own` on companies alone (Task 9).
+- From Phase 3:
+  - Kryndara at 60 BPM starts with every robot out: its intro has all three groups out (Task 13).
+  - Task 14's cases all passed on their first run, so each is proven by a hand-run mutant.
+  - At 20 and 25 BPM, far more robots land a bar late on a song's first bar after a one-bar gap (Task 16's harness
+    row).
+  - No spell partway on any grid world at 66 to 79 or 159 BPM, so Kryndara at its own 66 BPM never shows the count
+    rise; the Look is pointed at (4, 18) at 80 BPM (Checkpoint C).
 
 ## Overview
 
@@ -1075,10 +1083,33 @@ in turn (`constants/time.ts` imports nothing).
   counting the group in front only, and `out` printed on the gap's line.
 
 ### Checkpoint C: the laid section and the lifecycle
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite; pins moved named).
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (full suite; pins moved named).
 - [ ] Look, `?debug` on, Kryndara (12, 68): the song line's `out` count rises partway through a long chorus or
       verse and the robots are seen to swim out for it; nobody is out in a gap. Development is still the journeys'.
 - [ ] Reviewed with Crawford before Phase 4.
+
+**Ran (2026-12-04), at `93ea408e`:** the types are clean, and lint has 0 errors (the same 4 warnings, in files this
+branch does not touch). The full suite's first run died part way, on a worker's channel closing
+(`ERR_IPC_CHANNEL_CLOSED`), while three sim scripts ran beside it. It reported no results. Run again alone: 377 files,
+15,551 pass, 0 fail, 1 skipped, exit 0 (backlog 66's worker timeout did not come back this time). Each task's moved
+pins are named in its commit and its "As built".
+
+**The Look is left for Crawford**: it needs eyes on the robots. The sims say where to look, and that the first half
+of it **cannot be seen on Kryndara**:
+- **Kryndara (12, 68) lays no spell partway at 66 BPM**, the audio store's starting tempo, nor at any of the other
+  tempos tried from 40 to 200 (40, 50, 60, 70, 80, 90, 100, 120, 160, 200). Its one join partway is at 20, 25 and 30
+  BPM, in song 3's verse (bar 4 of 10). Through the opener and one whole
+  setlist at 60, 66 and 100 BPM its `out` count never moves inside a section, and nobody is out on any bar of a gap
+  (19 gap bars at 66 BPM, 31 at 100).
+- **Spells partway vanish at the top of each hold band.** On the 121 grid worlds, through the opener and one
+  setlist, worlds with any spell partway: 107 at 25 BPM, 80 at 40, 32 at 60, **0 at 66 and at 79**, 71 at 80, 42 at
+  100, 27 at 120, **0 at 159**, 67 at 160, 44 at 200. A section's bars are fixed inside a hold band, while the edge
+  lead and the least spell (`SPELL_EDGE_SECONDS`, `SPELL_MIN_SECONDS` in bars at the tempo, `sectionGroups.ts`) grow
+  with it, so near the band's top no edge partway fits the rule. This is a first-cut
+  number for Phase 4 and Gate A, not a change made here.
+- **Where the Look can see it:** world (4, 18) at 80 BPM, from a fresh start. The opener's chorus goes from `out 8`
+  to `out 12` on bar 9 of 32 (1:00 in) and back to `out 8` on bar 25 (1:48); the verse rises on bar 12 of 24
+  (2:45). In the sim the robots' dockings change on those same bars. Nobody is out in its 17 gap bars.
 
 ---
 
