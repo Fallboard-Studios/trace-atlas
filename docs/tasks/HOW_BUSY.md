@@ -13,11 +13,17 @@ first on a low Robot Load (new Tasks 18b and 30b), **Q7** "as written" is a full
 24). §7.1's ten were put to him in plain terms and none was struck; §7.3's numbers stand as first cuts for Gate A.
 Every code claim was read on `docs/how-busy-intent` (on `main` at d8a9940b) the same day.
 
-**Built so far:** Phases 1 to 3 (Tasks 1 to 16) on `feature/how-busy`, 2026-12-04, unpushed. Checkpoint A's
-checks ran clean. Checkpoint B's ran too, but the full suite exits 1 on backlog 66's worker timeout with no test
-failing (see the checkpoint). Checkpoint C's checks ran clean; its Look is left for Crawford, because it cannot be
-seen on Kryndara (see the checkpoint). The three reads are Crawford's. **Next: Task 17** (Phase 4), at his word.
-These are his to look at, each under its task's "As built" or its checkpoint:
+**Built so far:** Phases 1 to 4 (Tasks 1 to 21, with 18b) on `feature/how-busy`, 2026-12-04, unpushed.
+- Checkpoint A's checks ran clean.
+- Checkpoint B's ran too, but the full suite exits 1 on backlog 66's worker timeout with no test failing (see the
+  checkpoint).
+- Checkpoint C's checks ran clean. Its Look is left for Crawford, because it cannot be seen on Kryndara (see the
+  checkpoint).
+- Checkpoint D's checks ran clean on the second full run (see the checkpoint).
+- The busy run is in Results under "Gate A", and every §5.5 number is MET.
+
+The three reads are Crawford's. **Next: Gate A**, his read of the run, then Task 22 at his word. These are his to
+look at, each under its task's "As built" or its checkpoint:
 - From Phase 1:
   - Anchor's column names two song keys, not three (Task 2).
   - "Within 2 of the song map" holds for 99.9 % of songs, not all: it fails where a point is held at 0 or 100
@@ -34,6 +40,12 @@ These are his to look at, each under its task's "As built" or its checkpoint:
     row).
   - No spell partway on any grid world at 66 to 79 or 159 BPM, so Kryndara at its own 66 BPM never shows the count
     rise; the Look is pointed at (4, 18) at 80 BPM (Checkpoint C).
+- From Phase 4 (Results, "Gate A", under "Worth his eye"):
+  - Joins partway are rare: none in a song at the median, at most 4 at 25 BPM.
+  - A join's fall in points before the fade spreads it.
+  - Back-to-verse peaks on its outro in 65 of 141 songs.
+  - Four themes (float, trench, floe, openWater) have one to three songs never at as written.
+  - The full suite's first run timed out 7 tests (backlog 66). They pass alone, and the second run is clean.
 
 ## Overview
 
@@ -1409,14 +1421,29 @@ of it **cannot be seen on Kryndara**:
     left in its output.
 
 ### Checkpoint D = Gate A: the numbers (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
-- [ ] Results holds Gate A's tables and each §5.5 number against its bar.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
+- [x] Results holds Gate A's tables and each §5.5 number against its bar.
 - [ ] **Crawford reads the run** and keeps or moves the first cuts of spec §7.3: the theme rows, the point odds
       and bends, the leans and tilts, the join brackets' use, the take, the two spell lengths, the fade's odds, the
       own odds. With it he reads his two changed answers against the numbers: Q7 ("as written" at 25: how often a
       group is at it or over, and how full a song's first bar is; the theme's low band is the lever if openings
       should be thin) and Q5 (how often the new rank puts a robot out). Nothing is heard as intended yet. **Stop
       here.**
+
+**Ran (2026-12-04), at `b277b634`:** the types are clean, and lint has 0 errors (the same 4 warnings, in files this
+branch does not touch). The full suite's first run, alone, took 380 s, against about 250 s usually. It failed 7 tests,
+every one on a timeout, and caught 6 of backlog 66's "Timeout calling onTaskUpdate" errors:
+- `AudioEngine.test.ts`, an `afterEach` hook at 10 s;
+- `spawnSystem.evenDraws.test.ts`, at 30 s;
+- `workSites.test.ts`, `EnvelopeSections.test.tsx`, `fluidDecor.test.ts`, `jobDecor.test.tsx` and
+  `WorldView.test.tsx`, each at 5 s.
+
+None of the seven files is one this phase touched. Run alone, the seven pass: 757 tests, exit 0. The full suite run
+again is clean: 379 files, 15,656 pass, 0 fail, 1 skipped, no errors, exit 0, 269 s. Results holds the busy run's
+tables and the song run's under "Gate A", with each §5.5 number beside its bar, every one MET.
+
+**What Crawford reads** is in Results, under "Gate A": first "What Q7 and Q5 are read against", then "Worth his
+eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
 
 - [ ] **Task 22: his picks, pinned**
 
