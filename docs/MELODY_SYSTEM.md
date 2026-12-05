@@ -641,7 +641,7 @@ Removed. Roadmap 95 gave each world a seeded two-bar tune that robots sang in pl
 Melody dial in Fleet Params. Roadmap 97's Part 1 took it out of the app: every robot played its own melody again, as
 the sections above describe, until roadmap 99's company melody (above) gave a company out its lead's. Its record is spec [docs/specs/WORLD_MELODY.md](specs/WORLD_MELODY.md), spec
 [docs/specs/WORLD_MELODY_B.md](specs/WORLD_MELODY_B.md) and their plans; an old save or link that carries the dial
-still loads ([SESSION_STORAGE.md](SESSION_STORAGE.md#the-world-tunes-dial-retired-roadmap-97)).
+still loads ([SESSION_STORAGE.md](SESSION_STORAGE.md#the-world-tunes-dial-and-the-journey-setting-retired-roadmaps-97-and-100)).
 
 ## Constants of Interest
 

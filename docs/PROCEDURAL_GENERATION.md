@@ -88,6 +88,7 @@ Three draws share one signature, so a call site moves between them by its functi
 | ~~`idleSystem.ts`~~ | **Retired** (roadmap Phase 43 Task 24): `idleSystem.ts` and its `'idle.target.x.*'` / `'idle.target.y.*'` wander targets were deleted with idle wandering. The work loop (`workLoop.ts`) draws nothing from the noise map; its job switches draw from ``Alea(`${localeId}:work`)`` |
 | `melodyGenerator.ts` | Never imports `noiseMaps`/`getSeededVal` directly — takes an injectable `rand: () => number` (defaults to `Math.random`) and a `rhythmRand` (defaults to `rand`). Both `spawnSystem.ts` (initial melody) and `regenerateMelody.ts` (every later edit) build the melody through one recipe, `composeRobotMelody(robot, worldKey)` (`regenerateMelody.ts`), which wires in three `alea()` streams, none of them a `getSeededVal` call, so the generator stays decoupled from the noise-map registry: `buildSeededComposition(compositionSeed, attrs)` as `rand` (Roadmap Phase 31: the noise-map-derived `compositionSeed` with the robot's composition attributes; the notes), `buildSeededRhythm(worldKey, attrs)` as `rhythmRand` (Company Families: the world's coordinates `` `${x}:${y}` `` and the rhythm shape; the onsets and lengths) and `buildSeededPerformance(worldKey, attrs)` for the Rests and Accents stamps. See [MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-rhythm-stream-company-families) |
 | ~~`worldTune.ts`, `tunePresentation.ts`~~ | **Retired** (roadmap 97, Part 1): the world tune (roadmap 95) and its seven `alea` streams on the world key (`` `${worldKey}:tune:*` ``) were deleted with the tune. Nothing draws them now, and no other stream moved, since each had a name of its own |
+| `songMap.ts`, `sectionGroups.ts` | **not** a noise-map draw: how busy's three `alea` streams on the world key and the song's place, `${worldKey}:busy:${place}:map`, `:section:${index}` and `:type:${type}` (roadmap 100), each a fixed count of draws — see "How busy" below |
 | `AudioEngine.ts` | `computeNoteVelocitySeeded()` — per-note velocity variance, sampling `tryGetLocaleNoiseMap()` at precomputed `VELOCITY_ROLL_X`/`VELOCITY_VARIANCE_X` positions with a per-robot note counter (mod 97) as the offset |
 
 If a noise map isn't available yet (locale not registered, or no `noiseMap` passed), every caller above falls back to `Math.random()` rather than throwing.
@@ -158,6 +159,32 @@ rolled together. `audio.velocityRoll` / `audio.velocityVariance` remain only for
 `compositionSeed` is a fraction, so anything "per robot" must hash it, never add it to an offset.
 
 Until Even Seeded Draws (2026-11-02) every threshold was fitted to the measured plain draw rather than set to its nominal fraction: those draws bunched around 0.5, so a nominal 12 % threshold of 0.12 landed near the 3rd percentile. Every audio draw is even now and every edge is its share; the before-and-after table is spec §1.4, and `robotFieldDerivation.test.ts` and the `spawnSystem.even*.test.ts` files pin the shares over thousands of seeded robots. Adding these, and the switch to even draws after them, changed what every world sounds like, which pre-v1 is by design.
+
+### How busy: the three `:busy:` streams and the song keys (roadmap 100)
+
+How busy ([docs/specs/HOW_BUSY.md](specs/HOW_BUSY.md), [SONG_SYSTEM.md](SONG_SYSTEM.md#how-busy-roadmap-100)) added no
+noise-map draw and moved none. Its draws are `alea` streams on the world key (`worldKeyOf(coordinates)`,
+`src/utils/worldKey.ts`) and the song's **place** in the setlist (`songPlace`: 0 for the opener, 1 + the slot after
+it), named by `placeName` (`opener`, `slot:${place − 1}`). A song keeps its place when the setlist comes round, so it
+keeps its maps, its rolls and its groups' paths. Every stream takes a fixed count of draws, used or not, so a draw a
+rule does not read never shifts the next; each is memoised and nothing is stored.
+
+| Stream | Draws | In order | Read by |
+|---|---|---|---|
+| `` `${worldKey}:busy:${place}:map` `` | 6 | the direction (a weighted pick from `song.direction`), the point count (two, three or four on `SONG_MAP_POINT_ODDS`), the low end (an even draw in `song.low`), the high end (in `song.high`), two bends | `songMapOf` (`songMap.ts`) |
+| `` `${worldKey}:busy:${place}:section:${index}` `` | 9 | the section map's drift, tilt and bend; then a fade roll for each of the three groups behind, by its place in the order of coming out; then an own roll for each | `sectionDraws` (`songMap.ts`), read by `sectionMapsOf` and `layGroups` (`sectionGroups.ts`) |
+| `` `${worldKey}:busy:${place}:type:${type}` `` | 11 | three for the order of the groups behind; three join ratings, one inside each bracket from 34 to 75; four weights from 1 to `GROUP_WEIGHT_MAX` (the group in front takes the largest); the take | `typeRollOf` (`sectionGroups.ts`) |
+
+Here `${place}` is `placeName`'s, `${index}` the section's place in its song and `${type}` its section type, so every
+section of one type in a song brings its groups out alike. A group's path through the changes is no stream of its own:
+`groupPath` keys `developMelody`'s order draws on the world, the company and the place
+([MELODY_SYSTEM.md](MELODY_SYSTEM.md#a-groups-path-in-a-song)).
+
+**The three song keys** are band keys, not dataIds: `song.direction` (a `PickBand` over climb, level and fall),
+`song.low` and `song.high` (two `RangeBand`s of ratings, 0 to 100). Classic's are 7 : 2 : 1, 20 to 40 and 70 to 100
+(`classic.ts`); thirteen themes move them ([reference/THEME_AND_ASPECT_SHEETS.md](reference/THEME_AND_ASPECT_SHEETS.md#the-song-bands-roadmap-100)).
+The live callers read them through `currentSongBands()` and hand them in, so the pure song modules never read the
+loading context ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#the-band-table--where-a-fresh-worlds-ranges-live)).
 
 ## Gotchas
 

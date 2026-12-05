@@ -2686,7 +2686,7 @@ Every doc task spot-checks each name it writes against the shipped source, not a
 
   **Estimated scope:** S (docs only)
 
-- [ ] **Task 44: `SESSION_STORAGE.md`, `PROCEDURAL_GENERATION.md`, the theme sheets — what is retired, what is seeded**
+- [x] **Task 44: `SESSION_STORAGE.md`, `PROCEDURAL_GENERATION.md`, the theme sheets — what is retired, what is seeded**
 
   **Description:** `SESSION_STORAGE.md`: `journey` and the link's `jy` in the retired rows, beside `tuneAmount` and
   `ta`. `PROCEDURAL_GENERATION.md`: the three streams, their fixed draw counts and the three band keys.
@@ -2695,11 +2695,32 @@ Every doc task spot-checks each name it writes against the shipped source, not a
   **Proof:** Read — human review. No test.
 
   **Acceptance criteria:**
-  - [ ] Each theme's row in the sheet equals its column in `themes.ts`.
-  - [ ] The draw counts match the code's.
+  - [x] Each theme's row in the sheet equals its column in `themes.ts`.
+  - [x] The draw counts match the code's.
 
   **Verification:**
-  - [ ] Manual review against the shipped code.
+  - [x] Manual review against the shipped code.
+
+  **As built (2026-12-05):** `SESSION_STORAGE.md`: the section on the Journey setting becomes "Max Intensity across a
+  save and a share link (roadmap 92; Journey retired by roadmap 100)": the diff, the restore, `ji`, the retired keys,
+  and a company's path from `groupPath`. "The world tune's dial, retired" becomes "The world tune's dial and the
+  Journey setting, retired (roadmaps 97 and 100)", with a table of the two (in a save, on a link, removed by): the
+  dial's `tuneAmount` and `ta`, and a robot's `journey` and `jy`. An old save loads and an old link opens with either
+  ignored. `PROCEDURAL_GENERATION.md` gains "How busy: the three `:busy:` streams and the song keys (roadmap 100)", a
+  table of the three streams and what each draw is, and a row in the call-site table. `THEME_AND_ASPECT_SHEETS.md`
+  gains "The song bands (roadmap 100)" before the survivor table: fourteen rows, each with the sentence from its
+  theme's sheet it leans on. Anchor's direction is shown as Classic's, because its column does not name it. Beyond the
+  task's list:
+  - `ROBOT_DATA_GRID.md`, Task 36's flag: the Journey row is gone, the Max Intensity row reads it as fullness 100, and
+    the note under the band grid says Journey was never banded and is retired.
+  - `GLOBAL_CHAIN_GRID.md`: one sentence beside its two world keys points at the song keys' rows in the sheet.
+  - `MELODY_SYSTEM.md`: its link to the renamed retired-dial heading now lands.
+
+  Checked: each of the sheet's fourteen rows was compared by script with its column in `themes.ts` over
+  `classic.ts`, and none differs. The draw counts were read off the code: `songMapOf` takes six, `sectionDraws` nine
+  and `typeRollOf` eleven, in the order the table gives, and the join brackets (34 to 75) agree with `RATING_BRACKETS`.
+  All 76 backticked names added are in the source. The link check found no new break: the four it reports are in
+  lines this task did not touch. Crawford's read is the proof.
 
   **Dependencies:** Task 41.
 
