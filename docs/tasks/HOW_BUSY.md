@@ -1357,7 +1357,7 @@ of it **cannot be seen on Kryndara**:
   by hand, 25: 24 killed; the 25th (a bracket's top read as the next bracket's) broke the suite on a crash in the own
   row rather than failing a case, and its notes-only twin is killed.
 
-- [ ] **Task 21: `scripts/sketch/howBusy.harness.ts`, `package.json` — the busy run, and the song run again**
+- [x] **Task 21: `scripts/sketch/howBusy.harness.ts`, `package.json` — the busy run, and the song run again**
 
   **Description:** The harness: `runSongSim` over the 121 worlds at 25, 60, 100 and 160 BPM under Classic, then
   under each of the thirteen themes, each tallied and printed by `formatBusyReport`. `"sketch:busy"` in
@@ -1369,23 +1369,44 @@ of it **cannot be seen on Kryndara**:
   prints, it asserts nothing.
 
   **Acceptance criteria:**
-  - [ ] Results holds every row of spec §5.3's busy run under Classic, and the map and thinness rows for each
+  - [x] Results holds every row of spec §5.3's busy run under Classic, and the map and thinness rows for each
         theme.
-  - [ ] Each §5.5 number is stated beside its bar: 70 % of two-chorus songs with a fuller last chorus; three places
+  - [x] Each §5.5 number is stated beside its bar: 70 % of two-chorus songs with a fuller last chorus; three places
         or more for the highest rating in each shape; notes a bar rising bracket to bracket at the median; 0 late
         members and 0 turn-backs, or the difference flagged.
-  - [ ] The share of group-bars at as written or over, the fullness of a song's first bar, and the phone's counts
+  - [x] The share of group-bars at as written or over, the fullness of a song's first bar, and the phone's counts
         at 4 and 8 are called out: they are what his answers to Q7 and Q5 are read against.
 
   **Verification:**
-  - [ ] Both commands run to the end with no error.
-  - [ ] `npm test` does not run either harness.
+  - [x] Both commands run to the end with no error.
+  - [x] `npm test` does not run either harness.
 
   **Dependencies:** Tasks 2, 17, 20.
 
   **Files:** `scripts/sketch/howBusy.harness.ts`, `package.json`, `docs/tasks/HOW_BUSY.md` (Results)
 
   **Estimated scope:** S (one harness, one script line, the tables)
+
+  **As built (2026-12-04):** No test, as the Proof says; the run's tables are in Results under "Gate A", every
+  §5.5 measured number MET. `npm run sketch:busy` runs the harness alone through `vitest.sketch.config.ts`, as
+  `sketch:songs` does; `npm test` runs neither harness, since `vitest.config.ts`'s two projects include only `src/**`
+  tests and `scripts/**/*.{test,spec}.mjs`. Decisions the plan left open, each Claude's:
+  - **One case for Classic, then one a theme.** Classic's case prints `formatBusyReport`'s ten tables and spec
+    §5.5's three measured criteria, each MET or MISSED by comparing the rows' numbers with the spec's bars (70 %, 3
+    places, a rising median); nothing else is worked out in the harness. Each of the thirteen themes (`it.each`)
+    prints the maps and thin tables, the two the acceptance names. The players are composed once a world
+    (`simPlayersOf`, kept by world key) and reused at every tempo and under every theme: they read the loading
+    context, which is Classic in the run, and only the notes row reads them.
+  - **A turn of the event loop after each case.** The first run, one long case, printed every table but exited 1
+    on two "Timeout calling onTaskUpdate" errors (backlog 66's): two minutes of synchronous work never let the worker
+    read the runner's replies. One case a theme alone did not stop it; `afterEach` waiting on a `setTimeout(0)` did,
+    and the run exits 0. It is a harness's wait, not musical timing.
+  - **The theme tables in Results are a line a theme for the maps.** A scratch script checked each theme's four map
+    rows were the same before folding them; the thin rows are copied a line a tempo. Classic's ten tables are copied
+    as printed.
+  - **The song run** is copied for the rows the task names (the song lengths, the players, the first bars after a
+    gap, the loop sim's readiness) and its own criteria; its cast-by-section and time-out-before-turning tables are
+    left in its output.
 
 ### Checkpoint D = Gate A: the numbers (stop)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
@@ -2140,6 +2161,325 @@ Every doc task spot-checks each name it writes against the shipped source, not a
 Filled in as the build goes. Empty until then.
 
 ### Gate A: the busy run (Task 21)
+
+Run 2026-12-04 on `feature/how-busy`: `npm run sketch:busy` (about two minutes a project, exit 0) and
+`npm run sketch:songs` (19 s, exit 0). The sketch config runs each harness in both Vitest projects (node and jsdom),
+so each prints twice; the copies agree, and one is copied here. The busy run is the song sim over the 121 grid worlds,
+the opener and one whole setlist each (540 songs a tempo), at 25, 60, 100 and 160 BPM. The robots play their Classic
+melodies under every theme (the players read the loading context), but only the notes row reads a melody, and it is
+printed under Classic alone.
+
+#### Spec §5.5, each measured number against its bar
+
+| Criterion | Bar | Measured | |
+|---|---|---|---|
+| The last chorus's average rating over the first's, under Classic | 70 % of songs with two choruses | 81.2 % of 399 at every tempo (the last chorus fuller in 81.0–81.2 %) | MET |
+| Places in a shape holding a song's highest rating, under Classic | 3 or more in each shape | opener 5, bridge 7, back-to-verse 6, two-verses 7, at every tempo | MET |
+| Notes a bar at the median, bracket to bracket (0–33, 34–50, 51–66, 67–75, 76–100) | rising | 22, 43, 68, 90, 107 at 25, 100 and 160 BPM; 23, 44, 68, 91, 107 at 60 | MET |
+| Late members in the loop sim at 20, 110 and 200 BPM | 0, as today | 0 of 952, 0 of 2,666, 0 of 2,495 | MET |
+| Turn-backs in the loop sim at 20, 110 and 200 BPM | 0, as today | 0, 0, 0 | MET |
+| The shortest spell with an edge partway | 36 s | 38 s at 25 BPM, 36 s at 60, 100 and 160 | MET |
+
+The song run's own criteria, carried from roadmap 97, are met too: the opener's chorus inside 70 s at every seeded
+tempo (longest 58 s, at 25 BPM), and every shape's length inside spec §1.5's worked table at all ten tempos.
+
+#### What Q7 and Q5 are read against
+
+**Q7, "as written" at 25.** Under Classic:
+- 71.3–72.5 % of group-bars are at 25 or over (the median group fullness is 30.7–31.0).
+- A song's own share runs from about 24 % to 100 % (median 73–74 %).
+- No song is never at it.
+- On a song's first bar, every group out on it reads least 0, median 21–23 and most 100. At the median, a group on
+  a song's first bar is under as written, so it plays thinned.
+
+Under the thirteen themes:
+- The share at 25 or over runs from 46.6 % (trench, 60 BPM) to 80.2 % (shatter, 25 and 160 BPM).
+- The first bar's median runs from 17.0 (trench and openWater, 60 BPM) to 31.6 (polarLow, 25 BPM).
+- About half (46.6–51.2 %) holds for four themes: float, trench, floe and openWater. Their first ratings run 10–15
+  to 60–70, and they are the only themes with songs in which no group ever reaches 25. That is one to three songs of
+  540 (0.2–0.6 %).
+
+**Q5, the group in front admitted first.** The phone is the real admission, run bar by bar over who is out, with no
+Solo or Highlight.
+- **At a cap of 4 (Light):**
+  - a song puts out 6 robots at the median for the group in front (0 to 16);
+  - 29.5–30.7 % of section starts put one out;
+  - on 4.1 % of bars a robot of the group in front still waits, because its group has more robots out than the cap.
+- **At a cap of 8 (Standard):**
+  - 1 robot at the median (0 to 12);
+  - 10.6–11.3 % of section starts put one out;
+  - a robot of the group in front never waits.
+- **For scale:**
+  - more than 4 robots are out on 81.4–81.9 % of bars;
+  - more than 8 are out on 54.4–55.0 % of bars;
+  - never more than 12.
+
+#### Worth his eye
+
+- **Joins partway are rare.** A song has none at the median at every tempo, and at most 4 (25 BPM) or 1 to 2
+  (60 to 160 BPM). At 60 and 100 BPM only 50.2 % of verses and choruses are long enough for one; at 25 and 160 all are.
+  This goes with Checkpoint C's flag: none at 66 to 79 or 159 BPM.
+- **A join's thinning.** When the joiner comes in at full, the groups already out fall 9.2–9.9 points at the median,
+  at every tempo. A fade spreads the fall: 9.3 at 25 BPM, 4.6 at 60, 3.3 at 100, 1.8 at 160.
+- **The peaks.** In three shapes the highest rating sits on the last chorus in most songs: the opener 80–81 of 121,
+  bridge 74–75 of 139, two-verses 78 of 139. Back-to-verse's sits on its outro in 65 of 141 songs, and on its chorus in
+  42.
+- **By seat or own.**
+  - 50.5–50.6 % of the spells of a company behind play their own melodies.
+  - By third up the bracket, the share is about 20 %, 53 % and 76 %.
+  - That is near the odds' line at the thirds' middles (23 %, 50 %, 77 %).
+- **The maps do not move with tempo.** Under every theme, the four tempos' map rows are the same.
+- **Thin first bars after a one-bar gap** at 20 and 25 BPM are as Checkpoint C left them (345 and 223 of 540).
+
+#### The busy run under Classic
+
+**The song maps.**
+
+| BPM | Songs | Climb, level, fall | Two, three, four points | First rating (least, median, most) | Last rating (least, median, most) |
+|---|---|---|---|---|---|
+| 25 | 540 | 72.2 %, 20.2 %, 7.6 % | 70.2 %, 18.5 %, 11.3 % | 20.0, 34.2, 100.0 | 21.6, 79.3, 99.9 |
+| 60 | 540 | 72.2 %, 20.2 %, 7.6 % | 70.2 %, 18.5 %, 11.3 % | 20.0, 34.2, 100.0 | 21.6, 79.3, 99.9 |
+| 100 | 540 | 72.2 %, 20.2 %, 7.6 % | 70.2 %, 18.5 %, 11.3 % | 20.0, 34.2, 100.0 | 21.6, 79.3, 99.9 |
+| 160 | 540 | 72.2 %, 20.2 %, 7.6 % | 70.2 %, 18.5 %, 11.3 % | 20.0, 34.2, 100.0 | 21.6, 79.3, 99.9 |
+
+**Two choruses.**
+
+| BPM | Songs with two choruses | Last chorus higher | Last chorus fuller |
+|---|---|---|---|
+| 25 | 399 | 81.2 % | 81.2 % |
+| 60 | 399 | 81.2 % | 81.2 % |
+| 100 | 399 | 81.2 % | 81.0 % |
+| 160 | 399 | 81.2 % | 81.0 % |
+
+**Where a song's highest rating is**, by section index from 0.
+
+| BPM | Shape | Songs | Where the highest rating is (section index: songs) |
+|---|---|---|---|
+| 25 | opener | 121 | #0 intro: 1, #1 chorus: 24, #2 verse: 1, #3 chorus: 80, #4 outro: 15 |
+| 25 | bridge | 139 | #0 intro: 5, #1 verse: 3, #2 chorusIntro: 6, #3 chorus: 12, #5 chorusIntro: 25, #6 chorus: 74, #7 outro: 14 |
+| 25 | back-to-verse | 141 | #0 verseIntro: 5, #1 verse: 2, #2 chorus: 42, #4 verseIntro: 4, #5 verse: 23, #6 outro: 65 |
+| 25 | two-verses | 139 | #0 intro: 4, #1 verse: 3, #2 verseOutro: 2, #3 chorus: 14, #5 verseOutro: 27, #6 chorus: 78, #7 outro: 11 |
+| 60 | opener | 121 | #0 intro: 1, #1 chorus: 24, #2 verse: 1, #3 chorus: 80, #4 outro: 15 |
+| 60 | bridge | 139 | #0 intro: 5, #1 verse: 3, #2 chorusIntro: 6, #3 chorus: 12, #5 chorusIntro: 25, #6 chorus: 74, #7 outro: 14 |
+| 60 | back-to-verse | 141 | #0 verseIntro: 5, #1 verse: 2, #2 chorus: 42, #4 verseIntro: 4, #5 verse: 23, #6 outro: 65 |
+| 60 | two-verses | 139 | #0 intro: 4, #1 verse: 3, #2 verseOutro: 2, #3 chorus: 14, #5 verseOutro: 27, #6 chorus: 78, #7 outro: 11 |
+| 100 | opener | 121 | #0 intro: 1, #1 chorus: 24, #2 verse: 1, #3 chorus: 81, #4 outro: 14 |
+| 100 | bridge | 139 | #0 intro: 5, #1 verse: 3, #2 chorusIntro: 6, #3 chorus: 12, #5 chorusIntro: 25, #6 chorus: 75, #7 outro: 13 |
+| 100 | back-to-verse | 141 | #0 verseIntro: 5, #1 verse: 2, #2 chorus: 42, #4 verseIntro: 4, #5 verse: 23, #6 outro: 65 |
+| 100 | two-verses | 139 | #0 intro: 4, #1 verse: 3, #2 verseOutro: 2, #3 chorus: 14, #5 verseOutro: 27, #6 chorus: 78, #7 outro: 11 |
+| 160 | opener | 121 | #0 intro: 1, #1 chorus: 24, #2 verse: 1, #3 chorus: 81, #4 outro: 14 |
+| 160 | bridge | 139 | #0 intro: 5, #1 verse: 3, #2 chorusIntro: 6, #3 chorus: 12, #5 chorusIntro: 25, #6 chorus: 75, #7 outro: 13 |
+| 160 | back-to-verse | 141 | #0 verseIntro: 5, #1 verse: 2, #2 chorus: 42, #4 verseIntro: 4, #5 verse: 23, #6 outro: 65 |
+| 160 | two-verses | 139 | #0 intro: 4, #1 verse: 3, #2 verseOutro: 2, #3 chorus: 14, #5 verseOutro: 27, #6 chorus: 78, #7 outro: 11 |
+
+**Who is out,** a bar.
+
+| BPM | Bars | One, two, three, four groups | Robots out (least, median, most) | Over 4 | Over 8 | Over 12 |
+|---|---|---|---|---|---|---|
+| 25 | 31627 | 20.9 %, 26.7 %, 42.3 %, 10.1 % | 2, 9, 12 | 81.4 % | 54.4 % | 0.0 % |
+| 60 | 31627 | 20.1 %, 26.9 %, 42.7 %, 10.2 % | 2, 9, 12 | 81.9 % | 55.0 % | 0.0 % |
+| 100 | 63254 | 20.6 %, 26.7 %, 42.6 %, 10.1 % | 2, 9, 12 | 81.7 % | 54.7 % | 0.0 % |
+| 160 | 126508 | 20.7 %, 27.0 %, 42.4 %, 9.9 % | 2, 9, 12 | 81.6 % | 54.4 % | 0.0 % |
+
+**Joins and leaves partway,** a song.
+
+| BPM | Joins a song (least, median, most) | Leaves a song | Verses and choruses long enough | Shortest spell partway, s | Fades, in at full |
+|---|---|---|---|---|---|
+| 25 | 0, 0, 4 | 0, 0, 2 | 1759: 100.0 % | 38 | 122, 117 |
+| 60 | 0, 0, 1 | 0, 0, 1 | 1759: 50.2 % | 36 | 15, 17 |
+| 100 | 0, 0, 2 | 0, 0, 1 | 1759: 50.2 % | 36 | 23, 28 |
+| 160 | 0, 0, 2 | 0, 0, 1 | 1759: 100.0 % | 36 | 49, 51 |
+
+**How thin.**
+
+| BPM | Group fullness (least, median, most) | At 25 or over | A song (least, median, most) | Songs never at it | First bar (least, median, most) |
+|---|---|---|---|---|---|
+| 25 | 0.0, 31.0, 100.0 | 72.5 % | 24.2 %, 73.8 %, 100.0 % | 0.0 % | 0.0, 23.0, 100.0 |
+| 60 | 0.0, 30.7, 100.0 | 71.3 % | 24.2 %, 72.9 %, 100.0 % | 0.0 % | 0.0, 21.0, 100.0 |
+| 100 | 0.0, 30.8, 100.0 | 71.8 % | 23.9 %, 73.4 %, 100.0 % | 0.0 % | 0.0, 22.0, 100.0 |
+| 160 | 0.0, 31.0, 100.0 | 72.5 % | 23.6 %, 73.9 %, 100.0 % | 0.0 % | 0.0, 22.0, 100.0 |
+
+**Notes a bar,** by the bracket of the bar's rating (bars: least, median, most).
+
+| BPM | 0–33 | 34–50 | 51–66 | 67–75 | 76–100 |
+|---|---|---|---|---|---|
+| 25 | 4078: 2, 22, 84 | 6843: 3, 43, 124 | 10357: 6, 68, 158 | 4760: 9, 90, 165 | 5589: 18, 107, 183 |
+| 60 | 4078: 2, 23, 84 | 6843: 5, 44, 116 | 10357: 6, 68, 158 | 4760: 9, 91, 165 | 5589: 17, 107, 183 |
+| 100 | 8120: 2, 22, 84 | 13685: 3, 43, 124 | 20764: 6, 68, 158 | 9573: 9, 90, 165 | 11112: 17, 107, 183 |
+| 160 | 16217: 2, 22, 84 | 27364: 3, 43, 124 | 41561: 6, 68, 164 | 19166: 9, 90, 165 | 22200: 17, 107, 183 |
+
+**A join's thinning,** in points, each group already out (groups: least, median, most).
+
+| BPM | Fading in: falls (least, median, most) | In at full: falls |
+|---|---|---|
+| 25 | 210: 3.6, 9.3, 22.9 | 207: 3.1, 9.2, 23.2 |
+| 60 | 28: 1.1, 4.6, 13.5 | 32: 4.5, 9.6, 19.7 |
+| 100 | 40: 1.0, 3.3, 9.9 | 49: 4.8, 9.6, 20.6 |
+| 160 | 82: 0.3, 1.8, 6.9 | 88: 4.8, 9.9, 22.9 |
+
+**By seat or own,** by where the rating on the spell's first bar sits in its bracket (spells: the share on their own).
+
+| BPM | Spells | On their own melodies | 0–33 % up the bracket | 33–67 % | 67–100 % |
+|---|---|---|---|---|---|
+| 25 | 1822 | 50.5 % | 603: 20.2 % | 554: 52.9 % | 665: 75.9 % |
+| 60 | 1822 | 50.6 % | 600: 20.3 % | 564: 53.5 % | 658: 75.7 % |
+| 100 | 1800 | 50.5 % | 596: 20.5 % | 552: 53.3 % | 652: 75.6 % |
+| 160 | 1785 | 50.5 % | 591: 20.3 % | 551: 53.0 % | 643: 76.0 % |
+
+**The phone,** no Solo or Highlight.
+
+| BPM | Cap | Put out for the group in front, a song (least, median, most) | Section starts putting one out | Bars a robot in front waits |
+|---|---|---|---|---|
+| 25 | 4 | 0, 6, 16 | 29.5 % | 4.1 % |
+| 25 | 8 | 0, 1, 12 | 10.6 % | 0.0 % |
+| 60 | 4 | 0, 6, 16 | 30.7 % | 4.1 % |
+| 60 | 8 | 0, 1, 12 | 11.3 % | 0.0 % |
+| 100 | 4 | 0, 6, 16 | 30.4 % | 4.1 % |
+| 100 | 8 | 0, 1, 12 | 11.2 % | 0.0 % |
+| 160 | 4 | 0, 6, 16 | 29.9 % | 4.1 % |
+| 160 | 8 | 0, 1, 12 | 11.0 % | 0.0 % |
+
+#### The map and thinness rows under each theme
+
+Classic first, for comparison. Each theme's map rows are the same at all four tempos (checked on the output, not by
+eye), so they take a line a theme here; the harness prints them a line a tempo.
+
+| Theme | Songs | Climb, level, fall | Two, three, four points | First rating (least, median, most) | Last rating (least, median, most) |
+|---|---|---|---|---|---|
+| classic | 540 | 72.2 %, 20.2 %, 7.6 % | 70.2 %, 18.5 %, 11.3 % | 20.0, 34.2, 100.0 | 21.6, 79.3, 99.9 |
+| float | 540 | 33.3 %, 50.2 %, 16.5 % | 70.2 %, 18.5 %, 11.3 % | 15.0, 37.1, 65.0 | 15.8, 40.2, 64.9 |
+| anchor | 540 | 72.2 %, 20.2 %, 7.6 % | 70.2 %, 18.5 %, 11.3 % | 30.0, 40.6, 100.0 | 31.2, 86.2, 99.9 |
+| shatter | 540 | 61.1 %, 11.1 %, 27.8 % | 70.2 %, 18.5 %, 11.3 % | 30.0, 46.7, 100.0 | 30.2, 87.6, 99.9 |
+| undertow | 540 | 51.9 %, 31.7 %, 16.5 % | 70.2 %, 18.5 %, 11.3 % | 20.0, 34.4, 85.0 | 20.8, 60.6, 84.9 |
+| trench | 540 | 33.3 %, 50.2 %, 16.5 % | 70.2 %, 18.5 %, 11.3 % | 10.0, 32.1, 60.0 | 10.8, 35.2, 59.9 |
+| tidepool | 540 | 61.1 %, 31.3 %, 7.6 % | 70.2 %, 18.5 %, 11.3 % | 25.0, 37.5, 85.0 | 26.2, 68.5, 84.9 |
+| floe | 540 | 23.0 %, 60.6 %, 16.5 % | 70.2 %, 18.5 %, 11.3 % | 15.0, 35.6, 60.0 | 15.8, 36.5, 59.5 |
+| thicket | 540 | 61.1 %, 31.3 %, 7.6 % | 70.2 %, 18.5 %, 11.3 % | 30.0, 42.5, 100.0 | 31.2, 79.3, 99.9 |
+| wreck | 540 | 33.3 %, 27.8 %, 38.9 % | 70.2 %, 18.5 %, 11.3 % | 20.0, 51.6, 85.0 | 20.1, 48.9, 84.9 |
+| openWater | 540 | 43.7 %, 39.8 %, 16.5 % | 70.2 %, 18.5 %, 11.3 % | 10.0, 33.3, 70.0 | 10.8, 42.8, 69.9 |
+| ventField | 540 | 72.2 %, 11.3 %, 16.5 % | 70.2 %, 18.5 %, 11.3 % | 25.0, 35.6, 100.0 | 25.8, 86.2, 99.9 |
+| beacon | 540 | 23.0 %, 69.4 %, 7.6 % | 70.2 %, 18.5 %, 11.3 % | 35.0, 51.4, 70.0 | 36.2, 53.1, 69.7 |
+| polarLow | 540 | 51.9 %, 0.0 %, 48.1 % | 70.2 %, 18.5 %, 11.3 % | 10.1, 29.2, 100.0 | 10.0, 85.4, 99.9 |
+
+| Theme | BPM | Group fullness (least, median, most) | At 25 or over | A song (least, median, most) | Songs never at it | First bar (least, median, most) |
+|---|---|---|---|---|---|---|
+| classic | 25 | 0.0, 31.0, 100.0 | 72.5 % | 24.2 %, 73.8 %, 100.0 % | 0.0 % | 0.0, 23.0, 100.0 |
+| classic | 60 | 0.0, 30.7, 100.0 | 71.3 % | 24.2 %, 72.9 %, 100.0 % | 0.0 % | 0.0, 21.0, 100.0 |
+| classic | 100 | 0.0, 30.8, 100.0 | 71.8 % | 23.9 %, 73.4 %, 100.0 % | 0.0 % | 0.0, 22.0, 100.0 |
+| classic | 160 | 0.0, 31.0, 100.0 | 72.5 % | 23.6 %, 73.9 %, 100.0 % | 0.0 % | 0.0, 22.0, 100.0 |
+| float | 25 | 0.0, 25.0, 79.0 | 51.2 % | 0.0 %, 52.6 %, 100.0 % | 0.2 % | 0.0, 22.0, 62.0 |
+| float | 60 | 0.0, 25.0, 79.0 | 49.8 % | 0.0 %, 51.0 %, 100.0 % | 0.2 % | 0.0, 20.0, 62.0 |
+| float | 100 | 0.0, 25.0, 79.0 | 50.7 % | 0.0 %, 51.8 %, 100.0 % | 0.2 % | 0.0, 20.9, 62.0 |
+| float | 160 | 0.0, 25.0, 79.0 | 51.2 % | 0.0 %, 52.7 %, 100.0 % | 0.2 % | 0.0, 21.0, 62.0 |
+| anchor | 25 | 1.0, 33.7, 100.0 | 77.8 % | 20.7 %, 79.2 %, 100.0 % | 0.0 % | 1.0, 25.2, 100.0 |
+| anchor | 60 | 1.0, 33.4, 100.0 | 76.2 % | 19.3 %, 78.5 %, 100.0 % | 0.0 % | 1.0, 22.7, 100.0 |
+| anchor | 100 | 1.0, 33.6, 100.0 | 77.0 % | 19.1 %, 78.9 %, 100.0 % | 0.0 % | 1.0, 23.5, 100.0 |
+| anchor | 160 | 1.0, 33.7, 100.0 | 77.6 % | 19.9 %, 79.3 %, 100.0 % | 0.0 % | 1.0, 24.0, 100.0 |
+| shatter | 25 | 1.0, 36.0, 100.0 | 80.2 % | 40.6 %, 81.9 %, 100.0 % | 0.0 % | 1.0, 30.0, 100.0 |
+| shatter | 60 | 1.0, 35.7, 100.0 | 79.0 % | 40.0 %, 80.9 %, 100.0 % | 0.0 % | 1.0, 26.4, 100.0 |
+| shatter | 100 | 1.0, 35.9, 100.0 | 79.7 % | 40.6 %, 81.4 %, 100.0 % | 0.0 % | 1.0, 27.1, 100.0 |
+| shatter | 160 | 1.0, 36.0, 100.0 | 80.2 % | 40.6 %, 82.0 %, 100.0 % | 0.0 % | 1.0, 28.0, 100.0 |
+| undertow | 25 | 0.0, 27.3, 97.9 | 60.8 % | 8.3 %, 61.4 %, 99.2 % | 0.0 % | 0.0, 23.7, 76.6 |
+| undertow | 60 | 0.0, 27.0, 97.9 | 59.1 % | 4.0 %, 59.8 %, 98.6 % | 0.0 % | 0.0, 21.0, 67.0 |
+| undertow | 100 | 0.0, 27.1, 97.9 | 59.9 % | 3.2 %, 60.7 %, 99.2 % | 0.0 % | 0.0, 22.0, 76.6 |
+| undertow | 160 | 0.0, 27.3, 97.9 | 60.5 % | 3.4 %, 60.8 %, 99.8 % | 0.0 % | 0.0, 23.0, 76.6 |
+| trench | 25 | 0.0, 24.2, 74.0 | 47.7 % | 0.0 %, 49.4 %, 100.0 % | 0.2 % | 0.0, 18.0, 58.0 |
+| trench | 60 | 0.0, 24.0, 74.0 | 46.6 % | 0.0 %, 49.3 %, 100.0 % | 0.6 % | 0.0, 17.0, 58.0 |
+| trench | 100 | 0.0, 24.1, 74.0 | 47.5 % | 0.0 %, 50.7 %, 100.0 % | 0.2 % | 0.0, 17.7, 58.0 |
+| trench | 160 | 0.0, 24.3, 74.0 | 47.8 % | 0.0 %, 50.3 %, 100.0 % | 0.2 % | 0.0, 18.0, 58.0 |
+| tidepool | 25 | 0.0, 28.3, 100.0 | 65.0 % | 13.3 %, 66.2 %, 100.0 % | 0.0 % | 0.0, 24.0, 69.1 |
+| tidepool | 60 | 0.0, 28.0, 100.0 | 63.5 % | 11.8 %, 65.3 %, 100.0 % | 0.0 % | 0.0, 21.3, 69.1 |
+| tidepool | 100 | 0.0, 28.1, 100.0 | 64.2 % | 11.3 %, 65.5 %, 100.0 % | 0.0 % | 0.0, 22.2, 69.1 |
+| tidepool | 160 | 0.0, 28.2, 100.0 | 64.7 % | 10.8 %, 65.8 %, 100.0 % | 0.0 % | 0.0, 23.0, 69.1 |
+| floe | 25 | 0.0, 25.0, 77.0 | 50.0 % | 1.1 %, 51.3 %, 100.0 % | 0.0 % | 0.0, 22.0, 58.0 |
+| floe | 60 | 0.0, 24.5, 77.0 | 48.4 % | 0.0 %, 50.0 %, 100.0 % | 0.4 % | 0.0, 20.0, 58.0 |
+| floe | 100 | 0.0, 24.9, 77.0 | 49.7 % | 0.0 %, 51.1 %, 100.0 % | 0.4 % | 0.0, 21.0, 58.0 |
+| floe | 160 | 0.0, 25.0, 77.0 | 50.1 % | 0.0 %, 51.3 %, 100.0 % | 0.2 % | 0.0, 21.0, 58.0 |
+| thicket | 25 | 1.0, 32.2, 100.0 | 75.4 % | 17.8 %, 77.5 %, 100.0 % | 0.0 % | 1.0, 25.6, 100.0 |
+| thicket | 60 | 1.0, 31.8, 100.0 | 73.4 % | 17.8 %, 75.7 %, 100.0 % | 0.0 % | 1.0, 22.1, 100.0 |
+| thicket | 100 | 1.0, 32.0, 100.0 | 74.4 % | 17.4 %, 76.9 %, 100.0 % | 0.0 % | 1.0, 23.2, 100.0 |
+| thicket | 160 | 1.0, 32.2, 100.0 | 75.2 % | 17.6 %, 77.5 %, 100.0 % | 0.0 % | 1.0, 24.2, 100.0 |
+| wreck | 25 | 0.0, 27.0, 87.1 | 59.6 % | 18.6 %, 60.0 %, 100.0 % | 0.0 % | 0.0, 24.7, 76.6 |
+| wreck | 60 | 0.0, 26.6, 91.0 | 57.6 % | 9.9 %, 57.8 %, 100.0 % | 0.0 % | 0.0, 22.5, 67.0 |
+| wreck | 100 | 0.0, 26.9, 87.1 | 58.7 % | 8.6 %, 58.8 %, 100.0 % | 0.0 % | 0.0, 23.3, 76.6 |
+| wreck | 160 | 0.0, 27.0, 87.1 | 59.3 % | 15.7 %, 59.7 %, 100.0 % | 0.0 % | 0.0, 24.0, 76.6 |
+| openWater | 25 | 0.0, 25.0, 79.0 | 49.9 % | 1.6 %, 50.5 %, 100.0 % | 0.0 % | 0.0, 19.1, 66.0 |
+| openWater | 60 | 0.0, 24.6, 79.0 | 48.4 % | 0.0 %, 50.0 %, 100.0 % | 0.2 % | 0.0, 17.0, 59.1 |
+| openWater | 100 | 0.0, 24.9, 79.0 | 49.6 % | 0.0 %, 51.8 %, 100.0 % | 0.2 % | 0.0, 18.0, 59.1 |
+| openWater | 160 | 0.0, 25.0, 79.0 | 50.1 % | 0.0 %, 51.6 %, 100.0 % | 0.2 % | 0.0, 18.6, 59.1 |
+| ventField | 25 | 0.0, 33.2, 100.0 | 76.8 % | 28.8 %, 77.9 %, 100.0 % | 0.0 % | 0.0, 26.9, 100.0 |
+| ventField | 60 | 0.0, 33.0, 100.0 | 75.5 % | 28.8 %, 77.0 %, 100.0 % | 0.0 % | 0.0, 25.0, 100.0 |
+| ventField | 100 | 0.0, 33.2, 100.0 | 76.2 % | 28.4 %, 77.7 %, 100.0 % | 0.0 % | 0.0, 25.2, 100.0 |
+| ventField | 160 | 0.0, 33.4, 100.0 | 76.8 % | 28.2 %, 78.2 %, 100.0 % | 0.0 % | 0.0, 26.0, 100.0 |
+| beacon | 25 | 4.4, 26.7, 90.0 | 58.7 % | 8.3 %, 60.5 %, 100.0 % | 0.0 % | 5.0, 25.5, 56.0 |
+| beacon | 60 | 4.4, 26.3, 90.0 | 56.4 % | 8.0 %, 57.4 %, 100.0 % | 0.0 % | 5.0, 21.9, 56.0 |
+| beacon | 100 | 4.4, 26.5, 90.0 | 57.7 % | 6.7 %, 59.2 %, 100.0 % | 0.0 % | 5.0, 23.1, 56.0 |
+| beacon | 160 | 3.6, 26.7, 90.0 | 58.4 % | 6.7 %, 60.1 %, 100.0 % | 0.0 % | 5.0, 24.0, 56.0 |
+| polarLow | 25 | 0.0, 33.1, 100.0 | 75.2 % | 35.0 %, 75.9 %, 99.1 % | 0.0 % | 0.0, 31.6, 100.0 |
+| polarLow | 60 | 0.0, 33.0, 100.0 | 74.4 % | 28.7 %, 75.3 %, 100.0 % | 0.0 % | 0.0, 30.8, 100.0 |
+| polarLow | 100 | 0.0, 33.1, 100.0 | 75.0 % | 28.2 %, 76.3 %, 100.0 % | 0.0 % | 0.0, 30.8, 100.0 |
+| polarLow | 160 | 0.0, 33.3, 100.0 | 75.4 % | 33.3 %, 76.4 %, 100.0 % | 0.0 % | 0.0, 31.1, 100.0 |
+
+#### The song run again (`npm run sketch:songs`)
+
+On the song step as Phase 3 left it, over the same 121 worlds at ten tempos. The cast by section and the time out
+before turning are in the run's output and not copied here; the rows Task 21 names are.
+
+**Song lengths** (songs: shortest, median, longest).
+
+| BPM | opener | two-verses | bridge | back-to-verse | 2–7 min | Opener to its chorus |
+|---|---|---|---|---|---|---|
+| 20 | 121: 8:48, 10:00, 11:36 | 139: 11:36, 13:36, 15:36 | 139: 11:12, 12:24, 14:00 | 141: 8:24, 10:12, 11:36 | 0.0 % | 1:12, 1:12, 1:12 |
+| 25 | 121: 7:02, 8:00, 9:17 | 139: 9:17, 10:53, 12:29 | 139: 8:58, 9:55, 11:12 | 141: 6:43, 8:10, 9:17 | 2.0 % | 0:58, 0:58, 0:58 |
+| 40 | 121: 4:24, 5:00, 5:48 | 139: 5:48, 6:48, 7:48 | 139: 5:36, 6:12, 7:00 | 141: 4:12, 5:06, 5:48 | 91.3 % | 0:36, 0:36, 0:36 |
+| 60 | 121: 2:56, 3:20, 3:52 | 139: 3:52, 4:32, 5:12 | 139: 3:44, 4:08, 4:40 | 141: 2:48, 3:24, 3:52 | 100.0 % | 0:24, 0:24, 0:24 |
+| 79 | 121: 2:14, 2:32, 2:56 | 139: 2:56, 3:27, 3:57 | 139: 2:50, 3:08, 3:33 | 141: 2:08, 2:35, 2:56 | 100.0 % | 0:18, 0:18, 0:18 |
+| 80 | 121: 4:24, 5:00, 5:48 | 139: 5:48, 6:48, 7:48 | 139: 5:36, 6:12, 7:00 | 141: 4:12, 5:06, 5:48 | 91.3 % | 0:36, 0:36, 0:36 |
+| 120 | 121: 2:56, 3:20, 3:52 | 139: 3:52, 4:32, 5:12 | 139: 3:44, 4:08, 4:40 | 141: 2:48, 3:24, 3:52 | 100.0 % | 0:24, 0:24, 0:24 |
+| 159 | 121: 2:13, 2:31, 2:55 | 139: 2:55, 3:25, 3:55 | 139: 2:49, 3:07, 3:31 | 141: 2:07, 2:34, 2:55 | 100.0 % | 0:18, 0:18, 0:18 |
+| 160 | 121: 4:24, 5:00, 5:48 | 139: 5:48, 6:48, 7:48 | 139: 5:36, 6:12, 7:00 | 141: 4:12, 5:06, 5:48 | 91.3 % | 0:36, 0:36, 0:36 |
+| 200 | 121: 3:31, 4:00, 4:38 | 139: 4:38, 5:26, 6:14 | 139: 4:29, 4:58, 5:36 | 141: 3:22, 4:05, 4:38 | 100.0 % | 0:29, 0:29, 0:29 |
+
+Beside spec §1.5's worked table, every shape's shortest and longest equal the worked fewest and most at all ten
+tempos (40 of 40 inside).
+
+**The players.**
+
+| BPM | Chorus against verse | Bars out: companies (lowest, median, highest) | Freelancers | Robots | Robots never cast |
+|---|---|---|---|---|---|
+| 20 | 421 larger, 88 equal, 31 smaller | 38.1 %, 72.3 %, 94.5 % | 24.7 %, 67.0 %, 91.1 % | 24.7 %, 71.9 %, 94.5 % | 0 |
+| 25 | 421 larger, 85 equal, 34 smaller | 37.9 %, 72.1 %, 94.0 % | 24.6 %, 67.0 %, 91.1 % | 24.6 %, 71.6 %, 94.0 % | 0 |
+| 40 | 425 larger, 77 equal, 38 smaller | 35.2 %, 71.0 %, 93.1 % | 24.6 %, 66.3 %, 90.2 % | 24.6 %, 70.4 %, 93.1 % | 0 |
+| 60 | 427 larger, 76 equal, 37 smaller | 34.5 %, 69.8 %, 92.0 % | 24.0 %, 65.3 %, 88.4 % | 24.0 %, 69.4 %, 92.0 % | 0 |
+| 79 | 422 larger, 82 equal, 36 smaller | 39.4 %, 69.7 %, 90.6 % | 23.7 %, 65.5 %, 86.7 % | 23.7 %, 68.9 %, 90.6 % | 0 |
+| 80 | 425 larger, 78 equal, 37 smaller | 35.3 %, 71.1 %, 93.4 % | 24.7 %, 66.5 %, 90.0 % | 24.7 %, 70.4 %, 93.4 % | 0 |
+| 120 | 428 larger, 75 equal, 37 smaller | 40.1 %, 70.1 %, 91.8 % | 24.1 %, 65.6 %, 87.9 % | 24.1 %, 69.6 %, 91.8 % | 0 |
+| 159 | 421 larger, 83 equal, 36 smaller | 39.6 %, 69.7 %, 90.4 % | 23.6 %, 65.5 %, 86.5 % | 23.6 %, 68.8 %, 90.4 % | 0 |
+| 160 | 425 larger, 78 equal, 37 smaller | 35.3 %, 71.1 %, 93.1 % | 24.6 %, 66.5 %, 89.9 % | 24.6 %, 70.4 %, 93.1 % | 0 |
+| 200 | 429 larger, 74 equal, 37 smaller | 35.0 %, 70.6 %, 92.7 % | 24.4 %, 65.9 %, 88.9 % | 24.4 %, 70.2 %, 92.7 % | 0 |
+
+**A song's first bar after its gap** (songs 1 and on).
+
+| BPM | Gaps | One-bar gaps | Songs' first bars | Thin first bars | Robots out on them | Not yet Active |
+|---|---|---|---|---|---|---|
+| 20 | 540 | 380 | 540 | 345 | 2569 | 1639 |
+| 25 | 540 | 244 | 540 | 223 | 2621 | 1071 |
+| 40 | 540 | 0 | 540 | 0 | 2691 | 0 |
+| 60 | 540 | 0 | 540 | 0 | 2821 | 0 |
+| 79 | 540 | 0 | 540 | 0 | 2870 | 0 |
+| 80 | 540 | 0 | 540 | 0 | 2702 | 0 |
+| 120 | 540 | 0 | 540 | 0 | 2821 | 0 |
+| 159 | 540 | 0 | 540 | 0 | 2873 | 0 |
+| 160 | 540 | 0 | 540 | 0 | 2712 | 0 |
+| 200 | 540 | 0 | 540 | 0 | 2761 | 0 |
+
+**The loop sim on the song step** (121 placed worlds, 10 minutes, the door on).
+
+| BPM | Member exits | Late members | Door wait (median, p90, longest) | Turn-backs | Charging visible | Longest Docked visible |
+|---|---|---|---|---|---|---|
+| 20 | 952 | 0 (0.0 %) | 17.0 s, 21.1 s, 23.6 s | 0 | 0 | 0.0 s |
+| 110 | 2666 | 0 (0.0 %) | 18.6 s, 21.0 s, 23.4 s | 0 | 0 | 0.0 s |
+| 200 | 2495 | 0 (0.0 %) | 18.8 s, 21.4 s, 23.5 s | 0 | 0 | 0.0 s |
 
 ### Gate A decisions (Crawford)
 
