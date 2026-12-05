@@ -714,6 +714,15 @@ describe('the level behind and the fade in on the bus (HOW_BUSY Task 29, spec §
     expect(stored('b').masterVolume).toBe(VOLUME);
   });
 
+  it('a quiet robot behind takes its first floor lift as a point, though its group level moves on the same step', async () => {
+    const quiet = robot('b', QUIET);
+    const { buses, at } = await setUpSection([robot('f', LOUD), quiet], songWith([group(['f']), group(['b'])]));
+    at(0, 1);
+    const bus = buses.get('b')!;
+    expect(bus.setValueAtTime.mock.calls).toEqual([[expect.closeTo(behind() * liftOf(quiet), 12), timeOf(0, 1)]]);
+    expect(bus.rampTo).not.toHaveBeenCalled();
+  });
+
   it('a company behind that sings by seat keeps its lead\'s lift under the level behind, in one write a bus', async () => {
     const { buses, at, writes } = await setUpSection([robot('f', LOUD), member('a'), member('b')], songWith([group(['f']), group(['a', 'b'])]));
     at(0, 1);
