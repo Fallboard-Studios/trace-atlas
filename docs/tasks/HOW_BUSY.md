@@ -2280,7 +2280,7 @@ and docking sampled once a second; a scratch probe, not committed):
     puts it "beside Journey". Task 44 covers `SESSION_STORAGE.md` but no task names this file. It needs a line in
     Task 43 or 44.
 
-- [ ] **Task 37: `sessionDiff.ts`, `types/session.ts` — the save's `journey` is ignored**
+- [x] **Task 37: `sessionDiff.ts`, `types/session.ts` — the save's `journey` is ignored**
 
   **Description:** The robot override no longer has a `journey` key: the diff does not compare it and the apply
   does not read it, so a save that carries it loads with the key ignored, as `tuneAmount` is. This lands before
@@ -2291,17 +2291,50 @@ and docking sampled once a second; a scratch probe, not committed):
   for it; an untouched world diffs to `{}`; Max Intensity still round-trips.
 
   **Acceptance criteria:**
-  - [ ] A save made before this change loads every other field it carries.
-  - [ ] No save written after it holds a `journey` key.
+  - [x] A save made before this change loads every other field it carries.
+  - [x] No save written after it holds a `journey` key.
 
   **Verification:**
-  - [ ] `npx vitest run src/utils/sessionDiff.test.ts src/utils/worldDiffCodec.test.ts` passes.
+  - [x] `npx vitest run src/utils/sessionDiff.test.ts src/utils/worldDiffCodec.test.ts` passes.
 
   **Dependencies:** Task 36.
 
   **Files:** `src/utils/sessionDiff.ts`, `src/types/session.ts`, `src/utils/sessionDiff.test.ts`
 
   **Estimated scope:** S (two source files, one test file)
+
+  **As built (2026-12-05):**
+  - **The code:**
+    - `RobotAudioOverrideDiff` loses `journey`. Its doc comment says an older save may carry the key and nothing reads
+      it, as `tuneAmount`'s does.
+    - `computeRobotAudioOverrideDiff` no longer compares it.
+    - The apply no longer reads it.
+    - Both comments now cite HOW_BUSY §1.13.
+  - **New cases in the unit describe:** a journey of Company or Fleet that differs from an Own baseline writes `{}`.
+    A differing journey beside a differing Max Intensity writes the Max Intensity alone.
+  - **New cases in the restore describe:**
+    - An untouched seeded world, companies and all, diffs to `{}`. This is a guard: it already passed, since spawn
+      and the baseline wrote the same journey.
+    - An edit of Max Intensity and journey together saves the Max Intensity alone and restores the seeded journey.
+    - A robot whose only edit is its journey writes no entry.
+    - A payload whose entry carries `journey`, for each of the three settings, is applied: the robot keeps the
+      journey it had, and its Max Intensity and density load.
+  - **Cases edited:**
+    - "diffs journey alone" became the Company/Fleet it.each.
+    - "save, edit, wipe and load brings back both settings" became "brings back max intensity; a journey edit
+      beside it is not saved".
+    - The company-wide case now edits Max Intensity alone.
+    - "drops ... a journey that is not a setting" now reads "ignores a journey whatever it holds". Its body is
+      unchanged.
+  - **RED:** 7 failures, each a `journey` diffed or applied. The Company row of the payload it.each passed before
+    the change, since `robots[0]` is seeded on Company.
+  - **Mutants:** 5 of 5 killed. Each mutant did one of these:
+    - the diff writes `journey`
+    - the apply reads `journey`
+    - the diff drops Max Intensity
+    - the apply drops Max Intensity
+    - the diff drops a Max Intensity of 0
+  - **Checks:** `src/utils` and `src/stores`: 54 files, 2,360 pass. Types and lint are clean.
 
 - [ ] **Task 38: `Robot.ts`, `localeStore.ts`, `spawnSystem.ts` — the Journey field goes**
 
