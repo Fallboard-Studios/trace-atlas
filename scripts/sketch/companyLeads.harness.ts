@@ -32,6 +32,7 @@ import { chairEvents, chairInterval, leadSounding, seatChair, seatsAt, type Seat
 import { CHORD_ROW_COUNT, chordLadder, chordRow, pitchClass } from '@/engine/harmonySystem';
 import { developMelody, developmentFloor } from '@/engine/melodyDevelopment';
 import { composeRobotMelody } from '@/engine/regenerateMelody';
+import type { Part } from '@/engine/sectionGroups';
 import { SIM_SEED_COORDS, simNoiseMap } from '@/systems/lifecycleSim';
 import { deriveMelodyFields, type MelodyDrawBands } from '@/systems/robotFieldDerivation';
 import {
@@ -296,6 +297,9 @@ it('the leads run (spec §5.3)', () => {
 // measures of each world, and a case's time is its median round. The bar: no more than 1.5 µs a step per chair over the
 // no-seat read; the C branch's duet miss, 1.25 µs a part, is the reference. A miss is flagged, not fixed.
 
+/** No parts (HOW_BUSY Task 24): every robot plays as written, as the registry read before the parts existed. */
+const NO_PARTS: ReadonlyMap<string, Part> = new Map();
+
 const COST_WORLDS = 8;
 const COST_MEASURES = 64;
 const COST_ROUNDS = 7;
@@ -333,7 +337,7 @@ it('the cost of the seats (spec §5.3)', () => {
         const palette = chordRow(measure % CHORD_ROW_COUNT);
         const start = performance.now();
         for (let step = 1; step <= 16; step++) {
-          entriesForStep(robotOf, worldKey, bpmTop, { sixteenth: measure * 16 + step - 1, measure, step }, palette, seats);
+          entriesForStep(robotOf, worldKey, bpmTop, { sixteenth: measure * 16 + step - 1, measure, step }, palette, seats, NO_PARTS, 0);
         }
         took += performance.now() - start;
       }

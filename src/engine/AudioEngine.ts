@@ -25,6 +25,7 @@ import { worldKeyOf } from './melodyJourney';
 import { clearBusLifts, dropSeatLifts, liftOf, takeFloorLifts, takeSeatLifts } from './audioEngine/busLifts';
 import { entriesForStep, hasRegisteredMelodies, registerMelody, registeredEvents, unregisterMelody } from './audioEngine/melodyRegistry';
 import { seatsAt, type Seat } from './companySeats';
+import type { Part } from './sectionGroups';
 import { getBand } from '../data/bands/loadingContext';
 
 import { getRef } from '../utils/refs';
@@ -934,6 +935,9 @@ function seatsOn(measure: number, roster: readonly Robot[]): ReadonlyMap<string,
   return seats;
 }
 
+/** The measure's parts before the engine reads them (HOW_BUSY Task 24): none, so every robot plays as written. */
+const NO_PARTS: ReadonlyMap<string, Part> = new Map();
+
 /** Tone's own transport tempo, read when the engine's transport has none to give (a section laid ahead needs one). */
 const TONE_DEFAULT_BPM = 120;
 
@@ -980,7 +984,8 @@ export function stepNotes(at: MusicPosition, time: number, readWorld: () => Acti
   // read from the forecast at the engine's own tempo, so the engine and the tick agree whichever runs first. A chair's
   // part is moved on it (roadmap 99), so it is read before the entries.
   const notes = chordRow(chordRowAt(song, at.measure, { bpm: engineBpm(), worldKey }));
-  const events = entriesForStep(robotOf, worldKey, bpmTop, at, notes, seatsOn(at.measure, roster));
+  // No parts yet (HOW_BUSY Task 24): every robot plays its melody as written until the measure's read hands them in.
+  const events = entriesForStep(robotOf, worldKey, bpmTop, at, notes, seatsOn(at.measure, roster), NO_PARTS, 0);
   if (events.length === 0) return [];
   const position = at.sixteenth;
   const humanizeOffset = humanizeOffsetFor(position, roster);

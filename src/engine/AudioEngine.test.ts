@@ -3,16 +3,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import {
-  JOURNEY_BUSY_ACCENT_GAIN,
-  JOURNEY_BUSY_LENGTH_CUT,
-  JOURNEY_CALM_VELOCITY_CUT,
-  JOURNEY_TIME_MAX,
-  MAX_POLYPHONY,
-  MIN_LEAD,
-  MIN_SOUNDING_SECONDS,
-  STATION_FADE_RECOVER_SECONDS,
-} from '../constants';
+import { MAX_POLYPHONY, MIN_LEAD, MIN_SOUNDING_SECONDS, STATION_FADE_RECOVER_SECONDS } from '../constants';
 
 vi.mock('../utils/localeHelpers', () => ({ getActiveLocaleId: vi.fn(() => 'testLocale') }));
 
@@ -8230,13 +8221,13 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
     });
   });
 
-  // The melody journey's contract (docs/specs/MELODY_JOURNEY.md §1.7; roadmap 92 Tasks 14 and 28): a robot's events on
-  // a step are the events of its melody for that step's measure, developMelody(home, journeyAt(key, bounds,
-  // measure).position), read from the stored robot when it plays; the calm limit is the registered home melody's. The oracle
-  // below is the real journey and the real changes.
-  describe('a note reads its own measure melody (melody journey Tasks 14 and 28)', () => {
+  // The melody journey's contract (docs/specs/MELODY_JOURNEY.md §1.7; roadmap 92 Tasks 14 and 28), now the song's
+  // (docs/specs/HOW_BUSY.md §1.7): a robot's events on a step are the events of its melody for that step's measure,
+  // developed by its part. Until the measure's read hands the parts in (HOW_BUSY Task 25) stepNotes hands in none, so
+  // every robot plays as written, whatever its Max Intensity; the cases that drove a journey here were removed in Task
+  // 24 and are re-driven by parts in Task 25.
+  describe('a note reads its own measure melody (melody journey Tasks 14 and 28; HOW_BUSY Task 24)', () => {
     const WORLD = { x: 21, y: -188 };
-    const WORLD_KEY = '21:-188';
     /** The spec's worked example (§1.5): a half note at 1, a quarter at 9, an eighth at 13. */
     const HOME = [
       eventFixture({ id: 'A', startStep: 1, length: '2n', noteIndex: 0 }),
@@ -8246,11 +8237,11 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
     /** This file's fixed palette (the harmony mock): every measure plays it. */
     const PALETTE = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'];
     const RANGE: [number, number] = [2, 6];
-    type Journeyed = ReturnType<typeof robotFixture> & Record<string, unknown>;
+    type Stored = ReturnType<typeof robotFixture> & Record<string, unknown>;
     const developing = (id: string, extra: Record<string, unknown> = {}) =>
-      robotFixture(id, { journeyMaxIntensity: 4, octaveRange: RANGE, compositionSeed: 0.4375, ...extra }) as Journeyed;
+      robotFixture(id, { journeyMaxIntensity: 4, octaveRange: RANGE, compositionSeed: 0.4375, ...extra }) as Stored;
 
-    async function setupJourney(robots: Journeyed[]) {
+    async function setupMelody(robots: Stored[]) {
       vi.doMock('./melodyDevelopment', async () => {
         const actual = await vi.importActual<typeof import('./melodyDevelopment')>('./melodyDevelopment');
         return { ...actual, developMelody: vi.fn(actual.developMelody) };
@@ -8258,515 +8249,76 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       const ctx = await setup(robots);
       ctx.stateSpy.mockReturnValue({ locales: { testLocale: { robots, coordinates: WORLD } } } as never);
       const development = await import('./melodyDevelopment');
-      const real = await vi.importActual<typeof import('./melodyDevelopment')>('./melodyDevelopment');
-      const journey = await vi.importActual<typeof import('./melodyJourney')>('./melodyJourney');
-      const harmony = await vi.importActual<typeof import('./harmonySystem')>('./harmonySystem');
-      const { getBand } = await import('../data/bands/loadingContext');
-      const bpmTop = getBand('bpm').max;
 
       const fmt = (step: number, note: string, duration: unknown) =>
         `${step}|${note}|${typeof duration === 'number' ? duration.toFixed(4) : String(duration)}`;
-      /** What the engine plays for plain events (no rest, mark or accent): pitch through the palette step, length
-       *  from sixteenths at the pretend tempo. */
-      const expected = (
-        events: Array<Record<string, any>>,
-        range: [number, number] = RANGE,
-        perf: { level: number; floor: number } = { level: 0, floor: 1 },
-      ) =>
-        events
-          .map((e) => {
-            const n = e.pitchStep
-              ? harmony.stepInPalette(PALETTE, e.noteIndex, e.octave, e.pitchStep, range)
-              : { note: PALETTE[e.noteIndex], octave: e.octave };
-            // The busy cut (journey dynamics): a busy level shortens the note, never under the floor.
-            const written = e.sixteenths !== undefined ? e.sixteenths * SECONDS['16n'] : SECONDS[e.length] ?? 1;
-            const cut =
-              perf.level > 0
-                ? Math.max(Math.min(written, perf.floor * SECONDS['16n']), written * (1 - JOURNEY_BUSY_LENGTH_CUT * perf.level))
-                : written;
-            const duration = cut < written ? cut : e.sixteenths !== undefined ? written : e.length;
-            return fmt(e.startStep, `${n.note}${n.octave}`, duration);
-          })
-          .sort();
-      /** The robot's position at `measure` on its stored bounds, with the calm limit of `home`. */
-      const positionOf = (robot: Journeyed, measure: number, home = HOME) => {
-        const j = journey.robotJourney(robot as never, WORLD_KEY, bpmTop);
-        const bounds = { maxIntensity: j.maxIntensity, maxTime: j.maxTime, calmLimit: real.calmLimit(home as never) };
-        return journey.journeyAt(j.key, bounds, measure).position;
-      };
-      /** What the changes read for the robot at `measure` (developMelody's options): its journey's floor, seed and
-       *  octave range, and the trip it is on there (journey dynamics: a different path each trip). */
-      const optionsOf = (robot: Journeyed, measure: number, home = HOME) => {
-        const j = journey.robotJourney(robot as never, WORLD_KEY, bpmTop);
-        const bounds = { maxIntensity: j.maxIntensity, maxTime: j.maxTime, calmLimit: real.calmLimit(home as never) };
-        return { ...j, variation: { key: j.key, trip: journey.journeyAt(j.key, bounds, measure).trip } };
-      };
-      /** The journey's level for the robot at `measure` (journeyAt), and the robot's floor: what its performance
-       *  follows (journey dynamics). */
-      const perfOf = (robot: Journeyed, measure: number, home = HOME) => {
-        const j = journey.robotJourney(robot as never, WORLD_KEY, bpmTop);
-        const bounds = { maxIntensity: j.maxIntensity, maxTime: j.maxTime, calmLimit: real.calmLimit(home as never) };
-        return { level: journey.journeyAt(j.key, bounds, measure).level, floor: j.floor };
-      };
-      /** The robot's melody at `measure`, by the real journey and the real changes. */
-      const oracle = (robot: Journeyed, measure: number, home = HOME) =>
-        expected(
-          real.developMelody(home as never, positionOf(robot, measure, home), optionsOf(robot, measure, home)) as never,
-          robot.octaveRange as [number, number],
-          perfOf(robot, measure, home),
-        );
-      /** Whether the trip at `measure` happens to take the changes in the order they are written in (the worked
-       *  examples below are in that order): the rhythm with the trip's order equals the rhythm without it. */
-      const asWritten = (robot: Journeyed, measure: number, home = HOME) => {
-        const options = optionsOf(robot, measure, home);
-        const { variation: _variation, ...plain } = options;
-        const rhythm = (events: Array<Record<string, any>>) => JSON.stringify(events.map((e) => [e.id, e.startStep, e.sixteenths]));
-        const position = positionOf(robot, measure, home);
-        return rhythm(real.developMelody(home as never, position, options) as never) === rhythm(real.developMelody(home as never, position, plain) as never);
-      };
+      /** What the engine plays for plain events (no rest, mark or accent) at a level of 0: the palette's note, the
+       *  written length. */
+      const expected = (events: Array<Record<string, any>>) =>
+        events.map((e) => fmt(e.startStep, `${PALETTE[e.noteIndex]}${e.octave}`, e.length)).sort();
       /** Every note the engine reads for `robotId` over the 16 steps of `measure`. */
-      const played = (robotId: string, measure: number, strip = false) => {
+      const played = (robotId: string, measure: number) => {
         const out: string[] = [];
         for (let step = 1; step <= 16; step++) {
           for (const n of ctx.stepNotes(atStep(step, measure), 0)) {
-            if (n.robotId === robotId) out.push(fmt(step, strip ? '' : n.note, n.duration));
+            if (n.robotId === robotId) out.push(fmt(step, n.note, n.duration));
           }
         }
         return out.sort();
       };
-      return { ...ctx, development, positionOf, optionsOf, perfOf, asWritten, oracle, played, expected, journey, real, bpmTop };
+      return { ...ctx, development, played, expected };
     }
 
     afterEach(() => {
       vi.doUnmock('./melodyDevelopment');
     });
 
-    /** The first measure from 1 that `test` accepts, within 400. */
-    const firstMeasure = (test: (m: number) => boolean) => {
-      for (let m = 1; m <= 400; m++) if (test(m)) return m;
-      throw new Error('no such measure within 400');
-    };
-
-    it('from one registration, every measure plays its own position: busier, calmer and home all heard', async () => {
-      const r = developing('r');
-      const { AudioEngine, played, oracle, positionOf, expected } = await setupJourney([r]);
-      AudioEngine.registerRobotMelody('r', HOME as never);
-      const busy = firstMeasure((m) => positionOf(r, m) > 0);
-      const calm = firstMeasure((m) => positionOf(r, m) < 0);
-      expect(played('r', busy)).toEqual(oracle(r, busy));
-      expect(played('r', calm)).toEqual(oracle(r, calm));
-      expect(played('r', busy)).not.toEqual(expected(HOME));
-      expect(played('r', calm)).not.toEqual(expected(HOME));
-      expect(played('r', busy)).not.toEqual(played('r', calm));
-      for (let m = 0; m <= 64; m++) expect(played('r', m)).toEqual(oracle(r, m));
-    });
-
-    it('a robot at a max intensity of 0, or with no bounds at all, plays its home melody at every measure', async () => {
+    it('with no parts every robot plays its home melody at every measure, whatever its Max Intensity (HOW_BUSY Task 24)', async () => {
+      const deep = developing('deep', { journeyMaxIntensity: 16 });
       const zero = developing('zero', { journeyMaxIntensity: 0, journey: 'fleet' });
-      const none = robotFixture('none', { octaveRange: RANGE }) as Journeyed;
-      const { AudioEngine, played, expected } = await setupJourney([zero, none]);
+      const none = robotFixture('none', { octaveRange: RANGE }) as Stored;
+      const { AudioEngine, played, expected, development } = await setupMelody([deep, zero, none]);
+      AudioEngine.registerRobotMelody('deep', HOME as never);
       AudioEngine.registerRobotMelody('zero', HOME as never);
       AudioEngine.registerRobotMelody('none', HOME as never);
+      const build = vi.mocked(development.developMelody);
+      build.mockClear();
       for (let m = 0; m <= 64; m++) {
-        expect(played('zero', m)).toEqual(expected(HOME));
-        expect(played('none', m)).toEqual(expected(HOME));
+        expect(played('deep', m), `deep m${m}`).toEqual(expected(HOME));
+        expect(played('zero', m), `zero m${m}`).toEqual(expected(HOME));
+        expect(played('none', m), `none m${m}`).toEqual(expected(HOME));
       }
-    });
-
-    describe('a store write changes the next read, with no engine call', () => {
-      /** Registers r once, finds a measure where the edit moves the melody, and reads it either side of the edit. */
-      async function across(before: Record<string, unknown>, edit: (r: Journeyed) => void) {
-        const r = developing('r', before);
-        const ctx = await setupJourney([r]);
-        ctx.AudioEngine.registerRobotMelody('r', HOME as never);
-        const register = vi.spyOn(ctx.AudioEngine, 'registerRobotMelody');
-        const after = developing('r', before);
-        edit(after);
-        const m = firstMeasure((k) => JSON.stringify(ctx.oracle(r, k)) !== JSON.stringify(ctx.oracle(after, k)));
-        const was = ctx.played('r', m);
-        expect(was).toEqual(ctx.oracle(r, m));
-        edit(r);
-        expect(ctx.played('r', m)).toEqual(ctx.oracle(after, m));
-        expect(ctx.played('r', m)).not.toEqual(was);
-        expect(register).not.toHaveBeenCalled();
-      }
-
-      it('max intensity', async () => {
-        await across({ journeyMaxIntensity: 0 }, (r) => { r.journeyMaxIntensity = 4; });
-      });
-
-      it('journey', async () => {
-        await across({ journey: 'own' }, (r) => { r.journey = 'fleet'; });
-      });
-
-      it('companyId', async () => {
-        await across({ journey: 'company', companyId: 'co-1' }, (r) => { r.companyId = 'co-2'; });
-      });
-
-      it('attack (the floor)', async () => {
-        await across({}, (r) => { r.audioAttributes = { ...r.audioAttributes, adsr: { ...TEST_ADSR, attack: 1.14 } }; });
-      });
-
-      it('octave range (the octave jumps stay inside it)', async () => {
-        // A full bar of sixteenths has no split and no fill: its first busy change is an octave jump, 4 up to 5.
-        const SIXTEENTHS = Array.from({ length: 16 }, (_, i) =>
-          eventFixture({ id: `s${i}`, startStep: i + 1, length: '16n', noteIndex: i % 8 }),
-        );
-        const r = developing('r', { journeyMaxIntensity: 16 });
-        const ctx = await setupJourney([r]);
-        ctx.AudioEngine.registerRobotMelody('r', SIXTEENTHS as never);
-        const register = vi.spyOn(ctx.AudioEngine, 'registerRobotMelody');
-        const m = firstMeasure((k) => ctx.positionOf(r, k, SIXTEENTHS) === 1);
-        /** The notes sounding in octave 5 (a played entry is `step|note|duration`, the note ending in its octave). */
-        const inOctaveFive = (notes: string[]) => notes.filter((n) => n.split('|')[1].endsWith('5'));
-        const was = ctx.played('r', m);
-        expect(was).toEqual(ctx.oracle(r, m, SIXTEENTHS));
-        expect(inOctaveFive(was)).toHaveLength(1);
-        // Inside 4 to 4 no note can jump, so the same position is a shift on the home octave.
-        r.octaveRange = [4, 4];
-        const now = ctx.played('r', m);
-        expect(now).toEqual(ctx.oracle(r, m, SIXTEENTHS));
-        expect(now).not.toEqual(was);
-        expect(inOctaveFive(now)).toHaveLength(0);
-        expect(register).not.toHaveBeenCalled();
-      });
-    });
-
-    it('two robots with one key and one pair of bounds are at one position at every measure of a 200-measure run', async () => {
-      const a = developing('a', { journey: 'company', companyId: 'co-1', compositionSeed: 0.1 });
-      const b = developing('b', { journey: 'company', companyId: 'co-1', compositionSeed: 0.9 });
-      const own = developing('own', { journey: 'own', compositionSeed: 0.1 });
-      const { AudioEngine, played } = await setupJourney([a, b, own]);
-      for (const id of ['a', 'b', 'own']) AudioEngine.registerRobotMelody(id, HOME as never);
-      // The rhythm (onsets and lengths) is the position's alone; the seeds move only the neighbours' pitches.
-      const homeRhythm = played('a', 0, true);
-      let moved = 0;
-      let apart = 0;
-      for (let m = 0; m < 200; m++) {
-        expect(played('a', m, true)).toEqual(played('b', m, true));
-        if (JSON.stringify(played('a', m, true)) !== JSON.stringify(homeRhythm)) moved++;
-        if (JSON.stringify(played('a', m, true)) !== JSON.stringify(played('own', m, true))) apart++;
-      }
-      expect(moved).toBeGreaterThan(0);
-      expect(apart).toBeGreaterThan(0); // the comparison can fail: another key does part company
-    });
-
-    // Max time is the journey's, not the robot's (spec §7.4; roadmap 92 Task 38): the oracle below builds the bounds
-    // from JOURNEY_TIME_MAX itself, not from robotJourney.
-    it('a robot plays the position at its max intensity and the journey max time of 16, whatever max time it carries', async () => {
-      const plain = developing('plain', { journeyMaxIntensity: 8 });
-      const stray = developing('stray', { journeyMaxIntensity: 8, journeyMaxTime: 2, compositionSeed: 0.8125 });
-      const { AudioEngine, played, expected, optionsOf, perfOf, journey, real, bpmTop } = await setupJourney([plain, stray]);
-      AudioEngine.registerRobotMelody('plain', HOME as never);
-      AudioEngine.registerRobotMelody('stray', HOME as never);
-      for (const [id, robot] of [['plain', plain], ['stray', stray]] as const) {
-        const j = journey.robotJourney(robot as never, WORLD_KEY, bpmTop);
-        const bounds = { maxIntensity: 8, maxTime: JOURNEY_TIME_MAX, calmLimit: real.calmLimit(HOME as never) };
-        let moved = 0;
-        for (let m = 0; m <= 96; m++) {
-          const position = journey.journeyAt(j.key, bounds, m).position;
-          if (position !== 0) moved++;
-          expect(played(id, m), `${id} m${m}`).toEqual(
-            expected(real.developMelody(HOME as never, position, optionsOf(robot, m)) as never, RANGE, perfOf(robot, m)),
-          );
-        }
-        expect(moved, id).toBeGreaterThan(0);
-      }
-    });
-
-    it('members of one Company journey at different max intensities arrive on the same turning measures, each at its own depth', async () => {
-      const deep = developing('deep', { journey: 'company', companyId: 'co-1', journeyMaxIntensity: 16, compositionSeed: 0.1 });
-      const shallow = developing('shallow', {
-        journey: 'company',
-        companyId: 'co-1',
-        journeyMaxIntensity: 3,
-        journeyMaxTime: 2, // a leftover from an old save: never read
-        compositionSeed: 0.9,
-        // Home in its station, so it has no seat and both play their own melodies (roadmap 99 Task 13: with both out,
-        // the shallow member would be the deep one's second chair). stepNotes reads it all the same.
-        docking: 'docked',
-        activity: 'charging',
-      });
-      const { AudioEngine, played, expected, optionsOf, perfOf, journey, real, bpmTop } = await setupJourney([deep, shallow]);
-      AudioEngine.registerRobotMelody('deep', HOME as never);
-      AudioEngine.registerRobotMelody('shallow', HOME as never);
-      const key = journey.robotJourney(deep as never, WORLD_KEY, bpmTop).key;
-      expect(journey.robotJourney(shallow as never, WORLD_KEY, bpmTop).key).toBe(key);
-      const shares = journey.journeyShares(key, 302);
-      const pairsAt = (maxIntensity: number) =>
-        journey.robotPairs(shares, { maxIntensity, maxTime: JOURNEY_TIME_MAX, calmLimit: real.calmLimit(HOME as never) });
-      const robots = [['deep', deep, pairsAt(16)], ['shallow', shallow, pairsAt(3)]] as const;
-      let turn = 0;
-      let turns = 0;
-      for (let i = 0; turn + robots[0][2][i].time <= 300; i++) {
-        turn += robots[0][2][i].time;
-        turns++;
-        for (const [id, robot, pairs] of robots) {
-          expect(played(id, turn), `${id} pair ${i} at ${turn}`).toEqual(
-            expected(real.developMelody(HOME as never, pairs[i].intensity, optionsOf(robot, turn)) as never, RANGE, perfOf(robot, turn)),
-          );
-        }
-      }
-      expect(turns).toBeGreaterThan(10);
-    });
-
-    it('reading m, then m+1, then m again gives m its events both times and rebuilds nothing the second time', async () => {
-      const r = developing('r');
-      const { AudioEngine, played, positionOf, development } = await setupJourney([r]);
-      AudioEngine.registerRobotMelody('r', HOME as never);
-      const m = firstMeasure((k) => positionOf(r, k) !== 0 && positionOf(r, k + 1) !== 0 && positionOf(r, k) !== positionOf(r, k + 1));
-      const build = vi.mocked(development.developMelody);
-      build.mockClear();
-      const first = played('r', m);
-      expect(build).toHaveBeenCalledTimes(1); // sixteen steps, one build
-      played('r', m + 1);
-      expect(build).toHaveBeenCalledTimes(2);
-      expect(played('r', m)).toEqual(first);
-      expect(build).toHaveBeenCalledTimes(2);
-    });
-
-    it('keeps the positions read most recently: a position read again outlives a fifth, and the least recent goes', async () => {
-      const r = developing('r', { journeyMaxIntensity: 16 });
-      const { AudioEngine, played, positionOf, development } = await setupJourney([r]);
-      AudioEngine.registerRobotMelody('r', HOME as never);
-      // The first measure of each of five different positions other than home.
-      const measures: number[] = [];
-      const seen = new Set<number>();
-      for (let k = 1; k <= 400 && measures.length < 5; k++) {
-        const p = positionOf(r, k);
-        if (p !== 0 && !seen.has(p)) {
-          seen.add(p);
-          measures.push(k);
-        }
-      }
-      expect(measures).toHaveLength(5);
-      const [live, first, second, third, fifth] = measures;
-      const build = vi.mocked(development.developMelody);
-      for (const m of [live, first, second, third, live]) played('r', m); // four kept, `live` read last
-      build.mockClear();
-      played('r', fifth); // one of the four goes
-      expect(build).toHaveBeenCalledTimes(1);
-      played('r', live);
-      expect(build).toHaveBeenCalledTimes(1); // still kept
-      played('r', first);
-      expect(build).toHaveBeenCalledTimes(2); // the least recent was the one that went
-    });
-
-    it('never asks developMelody for a position below the calm limit of the registered melody', async () => {
-      // HOME has three notes (calm limit 2); ONE has one (calm limit 0). At a max intensity of 16 the journey asks for
-      // up to 16 calm changes, so only the calm limit holds a robot in.
-      const ONE = [eventFixture({ id: 'solo', startStep: 1, length: '2n', noteIndex: 0 })];
-      const three = developing('three', { journeyMaxIntensity: 16 });
-      const one = developing('one', { journeyMaxIntensity: 16, compositionSeed: 0.8125 });
-      const { AudioEngine, played, development, positionOf } = await setupJourney([three, one]);
-      AudioEngine.registerRobotMelody('three', HOME as never);
-      AudioEngine.registerRobotMelody('one', ONE as never);
-      const build = vi.mocked(development.developMelody);
-      build.mockClear();
-      for (let m = 0; m < 300; m++) {
-        played('three', m);
-        played('one', m);
-      }
-      /** Every position developMelody was asked for on a home melody of `notes` notes. */
-      const asked = (notes: number) =>
-        build.mock.calls.filter(([h]) => h.length === notes).map(([, position]) => position);
-      expect(Math.min(...asked(3))).toBe(-2); // it does reach the limit
-      expect(asked(3).every((p) => p >= -2)).toBe(true);
-      expect(asked(1).length).toBeGreaterThan(0);
-      expect(asked(1).every((p) => p > 0)).toBe(true);
-      // Precondition: with a calm limit of 16, both journeys would have gone further out on the calm side.
-      const roomy = Array.from({ length: 17 }, () => HOME[0]);
-      for (const robot of [three, one]) {
-        expect(Math.min(...Array.from({ length: 300 }, (_, m) => positionOf(robot, m, roomy)))).toBeLessThan(-2);
-      }
+      expect(build).not.toHaveBeenCalled();
     });
 
     it('a Click Track robot plays the click track at every measure, whatever its bounds', async () => {
       const r = developing('r', { clickTrackActive: true });
-      const { AudioEngine, played } = await setupJourney([r]);
+      const { AudioEngine, played } = await setupMelody([r]);
       AudioEngine.registerRobotMelody('r', HOME as never);
       const click = played('r', 0);
       expect(click.length).toBeGreaterThan(0);
       for (let m = 0; m <= 64; m++) expect(played('r', m)).toEqual(click);
     });
 
-    describe('accents, rests and marks', () => {
-      const at = <T extends { robotId: string }>(notes: T[], id: string) => notes.filter((n) => n.robotId === id);
-
-      it('busier: a home note keeps its accent, rest and mark; a note a change adds has none', async () => {
-        // The spec worked example at position 3: 1: 6 (A, accented, rested), 7: 2 (added), 9: 1 (B, tenuto),
-        // 10: 1 (added), 11: 2 (added), 13: 2 (C).
-        const marked = [
-          eventFixture({ id: 'A', startStep: 1, length: '2n', noteIndex: 0, rest: 0.5 }),
-          eventFixture({ id: 'B', startStep: 9, length: '4n', noteIndex: 2, mark: 'tenuto' }),
-          eventFixture({ id: 'C', startStep: 13, length: '8n', noteIndex: 4 }),
-        ];
-        const seeds = Array.from({ length: 16 }, (_, k) => k / 16);
-        const motif = { active: true, value: 16 };
-        const probe = await setupJourney([]);
-        // A measure at position 3 on a trip that takes the changes in the written order, which the example is in.
-        const seed = seeds.find((s) => {
-          const x = developing('x', { compositionSeed: s });
-          try { firstMeasure((m) => probe.positionOf(x, m) === 3 && probe.asWritten(x, m, marked as never)); return true; } catch { return false; }
-        });
-        expect(seed).toBeDefined();
-        const r = developing('r', { compositionSeed: seed, rhythmicMotifLength: motif });
-        const { AudioEngine, stepNotes, positionOf, perfOf, asWritten } = await setupJourney([r]);
-        AudioEngine.registerRobotMelody('r', marked as never);
-        const m = firstMeasure((k) => positionOf(r, k) === 3 && asWritten(r, k, marked as never));
-        const read = (step: number) => at(stepNotes(atStep(step, m), 0), 'r');
-        // A busy measure: the level deepens each accent's lift and shortens each note, never under the floor (one
-        // sixteenth here, 0.075 s).
-        const { level, floor } = perfOf(r, m, marked as never);
-        expect(level).toBeGreaterThan(0);
-        expect(floor).toBe(1);
-        const lifted = (accent: number) => 1 + (accent - 1) * (1 + JOURNEY_BUSY_ACCENT_GAIN * level);
-        const cut = (seconds: number) => Math.max(Math.min(seconds, 0.075), seconds * (1 - JOURNEY_BUSY_LENGTH_CUT * level));
-
-        const [a] = read(1);
-        expect(a.accentMultiplier).toBeCloseTo(lifted(1.25), 10);
-        expect(a.duration).toBeCloseTo(cut(6 * 0.075 * 0.5), 10);
-        expect(a.release).toBe(0.03);
-        const [b] = read(9);
-        expect(b.accentMultiplier).toBeCloseTo(lifted(1.2), 10);
-        expect(b.duration).toBeCloseTo(0.075, 10);
-        for (const [step, sixteenths] of [[7, 2], [10, 1], [11, 2]]) {
-          const [added] = read(step);
-          expect(added.accentMultiplier).toBeUndefined();
-          expect(added.duration).toBeCloseTo(cut(sixteenths * 0.075), 10);
-          expect('release' in added).toBe(false);
-        }
-        const [c] = read(13);
-        expect(c.accentMultiplier).toBeUndefined();
-        expect(c.duration).toBeCloseTo(cut(0.15), 10);
-        expect('release' in c).toBe(false);
-      });
-
-      it('calmer: a tied-away accented note takes its accent with it; the note before keeps its own', async () => {
-        // Motif windows of 4 accent A (window 0), B (window 2) and C (window 3). Position -1 ties C into B.
-        const r = developing('r', { rhythmicMotifLength: { active: true, value: 4 } });
-        const { AudioEngine, stepNotes, positionOf, perfOf, asWritten } = await setupJourney([r]);
-        AudioEngine.registerRobotMelody('r', HOME as never);
-        const m = firstMeasure((k) => positionOf(r, k) === -1 && asWritten(r, k));
-        // A calm measure: every note is quieter by the level's share of the calm cut, the accent still on top.
-        const { level } = perfOf(r, m);
-        expect(level).toBeLessThan(0);
-        const quiet = 1 + JOURNEY_CALM_VELOCITY_CUT * level;
-        expect(at(stepNotes(atStep(13, m), 0), 'r')).toEqual([]);
-        const [b] = at(stepNotes(atStep(9, m), 0), 'r');
-        expect(b.accentMultiplier).toBeCloseTo(1.25 * quiet, 10);
-        expect(b.duration).toBeCloseTo(6 * 0.075, 10);
-        expect(at(stepNotes(atStep(1, m), 0), 'r')[0].accentMultiplier).toBeCloseTo(1.25 * quiet, 10);
-      });
-    });
-
-    // Journey dynamics (2026-11-18): the performance follows the journey's level, which moves every measure. Calm is
-    // quieter; busy is shorter, with deeper accents. Nothing is louder than home but an accent.
     describe('the performance follows the level', () => {
       const at = <T extends { robotId: string }>(notes: T[], id: string) => notes.filter((n) => n.robotId === id);
       /** HOME as the engine reads it at `m`, by its home ids' steps: A at 1, B at 9, C at 13. */
       const homeNotes = (stepNotes: (at: ReturnType<typeof atStep>, time: number) => any[], m: number) =>
         [1, 9, 13].map((step) => at(stepNotes(atStep(step, m), 0), 'r')[0]);
 
-      it('calm: each note is quieter by the level share of the calm cut, at its written length, while the robot is still at home', async () => {
-        const r = developing('r');
-        const { AudioEngine, stepNotes, positionOf, perfOf } = await setupJourney([r]);
-        AudioEngine.registerRobotMelody('r', HOME as never);
-        // The level moves before the first whole change does.
-        const m = firstMeasure((k) => positionOf(r, k) === 0 && perfOf(r, k).level < -0.03);
-        const { level } = perfOf(r, m);
-        const [a, b, c] = homeNotes(stepNotes, m);
-        for (const n of [a, b, c]) expect(n.accentMultiplier).toBeCloseTo(1 + JOURNEY_CALM_VELOCITY_CUT * level, 10);
-        expect(a.accentMultiplier).toBeLessThan(1);
-        expect([a.duration, b.duration, c.duration]).toEqual(['2n', '4n', '8n']);
-        for (const n of [a, b, c]) expect('release' in n).toBe(false);
-      });
-
-      it('busy: each note sounds shorter by the level share of the busy cut, with its own release and no change in level', async () => {
-        const r = developing('r');
-        const { AudioEngine, stepNotes, positionOf, perfOf } = await setupJourney([r]);
-        AudioEngine.registerRobotMelody('r', HOME as never);
-        const m = firstMeasure((k) => positionOf(r, k) === 0 && perfOf(r, k).level > 0.03);
-        const { level } = perfOf(r, m);
-        const [a, b, c] = homeNotes(stepNotes, m);
-        // The pretend tempo: a half note is 1 s, a quarter 0.3 s, an eighth 0.15 s.
-        expect(a.duration).toBeCloseTo(1 * (1 - JOURNEY_BUSY_LENGTH_CUT * level), 10);
-        expect(b.duration).toBeCloseTo(0.3 * (1 - JOURNEY_BUSY_LENGTH_CUT * level), 10);
-        expect(c.duration).toBeCloseTo(0.15 * (1 - JOURNEY_BUSY_LENGTH_CUT * level), 10);
-        for (const n of [a, b, c]) {
-          expect('release' in n).toBe(false);
-          expect(n.accentMultiplier).toBeUndefined();
-        }
-      });
-
-      it('busy: an accent lifts further, by the level share of the accent gain', async () => {
-        const r = developing('r', { rhythmicMotifLength: { active: true, value: 16 } });
-        const { AudioEngine, stepNotes, positionOf, perfOf } = await setupJourney([r]);
-        AudioEngine.registerRobotMelody('r', HOME as never);
-        const m = firstMeasure((k) => positionOf(r, k) === 0 && perfOf(r, k).level > 0.03);
-        const { level } = perfOf(r, m);
-        const [a, b] = homeNotes(stepNotes, m);
-        expect(a.accentMultiplier).toBeCloseTo(1 + 0.25 * (1 + JOURNEY_BUSY_ACCENT_GAIN * level), 10);
-        expect(a.accentMultiplier).toBeGreaterThan(1.25);
-        expect(b.accentMultiplier).toBeUndefined();
-      });
-
-      it('busy: a note is never cut under the robot floor, and a note at or under it keeps its written length', async () => {
-        const r = developing('r', {
-          journeyMaxIntensity: 16,
-          audioAttributes: { adsr: { ...TEST_ADSR, attack: 1.14 }, waveform: 'sine', filterFreq: 100 },
-        });
-        const { AudioEngine, stepNotes, perfOf } = await setupJourney([r]);
-        // A full bar of 6, 6 and 4 sixteenths against a floor of 4: no note is two floors long and there is no gap,
-        // so no busy change touches the rhythm, and each note sounds on its home step at every busy position.
-        const LONG = [
-          eventFixture({ id: 'A', startStep: 1, length: '4n', sixteenths: 6, noteIndex: 0 }),
-          eventFixture({ id: 'B', startStep: 7, length: '4n', sixteenths: 6, noteIndex: 2 }),
-          eventFixture({ id: 'C', startStep: 13, length: '4n', sixteenths: 4, noteIndex: 4 }),
-        ];
-        AudioEngine.registerRobotMelody('r', LONG as never);
-        expect(perfOf(r, 1, LONG as never).floor).toBe(4); // precondition: the 4-long note is at the floor
-        const read = (m: number) => [1, 7, 13].map((step) => at(stepNotes(atStep(step, m), 0), 'r')[0]);
-
-        // A mild busy level: the two long notes are cut by its share, still over the floor.
-        const mild = firstMeasure((k) => perfOf(r, k, LONG as never).level > 0.2 && perfOf(r, k, LONG as never).level < 0.5);
-        const mildLevel = perfOf(r, mild, LONG as never).level;
-        const [a, b, c] = read(mild);
-        expect(a.duration).toBeCloseTo(6 * 0.075 * (1 - JOURNEY_BUSY_LENGTH_CUT * mildLevel), 10);
-        expect(b.duration).toBeCloseTo(6 * 0.075 * (1 - JOURNEY_BUSY_LENGTH_CUT * mildLevel), 10);
-        expect(a.duration).toBeGreaterThan(4 * 0.075);
-        expect(c.duration).toBeCloseTo(4 * 0.075, 10);
-
-        // A deep one: the cut would take them under the floor (6 x 0.66 is under 4), so they stop at it.
-        const deep = firstMeasure((k) => perfOf(r, k, LONG as never).level > 0.85);
-        const [a2, b2, c2] = read(deep);
-        expect(a2.duration).toBeCloseTo(4 * 0.075, 10);
-        expect(b2.duration).toBeCloseTo(4 * 0.075, 10);
-        expect(c2.duration).toBeCloseTo(4 * 0.075, 10);
-      });
-
-      it('moves every measure of a ramp, where the whole-change position waits', async () => {
-        const r = developing('r');
-        const { AudioEngine, stepNotes, positionOf, perfOf } = await setupJourney([r]);
-        AudioEngine.registerRobotMelody('r', HOME as never);
-        // Two measures running at home with the level going down: the second is quieter than the first.
-        const m = firstMeasure((k) => positionOf(r, k) === 0 && positionOf(r, k + 1) === 0 && perfOf(r, k + 1).level < perfOf(r, k).level && perfOf(r, k).level < 0);
-        const first = homeNotes(stepNotes, m)[0].accentMultiplier;
-        const second = homeNotes(stepNotes, m + 1)[0].accentMultiplier;
-        expect(second).toBeLessThan(first);
-      });
-
-      it('leaves a robot at a max intensity of 0, and a Click Track robot, as written', async () => {
-        const zero = developing('r', { journeyMaxIntensity: 0, rhythmicMotifLength: { active: true, value: 16 } });
-        const ctx = await setupJourney([zero]);
-        ctx.AudioEngine.registerRobotMelody('r', HOME as never);
-        for (let m = 0; m <= 64; m++) {
-          const [a, b, c] = homeNotes(ctx.stepNotes, m);
-          expect([a.accentMultiplier, b.accentMultiplier, c.accentMultiplier]).toEqual([1.25, undefined, undefined]);
-          expect([a.duration, b.duration, c.duration]).toEqual(['2n', '4n', '8n']);
+      it('leaves a robot with no part, at any Max Intensity, and a Click Track robot, as written', async () => {
+        for (const max of [0, 16]) {
+          const r = developing('r', { journeyMaxIntensity: max, rhythmicMotifLength: { active: true, value: 16 } });
+          const ctx = await setupMelody([r]);
+          ctx.AudioEngine.registerRobotMelody('r', HOME as never);
+          for (let m = 0; m <= 64; m++) {
+            const [a, b, c] = homeNotes(ctx.stepNotes, m);
+            expect([a.accentMultiplier, b.accentMultiplier, c.accentMultiplier], `max ${max} m${m}`).toEqual([1.25, undefined, undefined]);
+            expect([a.duration, b.duration, c.duration], `max ${max} m${m}`).toEqual(['2n', '4n', '8n']);
+          }
         }
         const click = developing('r', { journeyMaxIntensity: 16, clickTrackActive: true });
-        const clicks = await setupJourney([click]);
+        const clicks = await setupMelody([click]);
         clicks.AudioEngine.registerRobotMelody('r', HOME as never);
         const first = at(clicks.stepNotes(atStep(1, 0), 0), 'r');
         for (let m = 0; m <= 64; m++) expect(at(clicks.stepNotes(atStep(1, m), 0), 'r')).toEqual(first.map((n) => ({ ...n, position: m * 16 })));

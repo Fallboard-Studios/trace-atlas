@@ -1512,7 +1512,7 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
     unchanged), so their pitch steps may differ, as on a shared journey today.
   - **The parity case reads `robotJourney`,** so Task 33 deletes it with the walk (its title says so).
 
-- [ ] **Task 24: `melodyRegistry.ts` — a robot's bar from its part**
+- [x] **Task 24: `melodyRegistry.ts` — a robot's bar from its part**
 
   **Description:** `entriesForStep` gains `parts` (the measure's parts by robot id) and `place`. `barOnMeasure`
   reads the robot's part where it read `journeyAt`: the position from `positionAtFullness` (the part's fullness,
@@ -1532,14 +1532,15 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
   bar is rebuilt when the fullness moves the position and is the same object when it does not.
 
   **Acceptance criteria:**
-  - [ ] The registry reads no store and no clock, and the engine hands it everything.
-  - [ ] An edit to Max Intensity is heard on the robot's next bar (the kept key holds the position).
-  - [ ] Roadmap 99's seat cases pass with the new arguments and no other change.
+  - [x] The registry reads no store and no clock, and the engine hands it everything.
+  - [x] An edit to Max Intensity is heard on the robot's next bar (the kept key holds the position).
+  - [x] Roadmap 99's seat cases pass with the new arguments and no other change. (Four of them found a developed
+        bar on a journey's measure; those four now find it at a fullness, which is the change this task makes.)
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/audioEngine/melodyRegistry.test.ts src/engine/AudioEngine.test.ts
+  - [x] `npx vitest run src/engine/audioEngine/melodyRegistry.test.ts src/engine/AudioEngine.test.ts
         src/engine/AudioEngine.floor.test.ts` passes, and every test file that mocks `melodyRegistry.ts` is run.
-  - [ ] Mutant by hand: the calm side capped by Max Intensity (fails).
+  - [x] Mutant by hand: the calm side capped by Max Intensity (fails).
 
   **Dependencies:** Tasks 18, 23.
 
@@ -1547,6 +1548,29 @@ eye". §7.3's first cuts are unchanged, and Task 22 waits on his word.
   `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.test.ts`, `scripts/sketch/companyLeads.harness.ts`
 
   **Estimated scope:** M (one module's read, its test, the engine's call)
+
+  **As built (2026-12-04):** RED first: the registry file's new describe (thirteen cases), one new chair case (it
+  follows its lead's part, not its own) and its five cases moved from a journey to a part failed, 19 of 41, each on
+  the part being ignored, then passed. Eight hand-run mutants
+  killed: the plan's (the calm side capped by Max Intensity), the level held at 0, a chair reading its own part, the
+  kept key without the path or the floor, the path without the company, a seated robot's floor from its lead, the
+  octave range left off the changes. No other test file mocks the registry. What moved, each Claude's:
+  - **The registry's test file mocks `developMelody`** (a wrapper, as it already wraps `chairEvents`), so its cases
+    count the builds: once while the position holds, again when the fullness moves it, and the four kept positions.
+  - **A chair whose lead has no part sings the lead's home bar,** whatever its own part, since a chair's bar is its
+    lead's at the lead's part.
+  - **`AudioEngine.test.ts` loses the journey's contract in the engine,** 19 cases of its 22 that found a measure
+    on a journey: every measure plays its own position; the five store edits (Max Intensity, Journey, the company, the
+    attack, the octave range); two robots on one key; the max time; a company at two depths; reading m, m+1, m; the
+    four kept positions; the calm limit; the accents, rests and marks on both sides; the performance's calm, three
+    busy and ramp cases. The store edits, the kept positions and the one-build read are re-driven by parts in the
+    registry's file (Journey's edit has no part to play: Task 33 takes the setting out); the calm limit is
+    `positionAtFullness`'s own (Task 18); the accents, marks and the performance are re-driven through the measure's
+    read in Task 25. The block keeps three cases: the click track as it was, and two rewritten for no parts (every
+    robot plays as written at any Max Intensity, with no build; the performance left as written at Max Intensity 0
+    and 16). Its four `JOURNEY_*` imports went with the cases.
+  - **The engine's `NO_PARTS` and place 0** live beside `seatsOn` until Task 25 replaces them with the measure's read.
+  - **The leads harness's cost `it`** passes no parts and place 0, so it times the registry as it read before.
 
 - [ ] **Task 25: `AudioEngine.ts` — `stepNotes` reads the measure's laid section**
 
