@@ -287,10 +287,11 @@ function busGainTarget(robotId: string, masterVolume: number): number {
  *
  * Last, the song's share (docs/specs/THE_CATALOGUE.md §1.12, A14, A17), from the same read, taken under `?floor=off`
  * too: when it moves, every robot with a voice and no station fade joins the step's moved set, in a laid group or not,
- * so each bus is still written once.
+ * so each bus is still written once. Through the break after a master fade it is 0; its rise on the next song's first
+ * step is a point.
  *
  * Hands back each robot whose lift, level or share moved, with whether it is written as a point (the robot's first
- * floor lift, or a fade's first step); `writeBusLifts` writes them.
+ * floor lift, a fade's first step, or the song's share rising); `writeBusLifts` writes them.
  */
 function takeBusLifts(world: () => ActiveWorld, at: MusicPosition): ReadonlyMap<string, boolean> {
   const moved = new Map<string, boolean>();
@@ -317,8 +318,12 @@ function takeBusLifts(world: () => ActiveWorld, at: MusicPosition): ReadonlyMap<
     }
     for (const [robotId, first] of takeGroupLevels(at, parts)) moved.set(robotId, first || (moved.get(robotId) ?? false));
   }
-  if (takeSongShare(at, share) !== 'held') {
-    for (const robotId of unfaded) if (!moved.has(robotId)) moved.set(robotId, false);
+  const shareMove = takeSongShare(at, share);
+  if (shareMove !== 'held') {
+    // A rise is the next song's first step after a master fade's break (or a jump): a point, so its first note is at
+    // its level (THE_CATALOGUE Task 27).
+    const rose = shareMove === 'rose';
+    for (const robotId of unfaded) moved.set(robotId, rose || (moved.get(robotId) ?? false));
   }
   return moved;
 }

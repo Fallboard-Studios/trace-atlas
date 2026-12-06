@@ -928,3 +928,122 @@ describe('the song\'s share on every bus (THE_CATALOGUE Task 26, spec §1.12, §
     off.mockRestore();
   });
 });
+
+// ========================================
+// THE CATALOGUE TASK 27: THE FADE'S EDGES
+// ========================================
+// docs/specs/THE_CATALOGUE.md §1.12, §1.13 (A15): where a master fade meets something else. The break after it holds
+// every bus at 0; the next song's first step puts each bus back as a point, so its first note is at its level; a voice
+// built in mid-fade is built at the share; a robot on its station fade is left to it; a world change starts at 1.
+describe('the master fade\'s edges (THE_CATALOGUE Task 27, spec §1.12, §1.13)', () => {
+  /** A master fade's ending chorus of four bars from bar 0, f in front and b behind; its faded break on bars 4 to 6;
+   *  the next song's first section from bar 7, f in front. */
+  const FADE = songWith([group(['f'], 0, 3), group(['b'], 0, 3)], 0, 4, { ending: 'fade' });
+  const BREAK = songWith([], 4, 3, { index: 5, map: [], take: 0, faded: true });
+  const NEXT = { ...songWith([group(['f'], 7, 22)], 7, 16), songIndex: 1 };
+  const shareAt = (measure: number, step: number) => {
+    const [start, end] = songShareOn(FADE.section as never, measure);
+    return start + ((end - start) * step) / 16;
+  };
+
+  /** The fade played through to the end of its last bar, then the break laid on its first bar, as the tick lays it. */
+  async function throughTheFade(robots: FloorRobot[]) {
+    const ctx = await setUpSection(robots, FADE);
+    for (const m of [0, 1, 2, 3]) ctx.bar(m);
+    ctx.setSong(BREAK);
+    return ctx;
+  }
+
+  it('every bus target is 0 on every step of the break after a master fade, written once on its first step', async () => {
+    const { buses, bar } = await throughTheFade([robot('f', LOUD), robot('b', LOUD), robot('x', LOUD)]);
+    expect(shareAt(3, 16)).toBe(0);
+    for (const id of ['f', 'b', 'x']) expect(lastWrite(buses.get(id)!), `${id} at the fade's end`).toBe(0);
+    const before = new Map([...buses].map(([id, bus]) => [id, { ramps: bus.rampTo.mock.calls.length, points: bus.setValueAtTime.mock.calls.length }]));
+    for (const m of [4, 5, 6]) bar(m);
+    for (const [id, bus] of buses) {
+      // Every value written in the break, by ramp or by point (lastWrite reads a ramp before a later point).
+      const inBreak = [...bus.rampTo.mock.calls.slice(before.get(id)!.ramps), ...bus.setValueAtTime.mock.calls.slice(before.get(id)!.points)];
+      for (const [target] of inBreak) expect(target, id).toBe(0);
+      // b leaves its group behind on the break's first bar: its level moves, its target is still 0.
+      expect(inBreak.length, id).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('on the first step after a faded break the bus is set to its regular level as a point at the tick, not a ramp', async () => {
+    const { buses, bar, at, setSong } = await throughTheFade([robot('f', LOUD), robot('x', LOUD), robot('q', QUIET)]);
+    for (const m of [4, 5, 6]) bar(m);
+    setSong(NEXT);
+    const ramps = new Map([...buses].map(([id, bus]) => [id, bus.rampTo.mock.calls.length]));
+    at(7, 1);
+    for (const [id, regular] of [['f', robotBusGain(VOLUME)], ['x', robotBusGain(VOLUME)], ['q', robotBusGain(VOLUME) * liftOf(robot('q', QUIET))]] as const) {
+      const bus = buses.get(id)!;
+      expect(bus.setValueAtTime.mock.calls.at(-1), id).toEqual([expect.closeTo(regular, 12), timeOf(7, 1)]);
+      expect(bus.rampTo.mock.calls.length, `${id}: no ramp`).toBe(ramps.get(id));
+    }
+    // The next step has nothing to move.
+    const written = new Map([...buses].map(([id, bus]) => [id, bus.rampTo.mock.calls.length + bus.setValueAtTime.mock.calls.length]));
+    at(7, 2);
+    for (const [id, bus] of buses) expect(bus.rampTo.mock.calls.length + bus.setValueAtTime.mock.calls.length, id).toBe(written.get(id));
+  });
+
+  it('a voice built on a fade\'s bar starts at the share, and one built in the break at 0', async () => {
+    const { bar, builtAt, setSong } = await setUpSection([robot('f', LOUD), robot('b', LOUD)], FADE);
+    bar(0);
+    bar(1, 1, 8);
+    expect(builtAt('f')).toBeCloseTo(robotBusGain(VOLUME) * shareAt(1, 8), 12);
+    expect(builtAt('b')).toBeCloseTo(behind() * shareAt(1, 8), 12);
+    bar(1, 9);
+    bar(2);
+    bar(3);
+    setSong(BREAK);
+    bar(4, 1, 3);
+    expect(builtAt('f')).toBe(0);
+  });
+
+  it('a robot with a station fade recorded is not written by the share', async () => {
+    const { AudioEngine, buses, bar, writes } = await setUpSection([robot('f', LOUD), robot('x', LOUD)], FADE);
+    bar(0, 1, 8);
+    AudioEngine.scheduleStationFade('x', timeOf(0, 9), 1);
+    const afterFade = writes(buses.get('x')!);
+    bar(0, 9);
+    bar(1);
+    expect(writes(buses.get('x')!)).toBe(afterFade);
+    expect(lastWrite(buses.get('f')!)).toBeCloseTo(robotBusGain(VOLUME) * shareAt(1, 16), 12);
+  });
+
+  it('a world change in mid-fade starts the new world at a share of 1', async () => {
+    const { AudioEngine, bar, builtAt } = await setUpSection([robot('f', LOUD), robot('b', LOUD)], FADE);
+    bar(0);
+    bar(1, 1, 8);
+    expect(builtAt('f')).toBeLessThan(robotBusGain(VOLUME));
+    AudioEngine.killAll();
+    expect(builtAt('f')).toBe(robotBusGain(VOLUME));
+  });
+
+  it('the engine a bar ahead of the tick lays the same ending and the same faded break the tick then lays', async () => {
+    const pin = { progressions: {}, ending: 'fade', opensOn: 'end' };
+    const debug = await import('../utils/debugParams');
+    vi.spyOn(debug, 'getSongPin').mockReturnValue(pin);
+    const roster = [robot('f', LOUD, { batteryLevel: 100 }), robot('b', LOUD, { batteryLevel: 100 })];
+    const { sectionOn } = await setUp(roster);
+    const { openSong } = await import('./songForm');
+    const { stepSongLifecycle, toLifecycleSnapshot } = await import('../systems/robotSystems');
+    const { currentSongBands } = await import('../data/bands/loadingContext');
+    // The tick's env, as robotSystems builds it: the audio store's tempo (120, the engine's with no transport tempo).
+    const env = { bpm: 120, worldKey: '0:80', bands: currentSongBands(), pin };
+    let tick = { roster: roster.map((r) => toLifecycleSnapshot(r as never)), song: openSong(0, env, roster as never) };
+    const seen: string[] = [];
+    // Walk the oracle's measures, a bound well past the opener's ending chorus, its break and the next song's start.
+    for (let m = 1; m < 400 && seen.length < 3; m++) {
+      const ahead = sectionOn(m, { roster: tick.roster as never, worldKey: '0:80', song: tick.song });
+      tick = stepSongLifecycle(tick.roster, tick.song, m, env);
+      expect(ahead, `measure ${m}`).toEqual(tick.song);
+      const s = tick.song.section;
+      if (s.start !== m) continue;
+      if (s.ending === 'fade') seen.push('ending');
+      else if (s.faded) seen.push('faded break');
+      else if (seen.length === 2) seen.push(`song ${tick.song.songIndex}`);
+    }
+    expect(seen).toEqual(['ending', 'faded break', 'song 1']);
+  });
+});
