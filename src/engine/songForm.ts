@@ -223,6 +223,24 @@ interface Drawn {
   song: Song;
 }
 
+/** What a pin lays over a song's roll (THE_CATALOGUE §1.6): an ending the form knows, and a double. */
+interface PinnedRoll {
+  ending?: SongEnding;
+  doubled?: true;
+}
+
+/** The three endings the form knows (THE_CATALOGUE §1.8). */
+const ENDINGS: readonly SongEnding[] = ['outro', 'thin', 'fade'];
+
+/** The ending `name` is, or none: one of the three, read by value. */
+const endingOf = (name: string | undefined): SongEnding | undefined => ENDINGS.find((ending) => ending === name);
+
+/** What `pin` lays over every song's roll (THE_CATALOGUE §1.6): its ending when the form knows it, and its double. */
+function pinnedRoll(pin: SongPin | null | undefined): PinnedRoll {
+  const ending = endingOf(pin?.ending);
+  return { ...(ending ? { ending } : {}), ...(pin?.doubled ? { doubled: true as const } : {}) };
+}
+
 /** A song's ending on a draw from 0 to 1 (THE_CATALOGUE §1.8): the plain outro, the thinning fade or the master fade, on
  *  ENDING_ODDS laid end to end. */
 function endingOn(draw: number): SongEnding {
@@ -240,10 +258,20 @@ function endingOn(draw: number): SongEnding {
  *
  * The song's last chorus plays twice its passes, marked doubled (THE_CATALOGUE §1.9), when the doubled chorus's draw
  * is under DOUBLE_CHORUS_ODDS, the song is not the opener, it ends plainly and its shape has two choruses or more.
+ *
+ * A pin's `over` goes over the roll, rules and all (THE_CATALOGUE §1.6): its ending is every song's, the opener's
+ * included, and its double doubles the last of a song's own choruses (not the ending chorus) wherever it has two,
+ * whatever its ending.
  */
-function songFrom(shape: SongShape, progressionOf: ReadonlyMap<SectionType, Progression>, draws: SongDraws): Song {
+function songFrom(
+  shape: SongShape,
+  progressionOf: ReadonlyMap<SectionType, Progression>,
+  draws: SongDraws,
+  over: PinnedRoll = {},
+): Song {
   const chorus = progressionOf.get('chorus');
-  const ending = draws.opener || !chorus ? 'outro' : endingOn(draws.ending);
+  const rolled = draws.opener ? 'outro' : endingOn(draws.ending);
+  const ending = chorus ? (over.ending ?? rolled) : 'outro';
   const sections: SongSection[] = shape.sections.map((type, i) => {
     const progression = progressionOf.get(type)!;
     const choices = passChoices(type, progression.chords.length);
@@ -258,8 +286,9 @@ function songFrom(shape: SongShape, progressionOf: ReadonlyMap<SectionType, Prog
       ending,
     };
   }
-  const choruses = sections.flatMap((s, i) => (s.type === 'chorus' ? [i] : []));
-  if (!draws.opener && ending === 'outro' && choruses.length >= 2 && draws.doubled < DOUBLE_CHORUS_ODDS) {
+  const choruses = sections.flatMap((s, i) => (s.type === 'chorus' && !s.ending ? [i] : []));
+  const rolledDouble = !draws.opener && ending === 'outro' && draws.doubled < DOUBLE_CHORUS_ODDS;
+  if (choruses.length >= 2 && (over.doubled ?? rolledDouble)) {
     const last = choruses[choruses.length - 1];
     sections[last] = { ...sections[last], passes: 2 * sections[last].passes, doubled: true };
   }
@@ -358,9 +387,12 @@ export function dealOf(worldKey: string): Record<SectionType, string[]> {
 export function songOf(worldKey: string, songIndex: number, pin?: SongPin | null): Song {
   const setlist = setlistOf(worldKey);
   const pinned = pinnedProgressions(pin);
+  const over = pinnedRoll(pin);
   const drawn = songIndex < 1 ? openerIn(worldKey, setlist, firstShapeFor(openingOrder(pin))) : setlist.slots[(songIndex - 1) % setlist.slots.length];
   let song = drawn.song;
-  if (pinned.size > 0) song = songFrom(drawn.shape, new Map([...drawn.progressions, ...pinned]), drawn.draws);
+  if (pinned.size > 0 || over.ending || over.doubled) {
+    song = songFrom(drawn.shape, new Map([...drawn.progressions, ...pinned]), drawn.draws, over);
+  }
   return { ...song, sections: song.sections.map((s) => ({ ...s })) };
 }
 
@@ -394,12 +426,29 @@ function openerIn(worldKey: string, setlist: Setlist, shape: SongShape): Drawn {
   return drawn;
 }
 
-/** The pinned types a world tries to open on, in turn (THE_CATALOGUE §1.6): the pin's first part when it is a type
- *  pinned to a progression the tables know, then the other such types as the pin names them. None without one. */
+/** The pinned types of openingParts, in its order: the types song 0's shape is chosen for. */
 function openingOrder(pin: SongPin | null | undefined): SectionType[] {
-  const types = [...pinnedProgressions(pin).keys()];
-  const first = types.find((type) => type === pin?.opensOn);
-  return first ? [first, ...types.filter((type) => type !== first)] : types;
+  return openingParts(pin).filter((part): part is SectionType => part !== 'end' && part !== 'double');
+}
+
+/** A part of a pin a world can open on (THE_CATALOGUE §1.6): a pinned type, its ending, or its double. */
+type OpeningPart = SectionType | 'end' | 'double';
+
+/** The parts a world tries to open on, in turn (THE_CATALOGUE §1.6): the pin's first part, then its pinned types, then
+ *  its ending, then its double, each only when the form reads it. None without a pin. */
+function openingParts(pin: SongPin | null | undefined): OpeningPart[] {
+  const over = pinnedRoll(pin);
+  const parts: OpeningPart[] = [...pinnedProgressions(pin).keys(), ...(over.ending ? ['end' as const] : []), ...(over.doubled ? ['double' as const] : [])];
+  const first = parts.find((part) => part === pin?.opensOn);
+  return first ? [first, ...parts.filter((part) => part !== first)] : parts;
+}
+
+/** Where in `sections` the part opens (THE_CATALOGUE §1.6): a type on its first section, `end` on the section before
+ *  the last, `double` on the doubled chorus; -1 where the song has none. */
+function openingAt(part: OpeningPart, sections: readonly SongSection[]): number {
+  if (part === 'end') return sections.length - 2;
+  if (part === 'double') return sections.findIndex((section) => section.doubled);
+  return sections.findIndex((section) => section.type === part);
 }
 
 /** The progressions a pin names that the tables know, by type, in the order the pin names them (THE_CATALOGUE §1.6). */
@@ -415,14 +464,17 @@ function pinnedProgressions(pin: SongPin | null | undefined): Map<SectionType, P
 
 /**
  * What the form ignores of `pin` (THE_CATALOGUE §1.6), as plain sentences, one a part: a section type that is not one
- * of the nine, and an id no progression has. Pure; the start hands each to devWarn, once a world. The pin's ending
- * and double are not read before the endings are built, so they are not named here.
+ * of the nine, an id no progression has, and an ending that is none of outro, thin and fade. Pure; the start hands
+ * each to devWarn, once a world.
  */
 export function pinFaults(pin: SongPin | null | undefined): string[] {
   const faults: string[] = [];
   for (const [name, id] of Object.entries(pin?.progressions ?? {})) {
     if (!sectionTypeOf(name)) faults.push(`pin: "${name}" is not a section type; "${name}:${id}" is ignored`);
     else if (!PROGRESSIONS.some((p) => p.id === id)) faults.push(`pin: no progression is called "${id}"; "${name}:${id}" is ignored`);
+  }
+  if (pin?.ending !== undefined && !endingOf(pin.ending)) {
+    faults.push(`pin: "${pin.ending}" is not an ending (outro, thin or fade); "end:${pin.ending}" is ignored`);
   }
   return faults;
 }
@@ -675,15 +727,16 @@ function nextPlace(song: SongState, env: SongEnv): { songIndex: number; index: n
 /**
  * The opener's first section laid out on `start` (§1.11): song 0, its intro, its groups from the roster now.
  *
- * Under a pin (THE_CATALOGUE §1.6), song 0's first section of the first type in openingOrder that it has: the type
- * the pin's first part names, else the next pinned type; with none, its first section, as without a pin. A borrower
+ * Under a pin (THE_CATALOGUE §1.6), where the first of openingParts that song 0 has opens: the pin's first part, else
+ * the next part it names (a type on its first section, `end` on the section before the last, `double` on the doubled
+ * chorus); with none, its first section, as without a pin. A borrower
  * opened on is laid as any is, beside its neighbour, which for one that borrows the section before sits on the bars
  * before `start`.
  */
 export function openSong(start: number, env: SongEnv, roster: readonly CastRobot[]): SongState {
   const sections = songOf(env.worldKey, 0, env.pin).sections;
-  const index = openingOrder(env.pin)
-    .map((type) => sections.findIndex((section) => section.type === type))
+  const index = openingParts(env.pin)
+    .map((part) => openingAt(part, sections))
     .find((at) => at >= 0);
   return { songIndex: 0, section: layOut(0, index ?? 0, start, layingOf(env, roster)) };
 }

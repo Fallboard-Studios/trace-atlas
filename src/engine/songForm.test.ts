@@ -1978,15 +1978,14 @@ describe('songOf with a pin (THE_CATALOGUE §1.6, Task 3)', () => {
     expect(WORLD_KEYS.slice(0, 20).some((key) => twoLaps(key, pin).some((song) => progressionFor(song, 'bridge')))).toBe(true);
   });
 
-  it('changes no song for an unknown type, an unknown id, an ending or a double, and for a pin of null', () => {
+  it('changes no song for an unknown type, an unknown id, an unknown ending, and for a pin of null', () => {
+    // A known ending and a double change songs from Task 17 (THE_CATALOGUE §1.6), read in its block.
     const pins: (SongPin | null)[] = [
       null,
       pinOf({ refrain: 'lift' }),
       pinOf({ chorus: 'no-such-progression' }),
       pinOf({ constructor: 'lift', toString: 'lift' }),
-      pinOf({}, { ending: 'fade', opensOn: 'end' }),
       pinOf({}, { ending: 'loud', opensOn: 'end' }),
-      pinOf({}, { doubled: true, opensOn: 'double' }),
     ];
     for (const key of WORLD_KEYS.slice(0, 20)) {
       const plain = twoLaps(key);
@@ -2016,10 +2015,15 @@ describe('pinFaults (THE_CATALOGUE §1.6, Task 3)', () => {
     expect(pinFaults(pinOf({ refrain: 'nothing' }))).toEqual([expect.stringMatching(/refrain/)]);
   });
 
-  it('names nothing for a pin the tables know, for an ending or a double (read on branch two), or for no pin', () => {
+  it('names nothing for a pin the tables know, for the three endings and a double, or for no pin', () => {
     expect(pinFaults(pinOf({ chorus: 'lift', verseOutro: 'pre-chorus', verse: 'far-side' }))).toEqual([]);
-    expect(pinFaults(pinOf({}, { ending: 'loud', doubled: true, opensOn: 'end' }))).toEqual([]);
+    for (const ending of ['outro', 'thin', 'fade']) expect(pinFaults(pinOf({}, { ending, doubled: true, opensOn: 'end' }))).toEqual([]);
     expect(pinFaults(null)).toEqual([]);
+  });
+
+  it('names an ending that is none of the three (THE_CATALOGUE Task 17)', () => {
+    const faults = pinFaults(pinOf({ chorus: 'lift' }, { ending: 'loud' }));
+    expect(faults).toEqual([expect.stringMatching(/loud/)]);
   });
 
   it('names a type that is only an object key: constructor and __proto__ are not section types', () => {
@@ -2190,17 +2194,19 @@ describe('a pinned world s first song and the section it opens on (THE_CATALOGUE
     expect(openSong(0, { ...envAt(60), pin: named }, R.four).section.index).toBe(4);
   });
 
-  it('skips a part it ignores: an unknown id first opens on the next part; with only an ending or a double, the opener s intro', () => {
+  it('skips a part it ignores: an unknown id first opens on the next part; an unknown type alone, the opener s intro', () => {
     const skipped = pinOf({ chorus: 'no-such-progression', bridge: 'far-side' });
     expect(songOf(KEY, 0, skipped).shapeId).toBe('bridge');
     expect(openSong(0, { ...envAt(60), pin: skipped }, R.four).section.index).toBe(4);
-    for (const pin of [pinOf({}, { ending: 'fade', opensOn: 'end' }), pinOf({}, { doubled: true, opensOn: 'double' }), pinOf({ refrain: 'lift' })]) {
-      expect(songOf(KEY, 0, pin), JSON.stringify(pin)).toEqual(songOf(KEY, 0));
-      expect(openSong(0, { ...envAt(60), pin }, R.four), JSON.stringify(pin)).toEqual(openSong(0, envAt(60), R.four));
-    }
-    // An ending written first, then a type: it opens on the type (the ending is read from Task 17).
+    const pin = pinOf({ refrain: 'lift' });
+    expect(songOf(KEY, 0, pin)).toEqual(songOf(KEY, 0));
+    expect(openSong(0, { ...envAt(60), pin }, R.four)).toEqual(openSong(0, envAt(60), R.four));
+    // An ending written first, then a type: song 0 takes the type's shape and opens on the section before its last
+    // (THE_CATALOGUE Task 17; before it, the ending was not read and it opened on the type).
     const endFirst = pinOf({ bridge: 'far-side' }, { ending: 'thin', opensOn: 'end' });
-    expect(openSong(0, { ...envAt(60), pin: endFirst }, R.four).section.index).toBe(4);
+    const song = songOf(KEY, 0, endFirst);
+    expect(song.shapeId).toBe('bridge');
+    expect(openSong(0, { ...envAt(60), pin: endFirst }, R.four).section.index).toBe(song.sections.length - 2);
   });
 
   it('with a type no shape holds pinned first, plays the opener and opens on the next pinned type it has', async () => {
@@ -2297,4 +2303,131 @@ describe('a pinned world s first song and the section it opens on (THE_CATALOGUE
       }
     },
   );
+});
+
+describe("the pin's end: and double (THE_CATALOGUE §1.6, Task 17)", () => {
+  const PIN_KEYS = ['12:68', '-84:131', '143:-57', ...WORLD_KEYS.slice(0, 20)];
+
+  it('under end:fade ends every song of a world on a fading ending chorus, the opener included', () => {
+    const pin = pinOf({}, { ending: 'fade', opensOn: 'end' });
+    for (const key of PIN_KEYS) {
+      twoLaps(key, pin).forEach((song, n) => {
+        const last = song.sections[song.sections.length - 1];
+        expect([song.ending, last.type, last.ending], `${key} song ${n}`).toEqual(['fade', 'chorus', 'fade']);
+      });
+    }
+  });
+
+  it.each(['outro', 'thin'] as const)('under end:%s gives every song that ending, the opener included', (ending) => {
+    const pin = pinOf({}, { ending, opensOn: 'end' });
+    for (const key of PIN_KEYS) {
+      const plain = twoLaps(key);
+      twoLaps(key, pin).forEach((song, n) => {
+        const where = `${key} song ${n}`;
+        expect(song.ending, where).toBe(ending);
+        const last = song.sections[song.sections.length - 1];
+        if (ending === 'outro') expect(last.type, where).toBe('outro');
+        else expect([last.type, last.ending], where).toEqual(['chorus', 'thin']);
+        // The sections before the last are the song's own: only its last moves, and its doubled chorus where it had one
+        // and an ending moves it off (a pin keeps the roll's double only beside a plain ending).
+        song.sections.slice(0, -1).forEach((section, i) => {
+          const was = plain[n].sections[i];
+          expect({ ...section, doubled: undefined, passes: section.doubled ? section.passes / 2 : section.passes }, `${where} #${i}`).toEqual({
+            ...was,
+            doubled: undefined,
+            passes: was.doubled ? was.passes / 2 : was.passes,
+          });
+        });
+      });
+    }
+  });
+
+  it('under double doubles the last chorus of every song with two choruses, the opener included, and no other', () => {
+    const pin = pinOf({}, { doubled: true, opensOn: 'double' });
+    let doubled = 0;
+    for (const key of PIN_KEYS) {
+      twoLaps(key, pin).forEach((song, n) => {
+        const choruses = song.sections.filter((s) => s.type === 'chorus' && !s.ending);
+        const where = `${key} song ${n} ${song.shapeId}`;
+        if (choruses.length < 2) {
+          expect(song.sections.some((s) => s.doubled), where).toBe(false);
+          return;
+        }
+        expect(choruses.map((s) => s.doubled ?? false), where).toEqual([...choruses.slice(1).map(() => false), true]);
+        expect(choruses[choruses.length - 1].passes, where).toBe(2 * choruses[0].passes);
+        doubled += 1;
+      });
+      expect(songOf(key, 0, pin).sections.some((s) => s.doubled), key).toBe(true);
+    }
+    expect(doubled).toBeGreaterThan(PIN_KEYS.length);
+  });
+
+  it('under end:fade and double gives every song both: the ending chorus last, and its own last chorus doubled', () => {
+    const pin = pinOf({}, { ending: 'fade', doubled: true, opensOn: 'end' });
+    for (const key of PIN_KEYS) {
+      twoLaps(key, pin).forEach((song, n) => {
+        const where = `${key} song ${n} ${song.shapeId}`;
+        const last = song.sections[song.sections.length - 1];
+        expect([last.type, last.ending, last.doubled], where).toEqual(['chorus', 'fade', undefined]);
+        const own = song.sections.filter((s) => s.type === 'chorus' && !s.ending);
+        if (own.length >= 2) expect(own[own.length - 1].doubled, where).toBe(true);
+      });
+    }
+  });
+
+  it('opens a world pinned end:thin on the opener s last chorus, and lays the ending chorus next', () => {
+    const pin = pinOf({}, { ending: 'thin', opensOn: 'end' });
+    for (const key of PIN_KEYS) {
+      for (const bpm of [30, 60, 120, 180]) {
+        const env: SongEnv = { bpm, worldKey: key, pin };
+        const opened = openSong(40, env, R.four);
+        const song = songOf(key, 0, pin);
+        const where = `${key} @${bpm}`;
+        expect(song.shapeId, where).toBe(OPENER.id);
+        expect(opened.section.index, where).toBe(song.sections.length - 2);
+        expect(song.sections[opened.section.index].type, where).toBe('chorus');
+        const next = stepSong(opened, opened.section.start + opened.section.bars, env, R.four);
+        expect([next.songIndex, next.section.index, next.section.ending], where).toEqual([0, song.sections.length - 1, 'thin']);
+      }
+    }
+  });
+
+  it('opens a world pinned double on the doubled chorus', () => {
+    const pin = pinOf({}, { doubled: true, opensOn: 'double' });
+    for (const key of PIN_KEYS) {
+      const opened = openSong(40, { bpm: 60, worldKey: key, pin }, R.four);
+      expect(songOf(key, 0, pin).sections[opened.section.index].doubled, key).toBe(true);
+    }
+  });
+
+  it('opens on what the next part names where song 0 has no doubled chorus, then on its first section', () => {
+    // A verse intro pinned first gives song 0 the back-to-verse shape, which has one chorus: no double to open on.
+    const typeThenDouble = pinOf({ verseIntro: 'pre-verse' }, { doubled: true, opensOn: 'double' });
+    const key = PIN_KEYS[0];
+    const song = songOf(key, 0, typeThenDouble);
+    expect(song.shapeId).toBe('back-to-verse');
+    expect(song.sections.some((s) => s.doubled)).toBe(false);
+    expect(openSong(40, { bpm: 60, worldKey: key, pin: typeThenDouble }, R.four).section.index).toBe(
+      song.sections.findIndex((s) => s.type === 'verseIntro'),
+    );
+    // An unknown ending opens nowhere in particular: the opener's first section, as with no pin.
+    const loud = pinOf({}, { ending: 'loud', opensOn: 'end' });
+    expect(openSong(40, { bpm: 60, worldKey: key, pin: loud }, R.four)).toEqual(openSong(40, { bpm: 60, worldKey: key }, R.four));
+  });
+
+  it('gives what the key rolls with no pin, before and after a pinned read of the same key', () => {
+    const pin = pinOf({}, { ending: 'fade', doubled: true, opensOn: 'end' });
+    for (const key of PIN_KEYS) {
+      const before = JSON.stringify(twoLaps(key));
+      twoLaps(key, pin);
+      expect(JSON.stringify(twoLaps(key)), key).toBe(before);
+      expect(JSON.stringify(twoLaps(key, null)), key).toBe(before);
+    }
+  });
+
+  it('changes nothing under end:loud, and pinFaults names it', () => {
+    const pin = pinOf({}, { ending: 'loud', opensOn: 'end' });
+    for (const key of PIN_KEYS) expect(twoLaps(key, pin), key).toEqual(twoLaps(key));
+    expect(pinFaults(pin)).toEqual([expect.stringMatching(/loud/)]);
+  });
 });
