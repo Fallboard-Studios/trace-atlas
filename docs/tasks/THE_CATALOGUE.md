@@ -962,12 +962,12 @@ no test of its own (spec §3: a batch's table rows have no behaviour to test, an
 ### Checkpoint D = Gate A: the numbers (stop)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
 - [ ] Results holds Gate A's tables and each §5.5 number against its bar.
-- [ ] **Crawford reads the run** and keeps or moves the first cuts of spec §7.3: the break's floor, the endings'
+- [x] **Crawford reads the run** and keeps or moves the first cuts of spec §7.3: the break's floor, the endings'
       odds, the doubled chorus's odds, the two ending lengths, where a thinning ending's rating ends, the curve.
       With it he reads Q2 (the break under 72 BPM) and Q5 (rolled or dealt) against the numbers, and anything over
       7 minutes. Nothing is heard as intended yet: the master fade is not on the bus. **Stop here.**
 
-- [ ] **Task 24: his picks, pinned**
+- [x] **Task 24: his picks, pinned** (2026-12-06: he moved nothing; Results, "Gate A decisions")
 
   **Description:** Each number Gate A moved is changed where it lives (`constants/index.ts`), the tests that pin
   it are re-pinned old to new, and both runs are made again. His words and the new tables go into Results under
@@ -979,12 +979,12 @@ no test of its own (spec §3: a batch's table rows have no behaviour to test, an
   number). Run for the rest.
 
   **Acceptance criteria:**
-  - [ ] Every number in Results' "Gate A decisions" is the number in the code.
-  - [ ] The worlds sweep and the always-on sim rows hold on the moved numbers.
+  - [x] Every number in Results' "Gate A decisions" is the number in the code.
+  - [x] The worlds sweep and the always-on sim rows hold on the moved numbers (none moved).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine src/systems` passes.
-  - [ ] `npm run sketch:songs` run again, its tables in Results.
+  - [x] `npx vitest run src/engine src/systems` passes (nothing moved: Checkpoint E's full suite stands).
+  - [x] `npm run sketch:songs` run again, its tables in Results (nothing moved: not re-run, Gate A's tables stand).
 
   **Dependencies:** Gate A.
 
@@ -1512,8 +1512,21 @@ held, 0.029 % and 0.012 % of a step at 200 BPM. The master fade's own cost is Ta
 
 - **Checkpoint C was not recorded.** Its look and review happened in no Results heading. Phase 3's tasks are
   committed (Tasks 11 to 17), and their tests are in the suite above.
-- **His read of the run:** not yet. Spec §7.3's first cuts, Q2, Q5 and the songs over 7 minutes wait for him
-  (Task 24).
+- **His read of the run:** 2026-12-06, after his Gate B listen. See "Gate A decisions".
+
+### Gate A decisions
+
+2026-12-06, on `feature/catalogue-endings` at Checkpoint E (f0458e04), after his Gate B listen. Asked in one question
+that named the songs over 7 minutes (130 of 540 at 40, 80 and 160 BPM), the 57 % of worlds with no master fade and
+the break of 2 bars (7 to 24 s) under 72 BPM, his answer was **"Keep them all"**.
+
+- **Nothing moved.** Every first cut in spec §7.3 stands: `GAP_SECONDS` 5, `GAP_BARS_MIN` 2, `ENDING_ODDS`
+  70 / 15 / 15, `DOUBLE_CHORUS_ODDS` 1 in 4, `ENDING_THIN_CHORDS` 16, `ENDING_FADE_CHORDS` 12, `ENDING_THIN_TO` 10,
+  `ENDING_FADE_CURVE` 2.
+- **Q2 read as kept:** the break's floor stays 2 bars under 72 BPM.
+- **Q5 read as kept:** endings and the doubled chorus stay rolled per song, not dealt.
+- **Songs over 7 minutes:** kept as they are.
+- Task 24 records this and re-runs nothing (its own description): the Gate A tables above stand.
 
 ### Task 29
 

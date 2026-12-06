@@ -940,6 +940,10 @@ and Gate B's listen moves them.
 | The master fade's curve | a power of 2: 12 dB down halfway | `ENDING_FADE_CURVE` |
 | The count by section type | 4, 4, 2, 4, 2, 2, 4, 2, 4 (**his**; the aim, not the finish line) | — |
 
+**Gate A (2026-12-06): he kept every number above**, "Keep them all", with the songs over 7 minutes, the 57 % of
+worlds with no master fade and the 2-bar break under 72 BPM named to him. Q2 (the 2-bar floor) and Q5 (rolled) read
+as kept. The plan's Results, "Gate A decisions", has the record.
+
 ### 7.4 Questions for Crawford
 
 Each has a default, which is what the spec above is written on.
