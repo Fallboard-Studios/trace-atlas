@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BEHIND_VOLUME } from './headroom';
-import { clearBusLifts, dropGroupLevels, groupLevelOf, takeGroupLevels } from './busLifts';
+import { clearBusLifts, dropGroupLevels, groupLevelOf, songShareOf, takeGroupLevels, takeSongShare } from './busLifts';
 import type { Part } from '../sectionGroups';
 
 // ========================================
@@ -110,5 +110,72 @@ describe('dropGroupLevels and clearBusLifts (HOW_BUSY Task 28)', () => {
     takeGroupLevels(at(0, 1), partsOf(['back', part({ behind: true, fade: fadeBar(0, 2) })]));
     clearBusLifts();
     expect(groupLevelOf('back')).toEqual({ volume: 1, share: 1 });
+  });
+});
+
+// ========================================
+// THE SONG'S SHARE (docs/specs/THE_CATALOGUE.md §1.12, A14, A15; Task 25)
+// ========================================
+// One number for the world: the bar's two shares (songShareOn) read at the step's end, as a group's fade is read.
+
+describe('takeSongShare and songShareOf (THE_CATALOGUE Task 25)', () => {
+  it('is 1 until a share is taken', () => {
+    expect(songShareOf()).toBe(1);
+  });
+
+  it('across a bar of 1 to 0.75 the share falls step by step to 0.75 on step 16, each step handed back as a fall', () => {
+    const shares: number[] = [];
+    for (let step = 1; step <= 16; step++) {
+      expect(takeSongShare(at(40, step), [1, 0.75]), `step ${step}`).toBe('fell');
+      shares.push(songShareOf());
+    }
+    shares.forEach((share, i) => expect(share, `step ${i + 1}`).toBeCloseTo(1 - (0.25 * (i + 1)) / 16, 12));
+    expect(shares[15]).toBe(0.75);
+  });
+
+  it('a bar of 1 and 1 after a bar of 1 and 1 moves nothing', () => {
+    for (let step = 1; step <= 16; step++) expect(takeSongShare(at(0, step), [1, 1]), `bar 0 step ${step}`).toBe('held');
+    for (let step = 1; step <= 16; step++) expect(takeSongShare(at(1, step), [1, 1]), `bar 1 step ${step}`).toBe('held');
+    expect(songShareOf()).toBe(1);
+  });
+
+  it('a bar of 0 and 0 holds 0: the first step falls to it, the rest move nothing', () => {
+    expect(takeSongShare(at(60, 1), [0, 0])).toBe('fell');
+    expect(songShareOf()).toBe(0);
+    for (let step = 2; step <= 16; step++) expect(takeSongShare(at(60, step), [0, 0]), `step ${step}`).toBe('held');
+    expect(takeSongShare(at(61, 1), [0, 0])).toBe('held');
+    expect(songShareOf()).toBe(0);
+  });
+
+  it('1 after 0 is a rise: the next song first step after a faded break', () => {
+    takeSongShare(at(61, 16), [0, 0]);
+    expect(takeSongShare(at(62, 1), [1, 1])).toBe('rose');
+    expect(songShareOf()).toBe(1);
+    expect(takeSongShare(at(62, 2), [1, 1])).toBe('held');
+  });
+
+  it('the last step of a fade ending bar reaches its end share, and the next bar starts from it with no move', () => {
+    takeSongShare(at(50, 16), [0.5, 0.25]);
+    expect(songShareOf()).toBe(0.25);
+    // A bar that starts where the last ended moves on its first step, by a sixteenth of its fall.
+    expect(takeSongShare(at(51, 1), [0.25, 0.09])).toBe('fell');
+    expect(songShareOf()).toBeCloseTo(0.25 - 0.16 / 16, 12);
+  });
+
+  it('is a function of the shares and the step alone: a jump reads what playing to it reads', () => {
+    takeSongShare(at(70, 9), [0.5, 0.25]);
+    const jumped = songShareOf();
+    clearBusLifts();
+    takeSongShare(at(69, 16), [1, 0.5]);
+    for (let step = 1; step <= 9; step++) takeSongShare(at(70, step), [0.5, 0.25]);
+    expect(songShareOf()).toBe(jumped);
+    expect(jumped).toBeCloseTo(0.5 - (0.25 * 9) / 16, 12);
+  });
+
+  it('clearBusLifts puts it back to 1', () => {
+    takeSongShare(at(60, 1), [0, 0]);
+    clearBusLifts();
+    expect(songShareOf()).toBe(1);
+    expect(takeSongShare(at(0, 1), [1, 1])).toBe('held');
   });
 });

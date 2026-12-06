@@ -7,6 +7,8 @@
  *
  * Beside them, the group levels (docs/specs/HOW_BUSY.md §1.9, §1.10): a robot of a group behind read at three quarters
  * of its Volume, and a group fading in at its fade's share, taken each step from the measure's parts (`groupLevelOf`).
+ * And the song's share (docs/specs/THE_CATALOGUE.md §1.12): one number for the world, a master fade's sink, taken each
+ * step from the section the measure falls in (`songShareOf`).
  *
  * The engine (AudioEngine.ts) decides when a lift is taken (a voice, a melody registered, `?floor=off`, the step's one
  * store read) and writes the moved buses; this module works the lifts out and keeps them. killAll drops them with the
@@ -251,11 +253,46 @@ function replaceGroupLevels(next: ReadonlyMap<string, GroupLevel>): void {
   }
 }
 
-/** Drop every lift, the floor's and the lead's, and every group level, with the world and the transport's position
- *  (killAll): measure numbers start again. */
+// ========================================
+// THE SONG'S SHARE (docs/specs/THE_CATALOGUE.md §1.12, A14, A15)
+// ========================================
+
+/** How the song's share moved on a step (takeSongShare): not at all, down, or up (written as a point). */
+export type SongShareMove = 'held' | 'fell' | 'rose';
+
+// The song's share of every bus, as the melody tick last took it: one number for the world, not one a robot.
+let songShare = 1;
+
+/** The song's share of every bus as the melody tick last took it (takeSongShare): 1 until one is taken. */
+export function songShareOf(): number {
+  return songShare;
+}
+
+/**
+ * Take the song's share for the step (THE_CATALOGUE §1.12): the bar's two shares (`songShareOn`'s, at the bar's start
+ * and at its end) read at the step's end, `start + (end − start) × step ÷ 16`, as a group's fade is read. A function of
+ * the two shares and the step alone: no clock, so a tempo drag stretches the fade and a jump reads what playing to it
+ * reads.
+ *
+ * Takes the share only: it hands back whether it moved, and which way. A rise is the next song's first step after a
+ * master fade's break (or a jump), which the engine writes as a point before the step's note.
+ */
+export function takeSongShare(at: Pick<MusicPosition, 'step'>, share: readonly [number, number]): SongShareMove {
+  const [start, end] = share;
+  const next = start + ((end - start) * at.step) / STEPS_PER_BAR;
+  const was = songShare;
+  songShare = next;
+  if (next === was) return 'held';
+  return next > was ? 'rose' : 'fell';
+}
+
+/** Drop every lift, the floor's and the lead's, every group level and the song's share, with the world and the
+ *  transport's position (killAll): measure numbers start again, and the new world starts at a share of 1
+ *  (THE_CATALOGUE §1.13). */
 export function clearBusLifts(): void {
   floorLifts.clear();
   seatLifts.clear();
   seatLiftsMeasure = undefined;
   groupLevels.clear();
+  songShare = 1;
 }
