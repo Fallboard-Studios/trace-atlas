@@ -46,6 +46,9 @@ export interface SongSection {
   passes: number;
   /** The ending chorus (THE_CATALOGUE §1.10): the song's last section, in place of its outro, thinning or fading. */
   ending?: 'thin' | 'fade';
+  /** The last chorus of a song that rolled a doubled chorus (THE_CATALOGUE §1.9): `passes` is already twice the
+   *  song's. */
+  doubled?: true;
 }
 
 /** A song as the world's key draws it (spec §1.6): its shape, each section's draws, and its ending (THE_CATALOGUE

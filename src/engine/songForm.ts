@@ -6,6 +6,7 @@
 import alea from 'alea';
 import {
   BEATS_PER_MEASURE,
+  DOUBLE_CHORUS_ODDS,
   ENDING_FADE_CHORDS,
   ENDING_ODDS,
   ENDING_THIN_CHORDS,
@@ -187,8 +188,8 @@ function dealtFor(shape: SongShape, place: number, deal: Deal): Map<SectionType,
 /**
  * One song of `shape` from `rand` (§1.6), on the progressions the deal hands its place (THE_CATALOGUE §1.5). A fixed
  * number of draws for a shape, whatever they are used for: one for the chorus's passes, one a section of the shape for
- * its passes (a verse reads its own, so each verse draws; the rest have one choice), and one for its ending
- * (THE_CATALOGUE §1.8). Song 0, the `opener`, takes the ending's draw and ends plainly whatever it is.
+ * its passes (a verse reads its own, so each verse draws; the rest have one choice), one for its ending and one for
+ * its doubled chorus (THE_CATALOGUE §1.8). Song 0, the `opener`, takes both and ends plainly, never doubling.
  */
 function drawSong(
   rand: () => number,
@@ -196,16 +197,19 @@ function drawSong(
   progressionOf: ReadonlyMap<SectionType, Progression>,
   opener: boolean,
 ): Drawn {
-  const draws: SongDraws = { chorus: rand(), sections: shape.sections.map(() => rand()), ending: rand(), opener };
+  const chorus = rand();
+  const sections = shape.sections.map(() => rand());
+  const draws: SongDraws = { chorus, sections, ending: rand(), doubled: rand(), opener };
   return { shape, progressions: progressionOf, draws, song: songFrom(shape, progressionOf, draws) };
 }
 
-/** A song's own draws as its stream settled, after any redraw: what its passes and its ending are picked by, and
- *  whether it is song 0, which always ends plainly (THE_CATALOGUE §1.8). */
+/** A song's own draws as its stream settled, after any redraw: what its passes, its ending and its doubled chorus are
+ *  picked by, and whether it is song 0, which always ends plainly and never doubles (THE_CATALOGUE §1.8). */
 interface SongDraws {
   chorus: number;
   sections: readonly number[];
   ending: number;
+  doubled: number;
   opener: boolean;
 }
 
@@ -232,6 +236,9 @@ function endingOn(draw: number): SongEnding {
  * plain for the opener. Under a thinning or a master fade the shape's last section, its outro, is the ending chorus
  * (THE_CATALOGUE §1.10): a chorus on the song's chorus progression, marked with its kind, its passes from endingPasses.
  * A shape with no chorus has none to end on, and ends plainly (no shipped shape lacks one).
+ *
+ * The song's last chorus plays twice its passes, marked doubled (THE_CATALOGUE §1.9), when the doubled chorus's draw
+ * is under DOUBLE_CHORUS_ODDS, the song is not the opener, it ends plainly and its shape has two choruses or more.
  */
 function songFrom(shape: SongShape, progressionOf: ReadonlyMap<SectionType, Progression>, draws: SongDraws): Song {
   const chorus = progressionOf.get('chorus');
@@ -249,6 +256,11 @@ function songFrom(shape: SongShape, progressionOf: ReadonlyMap<SectionType, Prog
       passes: endingPasses(ending, chorus.chords.length),
       ending,
     };
+  }
+  const choruses = sections.flatMap((s, i) => (s.type === 'chorus' ? [i] : []));
+  if (!draws.opener && ending === 'outro' && choruses.length >= 2 && draws.doubled < DOUBLE_CHORUS_ODDS) {
+    const last = choruses[choruses.length - 1];
+    sections[last] = { ...sections[last], passes: 2 * sections[last].passes, doubled: true };
   }
   return { shapeId: shape.id, sections, ending };
 }

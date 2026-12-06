@@ -30,7 +30,7 @@ import { CLASSIC } from '../data/bands/classic';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
 import type { SongBands } from '../data/bands/bandKeys';
 import { CAST_ROWS, OPENER, PROGRESSIONS, SHAPES } from '../data/songTables';
-import { ENDING_ODDS, GAP_BARS_MIN, GAP_SECONDS, SETLIST_MAX, SETLIST_MIN } from '../constants';
+import { DOUBLE_CHORUS_ODDS, ENDING_ODDS, GAP_BARS_MIN, GAP_SECONDS, SETLIST_MAX, SETLIST_MIN } from '../constants';
 import { SIM_SEED_COORDS } from '../systems/lifecycleSim';
 import type { CastRole, LaidGroup, LaidSection, SectionType, Song, SongPin, SongShape, SongState } from '../types/song';
 
@@ -315,15 +315,17 @@ describe('songOf (spec §1.6, the setlist)', () => {
   });
 
   it('draws each section passes from its own choices, every chorus of a song the same, two verses one apart at most', () => {
-    // The ending chorus takes its passes from its length (THE_CATALOGUE §1.10), not from a draw.
+    // The ending chorus takes its passes from its length (THE_CATALOGUE §1.10), not from a draw; a doubled chorus twice
+    // the draw's (§1.9).
     for (const key of WORLD_KEYS) {
       for (const song of songsOf(key)) {
         for (const section of song.sections) {
           const chords = PROGRESSIONS.find((p) => p.id === section.progressionId)!.chords.length;
           if (section.ending) expect(section.passes, `${key} ending`).toBe(endingPasses(section.ending, chords));
+          else if (section.doubled) expect(passChoices(section.type, chords), `${key} doubled`).toContain(section.passes / 2);
           else expect(passChoices(section.type, chords), `${key} ${section.type}`).toContain(section.passes);
         }
-        const choruses = song.sections.filter((s) => s.type === 'chorus' && !s.ending).map((s) => s.passes);
+        const choruses = song.sections.filter((s) => s.type === 'chorus' && !s.ending && !s.doubled).map((s) => s.passes);
         expect(new Set(choruses).size, `${key} ${song.shapeId} choruses`).toBeLessThanOrEqual(1);
         const verses = song.sections.filter((s) => s.type === 'verse').map((s) => s.passes);
         if (verses.length > 1) expect(Math.max(...verses) - Math.min(...verses), `${key} verses`).toBeLessThanOrEqual(1);
@@ -348,7 +350,8 @@ describe('songOf (spec §1.6, the setlist)', () => {
       for (const song of songsOf(key)) {
         for (const s of song.sections) {
           used.add(s.progressionId);
-          passes.get(s.type)?.add(s.passes);
+          // The passes a draw picks: not an ending chorus's or a doubled chorus's (THE_CATALOGUE §1.9, §1.10).
+          if (!s.ending && !s.doubled) passes.get(s.type)?.add(s.passes);
         }
       }
     }
@@ -1706,6 +1709,70 @@ describe("a song's ending (THE_CATALOGUE §1.8, §1.10, Task 12)", () => {
   );
 });
 
+/** A song's choruses, the ending chorus not among them. */
+const chorusesOf = (song: Song) => song.sections.filter((s) => s.type === 'chorus' && !s.ending);
+
+/** Whether a song can double its last chorus (THE_CATALOGUE §1.9): not the opener, a plain ending, two choruses. */
+const canDouble = (song: Song, n: number) => n > 0 && song.ending === 'outro' && chorusesOf(song).length >= 2;
+
+describe('the doubled chorus (THE_CATALOGUE §1.9, Task 13)', () => {
+  it('somewhere on the grid doubles a song s last chorus: marked doubled, twice its first chorus s passes', () => {
+    const doubled = WORLD_KEYS.flatMap(slotsOf).filter((song) => song.sections.some((s) => s.doubled));
+    expect(doubled.length).toBeGreaterThan(0);
+    for (const song of doubled) {
+      const choruses = chorusesOf(song);
+      const last = choruses[choruses.length - 1];
+      expect(last.doubled, song.shapeId).toBe(true);
+      expect(last.passes, song.shapeId).toBe(2 * choruses[0].passes);
+      expect(choruses.slice(0, -1).every((s) => !s.doubled), song.shapeId).toBe(true);
+      expect(song.sections.filter((s) => s.doubled).length, song.shapeId).toBe(1);
+    }
+  });
+
+  it('never doubles the opener, a song with a fade ending, or a back-to-verse song', () => {
+    for (const key of [...WORLD_KEYS, ...ROLL_SWEEP.slice(0, 1000)]) {
+      songsOf(key).forEach((song, n) => {
+        if (!canDouble(song, n)) expect(song.sections.some((s) => s.doubled), `${key} song ${n} ${song.shapeId}`).toBe(false);
+      });
+      expect(songOf(key, 0).sections.some((s) => s.doubled), key).toBe(false);
+    }
+    // back-to-verse has one chorus.
+    expect(SHAPE_OF.get('back-to-verse')!.sections.filter((t) => t === 'chorus')).toHaveLength(1);
+  });
+
+  it('doubles about one in four of the songs that can, over 3,000 keys, within 0.03', () => {
+    const can = ROLL_SWEEP.flatMap((key) => slotsOf(key).filter((song) => canDouble(song, 1)));
+    expect(can.length).toBeGreaterThan(2000);
+    expect(Math.abs(shareWhere(can, (s) => s.sections.some((x) => x.doubled)) - DOUBLE_CHORUS_ODDS)).toBeLessThan(0.03);
+  });
+
+  it('gives a song that comes round again the same doubled chorus', () => {
+    for (const key of WORLD_KEYS) {
+      const size = setlistSizeOf(key);
+      for (let n = 1; n <= size; n += 1) {
+        const doubled = songOf(key, n).sections.map((s) => s.doubled ?? false);
+        expect(songOf(key, n + 2 * size).sections.map((s) => s.doubled ?? false), `${key} song ${n}`).toEqual(doubled);
+      }
+    }
+  });
+
+  it('lays a doubled chorus in twice the bars of the song s first chorus at the same tempo', () => {
+    const key = WORLD_KEYS.find((k) => slotsOf(k).some((song) => song.sections.some((s) => s.doubled)))!;
+    const n = 1 + slotsOf(key).findIndex((song) => song.sections.some((s) => s.doubled));
+    const env: SongEnv = { bpm: 100, worldKey: key };
+    const sections = songOf(key, n).sections;
+    const firstAt = sections.findIndex((s) => s.type === 'chorus');
+    const doubledAt = sections.findIndex((s) => s.doubled);
+    const laid = new Map<number, LaidSection>();
+    let now = openSong(0, env, R.four);
+    for (let m = 0; !(now.songIndex > n); m += 1) {
+      now = stepSong(now, m, env, R.four);
+      if (now.songIndex === n) laid.set(now.section.index, now.section);
+    }
+    expect(laid.get(doubledAt)!.bars).toBe(2 * laid.get(firstAt)!.bars);
+  });
+});
+
 // ========================================
 // THE PIN (docs/specs/THE_CATALOGUE.md §1.6)
 // ========================================
@@ -1751,9 +1818,18 @@ describe('songOf with a pin (THE_CATALOGUE §1.6, Task 3)', () => {
         song.sections.forEach((section, i) => {
           if (section.type !== 'chorus') return;
           expect(section.progressionId).toBe('long-climb');
-          // The draw that picked 3 or 4 from [3, 4] picks 2 or 3 from [2, 3].
-          expect(section.passes, `${key} song ${n} #${i}`).toBe(plain[n].sections[i].passes - 1);
-          seen.add(section.passes);
+          const was = plain[n].sections[i];
+          if (section.ending) {
+            // The ending chorus's passes follow its length (THE_CATALOGUE §1.10).
+            expect(section.passes, `${key} song ${n} #${i}`).toBe(endingPasses(section.ending, 5));
+          } else if (section.doubled) {
+            // Twice the draw's pick (§1.9): the draw that picked 3 or 4 picks 2 or 3.
+            expect(section.passes, `${key} song ${n} #${i}`).toBe(2 * (was.passes / 2 - 1));
+          } else {
+            // The draw that picked 3 or 4 from [3, 4] picks 2 or 3 from [2, 3].
+            expect(section.passes, `${key} song ${n} #${i}`).toBe(was.passes - 1);
+            seen.add(section.passes);
+          }
         });
       });
     }
