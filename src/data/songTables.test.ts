@@ -62,6 +62,21 @@ describe('PROGRESSIONS', () => {
   it.each(['verse', 'chorus', 'bridge'] as const)('has at least two progressions for a %s, so songs can differ', (type) => {
     expect(PROGRESSIONS.filter((p) => p.sections.includes(type)).length).toBeGreaterThanOrEqual(2);
   });
+
+  // The catalogue, Task 7 (docs/specs/THE_CATALOGUE.md §1.5, §5.1): a song's verse, chorus and bridge take different
+  // progressions, a chorus or a bridge stepping on past one the song already has, so the tags must always leave one.
+  it('has a bridge other than both for every verse and every chorus other than it', () => {
+    const tagged = (type: SectionType) => PROGRESSIONS.filter((p) => p.sections.includes(type)).map((p) => p.id);
+    let pairs = 0;
+    for (const verse of tagged('verse')) {
+      for (const chorus of tagged('chorus')) {
+        if (chorus === verse) continue;
+        pairs++;
+        expect(tagged('bridge').some((bridge) => bridge !== verse && bridge !== chorus), `${verse} + ${chorus}`).toBe(true);
+      }
+    }
+    expect(pairs).toBeGreaterThan(0);
+  });
 });
 
 describe('OPENER and SHAPES', () => {
