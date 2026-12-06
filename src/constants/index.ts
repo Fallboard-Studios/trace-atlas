@@ -251,9 +251,11 @@ export const PASSES_INTRO = 2;
 /** The songs in a world's setlist, after the opener (§1.6, §7.1 A5; first cuts). */
 export const SETLIST_MIN = 3;
 export const SETLIST_MAX = 4;
-/** The gap after a song, in whole seconds (§1.11; Crawford's "10 to 20 seconds"). */
-export const GAP_SECONDS_MIN = 10;
-export const GAP_SECONDS_MAX = 20;
+/** The break after a song (docs/specs/THE_CATALOGUE.md §1.7): GAP_SECONDS (Crawford's 5) in whole bars at the tempo,
+ *  never under GAP_BARS_MIN (a first cut, the spec's Q2): a robot that plays a song's last bar needs two bars to dock
+ *  and come back out for the next song's first. The same for every song, never drawn. */
+export const GAP_SECONDS = 5;
+export const GAP_BARS_MIN = 2;
 
 // ========================================
 // HOW BUSY (docs/specs/HOW_BUSY.md §7.3)

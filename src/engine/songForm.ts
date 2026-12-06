@@ -6,8 +6,8 @@
 import alea from 'alea';
 import {
   BEATS_PER_MEASURE,
-  GAP_SECONDS_MAX,
-  GAP_SECONDS_MIN,
+  GAP_BARS_MIN,
+  GAP_SECONDS,
   HOLD_FAST_FROM_BPM,
   HOLD_SLOW_BELOW_BPM,
   LONG_PROGRESSION_OVER,
@@ -90,6 +90,12 @@ export function sectionBars(chordCount: number, hold: number, passes: number): n
   return chordCount * hold * passes;
 }
 
+/** The break's bars at `bpm` (docs/specs/THE_CATALOGUE.md §1.7): GAP_SECONDS in whole bars, rounded, at least
+ *  GAP_BARS_MIN. The same after every song. */
+export function gapBars(bpm: number): number {
+  return Math.max(GAP_BARS_MIN, Math.round((GAP_SECONDS * bpm) / (60 * BEATS_PER_MEASURE)));
+}
+
 // ========================================
 // THE SETLIST (§1.6)
 // ========================================
@@ -158,19 +164,18 @@ function dealtFor(shape: SongShape, place: number, deal: Deal): Map<SectionType,
 
 /**
  * One song of `shape` from `rand` (§1.6), on the progressions the deal hands its place (THE_CATALOGUE §1.5). A fixed
- * number of draws for a shape, whatever they are used for: one for the chorus's passes, one a section of the shape for
- * its passes (a verse reads its own, so each verse draws; the rest have one choice), and one for the gap.
+ * number of draws for a shape, whatever they are used for: one for the chorus's passes, and one a section of the shape
+ * for its passes (a verse reads its own, so each verse draws; the rest have one choice).
  */
 function drawSong(rand: () => number, shape: SongShape, progressionOf: ReadonlyMap<SectionType, Progression>): Drawn {
-  const draws: SongDraws = { chorus: rand(), sections: shape.sections.map(() => rand()), gap: rand() };
+  const draws: SongDraws = { chorus: rand(), sections: shape.sections.map(() => rand()) };
   return { shape, progressions: progressionOf, draws, song: songFrom(shape, progressionOf, draws) };
 }
 
-/** A song's own draws as its stream settled, after any redraw: what its passes and its gap are picked by. */
+/** A song's own draws as its stream settled, after any redraw: what its passes are picked by. */
 interface SongDraws {
   chorus: number;
   sections: readonly number[];
-  gap: number;
 }
 
 /** A song as its place drew it (THE_CATALOGUE §1.6): its shape, its dealt progressions, its draws, and the song they
@@ -183,7 +188,7 @@ interface Drawn {
 }
 
 /** The song `shape` makes on `progressionOf` and `draws`: each section's progression its type's, its passes picked from
- *  that progression's choices by its draw (every chorus by the one chorus draw), the gap by the gap draw. */
+ *  that progression's choices by its draw (every chorus by the one chorus draw). */
 function songFrom(shape: SongShape, progressionOf: ReadonlyMap<SectionType, Progression>, draws: SongDraws): Song {
   const sections = shape.sections.map((type, i) => {
     const progression = progressionOf.get(type)!;
@@ -191,14 +196,13 @@ function songFrom(shape: SongShape, progressionOf: ReadonlyMap<SectionType, Prog
     const passes = pick(choices, type === 'chorus' ? draws.chorus : draws.sections[i]);
     return { type, progressionId: progression.id, passes };
   });
-  return { shapeId: shape.id, sections, gapSeconds: wholeBetween(GAP_SECONDS_MIN, GAP_SECONDS_MAX, draws.gap) };
+  return { shapeId: shape.id, sections };
 }
 
 /** Whether two songs are alike in every draw. */
 function sameSong(a: Song, b: Song): boolean {
   return (
     a.shapeId === b.shapeId &&
-    a.gapSeconds === b.gapSeconds &&
     a.sections.length === b.sections.length &&
     a.sections.every((s, i) => s.progressionId === b.sections[i].progressionId && s.passes === b.sections[i].passes)
   );
@@ -273,7 +277,7 @@ export function dealOf(worldKey: string): Record<SectionType, string[]> {
 
 /**
  * Song `songIndex` of the world `worldKey` (§1.6): its shape, a progression for each section type, each section's
- * passes and its gap in whole seconds. Song 0 is the opener; songs 1 and on take the setlist's 3 or 4 slots in turn,
+ * passes. Song 0 is the opener; songs 1 and on take the setlist's 3 or 4 slots in turn,
  * round and round. The same key gives the same songs whichever is asked first.
  *
  * With `pin` (THE_CATALOGUE §1.6), every section of a pinned type plays the pinned progression, tagged for that type or
@@ -523,8 +527,8 @@ const copyOfLaid = (laid: LaidSection): LaidSection => ({
 
 /**
  * Section `index` of song `songIndex` laid out on `start` (§1.8): its hold from the tempo now and its bars from its
- * chords, hold and passes. One past the song's last section is its gap (§1.11): nobody out, and its seconds in bars at
- * the tempo now, rounded, at least one.
+ * chords, hold and passes. One past the song's last section is its gap, the break (§1.11; THE_CATALOGUE §1.7): nobody
+ * out, and gapBars at the tempo now.
  *
  * With how busy it is (docs/specs/HOW_BUSY.md §1.4, §1.5, A8): its section map, from sectionMapsOf at the song's place
  * (songPlace) in the bands. A section with a group of its own has the groups and the take layGroups lays from that map
@@ -553,10 +557,7 @@ function layFresh(songIndex: number, index: number, start: number, laying: Layin
   const song = songOf(env.worldKey, songIndex, env.pin);
   const hold = holdFor(env.bpm);
   const section = song.sections[index];
-  if (!section) {
-    const bars = Math.max(1, Math.round((song.gapSeconds * env.bpm) / (60 * BEATS_PER_MEASURE)));
-    return { index: song.sections.length, start, bars, hold, map: [], take: 0, groups: [] };
-  }
+  if (!section) return { index: song.sections.length, start, bars: gapBars(env.bpm), hold, map: [], take: 0, groups: [] };
   const bars = barsOf(section, hold);
   const place = songPlace(env.worldKey, songIndex);
   const mapSections = song.sections.map((s) => ({ type: s.type, chords: rowsOf(s.progressionId).length * s.passes }));

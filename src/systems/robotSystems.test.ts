@@ -965,7 +965,7 @@ describe('robotSystems', () => {
       ]);
       expect([at(144, 'a1'), at(144, 'b1')]).toEqual([DockingState.Docked, DockingState.Active]);
       expect(Object.values(seen.get(208)!).every((d) => d === DockingState.Docked)).toBe(true);
-      expect(live().song).toMatchObject({ songIndex: 1, section: { index: 0, start: 212 } });
+      expect(live().song).toMatchObject({ songIndex: 1, section: { index: 0, start: 210 } });
     });
   });
 });
@@ -976,7 +976,7 @@ describe('robotSystems', () => {
 describe('stepSongLifecycle (roadmap 97)', () => {
   // World '376:-446' at 80 BPM (a hold of 2), its opener laid out from measure 100 on the roster below (the fixture case
   // pins it): the intro 100-111 casts the freelancers, the chorus 112-135 company A, the verse 136-159 company B, the
-  // chorus 160-183 and the outro 184-191 company A, the gap 192-195 nobody, and song 1's verse intro from 196 company C
+  // chorus 160-183 and the outro 184-191 company A, the gap 192-193 nobody, and song 1's verse intro from 194 company C
   // (the companies turn one place a song). Each section's groups are out for all of it (HOW_BUSY Task 13): the chorus
   // has the freelancers out behind company A, the verse behind company B, the last chorus and the outro everyone. So
   // the freelancers' run is 100-191, company A's 112-135 and 160-191, company B's 136-191 and company C's 160-191.
@@ -1036,8 +1036,8 @@ describe('stepSongLifecycle (roadmap 97)', () => {
       [2, 136, 24, ['b1', 'b2']],
       [3, 160, 24, ['a1', 'a2']],
       [4, 184, 8, ['a1', 'a2']],
-      [5, 192, 4, []],
-      [0, 196, 4, ['c1']],
+      [5, 192, 2, []],
+      [0, 194, 4, ['c1']],
     ]);
     // Who is out, each group for the whole section (HOW_BUSY Task 13).
     const whole = (s: LaidSection) => s.groups.every((g) => g.from === s.start && g.to === s.start + s.bars - 1);
@@ -1088,7 +1088,7 @@ describe('stepSongLifecycle (roadmap 97)', () => {
       expect(stepOne(INTRO, 101, {}, 'c1').entersAtMeasure).toBe(160);
       // The next song's first section is in the forecast too.
       const GAP = laidOn(192);
-      expect(stepOne(GAP, 193, {}, 'c1').entersAtMeasure).toBe(196);
+      expect(stepOne(GAP, 193, {}, 'c1').entersAtMeasure).toBe(194);
       // From the gap no section to come has company B out: no entrance, and a stale one is dropped.
       const b1 = stepOne(GAP, 193, { b1: { entersAtMeasure: 170, exitsAtMeasure: 159 } }, 'b1');
       expect(b1.entersAtMeasure).toBeUndefined();
@@ -1115,7 +1115,7 @@ describe('stepSongLifecycle (roadmap 97)', () => {
   // World 4:18's opener at 80 BPM laid by the form from 100 on the same seven robots (the Task 13 fixture case pins
   // it): the intro 100-111 has the freelancers out; the chorus 112-143 companies A and C whole and the freelancers from
   // 120 to 135; the verse 144-167 company B and the freelancers whole and company A from 155; the last chorus 168-199
-  // and the outro 200-207 everyone; the gap 208-211; song 1's intro from 212 the freelancers. The lead is 8 bars.
+  // and the outro 200-207 everyone; the gap 208-209; song 1's intro from 210 the freelancers. The lead is 8 bars.
   const SPELL_ENV: SongEnv = { bpm: 80, worldKey: '4:18' };
   const spellOn = (measure: number): SongState => stepSong(openSong(100, SPELL_ENV, rosterOf()), measure, SPELL_ENV, rosterOf());
   const S_INTRO = spellOn(100);
@@ -1137,10 +1137,10 @@ describe('stepSongLifecycle (roadmap 97)', () => {
         [1, 112, 32, [['a1,a2', 112, 143], ['c1', 112, 143], ['f1,f2', 120, 135]]],
         [2, 144, 24, [['b1,b2', 144, 167], ['f1,f2', 144, 167], ['a1,a2', 155, 167]]],
         [4, 200, 8, [['a1,a2', 200, 207], ['c1', 200, 207], ['f1,f2', 200, 207], ['b1,b2', 200, 207]]],
-        [5, 208, 4, []],
+        [5, 208, 2, []],
       ]);
       expect(spells(spellOn(168))[3]).toEqual([['a1,a2', 168, 199], ['c1', 168, 199], ['f1,f2', 168, 199], ['b1,b2', 168, 199]]);
-      expect(forecast(S_GAP, SPELL_ENV, rosterOf()).map((s) => [s.index, s.start, s.groups.map((g) => g.ids.join())])).toEqual([[0, 212, ['f1,f2']]]);
+      expect(forecast(S_GAP, SPELL_ENV, rosterOf()).map((s) => [s.index, s.start, s.groups.map((g) => g.ids.join())])).toEqual([[0, 210, ['f1,f2']]]);
     });
 
     it("Active, inside its spell: its exit is the last bar of its run, carried on only into a spell that starts on the next section's first bar", () => {
@@ -1184,7 +1184,7 @@ describe('stepSongLifecycle (roadmap 97)', () => {
       expect(stepIn(S_CHORUS, 136, {}, 'f1').entersAtMeasure).toBe(144);
       expect(stepIn(S_CHORUS, 113, {}, 'b1').entersAtMeasure).toBe(144);
       expect(stepIn(S_VERSE, 145, {}, 'c1').entersAtMeasure).toBe(168);
-      expect(stepIn(S_GAP, 209, {}, 'f2').entersAtMeasure).toBe(212);
+      expect(stepIn(S_GAP, 209, {}, 'f2').entersAtMeasure).toBe(210);
       // None to come: no entrance, a stale one dropped, its exit spent.
       const c1 = stepIn(S_GAP, 209, { c1: { entersAtMeasure: 170, exitsAtMeasure: 207 } }, 'c1');
       expect([c1.entersAtMeasure, c1.exitsAtMeasure, c1.docking]).toEqual([undefined, undefined, DockingState.Docked]);
@@ -1259,15 +1259,16 @@ describe('stepSongLifecycle (roadmap 97)', () => {
     });
 
     it('a group behind stays out through a two-chord section, and goes home after it, not before', () => {
-      // World 376:-446's second song: its chorus 230-261, a chorus outro of two chords (four bars at a hold of 2) that
+      // World 376:-446's second song: its chorus 228-259, a chorus outro of two chords (four bars at a hold of 2) that
       // borrows the chorus's groups, a verse intro of two chords that borrows the verse's, the verse and the outro.
-      const chorus = laidOn(230);
+      const chorus = laidOn(228);
       const ahead = forecast(chorus, ENV, rosterOf());
       const types = songOf('376:-446', 1).sections.map((s) => s.type);
       expect([chorus.songIndex, ...[chorus.section, ...ahead.slice(0, 4)].map((s) => types[s.index])]).toEqual([
         1, 'chorus', 'chorusOutro', 'verseIntro', 'verse', 'outro',
       ]);
-      expect(ahead.slice(0, 2).map((s) => [s.start, s.bars / s.hold])).toEqual([[262, 2], [266, 2]]);
+      expect(chorus.section.start).toBe(228);
+      expect(ahead.slice(0, 2).map((s) => [s.start, s.bars / s.hold])).toEqual([[260, 2], [264, 2]]);
       // Company C and company A are out behind company B in the chorus and its outro, each for all of it; C is in front
       // from the verse intro on, A behind it, and B out of the rest.
       for (const s of [chorus.section, ahead[0]]) {
@@ -1275,14 +1276,14 @@ describe('stepSongLifecycle (roadmap 97)', () => {
           ['b1,b2', s.start, s.start + s.bars - 1], ['c1', s.start, s.start + s.bars - 1], ['a1,a2', s.start, s.start + s.bars - 1],
         ]);
       }
-      const at = walk(Object.fromEntries(outOn(chorus.section, 230).map((id) => [id, out])), chorus, 230, 298);
+      const at = walk(Object.fromEntries(outOn(chorus.section, 228).map((id) => [id, out])), chorus, 228, 296);
       // C: one run from the chorus to the outro's last bar, through both two-chord sections.
-      for (let m = 230; m < 297 - LEAD; m++) expect(at(m, 'c1'), `m${m}`).toBe(DockingState.Active);
-      expect([at(297 - LEAD, 'c1'), at(298, 'c1')]).toEqual([DockingState.Recalled, DockingState.Docked]);
+      for (let m = 228; m < 295 - LEAD; m++) expect(at(m, 'c1'), `m${m}`).toBe(DockingState.Active);
+      expect([at(295 - LEAD, 'c1'), at(296, 'c1')]).toEqual([DockingState.Recalled, DockingState.Docked]);
       // B: out through the chorus outro, home on the verse intro's bar line, not on the chorus outro's.
       for (const id of ['b1', 'b2']) {
-        for (let m = 230; m <= 265; m++) expect(isOut(at(m, id)), `${id} m${m}`).toBe(true);
-        expect([at(265 - LEAD - 1, id), at(265 - LEAD, id), at(266, id)], id).toEqual([
+        for (let m = 228; m <= 263; m++) expect(isOut(at(m, id)), `${id} m${m}`).toBe(true);
+        expect([at(263 - LEAD - 1, id), at(263 - LEAD, id), at(264, id)], id).toEqual([
           DockingState.Active, DockingState.Recalled, DockingState.Docked,
         ]);
       }
@@ -1309,17 +1310,17 @@ describe('stepSongLifecycle (roadmap 97)', () => {
         }
       }
       // Read off the run: the joins and the leave partway, the section bar lines, the ending.
-      expect(landed.active).toEqual(['a1@112', 'a1@155', 'b1@144', 'c1@112', 'c1@168', 'f1@120', 'f1@144', 'f1@212']);
+      expect(landed.active).toEqual(['a1@112', 'a1@155', 'b1@144', 'c1@112', 'c1@168', 'f1@120', 'f1@144', 'f1@210']);
       expect(landed.docked).toEqual(['a1@144', 'a1@208', 'b1@208', 'c1@144', 'c1@208', 'f1@112', 'f1@136', 'f1@208']);
     });
 
     it('the ending and the gap as today: everyone home on the bar line after the outro, nobody out in the gap, and somebody out on every bar of a section', () => {
       const at = run();
       for (const id of IDS) expect(at(208, id), id).toBe(DockingState.Docked);
-      for (let m = 208; m <= 211; m++) for (const id of IDS) expect(isOut(at(m, id)), `${id} m${m}`).toBe(false);
-      for (let m = 100; m <= 220; m++) if (m < 208 || m > 211) expect(IDS.some((id) => isOut(at(m, id))), `m${m}`).toBe(true);
-      // Song 1's intro has the freelancers out: they come back on its first bar.
-      expect([at(210, 'f1'), at(211, 'f1'), at(212, 'f1')]).toEqual([DockingState.Docked, DockingState.Undocking, DockingState.Active]);
+      for (let m = 208; m <= 209; m++) for (const id of IDS) expect(isOut(at(m, id)), `${id} m${m}`).toBe(false);
+      for (let m = 100; m <= 220; m++) if (m < 208 || m > 209) expect(IDS.some((id) => isOut(at(m, id))), `m${m}`).toBe(true);
+      // Song 1's intro has the freelancers out: home on the break's first bar, they come back on the song's first.
+      expect([at(208, 'f1'), at(209, 'f1'), at(210, 'f1')]).toEqual([DockingState.Docked, DockingState.Undocking, DockingState.Active]);
     });
   });
 
@@ -1375,39 +1376,42 @@ describe('stepSongLifecycle (roadmap 97)', () => {
     it('at an ending every robot out lands Docked on the gap’s first bar, and nobody is out on any bar of the gap', () => {
       // Company A plays the song out; company B, out from an earlier section, is let go at once.
       const out = { docking: DockingState.Active };
-      const at = walk({ a1: out, a2: out, b1: out, b2: out }, LAST_CHORUS, 160, 195);
+      const at = walk({ a1: out, a2: out, b1: out, b2: out }, LAST_CHORUS, 160, 193);
       for (const id of IDS) expect(at(192, id) === DockingState.Docked || id === 'c1', id).toBe(true);
-      for (let m = 192; m <= 195; m++) for (const id of IDS) expect(isOut(at(m, id)), `${id} m${m}`).toBe(false);
+      for (let m = 192; m <= 193; m++) for (const id of IDS) expect(isOut(at(m, id)), `${id} m${m}`).toBe(false);
     });
 
     it('the next song’s first cast begins Undocking on the gap’s last bar and lands Active on the song’s first bar', () => {
-      const at = walk({}, LAST_CHORUS, 160, 196);
-      expect([at(194, 'c1'), at(195, 'c1'), at(196, 'c1')]).toEqual([DockingState.Docked, DockingState.Undocking, DockingState.Active]);
+      const at = walk({}, LAST_CHORUS, 160, 194);
+      expect([at(192, 'c1'), at(193, 'c1'), at(194, 'c1')]).toEqual([DockingState.Docked, DockingState.Undocking, DockingState.Active]);
       // Nobody else: song 1's verse intro casts company C alone.
-      expect(IDS.filter((id) => at(196, id) === DockingState.Active)).toEqual(['c1']);
+      expect(IDS.filter((id) => at(194, id) === DockingState.Active)).toEqual(['c1']);
     });
 
-    it('in a one-bar gap, a robot in the last cast and the first lands one bar late', () => {
-      // Two companies and no freelancers: company A has the opener's chorus and outro, and song 1's first section
-      // (it takes the verse there, and the verse intro and the intro read it). At 20 BPM the hold is 1, the lead 2 bars,
-      // and the opener's 12-second gap is one bar: the outro 184-187, the gap 188, song 1 from 189.
-      const env: SongEnv = { bpm: 20, worldKey: '376:-446' };
-      const roster = ['a1', 'a2', 'b1', 'b2'].map((id) => ({
-        id,
-        companyId: id[0].toUpperCase(),
-        docking: id[0] === 'a' ? DockingState.Active : DockingState.Docked,
-        batteryLevel: 50,
-      }));
-      const outro = laid(0, 4, 184, 4, ['a1', 'a2']);
-      const ahead = forecast(outro, env, roster);
-      expect(ahead.map((s) => [s.index, s.start, inFront(s)])).toEqual([[5, 188, []], [0, 189, ['a1', 'a2']]]);
-      expect(ahead[0].bars).toBe(1);
+    it.each([20, 60])(
+      'at %i BPM a robot out on a song’s last bar and in the next song’s first group is Active on its first bar (THE_CATALOGUE §1.7)',
+      (bpm) => {
+        // Two companies and no freelancers: company A has the opener's chorus and outro, and song 1's first section
+        // (it takes the verse there, and the verse intro and the intro read it). Under 72 BPM five seconds round to one
+        // bar or none, and the break is its floor of two: the outro 184-187, the break 188-189, song 1 from 190.
+        const env: SongEnv = { bpm, worldKey: '376:-446' };
+        const roster = ['a1', 'a2', 'b1', 'b2'].map((id) => ({
+          id,
+          companyId: id[0].toUpperCase(),
+          docking: id[0] === 'a' ? DockingState.Active : DockingState.Docked,
+          batteryLevel: 50,
+        }));
+        const outro = laid(0, 4, 184, 4, ['a1', 'a2']);
+        const [, first] = forecast(outro, env, roster);
+        expect([first.index, inFront(first)]).toEqual([0, ['a1', 'a2']]);
 
-      const at = walkRoster(roster, outro, 184, 191, env);
-      expect([at(185, 'a1'), at(187, 'a1'), at(188, 'a1')]).toEqual([DockingState.Recalled, DockingState.Recalled, DockingState.Docked]);
-      // Home on the gap's one bar, it cannot begin Undocking until the song's first bar has come: it lands on the next.
-      expect([at(189, 'a1'), at(190, 'a1')]).toEqual([DockingState.Undocking, DockingState.Active]);
-    });
+        const at = walkRoster(roster, outro, 184, 192, env);
+        expect([at(187, 'a1'), at(188, 'a1')]).toEqual([DockingState.Recalled, DockingState.Docked]);
+        // Home on the break's first bar, it begins Undocking on the break's last and lands on the song's first.
+        expect([at(first.start - 1, 'a1'), at(first.start, 'a1')]).toEqual([DockingState.Undocking, DockingState.Active]);
+        expect(first.start).toBe(190);
+      },
+    );
   });
 
   describe('a company changed inside the lead, and a tempo jump (Task 23, spec §1.8, §1.9)', () => {

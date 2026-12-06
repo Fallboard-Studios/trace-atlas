@@ -7,6 +7,7 @@ import {
   dealOf,
   entranceOf,
   forecast,
+  gapBars,
   holdFor,
   openSong,
   passChoices,
@@ -28,7 +29,7 @@ import { CLASSIC } from '../data/bands/classic';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
 import type { SongBands } from '../data/bands/bandKeys';
 import { CAST_ROWS, OPENER, PROGRESSIONS, SHAPES } from '../data/songTables';
-import { GAP_SECONDS_MAX, GAP_SECONDS_MIN, SETLIST_MAX, SETLIST_MIN } from '../constants';
+import { GAP_BARS_MIN, GAP_SECONDS, SETLIST_MAX, SETLIST_MIN } from '../constants';
 import { SIM_SEED_COORDS } from '../systems/lifecycleSim';
 import type { CastRole, LaidGroup, LaidSection, SectionType, Song, SongPin, SongShape, SongState } from '../types/song';
 
@@ -144,6 +145,42 @@ describe('sectionBars (spec §1.4)', () => {
 });
 
 // ========================================
+// THE BREAK (docs/specs/THE_CATALOGUE.md §1.7)
+// ========================================
+
+/** §1.7's table: [tempo, the break's bars]. Five seconds in whole bars, two at the least. */
+const BREAK_TABLE: [number, number][] = [
+  [20, 2],
+  [48, 2],
+  [60, 2],
+  [71, 2],
+  [72, 2],
+  [100, 2],
+  [120, 3],
+  [160, 3],
+  [200, 4],
+];
+
+describe('gapBars (THE_CATALOGUE §1.7, the break)', () => {
+  it.each(BREAK_TABLE)('at %i BPM the break is %i bars', (bpm, bars) => {
+    expect(gapBars(bpm)).toBe(bars);
+  });
+
+  it('is five seconds rounded to whole bars from 72 BPM up, and two bars under it', () => {
+    for (let bpm = 20; bpm <= 200; bpm += 1) {
+      const fiveSeconds = Math.round((5 * bpm) / 240);
+      expect(gapBars(bpm), `${bpm} BPM`).toBe(bpm < 72 ? 2 : fiveSeconds);
+    }
+  });
+
+  it('is two bars far under the slider floor, and grows past its top', () => {
+    expect(gapBars(1)).toBe(2);
+    expect(gapBars(5)).toBe(2);
+    expect(gapBars(300)).toBe(6);
+  });
+});
+
+// ========================================
 // THE SETLIST (§1.6)
 // ========================================
 
@@ -240,8 +277,6 @@ describe('songOf (spec §1.6, the setlist)', () => {
     }));
     vi.doMock('../constants', async (importOriginal) => ({
       ...(await importOriginal<typeof import('../constants')>()),
-      GAP_SECONDS_MIN: 10,
-      GAP_SECONDS_MAX: 10,
       SETLIST_MIN: 4,
       SETLIST_MAX: 4,
     }));
@@ -298,20 +333,6 @@ describe('songOf (spec §1.6, the setlist)', () => {
     expect(differ).toBe(true);
   });
 
-  it('draws a gap of whole seconds from 10 to 20, reaching both ends on the grid', () => {
-    const gaps = new Set<number>();
-    for (const key of WORLD_KEYS) {
-      for (const song of songsOf(key)) {
-        expect(Number.isInteger(song.gapSeconds), key).toBe(true);
-        expect(song.gapSeconds, key).toBeGreaterThanOrEqual(GAP_SECONDS_MIN);
-        expect(song.gapSeconds, key).toBeLessThanOrEqual(GAP_SECONDS_MAX);
-        gaps.add(song.gapSeconds);
-      }
-    }
-    expect(gaps.has(GAP_SECONDS_MIN)).toBe(true);
-    expect(gaps.has(GAP_SECONDS_MAX)).toBe(true);
-  });
-
   it('uses every progression, and every pass count a verse and a chorus may draw, somewhere on the grid', () => {
     const used = new Set<string>();
     const passes = new Map<SectionType, Set<number>>([
@@ -340,7 +361,6 @@ describe('songOf (spec §1.6, the setlist)', () => {
     const key = WORLD_KEYS[0];
     const before = JSON.stringify(songOf(key, 1));
     const song = songOf(key, 1);
-    song.gapSeconds = 99;
     song.sections[0].passes = 99;
     expect(JSON.stringify(songOf(key, 1))).toBe(before);
   });
@@ -668,7 +688,6 @@ describe('castGroups (spec §1.7, the turn by song)', () => {
 const songOfShape = (shape: SongShape): Song => ({
   shapeId: shape.id,
   sections: shape.sections.map((type) => ({ type, progressionId: 'unread', passes: 1 })),
-  gapSeconds: 10,
 });
 
 describe('castOf (spec §1.7, a section players)', () => {
@@ -905,7 +924,7 @@ function expectedSection(
   const song = songOf(KEY, songIndex);
   const hold = holdFor(bpm);
   if (index === song.sections.length) {
-    return { index, start, bars: Math.max(1, Math.round((song.gapSeconds * bpm) / 240)), hold, map: [], take: 0, groups: [] };
+    return { index, start, bars: Math.max(GAP_BARS_MIN, Math.round((GAP_SECONDS * bpm) / 240)), hold, map: [], take: 0, groups: [] };
   }
   const section = song.sections[index];
   const bars = chordsOf(section.progressionId) * hold * section.passes;
@@ -1009,32 +1028,25 @@ describe('stepSong (spec §1.8, §1.11)', () => {
     expect(stepSong(opened, to, envAt(60), R.four)).toEqual(stepEach(opened, 1, to, envAt(60), R.four).last);
   });
 
-  it.each([
-    [25, 1, 2],
-    [60, 3, 5],
-    [200, 8, 17],
-  ])('gives the gap max(1, round(seconds x bpm / 240)) bars: at %i BPM, %i to %i', (bpm, fewest, most) => {
-    // The gap of each of the first five songs, read by jumping to it.
+  it.each(BREAK_TABLE)('lays every song s break at %i BPM in the same %i bars, with nobody out (THE_CATALOGUE §1.7)', (bpm, bars) => {
+    // The break after each of the first five songs, read by jumping to it: no song has a break of its own.
     const run = expectedRun(60, 0, bpm, R.four);
     const gaps = run.filter((s) => s.section.index === songOf(KEY, s.songIndex).sections.length);
     expect(gaps.length).toBeGreaterThanOrEqual(5);
     for (const gap of gaps) {
       const laid = stepSong(openSong(0, envAt(bpm), R.four), gap.section.start, envAt(bpm), R.four);
-      const seconds = songOf(KEY, gap.songIndex).gapSeconds;
-      expect(laid.section.bars, `song ${gap.songIndex}`).toBe(Math.max(1, Math.round((seconds * bpm) / 240)));
-      expect(laid.section.bars).toBeGreaterThanOrEqual(fewest);
-      expect(laid.section.bars).toBeLessThanOrEqual(most);
+      expect(laid.section.index, `song ${gap.songIndex}`).toBe(gap.section.index);
+      expect(laid.section.bars, `song ${gap.songIndex}`).toBe(bars);
       expect(laid.section.groups).toEqual([]);
     }
   });
 
-  it('never gives the gap under one bar, even far under the slider floor', () => {
+  it('never gives the break under two bars, even far under the slider floor', () => {
     const run = expectedRun(20, 0, 5, R.four);
     const gap = run.find((s) => s.section.index === songOf(KEY, s.songIndex).sections.length)!;
-    expect(Math.round((songOf(KEY, 0).gapSeconds * 5) / 240)).toBe(0);
     const laid = stepSong(openSong(0, envAt(5), R.four), gap.section.start, envAt(5), R.four);
     expect(laid.section.index).toBe(gap.section.index);
-    expect(laid.section.bars).toBe(1);
+    expect(laid.section.bars).toBe(2);
   });
 
   it('keeps a section bars and hold through a tempo change inside it; the next takes the hold of the tempo then', () => {
@@ -1346,8 +1358,8 @@ describe("a robot's spell, run and entrance on world 4:18 (HOW_BUSY Task 13)", (
       [2, 144, 24, [[B, 144, 167], [F, 144, 167], [A, 155, 167]]],
       [3, 168, 32, [[A, 168, 199], [C, 168, 199], [F, 168, 199], [B, 168, 199]]],
       [4, 200, 8, [[A, 200, 207], [C, 200, 207], [F, 200, 207], [B, 200, 207]]],
-      [5, 208, 4, []],
-      [0, 212, 12, [[F, 212, 223]]],
+      [5, 208, 2, []],
+      [0, 210, 12, [[F, 210, 221]]],
     ]);
   });
 });
@@ -1423,7 +1435,7 @@ describe('entranceOf (HOW_BUSY §1.11)', () => {
     expect(entranceOf(SPELLS.slice(1), 'b1', 113)).toBe(144);
     expect(entranceOf(SPELLS, 'c1', 101)).toBe(112);
     // The next song's first section is one of the sections to come.
-    expect(entranceOf(SPELLS.slice(5), 'f2', 209)).toBe(212);
+    expect(entranceOf(SPELLS.slice(5), 'f2', 209)).toBe(210);
   });
 
   it('holds a spell to its last bar: on it, the spell is not over yet; after it, it is', () => {
@@ -1535,7 +1547,6 @@ describe('songOf with a pin (THE_CATALOGUE §1.6, Task 3)', () => {
       const plain = twoLaps(key);
       twoLaps(key, pin).forEach((song, n) => {
         expect(song.shapeId, `${key} song ${n}`).toBe(plain[n].shapeId);
-        expect(song.gapSeconds, `${key} song ${n}`).toBe(plain[n].gapSeconds);
         song.sections.forEach((section, i) => {
           const was = plain[n].sections[i];
           if (section.type === 'chorus') {

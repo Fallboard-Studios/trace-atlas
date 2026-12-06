@@ -51,7 +51,6 @@ const gap = (index: number, start: number, bars: number): LaidSection => laid(in
 const song = (shapeId: string, types: SectionType[]): Song => ({
   shapeId,
   sections: types.map((type) => ({ type, progressionId: 'p', passes: 1 })),
-  gapSeconds: 12,
 });
 
 /** The companies of the hand-laid worlds' robots; every robot not named is a freelancer. */

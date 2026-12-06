@@ -43,11 +43,11 @@ export interface SongSection {
   passes: number;
 }
 
-/** A song as the world's key draws it (spec §1.6): its shape, each section's draws, and its gap in whole seconds. */
+/** A song as the world's key draws it (spec §1.6): its shape and each section's draws. It has no break of its own: the
+ *  break is the same for every song (docs/specs/THE_CATALOGUE.md §1.7, gapBars). */
 export interface Song {
   shapeId: string;
   sections: readonly SongSection[];
-  gapSeconds: number;
 }
 
 /** One group a section has out (docs/specs/HOW_BUSY.md §1.5): its robots, its spell and how it plays. Plain JSON.
