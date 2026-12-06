@@ -263,6 +263,9 @@ export const ENDING_ODDS = [0.7, 0.15, 0.15] as const;
  *  the target over its progression's chords, rounded, at least two. */
 export const ENDING_THIN_CHORDS = 16;
 export const ENDING_FADE_CHORDS = 12;
+/** Where a thinning ending's map ends (THE_CATALOGUE §1.11, a first cut): its rating falls from the last point of the
+ *  section before to this, so the group in front ends on a few notes a bar. */
+export const ENDING_THIN_TO = 10;
 /** The odds a song's last chorus plays twice its passes (THE_CATALOGUE §1.9, a first cut), of the songs that can have
  *  one: not the opener, a plain outro ending, two choruses or more. */
 export const DOUBLE_CHORUS_ODDS = 0.25;

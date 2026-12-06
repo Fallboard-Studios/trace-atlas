@@ -92,6 +92,10 @@ export interface LaidSection {
   take: number;
   /** The groups it has out, the group in front first (HOW_BUSY §1.5). Empty in a gap. */
   groups: LaidGroup[];
+  /** The ending chorus's kind (docs/specs/THE_CATALOGUE.md §1.10). */
+  ending?: 'thin' | 'fade';
+  /** A break that follows a master fade: the song's share stays at 0 through it (THE_CATALOGUE §1.12). */
+  faded?: true;
 }
 
 /** What `?pin=` asks for (docs/specs/THE_CATALOGUE.md §1.6), as parsed. Developer-only: never stored, saved, linked

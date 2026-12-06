@@ -25,7 +25,7 @@ import {
 } from './songForm';
 import { worldKeyOf } from '../utils/worldKey';
 import { sectionMapsOf, songMapOf, type MapSection } from './songMap';
-import { borrowGroups, groupsOutOn, layGroups } from './sectionGroups';
+import { borrowGroups, endingGroups, groupsOutOn, layGroups } from './sectionGroups';
 import { CLASSIC } from '../data/bands/classic';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
 import type { SongBands } from '../data/bands/bandKeys';
@@ -912,8 +912,10 @@ const chordsOf = (progressionId: string) => PROGRESSIONS.find((p) => p.id === pr
 const CLASSIC_SONG = songBandsOf(CLASSIC);
 const TRENCH_SONG = songBandsOf(resolveBands('trench', {}));
 
-/** A song's sections as the maps read them (HOW_BUSY §1.4): each one's type, and its chords times its passes. */
-const mapSectionsOf = (song: Song): MapSection[] => song.sections.map((s) => ({ type: s.type, chords: chordsOf(s.progressionId) * s.passes }));
+/** A song's sections as the maps read them (HOW_BUSY §1.4): each one's type, and its chords times its passes. The ending
+ *  chorus is outside the song map (THE_CATALOGUE §1.10, A12), so it is not among them. */
+const mapSectionsOf = (song: Song): MapSection[] =>
+  song.sections.filter((s) => !s.ending).map((s) => ({ type: s.type, chords: chordsOf(s.progressionId) * s.passes }));
 
 /** A laid section's group in front: the first of its groups (HOW_BUSY §1.5); none in a gap. */
 const inFront = (section: Pick<LaidSection, 'groups'>): string[] => section.groups[0]?.ids ?? [];
@@ -923,7 +925,9 @@ const inFront = (section: Pick<LaidSection, 'groups'>): string[] => section.grou
  *  section map at its song's place under `bands`; a section with a group of its own its groups and take from
  *  layGroups, the song's groups with its own first; a borrower the groups its neighbour, laid beside it at the same
  *  tempo and roster, has out on the edge bar, for its whole length, and the neighbour's take; the gap no map, no take
- *  and no groups. */
+ *  and no groups. With THE_CATALOGUE §1.10 to §1.12 (Task 15): the ending chorus the groups the section before, laid
+ *  beside it, has out on its last bar (endingGroups), its take, and a map from its last point, down to 10 thinning and
+ *  flat fading, outside the song map; the gap after a master fade faded. */
 function expectedSection(
   songIndex: number,
   index: number,
@@ -935,10 +939,19 @@ function expectedSection(
   const song = songOf(KEY, songIndex);
   const hold = holdFor(bpm);
   if (index === song.sections.length) {
-    return { index, start, bars: Math.max(GAP_BARS_MIN, Math.round((GAP_SECONDS * bpm) / 240)), hold, map: [], take: 0, groups: [] };
+    const bars = Math.max(GAP_BARS_MIN, Math.round((GAP_SECONDS * bpm) / 240));
+    return { index, start, bars, hold, map: [], take: 0, groups: [], ...(song.ending === 'fade' ? { faded: true as const } : {}) };
   }
   const section = song.sections[index];
   const bars = chordsOf(section.progressionId) * hold * section.passes;
+  if (section.ending) {
+    const prior = song.sections[index - 1];
+    const before = expectedSection(songIndex, index - 1, start - chordsOf(prior.progressionId) * hold * prior.passes, bpm, roster, bands);
+    const from = before.map[before.map.length - 1];
+    const map = [from, section.ending === 'thin' ? Math.min(from, THIN_TO) : from];
+    const groups = endingGroups(before, section.ending, start, bars, hold);
+    return { index, start, bars, hold, map, take: before.take, groups, ending: section.ending };
+  }
   const place = songPlace(KEY, songIndex);
   const map = sectionMapsOf(KEY, place, mapSectionsOf(song), bands)[index];
   const row = CAST_ROWS[section.type];
@@ -1173,7 +1186,8 @@ describe('a laid section holds its map, its take and its groups (HOW_BUSY Task 1
       for (const { songIndex, section } of laid) {
         const song = songOf(env.worldKey, songIndex);
         const type = song.sections[section.index]?.type;
-        if (type === undefined) continue;
+        // The ending chorus is outside the song map, read in THE_CATALOGUE Task 15's block.
+        if (type === undefined || song.sections[section.index].ending) continue;
         const where = `${env.worldKey} @${env.bpm} song ${songIndex} ${section.index} ${type}`;
         const place = songPlace(env.worldKey, songIndex);
         const map = sectionMapsOf(env.worldKey, place, mapSectionsOf(song), CLASSIC_SONG)[section.index];
@@ -1276,7 +1290,7 @@ describe('a laid section holds its map, its take and its groups (HOW_BUSY Task 1
       );
       for (const { songIndex, section } of trench) {
         const song = songOf(worldKey, songIndex);
-        if (section.index === song.sections.length) continue;
+        if (section.index === song.sections.length || song.sections[section.index].ending) continue;
         const want = sectionMapsOf(worldKey, songPlace(worldKey, songIndex), mapSectionsOf(song), TRENCH_SONG)[section.index];
         expect(section.map, `${worldKey} song ${songIndex} ${section.index}`).toEqual(want);
       }
@@ -1707,6 +1721,116 @@ describe("a song's ending (THE_CATALOGUE §1.8, §1.10, Task 12)", () => {
       }
     },
   );
+});
+
+/** Song `n` of `key` laid section by section as the step lays it at `bpm` on R.four, from the opener on measure 0: each
+ *  laid section by its index, its gap at one past its last. */
+function laidSongOf(key: string, n: number, bpm: number, bands?: SongBands): Map<number, LaidSection> {
+  const env: SongEnv = { bpm, worldKey: key, bands };
+  const laid = new Map<number, LaidSection>();
+  let now = openSong(0, env, R.four);
+  for (let m = 0; now.songIndex <= n; m += 1) {
+    now = stepSong(now, m, env, R.four);
+    if (now.songIndex === n) laid.set(now.section.index, now.section);
+  }
+  return laid;
+}
+
+/** ENDING_THIN_TO, as spec §7.3 has it. */
+const THIN_TO = 10;
+
+describe('the ending chorus laid (THE_CATALOGUE §1.10 to §1.12, Task 15)', () => {
+  it.each(['thin', 'fade'] as const)(
+    'lays a %s ending chorus with the groups the section before has out on its last bar, that section s take, and its kind',
+    (kind) => {
+      const { key, n, song } = firstWithEnding(kind);
+      const at = song.sections.length - 1;
+      for (const bpm of [60, 100, 170]) {
+        const laid = laidSongOf(key, n, bpm);
+        const ending = laid.get(at)!;
+        const before = laid.get(at - 1)!;
+        const where = `${key} song ${n} at ${bpm}`;
+        expect(ending.ending, where).toBe(kind);
+        expect(ending.take, where).toBe(before.take);
+        expect(ending.groups.map((g) => g.ids), where).toEqual(groupsOutOn(before, before.start + before.bars - 1).map((g) => g.ids));
+        expect(ending.groups, where).toEqual(endingGroups(before, kind, ending.start, ending.bars, ending.hold));
+        expect([ending.groups[0].from, ending.groups[0].to], where).toEqual([ending.start, ending.start + ending.bars - 1]);
+      }
+    },
+  );
+
+  it('maps a thinning ending from the last point of the section before down to 10', () => {
+    for (const key of WORLD_KEYS) {
+      for (let n = 1; n <= setlistSizeOf(key); n += 1) {
+        const song = songOf(key, n);
+        if (song.ending !== 'thin') continue;
+        const laid = laidSongOf(key, n, 100);
+        const before = laid.get(song.sections.length - 2)!;
+        const from = before.map[before.map.length - 1];
+        expect(laid.get(song.sections.length - 1)!.map, `${key} song ${n}`).toEqual([from, Math.min(from, THIN_TO)]);
+      }
+    }
+  });
+
+  it('maps a thinning ending flat where the section before already ends under 10', () => {
+    // Bands no theme has: every song falls from 0 to 5 to 5 to 8, so a section's last point is under 10.
+    const quiet: SongBands = { direction: { weights: { climb: 0, level: 0, fall: 1 } }, low: { min: 0, max: 5 }, high: { min: 5, max: 8 } };
+    const { key, n, song } = firstWithEnding('thin');
+    const laid = laidSongOf(key, n, 100, quiet);
+    const before = laid.get(song.sections.length - 2)!;
+    const from = before.map[before.map.length - 1];
+    expect(from).toBeLessThan(THIN_TO);
+    expect(laid.get(song.sections.length - 1)!.map).toEqual([from, from]);
+  });
+
+  it('maps a fading ending flat at the last point of the section before', () => {
+    const { key, n, song } = firstWithEnding('fade');
+    const laid = laidSongOf(key, n, 100);
+    const before = laid.get(song.sections.length - 2)!;
+    const from = before.map[before.map.length - 1];
+    expect(laid.get(song.sections.length - 1)!.map).toEqual([from, from]);
+  });
+
+  it('lays the sections before an ending on the maps the song has with its last section taken away', () => {
+    for (const kind of ['thin', 'fade'] as const) {
+      const { key, n, song } = firstWithEnding(kind);
+      const laid = laidSongOf(key, n, 100);
+      const without = mapSectionsOf({ ...song, sections: song.sections.slice(0, -1) });
+      const maps = sectionMapsOf(key, songPlace(key, n), without, CLASSIC_SONG);
+      for (let i = 0; i < song.sections.length - 1; i += 1) expect(laid.get(i)!.map, `${key} song ${n} #${i}`).toEqual(maps[i]);
+    }
+  });
+
+  it('marks the break after a master fade faded, and not the break after a thinning fade or a plain outro', () => {
+    const seen = new Set<string>();
+    for (const key of WORLD_KEYS.slice(0, 40)) {
+      for (let n = 0; n <= setlistSizeOf(key); n += 1) {
+        const song = songOf(key, n);
+        const gap = laidSongOf(key, n, 100).get(song.sections.length)!;
+        expect(gap.faded, `${key} song ${n} ${song.ending}`).toBe(song.ending === 'fade' ? true : undefined);
+        seen.add(song.ending);
+      }
+    }
+    expect([...seen].sort()).toEqual(['fade', 'outro', 'thin']);
+  });
+
+  it('round-trips a laid ending chorus and its break through JSON', () => {
+    const { key, n, song } = firstWithEnding('fade');
+    const laid = laidSongOf(key, n, 100);
+    for (const index of [song.sections.length - 1, song.sections.length]) {
+      expect(JSON.parse(JSON.stringify(laid.get(index)))).toEqual(laid.get(index));
+    }
+  });
+
+  it('marks no section but the ending chorus with an ending, and no section but a fade s break faded', () => {
+    const { key, n, song } = firstWithEnding('fade');
+    const laid = laidSongOf(key, n, 100);
+    for (let i = 0; i < song.sections.length - 1; i += 1) {
+      expect(laid.get(i)!.ending).toBeUndefined();
+      expect(laid.get(i)!.faded).toBeUndefined();
+    }
+    expect(laid.get(song.sections.length - 1)!.faded).toBeUndefined();
+  });
 });
 
 /** A song's choruses, the ending chorus not among them. */

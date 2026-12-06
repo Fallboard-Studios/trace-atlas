@@ -71,8 +71,12 @@ const barsOf = (section: LaidSection): number[] => Array.from({ length: section.
 /** The section's type, or none in a gap. */
 const typeOf = (s: Swept) => s.song.sections[s.section.index]?.type;
 
-/** A borrower lays no spells of its own (§1.5, A8). */
-const borrows = (s: Swept) => 'borrows' in CAST_ROWS[typeOf(s)!];
+/** The ending chorus (docs/specs/THE_CATALOGUE.md §1.10): it borrows the section before's groups and thins them on chord
+ *  changes, by its own rule, not How Busy's; THE_CATALOGUE Task 19 gives it rows of its own. */
+const isEnding = (s: Swept) => s.section.ending !== undefined;
+
+/** A borrower lays no spells of its own (§1.5, A8), and nor does the ending chorus. */
+const borrows = (s: Swept) => isEnding(s) || 'borrows' in CAST_ROWS[typeOf(s)!];
 
 /** Whether two lists hold the same robots in the same order. */
 const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id, i) => id === b[i]);
@@ -129,7 +133,10 @@ describe('the worlds sweep: every section of the opener and one setlist of the 1
         }
         const [front] = section.groups;
         if (!front) return 'no group in front';
-        const cast = castOf(s.song, section.index, castGroups(s.roster, s.songIndex));
+        // The ending chorus's group in front is the section before's (THE_CATALOGUE §1.10), read by the cast of the
+        // section before.
+        const castAt = isEnding(s) ? section.index - 1 : section.index;
+        const cast = castOf(s.song, castAt, castGroups(s.roster, s.songIndex));
         if (!sameIds(front.ids, cast)) return `the group in front is ${front.ids.join(' ')}, the cast ${cast.join(' ')}`;
         for (const m of barsOf(section)) {
           bars++;
@@ -183,6 +190,8 @@ describe('the worlds sweep: every section of the opener and one setlist of the 1
     expect(
       sweep(bpm, (s) => {
         const { section } = s;
+        // A thinning ending's groups leave on chord changes, by THE_CATALOGUE §1.11's rule, not by the lead and the least.
+        if (isEnding(s)) return null;
         const last = section.start + section.bars - 1;
         for (const group of section.groups) {
           const spell = `${group.from}-${group.to} in ${section.start}-${last}`;

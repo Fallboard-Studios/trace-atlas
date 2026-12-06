@@ -870,6 +870,33 @@ describe('endingGroups (THE_CATALOGUE §1.10 to §1.12): who an ending chorus ha
     expect(endingGroups({ start: 200, bars: 6, groups: [] }, 'fade', 206, 12, 1)).toEqual([]);
   });
 
+  it('partsAt on a thinning ending: no group s fullness rises while the same groups are out, and the front ends on the map s end', () => {
+    // A 16-chord ending at a hold of 2 from 124, its map from 60 down to 10 (THE_CATALOGUE §1.11), four groups out.
+    const ending = { start: 124, bars: 32, map: [60, 10], take: 0.8, groups: endingGroups(beforeWith(4), 'thin', 124, 32, 2) };
+    const ids = ending.groups.map((g) => g.ids[0]);
+    const outIds = (m: number) => outOn(ending, m).join();
+    for (let m = ending.start + 1; m < ending.start + ending.bars; m += 1) {
+      if (outIds(m) !== outIds(m - 1)) continue;
+      const [was, now] = [partsAt(ending, m - 1), partsAt(ending, m)];
+      for (const id of outOn(ending, m)) expect(now.get(id)!.fullness, `${id} m${m}`).toBeLessThanOrEqual(was.get(id)!.fullness);
+    }
+    // Alone on the last bar, the group in front plays the rating there: the map's end.
+    const last = ending.start + ending.bars - 1;
+    expect(outOn(ending, last)).toEqual(ending.groups[0].ids);
+    expect(partsAt(ending, last).get(ids[0])!.fullness).toBeCloseTo(ratingAt(ending, last)!, 6);
+    expect(ratingAt(ending, last)!).toBeCloseTo(10, 0);
+  });
+
+  it('partsAt on a thinning ending: a group that has left reads the fullness of its spell s last bar, behind, with no fade', () => {
+    const ending = { start: 124, bars: 32, map: [60, 10], take: 0.8, groups: endingGroups(beforeWith(4), 'thin', 124, 32, 2) };
+    // Group 3, laid last, plays through chord 4: bars 124 to 131.
+    const left = ending.groups[3];
+    expect([left.from, left.to]).toEqual([124, 131]);
+    const onItsLast = partsAt(ending, 131).get(left.ids[0])!;
+    for (const m of [132, 140, 155]) expect(partsAt(ending, m).get(left.ids[0]), `m${m}`).toEqual({ ...onItsLast, fade: [1, 1] });
+    expect(onItsLast.behind).toBe(true);
+  });
+
   it('copies each group s robots, and reads nothing of the section before but its groups, start and bars', () => {
     const groups = endingGroups(watched(MIXED), 'thin', 132, 16, 1);
     expect(groups).toEqual(endingGroups(MIXED, 'thin', 132, 16, 1));

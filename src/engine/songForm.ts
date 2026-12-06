@@ -10,6 +10,7 @@ import {
   ENDING_FADE_CHORDS,
   ENDING_ODDS,
   ENDING_THIN_CHORDS,
+  ENDING_THIN_TO,
   GAP_BARS_MIN,
   GAP_SECONDS,
   HOLD_FAST_FROM_BPM,
@@ -27,7 +28,7 @@ import { CLASSIC } from '../data/bands/classic';
 import { songBandsOf } from '../data/bands/resolveBands';
 import type { SongBands } from '../data/bands/bandKeys';
 import { sectionMapsOf } from './songMap';
-import { borrowGroups, layGroups } from './sectionGroups';
+import { borrowGroups, endingGroups, layGroups } from './sectionGroups';
 import type { Robot } from '../types/Robot';
 import type {
   CastRole,
@@ -605,6 +606,12 @@ const copyOfLaid = (laid: LaidSection): LaidSection => ({
  * out on that edge bar for its whole length (borrowGroups), with the neighbour's take. The gap has no map, no take and
  * no groups.
  *
+ * The ending chorus (THE_CATALOGUE §1.10 to §1.12) is laid as a borrower of the section before it: that section laid
+ * beside it, its groups through endingGroups, its take, and a map of its own from that section's last point, down to
+ * ENDING_THIN_TO under a thinning fade (flat where the point is already lower) and flat under a master fade. It is
+ * outside the song map (A12): the maps of the sections before it are the song's without it. The gap of a song with a
+ * master fade is laid `faded`.
+ *
  * Memoised on everything it reads (laidMemo); a copy each call.
  */
 function layOut(songIndex: number, index: number, start: number, laying: Laying): LaidSection {
@@ -624,10 +631,24 @@ function layFresh(songIndex: number, index: number, start: number, laying: Layin
   const song = songOf(env.worldKey, songIndex, env.pin);
   const hold = holdFor(env.bpm);
   const section = song.sections[index];
-  if (!section) return { index: song.sections.length, start, bars: gapBars(env.bpm), hold, map: [], take: 0, groups: [] };
+  if (!section) {
+    const gap: LaidSection = { index: song.sections.length, start, bars: gapBars(env.bpm), hold, map: [], take: 0, groups: [] };
+    return song.ending === 'fade' ? { ...gap, faded: true } : gap;
+  }
   const bars = barsOf(section, hold);
+
+  if (section.ending) {
+    const beforeStart = start - barsOf(song.sections[index - 1], hold);
+    const before = layOut(songIndex, index - 1, beforeStart, laying);
+    const from = before.map[before.map.length - 1];
+    const to = section.ending === 'thin' ? Math.min(from, ENDING_THIN_TO) : from;
+    const groups = endingGroups(before, section.ending, start, bars, hold);
+    return { index, start, bars, hold, map: [from, to], take: before.take, groups, ending: section.ending };
+  }
+
   const place = songPlace(env.worldKey, songIndex);
-  const mapSections = song.sections.map((s) => ({ type: s.type, chords: rowsOf(s.progressionId).length * s.passes }));
+  const mapped = song.sections.filter((s) => !s.ending);
+  const mapSections = mapped.map((s) => ({ type: s.type, chords: rowsOf(s.progressionId).length * s.passes }));
   const map = sectionMapsOf(env.worldKey, place, mapSections, laying.bands)[index];
 
   const row = CAST_ROWS[section.type];
