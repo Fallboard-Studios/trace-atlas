@@ -266,6 +266,9 @@ export const ENDING_FADE_CHORDS = 12;
 /** Where a thinning ending's map ends (THE_CATALOGUE §1.11, a first cut): its rating falls from the last point of the
  *  section before to this, so the group in front ends on a few notes a bar. */
 export const ENDING_THIN_TO = 10;
+/** The master fade's curve (THE_CATALOGUE §1.12, a first cut): on bar b of N the song's share of every bus is
+ *  (1 − b ÷ N) to this power, so at 2 the sound is 12 dB down halfway and 24 dB down three quarters through. */
+export const ENDING_FADE_CURVE = 2;
 /** The odds a song's last chorus plays twice its passes (THE_CATALOGUE §1.9, a first cut), of the songs that can have
  *  one: not the opener, a plain outro ending, two choruses or more. */
 export const DOUBLE_CHORUS_ODDS = 0.25;

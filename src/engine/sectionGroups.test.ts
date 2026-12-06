@@ -13,6 +13,7 @@ import {
   outOn,
   ownIds,
   partsAt,
+  songShareOn,
   typeRollOf,
   type GroupsInput,
   type Part,
@@ -22,6 +23,7 @@ import { ratingAt, sectionDraws } from './songMap';
 import {
   ALLOWANCE_AT_66,
   ALLOWANCE_AT_75,
+  ENDING_FADE_CURVE,
   GROUP_WEIGHT_MAX,
   JOIN_FADE_ODDS,
   JOIN_FADE_SECONDS,
@@ -33,7 +35,7 @@ import {
   TAKE_MIN,
 } from '../constants';
 import { recallLeadBars } from '../systems/robotSystems';
-import type { LaidGroup, SectionType } from '../types/song';
+import type { LaidGroup, LaidSection, SectionType } from '../types/song';
 
 // How Busy (docs/specs/HOW_BUSY.md §1.5 to §1.10): a section's groups, their spells, and each group's part on a bar.
 // Pure: the laid section and the measure, and what a caller hands in.
@@ -902,6 +904,68 @@ describe('endingGroups (THE_CATALOGUE §1.10 to §1.12): who an ending chorus ha
     expect(groups).toEqual(endingGroups(MIXED, 'thin', 132, 16, 1));
     groups[0].ids.push('late');
     expect(MIXED.groups[0].ids).toEqual(['f1', 'f2']);
+  });
+});
+
+// ========================================
+// THE SONG'S SHARE ON A BAR (docs/specs/THE_CATALOGUE.md §1.12)
+// ========================================
+
+/** A laid section from `start` for `bars`, with one group out for all of it unless it is a break. */
+function laidAt(start: number, bars: number, extra: Partial<LaidSection> = {}): LaidSection {
+  const groups: LaidGroup[] = extra.map?.length === 0 ? [] : [{ ids: ['a1'], from: start, to: start + bars - 1, weight: 1 }];
+  return { index: 0, start, bars, hold: 2, map: [50, 50], take: 1, groups, ...extra };
+}
+
+describe('songShareOn (THE_CATALOGUE §1.12): the song s share of every bus on a bar', () => {
+  /** A master fade of 24 bars from 200 (12 chords at a hold of 2). */
+  const FADE = laidAt(200, 24, { ending: 'fade' });
+
+  it('is 1 at a master fade s first bar s start and 0 at its last bar s end', () => {
+    expect(songShareOn(FADE, 200)[0]).toBe(1);
+    expect(songShareOn(FADE, 223)[1]).toBe(0);
+  });
+
+  it('runs (1 − b ÷ N) to the power 2 on bar b of N: each bar s end the next bar s start, falling on every bar', () => {
+    for (let b = 0; b < 24; b += 1) {
+      const [start, end] = songShareOn(FADE, 200 + b);
+      expect(start, `bar ${b}`).toBeCloseTo((1 - b / 24) ** 2, 12);
+      expect(end, `bar ${b}`).toBeCloseTo((1 - (b + 1) / 24) ** 2, 12);
+      expect(end, `bar ${b}`).toBeLessThan(start);
+      if (b > 0) expect(start, `bar ${b}`).toBe(songShareOn(FADE, 200 + b - 1)[1]);
+    }
+  });
+
+  it('is a quarter halfway through: 12 dB down', () => {
+    expect(songShareOn(FADE, 212)[0]).toBeCloseTo(0.25, 12);
+    expect(20 * Math.log10(songShareOn(FADE, 212)[0])).toBeCloseTo(-12, 0);
+  });
+
+  it('is 1 and 1 in a verse, a plain outro, a thinning ending, and the break after each', () => {
+    expect(songShareOn(laidAt(100, 32), 110)).toEqual([1, 1]);
+    expect(songShareOn(laidAt(132, 8, { index: 7 }), 135)).toEqual([1, 1]);
+    const thin = laidAt(140, 32, { ending: 'thin' });
+    for (const m of [140, 155, 171]) expect(songShareOn(thin, m), `m${m}`).toEqual([1, 1]);
+    const plainBreak = laidAt(172, 2, { index: 8, map: [], take: 0 });
+    for (const m of [172, 173]) expect(songShareOn(plainBreak, m)).toEqual([1, 1]);
+  });
+
+  it('is 0 and 0 through the break after a master fade, and 1 and 1 on the next song s first bar', () => {
+    const faded = laidAt(224, 3, { index: 6, map: [], take: 0, faded: true });
+    for (const m of [224, 225, 226]) expect(songShareOn(faded, m), `m${m}`).toEqual([0, 0]);
+    expect(songShareOn(laidAt(227, 12), 227)).toEqual([1, 1]);
+  });
+
+  it('reads 1 and 1 before a master fade s first bar, and 0 and 0 past its last', () => {
+    expect(songShareOn(FADE, 199)).toEqual([1, 1]);
+    expect(songShareOn(FADE, 0)).toEqual([1, 1]);
+    expect(songShareOn(FADE, 224)).toEqual([0, 0]);
+    expect(songShareOn(FADE, 400)).toEqual([0, 0]);
+  });
+
+  it('reads the curve s power from ENDING_FADE_CURVE', () => {
+    expect(ENDING_FADE_CURVE).toBe(2);
+    expect(songShareOn(FADE, 218)[0]).toBeCloseTo(0.25 ** ENDING_FADE_CURVE, 12);
   });
 });
 
