@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   barsFor,
   borrowGroups,
+  endingGroups,
   fadeBarsFor,
   frontIds,
   groupFullness,
@@ -785,6 +786,94 @@ describe('borrowGroups (§1.5, A8): a small section or an outro keeps out whoeve
     const borrowed = borrowGroups(watched(MIXED), 'before', 132, 2);
     expect(borrowed).toEqual(borrowGroups(MIXED, 'before', 132, 2));
     borrowed[0].ids.push('late');
+    expect(MIXED.groups[0].ids).toEqual(['f1', 'f2']);
+  });
+});
+
+// ========================================
+// THE ENDING CHORUS'S GROUPS (docs/specs/THE_CATALOGUE.md §1.10 to §1.12)
+// ========================================
+
+/** A section before an ending, 24 bars from 100, with `count` groups out on its last bar (the first in front), each
+ *  with its own weight and the second on its own melodies. */
+function beforeWith(count: number) {
+  const groups: LaidGroup[] = Array.from({ length: count }, (_, k) => ({
+    ids: [`g${k}a`, `g${k}b`],
+    from: 100,
+    to: 123,
+    weight: 1 + k / 10,
+    ...(k === 1 ? { own: true as const } : {}),
+  }));
+  return { start: 100, bars: 24, groups };
+}
+
+/** The chord each group plays through in an ending laid on 124 at `hold`: its last bar's chord, counted from 1. */
+const throughChord = (groups: readonly LaidGroup[], hold: number) => groups.map((g) => (g.to - 124 + 1) / hold);
+
+describe('endingGroups (THE_CATALOGUE §1.10 to §1.12): who an ending chorus has out', () => {
+  // §1.11's table: the chord each group plays through on a 16-chord ending, in the order laid (the group in front first).
+  it.each([
+    [4, [16, 12, 8, 4]],
+    [3, [16, 11, 5]],
+    [2, [16, 8]],
+    [1, [16]],
+  ])('thinning a 16-chord ending with %i group(s) out, at holds 1, 2 and 4: through chords %j', (count, chords) => {
+    for (const hold of [1, 2, 4]) {
+      const groups = endingGroups(beforeWith(count), 'thin', 124, 16 * hold, hold);
+      expect(throughChord(groups, hold), `hold ${hold}`).toEqual(chords);
+    }
+  });
+
+  it('thinning: the group in front has the whole section, each behind ends on a chord s last bar, the last laid first', () => {
+    for (const count of [1, 2, 3, 4]) {
+      for (const hold of [1, 2, 4]) {
+        for (const chords of [2, 3, 8, 10, 16]) {
+          const bars = chords * hold;
+          const groups = endingGroups(beforeWith(count), 'thin', 124, bars, hold);
+          const where = `${count} groups, hold ${hold}, ${chords} chords`;
+          expect(groups.map((g) => g.ids[0]), where).toEqual(beforeWith(count).groups.map((g) => g.ids[0]));
+          expect([groups[0].from, groups[0].to], where).toEqual([124, 124 + bars - 1]);
+          for (const group of groups) {
+            expect(group.from, where).toBe(124);
+            expect((group.to - 124 + 1) % hold, where).toBe(0);
+            expect(group.to, where).toBeGreaterThanOrEqual(124 + hold - 1);
+          }
+          const tos = groups.map((g) => g.to);
+          expect(tos, where).toEqual([...tos].sort((a, b) => b - a));
+        }
+      }
+    }
+  });
+
+  it('fading: every group has the whole section', () => {
+    for (const count of [1, 2, 3, 4]) {
+      const groups = endingGroups(beforeWith(count), 'fade', 124, 24, 2);
+      expect(groups.map((g) => [g.from, g.to])).toEqual(Array.from({ length: count }, () => [124, 147]));
+    }
+  });
+
+  it('keeps each group s order, weight and own, and fades none in', () => {
+    for (const kind of ['thin', 'fade'] as const) {
+      const groups = endingGroups(MIXED, kind, 132, 16, 1);
+      expect(groups.map((g) => [g.ids, g.weight, g.own ?? false]), kind).toEqual([
+        [['f1', 'f2'], 1.9, false],
+        [['a1'], 1.2, true],
+        [['b1', 'b2'], 1.6, false],
+      ]);
+      for (const group of groups) expect(group.fadeBars, kind).toBeUndefined();
+    }
+  });
+
+  it('leaves out a group that left the section before partway, and has nobody after a gap', () => {
+    // MIXED's c1, c2 left on measure 117; its b1, b2 faded in and are out on its last bar.
+    expect(endingGroups(MIXED, 'thin', 132, 16, 1).flatMap((g) => g.ids)).not.toContain('c1');
+    expect(endingGroups({ start: 200, bars: 6, groups: [] }, 'fade', 206, 12, 1)).toEqual([]);
+  });
+
+  it('copies each group s robots, and reads nothing of the section before but its groups, start and bars', () => {
+    const groups = endingGroups(watched(MIXED), 'thin', 132, 16, 1);
+    expect(groups).toEqual(endingGroups(MIXED, 'thin', 132, 16, 1));
+    groups[0].ids.push('late');
     expect(MIXED.groups[0].ids).toEqual(['f1', 'f2']);
   });
 });

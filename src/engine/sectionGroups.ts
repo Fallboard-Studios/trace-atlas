@@ -264,6 +264,30 @@ export function borrowGroups(neighbour: Grouped, borrows: 'before' | 'next', sta
   }));
 }
 
+/**
+ * The ending chorus's groups (docs/specs/THE_CATALOGUE.md §1.10 to §1.12): the groups `before` has out on its last bar,
+ * each with its order, its weight and its `own`, and no fade in. Nobody comes out for an ending.
+ *
+ * Under `'fade'` each is out for the whole section, `bars` from `start`. Under `'thin'` the group in front is, and of
+ * the G groups out, group k (0 in front) plays through chord round(chords × (G − k) ÷ G) of the section, at least the
+ * first, where chords is `bars` ÷ `hold`: so the last laid leaves first, each on a chord change, evenly spaced. A copy
+ * of each group's robots. Reads `before`'s groups, first bar and bars, nothing else.
+ */
+export function endingGroups(before: Grouped, kind: 'thin' | 'fade', start: number, bars: number, hold: number): LaidGroup[] {
+  const out = groupsOutOn(before, before.start + before.bars - 1);
+  const chords = bars / hold;
+  return out.map((group, k) => {
+    const through = kind === 'fade' ? chords : Math.max(1, Math.round((chords * (out.length - k)) / out.length));
+    return {
+      ids: [...group.ids],
+      from: start,
+      to: start + through * hold - 1,
+      weight: group.weight,
+      ...(group.own ? { own: true as const } : {}),
+    };
+  });
+}
+
 // ========================================
 // A ROBOT'S PART ON A BAR (§1.6 to §1.10, A12, A14)
 // ========================================
