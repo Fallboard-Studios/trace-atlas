@@ -1515,6 +1515,123 @@ held, 0.029 % and 0.012 % of a step at 200 BPM. The master fade's own cost is Ta
 - **His read of the run:** not yet. Spec §7.3's first cuts, Q2, Q5 and the songs over 7 minutes wait for him
   (Task 24).
 
+### Task 29
+
+Run 2026-12-06 on `feature/catalogue-endings` at Task 28 (c1d20874), **before his Gate A read**: Task 24 is not
+built, so every number is still spec §7.3's first cut.
+
+**How it was run.** Seven runs on the dev server (port 5199), in headless Chrome with `?debug` on. Each was on
+Kryndara, `?seed=kr1nd4ra&x=12&y=68`, at its own 89 BPM, one at a time. A scratch probe (not committed) did three
+things:
+- it wrapped `AudioEngine.processMelodyStep` in the page to time each step and read the song's share
+  (`songShareOf`) after it;
+- it listened to every robot's notes through the note cloud's `onRobotNote`, which hears a note only past every gate,
+  so the count is notes that sound;
+- every 250 ms it read the HUD's lines, the locale's laid section, each robot's docking and activity, and the robots
+  the budget lets sound.
+
+#### The cost (A18: reported, no bar)
+
+`processMelodyStep`'s whole step, timed in the page, on the master fade's ending chorus and on the chorus before it.
+Twelve of twelve robots were sounding on both.
+
+| Run | Section | Steps | Mean | Median | p99 | Most | Mean as a share of a step at 200 BPM (75 ms) |
+|---|---|---|---|---|---|---|---|
+| `end:fade`, watched | the chorus before | 384 | 1,598 µs | 1,400 µs | 4,500 µs | 20,300 µs | 2.13 % |
+| `end:fade`, watched | the master fade | 384 | 1,666 µs | 1,600 µs | 4,100 µs | 4,900 µs | 2.22 % |
+| `end:fade`, with the hands below | the chorus before | 384 | 1,659 µs | 1,400 µs | 5,900 µs | 28,300 µs | 2.21 % |
+| `end:fade`, with the hands below | the master fade | 384 | 1,572 µs | 1,400 µs | 4,800 µs | 6,800 µs | 2.10 % |
+
+- **The fade's cost cannot be told from the noise between two runs.** It is 69 µs more a step in one run and 88 µs
+  less in the other. The fade writes every voiced bus each step, twelve ramps, where the chorus before writes none.
+- **The step is mostly its notes.** On the thinning ending, with 4 to 12 robots out, the mean is 934 to 945 µs.
+  The 9 to 19 µs of roadmap 100's `entriesForStep` is a small part of it.
+- **The page's clock is coarse.** `performance.now()` counts in 100 µs steps in a page that is not cross-origin
+  isolated, so the medians are whole hundreds and only the means are worth comparing.
+
+#### In the browser
+
+**No console error in any run.** The dev server was stopped after the runs and its port freed; no Chrome was left
+running.
+
+1. **`&pin=end:fade`, from the chorus before to the next song: seen.**
+   - It opened on the chorus before the ending: song 0, chorus 4/5, 24 bars. The ending chorus (chorus 5/5) was 24
+     bars, measures 24 to 47. Then a two-bar break, laid `faded`, then song 1 from measure 50.
+   - **The song line** ran ` · end fade 100 · pin end:fade`, then 92, 84, 77, 69, 63 and on, bar by bar.
+   - **The share,** read after each step, fell across every bar on the curve: 0.918 at the end of the first bar,
+     which is (23/24)², and 0.000 at the end of the last. It was 0 on every step of the break, and rose once in the
+     run, to 1 on the next song's first step (50:1).
+   - **Docking.** All twelve robots sounded through the ending. All twelve were recalled on measure 38, 24 s before
+     the ending's end (9 bars at 89 BPM). All twelve docked on 48, the bar line the share reached 0 on. The four
+     freelancers came out on 49 and 50 for song 1's intro, `out 4`.
+2. **`&pin=end:thin`, the same way: seen.**
+   - The ending chorus was 32 bars, 24 to 55, its line ` · end thin · pin end:thin`, and the share 1 throughout.
+   - Its three groups were recalled on 24, 36 and 46 and docked on 34, 46 and 56, four robots each: the last on the
+     break's first bar line.
+   - A two-bar break followed, then song 1 from 58 with `out 4`.
+3. **`&pin=end:fade` with the hands: seen.** In the ending:
+   - on bar 2, a power off, 4 s, and on;
+   - on bar 5, Volume to 0.4;
+   - on bar 7, mute, and on bar 8, unmute;
+   - on bar 10, a robot out (Solar Seeker) moved from one company to the other;
+   - on bar 13, a tempo drag from 89 to 160 BPM.
+
+   What was seen:
+   - **The share was the same, bar for bar, as in run 1.** The power off froze it and it carried on from the same
+     bar.
+   - **The break was three bars,** 48 to 50: `gapBars` at 160. The share was 0 through it and rose as a point on
+     51:1.
+   - **Every robot's last sounding note was on measure 47, and each docked on 48,** the moved robot among them.
+   - **One robot played into the break.** Glass Seeker was recalled before the drag and was still on its way back on
+     48. It sounded three notes on 48 at a share of 0, and was docked and charging on 49. That is spec §1.13's row:
+     it plays until it is docked, in the break, where the share is 0.
+   - **After the drag, fewer notes a bar sounded:** 68 or 69 before it, 51 to 60 after. Not looked into.
+   - **Not seen:** the master gain's own value. The probe reads the share, not the output. Task 26's case holds that
+     a step never writes the master gain and that a Volume move lands on it alone.
+4. **`&pin=end:thin` with the same hands, on the same bars: seen.**
+   - The groups docked on 34, 46 and 56, as in run 2.
+   - Notes that sounded, a bar: 69, then 42 from bar 34, 19 from bar 46, falling to 4 to 8, then 4 on 56 and 0 in
+     the rest of the break. The fall comes on the bar lines the groups dock on.
+   - **Found: the last group's four notes on the break's first bar are heard.** On a thinning ending the share is 1
+     there, unlike a master fade. They are robots playing until they dock, as the lifecycle has it. Recorded, not
+     fixed. Whether they also play there without the drag was not counted: run 2 did not count notes that sound.
+   - The break was three bars at 160. Song 1 started with `out 4` and 17 notes on its first bar, as many as on the
+     bars after it.
+5. **`&pin=double`: seen.**
+   - It opened on the doubled chorus: song 0, chorus 4/5, 48 bars (twice the 24 of runs 1 and 2), its line
+     ` · x2 · pin double`, all twelve out.
+   - The outro followed it with all twelve out.
+6. **`&pin=bridge:far-side`: seen.**
+   - It opened on the pinned bridge, bridge 5/8 of song 0, 16 bars at a hold of 2, its line
+     ` · pin bridge:far-side` with eight out.
+   - Its chord line went far-side row 6, row 7, row 8, two bars a chord.
+   - The chorusIntro followed it with twelve out.
+7. **`&pin=chorusIntro:turnaround` (a small section): seen.**
+   - It opened on chorusIntro 3/8, 4 bars, its line ` · pin chorusIntro:turnaround`.
+   - Its chord line read turnaround rows 10 and 11.
+   - The chorus followed it on flat-side's row 0.
+
+- **Backlog 98 on an ending: not seen.** The tempo drag up came on bar 13 of each ending. Neither ending lost its
+  players before its end: the master fade had twelve out to its last bar, and the thinning fade four.
+- **No robot stops sounding before it is docked, in either ending.**
+  - In the master fade, every robot sounded to the bar before it docked.
+  - In the thinning fade, the notes a bar fell only on the bar lines groups docked on.
+  - The one robot that sounded after its ending's last bar did so on the break's first bar, on its way in (run 3).
+
+#### The listen links for Gate B
+
+On `npm run dev` (port 5173). For a phone, `npx vite --host` and the address it prints for the network, with the same
+path and query.
+
+| World | `end:fade` | `end:thin` | `double` |
+|---|---|---|---|
+| Kryndara | http://localhost:5173/trace-atlas/?seed=kr1nd4ra&x=12&y=68&debug&pin=end:fade | http://localhost:5173/trace-atlas/?seed=kr1nd4ra&x=12&y=68&debug&pin=end:thin | http://localhost:5173/trace-atlas/?seed=kr1nd4ra&x=12&y=68&debug&pin=double |
+| Vessport Null | http://localhost:5173/trace-atlas/?seed=qb9mezm3&x=-84&y=131&debug&pin=end:fade | http://localhost:5173/trace-atlas/?seed=qb9mezm3&x=-84&y=131&debug&pin=end:thin | http://localhost:5173/trace-atlas/?seed=qb9mezm3&x=-84&y=131&debug&pin=double |
+| Halcyon Drift | http://localhost:5173/trace-atlas/?seed=h4lcy0n&x=143&y=-57&debug&pin=end:fade | http://localhost:5173/trace-atlas/?seed=h4lcy0n&x=143&y=-57&debug&pin=end:thin | http://localhost:5173/trace-atlas/?seed=h4lcy0n&x=143&y=-57&debug&pin=double |
+
+Each opens on the section before what is pinned, or on the doubled chorus. Without `&pin=`, the world plays its own
+rolls.
+
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
