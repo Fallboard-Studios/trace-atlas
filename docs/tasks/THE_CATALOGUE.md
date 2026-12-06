@@ -1134,13 +1134,13 @@ no test of its own (spec §3: a batch's table rows have no behaviour to test, an
 ### Checkpoint E = Gate B: the listen (stop)
 - [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean (full suite, production bundle).
 - [x] Results holds Task 29's numbers and runs.
-- [ ] **Crawford listens,** on `feature/catalogue-endings` before the merge: numbers first, then his ear, then one
+- [x] **Crawford listens,** on `feature/catalogue-endings` before the merge: numbers first, then his ear, then one
       phone. **It passes if a thinning fade sounds like a song thinning out and not like robots dropping out, the
       start of a master fade cannot be picked out, the sound is gone as the last robot docks, the next song starts
       whole after the break, and a doubled chorus does not outstay its welcome.** With it, by ear: the odds, the
       two lengths, the curve and the break. **Stop here.** Record only what he names.
 
-- [ ] **Task 30: what he moved, pinned**
+- [x] **Task 30: what he moved, pinned** (2026-12-06: he moved nothing; Results, "Gate B")
 
   **Description:** Each thing Gate B moved is changed where it lives, RED first where a test pins it, and his
   words go into Results under "Gate B". A change of kind (the fade on a new node at the output, a thinning fade
@@ -1150,11 +1150,11 @@ no test of its own (spec §3: a batch's table rows have no behaviour to test, an
   **Proof:** RED test for each moved behaviour; Run for a moved number no test pins.
 
   **Acceptance criteria:**
-  - [ ] Every item in Results' "Gate B" is in the code or recorded as left.
-  - [ ] The full suite passes on what he moved.
+  - [x] Every item in Results' "Gate B" is in the code or recorded as left.
+  - [x] The full suite passes on what he moved (none moved).
 
   **Verification:**
-  - [ ] `npm test` passes.
+  - [x] `npm test` passes (nothing moved: Checkpoint E's full suite stands).
 
   **Dependencies:** Gate B.
 
@@ -1654,7 +1654,19 @@ rolls.
 | `npm test` | 382 files, 15,940 passed, 1 skipped, 265 s, on its first run; no worker timeout (backlog 66) |
 | `npm run build` | built; the usual chunk-size notice |
 
-- **His listen (Gate B):** not yet. Gate A's read and Task 24 come first, or with it.
+- **His listen (Gate B):** 2026-12-06. See "Gate B".
+
+### Gate B
+
+2026-12-06, on `feature/catalogue-endings` at Checkpoint E (f0458e04), on the dev server. He was given seven links:
+`end:thin` on Kryndara and Halcyon Drift, `end:fade` on Kryndara and Vessport Null, `double` on Kryndara and Halcyon
+Drift, and Vessport Null with no pin. His words: **"everything sounds good for now"**.
+
+- **Nothing moved.** The odds, the two lengths, the curve and the break stand as Gate A left them.
+- **Not named:** which links he opened, and whether he listened on a phone.
+- **Left as they are** (Task 29's finds, put to him with the links): the thinning ending's last group sounds 4 notes
+  on the break's first bar at full level after a drag; fewer notes a bar after a drag to 160 BPM.
+- Task 30 records this and changes nothing (its own description).
 
 ## Risks and Mitigations
 

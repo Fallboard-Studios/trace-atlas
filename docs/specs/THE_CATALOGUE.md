@@ -942,7 +942,8 @@ and Gate B's listen moves them.
 
 **Gate A (2026-12-06): he kept every number above**, "Keep them all", with the songs over 7 minutes, the 57 % of
 worlds with no master fade and the 2-bar break under 72 BPM named to him. Q2 (the 2-bar floor) and Q5 (rolled) read
-as kept. The plan's Results, "Gate A decisions", has the record.
+as kept. The plan's Results, "Gate A decisions", has the record. **Gate B (2026-12-06): his listen moved nothing**,
+"everything sounds good for now" (the plan's Results, "Gate B").
 
 ### 7.4 Questions for Crawford
 
