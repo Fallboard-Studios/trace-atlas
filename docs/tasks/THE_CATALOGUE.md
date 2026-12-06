@@ -1502,6 +1502,19 @@ Where a song peaks, now (the same at all four tempos; an ending chorus is never 
 The cost table (`entriesForStep`, roadmap 100's) printed as before: 21.7 µs mean a step on a moving rating, 9.3 µs
 held, 0.029 % and 0.012 % of a step at 200 BPM. The master fade's own cost is Task 29's.
 
+**Checkpoint D's checks,** at Task 23 (4d7890bb):
+
+| Check | Result |
+|---|---|
+| `npm run build:types` | clean |
+| `npm run lint` | 0 errors; the 4 `react-refresh/only-export-components` warnings in `Scenery.tsx` and `gemShape.tsx`, files this branch does not touch |
+| `npm test` | 382 files, 15,913 passed, 1 skipped, 241 s; no worker timeout (backlog 66) |
+
+- **Checkpoint C was not recorded.** Its look and review happened in no Results heading. Phase 3's tasks are
+  committed (Tasks 11 to 17), and their tests are in the suite above.
+- **His read of the run:** not yet. Spec §7.3's first cuts, Q2, Q5 and the songs over 7 minutes wait for him
+  (Task 24).
+
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
