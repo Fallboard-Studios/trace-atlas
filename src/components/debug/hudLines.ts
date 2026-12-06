@@ -6,14 +6,14 @@ import { effectsLoadToLimits } from '../../utils/audioBudget';
 import { BYPASS_KEYS } from '../../engine/audioEngine/bypassCell';
 import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
 import { songOf } from '../../engine/songForm';
-import { groupsOutOn, outOn, ownIds, partsAt } from '../../engine/sectionGroups';
+import { groupsOutOn, outOn, ownIds, partsAt, songShareOn } from '../../engine/sectionGroups';
 import { ratingAt } from '../../engine/songMap';
 import { worldKeyOf } from '../../utils/worldKey';
 import { seatsAt, type SeatRole } from '../../engine/companySeats';
 import { chordRow } from '../../engine/harmonySystem';
 import { PROGRESSIONS } from '../../data/songTables';
 import type { Robot } from '../../types/Robot';
-import type { SongPin, SongSection, SongState } from '../../types/song';
+import type { LaidSection, SongPin, SongSection, SongState } from '../../types/song';
 
 // ========================================
 // TYPES
@@ -143,9 +143,11 @@ const rowsOf = (progressionId: string): readonly number[] => PROGRESSIONS.find((
  * opener), the section's type and its place in the song's shape, the bar in the section, the hold and the robots the
  * section has out on the bar (`outOn`, docs/specs/HOW_BUSY.md §1.14), as `song 2 · chorus 4/8 · bar 5/16 · hold 2 ·
  * out 7`. In a gap, `song 2 · gap · bar 3/9`. A dash with no song, no measure or no coordinates (the shape is read from
- * the world's key). In a pinned world (docs/specs/THE_CATALOGUE.md §1.6, §1.14) the song is the pinned one, and a
- * section that plays a pinned progression ends ` · pin <type>:<id>`; such a line may run past the overlay's 52 columns
- * and wraps.
+ * the world's key). What the song rolled is said where it applies (docs/specs/THE_CATALOGUE.md §1.14): ` · x2` on its
+ * doubled chorus, ` · end thin` on a thinning ending, ` · end fade NN` on a master fade, NN the song's share at the
+ * bar's start in percent (`songShareOn`, rounded). In a pinned world (§1.6) the song is the pinned one: a pinned ending
+ * or doubling is marked after the tail it caused (` · pin end:fade`, ` · pin double`), and a section that plays a
+ * pinned progression ends ` · pin <type>:<id>`. A tailed line may run past the overlay's 52 columns, and wraps.
  */
 function songLine(world: HudWorld): string {
   const { song, measure, pin } = world;
@@ -156,8 +158,22 @@ function songLine(world: HudWorld): string {
   const played = sections[section.index];
   if (!played) return `song ${song.songIndex} · gap · ${bar}`;
   const { type, progressionId } = played;
-  const tail = pin?.progressions[type] === progressionId ? ` · pin ${type}:${progressionId}` : '';
+  const tail = [...rolledTails(played, section, measure, pin), ...(pin?.progressions[type] === progressionId ? [`pin ${type}:${progressionId}`] : [])]
+    .map((t) => ` · ${t}`)
+    .join('');
   return `song ${song.songIndex} · ${type} ${section.index + 1}/${sections.length} · ${bar} · hold ${section.hold} · out ${outOn(section, measure).length}${tail}`;
+}
+
+/** What the song rolled onto `played`, as the song line's tails (§1.14): `x2`, `end thin` or `end fade NN`, each
+ *  followed by its pin's mark where the pin asked for it. */
+function rolledTails(played: SongSection, section: LaidSection, measure: number, pin: SongPin | null | undefined): string[] {
+  const tails: string[] = [];
+  if (played.doubled) tails.push('x2', ...(pin?.doubled ? ['pin double'] : []));
+  if (played.ending) {
+    const share = played.ending === 'fade' ? ` ${Math.round(songShareOn(section, measure)[0] * 100)}` : '';
+    tails.push(`end ${played.ending}${share}`, ...(pin?.ending === played.ending ? [`pin end:${played.ending}`] : []));
+  }
+  return tails;
 }
 
 /**
