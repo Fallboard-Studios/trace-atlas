@@ -12,13 +12,16 @@ becomes a robot's notes is in [MELODY_SYSTEM.md](MELODY_SYSTEM.md#fullness-roadm
 [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md). Roadmap 101, the catalogue ([spec](specs/THE_CATALOGUE.md),
 [plan](tasks/THE_CATALOGUE.md)), has the setlist deal its progressions round and adds the developer's pin
 ([The pin](#the-pin)); the progressions it adds are written from the [writing sheet](reference/CATALOGUE_SHEET.md).
+It also gives each song a roll: how it ends (its outro, a thinning fade or a master fade) and whether its last chorus
+plays twice ([A song's roll](#a-songs-roll-its-ending-and-its-doubled-chorus)), and puts a five-second break between
+songs ([The break](#the-break)).
 
 ```
 the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,          (worked out, never stored)
   and the theme's     and the deal: each section type's progressions in order
   three song bands    └─ a song: a shape, its place's progressions from the deal,
-                         each section's passes, its gap; its song map, and a
-                         map for each section
+                         each section's passes, its ending, its doubled chorus;
+                         its song map, and a map for each section
                               └─ the section playing: first bar, bars, hold,    (remembered on the locale)
                                  its map, its take, its groups and their spells
                                      │
@@ -33,22 +36,23 @@ the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,   
 
 | File | What it holds |
 |---|---|
-| [`src/types/song.ts`](../src/types/song.ts) | `SectionType`, `CastRole`, `SongDirection`, `Progression`, `SongShape`, `CastRow`, `SongSection`, `Song`, `LaidGroup`, `LaidSection`, `SongState`, `SongPin` |
+| [`src/types/song.ts`](../src/types/song.ts) | `SectionType`, `CastRole`, `SongDirection`, `Progression`, `SongShape`, `CastRow`, `SongEnding`, `SongSection`, `Song`, `LaidGroup`, `LaidSection`, `SongState`, `SongPin` |
 | [`src/data/songTables.ts`](../src/data/songTables.ts) | The four tables: `PROGRESSIONS`, `OPENER` and `SHAPES`, `CAST_ROWS`, and `MAP_ROWS` (`MapRow`: each section type's lean and tilt). Ids, chord-table row numbers and ratings only |
-| [`src/engine/songForm.ts`](../src/engine/songForm.ts) | The form, pure: `SongEnv`, `holdFor`, `passChoices`, `sectionBars`, `songOf`, `dealOf`, `pinFaults`, `setlistSize`, `songPlace`, `castGroups`, `castOf`, `songGroups`, `openSong`, `stepSong`, `forecast`, `chordRowAt`; a robot's two moves, `spellOf` (`Spell`), `runEnd` and `entranceOf` |
+| [`src/engine/songForm.ts`](../src/engine/songForm.ts) | The form, pure: `SongEnv`, `holdFor`, `passChoices`, `endingPasses`, `sectionBars`, `gapBars`, `songOf`, `dealOf`, `pinFaults`, `setlistSize`, `songPlace`, `castGroups`, `castOf`, `songGroups`, `openSong`, `stepSong`, `forecast`, `chordRowAt`; a robot's two moves, `spellOf` (`Spell`), `runEnd` and `entranceOf` |
 | [`src/utils/debugParams.ts`](../src/utils/debugParams.ts) | The pin read from the address bar (roadmap 101): `parsePinParam`, `readSongPin`, `getSongPin` |
 | [`src/engine/songMap.ts`](../src/engine/songMap.ts) | The maps, pure (roadmap 100): `placeName`, `songMapOf`, `MapSection`, `sectionMapsOf`, `sectionDraws`, `ratingAt` |
-| [`src/engine/sectionGroups.ts`](../src/engine/sectionGroups.ts) | A section's groups, pure (roadmap 100): `groupFullness`, `barsFor`, `TypeRoll`, `typeRollOf`, `GroupsInput`, `layGroups`, `fadeBarsFor`, `groupsOutOn`, `outOn`, `borrowGroups`, `Part`, `partsAt`, `ownIds`, `frontIds` |
-| [`src/constants/index.ts`](../src/constants/index.ts) | `HOLD_SLOW_BELOW_BPM`, `HOLD_FAST_FROM_BPM`, `LONG_PROGRESSION_OVER`, `PASSES_LONG`, `PASSES_SHORT`, `PASSES_BRIDGE`, `PASSES_INTRO`, `SETLIST_MIN`, `SETLIST_MAX`, `GAP_SECONDS_MIN`, `GAP_SECONDS_MAX`; `RECALL_LEAD_SECONDS`; roadmap 100's `SONG_MAP_POINT_ODDS`, `SONG_MAP_BEND`, `SECTION_DRIFT`, `SECTION_LONG_CHORDS`, `SECTION_BEND`, `RATING_BRACKETS`, `ALLOWANCE_AT_66`, `ALLOWANCE_AT_75`, `GROUP_WEIGHT_MAX`, `TAKE_MIN`, `FULLNESS_AS_WRITTEN`, `SPELL_EDGE_SECONDS`, `SPELL_MIN_SECONDS`, `OWN_ODDS_MIN`, `OWN_ODDS_MAX`, `JOIN_FADE_ODDS`, `JOIN_FADE_SECONDS` |
+| [`src/engine/sectionGroups.ts`](../src/engine/sectionGroups.ts) | A section's groups, pure (roadmap 100): `groupFullness`, `barsFor`, `TypeRoll`, `typeRollOf`, `GroupsInput`, `layGroups`, `fadeBarsFor`, `groupsOutOn`, `outOn`, `borrowGroups`, `Part`, `partsAt`, `ownIds`, `frontIds`; roadmap 101's `endingGroups` and `songShareOn` |
+| [`src/constants/index.ts`](../src/constants/index.ts) | `HOLD_SLOW_BELOW_BPM`, `HOLD_FAST_FROM_BPM`, `LONG_PROGRESSION_OVER`, `PASSES_LONG`, `PASSES_SHORT`, `PASSES_BRIDGE`, `PASSES_INTRO`, `SETLIST_MIN`, `SETLIST_MAX`; `RECALL_LEAD_SECONDS`; roadmap 101's `GAP_SECONDS`, `GAP_BARS_MIN`, `ENDING_ODDS`, `ENDING_THIN_CHORDS`, `ENDING_FADE_CHORDS`, `ENDING_THIN_TO`, `ENDING_FADE_CURVE`, `DOUBLE_CHORUS_ODDS`; roadmap 100's `SONG_MAP_POINT_ODDS`, `SONG_MAP_BEND`, `SECTION_DRIFT`, `SECTION_LONG_CHORDS`, `SECTION_BEND`, `RATING_BRACKETS`, `ALLOWANCE_AT_66`, `ALLOWANCE_AT_75`, `GROUP_WEIGHT_MAX`, `TAKE_MIN`, `FULLNESS_AS_WRITTEN`, `SPELL_EDGE_SECONDS`, `SPELL_MIN_SECONDS`, `OWN_ODDS_MIN`, `OWN_ODDS_MAX`, `JOIN_FADE_ODDS`, `JOIN_FADE_SECONDS` |
 | [`src/data/bands/`](../src/data/bands/) | The theme's three song bands: `SONG_PICK_KEYS`, `SONG_RANGE_KEYS` and `SongBands` (`bandKeys.ts`), Classic's (`classic.ts`), the thirteen themes' (`themes.ts`), `songBandsOf` (`resolveBands.ts`), `currentSongBands` (`loadingContext.ts`) |
 | [`src/engine/harmonySystem.ts`](../src/engine/harmonySystem.ts) | The chord table, read by row: `chordRow`, `CHORD_ROW_COUNT` ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)) |
 | [`src/systems/robotSystems.ts`](../src/systems/robotSystems.ts) | The docking step on the form: `stepSongLifecycle`, `SongLifecycleSnapshot`, `recallLeadBars`, the tick `tickRobotLifecycle`, `replayLifecycle` ([ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md)) |
 | [`src/systems/spawnSystem.ts`](../src/systems/spawnSystem.ts) | The start on the opener: `generateSongStart`, `SongStartEntry`, `StartGroup`, `StartSection`, `songStartState`, `companyIdsByIndex`, `spawnInitialRoster` |
-| [`src/engine/AudioEngine.ts`](../src/engine/AudioEngine.ts) | `stepNotes` reads a note's chord as `chordRow(chordRowAt(song, at.measure, env))`, and each measure's `MeasureRead` (its seats, its parts, the song's place) from the section `sectionOn` gives |
+| [`src/engine/AudioEngine.ts`](../src/engine/AudioEngine.ts) | `stepNotes` reads a note's chord as `chordRow(chordRowAt(song, at.measure, env))`, and each measure's `MeasureRead` (its seats, its parts, the song's place, and since roadmap 101 the song's share, `songShareOn`'s) from the section `sectionOn` gives |
 | [`src/systems/lifecycleSim.ts`](../src/systems/lifecycleSim.ts) | The song sim and the song run's rows: `buildSongSimRoster`, `runSongSim`, `tallySongRun`, `formatSongReport` |
 | [`src/systems/busyRun.ts`](../src/systems/busyRun.ts) | The busy run's rows (roadmap 100): `tallyBusyRun`, `simPlayersOf`, `formatBusyReport` |
+| [`src/systems/catalogueRun.ts`](../src/systems/catalogueRun.ts) | The catalogue's rows (roadmap 101): `tallyCatalogueRun`, `formatCatalogueReport`, `CatalogueRunRow`, `DealRow`, `SongKind` |
 | [`scripts/sketch/songRun.harness.ts`](../scripts/sketch/songRun.harness.ts), [`scripts/sketch/howBusy.harness.ts`](../scripts/sketch/howBusy.harness.ts) | The song run, `npm run sketch:songs`; the busy run, `npm run sketch:busy` |
-| [`src/components/debug/hudLines.ts`](../src/components/debug/hudLines.ts) | The `?debug` overlay's song line, chord line and busy line |
+| [`src/components/debug/hudLines.ts`](../src/components/debug/hudLines.ts) | The `?debug` overlay's song line (with its tails), chord line and busy line |
 | [`docs/reference/CATALOGUE_SHEET.md`](reference/CATALOGUE_SHEET.md) | The writing sheet (roadmap 101): the chord table with names, the progressions by section type against Crawford's count, the voicing rule, how to send a batch and how to pin one |
 
 `songForm.ts`, `songMap.ts` and `sectionGroups.ts` are pure: no store, no clock, no Tone, no GSAP. They import one
@@ -65,7 +69,10 @@ none of them reads the loading context. Their memos only save redrawing.
 - **A shape** (`SongShape`) is a written order of section types. The **opener** is the shape every world starts on;
   the other three are dealt into the setlist.
 - **A song** (`Song`) is a shape as a world's key draws it: a progression for each section type, each section's
-  passes (`SongSection`), and its gap in whole seconds.
+  passes (`SongSection`), and its `ending` (`SongEnding`: `outro`, `thin` or `fade`).
+- **A song's roll** (roadmap 101) is its ending and whether its last chorus doubles, both drawn with the song.
+  **The ending chorus** is the chorus that takes a fade ending's outro's place, thinning or fading
+  (`SongSection.ending`); **the doubled chorus** is a last chorus that plays twice its passes (`SongSection.doubled`).
 - **The setlist** is a world's opener and the 3 or 4 songs after it. Song 0 is the opener, played once; songs 1, 2, 3
   and on take the setlist's slots in turn, round and round.
 - **The deal** (roadmap 101) is each section type's tagged progressions in a shuffled order, drawn with the setlist;
@@ -76,7 +83,8 @@ none of them reads the loading context. Their memos only save redrawing.
 - **The cast** is dealt from **four groups** (`CastRole`): `verse`, `chorus`, `bridge` and `elsewhere`. A section's
   type casts one of them, **the group in front**, out for the whole section. Any other group out with it is **a group
   behind**.
-- **The gap** is the silence after a song: nobody out, the last chord held.
+- **The break** is the silence after a song: nobody out, the last chord held, five seconds in whole bars and two at
+  least ([The break](#the-break)). The code and the `?debug` line call it the gap.
 - **The song map** is a line of two to four ratings along a song; **a section map** is two or three along a section.
   **The rating** is a whole number from 0 to 100 read on a bar from the section map. **A bracket** is one of its
   ranges: 0 to 33, 34 to 50, 51 to 66, 67 to 75, 76 to 100.
@@ -87,14 +95,16 @@ none of them reads the loading context. Their memos only save redrawing.
 - **A laid section** (`LaidSection`) is a section as it was laid out on its first bar: its place in the shape
   (`index`; one past the last is the gap), its first bar (`start`), its `bars`, its `hold`, its section map (`map`),
   its `take` and its `groups` (`LaidGroup`: each group's robots, its spell `from` and `to`, its `weight`, and `own` and
-  `fadeBars` where they apply), the group in front first.
+  `fadeBars` where they apply), the group in front first. An ending chorus is laid with its `ending`, and the break
+  after a master fade with `faded`.
 - **The forecast** is the sections after the one playing, through the next song's first, laid out as they would be if
   the tempo, the companies and the theme stayed as they are now.
 
 ## What is worked out, and what is remembered
 
 **Worked out from the world's key alone,** every time it is asked (`songOf`), never stored: which songs, each song's
-shape, the deal and so which progression each section type plays, how many passes, how long the gap. The same world plays the same
+shape, the deal and so which progression each section type plays, how many passes, how it ends and whether its last
+chorus doubles. The break's length is the tempo's, not the song's. The same world plays the same
 songs, whichever song is asked for first. **Worked out from the world's key and the theme** (roadmap 100), never
 stored either: each song's map and its sections' maps (`songMapOf`, `sectionMapsOf`).
 
@@ -233,14 +243,16 @@ keeps its turn's when none is. No progression is tagged for two of the three tod
 test holds that one can always be found (`songTables.test.ts`).
 
 A song takes a fixed number of draws for its shape, whatever they are used for: one for the chorus's passes, one per
-section of the shape for its passes, and one for the gap (`GAP_SECONDS_MIN` to `GAP_SECONDS_MAX`, 10 to 20 whole
-seconds). Its stream no longer picks a progression: until roadmap 101 it took one draw a section type for an even
+section of the shape for its passes, then one for its ending and one for its doubled chorus (roadmap 101; the opener
+takes both and uses neither). Those two took the place of the gap's draw, which picked 10 to 20 seconds until the
+break was fixed at five ([The break](#the-break)). Its stream no longer picks a progression: until roadmap 101 it took one draw a section type for an even
 pick of its own, so two songs of one setlist shared a chorus as often as chance allowed. A section type keeps one
 progression for the whole song. A slot that comes out alike in every draw to an earlier slot draws again from its own
 stream, keeping its dealt progressions, so no two songs of a setlist are alike. It draws again at most 100 times
 (`SLOT_REDRAWS_MAX`, local to `songForm.ts`), then throws: tables that allow too few songs of a shape to fill a
-setlist fail on the first read instead of looping. A song comes back as itself: at the same tempo with the same
-companies it is the same bar for bar.
+setlist fail on the first read instead of looping. Two songs are alike when their shape, ending, progressions and
+passes all match. A song comes back as itself, its ending and its doubled chorus with it: at the same tempo with the
+same companies it is the same bar for bar.
 
 **What a seed plays is not kept** from one change of the tables to the next: the deal reads the length of each type's
 list, so a new progression moves every world's deal for its type, and the deal itself (roadmap 101) gave every world
@@ -260,6 +272,119 @@ fixed number of draws, used or not:
 
 `${place}` here is `placeName`'s. The theme's three song bands are read on the draws, not in them, so a theme
 change gives another map from the same draws.
+
+## A song's roll: its ending and its doubled chorus
+
+Roadmap 101 ([spec](specs/THE_CATALOGUE.md) §1.8 to §1.12). A song's own stream draws its ending and its doubled
+chorus after its passes, so a song has the same roll every time it comes round.
+
+| A song's ending (`SongEnding`) | Odds (`ENDING_ODDS`) | What it plays last |
+|---|---|---|
+| `outro` | 70 % | Its shape's outro |
+| `thin` | 15 % | The ending chorus, thinning: [the thinning fade](#the-thinning-fade) |
+| `fade` | 15 % | The ending chorus, fading: [the master fade](#the-master-fade) |
+
+- **The opener always ends on its outro** and never doubles: the first song a visitor hears ends the way a song is
+  expected to.
+- **A song has a doubled chorus or a fade ending, never both:** either is already a long stretch of chorus. Only a pin
+  gives a song both ([The pin](#the-pin)).
+- A shape with no chorus has nothing to end on and ends on its outro. No shape lacks one.
+
+Crawford kept these odds at Gate A (2026-12-06). With them, 57 % of the 121 grid worlds play no master fade in their
+opener and one setlist.
+
+### The doubled chorus
+
+A song's last chorus plays twice its passes, marked `doubled`, when the song is not the opener, ends on its outro, has
+two choruses or more, and its draw is under `DOUBLE_CHORUS_ODDS` (1 in 4). `back-to-verse` has one chorus and never
+doubles. Nothing else about it changes: it is a chorus, laid like any, so at 24 chords or more it takes a three-point
+map and is long enough for a group to join partway. On a four-chord chorus it adds 12 to 16 chords to the song.
+
+### The ending chorus
+
+Under `thin` or `fade` the shape's last section, its outro, is replaced by a chorus that carries the ending: the
+song's chorus progression from its first chord, round and round, marked with its kind (`SongSection.ending`). Its
+passes come from its length in chords (`endingPasses(kind, chords)`): `ENDING_THIN_CHORDS` (16) or
+`ENDING_FADE_CHORDS` (12) over the progression's chords, rounded, at least two. So an ending runs about as long
+whatever its progression's length:
+
+| Chorus progression | Thinning fade | Master fade |
+|---|---|---|
+| 4 chords | 4 passes, 16 chords | 3 passes, 12 chords |
+| 5 chords | 3 passes, 15 chords | 2 passes, 10 chords |
+| 8 chords | 2 passes, 16 chords | 2 passes, 16 chords |
+
+- **It borrows, as the outro it replaces did.** `layOut` lays the section before it beside it, and
+  `endingGroups(before, kind, start, bars, hold)` has out the groups that section has out on its last bar, with their
+  order, their weights and their `own`, no fade in, and that section's take. Nobody comes out for an ending, and a group
+  that left the section before partway stays home.
+- **It is outside the song map.** The song map and the section maps are drawn over the song's sections without it, so
+  a song reaches the top of its climb on its last real section. Its own map is two points, from the last point of the
+  section before: down to `ENDING_THIN_TO` (10) when thinning (flat where that point is already lower), flat when
+  fading.
+- **The break follows it,** then the next song.
+
+### The thinning fade
+
+The chorus keeps going round while the groups leave one at a time, each playing all the way home. The group in front
+plays the whole section. Of the *G* groups out, group *k* (0 in front) plays through chord
+`round(chords × (G − k) ÷ G)` of it, at least the first, where chords is its bars over its hold. So the last laid
+leaves first, each on a chord change, evenly spaced:
+
+| Groups out at its start | Who is out, over a 16-chord ending |
+|---|---|
+| 4 | All four for chords 1 to 4, three to chord 8, two to chord 12, the group in front alone to chord 16 |
+| 3 | All three to chord 5, two to chord 11, the group in front alone to chord 16 |
+| 2 | Both to chord 8, the group in front alone to chord 16 |
+| 1 | The group in front for all 16 |
+
+Each leave is the end of a spell like any other: the group is recalled the lead before its last bar (for the first to
+leave, that can be before the ending begins), plays its way in, and the station fade ends it on its bar line. The
+rating falls along the ending's map as the groups leave, so the group in front ends on a few notes a bar. The song's
+share stays 1. A group that has left reads the fullness of its spell's last bar, behind, with no fade.
+
+### The master fade
+
+Everyone stays out and keeps playing while the sound sinks to nothing. Every group the ending borrows is out for the
+whole section, on a flat map, so each plays its part as it was.
+
+**The song's share** of every bus on a bar is `songShareOn(section, measure)`, at the bar's start and at its end. On
+bar *b* of *N* of a master fade, counting from 0, it is `(1 − b ÷ N)` to the power `ENDING_FADE_CURVE` (2) at the
+bar's start and the same at *b* + 1 at its end: 1 on the first bar's start, a quarter halfway (12 dB down), 0 at the
+last bar's end. Before the fade's first bar it reads 1, past its last 0. Through the break after a master fade (laid
+`faded`) it is 0, and anywhere else 1. The engine multiplies it into every robot's bus each step
+([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#the-songs-share-the-master-fade-roadmap-101)), never into the master gain.
+
+Every robot's run ends on the song's last bar, so the fleet is recalled the lead (24 s) before it, plays all the way
+in while the sound sinks, and docks on the bar line the share reaches 0 on
+([ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md#the-endings-and-the-break-roadmap-101)). It looks unlike the thinning fade: there the
+groups leave one after another at full level; here they stay together and the sound sinks.
+
+## The break
+
+The silence after every song is `gapBars(bpm)`: `GAP_SECONDS` (5, Crawford's) in whole bars at the tempo on its first
+bar, rounded, never under `GAP_BARS_MIN` (2). It is the same after every song, whatever its ending, and nothing is
+drawn for it. It is laid as the section one past the song's last, with no map, no take and no groups, so nobody is out
+in it; after a master fade it is laid `faded`.
+
+| Tempo | Bars | The break |
+|---|---|---|
+| 20 BPM (the slider's floor) | 2 | 24 s |
+| 25 BPM (the slowest seeded) | 2 | 19.2 s |
+| 40 BPM | 2 | 12 s |
+| 60 BPM | 2 | 8 s |
+| 71 BPM | 2 | 6.8 s |
+| 72 BPM | 2 | 6.7 s |
+| 100 BPM | 2 | 4.8 s |
+| 120 BPM | 3 | 6 s |
+| 160 BPM (the fastest seeded) | 3 | 4.5 s |
+| 200 BPM (the slider's top) | 4 | 4.8 s |
+
+**Why two bars at the least.** The docking machine moves one state a measure. A robot that plays a song's last bar
+lands `Docked` on the break's first bar line, and needs a bar of `Undocking` before it is `Active` again: two bars at
+the soonest. When the gap could be one bar (at 20 and 25 BPM before roadmap 101), 345 and 223 of 540 first bars of a
+song came out thin. With the floor, none is thin or empty at any tempo the run plays. The price is a break longer than
+five seconds under 72 BPM, which Crawford kept at Gate A.
 
 ## The cast
 
@@ -470,9 +595,10 @@ its first bar and a pinned world plays the pinned song. An env with no bands lay
 context holds until a world installs its theme; `chordRowAt` reads only bars and chords and passes none, and the
 engine hands it the pin. An env with no pin, or a null one, plays exactly what the world's key gives.
 
-**The gap** is the song's gap seconds in bars at the tempo on its first bar, rounded to the nearest bar and at least
-one: 1 or 2 bars at 25 BPM, 8 to 17 at 200. It has no map and no groups, so the run of every robot out ends on the
-song's last bar, and the sound stops together on that bar line. The ending needs no code of its own.
+**The break** (the gap, in the code) is laid at the tempo on its first bar ([The break](#the-break)). It has no map
+and no groups, so the run of every robot out ends on the song's last bar. After a plain outro or a master fade the
+sound stops together on that bar line; after a thinning fade only the group in front is left to stop there. No ending
+needs a docking rule of its own: each is spells.
 
 **The forecast** (`forecast(song, env, roster)`) is what lets robots move before a bar line: a robot leaving at a
 boundary is recalled `recallLeadBars(bpm)` before it (`RECALL_LEAD_SECONDS`, 24 s, in bars rounded up), and one
@@ -531,7 +657,8 @@ runs first (a section's bars never depend on who is out, so no roster is read). 
 played; with no song (no locale) it is row 0.
 
 `stepNotes` reads it with the engine's own tempo (its transport's `bpm`), the locale's `song` and the pin, and takes
-the note names from `chordRow(row)`. Only a soloed robot in its station sounds in a gap. How a note turns a slot number into a
+the note names from `chordRow(row)`. In a gap only a soloed robot in its station sounds, and a robot still on its
+way in, which plays until it docks; after a master fade both are at a share of 0. How a note turns a slot number into a
 pitch is in [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md).
 
 ## The start
@@ -573,13 +700,17 @@ from the tick, the engine (`sectionOn` and the chord in `stepNotes`), the start 
   first that holds every pinned type the tables know; failing that, the first that holds the type the world opens on.
   It is drawn from the opener's own stream for that shape, with place 0's deal and the pin over it. Songs 1 and on
   keep their shapes.
-- **The world opens on the first part pinned** (`openSong`): song 0's first section of that type, else of the next
-  pinned type. A borrower opened on is laid beside its neighbour, which for one that borrows the section before sits
-  on the bars before the world's first. The start lays it, so the robots that section has out start `Active`.
-- **What the tables do not know is ignored** (a type that is not one of the nine, an id no progression has), and
-  `pinFaults(pin)` lists it as plain sentences, which `spawnInitialRoster` hands to `devWarn`, once a world.
-- **`end:` and `double` are parsed and carried, and do nothing yet:** the endings and the doubled chorus are roadmap
-  101's second branch (`feature/catalogue-endings`).
+- **`end:<kind>` gives every song that ending** (`outro`, `thin` or `fade`), the opener included, over its roll.
+  **`double` doubles the last of each song's own choruses** (never the ending chorus) wherever a song has two,
+  whatever its ending, the opener included. Together they give a song both, which the roll never does.
+- **The world opens on the first part pinned** (`openSong`): a type on song 0's first section of that type, `end` on
+  the section before the last (so the ending is heard coming in), `double` on the doubled chorus. Where song 0 has
+  none of the first part, it opens on the next part pinned, else on its first section. A borrower opened on is laid
+  beside its neighbour, which for one that borrows the section before sits on the bars before the world's first. The
+  start lays it, so the robots that section has out start `Active`.
+- **What the form does not know is ignored** (a type that is not one of the nine, an id no progression has, an ending
+  that is none of the three), and `pinFaults(pin)` lists it as plain sentences, which `spawnInitialRoster` hands to
+  `devWarn`, once a world.
 - **Nothing is stored, saved or linked.** The setlist's memo stays the unpinned world's; a pinned song is worked out
   from it on each read, and the laid-section memo's key holds the pin. A pinned world's save is the unpinned world's,
   and a Share link carries only the world's own params. The address bar keeps `pin=` as it keeps `debug`, and the boot
@@ -597,10 +728,20 @@ song 2 · gap · bar 3/9                               in a gap
 song -                                               no song
 song 0 · bridge 5/8 · bar 2/16 · hold 2 · out 4 · pin bridge:far-side
                                                      in a pinned world, on a section that plays a pinned progression
+song 2 · chorus 7/8 · bar 5/32 · hold 2 · out 9 · x2 a doubled chorus
+song 3 · chorus 8/8 · bar 9/32 · hold 2 · out 6 · end thin
+                                                     a thinning fade
+song 1 · chorus 8/8 · bar 13/24 · hold 2 · out 11 · end fade 25
+                                                     a master fade, the song's share at the bar's start in percent
+song 0 · chorus 5/5 · bar 1/24 · hold 2 · out 12 · end fade 100 · pin end:fade
+                                                     a pinned ending, its mark after the tail it caused
 ```
 
-In a pinned world the line reads the pinned song, and a section that plays a pinned progression ends
-` · pin <type>:<id>`. Such a line runs past the overlay's 52 columns and wraps.
+What the song rolled is said where it applies: ` · x2` on its doubled chorus, ` · end thin` on a thinning ending,
+` · end fade NN` on a master fade, NN the song's share at the bar's start (`songShareOn`, rounded). In a pinned world
+the line reads the pinned song: a pinned ending or doubling is marked after the tail it caused (` · pin end:fade`,
+` · pin double`), and a section that plays a pinned progression ends ` · pin <type>:<id>`, last. A rolled ending under
+a pin that did not ask for it has no pin mark. A tailed line runs past the overlay's 52 columns and wraps.
 
 The chord line under it (roadmap 101) names the chord playing, read from the laid section as `chordRowAt` reads it:
 its place in the progression, the progression, its row of the chord table and the row's eight notes, so a correction
@@ -632,9 +773,14 @@ Nomad 3`, or `seats -`. A company the section laid on its own melodies has no se
 
 `npm run sketch:songs` runs [`scripts/sketch/songRun.harness.ts`](../scripts/sketch/songRun.harness.ts), a harness and
 not a test (it asserts nothing; `npm test` never runs it). It prints the song run (`runSongSim` over the 121-world grid,
-the opener and one whole setlist a world, at 20, 25, 40, 60, 79, 80, 120, 159, 160 and 200 BPM, tallied by
-`tallySongRun` and printed by `formatSongReport`), each shape beside the spec's worked table, the first bars after a
-gap, the loop sim on the song step at 20, 110 and 200 BPM, and the spec's measured criteria, met or missed.
+the opener and one whole setlist a world, at 20, 25, 40, 48, 60, 71, 72, 79, 80, 120, 159, 160 and 200 BPM, tallied by
+`tallySongRun` and printed by `formatSongReport`), each shape beside the spec's worked table (over the songs with a
+plain outro and no doubled chorus), then the catalogue's rows (roadmap 101, tallied by `tallyCatalogueRun` and printed
+by `formatCatalogueReport`): the deal by section type, the roll, the song lengths by shape and by ending, the endings
+in seconds (a thinning fade's stages and the time between its leaves; how long a master fade's robots are at work
+before the first is recalled), and the break with the songs' first bars after it, thin and empty. Then the loop sim on
+the song step at 20, 110 and 200 BPM, the specs' measured criteria, met or missed, and the lines the catalogue's Q2
+(the break under 72 BPM) and Q5 (endings rolled or dealt) were read against.
 
 `npm run sketch:busy` runs [`scripts/sketch/howBusy.harness.ts`](../scripts/sketch/howBusy.harness.ts) (roadmap 100),
 a harness too. It prints the busy run: the song sim over the same grid at 25, 60, 100 and 160 BPM, tallied by
@@ -642,7 +788,9 @@ a harness too. It prints the busy run: the song sim over the same grid at 25, 60
 who is out, joins and leaves partway, how thin it is, notes a bar by bracket, a join's thinning, by seat or own, and
 the phone's admission at a cap of 4 and 8), then the maps and how thin it is under each of the thirteen themes, the
 spec's measured criteria met or missed, and the cost of `entriesForStep` a step. The robots play their Classic
-melodies under every theme, so the notes are printed under Classic alone.
+melodies under every theme, so the notes are printed under Classic alone. An ending chorus is read apart (roadmap
+101): it is never a song's last chorus, never the place a song peaks, and its leaves are not leaves partway, but who
+is out on its bars, how thin and the notes read it as any section. The run counts the endings it read by kind.
 
 Always on in `npm test`:
 - `lifecycleSim.test.ts`, a grid pass at 60 and at 120 BPM: every bar of a section has a group out on it and somebody
@@ -652,10 +800,15 @@ Always on in `npm test`:
   160 BPM: every bar has its group in front out, first; every rating is whole, 0 to 100; no group behind is out under
   its join rating but in a dip, the lead of an end or a borrower; no spell with an edge partway is under the least or
   inside the lead of an end; no world lays more groups than its song has, and no robot is in two; every fullness is 0
-  to 100, none more than double another off a fade, and a group's robots share it.
+  to 100, none more than double another off a fade, and a group's robots share it. The endings again (roadmap 101), as
+  the worlds roll them and with every song pinned `end:thin`, then `end:fade`: each kind laid; in every ending chorus
+  the group in front out to its last bar and every spell ending on a chord change, a master fade's on its last bar;
+  no robot coming out for an ending; and on every bar of a master fade and the break after it, a share from 0 to 1
+  that never rises.
 
 **The song form's numbers** (roadmap 97's plan's Results, 2026-12-03, after Gate A's move; the players run again on
-roadmap 100's groups, [its plan's Results](tasks/HOW_BUSY.md#results)):
+roadmap 100's groups, [its plan's Results](tasks/HOW_BUSY.md#results)). The song lengths and the thin first bars here
+are from before the catalogue; its own numbers follow.
 
 - **Song lengths:** from 40 BPM up, 100 % of songs run 2 to 7 minutes at 60, 79, 120, 159 and 200 BPM, and 91.3 % at
   40, 80 and 160 (only the longest Two verses run over, to 7:48). Under 40 BPM songs run long: 2.0 % fit at 25, none
@@ -684,6 +837,28 @@ roadmap 100's groups, [its plan's Results](tasks/HOW_BUSY.md#results)):
 - **The phone:** at a cap of 4 a song puts out 6 robots at the median for the group in front; at a cap of 8, 1.
 - **The cost:** about 19 µs a step for `entriesForStep` on a rating that moves every bar, 9 µs held, 0.025 % of a
   step at 200 BPM. No bar was set.
+
+**The catalogue's numbers** (roadmap 101's Gate A, the song run at 13 tempos, 2026-12-06,
+[its plan's Results](tasks/THE_CATALOGUE.md#gate-a)):
+
+- **The deal:** no setlist song takes a progression an earlier song had while one of its type was still unplayed,
+  and no song plays one progression as two of verse, chorus and bridge.
+- **The roll,** of the 419 setlist songs: 70.2 % end on their outro, 16.0 % thin, 13.8 % fade; 12.2 % double their
+  last chorus. 57.0 % of worlds play no master fade in their opener and one setlist.
+- **Song lengths:** the plain songs run exactly as before. With the endings and the doubled chorus, 130 of 540 songs
+  run over 7 minutes at 40, 80 and 160 BPM (75.9 % inside 2 to 7; about 47 before), the longest 9:12; 6 at 200 BPM.
+  Crawford kept them at Gate A.
+- **The endings:** a thinning fade leaves in four stages at the median, 12 → 8 → 4 → 3 robots, the leaves 12 to 96 s
+  apart; a master fade runs 36 to 144 s, and its robots are at work for its first 9 to 108 s before the recall.
+- **The break:** 0 thin and 0 empty first bars of 540 after it at every one of the 13 tempos (345 and 223 thin at 20
+  and 25 BPM before).
+- **The loop sim:** 0 late members and 0 turn-backs at 20, 110 and 200 BPM.
+
+**Roadmap 101's gates.** Gate A (the numbers) and Gate B (his listen on the three preset worlds, each ending and the
+doubled chorus pinned) both passed on 2026-12-06 with nothing moved: "Keep them all", "everything sounds good for
+now". Left as they are, from the browser runs ([Task 29](tasks/THE_CATALOGUE.md#task-29)): the last group of a
+thinning fade sounds a few notes on the break's first bar at full level after a tempo drag (it plays until it docks,
+and a thinning fade's share is 1); and fewer notes a bar sounded after a drag up to 160 BPM, not looked into.
 
 **Roadmap 97's gates.** Gate A (the numbers, before anything was heard): Crawford moved the hold's thresholds to 80 and
 160. Gate B (his listen on the three preset worlds, Kryndara (12, 68), Vessport Null (−84, 131) and Halcyon Drift (143,
@@ -745,7 +920,8 @@ Add an entry to `SHAPES` (the setlist deals from it; `OPENER` is the one shape e
 - Every section type in it needs a progression tagged for it.
 - A borrower needs a neighbour: no `'next'` borrower may be the shape's last section and no `'before'` borrower its
   first, and every chain of borrowers must end on a section with players of its own. `songTables.test.ts` checks it.
-- The song ends when the shape runs out; the gap follows whatever the last section is.
+- The song ends when the shape runs out; the break follows. Under a fade ending the shape's last section is the one
+  the ending chorus replaces, so a shape should end on its outro and hold a chorus.
 - Its length in seconds is its chords (each section's progression × passes) × the hold's seconds a chord. Work it out
   at 3 and 6 seconds a chord (the fast and slow ends of a hold) against "2 to 7 minutes, roughly".
 - The setlist holds 3 or 4 songs, so with more than four shapes a world hears only some of them. The shuffle reads the
@@ -797,17 +973,25 @@ order the deal shuffles in, so every world's deal moves), to `SECTION_ORDER` in 
   the cast for every roster row and the
   rosters it does not name, the turn, the borrowers, the step (the same object inside a section, the gap, the next
   song, a jump), a tempo change, a company edit or a theme change inside a section, the gap's bars, the forecast, and
-  the chord; a song's place and groups, a laid section's map, take and groups, a spell, a run and an entrance.
+  the chord; a song's place and groups, a laid section's map, take and groups, a spell, a run and an entrance. Roadmap
+  101's: the break's bars (`gapBars`) and an ending's passes (`endingPasses`); a song's ending (the odds over 3,000
+  keys, the opener plain, the same each time round, the sections before it untouched); the ending chorus laid (its
+  map, the maps before it, the faded break, JSON); the doubled chorus (the odds, the songs that never double, twice
+  the bars); and the pin's `end:` and `double` (every song, both together, where a world opens, an unknown ending).
 - `src/engine/songMap.test.ts`: the song map (the same whichever song is asked first, the point odds, a climb, a fall
   and a level song, the bends, a song that comes round again, another theme's bands), each section's draws, the
   section maps (the third point, the centring, the tilts, a run of small sections) and the rating on a bar.
 - `src/engine/sectionGroups.test.ts`: the table as arithmetic at every bracket, seconds to bars, a type's roll, the
   spells (the edges, the least, a dip), a spell's two rolls, who is out, a borrower's groups, a robot's part, and the
-  robots on their own melodies and in front. `sectionGroups.worlds.test.ts`: the worlds sweep (above).
+  robots on their own melodies and in front; an ending's groups (`endingGroups`: thinning and fading, a group that
+  left partway, `partsAt` on a thinning ending) and the song's share on a bar (`songShareOn`: the curve, its ends, the
+  faded break). `sectionGroups.worlds.test.ts`: the worlds sweep and its endings (above).
 - `src/systems/robotSystems.test.ts`: the moves table row by row on spells, one bar line at a boundary, a join and a
   leave partway, the ending and the gap, a company changed inside the lead, a tempo jump, the gauge, the tick writing
   `Locale.song` only when it changes and laying it in the installed theme, and the prove-it (the live tick against one
-  `replayLifecycle`, through two boundaries, an ending and a gap).
+  `replayLifecycle`, through two boundaries, an ending and a gap); and the endings and the break through the step (a
+  thinning fade's groups recalled and docked in turn, nobody out in the break, a master fade's fleet recalled the lead
+  before the song's last bar) with a prove-it through an ending.
 - `src/systems/spawnSystem.songStart.test.ts`: the start on the opener, the groups matching the store; a pinned
   start, and the pin's faults warned once.
 - `src/engine/AudioEngine.test.ts`: a note pitched from the section's chord, the first step of a new section, a note
@@ -816,6 +1000,10 @@ order the deal shuffles in, so every world's deal moves), to `SECTION_ORDER` in 
 - `src/systems/workLoop.integration.test.ts`: the real tick into the real work loop and station fade, at 60 and 200
   BPM: a boundary and an ending on one bar line, a join and a leave partway.
 - `src/systems/lifecycleSim.test.ts`: the always-on rows (above), and the run's rows on hand-built traces.
-  `src/systems/busyRun.test.ts`: the busy run's rows on two hand-laid worlds.
-- `src/components/debug/hudLines.test.ts`: the `?debug` song line (and its pin tail), the chord line and the busy
-  line.
+  `src/systems/busyRun.test.ts`: the busy run's rows on two hand-laid worlds, and an ending chorus read apart.
+  `src/systems/catalogueRun.test.ts`: the catalogue's rows on hand-built traces (the deal, the roll, the lengths, the
+  endings in seconds, the break).
+- `src/components/debug/hudLines.test.ts`: the `?debug` song line (its tails and its pin marks), the chord line and
+  the busy line.
+- The song's share on the bus is tested in `AudioEngine.floor.test.ts` and `busLifts.test.ts`
+  ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#the-songs-share-the-master-fade-roadmap-101)).
