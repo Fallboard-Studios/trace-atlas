@@ -2,11 +2,13 @@
 // THE CATALOGUE'S RUN (docs/specs/THE_CATALOGUE.md §5.3)
 // ========================================
 // What Gate A reads of the catalogue: the song sim's worlds at one tempo, tallied into the run's rows (the deal, the
-// roll, the lengths). Beside busyRun.ts and lifecycleSim.ts's song run, not inside them. Pure: the frames, the songs
-// and the progression table, nothing else. No store, no clock, no BeatClock, no Tone.
+// roll, the lengths, the endings in seconds and the break). Beside busyRun.ts and lifecycleSim.ts's song run, not inside
+// them. Pure: the frames, the songs and the progression table, nothing else. No store, no clock, no BeatClock, no Tone.
 import { BEATS_PER_MEASURE } from '../constants';
 import { OPENER, PROGRESSIONS, SHAPES } from '../data/songTables';
-import { percentile, type SongRunSpread, type SongSimWorld } from './lifecycleSim';
+import { outOn } from '../engine/sectionGroups';
+import { percentile, type SongRunSpread, type SongSimFrame, type SongSimWorld } from './lifecycleSim';
+import { DockingState } from '../types/Robot';
 import type { LaidSection, SectionType, Song } from '../types/song';
 
 // ========================================
@@ -57,6 +59,20 @@ export interface CatalogueRunRow {
     twoToSevenShare: number;
     overSeven: number;
   };
+  /** The ending choruses of the whole songs (§1.10 to §1.12), in seconds: what Gate B's listen is read against. */
+  endings: {
+    /** A thinning ending: its seconds; the seconds between one group's leave (the bar line after its spell) and the
+     *  next, the group in front's the song's end; and the robots out (Active or Recalled) on each stage's first bar,
+     *  the ending's first bar then each leave but the last, by stage. */
+    thin: { seconds: SongRunSpread; between: SongRunSpread; stages: SongRunSpread[] };
+    /** A master fade: its seconds, and the seconds from its first bar to the first bar one of its robots is not Active
+     *  (recalled, or home), the whole of it when none is. */
+    fade: { seconds: SongRunSpread; atWork: SongRunSpread };
+  };
+  /** The break (§1.7): its bars and seconds, each break once; and of the songs' first bars after one (songs 1 and on, on
+   *  their first section's first bar), those thin (a robot the section has out on it not Active) and those empty
+   *  (nobody Active), the robots the sections have out on them, and of those the ones not Active. */
+  break: { bars: SongRunSpread; seconds: SongRunSpread; firstBars: number; thin: number; empty: number; out: number; late: number };
 }
 
 // ========================================
@@ -122,14 +138,95 @@ const progressionFor = (song: Song, type: SectionType): string | undefined => so
 /** How `song` ends, for its length. */
 const kindOf = (song: Song): SongKind => (song.ending !== 'outro' ? song.ending : song.sections.some((s) => s.doubled) ? 'doubled' : 'outro');
 
+/** Out: Active or Recalled, so heard in the world. */
+const isOut = (docking: DockingState): boolean => docking === DockingState.Active || docking === DockingState.Recalled;
+
+/** What the endings and the break read of a world's frames: each robot's docking on a measure, by id. */
+function dockingIn(world: SongSimWorld): (measure: number, id: string) => DockingState {
+  const frames = new Map<number, SongSimFrame>(world.frames.map((f) => [f.measure, f]));
+  const index = new Map(world.robots.map((robot, i) => [robot.id, i]));
+  return (measure, id) => {
+    const frame = frames.get(measure);
+    if (!frame) throw new Error(`tallyCatalogueRun: no frame on ${measure} in ${world.x}:${world.y}`);
+    return frame.docking[index.get(id)!];
+  };
+}
+
+/** The ending choruses' readings of one world (`endings` of the row, unpooled). */
+interface EndingReadings {
+  thinSeconds: number[];
+  between: number[];
+  stages: number[][];
+  fadeSeconds: number[];
+  atWork: number[];
+}
+
+/** Reads every ending chorus of `songs` into `into`, the dockings from `docking`. */
+function readEndings(songs: readonly WholeSong[], docking: (measure: number, id: string) => DockingState, secondsPerBar: number, into: EndingReadings): void {
+  for (const { sections } of songs) {
+    for (const section of sections) {
+      if (!section.ending) continue;
+      const seconds = section.bars * secondsPerBar;
+      const ids = section.groups.flatMap((g) => g.ids);
+      if (section.ending === 'fade') {
+        into.fadeSeconds.push(seconds);
+        const end = section.start + section.bars;
+        let m = section.start;
+        while (m < end && ids.every((id) => docking(m, id) === DockingState.Active)) m++;
+        into.atWork.push((m - section.start) * secondsPerBar);
+        continue;
+      }
+      into.thinSeconds.push(seconds);
+      const leaves = section.groups.map((g) => g.to + 1).sort((a, b) => a - b);
+      leaves.slice(1).forEach((leave, i) => into.between.push((leave - leaves[i]) * secondsPerBar));
+      [section.start, ...leaves.slice(0, -1)].forEach((bar, stage) => {
+        (into.stages[stage] ??= []).push(ids.filter((id) => isOut(docking(bar, id))).length);
+      });
+    }
+  }
+}
+
+/** The break's readings of one world (`break` of the row, unpooled). */
+interface BreakReadings {
+  bars: number[];
+  firstBars: number;
+  thin: number;
+  empty: number;
+  out: number;
+  late: number;
+}
+
+/** Reads every break of `world`'s frames, each once, and every song's first bar after one, into `into`. */
+function readBreaks(world: SongSimWorld, into: BreakReadings): void {
+  const ids = world.robots.map((robot) => robot.id);
+  let lastGapStart: number | undefined;
+  for (const { measure, song, docking } of world.frames) {
+    const { songIndex, section } = song;
+    if (section.index >= world.songs[songIndex].sections.length) {
+      if (section.start !== lastGapStart) into.bars.push(section.bars);
+      lastGapStart = section.start;
+    }
+    if (songIndex < 1 || section.index !== 0 || section.start !== measure) continue;
+    const active = (id: string) => docking[ids.indexOf(id)] === DockingState.Active;
+    const out = outOn(section, measure);
+    const late = out.filter((id) => !active(id)).length;
+    into.firstBars++;
+    into.out += out.length;
+    into.late += late;
+    if (late > 0) into.thin++;
+    if (!ids.some(active)) into.empty++;
+  }
+}
+
 // ========================================
 // THE TALLY
 // ========================================
 
 /**
- * The catalogue's rows (§5.3) over runSongSim's worlds at one tempo: the deal, the roll and the lengths. Throws on no
- * worlds and on worlds at more than one tempo. Reads the frames' laid sections, the songs and the progression table's
- * tags, nothing else.
+ * The catalogue's rows (§5.3) over runSongSim's worlds at one tempo: the deal, the roll, the lengths, the endings in
+ * seconds and the break. Throws on no worlds, on worlds at more than one tempo, and on an ending read on a measure with
+ * no frame. Reads the frames (their laid sections and dockings), the songs and the progression table's tags, nothing
+ * else.
  */
 export function tallyCatalogueRun(worlds: readonly SongSimWorld[]): CatalogueRunRow {
   if (worlds.length === 0) throw new Error('tallyCatalogueRun: no worlds');
@@ -175,6 +272,13 @@ export function tallyCatalogueRun(worlds: readonly SongSimWorld[]): CatalogueRun
     worldsWithNoFade: shareOf(perWorld.filter((songs) => songs.every(({ song }) => song.ending !== 'fade')).length, worlds.length),
   };
 
+  const endings: EndingReadings = { thinSeconds: [], between: [], stages: [], fadeSeconds: [], atWork: [] };
+  const breaks: BreakReadings = { bars: [], firstBars: 0, thin: 0, empty: 0, out: 0, late: 0 };
+  worlds.forEach((world, i) => {
+    readEndings(perWorld[i], dockingIn(world), secondsPerBar, endings);
+    readBreaks(world, breaks);
+  });
+
   const byShape = new Map<string, number[]>();
   const byKind = new Map<SongKind, number[]>(KINDS.map((kind) => [kind, []]));
   const seconds = all.map(({ song, sections }) => {
@@ -196,6 +300,19 @@ export function tallyCatalogueRun(worlds: readonly SongSimWorld[]): CatalogueRun
       twoToSevenShare: shareOf(seconds.filter((s) => s >= TWO_MINUTES && s <= SEVEN_MINUTES).length, seconds.length),
       overSeven: seconds.filter((s) => s > SEVEN_MINUTES).length,
     },
+    endings: {
+      thin: { seconds: spreadOf(endings.thinSeconds), between: spreadOf(endings.between), stages: endings.stages.map(spreadOf) },
+      fade: { seconds: spreadOf(endings.fadeSeconds), atWork: spreadOf(endings.atWork) },
+    },
+    break: {
+      bars: spreadOf(breaks.bars),
+      seconds: spreadOf(breaks.bars.map((bars) => bars * secondsPerBar)),
+      firstBars: breaks.firstBars,
+      thin: breaks.thin,
+      empty: breaks.empty,
+      out: breaks.out,
+      late: breaks.late,
+    },
   };
 }
 
@@ -205,9 +322,10 @@ export function tallyCatalogueRun(worlds: readonly SongSimWorld[]): CatalogueRun
 
 /**
  * The catalogue's rows as markdown tables, for Results: the deal (a line a tempo and section type, then a line a tempo
- * for the songs with one progression as two of verse, chorus and bridge), the roll and the lengths (a line a tempo; a
- * column a shape, then a column a kind). Prints what the rows hold and works nothing out: shares as percentages,
- * seconds as m:ss, a spread as its count then its least, median and most, an empty spread as "–".
+ * for the songs with one progression as two of verse, chorus and bridge), the roll, the lengths (a line a tempo; a
+ * column a shape, then a column a kind), the endings in seconds and the break (a line a tempo). Prints what the rows
+ * hold and works nothing out: shares as percentages, a song's seconds as m:ss and the endings' and the break's as whole
+ * seconds, a spread as its count then its least, median and most, an empty spread as "–".
  */
 export function formatCatalogueReport(rows: readonly CatalogueRunRow[]): string {
   const pct = (v: number) => `${(v * 100).toFixed(1)} %`;
@@ -243,5 +361,19 @@ export function formatCatalogueReport(rows: readonly CatalogueRunRow[]): string 
     lengths.push(line([r.bpm, ...byShape, ...l.byKind.map((k) => counted(k.seconds, mmss)), pct(l.twoToSevenShare), l.overSeven]));
   }
 
-  return [deal, roll, lengths].map((table) => table.join('\n')).join('\n\n');
+  const whole = (v: number) => String(Math.round(v));
+  const endings = header(['BPM', 'Thinning, s (count: least, median, most)', 'Between leaves, s', 'Robots out by stage, median (least–most)', 'Master fade, s', 'At work before the first leaves, s']);
+  for (const r of rows) {
+    const { thin, fade } = r.endings;
+    const stages = thin.stages.length > 0 ? thin.stages.map((s) => `${s.median} (${s.least}–${s.most})`).join(' → ') : '–';
+    endings.push(line([r.bpm, counted(thin.seconds, whole), counted(thin.between, whole), stages, counted(fade.seconds, whole), counted(fade.atWork, whole)]));
+  }
+
+  const gaps = header(['BPM', 'Breaks', 'Bars (least, median, most)', 'Seconds', "Songs' first bars after one", 'Thin', 'Empty', 'Robots out on them', 'Not yet Active']);
+  for (const r of rows) {
+    const b = r.break;
+    gaps.push(line([r.bpm, b.bars.count, three(b.bars, String), three(b.seconds, whole), b.firstBars, b.thin, b.empty, b.out, b.late]));
+  }
+
+  return [deal, roll, lengths, endings, gaps].map((table) => table.join('\n')).join('\n\n');
 }
