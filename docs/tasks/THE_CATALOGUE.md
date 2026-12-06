@@ -1335,6 +1335,173 @@ Run 2026-12-06 on `feature/catalogue-pin` at Task 10 (3b66808c):
   listened to everything etc and am ready to sign off on all gates that were incomplete." He named no link and
   moved nothing. The Look above is taken as seen on his word; Claude did not see it. Branch one is clear to merge.
 
+### Gate A
+
+Run 2026-12-06 on `feature/catalogue-endings` at Task 23 (Task 22 at 1ff7c9fc, the harness change in Task 23's
+commit): `npm run sketch:songs` (19 s), then `npm run sketch:busy` on its own (126 s; it times a step). Both ran to
+the end with no error. The song run is the 121 worlds, the opener and one whole setlist each (540 whole songs, 419
+of them the setlist's), at 13 tempos. Nothing here has been heard: the master fade is not on the bus yet.
+
+**Spec §5.5's measured lines, each against its bar.**
+
+| §5.5 line | Bar | Measured | |
+|---|---|---|---|
+| The break, and the first bar after it | no first bar after a break thin or empty, at any of the run's tempos | 0 thin and 0 empty of 540 first bars at each of the 13 tempos; 0 robots not yet Active | **met** |
+| The loop sim | 0 late members and 0 turn-backs at 20, 110 and 200 BPM, or the difference flagged | 0 and 0 at all three (937, 2,661 and 2,416 member exits) | **met** |
+| Late members (SONG_FORM's bar, kept) | under 5 % of member exits at each loop tempo | 0.0 % at all three | **met** |
+| Song lengths beside today's, over 7 minutes put to him | printed; anything over 7 minutes called out | see the lengths below: **130 of 540 songs over 7 minutes at 40, 80 and 160 BPM (24.1 %)**, 21 at 48 (3.9 %), 6 at 200 (1.1 %), 534 and 540 at 25 and 20 (as today: those tempos were over before) | **for him** |
+| The plain songs inside spec §1.5's worked table (SONG_FORM's bar, kept) | an outro and no doubled chorus: inside the table at every tempo | 364 plain songs (121 openers, 79 two-verses, 76 bridge, 88 back-to-verse); shortest and longest on the table's ends at all 13 tempos | **met** |
+| The opener's chorus (SONG_FORM's bar, kept) | inside 70 s at every seeded tempo | longest 58 s (25 BPM) | **met** |
+| The deal (also held by tests) | no two songs of a setlist share a verse, chorus or bridge progression before the type is used up; no song has one progression as two of the three | 0 early shares of any type; 0 songs with one progression as two of the three | **met** |
+
+**What Q2 and Q5 are read against.**
+
+- **Q2 (the break under 72 BPM), on the floor of two bars:** at 20, 25, 40, 48, 60 and 71 BPM every break is 2 bars
+  (24, 19, 12, 10, 8 and 7 s), and of 540 first bars at each, 0 are thin and 0 empty. From 72 the break is
+  `round(5 × bpm ÷ 240)` bars: 2 at 72 to 80 (7 to 6 s), 3 at 120 to 160 (6 to 5 s), 4 at 200 (5 s). Also 0 thin
+  and 0 empty.
+- **Q5 (rolled or dealt): 57.0 % of worlds play no master fade** in the opener and one setlist (the roll reads the
+  world's key, not the tempo, so every tempo gives the same).
+
+**The deal.** The same at all 13 tempos (it reads the key, not the tempo). The setlist's 419 songs:
+
+| Section | Tagged | Setlist songs with it | Sharing a progression | Early (before the type is used up) | Played a world (least, median, most) |
+|---|---|---|---|---|---|
+| intro | 1 | 278 | 278 | 0 | 1, 1, 1 |
+| verseIntro | 1 | 141 | 40 | 0 | 1, 1, 1 |
+| verse | 2 | 419 | 354 | 0 | 2, 2, 2 |
+| verseOutro | 1 | 139 | 36 | 0 | 1, 1, 1 |
+| chorusIntro | 2 | 139 | 0 | 0 | 1, 1, 2 |
+| chorus | 2 | 419 | 354 | 0 | 2, 2, 2 |
+| chorusOutro | 1 | 141 | 40 | 0 | 1, 1, 1 |
+| bridge | 2 | 139 | 0 | 0 | 1, 1, 2 |
+| outro | 1 | 294 | 279 | 0 | 1, 1, 1 |
+| one progression as two of verse, chorus and bridge | – | 0 songs | – | – | – |
+
+**The roll.** The same at all 13 tempos. Of the 419 setlist songs:
+
+| Outro | Thinning | Master fade | Doubled chorus | Worlds with no master fade |
+|---|---|---|---|---|
+| 70.2 % | 16.0 % | 13.8 % | 12.2 % | 57.0 % |
+
+**The lengths,** every whole song (540, the openers in), by shape and by ending (count: shortest, median, longest),
+the share from 2 to 7 minutes, and how many are over 7:
+
+| BPM | opener | two-verses | bridge | back-to-verse | outro | doubled | thin | fade | 2–7 min | Over 7 min |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 20 | 121: 8:48, 10:00, 11:36 | 139: 11:36, 14:48, 18:24 | 139: 11:12, 13:48, 17:12 | 141: 8:24, 10:48, 14:00 | 364: 8:24, 11:12, 15:36 | 51: 13:36, 16:00, 18:24 | 67: 10:48, 14:00, 17:12 | 58: 10:00, 13:48, 17:12 | 0.0 % | 540 |
+| 25 | 121: 7:02, 8:00, 9:17 | 139: 9:17, 11:50, 14:43 | 139: 8:58, 11:02, 13:46 | 141: 6:43, 8:38, 11:12 | 364: 6:43, 8:58, 12:29 | 51: 10:53, 12:48, 14:43 | 67: 8:38, 11:12, 13:46 | 58: 8:00, 11:02, 13:46 | 1.1 % | 534 |
+| 40 | 121: 4:24, 5:00, 5:48 | 139: 5:48, 7:24, 9:12 | 139: 5:36, 6:54, 8:36 | 141: 4:12, 5:24, 7:00 | 364: 4:12, 5:36, 7:48 | 51: 6:48, 8:00, 9:12 | 67: 5:24, 7:00, 8:36 | 58: 5:00, 6:54, 8:36 | 75.9 % | 130 |
+| 48 | 121: 3:40, 4:10, 4:50 | 139: 4:50, 6:10, 7:40 | 139: 4:40, 5:45, 7:10 | 141: 3:30, 4:30, 5:50 | 364: 3:30, 4:40, 6:30 | 51: 5:40, 6:40, 7:40 | 67: 4:30, 5:50, 7:10 | 58: 4:10, 5:45, 7:10 | 96.1 % | 21 |
+| 60 | 121: 2:56, 3:20, 3:52 | 139: 3:52, 4:56, 6:08 | 139: 3:44, 4:36, 5:44 | 141: 2:48, 3:36, 4:40 | 364: 2:48, 3:44, 5:12 | 51: 4:32, 5:20, 6:08 | 67: 3:36, 4:40, 5:44 | 58: 3:20, 4:36, 5:44 | 100.0 % | 0 |
+| 71 | 121: 2:29, 2:49, 3:16 | 139: 3:16, 4:10, 5:11 | 139: 3:09, 3:53, 4:51 | 141: 2:22, 3:03, 3:57 | 364: 2:22, 3:09, 4:24 | 51: 3:50, 4:30, 5:11 | 67: 3:03, 3:57, 4:51 | 58: 2:49, 3:53, 4:51 | 100.0 % | 0 |
+| 72 | 121: 2:27, 2:47, 3:13 | 139: 3:13, 4:07, 5:07 | 139: 3:07, 3:50, 4:47 | 141: 2:20, 3:00, 3:53 | 364: 2:20, 3:07, 4:20 | 51: 3:47, 4:27, 5:07 | 67: 3:00, 3:53, 4:47 | 58: 2:47, 3:50, 4:47 | 100.0 % | 0 |
+| 79 | 121: 2:14, 2:32, 2:56 | 139: 2:56, 3:45, 4:39 | 139: 2:50, 3:30, 4:21 | 141: 2:08, 2:44, 3:33 | 364: 2:08, 2:50, 3:57 | 51: 3:27, 4:03, 4:39 | 67: 2:44, 3:33, 4:21 | 58: 2:32, 3:30, 4:21 | 100.0 % | 0 |
+| 80 | 121: 4:24, 5:00, 5:48 | 139: 5:48, 7:24, 9:12 | 139: 5:36, 6:54, 8:36 | 141: 4:12, 5:24, 7:00 | 364: 4:12, 5:36, 7:48 | 51: 6:48, 8:00, 9:12 | 67: 5:24, 7:00, 8:36 | 58: 5:00, 6:54, 8:36 | 75.9 % | 130 |
+| 120 | 121: 2:56, 3:20, 3:52 | 139: 3:52, 4:56, 6:08 | 139: 3:44, 4:36, 5:44 | 141: 2:48, 3:36, 4:40 | 364: 2:48, 3:44, 5:12 | 51: 4:32, 5:20, 6:08 | 67: 3:36, 4:40, 5:44 | 58: 3:20, 4:36, 5:44 | 100.0 % | 0 |
+| 159 | 121: 2:13, 2:31, 2:55 | 139: 2:55, 3:43, 4:38 | 139: 2:49, 3:28, 4:20 | 141: 2:07, 2:43, 3:31 | 364: 2:07, 2:49, 3:55 | 51: 3:25, 4:02, 4:38 | 67: 2:43, 3:31, 4:20 | 58: 2:31, 3:28, 4:20 | 100.0 % | 0 |
+| 160 | 121: 4:24, 5:00, 5:48 | 139: 5:48, 7:24, 9:12 | 139: 5:36, 6:54, 8:36 | 141: 4:12, 5:24, 7:00 | 364: 4:12, 5:36, 7:48 | 51: 6:48, 8:00, 9:12 | 67: 5:24, 7:00, 8:36 | 58: 5:00, 6:54, 8:36 | 75.9 % | 130 |
+| 200 | 121: 3:31, 4:00, 4:38 | 139: 4:38, 5:55, 7:22 | 139: 4:29, 5:31, 6:53 | 141: 3:22, 4:19, 5:36 | 364: 3:22, 4:29, 6:14 | 51: 5:26, 6:24, 7:22 | 67: 4:19, 5:36, 6:53 | 58: 4:00, 5:31, 6:53 | 98.9 % | 6 |
+
+**Beside today's.** Today's are roadmap 100's last song run
+([HOW_BUSY.md's Results](HOW_BUSY.md), the shape table: every song an outro, no doubled chorus). The plain songs
+here are exactly today's range at every tempo the two runs share. What moved is the longest song and the share
+inside 2 to 7 minutes:
+
+| BPM | 2–7 min today | 2–7 min now | Longest song today | Longest now |
+|---|---|---|---|---|
+| 20 | 0.0 % | 0.0 % | 15:36 | 18:24 |
+| 25 | 2.0 % | 1.1 % | 12:29 | 14:43 |
+| 40, 80, 160 | 91.3 % | 75.9 % | 7:48 | 9:12 |
+| 60, 120 | 100.0 % | 100.0 % | 5:12 | 6:08 |
+| 79 | 100.0 % | 100.0 % | 3:57 | 4:39 |
+| 159 | 100.0 % | 100.0 % | 3:55 | 4:38 |
+| 200 | 100.0 % | 98.9 % | 6:14 | 7:22 |
+
+The songs over 7 minutes at 40, 80 and 160 BPM are 130 of 540. Today it was about 47 (100 − 91.3 % of 540; no song
+there is under 2 minutes). The longest, 9:12, is both the longest two-verses song and the longest doubled one. At
+200 BPM, 6 songs pass 7 minutes, where none did.
+
+**The endings in seconds.** Of the 67 thinning endings (16 chords) and the 58 master fades (12 chords):
+
+| BPM | Thinning, s (count: least, median, most) | Between leaves, s | Robots out by stage, median (least–most) | Master fade, s | At work before the first leaves, s |
+|---|---|---|---|---|---|
+| 20 | 67: 192, 192, 192 | 149: 48, 60, 96 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 144, 144, 144 | 58: 108, 108, 108 |
+| 25 | 67: 154, 154, 154 | 149: 38, 48, 77 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 115, 115, 115 | 58: 77, 77, 77 |
+| 40 | 67: 96, 96, 96 | 145: 24, 30, 48 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 72, 72, 72 | 58: 42, 42, 42 |
+| 48 | 67: 80, 80, 80 | 146: 20, 25, 40 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 60, 60, 60 | 58: 30, 30, 30 |
+| 60 | 67: 64, 64, 64 | 146: 16, 20, 32 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 48, 48, 48 | 58: 20, 20, 20 |
+| 71 | 67: 54, 54, 54 | 148: 14, 17, 27 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 41, 41, 41 | 58: 10, 10, 10 |
+| 72 | 67: 53, 53, 53 | 148: 13, 17, 27 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 40, 40, 40 | 58: 10, 10, 10 |
+| 79 | 67: 49, 49, 49 | 148: 12, 15, 24 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 36, 36, 36 | 58: 9, 9, 9 |
+| 80 | 67: 96, 96, 96 | 145: 24, 30, 48 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 72, 72, 72 | 58: 45, 45, 45 |
+| 120 | 67: 64, 64, 64 | 145: 16, 20, 32 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 48, 48, 48 | 58: 22, 22, 22 |
+| 159 | 67: 48, 48, 48 | 148: 12, 15, 24 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 36, 36, 36 | 58: 11, 11, 11 |
+| 160 | 67: 96, 96, 96 | 145: 24, 30, 48 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 72, 72, 72 | 58: 47, 47, 47 |
+| 200 | 67: 77, 77, 77 | 146: 19, 24, 38 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 58, 58, 58 | 58: 32, 32, 32 |
+
+- **A thinning ending leaves in four stages at the median,** 12 → 8 → 4 → 3 robots, the leaves 12 to 96 s apart.
+- **A master fade's robots are recalled 24 s before its end** (the recall lead, `RECALL_LEAD_SECONDS`), so its
+  robots are out at work for only part of it. That is 9 to 11 s of 36 to 41 s at 71, 72, 79 and 159 BPM, and 108 of
+  144 s at 20. A recalled robot still sounds until it docks (§5.5); whether that start can be picked out is for
+  Gate B's ear.
+
+**The break.**
+
+| BPM | Breaks | Bars (least, median, most) | Seconds | Songs' first bars after one | Thin | Empty | Robots out on them | Not yet Active |
+|---|---|---|---|---|---|---|---|---|
+| 20 | 540 | 2, 2, 2 | 24, 24, 24 | 540 | 0 | 0 | 2552 | 0 |
+| 25 | 540 | 2, 2, 2 | 19, 19, 19 | 540 | 0 | 0 | 2602 | 0 |
+| 40 | 540 | 2, 2, 2 | 12, 12, 12 | 540 | 0 | 0 | 2649 | 0 |
+| 48 | 540 | 2, 2, 2 | 10, 10, 10 | 540 | 0 | 0 | 2691 | 0 |
+| 60 | 540 | 2, 2, 2 | 8, 8, 8 | 540 | 0 | 0 | 2783 | 0 |
+| 71 | 540 | 2, 2, 2 | 7, 7, 7 | 540 | 0 | 0 | 2854 | 0 |
+| 72 | 540 | 2, 2, 2 | 7, 7, 7 | 540 | 0 | 0 | 2854 | 0 |
+| 79 | 540 | 2, 2, 2 | 6, 6, 6 | 540 | 0 | 0 | 2854 | 0 |
+| 80 | 540 | 2, 2, 2 | 6, 6, 6 | 540 | 0 | 0 | 2657 | 0 |
+| 120 | 540 | 3, 3, 3 | 6, 6, 6 | 540 | 0 | 0 | 2795 | 0 |
+| 159 | 540 | 3, 3, 3 | 5, 5, 5 | 540 | 0 | 0 | 2857 | 0 |
+| 160 | 540 | 3, 3, 3 | 5, 5, 5 | 540 | 0 | 0 | 2665 | 0 |
+| 200 | 540 | 4, 4, 4 | 5, 5, 5 | 540 | 0 | 0 | 2701 | 0 |
+
+Today's were 345 and 223 thin first bars of 540 after a one-bar gap at 20 and 25 BPM (HOW_BUSY's Results). They are
+0 now.
+
+**The loop sim again** (121 placed worlds, 10 minutes, the door on, the shipped site cooldown):
+
+| BPM | Member exits | Late members | Door wait (median, p90, longest) | Turn-backs | Charging visible | Longest Docked visible |
+|---|---|---|---|---|---|---|
+| 20 | 937 | 0 (0.0 %) | 16.9 s, 21.1 s, 23.6 s | 0 | 0 | 0.0 s |
+| 110 | 2661 | 0 (0.0 %) | 18.6 s, 21.0 s, 23.5 s | 0 | 0 | 0.0 s |
+| 200 | 2416 | 0 (0.0 %) | 18.7 s, 21.4 s, 23.6 s | 0 | 0 | 0.0 s |
+
+**The busy run again** (under Classic, 25, 60, 100 and 160 BPM; Task 22 leaves an ending chorus out of the chorus,
+peak and partway rows). Its §5.5 criteria are all met at all four tempos: the last chorus over the first in 82.0 %
+of 399 songs with two choruses (bar 70 %), three places or more for the highest rating in every shape, and notes a
+bar rising bracket to bracket (21, 42, 68, 90, 107 at the median). The rows the catalogue moves, beside roadmap
+100's last run. Both the deal (Task 2's new progressions, so new section lengths) and the endings move them:
+
+| Row | Today | Now |
+|---|---|---|
+| Last chorus higher, fuller (of 399) | 81.2 %, 81.2 % (81.0 % fuller at 100 and 160) | 82.0 %, 82.2 % at all four |
+| Joins a song, most (25, 60, 100, 160 BPM) | 4, 1, 2, 2 | 3, 1, 1, 2 |
+| Leaves a song, most | 2, 1, 1, 1 | 1, 1, 1, 1 |
+| Verses and choruses long enough (60 and 100 BPM) | 50.2 % | 51.3 % |
+| Fades, in at full (25, 60, 100, 160) | 122, 117; 15, 17; 23, 28; 49, 51 | 120, 132; 12, 14; 14, 21; 40, 45 |
+| back-to-verse's highest rating at #5 verse, #6 outro | 23, 65 | 39, 35 |
+
+Where a song peaks, now (the same at all four tempos; an ending chorus is never a place):
+
+| Shape | Songs | Where the highest rating is (section index: songs) |
+|---|---|---|
+| opener | 121 | #0 intro: 1, #1 chorus: 25, #2 verse: 1, #3 chorus: 80, #4 outro: 14 |
+| bridge | 139 | #0 intro: 3, #1 verse: 3, #2 chorusIntro: 5, #3 chorus: 14, #5 chorusIntro: 32, #6 chorus: 70, #7 outro: 12 |
+| back-to-verse | 141 | #0 verseIntro: 7, #1 verse: 2, #2 chorus: 47, #4 verseIntro: 11, #5 verse: 39, #6 outro: 35 |
+| two-verses | 139 | #0 intro: 4, #1 verse: 2, #2 verseOutro: 1, #3 chorus: 13, #5 verseOutro: 26, #6 chorus: 83, #7 outro: 10 |
+
+The cost table (`entriesForStep`, roadmap 100's) printed as before: 21.7 µs mean a step on a moving rating, 9.3 µs
+held, 0.029 % and 0.012 % of a step at 200 BPM. The master fade's own cost is Task 29's.
+
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
