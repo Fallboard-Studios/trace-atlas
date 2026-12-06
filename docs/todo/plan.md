@@ -29,8 +29,10 @@ below. A stage's own item that has no number yet takes one when its interview op
   [101](roadmap.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)
   **The catalogue** — about 28 progressions that Crawford writes, a chorus that doubles, two fade endings and a
   5-second break between songs; interviewed 2026-12-05 ([intent](../intent/the-catalogue.md)), the
-  [spec](../specs/THE_CATALOGUE.md) awaits his approval, and the [plan](../tasks/THE_CATALOGUE.md) is written on
-  its defaults. It takes backlog [7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) in,
+  [spec](../specs/THE_CATALOGUE.md)'s questions are not yet answered, and the [plan](../tasks/THE_CATALOGUE.md) is
+  written on its defaults. Branch one (the pin, the deal, the chord line and the
+  [writing sheet](../reference/CATALOGUE_SHEET.md)) is built and waits on Checkpoint B, his listen to a pinned
+  progression; then his batches can begin. It takes backlog [7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) in,
   and "the variation rows" with it: the 28 became a count of progressions.
 
 ## Stage 5 — The line on the Deck

@@ -1000,3 +1000,67 @@ Each has a default, which is what the spec above is written on.
   doubled chorus, the break and the pin); `docs/AUDIO_SYSTEM.md` (gains the master fade on the bus);
   `docs/ROBOT_LIFECYCLE.md` (gains the endings). **Default: the four lines,** their wording shown to you before the
   commit, on the branch that builds what each names.
+
+## 8. As built
+
+### 8.1 Branch one: the pin, the deal and the chord path
+
+Built on `feature/catalogue-pin`, Tasks 1 to 10 of [the plan](../tasks/THE_CATALOGUE.md), 2026-12-05 to 2026-12-06.
+It is built on §7.4's defaults: none of Q1 to Q10 is answered yet, nor §7.1's six, §7.2's choices or §7.3's numbers.
+What branch one stands on is Q1 (two branches), Q3 (every chord the same length), Q4 (the voicing rule as drafted) and
+Q9 (the pin and the batches as written). Nothing on it has been heard yet: Checkpoint B, his listen to a pinned
+progression, comes next.
+
+The plan's own fill-ins that belong to branch one (its Open Questions 11 to 15, 17, 18 and 24 to 26) are built as
+planned. Beyond them, branch one departs from this spec as follows.
+
+**The pin (§1.6)**
+- **Song 0's shape.** §1.6 has the first shape that holds the pinned type. Built: the first of the opener and the
+  three shapes, in the tables' order, that holds *every* pinned type the tables know; failing that, the first that
+  holds the type the world opens on (Task 4). A pin of two types hears both in its first song wherever one shape has
+  both.
+- **What it opens on.** The pin's first part when that is a type the tables know; then the other pinned types, in the
+  order the pin names them; then the song's first section (Task 4).
+- **A pinned section's passes** are the song's own draw over the pinned progression's choices (plan, Open Question
+  13), so a five-chord progression pinned into a chorus plays 2 or 3 passes where the four-chord one played 3 or 4.
+  §1.6's "passes are the world's own" holds for the draw, not the count.
+- **A pin is not held to "verse, chorus and bridge differ"** (§1.4): pinned to one progression, two of them play it.
+- **An ending that is not one of the three is not warned yet.** `pinFaults` names an unknown section type and an
+  unknown id; `end:` and `double` are parsed and carried, and read from Task 17 on branch two (plan, Open Question
+  18).
+- **The parse** (Task 1, Claude's choices): each side of a part trimmed, split at the first colon; the first part for
+  a type or an ending wins and a later one is dropped; a part with an empty side, and a bare word other than
+  `double`, are dropped; `double:x` is dropped, not read as a section type named `double`; the types are gathered in
+  a `Map`, so `constructor` or `__proto__` is a key like any other, which the form then ignores as no section type.
+- **"Nothing on screen, nothing saved."** A pinned world's save payload is the unpinned world's (Task 5's case in
+  `sessionDiff.test.ts`, beyond the plan's file list), and Share drops the pin (`buildShareUrl` keeps the world's
+  parameters only). But the address bar keeps `pin=`, as it keeps `debug` (`mirrorWorldToUrl`), and the pin read at
+  boot holds for every world loaded until a reload without it. The [writing sheet](../reference/CATALOGUE_SHEET.md)
+  says so.
+
+**The deal (§1.5)**
+- **Its order is `SECTION_TYPES`'s,** shuffled by one helper (`shuffled`) that the shapes' order now shares.
+- **It moved every world's songs,** as intended, and pinned rows with them (each named old to new in Task 2's commit):
+  world 4:18's opener gap in `songForm.test.ts` and `robotSystems.test.ts`; `robotSystems.test.ts`'s 0:0 fixture
+  world, now 376:-446, which lays what 0:0 laid through song 2's first section but for one group behind; and
+  `workLoop.integration.test.ts`'s world, (3, 7) to (3, 8). Checkpoint A's full run found four more: three cases in
+  `spawnSystem.test.ts` and one in `ChargingStation.test.tsx` that spawn the default world to have a robot start
+  Docked, which at 100 BPM no longer happens. They spawn at 85 BPM now, the middle of the nearest tempo window where
+  it does, and prove what they did.
+
+**The `?debug` lines (§1.14)**
+- **The chord line sits under the song line,** before the busy line, so two order cases moved (Task 6). In a break it
+  reads `chord held · <id> · row N · <notes>`, the last chord of the song before; with no song, measure or
+  coordinates, a dash.
+- **The song line with the pin's tail** can pass 52 columns, and wraps (plan, Open Question 24).
+
+**The tests (§5.1)**
+- **Task 7's table cases pass on the shipped tables,** so each was proven by a mutant 13th row. Two of the five
+  mutants (a row of seven names, a name `H`) also fail older sweeps (`stepInPalette`'s every-row sweep and
+  `companySeats.worlds`), so "each fails its own case" holds alone for three. A valid 13th row fails nothing.
+
+**The docs (§2)**
+- **`ROBOT_LIFECYCLE.md`** gained the pin on the step's env and on the start's options (Task 9), beyond Task 9's file
+  list, so that those two lines match the code. Its CLAUDE.md line stays with branch two (Q10).
+- **CLAUDE.md**: the `docs/HARMONY_SYSTEM.md` and `docs/SONG_SYSTEM.md` reference lines, in the words Crawford
+  approved before the commit (Task 10). No guardrail is touched.

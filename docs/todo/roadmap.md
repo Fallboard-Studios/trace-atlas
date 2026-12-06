@@ -656,7 +656,7 @@ at three widths passed on 2026-11-15 (Fleet Params, then the robot, company and 
 
 ## 101. The Catalogue: More Progressions, Two Fade Endings, a Doubled Chorus and a Five-Second Break
 
-**Interviewed 2026-12-05 ([intent](../intent/the-catalogue.md)); [spec](../specs/THE_CATALOGUE.md) written the same day, awaiting Crawford's approval; the [plan](../tasks/THE_CATALOGUE.md) is written on the spec's defaults, before his answers.** Step 4 of
+**Interviewed 2026-12-05 ([intent](../intent/the-catalogue.md)); [spec](../specs/THE_CATALOGUE.md) written the same day, its ten questions not yet answered; the [plan](../tasks/THE_CATALOGUE.md) is written on the spec's defaults. Branch one (`feature/catalogue-pin`: the pin, the deal, the chord line, the table tests and the [writing sheet](../reference/CATALOGUE_SHEET.md)) is built, 2026-12-06, and waits on Checkpoint B, Crawford's listen to a pinned progression; what it departs from the spec in is the spec's [As built](../specs/THE_CATALOGUE.md#81-branch-one-the-pin-the-deal-and-the-chord-path). Branch two (the break, the doubled chorus, the fade endings) is not begun.** Step 4 of
 [songs and sections](../ideas/songs-and-sections.md#scope-in-order) and Stage 4 of [plan.md](plan.md): a world's
 songs stop sounding alike. It takes backlog
 [7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) in. Crawford's 28 "variations" of
