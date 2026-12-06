@@ -25,7 +25,7 @@ import type { SongBands } from '../data/bands/bandKeys';
 import { sectionMapsOf } from './songMap';
 import { borrowGroups, layGroups } from './sectionGroups';
 import type { Robot } from '../types/Robot';
-import type { CastRole, LaidSection, Progression, SectionType, Song, SongSection, SongShape, SongState } from '../types/song';
+import type { CastRole, LaidSection, Progression, SectionType, Song, SongPin, SongSection, SongShape, SongState } from '../types/song';
 
 /** What the form reads of the world each measure (§4): the tempo, the key its setlist is drawn from, and the theme's
  *  song bands its maps are drawn in (docs/specs/HOW_BUSY.md §1.3). */
@@ -37,6 +37,9 @@ export interface SongEnv {
    *  section for the world. Absent reads as Classic's, which is what the loading context holds until a world installs
    *  its theme. */
   bands?: SongBands;
+  /** The developer's `?pin=` (docs/specs/THE_CATALOGUE.md §1.6), handed in by a caller that lays a section, as the
+   *  bands are. Absent or null, the world's own songs. */
+  pin?: SongPin | null;
 }
 
 /** Classic's song bands: what an env with none lays its maps in. */
@@ -158,18 +161,37 @@ function dealtFor(shape: SongShape, place: number, deal: Deal): Map<SectionType,
  * number of draws for a shape, whatever they are used for: one for the chorus's passes, one a section of the shape for
  * its passes (a verse reads its own, so each verse draws; the rest have one choice), and one for the gap.
  */
-function drawSong(rand: () => number, shape: SongShape, progressionOf: ReadonlyMap<SectionType, Progression>): Song {
-  const chorusDraw = rand();
-  const sectionDraws = shape.sections.map(() => rand());
-  const gapDraw = rand();
+function drawSong(rand: () => number, shape: SongShape, progressionOf: ReadonlyMap<SectionType, Progression>): Drawn {
+  const draws: SongDraws = { chorus: rand(), sections: shape.sections.map(() => rand()), gap: rand() };
+  return { shape, progressions: progressionOf, draws, song: songFrom(shape, progressionOf, draws) };
+}
 
+/** A song's own draws as its stream settled, after any redraw: what its passes and its gap are picked by. */
+interface SongDraws {
+  chorus: number;
+  sections: readonly number[];
+  gap: number;
+}
+
+/** A song as its place drew it (THE_CATALOGUE §1.6): its shape, its dealt progressions, its draws, and the song they
+ *  make. A pinned song is the same shape and draws on other progressions. */
+interface Drawn {
+  shape: SongShape;
+  progressions: ReadonlyMap<SectionType, Progression>;
+  draws: SongDraws;
+  song: Song;
+}
+
+/** The song `shape` makes on `progressionOf` and `draws`: each section's progression its type's, its passes picked from
+ *  that progression's choices by its draw (every chorus by the one chorus draw), the gap by the gap draw. */
+function songFrom(shape: SongShape, progressionOf: ReadonlyMap<SectionType, Progression>, draws: SongDraws): Song {
   const sections = shape.sections.map((type, i) => {
     const progression = progressionOf.get(type)!;
     const choices = passChoices(type, progression.chords.length);
-    const passes = pick(choices, type === 'chorus' ? chorusDraw : sectionDraws[i]);
+    const passes = pick(choices, type === 'chorus' ? draws.chorus : draws.sections[i]);
     return { type, progressionId: progression.id, passes };
   });
-  return { shapeId: shape.id, sections, gapSeconds: wholeBetween(GAP_SECONDS_MIN, GAP_SECONDS_MAX, gapDraw) };
+  return { shapeId: shape.id, sections, gapSeconds: wholeBetween(GAP_SECONDS_MIN, GAP_SECONDS_MAX, draws.gap) };
 }
 
 /** Whether two songs are alike in every draw. */
@@ -184,8 +206,8 @@ function sameSong(a: Song, b: Song): boolean {
 
 /** A world's opener, setlist and deal, drawn whole on the first read of its key. */
 interface Setlist {
-  opener: Song;
-  slots: Song[];
+  opener: Drawn;
+  slots: Drawn[];
   deal: Deal;
 }
 
@@ -214,13 +236,13 @@ function setlistOf(worldKey: string): Setlist {
     SECTION_TYPES.map((type) => [type, shuffled(PROGRESSIONS.filter((p) => p.sections.includes(type)), rand)]),
   );
 
-  const slots: Song[] = [];
+  const slots: Drawn[] = [];
   for (let i = 0; i < size; i += 1) {
     const slotRand = alea(`${worldKey}:song:slot:${i}`);
     const shape = order[i % order.length];
     const progressions = dealtFor(shape, i + 1, deal);
     let song = drawSong(slotRand, shape, progressions);
-    for (let redraws = 0; slots.some((earlier) => sameSong(earlier, song)); redraws += 1) {
+    for (let redraws = 0; slots.some((earlier) => sameSong(earlier.song, song.song)); redraws += 1) {
       if (redraws === SLOT_REDRAWS_MAX) {
         throw new Error(`songForm: slot ${i} of ${worldKey} matched an earlier song ${SLOT_REDRAWS_MAX} times; the tables allow too few ${shape.id} songs`);
       }
@@ -250,12 +272,49 @@ export function dealOf(worldKey: string): Record<SectionType, string[]> {
 /**
  * Song `songIndex` of the world `worldKey` (§1.6): its shape, a progression for each section type, each section's
  * passes and its gap in whole seconds. Song 0 is the opener; songs 1 and on take the setlist's 3 or 4 slots in turn,
- * round and round. The same key gives the same songs whichever is asked first. A copy, so the memo stays as drawn.
+ * round and round. The same key gives the same songs whichever is asked first.
+ *
+ * With `pin` (THE_CATALOGUE §1.6), every section of a pinned type plays the pinned progression, tagged for that type or
+ * not, its passes picked by the song's own draw from that progression's choices; nothing else of the song moves. A
+ * part the tables do not know is ignored (pinFaults names it). The memo stays the unpinned world's: a pinned song is
+ * worked out from it on each read. A copy either way, so the memo stays as drawn.
  */
-export function songOf(worldKey: string, songIndex: number): Song {
+export function songOf(worldKey: string, songIndex: number, pin?: SongPin | null): Song {
   const { opener, slots } = setlistOf(worldKey);
-  const song = songIndex < 1 ? opener : slots[(songIndex - 1) % slots.length];
+  const drawn = songIndex < 1 ? opener : slots[(songIndex - 1) % slots.length];
+  const pinned = pinnedProgressions(pin);
+  let song = drawn.song;
+  if (pinned.size > 0) song = songFrom(drawn.shape, new Map([...drawn.progressions, ...pinned]), drawn.draws);
   return { ...song, sections: song.sections.map((s) => ({ ...s })) };
+}
+
+/** The section type `name` is, or none: one of the nine, read by value, so an object key such as `constructor` is
+ *  not one. */
+const sectionTypeOf = (name: string): SectionType | undefined => SECTION_TYPES.find((type) => type === name);
+
+/** The progressions a pin names that the tables know, by type (THE_CATALOGUE §1.6). */
+function pinnedProgressions(pin: SongPin | null | undefined): Map<SectionType, Progression> {
+  const pinned = new Map<SectionType, Progression>();
+  for (const [name, id] of Object.entries(pin?.progressions ?? {})) {
+    const type = sectionTypeOf(name);
+    const progression = PROGRESSIONS.find((p) => p.id === id);
+    if (type && progression) pinned.set(type, progression);
+  }
+  return pinned;
+}
+
+/**
+ * What the form ignores of `pin` (THE_CATALOGUE §1.6), as plain sentences, one a part: a section type that is not one
+ * of the nine, and an id no progression has. Pure; the start hands each to devWarn, once a world. The pin's ending
+ * and double are not read before the endings are built, so they are not named here.
+ */
+export function pinFaults(pin: SongPin | null | undefined): string[] {
+  const faults: string[] = [];
+  for (const [name, id] of Object.entries(pin?.progressions ?? {})) {
+    if (!sectionTypeOf(name)) faults.push(`pin: "${name}" is not a section type; "${name}:${id}" is ignored`);
+    else if (!PROGRESSIONS.some((p) => p.id === id)) faults.push(`pin: no progression is called "${id}"; "${name}:${id}" is ignored`);
+  }
+  return faults;
 }
 
 /** How many songs the setlist of `worldKey` holds (§1.6): 3 or 4, the opener not among them. */
@@ -397,7 +456,8 @@ function rowsOf(progressionId: string): readonly number[] {
 const barsOf = (section: SongSection, hold: number): number => sectionBars(rowsOf(section.progressionId).length, hold, section.passes);
 
 /** What laying a section reads of the world: the env, its bands (Classic's when it has none) and the roster, and the
- *  key a laid section is remembered by: the world's key, the tempo, the bands and each robot's id and company. */
+ *  key a laid section is remembered by: the world's key, the tempo, the bands, each robot's id and company, and the pin
+ *  (THE_CATALOGUE §1.6), so a pinned read is never handed to an unpinned one. */
 interface Laying {
   env: SongEnv;
   bands: SongBands;
@@ -408,7 +468,7 @@ interface Laying {
 function layingOf(env: SongEnv, roster: readonly CastRobot[]): Laying {
   const bands = env.bands ?? CLASSIC_SONG_BANDS;
   const robots = roster.map((robot) => [robot.id, robot.companyId ?? null]);
-  return { env, bands, roster, key: JSON.stringify([env.worldKey, env.bpm, bands, robots]) };
+  return { env, bands, roster, key: JSON.stringify([env.worldKey, env.bpm, bands, robots, env.pin ?? null]) };
 }
 
 /** Laid sections by their Laying key and their place: the step and the forecast lay the same sections every measure
@@ -452,7 +512,7 @@ function layOut(songIndex: number, index: number, start: number, laying: Laying)
 /** layOut's work, unremembered. */
 function layFresh(songIndex: number, index: number, start: number, laying: Laying): LaidSection {
   const { env, roster } = laying;
-  const song = songOf(env.worldKey, songIndex);
+  const song = songOf(env.worldKey, songIndex, env.pin);
   const hold = holdFor(env.bpm);
   const section = song.sections[index];
   if (!section) {
@@ -479,7 +539,7 @@ function layFresh(songIndex: number, index: number, start: number, laying: Layin
 /** Where the section after `song`'s playing one sits: the next of the song, the gap after the last, the next song's
  *  first after the gap. */
 function nextPlace(song: SongState, env: SongEnv): { songIndex: number; index: number } {
-  const sections = songOf(env.worldKey, song.songIndex).sections.length;
+  const sections = songOf(env.worldKey, song.songIndex, env.pin).sections.length;
   return song.section.index >= sections
     ? { songIndex: song.songIndex + 1, index: 0 }
     : { songIndex: song.songIndex, index: song.section.index + 1 };
@@ -589,7 +649,7 @@ export function forecast(song: SongState, env: SongEnv, roster: readonly CastRob
 export function chordRowAt(song: SongState | undefined, measure: number, env: SongEnv): number {
   if (!song) return 0;
   const at = stepSong(song, measure, env, []);
-  const sections = songOf(env.worldKey, at.songIndex).sections;
+  const sections = songOf(env.worldKey, at.songIndex, env.pin).sections;
   const section = sections[at.section.index];
   if (!section) {
     const lastRows = rowsOf(sections[sections.length - 1].progressionId);

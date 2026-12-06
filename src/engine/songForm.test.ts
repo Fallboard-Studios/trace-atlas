@@ -10,6 +10,7 @@ import {
   holdFor,
   openSong,
   passChoices,
+  pinFaults,
   runEnd,
   sectionBars,
   songGroups,
@@ -29,7 +30,7 @@ import type { SongBands } from '../data/bands/bandKeys';
 import { CAST_ROWS, OPENER, PROGRESSIONS, SHAPES } from '../data/songTables';
 import { GAP_SECONDS_MAX, GAP_SECONDS_MIN, SETLIST_MAX, SETLIST_MIN } from '../constants';
 import { SIM_SEED_COORDS } from '../systems/lifecycleSim';
-import type { CastRole, LaidGroup, LaidSection, SectionType, Song, SongShape, SongState } from '../types/song';
+import type { CastRole, LaidGroup, LaidSection, SectionType, Song, SongPin, SongShape, SongState } from '../types/song';
 
 // The song form (docs/specs/SONG_FORM.md). Pure: a world's key and the measure, the tempo and the companies handed in.
 
@@ -1509,5 +1510,187 @@ describe('chordRowAt (spec §1.10)', () => {
   it('is row 0 with no song', () => {
     expect(chordRowAt(undefined, 0, envAt(60))).toBe(0);
     expect(chordRowAt(undefined, 977, envAt(60))).toBe(0);
+  });
+});
+
+// ========================================
+// THE PIN (docs/specs/THE_CATALOGUE.md §1.6)
+// ========================================
+
+/** A pin as `?pin=` parses it: `progressions` by type, opened on the first type named unless `opensOn` says. */
+const pinOf = (progressions: Record<string, string>, extra: Partial<SongPin> = {}): SongPin => ({
+  progressions,
+  opensOn: Object.keys(progressions)[0] ?? 'end',
+  ...extra,
+});
+
+/** Song n of `key` for n from 0 through two laps of its setlist. */
+const twoLaps = (key: string, pin?: SongPin | null): Song[] =>
+  Array.from({ length: 1 + 2 * setlistSizeOf(key) }, (_, n) => songOf(key, n, pin));
+
+describe('songOf with a pin (THE_CATALOGUE §1.6, Task 3)', () => {
+  it('plays the pinned progression in every section of the pinned type, in every song, the opener included; the rest as the key gives', () => {
+    const pin = pinOf({ chorus: 'far-side' });
+    for (const key of WORLD_KEYS) {
+      const plain = twoLaps(key);
+      twoLaps(key, pin).forEach((song, n) => {
+        expect(song.shapeId, `${key} song ${n}`).toBe(plain[n].shapeId);
+        expect(song.gapSeconds, `${key} song ${n}`).toBe(plain[n].gapSeconds);
+        song.sections.forEach((section, i) => {
+          const was = plain[n].sections[i];
+          if (section.type === 'chorus') {
+            expect(section.progressionId, `${key} song ${n} #${i}`).toBe('far-side');
+            // far-side has four chords, as every shipped chorus does: the same draw picks the same passes.
+            expect(section.passes, `${key} song ${n} #${i}`).toBe(was.passes);
+          } else {
+            expect(section, `${key} song ${n} #${i}`).toEqual(was);
+          }
+        });
+      });
+    }
+  });
+
+  it('picks a pinned section s passes by the song s own draw from the pinned progression s choices: five chords in a chorus play 2 or 3', () => {
+    const pin = pinOf({ chorus: 'long-climb' });
+    const seen = new Set<number>();
+    for (const key of WORLD_KEYS) {
+      const plain = twoLaps(key);
+      twoLaps(key, pin).forEach((song, n) => {
+        song.sections.forEach((section, i) => {
+          if (section.type !== 'chorus') return;
+          expect(section.progressionId).toBe('long-climb');
+          // The draw that picked 3 or 4 from [3, 4] picks 2 or 3 from [2, 3].
+          expect(section.passes, `${key} song ${n} #${i}`).toBe(plain[n].sections[i].passes - 1);
+          seen.add(section.passes);
+        });
+      });
+    }
+    expect([...seen].sort()).toEqual([2, 3]);
+  });
+
+  it('pins a progression tagged for another type, and pins two types at once', () => {
+    const pin = pinOf({ verse: 'far-side', bridge: 'lift' });
+    for (const key of WORLD_KEYS.slice(0, 20)) {
+      const plain = twoLaps(key);
+      twoLaps(key, pin).forEach((song, n) => {
+        song.sections.forEach((section, i) => {
+          if (section.type === 'verse') expect(section.progressionId, key).toBe('far-side');
+          else if (section.type === 'bridge') expect(section.progressionId, key).toBe('lift');
+          // A pin is not held to "verse, chorus and bridge differ": the chorus keeps what it was dealt, lift or not.
+          else expect(section, `${key} song ${n} #${i}`).toEqual(plain[n].sections[i]);
+        });
+      });
+    }
+    // Not vacuous: some song on these keys has a bridge.
+    expect(WORLD_KEYS.slice(0, 20).some((key) => twoLaps(key, pin).some((song) => progressionFor(song, 'bridge')))).toBe(true);
+  });
+
+  it('changes no song for an unknown type, an unknown id, an ending or a double, and for a pin of null', () => {
+    const pins: (SongPin | null)[] = [
+      null,
+      pinOf({ refrain: 'lift' }),
+      pinOf({ chorus: 'no-such-progression' }),
+      pinOf({ constructor: 'lift', toString: 'lift' }),
+      pinOf({}, { ending: 'fade', opensOn: 'end' }),
+      pinOf({}, { ending: 'loud', opensOn: 'end' }),
+      pinOf({}, { doubled: true, opensOn: 'double' }),
+    ];
+    for (const key of WORLD_KEYS.slice(0, 20)) {
+      const plain = twoLaps(key);
+      for (const pin of pins) expect(twoLaps(key, pin), `${key} ${JSON.stringify(pin)}`).toEqual(plain);
+    }
+  });
+
+  it('hands back a copy: changing a pinned song leaves the next pinned read unchanged', () => {
+    const pin = pinOf({ chorus: 'far-side' });
+    const key = WORLD_KEYS[0];
+    const before = JSON.stringify(songOf(key, 1, pin));
+    const song = songOf(key, 1, pin);
+    song.sections[0].passes = 99;
+    song.sections[3].progressionId = 'bogus';
+    expect(JSON.stringify(songOf(key, 1, pin))).toBe(before);
+  });
+});
+
+describe('pinFaults (THE_CATALOGUE §1.6, Task 3)', () => {
+  it('names a section type the tables do not know, and an id no progression has, one fault a part', () => {
+    const faults = pinFaults(pinOf({ refrain: 'lift', chorus: 'no-such-progression', bridge: 'far-side' }));
+    expect(faults).toHaveLength(2);
+    expect(faults[0]).toMatch(/refrain/);
+    expect(faults[1]).toMatch(/no-such-progression/);
+    expect(faults.every((f) => typeof f === 'string')).toBe(true);
+    // A part with both sides unknown is one fault, for its type.
+    expect(pinFaults(pinOf({ refrain: 'nothing' }))).toEqual([expect.stringMatching(/refrain/)]);
+  });
+
+  it('names nothing for a pin the tables know, for an ending or a double (read on branch two), or for no pin', () => {
+    expect(pinFaults(pinOf({ chorus: 'lift', verseOutro: 'pre-chorus', verse: 'far-side' }))).toEqual([]);
+    expect(pinFaults(pinOf({}, { ending: 'loud', doubled: true, opensOn: 'end' }))).toEqual([]);
+    expect(pinFaults(null)).toEqual([]);
+  });
+
+  it('names a type that is only an object key: constructor and __proto__ are not section types', () => {
+    const pin = pinOf({});
+    Object.defineProperty(pin.progressions, '__proto__', { value: 'lift', enumerable: true });
+    Object.defineProperty(pin.progressions, 'constructor', { value: 'lift', enumerable: true });
+    expect(pinFaults(pin)).toHaveLength(2);
+  });
+});
+
+describe('a section laid under a pin (THE_CATALOGUE §1.6, Task 3)', () => {
+  const PIN = pinOf({ chorus: 'long-climb' });
+  const pinnedAt = (bpm: number): SongEnv => ({ bpm, worldKey: KEY, pin: PIN });
+  const rowsOfId = (id: string) => PROGRESSIONS.find((p) => p.id === id)!.chords;
+
+  it('has the pinned progression s bars, and chordRowAt under the same env goes round its rows', () => {
+    for (const bpm of [30, 60, 120, 180]) {
+      const env = pinnedAt(bpm);
+      const intro = openSong(0, env, R.four);
+      const laid = forecast(intro, env, R.four)[0];
+      const section = songOf(KEY, 0, PIN).sections[laid.index];
+      expect(section.type).toBe('chorus');
+      expect(laid.bars, `${bpm}`).toBe(sectionBars(5, holdFor(bpm), section.passes));
+      const rows = rowsOfId('long-climb');
+      for (let m = laid.start; m < laid.start + laid.bars; m += 1) {
+        expect(chordRowAt(intro, m, env), `${bpm} m${m}`).toBe(rows[Math.floor((m - laid.start) / laid.hold) % rows.length]);
+      }
+    }
+  });
+
+  it('lays the key s own sections under no pin or a null one, before and after a pinned read of the same key, start and tempo', () => {
+    const plainEnv = envAt(60);
+    const lay = (env: SongEnv, start: number) => {
+      const intro = openSong(start, env, R.four);
+      return [intro.section, ...forecast(intro, env, R.four)];
+    };
+    // Unpinned first, then pinned, then unpinned: on 7000.
+    const before = JSON.stringify(lay(plainEnv, 7000));
+    const pinned = lay(pinnedAt(60), 7000);
+    expect(JSON.stringify(lay(plainEnv, 7000))).toBe(before);
+    expect(JSON.stringify(lay({ ...plainEnv, pin: null }, 7000))).toBe(before);
+    expect(JSON.stringify(pinned)).not.toBe(before);
+    // Pinned first, then unpinned: on 8000, where nothing has been laid before.
+    const pinnedFirst = JSON.stringify(lay(pinnedAt(60), 8000));
+    const plainAfter = lay(plainEnv, 8000);
+    expect(JSON.stringify(plainAfter)).not.toBe(pinnedFirst);
+    expect(plainAfter.map((s) => s.bars)).toEqual(JSON.parse(before).map((s: LaidSection) => s.bars));
+    // And the pinned chorus has long-climb's bars, laid either way round.
+    const chorusBars = (sections: LaidSection[]) => sections[1].bars;
+    expect(chorusBars(JSON.parse(pinnedFirst))).toBe(chorusBars(pinned));
+    expect(chorusBars(pinned) % 5).toBe(0);
+  });
+
+  it('reads the song under its pin for the chord and the next section: the chord through two songs equals the pinned songs read by hand', () => {
+    const env = pinnedAt(60);
+    const run = [openSong(0, env, R.four)];
+    while (run.length < 30) run.push(stepSong(run[run.length - 1], run[run.length - 1].section.start + run[run.length - 1].section.bars, env, R.four));
+    for (const state of run) {
+      const sections = songOf(KEY, state.songIndex, PIN).sections;
+      const section = sections[state.section.index];
+      if (!section) continue;
+      expect(state.section.bars).toBe(sectionBars(rowsOfId(section.progressionId).length, state.section.hold, section.passes));
+      const rows = rowsOfId(section.progressionId);
+      expect(chordRowAt(run[0], state.section.start, env)).toBe(rows[0]);
+    }
   });
 });
