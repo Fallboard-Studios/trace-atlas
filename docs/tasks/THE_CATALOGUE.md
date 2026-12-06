@@ -1132,8 +1132,8 @@ no test of its own (spec §3: a batch's table rows have no behaviour to test, an
   **Estimated scope:** S (the runs)
 
 ### Checkpoint E = Gate B: the listen (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean (full suite, production bundle).
-- [ ] Results holds Task 29's numbers and runs.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean (full suite, production bundle).
+- [x] Results holds Task 29's numbers and runs.
 - [ ] **Crawford listens,** on `feature/catalogue-endings` before the merge: numbers first, then his ear, then one
       phone. **It passes if a thinning fade sounds like a song thinning out and not like robots dropping out, the
       start of a master fade cannot be picked out, the sound is gone as the last robot docks, the next song starts
@@ -1631,6 +1631,17 @@ path and query.
 
 Each opens on the section before what is pinned, or on the doubled chorus. Without `&pin=`, the world plays its own
 rolls.
+
+**Checkpoint E's checks,** at Task 29 (75d8e1eb):
+
+| Check | Result |
+|---|---|
+| `npm run build:types` | clean |
+| `npm run lint` | 0 errors; the 4 `react-refresh/only-export-components` warnings in `Scenery.tsx` and `gemShape.tsx`, files this branch does not touch |
+| `npm test` | 382 files, 15,940 passed, 1 skipped, 265 s, on its first run; no worker timeout (backlog 66) |
+| `npm run build` | built; the usual chunk-size notice |
+
+- **His listen (Gate B):** not yet. Gate A's read and Task 24 come first, or with it.
 
 ## Risks and Mitigations
 
