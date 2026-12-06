@@ -28,6 +28,14 @@ intensity map the theme weights, not written on a variation row. A section can h
 group can join partway through it. And a company that joins behind the section's own may play its members' own
 melodies in place of its tune by seat.
 
+**Step 4 interviewed 2026-12-05:** [the catalogue](../intent/the-catalogue.md), roadmap 101. It settles two of the
+open questions below: what a variation row holds (nothing: steps 1 to 3 took who is out, who sings and how busy, so
+no variations table is written and his 28 is a count of progressions by section type), and whether "can come next"
+ships at launch (no). It also changes three things this doc says. The quiet after an outro is 5 seconds, not 10 to
+20. Crawford writes the progressions himself, and new chords join the chord table. And a song can end on its chorus
+in two new ways, thinning out or fading out, or double a chorus late on; alternating and the arrangement field are
+not built.
+
 Crawford's points, Claude's leans and the open questions are kept apart below. A lean is not a decision.
 
 ## Problem statement

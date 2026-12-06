@@ -29,7 +29,7 @@ never reused or renumbered when an item moves.
 **Numbering (Crawford, 2026-11-02): one counter across the three todo files.** From 58 on, a new roadmap phase or
 backlog item takes the next number after the highest in *either* file, so a number names one item wherever it is
 written (roadmap 58 and 59, backlog 60–63 were the first). The earlier overlap (roadmap and backlog each run from 1
-into the 50s) stays as it is: nothing is renumbered. The next free number is 99.
+into the 50s) stays as it is: nothing is renumbered. The next free number is 102.
 
 ## Open items
 
@@ -108,6 +108,13 @@ picked by a song's sections, not walked by a chain. Each progression is tagged w
 a song keeps one mood, and launch has one mood, two at most. He also raised a list on each progression of what can come
 next; whether that ships at launch is open in that doc. So the tag queue of his 2026-10-09 design below, and the chain
 leans under it, are superseded where they say how the next progression is chosen. That doc's step 4; plan.md Stage 4.
+
+**Note 2026-12-05 (interviewed):** Stage 4's interview decided this item's music, and it is built as roadmap
+[101](roadmap.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)
+([intent](../intent/the-catalogue.md)). Crawford writes about 28 progressions as chord names, counted by section
+type, in one mood with C major as home; new chords join the chord table. A setlist picks them by section, so nothing
+below about the chain, the tag queue, the filter or the "Open" list is carried forward. This entry stays here until
+101 ships and is archived with it.
 
 **What exists (verified 2026-10-09).** `src/engine/harmonySystem.ts` holds one fixed progression,
 `HARMONY_PALETTES`: 12 entries of 8 pitch-class names (`EighthNotes`, no octave), cycled

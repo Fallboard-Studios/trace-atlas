@@ -25,14 +25,13 @@ below. A stage's own item that has no number yet takes one when its interview op
 
 ## Stage 4 — The catalogue
 
-- Backlog [7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) **Tagged progressions** —
-  one mood of progressions, each tagged with the sections it can go in, with no tag filter and no Mood row; C major
-  is home. Interview first ([scope](../ideas/songs-and-sections.md#scope-in-order), step 4; backlog
-  [17](archive/backlog-archive.md#17-audit-lfo-drift--audio-swells--ping-variance--replayability-findings)'s archived
-  audit notes feed its determinism design).
-- No number yet. **The variation rows** — the section variations filled to Crawford's 28, by ear, with the two fade
-  endings and the doubled chorus he described in Stage 1's interview
-  ([intent](../intent/song-form.md#for-stage-4)).
+- Roadmap
+  [101](roadmap.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)
+  **The catalogue** — about 28 progressions that Crawford writes, a chorus that doubles, two fade endings and a
+  5-second break between songs; interviewed 2026-12-05 ([intent](../intent/the-catalogue.md)), the
+  [spec](../specs/THE_CATALOGUE.md) awaits his approval, and the [plan](../tasks/THE_CATALOGUE.md) is written on
+  its defaults. It takes backlog [7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) in,
+  and "the variation rows" with it: the 28 became a count of progressions.
 
 ## Stage 5 — The line on the Deck
 

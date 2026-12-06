@@ -653,3 +653,23 @@ at three widths passed on 2026-11-15 (Fleet Params, then the robot, company and 
   open.
 
 
+
+## 101. The Catalogue: More Progressions, Two Fade Endings, a Doubled Chorus and a Five-Second Break
+
+**Interviewed 2026-12-05 ([intent](../intent/the-catalogue.md)); [spec](../specs/THE_CATALOGUE.md) written the same day, awaiting Crawford's approval; the [plan](../tasks/THE_CATALOGUE.md) is written on the spec's defaults, before his answers.** Step 4 of
+[songs and sections](../ideas/songs-and-sections.md#scope-in-order) and Stage 4 of [plan.md](plan.md): a world's
+songs stop sounding alike. It takes backlog
+[7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) in. Crawford's 28 "variations" of
+2026-12-02 became a count of progressions by section type (4 intros, 4 outros, 2 verse intros, 4 verses, 2 verse
+outros, 2 chorus intros, 4 choruses, 2 chorus outros, 4 bridges, against 12 progressions today), since Stages 1 to 3
+took over everything else a variation held; no variations table is written. He writes the progressions as chord
+names, in one mood with C major as home, each tagged with the sections it can go in; new chords join the chord
+table, voiced by Claude and corrected by his ear, and none of today's twelve progressions or chords is protected. He
+hears each one in the real app through a developer-only pin in the address bar. A song can do three new things: a
+chorus can double late on, a song can end on its chorus thinning out as robots leave a few at a time, and a song can
+end on its chorus with the overall volume fading to zero, the fleet called home during the fade so that every robot
+still plays until it is docked. The break between songs is 5 seconds, in whole bars, in place of 10 to 20. Not
+built: alternating or any arrangement field, a Mood row, a tag filter, a second mood or key, a list of what can come
+next. The engine pieces go in first on today's twelve, and his progressions follow in batches. Done when every
+progression has passed his ear once, pinned, and the three preset worlds pass the twenty-minute listen; 28 is the
+aim, not the finish line. The number is this step's alone.
