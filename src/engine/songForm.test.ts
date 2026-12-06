@@ -6,6 +6,7 @@ import {
   chordRowAt,
   dealOf,
   entranceOf,
+  endingPasses,
   forecast,
   gapBars,
   holdFor,
@@ -29,7 +30,7 @@ import { CLASSIC } from '../data/bands/classic';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
 import type { SongBands } from '../data/bands/bandKeys';
 import { CAST_ROWS, OPENER, PROGRESSIONS, SHAPES } from '../data/songTables';
-import { GAP_BARS_MIN, GAP_SECONDS, SETLIST_MAX, SETLIST_MIN } from '../constants';
+import { ENDING_ODDS, GAP_BARS_MIN, GAP_SECONDS, SETLIST_MAX, SETLIST_MIN } from '../constants';
 import { SIM_SEED_COORDS } from '../systems/lifecycleSim';
 import type { CastRole, LaidGroup, LaidSection, SectionType, Song, SongPin, SongShape, SongState } from '../types/song';
 
@@ -290,10 +291,12 @@ describe('songOf (spec §1.6, the setlist)', () => {
     }
   });
 
-  it('lays each song out on its shape: its sections are the shape s, in order', () => {
+  it('lays each song out on its shape: its sections are the shape s, in order, an ending chorus in the outro s place', () => {
     const shapes = new Map([OPENER, ...SHAPES].map((s) => [s.id, s.sections]));
     for (const key of WORLD_KEYS) {
-      for (const song of songsOf(key)) expect(song.sections.map((s) => s.type), key).toEqual(shapes.get(song.shapeId));
+      for (const song of songsOf(key)) {
+        expect(song.sections.map((s) => (s.ending ? 'outro' : s.type)), key).toEqual(shapes.get(song.shapeId));
+      }
     }
   });
 
@@ -312,13 +315,15 @@ describe('songOf (spec §1.6, the setlist)', () => {
   });
 
   it('draws each section passes from its own choices, every chorus of a song the same, two verses one apart at most', () => {
+    // The ending chorus takes its passes from its length (THE_CATALOGUE §1.10), not from a draw.
     for (const key of WORLD_KEYS) {
       for (const song of songsOf(key)) {
         for (const section of song.sections) {
           const chords = PROGRESSIONS.find((p) => p.id === section.progressionId)!.chords.length;
-          expect(passChoices(section.type, chords), `${key} ${section.type}`).toContain(section.passes);
+          if (section.ending) expect(section.passes, `${key} ending`).toBe(endingPasses(section.ending, chords));
+          else expect(passChoices(section.type, chords), `${key} ${section.type}`).toContain(section.passes);
         }
-        const choruses = song.sections.filter((s) => s.type === 'chorus').map((s) => s.passes);
+        const choruses = song.sections.filter((s) => s.type === 'chorus' && !s.ending).map((s) => s.passes);
         expect(new Set(choruses).size, `${key} ${song.shapeId} choruses`).toBeLessThanOrEqual(1);
         const verses = song.sections.filter((s) => s.type === 'verse').map((s) => s.passes);
         if (verses.length > 1) expect(Math.max(...verses) - Math.min(...verses), `${key} verses`).toBeLessThanOrEqual(1);
@@ -442,7 +447,9 @@ describe('dealOf (THE_CATALOGUE §1.5, a setlist deals its progressions round)',
     for (const key of WORLD_KEYS) {
       // Song n is at place n for the opener and the first lap of the setlist.
       const played = (type: SectionType) => songsOf(key).map((song) => progressionFor(song, type)!);
-      for (const type of everySong) {
+      // A song with a fade ending plays no outro (THE_CATALOGUE Task 12), so the outro's turn is read where it is
+      // played, by the case above.
+      for (const type of everySong.filter((t) => t !== 'outro')) {
         const count = taggedFor(type).length;
         const byPlace = played(type);
         expect(byPlace.length, key).toBeGreaterThanOrEqual(count);
@@ -688,6 +695,7 @@ describe('castGroups (spec §1.7, the turn by song)', () => {
 const songOfShape = (shape: SongShape): Song => ({
   shapeId: shape.id,
   sections: shape.sections.map((type) => ({ type, progressionId: 'unread', passes: 1 })),
+  ending: 'outro',
 });
 
 describe('castOf (spec §1.7, a section players)', () => {
@@ -1523,6 +1531,179 @@ describe('chordRowAt (spec §1.10)', () => {
     expect(chordRowAt(undefined, 0, envAt(60))).toBe(0);
     expect(chordRowAt(undefined, 977, envAt(60))).toBe(0);
   });
+});
+
+// ========================================
+// A SONG'S ENDING (docs/specs/THE_CATALOGUE.md §1.8, §1.10)
+// ========================================
+
+/** The shapes by id, the opener's among them. */
+const SHAPE_OF = new Map([OPENER, ...SHAPES].map((s) => [s.id, s]));
+
+/** 3,000 keys beyond the grid, for the roll's shares. */
+const ROLL_SWEEP = Array.from({ length: 3000 }, (_, i) => `roll-probe:${i}`);
+
+/** Every slot of every key of `keys`: the songs a roll is read over (the opener is always plain). */
+const slotsOver = (keys: readonly string[]): Song[] => keys.flatMap(slotsOf);
+
+/** The share of `songs` that `test` holds for. */
+const shareWhere = (songs: readonly Song[], test: (song: Song) => boolean) => songs.filter(test).length / songs.length;
+
+/** The first song on the grid, through two laps of each setlist, whose ending is `kind`, with its key and its number. */
+function firstWithEnding(kind: 'thin' | 'fade'): { key: string; n: number; song: Song } {
+  for (const key of WORLD_KEYS) {
+    for (let n = 1; n <= 2 * setlistSizeOf(key); n += 1) {
+      const song = songOf(key, n);
+      if (song.ending === kind) return { key, n, song };
+    }
+  }
+  throw new Error(`no song on the grid ends ${kind}`);
+}
+
+describe('endingPasses (THE_CATALOGUE §1.10, the ending chorus s passes)', () => {
+  it.each([
+    [4, 4, 3],
+    [5, 3, 2],
+    [8, 2, 2],
+  ])('on a progression of %i chords: %i passes thinning, %i fading', (chords, thin, fade) => {
+    expect(endingPasses('thin', chords)).toBe(thin);
+    expect(endingPasses('fade', chords)).toBe(fade);
+  });
+
+  it('is two passes at the least, however long the progression', () => {
+    for (const chords of [9, 12, 16, 40]) {
+      expect(endingPasses('thin', chords)).toBe(2);
+      expect(endingPasses('fade', chords)).toBe(2);
+    }
+  });
+
+  it('runs about 16 chords thinning and 12 fading: the target over the chords, rounded', () => {
+    expect(endingPasses('thin', 1)).toBe(16);
+    expect(endingPasses('thin', 3)).toBe(5);
+    expect(endingPasses('fade', 1)).toBe(12);
+    expect(endingPasses('fade', 3)).toBe(4);
+  });
+});
+
+describe("a song's ending (THE_CATALOGUE §1.8, §1.10, Task 12)", () => {
+  it('ends a song with a fade ending on a chorus: the song s own chorus progression, marked fade, its passes from endingPasses', () => {
+    const { key, song } = firstWithEnding('fade');
+    const last = song.sections[song.sections.length - 1];
+    const chorus = song.sections.find((s) => s.type === 'chorus' && !s.ending)!;
+    expect(last.type, key).toBe('chorus');
+    expect(last.ending, key).toBe('fade');
+    expect(last.progressionId, key).toBe(chorus.progressionId);
+    expect(last.passes, key).toBe(endingPasses('fade', chordsOf(chorus.progressionId)));
+  });
+
+  it('ends a song with a thinning ending on a chorus marked thin, on the song s chorus progression', () => {
+    const { key, song } = firstWithEnding('thin');
+    const last = song.sections[song.sections.length - 1];
+    const chorus = song.sections.find((s) => s.type === 'chorus' && !s.ending)!;
+    expect([last.type, last.ending, last.progressionId], key).toEqual(['chorus', 'thin', chorus.progressionId]);
+    expect(last.passes, key).toBe(endingPasses('thin', chordsOf(chorus.progressionId)));
+  });
+
+  it('lays a song with an ending out on its shape with a chorus in the outro s place, and a plain song on its shape', () => {
+    for (const key of WORLD_KEYS) {
+      for (const song of songsOf(key)) {
+        const shape = SHAPE_OF.get(song.shapeId)!.sections;
+        const types = song.sections.map((s) => s.type);
+        if (song.ending === 'outro') {
+          expect(types, key).toEqual(shape);
+          expect(song.sections.some((s) => s.ending), key).toBe(false);
+        } else {
+          expect(shape[shape.length - 1], key).toBe('outro');
+          expect(types, key).toEqual([...shape.slice(0, -1), 'chorus']);
+          expect(song.sections.filter((s) => s.ending).length, key).toBe(1);
+        }
+      }
+    }
+  });
+
+  it('keeps the sections before an ending as the same draws give them: only the last section differs from a plain song s', () => {
+    // A plain song of the same shape and progressions would have its outro last; the passes before it are the song's.
+    for (const key of WORLD_KEYS) {
+      for (const song of songsOf(key).filter((s) => s.ending !== 'outro')) {
+        for (const section of song.sections.slice(0, -1)) {
+          expect(section.ending, key).toBeUndefined();
+          expect(passChoices(section.type, chordsOf(section.progressionId)), key).toContain(section.passes);
+        }
+      }
+    }
+  });
+
+  it('always ends the opener on its plain outro', () => {
+    for (const key of [...WORLD_KEYS, ...ROLL_SWEEP]) {
+      const opener = songOf(key, 0);
+      expect(opener.ending, key).toBe('outro');
+      expect(opener.sections[opener.sections.length - 1].type, key).toBe('outro');
+    }
+  });
+
+  it('rolls the three endings in ENDING_ODDS shares over 3,000 keys, within 0.03', () => {
+    const songs = slotsOver(ROLL_SWEEP);
+    const [outro, thin, fade] = ENDING_ODDS;
+    expect(Math.abs(shareWhere(songs, (s) => s.ending === 'outro') - outro)).toBeLessThan(0.03);
+    expect(Math.abs(shareWhere(songs, (s) => s.ending === 'thin') - thin)).toBeLessThan(0.03);
+    expect(Math.abs(shareWhere(songs, (s) => s.ending === 'fade') - fade)).toBeLessThan(0.03);
+  });
+
+  // Thinning and fading have the same first-cut odds, so the shares cannot tell them apart: odds of all one kind can.
+  // A fresh copy of the module on mocked constants, unmocked after.
+  it.each([
+    [[1, 0, 0], 'outro'],
+    [[0, 1, 0], 'thin'],
+    [[0, 0, 1], 'fade'],
+  ] as const)('reads ENDING_ODDS in the order outro, thin, fade: on %j every slot ends %s', async (odds, kind) => {
+    vi.resetModules();
+    vi.doMock('../constants', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('../constants')>()),
+      ENDING_ODDS: odds,
+    }));
+    try {
+      const form = await import('./songForm');
+      for (const key of WORLD_KEYS.slice(0, 20)) {
+        for (let n = 1; n <= 4; n += 1) expect(form.songOf(key, n).ending, `${key} song ${n}`).toBe(kind);
+        expect(form.songOf(key, 0).ending, key).toBe('outro');
+      }
+    } finally {
+      vi.doUnmock('../constants');
+      vi.resetModules();
+    }
+  });
+
+  it('gives a song that comes round again the same ending', () => {
+    for (const key of WORLD_KEYS) {
+      const size = setlistSizeOf(key);
+      for (let n = 1; n <= size; n += 1) {
+        for (let lap = 1; lap <= 3; lap += 1) expect(songOf(key, n + lap * size).ending, `${key} song ${n}`).toBe(songOf(key, n).ending);
+      }
+    }
+  });
+
+  it.each(['thin', 'fade'] as const)(
+    'plays the chorus s rows round through a %s ending chorus, and holds its last row in the break',
+    (kind) => {
+      const { key, n } = firstWithEnding(kind);
+      const env: SongEnv = { bpm: 60, worldKey: key };
+      // Step from the opener to song n's ending chorus, then through it and its break.
+      let now = openSong(0, env, R.four);
+      for (let m = 0; !(now.songIndex === n && songOf(key, n).sections[now.section.index]?.ending); m += 1) {
+        now = stepSong(now, m, env, R.four);
+      }
+      const ending = now.section;
+      const rows = PROGRESSIONS.find((p) => p.id === songOf(key, n).sections[ending.index].progressionId)!.chords;
+      for (let bar = 0; bar < ending.bars; bar += 1) {
+        expect(chordRowAt(now, ending.start + bar, env), `${key} bar ${bar}`).toBe(rows[Math.floor(bar / ending.hold) % rows.length]);
+      }
+      const gap = stepSong(now, ending.start + ending.bars, env, R.four);
+      expect(gap.section.index).toBe(songOf(key, n).sections.length);
+      for (let bar = 0; bar < gap.section.bars; bar += 1) {
+        expect(chordRowAt(now, gap.section.start + bar, env)).toBe(rows[rows.length - 1]);
+      }
+    },
+  );
 });
 
 // ========================================

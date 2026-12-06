@@ -36,18 +36,24 @@ export interface SongShape {
 /** Who a section type has out (spec §1.7): groups of its own, or the players of the section beside it. */
 export type CastRow = { out: readonly CastRole[] } | { borrows: 'next' | 'before' };
 
+/** How a song ends (docs/specs/THE_CATALOGUE.md §1.8): its shape's outro, or the ending chorus thinning or fading. */
+export type SongEnding = 'outro' | 'thin' | 'fade';
+
 /** One section of a song as its slot drew it (spec §1.6): its type, its progression and its passes. */
 export interface SongSection {
   type: SectionType;
   progressionId: string;
   passes: number;
+  /** The ending chorus (THE_CATALOGUE §1.10): the song's last section, in place of its outro, thinning or fading. */
+  ending?: 'thin' | 'fade';
 }
 
-/** A song as the world's key draws it (spec §1.6): its shape and each section's draws. It has no break of its own: the
- *  break is the same for every song (docs/specs/THE_CATALOGUE.md §1.7, gapBars). */
+/** A song as the world's key draws it (spec §1.6): its shape, each section's draws, and its ending (THE_CATALOGUE
+ *  §1.8). It has no break of its own: the break is the same for every song (THE_CATALOGUE §1.7, gapBars). */
 export interface Song {
   shapeId: string;
   sections: readonly SongSection[];
+  ending: SongEnding;
 }
 
 /** One group a section has out (docs/specs/HOW_BUSY.md §1.5): its robots, its spell and how it plays. Plain JSON.

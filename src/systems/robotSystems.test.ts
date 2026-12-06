@@ -1260,13 +1260,15 @@ describe('stepSongLifecycle (roadmap 97)', () => {
 
     it('a group behind stays out through a two-chord section, and goes home after it, not before', () => {
       // World 376:-446's second song: its chorus 228-259, a chorus outro of two chords (four bars at a hold of 2) that
-      // borrows the chorus's groups, a verse intro of two chords that borrows the verse's, the verse and the outro.
+      // borrows the chorus's groups, a verse intro of two chords that borrows the verse's, the verse and its ending
+      // chorus (THE_CATALOGUE Task 12: the song rolls an ending).
       const chorus = laidOn(228);
       const ahead = forecast(chorus, ENV, rosterOf());
-      const types = songOf('376:-446', 1).sections.map((s) => s.type);
-      expect([chorus.songIndex, ...[chorus.section, ...ahead.slice(0, 4)].map((s) => types[s.index])]).toEqual([
-        1, 'chorus', 'chorusOutro', 'verseIntro', 'verse', 'outro',
+      const sections = songOf('376:-446', 1).sections;
+      expect([chorus.songIndex, ...[chorus.section, ...ahead.slice(0, 4)].map((s) => sections[s.index].type)]).toEqual([
+        1, 'chorus', 'chorusOutro', 'verseIntro', 'verse', 'chorus',
       ]);
+      expect(sections[ahead[3].index].ending).toBeDefined();
       expect(chorus.section.start).toBe(228);
       expect(ahead.slice(0, 2).map((s) => [s.start, s.bars / s.hold])).toEqual([[260, 2], [264, 2]]);
       // Company C and company A are out behind company B in the chorus and its outro, each for all of it; C is in front
@@ -1276,10 +1278,12 @@ describe('stepSongLifecycle (roadmap 97)', () => {
           ['b1,b2', s.start, s.start + s.bars - 1], ['c1', s.start, s.start + s.bars - 1], ['a1,a2', s.start, s.start + s.bars - 1],
         ]);
       }
-      const at = walk(Object.fromEntries(outOn(chorus.section, 228).map((id) => [id, out])), chorus, 228, 296);
-      // C: one run from the chorus to the outro's last bar, through both two-chord sections.
-      for (let m = 228; m < 295 - LEAD; m++) expect(at(m, 'c1'), `m${m}`).toBe(DockingState.Active);
-      expect([at(295 - LEAD, 'c1'), at(296, 'c1')]).toEqual([DockingState.Recalled, DockingState.Docked]);
+      // The song's last bar: its ending chorus's.
+      const last = ahead[3].start + ahead[3].bars - 1;
+      const at = walk(Object.fromEntries(outOn(chorus.section, 228).map((id) => [id, out])), chorus, 228, last + 1);
+      // C: one run from the chorus to the song's last bar, through both two-chord sections.
+      for (let m = 228; m < last - LEAD; m++) expect(at(m, 'c1'), `m${m}`).toBe(DockingState.Active);
+      expect([at(last - LEAD, 'c1'), at(last + 1, 'c1')]).toEqual([DockingState.Recalled, DockingState.Docked]);
       // B: out through the chorus outro, home on the verse intro's bar line, not on the chorus outro's.
       for (const id of ['b1', 'b2']) {
         for (let m = 228; m <= 263; m++) expect(isOut(at(m, id)), `${id} m${m}`).toBe(true);

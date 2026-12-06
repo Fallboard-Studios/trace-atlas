@@ -256,6 +256,13 @@ export const SETLIST_MAX = 4;
  *  and come back out for the next song's first. The same for every song, never drawn. */
 export const GAP_SECONDS = 5;
 export const GAP_BARS_MIN = 2;
+/** A song's ending (THE_CATALOGUE §1.8, first cuts): the plain outro, the thinning fade and the master fade, their odds
+ *  laid end to end on one draw of the song's stream. The opener takes the draw and always ends plainly. */
+export const ENDING_ODDS = [0.7, 0.15, 0.15] as const;
+/** The ending chorus's length (THE_CATALOGUE §1.10, first cuts): about this many chords thinning and fading, its passes
+ *  the target over its progression's chords, rounded, at least two. */
+export const ENDING_THIN_CHORDS = 16;
+export const ENDING_FADE_CHORDS = 12;
 
 // ========================================
 // HOW BUSY (docs/specs/HOW_BUSY.md §7.3)

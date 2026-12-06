@@ -343,9 +343,9 @@ describe('the song sim (roadmap 97 Task 26)', () => {
 function handTrace(): SongSimWorld {
   const sec = (type: SectionType) => ({ type, progressionId: 'p', passes: 1 });
   const songs: Song[] = [
-    { shapeId: 'opener', sections: [sec('intro'), sec('chorus'), sec('outro')] },
-    { shapeId: 'back-to-verse', sections: [sec('verse'), sec('chorus'), sec('outro')] },
-    { shapeId: 'bridge', sections: [sec('verse')] },
+    { shapeId: 'opener', sections: [sec('intro'), sec('chorus'), sec('outro')], ending: 'outro' },
+    { shapeId: 'back-to-verse', sections: [sec('verse'), sec('chorus'), sec('outro')], ending: 'outro' },
+    { shapeId: 'bridge', sections: [sec('verse')], ending: 'outro' },
   ];
   /** A group: out for the whole section, unless its spell is given. */
   type Group = { ids: string[]; spell?: [number, number] };

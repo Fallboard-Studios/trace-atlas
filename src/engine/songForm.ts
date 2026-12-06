@@ -6,6 +6,9 @@
 import alea from 'alea';
 import {
   BEATS_PER_MEASURE,
+  ENDING_FADE_CHORDS,
+  ENDING_ODDS,
+  ENDING_THIN_CHORDS,
   GAP_BARS_MIN,
   GAP_SECONDS,
   HOLD_FAST_FROM_BPM,
@@ -25,7 +28,18 @@ import type { SongBands } from '../data/bands/bandKeys';
 import { sectionMapsOf } from './songMap';
 import { borrowGroups, layGroups } from './sectionGroups';
 import type { Robot } from '../types/Robot';
-import type { CastRole, LaidSection, Progression, SectionType, Song, SongPin, SongSection, SongShape, SongState } from '../types/song';
+import type {
+  CastRole,
+  LaidSection,
+  Progression,
+  SectionType,
+  Song,
+  SongEnding,
+  SongPin,
+  SongSection,
+  SongShape,
+  SongState,
+} from '../types/song';
 
 /** What the form reads of the world each measure (§4): the tempo, the key its setlist is drawn from, and the theme's
  *  song bands its maps are drawn in (docs/specs/HOW_BUSY.md §1.3). */
@@ -83,6 +97,14 @@ export function passChoices(type: SectionType, chordCount: number): number[] {
     case 'chorusOutro':
       return [1];
   }
+}
+
+/** The ending chorus's passes on a progression of `chordCount` chords (docs/specs/THE_CATALOGUE.md §1.10): its target
+ *  in chords (ENDING_THIN_CHORDS thinning, ENDING_FADE_CHORDS fading) over the chords, rounded, at least two. So the
+ *  ending runs about as long whatever its progression's length. */
+export function endingPasses(kind: 'thin' | 'fade', chordCount: number): number {
+  const target = kind === 'thin' ? ENDING_THIN_CHORDS : ENDING_FADE_CHORDS;
+  return Math.max(2, Math.round(target / chordCount));
 }
 
 /** A section's bars (§1.4): its progression's chords times its hold times its passes. */
@@ -164,18 +186,27 @@ function dealtFor(shape: SongShape, place: number, deal: Deal): Map<SectionType,
 
 /**
  * One song of `shape` from `rand` (§1.6), on the progressions the deal hands its place (THE_CATALOGUE §1.5). A fixed
- * number of draws for a shape, whatever they are used for: one for the chorus's passes, and one a section of the shape
- * for its passes (a verse reads its own, so each verse draws; the rest have one choice).
+ * number of draws for a shape, whatever they are used for: one for the chorus's passes, one a section of the shape for
+ * its passes (a verse reads its own, so each verse draws; the rest have one choice), and one for its ending
+ * (THE_CATALOGUE §1.8). Song 0, the `opener`, takes the ending's draw and ends plainly whatever it is.
  */
-function drawSong(rand: () => number, shape: SongShape, progressionOf: ReadonlyMap<SectionType, Progression>): Drawn {
-  const draws: SongDraws = { chorus: rand(), sections: shape.sections.map(() => rand()) };
+function drawSong(
+  rand: () => number,
+  shape: SongShape,
+  progressionOf: ReadonlyMap<SectionType, Progression>,
+  opener: boolean,
+): Drawn {
+  const draws: SongDraws = { chorus: rand(), sections: shape.sections.map(() => rand()), ending: rand(), opener };
   return { shape, progressions: progressionOf, draws, song: songFrom(shape, progressionOf, draws) };
 }
 
-/** A song's own draws as its stream settled, after any redraw: what its passes are picked by. */
+/** A song's own draws as its stream settled, after any redraw: what its passes and its ending are picked by, and
+ *  whether it is song 0, which always ends plainly (THE_CATALOGUE §1.8). */
 interface SongDraws {
   chorus: number;
   sections: readonly number[];
+  ending: number;
+  opener: boolean;
 }
 
 /** A song as its place drew it (THE_CATALOGUE §1.6): its shape, its dealt progressions, its draws, and the song they
@@ -187,22 +218,46 @@ interface Drawn {
   song: Song;
 }
 
-/** The song `shape` makes on `progressionOf` and `draws`: each section's progression its type's, its passes picked from
- *  that progression's choices by its draw (every chorus by the one chorus draw). */
+/** A song's ending on a draw from 0 to 1 (THE_CATALOGUE §1.8): the plain outro, the thinning fade or the master fade, on
+ *  ENDING_ODDS laid end to end. */
+function endingOn(draw: number): SongEnding {
+  const [outro, thin] = ENDING_ODDS;
+  if (draw < outro) return 'outro';
+  return draw < outro + thin ? 'thin' : 'fade';
+}
+
+/**
+ * The song `shape` makes on `progressionOf` and `draws`: each section's progression its type's, its passes picked from
+ * that progression's choices by its draw (every chorus by the one chorus draw), and its ending by the ending's draw,
+ * plain for the opener. Under a thinning or a master fade the shape's last section, its outro, is the ending chorus
+ * (THE_CATALOGUE §1.10): a chorus on the song's chorus progression, marked with its kind, its passes from endingPasses.
+ * A shape with no chorus has none to end on, and ends plainly (no shipped shape lacks one).
+ */
 function songFrom(shape: SongShape, progressionOf: ReadonlyMap<SectionType, Progression>, draws: SongDraws): Song {
-  const sections = shape.sections.map((type, i) => {
+  const chorus = progressionOf.get('chorus');
+  const ending = draws.opener || !chorus ? 'outro' : endingOn(draws.ending);
+  const sections: SongSection[] = shape.sections.map((type, i) => {
     const progression = progressionOf.get(type)!;
     const choices = passChoices(type, progression.chords.length);
     const passes = pick(choices, type === 'chorus' ? draws.chorus : draws.sections[i]);
     return { type, progressionId: progression.id, passes };
   });
-  return { shapeId: shape.id, sections };
+  if (ending !== 'outro' && chorus) {
+    sections[sections.length - 1] = {
+      type: 'chorus',
+      progressionId: chorus.id,
+      passes: endingPasses(ending, chorus.chords.length),
+      ending,
+    };
+  }
+  return { shapeId: shape.id, sections, ending };
 }
 
 /** Whether two songs are alike in every draw. */
 function sameSong(a: Song, b: Song): boolean {
   return (
     a.shapeId === b.shapeId &&
+    a.ending === b.ending &&
     a.sections.length === b.sections.length &&
     a.sections.every((s, i) => s.progressionId === b.sections[i].progressionId && s.passes === b.sections[i].passes)
   );
@@ -247,16 +302,16 @@ function setlistOf(worldKey: string): Setlist {
     const slotRand = alea(`${worldKey}:song:slot:${i}`);
     const shape = order[i % order.length];
     const progressions = dealtFor(shape, i + 1, deal);
-    let song = drawSong(slotRand, shape, progressions);
+    let song = drawSong(slotRand, shape, progressions, false);
     for (let redraws = 0; slots.some((earlier) => sameSong(earlier.song, song.song)); redraws += 1) {
       if (redraws === SLOT_REDRAWS_MAX) {
         throw new Error(`songForm: slot ${i} of ${worldKey} matched an earlier song ${SLOT_REDRAWS_MAX} times; the tables allow too few ${shape.id} songs`);
       }
-      song = drawSong(slotRand, shape, progressions);
+      song = drawSong(slotRand, shape, progressions, false);
     }
     slots.push(song);
   }
-  const opener = drawSong(alea(`${worldKey}:song:opener`), OPENER, dealtFor(OPENER, 0, deal));
+  const opener = drawSong(alea(`${worldKey}:song:opener`), OPENER, dealtFor(OPENER, 0, deal), true);
   const setlist = { opener, slots, deal, openerAs: new Map<string, Drawn>() };
   setlistsByKey.set(worldKey, setlist);
   return setlist;
@@ -320,7 +375,7 @@ function openerIn(worldKey: string, setlist: Setlist, shape: SongShape): Drawn {
   if (shape === OPENER) return setlist.opener;
   let drawn = setlist.openerAs.get(shape.id);
   if (!drawn) {
-    drawn = drawSong(alea(`${worldKey}:song:opener`), shape, dealtFor(shape, 0, setlist.deal));
+    drawn = drawSong(alea(`${worldKey}:song:opener`), shape, dealtFor(shape, 0, setlist.deal), true);
     setlist.openerAs.set(shape.id, drawn);
   }
   return drawn;
