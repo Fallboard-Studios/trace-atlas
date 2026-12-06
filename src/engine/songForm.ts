@@ -209,6 +209,8 @@ interface Setlist {
   opener: Drawn;
   slots: Drawn[];
   deal: Deal;
+  /** Song 0 in another shape, for a pinned world (THE_CATALOGUE §1.6), by the shape's id: drawn on first asking. */
+  openerAs: Map<string, Drawn>;
 }
 
 const setlistsByKey = new Map<string, Setlist>();
@@ -251,7 +253,7 @@ function setlistOf(worldKey: string): Setlist {
     slots.push(song);
   }
   const opener = drawSong(alea(`${worldKey}:song:opener`), OPENER, dealtFor(OPENER, 0, deal));
-  const setlist = { opener, slots, deal };
+  const setlist = { opener, slots, deal, openerAs: new Map<string, Drawn>() };
   setlistsByKey.set(worldKey, setlist);
   return setlist;
 }
@@ -276,13 +278,15 @@ export function dealOf(worldKey: string): Record<SectionType, string[]> {
  *
  * With `pin` (THE_CATALOGUE §1.6), every section of a pinned type plays the pinned progression, tagged for that type or
  * not, its passes picked by the song's own draw from that progression's choices; nothing else of the song moves. A
- * part the tables do not know is ignored (pinFaults names it). The memo stays the unpinned world's: a pinned song is
- * worked out from it on each read. A copy either way, so the memo stays as drawn.
+ * part the tables do not know is ignored (pinFaults names it). Song 0 takes the shape firstShapeFor gives, drawn from
+ * the opener's own stream for that shape with place 0's deal, so a pinned type the opener lacks is heard first. The
+ * memo stays the unpinned world's: a pinned song is worked out from it on each read. A copy either way, so the memo
+ * stays as drawn.
  */
 export function songOf(worldKey: string, songIndex: number, pin?: SongPin | null): Song {
-  const { opener, slots } = setlistOf(worldKey);
-  const drawn = songIndex < 1 ? opener : slots[(songIndex - 1) % slots.length];
+  const setlist = setlistOf(worldKey);
   const pinned = pinnedProgressions(pin);
+  const drawn = songIndex < 1 ? openerIn(worldKey, setlist, firstShapeFor(openingOrder(pin))) : setlist.slots[(songIndex - 1) % setlist.slots.length];
   let song = drawn.song;
   if (pinned.size > 0) song = songFrom(drawn.shape, new Map([...drawn.progressions, ...pinned]), drawn.draws);
   return { ...song, sections: song.sections.map((s) => ({ ...s })) };
@@ -292,7 +296,41 @@ export function songOf(worldKey: string, songIndex: number, pin?: SongPin | null
  *  not one. */
 const sectionTypeOf = (name: string): SectionType | undefined => SECTION_TYPES.find((type) => type === name);
 
-/** The progressions a pin names that the tables know, by type (THE_CATALOGUE §1.6). */
+/**
+ * The shape a pinned world's song 0 takes (THE_CATALOGUE §1.6): of the opener and the three shapes, in the tables'
+ * order, the first that holds every one of `types`; failing that, the first that holds the first of them, the type the
+ * world opens on. With none, the opener.
+ */
+function firstShapeFor(types: readonly SectionType[]): SongShape {
+  const shapes = [OPENER, ...SHAPES];
+  return (
+    shapes.find((shape) => types.every((type) => shape.sections.includes(type))) ??
+    shapes.find((shape) => shape.sections.includes(types[0])) ??
+    OPENER
+  );
+}
+
+/** Song 0 of `worldKey` in `shape`: the opener as drawn, or for another shape the opener's own stream drawn for it with
+ *  place 0's deal (THE_CATALOGUE §1.6), kept on the setlist once drawn. */
+function openerIn(worldKey: string, setlist: Setlist, shape: SongShape): Drawn {
+  if (shape === OPENER) return setlist.opener;
+  let drawn = setlist.openerAs.get(shape.id);
+  if (!drawn) {
+    drawn = drawSong(alea(`${worldKey}:song:opener`), shape, dealtFor(shape, 0, setlist.deal));
+    setlist.openerAs.set(shape.id, drawn);
+  }
+  return drawn;
+}
+
+/** The pinned types a world tries to open on, in turn (THE_CATALOGUE §1.6): the pin's first part when it is a type
+ *  pinned to a progression the tables know, then the other such types as the pin names them. None without one. */
+function openingOrder(pin: SongPin | null | undefined): SectionType[] {
+  const types = [...pinnedProgressions(pin).keys()];
+  const first = types.find((type) => type === pin?.opensOn);
+  return first ? [first, ...types.filter((type) => type !== first)] : types;
+}
+
+/** The progressions a pin names that the tables know, by type, in the order the pin names them (THE_CATALOGUE §1.6). */
 function pinnedProgressions(pin: SongPin | null | undefined): Map<SectionType, Progression> {
   const pinned = new Map<SectionType, Progression>();
   for (const [name, id] of Object.entries(pin?.progressions ?? {})) {
@@ -545,9 +583,20 @@ function nextPlace(song: SongState, env: SongEnv): { songIndex: number; index: n
     : { songIndex: song.songIndex, index: song.section.index + 1 };
 }
 
-/** The opener's first section laid out on `start` (§1.11): song 0, its intro, its groups from the roster now. */
+/**
+ * The opener's first section laid out on `start` (§1.11): song 0, its intro, its groups from the roster now.
+ *
+ * Under a pin (THE_CATALOGUE §1.6), song 0's first section of the first type in openingOrder that it has: the type
+ * the pin's first part names, else the next pinned type; with none, its first section, as without a pin. A borrower
+ * opened on is laid as any is, beside its neighbour, which for one that borrows the section before sits on the bars
+ * before `start`.
+ */
 export function openSong(start: number, env: SongEnv, roster: readonly CastRobot[]): SongState {
-  return { songIndex: 0, section: layOut(0, 0, start, layingOf(env, roster)) };
+  const sections = songOf(env.worldKey, 0, env.pin).sections;
+  const index = openingOrder(env.pin)
+    .map((type) => sections.findIndex((section) => section.type === type))
+    .find((at) => at >= 0);
+  return { songIndex: 0, section: layOut(0, index ?? 0, start, layingOf(env, roster)) };
 }
 
 /**
