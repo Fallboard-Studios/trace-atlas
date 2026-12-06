@@ -22,10 +22,21 @@ import { readContextSeconds } from './nativeContext';
 import { DEFAULT_DYNAMICS } from './melodyGenerator';
 import { resolveArticulation } from './articulation';
 import { worldKeyOf } from '../utils/worldKey';
-import { clearBusLifts, dropGroupLevels, dropSeatLifts, groupLevelOf, liftOf, takeFloorLifts, takeGroupLevels, takeSeatLifts } from './audioEngine/busLifts';
+import {
+  clearBusLifts,
+  dropGroupLevels,
+  dropSeatLifts,
+  groupLevelOf,
+  liftOf,
+  songShareOf,
+  takeFloorLifts,
+  takeGroupLevels,
+  takeSeatLifts,
+  takeSongShare,
+} from './audioEngine/busLifts';
 import { entriesForStep, hasRegisteredMelodies, registerMelody, registeredEvents, unregisterMelody } from './audioEngine/melodyRegistry';
 import { seatsAt, type Seat } from './companySeats';
-import { ownIds, partsAt, type Part } from './sectionGroups';
+import { ownIds, partsAt, songShareOn, type Part } from './sectionGroups';
 import { currentSongBands, getBand } from '../data/bands/loadingContext';
 
 import { getRef } from '../utils/refs';
@@ -253,12 +264,15 @@ function continueStationFade(robotId: string, busGain: Tone.Gain): void {
  *  its course (docs/specs/PLAY_UNTIL_IN_THE_STATION.md §1.5). The loudness floor's lift multiplies all of it
  *  (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4): it is part of the robot's own level. Its group level
  *  (docs/specs/HOW_BUSY.md §1.9, §1.10; groupLevelOf) reads the Volume position at BEHIND_VOLUME for a group behind,
- *  before the taper, and multiplies in a fading group's share; the stored Volume and its slider do not move. Every
- *  bus-gain write goes through it. */
+ *  before the taper, and multiplies in a fading group's share; the stored Volume and its slider do not move. The
+ *  song's share (docs/specs/THE_CATALOGUE.md §1.12, A14; songShareOf) multiplies in on every bus alike, a robot in a
+ *  laid group or not: a master fade sinks them all, and the master gain stays the Volume control's. Every bus-gain
+ *  write goes through it. */
 function busGainTarget(robotId: string, masterVolume: number): number {
   const underHighlight = highlightedLive.size > 0 && !highlightedLive.has(robotId) ? HIGHLIGHT_DIP_GAIN : 1;
   const level = groupLevelOf(robotId);
-  return robotBusGain(masterVolume * level.volume) * level.share * underHighlight * liftOf(robotId) * stationFadeFactor(robotId);
+  const share = level.share * songShareOf();
+  return robotBusGain(masterVolume * level.volume) * share * underHighlight * liftOf(robotId) * stationFadeFactor(robotId);
 }
 
 /**
@@ -271,15 +285,19 @@ function busGainTarget(robotId: string, masterVolume: number): number {
  * server's `?floor=off` (utils/debugParams, spec Q5, A15; HOW_BUSY A17) it takes no lift and drops any lead's and every
  * group level, so every robot sits at its Volume.
  *
- * Hands back each robot whose lift or level moved, with whether it is written as a point (the robot's first floor
- * lift, or a fade's first step); `writeBusLifts` writes them.
+ * Last, the song's share (docs/specs/THE_CATALOGUE.md §1.12, A14, A17), from the same read, taken under `?floor=off`
+ * too: when it moves, every robot with a voice and no station fade joins the step's moved set, in a laid group or not,
+ * so each bus is still written once.
+ *
+ * Hands back each robot whose lift, level or share moved, with whether it is written as a point (the robot's first
+ * floor lift, or a fade's first step); `writeBusLifts` writes them.
  */
 function takeBusLifts(world: () => ActiveWorld, at: MusicPosition): ReadonlyMap<string, boolean> {
   const moved = new Map<string, boolean>();
-  if (isFloorOff()) {
+  const floorOff = isFloorOff();
+  if (floorOff) {
     for (const robotId of dropSeatLifts()) moved.set(robotId, false);
     for (const robotId of dropGroupLevels()) moved.set(robotId, false);
-    return moved;
   }
   if (compositeVoices.size === 0 || !hasRegisteredMelodies()) return moved;
   let read: ActiveWorld;
@@ -290,13 +308,18 @@ function takeBusLifts(world: () => ActiveWorld, at: MusicPosition): ReadonlyMap<
     return moved;
   }
   const { roster } = read;
+  const { seats, parts, share } = readOn(at.measure, read);
   const unfaded = [...compositeVoices.keys()].filter((robotId) => !stationFades.has(robotId));
-  for (const [robotId, first] of takeFloorLifts(unfaded, roster)) moved.set(robotId, first);
-  const { seats, parts } = readOn(at.measure, read);
-  for (const robotId of takeSeatLifts(at.measure, roster, seats, (id) => compositeVoices.has(id))) {
-    if (!moved.has(robotId)) moved.set(robotId, false);
+  if (!floorOff) {
+    for (const [robotId, first] of takeFloorLifts(unfaded, roster)) moved.set(robotId, first);
+    for (const robotId of takeSeatLifts(at.measure, roster, seats, (id) => compositeVoices.has(id))) {
+      if (!moved.has(robotId)) moved.set(robotId, false);
+    }
+    for (const [robotId, first] of takeGroupLevels(at, parts)) moved.set(robotId, first || (moved.get(robotId) ?? false));
   }
-  for (const [robotId, first] of takeGroupLevels(at, parts)) moved.set(robotId, first || (moved.get(robotId) ?? false));
+  if (takeSongShare(at, share) !== 'held') {
+    for (const robotId of unfaded) if (!moved.has(robotId)) moved.set(robotId, false);
+  }
   return moved;
 }
 
@@ -928,12 +951,17 @@ function activeWorld(): ActiveWorld {
 }
 
 /** What a measure plays by, worked out on its first read (docs/specs/COMPANY_MELODY.md §1.4, A5; docs/specs/HOW_BUSY.md
- *  §1.7): the companies' seats, each robot's part in the section the measure falls in, and the song's place. */
+ *  §1.7): the companies' seats, each robot's part in the section the measure falls in, the song's place, and the song's
+ *  share of every bus at the bar's start and at its end (docs/specs/THE_CATALOGUE.md §1.12; 1 and 1 with no song). */
 export interface MeasureRead {
   seats: ReadonlyMap<string, Seat>;
   parts: ReadonlyMap<string, Part>;
   place: number;
+  share: readonly [number, number];
 }
+
+/** The song's share with no song: every bus at its level. */
+const FULL_SHARE: readonly [number, number] = [1, 1];
 
 // The reads of the measures read most recently (roadmap 99 Task 13; HOW_BUSY Task 25): measure → its MeasureRead, as
 // the measure's first read found the store. Read once a measure, so a company edit, a member docking mid-measure or a
@@ -969,6 +997,7 @@ function readOn(measure: number, world: ActiveWorld): MeasureRead {
       seats: seatsAt(world.roster, at ? ownIds(at.section) : undefined),
       parts: at ? partsAt(at.section, measure) : NO_PARTS,
       place: at ? songPlace(world.worldKey, at.songIndex) : 0,
+      share: at ? songShareOn(at.section, measure) : FULL_SHARE,
     };
     if (readsForMeasure.size >= READS_KEPT) readsForMeasure.delete(readsForMeasure.keys().next().value!);
     readsForMeasure.set(measure, read);
