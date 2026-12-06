@@ -252,6 +252,69 @@ describe('tallyBusyRun: the done-when, in numbers (HOW_BUSY §5.3, §5.5)', () =
   });
 });
 
+/**
+ * World E, key 5:7: two songs of shape-f (chorus, verse, chorus, then the ending chorus), each the same up to its
+ * ending. The first chorus is 55, the verse 40 with e2 joining partway on its fifth bar (in at full, for 8 bars, 32 s),
+ * the last real chorus 60; e1 alone in every chorus. Song 0 ends thinning (50, three groups, e2 and e3 leaving partway
+ * after 6 and 4 bars), song 1 fading (70, three groups out to its last bar).
+ */
+const E = (() => {
+  const shapeF = (ending: 'thin' | 'fade'): Song => ({
+    shapeId: 'shape-f',
+    sections: [
+      { type: 'chorus', progressionId: 'p', passes: 1 },
+      { type: 'verse', progressionId: 'p', passes: 1 },
+      { type: 'chorus', progressionId: 'p', passes: 1 },
+      { type: 'chorus', progressionId: 'p', passes: 1, ending },
+    ],
+    ending,
+  });
+  const songAt = (start: number, ending: LaidSection): LaidSection[] => [
+    laid(0, start, 8, [55, 55], 1, [group(['e1'], start, start + 7, 1)]),
+    laid(1, start + 8, 12, [40, 40], 1, [group(['e1'], start + 8, start + 19, 2), group(['e2'], start + 12, start + 19, 1)]),
+    laid(2, start + 20, 8, [60, 60], 1, [group(['e1'], start + 20, start + 27, 1)]),
+    ending,
+    gap(4, start + 36, 2),
+  ];
+  const song0 = songAt(0, { ...laid(3, 28, 8, [50, 50], 1, [group(['e1'], 28, 35, 2), group(['e2'], 28, 33, 1.5), group(['e3'], 28, 31, 1)]), ending: 'thin' });
+  const song1 = songAt(38, { ...laid(3, 66, 8, [70, 70], 1, [group(['e1'], 66, 73, 2), group(['e2'], 66, 73, 1.5), group(['e3'], 66, 73, 1)]), ending: 'fade' });
+  const trailing = laid(0, 76, 8, [10, 10], 1, [group(['e1'], 76, 83, 1)]);
+  return worldOf(5, 7, [shapeF('thin'), shapeF('fade'), song('shape-c', ['verse'])], [song0, song1], trailing);
+})();
+
+describe('tallyBusyRun: an ending chorus read apart (THE_CATALOGUE Task 22)', () => {
+  const row = tallyBusyRun([E], BANDS, PLAYERS);
+
+  it('compares a song s first chorus with its last real chorus, never its ending', () => {
+    // Both songs: 55 then 60, one group each. Song 0's thinning ending (50) is lower than the first chorus.
+    expect(row.chorusesRise).toEqual({ songs: 2, higherRating: 1, fuller: 1 });
+  });
+
+  it('places a song s highest rating outside its ending', () => {
+    // Song 1's fading ending is 70, its highest bar; the last real chorus (60) holds the song's highest rating.
+    expect(row.peaks).toEqual([{ shapeId: 'shape-f', songs: 2, places: [{ index: 2, type: 'chorus', songs: 2 }] }]);
+  });
+
+  it('counts no leave of a thinning ending as a leave partway, and no ending as a chorus long enough', () => {
+    expect(row.partway.joins).toEqual({ count: 2, least: 1, median: 1, most: 1 });
+    expect(row.partway.leaves).toEqual({ count: 2, least: 0, median: 0, most: 0 });
+    expect(row.partway.longEnough.sections).toBe(6);
+    expect(row.partway.shortestSeconds).toBe(32);
+    expect([row.partway.fades, row.partway.inAtFull]).toEqual([0, 2]);
+  });
+
+  it('counts the endings it read by kind', () => {
+    expect(row.endings).toEqual({ thin: 1, fade: 1 });
+    expect(tallyBusyRun([A, B], BANDS, PLAYERS).endings).toEqual({ thin: 0, fade: 0 });
+  });
+
+  it('still reads an ending s bars for who is out', () => {
+    // 8 + 12 + 8 + 8 bars a song; the thinning ending has 3 groups out on 4 bars, the fading one on 8.
+    expect(row.out.bars).toBe(72);
+    expect(row.out.groups.three).toBeCloseTo(12 / 72, 12);
+  });
+});
+
 describe('tallyBusyRun: who is out (HOW_BUSY §5.3)', () => {
   const row = tallyBusyRun([A, B], BANDS, PLAYERS);
 
