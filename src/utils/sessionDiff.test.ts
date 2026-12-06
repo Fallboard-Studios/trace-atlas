@@ -82,6 +82,8 @@ import { resolveLaneRateHz, resolveDelayTimeSeconds, resolveSyncedRateHz } from 
 import { lfoEngine } from '../engine/lfoEngine';
 import { AudioEngine } from '../engine/AudioEngine';
 import { DEFAULT_LOADING, useLoadingStore } from '../stores/loadingStore';
+import * as debugParams from './debugParams';
+import type { SongPin } from '../types/song';
 
 afterEach(() => {
   stopRobotLifecycle();
@@ -1883,6 +1885,28 @@ describe('applySessionPayload', () => {
     const saved = JSON.stringify(buildSessionPayload());
 
     expect(saved).not.toMatch(/"song"|songIndex|"section"/);
+  });
+
+  // The catalogue, Task 5 (docs/specs/THE_CATALOGUE.md §1.6): the pin is never saved. A pinned world starts on another
+  // section with other robots out, and its payload is the unpinned world's.
+  it('a pinned world s payload is the unpinned world s', () => {
+    const payloadOf = (pin: SongPin | null) => {
+      const spy = vi.spyOn(debugParams, 'getSongPin').mockReturnValue(pin);
+      try {
+        const localeId = setupWorld();
+        spawnInitialRoster(localeId);
+        spawnInitialCompanies(localeId);
+        for (let m = 1; m <= 12; m++) tickRobotLifecycle(localeId, m);
+        return { payload: buildSessionPayload(), song: useLocaleStore.getState().getLocaleById(localeId)!.song };
+      } finally {
+        spy.mockRestore();
+      }
+    };
+    const plain = payloadOf(null);
+    const pinned = payloadOf({ progressions: { bridge: 'far-side' }, opensOn: 'bridge' });
+    // Not vacuous: the pin moved the world.
+    expect(pinned.song).not.toEqual(plain.song);
+    expect(JSON.stringify(pinned.payload)).toBe(JSON.stringify(plain.payload));
   });
 
   // docs/specs/SONG_FORM.md §1.13 (roadmap 97 Task 3): the world tune's dial is gone. A save made while it existed

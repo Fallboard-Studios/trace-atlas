@@ -1,9 +1,12 @@
 // ========================================
 // IMPORTS
 // ========================================
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 
 import { companyIdsByIndex, generateSongStart, songStartState, spawnInitialCompanies, spawnInitialRoster } from './spawnSystem';
+import * as debugParams from '../utils/debugParams';
+import * as helpers from '../utils/helpers';
+import type { SongPin } from '../types/song';
 import { SIM_SEED_COORDS, simNoiseMap } from './lifecycleSim';
 import { stepSongLifecycle, type SongLifecycleSnapshot } from './robotSystems';
 import { castGroups, castOf, entranceOf, forecast, holdFor, openSong, runEnd, sectionBars, songOf, spellOf } from '../engine/songForm';
@@ -324,5 +327,83 @@ describe('spawnInitialRoster on the opener (roadmap 97 Task 31, spec §1.11)', (
   it('the song on the locale is plain JSON', () => {
     const { song } = spawnAt(SIM_SEED_COORDS[5], { bpm: 120, createdAtMeasure: 9 });
     expect(JSON.parse(JSON.stringify(song))).toEqual(song);
+  });
+});
+
+// The catalogue, Task 5 (docs/specs/THE_CATALOGUE.md §1.6): the start is handed the pin, so a pinned world starts on its
+// pinned section with that section's groups out; spawnInitialRoster reads the boot pin and warns what it ignores.
+describe('a pinned start (the catalogue, Task 5)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** A pin of one type, opened on. */
+  const pinOf = (type: string, id: string): SongPin => ({ progressions: { [type]: id }, opensOn: type });
+
+  /** Three pins the opener's first section is not: a chorus, a bridge (the opener has none) and a small section. */
+  const PINS: [string, string][] = [['chorus', 'lift'], ['bridge', 'far-side'], ['verseOutro', 'pre-chorus']];
+
+  it('starts on the pinned section, the form s own opening under the pin, those out on its first bar Active and the rest home', () => {
+    for (const c of SIM_SEED_COORDS.slice(0, 15)) {
+      for (const [type, id] of PINS) {
+        const pin = pinOf(type, id);
+        const env = { bpm: 87, worldKey: keyOf(c), pin };
+        const { entries, section } = generateSongStart(simNoiseMap(c.x, c.y), { ...env, startMeasure: 21 });
+        const where = `${keyOf(c)} ${type}:${id}`;
+        const song = songStartState(section, IDS);
+        // Read independently: the section the form opens a pinned world on, under IDS.
+        expect(song, where).toEqual(openSong(21, env, rosterUnderIds(c)));
+        const played = songOf(keyOf(c), 0, pin).sections[song.section.index];
+        expect({ type: played.type, progressionId: played.progressionId }, where).toEqual({ type, progressionId: id });
+        const out = new Set(outOn(song.section, 21));
+        expect(out.size, where).toBeGreaterThan(0);
+        entries.forEach((e, i) => expect(e.docking, `${where} #${i}`).toBe(out.has(IDS[i]) ? DockingState.Active : DockingState.Docked));
+      }
+    }
+  });
+
+  it('with a null pin, the start is the unpinned one', () => {
+    for (const c of SIM_SEED_COORDS.slice(0, 6)) {
+      const plain = startOf(c, 87, 21);
+      expect(generateSongStart(simNoiseMap(c.x, c.y), { bpm: 87, worldKey: keyOf(c), startMeasure: 21, pin: null }), keyOf(c)).toEqual(plain);
+      expect(plain.section.index, keyOf(c)).toBe(0);
+    }
+  });
+
+  /** A fresh locale at `c`, its roster spawned at 60 BPM from measure 0, under `pin` read at boot. */
+  let counter = 0;
+  function spawnPinned(c: { x: number; y: number }, pin: SongPin | null) {
+    vi.spyOn(debugParams, 'getSongPin').mockReturnValue(pin);
+    const id = `pinned-start-spawn-${counter++}`;
+    useLocaleStore.getState().addLocale('pelagos', {
+      id, attenuationStyleId: 'pelagos', name: id, coordinates: c, dayStartTimestamp: 0, createdAtMeasure: 0, robots: [], actors: [], companies: [],
+    });
+    spawnInitialRoster(id, { bpm: 60 });
+    return useLocaleStore.getState().getLocaleById(id)!;
+  }
+
+  it('spawnInitialRoster starts a world on the pin read at boot: its song and every robot s docking', () => {
+    for (const c of SIM_SEED_COORDS.slice(0, 8)) {
+      const pin = pinOf('bridge', 'far-side');
+      const locale = spawnPinned(c, pin);
+      const { entries, section } = generateSongStart(simNoiseMap(c.x, c.y), { bpm: 60, worldKey: keyOf(c), startMeasure: 0, pin });
+      expect(locale.song, keyOf(c)).toEqual(songStartState(section, locale.robots.map((r) => r.id)));
+      expect(songOf(keyOf(c), 0, pin).sections[locale.song!.section.index].type, keyOf(c)).toBe('bridge');
+      locale.robots.forEach((r, i) => expect(r.docking, `${keyOf(c)} #${i}`).toBe(entries[i].docking));
+    }
+  });
+
+  it('warns each part the tables do not know, once a world, and starts as the unpinned world does', () => {
+    const warn = vi.spyOn(helpers, 'devWarn').mockImplementation(() => {});
+    const c = SIM_SEED_COORDS[4];
+    const pin: SongPin = { progressions: { bogus: 'thing', chorus: 'no-such' }, opensOn: 'bogus' };
+    const locale = spawnPinned(c, pin);
+    expect(warn.mock.calls.map(([text]) => text)).toEqual([
+      'pin: "bogus" is not a section type; "bogus:thing" is ignored',
+      'pin: no progression is called "no-such"; "chorus:no-such" is ignored',
+    ]);
+    expect(locale.song).toEqual(songStartState(startOf(c, 60, 0).section, locale.robots.map((r) => r.id)));
+    // A pin the tables know warns nothing.
+    warn.mockClear();
+    spawnPinned(c, pinOf('chorus', 'lift'));
+    expect(warn).not.toHaveBeenCalled();
   });
 });

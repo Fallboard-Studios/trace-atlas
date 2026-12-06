@@ -18,7 +18,8 @@ import { outOn } from '../engine/sectionGroups';
 import { spawnInitialCompanies, spawnInitialRoster } from './spawnSystem';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
 import { withLoading } from '../data/bands/loadingContext';
-import type { LaidSection, SongState } from '../types/song';
+import * as debugParams from '../utils/debugParams';
+import type { LaidSection, SongPin, SongState } from '../types/song';
 import { useLocaleStore, DEFAULT_LOCALE } from '../stores/localeStore';
 import { useAudioStore } from '../stores/audioStore';
 import { DEFAULT_LOCALE_ID } from '../stores/attenuationStyleStore';
@@ -295,6 +296,30 @@ describe('robotSystems', () => {
       // Not Classic's: the theme moved the maps.
       expect(songs[0].section.map).not.toEqual(openSong(100, SONG_ENV, robots).section.map);
       expect(songs[2].section.map).not.toEqual(stepSong(SONG_INTRO, 112, SONG_ENV, robots).section.map);
+    });
+
+    // The catalogue, Task 5 (docs/specs/THE_CATALOGUE.md §1.6): the tick hands the pin read at boot to the form.
+    it('with a pin read at boot, opens and steps the pinned song: the Locale.song it writes is the form s under the pin', () => {
+      // A five-chord verse in place of the opener's chorus: other bars from the chorus on.
+      const pin: SongPin = { progressions: { chorus: 'long-climb' }, opensOn: 'chorus' };
+      const spy = vi.spyOn(debugParams, 'getSongPin').mockReturnValue(pin);
+      try {
+        const robots = setupSongWorld({}, null, 100);
+        const pinned: SongEnv = { ...SONG_ENV, pin };
+        const opened = openSong(100, pinned, robots);
+        tickRobotLifecycle(DEFAULT_LOCALE_ID, 100);
+        expect(localeSong()).toEqual(opened);
+        // The world opens on the pinned chorus, not the intro the unpinned world opens on.
+        expect(localeSong()!.section.index).toBe(1);
+        expect(songOf(SONG_ENV.worldKey, 0, pin).sections[1].progressionId).toBe('long-climb');
+        // Stepped to the section after it: laid under the pin.
+        const next = opened.section.start + opened.section.bars;
+        for (let m = 101; m <= next; m++) tickRobotLifecycle(DEFAULT_LOCALE_ID, m);
+        expect(localeSong()).toEqual(stepSong(opened, next, pinned, robots));
+        expect(localeSong()!.section.start).toBe(next);
+      } finally {
+        spy.mockRestore();
+      }
     });
 
     it('the song on the locale is plain JSON', () => {

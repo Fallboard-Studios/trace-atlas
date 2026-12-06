@@ -9,6 +9,7 @@ import { subscribeToMeasure, getCurrentMeasure } from '../engine/beatClock';
 import { AudioEngine } from '../engine/AudioEngine';
 import { onLifecycleChange } from './workLoop';
 import { worldKeyOf } from '../utils/worldKey';
+import { getSongPin } from '../utils/debugParams';
 import { entranceOf, forecast, openSong, runEnd, spellOf, stepSong, type SongEnv } from '../engine/songForm';
 import { currentSongBands } from '../data/bands/loadingContext';
 import type { LaidSection, SongState } from '../types/song';
@@ -246,8 +247,9 @@ export function toLifecycleSnapshot(robot: Robot): SongLifecycleSnapshot {
  *
  * Delegates the docking arithmetic to stepSongLifecycle (roadmap 97: the song form decides who is out), handed the
  * locale's song, the live tempo (useAudioStore, as the work loop reads it), the world's key (worldKeyOf on the
- * locale's coordinates) and the installed theme's song bands (currentSongBands, docs/specs/HOW_BUSY.md §1.3), so a
- * section is laid in the theme loaded on its first bar. A locale with no song (one built by hand) has its opener opened
+ * locale's coordinates), the installed theme's song bands (currentSongBands, docs/specs/HOW_BUSY.md §1.3), so a
+ * section is laid in the theme loaded on its first bar, and the dev server's `?pin=` (getSongPin,
+ * docs/specs/THE_CATALOGUE.md §1.6), so a pinned world steps through the pinned song. A locale with no song (one built by hand) has its opener opened
  * on its createdAtMeasure, and the step catches it up. This function's own job is writing `Locale.song` on the measure
  * a section begins (stepSong hands back the same object inside one), each robot's battery and its two moves, then
  * comparing pre/post snapshots and firing the landing effects (beginRecall/beginUndocking/landOnActive/landOnDocked) exactly where a transition
@@ -258,7 +260,12 @@ export function tickRobotLifecycle(localeId: string, measure: number): void {
   const locale = useLocaleStore.getState().getLocaleById(localeId);
   if (!locale) return;
   const robots = locale.robots;
-  const env: SongEnv = { bpm: useAudioStore.getState().bpm, worldKey: worldKeyOf(locale.coordinates), bands: currentSongBands() };
+  const env: SongEnv = {
+    bpm: useAudioStore.getState().bpm,
+    worldKey: worldKeyOf(locale.coordinates),
+    bands: currentSongBands(),
+    pin: getSongPin(),
+  };
 
   const before = robots.map(toLifecycleSnapshot);
   const song = locale.song ?? openSong(locale.createdAtMeasure, env, before);
