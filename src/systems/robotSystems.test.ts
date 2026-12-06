@@ -968,6 +968,39 @@ describe('robotSystems', () => {
       expect(live().song).toMatchObject({ songIndex: 1, section: { index: 0, start: 210 } });
     });
   });
+
+  // THE_CATALOGUE Task 18: the prove-it through the endings. On every measure the live tick, handed the boot pin, and one
+  // replay from the start under the same pin give the same roster and song, from the opener's last chorus through its
+  // ending chorus, the break and song 1's first bars.
+  describe('prove-it through an ending: the live tick against one replay, every measure (THE_CATALOGUE Task 18)', () => {
+    it.each(['thin', 'fade'] as const)("world 376:-446 under end:%s: the roster and the song equal field for field on every measure", (ending) => {
+      useAudioStore.setState({ bpm: 80 });
+      const pin: SongPin = { progressions: {}, ending, opensOn: 'end' };
+      const env: SongEnv = { ...SONG_ENV, pin };
+      const spy = vi.spyOn(debugParams, 'getSongPin').mockReturnValue(pin);
+      try {
+        const everyoneOut = Object.fromEntries(Object.keys(SONG_COMPANY_OF).map((id) => [id, { docking: DockingState.Active }]));
+        const robots = setupSongWorld(everyoneOut, null, 100);
+        const initial = robots.map(songSnapshotOf);
+        const opened = openSong(100, env, initial);
+        const live = () => useLocaleStore.getState().getLocaleById(DEFAULT_LOCALE_ID)!;
+        const seen: SongState[] = [];
+        for (let m = 100; seen.length === 0 || seen[seen.length - 1].songIndex < 1 || m < seen[seen.length - 1].section.start + 4; m++) {
+          if (m > 400) throw new Error('song 1 never began');
+          tickRobotLifecycle(DEFAULT_LOCALE_ID, m);
+          const replayed = replayLifecycle(initial, opened, 99, m, env);
+          expect(live().robots.map(songSnapshotOf), `m${m}`).toEqual(replayed.roster);
+          expect(live().song, `m${m}`).toEqual(replayed.song);
+          seen.push(live().song!);
+        }
+        // What the run went through: the last chorus, the ending chorus of the pinned kind, the break, song 1.
+        const sections = seen.filter((s, i) => i === 0 || s !== seen[i - 1]).map((s) => [s.songIndex, s.section.index, s.section.ending ?? null]);
+        expect(sections).toEqual([[0, 3, null], [0, 4, ending], [0, 5, null], [1, 0, null]]);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
 });
 
 // ========================================
@@ -1416,6 +1449,77 @@ describe('stepSongLifecycle (roadmap 97)', () => {
         expect(first.start).toBe(190);
       },
     );
+  });
+
+  // THE_CATALOGUE Task 18 (docs/specs/THE_CATALOGUE.md §1.10, §1.11): the endings through the song step, no lifecycle
+  // code of their own. World 376:-446 at 80 BPM on the seven robots, pinned to end every song thinning or fading, so it
+  // opens on the opener's last chorus (100-123), every group out for all of it: company A in front, the freelancers,
+  // company C, company B. Then the ending chorus from 124, the break and song 1's verse intro, company C alone.
+  describe('the endings and the break through the step (THE_CATALOGUE Task 18)', () => {
+    const pinned = (ending: 'thin' | 'fade'): SongEnv => ({ ...ENV, pin: { progressions: {}, ending, opensOn: 'end' } });
+    const everyoneOut = Object.fromEntries(IDS.map((id) => [id, { docking: DockingState.Active }]));
+    /** The opener's last chorus under `env`'s pin, the three sections after it, and every robot's docking on every
+     *  measure from 100 to song 1's third bar, everyone out on 100. */
+    function runThrough(env: SongEnv) {
+      const lastChorus = openSong(100, env, rosterOf());
+      const [ending, gap, next] = forecast(lastChorus, env, rosterOf());
+      const at = walkRoster(rosterOf(everyoneOut), lastChorus, 100, next.start + 2, env);
+      return { lastChorus, ending, gap, next, at };
+    }
+
+    it('the fixture: under end:thin the last chorus 100-123, the ending 124-155 its four groups leaving last laid first, the break 156-157', () => {
+      const { lastChorus, ending, gap, next } = runThrough(pinned('thin'));
+      const spells = (s: LaidSection) => s.groups.map((g) => [g.ids.join(), g.from, g.to]);
+      expect([lastChorus.songIndex, lastChorus.section.index, lastChorus.section.start, lastChorus.section.bars]).toEqual([0, 3, 100, 24]);
+      expect(spells(lastChorus.section)).toEqual([['a1,a2', 100, 123], ['f1,f2', 100, 123], ['c1', 100, 123], ['b1,b2', 100, 123]]);
+      expect([ending.index, ending.start, ending.bars, ending.ending]).toEqual([4, 124, 32, 'thin']);
+      // Sixteen chords at a hold of 2: B through chord 4, C through 8, the freelancers through 12, A through 16.
+      expect(spells(ending)).toEqual([['a1,a2', 124, 155], ['f1,f2', 124, 147], ['c1', 124, 139], ['b1,b2', 124, 131]]);
+      expect([gap.index, gap.start, gap.bars, gap.groups]).toEqual([5, 156, 2, []]);
+      expect([next.index, next.start, spells(next)]).toEqual([0, 158, [['c1', 158, 161]]]);
+    });
+
+    it('a thinning ending: each group is recalled the lead before its own last bar and lands Docked on the bar line after it, the others playing on', () => {
+      const { ending, at } = runThrough(pinned('thin'));
+      for (const group of ending.groups) {
+        for (const id of group.ids) {
+          // Out from the last chorus's first bar, one run through the bar line into the ending, to its own last bar.
+          for (let m = 100; m < group.to - LEAD; m++) expect(at(m, id), `${id} m${m}`).toBe(DockingState.Active);
+          expect([at(group.to - LEAD, id), at(group.to, id), at(group.to + 1, id)], id).toEqual([
+            DockingState.Recalled, DockingState.Recalled, DockingState.Docked,
+          ]);
+        }
+        // The groups laid before it are still out on the bar line it goes home on.
+        for (const other of ending.groups.filter((g) => g.to > group.to)) {
+          for (const id of other.ids) expect(isOut(at(group.to + 1, id)), `${id} on ${group.to + 1}`).toBe(true);
+        }
+      }
+      // The group in front plays to the song's last bar, 155; company B, laid last, goes first, on 132.
+      expect(ending.groups.map((g) => g.to + 1)).toEqual([156, 148, 140, 132]);
+    });
+
+    it('a thinning ending: nobody is out in the break, and song 1 begins with its own group', () => {
+      const { gap, next, at } = runThrough(pinned('thin'));
+      for (let m = gap.start; m < next.start; m++) for (const id of IDS) expect(isOut(at(m, id)), `${id} m${m}`).toBe(false);
+      // Company C, home since 140, comes back on song 1's first bar, Undocking on the break's last.
+      expect([at(140, 'c1'), at(157, 'c1'), at(158, 'c1')]).toEqual([DockingState.Docked, DockingState.Undocking, DockingState.Active]);
+      expect(IDS.filter((id) => isOut(at(158, id)))).toEqual(['c1']);
+    });
+
+    it('a master fade: every robot out is recalled the lead before the song s last bar and lands Docked on the bar line after it', () => {
+      const { ending, gap, next, at } = runThrough(pinned('fade'));
+      // Twelve chords at a hold of 2: 124-147, everyone out for all of it; the break after it is faded.
+      expect([ending.index, ending.start, ending.bars, ending.ending]).toEqual([4, 124, 24, 'fade']);
+      expect(ending.groups.every((g) => g.from === 124 && g.to === 147)).toBe(true);
+      expect(ending.groups.flatMap((g) => g.ids).sort()).toEqual([...IDS].sort());
+      expect([gap.start, gap.faded]).toEqual([148, true]);
+      for (const id of IDS) {
+        for (let m = 100; m < 147 - LEAD; m++) expect(at(m, id), `${id} m${m}`).toBe(DockingState.Active);
+        expect([at(147 - LEAD, id), at(147, id), at(148, id)], id).toEqual([DockingState.Recalled, DockingState.Recalled, DockingState.Docked]);
+      }
+      for (let m = 148; m < next.start; m++) for (const id of IDS) expect(isOut(at(m, id)), `${id} m${m}`).toBe(false);
+      expect([next.start, at(next.start, 'c1')]).toEqual([150, DockingState.Active]);
+    });
   });
 
   describe('a company changed inside the lead, and a tempo jump (Task 23, spec §1.8, §1.9)', () => {
