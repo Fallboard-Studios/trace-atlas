@@ -91,7 +91,8 @@ export function sectionBars(chordCount: number, hold: number, passes: number): n
 // THE SETLIST (§1.6)
 // ========================================
 
-/** The order a song draws its progressions in: one draw for each section type, used or not. */
+/** The order the setlist deals its progressions in (docs/specs/THE_CATALOGUE.md §1.5): one shuffle a section type,
+ *  and the order a song takes its turn of each, so the verse takes its own before the chorus and the bridge. */
 const SECTION_TYPES: readonly SectionType[] = [
   'intro',
   'verseIntro',
@@ -111,25 +112,59 @@ const pick = <T>(list: readonly T[], draw: number): T => list[Math.min(list.leng
 const wholeBetween = (min: number, max: number, draw: number): number =>
   Math.min(max, min + Math.floor(draw * (max - min + 1)));
 
-/**
- * One song of `shape` from `rand` (§1.6). A fixed number of draws for a shape, whatever they are used for: one a
- * section type for its progression, one for the chorus's passes, one a section of the shape for its passes (a verse
- * reads its own, so each verse draws; the rest have one choice), and one for the gap.
- */
-function drawSong(rand: () => number, shape: SongShape): Song {
-  const progressionOf = new Map<SectionType, Progression>();
-  for (const type of SECTION_TYPES) {
-    const draw = rand();
-    const tagged = PROGRESSIONS.filter((p) => p.sections.includes(type));
-    if (tagged.length > 0) progressionOf.set(type, pick(tagged, draw));
+/** `list` shuffled on `rand`, one draw a place from the last to the second: the shuffle the setlist deals with. */
+function shuffled<T>(list: readonly T[], rand: () => number): T[] {
+  const order = [...list];
+  for (let i = order.length - 1; i > 0; i -= 1) {
+    const j = wholeBetween(0, i, rand());
+    [order[i], order[j]] = [order[j], order[i]];
   }
+  return order;
+}
+
+/** Each section type's tagged progressions in the order a setlist deals them (THE_CATALOGUE §1.5). */
+type Deal = ReadonlyMap<SectionType, readonly Progression[]>;
+
+/** The section types that take different progressions within a song (THE_CATALOGUE §1.5, A6). */
+const DIFFER_IN_A_SONG: ReadonlySet<SectionType> = new Set(['verse', 'chorus', 'bridge']);
+
+/**
+ * The progression each section type of `shape` takes at setlist place `place` (THE_CATALOGUE §1.5): its turn of the
+ * deal, `order[place mod count]`. The verse, the chorus and the bridge are taken in that order, and one whose turn
+ * gives a progression an earlier of the three already has in this song takes the next in its own order that is free;
+ * with none free it keeps its turn's. A type the shape does not play takes nothing.
+ */
+function dealtFor(shape: SongShape, place: number, deal: Deal): Map<SectionType, Progression> {
+  const taken = new Map<SectionType, Progression>();
+  const kept = new Set<string>();
+  for (const type of SECTION_TYPES) {
+    if (!shape.sections.includes(type)) continue;
+    const order = deal.get(type) ?? [];
+    if (order.length === 0) throw new Error(`songForm: no progression is tagged for a ${type} (${shape.id})`);
+    const turn = place % order.length;
+    let progression = order[turn];
+    if (DIFFER_IN_A_SONG.has(type)) {
+      const fromTurn = [...order.slice(turn), ...order.slice(0, turn)];
+      progression = fromTurn.find((p) => !kept.has(p.id)) ?? progression;
+      kept.add(progression.id);
+    }
+    taken.set(type, progression);
+  }
+  return taken;
+}
+
+/**
+ * One song of `shape` from `rand` (§1.6), on the progressions the deal hands its place (THE_CATALOGUE §1.5). A fixed
+ * number of draws for a shape, whatever they are used for: one for the chorus's passes, one a section of the shape for
+ * its passes (a verse reads its own, so each verse draws; the rest have one choice), and one for the gap.
+ */
+function drawSong(rand: () => number, shape: SongShape, progressionOf: ReadonlyMap<SectionType, Progression>): Song {
   const chorusDraw = rand();
   const sectionDraws = shape.sections.map(() => rand());
   const gapDraw = rand();
 
   const sections = shape.sections.map((type, i) => {
-    const progression = progressionOf.get(type);
-    if (!progression) throw new Error(`songForm: no progression is tagged for a ${type} (${shape.id})`);
+    const progression = progressionOf.get(type)!;
     const choices = passChoices(type, progression.chords.length);
     const passes = pick(choices, type === 'chorus' ? chorusDraw : sectionDraws[i]);
     return { type, progressionId: progression.id, passes };
@@ -147,10 +182,11 @@ function sameSong(a: Song, b: Song): boolean {
   );
 }
 
-/** A world's opener and setlist, drawn whole on the first read of its key. */
+/** A world's opener, setlist and deal, drawn whole on the first read of its key. */
 interface Setlist {
   opener: Song;
   slots: Song[];
+  deal: Deal;
 }
 
 const setlistsByKey = new Map<string, Setlist>();
@@ -160,10 +196,12 @@ const setlistsByKey = new Map<string, Setlist>();
 const SLOT_REDRAWS_MAX = 100;
 
 /**
- * The opener and the setlist of `worldKey` (§1.6). Three streams on the key: the setlist's (its size, then the shapes'
- * order, dealt round so every shape is in before one repeats), one a slot, and the opener's. A slot that comes out
- * alike in every draw to an earlier one draws again from its own stream, up to SLOT_REDRAWS_MAX times; past that the
- * tables are at fault, and it throws. Memoised per key.
+ * The opener, the setlist and the deal of `worldKey` (§1.6). Three streams on the key: the setlist's (its size, then
+ * the shapes' order, dealt round so every shape is in before one repeats, then each section type's tagged
+ * progressions shuffled in SECTION_TYPES' order: THE_CATALOGUE §1.5), one a slot, and the opener's. The opener is
+ * place 0 of the deal and slot i place i + 1. A slot that comes out alike in every draw to an earlier one draws again
+ * from its own stream, keeping its dealt progressions, up to SLOT_REDRAWS_MAX times; past that the tables are at
+ * fault, and it throws. Memoised per key.
  */
 function setlistOf(worldKey: string): Setlist {
   const memo = setlistsByKey.get(worldKey);
@@ -171,28 +209,42 @@ function setlistOf(worldKey: string): Setlist {
 
   const rand = alea(`${worldKey}:song:setlist`);
   const size = wholeBetween(SETLIST_MIN, SETLIST_MAX, rand());
-  const order = [...SHAPES];
-  for (let i = order.length - 1; i > 0; i -= 1) {
-    const j = wholeBetween(0, i, rand());
-    [order[i], order[j]] = [order[j], order[i]];
-  }
+  const order = shuffled(SHAPES, rand);
+  const deal: Deal = new Map(
+    SECTION_TYPES.map((type) => [type, shuffled(PROGRESSIONS.filter((p) => p.sections.includes(type)), rand)]),
+  );
 
   const slots: Song[] = [];
   for (let i = 0; i < size; i += 1) {
     const slotRand = alea(`${worldKey}:song:slot:${i}`);
     const shape = order[i % order.length];
-    let song = drawSong(slotRand, shape);
+    const progressions = dealtFor(shape, i + 1, deal);
+    let song = drawSong(slotRand, shape, progressions);
     for (let redraws = 0; slots.some((earlier) => sameSong(earlier, song)); redraws += 1) {
       if (redraws === SLOT_REDRAWS_MAX) {
         throw new Error(`songForm: slot ${i} of ${worldKey} matched an earlier song ${SLOT_REDRAWS_MAX} times; the tables allow too few ${shape.id} songs`);
       }
-      song = drawSong(slotRand, shape);
+      song = drawSong(slotRand, shape, progressions);
     }
     slots.push(song);
   }
-  const setlist = { opener: drawSong(alea(`${worldKey}:song:opener`), OPENER), slots };
+  const opener = drawSong(alea(`${worldKey}:song:opener`), OPENER, dealtFor(OPENER, 0, deal));
+  const setlist = { opener, slots, deal };
   setlistsByKey.set(worldKey, setlist);
   return setlist;
+}
+
+/**
+ * The deal of `worldKey` (THE_CATALOGUE §1.5): for each of the nine section types, the ids of the progressions tagged
+ * for it in the order its setlist deals them. A song at place p takes `order[p mod count]` of each type (songPlace),
+ * a chorus or a bridge stepping on past one an earlier of verse, chorus and bridge already has. A copy.
+ */
+export function dealOf(worldKey: string): Record<SectionType, string[]> {
+  const { deal } = setlistOf(worldKey);
+  return Object.fromEntries(SECTION_TYPES.map((type) => [type, (deal.get(type) ?? []).map((p) => p.id)])) as Record<
+    SectionType,
+    string[]
+  >;
 }
 
 /**

@@ -4,6 +4,7 @@ import {
   castGroups,
   castOf,
   chordRowAt,
+  dealOf,
   entranceOf,
   forecast,
   holdFor,
@@ -341,6 +342,193 @@ describe('songOf (spec §1.6, the setlist)', () => {
     song.gapSeconds = 99;
     song.sections[0].passes = 99;
     expect(JSON.stringify(songOf(key, 1))).toBe(before);
+  });
+});
+
+// ========================================
+// THE DEAL (docs/specs/THE_CATALOGUE.md §1.5)
+// ========================================
+
+/** The nine section types, from the cast table (one row a type). */
+const ALL_TYPES = Object.keys(CAST_ROWS) as SectionType[];
+
+/** The ids of the progressions the shipped table tags for `type`, sorted. */
+const taggedFor = (type: SectionType): string[] =>
+  PROGRESSIONS.filter((p) => p.sections.includes(type))
+    .map((p) => p.id)
+    .sort();
+
+/** A song's progression for `type`, or none when its shape has no section of that type. */
+const progressionFor = (song: Song, type: SectionType): string | undefined =>
+  song.sections.find((s) => s.type === type)?.progressionId;
+
+describe('dealOf (THE_CATALOGUE §1.5, a setlist deals its progressions round)', () => {
+  it('holds, for each of the nine section types, exactly the progressions tagged for it, each once', () => {
+    for (const key of WORLD_KEYS) {
+      const deal = dealOf(key);
+      expect(Object.keys(deal).sort(), key).toEqual([...ALL_TYPES].sort());
+      for (const type of ALL_TYPES) expect([...deal[type]].sort(), `${key} ${type}`).toEqual(taggedFor(type));
+    }
+  });
+
+  it('shuffles: each progression of a type with more than one leads that type s order somewhere on the grid', () => {
+    for (const type of ALL_TYPES.filter((t) => taggedFor(t).length > 1)) {
+      const leads = new Set(WORLD_KEYS.map((key) => dealOf(key)[type][0]));
+      expect([...leads].sort(), type).toEqual(taggedFor(type));
+    }
+    expect(new Set(WORLD_KEYS.map((key) => JSON.stringify(dealOf(key)))).size).toBeGreaterThan(1);
+  });
+
+  it('gives the same deal and the same songs whichever is asked first (two fresh copies of the module)', async () => {
+    vi.resetModules();
+    const dealFirst = await import('./songForm');
+    const keys = WORLD_KEYS.slice(0, 12);
+    const deals = keys.map((key) => dealFirst.dealOf(key));
+    const songs = keys.map((key) => Array.from({ length: 6 }, (_, n) => dealFirst.songOf(key, n)));
+    vi.resetModules();
+    const songsFirst = await import('./songForm');
+    const laterSongs = keys.map((key) => Array.from({ length: 6 }, (_, n) => songsFirst.songOf(key, 5 - n)).reverse());
+    const laterDeals = keys.map((key) => songsFirst.dealOf(key));
+    expect(laterDeals).toEqual(deals);
+    expect(laterSongs).toEqual(songs);
+  });
+
+  it('hands back a copy: changing a deal leaves the next read unchanged', () => {
+    const key = WORLD_KEYS[0];
+    const before = JSON.stringify(dealOf(key));
+    const deal = dealOf(key);
+    (deal.chorus as string[]).reverse();
+    (deal.verse as string[]).push('bogus');
+    expect(JSON.stringify(dealOf(key))).toBe(before);
+  });
+
+  it('gives every song of every world its place s turn of each type: order[place mod count]', () => {
+    for (const key of WORLD_KEYS) {
+      const deal = dealOf(key);
+      songsOf(key).forEach((song, place) => {
+        for (const section of song.sections) {
+          const order = deal[section.type];
+          expect(section.progressionId, `${key} place ${place} ${section.type}`).toBe(order[place % order.length]);
+        }
+      });
+    }
+  });
+
+  // Read from the tables alone, not from dealOf: what the turn means for a type every song plays.
+  it('works through a type before one repeats: the first count places differ, and place p plays what place p + count does', () => {
+    const everySong = ALL_TYPES.filter((type) => [OPENER, ...SHAPES].every((shape) => shape.sections.includes(type)));
+    expect(everySong).toEqual(expect.arrayContaining(['verse', 'chorus', 'outro']));
+    for (const key of WORLD_KEYS) {
+      // Song n is at place n for the opener and the first lap of the setlist.
+      const played = (type: SectionType) => songsOf(key).map((song) => progressionFor(song, type)!);
+      for (const type of everySong) {
+        const count = taggedFor(type).length;
+        const byPlace = played(type);
+        expect(byPlace.length, key).toBeGreaterThanOrEqual(count);
+        expect(new Set(byPlace.slice(0, count)).size, `${key} ${type}`).toBe(count);
+        for (let place = 0; place + count < byPlace.length; place += 1) {
+          expect(byPlace[place + count], `${key} ${type} place ${place}`).toBe(byPlace[place]);
+        }
+      }
+    }
+  });
+
+  // Fixture tables: one progression tagged for the verse and the chorus, then a bridge with nothing free. A fresh copy
+  // of the module on mocked tables, unmocked after.
+  async function formOn(
+    progressions: { id: string; sections: SectionType[] }[],
+    shape: SectionType[] = ['verse', 'chorus', 'bridge', 'chorus', 'outro'],
+  ) {
+    vi.resetModules();
+    vi.doMock('../data/songTables', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('../data/songTables')>()),
+      PROGRESSIONS: progressions.map((p) => ({ ...p, chords: [0, 4, 5, 1] })),
+      OPENER: { id: 'opener', sections: ['verse', 'chorus', 'outro'] },
+      SHAPES: [{ id: 'fixture', sections: shape }],
+    }));
+    try {
+      return await import('./songForm');
+    } finally {
+      vi.doUnmock('../data/songTables');
+    }
+  }
+
+  it('never gives one song a progression as both its verse and its chorus: the chorus steps on to the next free', async () => {
+    try {
+      const form = await formOn([
+        { id: 'both', sections: ['verse', 'chorus'] },
+        { id: 'chorus-a', sections: ['chorus'] },
+        { id: 'chorus-b', sections: ['chorus'] },
+        { id: 'bridge', sections: ['bridge'] },
+        { id: 'outro', sections: ['outro'] },
+      ]);
+      let stepped = 0;
+      for (const key of WORLD_KEYS) {
+        const order = form.dealOf(key).chorus;
+        for (let n = 0; n < 5; n += 1) {
+          const song = form.songOf(key, n);
+          const place = form.songPlace(key, n);
+          expect(progressionFor(song, 'verse'), key).toBe('both');
+          const turn = place % order.length;
+          const next = order[(turn + 1) % order.length];
+          const expected = order[turn] === 'both' ? next : order[turn];
+          if (order[turn] === 'both') stepped += 1;
+          for (const chorus of song.sections.filter((s) => s.type === 'chorus')) expect(chorus.progressionId, `${key} song ${n}`).toBe(expected);
+        }
+      }
+      expect(stepped).toBeGreaterThan(0);
+    } finally {
+      vi.resetModules();
+    }
+  });
+
+  it('still draws a song whose bridge has no progression free: it keeps its turn s', async () => {
+    try {
+      const form = await formOn([
+        { id: 'v', sections: ['verse', 'bridge'] },
+        { id: 'c', sections: ['chorus', 'bridge'] },
+        { id: 'outro', sections: ['outro'] },
+      ]);
+      for (const key of WORLD_KEYS.slice(0, 20)) {
+        const order = form.dealOf(key).bridge;
+        for (let n = 1; n < 5; n += 1) {
+          const song = form.songOf(key, n);
+          expect(progressionFor(song, 'verse'), key).toBe('v');
+          expect(progressionFor(song, 'chorus'), key).toBe('c');
+          expect(progressionFor(song, 'bridge'), key).toBe(order[form.songPlace(key, n) % order.length]);
+        }
+      }
+    } finally {
+      vi.resetModules();
+    }
+  });
+
+  it('lets the other types share: a progression tagged for a verse outro and a chorus intro plays both in one song', async () => {
+    try {
+      const form = await formOn(
+        [
+          { id: 'v', sections: ['verse'] },
+          { id: 'c', sections: ['chorus'] },
+          { id: 'link', sections: ['verseOutro', 'chorusIntro'] },
+          { id: 'lift-in', sections: ['chorusIntro'] },
+          { id: 'outro', sections: ['outro'] },
+        ],
+        ['verse', 'verseOutro', 'chorusIntro', 'chorus', 'outro'],
+      );
+      let shared = 0;
+      for (const key of WORLD_KEYS.slice(0, 20)) {
+        const order = form.dealOf(key).chorusIntro;
+        for (let n = 1; n < 5; n += 1) {
+          const song = form.songOf(key, n);
+          const turn = order[form.songPlace(key, n) % order.length];
+          expect([progressionFor(song, 'verseOutro'), progressionFor(song, 'chorusIntro')], key).toEqual(['link', turn]);
+          if (turn === 'link') shared += 1;
+        }
+      }
+      expect(shared).toBeGreaterThan(0);
+    } finally {
+      vi.resetModules();
+    }
   });
 });
 
@@ -1157,8 +1345,8 @@ describe("a robot's spell, run and entrance on world 4:18 (HOW_BUSY Task 13)", (
       [2, 144, 24, [[B, 144, 167], [F, 144, 167], [A, 155, 167]]],
       [3, 168, 32, [[A, 168, 199], [C, 168, 199], [F, 168, 199], [B, 168, 199]]],
       [4, 200, 8, [[A, 200, 207], [C, 200, 207], [F, 200, 207], [B, 200, 207]]],
-      [5, 208, 6, []],
-      [0, 214, 12, [[F, 214, 225]]],
+      [5, 208, 4, []],
+      [0, 212, 12, [[F, 212, 223]]],
     ]);
   });
 });
@@ -1234,7 +1422,7 @@ describe('entranceOf (HOW_BUSY §1.11)', () => {
     expect(entranceOf(SPELLS.slice(1), 'b1', 113)).toBe(144);
     expect(entranceOf(SPELLS, 'c1', 101)).toBe(112);
     // The next song's first section is one of the sections to come.
-    expect(entranceOf(SPELLS.slice(5), 'f2', 209)).toBe(214);
+    expect(entranceOf(SPELLS.slice(5), 'f2', 209)).toBe(212);
   });
 
   it('holds a spell to its last bar: on it, the spell is not over yet; after it, it is', () => {
