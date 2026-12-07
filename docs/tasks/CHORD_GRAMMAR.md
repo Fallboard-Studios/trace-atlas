@@ -622,7 +622,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   (the same role name re-keyed); the direct read in either key dropped (two); never lifted; no `V7` borrowed;
   one-chord paths allowed; five-chord paths allowed; no switch at all.
 
-- [ ] **Task 10: `chordWalk.ts` — `breathOf` and `connectorTypeOf`**
+- [x] **Task 10: `chordWalk.ts` — `breathOf` and `connectorTypeOf`**
 
   **Description:** `breathOf(arriving, to, band, rand, table = ROLES)`: on a draw under `BREATH_ODDS_BY_BAND[band]`,
   a two-role walk in `to` (any role within the band, then one that lists F's role) returned as `{ written, why:
@@ -635,19 +635,30 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   last role leads to F on a draw under the odds and nothing above it.
 
   **Acceptance criteria:**
-  - [ ] Over 1,000 draws at each band the breath rate is within 5 points of `BREATH_ODDS_BY_BAND`; every breath is
+  - [x] Over 1,000 draws at each band the breath rate is within 5 points of `BREATH_ODDS_BY_BAND`; every breath is
         two roles in `to`, the second listing F's role.
-  - [ ] `connectorTypeOf('verse', 'chorus')` is `verseOutro`; `('chorus', 'verse')` `chorusOutro`; `('intro',
+  - [x] `connectorTypeOf('verse', 'chorus')` is `verseOutro`; `('chorus', 'verse')` `chorusOutro`; `('intro',
         'verse')` `verseIntro`; `('bridge', 'chorus')` `chorusIntro`; `('chorus', 'chorus')` undefined.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/chordWalk.test.ts` passes.
+  - [x] `npx vitest run src/engine/chordWalk.test.ts` passes.
 
   **Dependencies:** Task 9.
 
   **Files:** `src/engine/chordWalk.ts`, `src/engine/chordWalk.test.ts`
 
   **Estimated scope:** XS
+
+  **As built:** `breathOf` returns a `Connector` with `why: 'breath'` (the union gains it). The pair is picked first
+  role then second, each even among those that can still reach F, so it never dead-ends; a breath takes three draws,
+  no breath one. Found: **at the low band nothing leads to `bIII`** (only `bVII` and `bVI` list it, both past
+  distance 1), so a direct join into a `bIII` never breathes at low. A drawn song cannot meet it (the breath reads
+  the arriving section's band, and a low-band section's first chord is within distance 1); a typed pin can, and
+  then the join is plain direct.
+  `connectorTypeOf` also names none after an outro or a connector, and for an intro or a bridge into anything but a
+  verse or a chorus. Mutants killed: the odds flipped, the second not leading to F, the first not moving to the
+  second, the band ignored, chorus into chorus named, the intro named by the leaving type, a connector named after a
+  connector.
 
 - [ ] **Task 11: `chordWalk.ts` — the stepping stone: `stoneChord` and `transposeRow`**
 

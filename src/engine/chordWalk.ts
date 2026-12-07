@@ -4,7 +4,13 @@
 // Pure: the keys' arithmetic, a section's walk, the written form and the joins, read off chordRoles.ts's table. No
 // store, no clock, no Tone. Every draw comes from a `rand` the caller hands in, so a song's stream owns its order.
 import { pitchClass } from './harmonySystem';
-import { DISTANCE_BY_BAND, KEY_KEPT_ODDS, KEY_STEPS_BY_BAND, WALK_REDRAWS_MAX } from '../constants';
+import {
+  BREATH_ODDS_BY_BAND,
+  DISTANCE_BY_BAND,
+  KEY_KEPT_ODDS,
+  KEY_STEPS_BY_BAND,
+  WALK_REDRAWS_MAX,
+} from '../constants';
 import { KEYS, ROLES, roleOf } from '../data/chordRoles';
 import type { DialBand, DrawnType, KeyName, Quality, Role } from '../data/chordRoles';
 import type { SectionType, Written } from '../types/song';
@@ -160,11 +166,12 @@ function roleIn(chord: Concrete, key: KeyName, table: readonly Role[]): Role | u
 }
 
 /** A join's connector (spec §1.7): its roles, read in the leaving key up to `switchAt` and in the arriving key from
- *  there (`written.key` is the arriving key), and why it was written. `switchAt` is present on a searched path
- *  between two keys: the number of roles read in the leaving key, the last of them a chord both keys own. */
+ *  there (`written.key` is the arriving key), and why it was written (`breath`: at a direct join, breathOf).
+ *  `switchAt` is present on a searched path between two keys: the number of roles read in the leaving key, the last
+ *  of them a chord both keys own. */
 export interface Connector {
   written: Written;
-  why: 'needed' | 'lifted' | 'borrowed';
+  why: 'needed' | 'lifted' | 'borrowed' | 'breath';
   switchAt?: number;
 }
 
@@ -248,4 +255,46 @@ export function connectorOf(
     }
   }
   return { written: { key: to, roles: arrivingRole.name === 'I' ? ['V7'] : [...arrivingTail] }, why: 'borrowed' };
+}
+
+/**
+ * A breath at a direct join (spec §1.7, step 3): on a draw under BREATH_ODDS_BY_BAND[band], a two-role walk in `to`,
+ * both roles within the band, the first moving to the second and the second to the arriving chord's role; an even
+ * pick of the first among the roles that have such a second, then of the second. None when nothing inside the band
+ * leads to the arriving chord. The odds draw is always taken; a breath takes two more.
+ */
+export function breathOf(
+  arriving: Concrete,
+  to: KeyName,
+  band: DialBand,
+  rand: () => number,
+  table: readonly Role[] = ROLES
+): Connector | undefined {
+  const breathes = rand() < BREATH_ODDS_BY_BAND[band];
+  const target = roleIn(arriving, to, table);
+  if (!breathes || !target) return undefined;
+  const inBand = table.filter((r) => r.distance <= DISTANCE_BY_BAND[band]);
+  const seconds = (first: Role) =>
+    inBand.filter((r) => first.next.includes(r.name) && r.next.includes(target.name));
+  const firsts = inBand.filter((r) => seconds(r).length > 0);
+  if (firsts.length === 0) return undefined;
+  const first = firsts[pickOf(firsts.length, rand())];
+  const options = seconds(first);
+  const second = options[pickOf(options.length, rand())];
+  return { written: { key: to, roles: [first.name, second.name] }, why: 'breath' };
+}
+
+/**
+ * A connector's section type (spec §1.7): after a verse a `verseOutro`, after a chorus a `chorusOutro` (both borrow
+ * the section before); after an intro or a bridge the arriving section's intro, `verseIntro` or `chorusIntro`
+ * (borrowing next). None for a pair that never takes one: two choruses in a row (one section's loop), anything
+ * after an outro or a connector, an intro or a bridge into anything but a verse or a chorus.
+ */
+export function connectorTypeOf(fromType: SectionType, toType: SectionType): SectionType | undefined {
+  if (fromType === 'verse') return 'verseOutro';
+  if (fromType === 'chorus') return toType === 'chorus' ? undefined : 'chorusOutro';
+  if (fromType !== 'intro' && fromType !== 'bridge') return undefined;
+  if (toType === 'verse') return 'verseIntro';
+  if (toType === 'chorus') return 'chorusIntro';
+  return undefined;
 }

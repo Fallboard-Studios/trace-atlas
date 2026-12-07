@@ -1,8 +1,20 @@
 import alea from 'alea';
 import { describe, expect, it } from 'vitest';
 
-import { concrete, connectorOf, fifthsBetween, keyMove, labelOf, parseWritten, pinFormOf, sharesChord, walkOf } from './chordWalk';
-import { DISTANCE_BY_BAND, KEY_KEPT_ODDS, WALK_CHORDS, WALK_REDRAWS_MAX } from '../constants';
+import {
+  breathOf,
+  concrete,
+  connectorOf,
+  connectorTypeOf,
+  fifthsBetween,
+  keyMove,
+  labelOf,
+  parseWritten,
+  pinFormOf,
+  sharesChord,
+  walkOf,
+} from './chordWalk';
+import { BREATH_ODDS_BY_BAND, DISTANCE_BY_BAND, KEY_KEPT_ODDS, WALK_CHORDS, WALK_REDRAWS_MAX } from '../constants';
 import { KEYS, ROLES, roleOf } from '../data/chordRoles';
 import type { DialBand, DrawnType, KeyName, Quality, Role } from '../data/chordRoles';
 import type { SectionType } from '../types/song';
@@ -314,7 +326,7 @@ describe('connectorOf', () => {
 
   it('joins every pair of chords between C and each key, directly or by a path of 2 to 4 chords that lands on F', () => {
     const faults: string[] = [];
-    const tally = { direct: 0, needed: 0, lifted: 0, borrowed: 0, switched: 0, lengths: [0, 0, 0, 0, 0] };
+    const tally = { direct: 0, needed: 0, lifted: 0, borrowed: 0, breath: 0, switched: 0, lengths: [0, 0, 0, 0, 0] };
     const from: KeyName = 'C';
     for (const to of KEYS) {
       for (const band of ['low', 'mid', 'high'] as const) {
@@ -356,6 +368,7 @@ describe('connectorOf', () => {
       }
     }
     expect(tally.needed + tally.lifted).toBeGreaterThan(0);
+    expect(tally.breath).toBe(0);
     expect(faults.slice(0, 10)).toEqual([]);
   });
 
@@ -408,5 +421,96 @@ describe('connectorOf', () => {
       paths.add(got!.written.roles.join(' '));
     }
     expect(paths.size).toBeGreaterThan(1);
+  });
+});
+
+describe('breathOf', () => {
+  const BANDS: readonly DialBand[] = ['low', 'mid', 'high'];
+
+  it('breathes at about the band’s odds into I, and only on a draw under them', () => {
+    for (const band of BANDS) {
+      const rand = alea(`breath:${band}`);
+      let breaths = 0;
+      for (let i = 0; i < 1000; i++) if (breathOf(concrete('I', KEYS[i % 12]), KEYS[i % 12], band, rand)) breaths++;
+      expect(Math.abs(breaths / 1000 - BREATH_ODDS_BY_BAND[band]), band).toBeLessThan(0.05);
+    }
+    expect(breathOf(concrete('I', 'C'), 'C', 'low', () => BREATH_ODDS_BY_BAND.low + 0.001)).toBeUndefined();
+    expect(breathOf(concrete('I', 'C'), 'C', 'low', () => 0)).toBeDefined();
+  });
+
+  it('writes two roles in the arriving key, within the band, the first moving to the second and the second to F', () => {
+    const faults: string[] = [];
+    for (const band of BANDS) {
+      for (const key of KEYS) {
+        for (const f of ROLES) {
+          for (const draw of [0, 0.37, 0.71, 0.999]) {
+            let first = true;
+            const rand = () => (first ? ((first = false), 0) : draw);
+            const got = breathOf(concrete(f.name, key), key, band, rand);
+            if (!got) continue;
+            const [a, b] = got.written.roles;
+            const where = `${f.name} in ${key} at ${band}: ${a} ${b}`;
+            if (got.why !== 'breath' || got.written.key !== key || got.written.roles.length !== 2) faults.push(where);
+            if (roleOf(a)!.distance > DISTANCE_BY_BAND[band] || roleOf(b)!.distance > DISTANCE_BY_BAND[band])
+              faults.push(`${where}: out of band`);
+            if (!roleOf(a)!.next.includes(b)) faults.push(`${where}: no move`);
+            if (!roleOf(b)!.next.includes(f.name)) faults.push(`${where}: does not lead to F`);
+          }
+        }
+      }
+    }
+    expect(faults.slice(0, 10)).toEqual([]);
+  });
+
+  it('writes no breath when nothing inside the band leads to F, still taking its one draw', () => {
+    // Only bVII and bVI move to bIII, and both lie past the low band.
+    let taken = 0;
+    const rand = () => {
+      taken++;
+      return 0;
+    };
+    expect(breathOf(concrete('bIII', 'G'), 'G', 'low', rand)).toBeUndefined();
+    expect(taken).toBe(1);
+    expect(breathOf(concrete('bIII', 'G'), 'G', 'high', () => 0)).toBeDefined();
+  });
+
+  it('takes one draw when it does not breathe and three when it does', () => {
+    for (const [draw, want] of [
+      [0.99, 1],
+      [0, 3],
+    ] as const) {
+      let taken = 0;
+      breathOf(concrete('I', 'C'), 'C', 'high', () => {
+        taken++;
+        return draw;
+      });
+      expect(taken).toBe(want);
+    }
+  });
+});
+
+describe('connectorTypeOf', () => {
+  it('names a connector after a verse or a chorus by the section it leaves', () => {
+    expect(connectorTypeOf('verse', 'chorus')).toBe('verseOutro');
+    expect(connectorTypeOf('verse', 'outro')).toBe('verseOutro');
+    expect(connectorTypeOf('chorus', 'verse')).toBe('chorusOutro');
+    expect(connectorTypeOf('chorus', 'bridge')).toBe('chorusOutro');
+    expect(connectorTypeOf('chorus', 'outro')).toBe('chorusOutro');
+  });
+
+  it('names a connector after an intro or a bridge by the section it arrives at', () => {
+    expect(connectorTypeOf('intro', 'verse')).toBe('verseIntro');
+    expect(connectorTypeOf('intro', 'chorus')).toBe('chorusIntro');
+    expect(connectorTypeOf('bridge', 'chorus')).toBe('chorusIntro');
+    expect(connectorTypeOf('bridge', 'verse')).toBe('verseIntro');
+  });
+
+  it('names none for a pair that never joins', () => {
+    expect(connectorTypeOf('chorus', 'chorus')).toBeUndefined();
+    expect(connectorTypeOf('outro', 'outro')).toBeUndefined();
+    expect(connectorTypeOf('outro', 'verse')).toBeUndefined();
+    expect(connectorTypeOf('intro', 'bridge')).toBeUndefined();
+    expect(connectorTypeOf('bridge', 'outro')).toBeUndefined();
+    expect(connectorTypeOf('verseIntro', 'verse')).toBeUndefined();
   });
 });
