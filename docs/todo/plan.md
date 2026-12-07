@@ -30,13 +30,17 @@ Stage 5, is the one idea put in as a stage since: his decision of 2026-12-07.
 
 ## Stage 5 — The chord progressions
 
-- No number yet. **The chord-progression revamp** — how a progression is built and the shape of the chord table's
-  data, so a song's chords move and flow; Crawford's decision of 2026-12-07 at the close of the catalogue, which
-  hands it the batches, the 28 aim and the row tidy (roadmap
+- Roadmap [102](roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own). **The chord
+  grammar** — a world's chords built from rules in keys of their own: a moves table of roles a seed walks, a voicing
+  recipe per quality, every section in a key drawn from the one before, the small sections as connectors, the song map
+  as the dial, a written bridge column; Crawford's decision of 2026-12-07 at the close of the catalogue, which hands
+  it the batches, the 28 aim and the row tidy (roadmap
   [101](roadmap.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)'s
   Open list) and backlog [7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)'s
-  leftovers. Refined 2026-12-07 as [the chord grammar](../ideas/chord-grammar.md): a moves table and a voicing recipe
-  a seed walks, the song map as the dial, a written bridge column. Interview first.
+  leftovers. Refined 2026-12-07 as [the chord grammar](../ideas/chord-grammar.md) and interviewed the same day
+  ([intent](../intent/chord-grammar.md)); [spec](../specs/CHORD_GRAMMAR.md) and
+  [plan](../tasks/CHORD_GRAMMAR.md) written and approved on paper the same day. The build next: four slices, a
+  read after each, the listen at the end.
 
 ## Stage 6 — The line on the Deck
 

@@ -661,8 +661,9 @@ at three widths passed on 2026-11-15 (Fleet Params, then the robot, company and 
 
 ### Open
 
-- **Handed to the chord-progression revamp** ([plan.md](plan.md) Stage 5, Crawford's decision of 2026-12-07; it
-  takes a number when its interview opens): the batches from the [writing sheet](../reference/CATALOGUE_SHEET.md)
+- **Handed to the chord-progression revamp** ([plan.md](plan.md) Stage 5, Crawford's decision of 2026-12-07; roadmap
+  [102](#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own) since its interview the same
+  day): the batches from the [writing sheet](../reference/CATALOGUE_SHEET.md)
   and the 28 aim; Task 34 of the [plan](../tasks/THE_CATALOGUE.md) (the tidy of unused chord rows); and the
   [spec](../specs/THE_CATALOGUE.md#74-questions-for-crawford)'s ten questions, never answered one by one (both
   branches stand on their defaults; Q3, every chord the same length, and Q4, the voicing rule, are the two a change
@@ -677,3 +678,34 @@ at three widths passed on 2026-11-15 (Fleet Params, then the robot, company and 
 - **Backlog [7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)** stays open too, by
   his word on the archive day: its leftovers (a mood tag on a progression, a list of what can come next) are the
   revamp's, and it closes with that stage.
+
+## 102. The Chord Grammar: A World's Chords Built from Rules, in Keys of Their Own
+
+**Specced and planned 2026-12-07 ([intent](../intent/chord-grammar.md), [spec](../specs/CHORD_GRAMMAR.md),
+[plan](../tasks/CHORD_GRAMMAR.md)); approved on paper, nothing built.** Stage 5 of [plan.md](plan.md),
+the chord-progression revamp, refined the same day as [the chord grammar](../ideas/chord-grammar.md) and opened by
+its interview. It takes in roadmap
+[101](#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)'s leftovers (the
+batches, the 28 aim, the unused-row tidy, the spec's Q3 and Q4) and backlog
+[7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)'s, and closes both.
+
+A world's chords are built by rules, not picked from hand-written rows: a moves table of about a dozen roles written
+once in roman numerals relative to a key, with the roles that can come next and an optional written bridge column, and
+a voicing recipe per quality that turns a role and a key into eight notes (a fixed skeleton in slots 0 to 2, the
+colours the rating admits in 3 and 4, slots 5 to 7 voice-led from the row before). Every section carries a key of its
+own, drawn from the keys that share a chord with the section before and kept more often than not; C is nobody's home
+and no chord is required anywhere. The song form changes with it: the verse and chorus are walked first, each free to
+start on any chord, and the four small sections become connectors put in only where the join has no direct move (or
+where the seed wants a breath), joining on a chord both keys own. A song's intro and outro are the chorus's or verse's
+chords played plainer most of the time. A built progression is a key and a roman-numeral string (`verse in A · I ii7 V
+I`), which is what the deal, the alike rules, the pin and the `?debug` lines read, so one can be typed into the pin
+and heard. Drawn once a song, so a chorus returns as itself. The rating is the dial, loosely. Every note is from its
+chord's own scale but the bridge column's. A sweep prints a hundred seeds and the three preset worlds as roman
+numerals and chord names with the reason on every slot, and Crawford reads it before any listen. One item, built in
+slices with the sweep rerun on each, the listen (101's done line) at the end.
+
+### Open
+
+- The build: four slices, one branch and PR each (`feature/chord-sweep`, `-walk`, `-recipe`, `-dial`), a read of
+  the sweep (Gate R) after each and the twenty-minute listen (Gate L) after the fourth, as the
+  [plan](../tasks/CHORD_GRAMMAR.md) lays them out. Slice 1 branches from `main` once the docs are merged.
