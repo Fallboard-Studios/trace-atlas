@@ -453,7 +453,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   is exported beside `Role` for its `sections`. The mutant (`ii7` → `ii` in `Isus`'s next) failed the next-names
   case.
 
-- [ ] **Task 6: `src/engine/chordWalk.ts` — the keys: `sharesChord`, `fifthsBetween`, `keyMove`**
+- [x] **Task 6: `src/engine/chordWalk.ts` — the keys: `sharesChord`, `fifthsBetween`, `keyMove`**
 
   **Description:** A new pure module. `chordsOf(key)` lists the table's roles in `key` as `{ root, third }` pitch
   classes (the third from the quality: minor for `minor7`, the fourth for `sus`). `sharesChord(a, b)` is true when
@@ -467,22 +467,33 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   (C major is `I` in C and `IV` in G); C and F♯ do not.
 
   **Acceptance criteria:**
-  - [ ] `sharesChord` is symmetric; every key shares with its neighbours a fifth away; `C` and `Gb` share no chord.
-  - [ ] `fifthsBetween('C', 'G')` is 1, `('C', 'Gb')` 6, `('C', 'F')` 1, `('A', 'A')` 0.
-  - [ ] `keyMove` at `low` returns `before` on any draw; at `mid` the result is `before` or one step away and
+  - [x] `sharesChord` is symmetric; every key shares with its neighbours a fifth away; `C` and `Gb` share no chord.
+  - [x] `fifthsBetween('C', 'G')` is 1, `('C', 'Gb')` 6, `('C', 'F')` 1, `('A', 'A')` 0.
+  - [x] `keyMove` at `low` returns `before` on any draw; at `mid` the result is `before` or one step away and
         shares a chord; at `high` at most three steps; over 3,000 draws at `mid` the key is kept between 60 % and
         73 %.
-  - [ ] Mutants: `KEY_STEPS_BY_BAND` ignored (a mid move of two steps); the sharing test dropped (a move to a key
+  - [x] Mutants: `KEY_STEPS_BY_BAND` ignored (a mid move of two steps); the sharing test dropped (a move to a key
         that shares nothing, on a fixture table of one role).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/chordWalk.test.ts` passes.
+  - [x] `npx vitest run src/engine/chordWalk.test.ts` passes.
 
   **Dependencies:** Task 5.
 
   **Files:** `src/engine/chordWalk.ts`, `src/engine/chordWalk.test.ts`
 
   **Estimated scope:** S
+
+  **As built:** one criterion could not hold. On the live table **every pair of the twelve keys shares a chord** by
+  spec §1.7's rule (root and third, over all thirteen roles): the borrowed roles tie far keys together (C's `bIII`,
+  E♭, is G♭'s `VI`; C's `bVI`, A♭maj7, has the root and third of G♭'s `II7`, A♭7). So "`C` and `Gb` share no
+  chord" and "C and F♯ do not" are false, and the sharing filter in `keyMove` excludes nothing today: the band's
+  steps alone decide. The rule is built as the spec writes it and proven on fixture tables (one role, where no two
+  keys share; `I` with `vi7`, where C major and Cm7 share a root and not a third). Whether "shares a chord" should
+  read only a key's own chords (distance 0 and 1) is put to Gate R2. `chordsOf(key, table)` is exported (the
+  connector reads it). `keyMove` and `sharesChord` take the table as a last argument, as `walkOf` does. Mutants
+  killed: the steps ignored, the sharing dropped, root-only comparison, a second draw taken when no move is possible,
+  the kept odds flipped.
 
 - [ ] **Task 7: `chordWalk.ts` — `walkOf`, a section's roles on a seed**
 
