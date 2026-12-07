@@ -17,7 +17,10 @@ busy", [spec](specs/HOW_BUSY.md)) a section's own group, the group in front, is 
 and the groups behind for their **spell** of it, which the rating on the section's map sets. A group
 comes out and goes home whole, recalled together and waiting at its ports so its sound ends on a bar
 line (the section's, or its spell's), as the next group lands; the battery is a gauge that follows the
-moves. Before it, from
+moves. Since roadmap 101 (the catalogue, [spec](specs/THE_CATALOGUE.md)) a song may end thinning, its
+groups going home one after another, or under a master fade, the fleet called home while the sound
+sinks, and a break of two bars at the least lies between songs
+([The endings and the break](#the-endings-and-the-break-roadmap-101)). Before it, from
 2026-11-20 (roadmap 94, [spec](specs/COMPANIES_TOGETHER_ON_JOURNEY_TURNS.md)), each group (a company,
 or one freelancer) came and went on its journey's turns by a plan drawn ahead, and the last group out
 stayed; until then a robot was recalled when its own battery reached 10 and undocked when it reached
@@ -146,10 +149,11 @@ steps its gauge.
   jump read on the bar line, a hand-built robot) holds until the next measure, never fires twice in
   one tick. No visual's duration governs a landing: a late member can land on `Docked` while it is
   still on its way in, and the work loop simply finishes the trip.
-- **Never silent inside a song, silent in the gap.** There is no stay: inside a song every section
-  has its group in front out for all of it, so nobody has to be kept out, and the gap after a song
-  has nobody out, so every robot out goes home and the sound stops together on the song's last bar
-  line. The rule reads company membership only, never `audioMode` or the Audio Load budget. At a
+- **Never silent inside a song, silent in the break.** There is no stay: inside a song every section
+  has its group in front out for all of it, so nobody has to be kept out, and the break after a song
+  (the gap, in the code) has nobody out, so every robot out goes home on the song's last bar line:
+  after an outro or a master fade all together, after a thinning fade the group in front alone, the
+  others home already. The rule reads company membership only, never `audioMode` or the Audio Load budget. At a
   steady tempo the always-on song sim holds both halves over the grid; a tempo drag upward can leave
   an outro with nobody out for two bars (backlog
   [98](todo/backlog.md#98-songs-a-tempo-drag-up-can-empty-an-outro-for-two-bars), not fixed by
@@ -205,10 +209,48 @@ robot's spell in a section with `spellOf`:
 - **A robot out in two sections in a row stays out** when its spell runs to the first section's last
   bar and its next spell starts on the next section's first: a verse company plays through the verse
   outro, and a group behind out to a chorus's end plays the outro and then goes home.
-- **The ending** needs nothing of its own: the gap has nobody out, so every run ends on the song's
-  last bar. The next song's first groups begin `Undocking` on the gap's last bar.
+- **The ending** needs nothing of its own: the break has nobody out, so every run ends on the song's
+  last bar. The next song's first groups begin `Undocking` on the break's last bar.
 - **The lead** (`recallLeadBars`): `RECALL_LEAD_SECONDS` (24) in bars at the tempo, rounded up: 2,
   4, 6, 10 and 20 bars at 20, 40, 60, 100 and 200 BPM.
+
+### The endings and the break (roadmap 101)
+
+Roadmap 101 ([spec](specs/THE_CATALOGUE.md) §1.7, §1.11 to §1.13) added two endings and fixed the
+break. The docking machine, the recall lead and the station fade are as they were, and neither ending
+has a docking rule of its own: each is spells, laid by the song form
+([SONG_SYSTEM.md](SONG_SYSTEM.md#a-songs-roll-its-ending-and-its-doubled-chorus)), and the moves
+table above writes them.
+
+- **A thinning fade sends the groups home one after another.** The ending chorus has out the groups
+  the section before had out on its last bar (`endingGroups`). The group in front's spell runs to the
+  song's last bar; each group behind's ends on a chord change of its own, the last laid first. Each
+  of those is a leave partway: the group is recalled the lead before its spell's last bar (for the
+  first to leave, that can be before the ending begins), plays its way in, and lands `Docked` on the
+  bar line after it as the others play on. The group in front goes home on the song's last bar line.
+  Seen on Kryndara at 89 BPM: three groups of four recalled on measures 24, 36 and 46, docked on 34,
+  46 and 56.
+- **A master fade calls the fleet home under the fade.** Every group's spell runs to the song's last
+  bar, so every robot out is recalled the lead (24 s) before it and lands `Docked` on the bar line
+  after it, the break's first: the bar line the song's share reaches 0 on. Until the recall everyone
+  is at work while the sound already sinks: 9 to 11 s of a 36 to 41 s fade at 71 to 79 and 159 BPM,
+  108 of 144 s at 20. No robot stops playing before it is docked; a recalled robot sounds on its way
+  home at whatever share the bus is at. The fade is on every robot's bus
+  ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#the-songs-share-the-master-fade-roadmap-101)), not robots leaving.
+- **The break is two bars at the least** (`gapBars`: five seconds in whole bars, never under
+  `GAP_BARS_MIN`). The machine moves one state a measure: a robot whose run ends on a song's last bar
+  lands `Docked` on the break's first bar line and needs a bar of `Undocking` before it is `Active`
+  again. The next song's first groups begin `Undocking` on the break's last bar and land `Active` on
+  the song's first, whole. When the gap could be one bar (20 and 25 BPM before roadmap 101), a robot
+  out on both sides landed a bar late, and 345 and 223 of 540 first bars came out thin; now 0 at every
+  tempo the song run plays.
+- **Found and left** (the plan's browser runs, [Task 29](tasks/THE_CATALOGUE.md#task-29)): after a
+  tempo drag, a robot recalled with less than its trip left plays into the break until it docks. In a
+  master fade that is at a share of 0, so nothing is heard. In a thinning fade the share is 1: the
+  last group's few notes on the break's first bar are heard (seen after a drag to 160 BPM; whether it
+  happens without a drag was not counted). Backlog
+  [98](todo/backlog.md#98-songs-a-tempo-drag-up-can-empty-an-outro-for-two-bars) can reach an ending
+  chorus too, since it borrows as the outro did; the runs did not see it.
 
 ### The plan (roadmap 94)
 
@@ -616,7 +658,10 @@ section, matching `spawnInitialRoster` robot for robot.
   seconds to its chorus, the robots each section type has a spell for, the chorus against the verse,
   shares of bars out, the seconds out before a robot turns for home), which `npm run sketch:songs`
   prints ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-runs-and-the-gates); the numbers are in
-  [the plan's Results](tasks/SONG_FORM.md#results)).
+  [the plan's Results](tasks/SONG_FORM.md#results)). Since roadmap 101 the same frames give the
+  catalogue's rows (`tallyCatalogueRun` in `catalogueRun.ts`): among them a thinning fade's stages and
+  the time between its leaves, how long a master fade's robots are at work before the recall, and the
+  songs' first bars after the break, thin and empty ([its Results](tasks/THE_CATALOGUE.md#gate-a)).
 - **History: the shift cover sim** (`runShiftCoverSim`, roadmap 94 Task 17, with its cover and group
   tallies; removed by roadmap 97 Task 39). Its report against the old battery step is in
   [roadmap 94's Results](tasks/COMPANIES_TOGETHER_ON_JOURNEY_TURNS.md#results).
@@ -800,7 +845,7 @@ robots silent afterward.
 `spawnSystem.test.ts`, `spawnSystem.songStart.test.ts`, `worldTransition.test.ts` and
 `powerController.test.ts` cover (the form's own cases, `songForm.test.ts` and `songTables.test.ts`,
 are listed in [SONG_SYSTEM.md](SONG_SYSTEM.md#testing)):
-- the song step (roadmap 97, the spec's named mutants run by hand; the commits name them): the moves table row by row (on spells since roadmap 100, HOW_BUSY spec §1.11); the four transitions; at a boundary the leavers landing `Docked` and the arrivals `Active` on one measure; a robot out in two sections in a row not recalled between them; a group joining partway (Undocking the bar before its spell, Active on its first bar, whole) and leaving partway (recalled the lead before its last bar, Docked on the bar line after it, as the others play on); the ending (every robot out landing `Docked` on the gap's first bar, nobody out in the gap) and the next song's first groups landing on its first bar; a company changed inside the lead (a robot recalled on the forecast that the bar line's groups include docking and coming straight back out, a state a measure; one left `Active` that they do not include recalled on that tick); a tempo jump that puts a recall in the past recalling on that tick, held to the bar line after its exit; the gauge (10 on the bar line after the exit, 100 on the entrance, never the wrong way); the song stepped before the robots; neither input changed
+- the song step (roadmap 97, the spec's named mutants run by hand; the commits name them): the moves table row by row (on spells since roadmap 100, HOW_BUSY spec §1.11); the four transitions; at a boundary the leavers landing `Docked` and the arrivals `Active` on one measure; a robot out in two sections in a row not recalled between them; a group joining partway (Undocking the bar before its spell, Active on its first bar, whole) and leaving partway (recalled the lead before its last bar, Docked on the bar line after it, as the others play on); the ending (every robot out landing `Docked` on the gap's first bar, nobody out in the gap) and the next song's first groups landing on its first bar; a company changed inside the lead (a robot recalled on the forecast that the bar line's groups include docking and coming straight back out, a state a measure; one left `Active` that they do not include recalled on that tick); a tempo jump that puts a recall in the past recalling on that tick, held to the bar line after its exit; the gauge (10 on the bar line after the exit, 100 on the entrance, never the wrong way); the song stepped before the robots; neither input changed; and the endings and the break through the step (roadmap 101 Task 18: a thinning fade's groups each recalled the lead before its own last bar and landing `Docked` on the bar line after it as the others play on, nobody out in the break, the next song beginning with its own group; a master fade's every robot recalled the lead before the song's last bar and landing `Docked` on the bar line after it), with a prove-it through an ending (the live tick against one replay, every measure)
 - `recallLeadBars`: 24 seconds in bars, rounded up, at the five tempos and at 110 and 25 BPM
 - the tick writing what the step gives at the store's tempo and the locale's key, `Locale.song` on the measure a section begins and on no other, a locale with no song given its opener and caught up, the song plain JSON, and never `audioMode`; the prove-it (a spawned 12-robot roster ticked into its second song and one replay identical field for field, the song included, through two boundaries, an ending and a gap)
 - the station fade waiting for a `Recalled` robot's hold (nothing two bars ahead, the whole last bar from its bar line, a late arrival a bar behind) and, in the integration test, a company of three recalled from out in the world at 60 and 200 BPM whose fades all end on the hold's bar line; at a boundary, driven by the form at 60 and 200 BPM, the leaving group's fades ending and the arriving group landing `Active` on one bar line, and at an ending every robot out going in together

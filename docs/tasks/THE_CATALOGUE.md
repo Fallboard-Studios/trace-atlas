@@ -5,7 +5,12 @@ Source intent: [docs/intent/the-catalogue.md](../intent/the-catalogue.md). Roadm
 [101](../todo/roadmap.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break);
 Stage 4 of [plan.md](../todo/plan.md); step 4 of [songs and sections](../ideas/songs-and-sections.md#scope-in-order).
 
-**Status:** plan written 2026-12-05 **on the spec's defaults, before Crawford's answers to its §7.4** (as the plans
+**Status (2026-12-07):** both branches built, Tasks 1 to 33, and every gate signed off: Checkpoint B, Checkpoint C,
+Gate A, Gate B and Gate C, the last on today's twelve progressions. No batch is written: Crawford decided the same
+day to finish 101 as it stands and revamp the chord-progression logic in a new stage, which takes the batches, the 28
+aim and Task 34 with it. Next: his PRs (branch one, then branch two), then Task 35, the archive. See Results.
+
+**Status as written:** plan written 2026-12-05 **on the spec's defaults, before Crawford's answers to its §7.4** (as the plans
 of Stages 2 and 3 were). Nothing is built. The spec is not approved: his answers to Q1 to Q10, §7.1's six and §7.3's
 numbers go into the spec first, and the Open Questions below say which tasks each other answer moves. Every code
 claim here was read on `docs/catalogue-intent` (on `main` at a15fdb63) the same day.
@@ -791,13 +796,14 @@ no test of its own (spec §3: a batch's table rows have no behaviour to test, an
   **Estimated scope:** S (the pinned roll, two opening rules)
 
 ### Checkpoint C: the break, the roll and the ending chorus
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
-- [ ] `songForm.ts`, `songMap.ts` and `sectionGroups.ts` read no store, no clock, no Tone, no GSAP and no
-      `debugParams.ts`.
-- [ ] Look, on the dev server with `?debug`: `&pin=end:thin` opens on the last chorus and the song line's `out`
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (full suite). (Not run at Phase 3's end; Checkpoint D's
+      and E's full runs stand for it: Results, "Checkpoint C".)
+- [x] `songForm.ts`, `songMap.ts` and `sectionGroups.ts` read no store, no clock, no Tone, no GSAP and no
+      `debugParams.ts`. (Their imports read 2026-12-07: Results, "Checkpoint C".)
+- [x] Look, on the dev server with `?debug`: `&pin=end:thin` opens on the last chorus and the song line's `out`
       count steps down through the ending; nobody is out in the break; the next song starts. The sound does not
-      fade yet under `end:fade` (Phase 5). Recorded in Results.
-- [ ] Reviewed with Crawford before Phase 4.
+      fade yet under `end:fade` (Phase 5). Recorded in Results. (Seen at Gate B with the fade built, not before Phase 4.)
+- [x] Reviewed with Crawford before Phase 4. (Not before Phase 4: signed off 2026-12-07 with every open gate.)
 
 ---
 
@@ -962,12 +968,12 @@ no test of its own (spec §3: a batch's table rows have no behaviour to test, an
 ### Checkpoint D = Gate A: the numbers (stop)
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
 - [ ] Results holds Gate A's tables and each §5.5 number against its bar.
-- [ ] **Crawford reads the run** and keeps or moves the first cuts of spec §7.3: the break's floor, the endings'
+- [x] **Crawford reads the run** and keeps or moves the first cuts of spec §7.3: the break's floor, the endings'
       odds, the doubled chorus's odds, the two ending lengths, where a thinning ending's rating ends, the curve.
       With it he reads Q2 (the break under 72 BPM) and Q5 (rolled or dealt) against the numbers, and anything over
       7 minutes. Nothing is heard as intended yet: the master fade is not on the bus. **Stop here.**
 
-- [ ] **Task 24: his picks, pinned**
+- [x] **Task 24: his picks, pinned** (2026-12-06: he moved nothing; Results, "Gate A decisions")
 
   **Description:** Each number Gate A moved is changed where it lives (`constants/index.ts`), the tests that pin
   it are re-pinned old to new, and both runs are made again. His words and the new tables go into Results under
@@ -979,12 +985,12 @@ no test of its own (spec §3: a batch's table rows have no behaviour to test, an
   number). Run for the rest.
 
   **Acceptance criteria:**
-  - [ ] Every number in Results' "Gate A decisions" is the number in the code.
-  - [ ] The worlds sweep and the always-on sim rows hold on the moved numbers.
+  - [x] Every number in Results' "Gate A decisions" is the number in the code.
+  - [x] The worlds sweep and the always-on sim rows hold on the moved numbers (none moved).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine src/systems` passes.
-  - [ ] `npm run sketch:songs` run again, its tables in Results.
+  - [x] `npx vitest run src/engine src/systems` passes (nothing moved: Checkpoint E's full suite stands).
+  - [x] `npm run sketch:songs` run again, its tables in Results (nothing moved: not re-run, Gate A's tables stand).
 
   **Dependencies:** Gate A.
 
@@ -1132,15 +1138,15 @@ no test of its own (spec §3: a batch's table rows have no behaviour to test, an
   **Estimated scope:** S (the runs)
 
 ### Checkpoint E = Gate B: the listen (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean (full suite, production bundle).
-- [ ] Results holds Task 29's numbers and runs.
-- [ ] **Crawford listens,** on `feature/catalogue-endings` before the merge: numbers first, then his ear, then one
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean (full suite, production bundle).
+- [x] Results holds Task 29's numbers and runs.
+- [x] **Crawford listens,** on `feature/catalogue-endings` before the merge: numbers first, then his ear, then one
       phone. **It passes if a thinning fade sounds like a song thinning out and not like robots dropping out, the
       start of a master fade cannot be picked out, the sound is gone as the last robot docks, the next song starts
       whole after the break, and a doubled chorus does not outstay its welcome.** With it, by ear: the odds, the
       two lengths, the curve and the break. **Stop here.** Record only what he names.
 
-- [ ] **Task 30: what he moved, pinned**
+- [x] **Task 30: what he moved, pinned** (2026-12-06: he moved nothing; Results, "Gate B")
 
   **Description:** Each thing Gate B moved is changed where it lives, RED first where a test pins it, and his
   words go into Results under "Gate B". A change of kind (the fade on a new node at the output, a thinning fade
@@ -1150,11 +1156,11 @@ no test of its own (spec §3: a batch's table rows have no behaviour to test, an
   **Proof:** RED test for each moved behaviour; Run for a moved number no test pins.
 
   **Acceptance criteria:**
-  - [ ] Every item in Results' "Gate B" is in the code or recorded as left.
-  - [ ] The full suite passes on what he moved.
+  - [x] Every item in Results' "Gate B" is in the code or recorded as left.
+  - [x] The full suite passes on what he moved (none moved).
 
   **Verification:**
-  - [ ] `npm test` passes.
+  - [x] `npm test` passes (nothing moved: Checkpoint E's full suite stands).
 
   **Dependencies:** Gate B.
 
@@ -1236,25 +1242,28 @@ Every doc task spot-checks each name it writes against the shipped source, not a
   **Estimated scope:** XS (docs only)
 
 ### Checkpoint: Complete (branch two)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] Spec §5.5's tested lines hold, each named with its test: the same world plays the same songs, endings and
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean (Checkpoint E's run at f0458e04;
+      no code has changed since: Results, "Checkpoint Complete").
+- [x] Spec §5.5's tested lines hold, each named with its test: the same world plays the same songs, endings and
       doubled choruses whichever is asked first; a pinned type, ending or doubled chorus is what plays, and off the
       dev server the query changes nothing; the break's bars; every group of a thinning fade home on a chord
       change, the group in front last; every bus down to 0 across a master fade, never rising, the master gain
       unwritten; no robot silent before it is docked.
-- [ ] Docs reflect the shipped code, every documented name spot-checked against source.
-- [ ] Any look or listen not done in this session is flagged here, never skipped without a word.
-- [ ] Ready for his PR. **Branch two does not merge before Gate B** (spec §3).
+- [x] Docs reflect the shipped code, every documented name spot-checked against source.
+- [x] Any look or listen not done in this session is flagged here, never skipped without a word.
+- [x] Ready for his PR. **Branch two does not merge before Gate B** (spec §3): Gate B passed 2026-12-06.
 
 ---
 
 ## Phase 7: After both branches and his batches are on `main`
 
 ### Gate C: the catalogue (stop)
-- [ ] Every progression in the table has passed his ear once, pinned (each batch's own listen).
-- [ ] **Crawford listens to the three preset worlds for twenty minutes each,** with whatever they draw: Kryndara
+- [x] Every progression in the table has passed his ear once, pinned (each batch's own listen). (The twelve of
+      today: signed off 2026-12-07. No batch was written: Results, "Gate C".)
+- [x] **Crawford listens to the three preset worlds for twenty minutes each,** with whatever they draw: Kryndara
       (12, 68), Vessport Null (−84, 131), Halcyon Drift (143, −57). If they hold on fewer than 28 progressions he
-      may stop; if 28 still sounds samey he writes more for the type that is thin. **Stop here.**
+      may stop; if 28 still sounds samey he writes more for the type that is thin. **Stop here.** (Signed off
+      2026-12-07 on the twelve: Results, "Gate C".)
 
 - [ ] **Task 34: the tidy of unused chord rows (at his word)**
 
@@ -1311,7 +1320,9 @@ Each heading is named by the task or the gate that fills it; a heading below is 
 - **Gate A decisions** (his words; Task 24).
 - **Task 29** (the cost, the browser runs, the listen links).
 - **Gate B** (his words; Task 30).
-- **Gate C** (his words).
+- **Checkpoint Complete** (branch two's checks, the tested lines, what was still his).
+- **Checkpoint C** (recorded late: what stood for its checks, the three modules' imports, his sign-off).
+- **Gate C** (his words, on the twelve; why it closes short of 28).
 
 ### Checkpoint B
 
@@ -1334,6 +1345,403 @@ Run 2026-12-06 on `feature/catalogue-pin` at Task 10 (3b66808c):
 - **His listen: signed off 2026-12-07.** His words, for every gate still open on both branches at once: "i've
   listened to everything etc and am ready to sign off on all gates that were incomplete." He named no link and
   moved nothing. The Look above is taken as seen on his word; Claude did not see it. Branch one is clear to merge.
+
+### Gate A
+
+Run 2026-12-06 on `feature/catalogue-endings` at Task 23 (Task 22 at 1ff7c9fc, the harness change in Task 23's
+commit): `npm run sketch:songs` (19 s), then `npm run sketch:busy` on its own (126 s; it times a step). Both ran to
+the end with no error. The song run is the 121 worlds, the opener and one whole setlist each (540 whole songs, 419
+of them the setlist's), at 13 tempos. Nothing here has been heard: the master fade is not on the bus yet.
+
+**Spec §5.5's measured lines, each against its bar.**
+
+| §5.5 line | Bar | Measured | |
+|---|---|---|---|
+| The break, and the first bar after it | no first bar after a break thin or empty, at any of the run's tempos | 0 thin and 0 empty of 540 first bars at each of the 13 tempos; 0 robots not yet Active | **met** |
+| The loop sim | 0 late members and 0 turn-backs at 20, 110 and 200 BPM, or the difference flagged | 0 and 0 at all three (937, 2,661 and 2,416 member exits) | **met** |
+| Late members (SONG_FORM's bar, kept) | under 5 % of member exits at each loop tempo | 0.0 % at all three | **met** |
+| Song lengths beside today's, over 7 minutes put to him | printed; anything over 7 minutes called out | see the lengths below: **130 of 540 songs over 7 minutes at 40, 80 and 160 BPM (24.1 %)**, 21 at 48 (3.9 %), 6 at 200 (1.1 %), 534 and 540 at 25 and 20 (as today: those tempos were over before) | **for him** |
+| The plain songs inside spec §1.5's worked table (SONG_FORM's bar, kept) | an outro and no doubled chorus: inside the table at every tempo | 364 plain songs (121 openers, 79 two-verses, 76 bridge, 88 back-to-verse); shortest and longest on the table's ends at all 13 tempos | **met** |
+| The opener's chorus (SONG_FORM's bar, kept) | inside 70 s at every seeded tempo | longest 58 s (25 BPM) | **met** |
+| The deal (also held by tests) | no two songs of a setlist share a verse, chorus or bridge progression before the type is used up; no song has one progression as two of the three | 0 early shares of any type; 0 songs with one progression as two of the three | **met** |
+
+**What Q2 and Q5 are read against.**
+
+- **Q2 (the break under 72 BPM), on the floor of two bars:** at 20, 25, 40, 48, 60 and 71 BPM every break is 2 bars
+  (24, 19, 12, 10, 8 and 7 s), and of 540 first bars at each, 0 are thin and 0 empty. From 72 the break is
+  `round(5 × bpm ÷ 240)` bars: 2 at 72 to 80 (7 to 6 s), 3 at 120 to 160 (6 to 5 s), 4 at 200 (5 s). Also 0 thin
+  and 0 empty.
+- **Q5 (rolled or dealt): 57.0 % of worlds play no master fade** in the opener and one setlist (the roll reads the
+  world's key, not the tempo, so every tempo gives the same).
+
+**The deal.** The same at all 13 tempos (it reads the key, not the tempo). The setlist's 419 songs:
+
+| Section | Tagged | Setlist songs with it | Sharing a progression | Early (before the type is used up) | Played a world (least, median, most) |
+|---|---|---|---|---|---|
+| intro | 1 | 278 | 278 | 0 | 1, 1, 1 |
+| verseIntro | 1 | 141 | 40 | 0 | 1, 1, 1 |
+| verse | 2 | 419 | 354 | 0 | 2, 2, 2 |
+| verseOutro | 1 | 139 | 36 | 0 | 1, 1, 1 |
+| chorusIntro | 2 | 139 | 0 | 0 | 1, 1, 2 |
+| chorus | 2 | 419 | 354 | 0 | 2, 2, 2 |
+| chorusOutro | 1 | 141 | 40 | 0 | 1, 1, 1 |
+| bridge | 2 | 139 | 0 | 0 | 1, 1, 2 |
+| outro | 1 | 294 | 279 | 0 | 1, 1, 1 |
+| one progression as two of verse, chorus and bridge | – | 0 songs | – | – | – |
+
+**The roll.** The same at all 13 tempos. Of the 419 setlist songs:
+
+| Outro | Thinning | Master fade | Doubled chorus | Worlds with no master fade |
+|---|---|---|---|---|
+| 70.2 % | 16.0 % | 13.8 % | 12.2 % | 57.0 % |
+
+**The lengths,** every whole song (540, the openers in), by shape and by ending (count: shortest, median, longest),
+the share from 2 to 7 minutes, and how many are over 7:
+
+| BPM | opener | two-verses | bridge | back-to-verse | outro | doubled | thin | fade | 2–7 min | Over 7 min |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 20 | 121: 8:48, 10:00, 11:36 | 139: 11:36, 14:48, 18:24 | 139: 11:12, 13:48, 17:12 | 141: 8:24, 10:48, 14:00 | 364: 8:24, 11:12, 15:36 | 51: 13:36, 16:00, 18:24 | 67: 10:48, 14:00, 17:12 | 58: 10:00, 13:48, 17:12 | 0.0 % | 540 |
+| 25 | 121: 7:02, 8:00, 9:17 | 139: 9:17, 11:50, 14:43 | 139: 8:58, 11:02, 13:46 | 141: 6:43, 8:38, 11:12 | 364: 6:43, 8:58, 12:29 | 51: 10:53, 12:48, 14:43 | 67: 8:38, 11:12, 13:46 | 58: 8:00, 11:02, 13:46 | 1.1 % | 534 |
+| 40 | 121: 4:24, 5:00, 5:48 | 139: 5:48, 7:24, 9:12 | 139: 5:36, 6:54, 8:36 | 141: 4:12, 5:24, 7:00 | 364: 4:12, 5:36, 7:48 | 51: 6:48, 8:00, 9:12 | 67: 5:24, 7:00, 8:36 | 58: 5:00, 6:54, 8:36 | 75.9 % | 130 |
+| 48 | 121: 3:40, 4:10, 4:50 | 139: 4:50, 6:10, 7:40 | 139: 4:40, 5:45, 7:10 | 141: 3:30, 4:30, 5:50 | 364: 3:30, 4:40, 6:30 | 51: 5:40, 6:40, 7:40 | 67: 4:30, 5:50, 7:10 | 58: 4:10, 5:45, 7:10 | 96.1 % | 21 |
+| 60 | 121: 2:56, 3:20, 3:52 | 139: 3:52, 4:56, 6:08 | 139: 3:44, 4:36, 5:44 | 141: 2:48, 3:36, 4:40 | 364: 2:48, 3:44, 5:12 | 51: 4:32, 5:20, 6:08 | 67: 3:36, 4:40, 5:44 | 58: 3:20, 4:36, 5:44 | 100.0 % | 0 |
+| 71 | 121: 2:29, 2:49, 3:16 | 139: 3:16, 4:10, 5:11 | 139: 3:09, 3:53, 4:51 | 141: 2:22, 3:03, 3:57 | 364: 2:22, 3:09, 4:24 | 51: 3:50, 4:30, 5:11 | 67: 3:03, 3:57, 4:51 | 58: 2:49, 3:53, 4:51 | 100.0 % | 0 |
+| 72 | 121: 2:27, 2:47, 3:13 | 139: 3:13, 4:07, 5:07 | 139: 3:07, 3:50, 4:47 | 141: 2:20, 3:00, 3:53 | 364: 2:20, 3:07, 4:20 | 51: 3:47, 4:27, 5:07 | 67: 3:00, 3:53, 4:47 | 58: 2:47, 3:50, 4:47 | 100.0 % | 0 |
+| 79 | 121: 2:14, 2:32, 2:56 | 139: 2:56, 3:45, 4:39 | 139: 2:50, 3:30, 4:21 | 141: 2:08, 2:44, 3:33 | 364: 2:08, 2:50, 3:57 | 51: 3:27, 4:03, 4:39 | 67: 2:44, 3:33, 4:21 | 58: 2:32, 3:30, 4:21 | 100.0 % | 0 |
+| 80 | 121: 4:24, 5:00, 5:48 | 139: 5:48, 7:24, 9:12 | 139: 5:36, 6:54, 8:36 | 141: 4:12, 5:24, 7:00 | 364: 4:12, 5:36, 7:48 | 51: 6:48, 8:00, 9:12 | 67: 5:24, 7:00, 8:36 | 58: 5:00, 6:54, 8:36 | 75.9 % | 130 |
+| 120 | 121: 2:56, 3:20, 3:52 | 139: 3:52, 4:56, 6:08 | 139: 3:44, 4:36, 5:44 | 141: 2:48, 3:36, 4:40 | 364: 2:48, 3:44, 5:12 | 51: 4:32, 5:20, 6:08 | 67: 3:36, 4:40, 5:44 | 58: 3:20, 4:36, 5:44 | 100.0 % | 0 |
+| 159 | 121: 2:13, 2:31, 2:55 | 139: 2:55, 3:43, 4:38 | 139: 2:49, 3:28, 4:20 | 141: 2:07, 2:43, 3:31 | 364: 2:07, 2:49, 3:55 | 51: 3:25, 4:02, 4:38 | 67: 2:43, 3:31, 4:20 | 58: 2:31, 3:28, 4:20 | 100.0 % | 0 |
+| 160 | 121: 4:24, 5:00, 5:48 | 139: 5:48, 7:24, 9:12 | 139: 5:36, 6:54, 8:36 | 141: 4:12, 5:24, 7:00 | 364: 4:12, 5:36, 7:48 | 51: 6:48, 8:00, 9:12 | 67: 5:24, 7:00, 8:36 | 58: 5:00, 6:54, 8:36 | 75.9 % | 130 |
+| 200 | 121: 3:31, 4:00, 4:38 | 139: 4:38, 5:55, 7:22 | 139: 4:29, 5:31, 6:53 | 141: 3:22, 4:19, 5:36 | 364: 3:22, 4:29, 6:14 | 51: 5:26, 6:24, 7:22 | 67: 4:19, 5:36, 6:53 | 58: 4:00, 5:31, 6:53 | 98.9 % | 6 |
+
+**Beside today's.** Today's are roadmap 100's last song run
+([HOW_BUSY.md's Results](HOW_BUSY.md), the shape table: every song an outro, no doubled chorus). The plain songs
+here are exactly today's range at every tempo the two runs share. What moved is the longest song and the share
+inside 2 to 7 minutes:
+
+| BPM | 2–7 min today | 2–7 min now | Longest song today | Longest now |
+|---|---|---|---|---|
+| 20 | 0.0 % | 0.0 % | 15:36 | 18:24 |
+| 25 | 2.0 % | 1.1 % | 12:29 | 14:43 |
+| 40, 80, 160 | 91.3 % | 75.9 % | 7:48 | 9:12 |
+| 60, 120 | 100.0 % | 100.0 % | 5:12 | 6:08 |
+| 79 | 100.0 % | 100.0 % | 3:57 | 4:39 |
+| 159 | 100.0 % | 100.0 % | 3:55 | 4:38 |
+| 200 | 100.0 % | 98.9 % | 6:14 | 7:22 |
+
+The songs over 7 minutes at 40, 80 and 160 BPM are 130 of 540. Today it was about 47 (100 − 91.3 % of 540; no song
+there is under 2 minutes). The longest, 9:12, is both the longest two-verses song and the longest doubled one. At
+200 BPM, 6 songs pass 7 minutes, where none did.
+
+**The endings in seconds.** Of the 67 thinning endings (16 chords) and the 58 master fades (12 chords):
+
+| BPM | Thinning, s (count: least, median, most) | Between leaves, s | Robots out by stage, median (least–most) | Master fade, s | At work before the first leaves, s |
+|---|---|---|---|---|---|
+| 20 | 67: 192, 192, 192 | 149: 48, 60, 96 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 144, 144, 144 | 58: 108, 108, 108 |
+| 25 | 67: 154, 154, 154 | 149: 38, 48, 77 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 115, 115, 115 | 58: 77, 77, 77 |
+| 40 | 67: 96, 96, 96 | 145: 24, 30, 48 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 72, 72, 72 | 58: 42, 42, 42 |
+| 48 | 67: 80, 80, 80 | 146: 20, 25, 40 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 60, 60, 60 | 58: 30, 30, 30 |
+| 60 | 67: 64, 64, 64 | 146: 16, 20, 32 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 48, 48, 48 | 58: 20, 20, 20 |
+| 71 | 67: 54, 54, 54 | 148: 14, 17, 27 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 41, 41, 41 | 58: 10, 10, 10 |
+| 72 | 67: 53, 53, 53 | 148: 13, 17, 27 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 40, 40, 40 | 58: 10, 10, 10 |
+| 79 | 67: 49, 49, 49 | 148: 12, 15, 24 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 36, 36, 36 | 58: 9, 9, 9 |
+| 80 | 67: 96, 96, 96 | 145: 24, 30, 48 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 72, 72, 72 | 58: 45, 45, 45 |
+| 120 | 67: 64, 64, 64 | 145: 16, 20, 32 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 48, 48, 48 | 58: 22, 22, 22 |
+| 159 | 67: 48, 48, 48 | 148: 12, 15, 24 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 36, 36, 36 | 58: 11, 11, 11 |
+| 160 | 67: 96, 96, 96 | 145: 24, 30, 48 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 72, 72, 72 | 58: 47, 47, 47 |
+| 200 | 67: 77, 77, 77 | 146: 19, 24, 38 | 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4) | 58: 58, 58, 58 | 58: 32, 32, 32 |
+
+- **A thinning ending leaves in four stages at the median,** 12 → 8 → 4 → 3 robots, the leaves 12 to 96 s apart.
+- **A master fade's robots are recalled 24 s before its end** (the recall lead, `RECALL_LEAD_SECONDS`), so its
+  robots are out at work for only part of it. That is 9 to 11 s of 36 to 41 s at 71, 72, 79 and 159 BPM, and 108 of
+  144 s at 20. A recalled robot still sounds until it docks (§5.5); whether that start can be picked out is for
+  Gate B's ear.
+
+**The break.**
+
+| BPM | Breaks | Bars (least, median, most) | Seconds | Songs' first bars after one | Thin | Empty | Robots out on them | Not yet Active |
+|---|---|---|---|---|---|---|---|---|
+| 20 | 540 | 2, 2, 2 | 24, 24, 24 | 540 | 0 | 0 | 2552 | 0 |
+| 25 | 540 | 2, 2, 2 | 19, 19, 19 | 540 | 0 | 0 | 2602 | 0 |
+| 40 | 540 | 2, 2, 2 | 12, 12, 12 | 540 | 0 | 0 | 2649 | 0 |
+| 48 | 540 | 2, 2, 2 | 10, 10, 10 | 540 | 0 | 0 | 2691 | 0 |
+| 60 | 540 | 2, 2, 2 | 8, 8, 8 | 540 | 0 | 0 | 2783 | 0 |
+| 71 | 540 | 2, 2, 2 | 7, 7, 7 | 540 | 0 | 0 | 2854 | 0 |
+| 72 | 540 | 2, 2, 2 | 7, 7, 7 | 540 | 0 | 0 | 2854 | 0 |
+| 79 | 540 | 2, 2, 2 | 6, 6, 6 | 540 | 0 | 0 | 2854 | 0 |
+| 80 | 540 | 2, 2, 2 | 6, 6, 6 | 540 | 0 | 0 | 2657 | 0 |
+| 120 | 540 | 3, 3, 3 | 6, 6, 6 | 540 | 0 | 0 | 2795 | 0 |
+| 159 | 540 | 3, 3, 3 | 5, 5, 5 | 540 | 0 | 0 | 2857 | 0 |
+| 160 | 540 | 3, 3, 3 | 5, 5, 5 | 540 | 0 | 0 | 2665 | 0 |
+| 200 | 540 | 4, 4, 4 | 5, 5, 5 | 540 | 0 | 0 | 2701 | 0 |
+
+Today's were 345 and 223 thin first bars of 540 after a one-bar gap at 20 and 25 BPM (HOW_BUSY's Results). They are
+0 now.
+
+**The loop sim again** (121 placed worlds, 10 minutes, the door on, the shipped site cooldown):
+
+| BPM | Member exits | Late members | Door wait (median, p90, longest) | Turn-backs | Charging visible | Longest Docked visible |
+|---|---|---|---|---|---|---|
+| 20 | 937 | 0 (0.0 %) | 16.9 s, 21.1 s, 23.6 s | 0 | 0 | 0.0 s |
+| 110 | 2661 | 0 (0.0 %) | 18.6 s, 21.0 s, 23.5 s | 0 | 0 | 0.0 s |
+| 200 | 2416 | 0 (0.0 %) | 18.7 s, 21.4 s, 23.6 s | 0 | 0 | 0.0 s |
+
+**The busy run again** (under Classic, 25, 60, 100 and 160 BPM; Task 22 leaves an ending chorus out of the chorus,
+peak and partway rows). Its §5.5 criteria are all met at all four tempos: the last chorus over the first in 82.0 %
+of 399 songs with two choruses (bar 70 %), three places or more for the highest rating in every shape, and notes a
+bar rising bracket to bracket (21, 42, 68, 90, 107 at the median). The rows the catalogue moves, beside roadmap
+100's last run. Both the deal (Task 2's new progressions, so new section lengths) and the endings move them:
+
+| Row | Today | Now |
+|---|---|---|
+| Last chorus higher, fuller (of 399) | 81.2 %, 81.2 % (81.0 % fuller at 100 and 160) | 82.0 %, 82.2 % at all four |
+| Joins a song, most (25, 60, 100, 160 BPM) | 4, 1, 2, 2 | 3, 1, 1, 2 |
+| Leaves a song, most | 2, 1, 1, 1 | 1, 1, 1, 1 |
+| Verses and choruses long enough (60 and 100 BPM) | 50.2 % | 51.3 % |
+| Fades, in at full (25, 60, 100, 160) | 122, 117; 15, 17; 23, 28; 49, 51 | 120, 132; 12, 14; 14, 21; 40, 45 |
+| back-to-verse's highest rating at #5 verse, #6 outro | 23, 65 | 39, 35 |
+
+Where a song peaks, now (the same at all four tempos; an ending chorus is never a place):
+
+| Shape | Songs | Where the highest rating is (section index: songs) |
+|---|---|---|
+| opener | 121 | #0 intro: 1, #1 chorus: 25, #2 verse: 1, #3 chorus: 80, #4 outro: 14 |
+| bridge | 139 | #0 intro: 3, #1 verse: 3, #2 chorusIntro: 5, #3 chorus: 14, #5 chorusIntro: 32, #6 chorus: 70, #7 outro: 12 |
+| back-to-verse | 141 | #0 verseIntro: 7, #1 verse: 2, #2 chorus: 47, #4 verseIntro: 11, #5 verse: 39, #6 outro: 35 |
+| two-verses | 139 | #0 intro: 4, #1 verse: 2, #2 verseOutro: 1, #3 chorus: 13, #5 verseOutro: 26, #6 chorus: 83, #7 outro: 10 |
+
+The cost table (`entriesForStep`, roadmap 100's) printed as before: 21.7 µs mean a step on a moving rating, 9.3 µs
+held, 0.029 % and 0.012 % of a step at 200 BPM. The master fade's own cost is Task 29's.
+
+**Checkpoint D's checks,** at Task 23 (4d7890bb):
+
+| Check | Result |
+|---|---|
+| `npm run build:types` | clean |
+| `npm run lint` | 0 errors; the 4 `react-refresh/only-export-components` warnings in `Scenery.tsx` and `gemShape.tsx`, files this branch does not touch |
+| `npm test` | 382 files, 15,913 passed, 1 skipped, 241 s; no worker timeout (backlog 66) |
+
+- **Checkpoint C was not recorded.** Its look and review happened in no Results heading. Phase 3's tasks are
+  committed (Tasks 11 to 17), and their tests are in the suite above.
+- **His read of the run:** 2026-12-06, after his Gate B listen. See "Gate A decisions".
+
+### Gate A decisions
+
+2026-12-06, on `feature/catalogue-endings` at Checkpoint E (f0458e04), after his Gate B listen. Asked in one question
+that named the songs over 7 minutes (130 of 540 at 40, 80 and 160 BPM), the 57 % of worlds with no master fade and
+the break of 2 bars (7 to 24 s) under 72 BPM, his answer was **"Keep them all"**.
+
+- **Nothing moved.** Every first cut in spec §7.3 stands: `GAP_SECONDS` 5, `GAP_BARS_MIN` 2, `ENDING_ODDS`
+  70 / 15 / 15, `DOUBLE_CHORUS_ODDS` 1 in 4, `ENDING_THIN_CHORDS` 16, `ENDING_FADE_CHORDS` 12, `ENDING_THIN_TO` 10,
+  `ENDING_FADE_CURVE` 2.
+- **Q2 read as kept:** the break's floor stays 2 bars under 72 BPM.
+- **Q5 read as kept:** endings and the doubled chorus stay rolled per song, not dealt.
+- **Songs over 7 minutes:** kept as they are.
+- Task 24 records this and re-runs nothing (its own description): the Gate A tables above stand.
+
+### Task 29
+
+Run 2026-12-06 on `feature/catalogue-endings` at Task 28 (c1d20874), **before his Gate A read**: Task 24 is not
+built, so every number is still spec §7.3's first cut.
+
+**How it was run.** Seven runs on the dev server (port 5199), in headless Chrome with `?debug` on. Each was on
+Kryndara, `?seed=kr1nd4ra&x=12&y=68`, at its own 89 BPM, one at a time. A scratch probe (not committed) did three
+things:
+- it wrapped `AudioEngine.processMelodyStep` in the page to time each step and read the song's share
+  (`songShareOf`) after it;
+- it listened to every robot's notes through the note cloud's `onRobotNote`, which hears a note only past every gate,
+  so the count is notes that sound;
+- every 250 ms it read the HUD's lines, the locale's laid section, each robot's docking and activity, and the robots
+  the budget lets sound.
+
+#### The cost (A18: reported, no bar)
+
+`processMelodyStep`'s whole step, timed in the page, on the master fade's ending chorus and on the chorus before it.
+Twelve of twelve robots were sounding on both.
+
+| Run | Section | Steps | Mean | Median | p99 | Most | Mean as a share of a step at 200 BPM (75 ms) |
+|---|---|---|---|---|---|---|---|
+| `end:fade`, watched | the chorus before | 384 | 1,598 µs | 1,400 µs | 4,500 µs | 20,300 µs | 2.13 % |
+| `end:fade`, watched | the master fade | 384 | 1,666 µs | 1,600 µs | 4,100 µs | 4,900 µs | 2.22 % |
+| `end:fade`, with the hands below | the chorus before | 384 | 1,659 µs | 1,400 µs | 5,900 µs | 28,300 µs | 2.21 % |
+| `end:fade`, with the hands below | the master fade | 384 | 1,572 µs | 1,400 µs | 4,800 µs | 6,800 µs | 2.10 % |
+
+- **The fade's cost cannot be told from the noise between two runs.** It is 69 µs more a step in one run and 88 µs
+  less in the other. The fade writes every voiced bus each step, twelve ramps, where the chorus before writes none.
+- **The step is mostly its notes.** On the thinning ending, with 4 to 12 robots out, the mean is 934 to 945 µs.
+  The 9 to 19 µs of roadmap 100's `entriesForStep` is a small part of it.
+- **The page's clock is coarse.** `performance.now()` counts in 100 µs steps in a page that is not cross-origin
+  isolated, so the medians are whole hundreds and only the means are worth comparing.
+
+#### In the browser
+
+**No console error in any run.** The dev server was stopped after the runs and its port freed; no Chrome was left
+running.
+
+1. **`&pin=end:fade`, from the chorus before to the next song: seen.**
+   - It opened on the chorus before the ending: song 0, chorus 4/5, 24 bars. The ending chorus (chorus 5/5) was 24
+     bars, measures 24 to 47. Then a two-bar break, laid `faded`, then song 1 from measure 50.
+   - **The song line** ran ` · end fade 100 · pin end:fade`, then 92, 84, 77, 69, 63 and on, bar by bar.
+   - **The share,** read after each step, fell across every bar on the curve: 0.918 at the end of the first bar,
+     which is (23/24)², and 0.000 at the end of the last. It was 0 on every step of the break, and rose once in the
+     run, to 1 on the next song's first step (50:1).
+   - **Docking.** All twelve robots sounded through the ending. All twelve were recalled on measure 38, 24 s before
+     the ending's end (9 bars at 89 BPM). All twelve docked on 48, the bar line the share reached 0 on. The four
+     freelancers came out on 49 and 50 for song 1's intro, `out 4`.
+2. **`&pin=end:thin`, the same way: seen.**
+   - The ending chorus was 32 bars, 24 to 55, its line ` · end thin · pin end:thin`, and the share 1 throughout.
+   - Its three groups were recalled on 24, 36 and 46 and docked on 34, 46 and 56, four robots each: the last on the
+     break's first bar line.
+   - A two-bar break followed, then song 1 from 58 with `out 4`.
+3. **`&pin=end:fade` with the hands: seen.** In the ending:
+   - on bar 2, a power off, 4 s, and on;
+   - on bar 5, Volume to 0.4;
+   - on bar 7, mute, and on bar 8, unmute;
+   - on bar 10, a robot out (Solar Seeker) moved from one company to the other;
+   - on bar 13, a tempo drag from 89 to 160 BPM.
+
+   What was seen:
+   - **The share was the same, bar for bar, as in run 1.** The power off froze it and it carried on from the same
+     bar.
+   - **The break was three bars,** 48 to 50: `gapBars` at 160. The share was 0 through it and rose as a point on
+     51:1.
+   - **Every robot's last sounding note was on measure 47, and each docked on 48,** the moved robot among them.
+   - **One robot played into the break.** Glass Seeker was recalled before the drag and was still on its way back on
+     48. It sounded three notes on 48 at a share of 0, and was docked and charging on 49. That is spec §1.13's row:
+     it plays until it is docked, in the break, where the share is 0.
+   - **After the drag, fewer notes a bar sounded:** 68 or 69 before it, 51 to 60 after. Not looked into.
+   - **Not seen:** the master gain's own value. The probe reads the share, not the output. Task 26's case holds that
+     a step never writes the master gain and that a Volume move lands on it alone.
+4. **`&pin=end:thin` with the same hands, on the same bars: seen.**
+   - The groups docked on 34, 46 and 56, as in run 2.
+   - Notes that sounded, a bar: 69, then 42 from bar 34, 19 from bar 46, falling to 4 to 8, then 4 on 56 and 0 in
+     the rest of the break. The fall comes on the bar lines the groups dock on.
+   - **Found: the last group's four notes on the break's first bar are heard.** On a thinning ending the share is 1
+     there, unlike a master fade. They are robots playing until they dock, as the lifecycle has it. Recorded, not
+     fixed. Whether they also play there without the drag was not counted: run 2 did not count notes that sound.
+   - The break was three bars at 160. Song 1 started with `out 4` and 17 notes on its first bar, as many as on the
+     bars after it.
+5. **`&pin=double`: seen.**
+   - It opened on the doubled chorus: song 0, chorus 4/5, 48 bars (twice the 24 of runs 1 and 2), its line
+     ` · x2 · pin double`, all twelve out.
+   - The outro followed it with all twelve out.
+6. **`&pin=bridge:far-side`: seen.**
+   - It opened on the pinned bridge, bridge 5/8 of song 0, 16 bars at a hold of 2, its line
+     ` · pin bridge:far-side` with eight out.
+   - Its chord line went far-side row 6, row 7, row 8, two bars a chord.
+   - The chorusIntro followed it with twelve out.
+7. **`&pin=chorusIntro:turnaround` (a small section): seen.**
+   - It opened on chorusIntro 3/8, 4 bars, its line ` · pin chorusIntro:turnaround`.
+   - Its chord line read turnaround rows 10 and 11.
+   - The chorus followed it on flat-side's row 0.
+
+- **Backlog 98 on an ending: not seen.** The tempo drag up came on bar 13 of each ending. Neither ending lost its
+  players before its end: the master fade had twelve out to its last bar, and the thinning fade four.
+- **No robot stops sounding before it is docked, in either ending.**
+  - In the master fade, every robot sounded to the bar before it docked.
+  - In the thinning fade, the notes a bar fell only on the bar lines groups docked on.
+  - The one robot that sounded after its ending's last bar did so on the break's first bar, on its way in (run 3).
+
+#### The listen links for Gate B
+
+On `npm run dev` (port 5173). For a phone, `npx vite --host` and the address it prints for the network, with the same
+path and query.
+
+| World | `end:fade` | `end:thin` | `double` |
+|---|---|---|---|
+| Kryndara | http://localhost:5173/trace-atlas/?seed=kr1nd4ra&x=12&y=68&debug&pin=end:fade | http://localhost:5173/trace-atlas/?seed=kr1nd4ra&x=12&y=68&debug&pin=end:thin | http://localhost:5173/trace-atlas/?seed=kr1nd4ra&x=12&y=68&debug&pin=double |
+| Vessport Null | http://localhost:5173/trace-atlas/?seed=qb9mezm3&x=-84&y=131&debug&pin=end:fade | http://localhost:5173/trace-atlas/?seed=qb9mezm3&x=-84&y=131&debug&pin=end:thin | http://localhost:5173/trace-atlas/?seed=qb9mezm3&x=-84&y=131&debug&pin=double |
+| Halcyon Drift | http://localhost:5173/trace-atlas/?seed=h4lcy0n&x=143&y=-57&debug&pin=end:fade | http://localhost:5173/trace-atlas/?seed=h4lcy0n&x=143&y=-57&debug&pin=end:thin | http://localhost:5173/trace-atlas/?seed=h4lcy0n&x=143&y=-57&debug&pin=double |
+
+Each opens on the section before what is pinned, or on the doubled chorus. Without `&pin=`, the world plays its own
+rolls.
+
+**Checkpoint E's checks,** at Task 29 (75d8e1eb):
+
+| Check | Result |
+|---|---|
+| `npm run build:types` | clean |
+| `npm run lint` | 0 errors; the 4 `react-refresh/only-export-components` warnings in `Scenery.tsx` and `gemShape.tsx`, files this branch does not touch |
+| `npm test` | 382 files, 15,940 passed, 1 skipped, 265 s, on its first run; no worker timeout (backlog 66) |
+| `npm run build` | built; the usual chunk-size notice |
+
+- **His listen (Gate B):** 2026-12-06. See "Gate B".
+
+### Gate B
+
+2026-12-06, on `feature/catalogue-endings` at Checkpoint E (f0458e04), on the dev server. He was given seven links:
+`end:thin` on Kryndara and Halcyon Drift, `end:fade` on Kryndara and Vessport Null, `double` on Kryndara and Halcyon
+Drift, and Vessport Null with no pin. His words: **"everything sounds good for now"**.
+
+- **Nothing moved.** The odds, the two lengths, the curve and the break stand as Gate A left them.
+- **Not named:** which links he opened, and whether he listened on a phone. On 2026-12-07 he signed off every gate
+  still open ("i've listened to everything"), the device still not named.
+- **Left as they are** (Task 29's finds, put to him with the links): the thinning ending's last group sounds 4 notes
+  on the break's first bar at full level after a drag; fewer notes a bar after a drag to 160 BPM.
+- Task 30 records this and changes nothing (its own description).
+
+### Checkpoint Complete
+
+2026-12-07, on `feature/catalogue-endings` after Task 33 (f1794d64). Phase 6 is Tasks 31 to 33, docs only: 9 files
+under `docs/` and `CLAUDE.md`.
+
+**The checks.** Nothing under `src/`, `scripts/` or `package.json` changed after Checkpoint E (`git diff --stat
+f0458e04..HEAD` on those paths is empty), so Checkpoint E's run stands for the code: types clean, lint 0 errors (the
+4 old warnings), `npm test` 382 files, 15,940 passed, 1 skipped, and `npm run build` built. They were not run again.
+
+**Spec §5.5's tested lines, each with its test:**
+
+| Line | Held by |
+|---|---|
+| The same world plays the same songs, endings and doubled choruses whichever is asked first | `songForm.test.ts`: "gives the same songs for a key whichever is asked first" and "gives the same deal and the same songs whichever is asked first" (the whole `Song`, its `ending` and `doubled` in it); "gives a song that comes round again the same ending" and "the same doubled chorus" |
+| A pinned type, ending or doubled chorus is what plays | `songForm.test.ts`: "the pin's end: and double" (every song under `end:fade`, under `double`, both together, where a world opens) and branch one's pinned-song cases |
+| Off the dev server the query changes nothing | `debugParams.test.ts`: "reads no pin with the dev flag off, whatever the query says", and "reads ?pin= at boot on the dev server alone" |
+| The break's bars | `songForm.test.ts`: "gapBars (THE_CATALOGUE §1.7, the break)" and "never gives the break under two bars" |
+| Every group of a thinning fade home on a chord change, the group in front last | `sectionGroups.test.ts`: "endingGroups ... thinning"; `sectionGroups.worlds.test.ts`: "in every ending chorus the group in front is out to the last bar, and every spell ends on a chord change"; `robotSystems.test.ts`: "a thinning ending: each group is recalled the lead before its own last bar ..." |
+| Every bus down to 0 across a master fade, never rising | `sectionGroups.test.ts`: "songShareOn"; `sectionGroups.worlds.test.ts`: "on every bar of every master fade and the break after it the share is from 0 to 1 and never rises"; `AudioEngine.floor.test.ts`: "on a bar of a master fade every voiced robot's bus target is its regular target times the share" and "every bus target is 0 on every step of the break after a master fade" |
+| The master gain unwritten | `AudioEngine.floor.test.ts`: "the master gain is never written by a fade's step, and a Volume move in mid-fade lands on it alone" |
+| No robot silent before it is docked | No one case says it whole. `robotSystems.test.ts`'s ending cases hold every robot out until it is recalled and lands `Docked` on the bar line after its exit, and `workLoop.integration.test.ts` holds each going in through one station fade over that last bar. Task 29's browser runs saw it ("No robot stops sounding before it is docked, in either ending") |
+
+**The docs.** Every name they write was checked against the source as it was written (Tasks 31 to 33). Links: every
+new link resolves. The broken ones in `PROCEDURAL_GENERATION.md` (2), `ROBOT_LIFECYCLE.md` (1) and `AUDIO_SYSTEM.md`
+(7) were broken before Phase 6 and are left.
+
+**Not done in that session, and his** (each closed 2026-12-07 but the PRs; see "Checkpoint C" and "Gate C" below):
+- **Checkpoint B's listen** (branch one: a pinned progression): signed off 2026-12-07, Results "Checkpoint B".
+- **Checkpoint C:** recorded 2026-12-07, below.
+- **Gate B on a phone:** signed off with the rest 2026-12-07, the device still not named.
+- **The plan's task boxes** for Tasks 11 to 23 and 25 to 33 are left unticked, as in the phases before; their
+  commits and this Results section are the record.
+- **The PRs:** branch one first (`feature/catalogue-pin`), then branch two, which holds branch one's commits.
+
+### Checkpoint C
+
+Recorded 2026-12-07, on `feature/catalogue-endings` after the rebase onto branch one's sign-off (516fb7d1). Phase 3
+ended at Task 17 with no look and no review; the checkpoint was passed over, and its boxes are ticked now on what was
+done later.
+
+- **The checks:** not run at Phase 3's end. Checkpoint D's full run at Task 23 (4d7890bb) and Checkpoint E's at Task
+  29 (75d8e1eb) covered Phase 3's code and everything after it.
+- **The three pure modules:** their imports read 2026-12-07. `songForm.ts` reads `alea`, the constants, the four
+  tables, the Classic band and `songBandsOf`, `songMap.ts` and `sectionGroups.ts`, and types; `songMap.ts` reads
+  `alea`, the constants, `MAP_ROWS` and types; `sectionGroups.ts` reads `alea`, `songMap.ts`, the constants and
+  types. No store, no clock, no Tone, no GSAP, no `debugParams.ts`.
+- **The look** (`end:thin` on the song line, nobody out in the break, the next song starting) was his at Gate B
+  with the fade built, under the seven links there, not before Phase 4.
+- **The review with Crawford** did not happen before Phase 4. He signed the checkpoint off on 2026-12-07 with every
+  gate then open: "i've listened to everything etc and am ready to sign off on all gates that were incomplete."
+
+### Gate C
+
+Signed off 2026-12-07 on the twelve progressions the table holds today, with no batch written. His words, for every
+open gate at once: "i've listened to everything etc and am ready to sign off on all gates that were incomplete." He
+named no world and no length of listen, and moved nothing.
+
+**Why the gate closes short of its 28.** The same day he decided to finish roadmap 101 as it stands and to revamp
+the chord-progression logic in a new stage: how a progression is constructed and the shape of the chord table's data,
+with a full interview, spec and plan of its own. Writing progressions as row numbers of today's table, and tidying
+that table (Task 34), would be undone by that stage, so the batches, the 28 aim and Task 34 go to it. Branch two is
+clear to merge; Task 35 (the archive) follows the merge.
 
 ## Risks and Mitigations
 

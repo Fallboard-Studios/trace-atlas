@@ -43,6 +43,9 @@ export interface BusyRunRow {
   /** Of the songs with two choruses or more (§5.5), the share whose last chorus has a higher average rating than its
    *  first, and the share whose last has a higher average total fullness (the groups out added together on a bar). */
   chorusesRise: { songs: number; higherRating: number; fuller: number };
+  /** The ending choruses read, by kind (docs/specs/THE_CATALOGUE.md §1.10). An ending is outside the song map: the
+   *  choruses, the peaks and the spells partway leave it out; who is out, how thin, the notes and the rest read it. */
+  endings: { thin: number; fade: number };
   /** By shape, in the order first seen: how many songs, and the place in the shape whose bars hold the song's highest
    *  rating (the first such place), by place. */
   peaks: { shapeId: string; songs: number; places: { index: number; type: SectionType; songs: number }[] }[];
@@ -276,6 +279,7 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
   const firsts: number[] = [];
   const lasts: number[] = [];
   const rise = { songs: 0, higherRating: 0, fuller: 0 };
+  const endings = { thin: 0, fade: 0 };
   const peaks = new Map<string, Map<number, { type: SectionType; songs: number }>>();
   const groupBars = [0, 0, 0, 0];
   const robotsOut: number[] = [];
@@ -313,8 +317,11 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
       firsts.push(first);
       lasts.push(last);
 
-      // The done-when: the first and last chorus, and the place of the highest rating.
-      const choruses = sections.filter((s) => typeOf(s) === 'chorus');
+      // The done-when: the first and last chorus, and the place of the highest rating, the ending chorus left out.
+      const ending = sections.find((s) => s.ending);
+      if (ending?.ending) endings[ending.ending]++;
+      const mapped = sections.filter((s) => !s.ending);
+      const choruses = mapped.filter((s) => typeOf(s) === 'chorus');
       if (choruses.length >= 2) {
         const [a, b] = [choruses[0], choruses[choruses.length - 1]];
         const rating = (s: LaidSection) => mean(barsOf(s).map((m) => ratingAt(s, m)!));
@@ -323,8 +330,8 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
         if (rating(b) > rating(a)) rise.higherRating++;
         if (fullness(b) > fullness(a)) rise.fuller++;
       }
-      const highest = sections.map((s) => Math.max(...barsOf(s).map((m) => ratingAt(s, m)!)));
-      const peak = sections[highest.indexOf(Math.max(...highest))];
+      const highest = mapped.map((s) => Math.max(...barsOf(s).map((m) => ratingAt(s, m)!)));
+      const peak = mapped[highest.indexOf(Math.max(...highest))];
       const places = peaks.get(song.shapeId) ?? new Map();
       const place = places.get(peak.index) ?? { type: typeOf(peak), songs: 0 };
       places.set(peak.index, { ...place, songs: place.songs + 1 });
@@ -350,12 +357,13 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
           notesByBracket[bracketOf(ratingAt(section, m)!)].push(notes);
         }
         const type = typeOf(section);
-        if (type === 'verse' || type === 'chorus') {
+        if (!section.ending && (type === 'verse' || type === 'chorus')) {
           longEnough.sections++;
           if (section.bars >= partwayBars) longEnough.long++;
         }
         const end = section.start + section.bars - 1;
-        for (const group of section.groups) {
+        // An ending's leaves are its own (THE_CATALOGUE §1.10), not spells partway.
+        for (const group of section.ending ? [] : section.groups) {
           const joinsPartway = group.from > section.start;
           const leavesPartway = group.to < end;
           if (joinsPartway) {
@@ -424,6 +432,7 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
       last: spreadOf(lasts),
     },
     chorusesRise: { songs: rise.songs, higherRating: shareOf(rise.higherRating, rise.songs), fuller: shareOf(rise.fuller, rise.songs) },
+    endings,
     peaks: [...peaks].map(([shapeId, places]) => ({
       shapeId,
       songs: [...places.values()].reduce((total, p) => total + p.songs, 0),

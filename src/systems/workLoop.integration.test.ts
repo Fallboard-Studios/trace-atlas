@@ -32,8 +32,9 @@ import { isDockMuted } from '../utils/robotAudibility';
 import { AudioEngine } from '../engine/AudioEngine';
 import type { Actor } from '../types/Actor';
 import type { Locale } from '../types/locale';
-import type { SongState } from '../types/song';
+import type { SongPin, SongState } from '../types/song';
 import { forecast, openSong, songOf, stepSong } from '../engine/songForm';
+import * as debugParams from '../utils/debugParams';
 import { worldKeyOf } from '../utils/worldKey';
 import type { DockingState, Robot, RobotActivity } from '../types/Robot';
 import type { Vec2 } from '../types/Vec2';
@@ -719,6 +720,71 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
       expect(seen.changes.r4.map((c) => c.activity)).not.toContain('charging');
     },
     60_000,
+  );
+
+  // THE_CATALOGUE Task 18 (docs/specs/THE_CATALOGUE.md §1.10, §1.11): a thinning ending under the live tick, the work
+  // loop and the engine's station fade. The tick reads the dev server's pin, `end:thin`, so the world opens on the
+  // opener's last chorus at measure 1, the company in front and the freelancer behind, both out for all of it; in the
+  // ending chorus the freelancer leaves halfway and the company plays to the song's last bar.
+  it.each([60, 200])(
+    'at %i BPM, a thinning ending: each group goes in through a fade on its own last bar, the freelancer first, the company on the song s last',
+    (bpm) => {
+      const pin: SongPin = { progressions: {}, ending: 'thin', opensOn: 'end' };
+      const pinSpy = vi.spyOn(debugParams, 'getSongPin').mockReturnValue(pin);
+      let freelancerLast = 0;
+      let companyLast = 0;
+      try {
+        sim = simulate(bpm, {
+          company: true,
+          bodies: ['r2', 'r3', 'r4'],
+          song: (robots) => {
+            const env = { bpm, worldKey: worldKey(), pin };
+            const lastChorus = openSong(1, env, robots);
+            const [ending, gap] = forecast(lastChorus, env, robots);
+            const whole = (s: { start: number; bars: number }) => [s.start, s.start + s.bars - 1];
+            expect([lastChorus.section.index, lastChorus.section.groups.map((g) => [g.ids, g.from, g.to])]).toEqual([
+              3, [[COMPANY, ...whole(lastChorus.section)], [['r4'], ...whole(lastChorus.section)]],
+            ]);
+            expect([ending.index, ending.ending, ending.groups.map((g) => g.ids)]).toEqual([4, 'thin', [COMPANY, ['r4']]]);
+            [, companyLast] = whole(ending);
+            freelancerLast = ending.groups[1].to;
+            // Halfway, on a chord change; the break after the song's last bar.
+            expect(freelancerLast + 1 - ending.start).toBe(ending.bars / 2);
+            expect(gap.start).toBe(companyLast + 1);
+            return lastChorus;
+          },
+        });
+        const seen = watch(sim);
+        try {
+          expect(sim.runUntil(() => sim!.sixteenths() > (companyLast + 1) * 16 + 4, (companyLast + 2) * sim.measureSeconds + 30)).toBe(true);
+        } finally {
+          seen.stop();
+        }
+
+        const lead = recallLeadBars(bpm);
+        // Each group: recalled the lead before its own last bar, Docked on the bar line after it, its sound ended by one
+        // fade over that last bar.
+        const groups: [readonly string[], number][] = [[['r4'], freelancerLast], [COMPANY, companyLast]];
+        for (const [ids, last] of groups) {
+          for (const id of ids) {
+            expect(seen.landedOn(id, 'recalled' as DockingState), id).toBe(last - lead);
+            expect(seen.landedOn(id, 'docked' as DockingState), id).toBe(last + 1);
+            const fades = seen.fades.filter((f) => f.id === id);
+            expect(fades, id).toHaveLength(1);
+            expect(fades[0].time, id).toBeCloseTo(last * sim.measureSeconds, 9);
+            expect(fades[0].time + fades[0].seconds, id).toBeCloseTo((last + 1) * sim.measureSeconds, 9);
+          }
+        }
+        // The company plays on past the freelancer's bar line: not recalled until well after it is home.
+        expect(companyLast - lead).toBeGreaterThan(freelancerLast + 1);
+        expect(seen.fades).toHaveLength(4);
+        // The break: the song has moved past its last section.
+        expect(useLocaleStore.getState().getLocaleById(LOCALE)!.song!.section.index).toBe(5);
+      } finally {
+        pinSpy.mockRestore();
+      }
+    },
+    120_000,
   );
 });
 

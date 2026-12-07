@@ -8,10 +8,10 @@ import { BYPASS_KEYS } from '../../engine/audioEngine/bypassCell';
 import { initDiagState, type DiagState } from '../../utils/audioHealth';
 import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
 import { chordRowAt, openSong, songOf, stepSong } from '../../engine/songForm';
-import { outOn } from '../../engine/sectionGroups';
+import { outOn, songShareOn } from '../../engine/sectionGroups';
 import { chordRow } from '../../engine/harmonySystem';
 import { PROGRESSIONS } from '../../data/songTables';
-import type { LaidGroup, SongPin, SongState } from '../../types/song';
+import type { LaidGroup, SongPin, SongSection, SongState } from '../../types/song';
 
 // ========================================
 // HELPERS
@@ -591,6 +591,111 @@ describe('buildHudLines — the song line under a pin (the catalogue, Task 6)', 
     const plain = songLines(buildHudLines(snap(), { ...at00, song: intro, measure: 600 }, 0));
     expect(songLines(buildHudLines(snap(), { ...at00, song: intro, measure: 600, pin: null }, 0))).toEqual(plain);
     expect(plain[0]).toMatch(/^song 0 · intro 1\/5 · /);
+  });
+});
+
+// The catalogue, Task 28 (docs/specs/THE_CATALOGUE.md §1.14): the song line says what the song rolled, where it
+// applies: ` · x2` on a doubled chorus, ` · end thin` on a thinning ending, ` · end fade NN` on a master fade with the
+// song's share at the bar's start in percent; a pinned ending or doubling is marked after the tail it caused. The songs
+// are found among the drawn songs of a grid of worlds, as songOf draws them.
+describe('buildHudLines — the song line tails (the catalogue, Task 28)', () => {
+  const songLines = (lines: string[]) => lines.filter((l) => l.startsWith('song '));
+  /** The first song in a grid of worlds (songs 1 to 4 of each) with a section `pick` finds, and that section's index. */
+  const findSong = (pick: (s: SongSection) => boolean) => {
+    for (let x = -6; x <= 6; x++) {
+      for (let y = -6; y <= 6; y++) {
+        for (let songIndex = 1; songIndex <= 4; songIndex++) {
+          const sections = songOf(`${x}:${y}`, songIndex).sections;
+          const index = sections.findIndex(pick);
+          if (index >= 0) return { x, y, songIndex, sections, index };
+        }
+      }
+    }
+    throw new Error('no song in the grid has the section asked for');
+  };
+  /** A laid section at `index` of `bars` bars from `start`, four robots out throughout. */
+  const laid = (songIndex: number, index: number, start: number, bars: number, extra: Record<string, unknown> = {}): SongState => ({
+    songIndex,
+    section: { index, start, bars, hold: 2, map: [50, 50], take: 1, groups: [{ ids: ['a', 'b', 'c', 'd'], from: start, to: start + bars - 1, weight: 1 }], ...extra },
+  });
+
+  it('a doubled chorus ends · x2', () => {
+    const { x, y, songIndex, sections, index } = findSong((s) => s.doubled === true);
+    expect(sections[index].type).toBe('chorus');
+    const lines = buildHudLines(snap(), { seed: 's', x, y, song: laid(songIndex, index, 200, 32), measure: 204 }, 0);
+    expect(songLines(lines)).toEqual([`song ${songIndex} · chorus ${index + 1}/${sections.length} · bar 5/32 · hold 2 · out 4 · x2`]);
+  });
+
+  it('a thinning ending ends · end thin', () => {
+    const { x, y, songIndex, sections, index } = findSong((s) => s.ending === 'thin');
+    expect(index).toBe(sections.length - 1);
+    const lines = buildHudLines(snap(), { seed: 's', x, y, song: laid(songIndex, index, 300, 32, { ending: 'thin' }), measure: 308 }, 0);
+    expect(songLines(lines)).toEqual([`song ${songIndex} · chorus ${index + 1}/${sections.length} · bar 9/32 · hold 2 · out 4 · end thin`]);
+  });
+
+  it('a master fade ends · end fade NN, the song s share at the bar s start in percent: 100 on its first bar, 25 halfway', () => {
+    const { x, y, songIndex, sections, index } = findSong((s) => s.ending === 'fade');
+    const song = laid(songIndex, index, 300, 24, { ending: 'fade' });
+    const line = (measure: number) => songLines(buildHudLines(snap(), { seed: 's', x, y, song, measure }, 0))[0];
+    const head = `song ${songIndex} · chorus ${index + 1}/${sections.length}`;
+    expect(line(300)).toBe(`${head} · bar 1/24 · hold 2 · out 4 · end fade 100`);
+    expect(line(312)).toBe(`${head} · bar 13/24 · hold 2 · out 4 · end fade 25`);
+    expect(songShareOn(song.section, 312)[0]).toBeCloseTo(0.25, 12);
+    // The share at each bar's start, rounded: (23/24)² is 91.84 %, and the last bar's is under a half per cent.
+    expect(songShareOn(song.section, 301)[0] * 100).toBeCloseTo(91.84, 2);
+    expect(line(301)).toBe(`${head} · bar 2/24 · hold 2 · out 4 · end fade 92`);
+    expect(line(323)).toMatch(/ · end fade 0$/);
+  });
+
+  it('a pinned ending or doubling is marked after the tail it caused', () => {
+    const at00 = { seed: 's', x: 0, y: 0 };
+    const fade: SongPin = { progressions: {}, ending: 'fade', opensOn: 'end' };
+    const fadeSections = songOf('0:0', 0, fade).sections;
+    const last = fadeSections.length - 1;
+    expect(fadeSections[last].ending).toBe('fade');
+    const fading = songLines(buildHudLines(snap(), { ...at00, song: laid(0, last, 100, 16, { ending: 'fade' }), measure: 100, pin: fade }, 0));
+    expect(fading).toEqual([`song 0 · chorus ${last + 1}/${fadeSections.length} · bar 1/16 · hold 2 · out 4 · end fade 100 · pin end:fade`]);
+
+    const thin: SongPin = { progressions: {}, ending: 'thin', opensOn: 'end' };
+    const thinSections = songOf('0:0', 0, thin).sections;
+    const thinning = songLines(buildHudLines(snap(), { ...at00, song: laid(0, thinSections.length - 1, 100, 16, { ending: 'thin' }), measure: 101, pin: thin }, 0));
+    expect(thinning[0]).toMatch(/ · out 4 · end thin · pin end:thin$/);
+
+    const double: SongPin = { progressions: {}, doubled: true, opensOn: 'double' };
+    const doubleSong = [1, 2, 3, 4].find((i) => songOf('0:0', i, double).sections.some((s) => s.doubled))!;
+    const doubleSections = songOf('0:0', doubleSong, double).sections;
+    const doubled = doubleSections.findIndex((s) => s.doubled);
+    const doubling = songLines(buildHudLines(snap(), { ...at00, song: laid(doubleSong, doubled, 100, 32), measure: 100, pin: double }, 0));
+    expect(doubling).toEqual([`song ${doubleSong} · chorus ${doubled + 1}/${doubleSections.length} · bar 1/32 · hold 2 · out 4 · x2 · pin double`]);
+  });
+
+  it('a rolled ending or doubling under a pin that did not ask for it has no pin mark', () => {
+    const typePin: SongPin = { progressions: { intro: 'no-such' }, opensOn: 'intro' };
+    const doubled = findSong((s) => s.doubled === true);
+    const line = songLines(buildHudLines(snap(), { seed: 's', x: doubled.x, y: doubled.y, song: laid(doubled.songIndex, doubled.index, 200, 32), measure: 204, pin: typePin }, 0))[0];
+    expect(line).toMatch(/ · out 4 · x2$/);
+    const faded = findSong((s) => s.ending === 'fade');
+    const song = laid(faded.songIndex, faded.index, 300, 24, { ending: 'fade' });
+    const fadeLine = songLines(buildHudLines(snap(), { seed: 's', x: faded.x, y: faded.y, song, measure: 300, pin: typePin }, 0))[0];
+    expect(fadeLine).toMatch(/ · out 4 · end fade 100$/);
+  });
+
+  it('with a type pinned too, the pinned type s mark comes last', () => {
+    const chorusId = PROGRESSIONS.find((p) => p.sections.includes('chorus'))!.id;
+    const pin: SongPin = { progressions: { chorus: chorusId }, ending: 'fade', opensOn: 'end' };
+    const sections = songOf('0:0', 0, pin).sections;
+    const last = sections.length - 1;
+    expect(sections[last]).toMatchObject({ type: 'chorus', progressionId: chorusId, ending: 'fade' });
+    const line = songLines(buildHudLines(snap(), { seed: 's', x: 0, y: 0, song: laid(0, last, 100, 16, { ending: 'fade' }), measure: 100, pin }, 0))[0];
+    expect(line).toMatch(new RegExp(` · out 4 · end fade 100 · pin end:fade · pin chorus:${chorusId}$`));
+  });
+
+  it('a section the song did not roll anything onto has no tail: the song s other choruses and its plain sections', () => {
+    const { x, y, songIndex, sections, index } = findSong((s) => s.doubled === true);
+    const other = sections.findIndex((s, i) => i !== index && !s.doubled && !s.ending);
+    expect(other).toBeGreaterThanOrEqual(0);
+    const line = songLines(buildHudLines(snap(), { seed: 's', x, y, song: laid(songIndex, other, 200, 16), measure: 204 }, 0))[0];
+    expect(line).toMatch(/ · out 4$/);
   });
 });
 

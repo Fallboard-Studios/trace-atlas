@@ -251,9 +251,27 @@ export const PASSES_INTRO = 2;
 /** The songs in a world's setlist, after the opener (§1.6, §7.1 A5; first cuts). */
 export const SETLIST_MIN = 3;
 export const SETLIST_MAX = 4;
-/** The gap after a song, in whole seconds (§1.11; Crawford's "10 to 20 seconds"). */
-export const GAP_SECONDS_MIN = 10;
-export const GAP_SECONDS_MAX = 20;
+/** The break after a song (docs/specs/THE_CATALOGUE.md §1.7): GAP_SECONDS (Crawford's 5) in whole bars at the tempo,
+ *  never under GAP_BARS_MIN (a first cut, the spec's Q2): a robot that plays a song's last bar needs two bars to dock
+ *  and come back out for the next song's first. The same for every song, never drawn. */
+export const GAP_SECONDS = 5;
+export const GAP_BARS_MIN = 2;
+/** A song's ending (THE_CATALOGUE §1.8, first cuts): the plain outro, the thinning fade and the master fade, their odds
+ *  laid end to end on one draw of the song's stream. The opener takes the draw and always ends plainly. */
+export const ENDING_ODDS = [0.7, 0.15, 0.15] as const;
+/** The ending chorus's length (THE_CATALOGUE §1.10, first cuts): about this many chords thinning and fading, its passes
+ *  the target over its progression's chords, rounded, at least two. */
+export const ENDING_THIN_CHORDS = 16;
+export const ENDING_FADE_CHORDS = 12;
+/** Where a thinning ending's map ends (THE_CATALOGUE §1.11, a first cut): its rating falls from the last point of the
+ *  section before to this, so the group in front ends on a few notes a bar. */
+export const ENDING_THIN_TO = 10;
+/** The master fade's curve (THE_CATALOGUE §1.12, a first cut): on bar b of N the song's share of every bus is
+ *  (1 − b ÷ N) to this power, so at 2 the sound is 12 dB down halfway and 24 dB down three quarters through. */
+export const ENDING_FADE_CURVE = 2;
+/** The odds a song's last chorus plays twice its passes (THE_CATALOGUE §1.9, a first cut), of the songs that can have
+ *  one: not the opener, a plain outro ending, two choruses or more. */
+export const DOUBLE_CHORUS_ODDS = 0.25;
 
 // ========================================
 // HOW BUSY (docs/specs/HOW_BUSY.md §7.3)

@@ -656,7 +656,7 @@ at three widths passed on 2026-11-15 (Fleet Params, then the robot, company and 
 
 ## 101. The Catalogue: More Progressions, Two Fade Endings, a Doubled Chorus and a Five-Second Break
 
-**Interviewed 2026-12-05 ([intent](../intent/the-catalogue.md)); [spec](../specs/THE_CATALOGUE.md) written the same day, its ten questions not yet answered; the [plan](../tasks/THE_CATALOGUE.md) is written on the spec's defaults. Branch one (`feature/catalogue-pin`: the pin, the deal, the chord line, the table tests and the [writing sheet](../reference/CATALOGUE_SHEET.md)) is built, 2026-12-06, and waits on Checkpoint B, Crawford's listen to a pinned progression; what it departs from the spec in is the spec's [As built](../specs/THE_CATALOGUE.md#81-branch-one-the-pin-the-deal-and-the-chord-path). Branch two (the break, the doubled chorus, the fade endings) is not begun.** Step 4 of
+**Interviewed 2026-12-05 ([intent](../intent/the-catalogue.md)); [spec](../specs/THE_CATALOGUE.md) written the same day, its ten questions not yet answered; the [plan](../tasks/THE_CATALOGUE.md) is written on the spec's defaults. Branch one (`feature/catalogue-pin`: the pin, the deal, the chord line, the table tests and the [writing sheet](../reference/CATALOGUE_SHEET.md)) is built, 2026-12-06, and waits on Checkpoint B, Crawford's listen to a pinned progression; what it departs from the spec in is the spec's [As built](../specs/THE_CATALOGUE.md#81-branch-one-the-pin-the-deal-and-the-chord-path). Branch two (`feature/catalogue-endings`: the break, the doubled chorus, the fade endings) is built too, 2026-12-06, and passed Gate A and Gate B with nothing moved ([As built](../specs/THE_CATALOGUE.md#82-branch-two-the-break-the-endings-and-the-doubled-chorus)). His batches and Gate C come next.** Step 4 of
 [songs and sections](../ideas/songs-and-sections.md#scope-in-order) and Stage 4 of [plan.md](plan.md): a world's
 songs stop sounding alike. It takes backlog
 [7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) in. Crawford's 28 "variations" of
@@ -673,3 +673,29 @@ built: alternating or any arrangement field, a Mood row, a tag filter, a second 
 next. The engine pieces go in first on today's twelve, and his progressions follow in batches. Done when every
 progression has passed his ear once, pinned, and the three preset worlds pass the twenty-minute listen; 28 is the
 aim, not the finish line. The number is this step's alone.
+
+**Shipped on the two branches** (not yet merged; [SONG_SYSTEM.md](../SONG_SYSTEM.md)):
+- **The deal and the pin** (branch one): a setlist deals each section type's progressions round, and `?pin=` plays a
+  progression, an ending or a doubled chorus on the dev server.
+- **A song's roll** (branch two): its outro 70 %, a thinning fade 15 %, a master fade 15 %; a doubled last chorus 1
+  in 4 of the songs that can; the opener always plain.
+- **The break:** five seconds in whole bars, two bars at the least.
+- **The master fade on every robot's bus**, never the master gain, the fleet recalled under it
+  ([AUDIO_SYSTEM.md](../AUDIO_SYSTEM.md#the-songs-share-the-master-fade-roadmap-101)).
+- **Gate A and Gate B passed** on 2026-12-06 with nothing moved.
+
+**Open:**
+- **Every gate is signed off** (2026-12-07): Checkpoint B, Checkpoint C and Gate C with the rest, Gate C on today's
+  twelve progressions. The plan's Results, "Checkpoint C" and "Gate C".
+- **No batch was written, and none will be here:** Crawford decided (2026-12-07) to finish 101 as it stands and to
+  revamp the chord-progression logic in a new stage (how a progression is constructed, the shape of the chord table's
+  data; a full interview, spec and plan). The batches from the [writing sheet](../reference/CATALOGUE_SHEET.md), the
+  28 aim and Task 34 (the unused-row tidy) go to that stage. Left here: his PRs (branch one, then branch two) and
+  Task 35 (the archive).
+- **Left as they are at Gate B,** each his to raise again
+  ([As built §8.2](../specs/THE_CATALOGUE.md#82-branch-two-the-break-the-endings-and-the-doubled-chorus)):
+  - a thinning fade's last group heard in the break after a tempo drag;
+  - fewer notes a bar after a drag to 160 BPM;
+  - 130 of 540 songs over 7 minutes at 40, 80 and 160 BPM.
+- **The spec's ten questions** were never answered one by one; both branches stand on their defaults.
+- **Backlog [98](backlog.md#98-songs-a-tempo-drag-up-can-empty-an-outro-for-two-bars)** stays open.

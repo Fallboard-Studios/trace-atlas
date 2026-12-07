@@ -6,8 +6,13 @@
 import alea from 'alea';
 import {
   BEATS_PER_MEASURE,
-  GAP_SECONDS_MAX,
-  GAP_SECONDS_MIN,
+  DOUBLE_CHORUS_ODDS,
+  ENDING_FADE_CHORDS,
+  ENDING_ODDS,
+  ENDING_THIN_CHORDS,
+  ENDING_THIN_TO,
+  GAP_BARS_MIN,
+  GAP_SECONDS,
   HOLD_FAST_FROM_BPM,
   HOLD_SLOW_BELOW_BPM,
   LONG_PROGRESSION_OVER,
@@ -23,9 +28,20 @@ import { CLASSIC } from '../data/bands/classic';
 import { songBandsOf } from '../data/bands/resolveBands';
 import type { SongBands } from '../data/bands/bandKeys';
 import { sectionMapsOf } from './songMap';
-import { borrowGroups, layGroups } from './sectionGroups';
+import { borrowGroups, endingGroups, layGroups } from './sectionGroups';
 import type { Robot } from '../types/Robot';
-import type { CastRole, LaidSection, Progression, SectionType, Song, SongPin, SongSection, SongShape, SongState } from '../types/song';
+import type {
+  CastRole,
+  LaidSection,
+  Progression,
+  SectionType,
+  Song,
+  SongEnding,
+  SongPin,
+  SongSection,
+  SongShape,
+  SongState,
+} from '../types/song';
 
 /** What the form reads of the world each measure (§4): the tempo, the key its setlist is drawn from, and the theme's
  *  song bands its maps are drawn in (docs/specs/HOW_BUSY.md §1.3). */
@@ -85,9 +101,23 @@ export function passChoices(type: SectionType, chordCount: number): number[] {
   }
 }
 
+/** The ending chorus's passes on a progression of `chordCount` chords (docs/specs/THE_CATALOGUE.md §1.10): its target
+ *  in chords (ENDING_THIN_CHORDS thinning, ENDING_FADE_CHORDS fading) over the chords, rounded, at least two. So the
+ *  ending runs about as long whatever its progression's length. */
+export function endingPasses(kind: 'thin' | 'fade', chordCount: number): number {
+  const target = kind === 'thin' ? ENDING_THIN_CHORDS : ENDING_FADE_CHORDS;
+  return Math.max(2, Math.round(target / chordCount));
+}
+
 /** A section's bars (§1.4): its progression's chords times its hold times its passes. */
 export function sectionBars(chordCount: number, hold: number, passes: number): number {
   return chordCount * hold * passes;
+}
+
+/** The break's bars at `bpm` (docs/specs/THE_CATALOGUE.md §1.7): GAP_SECONDS in whole bars, rounded, at least
+ *  GAP_BARS_MIN. The same after every song. */
+export function gapBars(bpm: number): number {
+  return Math.max(GAP_BARS_MIN, Math.round((GAP_SECONDS * bpm) / (60 * BEATS_PER_MEASURE)));
 }
 
 // ========================================
@@ -159,18 +189,29 @@ function dealtFor(shape: SongShape, place: number, deal: Deal): Map<SectionType,
 /**
  * One song of `shape` from `rand` (§1.6), on the progressions the deal hands its place (THE_CATALOGUE §1.5). A fixed
  * number of draws for a shape, whatever they are used for: one for the chorus's passes, one a section of the shape for
- * its passes (a verse reads its own, so each verse draws; the rest have one choice), and one for the gap.
+ * its passes (a verse reads its own, so each verse draws; the rest have one choice), one for its ending and one for
+ * its doubled chorus (THE_CATALOGUE §1.8). Song 0, the `opener`, takes both and ends plainly, never doubling.
  */
-function drawSong(rand: () => number, shape: SongShape, progressionOf: ReadonlyMap<SectionType, Progression>): Drawn {
-  const draws: SongDraws = { chorus: rand(), sections: shape.sections.map(() => rand()), gap: rand() };
+function drawSong(
+  rand: () => number,
+  shape: SongShape,
+  progressionOf: ReadonlyMap<SectionType, Progression>,
+  opener: boolean,
+): Drawn {
+  const chorus = rand();
+  const sections = shape.sections.map(() => rand());
+  const draws: SongDraws = { chorus, sections, ending: rand(), doubled: rand(), opener };
   return { shape, progressions: progressionOf, draws, song: songFrom(shape, progressionOf, draws) };
 }
 
-/** A song's own draws as its stream settled, after any redraw: what its passes and its gap are picked by. */
+/** A song's own draws as its stream settled, after any redraw: what its passes, its ending and its doubled chorus are
+ *  picked by, and whether it is song 0, which always ends plainly and never doubles (THE_CATALOGUE §1.8). */
 interface SongDraws {
   chorus: number;
   sections: readonly number[];
-  gap: number;
+  ending: number;
+  doubled: number;
+  opener: boolean;
 }
 
 /** A song as its place drew it (THE_CATALOGUE §1.6): its shape, its dealt progressions, its draws, and the song they
@@ -182,23 +223,83 @@ interface Drawn {
   song: Song;
 }
 
-/** The song `shape` makes on `progressionOf` and `draws`: each section's progression its type's, its passes picked from
- *  that progression's choices by its draw (every chorus by the one chorus draw), the gap by the gap draw. */
-function songFrom(shape: SongShape, progressionOf: ReadonlyMap<SectionType, Progression>, draws: SongDraws): Song {
-  const sections = shape.sections.map((type, i) => {
+/** What a pin lays over a song's roll (THE_CATALOGUE §1.6): an ending the form knows, and a double. */
+interface PinnedRoll {
+  ending?: SongEnding;
+  doubled?: true;
+}
+
+/** The three endings the form knows (THE_CATALOGUE §1.8). */
+const ENDINGS: readonly SongEnding[] = ['outro', 'thin', 'fade'];
+
+/** The ending `name` is, or none: one of the three, read by value. */
+const endingOf = (name: string | undefined): SongEnding | undefined => ENDINGS.find((ending) => ending === name);
+
+/** What `pin` lays over every song's roll (THE_CATALOGUE §1.6): its ending when the form knows it, and its double. */
+function pinnedRoll(pin: SongPin | null | undefined): PinnedRoll {
+  const ending = endingOf(pin?.ending);
+  return { ...(ending ? { ending } : {}), ...(pin?.doubled ? { doubled: true as const } : {}) };
+}
+
+/** A song's ending on a draw from 0 to 1 (THE_CATALOGUE §1.8): the plain outro, the thinning fade or the master fade, on
+ *  ENDING_ODDS laid end to end. */
+function endingOn(draw: number): SongEnding {
+  const [outro, thin] = ENDING_ODDS;
+  if (draw < outro) return 'outro';
+  return draw < outro + thin ? 'thin' : 'fade';
+}
+
+/**
+ * The song `shape` makes on `progressionOf` and `draws`: each section's progression its type's, its passes picked from
+ * that progression's choices by its draw (every chorus by the one chorus draw), and its ending by the ending's draw,
+ * plain for the opener. Under a thinning or a master fade the shape's last section, its outro, is the ending chorus
+ * (THE_CATALOGUE §1.10): a chorus on the song's chorus progression, marked with its kind, its passes from endingPasses.
+ * A shape with no chorus has none to end on, and ends plainly (no shipped shape lacks one).
+ *
+ * The song's last chorus plays twice its passes, marked doubled (THE_CATALOGUE §1.9), when the doubled chorus's draw
+ * is under DOUBLE_CHORUS_ODDS, the song is not the opener, it ends plainly and its shape has two choruses or more.
+ *
+ * A pin's `over` goes over the roll, rules and all (THE_CATALOGUE §1.6): its ending is every song's, the opener's
+ * included, and its double doubles the last of a song's own choruses (not the ending chorus) wherever it has two,
+ * whatever its ending.
+ */
+function songFrom(
+  shape: SongShape,
+  progressionOf: ReadonlyMap<SectionType, Progression>,
+  draws: SongDraws,
+  over: PinnedRoll = {},
+): Song {
+  const chorus = progressionOf.get('chorus');
+  const rolled = draws.opener ? 'outro' : endingOn(draws.ending);
+  const ending = chorus ? (over.ending ?? rolled) : 'outro';
+  const sections: SongSection[] = shape.sections.map((type, i) => {
     const progression = progressionOf.get(type)!;
     const choices = passChoices(type, progression.chords.length);
     const passes = pick(choices, type === 'chorus' ? draws.chorus : draws.sections[i]);
     return { type, progressionId: progression.id, passes };
   });
-  return { shapeId: shape.id, sections, gapSeconds: wholeBetween(GAP_SECONDS_MIN, GAP_SECONDS_MAX, draws.gap) };
+  if (ending !== 'outro' && chorus) {
+    sections[sections.length - 1] = {
+      type: 'chorus',
+      progressionId: chorus.id,
+      passes: endingPasses(ending, chorus.chords.length),
+      ending,
+    };
+  }
+  const choruses = sections.flatMap((s, i) => (s.type === 'chorus' && !s.ending ? [i] : []));
+  const rolledDouble = !draws.opener && ending === 'outro' && draws.doubled < DOUBLE_CHORUS_ODDS;
+  if (choruses.length >= 2 && (over.doubled ?? rolledDouble)) {
+    const last = choruses[choruses.length - 1];
+    sections[last] = { ...sections[last], passes: 2 * sections[last].passes, doubled: true };
+  }
+  return { shapeId: shape.id, sections, ending };
 }
 
 /** Whether two songs are alike in every draw. */
 function sameSong(a: Song, b: Song): boolean {
   return (
     a.shapeId === b.shapeId &&
-    a.gapSeconds === b.gapSeconds &&
+    a.ending === b.ending &&
     a.sections.length === b.sections.length &&
     a.sections.every((s, i) => s.progressionId === b.sections[i].progressionId && s.passes === b.sections[i].passes)
   );
@@ -243,16 +344,16 @@ function setlistOf(worldKey: string): Setlist {
     const slotRand = alea(`${worldKey}:song:slot:${i}`);
     const shape = order[i % order.length];
     const progressions = dealtFor(shape, i + 1, deal);
-    let song = drawSong(slotRand, shape, progressions);
+    let song = drawSong(slotRand, shape, progressions, false);
     for (let redraws = 0; slots.some((earlier) => sameSong(earlier.song, song.song)); redraws += 1) {
       if (redraws === SLOT_REDRAWS_MAX) {
         throw new Error(`songForm: slot ${i} of ${worldKey} matched an earlier song ${SLOT_REDRAWS_MAX} times; the tables allow too few ${shape.id} songs`);
       }
-      song = drawSong(slotRand, shape, progressions);
+      song = drawSong(slotRand, shape, progressions, false);
     }
     slots.push(song);
   }
-  const opener = drawSong(alea(`${worldKey}:song:opener`), OPENER, dealtFor(OPENER, 0, deal));
+  const opener = drawSong(alea(`${worldKey}:song:opener`), OPENER, dealtFor(OPENER, 0, deal), true);
   const setlist = { opener, slots, deal, openerAs: new Map<string, Drawn>() };
   setlistsByKey.set(worldKey, setlist);
   return setlist;
@@ -273,7 +374,7 @@ export function dealOf(worldKey: string): Record<SectionType, string[]> {
 
 /**
  * Song `songIndex` of the world `worldKey` (§1.6): its shape, a progression for each section type, each section's
- * passes and its gap in whole seconds. Song 0 is the opener; songs 1 and on take the setlist's 3 or 4 slots in turn,
+ * passes. Song 0 is the opener; songs 1 and on take the setlist's 3 or 4 slots in turn,
  * round and round. The same key gives the same songs whichever is asked first.
  *
  * With `pin` (THE_CATALOGUE §1.6), every section of a pinned type plays the pinned progression, tagged for that type or
@@ -286,9 +387,12 @@ export function dealOf(worldKey: string): Record<SectionType, string[]> {
 export function songOf(worldKey: string, songIndex: number, pin?: SongPin | null): Song {
   const setlist = setlistOf(worldKey);
   const pinned = pinnedProgressions(pin);
+  const over = pinnedRoll(pin);
   const drawn = songIndex < 1 ? openerIn(worldKey, setlist, firstShapeFor(openingOrder(pin))) : setlist.slots[(songIndex - 1) % setlist.slots.length];
   let song = drawn.song;
-  if (pinned.size > 0) song = songFrom(drawn.shape, new Map([...drawn.progressions, ...pinned]), drawn.draws);
+  if (pinned.size > 0 || over.ending || over.doubled) {
+    song = songFrom(drawn.shape, new Map([...drawn.progressions, ...pinned]), drawn.draws, over);
+  }
   return { ...song, sections: song.sections.map((s) => ({ ...s })) };
 }
 
@@ -316,18 +420,35 @@ function openerIn(worldKey: string, setlist: Setlist, shape: SongShape): Drawn {
   if (shape === OPENER) return setlist.opener;
   let drawn = setlist.openerAs.get(shape.id);
   if (!drawn) {
-    drawn = drawSong(alea(`${worldKey}:song:opener`), shape, dealtFor(shape, 0, setlist.deal));
+    drawn = drawSong(alea(`${worldKey}:song:opener`), shape, dealtFor(shape, 0, setlist.deal), true);
     setlist.openerAs.set(shape.id, drawn);
   }
   return drawn;
 }
 
-/** The pinned types a world tries to open on, in turn (THE_CATALOGUE §1.6): the pin's first part when it is a type
- *  pinned to a progression the tables know, then the other such types as the pin names them. None without one. */
+/** The pinned types of openingParts, in its order: the types song 0's shape is chosen for. */
 function openingOrder(pin: SongPin | null | undefined): SectionType[] {
-  const types = [...pinnedProgressions(pin).keys()];
-  const first = types.find((type) => type === pin?.opensOn);
-  return first ? [first, ...types.filter((type) => type !== first)] : types;
+  return openingParts(pin).filter((part): part is SectionType => part !== 'end' && part !== 'double');
+}
+
+/** A part of a pin a world can open on (THE_CATALOGUE §1.6): a pinned type, its ending, or its double. */
+type OpeningPart = SectionType | 'end' | 'double';
+
+/** The parts a world tries to open on, in turn (THE_CATALOGUE §1.6): the pin's first part, then its pinned types, then
+ *  its ending, then its double, each only when the form reads it. None without a pin. */
+function openingParts(pin: SongPin | null | undefined): OpeningPart[] {
+  const over = pinnedRoll(pin);
+  const parts: OpeningPart[] = [...pinnedProgressions(pin).keys(), ...(over.ending ? ['end' as const] : []), ...(over.doubled ? ['double' as const] : [])];
+  const first = parts.find((part) => part === pin?.opensOn);
+  return first ? [first, ...parts.filter((part) => part !== first)] : parts;
+}
+
+/** Where in `sections` the part opens (THE_CATALOGUE §1.6): a type on its first section, `end` on the section before
+ *  the last, `double` on the doubled chorus; -1 where the song has none. */
+function openingAt(part: OpeningPart, sections: readonly SongSection[]): number {
+  if (part === 'end') return sections.length - 2;
+  if (part === 'double') return sections.findIndex((section) => section.doubled);
+  return sections.findIndex((section) => section.type === part);
 }
 
 /** The progressions a pin names that the tables know, by type, in the order the pin names them (THE_CATALOGUE §1.6). */
@@ -343,14 +464,17 @@ function pinnedProgressions(pin: SongPin | null | undefined): Map<SectionType, P
 
 /**
  * What the form ignores of `pin` (THE_CATALOGUE §1.6), as plain sentences, one a part: a section type that is not one
- * of the nine, and an id no progression has. Pure; the start hands each to devWarn, once a world. The pin's ending
- * and double are not read before the endings are built, so they are not named here.
+ * of the nine, an id no progression has, and an ending that is none of outro, thin and fade. Pure; the start hands
+ * each to devWarn, once a world.
  */
 export function pinFaults(pin: SongPin | null | undefined): string[] {
   const faults: string[] = [];
   for (const [name, id] of Object.entries(pin?.progressions ?? {})) {
     if (!sectionTypeOf(name)) faults.push(`pin: "${name}" is not a section type; "${name}:${id}" is ignored`);
     else if (!PROGRESSIONS.some((p) => p.id === id)) faults.push(`pin: no progression is called "${id}"; "${name}:${id}" is ignored`);
+  }
+  if (pin?.ending !== undefined && !endingOf(pin.ending)) {
+    faults.push(`pin: "${pin.ending}" is not an ending (outro, thin or fade); "end:${pin.ending}" is ignored`);
   }
   return faults;
 }
@@ -523,8 +647,8 @@ const copyOfLaid = (laid: LaidSection): LaidSection => ({
 
 /**
  * Section `index` of song `songIndex` laid out on `start` (§1.8): its hold from the tempo now and its bars from its
- * chords, hold and passes. One past the song's last section is its gap (§1.11): nobody out, and its seconds in bars at
- * the tempo now, rounded, at least one.
+ * chords, hold and passes. One past the song's last section is its gap, the break (§1.11; THE_CATALOGUE §1.7): nobody
+ * out, and gapBars at the tempo now.
  *
  * With how busy it is (docs/specs/HOW_BUSY.md §1.4, §1.5, A8): its section map, from sectionMapsOf at the song's place
  * (songPlace) in the bands. A section with a group of its own has the groups and the take layGroups lays from that map
@@ -533,6 +657,12 @@ const copyOfLaid = (laid: LaidSection): LaidSection => ({
  * before its first, the section after it starting on the bar after its last), and it has the groups the neighbour has
  * out on that edge bar for its whole length (borrowGroups), with the neighbour's take. The gap has no map, no take and
  * no groups.
+ *
+ * The ending chorus (THE_CATALOGUE §1.10 to §1.12) is laid as a borrower of the section before it: that section laid
+ * beside it, its groups through endingGroups, its take, and a map of its own from that section's last point, down to
+ * ENDING_THIN_TO under a thinning fade (flat where the point is already lower) and flat under a master fade. It is
+ * outside the song map (A12): the maps of the sections before it are the song's without it. The gap of a song with a
+ * master fade is laid `faded`.
  *
  * Memoised on everything it reads (laidMemo); a copy each call.
  */
@@ -554,12 +684,23 @@ function layFresh(songIndex: number, index: number, start: number, laying: Layin
   const hold = holdFor(env.bpm);
   const section = song.sections[index];
   if (!section) {
-    const bars = Math.max(1, Math.round((song.gapSeconds * env.bpm) / (60 * BEATS_PER_MEASURE)));
-    return { index: song.sections.length, start, bars, hold, map: [], take: 0, groups: [] };
+    const gap: LaidSection = { index: song.sections.length, start, bars: gapBars(env.bpm), hold, map: [], take: 0, groups: [] };
+    return song.ending === 'fade' ? { ...gap, faded: true } : gap;
   }
   const bars = barsOf(section, hold);
+
+  if (section.ending) {
+    const beforeStart = start - barsOf(song.sections[index - 1], hold);
+    const before = layOut(songIndex, index - 1, beforeStart, laying);
+    const from = before.map[before.map.length - 1];
+    const to = section.ending === 'thin' ? Math.min(from, ENDING_THIN_TO) : from;
+    const groups = endingGroups(before, section.ending, start, bars, hold);
+    return { index, start, bars, hold, map: [from, to], take: before.take, groups, ending: section.ending };
+  }
+
   const place = songPlace(env.worldKey, songIndex);
-  const mapSections = song.sections.map((s) => ({ type: s.type, chords: rowsOf(s.progressionId).length * s.passes }));
+  const mapped = song.sections.filter((s) => !s.ending);
+  const mapSections = mapped.map((s) => ({ type: s.type, chords: rowsOf(s.progressionId).length * s.passes }));
   const map = sectionMapsOf(env.worldKey, place, mapSections, laying.bands)[index];
 
   const row = CAST_ROWS[section.type];
@@ -586,15 +727,16 @@ function nextPlace(song: SongState, env: SongEnv): { songIndex: number; index: n
 /**
  * The opener's first section laid out on `start` (§1.11): song 0, its intro, its groups from the roster now.
  *
- * Under a pin (THE_CATALOGUE §1.6), song 0's first section of the first type in openingOrder that it has: the type
- * the pin's first part names, else the next pinned type; with none, its first section, as without a pin. A borrower
+ * Under a pin (THE_CATALOGUE §1.6), where the first of openingParts that song 0 has opens: the pin's first part, else
+ * the next part it names (a type on its first section, `end` on the section before the last, `double` on the doubled
+ * chorus); with none, its first section, as without a pin. A borrower
  * opened on is laid as any is, beside its neighbour, which for one that borrows the section before sits on the bars
  * before `start`.
  */
 export function openSong(start: number, env: SongEnv, roster: readonly CastRobot[]): SongState {
   const sections = songOf(env.worldKey, 0, env.pin).sections;
-  const index = openingOrder(env.pin)
-    .map((type) => sections.findIndex((section) => section.type === type))
+  const index = openingParts(env.pin)
+    .map((part) => openingAt(part, sections))
     .find((at) => at >= 0);
   return { songIndex: 0, section: layOut(0, index ?? 0, start, layingOf(env, roster)) };
 }

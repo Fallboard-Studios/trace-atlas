@@ -284,10 +284,16 @@ describe('the song sim (roadmap 97 Task 26)', () => {
       expect(worlds).toHaveLength(SIM_SEED_COORDS.length);
       let gapMeasures = 0;
       let sectionBars = 0;
+      // THE_CATALOGUE Task 18: the endings are in the rows. Each ending chorus and each break after a master fade read,
+      // counted once, by the measure it begins on.
+      const endings = { thin: new Set<string>(), fade: new Set<string>(), faded: new Set<string>() };
       for (const w of worlds) {
         const key = keyOf(w);
         expect(new Set(w.frames.map((f) => f.song.songIndex)).size, key).toBe(2 + setlistLength(key));
         for (const f of w.frames) {
+          const { ending, faded, start } = f.song.section;
+          if (ending) endings[ending].add(`${key}@${start}`);
+          if (faded) endings.faded.add(`${key}@${start}`);
           const shape = songOf(key, f.song.songIndex).sections;
           const inGap = f.song.section.index >= shape.length;
           const out = f.docking.filter(isOutDocking).length;
@@ -306,6 +312,11 @@ describe('the song sim (roadmap 97 Task 26)', () => {
       // Not vacuous: every world has gaps, and the bars of sections run to tens of thousands.
       expect(gapMeasures).toBeGreaterThan(worlds.length * 4 * 2);
       expect(sectionBars).toBeGreaterThan(worlds.length * 200);
+      // Not vacuous for the endings: over 121 worlds of three or four rolled songs each, ENDING_ODDS gives each kind
+      // about 60; every master fade is followed by its faded break.
+      expect(endings.thin.size).toBeGreaterThan(30);
+      expect(endings.fade.size).toBeGreaterThan(30);
+      expect(endings.faded.size).toBe(endings.fade.size);
     },
     120_000,
   );
@@ -343,9 +354,9 @@ describe('the song sim (roadmap 97 Task 26)', () => {
 function handTrace(): SongSimWorld {
   const sec = (type: SectionType) => ({ type, progressionId: 'p', passes: 1 });
   const songs: Song[] = [
-    { shapeId: 'opener', sections: [sec('intro'), sec('chorus'), sec('outro')], gapSeconds: 60 },
-    { shapeId: 'back-to-verse', sections: [sec('verse'), sec('chorus'), sec('outro')], gapSeconds: 60 },
-    { shapeId: 'bridge', sections: [sec('verse')], gapSeconds: 60 },
+    { shapeId: 'opener', sections: [sec('intro'), sec('chorus'), sec('outro')], ending: 'outro' },
+    { shapeId: 'back-to-verse', sections: [sec('verse'), sec('chorus'), sec('outro')], ending: 'outro' },
+    { shapeId: 'bridge', sections: [sec('verse')], ending: 'outro' },
   ];
   /** A group: out for the whole section, unless its spell is given. */
   type Group = { ids: string[]; spell?: [number, number] };

@@ -185,14 +185,26 @@ the world opens on what you pinned:
   `chorusIntro`, `chorus`, `chorusOutro`, `bridge` and `outro`, capitals as shown.
 - **Several parts,** separated by commas: `pin=verse:home-walk,chorus:flat-side`. The world opens on the first one.
 - **The world opens on the first section of the pinned type.** The opener has no bridge and none of the small
-  sections, so a world pinned on one plays a first song in a shape that has it. Reload to hear it again.
+  sections, so a world pinned on one plays a first song in a shape that has it. Reload to hear it again. (An ending
+  or a double opens as below.)
 - **`?debug` shows what is playing:** the song line ends `· pin <type>:<id>` on a pinned section, and the chord line
   under it names the chord, its place in the progression, its row and its eight notes, as
   `chord 2/4 · lift · row 4 · G D B A B D A G`.
-- **A part the tables do not know is ignored,** with a warning in the browser's console.
+- **A part the tables do not know is ignored** (an ending other than `outro`, `thin` and `fade` too), with a warning
+  in the browser's console.
 - **It is read once, when the page loads,** and holds for every world you load until you take it off the address bar
   and reload. The address bar keeps it, as it keeps `debug`.
 - **Nothing of it is saved,** and a Share link never carries it (Share drops every part of the address but the
   world's).
-- **`end:` and `double` wait for branch two** (`feature/catalogue-endings`): they are read from the address bar and do
-  nothing yet.
+- **`end:thin` or `end:fade` hears an ending.** Every song ends that way, the opener included, and the world opens on
+  the section before the ending, so the ending is heard coming in. `end:outro` gives every song its plain outro.
+  `?debug`'s song line ends `· end thin · pin end:thin`, or `· end fade NN · pin end:fade` with NN the level left in
+  percent (of every robot's bus gain), bar by bar.
+- **`double` hears a doubled chorus.** The last chorus of every song with two choruses plays twice its passes, the
+  opener included, and the world opens on it. The song line ends `· x2 · pin double`.
+- **They go with a progression,** as in `pin=chorus:lift,end:fade` (the world opens on the first part, so put the one
+  you want to hear first). `end:` and `double` together give a song both, which a world never rolls on its own.
+
+| World | Thinning fade | Master fade | Doubled chorus |
+|---|---|---|---|
+| Kryndara | http://localhost:5173/trace-atlas/?seed=kr1nd4ra&x=12&y=68&debug&pin=end:thin | http://localhost:5173/trace-atlas/?seed=kr1nd4ra&x=12&y=68&debug&pin=end:fade | http://localhost:5173/trace-atlas/?seed=kr1nd4ra&x=12&y=68&debug&pin=double |

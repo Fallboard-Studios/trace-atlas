@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   barsFor,
   borrowGroups,
+  endingGroups,
   fadeBarsFor,
   frontIds,
   groupFullness,
@@ -12,6 +13,7 @@ import {
   outOn,
   ownIds,
   partsAt,
+  songShareOn,
   typeRollOf,
   type GroupsInput,
   type Part,
@@ -21,6 +23,7 @@ import { ratingAt, sectionDraws } from './songMap';
 import {
   ALLOWANCE_AT_66,
   ALLOWANCE_AT_75,
+  ENDING_FADE_CURVE,
   GROUP_WEIGHT_MAX,
   JOIN_FADE_ODDS,
   JOIN_FADE_SECONDS,
@@ -32,7 +35,7 @@ import {
   TAKE_MIN,
 } from '../constants';
 import { recallLeadBars } from '../systems/robotSystems';
-import type { LaidGroup, SectionType } from '../types/song';
+import type { LaidGroup, LaidSection, SectionType } from '../types/song';
 
 // How Busy (docs/specs/HOW_BUSY.md §1.5 to §1.10): a section's groups, their spells, and each group's part on a bar.
 // Pure: the laid section and the measure, and what a caller hands in.
@@ -786,6 +789,183 @@ describe('borrowGroups (§1.5, A8): a small section or an outro keeps out whoeve
     expect(borrowed).toEqual(borrowGroups(MIXED, 'before', 132, 2));
     borrowed[0].ids.push('late');
     expect(MIXED.groups[0].ids).toEqual(['f1', 'f2']);
+  });
+});
+
+// ========================================
+// THE ENDING CHORUS'S GROUPS (docs/specs/THE_CATALOGUE.md §1.10 to §1.12)
+// ========================================
+
+/** A section before an ending, 24 bars from 100, with `count` groups out on its last bar (the first in front), each
+ *  with its own weight and the second on its own melodies. */
+function beforeWith(count: number) {
+  const groups: LaidGroup[] = Array.from({ length: count }, (_, k) => ({
+    ids: [`g${k}a`, `g${k}b`],
+    from: 100,
+    to: 123,
+    weight: 1 + k / 10,
+    ...(k === 1 ? { own: true as const } : {}),
+  }));
+  return { start: 100, bars: 24, groups };
+}
+
+/** The chord each group plays through in an ending laid on 124 at `hold`: its last bar's chord, counted from 1. */
+const throughChord = (groups: readonly LaidGroup[], hold: number) => groups.map((g) => (g.to - 124 + 1) / hold);
+
+describe('endingGroups (THE_CATALOGUE §1.10 to §1.12): who an ending chorus has out', () => {
+  // §1.11's table: the chord each group plays through on a 16-chord ending, in the order laid (the group in front first).
+  it.each([
+    [4, [16, 12, 8, 4]],
+    [3, [16, 11, 5]],
+    [2, [16, 8]],
+    [1, [16]],
+  ])('thinning a 16-chord ending with %i group(s) out, at holds 1, 2 and 4: through chords %j', (count, chords) => {
+    for (const hold of [1, 2, 4]) {
+      const groups = endingGroups(beforeWith(count), 'thin', 124, 16 * hold, hold);
+      expect(throughChord(groups, hold), `hold ${hold}`).toEqual(chords);
+    }
+  });
+
+  it('thinning: the group in front has the whole section, each behind ends on a chord s last bar, the last laid first', () => {
+    for (const count of [1, 2, 3, 4]) {
+      for (const hold of [1, 2, 4]) {
+        for (const chords of [2, 3, 8, 10, 16]) {
+          const bars = chords * hold;
+          const groups = endingGroups(beforeWith(count), 'thin', 124, bars, hold);
+          const where = `${count} groups, hold ${hold}, ${chords} chords`;
+          expect(groups.map((g) => g.ids[0]), where).toEqual(beforeWith(count).groups.map((g) => g.ids[0]));
+          expect([groups[0].from, groups[0].to], where).toEqual([124, 124 + bars - 1]);
+          for (const group of groups) {
+            expect(group.from, where).toBe(124);
+            expect((group.to - 124 + 1) % hold, where).toBe(0);
+            expect(group.to, where).toBeGreaterThanOrEqual(124 + hold - 1);
+          }
+          const tos = groups.map((g) => g.to);
+          expect(tos, where).toEqual([...tos].sort((a, b) => b - a));
+        }
+      }
+    }
+  });
+
+  it('fading: every group has the whole section', () => {
+    for (const count of [1, 2, 3, 4]) {
+      const groups = endingGroups(beforeWith(count), 'fade', 124, 24, 2);
+      expect(groups.map((g) => [g.from, g.to])).toEqual(Array.from({ length: count }, () => [124, 147]));
+    }
+  });
+
+  it('keeps each group s order, weight and own, and fades none in', () => {
+    for (const kind of ['thin', 'fade'] as const) {
+      const groups = endingGroups(MIXED, kind, 132, 16, 1);
+      expect(groups.map((g) => [g.ids, g.weight, g.own ?? false]), kind).toEqual([
+        [['f1', 'f2'], 1.9, false],
+        [['a1'], 1.2, true],
+        [['b1', 'b2'], 1.6, false],
+      ]);
+      for (const group of groups) expect(group.fadeBars, kind).toBeUndefined();
+    }
+  });
+
+  it('leaves out a group that left the section before partway, and has nobody after a gap', () => {
+    // MIXED's c1, c2 left on measure 117; its b1, b2 faded in and are out on its last bar.
+    expect(endingGroups(MIXED, 'thin', 132, 16, 1).flatMap((g) => g.ids)).not.toContain('c1');
+    expect(endingGroups({ start: 200, bars: 6, groups: [] }, 'fade', 206, 12, 1)).toEqual([]);
+  });
+
+  it('partsAt on a thinning ending: no group s fullness rises while the same groups are out, and the front ends on the map s end', () => {
+    // A 16-chord ending at a hold of 2 from 124, its map from 60 down to 10 (THE_CATALOGUE §1.11), four groups out.
+    const ending = { start: 124, bars: 32, map: [60, 10], take: 0.8, groups: endingGroups(beforeWith(4), 'thin', 124, 32, 2) };
+    const ids = ending.groups.map((g) => g.ids[0]);
+    const outIds = (m: number) => outOn(ending, m).join();
+    for (let m = ending.start + 1; m < ending.start + ending.bars; m += 1) {
+      if (outIds(m) !== outIds(m - 1)) continue;
+      const [was, now] = [partsAt(ending, m - 1), partsAt(ending, m)];
+      for (const id of outOn(ending, m)) expect(now.get(id)!.fullness, `${id} m${m}`).toBeLessThanOrEqual(was.get(id)!.fullness);
+    }
+    // Alone on the last bar, the group in front plays the rating there: the map's end.
+    const last = ending.start + ending.bars - 1;
+    expect(outOn(ending, last)).toEqual(ending.groups[0].ids);
+    expect(partsAt(ending, last).get(ids[0])!.fullness).toBeCloseTo(ratingAt(ending, last)!, 6);
+    expect(ratingAt(ending, last)!).toBeCloseTo(10, 0);
+  });
+
+  it('partsAt on a thinning ending: a group that has left reads the fullness of its spell s last bar, behind, with no fade', () => {
+    const ending = { start: 124, bars: 32, map: [60, 10], take: 0.8, groups: endingGroups(beforeWith(4), 'thin', 124, 32, 2) };
+    // Group 3, laid last, plays through chord 4: bars 124 to 131.
+    const left = ending.groups[3];
+    expect([left.from, left.to]).toEqual([124, 131]);
+    const onItsLast = partsAt(ending, 131).get(left.ids[0])!;
+    for (const m of [132, 140, 155]) expect(partsAt(ending, m).get(left.ids[0]), `m${m}`).toEqual({ ...onItsLast, fade: [1, 1] });
+    expect(onItsLast.behind).toBe(true);
+  });
+
+  it('copies each group s robots, and reads nothing of the section before but its groups, start and bars', () => {
+    const groups = endingGroups(watched(MIXED), 'thin', 132, 16, 1);
+    expect(groups).toEqual(endingGroups(MIXED, 'thin', 132, 16, 1));
+    groups[0].ids.push('late');
+    expect(MIXED.groups[0].ids).toEqual(['f1', 'f2']);
+  });
+});
+
+// ========================================
+// THE SONG'S SHARE ON A BAR (docs/specs/THE_CATALOGUE.md §1.12)
+// ========================================
+
+/** A laid section from `start` for `bars`, with one group out for all of it unless it is a break. */
+function laidAt(start: number, bars: number, extra: Partial<LaidSection> = {}): LaidSection {
+  const groups: LaidGroup[] = extra.map?.length === 0 ? [] : [{ ids: ['a1'], from: start, to: start + bars - 1, weight: 1 }];
+  return { index: 0, start, bars, hold: 2, map: [50, 50], take: 1, groups, ...extra };
+}
+
+describe('songShareOn (THE_CATALOGUE §1.12): the song s share of every bus on a bar', () => {
+  /** A master fade of 24 bars from 200 (12 chords at a hold of 2). */
+  const FADE = laidAt(200, 24, { ending: 'fade' });
+
+  it('is 1 at a master fade s first bar s start and 0 at its last bar s end', () => {
+    expect(songShareOn(FADE, 200)[0]).toBe(1);
+    expect(songShareOn(FADE, 223)[1]).toBe(0);
+  });
+
+  it('runs (1 − b ÷ N) to the power 2 on bar b of N: each bar s end the next bar s start, falling on every bar', () => {
+    for (let b = 0; b < 24; b += 1) {
+      const [start, end] = songShareOn(FADE, 200 + b);
+      expect(start, `bar ${b}`).toBeCloseTo((1 - b / 24) ** 2, 12);
+      expect(end, `bar ${b}`).toBeCloseTo((1 - (b + 1) / 24) ** 2, 12);
+      expect(end, `bar ${b}`).toBeLessThan(start);
+      if (b > 0) expect(start, `bar ${b}`).toBe(songShareOn(FADE, 200 + b - 1)[1]);
+    }
+  });
+
+  it('is a quarter halfway through: 12 dB down', () => {
+    expect(songShareOn(FADE, 212)[0]).toBeCloseTo(0.25, 12);
+    expect(20 * Math.log10(songShareOn(FADE, 212)[0])).toBeCloseTo(-12, 0);
+  });
+
+  it('is 1 and 1 in a verse, a plain outro, a thinning ending, and the break after each', () => {
+    expect(songShareOn(laidAt(100, 32), 110)).toEqual([1, 1]);
+    expect(songShareOn(laidAt(132, 8, { index: 7 }), 135)).toEqual([1, 1]);
+    const thin = laidAt(140, 32, { ending: 'thin' });
+    for (const m of [140, 155, 171]) expect(songShareOn(thin, m), `m${m}`).toEqual([1, 1]);
+    const plainBreak = laidAt(172, 2, { index: 8, map: [], take: 0 });
+    for (const m of [172, 173]) expect(songShareOn(plainBreak, m)).toEqual([1, 1]);
+  });
+
+  it('is 0 and 0 through the break after a master fade, and 1 and 1 on the next song s first bar', () => {
+    const faded = laidAt(224, 3, { index: 6, map: [], take: 0, faded: true });
+    for (const m of [224, 225, 226]) expect(songShareOn(faded, m), `m${m}`).toEqual([0, 0]);
+    expect(songShareOn(laidAt(227, 12), 227)).toEqual([1, 1]);
+  });
+
+  it('reads 1 and 1 before a master fade s first bar, and 0 and 0 past its last', () => {
+    expect(songShareOn(FADE, 199)).toEqual([1, 1]);
+    expect(songShareOn(FADE, 0)).toEqual([1, 1]);
+    expect(songShareOn(FADE, 224)).toEqual([0, 0]);
+    expect(songShareOn(FADE, 400)).toEqual([0, 0]);
+  });
+
+  it('reads the curve s power from ENDING_FADE_CURVE', () => {
+    expect(ENDING_FADE_CURVE).toBe(2);
+    expect(songShareOn(FADE, 218)[0]).toBeCloseTo(0.25 ** ENDING_FADE_CURVE, 12);
   });
 });
 

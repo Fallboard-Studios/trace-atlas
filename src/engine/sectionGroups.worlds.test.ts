@@ -6,12 +6,12 @@
 // beside the unit file (as companySeats.worlds.test.ts does). No docking sim: the sections alone, so it stays quick.
 import { describe, expect, it } from 'vitest';
 import { castGroups, castOf, openSong, setlistSize, songGroups, songOf, songPlace, stepSong, type CastRobot } from './songForm';
-import { groupsOutOn, partsAt, typeRollOf } from './sectionGroups';
+import { groupsOutOn, outOn, partsAt, songShareOn, typeRollOf } from './sectionGroups';
 import { ratingAt } from './songMap';
 import { CAST_ROWS } from '../data/songTables';
 import { SPELL_EDGE_SECONDS, SPELL_MIN_SECONDS } from '../constants';
 import { SIM_SEED_COORDS, buildSongSimRoster, simNoiseMap } from '../systems/lifecycleSim';
-import type { LaidGroup, LaidSection, Song } from '../types/song';
+import type { LaidGroup, LaidSection, Song, SongPin } from '../types/song';
 
 // ========================================
 // THE SECTIONS
@@ -40,30 +40,49 @@ interface Swept {
   section: LaidSection;
 }
 
-const laidByTempo = new Map<number, Swept[]>();
+const laidByTempo = new Map<string, Swept[]>();
+
+/** The three readings of the endings sweep (THE_CATALOGUE Task 19): the worlds as they roll, and every world again with
+ *  every song pinned to end thinning, then fading, so each world lays both kinds whatever it rolled. */
+const ENDING_RUNS = [undefined, 'thin', 'fade'] as const;
+type EndingRun = (typeof ENDING_RUNS)[number];
 
 /** Every section of the opener and one whole setlist of every world at `bpm`, gaps in: openSong on measure 0, then
- *  stepSong on each section's bar line after its last, to the first bar of the song after the setlist. */
-function sweptAt(bpm: number): Swept[] {
-  const memo = laidByTempo.get(bpm);
+ *  stepSong on each section's bar line after its last, to the first bar of the song after the setlist. Under `ending`,
+ *  the pin `end:<ending>`: the opener opens on the section before its ending chorus (THE_CATALOGUE §1.6). */
+function sweptAt(bpm: number, ending?: EndingRun): Swept[] {
+  const memoKey = `${bpm}|${ending ?? ''}`;
+  const memo = laidByTempo.get(memoKey);
   if (memo) return memo;
+  const pin: SongPin | undefined = ending ? { progressions: {}, ending, opensOn: 'end' } : undefined;
   const swept = ROSTERS.flatMap(({ worldKey, roster }) => {
-    const env = { bpm, worldKey };
+    const env = { bpm, worldKey, ...(pin ? { pin } : {}) };
     const end = 1 + setlistSize(worldKey);
     const sections: Swept[] = [];
     let now = openSong(0, env, roster);
     while (now.songIndex < end) {
       if (sections.length === SECTIONS_MAX) throw new Error(`${worldKey} at ${bpm} BPM: over ${SECTIONS_MAX} sections`);
       const { songIndex, section } = now;
-      sections.push({ label: `${worldKey} @${bpm} song ${songIndex} section ${section.index}`, worldKey, bpm, roster, songIndex, song: songOf(worldKey, songIndex), section });
+      const label = `${worldKey} @${bpm}${ending ? ` end:${ending}` : ''} song ${songIndex} section ${section.index}`;
+      sections.push({ label, worldKey, bpm, roster, songIndex, song: songOf(worldKey, songIndex, pin), section });
       now = stepSong(now, section.start + section.bars, env, roster);
       if (now.section.start !== section.start + section.bars) throw new Error(`${worldKey} at ${bpm} BPM: the next section is not on the bar line`);
     }
     return sections;
   });
-  laidByTempo.set(bpm, swept);
+  laidByTempo.set(memoKey, swept);
   return swept;
 }
+
+/** Every ending chorus of `sweptAt(bpm, ending)` with the section laid before it, and the break after it. */
+function endingsAt(bpm: number, ending?: EndingRun): { before: Swept; chorus: Swept; gap: Swept }[] {
+  const swept = sweptAt(bpm, ending);
+  return swept.flatMap((s, i) => (isEnding(s) && i > 0 && i + 1 < swept.length ? [{ before: swept[i - 1], chorus: s, gap: swept[i + 1] }] : []));
+}
+
+/** Each tempo of the sweep with each ending run, for it.each. */
+const ENDING_CASES = TEMPOS.flatMap((bpm) => ENDING_RUNS.map((ending) => [bpm, ending ?? 'rolled'] as const));
+const runOf = (name: string): EndingRun => (name === 'rolled' ? undefined : (name as EndingRun));
 
 /** The section's bars, first to last. */
 const barsOf = (section: LaidSection): number[] => Array.from({ length: section.bars }, (_, bar) => section.start + bar);
@@ -71,8 +90,12 @@ const barsOf = (section: LaidSection): number[] => Array.from({ length: section.
 /** The section's type, or none in a gap. */
 const typeOf = (s: Swept) => s.song.sections[s.section.index]?.type;
 
-/** A borrower lays no spells of its own (§1.5, A8). */
-const borrows = (s: Swept) => 'borrows' in CAST_ROWS[typeOf(s)!];
+/** The ending chorus (docs/specs/THE_CATALOGUE.md §1.10): it borrows the section before's groups and thins them on chord
+ *  changes, by its own rule, not How Busy's; THE_CATALOGUE Task 19 gives it rows of its own. */
+const isEnding = (s: Swept) => s.section.ending !== undefined;
+
+/** A borrower lays no spells of its own (§1.5, A8), and nor does the ending chorus. */
+const borrows = (s: Swept) => isEnding(s) || 'borrows' in CAST_ROWS[typeOf(s)!];
 
 /** Whether two lists hold the same robots in the same order. */
 const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id, i) => id === b[i]);
@@ -129,7 +152,10 @@ describe('the worlds sweep: every section of the opener and one setlist of the 1
         }
         const [front] = section.groups;
         if (!front) return 'no group in front';
-        const cast = castOf(s.song, section.index, castGroups(s.roster, s.songIndex));
+        // The ending chorus's group in front is the section before's (THE_CATALOGUE §1.10), read by the cast of the
+        // section before.
+        const castAt = isEnding(s) ? section.index - 1 : section.index;
+        const cast = castOf(s.song, castAt, castGroups(s.roster, s.songIndex));
         if (!sameIds(front.ids, cast)) return `the group in front is ${front.ids.join(' ')}, the cast ${cast.join(' ')}`;
         for (const m of barsOf(section)) {
           bars++;
@@ -183,6 +209,8 @@ describe('the worlds sweep: every section of the opener and one setlist of the 1
     expect(
       sweep(bpm, (s) => {
         const { section } = s;
+        // A thinning ending's groups leave on chord changes, by THE_CATALOGUE §1.11's rule, not by the lead and the least.
+        if (isEnding(s)) return null;
         const last = section.start + section.bars - 1;
         for (const group of section.groups) {
           const spell = `${group.from}-${group.to} in ${section.start}-${last}`;
@@ -236,5 +264,94 @@ describe('the worlds sweep: every section of the opener and one setlist of the 1
       }),
     ).toEqual([]);
     expect(compared).toBeGreaterThan(121);
+  });
+});
+
+// THE_CATALOGUE Task 19 (docs/specs/THE_CATALOGUE.md §1.10 to §1.12): the endings in the sweep. Every ending chorus of
+// the opener and one setlist of the 121 worlds at the four tempos, as the worlds roll them, and again with every song
+// pinned to end thinning, then fading.
+describe('the worlds sweep of the endings (THE_CATALOGUE Task 19)', () => {
+  /** Collects every ending's miss of `check`, as sweep does: a miss names the world, the song and the section, and the
+   *  run makes one assertion. Reads nothing = a miss. */
+  function sweepEndings(bpm: number, ending: EndingRun, check: (e: ReturnType<typeof endingsAt>[number]) => string | null): string[] {
+    const endings = endingsAt(bpm, ending);
+    if (endings.length === 0) return ['no ending laid'];
+    return endings.flatMap((e) => {
+      const miss = check(e);
+      return miss ? [`${e.chorus.label}: ${miss}`] : [];
+    }).slice(0, 20);
+  }
+
+  it.each(ENDING_CASES)('at %i BPM (%s) every world lays its endings, each kind over its floor', (bpm, run) => {
+    const ending = runOf(run);
+    const endings = endingsAt(bpm, ending);
+    const thin = endings.filter((e) => e.chorus.section.ending === 'thin').length;
+    const fade = endings.filter((e) => e.chorus.section.ending === 'fade').length;
+    if (ending === undefined) {
+      // As rolled: ENDING_ODDS gives each kind about 15 % of some 420 songs past the opener, so about 60.
+      expect(thin).toBeGreaterThan(30);
+      expect(fade).toBeGreaterThan(30);
+    } else {
+      // Pinned: every song of every world, the opener and three or four slots, ends the pinned way.
+      expect(ending === 'thin' ? [thin, fade] : [fade, thin]).toEqual([expect.any(Number), 0]);
+      expect(Math.max(thin, fade)).toBeGreaterThanOrEqual(121 * 4);
+      expect(new Set(endings.map((e) => e.chorus.worldKey)).size).toBe(121);
+    }
+  });
+
+  it.each(ENDING_CASES)('at %i BPM (%s) in every ending chorus the group in front is out to the last bar, and every spell ends on a chord change', (bpm, run) => {
+    expect(
+      sweepEndings(bpm, runOf(run), ({ chorus }) => {
+        const { section } = chorus;
+        const last = section.start + section.bars - 1;
+        const [front] = section.groups;
+        if (!front) return 'no group in front';
+        if (front.to !== last) return `the group in front leaves on ${front.to}, the last bar ${last}`;
+        for (const group of section.groups) {
+          if (group.from !== section.start) return `group ${group.ids.join(' ')} comes out on ${group.from}, partway`;
+          if (group.to < group.from || group.to > last) return `group ${group.ids.join(' ')} spell ${group.from}-${group.to} outside the section`;
+          if ((group.to + 1 - section.start) % section.hold !== 0) return `group ${group.ids.join(' ')} leaves on ${group.to}, off a chord change (hold ${section.hold})`;
+          if (section.ending === 'fade' && group.to !== last) return `group ${group.ids.join(' ')} leaves a master fade on ${group.to}`;
+        }
+        return null;
+      }),
+    ).toEqual([]);
+  });
+
+  it.each(ENDING_CASES)('at %i BPM (%s) no world lays more groups in an ending than its song has, and no robot comes out for one', (bpm, run) => {
+    expect(
+      sweepEndings(bpm, runOf(run), ({ before, chorus }) => {
+        const { groups } = chorus.section;
+        const songs = songGroups(chorus.roster, chorus.songIndex).length;
+        if (groups.length > songs) return `${groups.length} groups laid of ${songs}`;
+        // Everyone in the ending was out on the last bar of the section before it.
+        const out = new Set(outOn(before.section, before.section.start + before.section.bars - 1));
+        const came = groups.flatMap((g) => g.ids).filter((id) => !out.has(id));
+        return came.length > 0 ? `${came.join(' ')} came out for the ending` : null;
+      }),
+    ).toEqual([]);
+  });
+
+  it.each(ENDING_CASES)('at %i BPM (%s) on every bar of every master fade and the break after it the share is from 0 to 1 and never rises', (bpm, run) => {
+    let bars = 0;
+    expect(
+      sweepEndings(bpm, runOf(run), ({ chorus, gap }) => {
+        if (chorus.section.ending !== 'fade') return null;
+        if (!gap.section.faded) return 'the break after it is not faded';
+        let was = 1;
+        for (const s of [chorus.section, gap.section]) {
+          for (const m of barsOf(s)) {
+            bars++;
+            const [start, end] = songShareOn(s, m);
+            if (!(start >= 0 && start <= 1 && end >= 0 && end <= 1)) return `bar ${m}: share ${start} to ${end}`;
+            if (start > was + 1e-12 || end > start + 1e-12) return `bar ${m}: the share rises, ${was} then ${start} to ${end}`;
+            was = end;
+          }
+        }
+        return was === 0 ? null : `the break ends at ${was}, not 0`;
+      }),
+    ).toEqual([]);
+    // Not vacuous: a master fade at every tempo, as rolled and under end:fade (end:thin lays none, and reads nothing).
+    if (run !== 'thin') expect(bars).toBeGreaterThan(30 * 10);
   });
 });

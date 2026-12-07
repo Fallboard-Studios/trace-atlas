@@ -10,6 +10,7 @@ import {
   ALLOWANCE_AT_66,
   ALLOWANCE_AT_75,
   BEATS_PER_MEASURE,
+  ENDING_FADE_CURVE,
   GROUP_WEIGHT_MAX,
   JOIN_FADE_ODDS,
   JOIN_FADE_SECONDS,
@@ -20,7 +21,7 @@ import {
   SPELL_MIN_SECONDS,
   TAKE_MIN,
 } from '../constants';
-import type { LaidGroup, SectionType } from '../types/song';
+import type { LaidGroup, LaidSection, SectionType } from '../types/song';
 
 // ========================================
 // FULLNESS: THE TABLE AS ARITHMETIC (§1.6)
@@ -262,6 +263,50 @@ export function borrowGroups(neighbour: Grouped, borrows: 'before' | 'next', sta
     weight: group.weight,
     ...(group.own ? { own: true as const } : {}),
   }));
+}
+
+/**
+ * The ending chorus's groups (docs/specs/THE_CATALOGUE.md §1.10 to §1.12): the groups `before` has out on its last bar,
+ * each with its order, its weight and its `own`, and no fade in. Nobody comes out for an ending.
+ *
+ * Under `'fade'` each is out for the whole section, `bars` from `start`. Under `'thin'` the group in front is, and of
+ * the G groups out, group k (0 in front) plays through chord round(chords × (G − k) ÷ G) of the section, at least the
+ * first, where chords is `bars` ÷ `hold`: so the last laid leaves first, each on a chord change, evenly spaced. A copy
+ * of each group's robots. Reads `before`'s groups, first bar and bars, nothing else.
+ */
+export function endingGroups(before: Grouped, kind: 'thin' | 'fade', start: number, bars: number, hold: number): LaidGroup[] {
+  const out = groupsOutOn(before, before.start + before.bars - 1);
+  const chords = bars / hold;
+  return out.map((group, k) => {
+    const through = kind === 'fade' ? chords : Math.max(1, Math.round((chords * (out.length - k)) / out.length));
+    return {
+      ids: [...group.ids],
+      from: start,
+      to: start + through * hold - 1,
+      weight: group.weight,
+      ...(group.own ? { own: true as const } : {}),
+    };
+  });
+}
+
+// ========================================
+// THE SONG'S SHARE ON A BAR (docs/specs/THE_CATALOGUE.md §1.12)
+// ========================================
+
+/**
+ * The song's share of every bus on `measure` (THE_CATALOGUE §1.12), at the bar's start and at its end. On bar b of N of
+ * a master fade's ending chorus, counting from 0: (1 − b ÷ N) and (1 − (b + 1) ÷ N), each to the power
+ * ENDING_FADE_CURVE, so 1 on its first bar's start and 0 at its last bar's end. Before its first bar [1, 1] and past its
+ * last [0, 0]: the nearer end. [0, 0] through a `faded` break, and [1, 1] anywhere else. Pure: the laid section and the
+ * measure, nothing else.
+ */
+export function songShareOn(section: Pick<LaidSection, 'start' | 'bars' | 'ending' | 'faded'>, measure: number): readonly [number, number] {
+  if (section.faded) return [0, 0];
+  if (section.ending !== 'fade' || measure < section.start) return [1, 1];
+  const bar = measure - section.start;
+  if (bar >= section.bars) return [0, 0];
+  const at = (b: number) => (1 - b / section.bars) ** ENDING_FADE_CURVE;
+  return [at(bar), at(bar + 1)];
 }
 
 // ========================================

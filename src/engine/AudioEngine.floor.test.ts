@@ -11,6 +11,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { BEHIND_VOLUME, HIGHLIGHT_DIP_GAIN, LOUDNESS_LIFT_MAX_DB, SEAT_LEAD_MARGIN_DB, robotBusGain } from './audioEngine/headroom';
 import { ownVoiceLevel, type VoiceSettings } from './voiceLevel';
 import { floorLiftDb, leadLiftDb } from './loudnessFloor';
+import { songShareOn } from './sectionGroups';
 
 vi.mock('../utils/localeHelpers', () => ({ getActiveLocaleId: vi.fn(() => 'testLocale') }));
 
@@ -666,41 +667,43 @@ describe('the lead\'s lift over its own chairs (roadmap 99 Task 15, spec §1.6)'
 // docs/specs/HOW_BUSY.md §1.9, §1.10 (Q3, A17): a robot of a group behind sits at three quarters of its Volume, read
 // before the taper, and a group fading in rises from 0 to its level across the fade's bars, a step at a time. Both are
 // taken each step from the measure's parts and multiply with the Highlight dip and the two lifts in busGainTarget.
+// The section harness, shared by How busy's cases and the catalogue's below.
+const group = (ids: string[], from = 0, to = 15, extra: Record<string, unknown> = {}) => ({ ids, from, to, weight: 1, ...extra });
+/** A section laid on `start` for `bars` bars, its groups the group in front first (fullness 25 each at rating 50). */
+const songWith = (groups: ReturnType<typeof group>[], start = 0, bars = 16, extra: Record<string, unknown> = {}) => ({
+  songIndex: 0,
+  section: { index: 0, start, bars, hold: 2, map: [50, 50], take: 1, groups, ...extra },
+});
+/** A robot's bus at three quarters of `volume`: a robot behind, with no lift. */
+const behind = (volume = VOLUME) => robotBusGain(volume * BEHIND_VOLUME);
+/** The audio time of step `step` of `measure`, an eighth of a second a step. */
+const timeOf = (measure: number, step: number) => TIME + (measure * 16 + step - 1) * 0.125;
+/** The last value written to a bus, by ramp or point. */
+const lastWrite = (bus: Bus) => {
+  const ramp = bus.rampTo.mock.calls.at(-1)?.[0] as number | undefined;
+  const point = bus.setValueAtTime.mock.calls.at(-1)?.[0] as number | undefined;
+  return ramp ?? point;
+};
+
+/** setUp, with `song` on the active locale and a step at any measure, at its own time. */
+async function setUpSection(robots: FloorRobot[], song: ReturnType<typeof songWith>) {
+  const ctx = await setUp(robots);
+  const { DEFAULT_LOCALE_ID } = await import('../stores/attenuationStyleStore');
+  const setSong = (s: ReturnType<typeof songWith>) => ctx.store.getState().setLocaleData(DEFAULT_LOCALE_ID, { song: s as never });
+  setSong(song);
+  const at = (measure: number, step = 1) =>
+    ctx.AudioEngine.processMelodyStep({ sixteenth: measure * 16 + step - 1, measure, step }, timeOf(measure, step));
+  /** Every step of `measure`, from `from`, up to `to`. */
+  const bar = (measure: number, from = 1, to = 16) => {
+    for (let step = from; step <= to; step++) at(measure, step);
+  };
+  const stored = (robotId: string) => (ctx.store.getState().locales[DEFAULT_LOCALE_ID].robots as unknown as FloorRobot[]).find((r) => r.id === robotId)!;
+  return { ...ctx, setSong, at, bar, stored };
+}
+
 describe('the level behind and the fade in on the bus (HOW_BUSY Task 29, spec §1.9, §1.10)', () => {
   /** A company member out (Active, in transit). */
   const member = (id: string, audio: Record<string, unknown> = LOUD) => robot(id, audio, { companyId: 'co' });
-  const group = (ids: string[], from = 0, to = 15, extra: Record<string, unknown> = {}) => ({ ids, from, to, weight: 1, ...extra });
-  /** A section laid on `start` for `bars` bars, its groups the group in front first (fullness 25 each at rating 50). */
-  const songWith = (groups: ReturnType<typeof group>[], start = 0, bars = 16) => ({
-    songIndex: 0,
-    section: { index: 0, start, bars, hold: 2, map: [50, 50], take: 1, groups },
-  });
-  /** A robot's bus at three quarters of `volume`: a robot behind, with no lift. */
-  const behind = (volume = VOLUME) => robotBusGain(volume * BEHIND_VOLUME);
-  /** The audio time of step `step` of `measure`, an eighth of a second a step. */
-  const timeOf = (measure: number, step: number) => TIME + (measure * 16 + step - 1) * 0.125;
-  /** The last value written to a bus, by ramp or point. */
-  const lastWrite = (bus: Bus) => {
-    const ramp = bus.rampTo.mock.calls.at(-1)?.[0] as number | undefined;
-    const point = bus.setValueAtTime.mock.calls.at(-1)?.[0] as number | undefined;
-    return ramp ?? point;
-  };
-
-  /** setUp, with `song` on the active locale and a step at any measure, at its own time. */
-  async function setUpSection(robots: FloorRobot[], song: ReturnType<typeof songWith>) {
-    const ctx = await setUp(robots);
-    const { DEFAULT_LOCALE_ID } = await import('../stores/attenuationStyleStore');
-    const setSong = (s: ReturnType<typeof songWith>) => ctx.store.getState().setLocaleData(DEFAULT_LOCALE_ID, { song: s as never });
-    setSong(song);
-    const at = (measure: number, step = 1) =>
-      ctx.AudioEngine.processMelodyStep({ sixteenth: measure * 16 + step - 1, measure, step }, timeOf(measure, step));
-    /** Every step of `measure`, from `from`, up to `to`. */
-    const bar = (measure: number, from = 1, to = 16) => {
-      for (let step = from; step <= to; step++) at(measure, step);
-    };
-    const stored = (robotId: string) => (ctx.store.getState().locales[DEFAULT_LOCALE_ID].robots as unknown as FloorRobot[]).find((r) => r.id === robotId)!;
-    return { ...ctx, setSong, at, bar, stored };
-  }
 
   it('a group behind sits at its Volume at three quarters, the group in front at its own; the slider and the store do not move', async () => {
     const { buses, at, builtAt, writes, stored } = await setUpSection([robot('f', LOUD), robot('b', LOUD)], songWith([group(['f']), group(['b'])]));
@@ -827,5 +830,220 @@ describe('the level behind and the fade in on the bus (HOW_BUSY Task 29, spec §
     onWorld.at(0, 2);
     expect(lastWrite(onWorld.buses.get('b')!)).toBe(robotBusGain(VOLUME));
     off.mockRestore();
+  });
+});
+
+// ========================================
+// THE CATALOGUE TASK 26: EVERY BUS READS THE SONG'S SHARE
+// ========================================
+// docs/specs/THE_CATALOGUE.md §1.12, §1.13 (A14, A17): on a master fade's ending chorus the song's share sinks every
+// robot's bus, whether or not its robot is in a laid group, taken each step from the section the measure falls in and
+// multiplied in with the level, the lifts and the Highlight dip. The master gain stays the Volume control's alone.
+describe('the song\'s share on every bus (THE_CATALOGUE Task 26, spec §1.12, §1.13)', () => {
+  /** A master fade's ending chorus of four bars from bar 0: f in front, b behind. */
+  const fading = (groups = [group(['f'], 0, 3), group(['b'], 0, 3)]) => songWith(groups, 0, 4, { ending: 'fade' });
+  /** The song's share at the end of step `step` of `measure` of `song`, from the app's own songShareOn. */
+  const shareAt = (song: ReturnType<typeof songWith>, measure: number, step: number) => {
+    const [start, end] = songShareOn(song.section as never, measure);
+    return start + ((end - start) * step) / 16;
+  };
+
+  it('on a bar of a master fade every voiced robot\'s bus target is its regular target times the share, and it falls across the bar', async () => {
+    const song = fading();
+    const { buses, bar } = await setUpSection([robot('f', LOUD), robot('b', LOUD)], song);
+    bar(0);
+    bar(1);
+    for (const [id, regular] of [['f', robotBusGain(VOLUME)], ['b', behind()]] as const) {
+      const bus = buses.get(id)!;
+      expect(bus.setValueAtTime, id).not.toHaveBeenCalled();
+      const ramps = bus.rampTo.mock.calls;
+      expect(ramps, id).toHaveLength(32);
+      ramps.forEach(([target, , time], i) => {
+        const [m, s] = [Math.floor(i / 16), (i % 16) + 1];
+        expect(target, `${id} bar ${m} step ${s}`).toBeCloseTo(regular * shareAt(song, m, s), 12);
+        expect(time).toBe(timeOf(m, s));
+        if (i > 0) expect(target, `${id} falls on bar ${m} step ${s}`).toBeLessThan(ramps[i - 1][0] as number);
+      });
+    }
+    expect(shareAt(song, 1, 16)).toBeCloseTo(0.25, 12);
+  });
+
+  it('a robot in no laid group fades with the rest, a soloed one among them', async () => {
+    const song = fading([group(['f'], 0, 3)]);
+    const { buses, bar } = await setUpSection([robot('f', LOUD), robot('x', LOUD), robot('s', LOUD, { audioMode: 'solo' })], song);
+    bar(0);
+    bar(1, 1, 8);
+    for (const id of ['f', 'x', 's']) expect(lastWrite(buses.get(id)!), id).toBeCloseTo(robotBusGain(VOLUME) * shareAt(song, 1, 8), 12);
+  });
+
+  it('the master gain is never written by a fade\'s step, and a Volume move in mid-fade lands on it alone', async () => {
+    const song = fading();
+    const { AudioEngine, buses, bar, at, writes } = await setUpSection([robot('f', LOUD), robot('b', LOUD)], song);
+    const globalFx = await import('./audioEngine/globalFx');
+    const master = vi.spyOn(globalFx, 'setMasterVolume');
+    const before = AudioEngine.getMasterVolume();
+    bar(0);
+    bar(1, 1, 8);
+    expect(master).not.toHaveBeenCalled();
+    expect(AudioEngine.getMasterVolume()).toBe(before);
+    master.mockRestore();
+    const written = writes(buses.get('f')!);
+    AudioEngine.setMasterVolume(0.5);
+    expect(AudioEngine.getMasterVolume()).toBe(0.5);
+    expect(writes(buses.get('f')!), 'no bus is written by the Volume control').toBe(written);
+    at(1, 9);
+    expect(lastWrite(buses.get('f')!)).toBeCloseTo(robotBusGain(VOLUME) * shareAt(song, 1, 9), 12);
+    expect(AudioEngine.getMasterVolume()).toBe(0.5);
+  });
+
+  it('a robot\'s own Volume edit and a Highlight in mid-fade each multiply with the share', async () => {
+    const song = fading();
+    const { AudioEngine, buses, bar, at } = await setUpSection([robot('f', LOUD), robot('b', LOUD)], song);
+    bar(0);
+    bar(1, 1, 8);
+    AudioEngine.updateRobotMasterVolume('f', 0.6);
+    expect(lastWrite(buses.get('f')!)).toBeCloseTo(robotBusGain(0.6) * shareAt(song, 1, 8), 12);
+    AudioEngine.setHighlightedRobots(['f']);
+    expect(lastWrite(buses.get('b')!)).toBeCloseTo(behind() * HIGHLIGHT_DIP_GAIN * shareAt(song, 1, 8), 12);
+    at(1, 9);
+    expect(lastWrite(buses.get('f')!)).toBeCloseTo(robotBusGain(0.6) * shareAt(song, 1, 9), 12);
+    expect(lastWrite(buses.get('b')!)).toBeCloseTo(behind() * HIGHLIGHT_DIP_GAIN * shareAt(song, 1, 9), 12);
+  });
+
+  it('a plain section moves no bus for the share: the group in front is written nothing', async () => {
+    const { buses, bar, writes } = await setUpSection([robot('f', LOUD), robot('x', LOUD)], songWith([group(['f'])]));
+    bar(0);
+    bar(1);
+    expect(writes(buses.get('f')!)).toBe(0);
+    expect(writes(buses.get('x')!)).toBe(0);
+  });
+
+  it('under ?floor=off the share is still in: every robot at its Volume times the share, no level behind, no lift', async () => {
+    const debug = await import('../utils/debugParams');
+    const off = vi.spyOn(debug, 'isFloorOff').mockReturnValue(true);
+    const song = fading();
+    const { buses, bar } = await setUpSection([robot('f', LOUD), robot('b', QUIET)], song);
+    bar(0);
+    for (const id of ['f', 'b']) expect(lastWrite(buses.get(id)!), id).toBeCloseTo(robotBusGain(VOLUME) * shareAt(song, 0, 16), 12);
+    off.mockRestore();
+  });
+});
+
+// ========================================
+// THE CATALOGUE TASK 27: THE FADE'S EDGES
+// ========================================
+// docs/specs/THE_CATALOGUE.md §1.12, §1.13 (A15): where a master fade meets something else. The break after it holds
+// every bus at 0; the next song's first step puts each bus back as a point, so its first note is at its level; a voice
+// built in mid-fade is built at the share; a robot on its station fade is left to it; a world change starts at 1.
+describe('the master fade\'s edges (THE_CATALOGUE Task 27, spec §1.12, §1.13)', () => {
+  /** A master fade's ending chorus of four bars from bar 0, f in front and b behind; its faded break on bars 4 to 6;
+   *  the next song's first section from bar 7, f in front. */
+  const FADE = songWith([group(['f'], 0, 3), group(['b'], 0, 3)], 0, 4, { ending: 'fade' });
+  const BREAK = songWith([], 4, 3, { index: 5, map: [], take: 0, faded: true });
+  const NEXT = { ...songWith([group(['f'], 7, 22)], 7, 16), songIndex: 1 };
+  const shareAt = (measure: number, step: number) => {
+    const [start, end] = songShareOn(FADE.section as never, measure);
+    return start + ((end - start) * step) / 16;
+  };
+
+  /** The fade played through to the end of its last bar, then the break laid on its first bar, as the tick lays it. */
+  async function throughTheFade(robots: FloorRobot[]) {
+    const ctx = await setUpSection(robots, FADE);
+    for (const m of [0, 1, 2, 3]) ctx.bar(m);
+    ctx.setSong(BREAK);
+    return ctx;
+  }
+
+  it('every bus target is 0 on every step of the break after a master fade, written once on its first step', async () => {
+    const { buses, bar } = await throughTheFade([robot('f', LOUD), robot('b', LOUD), robot('x', LOUD)]);
+    expect(shareAt(3, 16)).toBe(0);
+    for (const id of ['f', 'b', 'x']) expect(lastWrite(buses.get(id)!), `${id} at the fade's end`).toBe(0);
+    const before = new Map([...buses].map(([id, bus]) => [id, { ramps: bus.rampTo.mock.calls.length, points: bus.setValueAtTime.mock.calls.length }]));
+    for (const m of [4, 5, 6]) bar(m);
+    for (const [id, bus] of buses) {
+      // Every value written in the break, by ramp or by point (lastWrite reads a ramp before a later point).
+      const inBreak = [...bus.rampTo.mock.calls.slice(before.get(id)!.ramps), ...bus.setValueAtTime.mock.calls.slice(before.get(id)!.points)];
+      for (const [target] of inBreak) expect(target, id).toBe(0);
+      // b leaves its group behind on the break's first bar: its level moves, its target is still 0.
+      expect(inBreak.length, id).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('on the first step after a faded break the bus is set to its regular level as a point at the tick, not a ramp', async () => {
+    const { buses, bar, at, setSong } = await throughTheFade([robot('f', LOUD), robot('x', LOUD), robot('q', QUIET)]);
+    for (const m of [4, 5, 6]) bar(m);
+    setSong(NEXT);
+    const ramps = new Map([...buses].map(([id, bus]) => [id, bus.rampTo.mock.calls.length]));
+    at(7, 1);
+    for (const [id, regular] of [['f', robotBusGain(VOLUME)], ['x', robotBusGain(VOLUME)], ['q', robotBusGain(VOLUME) * liftOf(robot('q', QUIET))]] as const) {
+      const bus = buses.get(id)!;
+      expect(bus.setValueAtTime.mock.calls.at(-1), id).toEqual([expect.closeTo(regular, 12), timeOf(7, 1)]);
+      expect(bus.rampTo.mock.calls.length, `${id}: no ramp`).toBe(ramps.get(id));
+    }
+    // The next step has nothing to move.
+    const written = new Map([...buses].map(([id, bus]) => [id, bus.rampTo.mock.calls.length + bus.setValueAtTime.mock.calls.length]));
+    at(7, 2);
+    for (const [id, bus] of buses) expect(bus.rampTo.mock.calls.length + bus.setValueAtTime.mock.calls.length, id).toBe(written.get(id));
+  });
+
+  it('a voice built on a fade\'s bar starts at the share, and one built in the break at 0', async () => {
+    const { bar, builtAt, setSong } = await setUpSection([robot('f', LOUD), robot('b', LOUD)], FADE);
+    bar(0);
+    bar(1, 1, 8);
+    expect(builtAt('f')).toBeCloseTo(robotBusGain(VOLUME) * shareAt(1, 8), 12);
+    expect(builtAt('b')).toBeCloseTo(behind() * shareAt(1, 8), 12);
+    bar(1, 9);
+    bar(2);
+    bar(3);
+    setSong(BREAK);
+    bar(4, 1, 3);
+    expect(builtAt('f')).toBe(0);
+  });
+
+  it('a robot with a station fade recorded is not written by the share', async () => {
+    const { AudioEngine, buses, bar, writes } = await setUpSection([robot('f', LOUD), robot('x', LOUD)], FADE);
+    bar(0, 1, 8);
+    AudioEngine.scheduleStationFade('x', timeOf(0, 9), 1);
+    const afterFade = writes(buses.get('x')!);
+    bar(0, 9);
+    bar(1);
+    expect(writes(buses.get('x')!)).toBe(afterFade);
+    expect(lastWrite(buses.get('f')!)).toBeCloseTo(robotBusGain(VOLUME) * shareAt(1, 16), 12);
+  });
+
+  it('a world change in mid-fade starts the new world at a share of 1', async () => {
+    const { AudioEngine, bar, builtAt } = await setUpSection([robot('f', LOUD), robot('b', LOUD)], FADE);
+    bar(0);
+    bar(1, 1, 8);
+    expect(builtAt('f')).toBeLessThan(robotBusGain(VOLUME));
+    AudioEngine.killAll();
+    expect(builtAt('f')).toBe(robotBusGain(VOLUME));
+  });
+
+  it('the engine a bar ahead of the tick lays the same ending and the same faded break the tick then lays', async () => {
+    const pin = { progressions: {}, ending: 'fade', opensOn: 'end' };
+    const debug = await import('../utils/debugParams');
+    vi.spyOn(debug, 'getSongPin').mockReturnValue(pin);
+    const roster = [robot('f', LOUD, { batteryLevel: 100 }), robot('b', LOUD, { batteryLevel: 100 })];
+    const { sectionOn } = await setUp(roster);
+    const { openSong } = await import('./songForm');
+    const { stepSongLifecycle, toLifecycleSnapshot } = await import('../systems/robotSystems');
+    const { currentSongBands } = await import('../data/bands/loadingContext');
+    // The tick's env, as robotSystems builds it: the audio store's tempo (120, the engine's with no transport tempo).
+    const env = { bpm: 120, worldKey: '0:80', bands: currentSongBands(), pin };
+    let tick = { roster: roster.map((r) => toLifecycleSnapshot(r as never)), song: openSong(0, env, roster as never) };
+    const seen: string[] = [];
+    // Walk the oracle's measures, a bound well past the opener's ending chorus, its break and the next song's start.
+    for (let m = 1; m < 400 && seen.length < 3; m++) {
+      const ahead = sectionOn(m, { roster: tick.roster as never, worldKey: '0:80', song: tick.song });
+      tick = stepSongLifecycle(tick.roster, tick.song, m, env);
+      expect(ahead, `measure ${m}`).toEqual(tick.song);
+      const s = tick.song.section;
+      if (s.start !== m) continue;
+      if (s.ending === 'fade') seen.push('ending');
+      else if (s.faded) seen.push('faded break');
+      else if (seen.length === 2) seen.push(`song ${tick.song.songIndex}`);
+    }
+    expect(seen).toEqual(['ending', 'faded break', 'song 1']);
   });
 });
