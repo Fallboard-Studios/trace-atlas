@@ -660,7 +660,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   second, the band ignored, chorus into chorus named, the intro named by the leaving type, a connector named after a
   connector.
 
-- [ ] **Task 11: `chordWalk.ts` — the stepping stone: `stoneChord` and `transposeRow`**
+- [x] **Task 11: `chordWalk.ts` — the stepping stone: `stoneChord` and `transposeRow`**
 
   **Description:** `transposeRow(row, semitones, key)` moves each of eight names by `semitones` and spells each by
   `key`'s side (sharp keys `G D A E B` spell sharps; `F Bb Eb Ab Db Gb` and `C` spell flats), so a row holds one
@@ -675,20 +675,32 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   row 2 moved up nine semitones, spelt with sharps.
 
   **Acceptance criteria:**
-  - [ ] `transposeRow(chordRow(2), 9, 'A')` is `B F# D B F# A D B`; `transposeRow(chordRow(0), 6, 'Gb')` holds only
+  - [x] `transposeRow(chordRow(2), 9, 'A')` is `B F# D B F# A D B`; `transposeRow(chordRow(0), 6, 'Gb')` holds only
         flats; every result has eight names and one kind of accidental.
-  - [ ] `stoneChord` for every role in every key gives eight names, four to six distinct, and a `name` whose root
+  - [x] `stoneChord` for every role in every key gives eight names, four to six distinct, and a `name` whose root
         letter matches slot 0's pitch class.
-  - [ ] `stoneChord('I', 'C')` is row 0 unchanged.
+  - [x] `stoneChord('I', 'C')` is row 0 unchanged.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/chordWalk.test.ts` passes.
+  - [x] `npx vitest run src/engine/chordWalk.test.ts` passes.
 
   **Dependencies:** Task 5.
 
   **Files:** `src/engine/chordWalk.ts`, `src/engine/chordWalk.test.ts`
 
   **Estimated scope:** S
+
+  **As built:** three corrections to the row mapping above, each found by its own criterion. **`bIII` is not row
+  9 as it stands**: row 9 is a D♭ chord (D♭ maj7 with its sixth), so the stone moves every row until its slot 0 is
+  the role's root in C before moving it to the key (row 9 goes up 2 to E♭; `from` reads `row 9 transposed +2` for
+  `bIII` in C). **`V7` keeps its seventh**: row 3 with its F *replaced* by G is `G G B D G D G G`, three notes and
+  no seventh, so the stone swaps slots 0 and 1 (`G F B D G D G G`). **`IV` had no row** in the list: it takes row 4
+  (V's major-with-ninth shape) moved down to F (`row 4 transposed +10` in C). `BuiltChord` moved forward from Task
+  12 into `types/song.ts`, as spec §4 has it, `leaving?` included; it imports `EighthNotes` from `harmonySystem.ts`
+  as a type. Names: the root spelt by the key's side and the quality's ending (`Bm7`, `Abmaj7`, `A7`, `Gsus`; in a
+  sharp key a flat-side root reads sharp, `A#` for `bIII` in G, which the recipe's spelling replaces at Task 24).
+  Every role in every key: eight names, four to six notes, its own third, slot 0 and the name on its root. Mutants
+  killed: always flats, the root shift dropped, `V7`'s swap dropped, a suffix lost, `before` ignored.
 
 ### Checkpoint B: the grammar, pure
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).

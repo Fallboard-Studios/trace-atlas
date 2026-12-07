@@ -12,8 +12,11 @@ import {
   parseWritten,
   pinFormOf,
   sharesChord,
+  stoneChord,
+  transposeRow,
   walkOf,
 } from './chordWalk';
+import { chordRow, pitchClass } from './harmonySystem';
 import { BREATH_ODDS_BY_BAND, DISTANCE_BY_BAND, KEY_KEPT_ODDS, WALK_CHORDS, WALK_REDRAWS_MAX } from '../constants';
 import { KEYS, ROLES, roleOf } from '../data/chordRoles';
 import type { DialBand, DrawnType, KeyName, Quality, Role } from '../data/chordRoles';
@@ -512,5 +515,91 @@ describe('connectorTypeOf', () => {
     expect(connectorTypeOf('intro', 'bridge')).toBeUndefined();
     expect(connectorTypeOf('bridge', 'outro')).toBeUndefined();
     expect(connectorTypeOf('verseIntro', 'verse')).toBeUndefined();
+  });
+});
+
+describe('the stepping stone', () => {
+  /** The kinds of accidental a row holds: '#', 'b', both or none. */
+  const accidentals = (row: readonly string[]) => new Set(row.flatMap((n) => [...n.slice(1)]));
+
+  it('moves a row by semitones and spells it by the key’s side', () => {
+    expect(transposeRow(chordRow(2), 9, 'A')).toEqual(['B', 'F#', 'D', 'B', 'F#', 'A', 'D', 'B']);
+    expect(transposeRow(chordRow(0), 6, 'Gb')).toEqual(['Gb', 'Db', 'Bb', 'Ab', 'F', 'Gb', 'Bb', 'Db']);
+    expect(transposeRow(chordRow(10), 0, 'C')).toEqual(['B', 'Gb', 'Eb', 'Db', 'A', 'B', 'Eb', 'Gb']);
+  });
+
+  it('gives eight names of one kind of accidental, each a semitone count above its source, in every key', () => {
+    for (let row = 0; row < 12; row++) {
+      for (const key of KEYS) {
+        for (let semitones = 0; semitones < 12; semitones++) {
+          const moved = transposeRow(chordRow(row), semitones, key);
+          expect(moved).toHaveLength(8);
+          expect(accidentals(moved).size).toBeLessThanOrEqual(1);
+          moved.forEach((name, slot) =>
+            expect(pitchClass(name)).toBe((pitchClass(chordRow(row)[slot]) + semitones) % 12)
+          );
+        }
+      }
+    }
+  });
+
+  it('builds ii7 in A as Bm7: row 2 moved up nine semitones, spelt with sharps', () => {
+    const chord = stoneChord('ii7', 'A');
+    expect(chord.role).toBe('ii7');
+    expect(chord.name).toBe('Bm7');
+    expect(chord.notes).toEqual(['B', 'F#', 'D', 'B', 'F#', 'A', 'D', 'B']);
+    expect(chord.tones).toEqual([true, true, true, true, true, true, true, true]);
+    expect(chord.from).toBe('first pick · row 2 transposed +9');
+  });
+
+  it('builds I in C as row 0 unchanged', () => {
+    expect(stoneChord('I', 'C').notes).toEqual(chordRow(0));
+  });
+
+  it('builds every role in every key on its root, four to six notes, one kind of accidental', () => {
+    for (const role of ROLES) {
+      for (const key of KEYS) {
+        const chord = stoneChord(role.name, key);
+        const where = `${role.name} in ${key}: ${chord.notes.join(' ')}`;
+        expect(chord.notes, where).toHaveLength(8);
+        const root = (pitchClass(key) + role.degree) % 12;
+        expect(pitchClass(chord.notes[0]), where).toBe(root);
+        expect(pitchClass(chord.name.match(/^[A-G][#b]?/)![0]), where).toBe(root);
+        const distinct = new Set(chord.notes.map(pitchClass)).size;
+        expect(distinct, where).toBeGreaterThanOrEqual(4);
+        expect(distinct, where).toBeLessThanOrEqual(6);
+        expect(accidentals(chord.notes).size, where).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('holds each role’s own third, and V7 its seventh', () => {
+    const third = { major: 4, major7: 4, dominant7: 4, minor7: 3, sus: 5 } as const;
+    for (const role of ROLES) {
+      for (const key of KEYS) {
+        const chord = stoneChord(role.name, key);
+        const root = pitchClass(chord.notes[0]);
+        const pcs = chord.notes.map(pitchClass);
+        expect(pcs, `${role.name} in ${key}`).toContain((root + third[role.quality]) % 12);
+      }
+    }
+    expect(stoneChord('V7', 'C').notes).toContain('F');
+    expect(stoneChord('bVI', 'C').notes).toContain('G');
+  });
+
+  it('names a chord by its root, spelt by the key’s side, and its quality', () => {
+    expect(stoneChord('I', 'Eb').name).toBe('Eb');
+    expect(stoneChord('vi7', 'C').name).toBe('Am7');
+    expect(stoneChord('V7', 'D').name).toBe('A7');
+    expect(stoneChord('Isus', 'G').name).toBe('Gsus');
+    expect(stoneChord('bVI', 'C').name).toBe('Abmaj7');
+    expect(stoneChord('bVII', 'A').name).toBe('G');
+  });
+
+  it('names the move it came from, and the row it was cut from', () => {
+    const before = stoneChord('vi7', 'C');
+    expect(stoneChord('IV', 'C', before).from).toBe('vi7 → IV · row 4 transposed +10');
+    expect(stoneChord('bIII', 'C').from).toBe('first pick · row 9 transposed +2');
+    expect(stoneChord('iii7', 'D').from).toBe('first pick · row iii7 transposed +2');
   });
 });

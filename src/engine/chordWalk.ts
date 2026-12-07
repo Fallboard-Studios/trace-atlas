@@ -3,7 +3,8 @@
 // ========================================
 // Pure: the keys' arithmetic, a section's walk, the written form and the joins, read off chordRoles.ts's table. No
 // store, no clock, no Tone. Every draw comes from a `rand` the caller hands in, so a song's stream owns its order.
-import { pitchClass } from './harmonySystem';
+import { chordRow, pitchClass } from './harmonySystem';
+import type { EighthNotes } from './harmonySystem';
 import {
   BREATH_ODDS_BY_BAND,
   DISTANCE_BY_BAND,
@@ -13,7 +14,7 @@ import {
 } from '../constants';
 import { KEYS, ROLES, roleOf } from '../data/chordRoles';
 import type { DialBand, DrawnType, KeyName, Quality, Role } from '../data/chordRoles';
-import type { SectionType, Written } from '../types/song';
+import type { BuiltChord, SectionType, Written } from '../types/song';
 
 /** Semitones from a chord's root to its third (spec §1.7: a sus chord's "third" is its fourth). */
 const THIRD_OF: Record<Quality, number> = { major: 4, major7: 4, dominant7: 4, minor7: 3, sus: 5 };
@@ -297,4 +298,66 @@ export function connectorTypeOf(fromType: SectionType, toType: SectionType): Sec
   if (toType === 'verse') return 'verseIntro';
   if (toType === 'chorus') return 'chorusIntro';
   return undefined;
+}
+
+/** The keys that spell sharps on the stone (spec §1.10's sides; the full spelling rule is the recipe's, Task 24). */
+const SHARP_SIDE: readonly KeyName[] = ['G', 'D', 'A', 'E', 'B'];
+const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
+const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
+
+/** Pitch class `pc` spelt by `key`'s side: sharps in G, D, A, E and B, flats in the rest and in C. */
+const spellBySide = (pc: number, key: KeyName): string =>
+  (SHARP_SIDE.includes(key) ? SHARP_NAMES : FLAT_NAMES)[((pc % 12) + 12) % 12];
+
+/**
+ * A row moved by `semitones` and spelt by `key`'s side (the walk slice's stepping stone, spec §0), so it holds one
+ * kind of accidental. Removed with the stone at the plan's Task 26.
+ */
+export function transposeRow(row: readonly string[], semitones: number, key: KeyName): EighthNotes {
+  return row.map((name) => spellBySide(pitchClass(name) + semitones, key)) as EighthNotes;
+}
+
+/** A chord name's ending by its quality. */
+const SUFFIX: Record<Quality, string> = { major: '', major7: 'maj7', minor7: 'm7', dominant7: '7', sus: 'sus' };
+
+/** Each role's row on the stone, as cut in C: a row of today's chord table, or one written here by the catalogue
+ *  sheet's voicing rule for a role the table lacks. `stoneChord` moves a row so its slot 0 is the role's root. */
+const STONE_ROWS: Readonly<Record<string, { label: string; notes: readonly string[] }>> = {
+  I: { label: '0', notes: chordRow(0) },
+  Isus: { label: '1', notes: chordRow(1) },
+  ii7: { label: '2', notes: chordRow(2) },
+  // G7 over F, its first two slots swapped so G is the root and the F, its seventh, stays.
+  V7: { label: '3', notes: ((r) => [r[1], r[0], ...r.slice(2)])(chordRow(3)) },
+  V: { label: '4', notes: chordRow(4) },
+  // V's shape, a major chord with its ninth, moved down to F (the table has no F major).
+  IV: { label: '4', notes: chordRow(4) },
+  vi7: { label: '5', notes: chordRow(5) },
+  bVII: { label: '6', notes: chordRow(6) },
+  bVI: { label: '8', notes: chordRow(8) },
+  // D♭ maj7 with its sixth, moved up to E♭.
+  bIII: { label: '9', notes: chordRow(9) },
+  iii7: { label: 'iii7', notes: ['E', 'B', 'G', 'D', 'A', 'E', 'G', 'B'] },
+  VI: { label: 'VI', notes: ['A', 'E', 'C#', 'B', 'C#', 'A', 'C#', 'E'] },
+  II7: { label: 'II7', notes: ['D', 'A', 'F#', 'C', 'E', 'D', 'F#', 'A'] },
+};
+
+/**
+ * The walk slice's stepping stone (spec §0, the plan's Task 11): `role` in `key` as eight notes cut from today's
+ * table, moved to the role's root in `key` and spelt by the key's side, every slot a chord tone. `from` names the
+ * move from `before` (or 'first pick') and the row it was cut from. **Removed whole at the plan's Task 26**, when
+ * every chord is built by the recipe.
+ */
+export function stoneChord(role: string, key: KeyName, before?: BuiltChord): BuiltChord {
+  const row = STONE_ROWS[role];
+  const r = roleOf(role);
+  if (!row || !r) throw new Error(`stoneChord: no role ${role}`);
+  const root = pitchClass(key) + r.degree;
+  const semitones = (((root - pitchClass(row.notes[0])) % 12) + 12) % 12;
+  return {
+    role,
+    name: `${spellBySide(root, key)}${SUFFIX[r.quality]}`,
+    notes: transposeRow(row.notes, semitones, key),
+    tones: row.notes.map(() => true),
+    from: `${before ? `${before.role} → ${role}` : 'first pick'} · row ${row.label} transposed +${semitones}`,
+  };
 }

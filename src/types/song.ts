@@ -1,6 +1,7 @@
 // The song form's types (docs/specs/SONG_FORM.md §4). Tables hold ids and chord-table row numbers only; a section
 // laid out on its first bar is plain JSON, live state on the locale like `docking`, never saved, linked or shown.
 import type { KeyName } from '../data/chordRoles';
+import type { EighthNotes } from '../engine/harmonySystem';
 
 /** The nine section types (spec §1.5). */
 export type SectionType =
@@ -33,6 +34,21 @@ export interface Progression {
 export interface Written {
   key: KeyName;
   roles: readonly string[];
+}
+
+/** One chord of a section, worked out from its role, its key and the chord before (docs/specs/CHORD_GRAMMAR.md §1.9).
+ *  Plain JSON; never stored, saved or linked. */
+export interface BuiltChord {
+  role: string;
+  /** As spelt: 'Bm7'. */
+  name: string;
+  notes: EighthNotes;
+  /** Each slot a chord tone (true) or a bridge tone (false). */
+  tones: readonly boolean[];
+  /** The row played on the chord's last bar, where the move out has bridge notes and the hold is 2 or 4 (§1.11). */
+  leaving?: { notes: EighthNotes; tones: readonly boolean[] };
+  /** The move it came from, for the sweep and the line: 'first pick' or 'vi7 → IV'. */
+  from: string;
 }
 
 /** A written song order (spec §1.5). */
