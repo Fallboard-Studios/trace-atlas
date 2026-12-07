@@ -139,3 +139,113 @@ export function labelOf(type: SectionType, written: Written): string {
 export function pinFormOf(type: SectionType, written: Written): string {
   return `${type}:${written.key}:${written.roles.join('-')}`;
 }
+
+/** A chord as heard: its root's pitch class and its quality (spec §1.7's "concrete chord"). */
+export interface Concrete {
+  root: number;
+  quality: Quality;
+}
+
+/** Role `name` in `key` as a concrete chord. A name the table lacks is a caller's error. */
+export function concrete(name: string, key: KeyName, table: readonly Role[] = ROLES): Concrete {
+  const role = table.find((r) => r.name === name);
+  if (!role) throw new Error(`concrete: no role ${name}`);
+  return { root: (pitchClass(key) + role.degree) % 12, quality: role.quality };
+}
+
+/** The role of `key` that is `chord`, if any (no two roles share a degree and a quality, chordRoles.test.ts). */
+function roleIn(chord: Concrete, key: KeyName, table: readonly Role[]): Role | undefined {
+  const degree = (chord.root - pitchClass(key) + 12) % 12;
+  return table.find((r) => r.degree === degree && r.quality === chord.quality);
+}
+
+/** A join's connector (spec §1.7): its roles, read in the leaving key up to `switchAt` and in the arriving key from
+ *  there (`written.key` is the arriving key), and why it was written. `switchAt` is present on a searched path
+ *  between two keys: the number of roles read in the leaving key, the last of them a chord both keys own. */
+export interface Connector {
+  written: Written;
+  why: 'needed' | 'lifted' | 'borrowed';
+  switchAt?: number;
+}
+
+/** The connector chords of the shortest paths from `leaving` into a chord that moves to `arriving` in `to`, as
+ *  written roles with their switch point; empty when no path of 2 to 4 chords exists within `distance`. */
+function shortestPaths(
+  leaving: Concrete,
+  from: KeyName,
+  arriving: Role,
+  to: KeyName,
+  distance: number,
+  table: readonly Role[]
+): { roles: string[]; switchAt: number }[] {
+  const leavingRole = roleIn(leaving, from, table);
+  for (let length = 2; length <= 4; length++) {
+    const found = new Map<string, { roles: string[]; switchAt: number }>();
+    /** `at` is the last chord so far as a role of `key`; `switched` once it is read in `to`. */
+    const walk = (at: Role, key: KeyName, switched: boolean, roles: string[], chords: string[], switchAt: number) => {
+      if (roles.length === length) {
+        const end = switched || from === to ? at : roleIn(concrete(at.name, key, table), to, table);
+        if (!end || !end.next.includes(arriving.name)) return;
+        const id = chords.join(' ');
+        if (!found.has(id)) found.set(id, { roles: [...roles], switchAt: switched ? switchAt : roles.length });
+        return;
+      }
+      for (const name of at.next) {
+        const next = table.find((r) => r.name === name);
+        if (!next || next.distance > distance) continue;
+        const chord = concrete(name, key, table);
+        walk(next, key, switched, [...roles, name], [...chords, `${chord.root}${chord.quality}`], switchAt);
+      }
+      if (!switched && from !== to) {
+        const reread = roleIn(concrete(at.name, key, table), to, table);
+        if (reread) walk(reread, to, true, roles, chords, roles.length);
+      }
+    };
+    if (leavingRole) walk(leavingRole, from, false, [], [], 0);
+    if (found.size > 0) return [...found.values()];
+  }
+  return [];
+}
+
+/**
+ * The join between two sections (spec §1.7), `leaving` the last chord of the section before in `from` and
+ * `arriving` the first of the next in `to`. Undefined when direct: the table has the move read in `to` (the leaving
+ * chord named as a role of `to`) or in `from` (the arriving chord named as a role of `from`). Else needed: the
+ * shortest paths of 2 to 4 chords, searched from the leaving chord in `from`, each move within the band, the reading
+ * switching once to `to` on a chord both keys own, ending on a chord that moves to the arriving one in `to`; an even
+ * pick among them on one draw. None inside the band: the band lifted to 3 (`lifted`). None at four chords: `V7` of
+ * `to` when the arriving chord is its `I`, else `arrivingTail`, the arriving section's last two roles (`borrowed`).
+ */
+export function connectorOf(
+  leaving: Concrete,
+  from: KeyName,
+  arriving: Concrete,
+  to: KeyName,
+  band: DialBand,
+  rand: () => number,
+  arrivingTail: readonly string[],
+  table: readonly Role[] = ROLES
+): Connector | undefined {
+  const arrivingRole = roleIn(arriving, to, table);
+  if (!arrivingRole) throw new Error('connectorOf: the arriving chord is no role of its key');
+  const movesIn = (key: KeyName) => {
+    const l = roleIn(leaving, key, table);
+    const f = roleIn(arriving, key, table);
+    return !!l && !!f && l.next.includes(f.name);
+  };
+  if (movesIn(to) || movesIn(from)) return undefined;
+  const withSwitch = (path: { roles: string[]; switchAt: number }) =>
+    from === to ? {} : { switchAt: path.switchAt };
+  for (const [distance, why] of [
+    [DISTANCE_BY_BAND[band], 'needed'],
+    [3, 'lifted'],
+  ] as const) {
+    if (why === 'lifted' && distance <= DISTANCE_BY_BAND[band]) break;
+    const paths = shortestPaths(leaving, from, arrivingRole, to, distance, table);
+    if (paths.length > 0) {
+      const path = paths[pickOf(paths.length, rand())];
+      return { written: { key: to, roles: path.roles }, why, ...withSwitch(path) };
+    }
+  }
+  return { written: { key: to, roles: arrivingRole.name === 'I' ? ['V7'] : [...arrivingTail] }, why: 'borrowed' };
+}

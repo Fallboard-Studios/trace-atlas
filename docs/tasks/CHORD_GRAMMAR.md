@@ -566,7 +566,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   starts with a key's letter, so it still parses to undefined); the guard is kept, since that is an accident of the
   names.
 
-- [ ] **Task 9: `chordWalk.ts` — `connectorOf`, the join between two sections**
+- [x] **Task 9: `chordWalk.ts` — `connectorOf`, the join between two sections**
 
   **Description:** `connectorOf(leaving, from, arriving, to, band, rand, table = ROLES)` as spec §1.7, where `leaving`
   and `arriving` are concrete chords (`{ root, quality }` pitch class and quality, read off a role in its key by
@@ -583,24 +583,44 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   in A, and a 2-to-4 chord path for a fixture pair with no direct move.
 
   **Acceptance criteria:**
-  - [ ] Direct in the arriving key (`E` major → `A` major, both in A) and in the leaving key (a leaving chord whose
+  - [x] Direct in the arriving key (`E` major → `A` major, both in A) and in the leaving key (a leaving chord whose
         move to F reads in `from` only) both give undefined.
-  - [ ] A needed connector is 2 to 4 roles, every move in the table within the band, its last role's chord moving
+  - [x] A needed connector is 2 to 4 roles, every move in the table within the band, its last role's chord moving
         directly to F in `to`; on the same seed the same path.
-  - [ ] The reading switches only on a chord both keys own (mutant: a switch on a chord only one owns, on a fixture
+  - [x] The reading switches only on a chord both keys own (mutant: a switch on a chord only one owns, on a fixture
         pair); the band ignored is a mutant too (a `bVI` at `low`).
-  - [ ] On a fixture table with no path inside the band, `lifted`; with none at four chords, `borrowed` is `V7` of
+  - [x] On a fixture table with no path inside the band, `lifted`; with none at four chords, `borrowed` is `V7` of
         `to` when F is its `I`, else the two roles handed in.
-  - [ ] Mutant: a path that does not end on a predecessor of F.
+  - [x] Mutant: a path that does not end on a predecessor of F.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/chordWalk.test.ts` passes.
+  - [x] `npx vitest run src/engine/chordWalk.test.ts` passes.
 
   **Dependencies:** Tasks 6, 7.
 
   **Files:** `src/engine/chordWalk.ts`, `src/engine/chordWalk.test.ts`
 
   **Estimated scope:** M (the search and its two fallbacks)
+
+  **As built:** `connectorOf(leaving, from, arriving, to, band, rand, arrivingTail, table = ROLES): Connector |
+  undefined`, with `concrete(name, key, table)` giving a role's `{ root, quality }` (two chords are one when both
+  match, so `V` and `V7` differ). The result is `{ written, why, switchAt? }`: `written.key` is always the arriving
+  key; `switchAt`, on a searched path between two keys, is how many of the roles are read in the leaving key (the
+  last of them a chord both keys own, re-read in the arriving key; 0 when the leaving chord itself is re-read). The
+  search is depth-first by length, 2 then 3 then 4, staying in the leaving key before switching; paths with the same
+  chords are one (the first found, so the latest switch), and one draw picks among them. A one-chord path is never
+  written: a join that one chord would mend gets two (spec §1.7's 2 to 4; for Gate R2). The direct test reads no
+  band. A borrowed `V7` is one chord.
+
+  **The sweep in the test** (every leaving role in C into every arriving role in each of the twelve keys, three
+  bands: 6,084 joins, checked against an oracle of the test's own): 1,278 direct, 3,992 needed, 799 lifted, 15
+  borrowed; the paths 3,786 of two chords, 801 of three, 204 of four; 2,504 switch keys part way. With the switch
+  disabled (a mutant) 1,581 joins borrow: the shared chord carries most joins between keys. These are all pairs, not
+  the joins songs make; Task 19's sweep counts those.
+
+  **Mutants killed:** a path not ending on F's predecessor; the band ignored; a switch on a chord only one key owns
+  (the same role name re-keyed); the direct read in either key dropped (two); never lifted; no `V7` borrowed;
+  one-chord paths allowed; five-chord paths allowed; no switch at all.
 
 - [ ] **Task 10: `chordWalk.ts` — `breathOf` and `connectorTypeOf`**
 

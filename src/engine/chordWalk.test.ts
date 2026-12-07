@@ -1,10 +1,10 @@
 import alea from 'alea';
 import { describe, expect, it } from 'vitest';
 
-import { fifthsBetween, keyMove, labelOf, parseWritten, pinFormOf, sharesChord, walkOf } from './chordWalk';
+import { concrete, connectorOf, fifthsBetween, keyMove, labelOf, parseWritten, pinFormOf, sharesChord, walkOf } from './chordWalk';
 import { DISTANCE_BY_BAND, KEY_KEPT_ODDS, WALK_CHORDS, WALK_REDRAWS_MAX } from '../constants';
 import { KEYS, ROLES, roleOf } from '../data/chordRoles';
-import type { DialBand, DrawnType, KeyName, Role } from '../data/chordRoles';
+import type { DialBand, DrawnType, KeyName, Quality, Role } from '../data/chordRoles';
 import type { SectionType } from '../types/song';
 
 // The chord grammar's walk, keys and joins (docs/specs/CHORD_GRAMMAR.md §1.5, §1.7), pure.
@@ -274,5 +274,139 @@ describe('the written form', () => {
 
   it('writes the pin form the overlay can be typed back from', () => {
     expect(pinFormOf('verse', { key: 'A', roles: ['I', 'ii7', 'V', 'I'] })).toBe('verse:A:I-ii7-V-I');
+  });
+});
+
+describe('connectorOf', () => {
+  // An oracle of its own, read off the table by pitch class (KEYS rises a semitone a key from C).
+  type Chord = { root: number; quality: Quality };
+  const chordIn = (name: string, key: KeyName, table: readonly Role[] = ROLES): Chord => {
+    const role = table.find((r) => r.name === name)!;
+    return { root: (KEYS.indexOf(key) + role.degree) % 12, quality: role.quality };
+  };
+  const nameIn = (chord: Chord, key: KeyName, table: readonly Role[] = ROLES): Role | undefined =>
+    table.find((r) => (KEYS.indexOf(key) + r.degree) % 12 === chord.root && r.quality === chord.quality);
+  /** A table move from `a` to `b`, both read as roles of `key`. */
+  const movesIn = (a: Chord, b: Chord, key: KeyName, table: readonly Role[] = ROLES): boolean => {
+    const ra = nameIn(a, key, table);
+    const rb = nameIn(b, key, table);
+    return !!ra && !!rb && ra.next.includes(rb.name);
+  };
+  const withNext = (name: string, next: readonly string[]): Role => ({ ...roleOf(name)!, next });
+
+  it('reads a role in a key as its root and quality', () => {
+    expect(concrete('V', 'A')).toEqual({ root: 4, quality: 'major' });
+    expect(concrete('ii7', 'Bb')).toEqual({ root: 0, quality: 'minor7' });
+    expect(concrete('bVII', 'D')).toEqual({ root: 0, quality: 'major' });
+  });
+
+  it('writes nothing for V in A into I in A', () => {
+    expect(connectorOf(concrete('V', 'A'), 'A', concrete('I', 'A'), 'A', 'low', () => 0.5, ['V', 'I'])).toBeUndefined();
+  });
+
+  it('writes nothing when the move reads in the arriving key, or in the leaving key alone', () => {
+    // E major into A major: V → I in A.
+    expect(connectorOf(concrete('V', 'E'), 'E', concrete('I', 'A'), 'A', 'low', () => 0.5, ['V', 'I'])).toBeUndefined();
+    // G major (V in C) into C major (V in F): V → I in C. G major is no role of F (its degree 2 is ii7 or II7).
+    expect(nameIn(chordIn('V', 'C'), 'F')).toBeUndefined();
+    expect(connectorOf(concrete('V', 'C'), 'C', concrete('V', 'F'), 'F', 'low', () => 0.5, ['I', 'V'])).toBeUndefined();
+  });
+
+  it('joins every pair of chords between C and each key, directly or by a path of 2 to 4 chords that lands on F', () => {
+    const faults: string[] = [];
+    const tally = { direct: 0, needed: 0, lifted: 0, borrowed: 0, switched: 0, lengths: [0, 0, 0, 0, 0] };
+    const from: KeyName = 'C';
+    for (const to of KEYS) {
+      for (const band of ['low', 'mid', 'high'] as const) {
+        for (const l of ROLES) {
+          for (const f of ROLES) {
+            const L = chordIn(l.name, from);
+            const F = chordIn(f.name, to);
+            const where = `${l.name} in ${from} → ${f.name} in ${to} at ${band}`;
+            const direct = movesIn(L, F, to) || movesIn(L, F, from);
+            const got = connectorOf(L, from, F, to, band, alea(where), ['vi7', f.name]);
+            if (!got) {
+              tally.direct++;
+              if (!direct) faults.push(`${where}: nothing written, and no move`);
+              continue;
+            }
+            if (direct) faults.push(`${where}: written on a direct join`);
+            tally[got.why]++;
+            const { roles, key } = got.written;
+            if (key !== to) faults.push(`${where}: ends in ${key}`);
+            if (got.why === 'borrowed') {
+              const want = f.name === 'I' ? ['V7'] : ['vi7', f.name];
+              if (roles.join(' ') !== want.join(' ')) faults.push(`${where}: borrowed ${roles.join(' ')}`);
+              continue;
+            }
+            tally.lengths[roles.length]++;
+            if (roles.length < 2 || roles.length > 4) faults.push(`${where}: ${roles.length} chords`);
+            const inFrom = got.switchAt ?? 0;
+            if (inFrom > 0 && inFrom < roles.length) tally.switched++;
+            const chords = roles.map((name, i) => chordIn(name, i < inFrom ? from : to));
+            const seq = [L, ...chords];
+            const limit = got.why === 'lifted' ? 3 : DISTANCE_BY_BAND[band];
+            roles.forEach((name, i) => {
+              if (roleOf(name)!.distance > limit) faults.push(`${where}: ${name} out of band`);
+              if (!movesIn(seq[i], seq[i + 1], i < inFrom ? from : to)) faults.push(`${where}: move into ${name} off the table`);
+            });
+            if (!movesIn(chords[chords.length - 1], F, to)) faults.push(`${where}: last chord does not lead to F`);
+          }
+        }
+      }
+    }
+    expect(tally.needed + tally.lifted).toBeGreaterThan(0);
+    expect(faults.slice(0, 10)).toEqual([]);
+  });
+
+  it('switches its reading on a chord both keys own', () => {
+    const table = [
+      withNext('I', ['IV', 'ii7']),
+      withNext('IV', ['V']),
+      withNext('V', ['vi7']),
+      withNext('ii7', ['I']),
+      withNext('vi7', ['IV']),
+    ];
+    // L = C major, F = C major read in G (its IV). In G only G major (I) and Em7 (vi7) lead to IV. Two paths of two:
+    // F and G major in C's reading, G major re-read as G's I (switchAt 2); or C major re-read at once as G's IV,
+    // then D major and Em7 in G (switchAt 0). The stay-in-the-leaving-key reading is tried first.
+    const L = chordIn('I', 'C', table);
+    const F = chordIn('IV', 'G', table);
+    const first = connectorOf(L, 'C', F, 'G', 'high', () => 0, ['vi7', 'IV'], table);
+    expect(first).toEqual({ written: { key: 'G', roles: ['IV', 'V'] }, why: 'needed', switchAt: 2 });
+    const last = connectorOf(L, 'C', F, 'G', 'high', () => 0.999, ['vi7', 'IV'], table);
+    expect(last).toEqual({ written: { key: 'G', roles: ['V', 'vi7'] }, why: 'needed', switchAt: 0 });
+  });
+
+  it('lifts the band to 3 when no path lies inside it', () => {
+    // I can only go to bVI (distance 3); bVI → IV → V. At the low band no path; lifted, I → bVI → IV → V.
+    const table = [withNext('I', ['bVI']), withNext('bVI', ['IV']), withNext('IV', ['V']), withNext('V', ['I'])];
+    const got = connectorOf(chordIn('I', 'C', table), 'C', chordIn('V', 'C', table), 'C', 'low', () => 0, ['IV', 'V'], table);
+    expect(got).toEqual({ written: { key: 'C', roles: ['bVI', 'IV'] }, why: 'lifted' });
+    const high = connectorOf(chordIn('I', 'C', table), 'C', chordIn('V', 'C', table), 'C', 'high', () => 0, ['IV', 'V'], table);
+    expect(high).toEqual({ written: { key: 'C', roles: ['bVI', 'IV'] }, why: 'needed' });
+  });
+
+  it('borrows V7 of the arriving key when F is its I, else the arriving section’s last two roles', () => {
+    // IV and ii7 only lead to each other: nothing ever reaches a chord that leads to I or to V.
+    const table = [withNext('I', ['IV']), withNext('IV', ['ii7']), withNext('ii7', ['IV']), withNext('V', ['I'])];
+    const toI = connectorOf(chordIn('IV', 'D', table), 'D', chordIn('I', 'D', table), 'D', 'high', () => 0, ['ii7', 'IV'], table);
+    expect(toI).toEqual({ written: { key: 'D', roles: ['V7'] }, why: 'borrowed' });
+    const toV = connectorOf(chordIn('IV', 'D', table), 'D', chordIn('V', 'D', table), 'D', 'high', () => 0, ['IV', 'ii7'], table);
+    expect(toV).toEqual({ written: { key: 'D', roles: ['IV', 'ii7'] }, why: 'borrowed' });
+  });
+
+  it('picks the same path on the same seed, and evenly among the shortest', () => {
+    const L = concrete('iii7', 'C');
+    const F = concrete('bVI', 'C');
+    const a = connectorOf(L, 'C', F, 'C', 'high', alea('same'), ['V', 'bVI']);
+    expect(connectorOf(L, 'C', F, 'C', 'high', alea('same'), ['V', 'bVI'])).toEqual(a);
+    const paths = new Set<string>();
+    for (const draw of [0, 0.2, 0.4, 0.6, 0.8, 0.999]) {
+      const got = connectorOf(L, 'C', F, 'C', 'high', () => draw, ['V', 'bVI']);
+      expect(got?.written.roles.length).toBe(2);
+      paths.add(got!.written.roles.join(' '));
+    }
+    expect(paths.size).toBeGreaterThan(1);
   });
 });
