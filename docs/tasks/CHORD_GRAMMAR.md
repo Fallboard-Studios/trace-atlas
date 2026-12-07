@@ -335,7 +335,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   label and its share against 5 %). Seventeen mutants killed; one (the types in first-seen order) survived the first
   fixture and was killed by playing a song's sections backwards.
 
-- [ ] **Task 3: `scripts/sketch/chordGrammar.harness.ts`, `scripts/sketch/out/.gitignore`, `package.json` — `npm run sketch:chords`**
+- [x] **Task 3: `scripts/sketch/chordGrammar.harness.ts`, `scripts/sketch/out/.gitignore`, `package.json` — `npm run sketch:chords`**
 
   **Description:** The harness, after `songRun.harness.ts`'s pattern (one `it`, no assertion): `sweepWorlds` over the
   three preset worlds (Kryndara `12:68`, Vessport Null `-84:131`, Halcyon Drift `143:-57`) and the first hundred of
@@ -349,20 +349,26 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   spec's shape. No test: a harness asserts nothing and `npm test` never includes it.
 
   **Acceptance criteria:**
-  - [ ] `npm run sketch:chords` exits 0, writes `scripts/sketch/out/chord-sweep.md`, and `git status` shows nothing
+  - [x] `npm run sketch:chords` exits 0, writes `scripts/sketch/out/chord-sweep.md`, and `git status` shows nothing
         new under `scripts/sketch/out/` but the `.gitignore` itself.
-  - [ ] The file holds 103 worlds, each with its opener and setlist; the console shows the tallies.
-  - [ ] `npm test` does not run the harness (`vitest.config.ts`'s include never matches a `*.harness.ts`).
+  - [x] The file holds 103 worlds, each with its opener and setlist; the console shows the tallies.
+  - [x] `npm test` does not run the harness (`vitest.config.ts`'s include never matches a `*.harness.ts`).
 
   **Verification:**
-  - [ ] The Run above, its tallies copied into Results under "Gate R1".
-  - [ ] `npm run build:types` includes the sketch tsconfig and is clean.
+  - [x] The Run above, its tallies copied into Results under "Gate R1".
+  - [x] `npm run build:types` includes the sketch tsconfig and is clean.
 
   **Dependencies:** Task 2.
 
   **Files:** `scripts/sketch/chordGrammar.harness.ts`, `scripts/sketch/out/.gitignore`, `package.json`
 
   **Estimated scope:** S
+
+  **As built:** the file is 15,677 lines (103 world headings, then `## Checks` and `## Tallies`); the sweep takes
+  0.1 s. The console prints the report's `## Tallies` part. Classic's bands and 100 BPM are named in the file's
+  heading and not read: `songOf` takes no bands until Task 32. The run passes through both of the suite config's
+  projects (node and jsdom), so the harness runs twice and writes the same file twice; every `sketch:*` harness
+  shares that config, so it is left as it is.
 
 - [ ] **Task 4: `docs/SONG_SYSTEM.md` — the sweep under "The runs and the gates"; the spec's status**
 
@@ -1574,6 +1580,28 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
 
 Filled in as the gates are passed: "Gate R1", "Gate R2", "Gate R2 decisions", "Gate R3", "Gate R3 decisions", "Gate
 R4", "Gate R4 decisions", "Gate L", and the cost pairs from Tasks 20, 29 and 38.
+
+### Gate R1
+
+`npm run sketch:chords` on `feature/chord-sweep` (Task 3), 2026-12-07: today's twelve progressions over the three
+presets and the first hundred grid worlds, the rows "as written".
+
+103 worlds, 458 songs; 0 checks failed.
+
+| Type | Songs | Labels | Most shared | Its share | Over 5 % |
+|---|---|---|---|---|---|
+| intro | 341 | 1 | open | 100.0 % | yes |
+| verseIntro | 117 | 1 | pre-verse | 100.0 % | yes |
+| verse | 458 | 2 | home-walk | 51.3 % | yes |
+| verseOutro | 119 | 1 | pre-chorus | 100.0 % | yes |
+| chorusIntro | 119 | 2 | pre-chorus | 52.9 % | yes |
+| chorus | 458 | 2 | flat-side | 50.0 % | yes |
+| chorusOutro | 117 | 1 | settle | 100.0 % | yes |
+| bridge | 119 | 2 | far-side | 51.3 % | yes |
+| outro | 355 | 1 | close | 100.0 % | yes |
+
+Every type is over spec §5.5's 5 % line, as it must be on twelve progressions (one or two a type): the baseline the
+walk slice's labels are read against.
 
 ## Risks and Mitigations
 
