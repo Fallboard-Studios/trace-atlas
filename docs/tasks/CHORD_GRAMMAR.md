@@ -5,8 +5,12 @@ approval). Source intent: [docs/intent/chord-grammar.md](../intent/chord-grammar
 [102](../todo/roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own); Stage 5 of
 [plan.md](../todo/plan.md).
 
-**Status (2026-12-07): Phase 1 built on `feature/chord-sweep` (Tasks 1 to 4); next is Checkpoint A = Gate R1, his
-read of `npm run sketch:chords`.** The plan was written on the spec's defaults (as the
+**Status (2026-12-07): Phase 2 built on `feature/chord-walk` (Tasks 5 to 11), stacked on `feature/chord-sweep`
+(Phase 1, Tasks 1 to 4, not yet merged; Checkpoint A's review box is still his); next is Checkpoint B's review with
+Crawford, then Task 12.** Phase 2 found four things for him, each in its task's "As built": two moves added so `VI`
+and `II7` can be reached (Task 5); every pair of keys shares a chord on the live table, so `keyMove`'s sharing
+filter excludes nothing (Task 6); a one-chord join is never written (Task 9); the stone's row mapping corrected for
+`bIII`, `V7` and `IV` (Task 11). The plan was written on the spec's defaults (as the
 plans of Stages 2, 3 and 4 were) and Crawford then answered the spec's Q1 to Q15 and this plan's Open Questions in
 an interview the same day: **every default kept**, §7.1's three assumptions kept, §7.2's A1 to A25 and §7.3's numbers
 left as drafted for the gates to strike, the plan's fill-ins (16 to 27) accepted. Minor keys were raised under Q5 and
@@ -703,9 +707,12 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   killed: always flats, the root shift dropped, `V7`'s swap dropped, a suffix lost, `before` ignored.
 
 ### Checkpoint B: the grammar, pure
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
-- [ ] `chordRoles.ts` imports nothing but types; `chordWalk.ts` imports `chordRoles`, `harmonySystem` (`chordRow`,
-      `pitchClass`), the constants and types: no store, no clock, no Tone, no GSAP.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (full suite). 2026-12-07, at 26c52d11: types clean;
+      lint 0 errors (the 4 old `react-refresh` warnings); the full suite 385 files, 16,026 passed, 1 skipped, exit 0
+      (no backlog 66 timeout this run).
+- [x] `chordRoles.ts` imports nothing; `chordWalk.ts` imports `chordRoles`, `harmonySystem` (`chordRow`,
+      `pitchClass`, the `EighthNotes` type), the constants and types: no store, no clock, no Tone, no GSAP.
+      `types/song.ts` gains two type-only imports (`KeyName`, `EighthNotes`) for `Written` and `BuiltChord`.
 - [ ] Reviewed with Crawford before Phase 3.
 
 ---
