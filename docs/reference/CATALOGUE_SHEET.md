@@ -1,7 +1,12 @@
 # The Catalogue: the writing sheet
 
-What to have in front of you when writing chord progressions for the music box (roadmap 101, Stage 4 of
+What to have in front of you when writing chord progressions for the music box (roadmap 101, once Stage 4 of
 [plan.md](../todo/plan.md)). It is kept true as the tables change: every batch updates it on its own branch.
+
+**No batch is written yet (2026-12-07).** Roadmap 101 shipped and is archived with the table at its twelve rows and
+twelve progressions, and the batches wait on the chord-progression revamp (plan.md Stage 5), which settles how a
+progression is built and the shape of the table's data before anything is written as row numbers. The tables and
+the pin links below are true to the code as it stands.
 
 - The record of what was decided: [the intent](../intent/the-catalogue.md). The design:
   [the spec](../specs/THE_CATALOGUE.md), §1.3 to §1.6 and §1.15.

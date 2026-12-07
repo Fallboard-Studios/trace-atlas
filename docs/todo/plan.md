@@ -3,14 +3,18 @@
 The order in which the open work gets done, agreed with Crawford on 2026-10-22, re-ordered with him on 2026-11-02, and
 re-ordered again on 2026-12-02 to his launch scope: a music box, not a music generator
 ([the idea](../ideas/launch-scope.md)). Later the same day its melody and chords became songs and sections
-([the idea](../ideas/songs-and-sections.md)): Stages 1 to 5 follow that doc's "Scope, in order", and Stages 6 to 11
-follow the launch scope's items 3 to 8. Stage 1, the song form (roadmap
+([the idea](../ideas/songs-and-sections.md)): Stages 1 to 4 and 6 follow that doc's "Scope, in order", Stage 5 is
+the chord-progression revamp put in on 2026-12-07 at the close of the catalogue, and Stages 7 to 12 follow the launch
+scope's items 3 to 8. Stage 1, the song form (roadmap
 [97](archive/roadmap-archive.md#97-the-song-form-a-world-plays-songs-built-from-sections)), shipped on 2026-12-03, and
 Stage 2, the company melody (roadmap
 [99](archive/roadmap-archive.md#99-the-company-melody-a-company-sings-its-leads-melody-by-seat)), on 2026-12-04, and
 Stage 3, how busy (roadmap
 [100](archive/roadmap-archive.md#100-how-busy-a-songs-intensity-map-sets-who-is-out-and-how-developed-they-play)), on
-2026-12-05, so Stage 4 is next; the stages keep their numbers.
+2026-12-05, and Stage 4, the catalogue (roadmap
+[101](archive/roadmap-archive.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)),
+on 2026-12-07, so Stage 5 is next. Stages 1 to 4 keep their numbers; the stages after the revamp moved down one on
+2026-12-07, when it went in.
 This file is an opinion, re-ordered whenever priorities move; the records it points at are [roadmap.md](roadmap.md)
 (phases) and [backlog.md](backlog.md) (smaller items), which since 2026-11-02 share one counter, so a number names one
 item across the three files (the overlap below 58 predates the rule and stays). Nothing is described twice: each line
@@ -21,28 +25,24 @@ Reading the stages: each one ends at a point where Crawford listens or looks bef
 `/interview-me` → spec → plan before any code, as CLAUDE.md's workflow skills require.
 
 **Until launch, no number is opened for a new idea** (Crawford, 2026-12-02): a new idea goes on the After launch list
-below. A stage's own item that has no number yet takes one when its interview opens.
+below. A stage's own item that has no number yet takes one when its interview opens. The chord-progression revamp,
+Stage 5, is the one idea put in as a stage since: his decision of 2026-12-07.
 
-## Stage 4 — The catalogue
+## Stage 5 — The chord progressions
 
-- Roadmap
-  [101](roadmap.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)
-  **The catalogue** — about 28 progressions that Crawford writes, a chorus that doubles, two fade endings and a
-  5-second break between songs; interviewed 2026-12-05 ([intent](../intent/the-catalogue.md)), the
-  [spec](../specs/THE_CATALOGUE.md)'s questions are not yet answered, and the [plan](../tasks/THE_CATALOGUE.md) is
-  written on its defaults. Both branches are built: branch one (the pin, the deal, the chord line and the
-  [writing sheet](../reference/CATALOGUE_SHEET.md)) and branch two (the break, the doubled chorus, the two fade
-  endings), and every gate is signed off (2026-12-07), Gate C on today's twelve progressions with no batch written:
-  Crawford decided to finish 101 as it stands and revamp the chord-progression logic in a new stage, which takes the
-  batches and the 28 aim. Left: his PRs, then the archive. It takes backlog [7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) in,
-  and "the variation rows" with it: the 28 became a count of progressions.
+- No number yet. **The chord-progression revamp** — how a progression is built and the shape of the chord table's
+  data, so a song's chords move and flow; Crawford's decision of 2026-12-07 at the close of the catalogue, which
+  hands it the batches, the 28 aim and the row tidy (roadmap
+  [101](roadmap.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)'s
+  Open list) and backlog [7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)'s
+  leftovers. Interview first.
 
-## Stage 5 — The line on the Deck
+## Stage 6 — The line on the Deck
 
 - No number yet. **The section on screen** — one read-only line that names the song and the section
   ([scope](../ideas/songs-and-sections.md#scope-in-order), step 5).
 
-## Stage 6 — Mix
+## Stage 7 — Mix
 
 - No number yet. **The mix** — fine tuning, overall and for the themes, once the notes have stopped changing.
 - Backlog
@@ -51,14 +51,14 @@ below. A stage's own item that has no number yet takes one when its interview op
 - Backlog [80](backlog.md#80-audio-notes-too-short-to-hear-the-instrument--more-guardrails) **Notes too short to hear
   the instrument** — waits on Crawford's second listen.
 
-Stages 1 to 4 and 6 change what a seed plays, so they land before the preset links.
+Stages 1 to 5 and 7 change what a seed plays, so they land before the preset links.
 
-## Stage 7 — Options
+## Stage 8 — Options
 
 - No number yet. **An Advanced switch** — hides controls and deletes none; which controls stay on screen is settled
   screen by screen.
 
-## Stage 8 — Content
+## Stage 9 — Content
 
 - No number yet. **The content once-over** — easing the sci-fi; a list of renamed terms is written first.
 - Backlog [62](backlog.md#62-misc-review-items-a-bucket) **The misc bucket** — its text findings are fixed in this
@@ -66,7 +66,7 @@ Stages 1 to 4 and 6 change what a seed plays, so they land before the preset lin
 - Roadmap [91](roadmap.md#91-control-layout-tabs-sub-tabs-boxes-and-rows-for-fleet-params-and-the-probes) **The
   control layout's content sweep** — the new tab names have no lore and World's intro is a draft (its "Not shipped").
 
-## Stage 9 — UI
+## Stage 10 — UI
 
 - Backlog [63](backlog.md#63-style-fixes-a-bucket) **The style bucket** — the UI list: written in one sitting, then
   closed; restyle, not rebuild.
@@ -77,14 +77,14 @@ Stages 1 to 4 and 6 change what a seed plays, so they land before the preset lin
 - Roadmap [91](roadmap.md#91-control-layout-tabs-sub-tabs-boxes-and-rows-for-fleet-params-and-the-probes) **Featured
   styling** — the featured controls carry a flag and a class and no style yet (its "Not shipped").
 
-## Stage 10 — Docs
+## Stage 11 — Docs
 
-- No number yet. **One line on the Deck** — says what the app is; small, and before the component. Stage 5's line may
+- No number yet. **One line on the Deck** — says what the app is; small, and before the component. Stage 6's line may
   already be it.
 - Roadmap [51](roadmap.md#51-guide-a-read-only-branch-that-teaches-the-whole-app) **The Guide** — the component that
   helps a stranger understand what they are looking at; the first thing to slip if the list runs long.
 
-## Stage 11 — Launch
+## Stage 12 — Launch
 
 - Backlog [61](backlog.md#61-accessibility-review) **Accessibility review** — a bounded pass: keyboard, focus,
   contrast, reduced motion.
@@ -116,7 +116,7 @@ Stages 1 to 4 and 6 change what a seed plays, so they land before the preset lin
   Safari come back?** — together with roadmap [53](roadmap.md#53-per-mover-compositor-layers)'s Safari look (spec §5.3's
   manual list) and backlog [75](archive/backlog-archive.md#75-navigation-close-back-the-browsers-back-button-and-the-navs-width)'s
   browser Back check (its spec §7.2 Q4, run with `docs/sketches/tools/browser-back-probe.html`); all three wait on a
-  Mac or iPhone being to hand, and Stage 11's iPhone check is the occasion.
+  Mac or iPhone being to hand, and Stage 12's iPhone check is the occasion.
 - Backlog [34](backlog.md#34-audio-upgrade-tone-once-the-leak-fix-is-latest-then-delete-the-patch) **The Tone
   upgrade** — waits for a Tone with the leak fix to be npm's `latest`; it then deletes `tonePatches.ts`.
 - Decisions, not work, left on four stubs: roadmap [43](roadmap.md#43-robot-jobs-and-charging-stations) (parks below
