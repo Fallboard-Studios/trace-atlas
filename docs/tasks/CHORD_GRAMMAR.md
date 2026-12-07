@@ -393,9 +393,12 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   **Estimated scope:** XS (docs only)
 
 ### Checkpoint A = Gate R1: today's songs on paper (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite; note backlog 66's worker timeout apart from
-      a failing test).
-- [ ] `npm run sketch:chords` run on the branch; the file is his to read: today's twelve progressions as rows,
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (full suite; note backlog 66's worker timeout apart from
+      a failing test). 2026-12-07, at 8c485861: types clean; lint 0 errors (4 old `react-refresh` warnings); the full
+      suite 15,839 passed, 1 skipped, and backlog 66's three load timeouts, none in a file this branch touches: the
+      unhandled `onTaskUpdate` timeout, a module `fetch` timeout that failed `FleetParamsScreen.test.tsx` to load,
+      and a 5 s timeout in one `globalAudioSeed.test.ts` case. Both files pass alone (306 of 306).
+- [x] `npm run sketch:chords` run on the branch; the file is his to read: today's twelve progressions as rows,
       "as written", for the three presets and a hundred worlds. He reads as much as he likes; this read strikes
       nothing (there is no table of rules yet) and sets the baseline the three later reads are against.
 - [ ] Reviewed with Crawford; his PR; merge before slice 2 branches.
