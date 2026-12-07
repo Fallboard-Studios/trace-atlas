@@ -5,7 +5,11 @@ Source intent: [docs/intent/the-catalogue.md](../intent/the-catalogue.md). Roadm
 [101](../todo/roadmap.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break);
 Stage 4 of [plan.md](../todo/plan.md); step 4 of [songs and sections](../ideas/songs-and-sections.md#scope-in-order).
 
-**Status:** plan written 2026-12-05 **on the spec's defaults, before Crawford's answers to its §7.4** (as the plans
+**Status (2026-12-07):** both branches built, Tasks 1 to 33. Branch two passed Gate A and Gate B with nothing moved
+and is at Checkpoint Complete; branch one waits on Checkpoint B's listen. Next: his PRs, his batches, Gate C, then
+Tasks 34 and 35. See Results.
+
+**Status as written:** plan written 2026-12-05 **on the spec's defaults, before Crawford's answers to its §7.4** (as the plans
 of Stages 2 and 3 were). Nothing is built. The spec is not approved: his answers to Q1 to Q10, §7.1's six and §7.3's
 numbers go into the spec first, and the Open Questions below say which tasks each other answer moves. Every code
 claim here was read on `docs/catalogue-intent` (on `main` at a15fdb63) the same day.
@@ -1236,15 +1240,16 @@ Every doc task spot-checks each name it writes against the shipped source, not a
   **Estimated scope:** XS (docs only)
 
 ### Checkpoint: Complete (branch two)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] Spec §5.5's tested lines hold, each named with its test: the same world plays the same songs, endings and
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean (Checkpoint E's run at f0458e04;
+      no code has changed since: Results, "Checkpoint Complete").
+- [x] Spec §5.5's tested lines hold, each named with its test: the same world plays the same songs, endings and
       doubled choruses whichever is asked first; a pinned type, ending or doubled chorus is what plays, and off the
       dev server the query changes nothing; the break's bars; every group of a thinning fade home on a chord
       change, the group in front last; every bus down to 0 across a master fade, never rising, the master gain
       unwritten; no robot silent before it is docked.
-- [ ] Docs reflect the shipped code, every documented name spot-checked against source.
-- [ ] Any look or listen not done in this session is flagged here, never skipped without a word.
-- [ ] Ready for his PR. **Branch two does not merge before Gate B** (spec §3).
+- [x] Docs reflect the shipped code, every documented name spot-checked against source.
+- [x] Any look or listen not done in this session is flagged here, never skipped without a word.
+- [x] Ready for his PR. **Branch two does not merge before Gate B** (spec §3): Gate B passed 2026-12-06.
 
 ---
 
@@ -1311,6 +1316,7 @@ Each heading is named by the task or the gate that fills it; a heading below is 
 - **Gate A decisions** (his words; Task 24).
 - **Task 29** (the cost, the browser runs, the listen links).
 - **Gate B** (his words; Task 30).
+- **Checkpoint Complete** (branch two's checks, the tested lines, what is still his).
 - **Gate C** (his words).
 
 ### Checkpoint B
@@ -1667,6 +1673,40 @@ Drift, and Vessport Null with no pin. His words: **"everything sounds good for n
 - **Left as they are** (Task 29's finds, put to him with the links): the thinning ending's last group sounds 4 notes
   on the break's first bar at full level after a drag; fewer notes a bar after a drag to 160 BPM.
 - Task 30 records this and changes nothing (its own description).
+
+### Checkpoint Complete
+
+2026-12-07, on `feature/catalogue-endings` after Task 33 (f1794d64). Phase 6 is Tasks 31 to 33, docs only: 9 files
+under `docs/` and `CLAUDE.md`.
+
+**The checks.** Nothing under `src/`, `scripts/` or `package.json` changed after Checkpoint E (`git diff --stat
+f0458e04..HEAD` on those paths is empty), so Checkpoint E's run stands for the code: types clean, lint 0 errors (the
+4 old warnings), `npm test` 382 files, 15,940 passed, 1 skipped, and `npm run build` built. They were not run again.
+
+**Spec §5.5's tested lines, each with its test:**
+
+| Line | Held by |
+|---|---|
+| The same world plays the same songs, endings and doubled choruses whichever is asked first | `songForm.test.ts`: "gives the same songs for a key whichever is asked first" and "gives the same deal and the same songs whichever is asked first" (the whole `Song`, its `ending` and `doubled` in it); "gives a song that comes round again the same ending" and "the same doubled chorus" |
+| A pinned type, ending or doubled chorus is what plays | `songForm.test.ts`: "the pin's end: and double" (every song under `end:fade`, under `double`, both together, where a world opens) and branch one's pinned-song cases |
+| Off the dev server the query changes nothing | `debugParams.test.ts`: "reads no pin with the dev flag off, whatever the query says", and "reads ?pin= at boot on the dev server alone" |
+| The break's bars | `songForm.test.ts`: "gapBars (THE_CATALOGUE §1.7, the break)" and "never gives the break under two bars" |
+| Every group of a thinning fade home on a chord change, the group in front last | `sectionGroups.test.ts`: "endingGroups ... thinning"; `sectionGroups.worlds.test.ts`: "in every ending chorus the group in front is out to the last bar, and every spell ends on a chord change"; `robotSystems.test.ts`: "a thinning ending: each group is recalled the lead before its own last bar ..." |
+| Every bus down to 0 across a master fade, never rising | `sectionGroups.test.ts`: "songShareOn"; `sectionGroups.worlds.test.ts`: "on every bar of every master fade and the break after it the share is from 0 to 1 and never rises"; `AudioEngine.floor.test.ts`: "on a bar of a master fade every voiced robot's bus target is its regular target times the share" and "every bus target is 0 on every step of the break after a master fade" |
+| The master gain unwritten | `AudioEngine.floor.test.ts`: "the master gain is never written by a fade's step, and a Volume move in mid-fade lands on it alone" |
+| No robot silent before it is docked | No one case says it whole. `robotSystems.test.ts`'s ending cases hold every robot out until it is recalled and lands `Docked` on the bar line after its exit, and `workLoop.integration.test.ts` holds each going in through one station fade over that last bar. Task 29's browser runs saw it ("No robot stops sounding before it is docked, in either ending") |
+
+**The docs.** Every name they write was checked against the source as it was written (Tasks 31 to 33). Links: every
+new link resolves. The broken ones in `PROCEDURAL_GENERATION.md` (2), `ROBOT_LIFECYCLE.md` (1) and `AUDIO_SYSTEM.md`
+(7) were broken before Phase 6 and are left.
+
+**Not done in this session, and his:**
+- **Checkpoint B's listen** (branch one: a pinned progression) is not recorded.
+- **Checkpoint C** was never recorded.
+- **Gate B on a phone:** he did not say whether he listened on one.
+- **The plan's task boxes** for Tasks 11 to 23 and 25 to 33 are left unticked, as in the phases before; their
+  commits and this Results section are the record.
+- **The PRs:** branch one first (`feature/catalogue-pin`), then branch two, which holds branch one's commits.
 
 ## Risks and Mitigations
 
