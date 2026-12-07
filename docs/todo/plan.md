@@ -35,7 +35,8 @@ Stage 5, is the one idea put in as a stage since: his decision of 2026-12-07.
   hands it the batches, the 28 aim and the row tidy (roadmap
   [101](roadmap.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)'s
   Open list) and backlog [7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)'s
-  leftovers. Interview first.
+  leftovers. Refined 2026-12-07 as [the chord grammar](../ideas/chord-grammar.md): a moves table and a voicing recipe
+  a seed walks, the song map as the dial, a written bridge column. Interview first.
 
 ## Stage 6 — The line on the Deck
 
