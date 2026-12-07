@@ -18,7 +18,11 @@ restate). Roadmap
 Stage 4 of [plan.md](../todo/plan.md), step 4 of
 [songs and sections](../ideas/songs-and-sections.md#scope-in-order). **Both branches are built** (2026-12-06,
 [§8](#8-as-built)) on this spec's defaults: §7.4's ten were never answered one by one, and at Gate A and Gate B he kept
-every first cut, Q2's and Q5's among them. His batches and Gate C are still to come. The plan,
+every first cut, Q2's and Q5's among them. **Merged** as PR #682 (branch one) and PR #683 (branch two) on 2026-12-07,
+every gate signed off the same day, Gate C on the twelve progressions, and roadmap 101 archived (the plan's Task 35).
+No batch was written: he decided to finish 101 as it stands and to revamp how a progression is built, and the chord
+table's data, in a new stage (plan.md Stage 5), which takes the batches, the 28 aim, Task 34 and the ten questions
+with it. The plan,
 [docs/tasks/THE_CATALOGUE.md](../tasks/THE_CATALOGUE.md), was written the same day on this spec's
 defaults, before his answers. §7.4 holds ten questions for him, §7.1 puts the intent's own assumptions to him again,
 §7.2 lists what this spec filled in on its own, and §7.3 holds every first-cut number in one place.

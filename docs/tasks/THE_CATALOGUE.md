@@ -8,7 +8,8 @@ Stage 4 of [plan.md](../todo/plan.md); step 4 of [songs and sections](../ideas/s
 **Status (2026-12-07):** both branches built, Tasks 1 to 33, and every gate signed off: Checkpoint B, Checkpoint C,
 Gate A, Gate B and Gate C, the last on today's twelve progressions. No batch is written: Crawford decided the same
 day to finish 101 as it stands and revamp the chord-progression logic in a new stage, which takes the batches, the 28
-aim and Task 34 with it. Next: his PRs (branch one, then branch two), then Task 35, the archive. See Results.
+aim and Task 34 with it. Merged as PR #682 (branch one) and PR #683 (branch two) on 2026-12-07, and Task 35 archived
+roadmap 101 the same day. See Results.
 
 **Status as written:** plan written 2026-12-05 **on the spec's defaults, before Crawford's answers to its §7.4** (as the plans
 of Stages 2 and 3 were). Nothing is built. The spec is not approved: his answers to Q1 to Q10, §7.1's six and §7.3's
@@ -1288,7 +1289,7 @@ Every doc task spot-checks each name it writes against the shipped source, not a
 
   **Estimated scope:** S (two tables and their docs)
 
-- [ ] **Task 35: the archive**
+- [x] **Task 35: the archive**
 
   **Description:** On a docs branch from `main`: roadmap 101 moves whole to the roadmap archive with a stub left
   behind (its Open list kept if anything is open), backlog 7 moves to the backlog archive with it, plan.md's
@@ -1298,11 +1299,11 @@ Every doc task spot-checks each name it writes against the shipped source, not a
   **Proof:** Read — human review, and a link check before and after.
 
   **Acceptance criteria:**
-  - [ ] No link is broken that was not broken before.
-  - [ ] plan.md's next stage is Stage 5.
+  - [x] No link is broken that was not broken before.
+  - [x] plan.md's next stage is Stage 5.
 
   **Verification:**
-  - [ ] The link check's counts, before and after, in the commit.
+  - [x] The link check's counts, before and after, in the commit.
 
   **Dependencies:** Gate C.
 
@@ -1310,6 +1311,15 @@ Every doc task spot-checks each name it writes against the shipped source, not a
   `docs/todo/archive/roadmap-archive.md`, `docs/todo/archive/backlog-archive.md`, `docs/specs/THE_CATALOGUE.md`
 
   **Estimated scope:** XS (docs only)
+
+  **As built (2026-12-07):** on `docs/archive-101` from `main` at the merges (PRs #682 and #683). Roadmap 101 moved
+  whole to the archive, links rebased; its stub keeps the heading and an Open list naming what the chord-progression
+  revamp takes (the batches and the 28 aim, Task 34, the spec's ten questions), the three Gate B leftovers, backlog
+  98 and backlog 7. Two departures from the description above, each his on the archive day: backlog 7 stays open,
+  not archived, since its leftovers are the revamp's; and plan.md's Stage 4 is not only gone but the revamp is
+  written in as Stage 5 with no number, so the Deck line and every stage after it moved down one, and every live
+  "plan.md Stage N" in roadmap.md and backlog.md moved with them. The writing sheet carries a note that no batch is
+  written until the revamp settles the table. The next free number stays 102.
 
 ## Results
 
@@ -1741,7 +1751,7 @@ named no world and no length of listen, and moved nothing.
 the chord-progression logic in a new stage: how a progression is constructed and the shape of the chord table's data,
 with a full interview, spec and plan of its own. Writing progressions as row numbers of today's table, and tidying
 that table (Task 34), would be undone by that stage, so the batches, the 28 aim and Task 34 go to it. Branch two is
-clear to merge; Task 35 (the archive) follows the merge.
+clear to merge; it merged as PR #683 after branch one's PR #682, and Task 35 (the archive) followed on 2026-12-07.
 
 ## Risks and Mitigations
 
