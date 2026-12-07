@@ -409,7 +409,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
 
 ## Phase 2: The grammar, pure
 
-- [ ] **Task 5: `src/data/chordRoles.ts`, `src/constants/index.ts` — the roles table, the keys and the first-cut numbers**
+- [x] **Task 5: `src/data/chordRoles.ts`, `src/constants/index.ts` — the roles table, the keys and the first-cut numbers**
 
   **Description:** The table as spec §1.4 drafts it, in spec §4's shape: `KeyName` and `KEYS` (the twelve, flats for
   the black keys, in rising order from C), `Quality`, `Role` (`name`, `degree` in semitones above the tonic,
@@ -427,25 +427,31 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   invariants, each run on the live table.
 
   **Acceptance criteria:**
-  - [ ] Every role's `name` is its own; every name in every `next` list and in every `BRIDGE_NOTES` key is a role,
+  - [x] Every role's `name` is its own; every name in every `next` list and in every `BRIDGE_NOTES` key is a role,
         and every bridge key's move is one the table allows.
-  - [ ] Every role is reachable from every other within three moves (the connector search can always finish);
+  - [x] Every role is reachable from every other within three moves (the connector search can always finish);
         no role lists itself as its own next.
-  - [ ] For each of intro, verse, chorus, bridge and outro, at least one role tagged for it has distance 0 or 1
+  - [x] For each of intro, verse, chorus, bridge and outro, at least one role tagged for it has distance 0 or 1
         (a low-band walk can always start), and at least one tagged role at distance 0 or 1 has a next within the
         tag and the band (a low-band walk can always move).
-  - [ ] The four `ends` roles exist and `I` is one; `KEYS` has twelve names, none holding `#`; every `degree` is 0
+  - [x] The four `ends` roles exist and `I` is one; `KEYS` has twelve names, none holding `#`; every `degree` is 0
         to 11 and no two roles share a degree and a quality.
-  - [ ] Mutant: a `next` entry misspelt (`ii7` → `ii`) fails the first case.
+  - [x] Mutant: a `next` entry misspelt (`ii7` → `ii`) fails the first case.
 
   **Verification:**
-  - [ ] `npx vitest run src/data/chordRoles.test.ts` passes.
+  - [x] `npx vitest run src/data/chordRoles.test.ts` passes.
 
   **Dependencies:** None.
 
   **Files:** `src/data/chordRoles.ts`, `src/data/chordRoles.test.ts`, `src/constants/index.ts`
 
   **Estimated scope:** S (one table, one constants block, one test)
+
+  **As built:** the spec's first-cut table failed its own reachability case on the first run: no role listed `VI`
+  or `II7` as a next, so neither could be reached from anywhere. Two moves added, `I → VI` and `vi7 → II7` (spec
+  §1.4 updated, for Gate R2 to strike); every other row as drafted. `DrawnType` (the five types a walk is drawn for)
+  is exported beside `Role` for its `sections`. The mutant (`ii7` → `ii` in `Isus`'s next) failed the next-names
+  case.
 
 - [ ] **Task 6: `src/engine/chordWalk.ts` — the keys: `sharesChord`, `fifthsBetween`, `keyMove`**
 

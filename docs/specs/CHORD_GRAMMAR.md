@@ -183,25 +183,29 @@ saved or linked (§1.16, Q13).
 ### 1.4 The roles table (first cut, Claude's; Q3)
 
 One row a role. A move is allowed where the next role is on the row's "can come next" list and both roles are
-within the dial's distance band (§1.6). Even odds among the roles allowed. Thirteen roles, four to seven targets
+within the dial's distance band (§1.6). Even odds among the roles allowed. Thirteen roles, three to nine targets
 each. The chord column is the role in C, for reading only.
 
 | Role | In C | Recipe | Distance | Sections | Can come next | Ends |
 |---|---|---|---|---|---|---|
-| `I` | C | major | 0 | all | `ii7` `iii7` `IV` `V` `V7` `vi7` `bVII` `Isus` | yes |
+| `I` | C | major | 0 | all | `ii7` `iii7` `IV` `V` `V7` `vi7` `bVII` `Isus` `VI` | yes |
 | `Isus` | C sus (F over C) | sus | 0 | all | `I` `IV` `V` `ii7` | yes |
 | `ii7` | Dm7 | minor 7 | 1 | all | `V` `V7` `IV` `I` `iii7` `bVII` | no |
 | `iii7` | Em7 | minor 7 | 2 | verse, bridge | `vi7` `IV` `ii7` | no |
 | `IV` | F | major | 1 | all | `I` `V` `V7` `ii7` `vi7` `bVII` `Isus` | yes |
 | `V` | G | major | 1 | all | `I` `vi7` `IV` `Isus` `bVI` | no |
 | `V7` | G7 | dominant 7 | 1 | all | `I` `vi7` `bVI` | no |
-| `vi7` | Am7 | minor 7 | 1 | all | `IV` `ii7` `V` `bVII` `iii7` `I` | yes |
+| `vi7` | Am7 | minor 7 | 1 | all | `IV` `ii7` `V` `bVII` `iii7` `I` `II7` | yes |
 | `bVII` | B♭ | major | 2 | chorus, bridge, intro | `IV` `I` `bVI` `bIII` `V` | no |
 | `bVI` | A♭ | major 7 | 3 | chorus, bridge | `bVII` `V` `bIII` `IV` | no |
 | `bIII` | E♭ | major | 3 | bridge, verse | `bVII` `bVI` `IV` `I` | no |
 | `VI` | A | major | 3 | verse, bridge | `ii7` `IV` `bVII` | no |
 | `II7` | D7 | dominant 7 | 2 | bridge, chorus | `V` `V7` `IV` | no |
 
+- **Two moves added at Task 5 (2026-12-07):** `I → VI` and `vi7 → II7`. As first drafted no role listed `VI` or
+  `II7` as a next, so neither could ever be reached, and §5.1's "every role reachable from every other within three
+  moves" failed on the table's first run. `I → VI` is the I–VI–ii–V turn; `vi7 → II7` is Am7 to D7 on the way to G.
+  Both are Claude's, for Gate R2 to strike.
 - **Distance from home** is in four steps: 0 home, 1 the key's own chords, 2 the edge (the chords a key borrows
   most), 3 away. The dial's band caps it (§1.6).
 - **Sections** says where a role may be the walk's pick. A connector may use any role (its job is to get somewhere).
