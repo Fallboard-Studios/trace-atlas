@@ -552,6 +552,14 @@ describe('the stepping stone', () => {
     expect(chord.from).toBe('first pick · row 2 transposed +9');
   });
 
+  // The plan's Task 12: a built chord and a written progression are plain JSON, as a song's section must be.
+  it('gives a built chord and a written progression that survive a JSON round trip unchanged', () => {
+    const chord = stoneChord('V7', 'Eb', stoneChord('ii7', 'Eb'));
+    expect(JSON.parse(JSON.stringify(chord))).toEqual(chord);
+    const written = parseWritten('Eb:ii7-V7-I');
+    expect(JSON.parse(JSON.stringify(written))).toEqual(written);
+  });
+
   it('builds I in C as row 0 unchanged', () => {
     expect(stoneChord('I', 'C').notes).toEqual(chordRow(0));
   });

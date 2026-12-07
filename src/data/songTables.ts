@@ -43,20 +43,15 @@ export const OPENER: SongShape = {
   sections: ['intro', 'chorus', 'verse', 'chorus', 'outro'],
 };
 
-/** The three shapes a setlist deals round (spec §1.5, §1.6). */
+/**
+ * The three shapes a setlist deals round (spec §1.5, §1.6). No shape plays a small section type: those are the
+ * connectors the chord grammar writes at a join only as needed (docs/specs/CHORD_GRAMMAR.md §1.7). `back-to-verse`
+ * opens cold on its verse (CHORD_GRAMMAR Q8).
+ */
 export const SHAPES: readonly SongShape[] = [
-  {
-    id: 'two-verses',
-    sections: ['intro', 'verse', 'verseOutro', 'chorus', 'verse', 'verseOutro', 'chorus', 'outro'],
-  },
-  {
-    id: 'bridge',
-    sections: ['intro', 'verse', 'chorusIntro', 'chorus', 'bridge', 'chorusIntro', 'chorus', 'outro'],
-  },
-  {
-    id: 'back-to-verse',
-    sections: ['verseIntro', 'verse', 'chorus', 'chorusOutro', 'verseIntro', 'verse', 'outro'],
-  },
+  { id: 'two-verses', sections: ['intro', 'verse', 'chorus', 'verse', 'chorus', 'outro'] },
+  { id: 'bridge', sections: ['intro', 'verse', 'chorus', 'bridge', 'chorus', 'outro'] },
+  { id: 'back-to-verse', sections: ['verse', 'chorus', 'verse', 'outro'] },
 ];
 
 /**

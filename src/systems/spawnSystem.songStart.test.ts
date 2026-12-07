@@ -338,8 +338,9 @@ describe('a pinned start (the catalogue, Task 5)', () => {
   /** A pin of one type, opened on. */
   const pinOf = (type: string, id: string): SongPin => ({ progressions: { [type]: id }, opensOn: type });
 
-  /** Three pins the opener's first section is not: a chorus, a bridge (the opener has none) and a small section. */
-  const PINS: [string, string][] = [['chorus', 'lift'], ['bridge', 'far-side'], ['verseOutro', 'pre-chorus']];
+  /** Three pins the opener's first section is not: a chorus, a bridge (the opener has none) and a borrower, the outro
+   *  (no shape plays a small section since the chord grammar, docs/specs/CHORD_GRAMMAR.md §1.7). */
+  const PINS: [string, string][] = [['chorus', 'lift'], ['bridge', 'far-side'], ['outro', 'close']];
 
   it('starts on the pinned section, the form s own opening under the pin, those out on its first bar Active and the rest home', () => {
     for (const c of SIM_SEED_COORDS.slice(0, 15)) {

@@ -719,7 +719,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
 
 ## Phase 3: The form on walks
 
-- [ ] **Task 12: `types/song.ts`, `songTables.ts` — `Written`, `BuiltChord`, the shapes reshaped**
+- [x] **Task 12: `types/song.ts`, `songTables.ts` — `Written`, `BuiltChord`, the shapes reshaped**
 
   **Description:** `types/song.ts` gains `Written` and `BuiltChord` as spec §4 has them (`BuiltChord.leaving?` and
   `tones` included now, filled later), and `SongSection` gains `written?`, `chords?` and `connector?` as optional
@@ -735,14 +735,14 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   **Proof:** RED test — `src/data/songTables.test.ts`: no shape holds a small section type (fails on today's three).
 
   **Acceptance criteria:**
-  - [ ] No shape's `sections` holds `verseIntro`, `verseOutro`, `chorusIntro` or `chorusOutro`; the four shapes
+  - [x] No shape's `sections` holds `verseIntro`, `verseOutro`, `chorusIntro` or `chorusOutro`; the four shapes
         keep their ids; the opener starts on its intro.
-  - [ ] Every type a shape plays has a `CAST_ROWS` row with `out` and a `MAP_ROWS` row; each of the four small
+  - [x] Every type a shape plays has a `CAST_ROWS` row with `out` and a `MAP_ROWS` row; each of the four small
         types has a `CAST_ROWS` row that borrows.
-  - [ ] `BuiltChord` and `Written` are plain JSON (no function, no class).
+  - [x] `BuiltChord` and `Written` are plain JSON (no function, no class).
 
   **Verification:**
-  - [ ] The song files pass, each moved pin named old to new in the commit.
+  - [x] The song files pass, each moved pin named old to new in the commit.
 
   **Dependencies:** None (Phase 2 is parallel).
 
@@ -750,6 +750,27 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   pins move
 
   **Estimated scope:** S (two source files; pins across the song files)
+
+  **As built:** `Written` and `BuiltChord` were already in `types/song.ts` (moved forward at Task 11), so this task
+  added `SongSection.written?`, `chords?` and `connector?` and reshaped `SHAPES`. **The outro is the exception to
+  "a cast row with `out`"**: it borrows the section before, as it always has; the case holds every other played type
+  to `out`. The RED (`songTables.test.ts`) failed on `two-verses` holding `verseOutro`. **What moved, by file:**
+  `songForm.test.ts`: the cast's borrower cases read four fixture songs, the old shapes as songs with connectors laid
+  in (`CONNECTED`), since `castOf` reads only types; "uses every progression" became "every progression a shape can
+  play" (the small types' four have no shape); the pinned opener's `OPENS_ON` table keeps the five drawn types and a
+  new case holds that a small type pinned alone plays the world's own opener and opens on its intro (Task 16 makes it
+  a connector pin); the bridge shape's indexes moved by one (chorus 3 → 2, bridge 4 → 3); "where song 0 has no
+  doubled chorus" now needs a fixture opener with one chorus (every shape a pin can give song 0 has two); the thinning
+  ending under 10 reads a song whose ending follows a verse (a chorus leans over 10). `songMap.test.ts`: the probe
+  songs take a two-chord connector at every join `connectorTypeOf` names (a stand-in until Task 14 lays them); a
+  section map opening on a small section and two small sections in a row are read on songs by hand (under the grammar
+  neither happens: one connector a join, never first). `robotSystems.test.ts`: world 376:-446's song 1 opens on its
+  verse, 194 for 20 bars (was a verse intro, 4), and the thinning fixture's next section is `c1` 158 to 177 (was 161);
+  "a group behind stays out through a two-chord section" is read on the opener's outro, the one borrower the shapes
+  still play. `spawnSystem.songStart.test.ts`: the pinned start's borrower is `outro:close` (was `verseOutro`).
+  `hudLines.test.ts`: the widest type a song plays is `chorus` until the connectors. **Task 14 puts three back:** the
+  borrower sweep's `edgeMattered` over 0 (pinned at 0 here: no outro's neighbour has a group gone before its last
+  bar), the five kinds of borrower, and `chorusIntro` as the widest type on the song line.
 
 - [ ] **Task 13: `songForm.ts`, `songTables.ts`, `types/song.ts` — `songOf` on keyed walks; the deal and `PROGRESSIONS` go**
 

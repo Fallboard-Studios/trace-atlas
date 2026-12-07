@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CAST_ROWS, OPENER, PROGRESSIONS, SHAPES } from './songTables';
+import { CAST_ROWS, MAP_ROWS, OPENER, PROGRESSIONS, SHAPES } from './songTables';
 import { CHORD_ROW_COUNT } from '../engine/harmonySystem';
 import type { SectionType, SongShape } from '../types/song';
 
@@ -21,6 +21,9 @@ const SECTION_TYPES: readonly SectionType[] = [
 ];
 
 const ALL_SHAPES: readonly SongShape[] = [OPENER, ...SHAPES];
+
+/** The four small section types, which only a connector plays (docs/specs/CHORD_GRAMMAR.md §1.7). */
+const SMALL_TYPES: readonly SectionType[] = ['verseIntro', 'verseOutro', 'chorusIntro', 'chorusOutro'];
 
 describe('PROGRESSIONS', () => {
   it('holds at least one progression, each with an id of its own', () => {
@@ -97,15 +100,40 @@ describe('OPENER and SHAPES', () => {
     }
   });
 
-  it('uses all nine section types between the opener and the three shapes', () => {
-    const used = new Set(ALL_SHAPES.flatMap((s) => s.sections));
-    for (const type of SECTION_TYPES) expect(used.has(type), type).toBe(true);
+  // The chord grammar, Task 12 (docs/specs/CHORD_GRAMMAR.md §1.7): the four small section types are connectors,
+  // written at a join only as needed, so no shape plays one.
+  it('holds no small section type in any shape, the opener included', () => {
+    for (const shape of ALL_SHAPES) {
+      for (const type of SMALL_TYPES) expect(shape.sections, `${shape.id}: ${type}`).not.toContain(type);
+    }
+  });
+
+  it('keeps the ids of the opener and the three shapes', () => {
+    expect(ALL_SHAPES.map((s) => s.id)).toEqual(['opener', 'two-verses', 'bridge', 'back-to-verse']);
+  });
+
+  it('gives every type a shape plays a cast row with players of its own and a map row', () => {
+    for (const shape of ALL_SHAPES) {
+      for (const type of shape.sections) {
+        expect('out' in CAST_ROWS[type], `${shape.id}: ${type}`).toBe(type !== 'outro');
+        expect(MAP_ROWS[type], `${shape.id}: ${type}`).toBeDefined();
+      }
+    }
   });
 });
 
 describe('CAST_ROWS', () => {
   it('has a row for each of the nine section types and for nothing else', () => {
     expect(Object.keys(CAST_ROWS).sort()).toEqual([...SECTION_TYPES].sort());
+  });
+
+  // A connector is laid as a small section was (docs/specs/CHORD_GRAMMAR.md §1.7): it borrows its neighbour's
+  // players, the outros the section before and the intros the section after.
+  it('has each small section type borrow: the intros the next, the outros the one before', () => {
+    expect(CAST_ROWS.verseIntro).toEqual({ borrows: 'next' });
+    expect(CAST_ROWS.chorusIntro).toEqual({ borrows: 'next' });
+    expect(CAST_ROWS.verseOutro).toEqual({ borrows: 'before' });
+    expect(CAST_ROWS.chorusOutro).toEqual({ borrows: 'before' });
   });
 
   it('gives a row of its own at least one group, each a real one', () => {

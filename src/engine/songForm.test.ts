@@ -340,7 +340,7 @@ describe('songOf (spec §1.6, the setlist)', () => {
     expect(differ).toBe(true);
   });
 
-  it('uses every progression, and every pass count a verse and a chorus may draw, somewhere on the grid', () => {
+  it('uses every progression a shape can play, and every pass count a verse and a chorus may draw, somewhere on the grid', () => {
     const used = new Set<string>();
     const passes = new Map<SectionType, Set<number>>([
       ['verse', new Set()],
@@ -355,7 +355,10 @@ describe('songOf (spec §1.6, the setlist)', () => {
         }
       }
     }
-    expect([...used].sort()).toEqual(PROGRESSIONS.map((p) => p.id).sort());
+    // A progression tagged only for the small section types has no shape to play in (CHORD_GRAMMAR §1.7).
+    const played = new Set([OPENER, ...SHAPES].flatMap((s) => s.sections));
+    const playable = PROGRESSIONS.filter((p) => p.sections.some((type) => played.has(type)));
+    expect([...used].sort()).toEqual(playable.map((p) => p.id).sort());
     // What the tables allow: the union of each tagged progression's choices (verse 2, 3, 4; chorus 3, 4 today).
     for (const type of ['verse', 'chorus'] as const) {
       const allowed = new Set(
@@ -701,9 +704,19 @@ const songOfShape = (shape: SongShape): Song => ({
   ending: 'outro',
 });
 
+/** Songs with connectors laid in (docs/specs/CHORD_GRAMMAR.md §1.7): the opener and the three shapes as they were
+ *  before the chord grammar took their small sections out, each small section a connector at a join. Fixtures: the
+ *  cast reads a connector as it read a small section. */
+const CONNECTED: readonly SongShape[] = [
+  OPENER,
+  { id: 'two-verses', sections: ['intro', 'verse', 'verseOutro', 'chorus', 'verse', 'verseOutro', 'chorus', 'outro'] },
+  { id: 'bridge', sections: ['intro', 'verse', 'chorusIntro', 'chorus', 'bridge', 'chorusIntro', 'chorus', 'outro'] },
+  { id: 'back-to-verse', sections: ['verseIntro', 'verse', 'chorus', 'chorusOutro', 'verseIntro', 'verse', 'outro'] },
+];
+
 describe('castOf (spec §1.7, a section players)', () => {
   const groups = castGroups(R.four, 0);
-  const [opener, twoVerses, bridge, backToVerse] = [OPENER, ...SHAPES].map(songOfShape);
+  const [opener, twoVerses, bridge, backToVerse] = CONNECTED.map(songOfShape);
 
   it('casts a section with groups of its own from them: the intro, verse, chorus and bridge', () => {
     expect(castOf(opener, 0, groups)).toEqual(groups.elsewhere);
@@ -856,7 +869,7 @@ describe('songGroups (HOW_BUSY §1.5, A5: the cast s distinct groups, each once)
 });
 
 describe('songGroups with a section (HOW_BUSY §1.5: the section s own group first)', () => {
-  const [opener, twoVerses, bridge, backToVerse] = [OPENER, ...SHAPES].map(songOfShape);
+  const [opener, twoVerses, bridge, backToVerse] = CONNECTED.map(songOfShape);
 
   it('puts the group castOf gives a verse, a chorus, a bridge and an intro first, the rest in their order', () => {
     // R.four on song 0: chorus [0, 5, 9], verse [1, 2, 7], bridge [4, 8], elsewhere [3, 6, 10, 11].
@@ -1244,11 +1257,13 @@ describe('a laid section holds its map, its take and its groups (HOW_BUSY Task 1
         if (section.groups.length > 1) behind += 1;
       });
     }
-    // Not vacuous: every kind of borrower, groups behind borrowed, and a neighbour with a group that was not out on its
-    // edge bar (it joined after a chorus's first bar, or left before a verse's last).
-    expect([...types.keys()].sort()).toEqual(['chorusIntro', 'chorusOutro', 'outro', 'verseIntro', 'verseOutro']);
+    // Not vacuous: every kind of borrower and groups behind borrowed. The shapes hold no small section (CHORD_GRAMMAR
+    // §1.7), so the outro is the one borrower until the joins lay connectors in (the plan's Task 14), and on this
+    // sweep no outro's chorus or verse has a group gone before its last bar; Task 14 brings back the check that a
+    // neighbour's group not out on its edge bar is left out (edgeMattered over 0).
+    expect([...types.keys()].sort()).toEqual(['outro']);
     expect(behind).toBeGreaterThan(0);
-    expect(edgeMattered).toBeGreaterThan(0);
+    expect(edgeMattered).toBe(0);
   });
 
   it('the gap has no map and no groups', () => {
@@ -1567,11 +1582,12 @@ const slotsOver = (keys: readonly string[]): Song[] => keys.flatMap(slotsOf);
 const shareWhere = (songs: readonly Song[], test: (song: Song) => boolean) => songs.filter(test).length / songs.length;
 
 /** The first song on the grid, through two laps of each setlist, whose ending is `kind`, with its key and its number. */
-function firstWithEnding(kind: 'thin' | 'fade'): { key: string; n: number; song: Song } {
+function firstWithEnding(kind: 'thin' | 'fade', after?: SectionType): { key: string; n: number; song: Song } {
   for (const key of WORLD_KEYS) {
     for (let n = 1; n <= 2 * setlistSizeOf(key); n += 1) {
       const song = songOf(key, n);
-      if (song.ending === kind) return { key, n, song };
+      const before = song.sections[song.sections.length - 2];
+      if (song.ending === kind && (!after || before.type === after)) return { key, n, song };
     }
   }
   throw new Error(`no song on the grid ends ${kind}`);
@@ -1773,9 +1789,10 @@ describe('the ending chorus laid (THE_CATALOGUE §1.10 to §1.12, Task 15)', () 
   });
 
   it('maps a thinning ending flat where the section before already ends under 10', () => {
-    // Bands no theme has: every song falls from 0 to 5 to 5 to 8, so a section's last point is under 10.
+    // Bands no theme has: every song falls from 0 to 5 to 5 to 8, so a verse's last point (its lean under the song
+    // map) is under 10; a chorus leans over it. A back-to-verse song's ending chorus follows its verse.
     const quiet: SongBands = { direction: { weights: { climb: 0, level: 0, fall: 1 } }, low: { min: 0, max: 5 }, high: { min: 5, max: 8 } };
-    const { key, n, song } = firstWithEnding('thin');
+    const { key, n, song } = firstWithEnding('thin', 'verse');
     const laid = laidSongOf(key, n, 100, quiet);
     const before = laid.get(song.sections.length - 2)!;
     const from = before.map[before.map.length - 1];
@@ -2096,19 +2113,20 @@ describe('a section laid under a pin (THE_CATALOGUE §1.6, Task 3)', () => {
   });
 });
 
-// The first progression the tables tag for each type, and the shape a pinned world's song 0 takes for it: the first of
-// the opener and the three shapes, in the tables' order, that holds the type (THE_CATALOGUE §1.6).
+// The first progression the tables tag for each type a shape plays, and the shape a pinned world's song 0 takes for
+// it: the first of the opener and the three shapes, in the tables' order, that holds the type (THE_CATALOGUE §1.6).
+// The four small types are in no shape (CHORD_GRAMMAR §1.7): pinned, they are read below, and the connector pin is
+// the plan's Task 16.
 const OPENS_ON: [SectionType, string, string][] = [
   ['intro', 'open', 'opener'],
-  ['verseIntro', 'pre-verse', 'back-to-verse'],
   ['verse', 'home-walk', 'opener'],
-  ['verseOutro', 'pre-chorus', 'two-verses'],
-  ['chorusIntro', 'pre-chorus', 'bridge'],
   ['chorus', 'lift', 'opener'],
-  ['chorusOutro', 'settle', 'back-to-verse'],
   ['bridge', 'far-side', 'bridge'],
   ['outro', 'close', 'opener'],
 ];
+
+/** The four small section types: no shape plays one (CHORD_GRAMMAR §1.7). */
+const SMALL_TYPES: readonly SectionType[] = ['verseIntro', 'verseOutro', 'chorusIntro', 'chorusOutro'];
 
 describe('a pinned world s first song and the section it opens on (THE_CATALOGUE §1.6, Task 4)', () => {
   const OPEN_KEYS = ['12:68', '-84:131', '143:-57', ...WORLD_KEYS.slice(0, 9)];
@@ -2118,7 +2136,15 @@ describe('a pinned world s first song and the section it opens on (THE_CATALOGUE
       expect(PROGRESSIONS.find((p) => p.sections.includes(type))!.id, type).toBe(id);
       expect([OPENER, ...SHAPES].find((s) => s.sections.includes(type))!.id, type).toBe(shapeId);
     }
-    expect(OPENS_ON.map(([type]) => type).sort()).toEqual([...ALL_TYPES].sort());
+    expect([...OPENS_ON.map(([type]) => type), ...SMALL_TYPES].sort()).toEqual([...ALL_TYPES].sort());
+  });
+
+  it.each(SMALL_TYPES)('with %s pinned alone, plays the world s own opener and opens on its intro: no shape holds one', (type) => {
+    const pin = pinOf({ [type]: PROGRESSIONS.find((p) => p.sections.includes(type))!.id });
+    for (const key of OPEN_KEYS) {
+      expect(songOf(key, 0, pin), key).toEqual(songOf(key, 0));
+      expect(openSong(40, { bpm: 60, worldKey: key, pin }, R.four), key).toEqual(openSong(40, { bpm: 60, worldKey: key }, R.four));
+    }
   });
 
   it.each(OPENS_ON)('under %s:%s opens on a section of that type playing it, in a song 0 of the %s shape', (type, id, shapeId) => {
@@ -2179,25 +2205,26 @@ describe('a pinned world s first song and the section it opens on (THE_CATALOGUE
     expect(songOf(KEY, 0, both).shapeId).toBe('bridge');
     const opened = openSong(0, { ...envAt(60), pin: both }, R.four);
     expect(songOf(KEY, 0, both).sections[opened.section.index].type).toBe('chorus');
-    expect(opened.section.index).toBe(3);
+    expect(opened.section.index).toBe(2);
     // No shape holds a bridge and a verse intro: the first that holds the bridge, which the world opens on.
     const apart = pinOf({ bridge: 'far-side', verseIntro: 'pre-verse' });
     expect(songOf(KEY, 0, apart).shapeId).toBe('bridge');
-    expect(openSong(0, { ...envAt(60), pin: apart }, R.four).section.index).toBe(4);
-    // The other way round, it opens on the verse intro, in the back-to-verse shape.
+    expect(openSong(0, { ...envAt(60), pin: apart }, R.four).section.index).toBe(3);
+    // The other way round, no shape holds the verse intro it would open on: the opener, which has no bridge, from
+    // its first section.
     const turned = pinOf({ verseIntro: 'pre-verse', bridge: 'far-side' });
-    expect(songOf(KEY, 0, turned).shapeId).toBe('back-to-verse');
+    expect(songOf(KEY, 0, turned).shapeId).toBe('opener');
     expect(openSong(0, { ...envAt(60), pin: turned }, R.four).section.index).toBe(0);
     // The pin's first part is what it opens on, whatever order its types are kept in.
     const named = pinOf({ verseIntro: 'pre-verse', bridge: 'far-side' }, { opensOn: 'bridge' });
     expect(songOf(KEY, 0, named).shapeId).toBe('bridge');
-    expect(openSong(0, { ...envAt(60), pin: named }, R.four).section.index).toBe(4);
+    expect(openSong(0, { ...envAt(60), pin: named }, R.four).section.index).toBe(3);
   });
 
   it('skips a part it ignores: an unknown id first opens on the next part; an unknown type alone, the opener s intro', () => {
     const skipped = pinOf({ chorus: 'no-such-progression', bridge: 'far-side' });
     expect(songOf(KEY, 0, skipped).shapeId).toBe('bridge');
-    expect(openSong(0, { ...envAt(60), pin: skipped }, R.four).section.index).toBe(4);
+    expect(openSong(0, { ...envAt(60), pin: skipped }, R.four).section.index).toBe(3);
     const pin = pinOf({ refrain: 'lift' });
     expect(songOf(KEY, 0, pin)).toEqual(songOf(KEY, 0));
     expect(openSong(0, { ...envAt(60), pin }, R.four)).toEqual(openSong(0, envAt(60), R.four));
@@ -2210,7 +2237,7 @@ describe('a pinned world s first song and the section it opens on (THE_CATALOGUE
   });
 
   it('with a type no shape holds pinned first, plays the opener and opens on the next pinned type it has', async () => {
-    // The shipped tables put every type in some shape, so this needs a fixture whose shapes have no intro.
+    // A fixture whose shapes have no intro (the shipped tables' small types are read above, with no other part).
     vi.resetModules();
     vi.doMock('../data/songTables', async (importOriginal) => ({
       ...(await importOriginal<typeof import('../data/songTables')>()),
@@ -2400,16 +2427,26 @@ describe("the pin's end: and double (THE_CATALOGUE §1.6, Task 17)", () => {
     }
   });
 
-  it('opens on what the next part names where song 0 has no doubled chorus, then on its first section', () => {
-    // A verse intro pinned first gives song 0 the back-to-verse shape, which has one chorus: no double to open on.
-    const typeThenDouble = pinOf({ verseIntro: 'pre-verse' }, { doubled: true, opensOn: 'double' });
+  it('opens on what the next part names where song 0 has no doubled chorus, then on its first section', async () => {
+    // Every shipped shape a pinned type can give song 0 has two choruses, so this needs a fixture opener with one:
+    // no double to open on, so the verse.
+    vi.resetModules();
+    vi.doMock('../data/songTables', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('../data/songTables')>()),
+      OPENER: { id: 'opener', sections: ['intro', 'verse', 'chorus', 'outro'] },
+    }));
     const key = PIN_KEYS[0];
-    const song = songOf(key, 0, typeThenDouble);
-    expect(song.shapeId).toBe('back-to-verse');
-    expect(song.sections.some((s) => s.doubled)).toBe(false);
-    expect(openSong(40, { bpm: 60, worldKey: key, pin: typeThenDouble }, R.four).section.index).toBe(
-      song.sections.findIndex((s) => s.type === 'verseIntro'),
-    );
+    try {
+      const form = await import('./songForm');
+      const typeThenDouble = pinOf({ verse: 'home-walk' }, { doubled: true, opensOn: 'double' });
+      const song = form.songOf(key, 0, typeThenDouble);
+      expect(song.shapeId).toBe('opener');
+      expect(song.sections.some((s) => s.doubled)).toBe(false);
+      expect(form.openSong(40, { bpm: 60, worldKey: key, pin: typeThenDouble }, R.four).section.index).toBe(1);
+    } finally {
+      vi.doUnmock('../data/songTables');
+      vi.resetModules();
+    }
     // An unknown ending opens nowhere in particular: the opener's first section, as with no pin.
     const loud = pinOf({}, { ending: 'loud', opensOn: 'end' });
     expect(openSong(40, { bpm: 60, worldKey: key, pin: loud }, R.four)).toEqual(openSong(40, { bpm: 60, worldKey: key }, R.four));

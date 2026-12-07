@@ -67,6 +67,12 @@ export type SongEnding = 'outro' | 'thin' | 'fade';
 export interface SongSection {
   type: SectionType;
   progressionId: string;
+  /** Its written progression (docs/specs/CHORD_GRAMMAR.md §1.3): a key and roles. Required once the deal goes. */
+  written?: Written;
+  /** Its chords, built from `written` (CHORD_GRAMMAR §1.9). Required once the deal goes. */
+  chords?: readonly BuiltChord[];
+  /** A connector (CHORD_GRAMMAR §1.7): why it was written. Absent on a drawn section. */
+  connector?: 'needed' | 'breath' | 'lifted' | 'borrowed';
   passes: number;
   /** The ending chorus (THE_CATALOGUE §1.10): the song's last section, in place of its outro, thinning or fading. */
   ending?: 'thin' | 'fade';
