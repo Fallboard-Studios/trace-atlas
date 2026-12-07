@@ -4,9 +4,10 @@
 // Pure: the keys' arithmetic, a section's walk, the written form and the joins, read off chordRoles.ts's table. No
 // store, no clock, no Tone. Every draw comes from a `rand` the caller hands in, so a song's stream owns its order.
 import { pitchClass } from './harmonySystem';
-import { KEY_KEPT_ODDS, KEY_STEPS_BY_BAND } from '../constants';
+import { DISTANCE_BY_BAND, KEY_KEPT_ODDS, KEY_STEPS_BY_BAND, WALK_REDRAWS_MAX } from '../constants';
 import { KEYS, ROLES } from '../data/chordRoles';
-import type { DialBand, KeyName, Quality, Role } from '../data/chordRoles';
+import type { DialBand, DrawnType, KeyName, Quality, Role } from '../data/chordRoles';
+import type { SectionType, Written } from '../types/song';
 
 /** Semitones from a chord's root to its third (spec §1.7: a sus chord's "third" is its fourth). */
 const THIRD_OF: Record<Quality, number> = { major: 4, major7: 4, dominant7: 4, minor7: 3, sus: 5 };
@@ -56,4 +57,61 @@ export function keyMove(
   if (reach.length === 0) return before;
   const pick = rand();
   return keep < KEY_KEPT_ODDS ? before : reach[pickOf(reach.length, pick)];
+}
+
+/** The section types a walk is drawn for; any other type is a connector's, which may use any role (spec §1.4). */
+const DRAWN_TYPES: readonly string[] = ['intro', 'verse', 'chorus', 'bridge', 'outro'];
+
+/** The fallback when no walk cycles (spec §1.5, step 4). */
+const FALLBACK_ROLES: readonly string[] = ['I', 'IV', 'V', 'I'];
+
+/** One try at a walk: its roles, or undefined where a chord has nowhere to go (the caller draws again). */
+function tryWalk(
+  pool: readonly Role[],
+  count: number,
+  cycle: boolean,
+  rand: () => number
+): string[] | undefined {
+  const inPool = new Map(pool.map((r) => [r.name, r]));
+  const first = pool[pickOf(pool.length, rand())];
+  const roles = [first];
+  for (let k = 1; k < count; k++) {
+    const before = roles[k - 1];
+    let options = before.next
+      .filter((name) => name !== before.name)
+      .map((name) => inPool.get(name))
+      .filter((r): r is Role => r !== undefined);
+    if (cycle && k === count - 1) options = options.filter((r) => r.next.includes(first.name));
+    if (options.length === 0) return undefined;
+    roles.push(options[pickOf(options.length, rand())]);
+  }
+  return roles.map((r) => r.name);
+}
+
+/**
+ * A section's walk (spec §1.5): `count` roles in `key`, the first an even pick among the roles tagged for `type` (a
+ * connector's type: any role) within DISTANCE_BY_BAND[band], each next an even pick among the previous role's `next`
+ * that are tagged and within the band, never the previous role itself. With `cycle` (a section of more than one
+ * pass) the last chord also lists the first, so a pass can restart. A try that finds no chord is drawn again from the
+ * same `rand`, up to WALK_REDRAWS_MAX times, then `I IV V I` is returned with `fallback`. The table is a parameter so
+ * a fixture can stand in for ROLES.
+ */
+export function walkOf(
+  type: SectionType,
+  key: KeyName,
+  band: DialBand,
+  count: number,
+  cycle: boolean,
+  rand: () => number,
+  table: readonly Role[] = ROLES
+): Written & { fallback?: true } {
+  const drawn = DRAWN_TYPES.includes(type);
+  const pool = table.filter(
+    (r) => r.distance <= DISTANCE_BY_BAND[band] && (!drawn || r.sections.includes(type as DrawnType))
+  );
+  for (let tries = 0; tries <= WALK_REDRAWS_MAX && pool.length > 0; tries++) {
+    const roles = tryWalk(pool, count, cycle, rand);
+    if (roles) return { key, roles };
+  }
+  return { key, roles: [...FALLBACK_ROLES], fallback: true };
 }

@@ -1,10 +1,11 @@
 import alea from 'alea';
 import { describe, expect, it } from 'vitest';
 
-import { fifthsBetween, keyMove, sharesChord } from './chordWalk';
-import { KEY_KEPT_ODDS } from '../constants';
-import { KEYS, ROLES } from '../data/chordRoles';
-import type { KeyName, Role } from '../data/chordRoles';
+import { fifthsBetween, keyMove, sharesChord, walkOf } from './chordWalk';
+import { DISTANCE_BY_BAND, KEY_KEPT_ODDS, WALK_CHORDS, WALK_REDRAWS_MAX } from '../constants';
+import { KEYS, ROLES, roleOf } from '../data/chordRoles';
+import type { DialBand, DrawnType, KeyName, Role } from '../data/chordRoles';
+import type { SectionType } from '../types/song';
 
 // The chord grammar's walk, keys and joins (docs/specs/CHORD_GRAMMAR.md §1.5, §1.7), pure.
 
@@ -133,5 +134,112 @@ describe('keyMove', () => {
     };
     expect(keyMove('C', 'high', rand, ONLY_I)).toBe('C');
     expect(taken).toBe(1);
+  });
+});
+
+describe('walkOf', () => {
+  const BANDS: readonly DialBand[] = ['low', 'mid', 'high'];
+  const DRAWN: readonly DrawnType[] = ['intro', 'verse', 'chorus', 'bridge', 'outro'];
+  const SMALL: readonly SectionType[] = ['verseIntro', 'verseOutro', 'chorusIntro', 'chorusOutro'];
+
+  /** A live row with its next list replaced: a fixture table's row. */
+  const withNext = (name: string, next: readonly string[]): Role => ({ ...roleOf(name)!, next });
+
+  it('moves only along the table, every chord tagged for the type and within the band, over a thousand walks', () => {
+    const faults: string[] = [];
+    let walks = 0;
+    for (const type of [...DRAWN, ...SMALL]) {
+      const drawn = (DRAWN as readonly string[]).includes(type);
+      const tagged = (r: Role) => (drawn ? r.sections.includes(type as DrawnType) : true);
+      const [min, max] = drawn ? WALK_CHORDS[type as DrawnType] : WALK_CHORDS.connector;
+      for (const band of BANDS) {
+        const rand = alea(`walkOf:${type}:${band}`);
+        for (let i = 0; i < 1000; i++) {
+          const count = min + (i % (max - min + 1));
+          const cycle = i % 2 === 0;
+          const written = walkOf(type, 'A', band, count, cycle, rand);
+          walks++;
+          const where = `${type} ${band} #${i}: ${written.roles.join(' ')}`;
+          if (written.key !== 'A') faults.push(`${where}: key ${written.key}`);
+          if (written.fallback) faults.push(`${where}: fallback`);
+          if (written.roles.length !== count) faults.push(`${where}: ${written.roles.length} of ${count}`);
+          written.roles.forEach((name, k) => {
+            const role = roleOf(name);
+            if (!role) return faults.push(`${where}: ${name} not a role`);
+            if (!tagged(role)) faults.push(`${where}: ${name} not tagged`);
+            if (role.distance > DISTANCE_BY_BAND[band]) faults.push(`${where}: ${name} out of band`);
+            if (k > 0 && !roleOf(written.roles[k - 1])?.next.includes(name)) faults.push(`${where}: move ${k} off the table`);
+            if (k > 0 && name === written.roles[k - 1]) faults.push(`${where}: ${name} repeated`);
+          });
+          if (cycle && !roleOf(written.roles[count - 1])?.next.includes(written.roles[0])) faults.push(`${where}: no cycle`);
+        }
+      }
+    }
+    expect(walks).toBe(9 * 3 * 1000);
+    expect(faults.slice(0, 10)).toEqual([]);
+  });
+
+  it('reaches the far roles at the high band and never past distance 1 at the low', () => {
+    const seen = { low: new Set<string>(), high: new Set<string>() };
+    for (const band of ['low', 'high'] as const) {
+      const rand = alea(`walkOf:reach:${band}`);
+      for (let i = 0; i < 1000; i++) for (const name of walkOf('bridge', 'C', band, 4, true, rand).roles) seen[band].add(name);
+    }
+    expect([...seen.low].every((name) => roleOf(name)!.distance <= 1)).toBe(true);
+    expect(seen.high).toContain('bVI');
+    expect(seen.high).toContain('bIII');
+    expect(seen.high).toContain('VI');
+  });
+
+  it('does not require a cycle when none is asked for', () => {
+    // On a chain I → IV → V → I…, a three-chord walk without a cycle is any run of the chain; with one, none exists.
+    const chain = [withNext('I', ['IV']), withNext('IV', ['V']), withNext('V', ['I'])];
+    const open = walkOf('verse', 'C', 'high', 2, false, alea('walkOf:open'), chain);
+    expect(open.fallback).toBeUndefined();
+    expect(open.roles).toHaveLength(2);
+  });
+
+  it('falls back to I IV V I in the key after WALK_REDRAWS_MAX redraws when no walk can cycle', () => {
+    // I ↔ IV: a three-chord walk is I IV I or IV I IV, and neither's last chord leads back to its first.
+    const table = [withNext('I', ['IV']), withNext('IV', ['I'])];
+    let taken = 0;
+    const rand = () => {
+      taken++;
+      return 0.5;
+    };
+    const written = walkOf('verse', 'Eb', 'high', 3, true, rand, table);
+    expect(written).toEqual({ key: 'Eb', roles: ['I', 'IV', 'V', 'I'], fallback: true });
+    // Each try draws its first and second chords and finds no last: the first try and WALK_REDRAWS_MAX more.
+    expect(taken).toBe((1 + WALK_REDRAWS_MAX) * 2);
+  });
+
+  it('draws again when a walk reaches a role with nowhere to go inside the band', () => {
+    // At the low band I, IV and ii7 are in reach; IV may go only to bVI (distance 3), so a walk at IV is redrawn and
+    // the walks that stand are I ii7 and ii7 I.
+    const table = [withNext('I', ['IV', 'ii7']), withNext('IV', ['bVI']), withNext('ii7', ['I']), withNext('bVI', ['I'])];
+    const rand = alea('walkOf:deadEnd');
+    for (let i = 0; i < 100; i++) {
+      const written = walkOf('verse', 'C', 'low', 2, true, rand, table);
+      expect(written.fallback).toBeUndefined();
+      expect(['I ii7', 'ii7 I']).toContain(written.roles.join(' '));
+    }
+  });
+
+  it('never repeats the chord before, even on a table that lists a role as its own next', () => {
+    const table = [withNext('I', ['I', 'IV']), withNext('IV', ['IV', 'I'])];
+    const rand = alea('walkOf:repeat');
+    for (let i = 0; i < 200; i++) {
+      const { roles } = walkOf('verse', 'C', 'high', 4, true, rand, table);
+      for (let k = 1; k < roles.length; k++) expect(roles[k]).not.toBe(roles[k - 1]);
+    }
+  });
+
+  it('gives the same walk on the same seed, and other walks on other seeds', () => {
+    const a = walkOf('chorus', 'D', 'high', 6, true, alea('walkOf:same'));
+    const b = walkOf('chorus', 'D', 'high', 6, true, alea('walkOf:same'));
+    expect(a).toEqual(b);
+    const labels = new Set<string>();
+    for (let i = 0; i < 1000; i++) labels.add(walkOf('chorus', 'D', 'high', 6, true, alea(`walkOf:seed:${i}`)).roles.join(' '));
+    expect(labels.size).toBeGreaterThan(100);
   });
 });

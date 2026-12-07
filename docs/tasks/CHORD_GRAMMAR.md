@@ -495,7 +495,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   killed: the steps ignored, the sharing dropped, root-only comparison, a second draw taken when no move is possible,
   the kept odds flipped.
 
-- [ ] **Task 7: `chordWalk.ts` — `walkOf`, a section's roles on a seed**
+- [x] **Task 7: `chordWalk.ts` — `walkOf`, a section's roles on a seed**
 
   **Description:** `walkOf(type, key, band, count, cycle, rand, table = ROLES): Written` as spec §1.5: the first chord
   an even pick among the roles tagged for `type` (a connector: any role) within `DISTANCE_BY_BAND[band]`; each next
@@ -509,22 +509,32 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   at `high` is in the table.
 
   **Acceptance criteria:**
-  - [ ] Over 1,000 seeded walks of each type at each band: every move is in `next`; no chord repeats its
+  - [x] Over 1,000 seeded walks of each type at each band: every move is in `next`; no chord repeats its
         predecessor; every role is tagged for the type and within the band; `written.roles.length` is `count`.
-  - [ ] With `cycle`, the last role lists the first in every walk; without it, not required.
-  - [ ] On a fixture table whose roles never cycle, the result is `I IV V I` with `fallback` after exactly
+  - [x] With `cycle`, the last role lists the first in every walk; without it, not required.
+  - [x] On a fixture table whose roles never cycle, the result is `I IV V I` with `fallback` after exactly
         `WALK_REDRAWS_MAX` redraws (counted by the draws consumed).
-  - [ ] The same seed gives the same walk; two seeds differ somewhere in a thousand.
-  - [ ] Mutants: the band ignored (a `bVI` in a low verse); the predecessor allowed (`I I`).
+  - [x] The same seed gives the same walk; two seeds differ somewhere in a thousand.
+  - [x] Mutants: the band ignored (a `bVI` in a low verse); the predecessor allowed (`I I`).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/chordWalk.test.ts` passes.
+  - [x] `npx vitest run src/engine/chordWalk.test.ts` passes.
 
   **Dependencies:** Task 5.
 
   **Files:** `src/engine/chordWalk.ts`, `src/engine/chordWalk.test.ts`
 
   **Estimated scope:** S
+
+  **As built:** `Written` (`key`, `roles`) moved forward from Task 12 into `types/song.ts`, since `walkOf` returns
+  one; Task 12 adds `BuiltChord` and the section fields. The return is `Written & { fallback?: true }`. A try is
+  drawn again on any chord with nowhere to go inside the band and tag, not only at the cycle's last chord, under the
+  same bound. Over 27,000 walks on the live table (nine types, three bands, two to eight chords, half of them cycles)
+  none fell back. The fallback `I IV V I` is four chords whatever the count asked, and as a cycle it repeats `I`
+  across the pass; both as spec §1.5 writes it. The "same seed, other seeds" case: over a thousand seeds a six-chord
+  high chorus gave more than a hundred walks. Mutants killed: the band ignored, the predecessor allowed (on a fixture
+  that lists a role as its own next: the live table never does, so the filter guards a fixture only), the cycle
+  dropped, one redraw fewer, the tags ignored, connectors read as drawn types, a dead end falling back at once.
 
 - [ ] **Task 8: `chordWalk.ts` — the written form: `parseWritten`, `labelOf`, `pinFormOf`**
 

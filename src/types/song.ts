@@ -1,5 +1,6 @@
 // The song form's types (docs/specs/SONG_FORM.md §4). Tables hold ids and chord-table row numbers only; a section
 // laid out on its first bar is plain JSON, live state on the locale like `docking`, never saved, linked or shown.
+import type { KeyName } from '../data/chordRoles';
 
 /** The nine section types (spec §1.5). */
 export type SectionType =
@@ -25,6 +26,13 @@ export interface Progression {
   id: string;
   chords: readonly number[];
   sections: readonly SectionType[];
+}
+
+/** A written progression (docs/specs/CHORD_GRAMMAR.md §1.3): a key and the roles of chordRoles.ts's table in playing
+ *  order, never a letter. Its label is `verse in A · I ii7 V I` (chordWalk.ts's labelOf). */
+export interface Written {
+  key: KeyName;
+  roles: readonly string[];
 }
 
 /** A written song order (spec §1.5). */
