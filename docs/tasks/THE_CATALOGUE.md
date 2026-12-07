@@ -559,12 +559,13 @@ pass" runs all of them.
 
 ### Checkpoint B = branch one: he hears a pinned progression (stop)
 - [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean (full suite, production bundle).
-- [ ] Look, on the dev server with `?debug`, on Kryndara (`?seed=kr1nd4ra&x=12&y=68`): `&pin=chorus:lift` opens on
+- [x] Look, on the dev server with `?debug`, on Kryndara (`?seed=kr1nd4ra&x=12&y=68`): `&pin=chorus:lift` opens on
       a chorus playing `lift`, and the chord line names its rows as they change; `&pin=bridge:far-side` opens on a
       bridge; `&pin=verseOutro:pre-chorus` on a verse outro; with no pin the world opens on its intro. Recorded as
-      seen or not seen in Results.
-- [ ] A production build ignores `?pin=` (the built bundle served, the same links: the opener's intro).
-- [ ] **Crawford pins a progression he knows and hears it where he asked for it.** Ear. **Stop here.**
+      seen or not seen in Results. (His look, 2026-12-07: Results, "Checkpoint B".)
+- [x] A production build ignores `?pin=` (checked in the bundle, not served: Results, "Checkpoint B").
+- [x] **Crawford pins a progression he knows and hears it where he asked for it.** Ear. **Stop here.** (Signed off
+      2026-12-07: Results, "Checkpoint B".)
 - [ ] His PR; branch one merges. His batches can begin.
 
 ---
@@ -1330,7 +1331,9 @@ Run 2026-12-06 on `feature/catalogue-pin` at Task 10 (3b66808c):
   [writing sheet](../reference/CATALOGUE_SHEET.md#how-to-pin-one) (Kryndara `chorus:lift`, Vessport Null
   `bridge:far-side`, Halcyon Drift `verseOutro:pre-chorus`) and Kryndara with no pin are his to open at the listen.
   Tasks 4 to 6 hold what they should show: the start on the pinned section, the song line's tail, the chord line.
-- **His listen:** not yet.
+- **His listen: signed off 2026-12-07.** His words, for every gate still open on both branches at once: "i've
+  listened to everything etc and am ready to sign off on all gates that were incomplete." He named no link and
+  moved nothing. The Look above is taken as seen on his word; Claude did not see it. Branch one is clear to merge.
 
 ## Risks and Mitigations
 
