@@ -1,7 +1,8 @@
 # Harmony System Guide
 
-The Harmony System is the **chord table**: twelve rows of eight note names in `src/engine/harmonySystem.ts`, read by
-row number. Which row a measure plays is the song form's: the section the measure falls in names a progression, and
+The Harmony System is the **chord table**: rows of eight note names in `src/engine/harmonySystem.ts`, read by row
+number. It holds twelve today and grows a row at the end for each new chord Crawford writes (roadmap 101,
+[Adding a chord](#adding-a-chord)). Which row a measure plays is the song form's: the section the measure falls in names a progression, and
 the progression names rows of this table (roadmap 97, [SONG_SYSTEM.md](SONG_SYSTEM.md)). Every section starts on its
 progression's first chord, and a chord lasts the section's hold: 1, 2 or 4 bars, by the tempo on the section's first
 bar. **This is a distinct clock from each locale's own visual day/night cycle** (a flat, universal
@@ -60,7 +61,7 @@ const HARMONY_PALETTES: EighthNotes[] = [
 
 The chord names are a reading of each row's eight notes (spec §1.3); the source stores the notes only. Slot 0 holds
 the note each row is built on. A plain array: nothing in the lookup assumes its length, so a table of any size works
-(docs/specs/archive/HARMONY_PALETTE_SEQUENCING.md). Until roadmap 97 the rows were played in a lap, two measures
+(docs/specs/archive/HARMONY_PALETTE_SEQUENCING.md), and the count is no longer twelve by rule (roadmap 101). Until roadmap 97 the rows were played in a lap, two measures
 each, the same in every world.
 
 ## API
@@ -69,7 +70,7 @@ each, the same in every world.
 
 ```typescript
 // Rows in the chord table: a progression names rows 0 to CHORD_ROW_COUNT - 1.
-export const CHORD_ROW_COUNT: number; // 12
+export const CHORD_ROW_COUNT: number; // the table's length: 12 today
 
 // One row of the chord table, as a copy of its eight note names. A row outside 0 to CHORD_ROW_COUNT - 1 wraps round
 // the table either way, so no read is undefined.
@@ -115,8 +116,8 @@ transport.scheduleRepeat((time: number) => {
 // stepNotes(at: MusicPosition, time: number): one store read for the world (its robots, its key, its song).
 const { roster, worldKey, song } = readWorld();
 // The chord of the section the measure falls in, at the engine's own tempo, read before the entries: a company's
-// chairs are moved on it (roadmap 99).
-const notes = chordRow(chordRowAt(song, at.measure, { bpm: engineBpm(), worldKey }));
+// chairs are moved on it (roadmap 99). On the dev server, under the `?pin=` read at boot (roadmap 101).
+const notes = chordRow(chordRowAt(song, at.measure, { bpm: engineBpm(), worldKey, pin: getSongPin() }));
 const events = entriesForStep(robotOf, worldKey, bpmTop, at, notes, seatsOn(at.measure, roster));
 events.forEach(({ robotId, event }) => {
   const noteName = notes[event.noteIndex];        // e.g. 'C'
@@ -169,18 +170,47 @@ position — they move with musical tempo, not real time. Facade/window lighting
 `src/constants/time.ts`, scaled by a single fixed `DAY_DURATION_MS`). The two are **not synchronized** — a BPM change
 changes how long a chord lasts but has no effect on the visual lighting cycle, and vice versa.
 
-## Row Design Guidelines
+## Adding a chord
 
-When adding a row to the chord table:
+Roadmap 101 (the catalogue, [spec](specs/THE_CATALOGUE.md) §1.3): Crawford writes progressions as chord names, and a
+name the table does not hold becomes a new row. The rows with their names, and how a batch is sent, are on the
+[writing sheet](reference/CATALOGUE_SHEET.md).
 
-1. **Use 8 notes exactly** (`EighthNotes` type enforces this)
-2. **No octave digits:** All entries are bare note names (`'C'`, `'Bb'`, `'F#'`). Octave is a robot-level attribute,
-   not a table concern.
-3. **Slot 0 is the note the row is built on;** a melody's slot numbers mean the same thing in every row.
-4. **Avoid extreme leaps:** Adjacent indices should be reasonably close in pitch character
-5. **Order means nothing on its own now:** a row is played only where a progression names it. Add the row at the end,
-   so every progression's row numbers keep their chords, then name it in a progression
-   ([SONG_SYSTEM.md](SONG_SYSTEM.md#a-progression)). A new chord row is one the spec asks Crawford about first.
+- **A new chord is a new row at the end** of `HARMONY_PALETTES`, its name in the row's comment, so every progression's
+  row numbers keep their chords. `CHORD_ROW_COUNT` follows the table. A row is played only where a progression names
+  it ([SONG_SYSTEM.md](SONG_SYSTEM.md#a-progression)).
+- **Changing a chord he has heard** is an edit to that row's eight notes, in place: every progression that names the
+  row changes with it.
+- **A struck chord's row stays** in the table until the catalogue is settled, so no row is renumbered mid-stage; one
+  tidy at the end, at his word, removes the rows no progression names and renumbers once.
+
+**The voicing rule** (a draft, Claude's; the spec's Q4). Where a voicing starts; his ear corrects it. It is the
+pattern rows 0 and 10 already follow exactly, and the others follow in part:
+
+| Place | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| Holds | the bass | the fifth | the third | a colour | a colour | the root | the third | the fifth |
+| Row 0, C major 9 | C | G | E | D | B | C | E | G |
+
+1. **Eight note names, no octave.** The first is the bass: the root, or the note after the slash. Octave is a
+   robot's, not the table's.
+2. **The second is the fifth.** When the bass is not the root, it is the root (row 3, G7 over F, has G there).
+3. **The third is the third,** or the fourth for a sus chord.
+4. **The fourth and fifth are the chord's colours** (its seventh, ninth, sixth or eleventh), the one in the chord's
+   name first. A chord with one colour repeats its third in the fifth place.
+5. **The last three go back to the root, the third and the fifth.**
+6. **Four to six different notes in all.** A chord written as a plain triad has three, so it takes one colour, the
+   ninth, in the fourth place (as row 4, G add 9, does), and he is told so.
+7. **No note the chord's name does not hold,** but rule 6's.
+8. **Flats for flat chords and sharps for sharp ones,** as the table spells them now.
+
+So F is voiced `F C A G A F A C` (rule 6's ninth) and E minor 7 `E B G D G E G B`. Why: a melody stores places, and
+the first three carry most of a tune (`NOTE_INDEX_WEIGHTS`), so a tune leans on the bass, the fifth and the third;
+and a chair harmonises by walking the chord's different notes (`chordLadder`), which four to six rungs keep from
+stretching.
+
+**The rule is not a test.** What the tests hold of every row, however many there are (`harmonySystem.test.ts`): eight
+names, each a letter A to G with only sharps or only flats after it; four to six different notes; no two rows alike.
 
 ## Index Safety
 
@@ -190,14 +220,18 @@ wraps any row number round the table, so a row read is never undefined.
 
 ## Testing
 
-`chordRow` is pure: call it with a row and compare with the table (`harmonySystem.test.ts`: a row read is a copy, and
-a row outside the table wraps). `chordRowAt` is tested with the form (`songForm.test.ts`). `processMelodyStep` and
+`chordRow` is pure: call it with a row and compare with the table (`harmonySystem.test.ts`: the twelve rows pinned as
+rows 0 to 11, a row read is a copy, and a row outside the table wraps round `CHORD_ROW_COUNT`; and the table as it
+grows, above, so a new row moves no case). `chordRowAt` is tested with the form (`songForm.test.ts`). `processMelodyStep` and
 `stepNotes` take a `MusicPosition`, so a test plays any measure and step directly, with no transport
 (`src/engine/AudioEngine.test.ts`'s `atStep(step, measure)` helper builds one); a note is pitched from the section's
 chord, and the first step of a new section from its first chord.
 
-**Debug display:** with `?debug` on, the overlay's song line shows the section and its hold
-([SONG_SYSTEM.md](SONG_SYSTEM.md#seeing-it-the-debug-line)). From the console:
+**Debug display:** with `?debug` on, the overlay's song line shows the section and its hold, and the chord line under
+it the chord playing: its place in the progression, the progression, its row and the row's eight notes, as
+`chord 2/4 · lift · row 4 · G D B A B D A G` ([SONG_SYSTEM.md](SONG_SYSTEM.md#seeing-it-the-debug-line)). On the dev
+server `?pin=` plays a named progression where it is asked for ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-pin)). From the
+console:
 ```typescript
 import { getCurrentMeasure } from '../engine/beatClock';
 import { chordRow } from '../engine/harmonySystem';

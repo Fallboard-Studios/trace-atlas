@@ -11,6 +11,7 @@ import {
 import { getCurrentMeasure, subscribeToMeasure } from '../../engine/beatClock';
 import { useAttenuationStyleStore, selectCurrentAttenuationStyle } from '../../stores/attenuationStyleStore';
 import { useLocaleStore } from '../../stores/localeStore';
+import { getSongPin } from '../../utils/debugParams';
 
 import { buildHudLines, hudStatus } from './hudLines';
 import './AudioDebugHud.css';
@@ -49,7 +50,9 @@ export function AudioDebugHud() {
 
   // Derived from the last sample (not performance.now() during render, which would be impure).
   const uptimeMs = Math.max(0, (snapshot.timing.last?.wallMs ?? snapshot.timing.startWallMs) - snapshot.timing.startWallMs);
-  const lines = buildHudLines(snapshot, { seed: styleName, x: coordinates?.x, y: coordinates?.y, song, measure, robots }, uptimeMs);
+  // The dev server's `?pin=` (docs/specs/THE_CATALOGUE.md §1.6), read at boot: the song and chord lines read the pinned song.
+  const pin = getSongPin();
+  const lines = buildHudLines(snapshot, { seed: styleName, x: coordinates?.x, y: coordinates?.y, song, measure, robots, pin }, uptimeMs);
   const bad = hudStatus(snapshot) === 'bad';
 
   return (

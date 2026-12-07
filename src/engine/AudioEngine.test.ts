@@ -335,7 +335,7 @@ import { volumePositionToGain } from './audioEngine/volumeTaper';
 import { BEHIND_VOLUME, HEADROOM_TRIM_GAIN, HIGHLIGHT_DIP_GAIN, robotBusGain } from './audioEngine/headroom';
 import { precomputeDataX } from '../utils/getSeededVal';
 import { robotSendLevels } from '../data/robotSends';
-import type { LaidGroup, LaidSection, SongState } from '../types/song';
+import type { LaidGroup, LaidSection, SongPin, SongState } from '../types/song';
 import type { Part } from './sectionGroups';
 
 /** Shared placeholder ADSR for tests that don't care about specific envelope values —
@@ -7875,6 +7875,42 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       expect(stepNotes(atStep(1, 5), 0).map((n) => n.note)).toEqual([pitch(0, 0)]);
       expect(stepNotes(atStep(1, 40), 0).map((n) => n.note)).toEqual([pitch(0, 0)]);
       expect(harmony.chordRow).toHaveBeenLastCalledWith(0);
+    });
+
+    // The catalogue, Task 5 (docs/specs/THE_CATALOGUE.md §1.6): the engine hands the pin read at boot to the form, for the
+    // chord and for the section it lays a bar ahead.
+    describe('under a pin read at boot (the catalogue, Task 5)', () => {
+      /** The pin the engine reads, on the fresh debugParams it imported. */
+      async function pinned(pin: SongPin) {
+        const debug = await import('../utils/debugParams');
+        vi.spyOn(debug, 'getSongPin').mockReturnValue(pin);
+      }
+
+      it("a note plays the pinned progression's chord", async () => {
+        const { AudioEngine, stepNotes, pitch } = await setupWithSong([robotFixture('r')], INTRO);
+        await pinned({ progressions: { intro: 'far-side' }, opensOn: 'intro' });
+        AudioEngine.registerRobotMelody('r', [eventFixture({ startStep: 1, noteIndex: 0, octave: 4 })] as never);
+        // Measure 5: far-side's third chord (rows 6, 7, 8, 9), row 8; the intro as drawn plays row 4 there.
+        expect(pitch(8, 0)).not.toBe(pitch(4, 0));
+        expect(stepNotes(atStep(1, 5), 0).map((n) => n.note)).toEqual([pitch(8, 0)]);
+        // Measure 7: its fourth, row 9; the intro as drawn starts its second pass there, row 0.
+        expect(pitch(9, 0)).not.toBe(pitch(0, 0));
+        expect(stepNotes(atStep(1, 7), 0).map((n) => n.note)).toEqual([pitch(9, 0)]);
+      });
+
+      it('the section laid a bar ahead is the pinned song s', async () => {
+        const robots = [robotFixture('a'), robotFixture('b')];
+        const { sectionOn } = await setupWithSong(robots, INTRO);
+        const pin: SongPin = { progressions: { chorus: 'long-climb' }, opensOn: 'chorus' };
+        await pinned(pin);
+        const { stepSong } = await import('./songForm');
+        const world = { roster: robots as never, worldKey: 'testLocale', song: INTRO };
+        const env = { bpm: 120, worldKey: 'testLocale' };
+        const ahead = sectionOn(12, world)!;
+        expect(ahead).toEqual(stepSong(INTRO, 12, { ...env, pin }, world.roster));
+        // Not the chorus as drawn: five chords, so other bars.
+        expect(ahead.section.bars).not.toBe(stepSong(INTRO, 12, env, world.roster).section.bars);
+      });
     });
   });
 

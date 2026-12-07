@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CHORD_ROW_COUNT, chordLadder, chordRow, stepInPalette } from './harmonySystem';
+import { CHORD_ROW_COUNT, chordLadder, chordRow, pitchClass, stepInPalette } from './harmonySystem';
 
 // The chord table read by row (docs/specs/SONG_FORM.md §1.3, §1.10): a progression names rows, so a row is read by
 // its number, not by a measure's lap. The lap (paletteForMeasure and its two measures a row) went with roadmap 97
@@ -22,10 +22,12 @@ describe('chordRow', () => {
     ['E', 'C', 'G#', 'D', 'Bb', 'E', 'G#', 'B'],
   ];
   const C_ROW = ROWS[0];
-  const E7_ROW = ROWS[11];
 
-  it('holds twelve rows', () => {
-    expect(CHORD_ROW_COUNT).toBe(12);
+  // The catalogue, Task 7 (docs/specs/THE_CATALOGUE.md §1.3, §5.1): the table grows a row at the end for each new
+  // chord, so the count and the wrap follow CHORD_ROW_COUNT and the twelve rows above stay pinned as rows 0 to 11.
+  // Was "holds twelve rows", CHORD_ROW_COUNT 12.
+  it('holds the twelve rows pinned above, and any added after them', () => {
+    expect(CHORD_ROW_COUNT).toBeGreaterThanOrEqual(ROWS.length);
   });
 
   it.each(ROWS.map((row, i) => [i, row]))('reads row %i as written, eight note names', (i, row) => {
@@ -39,13 +41,46 @@ describe('chordRow', () => {
     expect(chordRow(4)).toEqual(ROWS[4]);
   });
 
-  it('wraps a row outside 0 to 11 round the table, both ways, so no read is undefined', () => {
-    expect(chordRow(12)).toEqual(C_ROW);
-    expect(chordRow(23)).toEqual(E7_ROW);
-    expect(chordRow(25)).toEqual(chordRow(1));
-    expect(chordRow(-1)).toEqual(E7_ROW);
-    expect(chordRow(-12)).toEqual(C_ROW);
-    expect(chordRow(-13)).toEqual(E7_ROW);
+  // Was pinned on twelve rows (chordRow(12) the C row, chordRow(-1) the E7 row); now on CHORD_ROW_COUNT (Task 7).
+  it('wraps a row outside 0 to CHORD_ROW_COUNT - 1 round the table, both ways, so no read is undefined', () => {
+    const n = CHORD_ROW_COUNT;
+    const last = chordRow(n - 1);
+    expect(chordRow(n)).toEqual(C_ROW);
+    expect(chordRow(2 * n - 1)).toEqual(last);
+    expect(chordRow(n + 1)).toEqual(chordRow(1));
+    expect(chordRow(-1)).toEqual(last);
+    expect(chordRow(-n)).toEqual(C_ROW);
+    expect(chordRow(-n - 1)).toEqual(last);
+  });
+});
+
+// The catalogue, Task 7 (docs/specs/THE_CATALOGUE.md §1.3, §5.1): what every row of the chord table holds, however
+// many there are, so a batch that adds a malformed or doubled row fails here.
+describe('the chord table as it grows (the catalogue, Task 7)', () => {
+  const rows = Array.from({ length: CHORD_ROW_COUNT }, (_, i) => chordRow(i));
+
+  it('every row holds eight names, each a letter A to G with only sharps or only flats after it', () => {
+    for (const [i, row] of rows.entries()) {
+      expect(row, `row ${i}`).toHaveLength(8);
+      for (const name of row) expect(name, `row ${i}`).toMatch(/^[A-G](#+|b+)?$/);
+    }
+  });
+
+  it('every row has four to six different notes', () => {
+    for (const [i, row] of rows.entries()) {
+      const notes = new Set(row.map(pitchClass)).size;
+      expect(notes, `row ${i}: ${row.join(' ')}`).toBeGreaterThanOrEqual(4);
+      expect(notes, `row ${i}: ${row.join(' ')}`).toBeLessThanOrEqual(6);
+    }
+  });
+
+  it('no two rows hold the same eight', () => {
+    const seen = new Map<string, number>();
+    for (const [i, row] of rows.entries()) {
+      const key = row.join(' ');
+      expect(seen.get(key), `row ${i} is row ${seen.get(key)}`).toBeUndefined();
+      seen.set(key, i);
+    }
   });
 });
 

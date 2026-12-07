@@ -9,6 +9,8 @@ import {
   parseNotesParam,
   parseFloorParam,
   readFloorOff,
+  parsePinParam,
+  readSongPin,
 } from './debugParams';
 
 // ========================================
@@ -110,6 +112,156 @@ describe('readFloorOff (?floor=off, on the dev server only)', () => {
   });
 });
 
+describe('parsePinParam (?pin=, docs/specs/THE_CATALOGUE.md §1.6)', () => {
+  it('reads a section type pin, an ending and a doubled chorus, each alone', () => {
+    expect(parsePinParam('chorus:lift')).toEqual({
+      progressions: { chorus: 'lift' },
+      opensOn: 'chorus',
+    });
+    expect(parsePinParam('end:fade')).toEqual({ progressions: {}, ending: 'fade', opensOn: 'end' });
+    expect(parsePinParam('double')).toEqual({ progressions: {}, doubled: true, opensOn: 'double' });
+  });
+
+  it('reads the three together, and opens on the first part written', () => {
+    const body = { progressions: { chorus: 'lift' }, ending: 'fade', doubled: true };
+    expect(parsePinParam('chorus:lift,end:fade,double')).toEqual({ ...body, opensOn: 'chorus' });
+    expect(parsePinParam('end:fade,double,chorus:lift')).toEqual({ ...body, opensOn: 'end' });
+    expect(parsePinParam('double,chorus:lift,end:fade')).toEqual({ ...body, opensOn: 'double' });
+  });
+
+  it('reads two section types side by side', () => {
+    expect(parsePinParam('bridge:far-side,chorus:lift')).toEqual({
+      progressions: { bridge: 'far-side', chorus: 'lift' },
+      opensOn: 'bridge',
+    });
+  });
+
+  it('trims each part and each side, and skips empty parts', () => {
+    expect(parsePinParam(' chorus : lift , double ')).toEqual({
+      progressions: { chorus: 'lift' },
+      doubled: true,
+      opensOn: 'chorus',
+    });
+    expect(parsePinParam(',chorus:lift,,double,')).toEqual({
+      progressions: { chorus: 'lift' },
+      doubled: true,
+      opensOn: 'chorus',
+    });
+  });
+
+  it('reads nothing from an absent, empty or malformed pin', () => {
+    expect(parsePinParam(null)).toBeNull();
+    expect(parsePinParam(undefined)).toBeNull();
+    for (const raw of [
+      '',
+      ' ',
+      ',',
+      ',,',
+      'chorus',
+      'chorus:',
+      ':lift',
+      ':',
+      'end:',
+      'end',
+      'doubled',
+      'Double',
+      'double:x',
+    ]) {
+      expect(parsePinParam(raw), JSON.stringify(raw)).toBeNull();
+    }
+  });
+
+  it('drops a malformed part, keeps the rest, and opens on the first part kept', () => {
+    expect(parsePinParam('chorus,verse:lift')).toEqual({
+      progressions: { verse: 'lift' },
+      opensOn: 'verse',
+    });
+    expect(parsePinParam(':lift,end:thin')).toEqual({
+      progressions: {},
+      ending: 'thin',
+      opensOn: 'end',
+    });
+    expect(parsePinParam('double:x,bridge:far-side')).toEqual({
+      progressions: { bridge: 'far-side' },
+      opensOn: 'bridge',
+    });
+  });
+
+  it('keeps the first part for a type or an ending read twice', () => {
+    expect(parsePinParam('chorus:lift,chorus:flat-side')).toEqual({
+      progressions: { chorus: 'lift' },
+      opensOn: 'chorus',
+    });
+    expect(parsePinParam('end:thin,end:fade')).toEqual({
+      progressions: {},
+      ending: 'thin',
+      opensOn: 'end',
+    });
+    expect(parsePinParam('double,double,chorus:lift')).toEqual({
+      progressions: { chorus: 'lift' },
+      doubled: true,
+      opensOn: 'double',
+    });
+  });
+
+  it('keeps a type and an id as written, capitals and all, and an id may hold a colon', () => {
+    expect(parsePinParam('verseOutro:pre-chorus')).toEqual({
+      progressions: { verseOutro: 'pre-chorus' },
+      opensOn: 'verseOutro',
+    });
+    expect(parsePinParam('Chorus:Lift')).toEqual({
+      progressions: { Chorus: 'Lift' },
+      opensOn: 'Chorus',
+    });
+    expect(parsePinParam('chorus:a:b')).toEqual({
+      progressions: { chorus: 'a:b' },
+      opensOn: 'chorus',
+    });
+  });
+
+  it('parses parts the tables would not know: the form ignores them, not the parse', () => {
+    expect(parsePinParam('bogus:thing')).toEqual({
+      progressions: { bogus: 'thing' },
+      opensOn: 'bogus',
+    });
+    expect(parsePinParam('end:loud')).toEqual({ progressions: {}, ending: 'loud', opensOn: 'end' });
+  });
+
+  it('reads a type named like an object property as a type of its own', () => {
+    const pin = parsePinParam(
+      'constructor:lift,toString:far-side,constructor:flat-side,__proto__:drift'
+    );
+    expect(pin?.opensOn).toBe('constructor');
+    expect(Object.keys(pin?.progressions ?? {})).toEqual(['constructor', 'toString', '__proto__']);
+    expect(pin?.progressions.constructor).toBe('lift');
+    expect(Object.getOwnPropertyDescriptor(pin?.progressions, '__proto__')?.value).toBe('drift');
+  });
+});
+
+describe('readSongPin (?pin=, on the dev server only)', () => {
+  it('reads ?pin= from a query string when the dev flag is on', () => {
+    expect(readSongPin('?seed=kr1nd4ra&x=12&y=68&debug&pin=chorus:lift', true)).toEqual({
+      progressions: { chorus: 'lift' },
+      opensOn: 'chorus',
+    });
+    expect(readSongPin('?pin=chorus%3Alift%2Cend%3Afade', true)).toEqual({
+      progressions: { chorus: 'lift' },
+      ending: 'fade',
+      opensOn: 'chorus',
+    });
+    expect(readSongPin('', true)).toBeNull();
+    expect(readSongPin('?pin', true)).toBeNull();
+    expect(readSongPin('?pin=chorus', true)).toBeNull();
+    expect(readSongPin('?debug&floor=off', true)).toBeNull();
+  });
+
+  it('reads no pin with the dev flag off, whatever the query says', () => {
+    for (const query of ['?pin=chorus:lift', '?debug&pin=end:fade,double', '', '?pin=double']) {
+      expect(readSongPin(query, false), query).toBeNull();
+    }
+  });
+});
+
 describe('boot-time URL params', () => {
   afterEach(() => {
     window.history.replaceState({}, '', '/');
@@ -167,6 +319,46 @@ describe('boot-time URL params', () => {
     } finally {
       vi.doUnmock('../constants');
     }
+  });
+
+  it('reads ?pin= at boot on the dev server alone (the catalogue, Task 1)', async () => {
+    expect((await loadFreshWithQuery('')).getSongPin()).toBeNull();
+    expect((await loadFreshWithQuery('?debug&pin=chorus')).getSongPin()).toBeNull();
+    const pinned = await loadFreshWithQuery(
+      '?seed=kr1nd4ra&x=12&y=68&debug&pin=bridge:far-side,end:thin'
+    );
+    expect(pinned.getSongPin()).toEqual({
+      progressions: { bridge: 'far-side' },
+      ending: 'thin',
+      opensOn: 'bridge',
+    });
+    expect(pinned.isDebugEnabled()).toBe(true);
+    vi.doMock('../constants', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('../constants')>()),
+      DEV_TUNING: false,
+    }));
+    try {
+      const built = await loadFreshWithQuery('?pin=chorus:lift&debug');
+      expect(built.getSongPin()).toBeNull();
+      expect(built.isDebugEnabled()).toBe(true);
+    } finally {
+      vi.doUnmock('../constants');
+    }
+  });
+
+  it('hands back a pin whose change does not reach the next read', async () => {
+    const fresh = await loadFreshWithQuery('?pin=chorus:lift,double');
+    const first = fresh.getSongPin();
+    if (!first) throw new Error('no pin read');
+    (first.progressions as Record<string, string>).chorus = 'flat-side';
+    (first.progressions as Record<string, string>).bridge = 'far-side';
+    first.opensOn = 'end';
+    first.ending = 'fade';
+    expect(fresh.getSongPin()).toEqual({
+      progressions: { chorus: 'lift' },
+      doubled: true,
+      opensOn: 'chorus',
+    });
   });
 
   it('ignores an invalid ?latency= value', async () => {

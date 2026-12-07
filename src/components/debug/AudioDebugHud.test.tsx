@@ -9,6 +9,7 @@ import { initDiagState } from '../../utils/audioHealth';
 import type { DiagSnapshot } from '../../engine/audioDiagnostics';
 import { useAttenuationStyleStore, DEFAULT_PELAGOS } from '../../stores/attenuationStyleStore';
 import { useLocaleStore, DEFAULT_LOCALE, DEFAULT_LOCALE_ID } from '../../stores/localeStore';
+import * as debugParams from '../../utils/debugParams';
 
 // ========================================
 // MOCKS
@@ -216,6 +217,21 @@ describe('AudioDebugHud', () => {
       useLocaleStore.setState({ locales: { [DEFAULT_LOCALE_ID]: { ...DEFAULT_LOCALE, coordinates: { x: 0, y: 0 } } } });
       const { container } = render(<AudioDebugHud />);
       expect(songText(container)).toBe('song -');
+    });
+
+    // The catalogue, Task 6 (docs/specs/THE_CATALOGUE.md §1.6, §1.14): the overlay hands in the pin read at boot, so the
+    // song line and the chord line read the pinned song.
+    it('reads the pin read at boot: the song line s tail and the chord line s progression', () => {
+      const spy = vi.spyOn(debugParams, 'getSongPin').mockReturnValue({ progressions: { intro: 'far-side' }, opensOn: 'intro' });
+      try {
+        clock.measure = 104;
+        const { container } = render(<AudioDebugHud />);
+        expect(songText(container)).toMatch(/^song 0 · intro 1\/\d+ · bar 5\/12 · hold 2 · out 2 · pin intro:far-side$/);
+        const chord = [...container.querySelectorAll('.audio-debug-hud > div')].map((d) => d.textContent!).find((t) => t.startsWith('chord '));
+        expect(chord).toMatch(/^chord 3\/4 · far-side · row 8 · /);
+      } finally {
+        spy.mockRestore();
+      }
     });
   });
 

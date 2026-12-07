@@ -10,8 +10,10 @@ import { groupsOutOn, outOn, ownIds, partsAt } from '../../engine/sectionGroups'
 import { ratingAt } from '../../engine/songMap';
 import { worldKeyOf } from '../../utils/worldKey';
 import { seatsAt, type SeatRole } from '../../engine/companySeats';
+import { chordRow } from '../../engine/harmonySystem';
+import { PROGRESSIONS } from '../../data/songTables';
 import type { Robot } from '../../types/Robot';
-import type { SongState } from '../../types/song';
+import type { SongPin, SongSection, SongState } from '../../types/song';
 
 // ========================================
 // TYPES
@@ -21,8 +23,8 @@ import type { SongState } from '../../types/song';
 export type HudRobot = Pick<Robot, 'id' | 'name' | 'companyId' | 'docking' | 'activity'>;
 
 /** What world this session loaded — printed so a screenshot of the HUD identifies it — and where it is in its setlist:
- *  the locale's song and the current measure (roadmap 97), each absent when there is none; and its roster in order,
- *  for the seats (roadmap 99). */
+ *  the locale's song and the current measure (roadmap 97), each absent when there is none; its roster in order, for
+ *  the seats (roadmap 99); and the dev server's `?pin=` (docs/specs/THE_CATALOGUE.md §1.6), absent or null for none. */
 export interface HudWorld {
   seed: string | null;
   x: number | undefined;
@@ -30,6 +32,7 @@ export interface HudWorld {
   song?: SongState;
   measure?: number;
   robots?: readonly HudRobot[];
+  pin?: SongPin | null;
 }
 
 // ========================================
@@ -125,21 +128,64 @@ function underrunLine({ playback }: DiagInfo): string {
   return `underruns ${events} (${withUnit(msNum(playback.underrunDuration))}) · lat ${withUnit(msNum(playback.averageLatency))} (${range})`;
 }
 
+/** The sections of the song `world` is playing, as the form gives them under the world's pin; none without a song or
+ *  coordinates (the shape is read from the world's key). */
+function sectionsOf({ song, x, y, pin }: HudWorld): readonly SongSection[] | undefined {
+  if (!song || x === undefined || y === undefined) return undefined;
+  return songOf(worldKeyOf({ x, y }), song.songIndex, pin).sections;
+}
+
+/** A progression's chord-table rows, by id; none for an id no progression has. */
+const rowsOf = (progressionId: string): readonly number[] => PROGRESSIONS.find((p) => p.id === progressionId)?.chords ?? [];
+
 /**
  * Where the world is in its setlist, in one line (docs/specs/SONG_FORM.md §7.1 A17): the song's number (0 is the
  * opener), the section's type and its place in the song's shape, the bar in the section, the hold and the robots the
  * section has out on the bar (`outOn`, docs/specs/HOW_BUSY.md §1.14), as `song 2 · chorus 4/8 · bar 5/16 · hold 2 ·
  * out 7`. In a gap, `song 2 · gap · bar 3/9`. A dash with no song, no measure or no coordinates (the shape is read from
- * the world's key).
+ * the world's key). In a pinned world (docs/specs/THE_CATALOGUE.md §1.6, §1.14) the song is the pinned one, and a
+ * section that plays a pinned progression ends ` · pin <type>:<id>`; such a line may run past the overlay's 52 columns
+ * and wraps.
  */
-function songLine({ song, measure, x, y }: HudWorld): string {
-  if (!song || measure === undefined || x === undefined || y === undefined) return `song ${DASH}`;
+function songLine(world: HudWorld): string {
+  const { song, measure, pin } = world;
+  const sections = sectionsOf(world);
+  if (!song || measure === undefined || !sections) return `song ${DASH}`;
   const { section } = song;
-  const sections = songOf(worldKeyOf({ x, y }), song.songIndex).sections;
   const bar = `bar ${measure - section.start + 1}/${section.bars}`;
-  const type = sections[section.index]?.type;
-  if (!type) return `song ${song.songIndex} · gap · ${bar}`;
-  return `song ${song.songIndex} · ${type} ${section.index + 1}/${sections.length} · ${bar} · hold ${section.hold} · out ${outOn(section, measure).length}`;
+  const played = sections[section.index];
+  if (!played) return `song ${song.songIndex} · gap · ${bar}`;
+  const { type, progressionId } = played;
+  const tail = pin?.progressions[type] === progressionId ? ` · pin ${type}:${progressionId}` : '';
+  return `song ${song.songIndex} · ${type} ${section.index + 1}/${sections.length} · ${bar} · hold ${section.hold} · out ${outOn(section, measure).length}${tail}`;
+}
+
+/**
+ * The chord playing, in one line (docs/specs/THE_CATALOGUE.md §1.14, A16): its place in the progression, the
+ * progression's id, its chord-table row and the row's eight notes, as `chord 2/4 · lift · row 4 · G D B A B D A G`,
+ * read from the locale's laid section as chordRowAt reads it (chord floor((measure − first bar) ÷ hold), round the
+ * progression). In a break, the chord held, the song's last progression on its last row: `chord held · close · row 0 ·
+ * C G E D B C E G`. A dash with no song, no measure or no coordinates.
+ */
+function chordLine(world: HudWorld): string {
+  const { song, measure } = world;
+  const sections = sectionsOf(world);
+  if (!song || measure === undefined || !sections || sections.length === 0) return `chord ${DASH}`;
+  const notes = (row: number) => chordRow(row).join(' ');
+  const { section } = song;
+  const played = sections[section.index];
+  if (!played) {
+    const { progressionId } = sections[sections.length - 1];
+    const rows = rowsOf(progressionId);
+    if (rows.length === 0) return `chord ${DASH}`;
+    const row = rows[rows.length - 1];
+    return `chord held · ${progressionId} · row ${row} · ${notes(row)}`;
+  }
+  const rows = rowsOf(played.progressionId);
+  if (rows.length === 0) return `chord ${DASH}`;
+  const place = Math.max(0, Math.floor((measure - section.start) / section.hold)) % rows.length;
+  const row = rows[place];
+  return `chord ${place + 1}/${rows.length} · ${played.progressionId} · row ${row} · ${notes(row)}`;
 }
 
 /**
@@ -211,6 +257,7 @@ export function buildHudLines(snapshot: DiagSnapshot, world: HudWorld, uptimeMs:
     outputLine(info),
     underrunLine(info),
     songLine(world),
+    chordLine(world),
     busyLine(world),
     seatsLine(world),
   ];

@@ -85,6 +85,19 @@ export interface LaidSection {
   groups: LaidGroup[];
 }
 
+/** What `?pin=` asks for (docs/specs/THE_CATALOGUE.md §1.6), as parsed. Developer-only: never stored, saved, linked
+ *  or shown. Nothing in it is checked against the tables: the form ignores what it does not know. */
+export interface SongPin {
+  /** Section type to progression id, both as written. */
+  progressions: Readonly<Record<string, string>>;
+  /** The ending asked for, as written (`outro`, `thin` or `fade` are the ones the form knows). */
+  ending?: string;
+  /** Every song with two choruses doubles its last. */
+  doubled?: true;
+  /** The first part kept, which the world opens on: a section type, `'end'` or `'double'`. */
+  opensOn: string;
+}
+
 /** Where a world is in its setlist (spec §1.11). Live state like `docking`: never saved, linked or shown. */
 export interface SongState {
   /** Songs begun since the world started; 0 is the opener. */

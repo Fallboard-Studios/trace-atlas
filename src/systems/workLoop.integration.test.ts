@@ -280,8 +280,10 @@ const activitiesAfter = (trace: Event[], from: number) => trace.slice(from).map(
 // ========================================
 beforeAll(() => {
   gsap.globalTimeline.pause();
+  // (3, 8): its opener lays the groups "one bar line, by the form" reads, at 60 and 200 BPM. (3, 7) did until the
+  // deal (THE_CATALOGUE Task 2) gave it other songs.
   useLocaleStore.getState().addLocale('pelagos', {
-    id: 'work-loop-integration-world', attenuationStyleId: 'pelagos', name: 'w', coordinates: { x: 3, y: 7 },
+    id: 'work-loop-integration-world', attenuationStyleId: 'pelagos', name: 'w', coordinates: { x: 3, y: 8 },
     dayStartTimestamp: 0, createdAtMeasure: 0, robots: [], actors: [], companies: [],
   });
   WORLD = placeDistrict('work-loop-integration-world');

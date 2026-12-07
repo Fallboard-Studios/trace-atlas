@@ -26,9 +26,11 @@ import {
   DEFAULT_JOURNEY_MAX_INTENSITY,
 } from '../constants';
 import { worldKeyOf } from '../utils/worldKey';
-import { entranceOf, forecast, openSong, runEnd } from '../engine/songForm';
+import { entranceOf, forecast, openSong, pinFaults, runEnd } from '../engine/songForm';
 import { outOn } from '../engine/sectionGroups';
-import type { LaidGroup, LaidSection, SongState } from '../types/song';
+import type { LaidGroup, LaidSection, SongPin, SongState } from '../types/song';
+import { getSongPin } from '../utils/debugParams';
+import { devWarn } from '../utils/helpers';
 import { recordByField, robotSendLevels, type RobotSendField } from '../data/robotSends';
 import { currentSongBands, getBand } from '../data/bands/loadingContext';
 import type { SongBands } from '../data/bands/bandKeys';
@@ -838,7 +840,8 @@ export type StartSection = Omit<LaidSection, 'groups'> & { groups: StartGroup[] 
 
 /**
  * The start of a world on its opener, per roster index (spec §1.11). Pure, from the noise map alone. The opener's
- * first section is laid out on `startMeasure` at `bpm` in `bands` (openSong; Classic's with none, HOW_BUSY §1.3); the
+ * first section is laid out on `startMeasure` at `bpm` in `bands` (openSong; Classic's with none, HOW_BUSY §1.3), or
+ * under a `pin` the section openSong opens a pinned world on (docs/specs/THE_CATALOGUE.md §1.6); the
  * robots its groups have out on that bar (outOn, HOW_BUSY §1.11) start Active at 100, everyone else Docked at its own
  * 'roster.dockedBattery' draw. Each robot carries the moves the song step writes, by the step's own rule (runEnd,
  * entranceOf): an out robot's exit on the last bar of its run, a home robot's entrance on the first bar of its first
@@ -847,13 +850,19 @@ export type StartSection = Omit<LaidSection, 'groups'> & { groups: StartGroup[] 
  */
 export function generateSongStart(
   noiseMap: NoiseFunction2D,
-  { bpm, worldKey, startMeasure, bands }: { bpm: number; worldKey: string; startMeasure: number; bands?: SongBands },
+  {
+    bpm,
+    worldKey,
+    startMeasure,
+    bands,
+    pin,
+  }: { bpm: number; worldKey: string; startMeasure: number; bands?: SongBands; pin?: SongPin | null },
 ): { entries: SongStartEntry[]; section: StartSection } {
   const companyOf = companyIdsByIndex(noiseMap);
   // Ids of the start's own, read back to indices through `indexOf` and never seen outside it.
   const roster = Array.from({ length: MAX_ROBOTS }, (_, i) => ({ id: `start-${i}`, companyId: companyOf.get(i) }));
   const indexOf = new Map(roster.map(({ id }, i) => [id, i]));
-  const env = { bpm, worldKey, ...(bands ? { bands } : {}) };
+  const env = { bpm, worldKey, ...(bands ? { bands } : {}), ...(pin ? { pin } : {}) };
   const song = openSong(startMeasure, env, roster);
   const sections = [song.section, ...forecast(song, env, roster)];
   const out = new Set(outOn(song.section, startMeasure));
@@ -922,7 +931,9 @@ export function spawnInitialRoster(localeId: string, { bpm = START_DEFAULT_BPM }
   const founderSet = founderIndices(membership);
 
   // A world starts on its opener (roadmap 97, spec §1.11), from the noise map at the tempo the caller hands in, the
-  // world's key, the measure it was created at and the installed theme's song bands (HOW_BUSY §1.3).
+  // world's key, the measure it was created at, the installed theme's song bands (HOW_BUSY §1.3) and the dev server's
+  // `?pin=` (THE_CATALOGUE §1.6), which starts it on the pinned section.
+  const pin = getSongPin();
   const start =
     noiseMap && locale
       ? generateSongStart(noiseMap, {
@@ -930,11 +941,15 @@ export function spawnInitialRoster(localeId: string, { bpm = START_DEFAULT_BPM }
           worldKey: worldKeyOf(locale.coordinates),
           startMeasure: locale.createdAtMeasure ?? 0,
           bands: currentSongBands(),
+          pin,
         })
       : undefined;
 
   // No locale, nothing to spawn into: the store drops a robot with no locale.
   if (!start) return;
+
+  // What the pin names that the tables do not know is ignored by the form, and said here, once a world.
+  for (const fault of pinFaults(pin)) devWarn(fault);
 
   for (let i = 0; i < MAX_ROBOTS; i++) {
     spawnRobot(localeId, {

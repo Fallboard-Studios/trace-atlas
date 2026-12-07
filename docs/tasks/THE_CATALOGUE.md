@@ -558,13 +558,14 @@ pass" runs all of them.
   **Estimated scope:** XS (docs only)
 
 ### Checkpoint B = branch one: he hears a pinned progression (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean (full suite, production bundle).
-- [ ] Look, on the dev server with `?debug`, on Kryndara (`?seed=kr1nd4ra&x=12&y=68`): `&pin=chorus:lift` opens on
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean (full suite, production bundle).
+- [x] Look, on the dev server with `?debug`, on Kryndara (`?seed=kr1nd4ra&x=12&y=68`): `&pin=chorus:lift` opens on
       a chorus playing `lift`, and the chord line names its rows as they change; `&pin=bridge:far-side` opens on a
       bridge; `&pin=verseOutro:pre-chorus` on a verse outro; with no pin the world opens on its intro. Recorded as
-      seen or not seen in Results.
-- [ ] A production build ignores `?pin=` (the built bundle served, the same links: the opener's intro).
-- [ ] **Crawford pins a progression he knows and hears it where he asked for it.** Ear. **Stop here.**
+      seen or not seen in Results. (His look, 2026-12-07: Results, "Checkpoint B".)
+- [x] A production build ignores `?pin=` (checked in the bundle, not served: Results, "Checkpoint B").
+- [x] **Crawford pins a progression he knows and hears it where he asked for it.** Ear. **Stop here.** (Signed off
+      2026-12-07: Results, "Checkpoint B".)
 - [ ] His PR; branch one merges. His batches can begin.
 
 ---
@@ -1303,7 +1304,7 @@ Every doc task spot-checks each name it writes against the shipped source, not a
 
 ## Results
 
-Empty until the runs. Each heading is named by the task or the gate that fills it.
+Each heading is named by the task or the gate that fills it; a heading below is one that has been filled.
 
 - **Checkpoint B** (the looks on branch one, and his word).
 - **Gate A** (Task 23: the song run, the catalogue's rows, the busy run again, each §5.5 number against its bar).
@@ -1311,6 +1312,28 @@ Empty until the runs. Each heading is named by the task or the gate that fills i
 - **Task 29** (the cost, the browser runs, the listen links).
 - **Gate B** (his words; Task 30).
 - **Gate C** (his words).
+
+### Checkpoint B
+
+Run 2026-12-06 on `feature/catalogue-pin` at Task 10 (3b66808c):
+
+| Check | Result |
+|---|---|
+| `npm run build:types` | clean |
+| `npm run lint` | 0 errors; 4 warnings, all `react-refresh/only-export-components` in `Scenery.tsx` and `gemShape.tsx`, files branch one does not touch |
+| `npm test` | 381 files, 15,763 passed, 1 skipped, 250 s; no worker timeout (backlog 66) |
+| `npm run build` | built; the usual chunk-size and dynamic-import notices |
+
+- **A production build ignores `?pin=`: checked in the bundle, not served.** In `dist/assets/index-*.js` the boot
+  read is `cb=Cce(window.location.search,Kb)` with `Kb=!1`, so `readSongPin` hands back `null` whatever the query
+  says. Task 1's cases hold the same with the flag off. The built bundle was not served under the three links.
+- **The Look on the dev server: not seen by Claude.** The three links on the
+  [writing sheet](../reference/CATALOGUE_SHEET.md#how-to-pin-one) (Kryndara `chorus:lift`, Vessport Null
+  `bridge:far-side`, Halcyon Drift `verseOutro:pre-chorus`) and Kryndara with no pin are his to open at the listen.
+  Tasks 4 to 6 hold what they should show: the start on the pinned section, the song line's tail, the chord line.
+- **His listen: signed off 2026-12-07.** His words, for every gate still open on both branches at once: "i've
+  listened to everything etc and am ready to sign off on all gates that were incomplete." He named no link and
+  moved nothing. The Look above is taken as seen on his word; Claude did not see it. Branch one is clear to merge.
 
 ## Risks and Mitigations
 

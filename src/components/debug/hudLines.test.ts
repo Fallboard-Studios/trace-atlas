@@ -7,8 +7,11 @@ import { buildHudLines, hudStatus } from './hudLines';
 import { BYPASS_KEYS } from '../../engine/audioEngine/bypassCell';
 import { initDiagState, type DiagState } from '../../utils/audioHealth';
 import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
-import { songOf } from '../../engine/songForm';
-import type { LaidGroup, SongState } from '../../types/song';
+import { chordRowAt, openSong, songOf, stepSong } from '../../engine/songForm';
+import { outOn } from '../../engine/sectionGroups';
+import { chordRow } from '../../engine/harmonySystem';
+import { PROGRESSIONS } from '../../data/songTables';
+import type { LaidGroup, SongPin, SongState } from '../../types/song';
 
 // ========================================
 // HELPERS
@@ -531,15 +534,132 @@ describe('buildHudLines — the song line (roadmap 97 Task 34)', () => {
   });
 
   // HOW_BUSY Task 31 moved the line after it: the busy line now sits between the song line and the seats line, and
-  // reads the song too, so it is left out of the lines compared.
-  it('the other lines are unchanged, and the song line sits after the underruns, before the busy line', () => {
-    const songOrBusy = (l: string) => l.startsWith('song ') || l.startsWith('busy ');
+  // reads the song too, so it is left out of the lines compared. The catalogue's Task 6 put the chord line between the
+  // song line and the busy line (it reads the song too): re-pinned, `busy` after the song line to `chord`.
+  it('the other lines are unchanged, and the song line sits after the underruns, before the chord line', () => {
+    const readsTheSong = (l: string) => l.startsWith('song ') || l.startsWith('chord ') || l.startsWith('busy ');
     const without = buildHudLines(snap(), at00, 0);
     const withSong = buildHudLines(snap(), { ...at00, song: inChorus, measure: 204 }, 0);
-    expect(withSong.filter((l) => !songOrBusy(l))).toEqual(without.filter((l) => !songOrBusy(l)));
+    expect(withSong.filter((l) => !readsTheSong(l))).toEqual(without.filter((l) => !readsTheSong(l)));
     const line = withSong.findIndex((l) => l.startsWith('song '));
     expect(withSong[line - 1]).toMatch(/^underruns /);
-    expect(withSong[line + 1]).toMatch(/^busy /);
+    expect(withSong[line + 1]).toMatch(/^chord /);
+  });
+});
+
+// The catalogue, Task 6 (docs/specs/THE_CATALOGUE.md §1.6, §1.14): in a pinned world the song line reads the pinned
+// song, and ends ` · pin <type>:<id>` on a section that plays a pinned progression. World 0:0's song 0, opened under a
+// bridge pin: a song 0 in a shape with a bridge, opened on it (the opener has none).
+describe('buildHudLines — the song line under a pin (the catalogue, Task 6)', () => {
+  const at00 = { seed: 'bravo', x: 0, y: 0 };
+  const PIN: SongPin = { progressions: { bridge: 'far-side' }, opensOn: 'bridge' };
+  const ENV = { bpm: 80, worldKey: '0:0', pin: PIN };
+  const ROSTER = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id }));
+  const opened = openSong(200, ENV, ROSTER);
+  const sections = songOf('0:0', 0, PIN).sections;
+  const songLines = (lines: string[]) => lines.filter((l) => l.startsWith('song '));
+
+  it('names the pinned song s section and ends with the pin on it', () => {
+    const { index, bars, hold } = opened.section;
+    expect(sections[index]).toMatchObject({ type: 'bridge', progressionId: 'far-side' });
+    // Not the song as drawn: the opener has no bridge, and fewer sections.
+    expect(songOf('0:0', 0).sections[index]?.type).not.toBe('bridge');
+    const out = outOn(opened.section, 201).length;
+    const lines = buildHudLines(snap(), { ...at00, song: opened, measure: 201, pin: PIN }, 0);
+    expect(songLines(lines)).toEqual([
+      `song 0 · bridge ${index + 1}/${sections.length} · bar 2/${bars} · hold ${hold} · out ${out} · pin bridge:far-side`,
+    ]);
+  });
+
+  it('has no tail on a section of a type not pinned, in a gap, or where the pinned id is not a progression', () => {
+    const next = stepSong(opened, opened.section.start + opened.section.bars, ENV, ROSTER);
+    expect(sections[next.section.index].type).not.toBe('bridge');
+    const line = (song: SongState, measure: number, pin: SongPin) =>
+      songLines(buildHudLines(snap(), { ...at00, song, measure, pin }, 0))[0];
+    expect(line(next, next.section.start, PIN)).toMatch(/ · out \d+$/);
+    const gap: SongState = { songIndex: 0, section: { index: sections.length, start: 500, bars: 4, hold: 2, map: [], take: 0, groups: [] } };
+    expect(line(gap, 501, PIN)).toBe('song 0 · gap · bar 2/4');
+    // A pin the tables do not know plays nothing pinned: the song as drawn, no tail.
+    const unknown: SongPin = { progressions: { intro: 'no-such' }, opensOn: 'intro' };
+    const intro: SongState = { songIndex: 0, section: { index: 0, start: 600, bars: 12, hold: 2, map: [50, 50], take: 1, groups: [] } };
+    expect(line(intro, 600, unknown)).toBe(line(intro, 600, { progressions: {}, opensOn: 'intro' }));
+    expect(line(intro, 600, unknown)).toMatch(/^song 0 · intro 1\/\d+ · bar 1\/12 · hold 2 · out 0$/);
+  });
+
+  it('with no pin, or a null one, reads the song as drawn', () => {
+    const intro: SongState = { songIndex: 0, section: { index: 0, start: 600, bars: 12, hold: 2, map: [50, 50], take: 1, groups: [] } };
+    const plain = songLines(buildHudLines(snap(), { ...at00, song: intro, measure: 600 }, 0));
+    expect(songLines(buildHudLines(snap(), { ...at00, song: intro, measure: 600, pin: null }, 0))).toEqual(plain);
+    expect(plain[0]).toMatch(/^song 0 · intro 1\/5 · /);
+  });
+});
+
+// The catalogue, Task 6 (docs/specs/THE_CATALOGUE.md §1.14, A16): one line names the chord playing, its place in the
+// progression, the progression, its row and the row's eight notes, so what is corrected by ear is on screen as it is
+// heard. The row is checked against chordRowAt, the engine's own read.
+describe('buildHudLines — the chord line (the catalogue, Task 6)', () => {
+  const at00 = { seed: 'bravo', x: 0, y: 0 };
+  const ENV = { bpm: 80, worldKey: '0:0' };
+  const shape = songOf('0:0', 1);
+  const chorus = shape.sections.findIndex((s) => s.type === 'chorus');
+  const id = shape.sections[chorus].progressionId;
+  const rows = PROGRESSIONS.find((p) => p.id === id)!.chords;
+  const inChorus: SongState = {
+    songIndex: 1,
+    section: { index: chorus, start: 200, bars: rows.length * 2 * 2, hold: 2, map: [50, 50], take: 1, groups: [] },
+  };
+  const chordLines = (world: Parameters<typeof buildHudLines>[1]) => buildHudLines(snap(), world, 0).filter((l) => l.startsWith('chord '));
+  const notes = (row: number) => chordRow(row).join(' ');
+
+  it('names the chord as chordRowAt gives it: the section s first bar, a chord change, a pass s last and first chords', () => {
+    const last = rows.length;
+    const cases: [number, number][] = [[200, 1], [201, 1], [202, 2], [200 + 2 * (last - 1), last], [200 + 2 * last, 1], [201 + 2 * last, 1]];
+    for (const [measure, place] of cases) {
+      const row = chordRowAt(inChorus, measure, ENV);
+      expect(row, `measure ${measure}`).toBe(rows[place - 1]);
+      expect(chordLines({ ...at00, song: inChorus, measure }), `measure ${measure}`).toEqual([`chord ${place}/${last} · ${id} · row ${row} · ${notes(row)}`]);
+    }
+    // Not vacuous: the progression moves between rows.
+    expect(new Set(rows).size).toBeGreaterThan(1);
+  });
+
+  it('prints the eight notes of the row as the spec s example does', () => {
+    expect(notes(4)).toBe('G D B A B D A G');
+  });
+
+  it('in a break, the chord held: the song s last progression on its last row, as chordRowAt gives it', () => {
+    const gap: SongState = { songIndex: 1, section: { index: shape.sections.length, start: 300, bars: 9, hold: 4, map: [], take: 0, groups: [] } };
+    const lastId = shape.sections[shape.sections.length - 1].progressionId;
+    const lastRows = PROGRESSIONS.find((p) => p.id === lastId)!.chords;
+    for (const measure of [300, 304, 308]) {
+      const row = chordRowAt(gap, measure, ENV);
+      expect(row).toBe(lastRows[lastRows.length - 1]);
+      expect(chordLines({ ...at00, song: gap, measure })).toEqual([`chord held · ${lastId} · row ${row} · ${notes(row)}`]);
+    }
+  });
+
+  it('under a pin, names the pinned progression and its rows, as chordRowAt under the same pin gives them', () => {
+    const pin: SongPin = { progressions: { chorus: 'long-climb' }, opensOn: 'chorus' };
+    const climb = PROGRESSIONS.find((p) => p.id === 'long-climb')!.chords;
+    for (const [measure, place] of [[200, 1], [204, 3], [208, 5], [210, 1]] as const) {
+      const row = chordRowAt(inChorus, measure, { ...ENV, pin });
+      expect(row).toBe(climb[place - 1]);
+      expect(chordLines({ ...at00, song: inChorus, measure, pin })).toEqual([`chord ${place}/5 · long-climb · row ${row} · ${notes(row)}`]);
+    }
+  });
+
+  it('with no song, no measure or no coordinates, shows a dash', () => {
+    expect(chordLines(at00)).toEqual(['chord -']);
+    expect(chordLines({ ...at00, song: inChorus })).toEqual(['chord -']);
+    expect(chordLines({ seed: null, x: undefined, y: undefined, song: inChorus, measure: 204 })).toEqual(['chord -']);
+  });
+
+  it('is one line, directly under the song line and before the busy line', () => {
+    const lines = buildHudLines(snap(), { ...at00, song: inChorus, measure: 204 }, 0);
+    expect(lines.filter((l) => l.startsWith('chord '))).toHaveLength(1);
+    const line = lines.findIndex((l) => l.startsWith('chord '));
+    expect(lines[line - 1]).toMatch(/^song /);
+    expect(lines[line + 1]).toMatch(/^busy /);
   });
 });
 
@@ -686,11 +806,12 @@ describe('buildHudLines — the busy line (HOW_BUSY Task 31)', () => {
     expect(busyOf(songWith([whole(['a', 'b'], 1)]), undefined)).toEqual(['busy -']);
   });
 
-  it('is one line, between the song line and the seats line', () => {
+  // The catalogue's Task 6 put the chord line under the song line: re-pinned, the line before `song` to `chord`.
+  it('is one line, between the chord line and the seats line', () => {
     const lines = buildHudLines(snap(), { ...at00, song: songWith([whole(['a', 'b'], 1)]), measure: 204, robots: roster }, 0);
     expect(lines.filter((l) => l.startsWith('busy'))).toHaveLength(1);
     const line = lines.findIndex((l) => l.startsWith('busy'));
-    expect(lines[line - 1]).toMatch(/^song /);
+    expect(lines[line - 1]).toMatch(/^chord /);
     expect(lines[line + 1]).toMatch(/^seats /);
   });
 

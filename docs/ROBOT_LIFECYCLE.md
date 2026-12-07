@@ -565,8 +565,9 @@ three rescale fields.
 
 **`stepSongLifecycle(roster, song, measure, env): { roster, song }`** (`robotSystems.ts`) — one
 measure's worth of transition for an entire roster, pure: "The Docking State Machine", "The song
-decides who is out" and "Battery" above. `env` is `{ bpm, worldKey, bands }` (`bands` optional,
-Classic's when absent). It mutates a local working
+decides who is out" and "Battery" above. `env` is `{ bpm, worldKey, bands, pin }` (`bands` optional,
+Classic's when absent; `pin` the developer's `?pin=`, roadmap 101, absent on every world but a pinned
+one on the dev server: [SONG_SYSTEM.md](SONG_SYSTEM.md#the-pin)). It mutates a local working
 array in roster order and changes neither input. It takes no noise map and draws nothing: the song's
 draws are the world key's own streams, worked out by `songOf`.
 
@@ -670,10 +671,12 @@ Set `LIFECYCLE_SIM_REPORT=1` to print the readiness and door reports from `npx v
 
 `spawnInitialRoster(localeId, { bpm })` (`spawnSystem.ts`) creates exactly `MAX_ROBOTS` robots once,
 at locale load. Since roadmap 97 a world starts **on its opener**
-(`generateSongStart(noiseMap, { bpm, worldKey, startMeasure, bands })`, pure,
+(`generateSongStart(noiseMap, { bpm, worldKey, startMeasure, bands, pin })`, pure,
 [spec](specs/SONG_FORM.md) §1.11), at the tempo `initializeLocale` hands in (the audio store's;
-`START_DEFAULT_BPM`, 60, when none is), the world's key, the locale's `createdAtMeasure` and the
-installed theme's song bands (`currentSongBands()`, roadmap 100):
+`START_DEFAULT_BPM`, 60, when none is), the world's key, the locale's `createdAtMeasure`, the
+installed theme's song bands (`currentSongBands()`, roadmap 100) and the pin read at boot
+(`getSongPin()`, roadmap 101; a pinned world starts on the pinned type's first section instead of the
+opener's intro: [SONG_SYSTEM.md](SONG_SYSTEM.md#the-pin)):
 
 - The opener's first section, its intro, is laid out on the start measure (`openSong`), its groups
   from `generateCompanyMembership`'s companies by roster index (`companyIdsByIndex`). The start runs

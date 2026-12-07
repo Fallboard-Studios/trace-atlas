@@ -4,6 +4,7 @@
 /// Pure string parsing, read once from the URL at module load, same as seedUtils.ts. The constant is the dev flag the
 // loudness floor's comparison switch is read under.
 import { DEV_TUNING } from '../constants';
+import type { SongPin } from '../types/song';
 
 // ========================================
 // TYPES
@@ -60,6 +61,58 @@ export function readFloorOff(search: string, dev: boolean): boolean {
   return dev && parseFloorParam(new URLSearchParams(search).get('floor'));
 }
 
+/**
+ * Parse a `?pin=` URL param (docs/specs/THE_CATALOGUE.md §1.6): parts between commas, each side trimmed.
+ * `<type>:<id>` pins a section type to a progression (split at the first colon, both kept as written), `end:<kind>`
+ * an ending, and `double` the doubled chorus. A part with an empty side, a bare word other than `double`, `double`
+ * with a colon, and a second part for a type or an ending already read are dropped. `opensOn` is the first part
+ * kept. Null with no part kept. Pure string parsing: nothing is checked against the tables here.
+ */
+export function parsePinParam(raw: string | null | undefined): SongPin | null {
+  if (raw === null || raw === undefined) return null;
+  const progressions = new Map<string, string>();
+  let ending: string | undefined;
+  let doubled = false;
+  let opensOn: string | undefined;
+  for (const part of raw.split(',')) {
+    const colon = part.indexOf(':');
+    const left = (colon < 0 ? part : part.slice(0, colon)).trim();
+    const right = colon < 0 ? undefined : part.slice(colon + 1).trim();
+    let kept: string | undefined;
+    if (right === undefined) {
+      if (left === 'double') {
+        doubled = true;
+        kept = 'double';
+      }
+    } else if (left === '' || right === '' || left === 'double') {
+      // A side left empty, or `double` given a value: nothing to read.
+    } else if (left === 'end') {
+      if (ending === undefined) {
+        ending = right;
+        kept = 'end';
+      }
+    } else if (!progressions.has(left)) {
+      progressions.set(left, right);
+      kept = left;
+    }
+    opensOn ??= kept;
+  }
+  if (opensOn === undefined) return null;
+  // fromEntries defines own properties, so a type named `__proto__` or `constructor` is a key like any other.
+  const pin: SongPin = { progressions: Object.fromEntries(progressions), opensOn };
+  if (ending !== undefined) pin.ending = ending;
+  if (doubled) pin.doubled = true;
+  return pin;
+}
+
+/**
+ * The `?pin=` pin, read only when `dev` is true (DEV_TUNING: the dev server), as readFloorOff is. Outside it no
+ * world is pinned, whatever the query says. Pure: the flag is handed in.
+ */
+export function readSongPin(search: string, dev: boolean): SongPin | null {
+  return dev ? parsePinParam(new URLSearchParams(search).get('pin')) : null;
+}
+
 // ========================================
 // BOOT-TIME URL READ (browser only)
 // ========================================
@@ -68,6 +121,7 @@ let LATENCY_OVERRIDE: LatencyHint | null = null;
 let DEBUG_ENABLED = false;
 let NOTE_CLOUD_ENABLED = true;
 let FLOOR_OFF = false;
+let SONG_PIN: SongPin | null = null;
 
 if (typeof window !== 'undefined') {
   const params = new URLSearchParams(window.location.search);
@@ -75,6 +129,7 @@ if (typeof window !== 'undefined') {
   DEBUG_ENABLED = parseDebugParam(params.get('debug'));
   NOTE_CLOUD_ENABLED = parseNotesParam(params.get('notes'));
   FLOOR_OFF = readFloorOff(window.location.search, DEV_TUNING);
+  SONG_PIN = readSongPin(window.location.search, DEV_TUNING);
 }
 
 /** The `?latency=` override, or `null` when none was given (or it was invalid). */
@@ -96,4 +151,10 @@ export function isNoteCloudEnabled(): boolean {
  *  stored, saved or linked. */
 export function isFloorOff(): boolean {
   return FLOOR_OFF;
+}
+
+/** The `?pin=` pin read at boot on the dev server, or null. A copy each call, so a caller's change never reaches the
+ *  next read. Never stored, saved, linked or shown. */
+export function getSongPin(): SongPin | null {
+  return SONG_PIN && { ...SONG_PIN, progressions: { ...SONG_PIN.progressions } };
 }

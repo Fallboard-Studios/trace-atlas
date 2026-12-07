@@ -9,12 +9,15 @@ out and each one's **fullness** ([How busy](#how-busy-roadmap-100)). Each plan's
 The group in front sings by seat when it is a company (the company melody, roadmap 99, [The cast](#the-cast)); a
 company behind sings by seat or plays its members' own melodies, by a roll; freelancers play their own. How fullness
 becomes a robot's notes is in [MELODY_SYSTEM.md](MELODY_SYSTEM.md#fullness-roadmap-100), and its level on the bus in
-[AUDIO_SYSTEM.md](AUDIO_SYSTEM.md).
+[AUDIO_SYSTEM.md](AUDIO_SYSTEM.md). Roadmap 101, the catalogue ([spec](specs/THE_CATALOGUE.md),
+[plan](tasks/THE_CATALOGUE.md)), has the setlist deal its progressions round and adds the developer's pin
+([The pin](#the-pin)); the progressions it adds are written from the [writing sheet](reference/CATALOGUE_SHEET.md).
 
 ```
-the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled          (worked out, never stored)
-  and the theme's     └─ a song: a shape, a progression for each section type,
-  three song bands       each section's passes, its gap; its song map, and a
+the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,          (worked out, never stored)
+  and the theme's     and the deal: each section type's progressions in order
+  three song bands    └─ a song: a shape, its place's progressions from the deal,
+                         each section's passes, its gap; its song map, and a
                          map for each section
                               └─ the section playing: first bar, bars, hold,    (remembered on the locale)
                                  its map, its take, its groups and their spells
@@ -30,9 +33,10 @@ the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled    
 
 | File | What it holds |
 |---|---|
-| [`src/types/song.ts`](../src/types/song.ts) | `SectionType`, `CastRole`, `SongDirection`, `Progression`, `SongShape`, `CastRow`, `SongSection`, `Song`, `LaidGroup`, `LaidSection`, `SongState` |
+| [`src/types/song.ts`](../src/types/song.ts) | `SectionType`, `CastRole`, `SongDirection`, `Progression`, `SongShape`, `CastRow`, `SongSection`, `Song`, `LaidGroup`, `LaidSection`, `SongState`, `SongPin` |
 | [`src/data/songTables.ts`](../src/data/songTables.ts) | The four tables: `PROGRESSIONS`, `OPENER` and `SHAPES`, `CAST_ROWS`, and `MAP_ROWS` (`MapRow`: each section type's lean and tilt). Ids, chord-table row numbers and ratings only |
-| [`src/engine/songForm.ts`](../src/engine/songForm.ts) | The form, pure: `holdFor`, `passChoices`, `sectionBars`, `songOf`, `setlistSize`, `songPlace`, `castGroups`, `castOf`, `songGroups`, `openSong`, `stepSong`, `forecast`, `chordRowAt`; a robot's two moves, `spellOf` (`Spell`), `runEnd` and `entranceOf` |
+| [`src/engine/songForm.ts`](../src/engine/songForm.ts) | The form, pure: `SongEnv`, `holdFor`, `passChoices`, `sectionBars`, `songOf`, `dealOf`, `pinFaults`, `setlistSize`, `songPlace`, `castGroups`, `castOf`, `songGroups`, `openSong`, `stepSong`, `forecast`, `chordRowAt`; a robot's two moves, `spellOf` (`Spell`), `runEnd` and `entranceOf` |
+| [`src/utils/debugParams.ts`](../src/utils/debugParams.ts) | The pin read from the address bar (roadmap 101): `parsePinParam`, `readSongPin`, `getSongPin` |
 | [`src/engine/songMap.ts`](../src/engine/songMap.ts) | The maps, pure (roadmap 100): `placeName`, `songMapOf`, `MapSection`, `sectionMapsOf`, `sectionDraws`, `ratingAt` |
 | [`src/engine/sectionGroups.ts`](../src/engine/sectionGroups.ts) | A section's groups, pure (roadmap 100): `groupFullness`, `barsFor`, `TypeRoll`, `typeRollOf`, `GroupsInput`, `layGroups`, `fadeBarsFor`, `groupsOutOn`, `outOn`, `borrowGroups`, `Part`, `partsAt`, `ownIds`, `frontIds` |
 | [`src/constants/index.ts`](../src/constants/index.ts) | `HOLD_SLOW_BELOW_BPM`, `HOLD_FAST_FROM_BPM`, `LONG_PROGRESSION_OVER`, `PASSES_LONG`, `PASSES_SHORT`, `PASSES_BRIDGE`, `PASSES_INTRO`, `SETLIST_MIN`, `SETLIST_MAX`, `GAP_SECONDS_MIN`, `GAP_SECONDS_MAX`; `RECALL_LEAD_SECONDS`; roadmap 100's `SONG_MAP_POINT_ODDS`, `SONG_MAP_BEND`, `SECTION_DRIFT`, `SECTION_LONG_CHORDS`, `SECTION_BEND`, `RATING_BRACKETS`, `ALLOWANCE_AT_66`, `ALLOWANCE_AT_75`, `GROUP_WEIGHT_MAX`, `TAKE_MIN`, `FULLNESS_AS_WRITTEN`, `SPELL_EDGE_SECONDS`, `SPELL_MIN_SECONDS`, `OWN_ODDS_MIN`, `OWN_ODDS_MAX`, `JOIN_FADE_ODDS`, `JOIN_FADE_SECONDS` |
@@ -44,7 +48,8 @@ the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled    
 | [`src/systems/lifecycleSim.ts`](../src/systems/lifecycleSim.ts) | The song sim and the song run's rows: `buildSongSimRoster`, `runSongSim`, `tallySongRun`, `formatSongReport` |
 | [`src/systems/busyRun.ts`](../src/systems/busyRun.ts) | The busy run's rows (roadmap 100): `tallyBusyRun`, `simPlayersOf`, `formatBusyReport` |
 | [`scripts/sketch/songRun.harness.ts`](../scripts/sketch/songRun.harness.ts), [`scripts/sketch/howBusy.harness.ts`](../scripts/sketch/howBusy.harness.ts) | The song run, `npm run sketch:songs`; the busy run, `npm run sketch:busy` |
-| [`src/components/debug/hudLines.ts`](../src/components/debug/hudLines.ts) | The `?debug` overlay's song line and busy line |
+| [`src/components/debug/hudLines.ts`](../src/components/debug/hudLines.ts) | The `?debug` overlay's song line, chord line and busy line |
+| [`docs/reference/CATALOGUE_SHEET.md`](reference/CATALOGUE_SHEET.md) | The writing sheet (roadmap 101): the chord table with names, the progressions by section type against Crawford's count, the voicing rule, how to send a batch and how to pin one |
 
 `songForm.ts`, `songMap.ts` and `sectionGroups.ts` are pure: no store, no clock, no Tone, no GSAP. They import one
 way, `songForm.ts` → `sectionGroups.ts` → `songMap.ts`, and beyond each other only `alea`, the constants, the
@@ -63,6 +68,10 @@ none of them reads the loading context. Their memos only save redrawing.
   passes (`SongSection`), and its gap in whole seconds.
 - **The setlist** is a world's opener and the 3 or 4 songs after it. Song 0 is the opener, played once; songs 1, 2, 3
   and on take the setlist's slots in turn, round and round.
+- **The deal** (roadmap 101) is each section type's tagged progressions in a shuffled order, drawn with the setlist;
+  a song takes its place's turn of each.
+- **The pin** (roadmap 101) is the developer's `?pin=` on the dev server: a progression played in every section of a
+  type, the world opened on it ([The pin](#the-pin)).
 - **The hold** is the bars one chord lasts. **A pass** is one time through a section's progression.
 - **The cast** is dealt from **four groups** (`CastRole`): `verse`, `chorus`, `bridge` and `elsewhere`. A section's
   type casts one of them, **the group in front**, out for the whole section. Any other group out with it is **a group
@@ -85,7 +94,7 @@ none of them reads the loading context. Their memos only save redrawing.
 ## What is worked out, and what is remembered
 
 **Worked out from the world's key alone,** every time it is asked (`songOf`), never stored: which songs, each song's
-shape, which progression each section type plays, how many passes, how long the gap. The same world plays the same
+shape, the deal and so which progression each section type plays, how many passes, how long the gap. The same world plays the same
 songs, whichever song is asked for first. **Worked out from the world's key and the theme** (roadmap 100), never
 stored either: each song's map and its sections' maps (`songMapOf`, `sectionMapsOf`).
 
@@ -101,11 +110,13 @@ freezes the measures, so the song resumes on the bar it stopped on.
 ## The three tables
 
 All three are in [`src/data/songTables.ts`](../src/data/songTables.ts). Crawford left every row unstruck on
-2026-12-02, and Gate A moved none of them.
+2026-12-02, and Gate A moved none of them. Roadmap 101 opens the progressions to him: he writes them in batches from
+the [writing sheet](reference/CATALOGUE_SHEET.md), and any of these twelve is his to strike or rewrite.
 
 ### The progressions (`PROGRESSIONS`)
 
-The chord table is twelve rows in `harmonySystem.ts`. The chord names are a reading of each row's eight notes; the
+The chord table is twelve rows in `harmonySystem.ts` today; a new chord is a row at the end
+([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#adding-a-chord)). The chord names are a reading of each row's eight notes; the
 code stores only the row numbers.
 
 | Row | Chord | Row | Chord |
@@ -202,26 +213,38 @@ own, so two verses of one song differ by one pass at most, on the same chords wi
 
 ## The setlist and its draws
 
-`songOf(worldKey, songIndex)` hands back a copy of song `songIndex` of a world; `setlistSize(worldKey)` how many songs
-its setlist holds (3 or 4, the opener not among them). The key is `worldKeyOf(coordinates)`
-([`src/utils/worldKey.ts`](../src/utils/worldKey.ts)), `${x}:${y}`. Three kinds of `alea` stream on it, each read
-once and memoised per key:
+`songOf(worldKey, songIndex, pin?)` hands back a copy of song `songIndex` of a world (with a pin, the pinned song:
+[The pin](#the-pin)); `setlistSize(worldKey)` how many songs its setlist holds (3 or 4, the opener not among them).
+The key is `worldKeyOf(coordinates)` ([`src/utils/worldKey.ts`](../src/utils/worldKey.ts)), `${x}:${y}`. Three kinds
+of `alea` stream on it, each read once and memoised per key:
 
 | Stream | Draws |
 |---|---|
-| `${worldKey}:song:setlist` | The setlist's size, `SETLIST_MIN` to `SETLIST_MAX`; then the order of `SHAPES`, shuffled. Slot *i* takes shape *i* of that order, round, so every shape is in before one repeats |
+| `${worldKey}:song:setlist` | The setlist's size, `SETLIST_MIN` to `SETLIST_MAX`; then the order of `SHAPES`, shuffled. Slot *i* takes shape *i* of that order, round, so every shape is in before one repeats. Then **the deal** (roadmap 101): for each of the nine section types in the order intro, verseIntro, verse, verseOutro, chorusIntro, chorus, chorusOutro, bridge, outro, the progressions tagged for it, shuffled by the same shuffle |
 | `${worldKey}:song:slot:${i}` | Slot *i*'s song |
 | `${worldKey}:song:opener` | The opener's song |
 
-A song takes a fixed number of draws for its shape, whatever they are used for: one per section type for its
-progression (an even pick from those tagged for the type, in the order intro, verseIntro, verse, verseOutro,
-chorusIntro, chorus, chorusOutro, bridge, outro), one for the chorus's passes, one per section of the shape for its
-passes, and one for the gap (`GAP_SECONDS_MIN` to `GAP_SECONDS_MAX`, 10 to 20 whole seconds). A section type keeps one
+**The deal** (`dealOf(worldKey)` hands back the nine orders as ids). A song takes its place's turn of each type's
+order: `order[place mod count]`, with the opener at place 0 and slot *i* at place *i* + 1 (`songPlace`). So the opener
+and the slots work through a type's progressions before one repeats: with two of a type, songs alternate; with one,
+every song has it. **A song's verse, chorus and bridge take different progressions:** taken in that order, a chorus or
+a bridge whose turn gives a progression the song already has steps on to the next in its own order that is free, and
+keeps its turn's when none is. No progression is tagged for two of the three today, so nothing steps on yet; a table
+test holds that one can always be found (`songTables.test.ts`).
+
+A song takes a fixed number of draws for its shape, whatever they are used for: one for the chorus's passes, one per
+section of the shape for its passes, and one for the gap (`GAP_SECONDS_MIN` to `GAP_SECONDS_MAX`, 10 to 20 whole
+seconds). Its stream no longer picks a progression: until roadmap 101 it took one draw a section type for an even
+pick of its own, so two songs of one setlist shared a chorus as often as chance allowed. A section type keeps one
 progression for the whole song. A slot that comes out alike in every draw to an earlier slot draws again from its own
-stream, so no two songs of a setlist are alike. It draws again at most 100 times (`SLOT_REDRAWS_MAX`, local to
-`songForm.ts`; a match is about 1 in 350), then throws: tables that allow too few songs of a shape to fill a setlist
-fail on the first read instead of looping. A song comes back as itself: at the same tempo with the same
+stream, keeping its dealt progressions, so no two songs of a setlist are alike. It draws again at most 100 times
+(`SLOT_REDRAWS_MAX`, local to `songForm.ts`), then throws: tables that allow too few songs of a shape to fill a
+setlist fail on the first read instead of looping. A song comes back as itself: at the same tempo with the same
 companies it is the same bar for bar.
+
+**What a seed plays is not kept** from one change of the tables to the next: the deal reads the length of each type's
+list, so a new progression moves every world's deal for its type, and the deal itself (roadmap 101) gave every world
+other songs. Pre-v1, that is by design.
 
 **How busy reads three more kinds of stream** (roadmap 100), keyed on a song's **place** in the setlist, not on how
 many songs have played: `songPlace(worldKey, songIndex)` is 0 for the opener and `1 + (songIndex − 1) % slots` after
@@ -435,15 +458,17 @@ section playing it hands back **the same object**: its bars, hold, map, take and
 tempo, the companies and the theme do. On the bar line after its last bar, the next section is laid out there, with
 its hold from the tempo then, its map in the theme then and its groups from the companies as they then stand: the
 next section of the song, the gap after the last, the next song's first after the gap. A jump of many measures lays
-each section out in turn. `openSong(start, env, roster)` lays the opener's intro out on `start`. `layOut` remembers
-what it laid by everything it read (the world's key, the tempo, the bands, each robot's id and company), so the step
-and the forecast do not lay the same section again each measure.
+each section out in turn. `openSong(start, env, roster)` lays the opener's intro out on `start` (under a pin, the
+section the pin opens on). `layOut` remembers what it laid by everything it read (the world's key, the tempo, the
+bands, each robot's id and company, and the pin), so the step and the forecast do not lay the same section again each
+measure, and a pinned read is never handed to an unpinned one.
 
-**The env** (`SongEnv`) is the tempo, the world's key and the theme's song bands (`bands`). The three live callers
-that lay a section a robot or a note reads (the lifecycle's tick, the engine's `sectionOn`, the start) hand
-`currentSongBands()` in, so a section is laid in the theme loaded on its first bar. An env with no bands lays Classic's,
-which is what the loading context holds until a world installs its theme; `chordRowAt` reads only bars and chords and
-passes none.
+**The env** (`SongEnv`) is the tempo, the world's key, the theme's song bands (`bands`) and the pin (`pin`, roadmap
+101). The three live callers that lay a section a robot or a note reads (the lifecycle's tick, the engine's
+`sectionOn`, the start) hand `currentSongBands()` and `getSongPin()` in, so a section is laid in the theme loaded on
+its first bar and a pinned world plays the pinned song. An env with no bands lays Classic's, which is what the loading
+context holds until a world installs its theme; `chordRowAt` reads only bars and chords and passes none, and the
+engine hands it the pin. An env with no pin, or a null one, plays exactly what the world's key gives.
 
 **The gap** is the song's gap seconds in bars at the tempo on its first bar, rounded to the nearest bar and at least
 one: 1 or 2 bars at 25 BPM, 8 to 17 at 200. It has no map and no groups, so the run of every robot out ends on the
@@ -505,24 +530,60 @@ come, laid out at `env` as the forecast lays them, so the engine and the lifecyc
 runs first (a section's bars never depend on who is out, so no roster is read). In a gap it is the last row the song
 played; with no song (no locale) it is row 0.
 
-`stepNotes` reads it with the engine's own tempo (its transport's `bpm`) and the locale's `song`, and takes the note
-names from `chordRow(row)`. Only a soloed robot in its station sounds in a gap. How a note turns a slot number into a
+`stepNotes` reads it with the engine's own tempo (its transport's `bpm`), the locale's `song` and the pin, and takes
+the note names from `chordRow(row)`. Only a soloed robot in its station sounds in a gap. How a note turns a slot number into a
 pitch is in [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md).
 
 ## The start
 
-A world starts on its opener. `generateSongStart(noiseMap, { bpm, worldKey, startMeasure, bands })` is pure, from the
-noise map: it lays the opener's intro out on `startMeasure` in `bands` (Classic's with none) with
+A world starts on its opener. `generateSongStart(noiseMap, { bpm, worldKey, startMeasure, bands, pin })` is pure,
+from the noise map: it lays the opener's intro (under a `pin`, the section `openSong` opens a pinned world on) out on
+`startMeasure` in `bands` (Classic's with none) with
 `companyIdsByIndex`'s companies, starts the robots its groups have out on that bar (`outOn`) `Active` at 100 with
 their exit on the last bar of their run, and every other robot `Docked` at its `'roster.dockedBattery'` draw with its
 entrance on the first bar of its first spell to come. The two moves come from `runEnd` and `entranceOf`, the step's
 own rule. It runs before the robots exist, so it hands the section back with each group's robots as roster indices
-(`StartSection`, `StartGroup`). `spawnInitialRoster` hands in `currentSongBands()`, places the roster and writes
+(`StartSection`, `StartGroup`). `spawnInitialRoster` hands in `currentSongBands()` and `getSongPin()`, warns each of
+`pinFaults(pin)` once (`devWarn`), places the roster and writes
 `Locale.song` in the same store write, the indices named by the spawned robots' ids (`songStartState(section, ids)`);
 `spawnInitialCompanies` then makes the same companies from the same membership, so the groups match the store. A
 locale with no song (one a test builds by hand) is given its opener on its `createdAtMeasure` by the first tick, and
 caught up. The opener's first section is laid when the world is built, at the tempo then, so a tempo set before
 Power on reaches the sections after it.
+
+## The pin
+
+A developer's switch for hearing a progression where it is asked for (roadmap 101, the
+[spec](specs/THE_CATALOGUE.md)'s §1.6; how Crawford uses it is on the [writing sheet](reference/CATALOGUE_SHEET.md#how-to-pin-one)).
+`?pin=` is read once at boot, beside `?floor`, and only on the dev server (`DEV_TUNING`): `readSongPin(search, dev)`
+is null with `dev` false, so a production build never reads it. `parsePinParam` reads the parts between commas into a
+`SongPin` (`src/types/song.ts`): `<section type>:<progression id>` into `progressions`, `end:<kind>` into `ending`,
+`double` into `doubled`, and the first part kept as `opensOn`. A part with an empty side, a bare word other than
+`double`, and a second part for a type already read are dropped; nothing is checked against the tables there.
+`getSongPin()` hands back a copy of the boot read.
+
+**It is handed in, not read.** `songForm.ts` stays pure: the pin reaches it on `SongEnv`, as the theme's bands do,
+from the tick, the engine (`sectionOn` and the chord in `stepNotes`), the start and the `?debug` overlay.
+
+- **A pinned type** plays the named progression in every section of that type, in every song, the opener included,
+  tagged for that type or not. Its passes are picked by the song's own draw from that progression's choices (a
+  five-chord progression in a chorus plays 2 or 3), and nothing else of the song moves: shape, cast, maps, groups and
+  fullness are the world's own. A pinned type is not held to "verse, chorus and bridge differ".
+- **Song 0 takes a shape that holds the pinned types.** Of the opener and the three shapes, in the tables' order, the
+  first that holds every pinned type the tables know; failing that, the first that holds the type the world opens on.
+  It is drawn from the opener's own stream for that shape, with place 0's deal and the pin over it. Songs 1 and on
+  keep their shapes.
+- **The world opens on the first part pinned** (`openSong`): song 0's first section of that type, else of the next
+  pinned type. A borrower opened on is laid beside its neighbour, which for one that borrows the section before sits
+  on the bars before the world's first. The start lays it, so the robots that section has out start `Active`.
+- **What the tables do not know is ignored** (a type that is not one of the nine, an id no progression has), and
+  `pinFaults(pin)` lists it as plain sentences, which `spawnInitialRoster` hands to `devWarn`, once a world.
+- **`end:` and `double` are parsed and carried, and do nothing yet:** the endings and the doubled chorus are roadmap
+  101's second branch (`feature/catalogue-endings`).
+- **Nothing is stored, saved or linked.** The setlist's memo stays the unpinned world's; a pinned song is worked out
+  from it on each read, and the laid-section memo's key holds the pin. A pinned world's save is the unpinned world's,
+  and a Share link carries only the world's own params. The address bar keeps `pin=` as it keeps `debug`, and the boot
+  pin holds for every world loaded until a reload without it.
 
 ## Seeing it: the `?debug` line
 
@@ -534,9 +595,24 @@ song 2 · chorus 4/8 · bar 5/16 · hold 2 · out 7      the song's number (0 is
                                                      out on the bar (outOn)
 song 2 · gap · bar 3/9                               in a gap
 song -                                               no song
+song 0 · bridge 5/8 · bar 2/16 · hold 2 · out 4 · pin bridge:far-side
+                                                     in a pinned world, on a section that plays a pinned progression
 ```
 
-The line after it (roadmap 100) shows what the song asks for on the bar, from the laid section as the engine reads
+In a pinned world the line reads the pinned song, and a section that plays a pinned progression ends
+` · pin <type>:<id>`. Such a line runs past the overlay's 52 columns and wraps.
+
+The chord line under it (roadmap 101) names the chord playing, read from the laid section as `chordRowAt` reads it:
+its place in the progression, the progression, its row of the chord table and the row's eight notes, so a correction
+by ear can be matched to what is on screen:
+
+```
+chord 2/4 · lift · row 4 · G D B A B D A G
+chord held · close · row 0 · C G E D B C E G         in a gap: the song's last progression on its last row
+chord -                                              no song
+```
+
+The line after that (roadmap 100) shows what the song asks for on the bar, from the laid section as the engine reads
 it:
 
 ```
@@ -548,7 +624,7 @@ The rating, then each group out on the bar by its first robot's name, the group 
 rounded; `own` after a group laid on its own melodies that holds a company member (a group of freelancers alone is
 never marked); `fade k/N` on bar k of a fade in of N bars. It is a dev overlay for checking a listen, not a readout.
 
-The line after that shows the seats of the companies out (roadmap 99,
+The line after the busy line shows the seats of the companies out (roadmap 99,
 [MELODY_SYSTEM.md](MELODY_SYSTEM.md#seeing-it-the-debug-seats-line)): `seats Solar Seeker L · Glass Pilot 2 · Null
 Nomad 3`, or `seats -`. A company the section laid on its own melodies has no seats there, as the engine reads it.
 
@@ -621,8 +697,12 @@ fade; and a borrower laid fresh after a tempo drag can call a group back out for
 
 ## Adding a row
 
-Each change below moves what seeded worlds play: an even pick reads the length of the list it picks from, so a new
-row changes other worlds' draws, and the sims' numbers move. Run `npx vitest run src/data/songTables.test.ts
+Each change below moves what seeded worlds play: a shuffle or an even pick reads the length of the list it works
+from, so a new row changes other worlds' draws (a new progression, every world's deal for its types), and the sims'
+numbers move. Crawford's progressions come in batches, by the steps on the
+[writing sheet](reference/CATALOGUE_SHEET.md#how-to-send-a-batch): his chord names, matched to rows or voiced as new
+ones, then the tables, the sheet and the two system docs' tables on a small branch, and his listen, each progression
+pinned. Run `npx vitest run src/data/songTables.test.ts src/engine/harmonySystem.test.ts
 src/engine/songForm.test.ts src/engine/songMap.test.ts src/engine/sectionGroups.test.ts
 src/engine/sectionGroups.worlds.test.ts src/systems/lifecycleSim.test.ts`, then `npm run sketch:songs` and
 `npm run sketch:busy` and read the song lengths, the players and the busy run against the numbers above. The specs ask
@@ -640,14 +720,19 @@ Add an entry to `PROGRESSIONS`:
 ```
 
 - `id`: a new one, never empty. It is what `SongSection.progressionId` names.
-- `chords`: rows of the chord table in playing order, each a whole number from 0 to `CHORD_ROW_COUNT − 1` (11). A row
-  may appear twice. A row number, never a letter (CLAUDE.md, Melody Logic). A new chord is a new row in
-  `harmonySystem.ts`'s table first ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)).
-- `sections`: the section types it can go in, at least one.
+- `chords`: rows of the chord table in playing order, each a whole number from 0 to `CHORD_ROW_COUNT − 1` (11 today).
+  A row may appear twice, and then that chord lasts twice the hold. A row number, never a letter (CLAUDE.md, Melody
+  Logic). A new chord is a new row at the end of `harmonySystem.ts`'s table first, voiced by the voicing rule
+  ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#adding-a-chord)).
+- `sections`: the section types it can go in, at least one. A progression tagged for two of verse, chorus and bridge
+  is never given to both in one song (the deal steps on).
 - Its length sets the passes of a verse or chorus: more than `LONG_PROGRESSION_OVER` (4) chords draws 2 or 3, four or
-  fewer 3 or 4. A small section plays it once, so keep a small section's progression short.
+  fewer 3 or 4. A small section plays it once, so keep a small section's progression short. The sheet's table of
+  lengths by type is advice, not a limit in the code.
 - `songTables.test.ts` checks the rows are in the table, the tags are real types, every type a shape plays has a
-  progression, and verse, chorus and bridge keep at least two each.
+  progression, verse, chorus and bridge keep at least two each, and every verse and chorus other than it leave a
+  bridge other than both.
+- Pin it on the dev server to hear it before it is tagged (`?pin=bridge:<id>`, [The pin](#the-pin)).
 
 ### A shape
 
@@ -696,15 +781,20 @@ fall. The busy run prints each theme's maps and how thin it is.
 
 A ninth type is not a row but a change to the form: add it to `SectionType` (`src/types/song.ts`); give it a row in
 `CAST_ROWS` and a progression tagged for it, and a row in `MAP_ROWS` unless it is a small section; give it a case in
-`passChoices` (TypeScript fails the build until it has one); and add it to `SECTION_TYPES` in `songForm.ts` (the draw
-order, so every song's draws move), to `SECTION_ORDER` in `lifecycleSim.ts` (the report's order) and to the list in
+`passChoices` (TypeScript fails the build until it has one); and add it to `SECTION_TYPES` in `songForm.ts` (the
+order the deal shuffles in, so every world's deal moves), to `SECTION_ORDER` in `lifecycleSim.ts` (the report's order) and to the list in
 `songTables.test.ts`.
 
 ## Testing
 
 - `src/data/songTables.test.ts`: the tables are whole (above).
+- `src/engine/harmonySystem.test.ts`: the chord table as it grows (eight real note names a row, four to six
+  different notes, no two rows alike; the count and the wrap read `CHORD_ROW_COUNT`).
+- `src/utils/debugParams.test.ts`: the pin parsed, and read at boot on the dev server alone.
 - `src/engine/songForm.test.ts`: the hold at the edges, the passes and bars, the setlist (the same whichever is asked
-  first, every shape before a repeat, no two alike, the opener never a slot), the cast for every roster row and the
+  first, every shape before a repeat, no two alike, the opener never a slot), the deal (each song its place's turn
+  over the 121 worlds, verse, chorus and bridge differing), a pinned song and the section a pinned world opens on,
+  the cast for every roster row and the
   rosters it does not name, the turn, the borrowers, the step (the same object inside a section, the gap, the next
   song, a jump), a tempo change, a company edit or a theme change inside a section, the gap's bars, the forecast, and
   the chord; a song's place and groups, a laid section's map, take and groups, a spell, a run and an entrance.
@@ -718,11 +808,14 @@ order, so every song's draws move), to `SECTION_ORDER` in `lifecycleSim.ts` (the
   leave partway, the ending and the gap, a company changed inside the lead, a tempo jump, the gauge, the tick writing
   `Locale.song` only when it changes and laying it in the installed theme, and the prove-it (the live tick against one
   `replayLifecycle`, through two boundaries, an ending and a gap).
-- `src/systems/spawnSystem.songStart.test.ts`: the start on the opener, the groups matching the store.
-- `src/engine/AudioEngine.test.ts`: a note pitched from the section's chord, the first step of a new section, and a
-  note played at its group's fullness.
+- `src/systems/spawnSystem.songStart.test.ts`: the start on the opener, the groups matching the store; a pinned
+  start, and the pin's faults warned once.
+- `src/engine/AudioEngine.test.ts`: a note pitched from the section's chord, the first step of a new section, a note
+  played at its group's fullness, and a pinned world's chord and the section laid ahead.
+- `src/utils/sessionDiff.test.ts`: a pinned world's save is the unpinned world's.
 - `src/systems/workLoop.integration.test.ts`: the real tick into the real work loop and station fade, at 60 and 200
   BPM: a boundary and an ending on one bar line, a join and a leave partway.
 - `src/systems/lifecycleSim.test.ts`: the always-on rows (above), and the run's rows on hand-built traces.
   `src/systems/busyRun.test.ts`: the busy run's rows on two hand-laid worlds.
-- `src/components/debug/hudLines.test.ts`: the `?debug` song line and busy line.
+- `src/components/debug/hudLines.test.ts`: the `?debug` song line (and its pin tail), the chord line and the busy
+  line.
