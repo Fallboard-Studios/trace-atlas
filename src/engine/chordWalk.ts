@@ -5,7 +5,7 @@
 // store, no clock, no Tone. Every draw comes from a `rand` the caller hands in, so a song's stream owns its order.
 import { pitchClass } from './harmonySystem';
 import { DISTANCE_BY_BAND, KEY_KEPT_ODDS, KEY_STEPS_BY_BAND, WALK_REDRAWS_MAX } from '../constants';
-import { KEYS, ROLES } from '../data/chordRoles';
+import { KEYS, ROLES, roleOf } from '../data/chordRoles';
 import type { DialBand, DrawnType, KeyName, Quality, Role } from '../data/chordRoles';
 import type { SectionType, Written } from '../types/song';
 
@@ -114,4 +114,28 @@ export function walkOf(
     if (roles) return { key, roles };
   }
   return { key, roles: [...FALLBACK_ROLES], fallback: true };
+}
+
+/**
+ * A written progression from its pin form's tail (spec §1.13): `A:I-ii7-V-I` is A and four roles. Undefined when
+ * there is no colon, the key is not one of KEYS as written (`a`, `C#`), or the roles are empty or name one the table
+ * lacks.
+ */
+export function parseWritten(text: string): Written | undefined {
+  const colon = text.indexOf(':');
+  if (colon < 0) return undefined;
+  const key = KEYS.find((k) => k === text.slice(0, colon));
+  const roles = text.slice(colon + 1).split('-');
+  if (!key || roles.some((name) => !roleOf(name))) return undefined;
+  return { key, roles };
+}
+
+/** A section's label (spec §1.3): `verse in A · I ii7 V I`. What the alike rules compare and the sweep prints. */
+export function labelOf(type: SectionType, written: Written): string {
+  return `${type} in ${written.key} · ${written.roles.join(' ')}`;
+}
+
+/** A section's pin form (spec §1.13): `verse:A:I-ii7-V-I`, so a label on the overlay can be typed back as a pin. */
+export function pinFormOf(type: SectionType, written: Written): string {
+  return `${type}:${written.key}:${written.roles.join('-')}`;
 }

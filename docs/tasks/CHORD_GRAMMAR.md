@@ -536,7 +536,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   that lists a role as its own next: the live table never does, so the filter guards a fixture only), the cycle
   dropped, one redraw fewer, the tags ignored, connectors read as drawn types, a dead end falling back at once.
 
-- [ ] **Task 8: `chordWalk.ts` — the written form: `parseWritten`, `labelOf`, `pinFormOf`**
+- [x] **Task 8: `chordWalk.ts` — the written form: `parseWritten`, `labelOf`, `pinFormOf`**
 
   **Description:** `parseWritten('A:I-ii7-V-I')` gives `{ key: 'A', roles: ['I', 'ii7', 'V', 'I'] }`; undefined when
   the key is not in `KEYS`, any role is not in the table, the roles are empty, or there is no colon. `labelOf(type,
@@ -547,18 +547,24 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   `pinFormOf`.
 
   **Acceptance criteria:**
-  - [ ] `parseWritten(pinFormOf(type, w).slice(type.length + 1))` is `w` for every key and a sample of roles.
-  - [ ] `H:I-V`, `A:I-ix`, `A:`, `A`, `:I` give undefined; `a:I-V` gives undefined (case as written).
-  - [ ] `labelOf('chorus', { key: 'Eb', roles: ['vi7', 'IV'] })` is `chorus in Eb · vi7 IV`.
+  - [x] `parseWritten(pinFormOf(type, w).slice(type.length + 1))` is `w` for every key and a sample of roles.
+  - [x] `H:I-V`, `A:I-ix`, `A:`, `A`, `:I` give undefined; `a:I-V` gives undefined (case as written).
+  - [x] `labelOf('chorus', { key: 'Eb', roles: ['vi7', 'IV'] })` is `chorus in Eb · vi7 IV`.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/chordWalk.test.ts` passes.
+  - [x] `npx vitest run src/engine/chordWalk.test.ts` passes.
 
   **Dependencies:** Task 5.
 
   **Files:** `src/engine/chordWalk.ts`, `src/engine/chordWalk.test.ts`
 
   **Estimated scope:** XS
+
+  **As built:** also undefined: an empty role (`A:I--V`, `A:-I`), a sharp key (`C#:I`), an inherited name
+  (`A:constructor`). Mutants killed: the key read case-blind, the roles unchecked, the label joined with dashes.
+  Equivalent: the no-colon guard dropped (the text less its last character is then read as the key, and no role name
+  starts with a key's letter, so it still parses to undefined); the guard is kept, since that is an accident of the
+  names.
 
 - [ ] **Task 9: `chordWalk.ts` — `connectorOf`, the join between two sections**
 

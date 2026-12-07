@@ -1,7 +1,7 @@
 import alea from 'alea';
 import { describe, expect, it } from 'vitest';
 
-import { fifthsBetween, keyMove, sharesChord, walkOf } from './chordWalk';
+import { fifthsBetween, keyMove, labelOf, parseWritten, pinFormOf, sharesChord, walkOf } from './chordWalk';
 import { DISTANCE_BY_BAND, KEY_KEPT_ODDS, WALK_CHORDS, WALK_REDRAWS_MAX } from '../constants';
 import { KEYS, ROLES, roleOf } from '../data/chordRoles';
 import type { DialBand, DrawnType, KeyName, Role } from '../data/chordRoles';
@@ -241,5 +241,38 @@ describe('walkOf', () => {
     const labels = new Set<string>();
     for (let i = 0; i < 1000; i++) labels.add(walkOf('chorus', 'D', 'high', 6, true, alea(`walkOf:seed:${i}`)).roles.join(' '));
     expect(labels.size).toBeGreaterThan(100);
+  });
+});
+
+describe('the written form', () => {
+  it('reads a pin form back into the written progression it came from, for every key', () => {
+    const samples: string[][] = [['I'], ['I', 'ii7', 'V', 'I'], ['vi7', 'IV', 'bVII', 'bVI', 'bIII', 'Isus'], ['II7', 'V7']];
+    for (const key of KEYS) {
+      for (const roles of samples) {
+        for (const type of ['verse', 'chorusIntro'] as const) {
+          const written = { key, roles };
+          const pin = pinFormOf(type, written);
+          expect(parseWritten(pin.slice(type.length + 1)), pin).toEqual(written);
+        }
+      }
+    }
+  });
+
+  it('reads A:I-ii7-V-I as A and four roles', () => {
+    expect(parseWritten('A:I-ii7-V-I')).toEqual({ key: 'A', roles: ['I', 'ii7', 'V', 'I'] });
+  });
+
+  it('is undefined for an unknown key or role, empty roles, an empty role, no colon, or a lower-case key', () => {
+    for (const text of ['H:I-V', 'A:I-ix', 'A:', 'A', ':I', 'a:I-V', 'A:I--V', 'A:-I', 'C#:I', '', 'A:constructor'])
+      expect(parseWritten(text), text).toBeUndefined();
+  });
+
+  it('labels a section by its type, key and roles', () => {
+    expect(labelOf('chorus', { key: 'Eb', roles: ['vi7', 'IV'] })).toBe('chorus in Eb · vi7 IV');
+    expect(labelOf('verse', { key: 'A', roles: ['I', 'ii7', 'V', 'I'] })).toBe('verse in A · I ii7 V I');
+  });
+
+  it('writes the pin form the overlay can be typed back from', () => {
+    expect(pinFormOf('verse', { key: 'A', roles: ['I', 'ii7', 'V', 'I'] })).toBe('verse:A:I-ii7-V-I');
   });
 });
