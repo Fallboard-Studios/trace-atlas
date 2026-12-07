@@ -16,8 +16,10 @@
 restate). Roadmap
 [101](../todo/roadmap.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break),
 Stage 4 of [plan.md](../todo/plan.md), step 4 of
-[songs and sections](../ideas/songs-and-sections.md#scope-in-order). **Awaiting Crawford's approval.** Nothing is
-built. The plan, [docs/tasks/THE_CATALOGUE.md](../tasks/THE_CATALOGUE.md), was written the same day on this spec's
+[songs and sections](../ideas/songs-and-sections.md#scope-in-order). **Both branches are built** (2026-12-06,
+[§8](#8-as-built)) on this spec's defaults: §7.4's ten were never answered one by one, and at Gate A and Gate B he kept
+every first cut, Q2's and Q5's among them. His batches and Gate C are still to come. The plan,
+[docs/tasks/THE_CATALOGUE.md](../tasks/THE_CATALOGUE.md), was written the same day on this spec's
 defaults, before his answers. §7.4 holds ten questions for him, §7.1 puts the intent's own assumptions to him again,
 §7.2 lists what this spec filled in on its own, and §7.3 holds every first-cut number in one place.
 
@@ -1069,3 +1071,70 @@ planned. Beyond them, branch one departs from this spec as follows.
   list, so that those two lines match the code. Its CLAUDE.md line stays with branch two (Q10).
 - **CLAUDE.md**: the `docs/HARMONY_SYSTEM.md` and `docs/SONG_SYSTEM.md` reference lines, in the words Crawford
   approved before the commit (Task 10). No guardrail is touched.
+
+### 8.2 Branch two: the break, the endings and the doubled chorus
+
+Built on `feature/catalogue-endings`, cut from branch one at 43aa45c6, Tasks 11 to 33 of
+[the plan](../tasks/THE_CATALOGUE.md), 2026-12-06. Like branch one it is built on §7.4's defaults: Q2 (a floor of two
+bars), Q5 (rolled), Q6 (as written), Q7 (by group) and Q8 (every robot's bus). Nothing in the docking machine, the
+recall lead or the station fade changed: Task 18's cases drove both endings through the real tick and found no reason
+to.
+
+**His answers at the gates**
+- **Gate A** (2026-12-06): "Keep them all". Every number in §7.3 stands, Q2's floor and Q5's roll with them, and so do
+  the songs over 7 minutes (130 of 540 at 40, 80 and 160 BPM; about 47 before). The plan's Results, "Gate A
+  decisions".
+- **Gate B** (2026-12-06): "everything sounds good for now". Nothing moved. He did not name which of the seven links
+  he opened, or whether he listened on a phone. The plan's Results, "Gate B".
+- **Checkpoint C** (Phase 3's look and review) was never recorded.
+- **Checkpoint B** (branch one's listen to a pinned progression) is still not recorded: his listen was to branch
+  two's links.
+
+**Where branch two departs from this spec**
+- **A shape with no chorus ends on its outro** (Task 12), so the form never throws for one. No shape lacks one.
+- **Song 0's shape is chosen from the pinned types alone** (Task 17), so a pin of only `end:` or `double` plays the
+  opener. §1.6 does not say.
+- **The pin's ending and double go over the roll, rules and all** (Task 17; the plan's Open Questions 15 and 16):
+  `end:` is every song's, the opener's included; `double` doubles the last of a song's own choruses wherever it has
+  two, the opener included; together they give a song both, which §1.8's roll never does. `end` opens the world on
+  the section before the last, `double` on the doubled chorus.
+- **A thinning ending's fullness does not fall at every bar** (Task 15). Across a leave the groups left share the
+  rating among fewer and step up. What holds instead, and is tested: no group's fullness rises while the same groups
+  are out, the group in front ends alone on the map's end (10), and a group that has left reads its spell's last
+  bar, behind, with no fade.
+- **The flat thinning map is held on bands no theme has** (Task 15): no world on the grid, or 400 keys beyond it,
+  has a thinning ending after a section that ends under 10 under Classic.
+- **The busy run counts its endings and does not print them** (Task 22); the catalogue's report prints them by kind.
+- **The catalogue's run** (Tasks 20 and 21): the early count reads the table's tags, and a song with a doubled chorus
+  is a kind of its own in the lengths, so its length shows apart from the plain outro's.
+- **The `?debug` tails, where a type is pinned too** (Task 28): the rolled tails, each with its pin mark, then the
+  pinned type's mark last. Claude's reading of "after the tail it caused".
+- **One equivalent mutant is recorded** (Task 27): the share loop's own station-fade filter, since `writeBusLifts`
+  skips such a robot whatever it is handed.
+
+**Found and left**
+- **On a thinning fade a robot on its way home is heard in the break.** The share is 1 there: after a tempo drag to
+  160 BPM the last group's four notes on the break's first bar sounded at full level. Whether it happens without a
+  drag was not counted. After a master fade the same robot plays at a share of 0.
+- **After a drag up to 160 BPM fewer notes a bar sounded** (51 to 60 against 68 or 69). Not looked into.
+- **Backlog [98](../todo/backlog.md#98-songs-a-tempo-drag-up-can-empty-an-outro-for-two-bars)** was not seen on
+  either ending. It stays open, and the ending chorus borrows as the outro did, so it can reach one.
+- **§7.4's ten, §7.1's six and §7.2's A1 to A19** were never gone through one by one. Both branches stand on them as
+  written, and the gates kept the numbers.
+
+**The plan's Open Questions, as built.** 1 to 10 are §7.4's.
+- **1** (two branches), **6** (the doubled chorus as written), **7** (by group), **8** (every robot's bus): built.
+- **2** (a floor of two bars) and **5** (rolled): built, and kept at Gate A.
+- **3** (every chord the same length), **4** (the voicing rule) and **9** (the pin and the batches): built on branch
+  one (§8.1); no batch has begun.
+- **10** (CLAUDE.md): five reference lines in all, in the words he approved before each commit. On branch one,
+  `docs/HARMONY_SYSTEM.md` and `docs/SONG_SYSTEM.md` (Task 10). On branch two, `docs/SONG_SYSTEM.md` again,
+  `docs/AUDIO_SYSTEM.md` and `docs/ROBOT_LIFECYCLE.md` (Task 33).
+- **11 to 18, 25 and 26:** branch one's, as §8.1 has them.
+- **19** (the roll over three tasks), **20** (`gapBars` and `endingPasses` exported), **21** (the share's rise a
+  point, taken under `?floor=off`, read at the step's end), **22** (the tallies in `catalogueRun.ts`), **23** (the
+  busy run leaves an ending out), **24** (the tails wrap) and **27** (the cost by a browser probe): built as planned.
+- **28** (the tidy and the archive, Tasks 34 and 35): left, after Gate C.
+
+**The docs** (Tasks 31 to 33): `SONG_SYSTEM.md`, `PROCEDURAL_GENERATION.md`, the writing sheet,
+`ROBOT_LIFECYCLE.md` and `AUDIO_SYSTEM.md` say what branch two built. No guardrail is touched.
