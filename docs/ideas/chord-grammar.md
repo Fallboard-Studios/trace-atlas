@@ -91,11 +91,16 @@ musically."
 **Direction A: a written grammar read off the song map.** Two small tables Crawford can read, a seed that walks
 them, and a voicing that keeps the skeleton fixed and voice-leads the rest.
 
-- **The moves table.** A row is a move between two roles (a degree and a quality in C: I to IV, ii7 to V, V to I,
-  IV to bVII), tagged with the section types it suits and a weight. A seed walks the table from the section's first
-  chord, one move a chord, for the section's chord count. **An optional suggested-notes column** holds notes, off key
-  allowed, that bridge the move: they go in slots 5 to 7 of the chord being left, for the last bar of its hold only.
-  Written only, never invented by the generator.
+- **The roles table, with the moves on it.** A row is a role: a degree and a quality in C, written the ordinary way
+  (`I`, `ii7`, `V`, `IVsus`, `bIII`, `bVII`, `V7 over IV` for a slash chord), with its voicing recipe, its distance
+  from home, the section types it may appear in, and **the list of roles that can come next** (backlog 7's list),
+  even odds unless a target carries a weight. A move is allowed where both its roles are, so the pairs carry no tags
+  of their own. A minor-third shift is written as where it lands (`I → bIII`, `vi → I`), never as a distance, so the
+  walk can never arrive off the sheet. About a dozen roles with four to six targets each is the first cut (Crawford,
+  2026-12-07: "this table's going to get long... it is what it is", answered with this shape). A seed walks the
+  lists from the section's first chord, one move a chord, for the section's chord count. **Suggested bridge notes**
+  sit beside the one pair they are for (`→ bVI: Ab` on the V row), sparse, off key allowed: they go in slots 5 to 7
+  of the chord being left, for the last bar of its hold only. Written only, never invented by the generator.
 - **The exit column.** Each section type says what its last chord wants to lead into: the bar before a chorus wants
   a V, an outro lands on I, a bridge's last chord turns home. The forecast gives the next section's first chord. This
   is what keeps home readable and sections reading as sections without a mood tag, and it reaches the 101 endings
