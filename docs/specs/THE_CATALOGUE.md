@@ -1086,9 +1086,13 @@ to.
   decisions".
 - **Gate B** (2026-12-06): "everything sounds good for now". Nothing moved. He did not name which of the seven links
   he opened, or whether he listened on a phone. The plan's Results, "Gate B".
-- **Checkpoint C** (Phase 3's look and review) was never recorded.
-- **Checkpoint B** (branch one's listen to a pinned progression) is still not recorded: his listen was to branch
-  two's links.
+- **Checkpoint C** (Phase 3's look and review) was never recorded at the time. Recorded 2026-12-07 with his sign-off
+  of every open gate (the plan's Results, "Checkpoint C").
+- **Checkpoint B** (branch one's listen to a pinned progression): signed off 2026-12-07 (the plan's Results,
+  "Checkpoint B").
+- **Gate C** closed 2026-12-07 on today's twelve progressions, no batch written: he decided to finish 101 as it
+  stands and revamp the chord-progression logic in a new stage, which takes the batches, the 28 aim and Task 34
+  (the plan's Results, "Gate C").
 
 **Where branch two departs from this spec**
 - **A shape with no chorus ends on its outro** (Task 12), so the form never throws for one. No shape lacks one.

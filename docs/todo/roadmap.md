@@ -685,9 +685,13 @@ aim, not the finish line. The number is this step's alone.
 - **Gate A and Gate B passed** on 2026-12-06 with nothing moved.
 
 **Open:**
-- **Checkpoint B,** his listen to a pinned progression on branch one, is not recorded.
-- **His batches** (`catalogue/batch-N`, from the [writing sheet](../reference/CATALOGUE_SHEET.md)), then Gate C (the
-  three preset worlds, twenty minutes each), Task 34 (the unused-row tidy, ask first) and Task 35 (the archive).
+- **Every gate is signed off** (2026-12-07): Checkpoint B, Checkpoint C and Gate C with the rest, Gate C on today's
+  twelve progressions. The plan's Results, "Checkpoint C" and "Gate C".
+- **No batch was written, and none will be here:** Crawford decided (2026-12-07) to finish 101 as it stands and to
+  revamp the chord-progression logic in a new stage (how a progression is constructed, the shape of the chord table's
+  data; a full interview, spec and plan). The batches from the [writing sheet](../reference/CATALOGUE_SHEET.md), the
+  28 aim and Task 34 (the unused-row tidy) go to that stage. Left here: his PRs (branch one, then branch two) and
+  Task 35 (the archive).
 - **Left as they are at Gate B,** each his to raise again
   ([As built §8.2](../specs/THE_CATALOGUE.md#82-branch-two-the-break-the-endings-and-the-doubled-chorus)):
   - a thinning fade's last group heard in the break after a tempo drag;

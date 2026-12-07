@@ -5,9 +5,10 @@ Source intent: [docs/intent/the-catalogue.md](../intent/the-catalogue.md). Roadm
 [101](../todo/roadmap.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break);
 Stage 4 of [plan.md](../todo/plan.md); step 4 of [songs and sections](../ideas/songs-and-sections.md#scope-in-order).
 
-**Status (2026-12-07):** both branches built, Tasks 1 to 33. Branch two passed Gate A and Gate B with nothing moved
-and is at Checkpoint Complete; branch one waits on Checkpoint B's listen. Next: his PRs, his batches, Gate C, then
-Tasks 34 and 35. See Results.
+**Status (2026-12-07):** both branches built, Tasks 1 to 33, and every gate signed off: Checkpoint B, Checkpoint C,
+Gate A, Gate B and Gate C, the last on today's twelve progressions. No batch is written: Crawford decided the same
+day to finish 101 as it stands and revamp the chord-progression logic in a new stage, which takes the batches, the 28
+aim and Task 34 with it. Next: his PRs (branch one, then branch two), then Task 35, the archive. See Results.
 
 **Status as written:** plan written 2026-12-05 **on the spec's defaults, before Crawford's answers to its §7.4** (as the plans
 of Stages 2 and 3 were). Nothing is built. The spec is not approved: his answers to Q1 to Q10, §7.1's six and §7.3's
@@ -795,13 +796,14 @@ no test of its own (spec §3: a batch's table rows have no behaviour to test, an
   **Estimated scope:** S (the pinned roll, two opening rules)
 
 ### Checkpoint C: the break, the roll and the ending chorus
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
-- [ ] `songForm.ts`, `songMap.ts` and `sectionGroups.ts` read no store, no clock, no Tone, no GSAP and no
-      `debugParams.ts`.
-- [ ] Look, on the dev server with `?debug`: `&pin=end:thin` opens on the last chorus and the song line's `out`
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (full suite). (Not run at Phase 3's end; Checkpoint D's
+      and E's full runs stand for it: Results, "Checkpoint C".)
+- [x] `songForm.ts`, `songMap.ts` and `sectionGroups.ts` read no store, no clock, no Tone, no GSAP and no
+      `debugParams.ts`. (Their imports read 2026-12-07: Results, "Checkpoint C".)
+- [x] Look, on the dev server with `?debug`: `&pin=end:thin` opens on the last chorus and the song line's `out`
       count steps down through the ending; nobody is out in the break; the next song starts. The sound does not
-      fade yet under `end:fade` (Phase 5). Recorded in Results.
-- [ ] Reviewed with Crawford before Phase 4.
+      fade yet under `end:fade` (Phase 5). Recorded in Results. (Seen at Gate B with the fade built, not before Phase 4.)
+- [x] Reviewed with Crawford before Phase 4. (Not before Phase 4: signed off 2026-12-07 with every open gate.)
 
 ---
 
@@ -1256,10 +1258,12 @@ Every doc task spot-checks each name it writes against the shipped source, not a
 ## Phase 7: After both branches and his batches are on `main`
 
 ### Gate C: the catalogue (stop)
-- [ ] Every progression in the table has passed his ear once, pinned (each batch's own listen).
-- [ ] **Crawford listens to the three preset worlds for twenty minutes each,** with whatever they draw: Kryndara
+- [x] Every progression in the table has passed his ear once, pinned (each batch's own listen). (The twelve of
+      today: signed off 2026-12-07. No batch was written: Results, "Gate C".)
+- [x] **Crawford listens to the three preset worlds for twenty minutes each,** with whatever they draw: Kryndara
       (12, 68), Vessport Null (−84, 131), Halcyon Drift (143, −57). If they hold on fewer than 28 progressions he
-      may stop; if 28 still sounds samey he writes more for the type that is thin. **Stop here.**
+      may stop; if 28 still sounds samey he writes more for the type that is thin. **Stop here.** (Signed off
+      2026-12-07 on the twelve: Results, "Gate C".)
 
 - [ ] **Task 34: the tidy of unused chord rows (at his word)**
 
@@ -1316,8 +1320,9 @@ Each heading is named by the task or the gate that fills it; a heading below is 
 - **Gate A decisions** (his words; Task 24).
 - **Task 29** (the cost, the browser runs, the listen links).
 - **Gate B** (his words; Task 30).
-- **Checkpoint Complete** (branch two's checks, the tested lines, what is still his).
-- **Gate C** (his words).
+- **Checkpoint Complete** (branch two's checks, the tested lines, what was still his).
+- **Checkpoint C** (recorded late: what stood for its checks, the three modules' imports, his sign-off).
+- **Gate C** (his words, on the twelve; why it closes short of 28).
 
 ### Checkpoint B
 
@@ -1669,7 +1674,8 @@ rolls.
 Drift, and Vessport Null with no pin. His words: **"everything sounds good for now"**.
 
 - **Nothing moved.** The odds, the two lengths, the curve and the break stand as Gate A left them.
-- **Not named:** which links he opened, and whether he listened on a phone.
+- **Not named:** which links he opened, and whether he listened on a phone. On 2026-12-07 he signed off every gate
+  still open ("i've listened to everything"), the device still not named.
 - **Left as they are** (Task 29's finds, put to him with the links): the thinning ending's last group sounds 4 notes
   on the break's first bar at full level after a drag; fewer notes a bar after a drag to 160 BPM.
 - Task 30 records this and changes nothing (its own description).
@@ -1700,13 +1706,42 @@ f0458e04..HEAD` on those paths is empty), so Checkpoint E's run stands for the c
 new link resolves. The broken ones in `PROCEDURAL_GENERATION.md` (2), `ROBOT_LIFECYCLE.md` (1) and `AUDIO_SYSTEM.md`
 (7) were broken before Phase 6 and are left.
 
-**Not done in this session, and his:**
-- **Checkpoint B's listen** (branch one: a pinned progression) is not recorded.
-- **Checkpoint C** was never recorded.
-- **Gate B on a phone:** he did not say whether he listened on one.
+**Not done in that session, and his** (each closed 2026-12-07 but the PRs; see "Checkpoint C" and "Gate C" below):
+- **Checkpoint B's listen** (branch one: a pinned progression): signed off 2026-12-07, Results "Checkpoint B".
+- **Checkpoint C:** recorded 2026-12-07, below.
+- **Gate B on a phone:** signed off with the rest 2026-12-07, the device still not named.
 - **The plan's task boxes** for Tasks 11 to 23 and 25 to 33 are left unticked, as in the phases before; their
   commits and this Results section are the record.
 - **The PRs:** branch one first (`feature/catalogue-pin`), then branch two, which holds branch one's commits.
+
+### Checkpoint C
+
+Recorded 2026-12-07, on `feature/catalogue-endings` after the rebase onto branch one's sign-off (516fb7d1). Phase 3
+ended at Task 17 with no look and no review; the checkpoint was passed over, and its boxes are ticked now on what was
+done later.
+
+- **The checks:** not run at Phase 3's end. Checkpoint D's full run at Task 23 (4d7890bb) and Checkpoint E's at Task
+  29 (75d8e1eb) covered Phase 3's code and everything after it.
+- **The three pure modules:** their imports read 2026-12-07. `songForm.ts` reads `alea`, the constants, the four
+  tables, the Classic band and `songBandsOf`, `songMap.ts` and `sectionGroups.ts`, and types; `songMap.ts` reads
+  `alea`, the constants, `MAP_ROWS` and types; `sectionGroups.ts` reads `alea`, `songMap.ts`, the constants and
+  types. No store, no clock, no Tone, no GSAP, no `debugParams.ts`.
+- **The look** (`end:thin` on the song line, nobody out in the break, the next song starting) was his at Gate B
+  with the fade built, under the seven links there, not before Phase 4.
+- **The review with Crawford** did not happen before Phase 4. He signed the checkpoint off on 2026-12-07 with every
+  gate then open: "i've listened to everything etc and am ready to sign off on all gates that were incomplete."
+
+### Gate C
+
+Signed off 2026-12-07 on the twelve progressions the table holds today, with no batch written. His words, for every
+open gate at once: "i've listened to everything etc and am ready to sign off on all gates that were incomplete." He
+named no world and no length of listen, and moved nothing.
+
+**Why the gate closes short of its 28.** The same day he decided to finish roadmap 101 as it stands and to revamp
+the chord-progression logic in a new stage: how a progression is constructed and the shape of the chord table's data,
+with a full interview, spec and plan of its own. Writing progressions as row numbers of today's table, and tidying
+that table (Task 34), would be undone by that stage, so the batches, the 28 aim and Task 34 go to it. Branch two is
+clear to merge; Task 35 (the archive) follows the merge.
 
 ## Risks and Mitigations
 
