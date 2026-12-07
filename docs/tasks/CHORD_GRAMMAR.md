@@ -5,7 +5,8 @@ approval). Source intent: [docs/intent/chord-grammar.md](../intent/chord-grammar
 [102](../todo/roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own); Stage 5 of
 [plan.md](../todo/plan.md).
 
-**Status (2026-12-07): approved on paper; nothing is built.** The plan was written on the spec's defaults (as the
+**Status (2026-12-07): Phase 1 built on `feature/chord-sweep` (Tasks 1 to 4); next is Checkpoint A = Gate R1, his
+read of `npm run sketch:chords`.** The plan was written on the spec's defaults (as the
 plans of Stages 2, 3 and 4 were) and Crawford then answered the spec's Q1 to Q15 and this plan's Open Questions in
 an interview the same day: **every default kept**, §7.1's three assumptions kept, §7.2's A1 to A25 and §7.3's numbers
 left as drafted for the gates to strike, the plan's fill-ins (16 to 27) accepted. Minor keys were raised under Q5 and
@@ -370,7 +371,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   projects (node and jsdom), so the harness runs twice and writes the same file twice; every `sketch:*` harness
   shares that config, so it is left as it is.
 
-- [ ] **Task 4: `docs/SONG_SYSTEM.md` — the sweep under "The runs and the gates"; the spec's status**
+- [x] **Task 4: `docs/SONG_SYSTEM.md` — the sweep under "The runs and the gates"; the spec's status**
 
   **Description:** A short entry under `## The runs and the gates`: what `npm run sketch:chords` prints, where it
   writes, and that it is the read before the listen (roadmap 102). The spec's Status paragraph names the branch and
@@ -379,11 +380,11 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] The doc names the command, the file path and the worlds as the harness has them (spot-checked against
+  - [x] The doc names the command, the file path and the worlds as the harness has them (spot-checked against
         Task 3's source).
 
   **Verification:**
-  - [ ] Manual review; links resolve.
+  - [x] Manual review; links resolve.
 
   **Dependencies:** Task 3.
 
