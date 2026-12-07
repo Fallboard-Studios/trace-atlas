@@ -681,7 +681,8 @@ at three widths passed on 2026-11-15 (Fleet Params, then the robot, company and 
 
 ## 102. The Chord Grammar: A World's Chords Built from Rules, in Keys of Their Own
 
-**Interviewed 2026-12-07 ([intent](../intent/chord-grammar.md)); not yet specced.** Stage 5 of [plan.md](plan.md),
+**Specced and planned 2026-12-07 ([intent](../intent/chord-grammar.md), [spec](../specs/CHORD_GRAMMAR.md),
+[plan](../tasks/CHORD_GRAMMAR.md)); approved on paper, nothing built.** Stage 5 of [plan.md](plan.md),
 the chord-progression revamp, refined the same day as [the chord grammar](../ideas/chord-grammar.md) and opened by
 its interview. It takes in roadmap
 [101](#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)'s leftovers (the
@@ -705,4 +706,6 @@ slices with the sweep rerun on each, the listen (101's done line) at the end.
 
 ### Open
 
-- The spec (`spec-driven-development`), then the plan. The intent's "For the spec" list is where it starts.
+- The build: four slices, one branch and PR each (`feature/chord-sweep`, `-walk`, `-recipe`, `-dial`), a read of
+  the sweep (Gate R) after each and the twenty-minute listen (Gate L) after the fourth, as the
+  [plan](../tasks/CHORD_GRAMMAR.md) lays them out. Slice 1 branches from `main` once the docs are merged.
