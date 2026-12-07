@@ -261,7 +261,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
 
 ## Phase 1: The sweep on today's tables
 
-- [ ] **Task 1: `src/systems/chordSweep.ts` — the sweep's rows and checks, on today's tables**
+- [x] **Task 1: `src/systems/chordSweep.ts` — the sweep's rows and checks, on today's tables**
 
   **Description:** A new pure module. `sweepSong(worldKey, songIndex)` gives a song's rows: its shape id and ending,
   and for each section its type, its label (today the progression id), its passes, and one row a chord with the
@@ -275,22 +275,28 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   gives five sections whose labels are its progression ids and whose rows are `chordRow` of its chords.
 
   **Acceptance criteria:**
-  - [ ] On world `12:68`, song 0 has the opener's five sections in order, each row's notes equal to `chordRow` of
+  - [x] On world `12:68`, song 0 has the opener's five sections in order, each row's notes equal to `chordRow` of
         the progression's row at that chord, with `skeleton`, `colour`, `back` on slots 0 to 2, 3 to 4 and 5 to 7.
-  - [ ] `sweepWorld` gives `1 + setlistSize` songs, and the same key gives the same rows whichever is asked first.
-  - [ ] `sweepChecks` lists nothing on any of the 121 grid worlds, and on a fixture song with a row of seven notes,
+  - [x] `sweepWorld` gives `1 + setlistSize` songs, and the same key gives the same rows whichever is asked first.
+  - [x] `sweepChecks` lists nothing on any of the 121 grid worlds, and on a fixture song with a row of seven notes,
         a row mixing `#` and `b`, and a row of three distinct notes it lists exactly those three, each naming its
         section and chord.
-  - [ ] Mutant: the distinct-note check counting slots, not pitch classes (fails the fixture case).
+  - [x] Mutant: the distinct-note check counting slots, not pitch classes (fails the fixture case).
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/chordSweep.test.ts` passes.
+  - [x] `npx vitest run src/systems/chordSweep.test.ts` passes.
 
   **Dependencies:** None.
 
   **Files:** `src/systems/chordSweep.ts`, `src/systems/chordSweep.test.ts`
 
   **Estimated scope:** S (one new module and its test)
+
+  **As built:** the spelling check reads each name (a letter, then only sharps or only flats), not each row: row 11
+  (E7) holds `G#` and `Bb` together, so a row-wide "one kind of accidental" would list every `turn-home` bridge and
+  break "lists nothing on the 121 worlds". The row-wide rule is the recipe's (spec §1.10, Task 24). The fixture's
+  mixed case is the name `G#b`. Fifteen mutants killed, the plan's two readings of "counting slots" among them (names
+  for pitch classes; the slot count).
 
 - [ ] **Task 2: `chordSweep.ts` — the report and the tallies**
 
