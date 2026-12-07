@@ -298,7 +298,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   mixed case is the name `G#b`. Fifteen mutants killed, the plan's two readings of "counting slots" among them (names
   for pitch classes; the slot count).
 
-- [ ] **Task 2: `chordSweep.ts` — the report and the tallies**
+- [x] **Task 2: `chordSweep.ts` — the report and the tallies**
 
   **Description:** `formatSweep(worlds)` prints the sweep as spec §1.15's shape: a heading a world (its coordinates),
   a line a song (`song 1 · two-verses · ending outro`), a line a section (its label and passes), one line a chord
@@ -312,20 +312,28 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   lines in the spec's order; `sweepTallies` counts a fixture's labels.
 
   **Acceptance criteria:**
-  - [ ] A fixture world of one song prints the song line, then each section's line, then its chords, each chord's
+  - [x] A fixture world of one song prints the song line, then each section's line, then its chords, each chord's
         reasons in slot order; the tallies follow the last world.
-  - [ ] Over two fixture worlds sharing one chorus label, that label's share of chorus songs is 100 %, and a label
+  - [x] Over two fixture worlds sharing one chorus label, that label's share of chorus songs is 100 %, and a label
         in one is 50 %.
-  - [ ] Nothing in the report is read from a store or the clock; the function is deterministic on its input.
+  - [x] Nothing in the report is read from a store or the clock; the function is deterministic on its input.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/chordSweep.test.ts` passes.
+  - [x] `npx vitest run src/systems/chordSweep.test.ts` passes.
 
   **Dependencies:** Task 1.
 
   **Files:** `src/systems/chordSweep.ts`, `src/systems/chordSweep.test.ts`
 
   **Estimated scope:** S
+
+  **As built:** `sweepWorlds(keys)` (the harness's entry) came in here, a map of `sweepWorld`. A song counts once for a
+  type and once for a label however many of its sections play them; the types are listed in the song form's order.
+  The report is a world's `## x:y` heading, `song N · shape · ending E`, a section line (`type · label · N passes`,
+  then `doubled` or `ending thin|fade`), a chord line (`place  row R  notes  reasons`), then `## Checks` (or "None
+  failed.") and `## Tallies` (the counts, the failed checks by check, a row a type: songs, labels, the most shared
+  label and its share against 5 %). Seventeen mutants killed; one (the types in first-seen order) survived the first
+  fixture and was killed by playing a song's sections backwards.
 
 - [ ] **Task 3: `scripts/sketch/chordGrammar.harness.ts`, `scripts/sketch/out/.gitignore`, `package.json` — `npm run sketch:chords`**
 

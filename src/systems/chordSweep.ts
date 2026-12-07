@@ -100,6 +100,11 @@ export function sweepWorld(worldKey: string): SweepWorld {
   };
 }
 
+/** Each of `worldKeys` swept, in the order given. */
+export function sweepWorlds(worldKeys: readonly string[]): SweepWorld[] {
+  return worldKeys.map(sweepWorld);
+}
+
 // ========================================
 // THE CHECKS
 // ========================================
@@ -173,4 +178,170 @@ export function sweepChecks(song: SweepSong): SweepFault[] {
       }))
     )
   );
+}
+
+// ========================================
+// THE TALLIES (§1.15, §5.5)
+// ========================================
+
+/** The section types in the song form's order, the order the tallies list them in. */
+const TYPE_ORDER: readonly SectionType[] = [
+  'intro',
+  'verseIntro',
+  'verse',
+  'verseOutro',
+  'chorusIntro',
+  'chorus',
+  'chorusOutro',
+  'bridge',
+  'outro',
+];
+
+/** One label of a type: the songs that play it, and their share of the songs that play the type. */
+export interface LabelTally {
+  label: string;
+  songs: number;
+  share: number;
+}
+
+/** One section type's labels over the worlds: the songs that play the type, and each label most shared first. */
+export interface TypeTally {
+  type: SectionType;
+  songs: number;
+  labels: LabelTally[];
+}
+
+/** The failed checks, in all and by check. */
+export type FaultTally = { total: number } & Record<SweepCheck, number>;
+
+/** What the sweep counts over its worlds. The sweep slice's columns; the walk slice adds the roles, the connectors,
+ *  the key changes and the fallbacks beside them (Task 19). */
+export interface SweepTallies {
+  worlds: number;
+  songs: number;
+  /** By type, in the song form's order; a type no song plays is left out. */
+  labels: TypeTally[];
+  faults: FaultTally;
+}
+
+/** No label of a type in more than this share of the type's songs (spec §5.5). */
+const LABEL_SHARE_MAX = 0.05;
+
+/** The tallies over `worlds`. A song counts once for a type and once for a label, however many sections play them. */
+export function sweepTallies(worlds: readonly SweepWorld[]): SweepTallies {
+  const songs = worlds.flatMap((world) => world.songs);
+  const typeSongs = new Map<SectionType, number>();
+  const labelSongs = new Map<SectionType, Map<string, number>>();
+  for (const song of songs) {
+    for (const type of new Set(song.sections.map((s) => s.type)))
+      typeSongs.set(type, (typeSongs.get(type) ?? 0) + 1);
+    const played = new Set(song.sections.map((s) => `${s.type}\u0000${s.label}`));
+    for (const key of played) {
+      const [type, label] = key.split('\u0000') as [SectionType, string];
+      const byLabel = labelSongs.get(type) ?? new Map<string, number>();
+      byLabel.set(label, (byLabel.get(label) ?? 0) + 1);
+      labelSongs.set(type, byLabel);
+    }
+  }
+  const labels = TYPE_ORDER.filter((type) => typeSongs.has(type)).map((type) => {
+    const of = typeSongs.get(type)!;
+    const byLabel = [...labelSongs.get(type)!].map(([label, count]) => ({
+      label,
+      songs: count,
+      share: count / of,
+    }));
+    byLabel.sort(
+      (a, b) => b.songs - a.songs || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0)
+    );
+    return { type, songs: of, labels: byLabel };
+  });
+  const faults: FaultTally = { total: 0, eight: 0, spelling: 0, distinct: 0, row: 0 };
+  for (const fault of songs.flatMap(sweepChecks)) {
+    faults.total += 1;
+    faults[fault.check] += 1;
+  }
+  return { worlds: worlds.length, songs: songs.length, labels, faults };
+}
+
+// ========================================
+// THE REPORT (§1.15)
+// ========================================
+
+/** The width a row's eight notes are padded to, so the reasons line up: eight two-letter names and seven spaces. */
+const NOTES_WIDTH = 23;
+
+const percent = (share: number) => `${(share * 100).toFixed(1)} %`;
+
+/** A section's line: its type, its label, its passes, and the song ending or doubled chorus it is. */
+function sectionLine(section: SweepSection): string {
+  const parts = [
+    section.type,
+    section.label,
+    `${section.passes} ${section.passes === 1 ? 'pass' : 'passes'}`,
+  ];
+  if (section.doubled) parts.push('doubled');
+  if (section.ending) parts.push(`ending ${section.ending}`);
+  return `  ${parts.join(' · ')}`;
+}
+
+/** A chord's line: its place, its row, its eight notes and the reason on each slot in slot order. */
+const chordLine = (chord: SweepChord) =>
+  `    ${chord.place}  row ${chord.row}  ${chord.notes.join(' ').padEnd(NOTES_WIDTH)}  ${chord.reasons.join(' · ')}`;
+
+/** A world's lines: its heading, then a song's line, each section's line and its chords' lines, song by song. */
+function worldLines(world: SweepWorld): string[] {
+  const lines = [`## ${world.worldKey}`, ''];
+  for (const song of world.songs) {
+    lines.push(`song ${song.songIndex} · ${song.shapeId} · ending ${song.ending}`);
+    for (const section of song.sections)
+      lines.push(sectionLine(section), ...section.chords.map(chordLine));
+    lines.push('');
+  }
+  return lines;
+}
+
+/** The failed checks, one line a fault, by world, song, section and chord. */
+function checkLines(worlds: readonly SweepWorld[]): string[] {
+  const faults = worlds.flatMap((world) => world.songs.flatMap(sweepChecks));
+  if (faults.length === 0) return ['## Checks', '', 'None failed.', ''];
+  return [
+    '## Checks',
+    '',
+    ...faults.map(
+      (f) =>
+        `- ${f.worldKey} · song ${f.songIndex} · section ${f.section} (${f.type}) · chord ${f.chord} · ${f.check}: ${f.detail}`
+    ),
+    '',
+  ];
+}
+
+/** The tallies: the counts, then a row a type with its labels and its most shared label against spec §5.5's 5 %. */
+function tallyLines(tallies: SweepTallies): string[] {
+  const { worlds, songs, labels, faults } = tallies;
+  const byCheck = (['eight', 'spelling', 'distinct', 'row'] as const)
+    .map((check) => `${faults[check]} ${check}`)
+    .join(', ');
+  return [
+    '## Tallies',
+    '',
+    `${worlds} worlds, ${songs} songs; ${faults.total} checks failed${faults.total > 0 ? ` (${byCheck})` : ''}.`,
+    '',
+    '| Type | Songs | Labels | Most shared | Its share | Over 5 % |',
+    '|---|---|---|---|---|---|',
+    ...labels.map(({ type, songs: of, labels: byLabel }) => {
+      const top = byLabel[0];
+      return `| ${type} | ${of} | ${byLabel.length} | ${top.label} | ${percent(top.share)} | ${top.share > LABEL_SHARE_MAX ? 'yes' : 'no'} |`;
+    }),
+    '',
+  ];
+}
+
+/** The sweep as text (§1.15): each world in the order given, then the failed checks, then the tallies. Deterministic on
+ *  `worlds`; reads nothing else and writes nothing to them. */
+export function formatSweep(worlds: readonly SweepWorld[]): string {
+  return [
+    ...worlds.flatMap(worldLines),
+    ...checkLines(worlds),
+    ...tallyLines(sweepTallies(worlds)),
+  ].join('\n');
 }
