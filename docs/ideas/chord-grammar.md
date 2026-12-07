@@ -1,10 +1,16 @@
 # Idea: The chord grammar — a world's chords built from rules
 
-**Status: refined with Crawford in one `/idea-refine` session, 2026-12-07.** The direction is confirmed ("yes" to the
-one-pager with direction A, the song map as the dial and the bridge column); nothing is interviewed, specced or
-built. It is Stage 5 of [plan.md](../todo/plan.md), the chord-progression revamp, put in the same day roadmap
+**Status: refined with Crawford in one `/idea-refine` session, 2026-12-07, and interviewed the same evening
+([the intent](../intent/chord-grammar.md), roadmap
+[102](../todo/roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own)).** The direction
+is confirmed ("yes" to the one-pager with direction A, the song map as the dial and the bridge column); nothing is
+specced or built. The interview changed three things this file leans on: roman numerals are relative to each
+section's own key, not to C, and C is nobody's home; the exit column is replaced by connectors read from the two
+sections' actual chords and keys; and the four small sections stop being fixed parts of a song shape. The intent file
+is the record where the two differ. It is Stage 5 of [plan.md](../todo/plan.md), the chord-progression revamp, put in
+the same day roadmap
 [101](../todo/archive/roadmap-archive.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)
-(the catalogue) closed with no batch written. It takes a number when its interview opens. It takes in 101's leftovers
+(the catalogue) closed with no batch written. It takes in 101's leftovers
 (the batches, the 28 aim, the unused-row tidy, the spec's Q3 and Q4) and backlog
 [7](../todo/backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)'s (a mood tag, a "can come
 next" list, "C major is home"), and closes both.
@@ -202,5 +208,6 @@ For the interview and the spec.
 
 ## What comes next
 
-The interview (`/interview-me` → spec → plan, as plan.md Stage 5 says), starting from the open questions above and
-the decisions recorded here. It takes roadmap 102 when it opens.
+The interview ran on 2026-12-07 and opened roadmap 102; [the intent](../intent/chord-grammar.md) answers the open
+questions above that it reached and lists the rest under "For the spec". The spec (`spec-driven-development`) is next,
+then the plan.
