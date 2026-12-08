@@ -553,25 +553,44 @@ function setlistOf(worldKey: string): Setlist {
  * join of its kind (joinBetween); the other joins are written round the pinned sections by the rule. A typed move the
  * table lacks is played. A part the form cannot read is ignored (pinFaults names it, and every such move). Song 0
  * takes the shape firstShapeFor gives, drawn from the opener's own stream for that shape on place 0's walks, so a
- * pinned type the opener lacks is heard first. The memo stays the unpinned world's: a pinned song is worked out from
- * it on each read. A copy either way, so the memo stays as drawn.
+ * pinned type the opener lacks is heard first. The world's memo stays unpinned: a pinned song is worked out from it
+ * once a place and pin, and kept in pinnedMemo. A copy either way, so the memos stay as drawn.
  */
 export function songOf(worldKey: string, songIndex: number, pin?: SongPin | null): Song {
   const setlist = setlistOf(worldKey);
-  const pinned = pinnedWritten(pin);
-  const over = pinnedRoll(pin);
-  const drawn = songIndex < 1 ? openerIn(worldKey, setlist, firstShapeFor(openingOrder(pin))) : setlist.slots[(songIndex - 1) % setlist.slots.length];
-  let song = drawn.song;
-  if (pinned.size > 0 || over.ending || over.doubled) {
-    const walked = new Map(drawn.walked);
-    const forced = new Map<SectionType, Written>();
-    for (const [type, written] of pinned) {
-      if (CONNECTOR_TYPES.includes(type)) forced.set(type, written);
-      else walked.set(type, { written });
+  const slot = songIndex < 1 ? -1 : (songIndex - 1) % setlist.slots.length;
+  const memoKey = pin ? `${worldKey}|${slot}|${JSON.stringify(pin)}` : undefined;
+  let song = memoKey === undefined ? undefined : pinnedMemo.get(memoKey);
+  if (!song) {
+    song = songAt(worldKey, setlist, slot, pin);
+    if (memoKey !== undefined) {
+      if (pinnedMemo.size >= PINNED_MEMO_MAX) pinnedMemo.clear();
+      pinnedMemo.set(memoKey, song);
     }
-    song = songFrom(drawn.shape, walked, drawn.draws, drawn.where, over, forced);
   }
   return { ...song, sections: song.sections.map((s) => ({ ...s })) };
+}
+
+/** Pinned songs as worked out (CHORD_GRAMMAR §1.13), by world, place and the pin's JSON: chordAt reads songOf a step
+ *  and the HUD's song and chord lines a frame, and working a pinned song out costs about 100 unpinned reads. Emptied
+ *  when it reaches PINNED_MEMO_MAX, so it stays small. Dev only: without a `?pin=` nothing goes in. */
+const pinnedMemo = new Map<string, Song>();
+const PINNED_MEMO_MAX = 256;
+
+/** The song at `slot` of `setlist` (-1 the opener) with `pin` laid over it, as songOf says; the memo's own when the
+ *  pin lays nothing. */
+function songAt(worldKey: string, setlist: Setlist, slot: number, pin: SongPin | null | undefined): Song {
+  const pinned = pinnedWritten(pin);
+  const over = pinnedRoll(pin);
+  const drawn = slot < 0 ? openerIn(worldKey, setlist, firstShapeFor(openingOrder(pin))) : setlist.slots[slot];
+  if (pinned.size === 0 && !over.ending && !over.doubled) return drawn.song;
+  const walked = new Map(drawn.walked);
+  const forced = new Map<SectionType, Written>();
+  for (const [type, written] of pinned) {
+    if (CONNECTOR_TYPES.includes(type)) forced.set(type, written);
+    else walked.set(type, { written });
+  }
+  return songFrom(drawn.shape, walked, drawn.draws, drawn.where, over, forced);
 }
 
 /** The section type `name` is, or none: one of the nine, read by value, so an object key such as `constructor` is
