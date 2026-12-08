@@ -63,8 +63,9 @@ export function readFloorOff(search: string, dev: boolean): boolean {
 
 /**
  * Parse a `?pin=` URL param (docs/specs/THE_CATALOGUE.md §1.6): parts between commas, each side trimmed.
- * `<type>:<id>` pins a section type to a progression (split at the first colon, both kept as written), `end:<kind>`
- * an ending, and `double` the doubled chorus. A part with an empty side, a bare word other than `double`, `double`
+ * `<type>:<key>:<roles>` pins a section type to a written progression (docs/specs/CHORD_GRAMMAR.md §1.13: split at the
+ * first colon, so `verse:A:I-ii7-V-I` keeps `verse` and `A:I-ii7-V-I`, both as written), `end:<kind>` an ending, and
+ * `double` the doubled chorus. A part with an empty side, a bare word other than `double`, `double`
  * with a colon, and a second part for a type or an ending already read are dropped. `opensOn` is the first part
  * kept. Null with no part kept. Pure string parsing: nothing is checked against the tables here.
  */

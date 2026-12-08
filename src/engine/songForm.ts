@@ -146,6 +146,13 @@ const SECTION_TYPES: readonly SectionType[] = [
   'outro',
 ];
 
+/** The four types connectorTypeOf names (CHORD_GRAMMAR §1.7): no shape plays one; the joins lay them, and a pin forces
+ *  them (§1.13). */
+const CONNECTOR_TYPES: readonly SectionType[] = ['verseIntro', 'verseOutro', 'chorusIntro', 'chorusOutro'];
+
+/** No connector forced: a song with no connector type pinned. */
+const NONE_FORCED: ReadonlyMap<SectionType, Written> = new Map();
+
 /** An even pick from `list` on a draw from 0 to 1. */
 const pick = <T>(list: readonly T[], draw: number): T => list[Math.min(list.length - 1, Math.floor(draw * list.length))];
 
@@ -288,15 +295,22 @@ interface SongWhere {
 
 /**
  * The connector at the join from `a` to `b` in the song at `where` (CHORD_GRAMMAR §1.7), or none. None where
- * connectorTypeOf names no type (two choruses in a row are one section's loop). Else connectorOf from `a`'s last chord
- * in its key to `b`'s first in its, on the join's stream `${worldKey}:song:${placeName}:join:${fromType}-${toType}`
- * (so a join that recurs in a song lays the same connector), and at a direct join breathOf on the same stream; the
- * band is BAND_UNTIL_DIAL. A connector plays once, its chords built on the stepping stone, the first led from `a`'s
- * last, each role in the key its reading is in.
+ * connectorTypeOf names no type (two choruses in a row are one section's loop). Where the pin forces that type
+ * (§1.13), its typed written progression, every role read in the typed key, `connector: 'pinned'`, whatever the rule
+ * would have written or left direct. Else connectorOf from `a`'s last chord in its key to `b`'s first in its, on the
+ * join's stream `${worldKey}:song:${placeName}:join:${fromType}-${toType}` (so a join that recurs in a song lays the
+ * same connector), and at a direct join breathOf on the same stream; the band is BAND_UNTIL_DIAL. A connector plays
+ * once, its chords built on the stepping stone, the first led from `a`'s last, each role in the key its reading is in.
  */
-function joinBetween(where: SongWhere, a: SongSection, b: SongSection): SongSection | undefined {
+function joinBetween(where: SongWhere, a: SongSection, b: SongSection, forced: ReadonlyMap<SectionType, Written>): SongSection | undefined {
   const type = connectorTypeOf(a.type, b.type);
   if (!type) return undefined;
+  const typed = forced.get(type);
+  if (typed) {
+    const chords: BuiltChord[] = [];
+    typed.roles.forEach((role, i) => chords.push(stoneChord(role, typed.key, chords[i - 1] ?? a.chords[a.chords.length - 1])));
+    return { type, written: { key: typed.key, roles: [...typed.roles] }, chords, connector: 'pinned', passes: 1 };
+  }
   const rand = alea(`${where.worldKey}:song:${placeName(where.place)}:join:${a.type}-${b.type}`);
   const from = a.written.key;
   const to = b.written.key;
@@ -322,11 +336,11 @@ function joinBetween(where: SongWhere, a: SongSection, b: SongSection): SongSect
   };
 }
 
-/** `sections` with each join's connector laid between its two sections (joinBetween). */
-const joined = (where: SongWhere, sections: readonly SongSection[]): SongSection[] =>
+/** `sections` with each join's connector laid between its two sections (joinBetween), `forced` the pin's. */
+const joined = (where: SongWhere, sections: readonly SongSection[], forced: ReadonlyMap<SectionType, Written>): SongSection[] =>
   sections.flatMap((section, i) => {
     const next = sections[i + 1];
-    const connector = next ? joinBetween(where, section, next) : undefined;
+    const connector = next ? joinBetween(where, section, next, forced) : undefined;
     return connector ? [section, connector] : [section];
   });
 
@@ -427,7 +441,7 @@ function endingOn(draw: number): SongEnding {
  * whatever its ending.
  *
  * Last, each join's connector is laid in between its two sections (CHORD_GRAMMAR §1.7, joinBetween), the ending
- * chorus's and the doubled chorus's joins read as any other.
+ * chorus's and the doubled chorus's joins read as any other, a connector type the pin forces in `forced` (§1.13).
  */
 function songFrom(
   shape: SongShape,
@@ -435,6 +449,7 @@ function songFrom(
   draws: SongDraws,
   where: SongWhere,
   over: PinnedRoll = {},
+  forced: ReadonlyMap<SectionType, Written> = NONE_FORCED,
 ): Song {
   const chorus = shape.sections.includes('chorus') ? walked.get('chorus') : undefined;
   const rolled = draws.opener ? 'outro' : endingOn(draws.ending);
@@ -454,7 +469,7 @@ function songFrom(
     const last = choruses[choruses.length - 1];
     sections[last] = { ...sections[last], passes: 2 * sections[last].passes, doubled: true };
   }
-  return { shapeId: shape.id, sections: joined(where, sections), ending };
+  return { shapeId: shape.id, sections: joined(where, sections, forced), ending };
 }
 
 /** Whether two songs are alike (CHORD_GRAMMAR §1.12): their shape, ending, and every section's label and passes. */
@@ -527,10 +542,12 @@ function setlistOf(worldKey: string): Setlist {
  *
  * With `pin` (THE_CATALOGUE §1.6, CHORD_GRAMMAR §1.13), every section of a pinned type plays the pinned written
  * progression, its chords built from it, its passes picked by the song's own draw from the choices on that many
- * chords; the walks are still drawn, so nothing else of the song moves. A part the form cannot read is ignored
- * (pinFaults names it). Song 0 takes the shape firstShapeFor gives, drawn from the opener's own stream for that shape
- * on place 0's walks, so a pinned type the opener lacks is heard first. The memo stays the unpinned world's: a pinned
- * song is worked out from it on each read. A copy either way, so the memo stays as drawn.
+ * chords; the walks are still drawn, so nothing else of the song moves. A pinned connector type is forced at every
+ * join of its kind (joinBetween); the other joins are written round the pinned sections by the rule. A typed move the
+ * table lacks is played. A part the form cannot read is ignored (pinFaults names it, and every such move). Song 0
+ * takes the shape firstShapeFor gives, drawn from the opener's own stream for that shape on place 0's walks, so a
+ * pinned type the opener lacks is heard first. The memo stays the unpinned world's: a pinned song is worked out from
+ * it on each read. A copy either way, so the memo stays as drawn.
  */
 export function songOf(worldKey: string, songIndex: number, pin?: SongPin | null): Song {
   const setlist = setlistOf(worldKey);
@@ -540,8 +557,12 @@ export function songOf(worldKey: string, songIndex: number, pin?: SongPin | null
   let song = drawn.song;
   if (pinned.size > 0 || over.ending || over.doubled) {
     const walked = new Map(drawn.walked);
-    for (const [type, written] of pinned) walked.set(type, { written });
-    song = songFrom(drawn.shape, walked, drawn.draws, drawn.where, over);
+    const forced = new Map<SectionType, Written>();
+    for (const [type, written] of pinned) {
+      if (CONNECTOR_TYPES.includes(type)) forced.set(type, written);
+      else walked.set(type, { written });
+    }
+    song = songFrom(drawn.shape, walked, drawn.draws, drawn.where, over, forced);
   }
   return { ...song, sections: song.sections.map((s) => ({ ...s })) };
 }
@@ -551,15 +572,20 @@ export function songOf(worldKey: string, songIndex: number, pin?: SongPin | null
 const sectionTypeOf = (name: string): SectionType | undefined => SECTION_TYPES.find((type) => type === name);
 
 /**
- * The shape a pinned world's song 0 takes (THE_CATALOGUE §1.6): of the opener and the three shapes, in the tables'
- * order, the first that holds every one of `types`; failing that, the first that holds the first of them, the type the
- * world opens on. With none, the opener.
+ * The shape a pinned world's song 0 takes (THE_CATALOGUE §1.6, CHORD_GRAMMAR §1.13): of the opener and the three
+ * shapes, in the tables' order, the first that holds every one of `types`; failing that, the first that holds the
+ * first of them, the type the world opens on. With none, the opener. A shape holds a drawn type in its sections, and a
+ * connector type at a join of its kind (connectorTypeOf of two sections in a row).
  */
 function firstShapeFor(types: readonly SectionType[]): SongShape {
   const shapes = [OPENER, ...SHAPES];
+  const holds = (shape: SongShape, type: SectionType) =>
+    CONNECTOR_TYPES.includes(type)
+      ? shape.sections.some((from, i) => i + 1 < shape.sections.length && connectorTypeOf(from, shape.sections[i + 1]) === type)
+      : shape.sections.includes(type);
   return (
-    shapes.find((shape) => types.every((type) => shape.sections.includes(type))) ??
-    shapes.find((shape) => shape.sections.includes(types[0])) ??
+    shapes.find((shape) => types.every((type) => holds(shape, type))) ??
+    shapes.find((shape) => holds(shape, types[0])) ??
     OPENER
   );
 }
@@ -593,8 +619,9 @@ function openingParts(pin: SongPin | null | undefined): OpeningPart[] {
   return first ? [first, ...parts.filter((part) => part !== first)] : parts;
 }
 
-/** Where in `sections` the part opens (THE_CATALOGUE §1.6): a type on its first section, `end` on the section before
- *  the last, `double` on the doubled chorus; -1 where the song has none. */
+/** Where in `sections` the part opens (THE_CATALOGUE §1.6): a type on its first section (a pinned connector type on
+ *  the first connector it forces, CHORD_GRAMMAR §1.13), `end` on the section before the last, `double` on the doubled
+ *  chorus; -1 where the song has none. */
 function openingAt(part: OpeningPart, sections: readonly SongSection[]): number {
   if (part === 'end') return sections.length - 2;
   if (part === 'double') return sections.findIndex((section) => section.doubled);
@@ -616,13 +643,22 @@ function pinnedWritten(pin: SongPin | null | undefined): Map<SectionType, Writte
 /**
  * What the form ignores of `pin` (THE_CATALOGUE §1.6, CHORD_GRAMMAR §1.13), as plain sentences, one a part: a section
  * type that is not one of the nine, a rest that is not a key and roles the table knows, and an ending that is none of
- * outro, thin and fade. Pure; the start hands each to devWarn, once a world.
+ * outro, thin and fade. And what it plays that the table lacks, one a move: each typed move from a role to the next
+ * that the first's `next` does not list (`pin: verse plays I → bIII, a move the table lacks`). Pure; the start hands
+ * each to devWarn, once a world.
  */
 export function pinFaults(pin: SongPin | null | undefined): string[] {
   const faults: string[] = [];
   for (const [name, rest] of Object.entries(pin?.progressions ?? {})) {
+    const written = parseWritten(rest);
     if (!sectionTypeOf(name)) faults.push(`pin: "${name}" is not a section type; "${name}:${rest}" is ignored`);
-    else if (!parseWritten(rest)) faults.push(`pin: "${rest}" is not a key and roles; "${name}:${rest}" is ignored`);
+    else if (!written) faults.push(`pin: "${rest}" is not a key and roles; "${name}:${rest}" is ignored`);
+    else {
+      written.roles.slice(1).forEach((to, i) => {
+        const from = written.roles[i];
+        if (!roleOf(from)!.next.includes(to)) faults.push(`pin: ${name} plays ${from} → ${to}, a move the table lacks`);
+      });
+    }
   }
   if (pin?.ending !== undefined && !endingOf(pin.ending)) {
     faults.push(`pin: "${pin.ending}" is not an ending (outro, thin or fade); "end:${pin.ending}" is ignored`);

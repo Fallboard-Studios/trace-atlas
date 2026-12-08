@@ -65,8 +65,9 @@ export interface SongSection {
   written: Written;
   /** Its chords, built from `written` (CHORD_GRAMMAR §1.9), one a role. */
   chords: readonly BuiltChord[];
-  /** A connector (CHORD_GRAMMAR §1.7): why it was written. Absent on a drawn section. */
-  connector?: 'needed' | 'breath' | 'lifted' | 'borrowed';
+  /** A connector (CHORD_GRAMMAR §1.7): why it was written, or `pinned` where the developer's pin forced it (§1.13).
+   *  Absent on a drawn section. */
+  connector?: 'needed' | 'breath' | 'lifted' | 'borrowed' | 'pinned';
   /** A connector searched between two keys (CHORD_GRAMMAR §1.7): its first `at` roles are read in `from`, the leaving
    *  section's key, and the rest in `written.key`, the arriving section's. */
   switched?: { from: KeyName; at: number };

@@ -989,7 +989,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   chord index clamped, not wrapped (the intro case and three more); the step reading `chordRow(0)` (the refusing
   mock). No pins moved. The three files: 963 pass; `tsc` and lint clean on them.
 
-- [ ] **Task 16: `songForm.ts`, `debugParams.ts` — the pin's new form**
+- [x] **Task 16: `songForm.ts`, `debugParams.ts` — the pin's new form**
 
   **Description:** `parsePinParam` is unchanged in shape (`<type>:<rest>` at the first colon); its doc comment and a
   case say the rest is now `key:roles` (spec §1.13). In `songForm.ts`, `pinnedProgressions` becomes `pinnedWritten`:
@@ -1008,18 +1008,18 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   pinned `verse:A:I-ii7-V-I` has `I ii7 V I` in A in every verse of every song (fails: the rest is not an id).
 
   **Acceptance criteria:**
-  - [ ] A pinned type plays its typed `written` in every section of the type in every song, the opener included,
+  - [x] A pinned type plays its typed `written` in every section of the type in every song, the opener included,
         rebuilt into `chords`; every other section is as the unpinned song has it (same keys, roles, passes).
-  - [ ] `verseOutro:A:ii7-V7` forces a `verseOutro` of those two chords at every verse → chorus join; a pinned
+  - [x] `verseOutro:A:ii7-V7` forces a `verseOutro` of those two chords at every verse → chorus join; a pinned
         world opens on it when it is the first part.
-  - [ ] A typed illegal move (`verse:C:I-bIII-I`) plays and `pinFaults` names it; an unknown key or role is
+  - [x] A typed illegal move (`verse:C:I-bIII-I`) plays and `pinFaults` names it; an unknown key or role is
         ignored and named; an env with no pin is the world's own, before and after a pinned read (mutant: the memo
         keyed on the world alone).
-  - [ ] `debugParams`: the old `chorus:lift` form parses as a value `parseWritten` will not know; `readSongPin` is
+  - [x] `debugParams`: the old `chorus:lift` form parses as a value `parseWritten` will not know; `readSongPin` is
         null off the dev server.
 
   **Verification:**
-  - [ ] `npx vitest run src/utils/debugParams.test.ts src/engine/songForm.test.ts` passes; `App.test.tsx` and the
+  - [x] `npx vitest run src/utils/debugParams.test.ts src/engine/songForm.test.ts` passes; `App.test.tsx` and the
         three note-cloud test files that mock or spread `utils/debugParams` pass (the catalogue's Task 5 list).
 
   **Dependencies:** Task 14.
@@ -1028,6 +1028,38 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   `src/utils/debugParams.test.ts`
 
   **Estimated scope:** M
+
+  **As built:** Task 13 had already moved the pin onto `parseWritten` (its As built), so **the Proof's two REDs passed
+  on arrival**: `verse:A:I-ii7-V-I` in every verse, and `parsePinParam` keeping `verse` and `A:I-ii7-V-I`. Each was
+  proven by a hand-run mutant instead (the parse split at the last colon fails two cases). What failed first, for the
+  right reason, was the rest of the task: a pinned connector type not forced, `pinFaults` naming no move, and the
+  shape chosen without joins (nine cases). `pinnedWritten` stayed under its name: it reads every pinned type, and
+  `songOf` splits them, a drawn type into the walks and a connector type (`CONNECTOR_TYPES`, the four
+  `connectorTypeOf` names) into `forced`, handed through `songFrom` and `joined` to `joinBetween`. There a forced type
+  is laid at every join of its kind whatever the rule had written or left direct (a case shows both on the grid),
+  every role read in the typed key, built on the stepping stone led from the leaving section's last chord, `passes`
+  1. **One value added past the spec's §4:** `connector: 'pinned'` on a forced connector, since it is written for
+  neither need nor breath; Task 17's line can tell it by that. **`pinFaults` reads each typed move**, a role to the
+  next, against the first's `next` (`pin: verse plays I → bIII, a move the table lacks`), one fault a move; **not the
+  loop's wrap**, last to first, which the user did not type. `firstShapeFor` holds a connector type at a join of its
+  kind: the opener holds `verseOutro`, `chorusIntro` and `chorusOutro`, and two-verses is the first with an intro →
+  verse. **With joins counted the bridge shape holds every type**, so the tables never reach the two fallbacks; a
+  case on shapes laid by hand (`vi.doMock` of `songTables`) keeps them tested. `openingAt` needed no change: a forced
+  type's first section of that type is its first forced connector. **An intro that plays its song's chorus keeps the
+  walked chorus under a chorus pin** (a pin names a section type, §1.13), now its own case; the first pin case
+  checks every other drawn section unchanged, that intro included. The memo case: a pinned read (chorus, a forced
+  `verseOutro`, `end:thin`, `double`) leaves the next unpinned read as before it. `debugParams.ts`: the doc comment
+  says `<type>:<key>:<roles>`; two cases, the new form split at the first colon and `chorus:lift` parsing to a rest
+  `parseWritten` does not read; `readSongPin` off the dev server was already a case. **Re-pinned** (old → new):
+  `songForm.test.ts`'s small-type case, "plays the world's own opener and opens on its first connector, else its
+  intro" → "forces it at every join of its kind in song 0 and opens on the first" (`verseIntro` in a two-verses
+  song 0, the other three in the opener); the shape case's `{verseIntro, bridge}` opener → bridge, opened on its verse
+  intro (section 1), and `{bridge, verseIntro}`'s "no shape holds both" → the bridge shape holds both. **Mutants,
+  each killed:** the forced chords in the leaving key; the shape ignoring joins (three cases); `pinFaults` reading the
+  first move alone; the memo keyed on the world alone (nine cases); a chorus pin played in the chorus-variant intro;
+  one forced progression for every connector type; the parse at the last colon. Full suite: 16,031 pass, and the one
+  case already skipped; `build:types` clean; lint clean but for the four `react-refresh` warnings already on the
+  branch.
 
 - [ ] **Task 17: `hudLines.ts` — the chord line in the written form; the song line's pin tail**
 
