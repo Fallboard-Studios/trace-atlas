@@ -1,4 +1,6 @@
+import { roleOf } from '../data/chordRoles';
 import type { KeyName, Quality } from '../data/chordRoles';
+import type { BuiltChord } from '../types/song';
 
 // ========================================
 // TYPES
@@ -124,6 +126,46 @@ const SCALES: Record<Quality, readonly number[]> = {
  */
 export function chordScale(quality: Quality, rootPc: number): number[] {
   return SCALES[quality].map((step) => mod12(rootPc + step));
+}
+
+/** Each quality's recipe (spec §1.9) as semitones above the root: the skeleton (root, fifth, third or fourth), then
+ *  the first and the second colour. 14 is the ninth and 17 the eleventh, so spellChord reads their letter steps. */
+const RECIPES: Record<Quality, readonly [number, number, number, number, number]> = {
+  major: [0, 7, 4, 14, 9],
+  major7: [0, 7, 4, 11, 14],
+  minor7: [0, 7, 3, 10, 17],
+  dominant7: [0, 7, 4, 10, 14],
+  sus: [0, 7, 5, 14, 9],
+};
+
+/** A chord name's ending by its quality: 'Bm7', 'E7', 'Abmaj7', 'Csus', 'D'. */
+const SUFFIX: Record<Quality, string> = { major: '', major7: 'maj7', minor7: 'm7', dominant7: '7', sus: 'sus' };
+
+/**
+ * Eight notes for `role` in `key` by its quality's recipe (docs/specs/CHORD_GRAMMAR.md §1.9): slots 0 to 2 the root,
+ * the fifth and the third (the fourth for sus); slot 3 the first colour; slot 4 the second colour at two `colours`,
+ * the third (or fourth) again at one; slots 5 to 7 root, third (or fourth), fifth. All five tones are spelt together
+ * by spellChord, so a chord's spelling and name hold at either number of colours. Every slot is a chord tone. `from`
+ * is the caller's (the walk names the move). Throws on a role the table lacks. Pure.
+ *
+ * `_before`, the chord before, is accepted and not yet read: the back slots lead from it at the plan's Task 34.
+ */
+export function voiceChord(
+  role: string,
+  key: KeyName,
+  colours: 1 | 2,
+  _before?: Pick<BuiltChord, 'notes'>,
+): Omit<BuiltChord, 'from'> {
+  const r = roleOf(role);
+  if (!r) throw new Error(`voiceChord: no role ${role}`);
+  const root = mod12(pitchClass(key) + r.degree);
+  const [bass, fifth, third, first, second] = spellChord(root, RECIPES[r.quality], key);
+  return {
+    role,
+    name: `${bass}${SUFFIX[r.quality]}`,
+    notes: [bass, fifth, third, first, colours === 2 ? second : third, bass, third, fifth],
+    tones: [true, true, true, true, true, true, true, true],
+  };
 }
 
 /** A note name and the octave it sounds in. */

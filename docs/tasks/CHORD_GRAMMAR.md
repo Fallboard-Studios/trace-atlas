@@ -1488,7 +1488,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `mod12(interval)` → `interval % 24 % 12`, equivalent for every interval the recipes hand in (none is negative or
   past 23).
 
-- [ ] **Task 25: `harmonySystem.ts` — `voiceChord`: the five recipes, the colours, plain back slots**
+- [x] **Task 25: `harmonySystem.ts` — `voiceChord`: the five recipes, the colours, plain back slots**
 
   **Description:** `voiceChord(role, key, colours, before?): BuiltChord` as spec §1.9's table: slots 0 to 2 the root,
   the fifth, the third (the fourth for `sus`); one colour fills slot 3 and slot 4 repeats the third (or fourth), two
@@ -1501,21 +1501,36 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `C G E D A C E G`.
 
   **Acceptance criteria:**
-  - [ ] For every role in every key at one and two colours: eight names, one kind of accidental, four or five
+  - [x] For every role in every key at one and two colours: eight names, one kind of accidental, four or five
         distinct notes, slots 0 to 2 the root, fifth and third (fourth for sus), every slot in the chord's scale and
         one of its chord tones.
-  - [ ] `I` in C at two colours is `C G E D A C E G`; at one colour `C G E D E C E G`; `ii7` in A at two is
+  - [x] `I` in C at two colours is `C G E D A C E G`; at one colour `C G E D E C E G`; `ii7` in A at two is
         `B F# D A E B D F#`; `Isus` in C at two is `C G F D A C F G`.
-  - [ ] Mutant: the colour slot reading the wrong degree (a seventh for the major's ninth).
+  - [x] Mutant: the colour slot reading the wrong degree (a seventh for the major's ninth).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/harmonySystem.test.ts` passes.
+  - [x] `npx vitest run src/engine/harmonySystem.test.ts` passes.
 
   **Dependencies:** Task 24.
 
   **Files:** `src/engine/harmonySystem.ts`, `src/engine/harmonySystem.test.ts`
 
   **Estimated scope:** S
+
+  **As built:** three small moves from the description and spec §4's signature. (1) It returns
+  `Omit<BuiltChord, 'from'>`, not `BuiltChord`, so Task 26's caller must set `from` (the compiler holds it) rather
+  than a blank leaking through. (2) `before` is typed `Pick<BuiltChord, 'notes'>`, all Task 34's lead reads; a
+  `BuiltChord` still fits. It is `_before` in the code (the lint rule's unused-argument mark), with a comment naming
+  Task 34. (3) A name has no space: `Abmaj7`, as the stone, the sweep's widths (`Dbmaj7`) and `chordWalk.test.ts`
+  already print it, not the description's `Ab maj7`. All five recipe tones are spelt together by `spellChord` at
+  either number of colours, so a chord's spelling and name do not move with its colours (a case holds it over every
+  role and key). The recipe table is semitones above the root, 14 the ninth and 17 the eleventh. A role the table
+  lacks throws. Fourteen hand-run mutants: the plan's (the major's first colour the seventh) killed, and the other
+  four recipes' colours and the sus fourth, slot 4 at one colour (the root; always the second colour), the back
+  slots' order, the name's ending, the root's degree, the key's side handed to `spellChord`, a tone marked false and
+  the unknown-role throw, all killed. One survived and is equivalent: spelling only the tones a colour count uses
+  (four at one colour). On this table the second colour never decides which spelling wins, as the every-role
+  same-name case shows by passing under it.
 
 - [ ] **Task 26: `chordWalk.ts`, `songForm.ts`, `harmonySystem.ts` — every chord through `voiceChord`; the stone and the twelve rows removed**
 

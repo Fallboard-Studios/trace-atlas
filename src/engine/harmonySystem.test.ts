@@ -11,6 +11,7 @@ import {
   pitchClass,
   spellChord,
   stepInPalette,
+  voiceChord,
 } from './harmonySystem';
 
 // The chord table read by row (docs/specs/SONG_FORM.md §1.3, §1.10): a progression names rows, so a row is read by
@@ -357,3 +358,104 @@ describe('chordScale', () => {
     }
   });
 });
+
+// The recipe (spec §1.9; plan Task 25): slots 0 to 2 the skeleton, 3 and 4 the colours (one colour: slot 4 repeats
+// the third or fourth), 5 to 7 root, third, fifth until the voice-led back slots of Task 34.
+describe('voiceChord', () => {
+  const COLOURS = [1, 2] as const;
+
+  it('voices I in C at two colours as C G E D A C E G', () => {
+    expect(voiceChord('I', 'C', 2).notes).toEqual(['C', 'G', 'E', 'D', 'A', 'C', 'E', 'G']);
+  });
+
+  it('voices I in C at one colour as C G E D E C E G: slot 4 repeats the third', () => {
+    expect(voiceChord('I', 'C', 1).notes).toEqual(['C', 'G', 'E', 'D', 'E', 'C', 'E', 'G']);
+  });
+
+  it('voices ii7 in A at two colours as B F# D A E B D F#', () => {
+    expect(voiceChord('ii7', 'A', 2).notes).toEqual(['B', 'F#', 'D', 'A', 'E', 'B', 'D', 'F#']);
+  });
+
+  it('voices Isus in C with the fourth where the third would be: C G F D A C F G, and C G F D F C F G', () => {
+    expect(voiceChord('Isus', 'C', 2).notes).toEqual(['C', 'G', 'F', 'D', 'A', 'C', 'F', 'G']);
+    expect(voiceChord('Isus', 'C', 1).notes).toEqual(['C', 'G', 'F', 'D', 'F', 'C', 'F', 'G']);
+  });
+
+  it('puts each quality first colour in slot 3: the major 7, the seventh, the seventh', () => {
+    expect(voiceChord('bVI', 'C', 2).notes).toEqual(['Ab', 'Eb', 'C', 'G', 'Bb', 'Ab', 'C', 'Eb']);
+    expect(voiceChord('V7', 'C', 2).notes).toEqual(['G', 'D', 'B', 'F', 'A', 'G', 'B', 'D']);
+    expect(voiceChord('vi7', 'C', 1).notes).toEqual(['A', 'E', 'C', 'G', 'C', 'A', 'C', 'E']);
+  });
+
+  it('names the chord from its spelt root and its quality', () => {
+    expect(voiceChord('ii7', 'A', 2).name).toBe('Bm7');
+    expect(voiceChord('V7', 'A', 2).name).toBe('E7');
+    expect(voiceChord('bVI', 'C', 2).name).toBe('Abmaj7');
+    expect(voiceChord('Isus', 'C', 1).name).toBe('Csus');
+    expect(voiceChord('V', 'G', 2).name).toBe('D');
+    expect(voiceChord('IV', 'Db', 2).name).toBe('Gb');
+    expect(voiceChord('V', 'B', 2).name).toBe('F#');
+  });
+
+  it('spells the root the same at one colour and at two, so the name never moves with the colours', () => {
+    for (const key of KEYS) {
+      for (const role of ROLES) {
+        const one = voiceChord(role.name, key, 1);
+        const two = voiceChord(role.name, key, 2);
+        expect(one.name, `${role.name} in ${key}`).toBe(two.name);
+        expect(one.notes.slice(0, 4), `${role.name} in ${key}`).toEqual(two.notes.slice(0, 4));
+      }
+    }
+  });
+
+  it('carries the role, marks every slot a chord tone, and leaves no leaving row', () => {
+    const chord = voiceChord('vi7', 'Eb', 2);
+    expect(chord.role).toBe('vi7');
+    expect(chord.tones).toEqual([true, true, true, true, true, true, true, true]);
+    expect(chord.leaving).toBeUndefined();
+  });
+
+  it('accepts a chord before and does not read it yet (the back slots lead from it at Task 34)', () => {
+    const before = { ...voiceChord('V7', 'C', 2), from: 'first pick' };
+    expect(voiceChord('I', 'C', 2, before)).toEqual(voiceChord('I', 'C', 2));
+  });
+
+  it('throws on a role the table lacks', () => {
+    expect(() => voiceChord('vii', 'C', 2)).toThrow(/vii/);
+    expect(() => voiceChord('constructor', 'C', 2)).toThrow();
+  });
+
+  it.each(KEYS.flatMap((key) => COLOURS.map((colours) => [key, colours])))(
+    'voices every role in %s at %i colour(s) by the recipe: spelt cleanly, every slot a tone of its scale',
+    (key, colours) => {
+      const k = key as KeyName;
+      const n = colours as 1 | 2;
+      for (const role of ROLES) {
+        const root = rootIn(k, role.degree);
+        const [, fifth, third, first, second] = QUALITY_TONES[role.quality];
+        const slots = [0, fifth, third, first, n === 2 ? second : third, 0, third, fifth];
+        const chord = voiceChord(role.name, k, n);
+        const label = `${role.name} in ${k} at ${n}: ${chord.notes.join(' ')}`;
+        expect(chord.notes, label).toHaveLength(8);
+        expect(chord.notes.map(pitchClass), label).toEqual(slots.map((s) => (root + s) % 12));
+        for (const name of chord.notes) {
+          expect(name, label).toMatch(/^[A-G][#b]?$/);
+          expect(['Cb', 'Fb', 'E#', 'B#'], label).not.toContain(name);
+        }
+        const joined = chord.notes.join('');
+        expect(joined.includes('#') && joined.includes('b'), label).toBe(false);
+        expect(new Set(chord.notes).size, label).toBe(n === 2 ? 5 : 4);
+        const scale = chordScale(role.quality, root);
+        for (const name of chord.notes) expect(scale, label).toContain(pitchClass(name));
+        // The notes are the recipe's tones as spellChord spells them, and the name starts with the spelt root.
+        const spelt = spellChord(root, QUALITY_TONES[role.quality], k);
+        for (const name of chord.notes) expect(spelt, label).toContain(name);
+        expect(chord.name.startsWith(chord.notes[0]), label).toBe(true);
+        expect(chord.name.slice(chord.notes[0].length), label).toBe(SUFFIXES[role.quality]);
+      }
+    },
+  );
+});
+
+// A chord name's ending by quality, the test's own reading of the names the HUD and the sweep print.
+const SUFFIXES: Record<Quality, string> = { major: '', major7: 'maj7', minor7: 'm7', dominant7: '7', sus: 'sus' };
