@@ -504,11 +504,14 @@ describe('buildHudLines — the song line (roadmap 97 Task 34)', () => {
   });
 
   // The longest types are the connectors the joins lay (docs/specs/CHORD_GRAMMAR.md §1.7), and a song with them runs
-  // to ten sections or eleven, so its place takes two digits: world 0:0's song 2, `chorusOutro 6/10`. The line then
-  // runs one column past the overlay's 52 and wraps (CHORD_GRAMMAR Task 14's As built: his call at Checkpoint C).
+  // to ten sections or eleven, so its place takes two digits: world 1:1's song 1, `chorusOutro 6/10` (world 0:0's song
+  // 2 until Gate R2's shorter walks left it eight). The line then runs one column past the overlay's 52 and wraps
+  // (CHORD_GRAMMAR Task 14's As built: his call at Checkpoint C).
   it('runs to 53 columns at its widest: a section of the longest type in a song of ten, all twelve out on its first bar', () => {
-    const songIndex = [1, 2, 3, 4, 5].find((n) => songOf('0:0', n).sections.some((s) => s.type.length === 'chorusIntro'.length))!;
-    const sections = songOf('0:0', songIndex).sections;
+    const at11 = { ...at00, x: 1, y: 1 };
+    const ten = (n: number) => songOf('1:1', n).sections;
+    const songIndex = [1, 2, 3, 4, 5].find((n) => ten(n).length >= 10 && ten(n).some((s) => s.type.length === 'chorusIntro'.length))!;
+    const sections = ten(songIndex);
     const longest = sections.reduce((a, s, i) => (s.type.length > sections[a].type.length ? i : a), 0);
     expect(sections[longest].type).toHaveLength('chorusIntro'.length);
     const twelve = Array.from({ length: 12 }, (_, i) => `r${i}`);
@@ -516,8 +519,8 @@ describe('buildHudLines — the song line (roadmap 97 Task 34)', () => {
       songIndex,
       section: { index: longest, start: 400, bars: 8, hold: 4, map: [50, 50], take: 1, groups: [{ ids: twelve, from: 400, to: 407, weight: 1 }] },
     };
-    const [line] = songLines(buildHudLines(snap(), { ...at00, song: widest, measure: 400 }, 0));
-    expect(line).toBe('song 2 · chorusOutro 6/10 · bar 1/8 · hold 4 · out 12');
+    const [line] = songLines(buildHudLines(snap(), { ...at11, song: widest, measure: 400 }, 0));
+    expect(line).toBe('song 1 · chorusOutro 6/10 · bar 1/8 · hold 4 · out 12');
     expect(line.length).toBe(53);
   });
 

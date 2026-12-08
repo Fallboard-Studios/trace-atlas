@@ -602,6 +602,16 @@ describe('the stepping stone', () => {
     expect(stoneChord('Isus', 'G').name).toBe('Gsus');
     expect(stoneChord('bVI', 'C').name).toBe('Abmaj7');
     expect(stoneChord('bVII', 'A').name).toBe('G');
+    expect(stoneChord('bV7', 'C').name).toBe('Gb7');
+    expect(stoneChord('III7', 'C').name).toBe('E7');
+    expect(stoneChord('III7', 'A').name).toBe('C#7');
+  });
+
+  it('builds the tritone substitution as II7 on its root, and the secondary dominant with its flat nine last', () => {
+    expect(stoneChord('bV7', 'C').notes).toEqual(['Gb', 'Db', 'Bb', 'E', 'Ab', 'Gb', 'Bb', 'Db']);
+    // III7's row is a flat nine for now (Crawford, Gate R2): root, fifth, third, seventh, root, third, fifth, ♭9.
+    expect(stoneChord('III7', 'C').notes).toEqual(['E', 'B', 'Ab', 'D', 'E', 'Ab', 'B', 'F']);
+    expect(stoneChord('III7', 'G').notes).toEqual(['B', 'F#', 'D#', 'A', 'B', 'D#', 'F#', 'C']);
   });
 
   it('names the move it came from, and the row it was cut from', () => {

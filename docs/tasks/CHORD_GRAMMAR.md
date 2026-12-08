@@ -5,9 +5,9 @@ approval). Source intent: [docs/intent/chord-grammar.md](../intent/chord-grammar
 [102](../todo/roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own); Stage 5 of
 [plan.md](../todo/plan.md).
 
-**Status (2026-12-07): Phases 2 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on
-`feature/chord-sweep` (Phase 1, Tasks 1 to 4, not yet merged); next is Checkpoint D = Gate R2, Crawford's read of the
-sweep and his strikes (Task 23). Checkpoints A to C's review boxes are still his.** Phase 2 found four things for
+**Status (2026-12-08): Phases 2 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on
+`feature/chord-sweep` (Phase 1, Tasks 1 to 4, not yet merged); Checkpoints A to D reviewed with Crawford and his
+strikes built (Task 23, Results "Gate R2 decisions"); his PRs next, `feature/chord-sweep` first.** Phase 2 found four things for
 him, each in its task's "As built": two moves added so `VI` and `II7` can be reached (Task 5); every pair of keys
 shares a chord on the live table, so `keyMove`'s sharing filter excludes nothing (Task 6); a one-chord join is never
 written (Task 9); the stone's row mapping corrected for `bIII`, `V7` and `IV` (Task 11). Phase 4's are in Results,
@@ -1375,7 +1375,7 @@ failed; connectors 814 (706 needed, 108 breath); key changes 198, 15 worlds with
 the same label, role and length tables. The song run's lengths and the songs over 7 minutes are in Results, "Gate
 R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23) are next.**
 
-- [ ] **Task 23: his strikes, pinned**
+- [x] **Task 23: his strikes, pinned**
 
   **Description:** Every strike from Gate R2 written into `chordRoles.ts` or `constants/index.ts`, with `chordRoles.test.ts`
   still green (a strike that breaks an invariant is put back to him), the sweep rerun, the song files' pins that move
@@ -1385,11 +1385,11 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   **Proof:** Read — the strikes in Results, each named; Run — the sweep rerun.
 
   **Acceptance criteria:**
-  - [ ] Results, "Gate R2 decisions", lists each strike and the row or constant it changed, or says he struck none.
-  - [ ] The table and the sheet agree row for row; the spec's §1.4 table matches the code.
+  - [x] Results, "Gate R2 decisions", lists each strike and the row or constant it changed, or says he struck none.
+  - [x] The table and the sheet agree row for row; the spec's §1.4 table matches the code.
 
   **Verification:**
-  - [ ] `npx vitest run src/data/chordRoles.test.ts` passes; the song files pass; the sweep rerun.
+  - [x] `npx vitest run src/data/chordRoles.test.ts` passes; the song files pass; the sweep rerun.
 
   **Dependencies:** Gate R2.
 
@@ -1397,6 +1397,42 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `docs/specs/CHORD_GRAMMAR.md`, and the song files whose pins move
 
   **Estimated scope:** XS to S (by his strikes)
+
+  **As built (2026-12-08):** His strikes are in Results, "Gate R2 decisions": two roles (`bV7`, `III7`) and their
+  moves, written by him into `chordRoles.ts` and the stone; `WALK_CHORDS` verse and chorus 4 to 6; the harness's
+  worked table removed; `pinFaults` reads a pinned part's coming round (RED first: the coming-round case failed on the
+  old `pinFaults`, then passed; three mutants killed: every part read, none read, the move read first to last).
+  `chordRoles.test.ts` 11 of 11 (five roles end a song now, `III7` the fifth). The
+  `III7` case in `chordWalk.test.ts` was written for a plain E7 and his row is a flat nine "for now": the case now
+  holds his row (in C and in G), one line to swap back if the row goes plain. The pins that moved, old → new, each for
+  the shorter walks unless named:
+  - `songForm.test.ts`: the chord count case's walks 4 to 8 → 4 to 6; the borrower sweep 24 → 48 grid worlds (24
+    drew no borrower whose neighbour has a group not out on its edge bar); `-64:-114`'s spells (intro 100–123 →
+    100–119, chorus 124–159 → 120–149 with F to 149 → 138, chorusOutro 160–163 → 150–153, verse 164–199 → 154–183
+    with A from 186 → 172, verseOutro 200–203 → 184–187, last chorus 204–239 → 188–217, outro 240–251 → 218–227, gap
+    252 → 228, song 1 254 → 230) and the `spellOf`, `runEnd` and `entranceOf` numbers read from them; the pin
+    fixtures `C:I-bIII-I` → `C:I-bIII-IV` and the clean and ending cases' chorus of four chords → five, so each still
+    names only the fault it is about (for the coming-round warning).
+  - `robotSystems.test.ts`: `376:-446` at 80 BPM from 100 (intro 100–119 → 100–115, chorus 120–139 → 116–139,
+    verse 144–175 → 144–167, a verseOutro 168–171 laid, last chorus [4] 176–195 → [5] 172–195, outro [5] 196–205 →
+    [6] 196–203, gap [6] 206 → [7] 204, song 1 208 → 206; the freelancers' run to 203, A's 116–143 and 172–203); under
+    the `end:` pins the last chorus [5] 100–123, the thinning fade [6] 124–155 (A to 155, F 147, C 139, B 131, gap 156,
+    next 158) and the master fade [6] 124–147 (gap 148, next 150); `-64:-114` as above; the ticks to 1247 (a chorus
+    laid from 1236, 24 bars).
+  - `AudioEngine.test.ts`: roadmap 100's Task 30 live-tick block on `-64:-114` (play 100–176, the join from 172, the
+    leave at 138; the tempo drag 100–121, to 140, then 122–165 with `nextAt` 150; the fade jump 100–172 then 173–178).
+  - `chordSweep.test.ts`: Kryndara's opener five sections → six (a chorusIntro now joins its intro to the chorus).
+  - `hudLines.test.ts`: the widest song line from world 0:0's song 2 → world 1:1's song 1 (0:0's song 2 has eight
+    sections now), the same line.
+  - `spawnSystem.songStart.test.ts`: the clean pin `chorus:A:I-ii7-V-I` → `chorus:D:I-vi7-IV-ii7-V` (the old one now
+    warns, coming round I → I).
+  - `workLoop.integration.test.ts`: the world (3, 8) → (5, -11), found by applying every case's preconditions to the
+    grid ((3, 8)'s opener gained an outro of its own, a chorusOutro before it and a five-chord chorus).
+
+  The 31 song files: 2,752 passed, 1 skipped (as before). Docs: the sheet's roles table (the Quality column
+  `dominant 7` for both, as the code has it) and numbers, its pin examples moved to `verse:A:vi7-ii7-V-I` (which comes
+  round) with the warning named; the spec's §1.4 table, §1.5, A7 and §7.3; `SONG_SYSTEM.md` (the walk's counts, the
+  pin's coming round, the harness, the Gate R2 numbers); `HARMONY_SYSTEM.md` (the stone's two new rows).
 
 ---
 
@@ -2056,6 +2092,41 @@ grid world once after 40 other worlds warm the JIT; and the chord a step reads, 
 
 `songOf` is about 24 times what it was, under a millisecond at the median, once a world (it is memoised); the chord a
 step reads is about 3 times, under a microsecond. No bar: reported.
+
+### Gate R2 decisions
+
+Crawford's, 2026-12-08, on the sweep and the song run above (Task 23):
+
+- **Two roles added, by him:** `bV7` (G♭7 in C, dominant 7, distance 1, all types, next `I` `vi7` `bVI`, not an
+  ending), reached from `I`, `ii7`, `IV` and `II7`; and `III7` (E7 in C, dominant 7, distance 3, verse, chorus and
+  bridge, next `IV` `ii7` `bVII` `vi7`, an ending), reached from `vi7` and `VI`. Beside them `VI → II7` and
+  `Isus → bVII`. Fifteen roles, three to ten targets each. On the stone `bV7` is `II7`'s row moved to its root and
+  `III7` his row with a flat nine last, "for now" (`chordWalk.ts`).
+- **`WALK_CHORDS`:** verse and chorus 4 to 8 → 4 to 6 (`constants/index.ts`), for the songs over 7 minutes and the
+  opener's late chorus.
+- **`WORKED_CHORDS` removed** from the song-run harness with the criterion and table it fed (it measured SONG_FORM's
+  drafted progressions, which the walks replaced).
+- **`pinFaults` names a part that comes round on a move the table lacks** (Claude's finding, his yes): where the type
+  may play more than one pass on that many chords, the last role must lead to the first, `pin: verse comes round I →
+  I, a move the table lacks`; still played.
+- **The flaky `aspectDeal.widened.test.ts` case removed** (4fb3c22e); **Q13** given, CLAUDE.md's Melody Logic
+  reworded (e6c3999b); **Q14**, the catalogue's writing sheet removed (92e85643).
+
+**The rerun** on these (`npm run sketch:chords`, `npm run sketch:songs`, 2026-12-08):
+
+- **The sweep:** 103 worlds, 458 songs, 0 checks failed; connectors 849, 1.85 a song (739 needed, 110 breath, none
+  lifted, borrowed or pinned); key changes 198, 0.43 a song, 15 worlds with none; no fallback, no unended outro. The
+  most shared label of any type a chorusIntro at 2.2 % (3.7 % before); the most-picked role of any type 22.0 %
+  (`I` in the verseIntro; 24.4 % before). `bV7` is 3.0 % to 6.0 % of a type's picks, `III7` 0.8 % to 3.0 %. Bars at
+  100 BPM (least, median, most): opener 88, 118, 150 (90, 136, 182); two-verses 124, 154, 220 (120, 172, 264); bridge
+  112, 146, 202 (112, 162, 264); back-to-verse 74, 98, 144 (74, 112, 176).
+- **Songs over 7 minutes** (of 540): 40, 80 and 160 BPM 190 (298 at 4 to 8; the catalogue's 130); 48 BPM 49 (131);
+  60 and 120 BPM 2 (18); 71, 72, 79 and 159 BPM 0; 200 BPM 35 (108); 20 and 25 BPM 540 and 514 (540, 533). Songs from
+  2 to 7 minutes: 64.8 % at 40, 80 and 160 BPM (44.8 %), 99.6 % at 60 and 120 (96.7 %), 93.5 % at 200 (80.0 %).
+- **The opener's chorus inside 70 s at every seeded tempo: still missed**, nearer: the longest 134 s at 25 BPM (173),
+  84 s at 40, 80 and 160 (108), 70 s at 48 (90), 56 s at 60 and 120 (72), 47 s at 71 and 72, 43 s at 79, 42 s at 159.
+- **The always-on lines** and the catalogue's criteria: met as before (0 late members, 0 turn-backs, no first bar
+  after a break thin or empty at any tempo).
 
 ## Risks and Mitigations
 

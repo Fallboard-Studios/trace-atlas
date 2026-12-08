@@ -8854,10 +8854,11 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
 
   // HOW_BUSY Task 30 (docs/specs/HOW_BUSY.md §1.5, §1.9 to §1.12, A19): the live tick and the engine together on one
   // store world. World -64:-114's opener at 80 BPM, laid by the form from measure 100 on seven robots
-  // (robotSystems.test.ts pins it): the intro 100-123 has the freelancers out; the chorus 124-159 companies A and C for
-  // all of it and the freelancers, carried on, to 149; the chorusOutro 160-163 borrows companies A and C; the verse
-  // 164-199 company B and the freelancers for all of it and company A from 186, fading in over three bars. (CHORD_GRAMMAR
-  // Task 14 moved this from world 4:18, whose opener the joins left with no spell partway.) A bar is played as the
+  // (robotSystems.test.ts pins it): the intro 100-119 has the freelancers out; the chorus 120-149 companies A and C for
+  // all of it and the freelancers, carried on, to 138; the chorusOutro 150-153 borrows companies A and C; the verse
+  // 154-183 company B and the freelancers for all of it and company A from 172, fading in over three bars. (CHORD_GRAMMAR
+  // Task 14 moved this from world 4:18, whose opener the joins left with no spell partway; Gate R2's shorter walks kept
+  // its sections and spells and shortened each, Task 23.) A bar is played as the
   // melody tick plays it: its first step
   // before the lifecycle's tick on its bar line (the engine a bar ahead, Task 25), its other fifteen after it. The
   // engine's parts for a bar are read off its one partsAt call a measure, through a call-through spy.
@@ -9021,13 +9022,13 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
     // chorusOutro's among them.)
     it('through a join partway with its fade, a leave partway and three bar lines, the engine plays every bar by the section the tick lays, and the robots out are the ones in their spells', async () => {
       const live = await setUpLive();
-      const bars = live.play(100, 190);
-      expect(spellsOf(bars.get(124)!.song), 'precondition: the chorus').toEqual([
-        ['a1,a2', 124, 159, undefined], ['c1', 124, 159, undefined], ['f1,f2', 124, 149, undefined],
+      const bars = live.play(100, 176);
+      expect(spellsOf(bars.get(120)!.song), 'precondition: the chorus').toEqual([
+        ['a1,a2', 120, 149, undefined], ['c1', 120, 149, undefined], ['f1,f2', 120, 138, undefined],
       ]);
-      expect(spellsOf(bars.get(160)!.song), 'precondition: the chorusOutro').toEqual([['a1,a2', 160, 163, undefined], ['c1', 160, 163, undefined]]);
-      expect(spellsOf(bars.get(164)!.song), 'precondition: the verse').toEqual([
-        ['b1,b2', 164, 199, undefined], ['f1,f2', 164, 199, undefined], ['a1,a2', 186, 199, 3],
+      expect(spellsOf(bars.get(150)!.song), 'precondition: the chorusOutro').toEqual([['a1,a2', 150, 153, undefined], ['c1', 150, 153, undefined]]);
+      expect(spellsOf(bars.get(154)!.song), 'precondition: the verse').toEqual([
+        ['b1,b2', 154, 183, undefined], ['f1,f2', 154, 183, undefined], ['a1,a2', 172, 183, 3],
       ]);
       for (const [m, bar] of bars) expectAgreed(bar, m, live.real.partsAt);
 
@@ -9035,7 +9036,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       // its level rises in 48 even steps across the fade's three bars, at three quarters of its Volume; and each group
       // already out thins on every bar of it.
       const fullness = (m: number, id: string) => bars.get(m)!.parts.get(id)!.fullness;
-      const joins = [{ joiners: ['a1', 'a2'], from: 186, out: ['b1', 'f1'] }];
+      const joins = [{ joiners: ['a1', 'a2'], from: 172, out: ['b1', 'f1'] }];
       for (const { joiners, from, out } of joins) {
         for (const id of joiners) {
           expect([bars.get(from - 1)!.docking[id], bars.get(from)!.docking[id]], `${id} joins on ${from}`).toEqual(['undocking', 'active']);
@@ -9054,10 +9055,10 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       // The leave: the freelancers are recalled the lead before their spell's last bar, play every bar to it at their
       // group's part, and land Docked on the bar line after it; from there their part holds the last bar's.
       const lead = live.lifecycle.recallLeadBars(TEMPO);
-      expect(bars.get(149 - lead - 1)!.docking.f1).toBe('active');
-      for (let m = 149 - lead; m <= 149; m++) expect(bars.get(m)!.docking.f1, `m${m}`).toBe('recalled');
-      expect(bars.get(150)!.docking.f1).toBe('docked');
-      for (let m = 150; m <= 159; m++) expect(bars.get(m)!.parts.get('f1'), `m${m}`).toEqual(bars.get(149)!.parts.get('f1'));
+      expect(bars.get(138 - lead - 1)!.docking.f1).toBe('active');
+      for (let m = 138 - lead; m <= 138; m++) expect(bars.get(m)!.docking.f1, `m${m}`).toBe('recalled');
+      expect(bars.get(139)!.docking.f1).toBe('docked');
+      for (let m = 139; m <= 149; m++) expect(bars.get(m)!.parts.get('f1'), `m${m}`).toEqual(bars.get(138)!.parts.get('f1'));
     });
 
     it('a robot moved between companies mid-section keeps its laid group\'s part to the section\'s end and takes its new seat on the next bar line (A19)', async () => {
@@ -9068,8 +9069,8 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       for (const [m, bar] of bars) expectAgreed(bar, m, live.real.partsAt);
       // Its part: company A's group's, in front, to the chorus's last bar; on the verse's bar line it is out in front
       // with company B.
-      for (let m = 137; m <= 159; m++) expect(bars.get(m)!.parts.get('a2'), `m${m}`).toEqual(bars.get(m)!.parts.get('a1'));
-      expect(bars.get(164)!.song.section.groups[0].ids).toEqual(['a2', 'b1', 'b2']);
+      for (let m = 137; m <= 149; m++) expect(bars.get(m)!.parts.get('a2'), `m${m}`).toEqual(bars.get(m)!.parts.get('a1'));
+      expect(bars.get(154)!.song.section.groups[0].ids).toEqual(['a2', 'b1', 'b2']);
       // Its seat: a1's chair to the end of bar 137, a1 lifted over it; from 138 each is a company of one out, a1 back
       // at its own level.
       expect(bars.get(137)!.bus.a1!).toBeGreaterThan(robotBusGain(VOLUME) * 1.001);
@@ -9079,29 +9080,30 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
     it('a tempo drag across a join: the section keeps its bars and its spells, and both lay the next at the new tempo', async () => {
       const live = await setUpLive();
       const DRAG = 140;
-      live.play(100, 127);
+      // Dragged on the chorus's third bar, before the freelancers' recall at the new tempo's lead (138 - 14 = 124).
+      live.play(100, 121);
       const chorus = live.localeNow().song!;
       live.dragTo(DRAG);
-      const bars = live.play(128, 165);
+      const bars = live.play(122, 165);
       for (const [m, bar] of bars) expectAgreed(bar, m, live.real.partsAt);
-      for (let m = 128; m <= 159; m++) expect(bars.get(m)!.song, `m${m}`).toEqual(chorus);
-      // The freelancers' spell still ends on 149; the recall lead is the new tempo's.
+      for (let m = 122; m <= 149; m++) expect(bars.get(m)!.song, `m${m}`).toEqual(chorus);
+      // The freelancers' spell still ends on 138; the recall lead is the new tempo's.
       const lead = live.lifecycle.recallLeadBars(DRAG);
-      expect([149 - lead - 1, 149 - lead, 149, 150].map((m) => bars.get(m)!.docking.f1)).toEqual(['active', 'recalled', 'recalled', 'docked']);
-      const nextAt = (bpm: number) => live.form.stepSong(chorus, 160, live.envAt(bpm), live.robots as never);
+      expect([138 - lead - 1, 138 - lead, 138, 139].map((m) => bars.get(m)!.docking.f1)).toEqual(['active', 'recalled', 'recalled', 'docked']);
+      const nextAt = (bpm: number) => live.form.stepSong(chorus, 150, live.envAt(bpm), live.robots as never);
       expect(nextAt(DRAG), 'precondition: the tempo is heard in the chorusOutro').not.toEqual(nextAt(TEMPO));
-      expect(bars.get(160)!.song).toEqual(nextAt(DRAG));
+      expect(bars.get(150)!.song).toEqual(nextAt(DRAG));
     });
 
     it('a jump into the middle of a fade reads the same parts and levels as playing to it', async () => {
-      // Company A's fade into the verse, 186-188.
+      // Company A's fade into the verse, 172-174.
       const played = await setUpLive();
-      played.play(100, 186);
+      played.play(100, 172);
       const jumpedTo = JSON.parse(JSON.stringify(played.localeNow()));
-      const through = played.play(187, 192);
-      expect(through.get(187)!.levels[0].a1.share, 'precondition: inside the fade').toBeCloseTo(17 / 48, 12);
-      const jumped = (await setUpLive(jumpedTo)).play(187, 192);
-      for (let m = 187; m <= 192; m++) {
+      const through = played.play(173, 178);
+      expect(through.get(173)!.levels[0].a1.share, 'precondition: inside the fade').toBeCloseTo(17 / 48, 12);
+      const jumped = (await setUpLive(jumpedTo)).play(173, 178);
+      for (let m = 173; m <= 178; m++) {
         expect(jumped.get(m)!.parts, `m${m}`).toEqual(through.get(m)!.parts);
         expect(jumped.get(m)!.levels, `m${m}`).toEqual(through.get(m)!.levels);
       }

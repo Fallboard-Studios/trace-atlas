@@ -7,14 +7,14 @@
 // - the song run: the song sim over the 121-coordinate grid, the opener and one whole setlist a world, at the
 //   seeded tempos 25 and 40, the tempos the hold turns on (79, 80, 159, 160), the break's edges (48, 71, 72: the
 //   break's floor of two bars and its first tempo off it), 60 and 120 (the hold's old edges) and the slider's ends
-//   (20, 200), as formatSongReport's four tables, then each shape's seconds beside spec §1.5's worked table at that
-//   tempo, over the songs with a plain outro and no doubled chorus (the table's own songs);
+//   (20, 200), as formatSongReport's four tables (SONG_FORM §1.5's worked table, which counted its drafted
+//   progressions, went at CHORD_GRAMMAR's Gate R2: the walks replaced them);
 // - the catalogue's rows over the same run: formatCatalogueReport's roll, lengths (by shape and by ending),
 //   endings in seconds and break (its songs' first bars after it, thin and empty);
 // - the loop sim on the song step: runReadinessSim with the shipped site cooldown, the work loop over the placed grid
 //   at 20, 110 and 200 BPM for ten minutes, the door on, as formatDoorReport's table;
-// - spec §5.5's measured criteria, each met or missed: the opener's chorus inside 70 seconds at every seeded tempo, the
-//   plain songs' lengths inside the worked table, late members under 5 % of member exits and 0 late members and 0
+// - spec §5.5's measured criteria, each met or missed: the opener's chorus inside 70 seconds at every seeded tempo,
+//   late members under 5 % of member exits and 0 late members and 0
 //   turn-backs at each loop tempo, no first bar after a break thin or empty at any tempo, and the songs over 7
 //   minutes; then what Q2 and Q5 are read against.
 // Read the output and copy the rows into the plan's Results. A miss is reported as a miss.
@@ -23,8 +23,6 @@
 // IMPORTS
 // ========================================
 import { it } from 'vitest';
-import { BEATS_PER_MEASURE } from '@/constants';
-import { holdFor } from '@/engine/songForm';
 import { formatCatalogueReport, tallyCatalogueRun } from '@/systems/catalogueRun';
 import { placeDistrict } from '@/systems/districts';
 import {
@@ -33,11 +31,9 @@ import {
   SIM_SEED_COORDS,
   formatDoorReport,
   formatSongReport,
-  percentile,
   runReadinessSim,
   runSongSim,
   tallySongRun,
-  type SongSimWorld,
 } from '@/systems/lifecycleSim';
 import { useLocaleStore } from '@/stores/localeStore';
 
@@ -59,13 +55,6 @@ const SEEDED_MIN_BPM = 25;
 const SEEDED_MAX_BPM = 160;
 const OPENER_CHORUS_SECONDS = 70;
 
-/** Spec §1.5's worked table: each shape's chords, fewest and most, with the drafted progressions. */
-const WORKED_CHORDS: Readonly<Record<string, readonly [number, number]>> = {
-  opener: [44, 58],
-  'two-verses': [58, 78],
-  bridge: [56, 70],
-  'back-to-verse': [42, 58],
-};
 
 /** Spec §5.5: late members under this share of member exits at each loop tempo. */
 const LATE_SHARE_MAX = 0.05;
@@ -74,64 +63,11 @@ const LATE_SHARE_MAX = 0.05;
 // THE RUNS
 // ========================================
 
-/** A chord's seconds at `bpm`: the hold in bars, at four beats a bar. */
-const chordSeconds = (bpm: number) => (holdFor(bpm) * BEATS_PER_MEASURE * 60) / bpm;
-
-const mmss = (s: number) => {
-  const total = Math.round(s);
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
-};
-
-/**
- * Each whole song's seconds (its sections, not its break) by shape, over the songs with a plain outro and no doubled
- * chorus: the songs spec §1.5's worked table counts. A song is whole when the frames reach the song after it.
- */
-function plainSongSeconds(worlds: readonly SongSimWorld[], bpm: number): Map<string, number[]> {
-  const secondsPerBar = (BEATS_PER_MEASURE * 60) / bpm;
-  const byShape = new Map<string, number[]>();
-  for (const w of worlds) {
-    const whole = w.frames[w.frames.length - 1].song.songIndex;
-    const bars = new Map<number, number>();
-    for (const { measure, song } of w.frames) {
-      const { songIndex, section } = song;
-      if (songIndex >= whole || section.index >= w.songs[songIndex].sections.length) continue;
-      if (measure === section.start) bars.set(songIndex, (bars.get(songIndex) ?? 0) + section.bars);
-    }
-    for (const [songIndex, total] of bars) {
-      const { shapeId, ending, sections } = w.songs[songIndex];
-      if (ending !== 'outro' || sections.some((s) => s.doubled)) continue;
-      byShape.set(shapeId, [...(byShape.get(shapeId) ?? []), total * secondsPerBar]);
-    }
-  }
-  return byShape;
-}
-
-/** Each shape's measured seconds (plain songs) beside the worked table's at the row's tempo, and whether inside. */
-function workedTable(runs: readonly { bpm: number; worlds: readonly SongSimWorld[] }[]): { table: string; misses: string[] } {
-  const lines = ['| BPM | Shape | Plain songs | Measured (shortest, longest) | Worked (fewest × chord, most × chord) | Inside |', '|---|---|---|---|---|---|'];
-  const misses: string[] = [];
-  for (const { bpm, worlds } of runs) {
-    const byShape = plainSongSeconds(worlds, bpm);
-    for (const [shapeId, chords] of Object.entries(WORKED_CHORDS)) {
-      const seconds = byShape.get(shapeId) ?? [];
-      if (seconds.length === 0) continue;
-      const [least, most] = [percentile(seconds, 0), percentile(seconds, 100)];
-      const low = chords[0] * chordSeconds(bpm);
-      const high = chords[1] * chordSeconds(bpm);
-      // Bars are whole, so a song is whole chords: compare to the second, not to the float.
-      const inside = Math.round(least) >= Math.round(low) && Math.round(most) <= Math.round(high);
-      if (!inside) misses.push(`${shapeId} at ${bpm} BPM: ${mmss(least)}–${mmss(most)} against ${mmss(low)}–${mmss(high)}`);
-      lines.push(`| ${bpm} | ${shapeId} | ${seconds.length} | ${mmss(least)}, ${mmss(most)} | ${mmss(low)}, ${mmss(high)} | ${inside ? 'yes' : 'NO'} |`);
-    }
-  }
-  return { table: lines.join('\n'), misses };
-}
-
 it('the song run and the loop sim on the song step (spec §5.3)', () => {
   const started = Date.now();
   const runs = SONG_BPMS.map((bpm) => runSongSim({ coords: SIM_SEED_COORDS, bpm }));
   const songRows = runs.map((worlds) => tallySongRun(worlds));
-  const worked = workedTable(runs.map((worlds, i) => ({ bpm: SONG_BPMS[i], worlds })));
+
   const catalogueRows = runs.map((worlds) => tallyCatalogueRun(worlds));
 
   const placed = SIM_SEED_COORDS.map(({ x, y }) => {
@@ -161,9 +97,7 @@ it('the song run and the loop sim on the song step (spec §5.3)', () => {
       .map((r) => `${r.bpm} BPM ${Math.round(r.openerToChorus.most)} s`)
       .join(', ')})`,
   );
-  criteria.push(
-    `- The plain songs' lengths (an outro, no doubled chorus) inside the worked table: ${worked.misses.length === 0 ? 'MET' : `MISSED (${worked.misses.join('; ')})`}`,
-  );
+
   for (const r of loopRows) {
     const share = r.memberExits > 0 ? r.lateMembers / r.memberExits : 0;
     criteria.push(
@@ -204,10 +138,7 @@ it('the song run and the loop sim on the song step (spec §5.3)', () => {
       '',
       formatSongReport(songRows),
       '',
-      "## Beside spec §1.5's worked table (the songs with a plain outro and no doubled chorus)",
-      '',
-      worked.table,
-      '',
+
       '## The catalogue: the roll, the lengths, the endings in seconds, the break',
       '',
       formatCatalogueReport(catalogueRows),

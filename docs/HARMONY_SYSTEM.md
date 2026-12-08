@@ -11,7 +11,9 @@ first chord, and a chord lasts the section's hold: 1, 2 or 4 bars, by the tempo 
 section's key (`transposeRow`) and spells it by the key's side, sharps in G, D, A, E and B, flats in the rest. Ten
 roles are cut from rows 0 to 9 (`IV` and `V` both from row 4, `V7` from row 3 with its first two slots swapped);
 `iii7`, `VI` and `II7` are written there by the voicing rule below; rows 7, 10 and 11 have no role and are not
-played. `chordWalk.ts` is `chordRow`'s one caller. The table and the stone go at the recipe slice (the plan's Task
+played. The two roles added at Gate R2 (Crawford, 2026-12-08) are written there too: `bV7` is `II7`'s shape moved to
+its own root, and `III7` (E7 in C) is root, fifth, third, seventh, root, third, fifth and a flat nine last, his row,
+"for now" (the voicing rule keeps every note in the chord's own scale; this one does not). `chordWalk.ts` is `chordRow`'s one caller. The table and the stone go at the recipe slice (the plan's Task
 26), when every chord is built from its role, key and quality by the voicing recipe (the
 [spec](specs/CHORD_GRAMMAR.md)'s §1.9). The ladder, `stepInPalette` and `pitchClass` read the eight notes whatever
 builds them. **This is a distinct clock from each locale's own visual day/night cycle** (a flat, universal
@@ -194,7 +196,8 @@ wrote progressions as chord names, a name the table did not hold became a new ro
 names were on the writing sheet (`CATALOGUE_SHEET.md`, removed at roadmap 102's Q14), which the chord grammar's
 [sheet](reference/CHORD_GRAMMAR_SHEET.md) replaced.
 
-**The voicing rule** (a draft, Claude's; the catalogue spec's Q4). The stone's three written rows follow it, and the
+**The voicing rule** (a draft, Claude's; the catalogue spec's Q4). The stone's `iii7`, `VI` and `II7` rows follow it
+(`bV7` by following `II7`; `III7`'s flat nine does not), and the
 recipe slice replaces it with the recipes (the chord grammar spec's §1.9). Where a voicing starts; his ear corrects it. It is the
 pattern rows 0 and 10 already follow exactly, and the others follow in part:
 
@@ -244,7 +247,7 @@ chord, and the first step of a new section from its first chord.
 it the chord playing: its place in the section's chords, the section's type and key, the role and its name and the
 eight notes, as `chord 2/4 · verse in A · ii7 Bm7 · B F# D B F# A D B`
 ([SONG_SYSTEM.md](SONG_SYSTEM.md#seeing-it-the-debug-line)). On the dev server `?pin=` plays a typed written
-progression where it is asked for, `pin=verse:A:I-ii7-V-I` ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-pin)). From the
+progression where it is asked for, `pin=verse:A:vi7-ii7-V-I` ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-pin)). From the
 console:
 ```typescript
 import { getCurrentMeasure } from '../engine/beatClock';

@@ -54,23 +54,16 @@ const chordAt = (role: string, key: KeyName, place: number): SweepChord => {
 };
 
 describe('sweepSong (Task 1)', () => {
-  it('gives the opener of Kryndara as its seven sections, the joins included, each labelled by its written progression and its chords as built', () => {
+  it('gives the opener of Kryndara as its six sections, the join included, each labelled by its written progression and its chords as built', () => {
     const song = songOf(KRYNDARA, 0);
     const swept = sweepSong(KRYNDARA, 0);
     expect(swept.worldKey).toBe(KRYNDARA);
     expect(swept.songIndex).toBe(0);
     expect(swept.shapeId).toBe('opener');
     expect(swept.ending).toBe(song.ending);
-    // The opener's five, and the two connectors its joins lay (CHORD_GRAMMAR §1.7).
-    expect(swept.sections.map((s) => s.type)).toEqual([
-      'intro',
-      'chorusIntro',
-      'chorus',
-      'verse',
-      'verseOutro',
-      'chorus',
-      'outro',
-    ]);
+    // The opener's five, and the connector its joins lay (CHORD_GRAMMAR §1.7; the verse's join to the chorus is
+    // direct since Gate R2, vi7 → III7).
+    expect(swept.sections.map((s) => s.type)).toEqual(['intro', 'chorusIntro', 'chorus', 'verse', 'chorus', 'outro']);
     expect(swept.sections.map((s) => s.label)).toEqual(song.sections.map((s) => labelOf(s.type, s.written)));
     expect(swept.sections[0].label).toMatch(/^intro in [A-G]b? · /);
     expect(swept.sections.map((s) => s.passes)).toEqual(song.sections.map((s) => s.passes));

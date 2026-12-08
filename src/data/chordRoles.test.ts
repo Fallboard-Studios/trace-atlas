@@ -72,9 +72,9 @@ describe('ROLES', () => {
     }
   });
 
-  it('marks four roles that may end a song, I among them', () => {
+  it('marks five roles that may end a song, I among them', () => {
     const ends = ROLES.filter((r) => r.ends).map((r) => r.name);
-    expect(ends).toHaveLength(4);
+    expect(ends).toHaveLength(5);
     expect(ends).toContain('I');
   });
 

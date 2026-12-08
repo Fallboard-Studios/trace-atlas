@@ -402,9 +402,9 @@ describe('a pinned start (the catalogue, Task 5)', () => {
       'pin: "no-such" is not a key and roles; "chorus:no-such" is ignored',
     ]);
     expect(locale.song).toEqual(songStartState(startOf(c, 60, 0).section, locale.robots.map((r) => r.id)));
-    // A pin the tables know warns nothing.
+    // A pin the tables know warns nothing (a chorus that comes round V → I; `A:I-ii7-V-I` comes round I → I and warns).
     warn.mockClear();
-    spawnPinned(c, pinOf('chorus', 'A:I-ii7-V-I'));
+    spawnPinned(c, pinOf('chorus', 'D:I-vi7-IV-ii7-V'));
     expect(warn).not.toHaveBeenCalled();
   });
 });

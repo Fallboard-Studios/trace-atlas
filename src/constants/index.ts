@@ -289,10 +289,12 @@ export const KEY_STEPS_BY_BAND = { low: 0, mid: 1, high: 3 } as const;
 export const KEY_KEPT_ODDS = 2 / 3;
 /** The odds a direct join still breathes through a two-chord connector, by the arriving section's band (§1.7). */
 export const BREATH_ODDS_BY_BAND = { low: 0.4, mid: 0.25, high: 0.1 } as const;
-/** A walk's chord count, an even draw from the first to the second, both included (§1.5). */
+/** A walk's chord count, an even draw from the first to the second, both included (§1.5). The verse's and the
+ *  chorus's cut from 4 to 8 to 4 to 6 at Gate R2 (Crawford, 2026-12-08), for the songs over 7 minutes and the
+ *  opener's late chorus. */
 export const WALK_CHORDS = {
-  verse: [4, 8],
-  chorus: [4, 8],
+  verse: [4, 6],
+  chorus: [4, 6],
   bridge: [4, 4],
   connector: [2, 4],
   intro: [3, 4],

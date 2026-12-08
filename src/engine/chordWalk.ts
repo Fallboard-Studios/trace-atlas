@@ -339,6 +339,10 @@ const STONE_ROWS: Readonly<Record<string, { label: string; notes: readonly strin
   iii7: { label: 'iii7', notes: ['E', 'B', 'G', 'D', 'A', 'E', 'G', 'B'] },
   VI: { label: 'VI', notes: ['A', 'E', 'C#', 'B', 'C#', 'A', 'C#', 'E'] },
   II7: { label: 'II7', notes: ['D', 'A', 'F#', 'C', 'E', 'D', 'F#', 'A'] },
+  // G♭7 takes II7's shape (root, fifth, third, seventh, ninth, root, third, fifth), moved to its root.
+  bV7: { label: 'bV7', notes: ['F#', 'C#', 'A#', 'E', 'G#', 'F#', 'A#', 'C#'] },
+  // E7 is a flat nine for now (root, fifth, third, seventh, root, third, fifth, ♭9), but might be changed.
+  III7: { label: 'III7', notes: ['E', 'B', 'G#', 'D', 'E', 'G#', 'B', 'F'] },
 };
 
 /**

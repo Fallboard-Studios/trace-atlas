@@ -711,12 +711,12 @@ slices with the sweep rerun on each, the listen (101's done line) at the end.
   the sweep (Gate R) after each and the twenty-minute listen (Gate L) after the fourth, as the
   [plan](../tasks/CHORD_GRAMMAR.md) lays them out. **Slice 1, the sweep** (`feature/chord-sweep`, Tasks 1 to 4) is
   built and waits on Gate R1's review. **Slice 2, the walk** (`feature/chord-walk`, stacked on it, Tasks 5 to 22)
-  is built and at Gate R2: the sweep reads 0 checks failed over 103 worlds and 458 songs, and his strikes are Task
-  23. Neither is pushed. Slices 3, the recipe, and 4, the dial, are not started.
-- Found at Gate R2, his to call ([the plan's Results](../tasks/CHORD_GRAMMAR.md#gate-r2)): songs over 7 minutes
-  grew (298 of 540 at 40, 80 and 160 BPM, the catalogue's 130); the opener reaches its chorus in up to 108 s at
-  40, 80 and 160 BPM, past the 70 s the catalogue met; the song run's worked table (`WORKED_CHORDS`) no longer
-  measures this form; `pinFaults` does not check a pinned section's cycle (`verse:A:I-ii7-V-I` plays `I` then `I`
-  across a pass).
-- Decided at Gate R2: CLAUDE.md's Melody Logic reworded as the spec's §1.16 (Q13), and the superseded
-  `CATALOGUE_SHEET.md` removed (Q14).
+  is built, through Gate R2 and his strikes (Task 23, 2026-12-08): the sweep reads 0 checks failed over 103 worlds
+  and 458 songs. Neither is pushed; his PRs, `feature/chord-sweep` first. Slices 3, the recipe, and 4, the dial, are
+  not started.
+- Decided at Gate R2 ([the plan's Results](../tasks/CHORD_GRAMMAR.md#gate-r2-decisions)): two roles, `bV7` and
+  `III7`; a verse or chorus of 4 to 6 chords (4 to 8 before), which brought the songs over 7 minutes at 40, 80 and
+  160 BPM from 298 of 540 to 190 (the catalogue's 130) and the opener's chorus from 108 s to 84 s at those tempos
+  (still past the 70 s the catalogue met); the song run's worked table (`WORKED_CHORDS`) removed; `pinFaults` names a
+  pinned part that comes round on a move the table lacks; CLAUDE.md's Melody Logic reworded as the spec's §1.16
+  (Q13); the superseded `CATALOGUE_SHEET.md` removed (Q14).

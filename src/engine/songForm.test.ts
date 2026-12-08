@@ -414,9 +414,9 @@ describe('songOf (spec §1.6, the setlist)', () => {
         }
       }
     }
-    // What the walk allows: 4 to 8 chords (WALK_CHORDS), and the choices on those counts (2, 3 and 4).
+    // What the walk allows: 4 to 6 chords (WALK_CHORDS, Gate R2), and the choices on those counts (2, 3 and 4).
     for (const type of ['verse', 'chorus'] as const) {
-      const walks = [4, 5, 6, 7, 8];
+      const walks = [4, 5, 6];
       expect([...counts.get(type)!].sort(), type).toEqual(walks);
       const allowed = new Set(walks.flatMap((chords) => passChoices(type, chords)));
       expect([...passes.get(type)!].sort(), type).toEqual([...allowed].sort());
@@ -1397,8 +1397,10 @@ describe('a laid section holds its map, its take and its groups (HOW_BUSY Task 1
     return seen;
   }
 
-  /** The grid's first worlds, two tempos either side of the 80 BPM hold step, and rosters of four groups and of three. */
-  const SWEEP = WORLD_KEYS.slice(0, 24).flatMap((worldKey) =>
+  /** The grid's first worlds, two tempos either side of the 80 BPM hold step, and rosters of four groups and of three.
+   *  Forty-eight worlds since Gate R2's shorter walks (24 drew no borrower whose neighbour has a group not out on its
+   *  edge bar). */
+  const SWEEP = WORLD_KEYS.slice(0, 48).flatMap((worldKey) =>
     [60, 120].flatMap((bpm) => [R.four, R.two, R.none].map((roster) => ({ env: { bpm, worldKey }, roster }))),
   );
   const walks = () => SWEEP.map(({ env, roster }) => ({ env, roster, laid: walkLaid(env, roster) }));
@@ -1589,7 +1591,8 @@ const spelled = (start: number, bars: number, ...spells: [ids: string[], from: n
  *  two of company A, two of B, one of C and two freelancers, with the forecast from its intro: the fixture case pins
  *  its spells. Its chorus lays a group that leaves partway, its chorus outro leaves that group out, and its verse lays
  *  one that joins partway. (World 4:18 until the joins, CHORD_GRAMMAR Task 14: its connectors moved 4:18's maps and
- *  left nothing partway there; -64:-114 has the cast 4:18 had.) */
+ *  left nothing partway there; -64:-114 has the cast 4:18 had. Re-pinned at Gate R2's shorter walks: the same
+ *  sections and spells, each section shorter.) */
 const SPELL_ENV: SongEnv = { bpm: 80, worldKey: '-64:-114' };
 const SPELL_ROSTER: CastRobot[] = (
   [['a1', 'A'], ['a2', 'A'], ['b1', 'B'], ['b2', 'B'], ['c1', 'C'], ['f1', undefined], ['f2', undefined]] as const
@@ -1609,15 +1612,15 @@ describe("a robot's spell, run and entrance on world -64:-114 (HOW_BUSY Task 13)
       'intro', 'chorus', 'chorusOutro', 'verse', 'verseOutro', 'chorus', 'outro',
     ]);
     expect(SPELLS.map((s) => [s.index, s.start, s.bars, s.groups.map((g) => [g.ids, g.from, g.to])])).toEqual([
-      [0, 100, 24, [[F, 100, 123]]],
-      [1, 124, 36, [[A, 124, 159], [C, 124, 159], [F, 124, 149]]],
-      [2, 160, 4, [[A, 160, 163], [C, 160, 163]]],
-      [3, 164, 36, [[B, 164, 199], [F, 164, 199], [A, 186, 199]]],
-      [4, 200, 4, [[B, 200, 203], [F, 200, 203], [A, 200, 203]]],
-      [5, 204, 36, [[A, 204, 239], [C, 204, 239], [F, 204, 239], [B, 204, 239]]],
-      [6, 240, 12, [[A, 240, 251], [C, 240, 251], [F, 240, 251], [B, 240, 251]]],
-      [7, 252, 2, []],
-      [0, 254, 20, [[F, 254, 273]]],
+      [0, 100, 20, [[F, 100, 119]]],
+      [1, 120, 30, [[A, 120, 149], [C, 120, 149], [F, 120, 138]]],
+      [2, 150, 4, [[A, 150, 153], [C, 150, 153]]],
+      [3, 154, 30, [[B, 154, 183], [F, 154, 183], [A, 172, 183]]],
+      [4, 184, 4, [[B, 184, 187], [F, 184, 187], [A, 184, 187]]],
+      [5, 188, 30, [[A, 188, 217], [C, 188, 217], [F, 188, 217], [B, 188, 217]]],
+      [6, 218, 10, [[A, 218, 227], [C, 218, 227], [F, 218, 227], [B, 218, 227]]],
+      [7, 228, 2, []],
+      [0, 230, 20, [[F, 230, 249]]],
     ]);
   });
 });
@@ -1627,8 +1630,8 @@ describe('spellOf (HOW_BUSY §1.11)', () => {
     const section = spelled(0, 20, [['x', 'y'], 0, 19], [['z'], 6, 13]);
     expect(spellOf(section, 'y')).toEqual({ from: 0, to: 19 });
     expect(spellOf(section, 'z')).toEqual({ from: 6, to: 13 });
-    expect(spellOf(SPELLS[1], 'f2')).toEqual({ from: 124, to: 149 });
-    expect(spellOf(SPELLS[3], 'a1')).toEqual({ from: 186, to: 199 });
+    expect(spellOf(SPELLS[1], 'f2')).toEqual({ from: 120, to: 138 });
+    expect(spellOf(SPELLS[3], 'a1')).toEqual({ from: 172, to: 183 });
   });
 
   it('is none for a robot in no group of the section, and for everyone in a gap', () => {
@@ -1643,31 +1646,31 @@ describe('spellOf (HOW_BUSY §1.11)', () => {
 describe('runEnd (HOW_BUSY §1.11)', () => {
   it("is its spell's last bar when that ends partway, whatever the next section has", () => {
     expect(runEnd([spelled(0, 20, [['x'], 0, 19], [['y'], 0, 12]), spelled(20, 10, [['x', 'y'], 20, 29])], 'y')).toBe(12);
-    // The chorus lets the freelancers go on 149; the verse has them from its first bar, 164.
-    expect(runEnd(SPELLS.slice(1), 'f1')).toBe(149);
+    // The chorus lets the freelancers go on 138; the verse has them from its first bar, 154.
+    expect(runEnd(SPELLS.slice(1), 'f1')).toBe(138);
   });
 
   it("runs on through the next section's spell when this one ends on its section's last bar and that one starts on its first", () => {
     expect(runEnd([spelled(0, 20, [['x'], 4, 19]), spelled(20, 10, [['x'], 20, 29]), spelled(30, 10, [['x'], 30, 34])], 'x')).toBe(34);
-    // Company A joins the verse on 186 and stays to its end; the verse outro, the last chorus and the outro have it
+    // Company A joins the verse on 172 and stays to its end; the verse outro, the last chorus and the outro have it
     // out whole.
-    expect(runEnd(SPELLS.slice(3), 'a1')).toBe(251);
-    expect(runEnd(SPELLS.slice(3), 'b2')).toBe(251);
-    // The freelancers' intro ends on 123 and their chorus spell starts on 124, its first bar: they run on to 149.
-    expect(runEnd(SPELLS, 'f1')).toBe(149);
+    expect(runEnd(SPELLS.slice(3), 'a1')).toBe(227);
+    expect(runEnd(SPELLS.slice(3), 'b2')).toBe(227);
+    // The freelancers' intro ends on 119 and their chorus spell starts on 120, its first bar: they run on to 138.
+    expect(runEnd(SPELLS, 'f1')).toBe(138);
   });
 
   it('stops at a spell in the next section that starts partway', () => {
     expect(runEnd([spelled(0, 20, [['x'], 0, 19]), spelled(20, 10, [['y'], 20, 29], [['x'], 24, 29])], 'x')).toBe(19);
-    // Company A's chorus and its chorus outro end on 163 and its verse spell starts on 186.
-    expect(runEnd(SPELLS.slice(1), 'a2')).toBe(163);
+    // Company A's chorus and its chorus outro end on 153 and its verse spell starts on 172.
+    expect(runEnd(SPELLS.slice(1), 'a2')).toBe(153);
   });
 
   it('stops where the next section has no spell for the robot, and at the gap', () => {
     expect(runEnd([spelled(0, 20, [['x'], 0, 19]), spelled(20, 10, [['y'], 20, 29])], 'x')).toBe(19);
     expect(runEnd([spelled(0, 20, [['x'], 0, 19]), spelled(20, 4), spelled(24, 10, [['x'], 24, 33])], 'x')).toBe(19);
     // Company C is out for the whole chorus and its chorus outro, and not in the verse.
-    expect(runEnd(SPELLS.slice(1), 'c1')).toBe(163);
+    expect(runEnd(SPELLS.slice(1), 'c1')).toBe(153);
   });
 
   it('ends on the last section when every section has the robot out to its end', () => {
@@ -1684,18 +1687,18 @@ describe('runEnd (HOW_BUSY §1.11)', () => {
 describe('entranceOf (HOW_BUSY §1.11)', () => {
   it('is the first bar of a spell later in the section playing, before any in the sections to come', () => {
     expect(entranceOf([spelled(0, 20, [['x'], 0, 19], [['y'], 12, 19]), spelled(20, 10, [['y'], 20, 29])], 'y', 3)).toBe(12);
-    // Company A joins the verse on 186, not the verse outro on 200.
-    expect(entranceOf(SPELLS.slice(3), 'a1', 170)).toBe(186);
+    // Company A joins the verse on 172, not the verse outro on 184.
+    expect(entranceOf(SPELLS.slice(3), 'a1', 160)).toBe(172);
   });
 
   it('passes a spell over in the section playing, for the first in the sections to come', () => {
     expect(entranceOf([spelled(0, 20, [['x'], 0, 19], [['y'], 0, 8]), spelled(20, 10, [['y'], 20, 29])], 'y', 10)).toBe(20);
     // The chorus outro leaves the freelancers out: their next spell is the verse's.
-    expect(entranceOf(SPELLS.slice(1), 'f1', 152)).toBe(164);
-    expect(entranceOf(SPELLS.slice(1), 'b1', 125)).toBe(164);
-    expect(entranceOf(SPELLS, 'c1', 101)).toBe(124);
+    expect(entranceOf(SPELLS.slice(1), 'f1', 141)).toBe(154);
+    expect(entranceOf(SPELLS.slice(1), 'b1', 121)).toBe(154);
+    expect(entranceOf(SPELLS, 'c1', 101)).toBe(120);
     // The next song's first section is one of the sections to come.
-    expect(entranceOf(SPELLS.slice(7), 'f2', 253)).toBe(254);
+    expect(entranceOf(SPELLS.slice(7), 'f2', 229)).toBe(230);
   });
 
   it('holds a spell to its last bar: on it, the spell is not over yet; after it, it is', () => {
@@ -1708,7 +1711,7 @@ describe('entranceOf (HOW_BUSY §1.11)', () => {
     expect(entranceOf([spelled(0, 20, [['x'], 0, 19], [['y'], 0, 8])], 'y', 9)).toBeUndefined();
     expect(entranceOf([spelled(0, 20, [['x'], 0, 19]), spelled(20, 4)], 'z', 0)).toBeUndefined();
     expect(entranceOf([], 'x', 0)).toBeUndefined();
-    expect(entranceOf(SPELLS.slice(6), 'c1', 252)).toBeUndefined();
+    expect(entranceOf(SPELLS.slice(6), 'c1', 228)).toBeUndefined();
   });
 });
 
@@ -2410,7 +2413,7 @@ describe('pinFaults (THE_CATALOGUE §1.6, CHORD_GRAMMAR §1.13)', () => {
   });
 
   it('names every typed move the table lacks, one fault a move, the part still read', () => {
-    expect(pinFaults(pinOf({ verse: 'C:I-bIII-I' }))).toEqual(['pin: verse plays I → bIII, a move the table lacks']);
+    expect(pinFaults(pinOf({ verse: 'C:I-bIII-IV' }))).toEqual(['pin: verse plays I → bIII, a move the table lacks']);
     expect(pinFaults(pinOf({ chorus: 'G:V7-IV-iii7-II7', verseOutro: 'A:Isus-vi7' }))).toEqual([
       'pin: chorus plays V7 → IV, a move the table lacks',
       'pin: chorus plays IV → iii7, a move the table lacks',
@@ -2421,14 +2424,34 @@ describe('pinFaults (THE_CATALOGUE §1.6, CHORD_GRAMMAR §1.13)', () => {
     expect(pinFaults(pinOf({ verse: 'H:I-bIII' }))).toEqual([expect.stringMatching(/"H:I-bIII" is not a key and roles/)]);
   });
 
+  it('names a part that comes round when its last chord cannot move to its first (Gate R2)', () => {
+    // A verse and a chorus play three or four passes of four chords, a bridge and an intro two: each comes round.
+    expect(pinFaults(pinOf({ verse: FOUR }))).toEqual(['pin: verse comes round I → I, a move the table lacks']);
+    expect(pinFaults(pinOf({ chorus: 'C:bVI-V-I-V7-IV' }))).toEqual([
+      'pin: chorus plays V7 → IV, a move the table lacks',
+      'pin: chorus comes round IV → bVI, a move the table lacks',
+    ]);
+    expect(pinFaults(pinOf({ bridge: 'Eb:ii7-V-I-ii7' }))).toEqual(['pin: bridge comes round ii7 → ii7, a move the table lacks']);
+    expect(pinFaults(pinOf({ intro: 'G:Isus-ii7' }))).toEqual(['pin: intro comes round ii7 → Isus, a move the table lacks']);
+    // One chord comes round to itself.
+    expect(pinFaults(pinOf({ verse: 'C:I' }))).toEqual(['pin: verse comes round I → I, a move the table lacks']);
+  });
+
+  it('names no coming round for a part that plays once, or one whose last chord moves to its first', () => {
+    // An outro and the four connectors play once: none comes back to its first chord (V7 → ii7, I → I).
+    expect(pinFaults(pinOf({ verseOutro: 'A:ii7-V7', outro: 'C:I-IV-V-I', chorusIntro: 'D:ii7-V7' }))).toEqual([]);
+    // V → I, I → vi7, V7 → I: each closes its walk.
+    expect(pinFaults(pinOf({ verse: 'D:I-vi7-IV-ii7-V', chorus: 'E:vi7-IV-I', bridge: 'A:I-IV-V7' }))).toEqual([]);
+  });
+
   it('names nothing for a pin the tables know, for the three endings and a double, or for no pin', () => {
-    expect(pinFaults(pinOf({ chorus: FOUR, verse: FIVE, bridge: AWAY, verseOutro: 'A:ii7-V7' }))).toEqual([]);
+    expect(pinFaults(pinOf({ chorus: FIVE, verse: FIVE, bridge: AWAY, verseOutro: 'A:ii7-V7' }))).toEqual([]);
     for (const ending of ['outro', 'thin', 'fade']) expect(pinFaults(pinOf({}, { ending, doubled: true, opensOn: 'end' }))).toEqual([]);
     expect(pinFaults(null)).toEqual([]);
   });
 
   it('names an ending that is none of the three (THE_CATALOGUE Task 17)', () => {
-    const faults = pinFaults(pinOf({ chorus: FOUR }, { ending: 'loud' }));
+    const faults = pinFaults(pinOf({ chorus: FIVE }, { ending: 'loud' }));
     expect(faults).toEqual([expect.stringMatching(/loud/)]);
   });
 

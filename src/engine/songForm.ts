@@ -651,8 +651,10 @@ function pinnedWritten(pin: SongPin | null | undefined): Map<SectionType, Writte
  * What the form ignores of `pin` (THE_CATALOGUE §1.6, CHORD_GRAMMAR §1.13), as plain sentences, one a part: a section
  * type that is not one of the nine, a rest that is not a key and roles the table knows, and an ending that is none of
  * outro, thin and fade. And what it plays that the table lacks, one a move: each typed move from a role to the next
- * that the first's `next` does not list (`pin: verse plays I → bIII, a move the table lacks`). Pure; the start hands
- * each to devWarn, once a world.
+ * that the first's `next` does not list (`pin: verse plays I → bIII, a move the table lacks`), and, for a type that
+ * plays its progression more than once (passChoices), the move from its last role back to its first
+ * (`pin: verse comes round I → I, a move the table lacks`; Gate R2). Pure; the start hands each to devWarn, once a
+ * world.
  */
 export function pinFaults(pin: SongPin | null | undefined): string[] {
   const faults: string[] = [];
@@ -665,6 +667,9 @@ export function pinFaults(pin: SongPin | null | undefined): string[] {
         const from = written.roles[i];
         if (!roleOf(from)!.next.includes(to)) faults.push(`pin: ${name} plays ${from} → ${to}, a move the table lacks`);
       });
+      const [first, last] = [written.roles[0], written.roles[written.roles.length - 1]];
+      const comesRound = passChoices(sectionTypeOf(name)!, written.roles.length).some((passes) => passes > 1);
+      if (comesRound && !roleOf(last)!.next.includes(first)) faults.push(`pin: ${name} comes round ${last} → ${first}, a move the table lacks`);
     }
   }
   if (pin?.ending !== undefined && !endingOf(pin.ending)) {

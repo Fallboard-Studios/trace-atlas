@@ -79,7 +79,7 @@ none of them reads the loading context. Their memos only save redrawing.
   B`, the black keys as flats, so a name never holds the `#` that ends a URL). **The world's key** (`worldKey`,
   `x:y`) is the coordinate string the setlist is drawn from, a different thing, always written in full.
 - **A role** is a chord named relative to a key in roman numerals (`I`, `ii7`, `V7`, `bVII`, `Isus`): the same role
-  is a different chord in every key. **The roles table** (`ROLES`) holds thirteen, each with its quality, its
+  is a different chord in every key. **The roles table** (`ROLES`) holds fifteen, each with its quality, its
   distance from home, the section types it may be picked in, the roles that can come next, and whether a song may end
   on it ([the sheet](reference/CHORD_GRAMMAR_SHEET.md#the-roles-table)). **A move** is one role followed by another
   the table allows.
@@ -266,7 +266,7 @@ order, each on its own stream, so a redraw of one moves nothing else:
    `vi7`, `IV` and `Isus` the role before can move to, else left and marked `unended`. Else a walk of its own of 4
    chords in that section's key, drawn again until its last role ends (up to `WALK_REDRAWS_MAX`), then ended.
 
-**A walk** (`walkOf`): its chord count an even draw from `WALK_CHORDS` (verse and chorus 4 to 8, bridge 4, an own
+**A walk** (`walkOf`): its chord count an even draw from `WALK_CHORDS` (verse and chorus 4 to 6, bridge 4, an own
 intro 3 or 4, an own outro 4); its first role an even pick among the roles tagged for its type within the band's
 distance (`DISTANCE_BY_BAND`); each next an even pick among the previous role's `next` that are tagged and within the
 distance, never the previous role again. A section that may draw more than one pass on that many chords is a cycle:
@@ -774,14 +774,14 @@ A developer's switch for hearing a written progression where it is asked for (ro
 `?floor`, and only on the dev server (`DEV_TUNING`): `readSongPin(search, dev)` is null with `dev` false, so a
 production build never reads it. `parsePinParam` reads the parts between commas into a `SongPin`
 (`src/types/song.ts`): `<section type>:<key>:<roles>` into `progressions` (split at the first colon, so
-`verse:A:I-ii7-V-I` keeps `verse` and `A:I-ii7-V-I`, both as typed), `end:<kind>` into `ending`, `double` into
+`verse:A:vi7-ii7-V-I` keeps `verse` and `A:vi7-ii7-V-I`, both as typed), `end:<kind>` into `ending`, `double` into
 `doubled`, and the first part kept as `opensOn`. A part with an empty side, a bare word other than `double`, and a
 second part for a type already read are dropped; nothing is checked against the tables there. `getSongPin()` hands
 back a copy of the boot read.
 
 | Part | What it does | Example |
 |---|---|---|
-| `<type>:<key>:<roles>` | Every section of that type plays the written progression: the key's name, a colon, the roles joined with `-` | `verse:A:I-ii7-V-I`, `chorus:Eb:vi7-IV-I-V` |
+| `<type>:<key>:<roles>` | Every section of that type plays the written progression: the key's name, a colon, the roles joined with `-` | `verse:A:vi7-ii7-V-I`, `chorus:Eb:vi7-IV-I-V` |
 | `<connector type>:<key>:<roles>` | A connector of that type is forced at every join of its kind, and plays the typed roles in the typed key | `verseOutro:A:ii7-V7` |
 | `end:<kind>`, `double` | The ending and the doubled chorus, below | `end:fade`, `double` |
 
@@ -813,7 +813,10 @@ from the tick, the engine (`sectionOn` and the chord in `stepNotes`), the start 
 - **What the form does not know is ignored** (a type that is not one of the nine, a key that is not one of the twelve
   as written, a role the table lacks, an ending that is none of the three), and `pinFaults(pin)` lists it as plain
   sentences, with each typed move the table lacks, which `spawnInitialRoster` hands to `devWarn`, once a world. It
-  does not check a pinned section's cycle: `verse:A:I-ii7-V-I` plays `I` then `I` where one pass meets the next.
+  also names a part that comes round on a move the table lacks (since Gate R2): where the type may play more than one
+  pass on that many chords (`passChoices`), its last role must lead to its first, so `verse:A:I-ii7-V-I` warns
+  `pin: verse comes round I → I, a move the table lacks` and is still played. A part that plays once (a connector or an
+  outro) is not read for it.
 - **Nothing is stored, saved or linked.** The setlist's memo stays the unpinned world's; a pinned song is worked out
   from it on each read, and the laid-section memo's key holds the pin. A pinned world's save is the unpinned world's,
   and a Share link carries only the world's own params. The address bar keeps `pin=` as it keeps `debug`, and the boot
@@ -829,7 +832,7 @@ song 2 · chorus 4/8 · bar 5/16 · hold 2 · out 7      the song's number (0 is
                                                      out on the bar (outOn)
 song 2 · gap · bar 3/9                               in a gap
 song -                                               no song
-song 0 · verse 4/8 · bar 2/16 · hold 2 · out 4 · pin verse:A:I-ii7-V-I
+song 0 · verse 4/8 · bar 2/16 · hold 2 · out 4 · pin verse:A:vi7-ii7-V-I
                                                      in a pinned world, on a section that plays a pinned progression
 song 2 · chorus 7/8 · bar 5/32 · hold 2 · out 9 · x2 a doubled chorus
 song 3 · chorus 8/8 · bar 9/32 · hold 2 · out 6 · end thin
@@ -881,9 +884,8 @@ Nomad 3`, or `seats -`. A company the section laid on its own melodies has no se
 `npm run sketch:songs` runs [`scripts/sketch/songRun.harness.ts`](../scripts/sketch/songRun.harness.ts), a harness and
 not a test (it asserts nothing; `npm test` never runs it). It prints the song run (`runSongSim` over the 121-world grid,
 the opener and one whole setlist a world, at 20, 25, 40, 48, 60, 71, 72, 79, 80, 120, 159, 160 and 200 BPM, tallied by
-`tallySongRun` and printed by `formatSongReport`), each shape beside the spec's worked table (over the songs with a
-plain outro and no doubled chorus; the table, `WORKED_CHORDS` in the harness, counts SONG_FORM's drafted
-progressions, which the walks replaced, so since roadmap 102 every shape misses it), then the catalogue's rows (roadmap
+`tallySongRun` and printed by `formatSongReport`; the spec's worked table, `WORKED_CHORDS`, which counted SONG_FORM's
+drafted progressions, was removed at roadmap 102's Gate R2, the walks having replaced them), then the catalogue's rows (roadmap
 101, tallied by `tallyCatalogueRun` and printed by `formatCatalogueReport`): the roll, the song lengths by shape and by ending, the endings
 in seconds (a thinning fade's stages and the time between its leaves; how long a master fade's robots are at work
 before the first is recalled), and the break with the songs' first bars after it, thin and empty. Then the loop sim on
@@ -999,21 +1001,23 @@ are from before the catalogue; its own numbers follow.
   and 25 BPM before).
 - **The loop sim:** 0 late members and 0 turn-backs at 20, 110 and 200 BPM.
 
-**The chord grammar's numbers** (roadmap 102's Gate R2, the walk slice on the stepping stone, 2026-12-07,
-[its plan's Results](tasks/CHORD_GRAMMAR.md#gate-r2)); the song lengths above are the catalogue's, and these replace
-them where they differ:
+**The chord grammar's numbers** (roadmap 102's Gate R2, the walk slice on the stepping stone, 2026-12-07, rerun
+2026-12-08 on his strikes, [its plan's Results](tasks/CHORD_GRAMMAR.md#gate-r2)); the song lengths above are the
+catalogue's, and these replace them where they differ:
 
-- **The sweep,** 103 worlds and 458 songs: 0 checks failed, no fallback and no unended outro. 1.78 connectors a song
-  (706 needed, 108 breaths, none lifted or borrowed); 0.43 key changes a song, and 15 of 103 worlds with none. No
-  section type's most shared label is over the 5 % line (the most, a chorusIntro at 3.7 %; every type was over it on
-  the twelve progressions), and no role over 40 % of its type's picks (the most, 24.4 %).
-- **Song lengths** grew: a verse or chorus is 4 to 8 chords and a song lays its connectors. Over 7 minutes, 298 of 540
-  songs at 40, 80 and 160 BPM (the catalogue's 130), 131 at 48, 18 at 60 and 120, 108 at 200. The opener reaches its
-  chorus in up to 108 s at 40, 80 and 160 BPM and 72 s at 60 and 120, against the 70 s the catalogue met.
+- **The sweep,** 103 worlds and 458 songs: 0 checks failed, no fallback and no unended outro. 1.85 connectors a song
+  (739 needed, 110 breaths, none lifted or borrowed); 0.43 key changes a song, and 15 of 103 worlds with none. No
+  section type's most shared label is over the 5 % line (the most, a chorusIntro at 2.2 %; every type was over it on
+  the twelve progressions), and no role over 40 % of its type's picks (the most, 22.0 %).
+- **Song lengths** grew with a verse or chorus of 4 to 8 chords and came part way back at 4 to 6 (Gate R2). Over 7
+  minutes, 190 of 540 songs at 40, 80 and 160 BPM (298 at 4 to 8; the catalogue's 130), 49 at 48 (131), 2 at 60 and
+  120 (18), 35 at 200 (108). The opener reaches its chorus in up to 84 s at 40, 80 and 160 BPM (108), 70 s at 48 (90)
+  and 56 s at 60 and 120 (72), against the 70 s the catalogue met at every tempo.
 - **The always-on lines** hold: every bar of a section has somebody out, nobody is out in a break, and every bar of a
   connector has its neighbour's players. 0 late members and 0 turn-backs at 20, 110 and 200 BPM.
-- **The cost:** `songOf` for a world's opener and setlist about 0.8 ms from a cold memo (about 24 times the deal's,
-  once a world), the chord a step reads about 0.8 µs (about 3 times `chordRowAt`'s).
+- **The cost** (measured on 2026-12-07, not rerun): `songOf` for a world's opener and setlist about 0.8 ms from a
+  cold memo (about 24 times the deal's, once a world), the chord a step reads about 0.8 µs (about 3 times
+  `chordRowAt`'s).
 
 **Roadmap 101's gates.** Gate A (the numbers) and Gate B (his listen on the three preset worlds, each ending and the
 doubled chorus pinned) both passed on 2026-12-06 with nothing moved: "Keep them all", "everything sounds good for
@@ -1062,7 +1066,7 @@ a role's tag, a distance, an ends mark; each strike is an edit to one field of o
   chord.
 - `chordRoles.test.ts` holds the table's own rules: every name in a `next` list and in `BRIDGE_NOTES` is a role, no
   role is its own next, every role is reachable from every other within three moves (so a connector search can always
-  finish), a low-band walk can start and move in every drawn type, four roles end a song (`I` among them), no two
+  finish), a low-band walk can start and move in every drawn type, five roles end a song (`I` among them), no two
   roles share a degree and quality, every role is tagged for a drawn type at a distance of 0 to 3. A strike that
   breaks one is put back to him.
 
