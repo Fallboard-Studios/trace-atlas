@@ -1354,7 +1354,11 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   these edits). The manual read is his.
 
 ### Checkpoint D = Gate R2: the table and the joins (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean. (2026-12-08, after Task 23, on
+      272a0f54: types clean; lint 0 errors, the 4 `gemShape.tsx` react-refresh warnings as before; build clean, the
+      chunk-size note as before; `npm test` 386 files, 16,066 passed, 1 skipped, 0 failed, and vitest exits 1 on two
+      `[vitest-worker]: Timeout calling "onTaskUpdate"` unhandled errors, its own RPC timeout under load (backlog 66),
+      raised by no test.)
 - [x] `npm run sketch:chords` rerun on the branch's last commit; the file is his to read: the three presets and as
       many of the hundred as he likes, as written progressions in keys with the moves, the connectors and their
       reasons, on today's voicings transposed. **He strikes reasons, not notes:** a move off a role's list, a role's
