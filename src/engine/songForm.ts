@@ -286,10 +286,10 @@ function walksFor(worldKey: string, place: number, shape: SongShape): Map<Sectio
 }
 
 /** The chords of `written` (CHORD_GRAMMAR §1.9): each role built in its key on the walk slice's stepping stone, led
- *  from the chord before it, the first from the last. */
+ *  from the role before it, the first from the last. */
 function chordsOf(written: Written): BuiltChord[] {
   const { key, roles } = written;
-  return roles.map((role, i) => stoneChord(role, key, stoneChord(roles[(i + roles.length - 1) % roles.length], key)));
+  return roles.map((role, i) => stoneChord(role, key, { role: roles[(i + roles.length - 1) % roles.length] }));
 }
 
 /** Where a song is drawn: its world's key and its place in the setlist (0 the opener), which its joins' streams are

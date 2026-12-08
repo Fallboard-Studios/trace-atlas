@@ -361,10 +361,10 @@ const STONE_ROWS: Readonly<Record<string, { label: string; notes: readonly strin
 /**
  * The walk slice's stepping stone (spec §0, the plan's Task 11): `role` in `key` as eight notes cut from today's
  * table, moved to the role's root in `key` and spelt by the key's side, every slot a chord tone. `from` names the
- * move from `before` (or 'first pick') and the row it was cut from. **Removed whole at the plan's Task 26**, when
+ * move from `before` (or 'first pick'; only its role is read) and the row it was cut from. **Removed whole at the plan's Task 26**, when
  * every chord is built by the recipe.
  */
-export function stoneChord(role: string, key: KeyName, before?: BuiltChord): BuiltChord {
+export function stoneChord(role: string, key: KeyName, before?: Pick<BuiltChord, 'role'>): BuiltChord {
   const row = STONE_ROWS[role];
   const r = roleOf(role);
   if (!row || !r) throw new Error(`stoneChord: no role ${role}`);
