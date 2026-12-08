@@ -42,6 +42,7 @@ import {
   type SongLifecycleSnapshot,
 } from './robotSystems';
 import { songOf } from '../engine/songForm';
+import { CAST_ROWS } from '../data/songTables';
 import { outOn } from '../engine/sectionGroups';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
 import type { LaidSection, SectionType, Song, SongState } from '../types/song';
@@ -317,6 +318,39 @@ describe('the song sim (roadmap 97 Task 26)', () => {
       expect(endings.thin.size).toBeGreaterThan(30);
       expect(endings.fade.size).toBeGreaterThan(30);
       expect(endings.faded.size).toBe(endings.fade.size);
+    },
+    120_000,
+  );
+
+  it.each([60, 120])(
+    "over the grid at %i BPM: every bar of a connector has its neighbour's players out, the section before's on its last bar for an outro, the section after's on its first for an intro (CHORD_GRAMMAR Task 18)",
+    (bpm) => {
+      const worlds = runSongSim({ coords: SIM_SEED_COORDS, bpm });
+      const seen = { before: 0, next: 0 };
+      for (const w of worlds) {
+        const key = keyOf(w);
+        const byMeasure = new Map(w.frames.map((f) => [f.measure, f]));
+        for (const f of w.frames) {
+          const { songIndex, section } = f.song;
+          const drawn = songOf(key, songIndex).sections[section.index];
+          if (drawn?.connector === undefined) continue;
+          const row = CAST_ROWS[drawn.type];
+          if (!('borrows' in row)) throw new Error(`${key}: the connector ${drawn.type} borrows nothing`);
+          // The neighbour as the frames laid it: the section before on its last bar, the section after on its first.
+          const edge = row.borrows === 'before' ? section.start - 1 : section.start + section.bars;
+          const beside = byMeasure.get(edge);
+          const at = `${key} measure ${f.measure} (${drawn.type}, beside measure ${edge})`;
+          expect(beside, at).toBeDefined();
+          expect(beside!.song.section.index, at).toBe(section.index + (row.borrows === 'before' ? -1 : 1));
+          const players = outOn(beside!.song.section, edge);
+          expect(players.length, at).toBeGreaterThan(0);
+          expect(outOn(section, f.measure).sort(), at).toEqual([...players].sort());
+          if (f.measure === section.start) seen[row.borrows]++;
+        }
+      }
+      // Not vacuous: over 121 worlds of four or five songs, both outros and intros are laid by the hundred.
+      expect(seen.before).toBeGreaterThan(100);
+      expect(seen.next).toBeGreaterThan(20);
     },
     120_000,
   );

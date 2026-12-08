@@ -1119,7 +1119,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
 
 ## Phase 4: The numbers, the sweep and the docs
 
-- [ ] **Task 18: `catalogueRun.ts`, `lifecycleSim.test.ts` — the run without its deal rows; the always-on rows on the new form**
+- [x] **Task 18: `catalogueRun.ts`, `lifecycleSim.test.ts` — the run without its deal rows; the always-on rows on the new form**
 
   **Description:** Task 13 removed the deal rows; this task tidies what remains of `catalogueRun.ts` (its header
   comment, `formatCatalogueReport`'s four tables) and the `songRun.harness.ts` text that named the deal, and adds to
@@ -1132,13 +1132,13 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   (a new case over code already there: proven by a hand-run mutant that lays a connector with no groups).
 
   **Acceptance criteria:**
-  - [ ] `formatCatalogueReport` prints the roll, the lengths, the endings and the break, and no deal table; its
+  - [x] `formatCatalogueReport` prints the roll, the lengths, the endings and the break, and no deal table; its
         test holds the four.
-  - [ ] At 60 and 120 BPM over the grid, no drawn section has a bar with nobody out, no gap has anybody out, and
+  - [x] At 60 and 120 BPM over the grid, no drawn section has a bar with nobody out, no gap has anybody out, and
         every connector's bars have its neighbour's players.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/catalogueRun.test.ts src/systems/lifecycleSim.test.ts` passes.
+  - [x] `npx vitest run src/systems/catalogueRun.test.ts src/systems/lifecycleSim.test.ts` passes.
 
   **Dependencies:** Task 14.
 
@@ -1146,6 +1146,17 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   `scripts/sketch/songRun.harness.ts`
 
   **Estimated scope:** S
+
+  **As built:** **`catalogueRun.ts` and its test needed nothing:** Task 13 had already taken the deal's rows out, the
+  header comment already says so, and both report cases already hold the four tables (`toHaveLength(4)`). The
+  harness's two lines that named the deal now name the roll first. **Of the always-on lines, two were covered
+  already** by the song sim's grid case at 60 and 120 BPM (every bar of a section has somebody out and a group out on
+  it, nobody out in a gap), which runs on the new shapes with their connectors, so no case was added for them. **One
+  case was added** at 60 and 120 BPM over the grid: on every bar of a connector the robots out are exactly its
+  neighbour's as the frames laid it, the section before's on its last bar for an outro, the section after's on its
+  first for an intro (not vacuous: it asks for more than 100 outros and 20 intros at each tempo). It
+  passed on arrival, as planned. **Mutants, each killed:** a connector laid with no groups; an intro borrowing its
+  neighbour's last bar in place of its first.
 
 - [ ] **Task 19: `chordSweep.ts` — the walk slice's columns, checks and tallies**
 

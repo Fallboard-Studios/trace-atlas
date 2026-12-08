@@ -9,7 +9,7 @@
 //   break's floor of two bars and its first tempo off it), 60 and 120 (the hold's old edges) and the slider's ends
 //   (20, 200), as formatSongReport's four tables, then each shape's seconds beside spec §1.5's worked table at that
 //   tempo, over the songs with a plain outro and no doubled chorus (the table's own songs);
-// - the catalogue's rows over the same run: formatCatalogueReport's deal, roll, lengths (by shape and by ending),
+// - the catalogue's rows over the same run: formatCatalogueReport's roll, lengths (by shape and by ending),
 //   endings in seconds and break (its songs' first bars after it, thin and empty);
 // - the loop sim on the song step: runReadinessSim with the shipped site cooldown, the work loop over the placed grid
 //   at 20, 110 and 200 BPM for ten minutes, the door on, as formatDoorReport's table;
@@ -208,7 +208,7 @@ it('the song run and the loop sim on the song step (spec §5.3)', () => {
       '',
       worked.table,
       '',
-      '## The catalogue: the deal, the roll, the lengths, the endings in seconds, the break',
+      '## The catalogue: the roll, the lengths, the endings in seconds, the break',
       '',
       formatCatalogueReport(catalogueRows),
       '',
