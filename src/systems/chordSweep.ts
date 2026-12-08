@@ -37,7 +37,7 @@ export interface SweepChord {
 }
 
 /** One section of a song as the sweep reads it: its type, its label (`verse in A · I ii7 V I`; a connector that
- *  switches keys `verseOutro A→D · ii7 V7`), its written progression, its passes, the song ending or doubled chorus it
+ *  switches keys `verseOutro A→D · ii7 V7`, even at `switched.at` 0, every role read in D), its written progression, its passes, the song ending or doubled chorus it
  *  is, its marks, and its chords in playing order (one pass's). `keyFrom` is the key a chorus moved from (the verse's)
  *  and a bridge (the chorus's). */
 export interface SweepSection {

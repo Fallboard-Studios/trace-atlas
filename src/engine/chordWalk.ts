@@ -169,7 +169,8 @@ function roleIn(chord: Concrete, key: KeyName, table: readonly Role[]): Role | u
 /** A join's connector (spec §1.7): its roles, read in the leaving key up to `switchAt` and in the arriving key from
  *  there (`written.key` is the arriving key), and why it was written (`breath`: at a direct join, breathOf).
  *  `switchAt` is present on a searched path between two keys: the number of roles read in the leaving key, the last
- *  of them a chord both keys own. */
+ *  of them a chord both keys own. It is 0 where the path switches on the leaving chord itself: every role is read in
+ *  the arriving key, and the song still marks the connector `switched` (SongSection.switched). */
 export interface Connector {
   written: Written;
   why: 'needed' | 'lifted' | 'borrowed' | 'breath';

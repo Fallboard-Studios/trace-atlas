@@ -181,7 +181,8 @@ function rolledTails(played: SongSection, section: LaidSection, measure: number,
  * in the section's chords, the section's type and key, the chord's role and name and its eight notes, as `chord 2/4 ·
  * verse in A · ii7 Bm7 · B F# D A E B D F#`, read from the locale's laid section as chordAt reads it (chord
  * floor((measure − first bar) ÷ hold), round the section's chords). A connector searched between two keys names both,
- * leaving then arriving: `chord 1/2 · verseOutro A→D · V7 E7 · …`; in one key it reads as a drawn section does. In a
+ * leaving then arriving: `chord 1/2 · verseOutro A→D · V7 E7 · …`, even one that switched on the leaving chord and so
+ * reads every role in D (`switched.at` 0); in one key it reads as a drawn section does. In a
  * break, the chord held, the song's last section on its last chord: `chord held · outro in D · I D · …`. A dash with
  * no song, no measure or no coordinates.
  */

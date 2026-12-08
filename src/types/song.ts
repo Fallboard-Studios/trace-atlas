@@ -69,7 +69,9 @@ export interface SongSection {
    *  Absent on a drawn section. */
   connector?: 'needed' | 'breath' | 'lifted' | 'borrowed' | 'pinned';
   /** A connector searched between two keys (CHORD_GRAMMAR §1.7): its first `at` roles are read in `from`, the leaving
-   *  section's key, and the rest in `written.key`, the arriving section's. */
+   *  section's key, and the rest in `written.key`, the arriving section's. `at` may be 0: a path that switches on the
+   *  leaving chord itself reads every role in `written.key`, yet keeps the mark, so the HUD and the sweep name both keys
+   *  (`verseOutro A→D`) for a connector heard in one. */
   switched?: { from: KeyName; at: number };
   /** An intro that plays its song's chorus, or an outro that plays the section before it ended (CHORD_GRAMMAR §1.8). */
   variant?: 'chorus' | 'before';
