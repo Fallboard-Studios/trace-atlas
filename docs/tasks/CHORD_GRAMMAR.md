@@ -1104,10 +1104,15 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   skipped; `build:types` clean; lint clean but for the four `react-refresh` warnings already on the branch.
 
 ### Checkpoint C: the form on walks
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite; pre-existing failures named).
-- [ ] `songForm.ts`, `chordWalk.ts`, `songMap.ts`, `sectionGroups.ts` read no store, clock, Tone or GSAP; the pin
-      and the bands reach them only on `SongEnv`.
-- [ ] `git grep -n "PROGRESSIONS\|chordRowAt\|progressionId\|dealOf" src` finds nothing but comments naming history.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (full suite; pre-existing failures named). On a7177d9d:
+      16,034 pass and the one case already skipped (lifecycleSim's door report); no failures; lint clean but for the
+      four `react-refresh` warnings already on the branch.
+- [x] `songForm.ts`, `chordWalk.ts`, `songMap.ts`, `sectionGroups.ts` read no store, clock, Tone or GSAP; the pin
+      and the bands reach them only on `SongEnv`. Their imports, and the imports of what they import
+      (`harmonySystem.ts`, `chordRoles.ts`, `resolveBands.ts` and the band tables), are constants, data, types and
+      each other; `loadingContext` is named only in `SongEnv`'s doc comment.
+- [x] `git grep -n "PROGRESSIONS\|chordRowAt\|progressionId\|dealOf" src` finds nothing but comments naming history.
+      It finds nothing at all.
 - [ ] Reviewed with Crawford before Phase 4.
 
 ---
