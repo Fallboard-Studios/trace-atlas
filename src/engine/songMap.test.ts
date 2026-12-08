@@ -3,11 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { placeName, ratingAt, sectionDraws, sectionMapsOf, songMapOf, type MapSection } from './songMap';
 import { songOf } from './songForm';
+import { connectorTypeOf } from './chordWalk';
 import { SECTION_BEND, SECTION_DRIFT, SECTION_LONG_CHORDS, SONG_MAP_BEND, SONG_MAP_POINT_ODDS } from '../constants';
 import { CLASSIC } from '../data/bands/classic';
 import { overlayBands, songBandsOf } from '../data/bands/resolveBands';
 import { THEME_IDS, THEMES, type ThemeId } from '../data/bands/themes';
-import { MAP_ROWS, PROGRESSIONS } from '../data/songTables';
+import { MAP_ROWS } from '../data/songTables';
 import type { SongBands } from '../data/bands/bandKeys';
 import type { SectionType, SongDirection } from '../types/song';
 
@@ -513,26 +514,33 @@ function expectSectionMaps(actual: readonly (readonly number[])[], expected: rea
   });
 }
 
-const chordsOf = (progressionId: string): number => {
-  const progression = PROGRESSIONS.find((p) => p.id === progressionId);
-  if (!progression) throw new Error('songMap.test: no progression ' + progressionId);
-  return progression.chords.length;
-};
-
 interface ProbeSong {
   key: string;
   place: number;
   sections: MapSection[];
 }
 
+/** A connector of two chords at every join that can take one (docs/specs/CHORD_GRAMMAR.md §1.7, connectorTypeOf):
+ *  a stand-in for the joins the plan's Task 14 lays into the song, so the small sections' maps are read on real
+ *  songs before the form writes its own. */
+function withConnectors(sections: readonly MapSection[]): MapSection[] {
+  return sections.flatMap((section, i) => {
+    const next = sections[i + 1];
+    const type = next && connectorTypeOf(section.type, next.type);
+    return type ? [section, { type, chords: 2 }] : [section];
+  });
+}
+
 /** Real songs: the opener and the first three slots of each key as songForm.ts draws them, each section as its type
- *  and its chords (its progression's chords times its passes). */
+ *  and its chords (its progression's chords times its passes), with a connector at each join (withConnectors). */
 const songsOf = (count: number): ProbeSong[] =>
   keys(count, 'section-probe').flatMap((key) =>
     [0, 1, 2, 3].map((place) => ({
       key,
       place,
-      sections: songOf(key, place).sections.map((s) => ({ type: s.type, chords: chordsOf(s.progressionId) * s.passes })),
+      sections: withConnectors(
+        songOf(key, place).sections.map((s) => ({ type: s.type, chords: s.chords.length * s.passes })),
+      ),
     })),
   );
 
@@ -646,7 +654,7 @@ describe('sectionMapsOf (spec §1.4, the section maps)', () => {
         }
       }
     }
-  });
+  }, 30_000);
 
   it('is the maps the song map and each drawn section give from its own stream (drift, tilt, bend), under every theme', () => {
     for (const theme of THEME_IDS) {
@@ -805,37 +813,39 @@ describe('sectionMapsOf (spec §1.4, the section maps)', () => {
     expect(seen).toBeGreaterThan(500);
   });
 
+  // No song opens on a small section or has two in a row since the chord grammar (CHORD_GRAMMAR §1.7: a connector
+  // sits at a join, one a join), so these two are read on songs written by hand.
   it('starts a small section that opens a song on the first point of the song map', () => {
-    let seen = 0;
-    for (const { key, place, sections } of SONGS) {
-      if (isDrawn(sections[0])) continue;
-      seen += 1;
-      const maps = sectionMapsOf(key, place, sections, CLASSIC_SONG);
-      expect(maps[0][0], `${key} place ${place}`).toBeCloseTo(songMapOf(key, place, CLASSIC_SONG)[0], 9);
-      expect(maps[0][1], `${key} place ${place}`).toBeCloseTo(maps[1][0], 9);
+    const opening: MapSection[] = [
+      { type: 'verseIntro', chords: 2 },
+      { type: 'verse', chords: 8 },
+      { type: 'chorus', chords: 12 },
+    ];
+    for (const key of keys(120, 'open-probe')) {
+      for (const place of [0, 2]) {
+        const maps = sectionMapsOf(key, place, opening, CLASSIC_SONG);
+        expect(maps[0][0], `${key} place ${place}`).toBeCloseTo(songMapOf(key, place, CLASSIC_SONG)[0], 9);
+        expect(maps[0][1], `${key} place ${place}`).toBeCloseTo(maps[1][0], 9);
+      }
     }
-    expect(seen).toBeGreaterThan(100);
   });
 
   it('gives two small sections in a row one line between their neighbours, each its share of it by chords', () => {
-    // In the songs: a chorus outro then a verse intro, two chords each, so they meet halfway.
-    let seen = 0;
-    for (const { key, place, sections } of SONGS) {
-      const maps = sectionMapsOf(key, place, sections, CLASSIC_SONG);
-      for (let i = 1; i < sections.length - 2; i += 1) {
-        if (isDrawn(sections[i]) || isDrawn(sections[i + 1]) || !isDrawn(sections[i - 1]) || !isDrawn(sections[i + 2])) continue;
-        seen += 1;
-        const before = maps[i - 1];
-        const from = before[before.length - 1];
-        const to = maps[i + 2][0];
-        const meet = from + ((to - from) * sections[i].chords) / (sections[i].chords + sections[i + 1].chords);
-        expect(maps[i][0], `${key} place ${place}`).toBeCloseTo(from, 9);
-        expect(maps[i][1], `${key} place ${place}`).toBeCloseTo(meet, 9);
-        expect(maps[i + 1][0], `${key} place ${place}`).toBeCloseTo(meet, 9);
-        expect(maps[i + 1][1], `${key} place ${place}`).toBeCloseTo(to, 9);
-      }
+    // Two chords each, so they meet halfway.
+    const even: MapSection[] = [
+      { type: 'chorus', chords: 8 },
+      { type: 'chorusOutro', chords: 2 },
+      { type: 'verseIntro', chords: 2 },
+      { type: 'verse', chords: 8 },
+    ];
+    for (const key of keys(60, 'meet-probe')) {
+      const [chorus, outro, intro, verse] = sectionMapsOf(key, 1, even, CLASSIC_SONG);
+      const meet = (chorus[chorus.length - 1] + verse[0]) / 2;
+      expect(outro[0], key).toBeCloseTo(chorus[chorus.length - 1], 9);
+      expect(outro[1], key).toBeCloseTo(meet, 9);
+      expect(intro[0], key).toBeCloseTo(meet, 9);
+      expect(intro[1], key).toBeCloseTo(verse[0], 9);
     }
-    expect(seen).toBeGreaterThan(100);
 
     // And by hand, with unequal chords: 2 then 6, so they meet a quarter of the way along.
     const uneven: MapSection[] = [

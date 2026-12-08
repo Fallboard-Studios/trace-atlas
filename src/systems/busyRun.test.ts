@@ -50,7 +50,7 @@ const gap = (index: number, start: number, bars: number): LaidSection => laid(in
 
 const song = (shapeId: string, types: SectionType[]): Song => ({
   shapeId,
-  sections: types.map((type) => ({ type, progressionId: 'p', passes: 1 })),
+  sections: types.map((type) => ({ type, written: { key: 'C', roles: [] }, chords: [], passes: 1 })),
   ending: 'outro',
 });
 
@@ -262,10 +262,10 @@ const E = (() => {
   const shapeF = (ending: 'thin' | 'fade'): Song => ({
     shapeId: 'shape-f',
     sections: [
-      { type: 'chorus', progressionId: 'p', passes: 1 },
-      { type: 'verse', progressionId: 'p', passes: 1 },
-      { type: 'chorus', progressionId: 'p', passes: 1 },
-      { type: 'chorus', progressionId: 'p', passes: 1, ending },
+      { type: 'chorus', written: { key: 'C', roles: [] }, chords: [], passes: 1 },
+      { type: 'verse', written: { key: 'C', roles: [] }, chords: [], passes: 1 },
+      { type: 'chorus', written: { key: 'C', roles: [] }, chords: [], passes: 1 },
+      { type: 'chorus', written: { key: 'C', roles: [] }, chords: [], passes: 1, ending },
     ],
     ending,
   });

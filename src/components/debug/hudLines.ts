@@ -10,10 +10,9 @@ import { groupsOutOn, outOn, ownIds, partsAt, songShareOn } from '../../engine/s
 import { ratingAt } from '../../engine/songMap';
 import { worldKeyOf } from '../../utils/worldKey';
 import { seatsAt, type SeatRole } from '../../engine/companySeats';
-import { chordRow } from '../../engine/harmonySystem';
-import { PROGRESSIONS } from '../../data/songTables';
+import { pinFormOf, whereOf } from '../../engine/chordWalk';
 import type { Robot } from '../../types/Robot';
-import type { LaidSection, SongPin, SongSection, SongState } from '../../types/song';
+import type { BuiltChord, LaidSection, SongPin, SongSection, SongState } from '../../types/song';
 
 // ========================================
 // TYPES
@@ -135,9 +134,6 @@ function sectionsOf({ song, x, y, pin }: HudWorld): readonly SongSection[] | und
   return songOf(worldKeyOf({ x, y }), song.songIndex, pin).sections;
 }
 
-/** A progression's chord-table rows, by id; none for an id no progression has. */
-const rowsOf = (progressionId: string): readonly number[] => PROGRESSIONS.find((p) => p.id === progressionId)?.chords ?? [];
-
 /**
  * Where the world is in its setlist, in one line (docs/specs/SONG_FORM.md §7.1 A17): the song's number (0 is the
  * opener), the section's type and its place in the song's shape, the bar in the section, the hold and the robots the
@@ -147,7 +143,9 @@ const rowsOf = (progressionId: string): readonly number[] => PROGRESSIONS.find((
  * doubled chorus, ` · end thin` on a thinning ending, ` · end fade NN` on a master fade, NN the song's share at the
  * bar's start in percent (`songShareOn`, rounded). In a pinned world (§1.6) the song is the pinned one: a pinned ending
  * or doubling is marked after the tail it caused (` · pin end:fade`, ` · pin double`), and a section that plays a
- * pinned progression ends ` · pin <type>:<id>`. A tailed line may run past the overlay's 52 columns, and wraps.
+ * pinned written progression ends with its pin form, ` · pin verse:A:I-ii7-V-I` (docs/specs/CHORD_GRAMMAR.md §1.13),
+ * a connector the pin forced among them (` · pin verseOutro:A:ii7-V7`).
+ * A tailed line may run past the overlay's 52 columns, and wraps.
  */
 function songLine(world: HudWorld): string {
   const { song, measure, pin } = world;
@@ -157,8 +155,10 @@ function songLine(world: HudWorld): string {
   const bar = `bar ${measure - section.start + 1}/${section.bars}`;
   const played = sections[section.index];
   if (!played) return `song ${song.songIndex} · gap · ${bar}`;
-  const { type, progressionId } = played;
-  const tail = [...rolledTails(played, section, measure, pin), ...(pin?.progressions[type] === progressionId ? [`pin ${type}:${progressionId}`] : [])]
+  const { type } = played;
+  const asTyped = pin?.progressions[type];
+  const pinned = asTyped !== undefined && pinFormOf(type, played.written) === `${type}:${asTyped}`;
+  const tail = [...rolledTails(played, section, measure, pin), ...(pinned ? [`pin ${type}:${asTyped}`] : [])]
     .map((t) => ` · ${t}`)
     .join('');
   return `song ${song.songIndex} · ${type} ${section.index + 1}/${sections.length} · ${bar} · hold ${section.hold} · out ${outOn(section, measure).length}${tail}`;
@@ -177,31 +177,29 @@ function rolledTails(played: SongSection, section: LaidSection, measure: number,
 }
 
 /**
- * The chord playing, in one line (docs/specs/THE_CATALOGUE.md §1.14, A16): its place in the progression, the
- * progression's id, its chord-table row and the row's eight notes, as `chord 2/4 · lift · row 4 · G D B A B D A G`,
- * read from the locale's laid section as chordRowAt reads it (chord floor((measure − first bar) ÷ hold), round the
- * progression). In a break, the chord held, the song's last progression on its last row: `chord held · close · row 0 ·
- * C G E D B C E G`. A dash with no song, no measure or no coordinates.
+ * The chord playing, in one line (docs/specs/THE_CATALOGUE.md §1.14, A16; docs/specs/CHORD_GRAMMAR.md §1.14): its place
+ * in the section's chords, the section's type and key, the chord's role and name and its eight notes, as `chord 2/4 ·
+ * verse in A · ii7 Bm7 · B F# D A E B D F#`, read from the locale's laid section as chordAt reads it (chord
+ * floor((measure − first bar) ÷ hold), round the section's chords). A connector searched between two keys names both,
+ * leaving then arriving: `chord 1/2 · verseOutro A→D · V7 E7 · …`, even one that switched on the leaving chord and so
+ * reads every role in D (`switched.at` 0); in one key it reads as a drawn section does. In a
+ * break, the chord held, the song's last section on its last chord: `chord held · outro in D · I D · …`. A dash with
+ * no song, no measure or no coordinates.
  */
 function chordLine(world: HudWorld): string {
   const { song, measure } = world;
   const sections = sectionsOf(world);
   if (!song || measure === undefined || !sections || sections.length === 0) return `chord ${DASH}`;
-  const notes = (row: number) => chordRow(row).join(' ');
   const { section } = song;
   const played = sections[section.index];
+  const where = (s: SongSection) => whereOf(s.type, s.written, s.switched);
+  const named = (chord: BuiltChord) => `${chord.role} ${chord.name} · ${chord.notes.join(' ')}`;
   if (!played) {
-    const { progressionId } = sections[sections.length - 1];
-    const rows = rowsOf(progressionId);
-    if (rows.length === 0) return `chord ${DASH}`;
-    const row = rows[rows.length - 1];
-    return `chord held · ${progressionId} · row ${row} · ${notes(row)}`;
+    const last = sections[sections.length - 1];
+    return `chord held · ${where(last)} · ${named(last.chords[last.chords.length - 1])}`;
   }
-  const rows = rowsOf(played.progressionId);
-  if (rows.length === 0) return `chord ${DASH}`;
-  const place = Math.max(0, Math.floor((measure - section.start) / section.hold)) % rows.length;
-  const row = rows[place];
-  return `chord ${place + 1}/${rows.length} · ${played.progressionId} · row ${row} · ${notes(row)}`;
+  const place = Math.max(0, Math.floor((measure - section.start) / section.hold)) % played.chords.length;
+  return `chord ${place + 1}/${played.chords.length} · ${where(played)} · ${named(played.chords[place])}`;
 }
 
 /**

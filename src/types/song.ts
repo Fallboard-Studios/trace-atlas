@@ -1,5 +1,7 @@
 // The song form's types (docs/specs/SONG_FORM.md §4). Tables hold ids and chord-table row numbers only; a section
 // laid out on its first bar is plain JSON, live state on the locale like `docking`, never saved, linked or shown.
+import type { KeyName } from '../data/chordRoles';
+import type { EighthNotes } from '../engine/harmonySystem';
 
 /** The nine section types (spec §1.5). */
 export type SectionType =
@@ -20,11 +22,27 @@ export type CastRole = 'verse' | 'chorus' | 'bridge' | 'elsewhere';
  *  held, or high to low. A theme weights the pick ('song.direction', bandKeys.ts). */
 export type SongDirection = 'climb' | 'level' | 'fall';
 
-/** Rows of the chord table in playing order, and the section types it can go in (spec §1.3). */
-export interface Progression {
-  id: string;
-  chords: readonly number[];
-  sections: readonly SectionType[];
+
+/** A written progression (docs/specs/CHORD_GRAMMAR.md §1.3): a key and the roles of chordRoles.ts's table in playing
+ *  order, never a letter. Its label is `verse in A · I ii7 V I` (chordWalk.ts's labelOf). */
+export interface Written {
+  key: KeyName;
+  roles: readonly string[];
+}
+
+/** One chord of a section, worked out from its role, its key and the chord before (docs/specs/CHORD_GRAMMAR.md §1.9).
+ *  Plain JSON; never stored, saved or linked. */
+export interface BuiltChord {
+  role: string;
+  /** As spelt: 'Bm7'. */
+  name: string;
+  notes: EighthNotes;
+  /** Each slot a chord tone (true) or a bridge tone (false). */
+  tones: readonly boolean[];
+  /** The row played on the chord's last bar, where the move out has bridge notes and the hold is 2 or 4 (§1.11). */
+  leaving?: { notes: EighthNotes; tones: readonly boolean[] };
+  /** The move it came from, for the sweep and the line: 'first pick' or 'vi7 → IV'. */
+  from: string;
 }
 
 /** A written song order (spec §1.5). */
@@ -39,10 +57,28 @@ export type CastRow = { out: readonly CastRole[] } | { borrows: 'next' | 'before
 /** How a song ends (docs/specs/THE_CATALOGUE.md §1.8): its shape's outro, or the ending chorus thinning or fading. */
 export type SongEnding = 'outro' | 'thin' | 'fade';
 
-/** One section of a song as its slot drew it (spec §1.6): its type, its progression and its passes. */
+/** One section of a song as its place drew it (spec §1.6): its type, its written progression and chords, and its
+ *  passes. */
 export interface SongSection {
   type: SectionType;
-  progressionId: string;
+  /** Its written progression (docs/specs/CHORD_GRAMMAR.md §1.3): a key and roles. */
+  written: Written;
+  /** Its chords, built from `written` (CHORD_GRAMMAR §1.9), one a role. */
+  chords: readonly BuiltChord[];
+  /** A connector (CHORD_GRAMMAR §1.7): why it was written, or `pinned` where the developer's pin forced it (§1.13).
+   *  Absent on a drawn section. */
+  connector?: 'needed' | 'breath' | 'lifted' | 'borrowed' | 'pinned';
+  /** A connector searched between two keys (CHORD_GRAMMAR §1.7): its first `at` roles are read in `from`, the leaving
+   *  section's key, and the rest in `written.key`, the arriving section's. `at` may be 0: a path that switches on the
+   *  leaving chord itself reads every role in `written.key`, yet keeps the mark, so the HUD and the sweep name both keys
+   *  (`verseOutro A→D`) for a connector heard in one. */
+  switched?: { from: KeyName; at: number };
+  /** An intro that plays its song's chorus, or an outro that plays the section before it ended (CHORD_GRAMMAR §1.8). */
+  variant?: 'chorus' | 'before';
+  /** An outro whose last role could not be swapped for one that ends (CHORD_GRAMMAR §1.8): the sweep marks it. */
+  unended?: true;
+  /** A walk that found no cycle and plays `I IV V I` in its key (CHORD_GRAMMAR §1.5, step 4): the sweep marks it. */
+  fallback?: true;
   passes: number;
   /** The ending chorus (THE_CATALOGUE §1.10): the song's last section, in place of its outro, thinning or fading. */
   ending?: 'thin' | 'fade';
@@ -101,7 +137,8 @@ export interface LaidSection {
 /** What `?pin=` asks for (docs/specs/THE_CATALOGUE.md §1.6), as parsed. Developer-only: never stored, saved, linked
  *  or shown. Nothing in it is checked against the tables: the form ignores what it does not know. */
 export interface SongPin {
-  /** Section type to progression id, both as written. */
+  /** Section type to its written progression's pin form, `key:roles` (`A:I-ii7-V-I`), both as typed
+   *  (docs/specs/CHORD_GRAMMAR.md §1.13). */
   progressions: Readonly<Record<string, string>>;
   /** The ending asked for, as written (`outro`, `thin` or `fade` are the ones the form knows). */
   ending?: string;

@@ -188,7 +188,8 @@ From the idea doc, confirmed there and not reopened here:
 - **A chord's own length** (101's Q3): every chord still lasts the hold.
 - **Altered chords** (row 11, E7 altered, goes with the rows) and a second key held across a whole world.
 - **Hand-written batches of progressions as row numbers:** the thing this stage replaces. The
-  [writing sheet](../reference/CATALOGUE_SHEET.md) is rewritten or retired by the spec.
+  writing sheet (`CATALOGUE_SHEET.md`) is rewritten or retired by the spec. (Retired: removed at the spec's Q14, and
+  the [chord grammar's sheet](../reference/CHORD_GRAMMAR_SHEET.md) took its place.)
 - **The twelve rows and twelve progressions** go, surviving only as the recipes' worked examples. (Claude's
   assumption.)
 - **101's Gate B leftovers** (a thinning fade's last group heard in the break after a drag; fewer notes after a drag

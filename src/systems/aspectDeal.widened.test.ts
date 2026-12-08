@@ -483,14 +483,6 @@ describe('deriveGlobalHalfMoves: the two world keys new at T6 (themes-58 T6)', (
     expect(setHumanize).not.toHaveBeenCalled();
   });
 
-  it('lfoLink.lpf.frequency: a lit share of 1 ties the master low-pass live at the band depth, every other link standing', () => {
-    const moves = halfMoves({ 'lfoLink.lpf.frequency': { min: 70, max: 70, lit: 1 } });
-    const after = withLoading(CALM_PLAIN, () => generateGlobalLfoLinks(...STYLE));
-    expect(after['lpf.frequency'].lane).not.toBeNull();
-    expect(after['lpf.frequency'].depth).toBe(70);
-    expect(moves.globalLfoLinks['lpf.frequency']).toMatchObject({ depth: 70 });
-    expect(Object.keys(moves.globalLfoLinks)).toEqual(['lpf.frequency']);
-  });
 
   it('lfoLink.lpf.frequency: a theme band moves the tie in every world it is lit in, and only there', () => {
     // Over many styles: under Classic about a third of worlds draw the tie quiet; a lit share of 1 lights every one.

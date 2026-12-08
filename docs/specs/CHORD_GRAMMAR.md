@@ -17,7 +17,12 @@
 restate), after [the idea](../ideas/chord-grammar.md) (`idea-refine`, the same day). Roadmap
 [102](../todo/roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own), Stage 5 of
 [plan.md](../todo/plan.md). **Approved on paper 2026-12-07. Slice 1, the sweep, is built on `feature/chord-sweep`
-(the plan's Tasks 1 to 4, the same day), for Gate R1; nothing of the grammar is built.** The plan
+(the plan's Tasks 1 to 4, the same day), for Gate R1; slice 2, the walk, on `feature/chord-walk`, stacked on it
+(Tasks 5 to 22, the same day), for Gate R2: the roles table, the keyed walks, the joins and their connectors, the
+shapes without their small sections, the pin's `<type>:<key>:<roles>` and the `?debug` lines, every chord on the
+stepping stone (§0) and every section at the high band (`BAND_UNTIL_DIAL`). Neither branch is merged; the
+checkpoints' reviews and Gate R2's read are Crawford's, and his strikes are Task 23. The recipe (slice 3) and the
+dial (slice 4) are not built.** The plan
 ([docs/tasks/CHORD_GRAMMAR.md](../tasks/CHORD_GRAMMAR.md), 41 tasks in four slices) was written the same day on this
 spec's defaults, and Crawford then answered §7.4's fifteen questions in an interview over it: **every default kept**
 (minor keys were raised under Q5 and withdrawn: "no minor key for now at least"); §7.1's three assumptions kept;
@@ -183,25 +188,35 @@ saved or linked (§1.16, Q13).
 ### 1.4 The roles table (first cut, Claude's; Q3)
 
 One row a role. A move is allowed where the next role is on the row's "can come next" list and both roles are
-within the dial's distance band (§1.6). Even odds among the roles allowed. Thirteen roles, four to seven targets
+within the dial's distance band (§1.6). Even odds among the roles allowed. Fifteen roles, three to ten targets
 each. The chord column is the role in C, for reading only.
 
 | Role | In C | Recipe | Distance | Sections | Can come next | Ends |
 |---|---|---|---|---|---|---|
-| `I` | C | major | 0 | all | `ii7` `iii7` `IV` `V` `V7` `vi7` `bVII` `Isus` | yes |
-| `Isus` | C sus (F over C) | sus | 0 | all | `I` `IV` `V` `ii7` | yes |
-| `ii7` | Dm7 | minor 7 | 1 | all | `V` `V7` `IV` `I` `iii7` `bVII` | no |
+| `I` | C | major | 0 | all | `ii7` `iii7` `IV` `V` `V7` `bV7` `vi7` `bVII` `Isus` `VI` | yes |
+| `Isus` | C sus (F over C) | sus | 0 | all | `I` `IV` `V` `ii7` `bVII` | yes |
+| `ii7` | Dm7 | minor 7 | 1 | all | `V` `V7` `bV7` `IV` `I` `iii7` `bVII` | no |
 | `iii7` | Em7 | minor 7 | 2 | verse, bridge | `vi7` `IV` `ii7` | no |
-| `IV` | F | major | 1 | all | `I` `V` `V7` `ii7` `vi7` `bVII` `Isus` | yes |
+| `IV` | F | major | 1 | all | `I` `V` `V7` `bV7` `ii7` `vi7` `bVII` `Isus` | yes |
 | `V` | G | major | 1 | all | `I` `vi7` `IV` `Isus` `bVI` | no |
 | `V7` | G7 | dominant 7 | 1 | all | `I` `vi7` `bVI` | no |
-| `vi7` | Am7 | minor 7 | 1 | all | `IV` `ii7` `V` `bVII` `iii7` `I` | yes |
+| `bV7` | G♭7, the tritone substitution for G7 | dominant 7 | 1 | all | `I` `vi7` `bVI` | no |
+| `vi7` | Am7 | minor 7 | 1 | all | `IV` `ii7` `V` `bVII` `iii7` `I` `II7` `III7` | yes |
 | `bVII` | B♭ | major | 2 | chorus, bridge, intro | `IV` `I` `bVI` `bIII` `V` | no |
 | `bVI` | A♭ | major 7 | 3 | chorus, bridge | `bVII` `V` `bIII` `IV` | no |
 | `bIII` | E♭ | major | 3 | bridge, verse | `bVII` `bVI` `IV` `I` | no |
-| `VI` | A | major | 3 | verse, bridge | `ii7` `IV` `bVII` | no |
-| `II7` | D7 | dominant 7 | 2 | bridge, chorus | `V` `V7` `IV` | no |
+| `VI` | A | major | 3 | verse, bridge | `ii7` `IV` `bVII` `II7` `III7` | no |
+| `II7` | D7 | dominant 7 | 2 | bridge, chorus | `V` `V7` `bV7` `IV` | no |
+| `III7` | E7, the secondary dominant of vi7 | dominant 7 | 3 | verse, chorus, bridge | `IV` `ii7` `bVII` `vi7` | yes |
 
+- **Two moves added at Task 5 (2026-12-07):** `I → VI` and `vi7 → II7`. As first drafted no role listed `VI` or
+  `II7` as a next, so neither could ever be reached, and §5.1's "every role reachable from every other within three
+  moves" failed on the table's first run. `I → VI` is the I–VI–ii–V turn; `vi7 → II7` is Am7 to D7 on the way to G.
+  Both are Claude's, for Gate R2 to strike.
+- **Two roles added at Gate R2 (Crawford, 2026-12-08):** `bV7` (G♭7 in C, the tritone substitution for `V7`, reached
+  from `I`, `ii7`, `IV` and `II7`) and `III7` (E7 in C, the secondary dominant of `vi7`, reached from `vi7` and `VI`,
+  which also gained `II7`; `Isus` gained `bVII`). On the stepping stone `bV7` is row 4's II7 shape moved to its root
+  and `III7` is written by hand with a flat nine last, for now ([HARMONY_SYSTEM.md](../HARMONY_SYSTEM.md)).
 - **Distance from home** is in four steps: 0 home, 1 the key's own chords, 2 the edge (the chords a key borrows
   most), 3 away. The dial's band caps it (§1.6).
 - **Sections** says where a role may be the walk's pick. A connector may use any role (its job is to get somewhere).
@@ -220,7 +235,7 @@ each. The chord column is the role in C, for reading only.
 
 Per section type, once a song (his "correct": a chorus returns as itself).
 
-1. **The chord count** is an even draw: verse and chorus 4 to 8; bridge 4; a connector 2 to 4 (§1.7); an own-walk
+1. **The chord count** is an even draw: verse and chorus 4 to 6 (4 to 8 until Gate R2); bridge 4; a connector 2 to 4 (§1.7); an own-walk
    intro 3 or 4; an own-walk outro 4. (The passes rule is unchanged: `passChoices` reads the count.)
 2. **The first chord** is an even pick among the roles tagged for the type within the band. Any role; home is not
    favoured.
@@ -909,7 +924,7 @@ them; the sweep is where a strike is made.
 - **A5. The dial is one reading a section,** off the song map by section count plus the type's lean; chords follow
   the theme's bands; `songOf` gains bands (§1.6).
 - **A6. A walk is a cycle** when its section has more than one pass; redraws then `I IV V I` (§1.5).
-- **A7. Chord counts:** verse and chorus 4 to 8, bridge 4, connector 2 to 4, own intro 3 or 4, own outro 4 (§1.5).
+- **A7. Chord counts:** verse and chorus 4 to 6 (4 to 8 until Gate R2), bridge 4, connector 2 to 4, own intro 3 or 4, own outro 4 (§1.5).
 - **A8. The verse's key is even of twelve; the chorus moves from the verse, the bridge from the chorus;** a key
   move only there; kept 2 in 3 at mid and high (§1.7).
 - **A9. "Sharing a chord" is same root and third** among the two keys' roles (§1.7).
@@ -946,11 +961,11 @@ Every number below is Claude's. Strike or change any on paper; Gate R reads them
 | Key steps allowed by band (circle of fifths) | 0, 1, 3 | `KEY_STEPS_BY_BAND` |
 | The key kept at a join that may move | 2 in 3 | `KEY_KEPT_ODDS` |
 | Breath connector odds by band | 0.4, 0.25, 0.1 | `BREATH_ODDS_BY_BAND` |
-| Chord counts | verse, chorus 4 to 8; bridge 4; connector 2 to 4; own intro 3 or 4; own outro 4 | `WALK_CHORDS` |
+| Chord counts | verse, chorus 4 to 6 (Gate R2); bridge 4; connector 2 to 4; own intro 3 or 4; own outro 4 | `WALK_CHORDS`; the connector's in `connectorOf`'s search |
 | Walk redraws before the fallback | 20 | `WALK_REDRAWS_MAX` |
 | Intro as the chorus, plainer | 3 in 4 | `INTRO_VARIANT_ODDS` |
 | Outro as the section before, ended | 3 in 4 | `OUTRO_VARIANT_ODDS` |
-| Roles | 13 (§1.4) | `ROLES` |
+| Roles | 15 (§1.4; 13 until Gate R2) | `ROLES` |
 | Bridge notes | 3 moves (§1.4) | `BRIDGE_NOTES` |
 | The sweep's worlds and tempo | the 3 presets + the grid's first 100, at 100 BPM, Classic | — |
 

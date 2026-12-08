@@ -274,6 +274,41 @@ export const ENDING_FADE_CURVE = 2;
 export const DOUBLE_CHORUS_ODDS = 0.25;
 
 // ========================================
+// THE CHORD GRAMMAR (docs/specs/CHORD_GRAMMAR.md §7.3)
+// ========================================
+// First cuts, each Claude's; the gates strike or move them. Keyed by the dial's bands (chordRoles.ts's DialBand).
+/** The dial's bands (§1.6): a section's dial reading, 0 to 100, falls in one. */
+export const DIAL_BANDS = { low: [0, 33], mid: [34, 66], high: [67, 100] } as const;
+/** The farthest distance from home a band lets a walk pick (§1.6): 1 the key's own chords, 3 away. */
+export const DISTANCE_BY_BAND = { low: 1, mid: 2, high: 3 } as const;
+/** The colours a band's chords are voiced with (§1.9): one, a draw of one or two, two. */
+export const COLOURS_BY_BAND = { low: [1], mid: [1, 2], high: [2] } as const;
+/** How far round the circle of fifths a key may move at a join, by the arriving section's band (§1.6, §1.7). */
+export const KEY_STEPS_BY_BAND = { low: 0, mid: 1, high: 3 } as const;
+/** The odds a join that may move its key keeps it instead (§1.7: more often than not). */
+export const KEY_KEPT_ODDS = 2 / 3;
+/** The odds a direct join still breathes through a two-chord connector, by the arriving section's band (§1.7). */
+export const BREATH_ODDS_BY_BAND = { low: 0.4, mid: 0.25, high: 0.1 } as const;
+/** A walk's chord count, an even draw from the first to the second, both included (§1.5). The verse's and the
+ *  chorus's cut from 4 to 8 to 4 to 6 at Gate R2 (Crawford, 2026-12-08), for the songs over 7 minutes and the
+ *  opener's late chorus. */
+export const WALK_CHORDS = {
+  verse: [4, 6],
+  chorus: [4, 6],
+  bridge: [4, 4],
+  intro: [3, 4],
+  outro: [4, 4],
+} as const;
+/** The walks drawn for a cycle before the fallback `I IV V I` (§1.5). */
+export const WALK_REDRAWS_MAX = 20;
+/** The odds a song's intro is its chorus played plainer, and its outro the section before ended (§1.8). */
+export const INTRO_VARIANT_ODDS = 0.75;
+export const OUTRO_VARIANT_ODDS = 0.75;
+/** The band every walk, key move and join uses until the dial exists (the plan's Open Question 16). Removed at the
+ *  plan's Task 33, when each section reads its own band. */
+export const BAND_UNTIL_DIAL = 'high';
+
+// ========================================
 // HOW BUSY (docs/specs/HOW_BUSY.md §7.3)
 // ========================================
 // First cuts, each Claude's unless marked Crawford's; that spec's Gate A measures them.

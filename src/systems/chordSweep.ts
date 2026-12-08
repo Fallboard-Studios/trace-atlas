@@ -1,39 +1,58 @@
 // ========================================
-// THE CHORD SWEEP (docs/specs/CHORD_GRAMMAR.md §1.15; docs/tasks/CHORD_GRAMMAR.md Tasks 1, 2)
+// THE CHORD SWEEP (docs/specs/CHORD_GRAMMAR.md §1.15; docs/tasks/CHORD_GRAMMAR.md Tasks 1, 2, 19)
 // ========================================
-// What a world's songs play, on paper: every section's chords, each chord's eight notes with the reason on each slot,
-// and the checks that hold on them. Read from songOf and the chord table, nothing else: no store, no clock, no
-// BeatClock, no Tone. The sweep slice reads today's tables (progression ids and chord-table rows, the reasons "as
-// written"); the walk, recipe and dial slices widen what it reads. scripts/sketch/chordGrammar.harness.ts prints it.
-import { PROGRESSIONS } from '../data/songTables';
-import { CHORD_ROW_COUNT, chordRow, pitchClass } from '../engine/harmonySystem';
-import { setlistSize, songOf } from '../engine/songForm';
-import type { SectionType, SongEnding } from '../types/song';
+// What a world's songs play, on paper: every section's written progression and chords, each chord's eight notes with
+// the reason on each slot and the move it came from, every connector and why it was written, every key move, and the
+// checks that hold on them. Read from songOf, nothing else: no store, no clock, no BeatClock, no Tone. The walk slice's
+// sweep (Task 19): the reasons are still "as written" until the recipe (Task 28).
+// scripts/sketch/chordGrammar.harness.ts prints it.
+import { chordsOf, concrete, connectorTypeOf, fifthsBetween, labelOf, movesDirect, roleIn, sharesChord, stoneChord } from '../engine/chordWalk';
+import { pitchClass } from '../engine/harmonySystem';
+import { holdFor, setlistSize, songOf } from '../engine/songForm';
+import { BAND_UNTIL_DIAL, KEY_STEPS_BY_BAND } from '../constants';
+import { ROLES, roleOf, type KeyName, type Role } from '../data/chordRoles';
+import { OPENER, SHAPES } from '../data/songTables';
+import type { SectionType, SongEnding, SongSection, Written } from '../types/song';
 
 // ========================================
 // THE ROWS
 // ========================================
 
+/** The tempo the sweep is read at (§1.15): 100 BPM, a hold of 2, so the leaving row shows once it exists. */
+export const SWEEP_BPM = 100;
+
 /** Why a slot of a chord's eight holds its note. As written (the sweep slice): slots 0 to 2 the skeleton, 3 and 4 the
  *  colours, 5 to 7 the back. */
 export type SlotReason = 'skeleton' | 'colour' | 'back';
 
-/** One chord of a section: its place in the section, its chord-table row, its eight notes and a reason a slot. */
+/** One chord of a section: its place in the section, its role, its name, its eight notes with a reason a slot, and
+ *  the move it came from ('first pick' or 'vi7 → IV', and the row it was cut from). */
 export interface SweepChord {
   place: number;
-  row: number;
+  role: string;
+  name: string;
   notes: string[];
   reasons: SlotReason[];
+  from: string;
 }
 
-/** One section of a song as the sweep reads it: its type, its label (today the progression id), its passes, the song
- *  ending or doubled chorus it is, and its chords in playing order (one pass's). */
+/** One section of a song as the sweep reads it: its type, its label (`verse in A · I ii7 V I`; a connector that
+ *  switches keys `verseOutro A→D · ii7 V7`, even at `switched.at` 0, every role read in D), its written progression, its passes, the song ending or doubled chorus it
+ *  is, its marks, and its chords in playing order (one pass's). `keyFrom` is the key a chorus moved from (the verse's)
+ *  and a bridge (the chorus's). */
 export interface SweepSection {
   type: SectionType;
   label: string;
+  written: Written;
   passes: number;
   ending?: 'thin' | 'fade';
   doubled?: true;
+  keyFrom?: KeyName;
+  connector?: SongSection['connector'];
+  switched?: { from: KeyName; at: number };
+  variant?: 'chorus' | 'before';
+  unended?: true;
+  fallback?: true;
   chords: SweepChord[];
 }
 
@@ -64,11 +83,15 @@ const AS_WRITTEN: readonly SlotReason[] = [
   'back',
 ];
 
-/** The rows of the progression `id`; none for an id the table lacks. */
-const rowsOf = (id: string): readonly number[] =>
-  PROGRESSIONS.find((p) => p.id === id)?.chords ?? [];
+/** The key `section` moved from in `sections` (§1.7): the verse's for a chorus, the chorus's for a bridge. A connector's
+ *  type is neither, so it has none. */
+function keyFromIn(sections: readonly SongSection[], section: SongSection): KeyName | undefined {
+  const before = section.type === 'chorus' ? 'verse' : section.type === 'bridge' ? 'chorus' : undefined;
+  return before ? sections.find((s) => s.type === before && s.connector === undefined)?.written.key : undefined;
+}
 
-/** Song `songIndex` of `worldKey` as the sweep reads it: each section's progression id, passes and rows. A copy. */
+/** Song `songIndex` of `worldKey` as the sweep reads it: each section's label, written progression, passes, marks and
+ *  chords. A copy. */
 export function sweepSong(worldKey: string, songIndex: number): SweepSong {
   const song = songOf(worldKey, songIndex);
   return {
@@ -76,19 +99,31 @@ export function sweepSong(worldKey: string, songIndex: number): SweepSong {
     songIndex,
     shapeId: song.shapeId,
     ending: song.ending,
-    sections: song.sections.map((section) => ({
-      type: section.type,
-      label: section.progressionId,
-      passes: section.passes,
-      ...(section.ending ? { ending: section.ending } : {}),
-      ...(section.doubled ? { doubled: section.doubled } : {}),
-      chords: rowsOf(section.progressionId).map((row, place) => ({
-        place,
-        row,
-        notes: chordRow(row),
-        reasons: [...AS_WRITTEN],
-      })),
-    })),
+    sections: song.sections.map((section) => {
+      const keyFrom = keyFromIn(song.sections, section);
+      return {
+        type: section.type,
+        label: labelOf(section.type, section.written, section.switched),
+        written: { key: section.written.key, roles: [...section.written.roles] },
+        passes: section.passes,
+        ...(section.ending ? { ending: section.ending } : {}),
+        ...(section.doubled ? { doubled: section.doubled } : {}),
+        ...(keyFrom ? { keyFrom } : {}),
+        ...(section.connector ? { connector: section.connector } : {}),
+        ...(section.switched ? { switched: { ...section.switched } } : {}),
+        ...(section.variant ? { variant: section.variant } : {}),
+        ...(section.unended ? { unended: section.unended } : {}),
+        ...(section.fallback ? { fallback: section.fallback } : {}),
+        chords: section.chords.map((chord, place) => ({
+          place,
+          role: chord.role,
+          name: chord.name,
+          notes: [...chord.notes],
+          reasons: [...AS_WRITTEN],
+          from: chord.from,
+        })),
+      };
+    }),
   };
 }
 
@@ -109,9 +144,14 @@ export function sweepWorlds(worldKeys: readonly string[]): SweepWorld[] {
 // THE CHECKS
 // ========================================
 
-/** The checks of the sweep slice: eight names a row, each name spelt with one kind of accidental, four to six
- *  distinct notes, and the row one of the chord table's. */
-export type SweepCheck = 'eight' | 'spelling' | 'distinct' | 'row';
+/** The checks. Of the notes (the sweep slice): eight names a chord, each name spelt with one kind of accidental, four to
+ *  six distinct notes. Of the walk (Task 19): every move in the table, every section of more than one pass a cycle,
+ *  every join direct or connected, every key move within the band and sharing a chord, no chord repeating the one
+ *  before it. */
+export type SweepCheck = 'eight' | 'spelling' | 'distinct' | 'move' | 'cycle' | 'join' | 'key' | 'repeat';
+
+/** The checks in the order they are listed and counted. */
+const CHECKS: readonly SweepCheck[] = ['eight', 'spelling', 'distinct', 'move', 'cycle', 'join', 'key', 'repeat'];
 
 /** One failed check, by world, song, section (its place in the song) and chord (its place in the section). */
 export interface SweepFault {
@@ -133,8 +173,11 @@ const DISTINCT_MAX = 6;
 /** A note name: a letter A to G, then only sharps or only flats. */
 const NOTE_NAME = /^[A-G](#*|b*)$/;
 
+/** A fault of a section's chord, before the song, section and type are put on it. */
+type ChordFault = { chord: number; check: SweepCheck; detail: string };
+
 /** What is wrong with `chord`'s row, check by check, in the order the checks are listed. */
-function chordFaults(chord: SweepChord): { check: SweepCheck; detail: string }[] {
+function noteFaults(chord: SweepChord): { check: SweepCheck; detail: string }[] {
   const faults: { check: SweepCheck; detail: string }[] = [];
   const notes = chord.notes.join(' ');
   if (chord.notes.length !== ROW_NOTES)
@@ -155,29 +198,139 @@ function chordFaults(chord: SweepChord): { check: SweepCheck; detail: string }[]
       detail: `${distinct} distinct notes, not ${DISTINCT_MIN} to ${DISTINCT_MAX}: ${notes}`,
     });
   }
-  if (!Number.isInteger(chord.row) || chord.row < 0 || chord.row >= CHORD_ROW_COUNT) {
-    faults.push({
-      check: 'row',
-      detail: `row ${chord.row} is not a row of the chord table (0 to ${CHORD_ROW_COUNT - 1})`,
-    });
+  return faults;
+}
+
+/** A chord of a walk: its role, the key it is read in, and its name. */
+interface Placed {
+  role: string;
+  key: KeyName;
+  name: string;
+}
+
+/** The key chord `i` of `section` is read in: a connector that switches reads its first `at` in the leaving key. */
+const keyAt = (section: SweepSection, i: number): KeyName =>
+  section.switched && i < section.switched.at ? section.switched.from : section.written.key;
+
+/** Chord `i` of `section`, placed. */
+const placedAt = (section: SweepSection, i: number): Placed => ({
+  role: section.written.roles[i],
+  key: keyAt(section, i),
+  name: section.chords[i]?.name ?? section.written.roles[i],
+});
+
+/** `chord` as a role of `key` (chordWalk's roleIn), if any. Undefined for a role the table lacks. */
+const placedIn = (chord: Placed, key: KeyName): Role | undefined =>
+  roleOf(chord.role) ? roleIn(concrete(chord.role, chord.key), key) : undefined;
+
+/** Whether `a` and `b` are the same chord: the same root and quality, in whatever keys they are read. */
+function sameChord(a: Placed, b: Placed): boolean {
+  if (!roleOf(a.role) || !roleOf(b.role)) return false;
+  const x = concrete(a.role, a.key);
+  const y = concrete(b.role, b.key);
+  return x.root === y.root && x.quality === y.quality;
+}
+
+/** Why the move from `before` to `to` is not one of the table's, read in `to`'s key; undefined when it is. */
+function offMove(before: Placed, to: Placed): string | undefined {
+  if (!roleOf(to.role)) return `${to.role} is not a role of the table`;
+  if (!roleOf(before.role)) return `${before.role} is not a role of the table`;
+  const reread = placedIn(before, to.key);
+  if (!reread) return `${before.name} is no role of ${to.key}, so it does not move to ${to.role}`;
+  return reread.next.includes(to.role) ? undefined : `${reread.name} → ${to.role} in ${to.key} is not a move of the table`;
+}
+
+/** The walk's faults inside `section`, `before` the section played before it: a repeat, else a move off the table, chord
+ *  by chord (a needed or lifted connector's first chord from `before`'s last, since its path starts there); then the
+ *  cycle of a section of more than one pass. */
+function walkFaults(section: SweepSection, before: SweepSection | undefined): ChordFault[] {
+  const faults: ChordFault[] = [];
+  const count = section.written.roles.length;
+  const searched = section.connector === 'needed' || section.connector === 'lifted';
+  for (let i = 0; i < count; i++) {
+    const to = placedAt(section, i);
+    const from = i > 0 ? placedAt(section, i - 1) : searched && before ? placedAt(before, before.written.roles.length - 1) : undefined;
+    if (!from) {
+      if (!roleOf(to.role)) faults.push({ chord: i, check: 'move', detail: `${to.role} is not a role of the table` });
+      continue;
+    }
+    if (sameChord(from, to)) {
+      faults.push({ chord: i, check: 'repeat', detail: `${from.name} ${to.name}` });
+      continue;
+    }
+    const off = offMove(from, to);
+    if (off) faults.push({ chord: i, check: 'move', detail: off });
+  }
+  if (section.passes > 1 && count > 0) {
+    const last = section.written.roles[count - 1];
+    const first = section.written.roles[0];
+    if (roleOf(last) && roleOf(first) && !roleOf(last)!.next.includes(first))
+      faults.push({ chord: count - 1, check: 'cycle', detail: `${last} → ${first} does not close the walk for ${section.passes} passes` });
   }
   return faults;
 }
 
+/** The key move's fault on `section`, if any: further round the circle of fifths than the band allows, or sharing no
+ *  chord with the key before. */
+function keyFault(section: SweepSection): ChordFault | undefined {
+  const { keyFrom } = section;
+  const to = section.written.key;
+  if (!keyFrom || keyFrom === to) return undefined;
+  const steps = fifthsBetween(keyFrom, to);
+  const max = KEY_STEPS_BY_BAND[BAND_UNTIL_DIAL];
+  if (steps > max) return { chord: 0, check: 'key', detail: `${keyFrom}→${to}: ${steps} steps round the circle of fifths, over ${max}` };
+  if (!sharesChord(keyFrom, to)) return { chord: 0, check: 'key', detail: `${keyFrom}→${to} shares no chord` };
+  return undefined;
+}
+
+/** The join into `sections[at]`, a drawn section, from the drawn section before it, a connector between or not: a
+ *  connector's last chord must lead to the arriving first in the arriving key; with none, the join must be direct.
+ *  Two sections whose types take no connector (two choruses in a row) are one section's loop. A chord the table lacks is
+ *  move's fault, not the join's. */
+function joinFault(sections: readonly SweepSection[], at: number): (ChordFault & { section: number }) | undefined {
+  const arriving = sections[at];
+  const between = sections[at - 1];
+  const first = placedAt(arriving, 0);
+  if (!between || !roleOf(first.role) || !roleOf(between.written.roles[between.written.roles.length - 1])) return undefined;
+  if (between.connector !== undefined) {
+    const last = between.written.roles.length - 1;
+    const end = placedAt(between, last);
+    const reread = placedIn(end, arriving.written.key);
+    if (reread?.next.includes(first.role)) return undefined;
+    return { section: at - 1, chord: last, check: 'join', detail: `the connector's ${end.name} does not move to ${first.name} in ${arriving.written.key}` };
+  }
+  if (connectorTypeOf(between.type, arriving.type) === undefined) return undefined;
+  const leaving = placedAt(between, between.written.roles.length - 1);
+  if (movesDirect(concrete(leaving.role, leaving.key), leaving.key, concrete(first.role, first.key), first.key)) return undefined;
+  return {
+    section: at,
+    chord: 0,
+    check: 'join',
+    detail: `${leaving.name} → ${first.name}: no move in ${arriving.written.key} or ${between.written.key}, and no connector`,
+  };
+}
+
 /** Every check that fails on `song`, by section and chord in playing order. Empty when all hold. */
 export function sweepChecks(song: SweepSong): SweepFault[] {
-  return song.sections.flatMap((section, s) =>
-    section.chords.flatMap((chord, c) =>
-      chordFaults(chord).map((fault) => ({
-        worldKey: song.worldKey,
-        songIndex: song.songIndex,
-        section: s,
-        type: section.type,
-        chord: c,
-        ...fault,
-      }))
-    )
-  );
+  const { sections } = song;
+  const bySection: (ChordFault & { section: number })[] = sections.flatMap((section, s) => {
+    const notes = section.chords.flatMap((chord, c) => noteFaults(chord).map((fault) => ({ section: s, chord: c, ...fault })));
+    const walk = walkFaults(section, sections[s - 1]).map((fault) => ({ section: s, ...fault }));
+    const key = keyFault(section);
+    const join = section.connector === undefined ? joinFault(sections, s) : undefined;
+    return [...notes, ...walk, ...(key ? [{ section: s, ...key }] : []), ...(join ? [join] : [])];
+  });
+  return bySection
+    .sort((a, b) => a.section - b.section || a.chord - b.chord || CHECKS.indexOf(a.check) - CHECKS.indexOf(b.check))
+    .map(({ section, chord, check, detail }) => ({
+      worldKey: song.worldKey,
+      songIndex: song.songIndex,
+      section,
+      type: sections[section].type,
+      chord,
+      check,
+      detail,
+    }));
 }
 
 // ========================================
@@ -197,6 +350,12 @@ const TYPE_ORDER: readonly SectionType[] = [
   'outro',
 ];
 
+/** The shapes in the tables' order; a shape not in the tables follows, in the order seen. */
+const SHAPE_ORDER: readonly string[] = [OPENER.id, ...SHAPES.map((s) => s.id)];
+
+/** Why a connector was written, in the order the tallies count them. */
+const CONNECTOR_KINDS = ['needed', 'breath', 'lifted', 'borrowed', 'pinned'] as const;
+
 /** One label of a type: the songs that play it, and their share of the songs that play the type. */
 export interface LabelTally {
   label: string;
@@ -211,56 +370,151 @@ export interface TypeTally {
   labels: LabelTally[];
 }
 
+/** One section type's roles: the picks (a song's every distinct label of the type, each of its roles), and each role's
+ *  picks and share of them, most picked first. */
+export interface RoleTally {
+  type: SectionType;
+  picks: number;
+  roles: { role: string; picks: number; share: number }[];
+}
+
+/** The connectors laid, every one heard, by why. */
+export type ConnectorTally = { total: number } & Record<(typeof CONNECTOR_KINDS)[number], number>;
+
+/** One shape's songs, in bars at the sweep's tempo: the least, the median (nearest rank) and the most. */
+export interface LengthTally {
+  shapeId: string;
+  songs: number;
+  bars: { least: number; median: number; most: number };
+}
+
 /** The failed checks, in all and by check. */
 export type FaultTally = { total: number } & Record<SweepCheck, number>;
 
-/** What the sweep counts over its worlds. The sweep slice's columns; the walk slice adds the roles, the connectors,
- *  the key changes and the fallbacks beside them (Task 19). */
+/** What the sweep counts over its worlds (§1.15). */
 export interface SweepTallies {
   worlds: number;
   songs: number;
+  /** The tempo the lengths are read at. */
+  bpm: number;
   /** By type, in the song form's order; a type no song plays is left out. */
   labels: TypeTally[];
+  /** By type, in the song form's order. */
+  roles: RoleTally[];
+  connectors: ConnectorTally;
+  /** The chorus's and the bridge's keys moved from the verse's and the chorus's, a song once for each type. */
+  keyChanges: number;
+  worldsWithNoKeyChange: number;
+  /** The fallback walks and the unended outros, a song once for each type. */
+  fallbacks: number;
+  unended: number;
+  /** By shape, in the tables' order. */
+  lengths: LengthTally[];
   faults: FaultTally;
 }
 
 /** No label of a type in more than this share of the type's songs (spec §5.5). */
 const LABEL_SHARE_MAX = 0.05;
+/** No role more than this share of its type's picks (spec §5.5). */
+const ROLE_SHARE_MAX = 0.4;
 
-/** The tallies over `worlds`. A song counts once for a type and once for a label, however many sections play them. */
-export function sweepTallies(worlds: readonly SweepWorld[]): SweepTallies {
+/** The sections of `song` a tally counts once: the first of each type and label (a returning chorus is one). */
+function distinctSections(song: SweepSong): SweepSection[] {
+  const seen = new Set<string>();
+  return song.sections.filter((s) => {
+    const key = `${s.type}\u0000${s.label}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** How many of `song`'s types moved their key (a chorus from the verse's, a bridge from the chorus's). */
+const keyChangesIn = (song: SweepSong): number =>
+  new Set(song.sections.filter((s) => s.keyFrom !== undefined && s.keyFrom !== s.written.key).map((s) => s.type)).size;
+
+/** Where `id` sits in `order`; past the end when it is not there. */
+const rank = (order: readonly string[], id: string): number => {
+  const i = order.indexOf(id);
+  return i === -1 ? order.length : i;
+};
+
+/** The least, the median (nearest rank) and the most of `values`, at least one. */
+function spreadOf(values: readonly number[]): { least: number; median: number; most: number } {
+  const sorted = [...values].sort((a, b) => a - b);
+  return { least: sorted[0], median: sorted[Math.ceil(sorted.length / 2) - 1], most: sorted[sorted.length - 1] };
+}
+
+/** The tallies over `worlds`, the lengths at `bpm`. A song counts once for a type and once for a label, however many
+ *  sections play them. */
+export function sweepTallies(worlds: readonly SweepWorld[], bpm: number = SWEEP_BPM): SweepTallies {
   const songs = worlds.flatMap((world) => world.songs);
   const typeSongs = new Map<SectionType, number>();
   const labelSongs = new Map<SectionType, Map<string, number>>();
+  const rolePicks = new Map<SectionType, Map<string, number>>();
   for (const song of songs) {
     for (const type of new Set(song.sections.map((s) => s.type)))
       typeSongs.set(type, (typeSongs.get(type) ?? 0) + 1);
-    const played = new Set(song.sections.map((s) => `${s.type}\u0000${s.label}`));
-    for (const key of played) {
-      const [type, label] = key.split('\u0000') as [SectionType, string];
-      const byLabel = labelSongs.get(type) ?? new Map<string, number>();
-      byLabel.set(label, (byLabel.get(label) ?? 0) + 1);
-      labelSongs.set(type, byLabel);
+    for (const section of distinctSections(song)) {
+      const byLabel = labelSongs.get(section.type) ?? new Map<string, number>();
+      byLabel.set(section.label, (byLabel.get(section.label) ?? 0) + 1);
+      labelSongs.set(section.type, byLabel);
+      const byRole = rolePicks.get(section.type) ?? new Map<string, number>();
+      for (const role of section.written.roles) byRole.set(role, (byRole.get(role) ?? 0) + 1);
+      rolePicks.set(section.type, byRole);
     }
   }
-  const labels = TYPE_ORDER.filter((type) => typeSongs.has(type)).map((type) => {
+  const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const played = TYPE_ORDER.filter((type) => typeSongs.has(type));
+  const labels = played.map((type) => {
     const of = typeSongs.get(type)!;
-    const byLabel = [...labelSongs.get(type)!].map(([label, count]) => ({
-      label,
-      songs: count,
-      share: count / of,
-    }));
-    byLabel.sort(
-      (a, b) => b.songs - a.songs || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0)
-    );
+    const byLabel = [...labelSongs.get(type)!].map(([label, count]) => ({ label, songs: count, share: count / of }));
+    byLabel.sort((a, b) => b.songs - a.songs || byName(a.label, b.label));
     return { type, songs: of, labels: byLabel };
   });
-  const faults: FaultTally = { total: 0, eight: 0, spelling: 0, distinct: 0, row: 0 };
+  const roles = played.map((type) => {
+    const byRole = [...rolePicks.get(type)!];
+    const picks = byRole.reduce((n, [, count]) => n + count, 0);
+    const list = byRole.map(([role, count]) => ({ role, picks: count, share: count / picks }));
+    list.sort((a, b) => b.picks - a.picks || byName(a.role, b.role));
+    return { type, picks, roles: list };
+  });
+
+  const connectors: ConnectorTally = { total: 0, needed: 0, breath: 0, lifted: 0, borrowed: 0, pinned: 0 };
+  for (const section of songs.flatMap((song) => song.sections)) {
+    if (section.connector === undefined) continue;
+    connectors.total += 1;
+    connectors[section.connector] += 1;
+  }
+  const once = songs.flatMap(distinctSections);
+  const hold = holdFor(bpm);
+  const byShape = new Map<string, number[]>();
+  for (const song of songs) {
+    const bars = song.sections.reduce((n, s) => n + s.written.roles.length * s.passes * hold, 0);
+    byShape.set(song.shapeId, [...(byShape.get(song.shapeId) ?? []), bars]);
+  }
+
+  const faults = Object.fromEntries([['total', 0], ...CHECKS.map((check) => [check, 0])]) as FaultTally;
   for (const fault of songs.flatMap(sweepChecks)) {
     faults.total += 1;
     faults[fault.check] += 1;
   }
-  return { worlds: worlds.length, songs: songs.length, labels, faults };
+  return {
+    worlds: worlds.length,
+    songs: songs.length,
+    bpm,
+    labels,
+    roles,
+    connectors,
+    keyChanges: songs.reduce((n, song) => n + keyChangesIn(song), 0),
+    worldsWithNoKeyChange: worlds.filter((world) => world.songs.every((song) => keyChangesIn(song) === 0)).length,
+    fallbacks: once.filter((s) => s.fallback).length,
+    unended: once.filter((s) => s.unended).length,
+    lengths: [...byShape.keys()]
+      .sort((a, b) => rank(SHAPE_ORDER, a) - rank(SHAPE_ORDER, b))
+      .map((shapeId) => ({ shapeId, songs: byShape.get(shapeId)!.length, bars: spreadOf(byShape.get(shapeId)!) })),
+    faults,
+  };
 }
 
 // ========================================
@@ -269,32 +523,72 @@ export function sweepTallies(worlds: readonly SweepWorld[]): SweepTallies {
 
 /** The width a row's eight notes are padded to, so the reasons line up: eight two-letter names and seven spaces. */
 const NOTES_WIDTH = 23;
+/** The widths a chord's role and name are padded to: the longest role (`bVII`) and name (`Dbmaj7`), and one. */
+const ROLE_WIDTH = 5;
+const NAME_WIDTH = 7;
 
 const percent = (share: number) => `${(share * 100).toFixed(1)} %`;
 
-/** A section's line: its type, its label, its passes, and the song ending or doubled chorus it is. */
+/** Steps round the circle of fifths, in words. */
+const STEP_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
+
+/** The first chord of `from`, by the table's order, that `to` owns too (§1.7: the same root and third), named in
+ *  `from`. */
+function sharedName(from: KeyName, to: KeyName): string {
+  const ofTo = new Set(chordsOf(to).map((c) => c.root * 12 + c.third));
+  const at = chordsOf(from).findIndex((c) => ofTo.has(c.root * 12 + c.third));
+  return at < 0 ? 'nothing' : stoneChord(ROLES[at].name, from).name;
+}
+
+/** A key move's words: kept, or moved, how far and on what chord. */
+function keyWords(from: KeyName, to: KeyName): string {
+  if (from === to) return 'key kept';
+  const steps = fifthsBetween(from, to);
+  return `key moved ${from}→${to} (${STEP_WORDS[steps]} ${steps === 1 ? 'step' : 'steps'}; shares ${sharedName(from, to)})`;
+}
+
+/** A drawn section's line: its label, its passes, the song ending or doubled chorus it is, the section it plays, its
+ *  key move, and its marks. */
 function sectionLine(section: SweepSection): string {
-  const parts = [
-    section.type,
-    section.label,
-    `${section.passes} ${section.passes === 1 ? 'pass' : 'passes'}`,
-  ];
+  const parts = [section.label, `${section.passes} ${section.passes === 1 ? 'pass' : 'passes'}`];
   if (section.doubled) parts.push('doubled');
   if (section.ending) parts.push(`ending ${section.ending}`);
+  if (section.variant === 'chorus') parts.push('(the chorus, plainer)');
+  if (section.variant === 'before') parts.push('(the section before, ended)');
+  if (section.keyFrom) parts.push(keyWords(section.keyFrom, section.written.key));
+  if (section.fallback) parts.push('fallback');
+  if (section.unended) parts.push('unended');
   return `  ${parts.join(' · ')}`;
 }
 
-/** A chord's line: its place, its row, its eight notes and the reason on each slot in slot order. */
+/** A connector's line: its label and why it was written, naming the leaving chord and the arriving one. */
+function connectorLine(section: SweepSection, before: SweepSection | undefined, after: SweepSection | undefined): string {
+  const leaving = before?.chords[before.chords.length - 1]?.name ?? '-';
+  const arriving = after?.chords[0]?.name ?? '-';
+  const why: Record<NonNullable<SweepSection['connector']>, string> = {
+    needed: `needed (no move ${leaving} → ${arriving})`,
+    lifted: `lifted (no move ${leaving} → ${arriving} inside the band)`,
+    borrowed: `borrowed (no path of 2 to 4 chords from ${leaving} to ${arriving})`,
+    breath: `breath (${leaving} → ${arriving} is direct)`,
+    pinned: 'pinned',
+  };
+  return `  ↳ ${section.label} · ${why[section.connector!]}`;
+}
+
+/** A chord's line: its place, its role, its name, its eight notes, the reason on each slot in slot order, and the move
+ *  it came from. */
 const chordLine = (chord: SweepChord) =>
-  `    ${chord.place}  row ${chord.row}  ${chord.notes.join(' ').padEnd(NOTES_WIDTH)}  ${chord.reasons.join(' · ')}`;
+  `    ${chord.place}  ${chord.role.padEnd(ROLE_WIDTH)}  ${chord.name.padEnd(NAME_WIDTH)}  ${chord.notes.join(' ').padEnd(NOTES_WIDTH)}  ${chord.reasons.join(' · ')}  ${chord.from}`;
 
 /** A world's lines: its heading, then a song's line, each section's line and its chords' lines, song by song. */
 function worldLines(world: SweepWorld): string[] {
   const lines = [`## ${world.worldKey}`, ''];
   for (const song of world.songs) {
     lines.push(`song ${song.songIndex} · ${song.shapeId} · ending ${song.ending}`);
-    for (const section of song.sections)
-      lines.push(sectionLine(section), ...section.chords.map(chordLine));
+    song.sections.forEach((section, i) => {
+      const line = section.connector !== undefined ? connectorLine(section, song.sections[i - 1], song.sections[i + 1]) : sectionLine(section);
+      lines.push(line, ...section.chords.map(chordLine));
+    });
     lines.push('');
   }
   return lines;
@@ -315,16 +609,33 @@ function checkLines(worlds: readonly SweepWorld[]): string[] {
   ];
 }
 
-/** The tallies: the counts, then a row a type with its labels and its most shared label against spec §5.5's 5 %. */
+/** The marks: every fallback walk and every unended outro, by world, song and section. */
+function markLines(worlds: readonly SweepWorld[]): string[] {
+  const marks = worlds.flatMap((world) =>
+    world.songs.flatMap((song) =>
+      song.sections.flatMap((section, s) =>
+        (['fallback', 'unended'] as const)
+          .filter((mark) => section[mark])
+          .map((mark) => `- ${song.worldKey} · song ${song.songIndex} · section ${s} (${section.type}) · ${mark}`)
+      )
+    )
+  );
+  return ['## Marks', '', ...(marks.length > 0 ? marks : ['None.']), ''];
+}
+
+/** The tallies: the counts; a row a type with its labels and its most shared label against spec §5.5's 5 %; a row a
+ *  type with its roles against the 40 % line; a row a shape with its songs' bars. */
 function tallyLines(tallies: SweepTallies): string[] {
-  const { worlds, songs, labels, faults } = tallies;
-  const byCheck = (['eight', 'spelling', 'distinct', 'row'] as const)
-    .map((check) => `${faults[check]} ${check}`)
-    .join(', ');
+  const { worlds, songs, labels, roles, connectors, faults } = tallies;
+  const byCheck = CHECKS.map((check) => `${faults[check]} ${check}`).join(', ');
+  const aSong = (n: number) => (songs > 0 ? n / songs : 0).toFixed(2);
   return [
     '## Tallies',
     '',
     `${worlds} worlds, ${songs} songs; ${faults.total} checks failed${faults.total > 0 ? ` (${byCheck})` : ''}.`,
+    `Connectors: ${connectors.total}, ${aSong(connectors.total)} a song: ${CONNECTOR_KINDS.map((kind) => `${kind} ${connectors[kind]}`).join(', ')}.`,
+    `Key changes: ${tallies.keyChanges}, ${aSong(tallies.keyChanges)} a song; worlds with no key change: ${tallies.worldsWithNoKeyChange} of ${worlds}.`,
+    `Fallbacks: ${tallies.fallbacks}; unended outros: ${tallies.unended}.`,
     '',
     '| Type | Songs | Labels | Most shared | Its share | Over 5 % |',
     '|---|---|---|---|---|---|',
@@ -333,15 +644,28 @@ function tallyLines(tallies: SweepTallies): string[] {
       return `| ${type} | ${of} | ${byLabel.length} | ${top.label} | ${percent(top.share)} | ${top.share > LABEL_SHARE_MAX ? 'yes' : 'no'} |`;
     }),
     '',
+    '| Type | Picks | Roles, most picked first | Most picked | Its share | Over 40 % |',
+    '|---|---|---|---|---|---|',
+    ...roles.map(({ type, picks, roles: byRole }) => {
+      const top = byRole[0];
+      const histogram = byRole.map((r) => `${r.role} ${percent(r.share)}`).join(', ');
+      return `| ${type} | ${picks} | ${histogram} | ${top.role} | ${percent(top.share)} | ${top.share > ROLE_SHARE_MAX ? 'yes' : 'no'} |`;
+    }),
+    '',
+    `| Shape | Songs | Bars at ${tallies.bpm} BPM (least, median, most) |`,
+    '|---|---|---|',
+    ...tallies.lengths.map(({ shapeId, songs: of, bars }) => `| ${shapeId} | ${of} | ${bars.least}, ${bars.median}, ${bars.most} |`),
+    '',
   ];
 }
 
-/** The sweep as text (§1.15): each world in the order given, then the failed checks, then the tallies. Deterministic on
- *  `worlds`; reads nothing else and writes nothing to them. */
-export function formatSweep(worlds: readonly SweepWorld[]): string {
+/** The sweep as text (§1.15): each world in the order given, then the failed checks, the marks, then the tallies, the
+ *  lengths at `bpm`. Deterministic on `worlds`; reads nothing else and writes nothing to them. */
+export function formatSweep(worlds: readonly SweepWorld[], bpm: number = SWEEP_BPM): string {
   return [
     ...worlds.flatMap(worldLines),
     ...checkLines(worlds),
-    ...tallyLines(sweepTallies(worlds)),
+    ...markLines(worlds),
+    ...tallyLines(sweepTallies(worlds, bpm)),
   ].join('\n');
 }

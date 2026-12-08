@@ -222,13 +222,14 @@ describe('AudioDebugHud', () => {
     // The catalogue, Task 6 (docs/specs/THE_CATALOGUE.md §1.6, §1.14): the overlay hands in the pin read at boot, so the
     // song line and the chord line read the pinned song.
     it('reads the pin read at boot: the song line s tail and the chord line s progression', () => {
-      const spy = vi.spyOn(debugParams, 'getSongPin').mockReturnValue({ progressions: { intro: 'far-side' }, opensOn: 'intro' });
+      const spy = vi.spyOn(debugParams, 'getSongPin').mockReturnValue({ progressions: { intro: 'D:I-vi7-IV-ii7-V' }, opensOn: 'intro' });
       try {
         clock.measure = 104;
         const { container } = render(<AudioDebugHud />);
-        expect(songText(container)).toMatch(/^song 0 · intro 1\/\d+ · bar 5\/12 · hold 2 · out 2 · pin intro:far-side$/);
+        expect(songText(container)).toMatch(/^song 0 · intro 1\/\d+ · bar 5\/12 · hold 2 · out 2 · pin intro:D:I-vi7-IV-ii7-V$/);
         const chord = [...container.querySelectorAll('.audio-debug-hud > div')].map((d) => d.textContent!).find((t) => t.startsWith('chord '));
-        expect(chord).toMatch(/^chord 3\/4 · far-side · row 8 · /);
+        // Bar 5 of the intro, two bars a chord: the pin's third chord, IV in D.
+        expect(chord).toMatch(/^chord 3\/5 · intro in D · IV G · /);
       } finally {
         spy.mockRestore();
       }

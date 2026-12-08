@@ -663,7 +663,7 @@ at three widths passed on 2026-11-15 (Fleet Params, then the robot, company and 
 
 - **Handed to the chord-progression revamp** ([plan.md](plan.md) Stage 5, Crawford's decision of 2026-12-07; roadmap
   [102](#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own) since its interview the same
-  day): the batches from the [writing sheet](../reference/CATALOGUE_SHEET.md)
+  day): the batches from the writing sheet (`CATALOGUE_SHEET.md`, removed at 102's Q14)
   and the 28 aim; Task 34 of the [plan](../tasks/THE_CATALOGUE.md) (the tidy of unused chord rows); and the
   [spec](../specs/THE_CATALOGUE.md#74-questions-for-crawford)'s ten questions, never answered one by one (both
   branches stand on their defaults; Q3, every chord the same length, and Q4, the voicing rule, are the two a change
@@ -682,7 +682,8 @@ at three widths passed on 2026-11-15 (Fleet Params, then the robot, company and 
 ## 102. The Chord Grammar: A World's Chords Built from Rules, in Keys of Their Own
 
 **Specced and planned 2026-12-07 ([intent](../intent/chord-grammar.md), [spec](../specs/CHORD_GRAMMAR.md),
-[plan](../tasks/CHORD_GRAMMAR.md)); approved on paper, nothing built.** Stage 5 of [plan.md](plan.md),
+[plan](../tasks/CHORD_GRAMMAR.md)); approved on paper. Slices 1 and 2 built 2026-12-07, unmerged, at Gate R2.**
+Stage 5 of [plan.md](plan.md),
 the chord-progression revamp, refined the same day as [the chord grammar](../ideas/chord-grammar.md) and opened by
 its interview. It takes in roadmap
 [101](#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)'s leftovers (the
@@ -708,4 +709,14 @@ slices with the sweep rerun on each, the listen (101's done line) at the end.
 
 - The build: four slices, one branch and PR each (`feature/chord-sweep`, `-walk`, `-recipe`, `-dial`), a read of
   the sweep (Gate R) after each and the twenty-minute listen (Gate L) after the fourth, as the
-  [plan](../tasks/CHORD_GRAMMAR.md) lays them out. Slice 1 branches from `main` once the docs are merged.
+  [plan](../tasks/CHORD_GRAMMAR.md) lays them out. **Slice 1, the sweep** (`feature/chord-sweep`, Tasks 1 to 4) is
+  built and waits on Gate R1's review. **Slice 2, the walk** (`feature/chord-walk`, stacked on it, Tasks 5 to 22)
+  is built, through Gate R2 and his strikes (Task 23, 2026-12-08): the sweep reads 0 checks failed over 103 worlds
+  and 458 songs. Neither is pushed; his PRs, `feature/chord-sweep` first. Slices 3, the recipe, and 4, the dial, are
+  not started.
+- Decided at Gate R2 ([the plan's Results](../tasks/CHORD_GRAMMAR.md#gate-r2-decisions)): two roles, `bV7` and
+  `III7`; a verse or chorus of 4 to 6 chords (4 to 8 before), which brought the songs over 7 minutes at 40, 80 and
+  160 BPM from 298 of 540 to 190 (the catalogue's 130) and the opener's chorus from 108 s to 84 s at those tempos
+  (still past the 70 s the catalogue met); the song run's worked table (`WORKED_CHORDS`) removed; `pinFaults` names a
+  pinned part that comes round on a move the table lacks; CLAUDE.md's Melody Logic reworded as the spec's §1.16
+  (Q13); the superseded `CATALOGUE_SHEET.md` removed (Q14).

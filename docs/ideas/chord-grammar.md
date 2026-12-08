@@ -15,7 +15,7 @@ the same day roadmap
 [7](../todo/backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)'s (a mood tag, a "can come
 next" list, "C major is home"), and closes both.
 
-The session started from a paragraph Crawford put to Gemini, with the [writing sheet](../reference/CATALOGUE_SHEET.md)
+The session started from a paragraph Crawford put to Gemini, with the writing sheet (`CATALOGUE_SHEET.md`, since removed)
 and the chord table in front of it, and Gemini's answer. What is kept of that answer and what is dropped is under
 [What the code says](#what-the-code-says-verified-2026-12-07) and [Not doing](#not-doing-and-why).
 

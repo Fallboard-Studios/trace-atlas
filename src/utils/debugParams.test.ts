@@ -12,6 +12,7 @@ import {
   parsePinParam,
   readSongPin,
 } from './debugParams';
+import { parseWritten } from '../engine/chordWalk';
 
 // ========================================
 // TESTS
@@ -202,6 +203,22 @@ describe('parsePinParam (?pin=, docs/specs/THE_CATALOGUE.md §1.6)', () => {
       doubled: true,
       opensOn: 'double',
     });
+  });
+
+  it('keeps a type and its written progression, split at the first colon: the key s colon stays in the rest (CHORD_GRAMMAR §1.13)', () => {
+    expect(parsePinParam('verse:A:I-ii7-V-I')).toEqual({ progressions: { verse: 'A:I-ii7-V-I' }, opensOn: 'verse' });
+    expect(parsePinParam('verseOutro:A:ii7-V7,chorus:Eb:vi7-IV-I-V,end:fade')).toEqual({
+      progressions: { verseOutro: 'A:ii7-V7', chorus: 'Eb:vi7-IV-I-V' },
+      ending: 'fade',
+      opensOn: 'verseOutro',
+    });
+    expect(parseWritten(parsePinParam('verse:A:I-ii7-V-I')!.progressions.verse)).toEqual({ key: 'A', roles: ['I', 'ii7', 'V', 'I'] });
+  });
+
+  it('parses the old id form as a rest the chord grammar does not read: chorus:lift pins nothing', () => {
+    const rest = parsePinParam('chorus:lift')!.progressions.chorus;
+    expect(rest).toBe('lift');
+    expect(parseWritten(rest)).toBeUndefined();
   });
 
   it('keeps a type and an id as written, capitals and all, and an id may hold a colon', () => {

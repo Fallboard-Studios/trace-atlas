@@ -1903,7 +1903,7 @@ describe('applySessionPayload', () => {
       }
     };
     const plain = payloadOf(null);
-    const pinned = payloadOf({ progressions: { bridge: 'far-side' }, opensOn: 'bridge' });
+    const pinned = payloadOf({ progressions: { bridge: 'E:vi7-IV-I-V' }, opensOn: 'bridge' });
     // Not vacuous: the pin moved the world.
     expect(pinned.song).not.toEqual(plain.song);
     expect(JSON.stringify(pinned.payload)).toBe(JSON.stringify(plain.payload));

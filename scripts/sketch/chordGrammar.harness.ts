@@ -5,9 +5,11 @@
 // (vitest.sketch.config.ts with this file named), so `npm test` never runs it. It sweeps the three preset worlds and
 // the first hundred worlds of the 121-world grid, each its opener and one whole setlist, writes formatSweep's text to
 // scripts/sketch/out/chord-sweep.md (the folder is ignored by git; far too long for a terminal) and prints the tallies.
-// Under Classic's bands at 100 BPM, a hold of 2: neither is read yet (songOf takes no bands until the dial, Task 32,
-// and the tempo shows only once the leaving row does, Task 35), so both are named here and in the file's heading.
-// Each slice's sweep reads more of the song (§1.15): this one today's progressions, their rows "as written".
+// Under Classic's bands at 100 BPM, a hold of 2: the bands are not read yet (songOf takes none until the dial, Task
+// 32) and the tempo only gives the lengths until the leaving row shows (Task 35), so both are named here and in the
+// file's heading. Each slice's sweep reads more of the song (§1.15): this one, the walk slice's (Task 19), the written
+// progressions in their keys, the moves, the connectors and their reasons, the key moves, the marks and the tallies,
+// on the stepping stone's rows, their slots still "as written".
 
 // ========================================
 // IMPORTS
@@ -16,7 +18,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { it } from 'vitest';
 import { holdFor } from '@/engine/songForm';
-import { formatSweep, sweepWorlds } from '@/systems/chordSweep';
+import { SWEEP_BPM, formatSweep, sweepWorlds } from '@/systems/chordSweep';
 import { SIM_SEED_COORDS } from '@/systems/lifecycleSim';
 import { worldKeyOf } from '@/utils/worldKey';
 
@@ -34,8 +36,6 @@ const PRESETS = [
 /** The grid worlds swept after the presets: the first hundred of the 121. */
 const GRID_WORLDS = 100;
 
-/** The tempo the sweep is read at (§1.15): a hold of 2, so the leaving row shows once it exists. */
-const SWEEP_BPM = 100;
 
 /** Where the sweep is written. */
 const OUTPUT = resolve('scripts/sketch/out/chord-sweep.md');
@@ -59,7 +59,7 @@ it('the chord sweep (spec §1.15)', () => {
       `(a hold of ${holdFor(SWEEP_BPM)}). Written by \`npm run sketch:chords\`.`,
     '',
   ];
-  const text = formatSweep(worlds);
+  const text = formatSweep(worlds, SWEEP_BPM);
   mkdirSync(dirname(OUTPUT), { recursive: true });
   writeFileSync(OUTPUT, `${heading.join('\n')}\n${text}\n`);
 

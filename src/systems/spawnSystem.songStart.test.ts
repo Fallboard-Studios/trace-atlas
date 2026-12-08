@@ -11,7 +11,7 @@ import { SIM_SEED_COORDS, simNoiseMap } from './lifecycleSim';
 import { stepSongLifecycle, type SongLifecycleSnapshot } from './robotSystems';
 import { castGroups, castOf, entranceOf, forecast, holdFor, openSong, runEnd, sectionBars, songOf, spellOf } from '../engine/songForm';
 import { outOn } from '../engine/sectionGroups';
-import { PROGRESSIONS } from '../data/songTables';
+import { parseWritten } from '../engine/chordWalk';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
 import { withLoading } from '../data/bands/loadingContext';
 import { useLocaleStore } from '../stores/localeStore';
@@ -118,7 +118,7 @@ describe('generateSongStart (roadmap 97 Task 25, spec §1.11)', () => {
         for (const startMeasure of [0, 37]) {
           const song = songStartState(startOf(c, bpm, startMeasure).section, IDS);
           const intro = songOf(keyOf(c), 0).sections[0];
-          const chords = PROGRESSIONS.find((p) => p.id === intro.progressionId)!.chords.length;
+          const chords = intro.chords.length;
           expect(intro.type).toBe('intro');
           // HOW_BUSY Task 12: the section also holds its map, take and groups (pinned in the case below).
           expect(song, `${keyOf(c)} @${bpm} from ${startMeasure}`).toMatchObject({
@@ -335,11 +335,12 @@ describe('spawnInitialRoster on the opener (roadmap 97 Task 31, spec §1.11)', (
 describe('a pinned start (the catalogue, Task 5)', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  /** A pin of one type, opened on. */
-  const pinOf = (type: string, id: string): SongPin => ({ progressions: { [type]: id }, opensOn: type });
+  /** A pin of one type to a written progression (`A:I-ii7-V-I`, docs/specs/CHORD_GRAMMAR.md §1.13), opened on. */
+  const pinOf = (type: string, written: string): SongPin => ({ progressions: { [type]: written }, opensOn: type });
 
-  /** Three pins the opener's first section is not: a chorus, a bridge (the opener has none) and a small section. */
-  const PINS: [string, string][] = [['chorus', 'lift'], ['bridge', 'far-side'], ['verseOutro', 'pre-chorus']];
+  /** Three pins the opener's first section is not: a chorus, a bridge (the opener has none) and a borrower, the outro
+   *  (no shape plays a small section since the chord grammar, docs/specs/CHORD_GRAMMAR.md §1.7). */
+  const PINS: [string, string][] = [['chorus', 'A:I-ii7-V-I'], ['bridge', 'E:vi7-IV-I-V'], ['outro', 'Bb:IV-V-Isus-I']];
 
   it('starts on the pinned section, the form s own opening under the pin, those out on its first bar Active and the rest home', () => {
     for (const c of SIM_SEED_COORDS.slice(0, 15)) {
@@ -352,7 +353,7 @@ describe('a pinned start (the catalogue, Task 5)', () => {
         // Read independently: the section the form opens a pinned world on, under IDS.
         expect(song, where).toEqual(openSong(21, env, rosterUnderIds(c)));
         const played = songOf(keyOf(c), 0, pin).sections[song.section.index];
-        expect({ type: played.type, progressionId: played.progressionId }, where).toEqual({ type, progressionId: id });
+        expect({ type: played.type, written: played.written }, where).toEqual({ type, written: parseWritten(id) });
         const out = new Set(outOn(song.section, 21));
         expect(out.size, where).toBeGreaterThan(0);
         entries.forEach((e, i) => expect(e.docking, `${where} #${i}`).toBe(out.has(IDS[i]) ? DockingState.Active : DockingState.Docked));
@@ -382,7 +383,7 @@ describe('a pinned start (the catalogue, Task 5)', () => {
 
   it('spawnInitialRoster starts a world on the pin read at boot: its song and every robot s docking', () => {
     for (const c of SIM_SEED_COORDS.slice(0, 8)) {
-      const pin = pinOf('bridge', 'far-side');
+      const pin = pinOf('bridge', 'E:vi7-IV-I-V');
       const locale = spawnPinned(c, pin);
       const { entries, section } = generateSongStart(simNoiseMap(c.x, c.y), { bpm: 60, worldKey: keyOf(c), startMeasure: 0, pin });
       expect(locale.song, keyOf(c)).toEqual(songStartState(section, locale.robots.map((r) => r.id)));
@@ -398,12 +399,12 @@ describe('a pinned start (the catalogue, Task 5)', () => {
     const locale = spawnPinned(c, pin);
     expect(warn.mock.calls.map(([text]) => text)).toEqual([
       'pin: "bogus" is not a section type; "bogus:thing" is ignored',
-      'pin: no progression is called "no-such"; "chorus:no-such" is ignored',
+      'pin: "no-such" is not a key and roles; "chorus:no-such" is ignored',
     ]);
     expect(locale.song).toEqual(songStartState(startOf(c, 60, 0).section, locale.robots.map((r) => r.id)));
-    // A pin the tables know warns nothing.
+    // A pin the tables know warns nothing (a chorus that comes round V → I; `A:I-ii7-V-I` comes round I → I and warns).
     warn.mockClear();
-    spawnPinned(c, pinOf('chorus', 'lift'));
+    spawnPinned(c, pinOf('chorus', 'D:I-vi7-IV-ii7-V'));
     expect(warn).not.toHaveBeenCalled();
   });
 });

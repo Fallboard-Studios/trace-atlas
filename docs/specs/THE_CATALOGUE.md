@@ -1046,8 +1046,8 @@ planned. Beyond them, branch one departs from this spec as follows.
 - **"Nothing on screen, nothing saved."** A pinned world's save payload is the unpinned world's (Task 5's case in
   `sessionDiff.test.ts`, beyond the plan's file list), and Share drops the pin (`buildShareUrl` keeps the world's
   parameters only). But the address bar keeps `pin=`, as it keeps `debug` (`mirrorWorldToUrl`), and the pin read at
-  boot holds for every world loaded until a reload without it. The [writing sheet](../reference/CATALOGUE_SHEET.md)
-  says so.
+  boot holds for every world loaded until a reload without it. The writing sheet said so (`CATALOGUE_SHEET.md`,
+  removed at roadmap 102; the [chord grammar's sheet](../reference/CHORD_GRAMMAR_SHEET.md) took its place).
 
 **The deal (§1.5)**
 - **Its order is `SECTION_TYPES`'s,** shuffled by one helper (`shuffled`) that the shapes' order now shares.
