@@ -1061,7 +1061,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   case already skipped; `build:types` clean; lint clean but for the four `react-refresh` warnings already on the
   branch.
 
-- [ ] **Task 17: `hudLines.ts` — the chord line in the written form; the song line's pin tail**
+- [x] **Task 17: `hudLines.ts` — the chord line in the written form; the song line's pin tail**
 
   **Description:** The chord line as spec §1.14: `chord 2/4 · verse in A · ii7 Bm7 · B F# D A E B D F#` (place in the
   section's chords, `labelOf`, the role and the name, the notes as spelt); a connector `chord 1/2 · verseOutro A→D ·
@@ -1074,20 +1074,34 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   <label> · <role> <name> · <notes>` (fails on today's `row N` text).
 
   **Acceptance criteria:**
-  - [ ] The four shapes of the line (a drawn section, a connector with two keys, the break, no song) each match
+  - [x] The four shapes of the line (a drawn section, a connector with two keys, the break, no song) each match
         spec §1.14's text on a fixture song.
-  - [ ] The song line ends with the pin in its new form on a pinned section and on a forced connector, and has no
+  - [x] The song line ends with the pin in its new form on a pinned section and on a forced connector, and has no
         tail on a section of a type not pinned.
-  - [ ] The other lines are unchanged; a tailed line may pass 52 columns and wrap, as today.
+  - [x] The other lines are unchanged; a tailed line may pass 52 columns and wrap, as today.
 
   **Verification:**
-  - [ ] `npx vitest run src/components/debug/hudLines.test.ts` passes.
+  - [x] `npx vitest run src/components/debug/hudLines.test.ts` passes.
 
   **Dependencies:** Tasks 15, 16.
 
   **Files:** `src/components/debug/hudLines.ts`, `src/components/debug/hudLines.test.ts`
 
   **Estimated scope:** S
+
+  **As built:** The RED (the chord line on a drawn section with the chord's role) failed on Task 13's interim
+  `chord N/M · chorus in D · G · …`. The line now reads `chord 2/4 · verse in A · ii7 Bm7 · …`: **the section's type
+  and key, not `labelOf`**, which would add the whole roles list where spec §1.14's line has `verse in A`. A connector
+  with `switched` (Task 14's field) names its keys leaving then arriving, `verseOutro A→D`; **a connector in one key
+  reads as a drawn section, `chorusIntro in D`**, a form the spec did not show. The break is `chord held · outro in D
+  · I D · …`, and `chord -` stays. Both connector cases find their fixture on the grid's corner (worlds 0:0 to
+  12:12, songs 0 to 4). **The pin tail needed no code:** a forced connector's written is its pin form, so the line
+  already ended ` · pin verseOutro:A:ii7-V7`; a case on world 0:0's song 2 (a chorusOutro beside its verseOutros)
+  proves it and that no other connector is tailed, and the doc comment says so. **Re-pinned** (old → new):
+  `hudLines.test.ts`'s chord cases name `<role> <name>` (`G` → `IV G` and so on);
+  `AudioDebugHud.test.tsx`'s pinned intro `chord 3/5 · intro in D · G · ` → `· IV G · `. **Mutants, each killed:**
+  the two keys arriving then leaving; no pin tail on a connector. Full suite: 16,034 pass, and the one case already
+  skipped; `build:types` clean; lint clean but for the four `react-refresh` warnings already on the branch.
 
 ### Checkpoint C: the form on walks
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite; pre-existing failures named).

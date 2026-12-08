@@ -229,7 +229,7 @@ describe('AudioDebugHud', () => {
         expect(songText(container)).toMatch(/^song 0 · intro 1\/\d+ · bar 5\/12 · hold 2 · out 2 · pin intro:D:I-vi7-IV-ii7-V$/);
         const chord = [...container.querySelectorAll('.audio-debug-hud > div')].map((d) => d.textContent!).find((t) => t.startsWith('chord '));
         // Bar 5 of the intro, two bars a chord: the pin's third chord, IV in D.
-        expect(chord).toMatch(/^chord 3\/5 · intro in D · G · /);
+        expect(chord).toMatch(/^chord 3\/5 · intro in D · IV G · /);
       } finally {
         spy.mockRestore();
       }

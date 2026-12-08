@@ -591,6 +591,20 @@ describe('buildHudLines — the song line under a pin (the catalogue, Task 6)', 
     expect(line(intro, 600, unknown)).toMatch(/^song 0 · intro 1\/\d+ · bar 1\/12 · hold 2 · out 0$/);
   });
 
+  it('ends a forced connector with the pin that forced it, and no other connector', () => {
+    const forcing: SongPin = { progressions: { verseOutro: 'A:ii7-V7' }, opensOn: 'verseOutro' };
+    // World 0:0's song 2 has a chorusOutro beside its verseOutros.
+    const song = songOf('0:0', 2, forcing).sections;
+    const at = (index: number): SongState => ({ songIndex: 2, section: { index, start: 700, bars: 4, hold: 2, map: [50, 50], take: 1, groups: [] } });
+    const line = (index: number) => songLines(buildHudLines(snap(), { ...at00, song: at(index), measure: 700, pin: forcing }, 0))[0];
+    const forced = song.findIndex((s) => s.type === 'verseOutro');
+    const other = song.findIndex((s) => s.connector !== undefined && s.type !== 'verseOutro');
+    expect(song[forced].connector).toBe('pinned');
+    expect(line(forced)).toBe(`song 2 · verseOutro ${forced + 1}/${song.length} · bar 1/4 · hold 2 · out 0 · pin verseOutro:A:ii7-V7`);
+    expect(other).toBeGreaterThanOrEqual(0);
+    expect(line(other)).toMatch(/ · out 0$/);
+  });
+
   it('with no pin, or a null one, reads the song as drawn', () => {
     const intro: SongState = { songIndex: 0, section: { index: 0, start: 600, bars: 12, hold: 2, map: [50, 50], take: 1, groups: [] } };
     const plain = songLines(buildHudLines(snap(), { ...at00, song: intro, measure: 600 }, 0));
@@ -703,11 +717,11 @@ describe('buildHudLines — the song line tails (the catalogue, Task 28)', () =>
   });
 });
 
-// The catalogue, Task 6 (docs/specs/THE_CATALOGUE.md §1.14, A16): one line names the chord playing, its place in the
-// section, the section's type and key, the chord's name and its eight notes, so what is corrected by ear is on screen as
-// it is heard. The chord is checked against chordAt, the engine's own read. (The line's last form, with the chord's
-// role, is CHORD_GRAMMAR Task 17.)
-describe('buildHudLines — the chord line (the catalogue, Task 6)', () => {
+// The catalogue, Task 6 (docs/specs/THE_CATALOGUE.md §1.14, A16), in the written form of CHORD_GRAMMAR §1.14 (its Task
+// 17): one line names the chord playing, its place in the section, the section's type and key, the chord's role and
+// name and its eight notes, so what is corrected by ear is on screen as it is heard. The chord is checked against
+// chordAt, the engine's own read.
+describe('buildHudLines — the chord line (the catalogue, Task 6; CHORD_GRAMMAR Task 17)', () => {
   const at00 = { seed: 'bravo', x: 0, y: 0 };
   const ENV = { bpm: 80, worldKey: '0:0' };
   const shape = songOf('0:0', 1);
@@ -719,7 +733,19 @@ describe('buildHudLines — the chord line (the catalogue, Task 6)', () => {
     section: { index: chorus, start: 200, bars: chords.length * 2 * 2, hold: 2, map: [50, 50], take: 1, groups: [] },
   };
   const chordLines = (world: Parameters<typeof buildHudLines>[1]) => buildHudLines(snap(), world, 0).filter((l) => l.startsWith('chord '));
-  const named = (chord: { name: string; notes: readonly string[] }) => `${chord.name} · ${chord.notes.join(' ')}`;
+  const named = (chord: { role: string; name: string; notes: readonly string[] }) => `${chord.role} ${chord.name} · ${chord.notes.join(' ')}`;
+  /** The first connector of the grid's corner worlds, songs 0 to 4, that `which` picks, with where it is. */
+  const connectorWhere = (which: (s: SongSection) => boolean) => {
+    for (let x = 0; x <= 12; x += 1) {
+      for (let y = 0; y <= 12; y += 1) {
+        for (let n = 0; n <= 4; n += 1) {
+          const index = songOf(`${x}:${y}`, n).sections.findIndex((s) => s.connector !== undefined && which(s));
+          if (index >= 0) return { x, y, n, index, section: songOf(`${x}:${y}`, n).sections[index] };
+        }
+      }
+    }
+    throw new Error('no such connector');
+  };
 
   it('names the chord as chordAt gives it: the section s first bar, a chord change, a pass s last and first chords', () => {
     const last = chords.length;
@@ -731,6 +757,30 @@ describe('buildHudLines — the chord line (the catalogue, Task 6)', () => {
     }
     // Not vacuous: the section moves between chords.
     expect(new Set(chords.map(named)).size).toBeGreaterThan(1);
+  });
+
+  it('reads a connector searched between two keys with both, leaving then arriving: chord 1/2 · verseOutro A→D · V7 E7 · …', () => {
+    const { x, y, n, index, section } = connectorWhere((s) => s.switched !== undefined);
+    const laid: SongState = { songIndex: n, section: { index, start: 400, bars: section.chords.length * 2, hold: 2, map: [50, 50], take: 1, groups: [] } };
+    const env = { bpm: 80, worldKey: `${x}:${y}` };
+    const keys = `${section.switched!.from}→${section.written.key}`;
+    expect(section.switched!.from).not.toBe(section.written.key);
+    section.chords.forEach((built, c) => {
+      const chord = chordAt(laid, 400 + 2 * c, env);
+      expect(named(chord)).toBe(named(built));
+      expect(chordLines({ seed: 'bravo', x, y, song: laid, measure: 400 + 2 * c })).toEqual([
+        `chord ${c + 1}/${section.chords.length} · ${section.type} ${keys} · ${named(chord)}`,
+      ]);
+    });
+  });
+
+  it('reads a connector in one key by its key, as a drawn section reads: chord 1/2 · chorusIntro in D · …', () => {
+    const { x, y, n, index, section } = connectorWhere((s) => s.switched === undefined);
+    const laid: SongState = { songIndex: n, section: { index, start: 400, bars: section.chords.length * 2, hold: 2, map: [50, 50], take: 1, groups: [] } };
+    const chord = chordAt(laid, 400, { bpm: 80, worldKey: `${x}:${y}` });
+    expect(chordLines({ seed: 'bravo', x, y, song: laid, measure: 400 })).toEqual([
+      `chord 1/${section.chords.length} · ${section.type} in ${section.written.key} · ${named(chord)}`,
+    ]);
   });
 
   it('in a break, the chord held: the song s last section on its last chord, as chordAt gives it', () => {
