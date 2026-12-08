@@ -1723,6 +1723,30 @@ describe('chordAt (spec §1.10; CHORD_GRAMMAR §1.9)', () => {
   };
   const read = (state: SongState | undefined, m: number, env: SongEnv) => heard(chordAt(state, m, env));
 
+  it('on world 12:68, plays the opener s intro as the form opens it: its first chord on its first bar, its second on the hold s next bar, and its first section of two passes round again', () => {
+    // At 80 BPM, a hold of 2.
+    const env = envAt(80);
+    const opened = openSong(0, env, R.four);
+    const opener = songOf(KEY, 0);
+    const intro = opener.sections[0];
+    const played = intro.chords.map(heard);
+    const { start, hold } = opened.section;
+    expect([intro.type, opened.section.index]).toEqual(['intro', 0]);
+    // Not vacuous: two chords told apart, a hold of more than one bar.
+    expect(played[0]).not.toBe(played[1]);
+    expect(hold).toBeGreaterThan(1);
+    expect(read(opened, start, env)).toBe(played[0]);
+    expect(read(opened, start + hold - 1, env)).toBe(played[0]);
+    expect(read(opened, start + hold, env)).toBe(played[1]);
+    // The intro plays one pass; the first section of the opener with more goes round again, read from the intro.
+    const again = expectedRun(20, 0, 80, R.four).find((s) => s.songIndex === 0 && (opener.sections[s.section.index]?.passes ?? 0) > 1)!;
+    const round = opener.sections[again.section.index].chords.map(heard);
+    const pass = round.length * again.section.hold;
+    expect(round[0]).not.toBe(round[round.length - 1]);
+    expect(read(opened, again.section.start + pass - 1, env)).toBe(round[round.length - 1]);
+    expect(read(opened, again.section.start + pass, env)).toBe(round[0]);
+  });
+
   it('plays the section s first chord on its first bar, a chord for the hold, and starts again each pass', () => {
     expect(new Set(chords).size).toBeGreaterThan(1);
     for (let bar = 0; bar < laid.section.bars; bar += 1) {
@@ -1786,6 +1810,21 @@ describe('chordAt (spec §1.10; CHORD_GRAMMAR §1.9)', () => {
       now = stepSong(now, m, envAt(60), R.four);
       expect(read(run[0], m, envAt(60)), `${m}`).toBe(read(now, m, envAt(60)));
     }
+  });
+
+  // The leaving bar (CHORD_GRAMMAR §1.11) is a later task's: until then no bar of any song is one.
+  it('plays no leaving bar on any measure of three songs, read live or from the forecast, the gaps and the connectors included', () => {
+    const run = expectedRun(30, 0, 60, R.four);
+    const end = run[run.length - 1].section.start;
+    let now = run[0];
+    for (let m = 0; m < end; m += 1) {
+      now = stepSong(now, m, envAt(60), R.four);
+      expect(chordAt(now, m, envAt(60)).leaving, `m${m}`).toBe(false);
+      expect(chordAt(run[0], m, envAt(60)).leaving, `m${m} forecast`).toBe(false);
+    }
+    // Not vacuous: the run crosses a gap and a connector.
+    expect(run.some(inGap)).toBe(true);
+    expect(run.some((s) => songOf(KEY, s.songIndex).sections[s.section.index]?.connector !== undefined)).toBe(true);
   });
 
   it('is I in C, as the stepping stone builds it, with no song', () => {

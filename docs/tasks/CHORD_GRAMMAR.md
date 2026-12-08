@@ -939,7 +939,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   the widest line, above. Full suite: 16,018 pass, and the one case already skipped (`lifecycleSim.test.ts`'s door
   report); `build:types` clean; lint clean but for the four `react-refresh` warnings already on the branch.
 
-- [ ] **Task 15: `songForm.ts`, `AudioEngine.ts` — `chordAt` replaces `chordRowAt`; `stepNotes` reads built chords**
+- [x] **Task 15: `songForm.ts`, `AudioEngine.ts` — `chordAt` replaces `chordRowAt`; `stepNotes` reads built chords**
 
   **Description:** `chordAt(song, measure, env): BuiltChord & { leaving: boolean }` (Architecture Decisions): the
   section's chord by the hold round its `chords`, the song's last chord in the break, the first chord before the
@@ -954,16 +954,16 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   intro's first chord on its first bar, its second on the hold's next bar, and round again on a pass.
 
   **Acceptance criteria:**
-  - [ ] Every former `chordRowAt` case passes rewritten against `chordAt(...).notes` and `.role`; `leaving` is
+  - [x] Every former `chordRowAt` case passes rewritten against `chordAt(...).notes` and `.role`; `leaving` is
         false on every bar; the held chord in the break is the song's last; the forecast and the live read agree on
         a bar past the section.
-  - [ ] `AudioEngine.test.ts`: `stepNotes` pitches a note from `chordAt(...).notes` for its measure and the first
+  - [x] `AudioEngine.test.ts`: `stepNotes` pitches a note from `chordAt(...).notes` for its measure and the first
         chord of a new section on its first bar; `chordRow` is not imported by `AudioEngine.ts` (a case asserts the
         mock's `chordRow` is absent and the step still runs).
-  - [ ] `grep -rln "vi.mock(.*harmonySystem" src` names only `AudioEngine.test.ts`, and it passes whole.
+  - [x] `grep -rln "vi.mock(.*harmonySystem" src` names only `AudioEngine.test.ts`, and it passes whole.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songForm.test.ts src/engine/AudioEngine.test.ts src/components/debug/hudLines.test.ts`
+  - [x] `npx vitest run src/engine/songForm.test.ts src/engine/AudioEngine.test.ts src/components/debug/hudLines.test.ts`
         passes; the song files pass.
 
   **Dependencies:** Task 14.
@@ -972,6 +972,22 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   `src/engine/AudioEngine.test.ts`, `src/components/debug/hudLines.ts`
 
   **Estimated scope:** M (two source files; one large test file's mock)
+
+  **As built:** Task 13 pulled this task's code forward (its As built), so no source changed here and **the RED
+  passed on arrival**; each new case was proven by a hand-run mutant instead. Three cases added. `songForm.test.ts`:
+  world 12:68's opener intro read through `openSong` plays its first chord on its first bar and its second on the
+  hold's next bar, at **80 BPM** (60 BPM holds one bar, so first and second could not be told from a hold); the intro
+  plays **one pass**, so "round again" is read on the opener's first section of two passes, from the intro's
+  forecast. And no bar of three songs is a leaving bar, read live and from the forecast, across a gap and a
+  connector. `AudioEngine.test.ts`: **the mock cannot drop `chordRow`**, since `chordWalk.ts` builds its stepping
+  stone from `chordRow` as it loads (the same mocked module); the case instead `doMock`s a `chordRow` that throws on
+  every call once the modules are loaded, and the step still plays the intro's Bsus at measure 5 (`stepNotes` and
+  `processMelodyStep`), with no call made. The other criteria held from Task 13's rewrite: the `chordAt` describe is
+  `chordRowAt`'s case for case, the oracle case pitches from `chordAt(...).notes`, the chorus's first chord on its
+  first bar is "the next section's chords, whichever of the engine and the tick runs first", and the grep names only
+  `AudioEngine.test.ts`. **Mutants, each killed:** a gap bar marked leaving, and a connector's (the leaving case); the
+  chord index clamped, not wrapped (the intro case and three more); the step reading `chordRow(0)` (the refusing
+  mock). No pins moved. The three files: 963 pass; `tsc` and lint clean on them.
 
 - [ ] **Task 16: `songForm.ts`, `debugParams.ts` — the pin's new form**
 

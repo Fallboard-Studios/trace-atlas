@@ -7800,6 +7800,43 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
     });
   });
 
+  // CHORD_GRAMMAR Task 15: the step reads its chord through chordAt alone, never a row of the chord table. chordWalk
+  // builds its stepping stone from chordRow as it loads, so the harmony module keeps chordRow; here every call to it
+  // once the modules are loaded throws, and the step still plays the intro's chord.
+  describe('the step reads no chord-table row (CHORD_GRAMMAR Task 15)', () => {
+    afterEach(() => {
+      vi.doUnmock('./harmonySystem');
+    });
+
+    it('plays its note and its step with chordRow refusing every call once the modules are loaded', async () => {
+      const refused = { on: false, calls: 0 };
+      vi.doMock('./harmonySystem', async () => {
+        const actual = await vi.importActual<typeof import('./harmonySystem')>('./harmonySystem');
+        return {
+          ...actual,
+          stepInPalette: vi.fn(actual.stepInPalette),
+          chordRow: (row: number) => {
+            if (refused.on) {
+              refused.calls += 1;
+              throw new Error(`chordRow(${row}) read on the step`);
+            }
+            return actual.chordRow(row);
+          },
+        };
+      });
+      const robots = [robotFixture('r')];
+      const { AudioEngine, stepNotes, stateSpy, params } = await setup(robots);
+      stateSpy.mockReturnValue({ locales: { testLocale: { robots, song: TEST_INTRO } } } as never);
+      AudioEngine.registerRobotMelody('r', [eventFixture({ startStep: 1, noteIndex: 0, octave: 4 })] as never);
+      refused.on = true;
+      // Measure 5 plays the intro's Bsus: the chord read through chordAt, from the stone chordWalk built on load.
+      expect(stepNotes(atStep(1, 5), 0).map((n) => n.note)).toEqual(['B4']);
+      AudioEngine.processMelodyStep(atStep(1, 5), 0);
+      expect(params().map((p) => p.note)).toEqual(['B4']);
+      expect(refused.calls).toBe(0);
+    });
+  });
+
   // The song form's chords (docs/specs/SONG_FORM.md §1.10; roadmap 97 Task 33): a note takes its chord from the section
   // playing, read from the locale's song, not from a lap of the chord table. The test locale has no coordinates, so its
   // key is 'testLocale'. Its opener (CHORD_GRAMMAR Task 13) plays the walk IV V Isus IV vi7 ii7 V7 bVI in B in its intro
