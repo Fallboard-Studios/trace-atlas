@@ -28,7 +28,7 @@ import { getBand } from '@/data/bands/loadingContext';
 import { FULLNESS_AS_WRITTEN } from '@/constants';
 import { entriesForStep, registerMelody, unregisterMelody } from '@/engine/audioEngine/melodyRegistry';
 import { seatsAt } from '@/engine/companySeats';
-import { chordRow } from '@/engine/harmonySystem';
+import { voiceChord } from '@/engine/harmonySystem';
 import { composeRobotMelody } from '@/engine/regenerateMelody';
 import type { Part } from '@/engine/sectionGroups';
 import { generateCompanyMembership, generateCompositionSeed, generateRobotRosterBaseline } from '@/systems/spawnSystem';
@@ -148,8 +148,9 @@ const MOVING = [0, 12, 25, 37, 50, 62, 75, 87, 100, 87, 75, 62, 50, 37, 25, 12];
 /** Every robot held at as written. */
 const HELD = [FULLNESS_AS_WRITTEN];
 
-/** The chord rows the bars cycle through, one a bar, as a progression moves its chord. */
-const COST_ROWS = [0, 5, 7, 3];
+/** The chords the bars cycle through, one a bar, as a progression moves its chord: roles in C at two colours, as the
+ *  recipe voices them (CHORD_GRAMMAR Task 26; the chord table's rows 0, 5, 7 and 3 until then). */
+const COST_ROLES = ['I', 'vi7', 'IV', 'V7'];
 
 /**
  * Kryndara's twelve robots as the store holds them after spawn, as far as the registry reads them: the roster
@@ -182,7 +183,7 @@ function timeRound(roster: readonly Robot[], fullness: readonly number[], firstB
   const worldKey = worldKeyOf(COST_WORLD);
   const bpmTop = getBand('bpm').max;
   const seats = seatsAt(roster);
-  const palettes = COST_ROWS.map(chordRow);
+  const palettes = COST_ROLES.map((role) => voiceChord(role, 'C', 2).notes);
   // What the caller reads once a measure (the parts, the chord) is built before the clock starts: only the step's read
   // is timed.
   const bars = Array.from({ length: COST_BARS }, (_, b) => {

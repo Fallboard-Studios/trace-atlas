@@ -12,7 +12,8 @@ import {
   type SeatRobot,
   seatsAt,
 } from './companySeats';
-import { chordLadder, chordRow, stepInPalette } from './harmonySystem';
+import { chordLadder, stepInPalette, voiceChord } from './harmonySystem';
+import { ROLES } from '../data/chordRoles';
 
 /** A roster robot: out (Active, working) unless told otherwise. */
 function bot(
@@ -322,8 +323,12 @@ function ev(noteIndex: number, octave: number, pitchStep?: number): MelodyEvent 
   return { id: 'e', startStep: 1, length: '4n', noteIndex, octave, ...(pitchStep === undefined ? {} : { pitchStep }) };
 }
 
-// C G E D B C E G: the ladder C D E G B at slots 0 3 2 1 4.
-const CGE = chordRow(0);
+// C G E D B C E G (the old chord table's row 0, a fixture since Task 26): the ladder C D E G B at slots 0 3 2 1 4.
+const CGE = ['C', 'G', 'E', 'D', 'B', 'C', 'E', 'G'];
+/** The chords swept (CHORD_GRAMMAR Task 26): every role in C as the recipe voices it, at one colour and two by turns,
+ *  so roots on most pitch classes and ladders of four and five rungs, fifteen chords where the old table had twelve
+ *  rows (every key at both colours, 360, times the sweeps out in a full run). */
+const VOICED = ROLES.map((role, i) => voiceChord(role.name, 'C', i % 2 === 0 ? 2 : 1).notes);
 
 // The lead's note as it sounds (spec §1.5, A6): its slot moved pitchStep places as stepInPalette moves it.
 describe('leadSounding', () => {
@@ -358,9 +363,8 @@ describe('leadSounding', () => {
     expect(leadSounding(CGE, ev(3, 4, 1), undefined)).toEqual({ noteIndex: 2, octave: 4 });
   });
 
-  it('agrees with stepInPalette for every slot, step and row, inside a range', () => {
-    for (let row = 0; row < 12; row++) {
-      const palette = chordRow(row);
+  it('agrees with stepInPalette for every slot, step and voiced chord, inside a range', () => {
+    for (const palette of VOICED) {
       for (let slot = 0; slot < 8; slot++) {
         for (let step = -4; step <= 4; step++) {
           const heard = stepInPalette(palette, slot, 4, step, [3, 5]);
@@ -434,8 +438,7 @@ describe('chairSlot', () => {
   });
 
   it('every result is a ladder slot inside the range, min(interval, room) rungs from the start', () => {
-    for (let row = 0; row < 12; row++) {
-      const palette = chordRow(row);
+    for (const palette of VOICED) {
       const ladder = chordLadder(palette);
       const rungOf = (slot: number) => ladder.findIndex((s) => palette[s] === palette[slot]);
       for (let slot = 0; slot < 8; slot++) {

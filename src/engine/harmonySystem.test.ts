@@ -4,9 +4,7 @@ import { KEYS, ROLES } from '../data/chordRoles';
 import type { KeyName, Quality } from '../data/chordRoles';
 
 import {
-  CHORD_ROW_COUNT,
   chordLadder,
-  chordRow,
   chordScale,
   pitchClass,
   spellChord,
@@ -14,87 +12,11 @@ import {
   voiceChord,
 } from './harmonySystem';
 
-// The chord table read by row (docs/specs/SONG_FORM.md §1.3, §1.10): a progression names rows, so a row is read by
-// its number, not by a measure's lap. The lap (paletteForMeasure and its two measures a row) went with roadmap 97
-// Task 33; its literal table stays here, read by row.
-describe('chordRow', () => {
-  // The twelve rows as literal note content, so a drift in the table or the index math fails on a wrong note.
-  const ROWS = [
-    ['C', 'G', 'E', 'D', 'B', 'C', 'E', 'G'],
-    ['C', 'G', 'F', 'D', 'A', 'C', 'F', 'F'],
-    ['D', 'A', 'F', 'D', 'A', 'C', 'F', 'D'],
-    ['F', 'G', 'B', 'D', 'G', 'D', 'G', 'G'],
-    ['G', 'D', 'B', 'A', 'B', 'D', 'A', 'G'],
-    ['A', 'D', 'C', 'G', 'E', 'C', 'A', 'E'],
-    ['Bb', 'D', 'C', 'G', 'F', 'C', 'Bb', 'F'],
-    ['Bb', 'Eb', 'C', 'G', 'F', 'D', 'Bb', 'Eb'],
-    ['Ab', 'Eb', 'C', 'G', 'Ab', 'D', 'Ab', 'Eb'],
-    ['Db', 'F', 'C', 'Ab', 'Bb', 'Db', 'Ab', 'F'],
-    ['B', 'F#', 'D#', 'C#', 'A', 'B', 'D#', 'F#'],
-    ['E', 'C', 'G#', 'D', 'Bb', 'E', 'G#', 'B'],
-  ];
-  const C_ROW = ROWS[0];
-
-  // The catalogue, Task 7 (docs/specs/THE_CATALOGUE.md §1.3, §5.1): the table grows a row at the end for each new
-  // chord, so the count and the wrap follow CHORD_ROW_COUNT and the twelve rows above stay pinned as rows 0 to 11.
-  // Was "holds twelve rows", CHORD_ROW_COUNT 12.
-  it('holds the twelve rows pinned above, and any added after them', () => {
-    expect(CHORD_ROW_COUNT).toBeGreaterThanOrEqual(ROWS.length);
-  });
-
-  it.each(ROWS.map((row, i) => [i, row]))('reads row %i as written, eight note names', (i, row) => {
-    expect(chordRow(i as number)).toEqual(row);
-  });
-
-  it('returns a copy: changing a returned row leaves the next read unchanged', () => {
-    const first = chordRow(4);
-    first[0] = 'Z';
-    first.push('X');
-    expect(chordRow(4)).toEqual(ROWS[4]);
-  });
-
-  // Was pinned on twelve rows (chordRow(12) the C row, chordRow(-1) the E7 row); now on CHORD_ROW_COUNT (Task 7).
-  it('wraps a row outside 0 to CHORD_ROW_COUNT - 1 round the table, both ways, so no read is undefined', () => {
-    const n = CHORD_ROW_COUNT;
-    const last = chordRow(n - 1);
-    expect(chordRow(n)).toEqual(C_ROW);
-    expect(chordRow(2 * n - 1)).toEqual(last);
-    expect(chordRow(n + 1)).toEqual(chordRow(1));
-    expect(chordRow(-1)).toEqual(last);
-    expect(chordRow(-n)).toEqual(C_ROW);
-    expect(chordRow(-n - 1)).toEqual(last);
-  });
-});
-
-// The catalogue, Task 7 (docs/specs/THE_CATALOGUE.md §1.3, §5.1): what every row of the chord table holds, however
-// many there are, so a batch that adds a malformed or doubled row fails here.
-describe('the chord table as it grows (the catalogue, Task 7)', () => {
-  const rows = Array.from({ length: CHORD_ROW_COUNT }, (_, i) => chordRow(i));
-
-  it('every row holds eight names, each a letter A to G with only sharps or only flats after it', () => {
-    for (const [i, row] of rows.entries()) {
-      expect(row, `row ${i}`).toHaveLength(8);
-      for (const name of row) expect(name, `row ${i}`).toMatch(/^[A-G](#+|b+)?$/);
-    }
-  });
-
-  it('every row has four to six different notes', () => {
-    for (const [i, row] of rows.entries()) {
-      const notes = new Set(row.map(pitchClass)).size;
-      expect(notes, `row ${i}: ${row.join(' ')}`).toBeGreaterThanOrEqual(4);
-      expect(notes, `row ${i}: ${row.join(' ')}`).toBeLessThanOrEqual(6);
-    }
-  });
-
-  it('no two rows hold the same eight', () => {
-    const seen = new Map<string, number>();
-    for (const [i, row] of rows.entries()) {
-      const key = row.join(' ');
-      expect(seen.get(key), `row ${i} is row ${seen.get(key)}`).toBeUndefined();
-      seen.set(key, i);
-    }
-  });
-});
+// Every chord the app plays (CHORD_GRAMMAR Task 26): every role in every key at one and two colours, as voiceChord
+// voices it. The twelve rows of the old table went with the stone; these are the palettes a step and a ladder now read.
+const VOICED = KEYS.flatMap((key) =>
+  ROLES.flatMap((role) => ([1, 2] as const).map((colours) => ({ label: `${role.name} in ${key} at ${colours}`, notes: voiceChord(role.name, key, colours).notes }))),
+);
 
 // A neighbour (docs/specs/MELODY_JOURNEY.md §1.4, §1.7): the palette's distinct pitch classes in rising order, moved
 // through pitchStep places from the event's own class, the octave carried across the top and the bottom.
@@ -170,15 +92,14 @@ describe('stepInPalette', () => {
     expect(stepInPalette(CGE, 2, 4, 6, [4, 4])).toEqual({ note: 'E', octave: 4 });
   });
 
-  it('every step from every slot of every row lands inside the range when the event is inside it', () => {
-    for (let row = 0; row < CHORD_ROW_COUNT; row += 1) {
-      const palette = chordRow(row);
+  it('every step from every slot of every voiced chord lands inside the range when the event is inside it', () => {
+    for (const { label, notes } of VOICED) {
       for (let slot = 0; slot < 8; slot++) {
         for (const octave of [3, 4]) {
           for (let step = -7; step <= 7; step++) {
-            const { octave: out } = stepInPalette(palette, slot, octave, step, [3, 4]);
-            expect(out).toBeGreaterThanOrEqual(3);
-            expect(out).toBeLessThanOrEqual(4);
+            const { octave: out } = stepInPalette(notes, slot, octave, step, [3, 4]);
+            expect(out, `${label} slot ${slot} octave ${octave} step ${step}`).toBeGreaterThanOrEqual(3);
+            expect(out, `${label} slot ${slot} octave ${octave} step ${step}`).toBeLessThanOrEqual(4);
           }
         }
       }
@@ -195,27 +116,29 @@ describe('chordLadder', () => {
     G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11,
   };
 
-  it.each(Array.from({ length: 12 }, (_, row) => row))(
-    'row %i: four to six rungs, each the first slot of a distinct class, in rising pitch class',
-    (row) => {
-      const palette = chordRow(row);
-      const ladder = chordLadder(palette);
-      expect(ladder.length).toBeGreaterThanOrEqual(4);
-      expect(ladder.length).toBeLessThanOrEqual(6);
-      const classes = ladder.map((slot) => SEMIS[palette[slot]]);
+  it('every voiced chord: four or five rungs, each the first slot of a distinct class, in rising pitch class', () => {
+    for (const { label, notes } of VOICED) {
+      const ladder = chordLadder(notes);
+      expect(ladder.length, label).toBeGreaterThanOrEqual(4);
+      expect(ladder.length, label).toBeLessThanOrEqual(5);
+      const classes = ladder.map((slot) => SEMIS[notes[slot]]);
       // Rising, so no class twice.
-      for (let i = 1; i < classes.length; i++) expect(classes[i]).toBeGreaterThan(classes[i - 1]);
-      // Every class the row holds has a rung.
-      expect(new Set(classes)).toEqual(new Set(palette.map((name) => SEMIS[name])));
+      for (let i = 1; i < classes.length; i++) expect(classes[i], label).toBeGreaterThan(classes[i - 1]);
+      // Every class the chord holds has a rung.
+      expect(new Set(classes), label).toEqual(new Set(notes.map((name) => SEMIS[name])));
       // Each rung is the first slot holding its class.
       for (const slot of ladder) {
-        expect(palette.findIndex((name) => SEMIS[name] === SEMIS[palette[slot]])).toBe(slot);
+        expect(notes.findIndex((name) => SEMIS[name] === SEMIS[notes[slot]]), label).toBe(slot);
       }
-    },
-  );
+    }
+  });
 
-  it('the C row C G E D B C E G is C D E G B at slots 0 3 2 1 4', () => {
-    expect(chordLadder(chordRow(0))).toEqual([0, 3, 2, 1, 4]);
+  it('the old table s C row C G E D B C E G is C D E G B at slots 0 3 2 1 4', () => {
+    expect(chordLadder(['C', 'G', 'E', 'D', 'B', 'C', 'E', 'G'])).toEqual([0, 3, 2, 1, 4]);
+  });
+
+  it('I in C at two colours, C G E D A C E G, is C D E G A at slots 0 3 2 1 4', () => {
+    expect(chordLadder(voiceChord('I', 'C', 2).notes)).toEqual([0, 3, 2, 1, 4]);
   });
 
   it('a class the row holds twice maps to the lower slot, not the later one', () => {

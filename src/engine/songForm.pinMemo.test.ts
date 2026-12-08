@@ -2,16 +2,16 @@
 // A PINNED SONG, READ ONCE (docs/specs/CHORD_GRAMMAR.md §1.13; the review of Tasks 1-23, performance)
 // ========================================
 // chordAt reads songOf every step and the HUD every frame; with a `?pin=` each read worked the song out again from the
-// world's memo (about 64 µs against 0.5 µs). stoneChord is wrapped to count the chords built, so a read that builds
+// world's memo (about 64 µs against 0.5 µs). voiceChord is wrapped to count the chords built, so a read that builds
 // none is a read from the memo. In a file of its own, because the wrapper reaches every songOf of the module.
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('./chordWalk', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./chordWalk')>();
-  return { ...actual, stoneChord: vi.fn(actual.stoneChord) };
+vi.mock('./harmonySystem', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./harmonySystem')>();
+  return { ...actual, voiceChord: vi.fn(actual.voiceChord) };
 });
 
-import { stoneChord } from './chordWalk';
+import { voiceChord } from './harmonySystem';
 import { setlistSize, songOf } from './songForm';
 import { SIM_SEED_COORDS } from '../systems/lifecycleSim';
 import { worldKeyOf } from '../utils/worldKey';
@@ -19,7 +19,7 @@ import type { SongPin, SongSection } from '../types/song';
 
 const VERSE_PIN: SongPin = { progressions: { verse: 'A:vi7-ii7-V-I' }, opensOn: 'verse' };
 const CHORUS_PIN: SongPin = { progressions: { chorus: 'D:I-IV-V-I' }, opensOn: 'chorus' };
-const built = () => vi.mocked(stoneChord).mock.calls.length;
+const built = () => vi.mocked(voiceChord).mock.calls.length;
 
 describe('a pinned song is worked out once a place and pin', () => {
   const [first, second] = SIM_SEED_COORDS.map(worldKeyOf);
@@ -27,6 +27,7 @@ describe('a pinned song is worked out once a place and pin', () => {
   it('builds no chord on a second read of the same pinned song, and reads the same song', () => {
     const was = songOf(first, 1, VERSE_PIN);
     const before = built();
+    expect(before, 'precondition: the wrapper counts the chords songOf builds').toBeGreaterThan(0);
     expect(songOf(first, 1, VERSE_PIN)).toEqual(was);
     expect(built()).toBe(before);
   });

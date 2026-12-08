@@ -25,7 +25,8 @@ import {
 } from './songForm';
 import { worldKeyOf } from '../utils/worldKey';
 import { placeName, sectionMapsOf, songMapOf, type MapSection } from './songMap';
-import { breathOf, concrete, connectorOf, connectorTypeOf, fifthsBetween, labelOf, parseWritten, sharesChord, stoneChord } from './chordWalk';
+import { breathOf, concrete, connectorOf, connectorTypeOf, fifthsBetween, labelOf, parseWritten, sharesChord } from './chordWalk';
+import { voiceChord } from './harmonySystem';
 import { borrowGroups, endingGroups, groupsOutOn, layGroups } from './sectionGroups';
 import { CLASSIC } from '../data/bands/classic';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
@@ -242,6 +243,106 @@ describe('songOf on keyed walks (CHORD_GRAMMAR Task 13)', () => {
   });
 });
 
+// The chord grammar, Task 26 (docs/specs/CHORD_GRAMMAR.md §1.8, §1.9): every chord built by the voicing recipe.
+
+/** The colours a section's chords are voiced with until the dial (§1.8, §1.9): one on an intro that plays the chorus's
+ *  progression (plainer, whatever the dial says), two on every other section. */
+const coloursOf = (section: SongSection): 1 | 2 => (section.type === 'intro' && section.variant === 'chorus' ? 1 : 2);
+
+/** The key chord `c` of `section` is read in: a connector that switches reads its first `at` in the leaving key. */
+const keyOfChord = (section: SongSection, c: number) =>
+  section.switched && c < section.switched.at ? section.switched.from : section.written.key;
+
+/** The role chord `c` of section `i` of `song` moves from: the role before it in the section, round from the last for
+ *  a drawn section (its cycle), the section before's last for a connector's first. */
+function roleBefore(song: Song, i: number, c: number): string {
+  const { roles } = song.sections[i].written;
+  if (c > 0) return roles[c - 1];
+  if (!song.sections[i].connector) return roles[roles.length - 1];
+  const before = song.sections[i - 1].written.roles;
+  return before[before.length - 1];
+}
+
+describe('every chord through the recipe (CHORD_GRAMMAR Task 26)', () => {
+  it('voices every chord of every section of world 12:68 s opener as voiceChord gives its role in its key at its colours', () => {
+    const opener = songOf('12:68', 0);
+    opener.sections.forEach((section, i) => {
+      section.chords.forEach((chord, c) => {
+        const { from: _from, ...voiced } = chord;
+        expect(voiced, `#${i} ${section.type} chord ${c}`).toEqual(
+          voiceChord(section.written.roles[c], keyOfChord(section, c), coloursOf(section)),
+        );
+      });
+    });
+    // Not vacuous: the opener lays a connector between two sections.
+    expect(opener.sections.some((s) => s.connector)).toBe(true);
+  });
+
+  it('voices every chord of every grid song the same way, each named by its move, never a transposed row', () => {
+    const seen = { chords: 0, plainer: 0, switched: 0, connectors: 0 };
+    for (const key of WORLD_KEYS) {
+      songsOf(key).forEach((song, n) => {
+        song.sections.forEach((section, i) => {
+          if (coloursOf(section) === 1) seen.plainer += 1;
+          if (section.switched) seen.switched += 1;
+          if (section.connector) seen.connectors += 1;
+          section.chords.forEach((chord, c) => {
+            const where = `${key} song ${n} #${i} ${section.type} chord ${c}`;
+            const { from, ...voiced } = chord;
+            expect(voiced, where).toEqual(voiceChord(section.written.roles[c], keyOfChord(section, c), coloursOf(section)));
+            expect(from, where).toBe(`${roleBefore(song, i, c)} → ${section.written.roles[c]}`);
+            seen.chords += 1;
+          });
+        });
+      });
+    }
+    // Every case met: intros borrowed from the chorus, connectors, and connectors that switch key part way.
+    expect(seen.plainer).toBeGreaterThan(0);
+    expect(seen.connectors).toBeGreaterThan(0);
+    expect(seen.switched).toBeGreaterThan(0);
+    expect(seen.chords).toBeGreaterThan(1000);
+  });
+
+  it('keeps world 12:68 s keys and roles as the walk slice laid them (its setlist pinned at Task 23)', () => {
+    const labels = (n: number) => songOf('12:68', n).sections.map((s) => labelOf(s.type, s.written, s.switched));
+    expect(labels(0)).toEqual([
+      'intro in D · bVII V IV I',
+      'chorusIntro in D · V vi7',
+      'chorus in D · III7 IV bV7 vi7',
+      'verse in D · V I Isus IV vi7',
+      'chorus in D · III7 IV bV7 vi7',
+      'outro in D · III7 IV bV7 vi7',
+    ]);
+    expect(labels(1)).toEqual([
+      'intro in A · bV7 vi7 I V7 I',
+      'verse in G · iii7 IV Isus ii7 bV7 vi7',
+      'verseOutro G→A · III7 IV',
+      'chorus in A · bV7 vi7 I V7 I',
+      'verse in G · iii7 IV Isus ii7 bV7 vi7',
+      'verseOutro G→A · III7 IV',
+      'chorus in A · bV7 vi7 I V7 I',
+      'outro in A · V I IV Isus',
+    ]);
+    expect(labels(2)).toEqual([
+      'intro in B · IV bVII I',
+      'verse in B · V IV V vi7',
+      'chorus in B · I ii7 bV7 vi7',
+      'chorusOutro B→Db · iii7 IV',
+      'bridge in Db · bVI bIII I V7',
+      'chorusIntro Db→B · vi7 IV',
+      'chorus in B · I ii7 bV7 vi7',
+      'chorus in B · I ii7 bV7 vi7',
+    ]);
+    expect(labels(3)).toEqual([
+      'verse in F · Isus IV Isus ii7 I',
+      'chorus in F · V vi7 III7 ii7 IV bVII',
+      'chorusOutro in F · bVI V',
+      'verse in F · Isus IV Isus ii7 I',
+      'chorus in F · V vi7 III7 ii7 IV bVII',
+    ]);
+  });
+});
+
 describe('songOf (spec §1.6, the setlist)', () => {
   it('gives the same songs for a key whichever is asked first (two fresh copies of the module)', async () => {
     vi.resetModules();
@@ -364,7 +465,7 @@ describe('songOf (spec §1.6, the setlist)', () => {
             expect(roleOf(role)!.sections.some((type) => tagged.includes(type)), `${where} ${role}`).toBe(true);
           }
           expect(section.chords.map((c) => c.role), where).toEqual(section.written.roles);
-          section.chords.forEach((chord, i) => expect(chord, `${where} chord ${i}`).toEqual(builtFrom(section.written, i)));
+          section.chords.forEach((chord, i) => expect(chord, `${where} chord ${i}`).toEqual(builtFrom(section.written, i, coloursOf(section))));
         }
       }
     }
@@ -439,11 +540,11 @@ describe('songOf (spec §1.6, the setlist)', () => {
 /** The nine section types, from the cast table (one row a type). */
 const ALL_TYPES = Object.keys(CAST_ROWS) as SectionType[];
 
-/** Chord `i` of `written` built as the walk slice builds it (CHORD_GRAMMAR §1.9): on the stepping stone, led from the
- *  chord before it in the section, the first from the last. */
-const builtFrom = (written: Written, i: number) => {
+/** Chord `i` of `written` as a section voices it (CHORD_GRAMMAR §1.9, Task 26): the recipe's at `colours`, named by
+ *  the move from the role before it in the section, the first from the last. */
+const builtFrom = (written: Written, i: number, colours: 1 | 2 = 2): BuiltChord => {
   const { key, roles } = written;
-  return stoneChord(roles[i], key, stoneChord(roles[(i + roles.length - 1) % roles.length], key));
+  return { ...voiceChord(roles[i], key, colours), from: `${roles[(i + roles.length - 1) % roles.length]} → ${roles[i]}` };
 };
 
 /** Every song of the grid that plays a section of `type`, with its key and its first such section. */
@@ -586,7 +687,9 @@ describe('the walks (CHORD_GRAMMAR §1.5, §1.7, §1.8, Task 13)', () => {
         songOf(key, n).sections.forEach((section, i) => {
           expect(again.sections[i].chords, `${key} song ${n} #${i}`).toEqual(section.chords);
           if (section.connector) return;
-          expect(section.chords, `${key} song ${n} #${i}`).toEqual(section.written.roles.map((_, c) => builtFrom(section.written, c)));
+          expect(section.chords, `${key} song ${n} #${i}`).toEqual(
+            section.written.roles.map((_, c) => builtFrom(section.written, c, coloursOf(section))),
+          );
         });
       }
     }
@@ -784,7 +887,7 @@ describe('the joins (CHORD_GRAMMAR §1.7, Task 14)', () => {
           section.chords.forEach((chord, c) => {
             const keyOf = section.switched && c < section.switched.at ? section.switched.from : section.written.key;
             const before = c === 0 ? a.chords[a.chords.length - 1] : section.chords[c - 1];
-            expect(chord, `${where} chord ${c}`).toEqual(stoneChord(roles[c], keyOf, before));
+            expect(chord, `${where} chord ${c}`).toEqual({ ...voiceChord(roles[c], keyOf, 2), from: `${before.role} → ${roles[c]}` });
           });
         });
       });
@@ -1830,8 +1933,9 @@ describe('chordAt (spec §1.10; CHORD_GRAMMAR §1.9)', () => {
     expect(run.some((s) => songOf(KEY, s.songIndex).sections[s.section.index]?.connector !== undefined)).toBe(true);
   });
 
-  it('is I in C, as the stepping stone builds it, with no song', () => {
-    const home = heard(stoneChord('I', 'C'));
+  it('is I in C, as the recipe voices it at two colours, with no song', () => {
+    const home = heard(voiceChord('I', 'C', 2));
+    expect(chordAt(undefined, 0, envAt(60)).from).toBe('first pick');
     expect(read(undefined, 0, envAt(60))).toBe(home);
     expect(read(undefined, 977, envAt(60))).toBe(home);
     expect(chordAt(undefined, 0, envAt(60)).leaving).toBe(false);
@@ -2288,9 +2392,9 @@ describe('songOf with a pin (THE_CATALOGUE §1.6, CHORD_GRAMMAR §1.13)', () => 
           expect([connector.type, connector.connector, connector.passes, connector.written, connector.switched], where).toEqual([
             'verseOutro', 'pinned', 1, typed, undefined,
           ]);
-          // Built on the stepping stone in A, led from the verse's last chord.
-          const first = stoneChord('ii7', 'A', section.chords[section.chords.length - 1]);
-          expect(connector.chords, where).toEqual([first, stoneChord('V7', 'A', first)]);
+          // Voiced by the recipe in A, led from the verse's last chord.
+          const first = { ...voiceChord('ii7', 'A', 2), from: `${section.chords[section.chords.length - 1].role} → ii7` };
+          expect(connector.chords, where).toEqual([first, { ...voiceChord('V7', 'A', 2), from: 'ii7 → V7' }]);
           forced += 1;
         });
       });

@@ -7,7 +7,7 @@ import type { MelodyEvent, Robot } from '../../types/Robot';
 import type { MusicPosition } from '../beatClock';
 import { buildClickTrackMelody } from '../clickTrack';
 import { chairEvents, seatChair, type Seat } from '../companySeats';
-import { chordRow, stepInPalette } from '../harmonySystem';
+import { stepInPalette } from '../harmonySystem';
 import {
   calmLimit,
   developMelody,
@@ -39,8 +39,9 @@ vi.mock('../melodyDevelopment', async (importOriginal) => {
 
 const WORLD = '12:68';
 const BPM_TOP = 100;
-const ROW_0 = chordRow(0);
-const ROW_5 = chordRow(5);
+/** The old chord table's rows 0 and 5, fixture palettes since CHORD_GRAMMAR Task 26 (C maj7 with a ninth; Am11). */
+const ROW_0 = ['C', 'G', 'E', 'D', 'B', 'C', 'E', 'G'];
+const ROW_5 = ['A', 'D', 'C', 'G', 'E', 'C', 'A', 'E'];
 const NO_SEATS: ReadonlyMap<string, Seat> = new Map();
 const NO_PARTS: ReadonlyMap<string, Part> = new Map();
 /** The song's place in the setlist (songPlace): the path's trip. */

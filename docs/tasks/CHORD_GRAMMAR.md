@@ -5,9 +5,10 @@ approval). Source intent: [docs/intent/chord-grammar.md](../intent/chord-grammar
 [102](../todo/roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own); Stage 5 of
 [plan.md](../todo/plan.md).
 
-**Status (2026-12-08): Phases 2 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on
-`feature/chord-sweep` (Phase 1, Tasks 1 to 4, not yet merged); Checkpoints A to D reviewed with Crawford and his
-strikes built (Task 23, Results "Gate R2 decisions"); his PRs next, `feature/chord-sweep` first.** Phase 2 found four things for
+**Status (2026-12-08): slices 1 and 2 merged (PRs #687, #688); slice 3 on `feature/chord-recipe`, Tasks 24 to 26
+built (every chord through `voiceChord`, the stone and the twelve rows gone); next, Task 27.** Before that: Phases 2
+to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
+Checkpoints A to D reviewed with Crawford and his strikes built (Task 23, Results "Gate R2 decisions"). Phase 2 found four things for
 him, each in its task's "As built": two moves added so `VI` and `II7` can be reached (Task 5); every pair of keys
 shares a chord on the live table, so `keyMove`'s sharing filter excludes nothing (Task 6); a one-chord join is never
 written (Task 9); the stone's row mapping corrected for `bIII`, `V7` and `IV` (Task 11). Phase 4's are in Results,
@@ -1532,7 +1533,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   (four at one colour). On this table the second colour never decides which spelling wins, as the every-role
   same-name case shows by passing under it.
 
-- [ ] **Task 26: `chordWalk.ts`, `songForm.ts`, `harmonySystem.ts` — every chord through `voiceChord`; the stone and the twelve rows removed**
+- [x] **Task 26: `chordWalk.ts`, `songForm.ts`, `harmonySystem.ts` — every chord through `voiceChord`; the stone and the twelve rows removed**
 
   **Description:** `songForm.ts` builds every section's and connector's `chords` with `voiceChord` at two colours
   (`COLOURS_BY_BAND[BAND_UNTIL_DIAL]`'s one value), the intro variant at one (spec §1.8: plainer whatever the dial
@@ -1548,15 +1549,15 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `voiceChord` of its role in its key at the section's colours (fails: the stone's rows differ).
 
   **Acceptance criteria:**
-  - [ ] Over the grid: every chord's `notes` equal `voiceChord(role, key, colours)`'s for its section (two colours;
+  - [x] Over the grid: every chord's `notes` equal `voiceChord(role, key, colours)`'s for its section (two colours;
         one on an intro variant); every chord's `from` names its move or `first pick`; no `transposed` in any `from`.
-  - [ ] `chordRow`, `CHORD_ROW_COUNT`, `HARMONY_PALETTES`, `stoneChord`, `transposeRow` are gone and `npm run
+  - [x] `chordRow`, `CHORD_ROW_COUNT`, `HARMONY_PALETTES`, `stoneChord`, `transposeRow` are gone and `npm run
         build:types` is clean; `grep -rln "chordRow\b" src` finds nothing.
-  - [ ] The keys and roles of every grid world's songs are unchanged from Task 23's sweep (a case holds a world's
+  - [x] The keys and roles of every grid world's songs are unchanged from Task 23's sweep (a case holds a world's
         labels against pinned values from the slice 2 file).
 
   **Verification:**
-  - [ ] The song files pass, each moved pin named; `npx vitest run src/engine/harmonySystem.test.ts
+  - [x] The song files pass, each moved pin named; `npx vitest run src/engine/harmonySystem.test.ts
         src/engine/chordWalk.test.ts src/systems/chordSweep.test.ts` passes.
 
   **Dependencies:** Task 25.
@@ -1566,6 +1567,37 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `src/systems/chordSweep.ts`, and the song files whose pins move
 
   **Estimated scope:** M (three source files, mostly deletion; pins across the song files)
+
+  **As built:** `songWalks.ts` (where Task 23's review moved the walks and joins, not `songForm.ts`) builds every
+  chord with a new `chordOf(role, key, colours, before?)`: `voiceChord`'s chord, `from` the move from `before`'s role
+  (`vi7 → IV`) or `first pick`; `before`'s notes are handed on, unread until Task 34. `COLOURS_UNTIL_DIAL`
+  (`COLOURS_BY_BAND[BAND_UNTIL_DIAL][0]`, 2) voices every section and connector; an intro walked as the chorus's
+  variant takes the low band's (1). `chordAt` with no song is `chordOf('I', 'C', 2)`. The RED case failed on the
+  intro's first chord (the stone's notes); it and two more live in `songForm.test.ts`'s "every chord through the
+  recipe" describe (every chord of the grid against `voiceChord` and its exact `from`; world 12:68's four songs'
+  labels pinned from the code before the change). The plan's "real row" check in `chordSweep.ts` no longer existed;
+  its only stone read, `sharedName`, reads `voiceChord`'s name. **Beyond the plan's file list:** five test files read
+  `chordRow` as a fixture palette and two sketch harnesses read it (`build:types` covers `scripts/sketch`): single
+  pinned palettes became literal arrays of the old rows (`companySeats.test.ts`'s `CGE`, `melodyRegistry.test.ts`'s
+  `ROW_0`/`ROW_5`); every-row sweeps walk the recipe's chords (`harmonySystem.test.ts` every role in every key at
+  both colours; `companySeats.test.ts` every role in C at one and two colours by turns, 15 chords, because all 360
+  timed its ladder sweep out at 5 s in a full run; `companySeats.worlds.test.ts` and `companyLeads.harness.ts` every
+  role in C at two; `howBusy.harness.ts` I, vi7, IV, V7 in C). `AudioEngine.test.ts`'s "the step reads no
+  chord-table row" (Task 15) describe went with `chordRow`. `scripts/perf/robot-loudness.mjs` read `chordRow` and
+  `chordRowAt` (gone since Task 13, so already broken); it now reads `chordAt(...).notes`. `songForm.pinMemo.test.ts`
+  counts `voiceChord`'s calls and gained a precondition that the count moves. **Pins moved:** `songForm.test.ts`'s
+  oracles (`builtFrom`, the joins' chords, the pinned connector, the no-song chord) now read `voiceChord`;
+  `chordWalk.test.ts`'s stone describe removed, its JSON round trip kept on `voiceChord`; `AudioEngine.test.ts` I in
+  C's slot 4 B → A (melody order, both `PALETTE` fixtures, two comments), world 0:0's intro bVI in Ab spelt `Emaj7`
+  so the announced pitch `Ab4` → `G#4`, and the front company's lead bar a slot higher than co's (`HIGHER`, was
+  `LOWER`: a slot lower its chair sang F#3, Bsus's own slot 7 at one colour, and the precondition failed). **For Gate
+  R3:** (1) III7's flat nine (Crawford's "for now" at Gate R2) is gone: the recipe's dominant 7 takes the ninth, so
+  E7 is `E B G# D F#`; (2) a black-key root takes the other side to the key where its own is awkward (bV7 in C
+  `F#7`, was `Gb7`; bVI in Ab `Emaj7`), one kind of accidental a chord but not a section. Twelve hand-run mutants:
+  eleven killed (each colour choice, each `before`, `from`'s two branches, the no-song chord's key and colours); one
+  survived, the `type === 'intro'` half of the plainer test (only an intro is walked as the chorus's variant), so it
+  was removed. Full suite: 388 files, 16,106 passed, 1 skipped; exit 1 on backlog 66's two `onTaskUpdate` timeouts
+  only. Types (app and sketch), lint (four warnings, none new) and build clean.
 
 - [ ] **Task 27: `harmonySystem.ts`, `companySeats.ts`, `melodyRegistry.ts`, `AudioEngine.ts` — the ladder from chord tones**
 

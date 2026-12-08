@@ -25,8 +25,8 @@ import { songBandsOf } from '../data/bands/resolveBands';
 import type { SongBands } from '../data/bands/bandKeys';
 import { sectionMapsOf } from './songMap';
 import { borrowGroups, endingGroups, layGroups } from './sectionGroups';
-import { connectorTypeOf, labelOf, parseWritten, pick, stoneChord } from './chordWalk';
-import { joined, passChoices, sectionOf, walksFor, wholeBetween } from './songWalks';
+import { connectorTypeOf, labelOf, parseWritten, pick } from './chordWalk';
+import { chordOf, COLOURS_UNTIL_DIAL, joined, passChoices, sectionOf, walksFor, wholeBetween } from './songWalks';
 import type { SongWhere, WalkedType } from './songWalks';
 import type { Robot } from '../types/Robot';
 import type {
@@ -826,7 +826,7 @@ const playing = ({ leaving: _row, ...chord }: BuiltChord): PlayedChord => ({ ...
  * before the section's first bar, its first chord; with no song, `I` in C.
  */
 export function chordAt(song: SongState | undefined, measure: number, env: SongEnv): PlayedChord {
-  if (!song) return playing(stoneChord('I', 'C'));
+  if (!song) return playing(chordOf('I', 'C', COLOURS_UNTIL_DIAL));
   const at = stepSong(song, measure, env, []);
   const sections = songOf(env.worldKey, at.songIndex, env.pin).sections;
   const section = sections[at.section.index];

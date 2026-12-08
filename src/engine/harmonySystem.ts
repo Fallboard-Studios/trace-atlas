@@ -5,46 +5,13 @@ import type { BuiltChord } from '../types/song';
 // ========================================
 // TYPES
 // ========================================
-// Exactly 8 note-name strings (no octave digit) per palette entry.
+// Exactly 8 note-name strings (no octave digit) per chord: voiceChord's eight slots.
 // Octave is determined per-robot at spawn time; melody events store note index + octave separately.
 export type EighthNotes = [string, string, string, string, string, string, string, string];
 
 // ========================================
-// CONSTANTS
-// ========================================
-// 12 structurally-unique palettes, the chord table a progression names by row (docs/specs/SONG_FORM.md §1.3). Copied
-// verbatim from the old TIME_PITCHES[0..11] (hours 12-23 were byte-for-byte duplicates of 0-11 and are dropped, not
-// re-derived, by this restructuring). See docs/specs/archive/HARMONY_PALETTE_SEQUENCING.md. Until roadmap 97 the rows
-// were played in a lap, two measures each.
-const HARMONY_PALETTES: EighthNotes[] = [
-  ['C', 'G', 'E', 'D', 'B', 'C', 'E', 'G'],
-  ['C', 'G', 'F', 'D', 'A', 'C', 'F', 'F'],
-  ['D', 'A', 'F', 'D', 'A', 'C', 'F', 'D'],
-  ['F', 'G', 'B', 'D', 'G', 'D', 'G', 'G'],
-  ['G', 'D', 'B', 'A', 'B', 'D', 'A', 'G'],
-  ['A', 'D', 'C', 'G', 'E', 'C', 'A', 'E'],
-  ['Bb', 'D', 'C', 'G', 'F', 'C', 'Bb', 'F'],
-  ['Bb', 'Eb', 'C', 'G', 'F', 'D', 'Bb', 'Eb'],
-  ['Ab', 'Eb', 'C', 'G', 'Ab', 'D', 'Ab', 'Eb'],
-  ['Db', 'F', 'C', 'Ab', 'Bb', 'Db', 'Ab', 'F'],
-  ['B', 'F#', 'D#', 'C#', 'A', 'B', 'D#', 'F#'],
-  ['E', 'C', 'G#', 'D', 'Bb', 'E', 'G#', 'B'],
-];
-
-// ========================================
 // EXPORTS
 // ========================================
-
-/** Rows in the chord table: a progression names rows 0 to CHORD_ROW_COUNT - 1 (docs/specs/SONG_FORM.md §1.3). */
-export const CHORD_ROW_COUNT = HARMONY_PALETTES.length;
-
-/**
- * One row of the chord table, as a copy of its eight note names (docs/specs/SONG_FORM.md §1.3, §1.10). A row outside
- * 0 to CHORD_ROW_COUNT - 1 wraps round the table either way, so no read is undefined.
- */
-export function chordRow(row: number): string[] {
-  return [...HARMONY_PALETTES[((row % CHORD_ROW_COUNT) + CHORD_ROW_COUNT) % CHORD_ROW_COUNT]];
-}
 
 /** Semitones above C per letter; an accidental moves it (pitchClass). */
 const LETTER_SEMITONES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -211,7 +178,7 @@ export function stepInPalette(
 /**
  * A chord's ladder (docs/specs/COMPANY_MELODY.md §1.5; the parts bin's, roadmap 95 C1): the slots of its distinct
  * pitch classes, lowest to highest from C, each the first slot that holds it, so stepInPalette's classes as slots.
- * Four to six rungs on today's table. One octave and no wrap of its own: a chair walks it octave on octave
+ * Four or five rungs on the recipe's chords. One octave and no wrap of its own: a chair walks it octave on octave
  * (companySeats' chairSlot). Pure.
  */
 export function chordLadder(palette: readonly string[]): number[] {

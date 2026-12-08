@@ -6,8 +6,8 @@
 // checks that hold on them. Read from songOf, nothing else: no store, no clock, no BeatClock, no Tone. The walk slice's
 // sweep (Task 19): the reasons are still "as written" until the recipe (Task 28).
 // scripts/sketch/chordGrammar.harness.ts prints it.
-import { chordsOf, concrete, connectorTypeOf, fifthsBetween, labelOf, movesDirect, roleIn, sharesChord, stoneChord } from '../engine/chordWalk';
-import { pitchClass } from '../engine/harmonySystem';
+import { chordsOf, concrete, connectorTypeOf, fifthsBetween, labelOf, movesDirect, roleIn, sharesChord } from '../engine/chordWalk';
+import { pitchClass, voiceChord } from '../engine/harmonySystem';
 import { holdFor, setlistSize, songOf } from '../engine/songForm';
 import { BAND_UNTIL_DIAL, KEY_STEPS_BY_BAND } from '../constants';
 import { ROLES, roleOf, type KeyName, type Role } from '../data/chordRoles';
@@ -26,7 +26,7 @@ export const SWEEP_BPM = 100;
 export type SlotReason = 'skeleton' | 'colour' | 'back';
 
 /** One chord of a section: its place in the section, its role, its name, its eight notes with a reason a slot, and
- *  the move it came from ('first pick' or 'vi7 → IV', and the row it was cut from). */
+ *  the move it came from ('first pick' or 'vi7 → IV'). */
 export interface SweepChord {
   place: number;
   role: string;
@@ -166,7 +166,7 @@ export interface SweepFault {
 
 /** A row's notes: eight. */
 const ROW_NOTES = 8;
-/** Distinct pitch classes a row may hold: four to six (today's twelve rows hold four, five or six). */
+/** Distinct pitch classes a row may hold: four to six (the recipe's chords hold four or five). */
 const DISTINCT_MIN = 4;
 const DISTINCT_MAX = 6;
 
@@ -533,11 +533,11 @@ const percent = (share: number) => `${(share * 100).toFixed(1)} %`;
 const STEP_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
 
 /** The first chord of `from`, by the table's order, that `to` owns too (§1.7: the same root and third), named in
- *  `from`. */
+ *  `from` (as the recipe spells it; a name holds at either number of colours). */
 function sharedName(from: KeyName, to: KeyName): string {
   const ofTo = new Set(chordsOf(to).map((c) => c.root * 12 + c.third));
   const at = chordsOf(from).findIndex((c) => ofTo.has(c.root * 12 + c.third));
-  return at < 0 ? 'nothing' : stoneChord(ROLES[at].name, from).name;
+  return at < 0 ? 'nothing' : voiceChord(ROLES[at].name, from, 2).name;
 }
 
 /** A key move's words: kept, or moved, how far and on what chord. */

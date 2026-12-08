@@ -17,7 +17,8 @@ import {
   type SweepWorld,
 } from './chordSweep';
 import { SIM_SEED_COORDS } from './lifecycleSim';
-import { fifthsBetween, labelOf, sharesChord, stoneChord } from '../engine/chordWalk';
+import { fifthsBetween, labelOf, sharesChord } from '../engine/chordWalk';
+import { voiceChord } from '../engine/harmonySystem';
 import { holdFor, setlistSize, songOf } from '../engine/songForm';
 import { roleOf, type KeyName } from '../data/chordRoles';
 import { BAND_UNTIL_DIAL, KEY_STEPS_BY_BAND } from '../constants';
@@ -42,14 +43,16 @@ const AS_WRITTEN: SlotReason[] = [
   'back',
 ];
 
-/** Role `role` in C as the stepping stone builds it: a chord the checks pass. */
-const built = (role: string) => stoneChord(role, 'C');
+/** Role `role` of `key` as the recipe voices it at two colours (Task 26), a first pick: a chord the checks pass. */
+const voiced = (role: string, key: KeyName) => ({ ...voiceChord(role, key, 2), from: 'first pick' });
+/** Role `role` in C, voiced. */
+const built = (role: string) => voiced(role, 'C');
 /** Its eight notes, a copy. */
 const notesOf = (role: string) => [...built(role).notes];
 
-/** Role `role` of `key` as the sweep reads a chord at `place`: the stepping stone's chord, the reasons as written. */
+/** Role `role` of `key` as the sweep reads a chord at `place`: the recipe's chord, the reasons as written. */
 const chordAt = (role: string, key: KeyName, place: number): SweepChord => {
-  const chord = stoneChord(role, key);
+  const chord = voiced(role, key);
   return { place, role, name: chord.name, notes: [...chord.notes], reasons: [...AS_WRITTEN], from: chord.from };
 };
 
@@ -171,7 +174,7 @@ describe('sweepChecks (Task 1)', () => {
     expect(faults).toEqual([]);
   });
 
-  it('lists nothing on a song of chords as the stepping stone builds them', () => {
+  it('lists nothing on a song of chords as the recipe voices them', () => {
     expect(sweepChecks(fixture([notesOf('I'), notesOf('IV'), notesOf('V'), notesOf('ii7')]))).toEqual([]);
   });
 
@@ -530,7 +533,7 @@ describe('sweepTallies (Task 2)', () => {
 // THE WALK SLICE'S COLUMNS, CHECKS AND TALLIES (Task 19)
 // ========================================
 
-/** A section of `type` in `key` playing `roles` (Task 19's fixtures), its chords as the stepping stone builds them. A
+/** A section of `type` in `key` playing `roles` (Task 19's fixtures), its chords as the recipe voices them. A
  *  connector `switched` reads its first `at` roles in `from`; its label names both keys, as sweepSong's does. */
 function walkSection(type: SweepSection['type'], key: KeyName, roles: string[], more: Partial<SweepSection> = {}): SweepSection {
   const switched = more.switched;

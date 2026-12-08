@@ -211,16 +211,17 @@ async function installProbe(makeReader) {
     const [lowest, highest] = robot.octaveRange;
     const middle = Math.floor((lowest + highest) / 2);
 
-    const held = [{ note: `${harmony.chordRow(0)[0]}${middle}`, duration: HELD_SECONDS, time: START, velocity: VELOCITY_BASELINE }];
+    const env = { bpm, worldKey };
+    // The held note: the root of the no-song chord, I in C (chordAt with no song).
+    const held = [{ note: `${form.chordAt(undefined, 0, env).notes[0]}${middle}`, duration: HELD_SECONDS, time: START, velocity: VELOCITY_BASELINE }];
 
     const home = regen.composeRobotMelody(robot, worldKey);
     const byStep = homeEntries(`loudness-${worldKey}-${index}`, home, robot, worldKey, bpmTop);
     // The world's opener from measure 0 (roadmap 97): each measure plays the chord of its section, as the engine reads it.
-    const env = { bpm, worldKey };
     const opener = form.openSong(0, env, []);
     const own = [];
     for (let measure = 0; measure < OWN_MEASURES; measure++) {
-      const palette = harmony.chordRow(form.chordRowAt(opener, measure, env));
+      const palette = form.chordAt(opener, measure, env).notes;
       for (let step = 1; step <= 16; step++) {
         for (const { event, isGroupAccent } of byStep[step]) {
           const note = noteOf(robot, event, isGroupAccent, palette, sixteenth, START + (measure * 16 + step - 1) * sixteenth);
