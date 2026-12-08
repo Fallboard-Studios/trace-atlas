@@ -36,7 +36,7 @@ import { songBandsOf } from '../data/bands/resolveBands';
 import type { SongBands } from '../data/bands/bandKeys';
 import { placeName, sectionMapsOf } from './songMap';
 import { borrowGroups, endingGroups, layGroups } from './sectionGroups';
-import { breathOf, concrete, connectorOf, connectorTypeOf, keyMove, labelOf, parseWritten, stoneChord, walkOf } from './chordWalk';
+import { breathOf, concrete, connectorOf, connectorTypeOf, keyMove, labelOf, parseWritten, pick, stoneChord, walkOf } from './chordWalk';
 import type { Robot } from '../types/Robot';
 import type {
   BuiltChord,
@@ -152,9 +152,6 @@ const CONNECTOR_TYPES: readonly SectionType[] = ['verseIntro', 'verseOutro', 'ch
 
 /** No connector forced: a song with no connector type pinned. */
 const NONE_FORCED: ReadonlyMap<SectionType, Written> = new Map();
-
-/** An even pick from `list` on a draw from 0 to 1. */
-const pick = <T>(list: readonly T[], draw: number): T => list[Math.min(list.length - 1, Math.floor(draw * list.length))];
 
 /** A whole number from `min` to `max`, evenly, on a draw from 0 to 1. */
 const wholeBetween = (min: number, max: number, draw: number): number =>

@@ -19,8 +19,8 @@ import type { BuiltChord, SectionType, SongSection, Written } from '../types/son
 /** Semitones from a chord's root to its third (spec §1.7: a sus chord's "third" is its fourth). */
 const THIRD_OF: Record<Quality, number> = { major: 4, major7: 4, dominant7: 4, minor7: 3, sus: 5 };
 
-/** An even pick of `count` on one draw: 0 to count − 1. */
-const pickOf = (count: number, draw: number): number => Math.min(count - 1, Math.floor(draw * count));
+/** An even pick from `list` on a draw from 0 to 1: the walk's, the joins' and the song form's one pick. */
+export const pick = <T>(list: readonly T[], draw: number): T => list[Math.min(list.length - 1, Math.floor(draw * list.length))];
 
 /** The chords of `key` by the table's roles, as root and third pitch classes (spec §1.7). */
 export function chordsOf(key: KeyName, table: readonly Role[] = ROLES): { root: number; third: number }[] {
@@ -62,8 +62,8 @@ export function keyMove(
     (key) => key !== before && fifthsBetween(before, key) <= steps && sharesChord(before, key, table)
   );
   if (reach.length === 0) return before;
-  const pick = rand();
-  return keep < KEY_KEPT_ODDS ? before : reach[pickOf(reach.length, pick)];
+  const draw = rand();
+  return keep < KEY_KEPT_ODDS ? before : pick(reach, draw);
 }
 
 /** The fallback when no walk cycles (spec §1.5, step 4). */
@@ -77,7 +77,7 @@ function tryWalk(
   rand: () => number
 ): string[] | undefined {
   const inPool = new Map(pool.map((r) => [r.name, r]));
-  const first = pool[pickOf(pool.length, rand())];
+  const first = pick(pool, rand());
   const roles = [first];
   for (let k = 1; k < count; k++) {
     const before = roles[k - 1];
@@ -87,7 +87,7 @@ function tryWalk(
       .filter((r): r is Role => r !== undefined);
     if (cycle && k === count - 1) options = options.filter((r) => r.next.includes(first.name));
     if (options.length === 0) return undefined;
-    roles.push(options[pickOf(options.length, rand())]);
+    roles.push(pick(options, rand()));
   }
   return roles.map((r) => r.name);
 }
@@ -264,7 +264,7 @@ export function connectorOf(
     if (why === 'lifted' && distance <= DISTANCE_BY_BAND[band]) break;
     const paths = shortestPaths(leaving, from, arrivingRole, to, distance, table);
     if (paths.length > 0) {
-      const path = paths[pickOf(paths.length, rand())];
+      const path = pick(paths, rand());
       return { written: { key: to, roles: path.roles }, why, ...withSwitch(path) };
     }
   }
@@ -292,9 +292,9 @@ export function breathOf(
     inBand.filter((r) => first.next.includes(r.name) && r.next.includes(target.name));
   const firsts = inBand.filter((r) => seconds(r).length > 0);
   if (firsts.length === 0) return undefined;
-  const first = firsts[pickOf(firsts.length, rand())];
+  const first = pick(firsts, rand());
   const options = seconds(first);
-  const second = options[pickOf(options.length, rand())];
+  const second = pick(options, rand());
   return { written: { key: to, roles: [first.name, second.name] }, why: 'breath' };
 }
 
