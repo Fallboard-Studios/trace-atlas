@@ -1251,7 +1251,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   for his word. The cost: `songOf` about 24 times (under 1 ms median, once a world), the step's chord read about 3
   times (under 1 µs). The `main` side ran in a scratch worktree of c89a565f, removed after.
 
-- [ ] **Task 21: `docs/reference/CHORD_GRAMMAR_SHEET.md` — the sheet; `CATALOGUE_SHEET.md` removed at his word**
+- [x] **Task 21: `docs/reference/CHORD_GRAMMAR_SHEET.md` — the sheet; `CATALOGUE_SHEET.md` removed at his word**
 
   **Description:** The new sheet (A24): the roles table as the code holds it (each row's name, chord in C, recipe,
   distance, sections, next, ends), the bridge column, the twelve keys and how a role becomes a chord in one (the
@@ -1265,9 +1265,9 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every role, move, key and constant named in the sheet matches `chordRoles.ts` and `constants/index.ts` as
+  - [x] Every role, move, key and constant named in the sheet matches `chordRoles.ts` and `constants/index.ts` as
         shipped (spot-checked row by row).
-  - [ ] The pin examples parse by `parseWritten` (checked by hand in a test run or the dev console).
+  - [x] The pin examples parse by `parseWritten` (checked by hand in a test run or the dev console).
 
   **Verification:**
   - [ ] Manual review; links resolve.
@@ -1277,6 +1277,21 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   **Files:** `docs/reference/CHORD_GRAMMAR_SHEET.md`, `docs/reference/CATALOGUE_SHEET.md` (removed at his word)
 
   **Estimated scope:** S (docs only)
+
+  **As built:** The sheet holds the words, the roles table row by row from `ROLES` (with each role's chord in C, its
+  quality, distance, sections, next and ends), the bridge column (written, played from Task 35), the chord grammar
+  constants, how a song is walked and joined, how a role becomes a chord (the recipe a stub: the stepping stone voices
+  today), how to read the sweep and its marks, a table of strikes (what reads wrong, which field or constant to edit),
+  and how to pin a section and a connector with a link for each preset. **`CATALOGUE_SHEET.md` is kept:** Q14's
+  default is "replaced and deleted", but this task and the spec's "ask first" list leave the deletion, and the
+  repointing of `CLAUDE.md`'s SONG_SYSTEM line and SONG_SYSTEM.md's five links, to his word; the new sheet's head says
+  the old one is superseded. **The pin examples,** run through `parsePinParam`, `parseWritten` and `pinFaults` under
+  `vite-node`: `verse:A:I-ii7-V-I`, `chorus:Eb:vi7-IV-I-V` and `verseOutro:A:ii7-V7` parse with no fault; `verse:A:
+  I-bIII-IV-I` warns `pin: verse plays I → bIII, a move the table lacks`; `verse:a:I-ii7` and `verse:A:I-vii` are
+  ignored with a warning; the verseOutro pin is forced at Kryndara's opener's verse-to-chorus join. **Found, for
+  him:** a pinned section of two passes whose last role does not lead to its first is played without a warning
+  (`pinFaults` reads the typed moves, not the cycle), and the spec's own example `verse:A:I-ii7-V-I` is one: its
+  second pass starts `I` after `I`. Links resolve; the manual read is his.
 
 - [ ] **Task 22: `SONG_SYSTEM.md`, `HARMONY_SYSTEM.md`, `PROCEDURAL_GENERATION.md`, `ROBOT_LIFECYCLE.md` — the form on walks**
 
