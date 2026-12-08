@@ -1349,7 +1349,7 @@ Run 2026-12-06 on `feature/catalogue-pin` at Task 10 (3b66808c):
   read is `cb=Cce(window.location.search,Kb)` with `Kb=!1`, so `readSongPin` hands back `null` whatever the query
   says. Task 1's cases hold the same with the flag off. The built bundle was not served under the three links.
 - **The Look on the dev server: not seen by Claude.** The three links on the
-  [writing sheet](../reference/CATALOGUE_SHEET.md#how-to-pin-one) (Kryndara `chorus:lift`, Vessport Null
+  writing sheet (`CATALOGUE_SHEET.md`, since removed: roadmap 102) (Kryndara `chorus:lift`, Vessport Null
   `bridge:far-side`, Halcyon Drift `verseOutro:pre-chorus`) and Kryndara with no pin are his to open at the listen.
   Tasks 4 to 6 hold what they should show: the start on the pinned section, the song line's tail, the chord line.
 - **His listen: signed off 2026-12-07.** His words, for every gate still open on both branches at once: "i've

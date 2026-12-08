@@ -663,7 +663,7 @@ at three widths passed on 2026-11-15 (Fleet Params, then the robot, company and 
 
 - **Handed to the chord-progression revamp** ([plan.md](plan.md) Stage 5, Crawford's decision of 2026-12-07; roadmap
   [102](#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own) since its interview the same
-  day): the batches from the [writing sheet](../reference/CATALOGUE_SHEET.md)
+  day): the batches from the writing sheet (`CATALOGUE_SHEET.md`, removed at 102's Q14)
   and the 28 aim; Task 34 of the [plan](../tasks/THE_CATALOGUE.md) (the tidy of unused chord rows); and the
   [spec](../specs/THE_CATALOGUE.md#74-questions-for-crawford)'s ten questions, never answered one by one (both
   branches stand on their defaults; Q3, every chord the same length, and Q4, the voicing rule, are the two a change
@@ -718,5 +718,5 @@ slices with the sweep rerun on each, the listen (101's done line) at the end.
   40, 80 and 160 BPM, past the 70 s the catalogue met; the song run's worked table (`WORKED_CHORDS`) no longer
   measures this form; `pinFaults` does not check a pinned section's cycle (`verse:A:I-ii7-V-I` plays `I` then `I`
   across a pass).
-- Waiting on his word: CLAUDE.md's Melody Logic reworded (the spec's §1.16, Q13), and the superseded
-  [`CATALOGUE_SHEET.md`](../reference/CATALOGUE_SHEET.md) removed (Q14).
+- Waiting on his word: CLAUDE.md's Melody Logic reworded (the spec's §1.16, Q13). The superseded
+  `CATALOGUE_SHEET.md` is removed (Q14, his word at Gate R2).

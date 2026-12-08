@@ -62,7 +62,7 @@ the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,   
 | [`src/systems/chordSweep.ts`](../src/systems/chordSweep.ts) | The chord sweep (roadmap 102): `sweepSong`, `sweepWorld`, `sweepWorlds`, `sweepChecks`, `sweepTallies`, `formatSweep`, `SWEEP_BPM` |
 | [`scripts/sketch/songRun.harness.ts`](../scripts/sketch/songRun.harness.ts), [`scripts/sketch/howBusy.harness.ts`](../scripts/sketch/howBusy.harness.ts), [`scripts/sketch/chordGrammar.harness.ts`](../scripts/sketch/chordGrammar.harness.ts) | The song run, `npm run sketch:songs`; the busy run, `npm run sketch:busy`; the sweep, `npm run sketch:chords` |
 | [`src/components/debug/hudLines.ts`](../src/components/debug/hudLines.ts) | The `?debug` overlay's song line (with its tails), chord line and busy line |
-| [`docs/reference/CHORD_GRAMMAR_SHEET.md`](reference/CHORD_GRAMMAR_SHEET.md) | The chord grammar's sheet (roadmap 102): the words, the roles table, the numbers, how a song is walked, how to read the sweep and strike a reason, how to pin one. It supersedes the catalogue's writing sheet ([`CATALOGUE_SHEET.md`](reference/CATALOGUE_SHEET.md)), which is kept until Crawford says |
+| [`docs/reference/CHORD_GRAMMAR_SHEET.md`](reference/CHORD_GRAMMAR_SHEET.md) | The chord grammar's sheet (roadmap 102): the words, the roles table, the numbers, how a song is walked, how to read the sweep and strike a reason, how to pin one. It replaced the catalogue's writing sheet (`CATALOGUE_SHEET.md`, removed at the chord grammar spec's Q14) |
 
 `songForm.ts`, `chordWalk.ts`, `songMap.ts` and `sectionGroups.ts` are pure: no store, no clock, no Tone, no GSAP.
 They import one way, `songForm.ts` → `sectionGroups.ts` → `songMap.ts`, with `songForm.ts` → `chordWalk.ts` beside

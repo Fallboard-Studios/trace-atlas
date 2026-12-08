@@ -4,9 +4,9 @@ What to have in front of you when reading the chord sweep and striking what it s
 [plan.md](../todo/plan.md)). It is kept true as the table changes: every strike updates it on the branch that makes
 it.
 
-**This sheet supersedes [the catalogue's writing sheet](CATALOGUE_SHEET.md),** whose chord table and twelve
-progressions the walks replaced. That sheet stays until Crawford says it goes (the spec's Q14), with the links to it
-in `CLAUDE.md` and [SONG_SYSTEM.md](../SONG_SYSTEM.md).
+**This sheet replaced the catalogue's writing sheet** (`CATALOGUE_SHEET.md`), whose chord table and twelve
+progressions the walks replaced. That sheet was removed at Gate R2 (Crawford, 2026-12-08, the spec's Q14); it is in
+the git history.
 
 - The record of what was decided: [the intent](../intent/chord-grammar.md). The design:
   [the spec](../specs/CHORD_GRAMMAR.md), §1.3 to §1.15. The plan and its Results:

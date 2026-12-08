@@ -192,7 +192,8 @@ to or renumbered: they go whole at the recipe slice.
 
 Roadmap 101's way, kept here for the rows' history (the catalogue, [spec](specs/THE_CATALOGUE.md) §1.3): Crawford
 wrote progressions as chord names, a name the table did not hold became a new row at the end, and the rows with their
-names were on the [writing sheet](reference/CATALOGUE_SHEET.md), which the chord grammar's sheet supersedes.
+names were on the writing sheet (`CATALOGUE_SHEET.md`, removed at roadmap 102's Q14), which the chord grammar's
+[sheet](reference/CHORD_GRAMMAR_SHEET.md) replaced.
 
 **The voicing rule** (a draft, Claude's; the catalogue spec's Q4). The stone's three written rows follow it, and the
 recipe slice replaces it with the recipes (the chord grammar spec's §1.9). Where a voicing starts; his ear corrects it. It is the

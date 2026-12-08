@@ -2105,7 +2105,8 @@ answer would have moved stays beside it, for the record.
     the typed section to the world's own and `pinFaults` says so.
 13. **CLAUDE.md (Q13).** Default: §1.16's sentence and the reference lines, committed on his word (Task 39).
 14. **The writing sheet (Q14).** Default: replaced and deleted (Task 21). *Kept as history:* Task 21 leaves it with a
-    superseded line.
+    superseded line. **Decided at Gate R2 (Crawford, 2026-12-08): deleted,** its links in the live docs made plain
+    text or pointed at the chord grammar's sheet.
 15. **The sweep's worlds (Q15).** Default: the three presets and the grid's first hundred at 100 BPM under Classic
     (Task 3). Another tempo, every theme or the whole grid is a change to the harness's constants.
 
