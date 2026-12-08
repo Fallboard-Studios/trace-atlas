@@ -36,7 +36,7 @@ import { songBandsOf } from '../data/bands/resolveBands';
 import type { SongBands } from '../data/bands/bandKeys';
 import { placeName, sectionMapsOf } from './songMap';
 import { borrowGroups, endingGroups, layGroups } from './sectionGroups';
-import { keyMove, labelOf, parseWritten, stoneChord, walkOf } from './chordWalk';
+import { breathOf, concrete, connectorOf, connectorTypeOf, keyMove, labelOf, parseWritten, stoneChord, walkOf } from './chordWalk';
 import type { Robot } from '../types/Robot';
 import type {
   BuiltChord,
@@ -279,6 +279,57 @@ function chordsOf(written: Written): BuiltChord[] {
   return roles.map((role, i) => stoneChord(role, key, stoneChord(roles[(i + roles.length - 1) % roles.length], key)));
 }
 
+/** Where a song is drawn: its world's key and its place in the setlist (0 the opener), which its joins' streams are
+ *  keyed on (CHORD_GRAMMAR §1.7). */
+interface SongWhere {
+  worldKey: string;
+  place: number;
+}
+
+/**
+ * The connector at the join from `a` to `b` in the song at `where` (CHORD_GRAMMAR §1.7), or none. None where
+ * connectorTypeOf names no type (two choruses in a row are one section's loop). Else connectorOf from `a`'s last chord
+ * in its key to `b`'s first in its, on the join's stream `${worldKey}:song:${placeName}:join:${fromType}-${toType}`
+ * (so a join that recurs in a song lays the same connector), and at a direct join breathOf on the same stream; the
+ * band is BAND_UNTIL_DIAL. A connector plays once, its chords built on the stepping stone, the first led from `a`'s
+ * last, each role in the key its reading is in.
+ */
+function joinBetween(where: SongWhere, a: SongSection, b: SongSection): SongSection | undefined {
+  const type = connectorTypeOf(a.type, b.type);
+  if (!type) return undefined;
+  const rand = alea(`${where.worldKey}:song:${placeName(where.place)}:join:${a.type}-${b.type}`);
+  const from = a.written.key;
+  const to = b.written.key;
+  const leaving = concrete(a.written.roles[a.written.roles.length - 1], from);
+  const arriving = concrete(b.written.roles[0], to);
+  const found =
+    connectorOf(leaving, from, arriving, to, BAND_UNTIL_DIAL, rand, b.written.roles.slice(-2)) ??
+    breathOf(arriving, to, BAND_UNTIL_DIAL, rand);
+  if (!found) return undefined;
+  const { written, why, switchAt } = found;
+  const chords: BuiltChord[] = [];
+  written.roles.forEach((role, i) => {
+    const key = switchAt !== undefined && i < switchAt ? from : to;
+    chords.push(stoneChord(role, key, chords[i - 1] ?? a.chords[a.chords.length - 1]));
+  });
+  return {
+    type,
+    written: { key: written.key, roles: [...written.roles] },
+    chords,
+    connector: why,
+    passes: 1,
+    ...(switchAt !== undefined ? { switched: { from, at: switchAt } } : {}),
+  };
+}
+
+/** `sections` with each join's connector laid between its two sections (joinBetween). */
+const joined = (where: SongWhere, sections: readonly SongSection[]): SongSection[] =>
+  sections.flatMap((section, i) => {
+    const next = sections[i + 1];
+    const connector = next ? joinBetween(where, section, next) : undefined;
+    return connector ? [section, connector] : [section];
+  });
+
 /** A section of `type` playing `walked` for `passes` (CHORD_GRAMMAR §1.3, §1.9): its written progression, its chords,
  *  its passes and the intro's or outro's marks. */
 function sectionOf(type: SectionType, walked: WalkedType, passes: number): SongSection {
@@ -307,11 +358,12 @@ function drawSong(
   shape: SongShape,
   walked: ReadonlyMap<SectionType, WalkedType>,
   opener: boolean,
+  where: SongWhere,
 ): Drawn {
   const chorus = rand();
   const sections = shape.sections.map(() => rand());
   const draws: SongDraws = { chorus, sections, ending: rand(), doubled: rand(), opener };
-  return { shape, walked, draws, song: songFrom(shape, walked, draws) };
+  return { shape, walked, draws, where, song: songFrom(shape, walked, draws, where) };
 }
 
 /** A song's own draws as its stream settled, after any redraw: what its passes, its ending and its doubled chorus are
@@ -330,6 +382,7 @@ interface Drawn {
   shape: SongShape;
   walked: ReadonlyMap<SectionType, WalkedType>;
   draws: SongDraws;
+  where: SongWhere;
   song: Song;
 }
 
@@ -372,11 +425,15 @@ function endingOn(draw: number): SongEnding {
  * A pin's `over` goes over the roll, rules and all (THE_CATALOGUE §1.6): its ending is every song's, the opener's
  * included, and its double doubles the last of a song's own choruses (not the ending chorus) wherever it has two,
  * whatever its ending.
+ *
+ * Last, each join's connector is laid in between its two sections (CHORD_GRAMMAR §1.7, joinBetween), the ending
+ * chorus's and the doubled chorus's joins read as any other.
  */
 function songFrom(
   shape: SongShape,
   walked: ReadonlyMap<SectionType, WalkedType>,
   draws: SongDraws,
+  where: SongWhere,
   over: PinnedRoll = {},
 ): Song {
   const chorus = shape.sections.includes('chorus') ? walked.get('chorus') : undefined;
@@ -397,7 +454,7 @@ function songFrom(
     const last = choruses[choruses.length - 1];
     sections[last] = { ...sections[last], passes: 2 * sections[last].passes, doubled: true };
   }
-  return { shapeId: shape.id, sections, ending };
+  return { shapeId: shape.id, sections: joined(where, sections), ending };
 }
 
 /** Whether two songs are alike (CHORD_GRAMMAR §1.12): their shape, ending, and every section's label and passes. */
@@ -447,16 +504,17 @@ function setlistOf(worldKey: string): Setlist {
     const slotRand = alea(`${worldKey}:song:slot:${i}`);
     const shape = order[i % order.length];
     const walked = walksFor(worldKey, i + 1, shape);
-    let song = drawSong(slotRand, shape, walked, false);
+    const where = { worldKey, place: i + 1 };
+    let song = drawSong(slotRand, shape, walked, false, where);
     for (let redraws = 0; slots.some((earlier) => sameSong(earlier.song, song.song)); redraws += 1) {
       if (redraws === SLOT_REDRAWS_MAX) {
         throw new Error(`songForm: slot ${i} of ${worldKey} matched an earlier song ${SLOT_REDRAWS_MAX} times; the tables allow too few ${shape.id} songs`);
       }
-      song = drawSong(slotRand, shape, walked, false);
+      song = drawSong(slotRand, shape, walked, false, where);
     }
     slots.push(song);
   }
-  const opener = drawSong(alea(`${worldKey}:song:opener`), OPENER, walksFor(worldKey, 0, OPENER), true);
+  const opener = drawSong(alea(`${worldKey}:song:opener`), OPENER, walksFor(worldKey, 0, OPENER), true, { worldKey, place: 0 });
   const setlist = { opener, slots, openerAs: new Map<string, Drawn>() };
   setlistsByKey.set(worldKey, setlist);
   return setlist;
@@ -483,7 +541,7 @@ export function songOf(worldKey: string, songIndex: number, pin?: SongPin | null
   if (pinned.size > 0 || over.ending || over.doubled) {
     const walked = new Map(drawn.walked);
     for (const [type, written] of pinned) walked.set(type, { written });
-    song = songFrom(drawn.shape, walked, drawn.draws, over);
+    song = songFrom(drawn.shape, walked, drawn.draws, drawn.where, over);
   }
   return { ...song, sections: song.sections.map((s) => ({ ...s })) };
 }
@@ -512,7 +570,7 @@ function openerIn(worldKey: string, setlist: Setlist, shape: SongShape): Drawn {
   if (shape === OPENER) return setlist.opener;
   let drawn = setlist.openerAs.get(shape.id);
   if (!drawn) {
-    drawn = drawSong(alea(`${worldKey}:song:opener`), shape, walksFor(worldKey, 0, shape), true);
+    drawn = drawSong(alea(`${worldKey}:song:opener`), shape, walksFor(worldKey, 0, shape), true, { worldKey, place: 0 });
     setlist.openerAs.set(shape.id, drawn);
   }
   return drawn;

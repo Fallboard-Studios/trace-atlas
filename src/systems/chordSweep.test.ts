@@ -41,17 +41,20 @@ const built = (role: string) => stoneChord(role, 'C');
 const notesOf = (role: string) => [...built(role).notes];
 
 describe('sweepSong (Task 1)', () => {
-  it('gives the opener of Kryndara as its five sections, each labelled by its written progression and its chords as built', () => {
+  it('gives the opener of Kryndara as its seven sections, the joins included, each labelled by its written progression and its chords as built', () => {
     const song = songOf(KRYNDARA, 0);
     const swept = sweepSong(KRYNDARA, 0);
     expect(swept.worldKey).toBe(KRYNDARA);
     expect(swept.songIndex).toBe(0);
     expect(swept.shapeId).toBe('opener');
     expect(swept.ending).toBe(song.ending);
+    // The opener's five, and the two connectors its joins lay (CHORD_GRAMMAR §1.7).
     expect(swept.sections.map((s) => s.type)).toEqual([
       'intro',
+      'chorusIntro',
       'chorus',
       'verse',
+      'verseOutro',
       'chorus',
       'outro',
     ]);

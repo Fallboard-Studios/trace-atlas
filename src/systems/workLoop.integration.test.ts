@@ -515,8 +515,9 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
   }
 
   // HOW_BUSY Task 13 re-pinned this from the intro's bar line: in this world the freelancer is out behind the company
-  // in the chorus, so nobody goes in there. The chorus is laid by hand with the company alone out (a chorus whose group
-  // behind stays home), and the form lays the verse, which has the freelancer alone out.
+  // in the chorus, so nobody goes in there. The chorusOutro the join after the chorus lays (CHORD_GRAMMAR Task 14),
+  // which borrows the chorus's players, is laid by hand with the company alone out (a chorus whose group behind stays
+  // home), and the form lays the verse, which has the freelancer alone out.
   it.each([60, 200])(
     'at %i BPM, a boundary: the chorus company goes in and the verse freelancer comes out of its station on one bar line',
     (bpm) => {
@@ -527,14 +528,14 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
         start: (id) => (id === 'r4' ? HOME : {}),
         song: (robots) => {
           const env = { bpm, worldKey: worldKey() };
-          expect(songOf(worldKey(), 0).sections.map((s) => s.type).slice(1, 3)).toEqual(['chorus', 'verse']);
+          expect(songOf(worldKey(), 0).sections.map((s) => s.type).slice(1, 4)).toEqual(['chorus', 'chorusOutro', 'verse']);
           const bars = recallLeadBars(bpm) + 8;
           const chorus: SongState = {
             songIndex: 0,
-            section: { index: 1, start: 1, bars, hold: 1, map: [50, 50], take: 1, groups: [{ ids: COMPANY, from: 1, to: bars, weight: 1 }] },
+            section: { index: 2, start: 1, bars, hold: 1, map: [50, 50], take: 1, groups: [{ ids: COMPANY, from: 1, to: bars, weight: 1 }] },
           };
           const [verse] = forecast(chorus, env, robots);
-          expect([verse.index, verse.groups.map((g) => [g.ids, g.from, g.to])]).toEqual([2, [[['r4'], verse.start, verse.start + verse.bars - 1]]]);
+          expect([verse.index, verse.groups.map((g) => [g.ids, g.from, g.to])]).toEqual([3, [[['r4'], verse.start, verse.start + verse.bars - 1]]]);
           barLine = verse.start;
           return chorus;
         },
@@ -622,19 +623,19 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
         song: (robots) => {
           const env = { bpm, worldKey: worldKey() };
           const types = songOf(worldKey(), 0).sections.map((s) => s.type);
-          expect(types.slice(3)).toEqual(['chorus', 'outro']);
+          expect(types.slice(5)).toEqual(['chorus', 'outro']);
           const from0 = openSong(0, env, robots);
-          const last = forecast(from0, env, robots).find((s) => s.index === 3)!;
+          const last = forecast(from0, env, robots).find((s) => s.index === 5)!;
           const shift = recallLeadBars(bpm) + 8 - (last.start + last.bars - 1);
           const lastChorus = stepSong(openSong(shift, env, robots), 1, env, robots);
           const end = recallLeadBars(bpm) + 8;
-          expect(lastChorus.section.index).toBe(3);
+          expect(lastChorus.section.index).toBe(5);
           expect(lastChorus.section.groups.map((g) => [g.ids, g.from, g.to])).toEqual([
             [COMPANY, lastChorus.section.start, end], [['r4'], lastChorus.section.start, end],
           ]);
           const [outro, gap] = forecast(lastChorus, env, robots);
           expect([outro.groups.map((g) => [g.ids, g.from, g.to]), gap.index, gap.groups]).toEqual([
-            [[COMPANY, end + 1, gap.start - 1], [['r4'], end + 1, gap.start - 1]], 5, [],
+            [[COMPANY, end + 1, gap.start - 1], [['r4'], end + 1, gap.start - 1]], 7, [],
           ]);
           gapStart = gap.start;
           return lastChorus;
@@ -659,7 +660,7 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
         expect(seen.landedOn(id, 'docked' as DockingState), id).toBe(gapStart);
       }
       // Nobody out in the gap.
-      expect(useLocaleStore.getState().getLocaleById(LOCALE)!.song!.section.index).toBe(5);
+      expect(useLocaleStore.getState().getLocaleById(LOCALE)!.song!.section.index).toBe(7);
     },
     60_000,
   );
@@ -743,9 +744,9 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
             const [ending, gap] = forecast(lastChorus, env, robots);
             const whole = (s: { start: number; bars: number }) => [s.start, s.start + s.bars - 1];
             expect([lastChorus.section.index, lastChorus.section.groups.map((g) => [g.ids, g.from, g.to])]).toEqual([
-              3, [[COMPANY, ...whole(lastChorus.section)], [['r4'], ...whole(lastChorus.section)]],
+              5, [[COMPANY, ...whole(lastChorus.section)], [['r4'], ...whole(lastChorus.section)]],
             ]);
-            expect([ending.index, ending.ending, ending.groups.map((g) => g.ids)]).toEqual([4, 'thin', [COMPANY, ['r4']]]);
+            expect([ending.index, ending.ending, ending.groups.map((g) => g.ids)]).toEqual([6, 'thin', [COMPANY, ['r4']]]);
             [, companyLast] = whole(ending);
             freelancerLast = ending.groups[1].to;
             // Halfway, on a chord change; the break after the song's last bar.
@@ -779,7 +780,7 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
         expect(companyLast - lead).toBeGreaterThan(freelancerLast + 1);
         expect(seen.fades).toHaveLength(4);
         // The break: the song has moved past its last section.
-        expect(useLocaleStore.getState().getLocaleById(LOCALE)!.song!.section.index).toBe(5);
+        expect(useLocaleStore.getState().getLocaleById(LOCALE)!.song!.section.index).toBe(7);
       } finally {
         pinSpy.mockRestore();
       }

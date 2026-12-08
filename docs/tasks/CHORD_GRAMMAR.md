@@ -864,7 +864,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   the one case already skipped (`lifecycleSim.test.ts`'s door report); `build:types` clean; lint clean but for the
   four `react-refresh` warnings already on the branch.
 
-- [ ] **Task 14: `songForm.ts` — the joins laid into the song**
+- [x] **Task 14: `songForm.ts` — the joins laid into the song**
 
   **Description:** After the sections are walked, for each adjacent pair in song order (spec §1.7): two choruses in a
   row (a doubled or ending chorus after a chorus) are direct and skipped; otherwise on
@@ -881,23 +881,63 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   chorus's first, a `verseOutro` section with `connector: 'needed'` sits between them (fails: no such section).
 
   **Acceptance criteria:**
-  - [ ] Over the opener and the setlist of every grid world, every adjacent pair of drawn sections is direct
+  - [x] Over the opener and the setlist of every grid world, every adjacent pair of drawn sections is direct
         (no section between them) or has one connector between them of 2 to 4 chords whose last chord has a direct
         move to the arriving first in the arriving key; its type follows `connectorTypeOf`; two choruses in a row
         have none.
-  - [ ] A connector laid has its neighbour's groups on every bar (`layFresh` through `borrowGroups`) and no map
+  - [x] A connector laid has its neighbour's groups on every bar (`layFresh` through `borrowGroups`) and no map
         row; its chords are counted once in `sectionMapsOf`'s spacing (mutant: counted twice).
-  - [ ] The same connector comes back when the join recurs in a song and when the song comes round.
-  - [ ] A `lifted` or `borrowed` connector appears nowhere on the grid at `high`, or each is listed in the commit.
+  - [x] The same connector comes back when the join recurs in a song and when the song comes round.
+  - [x] A `lifted` or `borrowed` connector appears nowhere on the grid at `high`, or each is listed in the commit.
 
   **Verification:**
-  - [ ] The song files pass; moved pins named.
+  - [x] The song files pass; moved pins named.
 
   **Dependencies:** Tasks 9, 10, 13.
 
   **Files:** `src/engine/songForm.ts`, `src/engine/songForm.test.ts`
 
   **Estimated scope:** M
+
+  **As built:** The RED (`songForm.test.ts`: the first grid song with a verse whose last chord has no move to its
+  chorus's first, and no key move) failed on no `verseOutro` between them. `joined` lays the connectors last, after
+  the whole song is drawn, so a slot's redraw compares drawn songs as before; `joinBetween` reads `connectorOf` and
+  then `breathOf` on the join's stream, keyed by the place and the two types, so a join that comes again in a song
+  gets the same connector. **One field added to `SongSection`, past the spec's §4:** `switched?: { from, at }` on a
+  connector searched between two keys (its first `at` roles read in the leaving key, the rest in the arriving),
+  since the chords are built from it here and Task 17's line (`verseOutro A→D`) reads it. **On the grid** (121 keys,
+  540 songs, 2,297 joins): 1,341 direct, 825 needed (482 of 2 chords in one key, 339 of 2 switched, 4 of 3
+  switched) and 131 breaths; **no `lifted` and no `borrowed`** at `high`. The test "joins every two drawn sections"
+  checks every join of the grid against `connectorOf`/`breathOf` on its stream, the last chord's move to the arriving
+  first, the chords built through `stoneChord` in the key the switch gives, `passes` 1, and the kinds seen. **The
+  borrower sweep** that Task 12 deferred is back: every connector type and the outro borrow their neighbour's groups
+  on every bar, on the grid. **`openingAt` on a small type pinned alone** now finds the first connector of that type
+  the joins laid (the case reads "opens on its first `chorusOutro`, else on its intro"); forcing a connector by a pin
+  stays Task 16's. **For Crawford:** the HUD's song line runs to **53 columns** at its widest, one past the 52 it
+  was held to: a song with connectors runs to ten or eleven sections, so its place takes two digits (`song 2 ·
+  chorusOutro 6/10 · bar 1/8 · hold 4 · out 12`, world 0:0). The case now pins that line at 53 rather than reshape
+  the line here; Task 17 keeps the song line, so its form is his call at Checkpoint C. **Mutants, each killed:** the
+  join's stream keyed per occurrence (the three join cases); a connector's chords counted twice in the map spacing
+  (sixteen cases, "a laid section holds its map" among them); no breath (the grid's kinds). **Re-pinned, by file**
+  (old → new): `songForm.test.ts`'s HOW_BUSY spell fixture moved from world 4:18 (the joins left its opener with no
+  spell partway) to **world -64:-114** at 80 BPM: intro 100-123, chorus 124-159 with the freelancers to 149,
+  chorusOutro 160-163, verse 164-199 with company A from 186 (a fade of 3), verseOutro 200-203, chorus 204-239,
+  outro 240-251, gap 252-253, song 1 from 254; `spellOf`, `runEnd` and `entranceOf` read it. The cases that read
+  sections by place read drawn sections (`drawnOf`) or find a type's index. `robotSystems.test.ts`: world 376:-446's
+  opener keeps its world and gains a chorusOutro 140-143 that borrows company A and the freelancers, so from it on
+  every bar moves by 4: verse 140-171 → 144-175, chorus 172-191 → 176-195, outro 192-201 → 196-205, gap 202-203 →
+  206-207, song 1 204 → 208; company A's exit 139 → 143 (recalled 131 → 135); the last chorus is section 3 → 4; the
+  pinned chorus opens as section 1 → 2 (a chorusIntro before it); the 150 BPM recall 124 → 128; the 200 BPM jump
+  case's recall 119 → 127 (the chorusOutro laid at a hold of 4, 140-147), its jumps 121-130 → 128-134; the endings
+  under `end:thin`/`fade` sections 3, 4, 5 → 4, 5, 6; the 20/60 BPM outro laid as section 4 → 5; its 4:18 block to
+  -64:-114 as above. `AudioEngine.test.ts`'s HOW_BUSY Task 30 world 4:18 → -64:-114: the leave 133 → 149, the join
+  153 → 186, the company move bar 125 → 137, the drag from 116 → 128 with the next section the chorusOutro (160),
+  the fade jump 154 → 187. `workLoop.integration.test.ts` (world 3:8, opener now intro, chorus, chorusOutro, verse,
+  verseOutro, chorus, outro): the boundary case lays the chorusOutro by hand (section 1 → 2, the verse 2 → 3); the
+  ending's last chorus 3 → 5 and gap 5 → 7; the thinning ending's last chorus 3 → 5, ending 4 → 6, break 5 → 7.
+  `chordSweep.test.ts`: Kryndara's opener is seven sections (a chorusIntro and a verseOutro). `hudLines.test.ts`:
+  the widest line, above. Full suite: 16,018 pass, and the one case already skipped (`lifecycleSim.test.ts`'s door
+  report); `build:types` clean; lint clean but for the four `react-refresh` warnings already on the branch.
 
 - [ ] **Task 15: `songForm.ts`, `AudioEngine.ts` — `chordAt` replaces `chordRowAt`; `stepNotes` reads built chords**
 

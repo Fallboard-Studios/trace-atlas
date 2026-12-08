@@ -67,6 +67,9 @@ export interface SongSection {
   chords: readonly BuiltChord[];
   /** A connector (CHORD_GRAMMAR §1.7): why it was written. Absent on a drawn section. */
   connector?: 'needed' | 'breath' | 'lifted' | 'borrowed';
+  /** A connector searched between two keys (CHORD_GRAMMAR §1.7): its first `at` roles are read in `from`, the leaving
+   *  section's key, and the rest in `written.key`, the arriving section's. */
+  switched?: { from: KeyName; at: number };
   /** An intro that plays its song's chorus, or an outro that plays the section before it ended (CHORD_GRAMMAR §1.8). */
   variant?: 'chorus' | 'before';
   /** An outro whose last role could not be swapped for one that ends (CHORD_GRAMMAR §1.8): the sweep marks it. */

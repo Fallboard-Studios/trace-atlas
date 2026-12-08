@@ -503,19 +503,22 @@ describe('buildHudLines — the song line (roadmap 97 Task 34)', () => {
     expect(songLines(buildHudLines(snap(), { ...at00, song: joining, measure: 215 }, 0))).toEqual([`${head} · bar 16/16 · hold 2 · out 7`]);
   });
 
-  it('stays inside the 52 columns at its widest: a section of the longest type, all twelve out on its first bar', () => {
-    const longest = shape.sections.reduce((a, s, i) => (s.type.length > shape.sections[a].type.length ? i : a), 0);
-    // No shape plays a small section since the chord grammar (docs/specs/CHORD_GRAMMAR.md §1.7), so a chorus is the
-    // longest type a song has until the joins lay connectors in (the plan's Task 14, which reads chorusIntro again).
-    expect(shape.sections[longest].type).toHaveLength('chorus'.length);
+  // The longest types are the connectors the joins lay (docs/specs/CHORD_GRAMMAR.md §1.7), and a song with them runs
+  // to ten sections or eleven, so its place takes two digits: world 0:0's song 2, `chorusOutro 6/10`. The line then
+  // runs one column past the overlay's 52 and wraps (CHORD_GRAMMAR Task 14's As built: his call at Checkpoint C).
+  it('runs to 53 columns at its widest: a section of the longest type in a song of ten, all twelve out on its first bar', () => {
+    const songIndex = [1, 2, 3, 4, 5].find((n) => songOf('0:0', n).sections.some((s) => s.type.length === 'chorusIntro'.length))!;
+    const sections = songOf('0:0', songIndex).sections;
+    const longest = sections.reduce((a, s, i) => (s.type.length > sections[a].type.length ? i : a), 0);
+    expect(sections[longest].type).toHaveLength('chorusIntro'.length);
     const twelve = Array.from({ length: 12 }, (_, i) => `r${i}`);
     const widest: SongState = {
-      songIndex: 1,
+      songIndex,
       section: { index: longest, start: 400, bars: 8, hold: 4, map: [50, 50], take: 1, groups: [{ ids: twelve, from: 400, to: 407, weight: 1 }] },
     };
     const [line] = songLines(buildHudLines(snap(), { ...at00, song: widest, measure: 400 }, 0));
-    expect(line).toMatch(/ · out 12$/);
-    expect(line.length).toBeLessThanOrEqual(52);
+    expect(line).toBe('song 2 · chorusOutro 6/10 · bar 1/8 · hold 4 · out 12');
+    expect(line.length).toBe(53);
   });
 
   it('counts the bar from 1 on the section first bar to its bars on its last', () => {
