@@ -251,10 +251,8 @@ vi.mock('./harmonySystem', async () => {
   const actual = await vi.importActual<typeof import('./harmonySystem')>('./harmonySystem');
   return {
     ...actual,
-    // processMelodyStep reads the chord of its measure's section (roadmap 97: chordRow of chordRowAt). Every row plays
-    // the same names here (they carry an octave digit, so a note reads e.g. 'C43'); the chord cases swap in the real
-    // table and put a song on the locale.
-    chordRow: vi.fn((_row: number) => ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5']),
+    // processMelodyStep reads the chord of its measure's section as chordAt builds it (CHORD_GRAMMAR Task 13, from
+    // chordWalk's stepping stone over the real table): with no song on the locale, I in C, the notes C G E D B C E G.
     // The melody journey's neighbour (roadmap 92 Task 11): the real step, read over whichever palette is in place.
     stepInPalette: vi.fn(actual.stepInPalette),
   };
@@ -1732,12 +1730,12 @@ describe('AudioEngine - Melody Lifecycle', () => {
       AudioEngine.registerRobotMelody('a', [ev('a1', 1, 0), ev('a5', 5, 0)]);
       AudioEngine.registerRobotMelody('b', [ev('b1', 1, 1), ev('b5', 5, 1)]);
       AudioEngine.registerRobotMelody('c', [ev('c1', 1, 2)]);
-      expect(await order(1)).toEqual(['a:C44', 'b:D44', 'c:E44']);
-      expect(await order(5)).toEqual(['a:C44', 'b:D44']);
+      expect(await order(1)).toEqual(['a:C4', 'b:G4', 'c:E4']);
+      expect(await order(5)).toEqual(['a:C4', 'b:G4']);
 
       AudioEngine.registerRobotMelody('a', [ev('a1', 1, 3), ev('a5', 5, 3)]);
-      expect(await order(1)).toEqual(['b:D44', 'c:E44', 'a:F44']);
-      expect(await order(5)).toEqual(['b:D44', 'a:F44']);
+      expect(await order(1)).toEqual(['b:G4', 'c:E4', 'a:D4']);
+      expect(await order(5)).toEqual(['b:G4', 'a:D4']);
     });
 
     it('a re-registration that leaves a step drops the robot from it alone', async () => {
@@ -1745,14 +1743,14 @@ describe('AudioEngine - Melody Lifecycle', () => {
       AudioEngine.registerRobotMelody('a', [ev('a1', 1), ev('a5', 5)]);
       AudioEngine.registerRobotMelody('b', [ev('b1', 1, 1), ev('b5', 5, 1)]);
       AudioEngine.registerRobotMelody('a', [ev('a9', 9)]);
-      expect(await order(1)).toEqual(['b:D44']);
-      expect(await order(9)).toEqual(['a:C44']);
+      expect(await order(1)).toEqual(['b:G4']);
+      expect(await order(9)).toEqual(['a:C4']);
     });
 
     it('two events of one robot on one step come in melody order', async () => {
       const { AudioEngine } = await import('./AudioEngine');
       AudioEngine.registerRobotMelody('a', [ev('x', 3, 4), ev('y', 3, 1)]);
-      expect(await order(3)).toEqual(['a:G44', 'a:D44']);
+      expect(await order(3)).toEqual(['a:B4', 'a:G4']);
     });
 
     it('unregistering removes every trace; registering again puts the robot last', async () => {
@@ -1760,17 +1758,17 @@ describe('AudioEngine - Melody Lifecycle', () => {
       AudioEngine.registerRobotMelody('a', [ev('a1', 1)]);
       AudioEngine.registerRobotMelody('b', [ev('b1', 1, 1)]);
       AudioEngine.unregisterRobotMelody('a');
-      expect(await order(1)).toEqual(['b:D44']);
+      expect(await order(1)).toEqual(['b:G4']);
       expect(AudioEngine.getRegisteredMelody('a')).toEqual([]);
       AudioEngine.registerRobotMelody('a', [ev('a1', 1)]);
-      expect(await order(1)).toEqual(['b:D44', 'a:C44']);
+      expect(await order(1)).toEqual(['b:G4', 'a:C4']);
     });
 
     it('registering twice is idempotent: one note per event', async () => {
       const { AudioEngine } = await import('./AudioEngine');
       AudioEngine.registerRobotMelody('a', [ev('a1', 1)]);
       AudioEngine.registerRobotMelody('a', [ev('a1', 1)]);
-      expect(await order(1)).toEqual(['a:C44']);
+      expect(await order(1)).toEqual(['a:C4']);
       expect(AudioEngine.getRegisteredMelody('a')).toEqual([ev('a1', 1)]);
     });
   });
@@ -2078,14 +2076,14 @@ describe('AudioEngine.registerRobotMelody — Click Track override', () => {
     const { AudioEngine } = await import('./AudioEngine');
     await setActiveRobot(makeRobot('r2', { clickTrackActive: true, octaveRange: [3, 6] }));
 
-    // A real melody with a note the click track never plays (noteIndex 5, octave 4: 'A44').
-    const realMelody = [{ id: 'real-1', startStep: 7, length: '8n' as const, noteIndex: 5, octave: 4 }];
+    // A real melody with a note the click track never plays (noteIndex 4, octave 4: 'B4' on the no-song chord, I in C).
+    const realMelody = [{ id: 'real-1', startStep: 7, length: '8n' as const, noteIndex: 4, octave: 4 }];
     const spy = vi.spyOn(AudioEngine, 'scheduleNote').mockImplementation(() => {});
     AudioEngine.registerRobotMelody('r2', realMelody);
 
     // The real melody's own step plays the click track's note there instead, once...
     AudioEngine.processMelodyStep(atStep(7), 0);
-    expect(spy.mock.calls.map((c) => c[0].note)).toEqual(['D43']);
+    expect(spy.mock.calls.map((c) => c[0].note)).toEqual(['G3']);
     spy.mockClear();
 
     // ...and each beat's first step plays its own note, at the robot's own octave-range minimum (3), the downbeat an
@@ -2096,11 +2094,8 @@ describe('AudioEngine.registerRobotMelody — Click Track override', () => {
     AudioEngine.processMelodyStep(atStep(13), 0);
 
     const notes = spy.mock.calls.map((c) => c[0].note);
-    // This file's chordRow() mock returns note NAMES that already carry
-    // their own octave digit (['C4','D4',...]) — scheduleNote's `${noteName}${event.octave}`
-    // concatenation then appends the click track's own octave (3) after that, e.g. 'C4' + 3 =
-    // 'C43'. Odd-looking but consistent with every other note-string assertion in this file.
-    expect(notes).toEqual(['C44', 'D43', 'E43', 'F43']);
+    // Slots 0 to 3 of the no-song chord, I in C (C G E D B C E G).
+    expect(notes).toEqual(['C4', 'G3', 'E3', 'D3']);
     spy.mockRestore();
   });
 
@@ -2115,11 +2110,11 @@ describe('AudioEngine.registerRobotMelody — Click Track override', () => {
     // click track is still toggled on.
     AudioEngine.registerRobotMelody('r3', [{ id: 'drifted-1', startStep: 2, length: '8n' as const, noteIndex: 3, octave: 5 }]);
 
-    AudioEngine.processMelodyStep(atStep(2), 0); // the drifted melody's own step: the click track's note, not 'F45'
+    AudioEngine.processMelodyStep(atStep(2), 0); // the drifted melody's own step: the click track's note, not 'D5'
     AudioEngine.processMelodyStep(atStep(1), 0); // the click track's downbeat, an octave up
 
-    // 'C4' (mocked note name) + the click track's octave: 3 on step 2, 4 on the downbeat.
-    expect(spy.mock.calls.map((c) => c[0].note)).toEqual(['C43', 'C44']);
+    // C, slot 0 of the no-song chord, in the click track's octave: 3 on step 2, 4 on the downbeat.
+    expect(spy.mock.calls.map((c) => c[0].note)).toEqual(['C3', 'C4']);
     spy.mockRestore();
   });
 
@@ -7215,9 +7210,10 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
     return { AudioEngine, Tone, stateSpy, scheduled, params, ...rest };
   }
 
-  /** The test locale's opener intro as the song form lays it at 120 BPM from measure 0 (roadmap 97 Task 33; the locale
-   *  has no coordinates, so its key is 'testLocale'): rows 0, 1, 4, two bars each, over 0-11, so measure 5 plays row 4
-   *  and measure 6 row 0. The palette cases put it on the locale in place of the lap they read before. */
+  /** The test locale's opener intro laid at 120 BPM from measure 0, cut to 12 bars (roadmap 97 Task 33; the locale has
+   *  no coordinates, so its key is 'testLocale'). It plays its chorus's walk (CHORD_GRAMMAR Task 13), IV V Isus IV vi7
+   *  ii7 V7 bVI in B, two bars a chord: measure 0 plays E, measure 5 Bsus, measure 6 E again, and measure 12 starts the
+   *  chorus on E. The palette cases put it on the locale in place of the lap they read before. */
   const TEST_INTRO: SongState = { songIndex: 0, section: { index: 0, start: 0, bars: 12, hold: 2, map: [50, 50], take: 1, groups: [] } };
 
   afterEach(() => {
@@ -7451,29 +7447,25 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
     describe('processMelodyStep at measure 5, step 4 (sixteenth 83)', () => {
       const AT = { sixteenth: 83, measure: 5, step: 4 };
 
-      /** setup, with the real chord table in place of this file's fixed one and the opener's intro on the test locale
-       *  (roadmap 97 Task 33: TEST_INTRO), and three events: steps 1, 4 and 5. */
+      /** setup, with the opener's intro on the test locale (roadmap 97 Task 33: TEST_INTRO), and three events: steps 1,
+       *  4 and 5. */
       async function setupWithRealPalette() {
         const robots = [robotFixture('r')];
         const ctx = await setup(robots);
-        const { chordRow } = await vi.importActual<typeof import('./harmonySystem')>('./harmonySystem');
-        const harmony = await import('./harmonySystem');
-        vi.mocked(harmony.chordRow).mockImplementation(chordRow);
         ctx.stateSpy.mockReturnValue({ locales: { testLocale: { robots, song: TEST_INTRO } } } as never);
         ctx.AudioEngine.registerRobotMelody('r', [
           eventFixture({ id: 'one', startStep: 1, noteIndex: 0 }),
           eventFixture({ id: 'four', startStep: 4, noteIndex: 0 }),
           eventFixture({ id: 'five', startStep: 5, noteIndex: 0 }),
         ] as never);
-        return { ...ctx, harmony };
+        return ctx;
       }
 
-      it('plays only step 4, with pitches from the intro chord at measure 5, row 4 (G, where measure 0 plays C)', async () => {
-        const { AudioEngine, params, harmony } = await setupWithRealPalette();
+      it('plays only step 4, with pitches from the intro chord at measure 5, Bsus (B, where measure 0 plays E)', async () => {
+        const { AudioEngine, params } = await setupWithRealPalette();
         AudioEngine.processMelodyStep(AT, 0);
         expect(params()).toHaveLength(1);
-        expect(params()[0].note).toBe('G4');
-        expect(harmony.chordRow).toHaveBeenCalledWith(4);
+        expect(params()[0].note).toBe('B4');
       });
 
       it('passes position 83 to scheduleNote (the velocity roll)', async () => {
@@ -7502,10 +7494,10 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
         expect(params()[1]).toEqual(params()[0]);
       });
 
-      it("the step a measure later plays the same event in the intro's second pass, row 0 (C), at position 99", async () => {
+      it("the step a measure later plays the same event on the intro's fourth chord, E, at position 99", async () => {
         const { AudioEngine, params } = await setupWithRealPalette();
         AudioEngine.processMelodyStep({ sixteenth: 99, measure: 6, step: 4 }, 0);
-        expect(params()[0].note).toBe('C4');
+        expect(params()[0].note).toBe('E4');
         expect(params()[0].position).toBe(99);
       });
     });
@@ -7696,16 +7688,13 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
   describe('stepNotes: one place turns a step into its notes (note cloud Task 32)', () => {
     const AT = { sixteenth: 83, measure: 5, step: 4 };
 
-    /** setup, with the real chord table in place of this file's fixed one and TEST_INTRO on the locale; returns the
-     *  oracle: the chord a measure plays, by the real form. */
+    /** setup, with TEST_INTRO on the locale; returns the oracle: the notes of the chord a measure plays, by the real
+     *  form. */
     async function setupWithRealPalette(robots: Array<ReturnType<typeof robotFixture>>) {
       const ctx = await setup(robots);
-      const real = await vi.importActual<typeof import('./harmonySystem')>('./harmonySystem');
-      const { chordRowAt } = await vi.importActual<typeof import('./songForm')>('./songForm');
-      const harmony = await import('./harmonySystem');
-      vi.mocked(harmony.chordRow).mockImplementation(real.chordRow);
+      const { chordAt } = await vi.importActual<typeof import('./songForm')>('./songForm');
       ctx.stateSpy.mockReturnValue({ locales: { testLocale: { robots, song: TEST_INTRO } } } as never);
-      const palette = (measure: number) => real.chordRow(chordRowAt(TEST_INTRO, measure, { bpm: 120, worldKey: 'testLocale' }));
+      const palette = (measure: number) => chordAt(TEST_INTRO, measure, { bpm: 120, worldKey: 'testLocale' }).notes;
       return { ...ctx, palette };
     }
 
@@ -7717,7 +7706,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
         eventFixture({ id: 'b5', startStep: 5, noteIndex: 1 }),
       ] as never);
 
-      // Measure 6 starts the intro's second pass (row 0), so the measure before it plays another chord (row 4).
+      // Measure 6 plays the intro's fourth chord (E), the measure before it its third (Bsus).
       const notes = stepNotes({ sixteenth: 99, measure: 6, step: 4 }, 0);
 
       // The oracle tells the measure apart from the one before it, for both indices.
@@ -7813,68 +7802,64 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
 
   // The song form's chords (docs/specs/SONG_FORM.md §1.10; roadmap 97 Task 33): a note takes its chord from the section
   // playing, read from the locale's song, not from a lap of the chord table. The test locale has no coordinates, so its
-  // key is 'testLocale': its opener at 120 BPM lays the intro on 0-11 (rows 0, 1, 4, two bars each), then the chorus
-  // from 12 (rows 0, 6, 8, 4). The old lap played row floor(measure / 2).
+  // key is 'testLocale'. Its opener (CHORD_GRAMMAR Task 13) plays the walk IV V Isus IV vi7 ii7 V7 bVI in B in its intro
+  // and its chorus, I in B at the end of its outro: TEST_INTRO on 0-11, two bars a chord, then the chorus from 12.
   describe('a note takes its chord from the section (roadmap 97 Task 33)', () => {
     const INTRO = TEST_INTRO;
     const CHORUS: SongState = { songIndex: 0, section: { index: 1, start: 12, bars: 32, hold: 2, map: [50, 50], take: 1, groups: [] } };
 
-    /** setup with the real chord table, and `song` on the test locale. */
+    /** setup with `song` on the test locale. */
     async function setupWithSong(robots: Array<ReturnType<typeof robotFixture>>, song: unknown) {
       const ctx = await setup(robots);
-      const real = await vi.importActual<typeof import('./harmonySystem')>('./harmonySystem');
-      const harmony = await import('./harmonySystem');
-      vi.mocked(harmony.chordRow).mockImplementation(real.chordRow);
       ctx.stateSpy.mockReturnValue({ locales: { testLocale: { robots, song } } } as never);
-      const pitch = (row: number, index: number, octave = 4) => `${real.chordRow(row)[index]}${octave}`;
-      return { ...ctx, harmony, pitch };
+      return ctx;
     }
 
-    it('a note inside a section plays its chord at that measure, not the old lap chord', async () => {
-      const { AudioEngine, stepNotes, pitch } = await setupWithSong([robotFixture('r')], INTRO);
+    it("a note inside a section plays its chord at that measure, not the section's first", async () => {
+      const { AudioEngine, stepNotes } = await setupWithSong([robotFixture('r')], INTRO);
       AudioEngine.registerRobotMelody('r', [eventFixture({ startStep: 1, noteIndex: 0, octave: 4 })] as never);
-      // Measure 5: the intro's third chord, row 4; the old lap played row 2.
-      expect(pitch(4, 0)).not.toBe(pitch(2, 0));
-      expect(stepNotes(atStep(1, 5), 0).map((n) => n.note)).toEqual([pitch(4, 0)]);
-      // Measure 6: the intro's second pass, back on its first chord.
-      expect(stepNotes(atStep(1, 6), 0).map((n) => n.note)).toEqual([pitch(0, 0)]);
+      // Measure 0 plays E; measure 5 the intro's third chord, Bsus; measure 6 its fourth, E again.
+      expect(stepNotes(atStep(1, 0), 0).map((n) => n.note)).toEqual(['E4']);
+      expect(stepNotes(atStep(1, 5), 0).map((n) => n.note)).toEqual(['B4']);
+      expect(stepNotes(atStep(1, 6), 0).map((n) => n.note)).toEqual(['E4']);
     });
 
     it("the next section's chords, whichever of the engine and the tick runs first", async () => {
-      // Measure 14 is the chorus's second chord (row 6); had the intro run on it would be row 1.
+      // Measure 12 is the chorus's first chord (E) and 14 its second (F#); had the intro run on they would be its seventh
+      // and eighth, F#7 and Gmaj7.
       for (const song of [INTRO, CHORUS]) {
-        const { AudioEngine, stepNotes, pitch } = await setupWithSong([robotFixture('r')], song);
+        const { AudioEngine, stepNotes } = await setupWithSong([robotFixture('r')], song);
         AudioEngine.registerRobotMelody('r', [eventFixture({ startStep: 1, noteIndex: 0, octave: 4 })] as never);
-        expect(stepNotes(atStep(1, 12), 0).map((n) => n.note), `${song.section.index} at 12`).toEqual([pitch(0, 0)]);
-        expect(stepNotes(atStep(1, 14), 0).map((n) => n.note), `${song.section.index} at 14`).toEqual([pitch(6, 0)]);
+        expect(stepNotes(atStep(1, 12), 0).map((n) => n.note), `${song.section.index} at 12`).toEqual(['E4']);
+        expect(stepNotes(atStep(1, 14), 0).map((n) => n.note), `${song.section.index} at 14`).toEqual(['F#4']);
       }
     });
 
     it("lays a section not yet laid at the engine's own tempo: at 200 BPM the chorus holds a chord 4 bars", async () => {
-      const { AudioEngine, Tone, stepNotes, pitch } = await setupWithSong([robotFixture('r')], INTRO);
+      const { AudioEngine, Tone, stepNotes } = await setupWithSong([robotFixture('r')], INTRO);
       (Tone.getTransport as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ bpm: { value: 200 } });
       AudioEngine.registerRobotMelody('r', [eventFixture({ startStep: 1, noteIndex: 0, octave: 4 })] as never);
-      // The chorus laid at 200 BPM from 12 holds row 0 to 15; at 120 measure 14 would be row 6.
-      expect(pitch(0, 0)).not.toBe(pitch(6, 0));
-      expect(stepNotes(atStep(1, 14), 0).map((n) => n.note)).toEqual([pitch(0, 0)]);
-      expect(stepNotes(atStep(1, 16), 0).map((n) => n.note)).toEqual([pitch(6, 0)]);
+      // The chorus laid at 200 BPM from 12 holds E to 15; at 120 measure 14 would be F#.
+      expect(stepNotes(atStep(1, 14), 0).map((n) => n.note)).toEqual(['E4']);
+      expect(stepNotes(atStep(1, 16), 0).map((n) => n.note)).toEqual(['F#4']);
     });
 
     it("in the gap a note plays the song's last chord", async () => {
-      // The opener's outro (rows 2, 4, 1, 0) ends on row 0; its gap from 116. The old lap played row 11 on 118.
+      // The opener's outro ends on I in B (B F# D# C# A# B D# F#); its gap from 116. Its first chord, E, has B in slot 1.
       const GAP: SongState = { songIndex: 0, section: { index: 5, start: 116, bars: 7, hold: 2, map: [], take: 0, groups: [] } };
-      const { AudioEngine, stepNotes, pitch } = await setupWithSong([robotFixture('r', { audioMode: 'solo', docking: 'docked' })], GAP);
+      const { AudioEngine, stepNotes } = await setupWithSong([robotFixture('r', { audioMode: 'solo', docking: 'docked' })], GAP);
       AudioEngine.registerRobotMelody('r', [eventFixture({ startStep: 1, noteIndex: 1, octave: 4 })] as never);
-      expect(pitch(0, 1)).not.toBe(pitch(11, 1));
-      expect(stepNotes(atStep(1, 118), 0).map((n) => n.note)).toEqual([pitch(0, 1)]);
+      expect(stepNotes(atStep(1, 118), 0).map((n) => n.note)).toEqual(['F#4']);
     });
 
-    it('with no song a note plays row 0 at every measure', async () => {
-      const { AudioEngine, stepNotes, pitch, harmony } = await setupWithSong([robotFixture('r')], undefined);
-      AudioEngine.registerRobotMelody('r', [eventFixture({ startStep: 1, noteIndex: 0, octave: 4 })] as never);
-      expect(stepNotes(atStep(1, 5), 0).map((n) => n.note)).toEqual([pitch(0, 0)]);
-      expect(stepNotes(atStep(1, 40), 0).map((n) => n.note)).toEqual([pitch(0, 0)]);
-      expect(harmony.chordRow).toHaveBeenLastCalledWith(0);
+    it('with no song a note plays I in C at every measure', async () => {
+      const { AudioEngine, stepNotes } = await setupWithSong([robotFixture('r')], undefined);
+      AudioEngine.registerRobotMelody('r', [
+        eventFixture({ id: 'c', startStep: 1, noteIndex: 0, octave: 4 }),
+        eventFixture({ id: 'g', startStep: 1, noteIndex: 1, octave: 4 }),
+      ] as never);
+      expect(stepNotes(atStep(1, 5), 0).map((n) => n.note)).toEqual(['C4', 'G4']);
+      expect(stepNotes(atStep(1, 40), 0).map((n) => n.note)).toEqual(['C4', 'G4']);
     });
 
     // The catalogue, Task 5 (docs/specs/THE_CATALOGUE.md §1.6): the engine hands the pin read at boot to the form, for the
@@ -7887,28 +7872,26 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       }
 
       it("a note plays the pinned progression's chord", async () => {
-        const { AudioEngine, stepNotes, pitch } = await setupWithSong([robotFixture('r')], INTRO);
-        await pinned({ progressions: { intro: 'far-side' }, opensOn: 'intro' });
+        const { AudioEngine, stepNotes } = await setupWithSong([robotFixture('r')], INTRO);
+        await pinned({ progressions: { intro: 'D:I-vi7-IV-ii7-V' }, opensOn: 'intro' });
         AudioEngine.registerRobotMelody('r', [eventFixture({ startStep: 1, noteIndex: 0, octave: 4 })] as never);
-        // Measure 5: far-side's third chord (rows 6, 7, 8, 9), row 8; the intro as drawn plays row 4 there.
-        expect(pitch(8, 0)).not.toBe(pitch(4, 0));
-        expect(stepNotes(atStep(1, 5), 0).map((n) => n.note)).toEqual([pitch(8, 0)]);
-        // Measure 7: its fourth, row 9; the intro as drawn starts its second pass there, row 0.
-        expect(pitch(9, 0)).not.toBe(pitch(0, 0));
-        expect(stepNotes(atStep(1, 7), 0).map((n) => n.note)).toEqual([pitch(9, 0)]);
+        // Measure 5: the pin's third chord, G; the intro as drawn plays Bsus there.
+        expect(stepNotes(atStep(1, 5), 0).map((n) => n.note)).toEqual(['G4']);
+        // Measure 9: its fifth, A; the intro as drawn plays G#m7 there.
+        expect(stepNotes(atStep(1, 9), 0).map((n) => n.note)).toEqual(['A4']);
       });
 
       it('the section laid a bar ahead is the pinned song s', async () => {
         const robots = [robotFixture('a'), robotFixture('b')];
         const { sectionOn } = await setupWithSong(robots, INTRO);
-        const pin: SongPin = { progressions: { chorus: 'long-climb' }, opensOn: 'chorus' };
+        const pin: SongPin = { progressions: { chorus: 'D:I-vi7-IV-ii7-V' }, opensOn: 'chorus' };
         await pinned(pin);
         const { stepSong } = await import('./songForm');
         const world = { roster: robots as never, worldKey: 'testLocale', song: INTRO };
         const env = { bpm: 120, worldKey: 'testLocale' };
         const ahead = sectionOn(12, world)!;
         expect(ahead).toEqual(stepSong(INTRO, 12, { ...env, pin }, world.roster));
-        // Not the chorus as drawn: five chords, so other bars.
+        // Not the chorus as drawn: five chords, not eight, so other bars.
         expect(ahead.section.bars).not.toBe(stepSong(INTRO, 12, env, world.roster).section.bars);
       });
     });
@@ -7929,28 +7912,27 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       eventFixture({ id: `${id}1`, startStep: 1, noteIndex: 7, octave: 3 }),
       eventFixture({ id: `${id}6`, startStep: 6, noteIndex: 7, octave: 3 }),
     ];
-    // TEST_INTRO's chords: measure 5 plays row 4, measure 6 row 0.
-    const ROW_OF: Record<number, number> = { 5: 4, 6: 0 };
 
     /** setup with the real chord table and TEST_INTRO on the locale; `chairNote` reads what a chair sings straight
      *  from companySeats, `ownNote` a member's own slot 7 in octave 3. */
     async function setupSeats(robots: Array<ReturnType<typeof robotFixture>>) {
       const ctx = await setup(robots);
       const real = await vi.importActual<typeof import('./harmonySystem')>('./harmonySystem');
-      const harmony = await import('./harmonySystem');
-      vi.mocked(harmony.chordRow).mockImplementation(real.chordRow);
+      const { chordAt } = await vi.importActual<typeof import('./songForm')>('./songForm');
       ctx.stateSpy.mockReturnValue({ locales: { testLocale: { robots, song: TEST_INTRO } } } as never);
+      // TEST_INTRO's chords: measure 5 plays Bsus, measure 6 E.
+      const paletteAt = (measure: number) => chordAt(TEST_INTRO, measure, { bpm: 120, worldKey: 'testLocale' }).notes;
       const seats = await import('./companySeats');
       const chairNote = (chairId: string, role: 'second' | 'third', measure: number, step: number) => {
-        const palette = real.chordRow(ROW_OF[measure]);
+        const palette = paletteAt(measure);
         const moved = seats
           .chairEvents(palette, LEAD_BAR as never, role, seats.seatChair('testLocale', chairId), [3, 5], [3, 5])
           .find((e) => e.startStep === step)!;
         return { name: `${palette[moved.noteIndex]}${moved.octave}`, octave: moved.octave };
       };
-      const ownNote = (measure: number) => `${real.chordRow(ROW_OF[measure])[7]}3`;
+      const ownNote = (measure: number) => `${paletteAt(measure)[7]}3`;
       const of = (notes: Array<{ robotId: string; note: string }>, id: string) => notes.filter((n) => n.robotId === id).map((n) => n.note);
-      return { ...ctx, real, chairNote, ownNote, of };
+      return { ...ctx, real, paletteAt, chairNote, ownNote, of };
     }
 
     it('a second chair is pitched from its lead\'s note as heard, on the measure\'s chord, inside its own range', async () => {
@@ -7969,10 +7951,10 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
 
     it('the chair\'s note name is the moved slot\'s: no pitchStep is applied to it again', async () => {
       const robots = [member('a', 'co'), member('b', 'co')];
-      const { AudioEngine, stepNotes, chairNote, real, of } = await setupSeats(robots);
+      const { AudioEngine, stepNotes, chairNote, real, paletteAt, of } = await setupSeats(robots);
       AudioEngine.registerRobotMelody('a', LEAD_BAR as never);
       AudioEngine.registerRobotMelody('b', OWN_BAR('b') as never);
-      const palette = real.chordRow(4);
+      const palette = paletteAt(5);
       const notes = stepNotes(atStep(1, 5), 0);
       const stepped = real.stepInPalette(palette, 2, 4, 1, [3, 5]);
       expect(of(notes, 'a')).toEqual([`${stepped.note}${stepped.octave}`]);
@@ -8037,7 +8019,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
 
     it('two companies out at once each follow their own lead', async () => {
       const robots = [member('a', 'one'), member('c', 'two'), member('b', 'one'), member('d', 'two')];
-      const { AudioEngine, stepNotes, chairNote, real, of } = await setupSeats(robots);
+      const { AudioEngine, stepNotes, chairNote, paletteAt, of } = await setupSeats(robots);
       AudioEngine.registerRobotMelody('a', LEAD_BAR as never);
       // The second company's lead plays the lead bar a slot lower, so its chair's notes differ from the first's.
       const lower = LEAD_BAR.map((e) => ({ ...e, noteIndex: e.noteIndex - 1 }));
@@ -8046,7 +8028,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       AudioEngine.registerRobotMelody('d', OWN_BAR('d') as never);
       const notes = stepNotes(atStep(6, 5), 0);
       expect(of(notes, 'b')).toEqual([chairNote('b', 'second', 5, 6).name]);
-      const palette = real.chordRow(4);
+      const palette = paletteAt(5);
       const seats = await import('./companySeats');
       const fromC = seats.chairEvents(palette, lower as never, 'second', seats.seatChair('testLocale', 'd'), [3, 5], [3, 5]).find((e) => e.startStep === 6)!;
       expect(of(notes, 'd')).toEqual([`${palette[fromC.noteIndex]}${fromC.octave}`]);
@@ -8110,7 +8092,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
 
       it("a company of three out on a known section: on one step the lead's slot and two moved slots, all of the measure's chord, and one lifted bus", async () => {
         const robots = ['a', 'b', 'c'].map((id) => voiced(member(id, 'co'), LOUD));
-        const { AudioEngine, params, real, chairNote, ownNote, leadTarget, floorTarget, writes, lastWrite } = await setUpWorld(robots);
+        const { AudioEngine, params, paletteAt, chairNote, ownNote, leadTarget, floorTarget, writes, lastWrite } = await setUpWorld(robots);
         AudioEngine.registerRobotMelody('a', LEAD_BAR as never);
         AudioEngine.registerRobotMelody('b', OWN_BAR('b') as never);
         AudioEngine.registerRobotMelody('c', OWN_BAR('c') as never);
@@ -8119,7 +8101,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
         const sounding = params();
         expect(sounding.map((n) => n.robotId).sort()).toEqual(['a', 'b', 'c']);
         const noteOf = Object.fromEntries(sounding.map((n) => [n.robotId, n.note]));
-        const palette = real.chordRow(ROW_OF[5]);
+        const palette = paletteAt(5);
         expect(noteOf.a, "the lead's own slot").toBe(`${palette[4]}4`);
         expect(noteOf.b, 'the second chair, moved').toBe(chairNote('b', 'second', 5, 6).name);
         expect(noteOf.c, 'the third chair, moved').toBe(chairNote('c', 'third', 5, 6).name);
@@ -8196,15 +8178,15 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
           const noteOf = Object.fromEntries(ctx.params().map((n) => [n.robotId, n.note]));
           // f2's note as the front company's second chair, under LOWER (chairNote reads LEAD_BAR).
           const seats = await import('./companySeats');
-          const palette = ctx.real.chordRow(ROW_OF[5]);
+          const palette = ctx.paletteAt(5);
           const moved = seats.chairEvents(palette, LOWER as never, 'second', seats.seatChair('testLocale', 'f2'), [3, 5], [3, 5]).find((e) => e.startStep === 6)!;
           return { ...ctx, noteOf, frontChair: `${palette[moved.noteIndex]}${moved.octave}` };
         }
 
         it('a company behind laid on its own melodies: each member plays its own notes, none its lead\'s, and its lead is not lifted', async () => {
           const robots = world();
-          const { noteOf, real, chairNote, ownNote, lastWrite } = await setUpSection(robots, songOf(true));
-          expect(noteOf.a, "the lead's own slot").toBe(`${real.chordRow(ROW_OF[5])[4]}4`);
+          const { noteOf, paletteAt, chairNote, ownNote, lastWrite } = await setUpSection(robots, songOf(true));
+          expect(noteOf.a, "the lead's own slot").toBe(`${paletteAt(5)[4]}4`);
           expect(noteOf.b, 'its own slot').toBe(ownNote(5));
           expect(chairNote('b', 'second', 5, 6).name, 'precondition: a chair would sing another note').not.toBe(ownNote(5));
           // Behind, each bus sits at three quarters of its Volume (HOW_BUSY Task 29), with no lead lift on top (LOUD is
@@ -8249,12 +8231,9 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
   // The melody journey's two event fields (docs/specs/MELODY_JOURNEY.md §1.4, §1.7; roadmap 92 Task 11): a changed
   // event may carry a neighbour (`pitchStep`, palette steps resolved when it plays) and a length in sixteenths.
   describe('stepNotes honours pitchStep and sixteenths (melody journey Task 11)', () => {
-    /** setup, with the real chord table and TEST_INTRO on the locale (roadmap 97 Task 33). */
+    /** setup, with TEST_INTRO on the locale (roadmap 97 Task 33). */
     async function setupWithRealPalette(robots: Array<ReturnType<typeof robotFixture>>) {
       const ctx = await setup(robots);
-      const real = await vi.importActual<typeof import('./harmonySystem')>('./harmonySystem');
-      const harmony = await import('./harmonySystem');
-      vi.mocked(harmony.chordRow).mockImplementation(real.chordRow);
       ctx.stateSpy.mockReturnValue({ locales: { testLocale: { robots, song: TEST_INTRO } } } as never);
       return ctx;
     }
@@ -8262,31 +8241,31 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
     describe('pitchStep', () => {
       it('a pitchStep event plays the palette step of the chord its measure plays, so it moves with the chord', async () => {
         const { AudioEngine, stepNotes } = await setupWithRealPalette([robotFixture('r', { octaveRange: [2, 6] })]);
-        // Slot 2 at octave 4, up two. Measure 0, row 0 (classes C D E G B): E4 then G4, B4. Measure 2, row 1 (classes C D
-        // F G A): F4 then G4, A4. Down one at measure 4, row 4 (classes D G A B): from B4 to A4.
+        // Slot 2 at octave 4, up two. Measure 0, E (classes E F# G# B): G#4 then B4, E5. Measure 2, F# (classes C# F# G#
+        // A#): A#4 then C#5, F#5. Down one at measure 4, Bsus (classes C# E F# G# B): from E4 to C#4.
         AudioEngine.registerRobotMelody('r', [eventFixture({ startStep: 1, noteIndex: 2, octave: 4, pitchStep: 2 })] as never);
-        expect(stepNotes(atStep(1, 0), 0).map((n) => n.note)).toEqual(['B4']);
-        expect(stepNotes(atStep(1, 2), 0).map((n) => n.note)).toEqual(['A4']);
+        expect(stepNotes(atStep(1, 0), 0).map((n) => n.note)).toEqual(['E5']);
+        expect(stepNotes(atStep(1, 2), 0).map((n) => n.note)).toEqual(['F#5']);
         AudioEngine.registerRobotMelody('r', [eventFixture({ startStep: 1, noteIndex: 2, octave: 4, pitchStep: -1 })] as never);
-        expect(stepNotes(atStep(1, 4), 0).map((n) => n.note)).toEqual(['A4']);
+        expect(stepNotes(atStep(1, 4), 0).map((n) => n.note)).toEqual(['C#4']);
       });
 
-      it('carries the octave: up one from B4 (measure 0, slot 4) is C5', async () => {
+      it('carries the octave: up one from B4 (measure 0, slot 1) is E5', async () => {
         const { AudioEngine, stepNotes } = await setupWithRealPalette([robotFixture('r', { octaveRange: [2, 6] })]);
-        AudioEngine.registerRobotMelody('r', [eventFixture({ noteIndex: 4, octave: 4, pitchStep: 1 })] as never);
-        expect(stepNotes(atStep(1, 0), 0)[0].note).toBe('C5');
+        AudioEngine.registerRobotMelody('r', [eventFixture({ noteIndex: 1, octave: 4, pitchStep: 1 })] as never);
+        expect(stepNotes(atStep(1, 0), 0)[0].note).toBe('E5');
       });
 
-      it('turns back at the top of the stored robot octaveRange: up one from B4 in [3, 4] is G4', async () => {
+      it('turns back at the top of the stored robot octaveRange: up one from B4 in [3, 4] is G#4', async () => {
         const { AudioEngine, stepNotes } = await setupWithRealPalette([robotFixture('r', { octaveRange: [3, 4] })]);
-        AudioEngine.registerRobotMelody('r', [eventFixture({ noteIndex: 4, octave: 4, pitchStep: 1 })] as never);
-        expect(stepNotes(atStep(1, 0), 0)[0].note).toBe('G4');
+        AudioEngine.registerRobotMelody('r', [eventFixture({ noteIndex: 1, octave: 4, pitchStep: 1 })] as never);
+        expect(stepNotes(atStep(1, 0), 0)[0].note).toBe('G#4');
       });
 
-      it('a robot the store does not hold steps with no range: up one from B4 is C5', async () => {
+      it('a robot the store does not hold steps with no range: up one from B4 is E5', async () => {
         const { AudioEngine, stepNotes } = await setupWithRealPalette([]);
-        AudioEngine.registerRobotMelody('ghost', [eventFixture({ noteIndex: 4, octave: 4, pitchStep: 1 })] as never);
-        expect(stepNotes(atStep(1, 0), 0)[0].note).toBe('C5');
+        AudioEngine.registerRobotMelody('ghost', [eventFixture({ noteIndex: 1, octave: 4, pitchStep: 1 })] as never);
+        expect(stepNotes(atStep(1, 0), 0)[0].note).toBe('E5');
       });
 
       it('an event with no pitchStep, or a pitchStep of 0, plays its own slot as before', async () => {
@@ -8295,8 +8274,8 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
           eventFixture({ id: 'a', startStep: 1, noteIndex: 2, octave: 4 }),
           eventFixture({ id: 'b', startStep: 2, noteIndex: 2, octave: 4, pitchStep: 0 }),
         ] as never);
-        expect(stepNotes(atStep(1, 0), 0)[0].note).toBe('E4');
-        expect(stepNotes(atStep(2, 0), 0)[0].note).toBe('E4');
+        expect(stepNotes(atStep(1, 0), 0)[0].note).toBe('G#4');
+        expect(stepNotes(atStep(2, 0), 0)[0].note).toBe('G#4');
       });
     });
 
@@ -8349,8 +8328,8 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       eventFixture({ id: 'B', startStep: 9, length: '4n', noteIndex: 2 }),
       eventFixture({ id: 'C', startStep: 13, length: '8n', noteIndex: 4 }),
     ];
-    /** This file's fixed palette (the harmony mock): every measure plays it. */
-    const PALETTE = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'];
+    /** The no-song chord, I in C (CHORD_GRAMMAR Task 13): with no song on the locale every measure plays it. */
+    const PALETTE = ['C', 'G', 'E', 'D', 'B', 'C', 'E', 'G'];
     const RANGE: [number, number] = [2, 6];
     type Stored = ReturnType<typeof robotFixture> & Record<string, unknown>;
     const developing = (id: string, extra: Record<string, unknown> = {}) =>
@@ -8454,8 +8433,9 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       eventFixture({ id: 'B', startStep: 9, length: '4n', noteIndex: 2 }),
       eventFixture({ id: 'C', startStep: 13, length: '8n', noteIndex: 4 }),
     ];
-    /** This file's fixed palette (the harmony mock): every measure plays it. */
-    const PALETTE = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'];
+    /** The no-song chord, I in C, which every measure plays here: these cases read parts, not chords, so setupParts pins
+     *  chordAt to it (as this file's harmony mock once fixed the palette). */
+    const PALETTE = ['C', 'G', 'E', 'D', 'B', 'C', 'E', 'G'];
     const RANGE: [number, number] = [2, 6];
     type Stored = ReturnType<typeof robotFixture> & Record<string, unknown>;
     /** A freelancer (so no seat) at Max Intensity 4, over octaves 2 to 6. */
@@ -8470,8 +8450,13 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
     });
     const THEME = 'trench';
 
-    /** setup with `robots` and `song` on a locale at WORLD; the oracle reads the module graph the engine reads. */
+    /** setup with `robots` and `song` on a locale at WORLD, every measure on PALETTE's chord; the oracle reads the
+     *  module graph the engine reads. */
     async function setupParts(robots: Stored[], song: SongState | undefined) {
+      vi.doMock('./songForm', async () => {
+        const actual = await vi.importActual<typeof import('./songForm')>('./songForm');
+        return { ...actual, chordAt: () => actual.chordAt(undefined, 0, { bpm: 120, worldKey: WORLD_KEY }) };
+      });
       const ctx = await setup(robots);
       const localeWith = (s: SongState | undefined) => ({ locales: { testLocale: { robots, coordinates: WORLD, ...(s ? { song: s } : {}) } } });
       ctx.stateSpy.mockReturnValue(localeWith(song) as never);
@@ -8530,6 +8515,10 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
 
     /** Four freelancers: a and b to share the group in front at Max Intensity 4 and 16, c behind, d in neither. */
     const FOUR = () => [developing('a'), developing('b', { journeyMaxIntensity: 16 }), developing('c'), developing('d')];
+
+    afterEach(() => {
+      vi.doUnmock('./songForm');
+    });
 
     it('on a measure inside the locale\'s section each robot plays its group\'s fullness on the song\'s path; one in no group plays as written', async () => {
       const robots = FOUR();
@@ -8828,9 +8817,9 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
 
   // HOW_BUSY Task 30 (docs/specs/HOW_BUSY.md §1.5, §1.9 to §1.12, A19): the live tick and the engine together on one
   // store world. World 4:18's opener at 80 BPM, laid by the form from measure 100 on seven robots (robotSystems.test.ts
-  // pins it): the intro 100-111 has the freelancers out; the chorus 112-143 companies A and C for all of it and the
-  // freelancers from 120 to 135, fading in over three bars; the verse 144-167 company B and the freelancers for all of
-  // it and company A from 155, fading in over three bars. A bar is played as the melody tick plays it: its first step
+  // pins it): the intro 100-111 has the freelancers out; the chorus 112-141 companies A and C for all of it and the
+  // freelancers, carried on, to 133; the verse 142-165 company B and the freelancers for all of it and company A from
+  // 153, fading in over three bars. A bar is played as the melody tick plays it: its first step
   // before the lifecycle's tick on its bar line (the engine a bar ahead, Task 25), its other fifteen after it. The
   // engine's parts for a bar are read off its one partsAt call a measure, through a call-through spy.
   describe('the live tick and the engine on one world (HOW_BUSY Task 30)', () => {
@@ -8988,22 +8977,24 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
     }
     const spellsOf = (song: SongState) => song.section.groups.map((g) => [g.ids.join(), g.from, g.to, g.fadeBars]);
 
+    // (Re-pinned on the walks, CHORD_GRAMMAR Task 13: the chorus 112-141 has the freelancers from its first bar, carried
+    // on from the intro, so the one join partway is company A's in the verse.)
     it('through a join partway with its fade, a leave partway and two bar lines, the engine plays every bar by the section the tick lays, and the robots out are the ones in their spells', async () => {
       const live = await setUpLive();
       const bars = live.play(100, 160);
       expect(spellsOf(bars.get(112)!.song), 'precondition: the chorus').toEqual([
-        ['a1,a2', 112, 143, undefined], ['c1', 112, 143, undefined], ['f1,f2', 120, 135, 3],
+        ['a1,a2', 112, 141, undefined], ['c1', 112, 141, undefined], ['f1,f2', 112, 133, undefined],
       ]);
-      expect(spellsOf(bars.get(144)!.song), 'precondition: the verse').toEqual([
-        ['b1,b2', 144, 167, undefined], ['f1,f2', 144, 167, undefined], ['a1,a2', 155, 167, 3],
+      expect(spellsOf(bars.get(142)!.song), 'precondition: the verse').toEqual([
+        ['b1,b2', 142, 165, undefined], ['f1,f2', 142, 165, undefined], ['a1,a2', 153, 165, 3],
       ]);
       for (const [m, bar] of bars) expectAgreed(bar, m, live.real.partsAt);
 
-      // Each join: the group begins Undocking on the bar before its spell and lands Active on the bar its fade begins;
+      // The join: the group begins Undocking on the bar before its spell and lands Active on the bar its fade begins;
       // its level rises in 48 even steps across the fade's three bars, at three quarters of its Volume; and each group
       // already out thins on every bar of it.
       const fullness = (m: number, id: string) => bars.get(m)!.parts.get(id)!.fullness;
-      const joins = [{ joiners: ['f1', 'f2'], from: 120, out: ['a1', 'c1'] }, { joiners: ['a1', 'a2'], from: 155, out: ['b1', 'f1'] }];
+      const joins = [{ joiners: ['a1', 'a2'], from: 153, out: ['b1', 'f1'] }];
       for (const { joiners, from, out } of joins) {
         for (const id of joiners) {
           expect([bars.get(from - 1)!.docking[id], bars.get(from)!.docking[id]], `${id} joins on ${from}`).toEqual(['undocking', 'active']);
@@ -9022,10 +9013,10 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       // The leave: the freelancers are recalled the lead before their spell's last bar, play every bar to it at their
       // group's part, and land Docked on the bar line after it; from there their part holds the last bar's.
       const lead = live.lifecycle.recallLeadBars(TEMPO);
-      expect(bars.get(135 - lead - 1)!.docking.f1).toBe('active');
-      for (let m = 135 - lead; m <= 135; m++) expect(bars.get(m)!.docking.f1, `m${m}`).toBe('recalled');
-      expect(bars.get(136)!.docking.f1).toBe('docked');
-      for (let m = 136; m <= 143; m++) expect(bars.get(m)!.parts.get('f1'), `m${m}`).toEqual(bars.get(135)!.parts.get('f1'));
+      expect(bars.get(133 - lead - 1)!.docking.f1).toBe('active');
+      for (let m = 133 - lead; m <= 133; m++) expect(bars.get(m)!.docking.f1, `m${m}`).toBe('recalled');
+      expect(bars.get(134)!.docking.f1).toBe('docked');
+      for (let m = 134; m <= 141; m++) expect(bars.get(m)!.parts.get('f1'), `m${m}`).toEqual(bars.get(133)!.parts.get('f1'));
     });
 
     it('a robot moved between companies mid-section keeps its laid group\'s part to the section\'s end and takes its new seat on the next bar line (A19)', async () => {
@@ -9036,8 +9027,8 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       for (const [m, bar] of bars) expectAgreed(bar, m, live.real.partsAt);
       // Its part: company A's group's, in front, to the chorus's last bar; on the verse's bar line it is out in front
       // with company B.
-      for (let m = 125; m <= 143; m++) expect(bars.get(m)!.parts.get('a2'), `m${m}`).toEqual(bars.get(m)!.parts.get('a1'));
-      expect(bars.get(144)!.song.section.groups[0].ids).toEqual(['a2', 'b1', 'b2']);
+      for (let m = 125; m <= 141; m++) expect(bars.get(m)!.parts.get('a2'), `m${m}`).toEqual(bars.get(m)!.parts.get('a1'));
+      expect(bars.get(142)!.song.section.groups[0].ids).toEqual(['a2', 'b1', 'b2']);
       // Its seat: a1's chair to the end of bar 125, a1 lifted over it; from 126 each is a company of one out, a1 back
       // at its own level.
       expect(bars.get(125)!.bus.a1!).toBeGreaterThan(robotBusGain(VOLUME) * 1.001);
@@ -9052,21 +9043,24 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       live.dragTo(DRAG);
       const bars = live.play(116, 150);
       for (const [m, bar] of bars) expectAgreed(bar, m, live.real.partsAt);
-      for (let m = 116; m <= 143; m++) expect(bars.get(m)!.song, `m${m}`).toEqual(chorus);
-      expect([119, 120, 135, 136].map((m) => bars.get(m)!.docking.f1)).toEqual(['undocking', 'active', 'recalled', 'docked']);
-      const verseAt = (bpm: number) => live.form.stepSong(chorus, 144, live.envAt(bpm), live.robots as never);
+      for (let m = 116; m <= 141; m++) expect(bars.get(m)!.song, `m${m}`).toEqual(chorus);
+      // The freelancers' spell still ends on 133; the recall lead is the new tempo's.
+      const lead = live.lifecycle.recallLeadBars(DRAG);
+      expect([133 - lead - 1, 133 - lead, 133, 134].map((m) => bars.get(m)!.docking.f1)).toEqual(['active', 'recalled', 'recalled', 'docked']);
+      const verseAt = (bpm: number) => live.form.stepSong(chorus, 142, live.envAt(bpm), live.robots as never);
       expect(verseAt(DRAG), 'precondition: the tempo is heard in the verse').not.toEqual(verseAt(TEMPO));
-      expect(bars.get(144)!.song).toEqual(verseAt(DRAG));
+      expect(bars.get(142)!.song).toEqual(verseAt(DRAG));
     });
 
     it('a jump into the middle of a fade reads the same parts and levels as playing to it', async () => {
+      // Company A's fade into the verse, 153-155.
       const played = await setUpLive();
-      played.play(100, 120);
+      played.play(100, 153);
       const jumpedTo = JSON.parse(JSON.stringify(played.localeNow()));
-      const through = played.play(121, 126);
-      expect(through.get(121)!.levels[0].f1.share, 'precondition: inside the fade').toBeCloseTo(17 / 48, 12);
-      const jumped = (await setUpLive(jumpedTo)).play(121, 126);
-      for (let m = 121; m <= 126; m++) {
+      const through = played.play(154, 159);
+      expect(through.get(154)!.levels[0].a1.share, 'precondition: inside the fade').toBeCloseTo(17 / 48, 12);
+      const jumped = (await setUpLive(jumpedTo)).play(154, 159);
+      for (let m = 154; m <= 159; m++) {
         expect(jumped.get(m)!.parts, `m${m}`).toEqual(through.get(m)!.parts);
         expect(jumped.get(m)!.levels, `m${m}`).toEqual(through.get(m)!.levels);
       }
@@ -9481,23 +9475,26 @@ describe('the engine announces a step ahead of its trigger (note cloud Task 34)'
     ({ id: `e${startStep}`, startStep, length: '8n', noteIndex: 2, octave: 4, ...extra }) as never;
   type Heard = import('./noteEvents').RobotNoteEvent;
 
-  /** World 0:0's opener intro at 120 BPM from measure 0 (roadmap 97 Task 33): rows 0, 1, 4, two bars each, over 0-11. */
+  /** World 0:0's opener intro at 120 BPM from measure 0 (roadmap 97 Task 33), cut to 12 bars: its chorus's walk (CHORD_
+   *  GRAMMAR Task 13), IV bVII IV V in Ab, two bars a chord: Db, Gb, Db, Eb. */
   const INTRO_0_0: SongState = { songIndex: 0, section: { index: 0, start: 0, bars: 12, hold: 2, map: [50, 50], take: 1, groups: [] } };
 
-  /** Puts `robots` in the active locale at (0, 0) with a noise map (so Humanize rolls), the real chord table, the
-   *  opener's intro (INTRO_0_0) and a 120 BPM clock; starts the engine, reserves a voice for each, listens to robot
-   *  `n`, and hands back the live melody tick. */
+  /** Puts `robots` in the active locale at (0, 0) with a noise map (so Humanize rolls), the opener's intro (INTRO_0_0)
+   *  and a 120 BPM clock; starts the engine, reserves a voice for each, listens to robot `n`, and hands back the live
+   *  melody tick, and the form, its chordAt counting the steps resolved (one read a step). */
   async function setUp(robots = [robotAt('n')]) {
     vi.doMock('../utils/noiseMaps', async () => {
       const actual = await vi.importActual<typeof import('../utils/noiseMaps')>('../utils/noiseMaps');
       return { ...actual, tryGetLocaleNoiseMap: () => () => 0 };
     });
+    vi.doMock('./songForm', async () => {
+      const actual = await vi.importActual<typeof import('./songForm')>('./songForm');
+      return { ...actual, chordAt: vi.fn(actual.chordAt) };
+    });
     const Tone = await import('tone');
     const { AudioEngine } = await import('./AudioEngine');
     const noteEvents = await import('./noteEvents');
-    const harmony = await import('./harmonySystem');
-    const realHarmony = await vi.importActual<typeof import('./harmonySystem')>('./harmonySystem');
-    vi.mocked(harmony.chordRow).mockImplementation(realHarmony.chordRow);
+    const form = await import('./songForm');
     const beatClock = await import('./beatClock');
     const { positionFromTicks } = await vi.importActual<typeof import('./beatClock')>('./beatClock');
     vi.mocked(beatClock.positionAt).mockImplementation((time: number) => positionFromTicks(time * 384, 192));
@@ -9518,7 +9515,7 @@ describe('the engine announces a step ahead of its trigger (note cloud Task 34)'
     const melodyTick = transport.scheduleRepeat.mock.calls.find((c: unknown[]) => c[1] === '16n')[0] as (time: number) => void;
     const heard: Heard[] = [];
     noteEvents.onRobotNote('n', (event) => heard.push(event));
-    return { AudioEngine, noteEvents, harmony, melodyTick, heard };
+    return { AudioEngine, noteEvents, form, melodyTick, heard };
   }
 
   beforeEach(() => {
@@ -9528,6 +9525,7 @@ describe('the engine announces a step ahead of its trigger (note cloud Task 34)'
   afterEach(() => {
     tick.seconds = undefined;
     vi.doUnmock('../utils/noiseMaps');
+    vi.doUnmock('./songForm');
   });
 
   it('with 0.9 s asked at 120 BPM, a tick announces the step eight sixteenths on, as that step\'s own trigger gives it', async () => {
@@ -9566,13 +9564,13 @@ describe('the engine announces a step ahead of its trigger (note cloud Task 34)'
   it('across a measure\'s end and a chord change the announced pitch is the triggered pitch', async () => {
     const { AudioEngine, noteEvents, melodyTick, heard } = await setUp();
     // Sixteenth 28 is measure 1, step 13; eight on is sixteenth 36, measure 2, step 5, where the intro's second chord
-    // begins (row 0 plays E at index 2, row 1 plays F).
+    // begins (Db plays F at index 2, Gb plays Ab).
     AudioEngine.registerRobotMelody('n', [eventAt(5)]);
     noteEvents.setNotePreviewSeconds(0.9);
     melodyTick(28 * SIXTEENTH);
     noteEvents.setNotePreviewSeconds(0);
     melodyTick(36 * SIXTEENTH);
-    expect(heard.map((e) => e.note)).toEqual(['F4', 'F4']);
+    expect(heard.map((e) => e.note)).toEqual(['Ab4', 'Ab4']);
   });
 
   it('an announced note is not emitted again at its trigger, and it still sounds', async () => {
@@ -9618,23 +9616,23 @@ describe('the engine announces a step ahead of its trigger (note cloud Task 34)'
   });
 
   it('with no preview asked for, no step is resolved twice and the trigger emits as before', async () => {
-    const { AudioEngine, harmony, melodyTick, heard } = await setUp();
+    const { AudioEngine, form, melodyTick, heard } = await setUp();
     AudioEngine.setHumanize(0);
     AudioEngine.registerRobotMelody('n', [eventAt(1), eventAt(9)]);
-    vi.mocked(harmony.chordRow).mockClear();
+    vi.mocked(form.chordAt).mockClear();
     melodyTick(0);
-    expect(harmony.chordRow).toHaveBeenCalledTimes(1);
+    expect(form.chordAt).toHaveBeenCalledTimes(1);
     expect(heard).toHaveLength(1);
     expect(heard[0].at).toBeCloseTo(MIN_LEAD, 12);
   });
 
   it('with a preview asked for, a tick resolves its own step and the one it announces', async () => {
-    const { AudioEngine, noteEvents, harmony, melodyTick } = await setUp();
+    const { AudioEngine, noteEvents, form, melodyTick } = await setUp();
     AudioEngine.registerRobotMelody('n', [eventAt(1), eventAt(9)]);
     noteEvents.setNotePreviewSeconds(0.9);
-    vi.mocked(harmony.chordRow).mockClear();
+    vi.mocked(form.chordAt).mockClear();
     melodyTick(0);
-    expect(harmony.chordRow).toHaveBeenCalledTimes(2);
+    expect(form.chordAt).toHaveBeenCalledTimes(2);
   });
 
   it('a robot nobody listens to is not announced: no event is built and the latency is never read', async () => {

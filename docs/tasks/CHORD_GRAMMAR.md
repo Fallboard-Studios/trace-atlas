@@ -772,7 +772,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   borrower sweep's `edgeMattered` over 0 (pinned at 0 here: no outro's neighbour has a group gone before its last
   bar), the five kinds of borrower, and `chorusIntro` as the widest type on the song line.
 
-- [ ] **Task 13: `songForm.ts`, `songTables.ts`, `types/song.ts` — `songOf` on keyed walks; the deal and `PROGRESSIONS` go**
+- [x] **Task 13: `songForm.ts`, `songTables.ts`, `types/song.ts` — `songOf` on keyed walks; the deal and `PROGRESSIONS` go**
 
   **Description:** The heart of the slice. For a song at `place`, in the walk's order whatever the shape's (spec §1.7):
   on `` `${worldKey}:song:${placeName(place)}:walk:verse` `` the verse's key (an even pick of `KEYS`), its chord count
@@ -800,23 +800,23 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   key is one of `KEYS` and whose roles are all roles, and `chords` one a role (fails: no `written`).
 
   **Acceptance criteria:**
-  - [ ] The same key gives the same songs whichever is asked first, and a song that comes round again has the same
+  - [x] The same key gives the same songs whichever is asked first, and a song that comes round again has the same
         keys, roles and chords; the chorus's label is the same in every chorus of a song.
-  - [ ] Over the 121 worlds: the verse's key is spread over the twelve (no key over a quarter of the worlds);
+  - [x] Over the 121 worlds: the verse's key is spread over the twelve (no key over a quarter of the worlds);
         every chorus's key is the verse's or shares a chord with it; a `two-verses` song has no key move but
         verse → chorus; verse, chorus and bridge differ by roles string within every song.
-  - [ ] The intro is the chorus's `written` in about 3 of 4 songs over the grid (±10 points), an own walk of 3 or 4
+  - [x] The intro is the chorus's `written` in about 3 of 4 songs over the grid (±10 points), an own walk of 3 or 4
         in the next section's key otherwise; the outro's last role ends in every song but those marked `unended`
         (none on the grid, or each listed in the commit).
-  - [ ] `sameSong` holds two songs alike only when shape, ending, every label and every passes match; the
+  - [x] `sameSong` holds two songs alike only when shape, ending, every label and every passes match; the
         5,000-key case that every slot differs still passes; the too-few-songs error still throws by name.
-  - [ ] A chorus redrawn for matching the verse leaves the slot's passes, ending and doubling unchanged (mutant: the
+  - [x] A chorus redrawn for matching the verse leaves the slot's passes, ending and doubling unchanged (mutant: the
         walk drawn from the slot's stream).
-  - [ ] `dealOf`, `PROGRESSIONS`, `Progression` and `SongSection.progressionId` are gone; `npm run build:types` is
+  - [x] `dealOf`, `PROGRESSIONS`, `Progression` and `SongSection.progressionId` are gone; `npm run build:types` is
         clean.
 
   **Verification:**
-  - [ ] The song files pass, each moved pin named old to new in the commit; `npx vitest run
+  - [x] The song files pass, each moved pin named old to new in the commit; `npx vitest run
         src/systems/catalogueRun.test.ts src/components/debug/hudLines.test.ts src/systems/spawnSystem.songStart.test.ts`
         passes.
 
@@ -828,6 +828,41 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
 
   **Estimated scope:** L (the one large task of the plan: one source file's heart, four readers' compile fixes, a
   deletion and the pins. Split further and the suite is red between the halves.)
+
+  **As built:** The RED (`songForm.test.ts`, Kryndara's opener) failed on no `written`. `walksFor` walks the five
+  types in the spec's order on their own streams, and `drawSong` lays the shape's sections from them; `sameSong`
+  compares shape, ending and each section's `labelOf` and passes. **Pulled forward, or the suite is red once
+  `PROGRESSIONS` goes:** Task 15's core: `chordAt` replaces `chordRowAt` (a `PlayedChord`, `BuiltChord` with
+  `leaving: boolean`, always false; with no song I in C, C G E D B C E G); `stepNotes` and `hudLines.ts` read it;
+  `chordRow` left `AudioEngine.ts`'s imports and `AudioEngine.test.ts`'s `harmonySystem` mock (which keeps `stepInPalette`).
+  Task 16's core: a pin's rest is read by `parseWritten`, a pinned type plays its written progression in every
+  section of the type, and `pinFaults` names a rest that is not a key and roles (`pin: "no-such" is not a key and
+  roles; "chorus:no-such" is ignored`). Task 17's interim line: `chord N/M · <label> · <name> · <notes>`, and
+  `chord held · …` in the break. **Left to those tasks:** Task 15's case that the mock's `chordRow` is absent;
+  Task 16's illegal moves, connector pins and `firstShapeFor` on joins, and **an intro whose variant is `chorus`
+  keeps the drawn chorus's progression under a chorus pin** (the pin case skips those intros); Task 17's role in the
+  line and the connector and no-song shapes. **Dropped cases:** `songTables.test.ts`'s `PROGRESSIONS` describe,
+  `dealOf`'s describe, `catalogueRun.test.ts`'s deal cases (its report is now four blocks: roll, lengths, endings,
+  gaps), `hudLines.test.ts`'s "prints the eight notes of the row" (row-based), `chordSweep.test.ts`'s row check
+  (its faults tally is total, eight, spelling, distinct), and `AudioEngine.test.ts`'s `chordRow` spies (the step
+  counts now count `chordAt`, one read a step). **Re-pinned, by file:** `robotSystems.test.ts`, world 376:-446's
+  opener (no key lays the old bars: 273k keys searched): intro 100-111 → 100-119, chorus 112-135 → 120-139, verse
+  136-159 → 140-171, chorus 160-183 → 172-191, outro 184-191 → 192-201, gap 192-193 → 202-203, song 1's verse 194 →
+  204; the same groups out on each. Its tempo case moved from 200 to 150 BPM (a lead of 20 bars no longer fits inside
+  the chorus), the 1228 opener case to 1220, and the 4:18 block to 4:18's new layout. `songForm.test.ts` and
+  `AudioEngine.test.ts`'s HOW_BUSY Task 30 world, 4:18: chorus 112-143 → 112-141 with the freelancers 120-135 (a fade
+  in) → 112-133 (carried on from the intro); verse 144-167 → 142-165 with company A from 155 → 153. The join partway
+  with its fade is now company A's in the verse alone, and "the jump into the middle of a fade" reads that one.
+  `AudioEngine.test.ts`: the test locale's opener intro is IV V Isus IV vi7 ii7 V7 bVI in B (was rows 0, 1,
+  4); world 0:0's is IV bVII IV V in Ab; the no-song notes are I in C, not the mock's `C44` names; the
+  fullness cases pin `chordAt` to I in C (they read parts, not chords, as the old fixed palette had them). Pins in
+  the pin tests went from ids to written forms: `far-side` → `D:I-vi7-IV-ii7-V` or `E:vi7-IV-I-V`, `long-climb` →
+  `D:I-vi7-IV-ii7-V`, `lift` → `A:I-ii7-V-I`. **Two grid cases given 30 s** like `stationGem.test.ts`'s: the 5,000-key
+  setlist case and "keeps every point of every map from 0 to 100" take 3.8 s and 2.3 s alone and passed 5 s in the
+  full run. **Mutants, each killed:** the chorus's walk drawn from the slot's stream (the slot's ending moved);
+  `sameSong` ignoring labels (every one-shape world threw); `OUTRO_ENDS` reversed. Full suite: 16,015 pass, and
+  the one case already skipped (`lifecycleSim.test.ts`'s door report); `build:types` clean; lint clean but for the
+  four `react-refresh` warnings already on the branch.
 
 - [ ] **Task 14: `songForm.ts` — the joins laid into the song**
 

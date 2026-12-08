@@ -352,7 +352,7 @@ describe('the song sim (roadmap 97 Task 26)', () => {
  *   song 2                                                   verse [r2]
  */
 function handTrace(): SongSimWorld {
-  const sec = (type: SectionType) => ({ type, progressionId: 'p', passes: 1 });
+  const sec = (type: SectionType) => ({ type, written: { key: 'C' as const, roles: [] }, chords: [], passes: 1 });
   const songs: Song[] = [
     { shapeId: 'opener', sections: [sec('intro'), sec('chorus'), sec('outro')], ending: 'outro' },
     { shapeId: 'back-to-verse', sections: [sec('verse'), sec('chorus'), sec('outro')], ending: 'outro' },

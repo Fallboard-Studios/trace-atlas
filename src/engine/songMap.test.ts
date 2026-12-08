@@ -8,7 +8,7 @@ import { SECTION_BEND, SECTION_DRIFT, SECTION_LONG_CHORDS, SONG_MAP_BEND, SONG_M
 import { CLASSIC } from '../data/bands/classic';
 import { overlayBands, songBandsOf } from '../data/bands/resolveBands';
 import { THEME_IDS, THEMES, type ThemeId } from '../data/bands/themes';
-import { MAP_ROWS, PROGRESSIONS } from '../data/songTables';
+import { MAP_ROWS } from '../data/songTables';
 import type { SongBands } from '../data/bands/bandKeys';
 import type { SectionType, SongDirection } from '../types/song';
 
@@ -514,12 +514,6 @@ function expectSectionMaps(actual: readonly (readonly number[])[], expected: rea
   });
 }
 
-const chordsOf = (progressionId: string): number => {
-  const progression = PROGRESSIONS.find((p) => p.id === progressionId);
-  if (!progression) throw new Error('songMap.test: no progression ' + progressionId);
-  return progression.chords.length;
-};
-
 interface ProbeSong {
   key: string;
   place: number;
@@ -545,7 +539,7 @@ const songsOf = (count: number): ProbeSong[] =>
       key,
       place,
       sections: withConnectors(
-        songOf(key, place).sections.map((s) => ({ type: s.type, chords: chordsOf(s.progressionId) * s.passes })),
+        songOf(key, place).sections.map((s) => ({ type: s.type, chords: s.chords.length * s.passes })),
       ),
     })),
   );
@@ -660,7 +654,7 @@ describe('sectionMapsOf (spec §1.4, the section maps)', () => {
         }
       }
     }
-  });
+  }, 30_000);
 
   it('is the maps the song map and each drawn section give from its own stream (drift, tilt, bend), under every theme', () => {
     for (const theme of THEME_IDS) {

@@ -2,11 +2,11 @@
 // THE CHORD SWEEP (docs/specs/CHORD_GRAMMAR.md §1.15; docs/tasks/CHORD_GRAMMAR.md Tasks 1, 2)
 // ========================================
 // What a world's songs play, on paper: every section's chords, each chord's eight notes with the reason on each slot,
-// and the checks that hold on them. Read from songOf and the chord table, nothing else: no store, no clock, no
-// BeatClock, no Tone. The sweep slice reads today's tables (progression ids and chord-table rows, the reasons "as
-// written"); the walk, recipe and dial slices widen what it reads. scripts/sketch/chordGrammar.harness.ts prints it.
-import { PROGRESSIONS } from '../data/songTables';
-import { CHORD_ROW_COUNT, chordRow, pitchClass } from '../engine/harmonySystem';
+// and the checks that hold on them. Read from songOf, nothing else: no store, no clock, no BeatClock, no Tone. Since
+// the deal went (the plan's Task 13) it reads each section's label and built chords, the reasons still "as written";
+// Task 19 widens what it reads. scripts/sketch/chordGrammar.harness.ts prints it.
+import { labelOf } from '../engine/chordWalk';
+import { pitchClass } from '../engine/harmonySystem';
 import { setlistSize, songOf } from '../engine/songForm';
 import type { SectionType, SongEnding } from '../types/song';
 
@@ -18,15 +18,15 @@ import type { SectionType, SongEnding } from '../types/song';
  *  colours, 5 to 7 the back. */
 export type SlotReason = 'skeleton' | 'colour' | 'back';
 
-/** One chord of a section: its place in the section, its chord-table row, its eight notes and a reason a slot. */
+/** One chord of a section: its place in the section, its name, its eight notes and a reason a slot. */
 export interface SweepChord {
   place: number;
-  row: number;
+  name: string;
   notes: string[];
   reasons: SlotReason[];
 }
 
-/** One section of a song as the sweep reads it: its type, its label (today the progression id), its passes, the song
+/** One section of a song as the sweep reads it: its type, its label (`verse in A · I ii7 V I`), its passes, the song
  *  ending or doubled chorus it is, and its chords in playing order (one pass's). */
 export interface SweepSection {
   type: SectionType;
@@ -64,11 +64,7 @@ const AS_WRITTEN: readonly SlotReason[] = [
   'back',
 ];
 
-/** The rows of the progression `id`; none for an id the table lacks. */
-const rowsOf = (id: string): readonly number[] =>
-  PROGRESSIONS.find((p) => p.id === id)?.chords ?? [];
-
-/** Song `songIndex` of `worldKey` as the sweep reads it: each section's progression id, passes and rows. A copy. */
+/** Song `songIndex` of `worldKey` as the sweep reads it: each section's label, passes and chords. A copy. */
 export function sweepSong(worldKey: string, songIndex: number): SweepSong {
   const song = songOf(worldKey, songIndex);
   return {
@@ -78,14 +74,14 @@ export function sweepSong(worldKey: string, songIndex: number): SweepSong {
     ending: song.ending,
     sections: song.sections.map((section) => ({
       type: section.type,
-      label: section.progressionId,
+      label: labelOf(section.type, section.written),
       passes: section.passes,
       ...(section.ending ? { ending: section.ending } : {}),
       ...(section.doubled ? { doubled: section.doubled } : {}),
-      chords: rowsOf(section.progressionId).map((row, place) => ({
+      chords: section.chords.map((chord, place) => ({
         place,
-        row,
-        notes: chordRow(row),
+        name: chord.name,
+        notes: [...chord.notes],
         reasons: [...AS_WRITTEN],
       })),
     })),
@@ -109,9 +105,9 @@ export function sweepWorlds(worldKeys: readonly string[]): SweepWorld[] {
 // THE CHECKS
 // ========================================
 
-/** The checks of the sweep slice: eight names a row, each name spelt with one kind of accidental, four to six
- *  distinct notes, and the row one of the chord table's. */
-export type SweepCheck = 'eight' | 'spelling' | 'distinct' | 'row';
+/** The checks of the sweep slice: eight names a chord, each name spelt with one kind of accidental, and four to six
+ *  distinct notes. (Its fourth, the row one of the chord table's, went with the rows: the plan's Task 13.) */
+export type SweepCheck = 'eight' | 'spelling' | 'distinct';
 
 /** One failed check, by world, song, section (its place in the song) and chord (its place in the section). */
 export interface SweepFault {
@@ -153,12 +149,6 @@ function chordFaults(chord: SweepChord): { check: SweepCheck; detail: string }[]
     faults.push({
       check: 'distinct',
       detail: `${distinct} distinct notes, not ${DISTINCT_MIN} to ${DISTINCT_MAX}: ${notes}`,
-    });
-  }
-  if (!Number.isInteger(chord.row) || chord.row < 0 || chord.row >= CHORD_ROW_COUNT) {
-    faults.push({
-      check: 'row',
-      detail: `row ${chord.row} is not a row of the chord table (0 to ${CHORD_ROW_COUNT - 1})`,
     });
   }
   return faults;
@@ -255,7 +245,7 @@ export function sweepTallies(worlds: readonly SweepWorld[]): SweepTallies {
     );
     return { type, songs: of, labels: byLabel };
   });
-  const faults: FaultTally = { total: 0, eight: 0, spelling: 0, distinct: 0, row: 0 };
+  const faults: FaultTally = { total: 0, eight: 0, spelling: 0, distinct: 0 };
   for (const fault of songs.flatMap(sweepChecks)) {
     faults.total += 1;
     faults[fault.check] += 1;
@@ -284,9 +274,9 @@ function sectionLine(section: SweepSection): string {
   return `  ${parts.join(' · ')}`;
 }
 
-/** A chord's line: its place, its row, its eight notes and the reason on each slot in slot order. */
+/** A chord's line: its place, its name, its eight notes and the reason on each slot in slot order. */
 const chordLine = (chord: SweepChord) =>
-  `    ${chord.place}  row ${chord.row}  ${chord.notes.join(' ').padEnd(NOTES_WIDTH)}  ${chord.reasons.join(' · ')}`;
+  `    ${chord.place}  ${chord.name}  ${chord.notes.join(' ').padEnd(NOTES_WIDTH)}  ${chord.reasons.join(' · ')}`;
 
 /** A world's lines: its heading, then a song's line, each section's line and its chords' lines, song by song. */
 function worldLines(world: SweepWorld): string[] {
@@ -318,7 +308,7 @@ function checkLines(worlds: readonly SweepWorld[]): string[] {
 /** The tallies: the counts, then a row a type with its labels and its most shared label against spec §5.5's 5 %. */
 function tallyLines(tallies: SweepTallies): string[] {
   const { worlds, songs, labels, faults } = tallies;
-  const byCheck = (['eight', 'spelling', 'distinct', 'row'] as const)
+  const byCheck = (['eight', 'spelling', 'distinct'] as const)
     .map((check) => `${faults[check]} ${check}`)
     .join(', ');
   return [

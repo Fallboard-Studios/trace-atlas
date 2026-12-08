@@ -15,8 +15,7 @@ import {
   type SweepWorld,
 } from './chordSweep';
 import { SIM_SEED_COORDS } from './lifecycleSim';
-import { PROGRESSIONS } from '../data/songTables';
-import { chordRow } from '../engine/harmonySystem';
+import { labelOf, stoneChord } from '../engine/chordWalk';
 import { setlistSize, songOf } from '../engine/songForm';
 import { worldKeyOf } from '../utils/worldKey';
 
@@ -36,11 +35,13 @@ const AS_WRITTEN: SlotReason[] = [
   'back',
 ];
 
-/** A progression's chord-table rows, read from the table itself. */
-const rowsOf = (progressionId: string) => PROGRESSIONS.find((p) => p.id === progressionId)!.chords;
+/** Role `role` in C as the stepping stone builds it: a chord the checks pass. */
+const built = (role: string) => stoneChord(role, 'C');
+/** Its eight notes, a copy. */
+const notesOf = (role: string) => [...built(role).notes];
 
 describe('sweepSong (Task 1)', () => {
-  it('gives the opener of Kryndara as its five sections, each labelled by its progression and its rows from the chord table', () => {
+  it('gives the opener of Kryndara as its five sections, each labelled by its written progression and its chords as built', () => {
     const song = songOf(KRYNDARA, 0);
     const swept = sweepSong(KRYNDARA, 0);
     expect(swept.worldKey).toBe(KRYNDARA);
@@ -54,14 +55,15 @@ describe('sweepSong (Task 1)', () => {
       'chorus',
       'outro',
     ]);
-    expect(swept.sections.map((s) => s.label)).toEqual(song.sections.map((s) => s.progressionId));
+    expect(swept.sections.map((s) => s.label)).toEqual(song.sections.map((s) => labelOf(s.type, s.written)));
+    expect(swept.sections[0].label).toMatch(/^intro in [A-G]b? · /);
     expect(swept.sections.map((s) => s.passes)).toEqual(song.sections.map((s) => s.passes));
     swept.sections.forEach((section, i) => {
-      const rows = rowsOf(song.sections[i].progressionId);
-      expect(section.chords.map((c) => c.row)).toEqual(rows);
+      const chords = song.sections[i].chords;
+      expect(section.chords.map((c) => c.name)).toEqual(chords.map((c) => c.name));
       section.chords.forEach((chord, place) => {
         expect(chord.place).toBe(place);
-        expect(chord.notes).toEqual(chordRow(rows[place]));
+        expect(chord.notes).toEqual(chords[place].notes);
         expect(chord.reasons).toEqual(AS_WRITTEN);
       });
     });
@@ -91,9 +93,7 @@ describe('sweepSong (Task 1)', () => {
     first.sections[0].chords[0].notes[0] = 'X';
     first.sections[0].chords[0].reasons[0] = 'back';
     const again = sweepSong(KRYNDARA, 0);
-    expect(again.sections[0].chords[0].notes[0]).toBe(
-      chordRow(rowsOf(songOf(KRYNDARA, 0).sections[0].progressionId)[0])[0]
-    );
+    expect(again.sections[0].chords[0].notes[0]).toBe(songOf(KRYNDARA, 0).sections[0].chords[0].notes[0]);
     expect(again.sections[0].chords[0].reasons[0]).toBe('skeleton');
   });
 });
@@ -109,7 +109,7 @@ describe('sweepWorld (Task 1)', () => {
     world.songs.forEach((song, i) => expect(song.shapeId).toBe(songOf(KRYNDARA, i).shapeId));
   });
 
-  it('gives the same rows whichever song is asked first', () => {
+  it('gives the same chords whichever song is asked first', () => {
     // A key no other case reads, asked last song first, then as a world.
     const key = '-160:120';
     const backwards = Array.from(
@@ -124,7 +124,7 @@ describe('sweepWorld (Task 1)', () => {
 // THE CHECKS
 // ========================================
 
-/** A one-section song of four chords, every row the table's own, for a check to be broken on. */
+/** A song of an intro and a chorus of four chords, for a check to be broken on. */
 function fixture(rows: string[][]): SweepSong {
   return {
     worldKey: 'fixture',
@@ -136,7 +136,7 @@ function fixture(rows: string[][]): SweepSong {
         type: 'intro',
         label: 'open',
         passes: 1,
-        chords: [{ place: 0, row: 0, notes: chordRow(0), reasons: [...AS_WRITTEN] }],
+        chords: [{ place: 0, name: built('I').name, notes: notesOf('I'), reasons: [...AS_WRITTEN] }],
       },
       {
         type: 'chorus',
@@ -144,7 +144,7 @@ function fixture(rows: string[][]): SweepSong {
         passes: 2,
         chords: rows.map((notes, place) => ({
           place,
-          row: [0, 4, 5, 1][place],
+          name: built(['I', 'IV', 'V', 'ii7'][place]).name,
           notes,
           reasons: [...AS_WRITTEN],
         })),
@@ -163,16 +163,16 @@ describe('sweepChecks (Task 1)', () => {
     expect(faults).toEqual([]);
   });
 
-  it('lists nothing on a song of the table rows as written', () => {
-    expect(sweepChecks(fixture([chordRow(0), chordRow(4), chordRow(5), chordRow(1)]))).toEqual([]);
+  it('lists nothing on a song of chords as the stepping stone builds them', () => {
+    expect(sweepChecks(fixture([notesOf('I'), notesOf('IV'), notesOf('V'), notesOf('ii7')]))).toEqual([]);
   });
 
-  it('lists a row of seven notes, a name with sharps and flats both, and a row of three distinct notes, each by its section and chord', () => {
-    const seven = chordRow(4).slice(0, 7);
-    const mixed = chordRow(5);
+  it('lists a chord of seven notes, a name with sharps and flats both, and a chord of three distinct notes, each by its section and chord', () => {
+    const seven = notesOf('IV').slice(0, 7);
+    const mixed = notesOf('V');
     mixed[3] = 'G#b';
     const three = ['C', 'E', 'G', 'C', 'E', 'G', 'C', 'E'];
-    const faults = sweepChecks(fixture([chordRow(0), seven, mixed, three]));
+    const faults = sweepChecks(fixture([notesOf('I'), seven, mixed, three]));
     expect(
       faults.map(({ worldKey, songIndex, section, type, chord, check }) => ({
         worldKey,
@@ -208,7 +208,7 @@ describe('sweepChecks (Task 1)', () => {
   it('counts distinct notes by pitch class, not by name: B# is C', () => {
     // Four names, three pitch classes.
     const faults = sweepChecks(
-      fixture([chordRow(0), chordRow(4), chordRow(5), ['C', 'B#', 'E', 'G', 'C', 'E', 'G', 'B#']])
+      fixture([notesOf('I'), notesOf('IV'), notesOf('V'), ['C', 'B#', 'E', 'G', 'C', 'E', 'G', 'B#']])
     );
     expect(faults.map((f) => [f.chord, f.check])).toEqual([[3, 'distinct']]);
   });
@@ -217,7 +217,7 @@ describe('sweepChecks (Task 1)', () => {
     const four = ['C', 'E', 'G', 'D', 'C', 'E', 'G', 'D'];
     const six = ['C', 'E', 'G', 'D', 'A', 'F', 'G', 'D'];
     const seven = ['C', 'E', 'G', 'D', 'A', 'F', 'B', 'D'];
-    const faults = sweepChecks(fixture([four, six, seven, chordRow(1)]));
+    const faults = sweepChecks(fixture([four, six, seven, notesOf('ii7')]));
     expect(faults.map((f) => [f.chord, f.check])).toEqual([[2, 'distinct']]);
   });
 
@@ -234,50 +234,26 @@ describe('sweepChecks (Task 1)', () => {
     ]);
   });
 
-  it('lists a row that is not a row of the chord table', () => {
-    const song = fixture([chordRow(0), chordRow(4), chordRow(5), chordRow(1)]);
-    const chords = song.sections[1].chords;
-    const bad = {
-      ...song,
-      sections: [
-        song.sections[0],
-        {
-          ...song.sections[1],
-          chords: [
-            { ...chords[0], row: 12 },
-            { ...chords[1], row: -1 },
-            { ...chords[2], row: 1.5 },
-            chords[3],
-          ],
-        },
-      ],
-    };
-    expect(sweepChecks(bad).map((f) => [f.chord, f.check])).toEqual([
-      [0, 'row'],
-      [1, 'row'],
-      [2, 'row'],
-    ]);
-  });
 });
 
 // ========================================
 // THE REPORT AND THE TALLIES (Task 2)
 // ========================================
 
-/** A section of `label` with one chord a row of `rows`, the reasons as written. */
+/** A section of `label` with one chord a role of `roles`, in C, the reasons as written. */
 const sectionOf = (
   type: SweepSection['type'],
   label: string,
-  rows: number[],
+  roles: string[],
   more: Partial<SweepSection> = {}
 ): SweepSection => ({
   type,
   label,
   passes: 1,
-  chords: rows.map((row, place) => ({
+  chords: roles.map((role, place) => ({
     place,
-    row,
-    notes: chordRow(row),
+    name: built(role).name,
+    notes: notesOf(role),
     reasons: [...AS_WRITTEN],
   })),
   ...more,
@@ -293,9 +269,9 @@ const worldOf = (worldKey: string, verse: string, chorus: string): SweepWorld =>
       shapeId: 'two-verses',
       ending: 'outro',
       sections: [
-        sectionOf('verse', verse, [0, 2]),
-        sectionOf('chorus', chorus, [4, 5], { passes: 2 }),
-        sectionOf('outro', 'close', [2, 4, 1, 0]),
+        sectionOf('verse', verse, ['I', 'iii7']),
+        sectionOf('chorus', chorus, ['IV', 'V'], { passes: 2 }),
+        sectionOf('outro', 'close', ['iii7', 'IV', 'ii7', 'I']),
       ],
     },
   ],
@@ -338,21 +314,15 @@ describe('formatSweep (Task 2)', () => {
     const chordLines = (from: number, count: number) => lines.slice(from + 1, from + 1 + count);
     const reasons = AS_WRITTEN.join(' · ');
     expect(chordLines(verse, 2).map((l) => l.trim().split(/\s{2,}/))).toEqual([
-      ['0', 'row 0', chordRow(0).join(' '), reasons],
-      ['1', 'row 2', chordRow(2).join(' '), reasons],
+      ['0', built('I').name, notesOf('I').join(' '), reasons],
+      ['1', built('iii7').name, notesOf('iii7').join(' '), reasons],
     ]);
     expect(verse + 3).toBe(chorus);
-    expect(chordLines(chorus, 2).map((l) => l.trim().split(/\s{2,}/)[1])).toEqual([
-      'row 4',
-      'row 5',
-    ]);
+    expect(chordLines(chorus, 2).map((l) => l.trim().split(/\s{2,}/)[1])).toEqual(['IV', 'V'].map((r) => built(r).name));
     expect(chorus + 3).toBe(outro);
-    expect(chordLines(outro, 4).map((l) => l.trim().split(/\s{2,}/)[1])).toEqual([
-      'row 2',
-      'row 4',
-      'row 1',
-      'row 0',
-    ]);
+    expect(chordLines(outro, 4).map((l) => l.trim().split(/\s{2,}/)[1])).toEqual(
+      ['iii7', 'IV', 'ii7', 'I'].map((r) => built(r).name)
+    );
   });
 
   it('prints the reasons as each chord has them, slot by slot', () => {
@@ -369,7 +339,7 @@ describe('formatSweep (Task 2)', () => {
     ];
     const line = formatSweep([world])
       .split('\n')
-      .find((l) => l.trim().startsWith('0  row 0'))!;
+      .find((l) => l.trim().startsWith(`0  ${built('I').name}  `))!;
     expect(
       line.endsWith('back · colour · skeleton · back · colour · skeleton · back · colour')
     ).toBe(true);
@@ -440,7 +410,7 @@ describe('formatSweep (Task 2)', () => {
     const chordCount = worlds[0].songs
       .flatMap((s) => s.sections)
       .reduce((n, s) => n + s.chords.length, 0);
-    expect(lines.filter((l) => /^ {4}\d+ {2}row \d+ {2}/.test(l))).toHaveLength(chordCount);
+    expect(lines.filter((l) => /^ {4}\d+ {2}[A-G]\S* {2}/.test(l))).toHaveLength(chordCount);
   });
 });
 
@@ -469,10 +439,10 @@ describe('sweepTallies (Task 2)', () => {
     // Two choruses of lift and one of flat-side in the one song; a second song with no chorus at all.
     song.sections = [
       ...song.sections,
-      sectionOf('chorus', 'lift', [4]),
-      sectionOf('chorus', 'flat-side', [0, 6]),
+      sectionOf('chorus', 'lift', ['IV']),
+      sectionOf('chorus', 'flat-side', ['I', 'vi7']),
     ];
-    world.songs.push({ ...song, songIndex: 2, sections: [sectionOf('verse', 'home-walk', [0])] });
+    world.songs.push({ ...song, songIndex: 2, sections: [sectionOf('verse', 'home-walk', ['I'])] });
     const tallies = sweepTallies([world]);
     expect(tallies.songs).toBe(2);
     const chorus = tallies.labels.find((t) => t.type === 'chorus')!;
@@ -514,15 +484,14 @@ describe('sweepTallies (Task 2)', () => {
     const broken = worldOf('-84:131', 'long-climb', 'lift');
     broken.songs[0].sections[1].chords[1].notes = ['C', 'E', 'G', 'C', 'E', 'G', 'C', 'E'];
     broken.songs[0].sections[2].chords[0].notes = ['C', 'E', 'G', 'D', 'B', 'C', 'E'];
-    broken.songs[0].sections[2].chords[1].row = 40;
+    broken.songs[0].sections[2].chords[1].notes = ['C', 'E', 'G#b', 'D', 'B', 'C', 'E', 'G'];
     const tallies = sweepTallies([worldOf('12:68', 'home-walk', 'lift'), broken]);
-    expect(tallies.faults).toEqual({ total: 3, eight: 1, spelling: 0, distinct: 1, row: 1 });
+    expect(tallies.faults).toEqual({ total: 3, eight: 1, spelling: 1, distinct: 1 });
     expect(sweepTallies([worldOf('12:68', 'home-walk', 'lift')]).faults).toEqual({
       total: 0,
       eight: 0,
       spelling: 0,
       distinct: 0,
-      row: 0,
     });
   });
 
@@ -531,7 +500,7 @@ describe('sweepTallies (Task 2)', () => {
       worlds: 0,
       songs: 0,
       labels: [],
-      faults: { total: 0, eight: 0, spelling: 0, distinct: 0, row: 0 },
+      faults: { total: 0, eight: 0, spelling: 0, distinct: 0 },
     });
   });
 

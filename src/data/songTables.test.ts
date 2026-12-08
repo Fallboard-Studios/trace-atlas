@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { CAST_ROWS, MAP_ROWS, OPENER, PROGRESSIONS, SHAPES } from './songTables';
-import { CHORD_ROW_COUNT } from '../engine/harmonySystem';
+import { CAST_ROWS, MAP_ROWS, OPENER, SHAPES } from './songTables';
 import type { SectionType, SongShape } from '../types/song';
 
-// The song form's tables are whole (docs/specs/SONG_FORM.md §1.3, §1.5, §1.7): every row a progression names is in
-// the chord table, every section a shape plays has a progression and a cast, and every borrower lands on a section
-// with players of its own.
+// The song form's tables are whole (docs/specs/SONG_FORM.md §1.5, §1.7): every section a shape plays has a cast, and
+// every borrower lands on a section with players of its own. A song's chords are walked (docs/specs/CHORD_GRAMMAR.md),
+// read in chordRoles.test.ts and songForm.test.ts.
 
 const SECTION_TYPES: readonly SectionType[] = [
   'intro',
@@ -24,63 +23,6 @@ const ALL_SHAPES: readonly SongShape[] = [OPENER, ...SHAPES];
 
 /** The four small section types, which only a connector plays (docs/specs/CHORD_GRAMMAR.md §1.7). */
 const SMALL_TYPES: readonly SectionType[] = ['verseIntro', 'verseOutro', 'chorusIntro', 'chorusOutro'];
-
-describe('PROGRESSIONS', () => {
-  it('holds at least one progression, each with an id of its own', () => {
-    expect(PROGRESSIONS.length).toBeGreaterThan(0);
-    const ids = PROGRESSIONS.map((p) => p.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    for (const id of ids) expect(id).not.toBe('');
-  });
-
-  it('names only whole rows of the chord table, from 0 to CHORD_ROW_COUNT - 1', () => {
-    for (const p of PROGRESSIONS) {
-      expect(p.chords.length, p.id).toBeGreaterThan(0);
-      for (const row of p.chords) {
-        expect(Number.isInteger(row), `${p.id} row ${row}`).toBe(true);
-        expect(row, p.id).toBeGreaterThanOrEqual(0);
-        expect(row, p.id).toBeLessThan(CHORD_ROW_COUNT);
-      }
-    }
-  });
-
-  it('tags each progression with at least one section type, each a real one', () => {
-    for (const p of PROGRESSIONS) {
-      expect(p.sections.length, p.id).toBeGreaterThan(0);
-      for (const type of p.sections) expect(SECTION_TYPES, p.id).toContain(type);
-    }
-  });
-
-  it('has a progression tagged for every section type a shape plays', () => {
-    for (const shape of ALL_SHAPES) {
-      for (const type of shape.sections) {
-        expect(
-          PROGRESSIONS.some((p) => p.sections.includes(type)),
-          `${shape.id}: ${type}`,
-        ).toBe(true);
-      }
-    }
-  });
-
-  it.each(['verse', 'chorus', 'bridge'] as const)('has at least two progressions for a %s, so songs can differ', (type) => {
-    expect(PROGRESSIONS.filter((p) => p.sections.includes(type)).length).toBeGreaterThanOrEqual(2);
-  });
-
-  // The catalogue, Task 7 (docs/specs/THE_CATALOGUE.md §1.5, §5.1): a song's verse, chorus and bridge take different
-  // progressions, a chorus or a bridge stepping on past one the song already has, so the tags must always leave one.
-  it('has a bridge other than both for every verse and every chorus other than it', () => {
-    const tagged = (type: SectionType) => PROGRESSIONS.filter((p) => p.sections.includes(type)).map((p) => p.id);
-    let pairs = 0;
-    for (const verse of tagged('verse')) {
-      for (const chorus of tagged('chorus')) {
-        if (chorus === verse) continue;
-        pairs++;
-        expect(tagged('bridge').some((bridge) => bridge !== verse && bridge !== chorus), `${verse} + ${chorus}`).toBe(true);
-      }
-    }
-    expect(pairs).toBeGreaterThan(0);
-  });
-});
 
 describe('OPENER and SHAPES', () => {
   it('has the opener and three shapes, each id its own', () => {

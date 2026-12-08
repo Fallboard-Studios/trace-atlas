@@ -7,10 +7,9 @@ import { buildHudLines, hudStatus } from './hudLines';
 import { BYPASS_KEYS } from '../../engine/audioEngine/bypassCell';
 import { initDiagState, type DiagState } from '../../utils/audioHealth';
 import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
-import { chordRowAt, openSong, songOf, stepSong } from '../../engine/songForm';
+import { chordAt, openSong, songOf, stepSong } from '../../engine/songForm';
 import { outOn, songShareOn } from '../../engine/sectionGroups';
-import { chordRow } from '../../engine/harmonySystem';
-import { PROGRESSIONS } from '../../data/songTables';
+import { parseWritten } from '../../engine/chordWalk';
 import type { LaidGroup, SongPin, SongSection, SongState } from '../../types/song';
 
 // ========================================
@@ -550,11 +549,12 @@ describe('buildHudLines — the song line (roadmap 97 Task 34)', () => {
 });
 
 // The catalogue, Task 6 (docs/specs/THE_CATALOGUE.md §1.6, §1.14): in a pinned world the song line reads the pinned
-// song, and ends ` · pin <type>:<id>` on a section that plays a pinned progression. World 0:0's song 0, opened under a
-// bridge pin: a song 0 in a shape with a bridge, opened on it (the opener has none).
+// song, and ends ` · pin <type>:<key>:<roles>` on a section that plays a pinned written progression (CHORD_GRAMMAR
+// §1.13). World 0:0's song 0, opened under a bridge pin: a song 0 in a shape with a bridge, opened on it (the opener
+// has none).
 describe('buildHudLines — the song line under a pin (the catalogue, Task 6)', () => {
   const at00 = { seed: 'bravo', x: 0, y: 0 };
-  const PIN: SongPin = { progressions: { bridge: 'far-side' }, opensOn: 'bridge' };
+  const PIN: SongPin = { progressions: { bridge: 'E:vi7-IV-I-V' }, opensOn: 'bridge' };
   const ENV = { bpm: 80, worldKey: '0:0', pin: PIN };
   const ROSTER = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id }));
   const opened = openSong(200, ENV, ROSTER);
@@ -563,17 +563,17 @@ describe('buildHudLines — the song line under a pin (the catalogue, Task 6)', 
 
   it('names the pinned song s section and ends with the pin on it', () => {
     const { index, bars, hold } = opened.section;
-    expect(sections[index]).toMatchObject({ type: 'bridge', progressionId: 'far-side' });
+    expect(sections[index]).toMatchObject({ type: 'bridge', written: parseWritten('E:vi7-IV-I-V') });
     // Not the song as drawn: the opener has no bridge, and fewer sections.
     expect(songOf('0:0', 0).sections[index]?.type).not.toBe('bridge');
     const out = outOn(opened.section, 201).length;
     const lines = buildHudLines(snap(), { ...at00, song: opened, measure: 201, pin: PIN }, 0);
     expect(songLines(lines)).toEqual([
-      `song 0 · bridge ${index + 1}/${sections.length} · bar 2/${bars} · hold ${hold} · out ${out} · pin bridge:far-side`,
+      `song 0 · bridge ${index + 1}/${sections.length} · bar 2/${bars} · hold ${hold} · out ${out} · pin bridge:E:vi7-IV-I-V`,
     ]);
   });
 
-  it('has no tail on a section of a type not pinned, in a gap, or where the pinned id is not a progression', () => {
+  it('has no tail on a section of a type not pinned, in a gap, or where the pin is not a key and roles', () => {
     const next = stepSong(opened, opened.section.start + opened.section.bars, ENV, ROSTER);
     expect(sections[next.section.index].type).not.toBe('bridge');
     const line = (song: SongState, measure: number, pin: SongPin) =>
@@ -683,13 +683,12 @@ describe('buildHudLines — the song line tails (the catalogue, Task 28)', () =>
   });
 
   it('with a type pinned too, the pinned type s mark comes last', () => {
-    const chorusId = PROGRESSIONS.find((p) => p.sections.includes('chorus'))!.id;
-    const pin: SongPin = { progressions: { chorus: chorusId }, ending: 'fade', opensOn: 'end' };
+    const pin: SongPin = { progressions: { chorus: 'A:I-ii7-V-I' }, ending: 'fade', opensOn: 'end' };
     const sections = songOf('0:0', 0, pin).sections;
     const last = sections.length - 1;
-    expect(sections[last]).toMatchObject({ type: 'chorus', progressionId: chorusId, ending: 'fade' });
+    expect(sections[last]).toMatchObject({ type: 'chorus', written: parseWritten('A:I-ii7-V-I'), ending: 'fade' });
     const line = songLines(buildHudLines(snap(), { seed: 's', x: 0, y: 0, song: laid(0, last, 100, 16, { ending: 'fade' }), measure: 100, pin }, 0))[0];
-    expect(line).toMatch(new RegExp(` · out 4 · end fade 100 · pin end:fade · pin chorus:${chorusId}$`));
+    expect(line).toMatch(/ · out 4 · end fade 100 · pin end:fade · pin chorus:A:I-ii7-V-I$/);
   });
 
   it('a section the song did not roll anything onto has no tail: the song s other choruses and its plain sections', () => {
@@ -702,56 +701,53 @@ describe('buildHudLines — the song line tails (the catalogue, Task 28)', () =>
 });
 
 // The catalogue, Task 6 (docs/specs/THE_CATALOGUE.md §1.14, A16): one line names the chord playing, its place in the
-// progression, the progression, its row and the row's eight notes, so what is corrected by ear is on screen as it is
-// heard. The row is checked against chordRowAt, the engine's own read.
+// section, the section's type and key, the chord's name and its eight notes, so what is corrected by ear is on screen as
+// it is heard. The chord is checked against chordAt, the engine's own read. (The line's last form, with the chord's
+// role, is CHORD_GRAMMAR Task 17.)
 describe('buildHudLines — the chord line (the catalogue, Task 6)', () => {
   const at00 = { seed: 'bravo', x: 0, y: 0 };
   const ENV = { bpm: 80, worldKey: '0:0' };
   const shape = songOf('0:0', 1);
   const chorus = shape.sections.findIndex((s) => s.type === 'chorus');
-  const id = shape.sections[chorus].progressionId;
-  const rows = PROGRESSIONS.find((p) => p.id === id)!.chords;
+  const { key } = shape.sections[chorus].written;
+  const chords = shape.sections[chorus].chords;
   const inChorus: SongState = {
     songIndex: 1,
-    section: { index: chorus, start: 200, bars: rows.length * 2 * 2, hold: 2, map: [50, 50], take: 1, groups: [] },
+    section: { index: chorus, start: 200, bars: chords.length * 2 * 2, hold: 2, map: [50, 50], take: 1, groups: [] },
   };
   const chordLines = (world: Parameters<typeof buildHudLines>[1]) => buildHudLines(snap(), world, 0).filter((l) => l.startsWith('chord '));
-  const notes = (row: number) => chordRow(row).join(' ');
+  const named = (chord: { name: string; notes: readonly string[] }) => `${chord.name} · ${chord.notes.join(' ')}`;
 
-  it('names the chord as chordRowAt gives it: the section s first bar, a chord change, a pass s last and first chords', () => {
-    const last = rows.length;
+  it('names the chord as chordAt gives it: the section s first bar, a chord change, a pass s last and first chords', () => {
+    const last = chords.length;
     const cases: [number, number][] = [[200, 1], [201, 1], [202, 2], [200 + 2 * (last - 1), last], [200 + 2 * last, 1], [201 + 2 * last, 1]];
     for (const [measure, place] of cases) {
-      const row = chordRowAt(inChorus, measure, ENV);
-      expect(row, `measure ${measure}`).toBe(rows[place - 1]);
-      expect(chordLines({ ...at00, song: inChorus, measure }), `measure ${measure}`).toEqual([`chord ${place}/${last} · ${id} · row ${row} · ${notes(row)}`]);
+      const chord = chordAt(inChorus, measure, ENV);
+      expect(named(chord), `measure ${measure}`).toBe(named(chords[place - 1]));
+      expect(chordLines({ ...at00, song: inChorus, measure }), `measure ${measure}`).toEqual([`chord ${place}/${last} · chorus in ${key} · ${named(chord)}`]);
     }
-    // Not vacuous: the progression moves between rows.
-    expect(new Set(rows).size).toBeGreaterThan(1);
+    // Not vacuous: the section moves between chords.
+    expect(new Set(chords.map(named)).size).toBeGreaterThan(1);
   });
 
-  it('prints the eight notes of the row as the spec s example does', () => {
-    expect(notes(4)).toBe('G D B A B D A G');
-  });
-
-  it('in a break, the chord held: the song s last progression on its last row, as chordRowAt gives it', () => {
+  it('in a break, the chord held: the song s last section on its last chord, as chordAt gives it', () => {
     const gap: SongState = { songIndex: 1, section: { index: shape.sections.length, start: 300, bars: 9, hold: 4, map: [], take: 0, groups: [] } };
-    const lastId = shape.sections[shape.sections.length - 1].progressionId;
-    const lastRows = PROGRESSIONS.find((p) => p.id === lastId)!.chords;
+    const lastSection = shape.sections[shape.sections.length - 1];
+    const held = lastSection.chords[lastSection.chords.length - 1];
     for (const measure of [300, 304, 308]) {
-      const row = chordRowAt(gap, measure, ENV);
-      expect(row).toBe(lastRows[lastRows.length - 1]);
-      expect(chordLines({ ...at00, song: gap, measure })).toEqual([`chord held · ${lastId} · row ${row} · ${notes(row)}`]);
+      expect(named(chordAt(gap, measure, ENV))).toBe(named(held));
+      expect(chordLines({ ...at00, song: gap, measure })).toEqual([`chord held · ${lastSection.type} in ${lastSection.written.key} · ${named(held)}`]);
     }
   });
 
-  it('under a pin, names the pinned progression and its rows, as chordRowAt under the same pin gives them', () => {
-    const pin: SongPin = { progressions: { chorus: 'long-climb' }, opensOn: 'chorus' };
-    const climb = PROGRESSIONS.find((p) => p.id === 'long-climb')!.chords;
+  it('under a pin, names the pinned progression s key and chords, as chordAt under the same pin gives them', () => {
+    const pin: SongPin = { progressions: { chorus: 'D:I-vi7-IV-ii7-V' }, opensOn: 'chorus' };
+    const pinned = songOf('0:0', 1, pin).sections[chorus].chords;
+    expect(pinned.map((c) => c.role)).toEqual(['I', 'vi7', 'IV', 'ii7', 'V']);
     for (const [measure, place] of [[200, 1], [204, 3], [208, 5], [210, 1]] as const) {
-      const row = chordRowAt(inChorus, measure, { ...ENV, pin });
-      expect(row).toBe(climb[place - 1]);
-      expect(chordLines({ ...at00, song: inChorus, measure, pin })).toEqual([`chord ${place}/5 · long-climb · row ${row} · ${notes(row)}`]);
+      const chord = chordAt(inChorus, measure, { ...ENV, pin });
+      expect(named(chord)).toBe(named(pinned[place - 1]));
+      expect(chordLines({ ...at00, song: inChorus, measure, pin })).toEqual([`chord ${place}/5 · chorus in D · ${named(chord)}`]);
     }
   });
 
