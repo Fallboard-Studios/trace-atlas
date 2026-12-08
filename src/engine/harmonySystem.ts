@@ -1,3 +1,5 @@
+import type { KeyName, Quality } from '../data/chordRoles';
+
 // ========================================
 // TYPES
 // ========================================
@@ -50,6 +52,78 @@ export function pitchClass(name: string): number {
   let semis = LETTER_SEMITONES[name[0].toUpperCase()] ?? 0;
   for (const ch of name.slice(1)) semis += ch === '#' ? 1 : ch === 'b' ? -1 : 0;
   return ((semis % 12) + 12) % 12;
+}
+
+/** The seven letters in order; a chord tone takes the letter its step from the root's (spellChord). */
+const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const;
+
+/** Letter steps above the root for an interval of 0 to 11 semitones: the second (ninth) 1, the third 2, the fourth
+ *  (eleventh) 3, the fifth 4 (the tritone read as a flat fifth), the sixth 5 (8 read as a flat sixth), the seventh 6. */
+const INTERVAL_STEPS = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6] as const;
+
+/** The names a clean spelling never holds (spec §1.10). */
+const AWKWARD = ['Cb', 'Fb', 'E#', 'B#'];
+
+/** The keys whose side is sharps in a tie (spec §1.10): the rest, and C, are flats. */
+const SHARP_KEYS: readonly KeyName[] = ['G', 'D', 'A', 'E', 'B'];
+
+/** Each pitch class's plain name on either side, for a note no clean spelling holds. */
+const PLAIN_SHARPS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
+const PLAIN_FLATS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
+
+const mod12 = (n: number) => ((n % 12) + 12) % 12;
+
+/** `intervals` above `rootPc` spelt from the root letter `letter` (an index into LETTERS), each tone by its letter
+ *  step with the accidental following. */
+function spellFrom(letter: number, rootPc: number, intervals: readonly number[]): string[] {
+  return intervals.map((interval) => {
+    const name = LETTERS[(letter + INTERVAL_STEPS[mod12(interval)]) % 7];
+    const off = mod12(rootPc + interval - LETTER_SEMITONES[name] + 6) - 6;
+    return name + (off > 0 ? '#'.repeat(off) : 'b'.repeat(-off));
+  });
+}
+
+const isClean = (names: readonly string[]) => names.every((n) => n.length <= 2 && !AWKWARD.includes(n));
+
+/**
+ * A chord's tones spelt from its root (docs/specs/CHORD_GRAMMAR.md §1.10): `intervals` are semitones above `rootPc`
+ * (past the octave reads as within it: 14 the ninth), and each name is the root's letter stepped by the interval's
+ * letter step, the accidental following (a third above B is D#). A black-key root is tried flat then sharp; the
+ * spelling with no double accidental and none of Cb Fb E# B# wins, and `key`'s side decides when both are clean
+ * (G, D, A, E, B sharps; the rest and C flats). When neither is clean (a dominant 7 on D flat or C sharp), the key's
+ * side is taken with each awkward name given its plain one (Cb as B, E# as F): a fill-in of the plan's, Task 24.
+ * One name per interval, in their order. Pure.
+ */
+export function spellChord(rootPc: number, intervals: readonly number[], key: KeyName): string[] {
+  const root = mod12(rootPc);
+  const natural = LETTERS.findIndex((l) => LETTER_SEMITONES[l] === root);
+  if (natural >= 0) return spellFrom(natural, root, intervals);
+  const flat = spellFrom(LETTERS.findIndex((l) => LETTER_SEMITONES[l] === root + 1), root, intervals);
+  const sharp = spellFrom(LETTERS.findIndex((l) => LETTER_SEMITONES[l] === root - 1), root, intervals);
+  const sharpSide = SHARP_KEYS.includes(key);
+  if (isClean(flat) !== isClean(sharp)) return isClean(flat) ? flat : sharp;
+  if (isClean(flat)) return sharpSide ? sharp : flat;
+  const plain = sharpSide ? PLAIN_SHARPS : PLAIN_FLATS;
+  return (sharpSide ? sharp : flat).map((n) => (isClean([n]) ? n : plain[pitchClass(n)]));
+}
+
+/** Each quality's scale as semitones above the root (spec §1.9): major, dorian, mixolydian. */
+const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11] as const;
+const SCALES: Record<Quality, readonly number[]> = {
+  major: MAJOR_SCALE,
+  major7: MAJOR_SCALE,
+  sus: MAJOR_SCALE,
+  minor7: [0, 2, 3, 5, 7, 9, 10],
+  dominant7: [0, 2, 4, 5, 7, 9, 10],
+};
+
+/**
+ * The seven pitch classes of a chord's scale, the wrong-note guard (docs/specs/CHORD_GRAMMAR.md §1.9): the major
+ * scale on the root for major, major 7 and sus; dorian for minor 7; mixolydian for dominant 7. In scale order from
+ * the root. Pure.
+ */
+export function chordScale(quality: Quality, rootPc: number): number[] {
+  return SCALES[quality].map((step) => mod12(rootPc + step));
 }
 
 /** A note name and the octave it sounds in. */

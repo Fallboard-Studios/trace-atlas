@@ -1444,7 +1444,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 
 ## Phase 5: The recipe
 
-- [ ] **Task 24: `harmonySystem.ts` — `spellChord` and `chordScale`**
+- [x] **Task 24: `harmonySystem.ts` — `spellChord` and `chordScale`**
 
   **Description:** `spellChord(rootPc, intervals, key)` spells a chord's tones from its root as spec §1.10: the root's
   letter, each tone by its letter step from the root with the accidental following; a black-key root tried flat then
@@ -1457,21 +1457,36 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `Gb Bb Db`; F♯ minor 7 is `F# A C# E`.
 
   **Acceptance criteria:**
-  - [ ] `Gb` major `Gb Bb Db`; `F#` minor 7 (in A) `F# A C# E`; `B` major `B D# F#`; `Ab` dominant 7 flats
+  - [x] `Gb` major `Gb Bb Db`; `F#` minor 7 (in A) `F# A C# E`; `B` major `B D# F#`; `Ab` dominant 7 flats
         throughout; `Db` major in `Db` flats; an `E` major in `E` sharps; no result holds `Cb`, `Fb`, `E#`, `B#` or a
         double accidental for any role in any key.
-  - [ ] `chordScale('minor7', 2)` (D dorian) is `D E F G A B C`'s classes; the five scales have seven classes each
+  - [x] `chordScale('minor7', 2)` (D dorian) is `D E F G A B C`'s classes; the five scales have seven classes each
         and hold their chord's tones.
-  - [ ] Mutant: ties decided by the root's side instead of the key's (an F♯ chord in a flat key spelt sharp).
+  - [x] Mutant: ties decided by the root's side instead of the key's (an F♯ chord in a flat key spelt sharp).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/harmonySystem.test.ts` passes.
+  - [x] `npx vitest run src/engine/harmonySystem.test.ts` passes.
 
   **Dependencies:** None (slice 2 merged).
 
   **Files:** `src/engine/harmonySystem.ts`, `src/engine/harmonySystem.test.ts`
 
   **Estimated scope:** S
+
+  **As built:** spec §1.10's rule leaves one chord with no clean spelling: a dominant 7 on pitch class 1 (`Db F Ab
+  Cb` holds Cb, `C# E# G# B` holds E#), which the table plays as `V7` in Gb, `bV7` in G, `II7` in B and `III7` in A.
+  So the "no `Cb` … for any role in any key" line could not hold on the rule as written. The fill-in (Claude's, for
+  Gate R3): when neither spelling is clean, the key's side is taken and each awkward name is given its plain one (Cb
+  as B, E# as F), so `Db Ab F B Eb` in Gb and `C# G# F B D#` in A. One kind of accidental still holds. `spellChord`
+  takes semitone intervals (14 the ninth, 17 the eleventh) and reads each by a fixed letter step (the tritone as a
+  flat fifth, 8 as a flat sixth; neither is a recipe tone). `chordScale` returns its classes in scale order from the
+  root. The test reads spec §1.9's tones per quality from a table of its own. Thirteen hand-run mutants: the plan's
+  (ties always flat, the root's side) killed, and ties always sharp, C on the sharp side, the awkward-name and
+  fallback checks, dorian and mixolydian read as major, the ninth's letter step, the accidental's sign and the
+  one-clean pick, all killed. Two survived the first run: dropping the double-accidental check (every double the
+  role sweep meets also holds an E# or B#, so a case was added, E♭ major in E, which D# F## A# would be) and
+  `mod12(interval)` → `interval % 24 % 12`, equivalent for every interval the recipes hand in (none is negative or
+  past 23).
 
 - [ ] **Task 25: `harmonySystem.ts` — `voiceChord`: the five recipes, the colours, plain back slots**
 

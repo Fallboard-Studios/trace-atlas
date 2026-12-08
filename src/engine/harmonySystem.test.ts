@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { CHORD_ROW_COUNT, chordLadder, chordRow, pitchClass, stepInPalette } from './harmonySystem';
+import { KEYS, ROLES } from '../data/chordRoles';
+import type { KeyName, Quality } from '../data/chordRoles';
+
+import {
+  CHORD_ROW_COUNT,
+  chordLadder,
+  chordRow,
+  chordScale,
+  pitchClass,
+  spellChord,
+  stepInPalette,
+} from './harmonySystem';
 
 // The chord table read by row (docs/specs/SONG_FORM.md §1.3, §1.10): a progression names rows, so a row is read by
 // its number, not by a measure's lap. The lap (paletteForMeasure and its two measures a row) went with roadmap 97
@@ -218,5 +229,131 @@ describe('chordLadder', () => {
 
   it('a one-class row is one rung', () => {
     expect(chordLadder(['A', 'A', 'A', 'A', 'A', 'A', 'A', 'A'])).toEqual([0]);
+  });
+});
+
+// The recipe's tones per quality, read off spec §1.9's table as semitones above the root, an oracle of the test's
+// own: the skeleton (root, fifth, third or fourth) then the first and second colour.
+const MAJOR = [0, 7, 4, 14, 9];
+const QUALITY_TONES: Record<Quality, readonly number[]> = {
+  major: MAJOR,
+  major7: [0, 7, 4, 11, 14],
+  minor7: [0, 7, 3, 10, 17],
+  dominant7: [0, 7, 4, 10, 14],
+  sus: [0, 7, 5, 14, 9],
+};
+const QUALITIES = Object.keys(QUALITY_TONES) as Quality[];
+const rootIn = (key: KeyName, degree: number) => (KEYS.indexOf(key) + degree) % 12;
+
+// Spelling (docs/specs/CHORD_GRAMMAR.md §1.10; plan Task 24): a chord spelt from its root by letter steps; a black
+// root tried flat then sharp, the clean one winning and the key's side deciding a tie.
+describe('spellChord', () => {
+  it('spells G flat major as Gb Bb Db', () => {
+    expect(spellChord(6, [0, 4, 7], 'Gb')).toEqual(['Gb', 'Bb', 'Db']);
+  });
+
+  it('spells F sharp minor 7 in A as F# A C# E', () => {
+    expect(spellChord(6, [0, 3, 7, 10], 'A')).toEqual(['F#', 'A', 'C#', 'E']);
+  });
+
+  it('spells a white root by its own letter, the accidentals following: B major is B D# F#, E major E G# B', () => {
+    expect(spellChord(11, [0, 4, 7], 'C')).toEqual(['B', 'D#', 'F#']);
+    expect(spellChord(4, [0, 4, 7], 'E')).toEqual(['E', 'G#', 'B']);
+    expect(spellChord(10, [0, 4, 7], 'A')).toEqual(['Bb', 'D', 'F']);
+  });
+
+  it('spells A flat dominant 7 in flats throughout, the ninth too', () => {
+    expect(spellChord(8, QUALITY_TONES.dominant7, 'Eb')).toEqual(['Ab', 'Eb', 'C', 'Gb', 'Bb']);
+  });
+
+  it('keeps the only clean spelling whatever the key: D flat major is flats in a sharp key too', () => {
+    expect(spellChord(1, [0, 4, 7], 'Db')).toEqual(['Db', 'F', 'Ab']);
+    expect(spellChord(1, [0, 4, 7], 'E')).toEqual(['Db', 'F', 'Ab']);
+    // C sharp minor 7: D flat minor would need F flat, so it is sharps even in a flat key.
+    expect(spellChord(1, [0, 3, 7, 10], 'Ab')).toEqual(['C#', 'E', 'G#', 'B']);
+  });
+
+  it('decides a tie by the key: F sharp major is sharps in a sharp key and G flat major in a flat key', () => {
+    expect(spellChord(6, [0, 4, 7], 'A')).toEqual(['F#', 'A#', 'C#']);
+    expect(spellChord(6, [0, 4, 7], 'Db')).toEqual(['Gb', 'Bb', 'Db']);
+    expect(spellChord(3, [0, 3, 7, 10], 'B')).toEqual(['D#', 'F#', 'A#', 'C#']);
+    expect(spellChord(3, [0, 3, 7, 10], 'F')).toEqual(['Eb', 'Gb', 'Bb', 'Db']);
+  });
+
+  it('refuses a double accidental alone: E flat major in a sharp key, not D# F## A#', () => {
+    expect(spellChord(3, [0, 4, 7], 'E')).toEqual(['Eb', 'G', 'Bb']);
+  });
+
+  it('counts C as a flat key in a tie', () => {
+    expect(spellChord(6, [0, 4, 7], 'C')).toEqual(['Gb', 'Bb', 'Db']);
+  });
+
+  it('reads an interval past the octave as its letter step: the ninth and the eleventh', () => {
+    expect(spellChord(2, [0, 14, 17], 'C')).toEqual(['D', 'E', 'G']);
+  });
+
+  // Neither spelling of a dominant 7 on C sharp / D flat is clean (Cb in one, E# in the other), so the key's side
+  // is taken and the one forbidden name is named plainly: a gap in spec §1.10, put to Crawford at Gate R3.
+  it('takes the key side when neither spelling is clean, naming Cb as B and E# as F', () => {
+    expect(spellChord(1, QUALITY_TONES.dominant7, 'Gb')).toEqual(['Db', 'Ab', 'F', 'B', 'Eb']);
+    expect(spellChord(1, QUALITY_TONES.dominant7, 'A')).toEqual(['C#', 'G#', 'F', 'B', 'D#']);
+  });
+
+  it('returns names in the order of the intervals handed in, one per interval', () => {
+    expect(spellChord(0, [7, 0, 4, 7], 'C')).toEqual(['G', 'C', 'E', 'G']);
+    expect(spellChord(0, [], 'C')).toEqual([]);
+  });
+
+  it.each(KEYS.map((key) => [key]))(
+    'spells every role in %s cleanly: right pitches, one kind of accidental, no Cb Fb E# B# or double',
+    (key) => {
+      for (const role of ROLES) {
+        const root = rootIn(key as KeyName, role.degree);
+        const tones = QUALITY_TONES[role.quality];
+        const names = spellChord(root, tones, key as KeyName);
+        expect(names.map(pitchClass), role.name).toEqual(tones.map((t) => (root + t) % 12));
+        for (const name of names) {
+          expect(name, `${role.name} ${name}`).toMatch(/^[A-G][#b]?$/);
+          expect(['Cb', 'Fb', 'E#', 'B#'], `${role.name} ${name}`).not.toContain(name);
+        }
+        const joined = names.join('');
+        expect(joined.includes('#') && joined.includes('b'), `${role.name} ${joined}`).toBe(false);
+      }
+    },
+  );
+});
+
+// The wrong-note guard's scales (spec §1.9): major for major, major 7 and sus; dorian for minor 7; mixolydian for
+// dominant 7.
+describe('chordScale', () => {
+  const sorted = (pcs: readonly number[]) => [...pcs].sort((a, b) => a - b);
+  const classesOf = (names: string[]) => sorted(names.map(pitchClass));
+
+  it('is D dorian for a minor 7 on D: the classes of D E F G A B C', () => {
+    expect(sorted(chordScale('minor7', 2))).toEqual(classesOf(['D', 'E', 'F', 'G', 'A', 'B', 'C']));
+  });
+
+  it('is the major scale for major, major 7 and sus', () => {
+    const cMajor = classesOf(['C', 'D', 'E', 'F', 'G', 'A', 'B']);
+    expect(sorted(chordScale('major', 0))).toEqual(cMajor);
+    expect(sorted(chordScale('major7', 0))).toEqual(cMajor);
+    expect(sorted(chordScale('sus', 0))).toEqual(cMajor);
+  });
+
+  it('is mixolydian for a dominant 7: G7 holds F and not F sharp', () => {
+    expect(sorted(chordScale('dominant7', 7))).toEqual(classesOf(['G', 'A', 'B', 'C', 'D', 'E', 'F']));
+  });
+
+  it('wraps a root past B: a major scale on A flat', () => {
+    expect(sorted(chordScale('major', 8))).toEqual(classesOf(['Ab', 'Bb', 'C', 'Db', 'Eb', 'F', 'G']));
+  });
+
+  it.each(QUALITIES.map((q) => [q]))('%s: seven classes on every root, holding its chord tones', (quality) => {
+    for (let root = 0; root < 12; root++) {
+      const scale = chordScale(quality as Quality, root);
+      expect(new Set(scale).size).toBe(7);
+      for (const pc of scale) expect(pc >= 0 && pc < 12 && Number.isInteger(pc)).toBe(true);
+      for (const tone of QUALITY_TONES[quality as Quality]) expect(scale).toContain((root + tone) % 12);
+    }
   });
 });
