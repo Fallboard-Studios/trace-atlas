@@ -14,7 +14,7 @@ import {
 } from '../constants';
 import { KEYS, ROLES, roleOf } from '../data/chordRoles';
 import type { DialBand, DrawnType, KeyName, Quality, Role } from '../data/chordRoles';
-import type { BuiltChord, SectionType, Written } from '../types/song';
+import type { BuiltChord, SectionType, SongSection, Written } from '../types/song';
 
 /** Semitones from a chord's root to its third (spec §1.7: a sus chord's "third" is its fourth). */
 const THIRD_OF: Record<Quality, number> = { major: 4, major7: 4, dominant7: 4, minor7: 3, sus: 5 };
@@ -131,9 +131,16 @@ export function parseWritten(text: string): Written | undefined {
   return { key, roles };
 }
 
-/** A section's label (spec §1.3): `verse in A · I ii7 V I`. What the alike rules compare and the sweep prints. */
-export function labelOf(type: SectionType, written: Written): string {
-  return `${type} in ${written.key} · ${written.roles.join(' ')}`;
+/** Where a section plays (spec §1.3, §1.14): `verse in A`; a connector switched between two keys names both, leaving
+ *  then arriving, `verseOutro A→D` (even at `switched.at` 0, every role read in D). The HUD's chord line reads it. */
+export function whereOf(type: SectionType, written: Written, switched?: SongSection['switched']): string {
+  return switched ? `${type} ${switched.from}→${written.key}` : `${type} in ${written.key}`;
+}
+
+/** A section's label (spec §1.3): `verse in A · I ii7 V I`, a switched connector `verseOutro A→D · ii7 V7` (whereOf).
+ *  What the alike rules compare and the sweep prints. */
+export function labelOf(type: SectionType, written: Written, switched?: SongSection['switched']): string {
+  return `${whereOf(type, written, switched)} · ${written.roles.join(' ')}`;
 }
 
 /** A section's pin form (spec §1.13): `verse:A:I-ii7-V-I`, so a label on the overlay can be typed back as a pin. */
@@ -155,9 +162,25 @@ export function concrete(name: string, key: KeyName, table: readonly Role[] = RO
 }
 
 /** The role of `key` that is `chord`, if any (no two roles share a degree and a quality, chordRoles.test.ts). */
-function roleIn(chord: Concrete, key: KeyName, table: readonly Role[]): Role | undefined {
+export function roleIn(chord: Concrete, key: KeyName, table: readonly Role[] = ROLES): Role | undefined {
   const degree = (chord.root - pitchClass(key) + 12) % 12;
   return table.find((r) => r.degree === degree && r.quality === chord.quality);
+}
+
+/** Whether `leaving` (of `from`) moves straight to `arriving` (of `to`), spec §1.7's direct join: the table has the
+ *  move with both chords read as roles of `to`, or both as roles of `from`. */
+export function movesDirect(
+  leaving: Concrete,
+  from: KeyName,
+  arriving: Concrete,
+  to: KeyName,
+  table: readonly Role[] = ROLES
+): boolean {
+  return [to, from].some((key) => {
+    const l = roleIn(leaving, key, table);
+    const f = roleIn(arriving, key, table);
+    return !!l && !!f && l.next.includes(f.name);
+  });
 }
 
 /** A join's connector (spec §1.7): its roles, read in the leaving key up to `switchAt` and in the arriving key from
@@ -231,12 +254,7 @@ export function connectorOf(
 ): Connector | undefined {
   const arrivingRole = roleIn(arriving, to, table);
   if (!arrivingRole) throw new Error('connectorOf: the arriving chord is no role of its key');
-  const movesIn = (key: KeyName) => {
-    const l = roleIn(leaving, key, table);
-    const f = roleIn(arriving, key, table);
-    return !!l && !!f && l.next.includes(f.name);
-  };
-  if (movesIn(to) || movesIn(from)) return undefined;
+  if (movesDirect(leaving, from, arriving, to, table)) return undefined;
   const withSwitch = (path: { roles: string[]; switchAt: number }) =>
     from === to ? {} : { switchAt: path.switchAt };
   for (const [distance, why] of [

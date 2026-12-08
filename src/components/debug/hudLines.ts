@@ -10,7 +10,7 @@ import { groupsOutOn, outOn, ownIds, partsAt, songShareOn } from '../../engine/s
 import { ratingAt } from '../../engine/songMap';
 import { worldKeyOf } from '../../utils/worldKey';
 import { seatsAt, type SeatRole } from '../../engine/companySeats';
-import { pinFormOf } from '../../engine/chordWalk';
+import { pinFormOf, whereOf } from '../../engine/chordWalk';
 import type { Robot } from '../../types/Robot';
 import type { BuiltChord, LaidSection, SongPin, SongSection, SongState } from '../../types/song';
 
@@ -192,7 +192,7 @@ function chordLine(world: HudWorld): string {
   if (!song || measure === undefined || !sections || sections.length === 0) return `chord ${DASH}`;
   const { section } = song;
   const played = sections[section.index];
-  const where = (s: SongSection) => (s.switched ? `${s.type} ${s.switched.from}→${s.written.key}` : `${s.type} in ${s.written.key}`);
+  const where = (s: SongSection) => whereOf(s.type, s.written, s.switched);
   const named = (chord: BuiltChord) => `${chord.role} ${chord.name} · ${chord.notes.join(' ')}`;
   if (!played) {
     const last = sections[sections.length - 1];

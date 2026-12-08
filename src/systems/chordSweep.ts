@@ -6,7 +6,7 @@
 // checks that hold on them. Read from songOf, nothing else: no store, no clock, no BeatClock, no Tone. The walk slice's
 // sweep (Task 19): the reasons are still "as written" until the recipe (Task 28).
 // scripts/sketch/chordGrammar.harness.ts prints it.
-import { chordsOf, concrete, connectorTypeOf, fifthsBetween, labelOf, sharesChord, stoneChord } from '../engine/chordWalk';
+import { chordsOf, concrete, connectorTypeOf, fifthsBetween, labelOf, movesDirect, roleIn, sharesChord, stoneChord } from '../engine/chordWalk';
 import { pitchClass } from '../engine/harmonySystem';
 import { holdFor, setlistSize, songOf } from '../engine/songForm';
 import { BAND_UNTIL_DIAL, KEY_STEPS_BY_BAND } from '../constants';
@@ -83,12 +83,6 @@ const AS_WRITTEN: readonly SlotReason[] = [
   'back',
 ];
 
-/** A section's label: labelOf's, but a connector that switches keys names both (as the overlay's chord line does). */
-const labelFor = (section: SongSection): string =>
-  section.switched
-    ? `${section.type} ${section.switched.from}→${section.written.key} · ${section.written.roles.join(' ')}`
-    : labelOf(section.type, section.written);
-
 /** The key `section` moved from in `sections` (§1.7): the verse's for a chorus, the chorus's for a bridge. A connector's
  *  type is neither, so it has none. */
 function keyFromIn(sections: readonly SongSection[], section: SongSection): KeyName | undefined {
@@ -109,7 +103,7 @@ export function sweepSong(worldKey: string, songIndex: number): SweepSong {
       const keyFrom = keyFromIn(song.sections, section);
       return {
         type: section.type,
-        label: labelFor(section),
+        label: labelOf(section.type, section.written, section.switched),
         written: { key: section.written.key, roles: [...section.written.roles] },
         passes: section.passes,
         ...(section.ending ? { ending: section.ending } : {}),
@@ -225,13 +219,9 @@ const placedAt = (section: SweepSection, i: number): Placed => ({
   name: section.chords[i]?.name ?? section.written.roles[i],
 });
 
-/** `chord` as a role of `key`: the role with its root and quality there, if any. Undefined for a role the table lacks. */
-function roleIn(chord: Placed, key: KeyName): Role | undefined {
-  if (!roleOf(chord.role)) return undefined;
-  const { root, quality } = concrete(chord.role, chord.key);
-  const degree = (((root - pitchClass(key)) % 12) + 12) % 12;
-  return ROLES.find((r) => r.degree === degree && r.quality === quality);
-}
+/** `chord` as a role of `key` (chordWalk's roleIn), if any. Undefined for a role the table lacks. */
+const placedIn = (chord: Placed, key: KeyName): Role | undefined =>
+  roleOf(chord.role) ? roleIn(concrete(chord.role, chord.key), key) : undefined;
 
 /** Whether `a` and `b` are the same chord: the same root and quality, in whatever keys they are read. */
 function sameChord(a: Placed, b: Placed): boolean {
@@ -245,18 +235,10 @@ function sameChord(a: Placed, b: Placed): boolean {
 function offMove(before: Placed, to: Placed): string | undefined {
   if (!roleOf(to.role)) return `${to.role} is not a role of the table`;
   if (!roleOf(before.role)) return `${before.role} is not a role of the table`;
-  const reread = roleIn(before, to.key);
+  const reread = placedIn(before, to.key);
   if (!reread) return `${before.name} is no role of ${to.key}, so it does not move to ${to.role}`;
   return reread.next.includes(to.role) ? undefined : `${reread.name} → ${to.role} in ${to.key} is not a move of the table`;
 }
-
-/** Whether `leaving` moves to `arriving` read in either's key (§1.7's direct join). */
-const movesDirect = (leaving: Placed, arriving: Placed): boolean =>
-  [arriving.key, leaving.key].some((key) => {
-    const l = roleIn(leaving, key);
-    const f = roleIn(arriving, key);
-    return !!l && !!f && l.next.includes(f.name);
-  });
 
 /** The walk's faults inside `section`, `before` the section played before it: a repeat, else a move off the table, chord
  *  by chord (a needed or lifted connector's first chord from `before`'s last, since its path starts there); then the
@@ -313,13 +295,13 @@ function joinFault(sections: readonly SweepSection[], at: number): (ChordFault &
   if (between.connector !== undefined) {
     const last = between.written.roles.length - 1;
     const end = placedAt(between, last);
-    const reread = roleIn(end, arriving.written.key);
+    const reread = placedIn(end, arriving.written.key);
     if (reread?.next.includes(first.role)) return undefined;
     return { section: at - 1, chord: last, check: 'join', detail: `the connector's ${end.name} does not move to ${first.name} in ${arriving.written.key}` };
   }
   if (connectorTypeOf(between.type, arriving.type) === undefined) return undefined;
   const leaving = placedAt(between, between.written.roles.length - 1);
-  if (movesDirect(leaving, first)) return undefined;
+  if (movesDirect(concrete(leaving.role, leaving.key), leaving.key, concrete(first.role, first.key), first.key)) return undefined;
   return {
     section: at,
     chord: 0,

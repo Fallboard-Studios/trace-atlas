@@ -9,12 +9,15 @@ import {
   fifthsBetween,
   keyMove,
   labelOf,
+  movesDirect,
   parseWritten,
   pinFormOf,
+  roleIn,
   sharesChord,
   stoneChord,
   transposeRow,
   walkOf,
+  whereOf,
 } from './chordWalk';
 import { chordRow, pitchClass } from './harmonySystem';
 import { BREATH_ODDS_BY_BAND, DISTANCE_BY_BAND, KEY_KEPT_ODDS, WALK_CHORDS, WALK_REDRAWS_MAX } from '../constants';
@@ -284,6 +287,14 @@ describe('the written form', () => {
     expect(labelOf('verse', { key: 'A', roles: ['I', 'ii7', 'V', 'I'] })).toBe('verse in A · I ii7 V I');
   });
 
+  it('labels a connector switched between two keys by both, leaving then arriving, even at a switch on its first chord', () => {
+    const written = { key: 'D' as const, roles: ['ii7', 'V7'] };
+    expect(labelOf('verseOutro', written, { from: 'A', at: 1 })).toBe('verseOutro A→D · ii7 V7');
+    expect(whereOf('verseOutro', written, { from: 'A', at: 0 })).toBe('verseOutro A→D');
+    expect(whereOf('verse', written)).toBe('verse in D');
+    expect(labelOf('verse', written, undefined)).toBe('verse in D · ii7 V7');
+  });
+
   it('writes the pin form the overlay can be typed back from', () => {
     expect(pinFormOf('verse', { key: 'A', roles: ['I', 'ii7', 'V', 'I'] })).toBe('verse:A:I-ii7-V-I');
   });
@@ -305,6 +316,43 @@ describe('connectorOf', () => {
     return !!ra && !!rb && ra.next.includes(rb.name);
   };
   const withNext = (name: string, next: readonly string[]): Role => ({ ...roleOf(name)!, next });
+
+  it('names a chord as the role of a key it is, over every role and pair of keys', () => {
+    let named = 0;
+    let unnamed = 0;
+    for (const from of KEYS) {
+      for (const to of KEYS) {
+        for (const role of ROLES) {
+          const chord = chordIn(role.name, from);
+          const expected = nameIn(chord, to);
+          expect(roleIn(chord, to)?.name, `${role.name} of ${from} in ${to}`).toBe(expected?.name);
+          if (expected) named += 1;
+          else unnamed += 1;
+        }
+      }
+    }
+    expect(named).toBeGreaterThan(0);
+    expect(unnamed).toBeGreaterThan(0);
+  });
+
+  it('finds a direct move where the table has it read in the arriving key or in the leaving one', () => {
+    const seen = { arriving: 0, leaving: 0, none: 0 };
+    for (const [from, to] of [['A', 'A'], ['A', 'D'], ['C', 'Eb'], ['G', 'E']] as const) {
+      for (const a of ROLES) {
+        for (const b of ROLES) {
+          const leaving = chordIn(a.name, from);
+          const arriving = chordIn(b.name, to);
+          const inTo = movesIn(leaving, arriving, to);
+          const inFrom = movesIn(leaving, arriving, from);
+          expect(movesDirect(leaving, from, arriving, to), `${a.name} of ${from} → ${b.name} of ${to}`).toBe(inTo || inFrom);
+          if (inTo) seen.arriving += 1;
+          else if (inFrom) seen.leaving += 1;
+          else seen.none += 1;
+        }
+      }
+    }
+    expect(Object.values(seen).every((count) => count > 0), JSON.stringify(seen)).toBe(true);
+  });
 
   it('reads a role in a key as its root and quality', () => {
     expect(concrete('V', 'A')).toEqual({ root: 4, quality: 'major' });
