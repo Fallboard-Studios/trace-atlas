@@ -1353,13 +1353,24 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
 
 ### Checkpoint D = Gate R2: the table and the joins (stop)
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] `npm run sketch:chords` rerun on the branch's last commit; the file is his to read: the three presets and as
+- [x] `npm run sketch:chords` rerun on the branch's last commit; the file is his to read: the three presets and as
       many of the hundred as he likes, as written progressions in keys with the moves, the connectors and their
       reasons, on today's voicings transposed. **He strikes reasons, not notes:** a move off a role's list, a role's
       tag, a distance, an ends mark, a connector that stalls, a key move that lurches. Each strike is an edit to
       `chordRoles.ts` or a constant, and the sweep is rerun until it reads clean to him.
-- [ ] The song run's lengths and any song over 7 minutes, put to him here.
+- [x] The song run's lengths and any song over 7 minutes, put to him here.
 - [ ] Reviewed with Crawford; his PR; merge before slice 3 branches.
+
+**The checks, run 2026-12-07 on 44e11682 (Task 22):** `npm run build:types` clean; `npm run lint` 0 errors, the 4
+react-refresh warnings in `gemShape.tsx` that were there before; `npm run build` clean (the chunk-size note as
+before). `npm test`: 16,063 passed, 1 skipped, **1 failed**: `aspectDeal.widened.test.ts`'s "lfoLink.lpf.frequency:
+a lit share of 1 ties the master low-pass live …" (`hpf.frequency` also moved), a file this branch does not touch. It
+passes alone (23 of 23), and the whole suite passed at Task 19 on the same code (Tasks 20 to 22 changed only docs and
+the harness's text), so it is an order-dependent flake. Not chased; whether it is recorded or removed is his. So the
+first box stays open. `npm run sketch:chords` on 44e11682 reads as Task 20's: 103 worlds, 458 songs, 0 checks
+failed; connectors 814 (706 needed, 108 breath); key changes 198, 15 worlds with none; no fallback or unended outro;
+the same label, role and length tables. The song run's lengths and the songs over 7 minutes are in Results, "Gate
+R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23) are next.**
 
 - [ ] **Task 23: his strikes, pinned**
 
