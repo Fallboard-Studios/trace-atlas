@@ -20,7 +20,6 @@ import { chordRow, pitchClass } from './harmonySystem';
 import { BREATH_ODDS_BY_BAND, DISTANCE_BY_BAND, KEY_KEPT_ODDS, WALK_CHORDS, WALK_REDRAWS_MAX } from '../constants';
 import { KEYS, ROLES, roleOf } from '../data/chordRoles';
 import type { DialBand, DrawnType, KeyName, Quality, Role } from '../data/chordRoles';
-import type { SectionType } from '../types/song';
 
 // The chord grammar's walk, keys and joins (docs/specs/CHORD_GRAMMAR.md §1.5, §1.7), pure.
 
@@ -155,7 +154,6 @@ describe('keyMove', () => {
 describe('walkOf', () => {
   const BANDS: readonly DialBand[] = ['low', 'mid', 'high'];
   const DRAWN: readonly DrawnType[] = ['intro', 'verse', 'chorus', 'bridge', 'outro'];
-  const SMALL: readonly SectionType[] = ['verseIntro', 'verseOutro', 'chorusIntro', 'chorusOutro'];
 
   /** A live row with its next list replaced: a fixture table's row. */
   const withNext = (name: string, next: readonly string[]): Role => ({ ...roleOf(name)!, next });
@@ -163,10 +161,9 @@ describe('walkOf', () => {
   it('moves only along the table, every chord tagged for the type and within the band, over a thousand walks', () => {
     const faults: string[] = [];
     let walks = 0;
-    for (const type of [...DRAWN, ...SMALL]) {
-      const drawn = (DRAWN as readonly string[]).includes(type);
-      const tagged = (r: Role) => (drawn ? r.sections.includes(type as DrawnType) : true);
-      const [min, max] = drawn ? WALK_CHORDS[type as DrawnType] : WALK_CHORDS.connector;
+    for (const type of DRAWN) {
+      const tagged = (r: Role) => r.sections.includes(type);
+      const [min, max] = WALK_CHORDS[type];
       for (const band of BANDS) {
         const rand = alea(`walkOf:${type}:${band}`);
         for (let i = 0; i < 1000; i++) {
@@ -190,7 +187,7 @@ describe('walkOf', () => {
         }
       }
     }
-    expect(walks).toBe(9 * 3 * 1000);
+    expect(walks).toBe(5 * 3 * 1000);
     expect(faults.slice(0, 10)).toEqual([]);
   });
 

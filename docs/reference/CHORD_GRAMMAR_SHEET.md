@@ -73,7 +73,7 @@ The chord grammar block of `constants/index.ts`, first cuts each:
 | `KEY_STEPS_BY_BAND` | low 0, mid 1, high 3 | How far round the circle of fifths a key may move at a join |
 | `KEY_KEPT_ODDS` | 2 in 3 | A join that may move its key keeps it this often |
 | `BREATH_ODDS_BY_BAND` | low 0.4, mid 0.25, high 0.1 | A direct join still breathes through a two-chord connector this often |
-| `WALK_CHORDS` | verse and chorus 4 to 6 (4 to 8 until Gate R2), bridge 4, intro 3 or 4, outro 4, connector 2 to 4 | A walk's chord count, an even draw |
+| `WALK_CHORDS` | verse and chorus 4 to 6 (4 to 8 until Gate R2), bridge 4, intro 3 or 4, outro 4 | A walk's chord count, an even draw (a connector is searched, not walked: 2 to 4 chords, `connectorOf`) |
 | `WALK_REDRAWS_MAX` | 20 | Walks drawn for a cycle before the fallback `I IV V I` |
 | `INTRO_VARIANT_ODDS`, `OUTRO_VARIANT_ODDS` | 0.75 each | The intro plays the chorus, plainer; the outro plays the section before, ended |
 | `BAND_UNTIL_DIAL` | `high` | The band every walk, key move and join uses until the dial exists (the plan's Task 33 removes it) |

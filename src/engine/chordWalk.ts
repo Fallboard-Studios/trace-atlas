@@ -66,9 +66,6 @@ export function keyMove(
   return keep < KEY_KEPT_ODDS ? before : reach[pickOf(reach.length, pick)];
 }
 
-/** The section types a walk is drawn for; any other type is a connector's, which may use any role (spec §1.4). */
-const DRAWN_TYPES: readonly string[] = ['intro', 'verse', 'chorus', 'bridge', 'outro'];
-
 /** The fallback when no walk cycles (spec §1.5, step 4). */
 const FALLBACK_ROLES: readonly string[] = ['I', 'IV', 'V', 'I'];
 
@@ -96,15 +93,15 @@ function tryWalk(
 }
 
 /**
- * A section's walk (spec §1.5): `count` roles in `key`, the first an even pick among the roles tagged for `type` (a
- * connector's type: any role) within DISTANCE_BY_BAND[band], each next an even pick among the previous role's `next`
- * that are tagged and within the band, never the previous role itself. With `cycle` (a section of more than one
+ * A section's walk (spec §1.5): `count` roles in `key`, the first an even pick among the roles tagged for `type`
+ * within DISTANCE_BY_BAND[band], each next an even pick among the previous role's `next` that are tagged and within
+ * the band, never the previous role itself. Only the drawn types walk: a connector is searched (connectorOf, breathOf). With `cycle` (a section of more than one
  * pass) the last chord also lists the first, so a pass can restart. A try that finds no chord is drawn again from the
  * same `rand`, up to WALK_REDRAWS_MAX times, then `I IV V I` is returned with `fallback`. The table is a parameter so
  * a fixture can stand in for ROLES.
  */
 export function walkOf(
-  type: SectionType,
+  type: DrawnType,
   key: KeyName,
   band: DialBand,
   count: number,
@@ -112,10 +109,7 @@ export function walkOf(
   rand: () => number,
   table: readonly Role[] = ROLES
 ): Written & { fallback?: true } {
-  const drawn = DRAWN_TYPES.includes(type);
-  const pool = table.filter(
-    (r) => r.distance <= DISTANCE_BY_BAND[band] && (!drawn || r.sections.includes(type as DrawnType))
-  );
+  const pool = table.filter((r) => r.distance <= DISTANCE_BY_BAND[band] && r.sections.includes(type));
   for (let tries = 0; tries <= WALK_REDRAWS_MAX && pool.length > 0; tries++) {
     const roles = tryWalk(pool, count, cycle, rand);
     if (roles) return { key, roles };

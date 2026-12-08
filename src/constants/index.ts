@@ -296,7 +296,6 @@ export const WALK_CHORDS = {
   verse: [4, 6],
   chorus: [4, 6],
   bridge: [4, 4],
-  connector: [2, 4],
   intro: [3, 4],
   outro: [4, 4],
 } as const;

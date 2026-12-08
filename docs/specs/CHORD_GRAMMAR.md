@@ -961,7 +961,7 @@ Every number below is Claude's. Strike or change any on paper; Gate R reads them
 | Key steps allowed by band (circle of fifths) | 0, 1, 3 | `KEY_STEPS_BY_BAND` |
 | The key kept at a join that may move | 2 in 3 | `KEY_KEPT_ODDS` |
 | Breath connector odds by band | 0.4, 0.25, 0.1 | `BREATH_ODDS_BY_BAND` |
-| Chord counts | verse, chorus 4 to 6 (Gate R2); bridge 4; connector 2 to 4; own intro 3 or 4; own outro 4 | `WALK_CHORDS` |
+| Chord counts | verse, chorus 4 to 6 (Gate R2); bridge 4; connector 2 to 4; own intro 3 or 4; own outro 4 | `WALK_CHORDS`; the connector's in `connectorOf`'s search |
 | Walk redraws before the fallback | 20 | `WALK_REDRAWS_MAX` |
 | Intro as the chorus, plainer | 3 in 4 | `INTRO_VARIANT_ODDS` |
 | Outro as the section before, ended | 3 in 4 | `OUTRO_VARIANT_ODDS` |
