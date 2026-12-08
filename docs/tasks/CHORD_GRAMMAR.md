@@ -5,7 +5,8 @@ approval). Source intent: [docs/intent/chord-grammar.md](../intent/chord-grammar
 [102](../todo/roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own); Stage 5 of
 [plan.md](../todo/plan.md).
 
-**Status (2026-12-07): approved on paper; nothing is built.** The plan was written on the spec's defaults (as the
+**Status (2026-12-07): Phase 1 built on `feature/chord-sweep` (Tasks 1 to 4); next is Checkpoint A = Gate R1, his
+read of `npm run sketch:chords`.** The plan was written on the spec's defaults (as the
 plans of Stages 2, 3 and 4 were) and Crawford then answered the spec's Q1 to Q15 and this plan's Open Questions in
 an interview the same day: **every default kept**, §7.1's three assumptions kept, §7.2's A1 to A25 and §7.3's numbers
 left as drafted for the gates to strike, the plan's fill-ins (16 to 27) accepted. Minor keys were raised under Q5 and
@@ -261,7 +262,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
 
 ## Phase 1: The sweep on today's tables
 
-- [ ] **Task 1: `src/systems/chordSweep.ts` — the sweep's rows and checks, on today's tables**
+- [x] **Task 1: `src/systems/chordSweep.ts` — the sweep's rows and checks, on today's tables**
 
   **Description:** A new pure module. `sweepSong(worldKey, songIndex)` gives a song's rows: its shape id and ending,
   and for each section its type, its label (today the progression id), its passes, and one row a chord with the
@@ -275,16 +276,16 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   gives five sections whose labels are its progression ids and whose rows are `chordRow` of its chords.
 
   **Acceptance criteria:**
-  - [ ] On world `12:68`, song 0 has the opener's five sections in order, each row's notes equal to `chordRow` of
+  - [x] On world `12:68`, song 0 has the opener's five sections in order, each row's notes equal to `chordRow` of
         the progression's row at that chord, with `skeleton`, `colour`, `back` on slots 0 to 2, 3 to 4 and 5 to 7.
-  - [ ] `sweepWorld` gives `1 + setlistSize` songs, and the same key gives the same rows whichever is asked first.
-  - [ ] `sweepChecks` lists nothing on any of the 121 grid worlds, and on a fixture song with a row of seven notes,
+  - [x] `sweepWorld` gives `1 + setlistSize` songs, and the same key gives the same rows whichever is asked first.
+  - [x] `sweepChecks` lists nothing on any of the 121 grid worlds, and on a fixture song with a row of seven notes,
         a row mixing `#` and `b`, and a row of three distinct notes it lists exactly those three, each naming its
         section and chord.
-  - [ ] Mutant: the distinct-note check counting slots, not pitch classes (fails the fixture case).
+  - [x] Mutant: the distinct-note check counting slots, not pitch classes (fails the fixture case).
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/chordSweep.test.ts` passes.
+  - [x] `npx vitest run src/systems/chordSweep.test.ts` passes.
 
   **Dependencies:** None.
 
@@ -292,7 +293,13 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
 
   **Estimated scope:** S (one new module and its test)
 
-- [ ] **Task 2: `chordSweep.ts` — the report and the tallies**
+  **As built:** the spelling check reads each name (a letter, then only sharps or only flats), not each row: row 11
+  (E7) holds `G#` and `Bb` together, so a row-wide "one kind of accidental" would list every `turn-home` bridge and
+  break "lists nothing on the 121 worlds". The row-wide rule is the recipe's (spec §1.10, Task 24). The fixture's
+  mixed case is the name `G#b`. Fifteen mutants killed, the plan's two readings of "counting slots" among them (names
+  for pitch classes; the slot count).
+
+- [x] **Task 2: `chordSweep.ts` — the report and the tallies**
 
   **Description:** `formatSweep(worlds)` prints the sweep as spec §1.15's shape: a heading a world (its coordinates),
   a line a song (`song 1 · two-verses · ending outro`), a line a section (its label and passes), one line a chord
@@ -306,14 +313,14 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   lines in the spec's order; `sweepTallies` counts a fixture's labels.
 
   **Acceptance criteria:**
-  - [ ] A fixture world of one song prints the song line, then each section's line, then its chords, each chord's
+  - [x] A fixture world of one song prints the song line, then each section's line, then its chords, each chord's
         reasons in slot order; the tallies follow the last world.
-  - [ ] Over two fixture worlds sharing one chorus label, that label's share of chorus songs is 100 %, and a label
+  - [x] Over two fixture worlds sharing one chorus label, that label's share of chorus songs is 100 %, and a label
         in one is 50 %.
-  - [ ] Nothing in the report is read from a store or the clock; the function is deterministic on its input.
+  - [x] Nothing in the report is read from a store or the clock; the function is deterministic on its input.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/chordSweep.test.ts` passes.
+  - [x] `npx vitest run src/systems/chordSweep.test.ts` passes.
 
   **Dependencies:** Task 1.
 
@@ -321,7 +328,15 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
 
   **Estimated scope:** S
 
-- [ ] **Task 3: `scripts/sketch/chordGrammar.harness.ts`, `scripts/sketch/out/.gitignore`, `package.json` — `npm run sketch:chords`**
+  **As built:** `sweepWorlds(keys)` (the harness's entry) came in here, a map of `sweepWorld`. A song counts once for a
+  type and once for a label however many of its sections play them; the types are listed in the song form's order.
+  The report is a world's `## x:y` heading, `song N · shape · ending E`, a section line (`type · label · N passes`,
+  then `doubled` or `ending thin|fade`), a chord line (`place  row R  notes  reasons`), then `## Checks` (or "None
+  failed.") and `## Tallies` (the counts, the failed checks by check, a row a type: songs, labels, the most shared
+  label and its share against 5 %). Seventeen mutants killed; one (the types in first-seen order) survived the first
+  fixture and was killed by playing a song's sections backwards.
+
+- [x] **Task 3: `scripts/sketch/chordGrammar.harness.ts`, `scripts/sketch/out/.gitignore`, `package.json` — `npm run sketch:chords`**
 
   **Description:** The harness, after `songRun.harness.ts`'s pattern (one `it`, no assertion): `sweepWorlds` over the
   three preset worlds (Kryndara `12:68`, Vessport Null `-84:131`, Halcyon Drift `143:-57`) and the first hundred of
@@ -335,14 +350,14 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   spec's shape. No test: a harness asserts nothing and `npm test` never includes it.
 
   **Acceptance criteria:**
-  - [ ] `npm run sketch:chords` exits 0, writes `scripts/sketch/out/chord-sweep.md`, and `git status` shows nothing
+  - [x] `npm run sketch:chords` exits 0, writes `scripts/sketch/out/chord-sweep.md`, and `git status` shows nothing
         new under `scripts/sketch/out/` but the `.gitignore` itself.
-  - [ ] The file holds 103 worlds, each with its opener and setlist; the console shows the tallies.
-  - [ ] `npm test` does not run the harness (`vitest.config.ts`'s include never matches a `*.harness.ts`).
+  - [x] The file holds 103 worlds, each with its opener and setlist; the console shows the tallies.
+  - [x] `npm test` does not run the harness (`vitest.config.ts`'s include never matches a `*.harness.ts`).
 
   **Verification:**
-  - [ ] The Run above, its tallies copied into Results under "Gate R1".
-  - [ ] `npm run build:types` includes the sketch tsconfig and is clean.
+  - [x] The Run above, its tallies copied into Results under "Gate R1".
+  - [x] `npm run build:types` includes the sketch tsconfig and is clean.
 
   **Dependencies:** Task 2.
 
@@ -350,7 +365,13 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
 
   **Estimated scope:** S
 
-- [ ] **Task 4: `docs/SONG_SYSTEM.md` — the sweep under "The runs and the gates"; the spec's status**
+  **As built:** the file is 15,677 lines (103 world headings, then `## Checks` and `## Tallies`); the sweep takes
+  0.1 s. The console prints the report's `## Tallies` part. Classic's bands and 100 BPM are named in the file's
+  heading and not read: `songOf` takes no bands until Task 32. The run passes through both of the suite config's
+  projects (node and jsdom), so the harness runs twice and writes the same file twice; every `sketch:*` harness
+  shares that config, so it is left as it is.
+
+- [x] **Task 4: `docs/SONG_SYSTEM.md` — the sweep under "The runs and the gates"; the spec's status**
 
   **Description:** A short entry under `## The runs and the gates`: what `npm run sketch:chords` prints, where it
   writes, and that it is the read before the listen (roadmap 102). The spec's Status paragraph names the branch and
@@ -359,11 +380,11 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] The doc names the command, the file path and the worlds as the harness has them (spot-checked against
+  - [x] The doc names the command, the file path and the worlds as the harness has them (spot-checked against
         Task 3's source).
 
   **Verification:**
-  - [ ] Manual review; links resolve.
+  - [x] Manual review; links resolve.
 
   **Dependencies:** Task 3.
 
@@ -372,9 +393,12 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   **Estimated scope:** XS (docs only)
 
 ### Checkpoint A = Gate R1: today's songs on paper (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite; note backlog 66's worker timeout apart from
-      a failing test).
-- [ ] `npm run sketch:chords` run on the branch; the file is his to read: today's twelve progressions as rows,
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (full suite; note backlog 66's worker timeout apart from
+      a failing test). 2026-12-07, at 8c485861: types clean; lint 0 errors (4 old `react-refresh` warnings); the full
+      suite 15,839 passed, 1 skipped, and backlog 66's three load timeouts, none in a file this branch touches: the
+      unhandled `onTaskUpdate` timeout, a module `fetch` timeout that failed `FleetParamsScreen.test.tsx` to load,
+      and a 5 s timeout in one `globalAudioSeed.test.ts` case. Both files pass alone (306 of 306).
+- [x] `npm run sketch:chords` run on the branch; the file is his to read: today's twelve progressions as rows,
       "as written", for the three presets and a hundred worlds. He reads as much as he likes; this read strikes
       nothing (there is no table of rules yet) and sets the baseline the three later reads are against.
 - [ ] Reviewed with Crawford; his PR; merge before slice 2 branches.
@@ -1560,6 +1584,28 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
 
 Filled in as the gates are passed: "Gate R1", "Gate R2", "Gate R2 decisions", "Gate R3", "Gate R3 decisions", "Gate
 R4", "Gate R4 decisions", "Gate L", and the cost pairs from Tasks 20, 29 and 38.
+
+### Gate R1
+
+`npm run sketch:chords` on `feature/chord-sweep` (Task 3), 2026-12-07: today's twelve progressions over the three
+presets and the first hundred grid worlds, the rows "as written".
+
+103 worlds, 458 songs; 0 checks failed.
+
+| Type | Songs | Labels | Most shared | Its share | Over 5 % |
+|---|---|---|---|---|---|
+| intro | 341 | 1 | open | 100.0 % | yes |
+| verseIntro | 117 | 1 | pre-verse | 100.0 % | yes |
+| verse | 458 | 2 | home-walk | 51.3 % | yes |
+| verseOutro | 119 | 1 | pre-chorus | 100.0 % | yes |
+| chorusIntro | 119 | 2 | pre-chorus | 52.9 % | yes |
+| chorus | 458 | 2 | flat-side | 50.0 % | yes |
+| chorusOutro | 117 | 1 | settle | 100.0 % | yes |
+| bridge | 119 | 2 | far-side | 51.3 % | yes |
+| outro | 355 | 1 | close | 100.0 % | yes |
+
+Every type is over spec §5.5's 5 % line, as it must be on twelve progressions (one or two a type): the baseline the
+walk slice's labels are read against.
 
 ## Risks and Mitigations
 

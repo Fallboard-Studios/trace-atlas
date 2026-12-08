@@ -792,6 +792,20 @@ melodies under every theme, so the notes are printed under Classic alone. An end
 101): it is never a song's last chorus, never the place a song peaks, and its leaves are not leaves partway, but who
 is out on its bars, how thin and the notes read it as any section. The run counts the endings it read by kind.
 
+`npm run sketch:chords` runs [`scripts/sketch/chordGrammar.harness.ts`](../scripts/sketch/chordGrammar.harness.ts)
+(roadmap 102), a harness too: the chord sweep, the read of a world's chords on paper before the listen. It sweeps the
+three preset worlds (Kryndara `12:68`, Vessport Null `-84:131`, Halcyon Drift `143:-57`) and the first hundred worlds
+of the 121-world grid, each its opener and one whole setlist, under Classic's bands at 100 BPM. It is far too long for
+a terminal, so it writes `scripts/sketch/out/chord-sweep.md` (the folder is ignored by git) and prints the tallies.
+The file has a heading a world, a line a song (its shape and ending), a line a section (its label, passes, and
+`doubled` or its ending) and a line a chord (its place, its row, its eight notes and the reason on each slot), then
+the checks that failed, by world, song, section and chord, then the tallies: by section type, the songs that play it,
+its labels and the share of those songs the most shared label is in. [`chordSweep.ts`](../src/systems/chordSweep.ts)
+builds it from `songOf` and the chord table alone. Today it reads the twelve progressions, the slots' reasons as
+written (0 to 2 the skeleton, 3 and 4 the colours, 5 to 7 the back), and checks that a row is eight names, each a
+letter with one kind of accidental, of four to six distinct notes, and a row of the table; each slice of roadmap 102
+reads more of the song and checks more.
+
 Always on in `npm test`:
 - `lifecycleSim.test.ts`, a grid pass at 60 and at 120 BPM: every bar of a section has a group out on it and somebody
   out, and nobody is out in a gap; and the loop sim's readiness rows on the form (nobody charging while visible at 20,
