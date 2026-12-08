@@ -5,12 +5,13 @@ approval). Source intent: [docs/intent/chord-grammar.md](../intent/chord-grammar
 [102](../todo/roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own); Stage 5 of
 [plan.md](../todo/plan.md).
 
-**Status (2026-12-07): Phase 2 built on `feature/chord-walk` (Tasks 5 to 11), stacked on `feature/chord-sweep`
-(Phase 1, Tasks 1 to 4, not yet merged; Checkpoint A's review box is still his); next is Checkpoint B's review with
-Crawford, then Task 12.** Phase 2 found four things for him, each in its task's "As built": two moves added so `VI`
-and `II7` can be reached (Task 5); every pair of keys shares a chord on the live table, so `keyMove`'s sharing
-filter excludes nothing (Task 6); a one-chord join is never written (Task 9); the stone's row mapping corrected for
-`bIII`, `V7` and `IV` (Task 11). The plan was written on the spec's defaults (as the
+**Status (2026-12-07): Phases 2 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on
+`feature/chord-sweep` (Phase 1, Tasks 1 to 4, not yet merged); next is Checkpoint D = Gate R2, Crawford's read of the
+sweep and his strikes (Task 23). Checkpoints A to C's review boxes are still his.** Phase 2 found four things for
+him, each in its task's "As built": two moves added so `VI` and `II7` can be reached (Task 5); every pair of keys
+shares a chord on the live table, so `keyMove`'s sharing filter excludes nothing (Task 6); a one-chord join is never
+written (Task 9); the stone's row mapping corrected for `bIII`, `V7` and `IV` (Task 11). Phase 4's are in Results,
+"Gate R2", and Tasks 21 and 22. The plan was written on the spec's defaults (as the
 plans of Stages 2, 3 and 4 were) and Crawford then answered the spec's Q1 to Q15 and this plan's Open Questions in
 an interview the same day: **every default kept**, §7.1's three assumptions kept, §7.2's A1 to A25 and §7.3's numbers
 left as drafted for the gates to strike, the plan's fill-ins (16 to 27) accepted. Minor keys were raised under Q5 and
@@ -1293,7 +1294,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   (`pinFaults` reads the typed moves, not the cycle), and the spec's own example `verse:A:I-ii7-V-I` is one: its
   second pass starts `I` after `I`. Links resolve; the manual read is his.
 
-- [ ] **Task 22: `SONG_SYSTEM.md`, `HARMONY_SYSTEM.md`, `PROCEDURAL_GENERATION.md`, `ROBOT_LIFECYCLE.md` — the form on walks**
+- [x] **Task 22: `SONG_SYSTEM.md`, `HARMONY_SYSTEM.md`, `PROCEDURAL_GENERATION.md`, `ROBOT_LIFECYCLE.md` — the form on walks**
 
   **Description:** `SONG_SYSTEM.md`: "The words" gains the spec's (a key, a role, the roles table, a move, a walk, a
   written progression, a connector, the sweep); "The three tables" becomes the shapes and cast rows with the roles
@@ -1309,7 +1310,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every function, stream and constant named is spot-checked against the shipped source; no doc names
+  - [x] Every function, stream and constant named is spot-checked against the shipped source; no doc names
         `PROGRESSIONS`, `dealOf` or `chordRowAt` as live.
 
   **Verification:**
@@ -1321,6 +1322,34 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   `docs/ROBOT_LIFECYCLE.md`, `docs/specs/CHORD_GRAMMAR.md`, `docs/todo/roadmap.md`, `docs/todo/plan.md`
 
   **Estimated scope:** S (docs only)
+
+  **As built:** `SONG_SYSTEM.md`: the intro and the diagram on walks; "Where it lives" with `chordRoles.ts`,
+  `chordWalk.ts`, `chordSweep.ts`, the sweep's harness, `Written`, `BuiltChord`, `chordAt` (`PlayedChord`), roadmap
+  102's constants and the new sheet, and without `Progression`, `PROGRESSIONS`, `dealOf`, `chordRowAt` and `DealRow`;
+  "The words" gains a key, a role, the roles table, a move, a walk, a written progression and its label, a chord, a
+  connector and the sweep, and loses the deal and the small sections (now "the small types", the connectors' names);
+  "The three tables" is the shapes, the cast rows and the map rows, the progressions table gone and the roles table
+  pointed to, the shapes as they now are; "The setlist and its draws" has the walk and join streams, a new "The walks"
+  (the walk order, a walk, a key move, verse, chorus and bridge differing, `BAND_UNTIL_DIAL` and the stone) and "What
+  a song draws" (the alike rule on labels, `sameSong`); a new "The joins and the connectors"; "The chord" on
+  `chordAt`; "The pin" with the part table, forced connectors and typed moves the table lacks; "Seeing it" with the
+  new song-line tail and chord lines (their notes the stone's, checked under `vite-node`); the runs with the sweep's
+  real layout (Kryndara's opener, copied from `chord-sweep.md`) and Gate R2's numbers; "Adding a row" as a role or a
+  move, the small types' rows, and a shape of drawn types; Testing with `chordRoles`, `chordWalk`, `chordSweep` and
+  the fallback file. The ending chorus, the section maps and the borrowers read "connector" for "small section".
+  `HARMONY_SYSTEM.md`: a status paragraph (the twelve rows are the stepping stone, ten roles cut from rows 0 to 9,
+  rows 7, 10 and 11 unplayed, `chordWalk.ts` `chordRow`'s one caller, the table gone at Task 26); `chordAt` in place
+  of `chordRowAt` throughout; "Adding a chord" as a role; the Melody Logic wording noted as waiting on Q13.
+  `PROCEDURAL_GENERATION.md`: a row for `songForm.ts` and `chordWalk.ts`, and a new "The song form: the `:song:`
+  streams" table with the walk and join streams. `ROBOT_LIFECYCLE.md`: "Nobody comes out for a connector" (the
+  shapes, connectors as borrowers either side) and the song sim's connector line. **Beyond the task's files:**
+  `AUDIO_SYSTEM.md` (three lines), `BEAT_CLOCK.md` and `MELODY_SYSTEM.md` (one each) named `chordRowAt` as live, now
+  `chordAt(...).notes`; `CATALOGUE_SHEET.md` said it was true to the code, now headed superseded and kept unedited
+  below (Q14 is his); the new sheet's chord-line example had a wrong fourth note (`B F# D A`, the stone plays
+  `B F# D B`). **Checked:** every backticked name in the added lines is in `src/` or `scripts/` but `PROGRESSIONS`,
+  named as gone; no doc names `PROGRESSIONS`, `dealOf` or `chordRowAt` but as gone or replaced; a link and anchor
+  check over the twelve docs touched finds no broken link the edits made (16 broken before, the same 16 after, none in
+  these edits). The manual read is his.
 
 ### Checkpoint D = Gate R2: the table and the joins (stop)
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.

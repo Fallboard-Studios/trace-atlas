@@ -39,8 +39,9 @@ Stage 5, is the one idea put in as a stage since: his decision of 2026-12-07.
   Open list) and backlog [7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)'s
   leftovers. Refined 2026-12-07 as [the chord grammar](../ideas/chord-grammar.md) and interviewed the same day
   ([intent](../intent/chord-grammar.md)); [spec](../specs/CHORD_GRAMMAR.md) and
-  [plan](../tasks/CHORD_GRAMMAR.md) written and approved on paper the same day. The build next: four slices, a
-  read after each, the listen at the end.
+  [plan](../tasks/CHORD_GRAMMAR.md) written and approved on paper the same day. Four slices, a read after each, the
+  listen at the end: slices 1 (the sweep) and 2 (the walk) built 2026-12-07 on stacked branches, unmerged, at Gate
+  R2 for his read; the recipe and the dial next.
 
 ## Stage 6 — The line on the Deck
 

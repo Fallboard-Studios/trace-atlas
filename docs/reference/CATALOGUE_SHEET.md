@@ -3,6 +3,11 @@
 What to have in front of you when writing chord progressions for the music box (roadmap 101, once Stage 4 of
 [plan.md](../todo/plan.md)). It is kept true as the tables change: every batch updates it on its own branch.
 
+> **Superseded by [the chord grammar's sheet](CHORD_GRAMMAR_SHEET.md) (roadmap 102, 2026-12-07).** The walk slice
+> removed `PROGRESSIONS`, the deal and `chordRowAt`; a section's chords are walked from the roles table in keys of
+> their own, and the pin takes `<type>:<key>:<roles>`. Nothing below is true to the code now: it is kept, unedited,
+> until Crawford says whether it goes (the chord grammar plan's Q14).
+
 **No batch is written yet (2026-12-07).** Roadmap 101 shipped and is archived with the table at its twelve rows and
 twelve progressions, and the batches wait on the chord-progression revamp (plan.md Stage 5), which settles how a
 progression is built and the shape of the table's data before anything is written as row numbers. The tables and

@@ -88,6 +88,7 @@ Three draws share one signature, so a call site moves between them by its functi
 | ~~`idleSystem.ts`~~ | **Retired** (roadmap Phase 43 Task 24): `idleSystem.ts` and its `'idle.target.x.*'` / `'idle.target.y.*'` wander targets were deleted with idle wandering. The work loop (`workLoop.ts`) draws nothing from the noise map; its job switches draw from ``Alea(`${localeId}:work`)`` |
 | `melodyGenerator.ts` | Never imports `noiseMaps`/`getSeededVal` directly — takes an injectable `rand: () => number` (defaults to `Math.random`) and a `rhythmRand` (defaults to `rand`). Both `spawnSystem.ts` (initial melody) and `regenerateMelody.ts` (every later edit) build the melody through one recipe, `composeRobotMelody(robot, worldKey)` (`regenerateMelody.ts`), which wires in three `alea()` streams, none of them a `getSeededVal` call, so the generator stays decoupled from the noise-map registry: `buildSeededComposition(compositionSeed, attrs)` as `rand` (Roadmap Phase 31: the noise-map-derived `compositionSeed` with the robot's composition attributes; the notes), `buildSeededRhythm(worldKey, attrs)` as `rhythmRand` (Company Families: the world's coordinates `` `${x}:${y}` `` and the rhythm shape; the onsets and lengths) and `buildSeededPerformance(worldKey, attrs)` for the Rests and Accents stamps. See [MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-rhythm-stream-company-families) |
 | ~~`worldTune.ts`, `tunePresentation.ts`~~ | **Retired** (roadmap 97, Part 1): the world tune (roadmap 95) and its seven `alea` streams on the world key (`` `${worldKey}:tune:*` ``) were deleted with the tune. Nothing draws them now, and no other stream moved, since each had a name of its own |
+| `songForm.ts`, `chordWalk.ts` | **not** a noise-map draw: the song form's `alea` streams on the world key, `${worldKey}:song:setlist`, `:song:slot:${i}` and `:song:opener` (roadmap 97), and roadmap 102's walk and join streams on the song's place, `${worldKey}:song:${placeName}:walk:${type}` and `:join:${fromType}-${toType}`; `chordWalk.ts` draws only from the stream it is handed — see "The song form" below |
 | `songMap.ts`, `sectionGroups.ts` | **not** a noise-map draw: how busy's three `alea` streams on the world key and the song's place, `${worldKey}:busy:${place}:map`, `:section:${index}` and `:type:${type}` (roadmap 100), each a fixed count of draws — see "How busy" below |
 | `AudioEngine.ts` | `computeNoteVelocitySeeded()` — per-note velocity variance, sampling `tryGetLocaleNoiseMap()` at precomputed `VELOCITY_ROLL_X`/`VELOCITY_VARIANCE_X` positions with a per-robot note counter (mod 97) as the offset |
 
@@ -159,6 +160,24 @@ rolled together. `audio.velocityRoll` / `audio.velocityVariance` remain only for
 `compositionSeed` is a fraction, so anything "per robot" must hash it, never add it to an offset.
 
 Until Even Seeded Draws (2026-11-02) every threshold was fitted to the measured plain draw rather than set to its nominal fraction: those draws bunched around 0.5, so a nominal 12 % threshold of 0.12 landed near the 3rd percentile. Every audio draw is even now and every edge is its share; the before-and-after table is spec §1.4, and `robotFieldDerivation.test.ts` and the `spawnSystem.even*.test.ts` files pin the shares over thousands of seeded robots. Adding these, and the switch to even draws after them, changed what every world sounds like, which pre-v1 is by design.
+
+### The song form: the `:song:` streams (roadmaps 97 and 102)
+
+The song form ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-setlist-and-its-draws)) adds no noise-map draw either. Its draws
+are `alea` streams on the world key, each memoised per key and nothing stored:
+
+| Stream | Draws | Read by |
+|---|---|---|
+| `` `${worldKey}:song:setlist` `` | the setlist's size, then the order of the three shapes, shuffled | `setlistOf` (`songForm.ts`) |
+| `` `${worldKey}:song:slot:${i}` ``, `` `${worldKey}:song:opener` `` | a song's: its chorus's passes, each section's passes, its ending, its doubled chorus (a fixed count for its shape); a slot alike to an earlier one draws again on its own stream | `drawSong` (`songForm.ts`) |
+| `` `${worldKey}:song:${placeName}:walk:${type}` `` | one section type's walk at a place (roadmap 102), for `verse`, `chorus`, `bridge`, `intro` and `outro`: the verse's key (an even pick of the twelve), or the chorus's and the bridge's key move; the intro's and outro's variant draw; then the chord count and the walk, drawn again on the same stream while it cannot cycle or matches an earlier section's roles | `walksFor` (`songForm.ts`), through `keyMove` and `walkOf` (`chordWalk.ts`) |
+| `` `${worldKey}:song:${placeName}:join:${fromType}-${toType}` `` | the connector at a join from one section type to the next (roadmap 102): an even pick among the shortest paths, or the breath's odds and its two chords | `joinBetween` (`songForm.ts`), through `connectorOf` and `breathOf` (`chordWalk.ts`) |
+
+`${placeName}` is `placeName(songPlace(worldKey, songIndex))`, `opener` or `slot:${i}`, so a song keeps its walks and
+its joins each time the setlist comes round, and a join that recurs in a song lays the same connector. A walk has its
+own stream a type, so a redraw of one moves nothing else, and the slot's stream keeps its fixed draws. Until roadmap
+102 the setlist's stream also dealt each section type's progressions (roadmap 101's deal); that draw is gone, so
+every world's songs moved with it.
 
 ### How busy: the three `:busy:` streams and the song keys (roadmap 100)
 

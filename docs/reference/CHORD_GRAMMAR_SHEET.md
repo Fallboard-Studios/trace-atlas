@@ -185,6 +185,6 @@ and the world opens on what you pinned:
   `verseIntro`, `verse`, `verseOutro`, `chorusIntro`, `chorus`, `chorusOutro`, `bridge`, `outro`.
 - **Several parts,** separated by commas, open on the first: `pin=verse:A:I-ii7-V-I,end:fade`. `end:thin`,
   `end:fade` and `double` work as before.
-- **`?debug` shows what is playing:** the chord line `chord 2/4 · verse in A · ii7 Bm7 · B F# D A …` (the place, the
+- **`?debug` shows what is playing:** the chord line `chord 2/4 · verse in A · ii7 Bm7 · B F# D B …` (the place, the
   section and key, the role and its name, the notes; a connector that switches names both keys, `verseOutro A→D`),
   and the song line ends ` · pin verse:A:I-ii7-V-I` on a pinned section.

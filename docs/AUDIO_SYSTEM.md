@@ -163,7 +163,7 @@ A world change while paused — a save pick or an editor commit on the off scree
 
 ### Playback loop
 
-The melody tick (`startMelodyPlayback`, private to `AudioEngine.ts`) is a `16n` repeat on the transport from `0`. Each firing reads `positionAt(time)` for its own time, updates the panners once, and calls `AudioEngine.processMelodyStep(at, time)`: each registered robot's events on `at.step` from its melody for `at.measure` (`barOnMeasure`, or a seated robot's `seatedBar`, read on the step by `entriesOn`: the home melody's entries by step, or its developed ones at its part's fullness, kept per position; the Note Resolution Pipeline), the chord of the section `at.measure` falls in, `chordRow(chordRowAt(song, at.measure, env))` ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md), [SONG_SYSTEM.md](SONG_SYSTEM.md#the-chord)), and `at.sixteenth` as the roll position for velocity and Humanize (the Note Resolution Pipeline, below). `processMelodyStep` is "resolve, then schedule each": `stepNotes(at, time)` turns the step into its notes as `NoteParams` (pitch, articulated length and release, accent, the start at `time + MIN_LEAD` plus Humanize, the roll position), and each goes to `AudioEngine.scheduleNote`. While the note cloud asks for early notes, the firing then announces a later step (Note events, below). A firing with no position (no transport) does nothing. Step 1 is the measure's first sixteenth, so the chord changes on the bar with the step that starts it; a lost or late firing cannot shift the steps after it, because nothing counts firings.
+The melody tick (`startMelodyPlayback`, private to `AudioEngine.ts`) is a `16n` repeat on the transport from `0`. Each firing reads `positionAt(time)` for its own time, updates the panners once, and calls `AudioEngine.processMelodyStep(at, time)`: each registered robot's events on `at.step` from its melody for `at.measure` (`barOnMeasure`, or a seated robot's `seatedBar`, read on the step by `entriesOn`: the home melody's entries by step, or its developed ones at its part's fullness, kept per position; the Note Resolution Pipeline), the chord of the section `at.measure` falls in, `chordAt(song, at.measure, env).notes` ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md), [SONG_SYSTEM.md](SONG_SYSTEM.md#the-chord)), and `at.sixteenth` as the roll position for velocity and Humanize (the Note Resolution Pipeline, below). `processMelodyStep` is "resolve, then schedule each": `stepNotes(at, time)` turns the step into its notes as `NoteParams` (pitch, articulated length and release, accent, the start at `time + MIN_LEAD` plus Humanize, the roll position), and each goes to `AudioEngine.scheduleNote`. While the note cloud asks for early notes, the firing then announces a later step (Note events, below). A firing with no position (no transport) does nothing. Step 1 is the measure's first sixteenth, so the chord changes on the bar with the step that starts it; a lost or late firing cannot shift the steps after it, because nothing counts firings.
 
 **For complete BeatClock implementation details, see [BEAT_CLOCK.md](BEAT_CLOCK.md).**
 
@@ -243,7 +243,7 @@ The Harmony System is a fixed 12-row chord table of 8-note rows (`harmonySystem.
 
 **Key concepts:**
 - Robots store note **indices (0-7)**, not pitch strings; a progression stores rows of the table, never a letter
-- The chord is `chordRow(chordRowAt(song, measure, env))`, a pure function of the locale's song and the measure the note sounds in (read from the note's own callback time), so it changes on the bar and nothing can leave it out of step. A measure past the section playing is read from the forecast, so the engine and the lifecycle's tick agree whichever runs first
+- The chord is `chordAt(song, measure, env).notes`, a pure function of the locale's song and the measure the note sounds in (read from the note's own callback time), so it changes on the bar and nothing can leave it out of step. A measure past the section playing is read from the forecast, so the engine and the lifecycle's tick agree whichever runs first
 - Melody events remain immutable; only the chord changes
 - There is no harmony repeat and no harmony state in the engine: nothing to schedule, stop or reset. The song is the locale's (`Locale.song`), stepped by the lifecycle's measure tick
 
@@ -676,7 +676,7 @@ alike, so both read the same measure's melody by construction.
 - **The motif accent** (step 2, below) stays on the home event that had it, by id: a note a change adds is never
   accented, and an accented note tied away takes its accent with it. A home note keeps its `rest` and `mark`; an added
   one has neither.
-- **`pitchStep`.** After `chordRow(chordRowAt(song, at.measure, env))` gives the eight names, an event with a `pitchStep` plays
+- **`pitchStep`.** After `chordAt(song, at.measure, env).notes` gives the eight names, an event with a `pitchStep` plays
   `stepInPalette(palette, noteIndex, octave, pitchStep, octaveRange)` (`harmonySystem.ts`): that many places through the
   palette's distinct pitch classes in rising order from the event's own note, the octave carried across B to C. A
   neighbour outside the stored robot's `octaveRange` takes the opposite step, and if that leaves too, the event's own

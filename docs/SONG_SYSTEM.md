@@ -10,16 +10,22 @@ The group in front sings by seat when it is a company (the company melody, roadm
 company behind sings by seat or plays its members' own melodies, by a roll; freelancers play their own. How fullness
 becomes a robot's notes is in [MELODY_SYSTEM.md](MELODY_SYSTEM.md#fullness-roadmap-100), and its level on the bus in
 [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md). Roadmap 101, the catalogue ([spec](specs/THE_CATALOGUE.md),
-[plan](tasks/THE_CATALOGUE.md)), has the setlist deal its progressions round and adds the developer's pin
-([The pin](#the-pin)); the progressions it adds are written from the [writing sheet](reference/CATALOGUE_SHEET.md).
-It also gives each song a roll: how it ends (its outro, a thinning fade or a master fade) and whether its last chorus
-plays twice ([A song's roll](#a-songs-roll-its-ending-and-its-doubled-chorus)), and puts a five-second break between
-songs ([The break](#the-break)).
+[plan](tasks/THE_CATALOGUE.md)), adds the developer's pin ([The pin](#the-pin)) and gives each song a roll: how it
+ends (its outro, a thinning fade or a master fade) and whether its last chorus plays twice
+([A song's roll](#a-songs-roll-its-ending-and-its-doubled-chorus)), and puts a five-second break between songs
+([The break](#the-break)). Roadmap 102, the chord grammar ([spec](specs/CHORD_GRAMMAR.md),
+[plan](tasks/CHORD_GRAMMAR.md)), builds a world's chords from rules: each song's verse, chorus and bridge are
+**walked** through the roles table in keys of their own ([The setlist and its draws](#the-setlist-and-its-draws)),
+and each join between two sections is read and **connected** where it needs it
+([The joins and the connectors](#the-joins-and-the-connectors)). The rules, and how Crawford strikes one, are on
+[the chord grammar's sheet](reference/CHORD_GRAMMAR_SHEET.md). Its walk slice is built: every chord is cut from
+today's chord table, read as a role in C and moved to its key (the stepping stone,
+[HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)), and every section walks at the high band until the dial is built.
 
 ```
 the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,          (worked out, never stored)
-  and the theme's     and the deal: each section type's progressions in order
-  three song bands    └─ a song: a shape, its place's progressions from the deal,
+  and the theme's     └─ a song: a shape; its place's walks (each type's key
+  three song bands       and roles), and a connector where a join needs one;
                          each section's passes, its ending, its doubled chorus;
                          its song map, and a map for each section
                               └─ the section playing: first bar, bars, hold,    (remembered on the locale)
@@ -27,7 +33,7 @@ the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,   
                                      │
                      ┌───────────────┼──────────────────────────┐
               the chord          who is out                each group's fullness
-   (stepNotes reads chordRowAt   (stepSongLifecycle writes  (stepNotes reads partsAt for
+   (stepNotes reads chordAt      (stepSongLifecycle writes  (stepNotes reads partsAt for
     for the measure a note        each robot's two moves     the measure: the notes, who
     sounds in)                    from its group's spell)    sings by seat, the bus)
 ```
@@ -36,50 +42,69 @@ the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,   
 
 | File | What it holds |
 |---|---|
-| [`src/types/song.ts`](../src/types/song.ts) | `SectionType`, `CastRole`, `SongDirection`, `Progression`, `SongShape`, `CastRow`, `SongEnding`, `SongSection`, `Song`, `LaidGroup`, `LaidSection`, `SongState`, `SongPin` |
-| [`src/data/songTables.ts`](../src/data/songTables.ts) | The four tables: `PROGRESSIONS`, `OPENER` and `SHAPES`, `CAST_ROWS`, and `MAP_ROWS` (`MapRow`: each section type's lean and tilt). Ids, chord-table row numbers and ratings only |
-| [`src/engine/songForm.ts`](../src/engine/songForm.ts) | The form, pure: `SongEnv`, `holdFor`, `passChoices`, `endingPasses`, `sectionBars`, `gapBars`, `songOf`, `dealOf`, `pinFaults`, `setlistSize`, `songPlace`, `castGroups`, `castOf`, `songGroups`, `openSong`, `stepSong`, `forecast`, `chordRowAt`; a robot's two moves, `spellOf` (`Spell`), `runEnd` and `entranceOf` |
+| [`src/types/song.ts`](../src/types/song.ts) | `SectionType`, `CastRole`, `SongDirection`, `Written`, `BuiltChord`, `SongShape`, `CastRow`, `SongEnding`, `SongSection`, `Song`, `LaidGroup`, `LaidSection`, `SongState`, `SongPin` |
+| [`src/data/songTables.ts`](../src/data/songTables.ts) | The three tables: `OPENER` and `SHAPES`, `CAST_ROWS`, and `MAP_ROWS` (`MapRow`: each section type's lean and tilt). Ids, section types and ratings only |
+| [`src/data/chordRoles.ts`](../src/data/chordRoles.ts) | The roles table (roadmap 102): `ROLES` (`Role`: its name, degree, quality, distance, sections, `next` and `ends`), `KEYS` (`KeyName`), `Quality`, `DialBand`, `DrawnType`, `BRIDGE_NOTES`, `roleOf` |
+| [`src/engine/chordWalk.ts`](../src/engine/chordWalk.ts) | The walk, pure (roadmap 102): `keyMove`, `fifthsBetween`, `sharesChord`, `chordsOf`, `walkOf`, `parseWritten`, `labelOf`, `pinFormOf`, `concrete` (`Concrete`), `connectorOf` (`Connector`), `breathOf`, `connectorTypeOf`; the stepping stone, `stoneChord` and `transposeRow` |
+| [`src/engine/songForm.ts`](../src/engine/songForm.ts) | The form, pure: `SongEnv`, `holdFor`, `passChoices`, `endingPasses`, `sectionBars`, `gapBars`, `songOf`, `pinFaults`, `setlistSize`, `songPlace`, `castGroups`, `castOf`, `songGroups`, `openSong`, `stepSong`, `forecast`, `chordAt` (`PlayedChord`); a robot's two moves, `spellOf` (`Spell`), `runEnd` and `entranceOf` |
 | [`src/utils/debugParams.ts`](../src/utils/debugParams.ts) | The pin read from the address bar (roadmap 101): `parsePinParam`, `readSongPin`, `getSongPin` |
 | [`src/engine/songMap.ts`](../src/engine/songMap.ts) | The maps, pure (roadmap 100): `placeName`, `songMapOf`, `MapSection`, `sectionMapsOf`, `sectionDraws`, `ratingAt` |
 | [`src/engine/sectionGroups.ts`](../src/engine/sectionGroups.ts) | A section's groups, pure (roadmap 100): `groupFullness`, `barsFor`, `TypeRoll`, `typeRollOf`, `GroupsInput`, `layGroups`, `fadeBarsFor`, `groupsOutOn`, `outOn`, `borrowGroups`, `Part`, `partsAt`, `ownIds`, `frontIds`; roadmap 101's `endingGroups` and `songShareOn` |
-| [`src/constants/index.ts`](../src/constants/index.ts) | `HOLD_SLOW_BELOW_BPM`, `HOLD_FAST_FROM_BPM`, `LONG_PROGRESSION_OVER`, `PASSES_LONG`, `PASSES_SHORT`, `PASSES_BRIDGE`, `PASSES_INTRO`, `SETLIST_MIN`, `SETLIST_MAX`; `RECALL_LEAD_SECONDS`; roadmap 101's `GAP_SECONDS`, `GAP_BARS_MIN`, `ENDING_ODDS`, `ENDING_THIN_CHORDS`, `ENDING_FADE_CHORDS`, `ENDING_THIN_TO`, `ENDING_FADE_CURVE`, `DOUBLE_CHORUS_ODDS`; roadmap 100's `SONG_MAP_POINT_ODDS`, `SONG_MAP_BEND`, `SECTION_DRIFT`, `SECTION_LONG_CHORDS`, `SECTION_BEND`, `RATING_BRACKETS`, `ALLOWANCE_AT_66`, `ALLOWANCE_AT_75`, `GROUP_WEIGHT_MAX`, `TAKE_MIN`, `FULLNESS_AS_WRITTEN`, `SPELL_EDGE_SECONDS`, `SPELL_MIN_SECONDS`, `OWN_ODDS_MIN`, `OWN_ODDS_MAX`, `JOIN_FADE_ODDS`, `JOIN_FADE_SECONDS` |
+| [`src/constants/index.ts`](../src/constants/index.ts) | `HOLD_SLOW_BELOW_BPM`, `HOLD_FAST_FROM_BPM`, `LONG_PROGRESSION_OVER`, `PASSES_LONG`, `PASSES_SHORT`, `PASSES_BRIDGE`, `PASSES_INTRO`, `SETLIST_MIN`, `SETLIST_MAX`; `RECALL_LEAD_SECONDS`; roadmap 101's `GAP_SECONDS`, `GAP_BARS_MIN`, `ENDING_ODDS`, `ENDING_THIN_CHORDS`, `ENDING_FADE_CHORDS`, `ENDING_THIN_TO`, `ENDING_FADE_CURVE`, `DOUBLE_CHORUS_ODDS`; roadmap 100's `SONG_MAP_POINT_ODDS`, `SONG_MAP_BEND`, `SECTION_DRIFT`, `SECTION_LONG_CHORDS`, `SECTION_BEND`, `RATING_BRACKETS`, `ALLOWANCE_AT_66`, `ALLOWANCE_AT_75`, `GROUP_WEIGHT_MAX`, `TAKE_MIN`, `FULLNESS_AS_WRITTEN`, `SPELL_EDGE_SECONDS`, `SPELL_MIN_SECONDS`, `OWN_ODDS_MIN`, `OWN_ODDS_MAX`, `JOIN_FADE_ODDS`, `JOIN_FADE_SECONDS`; roadmap 102's `DIAL_BANDS`, `DISTANCE_BY_BAND`, `COLOURS_BY_BAND`, `KEY_STEPS_BY_BAND`, `KEY_KEPT_ODDS`, `BREATH_ODDS_BY_BAND`, `WALK_CHORDS`, `WALK_REDRAWS_MAX`, `INTRO_VARIANT_ODDS`, `OUTRO_VARIANT_ODDS`, `BAND_UNTIL_DIAL` |
 | [`src/data/bands/`](../src/data/bands/) | The theme's three song bands: `SONG_PICK_KEYS`, `SONG_RANGE_KEYS` and `SongBands` (`bandKeys.ts`), Classic's (`classic.ts`), the thirteen themes' (`themes.ts`), `songBandsOf` (`resolveBands.ts`), `currentSongBands` (`loadingContext.ts`) |
-| [`src/engine/harmonySystem.ts`](../src/engine/harmonySystem.ts) | The chord table, read by row: `chordRow`, `CHORD_ROW_COUNT` ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)) |
+| [`src/engine/harmonySystem.ts`](../src/engine/harmonySystem.ts) | The chord table, read by row: `chordRow`, `CHORD_ROW_COUNT`. Since roadmap 102 its rows are the stepping stone's alone, and `chordWalk.ts` is `chordRow`'s one caller ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)) |
 | [`src/systems/robotSystems.ts`](../src/systems/robotSystems.ts) | The docking step on the form: `stepSongLifecycle`, `SongLifecycleSnapshot`, `recallLeadBars`, the tick `tickRobotLifecycle`, `replayLifecycle` ([ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md)) |
 | [`src/systems/spawnSystem.ts`](../src/systems/spawnSystem.ts) | The start on the opener: `generateSongStart`, `SongStartEntry`, `StartGroup`, `StartSection`, `songStartState`, `companyIdsByIndex`, `spawnInitialRoster` |
-| [`src/engine/AudioEngine.ts`](../src/engine/AudioEngine.ts) | `stepNotes` reads a note's chord as `chordRow(chordRowAt(song, at.measure, env))`, and each measure's `MeasureRead` (its seats, its parts, the song's place, and since roadmap 101 the song's share, `songShareOn`'s) from the section `sectionOn` gives |
+| [`src/engine/AudioEngine.ts`](../src/engine/AudioEngine.ts) | `stepNotes` reads a note's chord as `chordAt(song, at.measure, env).notes`, and each measure's `MeasureRead` (its seats, its parts, the song's place, and since roadmap 101 the song's share, `songShareOn`'s) from the section `sectionOn` gives |
 | [`src/systems/lifecycleSim.ts`](../src/systems/lifecycleSim.ts) | The song sim and the song run's rows: `buildSongSimRoster`, `runSongSim`, `tallySongRun`, `formatSongReport` |
 | [`src/systems/busyRun.ts`](../src/systems/busyRun.ts) | The busy run's rows (roadmap 100): `tallyBusyRun`, `simPlayersOf`, `formatBusyReport` |
-| [`src/systems/catalogueRun.ts`](../src/systems/catalogueRun.ts) | The catalogue's rows (roadmap 101): `tallyCatalogueRun`, `formatCatalogueReport`, `CatalogueRunRow`, `DealRow`, `SongKind` |
-| [`scripts/sketch/songRun.harness.ts`](../scripts/sketch/songRun.harness.ts), [`scripts/sketch/howBusy.harness.ts`](../scripts/sketch/howBusy.harness.ts) | The song run, `npm run sketch:songs`; the busy run, `npm run sketch:busy` |
+| [`src/systems/catalogueRun.ts`](../src/systems/catalogueRun.ts) | The catalogue's rows (roadmap 101): `tallyCatalogueRun`, `formatCatalogueReport`, `CatalogueRunRow`, `SongKind` |
+| [`src/systems/chordSweep.ts`](../src/systems/chordSweep.ts) | The chord sweep (roadmap 102): `sweepSong`, `sweepWorld`, `sweepWorlds`, `sweepChecks`, `sweepTallies`, `formatSweep`, `SWEEP_BPM` |
+| [`scripts/sketch/songRun.harness.ts`](../scripts/sketch/songRun.harness.ts), [`scripts/sketch/howBusy.harness.ts`](../scripts/sketch/howBusy.harness.ts), [`scripts/sketch/chordGrammar.harness.ts`](../scripts/sketch/chordGrammar.harness.ts) | The song run, `npm run sketch:songs`; the busy run, `npm run sketch:busy`; the sweep, `npm run sketch:chords` |
 | [`src/components/debug/hudLines.ts`](../src/components/debug/hudLines.ts) | The `?debug` overlay's song line (with its tails), chord line and busy line |
-| [`docs/reference/CATALOGUE_SHEET.md`](reference/CATALOGUE_SHEET.md) | The writing sheet (roadmap 101): the chord table with names, the progressions by section type against Crawford's count, the voicing rule, how to send a batch and how to pin one |
+| [`docs/reference/CHORD_GRAMMAR_SHEET.md`](reference/CHORD_GRAMMAR_SHEET.md) | The chord grammar's sheet (roadmap 102): the words, the roles table, the numbers, how a song is walked, how to read the sweep and strike a reason, how to pin one. It supersedes the catalogue's writing sheet ([`CATALOGUE_SHEET.md`](reference/CATALOGUE_SHEET.md)), which is kept until Crawford says |
 
-`songForm.ts`, `songMap.ts` and `sectionGroups.ts` are pure: no store, no clock, no Tone, no GSAP. They import one
-way, `songForm.ts` → `sectionGroups.ts` → `songMap.ts`, and beyond each other only `alea`, the constants, the
-tables, types and (`songForm.ts`, for an env with no bands) Classic's song bands. The theme's bands are handed in;
+`songForm.ts`, `chordWalk.ts`, `songMap.ts` and `sectionGroups.ts` are pure: no store, no clock, no Tone, no GSAP.
+They import one way, `songForm.ts` → `sectionGroups.ts` → `songMap.ts`, with `songForm.ts` → `chordWalk.ts` beside
+it, and beyond each other only `alea`, the constants, the tables (the roles table and, for the stepping stone, the
+chord table among them), types and (`songForm.ts`, for an env with no bands) Classic's song bands. The theme's bands are handed in;
 none of them reads the loading context. Their memos only save redrawing.
 
 ## The words
 
 - **A section** is one part of a song: one of nine **section types** (`SectionType`): `intro`, `verseIntro`, `verse`,
   `verseOutro`, `chorusIntro`, `chorus`, `chorusOutro`, `bridge`, `outro`. The four with `Intro` or `Outro` in the name
-  are the **small sections**.
-- **A progression** (`Progression`) is rows of the chord table in playing order, and the section types it can go in.
+  are the **small** types. Since roadmap 102 no shape plays one: they are the connectors' names.
+- **A key** (roadmap 102) is a major key named by its tonic, one of twelve (`KeyName`: `C Db D Eb E F Gb G Ab A Bb
+  B`, the black keys as flats, so a name never holds the `#` that ends a URL). **The world's key** (`worldKey`,
+  `x:y`) is the coordinate string the setlist is drawn from, a different thing, always written in full.
+- **A role** is a chord named relative to a key in roman numerals (`I`, `ii7`, `V7`, `bVII`, `Isus`): the same role
+  is a different chord in every key. **The roles table** (`ROLES`) holds thirteen, each with its quality, its
+  distance from home, the section types it may be picked in, the roles that can come next, and whether a song may end
+  on it ([the sheet](reference/CHORD_GRAMMAR_SHEET.md#the-roles-table)). **A move** is one role followed by another
+  the table allows.
+- **A walk** is a seed stepping through the table, one move a chord, for a section's chord count. **A written
+  progression** (`Written`) is a key and roles in playing order, `A · I ii7 V I`: what a walk gives and what the pin
+  takes. Its **label** is `<type> in <key> · <roles>`, `verse in A · I ii7 V I` (`labelOf`).
+- **A chord** (`BuiltChord`) is a role in a key: its name (`Bm7`), its eight notes, and the move it came from.
+- **A connector** is a short section of two to four chords written between two sections where their join needs one,
+  or now and then for breath, named by one of the four small types
+  ([The joins and the connectors](#the-joins-and-the-connectors)).
+- **The sweep** is `npm run sketch:chords`: a hundred worlds' songs on paper, every chord with its move and reasons,
+  for Crawford to read before a listen ([The runs and the gates](#the-runs-and-the-gates)).
 - **A shape** (`SongShape`) is a written order of section types. The **opener** is the shape every world starts on;
-  the other three are dealt into the setlist.
-- **A song** (`Song`) is a shape as a world's key draws it: a progression for each section type, each section's
-  passes (`SongSection`), and its `ending` (`SongEnding`: `outro`, `thin` or `fade`).
+  the setlist takes the other three in a shuffled order.
+- **A song** (`Song`) is a shape as a world's key draws it: a written progression and its chords for each section
+  type, a connector at each join that needs one, each section's passes (`SongSection`), and its `ending`
+  (`SongEnding`: `outro`, `thin` or `fade`).
 - **A song's roll** (roadmap 101) is its ending and whether its last chorus doubles, both drawn with the song.
   **The ending chorus** is the chorus that takes a fade ending's outro's place, thinning or fading
   (`SongSection.ending`); **the doubled chorus** is a last chorus that plays twice its passes (`SongSection.doubled`).
 - **The setlist** is a world's opener and the 3 or 4 songs after it. Song 0 is the opener, played once; songs 1, 2, 3
   and on take the setlist's slots in turn, round and round.
-- **The deal** (roadmap 101) is each section type's tagged progressions in a shuffled order, drawn with the setlist;
-  a song takes its place's turn of each.
-- **The pin** (roadmap 101) is the developer's `?pin=` on the dev server: a progression played in every section of a
-  type, the world opened on it ([The pin](#the-pin)).
-- **The hold** is the bars one chord lasts. **A pass** is one time through a section's progression.
+- **The pin** (roadmap 101) is the developer's `?pin=` on the dev server: a written progression played in every
+  section of a type, or a connector forced at every join of its kind, the world opened on it ([The pin](#the-pin)).
+- **The hold** is the bars one chord lasts. **A pass** is one time through a section's chords.
 - **The cast** is dealt from **four groups** (`CastRole`): `verse`, `chorus`, `bridge` and `elsewhere`. A section's
   type casts one of them, **the group in front**, out for the whole section. Any other group out with it is **a group
   behind**.
@@ -103,7 +128,7 @@ none of them reads the loading context. Their memos only save redrawing.
 ## What is worked out, and what is remembered
 
 **Worked out from the world's key alone,** every time it is asked (`songOf`), never stored: which songs, each song's
-shape, the deal and so which progression each section type plays, how many passes, how it ends and whether its last
+shape, each section type's key and walk, each join's connector, how many passes, how it ends and whether its last
 chorus doubles. The break's length is the tempo's, not the song's. The same world plays the same
 songs, whichever song is asked for first. **Worked out from the world's key and the theme** (roadmap 100), never
 stored either: each song's map and its sections' maps (`songMapOf`, `sectionMapsOf`).
@@ -119,51 +144,28 @@ freezes the measures, so the song resumes on the bar it stopped on.
 
 ## The three tables
 
-All three are in [`src/data/songTables.ts`](../src/data/songTables.ts). Crawford left every row unstruck on
-2026-12-02, and Gate A moved none of them. Roadmap 101 opens the progressions to him: he writes them in batches from
-the [writing sheet](reference/CATALOGUE_SHEET.md), and any of these twelve is his to strike or rewrite.
-
-### The progressions (`PROGRESSIONS`)
-
-The chord table is twelve rows in `harmonySystem.ts` today; a new chord is a row at the end
-([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#adding-a-chord)). The chord names are a reading of each row's eight notes; the
-code stores only the row numbers.
-
-| Row | Chord | Row | Chord |
-|---|---|---|---|
-| 0 | C (major 9), home | 6 | B♭ (6/9) |
-| 1 | C sus (an F chord over C) | 7 | B♭ sus (an E♭ chord over B♭) |
-| 2 | D minor 7 | 8 | A♭ (major 7, sharp 11) |
-| 3 | G7 over F | 9 | D♭ (major 7) |
-| 4 | G (add 9) | 10 | B9 |
-| 5 | A minor 11 | 11 | E7, altered |
-
-| Id | Rows | Chords | Goes in |
-|---|---|---|---|
-| `home-walk` | 0 1 2 4 | C · C sus · Dm7 · G | verse |
-| `long-climb` | 0 2 3 4 5 | C · Dm7 · G7/F · G · Am11 | verse |
-| `lift` | 0 4 5 1 | C · G · Am11 · C sus | chorus |
-| `flat-side` | 0 6 8 4 | C · B♭ · A♭ · G | chorus |
-| `far-side` | 6 7 8 9 | B♭ · B♭ sus · A♭ · D♭ | bridge |
-| `turn-home` | 8 9 10 11 | A♭ · D♭ · B9 · E7 | bridge |
-| `open` | 0 1 4 | C · C sus · G | intro |
-| `close` | 2 4 1 0 | Dm7 · G · C sus · C | outro |
-| `pre-verse` | 3 4 | G7/F · G | verseIntro |
-| `pre-chorus` | 2 3 | Dm7 · G7/F | verseOutro, chorusIntro |
-| `turnaround` | 10 11 | B9 · E7 | chorusIntro |
-| `settle` | 1 0 | C sus · C | chorusOutro |
+The shapes, the cast rows and the map rows ([A map row](#a-map-row)) are in
+[`src/data/songTables.ts`](../src/data/songTables.ts). Crawford left every row unstruck on 2026-12-02, and Gate A
+moved none of them. The fourth, the progressions (`PROGRESSIONS`, twelve ids of chord-table rows, dealt round the
+setlist by roadmap 101), went with roadmap 102: a section's chords are walked from **the roles table** (`ROLES` in
+[`src/data/chordRoles.ts`](../src/data/chordRoles.ts)), written out with its first cuts on
+[the sheet](reference/CHORD_GRAMMAR_SHEET.md#the-roles-table) and in the spec's §1.4. The roles table is Crawford's to
+strike at Gate R2, a move or a tag at a time.
 
 ### The shapes (`OPENER`, `SHAPES`)
 
 | Id | Order |
 |---|---|
 | `opener` (`OPENER`) | intro · chorus · verse · chorus · outro |
-| `two-verses` | intro · verse · verseOutro · chorus · verse · verseOutro · chorus · outro |
-| `bridge` | intro · verse · chorusIntro · chorus · bridge · chorusIntro · chorus · outro |
-| `back-to-verse` | verseIntro · verse · chorus · chorusOutro · verseIntro · verse · outro |
+| `two-verses` | intro · verse · chorus · verse · chorus · outro |
+| `bridge` | intro · verse · chorus · bridge · chorus · outro |
+| `back-to-verse` | verse · chorus · verse · outro |
 
-Between them every section type is used, so every type is heard in every world. A song ends when its shape runs out,
-whatever its last section is; nothing in the form says an outro ends a song.
+Roadmap 102 took the small types out of the shapes (`two-verses` had a `verseOutro` before each chorus, `bridge` a
+`chorusIntro`, `back-to-verse` a `verseIntro` before each verse and a `chorusOutro`): they are laid at the joins as
+connectors where a join needs one ([The joins and the connectors](#the-joins-and-the-connectors)), so a small type is
+heard where a world's joins call for it, not in every world. `back-to-verse` opens cold on its verse. A song ends when
+its shape runs out, whatever its last section is; nothing in the form says an outro ends a song.
 
 ### The cast rows (`CAST_ROWS`)
 
@@ -182,7 +184,10 @@ the section beside it (`{ borrows: 'next' | 'before' }`).
 | `bridge` | `{ out: ['bridge'] }` | The bridge group |
 | `outro` | `{ borrows: 'before' }` | The section before's players, whoever they are |
 
-The small sections and the outro borrow, so nobody comes out for a section shorter than the trip home. A borrower
+The connectors and the outro borrow, so nobody comes out for a connector or for a section shorter than the trip home.
+A connector after a verse or a chorus is an outro type and borrows the section before, so its players play on through
+the join; one after an intro or a bridge is an intro type and borrows the next, so the arriving players come out
+early. A borrower
 borrows the **groups**, not the robots: it reads its neighbour's row from the companies as they stand on its own first
 bar, as every section does (`castOf` recurses to the neighbour with the same groups). With the companies unchanged
 that is the neighbour's robots exactly. Every row names one group, the group in front. Since roadmap 100 the groups
@@ -191,9 +196,9 @@ has out beside it.
 
 ## A section's length: the hold and the passes
 
-**bars = chords in the progression × the hold × the passes** (`sectionBars`).
+**bars = chords in the section × the hold × the passes** (`sectionBars`).
 
-**The hold** (`holdFor(bpm)`) is the world's alone, never a progression's: 1 bar under `HOLD_SLOW_BELOW_BPM` (80), 4
+**The hold** (`holdFor(bpm)`) is the world's alone, never a section's: 1 bar under `HOLD_SLOW_BELOW_BPM` (80), 4
 from `HOLD_FAST_FROM_BPM` (160), 2 between. A section takes its hold from the tempo on its first bar and keeps it to
 its last. Crawford moved the thresholds from 60 and 120 to 80 and 160 at Gate A (2026-12-03, "go with option 2"), so
 from 40 BPM up a chord lasts 3 to 6 seconds; under 40 a chord holds one bar and cannot be shorter.
@@ -213,10 +218,13 @@ from 40 BPM up a chord lasts 3 to 6 seconds; under 40 a chord holds one bar and 
 
 | Section type | Passes |
 |---|---|
-| `verse`, `chorus` | `PASSES_LONG` (2 or 3) on a progression of more than `LONG_PROGRESSION_OVER` (4) chords; `PASSES_SHORT` (3 or 4) on a shorter one |
+| `verse`, `chorus` | `PASSES_LONG` (2 or 3) on more than `LONG_PROGRESSION_OVER` (4) chords; `PASSES_SHORT` (3 or 4) on four or fewer |
 | `bridge` | `PASSES_BRIDGE` (2) |
 | `intro` | `PASSES_INTRO` (2) |
-| `outro` and the four small sections | 1 |
+| `outro` and a connector (the four small types) | 1 |
+
+A walk reads the table too: a section that may draw more than one pass on its chord count is walked as a cycle, so a
+pass can start it again ([The walks](#the-walks)).
 
 A song draws its chorus's passes once, so every chorus of a song is the same length. Each verse of a shape draws its
 own, so two verses of one song differ by one pass at most, on the same chords with the same robots.
@@ -225,43 +233,84 @@ own, so two verses of one song differ by one pass at most, on the same chords wi
 
 `songOf(worldKey, songIndex, pin?)` hands back a copy of song `songIndex` of a world (with a pin, the pinned song:
 [The pin](#the-pin)); `setlistSize(worldKey)` how many songs its setlist holds (3 or 4, the opener not among them).
-The key is `worldKeyOf(coordinates)` ([`src/utils/worldKey.ts`](../src/utils/worldKey.ts)), `${x}:${y}`. Three kinds
+The key is `worldKeyOf(coordinates)` ([`src/utils/worldKey.ts`](../src/utils/worldKey.ts)), `${x}:${y}`. Five kinds
 of `alea` stream on it, each read once and memoised per key:
 
 | Stream | Draws |
 |---|---|
-| `${worldKey}:song:setlist` | The setlist's size, `SETLIST_MIN` to `SETLIST_MAX`; then the order of `SHAPES`, shuffled. Slot *i* takes shape *i* of that order, round, so every shape is in before one repeats. Then **the deal** (roadmap 101): for each of the nine section types in the order intro, verseIntro, verse, verseOutro, chorusIntro, chorus, chorusOutro, bridge, outro, the progressions tagged for it, shuffled by the same shuffle |
-| `${worldKey}:song:slot:${i}` | Slot *i*'s song |
+| `${worldKey}:song:setlist` | The setlist's size, `SETLIST_MIN` to `SETLIST_MAX`; then the order of `SHAPES`, shuffled. Slot *i* takes shape *i* of that order, round, so every shape is in before one repeats |
+| `${worldKey}:song:slot:${i}` | Slot *i*'s song: its passes, its ending, its doubled chorus |
 | `${worldKey}:song:opener` | The opener's song |
+| `${worldKey}:song:${placeName}:walk:${type}` | One section type's walk at a place (roadmap 102), one stream a type: `verse`, `chorus`, `bridge`, `intro`, `outro` ([The walks](#the-walks)) |
+| `${worldKey}:song:${placeName}:join:${fromType}-${toType}` | The connector at a join from one type to the next (roadmap 102, [The joins and the connectors](#the-joins-and-the-connectors)) |
 
-**The deal** (`dealOf(worldKey)` hands back the nine orders as ids). A song takes its place's turn of each type's
-order: `order[place mod count]`, with the opener at place 0 and slot *i* at place *i* + 1 (`songPlace`). So the opener
-and the slots work through a type's progressions before one repeats: with two of a type, songs alternate; with one,
-every song has it. **A song's verse, chorus and bridge take different progressions:** taken in that order, a chorus or
-a bridge whose turn gives a progression the song already has steps on to the next in its own order that is free, and
-keeps its turn's when none is. No progression is tagged for two of the three today, so nothing steps on yet; a table
-test holds that one can always be found (`songTables.test.ts`).
+`${placeName}` is `placeName(songPlace(worldKey, songIndex))`'s, `opener` or `slot:${i}`, so a song keeps its walks
+and its joins each time it comes round. Until roadmap 102 the setlist's stream also drew **the deal** (roadmap 101:
+each type's progressions shuffled, a song taking its place's turn); with walks there is nothing to deal, and the
+sweep's tallies read the variety it held.
 
-A song takes a fixed number of draws for its shape, whatever they are used for: one for the chorus's passes, one per
-section of the shape for its passes, then one for its ending and one for its doubled chorus (roadmap 101; the opener
-takes both and uses neither). Those two took the place of the gap's draw, which picked 10 to 20 seconds until the
-break was fixed at five ([The break](#the-break)). Its stream no longer picks a progression: until roadmap 101 it took one draw a section type for an even
-pick of its own, so two songs of one setlist shared a chorus as often as chance allowed. A section type keeps one
-progression for the whole song. A slot that comes out alike in every draw to an earlier slot draws again from its own
-stream, keeping its dealt progressions, so no two songs of a setlist are alike. It draws again at most 100 times
-(`SLOT_REDRAWS_MAX`, local to `songForm.ts`), then throws: tables that allow too few songs of a shape to fill a
-setlist fail on the first read instead of looping. Two songs are alike when their shape, ending, progressions and
-passes all match. A song comes back as itself, its ending and its doubled chorus with it: at the same tempo with the
-same companies it is the same bar for bar.
+### The walks
 
-**What a seed plays is not kept** from one change of the tables to the next: the deal reads the length of each type's
-list, so a new progression moves every world's deal for its type, and the deal itself (roadmap 101) gave every world
-other songs. Pre-v1, that is by design.
+`walksFor` (CHORD_GRAMMAR spec §1.5, §1.7, §1.8) walks every type a song plays in this order, whatever its shape's
+order, each on its own stream, so a redraw of one moves nothing else:
+
+1. **The verse:** its key an even pick of the twelve, then its walk.
+2. **The chorus:** its key moved from the verse's (`keyMove`), then its walk.
+3. **The bridge:** its key moved from the chorus's, then its walk. It is walked whether the shape holds a bridge or
+   not.
+4. **The intro:** on a draw under `INTRO_VARIANT_ODDS` (3 in 4) the chorus's written progression, key and roles (an
+   intro that plays the chorus coming, `SongSection.variant` `chorus`); else a walk of its own of 3 or 4 chords in
+   the key of the section after it.
+5. **The outro:** on a draw under `OUTRO_VARIANT_ODDS` (3 in 4) the written progression of the section before it
+   (`variant` `before`), ended: its last role kept where a song may end on it, else swapped for the first of `I`,
+   `vi7`, `IV` and `Isus` the role before can move to, else left and marked `unended`. Else a walk of its own of 4
+   chords in that section's key, drawn again until its last role ends (up to `WALK_REDRAWS_MAX`), then ended.
+
+**A walk** (`walkOf`): its chord count an even draw from `WALK_CHORDS` (verse and chorus 4 to 8, bridge 4, an own
+intro 3 or 4, an own outro 4); its first role an even pick among the roles tagged for its type within the band's
+distance (`DISTANCE_BY_BAND`); each next an even pick among the previous role's `next` that are tagged and within the
+distance, never the previous role again. A section that may draw more than one pass on that many chords is a cycle:
+its last role must also lead to its first. A try with nowhere to go is drawn again from the same stream, up to
+`WALK_REDRAWS_MAX` (20) times, then the walk is `I IV V I` in its key, marked `fallback` (`SongSection.fallback`)
+for the sweep. Gate R2's sweep found none.
+
+**A key move** (`keyMove`): the key before kept on a draw under `KEY_KEPT_ODDS` (2 in 3); else an even pick among
+the keys within the band's steps round the circle of fifths (`KEY_STEPS_BY_BAND`, `fifthsBetween`) that share a chord
+with the key before (`sharesChord`: a chord of one, by its roles, with the same root and third as a chord of the
+other). So a key change is an event in a song. Only the chorus and the bridge move a key; an own intro and an own
+outro take their neighbour's.
+
+**Verse, chorus and bridge differ** by roles, key ignored (the same roles in another key is the same tune moved): a
+chorus or a bridge walked to the roles of one walked before it is drawn again on its stream, up to
+`WALK_REDRAWS_MAX` times, then kept. The intro and outro variants are meant to match, and are exempt.
+
+**The band.** The dial (the spec's §1.6, the plan's slice 4) is not built: until it is, every walk, key move and join
+reads `BAND_UNTIL_DIAL`, `high`: a distance up to 3, a key move up to three steps, breath odds of 0.1. The chords are
+built on the stepping stone (`stoneChord`: today's chord-table row for the role, cut in C, moved to its root in the
+key and spelt by the key's side), each led from the chord before it.
+
+### What a song draws
+
+A song takes a fixed number of draws from its slot's or the opener's stream for its shape, whatever they are used
+for: one for the chorus's passes, one per section of the shape for its passes, then one for its ending and one for
+its doubled chorus (roadmap 101; the opener takes both and uses neither). Those two took the place of the gap's
+draw, which picked 10 to 20 seconds until the break was fixed at five ([The break](#the-break)). Its walks and its
+joins are on their own streams. A section type keeps one written progression for the whole song, so a chorus returns
+as itself. A slot that comes out alike to an earlier slot draws again from its own stream, keeping its walks, so no
+two songs of a setlist are alike: two songs are alike when their shape, their ending, and every section's label and
+passes match (`sameSong`, the spec's §1.12). It draws again at most 100 times (`SLOT_REDRAWS_MAX`, local to
+`songForm.ts`), then throws: tables that allow too few songs of a shape to fill a setlist fail on the first read
+instead of looping. With keyed walks it almost never draws again. A song comes back as itself, its ending and its
+doubled chorus with it: at the same tempo with the same companies it is the same bar for bar.
+
+**What a seed plays is not kept** from one change of the tables to the next: a walk reads the roles table, so a struck
+move or tag moves every world whose walks went through it, and the walks themselves (roadmap 102) gave every world
+other songs, as the deal (roadmap 101) did before them. Pre-v1, that is by design.
 
 **How busy reads three more kinds of stream** (roadmap 100), keyed on a song's **place** in the setlist, not on how
 many songs have played: `songPlace(worldKey, songIndex)` is 0 for the opener and `1 + (songIndex − 1) % slots` after
 it, and `placeName(place)` names it `opener` or `slot:${place − 1}`. So a song keeps its map, its type rolls and its
-groups' paths when it comes round again. The song form's own three streams above are untouched. Each stream takes a
+groups' paths when it comes round again. The song form's own streams above are untouched. Each stream takes a
 fixed number of draws, used or not:
 
 | Stream | Draws |
@@ -272,6 +321,40 @@ fixed number of draws, used or not:
 
 `${place}` here is `placeName`'s. The theme's three song bands are read on the draws, not in them, so a theme
 change gives another map from the same draws.
+
+## The joins and the connectors
+
+Roadmap 102 (the CHORD_GRAMMAR spec's §1.7). Once its sections are written, a song reads each join in song order
+(`joinBetween`): the leaving section's last chord and the arriving section's first, each a chord as it sounds
+(`concrete`: a root and a quality), in the two sections' keys.
+
+- **Direct** when the table has the move, read in the arriving key (the leaving chord named as a role of it, where it
+  is one) or in the leaving key (the arriving chord named as a role of it). Nothing is written. Two choruses in a row
+  (a doubled or ending chorus after a chorus) are one section's loop and always direct, and nothing follows an outro.
+- **Needed** otherwise (`connectorOf`): the shortest paths of 2 to 4 chords, searched breadth first from the leaving
+  chord in the leaving key, each move in the table and within the band's distance, the reading switched once to the
+  arriving key on a chord both keys own, ending on a chord that moves to the arriving one in the arriving key; an even
+  pick among them. None inside the band: the band is lifted to a distance of 3 (`lifted`; at the high band, where
+  every walk is until the dial, the band is 3 already). None at four chords: `V7` of the arriving key where the
+  arriving chord is its `I`, else the arriving section's last two roles, which lead to its first by its cycle
+  (`borrowed`).
+- **Breath** (`breathOf`) at a direct join: on a draw under `BREATH_ODDS_BY_BAND` for the band, two chords walked in
+  the arriving key, the second moving to the arriving chord, so songs do not all run verse, chorus, verse, chorus.
+
+Each join reads its own stream, `${worldKey}:song:${placeName}:join:${fromType}-${toType}`, so a join that recurs in a
+song lays the same connector.
+
+**A connector** is a `SongSection` of its own, between its two neighbours: its type from `connectorTypeOf` (after a
+verse a `verseOutro`, after a chorus a `chorusOutro`; after an intro or a bridge the arriving section's intro, a
+`verseIntro` or a `chorusIntro`), its written progression in the arriving key, its chords led from the leaving
+section's last, `connector` the reason it was written (`needed`, `breath`, `lifted`, `borrowed`, or `pinned` where
+[the pin](#the-pin) forced it), `switched: { from, at }` where its first `at` roles are read in the leaving key, and
+one pass. Its cast row borrows ([The cast rows](#the-cast-rows-cast_rows)), so nobody comes out for a connector, and
+it draws no map of its own (`MAP_ROWS` has no row for it): its rating is a line between its neighbours'. It does not
+go through C or any chord the form requires: it joins on a chord both keys own, or borrows from the arriving section.
+
+Over the sweep's 103 worlds a song lays 1.78 connectors, 87 % of them needed and the rest breaths; none lifted or
+borrowed (Gate R2's numbers, [the plan's Results](tasks/CHORD_GRAMMAR.md#gate-r2)).
 
 ## A song's roll: its ending and its doubled chorus
 
@@ -303,12 +386,12 @@ map and is long enough for a group to join partway. On a four-chord chorus it ad
 ### The ending chorus
 
 Under `thin` or `fade` the shape's last section, its outro, is replaced by a chorus that carries the ending: the
-song's chorus progression from its first chord, round and round, marked with its kind (`SongSection.ending`). Its
-passes come from its length in chords (`endingPasses(kind, chords)`): `ENDING_THIN_CHORDS` (16) or
-`ENDING_FADE_CHORDS` (12) over the progression's chords, rounded, at least two. So an ending runs about as long
-whatever its progression's length:
+song's chorus, its written progression and chords, from its first chord, round and round, marked with its kind
+(`SongSection.ending`). Its passes come from its length in chords (`endingPasses(kind, chords)`):
+`ENDING_THIN_CHORDS` (16) or `ENDING_FADE_CHORDS` (12) over the chorus's chords, rounded, at least two. So an ending
+runs about as long whatever the chorus's length:
 
-| Chorus progression | Thinning fade | Master fade |
+| Chorus | Thinning fade | Master fade |
 |---|---|---|
 | 4 chords | 4 passes, 16 chords | 3 passes, 12 chords |
 | 5 chords | 3 passes, 15 chords | 2 passes, 10 chords |
@@ -455,9 +538,8 @@ section's type and chords, `MapSection`), since the centring is over the whole s
   half the tilt either side of the centre, each kept inside 0 to 100.
 - **A long section** (`SECTION_LONG_CHORDS`, 14 chords or more: a verse or a chorus on its larger pass count) takes a
   third point in its middle, moved by up to `SECTION_BEND` (12) either way.
-- **A small section draws nothing.** A run of small sections (the types with no row in `MAP_ROWS`) is one line from
-  the last point of the drawn section before it to the first point of the drawn section after it, each section its
-  share by chords. With no drawn section before it, the line starts on the song map's first point; with none after,
+- **A connector draws nothing.** A connector (a small type, with no row in `MAP_ROWS`) is one line from the last
+  point of the drawn section before it to the first point of the drawn section after it, its share by chords. With no drawn section before it, the line starts on the song map's first point; with none after,
   it ends on the last.
 
 | Section type | Lean | Tilt (last point less first) | Reads as |
@@ -509,7 +591,7 @@ earlier chorus with a group added:
   the spell (`fadeBarsFor`). A group that leaves partway has no fade of its own: it plays its way home and the station
   fade ends it.
 
-**A borrower lays nothing of its own.** A small section or an outro lays its neighbour beside it, at the tempo and
+**A borrower lays nothing of its own.** A connector or an outro lays its neighbour beside it, at the tempo and
 the companies now, and has out the groups its neighbour has out on the bar beside it (the section before's last bar
 for a `'before'` borrower, the section after's first for a `'next'`) for its whole length, with their order, weights
 and `own`, no fade, and the neighbour's take (`borrowGroups`). So nobody goes home for a two-chord section, and a song
@@ -592,7 +674,7 @@ measure, and a pinned read is never handed to an unpinned one.
 101). The three live callers that lay a section a robot or a note reads (the lifecycle's tick, the engine's
 `sectionOn`, the start) hand `currentSongBands()` and `getSongPin()` in, so a section is laid in the theme loaded on
 its first bar and a pinned world plays the pinned song. An env with no bands lays Classic's, which is what the loading
-context holds until a world installs its theme; `chordRowAt` reads only bars and chords and passes none, and the
+context holds until a world installs its theme; `chordAt` reads only bars and chords and passes none, and the
 engine hands it the pin. An env with no pin, or a null one, plays exactly what the world's key gives.
 
 **The break** (the gap, in the code) is laid at the tempo on its first bar ([The break](#the-break)). It has no map
@@ -649,15 +731,20 @@ seconds.
 
 ## The chord
 
-`chordRowAt(song, measure, env)` is the chord-table row a measure plays: in the section it falls in, chord
-`floor((measure − its first bar) ÷ its hold)` of its progression, round and round. So every section starts on its
-progression's first chord, and a pass starts it again. A measure past the section playing is read from the sections to
-come, laid out at `env` as the forecast lays them, so the engine and the lifecycle tick give the same chord whichever
-runs first (a section's bars never depend on who is out, so no roster is read). In a gap it is the last row the song
-played; with no song (no locale) it is row 0.
+`chordAt(song, measure, env)` is the chord a measure plays (`PlayedChord`: its role, its name, its eight notes and
+which are chord tones, the move it came from): in the section it falls in, chord
+`floor((measure − its first bar) ÷ its hold)` of its chords, round and round. So every section starts on its first
+chord, and a pass starts it again. A measure past the section playing is read from the sections to come, laid out at
+`env` as the forecast lays them, so the engine and the lifecycle tick give the same chord whichever runs first (a
+section's bars never depend on who is out, so no roster is read). In a gap it is the last chord the song played; with
+no song (no locale) it is `I` in C. Each call hands back its own copy of the notes. It replaced roadmap 97's
+`chordRowAt`, which named a row of the chord table.
+
+`PlayedChord.leaving` is the bridge column's (the spec's §1.11: on a chord's last bar, bridge notes in the back
+slots), which nothing plays until the plan's Task 35; today it is always false.
 
 `stepNotes` reads it with the engine's own tempo (its transport's `bpm`), the locale's `song` and the pin, and takes
-the note names from `chordRow(row)`. In a gap only a soloed robot in its station sounds, and a robot still on its
+the note names from its `notes`. In a gap only a soloed robot in its station sounds, and a robot still on its
 way in, which plays until it docks; after a master fade both are at a share of 0. How a note turns a slot number into a
 pitch is in [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md).
 
@@ -680,37 +767,53 @@ Power on reaches the sections after it.
 
 ## The pin
 
-A developer's switch for hearing a progression where it is asked for (roadmap 101, the
-[spec](specs/THE_CATALOGUE.md)'s §1.6; how Crawford uses it is on the [writing sheet](reference/CATALOGUE_SHEET.md#how-to-pin-one)).
-`?pin=` is read once at boot, beside `?floor`, and only on the dev server (`DEV_TUNING`): `readSongPin(search, dev)`
-is null with `dev` false, so a production build never reads it. `parsePinParam` reads the parts between commas into a
-`SongPin` (`src/types/song.ts`): `<section type>:<progression id>` into `progressions`, `end:<kind>` into `ending`,
-`double` into `doubled`, and the first part kept as `opensOn`. A part with an empty side, a bare word other than
-`double`, and a second part for a type already read are dropped; nothing is checked against the tables there.
-`getSongPin()` hands back a copy of the boot read.
+A developer's switch for hearing a written progression where it is asked for (roadmap 101, the
+[spec](specs/THE_CATALOGUE.md)'s §1.6; its form since roadmap 102, the [chord grammar's spec](specs/CHORD_GRAMMAR.md)'s
+§1.13; how Crawford uses it, with three preset links, is on
+[the chord grammar's sheet](reference/CHORD_GRAMMAR_SHEET.md#how-to-pin-one)). `?pin=` is read once at boot, beside
+`?floor`, and only on the dev server (`DEV_TUNING`): `readSongPin(search, dev)` is null with `dev` false, so a
+production build never reads it. `parsePinParam` reads the parts between commas into a `SongPin`
+(`src/types/song.ts`): `<section type>:<key>:<roles>` into `progressions` (split at the first colon, so
+`verse:A:I-ii7-V-I` keeps `verse` and `A:I-ii7-V-I`, both as typed), `end:<kind>` into `ending`, `double` into
+`doubled`, and the first part kept as `opensOn`. A part with an empty side, a bare word other than `double`, and a
+second part for a type already read are dropped; nothing is checked against the tables there. `getSongPin()` hands
+back a copy of the boot read.
+
+| Part | What it does | Example |
+|---|---|---|
+| `<type>:<key>:<roles>` | Every section of that type plays the written progression: the key's name, a colon, the roles joined with `-` | `verse:A:I-ii7-V-I`, `chorus:Eb:vi7-IV-I-V` |
+| `<connector type>:<key>:<roles>` | A connector of that type is forced at every join of its kind, and plays the typed roles in the typed key | `verseOutro:A:ii7-V7` |
+| `end:<kind>`, `double` | The ending and the doubled chorus, below | `end:fade`, `double` |
 
 **It is handed in, not read.** `songForm.ts` stays pure: the pin reaches it on `SongEnv`, as the theme's bands do,
 from the tick, the engine (`sectionOn` and the chord in `stepNotes`), the start and the `?debug` overlay.
 
-- **A pinned type** plays the named progression in every section of that type, in every song, the opener included,
-  tagged for that type or not. Its passes are picked by the song's own draw from that progression's choices (a
-  five-chord progression in a chorus plays 2 or 3), and nothing else of the song moves: shape, cast, maps, groups and
-  fullness are the world's own. A pinned type is not held to "verse, chorus and bridge differ".
+- **A pinned type** plays the typed written progression in every section of that type, in every song, the opener
+  included, its roles tagged for that type or not. Its passes are picked by the song's own draw from the choices on
+  that many chords (five chords in a chorus play 2 or 3), and nothing else of the song moves: the walks are still
+  drawn, and shape, cast, maps, groups and fullness are the world's own. A pinned type is not held to "verse, chorus
+  and bridge differ". **A typed move the table lacks is played**, and named in `pinFaults`: that is how a move is
+  heard before it is written into the table.
+- **A pinned connector type** is forced at every join of its kind (`connectorTypeOf`), where the rule would have
+  written another connector or left the join direct, and is marked `pinned`. The other joins are written round the
+  pinned sections by the rule, so a join is heard as the world would make it.
 - **Song 0 takes a shape that holds the pinned types.** Of the opener and the three shapes, in the tables' order, the
-  first that holds every pinned type the tables know; failing that, the first that holds the type the world opens on.
-  It is drawn from the opener's own stream for that shape, with place 0's deal and the pin over it. Songs 1 and on
-  keep their shapes.
+  first that holds every pinned type (a connector type where one of its joins falls); failing that, the first that
+  holds the type the world opens on. It is drawn from the opener's own stream for that shape, on place 0's walks,
+  with the pin over it. Songs 1 and on keep their shapes.
 - **`end:<kind>` gives every song that ending** (`outro`, `thin` or `fade`), the opener included, over its roll.
   **`double` doubles the last of each song's own choruses** (never the ending chorus) wherever a song has two,
   whatever its ending, the opener included. Together they give a song both, which the roll never does.
-- **The world opens on the first part pinned** (`openSong`): a type on song 0's first section of that type, `end` on
+- **The world opens on the first part pinned** (`openSong`): a type on song 0's first section of that type (a
+  connector type on the first connector it forces), `end` on
   the section before the last (so the ending is heard coming in), `double` on the doubled chorus. Where song 0 has
   none of the first part, it opens on the next part pinned, else on its first section. A borrower opened on is laid
   beside its neighbour, which for one that borrows the section before sits on the bars before the world's first. The
   start lays it, so the robots that section has out start `Active`.
-- **What the form does not know is ignored** (a type that is not one of the nine, an id no progression has, an ending
-  that is none of the three), and `pinFaults(pin)` lists it as plain sentences, which `spawnInitialRoster` hands to
-  `devWarn`, once a world.
+- **What the form does not know is ignored** (a type that is not one of the nine, a key that is not one of the twelve
+  as written, a role the table lacks, an ending that is none of the three), and `pinFaults(pin)` lists it as plain
+  sentences, with each typed move the table lacks, which `spawnInitialRoster` hands to `devWarn`, once a world. It
+  does not check a pinned section's cycle: `verse:A:I-ii7-V-I` plays `I` then `I` where one pass meets the next.
 - **Nothing is stored, saved or linked.** The setlist's memo stays the unpinned world's; a pinned song is worked out
   from it on each read, and the laid-section memo's key holds the pin. A pinned world's save is the unpinned world's,
   and a Share link carries only the world's own params. The address bar keeps `pin=` as it keeps `debug`, and the boot
@@ -726,7 +829,7 @@ song 2 · chorus 4/8 · bar 5/16 · hold 2 · out 7      the song's number (0 is
                                                      out on the bar (outOn)
 song 2 · gap · bar 3/9                               in a gap
 song -                                               no song
-song 0 · bridge 5/8 · bar 2/16 · hold 2 · out 4 · pin bridge:far-side
+song 0 · verse 4/8 · bar 2/16 · hold 2 · out 4 · pin verse:A:I-ii7-V-I
                                                      in a pinned world, on a section that plays a pinned progression
 song 2 · chorus 7/8 · bar 5/32 · hold 2 · out 9 · x2 a doubled chorus
 song 3 · chorus 8/8 · bar 9/32 · hold 2 · out 6 · end thin
@@ -740,18 +843,22 @@ song 0 · chorus 5/5 · bar 1/24 · hold 2 · out 12 · end fade 100 · pin end:
 What the song rolled is said where it applies: ` · x2` on its doubled chorus, ` · end thin` on a thinning ending,
 ` · end fade NN` on a master fade, NN the song's share at the bar's start (`songShareOn`, rounded). In a pinned world
 the line reads the pinned song: a pinned ending or doubling is marked after the tail it caused (` · pin end:fade`,
-` · pin double`), and a section that plays a pinned progression ends ` · pin <type>:<id>`, last. A rolled ending under
-a pin that did not ask for it has no pin mark. A tailed line runs past the overlay's 52 columns and wraps.
+` · pin double`), and a section that plays a pinned written progression ends with its pin form,
+` · pin <type>:<key>:<roles>`, last (a connector the pin forced among them). A rolled ending under a pin that did not
+ask for it has no pin mark. A tailed line runs past the overlay's 52 columns and wraps.
 
-The chord line under it (roadmap 101) names the chord playing, read from the laid section as `chordRowAt` reads it:
-its place in the progression, the progression, its row of the chord table and the row's eight notes, so a correction
-by ear can be matched to what is on screen:
+The chord line under it (roadmap 101; its form since roadmap 102, the spec's §1.14) names the chord playing, read from
+the laid section as `chordAt` reads it: its place in the section's chords, the section's type and key, the chord's
+role and name and its eight notes, so a correction by ear can be matched to what is on screen:
 
 ```
-chord 2/4 · lift · row 4 · G D B A B D A G
-chord held · close · row 0 · C G E D B C E G         in a gap: the song's last progression on its last row
-chord -                                              no song
+chord 2/4 · verse in A · ii7 Bm7 · B F# D B F# A D B
+chord 1/2 · verseOutro A→D · V7 E7 · E D G# B E B E E   a connector searched between two keys: leaving, arriving
+chord held · outro in D · I D · D A F# E C# D F# A      in a gap: the song's last section on its last chord
+chord -                                                 no song
 ```
+
+The notes are the stepping stone's (a chord-table row moved to the chord's root), until the recipe slice builds them.
 
 The line after that (roadmap 100) shows what the song asks for on the bar, from the laid section as the engine reads
 it:
@@ -775,8 +882,9 @@ Nomad 3`, or `seats -`. A company the section laid on its own melodies has no se
 not a test (it asserts nothing; `npm test` never runs it). It prints the song run (`runSongSim` over the 121-world grid,
 the opener and one whole setlist a world, at 20, 25, 40, 48, 60, 71, 72, 79, 80, 120, 159, 160 and 200 BPM, tallied by
 `tallySongRun` and printed by `formatSongReport`), each shape beside the spec's worked table (over the songs with a
-plain outro and no doubled chorus), then the catalogue's rows (roadmap 101, tallied by `tallyCatalogueRun` and printed
-by `formatCatalogueReport`): the deal by section type, the roll, the song lengths by shape and by ending, the endings
+plain outro and no doubled chorus; the table, `WORKED_CHORDS` in the harness, counts SONG_FORM's drafted
+progressions, which the walks replaced, so since roadmap 102 every shape misses it), then the catalogue's rows (roadmap
+101, tallied by `tallyCatalogueRun` and printed by `formatCatalogueReport`): the roll, the song lengths by shape and by ending, the endings
 in seconds (a thinning fade's stages and the time between its leaves; how long a master fade's robots are at work
 before the first is recalled), and the break with the songs' first bars after it, thin and empty. Then the loop sim on
 the song step at 20, 110 and 200 BPM, the specs' measured criteria, met or missed, and the lines the catalogue's Q2
@@ -795,16 +903,39 @@ is out on its bars, how thin and the notes read it as any section. The run count
 `npm run sketch:chords` runs [`scripts/sketch/chordGrammar.harness.ts`](../scripts/sketch/chordGrammar.harness.ts)
 (roadmap 102), a harness too: the chord sweep, the read of a world's chords on paper before the listen. It sweeps the
 three preset worlds (Kryndara `12:68`, Vessport Null `-84:131`, Halcyon Drift `143:-57`) and the first hundred worlds
-of the 121-world grid, each its opener and one whole setlist, under Classic's bands at 100 BPM. It is far too long for
-a terminal, so it writes `scripts/sketch/out/chord-sweep.md` (the folder is ignored by git) and prints the tallies.
-The file has a heading a world, a line a song (its shape and ending), a line a section (its label, passes, and
-`doubled` or its ending) and a line a chord (its place, its row, its eight notes and the reason on each slot), then
-the checks that failed, by world, song, section and chord, then the tallies: by section type, the songs that play it,
-its labels and the share of those songs the most shared label is in. [`chordSweep.ts`](../src/systems/chordSweep.ts)
-builds it from `songOf` and the chord table alone. Today it reads the twelve progressions, the slots' reasons as
-written (0 to 2 the skeleton, 3 and 4 the colours, 5 to 7 the back), and checks that a row is eight names, each a
-letter with one kind of accidental, of four to six distinct notes, and a row of the table; each slice of roadmap 102
-reads more of the song and checks more.
+of the 121-world grid, each its opener and one whole setlist, under Classic's bands at `SWEEP_BPM` (100: a hold of 2),
+every section at `BAND_UNTIL_DIAL`. It is far too long for a terminal, so it writes
+`scripts/sketch/out/chord-sweep.md` (the folder is ignored by git) and prints the tallies.
+[`chordSweep.ts`](../src/systems/chordSweep.ts) builds it from `songOf` alone. The file has, a world at a time:
+
+```
+song 0 · opener · ending outro
+  intro in D · bVII V IV I · 2 passes
+    0  bVII   C        C E D A G D C G          skeleton · skeleton · skeleton · colour · colour · back · back · back  I → bVII · row 6 transposed +2
+    …
+  ↳ chorusIntro in D · V vi7 · needed (no move D → E7)
+    0  V      A        A E C# B C# E B A        skeleton · skeleton · skeleton · colour · colour · back · back · back  I → V · row 4 transposed +2
+    1  vi7    Bm7      B E D A F# D B F#        skeleton · skeleton · skeleton · colour · colour · back · back · back  V → vi7 · row 5 transposed +2
+  chorus in D · II7 V IV vi7 · 3 passes · key kept
+    …
+```
+
+(Kryndara's opener, `12:68`.)
+
+A line a song (its shape and ending); a line a section (its label, its passes, `doubled` or its ending, a variant
+intro or outro, its key move from the section before and how far round the circle of fifths, and `fallback` or
+`unended` where marked); for a connector, its label (both keys where it switched) and why it was written, naming the
+leaving chord and the arriving one; and a line a chord (its place, its role, its name, its eight notes, the reason on
+each slot, and the move it came from with the stone row it was cut from). Then **the checks** that failed, by world,
+song, section and chord: a row is eight names, each a letter with one kind of accidental, of four to six distinct
+notes (`eight`, `spelling`, `distinct`); every move of a walk is in the table (`move`; a connector's first chord read
+from the chord it leaves); a section of more than one pass cycles (`cycle`); every join is direct or connected
+(`join`); a key move is within its band and shares a chord (`key`); no chord follows itself (`repeat`). Then **the
+marks** (every fallback walk and unended outro), and **the tallies**: the counts (connectors by kind, key changes,
+worlds with no key change, fallbacks, unended outros); by section type the songs that play it, its labels and the
+most shared label's share against the spec's 5 % line, and its roles picked, most first, against the 40 % line; and
+each shape's songs in bars, least, median and most. How to read it and strike a reason is on
+[the sheet](reference/CHORD_GRAMMAR_SHEET.md#reading-the-sweep).
 
 Always on in `npm test`:
 - `lifecycleSim.test.ts`, a grid pass at 60 and at 120 BPM: every bar of a section has a group out on it and somebody
@@ -855,8 +986,8 @@ are from before the catalogue; its own numbers follow.
 **The catalogue's numbers** (roadmap 101's Gate A, the song run at 13 tempos, 2026-12-06,
 [its plan's Results](tasks/THE_CATALOGUE.md#gate-a)):
 
-- **The deal:** no setlist song takes a progression an earlier song had while one of its type was still unplayed,
-  and no song plays one progression as two of verse, chorus and bridge.
+- **The deal** (gone with roadmap 102): no setlist song took a progression an earlier song had while one of its type
+  was still unplayed, and no song played one progression as two of verse, chorus and bridge.
 - **The roll,** of the 419 setlist songs: 70.2 % end on their outro, 16.0 % thin, 13.8 % fade; 12.2 % double their
   last chorus. 57.0 % of worlds play no master fade in their opener and one setlist.
 - **Song lengths:** the plain songs run exactly as before. With the endings and the doubled chorus, 130 of 540 songs
@@ -867,6 +998,22 @@ are from before the catalogue; its own numbers follow.
 - **The break:** 0 thin and 0 empty first bars of 540 after it at every one of the 13 tempos (345 and 223 thin at 20
   and 25 BPM before).
 - **The loop sim:** 0 late members and 0 turn-backs at 20, 110 and 200 BPM.
+
+**The chord grammar's numbers** (roadmap 102's Gate R2, the walk slice on the stepping stone, 2026-12-07,
+[its plan's Results](tasks/CHORD_GRAMMAR.md#gate-r2)); the song lengths above are the catalogue's, and these replace
+them where they differ:
+
+- **The sweep,** 103 worlds and 458 songs: 0 checks failed, no fallback and no unended outro. 1.78 connectors a song
+  (706 needed, 108 breaths, none lifted or borrowed); 0.43 key changes a song, and 15 of 103 worlds with none. No
+  section type's most shared label is over the 5 % line (the most, a chorusIntro at 3.7 %; every type was over it on
+  the twelve progressions), and no role over 40 % of its type's picks (the most, 24.4 %).
+- **Song lengths** grew: a verse or chorus is 4 to 8 chords and a song lays its connectors. Over 7 minutes, 298 of 540
+  songs at 40, 80 and 160 BPM (the catalogue's 130), 131 at 48, 18 at 60 and 120, 108 at 200. The opener reaches its
+  chorus in up to 108 s at 40, 80 and 160 BPM and 72 s at 60 and 120, against the 70 s the catalogue met.
+- **The always-on lines** hold: every bar of a section has somebody out, nobody is out in a break, and every bar of a
+  connector has its neighbour's players. 0 late members and 0 turn-backs at 20, 110 and 200 BPM.
+- **The cost:** `songOf` for a world's opener and setlist about 0.8 ms from a cold memo (about 24 times the deal's,
+  once a world), the chord a step reads about 0.8 µs (about 3 times `chordRowAt`'s).
 
 **Roadmap 101's gates.** Gate A (the numbers) and Gate B (his listen on the three preset worlds, each ending and the
 doubled chorus pinned) both passed on 2026-12-06 with nothing moved: "Keep them all", "everything sounds good for
@@ -887,57 +1034,57 @@ fade; and a borrower laid fresh after a tempo drag can call a group back out for
 ## Adding a row
 
 Each change below moves what seeded worlds play: a shuffle or an even pick reads the length of the list it works
-from, so a new row changes other worlds' draws (a new progression, every world's deal for its types), and the sims'
-numbers move. Crawford's progressions come in batches, by the steps on the
-[writing sheet](reference/CATALOGUE_SHEET.md#how-to-send-a-batch): his chord names, matched to rows or voiced as new
-ones, then the tables, the sheet and the two system docs' tables on a small branch, and his listen, each progression
-pinned. Run `npx vitest run src/data/songTables.test.ts src/engine/harmonySystem.test.ts
-src/engine/songForm.test.ts src/engine/songMap.test.ts src/engine/sectionGroups.test.ts
-src/engine/sectionGroups.worlds.test.ts src/systems/lifecycleSim.test.ts`, then `npm run sketch:songs` and
-`npm run sketch:busy` and read the song lengths, the players and the busy run against the numbers above. The specs ask
-Crawford first for a new chord row, a progression not cut from the twelve, a cast row that names more than one group
-(SONG_FORM spec §3, "Ask first"), and any fixed rule on a map, or a change to the brackets, the two allowances or the
-limit of double (HOW_BUSY spec §3).
+from, and a walk reads every list it steps through, so a new row or a struck move changes other worlds' draws, and the
+sims' numbers move. Run `npx vitest run src/data/chordRoles.test.ts src/engine/chordWalk.test.ts
+src/data/songTables.test.ts src/engine/songForm.test.ts src/engine/songMap.test.ts src/engine/sectionGroups.test.ts
+src/engine/sectionGroups.worlds.test.ts src/systems/lifecycleSim.test.ts`, then `npm run sketch:chords`,
+`npm run sketch:songs` and `npm run sketch:busy`, and read the sweep, the song lengths, the players and the busy run
+against the numbers above. The specs ask Crawford first for a cast row that names more than one group (SONG_FORM spec
+§3, "Ask first"), any fixed rule on a map, or a change to the brackets, the two allowances or the limit of double
+(HOW_BUSY spec §3).
 
-### A progression
+### A role or a move
 
-Add an entry to `PROGRESSIONS`:
+The progressions table (`PROGRESSIONS`, roadmap 97 and 101) is gone: a section's chords are walked from the roles
+table, so a new chord sound is a role or a move, written into `ROLES` in
+[`src/data/chordRoles.ts`](../src/data/chordRoles.ts). Crawford strikes reasons, not notes: a move off a role's list,
+a role's tag, a distance, an ends mark; each strike is an edit to one field of one row or to one constant, and
+[the sheet](reference/CHORD_GRAMMAR_SHEET.md#striking) lists which. Then the sweep is run again.
 
-```typescript
-/** Am11 · Dm7 · G: a darker way into the chorus. */
-{ id: 'minor-lift', chords: [5, 2, 4], sections: ['chorusIntro'] },
-```
+- **A move** is a name added to (or struck from) the leaving role's `next`. Written as where it lands (`I → bIII`),
+  never as a distance, so a walk can never arrive off the table. Hear it first with the pin: a typed move the table
+  lacks is played, with a warning ([The pin](#the-pin)).
+- **A role** is a row: its `name` in roman numerals (relative to the key, never a letter: CLAUDE.md's Melody Logic),
+  its `degree` (semitones above the tonic), its `quality` (`major`, `major7`, `minor7`, `dominant7`, `sus`), its
+  `distance` from home (0 to 3; the band caps it), its `sections` (where a walk may pick it), its `next` and whether a
+  song may `ends` on it. At least one other role must list it in its `next`, or nothing reaches it. On the stepping
+  stone a new role also needs a row in `STONE_ROWS` (`chordWalk.ts`), cut in C, until the recipe slice builds every
+  chord.
+- `chordRoles.test.ts` holds the table's own rules: every name in a `next` list and in `BRIDGE_NOTES` is a role, no
+  role is its own next, every role is reachable from every other within three moves (so a connector search can always
+  finish), a low-band walk can start and move in every drawn type, four roles end a song (`I` among them), no two
+  roles share a degree and quality, every role is tagged for a drawn type at a distance of 0 to 3. A strike that
+  breaks one is put back to him.
 
-- `id`: a new one, never empty. It is what `SongSection.progressionId` names.
-- `chords`: rows of the chord table in playing order, each a whole number from 0 to `CHORD_ROW_COUNT − 1` (11 today).
-  A row may appear twice, and then that chord lasts twice the hold. A row number, never a letter (CLAUDE.md, Melody
-  Logic). A new chord is a new row at the end of `harmonySystem.ts`'s table first, voiced by the voicing rule
-  ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#adding-a-chord)).
-- `sections`: the section types it can go in, at least one. A progression tagged for two of verse, chorus and bridge
-  is never given to both in one song (the deal steps on).
-- Its length sets the passes of a verse or chorus: more than `LONG_PROGRESSION_OVER` (4) chords draws 2 or 3, four or
-  fewer 3 or 4. A small section plays it once, so keep a small section's progression short. The sheet's table of
-  lengths by type is advice, not a limit in the code.
-- `songTables.test.ts` checks the rows are in the table, the tags are real types, every type a shape plays has a
-  progression, verse, chorus and bridge keep at least two each, and every verse and chorus other than it leave a
-  bridge other than both.
-- Pin it on the dev server to hear it before it is tagged (`?pin=bridge:<id>`, [The pin](#the-pin)).
+**The small types' rows.** The four small types keep their rows in `CAST_ROWS` as borrowers (an intro type the next,
+an outro type the one before), which is how a connector has players; they have no row in `MAP_ROWS`, and no shape
+plays them (`songTables.test.ts` holds both).
 
 ### A shape
 
-Add an entry to `SHAPES` (the setlist deals from it; `OPENER` is the one shape every world starts on):
+Add an entry to `SHAPES` (the setlist shuffles it; `OPENER` is the one shape every world starts on):
 
 ```typescript
-{ id: 'chorus-first', sections: ['chorusIntro', 'chorus', 'verse', 'chorus', 'outro'] },
+{ id: 'chorus-first', sections: ['chorus', 'verse', 'chorus', 'outro'] },
 ```
 
-- Every section type in it needs a progression tagged for it.
-- A borrower needs a neighbour: no `'next'` borrower may be the shape's last section and no `'before'` borrower its
-  first, and every chain of borrowers must end on a section with players of its own. `songTables.test.ts` checks it.
+- Its types are drawn types alone (`intro`, `verse`, `chorus`, `bridge`, `outro`), each with a cast row of its own and
+  a map row; never a small type, which the joins lay. `songTables.test.ts` checks it.
 - The song ends when the shape runs out; the break follows. Under a fade ending the shape's last section is the one
   the ending chorus replaces, so a shape should end on its outro and hold a chorus.
-- Its length in seconds is its chords (each section's progression × passes) × the hold's seconds a chord. Work it out
-  at 3 and 6 seconds a chord (the fast and slow ends of a hold) against "2 to 7 minutes, roughly".
+- Its length in seconds is its chords (each section's chords × passes, and a connector's 2 to 4 at the joins that
+  lay one) × the hold's seconds a chord. Work it out at 3 and 6 seconds a chord (the fast and slow ends of a hold)
+  against "2 to 7 minutes, roughly".
 - The setlist holds 3 or 4 songs, so with more than four shapes a world hears only some of them. The shuffle reads the
   list's length, so every world's order changes.
 - `songTables.test.ts` pins `SHAPES` at three; that case changes with the row.
@@ -949,13 +1096,13 @@ with `{ out: ['verse'] }` (any of `'verse'`, `'chorus'`, `'bridge'`, `'elsewhere
 `{ borrows: 'next' }` or `{ borrows: 'before' }`. Who is in each group is `castGroups`'s table above, not a row of
 `CAST_ROWS`. A row of two groups lists both groups' robots, the first group's first; none does yet, and the spec asks
 Crawford first. A short section given players of its own brings robots out for less than their trip home (16 to 22
-seconds); the run's turn seconds show it. A section type that gains players of its own should gain a row in
-`MAP_ROWS` too, or its map joins its neighbours' as a small section's does.
+seconds); the run's turn seconds show it, and a connector is that short. A section type that gains players of its own
+should gain a row in `MAP_ROWS` too, or its map joins its neighbours' as a connector's does.
 
 ### A map row
 
 `MAP_ROWS` has a row for each section type that draws its own map (`intro`, `verse`, `chorus`, `bridge`, `outro`);
-a type with none is a small section. Change a row's `lean` (how far its centre sits over or under the song map) or
+a type with none is a small type, a connector's. Change a row's `lean` (how far its centre sits over or under the song map) or
 its `tilt` band (least then most: how far its last point sits above its first). The leans are centred over each song,
 so a lean moves a type against the song's other sections, not the song as a whole. The busy run's peaks and choruses
 tables show it.
@@ -969,21 +1116,27 @@ fall. The busy run prints each theme's maps and how thin it is.
 
 ### A new section type
 
-A ninth type is not a row but a change to the form: add it to `SectionType` (`src/types/song.ts`); give it a row in
-`CAST_ROWS` and a progression tagged for it, and a row in `MAP_ROWS` unless it is a small section; give it a case in
-`passChoices` (TypeScript fails the build until it has one); and add it to `SECTION_TYPES` in `songForm.ts` (the
-order the deal shuffles in, so every world's deal moves), to `SECTION_ORDER` in `lifecycleSim.ts` (the report's order) and to the list in
-`songTables.test.ts`.
+A tenth type is not a row but a change to the form: add it to `SectionType` (`src/types/song.ts`); give it a row in
+`CAST_ROWS`; a drawn type needs a row in `MAP_ROWS`, a place in `DrawnType` and roles tagged for it (`ROLES`'s
+`sections`) and a walk in `walksFor`, and a connector type a place in `connectorTypeOf` and `CONNECTOR_TYPES`; give
+it a case in `passChoices` (TypeScript fails the build until it has one); and add it to `SECTION_TYPES` in
+`songForm.ts` (the types the pin reads), to `SECTION_ORDER` in `lifecycleSim.ts` (the report's order) and to the list
+in `songTables.test.ts`.
 
 ## Testing
 
 - `src/data/songTables.test.ts`: the tables are whole (above).
+- `src/data/chordRoles.test.ts`: the roles table's own rules (above). `src/engine/chordWalk.test.ts`: a shared chord,
+  the circle of fifths, a key move, a walk (its pool, its cycle, the redraw and the fallback), the written form and
+  its label, a connector (direct, needed, switched, lifted, borrowed), a breath, a connector's type, and the stepping
+  stone.
 - `src/engine/harmonySystem.test.ts`: the chord table as it grows (eight real note names a row, four to six
   different notes, no two rows alike; the count and the wrap read `CHORD_ROW_COUNT`).
 - `src/utils/debugParams.test.ts`: the pin parsed, and read at boot on the dev server alone.
 - `src/engine/songForm.test.ts`: the hold at the edges, the passes and bars, the setlist (the same whichever is asked
-  first, every shape before a repeat, no two alike, the opener never a slot), the deal (each song its place's turn
-  over the 121 worlds, verse, chorus and bridge differing), a pinned song and the section a pinned world opens on,
+  first, every shape before a repeat, no two alike, the opener never a slot), the walks (their keys, their streams,
+  verse, chorus and bridge differing, the intro's and outro's variants and their own walks) and the joins, a pinned
+  song (a written progression, a forced connector, a move the table lacks) and the section a pinned world opens on,
   the cast for every roster row and the
   rosters it does not name, the turn, the borrowers, the step (the same object inside a section, the gap, the next
   song, a jump), a tempo change, a company edit or a theme change inside a section, the gap's bars, the forecast, and
@@ -994,7 +1147,7 @@ order the deal shuffles in, so every world's deal moves), to `SECTION_ORDER` in 
   the bars); and the pin's `end:` and `double` (every song, both together, where a world opens, an unknown ending).
 - `src/engine/songMap.test.ts`: the song map (the same whichever song is asked first, the point odds, a climb, a fall
   and a level song, the bends, a song that comes round again, another theme's bands), each section's draws, the
-  section maps (the third point, the centring, the tilts, a run of small sections) and the rating on a bar.
+  section maps (the third point, the centring, the tilts, a run of sections with no map row) and the rating on a bar.
 - `src/engine/sectionGroups.test.ts`: the table as arithmetic at every bracket, seconds to bars, a type's roll, the
   spells (the edges, the least, a dip), a spell's two rolls, who is out, a borrower's groups, a robot's part, and the
   robots on their own melodies and in front; an ending's groups (`endingGroups`: thinning and fading, a group that
@@ -1015,8 +1168,10 @@ order the deal shuffles in, so every world's deal moves), to `SECTION_ORDER` in 
   BPM: a boundary and an ending on one bar line, a join and a leave partway.
 - `src/systems/lifecycleSim.test.ts`: the always-on rows (above), and the run's rows on hand-built traces.
   `src/systems/busyRun.test.ts`: the busy run's rows on two hand-laid worlds, and an ending chorus read apart.
-  `src/systems/catalogueRun.test.ts`: the catalogue's rows on hand-built traces (the deal, the roll, the lengths, the
-  endings in seconds, the break).
+  `src/systems/catalogueRun.test.ts`: the catalogue's rows on hand-built traces (the roll, the lengths, the endings in
+  seconds, the break). `src/systems/chordSweep.test.ts`: the sweep's lines, checks, marks and tallies on hand-built
+  songs; `src/engine/songForm.fallback.test.ts`: a fallback walk marked through to the sweep. Since roadmap 102 the
+  `lifecycleSim.test.ts` grid pass also holds that every bar of a connector has its neighbour's players out.
 - `src/components/debug/hudLines.test.ts`: the `?debug` song line (its tails and its pin marks), the chord line and
   the busy line.
 - The song's share on the bus is tested in `AudioEngine.floor.test.ts` and `busLifts.test.ts`

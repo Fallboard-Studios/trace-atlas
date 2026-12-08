@@ -682,7 +682,8 @@ at three widths passed on 2026-11-15 (Fleet Params, then the robot, company and 
 ## 102. The Chord Grammar: A World's Chords Built from Rules, in Keys of Their Own
 
 **Specced and planned 2026-12-07 ([intent](../intent/chord-grammar.md), [spec](../specs/CHORD_GRAMMAR.md),
-[plan](../tasks/CHORD_GRAMMAR.md)); approved on paper, nothing built.** Stage 5 of [plan.md](plan.md),
+[plan](../tasks/CHORD_GRAMMAR.md)); approved on paper. Slices 1 and 2 built 2026-12-07, unmerged, at Gate R2.**
+Stage 5 of [plan.md](plan.md),
 the chord-progression revamp, refined the same day as [the chord grammar](../ideas/chord-grammar.md) and opened by
 its interview. It takes in roadmap
 [101](#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)'s leftovers (the
@@ -708,4 +709,14 @@ slices with the sweep rerun on each, the listen (101's done line) at the end.
 
 - The build: four slices, one branch and PR each (`feature/chord-sweep`, `-walk`, `-recipe`, `-dial`), a read of
   the sweep (Gate R) after each and the twenty-minute listen (Gate L) after the fourth, as the
-  [plan](../tasks/CHORD_GRAMMAR.md) lays them out. Slice 1 branches from `main` once the docs are merged.
+  [plan](../tasks/CHORD_GRAMMAR.md) lays them out. **Slice 1, the sweep** (`feature/chord-sweep`, Tasks 1 to 4) is
+  built and waits on Gate R1's review. **Slice 2, the walk** (`feature/chord-walk`, stacked on it, Tasks 5 to 22)
+  is built and at Gate R2: the sweep reads 0 checks failed over 103 worlds and 458 songs, and his strikes are Task
+  23. Neither is pushed. Slices 3, the recipe, and 4, the dial, are not started.
+- Found at Gate R2, his to call ([the plan's Results](../tasks/CHORD_GRAMMAR.md#gate-r2)): songs over 7 minutes
+  grew (298 of 540 at 40, 80 and 160 BPM, the catalogue's 130); the opener reaches its chorus in up to 108 s at
+  40, 80 and 160 BPM, past the 70 s the catalogue met; the song run's worked table (`WORKED_CHORDS`) no longer
+  measures this form; `pinFaults` does not check a pinned section's cycle (`verse:A:I-ii7-V-I` plays `I` then `I`
+  across a pass).
+- Waiting on his word: CLAUDE.md's Melody Logic reworded (the spec's §1.16, Q13), and the superseded
+  [`CATALOGUE_SHEET.md`](../reference/CATALOGUE_SHEET.md) removed (Q14).

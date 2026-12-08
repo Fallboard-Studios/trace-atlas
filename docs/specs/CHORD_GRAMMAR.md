@@ -17,7 +17,12 @@
 restate), after [the idea](../ideas/chord-grammar.md) (`idea-refine`, the same day). Roadmap
 [102](../todo/roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own), Stage 5 of
 [plan.md](../todo/plan.md). **Approved on paper 2026-12-07. Slice 1, the sweep, is built on `feature/chord-sweep`
-(the plan's Tasks 1 to 4, the same day), for Gate R1; nothing of the grammar is built.** The plan
+(the plan's Tasks 1 to 4, the same day), for Gate R1; slice 2, the walk, on `feature/chord-walk`, stacked on it
+(Tasks 5 to 22, the same day), for Gate R2: the roles table, the keyed walks, the joins and their connectors, the
+shapes without their small sections, the pin's `<type>:<key>:<roles>` and the `?debug` lines, every chord on the
+stepping stone (§0) and every section at the high band (`BAND_UNTIL_DIAL`). Neither branch is merged; the
+checkpoints' reviews and Gate R2's read are Crawford's, and his strikes are Task 23. The recipe (slice 3) and the
+dial (slice 4) are not built.** The plan
 ([docs/tasks/CHORD_GRAMMAR.md](../tasks/CHORD_GRAMMAR.md), 41 tasks in four slices) was written the same day on this
 spec's defaults, and Crawford then answered §7.4's fifteen questions in an interview over it: **every default kept**
 (minor keys were raised under Q5 and withdrawn: "no minor key for now at least"); §7.1's three assumptions kept;

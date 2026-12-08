@@ -209,6 +209,18 @@ robot's spell in a section with `spellOf`:
 - **A robot out in two sections in a row stays out** when its spell runs to the first section's last
   bar and its next spell starts on the next section's first: a verse company plays through the verse
   outro, and a group behind out to a chorus's end plays the outro and then goes home.
+- **Nobody comes out for a connector** (roadmap 102). The shapes hold no small sections now (the
+  opener `intro · chorus · verse · chorus · outro`, `two-verses` `intro · verse · chorus · verse ·
+  chorus · outro`, `bridge` `intro · verse · chorus · bridge · chorus · outro`, `back-to-verse`
+  `verse · chorus · verse · outro`); a small type is laid only at a join, as a connector of two to
+  four chords ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-joins-and-the-connectors)). A connector is a
+  borrower: one named for the section it leaves (`verseOutro`, `chorusOutro`) has that section's
+  groups out, so they play on through the join and go home on its last bar line or play on into
+  the next; one named for the section it arrives at (`verseIntro`, `chorusIntro`) has the arriving
+  section's groups out, so they come out on its first bar line, early. Its groups are its
+  neighbour's on the bar beside it, read from the companies as they stand on its own first bar, so
+  the moves treat it as any section. The song sim holds it over the grid: every bar of a connector
+  has its neighbour's players out.
 - **The ending** needs nothing of its own: the break has nobody out, so every run ends on the song's
   last bar. The next song's first groups begin `Undocking` on the break's last bar.
 - **The lead** (`recallLeadBars`): `RECALL_LEAD_SECONDS` (24) in bars at the tempo, rounded up: 2,
@@ -653,7 +665,8 @@ section, matching `spawnInitialRoster` robot for robot.
 - **Song sim** (`runSongSim`, roadmap 97 Task 26) — each world's roster stepped at a steady tempo
   through its opener and one whole setlist, gaps included, a frame a measure, its sections laid in the
   bands handed in (Classic's with none). Always on, over the grid at 60 and 120 BPM: every bar of a
-  section has a group out on it and somebody out, and nobody is out in a gap. `tallySongRun` and
+  section has a group out on it and somebody out, nobody is out in a gap, and (roadmap 102) every bar
+  of a connector has its neighbour's players out. `tallySongRun` and
   `formatSongReport` turn the frames into the song run's rows (song lengths by shape, the opener's
   seconds to its chorus, the robots each section type has a spell for, the chorus against the verse,
   shares of bars out, the seconds out before a robot turns for home), which `npm run sketch:songs`
