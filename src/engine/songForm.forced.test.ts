@@ -9,8 +9,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 /** What the wrapped walkOf has seen and forced (read by the cases below). */
 const seen = vi.hoisted(() => ({
-  verse: undefined as string[] | undefined,
-  chorus: undefined as string[] | undefined,
+  verse: undefined as readonly string[] | undefined,
+  chorus: undefined as readonly string[] | undefined,
   bridgeDraws: 0,
   forced: 0,
 }));
