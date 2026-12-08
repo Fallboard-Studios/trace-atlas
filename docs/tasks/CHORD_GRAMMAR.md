@@ -406,7 +406,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
 - [x] `npm run sketch:chords` run on the branch; the file is his to read: today's twelve progressions as rows,
       "as written", for the three presets and a hundred worlds. He reads as much as he likes; this read strikes
       nothing (there is no table of rules yet) and sets the baseline the three later reads are against.
-- [ ] Reviewed with Crawford; his PR; merge before slice 2 branches.
+- [x] Reviewed with Crawford (2026-12-08, at Gate R2); his PR; merge before slice 2 branches.
 
 ---
 
@@ -714,7 +714,8 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
 - [x] `chordRoles.ts` imports nothing; `chordWalk.ts` imports `chordRoles`, `harmonySystem` (`chordRow`,
       `pitchClass`, the `EighthNotes` type), the constants and types: no store, no clock, no Tone, no GSAP.
       `types/song.ts` gains two type-only imports (`KeyName`, `EighthNotes`) for `Written` and `BuiltChord`.
-- [ ] Reviewed with Crawford before Phase 3.
+- [x] Reviewed with Crawford before Phase 3 (2026-12-08, at Gate R2: the two added moves, the key filter that rules
+      nothing out, connectors of two to four, the stone's rows).
 
 ---
 
@@ -1114,7 +1115,8 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
       each other; `loadingContext` is named only in `SongEnv`'s doc comment.
 - [x] `git grep -n "PROGRESSIONS\|chordRowAt\|progressionId\|dealOf" src` finds nothing but comments naming history.
       It finds nothing at all.
-- [ ] Reviewed with Crawford before Phase 4.
+- [x] Reviewed with Crawford before Phase 4 (2026-12-08, at Gate R2: the 53-column song line, `switched` and the
+      `pinned` reason, Tasks 15 and 16 proven by mutants).
 
 ---
 
@@ -1271,7 +1273,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   - [x] The pin examples parse by `parseWritten` (checked by hand in a test run or the dev console).
 
   **Verification:**
-  - [ ] Manual review; links resolve.
+  - [x] Manual review (Crawford, 2026-12-08); links resolve.
 
   **Dependencies:** Task 20.
 
@@ -1314,7 +1316,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
         `PROGRESSIONS`, `dealOf` or `chordRowAt` as live.
 
   **Verification:**
-  - [ ] Manual review; links and anchors resolve.
+  - [x] Manual review (Crawford, 2026-12-08); links and anchors resolve.
 
   **Dependencies:** Tasks 13 to 20.
 
@@ -1359,7 +1361,8 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
       tag, a distance, an ends mark, a connector that stalls, a key move that lurches. Each strike is an edit to
       `chordRoles.ts` or a constant, and the sweep is rerun until it reads clean to him.
 - [x] The song run's lengths and any song over 7 minutes, put to him here.
-- [ ] Reviewed with Crawford; his PR; merge before slice 3 branches.
+- [x] Reviewed with Crawford (2026-12-08): the findings put to him, his strikes are Task 23; his PR; merge before
+      slice 3 branches.
 
 **The checks, run 2026-12-07 on 44e11682 (Task 22):** `npm run build:types` clean; `npm run lint` 0 errors, the 4
 react-refresh warnings in `gemShape.tsx` that were there before; `npm run build` clean (the chunk-size note as
