@@ -1220,7 +1220,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   check, because every pair of keys shares a chord (Task 6's finding); the check stays, as the spec asks.
   Full suite: 16,064 pass, the one case already skipped; `build:types` and lint clean.
 
-- [ ] **Task 20: the runs: the sweep, the song run and the cost**
+- [x] **Task 20: the runs: the sweep, the song run and the cost**
 
   **Description:** `npm run sketch:chords` on the branch; the tallies into Results under "Gate R2". `npm run
   sketch:songs` for the lengths with connectors and 4-to-8-chord sections beside the catalogue's Results (THE_CATALOGUE
@@ -1232,17 +1232,24 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   **Proof:** Run — the three runs, their numbers in Results.
 
   **Acceptance criteria:**
-  - [ ] Results holds: the sweep's tallies; the song run's lengths by shape beside the catalogue's; the always-on
+  - [x] Results holds: the sweep's tallies; the song run's lengths by shape beside the catalogue's; the always-on
         lines met or missed; songs over 7 minutes listed; the two costs as pairs.
 
   **Verification:**
-  - [ ] The runs above, recorded.
+  - [x] The runs above, recorded.
 
   **Dependencies:** Tasks 18, 19.
 
   **Files:** none (Results in this plan)
 
   **Estimated scope:** XS
+
+  **As built:** Results, "Gate R2". The sweep: 0 checks failed, no label over 5 %, no role over 40 %, no fallback.
+  **Two misses for him:** the opener's chorus inside 70 s (now 173 s at 25 BPM, 108 s at 40, 80 and 160, 72 s at
+  60 and 120), and songs over 7 minutes (298 of 540 at 40, 80 and 160 BPM, against the catalogue's 130). The
+  worked-table criterion is missed everywhere because it counts SONG_FORM's drafted progressions; left in the harness
+  for his word. The cost: `songOf` about 24 times (under 1 ms median, once a world), the step's chord read about 3
+  times (under 1 µs). The `main` side ran in a scratch worktree of c89a565f, removed after.
 
 - [ ] **Task 21: `docs/reference/CHORD_GRAMMAR_SHEET.md` — the sheet; `CATALOGUE_SHEET.md` removed at his word**
 
@@ -1892,6 +1899,104 @@ presets and the first hundred grid worlds, the rows "as written".
 
 Every type is over spec §5.5's 5 % line, as it must be on twelve progressions (one or two a type): the baseline the
 walk slice's labels are read against.
+
+### Gate R2
+
+Task 20's three runs on `feature/chord-walk` at ca3f0d4e (Task 19), 2026-12-07.
+
+**The sweep.** `npm run sketch:chords`: the three presets and the first hundred grid worlds, Classic's bands, 100 BPM
+(a hold of 2), every section at `BAND_UNTIL_DIAL` (`high`), on the stepping stone's rows. The whole of it is
+`scripts/sketch/out/chord-sweep.md`, his to read.
+
+103 worlds, 458 songs; 0 checks failed.
+Connectors: 814, 1.78 a song: needed 706, breath 108, lifted 0, borrowed 0, pinned 0.
+Key changes: 198, 0.43 a song; worlds with no key change: 15 of 103.
+Fallbacks: 0; unended outros: 0.
+
+| Type | Songs | Labels | Most shared | Its share | Over 5 % |
+|---|---|---|---|---|---|
+| intro | 341 | 339 | intro in Ab · bVI bVII bVI V | 0.6 % | no |
+| verseIntro | 123 | 113 | verseIntro A→B · V I | 1.6 % | no |
+| verse | 458 | 457 | verse in Gb · IV Isus V vi7 | 0.4 % | no |
+| verseOutro | 236 | 229 | verseOutro Bb→Db · I bVII | 0.8 % | no |
+| chorusIntro | 81 | 77 | chorusIntro in Ab · I IV | 3.7 % | no |
+| chorus | 458 | 455 | chorus in Ab · bVI bVII bVI V | 0.4 % | no |
+| chorusOutro | 267 | 252 | chorusOutro in B · IV I | 1.1 % | no |
+| bridge | 119 | 115 | bridge in Bb · bIII IV bVII bVI | 1.7 % | no |
+| outro | 356 | 352 | outro in Ab · bVI bVII bVI IV | 0.8 % | no |
+
+| Type | Picks | Roles, most picked first | Most picked | Its share | Over 40 % |
+|---|---|---|---|---|---|
+| intro | 1822 | I 16.2 %, IV 16.2 %, V 14.8 %, vi7 11.1 %, bVII 10.2 %, Isus 8.7 %, ii7 8.2 %, V7 6.5 %, bVI 6.3 %, II7 1.7 % | I | 16.2 % | no |
+| verseIntro | 246 | I 24.4 %, IV 19.1 %, V 15.0 %, bVII 8.1 %, vi7 7.7 %, Isus 6.9 %, ii7 6.5 %, VI 4.1 %, V7 2.8 %, bVI 2.0 %, iii7 1.6 %, bIII 1.2 %, II7 0.4 % | I | 24.4 % | no |
+| verse | 2759 | I 18.9 %, IV 15.8 %, vi7 14.7 %, ii7 13.2 %, V 12.1 %, Isus 7.9 %, V7 7.5 %, iii7 7.5 %, VI 2.4 % | I | 18.9 % | no |
+| verseOutro | 505 | IV 20.4 %, I 17.2 %, V 14.7 %, vi7 10.5 %, ii7 10.1 %, bVII 9.9 %, Isus 4.0 %, iii7 4.0 %, VI 3.0 %, V7 2.4 %, bIII 1.4 %, bVI 1.4 %, II7 1.2 % | IV | 20.4 % | no |
+| chorusIntro | 163 | IV 21.5 %, I 16.6 %, V 12.9 %, vi7 12.3 %, bVII 6.7 %, V7 6.1 %, ii7 5.5 %, Isus 4.3 %, bVI 3.7 %, VI 3.1 %, iii7 3.1 %, bIII 2.5 %, II7 1.8 % | IV | 21.5 % | no |
+| chorus | 2726 | IV 17.1 %, V 15.0 %, I 14.7 %, vi7 10.7 %, bVII 9.9 %, Isus 8.4 %, ii7 8.3 %, bVI 7.2 %, V7 6.7 %, II7 2.1 % | IV | 17.1 % | no |
+| chorusOutro | 578 | I 23.5 %, IV 19.0 %, V 11.9 %, bVII 9.7 %, ii7 7.4 %, vi7 7.4 %, bIII 4.7 %, Isus 4.5 %, bVI 3.6 %, V7 3.5 %, iii7 2.1 %, VI 1.9 %, II7 0.7 % | I | 23.5 % | no |
+| bridge | 476 | IV 14.1 %, I 12.8 %, bVII 11.3 %, V 10.7 %, ii7 10.3 %, vi7 9.2 %, bVI 7.8 %, bIII 6.3 %, V7 5.5 %, Isus 4.8 %, iii7 4.2 %, VI 1.7 %, II7 1.3 % | IV | 14.1 % | no |
+| outro | 1932 | I 20.4 %, IV 17.5 %, vi7 13.6 %, V 11.6 %, Isus 10.1 %, ii7 7.8 %, V7 5.9 %, bVII 5.4 %, bVI 4.5 %, iii7 1.3 %, II7 1.2 %, VI 0.6 % | I | 20.4 % | no |
+
+| Shape | Songs | Bars at 100 BPM (least, median, most) |
+|---|---|---|
+| opener | 103 | 90, 136, 182 |
+| two-verses | 119 | 120, 172, 264 |
+| bridge | 119 | 112, 162, 264 |
+| back-to-verse | 117 | 74, 112, 176 |
+
+Against Gate R1: every type was over the 5 % line on twelve progressions, and now none is. The most shared label of
+any type is a chorusIntro at 3.7 %. No role is more than 24.4 % of its type's picks, against the 40 % line. Read off
+the tables, not judged: `I` is never the verse's or the chorus's most-picked role by much (18.9 % and third at 14.7 %),
+and the walk lays a connector at 1.78 joins a song, 87 % of them needed.
+
+**The song run.** `npm run sketch:songs` (`songRun.harness.ts`), the 121 grid worlds, the opener and one setlist
+each. The lengths (count: shortest, median, longest) beside the catalogue's Gate A run
+([THE_CATALOGUE.md's Results](THE_CATALOGUE.md), the same harness and worlds on the deal's progressions):
+
+| BPM | opener, catalogue → now | two-verses | bridge | back-to-verse | Over 7 min, catalogue → now |
+|---|---|---|---|---|---|
+| 40, 80, 160 | 4:24, 5:00, 5:48 → 4:30, 6:36, 9:06 | 5:48, 7:24, 9:12 → 6:00, 8:24, 13:12 | 5:36, 6:54, 8:36 → 5:36, 8:00, 13:12 | 4:12, 5:24, 7:00 → 3:42, 5:36, 8:48 | 130 → 298 of 540 (24.1 → 55.2 %) |
+| 48 | 3:40, 4:10, 4:50 → 3:45, 5:30, 7:35 | 4:50, 6:10, 7:40 → 5:00, 7:00, 11:00 | 4:40, 5:45, 7:10 → 4:40, 6:40, 11:00 | 3:30, 4:30, 5:50 → 3:05, 4:40, 7:20 | 21 → 131 |
+| 60, 120 | 2:56, 3:20, 3:52 → 3:00, 4:24, 6:04 | 3:52, 4:56, 6:08 → 4:00, 5:36, 8:48 | 3:44, 4:36, 5:44 → 3:44, 5:20, 8:48 | 2:48, 3:36, 4:40 → 2:28, 3:44, 5:52 | 0 → 18 |
+| 71 | 2:29, 2:49, 3:16 → 2:32, 3:43, 5:08 | 3:16, 4:10, 5:11 → 3:23, 4:44, 7:26 | 3:09, 3:53, 4:51 → 3:09, 4:30, 7:26 | 2:22, 3:03, 3:57 → 2:05, 3:09, 4:57 | 0 → 5 |
+| 72 | | | | | 0 → 4 |
+| 79, 159 | 2:14, 2:32, 2:56 → 2:17, 3:21, 4:36 | 2:56, 3:45, 4:39 → 3:02, 4:15, 6:41 | 2:50, 3:30, 4:21 → 2:50, 4:03, 6:41 | 2:08, 2:44, 3:33 → 1:52, 2:50, 4:27 | 0 → 0 |
+| 200 | 3:31, 4:00, 4:38 → 3:36, 5:17, 7:17 | 4:38, 5:55, 7:22 → 4:48, 6:43, 10:34 | 4:29, 5:31, 6:53 → 4:29, 6:24, 10:34 | 3:22, 4:19, 5:36 → 2:58, 4:29, 7:02 | 6 → 108 |
+| 20, 25 | | | | | 540 → 540; 534 → 533 |
+
+(The 79 and 159 rows are 79's; 159's differ by a second or two. 72's lengths are 71's less a few seconds.) The share
+of songs from 2 to 7 minutes at 40, 80 and 160 BPM is 44.8 % (the catalogue's 75.9 %); at 60 and 120, 96.7 % (100 %);
+at 200, 80.0 % (98.9 %). The shortest songs are no shorter but for `back-to-verse` (it lost its small sections); the
+medians and the longest grew, because a verse or chorus is now 4 to 8 chords and a song lays 1.78 connectors.
+
+**The song run's criteria, met or missed:**
+- **The always-on lines: met.** At 60 and 120 BPM over the grid, every bar of a section has somebody out, nobody is
+  out in a gap, and every connector's bars have its neighbour's players (Task 18's cases, in the suite). Late members
+  0 of 517, 1,987 and 1,767 member exits at 20, 110 and 200 BPM, 0 turn-backs; no first bar after a break thin or
+  empty at any tempo (0 of 540 each).
+- **The opener's chorus inside 70 s at every seeded tempo: missed** (the catalogue: met, longest 58 s at 25 BPM).
+  Longest now: 173 s at 25 BPM, 108 s at 40, 80 and 160, 90 s at 48, 72 s at 60 and 120, 61 s at 71, 60 s at 72,
+  55 s at 79, 54 s at 159. The longest is 18 chords at every tempo (173 s is 18 chords of 9.6 s at 25 BPM; 108 s is
+  18 of 6 s at 40), as many as an intro that plays the chorus (up to eight chords) twice (`PASSES_INTRO`) and a
+  connector of two to four before the chorus can make. Read off the shapes, not traced song by song.
+- **The plain songs inside SONG_FORM's worked table: missed at every tempo.** The table (`WORKED_CHORDS` in the
+  harness) counts SONG_FORM §1.5's drafted progressions, which the walks replaced, so it no longer measures this form.
+  Left in the harness unchanged; whether it goes or is rewritten is his.
+- **Songs over 7 minutes, put to him here:** the right-hand column above. At the tempos where most worlds sit (60 to
+  79, 120 to 159) 0 to 18 of 540; at 40, 80 and 160 BPM, 298 of 540.
+
+**The cost,** in one session, one run at a time, alternating, each twice (scratchpad `cost.ts` under `vite-node`, on
+`main`'s c89a565f in a worktree, then on the branch): `songOf` for a world's opener and setlist from a cold memo, each
+grid world once after 40 other worlds warm the JIT; and the chord a step reads, over every frame of the song sim at
+100 BPM, five passes, the least pass kept.
+
+| | `main` (c89a565f, the deal) | the branch (ca3f0d4e, walks) |
+|---|---|---|
+| `songOf`, a world's opener and setlist, µs (mean; median; p90; longest) | 33.6; 31.1; 43.9; 75.2, then 35.5; 33.0; 46.5; 91.4 | 827.9; 717.3; 986.7; 7,173.0, then 810.0; 719.8; 908.1; 6,531.3 |
+| The chord a step reads, µs a call (`chordRowAt` → `chordAt`) | 0.285, then 0.275 | 0.823, then 0.826 |
+
+`songOf` is about 24 times what it was, under a millisecond at the median, once a world (it is memoised); the chord a
+step reads is about 3 times, under a microsecond. No bar: reported.
 
 ## Risks and Mitigations
 
