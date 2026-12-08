@@ -1842,7 +1842,8 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   bridge column, `leaving`. The sheet: the bands' table, the bridge column, how to strike a band edge. `PROCEDURAL_GENERATION.md`
   and `ROBOT_LIFECYCLE.md` checked against the final code. `CLAUDE.md`: §1.16's guardrail sentence and the reference
   lines (HARMONY_SYSTEM's and SONG_SYSTEM's, and the sheet's where the catalogue sheet was) **shown to him first and
-  committed on his word** (Q13). The spec gains "As built" (every deviation named: this plan's Open Questions 16 to
+  committed on his word** (Q13; given at Gate R2 and committed then, so this task checks the guardrail and the reference
+  lines against the final code and changes them only on his word again). The spec gains "As built" (every deviation named: this plan's Open Questions 16 to
   25 and what Gates R1 to R4 struck). Roadmap 102's Open list; plan.md's Stage 5 line.
 
   **Proof:** Read — human review. No test file.
@@ -2104,6 +2105,8 @@ answer would have moved stays beside it, for the record.
 12. **The pin's form (Q12).** Default: an illegal move is played with a warning (Task 16). *Refused:* Task 16 drops
     the typed section to the world's own and `pinFaults` says so.
 13. **CLAUDE.md (Q13).** Default: §1.16's sentence and the reference lines, committed on his word (Task 39).
+    **Decided at Gate R2 (Crawford, 2026-12-08): done,** §1.16's sentence word for word, and the HARMONY_SYSTEM and
+    SONG_SYSTEM reference lines on the walks; Task 39 checks them again when the recipe and the dial land.
 14. **The writing sheet (Q14).** Default: replaced and deleted (Task 21). *Kept as history:* Task 21 leaves it with a
     superseded line. **Decided at Gate R2 (Crawford, 2026-12-08): deleted,** its links in the live docs made plain
     text or pointed at the chord grammar's sheet.

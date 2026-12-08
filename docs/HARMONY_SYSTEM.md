@@ -26,9 +26,8 @@ Robots do not store literal note strings in their melodies. Instead, they store 
 an 8-note chord. The chord is worked out from the measure a note sounds in, each time a note is scheduled
 (`chordAt(song, measure, env).notes`), so melody events stay stable while the harmony moves, and every note plays the
 chord of its own measure. A written progression stores a key and roles and a section its written progression, never
-a letter; a chord's eight notes are built when the song is, never saved or linked. (CLAUDE.md's Melody Logic still
-reads "a progression stores rows of the chord table"; its rewording, the spec's §1.16, waits for Crawford's word,
-Q13.) Nothing holds a "current palette": there is no harmony repeat and no module state
+a letter; a chord's eight notes are built when the song is, never saved or linked (CLAUDE.md's Melody Logic, reworded
+as the spec's §1.16 at Gate R2, Q13). Nothing holds a "current palette": there is no harmony repeat and no module state
 (docs/specs/ONE_MUSIC_CLOCK.md §4.3).
 
 ## Core Concept

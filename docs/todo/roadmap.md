@@ -718,5 +718,5 @@ slices with the sweep rerun on each, the listen (101's done line) at the end.
   40, 80 and 160 BPM, past the 70 s the catalogue met; the song run's worked table (`WORKED_CHORDS`) no longer
   measures this form; `pinFaults` does not check a pinned section's cycle (`verse:A:I-ii7-V-I` plays `I` then `I`
   across a pass).
-- Waiting on his word: CLAUDE.md's Melody Logic reworded (the spec's §1.16, Q13). The superseded
-  `CATALOGUE_SHEET.md` is removed (Q14, his word at Gate R2).
+- Decided at Gate R2: CLAUDE.md's Melody Logic reworded as the spec's §1.16 (Q13), and the superseded
+  `CATALOGUE_SHEET.md` removed (Q14).
