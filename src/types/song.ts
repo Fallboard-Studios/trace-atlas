@@ -75,6 +75,8 @@ export interface SongSection {
   variant?: 'chorus' | 'before';
   /** An outro whose last role could not be swapped for one that ends (CHORD_GRAMMAR §1.8): the sweep marks it. */
   unended?: true;
+  /** A walk that found no cycle and plays `I IV V I` in its key (CHORD_GRAMMAR §1.5, step 4): the sweep marks it. */
+  fallback?: true;
   passes: number;
   /** The ending chorus (THE_CATALOGUE §1.10): the song's last section, in place of its outro, thinning or fading. */
   ending?: 'thin' | 'fade';

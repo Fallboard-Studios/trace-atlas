@@ -1158,7 +1158,7 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   passed on arrival, as planned. **Mutants, each killed:** a connector laid with no groups; an intro borrowing its
   neighbour's last bar in place of its first.
 
-- [ ] **Task 19: `chordSweep.ts` — the walk slice's columns, checks and tallies**
+- [x] **Task 19: `chordSweep.ts` — the walk slice's columns, checks and tallies**
 
   **Description:** The sweep reads the new song (Architecture Decisions): a section line is its label, its passes, its
   key move (`key kept` / `key moved A→D (one step; shares A)`) and its variant mark (`(the chorus, plainer)`); a
@@ -1176,20 +1176,49 @@ any of them: `src/engine/songForm.test.ts`, `songMap.test.ts`, `sectionGroups.wo
   key changes.
 
   **Acceptance criteria:**
-  - [ ] Each of the five checks fails exactly its fixture and names the section and chord; all pass on every grid
+  - [x] Each of the five checks fails exactly its fixture and names the section and chord; all pass on every grid
         world's songs (or each failure is listed in the commit).
-  - [ ] On a fixture world of two songs with one `needed` and one `breath` connector and one key change, the tallies
+  - [x] On a fixture world of two songs with one `needed` and one `breath` connector and one key change, the tallies
         say so; the roles histogram sums to the picks.
-  - [ ] A section line and a connector line print as spec §1.15's example, read on a fixture.
+  - [x] A section line and a connector line print as spec §1.15's example, read on a fixture.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/chordSweep.test.ts` passes.
+  - [x] `npx vitest run src/systems/chordSweep.test.ts` passes.
 
   **Dependencies:** Tasks 14, 17.
 
   **Files:** `src/systems/chordSweep.ts`, `src/systems/chordSweep.test.ts`
 
   **Estimated scope:** M
+
+  **As built:** **The 121 grid worlds' openers and setlists fail no check,** old or new. **One change outside the
+  task's files: the song now carries walkOf's `fallback`.** `songForm.ts`'s `plain()` stripped the mark, so the sweep
+  could not list a fallback (§1.15 "every fallback marked"). `walkFor` now returns the walked type with the mark, and
+  `SongSection` gains `fallback?: true` beside `unended`, on the type's sections, the ending chorus's included, and on
+  an outro's own walk, never on an intro or outro that plays another section. Its test, `songForm.fallback.test.ts`,
+  wraps walkOf to mark three types, because the live table almost never falls back. **The checks as built:** `move`
+  reads each move in the arriving chord's key, so a connector that switches keys reads its switch chord in both; a
+  needed or lifted connector's first chord must follow the leaving chord (its search starts there), but a breath, a
+  borrowed or a pinned one's need not (a breath is walked to the arriving chord, not from the leaving one). `repeat`
+  compares the chords themselves, so V of C then I of G is a repeat, and a repeat is listed only as a repeat, not as a
+  move as well, so each fixture fails one check. `join` skips a role the table lacks (`move` names it), and two
+  choruses in a row (connectorTypeOf names no type) are one section's loop and not checked. `key` is the steps round
+  the circle against the band's, then the sharing. **The lines:** a section line starts with its label (the label
+  already names the type: `verse in C · I ii7 V vi7 · 2 passes`), then the doubled or ending mark, the variant
+  (`(the chorus, plainer)`, `(the section before, ended)`), the key move on a chorus or bridge (`key kept`, `key
+  moved C→G (one step; shares C)`, the shared chord the first of the table's in the key before), and `fallback`,
+  `unended`. A connector's line is `↳ verseOutro C→G · IV V · needed (no move Am7 → G)`, its label naming both keys
+  where it switches (as the overlay's chord line does). A chord line adds the role after the place and the move it
+  came from after the reasons, as the song holds it: `vi7 → IV · row 4 transposed +5`, not `move vi7 → IV`. **A
+  `## Marks` part** follows the checks: every fallback and unended outro by world, song and section, or `None.`.
+  **The tallies:** the roles count a song once for each label of a type (a returning chorus once), so the
+  histogram sums to the picks; the connectors count every one laid; key changes count a song's chorus and bridge
+  once each; the lengths are a song's chords × passes × the hold at `SWEEP_BPM` (100, now exported; the harness reads
+  it). **Mutants:** 33 run. 31 killed, after one case was added (two choruses in a row, played once, not checked:
+  the exemption's mutant lived without it). One guard was deleted as dead (a connector given no `keyFrom`: no
+  connector's type is chorus or bridge). One is equivalent on the live table: dropping the sharing half of the key
+  check, because every pair of keys shares a chord (Task 6's finding); the check stays, as the spec asks.
+  Full suite: 16,064 pass, the one case already skipped; `build:types` and lint clean.
 
 - [ ] **Task 20: the runs: the sweep, the song run and the cost**
 

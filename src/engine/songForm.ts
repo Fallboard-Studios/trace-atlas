@@ -180,6 +180,8 @@ interface WalkedType {
   written: Written;
   variant?: 'chorus' | 'before';
   unended?: true;
+  /** walkOf found no walk and gave `I IV V I` (CHORD_GRAMMAR §1.5, step 4): the sweep marks it (§1.15). */
+  fallback?: true;
 }
 
 /** The roles an outro's last role is swapped for, in order (CHORD_GRAMMAR §1.8). */
@@ -198,16 +200,17 @@ const rolesOf = (written: Written): string => written.roles.join(' ');
 /**
  * A drawn type's walk in `key` on `rand` (CHORD_GRAMMAR §1.5): its chord count, then its walk, a cycle when every
  * pass count the type may draw on that many chords is more than one; drawn again on the same stream, count and walk,
- * while its roles string is one of `others`, up to WALK_REDRAWS_MAX times (then kept).
+ * while its roles string is one of `others`, up to WALK_REDRAWS_MAX times (then kept). Marked `fallback` where the walk
+ * kept is walkOf's fallback.
  */
-function walkFor(type: SectionType, kind: keyof typeof WALK_CHORDS, key: KeyName, rand: () => number, others: readonly string[]): Written {
-  let written: Written | undefined;
-  for (let tries = 0; tries <= WALK_REDRAWS_MAX && (!written || others.includes(rolesOf(written))); tries += 1) {
+function walkFor(type: SectionType, kind: keyof typeof WALK_CHORDS, key: KeyName, rand: () => number, others: readonly string[]): WalkedType {
+  let walked: (Written & { fallback?: true }) | undefined;
+  for (let tries = 0; tries <= WALK_REDRAWS_MAX && (!walked || others.includes(rolesOf(walked))); tries += 1) {
     const count = chordCount(kind, rand());
     const cycle = passChoices(type, count).some((passes) => passes > 1);
-    written = plain(walkOf(type, key, BAND_UNTIL_DIAL, count, cycle, rand));
+    walked = walkOf(type, key, BAND_UNTIL_DIAL, count, cycle, rand);
   }
-  return written!;
+  return { written: plain(walked!), ...(walked!.fallback ? { fallback: true as const } : {}) };
 }
 
 /**
@@ -252,29 +255,32 @@ function walksFor(worldKey: string, place: number, shape: SongShape): Map<Sectio
   const verseRand = streamOf('verse');
   const verse = walkFor('verse', 'verse', pick(KEYS, verseRand()), verseRand, []);
   const chorusRand = streamOf('chorus');
-  const chorus = walkFor('chorus', 'chorus', keyMove(verse.key, BAND_UNTIL_DIAL, chorusRand), chorusRand, [rolesOf(verse)]);
+  const chorus = walkFor('chorus', 'chorus', keyMove(verse.written.key, BAND_UNTIL_DIAL, chorusRand), chorusRand, [rolesOf(verse.written)]);
   const bridgeRand = streamOf('bridge');
-  const bridge = walkFor('bridge', 'bridge', keyMove(chorus.key, BAND_UNTIL_DIAL, bridgeRand), bridgeRand, [rolesOf(verse), rolesOf(chorus)]);
-  walked.set('verse', { written: verse }).set('chorus', { written: chorus }).set('bridge', { written: bridge });
+  const bridge = walkFor('bridge', 'bridge', keyMove(chorus.written.key, BAND_UNTIL_DIAL, bridgeRand), bridgeRand, [
+    rolesOf(verse.written),
+    rolesOf(chorus.written),
+  ]);
+  walked.set('verse', verse).set('chorus', chorus).set('bridge', bridge);
 
   const introRand = streamOf('intro');
   if (introRand() < INTRO_VARIANT_ODDS) {
-    walked.set('intro', { written: plain(chorus), variant: 'chorus' });
+    walked.set('intro', { written: plain(chorus.written), variant: 'chorus' });
   } else {
-    const after = walked.get(besideIn(shape, 'intro', 1) ?? 'chorus')?.written ?? chorus;
-    walked.set('intro', { written: walkFor('intro', 'intro', after.key, introRand, []) });
+    const after = walked.get(besideIn(shape, 'intro', 1) ?? 'chorus')?.written ?? chorus.written;
+    walked.set('intro', walkFor('intro', 'intro', after.key, introRand, []));
   }
 
   const outroRand = streamOf('outro');
-  const before = walked.get(besideIn(shape, 'outro', -1) ?? 'chorus')?.written ?? chorus;
+  const before = walked.get(besideIn(shape, 'outro', -1) ?? 'chorus')?.written ?? chorus.written;
   if (outroRand() < OUTRO_VARIANT_ODDS) {
     walked.set('outro', { ...endedOf(before), variant: 'before' });
   } else {
     let own = walkFor('outro', 'outro', before.key, outroRand, []);
-    for (let redraws = 0; redraws < WALK_REDRAWS_MAX && !roleOf(own.roles[own.roles.length - 1])?.ends; redraws += 1) {
+    for (let redraws = 0; redraws < WALK_REDRAWS_MAX && !roleOf(own.written.roles[own.written.roles.length - 1])?.ends; redraws += 1) {
       own = walkFor('outro', 'outro', before.key, outroRand, []);
     }
-    walked.set('outro', endedOf(own));
+    walked.set('outro', { ...endedOf(own.written), ...(own.fallback ? { fallback: true as const } : {}) });
   }
   return walked;
 }
@@ -354,6 +360,7 @@ function sectionOf(type: SectionType, walked: WalkedType, passes: number): SongS
     passes,
     ...(walked.variant ? { variant: walked.variant } : {}),
     ...(walked.unended ? { unended: true as const } : {}),
+    ...(walked.fallback ? { fallback: true as const } : {}),
   };
 }
 
@@ -461,7 +468,7 @@ function songFrom(
   });
   if (ending !== 'outro' && chorus) {
     const passes = endingPasses(ending, chorus.written.roles.length);
-    sections[sections.length - 1] = { ...sectionOf('chorus', { written: chorus.written }, passes), ending };
+    sections[sections.length - 1] = { ...sectionOf('chorus', chorus, passes), ending };
   }
   const choruses = sections.flatMap((s, i) => (s.type === 'chorus' && !s.ending ? [i] : []));
   const rolledDouble = !draws.opener && ending === 'outro' && draws.doubled < DOUBLE_CHORUS_ODDS;

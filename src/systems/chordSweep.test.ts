@@ -3,6 +3,7 @@
 // ========================================
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  SWEEP_BPM,
   formatSweep,
   sweepChecks,
   sweepSong,
@@ -10,14 +11,20 @@ import {
   sweepWorld,
   sweepWorlds,
   type SlotReason,
+  type SweepChord,
   type SweepSection,
   type SweepSong,
   type SweepWorld,
 } from './chordSweep';
 import { SIM_SEED_COORDS } from './lifecycleSim';
-import { labelOf, stoneChord } from '../engine/chordWalk';
-import { setlistSize, songOf } from '../engine/songForm';
+import { fifthsBetween, labelOf, sharesChord, stoneChord } from '../engine/chordWalk';
+import { holdFor, setlistSize, songOf } from '../engine/songForm';
+import { roleOf, type KeyName } from '../data/chordRoles';
+import { BAND_UNTIL_DIAL, KEY_STEPS_BY_BAND } from '../constants';
 import { worldKeyOf } from '../utils/worldKey';
+
+/** Every check at 0. */
+const NO_FAULTS = { total: 0, eight: 0, spelling: 0, distinct: 0, move: 0, cycle: 0, join: 0, key: 0, repeat: 0 };
 
 /** Kryndara, one of the three preset worlds. */
 const KRYNDARA = '12:68';
@@ -39,6 +46,12 @@ const AS_WRITTEN: SlotReason[] = [
 const built = (role: string) => stoneChord(role, 'C');
 /** Its eight notes, a copy. */
 const notesOf = (role: string) => [...built(role).notes];
+
+/** Role `role` of `key` as the sweep reads a chord at `place`: the stepping stone's chord, the reasons as written. */
+const chordAt = (role: string, key: KeyName, place: number): SweepChord => {
+  const chord = stoneChord(role, key);
+  return { place, role, name: chord.name, notes: [...chord.notes], reasons: [...AS_WRITTEN], from: chord.from };
+};
 
 describe('sweepSong (Task 1)', () => {
   it('gives the opener of Kryndara as its seven sections, the joins included, each labelled by its written progression and its chords as built', () => {
@@ -127,8 +140,10 @@ describe('sweepWorld (Task 1)', () => {
 // THE CHECKS
 // ========================================
 
-/** A song of an intro and a chorus of four chords, for a check to be broken on. */
+/** A song of an intro and a chorus of four chords in C, for a check of the notes to be broken on: its walks are
+ *  moves of the table and its join direct, so only the notes given can fail. */
 function fixture(rows: string[][]): SweepSong {
+  const roles = ['I', 'IV', 'V', 'vi7'];
   return {
     worldKey: 'fixture',
     songIndex: 2,
@@ -138,19 +153,16 @@ function fixture(rows: string[][]): SweepSong {
       {
         type: 'intro',
         label: 'open',
+        written: { key: 'C', roles: ['V'] },
         passes: 1,
-        chords: [{ place: 0, name: built('I').name, notes: notesOf('I'), reasons: [...AS_WRITTEN] }],
+        chords: [chordAt('V', 'C', 0)],
       },
       {
         type: 'chorus',
         label: 'lift',
+        written: { key: 'C', roles },
         passes: 2,
-        chords: rows.map((notes, place) => ({
-          place,
-          name: built(['I', 'IV', 'V', 'ii7'][place]).name,
-          notes,
-          reasons: [...AS_WRITTEN],
-        })),
+        chords: rows.map((notes, place) => ({ ...chordAt(roles[place], 'C', place), notes })),
       },
     ],
   };
@@ -252,17 +264,14 @@ const sectionOf = (
 ): SweepSection => ({
   type,
   label,
+  written: { key: 'C', roles },
   passes: 1,
-  chords: roles.map((role, place) => ({
-    place,
-    name: built(role).name,
-    notes: notesOf(role),
-    reasons: [...AS_WRITTEN],
-  })),
+  chords: roles.map((role, place) => chordAt(role, 'C', place)),
   ...more,
 });
 
-/** One world of one song: a verse of `verse`, a chorus of `chorus` played twice, an outro. */
+/** One world of one song: a verse of `verse`, a chorus of `chorus` played twice, an outro; every move and join one
+ *  the table allows, so the checks pass. */
 const worldOf = (worldKey: string, verse: string, chorus: string): SweepWorld => ({
   worldKey,
   songs: [
@@ -274,7 +283,7 @@ const worldOf = (worldKey: string, verse: string, chorus: string): SweepWorld =>
       sections: [
         sectionOf('verse', verse, ['I', 'iii7']),
         sectionOf('chorus', chorus, ['IV', 'V'], { passes: 2 }),
-        sectionOf('outro', 'close', ['iii7', 'IV', 'ii7', 'I']),
+        sectionOf('outro', 'close', ['vi7', 'IV', 'ii7', 'I']),
       ],
     },
   ],
@@ -307,24 +316,25 @@ describe('formatSweep (Task 2)', () => {
     const at = (line: string) => lines.indexOf(line);
     const world = at('## 12:68');
     const song = at('song 1 · two-verses · ending outro');
-    const verse = at('  verse · home-walk · 1 pass');
-    const chorus = at('  chorus · lift · 2 passes');
-    const outro = at('  outro · close · 1 pass');
+    const verse = at('  home-walk · 1 pass');
+    const chorus = at('  lift · 2 passes');
+    const outro = at('  close · 1 pass');
     expect([world, song, verse, chorus, outro].every((i) => i >= 0)).toBe(true);
     expect(world).toBeLessThan(song);
     expect(song).toBeLessThan(verse);
     // Each section's chords follow it, one line a chord, in playing order.
     const chordLines = (from: number, count: number) => lines.slice(from + 1, from + 1 + count);
     const reasons = AS_WRITTEN.join(' · ');
+    // A chord's line (Task 19): its place, its role, its name, its notes, the reasons, and the move it came from.
     expect(chordLines(verse, 2).map((l) => l.trim().split(/\s{2,}/))).toEqual([
-      ['0', built('I').name, notesOf('I').join(' '), reasons],
-      ['1', built('iii7').name, notesOf('iii7').join(' '), reasons],
+      ['0', 'I', built('I').name, notesOf('I').join(' '), reasons, built('I').from],
+      ['1', 'iii7', built('iii7').name, notesOf('iii7').join(' '), reasons, built('iii7').from],
     ]);
     expect(verse + 3).toBe(chorus);
-    expect(chordLines(chorus, 2).map((l) => l.trim().split(/\s{2,}/)[1])).toEqual(['IV', 'V'].map((r) => built(r).name));
+    expect(chordLines(chorus, 2).map((l) => l.trim().split(/\s{2,}/)[2])).toEqual(['IV', 'V'].map((r) => built(r).name));
     expect(chorus + 3).toBe(outro);
-    expect(chordLines(outro, 4).map((l) => l.trim().split(/\s{2,}/)[1])).toEqual(
-      ['iii7', 'IV', 'ii7', 'I'].map((r) => built(r).name)
+    expect(chordLines(outro, 4).map((l) => l.trim().split(/\s{2,}/)[2])).toEqual(
+      ['vi7', 'IV', 'ii7', 'I'].map((r) => built(r).name)
     );
   });
 
@@ -342,10 +352,8 @@ describe('formatSweep (Task 2)', () => {
     ];
     const line = formatSweep([world])
       .split('\n')
-      .find((l) => l.trim().startsWith(`0  ${built('I').name}  `))!;
-    expect(
-      line.endsWith('back · colour · skeleton · back · colour · skeleton · back · colour')
-    ).toBe(true);
+      .find((l) => l.trim().startsWith('0  I '))!;
+    expect(line.trim().split(/\s{2,}/)[4]).toBe('back · colour · skeleton · back · colour · skeleton · back · colour');
   });
 
   it('marks a section that ends the song or doubles its chorus', () => {
@@ -359,8 +367,8 @@ describe('formatSweep (Task 2)', () => {
     ];
     const lines = formatSweep([world]).split('\n');
     expect(lines).toContain('song 1 · two-verses · ending fade');
-    expect(lines).toContain('  chorus · lift · 4 passes · doubled');
-    expect(lines).toContain('  chorus · lift · 3 passes · ending fade');
+    expect(lines).toContain('  lift · 4 passes · doubled');
+    expect(lines).toContain('  lift · 3 passes · ending fade');
   });
 
   it('prints every world in the order given, then the checks, then the tallies after the last world', () => {
@@ -378,7 +386,7 @@ describe('formatSweep (Task 2)', () => {
     expect(checks).toBeGreaterThan(second);
     expect(tallies).toBeGreaterThan(checks);
     // The second world's songs come before the checks.
-    expect(lines.indexOf('  verse · long-climb · 1 pass')).toBeLessThan(checks);
+    expect(lines.indexOf('  long-climb · 1 pass')).toBeLessThan(checks);
   });
 
   it('lists the failed checks by world, song, section and chord, and says so when none fail', () => {
@@ -413,7 +421,7 @@ describe('formatSweep (Task 2)', () => {
     const chordCount = worlds[0].songs
       .flatMap((s) => s.sections)
       .reduce((n, s) => n + s.chords.length, 0);
-    expect(lines.filter((l) => /^ {4}\d+ {2}[A-G]\S* {2}/.test(l))).toHaveLength(chordCount);
+    expect(lines.filter((l) => /^ {4}\d+ {2}\S+ +[A-G]\S* {2}/.test(l))).toHaveLength(chordCount);
   });
 });
 
@@ -489,21 +497,24 @@ describe('sweepTallies (Task 2)', () => {
     broken.songs[0].sections[2].chords[0].notes = ['C', 'E', 'G', 'D', 'B', 'C', 'E'];
     broken.songs[0].sections[2].chords[1].notes = ['C', 'E', 'G#b', 'D', 'B', 'C', 'E', 'G'];
     const tallies = sweepTallies([worldOf('12:68', 'home-walk', 'lift'), broken]);
-    expect(tallies.faults).toEqual({ total: 3, eight: 1, spelling: 1, distinct: 1 });
-    expect(sweepTallies([worldOf('12:68', 'home-walk', 'lift')]).faults).toEqual({
-      total: 0,
-      eight: 0,
-      spelling: 0,
-      distinct: 0,
-    });
+    expect(tallies.faults).toEqual({ ...NO_FAULTS, total: 3, eight: 1, spelling: 1, distinct: 1 });
+    expect(sweepTallies([worldOf('12:68', 'home-walk', 'lift')]).faults).toEqual(NO_FAULTS);
   });
 
   it('counts nothing over no worlds', () => {
     expect(sweepTallies([])).toEqual({
       worlds: 0,
       songs: 0,
+      bpm: SWEEP_BPM,
       labels: [],
-      faults: { total: 0, eight: 0, spelling: 0, distinct: 0 },
+      roles: [],
+      connectors: { total: 0, needed: 0, breath: 0, lifted: 0, borrowed: 0, pinned: 0 },
+      keyChanges: 0,
+      worldsWithNoKeyChange: 0,
+      fallbacks: 0,
+      unended: 0,
+      lengths: [],
+      faults: NO_FAULTS,
     });
   });
 
@@ -519,5 +530,287 @@ describe('sweepTallies (Task 2)', () => {
     expect(rows).toContain('| chorus | 2 | 1 | lift | 100.0 % | yes |');
     expect(rows).toContain('| verse | 2 | 2 | home-walk | 50.0 % | yes |');
     expect(lines.slice(from)).toContain('2 worlds, 2 songs; 0 checks failed.');
+  });
+});
+
+// ========================================
+// THE WALK SLICE'S COLUMNS, CHECKS AND TALLIES (Task 19)
+// ========================================
+
+/** A section of `type` in `key` playing `roles` (Task 19's fixtures), its chords as the stepping stone builds them. A
+ *  connector `switched` reads its first `at` roles in `from`; its label names both keys, as sweepSong's does. */
+function walkSection(type: SweepSection['type'], key: KeyName, roles: string[], more: Partial<SweepSection> = {}): SweepSection {
+  const switched = more.switched;
+  const label = switched ? `${type} ${switched.from}→${key} · ${roles.join(' ')}` : labelOf(type, { key, roles });
+  return {
+    type,
+    label,
+    written: { key, roles },
+    passes: 1,
+    chords: roles.map((role, place) => chordAt(role, switched && place < switched.at ? switched.from : key, place)),
+    ...more,
+  };
+}
+
+/** A song of a verse in C, then `rest`; every walk a move of the table. */
+const walkSong = (songIndex: number, shapeId: string, rest: SweepSection[], verse = ['I', 'ii7', 'V', 'vi7']): SweepSong => ({
+  worldKey: 'walks',
+  songIndex,
+  shapeId,
+  ending: 'outro',
+  sections: [walkSection('verse', 'C', verse, { passes: 2 }), ...rest],
+});
+
+/** The clean song: the verse, then a chorus in C on IV, which vi7 moves to. */
+const cleanChorus = (roles = ['IV', 'V', 'I', 'Isus'], more: Partial<SweepSection> = {}) =>
+  walkSection('chorus', 'C', roles, { passes: 2, keyFrom: 'C', ...more });
+
+/** Song A: the verse, a needed verseOutro from C to G (IV of C is bVII of G, which moves to V), a chorus in G. */
+const songA = () =>
+  walkSong(1, 'two-verses', [
+    walkSection('verseOutro', 'G', ['IV', 'V'], { connector: 'needed', switched: { from: 'C', at: 1 } }),
+    walkSection('chorus', 'G', ['I', 'IV', 'V', 'vi7'], { passes: 2, keyFrom: 'C' }),
+  ]);
+
+/** Song B: the verse, a breath in C (ii7 V, and V moves to IV), the chorus in C. */
+const songB = () => walkSong(2, 'bridge', [walkSection('verseOutro', 'C', ['ii7', 'V'], { connector: 'breath' }), cleanChorus()]);
+
+/** The faults of `song` as check, section and chord. */
+const faultsOf = (song: SweepSong) => sweepChecks(song).map((f) => ({ check: f.check, section: f.section, chord: f.chord }));
+
+describe('sweepSong reads the walk (Task 19)', () => {
+  it('gives each section its written progression, each chord its role and the move it came from, as the song has them', () => {
+    for (const index of [0, 1, 2]) {
+      const song = songOf(KRYNDARA, index);
+      const swept = sweepSong(KRYNDARA, index);
+      swept.sections.forEach((section, i) => {
+        const drawn = song.sections[i];
+        expect(section.written).toEqual(drawn.written);
+        expect(section.chords.map((c) => [c.role, c.from])).toEqual(drawn.chords.map((c) => [c.role, c.from]));
+        expect(section.connector).toBe(drawn.connector);
+        expect(section.switched).toEqual(drawn.switched);
+        expect(section.variant).toBe(drawn.variant);
+        expect(section.unended).toBe(drawn.unended);
+      });
+    }
+  });
+
+  it("labels a connector by both its keys where it switches, as the overlay's chord line does", () => {
+    const keys = SIM_SEED_COORDS.map(worldKeyOf);
+    const found = keys
+      .flatMap((key) => [0, 1, 2].map((i) => ({ key, i, song: songOf(key, i) })))
+      .flatMap(({ key, i, song }) => song.sections.map((s, at) => ({ key, i, at, s })))
+      .find(({ s }) => s.switched !== undefined)!;
+    const swept = sweepSong(found.key, found.i).sections[found.at];
+    expect(swept.label).toBe(`${found.s.type} ${found.s.switched!.from}→${found.s.written.key} · ${found.s.written.roles.join(' ')}`);
+  });
+
+  it("gives the chorus the verse's key and the bridge the chorus's, as keyFrom, and nothing else one", () => {
+    const keys = SIM_SEED_COORDS.map(worldKeyOf);
+    const songs = keys.flatMap((key) => Array.from({ length: 1 + setlistSize(key) }, (_, i) => sweepSong(key, i)));
+    let bridges = 0;
+    for (const song of songs) {
+      const keyOf = (type: string) => song.sections.find((s) => s.type === type && s.connector === undefined)?.written.key;
+      for (const section of song.sections) {
+        const expected =
+          section.connector !== undefined ? undefined : section.type === 'chorus' ? keyOf('verse') : section.type === 'bridge' ? keyOf('chorus') : undefined;
+        expect(section.keyFrom, `${song.worldKey} song ${song.songIndex} ${section.type}`).toBe(expected);
+        if (section.type === 'bridge') bridges++;
+      }
+    }
+    expect(bridges).toBeGreaterThan(10);
+  });
+});
+
+describe('sweepChecks: the walk slice checks (Task 19)', () => {
+  it('lists nothing on the clean fixture songs: a direct join, a needed connector and a breath', () => {
+    expect(faultsOf(walkSong(1, 'two-verses', [cleanChorus()]))).toEqual([]);
+    expect(faultsOf(songA())).toEqual([]);
+    expect(faultsOf(songB())).toEqual([]);
+  });
+
+  it('a move off the table fails move alone, on the chord it moves to', () => {
+    // iii7 does not move to V.
+    expect(faultsOf(walkSong(1, 'two-verses', [cleanChorus()], ['I', 'iii7', 'V', 'vi7']))).toEqual([{ check: 'move', section: 0, chord: 2 }]);
+  });
+
+  it('a role the table lacks fails move alone, and names it', () => {
+    const song = walkSong(1, 'two-verses', [cleanChorus()]);
+    song.sections[0] = { ...song.sections[0], written: { key: 'C', roles: ['I', 'ii7', 'V', 'vii'] } };
+    const faults = sweepChecks(song);
+    expect(faults.map((f) => [f.check, f.section, f.chord])).toEqual([['move', 0, 3]]);
+    expect(faults[0].detail).toContain('vii');
+  });
+
+  it('a section of two passes whose last chord does not lead to its first fails cycle alone, on its last chord', () => {
+    expect(faultsOf(walkSong(1, 'two-verses', [cleanChorus()], ['I', 'IV', 'V', 'I']))).toEqual([{ check: 'cycle', section: 0, chord: 3 }]);
+    // The same walk played once needs no cycle.
+    const once = walkSong(1, 'two-verses', [cleanChorus()], ['I', 'IV', 'V', 'I']);
+    once.sections[0] = { ...once.sections[0], passes: 1 };
+    expect(faultsOf(once)).toEqual([]);
+  });
+
+  it('a join neither direct nor connected fails join alone, on the arriving chord', () => {
+    // vi7 does not move to V7, in C read either way.
+    const faults = sweepChecks(walkSong(1, 'two-verses', [cleanChorus(['V7', 'vi7', 'IV', 'I'])]));
+    expect(faults.map((f) => [f.check, f.section, f.chord])).toEqual([['join', 1, 0]]);
+    expect(faults[0].detail).toContain(`${built('vi7').name} → ${built('V7').name}`);
+  });
+
+  it("a connector whose last chord does not lead to the arriving first fails join, on the connector's last chord", () => {
+    const song = songA();
+    // The connector ends on V of G, which does not move to ii7.
+    song.sections[2] = walkSection('chorus', 'G', ['ii7', 'V', 'I', 'vi7'], { passes: 2, keyFrom: 'C' });
+    expect(faultsOf(song)).toEqual([{ check: 'join', section: 1, chord: 1 }]);
+  });
+
+  it("a needed connector's first chord must follow the leaving chord; a breath's need not", () => {
+    // vi7 of C does not move to V of C.
+    const needed = walkSong(1, 'two-verses', [walkSection('verseOutro', 'C', ['V7', 'I'], { connector: 'needed' }), cleanChorus()]);
+    expect(faultsOf(needed)).toEqual([{ check: 'move', section: 1, chord: 0 }]);
+    const breath = walkSong(1, 'two-verses', [walkSection('verseOutro', 'C', ['V7', 'I'], { connector: 'breath' }), cleanChorus()]);
+    expect(faultsOf(breath)).toEqual([]);
+  });
+
+  it('two choruses in a row are one section loop: their join is not checked, even where the last does not lead to the first', () => {
+    // V7 does not move to IV; played once, neither chorus needs to cycle.
+    const once = cleanChorus(['IV', 'V', 'I', 'V7'], { passes: 1 });
+    expect(roleOf('V7')!.next).not.toContain('IV');
+    expect(faultsOf(walkSong(1, 'two-verses', [once, { ...once, ending: 'thin' }]))).toEqual([]);
+  });
+
+  it('a key move further round the circle of fifths than the band allows fails key alone, on the first chord', () => {
+    const max = KEY_STEPS_BY_BAND[BAND_UNTIL_DIAL];
+    expect(fifthsBetween('Gb', 'C')).toBeGreaterThan(max);
+    const faults = sweepChecks(walkSong(1, 'two-verses', [cleanChorus(undefined, { keyFrom: 'Gb' })]));
+    expect(faults.map((f) => [f.check, f.section, f.chord])).toEqual([['key', 1, 0]]);
+    expect(faults[0].detail).toContain('Gb→C');
+    // Within the band and sharing a chord: no fault.
+    expect(sharesChord('F', 'C')).toBe(true);
+    expect(faultsOf(walkSong(1, 'two-verses', [cleanChorus(undefined, { keyFrom: 'F' })]))).toEqual([]);
+  });
+
+  it('a chord that repeats the one before it fails repeat alone, not move as well', () => {
+    expect(roleOf('V')!.next).not.toContain('V');
+    expect(faultsOf(walkSong(1, 'two-verses', [cleanChorus()], ['I', 'V', 'V', 'vi7']))).toEqual([{ check: 'repeat', section: 0, chord: 2 }]);
+  });
+
+  it('lists the same chord across a connector key switch as a repeat: V of C then I of G is G twice', () => {
+    const song = songA();
+    song.sections[1] = walkSection('verseOutro', 'G', ['V', 'I'], { connector: 'breath', switched: { from: 'C', at: 1 } });
+    song.sections[2] = walkSection('chorus', 'G', ['IV', 'V', 'I', 'vi7'], { passes: 2, keyFrom: 'C' });
+    expect(faultsOf(song)).toEqual([{ check: 'repeat', section: 1, chord: 1 }]);
+  });
+
+  it('lists nothing over the opener and setlist of every one of the 121 grid worlds', () => {
+    const faults = SIM_SEED_COORDS.map(worldKeyOf).flatMap((key) => sweepWorld(key).songs.flatMap(sweepChecks));
+    expect(faults).toEqual([]);
+  });
+});
+
+describe('formatSweep: the walk slice lines (Task 19)', () => {
+  const lines = () => formatSweep([{ worldKey: 'walks', songs: [songA(), songB()] }]).split('\n');
+
+  it('prints a drawn section as its label, its passes and, for a chorus or a bridge, its key move', () => {
+    expect(lines()).toContain('  verse in C · I ii7 V vi7 · 2 passes');
+    expect(lines()).toContain('  chorus in G · I IV V vi7 · 2 passes · key moved C→G (one step; shares C)');
+    expect(lines()).toContain('  chorus in C · IV V I Isus · 2 passes · key kept');
+  });
+
+  it('prints a connector as its label and its reason, the leaving and arriving chords named', () => {
+    const am7 = built('vi7').name;
+    expect(lines()).toContain(`  ↳ verseOutro C→G · IV V · needed (no move ${am7} → G)`);
+    expect(lines()).toContain(`  ↳ verseOutro in C · ii7 V · breath (${am7} → ${built('IV').name} is direct)`);
+  });
+
+  it('marks a lifted and a borrowed connector, an intro and an outro that play another section, an unended outro and a fallback', () => {
+    const song = walkSong(1, 'two-verses', [
+      walkSection('verseOutro', 'C', ['ii7', 'V'], { connector: 'lifted' }),
+      cleanChorus(undefined, { fallback: true }),
+      walkSection('chorusOutro', 'C', ['I', 'Isus'], { connector: 'borrowed' }),
+      walkSection('outro', 'C', ['IV', 'V'], { variant: 'before', unended: true }),
+    ]);
+    song.sections.unshift(walkSection('intro', 'C', ['IV', 'V', 'I', 'Isus'], { passes: 2, variant: 'chorus' }));
+    const printed = formatSweep([{ worldKey: 'walks', songs: [song] }]).split('\n');
+    expect(printed).toContain('  intro in C · IV V I Isus · 2 passes · (the chorus, plainer)');
+    expect(printed.find((l) => l.startsWith('  ↳ verseOutro in C · ii7 V · lifted'))).toBeDefined();
+    expect(printed).toContain('  chorus in C · IV V I Isus · 2 passes · key kept · fallback');
+    expect(printed.find((l) => l.startsWith('  ↳ chorusOutro in C · I Isus · borrowed'))).toBeDefined();
+    expect(printed).toContain('  outro in C · IV V · 1 pass · (the section before, ended) · unended');
+    // And the marks are listed after the checks, by world, song and section.
+    const marks = printed.slice(printed.indexOf('## Marks'));
+    expect(marks).toContain('- walks · song 1 · section 3 (chorus) · fallback');
+    expect(marks).toContain('- walks · song 1 · section 5 (outro) · unended');
+  });
+
+  it('says so when nothing is marked', () => {
+    const printed = lines();
+    expect(printed[printed.indexOf('## Marks') + 2]).toBe('None.');
+  });
+});
+
+describe('sweepTallies: the walk slice tallies (Task 19)', () => {
+  it('counts a needed and a breath connector, one key change and the worlds with none', () => {
+    const tallies = sweepTallies([
+      { worldKey: 'walks', songs: [songA(), songB()] },
+      { worldKey: 'kept', songs: [songB()] },
+    ]);
+    expect(tallies.connectors).toEqual({ total: 3, needed: 1, breath: 2, lifted: 0, borrowed: 0, pinned: 0 });
+    expect(tallies.keyChanges).toBe(1);
+    expect(tallies.worldsWithNoKeyChange).toBe(1);
+  });
+
+  it("counts a role's picks by type, a song once for each label it plays, and the histogram sums to the picks", () => {
+    const tallies = sweepTallies([{ worldKey: 'walks', songs: [songA(), songB()] }]);
+    const chorus = tallies.roles.find((t) => t.type === 'chorus')!;
+    // Song A's chorus I IV V vi7 and song B's IV V I Isus.
+    expect(chorus.picks).toBe(8);
+    expect(chorus.roles).toEqual([
+      { role: 'I', picks: 2, share: 0.25 },
+      { role: 'IV', picks: 2, share: 0.25 },
+      { role: 'V', picks: 2, share: 0.25 },
+      { role: 'Isus', picks: 1, share: 0.125 },
+      { role: 'vi7', picks: 1, share: 0.125 },
+    ]);
+    for (const type of tallies.roles) expect(type.roles.reduce((n, r) => n + r.picks, 0)).toBe(type.picks);
+    // A chorus played twice in one song is one label: its roles count once.
+    const twice = songB();
+    twice.sections.push(cleanChorus());
+    expect(sweepTallies([{ worldKey: 'walks', songs: [twice] }]).roles.find((t) => t.type === 'chorus')!.picks).toBe(4);
+    expect(tallies.roles.map((t) => t.type)).toEqual(['verse', 'verseOutro', 'chorus']);
+  });
+
+  it('counts the fallbacks and the unended outros, a section once a song', () => {
+    const song = songB();
+    song.sections = [...song.sections.slice(0, 2), cleanChorus(undefined, { fallback: true }), cleanChorus(undefined, { fallback: true })];
+    song.sections.push(walkSection('outro', 'C', ['IV', 'V'], { unended: true }));
+    const tallies = sweepTallies([{ worldKey: 'walks', songs: [song] }]);
+    expect(tallies.fallbacks).toBe(1);
+    expect(tallies.unended).toBe(1);
+  });
+
+  it("gives each shape's songs in bars at the sweep's tempo, chords by passes by the hold", () => {
+    // Song A: 4 × 2 + 2 + 4 × 2 = 18 chords; song B the same.
+    const worlds = [{ worldKey: 'walks', songs: [songA(), songB(), { ...songB(), songIndex: 3, sections: songB().sections.slice(0, 1) }] }];
+    expect(SWEEP_BPM).toBe(100);
+    expect(sweepTallies(worlds).bpm).toBe(SWEEP_BPM);
+    expect(sweepTallies(worlds).lengths).toEqual([
+      { shapeId: 'two-verses', songs: 1, bars: { least: 36, median: 36, most: 36 } },
+      { shapeId: 'bridge', songs: 2, bars: { least: 16, median: 16, most: 36 } },
+    ]);
+    expect(holdFor(200)).toBe(4);
+    expect(sweepTallies(worlds, 200).lengths[0].bars).toEqual({ least: 72, median: 72, most: 72 });
+  });
+
+  it('prints the connectors, the key changes, the fallbacks, the roles against 40 % and the lengths', () => {
+    const text = formatSweep([{ worldKey: 'walks', songs: [songA(), songB()] }]);
+    const lines = text.split('\n').slice(text.split('\n').indexOf('## Tallies'));
+    expect(lines).toContain('Connectors: 2, 1.00 a song: needed 1, breath 1, lifted 0, borrowed 0, pinned 0.');
+    expect(lines).toContain('Key changes: 1, 0.50 a song; worlds with no key change: 0 of 1.');
+    expect(lines).toContain('Fallbacks: 0; unended outros: 0.');
+    expect(lines).toContain('| Type | Picks | Roles, most picked first | Most picked | Its share | Over 40 % |');
+    expect(lines).toContain('| chorus | 8 | I 25.0 %, IV 25.0 %, V 25.0 %, Isus 12.5 %, vi7 12.5 % | I | 25.0 % | no |');
+    expect(lines).toContain(`| Shape | Songs | Bars at ${SWEEP_BPM} BPM (least, median, most) |`);
+    expect(lines).toContain('| two-verses | 1 | 36, 36, 36 |');
   });
 });
