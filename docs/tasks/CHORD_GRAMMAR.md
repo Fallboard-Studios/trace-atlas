@@ -16,8 +16,8 @@ round until it settles), Task 35 (the bridge column: the leaving row on a hold's
 and Task 36 (the chord line's ` · leaving` tail, the bridge note in slot 5, Crawford 2026-12-09) and Task 36a (each
 chord's slot order drawn, CLAUDE.md's guardrail changed on his word; slots 2 to 4, when they reorder, keep the chord
 before's notes in place, his second note the same day) and Task 37 (the sweep's dial columns and band checks, the
-leaving rows read as `chordAt` plays them) on `feature/chord-dial`, stacked on `feature/chord-recipe`; next, Task 38
-(the runs and the browser).** Before that:
+leaving rows read as `chordAt` plays them) and Task 38 (the runs and the browser looks, Results "Gate R4") on
+`feature/chord-dial`, stacked on `feature/chord-recipe`; next, Task 39 (the docs).** Before that:
 Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
 Checkpoints A to D reviewed with Crawford and his strikes built (Task 23, Results "Gate R2 decisions"). Phase 2 found four things for
@@ -2533,7 +2533,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   the run exited 1 with nothing printed, as Tasks 36 and 36a's did. The three 3,000-key sweeps at 3.70, 3.23 and 3.43
   s. Types clean; lint 0 errors, the 4 known warnings.
 
-- [ ] **Task 38: the runs and the browser**
+- [x] **Task 38: the runs and the browser**
 
   **Description:** `npm run sketch:chords` into Results under "Gate R4", with the §5.5 lines read off the tallies
   (no label over 5 % of its type's songs; no role over 40 % of its type's picks; key kept at more than half the
@@ -2547,7 +2547,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   **Proof:** Run and Look.
 
   **Acceptance criteria:**
-  - [ ] Results holds the tallies, the §5.5 lines met or missed, the cost pairs, and one line per browser check.
+  - [x] Results holds the tallies, the §5.5 lines met or missed, the cost pairs, and one line per browser check.
 
   **Verification:** the runs and looks, recorded; a look not done this session is flagged at the checkpoint.
 
@@ -2556,6 +2556,18 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   **Files:** none (Results)
 
   **Estimated scope:** S
+
+  **As built:** Results, "Gate R4". The sweep: 0 checks failed; §5.5's four lines met (the key kept at 379 of the 576
+  joins that could move it, counted by a scratchpad script, since the tallies print only the changes). The cost
+  pair is against `feature/chord-recipe` (bc07792a), the slice's base, with a second step-read row one world at a time,
+  because Task 20's loop reads 121 worlds' songs through the song memo Task 32 bounded at 256 and rebuilds them. Five
+  looks, headless and muted, every one done; **nothing was heard**, so the two pins' "heard" is the notes the engine
+  scheduled, read against the chord line (flagged for the checkpoint; the listening is Gate L's). Past the Files: the
+  harness's header comment, as Task 37 handed it on (no behaviour, no test). Things for Crawford at Gate R4, each in
+  Results: **the voice-led back slots gather onto one note** (505 chords, 117 sections with every chord so); **a theme
+  change on a paused world slips the section index** where the new bands lay other connectors (Task 33's item, seen:
+  Kryndara's last chorus cut to four bars under Float); 47 `AudioContext is "suspended"` warnings across one pause
+  and none across another, not chased. Not rerun: `npm run sketch:songs` (the shapes' bars are in the sweep's tallies).
 
 - [ ] **Task 39: the docs, CLAUDE.md on his word, the spec's "As built"**
 
@@ -2936,6 +2948,145 @@ the plainer intro's at one; 264 under twelve names, `E7b9` 32, `C7b9` 33, `A7b9`
 22, `G#7b9` 21, `G7b9` 19, `D#7b9` 18, `F#7b9` 18, `D7b9` 12, `F7b9` 12. The dominant 7 row of Gate R3's slot table
 drops from 2,076 to 1,832 (`III7`'s 244 gone to its own line); the intro's one-colour line holds at 497, `III7`'s
 20 among them, since at one colour a 7♭9 reads as a plain seventh chord.
+
+### Gate R4
+
+Task 38's runs and looks on `feature/chord-dial` at a1f70f76 (Task 37), 2026-12-09.
+
+**The sweep.** `npm run sketch:chords`: the three presets and the first hundred grid worlds, Classic's bands, 100 BPM
+(a hold of 2), each section at its own dial and band, its chords voiced at its band's colours, voice-led, in their
+drawn slot orders, with the leaving rows `chordAt` plays. The whole of it is `scripts/sketch/out/chord-sweep.md`, his
+to read. The harness's header comment, which still said the bands were not read and the tempo gave only the lengths,
+now says what it reads (Task 37's note).
+
+103 worlds, 458 songs; 0 checks failed: none of the fifteen, the four Task 37 added (`distance`, `colours`, `bridge`,
+`ladder`) among them. No marks.
+Connectors: 889, 1.94 a song: needed 613, breath 276, lifted 0, borrowed 0, pinned 0.
+Key changes: 197, 0.43 a song; worlds with no key change: 15 of 103.
+Fallbacks: 0; unended outros: 0.
+Sections by band: low 403, mid 1,961, high 936.
+Leaving rows: 856 on 836 chords; by move: `V → vi7` 321, `I → ii7` 315, `IV → V` 220.
+Chords by slot order: the recipe's 7,101, root and fifth swapped 1,191, the upper slots reordered 4,439, both 772.
+
+| Type | Songs | Labels | Most shared | Its share | Over 5 % |
+|---|---|---|---|---|---|
+| intro | 341 | 341 | intro in A · I IV ii7 V IV | 0.3 % | no |
+| verseIntro | 137 | 118 | verseIntro in A · V I | 2.2 % | no |
+| verse | 458 | 457 | verse in Db · Isus V I V | 0.4 % | no |
+| verseOutro | 240 | 237 | verseOutro in F · iii7 IV | 2.1 % | no |
+| chorusIntro | 91 | 87 | chorusIntro in Ab · I V | 2.2 % | no |
+| chorus | 458 | 454 | chorus in B · bV7 vi7 ii7 IV | 0.4 % | no |
+| chorusOutro | 292 | 273 | chorusOutro in E · V I | 1.4 % | no |
+| bridge | 119 | 115 | bridge in Ab · II7 bV7 I vi7 | 1.7 % | no |
+| outro | 356 | 353 | outro in A · V7 vi7 V Isus | 0.6 % | no |
+
+| Type | Picks | Roles, most picked first | Most picked | Its share | Over 40 % |
+|---|---|---|---|---|---|
+| intro | 1572 | I 20.0 %, IV 16.0 %, vi7 13.9 %, V 11.3 %, bVII 8.4 %, ii7 7.7 %, Isus 7.0 %, V7 6.5 %, bV7 5.9 %, II7 2.1 %, bVI 1.1 %, III7 0.2 % | I | 20.0 % | no |
+| verseIntro | 274 | I 21.2 %, IV 19.0 %, V 13.5 %, ii7 12.0 %, vi7 10.9 %, bVII 6.2 %, Isus 4.7 %, iii7 4.7 %, V7 3.3 %, bV7 2.9 %, II7 1.1 %, bIII 0.4 % | I | 21.2 % | no |
+| verse | 2297 | I 21.6 %, IV 14.8 %, vi7 14.6 %, ii7 11.2 %, V 11.1 %, Isus 7.8 %, V7 6.6 %, bV7 6.3 %, iii7 5.8 %, III7 0.1 %, VI 0.1 % | I | 21.6 % | no |
+| verseOutro | 544 | I 19.9 %, IV 16.4 %, vi7 12.7 %, V 11.4 %, ii7 8.6 %, bVII 8.3 %, iii7 6.6 %, Isus 5.0 %, V7 4.0 %, bV7 2.4 %, II7 2.0 %, VI 1.3 %, bVI 0.7 %, bIII 0.6 %, III7 0.2 % | I | 19.9 % | no |
+| chorusIntro | 182 | I 18.7 %, vi7 14.8 %, ii7 13.2 %, IV 11.5 %, V 11.5 %, iii7 7.1 %, bVII 6.0 %, Isus 4.4 %, bV7 3.8 %, II7 2.7 %, V7 2.2 %, bVI 1.6 %, III7 1.1 %, VI 0.5 %, bIII 0.5 % | I | 18.7 % | no |
+| chorus | 2287 | I 18.9 %, IV 15.5 %, vi7 13.1 %, V 11.7 %, bVII 8.9 %, ii7 7.5 %, Isus 7.3 %, V7 6.2 %, bV7 6.2 %, II7 2.4 %, bVI 1.6 %, III7 0.6 % | I | 18.9 % | no |
+| chorusOutro | 674 | I 19.6 %, IV 19.0 %, vi7 13.4 %, V 11.7 %, ii7 8.9 %, bVII 6.2 %, Isus 5.2 %, V7 5.2 %, iii7 4.0 %, bV7 3.7 %, II7 1.8 %, bVI 0.7 %, bIII 0.4 %, III7 0.1 % | I | 19.6 % | no |
+| bridge | 476 | I 16.6 %, vi7 14.1 %, IV 13.7 %, ii7 12.0 %, V 11.1 %, bVII 6.5 %, V7 6.1 %, iii7 5.7 %, Isus 5.3 %, bV7 5.0 %, II7 2.5 %, bVI 1.1 %, VI 0.2 %, bIII 0.2 % | I | 16.6 % | no |
+| outro | 1679 | I 23.2 %, vi7 16.6 %, IV 15.4 %, V 9.1 %, Isus 8.6 %, bV7 6.4 %, ii7 6.4 %, V7 6.0 %, bVII 5.0 %, II7 1.4 %, bVI 0.9 %, iii7 0.7 %, III7 0.2 % | I | 23.2 % | no |
+
+| Shape | Songs | Bars at 100 BPM (least, median, most) |
+|---|---|---|
+| opener | 103 | 92, 116, 152 |
+| two-verses | 119 | 118, 156, 212 |
+| bridge | 119 | 108, 146, 200 |
+| back-to-verse | 117 | 72, 98, 136 |
+
+Against Gate R3 (every section at `high`), read off the tallies, not judged: the breath connectors rose from 110 to
+276 (the low and mid bands breathe at 0.4 and 0.25 against high's 0.1) and the needed ones fell from 739 to 613; the
+far roles thinned (`III7` 0.1 % to 1.1 % of a type's picks, from 0.8 % to 3.0 %; `VI` 1.3 % at most, from 3.4 %;
+`bVI` 1.6 % at most, from 7.6 %), so `I` is now every type's most picked role; key changes held (197, from 198). The
+bars moved by a few either way.
+
+**Spec §5.5's lines, read off the tallies:**
+- **No label over 5 % of its type's songs: met.** The most shared is 2.2 % (`verseIntro in A · V I`, `chorusIntro in
+  Ab · I V`).
+- **No role over 40 % of its type's picks: met.** The most is `I` in the outro, 23.2 %.
+- **The key kept at more than half the joins that could move it: met.** Counted from the sweep's worlds (a scratchpad
+  `kept.ts` over `sweepWorlds`: each song's chorus join from the verse and bridge join from the chorus, once a song,
+  by the band its walk reads): 577 joins, 197 moved, 380 kept (65.9 %). One is in the low band, which cannot move a
+  key; of the 576 that could, 379 kept (65.8 %, against `KEY_KEPT_ODDS` 2/3): mid 297 of 449, high 82 of 127.
+- **Fallbacks listed: none** (0 under Classic; Task 37 swept the twelve other themes' bands with 0 checks failed).
+
+**Read off the notes, for his read (not a check, not judged): the voice-led back slots gather onto one note.** Task
+34 leads slots 5 to 7 each to the nearest front tone from the chord before's (ties down), and a cycle is gone round
+until it settles; slots that land on one note stay together after. Over the sweep's 13,503 chords (a scratchpad
+`back.ts` over `sweepWorlds`, one pass of every section), slots 5 to 7 hold three notes in 7,029 (52 %), two in 5,969
+(44 %) and one in 505 (3.7 %); at one colour 430 of 5,695 are one note (7.6 %) and 4,143 two (72.7 %). In 117 of
+3,300 sections every chord's back slots are one note: Kryndara's second song's verse in G at one colour is `G G G`,
+`G# G# G#`, `G G G`, `G G G`, `F# F# F#`, `G G G` in slots 5 to 7. On `feature/chord-recipe` (bc07792a), before
+Task 34, every chord's back slots were three notes (root, third, fifth). The `distinct` check counts the whole
+chord's notes, so these pass it.
+
+**The cost,** in one session, one run at a time, alternating, each twice: Task 20's scratchpad `cost.ts` unchanged
+under `vite-node`, on `feature/chord-recipe`'s bc07792a (the slice's base: Gate R3's strike in, every section at
+`high`) in a worktree, then on the branch.
+
+| | `feature/chord-recipe` (bc07792a) | the branch (a1f70f76, the dial) |
+|---|---|---|
+| `songOf`, a world's opener and setlist, µs (mean; median; p90; longest) | 811.2; 698.0; 999.4; 5,499.2, then 811.8; 724.2; 1,005.1; 5,551.9 | 2,114.6; 1,928.8; 2,541.2; 6,989.8, then 2,110.8; 1,903.3; 2,679.2; 6,132.1 |
+| The chord a step reads, µs a call (`chordAt`), Task 20's loop: 121 worlds' frames in one pass | 0.842, then 0.863 | 3.289, then 3.327 |
+| The same, one world at a time: each world's frames read once untimed, then the least of five timed passes (scratchpad `cost-step.ts`) | 0.771, then 0.773 | 1.514, then 1.530 |
+
+`songOf` is about 2.6 times the slice's base, 2.1 ms for a world's opener and setlist, once a world and theme (it
+is memoised); Task 36a's own A/B put the slot order at +45 % of a song, and Tasks 32 to 35 the rest. The chord a step
+reads is about 3.9 times in Task 20's loop, but that loop reads about 600 songs over 121 worlds through the song memo
+Task 32 bounded at 256 (`SONG_MEMO_MAX`), so it rebuilds songs as it goes; one world at a time, as the app plays, it
+is about 2 times (1.5 µs a call). Where the rest goes was not traced. No bar: reported.
+
+**In the browser.** Looked at, not listened to: each on the dev server (`npx vite --port 5199`) or the built app
+served (`npx vite preview`), in a headless Chrome with its sound muted, driven by scratchpad scripts on
+`scripts/perf/cdp-lib.mjs`'s `withChrome` that click the rocker and the off screen's rows and read the overlay's song
+and chord lines each time they change. Kryndara loads under Classic at 89 BPM, a hold of 2 as at the sweep's 100, so
+the sweep's page for `12:68` holds its leaving rows too. **Nothing here was heard: the listening is Gate L's**; where a
+check says "heard" the notes the engine scheduled were read instead (a wrap on `AudioEngine.scheduleNote`).
+- **A world's own songs, through a key change and connectors** (`?seed=kr1nd4ra&x=12&y=68&debug`, 9 minutes): song 0
+  whole (eight sections, a needed `chorusIntro`, a breath `chorusOutro`, a needed `verseOutro`), the two-bar break,
+  and song 1 to the tenth bar of its chorus: `verseIntro in G`, `verse in G`, `verseOutro G→D · V IV`, `chorus in D`
+  with the key moved, and its leaving row `D A F# E B D# D E · leaving` on `I`'s second bar. All 190 changes of the
+  chord line were found on the sweep's page for `12:68`, each its section's label, role, name and eight notes, or on a
+  leaving bar its leaving row (a scratchpad matcher, which failed both rows of a doctored copy).
+- **`?pin=verse:A:I-ii7-V-I`:** the song starts on the opener's verse, its line ending ` · pin verse:A:I-ii7-V-I`
+  and the chord line walking `I A · A E C# B F# A C# E`, `ii7 Bm7`, `V E`, `I A`, with the leaving row `A E C# B F#
+  A# C# E · leaving` on `I`'s second bar (`#1` from I → ii7) and none on the last `I` (`I → I` comes round, which the
+  table lacks; the console warns so, as Gate R2 decided). All 1,135 notes scheduled in its 17 bars are pitch classes
+  of the chord the line shows on their bar, the bridge `A#` with `A` on the leaving bars.
+- **`?pin=verseOutro:A:ii7-V7`:** the song starts on the pinned connector, its line ending ` · pin
+  verseOutro:A:ii7-V7`, `ii7 Bm7` then `V7 E7`, then Kryndara's own chorus in D as the sweep's page prints it. All
+  931 notes scheduled in its 13 bars are pitch classes of the chord on their bar.
+- **The tempo across the hold edge, 79 to 80 BPM** (through the audio store's `setBPM`, the action the tempo slider
+  calls; not a dragged slider): a section is laid at the tempo of its first bar and keeps its hold (`songForm.ts`'s
+  lay reads `holdFor(env.bpm)`), and the world's first section is laid when it spawns, at its own 89. With 79 set
+  before the power-on and the pin `chorus:D:IV-V-vi7-V,verse:A:I-ii7-V-I`: the chorus played at its spawn hold of 2,
+  then the `chorusOutro` and the pinned verse were laid at a hold of 1, and the verse's `I → ii7` played no leaving
+  row in its 16 bars. 80 set on the verse's third bar: the verse kept its hold of 1 to its end, and the pinned chorus
+  after it was laid at a hold of 2 with both its leaving rows, `G D A B E G# B D · leaving` (`#4`, IV → V) and `E A F#
+  B C# A# B C# · leaving` (`#5`, V → vi7). So the leaving row arrives with the first section laid after the drag. (A
+  first try set 79 after the spawn and saw only the spawn's hold of 2; and with three headless Chromes running at
+  once the bars ran about a third slow, so the tempos are read off the store and the holds, not the clock.)
+- **A theme change on a live world:** the rocker's Power off (the world paused), the off screen's theme row, Power on.
+  **Shatter** clicked on the intro's third bar: on the resume the intro's chords changed at once, on the same bar,
+  to Shatter's high band at two colours (`V A · A E B C# C# A C# A` → `A E B F# C# B E F#`), and the chorusIntro after
+  it played Shatter's voicing (`V A · A E F# C# B B E F#`); the tempo moved 89 → 135, the section's laid hold kept. **Float** clicked on the first
+  bar of Classic's `verseOutro` (section 6 of 8; Float's song lays no connector there, 7 sections): on the resume the
+  line read `chorus 6/7 · bar 1/4`, Float's last chorus (`I bVII I bVII`), for the four bars laid for the connector,
+  two of its four chords, then the outro (7/7) at a hold of 1 (Float's 56 BPM). `chordAt` reads the same
+  `songOf(…).sections[index]`, so the engine played what the line shows. **So a theme change reaches the playing
+  section's chords at once, not the next section's, and where the new bands lay other connectors the section index
+  slips: here the song's last chorus was cut to four bars.** Task 33 named this (its first Gate R4 item: the laid
+  section remembers no bands, a `SongState` change not made); this is it seen. Not chased; his call.
+  Across the Shatter pause the console warned 47 times `The AudioContext is "suspended". Invoke Tone.start() from a
+  user action…` (none in the Float run, whose pause was the same); not chased.
+- **`npm run build` served with `?pin=verse:A:I-ii7-V-I&debug`:** no pin. The song starts on its own intro (`song 0
+  · intro 1/8`, `intro in D · bVII C · C G E E D G D G`, as the dev server plays it unpinned), no ` · pin` tail and
+  no pin warning. The build exits 0 with its usual over-500 kB chunk note.
 
 ## Risks and Mitigations
 
