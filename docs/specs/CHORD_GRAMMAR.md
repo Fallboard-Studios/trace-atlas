@@ -63,7 +63,8 @@ chorus). This spec adds these, each plain:
   what the pin takes.
 - **A chord** is a role in a key: a name (`Bm7`) and eight notes built by **the recipe** for its quality. **The
   skeleton** is slots 0 to 2 (the bass, the fifth, the third or fourth); **the colours** are slots 3 and 4; **the back
-  slots** are 5 to 7, voice-led from the chord before.
+  slots** are 5 to 7, colour and passing tones, each keeping the chord before's note on a draw (§1.9, Tasks 38a and
+  38b).
 - **A chord tone** is a note of the chord's own name; **a bridge tone** is a written note, off key allowed, that sits
   in the back slots on a chord's last bar to lead into the next chord. **The ladder** is a chord's distinct chord
   tones in rising order, which the chairs and the pitch step walk.
@@ -372,13 +373,23 @@ colours.
 - **Slots 3 and 4 are the colours the dial admits** (§1.6): one colour fills slot 3 and slot 4 repeats the third
   (or fourth); two colours fill both. So every chord has four or five distinct notes; the table test's four to six
   holds.
-- **Slots 5 to 7 are voice-led:** each takes the chord tone of the new chord nearest (in semitones round the octave,
-  ties downward) to the note the same slot held in the chord before, so a repeated motif steps instead of leaping. A
-  section's first chord leads from its last (the cycle), so passes flow; a connector's first chord leads from the
-  chord it leaves; a chord with no predecessor (a pinned progression read alone, a test fixture) takes root, third,
-  fifth. On a chord's last bar the back slots may instead hold the move's bridge notes (§1.11).
-- **Every slot is marked** chord tone or bridge tone (`tones: boolean[8]`). **The ladder is built from chord tones
-  only:** `chordLadder(notes, tones)` skips a bridge tone, so the chairs and the pitch step never land on one.
+- **Slots 5 to 7 are for colour and passing tones** (Crawford 2026-12-09, plan Tasks 38a and 38b; they were voice-led
+  to the nearest chord tone until then, and gathered onto one note). Each back slot, on a draw of its own under
+  `BACK_KEPT_ODDS` (one half), keeps the note it held in the chord before where the new chord has that note among its
+  own; the slots that do not are picked in turn from what is left, no note twice in slots 5 to 7: the chord's colours
+  first (only its own: a chord at one colour never takes the second), then its passing tones, then its root, third
+  (or fourth) and fifth, each group in an order its song draws. A kept note is spelt as the new chord spells it. A
+  section's first chord keeps from its last (the cycle), so passes flow; a connector's first chord from the chord it
+  leaves; a chord with no predecessor (a pinned progression read alone, a test fixture) keeps nothing. The draws, a
+  keep and a pick a back slot, are on the song's own stream `<world>:song:<place>:back:<source>`, its source as the
+  slot order's (§1.16). On a chord's last bar the back slots may instead hold the move's bridge notes (§1.11).
+- **A passing tone** (Task 38b) is a note of the chord's scale that is none of its recipe's tones, and not one its
+  recipe takes out (the third of a sus chord). At most one of a chord's passing tones sits a half step from another of
+  its notes (a rub); a note off the scale (E♭ over C major) is never one. Marked as a bridge tone is (`tones` false),
+  so the ladder and the pitch step skip it; a melody's index 5 to 7 plays it.
+- **Every slot is marked** chord tone or not (`tones: boolean[8]`): a bridge tone and a passing tone are not. **The
+  ladder is built from chord tones only:** `chordLadder(notes, tones)` skips the rest, so the chairs and the pitch
+  step never land on one.
 - **Every other note is from its chord's own scale,** by the table above: the sweep's check and a table test. No
   altered chords at launch but `III7`'s flat nine (Gate R3, Crawford 2026-12-08, plan Task 31), which the walk hears as
   the dominant 7 it is built on (`heardAs`, `chordWalk.ts`), so `III7` of one key is `II7` or `V7` of another.
@@ -401,10 +412,11 @@ reads either.
 ### 1.11 The bridge column and the last bar
 
 - **Written only, never invented.** A move's bridge notes are degrees of the key (`#4`), one to three a move, on a
-  handful of moves. The three first cuts are in §1.4.
+  handful of moves. The three first cuts are in §1.4. (A passing tone, §1.9, is drawn, not written: it is the
+  chord's own, on any bar; a bridge note is the move's, on its last.)
 - **Where they sound:** in slots 5 to 7 of the chord being left, for the last bar of its hold only. `chordAt`
   returns the chord's `leaving` row on that bar: the bridge notes in the back slots (one note fills slot 5, two fill
-  5 and 6, three fill all; the rest keep their voice-led tones), each marked a bridge tone so the ladder skips it.
+  5 and 6, three fill all; the rest keep their own notes and marks), each marked a bridge tone so the ladder skips it.
 - **Gated by the band, not by section type** (Q10): no bridge notes at low; at mid and high as written. **Not under
   a hold of one bar** (under 80 BPM every bar is a last bar, and a robot's tune would sound slot 7 off key on every
   bar).
@@ -985,6 +997,8 @@ Every number below is Claude's. Strike or change any on paper; Gate R reads them
 | Outro as the section before, ended | 3 in 4 | `OUTRO_VARIANT_ODDS` |
 | Roles | 15 (§1.4; 13 until Gate R2) | `ROLES` |
 | Bridge notes | 3 moves (§1.4) | `BRIDGE_NOTES` |
+| Root and fifth swapped; slots 2 to 4 reordered (§1.16, Task 36a) | 0.15; 0.4 | `SLOT_ORDER_ODDS` |
+| A back slot keeps the chord before's note (§1.9, Task 38a) | 1 in 2 | `BACK_KEPT_ODDS` |
 | The sweep's worlds and tempo | the 3 presets + the grid's first 100, at 100 BPM, Classic | — |
 
 ### 7.4 Questions for Crawford

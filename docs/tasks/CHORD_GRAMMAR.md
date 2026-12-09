@@ -17,7 +17,10 @@ and Task 36 (the chord line's ` · leaving` tail, the bridge note in slot 5, Cra
 chord's slot order drawn, CLAUDE.md's guardrail changed on his word; slots 2 to 4, when they reorder, keep the chord
 before's notes in place, his second note the same day) and Task 37 (the sweep's dial columns and band checks, the
 leaving rows read as `chordAt` plays them) and Task 38 (the runs and the browser looks, Results "Gate R4") on
-`feature/chord-dial`, stacked on `feature/chord-recipe`; next, Task 39 (the docs).** Before that:
+`feature/chord-dial`, stacked on `feature/chord-recipe`; then, on his word after Task 38's finding (the back slots
+gathered onto one note), CLAUDE.md's guardrail ("the draws its song makes for its slots") and Tasks 38a (the back
+slots kept and picked) and 38b (passing tones), each rerunning the sweep into "Gate R4"; next, Task 39 (the docs).**
+Before that:
 Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
 Checkpoints A to D reviewed with Crawford and his strikes built (Task 23, Results "Gate R2 decisions"). Phase 2 found four things for
@@ -248,8 +251,13 @@ Task 35 (the bridge column: the leaving row, gated by band and hold; chordAt.lea
                 │
         Task 37 (the sweep's dial columns and band checks)
                 │
-Task 38 (the runs, the browser) ── Task 39 (SONG_SYSTEM, HARMONY_SYSTEM, the sheet, PROCEDURAL_GENERATION,
-                                            ROBOT_LIFECYCLE, CLAUDE.md on his word, the spec's As built)
+Task 38 (the runs, the browser)
+        │
+Task 38a (the back slots kept and picked; the guardrail first, on his word; Crawford 2026-12-09)
+        │
+Task 38b (passing tones in the back slots) ── Task 39 (SONG_SYSTEM, HARMONY_SYSTEM, the sheet,
+                                               PROCEDURAL_GENERATION, ROBOT_LIFECYCLE, CLAUDE.md on his word, the
+                                               spec's As built)
   Checkpoint F = Gate R4 (stop) ── Task 40 (his strikes, pinned) ── his PR ── merge
 
 PHASE 7  after all four are on main
@@ -2569,11 +2577,121 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   Kryndara's last chorus cut to four bars under Float); 47 `AudioContext is "suspended"` warnings across one pause
   and none across another, not chased. Not rerun: `npm run sketch:songs` (the shapes' bars are in the sweep's tallies).
 
+- [ ] **Task 38a: `harmonySystem.ts`, `songWalks.ts`, `songForm.ts`, `constants/index.ts`, `chordSweep.ts` — the back
+  slots kept and picked**
+
+  **Why (Crawford, 2026-12-09, on Task 38's finding that the voice-led back slots gather onto one note):** "i didn't
+  want 5 - 7 to be all the same note, i meant if 5 was E in the previous chord and a C chord is next, it's ok to
+  sometimes have E at index 5 for the C chord ... then the remaining numbers just get the remaining notes as usual but
+  jumbled a bit." Asked how (AskUserQuestion, three rounds the same day): slots 5 to 7 are **for colour and passing
+  tones**, root, third and fifth allowed but not needed; **each of 5, 6 and 7 keeps its note half the time**; the rest
+  are picked **colours first, then (Task 38b) passing tones, then root, third, fifth, each group shuffled**; a chord
+  **stays within its own colours**. **CLAUDE.md's guardrail first, on his word ("Yes, as drafted"):** "the order its song
+  draws for its slots" became "the draws its song makes for its slots", committed alone with spec §1.16 (bb01b091), as
+  Task 36a's was. Spec §1.9 and §1.11 rewritten with it.
+
+  **Description:** `voiceChord` gains `back`, three draw pairs, one a back slot: a keep and a pick (`BackDraws`). The
+  back slots are laid in two steps. **Kept:** slot by slot (5, 6, 7), where `before` is given, the slot's keep draw is
+  under `BACK_KEPT_ODDS` (0.5, new), and the note `before` held there is, by pitch class, one of the new chord's own
+  (its five front tones at its colours) not already kept, the slot keeps it, spelt as the new chord spells it.
+  **Picked:** each slot not kept, in turn, takes from the first group with a note left that no back slot holds yet, the
+  chord's colours (slot 3's tone, and slot 4's at two colours) and then its root, fifth and third (or fourth), the one
+  its pick draw lands on in the group's recipe order (an even pick, `floor(draw × left)`), so the group comes out in an
+  order its draws shuffle. No note twice in slots 5 to 7; a chord has four or five notes of its own, so a pick never
+  runs out. With no `back` the keeps never happen and each pick is the group's first: colours, then root, fifth,
+  third, in recipe order (`voiceChord('I', 'C', 2)` is `C G E D A D A C`). `nearestTone` goes.
+
+  The draws are on a stream of their own, `<world>:song:<place>:back:<source>` (`backDraws`, by `orderDraws`, one
+  triple of pairs a chord in playing order), its source as the slot order's (a type's, a copy's source's, a join's
+  `<from>-<to>`, a pinned connector's type): no walk, colour, key, pass, join or order draw moves. `WalkedType` gains
+  `backDraws` beside `orderDraws`; `chordOf` and `chordsOf` pass them; `joinBetween` and the pin's path in `songForm.ts`
+  draw them where they draw the orders. `chordsOf`'s round of the cycle stays as it is: the first chord keeps from the
+  last until it comes back as it went in, else plays as with no chord before (picked whole, nothing kept). The sweep
+  gains a check, **`back`**: no note twice in a chord's back slots, and a back slot that is not the note the chord
+  before held there (so was picked, not kept) plays the root, fifth or third only where every colour of the chord is
+  in its back slots; and a tally, **the back slots held**: of every back slot, those playing the note the chord before
+  played there.
+
+  **Proof:** RED test — `harmonySystem.test.ts`: `voiceChord('I', 'C', 2)` gives `C G E D A D A C` (fails: `C E G`
+  today), and on the draws `[[0.4, 0], [0.9, 0.6], [0.9, 0]]` from `before` `… E C G` it keeps slot 5's E and picks A,
+  then D (fails: nearest-tone today); `songForm.test.ts`: over the grid no chord holds a note twice in slots 5 to 7
+  (fails: 505 chords at Task 38).
+
+  **Acceptance criteria:**
+  - [ ] Over every role in every key at both colours, led and not, on draws across the range: the back slots are the
+        chord's own notes, none twice, the kept ones the before's where the draw and the chord allow, the picked ones
+        colours first; the front, the name, the marks and the order unmoved.
+  - [ ] Over the grid's chords: no back slot holds a note twice; of the back slots whose before's note the new chord
+        has, the share kept is at `BACK_KEPT_ODDS` or above (a pick may land on it too) and under it plus 0.25; every
+        chord's back draws are its source's stream's.
+  - [ ] `chordsOf` still settles a cycle or plays it plain: the Task 34 describe rewritten on the new rule.
+  - [ ] The sweep's `back` check fails on a fixture with a note twice and on one whose picked slot plays the root
+        with a colour left out, passes on the grid; the tally prints.
+  - [ ] Mutants killed (the odds read, the keep's pitch class, the dedupe, the group order, the pick index, the
+        stream's name).
+
+  **Verification:** the focused files (`harmonySystem`, `songForm`, `songForm.pinMemo`, `chordSweep`, `companySeats`,
+  `chordWalk`); the full suite; types; lint; `npm run sketch:chords` rerun into Results "Gate R4" (the back-slot
+  finding replaced by the new tallies and checks).
+
+  **Dependencies:** Task 38; the guardrail commit.
+
+  **Files:** `src/engine/harmonySystem.ts`, `src/engine/songWalks.ts`, `src/engine/songForm.ts`,
+  `src/constants/index.ts`, `src/systems/chordSweep.ts`, their tests, the plan's Results.
+
+  **Estimated scope:** M
+
+- [ ] **Task 38b: `harmonySystem.ts`, `chordSweep.ts` — passing tones in the back slots**
+
+  **Why (Crawford, 2026-12-09):** slots 5 to 7 "for more color and passing tones"; passing tones are **scale notes
+  off the chord, on any bar**, marked so the chairs and the pitch step skip them; picked **before root, third, fifth**;
+  which ones: "avoid notes that are specifically removed, like the third in a sus. Otherwise, up to one half step rub
+  is fine per chord. obvs no tones that break the color like an Eb in a C major chord."
+
+  **Description:** a chord's passing tones are the notes of its scale (`chordScale`, the wrong-note guard, so nothing
+  that breaks the colour) that are none of its recipe's five tones (so a chord at one colour never plays its second
+  colour as one) and not one its quality takes out (the sus chord's major third). The pick of Task 38a gains them as
+  its second group, between the colours and root, fifth, third, in scale order. **The rub, my reading of his rule (a
+  fill-in for Gate R4):** a rub is a passing tone a half step from another note the chord plays (its own five at its
+  colours, or another passing tone); at most one passing tone in a chord rubs, so a pick skips a rubbing tone once one
+  is in, and the slot takes the next. A passing tone in the back slots is marked `tones` false, as a bridge tone is,
+  so `chordLadder` and `stepInPalette` skip it and a melody's index 5 to 7 plays it; a kept note is a chord tone only
+  (a passing tone of the chord before is kept only where the new chord has it as its own). Spelt as the chord's other
+  notes are, from its root's letter, on the chord's side, a plain name where that is not clean (as `bridgeNote`). In
+  C major (scale C D E F G A B, recipe C G E D A) the passing tones are F and B, both rubs (E, C): one at most. In
+  `Isus` the major third is out. `leavingOf` copies the marks, so a passing tone past the bridge notes stays marked.
+  The sweep: the reason `passing tone`; the check **`passing`**: every passing tone of its chord's scale, none of its
+  recipe's tones nor its quality's taken-out note, at most one rubbing, and a picked slot playing root, fifth or third
+  only where no passing tone could have been picked; the `back` check reads passing tones as the second group; a
+  tally, the chords with a passing tone and the passing tones by quality.
+
+  **Proof:** RED test — `harmonySystem.test.ts`: `voiceChord('I', 'C', 1)` gives `C G E D E D F C` with slot 6 marked
+  false, B skipped as a second rub (fails: no passing tones); `voiceChord('Isus', 'C', 1)` never plays E in a back slot on any draws; a chord never
+  holds two rubbing passing tones; `chordSweep.test.ts`: the `passing` check fails on a fixture with E in `Csus`'s back.
+
+  **Acceptance criteria:**
+  - [ ] Over every role in every key at both colours on draws across the range: every passing tone in its scale, off
+        its recipe, not taken out, at most one rubbing, marked false, spelt cleanly on the chord's side.
+  - [ ] Over the grid: the sweep's `passing`, `back` and the other fifteen checks clean; the chairs' ladder and the
+        pitch step never land on a passing tone (the `ladder` check, and `companySeats`' tests).
+  - [ ] Mutants killed (the scale read, the recipe filter, the sus third, the rub count, the mark, the group order).
+
+  **Verification:** as Task 38a; `npm run sketch:chords` rerun into Results "Gate R4" with the passing-tone tallies;
+  the cost pair rerun (`songOf` against Task 38's row).
+
+  **Dependencies:** Task 38a.
+
+  **Files:** `src/engine/harmonySystem.ts`, `src/systems/chordSweep.ts`, their tests, the plan's Results.
+
+  **Estimated scope:** M
+
 - [ ] **Task 39: the docs, CLAUDE.md on his word, the spec's "As built"**
 
   **Description:** `SONG_SYSTEM.md`: the dial and its bands, the key move's odds, the breath, the leaving row,
-  `songOf`'s bands, the chord line's tail, the sweep's columns. `HARMONY_SYSTEM.md`: the voice-led back slots, the
-  bridge column, `leaving`, the slot order drawn (Task 36a) and its stream. `MELODY_SYSTEM.md`: a melody's index 0
+  `songOf`'s bands, the chord line's tail, the sweep's columns. `HARMONY_SYSTEM.md`: the back slots kept and picked
+  (Task 38a) and the passing tones (Task 38b) with their stream, the bridge column, `leaving`, the slot order drawn
+  (Task 36a) and its stream; the spec's other mentions of voice-led back slots (§0's table, §1.2's diagram, §1.15,
+  the worked examples) brought to them. `MELODY_SYSTEM.md`: a melody's index 0
   is the root most of the time, not always (Task 36a). The sheet: the bands' table, the bridge column, how to strike a band edge. `PROCEDURAL_GENERATION.md`
   and `ROBOT_LIFECYCLE.md` checked against the final code. `CLAUDE.md`: §1.16's guardrail sentence and the reference
   lines (HARMONY_SYSTEM's and SONG_SYSTEM's, and the sheet's where the catalogue sheet was) **shown to him first and
