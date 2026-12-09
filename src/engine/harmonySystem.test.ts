@@ -151,6 +151,46 @@ describe('chordLadder', () => {
     expect(chordLadder(['C', 'Eb', 'G', 'C', 'D#', 'G', 'Bb', 'C'])).toEqual([0, 1, 2, 6]);
   });
 
+  // The ladder from chord tones (docs/specs/CHORD_GRAMMAR.md §1.9; plan Task 27): a slot marked false (a bridge tone)
+  // is never a rung.
+  describe('with a chord-tone mask', () => {
+    const LEAVING = ['C', 'G', 'E', 'D', 'A', 'C', 'E', 'G#'];
+    const SLOT_7_BRIDGE = [true, true, true, true, true, true, true, false];
+
+    it('a bridge tone in slot 7 is not a rung: C G E D A C E G# with slot 7 masked is C D E G A', () => {
+      expect(chordLadder(LEAVING)).toEqual([0, 3, 2, 1, 7, 4]);
+      expect(chordLadder(LEAVING, SLOT_7_BRIDGE)).toEqual([0, 3, 2, 1, 4]);
+    });
+
+    it('every slot true is the ladder with no mask, for every voiced chord', () => {
+      const ALL = [true, true, true, true, true, true, true, true];
+      for (const { label, notes } of VOICED) expect(chordLadder(notes, ALL), label).toEqual(chordLadder(notes));
+    });
+
+    it('a masked slot whose class another chord-tone slot holds keeps the class, at that slot', () => {
+      // E at 2 and 6: slot 2 masked, so E is the rung at slot 6.
+      expect(chordLadder(['C', 'G', 'E', 'D', 'A', 'C', 'E', 'G'], [true, true, false, true, true, true, true, true]))
+        .toEqual([0, 3, 6, 1, 4]);
+    });
+
+    it('two bridge tones, at 6 and 7, both leave the ladder', () => {
+      const notes = ['C', 'G', 'E', 'D', 'A', 'C', 'F#', 'G#'];
+      expect(chordLadder(notes, [true, true, true, true, true, true, false, false])).toEqual([0, 3, 2, 1, 4]);
+    });
+
+    it('no rung is ever a masked slot, for any one or two back slots masked on any voiced chord', () => {
+      for (const { label, notes } of VOICED) {
+        for (const masked of [[5], [6], [7], [5, 6], [6, 7], [5, 7]]) {
+          const tones = notes.map((_, slot) => !masked.includes(slot));
+          const ladder = chordLadder(notes, tones);
+          for (const slot of ladder) expect(tones[slot], `${label} ${masked}`).toBe(true);
+          // Every class a chord-tone slot holds still has its rung (the back slots repeat the skeleton).
+          expect(ladder.length, `${label} ${masked}`).toBe(chordLadder(notes).length);
+        }
+      }
+    });
+  });
+
   it('a one-class row is one rung', () => {
     expect(chordLadder(['A', 'A', 'A', 'A', 'A', 'A', 'A', 'A'])).toEqual([0]);
   });

@@ -1057,11 +1057,12 @@ export function stepNotes(at: MusicPosition, time: number, readWorld: () => Acti
   const bpmTop = getBand('bpm').max;
   // The chord of the section the measure falls in (docs/specs/SONG_FORM.md §1.10): one ahead of the lifecycle's tick is
   // read from the forecast at the engine's own tempo, so the engine and the tick agree whichever runs first, under the
-  // same `?pin=` (THE_CATALOGUE §1.6). A chair's part is moved on it (roadmap 99), so it is read before the entries.
-  const notes = chordAt(song, at.measure, { bpm: engineBpm(), worldKey, pin: getSongPin() }).notes;
+  // same `?pin=` (THE_CATALOGUE §1.6). A chair's part is moved on it (roadmap 99), so it is read before the entries,
+  // along its chord tones only (`tones`, docs/specs/CHORD_GRAMMAR.md §1.9): no chair lands on a bridge tone.
+  const { notes, tones } = chordAt(song, at.measure, { bpm: engineBpm(), worldKey, pin: getSongPin() });
   // The measure's read (HOW_BUSY Task 25): its seats, each robot's part and the song's place, from its first read.
   const { seats, parts, place } = readOn(at.measure, { roster, worldKey, song });
-  const events = entriesForStep(robotOf, worldKey, bpmTop, at, notes, seats, parts, place);
+  const events = entriesForStep(robotOf, worldKey, bpmTop, at, notes, seats, parts, place, tones);
   if (events.length === 0) return [];
   const position = at.sixteenth;
   const humanizeOffset = humanizeOffsetFor(position, roster);

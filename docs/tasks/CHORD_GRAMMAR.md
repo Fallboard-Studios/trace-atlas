@@ -5,8 +5,8 @@ approval). Source intent: [docs/intent/chord-grammar.md](../intent/chord-grammar
 [102](../todo/roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own); Stage 5 of
 [plan.md](../todo/plan.md).
 
-**Status (2026-12-08): slices 1 and 2 merged (PRs #687, #688); slice 3 on `feature/chord-recipe`, Tasks 24 to 26
-built (every chord through `voiceChord`, the stone and the twelve rows gone); next, Task 27.** Before that: Phases 2
+**Status (2026-12-08): slices 1 and 2 merged (PRs #687, #688); slice 3 on `feature/chord-recipe`, Tasks 24 to 27
+built (every chord through `voiceChord`, the stone and the twelve rows gone; the ladder from chord tones); next, Task 28.** Before that: Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
 Checkpoints A to D reviewed with Crawford and his strikes built (Task 23, Results "Gate R2 decisions"). Phase 2 found four things for
 him, each in its task's "As built": two moves added so `VI` and `II7` can be reached (Task 5); every pair of keys
@@ -1599,7 +1599,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   was removed. Full suite: 388 files, 16,106 passed, 1 skipped; exit 1 on backlog 66's two `onTaskUpdate` timeouts
   only. Types (app and sketch), lint (four warnings, none new) and build clean.
 
-- [ ] **Task 27: `harmonySystem.ts`, `companySeats.ts`, `melodyRegistry.ts`, `AudioEngine.ts` — the ladder from chord tones**
+- [x] **Task 27: `harmonySystem.ts`, `companySeats.ts`, `melodyRegistry.ts`, `AudioEngine.ts` — the ladder from chord tones**
 
   **Description:** `chordLadder(notes, tones?)` skips a slot whose `tones[slot]` is false; with no mask, today's rungs.
   `chairSlot(palette, …, tones?)` and `chairEvents(palette, …, tones?)` hand it through; `melodyRegistry.ts`'s seated
@@ -1613,16 +1613,16 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   steps over slot 7.
 
   **Acceptance criteria:**
-  - [ ] With no mask `chordLadder` is unchanged (its existing cases pass unmodified); with a mask a false slot is
+  - [x] With no mask `chordLadder` is unchanged (its existing cases pass unmodified); with a mask a false slot is
         never a rung, and a class whose only slot is masked is not on the ladder.
-  - [ ] A chair never lands on a masked slot: with a leaving row whose slot 7 is a bridge tone the ladder has one
+  - [x] A chair never lands on a masked slot: with a leaving row whose slot 7 is a bridge tone the ladder has one
         rung fewer and `chairSlot` steps over it; `chairEvents` with and without the mask differ only where a chair
-        would have landed on it.
-  - [ ] `melodyRegistry`'s memo key differs when only the mask differs (mutant: the mask left out of the key).
-  - [ ] Every test file that mocks `lfoEngine`, `harmonySystem` or `companySeats` passes (`grep -rln "vi.mock(.*\(harmonySystem\|companySeats\)" src`).
+        would have landed on it (as built: or would have crossed it; see As built).
+  - [x] `melodyRegistry`'s memo key differs when only the mask differs (mutant: the mask left out of the key).
+  - [x] Every test file that mocks `lfoEngine`, `harmonySystem` or `companySeats` passes (`grep -rln "vi.mock(.*\(harmonySystem\|companySeats\)" src`).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/harmonySystem.test.ts src/engine/companySeats.test.ts
+  - [x] `npx vitest run src/engine/harmonySystem.test.ts src/engine/companySeats.test.ts
         src/engine/companySeats.worlds.test.ts src/engine/audioEngine/melodyRegistry.test.ts src/engine/AudioEngine.test.ts`
         passes.
 
@@ -1632,6 +1632,32 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `src/engine/companySeats.test.ts`, `src/engine/audioEngine/melodyRegistry.ts`, `src/engine/AudioEngine.ts`
 
   **Estimated scope:** M (four source files, one argument threaded through)
+
+  **As built:** `chordLadder(palette, tones?)` skips a slot marked false; `chairSlot` and `chairEvents` take `tones?`
+  last; the registry's seated bar takes it beside `palette`, and its memo key carries it as a string of 1s and 0s
+  (`tones.join('')` would print `truetrue…`); `entriesForStep` takes it as an optional last argument, after `place`,
+  not beside `palette`, so its 35 calls in `melodyRegistry.test.ts` stand unchanged (absent, every slot counts).
+  `stepNotes` reads `notes` and `tones` from one `chordAt` and hands both in. `readOn`'s other caller (the step's
+  group levels) reads no chord, so only `stepNotes` changed. `AudioEngine.test.ts`'s `harmonySystem` mock already
+  spread the actual module. **Three things for Gate R3.** (1) Claude's fill-in, the plan and spec being silent: a
+  lead may sing a bridge tone itself (its slot 7 on a leaving bar, Task 35), whose class is then off the ladder;
+  its chair counts from the chord tone next to it in the chair's own direction, so an interval of 0 is that tone
+  (a second chair over G#4 sings A4 going up, G4 going down), and where that tone is past the range it takes the
+  chord tone the other side. (2) The second criterion as written was not exact: a ladder a rung shorter moves every
+  chair move that crosses the bridge tone one rung on, not only one that lands on it (on C G E D A C E G#, G4 up two
+  is A4 unmasked and C5 masked); the `chairEvents` case states it so. (3) Spec §1.9 and its done-line say "the
+  chairs and the pitch step never land on" a bridge tone; no task masks the pitch step: `stepInPalette` (a note's
+  `pitchStep` in `stepNotes`, and `leadSounding`) still walks every slot's class. Nothing differs until Task 35,
+  where it bites; his to place. RED cases: `harmonySystem.test.ts` "with a chord-tone mask" (five; the all-true
+  and back-slot sweeps passed at RED as guards), `companySeats.test.ts` "chairSlot with a chord-tone mask" (six)
+  and a `chairEvents` case (written after both were threaded, so it passed on arrival; the mutant below proves it),
+  `melodyRegistry.test.ts` two (the memo key; a seated chair over a bridge tone), `AudioEngine.test.ts` one
+  (`chordAt` pinned to a row with a bridge tone; the chair sings A4, C5 where unmasked it would sing G#4, A4).
+  Eleven hand-run mutants: ten killed (the mask ignored and inverted, `chairSlot`'s ladder without it, the bridge
+  lead counted from the rung below or above either way, `chairEvents`, the memo key, the seated bar,
+  `entriesForStep` and `stepNotes` each dropping the mask); one survived and is equivalent: the rungs below a
+  bridge-tone lead counted with `<=` (read only when no rung shares its class). Full suite: 388 files, 16,121
+  passed, 1 skipped, exit 0. Types (app and sketch) and lint on the changed files clean.
 
 - [ ] **Task 28: `chordSweep.ts` — the reason on every slot; the scale and spelling checks**
 

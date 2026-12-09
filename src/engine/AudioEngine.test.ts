@@ -7951,6 +7951,40 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       }
     });
 
+    // The ladder from chord tones (docs/specs/CHORD_GRAMMAR.md §1.9; plan Task 27): the step hands the chord's mark
+    // (chordAt's tones) to the registry with its notes, so a chair never lands on a bridge tone. Every slot is a chord
+    // tone until the leaving row (Task 35), so chordAt is pinned here to a row with a bridge tone in slot 7.
+    it('a chair steps over the bridge tone of the measure chord: stepNotes hands the tones of chordAt in (CHORD_GRAMMAR Task 27)', async () => {
+      const LEAVING = ['C', 'G', 'E', 'D', 'A', 'C', 'E', 'G#'];
+      const SLOT_7_BRIDGE = [true, true, true, true, true, true, true, false];
+      vi.doMock('./songForm', async () => {
+        const actual = await vi.importActual<typeof import('./songForm')>('./songForm');
+        return { ...actual, chordAt: () => ({ ...actual.chordAt(undefined, 0, { bpm: 120, worldKey: 'testLocale' }), notes: LEAVING, tones: SLOT_7_BRIDGE }) };
+      });
+      try {
+        const robots = [member('a', 'co'), member('b', 'co')];
+        const { AudioEngine, stepNotes, of } = await setupSeats(robots);
+        // E4 on 1, G4 on 6: this chair moves each up two, then up one, so unmasked it sings G#4 then A4.
+        const leadBar = [
+          eventFixture({ id: 'e1', startStep: 1, noteIndex: 2, octave: 4 }),
+          eventFixture({ id: 'e6', startStep: 6, noteIndex: 1, octave: 4 }),
+        ];
+        AudioEngine.registerRobotMelody('a', leadBar as never);
+        AudioEngine.registerRobotMelody('b', OWN_BAR('b') as never);
+        const seats = await import('./companySeats');
+        const sung = (tones?: boolean[]) =>
+          seats
+            .chairEvents(LEAVING, leadBar as never, 'second', seats.seatChair('testLocale', 'b'), [3, 5], [3, 5], tones)
+            .map((e) => `${LEAVING[e.noteIndex]}${e.octave}`);
+        expect(sung(), 'precondition: unmasked, the chair lands on G#4').toEqual(['G#4', 'A4']);
+        expect(sung(SLOT_7_BRIDGE)).toEqual(['A4', 'C5']);
+        expect(of(stepNotes(atStep(1, 5), 0), 'b')).toEqual(['A4']);
+        expect(of(stepNotes(atStep(6, 5), 0), 'b')).toEqual(['C5']);
+      } finally {
+        vi.doUnmock('./songForm');
+      }
+    });
+
     it('the chair\'s note name is the moved slot\'s: no pitchStep is applied to it again', async () => {
       const robots = [member('a', 'co'), member('b', 'co')];
       const { AudioEngine, stepNotes, chairNote, real, paletteAt, of } = await setupSeats(robots);

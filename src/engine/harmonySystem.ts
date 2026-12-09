@@ -179,11 +179,14 @@ export function stepInPalette(
  * A chord's ladder (docs/specs/COMPANY_MELODY.md §1.5; the parts bin's, roadmap 95 C1): the slots of its distinct
  * pitch classes, lowest to highest from C, each the first slot that holds it, so stepInPalette's classes as slots.
  * Four or five rungs on the recipe's chords. One octave and no wrap of its own: a chair walks it octave on octave
- * (companySeats' chairSlot). Pure.
+ * (companySeats' chairSlot). With `tones` (BuiltChord.tones; docs/specs/CHORD_GRAMMAR.md §1.9) the ladder is built from
+ * chord tones only: a slot marked false, a bridge tone, is never a rung, and a class only a bridge tone holds is not
+ * on it. With no mask, every slot counts. Pure.
  */
-export function chordLadder(palette: readonly string[]): number[] {
+export function chordLadder(palette: readonly string[], tones?: readonly boolean[]): number[] {
   const firsts: { pc: number; slot: number }[] = [];
   palette.forEach((name, slot) => {
+    if (tones && !tones[slot]) return;
     const pc = pitchClass(name);
     if (!firsts.some((rung) => rung.pc === pc)) firsts.push({ pc, slot });
   });

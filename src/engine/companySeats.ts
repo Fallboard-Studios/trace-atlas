@@ -136,7 +136,12 @@ export function leadSounding(
  * middle, `interval` rungs up or down. Past the ladder's ends the move walks on into the next octave, rung for rung,
  * as far as `range` reaches; where there is no room the interval falls by one in the same direction until it fits,
  * down to the lead's own rung, so a note with no room at all doubles the lead in the chair's register. The result is
- * the rung's slot, the first that holds its note, and the octave the move ends in, inside `range`. Pure.
+ * the rung's slot, the first that holds its note, and the octave the move ends in, inside `range`.
+ *
+ * With `tones` (the chord's chord-tone mark; docs/specs/CHORD_GRAMMAR.md §1.9) the ladder is built from chord tones
+ * only, so a chair never lands on a bridge tone. A lead on a bridge tone (its class off the ladder) counts from the
+ * chord tone next to it in the chair's direction, so an interval of 0 is that tone (Claude's fill-in, for Gate R3);
+ * where that tone is past the range, the move falls back to the chord tone the other side. Pure.
  */
 export function chairSlot(
   palette: readonly string[],
@@ -144,13 +149,19 @@ export function chairSlot(
   interval: number,
   up: boolean,
   range: readonly [number, number],
+  tones?: readonly boolean[],
 ): SoundingSlot {
-  const ladder = chordLadder(palette);
+  const ladder = chordLadder(palette, tones);
   const leadClass = pitchClass(palette[lead.noteIndex]);
-  const rung = ladder.findIndex((slot) => pitchClass(palette[slot]) === leadClass);
+  const classes = ladder.map((slot) => pitchClass(palette[slot]));
+  const own = classes.indexOf(leadClass);
+  // Off the ladder: the rung above the lead's class going up (the count of rungs below it), the rung below going down.
+  const below = classes.filter((pc) => pc < leadClass).length;
+  const rung = own >= 0 ? own : up ? below : below - 1;
   const [min, max] = range;
   const octave = lead.octave >= min && lead.octave <= max ? lead.octave : Math.floor((min + max) / 2);
-  // Positions along the ladder laid octave on octave over the range: the start, and the room either way.
+  // Positions along the ladder laid octave on octave over the range: the start, and the room either way (less than
+  // none for a bridge-tone lead whose next chord tone is past the range, which turns the move back by one).
   const from = octave * ladder.length + rung;
   const room = up ? (max + 1) * ladder.length - 1 - from : from - min * ladder.length;
   const moved = from + (up ? 1 : -1) * Math.min(interval, room);
@@ -162,8 +173,9 @@ export function chairSlot(
  * A chair's bar from its lead's (spec §1.5, A9, A10): each of `leadEvents` sounded on `palette` inside `leadRange`
  * (leadSounding), then moved by chairSlot the interval its sixteenth's roll gives `role`, in the chair's direction,
  * inside `chairRange`. The lead event's id, startStep, length, sixteenths, rest and mark are kept; the moved noteIndex
- * and octave replace its own; it carries no pitchStep (the slot is already moved) and no pitchLocked. A `lead` role
- * returns the events as given. Pure.
+ * and octave replace its own; it carries no pitchStep (the slot is already moved) and no pitchLocked. `tones`, the
+ * chord's chord-tone mark, is handed to chairSlot, so no chair lands on a bridge tone. A `lead` role returns the
+ * events as given. Pure.
  */
 export function chairEvents(
   palette: readonly string[],
@@ -172,11 +184,12 @@ export function chairEvents(
   chair: SeatChair,
   leadRange: readonly [number, number] | undefined,
   chairRange: readonly [number, number],
+  tones?: readonly boolean[],
 ): MelodyEvent[] {
   if (role === 'lead') return [...leadEvents];
   return leadEvents.map((event) => {
     const interval = chairInterval(role, chair.rolls[event.startStep - 1]);
-    const slot = chairSlot(palette, leadSounding(palette, event, leadRange), interval, chair.up, chairRange);
+    const slot = chairSlot(palette, leadSounding(palette, event, leadRange), interval, chair.up, chairRange, tones);
     const moved: MelodyEvent = {
       id: event.id,
       startStep: event.startStep,
