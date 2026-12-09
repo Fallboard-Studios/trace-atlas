@@ -5,9 +5,9 @@ approval). Source intent: [docs/intent/chord-grammar.md](../intent/chord-grammar
 [102](../todo/roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own); Stage 5 of
 [plan.md](../todo/plan.md).
 
-**Status (2026-12-08): slices 1 and 2 merged (PRs #687, #688); slice 3 on `feature/chord-recipe`, Tasks 24 to 28
+**Status (2026-12-08): slices 1 and 2 merged (PRs #687, #688); slice 3 on `feature/chord-recipe`, Tasks 24 to 29
 built (every chord through `voiceChord`, the stone and the twelve rows gone; the ladder from chord tones; the sweep's
-reasons and recipe checks); next, Task 29.** Before that: Phases 2
+reasons and recipe checks; the runs, in Results "Gate R3"); next, Task 30.** Before that: Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
 Checkpoints A to D reviewed with Crawford and his strikes built (Task 23, Results "Gate R2 decisions"). Phase 2 found four things for
 him, each in its task's "As built": two moves added so `VI` and `II7` can be reached (Task 5); every pair of keys
@@ -1715,7 +1715,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   1 skipped, exit 0. Types (app and sketch) and lint clean; Prettier fails on `chordSweep.ts` and `harmonySystem.ts`
   as it did before the task (not enforced).
 
-- [ ] **Task 29: the runs**
+- [x] **Task 29: the runs**
 
   **Description:** `npm run sketch:chords` and its tallies into Results under "Gate R3"; the cost of `songOf` with the
   recipe beside Task 20's; `npm run sketch:songs` only if a length can have moved (it cannot: chord counts are the
@@ -1724,7 +1724,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   **Proof:** Run.
 
   **Acceptance criteria:**
-  - [ ] Results holds the sweep's tallies, the checks' counts (zero failures or each listed) and the cost pair.
+  - [x] Results holds the sweep's tallies, the checks' counts (zero failures or each listed) and the cost pair.
 
   **Verification:** the runs, recorded.
 
@@ -1733,6 +1733,10 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   **Files:** none (Results)
 
   **Estimated scope:** XS
+
+  **As built:** Results "Gate R3". The sweep: 0 checks failed, no marks; its tallies equal Gate R2's rerun to the
+  digit, since the recipe moves notes, not roles. The cost pair is `main` (0a4392c8, the walk on the stone) against
+  the branch (6eca8847), Task 20's `cost.ts` unchanged. `npm run sketch:songs` not rerun: chord counts are the walk's.
 
 - [ ] **Task 30: `HARMONY_SYSTEM.md`, `MELODY_SYSTEM.md`, the sheet — the recipe, the spelling, the ladder**
 
@@ -2249,6 +2253,87 @@ Crawford's, 2026-12-08, on the sweep and the song run above (Task 23):
   84 s at 40, 80 and 160 (108), 70 s at 48 (90), 56 s at 60 and 120 (72), 47 s at 71 and 72, 43 s at 79, 42 s at 159.
 - **The always-on lines** and the catalogue's criteria: met as before (0 late members, 0 turn-backs, no first bar
   after a break thin or empty at any tempo).
+
+### Gate R3
+
+Task 29's runs on `feature/chord-recipe` at 6eca8847 (Task 28), 2026-12-08.
+
+**The sweep.** `npm run sketch:chords`, as at Gate R2 (the three presets and the first hundred grid worlds, Classic's
+bands, 100 BPM, a hold of 2, every section at `BAND_UNTIL_DIAL`, `high`), now on `voiceChord`'s chords: two colours
+on every chord but the plainer intro's, which has one (`COLOURS_UNTIL_DIAL`). Each row prints its eight reasons, read
+off its notes (Task 28). The whole of it is `scripts/sketch/out/chord-sweep.md`, his to read.
+
+103 worlds, 458 songs; 0 checks failed: none of `eight`, `spelling`, `distinct`, `scale`, `tone`, `name`, `move`,
+`cycle`, `join`, `key` or `repeat`. No marks.
+Connectors: 849, 1.85 a song: needed 739, breath 110, lifted 0, borrowed 0, pinned 0.
+Key changes: 198, 0.43 a song; worlds with no key change: 15 of 103.
+Fallbacks: 0; unended outros: 0.
+
+The recipe moves a chord's notes, not its role, so every tally is Gate R2's rerun to the digit, the tables below
+included (the most shared label of any type a chorusIntro at 2.2 %; the most-picked role of any type `I` in the
+verseIntro at 22.0 %; `bV7` 3.0 % to 6.0 % of a type's picks, `III7` 0.8 % to 3.0 %).
+
+| Type | Songs | Labels | Most shared | Its share | Over 5 % |
+|---|---|---|---|---|---|
+| intro | 341 | 340 | intro in Bb · bV7 bVI V I | 0.6 % | no |
+| verseIntro | 123 | 119 | verseIntro in Ab · I vi7 | 1.6 % | no |
+| verse | 458 | 454 | verse in Ab · VI III7 vi7 I | 0.4 % | no |
+| verseOutro | 244 | 229 | verseOutro F→D · V I | 1.2 % | no |
+| chorusIntro | 92 | 90 | chorusIntro in Ab · bV7 vi7 | 2.2 % | no |
+| chorus | 458 | 454 | chorus in Ab · II7 V IV vi7 | 0.4 % | no |
+| chorusOutro | 276 | 261 | chorusOutro in A · IV I | 1.1 % | no |
+| bridge | 119 | 119 | bridge in A · I IV bVII V | 0.8 % | no |
+| outro | 356 | 352 | outro in Ab · II7 V IV vi7 | 0.6 % | no |
+
+| Type | Picks | Roles, most picked first | Most picked | Its share | Over 40 % |
+|---|---|---|---|---|---|
+| intro | 1568 | I 17.2 %, IV 15.6 %, V 12.6 %, vi7 12.0 %, bVII 9.8 %, Isus 6.7 %, ii7 6.5 %, bVI 6.1 %, bV7 5.4 %, V7 5.0 %, II7 1.8 %, III7 1.3 % | I | 17.2 % | no |
+| verseIntro | 246 | I 22.0 %, IV 17.5 %, V 13.4 %, vi7 11.4 %, ii7 6.9 %, bVII 6.5 %, Isus 4.1 %, iii7 4.1 %, V7 3.3 %, VI 3.3 %, bV7 3.3 %, II7 1.6 %, III7 1.6 %, bIII 1.2 % | I | 22.0 % | no |
+| verse | 2297 | I 18.9 %, vi7 15.2 %, IV 14.9 %, ii7 11.5 %, V 10.2 %, Isus 7.1 %, iii7 6.1 %, V7 5.7 %, bV7 4.7 %, III7 3.0 %, VI 2.7 % | I | 18.9 % | no |
+| verseOutro | 506 | IV 18.4 %, I 15.6 %, V 13.6 %, vi7 13.0 %, bVII 9.7 %, ii7 8.5 %, Isus 3.6 %, iii7 3.4 %, V7 3.0 %, bV7 3.0 %, VI 2.8 %, III7 1.8 %, II7 1.6 %, bIII 1.4 %, bVI 0.8 % | IV | 18.4 % | no |
+| chorusIntro | 184 | IV 17.4 %, I 16.8 %, vi7 12.0 %, V 9.8 %, bVII 7.6 %, ii7 7.1 %, bV7 6.0 %, Isus 5.4 %, V7 4.3 %, bVI 3.3 %, iii7 2.7 %, III7 2.2 %, VI 2.2 %, bIII 2.2 %, II7 1.1 % | IV | 17.4 % | no |
+| chorus | 2283 | I 15.8 %, IV 15.0 %, V 13.1 %, vi7 11.8 %, bVII 9.4 %, bVI 7.6 %, ii7 6.5 %, Isus 6.4 %, bV7 5.7 %, V7 4.6 %, II7 2.1 %, III7 2.0 % | I | 15.8 % | no |
+| chorusOutro | 618 | I 21.2 %, IV 18.9 %, V 9.5 %, vi7 9.5 %, ii7 7.3 %, bVII 6.5 %, Isus 4.2 %, iii7 4.2 %, bV7 4.0 %, bVI 4.0 %, VI 3.4 %, bIII 2.6 %, V7 2.3 %, II7 1.5 %, III7 0.8 % | I | 21.2 % | no |
+| bridge | 476 | I 15.3 %, IV 12.0 %, bVII 10.3 %, vi7 9.7 %, V 9.0 %, bVI 7.1 %, ii7 6.9 %, bIII 5.7 %, V7 4.4 %, bV7 4.4 %, iii7 4.4 %, Isus 4.2 %, III7 2.9 %, VI 2.7 %, II7 0.8 % | I | 15.3 % | no |
+| outro | 1675 | I 20.3 %, vi7 15.5 %, IV 15.5 %, V 10.0 %, Isus 7.5 %, ii7 6.4 %, V7 5.9 %, bV7 5.2 %, bVII 4.8 %, bVI 4.8 %, II7 1.3 %, III7 1.3 %, VI 0.8 %, iii7 0.8 % | I | 20.3 % | no |
+
+| Shape | Songs | Bars at 100 BPM (least, median, most) |
+|---|---|---|
+| opener | 103 | 88, 118, 150 |
+| two-verses | 119 | 124, 154, 220 |
+| bridge | 119 | 112, 146, 202 |
+| back-to-verse | 117 | 74, 98, 144 |
+
+**The voicings, counted off the printout** (read, not judged): 13,407 chord rows under 63 chord names, and every row's
+eight reasons one of seven lines, one a quality at two colours or at the intro's one. No slot reads `off the chord`
+or `bridge tone` (the bridge column is Task 35's).
+
+| Slots 0 to 7 | Rows | Roles |
+|---|---|---|
+| bass · fifth · third · ninth · sixth · root · third · fifth | 6,405 | `I` 2,190, `IV` 1,869, `V` 1,391, `bVII` 725, `VI` 171, `bIII` 59 |
+| bass · fifth · third · seventh · eleventh · root · third · fifth | 2,882 | `vi7` 1,587, `ii7` 989, `iii7` 306 |
+| bass · fifth · third · seventh · ninth · root · third · fifth | 2,076 | `bV7` 617, `V7` 586, `bVI` 489 (a major 7), `III7` 244, `II7` 140 |
+| bass · fifth · fourth · ninth · sixth · root · fourth · fifth | 782 | `Isus` |
+| bass · fifth · third · ninth · third again · root · third · fifth | 682 | the intro's `I` 207, `IV` 188, `V` 160, `bVII` 127 |
+| bass · fifth · third · seventh · third again · root · third · fifth | 497 | the intro's `vi7` 144, `bVI` 96, `ii7` 78, `bV7` 69, `V7` 61, `II7` 29, `III7` 20 |
+| bass · fifth · fourth · ninth · fourth again · root · fourth · fifth | 83 | the intro's `Isus` |
+
+**Not rerun: `npm run sketch:songs`.** A song's length is its chord count, and the chord counts are the walk's, which
+the recipe does not touch (the bars above equal Gate R2's rerun).
+
+**The cost,** in one session, one run at a time, alternating, each twice: Task 20's scratchpad `cost.ts` unchanged
+under `vite-node`, on `main`'s 0a4392c8 (the walk on the stepping stone, Gate R2's strikes in) in a worktree, then on
+the branch. Task 20's own branch column is not the baseline: Gate R2's strikes (verse and chorus 4 to 6 chords) made
+every song shorter since, so `main` was measured again beside the recipe.
+
+| | `main` (0a4392c8, the stone) | the branch (6eca8847, the recipe) |
+|---|---|---|
+| `songOf`, a world's opener and setlist, µs (mean; median; p90; longest) | 741.6; 670.0; 903.6; 6,006.9, then 749.3; 677.1; 911.3; 7,106.9 | 794.4; 703.4; 951.4; 5,478.6, then 807.3; 699.9; 961.7; 6,167.8 |
+| The chord a step reads, µs a call (`chordAt`) | 0.861, then 0.865 | 0.901, then 0.855 |
+
+`songOf` is about 7 % more at the mean and 4 % at the median (the recipe voices each chord once, inside the memoised
+`songOf`); the longest is one cold world's and moves by a millisecond either way between runs. The chord a step reads
+is the same within the runs' spread: `chordAt` reads a built chord and voices nothing. No bar: reported.
 
 ## Risks and Mitigations
 
