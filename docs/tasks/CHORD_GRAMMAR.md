@@ -13,7 +13,9 @@ decisions"); his review and PR still to come. Slice 4 begun before that merge, a
 read, `songOf` gaining bands, every chord read carrying them) and Task 33 (the bands applied: distance, colours,
 key steps, kept odds, breath; `BAND_UNTIL_DIAL` gone), Task 34 (the voice-led back slots, each section's cycle gone
 round until it settles) and Task 35 (the bridge column: the leaving row on a hold's last bar, the pitch step masked)
-on `feature/chord-dial`, stacked on `feature/chord-recipe`; next, Task 36.** Before that:
+on `feature/chord-dial`, stacked on `feature/chord-recipe`; next, Task 36 (the bridge note in slot 5, Crawford
+2026-12-09), then Task 36a (each chord's slot order drawn, added at his word the same day; CLAUDE.md's guardrail
+first, on his word).** Before that:
 Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
 Checkpoints A to D reviewed with Crawford and his strikes built (Task 23, Results "Gate R2 decisions"). Phase 2 found four things for
@@ -240,7 +242,9 @@ Task 34 (the voice-led back slots)
 Task 35 (the bridge column: the leaving row, gated by band and hold; chordAt.leaving; the mask bites)
         │
         ├── Task 36 (the chord line's leaving tail)
-        └── Task 37 (the sweep's dial columns and band checks)
+        └── Task 36a (the slot order drawn; CLAUDE.md's guardrail first, on his word; Crawford 2026-12-09)
+                │
+        Task 37 (the sweep's dial columns and band checks)
                 │
 Task 38 (the runs, the browser) ── Task 39 (SONG_SYSTEM, HARMONY_SYSTEM, the sheet, PROCEDURAL_GENERATION,
                                             ROBOT_LIFECYCLE, CLAUDE.md on his word, the spec's As built)
@@ -251,7 +255,7 @@ PHASE 7  after all four are on main
 ```
 
 Independent of each other: Tasks 6, 7, 8 and 11; Tasks 15 and 16; Tasks 18 and 19; Tasks 21 and 22; Tasks 27 and
-28; Tasks 36 and 37.
+28; Tasks 36 and 36a.
 
 ## Task List
 
@@ -2194,7 +2198,8 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   - **Spec §1.14's and §1.15's examples put the bridge note in slot 7,** and §1.15's `C#` is not `#5` of A (E#,
     played F), on `V7`, which the column does not hold (`V>vi7` it does). The description, §1.11 and the proof put
     the notes in slots 5 to 7 from 5, as built. Task 36's proof ("the bridge note in slot 7's place") follows the
-    spec's examples: **his call** before Task 36.
+    spec's examples: **his call** before Task 36. **Crawford 2026-12-09: slot 5.** Tasks 36 and 37 re-pinned to
+    slot 5; the spec's two examples are Task 39's.
   - **A step from a bridge tone** counts from the chord tone next to it in the step's direction: in a IV of C on
     F A C G, one up from F# lands on G, one down on F, as `chairSlot` reads a note off the ladder. **My fill-in;** the
     description says nothing of it. A note written on the bridge slot with no step plays the bridge note.
@@ -2251,11 +2256,13 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   **Description:** On a bar where `chordAt` returns `leaving: true` the chord line prints the leaving row's notes and
   ends ` · leaving` (spec §1.14's second example). Nothing else on the line moves.
 
-  **Proof:** RED test — `hudLines.test.ts`: on a leaving bar the line shows the bridge note in slot 7's place and
-  ends ` · leaving`; on the bar before, neither.
+  **Proof:** RED test — `hudLines.test.ts`: on a leaving bar the line shows the bridge note in slot 5's place
+  (Crawford 2026-12-09; Task 35's As built) and ends ` · leaving`; on the bar before, neither.
 
   **Acceptance criteria:**
-  - [ ] The two bars print as spec §1.14's first two examples on a fixture song at 100 BPM.
+  - [ ] The two bars print in the form of spec §1.14's first two examples (the place, the label, the role, the name,
+        the notes) on a fixture song at 100 BPM, the bridge note in slot 5: the spec's example puts it in slot 7, on
+        `ii7`, a move the column does not hold.
 
   **Verification:** `npx vitest run src/components/debug/hudLines.test.ts` passes.
 
@@ -2265,25 +2272,88 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 
   **Estimated scope:** XS
 
+- [ ] **Task 36a: `harmonySystem.ts`, `songWalks.ts`, `constants/index.ts`, `chordSweep.ts` — the slot order drawn**
+
+  **Why (Crawford, 2026-12-09):** "the intervals don't need to always be in exactly the same order. in fact, a little
+  variation on those notes is probably a good thing, make it feel less like an arpeggiator. the first two should
+  change the least." Today every chord lays its recipe in one order, slots 0 to 4 the root, the fifth, the third (or
+  fourth), the first colour and the second, so a melody's index 0 (35 % of its notes, `NOTE_INDEX_WEIGHTS`) is always
+  the root and its index 1 (20 %) always the fifth: every chord traced in the same shape. Asked how (AskUserQuestion,
+  the same day): **a seeded draw on the song's own streams, in this slice before the sweep.**
+
+  **First, his word on the guardrail.** CLAUDE.md's Melody Logic guardrail says a chord's eight notes "are worked out
+  from its role, its key and the chord before it by the voicing recipe"; a drawn order adds an input. Before any code,
+  the sentence is shown to him, and committed with spec §1.16 on his word; the default: "a chord's eight notes are
+  worked out from its role, its key, the chord before it and the order its song draws for its slots by the voicing
+  recipe when the song is, never written by hand, saved or linked". With no word, the task stops there.
+
+  **Description:** `voiceChord` gains `order`, the front's five slots in the order they are laid (a permutation of 0
+  to 4; the recipe's own, `[0, 1, 2, 3, 4]`, when absent). The tones, their spelling, the name and the back slots do not
+  move: a back slot is led to the nearest tone of the front's set, which no order changes, and with no chord before
+  is root, third, fifth by tone, not by slot. Each chord's order is drawn when its song is: slots 0 and 1 swap (the
+  fifth first) on `SLOT_ORDER_ODDS.rootFifth`, and slots 2 to 4 take one of their five other orders, an even draw, on
+  `SLOT_ORDER_ODDS.upper` (first cut 0.15 and 0.4, his to strike at Gate R4 or Gate L; with these, reckoned off `NOTE_INDEX_WEIGHTS`,
+  about one melody note in six lands on another tone than today). The draws are on a stream of their own a section type
+  (`<world>:song:<place>:order:<type>`, one draw pair a chord of its written progression, in order), so no walk,
+  colour, key, pass or join draw moves, and a type plays the same orders wherever its song plays it: every chorus of
+  a song, and each copy (the intro that plays the chorus's, the ending chorus, a doubled chorus) its source's orders.
+  A connector draws on `<world>:song:<place>:order:<a>-<b>`, as its join is keyed, so a join that comes again lays
+  the same orders; a pinned progression draws on its type's stream. The order is on the built chord
+  (`BuiltChord.order`), for the sweep and the tests: my fill-in. The leaving row copies the notes, so a bridge note
+  still sits in slot 5. `chordSweep.ts`'s name check reads the chord's root off its role and key, not slot 0.
+
+  **Proof:** RED test — `harmonySystem.test.ts`: `voiceChord('I', 'C', 2, undefined, [1, 0, 2, 3, 4])` gives
+  `G C E D A C E G` (fails: no order read); `songForm.test.ts`: over the grid every chord's front is a permutation of
+  its recipe's, in the order on the chord.
+
+  **Acceptance criteria:**
+  - [ ] Over the grid's chords, slots 0 and 1 swapped at `SLOT_ORDER_ODDS.rootFifth` and slots 2 to 4 reordered at
+        `SLOT_ORDER_ODDS.upper`, each within 0.03; a fresh copy of the module on the odds mocked to 0 lays every chord
+        in the recipe's order and the same written progressions, passes, keys and connectors as the real odds (no
+        other draw moves).
+  - [ ] A chorus returns as itself: every chorus of a song, its copies, and a join that comes again play the same
+        orders; a pass plays as the pass before.
+  - [ ] The back slots and the leaving row as before: each back slot the nearest tone of the front's set to the
+        chord before's, a bridge note in slot 5, whatever the order.
+  - [ ] Mutants: the order drawn on the walk's stream (a walk moves); a copy drawing its own order; the upper odds
+        read for the swap; the order laid on the back slots too.
+  - [ ] `songOf`'s cost timed against HEAD as Task 35's, and the 3,000-key sweeps' times recorded.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/harmonySystem.test.ts src/engine/songForm.test.ts src/systems/chordSweep.test.ts
+        src/engine/AudioEngine.test.ts src/engine/companySeats.test.ts` passes; the song files pass, moved pins named
+        (every note-level pin moves: pre-v1, no world keeps its sound).
+
+  **Dependencies:** Task 35; his word on the guardrail.
+
+  **Files:** `CLAUDE.md` and `docs/specs/CHORD_GRAMMAR.md` §1.16 (on his word), `src/engine/harmonySystem.ts`,
+  `src/engine/harmonySystem.test.ts`, `src/engine/songWalks.ts`, `src/engine/songForm.test.ts`, `src/types/song.ts`,
+  `src/constants/index.ts`, `src/systems/chordSweep.ts`, `src/systems/chordSweep.test.ts`, and the song files whose
+  pins move
+
+  **Estimated scope:** M
+
 - [ ] **Task 37: `chordSweep.ts` — the dial columns and the band checks**
 
   **Description:** A section line gains ` · dial 38 mid`; a chord row gains the colours and distance admitted and,
-  where it has one, a second line `leaving: E B G# D F# E G# C# (bridge #5 from V → vi7)`; a key-move line says
+  where it has one, a second line `leaving: <the leaving row's notes> (bridge #5 from V → vi7)`, the bridge note in
+  slot 5 (Crawford 2026-12-09; spec §1.15's example has it in slot 7, and `C#` is not `#5` of A); a key-move line says
   `(one step; shares A)` with the band. The checks grow: every role within its band's distance; colours by band;
   every key move within its band's steps; every bridge tone written for its move and never at `low` or at a hold
   of 1 (the sweep runs at 100 BPM, so it sees them); no bridge tone on the ladder (a check through `chordLadder`).
-  The tallies gain: sections by band; chords with a leaving row; bridge notes by move.
+  The tallies gain: sections by band; chords with a leaving row; bridge notes by move; chords by slot order (Task
+  36a: the recipe's, root and fifth swapped, the upper slots reordered, both).
 
   **Proof:** RED test — `chordSweep.test.ts`: the band check fails a fixture section whose role is beyond its band
   and passes the grid; a fixture bridge tone not in `BRIDGE_NOTES` fails.
 
   **Acceptance criteria:**
   - [ ] Each new check fails its fixture and passes every grid world under Classic and under each theme's bands.
-  - [ ] A section line and a leaving line print as spec §1.15's example.
+  - [ ] A section line and a leaving line print in the form of spec §1.15's example, the bridge note in slot 5.
 
   **Verification:** `npx vitest run src/systems/chordSweep.test.ts` passes.
 
-  **Dependencies:** Task 35.
+  **Dependencies:** Tasks 35 and 36a.
 
   **Files:** `src/systems/chordSweep.ts`, `src/systems/chordSweep.test.ts`
 
@@ -2317,12 +2387,14 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 
   **Description:** `SONG_SYSTEM.md`: the dial and its bands, the key move's odds, the breath, the leaving row,
   `songOf`'s bands, the chord line's tail, the sweep's columns. `HARMONY_SYSTEM.md`: the voice-led back slots, the
-  bridge column, `leaving`. The sheet: the bands' table, the bridge column, how to strike a band edge. `PROCEDURAL_GENERATION.md`
+  bridge column, `leaving`, the slot order drawn (Task 36a) and its stream. `MELODY_SYSTEM.md`: a melody's index 0
+  is the root most of the time, not always (Task 36a). The sheet: the bands' table, the bridge column, how to strike a band edge. `PROCEDURAL_GENERATION.md`
   and `ROBOT_LIFECYCLE.md` checked against the final code. `CLAUDE.md`: §1.16's guardrail sentence and the reference
   lines (HARMONY_SYSTEM's and SONG_SYSTEM's, and the sheet's where the catalogue sheet was) **shown to him first and
   committed on his word** (Q13; given at Gate R2 and committed then, so this task checks the guardrail and the reference
   lines against the final code and changes them only on his word again). The spec gains "As built" (every deviation named: this plan's Open Questions 16 to
-  25 and what Gates R1 to R4 struck). Roadmap 102's Open list; plan.md's Stage 5 line.
+  25 and what Gates R1 to R4 struck). The spec's §1.14 and §1.15 examples rewritten from the shipped code: the bridge
+  note in slot 5 (Crawford 2026-12-09), on a move the column holds, spelt as `bridgeNote` spells it. Roadmap 102's Open list; plan.md's Stage 5 line.
 
   **Proof:** Read — human review. No test file.
 
@@ -2334,7 +2406,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 
   **Dependencies:** Task 38.
 
-  **Files:** `docs/SONG_SYSTEM.md`, `docs/HARMONY_SYSTEM.md`, `docs/reference/CHORD_GRAMMAR_SHEET.md`,
+  **Files:** `docs/SONG_SYSTEM.md`, `docs/HARMONY_SYSTEM.md`, `docs/MELODY_SYSTEM.md`, `docs/reference/CHORD_GRAMMAR_SHEET.md`,
   `docs/PROCEDURAL_GENERATION.md`, `docs/ROBOT_LIFECYCLE.md`, `CLAUDE.md`, `docs/specs/CHORD_GRAMMAR.md`,
   `docs/todo/roadmap.md`, `docs/todo/plan.md`
 
