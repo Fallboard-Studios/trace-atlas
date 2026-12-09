@@ -305,8 +305,10 @@ describe('connectorOf', () => {
     const role = table.find((r) => r.name === name)!;
     return { root: (KEYS.indexOf(key) + role.degree) % 12, quality: role.quality };
   };
+  /** A dominant 7 flat 9 is heard on the walk as the dominant 7 it is built on (Gate R3, Task 31). */
+  const heard = (quality: Quality) => (quality === 'dominant7b9' ? 'dominant7' : quality);
   const nameIn = (chord: Chord, key: KeyName, table: readonly Role[] = ROLES): Role | undefined =>
-    table.find((r) => (KEYS.indexOf(key) + r.degree) % 12 === chord.root && r.quality === chord.quality);
+    table.find((r) => (KEYS.indexOf(key) + r.degree) % 12 === chord.root && heard(r.quality) === heard(chord.quality));
   /** A table move from `a` to `b`, both read as roles of `key`. */
   const movesIn = (a: Chord, b: Chord, key: KeyName, table: readonly Role[] = ROLES): boolean => {
     const ra = nameIn(a, key, table);
@@ -356,6 +358,16 @@ describe('connectorOf', () => {
     expect(concrete('V', 'A')).toEqual({ root: 4, quality: 'major' });
     expect(concrete('ii7', 'Bb')).toEqual({ root: 0, quality: 'minor7' });
     expect(concrete('bVII', 'D')).toEqual({ root: 0, quality: 'major' });
+  });
+
+  // Gate R3's strike (Task 31) gave III7 its flat nine as a quality of the recipe; the walk hears the dominant 7 it is
+  // built on, so a voicing strike moves no walk, key move or join.
+  it('reads III7, a dominant 7 flat 9, as the dominant 7 it is built on, the same chord as II7 or V7 of another key', () => {
+    expect(concrete('III7', 'C')).toEqual({ root: 4, quality: 'dominant7' });
+    expect(roleIn(concrete('III7', 'G'), 'A')?.name).toBe('II7');
+    expect(roleIn(concrete('V7', 'A'), 'C')?.name).toBe('III7');
+    expect(roleIn({ root: 4, quality: 'dominant7b9' }, 'C')?.name).toBe('III7');
+    expect(movesDirect(concrete('III7', 'C'), 'C', concrete('I', 'A'), 'A')).toBe(true);
   });
 
   it('writes nothing for V in A into I in A', () => {

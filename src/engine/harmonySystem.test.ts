@@ -205,8 +205,13 @@ const QUALITY_TONES: Record<Quality, readonly number[]> = {
   major7: [0, 7, 4, 11, 14],
   minor7: [0, 7, 3, 10, 17],
   dominant7: [0, 7, 4, 10, 14],
+  // Gate R3's strike (plan Task 31): III7's flat nine, a dominant 7 whose second colour is the flat ninth.
+  dominant7b9: [0, 7, 4, 10, 13],
   sus: [0, 7, 5, 14, 9],
 };
+/** `names` without the flat ninth's: the one name a row may flat beside sharps (D7b9 is D F# A C Eb; Task 31). */
+const withoutFlatNinth = (names: readonly string[], root: number, quality: Quality) =>
+  quality === 'dominant7b9' ? names.filter((name) => pitchClass(name) !== (root + 13) % 12) : [...names];
 const QUALITIES = Object.keys(QUALITY_TONES) as Quality[];
 const rootIn = (key: KeyName, degree: number) => (KEYS.indexOf(key) + degree) % 12;
 
@@ -264,13 +269,20 @@ describe('spellChord', () => {
     expect(spellChord(1, QUALITY_TONES.dominant7, 'A')).toEqual(['C#', 'G#', 'F', 'B', 'D#']);
   });
 
+  it('spells a flat ninth by the letter above the root, flat over a sharp third: D7b9 is D A F# C Eb, E7b9 E B G# D F', () => {
+    expect(spellChord(2, QUALITY_TONES.dominant7b9, 'Bb')).toEqual(['D', 'A', 'F#', 'C', 'Eb']);
+    expect(spellChord(4, QUALITY_TONES.dominant7b9, 'C')).toEqual(['E', 'B', 'G#', 'D', 'F']);
+    // C sharp 7 flat 9 in A: C# G# E# B D and Db Ab F Cb Ebb both unclean, so the key's side, E# named F.
+    expect(spellChord(1, QUALITY_TONES.dominant7b9, 'A')).toEqual(['C#', 'G#', 'F', 'B', 'D']);
+  });
+
   it('returns names in the order of the intervals handed in, one per interval', () => {
     expect(spellChord(0, [7, 0, 4, 7], 'C')).toEqual(['G', 'C', 'E', 'G']);
     expect(spellChord(0, [], 'C')).toEqual([]);
   });
 
   it.each(KEYS.map((key) => [key]))(
-    'spells every role in %s cleanly: right pitches, one kind of accidental, no Cb Fb E# B# or double',
+    'spells every role in %s cleanly: right pitches, one kind of accidental but a flat ninth, no Cb Fb E# B# or double',
     (key) => {
       for (const role of ROLES) {
         const root = rootIn(key as KeyName, role.degree);
@@ -281,7 +293,7 @@ describe('spellChord', () => {
           expect(name, `${role.name} ${name}`).toMatch(/^[A-G][#b]?$/);
           expect(['Cb', 'Fb', 'E#', 'B#'], `${role.name} ${name}`).not.toContain(name);
         }
-        const joined = names.join('');
+        const joined = withoutFlatNinth(names, root, role.quality).join('');
         expect(joined.includes('#') && joined.includes('b'), `${role.name} ${joined}`).toBe(false);
       }
     },
@@ -309,6 +321,10 @@ describe('chordScale', () => {
     expect(sorted(chordScale('dominant7', 7))).toEqual(classesOf(['G', 'A', 'B', 'C', 'D', 'E', 'F']));
   });
 
+  it('is phrygian dominant for a dominant 7 flat 9: E7b9 holds F and G sharp, not F sharp or G', () => {
+    expect(sorted(chordScale('dominant7b9', 4))).toEqual(classesOf(['E', 'F', 'G#', 'A', 'B', 'C', 'D']));
+  });
+
   it('wraps a root past B: a major scale on A flat', () => {
     expect(sorted(chordScale('major', 8))).toEqual(classesOf(['Ab', 'Bb', 'C', 'Db', 'Eb', 'F', 'G']));
   });
@@ -331,6 +347,7 @@ describe('chordTones', () => {
     expect(names('major7')).toEqual(['root', 'fifth', 'third', 'seventh', 'ninth']);
     expect(names('minor7')).toEqual(['root', 'fifth', 'third', 'seventh', 'eleventh']);
     expect(names('dominant7')).toEqual(['root', 'fifth', 'third', 'seventh', 'ninth']);
+    expect(names('dominant7b9')).toEqual(['root', 'fifth', 'third', 'seventh', 'flat ninth']);
     expect(names('sus')).toEqual(['root', 'fifth', 'fourth', 'ninth', 'sixth']);
   });
 
@@ -382,6 +399,25 @@ describe('voiceChord', () => {
     expect(voiceChord('bVI', 'C', 2).notes).toEqual(['Ab', 'Eb', 'C', 'G', 'Bb', 'Ab', 'C', 'Eb']);
     expect(voiceChord('V7', 'C', 2).notes).toEqual(['G', 'D', 'B', 'F', 'A', 'G', 'B', 'D']);
     expect(voiceChord('vi7', 'C', 1).notes).toEqual(['A', 'E', 'C', 'G', 'C', 'A', 'C', 'E']);
+  });
+
+  // Gate R3's strike (plan Task 31): III7 is a dominant 7 flat 9, its flat nine back (Crawford's "for now" at Gate R2).
+  it('voices III7 in C as E7b9: E B G# D F E G# B, the flat ninth its second colour, and E B G# D G# E G# B at one', () => {
+    expect(voiceChord('III7', 'C', 2).notes).toEqual(['E', 'B', 'G#', 'D', 'F', 'E', 'G#', 'B']);
+    expect(voiceChord('III7', 'C', 1).notes).toEqual(['E', 'B', 'G#', 'D', 'G#', 'E', 'G#', 'B']);
+    expect(voiceChord('III7', 'C', 2).name).toBe('E7b9');
+  });
+
+  it('voices III7 in F as A7b9, the flat ninth a flat beside the sharp third: A E C# G Bb', () => {
+    const chord = voiceChord('III7', 'F', 2);
+    expect(chord.name).toBe('A7b9');
+    expect(chord.notes.slice(0, 5)).toEqual(['A', 'E', 'C#', 'G', 'Bb']);
+  });
+
+  it('leaves the other dominant 7s on the plain ninth: V7, II7 and bV7 in C', () => {
+    expect(voiceChord('V7', 'C', 2).notes[4]).toBe('A');
+    expect(voiceChord('II7', 'C', 2).notes[4]).toBe('E');
+    expect(voiceChord('bV7', 'C', 2).notes[4]).toBe('G#');
   });
 
   it('names the chord from its spelt root and its quality', () => {
@@ -439,7 +475,7 @@ describe('voiceChord', () => {
           expect(name, label).toMatch(/^[A-G][#b]?$/);
           expect(['Cb', 'Fb', 'E#', 'B#'], label).not.toContain(name);
         }
-        const joined = chord.notes.join('');
+        const joined = withoutFlatNinth(chord.notes, root, role.quality).join('');
         expect(joined.includes('#') && joined.includes('b'), label).toBe(false);
         expect(new Set(chord.notes).size, label).toBe(n === 2 ? 5 : 4);
         const scale = chordScale(role.quality, root);
@@ -455,4 +491,11 @@ describe('voiceChord', () => {
 });
 
 // A chord name's ending by quality, the test's own reading of the names the HUD and the sweep print.
-const SUFFIXES: Record<Quality, string> = { major: '', major7: 'maj7', minor7: 'm7', dominant7: '7', sus: 'sus' };
+const SUFFIXES: Record<Quality, string> = {
+  major: '',
+  major7: 'maj7',
+  minor7: 'm7',
+  dominant7: '7',
+  dominant7b9: '7b9',
+  sus: 'sus',
+};

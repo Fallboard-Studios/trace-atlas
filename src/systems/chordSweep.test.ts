@@ -52,6 +52,7 @@ const AT_TWO: Record<Quality, SlotReason[]> = {
   major7: ['bass', 'fifth', 'third', 'seventh', 'ninth', 'root', 'third', 'fifth'],
   minor7: ['bass', 'fifth', 'third', 'seventh', 'eleventh', 'root', 'third', 'fifth'],
   dominant7: ['bass', 'fifth', 'third', 'seventh', 'ninth', 'root', 'third', 'fifth'],
+  dominant7b9: ['bass', 'fifth', 'third', 'seventh', 'flat ninth', 'root', 'third', 'fifth'],
   sus: ['bass', 'fifth', 'fourth', 'ninth', 'sixth', 'root', 'fourth', 'fifth'],
 };
 /** At one colour: slot 4 repeats the third (or fourth). */
@@ -880,6 +881,10 @@ describe('slotReasons (Task 28)', () => {
     expect(slotReasons(slotsOf('Isus', 'C', 2), 'C')).toEqual(AT_TWO.sus);
   });
 
+  it('names III7 second colour the flat ninth (Gate R3, Task 31): F in E7b9', () => {
+    expect(slotReasons(slotsOf('III7', 'C', 2), 'C')).toEqual(['bass', 'fifth', 'third', 'seventh', 'flat ninth', 'root', 'third', 'fifth']);
+  });
+
   it('reads every role in every key at either number of colours by its own recipe', () => {
     for (const key of KEYS) {
       for (const { name: role, quality } of ROLES) {
@@ -1009,6 +1014,16 @@ describe('sweepChecks: the recipe slice checks (Task 28)', () => {
     expect(checksOf(rows)).toEqual([]);
     rows[0] = ['C', 'G', 'Fb', 'D', 'A', 'C', 'E', 'G'];
     expect(checksOf(rows)).toEqual([]);
+  });
+
+  it("passes a flat ninth's flat beside sharps (A7b9 is A E C# G Bb; Task 31) and fails any other flat there", () => {
+    // III7 in F and in Bb: A7b9 and D7b9, the flat ninth Bb and Eb over a sharp third.
+    const song = walkSong(3, 'bridge', [walkSection('chorus', 'F', ['vi7', 'III7']), walkSection('bridge', 'Bb', ['vi7', 'III7'])]);
+    expect(song.sections[1].chords[1].notes).toContain('Bb');
+    expect(faultsOf(song).filter((f) => f.check === 'spelling')).toEqual([]);
+    // An Ab in the seventh's slot is a flat that is no flat ninth: the row of sharps and flats fails spelling.
+    song.sections[1].chords[1].notes[3] = 'Ab';
+    expect(faultsOf(song).filter((f) => f.check === 'spelling')).toEqual([{ check: 'spelling', section: 1, chord: 1 }]);
   });
 
   it("fails name where the chord's name disagrees with slot 0's class or with its role's quality", () => {

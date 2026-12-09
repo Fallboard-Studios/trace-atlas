@@ -76,7 +76,7 @@ export function spellChord(rootPc: number, intervals: readonly number[], key: Ke
   return (sharpSide ? sharp : flat).map((n) => (isClean([n]) ? n : plain[pitchClass(n)]));
 }
 
-/** Each quality's scale as semitones above the root (spec §1.9): major, dorian, mixolydian. */
+/** Each quality's scale as semitones above the root (spec §1.9): major, dorian, mixolydian, phrygian dominant. */
 const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11] as const;
 const SCALES: Record<Quality, readonly number[]> = {
   major: MAJOR_SCALE,
@@ -84,12 +84,14 @@ const SCALES: Record<Quality, readonly number[]> = {
   sus: MAJOR_SCALE,
   minor7: [0, 2, 3, 5, 7, 9, 10],
   dominant7: [0, 2, 4, 5, 7, 9, 10],
+  dominant7b9: [0, 1, 4, 5, 7, 8, 10],
 };
 
 /**
  * The seven pitch classes of a chord's scale, the wrong-note guard (docs/specs/CHORD_GRAMMAR.md §1.9): the major
- * scale on the root for major, major 7 and sus; dorian for minor 7; mixolydian for dominant 7. In scale order from
- * the root. Pure.
+ * scale on the root for major, major 7 and sus; dorian for minor 7; mixolydian for dominant 7; phrygian dominant
+ * (the fifth mode of the harmonic minor its root leads to: E F G# A B C D) for dominant 7 flat 9. In scale order
+ * from the root. Pure.
  */
 export function chordScale(quality: Quality, rootPc: number): number[] {
   return SCALES[quality].map((step) => mod12(rootPc + step));
@@ -97,16 +99,26 @@ export function chordScale(quality: Quality, rootPc: number): number[] {
 
 /** A chord tone's name in the recipe (spec §1.9): a minor seventh chord's third is its minor third, a major seventh
  *  chord's seventh its major seventh. */
-export type ToneName = 'root' | 'fifth' | 'third' | 'fourth' | 'seventh' | 'ninth' | 'sixth' | 'eleventh';
+export type ToneName =
+  | 'root'
+  | 'fifth'
+  | 'third'
+  | 'fourth'
+  | 'seventh'
+  | 'ninth'
+  | 'flat ninth'
+  | 'sixth'
+  | 'eleventh';
 
 /** Each quality's recipe (spec §1.9), each tone as semitones above the root and its name: the skeleton (root, fifth,
- *  third or fourth), then the first and the second colour. 14 is the ninth and 17 the eleventh, so spellChord reads
- *  their letter steps. */
+ *  third or fourth), then the first and the second colour. 14 is the ninth, 13 the flat ninth and 17 the eleventh,
+ *  so spellChord reads their letter steps. */
 const RECIPES: Record<Quality, readonly (readonly [number, ToneName])[]> = {
   major: [[0, 'root'], [7, 'fifth'], [4, 'third'], [14, 'ninth'], [9, 'sixth']],
   major7: [[0, 'root'], [7, 'fifth'], [4, 'third'], [11, 'seventh'], [14, 'ninth']],
   minor7: [[0, 'root'], [7, 'fifth'], [3, 'third'], [10, 'seventh'], [17, 'eleventh']],
   dominant7: [[0, 'root'], [7, 'fifth'], [4, 'third'], [10, 'seventh'], [14, 'ninth']],
+  dominant7b9: [[0, 'root'], [7, 'fifth'], [4, 'third'], [10, 'seventh'], [13, 'flat ninth']],
   sus: [[0, 'root'], [7, 'fifth'], [5, 'fourth'], [14, 'ninth'], [9, 'sixth']],
 };
 
@@ -125,12 +137,14 @@ export function chordTones(quality: Quality, rootPc: number): ChordTone[] {
   return RECIPES[quality].map(([interval, name]) => ({ pc: mod12(rootPc + interval), name }));
 }
 
-/** A chord name's ending by its quality: 'Bm7', 'E7', 'Abmaj7', 'Csus', 'D'. The sweep's name check reads it. */
+/** A chord name's ending by its quality: 'Bm7', 'E7', 'E7b9', 'Abmaj7', 'Csus', 'D'. The sweep's name check reads
+ *  it. */
 export const QUALITY_SUFFIX: Readonly<Record<Quality, string>> = {
   major: '',
   major7: 'maj7',
   minor7: 'm7',
   dominant7: '7',
+  dominant7b9: '7b9',
   sus: 'sus',
 };
 

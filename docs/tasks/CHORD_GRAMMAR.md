@@ -8,7 +8,8 @@ approval). Source intent: [docs/intent/chord-grammar.md](../intent/chord-grammar
 **Status (2026-12-08): slices 1 and 2 merged (PRs #687, #688); slice 3 on `feature/chord-recipe`, Tasks 24 to 29
 built (every chord through `voiceChord`, the stone and the twelve rows gone; the ladder from chord tones; the sweep's
 reasons and recipe checks; the runs, in Results "Gate R3"), and Task 30 (the system docs and the sheet on the
-recipe); next, Checkpoint E = Gate R3 (stop).** Before that: Phases 2
+recipe); Gate R3 read by Crawford and his one strike built, Task 31 (`III7`'s flat nine back; Results "Gate R3
+decisions"); next, his review and PR, merged before slice 4 branches.** Before that: Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
 Checkpoints A to D reviewed with Crawford and his strikes built (Task 23, Results "Gate R2 decisions"). Phase 2 found four things for
 him, each in its task's "As built": two moves added so `VI` and `II7` can be reached (Task 5); every pair of keys
@@ -1795,7 +1796,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
       `voiceChord`'s recipe table and the sweep is rerun until clean.
 - [ ] Reviewed with Crawford; his PR; merge before slice 4 branches.
 
-- [ ] **Task 31: his strikes, pinned**
+- [x] **Task 31: his strikes, pinned**
 
   **Description:** As Task 23, for the recipe: the strikes into `harmonySystem.ts`'s recipe table, the tests' expected
   rows and the song files' pins moved and named, the sheet and the spec's §1.9 updated.
@@ -1803,7 +1804,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   **Proof:** Read and Run, as Task 23.
 
   **Acceptance criteria:**
-  - [ ] Results, "Gate R3 decisions", lists each strike, or says he struck none.
+  - [x] Results, "Gate R3 decisions", lists each strike, or says he struck none.
 
   **Verification:** the focused tests pass; the song files pass; the sweep rerun.
 
@@ -1813,6 +1814,21 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   files whose pins move
 
   **Estimated scope:** XS to S
+
+  **As built:** Results, "Gate R3 decisions". One strike: `III7` a dominant 7 flat 9 (`dominant7b9` in
+  `chordRoles.ts`; its recipe, phrygian dominant scale and `7b9` ending in `harmonySystem.ts`; `ToneName` gained
+  `flat ninth`, which the sweep's slot reasons print). Past the plan's file list: `chordWalk.ts` (`heardAs`, so the
+  walk reads the 7♭9 as a dominant 7 and no pin moved; without it Kryndara's song 1 pin in `songForm.test.ts`
+  moved), `chordSweep.ts` (the `spelling` check leaves a flat ninth's flat out), `chordRoles.test.ts` (no two roles
+  on one degree and quality as the walk hears them) and `HARMONY_SYSTEM.md`. The pitch step's mask is a Task 35
+  criterion now. RED: `harmonySystem.test.ts` (the 7♭9 scale, its tones' names, `E7b9` and `A7b9`, the other
+  dominant 7s on the plain ninth, the flat ninth's spelling; the two one-kind-of-accidental sweeps leave the flat
+  ninth out), `chordSweep.test.ts` (the `flat ninth` reason; `A7b9` and `D7b9` pass `spelling`, an `Ab` beside them
+  fails), `chordWalk.test.ts` (`III7` heard as a dominant 7; the roles oracle reads heard qualities). Seven hand-run
+  mutants, all killed: no flat-ninth exemption in `spelling`; every flat exempt where a flat ninth is; `THIRD_OF`'s
+  7♭9 a minor third; `roleIn` reading the role's raw quality; `concrete` the raw quality; the 7♭9 scale
+  mixolydian; its ending `7`. Full suite: 388 files, 16,159 passed, 1 skipped, exit 0. Types clean; lint 0 errors,
+  the 4 known warnings. The sweep rerun: 0 checks failed, every tally as Gate R3's.
 
 ---
 
@@ -1947,6 +1963,11 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
         leaving bar past the section (mutant: the leaving row on every bar).
   - [ ] `stepNotes` on a leaving bar reads the leaving notes and the chairs' ladder skips the bridge slot (a case
         through `AudioEngine.test.ts` with a fixture song whose chord has a bridge note).
+  - [ ] **The pitch step masked** (Gate R3, Crawford 2026-12-08: Task 27's item (3) placed here): `stepInPalette`
+        takes the chord-tone mask as `chordLadder` does, and `stepNotes` and `leadSounding` (`companySeats.ts`)
+        hand it in, so a note's `pitchStep` never lands on a bridge tone (spec §1.9's "the chairs and the pitch
+        step never land on one"); a case on a leaving row whose step would land on the bridge slot, and a mutant
+        (the mask unread).
   - [ ] Every bridge tone of every grid world's songs is written in `BRIDGE_NOTES` for that move (the sweep's check
         is Task 37; here a direct case).
 
@@ -1957,7 +1978,8 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   **Dependencies:** Task 34.
 
   **Files:** `src/engine/harmonySystem.ts`, `src/engine/harmonySystem.test.ts`, `src/engine/songForm.ts`,
-  `src/engine/songForm.test.ts`, `src/engine/AudioEngine.test.ts`
+  `src/engine/songForm.test.ts`, `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.test.ts`,
+  `src/engine/companySeats.ts`
 
   **Estimated scope:** M
 
@@ -2370,6 +2392,41 @@ unhandled errors; `npm run build` exit 0 (the bundle's usual over-500 kB chunk n
 Task 29's above to the digit (103 worlds, 458 songs, 0 checks failed, no marks; connectors 849, key changes 198), as
 it must be, since only docs changed since. Its read, and the review, are Crawford's: the two boxes after the first are
 left for him.
+
+### Gate R3 decisions
+
+Crawford's, 2026-12-08, on the items Tasks 24 to 30 left for the gate (Task 31):
+
+- **One strike: `III7` gets its flat nine back.** A sixth quality, `dominant7b9` (`chordRoles.ts`), `III7`'s alone:
+  root · fifth · third, the seventh, then the flat ninth as the second colour; phrygian dominant its scale (E F G♯ A
+  B C D for E7♭9); `7b9` its name's ending. `III7` in C is `E7b9`, `E B G# D F E G# B` at two colours and `E B G# D
+  G# E G# B` at one (the flat ninth is the second colour, so the plainer intro has none).
+- **Kept:** the major recipe's 6/9 (`I` in C is `C G E D A C E G`; no role sounds the major seventh but `bVI`); the
+  spellings (`bV7` in C `F#7`, `bVI` in Ab `Emaj7`, Task 24's plain-name fill-in); Task 27's chair rule (a chair
+  under a lead on a bridge tone counts from the next chord tone in its own direction).
+- **The pitch step's mask placed in Task 35** (Task 27's item (3)): a criterion added there.
+
+**Two things the strike brought, built here (Claude's, for his review):**
+
+- **The walk hears `dominant7b9` as `dominant7`** (`heardAs` in `chordWalk.ts`, read by `concrete` and `roleIn`).
+  Without it a B7♭9 (`III7` of G) was no longer `II7` of A (B7) to a key move or a join, and Kryndara's second song
+  lost its `verseOutro G→A · III7 IV` for `II7 V` (the `songForm.test.ts` pin). At Gate R2 his flat nine was on the
+  stone's notes and the walk read `III7` as a dominant 7; this keeps that, so a voicing strike moves no walk and no
+  song file's pin moved. The other answer (the flat ninth a different chord to the walk) moves Kryndara's pin and
+  the sweep's tallies; his to ask for.
+- **A flat ninth keeps its flat over a sharp third.** `III7` in F is `A7b9`, `A E C# G Bb`, and in Bb `D7b9`, `D A
+  F# C Eb`: sharps and flats in one row, as these chords are written. The sweep's `spelling` check and the two
+  table tests that held one kind of accidental a row now leave the flat ninth's flat out, and only it (an `Ab` in
+  `A7b9`'s seventh slot still fails). Task 24's fill-in also reaches three more chords: `III7` in A, B and E is
+  `C#7b9` `C# G# F B D`, `D#7b9` `D# A# G C# E` (F𝄪 named G) and `G#7b9` `G# D# C F# A` (B♯ named C).
+
+**The rerun** (`npm run sketch:chords`, 2026-12-08, the branch with Task 31): 103 worlds, 458 songs, 0 checks
+failed, no marks; connectors 849, key changes 198, every tally as Gate R3's above to the digit (the walk unmoved).
+`III7`'s rows: 244 at two colours, `bass · fifth · third · seventh · flat ninth · root · third · fifth`, and 20 of
+the plainer intro's at one; 264 under twelve names, `E7b9` 32, `C7b9` 33, `A7b9` 29, `B7b9` 26, `C#7b9` 22, `Bb7b9`
+22, `G#7b9` 21, `G7b9` 19, `D#7b9` 18, `F#7b9` 18, `D7b9` 12, `F7b9` 12. The dominant 7 row of Gate R3's slot table
+drops from 2,076 to 1,832 (`III7`'s 244 gone to its own line); the intro's one-colour line holds at 497, `III7`'s
+20 among them, since at one colour a 7♭9 reads as a plain seventh chord.
 
 ## Risks and Mitigations
 

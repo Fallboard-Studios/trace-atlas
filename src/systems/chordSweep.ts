@@ -231,12 +231,13 @@ const ROOT_NAME = /^[A-G][#b]?$/;
 type ChordFault = { chord: number; check: SweepCheck; detail: string };
 
 /** What is wrong with `chord`'s spelling: a name that is not a letter with one kind of accidental, else a row of
- *  sharps and flats both. Undefined when it is spelt cleanly. */
-function spellingFault(notes: readonly string[]): string | undefined {
+ *  sharps and flats both. A flat on `flatNinth`'s class is the one flat a row of sharps may hold (A7b9 is A C# E G
+ *  Bb; Gate R3, plan Task 31). Undefined when it is spelt cleanly. */
+function spellingFault(notes: readonly string[], flatNinth?: number): string | undefined {
   const misspelt = notes.filter((name) => !NOTE_NAME.test(name));
   if (misspelt.length > 0) return `not a letter with one kind of accidental: ${misspelt.join(' ')}`;
   const sharps = notes.filter((name) => name.includes('#'));
-  const flats = notes.filter((name) => name.includes('b'));
+  const flats = notes.filter((name) => name.includes('b') && pitchClass(name) !== flatNinth);
   if (sharps.length > 0 && flats.length > 0) return `sharps and flats in one row: ${[...sharps, ...flats].join(' ')}`;
   return undefined;
 }
@@ -260,7 +261,8 @@ function noteFaults(chord: SweepChord, placed: Placed): { check: SweepCheck; det
       check: 'eight',
       detail: `${chord.notes.length} notes, not ${ROW_NOTES}: ${notes}`,
     });
-  const misspelt = spellingFault(chord.notes);
+  const flatNinth = recipeOf(placed.role, placed.key).find((tone) => tone.name === 'flat ninth')?.pc;
+  const misspelt = spellingFault(chord.notes, flatNinth);
   if (misspelt) faults.push({ check: 'spelling', detail: misspelt });
   const chordTonesPlayed = chord.notes.filter((_, slot) => chord.tones[slot] !== false);
   const distinct = new Set(chordTonesPlayed.map(pitchClass)).size;

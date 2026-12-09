@@ -60,11 +60,19 @@ the scale is `chordScale`'s, the wrong-note guard.
 | `major` | `I`, `IV`, `V`, `bVII`, `bIII`, `VI` | root · fifth · third | the ninth | the sixth | the major scale on the root |
 | `major7` | `bVI` | root · fifth · third | the major seventh | the ninth | the major scale on the root |
 | `minor7` | `ii7`, `iii7`, `vi7` | root · fifth · minor third | the seventh | the eleventh | dorian on the root |
-| `dominant7` | `V7`, `bV7`, `II7`, `III7` | root · fifth · third | the seventh | the ninth | mixolydian on the root |
+| `dominant7` | `V7`, `bV7`, `II7` | root · fifth · third | the seventh | the ninth | mixolydian on the root |
+| `dominant7b9` | `III7` | root · fifth · third | the seventh | the flat ninth | phrygian dominant on the root (E F G# A B C D for E7♭9) |
 | `sus` | `Isus` | root · fifth · fourth | the ninth | the sixth | the major scale on the root |
 
 "Add 9" and "6/9" are the major recipe at one and two colours. Every tone of every recipe is in its quality's scale,
-so no chord holds a note off its own scale; there are no altered chords.
+so no chord holds a note off its own scale. The one altered chord is `III7`'s: its flat nine, written by hand on the
+stepping stone at Gate R2 "for now", came back as a quality of its own at Gate R3 (Crawford, 2026-12-08; plan Task
+31), so `III7` in C is `E7b9`, `E B G# D F E G# B`. At one colour it is the plain `E B G# D G# E G# B`: the flat
+ninth is its second colour.
+
+**The walk hears a dominant 7 flat 9 as a dominant 7** (`heardAs` in `chordWalk.ts`): the flat nine is the recipe's
+colour, not a different chord, so `III7` in G (B7♭9) is still `II7` of A to a key move or a join, as it was on the
+stone. A voicing strike moves no walk.
 
 **The eight slots** (`voiceChord`):
 
@@ -89,7 +97,7 @@ so no chord holds a note off its own scale; there are no altered chords.
   bridge tones, a move's written notes in the back slots on a chord's last bar (§1.11), come with the dial slice's
   leaving row (Task 35), and they are the only notes the mark will ever set `false`.
 - **The name** is the root as spelt plus the quality's ending (`QUALITY_SUFFIX`): none for major, `maj7`, `m7`, `7`,
-  `sus`. So `ii7` in A is `Bm7`, `bVI` in C is `Abmaj7`. The name does not move with the colours: `I` in C is `C`
+  `7b9`, `sus`. So `ii7` in A is `Bm7`, `bVI` in C is `Abmaj7`. The name does not move with the colours: `I` in C is `C`
   at one colour and at two.
 
 ## Spelling
@@ -97,18 +105,22 @@ so no chord holds a note off its own scale; there are no altered chords.
 All five recipe tones are spelt together by `spellChord` (the spec's §1.10), so a chord's spelling and its name are
 the same at either number of colours:
 
-- **From the root.** The root's letter, then each tone by its letter step from the root (the ninth a step, the third
-  two, the eleventh three, the fifth four, the sixth five, the seventh six), the accidental following: a third above B
-  is D#, a third above Bb is D.
+- **From the root.** The root's letter, then each tone by its letter step from the root (the ninth and the flat
+  ninth a step, the third two, the eleventh three, the fifth four, the sixth five, the seventh six), the accidental
+  following: a third above B is D#, a third above Bb is D, a flat ninth above E is F.
 - **A black-key root** is spelt flat (`Db Eb Gb Ab Bb`) and sharp (`C# D# F# G# A#`). The spelling with no double
   accidental and none of `Cb Fb E# B#` wins; when both are clean, the key's side decides: the sharp keys G, D, A, E and
   B spell sharps, the rest and C flats. So `I` in Gb is `Gb Db Bb Ab Eb Gb Bb Db`, `vi7` in A is `F#m7`
   (`F# C# A E B F# A C#`), `I` in E is `E B G# F# C# E G# B`, and `bV7` in C is `F#7` (G♭7 would hold F♭).
-- **When neither is clean** (a dominant 7 on D flat or C sharp: Db7 holds Cb, C#7 holds E#), the key's side is taken
-  and each awkward name is given its plain one: `V7` in Gb is `Db7`, `Db Ab F B Eb Db F Ab`; `bV7` in G, `II7` in B
-  and `III7` in A are `C#7`, `C# G# F B D# C# F G#`. This is the plan's fill-in (Task 24), for Gate R3.
-- **One kind of accidental a row,** as the sweep's `spelling` check holds. `pitchClass` reads either spelling, so a
-  `B#` names a chord on C wherever a class is compared.
+- **When neither is clean** (a dominant 7 on D flat or C sharp: Db7 holds Cb, C#7 holds E#; and `III7`'s 7♭9 on C♯,
+  D♯ or G♯, whose flat spellings hold a double flat and sharp ones an E#, F## or B#), the key's side is taken and each
+  awkward name is given its plain one: `V7` in Gb is `Db7`, `Db Ab F B Eb Db F Ab`; `bV7` in G and `II7` in B are
+  `C#7`, `C# G# F B D# C# F G#`; `III7` in A is `C#7b9`, `C# G# F B D C# F G#`, in B `D#7b9`, `D# A# G C# E D# G
+  A#`, and in E `G#7b9`, `G# D# C F# A G# C D#`. This is the plan's fill-in (Task 24); Gate R3 kept it.
+- **One kind of accidental a row, but a flat ninth,** as the sweep's `spelling` check holds. A flat ninth over a
+  sharp third keeps its flat, as it is written: `III7` in F is `A7b9`, `A E C# G Bb A C# E`, and in Bb `D7b9`, `D A
+  F# C Eb D F# A` (Gate R3, Task 31). `pitchClass` reads either spelling, so a `B#` names a chord on C wherever a
+  class is compared.
 
 ## API
 
@@ -126,11 +138,11 @@ export function pitchClass(name: string): number;
 export function spellChord(rootPc: number, intervals: readonly number[], key: KeyName): string[];
 
 // The seven pitch classes of a chord's scale, in scale order from the root (§1.9): major for major, major 7 and sus;
-// dorian for minor 7; mixolydian for dominant 7.
+// dorian for minor 7; mixolydian for dominant 7; phrygian dominant for dominant 7 flat 9.
 export function chordScale(quality: Quality, rootPc: number): number[];
 
 // A recipe tone's name.
-export type ToneName = 'root' | 'fifth' | 'third' | 'fourth' | 'seventh' | 'ninth' | 'sixth' | 'eleventh';
+export type ToneName = 'root' | 'fifth' | 'third' | 'fourth' | 'seventh' | 'ninth' | 'flat ninth' | 'sixth' | 'eleventh';
 export interface ChordTone { pc: number; name: ToneName; }
 
 // The five tones of a quality's recipe on `rootPc`, in the recipe's order: root, fifth, third (or fourth), the first
@@ -206,7 +218,7 @@ the branch and pasted, 2026-12-08). Where the recipe and a row differ, the recip
 | 8 | A♭ (major 7, sharp 11) `Ab Eb C G Ab D Ab Eb` | `bVI`, `Abmaj7` | `Ab Eb C G C Ab C Eb` | `Ab Eb C G Bb Ab C Eb` | The sharp eleven D is in no recipe: the ninth B♭ is the second colour |
 | 9 | D♭ (major 7) `Db F C Ab Bb Db Ab F` | `bIII`, `Eb` | `Eb Bb G F G Eb G Bb` | `Eb Bb G F C Eb G Bb` | The stone moved the row to E♭; `bIII` is a major chord, so its colours are the ninth and the sixth |
 | 10 | B9 `B F# D# C# A B D# F#` | none | | | No role in the table plays it |
-| 11 | E7, altered `E C G# D Bb E G# B` | `III7`, `E7` (Gate R2) | `E B G# D G# E G# B` | `E B G# D F# E G# B` | No role played the row on the stone. `III7`, added at Gate R2, had its own stone row with a flat nine last (Crawford's "for now"); the recipe has no flat nine, so its ninth is F# |
+| 11 | E7, altered `E C G# D Bb E G# B` | `III7`, `E7b9` (Gate R2, R3) | `E B G# D G# E G# B` | `E B G# D F E G# B` | No role played the row on the stone. `III7`, added at Gate R2, had its own stone row with a flat nine last (Crawford's "for now"); the recipe took it to a plain ninth, and Gate R3 gave the flat nine back as `dominant7b9` (Task 31). The row's B♭ (a sharp eleven) is in no recipe |
 
 The roles no row held, as the recipe builds them in C: `iii7` `Em7` `E B G D G E G B` / `E B G D A E G B`; `VI` `A`
 `A E C# B C# A C# E` / `A E C# B F# A C# E`; `II7` `D7` `D A F# C F# D F# A` / `D A F# C E D F# A`; `bV7` `F#7`
@@ -313,12 +325,14 @@ a pin hands it is one the table holds (a pin's unknown role is dropped with a wa
 ## Testing
 
 `harmonySystem.test.ts` holds the recipe on every chord the app plays: each role in every key at one and two colours
-(the `VOICED` list at its head). `voiceChord`: the worked voicings (`I` in C at both colours, `ii7` in A, `Isus`), each
-quality's first colour in slot 3, the name from the spelt root, the same root at either colour count, every slot a
-chord tone and no leaving row, the chord before accepted and unread, a role the table lacks thrown. `spellChord`: the
-spec's cases (G♭ major, F♯ minor 7, the white roots, a tie by the key, C a flat key, no double accidental, the
-ninth's and eleventh's letters, the key side when neither is clean). `chordScale`: dorian, major and mixolydian, and a
-root past B. `chordTones`: each quality's recipe in order, and every note `voiceChord` plays is one of its tones.
+(the `VOICED` list at its head). `voiceChord`: the worked voicings (`I` in C at both colours, `ii7` in A, `Isus`,
+`III7` as `E7b9` in C and `A7b9` in F), each quality's first colour in slot 3, the other dominant 7s on the plain
+ninth, the name from the spelt root, the same root at either colour count, every slot a chord tone and no leaving
+row, the chord before accepted and unread, a role the table lacks thrown. `spellChord`: the spec's cases (G♭ major,
+F♯ minor 7, the white roots, a tie by the key, C a flat key, no double accidental, the ninth's and eleventh's
+letters, the flat ninth's, the key side when neither is clean), and one kind of accidental a row but a flat ninth.
+`chordScale`: dorian, major, mixolydian and phrygian dominant, and a root past B. `chordWalk.test.ts`: `III7` heard
+as a dominant 7, the same chord as `II7` or `V7` of another key. `chordTones`: each quality's recipe in order, and every note `voiceChord` plays is one of its tones.
 `chordLadder`: four or five rungs on every voiced chord, the old row 0 against `I`'s two-colour row, a class held
 twice, two spellings of one class, and the chord-tone mask (a bridge tone is never a rung, every slot true is no
 mask). `stepInPalette`: its steps, its octave carries and the range's turn, on every voiced chord.

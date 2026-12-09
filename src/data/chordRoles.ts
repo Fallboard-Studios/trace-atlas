@@ -8,8 +8,9 @@
 /** The twelve keys, major, by tonic (spec §1.3): black keys as flats, so a name never holds `#`. */
 export type KeyName = 'C' | 'Db' | 'D' | 'Eb' | 'E' | 'F' | 'Gb' | 'G' | 'Ab' | 'A' | 'Bb' | 'B';
 
-/** A role's chord shape, which the recipe voices (spec §1.9). */
-export type Quality = 'major' | 'major7' | 'minor7' | 'dominant7' | 'sus';
+/** A role's chord shape, which the recipe voices (spec §1.9). `dominant7b9` is III7's alone: Gate R3's strike (plan
+ *  Task 31) gave back the flat nine it held "for now" at Gate R2. */
+export type Quality = 'major' | 'major7' | 'minor7' | 'dominant7' | 'dominant7b9' | 'sus';
 
 /** The dial's three bands (spec §1.6). Not `Band`: a theme's ranges (`getBand`, `SongBands`) already own that word. */
 export type DialBand = 'low' | 'mid' | 'high';
@@ -159,11 +160,11 @@ export const ROLES: readonly Role[] = [
     next: ['V', 'V7', 'bV7', 'IV'],
     ends: false,
   },
-  /** E7, the secondary dominant of vi7 */
+  /** E7b9, the secondary dominant of vi7, with its flat nine (Gate R3) */
   {
     name: 'III7',
     degree: 4,
-    quality: 'dominant7',
+    quality: 'dominant7b9',
     distance: 3,
     sections: ['verse', 'chorus', 'bridge'],
     next: ['IV', 'ii7', 'bVII', 'vi7'],

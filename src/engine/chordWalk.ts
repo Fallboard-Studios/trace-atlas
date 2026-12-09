@@ -16,7 +16,7 @@ import type { DialBand, DrawnType, KeyName, Quality, Role } from '../data/chordR
 import type { SectionType, SongSection, Written } from '../types/song';
 
 /** Semitones from a chord's root to its third (spec §1.7: a sus chord's "third" is its fourth). */
-const THIRD_OF: Record<Quality, number> = { major: 4, major7: 4, dominant7: 4, minor7: 3, sus: 5 };
+const THIRD_OF: Record<Quality, number> = { major: 4, major7: 4, dominant7: 4, dominant7b9: 4, minor7: 3, sus: 5 };
 
 /** An even pick from `list` on a draw from 0 to 1: the walk's, the joins' and the song form's one pick. */
 export const pick = <T>(list: readonly T[], draw: number): T => list[Math.min(list.length - 1, Math.floor(draw * list.length))];
@@ -153,17 +153,24 @@ export interface Concrete {
   quality: Quality;
 }
 
-/** Role `name` in `key` as a concrete chord. A name the table lacks is a caller's error. */
+/** The quality a chord is heard as on the walk: a dominant 7 flat 9 (III7's, Gate R3's strike, plan Task 31) is the
+ *  dominant 7 it is built on, its flat nine a colour of the recipe's, so a voicing strike moves no walk, key move or
+ *  join. Every other quality is itself. */
+const heardAs = (quality: Quality): Quality => (quality === 'dominant7b9' ? 'dominant7' : quality);
+
+/** Role `name` in `key` as a concrete chord, its quality as heard on the walk (`heardAs`). A name the table lacks is
+ *  a caller's error. */
 export function concrete(name: string, key: KeyName, table: readonly Role[] = ROLES): Concrete {
   const role = table.find((r) => r.name === name);
   if (!role) throw new Error(`concrete: no role ${name}`);
-  return { root: (pitchClass(key) + role.degree) % 12, quality: role.quality };
+  return { root: (pitchClass(key) + role.degree) % 12, quality: heardAs(role.quality) };
 }
 
-/** The role of `key` that is `chord`, if any (no two roles share a degree and a quality, chordRoles.test.ts). */
+/** The role of `key` that is `chord`, if any, the qualities compared as heard (no two roles share a degree and a
+ *  quality, chordRoles.test.ts). */
 export function roleIn(chord: Concrete, key: KeyName, table: readonly Role[] = ROLES): Role | undefined {
   const degree = (chord.root - pitchClass(key) + 12) % 12;
-  return table.find((r) => r.degree === degree && r.quality === chord.quality);
+  return table.find((r) => r.degree === degree && heardAs(r.quality) === heardAs(chord.quality));
 }
 
 /** Whether `leaving` (of `from`) moves straight to `arriving` (of `to`), spec §1.7's direct join: the table has the

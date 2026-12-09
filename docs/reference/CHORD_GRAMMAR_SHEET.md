@@ -55,13 +55,14 @@ verse, chorus, bridge and outro); a connector may use any role. **Ends** marks t
 | `bIII` | E♭ | major | 3 | verse, bridge | `bVII` `bVI` `IV` `I` | no |
 | `VI` | A | major | 3 | verse, bridge | `ii7` `IV` `bVII` `II7` `III7` | no |
 | `II7` | D7 | dominant 7 | 2 | chorus, bridge | `V` `V7` `bV7` `IV` | no |
-| `III7` | E7, the secondary dominant of Am7 | dominant 7 | 3 | verse, chorus, bridge | `IV` `ii7` `bVII` `vi7` | yes |
+| `III7` | E7♭9, the secondary dominant of Am7 | dominant 7 flat 9 | 3 | verse, chorus, bridge | `IV` `ii7` `bVII` `vi7` | yes |
 
 No role lists itself, so no walk plays a chord twice in a row. `I → VI` and `vi7 → II7` were added at Task 5 so `VI`
 and `II7` can be reached at all. `bV7` and `III7` were added at Gate R2 (Crawford, 2026-12-08), with the moves into
 them from `I`, `ii7`, `IV`, `II7`, `vi7` and `VI`, and `VI → II7` and `Isus → bVII` beside them. Both are dominant
-sevenths and take that recipe; `III7`'s flat nine, written by hand on the stepping stone "for now", went with the
-stone (its ninth is the recipe's, F♯ in C).
+sevenths. `III7`'s flat nine, written by hand on the stepping stone "for now", went with the stone and came back at
+Gate R3 (Crawford, 2026-12-08) as a quality of its own, dominant 7 flat 9: F♮ in C's E7♭9, its second colour. The
+walk hears it as the dominant 7 it is built on, so `III7` of G is `II7` of A to a key move or a join, as before.
 
 **The bridge column** (`BRIDGE_NOTES`), written on a move, not a role, as degrees of the key: `IV → V` takes `#4`,
 `V → vi7` takes `#5`, `I → ii7` takes `#1`. Nothing plays them yet: the leaving row that carries them comes with the
@@ -121,7 +122,8 @@ skeleton, then the first and the second colour.
 | major | `I` `IV` `V` `bVII` `bIII` `VI` | root · fifth · third | ninth | sixth | major |
 | major 7 | `bVI` | root · fifth · third | major seventh | ninth | major |
 | minor 7 | `ii7` `iii7` `vi7` | root · fifth · minor third | seventh | eleventh | dorian |
-| dominant 7 | `V7` `bV7` `II7` `III7` | root · fifth · third | seventh | ninth | mixolydian |
+| dominant 7 | `V7` `bV7` `II7` | root · fifth · third | seventh | ninth | mixolydian |
+| dominant 7 flat 9 | `III7` | root · fifth · third | seventh | flat ninth | phrygian dominant |
 | sus | `Isus` | root · fifth · fourth | ninth | sixth | major |
 
 **The slots:** 0 to 2 the skeleton (root, fifth, third or fourth); 3 the first colour; 4 the second colour at two
@@ -134,15 +136,18 @@ five at two.
 - **The back slots,** 5 to 7, are plain root, third, fifth until they are led from the chord before (Task 34).
 - **Every slot is a chord tone** until the bridge notes sound (Task 35); the ladder the chairs walk is built from the
   chord tones alone.
-- **Every note is in the chord's own scale** (the last column): no altered chords.
+- **Every note is in the chord's own scale** (the last column). The one altered chord is `III7`'s flat nine, in
+  its phrygian dominant.
 
 **The spelling** is from the root: its letter, then each tone by its letter step (a third above B is D♯). A black-key
 root takes the spelling with no double accidental and none of C♭ F♭ E♯ B♯; where flat and sharp both qualify, the
 key's side decides: sharps in G, D, A, E and B, flats in the rest and in C. So `bV7` in C is `F#7`, `vi7` in A is
 `F#m7`. A dominant 7 on D♭ or C♯ has no clean spelling: the key's side is taken with the awkward note named plainly
-(`V7` in Gb is `Db Ab F B Eb Db F Ab`; `bV7` in G is `C# G# F B D# C# F G#`), the plan's fill-in.
+(`V7` in Gb is `Db Ab F B Eb Db F Ab`; `bV7` in G is `C# G# F B D# C# F G#`), the plan's fill-in, kept at Gate R3,
+and so is `III7`'s 7♭9 on C♯, D♯ or G♯ (in A, B and E: `C# G# F B D`, `D# A# G C# E`, `G# D# C F# A`). One kind of
+accidental a row, but a flat ninth keeps its flat over a sharp third: `III7` in F is `A E C# G Bb A C# E`.
 
-**The name** is the spelt root and the quality's ending: `maj7`, `m7`, `7`, `sus`, or none for a major chord
+**The name** is the spelt root and the quality's ending: `maj7`, `m7`, `7`, `7b9`, `sus`, or none for a major chord
 (`ii7` in A is `Bm7`, `bVI` in C is `Abmaj7`). It is the same at one colour and at two.
 
 ## Reading the sweep
@@ -159,11 +164,11 @@ song 0 · opener · ending outro
     1  V      A        A E C# B F# A C# E       bass · fifth · third · ninth · sixth · root · third · fifth  bVII → V
     2  IV     G        G D B A E G B D          bass · fifth · third · ninth · sixth · root · third · fifth  V → IV
     3  I      D        D A F# E B D F# A        bass · fifth · third · ninth · sixth · root · third · fifth  IV → I
-  ↳ chorusIntro in D · V vi7 · needed (no move D → F#7)
+  ↳ chorusIntro in D · V vi7 · needed (no move D → F#7b9)
     0  V      A        A E C# B F# A C# E       bass · fifth · third · ninth · sixth · root · third · fifth  I → V
     1  vi7    Bm7      B F# D A E B D F#        bass · fifth · third · seventh · eleventh · root · third · fifth  V → vi7
   chorus in D · III7 IV bV7 vi7 · 3 passes · key kept
-    0  III7   F#7      F# C# A# E G# F# A# C#   bass · fifth · third · seventh · ninth · root · third · fifth  vi7 → III7
+    0  III7   F#7b9    F# C# A# E G F# A# C#    bass · fifth · third · seventh · flat ninth · root · third · fifth  vi7 → III7
 
 song 1 · two-verses · ending outro
   intro in A · bV7 vi7 I V7 I · 2 passes · (the chorus, plainer)
