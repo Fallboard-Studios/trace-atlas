@@ -109,8 +109,8 @@ export interface SongSimWorld {
   bpm: number;
   /** The roster's ids and companies, in roster order. */
   robots: { id: string; companyId?: string }[];
-  /** Every song the frames reach, by song index, as songOf draws them: what a section's type and a song's shape are
-   *  read from. */
+  /** Every song the frames reach, by song index, as songOf draws them in the sim's bands (their dials, CHORD_GRAMMAR
+   *  §1.6): what a section's type and a song's shape are read from. */
   songs: Song[];
   /** The start, then one frame a measure, ending on the first bar of the song after the setlist. */
   frames: SongSimFrame[];
@@ -149,7 +149,7 @@ export function runSongSim({
       y,
       bpm,
       robots: roster.map((r) => ({ id: r.id, ...(r.companyId !== undefined ? { companyId: r.companyId } : {}) })),
-      songs: Array.from({ length: end + 1 }, (_, i) => songOf(env.worldKey, i)),
+      songs: Array.from({ length: end + 1 }, (_, i) => songOf(env.worldKey, i, undefined, bands)),
       frames,
     };
   });

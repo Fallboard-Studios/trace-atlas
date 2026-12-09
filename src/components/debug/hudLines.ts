@@ -12,6 +12,7 @@ import { worldKeyOf } from '../../utils/worldKey';
 import { seatsAt, type SeatRole } from '../../engine/companySeats';
 import { pinFormOf, whereOf } from '../../engine/chordWalk';
 import type { Robot } from '../../types/Robot';
+import type { SongBands } from '../../data/bands/bandKeys';
 import type { BuiltChord, LaidSection, SongPin, SongSection, SongState } from '../../types/song';
 
 // ========================================
@@ -23,7 +24,9 @@ export type HudRobot = Pick<Robot, 'id' | 'name' | 'companyId' | 'docking' | 'ac
 
 /** What world this session loaded — printed so a screenshot of the HUD identifies it — and where it is in its setlist:
  *  the locale's song and the current measure (roadmap 97), each absent when there is none; its roster in order, for
- *  the seats (roadmap 99); and the dev server's `?pin=` (docs/specs/THE_CATALOGUE.md §1.6), absent or null for none. */
+ *  the seats (roadmap 99); the dev server's `?pin=` (docs/specs/THE_CATALOGUE.md §1.6), absent or null for none; and
+ *  the installed theme's song bands, which the song's dials are read in (docs/specs/CHORD_GRAMMAR.md §1.6), Classic's
+ *  when absent. */
 export interface HudWorld {
   seed: string | null;
   x: number | undefined;
@@ -32,6 +35,7 @@ export interface HudWorld {
   measure?: number;
   robots?: readonly HudRobot[];
   pin?: SongPin | null;
+  bands?: SongBands;
 }
 
 // ========================================
@@ -127,11 +131,11 @@ function underrunLine({ playback }: DiagInfo): string {
   return `underruns ${events} (${withUnit(msNum(playback.underrunDuration))}) · lat ${withUnit(msNum(playback.averageLatency))} (${range})`;
 }
 
-/** The sections of the song `world` is playing, as the form gives them under the world's pin; none without a song or
- *  coordinates (the shape is read from the world's key). */
-function sectionsOf({ song, x, y, pin }: HudWorld): readonly SongSection[] | undefined {
+/** The sections of the song `world` is playing, as the form gives them under the world's pin and in its bands; none
+ *  without a song or coordinates (the shape is read from the world's key). */
+function sectionsOf({ song, x, y, pin, bands }: HudWorld): readonly SongSection[] | undefined {
   if (!song || x === undefined || y === undefined) return undefined;
-  return songOf(worldKeyOf({ x, y }), song.songIndex, pin).sections;
+  return songOf(worldKeyOf({ x, y }), song.songIndex, pin, bands).sections;
 }
 
 /**

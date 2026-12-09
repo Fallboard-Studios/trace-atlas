@@ -539,6 +539,16 @@ describe("the song run's rows (roadmap 97 Task 27)", () => {
     expect(w.songs).toEqual(Array.from({ length: last + 1 }, (_, i) => songOf('40:-80', i)));
   });
 
+  it("runSongSim's songs are read in its bands: under Trench's, songOf's in Trench's, their dials not Classic's (CHORD_GRAMMAR Task 32)", () => {
+    const TRENCH = songBandsOf(resolveBands('trench', {}));
+    const [w] = runSongSim({ coords: [{ x: 40, y: -80 }], bpm: 60, bands: TRENCH });
+    const last = w.frames[w.frames.length - 1].song.songIndex;
+    expect(w.songs).toEqual(Array.from({ length: last + 1 }, (_, i) => songOf('40:-80', i, undefined, TRENCH)));
+    // Not vacuous: some section's dial differs from Classic's.
+    const dials = (songs: readonly Song[]) => songs.flatMap((song) => song.sections.map((s) => s.dial));
+    expect(dials(w.songs)).not.toEqual(dials(Array.from({ length: last + 1 }, (_, i) => songOf('40:-80', i))));
+  });
+
   it('formatSongReport prints the four tables, a line a tempo (a line a tempo and section type for the casts and turns)', () => {
     const row = tallySongRun([handTrace()]);
     const blocks = formatSongReport([row]).split('\n\n');

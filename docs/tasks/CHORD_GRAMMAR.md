@@ -9,7 +9,9 @@ approval). Source intent: [docs/intent/chord-grammar.md](../intent/chord-grammar
 built (every chord through `voiceChord`, the stone and the twelve rows gone; the ladder from chord tones; the sweep's
 reasons and recipe checks; the runs, in Results "Gate R3"), and Task 30 (the system docs and the sheet on the
 recipe); Gate R3 read by Crawford and his one strike built, Task 31 (`III7`'s flat nine back; Results "Gate R3
-decisions"); next, his review and PR, merged before slice 4 branches.** Before that: Phases 2
+decisions"); his review and PR still to come. Slice 4 begun before that merge, at his word: Task 32 (the dial
+read, `songOf` gaining bands, every chord read carrying them) on `feature/chord-dial`, stacked on
+`feature/chord-recipe`; next, Task 33.** Before that: Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
 Checkpoints A to D reviewed with Crawford and his strikes built (Task 23, Results "Gate R2 decisions"). Phase 2 found four things for
 him, each in its task's "As built": two moves added so `VI` and `II7` can be reached (Task 5); every pair of keys
@@ -1836,7 +1838,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 
 ## Phase 6: The dial
 
-- [ ] **Task 32: `songForm.ts`, `AudioEngine.ts`, `hudLines.ts`, `AudioDebugHud.tsx`, `lifecycleSim.ts` — `dialOf`; `songOf` gains bands; every chord read carries them**
+- [x] **Task 32: `songForm.ts`, `AudioEngine.ts`, `hudLines.ts`, `AudioDebugHud.tsx`, `lifecycleSim.ts` — `dialOf`; `songOf` gains bands; every chord read carries them**
 
   **Description:** `dialOf(worldKey, place, shape, index, bands)`: `songMapOf(worldKey, place, bands)` read at the
   section's centre with the sections spaced evenly along the song by count (section `i` of `n` at `(i + 0.5) / n` of
@@ -1854,17 +1856,17 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   chorus at the song's centre about 60 (50 + 10 lean) and an intro at the start about 10 (20 − 10).
 
   **Acceptance criteria:**
-  - [ ] `dialOf` reads the map at each section's centre by count, adds the type's lean, clamps and rounds; a
+  - [x] `dialOf` reads the map at each section's centre by count, adds the type's lean, clamps and rounds; a
         connector's dial is the arriving section's; `bandOf` splits at 33/34 and 66/67.
-  - [ ] Every section of every grid world carries `dial` and `band`; `songOf` with Classic's bands and with none
+  - [x] Every section of every grid world carries `dial` and `band`; `songOf` with Classic's bands and with none
         agree; with a `fall` theme's bands the dials differ and the keys, roles and chords do not (yet).
-  - [ ] `chordAt` under an env with bands and without reads the same chords (yet); `stepNotes`' env carries bands
+  - [x] `chordAt` under an env with bands and without reads the same chords (yet); `stepNotes`' env carries bands
         (a case reads the env the mock receives); the overlay's `sectionsOf` passes its bands (a case with a fixture
         world).
-  - [ ] Mutant: the song memo keyed on the world alone (bands ignored) fails a case that asks two bands in turn.
+  - [x] Mutant: the song memo keyed on the world alone (bands ignored) fails a case that asks two bands in turn.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songForm.test.ts src/engine/AudioEngine.test.ts src/components/debug/hudLines.test.ts
+  - [x] `npx vitest run src/engine/songForm.test.ts src/engine/AudioEngine.test.ts src/components/debug/hudLines.test.ts
         src/systems/lifecycleSim.test.ts` passes; the song files pass unmodified (no pin moves here).
 
   **Dependencies:** None (slice 3 merged).
@@ -1874,6 +1876,43 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `src/components/debug/AudioDebugHud.tsx`, `src/systems/lifecycleSim.ts`
 
   **Estimated scope:** M (one function and one argument threaded to five readers)
+
+  **As built:** On `feature/chord-dial`, **stacked on `feature/chord-recipe`** (slice 3 not yet merged; Crawford
+  asked for Task 32 before it was, as Phase 2 was stacked on Phase 1). `dialOf` and `bandOf` in `songForm.ts`;
+  `songOf(worldKey, songIndex, pin?, bands?)` lays the dials on the built song (`withDials`), so no pick reads them
+  and no world's song moves. One memo, `songMemo` (256, emptied when full), keyed on the world, the slot, the bands'
+  seven values (`bandsKeyOf`, as `songMapOf` keys its maps) and the pin's JSON, in place of `pinnedMemo`; the
+  setlist's memo stays on the key alone. `SongSection.dial` and `.band` are optional (the test fixtures build
+  sections by hand); `songOf` sets both on every section. Things for Crawford at Gate R4:
+  - **The ending chorus reads the outro's place and lean** (−10): `dialOf` takes the shape, and the ending chorus
+    stands in the shape's outro. My fill-in, on the reading that the ending winds the song down; the chorus's lean
+    (+10) is the other way.
+  - **The proof's numbers:** on the five-section fixture (intro, verse, chorus, verse, outro) the intro sits at a
+    tenth of the song, so 26 − 10 = 16, not "about 10"; the test pins exact numbers (16, 33, 60, 57, 64; 18 for the
+    first of four, the rounding).
+  - **A join that comes again lays the same connector music but not the same dial**, since each takes the dial of
+    the section it leads into, which sits elsewhere in the song. The joins' case "lays the same connector where a
+    join comes again" now compares the connector without `dial` and `band`; that is the one existing case changed.
+    No pin moved. For Task 33: once the band drives the connector's search, a recurring join may lay different
+    connectors at different bands (its stream is keyed on the two types).
+  - **For Task 33: a type's walk is one a song, a band is one a section.** Two verses of a song share one walk
+    (`walksFor` walks a type once) and can sit in different bands; Task 33 has to say which band a type's walk,
+    key move and colours read (the first such section's, the highest, or each section voiced at its own colours
+    over the shared roles).
+  - **Past the file list:** a case each in `AudioDebugHud.test.tsx` (the overlay hands the installed theme's bands)
+    and `lifecycleSim.test.ts` (the sim's songs in its bands).
+  RED: `songForm.test.ts` (`dialOf` and `bandOf` missing exports; every section's dial by an oracle that reads the
+  song map alone, pinned songs and forced connectors included; Classic's equals none; Trench's moves dials and no
+  music; two bands asked in turn; two bands that differ in one value, each of the seven; a copy; chordAt the same
+  with bands), `AudioEngine.test.ts` (the step's `chordAt` env carries Trench's bands under `withLoading`),
+  `hudLines.test.ts` (`songOf` spied: every read carries the world's bands), `AudioDebugHud.test.tsx`,
+  `lifecycleSim.test.ts`. Mutants, a scratchpad harness: 24 run, 22 killed (memo keyed on the world alone; each of
+  the seven values left out of the memo key; a connector the dial of the section it leaves; the start not the
+  centre; no lean; no clamp at either end; floored; no interpolation; each `bandOf` edge exclusive; a pinned song
+  without dials; `songOf` deaf to its bands; the sim's songs and the overlay without bands). Two survive,
+  equivalent until Task 33: the lay's and `chordAt`'s reads without their bands (nothing a laid section or a chord
+  reads moves with the bands yet; `nextPlace` and `openSong` likewise, not run). Full suite: 388 files, 16,176
+  passed, 1 skipped, exit 0. Types clean; lint 0 errors, the 4 known warnings.
 
 - [ ] **Task 33: `songForm.ts`, `chordWalk.ts`, `constants/index.ts` — the bands applied; `BAND_UNTIL_DIAL` goes**
 

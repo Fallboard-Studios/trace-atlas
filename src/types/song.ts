@@ -1,6 +1,6 @@
 // The song form's types (docs/specs/SONG_FORM.md §4). Tables hold ids and chord-table row numbers only; a section
 // laid out on its first bar is plain JSON, live state on the locale like `docking`, never saved, linked or shown.
-import type { KeyName } from '../data/chordRoles';
+import type { DialBand, KeyName } from '../data/chordRoles';
 import type { EighthNotes } from '../engine/harmonySystem';
 
 /** The nine section types (spec §1.5). */
@@ -79,6 +79,11 @@ export interface SongSection {
   unended?: true;
   /** A walk that found no cycle and plays `I IV V I` in its key (CHORD_GRAMMAR §1.5, step 4): the sweep marks it. */
   fallback?: true;
+  /** Its dial (CHORD_GRAMMAR §1.6, dialOf): the song map in the bands read at its centre by count plus its type's
+   *  lean, 0 to 100; a connector's is the dial of the section it leads into. songOf sets it on every section. */
+  dial?: number;
+  /** The dial's band (§1.6, bandOf), set with `dial`. */
+  band?: DialBand;
   passes: number;
   /** The ending chorus (THE_CATALOGUE §1.10): the song's last section, in place of its outro, thinning or fading. */
   ending?: 'thin' | 'fade';

@@ -9669,6 +9669,20 @@ describe('the engine announces a step ahead of its trigger (note cloud Task 34)'
     expect(heard[0].at).toBeCloseTo(MIN_LEAD, 12);
   });
 
+  it('reads the step s chord in the installed theme s song bands (CHORD_GRAMMAR Task 32)', async () => {
+    const { AudioEngine, form, melodyTick } = await setUp();
+    const loading = await import('../data/bands/loadingContext');
+    const { resolveBands, songBandsOf } = await import('../data/bands/resolveBands');
+    AudioEngine.registerRobotMelody('n', [eventAt(1)]);
+    vi.mocked(form.chordAt).mockClear();
+    loading.withLoading({ theme: 'trench', aspects: {} }, () => melodyTick(0));
+    expect(form.chordAt).toHaveBeenCalledTimes(1);
+    const env = vi.mocked(form.chordAt).mock.calls[0][2];
+    expect(env.bands).toEqual(songBandsOf(resolveBands('trench', {})));
+    // Not vacuous: Trench's song bands are not Classic's, which an env with none reads.
+    expect(env.bands).not.toEqual(loading.currentSongBands());
+  });
+
   it('with a preview asked for, a tick resolves its own step and the one it announces', async () => {
     const { AudioEngine, noteEvents, form, melodyTick } = await setUp();
     AudioEngine.registerRobotMelody('n', [eventAt(1), eventAt(9)]);

@@ -6,6 +6,7 @@
 import alea from 'alea';
 import {
   BEATS_PER_MEASURE,
+  DIAL_BANDS,
   DOUBLE_CHORUS_ODDS,
   ENDING_FADE_CHORDS,
   ENDING_ODDS,
@@ -18,12 +19,13 @@ import {
   SETLIST_MAX,
   SETLIST_MIN,
 } from '../constants';
-import { CAST_ROWS, OPENER, SHAPES } from '../data/songTables';
+import { CAST_ROWS, MAP_ROWS, OPENER, SHAPES } from '../data/songTables';
 import { roleOf } from '../data/chordRoles';
+import type { DialBand } from '../data/chordRoles';
 import { CLASSIC } from '../data/bands/classic';
 import { songBandsOf } from '../data/bands/resolveBands';
 import type { SongBands } from '../data/bands/bandKeys';
-import { sectionMapsOf } from './songMap';
+import { sectionMapsOf, songMapOf } from './songMap';
 import { borrowGroups, endingGroups, layGroups } from './sectionGroups';
 import { connectorTypeOf, labelOf, parseWritten, pick } from './chordWalk';
 import { chordOf, COLOURS_UNTIL_DIAL, joined, passChoices, sectionOf, walksFor, wholeBetween } from './songWalks';
@@ -322,44 +324,93 @@ function setlistOf(worldKey: string): Setlist {
  * join of its kind (joinBetween); the other joins are written round the pinned sections by the rule. A typed move the
  * table lacks is played. A part the form cannot read is ignored (pinFaults names it, and every such move). Song 0
  * takes the shape firstShapeFor gives, drawn from the opener's own stream for that shape on place 0's walks, so a
- * pinned type the opener lacks is heard first. The world's memo stays unpinned: a pinned song is worked out from it
- * once a place and pin, and kept in pinnedMemo. A copy either way, so the memos stay as drawn.
+ * pinned type the opener lacks is heard first.
+ *
+ * Each section carries its dial and band (CHORD_GRAMMAR §1.6, withDials) in `bands`, the theme's song bands, Classic's
+ * when absent. The setlist's draws read no bands and stay remembered on the key alone; the song built on them is
+ * remembered on the key, its place, the bands' values and the pin (songMemo). A copy either way, so the memos stay as
+ * drawn.
  */
-export function songOf(worldKey: string, songIndex: number, pin?: SongPin | null): Song {
+export function songOf(worldKey: string, songIndex: number, pin?: SongPin | null, bands?: SongBands): Song {
   const setlist = setlistOf(worldKey);
   const slot = songIndex < 1 ? -1 : (songIndex - 1) % setlist.slots.length;
-  const memoKey = pin ? `${worldKey}|${slot}|${JSON.stringify(pin)}` : undefined;
-  let song = memoKey === undefined ? undefined : pinnedMemo.get(memoKey);
+  const laidIn = bands ?? CLASSIC_SONG_BANDS;
+  const memoKey = `${worldKey}|${slot}|${bandsKeyOf(laidIn)}|${pin ? JSON.stringify(pin) : ''}`;
+  let song = songMemo.get(memoKey);
   if (!song) {
-    song = songAt(worldKey, setlist, slot, pin);
-    if (memoKey !== undefined) {
-      if (pinnedMemo.size >= PINNED_MEMO_MAX) pinnedMemo.clear();
-      pinnedMemo.set(memoKey, song);
-    }
+    song = songAt(worldKey, setlist, slot, pin, laidIn);
+    if (songMemo.size >= SONG_MEMO_MAX) songMemo.clear();
+    songMemo.set(memoKey, song);
   }
   return { ...song, sections: song.sections.map((s) => ({ ...s })) };
 }
 
-/** Pinned songs as worked out (CHORD_GRAMMAR §1.13), by world, place and the pin's JSON: chordAt reads songOf a step
- *  and the HUD's song and chord lines a frame, and working a pinned song out costs about 100 unpinned reads. Emptied
- *  when it reaches PINNED_MEMO_MAX, so it stays small. Dev only: without a `?pin=` nothing goes in. */
-const pinnedMemo = new Map<string, Song>();
-const PINNED_MEMO_MAX = 256;
+/** Songs as built (CHORD_GRAMMAR §1.6, §1.13), by world, place, the bands' values and the pin's JSON: chordAt reads
+ *  songOf a step and the HUD's song and chord lines a frame, and working a pinned song out costs about 100 unpinned
+ *  reads. Emptied when it reaches SONG_MEMO_MAX, so it stays small. */
+const songMemo = new Map<string, Song>();
+const SONG_MEMO_MAX = 256;
 
-/** The song at `slot` of `setlist` (-1 the opener) with `pin` laid over it, as songOf says; the memo's own when the
- *  pin lays nothing. */
-function songAt(worldKey: string, setlist: Setlist, slot: number, pin: SongPin | null | undefined): Song {
+/** The values of `bands` as one string, as songMapOf keys its maps: two tables with the same values are one. */
+const bandsKeyOf = ({ direction, low, high }: SongBands): string =>
+  [direction.weights.climb, direction.weights.level, direction.weights.fall, low.min, low.max, high.min, high.max].join(',');
+
+/** The song at `slot` of `setlist` (-1 the opener) with `pin` laid over it, as songOf says, its dials read in
+ *  `bands`. */
+function songAt(worldKey: string, setlist: Setlist, slot: number, pin: SongPin | null | undefined, bands: SongBands): Song {
   const pinned = pinnedWritten(pin);
   const over = pinnedRoll(pin);
   const drawn = slot < 0 ? openerIn(worldKey, setlist, firstShapeFor(openingOrder(pin))) : setlist.slots[slot];
-  if (pinned.size === 0 && !over.ending && !over.doubled) return drawn.song;
+  if (pinned.size === 0 && !over.ending && !over.doubled) return withDials(drawn.song, drawn.shape, drawn.where, bands);
   const walked = new Map(drawn.walked);
   const forced = new Map<SectionType, Written>();
   for (const [type, written] of pinned) {
     if (CONNECTOR_TYPES.includes(type)) forced.set(type, written);
     else walked.set(type, { written });
   }
-  return songFrom(drawn.shape, walked, drawn.draws, drawn.where, over, forced);
+  return withDials(songFrom(drawn.shape, walked, drawn.draws, drawn.where, over, forced), drawn.shape, drawn.where, bands);
+}
+
+// ========================================
+// THE DIAL (CHORD_GRAMMAR §1.6)
+// ========================================
+
+/**
+ * The dial of section `index` of `shape`, the song at `place` in the world `worldKey` (CHORD_GRAMMAR §1.6): the song
+ * map in `bands` (songMapOf) read at the section's centre, the sections spaced evenly along the song by count (section
+ * i of n at (i + 0.5) ÷ n of its length; the walk has not happened, so not by chords), its points read on the straight
+ * lines between them as ratingAt reads a section's; plus the type's lean (MAP_ROWS), kept inside 0 to 100 and rounded.
+ * The ending chorus stands in the shape's outro and reads the outro's place and lean: it winds the song down.
+ */
+export function dialOf(worldKey: string, place: number, shape: SongShape, index: number, bands: SongBands): number {
+  const map = songMapOf(worldKey, place, bands);
+  const at = ((index + 0.5) / shape.sections.length) * (map.length - 1);
+  const from = Math.min(map.length - 2, Math.floor(at));
+  const onMap = map[from] + (map[from + 1] - map[from]) * (at - from);
+  const lean = MAP_ROWS[shape.sections[index]]?.lean ?? 0;
+  return Math.round(Math.min(100, Math.max(0, onMap + lean)));
+}
+
+/** The band a dial falls in (CHORD_GRAMMAR §1.6): low to DIAL_BANDS.low's top, mid to mid's, high above. */
+export function bandOf(dial: number): DialBand {
+  if (dial <= DIAL_BANDS.low[1]) return 'low';
+  return dial <= DIAL_BANDS.mid[1] ? 'mid' : 'high';
+}
+
+/**
+ * `song` with every section's dial and band (CHORD_GRAMMAR §1.6): a drawn section the dial of its place in `shape`
+ * (its drawn sections are the shape's, one for one, the ending chorus in the outro's place), a connector the dial of
+ * the drawn section it leads into. New sections; the chords are the song's.
+ */
+function withDials(song: Song, shape: SongShape, where: SongWhere, bands: SongBands): Song {
+  const dials = shape.sections.map((_, i) => dialOf(where.worldKey, where.place, shape, i, bands));
+  let next = 0;
+  const sections = song.sections.map((section) => {
+    const dial = dials[next];
+    if (section.connector === undefined) next += 1;
+    return { ...section, dial, band: bandOf(dial) };
+  });
+  return { ...song, sections };
 }
 
 /** The section type `name` is, or none: one of the nine, read by value, so an object key such as `constructor` is
@@ -660,7 +711,7 @@ function layOut(songIndex: number, index: number, start: number, laying: Laying)
 /** layOut's work, unremembered. */
 function layFresh(songIndex: number, index: number, start: number, laying: Laying): LaidSection {
   const { env, roster } = laying;
-  const song = songOf(env.worldKey, songIndex, env.pin);
+  const song = songOf(env.worldKey, songIndex, env.pin, laying.bands);
   const hold = holdFor(env.bpm);
   const section = song.sections[index];
   if (!section) {
@@ -698,7 +749,7 @@ function layFresh(songIndex: number, index: number, start: number, laying: Layin
 /** Where the section after `song`'s playing one sits: the next of the song, the gap after the last, the next song's
  *  first after the gap. */
 function nextPlace(song: SongState, env: SongEnv): { songIndex: number; index: number } {
-  const sections = songOf(env.worldKey, song.songIndex, env.pin).sections.length;
+  const sections = songOf(env.worldKey, song.songIndex, env.pin, env.bands).sections.length;
   return song.section.index >= sections
     ? { songIndex: song.songIndex + 1, index: 0 }
     : { songIndex: song.songIndex, index: song.section.index + 1 };
@@ -714,7 +765,7 @@ function nextPlace(song: SongState, env: SongEnv): { songIndex: number; index: n
  * before `start`.
  */
 export function openSong(start: number, env: SongEnv, roster: readonly CastRobot[]): SongState {
-  const sections = songOf(env.worldKey, 0, env.pin).sections;
+  const sections = songOf(env.worldKey, 0, env.pin, env.bands).sections;
   const index = openingParts(env.pin)
     .map((part) => openingAt(part, sections))
     .find((at) => at >= 0);
@@ -828,7 +879,7 @@ const playing = ({ leaving: _row, ...chord }: BuiltChord): PlayedChord => ({ ...
 export function chordAt(song: SongState | undefined, measure: number, env: SongEnv): PlayedChord {
   if (!song) return playing(chordOf('I', 'C', COLOURS_UNTIL_DIAL));
   const at = stepSong(song, measure, env, []);
-  const sections = songOf(env.worldKey, at.songIndex, env.pin).sections;
+  const sections = songOf(env.worldKey, at.songIndex, env.pin, env.bands).sections;
   const section = sections[at.section.index];
   if (!section) {
     const last = sections[sections.length - 1].chords;

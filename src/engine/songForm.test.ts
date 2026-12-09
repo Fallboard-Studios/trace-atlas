@@ -3,8 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   castGroups,
+  bandOf,
   castOf,
   chordAt,
+  dialOf,
   entranceOf,
   endingPasses,
   forecast,
@@ -897,18 +899,20 @@ describe('the joins (CHORD_GRAMMAR §1.7, Task 14)', () => {
   });
 
   it('lays the same connector where a join comes again in a song, and when the song comes round', () => {
+    const musicOf = ({ dial: _dial, band: _band, ...music }: SongSection) => music;
     let again = 0;
     for (const key of WORLD_KEYS) {
       const size = setlistSizeOf(key);
       for (let n = 1; n <= size; n += 1) {
         const song = songOf(key, n);
         expect(songOf(key, n + size).sections, `${key} song ${n}`).toEqual(song.sections);
-        const byJoin = new Map<string, SongSection | undefined>();
+        const byJoin = new Map<string, Omit<SongSection, 'dial' | 'band'> | undefined>();
         const drawn = drawnOf(song);
         drawn.slice(0, -1).forEach((a, i) => {
           const b = drawn[i + 1];
           const next = song.sections[song.sections.indexOf(a) + 1];
-          const between = next === b ? undefined : next;
+          // The connector's music: its dial is the section's it leads into, which sits elsewhere in the song (Task 32).
+          const between = next === b ? undefined : musicOf(next);
           const join = `${labelOf(a.type, a.written)} → ${labelOf(b.type, b.written)}`;
           if (byJoin.has(join)) {
             again += 1;
@@ -3016,5 +3020,220 @@ describe("the pin's end: and double (THE_CATALOGUE §1.6, Task 17)", () => {
     const pin = pinOf({}, { ending: 'loud', opensOn: 'end' });
     for (const key of PIN_KEYS) expect(twoLaps(key, pin), key).toEqual(twoLaps(key));
     expect(pinFaults(pin)).toEqual([expect.stringMatching(/loud/)]);
+  });
+});
+
+// ========================================
+// THE DIAL (CHORD_GRAMMAR §1.6, Task 32)
+// ========================================
+
+/** Song bands that draw every song map as one climb from `from` to `to`: no spread in either end. */
+const rampBands = (from: number, to: number): SongBands => ({
+  direction: { weights: { climb: 1, level: 0, fall: 0 } },
+  low: { min: from, max: from },
+  high: { min: to, max: to },
+});
+
+/** The first of 200 fixture keys whose song map at place 1 under `bands` has two points: a straight line, no bend. */
+const twoPointKey = (bands: SongBands): string =>
+  Array.from({ length: 200 }, (_, i) => `dial-fixture:${i}`).find((key) => songMapOf(key, 1, bands).length === 2)!;
+
+/** A five-section fixture shape: the intro, a verse, the chorus at the song's centre, a verse, the outro. */
+const DIAL_FIVE: SongShape = { id: 'dial-five', sections: ['intro', 'verse', 'chorus', 'verse', 'outro'] };
+
+/** The type leans the dial adds (MAP_ROWS, HOW_BUSY §1.4), written out: the oracle reads no table. */
+const LEAN: Partial<Record<SectionType, number>> = { intro: -10, verse: -5, chorus: 10, bridge: -5, outro: -10 };
+
+/** A song map read at `share` of its length (0 to 1), its points evenly spaced, straight lines between. */
+function mapAt(map: readonly number[], share: number): number {
+  const at = share * (map.length - 1);
+  const from = Math.min(map.length - 2, Math.floor(at));
+  return map[from] + (map[from + 1] - map[from]) * (at - from);
+}
+
+/** The dial of section `index` of `shape` by spec §1.6, worked out from the song map alone. */
+const dialOracle = (map: readonly number[], shape: SongShape, index: number): number =>
+  Math.round(Math.min(100, Math.max(0, mapAt(map, (index + 0.5) / shape.sections.length) + (LEAN[shape.sections[index]] ?? 0))));
+
+/** The band a dial falls in, by spec §1.6's table, written out. */
+const bandOracle = (dial: number) => (dial <= 33 ? 'low' : dial <= 66 ? 'mid' : 'high');
+
+/** Every song of `key` through one lap of its setlist, the opener first. */
+const lapOf = (key: string, bands?: SongBands): Song[] =>
+  Array.from({ length: 1 + setlistSizeOf(key) }, (_, i) => songOf(key, i, undefined, bands));
+
+describe('dialOf (CHORD_GRAMMAR §1.6, Task 32)', () => {
+  const ramp = rampBands(20, 80);
+  const key = twoPointKey(ramp);
+
+  it('reads the map at each section s centre by count and adds its type s lean: the chorus at the centre of [20, 80] is 60, the intro 16', () => {
+    // Not vacuous: the fixture's map is the straight line from 20 to 80.
+    expect(songMapOf(key, 1, ramp)).toEqual([20, 80]);
+    // The chorus, third of five, at half the song: 50, plus 10.
+    expect(dialOf(key, 1, DIAL_FIVE, 2, ramp)).toBe(60);
+    // The intro, first of five, at a tenth of the song: 26, less 10.
+    expect(dialOf(key, 1, DIAL_FIVE, 0, ramp)).toBe(16);
+    // The verses at three and seven tenths: 38 and 62, less 5 each.
+    expect(dialOf(key, 1, DIAL_FIVE, 1, ramp)).toBe(33);
+    expect(dialOf(key, 1, DIAL_FIVE, 3, ramp)).toBe(57);
+    // The outro at nine tenths: 74, less 10.
+    expect(dialOf(key, 1, DIAL_FIVE, 4, ramp)).toBe(64);
+  });
+
+  it('rounds: the intro, first of four, at an eighth of [20, 80] is 27.5 less 10, so 18', () => {
+    const four: SongShape = { id: 'dial-four', sections: ['intro', 'verse', 'chorus', 'outro'] };
+    expect(dialOf(key, 1, four, 0, ramp)).toBe(18);
+  });
+
+  it('keeps the dial inside 0 to 100: an intro on a map at 0 reads 0, a chorus on a map at 100 reads 100', () => {
+    const floor = rampBands(0, 0);
+    const top = rampBands(100, 100);
+    expect(dialOf(twoPointKey(floor), 1, DIAL_FIVE, 0, floor)).toBe(0);
+    expect(dialOf(twoPointKey(top), 1, DIAL_FIVE, 2, top)).toBe(100);
+  });
+
+  it('reads the map of the song s own place in the bands handed in, a map of three or four points included', () => {
+    const shape = SHAPES[0];
+    const seen = new Set<number>();
+    for (const worldKey of WORLD_KEYS.slice(0, 40)) {
+      for (const place of [0, 1, 2]) {
+        for (const bands of [CLASSIC_SONG, TRENCH_SONG]) {
+          const map = songMapOf(worldKey, place, bands);
+          seen.add(map.length);
+          shape.sections.forEach((_, index) =>
+            expect(dialOf(worldKey, place, shape, index, bands), `${worldKey} ${place} ${index}`).toBe(dialOracle(map, shape, index)),
+          );
+        }
+      }
+    }
+    expect([...seen].sort()).toEqual([2, 3, 4]);
+  });
+});
+
+describe('bandOf (CHORD_GRAMMAR §1.6, Task 32)', () => {
+  it('splits the dial at 33/34 and 66/67: low, mid and high', () => {
+    expect([0, 33, 34, 66, 67, 100].map(bandOf)).toEqual(['low', 'low', 'mid', 'mid', 'high', 'high']);
+  });
+});
+
+describe('songOf gains bands: every section carries its dial and band (CHORD_GRAMMAR §1.6, Task 32)', () => {
+  it('gives every section of every grid song its dial by the oracle and its band, a connector the dial of the section it leads into', () => {
+    let connectors = 0;
+    for (const key of WORLD_KEYS) {
+      lapOf(key).forEach((song, n) => {
+        const shape = SHAPE_OF.get(song.shapeId)!;
+        const map = songMapOf(key, songPlace(key, n), CLASSIC_SONG);
+        const drawn = song.sections.filter((s) => s.connector === undefined);
+        // The drawn sections are the shape's, one for one (the ending chorus in the outro's place).
+        expect(drawn.length, `${key} song ${n}`).toBe(shape.sections.length);
+        drawn.forEach((s, i) => expect(s.dial, `${key} song ${n} section ${i}`).toBe(dialOracle(map, shape, i)));
+        song.sections.forEach((s, i) => {
+          expect(s.band, `${key} song ${n} section ${i}`).toBe(bandOracle(s.dial!));
+          if (s.connector === undefined) return;
+          connectors += 1;
+          expect(s.dial, `${key} song ${n} connector ${i}`).toBe(song.sections[i + 1].dial);
+        });
+      });
+    }
+    // Not vacuous: the grid lays connectors, and its dials reach all three bands.
+    expect(connectors).toBeGreaterThan(0);
+    const bands = new Set(WORLD_KEYS.flatMap((key) => lapOf(key).flatMap((song) => song.sections.map((s) => s.band))));
+    expect([...bands].sort()).toEqual(['high', 'low', 'mid']);
+  });
+
+  it('gives a pinned song, a forced connector among its sections, its dials the same way', () => {
+    const pin: SongPin = { progressions: { verse: 'A:vi7-ii7-V-I', verseOutro: 'A:ii7-V7' }, opensOn: 'verse' };
+    for (const key of WORLD_KEYS.slice(0, 20)) {
+      [0, 1].forEach((n) => {
+        const song = songOf(key, n, pin);
+        const shape = SHAPE_OF.get(song.shapeId)!;
+        const map = songMapOf(key, songPlace(key, n), CLASSIC_SONG);
+        song.sections
+          .filter((s) => s.connector === undefined)
+          .forEach((s, i) => expect(s.dial, `${key} song ${n} section ${i}`).toBe(dialOracle(map, shape, i)));
+        song.sections.forEach((s, i) => s.connector && expect(s.dial).toBe(song.sections[i + 1].dial));
+      });
+    }
+  });
+
+  it('agrees with Classic s bands when handed none', () => {
+    for (const key of WORLD_KEYS.slice(0, 40)) expect(lapOf(key), key).toEqual(lapOf(key, CLASSIC_SONG));
+  });
+
+  it('reads Trench s bands into the dials, and moves no key, role or chord yet', () => {
+    const music = (songs: Song[]) =>
+      songs.map((song) => song.sections.map(({ dial: _dial, band: _band, ...rest }) => rest));
+    let moved = 0;
+    for (const key of WORLD_KEYS.slice(0, 40)) {
+      const classic = lapOf(key);
+      const trench = lapOf(key, TRENCH_SONG);
+      expect(music(trench), key).toEqual(music(classic));
+      trench.forEach((song, n) =>
+        song.sections.forEach((s, i) => {
+          if (s.dial !== classic[n].sections[i].dial) moved += 1;
+        }),
+      );
+    }
+    expect(moved).toBeGreaterThan(0);
+  });
+
+  it('remembers each song on its bands: two bands asked in turn give each its own dials, again and again', () => {
+    const key = WORLD_KEYS[3];
+    const ramp = rampBands(0, 0);
+    const top = rampBands(100, 100);
+    const low = songOf(key, 1, undefined, ramp);
+    const high = songOf(key, 1, undefined, top);
+    expect(low.sections.every((s) => s.band === 'low')).toBe(true);
+    expect(high.sections.some((s) => s.band === 'high')).toBe(true);
+    expect(songOf(key, 1, undefined, ramp)).toEqual(low);
+    expect(songOf(key, 1, undefined, top)).toEqual(high);
+  });
+
+  it('tells apart two bands that differ in one value, each of the seven in turn', () => {
+    const base: SongBands = { direction: { weights: { climb: 1, level: 1, fall: 1 } }, low: { min: 10, max: 30 }, high: { min: 70, max: 90 } };
+    const w = base.direction.weights;
+    const variants: [string, SongBands][] = [
+      ['climb', { ...base, direction: { weights: { ...w, climb: 4 } } }],
+      ['level', { ...base, direction: { weights: { ...w, level: 4 } } }],
+      ['fall', { ...base, direction: { weights: { ...w, fall: 4 } } }],
+      ['low.min', { ...base, low: { min: 0, max: 30 } }],
+      ['low.max', { ...base, low: { min: 10, max: 45 } }],
+      ['high.min', { ...base, high: { min: 50, max: 90 } }],
+      ['high.max', { ...base, high: { min: 70, max: 100 } }],
+    ];
+    /** Song 1's dials by the oracle, in `bands`. */
+    const expected = (key: string, bands: SongBands) => {
+      const song = songOf(key, 1);
+      const shape = SHAPE_OF.get(song.shapeId)!;
+      const map = songMapOf(key, songPlace(key, 1), bands);
+      return shape.sections.map((_, i) => dialOracle(map, shape, i));
+    };
+    const drawnDials = (song: Song) => song.sections.filter((s) => s.connector === undefined).map((s) => s.dial);
+    for (const [name, variant] of variants) {
+      // A grid world whose song 1 has dials that differ in the two bands, so a memo that mixes them up is seen.
+      const key = WORLD_KEYS.find((k) => expected(k, base).join() !== expected(k, variant).join());
+      expect(key, name).toBeDefined();
+      expect(drawnDials(songOf(key!, 1, undefined, base)), name).toEqual(expected(key!, base));
+      expect(drawnDials(songOf(key!, 1, undefined, variant)), name).toEqual(expected(key!, variant));
+    }
+  });
+
+  it('hands back a copy: a section changed by a caller changes nothing of the next read', () => {
+    const key = WORLD_KEYS[5];
+    const first = songOf(key, 2, undefined, TRENCH_SONG);
+    const dial = first.sections[0].dial;
+    first.sections[0].dial = -1;
+    expect(songOf(key, 2, undefined, TRENCH_SONG).sections[0].dial).toBe(dial);
+  });
+});
+
+describe('chordAt and the lay read the song in the env s bands (CHORD_GRAMMAR §1.6, Task 32)', () => {
+  it('reads the same chords under an env with bands and without, live and from the forecast', () => {
+    const run = expectedRun(20, 0, 60, R.four);
+    const end = run[run.length - 1].section.start;
+    for (let m = 0; m < end; m += 1) {
+      const withBands = chordAt(run[0], m, { ...envAt(60), bands: TRENCH_SONG });
+      expect(heard(withBands), `m${m}`).toBe(heard(chordAt(run[0], m, envAt(60))));
+    }
   });
 });

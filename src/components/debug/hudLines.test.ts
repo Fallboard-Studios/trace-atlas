@@ -1,9 +1,11 @@
 // ========================================
 // IMPORTS
 // ========================================
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 
 import { buildHudLines, hudStatus } from './hudLines';
+import * as form from '../../engine/songForm';
+import { resolveBands, songBandsOf } from '../../data/bands/resolveBands';
 import { BYPASS_KEYS } from '../../engine/audioEngine/bypassCell';
 import { initDiagState, type DiagState } from '../../utils/audioHealth';
 import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
@@ -824,6 +826,27 @@ describe('buildHudLines — the chord line (the catalogue, Task 6; CHORD_GRAMMAR
 
 // Roadmap 99 Task 19 (docs/specs/COMPANY_MELODY.md §1.10, A21): one line names who sits where, read from the same seatsAt
 // the engine reads, each company by its lead in roster order, so a listen can be checked against the seats.
+describe('buildHudLines — the song in the theme s bands (CHORD_GRAMMAR Task 32)', () => {
+  it('reads the song and chord lines from the song in the bands the world hands in, Classic s with none', () => {
+    const trench = songBandsOf(resolveBands('trench', {}));
+    const at00 = { seed: 'bravo', x: 0, y: 0 };
+    const song: SongState = openSong(0, { bpm: 80, worldKey: '0:0', bands: trench }, []);
+    const read = vi.spyOn(form, 'songOf');
+    try {
+      buildHudLines(snap(), { ...at00, song, measure: 2, bands: trench }, 0);
+      // The song line and the chord line each read the song.
+      expect(read.mock.calls.length).toBeGreaterThanOrEqual(2);
+      for (const call of read.mock.calls) expect(call[3]).toEqual(trench);
+      read.mockClear();
+      buildHudLines(snap(), { ...at00, song, measure: 2 }, 0);
+      expect(read.mock.calls.length).toBeGreaterThanOrEqual(2);
+      for (const call of read.mock.calls) expect(call[3]).toBeUndefined();
+    } finally {
+      read.mockRestore();
+    }
+  });
+});
+
 describe('buildHudLines — the seats line (roadmap 99 Task 19)', () => {
   const at00 = { seed: 'bravo', x: 0, y: 0 };
   const OUT = { docking: 'active', activity: 'working' } as const;

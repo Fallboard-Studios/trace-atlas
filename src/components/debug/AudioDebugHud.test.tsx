@@ -10,6 +10,9 @@ import type { DiagSnapshot } from '../../engine/audioDiagnostics';
 import { useAttenuationStyleStore, DEFAULT_PELAGOS } from '../../stores/attenuationStyleStore';
 import { useLocaleStore, DEFAULT_LOCALE, DEFAULT_LOCALE_ID } from '../../stores/localeStore';
 import * as debugParams from '../../utils/debugParams';
+import { withLoading } from '../../data/bands/loadingContext';
+import { resolveBands, songBandsOf } from '../../data/bands/resolveBands';
+import * as hudLines from './hudLines';
 
 // ========================================
 // MOCKS
@@ -232,6 +235,18 @@ describe('AudioDebugHud', () => {
         expect(chord).toMatch(/^chord 3\/5 · intro in D · IV G · /);
       } finally {
         spy.mockRestore();
+      }
+    });
+
+    // CHORD_GRAMMAR Task 32 (§1.6): the song is read in the installed theme's song bands, as the engine reads it.
+    it('hands the lines the installed theme s song bands', () => {
+      const build = vi.spyOn(hudLines, 'buildHudLines');
+      try {
+        withLoading({ theme: 'trench', aspects: {} }, () => render(<AudioDebugHud />));
+        expect(build).toHaveBeenCalled();
+        expect(build.mock.calls[0][1].bands).toEqual(songBandsOf(resolveBands('trench', {})));
+      } finally {
+        build.mockRestore();
       }
     });
   });
