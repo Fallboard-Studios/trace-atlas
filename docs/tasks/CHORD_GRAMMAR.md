@@ -15,8 +15,9 @@ key steps, kept odds, breath; `BAND_UNTIL_DIAL` gone), Task 34 (the voice-led ba
 round until it settles), Task 35 (the bridge column: the leaving row on a hold's last bar, the pitch step masked)
 and Task 36 (the chord line's ` · leaving` tail, the bridge note in slot 5, Crawford 2026-12-09) and Task 36a (each
 chord's slot order drawn, CLAUDE.md's guardrail changed on his word; slots 2 to 4, when they reorder, keep the chord
-before's notes in place, his second note the same day) on `feature/chord-dial`, stacked on `feature/chord-recipe`;
-next, Task 37 (the sweep's dial columns and band checks).** Before that:
+before's notes in place, his second note the same day) and Task 37 (the sweep's dial columns and band checks, the
+leaving rows read as `chordAt` plays them) on `feature/chord-dial`, stacked on `feature/chord-recipe`; next, Task 38
+(the runs and the browser).** Before that:
 Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
 Checkpoints A to D reviewed with Crawford and his strikes built (Task 23, Results "Gate R2 decisions"). Phase 2 found four things for
@@ -2435,7 +2436,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   - Full suite: 16,259 passed, 1 skipped, 0 failed, the JSON report's `success` true; the run exited 1 with no error
     printed, as Task 36's did. Types clean; lint 0 errors, the 4 known warnings.
 
-- [ ] **Task 37: `chordSweep.ts` — the dial columns and the band checks**
+- [x] **Task 37: `chordSweep.ts` — the dial columns and the band checks**
 
   **Description:** A section line gains ` · dial 38 mid`; a chord row gains the colours and distance admitted and,
   where it has one, a second line `leaving: <the leaving row's notes> (bridge #5 from V → vi7)`, the bridge note in
@@ -2450,8 +2451,8 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   and passes the grid; a fixture bridge tone not in `BRIDGE_NOTES` fails.
 
   **Acceptance criteria:**
-  - [ ] Each new check fails its fixture and passes every grid world under Classic and under each theme's bands.
-  - [ ] A section line and a leaving line print in the form of spec §1.15's example, the bridge note in slot 5.
+  - [x] Each new check fails its fixture and passes every grid world under Classic and under each theme's bands.
+  - [x] A section line and a leaving line print in the form of spec §1.15's example, the bridge note in slot 5.
 
   **Verification:** `npx vitest run src/systems/chordSweep.test.ts` passes.
 
@@ -2460,6 +2461,77 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   **Files:** `src/systems/chordSweep.ts`, `src/systems/chordSweep.test.ts`
 
   **Estimated scope:** S
+
+  **As built:** On `feature/chord-dial`, stacked on `feature/chord-recipe` as Tasks 32 to 36a; the two files named, no
+  other.
+  - **The rows are read as `chordAt` plays them.** `sweepSong`, `sweepWorld` and `sweepWorlds` take `bpm` after
+    `bands` (`SWEEP_BPM` when absent), and the song carries the `hold` it was read at. Each chord's leaving row is read
+    through `chordInSection` (Task 36's export) on the last bar of its hold: round its section on the first pass
+    (`SweepChord.leaving`; a last chord's only where another pass follows) and out of it on the last pass
+    (`SweepSection.leavingOut`). So "never at a hold of 1" is a check through the engine: at 60 BPM the grid sweeps no
+    row, and a row on a song read at a hold of 1 fails `bridge`. `SweepSection` gains `dial` and `colours`, `SweepChord`
+    its `order`.
+  - **Four checks, appended to the list** so the printed counts keep their order: `distance`, `colours`, `bridge`,
+    `ladder`. The key move was already checked by its band (Task 33); the section line now prints the band before it.
+  - **Fill-ins, for Gate R4:**
+    (1) **A drawn section's roles are checked against its walk's band, not its own** (`walkBand`, Task 33's rule; the
+    sweep's `moveBand` renamed, as the key check reads it too): stricter where a type's sections sit in two bands, and
+    the band the walk was drawn in. A copy is checked against its source's walk: the intro that plays the chorus's and
+    the ending chorus against the chorus's, the outro that ends the section before against that section's. The chord
+    line's "admits up to" prints the same. Under Classic, 141 copies on the grid play roles past their own band, as
+    Task 33 recorded.
+    (2) **A connector** is checked against its own band (its search band, the arriving section's); a lifted one against
+    the whole table (the band lifted to 3); a borrowed one, which plays its arriving section's tail, as that section is
+    admitted (before the ending chorus, the chorus's walk). The grid lays no lifted connector, and no borrowed one past
+    its band, under any of the thirteen themes, so these two rules are proved on fixtures only.
+    (3) **Colours:** a section's colours among its band's (`COLOURS_BY_BAND`), the intro that plays the chorus's at one,
+    a connector at exactly its arriving section's (stricter than its band); and each chord's distinct chord tones its
+    colours' (four at one, five at two), a count outside four to five left to `distinct`.
+    (4) **The bridge check reads the notes, the ladder check the marks.** The sweep names each row's move itself
+    (`moveOf`: the next chord, round from the last to the first, or the next section's first for the row out, read in
+    the leaving chord's key through `roleIn`, as `withLeaving` names it) and asks the row to be the chord's own notes
+    with the column's notes from slot 5 (`bridgeNote` in its key). One `bridge` fault a row names everything wrong (a
+    hold of 1, the low band, a move the column does not hold, the slots that differ). The `ladder` check asks
+    `chordLadder` of the row to climb the plain row's rungs. No fixture can put a bridge tone on the ladder with the
+    column's notes marked as written (each first-cut bridge note is off its chord), so it fails on the marks (a bridge
+    note left marked a chord tone, a chord tone marked a bridge tone) and on `chordLadder` deaf to its mask (a mutant).
+    (5) **Not built: a missing row.** Nothing checks that a move the column holds, at mid or high and a hold of 2 or 4,
+    has its row; the tallies count the rows by move. His word if he wants it.
+  - **The lines:** a section line gains ` · dial 60 mid` before its key move, as spec §1.15's example; a connector's
+    line is unchanged (the example prints none). A chord line, where its section has a band, ends `2 colours (admits 1
+    or 2) · distance 1 (admits up to 2)`: the section's colours, the role's distance, what each admits. A leaving row
+    prints under its chord, `      leaving: Db Ab Bb F Eb D F Ab (bridge #4 from IV → V)` (world 0:0's opener chorus),
+    and a last chord's row out after it, `      leaving out: …`; a last chord with both prints both, one row twice with
+    the first-cut column (Task 36's note). The tallies gain `Sections by band: …`, `Leaving rows: N on M chords; by
+    move: …` and `Chords by slot order: …`.
+  - **Over the grid** (121 worlds, opener and setlist: 540 songs, 3,865 sections, 15,832 chords; Classic, 100 BPM): 0
+    checks failed; sections low 479, mid 2,292, high 1,094; 976 leaving rows on 953 chords (Task 35's 811 and 165),
+    `V → vi7` 372, `I → ii7` 351, `IV → V` 253; chords by slot order 8,247 the recipe's, 1,400 swapped, 5,261
+    reordered, 924 both. Under each of the twelve other themes, 0 checks failed (578 to 1,132 rows). The grid sweeps in
+    0.47 s.
+  - **For Task 38:** the harness's header comment (`scripts/sketch/chordGrammar.harness.ts`) still says the bands are
+    not read and the tempo gives only the lengths; it now gives the rows too. Not changed here (outside the Files).
+  - **Pins moved:** no earlier expectation moved but three shapes: `NO_FAULTS` gains the four checks, "counts nothing
+    over no worlds" the three tallies, and the test's `chordAt` helper copies the chord's order.
+
+  RED: `chordSweep.test.ts`, 27 new cases and 3 changed; 29 failed on the missing fields, checks, lines and tallies,
+  and the case that a correct row passes passed at RED, as it should. The proof's two: a verse in the low band walking
+  to `iii7` fails `distance` on that chord and passes at mid and high; `G#` where `IV → V` writes `#4` (F#) fails
+  `bridge`, naming both. Mutants, a scratchpad harness running the file: 28 run, 28 killed. The checks: a drawn section
+  by its own band; the intro that plays the chorus's and the ending chorus not read as copies; the outro that ends the
+  section before not read as one; a lifted connector held to its band; a borrowed one by its own band; distance never
+  checked; the intro's colours by its band; a connector's by its band; a section's colours never checked; a chord's
+  tone count never checked; a row at a hold of 1 passing; a row in the low band passing; the notes never compared; the
+  next chord named in its own key; a last chord's own row read past its section; the bridge notes from slot 7 down;
+  the ladder never checked. The reading: a last chord's round row read on a section of one pass; the row out read on
+  the first pass; the hold not handed to the rows; `sweepWorld` without its tempo. The tallies: the swap read off slot
+  1; a chord with a row out alone uncounted; the row out uncounted by move. And the engine, through the sweep alone:
+  `chordInSection` playing a row at a hold of 1; `withLeaving` naming the next chord in its own key; `leavingOf` with no
+  band gate; `chordLadder` deaf to its mask. Three first came back "timed out" (vitest's failure output overflowed the
+  harness's 1 MB buffer); rerun with a larger buffer, killed with 20, 16 and 22 failures. `songForm.fallback.test.ts`
+  (which reads `sweepSong`) passes. Full suite: 16,286 passed, 1 skipped, 0 failed, the JSON report's `success` true;
+  the run exited 1 with nothing printed, as Tasks 36 and 36a's did. The three 3,000-key sweeps at 3.70, 3.23 and 3.43
+  s. Types clean; lint 0 errors, the 4 known warnings.
 
 - [ ] **Task 38: the runs and the browser**
 
