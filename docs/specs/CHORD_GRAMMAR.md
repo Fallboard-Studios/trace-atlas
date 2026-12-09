@@ -514,7 +514,7 @@ of the measure it sounds in." Proposed:
 
 > Melodies must store note indices (0..7), never literal pitch strings. A progression is a key and roles (roman
 > numerals relative to that key) and a section stores its progression, never a letter; a chord's eight notes are
-> worked out from its role, its key, the chord before it and the order its song draws for its slots by the voicing
+> worked out from its role, its key, the chord before it and the draws its song makes for its slots by the voicing
 > recipe when the song is, never written by hand, saved or linked; a note takes its letter from the chord of the
 > measure it sounds in.
 
@@ -522,7 +522,10 @@ The day sentence that follows is untouched. A documented change to the guardrail
 progression may store moves from a row number to a key and a role; a letter is still never stored. The slot order
 (Crawford 2026-12-09, Task 36a) joined the inputs on his word: a chord's five front tones are laid in an order its
 song draws on its own streams, so a melody's index 0 is the root most of the time, not always; the order is worked
-out when the song is, never saved or linked.
+out when the song is, never saved or linked. The back slots' draws (Crawford 2026-12-09, Tasks 38a and 38b) widened
+"the order its song draws for its slots" to "the draws its song makes for its slots", on his word: each of slots 5 to
+7 keeps the note it held in the chord before on a draw, and the rest are drawn from the chord's colours, passing
+tones and root, third and fifth (§1.9).
 
 ### 1.17 What does not change
 
