@@ -5,8 +5,9 @@ approval). Source intent: [docs/intent/chord-grammar.md](../intent/chord-grammar
 [102](../todo/roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own); Stage 5 of
 [plan.md](../todo/plan.md).
 
-**Status (2026-12-08): slices 1 and 2 merged (PRs #687, #688); slice 3 on `feature/chord-recipe`, Tasks 24 to 27
-built (every chord through `voiceChord`, the stone and the twelve rows gone; the ladder from chord tones); next, Task 28.** Before that: Phases 2
+**Status (2026-12-08): slices 1 and 2 merged (PRs #687, #688); slice 3 on `feature/chord-recipe`, Tasks 24 to 28
+built (every chord through `voiceChord`, the stone and the twelve rows gone; the ladder from chord tones; the sweep's
+reasons and recipe checks); next, Task 29.** Before that: Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
 Checkpoints A to D reviewed with Crawford and his strikes built (Task 23, Results "Gate R2 decisions"). Phase 2 found four things for
 him, each in its task's "As built": two moves added so `VI` and `II7` can be reached (Task 5); every pair of keys
@@ -1659,7 +1660,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   bridge-tone lead counted with `<=` (read only when no rung shares its class). Full suite: 388 files, 16,121
   passed, 1 skipped, exit 0. Types (app and sketch) and lint on the changed files clean.
 
-- [ ] **Task 28: `chordSweep.ts` — the reason on every slot; the scale and spelling checks**
+- [x] **Task 28: `chordSweep.ts` — the reason on every slot; the scale and spelling checks**
 
   **Description:** A chord row's reasons become the recipe's: `bass · fifth · third · ninth · third again · root ·
   third · fifth` (and `sixth`, `seventh`, `eleventh`, `fourth` by quality and colours), read from `voiceChord`'s
@@ -1672,11 +1673,11 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   passes the grid.
 
   **Acceptance criteria:**
-  - [ ] A chord row prints eight reasons in slot order as spec §1.15's example; the checks fail their fixtures and
+  - [x] A chord row prints eight reasons in slot order as spec §1.15's example; the checks fail their fixtures and
         pass every grid world.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/chordSweep.test.ts` passes.
+  - [x] `npx vitest run src/systems/chordSweep.test.ts` passes.
 
   **Dependencies:** Task 26.
 
@@ -1684,6 +1685,35 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   reasons' return, if taken)
 
   **Estimated scope:** S
+
+  **As built:** **Open Question 27 settled the other way: the sweep reads the reasons off the notes,** not from a
+  return of `voiceChord`'s. A section's colours are not on the song (the plainer intro is voiced at one colour, every
+  other chord at two, and `songWalks.ts` alone knows which), so the sweep could only ask `voiceChord` again by copying
+  that rule. Instead `harmonySystem.ts` names the recipe's tones (`RECIPES` now holds `[interval, ToneName]` pairs,
+  `voiceChord` reads the intervals) and exports `chordTones(quality, rootPc)`, the five tones as pitch classes with
+  their names, and `QUALITY_SUFFIX`, the name endings `voiceChord` names with. `chordSweep.ts`'s
+  `slotReasons(chord, key)` names each slot by the tone its note plays, its role read in the key `keyAt` gives (a
+  switched connector's first chords in the leaving key): the root in slot 0 is `bass`; slot 4 playing slot 2's third
+  (or fourth) is `third again` (`fourth again`); a slot marked a bridge tone is `bridge tone`; a note none of the tones
+  is `off the chord`, as is every slot of a role the table lacks. So it names what is played, at whatever colours,
+  and the back slots read `root · third · fifth` until Task 34 voice-leads them (its `led from …` is that task's).
+  `SweepChord` gains `tones` (a copy of the chord's marks). **The checks:** `spelling` also fails a row of sharps and
+  flats both; `distinct` is four to five (was six), counted over the chord-tone slots only, so a leaving row's bridge
+  notes (Task 35) do not count; new `scale` (a chord-tone slot off its chord's scale, `chordScale`), `tone` (a note
+  of the scale that is none of the recipe's tones; an off-scale note is `scale`'s alone, so each note is one fault)
+  and `name` (the name's root a letter and at most one accidental of slot 0's class, its ending its role's quality's;
+  read by class, so `B#` names a chord on C). A role the table lacks gets no `scale`, `tone` or `name` fault: `move`
+  names it. **Fixtures moved:** the Task 1 note fixtures put I-chord rows on the fixture's IV, V and vi7 (and ii7's
+  notes on vi7); each row is now one its own role's tones fill, so only the check under test fails, and the old
+  "four to six" case is now "four or five" (a six-note row also fails `tone`, since five tones is the most a chord
+  holds). RED: `chordTones` (a missing export) and `slotReasons` (a missing export), the reason and check cases in
+  three new describes. Eleven hand-run mutants: ten killed (no `bass`, `again` on any third, the reasons read in
+  the written key, a bridge tone counted in `distinct`, `tone` listing off-scale notes, the name's class unread, no
+  row mix, six distinct allowed, no `bridge tone` reason, the eleventh named the ninth; the `again` case was added
+  when its mutant first survived); one survived and is equivalent today: `sweepSong` writing all-true `tones` in
+  place of the chord's, since every chord is all chord tones until Task 35. Full suite: 388 files, 16,149 passed,
+  1 skipped, exit 0. Types (app and sketch) and lint clean; Prettier fails on `chordSweep.ts` and `harmonySystem.ts`
+  as it did before the task (not enforced).
 
 - [ ] **Task 29: the runs**
 
@@ -2307,4 +2337,5 @@ kept, the rest as planned) and goes into "As built" when the spec gains it.
     slice 2's branch and drops a stop.
 26. **Pinned worlds move in three places** (Tasks 13, 26, 33), each named. **Planned.**
 27. **The reasons on each slot come from `voiceChord` on a sweep-only return,** not re-derived by the sweep.
-    **Planned** (Task 28), to be settled in the task.
+    **Settled the other way** (Task 28's As built): the sweep reads each slot's reason off the note it plays against
+    the recipe's named tones (`chordTones`), since a section's colours are not on the song.

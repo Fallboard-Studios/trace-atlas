@@ -6,6 +6,7 @@ import type { KeyName, Quality } from '../data/chordRoles';
 import {
   chordLadder,
   chordScale,
+  chordTones,
   pitchClass,
   spellChord,
   stepInPalette,
@@ -318,6 +319,39 @@ describe('chordScale', () => {
       expect(new Set(scale).size).toBe(7);
       for (const pc of scale) expect(pc >= 0 && pc < 12 && Number.isInteger(pc)).toBe(true);
       for (const tone of QUALITY_TONES[quality as Quality]) expect(scale).toContain((root + tone) % 12);
+    }
+  });
+});
+
+// The recipe's five tones by name (plan Task 28): what the sweep reads a slot's reason and its chord-tone check from.
+describe('chordTones', () => {
+  it('names the recipe of each quality in its order: the skeleton, then the first and the second colour', () => {
+    const names = (quality: Quality) => chordTones(quality, 0).map((t) => t.name);
+    expect(names('major')).toEqual(['root', 'fifth', 'third', 'ninth', 'sixth']);
+    expect(names('major7')).toEqual(['root', 'fifth', 'third', 'seventh', 'ninth']);
+    expect(names('minor7')).toEqual(['root', 'fifth', 'third', 'seventh', 'eleventh']);
+    expect(names('dominant7')).toEqual(['root', 'fifth', 'third', 'seventh', 'ninth']);
+    expect(names('sus')).toEqual(['root', 'fifth', 'fourth', 'ninth', 'sixth']);
+  });
+
+  it('gives each tone as a pitch class on the root: Bm7 is B F# D A E', () => {
+    expect(chordTones('minor7', 11).map((t) => t.pc)).toEqual(['B', 'F#', 'D', 'A', 'E'].map(pitchClass));
+  });
+
+  it('wraps past B and reads the ninth and the eleventh within the octave: Ab7 is Ab Eb C Gb Bb', () => {
+    expect(chordTones('dominant7', 8).map((t) => t.pc)).toEqual(['Ab', 'Eb', 'C', 'Gb', 'Bb'].map(pitchClass));
+    expect(chordTones('minor7', 9).map((t) => t.pc)).toEqual(['A', 'E', 'C', 'G', 'D'].map(pitchClass));
+  });
+
+  it.each(QUALITIES.map((q) => [q]))('%s: the tones voiceChord plays, on every root of every key', (quality) => {
+    for (const key of KEYS) {
+      for (const role of ROLES.filter((r) => r.quality === quality)) {
+        const root = rootIn(key, role.degree);
+        const tones = chordTones(quality as Quality, root).map((t) => t.pc);
+        expect(tones, `${role.name} in ${key}`).toEqual(QUALITY_TONES[quality as Quality].map((s) => (root + s) % 12));
+        for (const n of [1, 2] as const)
+          for (const name of voiceChord(role.name, key, n).notes) expect(tones).toContain(pitchClass(name));
+      }
     }
   });
 });

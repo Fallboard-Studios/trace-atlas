@@ -1,16 +1,16 @@
 // ========================================
-// THE CHORD SWEEP (docs/specs/CHORD_GRAMMAR.md §1.15; docs/tasks/CHORD_GRAMMAR.md Tasks 1, 2, 19)
+// THE CHORD SWEEP (docs/specs/CHORD_GRAMMAR.md §1.15; docs/tasks/CHORD_GRAMMAR.md Tasks 1, 2, 19, 28)
 // ========================================
 // What a world's songs play, on paper: every section's written progression and chords, each chord's eight notes with
 // the reason on each slot and the move it came from, every connector and why it was written, every key move, and the
-// checks that hold on them. Read from songOf, nothing else: no store, no clock, no BeatClock, no Tone. The walk slice's
-// sweep (Task 19): the reasons are still "as written" until the recipe (Task 28).
+// checks that hold on them. Read from songOf, nothing else: no store, no clock, no BeatClock, no Tone. The recipe
+// slice's sweep (Task 28): each slot's reason is read off the note it plays against its chord's recipe tones.
 // scripts/sketch/chordGrammar.harness.ts prints it.
 import { chordsOf, concrete, connectorTypeOf, fifthsBetween, labelOf, movesDirect, roleIn, sharesChord } from '../engine/chordWalk';
-import { pitchClass, voiceChord } from '../engine/harmonySystem';
+import { chordScale, chordTones, pitchClass, QUALITY_SUFFIX, voiceChord, type ChordTone, type ToneName } from '../engine/harmonySystem';
 import { holdFor, setlistSize, songOf } from '../engine/songForm';
 import { BAND_UNTIL_DIAL, KEY_STEPS_BY_BAND } from '../constants';
-import { ROLES, roleOf, type KeyName, type Role } from '../data/chordRoles';
+import { ROLES, roleOf, type KeyName, type Quality, type Role } from '../data/chordRoles';
 import { OPENER, SHAPES } from '../data/songTables';
 import type { SectionType, SongEnding, SongSection, Written } from '../types/song';
 
@@ -21,17 +21,25 @@ import type { SectionType, SongEnding, SongSection, Written } from '../types/son
 /** The tempo the sweep is read at (§1.15): 100 BPM, a hold of 2, so the leaving row shows once it exists. */
 export const SWEEP_BPM = 100;
 
-/** Why a slot of a chord's eight holds its note. As written (the sweep slice): slots 0 to 2 the skeleton, 3 and 4 the
- *  colours, 5 to 7 the back. */
-export type SlotReason = 'skeleton' | 'colour' | 'back';
+/** Why a slot of a chord's eight holds its note (§1.15, Task 28): the recipe tone it plays (harmonySystem's
+ *  chordTones), the root in slot 0 the bass, slot 4 the third (or fourth) again where it repeats slot 2's tone; a
+ *  slot marked a bridge tone, or playing none of its chord's tones, says so. */
+export type SlotReason =
+  | 'bass'
+  | ToneName
+  | 'third again'
+  | 'fourth again'
+  | 'off the chord'
+  | 'bridge tone';
 
-/** One chord of a section: its place in the section, its role, its name, its eight notes with a reason a slot, and
- *  the move it came from ('first pick' or 'vi7 → IV'). */
+/** One chord of a section: its place in the section, its role, its name, its eight notes with each slot's chord-tone
+ *  mark and reason, and the move it came from ('first pick' or 'vi7 → IV'). */
 export interface SweepChord {
   place: number;
   role: string;
   name: string;
   notes: string[];
+  tones: boolean[];
   reasons: SlotReason[];
   from: string;
 }
@@ -71,17 +79,35 @@ export interface SweepWorld {
   songs: SweepSong[];
 }
 
-/** The reason on each slot, as written: the skeleton, the colours, the back. */
-const AS_WRITTEN: readonly SlotReason[] = [
-  'skeleton',
-  'skeleton',
-  'skeleton',
-  'colour',
-  'colour',
-  'back',
-  'back',
-  'back',
-];
+/** The recipe tones of `role` read in `key`; none for a role the table lacks. */
+function recipeOf(role: string, key: KeyName): ChordTone[] {
+  const r = roleOf(role);
+  return r ? chordTones(r.quality, concrete(role, key).root) : [];
+}
+
+/**
+ * The reason on each slot of `chord`, its role read in `key` (§1.15, Task 28): the name of the recipe tone the slot
+ * plays, by pitch class (harmonySystem's chordTones); the root in slot 0 is the bass; slot 4 playing the third (or
+ * fourth) that slot 2 plays is that tone again, the one-colour voicing. A slot marked a bridge tone is one; a slot
+ * playing none of the tones, or any slot of a role the table lacks, is off the chord. Read off the notes, not from
+ * the voicing, so it names what is played: a section's colours are not on the song until the dial (Task 28's As
+ * built). Pure.
+ */
+export function slotReasons(
+  chord: Pick<SweepChord, 'role' | 'notes'> & { tones?: readonly boolean[] },
+  key: KeyName
+): SlotReason[] {
+  const recipe = recipeOf(chord.role, key);
+  const toneAt = (slot: number) => recipe.find((tone) => tone.pc === pitchClass(chord.notes[slot]))?.name;
+  return chord.notes.map((_, slot): SlotReason => {
+    if (chord.tones && !chord.tones[slot]) return 'bridge tone';
+    const tone = toneAt(slot);
+    if (!tone) return 'off the chord';
+    if (slot === 0 && tone === 'root') return 'bass';
+    if (slot === 4 && (tone === 'third' || tone === 'fourth') && tone === toneAt(2)) return `${tone} again`;
+    return tone;
+  });
+}
 
 /** The key `section` moved from in `sections` (§1.7): the verse's for a chorus, the chorus's for a bridge. A connector's
  *  type is neither, so it has none. */
@@ -119,7 +145,8 @@ export function sweepSong(worldKey: string, songIndex: number): SweepSong {
           role: chord.role,
           name: chord.name,
           notes: [...chord.notes],
-          reasons: [...AS_WRITTEN],
+          tones: [...chord.tones],
+          reasons: slotReasons(chord, keyAt(section, place)),
           from: chord.from,
         })),
       };
@@ -144,14 +171,39 @@ export function sweepWorlds(worldKeys: readonly string[]): SweepWorld[] {
 // THE CHECKS
 // ========================================
 
-/** The checks. Of the notes (the sweep slice): eight names a chord, each name spelt with one kind of accidental, four to
- *  six distinct notes. Of the walk (Task 19): every move in the table, every section of more than one pass a cycle,
- *  every join direct or connected, every key move within the band and sharing a chord, no chord repeating the one
- *  before it. */
-export type SweepCheck = 'eight' | 'spelling' | 'distinct' | 'move' | 'cycle' | 'join' | 'key' | 'repeat';
+/** The checks. Of the notes (the sweep slice, the recipe's since Task 28): eight names a chord, each name a letter with
+ *  one kind of accidental and the row one kind throughout, four or five distinct chord tones; every chord-tone slot in
+ *  its chord's scale (`scale`) and one of its recipe tones (`tone`, a note of the scale that is none); the chord's name
+ *  its slot 0's class and its role's quality (`name`). Of the walk (Task 19): every move in the table, every section
+ *  of more than one pass a cycle, every join direct or connected, every key move within the band and sharing a chord,
+ *  no chord repeating the one before it. */
+export type SweepCheck =
+  | 'eight'
+  | 'spelling'
+  | 'distinct'
+  | 'scale'
+  | 'tone'
+  | 'name'
+  | 'move'
+  | 'cycle'
+  | 'join'
+  | 'key'
+  | 'repeat';
 
 /** The checks in the order they are listed and counted. */
-const CHECKS: readonly SweepCheck[] = ['eight', 'spelling', 'distinct', 'move', 'cycle', 'join', 'key', 'repeat'];
+const CHECKS: readonly SweepCheck[] = [
+  'eight',
+  'spelling',
+  'distinct',
+  'scale',
+  'tone',
+  'name',
+  'move',
+  'cycle',
+  'join',
+  'key',
+  'repeat',
+];
 
 /** One failed check, by world, song, section (its place in the song) and chord (its place in the section). */
 export interface SweepFault {
@@ -166,18 +218,41 @@ export interface SweepFault {
 
 /** A row's notes: eight. */
 const ROW_NOTES = 8;
-/** Distinct pitch classes a row may hold: four to six (the recipe's chords hold four or five). */
+/** Distinct pitch classes a row's chord tones hold (spec §1.9, §1.15): four at one colour, five at two. */
 const DISTINCT_MIN = 4;
-const DISTINCT_MAX = 6;
+const DISTINCT_MAX = 5;
 
 /** A note name: a letter A to G, then only sharps or only flats. */
 const NOTE_NAME = /^[A-G](#*|b*)$/;
+/** A chord name's root: a letter and at most one accidental. */
+const ROOT_NAME = /^[A-G][#b]?$/;
 
 /** A fault of a section's chord, before the song, section and type are put on it. */
 type ChordFault = { chord: number; check: SweepCheck; detail: string };
 
-/** What is wrong with `chord`'s row, check by check, in the order the checks are listed. */
-function noteFaults(chord: SweepChord): { check: SweepCheck; detail: string }[] {
+/** What is wrong with `chord`'s spelling: a name that is not a letter with one kind of accidental, else a row of
+ *  sharps and flats both. Undefined when it is spelt cleanly. */
+function spellingFault(notes: readonly string[]): string | undefined {
+  const misspelt = notes.filter((name) => !NOTE_NAME.test(name));
+  if (misspelt.length > 0) return `not a letter with one kind of accidental: ${misspelt.join(' ')}`;
+  const sharps = notes.filter((name) => name.includes('#'));
+  const flats = notes.filter((name) => name.includes('b'));
+  if (sharps.length > 0 && flats.length > 0) return `sharps and flats in one row: ${[...sharps, ...flats].join(' ')}`;
+  return undefined;
+}
+
+/** Whether `chord`'s name is a root of slot 0's class and its role's quality's ending ('Bm7' on B for a minor 7). */
+function namesItself(chord: SweepChord, quality: Quality): boolean {
+  const suffix = QUALITY_SUFFIX[quality];
+  if (!chord.name.endsWith(suffix) || chord.notes.length === 0) return false;
+  const root = chord.name.slice(0, chord.name.length - suffix.length);
+  return ROOT_NAME.test(root) && pitchClass(root) === pitchClass(chord.notes[0]);
+}
+
+/** What is wrong with `chord`'s row, `placed` its role and the key it is read in, check by check, in the order the
+ *  checks are listed. A slot marked a bridge tone is left out of the distinct, scale and tone checks; a role the table
+ *  lacks has no scale, tone or name to check (the move check names it). */
+function noteFaults(chord: SweepChord, placed: Placed): { check: SweepCheck; detail: string }[] {
   const faults: { check: SweepCheck; detail: string }[] = [];
   const notes = chord.notes.join(' ');
   if (chord.notes.length !== ROW_NOTES)
@@ -185,19 +260,29 @@ function noteFaults(chord: SweepChord): { check: SweepCheck; detail: string }[] 
       check: 'eight',
       detail: `${chord.notes.length} notes, not ${ROW_NOTES}: ${notes}`,
     });
-  const misspelt = chord.notes.filter((name) => !NOTE_NAME.test(name));
-  if (misspelt.length > 0)
-    faults.push({
-      check: 'spelling',
-      detail: `not a letter with one kind of accidental: ${misspelt.join(' ')}`,
-    });
-  const distinct = new Set(chord.notes.map(pitchClass)).size;
+  const misspelt = spellingFault(chord.notes);
+  if (misspelt) faults.push({ check: 'spelling', detail: misspelt });
+  const chordTonesPlayed = chord.notes.filter((_, slot) => chord.tones[slot] !== false);
+  const distinct = new Set(chordTonesPlayed.map(pitchClass)).size;
   if (distinct < DISTINCT_MIN || distinct > DISTINCT_MAX) {
     faults.push({
       check: 'distinct',
       detail: `${distinct} distinct notes, not ${DISTINCT_MIN} to ${DISTINCT_MAX}: ${notes}`,
     });
   }
+  const role = roleOf(placed.role);
+  if (!role) return faults;
+  const root = concrete(placed.role, placed.key).root;
+  const scale = chordScale(role.quality, root);
+  const recipe = recipeOf(placed.role, placed.key).map((tone) => tone.pc);
+  const offScale = chordTonesPlayed.filter((name) => !scale.includes(pitchClass(name)));
+  if (offScale.length > 0)
+    faults.push({ check: 'scale', detail: `off ${chord.name}'s scale in ${placed.key}: ${offScale.join(' ')}` });
+  const offChord = chordTonesPlayed.filter((name) => scale.includes(pitchClass(name)) && !recipe.includes(pitchClass(name)));
+  if (offChord.length > 0)
+    faults.push({ check: 'tone', detail: `in ${chord.name}'s scale but none of its tones: ${offChord.join(' ')}` });
+  if (!namesItself(chord, role.quality))
+    faults.push({ check: 'name', detail: `${chord.name} is not ${placed.role}'s ${role.quality} chord on ${chord.notes[0]}` });
   return faults;
 }
 
@@ -209,7 +294,7 @@ interface Placed {
 }
 
 /** The key chord `i` of `section` is read in: a connector that switches reads its first `at` in the leaving key. */
-const keyAt = (section: SweepSection, i: number): KeyName =>
+const keyAt = (section: Pick<SweepSection, 'switched' | 'written'>, i: number): KeyName =>
   section.switched && i < section.switched.at ? section.switched.from : section.written.key;
 
 /** Chord `i` of `section`, placed. */
@@ -314,7 +399,9 @@ function joinFault(sections: readonly SweepSection[], at: number): (ChordFault &
 export function sweepChecks(song: SweepSong): SweepFault[] {
   const { sections } = song;
   const bySection: (ChordFault & { section: number })[] = sections.flatMap((section, s) => {
-    const notes = section.chords.flatMap((chord, c) => noteFaults(chord).map((fault) => ({ section: s, chord: c, ...fault })));
+    const notes = section.chords.flatMap((chord, c) =>
+      noteFaults(chord, placedAt(section, c)).map((fault) => ({ section: s, chord: c, ...fault }))
+    );
     const walk = walkFaults(section, sections[s - 1]).map((fault) => ({ section: s, ...fault }));
     const key = keyFault(section);
     const join = section.connector === undefined ? joinFault(sections, s) : undefined;
