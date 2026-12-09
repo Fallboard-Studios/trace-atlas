@@ -12,10 +12,10 @@ recipe); Gate R3 read by Crawford and his one strike built, Task 31 (`III7`'s fl
 decisions"); his review and PR still to come. Slice 4 begun before that merge, at his word: Task 32 (the dial
 read, `songOf` gaining bands, every chord read carrying them) and Task 33 (the bands applied: distance, colours,
 key steps, kept odds, breath; `BAND_UNTIL_DIAL` gone), Task 34 (the voice-led back slots, each section's cycle gone
-round until it settles) and Task 35 (the bridge column: the leaving row on a hold's last bar, the pitch step masked)
-on `feature/chord-dial`, stacked on `feature/chord-recipe`; next, Task 36 (the bridge note in slot 5, Crawford
-2026-12-09), then Task 36a (each chord's slot order drawn, added at his word the same day; CLAUDE.md's guardrail
-first, on his word).** Before that:
+round until it settles), Task 35 (the bridge column: the leaving row on a hold's last bar, the pitch step masked)
+and Task 36 (the chord line's ` · leaving` tail, the bridge note in slot 5, Crawford 2026-12-09) on
+`feature/chord-dial`, stacked on `feature/chord-recipe`; next, Task 36a (each chord's slot order drawn, added at his
+word the same day; CLAUDE.md's guardrail first, on his word).** Before that:
 Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
 Checkpoints A to D reviewed with Crawford and his strikes built (Task 23, Results "Gate R2 decisions"). Phase 2 found four things for
@@ -2221,7 +2221,8 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
     the chords wrong since Task 33 and is corrected.
   - **Pre-existing, recorded, not fixed:** `AudioEngine.test.ts`'s "the next section's chords, whichever runs first"
     case is vacuous at measures 12 and 14 since Task 33: the intro and the chorus both play E then F# there.
-  - The HUD's chord line now prints a leaving row's notes on a leaving bar, without its tail until Task 36.
+  - The HUD's chord line now prints a leaving row's notes on a leaving bar, without its tail until Task 36. (**Not
+    so,** Task 36 found: the line read the built chord, not `chordAt`, so it printed the plain row on a leaving bar.)
 
   **Pins moved:** `songForm.test.ts`'s cases that compare a song's chords with chords built apart from it
   (`voiceChord`, `sectionFrom`, a pinned song beside an unpinned one) compare them without `leaving` (`plainOf`) and
@@ -2251,7 +2252,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   then two of the same three (5.68 s; 5.50 and 5.05 s). The timeout is not raised and no sweep is cut: **his call**.
   Types clean; lint 0 errors, the 4 known warnings.
 
-- [ ] **Task 36: `hudLines.ts` — the chord line's ` · leaving` tail**
+- [x] **Task 36: `hudLines.ts` — the chord line's ` · leaving` tail**
 
   **Description:** On a bar where `chordAt` returns `leaving: true` the chord line prints the leaving row's notes and
   ends ` · leaving` (spec §1.14's second example). Nothing else on the line moves.
@@ -2260,7 +2261,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   (Crawford 2026-12-09; Task 35's As built) and ends ` · leaving`; on the bar before, neither.
 
   **Acceptance criteria:**
-  - [ ] The two bars print in the form of spec §1.14's first two examples (the place, the label, the role, the name,
+  - [x] The two bars print in the form of spec §1.14's first two examples (the place, the label, the role, the name,
         the notes) on a fixture song at 100 BPM, the bridge note in slot 5: the spec's example puts it in slot 7, on
         `ii7`, a move the column does not hold.
 
@@ -2271,6 +2272,40 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   **Files:** `src/components/debug/hudLines.ts`, `src/components/debug/hudLines.test.ts`
 
   **Estimated scope:** XS
+
+  **As built:** On `feature/chord-dial`, stacked on `feature/chord-recipe` as Tasks 32 to 35. On a bar whose chord
+  sounds its leaving row the line prints that row's notes and ends ` · leaving`: world 0:0's opener, its chorus at 100
+  BPM, bar 5 `chord 3/4 · chorus in Ab · IV Db · Db Ab F Eb Bb Db F Ab` and bar 6 `chord 3/4 · chorus in Ab · IV Db ·
+  Db Ab F Eb Bb D F Ab · leaving` (D, Ab's `#4`, in slot 5). In the break the chord held is its plain row, no tail.
+  - **Past the file list, `songForm.ts`:** `chordAt`'s read inside a section is moved out unchanged as
+    `chordInSection(section, laid, measure)`, which `chordAt` calls and the chord line calls on the locale's laid
+    section, so the line and the engine read one rule. The line cannot call `chordAt` itself: `HudWorld` carries no
+    tempo, and past the laid section's bars `chordAt` steps into the sections to come where the line goes round the
+    laid section's chords, as it did before.
+  - **Task 35's As built was wrong** that the line already printed a leaving row's notes: it read the built chord, so
+    it printed the plain row (the RED run: `… Bb Db F Ab` where the row has `D` in slot 5). Corrected there.
+  - **For Task 37 and Gate R4: with the first cut of the bridge column each role starts one move** (`IV>V`, `V>vi7`,
+    `I>ii7`), so a last chord that leaves with a row both ways (round its cycle and out of its section) has the same
+    row both ways; none in the grid's corner worlds' songs 0 to 4 differs. The case for a last chord's two rows reads a
+    section whose last chord has a row one way only: round only, the tail on the last bar of each pass before the
+    last and none on the last; out only, the reverse. Task 37's leaving lines for a last chord print one row twice
+    wherever both exist, until the column grows.
+  - No pin moved: the chord line's earlier cases read no leaving bar.
+
+  RED: `hudLines.test.ts`, a new describe of four cases on the grid's corner worlds: the proof's two bars at 100 BPM
+  (the plain row on the chord's first bar, the leaving row and the tail on its second; the bridge note in slot 5 a
+  bridge tone, the front unchanged); a last chord's rows round its cycle and out, on every pass (round only: 0:2's
+  opener intro, two passes; out only: 0:0's opener chorus); the break (0:7's song 3, its last chorus's held chord
+  having a row); and every bar of six sections against `chordAt` at holds of 1, 2 and 4, with no tail at a hold of 1
+  and some at 2 and 4 (0:0's opener chorus, verse and second chorus, 0:2's opener intro, and two needed connectors,
+  0:1's song 2 `verseOutro` and 0:2's opener `chorusOutro`; a scratchpad probe named them). Three failed for the
+  missing row and tail; the break's passed at RED, as it should. Mutants, a scratchpad harness running the chord
+  line's cases only: 8 run, 8 killed (the tail never printed; the plain notes with the tail; the tail on every bar; the
+  break printing the held chord's row; and in `chordInSection`, the row out never read, the row out on every pass, a
+  hold of 1 admitted, the row on a hold's first bar). Full suite: 16,240 passed, 1 skipped, 0 failed, the JSON report's
+  `success` true; the run exited 1 with no error printed (the JSON reporter alone prints none; backlog 66's
+  `onTaskUpdate` has done this before, not seen here). The three 3,000-key sweeps Task 35 saw time out passed this
+  run, at 3.07, 2.77 and 2.82 s. Types clean; lint 0 errors, the 4 known warnings.
 
 - [ ] **Task 36a: `harmonySystem.ts`, `songWalks.ts`, `constants/index.ts`, `chordSweep.ts` — the slot order drawn**
 

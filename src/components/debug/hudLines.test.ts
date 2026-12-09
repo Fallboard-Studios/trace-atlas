@@ -9,9 +9,9 @@ import { resolveBands, songBandsOf } from '../../data/bands/resolveBands';
 import { BYPASS_KEYS } from '../../engine/audioEngine/bypassCell';
 import { initDiagState, type DiagState } from '../../utils/audioHealth';
 import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
-import { chordAt, openSong, songOf, stepSong } from '../../engine/songForm';
+import { chordAt, holdFor, openSong, sectionBars, songOf, stepSong } from '../../engine/songForm';
 import { outOn, songShareOn } from '../../engine/sectionGroups';
-import { parseWritten } from '../../engine/chordWalk';
+import { parseWritten, whereOf } from '../../engine/chordWalk';
 import type { LaidGroup, SongPin, SongSection, SongState } from '../../types/song';
 
 // ========================================
@@ -824,6 +824,129 @@ describe('buildHudLines — the chord line (the catalogue, Task 6; CHORD_GRAMMAR
     const line = lines.findIndex((l) => l.startsWith('chord '));
     expect(lines[line - 1]).toMatch(/^song /);
     expect(lines[line + 1]).toMatch(/^busy /);
+  });
+});
+
+// CHORD_GRAMMAR Task 36 (spec §1.14's second example; §1.11): on the last bar of a chord's hold of 2 or 4, where the
+// chord has a leaving row, the chord line prints that row's notes, its bridge note in slot 5 (Crawford 2026-12-09),
+// and ends ` · leaving`; the bar before prints the plain row with no tail. Read from the locale's laid section as
+// chordAt reads it: a section's last chord leaves round its cycle on the passes before the last and out (`leavingOut`)
+// on the last; the chord held in the break is the plain row.
+describe('buildHudLines — the chord line s leaving tail (CHORD_GRAMMAR Task 36)', () => {
+  const chordLines = (world: Parameters<typeof buildHudLines>[1]) => buildHudLines(snap(), world, 0).filter((l) => l.startsWith('chord '));
+  const named = (chord: { role: string; name: string; notes: readonly string[] }) => `${chord.role} ${chord.name} · ${chord.notes.join(' ')}`;
+  /** A tempo a hold (holdFor): a hold of 1 under 80 BPM, 2 at 100, 4 from 160. */
+  const BPM_OF = { 1: 70, 2: 100, 4: 160 } as const;
+  /** Up to `most` sections of the grid's corner worlds, songs 0 to 4, that `which` picks (handed each section, its
+   *  place and its song's sections), each with where it is. */
+  const sectionsWhere = (which: (s: SongSection, index: number, sections: readonly SongSection[]) => boolean, most: number) => {
+    const found: { x: number; y: number; n: number; index: number; section: SongSection }[] = [];
+    for (let x = 0; x <= 12; x += 1) {
+      for (let y = 0; y <= 12; y += 1) {
+        for (let n = 0; n <= 4; n += 1) {
+          songOf(`${x}:${y}`, n).sections.forEach((section, index, sections) => {
+            if (found.length < most && which(section, index, sections)) found.push({ x, y, n, index, section });
+          });
+          if (found.length === most) return found;
+        }
+      }
+    }
+    if (found.length === 0) throw new Error('no such section');
+    return found;
+  };
+  /** Song `n`'s section `index` laid at `hold` from measure 400: its chords times its hold times its passes, as the
+   *  step lays it. */
+  const laidAt = (n: number, index: number, section: SongSection, hold: 1 | 2 | 4): SongState => ({
+    songIndex: n,
+    section: { index, start: 400, bars: sectionBars(section.chords.length, hold, section.passes), hold, map: [50, 50], take: 1, groups: [] },
+  });
+
+  it('on a leaving bar at 100 BPM prints the leaving row, its bridge note in slot 5, and ends · leaving; the bar before prints the plain row', () => {
+    const [{ x, y, n, index, section }] = sectionsWhere((s) => s.connector === undefined && s.chords.slice(0, -1).some((c) => c.leaving), 1);
+    const c = section.chords.findIndex((chord, i) => i < section.chords.length - 1 && chord.leaving !== undefined);
+    const chord = section.chords[c];
+    const row = chord.leaving!;
+    expect(holdFor(100)).toBe(2);
+    const song = laidAt(n, index, section, holdFor(100));
+    const head = `chord ${c + 1}/${section.chords.length} · ${section.type} in ${section.written.key} · ${chord.role} ${chord.name}`;
+    expect(chordLines({ seed: 'bravo', x, y, song, measure: 400 + 2 * c })).toEqual([`${head} · ${chord.notes.join(' ')}`]);
+    expect(chordLines({ seed: 'bravo', x, y, song, measure: 401 + 2 * c })).toEqual([`${head} · ${row.notes.join(' ')} · leaving`]);
+    // The bridge note in slot 5's place, where the plain row has a chord tone; the front as it was.
+    expect(row.tones[5]).toBe(false);
+    expect(row.notes[5]).not.toBe(chord.notes[5]);
+    expect(row.notes.slice(0, 5)).toEqual(chord.notes.slice(0, 5));
+  });
+
+  // With the first cut of the bridge column each role starts one move, so a last chord with a row both ways has the
+  // same row both ways; the rule shows on a last chord with a row one way only.
+  /** A section of more than one pass whose last chord leaves round its cycle with a row, and out with none. */
+  const roundOnly = (s: SongSection) => s.passes > 1 && s.chords[s.chords.length - 1].leaving !== undefined && s.leavingOut === undefined;
+  /** A section of more than one pass whose last chord leaves out with a row, and round its cycle with none. */
+  const outOnly = (s: SongSection) => s.passes > 1 && s.chords[s.chords.length - 1].leaving === undefined && s.leavingOut !== undefined;
+
+  it('on a section s last chord prints its row round the cycle on the passes before the last, and its row out on the last', () => {
+    for (const [which, roundRow, outRow] of [
+      [roundOnly, true, false],
+      [outOnly, false, true],
+    ] as const) {
+      const [{ x, y, n, index, section }] = sectionsWhere(which, 1);
+      const count = section.chords.length;
+      const last = section.chords[count - 1];
+      const song = laidAt(n, index, section, 2);
+      const head = `chord ${count}/${count} · ${whereOf(section.type, section.written, section.switched)} · ${last.role} ${last.name}`;
+      // The last bar of every pass before the last, then of the last.
+      for (let pass = 1; pass < section.passes; pass += 1) {
+        expect(chordLines({ seed: 'bravo', x, y, song, measure: 399 + 2 * count * pass }), `${which.name} pass ${pass}`).toEqual([
+          roundRow ? `${head} · ${last.leaving!.notes.join(' ')} · leaving` : `${head} · ${last.notes.join(' ')}`,
+        ]);
+      }
+      expect(chordLines({ seed: 'bravo', x, y, song, measure: 399 + song.section.bars }), `${which.name} last pass`).toEqual([
+        outRow ? `${head} · ${section.leavingOut!.notes.join(' ')} · leaving` : `${head} · ${last.notes.join(' ')}`,
+      ]);
+    }
+  });
+
+  it('in the break, the chord held is the plain row with no tail, though it has a leaving row', () => {
+    const [{ x, y, n, index, section }] = sectionsWhere(
+      (s, i, sections) => i === sections.length - 1 && s.chords[s.chords.length - 1].leaving !== undefined,
+      1,
+    );
+    const held = section.chords[section.chords.length - 1];
+    const gap: SongState = { songIndex: n, section: { index: index + 1, start: 300, bars: 9, hold: 2, map: [], take: 0, groups: [] } };
+    for (let measure = 300; measure < 309; measure += 1) {
+      expect(chordLines({ seed: 'bravo', x, y, song: gap, measure })).toEqual([
+        `chord held · ${whereOf(section.type, section.written, section.switched)} · ${named(held)}`,
+      ]);
+    }
+  });
+
+  it('reads every bar as chordAt gives it at holds of 1, 2 and 4: the tail on each leaving bar, none at a hold of 1', () => {
+    const found = [
+      ...sectionsWhere((s) => s.connector === undefined && s.chords.some((c) => c.leaving), 3),
+      ...sectionsWhere(roundOnly, 1),
+      ...sectionsWhere(outOnly, 1),
+      ...sectionsWhere((s) => s.connector !== undefined && (s.leavingOut !== undefined || s.chords.some((c) => c.leaving)), 2),
+    ];
+    const tails = { 1: 0, 2: 0, 4: 0 };
+    for (const { x, y, n, index, section } of found) {
+      for (const hold of [1, 2, 4] as const) {
+        expect(holdFor(BPM_OF[hold])).toBe(hold);
+        const song = laidAt(n, index, section, hold);
+        const env = { bpm: BPM_OF[hold], worldKey: `${x}:${y}` };
+        for (let measure = 400; measure < 400 + song.section.bars; measure += 1) {
+          const chord = chordAt(song, measure, env);
+          const place = Math.floor((measure - 400) / hold) % section.chords.length;
+          if (chord.leaving) tails[hold] += 1;
+          expect(chordLines({ seed: 'bravo', x, y, song, measure }), `${x}:${y} song ${n} section ${index} hold ${hold} bar ${measure}`).toEqual([
+            `chord ${place + 1}/${section.chords.length} · ${whereOf(section.type, section.written, section.switched)} · ${named(chord)}${chord.leaving ? ' · leaving' : ''}`,
+          ]);
+        }
+      }
+    }
+    // Not vacuous: leaving bars at holds of 2 and 4, none at 1.
+    expect(tails[1]).toBe(0);
+    expect(tails[2]).toBeGreaterThan(0);
+    expect(tails[4]).toBeGreaterThan(0);
   });
 });
 

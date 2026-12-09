@@ -862,15 +862,31 @@ const playing = ({ leaving: _row, ...chord }: BuiltChord, row?: BuiltChord['leav
     : { ...chord, notes: [...chord.notes], leaving: false };
 
 /**
- * The chord `measure` plays (§1.10, CHORD_GRAMMAR §1.9). In the section it falls in, chord floor((measure − its first
- * bar) ÷ its hold) of its chords, round and round, so every section starts on its first chord and a pass starts it
- * again. A measure past the section playing is read from the sections to come, laid out at `env` as the forecast lays
- * them (a section's bars never depend on who is out, so no roster is read). In a gap, the last chord the song played;
- * before the section's first bar, its first chord; with no song, `I` in C.
- *
- * On the last bar of a chord's hold of 2 or 4, never of 1 (CHORD_GRAMMAR §1.11: under 80 BPM every bar is a last bar),
- * its leaving row where it has one (songWalks' withLeaving): the chord's own, or on the section's last pass its last
- * chord's row out (`leavingOut`). The hold is the one the section was laid at, which the chord count reads.
+ * The chord `measure` plays in `section`, laid at `laid`'s first bar and hold (§1.10, CHORD_GRAMMAR §1.9): chord
+ * floor((measure − its first bar) ÷ its hold) of its chords, round and round, so every section starts on its first
+ * chord and a pass starts it again; before its first bar, its first chord. On the last bar of a chord's hold of 2 or 4,
+ * never of 1 (CHORD_GRAMMAR §1.11: under 80 BPM every bar is a last bar), its leaving row where it has one (songWalks'
+ * withLeaving): the chord's own, or on the section's last pass its last chord's row out (`leavingOut`). The hold is the
+ * one the section was laid at. What chordAt reads in the section a measure falls in, and the HUD's chord line in the
+ * locale's laid section.
+ */
+export function chordInSection(section: SongSection, laid: Pick<LaidSection, 'start' | 'hold'>, measure: number): PlayedChord {
+  const { start, hold } = laid;
+  // Before the section's first bar, its first chord's first bar.
+  const bar = Math.max(0, measure - start);
+  const index = Math.floor(bar / hold);
+  const count = section.chords.length;
+  const chord = section.chords[index % count];
+  if (hold === 1 || bar % hold !== hold - 1) return playing(chord);
+  const out = index % count === count - 1 && index >= count * (section.passes - 1);
+  return playing(chord, out ? section.leavingOut : chord.leaving);
+}
+
+/**
+ * The chord `measure` plays (§1.10, CHORD_GRAMMAR §1.9): in the section it falls in, as chordInSection reads it. A
+ * measure past the section playing is read from the sections to come, laid out at `env` as the forecast lays them (a
+ * section's bars never depend on who is out, so no roster is read). In a gap, the last chord the song played, its
+ * plain row; with no song, `I` in C.
  */
 export function chordAt(song: SongState | undefined, measure: number, env: SongEnv): PlayedChord {
   if (!song) return playing(chordOf('I', 'C', NO_SONG_COLOURS));
@@ -881,13 +897,5 @@ export function chordAt(song: SongState | undefined, measure: number, env: SongE
     const last = sections[sections.length - 1].chords;
     return playing(last[last.length - 1]);
   }
-  const { start, hold } = at.section;
-  // Before the section's first bar, its first chord's first bar.
-  const bar = Math.max(0, measure - start);
-  const index = Math.floor(bar / hold);
-  const count = section.chords.length;
-  const chord = section.chords[index % count];
-  if (hold === 1 || bar % hold !== hold - 1) return playing(chord);
-  const out = index % count === count - 1 && index >= count * (section.passes - 1);
-  return playing(chord, out ? section.leavingOut : chord.leaving);
+  return chordInSection(section, at.section, measure);
 }

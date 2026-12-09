@@ -5,7 +5,7 @@ import { formatUptime, peakToDb, STALL_RATE_THRESHOLD } from '../../utils/audioH
 import { effectsLoadToLimits } from '../../utils/audioBudget';
 import { BYPASS_KEYS } from '../../engine/audioEngine/bypassCell';
 import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
-import { songOf } from '../../engine/songForm';
+import { chordInSection, songOf } from '../../engine/songForm';
 import { groupsOutOn, outOn, ownIds, partsAt, songShareOn } from '../../engine/sectionGroups';
 import { ratingAt } from '../../engine/songMap';
 import { worldKeyOf } from '../../utils/worldKey';
@@ -183,12 +183,14 @@ function rolledTails(played: SongSection, section: LaidSection, measure: number,
 /**
  * The chord playing, in one line (docs/specs/THE_CATALOGUE.md §1.14, A16; docs/specs/CHORD_GRAMMAR.md §1.14): its place
  * in the section's chords, the section's type and key, the chord's role and name and its eight notes, as `chord 2/4 ·
- * verse in A · ii7 Bm7 · B F# D A E B D F#`, read from the locale's laid section as chordAt reads it (chord
- * floor((measure − first bar) ÷ hold), round the section's chords). A connector searched between two keys names both,
- * leaving then arriving: `chord 1/2 · verseOutro A→D · V7 E7 · …`, even one that switched on the leaving chord and so
- * reads every role in D (`switched.at` 0); in one key it reads as a drawn section does. In a
- * break, the chord held, the song's last section on its last chord: `chord held · outro in D · I D · …`. A dash with
- * no song, no measure or no coordinates.
+ * verse in A · ii7 Bm7 · B F# D A E B D F#`, read from the locale's laid section as chordAt reads it (chordInSection:
+ * chord floor((measure − first bar) ÷ hold), round the section's chords). On a bar its leaving row sounds (the last of a
+ * hold of 2 or 4, CHORD_GRAMMAR §1.11), that row's notes, the bridge note from slot 5, and the line ends ` · leaving`:
+ * `chord 3/4 · chorus in Ab · IV Db · Db Ab F Eb Bb D F Ab · leaving`. A connector searched between two keys names
+ * both, leaving then arriving: `chord 1/2 · verseOutro A→D · V7 E7 · …`, even one that switched on the leaving chord
+ * and so reads every role in D (`switched.at` 0); in one key it reads as a drawn section does. In a break, the chord
+ * held, the song's last section on its last chord, its plain row: `chord held · outro in D · I D · …`. A dash with no
+ * song, no measure or no coordinates.
  */
 function chordLine(world: HudWorld): string {
   const { song, measure } = world;
@@ -197,13 +199,14 @@ function chordLine(world: HudWorld): string {
   const { section } = song;
   const played = sections[section.index];
   const where = (s: SongSection) => whereOf(s.type, s.written, s.switched);
-  const named = (chord: BuiltChord) => `${chord.role} ${chord.name} · ${chord.notes.join(' ')}`;
+  const named = (chord: Pick<BuiltChord, 'role' | 'name' | 'notes'>) => `${chord.role} ${chord.name} · ${chord.notes.join(' ')}`;
   if (!played) {
     const last = sections[sections.length - 1];
     return `chord held · ${where(last)} · ${named(last.chords[last.chords.length - 1])}`;
   }
   const place = Math.max(0, Math.floor((measure - section.start) / section.hold)) % played.chords.length;
-  return `chord ${place + 1}/${played.chords.length} · ${where(played)} · ${named(played.chords[place])}`;
+  const chord = chordInSection(played, section, measure);
+  return `chord ${place + 1}/${played.chords.length} · ${where(played)} · ${named(chord)}${chord.leaving ? ' · leaving' : ''}`;
 }
 
 /**
