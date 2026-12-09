@@ -246,12 +246,14 @@ function spellingFault(notes: readonly string[], flatNinth?: number): string | u
   return undefined;
 }
 
-/** Whether `chord`'s name is a root of slot 0's class and its role's quality's ending ('Bm7' on B for a minor 7). */
-function namesItself(chord: SweepChord, quality: Quality): boolean {
+/** Whether `chord`'s name is a root of `rootPc`, its role's root in the key it is read in, and its role's quality's
+ *  ending ('Bm7' on B for a minor 7). The root is read off the role, not slot 0: a chord may lay its fifth first
+ *  (CHORD_GRAMMAR §1.16, plan Task 36a). */
+function namesItself(chord: SweepChord, quality: Quality, rootPc: number): boolean {
   const suffix = QUALITY_SUFFIX[quality];
-  if (!chord.name.endsWith(suffix) || chord.notes.length === 0) return false;
+  if (!chord.name.endsWith(suffix)) return false;
   const root = chord.name.slice(0, chord.name.length - suffix.length);
-  return ROOT_NAME.test(root) && pitchClass(root) === pitchClass(chord.notes[0]);
+  return ROOT_NAME.test(root) && pitchClass(root) === rootPc;
 }
 
 /** What is wrong with `chord`'s row, `placed` its role and the key it is read in, check by check, in the order the
@@ -287,8 +289,10 @@ function noteFaults(chord: SweepChord, placed: Placed): { check: SweepCheck; det
   const offChord = chordTonesPlayed.filter((name) => scale.includes(pitchClass(name)) && !recipe.includes(pitchClass(name)));
   if (offChord.length > 0)
     faults.push({ check: 'tone', detail: `in ${chord.name}'s scale but none of its tones: ${offChord.join(' ')}` });
-  if (!namesItself(chord, role.quality))
-    faults.push({ check: 'name', detail: `${chord.name} is not ${placed.role}'s ${role.quality} chord on ${chord.notes[0]}` });
+  if (!namesItself(chord, role.quality, root)) {
+    const spelt = chord.notes.find((name) => pitchClass(name) === root) ?? `pitch class ${root}`;
+    faults.push({ check: 'name', detail: `${chord.name} is not ${placed.role}'s ${role.quality} chord on ${spelt}` });
+  }
   return faults;
 }
 

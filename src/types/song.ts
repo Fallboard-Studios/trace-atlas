@@ -39,6 +39,9 @@ export interface BuiltChord {
   notes: EighthNotes;
   /** Each slot a chord tone (true) or a bridge tone (false). */
   tones: readonly boolean[];
+  /** The order its front slots are laid in (docs/specs/CHORD_GRAMMAR.md §1.16; plan Task 36a): slot i plays the
+   *  recipe's slot `order[i]`, `[0, 1, 2, 3, 4]` the recipe's own (root, fifth, third, the colours). */
+  order: readonly number[];
   /** The row played on the chord's last bar, where the move out has bridge notes and the hold is 2 or 4 (§1.11). */
   leaving?: { notes: EighthNotes; tones: readonly boolean[] };
   /** The move it came from, for the sweep and the line: 'first pick' or 'vi7 → IV'. */

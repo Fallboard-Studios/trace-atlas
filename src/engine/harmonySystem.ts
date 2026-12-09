@@ -197,31 +197,84 @@ function nearestTone({ front, classes }: Front, held: string): string {
   return front[nearest];
 }
 
+/** The recipe's own order of the front slots: root, fifth, third (or fourth), the first colour, the second. */
+const RECIPE_ORDER: readonly number[] = [0, 1, 2, 3, 4];
+
 /**
  * Eight notes for `role` in `key` by its quality's recipe (docs/specs/CHORD_GRAMMAR.md §1.9): slots 0 to 2 the root,
  * the fifth and the third (the fourth for sus); slot 3 the first colour; slot 4 the second colour at two `colours`,
- * the third (or fourth) again at one. Slots 5 to 7, the back slots, are voice-led from `before`: each takes the tone of
- * slots 0 to 4 nearest the note the same slot held in `before` (its `notes[5..7]`, whatever they are), in semitones
- * round the octave, a tie going down, so a repeated motif steps instead of leaping; with no `before`, root, third (or
- * fourth), fifth. All five tones are spelt together by spellChord, so a chord's spelling and name hold at either
- * number of colours, and a back slot takes its tone's name. Every slot is a chord tone. `from` is the caller's (the
- * walk names the move). Throws on a role the table lacks. Pure.
+ * the third (or fourth) again at one. With `order` (a permutation of 0 to 4; slotOrder, plan Task 36a) the front's
+ * five are laid in that order instead: slot i plays the recipe's slot `order[i]`, so `[1, 0, 2, 3, 4]` puts the fifth
+ * first. Slots 5 to 7, the back slots, are voice-led from `before`: each takes the tone of the front nearest the note
+ * the same slot held in `before` (its `notes[5..7]`, whatever they are), in semitones round the octave, a tie going
+ * down, so a repeated motif steps instead of leaping; with no `before`, root, third (or fourth), fifth. No order moves
+ * them: they are read off the front's tones, not its slots. All five tones are spelt together by spellChord, so a
+ * chord's spelling and name hold at either number of colours, and a back slot takes its tone's name. Every slot is a
+ * chord tone. `from` is the caller's (the walk names the move). Throws on a role the table lacks. Pure.
  */
 export function voiceChord(
   role: string,
   key: KeyName,
   colours: 1 | 2,
   before?: Pick<BuiltChord, 'notes'>,
+  order: readonly number[] = RECIPE_ORDER,
 ): Omit<BuiltChord, 'from'> {
   const voiced = frontOf(role, key, colours);
-  const [bass, fifth, third, first, last] = voiced.front;
+  const [bass, fifth, third] = voiced.front;
   const [five, six, seven] = before ? before.notes.slice(5, 8).map((held) => nearestTone(voiced, held)) : [bass, third, fifth];
+  const [a, b, c, d, e] = order.map((slot) => voiced.front[slot]);
   return {
     role,
     name: voiced.name,
-    notes: [bass, fifth, third, first, last, five, six, seven],
+    notes: [a, b, c, d, e, five, six, seven],
     tones: [true, true, true, true, true, true, true, true],
+    order: [...order],
   };
+}
+
+/** The odds a chord's front is laid in another order than the recipe's (slotOrder; SLOT_ORDER_ODDS). */
+export interface SlotOrderOdds {
+  /** Root and fifth swapped. */
+  rootFifth: number;
+  /** Slots 2 to 4 in another order. */
+  upper: number;
+}
+
+/** The five orders of slots 2 to 4 other than the recipe's own, in the order an even pick reads them. */
+const UPPER_ORDERS: readonly (readonly number[])[] = [
+  [2, 4, 3],
+  [3, 2, 4],
+  [3, 4, 2],
+  [4, 2, 3],
+  [4, 3, 2],
+];
+
+/**
+ * The order `role` in `key` at `colours` lays its front slots in (voiceChord's `order`; plan Task 36a, Crawford
+ * 2026-12-09), on `draws`, the pair its song draws for it. Root and fifth swap where the first is under
+ * `odds.rootFifth`. Slots 2 to 4 take another order where the second is under `odds.upper`: of their five other
+ * orders, the one that keeps the most of `before`'s notes in the slots that held them (slot for slot, by pitch class),
+ * so a robot playing that slot plays the same note twice; the orders that keep as many are picked evenly on the same
+ * draw, and with no `before` all five are. The recipe's own order is never the pick once the second draw falls under
+ * the odds. Throws on a role the table lacks. Pure.
+ */
+export function slotOrder(
+  role: string,
+  key: KeyName,
+  colours: 1 | 2,
+  draws: readonly [number, number],
+  odds: SlotOrderOdds,
+  before?: Pick<BuiltChord, 'notes'>,
+): number[] {
+  const [swap, upper] = draws;
+  const head = swap < odds.rootFifth ? [1, 0] : [0, 1];
+  if (!(upper < odds.upper)) return [...head, 2, 3, 4];
+  const { classes } = frontOf(role, key, colours);
+  const held = before ? before.notes.slice(2, 5).map(pitchClass) : [];
+  const kept = (order: readonly number[]) => order.filter((slot, i) => classes[slot] === held[i]).length;
+  const most = Math.max(...UPPER_ORDERS.map(kept));
+  const best = UPPER_ORDERS.filter((order) => kept(order) === most);
+  return [...head, ...best[Math.min(best.length - 1, Math.floor((upper / odds.upper) * best.length))]];
 }
 
 /** A degree as the bridge column writes it (spec §1.11): an optional `#` or `b`, then 1 to 7. */

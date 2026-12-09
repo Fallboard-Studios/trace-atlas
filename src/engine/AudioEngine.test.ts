@@ -8315,10 +8315,11 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
     describe('pitchStep', () => {
       it('a pitchStep event plays the palette step of the chord its measure plays, so it moves with the chord', async () => {
         const { AudioEngine, stepNotes } = await setupWithRealPalette([robotFixture('r', { octaveRange: [2, 6] })]);
-        // Slot 2 at octave 4, up two. Measure 0, E (classes E F# G# B): G#4 then B4, E5. Measure 2, F# (classes C# F# G#
-        // A#): A#4 then C#5, F#5. Down one at measure 4, Bsus (classes C# E F# G# B): from E4 to C#4.
+        // Slot 2 at octave 4, up two. Measure 0, E (classes E F# G# B), its upper slots laid F# G# G# (Task 36a): F#4
+        // then G#4, B4. Measure 2, F# (classes C# F# G# A#): A#4 then C#5, F#5. Down one at measure 4, Bsus (classes C#
+        // E F# G# B): from E4 to C#4.
         AudioEngine.registerRobotMelody('r', [eventFixture({ startStep: 1, noteIndex: 2, octave: 4, pitchStep: 2 })] as never);
-        expect(stepNotes(atStep(1, 0), 0).map((n) => n.note)).toEqual(['E5']);
+        expect(stepNotes(atStep(1, 0), 0).map((n) => n.note)).toEqual(['B4']);
         expect(stepNotes(atStep(1, 2), 0).map((n) => n.note)).toEqual(['F#5']);
         AudioEngine.registerRobotMelody('r', [eventFixture({ startStep: 1, noteIndex: 2, octave: 4, pitchStep: -1 })] as never);
         expect(stepNotes(atStep(1, 4), 0).map((n) => n.note)).toEqual(['C#4']);
@@ -8348,8 +8349,9 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
           eventFixture({ id: 'a', startStep: 1, noteIndex: 2, octave: 4 }),
           eventFixture({ id: 'b', startStep: 2, noteIndex: 2, octave: 4, pitchStep: 0 }),
         ] as never);
-        expect(stepNotes(atStep(1, 0), 0)[0].note).toBe('G#4');
-        expect(stepNotes(atStep(2, 0), 0)[0].note).toBe('G#4');
+        // Measure 0's E lays F# in slot 2 (Task 36a).
+        expect(stepNotes(atStep(1, 0), 0)[0].note).toBe('F#4');
+        expect(stepNotes(atStep(2, 0), 0)[0].note).toBe('F#4');
       });
     });
 

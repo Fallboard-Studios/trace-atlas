@@ -69,11 +69,14 @@ const AT_ONE: Record<Quality, SlotReason[]> = Object.fromEntries(
  *  (or fourth) where it is slot 4's again. */
 const BACK_REASON: Partial<Record<SlotReason, SlotReason>> = { bass: 'root', 'third again': 'third', 'fourth again': 'fourth' };
 
-/** Each slot's reason on a chord of `quality` at `colours` playing `notes` (Task 34): the front slots by the tables,
- *  each back slot, voice-led from the chord before, the recipe tone it plays, read off the first front slot that holds
- *  its note. */
-function reasonsAt(quality: Quality, colours: 1 | 2, notes: readonly string[]): SlotReason[] {
-  const front = (colours === 1 ? AT_ONE : AT_TWO)[quality].slice(0, 5);
+/** Each slot's reason on a chord of `quality` at `colours` playing `notes` laid in `order` (Tasks 34 and 36a): the front
+ *  slots by the tables in that order, the bass only the root in slot 0 and the third (or fourth) again only in slot 4
+ *  under the same tone in slot 2; each back slot, voice-led from the chord before, the recipe tone it plays, read off
+ *  the first front slot that holds its note. */
+function reasonsAt(quality: Quality, colours: 1 | 2, notes: readonly string[], order: readonly number[] = [0, 1, 2, 3, 4]): SlotReason[] {
+  const tones = (colours === 1 ? AT_ONE : AT_TWO)[quality].slice(0, 5).map((reason) => BACK_REASON[reason] ?? reason);
+  const front = order.map((slot, i): SlotReason => (i === 0 && tones[slot] === 'root' ? 'bass' : tones[slot]));
+  if (colours === 1 && front[4] === front[2]) front[4] = quality === 'sus' ? 'fourth again' : 'third again';
   const back = notes.slice(5).map((note) => {
     const reason = front[notes.indexOf(note)];
     return BACK_REASON[reason] ?? reason;
@@ -132,9 +135,9 @@ describe('sweepSong (Task 1)', () => {
         expect(chord.place).toBe(place);
         expect(chord.notes).toEqual(chords[place].notes);
         expect(chord.tones).toEqual(chords[place].tones);
-        // One colour is the third (or fourth) again in slot 4; the back slots name the tones they are led to.
+        // The front by the recipe in the chord's order (Task 36a); the back slots name the tones they are led to.
         const quality = roleOf(chord.role)!.quality;
-        expect(chord.reasons).toEqual(reasonsAt(quality, chord.notes[4] === chord.notes[2] ? 1 : 2, chord.notes));
+        expect(chord.reasons).toEqual(reasonsAt(quality, song.sections[i].colours!, chord.notes, chords[place].order));
       });
     });
   });
@@ -988,24 +991,27 @@ describe('slotReasons (Task 28)', () => {
 describe('sweepSong gives each chord its reasons (Task 28)', () => {
   it('names every slot of every chord of the grid worlds by its recipe, at its section s colours (Task 33), each back slot by the tone it is led to (Task 34)', () => {
     const keys = SIM_SEED_COORDS.map(worldKeyOf).slice(0, 30);
-    const seen = { 1: 0, 2: 0, plainer: 0, led: 0 };
+    const seen = { 1: 0, 2: 0, plainer: 0, led: 0, reordered: 0 };
     for (const key of keys) {
       for (const song of sweepWorld(key).songs) {
-        const colours = songOf(key, song.songIndex).sections.map((s) => s.colours!);
+        const built = songOf(key, song.songIndex).sections;
+        const colours = built.map((s) => s.colours!);
         song.sections.forEach((section, i) => {
-          for (const chord of section.chords) {
+          section.chords.forEach((chord, c) => {
             const quality = roleOf(chord.role)!.quality;
-            const label = `${key} song ${song.songIndex} ${section.label} ${chord.role}`;
-            expect(chord.reasons, label).toEqual(reasonsAt(quality, colours[i], chord.notes));
+            const label = `${key} song ${song.songIndex} ${section.label} ${chord.role} on ${built[i].chords[c].order}`;
+            expect(chord.reasons, label).toEqual(reasonsAt(quality, colours[i], chord.notes, built[i].chords[c].order));
+            if (built[i].chords[c].order.join() !== '0,1,2,3,4') seen.reordered += 1;
             if (chord.reasons.slice(5).join() !== AT_TWO[quality].slice(5).join()) seen.led += 1;
-          }
+          });
           seen[colours[i]] += 1;
           if (section.variant === 'chorus') seen.plainer += 1;
         });
       }
     }
-    // Every case met: one colour, two, an intro that plays the chorus's, and back slots led off root, third, fifth.
-    expect(Math.min(seen[1], seen[2], seen.plainer, seen.led)).toBeGreaterThan(0);
+    // Every case met: one colour, two, an intro that plays the chorus's, back slots led off root, third, fifth, and
+    // fronts laid in another order than the recipe's (Task 36a).
+    expect(Math.min(seen[1], seen[2], seen.plainer, seen.led, seen.reordered)).toBeGreaterThan(0);
   });
 });
 
@@ -1100,6 +1106,19 @@ describe('sweepChecks: the recipe slice checks (Task 28)', () => {
       [3, 'name'],
     ]);
     expect(faults[0].detail).toContain('Cmaj7');
+  });
+
+  // Task 36a: a chord's root and fifth may be swapped, so slot 0 is not always its root.
+  it("reads the name's root off the role and its key, not slot 0: I in C with its root and fifth swapped is still C", () => {
+    const rows = clean();
+    rows[0] = ['G', 'C', 'E', 'D', 'A', 'C', 'E', 'G'];
+    expect(checksOf(rows)).toEqual([]);
+    // Named after slot 0's class, G, it fails: I in C is a chord on C.
+    const song = fixture(rows);
+    song.sections[1].chords[0].name = 'G';
+    const faults = sweepChecks(song);
+    expect(faults.map((f) => [f.chord, f.check])).toEqual([[0, 'name']]);
+    expect(faults[0].detail).toContain('on C');
   });
 
   it('reads the name by class, not by spelling: B# names a chord on C', () => {

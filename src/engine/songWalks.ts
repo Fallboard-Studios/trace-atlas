@@ -14,6 +14,7 @@ import {
   PASSES_INTRO,
   PASSES_LONG,
   PASSES_SHORT,
+  SLOT_ORDER_ODDS,
   WALK_CHORDS,
   WALK_REDRAWS_MAX,
 } from '../constants';
@@ -21,7 +22,7 @@ import { BRIDGE_NOTES, KEYS, roleOf } from '../data/chordRoles';
 import type { DialBand, DrawnType, KeyName } from '../data/chordRoles';
 import { placeName } from './songMap';
 import { breathOf, concrete, connectorOf, connectorTypeOf, keyMove, pick, roleIn, walkOf } from './chordWalk';
-import { leavingOf, voiceChord } from './harmonySystem';
+import { leavingOf, slotOrder, voiceChord } from './harmonySystem';
 import type { BuiltChord, SectionType, SongSection, SongShape, Written } from '../types/song';
 
 // ========================================
@@ -72,6 +73,20 @@ export interface WalkedType {
    *  band's one or two), taken on the type's walk stream after its walk. None on an intro that plays the chorus's,
    *  which is plainer whatever its band. */
   colourDraw?: number;
+  /** The draw pairs its chords' slot orders are picked on (§1.16, orderDraws; plan Task 36a), one a role. None lays
+   *  every chord in the recipe's order. */
+  orderDraws?: readonly (readonly [number, number])[];
+}
+
+/**
+ * `count` draw pairs on the order stream `${worldKey}:song:${placeName(place)}:order:${source}` (CHORD_GRAMMAR §1.16;
+ * plan Task 36a), one a chord in playing order, each read by slotOrder. `source` is a section type, or a join's
+ * `<from>-<to>`: a stream of its own, so no walk, colour, key, pass or join draw moves, and the same source gives the
+ * same pairs, the first n of any longer list.
+ */
+export function orderDraws(worldKey: string, place: number, source: string, count: number): [number, number][] {
+  const rand = alea(`${worldKey}:song:${placeName(place)}:order:${source}`);
+  return Array.from({ length: count }, () => [rand(), rand()]);
 }
 
 /** The roles an outro's last role is swapped for, in order (CHORD_GRAMMAR §1.8). */
@@ -155,7 +170,9 @@ const besideIn = (shape: SongShape, type: SectionType, step: 1 | -1): SectionTyp
  * Each walk and each key move reads its type's band (walkBand of `bands`, the band of each of the shape's sections,
  * §1.6): the chorus's key moves from the verse's by the chorus's band, the bridge's from the chorus's by the bridge's.
  * Each type but an intro that plays the chorus's takes a colour draw on its stream last (`colourDraw`). The verse,
- * chorus and bridge are walked whatever the shape holds.
+ * chorus and bridge are walked whatever the shape holds. Each type's slot-order draws are on its own order stream
+ * (orderDraws), a copy's on its source's: an intro that plays the chorus's on the chorus's, an outro that plays the
+ * section before on that section's type's, so a copy swaps and reorders where its source does.
  */
 export function walksFor(
   worldKey: string,
@@ -186,7 +203,9 @@ export function walksFor(
   }
 
   const outroRand = streamOf('outro');
-  const before = walked.get(besideIn(shape, 'outro', -1) ?? 'chorus')?.written ?? chorus.written;
+  const outroAfter = besideIn(shape, 'outro', -1);
+  const beforeType = outroAfter && walked.has(outroAfter) ? outroAfter : 'chorus';
+  const before = walked.get(beforeType)!.written;
   if (outroRand() < OUTRO_VARIANT_ODDS) {
     walked.set('outro', { ...endedOf(before), variant: 'before', colourDraw: outroRand() });
   } else {
@@ -196,6 +215,10 @@ export function walksFor(
     }
     const { colourDraw } = own;
     walked.set('outro', { ...endedOf(own.written), ...(own.fallback ? { fallback: true as const } : {}), colourDraw });
+  }
+  for (const [type, w] of walked) {
+    const source = w.variant === 'chorus' ? 'chorus' : w.variant === 'before' ? beforeType : type;
+    walked.set(type, { ...w, orderDraws: orderDraws(worldKey, place, source, w.written.roles.length) });
   }
   return walked;
 }
@@ -220,40 +243,45 @@ export interface DialReading {
 /**
  * `role` in `key` by the voicing recipe at `colours` (CHORD_GRAMMAR §1.9, voiceChord), its `from` the move from
  * `before`'s role (`vi7 → IV`), or 'first pick' with none. `before`'s notes, where it has them, lead the back slots;
- * with its role alone, root, third, fifth.
+ * with its role alone, root, third, fifth. On `draws`, its pair from its section's order stream (§1.16, orderDraws),
+ * its front is laid in the order slotOrder picks from them and from `before`'s notes; with none, the recipe's.
  */
 export function chordOf(
   role: string,
   key: KeyName,
   colours: 1 | 2,
   before?: Pick<BuiltChord, 'role'> & Partial<Pick<BuiltChord, 'notes'>>,
+  draws?: readonly [number, number],
 ): BuiltChord {
-  const voiced = voiceChord(role, key, colours, before?.notes ? { notes: before.notes } : undefined);
+  const led = before?.notes ? { notes: before.notes } : undefined;
+  const order = draws ? slotOrder(role, key, colours, draws, SLOT_ORDER_ODDS, led) : undefined;
+  const voiced = voiceChord(role, key, colours, led, order);
   return { ...voiced, from: before ? `${before.role} → ${role}` : 'first pick' };
 }
 
 /**
- * The chords of `written` at `colours` (CHORD_GRAMMAR §1.9): each role voiced in its key, its back slots led from the
- * chord before it, the first's from the last (the cycle, so a pass flows into the next). The first leads from a last
- * that was itself led from it, so the cycle is gone round again, from the first as the last leads it, until the first
- * comes back as it went in. A cycle whose back slots drift round the octave pass on pass comes back instead to a first
- * it has already been, and never settles: its first chord is voiced as with no chord before (root, third, fifth), the
- * rest led from it.
+ * The chords of `written` at `colours` (CHORD_GRAMMAR §1.9), each on its pair of `draws` (§1.16; none, the recipe's
+ * order): each role voiced in its key, its back slots led from the chord before it and its front's order picked from
+ * it, the first's from the last (the cycle, so a pass flows into the next). The first leads from a last that was itself
+ * led from it, so the cycle is gone round again, from the first as the last leads it, until the first comes back as it
+ * went in, front and back. A cycle whose back slots drift round the octave pass on pass, or whose orders keep turning,
+ * comes back instead to a first it has already been, and never settles: its first chord is voiced as with no chord
+ * before (root, third, fifth; its order on its draws alone), the rest led from it.
  */
-function chordsOf(written: Written, colours: 1 | 2): BuiltChord[] {
+function chordsOf(written: Written, colours: 1 | 2, draws?: WalkedType['orderDraws']): BuiltChord[] {
   const { key, roles } = written;
   const ledFrom = (first: BuiltChord) => {
     const chords = [first];
-    roles.slice(1).forEach((role, i) => chords.push(chordOf(role, key, colours, chords[i])));
+    roles.slice(1).forEach((role, i) => chords.push(chordOf(role, key, colours, chords[i], draws?.[i + 1])));
     return chords;
   };
-  const plain = ledFrom(chordOf(roles[0], key, colours, { role: roles[roles.length - 1] }));
+  const plain = ledFrom(chordOf(roles[0], key, colours, { role: roles[roles.length - 1] }, draws?.[0]));
   const been = new Set<string>();
   for (let chords = plain; ; ) {
-    const went = chords[0].notes.slice(5).join(' ');
+    const went = chords[0].notes.join(' ');
     been.add(went);
-    const first = chordOf(roles[0], key, colours, chords[chords.length - 1]);
-    const back = first.notes.slice(5).join(' ');
+    const first = chordOf(roles[0], key, colours, chords[chords.length - 1], draws?.[0]);
+    const back = first.notes.join(' ');
     if (back === went) return chords;
     if (been.has(back)) return plain;
     chords = ledFrom(first);
@@ -275,7 +303,8 @@ export interface SongWhere {
  * join's stream `${worldKey}:song:${placeName}:join:${fromType}-${toType}` (so a join that recurs in a song lays the
  * same connector), and at a direct join breathOf on the same stream, each in `b`'s band (§1.6: the search's distance
  * and the breath's odds are the arriving section's). A connector plays once, at `b`'s dial, band and colours, the
- * first chord led from `a`'s last, each role in the key its reading is in.
+ * first chord led from `a`'s last, each role in the key its reading is in. Its slot orders are drawn on the join's own
+ * order stream, `<fromType>-<toType>` (§1.16, orderDraws), a pinned one's on its type's.
  */
 function joinBetween(where: SongWhere, a: SongSection, b: SongSection, forced: ReadonlyMap<SectionType, Written>): SongSection | undefined {
   const type = connectorTypeOf(a.type, b.type);
@@ -286,8 +315,9 @@ function joinBetween(where: SongWhere, a: SongSection, b: SongSection, forced: R
   const typed = forced.get(type);
   if (typed) {
     const chords: BuiltChord[] = [];
+    const draws = orderDraws(where.worldKey, where.place, type, typed.roles.length);
     typed.roles.forEach((role, i) =>
-      chords.push(chordOf(role, typed.key, colours, chords[i - 1] ?? a.chords[a.chords.length - 1])),
+      chords.push(chordOf(role, typed.key, colours, chords[i - 1] ?? a.chords[a.chords.length - 1], draws[i])),
     );
     return { type, written: { key: typed.key, roles: [...typed.roles] }, chords, connector: 'pinned', passes: 1, ...reading };
   }
@@ -301,9 +331,10 @@ function joinBetween(where: SongWhere, a: SongSection, b: SongSection, forced: R
   if (!found) return undefined;
   const { written, why, switchAt } = found;
   const chords: BuiltChord[] = [];
+  const draws = orderDraws(where.worldKey, where.place, `${a.type}-${b.type}`, written.roles.length);
   written.roles.forEach((role, i) => {
     const key = switchAt !== undefined && i < switchAt ? from : to;
-    chords.push(chordOf(role, key, colours, chords[i - 1] ?? a.chords[a.chords.length - 1]));
+    chords.push(chordOf(role, key, colours, chords[i - 1] ?? a.chords[a.chords.length - 1], draws[i]));
   });
   return {
     type,
@@ -370,13 +401,14 @@ const LEAVING_ROLES: ReadonlySet<string> = new Set(Object.keys(BRIDGE_NOTES).map
 
 /** A section of `type` playing `walked` for `passes` at `at` on the dial (CHORD_GRAMMAR §1.3, §1.6, §1.8, §1.9): its
  *  written progression, its chords at its colours (coloursOf: its band's, plainer on an intro that plays the
- *  chorus's), its passes, its dial, band and colours, and the intro's or outro's marks. */
+ *  chorus's) in the slot orders its draws pick (§1.16), its passes, its dial, band and colours, and the intro's or
+ *  outro's marks. */
 export function sectionOf(type: SectionType, walked: WalkedType, passes: number, at: DialReading): SongSection {
   const colours = coloursOf(walked, at.band);
   return {
     type,
     written: walked.written,
-    chords: chordsOf(walked.written, colours),
+    chords: chordsOf(walked.written, colours, walked.orderDraws),
     passes,
     dial: at.dial,
     band: at.band,

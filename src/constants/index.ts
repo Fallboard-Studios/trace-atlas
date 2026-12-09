@@ -304,6 +304,12 @@ export const WALK_REDRAWS_MAX = 20;
 /** The odds a song's intro is its chorus played plainer, and its outro the section before ended (§1.8). */
 export const INTRO_VARIANT_ODDS = 0.75;
 export const OUTRO_VARIANT_ODDS = 0.75;
+/** The odds a chord's front slots are laid in another order than the recipe's (§1.16; plan Task 36a, Crawford
+ *  2026-12-09: "a little variation ... less like an arpeggiator. the first two should change the least"): its root and
+ *  fifth swapped, and its slots 2 to 4 in another order, the one that keeps the most of the chord before's notes in
+ *  place (harmonySystem's slotOrder). With these, reckoned off NOTE_INDEX_WEIGHTS, about one melody note in five or
+ *  six lands on another tone than the recipe's order would give it. First cuts, his to strike at Gate R4 or Gate L. */
+export const SLOT_ORDER_ODDS = { rootFifth: 0.15, upper: 0.4 } as const;
 
 // ========================================
 // HOW BUSY (docs/specs/HOW_BUSY.md §7.3)

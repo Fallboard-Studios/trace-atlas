@@ -10,6 +10,7 @@ import {
   chordTones,
   leavingOf,
   pitchClass,
+  slotOrder,
   spellChord,
   stepInPalette,
   voiceChord,
@@ -663,6 +664,114 @@ describe('voiceChord: the voice-led back slots (CHORD_GRAMMAR Task 34)', () => {
     // Not vacuous: ties met, and the lead moves back slots off root, third, fifth.
     expect(ties).toBeGreaterThan(100);
     expect(moved).toBeGreaterThan(1000);
+  });
+});
+
+// The slot order (plan Task 36a; Crawford 2026-12-09): a chord's five front tones laid in an order its song draws, so a
+// melody's index 0 is the root most of the time, not always. The tones, the name, the marks and the back slots stay.
+describe('voiceChord: the slot order (CHORD_GRAMMAR Task 36a)', () => {
+  const COLOURS = [1, 2] as const;
+  const HEADS = [[0, 1], [1, 0]];
+  const UPPERS = [[2, 3, 4], [2, 4, 3], [3, 2, 4], [3, 4, 2], [4, 2, 3], [4, 3, 2]];
+  const ORDERS = HEADS.flatMap((head) => UPPERS.map((upper) => [...head, ...upper]));
+
+  it('lays I in C with its root and fifth swapped as G C E D A C E G: the back slots still root, third, fifth', () => {
+    expect(voiceChord('I', 'C', 2, undefined, [1, 0, 2, 3, 4]).notes).toEqual(['G', 'C', 'E', 'D', 'A', 'C', 'E', 'G']);
+  });
+
+  it('lays the upper slots in the order given: [0, 1, 4, 2, 3] voices I in C as C G A E D C E G', () => {
+    expect(voiceChord('I', 'C', 2, undefined, [0, 1, 4, 2, 3]).notes).toEqual(['C', 'G', 'A', 'E', 'D', 'C', 'E', 'G']);
+  });
+
+  it('carries the order it was laid in, the recipe s own when none is given', () => {
+    expect(voiceChord('ii7', 'A', 2).order).toEqual([0, 1, 2, 3, 4]);
+    expect(voiceChord('ii7', 'A', 2, undefined, [1, 0, 3, 4, 2]).order).toEqual([1, 0, 3, 4, 2]);
+  });
+
+  it('moves no tone, name, mark or back slot, whatever the order: every role in every key at both colours, all twelve orders, led and not', () => {
+    const before = voiceChord('V7', 'Gb', 2);
+    const faults: string[] = [];
+    for (const key of KEYS) {
+      for (const role of ROLES) {
+        for (const n of COLOURS) {
+          for (const led of [undefined, before]) {
+            const plain = voiceChord(role.name, key, n, led);
+            for (const order of ORDERS) {
+              const laid = voiceChord(role.name, key, n, led, order);
+              const label = `${role.name} in ${key} at ${n} ${led ? 'led' : 'plain'} on ${order.join('')}: ${laid.notes.join(' ')}`;
+              if (laid.notes.slice(0, 5).join() !== order.map((slot) => plain.notes[slot]).join()) faults.push(`${label}: the front`);
+              if (laid.notes.slice(5).join() !== plain.notes.slice(5).join()) faults.push(`${label}: the back slots`);
+              if (laid.name !== plain.name) faults.push(`${label}: the name`);
+              if (laid.tones.join() !== plain.tones.join()) faults.push(`${label}: the marks`);
+            }
+          }
+        }
+      }
+    }
+    expect(faults).toEqual([]);
+  });
+});
+
+// Which order a chord is laid in (plan Task 36a; Crawford 2026-12-09): root and fifth swapped on the first draw under
+// rootFifth; slots 2 to 4 in one of their five other orders on the second under upper, the one that keeps the most of
+// the chord before's notes where it had them (slot for slot, by pitch class), so a robot on that slot plays the same
+// note twice; the orders that keep as many picked evenly on the same draw.
+describe('slotOrder (CHORD_GRAMMAR Task 36a)', () => {
+  const ODDS = { rootFifth: 0.15, upper: 0.4 };
+  const C_MAJOR = voiceChord('I', 'C', 2);
+
+  it('lays the recipe s order on draws at or over the odds', () => {
+    expect(slotOrder('I', 'C', 2, [0.15, 0.4], ODDS)).toEqual([0, 1, 2, 3, 4]);
+    expect(slotOrder('I', 'C', 2, [0.9, 0.9], ODDS, C_MAJOR)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('swaps root and fifth on a first draw under rootFifth alone: 0.3 is under the upper odds but not the swap s', () => {
+    expect(slotOrder('I', 'C', 2, [0.1, 0.9], ODDS)).toEqual([1, 0, 2, 3, 4]);
+    expect(slotOrder('I', 'C', 2, [0.3, 0.9], ODDS)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('with no chord before, lays slots 2 to 4 in each of their five other orders evenly over a second draw under upper, never the recipe s', () => {
+    expect([0.04, 0.12, 0.2, 0.28, 0.36].map((draw) => slotOrder('I', 'C', 2, [0.9, draw], ODDS).slice(2))).toEqual([
+      [2, 4, 3],
+      [3, 2, 4],
+      [3, 4, 2],
+      [4, 2, 3],
+      [4, 3, 2],
+    ]);
+    expect(slotOrder('I', 'C', 2, [0.9, 0.3999], ODDS).slice(2)).toEqual([4, 3, 2]);
+    expect(slotOrder('I', 'C', 2, [0.9, 0], ODDS).slice(2)).toEqual([2, 4, 3]);
+  });
+
+  it('C to G: lays G s upper slots E B A, keeping E and A where C major had them, whatever the draw under upper', () => {
+    // C major C G E D A; G major G D B A E. Of the five other orders only E B A keeps two of E D A in place.
+    for (const draw of [0.01, 0.2, 0.39]) expect(slotOrder('V', 'C', 2, [0.5, draw], ODDS, C_MAJOR)).toEqual([0, 1, 4, 2, 3]);
+    expect(slotOrder('V', 'C', 2, [0.1, 0.2], ODDS, C_MAJOR)).toEqual([1, 0, 4, 2, 3]);
+    const g = voiceChord('V', 'C', 2, C_MAJOR, [0, 1, 4, 2, 3]);
+    expect(g.notes).toEqual(['G', 'D', 'E', 'B', 'A', 'B', 'E', 'G']);
+    expect([g.notes[2], g.notes[4]]).toEqual([C_MAJOR.notes[2], C_MAJOR.notes[4]]);
+  });
+
+  it('picks evenly among the orders that keep as many: Am7 from C major keeps D in slot 3 two ways', () => {
+    // Am7 A E C G D: C D G and G D C each keep C major's D in slot 3; the other three keep nothing.
+    expect(slotOrder('vi7', 'C', 2, [0.5, 0.1], ODDS, C_MAJOR)).toEqual([0, 1, 2, 4, 3]);
+    expect(slotOrder('vi7', 'C', 2, [0.5, 0.3], ODDS, C_MAJOR)).toEqual([0, 1, 3, 4, 2]);
+  });
+
+  it('reorders even where the recipe s own order would keep the most: I after I keeps one note, never all three', () => {
+    // E A D, D E A and A D E each keep one of E D A; E D A itself is not drawn once the reorder is.
+    expect(slotOrder('I', 'C', 2, [0.5, 0.1], ODDS, C_MAJOR)).toEqual([0, 1, 2, 4, 3]);
+    expect(slotOrder('I', 'C', 2, [0.5, 0.2], ODDS, C_MAJOR)).toEqual([0, 1, 3, 2, 4]);
+    expect(slotOrder('I', 'C', 2, [0.5, 0.39], ODDS, C_MAJOR)).toEqual([0, 1, 4, 3, 2]);
+  });
+
+  it('reads the chord before by pitch class, not by spelling: an Fb held in slot 2 counts for E', () => {
+    // Read by name, E B A would keep only the A, tied with B E A, and a low draw would take B E A.
+    const spelt: { notes: EighthNotes } = { notes: ['C', 'G', 'Fb', 'D', 'A', 'C', 'E', 'G'] };
+    for (const draw of [0.01, 0.1, 0.39]) expect(slotOrder('V', 'C', 2, [0.5, draw], ODDS, spelt)).toEqual([0, 1, 4, 2, 3]);
+  });
+
+  it('never reorders on odds of 0, whatever the draw', () => {
+    expect(slotOrder('V', 'C', 2, [0, 0], { rootFifth: 0, upper: 0 }, C_MAJOR)).toEqual([0, 1, 2, 3, 4]);
   });
 });
 

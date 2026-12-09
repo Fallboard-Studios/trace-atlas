@@ -13,9 +13,10 @@ decisions"); his review and PR still to come. Slice 4 begun before that merge, a
 read, `songOf` gaining bands, every chord read carrying them) and Task 33 (the bands applied: distance, colours,
 key steps, kept odds, breath; `BAND_UNTIL_DIAL` gone), Task 34 (the voice-led back slots, each section's cycle gone
 round until it settles), Task 35 (the bridge column: the leaving row on a hold's last bar, the pitch step masked)
-and Task 36 (the chord line's ` · leaving` tail, the bridge note in slot 5, Crawford 2026-12-09) on
-`feature/chord-dial`, stacked on `feature/chord-recipe`; next, Task 36a (each chord's slot order drawn, added at his
-word the same day; CLAUDE.md's guardrail first, on his word).** Before that:
+and Task 36 (the chord line's ` · leaving` tail, the bridge note in slot 5, Crawford 2026-12-09) and Task 36a (each
+chord's slot order drawn, CLAUDE.md's guardrail changed on his word; slots 2 to 4, when they reorder, keep the chord
+before's notes in place, his second note the same day) on `feature/chord-dial`, stacked on `feature/chord-recipe`;
+next, Task 37 (the sweep's dial columns and band checks).** Before that:
 Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
 Checkpoints A to D reviewed with Crawford and his strikes built (Task 23, Results "Gate R2 decisions"). Phase 2 found four things for
@@ -2307,7 +2308,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `onTaskUpdate` has done this before, not seen here). The three 3,000-key sweeps Task 35 saw time out passed this
   run, at 3.07, 2.77 and 2.82 s. Types clean; lint 0 errors, the 4 known warnings.
 
-- [ ] **Task 36a: `harmonySystem.ts`, `songWalks.ts`, `constants/index.ts`, `chordSweep.ts` — the slot order drawn**
+- [x] **Task 36a: `harmonySystem.ts`, `songWalks.ts`, `constants/index.ts`, `chordSweep.ts` — the slot order drawn**
 
   **Why (Crawford, 2026-12-09):** "the intervals don't need to always be in exactly the same order. in fact, a little
   variation on those notes is probably a good thing, make it feel less like an arpeggiator. the first two should
@@ -2342,20 +2343,22 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   its recipe's, in the order on the chord.
 
   **Acceptance criteria:**
-  - [ ] Over the grid's chords, slots 0 and 1 swapped at `SLOT_ORDER_ODDS.rootFifth` and slots 2 to 4 reordered at
+  - [x] Over the grid's chords, slots 0 and 1 swapped at `SLOT_ORDER_ODDS.rootFifth` and slots 2 to 4 reordered at
         `SLOT_ORDER_ODDS.upper`, each within 0.03; a fresh copy of the module on the odds mocked to 0 lays every chord
         in the recipe's order and the same written progressions, passes, keys and connectors as the real odds (no
         other draw moves).
-  - [ ] A chorus returns as itself: every chorus of a song, its copies, and a join that comes again play the same
-        orders; a pass plays as the pass before.
-  - [ ] The back slots and the leaving row as before: each back slot the nearest tone of the front's set to the
+  - [x] A chorus returns as itself: every chorus of a song, its copies, and a join that comes again play the same
+        orders; a pass plays as the pass before. With the shared-note rule (his, mid-task), the orders are the same
+        at the same colours and, for a join, from the same chord left; a copy at other colours swaps and reorders
+        where its source does (As built, fill-ins 2 and 3).
+  - [x] The back slots and the leaving row as before: each back slot the nearest tone of the front's set to the
         chord before's, a bridge note in slot 5, whatever the order.
-  - [ ] Mutants: the order drawn on the walk's stream (a walk moves); a copy drawing its own order; the upper odds
+  - [x] Mutants: the order drawn on the walk's stream (a walk moves); a copy drawing its own order; the upper odds
         read for the swap; the order laid on the back slots too.
-  - [ ] `songOf`'s cost timed against HEAD as Task 35's, and the 3,000-key sweeps' times recorded.
+  - [x] `songOf`'s cost timed against HEAD as Task 35's, and the 3,000-key sweeps' times recorded.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/harmonySystem.test.ts src/engine/songForm.test.ts src/systems/chordSweep.test.ts
+  - [x] `npx vitest run src/engine/harmonySystem.test.ts src/engine/songForm.test.ts src/systems/chordSweep.test.ts
         src/engine/AudioEngine.test.ts src/engine/companySeats.test.ts` passes; the song files pass, moved pins named
         (every note-level pin moves: pre-v1, no world keeps its sound).
 
@@ -2367,6 +2370,70 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   pins move
 
   **Estimated scope:** M
+
+  **As built:** On `feature/chord-dial`, stacked on `feature/chord-recipe` as Tasks 32 to 36. **His word on the
+  guardrail first:** shown the sentence (AskUserQuestion), he answered "Yes, as drafted"; CLAUDE.md's Melody Logic and
+  spec §1.16 committed alone before any code (9bd29a04).
+  - **His second note, mid-task (2026-12-09):** "if a note is shared between chords it should be favored for the
+    switch so the same robot plays the same note twice." Asked how (AskUserQuestion: pick the switch, raise the odds,
+    or always keep), he chose **pick the switch**: the odds stay `SLOT_ORDER_ODDS` (0.15, 0.4); where the second draw
+    falls under `upper`, slots 2 to 4 take, of their five other orders, the one that keeps the most of the chord
+    before's notes in the slots that held them, the orders that keep as many picked evenly on the same draw. Built as
+    `slotOrder(role, key, colours, draws, odds, before?)` in `harmonySystem.ts` (the odds handed in, so the module
+    still reads no constants); `songWalks.ts`'s `chordOf` calls it with `SLOT_ORDER_ODDS` and the chord it is led
+    from. C to G: G's upper slots lay `E B A`, keeping C major's E and A in place (`G D E B A B E G`).
+  - **Built:** `voiceChord(role, key, colours, before?, order?)`; `BuiltChord.order`, required, set by `voiceChord`
+    (the recipe's `[0, 1, 2, 3, 4]` with none); `orderDraws(worldKey, place, source, count)` in `songWalks.ts`, the
+    stream `<world>:song:<place>:order:<source>`, one pair a chord, so a longer list starts with a shorter one's pairs;
+    `WalkedType.orderDraws`, set in `walksFor`; a pinned type's on its type's stream (`songFrom`); a connector's on
+    `<from>-<to>`, a pinned connector's on its type's (`joinBetween`). `chordsOf`'s settling now compares the whole
+    chord, not its back slots alone: a first chord's upper order can follow the last chord's front, so the cycle goes
+    round until front and back both come back as they went in (a cycle that never does plays its first chord with no
+    chord before, as a drifting one did). The sweep's name check reads the root off the role and its key; its detail
+    names the root as the chord spells it.
+  - **Fill-ins, for Gate R4:** (1) **the outro that plays the section before draws on that section's type's stream**,
+    a copy as the intro that plays the chorus's is (the task's list named the intro, the ending chorus and the doubled
+    chorus only). (2) **A copy takes its source's draws, not its orders:** with the shared-note rule an upper order
+    follows the chord before, so a copy at other colours (the intro that plays the chorus's, at one) can pick another
+    upper order where both reorder. Where and whether a chord swaps and reorders is its source's always; the orders are
+    the same wherever the colours are (the acceptance criterion's "same orders", read at the same colours). (3) **A
+    join that comes again** swaps and reorders where it did, but its first chord's upper pick follows the chord it
+    leaves, so its orders are the same only where it leaves the same chord. (4) Shared notes are counted by pitch class,
+    slot for slot, in slots 2 to 4 only (the only slots the pick moves); a first chord with no chord before (a cycle's
+    first pass) picks evenly from all five.
+  - **The RED:** `harmonySystem.test.ts`, 12 new cases failed (8 on `slotOrder` missing, 4 on no order read: the swap,
+    the upper order, the order carried, and every role, key, colours and order leaving tones, name, marks and back
+    slots alone). `songForm.test.ts`, six new cases: four failed (no `SLOT_ORDER_ODDS`, nothing reordered); **the
+    proof's own grid case passed on arrival**, as did the copies case: harmonySystem went first, and its default order
+    gave every chord `[0, 1, 2, 3, 4]` (at HEAD the case throws, `order` undefined). `chordSweep.test.ts`, the new
+    swapped-I case failed on the name read off slot 0, and with it the 14 grid sweeps (every theme) once chords were
+    swapped.
+  - **Pins moved:** `AudioEngine.test.ts`'s two `pitchStep` cases on `testLocale` (measure 0's E at one colour is laid
+    `[0, 1, 3, 2, 4]`, so slot 2 is F#4, not G#4, and up two is B4, not E5). The older songForm cases that rebuild a
+    chord (`voiceChord`, `builtFrom`) now take the chord's own order, and the pin cases check the pinned chorus's and
+    the pinned `verseOutro`'s orders against `slotOrder` on their type's stream. `chordSweep.test.ts`'s reason oracle
+    (`reasonsAt`) takes the chord's order and the section's colours, not colours guessed from slot 4.
+  - **Cost:** `songOf` cold, best of three, three runs each alternating with a HEAD worktree: **254 µs to 370 µs a
+    song (+45 %)**. Split: an order stream made and drawn is 3.2 µs, about 8 to 10 a song, and a song is built twice
+    on a key's first read (the setlist's look-alike check, then the song): about 60 µs; `slotOrder` 0.65 µs on a
+    reorder; the rest the extra settling. The three 3,000-key sweeps passed in the full run at **4.34 s** (ends the
+    opener; its timeout is 5 s), 3.52 and 3.05 s (Task 36's run: 3.07, 2.77, 2.82). Not tuned and no timeout raised:
+    his call.
+  - **The grid** (121 worlds, songs 0 to 4, 17,806 chords): root and fifth swapped on 0.146, slots 2 to 4 reordered on
+    0.394; of the reorders, 54 % keep one note or more of the chord before in its slot; 22 % of all front slots play
+    another note than the recipe's order would. None of the 3,187 cycles fell back to a plain first chord.
+  - **For Task 37:** the sweep's chord carries no order yet; "chords by slot order" needs it on `SweepChord`.
+  - **Mutants,** a scratchpad harness (several edits a mutant, each with its own test files and filter): 17 run, 17
+    killed: the upper odds read for the swap; the order laid on the back slots; the chord before never read (every
+    reorder an even pick); the recipe's own order a candidate; the chord before read by spelling; read a slot off;
+    ties always the first; the order stream named as the walk's; a pair drawn on the verse's walk stream (the walk
+    moves); a copy drawing its own; the outro that plays the section before drawing its own; the cycle settled on its
+    back slots alone; a connector on its type's stream; a section's draws never handed to its chords; a pinned type
+    in the recipe's order; a pinned connector on its join's stream; the sweep's name read off slot 0. **The spelling
+    mutant survived the first run:** the Fb case's one draw fell on the same order either way; the case now reads
+    three draws across the odds, and kills it.
+  - Full suite: 16,259 passed, 1 skipped, 0 failed, the JSON report's `success` true; the run exited 1 with no error
+    printed, as Task 36's did. Types clean; lint 0 errors, the 4 known warnings.
 
 - [ ] **Task 37: `chordSweep.ts` — the dial columns and the band checks**
 
