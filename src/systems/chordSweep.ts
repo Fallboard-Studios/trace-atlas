@@ -15,6 +15,7 @@ import {
   chordTones,
   pitchClass,
   QUALITY_SUFFIX,
+  TAKEN_OUT,
   voiceChord,
   type ChordTone,
   type ToneName,
@@ -35,14 +36,16 @@ export const SWEEP_BPM = 100;
 
 /** Why a slot of a chord's eight holds its note (§1.15, Task 28): the recipe tone it plays (harmonySystem's
  *  chordTones), the root in slot 0 the bass, slot 4 the third (or fourth) again where it repeats slot 2's tone; a
- *  slot marked a bridge tone, or playing none of its chord's tones, says so. */
+ *  slot marked false playing a note of its chord's scale off its recipe a passing tone (Task 38b), any other slot marked
+ *  false a bridge tone, and a slot playing none of its chord's tones off the chord. */
 export type SlotReason =
   | 'bass'
   | ToneName
   | 'third again'
   | 'fourth again'
   | 'off the chord'
-  | 'bridge tone';
+  | 'bridge tone'
+  | 'passing tone';
 
 /** A leaving row as the sweep reads it (CHORD_GRAMMAR §1.11): the eight notes a chord plays on the last bar of its hold,
  *  its bridge notes in the back slots from slot 5, each slot's chord-tone mark (false on a bridge tone). */
@@ -119,10 +122,10 @@ function recipeOf(role: string, key: KeyName): ChordTone[] {
 /**
  * The reason on each slot of `chord`, its role read in `key` (§1.15, Task 28): the name of the recipe tone the slot
  * plays, by pitch class (harmonySystem's chordTones); the root in slot 0 is the bass; slot 4 playing the third (or
- * fourth) that slot 2 plays is that tone again, the one-colour voicing. A slot marked a bridge tone is one; a slot
- * playing none of the tones, or any slot of a role the table lacks, is off the chord. Read off the notes, not from
- * the voicing, so it names what is played: a section's colours are not on the song until the dial (Task 28's As
- * built). Pure.
+ * fourth) that slot 2 plays is that tone again, the one-colour voicing. A slot marked false is a passing tone where it
+ * plays a note of its chord's scale that is none of its recipe tones (Task 38b), else a bridge tone; a slot playing
+ * none of the tones, or any slot of a role the table lacks, is off the chord. Read off the notes, not from the voicing,
+ * so it names what is played: a section's colours are not on the song until the dial (Task 28's As built). Pure.
  */
 export function slotReasons(
   chord: Pick<SweepChord, 'role' | 'notes'> & { tones?: readonly boolean[] },
@@ -130,8 +133,11 @@ export function slotReasons(
 ): SlotReason[] {
   const recipe = recipeOf(chord.role, key);
   const toneAt = (slot: number) => recipe.find((tone) => tone.pc === pitchClass(chord.notes[slot]))?.name;
+  const role = roleOf(chord.role);
+  const scale = role ? chordScale(role.quality, concrete(chord.role, key).root) : [];
+  const passing = (slot: number) => scale.includes(pitchClass(chord.notes[slot])) && !toneAt(slot);
   return chord.notes.map((_, slot): SlotReason => {
-    if (chord.tones && !chord.tones[slot]) return 'bridge tone';
+    if (chord.tones && !chord.tones[slot]) return passing(slot) ? 'passing tone' : 'bridge tone';
     const tone = toneAt(slot);
     if (!tone) return 'off the chord';
     if (slot === 0 && tone === 'root') return 'bass';
@@ -238,8 +244,11 @@ export function sweepWorlds(worldKeys: readonly string[], bands?: SongBands, bpm
  *  bridge notes its move's in the column, never in the low band or at a hold of 1 (`bridge`); a leaving row's ladder,
  *  through chordLadder, its plain row's, so the chairs never climb a bridge tone (`ladder`). Of the back slots (Task
  *  38a): no note twice in slots 5 to 7, and a slot that does not play the note the chord before played there (so was
- *  picked, not kept) playing the root, fifth or third (or fourth) only where every colour of the chord is in them
- *  (`back`). */
+ *  picked, not kept) playing anything but a colour (a passing tone, the root, fifth or third) only where every colour
+ *  of the chord is in them (`back`). Of the passing tones (Task 38b), the slots a chord marks false: each a note of its
+ *  chord's scale, none of its recipe's tones nor the note its quality takes out, at most one a half step from another
+ *  note the chord plays; and once every colour is in, a picked slot playing the root, fifth or third only where no
+ *  passing tone could have been picked (`passing`). */
 export type SweepCheck =
   | 'eight'
   | 'spelling'
@@ -256,7 +265,8 @@ export type SweepCheck =
   | 'colours'
   | 'bridge'
   | 'ladder'
-  | 'back';
+  | 'back'
+  | 'passing';
 
 /** The checks in the order they are listed and counted. */
 const CHECKS: readonly SweepCheck[] = [
@@ -276,6 +286,7 @@ const CHECKS: readonly SweepCheck[] = [
   'bridge',
   'ladder',
   'back',
+  'passing',
 ];
 
 /** One failed check, by world, song, section (its place in the song) and chord (its place in the section). */
@@ -308,13 +319,14 @@ const distinctOf = (chord: Pick<SweepChord, 'notes' | 'tones'>): number =>
   new Set(chord.notes.filter((_, slot) => chord.tones[slot] !== false).map(pitchClass)).size;
 
 /** What is wrong with `chord`'s spelling: a name that is not a letter with one kind of accidental, else a row of
- *  sharps and flats both. A flat on `flatNinth`'s class is the one flat a row of sharps may hold (A7b9 is A C# E G
- *  Bb; Gate R3, plan Task 31). Undefined when it is spelt cleanly. */
-function spellingFault(notes: readonly string[], flatNinth?: number): string | undefined {
+ *  sharps and flats both. A flat on a class of `flatsKept` is one a row of sharps may hold: a dominant 7 flat 9's flat
+ *  ninth (A7b9 is A C# E G Bb; Gate R3, plan Task 31) and its flat thirteenth, a passing tone of its phrygian dominant
+ *  (D7b9's Bb; Task 38b). Undefined when it is spelt cleanly. */
+function spellingFault(notes: readonly string[], flatsKept: readonly number[] = []): string | undefined {
   const misspelt = notes.filter((name) => !NOTE_NAME.test(name));
   if (misspelt.length > 0) return `not a letter with one kind of accidental: ${misspelt.join(' ')}`;
   const sharps = notes.filter((name) => name.includes('#'));
-  const flats = notes.filter((name) => name.includes('b') && pitchClass(name) !== flatNinth);
+  const flats = notes.filter((name) => name.includes('b') && !flatsKept.includes(pitchClass(name)));
   if (sharps.length > 0 && flats.length > 0) return `sharps and flats in one row: ${[...sharps, ...flats].join(' ')}`;
   return undefined;
 }
@@ -340,8 +352,10 @@ function noteFaults(chord: SweepChord, placed: Placed): { check: SweepCheck; det
       check: 'eight',
       detail: `${chord.notes.length} notes, not ${ROW_NOTES}: ${notes}`,
     });
+  // The flat ninth, and the flat thirteenth a semitone above the fifth (Task 38b).
   const flatNinth = recipeOf(placed.role, placed.key).find((tone) => tone.name === 'flat ninth')?.pc;
-  const misspelt = spellingFault(chord.notes, flatNinth);
+  const flatsKept = flatNinth === undefined ? [] : [flatNinth, (flatNinth + 7) % 12];
+  const misspelt = spellingFault(chord.notes, flatsKept);
   if (misspelt) faults.push({ check: 'spelling', detail: misspelt });
   const chordTonesPlayed = chord.notes.filter((_, slot) => chord.tones[slot] !== false);
   const distinct = distinctOf(chord);
@@ -603,10 +617,19 @@ function chordBeforeIn(sections: readonly SweepSection[], s: number, c: number):
 const heldOver = (chord: SweepChord, behind: SweepChord, slot: number): boolean =>
   chord.notes[slot] !== undefined && behind.notes[slot] !== undefined && pitchClass(chord.notes[slot]) === pitchClass(behind.notes[slot]);
 
+/** The colours of `recipe` that `chord`'s front plays (slots 0 to 4), and those of them its back slots leave out. */
+function coloursOf(chord: SweepChord, recipe: readonly ChordTone[]): { played: number[]; left: number[] } {
+  const front = chord.notes.slice(0, 5).map(pitchClass);
+  const back = chord.notes.slice(5, 8).map(pitchClass);
+  const played = recipe.slice(3).map((tone) => tone.pc).filter((pc) => front.includes(pc));
+  return { played, left: played.filter((pc) => !back.includes(pc)) };
+}
+
 /** The back slots' fault on chord `c` of `sections[s]` (Task 38a), if any: a note twice in slots 5 to 7; else a slot
- *  that does not play the note the chord before played there (so was picked, not kept) playing the root, fifth or
- *  third (or fourth) with a colour of the chord left out of them, the chord's colours the recipe's its front plays. A
- *  role the table lacks has none to read, and a row of more or fewer than eight notes is the eight check's. */
+ *  that does not play the note the chord before played there (so was picked, not kept) playing anything but a colour
+ *  (a passing tone, Task 38b, or the root, fifth or third, or fourth) with a colour of the chord left out of them, the
+ *  chord's colours the recipe's its front plays. A role the table lacks has none to read, and a row of more or fewer
+ *  than eight notes is the eight check's. */
 function backFault(sections: readonly SweepSection[], s: number, c: number): ChordFault | undefined {
   const chord = sections[s].chords[c];
   if (chord.notes.length !== ROW_NOTES) return undefined;
@@ -615,17 +638,74 @@ function backFault(sections: readonly SweepSection[], s: number, c: number): Cho
     return { chord: c, check: 'back', detail: `a note twice in the back slots: ${back.join(' ')}` };
   }
   const placed = placedAt(sections[s], c);
-  const recipe = recipeOf(placed.role, placed.key);
-  const front = chord.notes.slice(0, 5).map(pitchClass);
-  const left = recipe.slice(3).filter((tone) => front.includes(tone.pc) && !back.some((note) => pitchClass(note) === tone.pc));
+  const { played, left } = coloursOf(chord, recipeOf(placed.role, placed.key));
   if (left.length === 0) return undefined;
-  const skeleton = recipe.slice(0, 3).map((tone) => tone.pc);
   const behind = chordBeforeIn(sections, s, c);
-  const picked = [5, 6, 7].filter((slot) => skeleton.includes(pitchClass(chord.notes[slot])) && !heldOver(chord, behind, slot));
+  const picked = [5, 6, 7].filter((slot) => !played.includes(pitchClass(chord.notes[slot])) && !heldOver(chord, behind, slot));
   if (picked.length === 0) return undefined;
   const named = (pc: number) => chord.notes.find((note) => pitchClass(note) === pc);
   const slots = picked.map((slot) => `slot ${slot} ${chord.notes[slot]}`).join(', ');
-  return { chord: c, check: 'back', detail: `${slots} picked, the colour ${left.map((tone) => named(tone.pc)).join(' ')} left out` };
+  return { chord: c, check: 'back', detail: `${slots} picked, the colour ${left.map(named).join(' ')} left out` };
+}
+
+/** Whether `pc` is a half step from a class of `others` other than its own. */
+const rubsOn = (pc: number, others: readonly number[]): boolean =>
+  others.some((other) => (other - pc + 12) % 12 === 1 || (pc - other + 12) % 12 === 1);
+
+/** Each pitch class's plain name, sharps and flats: a passing tone a row does not hold is named on the row's side. */
+const PLAIN_NAMES = {
+  sharps: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'],
+  flats: ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'],
+} as const;
+
+/** `pc`'s plain name on the side of `chord`'s row: flats where it holds one, else sharps. */
+const plainIn = (chord: SweepChord, pc: number): string =>
+  PLAIN_NAMES[chord.notes.some((note) => note.includes('b')) ? 'flats' : 'sharps'][pc];
+
+/** The passing tones' fault on chord `c` of `sections[s]` (Task 38b), if any, every thing wrong named in one: a slot
+ *  marked false (a passing tone in a chord's own row) off its chord's scale, one of its recipe's tones, or the note its
+ *  quality takes out (TAKEN_OUT); more than one passing tone a half step from another note the chord plays; and, once
+ *  every colour its front plays is in its back slots, a picked slot (not held over from the chord before) marked a
+ *  chord tone and playing the root, fifth or third (or fourth) where a passing tone could have been picked: one of its
+ *  chord's, in none of its back slots, and not rubbing beside a passing tone that rubs. A role the table lacks has none
+ *  to read, and a row of more or fewer than eight notes is the eight check's. */
+function passingFault(sections: readonly SweepSection[], s: number, c: number): ChordFault | undefined {
+  const chord = sections[s].chords[c];
+  const placed = placedAt(sections[s], c);
+  const role = roleOf(placed.role);
+  if (!role || chord.notes.length !== ROW_NOTES) return undefined;
+  const root = concrete(placed.role, placed.key).root;
+  const recipe = recipeOf(placed.role, placed.key);
+  const scale = chordScale(role.quality, root);
+  const out = (TAKEN_OUT[role.quality] ?? []).map((step) => (root + step) % 12);
+  const own = recipe.map((tone) => tone.pc);
+  const pcs = chord.notes.map(pitchClass);
+  const marked = chord.notes.flatMap((_, slot) => (chord.tones[slot] === false ? [slot] : []));
+  const wrong: string[] = [];
+  const named = (slots: readonly number[]) => slots.map((slot) => chord.notes[slot]).join(' ');
+  const offScale = marked.filter((slot) => !scale.includes(pcs[slot]));
+  if (offScale.length > 0) wrong.push(`off ${chord.name}'s scale: ${named(offScale)}`);
+  const chordTone = marked.filter((slot) => own.includes(pcs[slot]));
+  if (chordTone.length > 0) wrong.push(`${chord.name}'s own tones marked passing: ${named(chordTone)}`);
+  const takenOut = marked.filter((slot) => out.includes(pcs[slot]));
+  if (takenOut.length > 0) wrong.push(`the note ${chord.name} takes out: ${named(takenOut)}`);
+  const rubbing = marked.filter((slot) => rubsOn(pcs[slot], pcs));
+  if (rubbing.length > 1) wrong.push(`passing tones that rub, more than one: ${named(rubbing)}`);
+  const { left } = coloursOf(chord, recipe);
+  if (left.length === 0) {
+    const behind = chordBeforeIn(sections, s, c);
+    const skeleton = own.slice(0, 3);
+    const picked = [5, 6, 7].filter((slot) => chord.tones[slot] !== false && skeleton.includes(pcs[slot]) && !heldOver(chord, behind, slot));
+    const back = pcs.slice(5, 8);
+    const could = scale
+      .filter((pc) => !own.includes(pc) && !out.includes(pc) && !back.includes(pc))
+      .filter((pc) => !(rubbing.length > 0 && rubsOn(pc, pcs)));
+    if (picked.length > 0 && could.length > 0) {
+      const passing = could.map((pc) => plainIn(chord, pc)).join(' ');
+      wrong.push(`${picked.map((slot) => `slot ${slot} ${chord.notes[slot]}`).join(', ')} picked, the passing tone ${passing} left out`);
+    }
+  }
+  return wrong.length > 0 ? { chord: c, check: 'passing', detail: wrong.join('; ') } : undefined;
 }
 
 /** The key move's fault on `section` of `sections`, if any: further round the circle of fifths than its type's band
@@ -682,10 +762,9 @@ export function sweepChecks(song: SweepSong): SweepFault[] {
     const key = keyFault(section, sections);
     const join = section.connector === undefined ? joinFault(sections, s) : undefined;
     const dial = dialFaults(song, s).map((fault) => ({ section: s, ...fault }));
-    const back = section.chords.flatMap((_, c) => {
-      const fault = backFault(sections, s, c);
-      return fault ? [{ section: s, ...fault }] : [];
-    });
+    const back = section.chords.flatMap((_, c) =>
+      [backFault(sections, s, c), passingFault(sections, s, c)].flatMap((fault) => (fault ? [{ section: s, ...fault }] : []))
+    );
     return [...notes, ...walk, ...(key ? [{ section: s, ...key }] : []), ...(join ? [join] : []), ...dial, ...back];
   });
   return bySection
@@ -784,6 +863,18 @@ export interface BackTally {
   held: number;
 }
 
+/** The passing tones (Task 38b): the chords counted, those with a passing tone in their own row (a slot marked false),
+ *  the passing tones, and the passing tones by their chord's quality (a quality with none left out). */
+export interface PassingTally {
+  chords: number;
+  withPassing: number;
+  tones: number;
+  byQuality: Partial<Record<Quality, number>>;
+}
+
+/** The qualities in the table's order, the order the passing tally lists them in. */
+const QUALITY_ORDER: readonly Quality[] = ['major', 'major7', 'minor7', 'dominant7', 'dominant7b9', 'sus'];
+
 /** What the sweep counts over its worlds (§1.15). */
 export interface SweepTallies {
   worlds: number;
@@ -811,6 +902,24 @@ export interface SweepTallies {
   orders: OrderTally;
   /** Every chord's back slots, against the chord before it. */
   backs: BackTally;
+  /** Every chord's passing tones, in its own row (not its leaving row). */
+  passing: PassingTally;
+}
+
+/** The passing tones of `songs`, counted (PassingTally): each chord's own row's slots marked false, by its role's
+ *  quality (a role the table lacks counted among the chords only). */
+function passingTally(songs: readonly SweepSong[]): PassingTally {
+  const passing: PassingTally = { chords: 0, withPassing: 0, tones: 0, byQuality: {} };
+  for (const chord of songs.flatMap((song) => song.sections.flatMap((section) => section.chords))) {
+    passing.chords += 1;
+    const quality = roleOf(chord.role)?.quality;
+    const tones = quality === undefined ? 0 : chord.tones.filter((tone) => tone === false).length;
+    if (tones === 0 || quality === undefined) continue;
+    passing.withPassing += 1;
+    passing.tones += tones;
+    passing.byQuality[quality] = (passing.byQuality[quality] ?? 0) + tones;
+  }
+  return passing;
 }
 
 /** The back slots of `songs`, counted (BackTally): each chord's against the chord it was led from (chordBeforeIn). */
@@ -978,6 +1087,7 @@ export function sweepTallies(worlds: readonly SweepWorld[], bpm: number = SWEEP_
     leaving: leavingTally(songs),
     orders,
     backs: backTally(songs),
+    passing: passingTally(songs),
   };
 }
 
@@ -1114,7 +1224,10 @@ function markLines(worlds: readonly SweepWorld[]): string[] {
 /** The tallies: the counts; a row a type with its labels and its most shared label against spec §5.5's 5 %; a row a
  *  type with its roles against the 40 % line; a row a shape with its songs' bars. */
 function tallyLines(tallies: SweepTallies): string[] {
-  const { worlds, songs, labels, roles, connectors, faults, leaving, orders, backs } = tallies;
+  const { worlds, songs, labels, roles, connectors, faults, leaving, orders, backs, passing } = tallies;
+  const byQuality = QUALITY_ORDER.filter((quality) => passing.byQuality[quality] !== undefined)
+    .map((quality) => `${quality} ${passing.byQuality[quality]}`)
+    .join(', ');
   const byCheck = CHECKS.map((check) => `${faults[check]} ${check}`).join(', ');
   const byMove = leaving.moves.map(({ move, rows }) => `${move.replace('>', ' → ')} ${rows}`).join(', ');
   const aSong = (n: number) => (songs > 0 ? n / songs : 0).toFixed(2);
@@ -1129,6 +1242,7 @@ function tallyLines(tallies: SweepTallies): string[] {
     `Leaving rows: ${leaving.rows} on ${leaving.chords} chords${byMove ? `; by move: ${byMove}` : ''}.`,
     `Chords by slot order: the recipe's ${orders.recipe}, root and fifth swapped ${orders.swapped}, the upper slots reordered ${orders.reordered}, both ${orders.both}.`,
     `Back slots: ${backs.slots}; of the ${backs.could} whose note before the chord has, ${backs.held} play it again (${percent(backs.could > 0 ? backs.held / backs.could : 0)}).`,
+    `Passing tones: ${passing.tones} in ${passing.withPassing} of ${passing.chords} chords (${percent(passing.chords > 0 ? passing.withPassing / passing.chords : 0)})${byQuality ? `; by quality: ${byQuality}` : ''}.`,
     '',
     '| Type | Songs | Labels | Most shared | Its share | Over 5 % |',
     '|---|---|---|---|---|---|',

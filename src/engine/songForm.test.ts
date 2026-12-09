@@ -400,24 +400,26 @@ describe('every chord through the recipe (CHORD_GRAMMAR Task 26)', () => {
 // Task 34 (CHORD_GRAMMAR §1.9): a section's chords are led one from the next and its first from its last, so a pass
 // flows into the next. The first leads from a last that was itself led from it, so the cycle is gone round again until
 // the first chord comes back as it went in; one that never does plays its first chord as a chord with no predecessor.
-// Since Task 38a a back slot is led by keeping the chord before's note on its draw, the rest picked.
-describe('a section s back slots led round its cycle (CHORD_GRAMMAR §1.9, Tasks 34 and 38a)', () => {
+// Since Task 38a a back slot is led by keeping the chord before's note on its draw, the rest picked; since Task 38b the
+// picks reach a passing tone before root, fifth and third, and a passing tone is never kept.
+describe('a section s back slots led round its cycle (CHORD_GRAMMAR §1.9, Tasks 34, 38a and 38b)', () => {
   const LOW = { dial: 10, band: 'low' as DialBand };
   const backs = (section: SongSection) => section.chords.map(backOf);
   /** Every chord's back draws alike: `draws`, once a role. */
   const each = (roles: readonly string[], draws: BackDraws) => roles.map(() => draws);
 
-  it('goes round again until the first chord comes back as it went in: I V in C at one colour plays C D G, then A D G', () => {
-    // Slot 5 never keeps; 6 and 7 keep where they can; each pick its group's first. With no chord before the I is D C G;
-    // the V from it keeps G and picks A, then D: A D G; the I from that keeps D and G and picks C: C D G. Round again
-    // the V from C D G is A D G once more, and the I from it C D G: settled.
+  it('goes round again until the first chord comes back as it went in: I V in C at one colour plays D C G, then A C G', () => {
+    // Slot 5 never keeps; 6 and 7 keep where they can; each pick its group's first. With no chord before the I is D F C
+    // (F a passing tone, B a second rub passed over); the V from it keeps nothing (F and C are none of G major's own)
+    // and picks A, its passing tone C, then G: A C G; the I from that keeps C and G and picks D: D C G. Round again the
+    // V from D C G keeps G and picks A and C: A C G once more, and the I from it D C G: settled.
     const draws: BackDraws = [[0.9, 0], [0, 0], [0, 0]];
     const roles = ['I', 'V'];
     const section = sectionFrom('verse', { written: { key: 'C', roles }, backDraws: each(roles, draws) }, 2, LOW);
     expect(section.colours).toBe(1);
-    expect(backs(section)).toEqual(['C D G', 'A D G']);
-    expect(backOf(voiceChord('I', 'C', 1, undefined, undefined, draws))).toBe('D C G');
-    expect(backOf(voiceChord('I', 'C', 1, section.chords[1], undefined, draws))).toBe('C D G');
+    expect(backs(section)).toEqual(['D C G', 'A C G']);
+    expect(backOf(voiceChord('I', 'C', 1, undefined, undefined, draws))).toBe('D F C');
+    expect(backOf(voiceChord('I', 'C', 1, section.chords[1], undefined, draws))).toBe('D C G');
   });
 
   it('plays a cycle that never comes back with its first chord voiced as with no chord before: I V bVII IV in C at one colour', () => {
@@ -427,15 +429,16 @@ describe('a section s back slots led round its cycle (CHORD_GRAMMAR §1.9, Tasks
     const draws: BackDraws = [[0, 0.99], [0, 0.99], [0, 0.99]];
     const roles = ['I', 'V', 'bVII', 'IV'];
     const section = sectionFrom('verse', { written: { key: 'C', roles }, backDraws: each(roles, draws) }, 2, LOW);
-    expect(backs(section)).toEqual(['D E G', 'D A G', 'D C F', 'G C F']);
-    expect(backOf(voiceChord('I', 'C', 1, undefined, undefined, draws))).toBe('D E G');
+    expect(backs(section)).toEqual(['D B E', 'D B A', 'D C A', 'G C A']);
+    expect(backOf(voiceChord('I', 'C', 1, undefined, undefined, draws))).toBe('D B E');
     expect(backOf(voiceChord('I', 'C', 1, section.chords[3], undefined, draws))).toBe('G C D');
   });
 
-  it('keeps a one-chord section on its own notes, its colour first', () => {
+  it('keeps a one-chord section on its own notes, its colour first, then a passing tone', () => {
+    // Bm7 at one colour: its colour A; C#, a passing tone that rubs D; G#, a second rub, passed over for the root.
     const roles = ['ii7'];
-    expect(backs(sectionFrom('verse', { written: { key: 'A', roles } }, 1, LOW))).toEqual(['A B F#']);
-    expect(backs(sectionFrom('verse', { written: { key: 'A', roles }, backDraws: each(roles, [[0, 0], [0, 0], [0, 0]]) }, 1, LOW))).toEqual(['A B F#']);
+    expect(backs(sectionFrom('verse', { written: { key: 'A', roles } }, 1, LOW))).toEqual(['A C# B']);
+    expect(backs(sectionFrom('verse', { written: { key: 'A', roles }, backDraws: each(roles, [[0, 0], [0, 0], [0, 0]]) }, 1, LOW))).toEqual(['A C# B']);
   });
 });
 
@@ -4064,7 +4067,8 @@ describe('the leaving row (CHORD_GRAMMAR §1.11, Task 35)', () => {
             const notes = degrees.map((degree) => bridgeNote(degree, inKey));
             const want = [...chord.notes.slice(0, 5), ...notes, ...chord.notes.slice(5 + notes.length)];
             if (row.notes.join(' ') !== want.join(' ')) faults.push(`${where}: ${row.notes.join(' ')} for ${move}, not ${want.join(' ')}`);
-            const marks = chord.notes.map((_, slot) => slot < 5 || slot >= 5 + notes.length);
+            // The bridge tones marked false; past them, the chord's own marks (a passing tone false; Task 38b).
+            const marks = chord.tones.map((tone, slot) => (slot >= 5 && slot < 5 + notes.length ? false : tone));
             if (row.tones.join() !== marks.join()) faults.push(`${where}: marks ${row.tones.join()}`);
             seen.rows += 1;
             if (out) seen.outs += 1;

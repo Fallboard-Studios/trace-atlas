@@ -7918,7 +7918,8 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
     ];
 
     /** setup with the real chord table and TEST_INTRO on the locale; `chairNote` reads what a chair sings straight
-     *  from companySeats, `ownNote` a member's own slot 7 in octave 3. */
+     *  from companySeats, on the measure's chord tones as the step hands them in (`tonesAt`: chordAt's marks, false on
+     *  a passing tone, CHORD_GRAMMAR Task 38b), `ownNote` a member's own slot 7 in octave 3. */
     async function setupSeats(robots: Array<ReturnType<typeof robotFixture>>) {
       const ctx = await setup(robots);
       const real = await vi.importActual<typeof import('./harmonySystem')>('./harmonySystem');
@@ -7926,17 +7927,18 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       ctx.stateSpy.mockReturnValue({ locales: { testLocale: { robots, song: TEST_INTRO } } } as never);
       // TEST_INTRO's chords: measure 5 plays Bsus, measure 6 E.
       const paletteAt = (measure: number) => chordAt(TEST_INTRO, measure, { bpm: 120, worldKey: 'testLocale' }).notes;
+      const tonesAt = (measure: number) => chordAt(TEST_INTRO, measure, { bpm: 120, worldKey: 'testLocale' }).tones;
       const seats = await import('./companySeats');
       const chairNote = (chairId: string, role: 'second' | 'third', measure: number, step: number) => {
         const palette = paletteAt(measure);
         const moved = seats
-          .chairEvents(palette, LEAD_BAR as never, role, seats.seatChair('testLocale', chairId), [3, 5], [3, 5])
+          .chairEvents(palette, LEAD_BAR as never, role, seats.seatChair('testLocale', chairId), [3, 5], [3, 5], tonesAt(measure))
           .find((e) => e.startStep === step)!;
         return { name: `${palette[moved.noteIndex]}${moved.octave}`, octave: moved.octave };
       };
       const ownNote = (measure: number) => `${paletteAt(measure)[7]}3`;
       const of = (notes: Array<{ robotId: string; note: string }>, id: string) => notes.filter((n) => n.robotId === id).map((n) => n.note);
-      return { ...ctx, real, paletteAt, chairNote, ownNote, of };
+      return { ...ctx, real, paletteAt, tonesAt, chairNote, ownNote, of };
     }
 
     it('a second chair is pitched from its lead\'s note as heard, on the measure\'s chord, inside its own range', async () => {
@@ -8092,7 +8094,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
 
     it('two companies out at once each follow their own lead', async () => {
       const robots = [member('a', 'one'), member('c', 'two'), member('b', 'one'), member('d', 'two')];
-      const { AudioEngine, stepNotes, chairNote, paletteAt, of } = await setupSeats(robots);
+      const { AudioEngine, stepNotes, chairNote, paletteAt, tonesAt, of } = await setupSeats(robots);
       AudioEngine.registerRobotMelody('a', LEAD_BAR as never);
       // The second company's lead plays the lead bar a slot lower, so its chair's notes differ from the first's.
       const lower = LEAD_BAR.map((e) => ({ ...e, noteIndex: e.noteIndex - 1 }));
@@ -8103,7 +8105,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       expect(of(notes, 'b')).toEqual([chairNote('b', 'second', 5, 6).name]);
       const palette = paletteAt(5);
       const seats = await import('./companySeats');
-      const fromC = seats.chairEvents(palette, lower as never, 'second', seats.seatChair('testLocale', 'd'), [3, 5], [3, 5]).find((e) => e.startStep === 6)!;
+      const fromC = seats.chairEvents(palette, lower as never, 'second', seats.seatChair('testLocale', 'd'), [3, 5], [3, 5], tonesAt(5)).find((e) => e.startStep === 6)!;
       expect(of(notes, 'd')).toEqual([`${palette[fromC.noteIndex]}${fromC.octave}`]);
     });
 
@@ -8241,7 +8243,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
         ];
         /** The front company's lead bar: the lead bar three slots higher, so its chair's notes differ from co's and from
          *  a member's own (on bar 6 its chair sings C#4, where co's second chair sings B4 and a member's own, Bsus's
-         *  slot 7 at one colour, is F#3; a slot higher, its chair sings F#3 too; CHORD_GRAMMAR Task 38a). */
+         *  slot 7 at one colour, is A#3, its passing tone; CHORD_GRAMMAR Tasks 38a and 38b). */
         const HIGHER = LEAD_BAR.map((e) => ({ ...e, noteIndex: e.noteIndex + 3 }));
         async function setUpSection(robots: WorldRobot[], song: SongState) {
           const ctx = await setUpWorld(robots);
@@ -8254,7 +8256,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
           // f2's note as the front company's second chair, under HIGHER (chairNote reads LEAD_BAR).
           const seats = await import('./companySeats');
           const palette = ctx.paletteAt(5);
-          const moved = seats.chairEvents(palette, HIGHER as never, 'second', seats.seatChair('testLocale', 'f2'), [3, 5], [3, 5]).find((e) => e.startStep === 6)!;
+          const moved = seats.chairEvents(palette, HIGHER as never, 'second', seats.seatChair('testLocale', 'f2'), [3, 5], [3, 5], ctx.tonesAt(5)).find((e) => e.startStep === 6)!;
           return { ...ctx, noteOf, frontChair: `${palette[moved.noteIndex]}${moved.octave}` };
         }
 
