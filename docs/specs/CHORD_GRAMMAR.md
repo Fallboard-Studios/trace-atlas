@@ -20,9 +20,14 @@ restate), after [the idea](../ideas/chord-grammar.md) (`idea-refine`, the same d
 (the plan's Tasks 1 to 4, the same day), for Gate R1; slice 2, the walk, on `feature/chord-walk`, stacked on it
 (Tasks 5 to 22, the same day), for Gate R2: the roles table, the keyed walks, the joins and their connectors, the
 shapes without their small sections, the pin's `<type>:<key>:<roles>` and the `?debug` lines, every chord on the
-stepping stone (§0) and every section at the high band (`BAND_UNTIL_DIAL`). Neither branch is merged; the
-checkpoints' reviews and Gate R2's read are Crawford's, and his strikes are Task 23. The recipe (slice 3) and the
-dial (slice 4) are not built.** The plan
+stepping stone (§0) and every section at the high band (`BAND_UNTIL_DIAL`). Both are merged (PRs #687 and #688,
+2026-12-08), with Crawford's Gate R2 strikes (the plan's Task 23). Slice 3, the recipe, is built on
+`feature/chord-recipe` (the plan's Tasks 24 to 30, 2026-12-08), for Gate R3: every chord voiced by `voiceChord`
+from its role, key and colours (§1.9), spelt by §1.10, the stone and the twelve rows gone from the code; the ladder
+from chord tones; the sweep's slot reasons and its `scale`, `tone` and `name` checks; the system docs and the sheet
+on the recipe. Until the dial every chord takes two colours (an intro that plays the chorus one), the back slots are
+plain root, third, fifth (led from the chord before at Task 34) and every slot is a chord tone (the bridge tones at
+Task 35). Not merged; Gate R3's read is Crawford's. The dial (slice 4) is not built.** The plan
 ([docs/tasks/CHORD_GRAMMAR.md](../tasks/CHORD_GRAMMAR.md), 41 tasks in four slices) was written the same day on this
 spec's defaults, and Crawford then answered §7.4's fifteen questions in an interview over it: **every default kept**
 (minor keys were raised under Q5 and withdrawn: "no minor key for now at least"); §7.1's three assumptions kept;

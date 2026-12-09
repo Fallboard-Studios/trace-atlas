@@ -13,7 +13,10 @@ the git history.
   [docs/tasks/CHORD_GRAMMAR.md](../tasks/CHORD_GRAMMAR.md).
 - The code: the roles table is `ROLES` and the bridge column `BRIDGE_NOTES` in
   [src/data/chordRoles.ts](../../src/data/chordRoles.ts); the walk, the keys and the joins are in
-  [src/engine/chordWalk.ts](../../src/engine/chordWalk.ts); the numbers are the chord grammar block of
+  [src/engine/chordWalk.ts](../../src/engine/chordWalk.ts); the recipes, the spelling and the scales are in
+  [src/engine/harmonySystem.ts](../../src/engine/harmonySystem.ts) (`RECIPES`, `spellChord`, `SCALES`), and a
+  section's chords are voiced by `chordOf` in [src/engine/songWalks.ts](../../src/engine/songWalks.ts); the numbers
+  are the chord grammar block of
   [src/constants/index.ts](../../src/constants/index.ts); the sweep is
   [src/systems/chordSweep.ts](../../src/systems/chordSweep.ts).
 
@@ -39,13 +42,13 @@ verse, chorus, bridge and outro); a connector may use any role. **Ends** marks t
 | Role | In C | Quality | Distance | Sections | Can come next | Ends |
 |---|---|---|---|---|---|---|
 | `I` | C | major | 0 | all | `ii7` `iii7` `IV` `V` `V7` `bV7` `vi7` `bVII` `Isus` `VI` | yes |
-| `Isus` | C sus (F over C) | sus | 0 | all | `I` `IV` `V` `ii7` `bVII` | yes |
+| `Isus` | Csus | sus | 0 | all | `I` `IV` `V` `ii7` `bVII` | yes |
 | `ii7` | Dm7 | minor 7 | 1 | all | `V` `V7` `bV7` `IV` `I` `iii7` `bVII` | no |
 | `iii7` | Em7 | minor 7 | 2 | verse, bridge | `vi7` `IV` `ii7` | no |
 | `IV` | F | major | 1 | all | `I` `V` `V7` `bV7` `ii7` `vi7` `bVII` `Isus` | yes |
 | `V` | G | major | 1 | all | `I` `vi7` `IV` `Isus` `bVI` | no |
 | `V7` | G7 | dominant 7 | 1 | all | `I` `vi7` `bVI` | no |
-| `bV7` | G♭7, the tritone substitution for G7 | dominant 7 | 1 | all | `I` `vi7` `bVI` | no |
+| `bV7` | F♯7, the tritone substitution for G7 (G♭7 would hold F♭) | dominant 7 | 1 | all | `I` `vi7` `bVI` | no |
 | `vi7` | Am7 | minor 7 | 1 | all | `IV` `ii7` `V` `bVII` `iii7` `I` `II7` `III7` | yes |
 | `bVII` | B♭ | major | 2 | intro, chorus, bridge | `IV` `I` `bVI` `bIII` `V` | no |
 | `bVI` | A♭maj7 | major 7 | 3 | chorus, bridge | `bVII` `V` `bIII` `IV` | no |
@@ -56,8 +59,9 @@ verse, chorus, bridge and outro); a connector may use any role. **Ends** marks t
 
 No role lists itself, so no walk plays a chord twice in a row. `I → VI` and `vi7 → II7` were added at Task 5 so `VI`
 and `II7` can be reached at all. `bV7` and `III7` were added at Gate R2 (Crawford, 2026-12-08), with the moves into
-them from `I`, `ii7`, `IV`, `II7`, `vi7` and `VI`, and `VI → II7` and `Isus → bVII` beside them. On the stepping stone
-`bV7` is `II7`'s shape moved to its root, and `III7` is written by hand with a flat nine last, for now.
+them from `I`, `ii7`, `IV`, `II7`, `vi7` and `VI`, and `VI → II7` and `Isus → bVII` beside them. Both are dominant
+sevenths and take that recipe; `III7`'s flat nine, written by hand on the stepping stone "for now", went with the
+stone (its ninth is the recipe's, F♯ in C).
 
 **The bridge column** (`BRIDGE_NOTES`), written on a move, not a role, as degrees of the key: `IV → V` takes `#4`,
 `V → vi7` takes `#5`, `I → ii7` takes `#1`. Nothing plays them yet: the leaving row that carries them comes with the
@@ -77,9 +81,11 @@ The chord grammar block of `constants/index.ts`, first cuts each:
 | `WALK_REDRAWS_MAX` | 20 | Walks drawn for a cycle before the fallback `I IV V I` |
 | `INTRO_VARIANT_ODDS`, `OUTRO_VARIANT_ODDS` | 0.75 each | The intro plays the chorus, plainer; the outro plays the section before, ended |
 | `BAND_UNTIL_DIAL` | `high` | The band every walk, key move and join uses until the dial exists (the plan's Task 33 removes it) |
-| `DIAL_BANDS`, `COLOURS_BY_BAND` | low 0 to 33, mid 34 to 66, high 67 to 100; colours 1, 1 or 2, 2 | Read from the dial slice on |
+| `DIAL_BANDS`, `COLOURS_BY_BAND` | low 0 to 33, mid 34 to 66, high 67 to 100; colours 1, 1 or 2, 2 | Read from the dial slice on, but for the colours below |
 
-Until the dial, every section is in the high band, so the sweep shows the whole table and every key move.
+Until the dial, every section is in the high band, so the sweep shows the whole table and every key move, and every
+chord takes the high band's two colours (`COLOURS_UNTIL_DIAL`, in `songWalks.ts`), but an intro that plays the
+chorus, which takes the low band's one (its plainer voicing).
 
 ## How a song is walked
 
@@ -105,28 +111,63 @@ The order is the verse, the chorus, the bridge, then the intro and outro, then t
 
 ## How a role becomes a chord
 
-A role in a key is a root (the key's tonic plus the role's degree) and a quality, spelt by the key's side: sharps in
-G, D, A, E and B, flats in the rest and in C. The name takes the quality's ending: `maj7`, `m7`, `7`, `sus`, or none
-for a major chord (`ii7` in A is `Bm7`).
+A role in a key is a root (the key's tonic plus the role's degree) and a quality. The quality's **recipe** turns it
+into eight notes (`voiceChord`; the [spec](../specs/CHORD_GRAMMAR.md)'s §1.9; the whole of it, with the old twelve
+rows as worked examples, in [HARMONY_SYSTEM.md](../HARMONY_SYSTEM.md#the-recipe)). Five recipes, each five tones: the
+skeleton, then the first and the second colour.
 
-**The recipe:** not yet. Until the recipe slice (the plan's Tasks 24 to 30), every chord's eight notes are **the
-stepping stone**: each role's row cut from the old twelve-row table (or written for the three roles it lacked),
-moved to the role's root and spelt by the key's side. The sweep's chord line names the row: `row 4 transposed +5`.
-The recipes, their slots and the ladder come with that slice, and this section with them.
+| Quality | Roles | Skeleton | First colour | Second colour | Scale |
+|---|---|---|---|---|---|
+| major | `I` `IV` `V` `bVII` `bIII` `VI` | root · fifth · third | ninth | sixth | major |
+| major 7 | `bVI` | root · fifth · third | major seventh | ninth | major |
+| minor 7 | `ii7` `iii7` `vi7` | root · fifth · minor third | seventh | eleventh | dorian |
+| dominant 7 | `V7` `bV7` `II7` `III7` | root · fifth · third | seventh | ninth | mixolydian |
+| sus | `Isus` | root · fifth · fourth | ninth | sixth | major |
+
+**The slots:** 0 to 2 the skeleton (root, fifth, third or fourth); 3 the first colour; 4 the second colour at two
+colours, the third (or fourth) again at one; 5 to 7 root, third (or fourth), fifth. So `I` in C is `C G E D A C E G`
+at two colours and `C G E D E C E G` at one; `ii7` in A is `B F# D A E B D F#`. Four distinct notes at one colour,
+five at two.
+
+- **The colours** are the dial's (the plan's Task 33). Until then every chord takes two, but the intro that plays the
+  chorus, which takes one.
+- **The back slots,** 5 to 7, are plain root, third, fifth until they are led from the chord before (Task 34).
+- **Every slot is a chord tone** until the bridge notes sound (Task 35); the ladder the chairs walk is built from the
+  chord tones alone.
+- **Every note is in the chord's own scale** (the last column): no altered chords.
+
+**The spelling** is from the root: its letter, then each tone by its letter step (a third above B is D♯). A black-key
+root takes the spelling with no double accidental and none of C♭ F♭ E♯ B♯; where flat and sharp both qualify, the
+key's side decides: sharps in G, D, A, E and B, flats in the rest and in C. So `bV7` in C is `F#7`, `vi7` in A is
+`F#m7`. A dominant 7 on D♭ or C♯ has no clean spelling: the key's side is taken with the awkward note named plainly
+(`V7` in Gb is `Db Ab F B Eb Db F Ab`; `bV7` in G is `C# G# F B D# C# F G#`), the plan's fill-in.
+
+**The name** is the spelt root and the quality's ending: `maj7`, `m7`, `7`, `sus`, or none for a major chord
+(`ii7` in A is `Bm7`, `bVI` in C is `Abmaj7`). It is the same at one colour and at two.
 
 ## Reading the sweep
 
 `npm run sketch:chords` writes `scripts/sketch/out/chord-sweep.md` (the folder is ignored by git) and prints the
 tallies. It sweeps the three preset worlds and the first hundred grid worlds, each its opener and one setlist, under
-Classic's bands at 100 BPM. Each world is a `## <x>:<y>` heading, then its songs. An illustration (a song from the
-sweep's tests, not a real world's; one chord line shown):
+Classic's bands at 100 BPM. Each world is a `## <x>:<y>` heading, then its songs. The start of Kryndara's (`12:68`),
+from the recipe slice's run (2026-12-08; its second song's plainer intro below it):
 
 ```
+song 0 · opener · ending outro
+  intro in D · bVII V IV I · 2 passes
+    0  bVII   C        C G E D A C E G          bass · fifth · third · ninth · sixth · root · third · fifth  I → bVII
+    1  V      A        A E C# B F# A C# E       bass · fifth · third · ninth · sixth · root · third · fifth  bVII → V
+    2  IV     G        G D B A E G B D          bass · fifth · third · ninth · sixth · root · third · fifth  V → IV
+    3  I      D        D A F# E B D F# A        bass · fifth · third · ninth · sixth · root · third · fifth  IV → I
+  ↳ chorusIntro in D · V vi7 · needed (no move D → F#7)
+    0  V      A        A E C# B F# A C# E       bass · fifth · third · ninth · sixth · root · third · fifth  I → V
+    1  vi7    Bm7      B F# D A E B D F#        bass · fifth · third · seventh · eleventh · root · third · fifth  V → vi7
+  chorus in D · III7 IV bV7 vi7 · 3 passes · key kept
+    0  III7   F#7      F# C# A# E G# F# A# C#   bass · fifth · third · seventh · ninth · root · third · fifth  vi7 → III7
+
 song 1 · two-verses · ending outro
-  verse in C · I ii7 V vi7 · 2 passes
-    0  I      C        C G E D B C E G          skeleton · skeleton · skeleton · colour · colour · back · back · back  vi7 → I · row 0 transposed +0
-  ↳ verseOutro C→G · IV V · needed (no move Am7 → G)
-  chorus in G · I IV V vi7 · 2 passes · key moved C→G (one step; shares C)
+  intro in A · bV7 vi7 I V7 I · 2 passes · (the chorus, plainer)
+    0  bV7    Eb7      Eb Bb G Db G Eb G Bb     bass · fifth · third · seventh · third again · root · third · fifth  I → bV7
 ```
 
 - **The song line:** its place in the setlist (0 the opener), its shape, how it ends.
@@ -137,9 +178,15 @@ song 1 · two-verses · ending outro
   `I IV V I` plays) and `unended` (an outro whose last role could not be swapped for one that ends).
 - **A connector line** (`↳`): its name and keys (`C→G` where it switches, `in C` where it does not), its roles, and
   why it was written: `needed`, `lifted`, `borrowed` or `breath`, with the leaving and arriving chords named.
-- **A chord line:** its place, its role, its name, its eight notes, the reason on each slot (still "as written" until
-  the recipe: skeleton, colour, back), and the move it came from with the stepping stone's row.
-- **## Checks:** every chord of eight notes, spelt with one kind of accidental, four to six distinct notes; every move
+- **A chord line:** its place, its role, its name, its eight notes, the reason on each slot, and the move it came
+  from (`first pick` where none). A slot's reason is read off its note, against its role's recipe in the key: the
+  recipe tone it plays (`root`, `fifth`, `third`, `fourth`, `seventh`, `ninth`, `sixth`, `eleventh`), `bass` for the
+  root in slot 0, `third again` (or `fourth again`) for slot 4 at one colour, `bridge tone` for a slot the chord
+  marks one (none until Task 35), `off the chord` for a note none of the recipe's tones is. So a row of seven
+  reasons is one quality at two colours or at one, and an odd line stands out.
+- **## Checks:** every chord of eight notes; spelt with one kind of accidental throughout the row; four or five
+  distinct chord tones; every chord-tone slot in its chord's scale (`scale`) and one of its recipe's tones (`tone`);
+  its name its slot 0's root and its role's quality's ending (`name`); every move
   in the table; every section of more than one pass a cycle; every join direct or connected; every key move within
   its band and sharing a chord; no chord repeating the one before it. Each failure is listed by world, song, section
   and chord, or `None failed.`
@@ -159,6 +206,9 @@ Strike a reason, not a note. Each kind of strike is one edit, on the slice's bra
 | A role too far from home for the music around it | The role's `distance` |
 | A song ending on the wrong chord | The role's `ends` |
 | A connector that stalls, or too many breaths | The moves it walks through, or `BREATH_ODDS_BY_BAND` |
+| A colour that reads wrong for a quality (a sixth where a seventh belongs) | The quality's row in `RECIPES` (`harmonySystem.ts`), and its `SCALES` row if the new tone is off the scale |
+| A chord spelt the wrong side | The spelling rule: `SHARP_KEYS` decides a tie, the awkward names and the plain fill-in decide the rest (`spellChord`) |
+| A role on the wrong quality (a `VI` that should be minor) | The role's `quality` in `ROLES`; a quality the recipe lacks is asked first ([HARMONY_SYSTEM.md](../HARMONY_SYSTEM.md#adding-a-quality)) |
 | A key move that lurches, or keys moving too often | `KEY_STEPS_BY_BAND`, `KEY_KEPT_ODDS` |
 | Sections too long or too short | `WALK_CHORDS` |
 | An intro or outro that should be its own more often | `INTRO_VARIANT_ODDS`, `OUTRO_VARIANT_ODDS` |
@@ -191,6 +241,6 @@ and the world opens on what you pinned:
   `verseIntro`, `verse`, `verseOutro`, `chorusIntro`, `chorus`, `chorusOutro`, `bridge`, `outro`.
 - **Several parts,** separated by commas, open on the first: `pin=verse:A:vi7-ii7-V-I,end:fade`. `end:thin`,
   `end:fade` and `double` work as before.
-- **`?debug` shows what is playing:** the chord line `chord 2/4 · verse in A · ii7 Bm7 · B F# D B …` (the place, the
+- **`?debug` shows what is playing:** the chord line `chord 2/4 · verse in A · ii7 Bm7 · B F# D A …` (the place, the
   section and key, the role and its name, the notes; a connector that switches names both keys, `verseOutro A→D`),
   and the song line ends ` · pin verse:A:vi7-ii7-V-I` on a pinned section.

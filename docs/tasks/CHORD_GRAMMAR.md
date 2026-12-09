@@ -7,7 +7,8 @@ approval). Source intent: [docs/intent/chord-grammar.md](../intent/chord-grammar
 
 **Status (2026-12-08): slices 1 and 2 merged (PRs #687, #688); slice 3 on `feature/chord-recipe`, Tasks 24 to 29
 built (every chord through `voiceChord`, the stone and the twelve rows gone; the ladder from chord tones; the sweep's
-reasons and recipe checks; the runs, in Results "Gate R3"); next, Task 30.** Before that: Phases 2
+reasons and recipe checks; the runs, in Results "Gate R3"), and Task 30 (the system docs and the sheet on the
+recipe); next, Checkpoint E = Gate R3 (stop).** Before that: Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
 Checkpoints A to D reviewed with Crawford and his strikes built (Task 23, Results "Gate R2 decisions"). Phase 2 found four things for
 him, each in its task's "As built": two moves added so `VI` and `II7` can be reached (Task 5); every pair of keys
@@ -1738,7 +1739,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   digit, since the recipe moves notes, not roles. The cost pair is `main` (0a4392c8, the walk on the stone) against
   the branch (6eca8847), Task 20's `cost.ts` unchanged. `npm run sketch:songs` not rerun: chord counts are the walk's.
 
-- [ ] **Task 30: `HARMONY_SYSTEM.md`, `MELODY_SYSTEM.md`, the sheet — the recipe, the spelling, the ladder**
+- [x] **Task 30: `HARMONY_SYSTEM.md`, `MELODY_SYSTEM.md`, the sheet — the recipe, the spelling, the ladder**
 
   **Description:** `HARMONY_SYSTEM.md` rewritten around the recipe: the five recipes' table, the skeleton, the colours,
   the plain back slots (voice-led from Task 34, said so), spelling, `chordScale`, `voiceChord`'s signature, the
@@ -1749,7 +1750,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every recipe row, name and signature matches the shipped source; the worked examples match `voiceChord`'s
+  - [x] Every recipe row, name and signature matches the shipped source; the worked examples match `voiceChord`'s
         output (run once and pasted).
 
   **Verification:** manual review; links resolve.
@@ -1760,6 +1761,33 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `docs/specs/CHORD_GRAMMAR.md`
 
   **Estimated scope:** S (docs only)
+
+  **As built:** `HARMONY_SYSTEM.md` rewritten on the recipe: the five recipes and the slot table from `RECIPES`,
+  `SCALES` and `voiceChord`; the colours (`COLOURS_UNTIL_DIAL` 2, the plainer intro 1, the dial's at Task 33), the
+  plain back slots (led from the chord before at Task 34, `_before` unread), the tones mark (all true until Task 35);
+  spelling with its fill-in; the API from the source's signatures; the ladder and its mask, with the pitch step's
+  unplaced mask (Task 27's item) said; the twelve rows as worked examples beside `voiceChord`'s output for their roles
+  in C at one and two colours (a scratchpad `vite-node` run on the branch at 496333e9, pasted), and the four roles no row
+  held; "Adding a chord" became "Adding a quality" (ask first). `MELODY_SYSTEM.md`'s company melody: the ladder from
+  chord tones, `tones?` on `chairSlot`, `chairEvents` and `entriesForStep`, the bridge-tone lead's fill-in, the chair's
+  kept bar keyed by the marks. The sheet: the recipe section filled (the table, the slots, spelling, the name), the
+  code list, `Isus` and `bV7` (`F#7` in C) named as the recipe spells them, `III7`'s flat nine gone, the colours under
+  the numbers, a real sweep excerpt (Kryndara's opener and a plainer intro) for the stone-era illustration, the slot
+  reasons and the recipe checks, three strike rows (a colour, a spelling, a quality). The spec's Status.
+  - **One worked example in the description is wrong against the source.** `I` in C at two colours is `C G E D A C E
+    G`, a C 6/9, not a C major 9: the major recipe's colours are the ninth and the sixth, so row 0's major seventh B
+    is in no role's voicing in C. The doc says so on row 0's line; `vi7` at two colours is an A minor 11 as written
+    (the row's five notes, in the recipe's slots). His to judge at Gate R3 if `I` should sound the major seventh.
+  - **Two files past the plan's list,** since Task 26 left them naming what it removed (the spec's §2: each slice
+    updates what it changed): `SONG_SYSTEM.md` (the intro, "Where it lives", the purity paragraph, the band
+    paragraph, the `?debug` example rows and the line under them, "A role", the sweep's lines and checks, the tests)
+    and `AUDIO_SYSTEM.md`'s Harmony System paragraph (two lines).
+  - **Links:** a scratchpad checker over the six files' relative links and anchors: every link this task wrote
+    resolves. Ten broken links found, all older than this task and left alone: `MELODY_SYSTEM.md` →
+    `specs/PITCH_REPEAT.md`; `SONG_SYSTEM.md` → `AUDIO_SYSTEM.md#the-songs-share-the-master-fade-roadmap-101` (twice,
+    no such heading); `AUDIO_SYSTEM.md` → `#lfo-modulation`, `tasks/BPM_CONTROL.md`, `specs/AUDIO_LOAD_BUDGET.md`,
+    `tasks/AUDIO_LOAD_BUDGET.md`, `todo/play-until-in-the-station-findings.md`, `specs/GLOBAL_VOLUME_CONTROL.md`,
+    `specs/AUDIO_OUTPUT_DIAGNOSTIC.md`.
 
 ### Checkpoint E = Gate R3: the voicings (stop)
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.

@@ -18,9 +18,9 @@ ends (its outro, a thinning fade or a master fade) and whether its last chorus p
 **walked** through the roles table in keys of their own ([The setlist and its draws](#the-setlist-and-its-draws)),
 and each join between two sections is read and **connected** where it needs it
 ([The joins and the connectors](#the-joins-and-the-connectors)). The rules, and how Crawford strikes one, are on
-[the chord grammar's sheet](reference/CHORD_GRAMMAR_SHEET.md). Its walk slice is built: every chord is cut from
-today's chord table, read as a role in C and moved to its key (the stepping stone,
-[HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)), and every section walks at the high band until the dial is built.
+[the chord grammar's sheet](reference/CHORD_GRAMMAR_SHEET.md). Its walk and recipe slices are built: every chord is
+voiced from its role, its key and its colours by the voicing recipe ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)), and
+every section walks at the high band, its chords at two colours, until the dial is built.
 
 ```
 the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,          (worked out, never stored)
@@ -53,7 +53,7 @@ the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,   
 | [`src/engine/sectionGroups.ts`](../src/engine/sectionGroups.ts) | A section's groups, pure (roadmap 100): `groupFullness`, `barsFor`, `TypeRoll`, `typeRollOf`, `GroupsInput`, `layGroups`, `fadeBarsFor`, `groupsOutOn`, `outOn`, `borrowGroups`, `Part`, `partsAt`, `ownIds`, `frontIds`; roadmap 101's `endingGroups` and `songShareOn` |
 | [`src/constants/index.ts`](../src/constants/index.ts) | `HOLD_SLOW_BELOW_BPM`, `HOLD_FAST_FROM_BPM`, `LONG_PROGRESSION_OVER`, `PASSES_LONG`, `PASSES_SHORT`, `PASSES_BRIDGE`, `PASSES_INTRO`, `SETLIST_MIN`, `SETLIST_MAX`; `RECALL_LEAD_SECONDS`; roadmap 101's `GAP_SECONDS`, `GAP_BARS_MIN`, `ENDING_ODDS`, `ENDING_THIN_CHORDS`, `ENDING_FADE_CHORDS`, `ENDING_THIN_TO`, `ENDING_FADE_CURVE`, `DOUBLE_CHORUS_ODDS`; roadmap 100's `SONG_MAP_POINT_ODDS`, `SONG_MAP_BEND`, `SECTION_DRIFT`, `SECTION_LONG_CHORDS`, `SECTION_BEND`, `RATING_BRACKETS`, `ALLOWANCE_AT_66`, `ALLOWANCE_AT_75`, `GROUP_WEIGHT_MAX`, `TAKE_MIN`, `FULLNESS_AS_WRITTEN`, `SPELL_EDGE_SECONDS`, `SPELL_MIN_SECONDS`, `OWN_ODDS_MIN`, `OWN_ODDS_MAX`, `JOIN_FADE_ODDS`, `JOIN_FADE_SECONDS`; roadmap 102's `DIAL_BANDS`, `DISTANCE_BY_BAND`, `COLOURS_BY_BAND`, `KEY_STEPS_BY_BAND`, `KEY_KEPT_ODDS`, `BREATH_ODDS_BY_BAND`, `WALK_CHORDS`, `WALK_REDRAWS_MAX`, `INTRO_VARIANT_ODDS`, `OUTRO_VARIANT_ODDS`, `BAND_UNTIL_DIAL` |
 | [`src/data/bands/`](../src/data/bands/) | The theme's three song bands: `SONG_PICK_KEYS`, `SONG_RANGE_KEYS` and `SongBands` (`bandKeys.ts`), Classic's (`classic.ts`), the thirteen themes' (`themes.ts`), `songBandsOf` (`resolveBands.ts`), `currentSongBands` (`loadingContext.ts`) |
-| [`src/engine/harmonySystem.ts`](../src/engine/harmonySystem.ts) | The chord table, read by row: `chordRow`, `CHORD_ROW_COUNT`. Since roadmap 102 its rows are the stepping stone's alone, and `chordWalk.ts` is `chordRow`'s one caller ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)) |
+| [`src/engine/harmonySystem.ts`](../src/engine/harmonySystem.ts) | The voicing recipe (roadmap 102): `voiceChord`, `spellChord`, `chordScale`, `chordTones`, `QUALITY_SUFFIX`, and the ladder `chordLadder`. `songWalks.ts`'s `chordOf` is `voiceChord`'s one caller ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)) |
 | [`src/systems/robotSystems.ts`](../src/systems/robotSystems.ts) | The docking step on the form: `stepSongLifecycle`, `SongLifecycleSnapshot`, `recallLeadBars`, the tick `tickRobotLifecycle`, `replayLifecycle` ([ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md)) |
 | [`src/systems/spawnSystem.ts`](../src/systems/spawnSystem.ts) | The start on the opener: `generateSongStart`, `SongStartEntry`, `StartGroup`, `StartSection`, `songStartState`, `companyIdsByIndex`, `spawnInitialRoster` |
 | [`src/engine/AudioEngine.ts`](../src/engine/AudioEngine.ts) | `stepNotes` reads a note's chord as `chordAt(song, at.measure, env).notes`, and each measure's `MeasureRead` (its seats, its parts, the song's place, and since roadmap 101 the song's share, `songShareOn`'s) from the section `sectionOn` gives |
@@ -67,8 +67,8 @@ the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,   
 
 `songForm.ts`, `chordWalk.ts`, `songMap.ts` and `sectionGroups.ts` are pure: no store, no clock, no Tone, no GSAP.
 They import one way, `songForm.ts` → `sectionGroups.ts` → `songMap.ts`, with `songForm.ts` → `chordWalk.ts` beside
-it, and beyond each other only `alea`, the constants, the tables (the roles table and, for the stepping stone, the
-chord table among them), types and (`songForm.ts`, for an env with no bands) Classic's song bands. The theme's bands are handed in;
+it, and beyond each other only `alea`, the constants, the tables (the roles table among them), the
+voicing recipe (`harmonySystem.ts`), types and (`songForm.ts`, for an env with no bands) Classic's song bands. The theme's bands are handed in;
 none of them reads the loading context. Their memos only save redrawing.
 
 ## The words
@@ -287,8 +287,9 @@ chorus or a bridge walked to the roles of one walked before it is drawn again on
 
 **The band.** The dial (the spec's §1.6, the plan's slice 4) is not built: until it is, every walk, key move and join
 reads `BAND_UNTIL_DIAL`, `high`: a distance up to 3, a key move up to three steps, breath odds of 0.1. The chords are
-built on the stepping stone (`stoneChord`: today's chord-table row for the role, cut in C, moved to its root in the
-key and spelt by the key's side), each led from the chord before it.
+voiced by the recipe (`chordOf` in `songWalks.ts`, [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#the-recipe)) at the high
+band's two colours (`COLOURS_UNTIL_DIAL`; an intro that plays the chorus at the low band's one), each handed the chord
+before it.
 
 ### What a song draws
 
@@ -856,13 +857,13 @@ the laid section as `chordAt` reads it: its place in the section's chords, the s
 role and name and its eight notes, so a correction by ear can be matched to what is on screen:
 
 ```
-chord 2/4 · verse in A · ii7 Bm7 · B F# D B F# A D B
-chord 1/2 · verseOutro A→D · V7 E7 · E D G# B E B E E   a connector searched between two keys: leaving, arriving
-chord held · outro in D · I D · D A F# E C# D F# A      in a gap: the song's last section on its last chord
+chord 2/4 · verse in A · ii7 Bm7 · B F# D A E B D F#
+chord 1/2 · verseOutro A→D · V7 E7 · E B G# D F# E G# B   a connector searched between two keys: leaving, arriving
+chord held · outro in D · I D · D A F# E B D F# A        in a gap: the song's last section on its last chord
 chord -                                                 no song
 ```
 
-The notes are the stepping stone's (a chord-table row moved to the chord's root), until the recipe slice builds them.
+The notes are the recipe's ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#the-recipe)).
 
 The line after that (roadmap 100) shows what the song asks for on the bar, from the laid section as the engine reads
 it:
@@ -929,9 +930,11 @@ A line a song (its shape and ending); a line a section (its label, its passes, `
 intro or outro, its key move from the section before and how far round the circle of fifths, and `fallback` or
 `unended` where marked); for a connector, its label (both keys where it switched) and why it was written, naming the
 leaving chord and the arriving one; and a line a chord (its place, its role, its name, its eight notes, the reason on
-each slot, and the move it came from with the stone row it was cut from). Then **the checks** that failed, by world,
-song, section and chord: a row is eight names, each a letter with one kind of accidental, of four to six distinct
-notes (`eight`, `spelling`, `distinct`); every move of a walk is in the table (`move`; a connector's first chord read
+each slot, read off its note against its role's recipe, and the move it came from). Then **the checks** that failed,
+by world, song, section and chord: a row is eight names, each a letter with one kind of accidental and the row one
+kind throughout, of four or five distinct chord tones (`eight`, `spelling`, `distinct`); every chord-tone slot is in
+its chord's scale and one of its recipe's tones (`scale`, `tone`); the chord's name is its slot 0's root and its
+role's quality's ending (`name`); every move of a walk is in the table (`move`; a connector's first chord read
 from the chord it leaves); a section of more than one pass cycles (`cycle`); every join is direct or connected
 (`join`); a key move is within its band and shares a chord (`key`); no chord follows itself (`repeat`). Then **the
 marks** (every fallback walk and unended outro), and **the tallies**: the counts (connectors by kind, key changes,
@@ -1062,9 +1065,9 @@ a role's tag, a distance, an ends mark; each strike is an edit to one field of o
 - **A role** is a row: its `name` in roman numerals (relative to the key, never a letter: CLAUDE.md's Melody Logic),
   its `degree` (semitones above the tonic), its `quality` (`major`, `major7`, `minor7`, `dominant7`, `sus`), its
   `distance` from home (0 to 3; the band caps it), its `sections` (where a walk may pick it), its `next` and whether a
-  song may `ends` on it. At least one other role must list it in its `next`, or nothing reaches it. On the stepping
-  stone a new role also needs a row in `STONE_ROWS` (`chordWalk.ts`), cut in C, until the recipe slice builds every
-  chord.
+  song may `ends` on it. At least one other role must list it in its `next`, or nothing reaches it. The recipe for
+  its quality voices it in every key; a quality the recipe lacks is asked first
+  ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#adding-a-quality)).
 - `chordRoles.test.ts` holds the table's own rules: every name in a `next` list and in `BRIDGE_NOTES` is a role, no
   role is its own next, every role is reachable from every other within three moves (so a connector search can always
   finish), a low-band walk can start and move in every drawn type, five roles end a song (`I` among them), no two
@@ -1133,10 +1136,11 @@ in `songTables.test.ts`.
 - `src/data/songTables.test.ts`: the tables are whole (above).
 - `src/data/chordRoles.test.ts`: the roles table's own rules (above). `src/engine/chordWalk.test.ts`: a shared chord,
   the circle of fifths, a key move, a walk (its pool, its cycle, the redraw and the fallback), the written form and
-  its label, a connector (direct, needed, switched, lifted, borrowed), a breath, a connector's type, and the stepping
-  stone.
-- `src/engine/harmonySystem.test.ts`: the chord table as it grows (eight real note names a row, four to six
-  different notes, no two rows alike; the count and the wrap read `CHORD_ROW_COUNT`).
+  its label, a connector (direct, needed, switched, lifted, borrowed), a breath, a connector's type, and a built chord
+  and a written progression through JSON.
+- `src/engine/harmonySystem.test.ts`: the recipe on every role in every key at one and two colours (`voiceChord`,
+  `spellChord`, `chordScale`, `chordTones`), and the ladder with and without the chord-tone mark
+  ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#testing)).
 - `src/utils/debugParams.test.ts`: the pin parsed, and read at boot on the dev server alone.
 - `src/engine/songForm.test.ts`: the hold at the edges, the passes and bars, the setlist (the same whichever is asked
   first, every shape before a repeat, no two alike, the opener never a slot), the walks (their keys, their streams,
