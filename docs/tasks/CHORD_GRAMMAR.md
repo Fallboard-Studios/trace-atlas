@@ -20,7 +20,8 @@ leaving rows read as `chordAt` plays them) and Task 38 (the runs and the browser
 `feature/chord-dial`, stacked on `feature/chord-recipe`; then, on his word after Task 38's finding (the back slots
 gathered onto one note), CLAUDE.md's guardrail ("the draws its song makes for its slots") and Task 38a (the back
 slots kept and picked, built, the sweep rerun into "Gate R4") and Task 38b (passing tones in the back slots, built,
-the sweep rerun into "Gate R4"); next, Task 39 (the docs), then Checkpoint F, Gate R4, his read.**
+the sweep rerun into "Gate R4"); then, on his word after Task 38b's out-of-key count, Task 38c (a diatonic chord's
+passing tones in its key); next, Task 39 (the docs), then Checkpoint F, Gate R4, his read.**
 Before that:
 Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
@@ -256,9 +257,11 @@ Task 38 (the runs, the browser)
         │
 Task 38a (the back slots kept and picked; the guardrail first, on his word; Crawford 2026-12-09)
         │
-Task 38b (passing tones in the back slots) ── Task 39 (SONG_SYSTEM, HARMONY_SYSTEM, the sheet,
-                                               PROCEDURAL_GENERATION, ROBOT_LIFECYCLE, CLAUDE.md on his word, the
-                                               spec's As built)
+Task 38b (passing tones in the back slots)
+        │
+Task 38c (a diatonic chord's passing tones in its key; Crawford 2026-12-09) ── Task 39 (SONG_SYSTEM, HARMONY_SYSTEM,
+                                               the sheet, PROCEDURAL_GENERATION, ROBOT_LIFECYCLE, CLAUDE.md on his
+                                               word, the spec's As built)
   Checkpoint F = Gate R4 (stop) ── Task 40 (his strikes, pinned) ── his PR ── merge
 
 PHASE 7  after all four are on main
@@ -2786,11 +2789,51 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `npm run sketch:chords` rerun into Results "Gate R4": 0 of seventeen checks failed, the passing-tone tallies added.
   The cost pair is in Results' cost table.
 
+- [ ] **Task 38c: `harmonySystem.ts`, `chordSweep.ts` — a diatonic chord's passing tones in its key**
+
+  **Why (Crawford, 2026-12-09):** Task 38b's run found 30 % of passing tones outside the song's key, a passing tone
+  being read off its chord's own scale (IV in C passing on Bb, V on F#). His word: "keep passing tones in the key for
+  diatonic chords"; asked which way (drop the off-key ones, or draw on the key's notes), **"Use the key's notes"**.
+
+  **Description:** a **diatonic** chord is one whose five recipe tones are all notes of the major scale of the key it
+  is read in: on the table, I, Isus, ii7, iii7, IV, V, V7 and vi7 in every key. Its passing tones are the key's notes
+  that are none of its recipe's tones and not one its quality takes out, in scale order from its root; any other
+  chord's stay its own scale's (Task 38b). `passingScale(quality, rootPc, key)`, exported, is the scale a chord's
+  passing tones are drawn from, so the engine and the sweep read one rule. In C: iii7 passes on F and C (was F# and
+  C#), IV on B and E (was Bb and E), V on C and F (was C and F#), vi7 on B and F (was B and F#); I, Isus, ii7 and V7
+  as they were. A diatonic chord's passing tone takes its letter by its degree in the key counted from the root's (as
+  `bridgeNote` spells a degree), so IV's raised fourth in C is B, not Cb; any other chord's by its interval, as Task
+  38b. The rest of Task 38b stands: the groups, the one rub, the marks, the plain name where a spelling is not clean.
+  The sweep: `slotReasons` and the `passing` check read `passingScale` where they read `chordScale`.
+
+  **Proof:** RED test — `harmonySystem.test.ts`: `voiceChord('IV', 'C', 2)` gives `F C A G D G D B` (fails: Bb
+  today) and `voiceChord('iii7', 'C', 2)` gives `E B G D A D A F` (fails: F#); V in C on a high pick draw plays F
+  (fails: F#); `bVII` in C keeps its own scale (Eb); the property test over every role in every key, its oracle
+  drawing a diatonic chord's passing tones from the key (fails: the chord scale's off-key notes);
+  `chordSweep.test.ts`: the `passing` check fails Bb marked a passing tone in IV in C.
+
+  **Acceptance criteria:**
+  - [ ] Over every role in every key at both colours on draws across the range: a diatonic chord's passing tones all
+        in its key, a borrowed chord's in its own scale; Task 38b's other criteria still hold.
+  - [ ] Over the grid: every check clean; counted over the sweep's worlds, no diatonic chord's passing tone outside
+        its key.
+  - [ ] Mutants killed (the diatonic test, the key's scale, its order from the root, the degree letter, the sweep's
+        read).
+
+  **Verification:** the focused files; the full suite alone; types; lint; `npm run sketch:chords` rerun into Results
+  "Gate R4" with the out-of-key count again.
+
+  **Dependencies:** Task 38b.
+
+  **Files:** `src/engine/harmonySystem.ts`, `src/systems/chordSweep.ts`, their tests, the plan's Results.
+
+  **Estimated scope:** S
+
 - [ ] **Task 39: the docs, CLAUDE.md on his word, the spec's "As built"**
 
   **Description:** `SONG_SYSTEM.md`: the dial and its bands, the key move's odds, the breath, the leaving row,
   `songOf`'s bands, the chord line's tail, the sweep's columns. `HARMONY_SYSTEM.md`: the back slots kept and picked
-  (Task 38a) and the passing tones (Task 38b) with their stream, the bridge column, `leaving`, the slot order drawn
+  (Task 38a) and the passing tones (Tasks 38b and 38c) with their stream, the bridge column, `leaving`, the slot order drawn
   (Task 36a) and its stream; the spec's other mentions of voice-led back slots (§0's table, §1.2's diagram, §1.15,
   the worked examples) brought to them. `MELODY_SYSTEM.md`: a melody's index 0
   is the root most of the time, not always (Task 36a). The sheet: the bands' table, the bridge column, how to strike a band edge. `PROCEDURAL_GENERATION.md`
@@ -3271,7 +3314,8 @@ of its 1,411), vi7's sharp fourth (625 of 1,255), V's sharp fourth (422 of 830),
 118, the flat second 95), and the borrowed chords' (bV7 398 of 771, bVII 304 of 568, bVI 52 of 95, bIII 5 of 6, VI 1
 of 5). I, ii7, V7, Isus, II7 and III7 play none outside it. His rule was the chord's colour ("no tones that break the
 color like an Eb in a C major chord"), and this keeps it; whether a chord the key owns should pass only on the key's
-notes is his. Three more of Task 38b's fill-ins are his too: a rub read against the chord's own five at its colours;
+notes is his. **He answered the same day: "keep passing tones in the key for diatonic chords", drawn on the key's
+notes (Task 38c).** Three more of Task 38b's fill-ins are his too: a rub read against the chord's own five at its colours;
 the `passing` check's root-fifth-third rule only once every colour is in (else `back` owns the chord); and III7's
 flat thirteenth (`Bb` in `D7b9`) kept beside sharps, as its flat ninth is. And one for the suite:
 `companySeats.worlds.test.ts`'s ladder sweep runs 2.0 to 2.4 s alone and 4.0 to 5.3 s in a full run, one of Task
