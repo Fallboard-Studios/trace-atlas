@@ -1,5 +1,5 @@
-import { roleOf } from '../data/chordRoles';
-import type { KeyName, Quality } from '../data/chordRoles';
+import { BRIDGE_NOTES, roleOf } from '../data/chordRoles';
+import type { DialBand, KeyName, Quality } from '../data/chordRoles';
 import type { BuiltChord } from '../types/song';
 
 // ========================================
@@ -224,6 +224,56 @@ export function voiceChord(
   };
 }
 
+/** A degree as the bridge column writes it (spec §1.11): an optional `#` or `b`, then 1 to 7. */
+const DEGREE = /^([#b]?)([1-7])$/;
+
+/**
+ * The note a bridge column's `degree` names in `key` (docs/specs/CHORD_GRAMMAR.md §1.11): `#4` is the key's fourth
+ * raised. Its letter is the degree's, counted from the tonic's letter, and its accidental what the pitch needs, so `#4`
+ * in C is F# and `#4` in D flat G. Where that spelling is not clean (a double accidental, or one of Cb Fb E# B#, as
+ * spellChord holds), the key's side's plain name: `#5` in A is F, not E#. Throws on a degree it cannot read. Pure.
+ */
+export function bridgeNote(degree: string, key: KeyName): string {
+  const read = DEGREE.exec(degree);
+  if (!read) throw new Error(`bridgeNote: no degree ${degree}`);
+  const step = Number(read[2]) - 1;
+  const pc = mod12(pitchClass(key) + MAJOR_SCALE[step] + (read[1] === '#' ? 1 : read[1] === 'b' ? -1 : 0));
+  const letter = LETTERS[(LETTERS.indexOf(key[0] as (typeof LETTERS)[number]) + step) % 7];
+  const off = mod12(pc - LETTER_SEMITONES[letter] + 6) - 6;
+  const name = letter + (off > 0 ? '#'.repeat(off) : 'b'.repeat(-off));
+  if (isClean([name])) return name;
+  return (SHARP_KEYS.includes(key) ? PLAIN_SHARPS : PLAIN_FLATS)[pc];
+}
+
+/**
+ * The row `chord` plays on the last bar of its hold when it moves to `next` (docs/specs/CHORD_GRAMMAR.md §1.11), or
+ * none: the move `${chord.role}>${next}`, both roles of `key`, read in `bridges` (the bridge column, BRIDGE_NOTES; a
+ * fixture table in a test), and only at the `mid` and `high` bands. A copy of the chord's notes and marks with the
+ * move's bridge notes (bridgeNote, in `key`) in the back slots in turn from slot 5, one to three, each marked a bridge
+ * tone (false); the slots past them keep their voice-led notes. Whether the hold lets it sound (2 or 4 bars, never 1)
+ * is chordAt's. Pure.
+ */
+export function leavingOf(
+  chord: Pick<BuiltChord, 'role' | 'notes' | 'tones'>,
+  key: KeyName,
+  next: string,
+  band: DialBand,
+  bridges: Readonly<Record<string, readonly string[]>> = BRIDGE_NOTES,
+): BuiltChord['leaving'] {
+  if (band === 'low') return undefined;
+  // Read by value, so a move named like an object's own key (`constructor`) is none.
+  const move = `${chord.role}>${next}`;
+  const degrees = Object.hasOwn(bridges, move) ? bridges[move] : undefined;
+  if (!degrees?.length) return undefined;
+  const notes = [...chord.notes] as EighthNotes;
+  const tones = [...chord.tones];
+  degrees.slice(0, 3).forEach((degree, i) => {
+    notes[5 + i] = bridgeNote(degree, key);
+    tones[5 + i] = false;
+  });
+  return { notes, tones };
+}
+
 /** A note name and the octave it sounds in. */
 export interface SteppedNote {
   note: string;
@@ -234,7 +284,12 @@ export interface SteppedNote {
  * A neighbour in the palette (docs/specs/MELODY_JOURNEY.md §1.4, §1.7): from `palette[noteIndex]` at `octave`, move
  * `pitchStep` places through the palette's distinct pitch classes in rising order (C to B), the octave carried across
  * the top and the bottom. Each class keeps the first spelling the palette gives it. With `octaveRange`, a result
- * outside it takes the opposite step instead; if that leaves too, the event's own note. Pure.
+ * outside it takes the opposite step instead; if that leaves too, the event's own note.
+ *
+ * With `tones` (BuiltChord.tones; docs/specs/CHORD_GRAMMAR.md §1.9, plan Task 35) the classes are the chord tones'
+ * only, as chordLadder's rungs are: a step never lands on a bridge tone. An event on a bridge tone (its class off them)
+ * steps from the chord tone next to it in the step's direction, so one up is the chord tone above it; no step plays it.
+ * With no mask, every slot counts. Pure.
  */
 export function stepInPalette(
   palette: readonly string[],
@@ -242,18 +297,24 @@ export function stepInPalette(
   octave: number,
   pitchStep: number,
   octaveRange?: readonly [number, number],
+  tones?: readonly boolean[],
 ): SteppedNote {
   const own = { note: palette[noteIndex], octave };
   if (pitchStep === 0) return own;
   const classes: { pc: number; name: string }[] = [];
-  for (const name of palette) {
+  palette.forEach((name, slot) => {
+    if (tones && !tones[slot]) return;
     const pc = pitchClass(name);
     if (!classes.some((c) => c.pc === pc)) classes.push({ pc, name });
-  }
+  });
   classes.sort((a, b) => a.pc - b.pc);
-  const from = classes.findIndex((c) => c.pc === pitchClass(own.note));
+  const ownClass = pitchClass(own.note);
+  const at = classes.findIndex((c) => c.pc === ownClass);
+  // Off the classes (a bridge tone): between the classes below it and the one above, so a step up of one is the
+  // class above (the count below) and a step down of one the class below.
+  const below = classes.filter((c) => c.pc < ownClass).length;
   const step = (places: number): SteppedNote => {
-    const to = from + places;
+    const to = at >= 0 ? at + places : places > 0 ? below + places - 1 : below + places;
     const wrapped = ((to % classes.length) + classes.length) % classes.length;
     return { note: classes[wrapped].name, octave: octave + Math.floor(to / classes.length) };
   };

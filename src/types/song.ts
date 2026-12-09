@@ -87,6 +87,10 @@ export interface SongSection {
   /** The colours its chords are voiced at (§1.6, §1.9): its band's, one or two by a draw in the mid band, one on an
    *  intro that plays the chorus's; a connector's the section's it leads into. Set with `dial`. */
   colours?: 1 | 2;
+  /** Its last chord's leaving row on its last pass (CHORD_GRAMMAR §1.11): the move out to the first chord of the
+   *  section after it, where that move has bridge notes. The last chord's own `leaving` is the move round to the first
+   *  chord again, played on the passes before. None on a song's last section: the break follows it. */
+  leavingOut?: BuiltChord['leaving'];
   passes: number;
   /** The ending chorus (THE_CATALOGUE §1.10): the song's last section, in place of its outro, thinning or fading. */
   ending?: 'thin' | 'fade';

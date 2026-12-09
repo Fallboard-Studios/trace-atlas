@@ -7212,9 +7212,10 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
   }
 
   /** The test locale's opener intro laid at 120 BPM from measure 0, cut to 12 bars (roadmap 97 Task 33; the locale has
-   *  no coordinates, so its key is 'testLocale'). It plays its chorus's walk (CHORD_GRAMMAR Task 13), IV V Isus IV vi7
-   *  ii7 V7 bVI in B, two bars a chord: measure 0 plays E, measure 5 Bsus, measure 6 E again, and measure 12 starts the
-   *  chorus on E. The palette cases put it on the locale in place of the lap they read before. */
+   *  no coordinates, so its key is 'testLocale'). It plays its chorus's walk (CHORD_GRAMMAR Task 13; in the bands since
+   *  Task 33), IV V Isus IV ii7 V in B at the mid band, two bars a chord: measure 0 plays E, measure 1 E's leaving row
+   *  (Task 35), measure 5 Bsus, measure 6 E again, and measure 12 starts the chorus on E. The palette cases put it on the
+   *  locale in place of the lap they read before. */
   const TEST_INTRO: SongState = { songIndex: 0, section: { index: 0, start: 0, bars: 12, hold: 2, map: [50, 50], take: 1, groups: [] } };
 
   afterEach(() => {
@@ -7953,8 +7954,8 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
     });
 
     // The ladder from chord tones (docs/specs/CHORD_GRAMMAR.md §1.9; plan Task 27): the step hands the chord's mark
-    // (chordAt's tones) to the registry with its notes, so a chair never lands on a bridge tone. Every slot is a chord
-    // tone until the leaving row (Task 35), so chordAt is pinned here to a row with a bridge tone in slot 7.
+    // (chordAt's tones) to the registry with its notes, so a chair never lands on a bridge tone. chordAt is pinned here
+    // to a fixture row with a bridge tone in slot 7; the real leaving row's case (Task 35) is below.
     it('a chair steps over the bridge tone of the measure chord: stepNotes hands the tones of chordAt in (CHORD_GRAMMAR Task 27)', async () => {
       const LEAVING = ['C', 'G', 'E', 'D', 'A', 'C', 'E', 'G#'];
       const SLOT_7_BRIDGE = [true, true, true, true, true, true, true, false];
@@ -7983,6 +7984,41 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
         expect(of(stepNotes(atStep(6, 5), 0), 'b')).toEqual(['C5']);
       } finally {
         vi.doUnmock('./songForm');
+      }
+    });
+
+    // The leaving row (docs/specs/CHORD_GRAMMAR.md §1.11; plan Task 35): the test locale's intro plays IV V in B at the
+    // mid band, two bars a chord, so measure 1, IV's last bar, plays IV's leaving row: IV to V's #4 of B (E#, named F) in
+    // slot 5, a bridge tone. A note written on slot 5 plays it; a step and a chair never land on it.
+    it('on a leaving bar a note on the bridge slot plays the bridge note, a stepped note steps over it, and a chair never lands on it (CHORD_GRAMMAR Task 35)', async () => {
+      const robots = [member('a', 'co'), member('b', 'co')];
+      const { AudioEngine, stepNotes, of } = await setupSeats(robots);
+      const { chordAt } = await vi.importActual<typeof import('./songForm')>('./songForm');
+      const seats = await import('./companySeats');
+      const env = { bpm: 120, worldKey: 'testLocale' };
+      const plain = chordAt(TEST_INTRO, 0, env);
+      const leaving = chordAt(TEST_INTRO, 1, env);
+      expect([plain.role, plain.leaving, leaving.role, leaving.leaving], 'precondition: IV, then its leaving bar').toEqual(['IV', false, 'IV', true]);
+      expect([leaving.notes[5], leaving.tones[5]], 'precondition: F in slot 5, a bridge tone').toEqual(['F', false]);
+      expect(plain.notes[5], 'precondition: slot 5 is a chord tone on the bar before').not.toBe('F');
+      // The lead: slot 5 written on 1; E4 stepped up one on 5 (unmasked, the bridge F4; masked, F#4); slot 0 on 9.
+      const leadBar = [
+        eventFixture({ id: 'l1', startStep: 1, noteIndex: 5, octave: 4 }),
+        eventFixture({ id: 'l5', startStep: 5, noteIndex: 0, octave: 4, pitchStep: 1 }),
+        eventFixture({ id: 'l9', startStep: 9, noteIndex: 0, octave: 4 }),
+      ];
+      AudioEngine.registerRobotMelody('a', leadBar as never);
+      AudioEngine.registerRobotMelody('b', OWN_BAR('b') as never);
+      expect(leaving.notes[0], 'precondition: IV in B is E').toBe('E');
+      expect(of(stepNotes(atStep(1, 0), 0), 'a'), 'the bar before').toEqual([`${plain.notes[5]}4`]);
+      expect(of(stepNotes(atStep(1, 1), 0), 'a'), 'the leaving bar').toEqual(['F4']);
+      expect(of(stepNotes(atStep(5, 1), 0), 'a')).toEqual(['F#4']);
+      // Each chair note on the leaving bar is the chair's move along the chord tones, never the bridge slot.
+      const moved = seats.chairEvents(leaving.notes, leadBar as never, 'second', seats.seatChair('testLocale', 'b'), [3, 5], [3, 5], leaving.tones);
+      for (const step of [1, 5, 9]) {
+        const want = moved.find((e) => e.startStep === step)!;
+        expect(leaving.tones[want.noteIndex], `step ${step}: a chord tone`).toBe(true);
+        expect(of(stepNotes(atStep(step, 1), 0), 'b'), `step ${step}`).toEqual([`${leaving.notes[want.noteIndex]}${want.octave}`]);
       }
     });
 

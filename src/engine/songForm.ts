@@ -28,7 +28,7 @@ import type { SongBands } from '../data/bands/bandKeys';
 import { sectionMapsOf, songMapOf } from './songMap';
 import { borrowGroups, endingGroups, layGroups } from './sectionGroups';
 import { connectorTypeOf, labelOf, parseWritten, pick } from './chordWalk';
-import { chordOf, joined, passChoices, sectionOf, walksFor, wholeBetween } from './songWalks';
+import { chordOf, joined, passChoices, sectionOf, walksFor, wholeBetween, withLeaving } from './songWalks';
 import type { DialReading, SongWhere } from './songWalks';
 import type { Robot } from '../types/Robot';
 import type {
@@ -363,10 +363,13 @@ const SONG_MEMO_MAX = 256;
 const bandsKeyOf = ({ direction, low, high }: SongBands): string =>
   [direction.weights.climb, direction.weights.level, direction.weights.fall, low.min, low.max, high.min, high.max].join(',');
 
-/** The song at `slot` of `setlist` (-1 the opener) with `pin` laid over it, as songOf says, built in `bands`. */
+/** The song at `slot` of `setlist` (-1 the opener) with `pin` laid over it, as songOf says, built in `bands`, with every
+ *  section in its place and each chord's leaving row set (CHORD_GRAMMAR §1.11, withLeaving). The setlist's own draws
+ *  build songs only to tell them apart (sameSong), so they lay no leaving rows. */
 function songAt(worldKey: string, setlist: Setlist, slot: number, pin: SongPin | null | undefined, bands: SongBands): Song {
   const drawn = slot < 0 ? openerIn(worldKey, setlist, firstShapeFor(openingOrder(pin))) : setlist.slots[slot];
-  return songFrom(drawn.shape, drawn.draws, drawn.where, bands, pinnedRoll(pin), pinnedWritten(pin));
+  const song = songFrom(drawn.shape, drawn.draws, drawn.where, bands, pinnedRoll(pin), pinnedWritten(pin));
+  return { ...song, sections: withLeaving(song.sections) };
 }
 
 // ========================================
@@ -851,9 +854,12 @@ export type PlayedChord = Omit<BuiltChord, 'leaving'> & { leaving: boolean };
 /** The colours of the chord a world with no song plays (`I` in C): two, as before the dial; no band reads it. */
 const NO_SONG_COLOURS = 2;
 
-/** `chord` as chordAt hands it out: its own copy of the notes, and not leaving (the bridge column is the plan's
- *  Task 35). */
-const playing = ({ leaving: _row, ...chord }: BuiltChord): PlayedChord => ({ ...chord, notes: [...chord.notes], leaving: false });
+/** `chord` as chordAt hands it out: its own copy of the notes, and `row` in place of its notes and marks where its
+ *  leaving row sounds (CHORD_GRAMMAR §1.11). */
+const playing = ({ leaving: _row, ...chord }: BuiltChord, row?: BuiltChord['leaving']): PlayedChord =>
+  row
+    ? { ...chord, notes: [...row.notes], tones: [...row.tones], leaving: true }
+    : { ...chord, notes: [...chord.notes], leaving: false };
 
 /**
  * The chord `measure` plays (§1.10, CHORD_GRAMMAR §1.9). In the section it falls in, chord floor((measure − its first
@@ -861,6 +867,10 @@ const playing = ({ leaving: _row, ...chord }: BuiltChord): PlayedChord => ({ ...
  * again. A measure past the section playing is read from the sections to come, laid out at `env` as the forecast lays
  * them (a section's bars never depend on who is out, so no roster is read). In a gap, the last chord the song played;
  * before the section's first bar, its first chord; with no song, `I` in C.
+ *
+ * On the last bar of a chord's hold of 2 or 4, never of 1 (CHORD_GRAMMAR §1.11: under 80 BPM every bar is a last bar),
+ * its leaving row where it has one (songWalks' withLeaving): the chord's own, or on the section's last pass its last
+ * chord's row out (`leavingOut`). The hold is the one the section was laid at, which the chord count reads.
  */
 export function chordAt(song: SongState | undefined, measure: number, env: SongEnv): PlayedChord {
   if (!song) return playing(chordOf('I', 'C', NO_SONG_COLOURS));
@@ -871,6 +881,13 @@ export function chordAt(song: SongState | undefined, measure: number, env: SongE
     const last = sections[sections.length - 1].chords;
     return playing(last[last.length - 1]);
   }
-  const chord = Math.max(0, Math.floor((measure - at.section.start) / at.section.hold));
-  return playing(section.chords[chord % section.chords.length]);
+  const { start, hold } = at.section;
+  // Before the section's first bar, its first chord's first bar.
+  const bar = Math.max(0, measure - start);
+  const index = Math.floor(bar / hold);
+  const count = section.chords.length;
+  const chord = section.chords[index % count];
+  if (hold === 1 || bar % hold !== hold - 1) return playing(chord);
+  const out = index % count === count - 1 && index >= count * (section.passes - 1);
+  return playing(chord, out ? section.leavingOut : chord.leaving);
 }

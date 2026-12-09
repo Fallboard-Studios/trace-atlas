@@ -375,6 +375,36 @@ describe('leadSounding', () => {
       }
     }
   });
+
+  // The pitch step masked (docs/specs/CHORD_GRAMMAR.md §1.9; plan Task 35): on a leaving row the lead is heard as the
+  // engine's step sounds it, along the chord tones only, so it never sounds a bridge tone it was not written on.
+  describe('with the chord-tone mask (CHORD_GRAMMAR Task 35)', () => {
+    // IV in C leaving for V: F C A G A F# A C, the F# in slot 5 a bridge tone.
+    const LEAVING = ['F', 'C', 'A', 'G', 'A', 'F#', 'A', 'C'];
+    const TONES = [true, true, true, true, true, false, true, true];
+
+    it('a stepped event steps over the bridge tone: up one from F4 is G4, down one from G4 is F4', () => {
+      expect(leadSounding(LEAVING, ev(0, 4, 1), undefined), 'precondition: unmasked, F#4').toEqual({ noteIndex: 5, octave: 4 });
+      expect(leadSounding(LEAVING, ev(0, 4, 1), undefined, TONES)).toEqual({ noteIndex: 3, octave: 4 });
+      expect(leadSounding(LEAVING, ev(3, 4, -1), [3, 5], TONES)).toEqual({ noteIndex: 0, octave: 4 });
+    });
+
+    it('a home event on the bridge tone is its own slot: the note written there sounds', () => {
+      expect(leadSounding(LEAVING, ev(5, 4), [3, 5], TONES)).toEqual({ noteIndex: 5, octave: 4 });
+    });
+
+    it('agrees with stepInPalette under the mask for every slot and step, and never sounds the bridge slot when stepped', () => {
+      for (let slot = 0; slot < 8; slot++) {
+        for (let step = -4; step <= 4; step++) {
+          const heard = stepInPalette(LEAVING, slot, 4, step, [3, 5], TONES);
+          const got = leadSounding(LEAVING, ev(slot, 4, step), [3, 5], TONES);
+          expect(LEAVING[got.noteIndex], `${slot} ${step}`).toBe(heard.note);
+          expect(got.octave, `${slot} ${step}`).toBe(heard.octave);
+          if (step !== 0) expect(TONES[got.noteIndex], `${slot} ${step}`).toBe(true);
+        }
+      }
+    });
+  });
 });
 
 // The slot a chair sings (spec §1.5, A8): interval rungs along the ladder laid over the chair's range, in its
@@ -665,6 +695,21 @@ describe('chairEvents', () => {
         chairSlot(leaving, { noteIndex: event.noteIndex, octave: 4 }, 2, true, [4, 5], tones),
       );
     });
+  });
+
+  // The pitch step masked (CHORD_GRAMMAR Task 35): the lead is heard along the chord tones (leadSounding with the mask),
+  // so a chair moves from the note the lead sounds, never from a bridge tone it was stepped onto unmasked.
+  it('hands the mask to leadSounding too: a lead stepped down from G4 is heard on F4, not the bridge F#4', () => {
+    // IV in C leaving for V: F C A G A F# A C, F# (slot 5) a bridge tone; a second chair up, 2 rungs (rolls 0.5).
+    const leaving = ['F', 'C', 'A', 'G', 'A', 'F#', 'A', 'C'];
+    const tones = [true, true, true, true, true, false, true, true];
+    const stepped: MelodyEvent[] = [{ id: 'g', startStep: 1, length: '4n', noteIndex: 3, octave: 4, pitchStep: -1 }];
+    const [moved] = chairEvents(leaving, stepped, 'second', handChair(true), [4, 5], [4, 5], tones);
+    // Heard on F4 (rung F of C F G A), up two is A4. Heard on F#4, the rung above it, G, up two would be C5.
+    expect([leaving[moved.noteIndex], moved.octave]).toEqual(['A', 4]);
+    expect({ noteIndex: moved.noteIndex, octave: moved.octave }).toEqual(
+      chairSlot(leaving, leadSounding(leaving, stepped[0], [4, 5], tones), 2, true, [4, 5], tones),
+    );
   });
 
   it('a lead role returns the events as given; an empty bar is empty; the lead bar is not changed', () => {

@@ -115,17 +115,19 @@ export interface SoundingSlot {
 /**
  * The slot and octave a lead's event sounds on `palette` (spec §1.5, A6): its noteIndex at its octave (DEFAULT_NOTE_OCTAVE
  * if it has none), moved pitchStep places as stepInPalette moves it inside `octaveRange`, exactly as the engine's step
- * sounds it. A stepped note is named by the first slot that holds it. So a chair follows the lead as it is heard, not
- * as it was drawn. Pure.
+ * sounds it: along the chord tones only where `tones`, the chord's chord-tone mark, is given (docs/specs/
+ * CHORD_GRAMMAR.md §1.9, plan Task 35). A stepped note is named by the first slot that holds it. So a chair follows the
+ * lead as it is heard, not as it was drawn. Pure.
  */
 export function leadSounding(
   palette: readonly string[],
   event: MelodyEvent,
   octaveRange: readonly [number, number] | undefined,
+  tones?: readonly boolean[],
 ): SoundingSlot {
   const octave = event.octave ?? DEFAULT_NOTE_OCTAVE;
   if (!event.pitchStep) return { noteIndex: event.noteIndex, octave };
-  const stepped = stepInPalette(palette, event.noteIndex, octave, event.pitchStep, octaveRange);
+  const stepped = stepInPalette(palette, event.noteIndex, octave, event.pitchStep, octaveRange, tones);
   return { noteIndex: palette.indexOf(stepped.note), octave: stepped.octave };
 }
 
@@ -174,7 +176,8 @@ export function chairSlot(
  * (leadSounding), then moved by chairSlot the interval its sixteenth's roll gives `role`, in the chair's direction,
  * inside `chairRange`. The lead event's id, startStep, length, sixteenths, rest and mark are kept; the moved noteIndex
  * and octave replace its own; it carries no pitchStep (the slot is already moved) and no pitchLocked. `tones`, the
- * chord's chord-tone mark, is handed to chairSlot, so no chair lands on a bridge tone. A `lead` role returns the
+ * chord's chord-tone mark, is handed to leadSounding (the lead heard along the chord tones, as the step sounds it) and
+ * to chairSlot, so no chair lands on a bridge tone. A `lead` role returns the
  * events as given. Pure.
  */
 export function chairEvents(
@@ -189,7 +192,7 @@ export function chairEvents(
   if (role === 'lead') return [...leadEvents];
   return leadEvents.map((event) => {
     const interval = chairInterval(role, chair.rolls[event.startStep - 1]);
-    const slot = chairSlot(palette, leadSounding(palette, event, leadRange), interval, chair.up, chairRange, tones);
+    const slot = chairSlot(palette, leadSounding(palette, event, leadRange, tones), interval, chair.up, chairRange, tones);
     const moved: MelodyEvent = {
       id: event.id,
       startStep: event.startStep,

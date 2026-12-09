@@ -11,8 +11,9 @@ reasons and recipe checks; the runs, in Results "Gate R3"), and Task 30 (the sys
 recipe); Gate R3 read by Crawford and his one strike built, Task 31 (`III7`'s flat nine back; Results "Gate R3
 decisions"); his review and PR still to come. Slice 4 begun before that merge, at his word: Task 32 (the dial
 read, `songOf` gaining bands, every chord read carrying them) and Task 33 (the bands applied: distance, colours,
-key steps, kept odds, breath; `BAND_UNTIL_DIAL` gone) and Task 34 (the voice-led back slots, each section's cycle gone
-round until it settles) on `feature/chord-dial`, stacked on `feature/chord-recipe`; next, Task 35.** Before that:
+key steps, kept odds, breath; `BAND_UNTIL_DIAL` gone), Task 34 (the voice-led back slots, each section's cycle gone
+round until it settles) and Task 35 (the bridge column: the leaving row on a hold's last bar, the pitch step masked)
+on `feature/chord-dial`, stacked on `feature/chord-recipe`; next, Task 36.** Before that:
 Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
 Checkpoints A to D reviewed with Crawford and his strikes built (Task 23, Results "Gate R2 decisions"). Phase 2 found four things for
@@ -2027,7 +2028,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   to one case fails it. Full suite: 388 files, 16,197 passed, 1 skipped, exit 0. Types clean; lint 0 errors, the 4
   known warnings.
 
-- [ ] **Task 34: `harmonySystem.ts`, `songForm.ts` — the voice-led back slots**
+- [x] **Task 34: `harmonySystem.ts`, `songForm.ts` — the voice-led back slots**
 
   **Description:** `voiceChord`'s slots 5 to 7, given `before`: each takes the chord tone of the new chord nearest in
   semitones round the octave to the note the same slot held in `before` (its `notes[5..7]`, bridge tones included as
@@ -2123,7 +2124,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   run again on the memoised `voiceChord`'s lines and died again. Full suite: 388 files, 16,207 passed, 1 skipped, no
   failures; exit 1 on one `onTaskUpdate` RPC timeout (backlog 66). Types clean; lint 0 errors, the 4 known warnings.
 
-- [ ] **Task 35: `harmonySystem.ts`, `songForm.ts`, `AudioEngine.ts` — the bridge column and the leaving row**
+- [x] **Task 35: `harmonySystem.ts`, `songForm.ts`, `AudioEngine.ts` — the bridge column and the leaving row**
 
   **Description:** For a chord whose move out (`` `${role}>${nextRole}` `` in its key, the next chord's role in the same
   section or, on a section's last chord, the first chord of what follows: the cycle's first on a pass, the connector's
@@ -2140,23 +2141,23 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   second bar returns the leaving row and on its first the plain row.
 
   **Acceptance criteria:**
-  - [ ] `IV>V` gives `#4` in slot 5; `V>vi7` `#5`; `I>ii7` `#1`; a move with no bridge notes has no `leaving`; at
+  - [x] `IV>V` gives `#4` in slot 5; `V>vi7` `#5`; `I>ii7` `#1`; a move with no bridge notes has no `leaving`; at
         `low` none; two or three written notes fill 5–6 or 5–7 and the rest stay voice-led.
-  - [ ] `chordAt`: the leaving row on the last bar of a chord's hold at 2 and at 4, never at 1, never on a
+  - [x] `chordAt`: the leaving row on the last bar of a chord's hold at 2 and at 4, never at 1, never on a
         non-last bar; the held chord in the break is the plain row; the forecast agrees with the live read on a
         leaving bar past the section (mutant: the leaving row on every bar).
-  - [ ] `stepNotes` on a leaving bar reads the leaving notes and the chairs' ladder skips the bridge slot (a case
+  - [x] `stepNotes` on a leaving bar reads the leaving notes and the chairs' ladder skips the bridge slot (a case
         through `AudioEngine.test.ts` with a fixture song whose chord has a bridge note).
-  - [ ] **The pitch step masked** (Gate R3, Crawford 2026-12-08: Task 27's item (3) placed here): `stepInPalette`
+  - [x] **The pitch step masked** (Gate R3, Crawford 2026-12-08: Task 27's item (3) placed here): `stepInPalette`
         takes the chord-tone mask as `chordLadder` does, and `stepNotes` and `leadSounding` (`companySeats.ts`)
         hand it in, so a note's `pitchStep` never lands on a bridge tone (spec §1.9's "the chairs and the pitch
         step never land on one"); a case on a leaving row whose step would land on the bridge slot, and a mutant
         (the mask unread).
-  - [ ] Every bridge tone of every grid world's songs is written in `BRIDGE_NOTES` for that move (the sweep's check
+  - [x] Every bridge tone of every grid world's songs is written in `BRIDGE_NOTES` for that move (the sweep's check
         is Task 37; here a direct case).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/harmonySystem.test.ts src/engine/songForm.test.ts src/engine/AudioEngine.test.ts
+  - [x] `npx vitest run src/engine/harmonySystem.test.ts src/engine/songForm.test.ts src/engine/AudioEngine.test.ts
         src/engine/companySeats.test.ts` passes; the song files pass.
 
   **Dependencies:** Task 34.
@@ -2166,6 +2167,84 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `src/engine/companySeats.ts`
 
   **Estimated scope:** M
+
+  **As built:** On `feature/chord-dial`, stacked on `feature/chord-recipe` as Tasks 32 to 34. `leavingOf`
+  (`harmonySystem.ts`) gives a chord's leaving row for its move to a role named in its key, in its section's band:
+  none at `low` or for a move the column does not hold (read by value, so a move named `constructor` is none), else a
+  copy of its notes and tones with the move's degrees in slots 5, 6, 7 in turn, each marked false. `bridgeNote` spells
+  a degree of a key. `withLeaving` (`songWalks.ts`) lays the rows on a song's sections, and `chordAt` returns a row on
+  the last bar of its chord's hold when the hold is 2 or 4. `stepInPalette` takes the tones mask; `stepNotes` and
+  `leadSounding` hand it in, and `chairEvents` hands it to `leadSounding`. Over the grid (the 121 worlds' openers and
+  setlists: 540 songs, 3,865 sections, 15,832 chords, a scratchpad probe): 811 leaving rows inside their sections
+  (`V>vi7` 321, `I>ii7` 290, `IV>V` 200; 104 of them round the cycle; 572 at mid, 239 at high) and 165 out of a
+  section's last pass, 17 of those into another key. Things for Crawford at Gate R4:
+  - **A section's last chord has two rows.** It leaves round its cycle to the section's first chord on every pass but
+    the last (its own `leaving`, laid only when the section has more than one pass), and out to the first chord of
+    what follows on its last pass: the new `SongSection.leavingOut`, none on a song's last section (the break follows
+    it). The description names both moves but gives a chord one `leaving`. **My fill-in:** the row out on the section,
+    since it is the section's join; so `songWalks.ts` and `src/types/song.ts`, outside the task's Files. Task 37's
+    sweep has two rows to print for a last chord.
+  - **A move into another key is named in the key being left:** the next chord's role made concrete in its own key and
+    read back as a role of the leaving chord's key (`roleIn`), none where it is no role there (`IV` in C moving out to
+    `A7` has none). In one key the role is its own name, with no `roleIn`.
+  - **A bridge note is spelt from its degree's letter** with the accidental its pitch needs, and only where that is
+    not clean (a double accidental, or Cb, Fb, E#, B#) by the key side's plain name: `#4` in C is F#, in B F (not
+    E#); `#5` in A is F (not E#), in B G (not F##); `b2` in Gb is G; `b4` in Db is F. "Spelt by the key's side" read literally
+    would make `#4` in C Gb (`SHARP_KEYS` is G D A E B, so C takes the flat side's names), against the proof's F#.
+  - **Spec §1.14's and §1.15's examples put the bridge note in slot 7,** and §1.15's `C#` is not `#5` of A (E#,
+    played F), on `V7`, which the column does not hold (`V>vi7` it does). The description, §1.11 and the proof put
+    the notes in slots 5 to 7 from 5, as built. Task 36's proof ("the bridge note in slot 7's place") follows the
+    spec's examples: **his call** before Task 36.
+  - **A step from a bridge tone** counts from the chord tone next to it in the step's direction: in a IV of C on
+    F A C G, one up from F# lands on G, one down on F, as `chairSlot` reads a note off the ladder. **My fill-in;** the
+    description says nothing of it. A note written on the bridge slot with no step plays the bridge note.
+  - **`chordAt` reads the laid section's hold** (`at.section.hold`, laid at `env.bpm`), not `env.bpm` again.
+  - **The column is keyed on roles as written:** `IV>V7` has no bridge note though `IV>V` does, nor `V7>vi7`
+    though `V>vi7` does. As the table stands; for his word or Task 37's sweep.
+  - **The rows are laid in `songAt` only, for speed,** not on the setlist's draws, which build songs only to tell
+    them apart (`sameSong`). With the rows laid in `songFrom` the first full run timed out two of `songForm.test.ts`'s
+    3,000-key sweeps at 5 s. `withLeaving` now passes over a chord whose role starts no move of the column, copies no
+    section without a row, and names a move in one key without `roleIn`: 7.1 µs a song hot (from 15.1), about 6 µs
+    cold over the sweep's own 12,000 songs, and `songOf` cold is 286 to 296 µs against HEAD's 276 to 277 (scratchpad
+    timings, HEAD in a worktree beside it). A leaner pass (no closure, no move string, no array copied before a row)
+    saved 1.3 µs a song and was not taken. Run alone in one session, the three slowest sweeps ("always ends the opener
+    on its plain outro", "rolls the three endings…", "doubles about one in four…") take 3.24 to 3.35, 2.54 to 2.60 and
+    2.57 to 2.66 s against HEAD's 3.06 to 3.13, 2.28 and 2.35; with the pass switched off, 3.24, 2.39 and 2.49.
+  - **Under a pin,** the row out of the section beside a changed join moves with the join.
+  - **The engine case reads the test locale's own song,** `TEST_INTRO` (`IV V Isus IV ii7 V` in B at mid; measure 1
+    is IV's leaving bar at 120 BPM, with F, B's `#4`, in slot 5), as the criterion's fixture song. Its doc comment had
+    the chords wrong since Task 33 and is corrected.
+  - **Pre-existing, recorded, not fixed:** `AudioEngine.test.ts`'s "the next section's chords, whichever runs first"
+    case is vacuous at measures 12 and 14 since Task 33: the intro and the chorus both play E then F# there.
+  - The HUD's chord line now prints a leaving row's notes on a leaving bar, without its tail until Task 36.
+
+  **Pins moved:** `songForm.test.ts`'s cases that compare a song's chords with chords built apart from it
+  (`voiceChord`, `sectionFrom`, a pinned song beside an unpinned one) compare them without `leaving` (`plainOf`) and
+  the sections without `leavingOut` (`withoutOut`): the Task 26 opener and grid cases, "keeps one written
+  progression…", "builds every drawn section's chords…", the joins case and the pin cases. With whole sections
+  compared the one difference was `leavingOut`. The walk slice's two `leaving: false` cases of `chordAt` are titled
+  "at a hold of 1"; the low band is the new describe's own case. `AudioEngine.test.ts`: the Task 27 case's comment.
+
+  RED: `harmonySystem.test.ts` (`leavingOf`: IV to V in C at mid, F# in slot 5 marked false; `V>vi7`, `I>ii7`; the
+  none cases; fixture tables of two and three notes; every first cut in every key; `bridgeNote` over every degree in
+  every key; the step's mask: over a bridge tone, the octave carried past every chord tone and turned back at the
+  range, an all-true mask stepping as none, and no landing on a bridge tone over every first cut in every key),
+  `companySeats.test.ts` (`leadSounding` masked; `chairEvents` handing the mask on: a lead stepped down from G4 heard on
+  F4, not the bridge F#4), `songForm.test.ts` (IV's second bar at 100 BPM the leaving row and its first the plain; the
+  leaving bars of every pass; hold 4; the forecast; the grid, each row checked against the column in its key) and
+  `AudioEngine.test.ts` (failed `expected [ 'F4' ] to deeply equal [ 'F#4' ]`: the step landing on the bridge).
+  Passed at RED, as they should: a step from a bridge tone, a note written on the bridge slot with no step, hold 1,
+  the low band and the break. The cycle-against-out case was written after the build; the mutants below prove it.
+  Mutants, a scratchpad harness: 16 run, 16 killed (the leaving row on every bar; at a hold of 1; the row out never
+  read; the row out on every pass; no band gate; the step's mask unread; a step up from a bridge tone skipping the
+  tone above; a bridge note always the key side's plain name; the notes from slot 7 down; a bridge note left marked a
+  chord tone; the next chord named in its own key; the cycle's row on a section of one pass; the row out in the next
+  section's band; `leadSounding`'s step unmasked; `chairEvents` handing `leadSounding` no mask; `stepNotes` handing
+  the step no mask). The task's files and the song files: 10 files, 1,193 passed. Full suite, two runs on this code:
+  16,237 tests, 1 skipped, and in each two or three of those three sweeps failed on the 5 s timeout (5.31 to 6.39 s;
+  no assertion failed), every other test passing. **HEAD fails them too:** its two full runs today timed out one,
+  then two of the same three (5.68 s; 5.50 and 5.05 s). The timeout is not raised and no sweep is cut: **his call**.
+  Types clean; lint 0 errors, the 4 known warnings.
 
 - [ ] **Task 36: `hudLines.ts` — the chord line's ` · leaving` tail**
 

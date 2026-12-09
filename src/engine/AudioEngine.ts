@@ -1032,9 +1032,9 @@ function engineBpm(): number {
  * same thing and cannot drift. Pure as far as the audio goes: it schedules nothing and counts no voice.
  *
  * - pitch: the chord `at.measure` plays (chordAt on the locale's song, roadmap 97; its built notes, docs/specs/
- *   CHORD_GRAMMAR.md §1.9) at the event's note index, with its octave (4 if none), moved `pitchStep` palette steps
- *   when the event has one
- *   (stepInPalette, inside the stored robot's octave range; melody journey §1.7);
+ *   CHORD_GRAMMAR.md §1.9, its leaving row on the last bar of a hold of 2 or 4, §1.11) at the event's note index, with
+ *   its octave (4 if none), moved `pitchStep` palette steps when the event has one (stepInPalette, inside the stored
+ *   robot's octave range, along the chord's chord tones only; melody journey §1.7);
  * - length: the written NoteDuration, or `sixteenths` sixteenths in seconds at the live tempo when the event has one
  *   (melody journey §1.4), or, for a rested or clipped note, its sounding length in seconds at the live tempo
  *   (floored at MIN_SOUNDING_SECONDS, never longer than written) with a short release (docs/specs/
@@ -1082,9 +1082,10 @@ export function stepNotes(at: MusicPosition, time: number, readWorld: () => Acti
       let octave = event.octave ?? DEFAULT_NOTE_OCTAVE;
       let pitchName = noteName;
       // A neighbour (melody journey §1.4, §1.7): palette steps from the event's own note, in this measure's palette,
-      // turned back at the stored robot's octave range (no range for a robot the store does not hold).
+      // turned back at the stored robot's octave range (no range for a robot the store does not hold), along its chord
+      // tones only (`tones`; docs/specs/CHORD_GRAMMAR.md §1.9): a step never lands on a leaving row's bridge tone.
       if (event.pitchStep) {
-        const stepped = stepInPalette(notes, event.noteIndex, octave, event.pitchStep, robotOf(robotId)?.octaveRange);
+        const stepped = stepInPalette(notes, event.noteIndex, octave, event.pitchStep, robotOf(robotId)?.octaveRange, tones);
         pitchName = stepped.note;
         octave = stepped.octave;
       }
