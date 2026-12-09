@@ -598,14 +598,15 @@ describe('buildHudLines — the song line under a pin (the catalogue, Task 6)', 
 
   it('ends a forced connector with the pin that forced it, and no other connector', () => {
     const forcing: SongPin = { progressions: { verseOutro: 'A:ii7-V7' }, opensOn: 'verseOutro' };
-    // World 0:0's song 2 has a chorusOutro beside its verseOutros.
-    const song = songOf('0:0', 2, forcing).sections;
-    const at = (index: number): SongState => ({ songIndex: 2, section: { index, start: 700, bars: 4, hold: 2, map: [50, 50], take: 1, groups: [] } });
+    // World 0:0's song 1 has a chorusOutro beside its verseOutros (song 2 until the bands, CHORD_GRAMMAR Task 33, which
+    // left song 2 none).
+    const song = songOf('0:0', 1, forcing).sections;
+    const at = (index: number): SongState => ({ songIndex: 1, section: { index, start: 700, bars: 4, hold: 2, map: [50, 50], take: 1, groups: [] } });
     const line = (index: number) => songLines(buildHudLines(snap(), { ...at00, song: at(index), measure: 700, pin: forcing }, 0))[0];
     const forced = song.findIndex((s) => s.type === 'verseOutro');
     const other = song.findIndex((s) => s.connector !== undefined && s.type !== 'verseOutro');
     expect(song[forced].connector).toBe('pinned');
-    expect(line(forced)).toBe(`song 2 · verseOutro ${forced + 1}/${song.length} · bar 1/4 · hold 2 · out 0 · pin verseOutro:A:ii7-V7`);
+    expect(line(forced)).toBe(`song 1 · verseOutro ${forced + 1}/${song.length} · bar 1/4 · hold 2 · out 0 · pin verseOutro:A:ii7-V7`);
     expect(other).toBeGreaterThanOrEqual(0);
     expect(line(other)).toMatch(/ · out 0$/);
   });
@@ -614,7 +615,9 @@ describe('buildHudLines — the song line under a pin (the catalogue, Task 6)', 
     const intro: SongState = { songIndex: 0, section: { index: 0, start: 600, bars: 12, hold: 2, map: [50, 50], take: 1, groups: [] } };
     const plain = songLines(buildHudLines(snap(), { ...at00, song: intro, measure: 600 }, 0));
     expect(songLines(buildHudLines(snap(), { ...at00, song: intro, measure: 600, pin: null }, 0))).toEqual(plain);
-    expect(plain[0]).toMatch(/^song 0 · intro 1\/5 · /);
+    // The opener's five and, since the bands (CHORD_GRAMMAR Task 33), a breath before its first chorus and a connector
+    // after it.
+    expect(plain[0]).toMatch(/^song 0 · intro 1\/7 · /);
   });
 });
 

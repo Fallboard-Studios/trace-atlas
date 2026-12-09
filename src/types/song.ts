@@ -84,6 +84,9 @@ export interface SongSection {
   dial?: number;
   /** The dial's band (§1.6, bandOf), set with `dial`. */
   band?: DialBand;
+  /** The colours its chords are voiced at (§1.6, §1.9): its band's, one or two by a draw in the mid band, one on an
+   *  intro that plays the chorus's; a connector's the section's it leads into. Set with `dial`. */
+  colours?: 1 | 2;
   passes: number;
   /** The ending chorus (THE_CATALOGUE §1.10): the song's last section, in place of its outro, thinning or fading. */
   ending?: 'thin' | 'fade';

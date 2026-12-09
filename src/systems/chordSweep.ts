@@ -9,8 +9,9 @@
 import { chordsOf, concrete, connectorTypeOf, fifthsBetween, labelOf, movesDirect, roleIn, sharesChord } from '../engine/chordWalk';
 import { chordScale, chordTones, pitchClass, QUALITY_SUFFIX, voiceChord, type ChordTone, type ToneName } from '../engine/harmonySystem';
 import { holdFor, setlistSize, songOf } from '../engine/songForm';
-import { BAND_UNTIL_DIAL, KEY_STEPS_BY_BAND } from '../constants';
-import { ROLES, roleOf, type KeyName, type Quality, type Role } from '../data/chordRoles';
+import { KEY_STEPS_BY_BAND } from '../constants';
+import { ROLES, roleOf, type DialBand, type KeyName, type Quality, type Role } from '../data/chordRoles';
+import type { SongBands } from '../data/bands/bandKeys';
 import { OPENER, SHAPES } from '../data/songTables';
 import type { SectionType, SongEnding, SongSection, Written } from '../types/song';
 
@@ -61,6 +62,8 @@ export interface SweepSection {
   variant?: 'chorus' | 'before';
   unended?: true;
   fallback?: true;
+  /** Its band on the dial (CHORD_GRAMMAR §1.6), as songOf gives it. */
+  band?: DialBand;
   chords: SweepChord[];
 }
 
@@ -116,10 +119,10 @@ function keyFromIn(sections: readonly SongSection[], section: SongSection): KeyN
   return before ? sections.find((s) => s.type === before && s.connector === undefined)?.written.key : undefined;
 }
 
-/** Song `songIndex` of `worldKey` as the sweep reads it: each section's label, written progression, passes, marks and
- *  chords. A copy. */
-export function sweepSong(worldKey: string, songIndex: number): SweepSong {
-  const song = songOf(worldKey, songIndex);
+/** Song `songIndex` of `worldKey` in `bands` (Classic's when absent) as the sweep reads it: each section's label,
+ *  written progression, passes, marks, band and chords. A copy. */
+export function sweepSong(worldKey: string, songIndex: number, bands?: SongBands): SweepSong {
+  const song = songOf(worldKey, songIndex, undefined, bands);
   return {
     worldKey,
     songIndex,
@@ -140,6 +143,7 @@ export function sweepSong(worldKey: string, songIndex: number): SweepSong {
         ...(section.variant ? { variant: section.variant } : {}),
         ...(section.unended ? { unended: section.unended } : {}),
         ...(section.fallback ? { fallback: section.fallback } : {}),
+        ...(section.band ? { band: section.band } : {}),
         chords: section.chords.map((chord, place) => ({
           place,
           role: chord.role,
@@ -154,17 +158,17 @@ export function sweepSong(worldKey: string, songIndex: number): SweepSong {
   };
 }
 
-/** The opener and every song of the setlist of `worldKey`, in order. */
-export function sweepWorld(worldKey: string): SweepWorld {
+/** The opener and every song of the setlist of `worldKey` in `bands` (Classic's when absent), in order. */
+export function sweepWorld(worldKey: string, bands?: SongBands): SweepWorld {
   return {
     worldKey,
-    songs: Array.from({ length: 1 + setlistSize(worldKey) }, (_, i) => sweepSong(worldKey, i)),
+    songs: Array.from({ length: 1 + setlistSize(worldKey) }, (_, i) => sweepSong(worldKey, i, bands)),
   };
 }
 
-/** Each of `worldKeys` swept, in the order given. */
-export function sweepWorlds(worldKeys: readonly string[]): SweepWorld[] {
-  return worldKeys.map(sweepWorld);
+/** Each of `worldKeys` swept in `bands` (Classic's when absent), in the order given. */
+export function sweepWorlds(worldKeys: readonly string[], bands?: SongBands): SweepWorld[] {
+  return worldKeys.map((worldKey) => sweepWorld(worldKey, bands));
 }
 
 // ========================================
@@ -357,15 +361,29 @@ function walkFaults(section: SweepSection, before: SweepSection | undefined): Ch
   return faults;
 }
 
-/** The key move's fault on `section`, if any: further round the circle of fifths than the band allows, or sharing no
- *  chord with the key before. */
-function keyFault(section: SweepSection): ChordFault | undefined {
+/** The bands from the plainest up. */
+const BAND_ORDER: readonly DialBand[] = ['low', 'mid', 'high'];
+
+/** The band the key move into `type` reads in `sections` (CHORD_GRAMMAR §1.6, §1.7): the lowest of the type's own
+ *  drawn sections' bands, the ending chorus (a copy of the chorus at the outro's place) aside. A section with no band
+ *  (a fixture's) reads high, the whole table. */
+function moveBand(sections: readonly SweepSection[], type: SectionType): DialBand {
+  const own = sections.filter((s) => s.type === type && s.connector === undefined && !s.ending);
+  return BAND_ORDER[Math.min(...own.map((s) => BAND_ORDER.indexOf(s.band ?? 'high')), BAND_ORDER.length - 1)];
+}
+
+/** The key move's fault on `section` of `sections`, if any: further round the circle of fifths than its type's band
+ *  allows (moveBand), or sharing no chord with the key before. */
+function keyFault(section: SweepSection, sections: readonly SweepSection[]): ChordFault | undefined {
   const { keyFrom } = section;
   const to = section.written.key;
   if (!keyFrom || keyFrom === to) return undefined;
   const steps = fifthsBetween(keyFrom, to);
-  const max = KEY_STEPS_BY_BAND[BAND_UNTIL_DIAL];
-  if (steps > max) return { chord: 0, check: 'key', detail: `${keyFrom}→${to}: ${steps} steps round the circle of fifths, over ${max}` };
+  const band = moveBand(sections, section.type);
+  const max = KEY_STEPS_BY_BAND[band];
+  if (steps > max) {
+    return { chord: 0, check: 'key', detail: `${keyFrom}→${to}: ${steps} steps round the circle of fifths, over ${max} in the ${band} band` };
+  }
   if (!sharesChord(keyFrom, to)) return { chord: 0, check: 'key', detail: `${keyFrom}→${to} shares no chord` };
   return undefined;
 }
@@ -405,7 +423,7 @@ export function sweepChecks(song: SweepSong): SweepFault[] {
       noteFaults(chord, placedAt(section, c)).map((fault) => ({ section: s, chord: c, ...fault }))
     );
     const walk = walkFaults(section, sections[s - 1]).map((fault) => ({ section: s, ...fault }));
-    const key = keyFault(section);
+    const key = keyFault(section, sections);
     const join = section.connector === undefined ? joinFault(sections, s) : undefined;
     return [...notes, ...walk, ...(key ? [{ section: s, ...key }] : []), ...(join ? [join] : [])];
   });

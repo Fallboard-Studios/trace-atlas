@@ -28,8 +28,8 @@ import type { SongBands } from '../data/bands/bandKeys';
 import { sectionMapsOf, songMapOf } from './songMap';
 import { borrowGroups, endingGroups, layGroups } from './sectionGroups';
 import { connectorTypeOf, labelOf, parseWritten, pick } from './chordWalk';
-import { chordOf, COLOURS_UNTIL_DIAL, joined, passChoices, sectionOf, walksFor, wholeBetween } from './songWalks';
-import type { SongWhere, WalkedType } from './songWalks';
+import { chordOf, joined, passChoices, sectionOf, walksFor, wholeBetween } from './songWalks';
+import type { DialReading, SongWhere } from './songWalks';
 import type { Robot } from '../types/Robot';
 import type {
   BuiltChord,
@@ -122,8 +122,8 @@ const SECTION_TYPES: readonly SectionType[] = [
  *  them (§1.13). */
 const CONNECTOR_TYPES: readonly SectionType[] = ['verseIntro', 'verseOutro', 'chorusIntro', 'chorusOutro'];
 
-/** No connector forced: a song with no connector type pinned. */
-const NONE_FORCED: ReadonlyMap<SectionType, Written> = new Map();
+/** Nothing pinned: a song as its walks lay it. */
+const NONE_PINNED: ReadonlyMap<SectionType, Written> = new Map();
 
 /** `list` shuffled on `rand`, one draw a place from the last to the second: the shuffle the setlist deals with. */
 function shuffled<T>(list: readonly T[], rand: () => number): T[] {
@@ -140,22 +140,16 @@ function shuffled<T>(list: readonly T[], rand: () => number): T[] {
 // ========================================
 
 /**
- * One song of `shape` from `rand` (§1.6), on the written progressions its place's walks give it (CHORD_GRAMMAR §1.5).
+ * One song of `shape` from `rand` (§1.6), the song its draws make under Classic's bands kept for the alike check.
  * A fixed number of draws for a shape, whatever they are used for: one for the chorus's passes, one a section of the
  * shape for its passes (a verse reads its own, so each verse draws; the rest have one choice), one for its ending and
  * one for its doubled chorus (THE_CATALOGUE §1.8). Song 0, the `opener`, takes both and ends plainly, never doubling.
  */
-function drawSong(
-  rand: () => number,
-  shape: SongShape,
-  walked: ReadonlyMap<SectionType, WalkedType>,
-  opener: boolean,
-  where: SongWhere,
-): Drawn {
+function drawSong(rand: () => number, shape: SongShape, opener: boolean, where: SongWhere): Drawn {
   const chorus = rand();
   const sections = shape.sections.map(() => rand());
   const draws: SongDraws = { chorus, sections, ending: rand(), doubled: rand(), opener };
-  return { shape, walked, draws, where, song: songFrom(shape, walked, draws, where) };
+  return { shape, draws, where, song: songFrom(shape, draws, where, CLASSIC_SONG_BANDS) };
 }
 
 /** A song's own draws as its stream settled, after any redraw: what its passes, its ending and its doubled chorus are
@@ -168,11 +162,11 @@ interface SongDraws {
   opener: boolean;
 }
 
-/** A song as its place drew it (THE_CATALOGUE §1.6): its shape, its walks, its draws, and the song they make. A pinned
- *  song is the same shape and draws with its pinned types' written progressions in place of their walks. */
+/** A song as its place drew it (THE_CATALOGUE §1.6): its shape, its draws, and the song they make under Classic's
+ *  bands, which the setlist's alike check compares (CHORD_GRAMMAR §1.12). The walks are the song's in the bands it is
+ *  asked in (songFrom), so they are not kept here: the draws read no bands. */
 interface Drawn {
   shape: SongShape;
-  walked: ReadonlyMap<SectionType, WalkedType>;
   draws: SongDraws;
   where: SongWhere;
   song: Song;
@@ -205,7 +199,10 @@ function endingOn(draw: number): SongEnding {
 }
 
 /**
- * The song `shape` makes on `walked` and `draws`: each section its type's written progression and chords, its passes
+ * The song `shape` makes on `draws` in `bands` (CHORD_GRAMMAR §1.6): each section's dial and band first (dialOf, by its
+ * place in the shape), then its place's walks in those bands (walksFor), a type the pin names (`pinned`) playing the
+ * pinned written progression in place of its walk. Each section its type's written progression and its chords at its
+ * colours, its passes
  * picked from the choices on that many chords by its draw (every chorus by the one chorus draw), and its ending by
  * the ending's draw, plain for the opener. Under a thinning or a master fade the shape's last section, its outro, is
  * the ending chorus (THE_CATALOGUE §1.10): a chorus on the song's chorus, marked with its kind, its passes from
@@ -219,27 +216,38 @@ function endingOn(draw: number): SongEnding {
  * whatever its ending.
  *
  * Last, each join's connector is laid in between its two sections (CHORD_GRAMMAR §1.7, joinBetween), the ending
- * chorus's and the doubled chorus's joins read as any other, a connector type the pin forces in `forced` (§1.13).
+ * chorus's and the doubled chorus's joins read as any other, a connector type the pin forces (§1.13). The ending
+ * chorus stands at the outro's place on the dial (dialOf); a connector at the dial of the section it leads into.
  */
 function songFrom(
   shape: SongShape,
-  walked: ReadonlyMap<SectionType, WalkedType>,
   draws: SongDraws,
   where: SongWhere,
+  bands: SongBands,
   over: PinnedRoll = {},
-  forced: ReadonlyMap<SectionType, Written> = NONE_FORCED,
+  pinned: ReadonlyMap<SectionType, Written> = NONE_PINNED,
 ): Song {
+  const dials: DialReading[] = shape.sections.map((_, i) => {
+    const dial = dialOf(where.worldKey, where.place, shape, i, bands);
+    return { dial, band: bandOf(dial) };
+  });
+  const walked = walksFor(where.worldKey, where.place, shape, dials.map((at) => at.band));
+  const forced = new Map<SectionType, Written>();
+  for (const [type, written] of pinned) {
+    if (CONNECTOR_TYPES.includes(type)) forced.set(type, written);
+    else walked.set(type, { written, colourDraw: walked.get(type)?.colourDraw });
+  }
   const chorus = shape.sections.includes('chorus') ? walked.get('chorus') : undefined;
   const rolled = draws.opener ? 'outro' : endingOn(draws.ending);
   const ending = chorus ? (over.ending ?? rolled) : 'outro';
   const sections: SongSection[] = shape.sections.map((type, i) => {
     const own = walked.get(type)!;
     const choices = passChoices(type, own.written.roles.length);
-    return sectionOf(type, own, pick(choices, type === 'chorus' ? draws.chorus : draws.sections[i]));
+    return sectionOf(type, own, pick(choices, type === 'chorus' ? draws.chorus : draws.sections[i]), dials[i]);
   });
   if (ending !== 'outro' && chorus) {
     const passes = endingPasses(ending, chorus.written.roles.length);
-    sections[sections.length - 1] = { ...sectionOf('chorus', chorus, passes), ending };
+    sections[sections.length - 1] = { ...sectionOf('chorus', chorus, passes, dials[dials.length - 1]), ending };
   }
   const choruses = sections.flatMap((s, i) => (s.type === 'chorus' && !s.ending ? [i] : []));
   const rolledDouble = !draws.opener && ending === 'outro' && draws.doubled < DOUBLE_CHORUS_ODDS;
@@ -280,9 +288,9 @@ const SLOT_REDRAWS_MAX = 100;
 /**
  * The opener and the setlist of `worldKey` (§1.6). The setlist's stream draws its size, then the shapes' order, dealt
  * round so every shape is in before one repeats, and stops; one stream a slot, and the opener's. The opener is place 0
- * and slot i place i + 1, each with its place's walks (walksFor). A slot that comes out alike to an earlier one draws
- * again from its own stream, keeping its walks, up to SLOT_REDRAWS_MAX times; past that the tables are at fault, and it
- * throws. Memoised per key.
+ * and slot i place i + 1. A slot whose song under Classic's bands comes out alike to an earlier one's draws again from
+ * its own stream, its walks' streams untouched, up to SLOT_REDRAWS_MAX times; past that the tables are at fault, and it
+ * throws. Memoised per key: the draws read no bands (songAt builds each song in the bands asked).
  */
 function setlistOf(worldKey: string): Setlist {
   const memo = setlistsByKey.get(worldKey);
@@ -296,18 +304,17 @@ function setlistOf(worldKey: string): Setlist {
   for (let i = 0; i < size; i += 1) {
     const slotRand = alea(`${worldKey}:song:slot:${i}`);
     const shape = order[i % order.length];
-    const walked = walksFor(worldKey, i + 1, shape);
     const where = { worldKey, place: i + 1 };
-    let song = drawSong(slotRand, shape, walked, false, where);
+    let song = drawSong(slotRand, shape, false, where);
     for (let redraws = 0; slots.some((earlier) => sameSong(earlier.song, song.song)); redraws += 1) {
       if (redraws === SLOT_REDRAWS_MAX) {
         throw new Error(`songForm: slot ${i} of ${worldKey} matched an earlier song ${SLOT_REDRAWS_MAX} times; the tables allow too few ${shape.id} songs`);
       }
-      song = drawSong(slotRand, shape, walked, false, where);
+      song = drawSong(slotRand, shape, false, where);
     }
     slots.push(song);
   }
-  const opener = drawSong(alea(`${worldKey}:song:opener`), OPENER, walksFor(worldKey, 0, OPENER), true, { worldKey, place: 0 });
+  const opener = drawSong(alea(`${worldKey}:song:opener`), OPENER, true, { worldKey, place: 0 });
   const setlist = { opener, slots, openerAs: new Map<string, Drawn>() };
   setlistsByKey.set(worldKey, setlist);
   return setlist;
@@ -326,10 +333,11 @@ function setlistOf(worldKey: string): Setlist {
  * takes the shape firstShapeFor gives, drawn from the opener's own stream for that shape on place 0's walks, so a
  * pinned type the opener lacks is heard first.
  *
- * Each section carries its dial and band (CHORD_GRAMMAR §1.6, withDials) in `bands`, the theme's song bands, Classic's
- * when absent. The setlist's draws read no bands and stay remembered on the key alone; the song built on them is
- * remembered on the key, its place, the bands' values and the pin (songMemo). A copy either way, so the memos stay as
- * drawn.
+ * The song is built in `bands`, the theme's song bands, Classic's when absent (CHORD_GRAMMAR §1.6): each section's dial
+ * and band, and from them its walk, its key move, its colours and its joins (songFrom). The setlist's draws read no
+ * bands and stay remembered on the key alone (a slot drawn again for matching an earlier song is matched under
+ * Classic's bands); the song built on them is remembered on the key, its place, the bands' values and the pin
+ * (songMemo). A copy either way, so the memos stay as drawn.
  */
 export function songOf(worldKey: string, songIndex: number, pin?: SongPin | null, bands?: SongBands): Song {
   const setlist = setlistOf(worldKey);
@@ -355,20 +363,10 @@ const SONG_MEMO_MAX = 256;
 const bandsKeyOf = ({ direction, low, high }: SongBands): string =>
   [direction.weights.climb, direction.weights.level, direction.weights.fall, low.min, low.max, high.min, high.max].join(',');
 
-/** The song at `slot` of `setlist` (-1 the opener) with `pin` laid over it, as songOf says, its dials read in
- *  `bands`. */
+/** The song at `slot` of `setlist` (-1 the opener) with `pin` laid over it, as songOf says, built in `bands`. */
 function songAt(worldKey: string, setlist: Setlist, slot: number, pin: SongPin | null | undefined, bands: SongBands): Song {
-  const pinned = pinnedWritten(pin);
-  const over = pinnedRoll(pin);
   const drawn = slot < 0 ? openerIn(worldKey, setlist, firstShapeFor(openingOrder(pin))) : setlist.slots[slot];
-  if (pinned.size === 0 && !over.ending && !over.doubled) return withDials(drawn.song, drawn.shape, drawn.where, bands);
-  const walked = new Map(drawn.walked);
-  const forced = new Map<SectionType, Written>();
-  for (const [type, written] of pinned) {
-    if (CONNECTOR_TYPES.includes(type)) forced.set(type, written);
-    else walked.set(type, { written });
-  }
-  return withDials(songFrom(drawn.shape, walked, drawn.draws, drawn.where, over, forced), drawn.shape, drawn.where, bands);
+  return songFrom(drawn.shape, drawn.draws, drawn.where, bands, pinnedRoll(pin), pinnedWritten(pin));
 }
 
 // ========================================
@@ -397,21 +395,6 @@ export function bandOf(dial: number): DialBand {
   return dial <= DIAL_BANDS.mid[1] ? 'mid' : 'high';
 }
 
-/**
- * `song` with every section's dial and band (CHORD_GRAMMAR §1.6): a drawn section the dial of its place in `shape`
- * (its drawn sections are the shape's, one for one, the ending chorus in the outro's place), a connector the dial of
- * the drawn section it leads into. New sections; the chords are the song's.
- */
-function withDials(song: Song, shape: SongShape, where: SongWhere, bands: SongBands): Song {
-  const dials = shape.sections.map((_, i) => dialOf(where.worldKey, where.place, shape, i, bands));
-  let next = 0;
-  const sections = song.sections.map((section) => {
-    const dial = dials[next];
-    if (section.connector === undefined) next += 1;
-    return { ...section, dial, band: bandOf(dial) };
-  });
-  return { ...song, sections };
-}
 
 /** The section type `name` is, or none: one of the nine, read by value, so an object key such as `constructor` is
  *  not one. */
@@ -442,7 +425,7 @@ function openerIn(worldKey: string, setlist: Setlist, shape: SongShape): Drawn {
   if (shape === OPENER) return setlist.opener;
   let drawn = setlist.openerAs.get(shape.id);
   if (!drawn) {
-    drawn = drawSong(alea(`${worldKey}:song:opener`), shape, walksFor(worldKey, 0, shape), true, { worldKey, place: 0 });
+    drawn = drawSong(alea(`${worldKey}:song:opener`), shape, true, { worldKey, place: 0 });
     setlist.openerAs.set(shape.id, drawn);
   }
   return drawn;
@@ -865,6 +848,9 @@ export function forecast(song: SongState, env: SongEnv, roster: readonly CastRob
  *  one sounding (its notes and tones then that row's), not the row itself. */
 export type PlayedChord = Omit<BuiltChord, 'leaving'> & { leaving: boolean };
 
+/** The colours of the chord a world with no song plays (`I` in C): two, as before the dial; no band reads it. */
+const NO_SONG_COLOURS = 2;
+
 /** `chord` as chordAt hands it out: its own copy of the notes, and not leaving (the bridge column is the plan's
  *  Task 35). */
 const playing = ({ leaving: _row, ...chord }: BuiltChord): PlayedChord => ({ ...chord, notes: [...chord.notes], leaving: false });
@@ -877,7 +863,7 @@ const playing = ({ leaving: _row, ...chord }: BuiltChord): PlayedChord => ({ ...
  * before the section's first bar, its first chord; with no song, `I` in C.
  */
 export function chordAt(song: SongState | undefined, measure: number, env: SongEnv): PlayedChord {
-  if (!song) return playing(chordOf('I', 'C', COLOURS_UNTIL_DIAL));
+  if (!song) return playing(chordOf('I', 'C', NO_SONG_COLOURS));
   const at = stepSong(song, measure, env, []);
   const sections = songOf(env.worldKey, at.songIndex, env.pin, env.bands).sections;
   const section = sections[at.section.index];

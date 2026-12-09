@@ -281,11 +281,12 @@ const activitiesAfter = (trace: Event[], from: number) => trace.slice(from).map(
 // ========================================
 beforeAll(() => {
   gsap.globalTimeline.pause();
-  // (5, -11): its opener lays the groups "one bar line, by the form" reads, at 60 and 200 BPM. (3, 7) did until the
-  // deal (THE_CATALOGUE Task 2) gave it other songs, and (3, 8) until Gate R2's shorter walks (CHORD_GRAMMAR Task 23)
-  // gave its opener an outro of its own, a chorusOutro before it, and a chorus of five chords.
+  // (2, 0): its opener lays the groups "one bar line, by the form" reads, at 60 and 200 BPM. (3, 7) did until the
+  // deal (THE_CATALOGUE Task 2) gave it other songs, (3, 8) until Gate R2's shorter walks (CHORD_GRAMMAR Task 23)
+  // gave its opener an outro of its own, a chorusOutro before it, and a chorus of five chords, and (5, -11) until the
+  // bands (CHORD_GRAMMAR Task 33) joined its opener direct and put the company behind the freelancer in its verse.
   useLocaleStore.getState().addLocale('pelagos', {
-    id: 'work-loop-integration-world', attenuationStyleId: 'pelagos', name: 'w', coordinates: { x: 5, y: -11 },
+    id: 'work-loop-integration-world', attenuationStyleId: 'pelagos', name: 'w', coordinates: { x: 2, y: 0 },
     dayStartTimestamp: 0, createdAtMeasure: 0, robots: [], actors: [], companies: [],
   });
   WORLD = placeDistrict('work-loop-integration-world');

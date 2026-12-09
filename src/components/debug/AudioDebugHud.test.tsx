@@ -209,11 +209,12 @@ describe('AudioDebugHud', () => {
         useLocaleStore.getState().setLocaleData(DEFAULT_LOCALE_ID, {
           song: {
             songIndex: 0,
-            section: { index: 1, start: 112, bars: 24, hold: 2, map: [50, 50], take: 1, groups: [{ ids: ['a1', 'a2'], from: 112, to: 135, weight: 1 }] },
+            // World 0:0's first chorus: index 2 since the bands (CHORD_GRAMMAR Task 33) lay a breath before it.
+            section: { index: 2, start: 112, bars: 24, hold: 2, map: [50, 50], take: 1, groups: [{ ids: ['a1', 'a2'], from: 112, to: 135, weight: 1 }] },
           },
         });
       });
-      expect(songText(container)).toMatch(/^song 0 · chorus 2\/\d+ · bar 1\/24 · hold 2 · out 2$/);
+      expect(songText(container)).toMatch(/^song 0 · chorus 3\/\d+ · bar 1\/24 · hold 2 · out 2$/);
     });
 
     it('shows a dash with no song on the locale', () => {

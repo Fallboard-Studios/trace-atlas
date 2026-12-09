@@ -304,9 +304,6 @@ export const WALK_REDRAWS_MAX = 20;
 /** The odds a song's intro is its chorus played plainer, and its outro the section before ended (§1.8). */
 export const INTRO_VARIANT_ODDS = 0.75;
 export const OUTRO_VARIANT_ODDS = 0.75;
-/** The band every walk, key move and join uses until the dial exists (the plan's Open Question 16). Removed at the
- *  plan's Task 33, when each section reads its own band. */
-export const BAND_UNTIL_DIAL = 'high';
 
 // ========================================
 // HOW BUSY (docs/specs/HOW_BUSY.md §7.3)

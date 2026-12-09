@@ -10,8 +10,9 @@ built (every chord through `voiceChord`, the stone and the twelve rows gone; the
 reasons and recipe checks; the runs, in Results "Gate R3"), and Task 30 (the system docs and the sheet on the
 recipe); Gate R3 read by Crawford and his one strike built, Task 31 (`III7`'s flat nine back; Results "Gate R3
 decisions"); his review and PR still to come. Slice 4 begun before that merge, at his word: Task 32 (the dial
-read, `songOf` gaining bands, every chord read carrying them) on `feature/chord-dial`, stacked on
-`feature/chord-recipe`; next, Task 33.** Before that: Phases 2
+read, `songOf` gaining bands, every chord read carrying them) and Task 33 (the bands applied: distance, colours,
+key steps, kept odds, breath; `BAND_UNTIL_DIAL` gone) on `feature/chord-dial`, stacked on `feature/chord-recipe`;
+next, Task 34.** Before that: Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
 Checkpoints A to D reviewed with Crawford and his strikes built (Task 23, Results "Gate R2 decisions"). Phase 2 found four things for
 him, each in its task's "As built": two moves added so `VI` and `II7` can be reached (Task 5); every pair of keys
@@ -1914,7 +1915,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   reads moves with the bands yet; `nextPlace` and `openSong` likewise, not run). Full suite: 388 files, 16,176
   passed, 1 skipped, exit 0. Types clean; lint 0 errors, the 4 known warnings.
 
-- [ ] **Task 33: `songForm.ts`, `chordWalk.ts`, `constants/index.ts` — the bands applied; `BAND_UNTIL_DIAL` goes**
+- [x] **Task 33: `songForm.ts`, `chordWalk.ts`, `constants/index.ts` — the bands applied; `BAND_UNTIL_DIAL` goes**
 
   **Description:** Each section's `band` from Task 32 drives its walk's distance (`DISTANCE_BY_BAND`), its colours
   (`COLOURS_BY_BAND`: 1, a draw of 1 or 2 on the walk stream, 2; the intro variant at 1 always), its key move at a join
@@ -1928,18 +1929,18 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   distance 0 or 1 and every chord has one colour (fails: `high` admits `bVI` and two colours).
 
   **Acceptance criteria:**
-  - [ ] Over the grid under Classic: every role of every walk is within its section's band's distance; every
+  - [x] Over the grid under Classic: every role of every walk is within its section's band's distance; every
         chord's distinct-note count matches its colours (four at one, five at two); every key move is within its
         band's steps and shares a chord; the low band never moves a key; the intro variant has one colour at every
         band.
-  - [ ] Under each of the thirteen themes' bands (`songBandsOf` of each), every check of the sweep holds on the
+  - [x] Under each of the thirteen themes' bands (`songBandsOf` of each), every check of the sweep holds on the
         grid (a case iterates the themes' band tables through `sweepChecks`); a `fall` theme's opener is richer
         early than late (its first chorus's colours ≥ its last section's).
-  - [ ] `BAND_UNTIL_DIAL` is gone; `npm run build:types` is clean.
-  - [ ] Mutant: the breath odds read by the leaving band.
+  - [x] `BAND_UNTIL_DIAL` is gone; `npm run build:types` is clean.
+  - [x] Mutant: the breath odds read by the leaving band.
 
   **Verification:**
-  - [ ] The song files pass, each moved pin named.
+  - [x] The song files pass, each moved pin named.
 
   **Dependencies:** Task 32.
 
@@ -1947,6 +1948,83 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `src/engine/chordWalk.test.ts`, `src/constants/index.ts`, and the song files whose pins move
 
   **Estimated scope:** M
+
+  **As built:** On `feature/chord-dial`, stacked on `feature/chord-recipe` as Task 32. The code lives in
+  `songWalks.ts` and `songForm.ts`; `chordWalk.ts` needed no change (`walkOf`, `keyMove`, `connectorOf` and
+  `breathOf` already took the band). `songFrom` now reads each section's dial and band first (`dialOf`, `bandOf`; Task
+  32's `withDials` is gone), then walks the place in those bands (`walksFor(worldKey, place, shape, bands)`), so the
+  walks are the song's in the bands asked and no longer kept on the setlist's `Drawn`. The setlist's alike check
+  compares songs under Classic's bands (its draws read no bands, OQ19). `SongSection.colours` (optional, set with
+  `dial`). With no song, `chordAt` plays `I` in C at two colours (`NO_SONG_COLOURS`). The sweep reads songs in bands
+  (`sweepSong`, `sweepWorld`, `sweepWorlds` gain `bands?`), `SweepSection.band`, and its key check reads the arriving
+  type's band. The rules as built:
+  - **A type's walk and key move read the lowest band among the shape's sections of that type** (`walkBand`), the
+    answer to Task 32's item: a type is walked once a song, so a walk two sections share keeps inside each one's band.
+    A type the shape lacks (the bridge walked for the key chain alone) reads high.
+  - **Colours are a section's own:** its band's, the mid band's one or two drawn once a type a song on the type's
+    walk stream after its walk (`colourDraw`; the outro variant draws on its stream after the variant draw), so two
+    mid choruses of a song match; the intro variant at one always (`coloursOf`). The ending chorus stands at the
+    outro's place and band with the chorus's draw.
+  - **A connector** stands at the dial, band and colours of the section it leads into; its search band and breath
+    odds are that section's.
+  - The live docs still name the removed constants (`HARMONY_SYSTEM.md` lines 90 and 177, `SONG_SYSTEM.md` 54, 289,
+    291 and 911, the sheet's 84 and 88): Task 39's.
+
+  Things for Crawford at Gate R4:
+  - **A theme changed on a paused world reaches the chords at once, not from the next section laid.** `chordAt`
+    reads the song in the env's bands on every bar, and the section playing keeps only its index, so on resume the
+    playing section plays the new song's chords at that index; where the new bands lay other connectors that index
+    can be another type (its laid bars and groups stay). The description's "from the next section laid" needs a laid
+    section to remember its bands (a field on `SongState`, which the locale saves): a state change, not made. The
+    maps behave as described.
+  - **A copy plays its source's roles, past its own band where it sits lower:** an intro playing the chorus's, an
+    outro playing the section before's, the ending chorus. The grid case checks a copy against its source's band.
+  - **No shipped theme falls on every song** (the most, `themes.ts` line 294, four in ten), so the "a `fall` theme
+    opens rich" case builds a falling `SongBands` (fall weight 1) rather than naming a theme.
+  - A switched connector's pivot chord is filtered by the band in the key it is written in; its reading in the
+    arriving key is not (the review's note): every written role is inside its band.
+
+  **Pins moved** (old to new):
+  - `songForm.test.ts`: world 12:68's setlist re-pinned (song 0 gains a `chorusOutro vi7 ii7` and a `verseOutro I
+    vi7`, its verse `V I Isus IV vi7` to `iii7 vi7 I IV ii7`; song 1 rewalked, its intro and chorus in D, a
+    `verseIntro` breath, the `verseOutro` `G→D · V IV`; song 2's intro `IV bVII I` to `IV Isus I`, a `verseIntro` and
+    `verseOutro`, its verse `V IV V vi7` to `IV ii7 V7 I`, its bridge `Db · bVI bIII I V7` to `E · bV7 vi7 I ii7`
+    behind a `chorusOutro B→E · bVII IV`, the `chorusIntro` gone; song 3 gains a `verseOutro I vi7`). The spell
+    fixture from world -64:-114 (its opener now walked with no connector) to -89:171, every spell re-pinned (the
+    intro 100-123, the chorus 124-159 with A and B, the freelancers to 146, the verse 164-199 with B and A from 175,
+    the gap 252-253, song 1 from 254). The joins' oracle reads the arriving band and colours; a join that comes again
+    is the same where its band and colours are too; Trench's songs move music now, and `chordAt` under Trench reads
+    Trench's chords; a theme's laid bars are its songs'; song 0 in the bridge shape keeps the opener's verse and
+    chorus only where their bands are.
+  - `chordSweep.test.ts`: Kryndara's opener from six sections to eight (a `chorusOutro` and a `verseOutro`); the
+    slot reasons read each section's colours; the key check's fixture reads the high band.
+  - `hudLines.test.ts`: the forced connector's case from world 0:0's song 2 to song 1 (song 2 now has no other
+    connector); the drawn opener's intro `1/5` to `1/7`. `AudioDebugHud.test.tsx`: world 0:0's first chorus from index
+    1 to 2 (`chorus 2/` to `chorus 3/`).
+  - `workLoop.integration.test.ts`: the world from (5, -11) to (2, 0), whose opener lays the old shape; every pin
+    stands.
+  - `robotSystems.test.ts`: the spell fixture from -64:-114 to -89:171, as `songForm.test.ts`; every measure
+    re-derived (the freelancers leave the chorus on 146 and sit out the verse to the last chorus, 204; company A joins
+    the verse on 175; company B runs 124-251; the gap 252; song 1 254; the replay to 266).
+  - `AudioEngine.test.ts`: `testLocale`'s gap from index 5 to 6 (a `chorusOutro` before its verse); the live tick and
+    the engine (HOW_BUSY Task 30) from -64:-114 to 115:129, whose opener has two joins with a fade (company A in the
+    intro on 111, the freelancers back into the verse on 173) and the freelancers leaving the chorus on 151 (-89:171's
+    join does not fade); the note cloud's chord change on world 0:0 from `G#4` to `Bb4` (its intro now `IV bVII IV V`
+    in Ab).
+
+  RED, proven by stashing the source with the new cases in place: the five cases of "the bands applied" failed (the
+  flat-at-10 world's intro walked `bVII`, distance 2, in the low band), and pass with it. Mutants, a scratchpad
+  harness: 14 run, 14 killed (the breath odds read by the leaving band, the plan's; the connector's search by the
+  leaving band; the chorus's key move by the verse's band; `walkBand` the highest of a type's bands; the mid band
+  always two colours; the intro variant at its band's colours; a connector at the colours of the section it leaves;
+  the ending chorus at the last chorus's place, not the outro's; the sweep's key check by the section's own band;
+  `chordAt`, the lay, `nextPlace` and `openSong` without their bands, Task 32's two survivors among them; the outro
+  variant with no colour draw). Two survived the first run, `openSong` without its bands and the outro variant with
+  no colour draw, and two cases were added that kill them: a pinned world opens on the type it names in the song of
+  the env's bands, and every kind of mid section plays at one colour and at two over the grid. The lay without its
+  bands hangs its describe (the lay and `nextPlace` read different songs, so the step never lands); a run filtered
+  to one case fails it. Full suite: 388 files, 16,197 passed, 1 skipped, exit 0. Types clean; lint 0 errors, the 4
+  known warnings.
 
 - [ ] **Task 34: `harmonySystem.ts`, `songForm.ts` — the voice-led back slots**
 

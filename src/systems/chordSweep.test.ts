@@ -18,11 +18,13 @@ import {
   type SweepWorld,
 } from './chordSweep';
 import { SIM_SEED_COORDS } from './lifecycleSim';
+import { THEME_IDS } from '../data/bands/themes';
+import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
 import { fifthsBetween, labelOf, sharesChord } from '../engine/chordWalk';
 import { voiceChord } from '../engine/harmonySystem';
 import { holdFor, setlistSize, songOf } from '../engine/songForm';
 import { KEYS, ROLES, roleOf, type KeyName, type Quality } from '../data/chordRoles';
-import { BAND_UNTIL_DIAL, KEY_STEPS_BY_BAND } from '../constants';
+import { KEY_STEPS_BY_BAND } from '../constants';
 import { worldKeyOf } from '../utils/worldKey';
 
 /** Every check at 0. */
@@ -85,16 +87,25 @@ const chordAt = (role: string, key: KeyName, place: number): SweepChord => {
 };
 
 describe('sweepSong (Task 1)', () => {
-  it('gives the opener of Kryndara as its six sections, the join included, each labelled by its written progression and its chords as built', () => {
+  it('gives the opener of Kryndara as its eight sections, the joins included, each labelled by its written progression and its chords as built', () => {
     const song = songOf(KRYNDARA, 0);
     const swept = sweepSong(KRYNDARA, 0);
     expect(swept.worldKey).toBe(KRYNDARA);
     expect(swept.songIndex).toBe(0);
     expect(swept.shapeId).toBe('opener');
     expect(swept.ending).toBe(song.ending);
-    // The opener's five, and the connector its joins lay (CHORD_GRAMMAR §1.7; the verse's join to the chorus is
-    // direct since Gate R2, vi7 → III7).
-    expect(swept.sections.map((s) => s.type)).toEqual(['intro', 'chorusIntro', 'chorus', 'verse', 'chorus', 'outro']);
+    // The opener's five, and the connectors its joins lay (CHORD_GRAMMAR §1.7): since the bands (Task 33) its verse
+    // walks in mid, breathed into from the chorus and joined to the chorus after it by a needed one.
+    expect(swept.sections.map((s) => s.type)).toEqual([
+      'intro',
+      'chorusIntro',
+      'chorus',
+      'chorusOutro',
+      'verse',
+      'verseOutro',
+      'chorus',
+      'outro',
+    ]);
     expect(swept.sections.map((s) => s.label)).toEqual(song.sections.map((s) => labelOf(s.type, s.written)));
     expect(swept.sections[0].label).toMatch(/^intro in [A-G]b? · /);
     expect(swept.sections.map((s) => s.passes)).toEqual(song.sections.map((s) => s.passes));
@@ -205,6 +216,17 @@ describe('sweepChecks (Task 1)', () => {
       sweepWorld(key).songs.flatMap((song) => sweepChecks(song))
     );
     expect(faults).toEqual([]);
+  });
+
+  // CHORD_GRAMMAR Task 33: the bands walk the songs, so each theme's song bands lay songs of their own.
+  it.each(THEME_IDS.filter((theme) => theme !== 'classic'))('lists nothing on the grid in the %s theme s song bands', (theme) => {
+    const bands = songBandsOf(resolveBands(theme, {}));
+    const keys = SIM_SEED_COORDS.map(worldKeyOf);
+    const faults = keys.flatMap((key) => sweepWorld(key, bands).songs.flatMap((song) => sweepChecks(song)));
+    expect(faults).toEqual([]);
+    // Not vacuous: the theme's songs are not Classic's.
+    const differs = keys.some((key) => JSON.stringify(sweepWorld(key, bands)) !== JSON.stringify(sweepWorld(key)));
+    expect(differs).toBe(true);
   });
 
   it('lists nothing on a song of chords as the recipe voices them', () => {
@@ -337,7 +359,7 @@ function frozen<T>(value: T): T {
 describe('sweepWorlds (Task 2)', () => {
   it('sweeps each key in the order given', () => {
     const keys = ['-84:131', KRYNDARA];
-    expect(sweepWorlds(keys)).toEqual(keys.map(sweepWorld));
+    expect(sweepWorlds(keys)).toEqual(keys.map((key) => sweepWorld(key)));
     expect(sweepWorlds([])).toEqual([]);
   });
 });
@@ -719,7 +741,8 @@ describe('sweepChecks: the walk slice checks (Task 19)', () => {
   });
 
   it('a key move further round the circle of fifths than the band allows fails key alone, on the first chord', () => {
-    const max = KEY_STEPS_BY_BAND[BAND_UNTIL_DIAL];
+    // A section with no band (a fixture's) reads the high band, the widest.
+    const max = KEY_STEPS_BY_BAND.high;
     expect(fifthsBetween('Gb', 'C')).toBeGreaterThan(max);
     const faults = sweepChecks(walkSong(1, 'two-verses', [cleanChorus(undefined, { keyFrom: 'Gb' })]));
     expect(faults.map((f) => [f.check, f.section, f.chord])).toEqual([['key', 1, 0]]);
@@ -727,6 +750,22 @@ describe('sweepChecks: the walk slice checks (Task 19)', () => {
     // Within the band and sharing a chord: no fault.
     expect(sharesChord('F', 'C')).toBe(true);
     expect(faultsOf(walkSong(1, 'two-verses', [cleanChorus(undefined, { keyFrom: 'F' })]))).toEqual([]);
+  });
+
+  it('reads a key move by its type s band, the lowest of its own sections, the ending chorus aside (CHORD_GRAMMAR Task 33)', () => {
+    // F→C is one step round the circle of fifths: inside mid and high, over low's none.
+    expect(fifthsBetween('F', 'C')).toBe(1);
+    expect([KEY_STEPS_BY_BAND.low, KEY_STEPS_BY_BAND.mid]).toEqual([0, 1]);
+    const chorus = (band: 'low' | 'mid' | 'high', more: Partial<SweepSection> = {}) =>
+      cleanChorus(undefined, { keyFrom: 'F', band, ...more });
+    expect(faultsOf(walkSong(1, 'two-verses', [chorus('mid')]))).toEqual([]);
+    expect(faultsOf(walkSong(1, 'two-verses', [chorus('low')]))).toEqual([{ check: 'key', section: 1, chord: 0 }]);
+    // A high chorus and a low one share one walk and one key: the low one rules, so both fail.
+    const mixed = sweepChecks(walkSong(1, 'two-verses', [chorus('high'), chorus('low')]));
+    expect(mixed.map((f) => [f.check, f.section])).toEqual([['key', 1], ['key', 2]]);
+    expect(mixed[0].detail).toContain('in the low band');
+    // The ending chorus copies the chorus at the outro's place: its low band reads nothing of the key move.
+    expect(faultsOf(walkSong(1, 'two-verses', [chorus('mid'), chorus('low', { ending: 'thin', passes: 1 })]))).toEqual([]);
   });
 
   it('a chord that repeats the one before it fails repeat alone, not move as well', () => {
@@ -931,22 +970,24 @@ describe('slotReasons (Task 28)', () => {
 });
 
 describe('sweepSong gives each chord its reasons (Task 28)', () => {
-  it('names every slot of every chord of the grid worlds by its recipe, the chorus-plainer intros at one colour', () => {
+  it('names every slot of every chord of the grid worlds by its recipe, at its section s colours (Task 33)', () => {
     const keys = SIM_SEED_COORDS.map(worldKeyOf).slice(0, 30);
-    let plainer = 0;
+    const seen = { 1: 0, 2: 0, plainer: 0 };
     for (const key of keys) {
       for (const song of sweepWorld(key).songs) {
-        for (const section of song.sections) {
+        const colours = songOf(key, song.songIndex).sections.map((s) => s.colours!);
+        song.sections.forEach((section, i) => {
           for (const chord of section.chords) {
             const quality = roleOf(chord.role)!.quality;
             const label = `${key} song ${song.songIndex} ${section.label} ${chord.role}`;
-            expect(chord.reasons, label).toEqual(section.variant === 'chorus' ? AT_ONE[quality] : AT_TWO[quality]);
+            expect(chord.reasons, label).toEqual(colours[i] === 1 ? AT_ONE[quality] : AT_TWO[quality]);
           }
-          if (section.variant === 'chorus') plainer++;
-        }
+          seen[colours[i]] += 1;
+          if (section.variant === 'chorus') seen.plainer += 1;
+        });
       }
     }
-    expect(plainer).toBeGreaterThan(0);
+    expect(Math.min(seen[1], seen[2], seen.plainer)).toBeGreaterThan(0);
   });
 });
 
