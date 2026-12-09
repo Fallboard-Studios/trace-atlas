@@ -1790,7 +1790,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
     `specs/AUDIO_OUTPUT_DIAGNOSTIC.md`.
 
 ### Checkpoint E = Gate R3: the voicings (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
 - [ ] The sweep rerun; his read judges the voicings: a recipe line, a colour, a spelling. Strikes are edits to
       `voiceChord`'s recipe table and the sweep is rerun until clean.
 - [ ] Reviewed with Crawford; his PR; merge before slice 4 branches.
@@ -2362,6 +2362,14 @@ every song shorter since, so `main` was measured again beside the recipe.
 `songOf` is about 7 % more at the mean and 4 % at the median (the recipe voices each chord once, inside the memoised
 `songOf`); the longest is one cold world's and moves by a millisecond either way between runs. The chord a step reads
 is the same within the runs' spread: `chordAt` reads a built chord and voices nothing. No bar: reported.
+
+**Checkpoint E** (2026-12-08, the branch at 20c047dc, Task 30). `npm run build:types` clean (app and sketch);
+`npm run lint` 0 errors, 4 warnings (`react-refresh/only-export-components` in `Scenery.tsx` and `gemShape.tsx`,
+files the branch does not touch); `npm test` 388 files, 16,150 tests, 16,149 passed and 1 skipped, exit 0, no
+unhandled errors; `npm run build` exit 0 (the bundle's usual over-500 kB chunk note). The sweep rerun: the same as
+Task 29's above to the digit (103 worlds, 458 songs, 0 checks failed, no marks; connectors 849, key changes 198), as
+it must be, since only docs changed since. Its read, and the review, are Crawford's: the two boxes after the first are
+left for him.
 
 ## Risks and Mitigations
 
