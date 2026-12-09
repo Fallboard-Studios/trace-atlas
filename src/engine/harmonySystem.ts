@@ -148,30 +148,78 @@ export const QUALITY_SUFFIX: Readonly<Record<Quality, string>> = {
   sus: 'sus',
 };
 
-/**
- * Eight notes for `role` in `key` by its quality's recipe (docs/specs/CHORD_GRAMMAR.md §1.9): slots 0 to 2 the root,
- * the fifth and the third (the fourth for sus); slot 3 the first colour; slot 4 the second colour at two `colours`,
- * the third (or fourth) again at one; slots 5 to 7 root, third (or fourth), fifth. All five tones are spelt together
- * by spellChord, so a chord's spelling and name hold at either number of colours. Every slot is a chord tone. `from`
- * is the caller's (the walk names the move). Throws on a role the table lacks. Pure.
- *
- * `_before`, the chord before, is accepted and not yet read: the back slots lead from it at the plan's Task 34.
- */
-export function voiceChord(
-  role: string,
-  key: KeyName,
-  colours: 1 | 2,
-  _before?: Pick<BuiltChord, 'notes'>,
-): Omit<BuiltChord, 'from'> {
+/** A chord's front slots, 0 to 4: their names and their pitch classes. */
+interface Front {
+  name: string;
+  front: readonly [string, string, string, string, string];
+  classes: readonly number[];
+}
+
+/** Each chord's front by role, key and colours, spelt once (a song's cycles lead the same chords round several times;
+ *  Task 34). At most the roles times the twelve keys times two entries. */
+const FRONTS = new Map<string, Front>();
+
+/** `role` in `key` at `colours` by its recipe (voiceChord): its name and its five front slots, the root, the fifth,
+ *  the third (or fourth), the first colour, and the second colour or the third (or fourth) again, with their pitch
+ *  classes. Throws on a role the table lacks. */
+function frontOf(role: string, key: KeyName, colours: 1 | 2): Front {
+  const id = `${role} ${key} ${colours}`;
+  const known = FRONTS.get(id);
+  if (known) return known;
   const r = roleOf(role);
   if (!r) throw new Error(`voiceChord: no role ${role}`);
   const root = mod12(pitchClass(key) + r.degree);
   const intervals = RECIPES[r.quality].map(([interval]) => interval);
   const [bass, fifth, third, first, second] = spellChord(root, intervals, key);
+  const front = [bass, fifth, third, first, colours === 2 ? second : third] as const;
+  const voiced = { name: `${bass}${QUALITY_SUFFIX[r.quality]}`, front, classes: front.map(pitchClass) };
+  FRONTS.set(id, voiced);
+  return voiced;
+}
+
+/**
+ * The tone of `front` nearest `held`, in semitones round the octave, the lower on a tie (docs/specs/CHORD_GRAMMAR.md
+ * §1.9: a voice-led back slot). The first slot that is nearest, so a class the front holds twice keeps one name.
+ */
+function nearestTone({ front, classes }: Front, held: string): string {
+  const from = pitchClass(held);
+  let nearest = 0;
+  let least = Infinity;
+  classes.forEach((pc, slot) => {
+    // Twice the distance, plus one where it is reached going up: a tie (as far down as up) goes down.
+    const down = mod12(from - pc);
+    const cost = down <= 12 - down ? down * 2 : (12 - down) * 2 + 1;
+    if (cost < least) {
+      nearest = slot;
+      least = cost;
+    }
+  });
+  return front[nearest];
+}
+
+/**
+ * Eight notes for `role` in `key` by its quality's recipe (docs/specs/CHORD_GRAMMAR.md §1.9): slots 0 to 2 the root,
+ * the fifth and the third (the fourth for sus); slot 3 the first colour; slot 4 the second colour at two `colours`,
+ * the third (or fourth) again at one. Slots 5 to 7, the back slots, are voice-led from `before`: each takes the tone of
+ * slots 0 to 4 nearest the note the same slot held in `before` (its `notes[5..7]`, whatever they are), in semitones
+ * round the octave, a tie going down, so a repeated motif steps instead of leaping; with no `before`, root, third (or
+ * fourth), fifth. All five tones are spelt together by spellChord, so a chord's spelling and name hold at either
+ * number of colours, and a back slot takes its tone's name. Every slot is a chord tone. `from` is the caller's (the
+ * walk names the move). Throws on a role the table lacks. Pure.
+ */
+export function voiceChord(
+  role: string,
+  key: KeyName,
+  colours: 1 | 2,
+  before?: Pick<BuiltChord, 'notes'>,
+): Omit<BuiltChord, 'from'> {
+  const voiced = frontOf(role, key, colours);
+  const [bass, fifth, third, first, last] = voiced.front;
+  const [five, six, seven] = before ? before.notes.slice(5, 8).map((held) => nearestTone(voiced, held)) : [bass, third, fifth];
   return {
     role,
-    name: `${bass}${QUALITY_SUFFIX[r.quality]}`,
-    notes: [bass, fifth, third, first, colours === 2 ? second : third, bass, third, fifth],
+    name: voiced.name,
+    notes: [bass, fifth, third, first, last, five, six, seven],
     tones: [true, true, true, true, true, true, true, true],
   };
 }

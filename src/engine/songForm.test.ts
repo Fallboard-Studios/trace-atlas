@@ -30,6 +30,7 @@ import { placeName, sectionMapsOf, songMapOf, type MapSection } from './songMap'
 import { breathOf, concrete, connectorOf, connectorTypeOf, fifthsBetween, labelOf, parseWritten, sharesChord } from './chordWalk';
 import { pitchClass, voiceChord } from './harmonySystem';
 import { borrowGroups, endingGroups, groupsOutOn, layGroups } from './sectionGroups';
+import { sectionOf as sectionFrom } from './songWalks';
 import { CLASSIC } from '../data/bands/classic';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
 import type { SongBands } from '../data/bands/bandKeys';
@@ -270,14 +271,27 @@ function roleBefore(song: Song, i: number, c: number): string {
   return before[before.length - 1];
 }
 
+/** The chord chord `c` of section `i` of `song` is led from (CHORD_GRAMMAR §1.9, Task 34): the chord before it in the
+ *  section, round from the last for a drawn section (its cycle), the section before's last for a connector's first. */
+function chordBefore(song: Song, i: number, c: number): BuiltChord {
+  const { chords } = song.sections[i];
+  if (c > 0) return chords[c - 1];
+  if (!song.sections[i].connector) return chords[chords.length - 1];
+  const before = song.sections[i - 1].chords;
+  return before[before.length - 1];
+}
+
+/** A chord's back slots, slots 5 to 7, as one string. */
+const backOf = (chord: Pick<BuiltChord, 'notes'>) => chord.notes.slice(5).join(' ');
+
 describe('every chord through the recipe (CHORD_GRAMMAR Task 26)', () => {
-  it('voices every chord of every section of world 12:68 s opener as voiceChord gives its role in its key at its colours', () => {
+  it('voices every chord of every section of world 12:68 s opener as voiceChord gives its role in its key at its colours, led from the chord before', () => {
     const opener = songOf('12:68', 0);
     opener.sections.forEach((section, i) => {
       section.chords.forEach((chord, c) => {
         const { from: _from, ...voiced } = chord;
         expect(voiced, `#${i} ${section.type} chord ${c}`).toEqual(
-          voiceChord(section.written.roles[c], keyOfChord(section, c), coloursOf(section)),
+          voiceChord(section.written.roles[c], keyOfChord(section, c), coloursOf(section), chordBefore(opener, i, c)),
         );
       });
     });
@@ -285,8 +299,10 @@ describe('every chord through the recipe (CHORD_GRAMMAR Task 26)', () => {
     expect(opener.sections.some((s) => s.connector)).toBe(true);
   });
 
-  it('voices every chord of every grid song the same way, each named by its move, never a transposed row', () => {
-    const seen = { chords: 0, plainer: 0, switched: 0, connectors: 0 };
+  // Task 34 (CHORD_GRAMMAR §1.9): the back slots lead from the chord before, each section's first chord from its own
+  // last (the cycle) and each connector's first from the chord it leaves; recomputed here and compared.
+  it('voices every chord of every grid song the same way, led from the chord before, each named by its move, never a transposed row', () => {
+    const seen = { chords: 0, plainer: 0, switched: 0, connectors: 0, cycled: 0, ledIn: 0 };
     for (const key of WORLD_KEYS) {
       songsOf(key).forEach((song, n) => {
         song.sections.forEach((section, i) => {
@@ -296,18 +312,26 @@ describe('every chord through the recipe (CHORD_GRAMMAR Task 26)', () => {
           section.chords.forEach((chord, c) => {
             const where = `${key} song ${n} #${i} ${section.type} chord ${c}`;
             const { from, ...voiced } = chord;
-            expect(voiced, where).toEqual(voiceChord(section.written.roles[c], keyOfChord(section, c), coloursOf(section)));
-            expect(from, where).toBe(`${roleBefore(song, i, c)} → ${section.written.roles[c]}`);
+            const role = section.written.roles[c];
+            const before = chordBefore(song, i, c);
+            expect(voiced, where).toEqual(voiceChord(role, keyOfChord(section, c), coloursOf(section), before));
+            expect(from, where).toBe(`${roleBefore(song, i, c)} → ${role}`);
             seen.chords += 1;
           });
+          // The lead reaches the first chord: off root, third, fifth where the chord it is led from moves it.
+          const plain = voiceChord(section.written.roles[0], keyOfChord(section, 0), coloursOf(section));
+          if (backOf(section.chords[0]) !== backOf(plain)) seen[section.connector ? 'ledIn' : 'cycled'] += 1;
         });
       });
     }
-    // Every case met: intros borrowed from the chorus, connectors, and connectors that switch key part way.
+    // Every case met: intros borrowed from the chorus, connectors, connectors that switch key part way, and first
+    // chords the lead moves, of sections (round the cycle) and of connectors (from the chord they leave).
     expect(seen.plainer).toBeGreaterThan(0);
     expect(seen.connectors).toBeGreaterThan(0);
     expect(seen.switched).toBeGreaterThan(0);
     expect(seen.chords).toBeGreaterThan(1000);
+    expect(seen.cycled).toBeGreaterThan(100);
+    expect(seen.ledIn).toBeGreaterThan(10);
   });
 
   // Pinned at Task 23 on the walk slice's one band; re-pinned at Task 33, each section in its own band: song 0's verse
@@ -356,6 +380,36 @@ describe('every chord through the recipe (CHORD_GRAMMAR Task 26)', () => {
       'verseOutro in F · I vi7',
       'chorus in F · V vi7 III7 ii7 IV bVII',
     ]);
+  });
+});
+
+// Task 34 (CHORD_GRAMMAR §1.9): a section's chords are led one from the next and its first from its last, so a pass
+// flows into the next. The first leads from a last that was itself led from it, so the cycle is gone round again until
+// the first chord comes back as it went in; one that never does plays its first chord as a chord with no predecessor.
+describe('a section s back slots led round its cycle (CHORD_GRAMMAR §1.9, Task 34)', () => {
+  const LOW = { dial: 10, band: 'low' as DialBand };
+  const backs = (section: SongSection) => section.chords.map(backOf);
+
+  it('goes round again until the first chord comes back as it went in: I V in C at one colour plays C D G, then B D G', () => {
+    // From root, third, fifth (C E G) the V takes B D G, which leads the I to C D G; round again the V from C D G is
+    // B D G once more, and the I from it C D G: settled.
+    const section = sectionFrom('verse', { written: { key: 'C', roles: ['I', 'V'] } }, 2, LOW);
+    expect(section.colours).toBe(1);
+    expect(backs(section)).toEqual(['C D G', 'B D G']);
+    expect(backOf(voiceChord('I', 'C', 1, section.chords[1]))).toBe('C D G');
+  });
+
+  it('plays a cycle that never comes back with its first chord on root, third, fifth: I V bVII IV in C at one colour', () => {
+    // Round the cycle the I's back slots go C E G, G C E, E G C and C E G again: each slot drifts round the octave a
+    // third of the way a pass and never settles. So the I is voiced as with no chord before, the rest led from it, and
+    // the cycle's lead breaks at the top.
+    const section = sectionFrom('verse', { written: { key: 'C', roles: ['I', 'V', 'bVII', 'IV'] } }, 2, LOW);
+    expect(backs(section)).toEqual(['C E G', 'B D G', 'Bb D F', 'A C F']);
+    expect(backOf(voiceChord('I', 'C', 1, section.chords[3]))).toBe('G C E');
+  });
+
+  it('keeps a one-chord section on its own tones', () => {
+    expect(backs(sectionFrom('verse', { written: { key: 'A', roles: ['ii7'] } }, 1, LOW))).toEqual(['B D F#']);
   });
 });
 
@@ -559,9 +613,30 @@ const ALL_TYPES = Object.keys(CAST_ROWS) as SectionType[];
 /** Chord `i` of `written` as a section voices it (CHORD_GRAMMAR §1.9, Task 26): the recipe's at `colours`, named by
  *  the move from the role before it in the section, the first from the last. */
 const builtFrom = (written: Written, i: number, colours: 1 | 2 = 2): BuiltChord => {
-  const { key, roles } = written;
-  return { ...voiceChord(roles[i], key, colours), from: `${roles[(i + roles.length - 1) % roles.length]} → ${roles[i]}` };
+  const { roles } = written;
+  return { ...playedOf(written, colours)[i], from: `${roles[(i + roles.length - 1) % roles.length]} → ${roles[i]}` };
 };
+
+/** Passes played to hear a section's voicing settle: a back slot that settles does so within five rounds. */
+const PASSES_TO_SETTLE = 12;
+const played = new Map<string, Omit<BuiltChord, 'from'>[]>();
+
+/** A section's chords as the recipe voices `written` at `colours` (CHORD_GRAMMAR §1.9, Task 34), read by playing it:
+ *  pass after pass from root, third, fifth, each chord led from the one before, until a pass plays as the one before
+ *  it did. A cycle that never stops moving (a back slot drifting round the octave) is heard as its first pass. */
+function playedOf(written: Written, colours: 1 | 2): Omit<BuiltChord, 'from'>[] {
+  const id = `${written.key} ${written.roles.join(' ')} ${colours}`;
+  const known = played.get(id);
+  if (known) return known;
+  const { key, roles } = written;
+  const n = roles.length;
+  const heard: Omit<BuiltChord, 'from'>[] = [];
+  for (let k = 0; k < n * PASSES_TO_SETTLE; k += 1) heard.push(voiceChord(roles[k % n], key, colours, heard[k - 1]));
+  const last = heard.slice(-n);
+  const stopped = JSON.stringify(last) === JSON.stringify(heard.slice(-2 * n, -n));
+  played.set(id, stopped ? last : heard.slice(0, n));
+  return played.get(id)!;
+}
 
 /** Every song of the grid that plays a section of `type`, with its key and its first such section. */
 const withType = (type: SectionType) =>
@@ -901,11 +976,12 @@ describe('the joins (CHORD_GRAMMAR §1.7, Task 14)', () => {
           expect(connectorOf(last, to, concrete(b.written.roles[0], to), to, b.band!, () => 0, []), where).toBeUndefined();
           // It stands where the section it leads into stands on the dial, and is voiced at its colours (Task 33).
           expect([section.dial, section.band, section.colours], where).toEqual([b.dial, b.band, b.colours]);
-          // Its chords are its roles, each in the key its reading is in, led from the chord before it.
+          // Its chords are its roles, each in the key its reading is in, led from the chord before it: the first from
+          // the last chord of the section it leaves, its back slots too (Task 34).
           section.chords.forEach((chord, c) => {
             const keyOf = section.switched && c < section.switched.at ? section.switched.from : section.written.key;
             const before = c === 0 ? a.chords[a.chords.length - 1] : section.chords[c - 1];
-            expect(chord, `${where} chord ${c}`).toEqual({ ...voiceChord(roles[c], keyOf, b.colours!), from: `${before.role} → ${roles[c]}` });
+            expect(chord, `${where} chord ${c}`).toEqual({ ...voiceChord(roles[c], keyOf, b.colours!, before), from: `${before.role} → ${roles[c]}` });
           });
         });
       });
@@ -930,8 +1006,9 @@ describe('the joins (CHORD_GRAMMAR §1.7, Task 14)', () => {
           // The connector's music: its dial is the section's it leads into, which sits elsewhere in the song (Task 32).
           const between = next === b ? undefined : musicOf(next);
           // The join's stream is the two types' (§1.7), and the band it searches and breathes in the arriving
-          // section's, at its colours (Task 33): a join comes again as itself where those come again.
-          const join = `${labelOf(a.type, a.written)} → ${labelOf(b.type, b.written)} in ${b.band} at ${b.colours}`;
+          // section's, at its colours (Task 33); its first chord is led from the leaving section's last, voiced at
+          // that section's colours (Task 34): a join comes again as itself where those come again.
+          const join = `${labelOf(a.type, a.written)} at ${a.colours} → ${labelOf(b.type, b.written)} in ${b.band} at ${b.colours}`;
           if (byJoin.has(join)) {
             again += 1;
             expect(between, `${key} song ${n} ${join}`).toEqual(byJoin.get(join));
@@ -2415,11 +2492,13 @@ describe('songOf with a pin (THE_CATALOGUE §1.6, CHORD_GRAMMAR §1.13)', () => 
           expect([connector.type, connector.connector, connector.passes, connector.written, connector.switched], where).toEqual([
             'verseOutro', 'pinned', 1, typed, undefined,
           ]);
-          // Voiced by the recipe in A at the colours of the section it leads into, led from the verse's last chord.
+          // Voiced by the recipe in A at the colours of the section it leads into, led from the verse's last chord,
+          // its back slots too (Task 34).
           const colours = song.sections[i + 2].colours!;
           expect(connector.colours, where).toBe(colours);
-          const first = { ...voiceChord('ii7', 'A', colours), from: `${section.chords[section.chords.length - 1].role} → ii7` };
-          expect(connector.chords, where).toEqual([first, { ...voiceChord('V7', 'A', colours), from: 'ii7 → V7' }]);
+          const leaves = section.chords[section.chords.length - 1];
+          const first = { ...voiceChord('ii7', 'A', colours, leaves), from: `${leaves.role} → ii7` };
+          expect(connector.chords, where).toEqual([first, { ...voiceChord('V7', 'A', colours, first), from: 'ii7 → V7' }]);
           forced += 1;
         });
       });

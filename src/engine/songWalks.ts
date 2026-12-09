@@ -219,8 +219,8 @@ export interface DialReading {
 
 /**
  * `role` in `key` by the voicing recipe at `colours` (CHORD_GRAMMAR §1.9, voiceChord), its `from` the move from
- * `before`'s role (`vi7 → IV`), or 'first pick' with none. `before`'s notes, where it has them, are handed on for the
- * back slots' lead (the plan's Task 34).
+ * `before`'s role (`vi7 → IV`), or 'first pick' with none. `before`'s notes, where it has them, lead the back slots;
+ * with its role alone, root, third, fifth.
  */
 export function chordOf(
   role: string,
@@ -232,13 +232,32 @@ export function chordOf(
   return { ...voiced, from: before ? `${before.role} → ${role}` : 'first pick' };
 }
 
-/** The chords of `written` at `colours` (CHORD_GRAMMAR §1.9): each role voiced in its key, led from the chord before
- *  it, the first from the last (the cycle; only its role, until the back slots lead at Task 34). */
+/**
+ * The chords of `written` at `colours` (CHORD_GRAMMAR §1.9): each role voiced in its key, its back slots led from the
+ * chord before it, the first's from the last (the cycle, so a pass flows into the next). The first leads from a last
+ * that was itself led from it, so the cycle is gone round again, from the first as the last leads it, until the first
+ * comes back as it went in. A cycle whose back slots drift round the octave pass on pass comes back instead to a first
+ * it has already been, and never settles: its first chord is voiced as with no chord before (root, third, fifth), the
+ * rest led from it.
+ */
 function chordsOf(written: Written, colours: 1 | 2): BuiltChord[] {
   const { key, roles } = written;
-  const chords: BuiltChord[] = [];
-  roles.forEach((role, i) => chords.push(chordOf(role, key, colours, chords[i - 1] ?? { role: roles[roles.length - 1] })));
-  return chords;
+  const ledFrom = (first: BuiltChord) => {
+    const chords = [first];
+    roles.slice(1).forEach((role, i) => chords.push(chordOf(role, key, colours, chords[i])));
+    return chords;
+  };
+  const plain = ledFrom(chordOf(roles[0], key, colours, { role: roles[roles.length - 1] }));
+  const been = new Set<string>();
+  for (let chords = plain; ; ) {
+    const went = chords[0].notes.slice(5).join(' ');
+    been.add(went);
+    const first = chordOf(roles[0], key, colours, chords[chords.length - 1]);
+    const back = first.notes.slice(5).join(' ');
+    if (back === went) return chords;
+    if (been.has(back)) return plain;
+    chords = ledFrom(first);
+  }
 }
 
 /** Where a song is drawn: its world's key and its place in the setlist (0 the opener), which its joins' streams are

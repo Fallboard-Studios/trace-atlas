@@ -11,8 +11,9 @@ reasons and recipe checks; the runs, in Results "Gate R3"), and Task 30 (the sys
 recipe); Gate R3 read by Crawford and his one strike built, Task 31 (`III7`'s flat nine back; Results "Gate R3
 decisions"); his review and PR still to come. Slice 4 begun before that merge, at his word: Task 32 (the dial
 read, `songOf` gaining bands, every chord read carrying them) and Task 33 (the bands applied: distance, colours,
-key steps, kept odds, breath; `BAND_UNTIL_DIAL` gone) on `feature/chord-dial`, stacked on `feature/chord-recipe`;
-next, Task 34.** Before that: Phases 2
+key steps, kept odds, breath; `BAND_UNTIL_DIAL` gone) and Task 34 (the voice-led back slots, each section's cycle gone
+round until it settles) on `feature/chord-dial`, stacked on `feature/chord-recipe`; next, Task 35.** Before that:
+Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
 Checkpoints A to D reviewed with Crawford and his strikes built (Task 23, Results "Gate R2 decisions"). Phase 2 found four things for
 him, each in its task's "As built": two moves added so `VI` and `II7` can be reached (Task 5); every pair of keys
@@ -2038,15 +2039,15 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   not G (fails: root today).
 
   **Acceptance criteria:**
-  - [ ] From C major to G major the back slots are `B D G` (C→B, E→D, G→G); a tie goes down (from D to a chord with
+  - [x] From C major to G major the back slots are `B D G` (C→B, E→D, G→G); a tie goes down (from D to a chord with
         tones C and E, slot takes C); every back slot is still a chord tone in the scale; with no `before`, root,
         third, fifth.
-  - [ ] Over the grid every section's first chord's back slots are led from its last chord's, and every connector's
+  - [x] Over the grid every section's first chord's back slots are led from its last chord's, and every connector's
         first from the chord it leaves (a case recomputes and compares).
-  - [ ] Mutant: ties upward.
+  - [x] Mutant: ties upward.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/harmonySystem.test.ts src/engine/songForm.test.ts` passes; the song files pass,
+  - [x] `npx vitest run src/engine/harmonySystem.test.ts src/engine/songForm.test.ts` passes; the song files pass,
         moved pins named.
 
   **Dependencies:** Task 33.
@@ -2055,6 +2056,72 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `src/engine/songForm.test.ts`, and the song files whose pins move
 
   **Estimated scope:** S
+
+  **As built:** On `feature/chord-dial`, stacked on `feature/chord-recipe` as Tasks 32 and 33. `voiceChord`'s back
+  slots each take the tone of slots 0 to 4 nearest the note the same slot held in `before` (its `notes[5..7]`,
+  whatever they are), round the octave, a tie going down (`nearestTone`), and take that tone's spelling; with no
+  `before`, root, third, fifth. The chords are built in `songWalks.ts` (not `songForm.ts`): `chordOf` already handed
+  `before`'s notes on, and a connector's chords (searched and pinned) were already handed the chord before them, so
+  the one change there is `chordsOf`, a section's chords. **Past the plan, for speed:** going round a cycle voices
+  its chords several times, and the first full run timed out three of `songForm.test.ts`'s 3,000-key sweeps (and a
+  sweep of my own) at 5 s: `songOf` had gone from about 245 µs a song to about 395 (a scratchpad timing over 600 fresh
+  keys' openers and four songs, best of three, HEAD in a worktree beside it). `voiceChord` now spells a role's front
+  once per key and colours (`frontOf`, a memo of at most 408 entries: its name, slots 0 to 4 and their pitch classes)
+  and leads the back slots on top; `songOf` is back to about 253 µs against HEAD's 237 to 254, and the three sweeps
+  run alone at 2.90, 2.18 and 2.26 s against HEAD's 2.64, 2.06 and 2.11. My own sweep now lists its faults and checks
+  the list once (87 ms). Things for Crawford at Gate R4:
+  - **The cycle is circular, so it is gone round until it settles.** A section's first chord leads from its last,
+    which was led, through the rest, from the first. `chordsOf` voices the chain from a plain first chord, leads the
+    first again from the last, and goes round again until the first comes back as it went in. Every grid section
+    does (a scratchpad probe over the 121 worlds' openers and four songs, 3,187 sections: 1,348 at once, 1,431 after
+    one round, 368 after two, 40 after three). **Some cycles never settle:** 739 of the 107,000-odd progressions of
+    two to four roles in C searched, at one colour (`I V bVII IV`: round the cycle the I's back slots go `C E G`,
+    `G C E`, `E G C`, `C E G`, each slot drifting a third of the way round the octave a pass). None is drawn on the
+    grid today. Such a section plays its first chord as with no chord before (root, third, fifth), the rest led from
+    it, so its lead breaks at the top of each pass. **My fill-in;** the other reading is the first led from the last
+    once and the rest left as led from the plain first, which breaks the lead between the first and second chords
+    instead.
+  - **The description's "the first chord of a section after a connector from the connector's last" is not built.**
+    A section has one first chord for all its passes, and spec §1.9 and the criteria lead it from the section's own
+    last (the cycle). So the step into a section's first pass, from a connector or the section before, is not led.
+    Leading it would mean a first pass voiced apart from the rest, which `chordAt` would have to know: his call.
+  - **The criterion's `E→D` holds at one colour.** G major at two colours holds E (its sixth), so E stays: `B E G`.
+    Both are pinned.
+  - **Back slots take colours and can double.** `I V` in C at one colour settles on `C D G` for the I (the ninth in
+    slot 6) and `B D G` for the V; `vi7` from `G B D` at one colour takes `G C C`. A melody note stored in slot 5 to 7
+    now plays these. The ladder does not move (a back slot only repeats a tone of slots 0 to 4, and a rung is the
+    first slot of its class), nor the distinct count (four or five).
+  - **The sweep's reason on a back slot names the tone it is led to** (`ninth`, `root`), read off the notes, not spec
+    §1.15's `led from A`. Task 28's As built pointed `led from …` here, but this task's description names no sweep
+    change, and nor does Task 37's: not built, for his word or Task 37.
+  - The live docs still say the back slots are plain until Task 34 (`HARMONY_SYSTEM.md` line 16, the sheet's line
+    136, the spec's line 29): Task 39's.
+
+  **Pins moved:** no written note moved in any song file; the cases that compared a chord with `voiceChord` unled now
+  read the chord before. `songForm.test.ts`: `builtFrom` reads a section's chords off `playedOf`, the test's own
+  reading of the rule (played pass after pass from root, third, fifth until a pass plays as the one before; a cycle
+  that never stops, its first pass), for its four cases; Kryndara's opener and the grid compare each chord with
+  `voiceChord` led from `chordBefore` (the chord before it in the section, the section's last for its first, the
+  section left's last for a connector's first); the joins lead a connector's first from the chord it leaves; "lays
+  the same connector where a join comes again" keys the join on the leaving section's colours too (its last chord
+  leads the connector's first); the pinned `verseOutro` leads its `ii7` from the verse's last and its `V7` from the
+  `ii7`. `chordSweep.test.ts`: the two reasons cases read each back slot's reason off the front slot holding its note
+  (`reasonsAt`). `harmonySystem.test.ts`: "accepts a chord before and does not read it yet" gave way to the new
+  describe.
+
+  RED: `harmonySystem.test.ts` (C to B, not G; `B D G` at one colour and `B E G` at two; the tie down, D to C in Am7;
+  the back slots alone read, a bridge note held as any other; the front, the name and the marks unmoved; every role
+  in every key at both colours led from every chord in C and in G flat, each back slot checked against its own
+  reading of the nearest tone and the tie, the scale and the spelling), `songForm.test.ts` (the grid led from the
+  chord before, the cycles moved and the connectors led in counted; `I V` settling on `C D G`, `B D G`; `I V bVII IV`
+  never settling and played from root, third, fifth). Two cases passed at RED, as they should: root, third, fifth
+  with no chord before, and a one-chord section on its own tones. Mutants, a scratchpad harness: 12 run, 12 killed
+  (ties upward, the plan's; the back slots not led; led from the front slots of the chord before; the nearest going
+  down only; the cycle not gone round; the first re-led and the rest left as led from the plain first; a cycle that
+  never settles playing its last round; a connector's first, searched and pinned, not led from the chord it leaves;
+  `chordOf` handing no notes on; the front memo keyed without the colours, and without the key). Four of them were
+  run again on the memoised `voiceChord`'s lines and died again. Full suite: 388 files, 16,207 passed, 1 skipped, no
+  failures; exit 1 on one `onTaskUpdate` RPC timeout (backlog 66). Types clean; lint 0 errors, the 4 known warnings.
 
 - [ ] **Task 35: `harmonySystem.ts`, `songForm.ts`, `AudioEngine.ts` — the bridge column and the leaving row**
 

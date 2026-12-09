@@ -11,6 +11,7 @@ import {
   spellChord,
   stepInPalette,
   voiceChord,
+  type EighthNotes,
 } from './harmonySystem';
 
 // Every chord the app plays (CHORD_GRAMMAR Task 26): every role in every key at one and two colours, as voiceChord
@@ -374,7 +375,7 @@ describe('chordTones', () => {
 });
 
 // The recipe (spec §1.9; plan Task 25): slots 0 to 2 the skeleton, 3 and 4 the colours (one colour: slot 4 repeats
-// the third or fourth), 5 to 7 root, third, fifth until the voice-led back slots of Task 34.
+// the third or fourth), 5 to 7 root, third, fifth with no chord before (led from one: the describe after this).
 describe('voiceChord', () => {
   const COLOURS = [1, 2] as const;
 
@@ -448,11 +449,6 @@ describe('voiceChord', () => {
     expect(chord.leaving).toBeUndefined();
   });
 
-  it('accepts a chord before and does not read it yet (the back slots lead from it at Task 34)', () => {
-    const before = { ...voiceChord('V7', 'C', 2), from: 'first pick' };
-    expect(voiceChord('I', 'C', 2, before)).toEqual(voiceChord('I', 'C', 2));
-  });
-
   it('throws on a role the table lacks', () => {
     expect(() => voiceChord('vii', 'C', 2)).toThrow(/vii/);
     expect(() => voiceChord('constructor', 'C', 2)).toThrow();
@@ -488,6 +484,105 @@ describe('voiceChord', () => {
       }
     },
   );
+});
+
+// The voice-led back slots (spec §1.9; plan Task 34): given the chord before, each of slots 5 to 7 takes the tone of the
+// new chord nearest the note that slot held, in semitones round the octave, a tie going down; with none, root, third,
+// fifth (the describe before this).
+describe('voiceChord: the voice-led back slots (CHORD_GRAMMAR Task 34)', () => {
+  const COLOURS = [1, 2] as const;
+  const C_MAJOR = voiceChord('I', 'C', 2);
+  const mod12 = (n: number) => ((n % 12) + 12) % 12;
+  /** Semitones between two pitch classes the short way round the octave. */
+  const apart = (a: number, b: number) => Math.min(mod12(a - b), mod12(b - a));
+
+  it('leads slot 5 from C major (C G E D A C E G) to G major: C goes to B, not G', () => {
+    expect(C_MAJOR.notes).toEqual(['C', 'G', 'E', 'D', 'A', 'C', 'E', 'G']);
+    expect(voiceChord('V', 'C', 2, C_MAJOR).notes[5]).toBe('B');
+    expect(voiceChord('V', 'C', 1, C_MAJOR).notes[5]).toBe('B');
+  });
+
+  it('leads C E G to B D G into G major at one colour: C to B, E to D, G stays', () => {
+    expect(voiceChord('V', 'C', 1, C_MAJOR).notes).toEqual(['G', 'D', 'B', 'A', 'B', 'B', 'D', 'G']);
+  });
+
+  it('keeps E where G major at two colours holds it, its sixth: B E G', () => {
+    expect(voiceChord('V', 'C', 2, C_MAJOR).notes).toEqual(['G', 'D', 'B', 'A', 'E', 'B', 'E', 'G']);
+  });
+
+  it('goes down on a tie: D, two from C and two from E, takes C in A minor 7 at one colour', () => {
+    const g = voiceChord('V', 'C', 1);
+    expect(g.notes.slice(5)).toEqual(['G', 'B', 'D']);
+    // G stays; B takes C, one up, over A, two down; D is two from C and two from E, and goes down to C.
+    expect(voiceChord('vi7', 'C', 1, g).notes.slice(5)).toEqual(['G', 'C', 'C']);
+  });
+
+  it('leads from the back slots of the chord before alone, a note no chord tone of it held as any other', () => {
+    const behind: { notes: EighthNotes } = { notes: ['Ab', 'Eb', 'C', 'G', 'Bb', 'C', 'E', 'G'] };
+    expect(voiceChord('V', 'C', 1, behind).notes).toEqual(voiceChord('V', 'C', 1, C_MAJOR).notes);
+    // F# takes G, one up; C# takes D, one up, over B; G# is one from G and one from A, and goes down to G.
+    const bridged: { notes: EighthNotes } = { notes: ['C', 'G', 'E', 'D', 'A', 'F#', 'C#', 'G#'] };
+    expect(voiceChord('V', 'C', 1, bridged).notes.slice(5)).toEqual(['G', 'D', 'G']);
+  });
+
+  it('voices root, third, fifth in the back slots with no chord before', () => {
+    expect(voiceChord('V', 'C', 1).notes.slice(5)).toEqual(['G', 'B', 'D']);
+    expect(voiceChord('ii7', 'A', 2).notes.slice(5)).toEqual(['B', 'D', 'F#']);
+  });
+
+  it('leaves the front slots, the name and the marks as with no chord before', () => {
+    const led = voiceChord('ii7', 'C', 2, C_MAJOR);
+    const plain = voiceChord('ii7', 'C', 2);
+    expect(led.notes.slice(0, 5)).toEqual(plain.notes.slice(0, 5));
+    expect(led.name).toBe(plain.name);
+    expect(led.role).toBe('ii7');
+    expect(led.tones).toEqual([true, true, true, true, true, true, true, true]);
+    expect(led.leaving).toBeUndefined();
+    // Led from C major, Dm7 (D A F C G at two) moves C E G to C F G: C stays, E takes F, G stays.
+    expect(led.notes.slice(5)).toEqual(['C', 'F', 'G']);
+  });
+
+  it('keeps every back slot the nearest tone of the new chord, spelt as it spells it, the lower on a tie, in its scale: every role in every key at both colours, led from every chord in C and in G flat', () => {
+    const befores = (['C', 'Gb'] as const).flatMap((key) => ROLES.flatMap((role) => COLOURS.map((n) => voiceChord(role.name, key, n))));
+    // Some 25,000 chords: each fault is listed and the list checked once, so the sweep stays fast in a full run.
+    const faults: string[] = [];
+    let ties = 0;
+    let moved = 0;
+    for (const key of KEYS) {
+      for (const role of ROLES) {
+        for (const n of COLOURS) {
+          const plain = voiceChord(role.name, key, n);
+          const front = plain.notes.slice(0, 5);
+          const classes = front.map(pitchClass);
+          const scale = chordScale(role.quality, rootIn(key, role.degree));
+          for (const before of befores) {
+            const led = voiceChord(role.name, key, n, before);
+            const label = `${role.name} in ${key} at ${n} from ${before.notes.join(' ')}: ${led.notes.join(' ')}`;
+            if (led.notes.slice(0, 5).join() !== front.join()) faults.push(`${label}: the front moved`);
+            if (new Set(led.notes).size !== (n === 2 ? 5 : 4)) faults.push(`${label}: distinct notes`);
+            for (const slot of [5, 6, 7]) {
+              const held = pitchClass(before.notes[slot]);
+              const taken = led.notes[slot];
+              const pc = pitchClass(taken);
+              const nearest = Math.min(...classes.map((c) => apart(c, held)));
+              if (!front.includes(taken)) faults.push(`${label} slot ${slot}: not a front slot's note as spelt`);
+              if (!scale.includes(pc)) faults.push(`${label} slot ${slot}: off the scale`);
+              if (apart(pc, held) !== nearest) faults.push(`${label} slot ${slot}: not the nearest`);
+              if (classes.some((c) => c !== pc && apart(c, held) === nearest)) {
+                ties += 1;
+                if (mod12(held - pc) !== nearest) faults.push(`${label} slot ${slot}: the tie went up`);
+              }
+              if (taken !== plain.notes[slot]) moved += 1;
+            }
+          }
+        }
+      }
+    }
+    expect(faults).toEqual([]);
+    // Not vacuous: ties met, and the lead moves back slots off root, third, fifth.
+    expect(ties).toBeGreaterThan(100);
+    expect(moved).toBeGreaterThan(1000);
+  });
 });
 
 // A chord name's ending by quality, the test's own reading of the names the HUD and the sweep print.

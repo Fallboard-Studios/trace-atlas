@@ -47,8 +47,8 @@ const NO_FAULTS = {
 const KRYNDARA = '12:68';
 
 /** Each slot's reason as the recipe builds a chord at two colours (§1.15, Task 28), by quality: the bass, the
- *  skeleton's fifth and third (or fourth), the two colours, then root, third (or fourth), fifth. Written out, not read
- *  from the module. */
+ *  skeleton's fifth and third (or fourth), the two colours, then root, third (or fourth), fifth, the back slots of a
+ *  chord with no chord before (led from one: reasonsAt). Written out, not read from the module. */
 const AT_TWO: Record<Quality, SlotReason[]> = {
   major: ['bass', 'fifth', 'third', 'ninth', 'sixth', 'root', 'third', 'fifth'],
   major7: ['bass', 'fifth', 'third', 'seventh', 'ninth', 'root', 'third', 'fifth'],
@@ -64,6 +64,22 @@ const AT_ONE: Record<Quality, SlotReason[]> = Object.fromEntries(
     reasons.map((reason, slot) => (slot === 4 ? (quality === 'sus' ? 'fourth again' : 'third again') : reason)),
   ])
 ) as Record<Quality, SlotReason[]>;
+
+/** A back slot's reason where its note's front slot says it another way: the root where it is the bass, the third
+ *  (or fourth) where it is slot 4's again. */
+const BACK_REASON: Partial<Record<SlotReason, SlotReason>> = { bass: 'root', 'third again': 'third', 'fourth again': 'fourth' };
+
+/** Each slot's reason on a chord of `quality` at `colours` playing `notes` (Task 34): the front slots by the tables,
+ *  each back slot, voice-led from the chord before, the recipe tone it plays, read off the first front slot that holds
+ *  its note. */
+function reasonsAt(quality: Quality, colours: 1 | 2, notes: readonly string[]): SlotReason[] {
+  const front = (colours === 1 ? AT_ONE : AT_TWO)[quality].slice(0, 5);
+  const back = notes.slice(5).map((note) => {
+    const reason = front[notes.indexOf(note)];
+    return BACK_REASON[reason] ?? reason;
+  });
+  return [...front, ...back];
+}
 
 /** Role `role` of `key` as the recipe voices it at two colours (Task 26), a first pick: a chord the checks pass. */
 const voiced = (role: string, key: KeyName) => ({ ...voiceChord(role, key, 2), from: 'first pick' });
@@ -116,9 +132,9 @@ describe('sweepSong (Task 1)', () => {
         expect(chord.place).toBe(place);
         expect(chord.notes).toEqual(chords[place].notes);
         expect(chord.tones).toEqual(chords[place].tones);
-        // One colour is the third (or fourth) again in slot 4.
+        // One colour is the third (or fourth) again in slot 4; the back slots name the tones they are led to.
         const quality = roleOf(chord.role)!.quality;
-        expect(chord.reasons).toEqual(chord.notes[4] === chord.notes[2] ? AT_ONE[quality] : AT_TWO[quality]);
+        expect(chord.reasons).toEqual(reasonsAt(quality, chord.notes[4] === chord.notes[2] ? 1 : 2, chord.notes));
       });
     });
   });
@@ -970,9 +986,9 @@ describe('slotReasons (Task 28)', () => {
 });
 
 describe('sweepSong gives each chord its reasons (Task 28)', () => {
-  it('names every slot of every chord of the grid worlds by its recipe, at its section s colours (Task 33)', () => {
+  it('names every slot of every chord of the grid worlds by its recipe, at its section s colours (Task 33), each back slot by the tone it is led to (Task 34)', () => {
     const keys = SIM_SEED_COORDS.map(worldKeyOf).slice(0, 30);
-    const seen = { 1: 0, 2: 0, plainer: 0 };
+    const seen = { 1: 0, 2: 0, plainer: 0, led: 0 };
     for (const key of keys) {
       for (const song of sweepWorld(key).songs) {
         const colours = songOf(key, song.songIndex).sections.map((s) => s.colours!);
@@ -980,14 +996,16 @@ describe('sweepSong gives each chord its reasons (Task 28)', () => {
           for (const chord of section.chords) {
             const quality = roleOf(chord.role)!.quality;
             const label = `${key} song ${song.songIndex} ${section.label} ${chord.role}`;
-            expect(chord.reasons, label).toEqual(colours[i] === 1 ? AT_ONE[quality] : AT_TWO[quality]);
+            expect(chord.reasons, label).toEqual(reasonsAt(quality, colours[i], chord.notes));
+            if (chord.reasons.slice(5).join() !== AT_TWO[quality].slice(5).join()) seen.led += 1;
           }
           seen[colours[i]] += 1;
           if (section.variant === 'chorus') seen.plainer += 1;
         });
       }
     }
-    expect(Math.min(seen[1], seen[2], seen.plainer)).toBeGreaterThan(0);
+    // Every case met: one colour, two, an intro that plays the chorus's, and back slots led off root, third, fifth.
+    expect(Math.min(seen[1], seen[2], seen.plainer, seen.led)).toBeGreaterThan(0);
   });
 });
 
