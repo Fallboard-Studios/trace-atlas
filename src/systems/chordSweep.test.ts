@@ -65,7 +65,7 @@ const AT_TWO: Record<Quality, SlotReason[]> = {
   sus: ['bass', 'fifth', 'fourth', 'ninth', 'sixth', 'ninth', 'sixth', 'passing tone'],
 };
 /** At one colour: slot 4 repeats the third (or fourth); the back slots are the one colour, the first passing tone,
- *  then a second where it rubs on nothing (major7's sixth; Task 38b), else the root. */
+ *  then a second where it rubs on nothing (major7's sixth, Task 38b; V's, the key's seventh, Task 38c), else the root. */
 const AT_ONE: Record<Quality, SlotReason[]> = Object.fromEntries(
   Object.entries(AT_TWO).map(([quality, reasons]) => [
     quality,
@@ -214,14 +214,18 @@ describe('sweepWorld (Task 1)', () => {
 // THE CHECKS
 // ========================================
 
+/** C major's pitch classes: the key a diatonic chord of the fixture passes on (Task 38c). */
+const C_MAJOR = [0, 2, 4, 5, 7, 9, 11];
+
 /** The marks the engine gives `notes` played as `role` in C (Task 38b): false on a passing tone in a back slot (5 to
  *  7), a note of its scale that is none of its recipe's tones and not the major third a sus chord takes out; true on
- *  every other, the front's slots all. The test's own rule, read off the spec, so a row written here is marked as
- *  voiceChord would mark it. */
+ *  every other, the front's slots all. A diatonic chord's scale is C major, any other's its own (Task 38c). The test's
+ *  own rule, read off the spec, so a row written here is marked as voiceChord would mark it. */
 function marksOf(role: string, notes: readonly string[]): boolean[] {
   const { quality, degree } = roleOf(role)!;
   const recipe = chordTones(quality, degree).map((tone) => tone.pc);
-  const passing = chordScale(quality, degree).filter((pc) => !recipe.includes(pc) && !(quality === 'sus' && pc === (degree + 4) % 12));
+  const scale = recipe.every((pc) => C_MAJOR.includes(pc)) ? C_MAJOR : chordScale(quality, degree);
+  const passing = scale.filter((pc) => !recipe.includes(pc) && !(quality === 'sus' && pc === (degree + 4) % 12));
   return notes.map((note, slot) => slot < 5 || !passing.includes(pitchClass(note)));
 }
 
@@ -344,7 +348,7 @@ describe('sweepChecks (Task 1)', () => {
     // I with its sixth as Bbb: a double flat, and flats only, passes. Each row's slot 7 its passing tone (Task 38b).
     const doubled = ['C', 'G', 'E', 'D', 'Bbb', 'D', 'Bbb', 'F'];
     // IV with H in its fifth's slot, which pitchClass reads as C.
-    const notALetter = ['F', 'H', 'A', 'G', 'D', 'G', 'D', 'Bb'];
+    const notALetter = ['F', 'H', 'A', 'G', 'D', 'G', 'D', 'B'];
     const lower = ['g', 'D', 'B', 'A', 'E', 'A', 'E', 'C'];
     const trailing = ['A', 'E', 'C', 'G', 'D5', 'G', 'D', 'B'];
     const faults = sweepChecks(fixture([doubled, notALetter, lower, trailing]));
@@ -605,7 +609,7 @@ describe('sweepTallies (Task 2)', () => {
     // seven of its notes; its IV, a name of both accidentals (slot 7 its passing tone, Task 38b).
     broken.songs[0].sections[1].chords[1].notes = ['G', 'B', 'D', 'G', 'B', 'G', 'D', 'C'];
     broken.songs[0].sections[2].chords[0].notes = ['A', 'E', 'C', 'G', 'D', 'A', 'C'];
-    broken.songs[0].sections[2].chords[1].notes = ['F', 'C', 'A', 'G#b', 'D', 'G', 'D', 'Bb'];
+    broken.songs[0].sections[2].chords[1].notes = ['F', 'C', 'A', 'G#b', 'D', 'G', 'D', 'B'];
     const tallies = sweepTallies([worldOf('12:68', 'home-walk', 'lift'), broken]);
     expect(tallies.faults).toEqual({ ...NO_FAULTS, total: 3, eight: 1, spelling: 1, distinct: 1 });
     expect(sweepTallies([worldOf('12:68', 'home-walk', 'lift')]).faults).toEqual(NO_FAULTS);
@@ -979,9 +983,11 @@ describe('slotReasons (Task 28)', () => {
   });
 
   it('reads every role in every key at either number of colours by its own recipe', () => {
+    // V at one colour passes on the key's fourth and seventh: the seventh rubs on nothing, so slot 7 plays it (Task 38c).
+    const atOne = (role: string, quality: Quality) => (role === 'V' ? [...AT_ONE.major.slice(0, 7), 'passing tone'] : AT_ONE[quality]);
     for (const key of KEYS) {
       for (const { name: role, quality } of ROLES) {
-        expect(slotReasons(slotsOf(role, key, 1), key), `${role} in ${key}`).toEqual(AT_ONE[quality]);
+        expect(slotReasons(slotsOf(role, key, 1), key), `${role} in ${key}`).toEqual(atOne(role, quality));
         expect(slotReasons(slotsOf(role, key, 2), key), `${role} in ${key}`).toEqual(AT_TWO[quality]);
       }
     }
@@ -1546,7 +1552,7 @@ describe('formatSweep: the dial slice lines (Task 37)', () => {
     const chorus = printed.indexOf(CHORUS);
     // I, then IV and its row, V and its row, vi7.
     expect(printed[chorus + 2].trim().startsWith('1  IV')).toBe(true);
-    expect(printed[chorus + 3]).toBe('      leaving: C G E D A C# A F (bridge #4 from IV → V)');
+    expect(printed[chorus + 3]).toBe('      leaving: C G E D A C# A F# (bridge #4 from IV → V)');
     expect(printed[chorus + 4].trim().startsWith('2  V')).toBe(true);
     expect(printed[chorus + 5]).toBe('      leaving: D A F# E B D# B G (bridge #5 from V → vi7)');
     expect(printed[chorus + 6].trim().startsWith('3  vi7')).toBe(true);
@@ -1554,7 +1560,7 @@ describe('formatSweep: the dial slice lines (Task 37)', () => {
     // The verse's last chord leaves out into the chorus's key.
     const verse = printed.indexOf(VERSE);
     expect(printed[verse + 4].trim().startsWith('3  IV')).toBe(true);
-    expect(printed[verse + 5]).toBe('      leaving out: F C A G D F# D Bb (bridge #4 from IV → V)');
+    expect(printed[verse + 5]).toBe('      leaving out: F C A G D F# D B (bridge #4 from IV → V)');
     expect(printed[verse + 6]).toBe(CHORUS);
   });
 
@@ -1672,18 +1678,19 @@ describe('sweepChecks and sweepTallies: the back slots (Task 38a)', () => {
     // Song A's connector: IV of C, then V of G, after the verse's vi7 (G D B behind). Its IV with C picked over D.
     const song = songA();
     const iv = song.sections[1].chords[0];
-    expect(iv.notes.slice(5)).toEqual(['G', 'D', 'Bb']);
+    expect(iv.notes.slice(5)).toEqual(['G', 'D', 'B']);
     expect(faultsOf(song)).toEqual([]);
-    iv.notes = [...iv.notes.slice(0, 5), 'G', 'C', 'Bb'];
+    iv.notes = [...iv.notes.slice(0, 5), 'G', 'C', 'B'];
     expect(faultsOf(song)).toEqual([{ check: 'back', section: 1, chord: 0 }]);
   });
 
   it('counts the back slots, those whose note before the chord has, and those that play it again', () => {
     // The intro's V, behind it itself: its A and E again (its passing tone C none of its own, Task 38b). Then I, IV, V
-    // and vi7, each from the one before (I from vi7): 2, 3, 2 and 3 that could keep, none played again.
-    expect(sweepTallies([{ worldKey: 'fixture', songs: [fixture(clean())] }]).backs).toEqual({ slots: 15, could: 12, held: 2 });
+    // and vi7, each from the one before (I from vi7): 2, 3, 3 (IV's passing tone B, the key's, is V's third; Task 38c)
+    // and 3 that could keep, none played again.
+    expect(sweepTallies([{ worldKey: 'fixture', songs: [fixture(clean())] }]).backs).toEqual({ slots: 15, could: 13, held: 2 });
     const printed = formatSweep([{ worldKey: 'fixture', songs: [fixture(clean())] }]).split('\n');
-    expect(printed).toContain('Back slots: 15; of the 12 whose note before the chord has, 2 play it again (16.7 %).');
+    expect(printed).toContain('Back slots: 15; of the 13 whose note before the chord has, 2 play it again (15.4 %).');
   });
 });
 
@@ -1779,5 +1786,54 @@ describe('slotReasons, sweepChecks and sweepTallies: passing tones (Task 38b)', 
     const roles = ['I', 'V', 'bVI', 'IV'];
     const two = [{ worldKey: 'fixture', songs: [fixture([notesOf('I'), notesOf('V'), [...voiceChord('bVI', 'C', 1).notes], notesOf('IV')], { roles })] }];
     expect(sweepTallies(two).passing).toEqual({ chords: 5, withPassing: 5, tones: 6, byQuality: { major: 4, major7: 2 } });
+  });
+});
+
+// ========================================
+// PASSING TONES IN THE KEY (Task 38c)
+// ========================================
+
+// A diatonic chord, every recipe tone in the key's major scale, passes on the key's notes (Crawford 2026-12-09, "keep
+// passing tones in the key for diatonic chords"); a borrowed chord keeps its own scale. The reason and the check read
+// the same scale the engine picks from.
+describe('slotReasons and sweepChecks: a diatonic chord s passing tones in its key (Task 38c)', () => {
+  const T = true;
+  const F = false;
+  const MARKED = [T, T, T, T, T, T, T, F];
+  const checksOf = (rows: string[][], options?: Parameters<typeof fixture>[1]) => sweepChecks(fixture(rows, options)).map((f) => [f.chord, f.check]);
+  const clean = () => [notesOf('I'), notesOf('IV'), notesOf('V'), notesOf('vi7')];
+
+  it('names B a passing tone of IV in C, and Bb, off the key, a bridge tone', () => {
+    expect(slotReasons({ role: 'IV', notes: ['F', 'C', 'A', 'G', 'D', 'G', 'D', 'B'], tones: MARKED }, 'C')).toEqual(AT_TWO.major);
+    expect(slotReasons({ role: 'IV', notes: ['F', 'C', 'A', 'G', 'D', 'G', 'D', 'Bb'], tones: MARKED }, 'C')[7]).toBe('bridge tone');
+    // bVII, borrowed, keeps Bb major's scale: Eb a passing tone, E a bridge tone.
+    expect(slotReasons({ role: 'bVII', notes: ['Bb', 'F', 'D', 'C', 'G', 'C', 'G', 'Eb'], tones: MARKED }, 'C')[7]).toBe('passing tone');
+    expect(slotReasons({ role: 'bVII', notes: ['Bb', 'F', 'D', 'C', 'G', 'C', 'G', 'E'], tones: MARKED }, 'C')[7]).toBe('bridge tone');
+  });
+
+  it('fails passing on Bb marked a passing tone in IV in C, and on E in bVII', () => {
+    const rows = clean();
+    rows[1] = ['F', 'C', 'A', 'G', 'D', 'G', 'D', 'Bb'];
+    const faults = sweepChecks(fixture(rows, { marks: [undefined, MARKED] }));
+    expect(faults.map((f) => [f.chord, f.check])).toEqual([[1, 'passing']]);
+    expect(faults[0].detail).toContain('Bb');
+    // B in its place passes.
+    rows[1] = ['F', 'C', 'A', 'G', 'D', 'G', 'D', 'B'];
+    expect(checksOf(rows, { marks: [undefined, MARKED] })).toEqual([]);
+    // bVII in C: Eb of Bb major passes, E of C major fails.
+    const roles = ['I', 'IV', 'bVII', 'V'];
+    const borrowed = [notesOf('I'), notesOf('IV'), ['Bb', 'F', 'D', 'C', 'G', 'C', 'G', 'Eb'], notesOf('V')];
+    expect(checksOf(borrowed, { roles, marks: [undefined, undefined, MARKED] })).toEqual([]);
+    borrowed[2] = ['Bb', 'F', 'D', 'C', 'G', 'C', 'G', 'E'];
+    expect(checksOf(borrowed, { roles, marks: [undefined, undefined, MARKED] })).toEqual([[2, 'passing']]);
+  });
+
+  it('fails passing on a root picked in V in C at one colour, where F, of the key, rubs on nothing', () => {
+    // G D B A B: C rubs B, F rubs nothing, so slot 7 is F.
+    const rows = clean();
+    rows[2] = ['G', 'D', 'B', 'A', 'B', 'A', 'C', 'G'];
+    expect(checksOf(rows)).toEqual([[2, 'passing']]);
+    rows[2] = ['G', 'D', 'B', 'A', 'B', 'A', 'C', 'F'];
+    expect(checksOf(rows)).toEqual([]);
   });
 });

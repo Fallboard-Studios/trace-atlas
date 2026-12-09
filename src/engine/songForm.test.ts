@@ -408,18 +408,19 @@ describe('a section s back slots led round its cycle (CHORD_GRAMMAR §1.9, Tasks
   /** Every chord's back draws alike: `draws`, once a role. */
   const each = (roles: readonly string[], draws: BackDraws) => roles.map(() => draws);
 
-  it('goes round again until the first chord comes back as it went in: I V in C at one colour plays D C G, then A C G', () => {
+  it('goes round again until the first chord comes back as it went in: I V in C at one colour plays D C F, then A C F', () => {
     // Slot 5 never keeps; 6 and 7 keep where they can; each pick its group's first. With no chord before the I is D F C
     // (F a passing tone, B a second rub passed over); the V from it keeps nothing (F and C are none of G major's own)
-    // and picks A, its passing tone C, then G: A C G; the I from that keeps C and G and picks D: D C G. Round again the
-    // V from D C G keeps G and picks A and C: A C G once more, and the I from it D C G: settled.
+    // and picks A, then its passing tones C and F, the key's (C rubs B, F rubs nothing; Task 38c): A C F; the I from
+    // that keeps C and picks D and its passing tone F (never kept): D C F. Round again the V from D C F keeps nothing
+    // and picks A C F once more, and the I from it D C F: settled.
     const draws: BackDraws = [[0.9, 0], [0, 0], [0, 0]];
     const roles = ['I', 'V'];
     const section = sectionFrom('verse', { written: { key: 'C', roles }, backDraws: each(roles, draws) }, 2, LOW);
     expect(section.colours).toBe(1);
-    expect(backs(section)).toEqual(['D C G', 'A C G']);
+    expect(backs(section)).toEqual(['D C F', 'A C F']);
     expect(backOf(voiceChord('I', 'C', 1, undefined, undefined, draws))).toBe('D F C');
-    expect(backOf(voiceChord('I', 'C', 1, section.chords[1], undefined, draws))).toBe('D C G');
+    expect(backOf(voiceChord('I', 'C', 1, section.chords[1], undefined, draws))).toBe('D C F');
   });
 
   it('plays a cycle that never comes back with its first chord voiced as with no chord before: I V bVII IV in C at one colour', () => {

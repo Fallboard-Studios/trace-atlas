@@ -310,6 +310,8 @@ const QUALITIES = Object.keys(QUALITY_TONES) as Quality[];
 const rootIn = (key: KeyName, degree: number) => (KEYS.indexOf(key) + degree) % 12;
 // Each quality's scale as semitones above the root (spec §1.9's table), the test's own oracle; the notes a quality
 // takes out of it (Task 38b); a passing tone is a note of the one off the recipe and not the other, in scale order.
+// A diatonic chord, its five recipe tones all in its key's major scale, passes on the key's notes instead (Task 38c),
+// in their order from its root.
 const SCALE: Record<Quality, readonly number[]> = {
   major: [0, 2, 4, 5, 7, 9, 11],
   major7: [0, 2, 4, 5, 7, 9, 11],
@@ -319,10 +321,17 @@ const SCALE: Record<Quality, readonly number[]> = {
   dominant7b9: [0, 1, 4, 5, 7, 8, 10],
 };
 const TAKEN_OUT: Partial<Record<Quality, readonly number[]>> = { sus: [4] };
-const passingOf = (quality: Quality, root: number) =>
-  SCALE[quality]
+/** Whether a `quality` chord on `root` is diatonic in `key`: every one of its recipe tones in the key's major scale. */
+const diatonicIn = (quality: Quality, root: number, key: KeyName) =>
+  QUALITY_TONES[quality].every((t) => SCALE.major.includes((root + t - KEYS.indexOf(key) + 24) % 12));
+const passingOf = (quality: Quality, root: number, key: KeyName) => {
+  const steps = diatonicIn(quality, root, key)
+    ? SCALE.major.map((s) => (KEYS.indexOf(key) + s - root + 24) % 12).sort((a, b) => a - b)
+    : SCALE[quality];
+  return steps
     .filter((s) => !QUALITY_TONES[quality].some((t) => t % 12 === s) && !(TAKEN_OUT[quality] ?? []).includes(s))
     .map((s) => (root + s) % 12);
+};
 /** Whether `pc` is a half step from a class of `others` other than its own. */
 const rubs = (pc: number, others: readonly number[]) => others.some((o) => o !== pc && ((o - pc + 12) % 12 === 1 || (pc - o + 12) % 12 === 1));
 
@@ -572,17 +581,17 @@ describe('voiceChord', () => {
   });
 
   it.each(KEYS.flatMap((key) => COLOURS.map((colours) => [key, colours])))(
-    'voices every role in %s at %i colour(s) by the recipe: spelt cleanly, every slot a tone of its scale',
+    'voices every role in %s at %i colour(s) by the recipe: spelt cleanly, every chord tone a tone of its scale',
     (key, colours) => {
       const k = key as KeyName;
       const n = colours as 1 | 2;
       for (const role of ROLES) {
         const root = rootIn(k, role.degree);
         const [, fifth, third, first, second] = QUALITY_TONES[role.quality];
-        // The back slots with no draws (Tasks 38a, 38b): the colours, then the passing tones in scale order, the second
-        // only where the first does not rub or it does not, then the root.
+        // The back slots with no draws (Tasks 38a, 38b): the colours, then the passing tones in scale order (a diatonic
+        // chord's the key's, Task 38c), the second only where the first does not rub or it does not, then the root.
         const own = [0, fifth, third, first, ...(n === 2 ? [second] : [])].map((s) => (root + s) % 12);
-        const [p, q] = passingOf(role.quality, root);
+        const [p, q] = passingOf(role.quality, root, k);
         const lastAtOne = q !== undefined && !(rubs(p, own) && rubs(q, own)) ? q : root;
         const back = n === 2 ? [first, second].map((s) => (root + s) % 12).concat(p) : [(root + first) % 12, p, lastAtOne];
         const front = [0, fifth, third, first, n === 2 ? second : third].map((s) => (root + s) % 12);
@@ -598,8 +607,9 @@ describe('voiceChord', () => {
         expect(joined.includes('#') && joined.includes('b'), label).toBe(false);
         const chordTonesOf = chord.notes.filter((_, slot) => chord.tones[slot]);
         expect(new Set(chordTonesOf).size, label).toBe(n === 2 ? 5 : 4);
+        // Its chord tones in its own scale; its passing tones are the back slots' above (a diatonic chord's the key's).
         const scale = chordScale(role.quality, root);
-        for (const name of chord.notes) expect(scale, label).toContain(pitchClass(name));
+        for (const name of chordTonesOf) expect(scale, label).toContain(pitchClass(name));
         // The chord tones are the recipe's as spellChord spells them, and the name starts with the spelt root.
         const spelt = spellChord(root, QUALITY_TONES[role.quality], k);
         for (const name of chordTonesOf) expect(spelt, label).toContain(name);
@@ -822,23 +832,25 @@ describe('voiceChord: passing tones (CHORD_GRAMMAR Task 38b)', () => {
   });
 
   it('spells a passing tone from the root s letter, the key side s plain name where that is not clean', () => {
-    // E major (V in A): A, the fourth; D# its major seventh.
+    // E major (V in A): A, the fourth; D the key's (Task 38c).
     expect(voiceChord('V', 'A', 2).notes.slice(5)).toEqual(['F#', 'C#', 'A']);
-    expect(voiceChord('V', 'A', 2, undefined, undefined, [[1, 0], [1, 0], [1, 0.99]]).notes[7]).toBe('D#');
-    // F# major (V in B): its seventh E# is not clean, so F. G flat major (IV in D flat): its fourth Cb is B.
-    expect(voiceChord('V', 'B', 2, undefined, undefined, [[1, 0], [1, 0], [1, 0.99]]).notes[7]).toBe('F');
-    expect(voiceChord('IV', 'Db', 2).notes[7]).toBe('B');
+    expect(voiceChord('V', 'A', 2, undefined, undefined, [[1, 0], [1, 0], [1, 0.99]]).notes[7]).toBe('D');
+    // G flat major (I in G flat): its fourth Cb is not clean, so B. B major (IV in G flat, its root Cb spelt B): its
+    // raised fourth E# is F, its seventh A#.
+    expect(voiceChord('I', 'Gb', 2).notes[7]).toBe('B');
+    expect(voiceChord('IV', 'Gb', 2).notes[7]).toBe('F');
+    expect(voiceChord('IV', 'Gb', 2, undefined, undefined, [[1, 0], [1, 0], [1, 0.99]]).notes[7]).toBe('A#');
   });
 
-  it('leaves a passing tone past the bridge notes marked: IV in C to V writes F# in slot 5, and Bb stays in slot 7', () => {
+  it('leaves a passing tone past the bridge notes marked: IV in C to V writes F# in slot 5, and B stays in slot 7', () => {
     const IV = voiceChord('IV', 'C', 2);
-    expect(IV.notes).toEqual(['F', 'C', 'A', 'G', 'D', 'G', 'D', 'Bb']);
+    expect(IV.notes).toEqual(['F', 'C', 'A', 'G', 'D', 'G', 'D', 'B']);
     const leaving = leavingOf(IV, 'C', 'V', 'mid')!;
-    expect(leaving.notes.slice(5)).toEqual(['F#', 'D', 'Bb']);
+    expect(leaving.notes.slice(5)).toEqual(['F#', 'D', 'B']);
     expect(leaving.tones).toEqual([true, true, true, true, true, false, true, false]);
   });
 
-  it('every role in every key at both colours, led from every chord in C and in G flat on seeded draws: each passing tone in its scale, off its recipe, not taken out, at most one rubbing, marked, spelt cleanly; picked after the colours and before root, fifth and third', () => {
+  it('every role in every key at both colours, led from every chord in C and in G flat on seeded draws: each passing tone in its scale (a diatonic chord s key, Task 38c), off its recipe, not taken out, at most one rubbing, marked, spelt cleanly; picked after the colours and before root, fifth and third', () => {
     const befores = (['C', 'Gb'] as const).flatMap((key) => ROLES.flatMap((role) => COLOURS.map((n) => voiceChord(role.name, key, n))));
     const rand = alea('task-38b passing tones');
     const faults: string[] = [];
@@ -849,7 +861,7 @@ describe('voiceChord: passing tones (CHORD_GRAMMAR Task 38b)', () => {
     for (const key of KEYS) {
       for (const role of ROLES) {
         const root = rootIn(key, role.degree);
-        const offered = passingOf(role.quality, root);
+        const offered = passingOf(role.quality, root, key);
         const recipe = QUALITY_TONES[role.quality].map((t) => (root + t) % 12);
         for (const n of COLOURS) {
           const own = (n === 2 ? recipe : recipe.slice(0, 4));
@@ -903,6 +915,81 @@ describe('voiceChord: passing tones (CHORD_GRAMMAR Task 38b)', () => {
     expect(rubbing).toBeGreaterThan(5000);
     expect(twoPassing).toBeGreaterThan(300);
     expect(triadAfter).toBeGreaterThan(1000);
+  });
+});
+
+// A diatonic chord's passing tones in its key (plan Task 38c; Crawford 2026-12-09: "keep passing tones in the key for
+// diatonic chords", drawn on the key's notes). A chord whose five recipe tones are all in its key's major scale passes
+// on the key's notes off its recipe, in their order from its root; any other on its own scale's (Task 38b). A diatonic
+// chord's passing tone takes its letter by its degree in the key, counted from the root's.
+describe('voiceChord: a diatonic chord s passing tones in its key (CHORD_GRAMMAR Task 38c)', () => {
+  /** Slot 7 of `role` in `key` at two colours, nothing kept, on a pick draw of `pick`: its first or last passing tone. */
+  const seventh = (role: string, key: KeyName, pick: number) =>
+    voiceChord(role, key, 2, undefined, undefined, [[1, 0], [1, 0], [1, pick]]).notes[7];
+
+  it('voices IV in C as F C A G D G D B: the key s B and E, never Bb', () => {
+    const chord = voiceChord('IV', 'C', 2);
+    expect(chord.notes).toEqual(['F', 'C', 'A', 'G', 'D', 'G', 'D', 'B']);
+    expect(chord.tones).toEqual([true, true, true, true, true, true, true, false]);
+    expect(seventh('IV', 'C', 0.99)).toBe('E');
+  });
+
+  it('voices iii7 in C as E B G D A D A F: the key s F and C, not F# and C#', () => {
+    expect(voiceChord('iii7', 'C', 2).notes).toEqual(['E', 'B', 'G', 'D', 'A', 'D', 'A', 'F']);
+    expect(seventh('iii7', 'C', 0.99)).toBe('C');
+  });
+
+  it('passes V in C on C or F and vi7 on B or F: the key s notes, not F#', () => {
+    expect([seventh('V', 'C', 0), seventh('V', 'C', 0.99)]).toEqual(['C', 'F']);
+    expect([seventh('vi7', 'C', 0), seventh('vi7', 'C', 0.99)]).toEqual(['B', 'F']);
+  });
+
+  it('keeps a borrowed chord on its own scale: bVII in C passes on Eb or A, bVI on Db or F', () => {
+    expect([seventh('bVII', 'C', 0), seventh('bVII', 'C', 0.99)]).toEqual(['Eb', 'A']);
+    expect([seventh('bVI', 'C', 0), seventh('bVI', 'C', 0.99)]).toEqual(['Db', 'F']);
+  });
+
+  it('spells a diatonic chord s passing tone by its degree in the key: IV s raised fourth is C# in D and C in D flat', () => {
+    // G major in D: the key's C# (not Db) and F#.
+    expect([seventh('IV', 'D', 0), seventh('IV', 'D', 0.99)]).toEqual(['C#', 'F#']);
+    // G flat major in D flat: the key's C and F.
+    expect([seventh('IV', 'Db', 0), seventh('IV', 'Db', 0.99)]).toEqual(['C', 'F']);
+    // E major in A (V): the key's A and D.
+    expect([seventh('V', 'A', 0), seventh('V', 'A', 0.99)]).toEqual(['A', 'D']);
+  });
+
+  it('every role in every key at both colours on seeded draws: a diatonic chord passes only on its key s notes, any other only on its own scale s, and each reaches notes the other lacks', () => {
+    const rand = alea('task-38c diatonic passing tones');
+    const faults: string[] = [];
+    let keyNotOwn = 0;
+    let ownNotKey = 0;
+    for (const key of KEYS) {
+      const inKey = (pc: number) => SCALE.major.includes((pc - KEYS.indexOf(key) + 12) % 12);
+      for (const role of ROLES) {
+        const root = rootIn(key, role.degree);
+        const diatonic = diatonicIn(role.quality, root, key);
+        const own = chordScale(role.quality, root);
+        for (const n of [1, 2] as const) {
+          for (let i = 0; i < 24; i++) {
+            const chord = voiceChord(role.name, key, n, undefined, undefined, [[1, rand()], [1, rand()], [1, rand()]]);
+            [5, 6, 7].forEach((slot) => {
+              if (chord.tones[slot]) return;
+              const pc = pitchClass(chord.notes[slot]);
+              const label = `${role.name} in ${key} at ${n}: ${chord.notes.join(' ')} slot ${slot}`;
+              if (diatonic && !inKey(pc)) faults.push(`${label}: off the key`);
+              if (!diatonic && !own.includes(pc)) faults.push(`${label}: off its own scale`);
+              if (diatonic && !own.includes(pc)) keyNotOwn += 1;
+              if (!diatonic && !inKey(pc)) ownNotKey += 1;
+            });
+          }
+        }
+      }
+    }
+    expect(faults).toEqual([]);
+    // Not vacuous: the key reaches a diatonic chord's notes off its own scale (F over G in C), and a borrowed chord
+    // still passes off the key (Eb over Bb in C).
+    expect(keyNotOwn).toBeGreaterThan(100);
+    expect(ownNotKey).toBeGreaterThan(100);
   });
 });
 
@@ -1026,11 +1113,11 @@ describe('leavingOf: the bridge column (CHORD_GRAMMAR Task 35)', () => {
     expect(leaving?.tones[5]).toBe(false);
   });
 
-  it('keeps the rest of the row as it was, notes and marks, in a copy: the passing tone Bb past the bridge note stays marked', () => {
-    expect(IV.notes).toEqual(['F', 'C', 'A', 'G', 'A', 'G', 'Bb', 'F']);
+  it('keeps the rest of the row as it was, notes and marks, in a copy: the passing tone B past the bridge note stays marked', () => {
+    expect(IV.notes).toEqual(['F', 'C', 'A', 'G', 'A', 'G', 'B', 'F']);
     expect(IV.tones).toEqual([true, true, true, true, true, true, false, true]);
     const leaving = leavingOf(IV, 'C', 'V', 'high')!;
-    expect(leaving.notes).toEqual(['F', 'C', 'A', 'G', 'A', 'F#', 'Bb', 'F']);
+    expect(leaving.notes).toEqual(['F', 'C', 'A', 'G', 'A', 'F#', 'B', 'F']);
     expect(leaving.tones).toEqual([true, true, true, true, true, false, false, true]);
     expect(IV.notes[5]).toBe('G');
     expect(IV.tones[5]).toBe(true);

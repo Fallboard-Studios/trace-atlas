@@ -42,15 +42,19 @@ const PLAIN_SHARPS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#'
 const PLAIN_FLATS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
 
 const mod12 = (n: number) => ((n % 12) + 12) % 12;
+const mod7 = (n: number) => ((n % 7) + 7) % 7;
+
+/** Pitch class `pc` named by the letter `steps` above `letter` (an index into LETTERS), the accidental following. */
+function nameAt(letter: number, steps: number, pc: number): string {
+  const name = LETTERS[(letter + steps) % 7];
+  const off = mod12(pc - LETTER_SEMITONES[name] + 6) - 6;
+  return name + (off > 0 ? '#'.repeat(off) : 'b'.repeat(-off));
+}
 
 /** `intervals` above `rootPc` spelt from the root letter `letter` (an index into LETTERS), each tone by its letter
  *  step with the accidental following. */
 function spellFrom(letter: number, rootPc: number, intervals: readonly number[]): string[] {
-  return intervals.map((interval) => {
-    const name = LETTERS[(letter + INTERVAL_STEPS[mod12(interval)]) % 7];
-    const off = mod12(rootPc + interval - LETTER_SEMITONES[name] + 6) - 6;
-    return name + (off > 0 ? '#'.repeat(off) : 'b'.repeat(-off));
-  });
+  return intervals.map((interval) => nameAt(letter, INTERVAL_STEPS[mod12(interval)], rootPc + interval));
 }
 
 const isClean = (names: readonly string[]) => names.every((n) => n.length <= 2 && !AWKWARD.includes(n));
@@ -168,7 +172,7 @@ interface Front {
   name: string;
   front: readonly [string, string, string, string, string];
   classes: readonly number[];
-  /** The colours it plays, its passing tones in scale order, then its root, fifth and third (or fourth). */
+  /** The colours it plays, its passing tones in order up from the root, then its root, fifth and third (or fourth). */
   groups: readonly (readonly BackNote[])[];
 }
 
@@ -176,23 +180,48 @@ interface Front {
  *  Task 34). At most the roles times the twelve keys times two entries. */
 const FRONTS = new Map<string, Front>();
 
+/** Pitch class `pc`'s degree, 0 to 6, in the major scale on `keyPc`; -1 where it is off that scale. */
+const degreeIn = (pc: number, keyPc: number) => (MAJOR_SCALE as readonly number[]).indexOf(mod12(pc - keyPc));
+
+/** Whether a `quality` chord on `rootPc` is diatonic to the major key on `keyPc`: every one of its recipe's five tones
+ *  in the key's scale (plan Task 38c). */
+const diatonicIn = (quality: Quality, rootPc: number, keyPc: number) =>
+  RECIPES[quality].every(([interval]) => degreeIn(rootPc + interval, keyPc) >= 0);
+
 /**
- * The passing tones of a `quality` chord on `rootPc` whose own notes, at its colours, are `played` (docs/specs/
- * CHORD_GRAMMAR.md §1.9; plan Task 38b, Crawford 2026-12-09): the notes of its scale (chordScale, so none breaks its
- * colour) that are none of its recipe's five tones (so a chord at one colour never plays its second colour as one) and
- * none its quality takes out (TAKEN_OUT), in scale order. Each is spelt as the chord's own notes are, from the root's
- * letter `rootLetter` (an index into LETTERS) by its letter step, the key's side's plain name where that is not clean
- * (as bridgeNote). Each rubs where it is a half step from a note of `played`; no quality's two passing tones sit a half
+ * The scale a `quality` chord on `rootPc` passes on in `key` (docs/specs/CHORD_GRAMMAR.md §1.9; plan Task 38c, Crawford
+ * 2026-12-09: "keep passing tones in the key for diatonic chords"): the key's major scale where the chord is diatonic
+ * to it (every recipe tone in the key: I, Isus, ii7, iii7, IV, V, V7 and vi7), so IV in C passes on B, not Bb; its own
+ * scale (chordScale) where it is borrowed. Seven pitch classes in order up from the root. The sweep's `passing` check
+ * and its reasons read it. Pure.
+ */
+export function passingScale(quality: Quality, rootPc: number, key: KeyName): number[] {
+  const keyPc = pitchClass(key);
+  if (!diatonicIn(quality, rootPc, keyPc)) return chordScale(quality, rootPc);
+  return MAJOR_SCALE.map((step) => mod12(keyPc + step)).sort((a, b) => mod12(a - rootPc) - mod12(b - rootPc));
+}
+
+/**
+ * The passing tones of a `quality` chord on `rootPc` in `key` whose own notes, at its colours, are `played` (docs/specs/
+ * CHORD_GRAMMAR.md §1.9; plan Tasks 38b and 38c, Crawford 2026-12-09): the notes of the scale it passes on
+ * (passingScale: the key's where it is diatonic, its own where borrowed, so none breaks its colour) that are none of
+ * its recipe's five tones (so a chord at one colour never plays its second colour as one) and none its quality takes
+ * out (TAKEN_OUT), in order up from the root. Each is spelt from the root's letter `rootLetter` (an index into LETTERS):
+ * on a diatonic chord by its degree in the key counted from the root's (IV's raised fourth in C is B, not Cb), on a
+ * borrowed one by its letter step as the chord's own notes are; the key's side's plain name where that is not clean
+ * (as bridgeNote). Each rubs where it is a half step from a note of `played`; no chord's two passing tones sit a half
  * step apart, so none rubs another.
  */
 function passingOf(quality: Quality, rootPc: number, rootLetter: number, played: readonly number[], key: KeyName): BackNote[] {
-  const recipe = RECIPES[quality].map(([interval]) => mod12(interval));
-  const out = TAKEN_OUT[quality] ?? [];
-  return SCALES[quality]
-    .filter((step) => !recipe.includes(step) && !out.includes(step))
-    .map((step) => {
-      const pc = mod12(rootPc + step);
-      const [spelt] = spellFrom(rootLetter, rootPc, [step]);
+  const keyPc = pitchClass(key);
+  const diatonic = diatonicIn(quality, rootPc, keyPc);
+  const recipe = RECIPES[quality].map(([interval]) => mod12(rootPc + interval));
+  const out = (TAKEN_OUT[quality] ?? []).map((step) => mod12(rootPc + step));
+  return passingScale(quality, rootPc, key)
+    .filter((pc) => !recipe.includes(pc) && !out.includes(pc))
+    .map((pc) => {
+      const steps = diatonic ? mod7(degreeIn(pc, keyPc) - degreeIn(rootPc, keyPc)) : INTERVAL_STEPS[mod12(pc - rootPc)];
+      const spelt = nameAt(rootLetter, steps, pc);
       const name = isClean([spelt]) ? spelt : (SHARP_KEYS.includes(key) ? PLAIN_SHARPS : PLAIN_FLATS)[pc];
       const rubs = played.some((other) => mod12(other - pc) === 1 || mod12(pc - other) === 1);
       return { name, pc, passing: true, rubs };
@@ -277,8 +306,8 @@ const RECIPE_ORDER: readonly number[] = [0, 1, 2, 3, 4];
  * five are laid in that order instead: slot i plays the recipe's slot `order[i]`, so `[1, 0, 2, 3, 4]` puts the fifth
  * first. Slots 5 to 7, the back slots, are for colour and passing tones (plan Tasks 38a and 38b, Crawford 2026-12-09),
  * on `back`, a keep and a pick draw a slot: each keeps the note it held in `before` on its keep draw where the chord has
- * it, and the rest are picked, the colours first, then the passing tones (scale notes off the chord, at most one
- * rubbing), then root, fifth and third (backSlots), no note twice. With no `back`, nothing is kept and each pick is its
+ * it, and the rest are picked, the colours first, then the passing tones (scale notes off the chord, the key's on a
+ * diatonic chord, Task 38c; at most one rubbing), then root, fifth and third (backSlots), no note twice. With no `back`, nothing is kept and each pick is its
  * group's first: `voiceChord('I', 'C', 2)` is C G E D A D A F, and at one colour C G E D E D F C. No order moves them:
  * they are read off the front's tones, not its slots. All five tones are spelt together by spellChord, so a chord's
  * spelling and name hold at either number of colours, and a back slot takes its tone's name. A passing tone is marked

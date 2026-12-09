@@ -13,6 +13,7 @@ import {
   chordLadder,
   chordScale,
   chordTones,
+  passingScale,
   pitchClass,
   QUALITY_SUFFIX,
   TAKEN_OUT,
@@ -123,7 +124,8 @@ function recipeOf(role: string, key: KeyName): ChordTone[] {
  * The reason on each slot of `chord`, its role read in `key` (§1.15, Task 28): the name of the recipe tone the slot
  * plays, by pitch class (harmonySystem's chordTones); the root in slot 0 is the bass; slot 4 playing the third (or
  * fourth) that slot 2 plays is that tone again, the one-colour voicing. A slot marked false is a passing tone where it
- * plays a note of its chord's scale that is none of its recipe tones (Task 38b), else a bridge tone; a slot playing
+ * plays a note of the scale its chord passes on (passingScale: the key's on a diatonic chord, its own on a borrowed
+ * one; Task 38c) that is none of its recipe tones (Task 38b), else a bridge tone; a slot playing
  * none of the tones, or any slot of a role the table lacks, is off the chord. Read off the notes, not from the voicing,
  * so it names what is played: a section's colours are not on the song until the dial (Task 28's As built). Pure.
  */
@@ -134,7 +136,7 @@ export function slotReasons(
   const recipe = recipeOf(chord.role, key);
   const toneAt = (slot: number) => recipe.find((tone) => tone.pc === pitchClass(chord.notes[slot]))?.name;
   const role = roleOf(chord.role);
-  const scale = role ? chordScale(role.quality, concrete(chord.role, key).root) : [];
+  const scale = role ? passingScale(role.quality, concrete(chord.role, key).root, key) : [];
   const passing = (slot: number) => scale.includes(pitchClass(chord.notes[slot])) && !toneAt(slot);
   return chord.notes.map((_, slot): SlotReason => {
     if (chord.tones && !chord.tones[slot]) return passing(slot) ? 'passing tone' : 'bridge tone';
@@ -663,7 +665,8 @@ const plainIn = (chord: SweepChord, pc: number): string =>
   PLAIN_NAMES[chord.notes.some((note) => note.includes('b')) ? 'flats' : 'sharps'][pc];
 
 /** The passing tones' fault on chord `c` of `sections[s]` (Task 38b), if any, every thing wrong named in one: a slot
- *  marked false (a passing tone in a chord's own row) off its chord's scale, one of its recipe's tones, or the note its
+ *  marked false (a passing tone in a chord's own row) off the scale its chord passes on (passingScale: the key's on a
+ *  diatonic chord, its own on a borrowed one; Task 38c), one of its recipe's tones, or the note its
  *  quality takes out (TAKEN_OUT); more than one passing tone a half step from another note the chord plays; and, once
  *  every colour its front plays is in its back slots, a picked slot (not held over from the chord before) marked a
  *  chord tone and playing the root, fifth or third (or fourth) where a passing tone could have been picked: one of its
@@ -676,7 +679,7 @@ function passingFault(sections: readonly SweepSection[], s: number, c: number): 
   if (!role || chord.notes.length !== ROW_NOTES) return undefined;
   const root = concrete(placed.role, placed.key).root;
   const recipe = recipeOf(placed.role, placed.key);
-  const scale = chordScale(role.quality, root);
+  const scale = passingScale(role.quality, root, placed.key);
   const out = (TAKEN_OUT[role.quality] ?? []).map((step) => (root + step) % 12);
   const own = recipe.map((tone) => tone.pc);
   const pcs = chord.notes.map(pitchClass);
@@ -684,7 +687,7 @@ function passingFault(sections: readonly SweepSection[], s: number, c: number): 
   const wrong: string[] = [];
   const named = (slots: readonly number[]) => slots.map((slot) => chord.notes[slot]).join(' ');
   const offScale = marked.filter((slot) => !scale.includes(pcs[slot]));
-  if (offScale.length > 0) wrong.push(`off ${chord.name}'s scale: ${named(offScale)}`);
+  if (offScale.length > 0) wrong.push(`off the scale ${chord.name} passes on in ${placed.key}: ${named(offScale)}`);
   const chordTone = marked.filter((slot) => own.includes(pcs[slot]));
   if (chordTone.length > 0) wrong.push(`${chord.name}'s own tones marked passing: ${named(chordTone)}`);
   const takenOut = marked.filter((slot) => out.includes(pcs[slot]));
