@@ -1,3 +1,4 @@
+import { BACK_KEPT_ODDS } from '../constants';
 import { BRIDGE_NOTES, roleOf } from '../data/chordRoles';
 import type { DialBand, KeyName, Quality } from '../data/chordRoles';
 import type { BuiltChord } from '../types/song';
@@ -177,24 +178,53 @@ function frontOf(role: string, key: KeyName, colours: 1 | 2): Front {
   return voiced;
 }
 
+/** The draws a chord's back slots are laid on (voiceChord's `back`; docs/specs/CHORD_GRAMMAR.md §1.9, plan Task 38a):
+ *  one pair a back slot, 5 to 7 in turn, its keep draw and then its pick draw, each 0 to 1. */
+export type BackDraws = readonly (readonly [number, number])[];
+
+/** No draws: nothing kept, and each pick the first note left in its group. */
+const NO_DRAWS: BackDraws = [
+  [1, 0],
+  [1, 0],
+  [1, 0],
+];
+
+/** The front slots a back slot's pick reads, group by group (docs/specs/CHORD_GRAMMAR.md §1.9): the colours the chord
+ *  plays, then its root, fifth and third (or fourth), each in the recipe's order. */
+const PICK_GROUPS: Readonly<Record<1 | 2, readonly (readonly number[])[]>> = {
+  1: [[3], [0, 1, 2]],
+  2: [[3, 4], [0, 1, 2]],
+};
+
 /**
- * The tone of `front` nearest `held`, in semitones round the octave, the lower on a tie (docs/specs/CHORD_GRAMMAR.md
- * §1.9: a voice-led back slot). The first slot that is nearest, so a class the front holds twice keeps one name.
+ * Slots 5 to 7 of `voiced` at `colours` on `back` (docs/specs/CHORD_GRAMMAR.md §1.9; plan Task 38a, Crawford
+ * 2026-12-09). Kept first, slot by slot: a slot whose keep draw is under BACK_KEPT_ODDS keeps the note `before` held
+ * there where the chord has it among its own (by pitch class) and no slot has kept it already, spelt as the chord
+ * spells it. Then each slot not kept, in turn, takes from the first of PICK_GROUPS with a note no back slot holds: of
+ * the group's notes left, the one its pick draw lands on, an even pick. No note twice; a chord's four or five notes
+ * never run out for three slots.
  */
-function nearestTone({ front, classes }: Front, held: string): string {
-  const from = pitchClass(held);
-  let nearest = 0;
-  let least = Infinity;
-  classes.forEach((pc, slot) => {
-    // Twice the distance, plus one where it is reached going up: a tie (as far down as up) goes down.
-    const down = mod12(from - pc);
-    const cost = down <= 12 - down ? down * 2 : (12 - down) * 2 + 1;
-    if (cost < least) {
-      nearest = slot;
-      least = cost;
-    }
+function backSlots(voiced: Front, colours: 1 | 2, before: Pick<BuiltChord, 'notes'> | undefined, back: BackDraws): string[] {
+  const { front, classes } = voiced;
+  const laid: (string | undefined)[] = [undefined, undefined, undefined];
+  const held = new Set<number>();
+  const drawsAt = (i: number) => back[i] ?? NO_DRAWS[i];
+  if (before) {
+    laid.forEach((_, i) => {
+      const pc = pitchClass(before.notes[5 + i]);
+      const at = classes.indexOf(pc);
+      if (!(drawsAt(i)[0] < BACK_KEPT_ODDS) || at < 0 || held.has(pc)) return;
+      laid[i] = front[at];
+      held.add(pc);
+    });
+  }
+  return laid.map((kept, i) => {
+    if (kept !== undefined) return kept;
+    const left = PICK_GROUPS[colours].map((slots) => slots.filter((slot) => !held.has(classes[slot]))).find((slots) => slots.length > 0)!;
+    const slot = left[Math.min(left.length - 1, Math.floor(drawsAt(i)[1] * left.length))];
+    held.add(classes[slot]);
+    return front[slot];
   });
-  return front[nearest];
 }
 
 /** The recipe's own order of the front slots: root, fifth, third (or fourth), the first colour, the second. */
@@ -205,12 +235,13 @@ const RECIPE_ORDER: readonly number[] = [0, 1, 2, 3, 4];
  * the fifth and the third (the fourth for sus); slot 3 the first colour; slot 4 the second colour at two `colours`,
  * the third (or fourth) again at one. With `order` (a permutation of 0 to 4; slotOrder, plan Task 36a) the front's
  * five are laid in that order instead: slot i plays the recipe's slot `order[i]`, so `[1, 0, 2, 3, 4]` puts the fifth
- * first. Slots 5 to 7, the back slots, are voice-led from `before`: each takes the tone of the front nearest the note
- * the same slot held in `before` (its `notes[5..7]`, whatever they are), in semitones round the octave, a tie going
- * down, so a repeated motif steps instead of leaping; with no `before`, root, third (or fourth), fifth. No order moves
- * them: they are read off the front's tones, not its slots. All five tones are spelt together by spellChord, so a
- * chord's spelling and name hold at either number of colours, and a back slot takes its tone's name. Every slot is a
- * chord tone. `from` is the caller's (the walk names the move). Throws on a role the table lacks. Pure.
+ * first. Slots 5 to 7, the back slots, are for colour (plan Task 38a, Crawford 2026-12-09), on `back`, a keep and a
+ * pick draw a slot: each keeps the note it held in `before` on its keep draw where the chord has it, and the rest are
+ * picked, the colours first, then root, fifth and third (backSlots), no note twice. With no `back`, nothing is kept and
+ * each pick is its group's first: `voiceChord('I', 'C', 2)` is C G E D A D A C. No order moves them: they are read off
+ * the front's tones, not its slots. All five tones are spelt together by spellChord, so a chord's spelling and name
+ * hold at either number of colours, and a back slot takes its tone's name. Every slot is a chord tone. `from` is the
+ * caller's (the walk names the move). Throws on a role the table lacks. Pure.
  */
 export function voiceChord(
   role: string,
@@ -218,10 +249,10 @@ export function voiceChord(
   colours: 1 | 2,
   before?: Pick<BuiltChord, 'notes'>,
   order: readonly number[] = RECIPE_ORDER,
+  back: BackDraws = NO_DRAWS,
 ): Omit<BuiltChord, 'from'> {
   const voiced = frontOf(role, key, colours);
-  const [bass, fifth, third] = voiced.front;
-  const [five, six, seven] = before ? before.notes.slice(5, 8).map((held) => nearestTone(voiced, held)) : [bass, third, fifth];
+  const [five, six, seven] = backSlots(voiced, colours, before, back);
   const [a, b, c, d, e] = order.map((slot) => voiced.front[slot]);
   return {
     role,

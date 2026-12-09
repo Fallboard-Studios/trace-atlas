@@ -18,8 +18,9 @@ chord's slot order drawn, CLAUDE.md's guardrail changed on his word; slots 2 to 
 before's notes in place, his second note the same day) and Task 37 (the sweep's dial columns and band checks, the
 leaving rows read as `chordAt` plays them) and Task 38 (the runs and the browser looks, Results "Gate R4") on
 `feature/chord-dial`, stacked on `feature/chord-recipe`; then, on his word after Task 38's finding (the back slots
-gathered onto one note), CLAUDE.md's guardrail ("the draws its song makes for its slots") and Tasks 38a (the back
-slots kept and picked) and 38b (passing tones), each rerunning the sweep into "Gate R4"; next, Task 39 (the docs).**
+gathered onto one note), CLAUDE.md's guardrail ("the draws its song makes for its slots") and Task 38a (the back
+slots kept and picked, built, the sweep rerun into "Gate R4"); next, Task 38b (passing tones), then Task 39 (the
+docs).**
 Before that:
 Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
@@ -2577,7 +2578,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   Kryndara's last chorus cut to four bars under Float); 47 `AudioContext is "suspended"` warnings across one pause
   and none across another, not chased. Not rerun: `npm run sketch:songs` (the shapes' bars are in the sweep's tallies).
 
-- [ ] **Task 38a: `harmonySystem.ts`, `songWalks.ts`, `songForm.ts`, `constants/index.ts`, `chordSweep.ts` — the back
+- [x] **Task 38a: `harmonySystem.ts`, `songWalks.ts`, `songForm.ts`, `constants/index.ts`, `chordSweep.ts` — the back
   slots kept and picked**
 
   **Why (Crawford, 2026-12-09, on Task 38's finding that the voice-led back slots gather onto one note):** "i didn't
@@ -2618,16 +2619,16 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   (fails: 505 chords at Task 38).
 
   **Acceptance criteria:**
-  - [ ] Over every role in every key at both colours, led and not, on draws across the range: the back slots are the
+  - [x] Over every role in every key at both colours, led and not, on draws across the range: the back slots are the
         chord's own notes, none twice, the kept ones the before's where the draw and the chord allow, the picked ones
         colours first; the front, the name, the marks and the order unmoved.
-  - [ ] Over the grid's chords: no back slot holds a note twice; of the back slots whose before's note the new chord
+  - [x] Over the grid's chords: no back slot holds a note twice; of the back slots whose before's note the new chord
         has, the share kept is at `BACK_KEPT_ODDS` or above (a pick may land on it too) and under it plus 0.25; every
         chord's back draws are its source's stream's.
-  - [ ] `chordsOf` still settles a cycle or plays it plain: the Task 34 describe rewritten on the new rule.
-  - [ ] The sweep's `back` check fails on a fixture with a note twice and on one whose picked slot plays the root
+  - [x] `chordsOf` still settles a cycle or plays it plain: the Task 34 describe rewritten on the new rule.
+  - [x] The sweep's `back` check fails on a fixture with a note twice and on one whose picked slot plays the root
         with a colour left out, passes on the grid; the tally prints.
-  - [ ] Mutants killed (the odds read, the keep's pitch class, the dedupe, the group order, the pick index, the
+  - [x] Mutants killed (the odds read, the keep's pitch class, the dedupe, the group order, the pick index, the
         stream's name).
 
   **Verification:** the focused files (`harmonySystem`, `songForm`, `songForm.pinMemo`, `chordSweep`, `companySeats`,
@@ -2640,6 +2641,46 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `src/constants/index.ts`, `src/systems/chordSweep.ts`, their tests, the plan's Results.
 
   **Estimated scope:** M
+
+  **As built:** as described, with these differences, each named:
+  - **A settled cycle plays its first chord as led from its last in the last round,** not the one it went in with
+    (`chordsOf` returns `[first, ...chords.slice(1)]`). At one colour two orders can lay the same notes (the third
+    twice), so a first chord could come back as it went in on an order drawn from an older last; the grid's tests
+    caught seven such chords. A cycle that never settles plays its first as planned, nothing kept: 23 of the grid's
+    2,110 drawn sections (1.1 %), every song of each setlist.
+  - **The chord before, in the sweep** (`chordBeforeIn`): the chord before it in its section; a drawn section's first
+    chord reads its own last (the cycle); a connector's first reads the section before's last. A slot is held over
+    where it plays the note the chord before held in that slot; `back` skips a row that is not eight notes (the
+    `eight` check owns it). The check goes last in `CHECKS`, after `ladder`. Its details: "a note twice in the back
+    slots: …" and "slot N X picked, the colour Y left out". The tally prints "Back slots: N; of the C whose note
+    before the chord has, H play it again (x %)."
+  - **Measured:** the grid's kept share 0.654 (the test holds it in `[BACK_KEPT_ODDS, BACK_KEPT_ODDS + 0.25)`, the
+    plan's line); the unsettled share under 0.03 in the test; over `harmonySystem.test.ts`'s 21,600 chords on draws
+    across the range, the kept share within 0.02 of `BACK_KEPT_ODDS`.
+  - **Past the Files, two test changes the full suite asked for.** `AudioEngine.test.ts`'s `HIGHER` bar (HOW_BUSY
+    Task 27's seat test) moves from one slot above the lead bar to three. Bsus's slot 7 at one colour is now F# (it was
+    B), so a slot higher the front company's chair sang a member's own F#3, and the test's precondition failed; three
+    higher it sings C#4, apart from co's chairs and from a member's own. `songForm.test.ts`'s three 3,000-key sweeps
+    (the plain outro, the ending shares, the doubled chorus) take the file's `30_000`, as the 5,000-key one does.
+    Timed alone, HEAD's tree then the branch's, alternating, twice each: 4.1 to 4.2 s against 4.5 to 5.0 s for the
+    plain outro, 3.2 to 3.6 s against 3.4 to 3.7 s for the other two, so the branch runs 8 to 10 % slower, at the
+    5 s default's edge (4,956 ms in a full run).
+
+  RED: `harmonySystem.test.ts`, 44 failed on the missing rule, the proof's two among them; `songForm.test.ts`'s grid
+  test, 7,703 of the grid's chords held a note twice in slots 5 to 7 (every song of each setlist; Task 38's 505 were
+  the sweep's chords with one note in all three); `chordSweep.test.ts`, 8 failed on the missing check and tally.
+  Mutants, the scratchpad harness running each one's test file: 23 run, 23 killed. Five first came back "skipped",
+  because their search text spanned the files' CRLF line ends; they were rewritten on one line and run again. The
+  keep: at the odds too; never; slot 5's class for every slot; a note kept twice; spelt as before spelt it. The pick:
+  the triad before the colours, at two and at one; always the first; blind to the notes held; marking nothing held.
+  The stream: named `order`; a copy on its own type; `chordsOf` dropping the backs after the first; a join, a pinned
+  connector and a pinned section dropping theirs; a settled cycle keeping its old first. The sweep: no note-twice
+  check; no pick check; a held slot counted as picked; a colour not played counted as left out; a connector's first
+  read from its own last; the tally counting held without could. Full suite: 16,297 passed, 1 skipped, 0 failed, the
+  JSON report's `success` true. A first run, with the sweep and two scratchpad scripts running beside it, failed five:
+  the seat precondition and the four slow `songForm.test.ts` sweeps, which timed out under the load. Types clean;
+  lint 0 errors, the 4 known warnings. `npm run sketch:chords` rerun into Results "Gate R4": 0 of sixteen checks
+  failed; Task 38's back-slot finding replaced.
 
 - [ ] **Task 38b: `harmonySystem.ts`, `chordSweep.ts` — passing tones in the back slots**
 
@@ -3133,15 +3174,24 @@ bars moved by a few either way.
   key; of the 576 that could, 379 kept (65.8 %, against `KEY_KEPT_ODDS` 2/3): mid 297 of 449, high 82 of 127.
 - **Fallbacks listed: none** (0 under Classic; Task 37 swept the twelve other themes' bands with 0 checks failed).
 
-**Read off the notes, for his read (not a check, not judged): the voice-led back slots gather onto one note.** Task
-34 leads slots 5 to 7 each to the nearest front tone from the chord before's (ties down), and a cycle is gone round
-until it settles; slots that land on one note stay together after. Over the sweep's 13,503 chords (a scratchpad
-`back.ts` over `sweepWorlds`, one pass of every section), slots 5 to 7 hold three notes in 7,029 (52 %), two in 5,969
-(44 %) and one in 505 (3.7 %); at one colour 430 of 5,695 are one note (7.6 %) and 4,143 two (72.7 %). In 117 of
-3,300 sections every chord's back slots are one note: Kryndara's second song's verse in G at one colour is `G G G`,
-`G# G# G#`, `G G G`, `G G G`, `F# F# F#`, `G G G` in slots 5 to 7. On `feature/chord-recipe` (bc07792a), before
-Task 34, every chord's back slots were three notes (root, third, fifth). The `distinct` check counts the whole
-chord's notes, so these pass it.
+**The back slots, rerun at Task 38a** (the branch with Task 38a, 2026-12-09). Task 38's run found the voice-led
+back slots gathering onto one note (505 of 13,503 chords one note in slots 5 to 7, 117 sections with every chord so);
+Crawford answered with the back slots kept and picked (Task 38a). `npm run sketch:chords` again: 103 worlds, 458
+songs, **0 checks failed of sixteen**, the new `back` among them (no note twice in a chord's slots 5 to 7; a slot
+picked, not held over from the chord before, plays the root, fifth or third only where every colour the chord plays
+is in its back slots). Every tally line above prints as Task 38's run did, the slot orders' four counts included,
+and one is new: "Back slots: 40509; of the 26721 whose note before the chord has, 17490 play it again (65.5 %)." So
+of the back slots whose note the chord before held there is one of the new chord's own, about two in three play it
+again: the keep's half (`BACK_KEPT_ODDS`, 0.5) and the picks that land on it besides. No chord holds a note twice
+there.
+
+A drawn section's chords play round, its first led from its last, and `chordsOf` goes round the cycle until the
+first comes back as it went in. Over the grid's 121 worlds, every song of each setlist (a scratchpad `settle.ts`),
+**23 of 2,110 drawn sections never settle** (1.1 %): their first chord plays as with no chord before, nothing kept
+(`-120:200`'s song 4 verse in A, `Isus ii7 V7 I IV` at two colours, is one). On the same count the held share is
+0.654. A settled cycle's first chord is now the one led from its last in the last round, where Task 34 kept the one
+it went in with: at one colour two orders can lay the same notes (the third twice), so a first chord could come back
+as it went in on an order drawn from an older last; the grid's tests caught seven such chords.
 
 **The cost,** in one session, one run at a time, alternating, each twice: Task 20's scratchpad `cost.ts` unchanged
 under `vite-node`, on `feature/chord-recipe`'s bc07792a (the slice's base: Gate R3's strike in, every section at

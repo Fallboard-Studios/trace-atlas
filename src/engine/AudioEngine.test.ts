@@ -8239,9 +8239,10 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
           voiced(member('b', 'co'), LOUD),
           ...extra,
         ];
-        /** The front company's lead bar: the lead bar a slot higher, so its chair's notes differ from co's and from a
-         *  member's own (a slot lower, its chair sings F#3, Bsus's own slot 7 at one colour; CHORD_GRAMMAR Task 26). */
-        const HIGHER = LEAD_BAR.map((e) => ({ ...e, noteIndex: e.noteIndex + 1 }));
+        /** The front company's lead bar: the lead bar three slots higher, so its chair's notes differ from co's and from
+         *  a member's own (on bar 6 its chair sings C#4, where co's second chair sings B4 and a member's own, Bsus's
+         *  slot 7 at one colour, is F#3; a slot higher, its chair sings F#3 too; CHORD_GRAMMAR Task 38a). */
+        const HIGHER = LEAD_BAR.map((e) => ({ ...e, noteIndex: e.noteIndex + 3 }));
         async function setUpSection(robots: WorldRobot[], song: SongState) {
           const ctx = await setUpWorld(robots);
           ctx.stateSpy.mockReturnValue({ locales: { testLocale: { robots, song } } } as never);

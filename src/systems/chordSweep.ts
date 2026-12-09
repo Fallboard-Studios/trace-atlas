@@ -236,7 +236,10 @@ export function sweepWorlds(worldKeys: readonly string[], bands?: SongBands, bpm
  *  no chord repeating the one before it. Of the dial (Task 37): every role within the distance its band admits
  *  (`distance`); a section's colours its band's and each chord's chord tones as many (`colours`); every leaving row's
  *  bridge notes its move's in the column, never in the low band or at a hold of 1 (`bridge`); a leaving row's ladder,
- *  through chordLadder, its plain row's, so the chairs never climb a bridge tone (`ladder`). */
+ *  through chordLadder, its plain row's, so the chairs never climb a bridge tone (`ladder`). Of the back slots (Task
+ *  38a): no note twice in slots 5 to 7, and a slot that does not play the note the chord before played there (so was
+ *  picked, not kept) playing the root, fifth or third (or fourth) only where every colour of the chord is in them
+ *  (`back`). */
 export type SweepCheck =
   | 'eight'
   | 'spelling'
@@ -252,7 +255,8 @@ export type SweepCheck =
   | 'distance'
   | 'colours'
   | 'bridge'
-  | 'ladder';
+  | 'ladder'
+  | 'back';
 
 /** The checks in the order they are listed and counted. */
 const CHECKS: readonly SweepCheck[] = [
@@ -271,6 +275,7 @@ const CHECKS: readonly SweepCheck[] = [
   'colours',
   'bridge',
   'ladder',
+  'back',
 ];
 
 /** One failed check, by world, song, section (its place in the song) and chord (its place in the section). */
@@ -585,6 +590,44 @@ function dialFaults(song: SweepSong, s: number): ChordFault[] {
   ];
 }
 
+/** The chord chord `c` of `sections[s]` was led from (CHORD_GRAMMAR §1.9): the one before it in its section; a drawn
+ *  section's first from its own last (the cycle); a connector's first from the last chord of the section before. */
+function chordBeforeIn(sections: readonly SweepSection[], s: number, c: number): SweepChord {
+  const { chords, connector } = sections[s];
+  if (c > 0) return chords[c - 1];
+  const left = connector !== undefined ? sections[s - 1] : undefined;
+  return left ? left.chords[left.chords.length - 1] : chords[chords.length - 1];
+}
+
+/** Whether back slot `slot` of `chord` plays the note `behind` played there, by pitch class (a row short of it, no). */
+const heldOver = (chord: SweepChord, behind: SweepChord, slot: number): boolean =>
+  chord.notes[slot] !== undefined && behind.notes[slot] !== undefined && pitchClass(chord.notes[slot]) === pitchClass(behind.notes[slot]);
+
+/** The back slots' fault on chord `c` of `sections[s]` (Task 38a), if any: a note twice in slots 5 to 7; else a slot
+ *  that does not play the note the chord before played there (so was picked, not kept) playing the root, fifth or
+ *  third (or fourth) with a colour of the chord left out of them, the chord's colours the recipe's its front plays. A
+ *  role the table lacks has none to read, and a row of more or fewer than eight notes is the eight check's. */
+function backFault(sections: readonly SweepSection[], s: number, c: number): ChordFault | undefined {
+  const chord = sections[s].chords[c];
+  if (chord.notes.length !== ROW_NOTES) return undefined;
+  const back = chord.notes.slice(5, 8);
+  if (new Set(back.map(pitchClass)).size < back.length) {
+    return { chord: c, check: 'back', detail: `a note twice in the back slots: ${back.join(' ')}` };
+  }
+  const placed = placedAt(sections[s], c);
+  const recipe = recipeOf(placed.role, placed.key);
+  const front = chord.notes.slice(0, 5).map(pitchClass);
+  const left = recipe.slice(3).filter((tone) => front.includes(tone.pc) && !back.some((note) => pitchClass(note) === tone.pc));
+  if (left.length === 0) return undefined;
+  const skeleton = recipe.slice(0, 3).map((tone) => tone.pc);
+  const behind = chordBeforeIn(sections, s, c);
+  const picked = [5, 6, 7].filter((slot) => skeleton.includes(pitchClass(chord.notes[slot])) && !heldOver(chord, behind, slot));
+  if (picked.length === 0) return undefined;
+  const named = (pc: number) => chord.notes.find((note) => pitchClass(note) === pc);
+  const slots = picked.map((slot) => `slot ${slot} ${chord.notes[slot]}`).join(', ');
+  return { chord: c, check: 'back', detail: `${slots} picked, the colour ${left.map((tone) => named(tone.pc)).join(' ')} left out` };
+}
+
 /** The key move's fault on `section` of `sections`, if any: further round the circle of fifths than its type's band
  *  allows (walkBand), or sharing no chord with the key before. */
 function keyFault(section: SweepSection, sections: readonly SweepSection[]): ChordFault | undefined {
@@ -639,7 +682,11 @@ export function sweepChecks(song: SweepSong): SweepFault[] {
     const key = keyFault(section, sections);
     const join = section.connector === undefined ? joinFault(sections, s) : undefined;
     const dial = dialFaults(song, s).map((fault) => ({ section: s, ...fault }));
-    return [...notes, ...walk, ...(key ? [{ section: s, ...key }] : []), ...(join ? [join] : []), ...dial];
+    const back = section.chords.flatMap((_, c) => {
+      const fault = backFault(sections, s, c);
+      return fault ? [{ section: s, ...fault }] : [];
+    });
+    return [...notes, ...walk, ...(key ? [{ section: s, ...key }] : []), ...(join ? [join] : []), ...dial, ...back];
   });
   return bySection
     .sort((a, b) => a.section - b.section || a.chord - b.chord || CHECKS.indexOf(a.check) - CHECKS.indexOf(b.check))
@@ -729,6 +776,14 @@ export interface OrderTally {
   both: number;
 }
 
+/** The back slots (Task 38a): every one counted, those whose note in the chord before the chord has among its own (so
+ *  could keep it), and of those the ones that play it. */
+export interface BackTally {
+  slots: number;
+  could: number;
+  held: number;
+}
+
 /** What the sweep counts over its worlds (§1.15). */
 export interface SweepTallies {
   worlds: number;
@@ -754,6 +809,29 @@ export interface SweepTallies {
   leaving: LeavingTally;
   /** Every chord of every section, by its slot order. */
   orders: OrderTally;
+  /** Every chord's back slots, against the chord before it. */
+  backs: BackTally;
+}
+
+/** The back slots of `songs`, counted (BackTally): each chord's against the chord it was led from (chordBeforeIn). */
+function backTally(songs: readonly SweepSong[]): BackTally {
+  const backs: BackTally = { slots: 0, could: 0, held: 0 };
+  for (const { sections } of songs) {
+    sections.forEach((section, s) => {
+      section.chords.forEach((chord, c) => {
+        const behind = chordBeforeIn(sections, s, c);
+        const own = chord.notes.slice(0, 5).map(pitchClass);
+        for (const slot of [5, 6, 7]) {
+          if (chord.notes[slot] === undefined) continue;
+          backs.slots += 1;
+          if (behind.notes[slot] === undefined || !own.includes(pitchClass(behind.notes[slot]))) continue;
+          backs.could += 1;
+          if (heldOver(chord, behind, slot)) backs.held += 1;
+        }
+      });
+    });
+  }
+  return backs;
 }
 
 /** Which of OrderTally's kinds `order` is: slot 0 not the root is the swap; slots 2 to 4 not 2, 3, 4 the reorder. */
@@ -899,6 +977,7 @@ export function sweepTallies(worlds: readonly SweepWorld[], bpm: number = SWEEP_
     bands,
     leaving: leavingTally(songs),
     orders,
+    backs: backTally(songs),
   };
 }
 
@@ -1035,7 +1114,7 @@ function markLines(worlds: readonly SweepWorld[]): string[] {
 /** The tallies: the counts; a row a type with its labels and its most shared label against spec §5.5's 5 %; a row a
  *  type with its roles against the 40 % line; a row a shape with its songs' bars. */
 function tallyLines(tallies: SweepTallies): string[] {
-  const { worlds, songs, labels, roles, connectors, faults, leaving, orders } = tallies;
+  const { worlds, songs, labels, roles, connectors, faults, leaving, orders, backs } = tallies;
   const byCheck = CHECKS.map((check) => `${faults[check]} ${check}`).join(', ');
   const byMove = leaving.moves.map(({ move, rows }) => `${move.replace('>', ' → ')} ${rows}`).join(', ');
   const aSong = (n: number) => (songs > 0 ? n / songs : 0).toFixed(2);
@@ -1049,6 +1128,7 @@ function tallyLines(tallies: SweepTallies): string[] {
     `Sections by band: ${BAND_ORDER.map((band) => `${band} ${tallies.bands[band]}`).join(', ')}.`,
     `Leaving rows: ${leaving.rows} on ${leaving.chords} chords${byMove ? `; by move: ${byMove}` : ''}.`,
     `Chords by slot order: the recipe's ${orders.recipe}, root and fifth swapped ${orders.swapped}, the upper slots reordered ${orders.reordered}, both ${orders.both}.`,
+    `Back slots: ${backs.slots}; of the ${backs.could} whose note before the chord has, ${backs.held} play it again (${percent(backs.could > 0 ? backs.held / backs.could : 0)}).`,
     '',
     '| Type | Songs | Labels | Most shared | Its share | Over 5 % |',
     '|---|---|---|---|---|---|',

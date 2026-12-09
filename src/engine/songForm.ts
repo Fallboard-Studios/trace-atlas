@@ -28,7 +28,7 @@ import type { SongBands } from '../data/bands/bandKeys';
 import { sectionMapsOf, songMapOf } from './songMap';
 import { borrowGroups, endingGroups, layGroups } from './sectionGroups';
 import { connectorTypeOf, labelOf, parseWritten, pick } from './chordWalk';
-import { chordOf, joined, orderDraws, passChoices, sectionOf, walksFor, wholeBetween, withLeaving } from './songWalks';
+import { backDraws, chordOf, joined, orderDraws, passChoices, sectionOf, walksFor, wholeBetween, withLeaving } from './songWalks';
 import type { DialReading, SongWhere } from './songWalks';
 import type { Robot } from '../types/Robot';
 import type {
@@ -202,7 +202,8 @@ function endingOn(draw: number): SongEnding {
  * The song `shape` makes on `draws` in `bands` (CHORD_GRAMMAR §1.6): each section's dial and band first (dialOf, by its
  * place in the shape), then its place's walks in those bands (walksFor), a type the pin names (`pinned`) playing the
  * pinned written progression in place of its walk, its slot orders drawn on its type's order stream (CHORD_GRAMMAR
- * §1.16, orderDraws). Each section its type's written progression and its chords at its
+ * §1.16, orderDraws) and its back slots on its type's back stream (§1.9, backDraws). Each section its type's written
+ * progression and its chords at its
  * colours, its passes
  * picked from the choices on that many chords by its draw (every chorus by the one chorus draw), and its ending by
  * the ending's draw, plain for the opener. Under a thinning or a master fade the shape's last section, its outro, is
@@ -237,8 +238,10 @@ function songFrom(
   for (const [type, written] of pinned) {
     if (CONNECTOR_TYPES.includes(type)) forced.set(type, written);
     else {
-      const orders = orderDraws(where.worldKey, where.place, type, written.roles.length);
-      walked.set(type, { written, colourDraw: walked.get(type)?.colourDraw, orderDraws: orders });
+      const count = written.roles.length;
+      const orders = orderDraws(where.worldKey, where.place, type, count);
+      const backs = backDraws(where.worldKey, where.place, type, count);
+      walked.set(type, { written, colourDraw: walked.get(type)?.colourDraw, orderDraws: orders, backDraws: backs });
     }
   }
   const chorus = shape.sections.includes('chorus') ? walked.get('chorus') : undefined;
