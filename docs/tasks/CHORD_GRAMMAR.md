@@ -3133,8 +3133,8 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
     a measure (`chordAt`, its raises on a hold's last bar)".
 
 ### Checkpoint F = Gate R4: the bands and the bridge notes (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean. (Clean at Task 39, 35b3e244;
-      run again after Tasks 38d and 39a.)
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean. (Clean at Task 39, 35b3e244;
+      run again after Tasks 38d and 39a, clean: Results, "Gate R4".)
 - [ ] The sweep rerun; his read judges the bands and the bridge notes: a band's edge, a colour count, a key step, a
       breath rate, a bridge note. Strikes are edits to the constants or `BRIDGE_NOTES`, the sweep rerun until clean.
 - [ ] The browser looks done or flagged.
@@ -3705,6 +3705,14 @@ rows' count at a hold of 2, since a leaving bar is where a row was. Each leaving
 raise and the chord as its last two beats sound it, `leaving: A → A# on beats 3 and 4: A# E F# B C# A# E F# (bridge
 #5 from V → vi7)` (Kryndara's opener, `V` in D: its A in slots 0 and 5 raised). With the first cut every raise acts
 on the leaving chord's root, so every leaving bar has a note to raise.
+
+**Checkpoint F, run again** (2026-12-10, the branch at 072bea22, Task 39a; no source changed since Task 38d's
+5dd5e585). `npm run build:types` clean (app and sketch); `npm run lint` 0 errors, the 4 known warnings; `npm test`,
+run alone on Task 38d's source: 388 files, 16,330 tests, 16,329 passed and 1 skipped, 0 failed, the JSON report's
+`success` true, and exit code 1 from one unhandled `Timeout calling "onTaskUpdate"` (backlog 66's), not from a test;
+`npm run build` exit 0 (the usual over-500 kB chunk note). The sweep: the rerun above. Its read, the browser looks
+(taken on Task 37's code, before Tasks 38a to 38d) and the review are Crawford's: the boxes after the first are left
+for him.
 
 ## Risks and Mitigations
 
