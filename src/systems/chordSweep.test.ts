@@ -44,7 +44,6 @@ const NO_FAULTS = {
   distance: 0,
   colours: 0,
   bridge: 0,
-  ladder: 0,
   back: 0,
   passing: 0,
 };
@@ -630,7 +629,7 @@ describe('sweepTallies (Task 2)', () => {
       lengths: [],
       faults: NO_FAULTS,
       bands: { low: 0, mid: 0, high: 0 },
-      leaving: { chords: 0, rows: 0, moves: [] },
+      leaving: { chords: 0, bars: 0, moves: [] },
       orders: { recipe: 0, swapped: 0, reordered: 0, both: 0 },
       backs: { slots: 0, could: 0, held: 0 },
       passing: { chords: 0, withPassing: 0, tones: 0, byQuality: {} },
@@ -1221,26 +1220,21 @@ function banded(section: SweepSection, band: DialBand, colours: 1 | 2 = band ===
   };
 }
 
-/** `chord`'s leaving row: its notes and marks with `notes` laid in its back slots from slot 5, each marked a bridge
- *  tone (spec §1.11; slot 5 first, Crawford 2026-12-09). */
-function rowOf(chord: SweepChord, notes: string[]): { notes: string[]; tones: boolean[] } {
-  const row = { notes: [...chord.notes], tones: [...chord.tones] };
-  notes.forEach((note, i) => {
-    row.notes[5 + i] = note;
-    row.tones[5 + i] = false;
-  });
-  return row;
+/** A chord's raises on its leaving bar (spec §1.11; plan Task 38d): each `plain bridge` pair, the note its last two
+ *  beats raise and the note it sounds as. */
+function raisesOf(...pairs: [plain: string, bridge: string][]): { plain: string; bridge: string }[] {
+  return pairs.map(([plain, bridge]) => ({ plain, bridge }));
 }
 
-/** A song read at a hold of 2: a verse in C at mid (dial 50) ending on IV, its row out the move IV → V (#4, F#), into a
- *  chorus in G at high (dial 71) whose IV and V leave with rows (#4 C#, #5 D#), then an outro in G at low (dial 20).
- *  Every check passes. */
+/** A song read at a hold of 2: a verse in C at mid (dial 50) ending on IV, its raise out the move IV → V (#4, F to
+ *  F#), into a chorus in G at high (dial 71) whose IV and V leave with raises (#4 C to C#, #5 D to D#), then an outro
+ *  in G at low (dial 20). Every check passes. */
 function dialWorld(): SweepWorld {
   const verse = { ...banded(walkSection('verse', 'C', ['I', 'ii7', 'V', 'IV'], { passes: 2 }), 'mid'), dial: 50 };
-  verse.leavingOut = rowOf(verse.chords[3], ['F#']);
+  verse.leavingOut = raisesOf(['F', 'F#']);
   const chorus = { ...banded(walkSection('chorus', 'G', ['I', 'IV', 'V', 'vi7'], { passes: 2, keyFrom: 'C' }), 'high'), dial: 71 };
-  chorus.chords[1].leaving = rowOf(chorus.chords[1], ['C#']);
-  chorus.chords[2].leaving = rowOf(chorus.chords[2], ['D#']);
+  chorus.chords[1].leaving = raisesOf(['C', 'C#']);
+  chorus.chords[2].leaving = raisesOf(['D', 'D#']);
   const outro = { ...banded(walkSection('outro', 'G', ['IV', 'I']), 'low'), dial: 20 };
   return {
     worldKey: 'dial',
@@ -1248,13 +1242,13 @@ function dialWorld(): SweepWorld {
   };
 }
 
-/** A song of one verse in C at mid, vi7 IV V twice round: IV leaves to V (#4, F#) and V round to vi7 (#5, G#), and
- *  on the last pass V leaves out to the chorus's vi7 (#5 again), so V has two rows. */
+/** A song of one verse in C at mid, vi7 IV V twice round: IV leaves to V (#4, F to F#) and V round to vi7 (#5, G to
+ *  G#), and on the last pass V leaves out to the chorus's vi7 (#5 again), so V has two raises. */
 function cycleSong(): SweepSong {
   const verse = banded(walkSection('verse', 'C', ['vi7', 'IV', 'V'], { passes: 2 }), 'mid');
-  verse.chords[1].leaving = rowOf(verse.chords[1], ['F#']);
-  verse.chords[2].leaving = rowOf(verse.chords[2], ['G#']);
-  verse.leavingOut = rowOf(verse.chords[2], ['G#']);
+  verse.chords[1].leaving = raisesOf(['F', 'F#']);
+  verse.chords[2].leaving = raisesOf(['G', 'G#']);
+  verse.leavingOut = raisesOf(['G', 'G#']);
   const chorus = banded(walkSection('chorus', 'C', ['vi7', 'IV', 'I', 'V'], { passes: 2, keyFrom: 'C' }), 'mid');
   return { worldKey: 'walks', songIndex: 1, shapeId: 'two-verses', ending: 'outro', hold: 2, sections: [verse, chorus] };
 }
@@ -1274,7 +1268,7 @@ describe('sweepSong reads the dial (Task 37)', () => {
     }
   });
 
-  it('gives each chord the row its last bar plays at the hold: round its section where a chord or a pass follows, and a last chord its row out on its last pass', () => {
+  it('gives each chord the raises its last bar plays at the hold: round its section where a chord or a pass follows, and a last chord its raises out on its last pass', () => {
     const seen = { round: 0, cycle: 0, out: 0 };
     for (const key of SIM_SEED_COORDS.map(worldKeyOf).slice(0, 40)) {
       for (let index = 0; index <= setlistSize(key); index++) {
@@ -1284,11 +1278,11 @@ describe('sweepSong reads the dial (Task 37)', () => {
           const last = drawn.chords.length - 1;
           section.chords.forEach((chord, c) => {
             const round = c < last || drawn.passes > 1 ? drawn.chords[c].leaving : undefined;
-            expect(chord.leaving, `${key} song ${index} #${i} chord ${c}`).toEqual(round && { notes: [...round.notes], tones: [...round.tones] });
+            expect(chord.leaving, `${key} song ${index} #${i} chord ${c}`).toEqual(round);
             if (round) seen[c < last ? 'round' : 'cycle'] += 1;
           });
           const out = drawn.leavingOut;
-          expect(section.leavingOut, `${key} song ${index} #${i} out`).toEqual(out && { notes: [...out.notes], tones: [...out.tones] });
+          expect(section.leavingOut, `${key} song ${index} #${i} out`).toEqual(out);
           if (out) seen.out += 1;
         });
       }
@@ -1297,25 +1291,22 @@ describe('sweepSong reads the dial (Task 37)', () => {
     expect(Math.min(seen.round, seen.cycle, seen.out)).toBeGreaterThan(0);
   });
 
-  it('reads no leaving row at a hold of 1 (60 BPM) and the same rows at a hold of 4 (200 BPM) as at 2', () => {
-    let rows = 0;
+  it('reads the same raises at a hold of 1 (60 BPM) and at a hold of 4 (200 BPM) as at 2: a chord s one bar is its last', () => {
+    let raised = 0;
     for (const key of SIM_SEED_COORDS.map(worldKeyOf).slice(0, 20)) {
       for (let index = 0; index <= setlistSize(key); index++) {
         const slow = sweepSong(key, index, undefined, 60);
         expect(slow.hold).toBe(1);
-        for (const section of slow.sections) {
-          expect(section.leavingOut).toBeUndefined();
-          for (const chord of section.chords) expect(chord.leaving).toBeUndefined();
-        }
         const fast = sweepSong(key, index, undefined, 200);
         expect(fast.hold).toBe(4);
         const atTwo = sweepSong(key, index);
+        expect(slow.sections).toEqual(atTwo.sections);
         expect(fast.sections).toEqual(atTwo.sections);
-        rows += atTwo.sections.filter((s) => s.leavingOut || s.chords.some((c) => c.leaving)).length;
+        raised += atTwo.sections.filter((s) => s.leavingOut || s.chords.some((c) => c.leaving)).length;
       }
     }
-    // Not vacuous: the hold of 2 has rows to lose.
-    expect(rows).toBeGreaterThan(0);
+    // Not vacuous: raises to read.
+    expect(raised).toBeGreaterThan(0);
   });
 
   it('sweeps a world and a list of worlds at the tempo given', () => {
@@ -1434,79 +1425,63 @@ describe('sweepChecks: the dial slice checks (Task 37)', () => {
     expect(faultsOf(song)).toEqual([{ check: 'distinct', section: 1, chord: 1 }]);
   });
 
-  /** The clean song, its chorus at `band`, chord `at` (IV, moving to V, unless given) leaving with `notes` from slot 5. */
-  const leavingSong = (band: DialBand, notes: string[], at = 0) => {
+  /** The clean song, its chorus at `band`, chord `at` (IV, moving to V, unless given) leaving with `raises`. */
+  const leavingSong = (band: DialBand, raises: { plain: string; bridge: string }[], at = 0) => {
     const song = walkSong(1, 'two-verses', [banded(cleanChorus(), band)]);
-    const chord = song.sections[1].chords[at];
-    chord.leaving = rowOf(chord, notes);
+    song.sections[1].chords[at].leaving = raises;
     return song;
   };
+  /** IV to V in C: #4 raises F. */
+  const F_UP = raisesOf(['F', 'F#']);
 
-  it("passes a leaving row whose bridge tones are its move's in the column, spelt in its key from slot 5", () => {
-    expect(faultsOf(leavingSong('mid', ['F#']))).toEqual([]);
-    expect(faultsOf(leavingSong('high', ['F#']))).toEqual([]);
-    expect(faultsOf({ ...leavingSong('mid', ['F#']), hold: 2 })).toEqual([]);
+  it("passes a raise that is its move's in the column, its plain degree and its degree spelt in its key, at every hold", () => {
+    expect(faultsOf(leavingSong('mid', F_UP))).toEqual([]);
+    expect(faultsOf(leavingSong('high', F_UP))).toEqual([]);
+    for (const hold of [1, 2, 4] as const) expect(faultsOf({ ...leavingSong('mid', F_UP), hold }), `hold ${hold}`).toEqual([]);
     expect(faultsOf(cycleSong())).toEqual([]);
   });
 
-  it('fails bridge on a bridge tone that is not its move s in the column, and names both (the proof)', () => {
-    const faults = sweepChecks(leavingSong('mid', ['G#']));
+  it('fails bridge on a raise that is not its move s in the column, and names both (the proof)', () => {
+    const faults = sweepChecks(leavingSong('mid', raisesOf(['F', 'G#'])));
     expect(faults.map((f) => [f.check, f.section, f.chord])).toEqual([['bridge', 1, 0]]);
-    expect(faults[0].detail).toContain('G#');
-    expect(faults[0].detail).toContain('F#');
-    // Two bridge tones where the column writes one.
-    expect(faultsOf(leavingSong('mid', ['F#', 'G#']))).toEqual([{ check: 'bridge', section: 1, chord: 0 }]);
-    // A row on a move the column does not hold: I → Isus.
-    const off = sweepChecks(leavingSong('mid', ['C#'], 2));
+    expect(faults[0].detail).toContain('F→G#');
+    expect(faults[0].detail).toContain('F→F#');
+    // The right bridge note on the wrong plain note.
+    expect(faultsOf(leavingSong('mid', raisesOf(['G', 'F#'])))).toEqual([{ check: 'bridge', section: 1, chord: 0 }]);
+    // Two raises where the column writes one.
+    expect(faultsOf(leavingSong('mid', raisesOf(['F', 'F#'], ['A', 'G#'])))).toEqual([{ check: 'bridge', section: 1, chord: 0 }]);
+    // A raise on a move the column does not hold: I → Isus.
+    const off = sweepChecks(leavingSong('mid', raisesOf(['C', 'C#']), 2));
     expect(off.map((f) => [f.check, f.section, f.chord])).toEqual([['bridge', 1, 2]]);
     expect(off[0].detail).toContain('I → Isus');
   });
 
-  it('fails bridge on a leaving row in the low band, and on any at a hold of 1', () => {
-    const low = sweepChecks(leavingSong('low', ['F#']));
+  it('fails bridge on a raise in the low band', () => {
+    const low = sweepChecks(leavingSong('low', F_UP));
     expect(low.map((f) => [f.check, f.section, f.chord])).toEqual([['bridge', 1, 0]]);
     expect(low[0].detail).toContain('low');
-    const slow = sweepChecks({ ...leavingSong('mid', ['F#']), hold: 1 });
-    expect(slow.map((f) => [f.check, f.section, f.chord])).toEqual([['bridge', 1, 0]]);
-    expect(slow[0].detail).toContain('hold of 1');
   });
 
-  it("reads a last chord's own row as its move round to its section's first chord", () => {
+  it("reads a last chord's own raise as its move round to its section's first chord", () => {
     const song = cycleSong();
-    // V round to vi7 is #5, G#; F#, IV → V's, is not.
-    song.sections[0].chords[2].leaving = rowOf(song.sections[0].chords[2], ['F#']);
+    // V round to vi7 is #5, G to G#; F to F#, IV → V's, is not.
+    song.sections[0].chords[2].leaving = F_UP;
     expect(faultsOf(song)).toEqual([{ check: 'bridge', section: 0, chord: 2 }]);
   });
 
-  it("reads a last chord's row out as its move to the next section's first chord, named in the key it leaves", () => {
-    // dialWorld's verse in C ends on IV into the chorus in G on I: G, V of C, so IV → V and its #4, F#. C# is #4 of
-    // G, the move read in the chorus's key.
+  it("reads a last chord's raise out as its move to the next section's first chord, named in the key it leaves", () => {
+    // dialWorld's verse in C ends on IV into the chorus in G on I: G, V of C, so IV → V and its #4, F to F#. C to C#
+    // is #4 of G, the move read in the chorus's key.
     const song = dialWorld().songs[0];
     expect(faultsOf(song)).toEqual([]);
-    song.sections[0].leavingOut = rowOf(song.sections[0].chords[3], ['C#']);
+    song.sections[0].leavingOut = raisesOf(['C', 'C#']);
     expect(faultsOf(song)).toEqual([{ check: 'bridge', section: 0, chord: 3 }]);
-    // A row out of the song's last section has nowhere to go.
-    song.sections[2].leavingOut = rowOf(song.sections[2].chords[1], ['C#']);
+    // A raise out of the song's last section has nowhere to go.
+    song.sections[2].leavingOut = raisesOf(['C', 'C#']);
     expect(faultsOf(song).filter((f) => f.section === 2)).toEqual([{ check: 'bridge', section: 2, chord: 1 }]);
   });
 
-  it("fails ladder where a leaving row's ladder through chordLadder is not its plain row's: a bridge note marked a chord tone, a chord tone marked a bridge tone", () => {
-    const song = leavingSong('mid', ['F#']);
-    const row = song.sections[1].chords[0].leaving!;
-    row.tones[5] = true;
-    const faults = sweepChecks(song);
-    expect(faults.map((f) => [f.check, f.section, f.chord])).toEqual([['ladder', 1, 0]]);
-    expect(faults[0].detail).toContain('F#');
-    row.tones[5] = false;
-    row.tones[2] = false;
-    expect(faultsOf(song)).toEqual([{ check: 'ladder', section: 1, chord: 0 }]);
-    // And a row out.
-    const out = dialWorld().songs[0];
-    out.sections[0].leavingOut!.tones[5] = true;
-    expect(faultsOf(out)).toEqual([{ check: 'ladder', section: 0, chord: 3 }]);
-  });
-
-  it('meets every band, both colours and every move of the column on the grid at the sweep s tempo, and lists nothing at a hold of 1, where no row sounds', () => {
+  it('meets every band, both colours and every move of the column on the grid at the sweep s tempo, and the same raises at a hold of 1', () => {
     const keys = SIM_SEED_COORDS.map(worldKeyOf);
     const worlds = sweepWorlds(keys);
     const tallies = sweepTallies(worlds);
@@ -1516,7 +1491,7 @@ describe('sweepChecks: the dial slice checks (Task 37)', () => {
     const colours = new Set(worlds.flatMap((w) => w.songs.flatMap((s) => s.sections.map((x) => x.colours))));
     expect([...colours].sort()).toEqual([1, 2]);
     const slow = sweepWorlds(keys, undefined, 60);
-    expect(sweepTallies(slow).leaving).toEqual({ chords: 0, rows: 0, moves: [] });
+    expect(sweepTallies(slow).leaving).toEqual(tallies.leaving);
     expect(slow.flatMap((w) => w.songs.flatMap(sweepChecks))).toEqual([]);
   });
 });
@@ -1547,38 +1522,47 @@ describe('formatSweep: the dial slice lines (Task 37)', () => {
     expect(tail(plain[plain.indexOf('  home-walk · 1 pass') + 1])).toEqual([]);
   });
 
-  it('prints a leaving row under its chord as spec §1.15 does, the bridge note in slot 5: round its section, then out of it', () => {
+  it('prints a leaving bar under its chord: the raise, and the chord as its last two beats sound it, round its section, then out of it', () => {
     const printed = lines();
     const chorus = printed.indexOf(CHORUS);
-    // I, then IV and its row, V and its row, vi7.
+    // I, then IV and its raise, V and its raise, vi7.
     expect(printed[chorus + 2].trim().startsWith('1  IV')).toBe(true);
-    expect(printed[chorus + 3]).toBe('      leaving: C G E D A C# A F# (bridge #4 from IV → V)');
+    expect(printed[chorus + 3]).toBe('      leaving: C → C# on beats 3 and 4: C# G E D A D A F# (bridge #4 from IV → V)');
     expect(printed[chorus + 4].trim().startsWith('2  V')).toBe(true);
-    expect(printed[chorus + 5]).toBe('      leaving: D A F# E B D# B G (bridge #5 from V → vi7)');
+    expect(printed[chorus + 5]).toBe('      leaving: D → D# on beats 3 and 4: D# A F# E B E B G (bridge #5 from V → vi7)');
     expect(printed[chorus + 6].trim().startsWith('3  vi7')).toBe(true);
     expect(printed[chorus + 7]).toBe(OUTRO);
     // The verse's last chord leaves out into the chorus's key.
     const verse = printed.indexOf(VERSE);
     expect(printed[verse + 4].trim().startsWith('3  IV')).toBe(true);
-    expect(printed[verse + 5]).toBe('      leaving out: F C A G D F# D B (bridge #4 from IV → V)');
+    expect(printed[verse + 5]).toBe('      leaving out: F → F# on beats 3 and 4: F# C A G D G D B (bridge #4 from IV → V)');
     expect(printed[verse + 6]).toBe(CHORUS);
   });
 
-  it('prints a last chord with both rows round its cycle, then out', () => {
+  it('prints a last chord with both raises round its cycle, then out', () => {
     const printed = formatSweep([{ worldKey: 'walks', songs: [cycleSong()] }]).split('\n');
     const at = printed.findIndex((l) => l.trim().startsWith('2  V'));
     expect(printed.slice(at + 1, at + 3)).toEqual([
-      '      leaving: G D B A E G# E C (bridge #5 from V → vi7)',
-      '      leaving out: G D B A E G# E C (bridge #5 from V → vi7)',
+      '      leaving: G → G# on beats 3 and 4: G# D B A E A E C (bridge #5 from V → vi7)',
+      '      leaving out: G → G# on beats 3 and 4: G# D B A E A E C (bridge #5 from V → vi7)',
     ]);
   });
 
-  it('prints a leaving line for every row of the real worlds, and no chord line among them', () => {
+  it('prints two raises each in turn, and raises every note of a plain note s pitch class', () => {
+    const song = cycleSong();
+    // A fixture's two raises on IV in C at two colours (F C A G D G D B): F to F#, and B (its passing tone) to Bb.
+    song.sections[0].chords[1].leaving = raisesOf(['F', 'F#'], ['B', 'Bb']);
+    const printed = formatSweep([{ worldKey: 'walks', songs: [song] }]).split('\n');
+    const at = printed.findIndex((l) => l.trim().startsWith('1  IV'));
+    expect(printed[at + 1]).toBe('      leaving: F → F#, B → Bb on beats 3 and 4: F# C A G D G D Bb (bridge #4 from IV → V)');
+  });
+
+  it('prints a leaving line for every leaving bar of the real worlds, and no chord line among them', () => {
     const worlds = sweepWorlds(SIM_SEED_COORDS.map(worldKeyOf).slice(0, 6));
     const printed = formatSweep(worlds).split('\n');
-    const rows = sweepTallies(worlds).leaving.rows;
-    expect(rows).toBeGreaterThan(0);
-    expect(printed.filter((l) => /^ {6}leaving( out)?: /.test(l))).toHaveLength(rows);
+    const bars = sweepTallies(worlds).leaving.bars;
+    expect(bars).toBeGreaterThan(0);
+    expect(printed.filter((l) => /^ {6}leaving( out)?: /.test(l))).toHaveLength(bars);
     const chords = worlds.flatMap((w) => w.songs.flatMap((s) => s.sections)).reduce((n, s) => n + s.chords.length, 0);
     expect(printed.filter((l) => /^ {4}\d+ {2}\S+ +[A-G]\S* {2}/.test(l))).toHaveLength(chords);
   });
@@ -1591,22 +1575,22 @@ describe('sweepTallies: the dial slice tallies (Task 37)', () => {
     expect(sweepTallies([worldOf('12:68', 'home-walk', 'lift')]).bands).toEqual({ low: 0, mid: 0, high: 0 });
   });
 
-  it('counts the chords with a leaving row, the rows, and the rows by move, most first', () => {
+  it('counts the chords with a leaving bar, the leaving bars, and the bars by move, most first', () => {
     expect(sweepTallies([dialWorld()]).leaving).toEqual({
       chords: 3,
-      rows: 3,
+      bars: 3,
       moves: [
-        { move: 'IV>V', rows: 2 },
-        { move: 'V>vi7', rows: 1 },
+        { move: 'IV>V', bars: 2 },
+        { move: 'V>vi7', bars: 1 },
       ],
     });
-    // A last chord with both rows is one chord and two rows.
+    // A last chord with both raises is one chord and two leaving bars.
     expect(sweepTallies([{ worldKey: 'walks', songs: [cycleSong()] }]).leaving).toEqual({
       chords: 2,
-      rows: 3,
+      bars: 3,
       moves: [
-        { move: 'V>vi7', rows: 2 },
-        { move: 'IV>V', rows: 1 },
+        { move: 'V>vi7', bars: 2 },
+        { move: 'IV>V', bars: 1 },
       ],
     });
   });
@@ -1622,14 +1606,14 @@ describe('sweepTallies: the dial slice tallies (Task 37)', () => {
     expect(sweepTallies([world]).orders).toEqual({ recipe: 4, swapped: 2, reordered: 1, both: 1 });
   });
 
-  it('prints the bands, the leaving rows and the slot orders among the counts', () => {
+  it('prints the bands, the leaving bars and the slot orders among the counts', () => {
     const printed = formatSweep([dialWorld()]).split('\n');
     const tallies = printed.slice(printed.indexOf('## Tallies'));
     expect(tallies).toContain('Sections by band: low 1, mid 1, high 1.');
-    expect(tallies).toContain('Leaving rows: 3 on 3 chords; by move: IV → V 2, V → vi7 1.');
+    expect(tallies).toContain('Leaving bars: 3 on 3 chords; by move: IV → V 2, V → vi7 1.');
     expect(tallies).toContain("Chords by slot order: the recipe's 10, root and fifth swapped 0, the upper slots reordered 0, both 0.");
     const none = formatSweep([worldOf('12:68', 'home-walk', 'lift')]).split('\n');
-    expect(none).toContain('Leaving rows: 0 on 0 chords.');
+    expect(none).toContain('Leaving bars: 0 on 0 chords.');
   });
 });
 
@@ -1712,7 +1696,8 @@ describe('slotReasons, sweepChecks and sweepTallies: passing tones (Task 38b)', 
   it('names a passing tone by its reason, and a slot marked false off its chord s scale a bridge tone', () => {
     const I = voiceChord('I', 'C', 2);
     expect(slotReasons(I, 'C')).toEqual(['bass', 'fifth', 'third', 'ninth', 'sixth', 'ninth', 'sixth', 'passing tone']);
-    // I's leaving row for ii7: C#, #1 in C, a bridge tone; F still a passing tone.
+    // A fixture: C#, off C's scale, marked false, reads as a bridge tone; F still a passing tone. (Since Task 38d no
+    // chord the engine plays marks a slot false but a passing tone: a bridge note raises a note, it takes no slot.)
     const row = { role: 'I', notes: ['C', 'G', 'E', 'D', 'A', 'C#', 'A', 'F'], tones: [T, T, T, T, T, F, T, F] };
     expect(slotReasons(row, 'C').slice(5)).toEqual(['bridge tone', 'sixth', 'passing tone']);
   });

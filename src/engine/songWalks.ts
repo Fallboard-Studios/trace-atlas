@@ -388,8 +388,9 @@ const keyOfChord = (section: SongSection, c: number): KeyName =>
   section.switched && c < section.switched.at ? section.switched.from : section.written.key;
 
 /**
- * Each chord of `sections`, a song's in playing order (connectors laid), with its leaving row (CHORD_GRAMMAR §1.11,
- * leavingOf): the row its last bar plays where its move out has bridge notes, in its section's band. The move out is
+ * Each chord of `sections`, a song's in playing order (connectors laid), with its raises (CHORD_GRAMMAR §1.11, plan
+ * Task 38d, leavingOf): the notes its last bar raises on its last two beats where its move out has bridge notes, in
+ * its section's band. The move out is
  * to the next chord of its section; from the last chord, round to the first (its `leaving`, set where another pass
  * follows) and, on the last pass, to the first chord of the section after (the section's `leavingOut`; none past the
  * song's last section, where the break follows). The chord moved to is named as a role of the key the chord leaving is
@@ -422,8 +423,7 @@ export function withLeaving(sections: readonly SongSection[]): SongSection[] {
   });
 }
 
-/** The roles a move of the bridge column leaves from (BRIDGE_NOTES, `from>to`): only their chords can have a leaving
- *  row. */
+/** The roles a move of the bridge column leaves from (BRIDGE_NOTES, `from>to`): only their chords can have raises. */
 const LEAVING_ROLES: ReadonlySet<string> = new Set(Object.keys(BRIDGE_NOTES).map((move) => move.split('>')[0]));
 
 /** A section of `type` playing `walked` for `passes` at `at` on the dial (CHORD_GRAMMAR §1.3, §1.6, §1.8, §1.9): its

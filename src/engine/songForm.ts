@@ -854,28 +854,30 @@ export function forecast(song: SongState, env: SongEnv, roster: readonly CastRob
   return ahead;
 }
 
-/** A chord as a bar plays it (CHORD_GRAMMAR §1.11): a built chord whose `leaving` says whether its leaving row is the
- *  one sounding (its notes and tones then that row's), not the row itself. */
-export type PlayedChord = Omit<BuiltChord, 'leaving'> & { leaving: boolean };
+/** A chord as a bar plays it (CHORD_GRAMMAR §1.11; plan Task 38d): a built chord, its own notes and tones on every bar,
+ *  whose `leaving`, present on its leaving bar only, holds the raises that bar's last two beats play (stepNotes). */
+export type PlayedChord = Omit<BuiltChord, 'leaving'> & { leaving?: BuiltChord['leaving'] };
 
 /** The colours of the chord a world with no song plays (`I` in C): two, as before the dial; no band reads it. */
 const NO_SONG_COLOURS = 2;
 
-/** `chord` as chordAt hands it out: its own copy of the notes, and `row` in place of its notes and marks where its
- *  leaving row sounds (CHORD_GRAMMAR §1.11). */
-const playing = ({ leaving: _row, ...chord }: BuiltChord, row?: BuiltChord['leaving']): PlayedChord =>
-  row
-    ? { ...chord, notes: [...row.notes], tones: [...row.tones], leaving: true }
-    : { ...chord, notes: [...chord.notes], leaving: false };
+/** `chord` as chordAt hands it out: its own copy of the notes, and `raises` as its `leaving` where its leaving bar
+ *  sounds (CHORD_GRAMMAR §1.11; plan Task 38d). */
+const playing = ({ leaving: _own, ...chord }: BuiltChord, raises?: BuiltChord['leaving']): PlayedChord => ({
+  ...chord,
+  notes: [...chord.notes],
+  ...(raises ? { leaving: raises } : {}),
+});
 
 /**
  * The chord `measure` plays in `section`, laid at `laid`'s first bar and hold (§1.10, CHORD_GRAMMAR §1.9): chord
  * floor((measure − its first bar) ÷ its hold) of its chords, round and round, so every section starts on its first
- * chord and a pass starts it again; before its first bar, its first chord. On the last bar of a chord's hold of 2 or 4,
- * never of 1 (CHORD_GRAMMAR §1.11: under 80 BPM every bar is a last bar), its leaving row where it has one (songWalks'
- * withLeaving): the chord's own, or on the section's last pass its last chord's row out (`leavingOut`). The hold is the
- * one the section was laid at. What chordAt reads in the section a measure falls in, and the HUD's chord line in the
- * locale's laid section.
+ * chord and a pass starts it again; before its first bar, its first chord. On the last bar of a chord's hold, at every
+ * hold (plan Task 38d, Crawford 2026-12-10: at a hold of 1 its one bar is its last), its raises where it has them
+ * (songWalks' withLeaving): the chord's own, or on the section's last pass its last chord's raises out (`leavingOut`).
+ * The notes are the chord's own on every bar; the step raises the last two beats (stepNotes). The hold is the one the
+ * section was laid at. What chordAt reads in the section a measure falls in, and the HUD's chord line in the locale's
+ * laid section.
  */
 export function chordInSection(section: SongSection, laid: Pick<LaidSection, 'start' | 'hold'>, measure: number): PlayedChord {
   const { start, hold } = laid;
@@ -884,7 +886,8 @@ export function chordInSection(section: SongSection, laid: Pick<LaidSection, 'st
   const index = Math.floor(bar / hold);
   const count = section.chords.length;
   const chord = section.chords[index % count];
-  if (hold === 1 || bar % hold !== hold - 1) return playing(chord);
+  // A measure before the section is no bar of it, so no chord's last (at a hold of 1 its bar 0 would be).
+  if (measure < start || bar % hold !== hold - 1) return playing(chord);
   const out = index % count === count - 1 && index >= count * (section.passes - 1);
   return playing(chord, out ? section.leavingOut : chord.leaving);
 }

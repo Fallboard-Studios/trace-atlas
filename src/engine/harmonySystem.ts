@@ -1,7 +1,7 @@
 import { BACK_KEPT_ODDS } from '../constants';
 import { BRIDGE_NOTES, roleOf } from '../data/chordRoles';
 import type { DialBand, KeyName, Quality } from '../data/chordRoles';
-import type { BuiltChord } from '../types/song';
+import type { BridgeRaise, BuiltChord } from '../types/song';
 
 // ========================================
 // TYPES
@@ -401,15 +401,16 @@ export function bridgeNote(degree: string, key: KeyName): string {
 }
 
 /**
- * The row `chord` plays on the last bar of its hold when it moves to `next` (docs/specs/CHORD_GRAMMAR.md §1.11), or
- * none: the move `${chord.role}>${next}`, both roles of `key`, read in `bridges` (the bridge column, BRIDGE_NOTES; a
- * fixture table in a test), and only at the `mid` and `high` bands. A copy of the chord's notes and marks with the
- * move's bridge notes (bridgeNote, in `key`) in the back slots in turn from slot 5, one to three, each marked a bridge
- * tone (false); the slots past them keep their notes and marks, so a passing tone there stays marked (Task 38b).
- * Whether the hold lets it sound (2 or 4 bars, never 1) is chordAt's. Pure.
+ * The raises `chord` plays on the last two beats of its last bar when it moves to `next` (docs/specs/CHORD_GRAMMAR.md
+ * §1.11; plan Task 38d, Crawford 2026-12-10), or none: the move `${chord.role}>${next}`, both roles of `key`, read in
+ * `bridges` (the bridge column, BRIDGE_NOTES; a fixture table in a test), and only at the `mid` and `high` bands. Each
+ * of the move's degrees, in the column's order, raises the note its plain degree names (the degree without its sign,
+ * both spelt by bridgeNote in `key`: `#4` in C raises F to F#), where the chord plays that note, by pitch class: a
+ * raise of a note the chord lacks would raise nothing, as every note a step sounds is one of the chord's. None left,
+ * none. The chord's own notes and marks are not touched: no slot holds a bridge note. Pure.
  */
 export function leavingOf(
-  chord: Pick<BuiltChord, 'role' | 'notes' | 'tones'>,
+  chord: Pick<BuiltChord, 'role' | 'notes'>,
   key: KeyName,
   next: string,
   band: DialBand,
@@ -420,19 +421,31 @@ export function leavingOf(
   const move = `${chord.role}>${next}`;
   const degrees = Object.hasOwn(bridges, move) ? bridges[move] : undefined;
   if (!degrees?.length) return undefined;
-  const notes = [...chord.notes] as EighthNotes;
-  const tones = [...chord.tones];
-  degrees.slice(0, 3).forEach((degree, i) => {
-    notes[5 + i] = bridgeNote(degree, key);
-    tones[5 + i] = false;
-  });
-  return { notes, tones };
+  const plays = new Set(chord.notes.map(pitchClass));
+  const raises = degrees
+    .map((degree) => ({ plain: bridgeNote(degree.replace(/^[#b]/, ''), key), bridge: bridgeNote(degree, key) }))
+    .filter(({ plain }) => plays.has(pitchClass(plain)));
+  return raises.length > 0 ? raises : undefined;
 }
 
 /** A note name and the octave it sounds in. */
 export interface SteppedNote {
   note: string;
   octave: number;
+}
+
+/**
+ * `note` at `octave` as it sounds under `raises` (docs/specs/CHORD_GRAMMAR.md §1.11; plan Task 38d): where its pitch
+ * class is a raise's plain note's, that raise's bridge note, the octave carried where the raise crosses C (B4 raised to
+ * C is C5; C4 lowered to B, B3); else the note as it is. The first raise of its pitch class wins. Pure.
+ */
+export function raisedNote(note: string, octave: number, raises: readonly BridgeRaise[]): SteppedNote {
+  const pc = pitchClass(note);
+  const raise = raises.find(({ plain }) => pitchClass(plain) === pc);
+  if (!raise) return { note, octave };
+  // The half step (or more) the raise moves, the short way round: +1 for a sharp, -1 for a flat.
+  const shift = mod12(pitchClass(raise.bridge) - pc + 6) - 6;
+  return { note: raise.bridge, octave: octave + Math.floor((pc + shift) / 12) };
 }
 
 /**

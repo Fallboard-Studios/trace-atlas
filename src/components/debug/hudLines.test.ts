@@ -12,6 +12,7 @@ import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
 import { chordAt, holdFor, openSong, sectionBars, songOf, stepSong } from '../../engine/songForm';
 import { outOn, songShareOn } from '../../engine/sectionGroups';
 import { parseWritten, whereOf } from '../../engine/chordWalk';
+import { pitchClass } from '../../engine/harmonySystem';
 import type { LaidGroup, SongPin, SongSection, SongState } from '../../types/song';
 
 // ========================================
@@ -827,14 +828,17 @@ describe('buildHudLines — the chord line (the catalogue, Task 6; CHORD_GRAMMAR
   });
 });
 
-// CHORD_GRAMMAR Task 36 (spec §1.14's second example; §1.11): on the last bar of a chord's hold of 2 or 4, where the
-// chord has a leaving row, the chord line prints that row's notes, its bridge note in slot 5 (Crawford 2026-12-09),
-// and ends ` · leaving`; the bar before prints the plain row with no tail. Read from the locale's laid section as
-// chordAt reads it: a section's last chord leaves round its cycle on the passes before the last and out (`leavingOut`)
-// on the last; the chord held in the break is the plain row.
-describe('buildHudLines — the chord line s leaving tail (CHORD_GRAMMAR Task 36)', () => {
+// CHORD_GRAMMAR Tasks 36 and 38d (spec §1.14's second example; §1.11): on the last bar of a chord's hold, at every
+// hold, where the chord's move out has bridge notes, the chord line prints the chord's own notes and ends ` · leaving`
+// with each raise, `plain→bridge` (Crawford 2026-12-10: the bridge note raises the plain note on the bar's last two
+// beats); the bar before has no tail. Read from the locale's laid section as chordAt reads it: a section's last chord
+// leaves round its cycle on the passes before the last and out (`leavingOut`) on the last; the chord held in the break
+// has no tail.
+describe('buildHudLines — the chord line s leaving tail (CHORD_GRAMMAR Tasks 36, 38d)', () => {
   const chordLines = (world: Parameters<typeof buildHudLines>[1]) => buildHudLines(snap(), world, 0).filter((l) => l.startsWith('chord '));
   const named = (chord: { role: string; name: string; notes: readonly string[] }) => `${chord.role} ${chord.name} · ${chord.notes.join(' ')}`;
+  /** The tail a leaving bar's line ends with: each raise, its plain note to its bridge note. */
+  const tailOf = (raises: readonly { plain: string; bridge: string }[]) => ` · leaving ${raises.map((r) => `${r.plain}→${r.bridge}`).join(' ')}`;
   /** A tempo a hold (holdFor): a hold of 1 under 80 BPM, 2 at 100, 4 from 160. */
   const BPM_OF = { 1: 70, 2: 100, 4: 160 } as const;
   /** Up to `most` sections of the grid's corner worlds, songs 0 to 4, that `which` picks (handed each section, its
@@ -861,30 +865,32 @@ describe('buildHudLines — the chord line s leaving tail (CHORD_GRAMMAR Task 36
     section: { index, start: 400, bars: sectionBars(section.chords.length, hold, section.passes), hold, map: [50, 50], take: 1, groups: [] },
   });
 
-  it('on a leaving bar at 100 BPM prints the leaving row, its bridge note in slot 5, and ends · leaving; the bar before prints the plain row', () => {
+  it('on a leaving bar at 100 BPM prints the chord s own notes and ends · leaving with its raise; the bar before has no tail', () => {
     const [{ x, y, n, index, section }] = sectionsWhere((s) => s.connector === undefined && s.chords.slice(0, -1).some((c) => c.leaving), 1);
     const c = section.chords.findIndex((chord, i) => i < section.chords.length - 1 && chord.leaving !== undefined);
     const chord = section.chords[c];
-    const row = chord.leaving!;
+    const raises = chord.leaving!;
     expect(holdFor(100)).toBe(2);
     const song = laidAt(n, index, section, holdFor(100));
     const head = `chord ${c + 1}/${section.chords.length} · ${section.type} in ${section.written.key} · ${chord.role} ${chord.name}`;
     expect(chordLines({ seed: 'bravo', x, y, song, measure: 400 + 2 * c })).toEqual([`${head} · ${chord.notes.join(' ')}`]);
-    expect(chordLines({ seed: 'bravo', x, y, song, measure: 401 + 2 * c })).toEqual([`${head} · ${row.notes.join(' ')} · leaving`]);
-    // The bridge note in slot 5's place, where the plain row has a chord tone; the front as it was.
-    expect(row.tones[5]).toBe(false);
-    expect(row.notes[5]).not.toBe(chord.notes[5]);
-    expect(row.notes.slice(0, 5)).toEqual(chord.notes.slice(0, 5));
+    expect(chordLines({ seed: 'bravo', x, y, song, measure: 401 + 2 * c })).toEqual([`${head} · ${chord.notes.join(' ')}${tailOf(raises)}`]);
+    // The tail names the note raised, one the chord plays, and the note it sounds as on the last two beats.
+    expect(raises.length).toBeGreaterThan(0);
+    for (const { plain, bridge } of raises) {
+      expect(chord.notes.map(pitchClass)).toContain(pitchClass(plain));
+      expect(chord.notes.map(pitchClass)).not.toContain(pitchClass(bridge));
+    }
   });
 
-  // With the first cut of the bridge column each role starts one move, so a last chord with a row both ways has the
-  // same row both ways; the rule shows on a last chord with a row one way only.
-  /** A section of more than one pass whose last chord leaves round its cycle with a row, and out with none. */
+  // With the first cut of the bridge column each role starts one move, so a last chord with a raise both ways has the
+  // same raise both ways; the rule shows on a last chord with a raise one way only.
+  /** A section of more than one pass whose last chord leaves round its cycle with a raise, and out with none. */
   const roundOnly = (s: SongSection) => s.passes > 1 && s.chords[s.chords.length - 1].leaving !== undefined && s.leavingOut === undefined;
-  /** A section of more than one pass whose last chord leaves out with a row, and round its cycle with none. */
+  /** A section of more than one pass whose last chord leaves out with a raise, and round its cycle with none. */
   const outOnly = (s: SongSection) => s.passes > 1 && s.chords[s.chords.length - 1].leaving === undefined && s.leavingOut !== undefined;
 
-  it('on a section s last chord prints its row round the cycle on the passes before the last, and its row out on the last', () => {
+  it('on a section s last chord prints its raise round the cycle on the passes before the last, and its raise out on the last', () => {
     for (const [which, roundRow, outRow] of [
       [roundOnly, true, false],
       [outOnly, false, true],
@@ -897,16 +903,16 @@ describe('buildHudLines — the chord line s leaving tail (CHORD_GRAMMAR Task 36
       // The last bar of every pass before the last, then of the last.
       for (let pass = 1; pass < section.passes; pass += 1) {
         expect(chordLines({ seed: 'bravo', x, y, song, measure: 399 + 2 * count * pass }), `${which.name} pass ${pass}`).toEqual([
-          roundRow ? `${head} · ${last.leaving!.notes.join(' ')} · leaving` : `${head} · ${last.notes.join(' ')}`,
+          `${head} · ${last.notes.join(' ')}${roundRow ? tailOf(last.leaving!) : ''}`,
         ]);
       }
       expect(chordLines({ seed: 'bravo', x, y, song, measure: 399 + song.section.bars }), `${which.name} last pass`).toEqual([
-        outRow ? `${head} · ${section.leavingOut!.notes.join(' ')} · leaving` : `${head} · ${last.notes.join(' ')}`,
+        `${head} · ${last.notes.join(' ')}${outRow ? tailOf(section.leavingOut!) : ''}`,
       ]);
     }
   });
 
-  it('in the break, the chord held is the plain row with no tail, though it has a leaving row', () => {
+  it('in the break, the chord held is its own row with no tail, though it has a raise', () => {
     const [{ x, y, n, index, section }] = sectionsWhere(
       (s, i, sections) => i === sections.length - 1 && s.chords[s.chords.length - 1].leaving !== undefined,
       1,
@@ -920,7 +926,7 @@ describe('buildHudLines — the chord line s leaving tail (CHORD_GRAMMAR Task 36
     }
   });
 
-  it('reads every bar as chordAt gives it at holds of 1, 2 and 4: the tail on each leaving bar, none at a hold of 1', () => {
+  it('reads every bar as chordAt gives it at holds of 1, 2 and 4: the tail on each leaving bar, at every hold', () => {
     const found = [
       ...sectionsWhere((s) => s.connector === undefined && s.chords.some((c) => c.leaving), 3),
       ...sectionsWhere(roundOnly, 1),
@@ -938,13 +944,13 @@ describe('buildHudLines — the chord line s leaving tail (CHORD_GRAMMAR Task 36
           const place = Math.floor((measure - 400) / hold) % section.chords.length;
           if (chord.leaving) tails[hold] += 1;
           expect(chordLines({ seed: 'bravo', x, y, song, measure }), `${x}:${y} song ${n} section ${index} hold ${hold} bar ${measure}`).toEqual([
-            `chord ${place + 1}/${section.chords.length} · ${whereOf(section.type, section.written, section.switched)} · ${named(chord)}${chord.leaving ? ' · leaving' : ''}`,
+            `chord ${place + 1}/${section.chords.length} · ${whereOf(section.type, section.written, section.switched)} · ${named(chord)}${chord.leaving ? tailOf(chord.leaving) : ''}`,
           ]);
         }
       }
     }
-    // Not vacuous: leaving bars at holds of 2 and 4, none at 1.
-    expect(tails[1]).toBe(0);
+    // Not vacuous: leaving bars at every hold.
+    expect(tails[1]).toBeGreaterThan(0);
     expect(tails[2]).toBeGreaterThan(0);
     expect(tails[4]).toBeGreaterThan(0);
   });

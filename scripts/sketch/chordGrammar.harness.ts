@@ -6,11 +6,11 @@
 // the first hundred worlds of the 121-world grid, each its opener and one whole setlist, writes formatSweep's text to
 // scripts/sketch/out/chord-sweep.md (the folder is ignored by git; far too long for a terminal) and prints the tallies.
 // Under Classic's bands at 100 BPM, a hold of 2, both named here and in the file's heading: the bands give each
-// section its dial, band and colours (songOf's bands, Task 32), and the tempo gives the lengths and the leaving rows,
-// read as chordAt plays them on the last bar of each hold (none at a hold of 1; Task 37). The sweep reads the whole
+// section its dial, band and colours (songOf's bands, Task 32), and the tempo gives the lengths and the leaving bars,
+// read as chordAt plays them on the last bar of each hold (Tasks 37, 38d). The sweep reads the whole
 // song (§1.15): the written progressions in their keys, the moves, each chord's notes with the reason on every slot,
-// the connectors and their reasons, the key moves, each section's dial and what its band admits, the leaving rows
-// with their bridge notes, the checks, the marks and the tallies (the slot orders among them).
+// the connectors and their reasons, the key moves, each section's dial and what its band admits, the leaving bars
+// with their raises and bridge notes, the checks, the marks and the tallies (the slot orders among them).
 
 // ========================================
 // IMPORTS

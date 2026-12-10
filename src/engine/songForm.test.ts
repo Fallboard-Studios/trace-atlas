@@ -6,6 +6,7 @@ import {
   bandOf,
   castOf,
   chordAt,
+  chordInSection,
   dialOf,
   entranceOf,
   endingPasses,
@@ -2319,10 +2320,9 @@ describe('chordAt (spec §1.10; CHORD_GRAMMAR §1.9)', () => {
     expect(read(laid, 0, envAt(60))).toBe(chords[0]);
   });
 
-  it('hands back a copy of the chord s notes, never the song s own, and no leaving bar at a hold of 1', () => {
+  it('hands back a copy of the chord s notes, never the song s own', () => {
     const played = chordAt(laid, 101, envAt(60));
     expect(played.notes).not.toBe(chorus.chords[0].notes);
-    expect(played.leaving).toBe(false);
     played.notes[0] = 'X9';
     expect(heard(chordAt(laid, 101, envAt(60)))).toBe(chords[0]);
   });
@@ -2363,28 +2363,12 @@ describe('chordAt (spec §1.10; CHORD_GRAMMAR §1.9)', () => {
     }
   });
 
-  // The leaving bar (CHORD_GRAMMAR §1.11, Task 35) is the last bar of a chord's hold of 2 or 4: under 80 BPM every bar is
-  // a last bar, and none leaves (the leaving row's own describe has the holds of 2 and 4, and the low band).
-  it('plays no leaving bar at a hold of 1 on any measure of three songs, read live or from the forecast, the gaps and the connectors included', () => {
-    const run = expectedRun(30, 0, 60, R.four);
-    const end = run[run.length - 1].section.start;
-    let now = run[0];
-    for (let m = 0; m < end; m += 1) {
-      now = stepSong(now, m, envAt(60), R.four);
-      expect(chordAt(now, m, envAt(60)).leaving, `m${m}`).toBe(false);
-      expect(chordAt(run[0], m, envAt(60)).leaving, `m${m} forecast`).toBe(false);
-    }
-    // Not vacuous: the run crosses a gap and a connector.
-    expect(run.some(inGap)).toBe(true);
-    expect(run.some((s) => songOf(KEY, s.songIndex).sections[s.section.index]?.connector !== undefined)).toBe(true);
-  });
-
   it('is I in C, as the recipe voices it at two colours, with no song', () => {
     const home = heard(voiceChord('I', 'C', 2));
     expect(chordAt(undefined, 0, envAt(60)).from).toBe('first pick');
     expect(read(undefined, 0, envAt(60))).toBe(home);
     expect(read(undefined, 977, envAt(60))).toBe(home);
-    expect(chordAt(undefined, 0, envAt(60)).leaving).toBe(false);
+    expect(chordAt(undefined, 0, envAt(60)).leaving).toBeUndefined();
   });
 });
 
@@ -3905,16 +3889,20 @@ function followerOf(song: Song, i: number, c: number, out: boolean): { role: str
   return after && { role: after.written.roles[0], key: keyOfChord(after, 0) };
 }
 
-describe('the leaving row (CHORD_GRAMMAR §1.11, Task 35)', () => {
+// The leaving bar (CHORD_GRAMMAR §1.11; plan Tasks 35 and 38d): the last bar of a chord's hold, at every hold, carries
+// the raises of its move out; its notes and marks stay the chord's own (Crawford 2026-12-10: the bridge note raises
+// the plain note on the bar's last two beats, which the step reads, AudioEngine.test.ts).
+describe('the leaving bar (CHORD_GRAMMAR §1.11, Tasks 35, 38d)', () => {
   /** The pinned verse opened at `bpm`, in `bands` (Classic's when absent), and its env. */
   const openedAt = (bpm: number, bands?: SongBands) => {
     const env: SongEnv = { bpm, worldKey: KEY, pin: IV_V, ...(bands ? { bands } : {}) };
     return { env, opened: openSong(0, env, R.four) };
   };
   const verseOf = (bands?: SongBands) => songOf(KEY, 0, IV_V, bands).sections.find((s) => s.type === 'verse')!;
-  const BRIDGE_AT_5 = [true, true, true, true, true, false, true, true];
+  /** IV to V in C: `#4` raises F. */
+  const F_UP = [{ plain: 'F', bridge: 'F#' }];
 
-  it('plays IV s leaving row on its second bar at 100 BPM, F# in slot 5 a bridge tone, and the plain row on its first', () => {
+  it('plays IV s own notes on both its bars at 100 BPM, its second carrying the raise of F to F#', () => {
     const { env, opened } = openedAt(100);
     const verse = verseOf();
     const [iv] = verse.chords;
@@ -3922,13 +3910,13 @@ describe('the leaving row (CHORD_GRAMMAR §1.11, Task 35)', () => {
     expect(verse.band, 'precondition: not the low band').not.toBe('low');
     const first = chordAt(opened, opened.section.start, env);
     const second = chordAt(opened, opened.section.start + 1, env);
-    expect(first.leaving).toBe(false);
+    expect(first.leaving).toBeUndefined();
     expect(first.notes).toEqual(iv.notes);
     expect(first.tones).toEqual(iv.tones);
-    expect(second.leaving).toBe(true);
+    expect(second.leaving).toEqual(F_UP);
     expect([second.role, second.name]).toEqual(['IV', 'F']);
-    expect(second.notes).toEqual([...iv.notes.slice(0, 5), 'F#', ...iv.notes.slice(6)]);
-    expect(second.tones).toEqual(BRIDGE_AT_5);
+    expect(second.notes).toEqual(iv.notes);
+    expect(second.tones).toEqual(iv.tones);
   });
 
   it('leaves on the last bar of each IV of every pass, and on no other bar of the verse: V moves to IV, then out to A7, which is no role of C', () => {
@@ -3956,7 +3944,7 @@ describe('the leaving row (CHORD_GRAMMAR §1.11, Task 35)', () => {
       for (let bar = 0; bar < opened.section.bars; bar += 1) {
         const played = chordAt(opened, opened.section.start + bar, env);
         if (played.leaving) {
-          expect([played.role, played.notes[5], played.tones[5]], `bar ${bar}`).toEqual(['IV', 'F#', false]);
+          expect([played.role, played.leaving], `bar ${bar}`).toEqual(['IV', F_UP]);
           bars.push(bar);
         }
       }
@@ -3969,31 +3957,45 @@ describe('the leaving row (CHORD_GRAMMAR §1.11, Task 35)', () => {
     expect(rounded.bars).toEqual(Array.from({ length: rounded.passes - 1 }, (_, pass) => pass * 4 + 3));
   });
 
-  it('at a hold of 4 leaves on the hold s last bar alone; at a hold of 1 never', () => {
+  it('at a hold of 4 leaves on the hold s last bar alone; at a hold of 1 on IV s every bar, the bar being its last', () => {
     const fast = openedAt(160);
     expect(fast.opened.section.hold).toBe(4);
     const s = fast.opened.section.start;
-    expect([0, 1, 2, 3, 4].map((bar) => chordAt(fast.opened, s + bar, fast.env).leaving)).toEqual([false, false, false, true, false]);
-    expect(chordAt(fast.opened, s + 3, fast.env).notes[5]).toBe('F#');
+    expect([0, 1, 2, 3, 4].map((bar) => chordAt(fast.opened, s + bar, fast.env).leaving)).toEqual([undefined, undefined, undefined, F_UP, undefined]);
     const slow = openedAt(60);
     expect(slow.opened.section.hold).toBe(1);
+    expect(songOf(KEY, 0, IV_V).sections[slow.opened.section.index].band, 'precondition: not the low band').not.toBe('low');
+    // IV V round and round: IV leaves for V on each of its bars; V moves round to IV and out to A7, neither with a raise.
     for (let bar = 0; bar < slow.opened.section.bars; bar += 1) {
-      expect(chordAt(slow.opened, slow.opened.section.start + bar, slow.env).leaving, `bar ${bar}`).toBe(false);
+      const played = chordAt(slow.opened, slow.opened.section.start + bar, slow.env);
+      expect([played.role, played.leaving], `bar ${bar}`).toEqual(bar % 2 === 0 ? ['IV', F_UP] : ['V', undefined]);
     }
+  });
+
+  it('plays a measure before the section s first bar as its first chord with no raise, at a hold of 1 too', () => {
+    const verse = verseOf();
+    expect(verse.chords[0].role, 'precondition: IV first').toBe('IV');
+    for (const hold of [1, 2] as const) {
+      const before = chordInSection(verse, { start: 8, hold }, 7);
+      expect([before.role, before.leaving], `hold ${hold}`).toEqual(['IV', undefined]);
+    }
+    // At a hold of 1 its first bar is IV's last, and leaves.
+    expect(chordInSection(verse, { start: 8, hold: 1 }, 8).leaving).toEqual(F_UP);
   });
 
   it('leaves nowhere in the low band, though IV moves to V', () => {
     expect(verseOf(QUIET).band, 'precondition: the low band').toBe('low');
-    const { env, opened } = openedAt(100, QUIET);
-    expect(opened.section.hold).toBe(2);
-    for (let bar = 0; bar < opened.section.bars; bar += 1) {
-      expect(chordAt(opened, opened.section.start + bar, env).leaving, `bar ${bar}`).toBe(false);
+    for (const bpm of [60, 100]) {
+      const { env, opened } = openedAt(bpm, QUIET);
+      for (let bar = 0; bar < opened.section.bars; bar += 1) {
+        expect(chordAt(opened, opened.section.start + bar, env).leaving, `${bpm} BPM bar ${bar}`).toBeUndefined();
+      }
     }
   });
 
-  it('at 100 BPM the forecast agrees with the live read on every bar of three songs, its leaving bars included, each the chord s own row', () => {
-    const env = envAt(100);
-    const run = expectedRun(30, 0, 100, R.four);
+  it.each([60, 100])('at %i BPM the forecast agrees with the live read on every bar of three songs, its leaving bars included, each the chord s own notes', (bpm) => {
+    const env = envAt(bpm);
+    const run = expectedRun(30, 0, bpm, R.four);
     const end = run[run.length - 1].section.start;
     let now = run[0];
     let leaving = 0;
@@ -4002,11 +4004,11 @@ describe('the leaving row (CHORD_GRAMMAR §1.11, Task 35)', () => {
       const live = chordAt(now, m, env);
       const ahead = chordAt(run[0], m, env);
       expect([ahead.leaving, heard(ahead), ahead.tones], `m${m}`).toEqual([live.leaving, heard(live), live.tones]);
-      // The row it plays is the section's: its leaving row on a leaving bar, its notes on any other.
+      // The chord's own notes and marks on every bar; on its leaving bar, the raises its section laid for it.
       const song = songOf(KEY, now.songIndex);
       const section = song.sections[now.section.index];
       if (!section) {
-        expect(live.leaving, `m${m} in the break`).toBe(false);
+        expect(live.leaving, `m${m} in the break`).toBeUndefined();
         continue;
       }
       const { start, hold } = now.section;
@@ -4014,31 +4016,36 @@ describe('the leaving row (CHORD_GRAMMAR §1.11, Task 35)', () => {
       const n = section.chords.length;
       const chord = section.chords[index % n];
       const outward = index % n === n - 1 && index >= n * (section.passes - 1);
-      const row = (m - start) % hold === hold - 1 ? (outward ? section.leavingOut : chord.leaving) : undefined;
-      expect(live.leaving, `m${m}`).toBe(row !== undefined);
-      expect(live.notes, `m${m}`).toEqual(row ? row.notes : chord.notes);
+      const raises = (m - start) % hold === hold - 1 ? (outward ? section.leavingOut : chord.leaving) : undefined;
+      expect(live.leaving, `m${m}`).toEqual(raises);
+      expect(live.notes, `m${m}`).toEqual(chord.notes);
+      expect(live.tones, `m${m}`).toEqual(chord.tones);
       if (live.leaving) leaving += 1;
     }
-    // Not vacuous: leaving bars live and forecast, past the section the forecast was read from.
+    // Not vacuous: leaving bars live and forecast, past the section the forecast was read from; a gap and a connector.
     expect(leaving).toBeGreaterThan(0);
+    expect(run.some(inGap)).toBe(true);
+    expect(run.some((s) => songOf(KEY, s.songIndex).sections[s.section.index]?.connector !== undefined)).toBe(true);
   });
 
-  it('holds the song s last chord as it is through the break: the plain row, never a leaving one', () => {
+  it('holds the song s last chord as it is through the break, with no raise', () => {
     const run = expectedRun(20, 0, 100, R.four);
     const gap = run.find(inGap)!;
     const song = songOf(KEY, gap.songIndex);
     const last = song.sections[song.sections.length - 1];
     const lastChord = last.chords[last.chords.length - 1];
-    for (let bar = 0; bar < gap.section.bars; bar += 1) {
-      const held = chordAt(gap, gap.section.start + bar, envAt(100));
-      expect(held.leaving, `bar ${bar}`).toBe(false);
-      expect(held.notes, `bar ${bar}`).toEqual(lastChord.notes);
+    for (const bpm of [60, 100]) {
+      for (let bar = 0; bar < gap.section.bars; bar += 1) {
+        const held = chordAt(gap, gap.section.start + bar, envAt(bpm));
+        expect(held.leaving, `${bpm} BPM bar ${bar}`).toBeUndefined();
+        expect(held.notes, `${bpm} BPM bar ${bar}`).toEqual(lastChord.notes);
+      }
     }
-    // Nothing follows the song's last chord on its last pass: it has no leaving row out.
+    // Nothing follows the song's last chord on its last pass: it has no raise out.
     expect(last.leavingOut).toBeUndefined();
   });
 
-  it('every grid song: a chord leaves where its move out has bridge notes and its section is not low, each bridge tone written in the column for that move, in its key', () => {
+  it('every grid song: a chord leaves where its move out has bridge notes and its section is not low, each raise its move s degree and plain degree in its key', () => {
     const faults: string[] = [];
     const seen = { rows: 0, outs: 0, cycles: 0, low: 0 };
     for (const key of WORLD_KEYS) {
@@ -4057,20 +4064,19 @@ describe('the leaving row (CHORD_GRAMMAR §1.11, Task 35)', () => {
             const move = next === undefined ? undefined : `${chord.role}>${next}`;
             const degrees = move !== undefined && Object.hasOwn(BRIDGE_NOTES, move) ? BRIDGE_NOTES[move as keyof typeof BRIDGE_NOTES] : undefined;
             if (!degrees || section.band === 'low') {
-              if (row) faults.push(`${where}: a leaving row for ${move ?? 'no move'} in the ${section.band} band`);
+              if (row) faults.push(`${where}: a raise for ${move ?? 'no move'} in the ${section.band} band`);
               if (degrees) seen.low += 1;
               continue;
             }
             if (!row) {
-              faults.push(`${where}: no leaving row for ${move}`);
+              faults.push(`${where}: no raise for ${move}`);
               continue;
             }
-            const notes = degrees.map((degree) => bridgeNote(degree, inKey));
-            const want = [...chord.notes.slice(0, 5), ...notes, ...chord.notes.slice(5 + notes.length)];
-            if (row.notes.join(' ') !== want.join(' ')) faults.push(`${where}: ${row.notes.join(' ')} for ${move}, not ${want.join(' ')}`);
-            // The bridge tones marked false; past them, the chord's own marks (a passing tone false; Task 38b).
-            const marks = chord.tones.map((tone, slot) => (slot >= 5 && slot < 5 + notes.length ? false : tone));
-            if (row.tones.join() !== marks.join()) faults.push(`${where}: marks ${row.tones.join()}`);
+            // Each degree's raise, its plain note one the chord plays (on the table as it stands, the chord's root).
+            const want = degrees
+              .map((degree) => ({ plain: bridgeNote(degree.replace(/^[#b]/, ''), inKey), bridge: bridgeNote(degree, inKey) }))
+              .filter(({ plain }) => chord.notes.some((note) => pitchClass(note) === pitchClass(plain)));
+            if (JSON.stringify(row) !== JSON.stringify(want)) faults.push(`${where}: ${JSON.stringify(row)} for ${move}, not ${JSON.stringify(want)}`);
             seen.rows += 1;
             if (out) seen.outs += 1;
             if (c === last && !out) seen.cycles += 1;

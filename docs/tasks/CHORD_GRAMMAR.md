@@ -25,8 +25,8 @@ passing tones in its key, built, the sweep rerun into "Gate R4"); then Task 39 (
 sheet, the spec's "As built" in its §8, roadmap and plan, CLAUDE.md's two reference lines on his word) and Checkpoint
 F's checks (all clean, Results "Gate R4"); then, on his word before his Gate R4 read (2026-12-10), CLAUDE.md's
 guardrail (the bridge note's raise) and Task 38d (a bridge note raises the plain note on its chord's last two beats,
-in place of the leaving row), then Task 39a (the docs brought to it); next, Checkpoint F's checks again, then Gate
-R4, his read.**
+in place of the leaving row; built, the sweep rerun into "Gate R4"), then Task 39a (the docs brought to it); next,
+Checkpoint F's checks again, then Gate R4, his read.**
 Before that:
 Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
@@ -2882,7 +2882,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   "onTaskUpdate"` (backlog 66's), 388 files and 16,324 tests passed. Types clean; lint 0 errors, the 4 known warnings.
   `npm run sketch:chords` rerun into Results "Gate R4": 0 of seventeen checks failed; the out-of-key count again.
 
-- [ ] **Task 38d: `harmonySystem.ts`, `songForm.ts`, `AudioEngine.ts`, `hudLines.ts`, `chordSweep.ts` — the bridge
+- [x] **Task 38d: `harmonySystem.ts`, `songForm.ts`, `AudioEngine.ts`, `hudLines.ts`, `chordSweep.ts` — the bridge
   note raises the plain note on the last two beats**
 
   Built after Task 39 and Checkpoint F's checks, before his Gate R4 read; Task 39a brings the docs to it.
@@ -2936,18 +2936,18 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   the `bridge` check on raises.
 
   **Acceptance criteria:**
-  - [ ] Every first cut in every key at both colours: the raise is the move's degree and its plain degree, the plain
+  - [x] Every first cut in every key at both colours: the raise is the move's degree and its plain degree, the plain
         note the leaving chord's root; a fixture column's degree whose plain note the chord lacks is dropped; none at
         `low`, none for a move the column lacks.
-  - [ ] `raisedNote`: a note of the plain's pitch class takes the bridge note, any other is untouched; the octave
+  - [x] `raisedNote`: a note of the plain's pitch class takes the bridge note, any other is untouched; the octave
         carried both ways across C; a sharp spelt plainly (`#1` in B, C) and a flat degree.
-  - [ ] `chordAt`: the raises on the last bar of a chord's hold at 1, 2 and 4, never on another bar; the notes and
+  - [x] `chordAt`: the raises on the last bar of a chord's hold at 1, 2 and 4, never on another bar; the notes and
         marks the chord's own on every bar; the held chord in the break none; the forecast agrees with the live read;
         every grid song's raises its moves' in the column, in their keys.
-  - [ ] `stepNotes` on a leaving bar: steps 1 to 8 as the chord, 9 to 16 raised, for a written note, a stepped note
+  - [x] `stepNotes` on a leaving bar: steps 1 to 8 as the chord, 9 to 16 raised, for a written note, a stepped note
         and a chair; a note of another pitch class untouched; no raise on a bar that is not a leaving bar.
-  - [ ] The chord line and the sweep as described; the sweep rerun over the grid: 0 checks failed.
-  - [ ] Mutants killed (the raise on every step; from step 8, from step 10; by name, not pitch class; the octave not
+  - [x] The chord line and the sweep as described; the sweep rerun over the grid: 0 checks failed.
+  - [x] Mutants killed (the raise on every step; from step 8, from step 10; by name, not pitch class; the octave not
         carried; no raise at a hold of 1; a plain note the chord lacks kept; the raise before the pitch step, or on a
         stepped note only; the HUD's tail without its raise; the sweep's check on a row).
 
@@ -2961,6 +2961,33 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `src/systems/chordSweep.ts`, their tests, the plan's Results.
 
   **Estimated scope:** M
+
+  **As built:** as described, with these differences, each named:
+  - **A fill-in: a measure before a section's first bar carries no raise.** `chordInSection` reads such a measure as
+    its first chord's first bar (`Math.max(0, measure − start)`); at a hold of 1 that bar is also its last, so with
+    the hold-of-1 exclusion gone it would have carried the first chord's raises. It now returns the chord plain when
+    `measure < start` (a `songForm.test.ts` case on `chordInSection`, with `start` 8).
+  - **A raise that crosses C is not turned back at the robot's octave range.** `raisedNote` carries the octave (B4
+    raised to C sounds C5) after the pitch step's range check. Only `#1` in B crosses C on the first cut, so a robot
+    whose range tops out at B sounds the C above it on those two beats. Left; his call.
+  - **`leavingOf` takes no `tones` and has no cap of three:** with no slot to fill there is no slot limit, and the
+    chord's marks are not read.
+  - **The sweep's `bridge tone` slot reason** (a slot marked false that is no passing tone) is now reachable only by a
+    fixture; kept, its tests kept. A removal is his to say.
+  - **The sweep's tally type** reads `bars` for `rows` (`LeavingTally`), and its leaving line names the beats from
+    `BEATS_PER_MEASURE` and `BRIDGE_BEATS` (`beats 3 and 4`).
+
+  RED: before the build, the five files 41 failed of 1,318, each for the reason named; two cases passed at RED as
+  they should (`leavingOf` leaves the chord's notes untouched; the mask over voiced chords' passing tones). The
+  `AudioEngine.test.ts` case failed at its precondition (the leaving bar's old row shape), before the `E4` the Proof
+  named. GREEN: the five files 1,319 passed. Mutants, a scratchpad harness running each one's test file: 12 run, 12
+  killed: the raise on every step; from step 8; from step 10; the raise before the pitch step; on a stepped note
+  only; by name, not pitch class; the octave not carried; a plain note the chord lacks kept; no raise at a hold of 1;
+  a measure before the section read as its bar; the HUD's tail without its raise; the sweep's check on bridges alone
+  (a row's reading). Full suite, alone: 388 files, 16,329 passed and 1 skipped, 0 failed, the JSON report's
+  `success` true; exit code 1 from one unhandled `Timeout calling "onTaskUpdate"` (backlog 66's), not a test. Types
+  clean; lint 0 errors, the 4 known warnings. `npm run sketch:chords` rerun into Results "Gate R4": 0 of sixteen
+  checks failed; every tally as Task 38c's, the leaving bars at a hold of 2 the rows' 856 on 836 chords.
 
 - [x] **Task 39: the docs, CLAUDE.md on his word, the spec's "As built"**
 
@@ -3640,6 +3667,16 @@ read, the browser looks and the review are Crawford's: the boxes after the first
 that bar's last two beats it raises every note that would sound as its plain note (Task 38d, the guardrail's clause
 first, aafe8057). The leaving rows above are the slot-5 rows; the rerun at Task 38d follows, and Checkpoint F's checks
 are run again after Tasks 38d and 39a.
+
+**The raise, rerun at Task 38d** (the branch with Task 38d, 2026-12-10). `npm run sketch:chords` again: 103 worlds,
+458 songs, **0 checks failed of sixteen** (Task 37's `ladder` went with the row; `bridge` now checks each leaving
+bar's raises against its move's degrees in the chord's key, at every hold). No marks. Every tally line prints as at
+Task 38c's run, the voicings' counts with them (Task 38d builds no chord differently; it only stops putting a bridge
+note in a copy of one), and one is renamed: "Leaving bars: 856 on 836 chords; by move: V → vi7 321, I → ii7 315, IV → V 220", the
+rows' count at a hold of 2, since a leaving bar is where a row was. Each leaving line under its chord now prints the
+raise and the chord as its last two beats sound it, `leaving: A → A# on beats 3 and 4: A# E F# B C# A# E F# (bridge
+#5 from V → vi7)` (Kryndara's opener, `V` in D: its A in slots 0 and 5 raised). With the first cut every raise acts
+on the leaving chord's root, so every leaving bar has a note to raise.
 
 ## Risks and Mitigations
 
