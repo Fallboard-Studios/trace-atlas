@@ -40,8 +40,9 @@ Stage 5, is the one idea put in as a stage since: his decision of 2026-12-07.
   leftovers. Refined 2026-12-07 as [the chord grammar](../ideas/chord-grammar.md) and interviewed the same day
   ([intent](../intent/chord-grammar.md)); [spec](../specs/CHORD_GRAMMAR.md) and
   [plan](../tasks/CHORD_GRAMMAR.md) written and approved on paper the same day. Four slices, a read after each, the
-  listen at the end: slices 1 (the sweep) and 2 (the walk) built 2026-12-07 on stacked branches, unmerged; Gate R2
-  read and his strikes built 2026-12-08 (Task 23), his PRs next; the recipe and the dial after.
+  listen at the end: slices 1 (the sweep) and 2 (the walk) merged 2026-12-08 (PRs #687, #688); slice 3 (the recipe)
+  built through Gate R3 and slice 4 (the dial) built 2026-12-09, on stacked branches, unpushed; next Gate R4, his
+  read of the sweep, then his strikes, the listen (Gate L) and the archive.
 
 ## Stage 6 — The line on the Deck
 

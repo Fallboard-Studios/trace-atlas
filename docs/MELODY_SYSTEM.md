@@ -124,6 +124,16 @@ const NOTE_INDEX_WEIGHTS = [0.35, 0.2, 0.15, 0.1, 0.07, 0.06, 0.04, 0.03];
 
 This makes lower indices more common than higher ones.
 
+An index names a slot of the chord the note sounds in, not a degree ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)). Since
+roadmap 102's dial slice, **index 0 is the root most of the time, not always**: a chord's front slots are laid in an
+order drawn on its song's stream ([the slot order](HARMONY_SYSTEM.md#the-slot-order)), its root and fifth swapped
+about one chord in seven (`SLOT_ORDER_ODDS.rootFifth`, 0.15), so index 0 then plays the fifth; indices 2 to 4 (the
+third and the colours) are reordered more often (`SLOT_ORDER_ODDS.upper`, 0.4). Indices 5 to 7, the back slots, hold
+a note kept from the chord before, a colour, a passing tone off the chord, or on a chord's last bar the bridge note
+into the next ([the back slots](HARMONY_SYSTEM.md#the-back-slots)). So the 13 % of notes drawn on indices 5 to 7 are
+where a melody passes off the chord; a pitch step never lands on a passing or bridge tone (`stepInPalette` reads the
+chord-tone mask, [Fullness](#fullness-roadmap-100)).
+
 ### Note variance controls
 
 The `noteVariance` option is a `{ active, value }` toggle. `generateMelodyForRobot` still
@@ -453,7 +463,9 @@ come from.
   fullness split, tie and fill the same notes on the same measures, each with its own neighbour notes and octaves.
 
 The engine resolves the event fields when the note plays: `pitchStep` through `stepInPalette` in the measure's
-palette, `sixteenths` as seconds at the live tempo, `octave` as written
+palette over its chord tones alone (the chord's `tones` mask, roadmap 102: a step never lands on a passing or bridge
+tone, and one from a note on such a tone moves to the chord tone beside it), `sixteenths` as seconds at the live
+tempo, `octave` as written
 ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)). It also plays each note to its group's level: up to
 `JOURNEY_BUSY_LENGTH_CUT` (0.4) shorter and with accents up to `JOURNEY_BUSY_ACCENT_GAIN` (0.5) deeper on the busy
 side, up to `JOURNEY_CALM_VELOCITY_CUT` (0.4) quieter on the calm side (same section). The three keep roadmap 93's
@@ -553,12 +565,13 @@ full (the founder band, below).
 - **The ladder, from chord tones.** `chordLadder(palette, tones)` (`harmonySystem.ts`) gives the slots of the chord's
   distinct pitch classes, lowest to highest from C, each the first slot that holds it: four rungs at one colour, five
   at two, on every chord the recipe builds ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#the-ladder)). It is built from the
-  chord's tones only (roadmap 102, the chord grammar spec's §1.9): a slot the chord marks a bridge tone
-  (`BuiltChord.tones`) is never a rung, so no chair lands on one. Until the dial slice writes bridge tones (the plan's
-  Task 35) every slot is a chord tone, and the ladder is the one an unmasked read gives.
-- **Where the lead sounds.** `leadSounding(palette, event, octaveRange)` reads the slot and octave the lead's event
-  sounds on: its `noteIndex` at its octave, moved by its `pitchStep` as `stepInPalette` moves it inside the lead's own
-  octave range. So a chair follows the lead as it is heard, not as it was drawn.
+  chord's tones only (roadmap 102, the chord grammar spec's §1.9): a slot the chord marks false (`BuiltChord.tones`),
+  a passing tone in its back slots or a bridge note on its leaving row, is never a rung, so no chair lands on one.
+  Two chords in three play a passing tone, so the mask bites on most bars; a leaving row's ladder climbs the same
+  slots as its plain row's (the sweep's `ladder` check).
+- **Where the lead sounds.** `leadSounding(palette, event, octaveRange, tones)` reads the slot and octave the lead's
+  event sounds on: its `noteIndex` at its octave, moved by its `pitchStep` as `stepInPalette` moves it over the chord
+  tones inside the lead's own octave range. So a chair follows the lead as it is heard, not as it was drawn.
 - **The chair's seeded version.** `seatChair(worldKey, robotId)` draws from
   `` alea(`${worldKey}:seat:${robotId}`) ``: the direction first (up under `SEAT_CHAIR_UP_ODDS`, 0.5), then
   `DEFAULT_SUBDIVISIONS` (16) rolls, one per sixteenth, taken whether a lead note starts there or not. A note's roll is
@@ -580,7 +593,7 @@ full (the founder band, below).
   reaches; where there is no room the interval falls by one in the same direction until it fits, down to the lead's
   own rung, so a note with no room at all doubles the lead in the chair's register. The result is a slot (the first
   that holds its note) and an octave inside the chair's range. A slot is index data: no letter is stored. With
-  `tones` the ladder is the chord tones' alone. A lead on a bridge tone (its class off the ladder) counts from the
+  `tones` the ladder is the chord tones' alone. A lead on a passing or bridge tone (its class off the ladder) counts from the
   chord tone next to it in the chair's direction, so an interval of 0 is that chord tone; where that tone is past the
   chair's range, the move falls back to the chord tone the other side (the plan's fill-in at Task 27, for Gate R3).
 - **A chair's bar.** `chairEvents(palette, leadEvents, role, chair, leadRange, chairRange, tones?)` moves each lead

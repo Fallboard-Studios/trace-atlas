@@ -21,8 +21,9 @@ leaving rows read as `chordAt` plays them) and Task 38 (the runs and the browser
 gathered onto one note), CLAUDE.md's guardrail ("the draws its song makes for its slots") and Task 38a (the back
 slots kept and picked, built, the sweep rerun into "Gate R4") and Task 38b (passing tones in the back slots, built,
 the sweep rerun into "Gate R4"); then, on his word after Task 38b's out-of-key count, Task 38c (a diatonic chord's
-passing tones in its key, built, the sweep rerun into "Gate R4"); next, Task 39 (the docs), then Checkpoint F, Gate
-R4, his read.**
+passing tones in its key, built, the sweep rerun into "Gate R4"); then Task 39 (the docs, done: the system docs, the
+sheet, the spec's "As built" in its §8, roadmap and plan, CLAUDE.md's two reference lines on his word); next,
+Checkpoint F, Gate R4, his read.**
 Before that:
 Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
@@ -2874,7 +2875,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   "onTaskUpdate"` (backlog 66's), 388 files and 16,324 tests passed. Types clean; lint 0 errors, the 4 known warnings.
   `npm run sketch:chords` rerun into Results "Gate R4": 0 of seventeen checks failed; the out-of-key count again.
 
-- [ ] **Task 39: the docs, CLAUDE.md on his word, the spec's "As built"**
+- [x] **Task 39: the docs, CLAUDE.md on his word, the spec's "As built"**
 
   **Description:** `SONG_SYSTEM.md`: the dial and its bands, the key move's odds, the breath, the leaving row,
   `songOf`'s bands, the chord line's tail, the sweep's columns. `HARMONY_SYSTEM.md`: the back slots kept and picked
@@ -2892,7 +2893,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every documented name spot-checked against the shipped source; the guardrail's words are the spec's §1.16
+  - [x] Every documented name spot-checked against the shipped source; the guardrail's words are the spec's §1.16
         or his edit of them.
 
   **Verification:** manual review; links and anchors resolve.
@@ -2904,6 +2905,65 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `docs/todo/roadmap.md`, `docs/todo/plan.md`
 
   **Estimated scope:** S (docs only)
+
+  **As built:** On `feature/chord-dial`, two commits: CLAUDE.md's first, then the rest.
+  - **CLAUDE.md** (its own commit, 7ad33d95, on his word, "Commit both", 2026-12-09): the Melody Logic guardrail is
+    §1.16's word for word as widened on his word at Tasks 36a and 38a, unchanged here; the HARMONY_SYSTEM line, which
+    still named the stepping stone and the eight-note rows, now names the recipe as built (the colours by band, the
+    slot order, the back slots kept and picked with their passing tones, the bridge column and the leaving row); the
+    SONG_SYSTEM line gains the dial and `chordAt`'s leaving row. The sheet is named inside that line, where the
+    catalogue sheet was (Gate R2's change), and still holds the roles table and how to strike a reason.
+  - **`SONG_SYSTEM.md`:** a new "The dial" (`dialOf`, `bandOf`, the bands' table, `walkBand`, `coloursOf`, a connector
+    at the band of the section it leads into, the share of sections by band); the key move's odds and the breath by
+    band; `songOf`'s bands and its memo; the streams table's `order:` and `back:` rows and the walk stream's colour
+    draw; what is worked out from the key alone and what from the key and the theme; the env's bands to `chordAt`
+    and a theme change in the user's-hands table; the chord (`chordInSection`) and "The leaving row"; the `?debug`
+    examples rerun on Task 38c's code (Kryndara pinned `verse:A:I-ii7-V-I`) with the ` · leaving` tail; the sweep's
+    seventeen checks, a real excerpt and its tallies, and Gate R4's numbers; `dominant7b9` in the quality list; a band
+    edge's strike; Testing.
+  - **`HARMONY_SYSTEM.md`** rewritten on the dial: the slot order and its stream, the back slots kept and picked, the
+    passing tones (`passingScale`, `TAKEN_OUT`) and their stream, the bridge column (`leavingOf`, `bridgeNote`,
+    `withLeaving`), the worked examples from `voiceChord` on Task 38c's code.
+  - **`MELODY_SYSTEM.md`:** index 0 is the root about six chords in seven (the root and fifth swap under 0.15), and
+    indices 5 to 7 are the back slots; `stepInPalette`, `leadSounding` and the ladder on the tones mask.
+  - **The sheet:** the code pointers, the words, the bands' table and "The band a section reads", the bridge column
+    playing (856 rows at Gate R4), the slots worked in C, a real sweep excerpt on Task 38c's code, the seventeen
+    checks, the strike rows (a band edge among them), the pin's leaving line, a pointer to the spec's §8.
+  - **`PROCEDURAL_GENERATION.md`:** the memo's bands, the walk stream's colour draw, the `order:` and `back:` streams
+    and their source. **`ROBOT_LIFECYCLE.md`:** one Known gaps bullet, a theme changed during a pause. Both were
+    otherwise checked against the code; nothing else had moved.
+  - **The spec:** the Status; §0's table, §1.2's diagram, §1.6, §1.9's bullets and §4's `voiceChord` signature brought
+    to the slot order and the back slots kept and picked; §1.14's and §1.15's examples rewritten from the shipped code
+    (the bridge note in slot 5: `A E C# B F# A# E B · leaving`, `I` leaving for `ii7` in A); §5.1's and §6's notes; a
+    new **§8, "As built"**: the plan's Open Questions 16 to 27 (two past the description's 25), what Gates R1 to R3
+    struck (R4 to be read) and where the build moved, section by section.
+  - **Roadmap 102's** status line and Open list (a Gate R4 bullet on the theme change among them); **plan.md's**
+    Stage 5 line.
+
+  Spot-checked against the source on the branch at 51f27990: every constant and its numbers (`DIAL_BANDS`, the lean
+  in `MAP_ROWS`, `DISTANCE_BY_BAND`, `COLOURS_BY_BAND`, `KEY_STEPS_BY_BAND`, `KEY_KEPT_ODDS`, `BREATH_ODDS_BY_BAND`,
+  `SLOT_ORDER_ODDS`, `BACK_KEPT_ODDS`, `UPPER_ORDERS`, `TAKEN_OUT`, `BRIDGE_NOTES`, `NO_SONG_COLOURS`), every signature
+  named (`dialOf`, `bandOf`, `songOf`, `coloursOf`, `slotOrder`, `orderDraws`, `backDraws`, `passingScale`,
+  `leavingOf`, `bridgeNote`, `withLeaving`, `chordInSection`, `chordAt`, `voiceChord`, `leadSounding`,
+  `stepInPalette`), the sweep's seventeen check names and what `name` reads (the role's root wherever it lies), and
+  the `?debug` line's tail. The examples and excerpts were run on the branch (a scratchpad `vite-node` probe) and
+  pasted. Every relative link and anchor in the ten files resolves, checked by a scratchpad script; five links that do
+  not were there before this branch and are not touched (`MELODY_SYSTEM.md`'s `specs/PITCH_REPEAT.md`,
+  `PROCEDURAL_GENERATION.md`'s `specs/ATTENUATION_STYLE.md` and `specs/LOCALE_SEED_DECOUPLING.md`, the roadmap's two
+  `Layout - *.csv`). Lint: 0 errors, the 4 known warnings. Corrections made along the way: the sweep's `name` check
+  first said slot 0's root or slot 1's; the sheet first said `IV` passes on B alone (B and E); the spec's §8 first
+  gave the sweep's walk columns to Task 20 (Task 19's); the Gate R4 browser looks' chord lines (Task 37's code) were
+  replaced by the probe's on Task 38c's code.
+
+  Noticed, not touched:
+  - `chordSweep.ts`'s comment on `slotReasons` still says a section's colours are not on the song until the dial;
+    they are now. A comment in source, past this docs task.
+  - Roadmap 102's opening paragraph, the intent's summary, still says slots 5 to 7 are voice-led from the row
+    before; it is the item as asked, and the archive (Task 41) can say how it was built.
+  - Results "Gate R4"'s browser looks were taken on Task 37's code (a1f70f76), before Tasks 38a to 38c, so the chord
+    lines they quote have the voice-led back slots, and they do not say so. What they check (the line and the engine
+    reading one rule, the leaving row on its bar, the pin, the tempo edge, the theme change) those tasks did not move;
+    the docs' examples are the probe's on Task 38c's code. Not redone; his call at Gate R4.
 
 ### Checkpoint F = Gate R4: the bands and the bridge notes (stop)
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
