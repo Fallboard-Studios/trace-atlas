@@ -47,9 +47,10 @@ the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,   
 | [`src/data/songTables.ts`](../src/data/songTables.ts) | The three tables: `OPENER` and `SHAPES`, `CAST_ROWS`, and `MAP_ROWS` (`MapRow`: each section type's lean and tilt). Ids, section types and ratings only |
 | [`src/data/chordRoles.ts`](../src/data/chordRoles.ts) | The roles table (roadmap 102): `ROLES` (`Role`: its name, degree, quality, distance, sections, `next` and `ends`), `KEYS` (`KeyName`), `Quality`, `DialBand`, `DrawnType`, `roleOf` |
 | [`src/engine/chordWalk.ts`](../src/engine/chordWalk.ts) | The walk, pure (roadmap 102): `keyMove`, `fifthsBetween`, `sharesChord`, `chordsOf`, `walkOf`, `parseWritten`, `whereOf`, `labelOf`, `pinFormOf`, `concrete` (`Concrete`), `roleIn`, `movesDirect`, `connectorOf` (`Connector`), `breathOf`, `connectorTypeOf`, `pick` |
-| [`src/engine/songForm.ts`](../src/engine/songForm.ts) | The form, pure: `SongEnv`, `holdFor`, `passChoices` (songWalks.ts's), `endingPasses`, `sectionBars`, `gapBars`, `songOf`, `dialOf`, `bandOf`, `pinFaults`, `setlistSize`, `songPlace`, `castGroups`, `castOf`, `songGroups`, `openSong`, `stepSong`, `forecast`, `chordInSection`, `chordAt`; a robot's two moves, `spellOf` (`Spell`), `runEnd` and `entranceOf` |
+| [`src/engine/songForm.ts`](../src/engine/songForm.ts) | The form, pure: `SongEnv`, `holdFor`, `passChoices` (songWalks.ts's), `endingPasses`, `sectionBars`, `gapBars`, `songOf`, `dialOf`, `bandOf`, `pinFaults`, `setlistSize`, `songPlace`, `castGroups`, `castOf`, `songGroups`, `openingPlace`, `openSong`, `stepSong`, `forecast`, `chordInSection`, `chordAt`; a robot's two moves, `spellOf` (`Spell`), `runEnd` and `entranceOf` |
 | [`src/engine/songWalks.ts`](../src/engine/songWalks.ts) | The walks and the joins, pure (roadmap 102): `passChoices`, `wholeBetween`, `orderDraws`, `backDraws`, `walksFor` (`WalkedType`), `coloursOf`, `DialReading`, `chordOf`, `joined` (`joinBetween`, `SongWhere`), `sectionOf` |
 | [`src/utils/debugParams.ts`](../src/utils/debugParams.ts) | The pin read from the address bar (roadmap 101): `parsePinParam`, `readSongPin`, `getSongPin` |
+| [`src/systems/songListing.ts`](../src/systems/songListing.ts) | Every song of a world on paper, for `?debug`'s console (roadmap 102, Task 40a): `songListing` |
 | [`src/engine/songMap.ts`](../src/engine/songMap.ts) | The maps, pure (roadmap 100): `placeName`, `songMapOf`, `MapSection`, `sectionMapsOf`, `sectionDraws`, `ratingAt` |
 | [`src/engine/sectionGroups.ts`](../src/engine/sectionGroups.ts) | A section's groups, pure (roadmap 100): `groupFullness`, `barsFor`, `TypeRoll`, `typeRollOf`, `GroupsInput`, `layGroups`, `fadeBarsFor`, `groupsOutOn`, `outOn`, `borrowGroups`, `Part`, `partsAt`, `ownIds`, `frontIds`; roadmap 101's `endingGroups` and `songShareOn` |
 | [`src/constants/index.ts`](../src/constants/index.ts) | `HOLD_SLOW_BELOW_BPM`, `HOLD_FAST_FROM_BPM`, `LONG_PROGRESSION_OVER`, `PASSES_LONG`, `PASSES_SHORT`, `PASSES_BRIDGE`, `PASSES_INTRO`, `SETLIST_MIN`, `SETLIST_MAX`; `RECALL_LEAD_SECONDS`; roadmap 101's `GAP_SECONDS`, `GAP_BARS_MIN`, `ENDING_ODDS`, `ENDING_THIN_CHORDS`, `ENDING_FADE_CHORDS`, `ENDING_THIN_TO`, `ENDING_FADE_CURVE`, `DOUBLE_CHORUS_ODDS`; roadmap 100's `SONG_MAP_POINT_ODDS`, `SONG_MAP_BEND`, `SECTION_DRIFT`, `SECTION_LONG_CHORDS`, `SECTION_BEND`, `RATING_BRACKETS`, `ALLOWANCE_AT_66`, `ALLOWANCE_AT_75`, `GROUP_WEIGHT_MAX`, `TAKE_MIN`, `FULLNESS_AS_WRITTEN`, `SPELL_EDGE_SECONDS`, `SPELL_MIN_SECONDS`, `OWN_ODDS_MIN`, `OWN_ODDS_MAX`, `JOIN_FADE_ODDS`, `JOIN_FADE_SECONDS`; roadmap 102's `DIAL_BANDS`, `DISTANCE_BY_BAND`, `COLOURS_BY_BAND`, `KEY_STEPS_BY_BAND`, `KEY_KEPT_ODDS`, `BREATH_ODDS_BY_BAND`, `WALK_CHORDS`, `WALK_REDRAWS_MAX`, `INTRO_VARIANT_ODDS`, `OUTRO_VARIANT_ODDS`, `SLOT_ORDER_ODDS`, `BACK_KEPT_ODDS` |
@@ -719,7 +720,7 @@ tempo, the companies and the theme do. On the bar line after its last bar, the n
 its hold from the tempo then, its map in the theme then and its groups from the companies as they then stand: the
 next section of the song, the gap after the last, the next song's first after the gap. A jump of many measures lays
 each section out in turn. `openSong(start, env, roster)` lays the opener's intro out on `start` (under a pin, the
-section the pin opens on). `layOut` remembers what it laid by everything it read (the world's key, the tempo, the
+section `openingPlace(env)` names: [The pin](#the-pin)). `layOut` remembers what it laid by everything it read (the world's key, the tempo, the
 bands, each robot's id and company, and the pin), so the step and the forecast do not lay the same section again each
 measure, and a pinned read is never handed to an unpinned one.
 
@@ -810,9 +811,11 @@ from the noise map: it lays the opener's intro (under a `pin`, the section `open
 their exit on the last bar of their run, and every other robot `Docked` at its `'roster.dockedBattery'` draw with its
 entrance on the first bar of its first spell to come. The two moves come from `runEnd` and `entranceOf`, the step's
 own rule. It runs before the robots exist, so it hands the section back with each group's robots as roster indices
-(`StartSection`, `StartGroup`). `spawnInitialRoster` hands in `currentSongBands()` and `getSongPin()`, warns each of
-`pinFaults(pin)` once (`devWarn`), places the roster and writes
-`Locale.song` in the same store write, the indices named by the spawned robots' ids (`songStartState(section, ids)`);
+(`StartSection`, `StartGroup`), and the song's number beside it (0, or the pin's song). `spawnInitialRoster` hands in
+`currentSongBands()` and `getSongPin()`, warns each of `pinFaults(pin, env)` once (`devWarn`), prints the world's songs
+to the console under `?debug` on the dev server (`songListing`, [The pin](#the-pin)), places the roster and writes
+`Locale.song` in the same store write, the indices named by the spawned robots' ids
+(`songStartState(section, ids, songIndex)`);
 `spawnInitialCompanies` then makes the same companies from the same membership, so the groups match the store. A
 locale with no song (one a test builds by hand) is given its opener on its `createdAtMeasure` by the first tick, and
 caught up. The opener's first section is laid when the world is built, at the tempo then, so a tempo set before
@@ -828,15 +831,18 @@ A developer's switch for hearing a written progression where it is asked for (ro
 production build never reads it. `parsePinParam` reads the parts between commas into a `SongPin`
 (`src/types/song.ts`): `<section type>:<key>:<roles>` into `progressions` (split at the first colon, so
 `verse:A:vi7-ii7-V-I` keeps `verse` and `A:vi7-ii7-V-I`, both as typed), `end:<kind>` into `ending`, `double` into
-`doubled`, and the first part kept as `opensOn`. A part with an empty side, a bare word other than `double`, and a
-second part for a type already read are dropped; nothing is checked against the tables there. `getSongPin()` hands
-back a copy of the boot read.
+`doubled`, `band:`, `song:` and `section:` into `band`, `song` and `section` (roadmap 102, Task 40a), and the first
+part kept that the world can open on (a type, `end` or `double`) as `opensOn`, none for a pin of a band, a song or a
+section alone. A part with an empty side, a bare word other than `double`, and a second part of a name already read
+are dropped; nothing is checked against the tables there. `getSongPin()` hands back a copy of the boot read.
 
 | Part | What it does | Example |
 |---|---|---|
 | `<type>:<key>:<roles>` | Every section of that type plays the written progression: the key's name, a colon, the roles joined with `-` | `verse:A:vi7-ii7-V-I`, `chorus:Eb:vi7-IV-I-V` |
 | `<connector type>:<key>:<roles>` | A connector of that type is forced at every join of its kind, and plays the typed roles in the typed key | `verseOutro:A:ii7-V7` |
 | `end:<kind>`, `double` | The ending and the doubled chorus, below | `end:fade`, `double` |
+| `band:<band>` | Every section of every song is laid in that band, below | `band:low`, `band:high` |
+| `song:<n>`, `section:<n>` | The song the world opens on (0 is the opener) and the section of it, counted from 1 as the song line counts | `song:2`, `song:2,section:3` |
 
 **It is handed in, not read.** `songForm.ts` stays pure: the pin reaches it on `SongEnv`, as the theme's bands do,
 from the tick, the engine (`sectionOn` and the chord in `stepNotes`), the start and the `?debug` overlay.
@@ -867,9 +873,42 @@ from the tick, the engine (`sectionOn` and the chord in `stepNotes`), the start 
   none of the first part, it opens on the next part pinned, else on its first section. A borrower opened on is laid
   beside its neighbour, which for one that borrows the section before sits on the bars before the world's first. The
   start lays it, so the robots that section has out start `Active`.
+- **`band:<band>` lays every section of every song in that band** (`low`, `mid` or `high`; Task 40a): its walk's
+  distance, its colours, its key steps and its breath odds, and the joins and connectors read it as any other. Its
+  dial is still read off the song map and carried, so the listing shows where the dial would have put it. The setlist,
+  the shapes, the maps, the groups and the fullness do not move; the chords do, as the walks draw again in the band.
+- **`song:<n>` and `section:<n>` say where the world opens** (`openingPlace(env)`; Task 40a): song `n` (0 is the opener;
+  past the setlist, round as the step goes), and its section `n` counted from 1 as the `?debug` song line counts them
+  (`chorus 3/7`), connectors and the ending chorus among them. A section goes over the pinned part the world would open
+  on; with a song and no section, the world opens on that song's first pinned part, else its first section. Past the
+  song's last section, the world opens as it would without one. The start lays it, writes `Locale.song` at that song,
+  and the step goes on to the next song after it.
+- **`?debug` prints the world's songs to the console when it starts** (`songListing(env)`, the dev server only; Task
+  40a): a header (`songs of 12:68 at 89 BPM, hold 2 · opens on song 0, section 1`), then every song from the opener to
+  the setlist's last (or on to the song it opens on, if later), a line a song and a line a section, as the pin and the
+  theme's bands lay them:
+
+  ```
+  song 2 · bridge · ends thin
+    1. intro in B · IV Isus I · low 27 · 1 colour · x2 · 12 bars · E Bsus B
+    2. verseIntro in B · vi7 I · mid 42 · 2 colours · x1 · 4 bars · G#m7 B · breath
+    3. verse in B · iii7 IV V I · mid 42 · 2 colours · x3 · 24 bars · D#m7 E F# B
+    4. verseOutro in B · V Isus · high 68 · 2 colours · x1 · 4 bars · F# Bsus · needed
+    5. chorus in B · I ii7 V7 vi7 · high 68 · 2 colours · x3 · 24 bars · B C#m7 F#7 G#m7
+  ```
+
+  (Kryndara, 12:68, at 89 BPM: the first five sections of its song 2.)
+
+  Each section line: its number, its label (type, key and roles), its band and dial, its colours, its passes, its bars
+  at the tempo the world started at, its chord names, and its marks (a connector's reason, `end thin` or `end fade`,
+  `doubled`, `as the chorus` or `as the section before`, `fallback`, `unended`). It is printed once, at the start: a
+  theme or tempo change after it reaches the sections to come but not the printout.
 - **What the form does not know is ignored** (a type that is not one of the nine, a key that is not one of the twelve
-  as written, a role the table lacks, an ending that is none of the three), and `pinFaults(pin)` lists it as plain
-  sentences, with each typed move the table lacks, which `spawnInitialRoster` hands to `devWarn`, once a world. It
+  as written, a role the table lacks, an ending that is none of the three, a band that is none of the three, a song
+  that is not a whole number, a section that is not a whole number from 1), and `pinFaults(pin, world?)` lists it as
+  plain sentences, with each typed move the table lacks and, handed the world, a section past the last of the song
+  the world opens on (`pin: song 2 has 7 sections; "section:9" is ignored`), which `spawnInitialRoster` hands to
+  `devWarn`, once a world. It
   also names a part that comes round on a move the table lacks (since Gate R2): where the type may play more than one
   pass on that many chords (`passChoices`), its last role must lead to its first, so `verse:A:I-ii7-V-I` warns
   `pin: verse comes round I → I, a move the table lacks` and is still played. A part that plays once (a connector or an

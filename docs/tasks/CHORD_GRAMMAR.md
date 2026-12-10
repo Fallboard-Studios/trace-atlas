@@ -3365,7 +3365,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   table every pair of the twelve keys still shares a chord (132 of 132 ordered pairs, scratchpad), so §8.3's
   finding stands. Not changed: `constants/index.ts` (no number struck yet), plan.md.
 
-- [ ] **Task 40a: `debugParams.ts`, `songForm.ts`, `spawnSystem.ts`, `lifecycleSim.ts`, a new `songListing.ts` — the
+- [x] **Task 40a: `debugParams.ts`, `songForm.ts`, `spawnSystem.ts`, `lifecycleSim.ts`, a new `songListing.ts` — the
   pin's band, song and section; the songs in the console**
 
   Gate R4's tool, built during his read.
@@ -3409,17 +3409,17 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   section, the new faults, the start's song number, the listing's lines, and spawn's one log under `?debug`.
 
   **Acceptance criteria:**
-  - [ ] `parsePinParam('band:low,song:2,section:3')` reads the three as typed, with no `opensOn`; beside a type, the
+  - [x] `parsePinParam('band:low,song:2,section:3')` reads the three as typed, with no `opensOn`; beside a type, the
         type is `opensOn`; empty sides and repeats dropped.
-  - [ ] Under `band:<b>`, every section of every song of a world has band `b`, its dial as unpinned, its colours
+  - [x] Under `band:<b>`, every section of every song of a world has band `b`, its dial as unpinned, its colours
         `b`'s (one at low, two at high), and its shape and section types the unpinned song's.
-  - [ ] `openSong` under `song:n` lays song `n`'s first section; under `section:k` its `k`th; under both with a pinned
+  - [x] `openSong` under `song:n` lays song `n`'s first section; under `section:k` its `k`th; under both with a pinned
         type, the section asked for; a section past the end opens as without it.
-  - [ ] `pinFaults` names a band, a song and a section it cannot read, and, handed the world, a section past the end;
+  - [x] `pinFaults` names a band, a song and a section it cannot read, and, handed the world, a section past the end;
         a pin of a known band, song and section warns nothing.
-  - [ ] `spawnInitialRoster` under `song:2,section:3` writes `Locale.song` at song 2, section index 2, and the robots
+  - [x] `spawnInitialRoster` under `song:2,section:3` writes `Locale.song` at song 2, section index 2, and the robots
         out on it `Active`; with `?debug` it logs the listing once, and without it logs nothing.
-  - [ ] Mutants killed: the band not handed to `songFrom`; `openSong` reading section `n` not `n - 1`; spawn writing
+  - [x] Mutants killed: the band not handed to `songFrom`; `openSong` reading section `n` not `n - 1`; spawn writing
         song 0; the listing not printed under `?debug`.
 
   **Verification:** the focused files; the song files; the full suite alone; types; lint. A look on the dev server:
@@ -3433,6 +3433,43 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   change is his word.
 
   **Estimated scope:** S to M
+
+  **As built:** on `feature/chord-dial`, one commit after the plan's entry (a058c8e0), the code, its tests and the two
+  docs together. As described; the choices the description left open:
+  - **The parse** keeps the three values as written in `SongPin.band`, `.song` and `.section` (strings, as `ending`),
+    and the form reads them: a band by value (`low`, `mid`, `high`, exact, as an ending is), a song or a section as
+    digits alone (`/^\d+$/`), so `-1`, `1.5`, `2a` and the empty string are none; a section of 0 is none.
+  - **`openingPlace(env)`** is exported from `songForm.ts`; `openSong` lays what it names. A song with no section opens
+    on that song's first pinned part where it has one (the opener's rule, read in song `n`), else its first section.
+    The song's sections are read under the pin, so a band pin's section count is the one counted.
+  - **`pinFaults(pin, world?)`:** the world is `Pick<SongEnv, 'worldKey' | 'bands'>`; `spawnInitialRoster` hands it the
+    env it lays the start in.
+  - **`songStartState(section, ids, songIndex = 0)`:** the default keeps the tests' calls for an unpinned start;
+    `generateSongStart` hands back `songIndex`, and spawn and `buildSongSimRoster` pass it.
+  - **The listing** lives in `src/systems/songListing.ts`, beside the sweep: one `console.log` of one block of lines,
+    so the console shows it whole and it copies as one (the lint's `no-console` allows `log`, not `groupCollapsed`). A
+    section line: `  3. verse in B · iii7 IV V I · mid 42 · 2 colours · x3 · 24 bars · D#m7 E F# B`, then its marks
+    (`needed`, `breath`, `lifted`, `borrowed`, `pinned`, `end thin`, `end fade`, `doubled`, `as the chorus`, `as the
+    section before`, `fallback`, `unended`). Its bars are at the tempo the world started at, and it is printed once:
+    a theme or tempo change after it is not reprinted.
+  - **Not built:** a mark on the `?debug` song line for a pinned band, song or section (the line still marks a pinned
+    progression, ending and double).
+
+  Mutants: 21, each killed (scratchpad `mutate40a.mjs`). One survived the first run: the section-past-the-end fault
+  reading the song's sections without the pin's band, as the case's section (40) was past the end in every band. The
+  case now reads Kryndara's song 1, which has 9 sections from the dial and 7 in the low band, at section 8; the mutant
+  is killed. One test of mine failed first on my own matcher (`toContain` with `expect.stringMatching`, which compares
+  by `===`), fixed in the test.
+
+  Proved: `npm run build:types` clean (app and sketch); `npm run lint` 0 errors, the 4 known warnings; the seven
+  focused files (with `songForm.pinMemo` and `hudLines`), 590 passed and 1 skipped; `npm test`, run alone: 3,079
+  suites, 16,310 tests (Task 40's 16,286 and the 24 new), 16,309 passed, 1 skipped, 0 failed, the JSON report's
+  `success` true; the process exits 1 with nothing printed, as the runs since Task 36 (backlog 66). Task 40's two
+  full-run timeouts passed this run. The look, headless Chrome on the dev server, Kryndara (`12:68`, 89 BPM):
+  `?debug&pin=song:2,section:3,band:low` printed one listing headed `opens on song 2, section 3`, every section `low`,
+  no warning, and after Power on the song line read `song 2 · verse 3/8`; `?debug&pin=song:2,section:40,band:loud`
+  warned `pin: "loud" is not a band (low, mid or high); "band:loud" is ignored` and `pin: song 2 has 8 sections;
+  "section:40" is ignored` and opened on `song 2 · intro 1/8`; `?pin=song:1` without `?debug` printed nothing.
 
 ---
 

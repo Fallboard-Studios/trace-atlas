@@ -61,17 +61,27 @@ export function readFloorOff(search: string, dev: boolean): boolean {
   return dev && parseFloorParam(new URLSearchParams(search).get('floor'));
 }
 
+/** The parts of a pin that say where and how the world plays, not what (docs/tasks/CHORD_GRAMMAR.md Task 40a): the
+ *  band every section is laid in, and the song and section it opens on. */
+const PLACE_PARTS = ['band', 'song', 'section'] as const;
+type PlacePart = (typeof PLACE_PARTS)[number];
+const placePartOf = (name: string): PlacePart | undefined => PLACE_PARTS.find((part) => part === name);
+
 /**
  * Parse a `?pin=` URL param (docs/specs/THE_CATALOGUE.md §1.6): parts between commas, each side trimmed.
  * `<type>:<key>:<roles>` pins a section type to a written progression (docs/specs/CHORD_GRAMMAR.md §1.13: split at the
  * first colon, so `verse:A:I-ii7-V-I` keeps `verse` and `A:I-ii7-V-I`, both as written), `end:<kind>` an ending, and
- * `double` the doubled chorus. A part with an empty side, a bare word other than `double`, `double`
- * with a colon, and a second part for a type or an ending already read are dropped. `opensOn` is the first part
- * kept. Null with no part kept. Pure string parsing: nothing is checked against the tables here.
+ * `double` the doubled chorus; `band:<band>`, `song:<n>` and `section:<n>` (docs/tasks/CHORD_GRAMMAR.md Task 40a) the
+ * band every section is laid in and the song and section the world opens on. A part with an empty side, a bare word
+ * other than `double`, `double` with a colon, and a second part for a type, an ending, a band, a song or a section
+ * already read are dropped. `opensOn` is the first part kept that the world can open on: a type, `end` or `double`,
+ * never a band, a song or a section. Null with no part kept. Pure string parsing: nothing is checked against the
+ * tables here.
  */
 export function parsePinParam(raw: string | null | undefined): SongPin | null {
   if (raw === null || raw === undefined) return null;
   const progressions = new Map<string, string>();
+  const placed: Partial<Record<PlacePart, string>> = {};
   let ending: string | undefined;
   let doubled = false;
   let opensOn: string | undefined;
@@ -79,6 +89,7 @@ export function parsePinParam(raw: string | null | undefined): SongPin | null {
     const colon = part.indexOf(':');
     const left = (colon < 0 ? part : part.slice(0, colon)).trim();
     const right = colon < 0 ? undefined : part.slice(colon + 1).trim();
+    const place = placePartOf(left);
     let kept: string | undefined;
     if (right === undefined) {
       if (left === 'double') {
@@ -92,15 +103,19 @@ export function parsePinParam(raw: string | null | undefined): SongPin | null {
         ending = right;
         kept = 'end';
       }
+    } else if (place) {
+      // Read, but never a part the world opens on.
+      placed[place] ??= right;
     } else if (!progressions.has(left)) {
       progressions.set(left, right);
       kept = left;
     }
     opensOn ??= kept;
   }
-  if (opensOn === undefined) return null;
+  if (opensOn === undefined && Object.keys(placed).length === 0) return null;
   // fromEntries defines own properties, so a type named `__proto__` or `constructor` is a key like any other.
-  const pin: SongPin = { progressions: Object.fromEntries(progressions), opensOn };
+  const pin: SongPin = { progressions: Object.fromEntries(progressions), ...placed };
+  if (opensOn !== undefined) pin.opensOn = opensOn;
   if (ending !== undefined) pin.ending = ending;
   if (doubled) pin.doubled = true;
   return pin;

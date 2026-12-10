@@ -153,8 +153,17 @@ export interface SongPin {
   ending?: string;
   /** Every song with two choruses doubles its last. */
   doubled?: true;
-  /** The first part kept, which the world opens on: a section type, `'end'` or `'double'`. */
-  opensOn: string;
+  /** The first part kept that the world can open on: a section type, `'end'` or `'double'`; none when the pin names
+   *  only a band, a song or a section. */
+  opensOn?: string;
+  /** The band every section is laid in, as written (`low`, `mid` or `high` are the ones the form knows;
+   *  docs/tasks/CHORD_GRAMMAR.md Task 40a). */
+  band?: string;
+  /** The song the world opens on, as written (a whole number, 0 the opener; Task 40a). */
+  song?: string;
+  /** The section of that song the world opens on, as written (a whole number from 1, as the `?debug` song line counts;
+   *  Task 40a). */
+  section?: string;
 }
 
 /** Where a world is in its setlist (spec §1.11). Live state like `docking`: never saved, linked or shown. */

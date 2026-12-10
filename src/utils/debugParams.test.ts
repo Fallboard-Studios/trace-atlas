@@ -244,6 +244,37 @@ describe('parsePinParam (?pin=, docs/specs/THE_CATALOGUE.md §1.6)', () => {
     expect(parsePinParam('end:loud')).toEqual({ progressions: {}, ending: 'loud', opensOn: 'end' });
   });
 
+  it('reads a band, a song and a section as typed, none of them a part the world opens on (CHORD_GRAMMAR Task 40a)', () => {
+    expect(parsePinParam('band:low,song:2,section:3')).toEqual({ progressions: {}, band: 'low', song: '2', section: '3' });
+    expect(parsePinParam('band:mid')).toEqual({ progressions: {}, band: 'mid' });
+    expect(parsePinParam('section:4')).toEqual({ progressions: {}, section: '4' });
+    // Beside a type, the type is the part it opens on, wherever it is written.
+    expect(parsePinParam('song:2,verse:A:I-IV-V-I,section:3,end:fade')).toEqual({
+      progressions: { verse: 'A:I-IV-V-I' },
+      song: '2',
+      section: '3',
+      ending: 'fade',
+      opensOn: 'verse',
+    });
+    // As typed: the form reads them, and pinFaults names what it cannot.
+    expect(parsePinParam('band:loud,song:x,section:0')).toEqual({ progressions: {}, band: 'loud', song: 'x', section: '0' });
+    // A band, a song or a section is never a progression.
+    expect(parsePinParam('band:low')?.progressions).toEqual({});
+  });
+
+  it('drops a band, a song or a section with an empty side, bare, or read twice (CHORD_GRAMMAR Task 40a)', () => {
+    for (const raw of ['band:', 'song:', 'section:', 'band', 'song', 'section', ' band : , song: ']) {
+      expect(parsePinParam(raw), JSON.stringify(raw)).toBeNull();
+    }
+    expect(parsePinParam('band:low,band:high,song:1,song:4,section:2,section:5')).toEqual({
+      progressions: {},
+      band: 'low',
+      song: '1',
+      section: '2',
+    });
+    expect(parsePinParam(' band : high , chorus:lift ')).toEqual({ progressions: { chorus: 'lift' }, band: 'high', opensOn: 'chorus' });
+  });
+
   it('reads a type named like an object property as a type of its own', () => {
     const pin = parsePinParam(
       'constructor:lift,toString:far-side,constructor:flat-side,__proto__:drift'
@@ -270,6 +301,13 @@ describe('readSongPin (?pin=, on the dev server only)', () => {
     expect(readSongPin('?pin', true)).toBeNull();
     expect(readSongPin('?pin=chorus', true)).toBeNull();
     expect(readSongPin('?debug&floor=off', true)).toBeNull();
+    // A band, a song and a section alone (CHORD_GRAMMAR Task 40a).
+    expect(readSongPin('?seed=kr1nd4ra&x=12&y=68&debug&pin=song:2,section:3,band:low', true)).toEqual({
+      progressions: {},
+      song: '2',
+      section: '3',
+      band: 'low',
+    });
   });
 
   it('reads no pin with the dev flag off, whatever the query says', () => {

@@ -12,6 +12,7 @@ import {
   forecast,
   gapBars,
   holdFor,
+  openingPlace,
   openSong,
   passChoices,
   pinFaults,
@@ -3858,3 +3859,156 @@ function walkBandIn(song: Song, type: SectionType): DialBand {
   const own = song.sections.filter((s) => s.type === type && !s.connector && !s.ending);
   return ORDER[Math.min(...own.map((s) => ORDER.indexOf(s.band!)))];
 }
+
+// ========================================
+// THE PIN'S BAND, SONG AND SECTION (CHORD_GRAMMAR Task 40a)
+// ========================================
+
+/** A pin of a band, a song or a section with no type: nothing in it to open on. */
+const placePin = (extra: Partial<SongPin>): SongPin => ({ progressions: {}, ...extra });
+
+/** The colours a band voices every chord at where it admits one count (§1.6's table, written out); the mid band's two
+ *  are drawn. */
+const ONE_COUNT: Partial<Record<DialBand, number>> = { low: 1, high: 2 };
+
+describe('the pin s band (CHORD_GRAMMAR Task 40a)', () => {
+  it('lays every section of every song in the pinned band: its dial as read, its colours and reach the band s, the shape the world s own', () => {
+    let moved = 0;
+    for (const key of WORLD_KEYS.slice(0, 24)) {
+      const plain = lapOf(key);
+      for (const band of ORDER) {
+        const pin = placePin({ band });
+        plain.forEach((was, n) => {
+          const song = songOf(key, n, pin);
+          const where = `${key} song ${n} band:${band}`;
+          expect(song.shapeId, where).toBe(was.shapeId);
+          expect(song.ending, where).toBe(was.ending);
+          // The drawn sections keep their types and the dials the song map gave them; only the band is the pin's.
+          expect(drawnOf(song).map((s) => [s.type, s.dial]), where).toEqual(drawnOf(was).map((s) => [s.type, s.dial]));
+          song.sections.forEach((section, i) => {
+            const at = `${where} #${i} ${labelOf(section.type, section.written, section.switched)}`;
+            expect(section.band, at).toBe(band);
+            // An intro playing the chorus's is plainer in every band (§1.8).
+            if (ONE_COUNT[band] !== undefined && section.variant !== 'chorus') expect(section.colours, at).toBe(ONE_COUNT[band]);
+            // A connector lifted past its band is the one a band lets through (§1.7).
+            if (section.connector !== 'lifted') {
+              for (const role of section.written.roles) expect(roleOf(role)!.distance, `${at} ${role}`).toBeLessThanOrEqual(DISTANCE[band]);
+            }
+          });
+          if (JSON.stringify(song.sections.map((s) => s.written)) !== JSON.stringify(was.sections.map((s) => s.written))) moved += 1;
+        });
+      }
+    }
+    // The band reaches the walks: songs play other progressions than the dial gave them.
+    expect(moved).toBeGreaterThan(20);
+  });
+
+  it('ignores a band that is none of the three: the song is the unpinned one', () => {
+    for (const band of ['loud', 'Low', '', 'mid ']) {
+      expect(songOf(KEY, 1, placePin({ band })), JSON.stringify(band)).toEqual(songOf(KEY, 1));
+    }
+  });
+});
+
+describe('the pin s song and section: where the world opens (CHORD_GRAMMAR Task 40a)', () => {
+  const at = (pin: SongPin, bpm = 60): SongEnv => ({ ...envAt(bpm), pin });
+
+  it('opens on song n s first section under song:n, past the setlist round as the step goes', () => {
+    for (const bpm of [60, 150]) {
+      for (const n of [1, 2, 3, 9]) {
+        const env = at(placePin({ song: String(n) }), bpm);
+        expect(openSong(7, env, R.four), `${bpm} ${n}`).toEqual({ songIndex: n, section: expectedSection(n, 0, 7, bpm, R.four) });
+        expect(openingPlace(env), `${bpm} ${n}`).toEqual({ songIndex: n, index: 0 });
+      }
+    }
+    // Song 0 is the opener, as without.
+    expect(openSong(7, at(placePin({ song: '0' })), R.four)).toEqual(openSong(7, envAt(60), R.four));
+  });
+
+  it('opens on section k of the song under section:k, counted from 1 as the song line counts, connectors and the ending chorus among them', () => {
+    const sections = songOf(KEY, 2).sections;
+    expect(sections.some((s) => s.connector)).toBe(true);
+    for (let k = 1; k <= sections.length; k += 1) {
+      const env = at(placePin({ song: '2', section: String(k) }));
+      expect(openSong(7, env, R.four), `${k}`).toEqual({ songIndex: 2, section: expectedSection(2, k - 1, 7, 60, R.four) });
+      expect(openingPlace(env), `${k}`).toEqual({ songIndex: 2, index: k - 1 });
+    }
+    // With no song named, song 0's.
+    expect(openSong(7, at(placePin({ section: '2' })), R.four)).toEqual({ songIndex: 0, section: expectedSection(0, 1, 7, 60, R.four) });
+  });
+
+  it('opens on the song s first section for a section past its last or one that is not a whole number from 1', () => {
+    const last = songOf(KEY, 2).sections.length;
+    for (const section of [String(last + 1), '99', '0', '-1', '1.5', 'x', '2a']) {
+      expect(openSong(7, at(placePin({ song: '2', section })), R.four), section).toEqual({ songIndex: 2, section: expectedSection(2, 0, 7, 60, R.four) });
+    }
+  });
+
+  it('opens on song 0 for a song that is not a whole number', () => {
+    for (const song of ['-1', '1.5', 'x', '2a', '']) {
+      expect(openSong(7, at(placePin({ song })), R.four), JSON.stringify(song)).toEqual(openSong(7, envAt(60), R.four));
+    }
+  });
+
+  it('opens on the section asked for over the pinned type it would open on; with a song alone, on that song s pinned type', () => {
+    const typed = pinOf({ chorus: FOUR });
+    const opened = openSong(7, at(typed), R.four);
+    expect(songOf(KEY, 0, typed).sections[opened.section.index].type).toBe('chorus');
+    expect(opened.section.index).toBeGreaterThan(0);
+    // The section asked for wins.
+    expect(openingPlace(at(pinOf({ chorus: FOUR }, { section: '1' })))).toEqual({ songIndex: 0, index: 0 });
+    // A song alone opens on that song's first pinned chorus.
+    const later = pinOf({ chorus: FOUR }, { song: '2' });
+    const there = openSong(7, at(later), R.four);
+    expect(there.songIndex).toBe(2);
+    expect(there.section.index).toBe(songOf(KEY, 2, later).sections.findIndex((s) => s.type === 'chorus'));
+  });
+
+  it('steps on from where it opened: the song after song n is n + 1', () => {
+    const env = at(placePin({ song: '2', section: '2' }));
+    const opened = openSong(7, env, R.four);
+    const sections = songOf(KEY, 2).sections.length;
+    let now = opened;
+    // Through the rest of song 2 and its gap.
+    for (let i = 1; i <= sections; i += 1) now = stepSong(now, now.section.start + now.section.bars, env, R.four);
+    expect(now).toEqual({ songIndex: 3, section: expectedSection(3, 0, now.section.start, 60, R.four) });
+  });
+});
+
+describe('pinFaults: the pin s band, song and section (CHORD_GRAMMAR Task 40a)', () => {
+  it('names a band, a song and a section it cannot read', () => {
+    expect(pinFaults(placePin({ band: 'loud' }))).toEqual(['pin: "loud" is not a band (low, mid or high); "band:loud" is ignored']);
+    for (const song of ['x', '-1', '1.5']) {
+      expect(pinFaults(placePin({ song })), song).toEqual([`pin: "${song}" is not a song number (0 is the opener); "song:${song}" is ignored`]);
+    }
+    for (const section of ['0', '-1', '1.5', 'x']) {
+      expect(pinFaults(placePin({ section })), section).toEqual([`pin: "${section}" is not a section number (1 is the first); "section:${section}" is ignored`]);
+    }
+  });
+
+  it('names a section past the song s last when handed the world, read in the pin s band', () => {
+    const sections = songOf(KEY, 2).sections.length;
+    const past = placePin({ song: '2', section: String(sections + 1) });
+    expect(pinFaults(past)).toEqual([]);
+    expect(pinFaults(past, { worldKey: KEY })).toEqual([`pin: song 2 has ${sections} sections; "section:${sections + 1}" is ignored`]);
+    // Song 0 when none is named.
+    const far = placePin({ section: '40' });
+    expect(pinFaults(far, { worldKey: KEY })).toEqual([`pin: song 0 has ${songOf(KEY, 0).sections.length} sections; "section:40" is ignored`]);
+    // The song's sections as the pin's band lays them: Kryndara's song 1 has fewer in the low band than the dial gives
+    // it, so the section after the low band's last is past the end only in the low band.
+    const lowCount = songOf(KEY, 1, placePin({ band: 'low' })).sections.length;
+    expect(songOf(KEY, 1).sections.length).toBeGreaterThan(lowCount);
+    const low = placePin({ band: 'low', song: '1', section: String(lowCount + 1) });
+    expect(pinFaults(low, { worldKey: KEY })).toEqual([`pin: song 1 has ${lowCount} sections; "section:${lowCount + 1}" is ignored`]);
+  });
+
+  it('names nothing for a band, a song and a section it reads, with the world or without', () => {
+    const last = songOf(KEY, 2).sections.length;
+    for (const band of ORDER) {
+      const pin = placePin({ band, song: '2', section: String(Math.min(last, songOf(KEY, 2, placePin({ band })).sections.length)) });
+      expect(pinFaults(pin), band).toEqual([]);
+      expect(pinFaults(pin, { worldKey: KEY }), band).toEqual([]);
+    }
+    expect(pinFaults(placePin({ song: '0', section: '1' }), { worldKey: KEY })).toEqual([]);
+  });
+});

@@ -282,6 +282,16 @@ and the world opens on what you pinned:
   `verseIntro`, `verse`, `verseOutro`, `chorusIntro`, `chorus`, `chorusOutro`, `bridge`, `outro`.
 - **Several parts,** separated by commas, open on the first: `pin=verse:A:vi7-ii7-V-I,end:fade`. `end:thin`,
   `end:fade` and `double` work as before.
+- **A band for every section:** `pin=band:low` (or `mid`, `high`) lays every section of every song in that band, so
+  the same song is heard plainer or richer: its reach, its colours, its key steps and its breath odds. The shapes and
+  the dials stay the world's.
+- **Where the world opens:** `pin=song:2` opens on song 2 (0 is the opener), `pin=song:2,section:3` on its third
+  section, counted as the `?debug` song line counts them (`chorus 3/7`). The parts go together:
+  `pin=song:2,section:3,band:low,verse:A:vi7-ii7-V-I`. A band, song or section it cannot read, or a section past the
+  song's last, is ignored with a warning.
+- **`?debug` prints every song to the console** when the world starts: each section's number, key and roles, band and
+  dial, colours, passes, bars, chord names and marks, under the pin. Open the browser's console (F12) after the
+  reload; the header says where the world opens.
 - **`?debug` shows what is playing:** the chord line `chord 2/4 · verse in A · ii7 Bm7 · B F# D A …` (the place, the
   section and key, the role and its name, the notes; a connector that switches names both keys, `verseOutro A→D`),
   and the song line ends ` · pin verse:A:vi7-ii7-V-I` on a pinned section.

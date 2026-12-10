@@ -29,8 +29,9 @@ import { worldKeyOf } from '../utils/worldKey';
 import { entranceOf, forecast, openSong, pinFaults, runEnd } from '../engine/songForm';
 import { outOn } from '../engine/sectionGroups';
 import type { LaidGroup, LaidSection, SongPin, SongState } from '../types/song';
-import { getSongPin } from '../utils/debugParams';
+import { getSongPin, isDebugEnabled } from '../utils/debugParams';
 import { devWarn } from '../utils/helpers';
+import { songListing } from './songListing';
 import { recordByField, robotSendLevels, type RobotSendField } from '../data/robotSends';
 import { currentSongBands, getBand } from '../data/bands/loadingContext';
 import type { SongBands } from '../data/bands/bandKeys';
@@ -846,7 +847,8 @@ export type StartSection = Omit<LaidSection, 'groups'> & { groups: StartGroup[] 
  * 'roster.dockedBattery' draw. Each robot carries the moves the song step writes, by the step's own rule (runEnd,
  * entranceOf): an out robot's exit on the last bar of its run, a home robot's entrance on the first bar of its first
  * spell to come, later in the opener's first section before any after it. The section comes back with its groups'
- * robots as roster indices.
+ * robots as roster indices, and the song's number beside it: 0, or under a pin's song the song it opens
+ * (docs/tasks/CHORD_GRAMMAR.md Task 40a).
  */
 export function generateSongStart(
   noiseMap: NoiseFunction2D,
@@ -857,7 +859,7 @@ export function generateSongStart(
     bands,
     pin,
   }: { bpm: number; worldKey: string; startMeasure: number; bands?: SongBands; pin?: SongPin | null },
-): { entries: SongStartEntry[]; section: StartSection } {
+): { entries: SongStartEntry[]; section: StartSection; songIndex: number } {
   const companyOf = companyIdsByIndex(noiseMap);
   // Ids of the start's own, read back to indices through `indexOf` and never seen outside it.
   const roster = Array.from({ length: MAX_ROBOTS }, (_, i) => ({ id: `start-${i}`, companyId: companyOf.get(i) }));
@@ -887,15 +889,17 @@ export function generateSongStart(
       ...song.section,
       groups: song.section.groups.map((group) => ({ ...group, ids: toIndices(group.ids) })),
     },
+    songIndex: song.songIndex,
   };
 }
 
-/** The song a start begins (spec §1.11): song 0 on the start's section, each group's indices named by `ids[index]`,
- *  the roster's ids in roster order. A copy: nothing of the start's section is shared. */
-export function songStartState(section: StartSection, ids: readonly string[]): SongState {
+/** The song a start begins (spec §1.11): song `songIndex` (0, the opener, unless a pin's song opened another;
+ *  docs/tasks/CHORD_GRAMMAR.md Task 40a) on the start's section, each group's indices named by `ids[index]`, the
+ *  roster's ids in roster order. A copy: nothing of the start's section is shared. */
+export function songStartState(section: StartSection, ids: readonly string[], songIndex = 0): SongState {
   const toIds = (list: readonly number[]) => list.map((i) => ids[i]);
   return {
-    songIndex: 0,
+    songIndex,
     section: {
       ...section,
       map: [...section.map],
@@ -932,24 +936,20 @@ export function spawnInitialRoster(localeId: string, { bpm = START_DEFAULT_BPM }
 
   // A world starts on its opener (roadmap 97, spec §1.11), from the noise map at the tempo the caller hands in, the
   // world's key, the measure it was created at, the installed theme's song bands (HOW_BUSY §1.3) and the dev server's
-  // `?pin=` (THE_CATALOGUE §1.6), which starts it on the pinned section.
+  // `?pin=` (THE_CATALOGUE §1.6), which starts it on the pinned section, or the pinned song and section
+  // (docs/tasks/CHORD_GRAMMAR.md Task 40a).
   const pin = getSongPin();
+  const env = locale ? { bpm, worldKey: worldKeyOf(locale.coordinates), bands: currentSongBands(), pin } : undefined;
   const start =
-    noiseMap && locale
-      ? generateSongStart(noiseMap, {
-          bpm,
-          worldKey: worldKeyOf(locale.coordinates),
-          startMeasure: locale.createdAtMeasure ?? 0,
-          bands: currentSongBands(),
-          pin,
-        })
-      : undefined;
+    noiseMap && env ? generateSongStart(noiseMap, { ...env, startMeasure: locale?.createdAtMeasure ?? 0 }) : undefined;
 
   // No locale, nothing to spawn into: the store drops a robot with no locale.
-  if (!start) return;
+  if (!start || !env) return;
 
   // What the pin names that the tables do not know is ignored by the form, and said here, once a world.
-  for (const fault of pinFaults(pin)) devWarn(fault);
+  for (const fault of pinFaults(pin, env)) devWarn(fault);
+  // Every song the world plays, on paper, for the developer's `?debug` (Task 40a): the dev server only.
+  if (DEV_TUNING && isDebugEnabled()) console.log(songListing(env));
 
   for (let i = 0; i < MAX_ROBOTS; i++) {
     spawnRobot(localeId, {
@@ -970,13 +970,16 @@ export function spawnInitialRoster(localeId: string, { bpm = START_DEFAULT_BPM }
  * song, its groups' roster indices named by the spawned robots' ids (songStartState). One store
  * write for the whole roster and the song, after the last spawn.
  */
-function placeRosterAtStations(localeId: string, start?: { entries: readonly SongStartEntry[]; section: StartSection }): void {
+function placeRosterAtStations(
+  localeId: string,
+  start?: { entries: readonly SongStartEntry[]; section: StartSection; songIndex: number },
+): void {
   const robots = useLocaleStore.getState().getLocaleById(localeId)?.robots ?? [];
   const stations = getStations(localeId);
   const stationById = new Map(stations.map((s) => [s.id, s]));
   const assigned = assignStationsAtLoad(robots.map((r) => r.id), stations);
   useLocaleStore.getState().setLocaleData(localeId, {
-    ...(start ? { song: songStartState(start.section, robots.map((r) => r.id)) } : {}),
+    ...(start ? { song: songStartState(start.section, robots.map((r) => r.id), start.songIndex) } : {}),
     robots: robots.map((r, i) => {
       const station = stationById.get(assigned[r.id])!;
       const move = start?.entries[i];

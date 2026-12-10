@@ -8,6 +8,7 @@ import * as debugParams from '../utils/debugParams';
 import * as helpers from '../utils/helpers';
 import type { SongPin } from '../types/song';
 import { SIM_SEED_COORDS, simNoiseMap } from './lifecycleSim';
+import { songListing } from './songListing';
 import { stepSongLifecycle, type SongLifecycleSnapshot } from './robotSystems';
 import { castGroups, castOf, entranceOf, forecast, holdFor, openSong, runEnd, sectionBars, songOf, spellOf } from '../engine/songForm';
 import { outOn } from '../engine/sectionGroups';
@@ -406,5 +407,64 @@ describe('a pinned start (the catalogue, Task 5)', () => {
     warn.mockClear();
     spawnPinned(c, pinOf('chorus', 'D:I-vi7-IV-ii7-V'));
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  // CHORD_GRAMMAR Task 40a: a pin's song and section are where the world opens; its band lays every section.
+  const SONG_2_SECTION_3: SongPin = { progressions: {}, song: '2', section: '3' };
+
+  it('starts on the song and section a pin names: the start hands back the song s number, those out on its bar Active (Task 40a)', () => {
+    for (const c of SIM_SEED_COORDS.slice(0, 10)) {
+      const env = { bpm: 87, worldKey: keyOf(c), pin: SONG_2_SECTION_3 };
+      const start = generateSongStart(simNoiseMap(c.x, c.y), { ...env, startMeasure: 21 });
+      const where = keyOf(c);
+      expect(start.songIndex, where).toBe(2);
+      const song = songStartState(start.section, IDS, start.songIndex);
+      // Read independently: the section the form opens the world on, under IDS.
+      expect(song, where).toEqual(openSong(21, env, rosterUnderIds(c)));
+      expect(song.songIndex, where).toBe(2);
+      expect(song.section.index, where).toBe(2);
+      const out = new Set(outOn(song.section, 21));
+      start.entries.forEach((e, i) => expect(e.docking, `${where} #${i}`).toBe(out.has(IDS[i]) ? DockingState.Active : DockingState.Docked));
+    }
+    // With no song named, song 0.
+    expect(startOf(SIM_SEED_COORDS[0]).songIndex).toBe(0);
+  });
+
+  it('spawnInitialRoster starts a world on the pin s song and section: its song, at song 2, and every robot s docking (Task 40a)', () => {
+    for (const c of SIM_SEED_COORDS.slice(0, 6)) {
+      const locale = spawnPinned(c, SONG_2_SECTION_3);
+      const start = generateSongStart(simNoiseMap(c.x, c.y), { bpm: 60, worldKey: keyOf(c), startMeasure: 0, pin: SONG_2_SECTION_3 });
+      expect(locale.song?.songIndex, keyOf(c)).toBe(2);
+      expect(locale.song?.section.index, keyOf(c)).toBe(2);
+      expect(locale.song, keyOf(c)).toEqual(songStartState(start.section, locale.robots.map((r) => r.id), 2));
+      locale.robots.forEach((r, i) => expect(r.docking, `${keyOf(c)} #${i}`).toBe(start.entries[i].docking));
+    }
+  });
+
+  it('warns a band, a song or a section it cannot read, and a section past the song s last (Task 40a)', () => {
+    const warn = vi.spyOn(helpers, 'devWarn').mockImplementation(() => {});
+    const c = SIM_SEED_COORDS[4];
+    const sections = songOf(keyOf(c), 2).sections.length;
+    spawnPinned(c, { progressions: {}, band: 'loud', song: '2', section: String(sections + 1) });
+    expect(warn.mock.calls.map(([text]) => text)).toEqual([
+      'pin: "loud" is not a band (low, mid or high); "band:loud" is ignored',
+      `pin: song 2 has ${sections} sections; "section:${sections + 1}" is ignored`,
+    ]);
+  });
+
+  it('prints the world s songs to the console once under ?debug, and nothing without it (Task 40a)', () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const c = SIM_SEED_COORDS[2];
+    const pin: SongPin = { progressions: {}, band: 'low', song: '1' };
+    const listing = songListing({ bpm: 60, worldKey: keyOf(c), pin });
+    const printed = () => log.mock.calls.filter(([text]) => text === listing);
+    vi.spyOn(debugParams, 'isDebugEnabled').mockReturnValue(true);
+    spawnPinned(c, pin);
+    expect(printed()).toHaveLength(1);
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockClear();
+    vi.spyOn(debugParams, 'isDebugEnabled').mockReturnValue(false);
+    spawnPinned(c, pin);
+    expect(log).not.toHaveBeenCalled();
   });
 });

@@ -240,6 +240,17 @@ describe('the song sim (roadmap 97 Task 26)', () => {
     }
   });
 
+  it('buildSongSimRoster starts on the song and section a pin names, as the start does (CHORD_GRAMMAR Task 40a)', () => {
+    for (const { x, y } of FEW_COORDS) {
+      const env = { bpm: 60, worldKey: `${x}:${y}`, pin: { progressions: {}, song: '2', section: '3' } };
+      const { roster, song } = buildSongSimRoster(simNoiseMap(x, y), env);
+      expect(song.songIndex, `${x}:${y}`).toBe(2);
+      expect(song.section.index, `${x}:${y}`).toBe(2);
+      const start = generateSongStart(simNoiseMap(x, y), { ...env, startMeasure: 0 });
+      expect(song).toEqual(songStartState(start.section, roster.map((r) => r.id), start.songIndex));
+    }
+  });
+
   it("buildSongSimRoster and runSongSim hand the bands through: under Trench's the same worlds lay other maps than under Classic's, from the start", () => {
     const TRENCH = songBandsOf(resolveBands('trench', {}));
     const classic = runSongSim({ coords: FEW_COORDS, bpm: 60 });
