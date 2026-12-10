@@ -506,8 +506,9 @@ describe('buildHudLines — the song line (roadmap 97 Task 34)', () => {
   });
 
   // The longest types are the connectors the joins lay (docs/specs/CHORD_GRAMMAR.md §1.7), and a song with them runs
-  // to ten sections or eleven, so its place takes two digits: world 1:1's song 1, `chorusOutro 6/10` (world 0:0's song
-  // 2 until Gate R2's shorter walks left it eight). The line then runs one column past the overlay's 52 and wraps
+  // to ten sections or eleven, so its place takes two digits: world 1:1's song 3, `chorusOutro 5/10` (world 0:0's song
+  // 2 until Gate R2's shorter walks left it eight; world 1:1's song 1, `chorusOutro 6/10`, until the bV7 strike,
+  // CHORD_GRAMMAR Task 40, left it nine). The line then runs one column past the overlay's 52 and wraps
   // (CHORD_GRAMMAR Task 14's As built: his call at Checkpoint C).
   it('runs to 53 columns at its widest: a section of the longest type in a song of ten, all twelve out on its first bar', () => {
     const at11 = { ...at00, x: 1, y: 1 };
@@ -522,7 +523,7 @@ describe('buildHudLines — the song line (roadmap 97 Task 34)', () => {
       section: { index: longest, start: 400, bars: 8, hold: 4, map: [50, 50], take: 1, groups: [{ ids: twelve, from: 400, to: 407, weight: 1 }] },
     };
     const [line] = songLines(buildHudLines(snap(), { ...at11, song: widest, measure: 400 }, 0));
-    expect(line).toBe('song 1 · chorusOutro 6/10 · bar 1/8 · hold 4 · out 12');
+    expect(line).toBe('song 3 · chorusOutro 5/10 · bar 1/8 · hold 4 · out 12');
     expect(line.length).toBe(53);
   });
 
@@ -616,8 +617,8 @@ describe('buildHudLines — the song line under a pin (the catalogue, Task 6)', 
     const plain = songLines(buildHudLines(snap(), { ...at00, song: intro, measure: 600 }, 0));
     expect(songLines(buildHudLines(snap(), { ...at00, song: intro, measure: 600, pin: null }, 0))).toEqual(plain);
     // The opener's five and, since the bands (CHORD_GRAMMAR Task 33), a breath before its first chorus and a connector
-    // after it.
-    expect(plain[0]).toMatch(/^song 0 · intro 1\/7 · /);
+    // after it; since the bV7 strike (Task 40), a connector after its verse too.
+    expect(plain[0]).toMatch(/^song 0 · intro 1\/8 · /);
   });
 });
 

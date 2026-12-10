@@ -8,10 +8,10 @@ each role in that key is one chord built by the recipe ([SONG_SYSTEM.md](SONG_SY
 grammar). Every section starts on its first chord, and a chord lasts the section's hold: 1, 2 or 4 bars, by the tempo
 on the section's first bar.
 
-**Status (roadmap 102, the dial slice, the plan's Tasks 32 to 38e on `feature/chord-dial`).** Every chord is built
-by `voiceChord` ([the spec](specs/CHORD_GRAMMAR.md)'s §1.9 and §1.10): its colours are its section's band's (Task
-33), its five front slots are laid in an order its song draws (Task 36a), and its three back slots keep notes of the
-chord before and pick the rest from its colours, its passing tones and its triad (Tasks 38a to 38c). A chord plays
+**Status (roadmap 102, the dial slice, the plan's Tasks 32 to 38e and 40 on `feature/chord-dial`).** Every chord is
+built by `voiceChord` ([the spec](specs/CHORD_GRAMMAR.md)'s §1.9 and §1.10): its colours are its section's band's
+(Task 33), its five front slots are laid in an order its song draws (Task 36a), and its three back slots keep notes of
+the chord before and pick the rest from its colours, its passing tones and its triad (Tasks 38a to 38c). A chord plays
 its own eight notes for all of its bars: the bridge column, built at Tasks 35 and 38d, was struck whole at Gate R4
 (Crawford, 2026-12-10; Task 38e; [the spec's §1.11](specs/CHORD_GRAMMAR.md#111-the-bridge-column-struck)). The
 twelve-row chord table and the stepping stone that moved its rows to a key went at the recipe slice (Task 26); the
@@ -62,7 +62,7 @@ the scale is `chordScale`'s, the wrong-note guard.
 | `major` | `I`, `IV`, `V`, `bVII`, `bIII`, `VI` | root · fifth · third | the ninth | the sixth | the major scale on the root |
 | `major7` | `bVI` | root · fifth · third | the major seventh | the ninth | the major scale on the root |
 | `minor7` | `ii7`, `iii7`, `vi7` | root · fifth · minor third | the seventh | the eleventh | dorian on the root |
-| `dominant7` | `V7`, `bV7`, `II7` | root · fifth · third | the seventh | the ninth | mixolydian on the root |
+| `dominant7` | `V7`, `II7` | root · fifth · third | the seventh | the ninth | mixolydian on the root |
 | `dominant7b9` | `III7` | root · fifth · third | the seventh | the flat ninth | phrygian dominant on the root (E F G# A B C D for E7♭9) |
 | `sus` | `Isus` | root · fifth · fourth | the ninth | the sixth | the major scale on the root |
 
@@ -169,8 +169,8 @@ then the root, since the other passing tone, B, would be a second rub).
   with no chord before (nothing kept, its order and picks on its draws alone), the rest led from it. At Task 38a, 23
   of the grid's 2,110 drawn sections (1.1 %) never settled. A connector's first chord keeps from the chord it leaves;
   a pinned progression's first from the chord before it in the song.
-- **Over the sweep's worlds** (Task 38c): of the 25,550 back slots whose note before the new chord has, 15,658 play
-  it again (61.3 %): the keep's half and the picks that land on it besides.
+- **Over the sweep's worlds** (Task 40, the `bV7` strike): of the 27,908 back slots whose note before the new chord
+  has, 17,292 play it again (62.0 %): the keep's half and the picks that land on it besides.
 
 ### Passing tones
 
@@ -195,8 +195,9 @@ passing tones in the key for diatonic chords".
   passing B in C, not C♭), a borrowed chord's by its interval, as its own tones are; where that is not clean (a double
   accidental, or one of C♭ F♭ E♯ B♯) the key side's plain name. `III7`'s flat thirteenth keeps its flat beside sharps,
   as its flat ninth does (`D7b9`'s B♭ in B♭).
-- **Over the sweep's worlds** (Task 38c): 9,253 passing tones in 8,960 of 13,503 chords (66.4 %); 749 of them (8.1
-  %) off the key's major scale, every one a borrowed chord's (`bV7`, `bVII`, `bVI`, `bIII`, `VI`).
+- **Over the sweep's worlds** (Task 40, the `bV7` strike): 8,923 passing tones in 8,577 of 13,459 chords (63.7 %);
+  390 of them (4.4 %) off the key's major scale, every one a borrowed chord's (`bVII`, `bVI`, `bIII`, `VI`). At Task
+  38c, with `bV7` in the table, it was 749 (8.1 %).
 
 ## Spelling
 
@@ -209,11 +210,10 @@ the same at either number of colours:
 - **A black-key root** is spelt flat (`Db Eb Gb Ab Bb`) and sharp (`C# D# F# G# A#`). The spelling with no double
   accidental and none of `Cb Fb E# B#` wins; when both are clean, the key's side decides: the sharp keys G, D, A, E and
   B spell sharps, the rest and C flats. So `I` in Gb has the front `Gb Db Bb Ab Eb`, `vi7` in A is `F#m7`
-  (`F# C# A E B`), `I` in E `E B G# F# C#`, and `bV7` in C is `F#7` (G♭7 would hold F♭).
+  (`F# C# A E B`) and `I` in E `E B G# F# C#`.
 - **When neither is clean** (a dominant 7 on D flat or C sharp: Db7 holds Cb, C#7 holds E#; and `III7`'s 7♭9 on C♯,
   D♯ or G♯, whose flat spellings hold a double flat and sharp ones an E#, F## or B#), the key's side is taken and each
-  awkward name is given its plain one: `V7` in Gb is `Db7`, `Db Ab F B Eb`; `bV7` in G and `II7` in B are `C#7`, `C#
-  G# F B D#`; `III7` in A is `C#7b9`, `C# G# F B D`, in B `D#7b9`, `D# A# G C# E`, and in E `G#7b9`, `G# D# C F# A`.
+  awkward name is given its plain one: `V7` in Gb is `Db7`, `Db Ab F B Eb`; `II7` in B is `C#7`, `C# G# F B D#`; `III7` in A is `C#7b9`, `C# G# F B D`, in B `D#7b9`, `D# A# G C# E`, and in E `G#7b9`, `G# D# C F# A`.
   This is the plan's fill-in (Task 24); Gate R3 kept it.
 - **One kind of accidental a row, but a flat ninth,** as the sweep's `spelling` check holds. A flat ninth over a
   sharp third keeps its flat, as it is written: `III7` in F is `A7b9`, `A E C# G Bb`, and in Bb `D7b9`, `D A F# C Eb`
@@ -346,8 +346,7 @@ the recipe is the rule now.
 
 The roles no row held, as the recipe builds them in C, one colour / two: `iii7` `Em7` `E B G D G D (F) E` / `E B G D
 A D A (F)`; `IV` `F` `F C A G A G (B) F` / `F C A G D G D (B)`; `VI` `A` `A E C# B C# B (D) A` / `A E C# B F# B F#
-(D)`; `II7` `D7` `D A F# C F# C (G) D` / `D A F# C E C E (G)`; `bV7` `F#7` `F# C# A# E A# E (B) F#` / `F# C# A# E G# E
-G# (B)`.
+(D)`; `II7` `D7` `D A F# C F# C (G) D` / `D A F# C E C E (G)`.
 
 ## Chords by section
 
@@ -480,7 +479,7 @@ section's chord and the first step of a new section from its first chord.
 
 **Debug display:** with `?debug` on, the overlay's song line shows the section and its hold, and the chord line under
 it the chord playing: its place in the section's chords, the section's type and key, the role and its name and the
-eight notes, as `chord 2/6 · verse in G · bV7 C#7 · C# G# B F F B F# C#`
+eight notes, as `chord 2/6 · verse in G · IV C · C G D E E G D E` (Kryndara's song 1)
 ([SONG_SYSTEM.md](SONG_SYSTEM.md#seeing-it-the-debug-line)). On the dev server `?pin=` plays a
 typed written progression where it is asked for, `pin=verse:A:vi7-ii7-V-I` ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-pin)).
 From the console:

@@ -42,34 +42,35 @@ the git history.
 
 ## The roles table
 
-As `ROLES` holds it (2026-12-08). The chord column is the role in C, for reading only. **Distance** is from home: 0
+As `ROLES` holds it (2026-12-10). The chord column is the role in C, for reading only. **Distance** is from home: 0
 home, 1 the key's own chords, 2 the edge, 3 away. **Sections** is where a walk may pick the role ("all" is intro,
 verse, chorus, bridge and outro); a connector may use any role. **Ends** marks the roles a song may end on.
 
 | Role | In C | Quality | Distance | Sections | Can come next | Ends |
 |---|---|---|---|---|---|---|
-| `I` | C | major | 0 | all | `ii7` `iii7` `IV` `V` `V7` `bV7` `vi7` `bVII` `Isus` `VI` | yes |
+| `I` | C | major | 0 | all | `ii7` `iii7` `IV` `V` `V7` `vi7` `bVII` `Isus` `VI` | yes |
 | `Isus` | Csus | sus | 0 | all | `I` `IV` `V` `ii7` `bVII` | yes |
-| `ii7` | Dm7 | minor 7 | 1 | all | `V` `V7` `bV7` `IV` `I` `iii7` `bVII` | no |
+| `ii7` | Dm7 | minor 7 | 1 | all | `V` `V7` `IV` `I` `iii7` `bVII` | no |
 | `iii7` | Em7 | minor 7 | 2 | verse, bridge | `vi7` `IV` `ii7` | no |
-| `IV` | F | major | 1 | all | `I` `V` `V7` `bV7` `ii7` `vi7` `bVII` `Isus` | yes |
+| `IV` | F | major | 1 | all | `I` `V` `V7` `ii7` `vi7` `bVII` `Isus` | yes |
 | `V` | G | major | 1 | all | `I` `vi7` `IV` `Isus` `bVI` | no |
 | `V7` | G7 | dominant 7 | 1 | all | `I` `vi7` `bVI` | no |
-| `bV7` | F♯7, the tritone substitution for G7 (G♭7 would hold F♭) | dominant 7 | 1 | all | `I` `vi7` `bVI` | no |
 | `vi7` | Am7 | minor 7 | 1 | all | `IV` `ii7` `V` `bVII` `iii7` `I` `II7` `III7` | yes |
 | `bVII` | B♭ | major | 2 | intro, chorus, bridge | `IV` `I` `bVI` `bIII` `V` | no |
 | `bVI` | A♭maj7 | major 7 | 3 | chorus, bridge | `bVII` `V` `bIII` `IV` | no |
 | `bIII` | E♭ | major | 3 | verse, bridge | `bVII` `bVI` `IV` `I` | no |
 | `VI` | A | major | 3 | verse, bridge | `ii7` `IV` `bVII` `II7` `III7` | no |
-| `II7` | D7 | dominant 7 | 2 | chorus, bridge | `V` `V7` `bV7` `IV` | no |
+| `II7` | D7 | dominant 7 | 2 | chorus, bridge | `V` `V7` `IV` | no |
 | `III7` | E7♭9, the secondary dominant of Am7 | dominant 7 flat 9 | 3 | verse, chorus, bridge | `IV` `ii7` `bVII` `vi7` | yes |
 
 No role lists itself, so no walk plays a chord twice in a row. `I → VI` and `vi7 → II7` were added at Task 5 so `VI`
-and `II7` can be reached at all. `bV7` and `III7` were added at Gate R2 (Crawford, 2026-12-08), with the moves into
-them from `I`, `ii7`, `IV`, `II7`, `vi7` and `VI`, and `VI → II7` and `Isus → bVII` beside them. Both are dominant
-sevenths. `III7`'s flat nine, written by hand on the stepping stone "for now", went with the stone and came back at
-Gate R3 (Crawford, 2026-12-08) as a quality of its own, dominant 7 flat 9: F♮ in C's E7♭9, its second colour. The
-walk hears it as the dominant 7 it is built on, so `III7` of G is `II7` of A to a key move or a join, as before.
+and `II7` can be reached at all. `III7` was added at Gate R2 (Crawford, 2026-12-08), with the moves into it from
+`vi7` and `VI`, and `VI → II7` and `Isus → bVII` beside it. `bV7`, the tritone substitution for `V7`, was added with
+it, with moves into it from `I`, `ii7`, `IV` and `II7`, and struck whole at Gate R4 (Crawford, 2026-12-10: "the
+tritone sub works in blues and jazz but not here"). `III7`'s flat nine, written by hand on the stepping stone "for
+now", went with the stone and came back at Gate R3 (Crawford, 2026-12-08) as a quality of its own, dominant 7 flat
+9: F♮ in C's E7♭9, its second colour. The walk hears it as the dominant 7 it is built on, so `III7` of G is `II7` of
+A to a key move or a join, as before.
 
 There is no bridge column. One was built (a note raised a half step on the way out of `IV → V`, `V → vi7` and
 `I → ii7`) and struck whole at Gate R4 (Crawford, 2026-12-10): every note of a chord is its own for all of its bars.
@@ -99,7 +100,7 @@ move read the lowest band of its sections in the song, so a walk two sections sh
 copy (an intro the chorus's, an outro the section before's) keeps its source's roles. Its colours are its own band's,
 and an intro that plays the chorus plays it at one colour whatever its band. A connector reads the band of the section
 it leads into: its search's distance and the odds it breathes. Under Classic's bands the sweep's sections are 12 %
-low, 59 % mid and 28 % high.
+low, 60 % mid and 28 % high.
 
 ## How a song is walked
 
@@ -138,7 +139,7 @@ skeleton, then the first and the second colour.
 | major | `I` `IV` `V` `bVII` `bIII` `VI` | root · fifth · third | ninth | sixth | major |
 | major 7 | `bVI` | root · fifth · third | major seventh | ninth | major |
 | minor 7 | `ii7` `iii7` `vi7` | root · fifth · minor third | seventh | eleventh | dorian |
-| dominant 7 | `V7` `bV7` `II7` | root · fifth · third | seventh | ninth | mixolydian |
+| dominant 7 | `V7` `II7` | root · fifth · third | seventh | ninth | mixolydian |
 | dominant 7 flat 9 | `III7` | root · fifth · third | seventh | flat ninth | phrygian dominant |
 | sus | `Isus` | root · fifth · fourth | ninth | sixth | major |
 
@@ -159,8 +160,8 @@ fifth and third. So `I` in C, with no chord before, is `C G E D A D A F` at two 
 - **A passing tone** is a note of the key's major scale on a chord the key owns (`I`, `Isus`, `ii7`, `iii7`, `IV`,
   `V`, `V7`, `vi7`), of the chord's own scale on a borrowed one, never one of its five recipe tones and never the note
   its quality takes out (`TAKEN_OUT`: a sus chord's third). So in C `IV` passes on B and E, `V` on C and F, `bVII`
-  (borrowed, its own B♭ major) on E♭ and A. Two chords in three play one; the 8 % outside the key are all borrowed
-  chords'.
+  (borrowed, its own B♭ major) on E♭ and A. About two chords in three play one (64 %); the 4 % outside the key are
+  all borrowed chords'.
 - **The ladder** the chairs walk and a pitch step are built from the chord tones alone: a passing tone is marked off
   the chord, never a rung.
 - **Every chord tone is in the chord's own scale** (the last column). The one altered chord is `III7`'s flat nine, in
@@ -168,11 +169,12 @@ fifth and third. So `I` in C, with no chord before, is `C G E D A D A F` at two 
 
 **The spelling** is from the root: its letter, then each tone by its letter step (a third above B is D♯). A black-key
 root takes the spelling with no double accidental and none of C♭ F♭ E♯ B♯; where flat and sharp both qualify, the
-key's side decides: sharps in G, D, A, E and B, flats in the rest and in C. So `bV7` in C is `F#7`, `vi7` in A is
-`F#m7`. A dominant 7 on D♭ or C♯ has no clean spelling: the key's side is taken with the awkward note named plainly
-(`V7` in Gb is `Db Ab F B Eb Db F Ab`; `bV7` in G is `C# G# F B D# C# F G#`), the plan's fill-in, kept at Gate R3,
-and so is `III7`'s 7♭9 on C♯, D♯ or G♯ (in A, B and E: `C# G# F B D`, `D# A# G C# E`, `G# D# C F# A`). One kind of
-accidental a row, but a flat ninth keeps its flat over a sharp third: `III7` in F is `A E C# G Bb A C# E`.
+key's side decides: sharps in G, D, A, E and B, flats in the rest and in C. So `vi7` in A is `F#m7`. A dominant 7
+on D♭ or C♯ has no clean spelling: the key's side is taken with the awkward note named plainly (`V7` in Gb is
+`Db Ab F B Eb B Eb Gb`; `II7` in B is `C# G# F B D# B D# F#`), the plan's fill-in, kept at Gate R3, and so is
+`III7`'s 7♭9 on C♯, D♯ or G♯ (in A, B and E: `C# G# F B D`, `D# A# G C# E`, `G# D# C F# A`). One kind of
+accidental a row, but a flat ninth keeps its flat over a sharp third: `III7` in F is `A E C# G Bb G Bb D`. (Each
+row at two colours with no chord before.)
 
 **The name** is the spelt root and the quality's ending: `maj7`, `m7`, `7`, `7b9`, `sus`, or none for a major chord
 (`ii7` in A is `Bm7`, `bVI` in C is `Abmaj7`). It is the same at one colour and at two.
@@ -182,7 +184,7 @@ accidental a row, but a flat ninth keeps its flat over a sharp third: `III7` in 
 `npm run sketch:chords` writes `scripts/sketch/out/chord-sweep.md` (the folder is ignored by git) and prints the
 tallies. It sweeps the three preset worlds and the first hundred grid worlds, each its opener and one setlist, under
 Classic's bands at 100 BPM (a hold of 2), each section at its own dial and band. Each world is a `## <x>:<y>`
-heading, then its songs. The start of Kryndara's (`12:68`), from Task 38e's run (2026-12-10):
+heading, then its songs. The start of Kryndara's (`12:68`), from Task 40's run (2026-12-10, the `bV7` strike):
 
 ```
 song 0 · opener · ending outro
@@ -191,11 +193,11 @@ song 0 · opener · ending outro
     1  V      A        A E B C# C# G E B        bass · fifth · ninth · third · third · passing tone · fifth · ninth  bVII → V  1 colour (admits 1 or 2) · distance 1 (admits up to 2)
     2  IV     G        G D B B A A F# B         bass · fifth · third · third · ninth · ninth · passing tone · third  V → IV  1 colour (admits 1 or 2) · distance 1 (admits up to 2)
     3  I      D        D A F# E F# A E G        bass · fifth · third · ninth · third again · fifth · ninth · passing tone  IV → I  1 colour (admits 1 or 2) · distance 0 (admits up to 2)
-  ↳ chorusIntro in D · V vi7 · needed (no move D → F#7b9)
+  ↳ chorusIntro in D · V Isus · needed (no move D → D)
     0  V      A        A E F# B C# A E F#       bass · fifth · sixth · ninth · third · root · fifth · sixth  I → V  2 colours (admits 2) · distance 1 (admits up to 3)
-    1  vi7    Bm7      F# B D A E A E F#        fifth · root · third · seventh · eleventh · seventh · eleventh · fifth  V → vi7  2 colours (admits 2) · distance 1 (admits up to 3)
-  chorus in D · III7 IV bV7 vi7 · 3 passes · dial 72 high · key kept
-    0  III7   F#7b9    F# C# A# G E E F# G      bass · fifth · third · flat ninth · seventh · seventh · root · flat ninth  vi7 → III7  2 colours (admits 2) · distance 3 (admits up to 3)
+    1  Isus   Dsus     A D G E B A E B          fifth · root · fourth · ninth · sixth · fifth · ninth · sixth  V → Isus  2 colours (admits 2) · distance 0 (admits up to 3)
+  chorus in D · I bVII I bVII · 3 passes · dial 72 high · key kept
+    0  I      D        D A E F# B B E D         bass · fifth · ninth · third · sixth · sixth · ninth · root  bVII → I  2 colours (admits 2) · distance 0 (admits up to 3)
 ```
 
 - **The song line:** its place in the setlist (0 the opener), its shape, how it ends.

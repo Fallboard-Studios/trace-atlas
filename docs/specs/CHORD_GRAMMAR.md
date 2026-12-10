@@ -33,7 +33,9 @@ the dial, is built on `feature/chord-dial`, stacked on it (the plan's Tasks 32 t
 each section's dial and band read off the song map in the theme's bands (§1.6), the walks, colours, key moves and
 breaths in them; the slot order drawn (§1.16); the back slots kept and picked, with passing tones in the key for a
 diatonic chord (§1.9); the sweep's dial columns and checks; the docs. The bridge column was built too, then struck
-whole at Gate R4 on Crawford's word (2026-12-10; the plan's Tasks 38e and 39b; §1.11 keeps the record). Not merged. Where the build moved from this spec is in §8, "As built".** The plan
+whole at Gate R4 on Crawford's word (2026-12-10; the plan's Tasks 38e and 39b; §1.11 keeps the record), and
+`bV7` struck from the roles table the same day (the plan's Task 40; §1.4). Not merged. Where the build moved from
+this spec is in §8, "As built".** The plan
 ([docs/tasks/CHORD_GRAMMAR.md](../tasks/CHORD_GRAMMAR.md), 41 tasks in four slices) was written the same day on this
 spec's defaults, and Crawford then answered §7.4's fifteen questions in an interview over it: **every default kept**
 (minor keys were raised under Q5 and withdrawn: "no minor key for now at least"); §7.1's three assumptions kept;
@@ -201,25 +203,25 @@ saved or linked (§1.16, Q13).
 ### 1.4 The roles table (first cut, Claude's; Q3)
 
 One row a role. A move is allowed where the next role is on the row's "can come next" list and both roles are
-within the dial's distance band (§1.6). Even odds among the roles allowed. Fifteen roles, three to ten targets
-each. The chord column is the role in C, for reading only.
+within the dial's distance band (§1.6). Even odds among the roles allowed. Fourteen roles, three to nine targets
+each (fifteen and three to ten until `bV7` was struck at Gate R4). The chord column is the role in C, for reading
+only.
 
 | Role | In C | Recipe | Distance | Sections | Can come next | Ends |
 |---|---|---|---|---|---|---|
-| `I` | C | major | 0 | all | `ii7` `iii7` `IV` `V` `V7` `bV7` `vi7` `bVII` `Isus` `VI` | yes |
+| `I` | C | major | 0 | all | `ii7` `iii7` `IV` `V` `V7` `vi7` `bVII` `Isus` `VI` | yes |
 | `Isus` | C sus (F over C) | sus | 0 | all | `I` `IV` `V` `ii7` `bVII` | yes |
-| `ii7` | Dm7 | minor 7 | 1 | all | `V` `V7` `bV7` `IV` `I` `iii7` `bVII` | no |
+| `ii7` | Dm7 | minor 7 | 1 | all | `V` `V7` `IV` `I` `iii7` `bVII` | no |
 | `iii7` | Em7 | minor 7 | 2 | verse, bridge | `vi7` `IV` `ii7` | no |
-| `IV` | F | major | 1 | all | `I` `V` `V7` `bV7` `ii7` `vi7` `bVII` `Isus` | yes |
+| `IV` | F | major | 1 | all | `I` `V` `V7` `ii7` `vi7` `bVII` `Isus` | yes |
 | `V` | G | major | 1 | all | `I` `vi7` `IV` `Isus` `bVI` | no |
 | `V7` | G7 | dominant 7 | 1 | all | `I` `vi7` `bVI` | no |
-| `bV7` | G♭7, the tritone substitution for G7 | dominant 7 | 1 | all | `I` `vi7` `bVI` | no |
 | `vi7` | Am7 | minor 7 | 1 | all | `IV` `ii7` `V` `bVII` `iii7` `I` `II7` `III7` | yes |
 | `bVII` | B♭ | major | 2 | chorus, bridge, intro | `IV` `I` `bVI` `bIII` `V` | no |
 | `bVI` | A♭ | major 7 | 3 | chorus, bridge | `bVII` `V` `bIII` `IV` | no |
 | `bIII` | E♭ | major | 3 | bridge, verse | `bVII` `bVI` `IV` `I` | no |
 | `VI` | A | major | 3 | verse, bridge | `ii7` `IV` `bVII` `II7` `III7` | no |
-| `II7` | D7 | dominant 7 | 2 | bridge, chorus | `V` `V7` `bV7` `IV` | no |
+| `II7` | D7 | dominant 7 | 2 | bridge, chorus | `V` `V7` `IV` | no |
 | `III7` | E7, the secondary dominant of vi7 | dominant 7 | 3 | verse, chorus, bridge | `IV` `ii7` `bVII` `vi7` | yes |
 
 - **Two moves added at Task 5 (2026-12-07):** `I → VI` and `vi7 → II7`. As first drafted no role listed `VI` or
@@ -230,6 +232,9 @@ each. The chord column is the role in C, for reading only.
   from `I`, `ii7`, `IV` and `II7`) and `III7` (E7 in C, the secondary dominant of `vi7`, reached from `vi7` and `VI`,
   which also gained `II7`; `Isus` gained `bVII`). On the stepping stone `bV7` is row 4's II7 shape moved to its root
   and `III7` is written by hand with a flat nine last, for now ([HARMONY_SYSTEM.md](../HARMONY_SYSTEM.md)).
+- **`bV7` struck at Gate R4 (Crawford, 2026-12-10; the plan's Task 40):** "the tritone sub works in blues and jazz
+  but not here." Its row and the four moves into it (from `I`, `ii7`, `IV` and `II7`) went; the table above is the
+  struck one. Every pair of the twelve keys still shares a chord (§8.3).
 - **Distance from home** is in four steps: 0 home, 1 the key's own chords, 2 the edge (the chords a key borrows
   most), 3 away. The dial's band caps it (§1.6).
 - **Sections** says where a role may be the walk's pick. A connector may use any role (its job is to get somewhere).
@@ -370,7 +375,7 @@ colours.
 | major (`I`, `IV`, `V`, `bVII`, `bIII`, `VI`) | root · fifth · third | the ninth | the sixth | the major scale on the root |
 | major 7 (`bVI`) | root · fifth · third | the major seventh | the ninth | the major scale on the root |
 | minor 7 (`ii7`, `iii7`, `vi7`) | root · fifth · minor third | the seventh | the eleventh | dorian on the root |
-| dominant 7 (`V7`, `bV7`, `II7`) | root · fifth · third | the seventh | the ninth | mixolydian on the root |
+| dominant 7 (`V7`, `II7`) | root · fifth · third | the seventh | the ninth | mixolydian on the root |
 | dominant 7 flat 9 (`III7`, Gate R3) | root · fifth · third | the seventh | the flat ninth | phrygian dominant on the root |
 | sus (`Isus`) | root · fifth · fourth | the ninth | the sixth | the major scale on the root |
 
@@ -503,18 +508,18 @@ song 0 · opener · ending outro
     0  bVII   C        C G E E D D E B          bass · fifth · third · third · ninth · ninth · third · passing tone  I → bVII  1 colour (admits 1 or 2) · distance 2 (admits up to 2)
     1  V      A        A E B C# C# G E B        bass · fifth · ninth · third · third · passing tone · fifth · ninth  bVII → V  1 colour (admits 1 or 2) · distance 1 (admits up to 2)
     …
-  ↳ chorusIntro in D · V vi7 · needed (no move D → F#7b9)
+  ↳ chorusIntro in D · V Isus · needed (no move D → D)
     0  V      A        A E F# B C# A E F#       bass · fifth · sixth · ninth · third · root · fifth · sixth  I → V  2 colours (admits 2) · distance 1 (admits up to 3)
-    1  vi7    Bm7      F# B D A E A E F#        fifth · root · third · seventh · eleventh · seventh · eleventh · fifth  V → vi7  2 colours (admits 2) · distance 1 (admits up to 3)
-  chorus in D · III7 IV bV7 vi7 · 3 passes · dial 72 high · key kept
+    1  Isus   Dsus     A D G E B A E B          fifth · root · fourth · ninth · sixth · fifth · ninth · sixth  V → Isus  2 colours (admits 2) · distance 0 (admits up to 3)
+  chorus in D · I bVII I bVII · 3 passes · dial 72 high · key kept
     …
-  ↳ chorusOutro in D · vi7 ii7 · breath (Bm7 → F#m7 is direct)
+  ↳ chorusOutro in D · IV ii7 · needed (no move C → F#m7)
 ```
 
-As built: Kryndara's (`12:68`) opener from the shipped sweep at Task 38e, in place of the draft's sketch. The
-section line carries its dial and band, the chord line its colours and distance beside what its section admits
-(Task 37), and a slot's reason names what it plays: a recipe tone, `bass`, `third again`, `passing tone` or `off the
-chord`. `vi7`'s `fifth · root` is its root and fifth swapped by the slot order (§1.16). (From Task 37 to Task 38d a
+As built: Kryndara's (`12:68`) opener from the shipped sweep at Task 40 (the `bV7` strike), in place of the draft's
+sketch. The section line carries its dial and band, the chord line its colours and distance beside what its section
+admits (Task 37), and a slot's reason names what it plays: a recipe tone, `bass`, `third again`, `passing tone` or
+`off the chord`. `Isus`'s `fifth · root` is its root and fifth swapped by the slot order (§1.16). (From Task 37 to Task 38d a
 chord whose move had a bridge note printed a leaving line under it; it went with the column, §1.11.)
 
 Every row's eight notes with the reason on each slot, every chord with the move it came from, every connector marked
@@ -1106,8 +1111,8 @@ Where the build moved from §§0 to 7, written at the plan's Task 39 (2026-12-09
 and #688), slice 3 on `feature/chord-recipe` and slice 4 on `feature/chord-dial`, stacked on it. Each item names the
 plan's task, whose own "As built" holds the detail. Gate R4 is not yet read: its strikes come in at the plan's Task 40,
 and Gate L's after the listen. Task 38d (2026-12-10, before his Gate R4 read) moved the bridge note from a slot to a
-raise, and Gate R4's first strike the same day removed the bridge column whole (Tasks 38e and 39b; §8.2); the items
-below say so where they moved them.
+raise, and Gate R4's first strike the same day removed the bridge column whole (Tasks 38e and 39b; §8.2), its
+second `bV7` (Task 40; §8.2); the items below say so where they moved them.
 
 ### 8.1 The plan's fill-ins (its Open Questions 16 to 27)
 
@@ -1129,8 +1134,8 @@ Accepted 2026-12-07 with the plan; as built:
 - **24. `lifecycleSim.ts` and `busyRun.ts`** were not changed in the walk slice; `lifecycleSim.ts` gained the bands
   at Task 32 (item 17).
 - **25. Gate R1 a baseline read** with no strikes: so read (Results, "Gate R1").
-- **26. Pinned worlds moved** at Tasks 13, 26 and 33, each named in its task, and again at Tasks 34 to 38c where a
-  chord's notes moved.
+- **26. Pinned worlds moved** at Tasks 13, 26 and 33, each named in its task, again at Tasks 34 to 38c where a
+  chord's notes moved, and at Task 40 where the walks did.
 - **27. Settled the other way** (Task 28): the sweep reads each slot's reason off the note it plays against the
   recipe's named tones (`chordTones`), not from a return of `voiceChord`'s.
 
@@ -1138,9 +1143,9 @@ Accepted 2026-12-07 with the plan; as built:
 
 - **Gate R1** (2026-12-07): a baseline, nothing struck.
 - **Gate R2** (Crawford, 2026-12-08; the plan's Task 23): two roles added, `bV7` and `III7`, with the moves into them
-  and `VI → II7` and `Isus → bVII` (fifteen roles; §1.4 updated); `WALK_CHORDS`' verse and chorus from 4 to 8 to 4 to
-  6; the song run's `WORKED_CHORDS` removed; `pinFaults` names a pinned part that comes round on a move the table
-  lacks, still played. Q13 given (CLAUDE.md's Melody Logic, §1.16) and Q14 (the writing sheet deleted).
+  and `VI → II7` and `Isus → bVII` (fifteen roles; §1.4 updated; `bV7` went at Gate R4); `WALK_CHORDS`' verse and
+  chorus from 4 to 8 to 4 to 6; the song run's `WORKED_CHORDS` removed; `pinFaults` names a pinned part that comes
+  round on a move the table lacks, still played. Q13 given (CLAUDE.md's Melody Logic, §1.16) and Q14 (the writing sheet deleted).
 - **Gate R3** (Crawford, 2026-12-08; Task 31): `III7` a dominant 7 flat 9, a sixth quality (`dominant7b9`, phrygian
   dominant, named `7b9`). Kept: the major recipe's 6/9, the spellings, the chairs' rule. With it, Claude's two: the
   walk hears `dominant7b9` as `dominant7` (`heardAs`), so no walk moved; a flat ninth keeps its flat over a sharp
@@ -1149,8 +1154,10 @@ Accepted 2026-12-07 with the plan; as built:
   whole** ("i don't like the current idea of bridge notes (the raised half step before certain chords) and want them
   removed"). The column, its raise on a chord's last two beats, the chord line's ` · leaving` tail and the sweep's
   `bridge` check removed (Task 38e), the docs brought to none (Task 39b), and Melody Logic's clause with them, on his
-  word (§1.11, §1.16). No chord's notes moved: since Task 38d a bridge note took no slot. The rest of his read is to
-  come.
+  word (§1.11, §1.16). No chord's notes moved: since Task 38d a bridge note took no slot. Second, **`bV7` struck**
+  ("the tritone sub works in blues and jazz but not here"): its row and the four moves into it (§1.4), the plan's
+  Task 40. Every walk through `I`, `ii7`, `IV` or `II7` draws from one target fewer, so the songs moved, and the
+  sweep's 749 passing tones off the key fell to 390. The rest of his read is to come.
 
 ### 8.3 Where the build moved, by section
 

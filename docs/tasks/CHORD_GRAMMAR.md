@@ -28,7 +28,9 @@ guardrail (the bridge note's raise) and Task 38d (a bridge note raises the plain
 in place of the leaving row; built, the sweep rerun into "Gate R4"), then Task 39a (the docs brought to it) and
 Checkpoint F's checks again (clean); then, opening his Gate R4 read the same day, his first strike: the bridge notes
 removed whole (CLAUDE.md's guardrail first, 029c65d3; Task 38e the code, built, the sweep rerun into "Gate R4" and
-Checkpoint F's checks again; Task 39b the docs, done; Results "Gate R4 decisions"); next, the rest of his read.**
+Checkpoint F's checks again; Task 39b the docs, done; Results "Gate R4 decisions"); then his second, `bV7` struck
+from the roles table (Task 40, its first strike, built with the songs re-pinned, the docs and the sweep rerun into
+"Gate R4"); next, the rest of his read.**
 Before that:
 Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
@@ -3296,12 +3298,13 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 ### Checkpoint F = Gate R4: the bands and the bridge notes (stop)
 - [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean. (Clean at Task 39, 35b3e244;
       run again after Tasks 38d and 39a, clean; again after Task 38e, clean but for the known full-run timeout of
-      `companySeats.worlds.test.ts`: Results, "Gate R4".)
+      `companySeats.worlds.test.ts`; again after Task 40's `bV7` strike, clean but for two full-run timeouts, each
+      passing alone: Results, "Gate R4".)
 - [ ] The sweep rerun; his read judges the bands and the bridge notes: a band's edge, a colour count, a key step, a
       breath rate, a bridge note. Strikes are edits to the constants or `BRIDGE_NOTES`, the sweep rerun until clean.
       (The bridge notes struck whole, 2026-12-10: Tasks 38e and 39b, Results "Gate R4 decisions"; the checks above
-      run again after Task 38e and the sweep with them. Left for his read: a band's edge, a colour count, a key step,
-      a breath rate.)
+      run again after Task 38e and the sweep with them. `bV7` struck the same day, Task 40, the sweep rerun clean.
+      Left for his read: a band's edge, a colour count, a key step, a breath rate.)
 - [ ] The browser looks done or flagged.
 - [ ] Reviewed with Crawford; his PR; merge.
 
@@ -3324,6 +3327,43 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   move
 
   **Estimated scope:** XS to S
+
+  **As built, its first strike (2026-12-10; the task stays open while his read goes on):** Results, "Gate R4
+  decisions". `bV7` struck: its row and the four moves into it (from `I`, `ii7`, `IV` and `II7`) out of
+  `chordRoles.ts`, fourteen roles of three to nine targets; `harmonySystem.test.ts`'s plain-ninth case loses its
+  `bV7` line. No RED (a deletion, CLAUDE.md): the proof is the pins that moved and the sweep rerun, and one hand-run
+  mutant, the row and its moves put back, which fails the 12:68 setlist case and Kryndara's sweep case. A walk
+  through `I`, `ii7`, `IV` or `II7` draws from one target fewer, so the songs moved well past the chords `bV7` was
+  in. The pins that moved, old → new:
+  - `songForm.test.ts`: world 12:68's four songs' labels (song 0's chorus `III7 IV bV7 vi7` → `I bVII I bVII`, its
+    verseOutro gone; song 2's chorusOutro and song 3's gone; each label in the case). The spell fixture's world
+    -89:171 → -23:69: the strike joined -89:171's chorus to its verse direct, so it laid no chorusOutro. A grid search
+    (scratchpad) found no world within radius 100 laying the old pattern exactly; -23:69 lays it section for section
+    and differs only in song 1, which opens on a verse with company C out where -89:171's intro had the freelancers.
+    Every spell, run and entrance number re-read: the intro 100–123 → 100–119, the chorus 124–159 → 120–149 with the
+    freelancers to 146 → 138, the chorusOutro 160–163 → 150–153, the verse 164–199 → 154–173 with company A from 175
+    → 162, the verseOutro 200–203 → 174–177, the last chorus 204–239 → 178–207, the outro 240–251 → 208–217, the gap
+    252 → 218, song 1 254 → 220 (company C). The "none to come" entrance case reads `f1` after the outro, as `c1` now
+    has song 1's verse.
+  - `robotSystems.test.ts`: the same world in the spells describe and the prove-it run (100 to 266 → 100 to 232),
+    every number as above; the cases that read song 1's freelancers read company C (its entrance on 220, its landing
+    in the run, the gap case), and the stale-entrance case reads `f2`.
+  - `workLoop.integration.test.ts`: the world (2, 0) → (−1, −7). The strike joined (2, 0)'s verse to its last
+    chorus direct (six sections); (−1, −7) is the nearest world meeting all four "by the form" cases at 60 and 200
+    BPM (the same search).
+  - `chordSweep.test.ts`: Kryndara's opener eight sections → seven (its verseOutro gone).
+  - `hudLines.test.ts`: the widest song line, world 1:1's song 1 `chorusOutro 6/10` → its song 3 `chorusOutro 5/10`
+    (song 1 has nine sections now; still 53 columns); world 0:0's opener `intro 1/7` → `1/8` (a verseOutro).
+  - `AudioEngine.test.ts`: the comment naming the spells world.
+
+  Docs: the sheet's roles and quality tables, the strike in its roles paragraph, its band shares, its sweep excerpt
+  and its spelling rows (`II7` in B in place of `bV7` in G; `V7` in Gb and `III7` in F were Task 30's rows, from
+  before the back slots, now `voiceChord`'s); the spec's §1.4 table and a strike note, §1.9's table, §1.12's
+  excerpt, its Status and §8; `HARMONY_SYSTEM.md` (the quality table, the spelling examples, the worked rows, the
+  back-slot and passing-tone numbers, the chord-line example); `SONG_SYSTEM.md` (the roles' count, the band and
+  connector numbers, the chord-line and sweep examples, the dial's numbers); roadmap 102's Open entry. On the struck
+  table every pair of the twelve keys still shares a chord (132 of 132 ordered pairs, scratchpad), so §8.3's
+  finding stands. Not changed: `constants/index.ts` (no number struck yet), plan.md.
 
 ---
 
@@ -3894,6 +3934,26 @@ sweep, timed out at 5,059 ms on the 5 s default, the full-run timeout Task 38b r
 `npm run build` exit 0 (the usual over-500 kB chunk note). The sweep: the rerun above. Its read, the browser looks
 and the review are Crawford's.
 
+**The `bV7` strike, rerun at Task 40** (2026-12-10). `npm run sketch:chords` again: 103 worlds, 458 songs, **0
+checks failed of fifteen**, no marks, and no type picks `bV7`. The tallies moved, as the walks did: connectors 875,
+1.91 a song (612 needed, 263 breath; 889, 613 and 276 before); key changes 197, 0.43 a song, 15 worlds with none (as
+before); sections low 399, mid 1,964, high 923 (403, 1,961, 936); slot orders 7,072 / 1,174 / 4,439 / 774 of 13,459
+chords; back slots 40,377, of the 27,908 whose note before the chord has 17,292 playing it again, 62.0 % (61.3 %);
+passing tones 8,923 in 8,577 chords, 63.7 % (66.4 %). Off the key's major scale, 390 passing tones (4.4 %), every one
+a borrowed chord's (`bVII` 334, `bVI` 49, `bIII` 4, `VI` 3), where Task 38c counted 749 (8.1 %) with `bV7` (scratchpad
+`outkey.ts`). The key kept at 380 of 577 joins that could move it, 65.9 % (379 of 576; `kept.ts`). No label over 5 %
+(the most, 2.3 %, a verseIntro); no role over 40 % of its type's picks (the most, `I` in the verseIntro, 24.0 %).
+Shapes at 100 BPM: opener 88, 118, 152 bars; two-verses 118, 154, 212; bridge 108, 146, 208; back-to-verse 72, 98,
+144. For his read: Kryndara's opener chorus is now `I bVII I bVII` (it was `III7 IV bV7 vi7`), a two-chord turn.
+
+**Checkpoint F, run again after Task 40** (2026-12-10, the strike's source). `npm run build:types` clean (app and
+sketch); `npm run lint` 0 errors, the 4 known warnings; `npm run build` exit 0 (the chunk note). `npm test`, run
+alone: 388 files, 16,286 tests, 16,283 passed, 1 skipped, 2 failed, both timeouts under the full run's load, each
+passing alone: `songMap.test.ts`'s every-theme case (5,606 ms on the 5 s default; 3,606 ms alone, 4,699 ms in Task
+38e's full run; `songMap.ts` reads no role, so the strike cannot reach it) and `songForm.test.ts`'s 5,000-key
+setlist sweep (36,304 ms on its 30 s; 17,774 ms alone, 25,924 ms in this task's first full run of the same
+source). `companySeats.worlds.test.ts`, Task 38e's timeout, passed in both of this task's full runs.
+
 ### Gate R4 decisions
 
 Crawford's, from 2026-12-10, as his read goes:
@@ -3902,6 +3962,10 @@ Crawford's, from 2026-12-10, as his read goes:
   certain chords) and want them removed." The column (`IV>V` `#4`, `V>vi7` `#5`, `I>ii7` `#1`), its raise on a
   chord's last two beats, the chord line's ` · leaving` tail and the sweep's `bridge` check go; CLAUDE.md's Melody
   Logic loses its clause on his word (029c65d3). Built: Task 38e (the code), Task 39b (the docs).
+- **`bV7` struck.** "the tritone sub works in blues and jazz but not here, let's get rid of the bV chord." Its row
+  and the four moves into it (from `I`, `ii7`, `IV` and `II7`) go; the walks through those roles draw again, so the
+  songs and the pins moved. Built: Task 40, its first strike (the code, the re-pins and the docs together, as Task
+  23).
 
 ## Risks and Mitigations
 

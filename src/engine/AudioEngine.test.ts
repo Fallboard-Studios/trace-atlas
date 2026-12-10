@@ -8866,7 +8866,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
   // 173, fading in over three bars. (CHORD_GRAMMAR Task 14 moved this from world 4:18, whose opener the joins left with
   // no spell partway; Gate R2's shorter walks kept its sections and spells and shortened each, Task 23; the bands, Task
   // 33, moved it from world -64:-114, whose opener they walked with no connector and no fade. robotSystems.test.ts's
-  // world, -89:171, lays no fade.) A bar is played as the
+  // world, -23:69 since the bV7 strike (Task 40), lays no fade.) A bar is played as the
   // melody tick plays it: its first step
   // before the lifecycle's tick on its bar line (the engine a bar ahead, Task 25), its other fifteen after it. The
   // engine's parts for a bar are read off its one partsAt call a measure, through a call-through spy.

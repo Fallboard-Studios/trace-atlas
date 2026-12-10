@@ -41,7 +41,8 @@ export const KEYS: readonly KeyName[] = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', '
 
 const ALL: readonly DrawnType[] = ['intro', 'verse', 'chorus', 'bridge', 'outro'];
 
-/** The roles table (spec §1.4, first cut): fifteen roles, three to ten targets each. The chord in each comment is
+/** The roles table (spec §1.4, first cut): fourteen roles, three to nine targets each (`bV7`, the tritone
+ *  substitution, struck at Gate R4). The chord in each comment is
  *  the role in C, for reading only. */
 export const ROLES: readonly Role[] = [
   /** C */
@@ -51,7 +52,7 @@ export const ROLES: readonly Role[] = [
     quality: 'major',
     distance: 0,
     sections: ALL,
-    next: ['ii7', 'iii7', 'IV', 'V', 'V7', 'bV7', 'vi7', 'bVII', 'Isus', 'VI'],
+    next: ['ii7', 'iii7', 'IV', 'V', 'V7', 'vi7', 'bVII', 'Isus', 'VI'],
     ends: true,
   },
   /** C sus (F over C) */
@@ -63,7 +64,7 @@ export const ROLES: readonly Role[] = [
     quality: 'minor7',
     distance: 1,
     sections: ALL,
-    next: ['V', 'V7', 'bV7', 'IV', 'I', 'iii7', 'bVII'],
+    next: ['V', 'V7', 'IV', 'I', 'iii7', 'bVII'],
     ends: false,
   },
   /** Em7 */
@@ -83,7 +84,7 @@ export const ROLES: readonly Role[] = [
     quality: 'major',
     distance: 1,
     sections: ALL,
-    next: ['I', 'V', 'V7', 'bV7', 'ii7', 'vi7', 'bVII', 'Isus'],
+    next: ['I', 'V', 'V7', 'ii7', 'vi7', 'bVII', 'Isus'],
     ends: true,
   },
   /** G */
@@ -98,8 +99,6 @@ export const ROLES: readonly Role[] = [
   },
   /** G7 */
   { name: 'V7', degree: 7, quality: 'dominant7', distance: 1, sections: ALL, next: ['I', 'vi7', 'bVI'], ends: false },
-  /** G♭7, the tritone substitution for G7 */
-  { name: 'bV7', degree: 6, quality: 'dominant7', distance: 1, sections: ALL, next: ['I', 'vi7', 'bVI'], ends: false },
   /** Am7 */
   {
     name: 'vi7',
@@ -157,7 +156,7 @@ export const ROLES: readonly Role[] = [
     quality: 'dominant7',
     distance: 2,
     sections: ['bridge', 'chorus'],
-    next: ['V', 'V7', 'bV7', 'IV'],
+    next: ['V', 'V7', 'IV'],
     ends: false,
   },
   /** E7b9, the secondary dominant of vi7, with its flat nine (Gate R3) */

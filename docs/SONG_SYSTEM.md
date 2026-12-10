@@ -81,7 +81,7 @@ none of them reads the loading context. Their memos only save redrawing.
   B`, the black keys as flats, so a name never holds the `#` that ends a URL). **The world's key** (`worldKey`,
   `x:y`) is the coordinate string the setlist is drawn from, a different thing, always written in full.
 - **A role** is a chord named relative to a key in roman numerals (`I`, `ii7`, `V7`, `bVII`, `Isus`): the same role
-  is a different chord in every key. **The roles table** (`ROLES`) holds fifteen, each with its quality, its
+  is a different chord in every key. **The roles table** (`ROLES`) holds fourteen, each with its quality, its
   distance from home, the section types it may be picked in, the roles that can come next, and whether a song may end
   on it ([the sheet](reference/CHORD_GRAMMAR_SHEET.md#the-roles-table)). **A move** is one role followed by another
   the table allows.
@@ -336,8 +336,8 @@ the chord before it, its slot order and back slots on their own streams.
 **A join** reads the arriving section's own band, not its type's walk band: the distance its needed connector is
 searched at and the odds it breathes ([The joins and the connectors](#the-joins-and-the-connectors)).
 
-Over the sweep's 103 worlds at Classic's bands, 12 % of sections are low, 59 % mid and 28 % high (403, 1961 and 936 of
-3300, connectors among them: [the plan's Results](tasks/CHORD_GRAMMAR.md#gate-r4)).
+Over the sweep's 103 worlds at Classic's bands, 12 % of sections are low, 60 % mid and 28 % high (399, 1964 and 923 of
+3286, connectors among them: [the plan's Results](tasks/CHORD_GRAMMAR.md#gate-r4)).
 
 ### What a song draws
 
@@ -405,8 +405,8 @@ row borrows ([The cast rows](#the-cast-rows-cast_rows)), so nobody comes out for
 its own (`MAP_ROWS` has no row for it): its rating is a line between its neighbours'. It does not go through C or any
 chord the form requires: it joins on a chord both keys own, or borrows from the arriving section.
 
-Over the sweep's 103 worlds at Classic's bands a song lays 1.94 connectors, 69 % of them needed (613) and the rest
-breaths (276); none lifted or borrowed (Gate R4's numbers, [the plan's Results](tasks/CHORD_GRAMMAR.md#gate-r4)). At
+Over the sweep's 103 worlds at Classic's bands a song lays 1.91 connectors, 70 % of them needed (612) and the rest
+breaths (263); none lifted or borrowed (Gate R4's numbers, [the plan's Results](tasks/CHORD_GRAMMAR.md#gate-r4)). At
 Gate R2, every section at the high band, it was 1.78, 87 % needed: the low and mid bands breathe more often.
 
 ## A song's roll: its ending and its doubled chorus
@@ -913,12 +913,13 @@ key, the chord's role and name and its eight notes, so a correction by ear can b
 
 ```
 chord 2/4 · verse in A · ii7 Bm7 · B F# A D E A E B
-chord 1/2 · verseOutro A→D · bVII G · D G A B E A E B  a connector searched between two keys: leaving, arriving
-chord held · outro in D · vi7 Bm7 · B F# D A D F# A C#  in a gap: the song's last section on its last chord
+chord 1/2 · verseOutro A→D · Isus Dsus · A D G E B E B C#  a connector searched between two keys: leaving, arriving
+chord held · outro in D · vi7 Bm7 · B F# D A D A G D    in a gap: the song's last section on its last chord
 chord -                                                 no song
 ```
 
-(Kryndara, `12:68`, pinned `verse:A:I-ii7-V-I`, at Task 38e's code.)
+(Kryndara, `12:68`, pinned `verse:A:I-ii7-V-I`, at Task 40's code: the opener's verse and outro, and song 1's
+verseOutro, since the `bV7` strike joins the opener's verse to its last chorus direct.)
 
 The notes are the recipe's ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#the-recipe)).
 
@@ -974,14 +975,14 @@ song 0 · opener · ending outro
   intro in D · bVII V IV I · 2 passes · dial 52 mid
     0  bVII   C        C G E E D D E B          bass · fifth · third · third · ninth · ninth · third · passing tone  I → bVII  1 colour (admits 1 or 2) · distance 2 (admits up to 2)
     …
-  ↳ chorusIntro in D · V vi7 · needed (no move D → F#7b9)
+  ↳ chorusIntro in D · V Isus · needed (no move D → D)
     0  V      A        A E F# B C# A E F#       bass · fifth · sixth · ninth · third · root · fifth · sixth  I → V  2 colours (admits 2) · distance 1 (admits up to 3)
-    1  vi7    Bm7      F# B D A E A E F#        fifth · root · third · seventh · eleventh · seventh · eleventh · fifth  V → vi7  2 colours (admits 2) · distance 1 (admits up to 3)
-  chorus in D · III7 IV bV7 vi7 · 3 passes · dial 72 high · key kept
+    1  Isus   Dsus     A D G E B A E B          fifth · root · fourth · ninth · sixth · fifth · ninth · sixth  V → Isus  2 colours (admits 2) · distance 0 (admits up to 3)
+  chorus in D · I bVII I bVII · 3 passes · dial 72 high · key kept
     …
 ```
 
-(Kryndara's opener, `12:68`, at Task 38e.)
+(Kryndara's opener, `12:68`, at Task 40, the `bV7` strike.)
 
 A line a song (its shape and ending); a line a section (its label, its passes, `doubled` or its ending, a variant
 intro or outro, its dial and band, its key move from the section before and how far round the circle of fifths, and
@@ -1092,19 +1093,20 @@ catalogue's, and these replace them where they differ:
 - **The cost** (measured on 2026-12-07): `songOf` for a world's opener and setlist about 0.8 ms from a cold memo
   (about 24 times the deal's, once a world), the chord a step reads about 0.8 µs (about 3 times `chordRowAt`'s).
 
-**The dial's numbers** (roadmap 102's Gate R4, the dial slice, 2026-12-09, rerun at Tasks 38a to 38e,
-[its plan's Results](tasks/CHORD_GRAMMAR.md#gate-r4)); they replace Gate R2's sweep line above:
+**The dial's numbers** (roadmap 102's Gate R4, the dial slice, 2026-12-09, rerun at Tasks 38a to 38e and at Task 40,
+the `bV7` strike, [its plan's Results](tasks/CHORD_GRAMMAR.md#gate-r4)); they replace Gate R2's sweep line above:
 
 - **The sweep,** 103 worlds and 458 songs at Classic's bands, each section at its own: 0 of fifteen checks failed,
-  no fallback and no unended outro. Sections by band: low 403, mid 1,961, high 936. 1.94 connectors a song (613
-  needed, 276 breaths, none lifted or borrowed); 0.43 key changes a song, 15 of 103 worlds with none; the key kept at
-  65.8 % of the joins that could move it (`KEY_KEPT_ODDS`, 2/3). No label over 5 % of its type's songs (the most,
-  2.2 %) and no role over 40 % of its type's picks (the most, `I` in the outro at 23.2 %). The other twelve themes'
-  bands swept with 0 checks failed.
-- **The voicings:** of 13,503 chords, 7,101 in the recipe's slot order, 1,191 with the
-  root and fifth swapped, 4,439 with the upper slots reordered, 772 both. Of the 25,550 back slots whose note the
-  chord before held there is one of the new chord's own, 15,658 play it again (61.3 %). 9,253 passing tones in 8,960
-  chords (66.4 %); 749 (8.1 %) outside the key's major scale, every one a borrowed chord's.
+  no fallback and no unended outro. Sections by band: low 399, mid 1,964, high 923. 1.91 connectors a song (612
+  needed, 263 breaths, none lifted or borrowed); 0.43 key changes a song, 15 of 103 worlds with none; the key kept at
+  65.9 % of the joins that could move it (`KEY_KEPT_ODDS`, 2/3). No label over 5 % of its type's songs (the most,
+  2.3 %) and no role over 40 % of its type's picks (the most, `I` in the verseIntro at 24.0 %). The other twelve
+  themes' bands swept with 0 checks failed.
+- **The voicings:** of 13,459 chords, 7,072 in the recipe's slot order, 1,174 with the
+  root and fifth swapped, 4,439 with the upper slots reordered, 774 both. Of the 27,908 back slots whose note the
+  chord before held there is one of the new chord's own, 17,292 play it again (62.0 %). 8,923 passing tones in 8,577
+  chords (63.7 %); 390 (4.4 %) outside the key's major scale, every one a borrowed chord's (`bVII`, `bVI`, `bIII`,
+  `VI`).
 - **The cost:** `songOf` for a world's opener and setlist about 2.1 ms (about 2.6 times the recipe slice's), the chord
   a step reads about 1.5 µs a world at a time (about 2 times); the back slots added about 15 % on a world's songs and
   13 % on a step in Task 20's loop. No bar: reported.

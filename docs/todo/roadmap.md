@@ -718,14 +718,15 @@ slices with the sweep rerun on each, the listen (101's done line) at the end.
   songs) and the docs, the spec's "As built" among them ([§8](../specs/CHORD_GRAMMAR.md#8-as-built)). The bridge
   column was built too (a bridge note in a back slot, then, from Task 38d, a raise of the plain note on a chord's
   last two beats) and struck whole at Gate R4 on his word of 2026-12-10 (Tasks 38e and 39b; the plan's
-  [Gate R4 decisions](../tasks/CHORD_GRAMMAR.md#gate-r4-decisions)). Next: the rest of Gate R4, his read of the sweep
-  (the plan's Checkpoint F), his strikes (Task 40), then Gate L, the listen, with all four slices on `main`, and the
-  archive (Task 41).
+  [Gate R4 decisions](../tasks/CHORD_GRAMMAR.md#gate-r4-decisions)); `bV7`, the tritone substitution, was struck from
+  the roles table the same day (Task 40, the songs re-pinned, the sweep still clean). Next: the rest of Gate R4, his
+  read of the sweep (the plan's Checkpoint F), his strikes (Task 40), then Gate L, the listen, with all four slices
+  on `main`, and the archive (Task 41).
 - For Gate R4 ([the plan's Results](../tasks/CHORD_GRAMMAR.md#gate-r4)): a theme changed during a pause reaches the
   playing section's chords at once, and its place in the song can slip where the new bands lay other connectors (the
   spec said from the next section laid); Claude's fill-ins in Tasks 32 to 38c, each named in its "As built".
-- Decided at Gate R2 ([the plan's Results](../tasks/CHORD_GRAMMAR.md#gate-r2-decisions)): two roles, `bV7` and
-  `III7`; a verse or chorus of 4 to 6 chords (4 to 8 before), which brought the songs over 7 minutes at 40, 80 and
+- Decided at Gate R2 ([the plan's Results](../tasks/CHORD_GRAMMAR.md#gate-r2-decisions)): two roles, `bV7` (struck
+  at Gate R4) and `III7`; a verse or chorus of 4 to 6 chords (4 to 8 before), which brought the songs over 7 minutes at 40, 80 and
   160 BPM from 298 of 540 to 190 (the catalogue's 130) and the opener's chorus from 108 s to 84 s at those tempos
   (still past the 70 s the catalogue met); the song run's worked table (`WORKED_CHORDS`) removed; `pinFaults` names a
   pinned part that comes round on a move the table lacks; CLAUDE.md's Melody Logic reworded as the spec's §1.16

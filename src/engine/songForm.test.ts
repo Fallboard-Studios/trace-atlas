@@ -340,49 +340,48 @@ describe('every chord through the recipe (CHORD_GRAMMAR Task 26)', () => {
     expect(seen.ledIn).toBeGreaterThan(10);
   });
 
-  // Pinned at Task 23 on the walk slice's one band; re-pinned at Task 33, each section in its own band: song 0's verse
-  // walked in mid lays a breath before it and a connector after; song 1's verse and chorus walked in mid, its chorus
-  // a key apart; song 2's verse and bridge in mid, the bridge one step off, not two; song 3 keeps its walks and
-  // breathes into its ending chorus, now in mid (the breath's odds are the arriving band's).
-  it('keeps world 12:68 s keys and roles as the bands lay them (its setlist pinned at Task 23, re-pinned at Task 33)', () => {
+  // Pinned at Task 23 on the walk slice's one band; re-pinned at Task 33, each section in its own band, and at Task 40,
+  // the bV7 strike: I, ii7, IV and II7 each lost a target, so a walk through them draws other roles after them, and
+  // the joins those walks need moved with them. Song 0's chorus is I bVII I bVII; a needed connector joins it to its
+  // verse, and the verse goes to the last chorus direct; song 1's verse and chorus keep their keys, a key apart; song
+  // 2's chorus goes to its bridge, one step off, with no connector between; song 3 joins its chorus to its verse direct
+  // and still breathes into its ending chorus.
+  it('keeps world 12:68 s keys and roles as the bands lay them (its setlist pinned at Task 23, re-pinned at Tasks 33 and 40)', () => {
     const labels = (n: number) => songOf('12:68', n).sections.map((s) => labelOf(s.type, s.written, s.switched));
     expect(labels(0)).toEqual([
       'intro in D · bVII V IV I',
-      'chorusIntro in D · V vi7',
-      'chorus in D · III7 IV bV7 vi7',
-      'chorusOutro in D · vi7 ii7',
-      'verse in D · iii7 vi7 I IV ii7',
-      'verseOutro in D · I vi7',
-      'chorus in D · III7 IV bV7 vi7',
-      'outro in D · III7 IV bV7 vi7',
+      'chorusIntro in D · V Isus',
+      'chorus in D · I bVII I bVII',
+      'chorusOutro in D · IV ii7',
+      'verse in D · iii7 vi7 I iii7 ii7',
+      'chorus in D · I bVII I bVII',
+      'outro in D · I bVII I vi7',
     ]);
     expect(labels(1)).toEqual([
-      'intro in D · V7 vi7 bVII I ii7',
+      'intro in D · V IV vi7 V vi7',
       'verseIntro in G · I IV',
-      'verse in G · ii7 bV7 vi7 I V IV',
-      'verseOutro G→D · V IV',
-      'chorus in D · V7 vi7 bVII I ii7',
-      'verse in G · ii7 bV7 vi7 I V IV',
-      'verseOutro G→D · V IV',
-      'chorus in D · V7 vi7 bVII I ii7',
+      'verse in G · ii7 IV Isus ii7 IV Isus',
+      'verseOutro G→D · bVII V',
+      'chorus in D · V IV vi7 V vi7',
+      'verse in G · ii7 IV Isus ii7 IV Isus',
+      'verseOutro G→D · bVII bVI',
+      'chorus in D · V IV vi7 V vi7',
       'outro in D · V I IV Isus',
     ]);
     expect(labels(2)).toEqual([
       'intro in B · IV Isus I',
-      'verseIntro in B · vi7 iii7',
-      'verse in B · IV ii7 V7 I',
-      'verseOutro in B · V IV',
-      'chorus in B · I ii7 bV7 vi7',
-      'chorusOutro B→E · bVII IV',
-      'bridge in E · bV7 vi7 I ii7',
-      'chorus in B · I ii7 bV7 vi7',
-      'chorus in B · I ii7 bV7 vi7',
+      'verseIntro in B · vi7 I',
+      'verse in B · iii7 IV V I',
+      'verseOutro in B · V Isus',
+      'chorus in B · I ii7 V7 vi7',
+      'bridge in E · vi7 iii7 ii7 IV',
+      'chorus in B · I ii7 V7 vi7',
+      'chorus in B · I ii7 V7 vi7',
     ]);
     expect(labels(3)).toEqual([
-      'verse in F · Isus IV Isus ii7 I',
+      'verse in F · I V Isus ii7 IV',
       'chorus in F · V vi7 III7 ii7 IV bVII',
-      'chorusOutro in F · bVI V',
-      'verse in F · Isus IV Isus ii7 I',
+      'verse in F · I V Isus ii7 IV',
       'verseOutro in F · I vi7',
       'chorus in F · V vi7 III7 ii7 IV bVII',
     ]);
@@ -2127,13 +2126,15 @@ const spelled = (start: number, bars: number, ...spells: [ids: string[], from: n
   groups: spells.map(([ids, from, to]) => ({ ids, from, to, weight: 1 })),
 });
 
-/** World -89:171's opener at 80 BPM (a hold of 2, the lead 8 bars) laid by the form from bar 100 on seven robots,
+/** World -23:69's opener at 80 BPM (a hold of 2, the lead 8 bars) laid by the form from bar 100 on seven robots,
  *  two of company A, two of B, one of C and two freelancers, with the forecast from its intro: the fixture case pins
  *  its spells. Its chorus lays a group that leaves partway, its chorus outro leaves that group out, and its verse lays
  *  one that joins partway. (World 4:18 until the joins, CHORD_GRAMMAR Task 14: its connectors moved 4:18's maps and
- *  left nothing partway there; -64:-114 until the bands, Task 33, which walked its opener with no connector. -89:171
- *  lays the same pattern, company B where C was in the first chorus and its outro, and C out only at the end.) */
-const SPELL_ENV: SongEnv = { bpm: 80, worldKey: '-89:171' };
+ *  left nothing partway there; -64:-114 until the bands, Task 33, which walked its opener with no connector; -89:171
+ *  until the bV7 strike, Task 40, which joined its chorus to its verse with no connector. -23:69 lays the same
+ *  pattern, C out only at the end of the opener, and song 1 opens on a verse with C out where -89:171's intro had the
+ *  freelancers.) */
+const SPELL_ENV: SongEnv = { bpm: 80, worldKey: '-23:69' };
 const SPELL_ROSTER: CastRobot[] = (
   [['a1', 'A'], ['a2', 'A'], ['b1', 'B'], ['b2', 'B'], ['c1', 'C'], ['f1', undefined], ['f2', undefined]] as const
 ).map(([id, companyId]) => ({ id, companyId }));
@@ -2142,8 +2143,8 @@ const SPELLS: LaidSection[] = (() => {
   return [song.section, ...forecast(song, SPELL_ENV, SPELL_ROSTER)];
 })();
 
-describe("a robot's spell, run and entrance on world -89:171 (HOW_BUSY Task 13)", () => {
-  it('the fixture: the opener of world -89:171 from bar 100 at 80 BPM, each section its groups and their spells', () => {
+describe("a robot's spell, run and entrance on world -23:69 (HOW_BUSY Task 13)", () => {
+  it('the fixture: the opener of world -23:69 from bar 100 at 80 BPM, each section its groups and their spells', () => {
     const A = ['a1', 'a2'];
     const B = ['b1', 'b2'];
     const C = ['c1'];
@@ -2152,15 +2153,15 @@ describe("a robot's spell, run and entrance on world -89:171 (HOW_BUSY Task 13)"
       'intro', 'chorus', 'chorusOutro', 'verse', 'verseOutro', 'chorus', 'outro',
     ]);
     expect(SPELLS.map((s) => [s.index, s.start, s.bars, s.groups.map((g) => [g.ids, g.from, g.to])])).toEqual([
-      [0, 100, 24, [[F, 100, 123]]],
-      [1, 124, 36, [[A, 124, 159], [B, 124, 159], [F, 124, 146]]],
-      [2, 160, 4, [[A, 160, 163], [B, 160, 163]]],
-      [3, 164, 36, [[B, 164, 199], [A, 175, 199]]],
-      [4, 200, 4, [[B, 200, 203], [A, 200, 203]]],
-      [5, 204, 36, [[A, 204, 239], [B, 204, 239], [F, 204, 239], [C, 204, 239]]],
-      [6, 240, 12, [[A, 240, 251], [B, 240, 251], [F, 240, 251], [C, 240, 251]]],
-      [7, 252, 2, []],
-      [0, 254, 24, [[F, 254, 277]]],
+      [0, 100, 20, [[F, 100, 119]]],
+      [1, 120, 30, [[A, 120, 149], [B, 120, 149], [F, 120, 138]]],
+      [2, 150, 4, [[A, 150, 153], [B, 150, 153]]],
+      [3, 154, 20, [[B, 154, 173], [A, 162, 173]]],
+      [4, 174, 4, [[B, 174, 177], [A, 174, 177]]],
+      [5, 178, 30, [[A, 178, 207], [B, 178, 207], [F, 178, 207], [C, 178, 207]]],
+      [6, 208, 10, [[A, 208, 217], [B, 208, 217], [F, 208, 217], [C, 208, 217]]],
+      [7, 218, 2, []],
+      [0, 220, 30, [[C, 220, 249]]],
     ]);
   });
 });
@@ -2170,8 +2171,8 @@ describe('spellOf (HOW_BUSY §1.11)', () => {
     const section = spelled(0, 20, [['x', 'y'], 0, 19], [['z'], 6, 13]);
     expect(spellOf(section, 'y')).toEqual({ from: 0, to: 19 });
     expect(spellOf(section, 'z')).toEqual({ from: 6, to: 13 });
-    expect(spellOf(SPELLS[1], 'f2')).toEqual({ from: 124, to: 146 });
-    expect(spellOf(SPELLS[3], 'a1')).toEqual({ from: 175, to: 199 });
+    expect(spellOf(SPELLS[1], 'f2')).toEqual({ from: 120, to: 138 });
+    expect(spellOf(SPELLS[3], 'a1')).toEqual({ from: 162, to: 173 });
   });
 
   it('is none for a robot in no group of the section, and for everyone in a gap', () => {
@@ -2186,31 +2187,31 @@ describe('spellOf (HOW_BUSY §1.11)', () => {
 describe('runEnd (HOW_BUSY §1.11)', () => {
   it("is its spell's last bar when that ends partway, whatever the next section has", () => {
     expect(runEnd([spelled(0, 20, [['x'], 0, 19], [['y'], 0, 12]), spelled(20, 10, [['x', 'y'], 20, 29])], 'y')).toBe(12);
-    // The chorus lets the freelancers go on 146; the last chorus has them again, from its first bar, 204.
-    expect(runEnd(SPELLS.slice(1), 'f1')).toBe(146);
+    // The chorus lets the freelancers go on 138; the last chorus has them again, from its first bar, 178.
+    expect(runEnd(SPELLS.slice(1), 'f1')).toBe(138);
   });
 
   it("runs on through the next section's spell when this one ends on its section's last bar and that one starts on its first", () => {
     expect(runEnd([spelled(0, 20, [['x'], 4, 19]), spelled(20, 10, [['x'], 20, 29]), spelled(30, 10, [['x'], 30, 34])], 'x')).toBe(34);
-    // Company A joins the verse on 175 and stays to its end; the verse outro, the last chorus and the outro have it
+    // Company A joins the verse on 162 and stays to its end; the verse outro, the last chorus and the outro have it
     // out whole.
-    expect(runEnd(SPELLS.slice(3), 'a1')).toBe(251);
-    expect(runEnd(SPELLS.slice(3), 'b2')).toBe(251);
-    // The freelancers' intro ends on 123 and their chorus spell starts on 124, its first bar: they run on to 146.
-    expect(runEnd(SPELLS, 'f1')).toBe(146);
+    expect(runEnd(SPELLS.slice(3), 'a1')).toBe(217);
+    expect(runEnd(SPELLS.slice(3), 'b2')).toBe(217);
+    // The freelancers' intro ends on 119 and their chorus spell starts on 120, its first bar: they run on to 138.
+    expect(runEnd(SPELLS, 'f1')).toBe(138);
   });
 
   it('stops at a spell in the next section that starts partway', () => {
     expect(runEnd([spelled(0, 20, [['x'], 0, 19]), spelled(20, 10, [['y'], 20, 29], [['x'], 24, 29])], 'x')).toBe(19);
-    // Company A's chorus and its chorus outro end on 163 and its verse spell starts on 175.
-    expect(runEnd(SPELLS.slice(1), 'a2')).toBe(163);
+    // Company A's chorus and its chorus outro end on 153 and its verse spell starts on 162.
+    expect(runEnd(SPELLS.slice(1), 'a2')).toBe(153);
   });
 
   it('stops where the next section has no spell for the robot, and at the gap', () => {
     expect(runEnd([spelled(0, 20, [['x'], 0, 19]), spelled(20, 10, [['y'], 20, 29])], 'x')).toBe(19);
     expect(runEnd([spelled(0, 20, [['x'], 0, 19]), spelled(20, 4), spelled(24, 10, [['x'], 24, 33])], 'x')).toBe(19);
     // Company C is out for the whole of the last chorus and the outro, and nobody is out in the break.
-    expect(runEnd(SPELLS.slice(5), 'c1')).toBe(251);
+    expect(runEnd(SPELLS.slice(5), 'c1')).toBe(217);
   });
 
   it('ends on the last section when every section has the robot out to its end', () => {
@@ -2227,18 +2228,18 @@ describe('runEnd (HOW_BUSY §1.11)', () => {
 describe('entranceOf (HOW_BUSY §1.11)', () => {
   it('is the first bar of a spell later in the section playing, before any in the sections to come', () => {
     expect(entranceOf([spelled(0, 20, [['x'], 0, 19], [['y'], 12, 19]), spelled(20, 10, [['y'], 20, 29])], 'y', 3)).toBe(12);
-    // Company A joins the verse on 175, not the verse outro on 200.
-    expect(entranceOf(SPELLS.slice(3), 'a1', 170)).toBe(175);
+    // Company A joins the verse on 162, not the verse outro on 174.
+    expect(entranceOf(SPELLS.slice(3), 'a1', 157)).toBe(162);
   });
 
   it('passes a spell over in the section playing, for the first in the sections to come', () => {
     expect(entranceOf([spelled(0, 20, [['x'], 0, 19], [['y'], 0, 8]), spelled(20, 10, [['y'], 20, 29])], 'y', 10)).toBe(20);
     // The chorus outro, the verse and the verse outro leave the freelancers out: their next spell is the last chorus's.
-    expect(entranceOf(SPELLS.slice(1), 'f1', 150)).toBe(204);
-    expect(entranceOf(SPELLS.slice(1), 'c1', 125)).toBe(204);
-    expect(entranceOf(SPELLS, 'b1', 101)).toBe(124);
+    expect(entranceOf(SPELLS.slice(1), 'f1', 140)).toBe(178);
+    expect(entranceOf(SPELLS.slice(1), 'c1', 125)).toBe(178);
+    expect(entranceOf(SPELLS, 'b1', 101)).toBe(120);
     // The next song's first section is one of the sections to come.
-    expect(entranceOf(SPELLS.slice(7), 'f2', 253)).toBe(254);
+    expect(entranceOf(SPELLS.slice(7), 'c1', 219)).toBe(220);
   });
 
   it('holds a spell to its last bar: on it, the spell is not over yet; after it, it is', () => {
@@ -2251,7 +2252,8 @@ describe('entranceOf (HOW_BUSY §1.11)', () => {
     expect(entranceOf([spelled(0, 20, [['x'], 0, 19], [['y'], 0, 8])], 'y', 9)).toBeUndefined();
     expect(entranceOf([spelled(0, 20, [['x'], 0, 19]), spelled(20, 4)], 'z', 0)).toBeUndefined();
     expect(entranceOf([], 'x', 0)).toBeUndefined();
-    expect(entranceOf(SPELLS.slice(6), 'c1', 252)).toBeUndefined();
+    // The freelancers after the outro: the break has nobody out and song 1's verse has company C alone.
+    expect(entranceOf(SPELLS.slice(6), 'f1', 218)).toBeUndefined();
   });
 });
 

@@ -533,10 +533,9 @@ describe('voiceChord', () => {
     expect(chord.notes.slice(0, 5)).toEqual(['A', 'E', 'C#', 'G', 'Bb']);
   });
 
-  it('leaves the other dominant 7s on the plain ninth: V7, II7 and bV7 in C', () => {
+  it('leaves the other dominant 7s on the plain ninth: V7 and II7 in C', () => {
     expect(voiceChord('V7', 'C', 2).notes[4]).toBe('A');
     expect(voiceChord('II7', 'C', 2).notes[4]).toBe('E');
-    expect(voiceChord('bV7', 'C', 2).notes[4]).toBe('G#');
   });
 
   it('names the chord from its spelt root and its quality', () => {
