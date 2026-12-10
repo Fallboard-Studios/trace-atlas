@@ -388,7 +388,7 @@ window that shows everything, rather than a branch of nav pages; the interview s
 
 **Crawford, 2026-12-02 ([the launch scope](../ideas/launch-scope.md)):** the first audience is curious non-musicians.
 This is the last item before the launch checks and the first to slip; one line on the Deck that says what the app is
-comes before it. [plan.md](plan.md) Stage 11.
+comes before it. [plan.md](plan.md) Stage 12.
 
 ### About
 
