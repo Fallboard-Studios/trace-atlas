@@ -25,8 +25,10 @@ passing tones in its key, built, the sweep rerun into "Gate R4"); then Task 39 (
 sheet, the spec's "As built" in its §8, roadmap and plan, CLAUDE.md's two reference lines on his word) and Checkpoint
 F's checks (all clean, Results "Gate R4"); then, on his word before his Gate R4 read (2026-12-10), CLAUDE.md's
 guardrail (the bridge note's raise) and Task 38d (a bridge note raises the plain note on its chord's last two beats,
-in place of the leaving row; built, the sweep rerun into "Gate R4"), then Task 39a (the docs brought to it); next,
-Checkpoint F's checks again, then Gate R4, his read.**
+in place of the leaving row; built, the sweep rerun into "Gate R4"), then Task 39a (the docs brought to it) and
+Checkpoint F's checks again (clean); then, opening his Gate R4 read the same day, his first strike: the bridge notes
+removed whole (CLAUDE.md's guardrail first, 029c65d3; Task 38e the code, Task 39b the docs; Results "Gate R4
+decisions"); next, Checkpoint F's checks again, then the rest of his read.**
 Before that:
 Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
@@ -3130,20 +3132,112 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   - **For CLAUDE.md, shown to him and not committed:** the HARMONY_SYSTEM line's "the bridge column and the leaving
     row on a chord's last bar" to "the bridge column and its raise on the last two beats of a chord's last bar", and
     the SONG_SYSTEM line's "the chord of a measure (`chordAt`, its leaving row on a hold's last bar)" to "the chord of
-    a measure (`chordAt`, its raises on a hold's last bar)".
+    a measure (`chordAt`, its raises on a hold's last bar)". Overtaken by Task 38e: the lines lose the bridge wording
+    instead (029c65d3).
+
+- [ ] **Task 38e: `chordRoles.ts`, `harmonySystem.ts`, `songWalks.ts`, `songForm.ts`, `AudioEngine.ts`, `hudLines.ts`,
+  `chordSweep.ts` — the bridge notes go**
+
+  Gate R4's first strike, built before the rest of his read.
+
+  **Why (Crawford, 2026-12-10):** "we just updated the bridge note logic, however i decided i don't like the current
+  idea of bridge notes (the raised half step before certain chords) and want them removed." Shown the removal (the
+  column, the raise, the line's tail, the sweep's check), the guardrail's shorter sentence and the two reference
+  lines, he said "yes". CLAUDE.md's Melody Logic loses the raise's clause and the HARMONY_SYSTEM and SONG_SYSTEM
+  lines their bridge wording, committed alone first (029c65d3, spec §1.16): a note takes its letter from the chord
+  of the measure it sounds in, and nothing more.
+
+  **Description:** every piece of the bridge column and its raise goes; nothing replaces it.
+  - **`chordRoles.ts`:** `BRIDGE_NOTES`.
+  - **`harmonySystem.ts`:** `bridgeNote`, its `DEGREE`, `leavingOf` and `raisedNote`. `SteppedNote` stays
+    (`stepInPalette` returns it). The comments that name a bridge tone or `bridgeNote` (`passingOf`'s plain-name
+    fallback, `voiceChord`'s marks, `stepInPalette`'s mask) say what they do without them.
+  - **`types/song.ts`:** `BridgeRaise`, `BuiltChord.leaving`, `SongSection.leavingOut`.
+  - **`songWalks.ts`:** `withLeaving` and `LEAVING_ROLES` (and `keyOfChord` and any import only they read).
+  - **`songForm.ts`:** `songAt` hands back `songFrom`'s song as it is. `PlayedChord` and `playing` go: `chordInSection`
+    and `chordAt` return a `BuiltChord` with its own copy of the notes, as `playing` gave, on every bar alike; the
+    `measure < start` guard (Task 38d's fill-in, there only for the raise) goes, and a measure before the section
+    still reads its first chord.
+  - **`AudioEngine.ts`:** `stepNotes`' raise on steps 9 to 16 and its imports; **`constants/index.ts`:**
+    `BRIDGE_BEATS`.
+  - **`hudLines.ts`:** the chord line's ` · leaving F→F#` tail.
+  - **`chordSweep.ts`:** `SweepLeaving`, `SweepChord.leaving`, `SweepSection.leavingOut`, `raisesAt`, the `bridge`
+    check and its faults (fifteen checks), the leaving line under a chord, the "Leaving bars" tally, and the `bridge
+    tone` slot reason (a slot marked false is a passing tone where it plays one, and otherwise read as any other
+    slot); the header comments. **`scripts/sketch/chordGrammar.harness.ts`:** its header comment.
+  - **The tones mask stays:** passing tones are marked false (Task 38b), and the ladder (`companySeats.ts`), the
+    pitch step and the chairs still pass them by. Where a comment or a test title names that mask's slot a bridge
+    tone (`companySeats`, `melodyRegistry`, `harmonySystem`, `AudioEngine`, the sweep), it says a passing tone, or a
+    slot marked false where the fixture plays no passing tone.
+  - **The tests:** each case of the removed behaviour goes with it (the column's table, `bridgeNote`, `leavingOf`,
+    `raisedNote`, the raises in `chordAt` and `chordInSection`, the engine's two beats, the line's tail, the sweep's
+    `bridge` check, leaving line and tally).
+
+  **Proof:** no RED test. A task that only deletes gets none (CLAUDE.md, "No RED test for a task with no
+  behaviour"); its proof is the suite and the sweep run on what is left, and mutants on the mask that stays.
+
+  **Acceptance criteria:**
+  - [ ] No source or test under `src/` or `scripts/` names `BRIDGE_NOTES`, `bridgeNote`, `leavingOf`, `raisedNote`,
+        `BridgeRaise`, `withLeaving`, `leavingOut`, `BRIDGE_BEATS` or `PlayedChord`, nor a chord's `leaving`.
+  - [ ] Every other test passes unchanged but for wording, `bridge tone` to passing tone.
+  - [ ] Mutants on the mask that stays killed: `stepInPalette` reading every slot; `chordLadder` climbing a slot
+        marked false; `slotReasons` reading a passing tone as off the chord.
+  - [ ] The sweep rerun: 0 of fifteen checks failed; no leaving line and no "Leaving bars" tally; every other tally
+        as Task 38d's run (no chord's notes move).
+
+  **Verification:** the focused files; the song files; the full suite alone; types; lint; `npm run sketch:chords`
+  rerun into Results "Gate R4".
+
+  **Dependencies:** CLAUDE.md's guardrail (029c65d3).
+
+  **Files:** `src/data/chordRoles.ts`, `src/engine/harmonySystem.ts`, `src/types/song.ts`, `src/engine/songWalks.ts`,
+  `src/engine/songForm.ts`, `src/engine/AudioEngine.ts`, `src/constants/index.ts`, `src/components/debug/hudLines.ts`,
+  `src/systems/chordSweep.ts`, `scripts/sketch/chordGrammar.harness.ts`, the comments in `src/engine/companySeats.ts`
+  and `src/engine/audioEngine/melodyRegistry.ts`, their tests, the plan's Results.
+
+  **Estimated scope:** M (mostly deletion)
+
+- [ ] **Task 39b: the docs with no bridge notes**
+
+  **Description:** every live doc that describes the bridge column or its raise, brought to none.
+  `HARMONY_SYSTEM.md`: "The bridge column and the raise" goes, with the links to it, its API lines, the ladder's
+  and the pitch step's words on it, its tests and numbers. `SONG_SYSTEM.md`: "The leaving bar" goes; the chord
+  line's example and the sweep's excerpt rerun on Task 38e's code; fifteen checks; the tallies and Gate R4's
+  numbers. `MELODY_SYSTEM.md`: the raise after the pitch step. The sheet: the bridge column, the `bridge tone`
+  reason, the leaving line, the checks, the pin's line. The spec: the status; §1.11 struck to a short record (what
+  it was, the tasks that built and moved it, his word removing it); every other mention (§1.2's diagram, §1.9,
+  §1.14's and §1.15's examples, §2, §3, §4, §5, §6, A18, Q10, §7.3) brought to none; §8 gains the strike. Roadmap
+  102's Open entry; plan.md's Stage 5 line where it names the column. The intent and roadmap 102's opening
+  paragraph are the item as asked, left.
+
+  **Proof:** Read — human review. No test file.
+
+  **Acceptance criteria:**
+  - [ ] No live doc says a chord plays a bridge note; every documented name spot-checked against the source.
+
+  **Verification:** manual review; links and anchors resolve.
+
+  **Dependencies:** Task 38e.
+
+  **Files:** `docs/HARMONY_SYSTEM.md`, `docs/SONG_SYSTEM.md`, `docs/MELODY_SYSTEM.md`,
+  `docs/reference/CHORD_GRAMMAR_SHEET.md`, `docs/specs/CHORD_GRAMMAR.md`, `docs/todo/roadmap.md`, `docs/todo/plan.md`
+
+  **Estimated scope:** S (docs only)
 
 ### Checkpoint F = Gate R4: the bands and the bridge notes (stop)
 - [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean. (Clean at Task 39, 35b3e244;
       run again after Tasks 38d and 39a, clean: Results, "Gate R4".)
 - [ ] The sweep rerun; his read judges the bands and the bridge notes: a band's edge, a colour count, a key step, a
       breath rate, a bridge note. Strikes are edits to the constants or `BRIDGE_NOTES`, the sweep rerun until clean.
+      (The bridge notes struck whole, 2026-12-10: Tasks 38e and 39b, Results "Gate R4 decisions"; the checks above
+      are run again after them.)
 - [ ] The browser looks done or flagged.
 - [ ] Reviewed with Crawford; his PR; merge.
 
 - [ ] **Task 40: his strikes, pinned**
 
-  **Description:** As Tasks 23 and 31, for the constants and the bridge column; §7.3's table in the spec updated to
-  the shipped numbers.
+  **Description:** As Tasks 23 and 31, for the constants (the bridge column is gone, Task 38e); §7.3's table in the
+  spec updated to the shipped numbers.
 
   **Proof:** Read and Run.
 
@@ -3168,8 +3262,8 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 - [ ] With all four slices on `main`: the three preset worlds (Kryndara 12, 68; Vessport Null −84, 131; Halcyon Drift
       143, −57) for twenty minutes each with whatever they draw, on one phone too. **It passes if** no note clashes
       with its chord, no chord makes no sense after the one before, a chorus is heard to return as itself, a key
-      change reads as an event and not a lurch, a connector reads as a join and not a stall, and a bridge note at 80
-      and at 160 BPM reads as a lead-in (spec §5.4). By ear with it: the bands, the kept-key odds, the breath odds,
+      change reads as an event and not a lurch, and a connector reads as a join and not a stall (spec §5.4; its
+      bridge note struck with the column, Task 38e). By ear with it: the bands, the kept-key odds, the breath odds,
       the intro and outro odds. What he moves is a strike on a docs-and-constants branch, named in Results.
 - [ ] His words recorded in Results, "Gate L".
 
@@ -3714,6 +3808,15 @@ run alone on Task 38d's source: 388 files, 16,330 tests, 16,329 passed and 1 ski
 (taken on Task 37's code, before Tasks 38a to 38d) and the review are Crawford's: the boxes after the first are left
 for him.
 
+### Gate R4 decisions
+
+Crawford's, from 2026-12-10, as his read goes:
+
+- **The bridge notes struck whole.** "i don't like the current idea of bridge notes (the raised half step before
+  certain chords) and want them removed." The column (`IV>V` `#4`, `V>vi7` `#5`, `I>ii7` `#1`), its raise on a
+  chord's last two beats, the chord line's ` · leaving` tail and the sweep's `bridge` check go; CLAUDE.md's Melody
+  Logic loses its clause on his word (029c65d3). Built: Task 38e (the code), Task 39b (the docs).
+
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
@@ -3760,7 +3863,7 @@ answer would have moved stays beside it, for the record.
 9. **The alike rules (Q9).** Default: roles string, key ignored, variants exempt (Task 13).
 10. **The bridge column (Q10).** Default: by band, not type; not under a hold of 1 (Task 35). *By type too:* a
     `bridges: boolean` on `MAP_ROWS` or the role table, read in Task 35. *At every hold:* the hold test goes and the
-    listen judges 60 BPM.
+    listen judges 60 BPM. **Moot since Gate R4 (Crawford, 2026-12-10): the column struck whole** (Task 38e).
 11. **The intro and the outro (Q11).** Default: 3 in 4 variants (Task 13). Numbers only.
 12. **The pin's form (Q12).** Default: an illegal move is played with a warning (Task 16). *Refused:* Task 16 drops
     the typed section to the world's own and `pinFaults` says so.
