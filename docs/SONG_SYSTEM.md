@@ -54,7 +54,7 @@ the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,   
 | [`src/engine/sectionGroups.ts`](../src/engine/sectionGroups.ts) | A section's groups, pure (roadmap 100): `groupFullness`, `barsFor`, `TypeRoll`, `typeRollOf`, `GroupsInput`, `layGroups`, `fadeBarsFor`, `groupsOutOn`, `outOn`, `borrowGroups`, `Part`, `partsAt`, `ownIds`, `frontIds`; roadmap 101's `endingGroups` and `songShareOn` |
 | [`src/constants/index.ts`](../src/constants/index.ts) | `HOLD_SLOW_BELOW_BPM`, `HOLD_FAST_FROM_BPM`, `LONG_PROGRESSION_OVER`, `PASSES_LONG`, `PASSES_SHORT`, `PASSES_BRIDGE`, `PASSES_INTRO`, `SETLIST_MIN`, `SETLIST_MAX`; `RECALL_LEAD_SECONDS`; roadmap 101's `GAP_SECONDS`, `GAP_BARS_MIN`, `ENDING_ODDS`, `ENDING_THIN_CHORDS`, `ENDING_FADE_CHORDS`, `ENDING_THIN_TO`, `ENDING_FADE_CURVE`, `DOUBLE_CHORUS_ODDS`; roadmap 100's `SONG_MAP_POINT_ODDS`, `SONG_MAP_BEND`, `SECTION_DRIFT`, `SECTION_LONG_CHORDS`, `SECTION_BEND`, `RATING_BRACKETS`, `ALLOWANCE_AT_66`, `ALLOWANCE_AT_75`, `GROUP_WEIGHT_MAX`, `TAKE_MIN`, `FULLNESS_AS_WRITTEN`, `SPELL_EDGE_SECONDS`, `SPELL_MIN_SECONDS`, `OWN_ODDS_MIN`, `OWN_ODDS_MAX`, `JOIN_FADE_ODDS`, `JOIN_FADE_SECONDS`; roadmap 102's `DIAL_BANDS`, `DISTANCE_BY_BAND`, `COLOURS_BY_BAND`, `KEY_STEPS_BY_BAND`, `KEY_KEPT_ODDS`, `BREATH_ODDS_BY_BAND`, `WALK_CHORDS`, `WALK_REDRAWS_MAX`, `INTRO_VARIANT_ODDS`, `OUTRO_VARIANT_ODDS`, `SLOT_ORDER_ODDS`, `BACK_KEPT_ODDS` |
 | [`src/data/bands/`](../src/data/bands/) | The theme's three song bands: `SONG_PICK_KEYS`, `SONG_RANGE_KEYS` and `SongBands` (`bandKeys.ts`), Classic's (`classic.ts`), the thirteen themes' (`themes.ts`), `songBandsOf` (`resolveBands.ts`), `currentSongBands` (`loadingContext.ts`) |
-| [`src/engine/harmonySystem.ts`](../src/engine/harmonySystem.ts) | The voicing recipe (roadmap 102): `voiceChord`, `slotOrder`, `spellChord`, `chordScale`, `passingScale`, `chordTones`, `TAKEN_OUT`, `QUALITY_SUFFIX`, the bridge column's `bridgeNote` and `leavingOf`, the pitch step `stepInPalette` and the ladder `chordLadder`. `songWalks.ts`'s `chordOf` is `voiceChord`'s caller in the form ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)) |
+| [`src/engine/harmonySystem.ts`](../src/engine/harmonySystem.ts) | The voicing recipe (roadmap 102): `voiceChord`, `slotOrder`, `spellChord`, `chordScale`, `passingScale`, `chordTones`, `TAKEN_OUT`, `QUALITY_SUFFIX`, the bridge column's `bridgeNote`, `leavingOf` and `raisedNote`, the pitch step `stepInPalette` and the ladder `chordLadder`. `songWalks.ts`'s `chordOf` is `voiceChord`'s caller in the form ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)) |
 | [`src/systems/robotSystems.ts`](../src/systems/robotSystems.ts) | The docking step on the form: `stepSongLifecycle`, `SongLifecycleSnapshot`, `recallLeadBars`, the tick `tickRobotLifecycle`, `replayLifecycle` ([ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md)) |
 | [`src/systems/spawnSystem.ts`](../src/systems/spawnSystem.ts) | The start on the opener: `generateSongStart`, `SongStartEntry`, `StartGroup`, `StartSection`, `songStartState`, `companyIdsByIndex`, `spawnInitialRoster` |
 | [`src/engine/AudioEngine.ts`](../src/engine/AudioEngine.ts) | `stepNotes` reads a note's chord as `chordAt(song, at.measure, env).notes`, and each measure's `MeasureRead` (its seats, its parts, the song's place, and since roadmap 101 the song's share, `songShareOn`'s) from the section `sectionOn` gives |
@@ -89,12 +89,13 @@ none of them reads the loading context. Their memos only save redrawing.
   progression** (`Written`) is a key and roles in playing order, `A · I ii7 V I`: what a walk gives and what the pin
   takes. Its **label** is `<type> in <key> · <roles>`, `verse in A · I ii7 V I` (`labelOf`).
 - **A chord** (`BuiltChord`) is a role in a key: its name (`Bm7`), its eight notes and which of them are chord tones,
-  the order its front slots are laid in, its leaving row where it has one, and the move it came from.
+  the order its front slots are laid in, its raises where it has them, and the move it came from.
 - **The dial** (roadmap 102) is a section's reading of its song's map at its place, plus its type's lean, 0 to 100;
   **the band** is the third of the dial it falls in, `low`, `mid` or `high` (`DialBand`). The band sets the
   section's walk's reach, its colours, its key move and its breath ([The dial](#the-dial)).
-- **A leaving row** is the eight notes a chord plays on the last bar of its hold where its move out has bridge notes:
-  the chord with the bridge note in slot 5 ([The chord](#the-chord)).
+- **A leaving bar** is the last bar of a chord's hold where its move out has bridge notes. On its last two beats each
+  bridge note raises its plain note wherever it sounds (`IV → V` in C: F sounds F♯); the chord's notes stay its own
+  ([The chord](#the-chord)).
 - **A connector** is a short section of two to four chords written between two sections where their join needs one,
   or now and then for breath, named by one of the four small types
   ([The joins and the connectors](#the-joins-and-the-connectors)).
@@ -789,7 +790,7 @@ seconds.
 ## The chord
 
 `chordAt(song, measure, env)` is the chord a measure plays (`PlayedChord`: its role, its name, its eight notes and
-which are chord tones, its slot order, the move it came from, and whether its leaving row is the one sounding): in
+which are chord tones, its slot order, the move it came from, and on a leaving bar its raises): in
 the section it falls in (`chordInSection(section, laid, measure)`), chord `floor((measure − its first bar) ÷ its
 hold)` of its chords, round and round. So every section starts on its first chord, and a pass starts it again. A
 measure past the section playing is read from the sections to come, laid out at `env` as the forecast lays them, so
@@ -798,14 +799,16 @@ out, so no roster is read). In a gap it is the last chord the song played, its p
 is `I` in C at two colours. Each call hands back its own copy of the notes. It replaced roadmap 97's `chordRowAt`,
 which named a row of the chord table.
 
-**The leaving row** (the spec's §1.11; [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#the-bridge-column-and-the-leaving-row)):
-on the last bar of a chord's hold of 2 or 4, never of 1 (under 80 BPM every bar is a last bar), a chord whose move
-out has bridge notes plays its leaving row, the bridge note in slot 5, and `PlayedChord.leaving` is true. The move out
+**The leaving bar** (the spec's §1.11; [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#the-bridge-column-and-the-raise)):
+on the last bar of a chord's hold, at every hold (at 1, under 80 BPM, every bar is a last bar), a chord whose move out
+has bridge notes carries its raises, `PlayedChord.leaving`, each `{ plain, bridge }`; its notes and tones stay its
+own. On that bar's last two beats (`BRIDGE_BEATS`, steps 9 to 16) the step sounds every note of a raise's plain pitch
+class as its bridge note, whoever plays it, after its pitch step (Crawford 2026-12-10, plan Task 38d). The move out
 is to the next chord of its section, from its last chord round to its first while another pass follows, and on the
 section's last pass to the first chord of the section after (`SongSection.leavingOut`); after the song's last
-section the break follows, and nothing leaves. `withLeaving` sets the rows when the song is built, each in its
-section's band; the low band has none. Over the sweep's worlds at a hold of 2, 856 rows on 836 chords: `V → vi7`
-321, `I → ii7` 315, `IV → V` 220.
+section the break follows, and nothing leaves. `withLeaving` sets the raises when the song is built, each in its
+section's band; the low band has none. Over the sweep's worlds at a hold of 2, 856 leaving bars on 836 chords: `V →
+vi7` 321, `I → ii7` 315, `IV → V` 220.
 
 `stepNotes` reads it with the engine's own tempo (its transport's `bpm`), the locale's `song` and the pin, and takes
 the note names from its `notes`. In a gap only a soloed robot in its station sounds, and a robot still on its
@@ -921,18 +924,18 @@ ask for it has no pin mark. A tailed line runs past the overlay's 52 columns and
 The chord line under it (roadmap 101; its form since roadmap 102, the spec's §1.14) names the chord playing, read from
 the laid section as `chordAt` reads it (`chordInSection`): its place in the section's chords, the section's type and
 key, the chord's role and name and its eight notes, so a correction by ear can be matched to what is on screen. On a
-bar its leaving row sounds, the line shows that row, the bridge note in slot 5, and ends ` · leaving`:
+leaving bar the line shows the chord's own notes and ends ` · leaving` with each raise, `plain→bridge`:
 
 ```
 chord 2/4 · verse in A · ii7 Bm7 · B F# A D E A E B
-chord 1/4 · verse in A · I A · A E C# B F# A# E B · leaving
-                                                        the leaving row on I's last bar: A# (#1) from I → ii7
+chord 1/4 · verse in A · I A · A E C# B F# F# E B · leaving A→A#
+                                                        I's last bar: on beats 3 and 4 every A sounds A# (#1, I → ii7)
 chord 1/2 · verseOutro A→D · bVII G · D G A B E A E B  a connector searched between two keys: leaving, arriving
 chord held · outro in D · vi7 Bm7 · B F# D A D F# A C#  in a gap: the song's last section on its last chord, its plain row
 chord -                                                 no song
 ```
 
-(Kryndara, `12:68`, pinned `verse:A:I-ii7-V-I`, at Task 38c's code.)
+(Kryndara, `12:68`, pinned `verse:A:I-ii7-V-I`, at Task 38d's code.)
 
 The notes are the recipe's ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#the-recipe)).
 
@@ -981,7 +984,7 @@ three preset worlds (Kryndara `12:68`, Vessport Null `-84:131`, Halcyon Drift `1
 of the 121-world grid, each its opener and one whole setlist, under Classic's bands at `SWEEP_BPM` (100: a hold of 2),
 each section at its own dial and band. It is far too long for a terminal, so it writes
 `scripts/sketch/out/chord-sweep.md` (the folder is ignored by git) and prints the tallies.
-[`chordSweep.ts`](../src/systems/chordSweep.ts) builds it from `songOf` alone, and plays each leaving row as
+[`chordSweep.ts`](../src/systems/chordSweep.ts) builds it from `songOf` alone, and reads each leaving bar's raises as
 `chordInSection` does. The file has, a world at a time:
 
 ```
@@ -991,13 +994,13 @@ song 0 · opener · ending outro
     …
   ↳ chorusIntro in D · V vi7 · needed (no move D → F#7b9)
     0  V      A        A E F# B C# A E F#       bass · fifth · sixth · ninth · third · root · fifth · sixth  I → V  2 colours (admits 2) · distance 1 (admits up to 3)
-      leaving: A E F# B C# A# E F# (bridge #5 from V → vi7)
+      leaving: A → A# on beats 3 and 4: A# E F# B C# A# E F# (bridge #5 from V → vi7)
     1  vi7    Bm7      F# B D A E A E F#        fifth · root · third · seventh · eleventh · seventh · eleventh · fifth  V → vi7  2 colours (admits 2) · distance 1 (admits up to 3)
   chorus in D · III7 IV bV7 vi7 · 3 passes · dial 72 high · key kept
     …
 ```
 
-(Kryndara's opener, `12:68`, at Task 38c.)
+(Kryndara's opener, `12:68`, at Task 38d.)
 
 A line a song (its shape and ending); a line a section (its label, its passes, `doubled` or its ending, a variant
 intro or outro, its dial and band, its key move from the section before and how far round the circle of fifths, and
@@ -1005,28 +1008,29 @@ intro or outro, its dial and band, its key move from the section before and how 
 written, naming the leaving chord and the arriving one; a line a chord (its place, its role, its name, its eight
 notes, the reason on each slot, read off its note against its role's recipe, `passing tone` on a back slot's passing
 tone, the move it came from, its colours and its role's distance, each beside what its section admits); and under a
-chord with a leaving row, the row and the move whose bridge note it plays (`leaving out:` for a section's last
-chord's row into the next). Then **the checks** that failed, seventeen, by world, song, section and chord:
+chord with a leaving bar, its raises, the beats they sound on, the chord as those beats sound it and the move whose
+bridge note it plays (`leaving out:` for a section's last chord's raises into the next). Then **the checks** that
+failed, sixteen, by world, song, section and chord:
 
 - **The row:** eight names, each a letter with one kind of accidental and the row one kind throughout (`eight`,
   `spelling`), of four or five distinct chord tones (`distinct`); every chord-tone slot in its chord's scale and one
-  of its recipe's tones (`scale`, `tone`), a bridge or passing tone left out of these three; the chord's name its
-  role's root in its key, wherever its slot order lays it, and its role's quality's ending (`name`).
+  of its recipe's tones (`scale`, `tone`), a passing tone left out of these three; the chord's name its role's root
+  in its key, wherever its slot order lays it, and its role's quality's ending (`name`).
 - **The walk:** every move in the table (`move`; a connector's first chord read from the chord it leaves); a section of
   more than one pass cycles (`cycle`); every join direct or connected (`join`); a key move within its band and sharing
   a chord (`key`); no chord following itself (`repeat`).
 - **The dial** (Task 37): every role within the distance its section admits (`distance`: its walk's band, a copy's
   source's, a connector's arriving section's); its colours its band's, and its chords holding that many chord tones
-  (`colours`); each leaving row on a move the bridge column holds, at a hold over 1 and outside the low band, the
-  chord's own notes with the bridge notes from slot 5 (`bridge`); and the ladder climbing the row on the same slots as
-  the plain row (`ladder`).
+  (`colours`); and each leaving bar's raises on a move the bridge column holds, outside the low band, its move's
+  degrees in the chord's key whose plain notes the chord plays, at every hold (`bridge`). The `ladder` check went
+  with the leaving row (Task 38d): the ladder climbs the chord's own notes on every bar.
 - **The back slots** (Tasks 38a and 38b): no note twice in slots 5 to 7, and no slot picked off the colours while a
   colour the chord plays is left out (`back`); every passing tone on the scale its chord passes on, none of the
   chord's own tones or its taken-out note, at most one rubbing, and none left out for a root, fifth or third once the
   colours are in (`passing`).
 
 Then **the marks** (every fallback walk and unended outro), and **the tallies**: the counts (connectors by kind, key
-changes, worlds with no key change, fallbacks, unended outros, sections by band, leaving rows by move, chords by slot
+changes, worlds with no key change, fallbacks, unended outros, sections by band, leaving bars by move, chords by slot
 order, back slots kept, passing tones by quality); by section type the songs that play it, its labels and the most
 shared label's share against the spec's 5 % line, and its roles picked, most first, against the 40 % line; and each
 shape's songs in bars, least, median and most. How to read it and strike a reason is on
@@ -1111,24 +1115,25 @@ catalogue's, and these replace them where they differ:
 - **The cost** (measured on 2026-12-07): `songOf` for a world's opener and setlist about 0.8 ms from a cold memo
   (about 24 times the deal's, once a world), the chord a step reads about 0.8 µs (about 3 times `chordRowAt`'s).
 
-**The dial's numbers** (roadmap 102's Gate R4, the dial slice, 2026-12-09, rerun at Tasks 38a to 38c,
+**The dial's numbers** (roadmap 102's Gate R4, the dial slice, 2026-12-09, rerun at Tasks 38a to 38d,
 [its plan's Results](tasks/CHORD_GRAMMAR.md#gate-r4)); they replace Gate R2's sweep line above:
 
-- **The sweep,** 103 worlds and 458 songs at Classic's bands, each section at its own: 0 of seventeen checks failed,
+- **The sweep,** 103 worlds and 458 songs at Classic's bands, each section at its own: 0 of sixteen checks failed,
   no fallback and no unended outro. Sections by band: low 403, mid 1,961, high 936. 1.94 connectors a song (613
   needed, 276 breaths, none lifted or borrowed); 0.43 key changes a song, 15 of 103 worlds with none; the key kept at
   65.8 % of the joins that could move it (`KEY_KEPT_ODDS`, 2/3). No label over 5 % of its type's songs (the most,
   2.2 %) and no role over 40 % of its type's picks (the most, `I` in the outro at 23.2 %). The other twelve themes'
   bands swept with 0 checks failed.
-- **The voicings:** 856 leaving rows on 836 chords. Of 13,503 chords, 7,101 in the recipe's slot order, 1,191 with the
+- **The voicings:** 856 leaving bars on 836 chords. Of 13,503 chords, 7,101 in the recipe's slot order, 1,191 with the
   root and fifth swapped, 4,439 with the upper slots reordered, 772 both. Of the 25,550 back slots whose note the
   chord before held there is one of the new chord's own, 15,658 play it again (61.3 %). 9,253 passing tones in 8,960
   chords (66.4 %); 749 (8.1 %) outside the key's major scale, every one a borrowed chord's.
 - **The cost:** `songOf` for a world's opener and setlist about 2.1 ms (about 2.6 times the recipe slice's), the chord
   a step reads about 1.5 µs a world at a time (about 2 times); the back slots added about 15 % on a world's songs and
   13 % on a step in Task 20's loop. No bar: reported.
-- **In the browser** (looked at, not listened to): every chord line of Kryndara's song 0 and song 1's start found on
-  the sweep's page, leaving rows among them; the pins and the hold edge play as the sweep says; a theme change reaches
+- **In the browser** (looked at, not listened to, on Task 37's code): every chord line of Kryndara's song 0 and song
+  1's start found on the sweep's page, the leaving rows of then among them; the pins and the hold edge play as the
+  sweep says; a theme change reaches
   the playing section's chords at once ([The step](#the-step)). The listen is Gate L's.
 
 **Roadmap 101's gates.** Gate A (the numbers) and Gate B (his listen on the three preset worlds, each ending and the
@@ -1253,7 +1258,7 @@ in `songTables.test.ts`.
   and a written progression through JSON.
 - `src/engine/harmonySystem.test.ts`: the recipe on every role in every key at one and two colours (`voiceChord`,
   `spellChord`, `chordScale`, `chordTones`), the slot order, the back slots kept and picked with their passing tones,
-  the bridge column and the leaving row, the pitch step and the ladder with and without the chord-tone mark
+  the bridge column and its raises (`leavingOf`, `raisedNote`), the pitch step and the ladder with and without the chord-tone mark
   ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#testing)).
 - `src/utils/debugParams.test.ts`: the pin parsed, and read at boot on the dev server alone.
 - `src/engine/songForm.test.ts`: the hold at the edges, the passes and bars, the setlist (the same whichever is asked
@@ -1269,8 +1274,9 @@ in `songTables.test.ts`.
   map, the maps before it, the faded break, JSON); the doubled chorus (the odds, the songs that never double, twice
   the bars); and the pin's `end:` and `double` (every song, both together, where a world opens, an unknown ending).
   Roadmap 102's dial slice: `dialOf` and `bandOf`, every section's dial and band, `chordAt` and the lay reading the
-  env's bands, the bands applied (the walk's reach, the colours, the key move, the breath), the leaving row (its
-  hold, its moves round and out, the break), the slot order and the back slots led round a section's cycle.
+  env's bands, the bands applied (the walk's reach, the colours, the key move, the breath), the leaving bar (its
+  raises at every hold, its moves round and out, the break), the slot order and the back slots led round a section's
+  cycle. `AudioEngine.test.ts`: a leaving bar's last two beats raise a written note, a stepped one and a chair's.
   `songForm.forced.test.ts`: a bridge drawn again until it differs, and a borrowed connector;
   `songForm.pinMemo.test.ts`: a pinned song worked out once a place and pin.
 - `src/engine/songMap.test.ts`: the song map (the same whichever song is asked first, the point odds, a climb, a fall
@@ -1301,6 +1307,6 @@ in `songTables.test.ts`.
   songs; `src/engine/songForm.fallback.test.ts`: a fallback walk marked through to the sweep. Since roadmap 102 the
   `lifecycleSim.test.ts` grid pass also holds that every bar of a connector has its neighbour's players out.
 - `src/components/debug/hudLines.test.ts`: the `?debug` song line (its tails and its pin marks), the chord line (its
-  leaving tail among them) and the busy line.
+  leaving tail with its raises among them) and the busy line.
 - The song's share on the bus is tested in `AudioEngine.floor.test.ts` and `busLifts.test.ts`
   ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#the-songs-share-the-master-fade-roadmap-101)).

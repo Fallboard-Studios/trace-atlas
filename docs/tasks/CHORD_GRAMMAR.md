@@ -3079,7 +3079,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
     reading one rule, the leaving row on its bar, the pin, the tempo edge, the theme change) those tasks did not move;
     the docs' examples are the probe's on Task 38c's code. Not redone; his call at Gate R4.
 
-- [ ] **Task 39a: the docs brought to Task 38d, CLAUDE.md's reference lines on his word**
+- [x] **Task 39a: the docs brought to Task 38d, CLAUDE.md's reference lines on his word**
 
   **Description:** Every live doc Task 39 wrote on the leaving row, brought to the raise: the spec's §1.9 (the back
   slots no longer hold bridge notes), §1.11 rewritten (where a raise sounds: the last two beats of a chord's last
@@ -3093,7 +3093,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every documented name spot-checked against the shipped source; no live doc says a bridge note takes a slot.
+  - [x] Every documented name spot-checked against the shipped source; no live doc says a bridge note takes a slot.
 
   **Verification:** manual review; links and anchors resolve.
 
@@ -3103,6 +3103,34 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `docs/reference/CHORD_GRAMMAR_SHEET.md`, `CLAUDE.md` (on his word)
 
   **Estimated scope:** S (docs only)
+
+  **As built:** on `feature/chord-dial`, one commit after Task 38d's; CLAUDE.md not touched (its two lines below wait
+  for his word).
+  - **`HARMONY_SYSTEM.md`:** the status line; the slots (no slot holds a bridge note; a passing tone the only slot
+    marked false); "The bridge column and the leaving row" renamed **"The bridge column and the raise"** (its anchor
+    with it, the four links to it rewritten), with his words, `leavingOf`'s raises, the laying, `chordAt` at every
+    hold, `stepNotes`' two beats and `raisedNote`; the API block (`leavingOf`'s new type, `raisedNote`); the ladder
+    and the pitch step (passing tones only); "Chords by section"; the tests and the debug display; the numbers.
+  - **`SONG_SYSTEM.md`:** the words (a leaving bar), "The leaving row" as **"The leaving bar"**, the chord line's
+    example (the probe's line, Kryndara pinned `verse:A:I-ii7-V-I`: `I A · A E C# B F# F# E B · leaving A→A#`), the
+    sweep's excerpt from this run, its leaving line, sixteen checks, `bridge` at every hold, the tally line, the
+    Gate R4 numbers and the tests.
+  - **`MELODY_SYSTEM.md`:** indices 5 to 7 hold no bridge note; the raise acts on whatever index plays the plain note
+    (most often index 0, the root); the event fields' order (the raise after the pitch step); the ladder.
+  - **The sheet:** the code's names, the words, the bridge column paragraph, the slot rules, the excerpt, the
+    `bridge tone` reason (none since Task 38d), the leaving line, sixteen checks, the tallies and the pin's line (no
+    "pin at 80 or over": a hold of 1 raises too).
+  - **The spec:** the status, the words (a bridge note, not a bridge tone), §1.2's diagram, §1.9, §1.11 rewritten (his
+    words and his three readings, the drafted form kept as history), §1.14's and §1.15's examples and "As built"
+    notes, §2's file notes, §3's two lines, §4's `BuiltChord.leaving`, `leavingOf`, `raisedNote` and `chordAt`, §5.1,
+    §5.3's hold-edge run noted, §5.5's two lines, §6's order, A18 and Q10 with his answer of 2026-12-10, and §8 (the
+    header, §1.11's item with Task 38d's moves past the description, §1.14's, §1.15's sixteen checks).
+  - **Past the Files:** `docs/todo/roadmap.md`'s roadmap 102 Open entry (Tasks 32 to 39a, the raise, sixteen checks,
+    the fill-ins to 38d).
+  - **For CLAUDE.md, shown to him and not committed:** the HARMONY_SYSTEM line's "the bridge column and the leaving
+    row on a chord's last bar" to "the bridge column and its raise on the last two beats of a chord's last bar", and
+    the SONG_SYSTEM line's "the chord of a measure (`chordAt`, its leaving row on a hold's last bar)" to "the chord of
+    a measure (`chordAt`, its raises on a hold's last bar)".
 
 ### Checkpoint F = Gate R4: the bands and the bridge notes (stop)
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean. (Clean at Task 39, 35b3e244;
