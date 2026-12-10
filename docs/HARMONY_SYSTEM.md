@@ -8,15 +8,15 @@ each role in that key is one chord built by the recipe ([SONG_SYSTEM.md](SONG_SY
 grammar). Every section starts on its first chord, and a chord lasts the section's hold: 1, 2 or 4 bars, by the tempo
 on the section's first bar.
 
-**Status (roadmap 102, the dial slice, the plan's Tasks 32 to 38d on `feature/chord-dial`).** Every chord is built
-by `voiceChord` ([the spec](specs/CHORD_GRAMMAR.md)'s §1.9 to §1.11): its colours are its section's band's (Task
+**Status (roadmap 102, the dial slice, the plan's Tasks 32 to 38e on `feature/chord-dial`).** Every chord is built
+by `voiceChord` ([the spec](specs/CHORD_GRAMMAR.md)'s §1.9 and §1.10): its colours are its section's band's (Task
 33), its five front slots are laid in an order its song draws (Task 36a), and its three back slots keep notes of the
-chord before and pick the rest from its colours, its passing tones and its triad (Tasks 38a to 38c). On the last two
-beats of a chord's last bar, where its move has a bridge note, every note that would sound the plain note that bridge
-note raises sounds raised (Tasks 35, 38d); no slot holds a bridge note. The twelve-row chord
-table and the stepping stone that moved its rows to a key went at the recipe slice (Task 26); the rows survive below
-only as [worked examples](#worked-examples-the-old-twelve-rows). The dial slice is Gate R4's to read; a strike is an
-edit to a constant, the recipe table or the bridge column.
+chord before and pick the rest from its colours, its passing tones and its triad (Tasks 38a to 38c). A chord plays
+its own eight notes for all of its bars: the bridge column, built at Tasks 35 and 38d, was struck whole at Gate R4
+(Crawford, 2026-12-10; Task 38e; [the spec's §1.11](specs/CHORD_GRAMMAR.md#111-the-bridge-column-struck)). The
+twelve-row chord table and the stepping stone that moved its rows to a key went at the recipe slice (Task 26); the
+rows survive below only as [worked examples](#worked-examples-the-old-twelve-rows). The dial slice is Gate R4's to
+read; a strike is an edit to a constant or the recipe table.
 
 **This is a distinct clock from each locale's own visual day/night cycle** (a flat, universal `DAY_DURATION_MS`
 real-world duration, wall-clock-driven from that locale's own `dayStartTimestamp`, see `src/constants/time.ts`). The
@@ -98,8 +98,7 @@ its draws and the chord before it.
   mid choruses of a song match. An intro that plays the chorus's progression takes one whatever its band (the low
   band's, its plainer voicing); a connector takes the colours of the section it leads into; the ending chorus the
   chorus's draw at the outro's band. With no song, two (`NO_SONG_COLOURS` in `songForm.ts`).
-- **Slots 5 to 7 are the back slots,** for colour and passing tones ([The back slots](#the-back-slots)). A bridge
-  note takes no slot: it raises a note as it sounds ([The bridge column and the raise](#the-bridge-column-and-the-raise)).
+- **Slots 5 to 7 are the back slots,** for colour and passing tones ([The back slots](#the-back-slots)).
 - **Every slot is marked** chord tone or not (`BuiltChord.tones`, eight booleans): a passing tone is marked `false`,
   every other slot `true`. The chairs' ladder and the pitch step read the marks ([The ladder](#the-ladder)).
 - **The name** is the root as spelt plus the quality's ending (`QUALITY_SUFFIX`): none for major, `maj7`, `m7`, `7`,
@@ -199,46 +198,6 @@ passing tones in the key for diatonic chords".
 - **Over the sweep's worlds** (Task 38c): 9,253 passing tones in 8,960 of 13,503 chords (66.4 %); 749 of them (8.1
   %) off the key's major scale, every one a borrowed chord's (`bV7`, `bVII`, `bVI`, `bIII`, `VI`).
 
-## The bridge column and the raise
-
-The spec's §1.11, built at Task 35 and moved onto the raise at Task 38d. A move between two roles may carry **bridge
-notes**: degrees of the key, written by hand in the bridge column (`BRIDGE_NOTES` in `chordRoles.ts`), never drawn.
-The first cut: `IV>V` takes `#4`, `V>vi7` `#5`, `I>ii7` `#1`, each the root of the chord being left, raised.
-
-Crawford, 2026-12-10 (plan Task 38d): "Instead of having the raised note as an option to play regularly, it should
-instead alter any occurrence of the unraised note during the last two beats of the last measure of the first chord."
-So a bridge note takes no slot. On the last two beats of a chord's last bar it raises the plain note wherever it
-sounds.
-
-- **`leavingOf(chord, key, next, band)`** gives a chord's raises when it moves to the role `next` of `key`. For each
-  of the move's degrees, a `BridgeRaise` `{ plain, bridge }` (`src/types/song.ts`): `bridge` is the degree as
-  `bridgeNote` spells it in `key`, and `plain` is the degree without its sign, spelt the same way. So `IV>V` in C
-  raises F to F♯. A raise whose plain note is none of the chord's eight, by pitch class, is dropped, since every note
-  a step sounds is one of the chord's. None at the low band, and none for a move the column does not hold (read by
-  value, so a move named `constructor` is none). The chord's notes and marks are untouched.
-- **`bridgeNote(degree, key)`** spells a degree from its letter, counted from the tonic's, with the accidental its
-  pitch needs; where that is not clean, the key side's plain name. `#4` in C is F♯, in B F (not E♯); `#5` in A is F
-  (not E♯).
-- **The raises are laid on a song** by `withLeaving` (`songWalks.ts`), in `songOf`'s build (not on the setlist's own
-  draws, which build songs only to tell them apart). A chord's move out is to the next chord of its section; a
-  section's last chord has two: round to its first chord on every pass but the last (its own `leaving`, laid only
-  where the section plays more than one pass), and out to the first chord of what follows on its last pass
-  (`SongSection.leavingOut`; none on a song's last section, where the break follows). A move into another key is named
-  in the key being left (`roleIn`), and is none where the chord moved to is no role of it. The column is keyed on
-  roles as written, so `IV>V7` has no bridge note though `IV>V` has.
-- **`chordAt` carries the raises on the last bar of its chord's hold, at every hold** (at 1, under 80 BPM, every bar
-  is a last bar): `PlayedChord.leaving` is then the raises, and its notes and tones are the chord's own. On any other
-  bar there is no `leaving`. The hold is the one the section was laid at; a measure before a section's first bar is
-  none of its bars, so it carries none.
-- **`stepNotes` sounds them** on the bar's last `BRIDGE_BEATS` beats (2, `constants/index.ts`): steps 9 to 16 of a
-  bar of four. A note whose pitch class is a raise's plain note sounds as its bridge note, whoever plays it (its own
-  melody, a group's part, a chair), after its pitch step. Only a note struck on those beats is raised; one struck
-  before them that still rings keeps its pitch. **`raisedNote(note, octave, raises)`** carries the octave where a
-  raise crosses C: B4 raised to C sounds C5 (`#1` in B).
-- **Over the sweep's worlds** (Gate R4, 100 BPM, Classic, rerun at Task 38d): 856 leaving bars on 836 chords: `V →
-  vi7` 321, `I → ii7` 315, `IV → V` 220. With the first cut each role starts one move, so a last chord that leaves
-  both ways (round its cycle and out of its section) has the same raise both ways.
-
 ## Spelling
 
 All five recipe tones are spelt together by `spellChord` (the spec's §1.10), so a chord's spelling and its name are
@@ -261,7 +220,7 @@ the same at either number of colours:
   (Gate R3, Task 31), whose passing flat thirteenth `Bb` keeps its flat too. `pitchClass` reads either spelling, so a
   `B#` names a chord on C wherever a class is compared.
 - **A back slot** takes the name its tone has in the front, a kept note the new chord's spelling; a passing tone is
-  spelt as above. A bridge note is spelt by `bridgeNote` ([The bridge column and the raise](#the-bridge-column-and-the-raise)).
+  spelt as above.
 
 ## API
 
@@ -320,19 +279,6 @@ export function voiceChord(
 export interface SlotOrderOdds { rootFifth: number; upper: number; }
 export function slotOrder(role: string, key: KeyName, colours: 1 | 2, draws: readonly [number, number],
   odds: SlotOrderOdds, before?: Pick<BuiltChord, 'notes'>): number[];
-
-// A bridge column degree (`#4`) spelt in `key` (§1.11). Throws on a degree it cannot read.
-export function bridgeNote(degree: string, key: KeyName): string;
-
-// The raises `chord` carries on its hold's last bar when it moves to `next` in `key` at `band` (§1.11, Task 38d), or
-// undefined: each of the move's degrees as { plain, bridge }, those whose plain note the chord plays. `bridges` is
-// BRIDGE_NOTES unless a test hands a fixture.
-export function leavingOf(chord: Pick<BuiltChord, 'role' | 'notes'>, key: KeyName, next: string,
-  band: DialBand, bridges?: Readonly<Record<string, readonly string[]>>): BuiltChord['leaving'];
-
-// `note` in `octave` as the last two beats of a leaving bar sound it (Task 38d): its raise's bridge note where its
-// pitch class is a raise's plain note, the octave carried across C; else the note untouched.
-export function raisedNote(note: string, octave: number, raises: readonly BridgeRaise[]): SteppedNote;
 
 // A neighbour in the palette (the melody journey's pitchStep): `pitchStep` places from palette[noteIndex] through the
 // palette's distinct pitch classes, C to B, the octave carried across the ends. A result outside `octaveRange` takes
@@ -409,20 +355,16 @@ G# (B)`.
 // chordAt → chordInSection: worked out on every call from the song and the measure — never stored, never incremented.
 const bar = Math.max(0, measure - laid.start);
 const chord = section.chords[Math.floor(bar / laid.hold) % section.chords.length];
-// On the last bar of a hold, any hold: its raises, or on the section's last pass its last chord's raises out.
 ```
 
 - **Every section starts on its first chord,** and a pass starts it again.
 - **A chord lasts the section's hold:** 1 bar under 80 BPM, 2 from 80 to under 160, 4 from 160, read from the tempo
   on the section's first bar and kept to its last (`holdFor`, [SONG_SYSTEM.md](SONG_SYSTEM.md#a-sections-length-the-hold-and-the-passes)).
-  From 40 BPM up a chord lasts 3 to 6 seconds.
-- **On the last bar of a hold, at every hold,** a chord with raises carries them (`chordInSection`; [The bridge column
-  and the raise](#the-bridge-column-and-the-raise)): its own, or on the section's last pass its last chord's raises
-  out. Its notes stay its own; the step raises the plain note on the bar's last two beats.
+  From 40 BPM up a chord lasts 3 to 6 seconds, the same eight notes on every bar of it.
 - **A measure past the section playing** is read from the sections to come, laid out as the forecast lays them, so a
   note announced early and the first step of a new section get the same chord whichever runs first, the engine or
   the lifecycle's tick.
-- **In a song's gap** the chord is the last one the song played, its plain row. **With no song** (no locale) it is
+- **In a song's gap** the chord is the last one the song played. **With no song** (no locale) it is
   `I` in C at two colours, `C G E D A D A F`.
 
 **Important:** the chord is a pure function of the song and the measure. A late or lost firing cannot leave the chord
@@ -470,7 +412,6 @@ events.forEach(({ robotId, event }) => {
 - Store note indices (0-7) in robot melodies, and a key and roles in a written progression
 - Build every chord of a song through `voiceChord` (by way of `chordOf`), from its role, key, colours, the chord
   before it and its song's draws
-- Write a bridge note as a degree of the key in `BRIDGE_NOTES`, never as a letter
 - Read the chord at playback time, for the measure of the note's own callback time (`positionAt(time)`), through
   `chordAt`, with the theme's bands
 - Hand the chord's `tones` to anything that walks its notes (the ladder, the pitch step)
@@ -522,12 +463,7 @@ at both colours, led and not, on draws across the range (none twice, the kept sh
 tones** (Tasks 38b and 38c): in the scale, off the recipe, not taken out, at most one rubbing, marked, spelt cleanly; a
 diatonic chord's in its key and a borrowed chord's in its own scale. **The slot order** (Task 36a): an order read,
 the front a permutation of the recipe's, nothing else moved; `slotOrder`'s odds, its even pick and its shared-note
-pick. **The bridge column** (Tasks 35, 38d): `leavingOf`'s raises (the three first cuts, none at low or off the
-column, a fixture degree whose plain note the chord lacks dropped, fixture tables of two notes, every first cut in
-every key at both colours, the chord left untouched), `raisedNote` (a note of the plain's pitch class raised, any
-other untouched, the octave carried both ways across C, a sharp spelt plainly) and `bridgeNote` over every degree in
-every key.
-`spellChord`: the spec's cases (G♭ major, F♯ minor 7, the white roots, a tie by the key, C a flat key, no double
+pick. `spellChord`: the spec's cases (G♭ major, F♯ minor 7, the white roots, a tie by the key, C a flat key, no double
 accidental, the ninth's and eleventh's letters, the flat ninth's, the key side when neither is clean), and one kind of
 accidental a row but a flat ninth. `chordScale`: dorian, major, mixolydian and phrygian dominant, and a root past B.
 `chordTones`: each quality's recipe in order. `chordLadder`: four or five rungs on every voiced chord, a class held
@@ -540,14 +476,12 @@ over the grid ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-runs-and-the-gates)).
 
 `processMelodyStep` and `stepNotes` take a `MusicPosition`, so a test plays any measure and step directly, with no
 transport (`src/engine/AudioEngine.test.ts`'s `atStep(step, measure)` helper builds one); a note is pitched from the
-section's chord, the first step of a new section from its first chord, and on a leaving bar's last two beats a
-written note, a stepped one and a chair's on the plain note sound the bridge note (on its first two beats, and on
-the bar before, they do not).
+section's chord and the first step of a new section from its first chord.
 
 **Debug display:** with `?debug` on, the overlay's song line shows the section and its hold, and the chord line under
 it the chord playing: its place in the section's chords, the section's type and key, the role and its name and the
-eight notes, as `chord 2/6 · verse in G · bV7 C#7 · C# G# B F F B F# C#`, and on a leaving bar ` · leaving` and
-its raises last, ` · leaving A→A#` ([SONG_SYSTEM.md](SONG_SYSTEM.md#seeing-it-the-debug-line)). On the dev server `?pin=` plays a
+eight notes, as `chord 2/6 · verse in G · bV7 C#7 · C# G# B F F B F# C#`
+([SONG_SYSTEM.md](SONG_SYSTEM.md#seeing-it-the-debug-line)). On the dev server `?pin=` plays a
 typed written progression where it is asked for, `pin=verse:A:vi7-ii7-V-I` ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-pin)).
 From the console:
 ```typescript
@@ -555,7 +489,7 @@ import { getCurrentMeasure } from '../engine/beatClock';
 import { chordAt } from '../engine/songForm';
 const chord = chordAt(locale.song, getCurrentMeasure(), { bpm, worldKey, bands });
 console.log('Its chord:', chord.role, chord.name, 'its notes:', chord.notes, 'its chord tones:', chord.tones,
-  'leaving:', chord.leaving, 'its order:', chord.order);
+  'its order:', chord.order);
 ```
 
 ## Performance
@@ -566,9 +500,8 @@ console.log('Its chord:', chord.role, chord.name, 'its notes:', chord.notes, 'it
 - `chordAt` steps the song from the section playing; it lays a section out only for a measure past it. The chords
   are voiced once a song, when `songOf` works it out (memoised per world, theme and pin, up to `SONG_MEMO_MAX` songs):
   about 2.1 ms for a world's opener and setlist at Task 38, 2.6 times the recipe slice's (the slot order added about
-  45 % to a song in Task 36a's own pair; the dial, the cycles and the leaving rows, raises since Task 38d, the rest),
-  and about 15 % more with
-  Tasks 38a and 38b
+  45 % to a song in Task 36a's own pair; the dial, the cycles and the bridge column, since struck, the rest), and
+  about 15 % more with Tasks 38a and 38b
 - `voiceChord` spells a role's front once a key and colours (`FRONTS`, at most the roles × twelve keys × two)
 - No callback of its own on the transport, and no iteration over robot arrays when the chord changes
 

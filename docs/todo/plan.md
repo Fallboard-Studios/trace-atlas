@@ -33,7 +33,8 @@ Stage 5, is the one idea put in as a stage since: his decision of 2026-12-07.
 - Roadmap [102](roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own). **The chord
   grammar** — a world's chords built from rules in keys of their own: a moves table of roles a seed walks, a voicing
   recipe per quality, every section in a key drawn from the one before, the small sections as connectors, the song map
-  as the dial, a written bridge column; Crawford's decision of 2026-12-07 at the close of the catalogue, which hands
+  as the dial (a written bridge column too, struck whole at Gate R4 on 2026-12-10); Crawford's decision of 2026-12-07
+  at the close of the catalogue, which hands
   it the batches, the 28 aim and the row tidy (roadmap
   [101](roadmap.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)'s
   Open list) and backlog [7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)'s

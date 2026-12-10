@@ -12,14 +12,13 @@ the git history.
   [the spec](../specs/CHORD_GRAMMAR.md), §1.3 to §1.15, and where the build moved from it, its
   [§8, "As built"](../specs/CHORD_GRAMMAR.md#8-as-built). The plan and its Results:
   [docs/tasks/CHORD_GRAMMAR.md](../tasks/CHORD_GRAMMAR.md).
-- The code: the roles table is `ROLES` and the bridge column `BRIDGE_NOTES` in
+- The code: the roles table is `ROLES` in
   [src/data/chordRoles.ts](../../src/data/chordRoles.ts); the walk, the keys and the joins are in
   [src/engine/chordWalk.ts](../../src/engine/chordWalk.ts); the dial is `dialOf` and `bandOf` in
-  [src/engine/songForm.ts](../../src/engine/songForm.ts); the recipes, the spelling, the scales, the slot order, the
-  passing tones and the raises are in [src/engine/harmonySystem.ts](../../src/engine/harmonySystem.ts)
-  (`RECIPES`, `spellChord`, `SCALES`, `slotOrder`, `passingScale`, `TAKEN_OUT`, `leavingOf`, `raisedNote`), and a
-  section's chords are voiced by `chordOf` and given their raises by `withLeaving` in
-  [src/engine/songWalks.ts](../../src/engine/songWalks.ts); the numbers are the chord grammar block of
+  [src/engine/songForm.ts](../../src/engine/songForm.ts); the recipes, the spelling, the scales, the slot order and
+  the passing tones are in [src/engine/harmonySystem.ts](../../src/engine/harmonySystem.ts)
+  (`RECIPES`, `spellChord`, `SCALES`, `slotOrder`, `passingScale`, `TAKEN_OUT`), and a section's chords are voiced by
+  `chordOf` in [src/engine/songWalks.ts](../../src/engine/songWalks.ts); the numbers are the chord grammar block of
   [src/constants/index.ts](../../src/constants/index.ts); the sweep is
   [src/systems/chordSweep.ts](../../src/systems/chordSweep.ts).
 
@@ -40,8 +39,6 @@ the git history.
   how often a join breathes.
 - **A passing tone** is a note off the chord, in one of its back slots: from the key's scale on a chord the key owns,
   from the chord's own on a borrowed one.
-- **A leaving bar** is the last bar of a chord's hold when its move out has a bridge note. On its last two beats the
-  bridge note raises its plain note wherever it sounds: `IV` in C going to `V` sounds every F as F#.
 
 ## The roles table
 
@@ -74,15 +71,9 @@ sevenths. `III7`'s flat nine, written by hand on the stepping stone "for now", w
 Gate R3 (Crawford, 2026-12-08) as a quality of its own, dominant 7 flat 9: F♮ in C's E7♭9, its second colour. The
 walk hears it as the dominant 7 it is built on, so `III7` of G is `II7` of A to a key move or a join, as before.
 
-**The bridge column** (`BRIDGE_NOTES`), written on a move, not a role, as degrees of the key: `IV → V` takes `#4`,
-`V → vi7` takes `#5`, `I → ii7` takes `#1`, each the root of the chord being left, raised. A chord making one of these
-moves has a **leaving bar**, the last bar of its hold at every hold, in the mid and high bands (never the low). On
-that bar's last two beats every note that would sound the plain note (the degree without its sign) sounds the bridge
-note instead, whoever plays it; the chord's own notes stay as they are, and no slot holds the bridge note. The move
-out is to the next chord of its section; from its last chord, round to its first while another pass follows, and on
-its last pass out to the next section's first. So `IV` in C going to `V` sounds F as F# on its last two beats, `V`
-going to `vi7` G as G#, `I` going to `ii7` C as C#. Over the sweep's worlds at 100 BPM, 856 leaving bars on 836
-chords: `V → vi7` 321, `I → ii7` 315, `IV → V` 220.
+There is no bridge column. One was built (a note raised a half step on the way out of `IV → V`, `V → vi7` and
+`I → ii7`) and struck whole at Gate R4 (Crawford, 2026-12-10): every note of a chord is its own for all of its bars.
+The spec's [§1.11](../specs/CHORD_GRAMMAR.md#111-the-bridge-column-struck) keeps the record.
 
 ## The numbers
 
@@ -170,8 +161,6 @@ fifth and third. So `I` in C, with no chord before, is `C G E D A D A F` at two 
   its quality takes out (`TAKEN_OUT`: a sus chord's third). So in C `IV` passes on B and E, `V` on C and F, `bVII`
   (borrowed, its own B♭ major) on E♭ and A. Two chords in three play one; the 8 % outside the key are all borrowed
   chords'.
-- **No slot holds a bridge note.** On a leaving bar's last two beats the bridge note raises its plain note as it
-  sounds (the bridge column above).
 - **The ladder** the chairs walk and a pitch step are built from the chord tones alone: a passing tone is marked off
   the chord, never a rung.
 - **Every chord tone is in the chord's own scale** (the last column). The one altered chord is `III7`'s flat nine, in
@@ -193,7 +182,7 @@ accidental a row, but a flat ninth keeps its flat over a sharp third: `III7` in 
 `npm run sketch:chords` writes `scripts/sketch/out/chord-sweep.md` (the folder is ignored by git) and prints the
 tallies. It sweeps the three preset worlds and the first hundred grid worlds, each its opener and one setlist, under
 Classic's bands at 100 BPM (a hold of 2), each section at its own dial and band. Each world is a `## <x>:<y>`
-heading, then its songs. The start of Kryndara's (`12:68`), from Task 38d's run (2026-12-10):
+heading, then its songs. The start of Kryndara's (`12:68`), from Task 38e's run (2026-12-10):
 
 ```
 song 0 · opener · ending outro
@@ -204,7 +193,6 @@ song 0 · opener · ending outro
     3  I      D        D A F# E F# A E G        bass · fifth · third · ninth · third again · fifth · ninth · passing tone  IV → I  1 colour (admits 1 or 2) · distance 0 (admits up to 2)
   ↳ chorusIntro in D · V vi7 · needed (no move D → F#7b9)
     0  V      A        A E F# B C# A E F#       bass · fifth · sixth · ninth · third · root · fifth · sixth  I → V  2 colours (admits 2) · distance 1 (admits up to 3)
-      leaving: A → A# on beats 3 and 4: A# E F# B C# A# E F# (bridge #5 from V → vi7)
     1  vi7    Bm7      F# B D A E A E F#        fifth · root · third · seventh · eleventh · seventh · eleventh · fifth  V → vi7  2 colours (admits 2) · distance 1 (admits up to 3)
   chorus in D · III7 IV bV7 vi7 · 3 passes · dial 72 high · key kept
     0  III7   F#7b9    F# C# A# G E E F# G      bass · fifth · third · flat ninth · seventh · seventh · root · flat ninth  vi7 → III7  2 colours (admits 2) · distance 3 (admits up to 3)
@@ -223,26 +211,21 @@ song 0 · opener · ending outro
   (`first pick` where none), then its colours and its role's distance, each beside what its section admits. A slot's
   reason is read off its note, against its role's recipe in the key: the recipe tone it plays (`root`, `fifth`,
   `third`, `fourth`, `seventh`, `ninth`, `flat ninth`, `sixth`, `eleventh`), `bass` for the root in slot 0, `third
-  again` (or `fourth again`) for slot 4 at one colour, `passing tone` for a back slot playing one, `bridge tone` on a
-  slot marked off the chord that is no passing tone (none since Task 38d, when bridge notes left the slots), `off the
-  chord` for a note none of the recipe's tones is. The front reads as the slot order laid it (`fifth · root` where
-  the two swapped), and the back as kept and picked.
-- **A leaving line** under a chord with a leaving bar: `leaving:` round its section, `leaving out:` into the next
-  section; the raise (`G → G#`), the beats it sounds on, the chord's notes as those beats sound them, and the bridge
-  note and move it plays.
-- **## Checks:** sixteen. A row of eight notes (`eight`), spelt with one kind of accidental (`spelling`), four or
+  again` (or `fourth again`) for slot 4 at one colour, `passing tone` for a back slot playing one, `off the chord` for
+  a note none of the recipe's tones is. The front reads as the slot order laid it (`fifth · root` where the two
+  swapped), and the back as kept and picked.
+- **## Checks:** fifteen. A row of eight notes (`eight`), spelt with one kind of accidental (`spelling`), four or
   five distinct chord tones (`distinct`), every chord-tone slot in its chord's scale (`scale`) and one of its recipe's
   tones (`tone`), its name its role's root and quality's ending (`name`); every move in the table (`move`), every
   section of more than one pass a cycle (`cycle`), every join direct or connected (`join`), every key move within its
   band and sharing a chord (`key`), no chord repeating the one before it (`repeat`); every role within the distance its
-  section admits (`distance`), its colours its band's (`colours`), every leaving bar's raises the column's, at every
-  hold and outside the low band (`bridge`); no note twice in the
+  section admits (`distance`), its colours its band's (`colours`); no note twice in the
   back slots and no colour left out for a plainer pick (`back`); every passing tone on the scale its chord passes on,
   none of its own tones or its taken-out note, at most one rub (`passing`). Each failure is listed by world, song,
   section and chord, or `None failed.`
 - **## Marks:** every fallback and unended outro, by world, song and section, or `None.`
 - **## Tallies:** the connectors a song by why, the key changes a song and the worlds with none, the fallbacks, the
-  sections by band, the leaving bars by move, the chords by slot order, the back slots kept, the passing tones by
+  sections by band, the chords by slot order, the back slots kept, the passing tones by
   quality; a type's written progressions against the 5 % line (no label in more than 5 % of its type's songs); a
   type's roles against the 40 % line (no role more than 40 % of its type's picks); each shape's songs in bars.
 
@@ -266,7 +249,6 @@ Strike a reason, not a note. Each kind of strike is one edit, on the slice's bra
 | Too many sections in one band, or a band edge in the wrong place | `DIAL_BANDS`; a type's lean in `MAP_ROWS` (`songTables.ts`), which moves its dial against the others' |
 | A band reaching too far from home, or not far enough | `DISTANCE_BY_BAND` |
 | A band's chords too plain or too rich | `COLOURS_BY_BAND` |
-| A bridge note that reads wrong, or a move that should carry one | The move's row in `BRIDGE_NOTES` (`chordRoles.ts`) |
 | The voicings moving about too much, or too little | `SLOT_ORDER_ODDS` (the front's order), `BACK_KEPT_ODDS` (the back slots kept) |
 | A passing tone that breaks a chord's colour | The scale it passes on (`passingScale`: the key's for a diatonic chord, its own for a borrowed one) or its quality's taken-out note (`TAKEN_OUT`) |
 
@@ -299,9 +281,6 @@ and the world opens on what you pinned:
 - **Several parts,** separated by commas, open on the first: `pin=verse:A:vi7-ii7-V-I,end:fade`. `end:thin`,
   `end:fade` and `double` work as before.
 - **`?debug` shows what is playing:** the chord line `chord 2/4 · verse in A · ii7 Bm7 · B F# D A …` (the place, the
-  section and key, the role and its name, the notes; a connector that switches names both keys, `verseOutro A→D`;
-  on a leaving bar the chord's own notes and each raise, `chord 1/4 · verse in A · I A · A E C# B F# F# E B · leaving
-  A→A#`), and the
-  song line ends ` · pin verse:A:vi7-ii7-V-I` on a pinned section.
-- **A pinned section plays at its own band's colours** and leaves where its moves have bridge notes, at every tempo;
-  the band's distance does not bind it.
+  section and key, the role and its name, the notes; a connector that switches names both keys, `verseOutro A→D`),
+  and the song line ends ` · pin verse:A:vi7-ii7-V-I` on a pinned section.
+- **A pinned section plays at its own band's colours;** the band's distance does not bind it.

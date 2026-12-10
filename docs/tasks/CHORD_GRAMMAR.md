@@ -28,8 +28,7 @@ guardrail (the bridge note's raise) and Task 38d (a bridge note raises the plain
 in place of the leaving row; built, the sweep rerun into "Gate R4"), then Task 39a (the docs brought to it) and
 Checkpoint F's checks again (clean); then, opening his Gate R4 read the same day, his first strike: the bridge notes
 removed whole (CLAUDE.md's guardrail first, 029c65d3; Task 38e the code, built, the sweep rerun into "Gate R4" and
-Checkpoint F's checks again; Task 39b the docs; Results "Gate R4 decisions"); next, Task 39b, then the rest of his
-read.**
+Checkpoint F's checks again; Task 39b the docs, done; Results "Gate R4 decisions"); next, the rest of his read.**
 Before that:
 Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
@@ -3227,7 +3226,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   marked false (14 failed in those and `melodyRegistry`), and `slotReasons` naming a passing tone off the chord (10
   failed in `chordSweep`). The sweep rerun: Results, "Gate R4".
 
-- [ ] **Task 39b: the docs with no bridge notes**
+- [x] **Task 39b: the docs with no bridge notes**
 
   **Description:** every live doc that describes the bridge column or its raise, brought to none.
   `HARMONY_SYSTEM.md`: "The bridge column and the raise" goes, with the links to it, its API lines, the ladder's
@@ -3243,7 +3242,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] No live doc says a chord plays a bridge note; every documented name spot-checked against the source.
+  - [x] No live doc says a chord plays a bridge note; every documented name spot-checked against the source.
 
   **Verification:** manual review; links and anchors resolve.
 
@@ -3254,6 +3253,46 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 
   **Estimated scope:** S (docs only)
 
+  **As built:** on `feature/chord-dial`, one commit after Task 38e's (ac82061c).
+  - **`HARMONY_SYSTEM.md`:** the status line (Tasks 32 to 38e; the column built and struck, linked to the spec's
+    §1.11); "The bridge column and the raise" removed whole with the three links to it; the back slots' and the
+    spelling's bridge sentences; the API block's `bridgeNote`, `leavingOf` and `raisedNote`; "Chords by section" (no
+    raises; a chord's eight notes the same on every bar of it); the DO rule on `BRIDGE_NOTES`; the tests, the
+    engine's tests, the debug line and its console snippet; the performance line names the column "since struck".
+  - **`SONG_SYSTEM.md`:** the file table's `BRIDGE_NOTES`, `PlayedChord`, `withLeaving` and the bridge functions; the
+    words' leaving bar; "The chord" (a `BuiltChord`, no leaving-bar paragraph); the pinned type; the chord line's
+    examples, rerun on Task 38e's code (a scratchpad `vite-node` probe on Kryndara pinned `verse:A:I-ii7-V-I`: the
+    three lines kept match it to the note, the leaving line and its gloss removed); the sweep's excerpt and its
+    line-by-line description (Task 38e's run, no leaving line); fifteen checks; the tallies; the dial's numbers (no
+    leaving bars; rerun at Tasks 38a to 38e); the table's rules and constants; the tests.
+  - **`MELODY_SYSTEM.md`:** the index paragraph, the event fields' order and the ladder lose the raise.
+  - **The sheet:** the code pointers; the words' leaving bar; the bridge column paragraph, now two lines saying there
+    is none and linking the spec's record; the slot rules; the sweep excerpt (Task 38e's run); the reasons (no `bridge
+    tone`); the leaving line; fifteen checks; the tallies; the strike row; the pin's chord-line example and its
+    "leaves where its moves have bridge notes".
+  - **The spec:** the status; the words (a bridge note named once, as struck); §0's table, §1.2's diagram and
+    §1.4's column (past tense); §1.9's last sentence; **§1.11 rewritten as "The bridge column, struck"**, a short
+    record: as drafted, built (Task 35), moved (Task 38d, his words), struck (Gate R4, his words); §1.14's and §1.15's
+    examples and "As built" notes from Task 38e's code; §1.15's checks and slice line; §2's file notes; §3's three
+    lines; §4's `BRIDGE_NOTES`, `BuiltChord.leaving`, `leavingOf`, `raisedNote` and `chordAt`'s `PlayedChord`; §5.1's
+    tests; §5.3's hold-edge run; §5.4's Gate R4 and Gate L lines (the lead-in criterion named as struck); §5.5; §6's
+    order; A18, §7.3's row and Q10 marked moot; §8's header, **§8.2's Gate R4 entry** (the strike, the rest of his
+    read to come), and §8.3's §1.11, §1.13, §1.14 and §1.15 items.
+  - **Roadmap 102's Open entry** (Tasks 32 to 39b, fifteen checks, the column built and struck, the fill-ins to 38c)
+    and **plan.md's Stage 5 line** (the column "struck whole at Gate R4").
+  - **Left as they are:** the intent and the idea (`docs/intent/chord-grammar.md`, `docs/ideas/chord-grammar.md`) and
+    roadmap 102's opening paragraph, which are the item as asked; §1.16's history of the guardrail (written at
+    029c65d3); this plan's earlier tasks and Results, which record what was built when.
+
+  Spot-checked against the source at ac82061c: `chordAt` and `chordInSection` return a `BuiltChord`; `stepNotes`
+  reads `{ notes, tones }`; the sweep's fifteen check names and its reasons; `chordRoles.ts` exports no column. No
+  live doc outside the record names `BRIDGE_NOTES`, `leavingOf`, `raisedNote`, `withLeaving`, `PlayedChord`, a
+  leaving bar or a bridge tone (a grep over `docs/`, `CLAUDE.md` and `.github/`, the archive, the intent, the idea,
+  the spec's record and this plan aside). Every relative link and anchor in the seven files resolves (a scratchpad
+  script), but for two that were not touched: `MELODY_SYSTEM.md`'s `specs/PITCH_REPEAT.md` (missing before this
+  branch, Task 39) and `SONG_SYSTEM.md`'s two links to `AUDIO_SYSTEM.md`'s song's-share anchor, an HTML `<a id>` the
+  script does not read.
+
 ### Checkpoint F = Gate R4: the bands and the bridge notes (stop)
 - [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean. (Clean at Task 39, 35b3e244;
       run again after Tasks 38d and 39a, clean; again after Task 38e, clean but for the known full-run timeout of
@@ -3261,7 +3300,8 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 - [ ] The sweep rerun; his read judges the bands and the bridge notes: a band's edge, a colour count, a key step, a
       breath rate, a bridge note. Strikes are edits to the constants or `BRIDGE_NOTES`, the sweep rerun until clean.
       (The bridge notes struck whole, 2026-12-10: Tasks 38e and 39b, Results "Gate R4 decisions"; the checks above
-      are run again after them.)
+      run again after Task 38e and the sweep with them. Left for his read: a band's edge, a colour count, a key step,
+      a breath rate.)
 - [ ] The browser looks done or flagged.
 - [ ] Reviewed with Crawford; his PR; merge.
 

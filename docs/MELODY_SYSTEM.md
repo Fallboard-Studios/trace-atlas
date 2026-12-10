@@ -132,10 +132,7 @@ third and the colours) are reordered more often (`SLOT_ORDER_ODDS.upper`, 0.4). 
 a note kept from the chord before, a colour, or a passing tone off the chord ([the back
 slots](HARMONY_SYSTEM.md#the-back-slots)). So the 13 % of notes drawn on indices 5 to 7 are where a melody passes off
 the chord; a pitch step never lands on a passing tone (`stepInPalette` reads the chord-tone mask,
-[Fullness](#fullness-roadmap-100)). A bridge note takes no index: on the last two beats of a chord's last bar, where
-its move has one, every note of the plain note it raises sounds raised, whichever index played it (Crawford
-2026-12-10; [the bridge column and the raise](HARMONY_SYSTEM.md#the-bridge-column-and-the-raise)). With the first cut
-the plain note is the root of the chord being left, a melody's index 0 most of the time.
+[Fullness](#fullness-roadmap-100)).
 
 ### Note variance controls
 
@@ -467,8 +464,8 @@ come from.
 
 The engine resolves the event fields when the note plays: `pitchStep` through `stepInPalette` in the measure's
 palette over its chord tones alone (the chord's `tones` mask, roadmap 102: a step never lands on a passing tone, and
-one from a note on such a tone moves to the chord tone beside it), then on a leaving bar's last two beats the raise
-(`raisedNote`, roadmap 102's Task 38d), `sixteenths` as seconds at the live tempo, `octave` as written
+one from a note on such a tone moves to the chord tone beside it), `sixteenths` as seconds at the live tempo, `octave`
+as written
 ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)). It also plays each note to its group's level: up to
 `JOURNEY_BUSY_LENGTH_CUT` (0.4) shorter and with accents up to `JOURNEY_BUSY_ACCENT_GAIN` (0.5) deeper on the busy
 side, up to `JOURNEY_CALM_VELOCITY_CUT` (0.4) quieter on the calm side (same section). The three keep roadmap 93's
@@ -570,8 +567,7 @@ full (the founder band, below).
   at two, on every chord the recipe builds ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#the-ladder)). It is built from the
   chord's tones only (roadmap 102, the chord grammar spec's §1.9): a slot the chord marks false (`BuiltChord.tones`),
   a passing tone in its back slots, is never a rung, so no chair lands on one. Two chords in three play a passing
-  tone, so the mask bites on most bars. A leaving bar's ladder is its chord's own; a chair whose move lands on the
-  plain note a bridge note raises sounds it raised on the bar's last two beats, as any note there does.
+  tone, so the mask bites on most bars.
 - **Where the lead sounds.** `leadSounding(palette, event, octaveRange, tones)` reads the slot and octave the lead's
   event sounds on: its `noteIndex` at its octave, moved by its `pitchStep` as `stepInPalette` moves it over the chord
   tones inside the lead's own octave range. So a chair follows the lead as it is heard, not as it was drawn.

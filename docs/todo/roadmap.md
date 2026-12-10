@@ -713,15 +713,17 @@ slices with the sweep rerun on each, the listen (101's done line) at the end.
   [plan](../tasks/CHORD_GRAMMAR.md) lays them out. **Slices 1, the sweep, and 2, the walk** (Tasks 1 to 23) are
   merged (PRs #687 and #688, 2026-12-08). **Slice 3, the recipe** (`feature/chord-recipe`, Tasks 24 to 31) is built
   through Gate R3 and his strike, unpushed: his review and PR. **Slice 4, the dial** (`feature/chord-dial`, stacked on
-  it, Tasks 32 to 39a) is built, unpushed: each section's dial and band, the slot order, the back slots kept and
-  picked with their passing tones, the bridge column (since Task 38d, on his word of 2026-12-10, a bridge note raises
-  the plain note on the last two beats of a chord's last bar, not a slot), the sweep's dial columns (0 of sixteen
-  checks failed over 103 worlds and 458 songs) and the docs, the spec's "As built" among them
-  ([§8](../specs/CHORD_GRAMMAR.md#8-as-built)). Next: Gate R4, his read of the sweep (the plan's Checkpoint F), his
-  strikes (Task 40), then Gate L, the listen, with all four slices on `main`, and the archive (Task 41).
+  it, Tasks 32 to 39b) is built, unpushed: each section's dial and band, the slot order, the back slots kept and
+  picked with their passing tones, the sweep's dial columns (0 of fifteen checks failed over 103 worlds and 458
+  songs) and the docs, the spec's "As built" among them ([§8](../specs/CHORD_GRAMMAR.md#8-as-built)). The bridge
+  column was built too (a bridge note in a back slot, then, from Task 38d, a raise of the plain note on a chord's
+  last two beats) and struck whole at Gate R4 on his word of 2026-12-10 (Tasks 38e and 39b; the plan's
+  [Gate R4 decisions](../tasks/CHORD_GRAMMAR.md#gate-r4-decisions)). Next: the rest of Gate R4, his read of the sweep
+  (the plan's Checkpoint F), his strikes (Task 40), then Gate L, the listen, with all four slices on `main`, and the
+  archive (Task 41).
 - For Gate R4 ([the plan's Results](../tasks/CHORD_GRAMMAR.md#gate-r4)): a theme changed during a pause reaches the
   playing section's chords at once, and its place in the song can slip where the new bands lay other connectors (the
-  spec said from the next section laid); Claude's fill-ins in Tasks 32 to 38d, each named in its "As built".
+  spec said from the next section laid); Claude's fill-ins in Tasks 32 to 38c, each named in its "As built".
 - Decided at Gate R2 ([the plan's Results](../tasks/CHORD_GRAMMAR.md#gate-r2-decisions)): two roles, `bV7` and
   `III7`; a verse or chorus of 4 to 6 chords (4 to 8 before), which brought the songs over 7 minutes at 40, 80 and
   160 BPM from 298 of 540 to 190 (the catalogue's 130) and the opener's chorus from 108 s to 84 s at those tempos
