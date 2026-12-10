@@ -376,29 +376,30 @@ describe('leadSounding', () => {
     }
   });
 
-  // The pitch step masked (docs/specs/CHORD_GRAMMAR.md §1.9; plan Task 35): on a leaving row the lead is heard as the
-  // engine's step sounds it, along the chord tones only, so it never sounds a bridge tone it was not written on.
+  // The pitch step masked (docs/specs/CHORD_GRAMMAR.md §1.9; plan Task 35): on a row with a slot marked false the lead is
+  // heard as the engine's step sounds it, along the chord tones only, so it never sounds a masked note it was not
+  // written on.
   describe('with the chord-tone mask (CHORD_GRAMMAR Task 35)', () => {
-    // IV in C leaving for V: F C A G A F# A C, the F# in slot 5 a bridge tone.
-    const LEAVING = ['F', 'C', 'A', 'G', 'A', 'F#', 'A', 'C'];
+    // A fixture row of IV in C: F C A G A F# A C, the F# in slot 5 masked.
+    const MASKED_ROW = ['F', 'C', 'A', 'G', 'A', 'F#', 'A', 'C'];
     const TONES = [true, true, true, true, true, false, true, true];
 
-    it('a stepped event steps over the bridge tone: up one from F4 is G4, down one from G4 is F4', () => {
-      expect(leadSounding(LEAVING, ev(0, 4, 1), undefined), 'precondition: unmasked, F#4').toEqual({ noteIndex: 5, octave: 4 });
-      expect(leadSounding(LEAVING, ev(0, 4, 1), undefined, TONES)).toEqual({ noteIndex: 3, octave: 4 });
-      expect(leadSounding(LEAVING, ev(3, 4, -1), [3, 5], TONES)).toEqual({ noteIndex: 0, octave: 4 });
+    it('a stepped event steps over the masked note: up one from F4 is G4, down one from G4 is F4', () => {
+      expect(leadSounding(MASKED_ROW, ev(0, 4, 1), undefined), 'precondition: unmasked, F#4').toEqual({ noteIndex: 5, octave: 4 });
+      expect(leadSounding(MASKED_ROW, ev(0, 4, 1), undefined, TONES)).toEqual({ noteIndex: 3, octave: 4 });
+      expect(leadSounding(MASKED_ROW, ev(3, 4, -1), [3, 5], TONES)).toEqual({ noteIndex: 0, octave: 4 });
     });
 
-    it('a home event on the bridge tone is its own slot: the note written there sounds', () => {
-      expect(leadSounding(LEAVING, ev(5, 4), [3, 5], TONES)).toEqual({ noteIndex: 5, octave: 4 });
+    it('a home event on the masked note is its own slot: the note written there sounds', () => {
+      expect(leadSounding(MASKED_ROW, ev(5, 4), [3, 5], TONES)).toEqual({ noteIndex: 5, octave: 4 });
     });
 
-    it('agrees with stepInPalette under the mask for every slot and step, and never sounds the bridge slot when stepped', () => {
+    it('agrees with stepInPalette under the mask for every slot and step, and never sounds the masked slot when stepped', () => {
       for (let slot = 0; slot < 8; slot++) {
         for (let step = -4; step <= 4; step++) {
-          const heard = stepInPalette(LEAVING, slot, 4, step, [3, 5], TONES);
-          const got = leadSounding(LEAVING, ev(slot, 4, step), [3, 5], TONES);
-          expect(LEAVING[got.noteIndex], `${slot} ${step}`).toBe(heard.note);
+          const heard = stepInPalette(MASKED_ROW, slot, 4, step, [3, 5], TONES);
+          const got = leadSounding(MASKED_ROW, ev(slot, 4, step), [3, 5], TONES);
+          expect(MASKED_ROW[got.noteIndex], `${slot} ${step}`).toBe(heard.note);
           expect(got.octave, `${slot} ${step}`).toBe(heard.octave);
           if (step !== 0) expect(TONES[got.noteIndex], `${slot} ${step}`).toBe(true);
         }
@@ -496,23 +497,23 @@ describe('chairSlot', () => {
 });
 
 // The ladder from chord tones (docs/specs/CHORD_GRAMMAR.md §1.9; plan Task 27): a chair never lands on a slot its
-// chord's mask marks a bridge tone.
+// chord's mask marks false.
 describe('chairSlot with a chord-tone mask', () => {
-  // A leaving row of I in C: G# in slot 7 a bridge tone. Unmasked the ladder is C D E G G# A (six rungs); masked,
+  // A fixture row of I in C: G# in slot 7 masked. Unmasked the ladder is C D E G G# A (six rungs); masked,
   // C D E G A at slots 0 3 2 1 4.
-  const LEAVING = ['C', 'G', 'E', 'D', 'A', 'C', 'E', 'G#'];
-  const SLOT_7_BRIDGE = [true, true, true, true, true, true, true, false];
+  const MASKED_ROW = ['C', 'G', 'E', 'D', 'A', 'C', 'E', 'G#'];
+  const SLOT_7_MASKED = [true, true, true, true, true, true, true, false];
 
-  it('steps over the bridge tone: E4 up two is A4, not G#4; G4 up one is A4', () => {
-    expect(chairSlot(LEAVING, { noteIndex: 2, octave: 4 }, 2, true, [4, 5])).toEqual({ noteIndex: 7, octave: 4 });
-    expect(chairSlot(LEAVING, { noteIndex: 2, octave: 4 }, 2, true, [4, 5], SLOT_7_BRIDGE)).toEqual({ noteIndex: 4, octave: 4 });
-    expect(chairSlot(LEAVING, { noteIndex: 1, octave: 4 }, 1, true, [4, 5], SLOT_7_BRIDGE)).toEqual({ noteIndex: 4, octave: 4 });
-    expect(chairSlot(LEAVING, { noteIndex: 4, octave: 4 }, 1, false, [4, 5], SLOT_7_BRIDGE)).toEqual({ noteIndex: 1, octave: 4 });
+  it('steps over the masked note: E4 up two is A4, not G#4; G4 up one is A4', () => {
+    expect(chairSlot(MASKED_ROW, { noteIndex: 2, octave: 4 }, 2, true, [4, 5])).toEqual({ noteIndex: 7, octave: 4 });
+    expect(chairSlot(MASKED_ROW, { noteIndex: 2, octave: 4 }, 2, true, [4, 5], SLOT_7_MASKED)).toEqual({ noteIndex: 4, octave: 4 });
+    expect(chairSlot(MASKED_ROW, { noteIndex: 1, octave: 4 }, 1, true, [4, 5], SLOT_7_MASKED)).toEqual({ noteIndex: 4, octave: 4 });
+    expect(chairSlot(MASKED_ROW, { noteIndex: 4, octave: 4 }, 1, false, [4, 5], SLOT_7_MASKED)).toEqual({ noteIndex: 1, octave: 4 });
   });
 
   it('the ladder has one rung fewer, so the octave turns a rung sooner: C4 up five is C5, not A4', () => {
-    expect(chairSlot(LEAVING, { noteIndex: 0, octave: 4 }, 5, true, [4, 5])).toEqual({ noteIndex: 4, octave: 4 });
-    expect(chairSlot(LEAVING, { noteIndex: 0, octave: 4 }, 5, true, [4, 5], SLOT_7_BRIDGE)).toEqual({ noteIndex: 0, octave: 5 });
+    expect(chairSlot(MASKED_ROW, { noteIndex: 0, octave: 4 }, 5, true, [4, 5])).toEqual({ noteIndex: 4, octave: 4 });
+    expect(chairSlot(MASKED_ROW, { noteIndex: 0, octave: 4 }, 5, true, [4, 5], SLOT_7_MASKED)).toEqual({ noteIndex: 0, octave: 5 });
   });
 
   it('every slot true moves as no mask, for every voiced chord, slot, interval and direction', () => {
@@ -529,42 +530,42 @@ describe('chairSlot with a chord-tone mask', () => {
     }
   });
 
-  // A lead may sing the bridge tone itself (its slot 7 on a leaving bar, Task 35). Claude's fill-in, for Gate R3: the
+  // A lead may sing the masked note itself (a home event on its slot, Task 35). Claude's fill-in, for Gate R3: the
   // chair counts from the chord tone next to it in the chair's own direction, so an interval of 0 is that tone.
-  it('a lead on the bridge tone moves from the chord tone next to it in the chair direction', () => {
-    const fromBridge = (interval: number, up: boolean, range: [number, number]) =>
-      chairSlot(LEAVING, { noteIndex: 7, octave: 4 }, interval, up, range, SLOT_7_BRIDGE);
+  it('a lead on the masked note moves from the chord tone next to it in the chair direction', () => {
+    const fromMasked = (interval: number, up: boolean, range: [number, number]) =>
+      chairSlot(MASKED_ROW, { noteIndex: 7, octave: 4 }, interval, up, range, SLOT_7_MASKED);
     // G#4 up: 0 is A4, 1 is C5, 2 is D5.
-    expect(fromBridge(0, true, [4, 5])).toEqual({ noteIndex: 4, octave: 4 });
-    expect(fromBridge(1, true, [4, 5])).toEqual({ noteIndex: 0, octave: 5 });
-    expect(fromBridge(2, true, [4, 5])).toEqual({ noteIndex: 3, octave: 5 });
+    expect(fromMasked(0, true, [4, 5])).toEqual({ noteIndex: 4, octave: 4 });
+    expect(fromMasked(1, true, [4, 5])).toEqual({ noteIndex: 0, octave: 5 });
+    expect(fromMasked(2, true, [4, 5])).toEqual({ noteIndex: 3, octave: 5 });
     // G#4 down: 0 is G4, 2 is D4.
-    expect(fromBridge(0, false, [4, 5])).toEqual({ noteIndex: 1, octave: 4 });
-    expect(fromBridge(2, false, [4, 5])).toEqual({ noteIndex: 3, octave: 4 });
+    expect(fromMasked(0, false, [4, 5])).toEqual({ noteIndex: 1, octave: 4 });
+    expect(fromMasked(2, false, [4, 5])).toEqual({ noteIndex: 3, octave: 4 });
     // Up from G#4 in a one-octave range: A4 fits, past it there is no room.
-    expect(fromBridge(3, true, [4, 4])).toEqual({ noteIndex: 4, octave: 4 });
+    expect(fromMasked(3, true, [4, 4])).toEqual({ noteIndex: 4, octave: 4 });
   });
 
-  it('a lead on a bridge tone past the ladder ends, with no room that way, takes the chord tone the other way', () => {
-    // B a bridge tone above every rung of C G E D A C E B: up from B4 in [4, 4] would be C5; A4 instead.
+  it('a lead on a masked note past the ladder ends, with no room that way, takes the chord tone the other way', () => {
+    // B masked above every rung of C G E D A C E B: up from B4 in [4, 4] would be C5; A4 instead.
     const aboveAll = ['C', 'G', 'E', 'D', 'A', 'C', 'E', 'B'];
-    expect(chairSlot(aboveAll, { noteIndex: 7, octave: 4 }, 0, true, [4, 4], SLOT_7_BRIDGE)).toEqual({ noteIndex: 4, octave: 4 });
+    expect(chairSlot(aboveAll, { noteIndex: 7, octave: 4 }, 0, true, [4, 4], SLOT_7_MASKED)).toEqual({ noteIndex: 4, octave: 4 });
     // With room it is C5.
-    expect(chairSlot(aboveAll, { noteIndex: 7, octave: 4 }, 0, true, [4, 5], SLOT_7_BRIDGE)).toEqual({ noteIndex: 0, octave: 5 });
-    // C# a bridge tone below every rung of D A F# E B D F# C#: down from C#4 in [4, 4] would be B3; D4 instead.
+    expect(chairSlot(aboveAll, { noteIndex: 7, octave: 4 }, 0, true, [4, 5], SLOT_7_MASKED)).toEqual({ noteIndex: 0, octave: 5 });
+    // C# masked below every rung of D A F# E B D F# C#: down from C#4 in [4, 4] would be B3; D4 instead.
     const belowAll = ['D', 'A', 'F#', 'E', 'B', 'D', 'F#', 'C#'];
-    expect(chairSlot(belowAll, { noteIndex: 7, octave: 4 }, 2, false, [4, 4], SLOT_7_BRIDGE)).toEqual({ noteIndex: 0, octave: 4 });
-    expect(chairSlot(belowAll, { noteIndex: 7, octave: 4 }, 0, false, [3, 4], SLOT_7_BRIDGE)).toEqual({ noteIndex: 4, octave: 3 });
+    expect(chairSlot(belowAll, { noteIndex: 7, octave: 4 }, 2, false, [4, 4], SLOT_7_MASKED)).toEqual({ noteIndex: 0, octave: 4 });
+    expect(chairSlot(belowAll, { noteIndex: 7, octave: 4 }, 0, false, [3, 4], SLOT_7_MASKED)).toEqual({ noteIndex: 4, octave: 3 });
   });
 
-  it('never lands on a bridge tone, inside the range, for any lead, interval, direction and range', () => {
-    // Each voiced chord with a bridge tone in slot 7, then in slots 6 and 7: a class the chord does not hold.
+  it('never lands on a masked note, inside the range, for any lead, interval, direction and range', () => {
+    // Each voiced chord with a masked note in slot 7, then in slots 6 and 7: a class the chord does not hold.
     for (const palette of VOICED) {
       const held = new Set(palette.map(pitchClass));
       const off = ['C#', 'D#', 'F#', 'G#', 'A#', 'C', 'D', 'E', 'F', 'G', 'A', 'B'].filter((name) => !held.has(pitchClass(name)));
-      for (const bridges of [[7], [6, 7]]) {
-        const notes = palette.map((name, slot) => (bridges.includes(slot) ? off[bridges.indexOf(slot)] : name));
-        const tones = notes.map((_, slot) => !bridges.includes(slot));
+      for (const masked of [[7], [6, 7]]) {
+        const notes = palette.map((name, slot) => (masked.includes(slot) ? off[masked.indexOf(slot)] : name));
+        const tones = notes.map((_, slot) => !masked.includes(slot));
         const ladder = chordLadder(notes, tones);
         for (let slot = 0; slot < 8; slot++) {
           for (const [lo, hi] of [[4, 4], [3, 5]] as const) {
@@ -673,9 +674,9 @@ describe('chairEvents', () => {
     }
   });
 
-  it('hands the chord-tone mask to chairSlot: the bar differs only where a move lands on or crosses the bridge tone', () => {
-    // C G E D A C E G# with G# (slot 7) a bridge tone; a second chair up, 2 rungs on every note (rolls 0.5).
-    const leaving = ['C', 'G', 'E', 'D', 'A', 'C', 'E', 'G#'];
+  it('hands the chord-tone mask to chairSlot: the bar differs only where a move lands on or crosses the masked note', () => {
+    // C G E D A C E G# with G# (slot 7) masked; a second chair up, 2 rungs on every note (rolls 0.5).
+    const row = ['C', 'G', 'E', 'D', 'A', 'C', 'E', 'G#'];
     const tones = [true, true, true, true, true, true, true, false];
     const lead: MelodyEvent[] = [
       { id: 'a', startStep: 1, length: '4n', noteIndex: 0, octave: 4 },
@@ -683,32 +684,32 @@ describe('chairEvents', () => {
       { id: 'c', startStep: 9, length: '4n', noteIndex: 1, octave: 4 },
       { id: 'd', startStep: 13, length: '4n', noteIndex: 4, octave: 4 },
     ];
-    const at = (events: MelodyEvent[]) => events.map((e) => [leaving[e.noteIndex], e.octave]);
-    const plain = chairEvents(leaving, lead, 'second', handChair(true), [4, 5], [4, 5]);
-    const masked = chairEvents(leaving, lead, 'second', handChair(true), [4, 5], [4, 5], tones);
+    const at = (events: MelodyEvent[]) => events.map((e) => [row[e.noteIndex], e.octave]);
+    const plain = chairEvents(row, lead, 'second', handChair(true), [4, 5], [4, 5]);
+    const masked = chairEvents(row, lead, 'second', handChair(true), [4, 5], [4, 5], tones);
     // C4 up two and A4 up two pass no G#: alike. E4 up two lands on G#4, G4 up two crosses it: one rung further.
     expect(at(plain)).toEqual([['E', 4], ['G#', 4], ['A', 4], ['D', 5]]);
     expect(at(masked)).toEqual([['E', 4], ['A', 4], ['C', 5], ['D', 5]]);
     // The same as chairSlot with the mask, note for note.
     lead.forEach((event, i) => {
       expect({ noteIndex: masked[i].noteIndex, octave: masked[i].octave }).toEqual(
-        chairSlot(leaving, { noteIndex: event.noteIndex, octave: 4 }, 2, true, [4, 5], tones),
+        chairSlot(row, { noteIndex: event.noteIndex, octave: 4 }, 2, true, [4, 5], tones),
       );
     });
   });
 
   // The pitch step masked (CHORD_GRAMMAR Task 35): the lead is heard along the chord tones (leadSounding with the mask),
-  // so a chair moves from the note the lead sounds, never from a bridge tone it was stepped onto unmasked.
-  it('hands the mask to leadSounding too: a lead stepped down from G4 is heard on F4, not the bridge F#4', () => {
-    // IV in C leaving for V: F C A G A F# A C, F# (slot 5) a bridge tone; a second chair up, 2 rungs (rolls 0.5).
-    const leaving = ['F', 'C', 'A', 'G', 'A', 'F#', 'A', 'C'];
+  // so a chair moves from the note the lead sounds, never from a masked note it was stepped onto unmasked.
+  it('hands the mask to leadSounding too: a lead stepped down from G4 is heard on F4, not the masked F#4', () => {
+    // A fixture row of IV in C: F C A G A F# A C, F# (slot 5) masked; a second chair up, 2 rungs (rolls 0.5).
+    const row = ['F', 'C', 'A', 'G', 'A', 'F#', 'A', 'C'];
     const tones = [true, true, true, true, true, false, true, true];
     const stepped: MelodyEvent[] = [{ id: 'g', startStep: 1, length: '4n', noteIndex: 3, octave: 4, pitchStep: -1 }];
-    const [moved] = chairEvents(leaving, stepped, 'second', handChair(true), [4, 5], [4, 5], tones);
+    const [moved] = chairEvents(row, stepped, 'second', handChair(true), [4, 5], [4, 5], tones);
     // Heard on F4 (rung F of C F G A), up two is A4. Heard on F#4, the rung above it, G, up two would be C5.
-    expect([leaving[moved.noteIndex], moved.octave]).toEqual(['A', 4]);
+    expect([row[moved.noteIndex], moved.octave]).toEqual(['A', 4]);
     expect({ noteIndex: moved.noteIndex, octave: moved.octave }).toEqual(
-      chairSlot(leaving, leadSounding(leaving, stepped[0], [4, 5], tones), 2, true, [4, 5], tones),
+      chairSlot(row, leadSounding(row, stepped[0], [4, 5], tones), 2, true, [4, 5], tones),
     );
   });
 

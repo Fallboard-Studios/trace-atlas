@@ -314,9 +314,6 @@ export const SLOT_ORDER_ODDS = { rootFifth: 0.15, upper: 0.4 } as const;
  *  (§1.9; plan Task 38a, Crawford 2026-12-09: "half the time", for each of the three slots on its own draw); the rest
  *  are picked, colours first (harmonySystem's voiceChord). His number, to strike at Gate R4 or Gate L. */
 export const BACK_KEPT_ODDS = 0.5;
-/** The beats at the end of a chord's last bar on which its bridge notes raise their plain notes (§1.11; plan Task
- *  38d, Crawford 2026-12-10: "the last two beats of the last measure"): a note that starts on them sounds raised. */
-export const BRIDGE_BEATS = 2;
 
 // ========================================
 // HOW BUSY (docs/specs/HOW_BUSY.md §7.3)

@@ -523,39 +523,39 @@ describe('entriesForStep — a chair sings its lead\'s bar, moved (roadmap 99 Ta
   });
 
   // The ladder from chord tones (docs/specs/CHORD_GRAMMAR.md §1.9; plan Task 27): the chord's mark reaches the chair.
-  // C G E D A C E G# with G# (slot 7) a bridge tone, as a leaving row will hold it (Task 35).
-  const LEAVING = ['C', 'G', 'E', 'D', 'A', 'C', 'E', 'G#'];
+  // A fixture row: C G E D A C E G# with G# (slot 7) masked.
+  const MASKED_ROW = ['C', 'G', 'E', 'D', 'A', 'C', 'E', 'G#'];
   const ALL_TONES = [true, true, true, true, true, true, true, true];
-  const SLOT_7_BRIDGE = [true, true, true, true, true, true, true, false];
-  const SLOT_6_BRIDGE = [true, true, true, true, true, true, false, true];
+  const SLOT_7_MASKED = [true, true, true, true, true, true, true, false];
+  const SLOT_6_MASKED = [true, true, true, true, true, true, false, true];
 
   it('the kept bar is rebuilt when only the chord-tone mask changes, and kept while it holds (CHORD_GRAMMAR Task 27)', () => {
     register('lead', homeBar('L'), LEAD);
     register('c2', homeBar('own'), CHAIR_2);
     const lookup = storeOf(LEAD, CHAIR_2);
     const read = (tones: readonly boolean[]) =>
-      entriesForStep(lookup, WORLD, BPM_TOP, at(0, 1), LEAVING, SEATED, NO_PARTS, PLACE, tones);
+      entriesForStep(lookup, WORLD, BPM_TOP, at(0, 1), MASKED_ROW, SEATED, NO_PARTS, PLACE, tones);
     build.mockClear();
     read(ALL_TONES);
     expect(build).toHaveBeenCalledTimes(1);
-    read(SLOT_7_BRIDGE);
+    read(SLOT_7_MASKED);
     expect(build).toHaveBeenCalledTimes(2);
-    read(SLOT_7_BRIDGE);
+    read(SLOT_7_MASKED);
     expect(build).toHaveBeenCalledTimes(2); // kept
-    read(SLOT_6_BRIDGE);
+    read(SLOT_6_MASKED);
     expect(build).toHaveBeenCalledTimes(3);
   });
 
-  it('a chair on a row with a bridge tone sings chairEvents with the mask: it steps over the bridge (CHORD_GRAMMAR Task 27)', () => {
+  it('a chair on a row with a masked note sings chairEvents with the mask: it steps over it (CHORD_GRAMMAR Task 27)', () => {
     const bar = homeBar('L', [2, 1, 2, 0]); // E4 G4 E4 C4: up two, one, two, two, so G#4 three times unmasked
     register('lead', bar, LEAD);
     register('c2', homeBar('own'), CHAIR_2);
     const chair = seatChair(WORLD, CHAIR_2.id);
-    const plain = chairEvents(LEAVING, bar, 'second', chair, LEAD.octaveRange, CHAIR_2.octaveRange);
-    const masked = chairEvents(LEAVING, bar, 'second', chair, LEAD.octaveRange, CHAIR_2.octaveRange, SLOT_7_BRIDGE);
+    const plain = chairEvents(MASKED_ROW, bar, 'second', chair, LEAD.octaveRange, CHAIR_2.octaveRange);
+    const masked = chairEvents(MASKED_ROW, bar, 'second', chair, LEAD.octaveRange, CHAIR_2.octaveRange, SLOT_7_MASKED);
     expect(plain.some((e) => e.noteIndex === 7)).toBe(true); // precondition: unmasked, the chair lands on G#
     const sung = wholeBar(
-      (step) => entriesForStep(storeOf(LEAD, CHAIR_2), WORLD, BPM_TOP, at(3, step), LEAVING, SEATED, NO_PARTS, PLACE, SLOT_7_BRIDGE),
+      (step) => entriesForStep(storeOf(LEAD, CHAIR_2), WORLD, BPM_TOP, at(3, step), MASKED_ROW, SEATED, NO_PARTS, PLACE, SLOT_7_MASKED),
       'c2',
     );
     expect(sung.map((e) => e.event)).toEqual(masked);

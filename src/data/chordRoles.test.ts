@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { BRIDGE_NOTES, KEYS, ROLES, roleOf } from './chordRoles';
+import { KEYS, ROLES, roleOf } from './chordRoles';
 import type { DrawnType, Role } from './chordRoles';
 
 // The roles table is whole (docs/specs/CHORD_GRAMMAR.md §1.4, §5.1). The rows are a first cut (spec §7.1); these cases
@@ -35,18 +35,9 @@ describe('ROLES', () => {
     for (const name of names) expect(name).not.toBe('');
   });
 
-  it('names a role in every next list and in every bridge-note key, each bridge key a move the table allows', () => {
+  it('names a role in every next list', () => {
     const names = new Set(ROLES.map((r) => r.name));
     for (const role of ROLES) for (const to of role.next) expect(names, `${role.name} → ${to}`).toContain(to);
-    const keys = Object.keys(BRIDGE_NOTES);
-    expect(keys.length).toBeGreaterThan(0);
-    for (const key of keys) {
-      const [from, to] = key.split('>');
-      expect(names, key).toContain(from);
-      expect(names, key).toContain(to);
-      expect(roleOf(from)?.next, key).toContain(to);
-      expect(BRIDGE_NOTES[key as keyof typeof BRIDGE_NOTES].length, key).toBeGreaterThan(0);
-    }
   });
 
   it('lists no role as its own next', () => {

@@ -12,11 +12,11 @@ import type { ADSREnvelope, MelodyEvent, NoteDuration, WaveformType, Robot, Robo
 import type { OscillatorLayer } from '../types/layeredAudio';
 import { GLOBAL_LFO_TARGET_IDS, type RobotLfoTargetId } from '../types/lfo';
 import { ROBOT_SENDS, isRoomSendKey, recordByEngineKey, robotSendLevels, type SendEngineKey } from '../data/robotSends';
-import { raisedNote, stepInPalette } from './harmonySystem';
+import { stepInPalette } from './harmonySystem';
 import { chordAt, songPlace, stepSong } from './songForm';
 import type { SongState } from '../types/song';
 import { resetBeatClock, initBeatClock, positionAt, getTickSeconds, type MusicPosition } from './beatClock';
-import { MIN_LEAD, MAX_POLYPHONY, FILTER_RAMP_SECONDS, PERFORMANCE_MIN, PERFORMANCE_MAX, HUMANIZE_MIN_MS, HUMANIZE_MAX_MS, MIN_SOUNDING_SECONDS, CUT_RELEASE_SECONDS, NOTE_LATENCY_MAX_SECONDS, STATION_FADE_RECOVER_SECONDS, DEFAULT_NOTE_OCTAVE, JOURNEY_BUSY_ACCENT_GAIN, JOURNEY_BUSY_LENGTH_CUT, JOURNEY_CALM_VELOCITY_CUT, BEATS_PER_MEASURE, BRIDGE_BEATS } from '../constants';
+import { MIN_LEAD, MAX_POLYPHONY, FILTER_RAMP_SECONDS, PERFORMANCE_MIN, PERFORMANCE_MAX, HUMANIZE_MIN_MS, HUMANIZE_MAX_MS, MIN_SOUNDING_SECONDS, CUT_RELEASE_SECONDS, NOTE_LATENCY_MAX_SECONDS, STATION_FADE_RECOVER_SECONDS, DEFAULT_NOTE_OCTAVE, JOURNEY_BUSY_ACCENT_GAIN, JOURNEY_BUSY_LENGTH_CUT, JOURNEY_CALM_VELOCITY_CUT } from '../constants';
 import { emitRobotNote, getNotePreviewSeconds, hasRobotNoteListener } from './noteEvents';
 import { readContextSeconds } from './nativeContext';
 import { DEFAULT_DYNAMICS } from './melodyGenerator';
@@ -1034,9 +1034,7 @@ function engineBpm(): number {
  * - pitch: the chord `at.measure` plays (chordAt on the locale's song, roadmap 97; its built notes, docs/specs/
  *   CHORD_GRAMMAR.md §1.9) at the event's note index, with its octave (4 if none), moved `pitchStep` palette steps when
  *   the event has one (stepInPalette, inside the stored robot's octave range, along the chord's chord tones only;
- *   melody journey §1.7); then, on a chord's leaving bar from the first step of its last BRIDGE_BEATS beats (steps 9
- *   to 16), raised where its pitch class is a raise's plain note (raisedNote; CHORD_GRAMMAR §1.11, plan Task 38d), so
- *   a robot's own note, a group's part and a chair's are raised alike;
+ *   melody journey §1.7);
  * - length: the written NoteDuration, or `sixteenths` sixteenths in seconds at the live tempo when the event has one
  *   (melody journey §1.4), or, for a rested or clipped note, its sounding length in seconds at the live tempo
  *   (floored at MIN_SOUNDING_SECONDS, never longer than written) with a short release (docs/specs/
@@ -1061,10 +1059,7 @@ export function stepNotes(at: MusicPosition, time: number, readWorld: () => Acti
   // read from the forecast at the engine's own tempo, so the engine and the tick agree whichever runs first, in the
   // installed theme's song bands (docs/specs/CHORD_GRAMMAR.md §1.6) and under the same `?pin=` (THE_CATALOGUE §1.6).
   // A chair's part is moved on it (roadmap 99), so it is read before the entries, along its chord tones only (`tones`, docs/specs/CHORD_GRAMMAR.md §1.9): no chair lands on a passing tone.
-  const { notes, tones, leaving } = chordAt(song, at.measure, { bpm: engineBpm(), worldKey, bands: currentSongBands(), pin: getSongPin() });
-  // The bridge notes' raises (CHORD_GRAMMAR §1.11, plan Task 38d): a leaving bar's last BRIDGE_BEATS beats, four
-  // sixteenths a beat, so steps 9 to 16 of a bar of four.
-  const raises = leaving && at.step > (BEATS_PER_MEASURE - BRIDGE_BEATS) * 4 ? leaving : undefined;
+  const { notes, tones } = chordAt(song, at.measure, { bpm: engineBpm(), worldKey, bands: currentSongBands(), pin: getSongPin() });
   // The measure's read (HOW_BUSY Task 25): its seats, each robot's part and the song's place, from its first read.
   const { seats, parts, place } = readOn(at.measure, { roster, worldKey, song });
   const events = entriesForStep(robotOf, worldKey, bpmTop, at, notes, seats, parts, place, tones);
@@ -1094,8 +1089,6 @@ export function stepNotes(at: MusicPosition, time: number, readWorld: () => Acti
         pitchName = stepped.note;
         octave = stepped.octave;
       }
-      // The last two beats of a leaving bar raise the plain note wherever it sounds, after the step.
-      if (raises) ({ note: pitchName, octave } = raisedNote(pitchName, octave, raises));
 
       const art = resolveArticulation(event);
       // A length in sixteenths (melody journey §1.4) sounds for that many sixteenths at the live tempo, in seconds.

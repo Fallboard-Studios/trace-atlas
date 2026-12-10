@@ -28,7 +28,7 @@ import type { SongBands } from '../data/bands/bandKeys';
 import { sectionMapsOf, songMapOf } from './songMap';
 import { borrowGroups, endingGroups, layGroups } from './sectionGroups';
 import { connectorTypeOf, labelOf, parseWritten, pick } from './chordWalk';
-import { backDraws, chordOf, joined, orderDraws, passChoices, sectionOf, walksFor, wholeBetween, withLeaving } from './songWalks';
+import { backDraws, chordOf, joined, orderDraws, passChoices, sectionOf, walksFor, wholeBetween } from './songWalks';
 import type { DialReading, SongWhere } from './songWalks';
 import type { Robot } from '../types/Robot';
 import type {
@@ -371,12 +371,10 @@ const bandsKeyOf = ({ direction, low, high }: SongBands): string =>
   [direction.weights.climb, direction.weights.level, direction.weights.fall, low.min, low.max, high.min, high.max].join(',');
 
 /** The song at `slot` of `setlist` (-1 the opener) with `pin` laid over it, as songOf says, built in `bands`, with every
- *  section in its place and each chord's leaving row set (CHORD_GRAMMAR §1.11, withLeaving). The setlist's own draws
- *  build songs only to tell them apart (sameSong), so they lay no leaving rows. */
+ *  section in its place. */
 function songAt(worldKey: string, setlist: Setlist, slot: number, pin: SongPin | null | undefined, bands: SongBands): Song {
   const drawn = slot < 0 ? openerIn(worldKey, setlist, firstShapeFor(openingOrder(pin))) : setlist.slots[slot];
-  const song = songFrom(drawn.shape, drawn.draws, drawn.where, bands, pinnedRoll(pin), pinnedWritten(pin));
-  return { ...song, sections: withLeaving(song.sections) };
+  return songFrom(drawn.shape, drawn.draws, drawn.where, bands, pinnedRoll(pin), pinnedWritten(pin));
 }
 
 // ========================================
@@ -854,51 +852,32 @@ export function forecast(song: SongState, env: SongEnv, roster: readonly CastRob
   return ahead;
 }
 
-/** A chord as a bar plays it (CHORD_GRAMMAR §1.11; plan Task 38d): a built chord, its own notes and tones on every bar,
- *  whose `leaving`, present on its leaving bar only, holds the raises that bar's last two beats play (stepNotes). */
-export type PlayedChord = Omit<BuiltChord, 'leaving'> & { leaving?: BuiltChord['leaving'] };
-
 /** The colours of the chord a world with no song plays (`I` in C): two, as before the dial; no band reads it. */
 const NO_SONG_COLOURS = 2;
 
-/** `chord` as chordAt hands it out: its own copy of the notes, and `raises` as its `leaving` where its leaving bar
- *  sounds (CHORD_GRAMMAR §1.11; plan Task 38d). */
-const playing = ({ leaving: _own, ...chord }: BuiltChord, raises?: BuiltChord['leaving']): PlayedChord => ({
-  ...chord,
-  notes: [...chord.notes],
-  ...(raises ? { leaving: raises } : {}),
-});
+/** `chord` as chordAt hands it out: its own copy of the notes. */
+const playing = (chord: BuiltChord): BuiltChord => ({ ...chord, notes: [...chord.notes] });
 
 /**
  * The chord `measure` plays in `section`, laid at `laid`'s first bar and hold (§1.10, CHORD_GRAMMAR §1.9): chord
  * floor((measure − its first bar) ÷ its hold) of its chords, round and round, so every section starts on its first
- * chord and a pass starts it again; before its first bar, its first chord. On the last bar of a chord's hold, at every
- * hold (plan Task 38d, Crawford 2026-12-10: at a hold of 1 its one bar is its last), its raises where it has them
- * (songWalks' withLeaving): the chord's own, or on the section's last pass its last chord's raises out (`leavingOut`).
- * The notes are the chord's own on every bar; the step raises the last two beats (stepNotes). The hold is the one the
- * section was laid at. What chordAt reads in the section a measure falls in, and the HUD's chord line in the locale's
- * laid section.
+ * chord and a pass starts it again; before its first bar, its first chord. The hold is the one the section was laid
+ * at. What chordAt reads in the section a measure falls in, and the HUD's chord line in the locale's laid section.
  */
-export function chordInSection(section: SongSection, laid: Pick<LaidSection, 'start' | 'hold'>, measure: number): PlayedChord {
+export function chordInSection(section: SongSection, laid: Pick<LaidSection, 'start' | 'hold'>, measure: number): BuiltChord {
   const { start, hold } = laid;
-  // Before the section's first bar, its first chord's first bar.
-  const bar = Math.max(0, measure - start);
-  const index = Math.floor(bar / hold);
-  const count = section.chords.length;
-  const chord = section.chords[index % count];
-  // A measure before the section is no bar of it, so no chord's last (at a hold of 1 its bar 0 would be).
-  if (measure < start || bar % hold !== hold - 1) return playing(chord);
-  const out = index % count === count - 1 && index >= count * (section.passes - 1);
-  return playing(chord, out ? section.leavingOut : chord.leaving);
+  // Before the section's first bar, its first chord.
+  const index = Math.floor(Math.max(0, measure - start) / hold);
+  return playing(section.chords[index % section.chords.length]);
 }
 
 /**
  * The chord `measure` plays (§1.10, CHORD_GRAMMAR §1.9): in the section it falls in, as chordInSection reads it. A
  * measure past the section playing is read from the sections to come, laid out at `env` as the forecast lays them (a
- * section's bars never depend on who is out, so no roster is read). In a gap, the last chord the song played, its
- * plain row; with no song, `I` in C.
+ * section's bars never depend on who is out, so no roster is read). In a gap, the last chord the song played; with
+ * no song, `I` in C.
  */
-export function chordAt(song: SongState | undefined, measure: number, env: SongEnv): PlayedChord {
+export function chordAt(song: SongState | undefined, measure: number, env: SongEnv): BuiltChord {
   if (!song) return playing(chordOf('I', 'C', NO_SONG_COLOURS));
   const at = stepSong(song, measure, env, []);
   const sections = songOf(env.worldKey, at.songIndex, env.pin, env.bands).sections;

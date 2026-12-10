@@ -184,13 +184,10 @@ function rolledTails(played: SongSection, section: LaidSection, measure: number,
  * The chord playing, in one line (docs/specs/THE_CATALOGUE.md §1.14, A16; docs/specs/CHORD_GRAMMAR.md §1.14): its place
  * in the section's chords, the section's type and key, the chord's role and name and its eight notes, as `chord 2/4 ·
  * verse in A · ii7 Bm7 · B F# D A E B D F#`, read from the locale's laid section as chordAt reads it (chordInSection:
- * chord floor((measure − first bar) ÷ hold), round the section's chords). On a chord's leaving bar (the last of its
- * hold, at every hold; CHORD_GRAMMAR §1.11, plan Task 38d) the line ends ` · leaving` and each raise its last two beats
- * play, the plain note to the bridge note: `chord 3/4 · chorus in Ab · IV Db · Db Ab F Eb Bb Db F Ab · leaving Db→D`.
- * A connector searched between two keys names
+ * chord floor((measure − first bar) ÷ hold), round the section's chords). A connector searched between two keys names
  * both, leaving then arriving: `chord 1/2 · verseOutro A→D · V7 E7 · …`, even one that switched on the leaving chord
  * and so reads every role in D (`switched.at` 0); in one key it reads as a drawn section does. In a break, the chord
- * held, the song's last section on its last chord, its plain row: `chord held · outro in D · I D · …`. A dash with no
+ * held, the song's last section on its last chord: `chord held · outro in D · I D · …`. A dash with no
  * song, no measure or no coordinates.
  */
 function chordLine(world: HudWorld): string {
@@ -206,9 +203,7 @@ function chordLine(world: HudWorld): string {
     return `chord held · ${where(last)} · ${named(last.chords[last.chords.length - 1])}`;
   }
   const place = Math.max(0, Math.floor((measure - section.start) / section.hold)) % played.chords.length;
-  const chord = chordInSection(played, section, measure);
-  const tail = chord.leaving ? ` · leaving ${chord.leaving.map(({ plain, bridge }) => `${plain}→${bridge}`).join(' ')}` : '';
-  return `chord ${place + 1}/${played.chords.length} · ${where(played)} · ${named(chord)}${tail}`;
+  return `chord ${place + 1}/${played.chords.length} · ${where(played)} · ${named(chordInSection(played, section, measure))}`;
 }
 
 /**

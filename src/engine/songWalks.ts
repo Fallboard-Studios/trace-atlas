@@ -18,11 +18,11 @@ import {
   WALK_CHORDS,
   WALK_REDRAWS_MAX,
 } from '../constants';
-import { BRIDGE_NOTES, KEYS, roleOf } from '../data/chordRoles';
+import { KEYS, roleOf } from '../data/chordRoles';
 import type { DialBand, DrawnType, KeyName } from '../data/chordRoles';
 import { placeName } from './songMap';
-import { breathOf, concrete, connectorOf, connectorTypeOf, keyMove, pick, roleIn, walkOf } from './chordWalk';
-import { leavingOf, slotOrder, voiceChord, type BackDraws } from './harmonySystem';
+import { breathOf, concrete, connectorOf, connectorTypeOf, keyMove, pick, walkOf } from './chordWalk';
+import { slotOrder, voiceChord, type BackDraws } from './harmonySystem';
 import type { BuiltChord, SectionType, SongSection, SongShape, Written } from '../types/song';
 
 // ========================================
@@ -381,50 +381,6 @@ export const joined = (where: SongWhere, sections: readonly SongSection[], force
     const connector = next ? joinBetween(where, section, next, forced) : undefined;
     return connector ? [section, connector] : [section];
   });
-
-/** The key chord `c` of `section` is read in: a connector that switched reads its first `at` roles in the leaving key
- *  (SongSection.switched), every other chord in the section's. */
-const keyOfChord = (section: SongSection, c: number): KeyName =>
-  section.switched && c < section.switched.at ? section.switched.from : section.written.key;
-
-/**
- * Each chord of `sections`, a song's in playing order (connectors laid), with its raises (CHORD_GRAMMAR §1.11, plan
- * Task 38d, leavingOf): the notes its last bar raises on its last two beats where its move out has bridge notes, in
- * its section's band. The move out is
- * to the next chord of its section; from the last chord, round to the first (its `leaving`, set where another pass
- * follows) and, on the last pass, to the first chord of the section after (the section's `leavingOut`; none past the
- * song's last section, where the break follows). The chord moved to is named as a role of the key the chord leaving is
- * read in (roleIn; none where it is no role of it), so a move into another key is read in the key being left. A new
- * list; a section given a row, and each chord given one, is a copy, and the rest are handed back as they are.
- */
-export function withLeaving(sections: readonly SongSection[]): SongSection[] {
-  return sections.map((section, i) => {
-    const { chords, band } = section;
-    const last = chords.length - 1;
-    const toward = (c: number, to: SongSection | undefined, at: number): BuiltChord['leaving'] => {
-      // Most chords leave from no move of the column: they are passed over before any key is read (songOf's cost).
-      if (!band || !to || !LEAVING_ROLES.has(chords[c].role)) return undefined;
-      const key = keyOfChord(section, c);
-      const toKey = keyOfChord(to, at);
-      // In one key the role is its own name (no two roles share a degree and a quality, chordRoles.test.ts).
-      const next = toKey === key ? to.chords[at].role : roleIn(concrete(to.chords[at].role, toKey), key)?.name;
-      return next === undefined ? undefined : leavingOf(chords[c], key, next, band);
-    };
-    let rows = false;
-    const led = chords.map((chord, c) => {
-      const leaving = c < last ? toward(c, section, c + 1) : section.passes > 1 ? toward(c, section, 0) : undefined;
-      if (!leaving) return chord;
-      rows = true;
-      return { ...chord, leaving };
-    });
-    const leavingOut = toward(last, sections[i + 1], 0);
-    if (!rows && !leavingOut) return section;
-    return { ...section, chords: led, ...(leavingOut ? { leavingOut } : {}) };
-  });
-}
-
-/** The roles a move of the bridge column leaves from (BRIDGE_NOTES, `from>to`): only their chords can have raises. */
-const LEAVING_ROLES: ReadonlySet<string> = new Set(Object.keys(BRIDGE_NOTES).map((move) => move.split('>')[0]));
 
 /** A section of `type` playing `walked` for `passes` at `at` on the dial (CHORD_GRAMMAR §1.3, §1.6, §1.8, §1.9): its
  *  written progression, its chords at its colours (coloursOf: its band's, plainer on an intro that plays the

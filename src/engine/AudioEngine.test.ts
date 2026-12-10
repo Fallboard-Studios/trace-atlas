@@ -7213,8 +7213,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
 
   /** The test locale's opener intro laid at 120 BPM from measure 0, cut to 12 bars (roadmap 97 Task 33; the locale has
    *  no coordinates, so its key is 'testLocale'). It plays its chorus's walk (CHORD_GRAMMAR Task 13; in the bands since
-   *  Task 33), IV V Isus IV ii7 V in B at the mid band, two bars a chord: measure 0 plays E, measure 1 E's leaving row
-   *  (Task 35), measure 5 Bsus, measure 6 E again, and measure 12 starts the chorus on E. The palette cases put it on the
+   *  Task 33), IV V Isus IV ii7 V in B at the mid band, two bars a chord: measures 0 and 1 play E, measure 5 Bsus, measure 6 E again, and measure 12 starts the chorus on E. The palette cases put it on the
    *  locale in place of the lap they read before. */
   const TEST_INTRO: SongState = { songIndex: 0, section: { index: 0, start: 0, bars: 12, hold: 2, map: [50, 50], take: 1, groups: [] } };
 
@@ -7956,14 +7955,14 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
     });
 
     // The ladder from chord tones (docs/specs/CHORD_GRAMMAR.md §1.9; plan Task 27): the step hands the chord's mark
-    // (chordAt's tones) to the registry with its notes, so a chair never lands on a bridge tone. chordAt is pinned here
-    // to a fixture row with a bridge tone in slot 7; the real leaving row's case (Task 35) is below.
-    it('a chair steps over the bridge tone of the measure chord: stepNotes hands the tones of chordAt in (CHORD_GRAMMAR Task 27)', async () => {
-      const LEAVING = ['C', 'G', 'E', 'D', 'A', 'C', 'E', 'G#'];
-      const SLOT_7_BRIDGE = [true, true, true, true, true, true, true, false];
+    // (chordAt's tones) to the registry with its notes, so a chair never lands on a slot marked false (a passing tone,
+    // Task 38b). chordAt is pinned here to a fixture row with slot 7 marked false.
+    it('a chair steps over a slot the measure chord marks false: stepNotes hands the tones of chordAt in (CHORD_GRAMMAR Task 27)', async () => {
+      const ROW = ['C', 'G', 'E', 'D', 'A', 'C', 'E', 'G#'];
+      const SLOT_7_OFF = [true, true, true, true, true, true, true, false];
       vi.doMock('./songForm', async () => {
         const actual = await vi.importActual<typeof import('./songForm')>('./songForm');
-        return { ...actual, chordAt: () => ({ ...actual.chordAt(undefined, 0, { bpm: 120, worldKey: 'testLocale' }), notes: LEAVING, tones: SLOT_7_BRIDGE }) };
+        return { ...actual, chordAt: () => ({ ...actual.chordAt(undefined, 0, { bpm: 120, worldKey: 'testLocale' }), notes: ROW, tones: SLOT_7_OFF }) };
       });
       try {
         const robots = [member('a', 'co'), member('b', 'co')];
@@ -7978,65 +7977,15 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
         const seats = await import('./companySeats');
         const sung = (tones?: boolean[]) =>
           seats
-            .chairEvents(LEAVING, leadBar as never, 'second', seats.seatChair('testLocale', 'b'), [3, 5], [3, 5], tones)
-            .map((e) => `${LEAVING[e.noteIndex]}${e.octave}`);
+            .chairEvents(ROW, leadBar as never, 'second', seats.seatChair('testLocale', 'b'), [3, 5], [3, 5], tones)
+            .map((e) => `${ROW[e.noteIndex]}${e.octave}`);
         expect(sung(), 'precondition: unmasked, the chair lands on G#4').toEqual(['G#4', 'A4']);
-        expect(sung(SLOT_7_BRIDGE)).toEqual(['A4', 'C5']);
+        expect(sung(SLOT_7_OFF)).toEqual(['A4', 'C5']);
         expect(of(stepNotes(atStep(1, 5), 0), 'b')).toEqual(['A4']);
         expect(of(stepNotes(atStep(6, 5), 0), 'b')).toEqual(['C5']);
       } finally {
         vi.doUnmock('./songForm');
       }
-    });
-
-    // The leaving bar (docs/specs/CHORD_GRAMMAR.md §1.11; plan Tasks 35 and 38d, Crawford 2026-12-10): the test locale's
-    // intro plays IV V in B at the mid band, two bars a chord, so measure 1 is IV's last bar, and IV to V's #4 of B (E#,
-    // named F) raises E. On steps 9 to 16 (beats 3 and 4) every note that would sound E sounds F: a written one, a
-    // stepped one, a chair's. On steps 1 to 8, and on the bar before, E; any other note as it is.
-    it('on a leaving bar the last two beats raise the plain note: a written E, a stepped one and a chair s sound F (CHORD_GRAMMAR Task 38d)', async () => {
-      const robots = [member('a', 'co'), member('b', 'co')];
-      const { AudioEngine, stepNotes, of, real } = await setupSeats(robots);
-      const { chordAt } = await vi.importActual<typeof import('./songForm')>('./songForm');
-      const seats = await import('./companySeats');
-      const env = { bpm: 120, worldKey: 'testLocale' };
-      const plain = chordAt(TEST_INTRO, 0, env);
-      const leaving = chordAt(TEST_INTRO, 1, env);
-      expect([plain.role, plain.leaving, leaving.role, leaving.leaving], 'precondition: IV, then its leaving bar').toEqual(['IV', undefined, 'IV', [{ plain: 'E', bridge: 'F' }]]);
-      expect([leaving.notes, leaving.tones], 'precondition: the leaving bar plays IV s own notes').toEqual([plain.notes, plain.tones]);
-      expect(leaving.notes[0], 'precondition: IV in B is E').toBe('E');
-      const E = real.pitchClass('E');
-      const B = leaving.notes.indexOf('B');
-      // A step from B that lands on E, and a lead note whose chair lands on E, both on the chord's own notes and marks.
-      const toE = [-3, -2, -1, 1, 2, 3].find((s) => real.pitchClass(real.stepInPalette(leaving.notes, B, 4, s, [3, 5], leaving.tones).note) === E)!;
-      const seat = seats.seatChair('testLocale', 'b');
-      const chairOf = (noteIndex: number) =>
-        seats.chairEvents(leaving.notes, [eventFixture({ id: 'x', startStep: 10, noteIndex, octave: 4 })] as never, 'second', seat, [3, 5], [3, 5], leaving.tones)[0];
-      const chairToE = [0, 1, 2, 3, 4, 5, 6, 7].find((i) => real.pitchClass(leaving.notes[chairOf(i).noteIndex]) === E)!;
-      expect([toE, chairToE], 'precondition: a step and a chair can land on E').not.toContain(undefined);
-      const leadBar = [
-        eventFixture({ id: 'l1', startStep: 1, noteIndex: 0, octave: 4 }),
-        eventFixture({ id: 'l8', startStep: 8, noteIndex: 0, octave: 4 }),
-        eventFixture({ id: 'l9', startStep: 9, noteIndex: 0, octave: 4 }),
-        eventFixture({ id: 'l10', startStep: 10, noteIndex: chairToE, octave: 4 }),
-        eventFixture({ id: 'l12', startStep: 12, noteIndex: B, octave: 4, pitchStep: toE }),
-        eventFixture({ id: 'l13', startStep: 13, noteIndex: B, octave: 4 }),
-        eventFixture({ id: 'l16', startStep: 16, noteIndex: 0, octave: 3 }),
-      ];
-      AudioEngine.registerRobotMelody('a', leadBar as never);
-      AudioEngine.registerRobotMelody('b', OWN_BAR('b') as never);
-      const lead = (step: number, measure: number) => of(stepNotes(atStep(step, measure), 0), 'a');
-      expect(lead(9, 0), 'the bar before').toEqual(['E4']);
-      expect(lead(1, 1), 'the leaving bar, beat 1').toEqual(['E4']);
-      expect(lead(8, 1), 'the leaving bar, step 8').toEqual(['E4']);
-      expect(lead(9, 1), 'the leaving bar, beat 3').toEqual(['F4']);
-      expect(lead(16, 1), 'the leaving bar, the last step').toEqual(['F3']);
-      expect(lead(13, 1), 'B is no raise s plain note').toEqual(['B4']);
-      const stepped = real.stepInPalette(leaving.notes, B, 4, toE, [3, 5], leaving.tones);
-      expect(lead(12, 1), 'a step landing on E').toEqual([`F${stepped.octave}`]);
-      // The chair sings its move from the lead's note on the chord's own notes, raised where it lands on E.
-      const chair = chairOf(chairToE);
-      expect(of(stepNotes(atStep(10, 1), 0), 'b'), 'a chair landing on E').toEqual([`F${chair.octave}`]);
-      expect(of(stepNotes(atStep(10, 0), 0), 'b'), 'the same chair the bar before').toEqual([`${leaving.notes[chair.noteIndex]}${chair.octave}`]);
     });
 
     it('the chair\'s note name is the moved slot\'s: no pitchStep is applied to it again', async () => {

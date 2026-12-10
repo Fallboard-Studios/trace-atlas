@@ -172,13 +172,6 @@ export const ROLES: readonly Role[] = [
   },
 ];
 
-/** A move's written bridge notes (spec §1.11, first cuts): degrees of the key, as written (`#4`), keyed `from>to`. */
-export const BRIDGE_NOTES: Readonly<Record<`${string}>${string}`, readonly string[]>> = {
-  'IV>V': ['#4'],
-  'V>vi7': ['#5'],
-  'I>ii7': ['#1'],
-};
-
 const BY_NAME: ReadonlyMap<string, Role> = new Map(ROLES.map((r) => [r.name, r]));
 
 /** The row named `name`, or undefined for a name the table lacks (read by value, so `constructor` is not a role). */

@@ -27,8 +27,9 @@ F's checks (all clean, Results "Gate R4"); then, on his word before his Gate R4 
 guardrail (the bridge note's raise) and Task 38d (a bridge note raises the plain note on its chord's last two beats,
 in place of the leaving row; built, the sweep rerun into "Gate R4"), then Task 39a (the docs brought to it) and
 Checkpoint F's checks again (clean); then, opening his Gate R4 read the same day, his first strike: the bridge notes
-removed whole (CLAUDE.md's guardrail first, 029c65d3; Task 38e the code, Task 39b the docs; Results "Gate R4
-decisions"); next, Checkpoint F's checks again, then the rest of his read.**
+removed whole (CLAUDE.md's guardrail first, 029c65d3; Task 38e the code, built, the sweep rerun into "Gate R4" and
+Checkpoint F's checks again; Task 39b the docs; Results "Gate R4 decisions"); next, Task 39b, then the rest of his
+read.**
 Before that:
 Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
@@ -3135,7 +3136,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
     a measure (`chordAt`, its raises on a hold's last bar)". Overtaken by Task 38e: the lines lose the bridge wording
     instead (029c65d3).
 
-- [ ] **Task 38e: `chordRoles.ts`, `harmonySystem.ts`, `songWalks.ts`, `songForm.ts`, `AudioEngine.ts`, `hudLines.ts`,
+- [x] **Task 38e: `chordRoles.ts`, `harmonySystem.ts`, `songWalks.ts`, `songForm.ts`, `AudioEngine.ts`, `hudLines.ts`,
   `chordSweep.ts` — the bridge notes go**
 
   Gate R4's first strike, built before the rest of his read.
@@ -3177,12 +3178,12 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   behaviour"); its proof is the suite and the sweep run on what is left, and mutants on the mask that stays.
 
   **Acceptance criteria:**
-  - [ ] No source or test under `src/` or `scripts/` names `BRIDGE_NOTES`, `bridgeNote`, `leavingOf`, `raisedNote`,
+  - [x] No source or test under `src/` or `scripts/` names `BRIDGE_NOTES`, `bridgeNote`, `leavingOf`, `raisedNote`,
         `BridgeRaise`, `withLeaving`, `leavingOut`, `BRIDGE_BEATS` or `PlayedChord`, nor a chord's `leaving`.
-  - [ ] Every other test passes unchanged but for wording, `bridge tone` to passing tone.
-  - [ ] Mutants on the mask that stays killed: `stepInPalette` reading every slot; `chordLadder` climbing a slot
+  - [x] Every other test passes unchanged but for wording, `bridge tone` to passing tone.
+  - [x] Mutants on the mask that stays killed: `stepInPalette` reading every slot; `chordLadder` climbing a slot
         marked false; `slotReasons` reading a passing tone as off the chord.
-  - [ ] The sweep rerun: 0 of fifteen checks failed; no leaving line and no "Leaving bars" tally; every other tally
+  - [x] The sweep rerun: 0 of fifteen checks failed; no leaving line and no "Leaving bars" tally; every other tally
         as Task 38d's run (no chord's notes move).
 
   **Verification:** the focused files; the song files; the full suite alone; types; lint; `npm run sketch:chords`
@@ -3196,6 +3197,35 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   and `src/engine/audioEngine/melodyRegistry.ts`, their tests, the plan's Results.
 
   **Estimated scope:** M (mostly deletion)
+
+  **As built:** on `feature/chord-dial`, one commit after the plan's entry (e8b7f64f); 20 files, 1,370 lines out and
+  234 in. Everything the description names went; nothing replaces it. Moves past the description:
+  - **The sweep's tempo for a song:** `SweepSong.hold` and the `bpm` parameter of `sweepSong`, `sweepWorld` and
+    `sweepWorlds` went too. Task 37 added them only to read the leaving bars as `chordAt` played them; with no leaving
+    bar a song's chords are read off `songOf` alone. `formatSweep` and `sweepTallies` keep theirs (`SWEEP_BPM`, the
+    shapes' bars), as they had before Task 37.
+  - **`slotReasons`:** a slot marked false is a passing tone where it plays a note of its chord's scale that is none
+    of its recipe tones (Task 38b's rule), and otherwise falls through to the ordinary reading (its tone, or off the
+    chord). So a fixture's off-scale note marked false (`C#` on `I` in C, `Bb` on `IV`, `E` on `bVII`) and every slot
+    of a role the table lacks now read **off the chord**, where they read `bridge tone`. No chord the engine plays
+    marks a slot false but a passing tone, so the sweep's reasons do not move.
+  - **The mask's fixtures:** the `companySeats` and `melodyRegistry` tests that step and climb over a slot marked
+    false keep their rows (`G#` on a row of `I` in C, `F#` on `IV`), named a fixture row with a masked note, not a
+    leaving row with a bridge tone (`LEAVING` → `MASKED_ROW`, `SLOT_7_BRIDGE` → `SLOT_7_MASKED`). In
+    `companySeats.ts` and `melodyRegistry.ts` the comments say a chair never lands on a passing tone.
+  - **`chordSweep.ts`'s check list** keeps one line of history: the `ladder` and `bridge` checks went with the
+    bridge column (Tasks 38d and 38e).
+
+  Proved by what is left: `npm run build:types` clean (app and sketch); `npm run lint` 0 errors, the 4 known
+  warnings; the nine focused files, 1,442 tests, all passed; `npm test`, run alone: 388 files, 16,286 tests (Task
+  38d's 16,330 less the 44 that tested the column, its raise, the line's tail and the `bridge` check), 16,284
+  passed, 1 skipped, 1 failed: `companySeats.worlds.test.ts`'s ladder sweep, timed out at 5,059 ms on the 5 s default.
+  That is the timeout Task 38b's "As built" recorded (2.0 to 2.4 s alone, 4.0 to 5.3 s in a full run). Alone, the
+  file passes in 2.6 s (the test 1.9 s), and this task changed only comments in the code it runs. `npm run build`
+  exit 0 (the usual over-500 kB chunk note). The three mutants were each killed and each reverted:
+  `stepInPalette` reading every slot (6 failed in `harmonySystem` and `companySeats`), `chordLadder` climbing a slot
+  marked false (14 failed in those and `melodyRegistry`), and `slotReasons` naming a passing tone off the chord (10
+  failed in `chordSweep`). The sweep rerun: Results, "Gate R4".
 
 - [ ] **Task 39b: the docs with no bridge notes**
 
@@ -3226,7 +3256,8 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 
 ### Checkpoint F = Gate R4: the bands and the bridge notes (stop)
 - [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean. (Clean at Task 39, 35b3e244;
-      run again after Tasks 38d and 39a, clean: Results, "Gate R4".)
+      run again after Tasks 38d and 39a, clean; again after Task 38e, clean but for the known full-run timeout of
+      `companySeats.worlds.test.ts`: Results, "Gate R4".)
 - [ ] The sweep rerun; his read judges the bands and the bridge notes: a band's edge, a colour count, a key step, a
       breath rate, a bridge note. Strikes are edits to the constants or `BRIDGE_NOTES`, the sweep rerun until clean.
       (The bridge notes struck whole, 2026-12-10: Tasks 38e and 39b, Results "Gate R4 decisions"; the checks above
@@ -3807,6 +3838,21 @@ run alone on Task 38d's source: 388 files, 16,330 tests, 16,329 passed and 1 ski
 `npm run build` exit 0 (the usual over-500 kB chunk note). The sweep: the rerun above. Its read, the browser looks
 (taken on Task 37's code, before Tasks 38a to 38d) and the review are Crawford's: the boxes after the first are left
 for him.
+
+**The bridge notes struck, rerun at Task 38e** (the branch with Task 38e, 2026-12-10). `npm run sketch:chords` again:
+103 worlds, 458 songs, **0 checks failed of fifteen** (`bridge` went with the column). No marks. No chord prints a
+leaving line and the "Leaving bars" tally is gone; the written file names no leaving, raise or bridge tone anywhere.
+Every other tally line prints as at Task 38d's run, which printed as at Task 38c's: connectors 889 (613 needed, 276
+breath), key changes 197, sections low 403, mid 1,961, high 936, slot orders 7,101 / 1,191 / 4,439 / 772, back
+slots 40,509 (15,658 of 25,550 playing the note before again, 61.3 %), passing tones 9,253 in 8,960 of 13,503
+chords. No chord's notes moved: since Task 38d a bridge note took no slot, so removing it builds every chord as before.
+
+**Checkpoint F, run again after Task 38e** (2026-12-10, Task 38e's source; Task 39b changes docs only).
+`npm run build:types` clean (app and sketch); `npm run lint` 0 errors, the 4 known warnings; `npm test`, run alone:
+388 files, 16,286 tests, 16,284 passed, 1 skipped, 1 failed. The failure is `companySeats.worlds.test.ts`'s ladder
+sweep, timed out at 5,059 ms on the 5 s default, the full-run timeout Task 38b recorded; the file passes alone.
+`npm run build` exit 0 (the usual over-500 kB chunk note). The sweep: the rerun above. Its read, the browser looks
+and the review are Crawford's.
 
 ### Gate R4 decisions
 

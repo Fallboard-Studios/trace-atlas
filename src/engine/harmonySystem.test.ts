@@ -2,17 +2,14 @@ import alea from 'alea';
 import { describe, expect, it } from 'vitest';
 
 import { BACK_KEPT_ODDS } from '../constants';
-import { BRIDGE_NOTES, KEYS, ROLES } from '../data/chordRoles';
+import { KEYS, ROLES } from '../data/chordRoles';
 import type { KeyName, Quality } from '../data/chordRoles';
 
 import {
-  bridgeNote,
   chordLadder,
   chordScale,
   chordTones,
-  leavingOf,
   pitchClass,
-  raisedNote,
   slotOrder,
   spellChord,
   stepInPalette,
@@ -122,29 +119,29 @@ describe('stepInPalette', () => {
   });
 
   // The pitch step masked (docs/specs/CHORD_GRAMMAR.md §1.9; plan Task 35, Crawford at Gate R3): with the chord's mark
-  // the classes are its chord tones only, so a step never lands on a bridge tone.
+  // the classes are its chord tones only, so a step never lands on a slot marked false (a passing tone, Task 38b).
   describe('with the chord-tone mask (CHORD_GRAMMAR Task 35)', () => {
-    // IV in C leaving for V: F C A G A F# A C, the F# in slot 5 a bridge tone. Chord-tone classes C F G A.
-    const LEAVING = ['F', 'C', 'A', 'G', 'A', 'F#', 'A', 'C'];
+    // A fixture row of IV in C, F C A G A F# A C, its F# in slot 5 marked false. Chord-tone classes C F G A.
+    const ROW = ['F', 'C', 'A', 'G', 'A', 'F#', 'A', 'C'];
     const MASK = [true, true, true, true, true, false, true, true];
 
-    it('steps over the bridge tone: up one from F4 is G4, down one from G4 is F4', () => {
-      expect(stepInPalette(LEAVING, 0, 4, 1), 'precondition: unmasked, F# is the next class up').toEqual({ note: 'F#', octave: 4 });
-      expect(stepInPalette(LEAVING, 0, 4, 1, undefined, MASK)).toEqual({ note: 'G', octave: 4 });
-      expect(stepInPalette(LEAVING, 3, 4, -1, undefined, MASK)).toEqual({ note: 'F', octave: 4 });
-      expect(stepInPalette(LEAVING, 0, 4, 2, undefined, MASK)).toEqual({ note: 'A', octave: 4 });
+    it('steps over a slot marked false: up one from F4 is G4, down one from G4 is F4', () => {
+      expect(stepInPalette(ROW, 0, 4, 1), 'precondition: unmasked, F# is the next class up').toEqual({ note: 'F#', octave: 4 });
+      expect(stepInPalette(ROW, 0, 4, 1, undefined, MASK)).toEqual({ note: 'G', octave: 4 });
+      expect(stepInPalette(ROW, 3, 4, -1, undefined, MASK)).toEqual({ note: 'F', octave: 4 });
+      expect(stepInPalette(ROW, 0, 4, 2, undefined, MASK)).toEqual({ note: 'A', octave: 4 });
     });
 
-    it('steps from a bridge tone from the chord tone next to it in the step direction; no step plays it', () => {
-      expect(stepInPalette(LEAVING, 5, 4, 1, undefined, MASK)).toEqual({ note: 'G', octave: 4 });
-      expect(stepInPalette(LEAVING, 5, 4, -1, undefined, MASK)).toEqual({ note: 'F', octave: 4 });
-      expect(stepInPalette(LEAVING, 5, 4, 2, undefined, MASK)).toEqual({ note: 'A', octave: 4 });
-      expect(stepInPalette(LEAVING, 5, 4, -2, undefined, MASK)).toEqual({ note: 'C', octave: 4 });
-      expect(stepInPalette(LEAVING, 5, 4, 0, undefined, MASK)).toEqual({ note: 'F#', octave: 4 });
+    it('steps from a slot marked false from the chord tone next to it in the step direction; no step plays it', () => {
+      expect(stepInPalette(ROW, 5, 4, 1, undefined, MASK)).toEqual({ note: 'G', octave: 4 });
+      expect(stepInPalette(ROW, 5, 4, -1, undefined, MASK)).toEqual({ note: 'F', octave: 4 });
+      expect(stepInPalette(ROW, 5, 4, 2, undefined, MASK)).toEqual({ note: 'A', octave: 4 });
+      expect(stepInPalette(ROW, 5, 4, -2, undefined, MASK)).toEqual({ note: 'C', octave: 4 });
+      expect(stepInPalette(ROW, 5, 4, 0, undefined, MASK)).toEqual({ note: 'F#', octave: 4 });
     });
 
-    it('carries the octave from a bridge tone past every chord tone, and turns back at the range', () => {
-      // C G E C E B E G with B (slot 5) a bridge tone: classes C E G, the B above them all.
+    it('carries the octave from a slot marked false past every chord tone, and turns back at the range', () => {
+      // C G E C E B E G with B (slot 5) marked false: classes C E G, the B above them all.
       const top = ['C', 'G', 'E', 'C', 'E', 'B', 'E', 'G'];
       const at5 = [true, true, true, true, true, false, true, true];
       expect(stepInPalette(top, 5, 4, 1, undefined, at5)).toEqual({ note: 'C', octave: 5 });
@@ -169,8 +166,8 @@ describe('stepInPalette', () => {
       }
     });
 
-    // Since Task 38d a bridge note takes no slot (it raises the plain note on the last two beats), so the slots a
-    // played chord marks false are its passing tones (Task 38b): the mask's case over every chord the app voices.
+    // The slots a played chord marks false are its passing tones (Task 38b): the mask's case over every chord the app
+    // voices.
     it('never lands on a slot marked false: every step from every slot of every voiced chord, its passing tones marked', () => {
       const faults: string[] = [];
       let crossed = 0;
@@ -242,15 +239,15 @@ describe('chordLadder', () => {
     expect(chordLadder(['C', 'Eb', 'G', 'C', 'D#', 'G', 'Bb', 'C'])).toEqual([0, 1, 2, 6]);
   });
 
-  // The ladder from chord tones (docs/specs/CHORD_GRAMMAR.md §1.9; plan Task 27): a slot marked false (a bridge tone)
-  // is never a rung.
+  // The ladder from chord tones (docs/specs/CHORD_GRAMMAR.md §1.9; plan Task 27): a slot marked false (a passing tone,
+  // Task 38b) is never a rung.
   describe('with a chord-tone mask', () => {
-    const LEAVING = ['C', 'G', 'E', 'D', 'A', 'C', 'E', 'G#'];
-    const SLOT_7_BRIDGE = [true, true, true, true, true, true, true, false];
+    const ROW = ['C', 'G', 'E', 'D', 'A', 'C', 'E', 'G#'];
+    const SLOT_7_OFF = [true, true, true, true, true, true, true, false];
 
-    it('a bridge tone in slot 7 is not a rung: C G E D A C E G# with slot 7 masked is C D E G A', () => {
-      expect(chordLadder(LEAVING)).toEqual([0, 3, 2, 1, 7, 4]);
-      expect(chordLadder(LEAVING, SLOT_7_BRIDGE)).toEqual([0, 3, 2, 1, 4]);
+    it('a slot marked false in slot 7 is not a rung: C G E D A C E G# with slot 7 masked is C D E G A', () => {
+      expect(chordLadder(ROW)).toEqual([0, 3, 2, 1, 7, 4]);
+      expect(chordLadder(ROW, SLOT_7_OFF)).toEqual([0, 3, 2, 1, 4]);
     });
 
     it('every slot true is the ladder with no mask, for every voiced chord', () => {
@@ -264,7 +261,7 @@ describe('chordLadder', () => {
         .toEqual([0, 3, 6, 1, 4]);
     });
 
-    it('two bridge tones, at 6 and 7, both leave the ladder', () => {
+    it('two slots marked false, at 6 and 7, both leave the ladder', () => {
       const notes = ['C', 'G', 'E', 'D', 'A', 'C', 'F#', 'G#'];
       expect(chordLadder(notes, [true, true, true, true, true, true, false, false])).toEqual([0, 3, 2, 1, 4]);
     });
@@ -563,13 +560,12 @@ describe('voiceChord', () => {
     }
   });
 
-  it('carries the role, marks its own notes chord tones and its passing tone not, and leaves no leaving row', () => {
+  it('carries the role, and marks its own notes chord tones and its passing tone not', () => {
     // Cm7 C G Eb Bb F, then D, the first of its passing tones (C dorian's D and A).
     const chord = voiceChord('vi7', 'Eb', 2);
     expect(chord.role).toBe('vi7');
     expect(chord.notes.slice(5)).toEqual(['Bb', 'F', 'D']);
     expect(chord.tones).toEqual([true, true, true, true, true, true, true, false]);
-    expect(chord.leaving).toBeUndefined();
   });
 
   it('throws on a role the table lacks', () => {
@@ -696,7 +692,6 @@ describe('voiceChord: the back slots kept and picked (CHORD_GRAMMAR Task 38a)', 
     expect(led.notes.slice(0, 5)).toEqual(plain.notes.slice(0, 5));
     expect(led.name).toBe(plain.name);
     expect(led.order).toEqual([1, 0, 2, 4, 3]);
-    expect(led.leaving).toBeUndefined();
     // Dm7 (D A F C G at two) from E C G: C and G kept in slots 6 and 7, its two colours; slot 5 picks E, the first of
     // its passing tones (Task 38b), marked.
     expect(led.notes.slice(5)).toEqual(['E', 'C', 'G']);
@@ -765,7 +760,7 @@ describe('voiceChord: the back slots kept and picked (CHORD_GRAMMAR Task 38a)', 
 // bar", picked after the colours and before root, fifth and third, in scale order. A chord's passing tones are the notes
 // of its scale (chordScale) that are none of its recipe's five tones and not one its quality takes out (the sus chord's
 // major third). "Up to one half step rub is fine per chord": at most one passing tone a half step from another note the
-// chord plays. Marked false, as a bridge tone is, so the chairs' ladder and the pitch step pass them by.
+// chord plays. Marked false, so the chairs' ladder and the pitch step pass them by.
 describe('voiceChord: passing tones (CHORD_GRAMMAR Task 38b)', () => {
   const COLOURS = [1, 2] as const;
   const ALL_TRUE = [true, true, true, true, true, true, true, true];
@@ -1087,183 +1082,6 @@ describe('slotOrder (CHORD_GRAMMAR Task 36a)', () => {
 
   it('never reorders on odds of 0, whatever the draw', () => {
     expect(slotOrder('V', 'C', 2, [0, 0], { rootFifth: 0, upper: 0 }, C_MAJOR)).toEqual([0, 1, 2, 3, 4]);
-  });
-});
-
-// The bridge column (spec §1.11; plan Tasks 35 and 38d): a move's written bridge notes, degrees of the key, raise the
-// plain note on the last two beats of the chord being left (Crawford 2026-12-10): each a raise, the note the degree
-// names without its sign and the bridge note it sounds as. None for a plain note the chord does not play, none at the
-// low band, none for a move the column lacks. No slot of the chord holds a bridge note.
-describe('leavingOf: the bridge column (CHORD_GRAMMAR Tasks 35, 38d)', () => {
-  const IV = voiceChord('IV', 'C', 1);
-
-  it('IV in C followed by V at mid raises F to F#', () => {
-    expect(leavingOf(IV, 'C', 'V', 'mid')).toEqual([{ plain: 'F', bridge: 'F#' }]);
-  });
-
-  it('leaves the chord as it was: its notes and marks, no slot holding the bridge note', () => {
-    expect(IV.notes).toEqual(['F', 'C', 'A', 'G', 'A', 'G', 'B', 'F']);
-    expect(IV.tones).toEqual([true, true, true, true, true, true, false, true]);
-    leavingOf(IV, 'C', 'V', 'high');
-    expect(IV.notes).toEqual(['F', 'C', 'A', 'G', 'A', 'G', 'B', 'F']);
-    expect(IV.tones).toEqual([true, true, true, true, true, true, false, true]);
-  });
-
-  it('reads each first cut as a degree of the key and its plain degree: IV to V #4, V to vi7 #5, I to ii7 #1', () => {
-    expect(leavingOf(voiceChord('IV', 'A', 2), 'A', 'V', 'mid')).toEqual([{ plain: 'D', bridge: 'D#' }]);
-    expect(leavingOf(voiceChord('V', 'C', 2), 'C', 'vi7', 'mid')).toEqual([{ plain: 'G', bridge: 'G#' }]);
-    expect(leavingOf(voiceChord('V', 'D', 1), 'D', 'vi7', 'high')).toEqual([{ plain: 'A', bridge: 'A#' }]);
-    expect(leavingOf(voiceChord('I', 'C', 2), 'C', 'ii7', 'mid')).toEqual([{ plain: 'C', bridge: 'C#' }]);
-    expect(leavingOf(voiceChord('I', 'Eb', 2), 'Eb', 'ii7', 'mid')).toEqual([{ plain: 'Eb', bridge: 'E' }]);
-    // A raise the key spells plainly (bridgeNote): #1 in B is C, raising B; #5 in A is F, raising E.
-    expect(leavingOf(voiceChord('I', 'B', 2), 'B', 'ii7', 'mid')).toEqual([{ plain: 'B', bridge: 'C' }]);
-    expect(leavingOf(voiceChord('V', 'A', 2), 'A', 'vi7', 'mid')).toEqual([{ plain: 'E', bridge: 'F' }]);
-  });
-
-  it('has none for a move the column lacks, nor at the low band', () => {
-    expect(leavingOf(voiceChord('I', 'C', 2), 'C', 'IV', 'high')).toBeUndefined();
-    // V7 is not V: the column is keyed on the roles as written.
-    expect(leavingOf(IV, 'C', 'V7', 'high')).toBeUndefined();
-    expect(leavingOf(voiceChord('V', 'C', 2), 'C', 'IV', 'high')).toBeUndefined();
-    expect(leavingOf(IV, 'C', 'V', 'low')).toBeUndefined();
-    expect(leavingOf(voiceChord('V', 'C', 2), 'C', 'vi7', 'low')).toBeUndefined();
-  });
-
-  it('raises each written note whose plain note the chord plays, in the column s order, and drops one it does not', () => {
-    // IV in C at one colour plays F C A G A G B F: F and B are its, E is not.
-    const both = leavingOf(IV, 'C', 'V', 'mid', { 'IV>V': ['#4', 'b7', 'b3'] });
-    expect(both).toEqual([
-      { plain: 'F', bridge: 'F#' },
-      { plain: 'B', bridge: 'Bb' },
-    ]);
-    // None left: none.
-    expect(leavingOf(IV, 'C', 'V', 'mid', { 'IV>V': ['b3'] })).toBeUndefined();
-    // A fixture table is read in place of the first cuts: IV to V has none in it.
-    expect(leavingOf(IV, 'C', 'V', 'mid', { 'I>IV': ['#4'] })).toBeUndefined();
-  });
-
-  it('every first cut in every key at both colours: one raise a degree, its plain note the leaving chord s root, at mid and high alike', () => {
-    for (const key of KEYS) {
-      for (const [move, degrees] of Object.entries(BRIDGE_NOTES)) {
-        const [from, to] = move.split('>');
-        for (const colours of [1, 2] as const) {
-          const chord = voiceChord(from, key, colours, voiceChord(to, key, colours));
-          const label = `${move} in ${key} at ${colours}`;
-          const mid = leavingOf(chord, key, to, 'mid');
-          expect(leavingOf(chord, key, to, 'high'), label).toEqual(mid);
-          expect(mid, label).toEqual(degrees.map((d) => ({ plain: bridgeNote(d.slice(1), key), bridge: bridgeNote(d, key) })));
-          // The order's slot 0 is the recipe's root wherever it lies (Task 36a).
-          const root = chord.notes[chord.order.indexOf(0)];
-          for (const { plain } of mid!) expect(pitchClass(plain), label).toBe(pitchClass(root));
-        }
-      }
-    }
-  });
-});
-
-// The raise as it sounds (spec §1.11; plan Task 38d): a note of a raise's plain pitch class sounds as its bridge note,
-// the octave carried where the raise crosses C; any other note is untouched.
-describe('raisedNote (CHORD_GRAMMAR Task 38d)', () => {
-  const F_UP = [{ plain: 'F', bridge: 'F#' }];
-
-  it('raises a note of the plain note s pitch class and leaves the rest: F4 is F#4, G4 and F#4 stay', () => {
-    expect(raisedNote('F', 4, F_UP)).toEqual({ note: 'F#', octave: 4 });
-    expect(raisedNote('F', 2, F_UP)).toEqual({ note: 'F#', octave: 2 });
-    expect(raisedNote('G', 4, F_UP)).toEqual({ note: 'G', octave: 4 });
-    expect(raisedNote('F#', 4, F_UP)).toEqual({ note: 'F#', octave: 4 });
-  });
-
-  it('reads the pitch class, not the name: D# is the Eb a raise names', () => {
-    expect(raisedNote('D#', 3, [{ plain: 'Eb', bridge: 'E' }])).toEqual({ note: 'E', octave: 3 });
-  });
-
-  it('carries the octave across C: B4 raised to C is C5, C4 lowered to B is B3; within the octave it stays', () => {
-    expect(raisedNote('B', 4, [{ plain: 'B', bridge: 'C' }])).toEqual({ note: 'C', octave: 5 });
-    expect(raisedNote('C', 4, [{ plain: 'C', bridge: 'B' }])).toEqual({ note: 'B', octave: 3 });
-    expect(raisedNote('C', 4, [{ plain: 'C', bridge: 'C#' }])).toEqual({ note: 'C#', octave: 4 });
-    expect(raisedNote('B', 2, [{ plain: 'B', bridge: 'Bb' }])).toEqual({ note: 'Bb', octave: 2 });
-  });
-
-  it('with two raises, each raises its own plain note; with none, the note as it is', () => {
-    const two = [
-      { plain: 'F', bridge: 'F#' },
-      { plain: 'B', bridge: 'Bb' },
-    ];
-    expect(raisedNote('B', 3, two)).toEqual({ note: 'Bb', octave: 3 });
-    expect(raisedNote('F', 3, two)).toEqual({ note: 'F#', octave: 3 });
-    expect(raisedNote('A', 3, two)).toEqual({ note: 'A', octave: 3 });
-    expect(raisedNote('F', 4, [])).toEqual({ note: 'F', octave: 4 });
-  });
-
-  it('every first cut in every key, in every octave: the plain note sounds a half step up, the pitch its degree names', () => {
-    const height = ({ note, octave }: { note: string; octave: number }) => octave * 12 + pitchClass(note);
-    for (const key of KEYS) {
-      for (const degrees of Object.values(BRIDGE_NOTES)) {
-        for (const degree of degrees) {
-          const raise = { plain: bridgeNote(degree.slice(1), key), bridge: bridgeNote(degree, key) };
-          for (let octave = 1; octave <= 6; octave++) {
-            const got = raisedNote(raise.plain, octave, [raise]);
-            expect(got.note, `${degree} in ${key} at ${octave}`).toBe(raise.bridge);
-            expect(height(got), `${degree} in ${key} at ${octave}`).toBe(height({ note: raise.plain, octave }) + 1);
-          }
-        }
-      }
-    }
-  });
-});
-
-// A bridge note's name (spec §1.11): a degree of the key (`#4`), its letter the degree's from the tonic's, its accidental
-// what the pitch needs; a name no clean spelling holds (a double accidental, Cb Fb E# B#) takes the key's side's plain
-// name, as spellChord does.
-describe('bridgeNote (CHORD_GRAMMAR Task 35)', () => {
-  const MAJOR = [0, 2, 4, 5, 7, 9, 11];
-
-  it('reads a sharpened or flattened degree from the degree s letter: #4 in C is F#, b7 in C Bb, #1 in F F#', () => {
-    expect(bridgeNote('#4', 'C')).toBe('F#');
-    expect(bridgeNote('#5', 'C')).toBe('G#');
-    expect(bridgeNote('#1', 'C')).toBe('C#');
-    expect(bridgeNote('b7', 'C')).toBe('Bb');
-    expect(bridgeNote('#1', 'F')).toBe('F#');
-    expect(bridgeNote('#5', 'Bb')).toBe('F#');
-    expect(bridgeNote('b3', 'G')).toBe('Bb');
-    expect(bridgeNote('5', 'C')).toBe('G');
-  });
-
-  it('cancels a flat key s own flat: #4 in Db is G, #5 in Eb B, #1 in Gb G', () => {
-    expect(bridgeNote('#4', 'Db')).toBe('G');
-    expect(bridgeNote('#5', 'Eb')).toBe('B');
-    expect(bridgeNote('#1', 'Gb')).toBe('G');
-    expect(bridgeNote('#4', 'Gb')).toBe('C');
-  });
-
-  it('gives the key side s plain name where the degree s spelling is not clean: #5 in A is F, #1 in B C, b2 in Gb G', () => {
-    expect(bridgeNote('#5', 'A')).toBe('F');
-    expect(bridgeNote('#5', 'E')).toBe('C');
-    expect(bridgeNote('#5', 'B')).toBe('G');
-    expect(bridgeNote('#1', 'B')).toBe('C');
-    expect(bridgeNote('#4', 'B')).toBe('F');
-    expect(bridgeNote('b2', 'Gb')).toBe('G');
-    expect(bridgeNote('b4', 'Db')).toBe('F');
-  });
-
-  it('every degree in every key: the pitch the degree names, one accidental at most, none of Cb Fb E# B#', () => {
-    for (const key of KEYS) {
-      for (let n = 1; n <= 7; n++) {
-        for (const [mark, shift] of [['', 0], ['#', 1], ['b', -1]] as const) {
-          const name = bridgeNote(`${mark}${n}`, key);
-          const label = `${mark}${n} in ${key}: ${name}`;
-          expect(pitchClass(name), label).toBe((pitchClass(key) + MAJOR[n - 1] + shift + 12) % 12);
-          expect(name, label).toMatch(/^[A-G][#b]?$/);
-          expect(['Cb', 'Fb', 'E#', 'B#'], label).not.toContain(name);
-        }
-      }
-    }
-  });
-
-  it('throws on a degree it cannot read', () => {
-    expect(() => bridgeNote('#8', 'C')).toThrow(/#8/);
-    expect(() => bridgeNote('x4', 'C')).toThrow();
-    expect(() => bridgeNote('', 'C')).toThrow();
   });
 });
 

@@ -30,14 +30,6 @@ export interface Written {
   roles: readonly string[];
 }
 
-/** A bridge note as it sounds (docs/specs/CHORD_GRAMMAR.md §1.11; plan Task 38d, Crawford 2026-12-10): on the last two
- *  beats of its chord's last bar every note of `plain`'s pitch class sounds as `bridge`. `plain` is the degree without
- *  its sign (`#4`'s fourth), `bridge` the degree itself, each as the key spells it (harmonySystem's bridgeNote). */
-export interface BridgeRaise {
-  plain: string;
-  bridge: string;
-}
-
 /** One chord of a section, worked out from its role, its key and the chord before (docs/specs/CHORD_GRAMMAR.md §1.9).
  *  Plain JSON; never stored, saved or linked. */
 export interface BuiltChord {
@@ -50,8 +42,6 @@ export interface BuiltChord {
   /** The order its front slots are laid in (docs/specs/CHORD_GRAMMAR.md §1.16; plan Task 36a): slot i plays the
    *  recipe's slot `order[i]`, `[0, 1, 2, 3, 4]` the recipe's own (root, fifth, third, the colours). */
   order: readonly number[];
-  /** The raises its last bar plays on its last two beats, where its move out has bridge notes (§1.11; Task 38d). */
-  leaving?: readonly BridgeRaise[];
   /** The move it came from, for the sweep and the line: 'first pick' or 'vi7 → IV'. */
   from: string;
 }
@@ -98,10 +88,6 @@ export interface SongSection {
   /** The colours its chords are voiced at (§1.6, §1.9): its band's, one or two by a draw in the mid band, one on an
    *  intro that plays the chorus's; a connector's the section's it leads into. Set with `dial`. */
   colours?: 1 | 2;
-  /** Its last chord's raises on its last pass (CHORD_GRAMMAR §1.11): the move out to the first chord of the section
-   *  after it, where that move has bridge notes. The last chord's own `leaving` is the move round to the first chord
-   *  again, played on the passes before. None on a song's last section: the break follows it. */
-  leavingOut?: BuiltChord['leaving'];
   passes: number;
   /** The ending chorus (THE_CATALOGUE §1.10): the song's last section, in place of its outro, thinning or fading. */
   ending?: 'thin' | 'fade';

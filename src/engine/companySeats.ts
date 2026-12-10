@@ -141,7 +141,7 @@ export function leadSounding(
  * the rung's slot, the first that holds its note, and the octave the move ends in, inside `range`.
  *
  * With `tones` (the chord's chord-tone mark; docs/specs/CHORD_GRAMMAR.md §1.9) the ladder is built from chord tones
- * only, so a chair never lands on a bridge tone. A lead on a bridge tone (its class off the ladder) counts from the
+ * only, so a chair never lands on a passing tone. A lead on a passing tone (its class off the ladder) counts from the
  * chord tone next to it in the chair's direction, so an interval of 0 is that tone (Claude's fill-in, for Gate R3);
  * where that tone is past the range, the move falls back to the chord tone the other side. Pure.
  */
@@ -163,7 +163,7 @@ export function chairSlot(
   const [min, max] = range;
   const octave = lead.octave >= min && lead.octave <= max ? lead.octave : Math.floor((min + max) / 2);
   // Positions along the ladder laid octave on octave over the range: the start, and the room either way (less than
-  // none for a bridge-tone lead whose next chord tone is past the range, which turns the move back by one).
+  // none for a passing-tone lead whose next chord tone is past the range, which turns the move back by one).
   const from = octave * ladder.length + rung;
   const room = up ? (max + 1) * ladder.length - 1 - from : from - min * ladder.length;
   const moved = from + (up ? 1 : -1) * Math.min(interval, room);
@@ -177,7 +177,7 @@ export function chairSlot(
  * inside `chairRange`. The lead event's id, startStep, length, sixteenths, rest and mark are kept; the moved noteIndex
  * and octave replace its own; it carries no pitchStep (the slot is already moved) and no pitchLocked. `tones`, the
  * chord's chord-tone mark, is handed to leadSounding (the lead heard along the chord tones, as the step sounds it) and
- * to chairSlot, so no chair lands on a bridge tone. A `lead` role returns the
+ * to chairSlot, so no chair lands on a passing tone. A `lead` role returns the
  * events as given. Pure.
  */
 export function chairEvents(
