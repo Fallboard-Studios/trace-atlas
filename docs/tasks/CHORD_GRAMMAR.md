@@ -3365,6 +3365,75 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   table every pair of the twelve keys still shares a chord (132 of 132 ordered pairs, scratchpad), so §8.3's
   finding stands. Not changed: `constants/index.ts` (no number struck yet), plan.md.
 
+- [ ] **Task 40a: `debugParams.ts`, `songForm.ts`, `spawnSystem.ts`, `lifecycleSim.ts`, a new `songListing.ts` — the
+  pin's band, song and section; the songs in the console**
+
+  Gate R4's tool, built during his read.
+
+  **Why (Crawford, 2026-12-10):** "can i set the band value somehow? and can we just console log the chord
+  progressions right away so i don't need to wait to see things? how about a way to change songs or measures, just
+  using pins in the url?" Asked (AskUserQuestion): a section to open on, not a bar (`section:N`, numbered as the
+  `?debug` song line numbers them); the listing printed only under `?debug`; built on this branch now, as the read's
+  tool.
+
+  **Description:** three more parts of the dev server's `?pin=`, and every song of a world printed to the console when
+  it starts.
+  - **`band:<low|mid|high>`:** every section of every song is laid in that band: its walk's distance, its colours, its
+    key steps and its breath odds, as `songFrom` lays a band, and the joins and connectors read it as any other. Its
+    dial is still read off the song map and carried (`SongSection.dial`), so the listing shows where the dial put it.
+    The setlist, the shapes, the maps, the groups and the fullness do not move.
+  - **`song:<n>`:** the world opens on song `n` (0 is the opener), past the setlist round as the step goes. The start
+    (`generateSongStart`) lays it, so the robots its section has out start `Active`, and `Locale.song` holds `n`; the
+    song after it is `n + 1`.
+  - **`section:<n>`:** the world opens on section `n` of that song, counted from 1 as the song line counts them
+    (`chorus 3/7`), connectors and the ending chorus included. It goes over the pinned type the world would open on.
+    Past the song's last section, the world opens as it would without it.
+  - **The parse** (`parsePinParam`) keeps each value as typed (`SongPin.band`, `.song`, `.section`), as it keeps an
+    ending; a second part of the same name is dropped. None of the three is a part the world opens on, so a pin of
+    these alone has no `opensOn` (`SongPin.opensOn` becomes optional) and is not null.
+  - **The form** (`songForm.ts`) reads them: a band that is none of the three, a song that is not a whole number, and
+    a section that is not a whole number from 1 are ignored, and `pinFaults` names each. Handed the world
+    (`pinFaults(pin, { worldKey, bands })`), it also names a section past the song's end (`pin: song 2 has 7
+    sections; "section:9" is ignored`). Where the world opens is one exported function, `openingPlace(env)`, which
+    `openSong` lays and the listing names.
+  - **The listing** (`songListing(worldKey, env)`, pure): a header with the world, the tempo, the hold and where it
+    opens; then every song from the opener to the end of the setlist (or to the song it opens on, if later), a line a
+    song (its number, shape and ending) and a line a section (its number, type, dial and band, colours, label, passes,
+    bars at the tempo, chord names, and its marks: connector kind, ending, doubled, variant, fallback). Read from
+    `songOf` under the pin and the theme's bands. `spawnInitialRoster` prints it with one `console.log` beside the pin's
+    warnings, on the dev server under `?debug` only.
+  - **`songStartState`** takes the song's number (`generateSongStart` hands it back), so spawn and the song sim
+    (`buildSongSimRoster`) write the song the start opened on.
+
+  **Proof:** Run. RED first: the parse cases, `songOf` under a band, `openSong` and `openingPlace` under a song and a
+  section, the new faults, the start's song number, the listing's lines, and spawn's one log under `?debug`.
+
+  **Acceptance criteria:**
+  - [ ] `parsePinParam('band:low,song:2,section:3')` reads the three as typed, with no `opensOn`; beside a type, the
+        type is `opensOn`; empty sides and repeats dropped.
+  - [ ] Under `band:<b>`, every section of every song of a world has band `b`, its dial as unpinned, its colours
+        `b`'s (one at low, two at high), and its shape and section types the unpinned song's.
+  - [ ] `openSong` under `song:n` lays song `n`'s first section; under `section:k` its `k`th; under both with a pinned
+        type, the section asked for; a section past the end opens as without it.
+  - [ ] `pinFaults` names a band, a song and a section it cannot read, and, handed the world, a section past the end;
+        a pin of a known band, song and section warns nothing.
+  - [ ] `spawnInitialRoster` under `song:2,section:3` writes `Locale.song` at song 2, section index 2, and the robots
+        out on it `Active`; with `?debug` it logs the listing once, and without it logs nothing.
+  - [ ] Mutants killed: the band not handed to `songFrom`; `openSong` reading section `n` not `n - 1`; spawn writing
+        song 0; the listing not printed under `?debug`.
+
+  **Verification:** the focused files; the song files; the full suite alone; types; lint. A look on the dev server:
+  Kryndara with `?debug&pin=song:2,section:3,band:low` opens there and prints its songs.
+
+  **Dependencies:** none.
+
+  **Files:** `src/utils/debugParams.ts`, `src/types/song.ts`, `src/engine/songForm.ts`, `src/systems/spawnSystem.ts`,
+  `src/systems/lifecycleSim.ts`, `src/systems/songListing.ts` (new), their tests; `docs/SONG_SYSTEM.md` (the pin),
+  `docs/reference/CHORD_GRAMMAR_SHEET.md` (how to pin one). CLAUDE.md's SONG_SYSTEM line names the pin's parts: its
+  change is his word.
+
+  **Estimated scope:** S to M
+
 ---
 
 ## Phase 7: After all four slices are on `main`
