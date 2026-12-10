@@ -550,7 +550,8 @@ of the measure it sounds in." Proposed:
 > numerals relative to that key) and a section stores its progression, never a letter; a chord's eight notes are
 > worked out from its role, its key, the chord before it and the draws its song makes for its slots by the voicing
 > recipe when the song is, never written by hand, saved or linked; a note takes its letter from the chord of the
-> measure it sounds in.
+> measure it sounds in, and on the last two beats of a chord's last bar, where its move has a bridge note, the note
+> that bridge note raises sounds raised wherever it sounds.
 
 The day sentence that follows is untouched. A documented change to the guardrail, not a relaxing of it: the thing a
 progression may store moves from a row number to a key and a role; a letter is still never stored. The slot order
@@ -559,7 +560,10 @@ song draws on its own streams, so a melody's index 0 is the root most of the tim
 out when the song is, never saved or linked. The back slots' draws (Crawford 2026-12-09, Tasks 38a and 38b) widened
 "the order its song draws for its slots" to "the draws its song makes for its slots", on his word: each of slots 5 to
 7 keeps the note it held in the chord before on a draw, and the rest are drawn from the chord's colours, passing
-tones and root, third and fifth (§1.9).
+tones and root, third and fifth (§1.9). The bridge note's raise (Crawford 2026-12-10, plan Task 38d) added the last
+clause on his word: a bridge note no longer takes a back slot for its chord's last bar; on that bar's last two beats,
+every note that would sound as the note the bridge note raises (`#4`'s plain fourth) sounds raised instead, so a
+note's letter reads the beat as well as the measure (§1.11).
 
 ### 1.17 What does not change
 
