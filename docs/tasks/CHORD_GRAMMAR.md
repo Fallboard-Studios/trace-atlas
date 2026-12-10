@@ -22,8 +22,8 @@ gathered onto one note), CLAUDE.md's guardrail ("the draws its song makes for it
 slots kept and picked, built, the sweep rerun into "Gate R4") and Task 38b (passing tones in the back slots, built,
 the sweep rerun into "Gate R4"); then, on his word after Task 38b's out-of-key count, Task 38c (a diatonic chord's
 passing tones in its key, built, the sweep rerun into "Gate R4"); then Task 39 (the docs, done: the system docs, the
-sheet, the spec's "As built" in its §8, roadmap and plan, CLAUDE.md's two reference lines on his word); next,
-Checkpoint F, Gate R4, his read.**
+sheet, the spec's "As built" in its §8, roadmap and plan, CLAUDE.md's two reference lines on his word) and Checkpoint
+F's checks (all clean, Results "Gate R4"); next, Gate R4, his read.**
 Before that:
 Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
@@ -2966,7 +2966,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
     the docs' examples are the probe's on Task 38c's code. Not redone; his call at Gate R4.
 
 ### Checkpoint F = Gate R4: the bands and the bridge notes (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
 - [ ] The sweep rerun; his read judges the bands and the bridge notes: a band's edge, a colour count, a key step, a
       breath rate, a bridge note. Strikes are edits to the constants or `BRIDGE_NOTES`, the sweep rerun until clean.
 - [ ] The browser looks done or flagged.
@@ -3514,6 +3514,14 @@ check says "heard" the notes the engine scheduled were read instead (a wrap on `
 - **`npm run build` served with `?pin=verse:A:I-ii7-V-I&debug`:** no pin. The song starts on its own intro (`song 0
   · intro 1/8`, `intro in D · bVII C · C G E E D G D G`, as the dev server plays it unpinned), no ` · pin` tail and
   no pin warning. The build exits 0 with its usual over-500 kB chunk note.
+
+**Checkpoint F** (2026-12-09, the branch at 35b3e244, Task 39; no source changed since Task 38c's 51f27990).
+`npm run build:types` clean (app and sketch); `npm run lint` 0 errors, the 4 known warnings
+(`react-refresh/only-export-components`, files the branch does not touch); `npm test`, run alone: 388 files, 16,325
+tests, 16,324 passed and 1 skipped, 0 failed, the JSON report's `success` true, and exit code 1 from two unhandled
+`Timeout calling "onTaskUpdate"` (backlog 66's), not from a test; `npm run build` exit 0 (the usual over-500 kB chunk
+note). The sweep rerun: byte for byte Task 38c's (103 worlds, 458 songs, 0 of seventeen checks failed, no marks). Its
+read, the browser looks and the review are Crawford's: the boxes after the first are left for him.
 
 ## Risks and Mitigations
 
