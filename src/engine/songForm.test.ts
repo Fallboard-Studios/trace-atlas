@@ -28,7 +28,7 @@ import { worldKeyOf } from '../utils/worldKey';
 import { placeName, sectionMapsOf, songMapOf, type MapSection } from './songMap';
 import { breathOf, concrete, connectorOf, connectorTypeOf, fifthsBetween, labelOf, parseWritten, sharesChord } from './chordWalk';
 import { pitchClass, slotOrder, voiceChord, type BackDraws } from './harmonySystem';
-import { borrowGroups, endingGroups, groupsOutOn, layGroups } from './sectionGroups';
+import { borrowGroups, endingGroups, groupsOutOn, layGroups, outOn } from './sectionGroups';
 import { sectionOf as sectionFrom } from './songWalks';
 import { bandOf, dialOf } from './songDial';
 import { CLASSIC } from '../data/bands/classic';
@@ -1687,7 +1687,9 @@ const inFront = (section: Pick<LaidSection, 'groups'>): string[] => section.grou
  *  tempo and roster, has out on the edge bar, for its whole length, and the neighbour's take; the gap no map, no take
  *  and no groups. With THE_CATALOGUE §1.10 to §1.12 (Task 15): the ending chorus the groups the section before, laid
  *  beside it, has out on its last bar (endingGroups), its take, and a map from its last point, down to 10 thinning and
- *  flat fading, outside the song map; the gap after a master fade faded. */
+ *  flat fading, outside the song map; the gap after a master fade faded. With CHORD_GRAMMAR Task 40b: a section with a
+ *  group of its own after its song's first hands layGroups the groups out on the last bar of the section it follows,
+ *  the one before it past any borrower of the next, laid beside it. */
 function expectedSection(
   songIndex: number,
   index: number,
@@ -1723,7 +1725,16 @@ function expectedSection(
     return { index, start, bars, hold, map, take: neighbour.take, groups: borrowGroups(neighbour, row.borrows, start, bars) };
   }
   const groups = songGroups(roster, songIndex, { song, index });
-  return { index, start, bars, hold, map, ...layGroups({ worldKey: KEY, place, index, type: section.type, start, bars, map, bpm, groups }) };
+  let at = index - 1;
+  let from = start;
+  for (; at >= 0; at -= 1) {
+    from -= chordsOf(song.sections[at]) * hold * song.sections[at].passes;
+    const followedRow = CAST_ROWS[song.sections[at].type];
+    if (!('borrows' in followedRow && followedRow.borrows === 'next')) break;
+  }
+  const followed = at >= 0 ? expectedSection(songIndex, at, from, bpm, roster, bands) : undefined;
+  const held = followed ? groupsOutOn(followed, followed.start + followed.bars - 1).map((g) => g.ids) : [];
+  return { index, start, bars, hold, map, ...layGroups({ worldKey: KEY, place, index, type: section.type, start, bars, map, bpm, groups, held }) };
 }
 
 /** The oracle's first `count` sections from the opener laid out on `start`, at a steady tempo and roster. */
@@ -1944,38 +1955,92 @@ describe('a laid section holds its map, its take and its groups (HOW_BUSY Task 1
   );
   const walks = () => SWEEP.map(({ env, roster }) => ({ env, roster, laid: walkLaid(env, roster) }));
 
+  /** The section a laid section follows (CHORD_GRAMMAR Task 40b): the one before it in its song, passing over a borrower
+   *  of the next, as the walk laid it; none for a song's first section. */
+  function followedIn(laid: SongState[], at: number, worldKey: string): SongState | undefined {
+    const { songIndex } = laid[at];
+    for (let i = at - 1; i >= 0 && laid[i].songIndex === songIndex; i -= 1) {
+      const type = songOf(worldKey, songIndex).sections[laid[i].section.index].type;
+      const row = CAST_ROWS[type];
+      if (!('borrows' in row) || row.borrows !== 'next') return laid[i];
+    }
+    return undefined;
+  }
+
+  /** The groups out on a laid section's last bar, by their robots. */
+  const heldOn = (section: LaidSection) => groupsOutOn(section, section.start + section.bars - 1).map((g) => g.ids);
+
   it('a section with a group of its own holds the map sectionMapsOf gives at its song s place, and the groups and take layGroups gives', () => {
     let partway = 0;
     let own = 0;
     let fades = 0;
     let checked = 0;
+    let playedOn = 0;
     for (const { env, roster, laid } of walks()) {
-      for (const { songIndex, section } of laid) {
+      laid.forEach(({ songIndex, section }, at) => {
         const song = songOf(env.worldKey, songIndex);
         const type = song.sections[section.index]?.type;
         // The ending chorus is outside the song map, read in THE_CATALOGUE Task 15's block.
-        if (type === undefined || song.sections[section.index].ending) continue;
+        if (type === undefined || song.sections[section.index].ending) return;
         const where = `${env.worldKey} @${env.bpm} song ${songIndex} ${section.index} ${type}`;
         const place = songPlace(env.worldKey, songIndex);
         const map = sectionMapsOf(env.worldKey, place, mapSectionsOf(song), CLASSIC_SONG)[section.index];
         expect(section.map, where).toEqual(map);
-        if ('borrows' in CAST_ROWS[type]) continue;
+        if ('borrows' in CAST_ROWS[type]) return;
         const groups = songGroups(roster, songIndex, { song, index: section.index });
-        const want = layGroups({ worldKey: env.worldKey, place, index: section.index, type, start: section.start, bars: section.bars, map, bpm: env.bpm, groups });
+        const input = { worldKey: env.worldKey, place, index: section.index, type, start: section.start, bars: section.bars, map, bpm: env.bpm, groups };
+        // Task 40b: the groups out on the last bar of the section it follows, as the walk laid it.
+        const followed = followedIn(laid, at, env.worldKey);
+        const want = layGroups(followed ? { ...input, held: heldOn(followed.section) } : input);
         expect({ groups: section.groups, take: section.take }, where).toEqual(want);
+        if (JSON.stringify(want) !== JSON.stringify(layGroups(input))) playedOn += 1;
         // The group in front is the section's own group, as castOf finds it.
         expect(section.groups[0].ids, where).toEqual(castOf(song, section.index, castGroups(roster, songIndex)));
         checked += 1;
         partway += section.groups.filter((g) => g.from > section.start || g.to < section.start + section.bars - 1).length;
         own += section.groups.filter((g) => g.own).length;
         fades += section.groups.filter((g) => g.fadeBars !== undefined).length;
-      }
+      });
     }
-    // Not vacuous: groups behind joined and left partway, some on their own melodies, some fading in.
+    // Not vacuous: groups behind joined and left partway, some on their own melodies, some fading in, and a group
+    // before played on.
     expect(checked).toBeGreaterThan(1000);
     expect(partway).toBeGreaterThan(0);
     expect(own).toBeGreaterThan(0);
     expect(fades).toBeGreaterThan(0);
+    expect(playedOn).toBeGreaterThan(50);
+  });
+
+  it('keeps a robot out over every join inside a song, so only a song s last section goes home to nothing (CHORD_GRAMMAR Task 40b)', () => {
+    let joins = 0;
+    let handedOver = 0;
+    let ranOn = 0;
+    for (const { env, laid } of walks()) {
+      laid.forEach(({ songIndex, section }, at) => {
+        const before = laid[at - 1];
+        const sections = songOf(env.worldKey, songIndex).sections.length;
+        // A song's first section follows the break, and the break follows the song's last.
+        if (!before || before.songIndex !== songIndex || section.index >= sections) return;
+        const where = `${env.worldKey} @${env.bpm} song ${songIndex} ${before.section.index} -> ${section.index}`;
+        const leaving = outOn(before.section, before.section.start + before.section.bars - 1);
+        const arriving = outOn(section, section.start);
+        const kept = leaving.filter((id) => arriving.includes(id));
+        expect(kept, where).not.toEqual([]);
+        joins += 1;
+        if (!arriving.includes(before.section.groups[0].ids[0])) return;
+        if (section.groups[0].ids.join() === before.section.groups[0].ids.join()) return;
+        // The leaving section's group in front out in the arriving one, behind: its run goes on over the join.
+        handedOver += 1;
+        const id = before.section.groups[0].ids[0];
+        const run = runEnd(laid.slice(at - 1).map((s) => s.section), id)!;
+        expect(run, where).toBeGreaterThanOrEqual(section.start);
+        if (run < section.start + section.bars - 1) ranOn += 1;
+      });
+    }
+    // Not vacuous: over a thousand joins, the group in front handed over at many, and leaving partway after at some.
+    expect(joins).toBeGreaterThan(1000);
+    expect(handedOver).toBeGreaterThan(50);
+    expect(ranOn).toBeGreaterThan(10);
   });
 
   it('a borrower holds the groups its neighbour, as laid, has out on its edge bar, for its whole length, with the neighbour s take and no fade', () => {

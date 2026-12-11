@@ -116,6 +116,17 @@ function sweep(bpm: number, check: (s: Swept) => string | null): string[] {
   return misses.slice(0, 20);
 }
 
+/** The section `s` follows in its song (docs/tasks/CHORD_GRAMMAR.md Task 40b): the one laid before it, past a borrower
+ *  of the next; none for a song's first section. */
+function followedOf(s: Swept): Swept | undefined {
+  const swept = sweptAt(s.bpm);
+  for (let i = swept.indexOf(s) - 1; i >= 0 && swept[i].worldKey === s.worldKey && swept[i].songIndex === s.songIndex; i -= 1) {
+    const row = CAST_ROWS[typeOf(swept[i])!];
+    if (!('borrows' in row && row.borrows === 'next')) return swept[i];
+  }
+  return undefined;
+}
+
 /** The join rating of laid group `group` behind in `s` (§1.5): its type's roll, by the group's place in the order the
  *  song's groups behind come out. Undefined when the group is none of them. */
 function joinOf(s: Swept, group: LaidGroup): number | undefined {
@@ -180,20 +191,29 @@ describe('the worlds sweep: every section of the opener and one setlist of the 1
     ).toEqual([]);
   });
 
-  it.each(TEMPOS)('at %i BPM no group behind is out under its join rating but in a dip, the lead of an end or a borrower', (bpm) => {
+  it.each(TEMPOS)('at %i BPM no group behind is out under its join rating but in a dip, the lead of an end, a borrower or playing on', (bpm) => {
+    let playedOn = 0;
     expect(
       sweep(bpm, (s) => {
         if (typeOf(s) === undefined || borrows(s)) return null;
         const { section } = s;
         const last = section.start + section.bars - 1;
         const ratings = new Map(barsOf(section).map((m) => [m, ratingAt(section, m)!]));
+        // CHORD_GRAMMAR Task 40b: a group out on the last bar of the section this one follows, and out from this one's
+        // first bar, may be playing on: wanted on its first SPELL_MIN_SECONDS as well.
+        const followed = followedOf(s);
+        const held = new Set(followed ? outOn(followed.section, followed.section.start + followed.section.bars - 1) : []);
         for (const group of section.groups.slice(1)) {
           const join = joinOf(s, group);
           if (join === undefined) return `group ${group.ids.join(' ')} is none of the song's groups behind`;
-          const wanted = barsOf(section).filter((m) => ratings.get(m)! >= join);
+          const playsOn = group.from === section.start && group.ids.some((id) => held.has(id));
+          const wanted = barsOf(section).filter(
+            (m) => ratings.get(m)! >= join || (playsOn && secondsOf(m - section.start, bpm) < SPELL_MIN_SECONDS),
+          );
           if (!wanted.some((m) => group.from <= m && m <= group.to)) return `group ${group.ids.join(' ')} is out and never wanted (join ${join})`;
+          if (playsOn && ratings.get(section.start)! < join) playedOn += 1;
           for (let m = group.from; m <= group.to; m++) {
-            if (ratings.get(m)! >= join) continue;
+            if (wanted.includes(m)) continue;
             const inDip = wanted.some((w) => w < m) && wanted.some((w) => w > m);
             const inFirstLead = group.from === section.start && secondsOf(m - section.start, bpm) < SPELL_EDGE_SECONDS;
             const inLastLead = group.to === last && secondsOf(last - m, bpm) < SPELL_EDGE_SECONDS;
@@ -203,6 +223,8 @@ describe('the worlds sweep: every section of the opener and one setlist of the 1
         return null;
       }),
     ).toEqual([]);
+    // Not vacuous: groups played on from under their join ratings at every tempo.
+    expect(playedOn).toBeGreaterThan(20);
   });
 
   it.each(TEMPOS)('at %i BPM no spell with an edge partway is under the least, and no edge partway is inside the lead of an end', (bpm) => {

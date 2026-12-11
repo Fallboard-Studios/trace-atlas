@@ -3299,7 +3299,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 - [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean. (Clean at Task 39, 35b3e244;
       run again after Tasks 38d and 39a, clean; again after Task 38e, clean but for the known full-run timeout of
       `companySeats.worlds.test.ts`; again after Task 40's `bV7` strike, clean but for two full-run timeouts, each
-      passing alone: Results, "Gate R4".)
+      passing alone: Results, "Gate R4"; again after Task 40b, clean on its second run.)
 - [ ] The sweep rerun; his read judges the bands and the bridge notes: a band's edge, a colour count, a key step, a
       breath rate, a bridge note. Strikes are edits to the constants or `BRIDGE_NOTES`, the sweep rerun until clean.
       (The bridge notes struck whole, 2026-12-10: Tasks 38e and 39b, Results "Gate R4 decisions"; the checks above
@@ -3470,6 +3470,108 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   no warning, and after Power on the song line read `song 2 · verse 3/8`; `?debug&pin=song:2,section:40,band:loud`
   warned `pin: "loud" is not a band (low, mid or high); "band:loud" is ignored` and `pin: song 2 has 8 sections;
   "section:40" is ignored` and opened on `song 2 · intro 1/8`; `?pin=song:1` without `?debug` printed nothing.
+
+- [x] **Task 40b: `sectionGroups.ts`, `songForm.ts` — no join inside a song fades to nothing: the group before plays
+  on**
+
+  From Gate R4's listen.
+
+  **Why (Crawford, 2026-12-10):** "i don't like breaks between sections in a song, it sounds like a mistake". Asked
+  what he hears: "sometimes a section fades out to nothing, that should only happen on outros". Asked how a join should
+  keep someone (the old group plays on, the new group comes early, the intro only): "just don't have a total fade out
+  until the outro". The ending chorus kept as it is (asked: "Keep the ending chorus").
+
+  **Found** (scratchpad `joins.ts`: the song sim of the 121 grid worlds at 60, 90 and 120 BPM, every join inside a
+  song): about one join in ten has nobody out on both sides of its bar line, 338 of 3,313 at 90 BPM. Every robot out on
+  the leaving section's last bar goes home under its station fade, and the arriving section's group starts on the bar
+  line, so the section fades to nothing and the next starts cold. Two-thirds follow the intro, whose own group
+  (`elsewhere`) hands over to the verse's or the chorus's: intro → verse intro 112 of 158, intro → verse 79 of 120,
+  intro → chorus 30 of 90. The rest: verse outro → chorus 34 of 323, verse → chorus 31 of 356, chorus outro → verse 19
+  of 225, and a few more. Kryndara: 2 of 25, songs 1 and 2, intro → verse intro.
+
+  **Description:** a section with a group of its own (not a borrower, not the ending chorus) that is not its song's
+  first reads the groups out on the last bar of **the section it follows**: the one before it, passing over a
+  borrower of the next (a verse intro or a chorus intro, which has out this section's own first bar). Where none of
+  the groups it lays out on its first bar is among them, the first of them that is one of its groups behind **plays
+  on**: it is wanted on the section's first bars for `SPELL_MIN_SECONDS` in bars, besides the bars its join rating
+  wants it on, so its one spell starts on the first bar and runs at least that long. Then it is squared to the last bar
+  as any spell, never dropped, never fading in, and goes home partway as a group behind does. Its order, weight, join
+  rating and `own` roll are its place's in the type's roll, as before.
+  - So the borrower between them has it out too, and every join inside a song keeps a group playing over its bar
+    line. Only the song's last section (its outro, or the ending chorus) goes home to nothing.
+  - The borrowers, the ending chorus and the break are unchanged: a borrower has out its neighbour's groups on the bar
+    beside it, so it carries already.
+  - `GroupsInput` gains `held`: the groups out on the last bar of the section it follows, none for a song's first
+    section. `layFresh` lays the section it follows beside it, at the tempo and the roster now, as a borrower lays its
+    neighbour (`layOut`, remembered), and hands in its last bar's groups (`groupsOutOn`).
+
+  **Proof:** Run. RED first: `layGroups` with `held`, and a world's joins through `stepSong`.
+
+  **Acceptance criteria:**
+  - [x] `layGroups` with `held` of which no group is out on the section's first bar: the first held group that is a
+        group behind is out from the first bar, for at least `SPELL_MIN_SECONDS` in bars (the whole section where that
+        is shorter, or where it would end within the edge of the last bar), with no `fadeBars`; one its rating wants
+        later stays out from the first bar to its wanted end.
+  - [x] `layGroups` with `held` of which a group is out on the first bar anyway, and with no `held`, lays what it laid
+        before.
+  - [x] Every join inside every song of a world (Kryndara's included) keeps a robot out over its bar line, read through
+        `stepSong`; and the song sim of the 121 grid worlds at 60, 90 and 120 BPM has none empty (scratchpad).
+  - [x] Docking: a robot of the group that plays on is not recalled at the join (its run runs through it), and lands
+        `Docked` on the bar line after its spell.
+  - [x] Mutants killed: playing on at every join, not only an empty one; the spell not starting on the first bar; the
+        least spell not added; the section followed read as the borrower of the next; the group that plays on fading
+        in.
+
+  **Verification:** the focused files; the song files; the full suite alone; types; lint. A listen-free look on the
+  dev server: Kryndara with `?pin=song:1`, the output level across the intro → verse intro join (scratchpad
+  `probe-level.mjs`) no longer sinks to nothing.
+
+  **Dependencies:** none.
+
+  **Files:** `src/engine/sectionGroups.ts`, `src/engine/songForm.ts`, their tests, and the song files whose pinned
+  spells move; `docs/SONG_SYSTEM.md` (the spells, the step), `docs/ROBOT_LIFECYCLE.md` (a robot out in two sections in
+  a row).
+
+  **Estimated scope:** S
+
+  **As built:** on `feature/chord-dial`, one commit after the plan's entry (0720e8ab), the code, its tests and the two
+  docs together. As described; the choices the description left open:
+  - **Read by robot, not by group.** Nothing plays on where any robot of the held groups is in a group out on the
+    first bar; the group that plays on is the group behind sharing a robot with the first held group that shares one.
+    With the roster unchanged the lists are the same either way; a company edit between the two sections cannot make
+    a list match fail.
+  - **`layGroups`** lays each group behind's spell as before (`spellFor`), then, where one plays on (`playingOn`), lays
+    that one again with its first least bars wanted too. Its order, weight, join and `own` roll are unchanged, and it
+    never fades in, as it starts on the first bar.
+  - **`heldBefore`** (`songForm.ts`) lays the section followed with `layOut`, remembered, on the bars before this one
+    at the tempo now; a song's first section hands `[]`. The memo key is unchanged: `held` reads nothing the key does
+    not.
+  - **Tests.** `sectionGroups.test.ts`: a new describe, six cases. `songForm.test.ts`: the Task 12 walk's `layGroups`
+    case hands `held` from the walk's section followed and counts the sections where a group played on (over 50); a
+    new case, every join inside a song of the walk keeps a robot out, the leaving front's run going over it; the
+    oracle `expectedSection` hands `held` too. `sectionGroups.worlds.test.ts`: the join-rating row allows a group
+    playing on over its first `SPELL_MIN_SECONDS`, and counts them. `lifecycleSim.test.ts`: the grid row "every bar of
+    a section has a group out" also checks every join inside a song in the docking frames, folded into that row's loop
+    so no sim runs twice (a case of its own first, which added 8.7 s of sims to the full run).
+  - **No pinned spell moved:** the spell fixture world -23:69's joins carried already, and no other case pins a group
+    that now plays on.
+
+  Mutants: 10 (scratchpad `mutate40b.mjs`), 9 killed. One survived, equivalent: passing over every borrower, not only
+  a borrower of the next. A `verseOutro` or `chorusOutro` has out on its last bar the groups the section before it has
+  out on its last bar (`borrowGroups`), so the held groups are the same.
+
+  Proved: `npm run build:types` clean; `npm run lint` 0 errors, the 4 known warnings; `npm test`, run alone: the first
+  run, with the grid case of its own, 16,319 tests, 1 failed, `songForm.test.ts`'s "never has two songs of a setlist
+  alike, over 5,000 keys" timed out at 30.2 s on its 30 s (13.3 s alone; `songOf` lays no groups). The case then
+  folded in, the second run: 3,080 suites, 16,317 tests (Task 40a's 16,310 and the 7 new), 16,316 passed, 1 skipped, 0
+  failed, the JSON report's `success` true; the process exits 1 with nothing printed (backlog 66). The sweep
+  (scratchpad `joins.ts`), the 121 grid worlds at 60, 90 and 120 BPM: none of 3,313 joins empty at each tempo (338 at
+  90 BPM before); Kryndara none of 25 (2 before). The look, headless Chrome on the dev server, Kryndara with
+  `?debug&pin=song:1`, the engine's output taps over 80 s (scratchpad `probe-level.mjs`), the intro → verse intro join
+  at 53.3 s: with `held` taken out (the old lay), the intro's last second at -28.5 dB and its quietest 250 ms at -38.4
+  dB on the bar line, 19 dB under its median of -19.6; with Task 40b, its last second at -18.7 dB and its quietest at
+  -27.1 dB 1.35 s before the bar line, 7 dB under its median of -19.9, the intro's robots `Active` into the verse
+  intro.
 
 ---
 

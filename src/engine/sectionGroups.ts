@@ -138,6 +138,9 @@ export interface GroupsInput {
   bpm: number;
   /** The song's groups, the section's own first (songForm.ts's songGroups with the section). */
   groups: readonly (readonly string[])[];
+  /** The groups out on the last bar of the section it follows (docs/tasks/CHORD_GRAMMAR.md Task 40b), in their laid
+   *  order: none, or empty, for a song's first section. */
+  held?: readonly (readonly string[])[];
 }
 
 /** The tops of the brackets a rating can be in (§1.8): 0 to 33, 34 to 50, 51 to 66, 67 to 75 and 76 to 100. */
@@ -184,6 +187,12 @@ export function fadeBarsFor(bpm: number, spellBars: number): number {
  * joins partway and its fade roll is under JOIN_FADE_ODDS, over fadeBarsFor's bars. A group out from the first bar,
  * and the group in front, never fade; the group in front is never `own`. Either is left out, not false or 0, where it
  * does not apply.
+ *
+ * **The group before plays on** (docs/tasks/CHORD_GRAMMAR.md Task 40b): where no robot of the groups `held` (out on
+ * the last bar of the section it follows) is out on this section's first bar, the first held group that shares a robot
+ * with a group behind keeps that group behind out. It is wanted on the section's first SPELL_MIN_SECONDS in bars
+ * besides the bars its join rating wants it on, so its one spell starts on the first bar, runs at least that long and
+ * is squared to the last bar as any spell: never dropped, never fading in. So no join inside a song empties.
  */
 export function layGroups(input: GroupsInput): { groups: LaidGroup[]; take: number } {
   const roll = typeRollOf(input.worldKey, input.place, input.type);
@@ -197,31 +206,57 @@ export function layGroups(input: GroupsInput): { groups: LaidGroup[]; take: numb
   const least = barsFor(SPELL_MIN_SECONDS, input.bpm);
   const ratings = Array.from({ length: input.bars }, (_, bar) => ratingAt(input, first + bar));
 
+  /** The group behind that comes out k-th, and its spell: from the first bar it is wanted on to the last, squared to
+   *  the section's ends, or none where it is never wanted or the spell is dropped. One that plays on is wanted on the
+   *  first `least` bars too. */
+  const inOrder = roll.order.filter((at) => at < behind.length).map((at) => behind[at]);
+  const spellFor = (k: number, playsOn: boolean): { from: number; to: number } | undefined => {
+    const wanted = (bar: number) => (playsOn && bar < least) || (ratings[bar] !== undefined && ratings[bar] >= roll.joins[k]);
+    const firstWanted = ratings.findIndex((_, bar) => wanted(bar));
+    if (firstWanted < 0) return undefined;
+    let lastWanted = ratings.length - 1;
+    while (lastWanted > firstWanted && !wanted(lastWanted)) lastWanted -= 1;
+    const from = firstWanted < lead ? first : first + firstWanted;
+    const to = input.bars - 1 - lastWanted < lead ? last : first + lastWanted;
+    const partway = from > first || to < last;
+    return partway && to - from + 1 < least ? undefined : { from, to };
+  };
+  const spells = inOrder.map((_, k) => spellFor(k, false));
+  const playsOn = playingOn(input.held ?? [], [front, ...inOrder.filter((_, k) => spells[k]?.from === first)], inOrder);
+  if (playsOn >= 0) spells[playsOn] = spellFor(playsOn, true);
+
   const groups: LaidGroup[] = [{ ids: [...front], from: first, to: last, weight: roll.front }];
-  roll.order
-    .filter((at) => at < behind.length)
-    .forEach((at, k) => {
-      const wanted = (rating: number | undefined) => rating !== undefined && rating >= roll.joins[k];
-      const firstWanted = ratings.findIndex(wanted);
-      if (firstWanted < 0) return;
-      let lastWanted = ratings.length - 1;
-      while (lastWanted > firstWanted && !wanted(ratings[lastWanted])) lastWanted -= 1;
-      const from = firstWanted < lead ? first : first + firstWanted;
-      const to = input.bars - 1 - lastWanted < lead ? last : first + lastWanted;
-      const partway = from > first || to < last;
-      if (partway && to - from + 1 < least) return;
-      const own = draws[6 + k] < ownOddsAt(ratings[from - first] ?? 0);
-      const fades = from > first && draws[3 + k] < JOIN_FADE_ODDS;
-      groups.push({
-        ids: [...behind[at]],
-        from,
-        to,
-        weight: roll.behind[k],
-        ...(own ? { own: true as const } : {}),
-        ...(fades ? { fadeBars: fadeBarsFor(input.bpm, to - from + 1) } : {}),
-      });
+  inOrder.forEach((ids, k) => {
+    const spell = spells[k];
+    if (!spell) return;
+    const { from, to } = spell;
+    const own = draws[6 + k] < ownOddsAt(ratings[from - first] ?? 0);
+    const fades = from > first && draws[3 + k] < JOIN_FADE_ODDS;
+    groups.push({
+      ids: [...ids],
+      from,
+      to,
+      weight: roll.behind[k],
+      ...(own ? { own: true as const } : {}),
+      ...(fades ? { fadeBars: fadeBarsFor(input.bpm, to - from + 1) } : {}),
     });
+  });
   return { groups, take: roll.take };
+}
+
+/**
+ * Which group behind plays on from the section before (Task 40b), by its place in the order of coming out, or -1:
+ * none where `held` is empty or a robot of it is in a group out on the first bar (`outFirst`), else the first held
+ * group that shares a robot with one of the groups behind (`inOrder`), that group.
+ */
+function playingOn(held: readonly (readonly string[])[], outFirst: readonly (readonly string[])[], inOrder: readonly (readonly string[])[]): number {
+  const heldIds = new Set(held.flat());
+  if (outFirst.some((ids) => ids.some((id) => heldIds.has(id)))) return -1;
+  for (const group of held) {
+    const k = inOrder.findIndex((ids) => ids.some((id) => group.includes(id)));
+    if (k >= 0) return k;
+  }
+  return -1;
 }
 
 // ========================================

@@ -647,6 +647,18 @@ earlier chorus with a group added:
   roll is under `JOIN_FADE_ODDS` (1 in 2), over `JOIN_FADE_SECONDS` (8) to the nearest bar, at least one, at most half
   the spell (`fadeBarsFor`). A group that leaves partway has no fade of its own: it plays its way home and the station
   fade ends it.
+- **The group before plays on** (roadmap 102, Task 40b; Crawford, 2026-12-10: "just don't have a total fade out until
+  the outro"). A section after its song's first is handed `held`: the groups out on the last bar of the section it
+  follows (`heldBefore`: the one before it, passing over a verse or chorus intro, which has out this section's own
+  first bar; laid beside it at the tempo and the roster now, as a borrower lays its neighbour). Where no robot of them
+  is out on this section's first bar, the first held group (the one that was in front) that shares a robot with a
+  group behind keeps that group behind out. It is wanted on the first `SPELL_MIN_SECONDS` in bars as well as on the
+  bars its join rating wants it, so its spell starts on the first bar, runs at least the least spell and is squared to
+  the last bar as any spell: never dropped, never fading in, its weight, its join and its `own` roll its place's in the
+  order. So no join inside a song empties, and the borrower between (the intro the arriving section borrows its first
+  bar for) has it out too. Before it, about one join in ten inside a song had nobody out on both sides of its bar
+  line, two-thirds of them after the intro (whose `elsewhere` group handed over to the verse's or the chorus's): the
+  section sank to nothing under the station fade and the next started cold.
 
 **A borrower lays nothing of its own.** A connector or an outro lays its neighbour beside it, at the tempo and
 the companies now, and has out the groups its neighbour has out on the bar beside it (the section before's last bar
@@ -763,8 +775,10 @@ the next tick. A robot's spell in a laid section is `spellOf(section, id)`:
 So a group comes out and goes home whole, on one bar line: a section's, or its spell's. At a boundary the leavers
 land `Docked` and the arrivals land `Active` on the same measure, and the station fade ends the leavers' sound on it.
 A robot whose spells run on from one section into the next stays out (a verse company plays through the verse outro,
-and a group behind that is out to a section's end stays out if the next section has it out from its first bar). A
-group that leaves partway is recalled the lead before its spell's last bar and plays its way home. The battery is a
+and a group behind that is out to a section's end stays out if the next section has it out from its first bar). At a
+join inside a song somebody always does: where nobody would, the group before plays on
+([The groups a section has out](#the-groups-a-section-has-out)), so only the song's last section goes home to nothing.
+A group that leaves partway is recalled the lead before its spell's last bar and plays its way home. The battery is a
 gauge on the two moves: 10 on the bar line after the exit, 100 on the entrance. The docking machine itself, its
 transitions, the tick and the replay are in [ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md).
 

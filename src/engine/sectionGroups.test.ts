@@ -517,6 +517,103 @@ describe('layGroups (§1.5): a section s groups and their spells', () => {
   });
 });
 
+describe('layGroups with held (CHORD_GRAMMAR Task 40b): the group before plays on where nobody would', () => {
+  const roll = typeRollOf(SPEC_KEY, 1, 'chorus');
+  /** The least spell at the spec chorus s 100 BPM: 15 bars. The lead is 10. */
+  const least = barsFor(SPELL_MIN_SECONDS, 100);
+  const spans = (laid: { groups: LaidGroup[] }) => laid.groups.map((g) => [g.ids, g.from, g.to]);
+
+  it('keeps the first held group out from the first bar for the least spell, where no held group is out on it', () => {
+    // [20, 30]: no group behind is wanted, so the chorus would have its own group out alone.
+    expect(spans(layGroups(chorus({ map: [20, 30] })))).toEqual([[F, 100, 131]]);
+    const laid = layGroups(chorus({ map: [20, 30], held: [C] }));
+    expect(laid.groups.map(spellOf)).toEqual([
+      { ids: F, from: 100, to: 131, weight: roll.front },
+      { ids: C, from: 100, to: 100 + least - 1, weight: roll.behind[roll.order.indexOf(2)] },
+    ]);
+    expect(least).toBe(15);
+    expect(laid.groups[1].fadeBars).toBeUndefined();
+    expect(laid.take).toBe(roll.take);
+  });
+
+  it('passes over a held group that is not one of its groups behind, and keeps the next out', () => {
+    expect(spans(layGroups(chorus({ map: [20, 30], held: [['gone'], B] })))).toEqual([
+      [F, 100, 131],
+      [B, 100, 114],
+    ]);
+    // The first held: the section before's group in front, not a group behind it.
+    expect(spans(layGroups(chorus({ map: [20, 30], held: [C, B] })))).toEqual([
+      [F, 100, 131],
+      [C, 100, 114],
+    ]);
+  });
+
+  it('lays what it laid before where a held group is out on its first bar anyway, and where held is empty', () => {
+    const plain = layGroups(chorus());
+    // The spec chorus has the first group behind out from its first bar, and the last behind (70) dropped.
+    expect(spans(plain)).toEqual([
+      [F, 100, 131],
+      [behindOf(roll, 0), 100, 131],
+      [behindOf(roll, 1), 114, 131],
+    ]);
+    expect(layGroups(chorus({ held: [behindOf(roll, 2), behindOf(roll, 0)] }))).toEqual(plain);
+    expect(layGroups(chorus({ held: [] }))).toEqual(plain);
+    // Held alone, the second behind (out from bar 114) is out on no first bar: it plays on, from the first bar.
+    expect(spans(layGroups(chorus({ held: [behindOf(roll, 1)] })))).toEqual([
+      [F, 100, 131],
+      [behindOf(roll, 0), 100, 131],
+      [behindOf(roll, 1), 100, 131],
+    ]);
+    // Its own group held: the same robots go on playing in front.
+    const quiet = layGroups(chorus({ map: [20, 30] }));
+    expect(layGroups(chorus({ map: [20, 30], held: [F, C] }))).toEqual(quiet);
+    expect(layGroups(chorus({ map: [20, 30], held: [] }))).toEqual(quiet);
+  });
+
+  it('keeps a held group its rating wants later out from the first bar to its wanted end, through the dip', () => {
+    // 60 bars, 20 up to 90 and back to 20: the last group behind (70) is wanted around the peak alone, partway.
+    const input = chorus({ bars: 60, map: [20, 90, 20] });
+    const third = behindOf(roll, 2);
+    const plain = layGroups(input).groups.find((g) => g.ids.join() === third.join())!;
+    expect(plain.from).toBeGreaterThan(100);
+    expect(plain.to).toBeLessThan(159);
+    const held = layGroups({ ...input, held: [third] }).groups.find((g) => g.ids.join() === third.join())!;
+    expect([held.from, held.to]).toEqual([100, plain.to]);
+    expect(held.fadeBars).toBeUndefined();
+  });
+
+  it('covers a section shorter than the least spell, and one it would leave inside the lead of its last bar', () => {
+    // 8 bars, under the least. 20 bars: the least would end on bar 114, 5 short of the last, inside the lead.
+    expect(spans(layGroups(chorus({ bars: 8, map: [20, 20], held: [C] })))).toEqual([
+      [F, 100, 107],
+      [C, 100, 107],
+    ]);
+    expect(spans(layGroups(chorus({ bars: 20, map: [20, 20], held: [C] })))).toEqual([
+      [F, 100, 119],
+      [C, 100, 119],
+    ]);
+    // 25 bars: it would end 10 short of the last, outside the lead, so it leaves partway after the least.
+    expect(spans(layGroups(chorus({ bars: 25, map: [20, 20], held: [C] })))).toEqual([
+      [F, 100, 124],
+      [C, 100, 114],
+    ]);
+  });
+
+  it('never fades in the group that plays on, whatever its fade roll', () => {
+    let rolledToFade = 0;
+    for (let i = 0; i < 200; i += 1) {
+      const input = chorus({ worldKey: `held-fade:${i}`, bars: 60, map: [20, 20], held: [C] });
+      const kept = layGroups(input).groups.find((g) => g.ids.join() === C.join());
+      expect(kept?.from, input.worldKey).toBe(100);
+      expect(kept?.fadeBars, input.worldKey).toBeUndefined();
+      const k = typeRollOf(input.worldKey, 1, 'chorus').order.indexOf(2);
+      if (sectionDraws(input.worldKey, 1, 3)[3 + k] < JOIN_FADE_ODDS) rolledToFade += 1;
+    }
+    // Not vacuous: about half of them rolled to fade in.
+    expect(rolledToFade).toBeGreaterThan(50);
+  });
+});
+
 // ========================================
 // A SPELL'S TWO ROLLS: OWN MELODIES AND THE FADE IN (§1.8, §1.10)
 // ========================================
