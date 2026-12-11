@@ -334,9 +334,9 @@ export interface SongWhere {
 function joinBetween(where: SongWhere, a: SongSection, b: SongSection, forced: ReadonlyMap<SectionType, Written>): SongSection | undefined {
   const type = connectorTypeOf(a.type, b.type);
   if (!type) return undefined;
-  const band = b.band!;
-  const colours = b.colours!;
-  const reading = { dial: b.dial!, band, colours };
+  const band = b.band;
+  const colours = b.colours;
+  const reading = { dial: b.dial, band, colours };
   const typed = forced.get(type);
   if (typed) {
     const chords: BuiltChord[] = [];

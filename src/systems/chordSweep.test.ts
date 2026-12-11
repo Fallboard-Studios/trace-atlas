@@ -149,7 +149,7 @@ describe('sweepSong (Task 1)', () => {
         expect(chord.tones).toEqual(chords[place].tones);
         // The front by the recipe in the chord's order (Task 36a); the back slots name the tones they are led to.
         const quality = roleOf(chord.role)!.quality;
-        expect(chord.reasons).toEqual(reasonsAt(quality, song.sections[i].colours!, chord.notes, chords[place].order));
+        expect(chord.reasons).toEqual(reasonsAt(quality, song.sections[i].colours, chord.notes, chords[place].order));
       });
     });
   });
@@ -1034,7 +1034,7 @@ describe('sweepSong gives each chord its reasons (Task 28)', () => {
     for (const key of keys) {
       for (const song of sweepWorld(key).songs) {
         const built = songOf(key, song.songIndex).sections;
-        const colours = built.map((s) => s.colours!);
+        const colours = built.map((s) => s.colours);
         song.sections.forEach((section, i) => {
           section.chords.forEach((chord, c) => {
             const quality = roleOf(chord.role)!.quality;

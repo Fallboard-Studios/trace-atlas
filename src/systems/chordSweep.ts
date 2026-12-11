@@ -157,9 +157,9 @@ export function sweepSong(worldKey: string, songIndex: number, bands?: SongBands
         ...(section.variant ? { variant: section.variant } : {}),
         ...(section.unended ? { unended: section.unended } : {}),
         ...(section.fallback ? { fallback: section.fallback } : {}),
-        ...(section.dial !== undefined ? { dial: section.dial } : {}),
-        ...(section.band ? { band: section.band } : {}),
-        ...(section.colours ? { colours: section.colours } : {}),
+        dial: section.dial,
+        band: section.band,
+        colours: section.colours,
         chords: section.chords.map((chord, place) => ({
           place,
           role: chord.role,

@@ -81,13 +81,13 @@ export interface SongSection {
   /** A walk that found no cycle and plays `I IV V I` in its key (CHORD_GRAMMAR §1.5, step 4): the sweep marks it. */
   fallback?: true;
   /** Its dial (CHORD_GRAMMAR §1.6, dialOf): the song map in the bands read at its centre by count plus its type's
-   *  lean, 0 to 100; a connector's is the dial of the section it leads into. songOf sets it on every section. */
-  dial?: number;
-  /** The dial's band (§1.6, bandOf), set with `dial`. */
-  band?: DialBand;
+   *  lean, 0 to 100; a connector's is the dial of the section it leads into. */
+  dial: number;
+  /** The dial's band (§1.6, bandOf); a pinned band where the developer's pin names one (Task 40a). */
+  band: DialBand;
   /** The colours its chords are voiced at (§1.6, §1.9): its band's, one or two by a draw in the mid band, one on an
-   *  intro that plays the chorus's; a connector's the section's it leads into. Set with `dial`. */
-  colours?: 1 | 2;
+   *  intro that plays the chorus's; a connector's the section's it leads into. */
+  colours: 1 | 2;
   passes: number;
   /** The ending chorus (THE_CATALOGUE §1.10): the song's last section, in place of its outro, thinning or fading. */
   ending?: 'thin' | 'fade';
