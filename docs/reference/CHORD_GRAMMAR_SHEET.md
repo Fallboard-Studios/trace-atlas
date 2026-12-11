@@ -20,7 +20,8 @@ the git history.
   (`RECIPES`, `spellChord`, `SCALES`, `slotOrder`, `passingScale`, `TAKEN_OUT`), and a section's chords are voiced by
   `chordOf` in [src/engine/songWalks.ts](../../src/engine/songWalks.ts); the numbers are the chord grammar block of
   [src/constants/index.ts](../../src/constants/index.ts); the sweep is
-  [src/systems/chordSweep.ts](../../src/systems/chordSweep.ts).
+  [src/systems/chordSweep.ts](../../src/systems/chordSweep.ts) (the rows), with its checks, tallies and report beside
+  it (`chordSweepChecks.ts`, `chordSweepTallies.ts`, `chordSweepReport.ts`).
 
 ## The words
 

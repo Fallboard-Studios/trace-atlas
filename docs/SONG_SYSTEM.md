@@ -62,7 +62,7 @@ the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,   
 | [`src/systems/lifecycleSim.ts`](../src/systems/lifecycleSim.ts) | The song sim and the song run's rows: `buildSongSimRoster`, `runSongSim`, `tallySongRun`, `formatSongReport` |
 | [`src/systems/busyRun.ts`](../src/systems/busyRun.ts) | The busy run's rows (roadmap 100): `tallyBusyRun`, `simPlayersOf`, `formatBusyReport` |
 | [`src/systems/catalogueRun.ts`](../src/systems/catalogueRun.ts) | The catalogue's rows (roadmap 101): `tallyCatalogueRun`, `formatCatalogueReport`, `CatalogueRunRow`, `SongKind` |
-| [`src/systems/chordSweep.ts`](../src/systems/chordSweep.ts) | The chord sweep (roadmap 102): `sweepSong`, `sweepWorld`, `sweepWorlds`, `sweepChecks`, `sweepTallies`, `formatSweep`, `SWEEP_BPM` |
+| [`src/systems/chordSweep.ts`](../src/systems/chordSweep.ts), [`chordSweepChecks.ts`](../src/systems/chordSweepChecks.ts), [`chordSweepTallies.ts`](../src/systems/chordSweepTallies.ts), [`chordSweepReport.ts`](../src/systems/chordSweepReport.ts) | The chord sweep (roadmap 102): its rows, `sweepSong`, `sweepWorld`, `sweepWorlds`, `slotReasons`, `SWEEP_BPM`; its checks, `sweepChecks`; its tallies, `sweepTallies`; its report, `formatSweep` |
 | [`scripts/sketch/songRun.harness.ts`](../scripts/sketch/songRun.harness.ts), [`scripts/sketch/howBusy.harness.ts`](../scripts/sketch/howBusy.harness.ts), [`scripts/sketch/chordGrammar.harness.ts`](../scripts/sketch/chordGrammar.harness.ts) | The song run, `npm run sketch:songs`; the busy run, `npm run sketch:busy`; the sweep, `npm run sketch:chords` |
 | [`src/components/debug/hudLines.ts`](../src/components/debug/hudLines.ts) | The `?debug` overlay's song line (with its tails), chord line and busy line |
 | [`docs/reference/CHORD_GRAMMAR_SHEET.md`](reference/CHORD_GRAMMAR_SHEET.md) | The chord grammar's sheet (roadmap 102): the words, the roles table, the numbers, how a song is walked, how to read the sweep and strike a reason, how to pin one. It replaced the catalogue's writing sheet (`CATALOGUE_SHEET.md`, removed at the chord grammar spec's Q14) |
@@ -1008,7 +1008,8 @@ three preset worlds (Kryndara `12:68`, Vessport Null `-84:131`, Halcyon Drift `1
 of the 121-world grid, each its opener and one whole setlist, under Classic's bands at `SWEEP_BPM` (100: a hold of 2),
 each section at its own dial and band. It is far too long for a terminal, so it writes
 `scripts/sketch/out/chord-sweep.md` (the folder is ignored by git) and prints the tallies.
-[`chordSweep.ts`](../src/systems/chordSweep.ts) builds it from `songOf` alone. The file has, a world at a time:
+[`chordSweep.ts`](../src/systems/chordSweep.ts) builds it from `songOf` alone (its checks in `chordSweepChecks.ts`, its
+tallies in `chordSweepTallies.ts`, the text in `chordSweepReport.ts`). The file has, a world at a time:
 
 ```
 song 0 · opener · ending outro

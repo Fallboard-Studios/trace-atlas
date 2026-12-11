@@ -18,7 +18,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { it } from 'vitest';
 import { holdFor } from '@/engine/songForm';
-import { SWEEP_BPM, formatSweep, sweepWorlds } from '@/systems/chordSweep';
+import { SWEEP_BPM, sweepWorlds } from '@/systems/chordSweep';
+import { formatSweep } from '@/systems/chordSweepReport';
 import { SIM_SEED_COORDS } from '@/systems/lifecycleSim';
 import { worldKeyOf } from '@/utils/worldKey';
 

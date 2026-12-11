@@ -4,11 +4,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   SWEEP_BPM,
-  formatSweep,
   slotReasons,
-  sweepChecks,
   sweepSong,
-  sweepTallies,
   sweepWorld,
   sweepWorlds,
   type SlotReason,
@@ -17,6 +14,9 @@ import {
   type SweepSong,
   type SweepWorld,
 } from './chordSweep';
+import { sweepChecks } from './chordSweepChecks';
+import { sweepTallies } from './chordSweepTallies';
+import { formatSweep } from './chordSweepReport';
 import { SIM_SEED_COORDS } from './lifecycleSim';
 import { THEME_IDS } from '../data/bands/themes';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
