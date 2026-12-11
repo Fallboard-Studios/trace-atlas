@@ -25,7 +25,7 @@ import { CLASSIC } from '../data/bands/classic';
 import { songBandsOf } from '../data/bands/resolveBands';
 import type { SongBands } from '../data/bands/bandKeys';
 import { sectionMapsOf } from './songMap';
-import { borrowGroups, endingGroups, layGroups } from './sectionGroups';
+import { borrowGroups, endingGroups, groupsOutOn, layGroups } from './sectionGroups';
 import { labelOf, parseWritten, pick } from './chordWalk';
 import { bandOf, dialOf } from './songDial';
 import {
@@ -597,7 +597,8 @@ const copyOfLaid = (laid: LaidSection): LaidSection => ({
  *
  * With how busy it is (docs/specs/HOW_BUSY.md §1.4, §1.5, A8): its section map, from sectionMapsOf at the song's place
  * (songPlace) in the bands. A section with a group of its own has the groups and the take layGroups lays from that map
- * at the tempo now, the song's groups from the roster now with its own first (songGroups). A borrower lays nothing of
+ * at the tempo now, the song's groups from the roster now with its own first (songGroups), and the groups out on the
+ * last bar of the section it follows (heldBefore, docs/tasks/CHORD_GRAMMAR.md Task 40b). A borrower lays nothing of
  * its own: its neighbour is laid beside it at the tempo and the roster now (the section before it ending on the bar
  * before its first, the section after it starting on the bar after its last), and it has the groups the neighbour has
  * out on that edge bar for its whole length (borrowGroups), with the neighbour's take. The gap has no map, no take and
@@ -656,8 +657,29 @@ function layFresh(songIndex: number, index: number, start: number, laying: Layin
     return { index, start, bars, hold, map, take: neighbour.take, groups: borrowGroups(neighbour, row.borrows, start, bars) };
   }
   const groups = songGroups(roster, songIndex, { song, index });
-  const laid = layGroups({ worldKey: env.worldKey, place, index, type: section.type, start, bars, map, bpm: env.bpm, groups });
+  const held = heldBefore(song, songIndex, index, start, laying);
+  const laid = layGroups({ worldKey: env.worldKey, place, index, type: section.type, start, bars, map, bpm: env.bpm, groups, held });
   return { index, start, bars, hold, map, take: laid.take, groups: laid.groups };
+}
+
+/**
+ * The groups out on the last bar of the section that section `index` of `song` follows (docs/tasks/CHORD_GRAMMAR.md
+ * Task 40b), handed to layGroups so the group before plays on where nobody would: the section before it, passing over
+ * a borrower of the next (a verse or chorus intro, which has out this section's own first bar), laid beside it at the
+ * tempo and the roster now, as a borrower lays its neighbour. None for a song's first section.
+ */
+function heldBefore(song: Song, songIndex: number, index: number, start: number, laying: Laying): string[][] {
+  const hold = holdFor(laying.env.bpm);
+  let at = index - 1;
+  let from = start;
+  for (; at >= 0; at -= 1) {
+    from -= barsOf(song.sections[at], hold);
+    const row = CAST_ROWS[song.sections[at].type];
+    if (!('borrows' in row) || row.borrows !== 'next') break;
+  }
+  if (at < 0) return [];
+  const before = layOut(songIndex, at, from, laying);
+  return groupsOutOn(before, before.start + before.bars - 1).map((group) => group.ids);
 }
 
 /** Where the section after `song`'s playing one sits: the next of the song, the gap after the last, the next song's

@@ -290,19 +290,20 @@ describe('the song sim (roadmap 97 Task 26)', () => {
   });
 
   it.each([60, 120])(
-    'over the grid at %i BPM: every bar of a section has a group out on it and somebody out, and nobody is out in a gap',
+    'over the grid at %i BPM: every bar of a section has a group out on it and somebody out, nobody is out in a gap, and somebody is out on both sides of every join inside a song',
     (bpm) => {
       const worlds = runSongSim({ coords: SIM_SEED_COORDS, bpm });
       expect(worlds).toHaveLength(SIM_SEED_COORDS.length);
       let gapMeasures = 0;
       let sectionBars = 0;
+      let joins = 0;
       // THE_CATALOGUE Task 18: the endings are in the rows. Each ending chorus and each break after a master fade read,
       // counted once, by the measure it begins on.
       const endings = { thin: new Set<string>(), fade: new Set<string>(), faded: new Set<string>() };
       for (const w of worlds) {
         const key = keyOf(w);
         expect(new Set(w.frames.map((f) => f.song.songIndex)).size, key).toBe(2 + setlistLength(key));
-        for (const f of w.frames) {
+        w.frames.forEach((f, i) => {
           const { ending, faded, start } = f.song.section;
           if (ending) endings[ending].add(`${key}@${start}`);
           if (faded) endings.faded.add(`${key}@${start}`);
@@ -313,17 +314,24 @@ describe('the song sim (roadmap 97 Task 26)', () => {
             gapMeasures++;
             expect(out, `${key} measure ${f.measure} (a gap)`).toBe(0);
             expect(f.song.section.groups, `${key} measure ${f.measure}`).toEqual([]);
-          } else {
-            sectionBars++;
-            const at = `${key} measure ${f.measure} (${shape[f.song.section.index].type})`;
-            expect(out, at).toBeGreaterThan(0);
-            expect(outOn(f.song.section, f.measure).length, at).toBeGreaterThan(0);
+            return;
           }
-        }
+          sectionBars++;
+          const at = `${key} measure ${f.measure} (${shape[f.song.section.index].type})`;
+          expect(out, at).toBeGreaterThan(0);
+          expect(outOn(f.song.section, f.measure).length, at).toBeGreaterThan(0);
+          // CHORD_GRAMMAR Task 40b: on a section's first bar after its song's first, a robot out on the bar before is
+          // still out, so no section inside a song goes home to nothing.
+          const before = w.frames[i - 1];
+          if (f.measure !== start || f.song.section.index === 0 || before?.song.songIndex !== f.song.songIndex) return;
+          joins++;
+          expect(f.docking.filter((d, r) => isOutDocking(d) && isOutDocking(before.docking[r])).length, `${at}: the join`).toBeGreaterThan(0);
+        });
       }
-      // Not vacuous: every world has gaps, and the bars of sections run to tens of thousands.
+      // Not vacuous: every world has gaps, the bars of sections run to tens of thousands, and every song has joins.
       expect(gapMeasures).toBeGreaterThan(worlds.length * 4 * 2);
       expect(sectionBars).toBeGreaterThan(worlds.length * 200);
+      expect(joins).toBeGreaterThan(worlds.length * 15);
       // Not vacuous for the endings: over 121 worlds of three or four rolled songs each, ENDING_ODDS gives each kind
       // about 60; every master fade is followed by its faded break.
       expect(endings.thin.size).toBeGreaterThan(30);

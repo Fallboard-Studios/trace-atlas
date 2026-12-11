@@ -209,6 +209,12 @@ robot's spell in a section with `spellOf`:
 - **A robot out in two sections in a row stays out** when its spell runs to the first section's last
   bar and its next spell starts on the next section's first: a verse company plays through the verse
   outro, and a group behind out to a chorus's end plays the outro and then goes home.
+- **Somebody is always out over a join inside a song** (roadmap 102, Task 40b). Where none of the
+  groups out on a section's last bar would be out on the next one's first, the first of them (the
+  group that was in front) plays on into it as a group behind, for `SPELL_MIN_SECONDS` (36 s) at the
+  least, so its run goes over the join, and then leaves partway as any group behind does
+  ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-groups-a-section-has-out)). Only a song's last section goes
+  home to nothing, into the break.
 - **Nobody comes out for a connector** (roadmap 102). The shapes hold no small sections now (the
   opener `intro · chorus · verse · chorus · outro`, `two-verses` `intro · verse · chorus · verse ·
   chorus · outro`, `bridge` `intro · verse · chorus · bridge · chorus · outro`, `back-to-verse`
