@@ -12,7 +12,11 @@
 > - Dev server: `npm run dev`. The pin (§1.13) is read on the dev server only, for example
 >   `http://localhost:5173/trace-atlas/?seed=kr1nd4ra&x=12&y=68&debug&pin=verse:A:I-ii7-V-I`
 
-**Status:** spec written 2026-12-07 from the confirmed intent
+**Status: shipped and archived, 2026-12-11.** All four slices are merged (PRs #687, #688, #690 and #691, and the
+plan's Task 40b as #692); Gates R1 to R4 and Gate L passed; roadmap 102 and backlog 7 are archived (the plan's Task
+41). What was left as it is stands on roadmap 102's stub. The history follows.
+
+**Status, as it went:** spec written 2026-12-07 from the confirmed intent
 [docs/intent/chord-grammar.md](../intent/chord-grammar.md) (`interview-me`, 2026-12-07: nine questions and the
 restate), after [the idea](../ideas/chord-grammar.md) (`idea-refine`, the same day). Roadmap
 [102](../todo/roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own), Stage 5 of

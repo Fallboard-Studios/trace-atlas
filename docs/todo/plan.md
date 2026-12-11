@@ -13,7 +13,9 @@ Stage 3, how busy (roadmap
 [100](archive/roadmap-archive.md#100-how-busy-a-songs-intensity-map-sets-who-is-out-and-how-developed-they-play)), on
 2026-12-05, and Stage 4, the catalogue (roadmap
 [101](archive/roadmap-archive.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)),
-on 2026-12-07, so Stage 5 is next. Stages 1 to 4 keep their numbers; the stages after the revamp moved down one on
+on 2026-12-07, and Stage 5, the chord grammar (roadmap
+[102](archive/roadmap-archive.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own)), on
+2026-12-11, so Stage 6 is next. Stages 1 to 5 keep their numbers; the stages after the revamp moved down one on
 2026-12-07, when it went in, and again on 2026-12-10, when the singer went in after it.
 This file is an opinion, re-ordered whenever priorities move; the records it points at are [roadmap.md](roadmap.md)
 (phases) and [backlog.md](backlog.md) (smaller items), which since 2026-11-02 share one counter, so a number names one
@@ -28,23 +30,6 @@ Reading the stages: each one ends at a point where Crawford listens or looks bef
 below. A stage's own item that has no number yet takes one when its interview opens. The chord-progression revamp,
 Stage 5, and the song's singer, Stage 6, are the two ideas put in as stages since: his decisions of 2026-12-07 and
 2026-12-10.
-
-## Stage 5 — The chord progressions
-
-- Roadmap [102](roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own). **The chord
-  grammar** — a world's chords built from rules in keys of their own: a moves table of roles a seed walks, a voicing
-  recipe per quality, every section in a key drawn from the one before, the small sections as connectors, the song map
-  as the dial (a written bridge column too, struck whole at Gate R4 on 2026-12-10); Crawford's decision of 2026-12-07
-  at the close of the catalogue, which hands
-  it the batches, the 28 aim and the row tidy (roadmap
-  [101](roadmap.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)'s
-  Open list) and backlog [7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)'s
-  leftovers. Refined 2026-12-07 as [the chord grammar](../ideas/chord-grammar.md) and interviewed the same day
-  ([intent](../intent/chord-grammar.md)); [spec](../specs/CHORD_GRAMMAR.md) and
-  [plan](../tasks/CHORD_GRAMMAR.md) written and approved on paper the same day. Four slices, a read after each, the
-  listen at the end: slices 1 (the sweep) and 2 (the walk) merged 2026-12-08 (PRs #687, #688); slices 3 (the
-  recipe) and 4 (the dial) merged 2026-12-11 (PRs #690, #691, and #692 for no join fading to nothing), Gate R4 closed
-  the same day; next the listen (Gate L) and the archive.
 
 ## Stage 6 — The song's singer
 
@@ -138,4 +123,5 @@ Stages 1 to 6 and 8 change what a seed plays, so they land before the preset lin
 - Decisions, not work, left on four stubs: roadmap [43](roadmap.md#43-robot-jobs-and-charging-stations) (parks below
   the roof), [45](roadmap.md#45-layout-rework-shell-nav-section-tabs-roster-off-screen) (three notes),
   [52](roadmap.md#52-job-decorations-six-small-animations-on-the-orbiters-work) (the spec questions shipped as proposed)
-  and [58](roadmap.md#58-themes-and-aspects-refinement) (whether a theme presets a Mood, once backlog 7 lands).
+  and [58](roadmap.md#58-themes-and-aspects-refinement) (whether a theme presets a Mood; backlog 7 closed with
+  roadmap 102 and built none).

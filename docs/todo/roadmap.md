@@ -502,8 +502,10 @@ frame wrappers left out", "the Pixel A/B: not separable on the phone" and the tw
 
 ### Open
 
-- Whether a theme should preset a Mood once backlog [7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)
-  lands.
+- Whether a theme should preset a Mood once backlog
+  [7](archive/backlog-archive.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) lands. Backlog 7
+  closed with roadmap 102 on 2026-12-11 and built no Mood, so there is none yet for a theme to preset; whether this
+  closes too is Crawford's call.
 
 ## 59. Launch
 
@@ -551,7 +553,7 @@ prices are in [scratchy-audio-phones.md](scratchy-audio-phones.md#backlog-67-the
 
 ## 90. The Score: Editable Chords, a Clock with Two Rulers, Hand-Edited Parts
 
-**Closed 2026-12-02, not built (Crawford: "close all six").** The app is a music box, not a composition tool, so nothing in it lets a user edit chords, notes or time signatures ([the launch scope](../ideas/launch-scope.md)). Of what it took in, backlog [7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) stays open as the launch list's chords, without a tag filter; backlog [20](archive/backlog-archive.md#20-audio-user-authored-progressions-and-tags-editor-ui--maybe), [86](archive/backlog-archive.md#86-world-move-the-whole-world-to-a-measure) and [87](archive/backlog-archive.md#87-composition-loops-recordings-from-measure-to-measure-links-at-a-measure) closed with it, as did the editing half of [65](backlog.md#65-robot-a-melody-strip-under-the-accents-slider-and-later-editing-the-notes). Moved to [the archive](archive/roadmap-archive.md#90-the-score-editable-chords-a-clock-with-two-rulers-hand-edited-parts).
+**Closed 2026-12-02, not built (Crawford: "close all six").** The app is a music box, not a composition tool, so nothing in it lets a user edit chords, notes or time signatures ([the launch scope](../ideas/launch-scope.md)). Of what it took in, backlog [7](archive/backlog-archive.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) stays open as the launch list's chords, without a tag filter; backlog [20](archive/backlog-archive.md#20-audio-user-authored-progressions-and-tags-editor-ui--maybe), [86](archive/backlog-archive.md#86-world-move-the-whole-world-to-a-measure) and [87](archive/backlog-archive.md#87-composition-loops-recordings-from-measure-to-measure-links-at-a-measure) closed with it, as did the editing half of [65](backlog.md#65-robot-a-melody-strip-under-the-accents-slider-and-later-editing-the-notes). Moved to [the archive](archive/roadmap-archive.md#90-the-score-editable-chords-a-clock-with-two-rulers-hand-edited-parts).
 
 ## 91. Control Layout: Tabs, Sub-tabs, Boxes and Rows for Fleet Params and the Probes
 
@@ -661,76 +663,32 @@ at three widths passed on 2026-11-15 (Fleet Params, then the robot, company and 
 
 ### Open
 
-- **Handed to the chord-progression revamp** ([plan.md](plan.md) Stage 5, Crawford's decision of 2026-12-07; roadmap
-  [102](#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own) since its interview the same
-  day): the batches from the writing sheet (`CATALOGUE_SHEET.md`, removed at 102's Q14)
-  and the 28 aim; Task 34 of the [plan](../tasks/THE_CATALOGUE.md) (the tidy of unused chord rows); and the
-  [spec](../specs/THE_CATALOGUE.md#74-questions-for-crawford)'s ten questions, never answered one by one (both
-  branches stand on their defaults; Q3, every chord the same length, and Q4, the voicing rule, are the two a change
-  to how a progression is built reopens). The table stays at twelve rows and twelve progressions as that stage's
-  start.
 - **Left as they are at Gate B,** each his to raise again
   ([As built §8.2](../specs/THE_CATALOGUE.md#82-branch-two-the-break-the-endings-and-the-doubled-chorus)):
   - a thinning fade's last group heard in the break after a tempo drag;
   - fewer notes a bar after a drag to 160 BPM;
   - 130 of 540 run songs over 7 minutes at 40, 80 and 160 BPM.
 - **Backlog [98](backlog.md#98-songs-a-tempo-drag-up-can-empty-an-outro-for-two-bars)** stays open.
-- **Backlog [7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)** stays open too, by
-  his word on the archive day: its leftovers (a mood tag on a progression, a list of what can come next) are the
-  revamp's, and it closes with that stage.
+- What this list handed to the chord-progression revamp (the batches, the 28 aim, Task 34, the spec's Q3 and Q4, and
+  backlog 7) closed with roadmap
+  [102](#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own) on 2026-12-11, each with a line
+  in [the archive](archive/roadmap-archive.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break).
+  The spec's other eight questions stand on their defaults.
 
 ## 102. The Chord Grammar: A World's Chords Built from Rules, in Keys of Their Own
 
-**Specced and planned 2026-12-07 ([intent](../intent/chord-grammar.md), [spec](../specs/CHORD_GRAMMAR.md),
-[plan](../tasks/CHORD_GRAMMAR.md)); approved on paper. Slices 1 and 2 merged 2026-12-08 (PRs #687, #688); slices 3
-and 4 merged 2026-12-11 (PRs #690, #691, and Task 40b as #692); Gate R4 closed the same day. Next, Gate L, the
-listen.**
-Stage 5 of [plan.md](plan.md),
-the chord-progression revamp, refined the same day as [the chord grammar](../ideas/chord-grammar.md) and opened by
-its interview. It takes in roadmap
-[101](#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)'s leftovers (the
-batches, the 28 aim, the unused-row tidy, the spec's Q3 and Q4) and backlog
-[7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)'s, and closes both.
-
-A world's chords are built by rules, not picked from hand-written rows: a moves table of about a dozen roles written
-once in roman numerals relative to a key, with the roles that can come next and an optional written bridge column, and
-a voicing recipe per quality that turns a role and a key into eight notes (a fixed skeleton in slots 0 to 2, the
-colours the rating admits in 3 and 4, slots 5 to 7 voice-led from the row before). Every section carries a key of its
-own, drawn from the keys that share a chord with the section before and kept more often than not; C is nobody's home
-and no chord is required anywhere. The song form changes with it: the verse and chorus are walked first, each free to
-start on any chord, and the four small sections become connectors put in only where the join has no direct move (or
-where the seed wants a breath), joining on a chord both keys own. A song's intro and outro are the chorus's or verse's
-chords played plainer most of the time. A built progression is a key and a roman-numeral string (`verse in A · I ii7 V
-I`), which is what the deal, the alike rules, the pin and the `?debug` lines read, so one can be typed into the pin
-and heard. Drawn once a song, so a chorus returns as itself. The rating is the dial, loosely. Every note is from its
-chord's own scale but the bridge column's. A sweep prints a hundred seeds and the three preset worlds as roman
-numerals and chord names with the reason on every slot, and Crawford reads it before any listen. One item, built in
-slices with the sweep rerun on each, the listen (101's done line) at the end.
+**Done — merged via PRs #687 and #688 (`feature/chord-sweep`, `feature/chord-walk`), 2026-12-08, and PRs #690, #691
+and #692 (`feature/chord-recipe`, `feature/chord-dial`, `feature/join-groups`), 2026-12-11; Gate L passed the same
+day. Moved to
+[the archive](archive/roadmap-archive.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own).**
 
 ### Open
 
-- The build: four slices, one branch and PR each (`feature/chord-sweep`, `-walk`, `-recipe`, `-dial`), a read of
-  the sweep (Gate R) after each and the twenty-minute listen (Gate L) after the fourth, as the
-  [plan](../tasks/CHORD_GRAMMAR.md) lays them out. **Slices 1, the sweep, and 2, the walk** (Tasks 1 to 23) are
-  merged (PRs #687 and #688, 2026-12-08). **Slice 3, the recipe** (Tasks 24 to 31, through Gate R3 and his strike)
-  and **slice 4, the dial** (Tasks 32 to 40a) are merged (PRs #690 and #691, 2026-12-11), with Task 40b after them
-  (PR #692: no join inside a song fades to nothing). Slice 4 holds each section's dial and band, the slot order, the
-  back slots kept and picked with their passing tones, the sweep's dial columns (0 of fifteen checks failed over 103
-  worlds and 458 songs) and the docs, the spec's "As built" among them
-  ([§8](../specs/CHORD_GRAMMAR.md#8-as-built)). The bridge
-  column was built too (a bridge note in a back slot, then, from Task 38d, a raise of the plain note on a chord's
-  last two beats) and struck whole at Gate R4 on his word of 2026-12-10 (Tasks 38e and 39b; the plan's
-  [Gate R4 decisions](../tasks/CHORD_GRAMMAR.md#gate-r4-decisions)); `bV7`, the tritone substitution, was struck from
-  the roles table the same day (Task 40, the songs re-pinned, the sweep still clean). Gate R4 closed on his word of
-  2026-12-11 with those two strikes: "i think i'm happy with the sound for now and we can call 40 done". Next: Gate L,
-  the listen, and the archive (Task 41).
-- Raised for Gate R4 and standing as built at its close
-  ([the plan's Results](../tasks/CHORD_GRAMMAR.md#gate-r4)): a theme changed during a pause reaches the playing
-  section's chords at once, and its place in the song can slip where the new bands lay other connectors (the
-  spec said from the next section laid); Claude's fill-ins in Tasks 32 to 38c, each named in its "As built".
-- Decided at Gate R2 ([the plan's Results](../tasks/CHORD_GRAMMAR.md#gate-r2-decisions)): two roles, `bV7` (struck
-  at Gate R4) and `III7`; a verse or chorus of 4 to 6 chords (4 to 8 before), which brought the songs over 7 minutes at 40, 80 and
-  160 BPM from 298 of 540 to 190 (the catalogue's 130) and the opener's chorus from 108 s to 84 s at those tempos
-  (still past the 70 s the catalogue met); the song run's worked table (`WORKED_CHORDS`) removed; `pinFaults` names a
-  pinned part that comes round on a move the table lacks; CLAUDE.md's Melody Logic reworded as the spec's §1.16
-  (Q13); the superseded `CATALOGUE_SHEET.md` removed (Q14).
+- **Left as they are at Gates R4 and L,** each his to raise again
+  ([the plan's Results](../tasks/CHORD_GRAMMAR.md#gate-r4)):
+  - a theme changed during a pause reaches the playing section's chords at once, and its place in the song can slip
+    where the new bands lay other connectors;
+  - songs over 7 minutes at 40, 80 and 160 BPM: 190 of 540 at Gate R2 (the catalogue's 130), and the opener's chorus
+    84 s, past the 70 s the catalogue met;
+  - a pinned intro, in a world whose own intro plays the chorus's chords, takes no colour draw, so in the mid band it
+    always plays one colour (the dev server's `?pin=` only).

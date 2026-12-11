@@ -6,7 +6,7 @@ Confirmed via `interview-me` on 2026-12-05 (seven questions, each guess confirme
 roadmap
 [101](../todo/roadmap.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break),
 which takes backlog
-[7](../todo/backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) in. The idea doc and
+[7](../todo/archive/backlog-archive.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) in. The idea doc and
 [the song form's intent](song-form.md#for-stage-4) hold what Crawford said before the interview; this file holds
 what the interview added and what step 4 builds.
 

@@ -5,10 +5,11 @@ approval). Source intent: [docs/intent/chord-grammar.md](../intent/chord-grammar
 [102](../todo/roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own); Stage 5 of
 [plan.md](../todo/plan.md).
 
-**Status (2026-12-11): all four slices merged,** slices 3 and 4 as PRs #690 and #691 and Task 40b after them as
-#692. **Gate R4 closed by Crawford the same day:** "i think i'm happy with the sound for now and we can call 40 done".
-Task 40 is done with its two strikes, the bridge notes and `bV7` (Results, "Gate R4 decisions"). **Next: Gate L, the
-listen, then Task 41, the archive.**
+**Status (2026-12-11): done.** All four slices merged, slices 3 and 4 as PRs #690 and #691 and Task 40b after them as
+#692. Gate R4 closed by Crawford the same day ("i think i'm happy with the sound for now and we can call 40 done"),
+Task 40 done with its two strikes, the bridge notes and `bV7` (Results, "Gate R4 decisions"); Gate L passed on his
+word on his desktop and his phone (Results, "Gate L"); Task 41 archived roadmap 102 and backlog 7. What was left as it
+is stands on roadmap 102's stub.
 
 Before that, from 2026-12-08: slices 1 and 2 merged (PRs #687, #688); slice 3 on `feature/chord-recipe`, Tasks 24 to 29
 built (every chord through `voiceChord`, the stone and the twelve rows gone; the ladder from chord tones; the sweep's
@@ -3602,7 +3603,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
       (Passed on his word, 2026-12-11, on his desktop and his phone; nothing moved.)
 - [x] His words recorded in Results, "Gate L".
 
-- [ ] **Task 41: the archive**
+- [x] **Task 41: the archive**
 
   **Description:** Roadmap 102 archived by the conventions (`docs/todo/roadmap.md` to its archive, a stub left),
   backlog 7 archived with it (no stub), roadmap 101's Open list closed (the batches, the 28 aim, Task 34, its Q3 and
@@ -3612,7 +3613,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   **Proof:** Read.
 
   **Acceptance criteria:**
-  - [ ] Every link from the moved entries resolves; the backlog's counter is untouched (next free 103).
+  - [x] Every link from the moved entries resolves; the backlog's counter is untouched (next free 103).
 
   **Verification:** manual review of links; `npm run lint` clean (docs only).
 
@@ -3623,11 +3624,28 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 
   **Estimated scope:** XS (docs only)
 
+  **As built (2026-12-11):** roadmap 102 moved whole to the roadmap archive, after 101, its links rebased; its live
+  stub keeps the heading and an Open list of what was left as it is (a theme changed during a pause, the songs over 7
+  minutes, a pinned intro's one colour in the mid band). Backlog 7 moved whole to the backlog archive, before 8, with
+  no stub and a closing line from the intent's Out of scope; its 20 inbound links repointed (eight in the ideas and
+  intents, the rest in the todo files and archives). Roadmap 101's archived entry gains a closing line for each item
+  its stub handed over (the batches and the 28 aim moot; Task 34 moot; Q4 the voicing recipe; Q3 standing on its
+  default; backlog 7 closed), and its live stub's Open list loses them for one line pointing there. Roadmap 58's open
+  question and plan.md's line for it say backlog 7 closed with no Mood built; whether 58's question closes too is
+  Crawford's. **One reading of the description:** plan.md's Stage 5 section is deleted and the shipped line added to
+  its head; the stages after keep their numbers, as plan.md's own rule kept Stages 1 to 4's ("moved up" read as up
+  the page, not renumbered). Past the Files: the idea doc's status says shipped. Proof: a link check over the 26
+  files that hold or point at the moved entries (a scratchpad script: file and heading anchor): 1,387 links and 44
+  broken before, 1,391 and the same 44 after, every one older than this task (archived specs, the removed writing
+  sheet, roadmap 91's two CSV paths, the never-saved world-clock idea, and one slug the script reads wrong).
+
 ### Checkpoint: Complete
-- [ ] All four slices merged; Gate L passed; `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean
-      on `main`.
-- [ ] Every automated acceptance criterion met; every docs name spot-checked; every browser look done or flagged.
-- [ ] Roadmap 102 and backlog 7 archived; roadmap 101's Open list closed.
+- [x] All four slices merged; Gate L passed; `npm run build:types`, `npm run lint`, `npm test`, `npm run build` clean
+      on `main`. (2026-12-11, on `docs/archive-102`, whose code is `main`'s at beb3dc7d: types clean; lint 0 errors,
+      the 4 known warnings; 16,317 passed, 1 skipped, 0 failed, exit 0; the build clean.)
+- [x] Every automated acceptance criterion met; every docs name spot-checked; every browser look done or flagged.
+      (Each task's criteria ticked with it; Task 38's looks in Results "Gate R4", the ear at Gate L.)
+- [x] Roadmap 102 and backlog 7 archived; roadmap 101's Open list closed.
 
 ## Results
 

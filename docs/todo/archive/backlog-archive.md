@@ -29,7 +29,7 @@ schema-wide addition touching all 14 primitives.
 
 ## 5. Sector Settings: AS/Coords/Favorites Reorganization
 
-**Closed** 2026-10-31 (`feature/off-screen`, roadmap [57](../roadmap.md#57-the-off-screen-power-as-pause-the-two-axis-chooser-keep-and-the-band-table); intent [docs/intent/off-screen.md](../../intent/off-screen.md), spec [docs/specs/OFF_SCREEN.md](../../specs/OFF_SCREEN.md), plan [docs/tasks/OFF_SCREEN.md](../../tasks/OFF_SCREEN.md)). Built as the off screen: power is a pause, the Transmission axis (Current, saves, presets as pasted world links, Roll, Keep), the Loading axis (five themes and four aspect families: Melody, then Envelope, Distance and Voice from the revisions the same day, with no "as theme" pick), the band table under them, and the address bar following the loaded world. The shortcut buttons this item first asked to refresh were removed in favour of the presets; the "favorites" are the three preset links, placeholders until Crawford pastes his. Item [7](../backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)'s Mood row has its slot in the Loading axis when it comes. The original request follows.
+**Closed** 2026-10-31 (`feature/off-screen`, roadmap [57](../roadmap.md#57-the-off-screen-power-as-pause-the-two-axis-chooser-keep-and-the-band-table); intent [docs/intent/off-screen.md](../../intent/off-screen.md), spec [docs/specs/OFF_SCREEN.md](../../specs/OFF_SCREEN.md), plan [docs/tasks/OFF_SCREEN.md](../../tasks/OFF_SCREEN.md)). Built as the off screen: power is a pause, the Transmission axis (Current, saves, presets as pasted world links, Roll, Keep), the Loading axis (five themes and four aspect families: Melody, then Envelope, Distance and Voice from the revisions the same day, with no "as theme" pick), the band table under them, and the address bar following the loaded world. The shortcut buttons this item first asked to refresh were removed in favour of the presets; the "favorites" are the three preset links, placeholders until Crawford pastes his. Item [7](#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)'s Mood row has its slot in the Loading axis when it comes. The original request follows.
 
 Requested by Crawford (`docs/todo/temp.md`), 2026-09-11. Medium priority. Today's
 `ATTENUATION_STYLE_PRESETS` (`sectorSettingsConfig.ts`) is what Crawford means by
@@ -46,7 +46,7 @@ an in-app Export/Import action.
 Settings panel. The off screen's Transmission row from roadmap 45 (three preset worlds and the user's
 saves; [backlog archive 2](#2-onload-power-off-intro-text)) is the partial
 start; Crawford has a plan for how that screen shows the themes ([docs/ideas/themes.md](../../ideas/themes.md)),
-the sessions and the presets. Item [7](../backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)'s
+the sessions and the presets. Item [7](#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)'s
 selection UI is expected to live here too (its progression engine stays item 7's own, large, piece of
 work), and item [19](#19-short-world-link-bring-back-seed-x-and-y)'s short link is the natural form for
 a preset entry. Still needs its own `/interview-me`.
@@ -74,6 +74,164 @@ beside the Current row instead of any save prompt or confirm dialog. Also fixed:
 heard-a-world flag; themes ship audibly in this phase as a narrow by-ear first cut, with Melody the only aspect family;
 the address bar follows the loaded world. Next: `spec-driven-development`, two halves (screen / band table + resolver),
 likely three phases.
+
+## 7. Audio: Tagged Chord Progressions, Seeded Mood Chain + Tag Filter
+
+**Closed** 2026-12-11 (roadmap [102](../roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own),
+the chord grammar, PRs #687, #688, #690, #691 and #692; intent [docs/intent/chord-grammar.md](../../intent/chord-grammar.md),
+spec [docs/specs/CHORD_GRAMMAR.md](../../specs/CHORD_GRAMMAR.md), plan [docs/tasks/CHORD_GRAMMAR.md](../../tasks/CHORD_GRAMMAR.md)).
+Its leftovers went as the intent decided (its Out of scope): the list of what chord can come next is the roles table,
+each role with the roles that may follow it; "C major is home" was dropped on Crawford's word, every section taking a
+key of its own; and more progressions came as walks of that table, not as a written catalogue. No mood tag, Mood row
+or tag filter was built. The original request follows.
+
+Requested by Crawford (`docs/todo/temp.md`), 2026-09-11, as "more chord progressions +
+selection UI". Low priority — deprioritized behind launch. Design discussed with Crawford
+2026-10-09 and recorded here; **not interviewed, not specced** — needs its own `/interview-me`
+pass when picked up, which should start from the "Open" list below.
+
+**Note 2026-10-22 (Crawford):** the user-facing part (the tag filter, the mood choice) is now expected to
+be built with item [5](#5-sector-settings-ascoordsfavorites-reorganization)'s
+powered-down state rather than in the Audio Rig's Pacing section as the "UI home" lean below says. The
+progression engine, the catalogue and the seeded chain stay this item and are a large build in their own
+right. Item 5 closed 2026-10-31 as the off screen (roadmap 57), which settled the surface: the Mood row has
+its slot in the off screen's Loading axis. This item's interview decides the music.
+
+**Note 2026-11-02 (Crawford's decisions of 2026-11-01, at the start of the themes-and-aspects refinement, roadmap
+[58](../roadmap.md#58-themes-and-aspects-refinement)):** Mood, the row the off screen's Loading axis holds for this item,
+means only the note options: which `HARMONY_PALETTES` entries (or, once this item ships, which progressions and tags) a
+world may draw from. Whether a theme limits the moods is undecided and likely later. The overlap rule between a theme
+and an aspect is aspect-wins (`resolveBands` replaces whole bands, the aspect last), so theme copy must not promise what
+an aspect can override. Sequenced post-launch in plan.md.
+
+**Note 2026-11-14:** roadmap [90](../roadmap.md#90-the-score-editable-chords-a-clock-with-two-rulers-hand-edited-parts)
+(the score) takes this item in: its lean is that the seeded chain fills a user-editable arrangement in place of being a
+system of its own. Read [the idea](../../ideas/the-score.md) before this item's interview.
+
+**Note 2026-12-02 (Crawford's launch scope, [the idea](../../ideas/launch-scope.md)):** this item is now before launch, the
+second on the list, in a smaller form: the catalogue, the tags and the seeded chain, with nothing on screen. The tag
+filter and the Mood row are not built. "C major is home"; how many progressions is to be decided. Roadmap 90 and item
+20 were closed the same day, so the note above and the phase-two paragraph at the end no longer hold: the seeded chain
+is a system of its own again. The interview still decides the music, from the "Open" list below less its filter
+questions.
+
+**Note 2026-12-02, later the same day ([songs and sections](../../ideas/songs-and-sections.md)):** the catalogue is now
+picked by a song's sections, not walked by a chain. Each progression is tagged with the sections it can go in
+(Crawford: "i think just tagging each chord progression with sections it can go in is probably fine") and with a mood;
+a song keeps one mood, and launch has one mood, two at most. He also raised a list on each progression of what can come
+next; whether that ships at launch is open in that doc. So the tag queue of his 2026-10-09 design below, and the chain
+leans under it, are superseded where they say how the next progression is chosen. That doc's step 4; plan.md's
+Stage 4, the catalogue.
+
+**Note 2026-12-05 (interviewed):** Stage 4's interview decided this item's music, and it is built as roadmap
+[101](../roadmap.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)
+([intent](../../intent/the-catalogue.md)). Crawford writes about 28 progressions as chord names, counted by section
+type, in one mood with C major as home; new chords join the chord table. A setlist picks them by section, so nothing
+below about the chain, the tag queue, the filter or the "Open" list is carried forward. It was to be archived with
+101; the next note says why it was not.
+
+**Note 2026-12-07 (101 shipped):** roadmap 101 merged (PRs #682 and #683) and is
+[archived](roadmap-archive.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)
+with no batch written: Crawford decided to finish it as it stands and to revamp how a progression is built, and the
+shape of the chord table's data, in a new stage, plan.md Stage 5, which takes a number when its interview opens. This
+item stays open by his word on the archive day: its leftovers (a mood tag on a progression, a list of what chord can
+come next, "C major is home") are that stage's, and it closes with it.
+
+**What exists (verified 2026-10-09).** `src/engine/harmonySystem.ts` holds one fixed progression,
+`HARMONY_PALETTES`: 12 entries of 8 pitch-class names (`EighthNotes`, no octave), cycled
+sequentially at `MEASURES_PER_PALETTE_ENTRY = 2`, so one lap is 24 measures. The active index is
+derived statelessly from the measure and wraps by array length (the September 2026 rewrite that
+replaced the hour-keyed `TIME_PITCHES`; merged). Nothing seeds it, nothing selects it, nothing persists
+it. **Since one music clock (2026-11-12, [spec](../../specs/ONE_MUSIC_CLOCK.md) §4.3)** the palette is a
+pure function of the measure, `paletteForMeasure(measure)`, with no module state, no `2m` repeat and
+no `resetHarmony()`: a power-on plays entry 0 because the transport starts at tick 0. One production
+consumer: `AudioEngine.processMelodyStep` calls it per step with the measure of that step's own
+callback time, so the chord changes on the bar; a palette setting would enter there, and keeps no
+history (an earlier measure plays the palettes as they are then set). Palette **slot position carries musical weight**:
+`melodyGenerator.ts`'s `NOTE_INDEX_WEIGHTS` (0.35 → 0.03) biases melodies toward low indices, and
+the existing palettes put the root at slots 0 and 5 and the fifth at slot 1 — every new progression
+must honour that slot convention or every melody changes character.
+
+**Crawford's design (2026-10-09):**
+
+- **Progression** = `{ id, tags, measuresPerEntry?, palettes: EighthNotes[] }`. Progressions may
+  differ in length; `measuresPerEntry` defaults to 1 when omitted (the "multiples of two" constraint
+  goes away — the tick becomes per-measure and computes (progression, entry) from the measure).
+- **Content convention, not mechanism:** each progression ends leading to C; openings may be other
+  reasonable chords. Hoped for, not enforced — the chain joins the last chord of one progression to
+  the first of the next, so it only lands if openings mostly follow a dominant well.
+- **Seeded, so reproducible**, with mood steered by **tags**. Each progression carries tags. A
+  ranked tag queue (earlier = more likely, same decaying-weight idea as `NOTE_INDEX_WEIGHTS`) holds
+  the tags of the current progression and the last-played one. Each pick: draw a tag from the
+  queue, then a progression carrying that tag. Then update the queue: the chosen tag first, the new
+  progression's other tags next, the just-finished progression's tags after, anything older dropped
+  (de-duplicated) — a two-progression window with the chosen tag pinned in front, i.e. mood
+  momentum.
+- **User tag filter, maybe:** a multiselect of tags so the user can limit the feeling.
+- **Themes** (`docs/ideas/themes.md`) might weight the initial tag differently per theme.
+
+**Leans from the discussion (Claude's, unconfirmed by Crawford):**
+
+- **Determinism model.** Keep the whole chain a pure function of (seed, theme, filter, measures
+  since chain start): replay the seeded choices from the chain's start whenever the active
+  progression is needed, or memoise the chain as it grows. Never an accumulated live-only state —
+  that would break share links, power-cycle resets and the World Clock replay.
+- **Seed = the Attenuation Style**, same source as BPM (`src/utils/bpmSeed.ts`; use
+  `getUniformSeededVal` for discrete picks). Reseeds on style change; nothing new in the payload for
+  the chain itself.
+- **Theme list as the opening queue.** At chain start the queue is empty; let the theme supply an
+  ordered tag list and treat it as the queue for the first draw, with the same decay weights. Classic
+  = a default ordering that has to exist anyway, so harmony does not depend on the themes phase —
+  it ships with the default and one injection point. Fits the decided "themes affect generation
+  only" rule. Consequence: with a two-progression window plus momentum the chain forgets its opening
+  after a while; if a theme should *hold* a mood, the hook is the theme presetting the default tag
+  filter (user may still edit it), not a standing bias in the draw.
+- **Tag filter semantics.** User state, not seed: a JSON `string[]` of allowed tag ids in
+  `audioStore` plus an optional `SessionPayload` field, absent/empty = all tags allowed (same
+  convention as the optional pacing fields; travels in share links for free). Carried forward across
+  Attenuation Style switches like the swell settings, not reseeded like BPM. **Any-match**: a
+  progression is reachable if at least one of its tags is allowed; queue entries the filter excludes
+  are skipped; if nothing in the queue is allowed, draw uniformly over the allowed set. A live filter
+  change lets the current progression finish and governs the next pick — so the live sequence and a
+  reloaded one can differ, the same class of divergence a live BPM edit already causes; recomputing
+  from measure 0 on change would jump chords mid-phrase.
+- **Chain anchor.** A live retransmit does **not** reset the transport (`worldTransition.ts` stamps
+  the new locale's `createdAtMeasure` from the running count), so the chain needs its own start
+  measure when the seed changes live. Reusing `createdAtMeasure` matches the World Clock replay but
+  would also restart harmony on a coordinate-only change where the harmony seed has not changed; a
+  harmony-owned anchor set only on seed change avoids that.
+- **Catalogue tests over runtime wildcards:** (a) every tag reachable from every other through the
+  catalogue (otherwise a tag cluster can never be left), (b) each tag on at least two or three
+  progressions (otherwise a one-tag filter loops one progression), (c) slot convention / 8 notes /
+  no octave digits.
+- **Tag ids as a string union** with display labels in `src/content/` (content layer); the restore
+  boundary drops unknown tags from an old payload, the same way `sanitizeLaneSync` does for `sync`.
+- **UI home: Audio Rig, Pacing section, beside BPM** (`AudioRigDrawer.tsx`) — it is a live audio
+  control, not a generation band, so not beside the Attenuation Style radio or the theme picker. No
+  multiselect primitive exists among the 14 controls (`RadioButton` is single-select); cheapest build
+  is a row of `Toggle`s in a `PanelGroup`, and the largest-content-size rule applies. Land it on the
+  reworked layout (roadmap 22 / Layout Rework), not the current drawer.
+- **Debug HUD** line showing current progression id, entry and the tag queue — the cheapest way to
+  tune the decay ratio by ear.
+
+**Open (for the interview):**
+
+1. The opening draw when no theme system exists yet — just the Classic default ordering, or a fixed
+   opening progression?
+2. Decay ratio (the stickiness knob). Geometric 0.5 makes the front tag win about half the time.
+3. Immediate repeats: is the progression that just finished eligible again?
+4. Within the chosen tag: uniform among its progressions, or a second ranked list? (Lean: uniform.)
+5. Whether themes colour only the opening or also preset the filter (see the theme lean above).
+6. Anchor on seed change: `createdAtMeasure` or a harmony-owned start measure.
+7. Does a user-facing tag vocabulary need lore-voice names (`docs/reference/copy-tone-guide.md`), and
+   how many tags (lean: 5–8).
+
+**Side effects to accept:** adding a progression later changes the chain for every existing seed,
+exactly as widening any seeded range does. Changing a tag id later is a payload migration.
+
+A possible phase two — users authoring their own progressions and tags — is item 20 below; it
+reopens the "tag ids as a string union" and "catalogue tests" leans above, so decide it before the
+spec fixes those.
 
 ## 8. Visuals: Job Animations
 
@@ -369,7 +527,7 @@ baselines can be re-measured honestly; PROCEDURAL_GENERATION.md is rewritten aro
 
 ## 20. Audio: User-Authored Progressions and Tags (Editor UI) — Maybe
 
-**Closed** 2026-12-02 (nothing built; Crawford's call, with five more: "close all six"). The app is a music box, not a composition tool, so nothing in it lets a user write chords or tags ([the launch scope](../../ideas/launch-scope.md)). The built-in catalogue and the seeded chain stay open as backlog [7](../backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter). The original request follows.
+**Closed** 2026-12-02 (nothing built; Crawford's call, with five more: "close all six"). The app is a music box, not a composition tool, so nothing in it lets a user write chords or tags ([the launch scope](../../ideas/launch-scope.md)). The built-in catalogue and the seeded chain stay open as backlog [7](#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter). The original request follows.
 
 Raised by Crawford, 2026-10-09, straight after item 7's design discussion: "could we build a UI
 where a user could easily create their own palettes and tags?" Crawford's verdict: **a maybe**. Not
@@ -1457,7 +1615,7 @@ worlds, against 3.39 % of measures in 79 worlds before; a robot stays up past cr
 ([ROBOT_LIFECYCLE.md](../../ROBOT_LIFECYCLE.md)). Nothing of it is open: A3 stayed at its default, the fade on station
 arcs (A4) became backlog [74](#74-audio-fade-a-robot-in-and-out-on-its-station-arcs), and A5 was settled.
 Stage 2 (company families) became backlog [73](#73-robots-a-seeded-company-is-a-family). The elegant answer to silence
-is still backlog [7](../backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter), post-launch. The
+is still backlog [7](#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter), post-launch. The
 original request follows.
 
 **Status (2026-11-11): Stage 1 built on `feature/no-silence-for-now`, unpushed.** Interviewed and specified as Part A of
@@ -1472,7 +1630,7 @@ A4) is now backlog [74](#74-audio-fade-a-robot-in-and-out-on-its-station-arcs). 
 
 Requested by Crawford at the 2026-11-02 plan review: occasionally every active robot is docked and charging at once and
 the music stops, an awkward pause. Cover it for now; the elegant answer waits on backlog
-[7](../backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) (chord progressions) post-launch. The shape he has
+[7](#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) (chord progressions) post-launch. The shape he has
 in mind: always keep at least one robot sounding, perhaps "min 1 stays, max 3" by audio quality tier.
 
 **Where it lands.** The docking lifecycle (`src/systems/robotSystems.ts`, [ROBOT_LIFECYCLE.md](../../ROBOT_LIFECYCLE.md):
@@ -2080,7 +2238,7 @@ chords change: "I think we're good." Not measured: a pause and resume (see 83), 
 - ~~Whether the third repeat is needed at all (Crawford's "redundant code").~~ **Answered at Gate A: no.** The palette
   becomes a pure function of the transport position at a note's own time, and BeatClock's measure is taken from each
   tick's own time with its tick started on the bar. Both, as one fix (Status).
-- What depends on the answer: backlog [7](../backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) (tagged
+- What depends on the answer: backlog [7](#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) (tagged
   progressions and a seeded mood chain, which need the cycle to be predictable), and backlog 79's early announcements,
   which today read the cycle's lag off the palette in force instead of assuming it. **Open:** each is re-read against
   the spec once it is written. Backlog 7's "What exists" now names `paletteForMeasure`; 79 is re-read against the
