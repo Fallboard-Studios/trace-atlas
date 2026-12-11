@@ -239,10 +239,10 @@ Every value a **fresh** world or robot may seed is drawn into a band from one ta
 
 ## Harmony System
 
-The Harmony System is a fixed 12-row chord table of 8-note rows (`harmonySystem.ts`, read by row with `chordRow`). Which row a measure plays is the song form's (roadmap 97): the section the measure falls in names a progression of rows, every section starts on its progression's first chord, and a chord lasts the section's hold of 1, 2 or 4 bars, set by the tempo on the section's first bar. This allows robot melodies to adapt without regenerating the melody events themselves.
+The Harmony System is the voicing recipe (`harmonySystem.ts`, roadmap 102): a chord's eight notes built from its role, its key and its colours by `voiceChord`. Which chord a measure plays is the song form's (roadmap 97): the section the measure falls in has a written progression, a key and roles, every section starts on its progression's first chord, and a chord lasts the section's hold of 1, 2 or 4 bars, set by the tempo on the section's first bar. This allows robot melodies to adapt without regenerating the melody events themselves.
 
 **Key concepts:**
-- Robots store note **indices (0-7)**, not pitch strings; a progression stores rows of the table, never a letter
+- Robots store note **indices (0-7)**, not pitch strings; a progression stores a key and roles, never a letter
 - The chord is `chordAt(song, measure, env).notes`, a pure function of the locale's song and the measure the note sounds in (read from the note's own callback time), so it changes on the bar and nothing can leave it out of step. A measure past the section playing is read from the forecast, so the engine and the lifecycle's tick agree whichever runs first
 - Melody events remain immutable; only the chord changes
 - There is no harmony repeat and no harmony state in the engine: nothing to schedule, stop or reset. The song is the locale's (`Locale.song`), stepped by the lifecycle's measure tick

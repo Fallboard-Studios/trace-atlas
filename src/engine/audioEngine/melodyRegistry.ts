@@ -251,11 +251,12 @@ function keptChair(registered: RegisteredRobot, worldKey: string, robotId: strin
  * - A later lead (seated `lead`, naming the first lead; Gate A) sings the first lead's bar as it is.
  * - A chair (`second`, `third`) sings the first lead's whole bar for the measure (barOnMeasure, at the lead's part in
  *   `parts`; HOW_BUSY §1.7) moved by chairEvents on `palette`, with the chair's seeded direction and rolls (keptChair)
- *   and its own octave range.
+ *   and its own octave range, along the ladder of the chord's chord tones (`tones`, the chord's mark; docs/specs/
+ *   CHORD_GRAMMAR.md §1.9), so a chair never lands on a bridge tone.
  *
  * Either way the bar is the lead's entries named the robot's, kept in the robot's own `developed` map, so it is built
  * once and read as a map while nothing changes: a later lead's under the lead's registration and bar key, a chair's
- * under those and its role, its direction, the world (whose draw the rolls are), its range and the chord. The entries
+ * under those and its role, its direction, the world (whose draw the rolls are), its range, the chord and its mark. The entries
  * keep the lead's accent and rhythm; the bar carries the lead's level and the robot's own floor (A9).
  */
 function seatedBar(
@@ -267,6 +268,7 @@ function seatedBar(
   worldKey: string,
   bpmTop: number,
   palette: readonly string[],
+  tones: readonly boolean[] | undefined,
   parts: ReadonlyMap<string, Part>,
   place: number,
 ): MeasureBar | null {
@@ -285,10 +287,11 @@ function seatedBar(
   } else {
     const chair = keptChair(registered, worldKey, robotId);
     const range = robot.octaveRange;
-    key = `seat:${seat.role}:${chair.up ? 'u' : 'd'}:${worldKey}:${range.join('-')}:${palette.join(',')}:${leadKey}`;
+    const mark = tones ? tones.map((tone) => (tone ? 1 : 0)).join('') : '';
+    key = `seat:${seat.role}:${chair.up ? 'u' : 'd'}:${worldKey}:${range.join('-')}:${palette.join(',')}:${mark}:${leadKey}`;
     byStep = keptByStep(registered.developed, key, () => {
       const entries = leadEntries();
-      const moved = chairEvents(palette, entries.map((entry) => entry.event), seat.role, chair, lead.octaveRange, range);
+      const moved = chairEvents(palette, entries.map((entry) => entry.event), seat.role, chair, lead.octaveRange, range, tones);
       return entries.map((entry, i) => ({ ...entry, robotId, event: moved[i] }));
     });
   }
@@ -301,7 +304,8 @@ function seatedBar(
  * (undefined when the store does not hold it); `worldKey` and `bpmTop` are the active world's key and the top of the
  * theme's bpm band; `palette` is the measure's chord (its notes), `seats` the measure's seats (seatsAt), `parts` the
  * measure's parts by robot id (partsAt; HOW_BUSY §1.6 to §1.10) and `place` the playing song's place in the setlist
- * (songPlace), all read once a measure by the caller. Nothing here reads the measure itself: the parts carry it.
+ * (songPlace), all read once a measure by the caller, and `tones` the chord's chord-tone mark (chordAt's; a chair
+ * walks only the chord tones; every slot when absent). Nothing here reads the measure itself: the parts carry it.
  */
 export function entriesForStep(
   robotOf: (robotId: string) => Robot | undefined,
@@ -312,12 +316,13 @@ export function entriesForStep(
   seats: ReadonlyMap<string, Seat>,
   parts: ReadonlyMap<string, Part>,
   place: number,
+  tones?: readonly boolean[],
 ): MelodyEventEntry[] {
   const events: MelodyEventEntry[] = [];
   melodyRegistry.forEach((registered, robotId) => {
     const robot = robotOf(robotId);
     const bar =
-      seatedBar(robotId, registered, robot, seats.get(robotId), robotOf, worldKey, bpmTop, palette, parts, place) ??
+      seatedBar(robotId, registered, robot, seats.get(robotId), robotOf, worldKey, bpmTop, palette, tones, parts, place) ??
       barOnMeasure(robotId, registered, robot, worldKey, bpmTop, parts.get(robotId), place);
     const onStep = entriesOn(bar, at.step);
     if (onStep) events.push(...onStep);

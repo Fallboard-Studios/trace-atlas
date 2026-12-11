@@ -1,88 +1,23 @@
 import { describe, expect, it } from 'vitest';
 
-import { CHORD_ROW_COUNT, chordLadder, chordRow, pitchClass, stepInPalette } from './harmonySystem';
+import { KEYS, ROLES } from '../data/chordRoles';
+import type { KeyName, Quality } from '../data/chordRoles';
 
-// The chord table read by row (docs/specs/SONG_FORM.md §1.3, §1.10): a progression names rows, so a row is read by
-// its number, not by a measure's lap. The lap (paletteForMeasure and its two measures a row) went with roadmap 97
-// Task 33; its literal table stays here, read by row.
-describe('chordRow', () => {
-  // The twelve rows as literal note content, so a drift in the table or the index math fails on a wrong note.
-  const ROWS = [
-    ['C', 'G', 'E', 'D', 'B', 'C', 'E', 'G'],
-    ['C', 'G', 'F', 'D', 'A', 'C', 'F', 'F'],
-    ['D', 'A', 'F', 'D', 'A', 'C', 'F', 'D'],
-    ['F', 'G', 'B', 'D', 'G', 'D', 'G', 'G'],
-    ['G', 'D', 'B', 'A', 'B', 'D', 'A', 'G'],
-    ['A', 'D', 'C', 'G', 'E', 'C', 'A', 'E'],
-    ['Bb', 'D', 'C', 'G', 'F', 'C', 'Bb', 'F'],
-    ['Bb', 'Eb', 'C', 'G', 'F', 'D', 'Bb', 'Eb'],
-    ['Ab', 'Eb', 'C', 'G', 'Ab', 'D', 'Ab', 'Eb'],
-    ['Db', 'F', 'C', 'Ab', 'Bb', 'Db', 'Ab', 'F'],
-    ['B', 'F#', 'D#', 'C#', 'A', 'B', 'D#', 'F#'],
-    ['E', 'C', 'G#', 'D', 'Bb', 'E', 'G#', 'B'],
-  ];
-  const C_ROW = ROWS[0];
+import {
+  chordLadder,
+  chordScale,
+  chordTones,
+  pitchClass,
+  spellChord,
+  stepInPalette,
+  voiceChord,
+} from './harmonySystem';
 
-  // The catalogue, Task 7 (docs/specs/THE_CATALOGUE.md §1.3, §5.1): the table grows a row at the end for each new
-  // chord, so the count and the wrap follow CHORD_ROW_COUNT and the twelve rows above stay pinned as rows 0 to 11.
-  // Was "holds twelve rows", CHORD_ROW_COUNT 12.
-  it('holds the twelve rows pinned above, and any added after them', () => {
-    expect(CHORD_ROW_COUNT).toBeGreaterThanOrEqual(ROWS.length);
-  });
-
-  it.each(ROWS.map((row, i) => [i, row]))('reads row %i as written, eight note names', (i, row) => {
-    expect(chordRow(i as number)).toEqual(row);
-  });
-
-  it('returns a copy: changing a returned row leaves the next read unchanged', () => {
-    const first = chordRow(4);
-    first[0] = 'Z';
-    first.push('X');
-    expect(chordRow(4)).toEqual(ROWS[4]);
-  });
-
-  // Was pinned on twelve rows (chordRow(12) the C row, chordRow(-1) the E7 row); now on CHORD_ROW_COUNT (Task 7).
-  it('wraps a row outside 0 to CHORD_ROW_COUNT - 1 round the table, both ways, so no read is undefined', () => {
-    const n = CHORD_ROW_COUNT;
-    const last = chordRow(n - 1);
-    expect(chordRow(n)).toEqual(C_ROW);
-    expect(chordRow(2 * n - 1)).toEqual(last);
-    expect(chordRow(n + 1)).toEqual(chordRow(1));
-    expect(chordRow(-1)).toEqual(last);
-    expect(chordRow(-n)).toEqual(C_ROW);
-    expect(chordRow(-n - 1)).toEqual(last);
-  });
-});
-
-// The catalogue, Task 7 (docs/specs/THE_CATALOGUE.md §1.3, §5.1): what every row of the chord table holds, however
-// many there are, so a batch that adds a malformed or doubled row fails here.
-describe('the chord table as it grows (the catalogue, Task 7)', () => {
-  const rows = Array.from({ length: CHORD_ROW_COUNT }, (_, i) => chordRow(i));
-
-  it('every row holds eight names, each a letter A to G with only sharps or only flats after it', () => {
-    for (const [i, row] of rows.entries()) {
-      expect(row, `row ${i}`).toHaveLength(8);
-      for (const name of row) expect(name, `row ${i}`).toMatch(/^[A-G](#+|b+)?$/);
-    }
-  });
-
-  it('every row has four to six different notes', () => {
-    for (const [i, row] of rows.entries()) {
-      const notes = new Set(row.map(pitchClass)).size;
-      expect(notes, `row ${i}: ${row.join(' ')}`).toBeGreaterThanOrEqual(4);
-      expect(notes, `row ${i}: ${row.join(' ')}`).toBeLessThanOrEqual(6);
-    }
-  });
-
-  it('no two rows hold the same eight', () => {
-    const seen = new Map<string, number>();
-    for (const [i, row] of rows.entries()) {
-      const key = row.join(' ');
-      expect(seen.get(key), `row ${i} is row ${seen.get(key)}`).toBeUndefined();
-      seen.set(key, i);
-    }
-  });
-});
+// Every chord the app plays (CHORD_GRAMMAR Task 26): every role in every key at one and two colours, as voiceChord
+// voices it. The twelve rows of the old table went with the stone; these are the palettes a step and a ladder now read.
+const VOICED = KEYS.flatMap((key) =>
+  ROLES.flatMap((role) => ([1, 2] as const).map((colours) => ({ label: `${role.name} in ${key} at ${colours}`, notes: voiceChord(role.name, key, colours).notes }))),
+);
 
 // A neighbour (docs/specs/MELODY_JOURNEY.md §1.4, §1.7): the palette's distinct pitch classes in rising order, moved
 // through pitchStep places from the event's own class, the octave carried across the top and the bottom.
@@ -158,15 +93,14 @@ describe('stepInPalette', () => {
     expect(stepInPalette(CGE, 2, 4, 6, [4, 4])).toEqual({ note: 'E', octave: 4 });
   });
 
-  it('every step from every slot of every row lands inside the range when the event is inside it', () => {
-    for (let row = 0; row < CHORD_ROW_COUNT; row += 1) {
-      const palette = chordRow(row);
+  it('every step from every slot of every voiced chord lands inside the range when the event is inside it', () => {
+    for (const { label, notes } of VOICED) {
       for (let slot = 0; slot < 8; slot++) {
         for (const octave of [3, 4]) {
           for (let step = -7; step <= 7; step++) {
-            const { octave: out } = stepInPalette(palette, slot, octave, step, [3, 4]);
-            expect(out).toBeGreaterThanOrEqual(3);
-            expect(out).toBeLessThanOrEqual(4);
+            const { octave: out } = stepInPalette(notes, slot, octave, step, [3, 4]);
+            expect(out, `${label} slot ${slot} octave ${octave} step ${step}`).toBeGreaterThanOrEqual(3);
+            expect(out, `${label} slot ${slot} octave ${octave} step ${step}`).toBeLessThanOrEqual(4);
           }
         }
       }
@@ -183,27 +117,29 @@ describe('chordLadder', () => {
     G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11,
   };
 
-  it.each(Array.from({ length: 12 }, (_, row) => row))(
-    'row %i: four to six rungs, each the first slot of a distinct class, in rising pitch class',
-    (row) => {
-      const palette = chordRow(row);
-      const ladder = chordLadder(palette);
-      expect(ladder.length).toBeGreaterThanOrEqual(4);
-      expect(ladder.length).toBeLessThanOrEqual(6);
-      const classes = ladder.map((slot) => SEMIS[palette[slot]]);
+  it('every voiced chord: four or five rungs, each the first slot of a distinct class, in rising pitch class', () => {
+    for (const { label, notes } of VOICED) {
+      const ladder = chordLadder(notes);
+      expect(ladder.length, label).toBeGreaterThanOrEqual(4);
+      expect(ladder.length, label).toBeLessThanOrEqual(5);
+      const classes = ladder.map((slot) => SEMIS[notes[slot]]);
       // Rising, so no class twice.
-      for (let i = 1; i < classes.length; i++) expect(classes[i]).toBeGreaterThan(classes[i - 1]);
-      // Every class the row holds has a rung.
-      expect(new Set(classes)).toEqual(new Set(palette.map((name) => SEMIS[name])));
+      for (let i = 1; i < classes.length; i++) expect(classes[i], label).toBeGreaterThan(classes[i - 1]);
+      // Every class the chord holds has a rung.
+      expect(new Set(classes), label).toEqual(new Set(notes.map((name) => SEMIS[name])));
       // Each rung is the first slot holding its class.
       for (const slot of ladder) {
-        expect(palette.findIndex((name) => SEMIS[name] === SEMIS[palette[slot]])).toBe(slot);
+        expect(notes.findIndex((name) => SEMIS[name] === SEMIS[notes[slot]]), label).toBe(slot);
       }
-    },
-  );
+    }
+  });
 
-  it('the C row C G E D B C E G is C D E G B at slots 0 3 2 1 4', () => {
-    expect(chordLadder(chordRow(0))).toEqual([0, 3, 2, 1, 4]);
+  it('the old table s C row C G E D B C E G is C D E G B at slots 0 3 2 1 4', () => {
+    expect(chordLadder(['C', 'G', 'E', 'D', 'B', 'C', 'E', 'G'])).toEqual([0, 3, 2, 1, 4]);
+  });
+
+  it('I in C at two colours, C G E D A C E G, is C D E G A at slots 0 3 2 1 4', () => {
+    expect(chordLadder(voiceChord('I', 'C', 2).notes)).toEqual([0, 3, 2, 1, 4]);
   });
 
   it('a class the row holds twice maps to the lower slot, not the later one', () => {
@@ -216,7 +152,350 @@ describe('chordLadder', () => {
     expect(chordLadder(['C', 'Eb', 'G', 'C', 'D#', 'G', 'Bb', 'C'])).toEqual([0, 1, 2, 6]);
   });
 
+  // The ladder from chord tones (docs/specs/CHORD_GRAMMAR.md §1.9; plan Task 27): a slot marked false (a bridge tone)
+  // is never a rung.
+  describe('with a chord-tone mask', () => {
+    const LEAVING = ['C', 'G', 'E', 'D', 'A', 'C', 'E', 'G#'];
+    const SLOT_7_BRIDGE = [true, true, true, true, true, true, true, false];
+
+    it('a bridge tone in slot 7 is not a rung: C G E D A C E G# with slot 7 masked is C D E G A', () => {
+      expect(chordLadder(LEAVING)).toEqual([0, 3, 2, 1, 7, 4]);
+      expect(chordLadder(LEAVING, SLOT_7_BRIDGE)).toEqual([0, 3, 2, 1, 4]);
+    });
+
+    it('every slot true is the ladder with no mask, for every voiced chord', () => {
+      const ALL = [true, true, true, true, true, true, true, true];
+      for (const { label, notes } of VOICED) expect(chordLadder(notes, ALL), label).toEqual(chordLadder(notes));
+    });
+
+    it('a masked slot whose class another chord-tone slot holds keeps the class, at that slot', () => {
+      // E at 2 and 6: slot 2 masked, so E is the rung at slot 6.
+      expect(chordLadder(['C', 'G', 'E', 'D', 'A', 'C', 'E', 'G'], [true, true, false, true, true, true, true, true]))
+        .toEqual([0, 3, 6, 1, 4]);
+    });
+
+    it('two bridge tones, at 6 and 7, both leave the ladder', () => {
+      const notes = ['C', 'G', 'E', 'D', 'A', 'C', 'F#', 'G#'];
+      expect(chordLadder(notes, [true, true, true, true, true, true, false, false])).toEqual([0, 3, 2, 1, 4]);
+    });
+
+    it('no rung is ever a masked slot, for any one or two back slots masked on any voiced chord', () => {
+      for (const { label, notes } of VOICED) {
+        for (const masked of [[5], [6], [7], [5, 6], [6, 7], [5, 7]]) {
+          const tones = notes.map((_, slot) => !masked.includes(slot));
+          const ladder = chordLadder(notes, tones);
+          for (const slot of ladder) expect(tones[slot], `${label} ${masked}`).toBe(true);
+          // Every class a chord-tone slot holds still has its rung (the back slots repeat the skeleton).
+          expect(ladder.length, `${label} ${masked}`).toBe(chordLadder(notes).length);
+        }
+      }
+    });
+  });
+
   it('a one-class row is one rung', () => {
     expect(chordLadder(['A', 'A', 'A', 'A', 'A', 'A', 'A', 'A'])).toEqual([0]);
   });
 });
+
+// The recipe's tones per quality, read off spec §1.9's table as semitones above the root, an oracle of the test's
+// own: the skeleton (root, fifth, third or fourth) then the first and second colour.
+const MAJOR = [0, 7, 4, 14, 9];
+const QUALITY_TONES: Record<Quality, readonly number[]> = {
+  major: MAJOR,
+  major7: [0, 7, 4, 11, 14],
+  minor7: [0, 7, 3, 10, 17],
+  dominant7: [0, 7, 4, 10, 14],
+  // Gate R3's strike (plan Task 31): III7's flat nine, a dominant 7 whose second colour is the flat ninth.
+  dominant7b9: [0, 7, 4, 10, 13],
+  sus: [0, 7, 5, 14, 9],
+};
+/** `names` without the flat ninth's: the one name a row may flat beside sharps (D7b9 is D F# A C Eb; Task 31). */
+const withoutFlatNinth = (names: readonly string[], root: number, quality: Quality) =>
+  quality === 'dominant7b9' ? names.filter((name) => pitchClass(name) !== (root + 13) % 12) : [...names];
+const QUALITIES = Object.keys(QUALITY_TONES) as Quality[];
+const rootIn = (key: KeyName, degree: number) => (KEYS.indexOf(key) + degree) % 12;
+
+// Spelling (docs/specs/CHORD_GRAMMAR.md §1.10; plan Task 24): a chord spelt from its root by letter steps; a black
+// root tried flat then sharp, the clean one winning and the key's side deciding a tie.
+describe('spellChord', () => {
+  it('spells G flat major as Gb Bb Db', () => {
+    expect(spellChord(6, [0, 4, 7], 'Gb')).toEqual(['Gb', 'Bb', 'Db']);
+  });
+
+  it('spells F sharp minor 7 in A as F# A C# E', () => {
+    expect(spellChord(6, [0, 3, 7, 10], 'A')).toEqual(['F#', 'A', 'C#', 'E']);
+  });
+
+  it('spells a white root by its own letter, the accidentals following: B major is B D# F#, E major E G# B', () => {
+    expect(spellChord(11, [0, 4, 7], 'C')).toEqual(['B', 'D#', 'F#']);
+    expect(spellChord(4, [0, 4, 7], 'E')).toEqual(['E', 'G#', 'B']);
+    expect(spellChord(10, [0, 4, 7], 'A')).toEqual(['Bb', 'D', 'F']);
+  });
+
+  it('spells A flat dominant 7 in flats throughout, the ninth too', () => {
+    expect(spellChord(8, QUALITY_TONES.dominant7, 'Eb')).toEqual(['Ab', 'Eb', 'C', 'Gb', 'Bb']);
+  });
+
+  it('keeps the only clean spelling whatever the key: D flat major is flats in a sharp key too', () => {
+    expect(spellChord(1, [0, 4, 7], 'Db')).toEqual(['Db', 'F', 'Ab']);
+    expect(spellChord(1, [0, 4, 7], 'E')).toEqual(['Db', 'F', 'Ab']);
+    // C sharp minor 7: D flat minor would need F flat, so it is sharps even in a flat key.
+    expect(spellChord(1, [0, 3, 7, 10], 'Ab')).toEqual(['C#', 'E', 'G#', 'B']);
+  });
+
+  it('decides a tie by the key: F sharp major is sharps in a sharp key and G flat major in a flat key', () => {
+    expect(spellChord(6, [0, 4, 7], 'A')).toEqual(['F#', 'A#', 'C#']);
+    expect(spellChord(6, [0, 4, 7], 'Db')).toEqual(['Gb', 'Bb', 'Db']);
+    expect(spellChord(3, [0, 3, 7, 10], 'B')).toEqual(['D#', 'F#', 'A#', 'C#']);
+    expect(spellChord(3, [0, 3, 7, 10], 'F')).toEqual(['Eb', 'Gb', 'Bb', 'Db']);
+  });
+
+  it('refuses a double accidental alone: E flat major in a sharp key, not D# F## A#', () => {
+    expect(spellChord(3, [0, 4, 7], 'E')).toEqual(['Eb', 'G', 'Bb']);
+  });
+
+  it('counts C as a flat key in a tie', () => {
+    expect(spellChord(6, [0, 4, 7], 'C')).toEqual(['Gb', 'Bb', 'Db']);
+  });
+
+  it('reads an interval past the octave as its letter step: the ninth and the eleventh', () => {
+    expect(spellChord(2, [0, 14, 17], 'C')).toEqual(['D', 'E', 'G']);
+  });
+
+  // Neither spelling of a dominant 7 on C sharp / D flat is clean (Cb in one, E# in the other), so the key's side
+  // is taken and the one forbidden name is named plainly: a gap in spec §1.10, put to Crawford at Gate R3.
+  it('takes the key side when neither spelling is clean, naming Cb as B and E# as F', () => {
+    expect(spellChord(1, QUALITY_TONES.dominant7, 'Gb')).toEqual(['Db', 'Ab', 'F', 'B', 'Eb']);
+    expect(spellChord(1, QUALITY_TONES.dominant7, 'A')).toEqual(['C#', 'G#', 'F', 'B', 'D#']);
+  });
+
+  it('spells a flat ninth by the letter above the root, flat over a sharp third: D7b9 is D A F# C Eb, E7b9 E B G# D F', () => {
+    expect(spellChord(2, QUALITY_TONES.dominant7b9, 'Bb')).toEqual(['D', 'A', 'F#', 'C', 'Eb']);
+    expect(spellChord(4, QUALITY_TONES.dominant7b9, 'C')).toEqual(['E', 'B', 'G#', 'D', 'F']);
+    // C sharp 7 flat 9 in A: C# G# E# B D and Db Ab F Cb Ebb both unclean, so the key's side, E# named F.
+    expect(spellChord(1, QUALITY_TONES.dominant7b9, 'A')).toEqual(['C#', 'G#', 'F', 'B', 'D']);
+  });
+
+  it('returns names in the order of the intervals handed in, one per interval', () => {
+    expect(spellChord(0, [7, 0, 4, 7], 'C')).toEqual(['G', 'C', 'E', 'G']);
+    expect(spellChord(0, [], 'C')).toEqual([]);
+  });
+
+  it.each(KEYS.map((key) => [key]))(
+    'spells every role in %s cleanly: right pitches, one kind of accidental but a flat ninth, no Cb Fb E# B# or double',
+    (key) => {
+      for (const role of ROLES) {
+        const root = rootIn(key as KeyName, role.degree);
+        const tones = QUALITY_TONES[role.quality];
+        const names = spellChord(root, tones, key as KeyName);
+        expect(names.map(pitchClass), role.name).toEqual(tones.map((t) => (root + t) % 12));
+        for (const name of names) {
+          expect(name, `${role.name} ${name}`).toMatch(/^[A-G][#b]?$/);
+          expect(['Cb', 'Fb', 'E#', 'B#'], `${role.name} ${name}`).not.toContain(name);
+        }
+        const joined = withoutFlatNinth(names, root, role.quality).join('');
+        expect(joined.includes('#') && joined.includes('b'), `${role.name} ${joined}`).toBe(false);
+      }
+    },
+  );
+});
+
+// The wrong-note guard's scales (spec §1.9): major for major, major 7 and sus; dorian for minor 7; mixolydian for
+// dominant 7.
+describe('chordScale', () => {
+  const sorted = (pcs: readonly number[]) => [...pcs].sort((a, b) => a - b);
+  const classesOf = (names: string[]) => sorted(names.map(pitchClass));
+
+  it('is D dorian for a minor 7 on D: the classes of D E F G A B C', () => {
+    expect(sorted(chordScale('minor7', 2))).toEqual(classesOf(['D', 'E', 'F', 'G', 'A', 'B', 'C']));
+  });
+
+  it('is the major scale for major, major 7 and sus', () => {
+    const cMajor = classesOf(['C', 'D', 'E', 'F', 'G', 'A', 'B']);
+    expect(sorted(chordScale('major', 0))).toEqual(cMajor);
+    expect(sorted(chordScale('major7', 0))).toEqual(cMajor);
+    expect(sorted(chordScale('sus', 0))).toEqual(cMajor);
+  });
+
+  it('is mixolydian for a dominant 7: G7 holds F and not F sharp', () => {
+    expect(sorted(chordScale('dominant7', 7))).toEqual(classesOf(['G', 'A', 'B', 'C', 'D', 'E', 'F']));
+  });
+
+  it('is phrygian dominant for a dominant 7 flat 9: E7b9 holds F and G sharp, not F sharp or G', () => {
+    expect(sorted(chordScale('dominant7b9', 4))).toEqual(classesOf(['E', 'F', 'G#', 'A', 'B', 'C', 'D']));
+  });
+
+  it('wraps a root past B: a major scale on A flat', () => {
+    expect(sorted(chordScale('major', 8))).toEqual(classesOf(['Ab', 'Bb', 'C', 'Db', 'Eb', 'F', 'G']));
+  });
+
+  it.each(QUALITIES.map((q) => [q]))('%s: seven classes on every root, holding its chord tones', (quality) => {
+    for (let root = 0; root < 12; root++) {
+      const scale = chordScale(quality as Quality, root);
+      expect(new Set(scale).size).toBe(7);
+      for (const pc of scale) expect(pc >= 0 && pc < 12 && Number.isInteger(pc)).toBe(true);
+      for (const tone of QUALITY_TONES[quality as Quality]) expect(scale).toContain((root + tone) % 12);
+    }
+  });
+});
+
+// The recipe's five tones by name (plan Task 28): what the sweep reads a slot's reason and its chord-tone check from.
+describe('chordTones', () => {
+  it('names the recipe of each quality in its order: the skeleton, then the first and the second colour', () => {
+    const names = (quality: Quality) => chordTones(quality, 0).map((t) => t.name);
+    expect(names('major')).toEqual(['root', 'fifth', 'third', 'ninth', 'sixth']);
+    expect(names('major7')).toEqual(['root', 'fifth', 'third', 'seventh', 'ninth']);
+    expect(names('minor7')).toEqual(['root', 'fifth', 'third', 'seventh', 'eleventh']);
+    expect(names('dominant7')).toEqual(['root', 'fifth', 'third', 'seventh', 'ninth']);
+    expect(names('dominant7b9')).toEqual(['root', 'fifth', 'third', 'seventh', 'flat ninth']);
+    expect(names('sus')).toEqual(['root', 'fifth', 'fourth', 'ninth', 'sixth']);
+  });
+
+  it('gives each tone as a pitch class on the root: Bm7 is B F# D A E', () => {
+    expect(chordTones('minor7', 11).map((t) => t.pc)).toEqual(['B', 'F#', 'D', 'A', 'E'].map(pitchClass));
+  });
+
+  it('wraps past B and reads the ninth and the eleventh within the octave: Ab7 is Ab Eb C Gb Bb', () => {
+    expect(chordTones('dominant7', 8).map((t) => t.pc)).toEqual(['Ab', 'Eb', 'C', 'Gb', 'Bb'].map(pitchClass));
+    expect(chordTones('minor7', 9).map((t) => t.pc)).toEqual(['A', 'E', 'C', 'G', 'D'].map(pitchClass));
+  });
+
+  it.each(QUALITIES.map((q) => [q]))('%s: the tones voiceChord plays, on every root of every key', (quality) => {
+    for (const key of KEYS) {
+      for (const role of ROLES.filter((r) => r.quality === quality)) {
+        const root = rootIn(key, role.degree);
+        const tones = chordTones(quality as Quality, root).map((t) => t.pc);
+        expect(tones, `${role.name} in ${key}`).toEqual(QUALITY_TONES[quality as Quality].map((s) => (root + s) % 12));
+        for (const n of [1, 2] as const)
+          for (const name of voiceChord(role.name, key, n).notes) expect(tones).toContain(pitchClass(name));
+      }
+    }
+  });
+});
+
+// The recipe (spec §1.9; plan Task 25): slots 0 to 2 the skeleton, 3 and 4 the colours (one colour: slot 4 repeats
+// the third or fourth), 5 to 7 root, third, fifth until the voice-led back slots of Task 34.
+describe('voiceChord', () => {
+  const COLOURS = [1, 2] as const;
+
+  it('voices I in C at two colours as C G E D A C E G', () => {
+    expect(voiceChord('I', 'C', 2).notes).toEqual(['C', 'G', 'E', 'D', 'A', 'C', 'E', 'G']);
+  });
+
+  it('voices I in C at one colour as C G E D E C E G: slot 4 repeats the third', () => {
+    expect(voiceChord('I', 'C', 1).notes).toEqual(['C', 'G', 'E', 'D', 'E', 'C', 'E', 'G']);
+  });
+
+  it('voices ii7 in A at two colours as B F# D A E B D F#', () => {
+    expect(voiceChord('ii7', 'A', 2).notes).toEqual(['B', 'F#', 'D', 'A', 'E', 'B', 'D', 'F#']);
+  });
+
+  it('voices Isus in C with the fourth where the third would be: C G F D A C F G, and C G F D F C F G', () => {
+    expect(voiceChord('Isus', 'C', 2).notes).toEqual(['C', 'G', 'F', 'D', 'A', 'C', 'F', 'G']);
+    expect(voiceChord('Isus', 'C', 1).notes).toEqual(['C', 'G', 'F', 'D', 'F', 'C', 'F', 'G']);
+  });
+
+  it('puts each quality first colour in slot 3: the major 7, the seventh, the seventh', () => {
+    expect(voiceChord('bVI', 'C', 2).notes).toEqual(['Ab', 'Eb', 'C', 'G', 'Bb', 'Ab', 'C', 'Eb']);
+    expect(voiceChord('V7', 'C', 2).notes).toEqual(['G', 'D', 'B', 'F', 'A', 'G', 'B', 'D']);
+    expect(voiceChord('vi7', 'C', 1).notes).toEqual(['A', 'E', 'C', 'G', 'C', 'A', 'C', 'E']);
+  });
+
+  // Gate R3's strike (plan Task 31): III7 is a dominant 7 flat 9, its flat nine back (Crawford's "for now" at Gate R2).
+  it('voices III7 in C as E7b9: E B G# D F E G# B, the flat ninth its second colour, and E B G# D G# E G# B at one', () => {
+    expect(voiceChord('III7', 'C', 2).notes).toEqual(['E', 'B', 'G#', 'D', 'F', 'E', 'G#', 'B']);
+    expect(voiceChord('III7', 'C', 1).notes).toEqual(['E', 'B', 'G#', 'D', 'G#', 'E', 'G#', 'B']);
+    expect(voiceChord('III7', 'C', 2).name).toBe('E7b9');
+  });
+
+  it('voices III7 in F as A7b9, the flat ninth a flat beside the sharp third: A E C# G Bb', () => {
+    const chord = voiceChord('III7', 'F', 2);
+    expect(chord.name).toBe('A7b9');
+    expect(chord.notes.slice(0, 5)).toEqual(['A', 'E', 'C#', 'G', 'Bb']);
+  });
+
+  it('leaves the other dominant 7s on the plain ninth: V7, II7 and bV7 in C', () => {
+    expect(voiceChord('V7', 'C', 2).notes[4]).toBe('A');
+    expect(voiceChord('II7', 'C', 2).notes[4]).toBe('E');
+    expect(voiceChord('bV7', 'C', 2).notes[4]).toBe('G#');
+  });
+
+  it('names the chord from its spelt root and its quality', () => {
+    expect(voiceChord('ii7', 'A', 2).name).toBe('Bm7');
+    expect(voiceChord('V7', 'A', 2).name).toBe('E7');
+    expect(voiceChord('bVI', 'C', 2).name).toBe('Abmaj7');
+    expect(voiceChord('Isus', 'C', 1).name).toBe('Csus');
+    expect(voiceChord('V', 'G', 2).name).toBe('D');
+    expect(voiceChord('IV', 'Db', 2).name).toBe('Gb');
+    expect(voiceChord('V', 'B', 2).name).toBe('F#');
+  });
+
+  it('spells the root the same at one colour and at two, so the name never moves with the colours', () => {
+    for (const key of KEYS) {
+      for (const role of ROLES) {
+        const one = voiceChord(role.name, key, 1);
+        const two = voiceChord(role.name, key, 2);
+        expect(one.name, `${role.name} in ${key}`).toBe(two.name);
+        expect(one.notes.slice(0, 4), `${role.name} in ${key}`).toEqual(two.notes.slice(0, 4));
+      }
+    }
+  });
+
+  it('carries the role, marks every slot a chord tone, and leaves no leaving row', () => {
+    const chord = voiceChord('vi7', 'Eb', 2);
+    expect(chord.role).toBe('vi7');
+    expect(chord.tones).toEqual([true, true, true, true, true, true, true, true]);
+    expect(chord.leaving).toBeUndefined();
+  });
+
+  it('accepts a chord before and does not read it yet (the back slots lead from it at Task 34)', () => {
+    const before = { ...voiceChord('V7', 'C', 2), from: 'first pick' };
+    expect(voiceChord('I', 'C', 2, before)).toEqual(voiceChord('I', 'C', 2));
+  });
+
+  it('throws on a role the table lacks', () => {
+    expect(() => voiceChord('vii', 'C', 2)).toThrow(/vii/);
+    expect(() => voiceChord('constructor', 'C', 2)).toThrow();
+  });
+
+  it.each(KEYS.flatMap((key) => COLOURS.map((colours) => [key, colours])))(
+    'voices every role in %s at %i colour(s) by the recipe: spelt cleanly, every slot a tone of its scale',
+    (key, colours) => {
+      const k = key as KeyName;
+      const n = colours as 1 | 2;
+      for (const role of ROLES) {
+        const root = rootIn(k, role.degree);
+        const [, fifth, third, first, second] = QUALITY_TONES[role.quality];
+        const slots = [0, fifth, third, first, n === 2 ? second : third, 0, third, fifth];
+        const chord = voiceChord(role.name, k, n);
+        const label = `${role.name} in ${k} at ${n}: ${chord.notes.join(' ')}`;
+        expect(chord.notes, label).toHaveLength(8);
+        expect(chord.notes.map(pitchClass), label).toEqual(slots.map((s) => (root + s) % 12));
+        for (const name of chord.notes) {
+          expect(name, label).toMatch(/^[A-G][#b]?$/);
+          expect(['Cb', 'Fb', 'E#', 'B#'], label).not.toContain(name);
+        }
+        const joined = withoutFlatNinth(chord.notes, root, role.quality).join('');
+        expect(joined.includes('#') && joined.includes('b'), label).toBe(false);
+        expect(new Set(chord.notes).size, label).toBe(n === 2 ? 5 : 4);
+        const scale = chordScale(role.quality, root);
+        for (const name of chord.notes) expect(scale, label).toContain(pitchClass(name));
+        // The notes are the recipe's tones as spellChord spells them, and the name starts with the spelt root.
+        const spelt = spellChord(root, QUALITY_TONES[role.quality], k);
+        for (const name of chord.notes) expect(spelt, label).toContain(name);
+        expect(chord.name.startsWith(chord.notes[0]), label).toBe(true);
+        expect(chord.name.slice(chord.notes[0].length), label).toBe(SUFFIXES[role.quality]);
+      }
+    },
+  );
+});
+
+// A chord name's ending by quality, the test's own reading of the names the HUD and the sweep print.
+const SUFFIXES: Record<Quality, string> = {
+  major: '',
+  major7: 'maj7',
+  minor7: 'm7',
+  dominant7: '7',
+  dominant7b9: '7b9',
+  sus: 'sus',
+};

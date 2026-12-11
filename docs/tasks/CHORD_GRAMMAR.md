@@ -5,9 +5,13 @@ approval). Source intent: [docs/intent/chord-grammar.md](../intent/chord-grammar
 [102](../todo/roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own); Stage 5 of
 [plan.md](../todo/plan.md).
 
-**Status (2026-12-08): Phases 2 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on
-`feature/chord-sweep` (Phase 1, Tasks 1 to 4, not yet merged); Checkpoints A to D reviewed with Crawford and his
-strikes built (Task 23, Results "Gate R2 decisions"); his PRs next, `feature/chord-sweep` first.** Phase 2 found four things for
+**Status (2026-12-08): slices 1 and 2 merged (PRs #687, #688); slice 3 on `feature/chord-recipe`, Tasks 24 to 29
+built (every chord through `voiceChord`, the stone and the twelve rows gone; the ladder from chord tones; the sweep's
+reasons and recipe checks; the runs, in Results "Gate R3"), and Task 30 (the system docs and the sheet on the
+recipe); Gate R3 read by Crawford and his one strike built, Task 31 (`III7`'s flat nine back; Results "Gate R3
+decisions"); next, his review and PR, merged before slice 4 branches.** Before that: Phases 2
+to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
+Checkpoints A to D reviewed with Crawford and his strikes built (Task 23, Results "Gate R2 decisions"). Phase 2 found four things for
 him, each in its task's "As built": two moves added so `VI` and `II7` can be reached (Task 5); every pair of keys
 shares a chord on the live table, so `keyMove`'s sharing filter excludes nothing (Task 6); a one-chord join is never
 written (Task 9); the stone's row mapping corrected for `bIII`, `V7` and `IV` (Task 11). Phase 4's are in Results,
@@ -1444,7 +1448,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 
 ## Phase 5: The recipe
 
-- [ ] **Task 24: `harmonySystem.ts` — `spellChord` and `chordScale`**
+- [x] **Task 24: `harmonySystem.ts` — `spellChord` and `chordScale`**
 
   **Description:** `spellChord(rootPc, intervals, key)` spells a chord's tones from its root as spec §1.10: the root's
   letter, each tone by its letter step from the root with the accidental following; a black-key root tried flat then
@@ -1457,15 +1461,15 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `Gb Bb Db`; F♯ minor 7 is `F# A C# E`.
 
   **Acceptance criteria:**
-  - [ ] `Gb` major `Gb Bb Db`; `F#` minor 7 (in A) `F# A C# E`; `B` major `B D# F#`; `Ab` dominant 7 flats
+  - [x] `Gb` major `Gb Bb Db`; `F#` minor 7 (in A) `F# A C# E`; `B` major `B D# F#`; `Ab` dominant 7 flats
         throughout; `Db` major in `Db` flats; an `E` major in `E` sharps; no result holds `Cb`, `Fb`, `E#`, `B#` or a
         double accidental for any role in any key.
-  - [ ] `chordScale('minor7', 2)` (D dorian) is `D E F G A B C`'s classes; the five scales have seven classes each
+  - [x] `chordScale('minor7', 2)` (D dorian) is `D E F G A B C`'s classes; the five scales have seven classes each
         and hold their chord's tones.
-  - [ ] Mutant: ties decided by the root's side instead of the key's (an F♯ chord in a flat key spelt sharp).
+  - [x] Mutant: ties decided by the root's side instead of the key's (an F♯ chord in a flat key spelt sharp).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/harmonySystem.test.ts` passes.
+  - [x] `npx vitest run src/engine/harmonySystem.test.ts` passes.
 
   **Dependencies:** None (slice 2 merged).
 
@@ -1473,7 +1477,22 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 
   **Estimated scope:** S
 
-- [ ] **Task 25: `harmonySystem.ts` — `voiceChord`: the five recipes, the colours, plain back slots**
+  **As built:** spec §1.10's rule leaves one chord with no clean spelling: a dominant 7 on pitch class 1 (`Db F Ab
+  Cb` holds Cb, `C# E# G# B` holds E#), which the table plays as `V7` in Gb, `bV7` in G, `II7` in B and `III7` in A.
+  So the "no `Cb` … for any role in any key" line could not hold on the rule as written. The fill-in (Claude's, for
+  Gate R3): when neither spelling is clean, the key's side is taken and each awkward name is given its plain one (Cb
+  as B, E# as F), so `Db Ab F B Eb` in Gb and `C# G# F B D#` in A. One kind of accidental still holds. `spellChord`
+  takes semitone intervals (14 the ninth, 17 the eleventh) and reads each by a fixed letter step (the tritone as a
+  flat fifth, 8 as a flat sixth; neither is a recipe tone). `chordScale` returns its classes in scale order from the
+  root. The test reads spec §1.9's tones per quality from a table of its own. Thirteen hand-run mutants: the plan's
+  (ties always flat, the root's side) killed, and ties always sharp, C on the sharp side, the awkward-name and
+  fallback checks, dorian and mixolydian read as major, the ninth's letter step, the accidental's sign and the
+  one-clean pick, all killed. Two survived the first run: dropping the double-accidental check (every double the
+  role sweep meets also holds an E# or B#, so a case was added, E♭ major in E, which D# F## A# would be) and
+  `mod12(interval)` → `interval % 24 % 12`, equivalent for every interval the recipes hand in (none is negative or
+  past 23).
+
+- [x] **Task 25: `harmonySystem.ts` — `voiceChord`: the five recipes, the colours, plain back slots**
 
   **Description:** `voiceChord(role, key, colours, before?): BuiltChord` as spec §1.9's table: slots 0 to 2 the root,
   the fifth, the third (the fourth for `sus`); one colour fills slot 3 and slot 4 repeats the third (or fourth), two
@@ -1486,15 +1505,15 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `C G E D A C E G`.
 
   **Acceptance criteria:**
-  - [ ] For every role in every key at one and two colours: eight names, one kind of accidental, four or five
+  - [x] For every role in every key at one and two colours: eight names, one kind of accidental, four or five
         distinct notes, slots 0 to 2 the root, fifth and third (fourth for sus), every slot in the chord's scale and
         one of its chord tones.
-  - [ ] `I` in C at two colours is `C G E D A C E G`; at one colour `C G E D E C E G`; `ii7` in A at two is
+  - [x] `I` in C at two colours is `C G E D A C E G`; at one colour `C G E D E C E G`; `ii7` in A at two is
         `B F# D A E B D F#`; `Isus` in C at two is `C G F D A C F G`.
-  - [ ] Mutant: the colour slot reading the wrong degree (a seventh for the major's ninth).
+  - [x] Mutant: the colour slot reading the wrong degree (a seventh for the major's ninth).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/harmonySystem.test.ts` passes.
+  - [x] `npx vitest run src/engine/harmonySystem.test.ts` passes.
 
   **Dependencies:** Task 24.
 
@@ -1502,7 +1521,22 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 
   **Estimated scope:** S
 
-- [ ] **Task 26: `chordWalk.ts`, `songForm.ts`, `harmonySystem.ts` — every chord through `voiceChord`; the stone and the twelve rows removed**
+  **As built:** three small moves from the description and spec §4's signature. (1) It returns
+  `Omit<BuiltChord, 'from'>`, not `BuiltChord`, so Task 26's caller must set `from` (the compiler holds it) rather
+  than a blank leaking through. (2) `before` is typed `Pick<BuiltChord, 'notes'>`, all Task 34's lead reads; a
+  `BuiltChord` still fits. It is `_before` in the code (the lint rule's unused-argument mark), with a comment naming
+  Task 34. (3) A name has no space: `Abmaj7`, as the stone, the sweep's widths (`Dbmaj7`) and `chordWalk.test.ts`
+  already print it, not the description's `Ab maj7`. All five recipe tones are spelt together by `spellChord` at
+  either number of colours, so a chord's spelling and name do not move with its colours (a case holds it over every
+  role and key). The recipe table is semitones above the root, 14 the ninth and 17 the eleventh. A role the table
+  lacks throws. Fourteen hand-run mutants: the plan's (the major's first colour the seventh) killed, and the other
+  four recipes' colours and the sus fourth, slot 4 at one colour (the root; always the second colour), the back
+  slots' order, the name's ending, the root's degree, the key's side handed to `spellChord`, a tone marked false and
+  the unknown-role throw, all killed. One survived and is equivalent: spelling only the tones a colour count uses
+  (four at one colour). On this table the second colour never decides which spelling wins, as the every-role
+  same-name case shows by passing under it.
+
+- [x] **Task 26: `chordWalk.ts`, `songForm.ts`, `harmonySystem.ts` — every chord through `voiceChord`; the stone and the twelve rows removed**
 
   **Description:** `songForm.ts` builds every section's and connector's `chords` with `voiceChord` at two colours
   (`COLOURS_BY_BAND[BAND_UNTIL_DIAL]`'s one value), the intro variant at one (spec §1.8: plainer whatever the dial
@@ -1518,15 +1552,15 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   `voiceChord` of its role in its key at the section's colours (fails: the stone's rows differ).
 
   **Acceptance criteria:**
-  - [ ] Over the grid: every chord's `notes` equal `voiceChord(role, key, colours)`'s for its section (two colours;
+  - [x] Over the grid: every chord's `notes` equal `voiceChord(role, key, colours)`'s for its section (two colours;
         one on an intro variant); every chord's `from` names its move or `first pick`; no `transposed` in any `from`.
-  - [ ] `chordRow`, `CHORD_ROW_COUNT`, `HARMONY_PALETTES`, `stoneChord`, `transposeRow` are gone and `npm run
+  - [x] `chordRow`, `CHORD_ROW_COUNT`, `HARMONY_PALETTES`, `stoneChord`, `transposeRow` are gone and `npm run
         build:types` is clean; `grep -rln "chordRow\b" src` finds nothing.
-  - [ ] The keys and roles of every grid world's songs are unchanged from Task 23's sweep (a case holds a world's
+  - [x] The keys and roles of every grid world's songs are unchanged from Task 23's sweep (a case holds a world's
         labels against pinned values from the slice 2 file).
 
   **Verification:**
-  - [ ] The song files pass, each moved pin named; `npx vitest run src/engine/harmonySystem.test.ts
+  - [x] The song files pass, each moved pin named; `npx vitest run src/engine/harmonySystem.test.ts
         src/engine/chordWalk.test.ts src/systems/chordSweep.test.ts` passes.
 
   **Dependencies:** Task 25.
@@ -1537,7 +1571,38 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 
   **Estimated scope:** M (three source files, mostly deletion; pins across the song files)
 
-- [ ] **Task 27: `harmonySystem.ts`, `companySeats.ts`, `melodyRegistry.ts`, `AudioEngine.ts` — the ladder from chord tones**
+  **As built:** `songWalks.ts` (where Task 23's review moved the walks and joins, not `songForm.ts`) builds every
+  chord with a new `chordOf(role, key, colours, before?)`: `voiceChord`'s chord, `from` the move from `before`'s role
+  (`vi7 → IV`) or `first pick`; `before`'s notes are handed on, unread until Task 34. `COLOURS_UNTIL_DIAL`
+  (`COLOURS_BY_BAND[BAND_UNTIL_DIAL][0]`, 2) voices every section and connector; an intro walked as the chorus's
+  variant takes the low band's (1). `chordAt` with no song is `chordOf('I', 'C', 2)`. The RED case failed on the
+  intro's first chord (the stone's notes); it and two more live in `songForm.test.ts`'s "every chord through the
+  recipe" describe (every chord of the grid against `voiceChord` and its exact `from`; world 12:68's four songs'
+  labels pinned from the code before the change). The plan's "real row" check in `chordSweep.ts` no longer existed;
+  its only stone read, `sharedName`, reads `voiceChord`'s name. **Beyond the plan's file list:** five test files read
+  `chordRow` as a fixture palette and two sketch harnesses read it (`build:types` covers `scripts/sketch`): single
+  pinned palettes became literal arrays of the old rows (`companySeats.test.ts`'s `CGE`, `melodyRegistry.test.ts`'s
+  `ROW_0`/`ROW_5`); every-row sweeps walk the recipe's chords (`harmonySystem.test.ts` every role in every key at
+  both colours; `companySeats.test.ts` every role in C at one and two colours by turns, 15 chords, because all 360
+  timed its ladder sweep out at 5 s in a full run; `companySeats.worlds.test.ts` and `companyLeads.harness.ts` every
+  role in C at two; `howBusy.harness.ts` I, vi7, IV, V7 in C). `AudioEngine.test.ts`'s "the step reads no
+  chord-table row" (Task 15) describe went with `chordRow`. `scripts/perf/robot-loudness.mjs` read `chordRow` and
+  `chordRowAt` (gone since Task 13, so already broken); it now reads `chordAt(...).notes`. `songForm.pinMemo.test.ts`
+  counts `voiceChord`'s calls and gained a precondition that the count moves. **Pins moved:** `songForm.test.ts`'s
+  oracles (`builtFrom`, the joins' chords, the pinned connector, the no-song chord) now read `voiceChord`;
+  `chordWalk.test.ts`'s stone describe removed, its JSON round trip kept on `voiceChord`; `AudioEngine.test.ts` I in
+  C's slot 4 B → A (melody order, both `PALETTE` fixtures, two comments), world 0:0's intro bVI in Ab spelt `Emaj7`
+  so the announced pitch `Ab4` → `G#4`, and the front company's lead bar a slot higher than co's (`HIGHER`, was
+  `LOWER`: a slot lower its chair sang F#3, Bsus's own slot 7 at one colour, and the precondition failed). **For Gate
+  R3:** (1) III7's flat nine (Crawford's "for now" at Gate R2) is gone: the recipe's dominant 7 takes the ninth, so
+  E7 is `E B G# D F#`; (2) a black-key root takes the other side to the key where its own is awkward (bV7 in C
+  `F#7`, was `Gb7`; bVI in Ab `Emaj7`), one kind of accidental a chord but not a section. Twelve hand-run mutants:
+  eleven killed (each colour choice, each `before`, `from`'s two branches, the no-song chord's key and colours); one
+  survived, the `type === 'intro'` half of the plainer test (only an intro is walked as the chorus's variant), so it
+  was removed. Full suite: 388 files, 16,106 passed, 1 skipped; exit 1 on backlog 66's two `onTaskUpdate` timeouts
+  only. Types (app and sketch), lint (four warnings, none new) and build clean.
+
+- [x] **Task 27: `harmonySystem.ts`, `companySeats.ts`, `melodyRegistry.ts`, `AudioEngine.ts` — the ladder from chord tones**
 
   **Description:** `chordLadder(notes, tones?)` skips a slot whose `tones[slot]` is false; with no mask, today's rungs.
   `chairSlot(palette, …, tones?)` and `chairEvents(palette, …, tones?)` hand it through; `melodyRegistry.ts`'s seated
@@ -1551,16 +1616,16 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   steps over slot 7.
 
   **Acceptance criteria:**
-  - [ ] With no mask `chordLadder` is unchanged (its existing cases pass unmodified); with a mask a false slot is
+  - [x] With no mask `chordLadder` is unchanged (its existing cases pass unmodified); with a mask a false slot is
         never a rung, and a class whose only slot is masked is not on the ladder.
-  - [ ] A chair never lands on a masked slot: with a leaving row whose slot 7 is a bridge tone the ladder has one
+  - [x] A chair never lands on a masked slot: with a leaving row whose slot 7 is a bridge tone the ladder has one
         rung fewer and `chairSlot` steps over it; `chairEvents` with and without the mask differ only where a chair
-        would have landed on it.
-  - [ ] `melodyRegistry`'s memo key differs when only the mask differs (mutant: the mask left out of the key).
-  - [ ] Every test file that mocks `lfoEngine`, `harmonySystem` or `companySeats` passes (`grep -rln "vi.mock(.*\(harmonySystem\|companySeats\)" src`).
+        would have landed on it (as built: or would have crossed it; see As built).
+  - [x] `melodyRegistry`'s memo key differs when only the mask differs (mutant: the mask left out of the key).
+  - [x] Every test file that mocks `lfoEngine`, `harmonySystem` or `companySeats` passes (`grep -rln "vi.mock(.*\(harmonySystem\|companySeats\)" src`).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/harmonySystem.test.ts src/engine/companySeats.test.ts
+  - [x] `npx vitest run src/engine/harmonySystem.test.ts src/engine/companySeats.test.ts
         src/engine/companySeats.worlds.test.ts src/engine/audioEngine/melodyRegistry.test.ts src/engine/AudioEngine.test.ts`
         passes.
 
@@ -1571,7 +1636,33 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 
   **Estimated scope:** M (four source files, one argument threaded through)
 
-- [ ] **Task 28: `chordSweep.ts` — the reason on every slot; the scale and spelling checks**
+  **As built:** `chordLadder(palette, tones?)` skips a slot marked false; `chairSlot` and `chairEvents` take `tones?`
+  last; the registry's seated bar takes it beside `palette`, and its memo key carries it as a string of 1s and 0s
+  (`tones.join('')` would print `truetrue…`); `entriesForStep` takes it as an optional last argument, after `place`,
+  not beside `palette`, so its 35 calls in `melodyRegistry.test.ts` stand unchanged (absent, every slot counts).
+  `stepNotes` reads `notes` and `tones` from one `chordAt` and hands both in. `readOn`'s other caller (the step's
+  group levels) reads no chord, so only `stepNotes` changed. `AudioEngine.test.ts`'s `harmonySystem` mock already
+  spread the actual module. **Three things for Gate R3.** (1) Claude's fill-in, the plan and spec being silent: a
+  lead may sing a bridge tone itself (its slot 7 on a leaving bar, Task 35), whose class is then off the ladder;
+  its chair counts from the chord tone next to it in the chair's own direction, so an interval of 0 is that tone
+  (a second chair over G#4 sings A4 going up, G4 going down), and where that tone is past the range it takes the
+  chord tone the other side. (2) The second criterion as written was not exact: a ladder a rung shorter moves every
+  chair move that crosses the bridge tone one rung on, not only one that lands on it (on C G E D A C E G#, G4 up two
+  is A4 unmasked and C5 masked); the `chairEvents` case states it so. (3) Spec §1.9 and its done-line say "the
+  chairs and the pitch step never land on" a bridge tone; no task masks the pitch step: `stepInPalette` (a note's
+  `pitchStep` in `stepNotes`, and `leadSounding`) still walks every slot's class. Nothing differs until Task 35,
+  where it bites; his to place. RED cases: `harmonySystem.test.ts` "with a chord-tone mask" (five; the all-true
+  and back-slot sweeps passed at RED as guards), `companySeats.test.ts` "chairSlot with a chord-tone mask" (six)
+  and a `chairEvents` case (written after both were threaded, so it passed on arrival; the mutant below proves it),
+  `melodyRegistry.test.ts` two (the memo key; a seated chair over a bridge tone), `AudioEngine.test.ts` one
+  (`chordAt` pinned to a row with a bridge tone; the chair sings A4, C5 where unmasked it would sing G#4, A4).
+  Eleven hand-run mutants: ten killed (the mask ignored and inverted, `chairSlot`'s ladder without it, the bridge
+  lead counted from the rung below or above either way, `chairEvents`, the memo key, the seated bar,
+  `entriesForStep` and `stepNotes` each dropping the mask); one survived and is equivalent: the rungs below a
+  bridge-tone lead counted with `<=` (read only when no rung shares its class). Full suite: 388 files, 16,121
+  passed, 1 skipped, exit 0. Types (app and sketch) and lint on the changed files clean.
+
+- [x] **Task 28: `chordSweep.ts` — the reason on every slot; the scale and spelling checks**
 
   **Description:** A chord row's reasons become the recipe's: `bass · fifth · third · ninth · third again · root ·
   third · fifth` (and `sixth`, `seventh`, `eleventh`, `fourth` by quality and colours), read from `voiceChord`'s
@@ -1584,11 +1675,11 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   passes the grid.
 
   **Acceptance criteria:**
-  - [ ] A chord row prints eight reasons in slot order as spec §1.15's example; the checks fail their fixtures and
+  - [x] A chord row prints eight reasons in slot order as spec §1.15's example; the checks fail their fixtures and
         pass every grid world.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/chordSweep.test.ts` passes.
+  - [x] `npx vitest run src/systems/chordSweep.test.ts` passes.
 
   **Dependencies:** Task 26.
 
@@ -1597,7 +1688,36 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 
   **Estimated scope:** S
 
-- [ ] **Task 29: the runs**
+  **As built:** **Open Question 27 settled the other way: the sweep reads the reasons off the notes,** not from a
+  return of `voiceChord`'s. A section's colours are not on the song (the plainer intro is voiced at one colour, every
+  other chord at two, and `songWalks.ts` alone knows which), so the sweep could only ask `voiceChord` again by copying
+  that rule. Instead `harmonySystem.ts` names the recipe's tones (`RECIPES` now holds `[interval, ToneName]` pairs,
+  `voiceChord` reads the intervals) and exports `chordTones(quality, rootPc)`, the five tones as pitch classes with
+  their names, and `QUALITY_SUFFIX`, the name endings `voiceChord` names with. `chordSweep.ts`'s
+  `slotReasons(chord, key)` names each slot by the tone its note plays, its role read in the key `keyAt` gives (a
+  switched connector's first chords in the leaving key): the root in slot 0 is `bass`; slot 4 playing slot 2's third
+  (or fourth) is `third again` (`fourth again`); a slot marked a bridge tone is `bridge tone`; a note none of the tones
+  is `off the chord`, as is every slot of a role the table lacks. So it names what is played, at whatever colours,
+  and the back slots read `root · third · fifth` until Task 34 voice-leads them (its `led from …` is that task's).
+  `SweepChord` gains `tones` (a copy of the chord's marks). **The checks:** `spelling` also fails a row of sharps and
+  flats both; `distinct` is four to five (was six), counted over the chord-tone slots only, so a leaving row's bridge
+  notes (Task 35) do not count; new `scale` (a chord-tone slot off its chord's scale, `chordScale`), `tone` (a note
+  of the scale that is none of the recipe's tones; an off-scale note is `scale`'s alone, so each note is one fault)
+  and `name` (the name's root a letter and at most one accidental of slot 0's class, its ending its role's quality's;
+  read by class, so `B#` names a chord on C). A role the table lacks gets no `scale`, `tone` or `name` fault: `move`
+  names it. **Fixtures moved:** the Task 1 note fixtures put I-chord rows on the fixture's IV, V and vi7 (and ii7's
+  notes on vi7); each row is now one its own role's tones fill, so only the check under test fails, and the old
+  "four to six" case is now "four or five" (a six-note row also fails `tone`, since five tones is the most a chord
+  holds). RED: `chordTones` (a missing export) and `slotReasons` (a missing export), the reason and check cases in
+  three new describes. Eleven hand-run mutants: ten killed (no `bass`, `again` on any third, the reasons read in
+  the written key, a bridge tone counted in `distinct`, `tone` listing off-scale notes, the name's class unread, no
+  row mix, six distinct allowed, no `bridge tone` reason, the eleventh named the ninth; the `again` case was added
+  when its mutant first survived); one survived and is equivalent today: `sweepSong` writing all-true `tones` in
+  place of the chord's, since every chord is all chord tones until Task 35. Full suite: 388 files, 16,149 passed,
+  1 skipped, exit 0. Types (app and sketch) and lint clean; Prettier fails on `chordSweep.ts` and `harmonySystem.ts`
+  as it did before the task (not enforced).
+
+- [x] **Task 29: the runs**
 
   **Description:** `npm run sketch:chords` and its tallies into Results under "Gate R3"; the cost of `songOf` with the
   recipe beside Task 20's; `npm run sketch:songs` only if a length can have moved (it cannot: chord counts are the
@@ -1606,7 +1726,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   **Proof:** Run.
 
   **Acceptance criteria:**
-  - [ ] Results holds the sweep's tallies, the checks' counts (zero failures or each listed) and the cost pair.
+  - [x] Results holds the sweep's tallies, the checks' counts (zero failures or each listed) and the cost pair.
 
   **Verification:** the runs, recorded.
 
@@ -1616,7 +1736,11 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 
   **Estimated scope:** XS
 
-- [ ] **Task 30: `HARMONY_SYSTEM.md`, `MELODY_SYSTEM.md`, the sheet — the recipe, the spelling, the ladder**
+  **As built:** Results "Gate R3". The sweep: 0 checks failed, no marks; its tallies equal Gate R2's rerun to the
+  digit, since the recipe moves notes, not roles. The cost pair is `main` (0a4392c8, the walk on the stone) against
+  the branch (6eca8847), Task 20's `cost.ts` unchanged. `npm run sketch:songs` not rerun: chord counts are the walk's.
+
+- [x] **Task 30: `HARMONY_SYSTEM.md`, `MELODY_SYSTEM.md`, the sheet — the recipe, the spelling, the ladder**
 
   **Description:** `HARMONY_SYSTEM.md` rewritten around the recipe: the five recipes' table, the skeleton, the colours,
   the plain back slots (voice-led from Task 34, said so), spelling, `chordScale`, `voiceChord`'s signature, the
@@ -1627,7 +1751,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every recipe row, name and signature matches the shipped source; the worked examples match `voiceChord`'s
+  - [x] Every recipe row, name and signature matches the shipped source; the worked examples match `voiceChord`'s
         output (run once and pasted).
 
   **Verification:** manual review; links resolve.
@@ -1639,13 +1763,40 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 
   **Estimated scope:** S (docs only)
 
+  **As built:** `HARMONY_SYSTEM.md` rewritten on the recipe: the five recipes and the slot table from `RECIPES`,
+  `SCALES` and `voiceChord`; the colours (`COLOURS_UNTIL_DIAL` 2, the plainer intro 1, the dial's at Task 33), the
+  plain back slots (led from the chord before at Task 34, `_before` unread), the tones mark (all true until Task 35);
+  spelling with its fill-in; the API from the source's signatures; the ladder and its mask, with the pitch step's
+  unplaced mask (Task 27's item) said; the twelve rows as worked examples beside `voiceChord`'s output for their roles
+  in C at one and two colours (a scratchpad `vite-node` run on the branch at 496333e9, pasted), and the four roles no row
+  held; "Adding a chord" became "Adding a quality" (ask first). `MELODY_SYSTEM.md`'s company melody: the ladder from
+  chord tones, `tones?` on `chairSlot`, `chairEvents` and `entriesForStep`, the bridge-tone lead's fill-in, the chair's
+  kept bar keyed by the marks. The sheet: the recipe section filled (the table, the slots, spelling, the name), the
+  code list, `Isus` and `bV7` (`F#7` in C) named as the recipe spells them, `III7`'s flat nine gone, the colours under
+  the numbers, a real sweep excerpt (Kryndara's opener and a plainer intro) for the stone-era illustration, the slot
+  reasons and the recipe checks, three strike rows (a colour, a spelling, a quality). The spec's Status.
+  - **One worked example in the description is wrong against the source.** `I` in C at two colours is `C G E D A C E
+    G`, a C 6/9, not a C major 9: the major recipe's colours are the ninth and the sixth, so row 0's major seventh B
+    is in no role's voicing in C. The doc says so on row 0's line; `vi7` at two colours is an A minor 11 as written
+    (the row's five notes, in the recipe's slots). His to judge at Gate R3 if `I` should sound the major seventh.
+  - **Two files past the plan's list,** since Task 26 left them naming what it removed (the spec's §2: each slice
+    updates what it changed): `SONG_SYSTEM.md` (the intro, "Where it lives", the purity paragraph, the band
+    paragraph, the `?debug` example rows and the line under them, "A role", the sweep's lines and checks, the tests)
+    and `AUDIO_SYSTEM.md`'s Harmony System paragraph (two lines).
+  - **Links:** a scratchpad checker over the six files' relative links and anchors: every link this task wrote
+    resolves. Ten broken links found, all older than this task and left alone: `MELODY_SYSTEM.md` →
+    `specs/PITCH_REPEAT.md`; `SONG_SYSTEM.md` → `AUDIO_SYSTEM.md#the-songs-share-the-master-fade-roadmap-101` (twice,
+    no such heading); `AUDIO_SYSTEM.md` → `#lfo-modulation`, `tasks/BPM_CONTROL.md`, `specs/AUDIO_LOAD_BUDGET.md`,
+    `tasks/AUDIO_LOAD_BUDGET.md`, `todo/play-until-in-the-station-findings.md`, `specs/GLOBAL_VOLUME_CONTROL.md`,
+    `specs/AUDIO_OUTPUT_DIAGNOSTIC.md`.
+
 ### Checkpoint E = Gate R3: the voicings (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
 - [ ] The sweep rerun; his read judges the voicings: a recipe line, a colour, a spelling. Strikes are edits to
       `voiceChord`'s recipe table and the sweep is rerun until clean.
 - [ ] Reviewed with Crawford; his PR; merge before slice 4 branches.
 
-- [ ] **Task 31: his strikes, pinned**
+- [x] **Task 31: his strikes, pinned**
 
   **Description:** As Task 23, for the recipe: the strikes into `harmonySystem.ts`'s recipe table, the tests' expected
   rows and the song files' pins moved and named, the sheet and the spec's §1.9 updated.
@@ -1653,7 +1804,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   **Proof:** Read and Run, as Task 23.
 
   **Acceptance criteria:**
-  - [ ] Results, "Gate R3 decisions", lists each strike, or says he struck none.
+  - [x] Results, "Gate R3 decisions", lists each strike, or says he struck none.
 
   **Verification:** the focused tests pass; the song files pass; the sweep rerun.
 
@@ -1663,6 +1814,21 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   files whose pins move
 
   **Estimated scope:** XS to S
+
+  **As built:** Results, "Gate R3 decisions". One strike: `III7` a dominant 7 flat 9 (`dominant7b9` in
+  `chordRoles.ts`; its recipe, phrygian dominant scale and `7b9` ending in `harmonySystem.ts`; `ToneName` gained
+  `flat ninth`, which the sweep's slot reasons print). Past the plan's file list: `chordWalk.ts` (`heardAs`, so the
+  walk reads the 7♭9 as a dominant 7 and no pin moved; without it Kryndara's song 1 pin in `songForm.test.ts`
+  moved), `chordSweep.ts` (the `spelling` check leaves a flat ninth's flat out), `chordRoles.test.ts` (no two roles
+  on one degree and quality as the walk hears them) and `HARMONY_SYSTEM.md`. The pitch step's mask is a Task 35
+  criterion now. RED: `harmonySystem.test.ts` (the 7♭9 scale, its tones' names, `E7b9` and `A7b9`, the other
+  dominant 7s on the plain ninth, the flat ninth's spelling; the two one-kind-of-accidental sweeps leave the flat
+  ninth out), `chordSweep.test.ts` (the `flat ninth` reason; `A7b9` and `D7b9` pass `spelling`, an `Ab` beside them
+  fails), `chordWalk.test.ts` (`III7` heard as a dominant 7; the roles oracle reads heard qualities). Seven hand-run
+  mutants, all killed: no flat-ninth exemption in `spelling`; every flat exempt where a flat ninth is; `THIRD_OF`'s
+  7♭9 a minor third; `roleIn` reading the role's raw quality; `concrete` the raw quality; the 7♭9 scale
+  mixolydian; its ending `7`. Full suite: 388 files, 16,159 passed, 1 skipped, exit 0. Types clean; lint 0 errors,
+  the 4 known warnings. The sweep rerun: 0 checks failed, every tally as Gate R3's.
 
 ---
 
@@ -1797,6 +1963,11 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
         leaving bar past the section (mutant: the leaving row on every bar).
   - [ ] `stepNotes` on a leaving bar reads the leaving notes and the chairs' ladder skips the bridge slot (a case
         through `AudioEngine.test.ts` with a fixture song whose chord has a bridge note).
+  - [ ] **The pitch step masked** (Gate R3, Crawford 2026-12-08: Task 27's item (3) placed here): `stepInPalette`
+        takes the chord-tone mask as `chordLadder` does, and `stepNotes` and `leadSounding` (`companySeats.ts`)
+        hand it in, so a note's `pitchStep` never lands on a bridge tone (spec §1.9's "the chairs and the pitch
+        step never land on one"); a case on a leaving row whose step would land on the bridge slot, and a mutant
+        (the mask unread).
   - [ ] Every bridge tone of every grid world's songs is written in `BRIDGE_NOTES` for that move (the sweep's check
         is Task 37; here a direct case).
 
@@ -1807,7 +1978,8 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   **Dependencies:** Task 34.
 
   **Files:** `src/engine/harmonySystem.ts`, `src/engine/harmonySystem.test.ts`, `src/engine/songForm.ts`,
-  `src/engine/songForm.test.ts`, `src/engine/AudioEngine.test.ts`
+  `src/engine/songForm.test.ts`, `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.test.ts`,
+  `src/engine/companySeats.ts`
 
   **Estimated scope:** M
 
@@ -2132,6 +2304,130 @@ Crawford's, 2026-12-08, on the sweep and the song run above (Task 23):
 - **The always-on lines** and the catalogue's criteria: met as before (0 late members, 0 turn-backs, no first bar
   after a break thin or empty at any tempo).
 
+### Gate R3
+
+Task 29's runs on `feature/chord-recipe` at 6eca8847 (Task 28), 2026-12-08.
+
+**The sweep.** `npm run sketch:chords`, as at Gate R2 (the three presets and the first hundred grid worlds, Classic's
+bands, 100 BPM, a hold of 2, every section at `BAND_UNTIL_DIAL`, `high`), now on `voiceChord`'s chords: two colours
+on every chord but the plainer intro's, which has one (`COLOURS_UNTIL_DIAL`). Each row prints its eight reasons, read
+off its notes (Task 28). The whole of it is `scripts/sketch/out/chord-sweep.md`, his to read.
+
+103 worlds, 458 songs; 0 checks failed: none of `eight`, `spelling`, `distinct`, `scale`, `tone`, `name`, `move`,
+`cycle`, `join`, `key` or `repeat`. No marks.
+Connectors: 849, 1.85 a song: needed 739, breath 110, lifted 0, borrowed 0, pinned 0.
+Key changes: 198, 0.43 a song; worlds with no key change: 15 of 103.
+Fallbacks: 0; unended outros: 0.
+
+The recipe moves a chord's notes, not its role, so every tally is Gate R2's rerun to the digit, the tables below
+included (the most shared label of any type a chorusIntro at 2.2 %; the most-picked role of any type `I` in the
+verseIntro at 22.0 %; `bV7` 3.0 % to 6.0 % of a type's picks, `III7` 0.8 % to 3.0 %).
+
+| Type | Songs | Labels | Most shared | Its share | Over 5 % |
+|---|---|---|---|---|---|
+| intro | 341 | 340 | intro in Bb · bV7 bVI V I | 0.6 % | no |
+| verseIntro | 123 | 119 | verseIntro in Ab · I vi7 | 1.6 % | no |
+| verse | 458 | 454 | verse in Ab · VI III7 vi7 I | 0.4 % | no |
+| verseOutro | 244 | 229 | verseOutro F→D · V I | 1.2 % | no |
+| chorusIntro | 92 | 90 | chorusIntro in Ab · bV7 vi7 | 2.2 % | no |
+| chorus | 458 | 454 | chorus in Ab · II7 V IV vi7 | 0.4 % | no |
+| chorusOutro | 276 | 261 | chorusOutro in A · IV I | 1.1 % | no |
+| bridge | 119 | 119 | bridge in A · I IV bVII V | 0.8 % | no |
+| outro | 356 | 352 | outro in Ab · II7 V IV vi7 | 0.6 % | no |
+
+| Type | Picks | Roles, most picked first | Most picked | Its share | Over 40 % |
+|---|---|---|---|---|---|
+| intro | 1568 | I 17.2 %, IV 15.6 %, V 12.6 %, vi7 12.0 %, bVII 9.8 %, Isus 6.7 %, ii7 6.5 %, bVI 6.1 %, bV7 5.4 %, V7 5.0 %, II7 1.8 %, III7 1.3 % | I | 17.2 % | no |
+| verseIntro | 246 | I 22.0 %, IV 17.5 %, V 13.4 %, vi7 11.4 %, ii7 6.9 %, bVII 6.5 %, Isus 4.1 %, iii7 4.1 %, V7 3.3 %, VI 3.3 %, bV7 3.3 %, II7 1.6 %, III7 1.6 %, bIII 1.2 % | I | 22.0 % | no |
+| verse | 2297 | I 18.9 %, vi7 15.2 %, IV 14.9 %, ii7 11.5 %, V 10.2 %, Isus 7.1 %, iii7 6.1 %, V7 5.7 %, bV7 4.7 %, III7 3.0 %, VI 2.7 % | I | 18.9 % | no |
+| verseOutro | 506 | IV 18.4 %, I 15.6 %, V 13.6 %, vi7 13.0 %, bVII 9.7 %, ii7 8.5 %, Isus 3.6 %, iii7 3.4 %, V7 3.0 %, bV7 3.0 %, VI 2.8 %, III7 1.8 %, II7 1.6 %, bIII 1.4 %, bVI 0.8 % | IV | 18.4 % | no |
+| chorusIntro | 184 | IV 17.4 %, I 16.8 %, vi7 12.0 %, V 9.8 %, bVII 7.6 %, ii7 7.1 %, bV7 6.0 %, Isus 5.4 %, V7 4.3 %, bVI 3.3 %, iii7 2.7 %, III7 2.2 %, VI 2.2 %, bIII 2.2 %, II7 1.1 % | IV | 17.4 % | no |
+| chorus | 2283 | I 15.8 %, IV 15.0 %, V 13.1 %, vi7 11.8 %, bVII 9.4 %, bVI 7.6 %, ii7 6.5 %, Isus 6.4 %, bV7 5.7 %, V7 4.6 %, II7 2.1 %, III7 2.0 % | I | 15.8 % | no |
+| chorusOutro | 618 | I 21.2 %, IV 18.9 %, V 9.5 %, vi7 9.5 %, ii7 7.3 %, bVII 6.5 %, Isus 4.2 %, iii7 4.2 %, bV7 4.0 %, bVI 4.0 %, VI 3.4 %, bIII 2.6 %, V7 2.3 %, II7 1.5 %, III7 0.8 % | I | 21.2 % | no |
+| bridge | 476 | I 15.3 %, IV 12.0 %, bVII 10.3 %, vi7 9.7 %, V 9.0 %, bVI 7.1 %, ii7 6.9 %, bIII 5.7 %, V7 4.4 %, bV7 4.4 %, iii7 4.4 %, Isus 4.2 %, III7 2.9 %, VI 2.7 %, II7 0.8 % | I | 15.3 % | no |
+| outro | 1675 | I 20.3 %, vi7 15.5 %, IV 15.5 %, V 10.0 %, Isus 7.5 %, ii7 6.4 %, V7 5.9 %, bV7 5.2 %, bVII 4.8 %, bVI 4.8 %, II7 1.3 %, III7 1.3 %, VI 0.8 %, iii7 0.8 % | I | 20.3 % | no |
+
+| Shape | Songs | Bars at 100 BPM (least, median, most) |
+|---|---|---|
+| opener | 103 | 88, 118, 150 |
+| two-verses | 119 | 124, 154, 220 |
+| bridge | 119 | 112, 146, 202 |
+| back-to-verse | 117 | 74, 98, 144 |
+
+**The voicings, counted off the printout** (read, not judged): 13,407 chord rows under 63 chord names, and every row's
+eight reasons one of seven lines, one a quality at two colours or at the intro's one. No slot reads `off the chord`
+or `bridge tone` (the bridge column is Task 35's).
+
+| Slots 0 to 7 | Rows | Roles |
+|---|---|---|
+| bass · fifth · third · ninth · sixth · root · third · fifth | 6,405 | `I` 2,190, `IV` 1,869, `V` 1,391, `bVII` 725, `VI` 171, `bIII` 59 |
+| bass · fifth · third · seventh · eleventh · root · third · fifth | 2,882 | `vi7` 1,587, `ii7` 989, `iii7` 306 |
+| bass · fifth · third · seventh · ninth · root · third · fifth | 2,076 | `bV7` 617, `V7` 586, `bVI` 489 (a major 7), `III7` 244, `II7` 140 |
+| bass · fifth · fourth · ninth · sixth · root · fourth · fifth | 782 | `Isus` |
+| bass · fifth · third · ninth · third again · root · third · fifth | 682 | the intro's `I` 207, `IV` 188, `V` 160, `bVII` 127 |
+| bass · fifth · third · seventh · third again · root · third · fifth | 497 | the intro's `vi7` 144, `bVI` 96, `ii7` 78, `bV7` 69, `V7` 61, `II7` 29, `III7` 20 |
+| bass · fifth · fourth · ninth · fourth again · root · fourth · fifth | 83 | the intro's `Isus` |
+
+**Not rerun: `npm run sketch:songs`.** A song's length is its chord count, and the chord counts are the walk's, which
+the recipe does not touch (the bars above equal Gate R2's rerun).
+
+**The cost,** in one session, one run at a time, alternating, each twice: Task 20's scratchpad `cost.ts` unchanged
+under `vite-node`, on `main`'s 0a4392c8 (the walk on the stepping stone, Gate R2's strikes in) in a worktree, then on
+the branch. Task 20's own branch column is not the baseline: Gate R2's strikes (verse and chorus 4 to 6 chords) made
+every song shorter since, so `main` was measured again beside the recipe.
+
+| | `main` (0a4392c8, the stone) | the branch (6eca8847, the recipe) |
+|---|---|---|
+| `songOf`, a world's opener and setlist, µs (mean; median; p90; longest) | 741.6; 670.0; 903.6; 6,006.9, then 749.3; 677.1; 911.3; 7,106.9 | 794.4; 703.4; 951.4; 5,478.6, then 807.3; 699.9; 961.7; 6,167.8 |
+| The chord a step reads, µs a call (`chordAt`) | 0.861, then 0.865 | 0.901, then 0.855 |
+
+`songOf` is about 7 % more at the mean and 4 % at the median (the recipe voices each chord once, inside the memoised
+`songOf`); the longest is one cold world's and moves by a millisecond either way between runs. The chord a step reads
+is the same within the runs' spread: `chordAt` reads a built chord and voices nothing. No bar: reported.
+
+**Checkpoint E** (2026-12-08, the branch at 20c047dc, Task 30). `npm run build:types` clean (app and sketch);
+`npm run lint` 0 errors, 4 warnings (`react-refresh/only-export-components` in `Scenery.tsx` and `gemShape.tsx`,
+files the branch does not touch); `npm test` 388 files, 16,150 tests, 16,149 passed and 1 skipped, exit 0, no
+unhandled errors; `npm run build` exit 0 (the bundle's usual over-500 kB chunk note). The sweep rerun: the same as
+Task 29's above to the digit (103 worlds, 458 songs, 0 checks failed, no marks; connectors 849, key changes 198), as
+it must be, since only docs changed since. Its read, and the review, are Crawford's: the two boxes after the first are
+left for him.
+
+### Gate R3 decisions
+
+Crawford's, 2026-12-08, on the items Tasks 24 to 30 left for the gate (Task 31):
+
+- **One strike: `III7` gets its flat nine back.** A sixth quality, `dominant7b9` (`chordRoles.ts`), `III7`'s alone:
+  root · fifth · third, the seventh, then the flat ninth as the second colour; phrygian dominant its scale (E F G♯ A
+  B C D for E7♭9); `7b9` its name's ending. `III7` in C is `E7b9`, `E B G# D F E G# B` at two colours and `E B G# D
+  G# E G# B` at one (the flat ninth is the second colour, so the plainer intro has none).
+- **Kept:** the major recipe's 6/9 (`I` in C is `C G E D A C E G`; no role sounds the major seventh but `bVI`); the
+  spellings (`bV7` in C `F#7`, `bVI` in Ab `Emaj7`, Task 24's plain-name fill-in); Task 27's chair rule (a chair
+  under a lead on a bridge tone counts from the next chord tone in its own direction).
+- **The pitch step's mask placed in Task 35** (Task 27's item (3)): a criterion added there.
+
+**Two things the strike brought, built here (Claude's, for his review):**
+
+- **The walk hears `dominant7b9` as `dominant7`** (`heardAs` in `chordWalk.ts`, read by `concrete` and `roleIn`).
+  Without it a B7♭9 (`III7` of G) was no longer `II7` of A (B7) to a key move or a join, and Kryndara's second song
+  lost its `verseOutro G→A · III7 IV` for `II7 V` (the `songForm.test.ts` pin). At Gate R2 his flat nine was on the
+  stone's notes and the walk read `III7` as a dominant 7; this keeps that, so a voicing strike moves no walk and no
+  song file's pin moved. The other answer (the flat ninth a different chord to the walk) moves Kryndara's pin and
+  the sweep's tallies; his to ask for.
+- **A flat ninth keeps its flat over a sharp third.** `III7` in F is `A7b9`, `A E C# G Bb`, and in Bb `D7b9`, `D A
+  F# C Eb`: sharps and flats in one row, as these chords are written. The sweep's `spelling` check and the two
+  table tests that held one kind of accidental a row now leave the flat ninth's flat out, and only it (an `Ab` in
+  `A7b9`'s seventh slot still fails). Task 24's fill-in also reaches three more chords: `III7` in A, B and E is
+  `C#7b9` `C# G# F B D`, `D#7b9` `D# A# G C# E` (F𝄪 named G) and `G#7b9` `G# D# C F# A` (B♯ named C).
+
+**The rerun** (`npm run sketch:chords`, 2026-12-08, the branch with Task 31): 103 worlds, 458 songs, 0 checks
+failed, no marks; connectors 849, key changes 198, every tally as Gate R3's above to the digit (the walk unmoved).
+`III7`'s rows: 244 at two colours, `bass · fifth · third · seventh · flat ninth · root · third · fifth`, and 20 of
+the plainer intro's at one; 264 under twelve names, `E7b9` 32, `C7b9` 33, `A7b9` 29, `B7b9` 26, `C#7b9` 22, `Bb7b9`
+22, `G#7b9` 21, `G7b9` 19, `D#7b9` 18, `F#7b9` 18, `D7b9` 12, `F7b9` 12. The dominant 7 row of Gate R3's slot table
+drops from 2,076 to 1,832 (`III7`'s 244 gone to its own line); the intro's one-colour line holds at 497, `III7`'s
+20 among them, since at one colour a 7♭9 reads as a plain seventh chord.
+
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
@@ -2219,4 +2515,5 @@ kept, the rest as planned) and goes into "As built" when the spec gains it.
     slice 2's branch and drops a stop.
 26. **Pinned worlds move in three places** (Tasks 13, 26, 33), each named. **Planned.**
 27. **The reasons on each slot come from `voiceChord` on a sweep-only return,** not re-derived by the sweep.
-    **Planned** (Task 28), to be settled in the task.
+    **Settled the other way** (Task 28's As built): the sweep reads each slot's reason off the note it plays against
+    the recipe's named tones (`chordTones`), since a section's colours are not on the song.

@@ -11,7 +11,8 @@
 // - the chord-pulse count (a lead of one pitch) as a share of leads and of worlds, and the founders the attack rail
 //   holds under the Density floor;
 // - the chair intervals: each lead's home and position-2 melody, each other member of its company as a chair in each
-//   role, both directions, on each of the twelve chord rows, by pitch class against the lead's sounding note (a third,
+//   role, both directions, on each role in C as the recipe voices it (the twelve chord rows until CHORD_GRAMMAR Task
+//   26; CHORDS below), by pitch class against the lead's sounding note (a third,
 //   fourth or fifth = 3, 4 or 5 semitones; a second or tritone = 1, 2 or 6; the same note; the same note an octave
 //   away), per role and direction and per chord, as the C branch's plan Results laid them out;
 // - no room: the share of chair notes whose rolled interval had no room in the chair's direction, and what it fell to;
@@ -29,7 +30,8 @@ import { getBand } from '@/data/bands/loadingContext';
 import { resolveBands } from '@/data/bands/resolveBands';
 import { entriesForStep, registerMelody, unregisterMelody } from '@/engine/audioEngine/melodyRegistry';
 import { chairEvents, chairInterval, leadSounding, seatChair, seatsAt, type SeatChair } from '@/engine/companySeats';
-import { CHORD_ROW_COUNT, chordLadder, chordRow, pitchClass } from '@/engine/harmonySystem';
+import { chordLadder, pitchClass, voiceChord } from '@/engine/harmonySystem';
+import { ROLES } from '@/data/chordRoles';
 import { developMelody, developmentFloor } from '@/engine/melodyDevelopment';
 import { composeRobotMelody } from '@/engine/regenerateMelody';
 import type { Part } from '@/engine/sectionGroups';
@@ -47,6 +49,10 @@ import { getUniformSeededVal } from '@/utils/getSeededVal';
 // ========================================
 // THE LEADS
 // ========================================
+
+/** The chords a chair is tallied on: every role in C at two colours, as the recipe voices it (CHORD_GRAMMAR Task 26;
+ *  the twelve chord rows until then). */
+const CHORDS = ROLES.map((role) => voiceChord(role.name, 'C', 2).notes);
 
 interface Lead {
   world: string;
@@ -233,8 +239,7 @@ it('the leads run (spec §5.3)', () => {
       chairsCounted++;
       for (const up of [true, false]) {
         const chair = { ...seeded, up };
-        for (let row = 0; row < CHORD_ROW_COUNT; row++) {
-          const palette = chordRow(row);
+        for (const [row, palette] of CHORDS.entries()) {
           for (const role of ['second', 'third'] as const) {
             for (const bar of bars) {
               tallyBar(at(byRoleDir, `${role} | ${up ? 'up' : 'down'}`), palette, bar, role, chair, lead.baseline.octaveRange);
@@ -260,8 +265,7 @@ it('the leads run (spec §5.3)', () => {
     '| Chord | Rungs | Second: 3rd/4th/5th | Second: 2nd/tritone | Second: same | Second: octave | Third: 3rd/4th/5th | Third: 2nd/tritone | Third: same | Third: octave |',
     '|---|---|---|---|---|---|---|---|---|---|',
   );
-  for (let row = 0; row < CHORD_ROW_COUNT; row++) {
-    const palette = chordRow(row);
+  for (const [row, palette] of CHORDS.entries()) {
     const names = chordLadder(palette).length;
     const cells = (['second', 'third'] as const).flatMap((role) => {
       const t = at(byChordRole, `${row}|${role}`);
@@ -334,7 +338,7 @@ it('the cost of the seats (spec §5.3)', () => {
       let took = 0;
       for (let measure = from; measure < from + count; measure++) {
         const seats = seatsAt(roster);
-        const palette = chordRow(measure % CHORD_ROW_COUNT);
+        const palette = CHORDS[measure % CHORDS.length];
         const start = performance.now();
         for (let step = 1; step <= 16; step++) {
           entriesForStep(robotOf, worldKey, bpmTop, { sixteenth: measure * 16 + step - 1, measure, step }, palette, seats, NO_PARTS, 0);

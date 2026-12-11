@@ -550,8 +550,12 @@ full (the founder band, below).
   its home melody, or its developed melody at the lead's part, its group's fullness, on the lead's path (`barOnMeasure`
   in `src/engine/audioEngine/melodyRegistry.ts`; [Fullness](#fullness-roadmap-100)). A chair's own part is not read
   for its notes.
-- **The ladder.** `chordLadder(palette)` (`harmonySystem.ts`) gives the slots of the chord's distinct pitch classes,
-  lowest to highest from C: four to six rungs on today's table ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#api)).
+- **The ladder, from chord tones.** `chordLadder(palette, tones)` (`harmonySystem.ts`) gives the slots of the chord's
+  distinct pitch classes, lowest to highest from C, each the first slot that holds it: four rungs at one colour, five
+  at two, on every chord the recipe builds ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#the-ladder)). It is built from the
+  chord's tones only (roadmap 102, the chord grammar spec's §1.9): a slot the chord marks a bridge tone
+  (`BuiltChord.tones`) is never a rung, so no chair lands on one. Until the dial slice writes bridge tones (the plan's
+  Task 35) every slot is a chord tone, and the ladder is the one an unmasked read gives.
 - **Where the lead sounds.** `leadSounding(palette, event, octaveRange)` reads the slot and octave the lead's event
   sounds on: its `noteIndex` at its octave, moved by its `pitchStep` as `stepInPalette` moves it inside the lead's own
   octave range. So a chair follows the lead as it is heard, not as it was drawn.
@@ -570,23 +574,28 @@ full (the founder band, below).
   | `second` | 2, 1, or 0 (the lead's own note) | `SEAT_SECOND_CHAIR_ODDS` `[0.9, 0.07, 0.03]` |
   | `third` | 3, 4 or 5 | `SEAT_THIRD_CHAIR_ODDS` `[0.35, 0.25, 0.4]` |
 
-- **The move.** `chairSlot(palette, lead, interval, up, range)`: from the rung of the lead's pitch class, in the lead's
+- **The move.** `chairSlot(palette, lead, interval, up, range, tones?)`: from the rung of the lead's pitch class, in the lead's
   octave when that is inside the chair's octave range, else the range's middle octave, `interval` rungs in the chair's
   direction. Past the ladder's ends it walks on into the next octave, rung for rung, as far as the chair's range
   reaches; where there is no room the interval falls by one in the same direction until it fits, down to the lead's
   own rung, so a note with no room at all doubles the lead in the chair's register. The result is a slot (the first
-  that holds its note) and an octave inside the chair's range. A slot is index data: no letter is stored.
-- **A chair's bar.** `chairEvents(palette, leadEvents, role, chair, leadRange, chairRange)` moves each lead event and
-  keeps its `id`, `startStep`, `length`, `sixteenths`, `rest` and `mark`; the moved event carries no `pitchStep` (its
-  slot is already moved) and no `pitchLocked`. A `lead` role hands the events back as given.
-- **In the registry.** `entriesForStep(robotOf, worldKey, bpmTop, at, palette, seats, parts, place)` takes the
-  measure's chord, seats and parts and the song's place, so the registry still reads no store. For each registered robot `seatedBar` decides which bar it plays: a
+  that holds its note) and an octave inside the chair's range. A slot is index data: no letter is stored. With
+  `tones` the ladder is the chord tones' alone. A lead on a bridge tone (its class off the ladder) counts from the
+  chord tone next to it in the chair's direction, so an interval of 0 is that chord tone; where that tone is past the
+  chair's range, the move falls back to the chord tone the other side (the plan's fill-in at Task 27, for Gate R3).
+- **A chair's bar.** `chairEvents(palette, leadEvents, role, chair, leadRange, chairRange, tones?)` moves each lead
+  event and keeps its `id`, `startStep`, `length`, `sixteenths`, `rest` and `mark`; the moved event carries no
+  `pitchStep` (its slot is already moved) and no `pitchLocked`. `tones` is handed to `chairSlot`. A `lead` role hands
+  the events back as given.
+- **In the registry.** `entriesForStep(robotOf, worldKey, bpmTop, at, palette, seats, parts, place, tones?)` takes the
+  measure's chord and its chord-tone marks (`stepNotes` reads both from `chordAt`), its seats and parts and the song's
+  place, so the registry still reads no store. For each registered robot `seatedBar` decides which bar it plays: a
   robot with no seat, the first lead itself, a Click Track robot, a robot the store does not hold, and a robot whose
   lead has nothing registered or is not in the store play their own (`barOnMeasure`, as before). A later lead sings the
   first lead's bar as it is. A chair sings the lead's bar moved by `chairEvents`. Either way the bar is the lead's
   entries named the robot's, kept in its own `developed` map (`keptByStep`, `DEVELOPED_KEPT`): a later lead's under the
-  lead's registration and bar key, a chair's under those and its role, its direction, the world, its octave range and
-  the chord, so a bar is built once and read as a map while nothing changes. The entries keep the lead's motif accent,
+  lead's registration and bar key, a chair's under those and its role, its direction, the world, its octave range,
+  the chord and its chord-tone marks, so a bar is built once and read as a map while nothing changes. The entries keep the lead's motif accent,
   rests and marks; the bar carries the lead's level and the robot's own floor. One read (`entriesOn`) hands
   back a step's entries from whichever bar it is. A Click Track lead is followed as registered.
 

@@ -7,6 +7,7 @@
 import alea from 'alea';
 import {
   BAND_UNTIL_DIAL,
+  COLOURS_BY_BAND,
   INTRO_VARIANT_ODDS,
   LONG_PROGRESSION_OVER,
   OUTRO_VARIANT_ODDS,
@@ -20,7 +21,8 @@ import {
 import { KEYS, roleOf } from '../data/chordRoles';
 import type { DrawnType, KeyName } from '../data/chordRoles';
 import { placeName } from './songMap';
-import { breathOf, concrete, connectorOf, connectorTypeOf, keyMove, pick, stoneChord, walkOf } from './chordWalk';
+import { breathOf, concrete, connectorOf, connectorTypeOf, keyMove, pick, walkOf } from './chordWalk';
+import { voiceChord } from './harmonySystem';
 import type { BuiltChord, SectionType, SongSection, SongShape, Written } from '../types/song';
 
 // ========================================
@@ -170,11 +172,34 @@ export function walksFor(worldKey: string, place: number, shape: SongShape): Map
   return walked;
 }
 
-/** The chords of `written` (CHORD_GRAMMAR §1.9): each role built in its key on the walk slice's stepping stone, led
- *  from the role before it, the first from the last. */
-function chordsOf(written: Written): BuiltChord[] {
+/** The colours every chord is voiced with until the dial (CHORD_GRAMMAR §1.9): BAND_UNTIL_DIAL's one. Read per
+ *  section from its band at the plan's Task 33. */
+export const COLOURS_UNTIL_DIAL = COLOURS_BY_BAND[BAND_UNTIL_DIAL][0];
+/** The colours of an intro that plays the chorus's progression (§1.8): the low band's, whatever the dial says. */
+const COLOURS_PLAINER = COLOURS_BY_BAND.low[0];
+
+/**
+ * `role` in `key` by the voicing recipe at `colours` (CHORD_GRAMMAR §1.9, voiceChord), its `from` the move from
+ * `before`'s role (`vi7 → IV`), or 'first pick' with none. `before`'s notes, where it has them, are handed on for the
+ * back slots' lead (the plan's Task 34).
+ */
+export function chordOf(
+  role: string,
+  key: KeyName,
+  colours: 1 | 2,
+  before?: Pick<BuiltChord, 'role'> & Partial<Pick<BuiltChord, 'notes'>>,
+): BuiltChord {
+  const voiced = voiceChord(role, key, colours, before?.notes ? { notes: before.notes } : undefined);
+  return { ...voiced, from: before ? `${before.role} → ${role}` : 'first pick' };
+}
+
+/** The chords of `written` at `colours` (CHORD_GRAMMAR §1.9): each role voiced in its key, led from the chord before
+ *  it, the first from the last (the cycle; only its role, until the back slots lead at Task 34). */
+function chordsOf(written: Written, colours: 1 | 2): BuiltChord[] {
   const { key, roles } = written;
-  return roles.map((role, i) => stoneChord(role, key, { role: roles[(i + roles.length - 1) % roles.length] }));
+  const chords: BuiltChord[] = [];
+  roles.forEach((role, i) => chords.push(chordOf(role, key, colours, chords[i - 1] ?? { role: roles[roles.length - 1] })));
+  return chords;
 }
 
 /** Where a song is drawn: its world's key and its place in the setlist (0 the opener), which its joins' streams are
@@ -191,7 +216,7 @@ export interface SongWhere {
  * would have written or left direct. Else connectorOf from `a`'s last chord in its key to `b`'s first in its, on the
  * join's stream `${worldKey}:song:${placeName}:join:${fromType}-${toType}` (so a join that recurs in a song lays the
  * same connector), and at a direct join breathOf on the same stream; the band is BAND_UNTIL_DIAL. A connector plays
- * once, its chords built on the stepping stone, the first led from `a`'s last, each role in the key its reading is in.
+ * once, its chords voiced at COLOURS_UNTIL_DIAL, the first led from `a`'s last, each role in the key its reading is in.
  */
 function joinBetween(where: SongWhere, a: SongSection, b: SongSection, forced: ReadonlyMap<SectionType, Written>): SongSection | undefined {
   const type = connectorTypeOf(a.type, b.type);
@@ -199,7 +224,9 @@ function joinBetween(where: SongWhere, a: SongSection, b: SongSection, forced: R
   const typed = forced.get(type);
   if (typed) {
     const chords: BuiltChord[] = [];
-    typed.roles.forEach((role, i) => chords.push(stoneChord(role, typed.key, chords[i - 1] ?? a.chords[a.chords.length - 1])));
+    typed.roles.forEach((role, i) =>
+      chords.push(chordOf(role, typed.key, COLOURS_UNTIL_DIAL, chords[i - 1] ?? a.chords[a.chords.length - 1])),
+    );
     return { type, written: { key: typed.key, roles: [...typed.roles] }, chords, connector: 'pinned', passes: 1 };
   }
   const rand = alea(`${where.worldKey}:song:${placeName(where.place)}:join:${a.type}-${b.type}`);
@@ -215,7 +242,7 @@ function joinBetween(where: SongWhere, a: SongSection, b: SongSection, forced: R
   const chords: BuiltChord[] = [];
   written.roles.forEach((role, i) => {
     const key = switchAt !== undefined && i < switchAt ? from : to;
-    chords.push(stoneChord(role, key, chords[i - 1] ?? a.chords[a.chords.length - 1]));
+    chords.push(chordOf(role, key, COLOURS_UNTIL_DIAL, chords[i - 1] ?? a.chords[a.chords.length - 1]));
   });
   return {
     type,
@@ -235,13 +262,15 @@ export const joined = (where: SongWhere, sections: readonly SongSection[], force
     return connector ? [section, connector] : [section];
   });
 
-/** A section of `type` playing `walked` for `passes` (CHORD_GRAMMAR §1.3, §1.9): its written progression, its chords,
- *  its passes and the intro's or outro's marks. */
+/** A section of `type` playing `walked` for `passes` (CHORD_GRAMMAR §1.3, §1.8, §1.9): its written progression, its
+ *  chords (plainer on an intro that plays the chorus's), its passes and the intro's or outro's marks. */
 export function sectionOf(type: SectionType, walked: WalkedType, passes: number): SongSection {
+  // Only an intro is walked as the chorus's variant (walksFor).
+  const colours = walked.variant === 'chorus' ? COLOURS_PLAINER : COLOURS_UNTIL_DIAL;
   return {
     type,
     written: walked.written,
-    chords: chordsOf(walked.written),
+    chords: chordsOf(walked.written, colours),
     passes,
     ...(walked.variant ? { variant: walked.variant } : {}),
     ...(walked.unended ? { unended: true as const } : {}),

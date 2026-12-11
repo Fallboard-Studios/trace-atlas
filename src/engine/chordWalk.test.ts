@@ -14,12 +14,10 @@ import {
   pinFormOf,
   roleIn,
   sharesChord,
-  stoneChord,
-  transposeRow,
   walkOf,
   whereOf,
 } from './chordWalk';
-import { chordRow, pitchClass } from './harmonySystem';
+import { voiceChord } from './harmonySystem';
 import { BREATH_ODDS_BY_BAND, DISTANCE_BY_BAND, KEY_KEPT_ODDS, WALK_CHORDS, WALK_REDRAWS_MAX } from '../constants';
 import { KEYS, ROLES, roleOf } from '../data/chordRoles';
 import type { DialBand, DrawnType, KeyName, Quality, Role } from '../data/chordRoles';
@@ -307,8 +305,10 @@ describe('connectorOf', () => {
     const role = table.find((r) => r.name === name)!;
     return { root: (KEYS.indexOf(key) + role.degree) % 12, quality: role.quality };
   };
+  /** A dominant 7 flat 9 is heard on the walk as the dominant 7 it is built on (Gate R3, Task 31). */
+  const heard = (quality: Quality) => (quality === 'dominant7b9' ? 'dominant7' : quality);
   const nameIn = (chord: Chord, key: KeyName, table: readonly Role[] = ROLES): Role | undefined =>
-    table.find((r) => (KEYS.indexOf(key) + r.degree) % 12 === chord.root && r.quality === chord.quality);
+    table.find((r) => (KEYS.indexOf(key) + r.degree) % 12 === chord.root && heard(r.quality) === heard(chord.quality));
   /** A table move from `a` to `b`, both read as roles of `key`. */
   const movesIn = (a: Chord, b: Chord, key: KeyName, table: readonly Role[] = ROLES): boolean => {
     const ra = nameIn(a, key, table);
@@ -358,6 +358,16 @@ describe('connectorOf', () => {
     expect(concrete('V', 'A')).toEqual({ root: 4, quality: 'major' });
     expect(concrete('ii7', 'Bb')).toEqual({ root: 0, quality: 'minor7' });
     expect(concrete('bVII', 'D')).toEqual({ root: 0, quality: 'major' });
+  });
+
+  // Gate R3's strike (Task 31) gave III7 its flat nine as a quality of the recipe; the walk hears the dominant 7 it is
+  // built on, so a voicing strike moves no walk, key move or join.
+  it('reads III7, a dominant 7 flat 9, as the dominant 7 it is built on, the same chord as II7 or V7 of another key', () => {
+    expect(concrete('III7', 'C')).toEqual({ root: 4, quality: 'dominant7' });
+    expect(roleIn(concrete('III7', 'G'), 'A')?.name).toBe('II7');
+    expect(roleIn(concrete('V7', 'A'), 'C')?.name).toBe('III7');
+    expect(roleIn({ root: 4, quality: 'dominant7b9' }, 'C')?.name).toBe('III7');
+    expect(movesDirect(concrete('III7', 'C'), 'C', concrete('I', 'A'), 'A')).toBe(true);
   });
 
   it('writes nothing for V in A into I in A', () => {
@@ -563,106 +573,13 @@ describe('connectorTypeOf', () => {
   });
 });
 
-describe('the stepping stone', () => {
-  /** The kinds of accidental a row holds: '#', 'b', both or none. */
-  const accidentals = (row: readonly string[]) => new Set(row.flatMap((n) => [...n.slice(1)]));
-
-  it('moves a row by semitones and spells it by the key’s side', () => {
-    expect(transposeRow(chordRow(2), 9, 'A')).toEqual(['B', 'F#', 'D', 'B', 'F#', 'A', 'D', 'B']);
-    expect(transposeRow(chordRow(0), 6, 'Gb')).toEqual(['Gb', 'Db', 'Bb', 'Ab', 'F', 'Gb', 'Bb', 'Db']);
-    expect(transposeRow(chordRow(10), 0, 'C')).toEqual(['B', 'Gb', 'Eb', 'Db', 'A', 'B', 'Eb', 'Gb']);
-  });
-
-  it('gives eight names of one kind of accidental, each a semitone count above its source, in every key', () => {
-    for (let row = 0; row < 12; row++) {
-      for (const key of KEYS) {
-        for (let semitones = 0; semitones < 12; semitones++) {
-          const moved = transposeRow(chordRow(row), semitones, key);
-          expect(moved).toHaveLength(8);
-          expect(accidentals(moved).size).toBeLessThanOrEqual(1);
-          moved.forEach((name, slot) =>
-            expect(pitchClass(name)).toBe((pitchClass(chordRow(row)[slot]) + semitones) % 12)
-          );
-        }
-      }
-    }
-  });
-
-  it('builds ii7 in A as Bm7: row 2 moved up nine semitones, spelt with sharps', () => {
-    const chord = stoneChord('ii7', 'A');
-    expect(chord.role).toBe('ii7');
-    expect(chord.name).toBe('Bm7');
-    expect(chord.notes).toEqual(['B', 'F#', 'D', 'B', 'F#', 'A', 'D', 'B']);
-    expect(chord.tones).toEqual([true, true, true, true, true, true, true, true]);
-    expect(chord.from).toBe('first pick · row 2 transposed +9');
-  });
-
-  // The plan's Task 12: a built chord and a written progression are plain JSON, as a song's section must be.
-  it('gives a built chord and a written progression that survive a JSON round trip unchanged', () => {
-    const chord = stoneChord('V7', 'Eb', stoneChord('ii7', 'Eb'));
+// The plan's Task 12: a built chord and a written progression are plain JSON, as a song's section must be. (The
+// stepping stone's cases went with it at Task 26; the recipe's are harmonySystem.test.ts's.)
+describe('a built chord and a written progression', () => {
+  it('survive a JSON round trip unchanged', () => {
+    const chord = { ...voiceChord('V7', 'Eb', 2), from: 'ii7 → V7' };
     expect(JSON.parse(JSON.stringify(chord))).toEqual(chord);
     const written = parseWritten('Eb:ii7-V7-I');
     expect(JSON.parse(JSON.stringify(written))).toEqual(written);
-  });
-
-  it('builds I in C as row 0 unchanged', () => {
-    expect(stoneChord('I', 'C').notes).toEqual(chordRow(0));
-  });
-
-  it('builds every role in every key on its root, four to six notes, one kind of accidental', () => {
-    for (const role of ROLES) {
-      for (const key of KEYS) {
-        const chord = stoneChord(role.name, key);
-        const where = `${role.name} in ${key}: ${chord.notes.join(' ')}`;
-        expect(chord.notes, where).toHaveLength(8);
-        const root = (pitchClass(key) + role.degree) % 12;
-        expect(pitchClass(chord.notes[0]), where).toBe(root);
-        expect(pitchClass(chord.name.match(/^[A-G][#b]?/)![0]), where).toBe(root);
-        const distinct = new Set(chord.notes.map(pitchClass)).size;
-        expect(distinct, where).toBeGreaterThanOrEqual(4);
-        expect(distinct, where).toBeLessThanOrEqual(6);
-        expect(accidentals(chord.notes).size, where).toBeLessThanOrEqual(1);
-      }
-    }
-  });
-
-  it('holds each role’s own third, and V7 its seventh', () => {
-    const third = { major: 4, major7: 4, dominant7: 4, minor7: 3, sus: 5 } as const;
-    for (const role of ROLES) {
-      for (const key of KEYS) {
-        const chord = stoneChord(role.name, key);
-        const root = pitchClass(chord.notes[0]);
-        const pcs = chord.notes.map(pitchClass);
-        expect(pcs, `${role.name} in ${key}`).toContain((root + third[role.quality]) % 12);
-      }
-    }
-    expect(stoneChord('V7', 'C').notes).toContain('F');
-    expect(stoneChord('bVI', 'C').notes).toContain('G');
-  });
-
-  it('names a chord by its root, spelt by the key’s side, and its quality', () => {
-    expect(stoneChord('I', 'Eb').name).toBe('Eb');
-    expect(stoneChord('vi7', 'C').name).toBe('Am7');
-    expect(stoneChord('V7', 'D').name).toBe('A7');
-    expect(stoneChord('Isus', 'G').name).toBe('Gsus');
-    expect(stoneChord('bVI', 'C').name).toBe('Abmaj7');
-    expect(stoneChord('bVII', 'A').name).toBe('G');
-    expect(stoneChord('bV7', 'C').name).toBe('Gb7');
-    expect(stoneChord('III7', 'C').name).toBe('E7');
-    expect(stoneChord('III7', 'A').name).toBe('C#7');
-  });
-
-  it('builds the tritone substitution as II7 on its root, and the secondary dominant with its flat nine last', () => {
-    expect(stoneChord('bV7', 'C').notes).toEqual(['Gb', 'Db', 'Bb', 'E', 'Ab', 'Gb', 'Bb', 'Db']);
-    // III7's row is a flat nine for now (Crawford, Gate R2): root, fifth, third, seventh, root, third, fifth, ♭9.
-    expect(stoneChord('III7', 'C').notes).toEqual(['E', 'B', 'Ab', 'D', 'E', 'Ab', 'B', 'F']);
-    expect(stoneChord('III7', 'G').notes).toEqual(['B', 'F#', 'D#', 'A', 'B', 'D#', 'F#', 'C']);
-  });
-
-  it('names the move it came from, and the row it was cut from', () => {
-    const before = stoneChord('vi7', 'C');
-    expect(stoneChord('IV', 'C', before).from).toBe('vi7 → IV · row 4 transposed +10');
-    expect(stoneChord('bIII', 'C').from).toBe('first pick · row 9 transposed +2');
-    expect(stoneChord('iii7', 'D').from).toBe('first pick · row iii7 transposed +2');
   });
 });

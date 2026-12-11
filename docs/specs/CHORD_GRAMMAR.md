@@ -20,9 +20,16 @@ restate), after [the idea](../ideas/chord-grammar.md) (`idea-refine`, the same d
 (the plan's Tasks 1 to 4, the same day), for Gate R1; slice 2, the walk, on `feature/chord-walk`, stacked on it
 (Tasks 5 to 22, the same day), for Gate R2: the roles table, the keyed walks, the joins and their connectors, the
 shapes without their small sections, the pin's `<type>:<key>:<roles>` and the `?debug` lines, every chord on the
-stepping stone (§0) and every section at the high band (`BAND_UNTIL_DIAL`). Neither branch is merged; the
-checkpoints' reviews and Gate R2's read are Crawford's, and his strikes are Task 23. The recipe (slice 3) and the
-dial (slice 4) are not built.** The plan
+stepping stone (§0) and every section at the high band (`BAND_UNTIL_DIAL`). Both are merged (PRs #687 and #688,
+2026-12-08), with Crawford's Gate R2 strikes (the plan's Task 23). Slice 3, the recipe, is built on
+`feature/chord-recipe` (the plan's Tasks 24 to 30, 2026-12-08), for Gate R3: every chord voiced by `voiceChord`
+from its role, key and colours (§1.9), spelt by §1.10, the stone and the twelve rows gone from the code; the ladder
+from chord tones; the sweep's slot reasons and its `scale`, `tone` and `name` checks; the system docs and the sheet
+on the recipe. Until the dial every chord takes two colours (an intro that plays the chorus one), the back slots are
+plain root, third, fifth (led from the chord before at Task 34) and every slot is a chord tone (the bridge tones at
+Task 35). Gate R3 read by Crawford (2026-12-08) and his one strike built (the plan's Task 31): `III7` a dominant 7
+flat 9, its flat nine back (§1.9); the major recipe's 6/9, the spellings and the ladder kept. Not merged. The dial
+(slice 4) is not built.** The plan
 ([docs/tasks/CHORD_GRAMMAR.md](../tasks/CHORD_GRAMMAR.md), 41 tasks in four slices) was written the same day on this
 spec's defaults, and Crawford then answered §7.4's fifteen questions in an interview over it: **every default kept**
 (minor keys were raised under Q5 and withdrawn: "no minor key for now at least"); §7.1's three assumptions kept;
@@ -348,15 +355,17 @@ wants) is replaced by this: the join is read from the two sections' actual chord
 
 ### 1.9 The voicing recipe and the ladder
 
-A role and a key name a chord; the recipe for its quality turns it into eight notes. Five recipes; "add 9" and
-"6/9" are the major recipe at one and two colours.
+A role and a key name a chord; the recipe for its quality turns it into eight notes. Six recipes (the five
+drafted, and `III7`'s dominant 7 flat 9 added at Gate R3); "add 9" and "6/9" are the major recipe at one and two
+colours.
 
 | Quality | Skeleton 0 · 1 · 2 | First colour | Second colour | Scale (the wrong-note guard) |
 |---|---|---|---|---|
 | major (`I`, `IV`, `V`, `bVII`, `bIII`, `VI`) | root · fifth · third | the ninth | the sixth | the major scale on the root |
 | major 7 (`bVI`) | root · fifth · third | the major seventh | the ninth | the major scale on the root |
 | minor 7 (`ii7`, `iii7`, `vi7`) | root · fifth · minor third | the seventh | the eleventh | dorian on the root |
-| dominant 7 (`V7`, `II7`) | root · fifth · third | the seventh | the ninth | mixolydian on the root |
+| dominant 7 (`V7`, `bV7`, `II7`) | root · fifth · third | the seventh | the ninth | mixolydian on the root |
+| dominant 7 flat 9 (`III7`, Gate R3) | root · fifth · third | the seventh | the flat ninth | phrygian dominant on the root |
 | sus (`Isus`) | root · fifth · fourth | the ninth | the sixth | the major scale on the root |
 
 - **Slots 0 to 2 are the skeleton,** fixed: a tune leans on them (70 % of a weighted pick).
@@ -371,7 +380,8 @@ A role and a key name a chord; the recipe for its quality turns it into eight no
 - **Every slot is marked** chord tone or bridge tone (`tones: boolean[8]`). **The ladder is built from chord tones
   only:** `chordLadder(notes, tones)` skips a bridge tone, so the chairs and the pitch step never land on one.
 - **Every other note is from its chord's own scale,** by the table above: the sweep's check and a table test. No
-  altered chords at launch.
+  altered chords at launch but `III7`'s flat nine (Gate R3, Crawford 2026-12-08, plan Task 31), which the walk hears as
+  the dominant 7 it is built on (`heardAs`, `chordWalk.ts`), so `III7` of one key is `II7` or `V7` of another.
 - **The walk slice's stepping stone** (§0): until the recipe lands, a role in C is one of today's rows (`I` row 0,
   `Isus` row 1, `ii7` row 2, `V` row 4, `vi7` row 5, `bVII` row 6, `bVI` row 8, `bIII` row 9 moved, `V7` row 3's G7
   without the F, `iii7`, `VI`, `II7` voiced by the catalogue's rule) transposed to the section's key by
@@ -384,7 +394,8 @@ the accidental following (a third above B is D♯; a third above B♭ is D). A b
 (`Db Eb Gb Ab Bb`), then sharp (`C# D# F# G# A#`); the spelling with no double accidental and none of `Cb Fb E# B#`
 wins; when both qualify, the key's side decides (the sharp keys G, D, A, E, B spell sharps; the flat keys F, B♭,
 E♭, A♭, D♭, G♭ and C spell flats). So G♭ major is `Gb Bb Db`, F♯ minor 7 is `F# A C# E`, E major is `E G# B`. One
-kind of accidental a row, as the table test holds. The `?debug` line and the sweep print names as spelt; `pitchClass`
+kind of accidental a row, but a flat ninth keeps its flat over a sharp third (`III7` in F is `A E C# G Bb`; Gate R3),
+as the table test holds. The `?debug` line and the sweep print names as spelt; `pitchClass`
 reads either.
 
 ### 1.11 The bridge column and the last bar

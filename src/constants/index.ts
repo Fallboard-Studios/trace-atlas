@@ -107,7 +107,7 @@ export const ROBOT_BUS_FILTER_Q = 1;
 export const FILTER_RAMP_SECONDS = 0.05;
 
 /**
- * Fixed size of the harmony palette — every `HARMONY_PALETTES` entry
+ * Fixed size of the harmony palette — every chord `voiceChord` builds
  * (harmonySystem.ts) is exactly 8 notes, structurally enforced by the `EighthNotes`
  * tuple type. This constant is for the bare-literal bounds derived from that size
  * (note-index clamping, unweighted random pick) elsewhere in melodyGenerator.ts —

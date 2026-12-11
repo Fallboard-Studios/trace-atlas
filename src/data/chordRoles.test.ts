@@ -78,13 +78,14 @@ describe('ROLES', () => {
     expect(ends).toContain('I');
   });
 
-  it('keeps every degree inside the octave and no two roles on one degree and quality', () => {
+  it('keeps every degree inside the octave and no two roles on one degree and quality as the walk hears it', () => {
     const seen = new Set<string>();
     for (const role of ROLES) {
       expect(Number.isInteger(role.degree), role.name).toBe(true);
       expect(role.degree, role.name).toBeGreaterThanOrEqual(0);
       expect(role.degree, role.name).toBeLessThanOrEqual(11);
-      const id = `${role.degree}:${role.quality}`;
+      // A dominant 7 flat 9 is heard as a dominant 7 (chordWalk.ts heardAs; Task 31).
+      const id = `${role.degree}:${role.quality === 'dominant7b9' ? 'dominant7' : role.quality}`;
       expect(seen.has(id), role.name).toBe(false);
       seen.add(id);
     }

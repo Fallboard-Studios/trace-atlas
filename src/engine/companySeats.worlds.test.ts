@@ -5,7 +5,8 @@
 // own file so it runs in parallel with the unit file (as melodyDevelopment.worlds.test.ts does).
 import { describe, it, expect } from 'vitest';
 import { chairEvents, seatChair, type SeatChair } from './companySeats';
-import { CHORD_ROW_COUNT, chordLadder, chordRow, stepInPalette } from './harmonySystem';
+import { chordLadder, stepInPalette, voiceChord } from './harmonySystem';
+import { ROLES as CHORD_ROLES } from '../data/chordRoles';
 import { developMelody, developmentFloor } from './melodyDevelopment';
 import { composeRobotMelody } from './regenerateMelody';
 import { generateCompanyMembership, generateRobotRosterBaseline } from '../systems/spawnSystem';
@@ -112,6 +113,9 @@ function sweep(check: (lead: SweepLead) => string | null): string[] {
 }
 
 const ROLES = ['second', 'third'] as const;
+/** The palettes a chair is swept over (CHORD_GRAMMAR Task 26): every role in C at two colours, as the recipe voices
+ *  it (the old table's twelve rows until then). */
+const PALETTES = CHORD_ROLES.map((r) => ({ label: `${r.name} in C`, notes: voiceChord(r.name, 'C', 2).notes }));
 
 // ========================================
 // TESTS
@@ -131,10 +135,10 @@ describe('chairEvents over every seeded company lead of the 121 sim worlds (spec
     expect(
       sweep((lead) => {
         for (const [p, bar] of lead.bars.entries()) {
-          for (let row = 0; row < CHORD_ROW_COUNT; row++) {
+          for (const { label, notes } of PALETTES) {
             for (const role of ROLES) {
-              const got = chairEvents(chordRow(row), bar, role, lead.chair, lead.range, lead.range);
-              if (got.length !== bar.length) return `p${p} row ${row} ${role}: ${got.length} notes for ${bar.length}`;
+              const got = chairEvents(notes, bar, role, lead.chair, lead.range, lead.range);
+              if (got.length !== bar.length) return `p${p} ${label} ${role}: ${got.length} notes for ${bar.length}`;
               for (const [i, e] of bar.entries()) {
                 const c = got[i];
                 if (c.id !== e.id || c.startStep !== e.startStep || c.length !== e.length) return `p${p}: note ${i} re-timed`;
@@ -153,8 +157,7 @@ describe('chairEvents over every seeded company lead of the 121 sim worlds (spec
     expect(
       sweep((lead) => {
         for (const [p, bar] of lead.bars.entries()) {
-          for (let row = 0; row < CHORD_ROW_COUNT; row++) {
-            const palette = chordRow(row);
+          for (const { label, notes: palette } of PALETTES) {
             for (const role of ROLES) {
               for (const up of [true, false]) {
                 const chair = { ...lead.chair, up };
@@ -162,7 +165,7 @@ describe('chairEvents over every seeded company lead of the 121 sim worlds (spec
                 for (const [i, e] of bar.entries()) {
                   const interval = tableInterval(role, chair.rolls[e.startStep - 1]);
                   const miss = notMoved(palette, e, got[i], interval, up, lead.range);
-                  if (miss) return `p${p} row ${row} ${role} ${up ? 'up' : 'down'} note ${i}: ${miss}`;
+                  if (miss) return `p${p} ${label} ${role} ${up ? 'up' : 'down'} note ${i}: ${miss}`;
                   notes++;
                 }
               }
