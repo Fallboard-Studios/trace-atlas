@@ -47,7 +47,9 @@ the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,   
 | [`src/data/songTables.ts`](../src/data/songTables.ts) | The three tables: `OPENER` and `SHAPES`, `CAST_ROWS`, and `MAP_ROWS` (`MapRow`: each section type's lean and tilt). Ids, section types and ratings only |
 | [`src/data/chordRoles.ts`](../src/data/chordRoles.ts) | The roles table (roadmap 102): `ROLES` (`Role`: its name, degree, quality, distance, sections, `next` and `ends`), `KEYS` (`KeyName`), `Quality`, `DialBand`, `DrawnType`, `roleOf` |
 | [`src/engine/chordWalk.ts`](../src/engine/chordWalk.ts) | The walk, pure (roadmap 102): `keyMove`, `fifthsBetween`, `sharesChord`, `chordsOf`, `walkOf`, `parseWritten`, `whereOf`, `labelOf`, `pinFormOf`, `concrete` (`Concrete`), `roleIn`, `movesDirect`, `connectorOf` (`Connector`), `breathOf`, `connectorTypeOf`, `pick` |
-| [`src/engine/songForm.ts`](../src/engine/songForm.ts) | The form, pure: `SongEnv`, `holdFor`, `passChoices` (songWalks.ts's), `endingPasses`, `sectionBars`, `gapBars`, `songOf`, `dialOf`, `bandOf`, `pinFaults`, `setlistSize`, `songPlace`, `castGroups`, `castOf`, `songGroups`, `openingPlace`, `openSong`, `stepSong`, `forecast`, `chordInSection`, `chordAt`; a robot's two moves, `spellOf` (`Spell`), `runEnd` and `entranceOf` |
+| [`src/engine/songForm.ts`](../src/engine/songForm.ts) | The form, pure: `SongEnv`, `holdFor`, `passChoices` (songWalks.ts's), `endingPasses`, `sectionBars`, `gapBars`, `songOf`, `pinFaults`, `setlistSize`, `songPlace`, `castGroups`, `castOf`, `songGroups`, `openingPlace`, `openSong`, `stepSong`, `forecast`, `chordInSection`, `chordPlaceIn`, `chordAt`; a robot's two moves, `spellOf` (`Spell`), `runEnd` and `entranceOf` |
+| [`src/engine/songDial.ts`](../src/engine/songDial.ts) | The dial, pure (roadmap 102): `dialOf`, `bandOf` |
+| [`src/engine/songPin.ts`](../src/engine/songPin.ts) | What the form reads of the pin, pure (roadmap 101, 102): `pinnedWritten`, `pinnedRoll` (`PinnedRoll`), `endingOf`, `pinnedBand`, `pinnedSong`, `pinnedSection`, `sectionTypeOf`, `CONNECTOR_TYPES`, `firstShapeFor`, `openingParts` (`OpeningPart`), `openingOrder`, `openingAt` |
 | [`src/engine/songWalks.ts`](../src/engine/songWalks.ts) | The walks and the joins, pure (roadmap 102): `passChoices`, `wholeBetween`, `orderDraws`, `backDraws`, `walksFor` (`WalkedType`), `coloursOf`, `DialReading`, `chordOf`, `joined` (`joinBetween`, `SongWhere`), `sectionOf` |
 | [`src/utils/debugParams.ts`](../src/utils/debugParams.ts) | The pin read from the address bar (roadmap 101): `parsePinParam`, `readSongPin`, `getSongPin` |
 | [`src/systems/songListing.ts`](../src/systems/songListing.ts) | Every song of a world on paper, for `?debug`'s console (roadmap 102, Task 40a): `songListing` |
@@ -67,7 +69,8 @@ the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,   
 | [`src/components/debug/hudLines.ts`](../src/components/debug/hudLines.ts) | The `?debug` overlay's song line (with its tails), chord line and busy line |
 | [`docs/reference/CHORD_GRAMMAR_SHEET.md`](reference/CHORD_GRAMMAR_SHEET.md) | The chord grammar's sheet (roadmap 102): the words, the roles table, the numbers, how a song is walked, how to read the sweep and strike a reason, how to pin one. It replaced the catalogue's writing sheet (`CATALOGUE_SHEET.md`, removed at the chord grammar spec's Q14) |
 
-`songForm.ts`, `chordWalk.ts`, `songMap.ts` and `sectionGroups.ts` are pure: no store, no clock, no Tone, no GSAP.
+`songForm.ts`, `chordWalk.ts`, `songMap.ts` and `sectionGroups.ts` are pure: no store, no clock, no Tone, no GSAP;
+so are `songDial.ts` and `songPin.ts`, the dial and the pin's readers `songForm.ts` reads.
 They import one way, `songForm.ts` → `sectionGroups.ts` → `songMap.ts`, with `songForm.ts` → `chordWalk.ts` beside
 it, and beyond each other only `alea`, the constants, the tables (the roles table among them), the
 voicing recipe (`harmonySystem.ts`), types and (`songForm.ts`, for an env with no bands) Classic's song bands. The theme's bands are handed in;
@@ -948,7 +951,7 @@ the line reads the pinned song: a pinned ending or doubling is marked after the 
 ask for it has no pin mark. A tailed line runs past the overlay's 52 columns and wraps.
 
 The chord line under it (roadmap 101; its form since roadmap 102, the spec's §1.14) names the chord playing, read from
-the laid section as `chordAt` reads it (`chordInSection`): its place in the section's chords, the section's type and
+the laid section as `chordAt` reads it (`chordPlaceIn`, which `chordInSection` reads): its place in the section's chords, the section's type and
 key, the chord's role and name and its eight notes, so a correction by ear can be matched to what is on screen:
 
 ```

@@ -3,10 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   castGroups,
-  bandOf,
   castOf,
   chordAt,
-  dialOf,
   entranceOf,
   endingPasses,
   forecast,
@@ -32,6 +30,7 @@ import { breathOf, concrete, connectorOf, connectorTypeOf, fifthsBetween, labelO
 import { pitchClass, slotOrder, voiceChord, type BackDraws } from './harmonySystem';
 import { borrowGroups, endingGroups, groupsOutOn, layGroups } from './sectionGroups';
 import { sectionOf as sectionFrom } from './songWalks';
+import { bandOf, dialOf } from './songDial';
 import { CLASSIC } from '../data/bands/classic';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
 import type { SongBands } from '../data/bands/bandKeys';

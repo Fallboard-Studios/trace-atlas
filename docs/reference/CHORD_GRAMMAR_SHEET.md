@@ -15,7 +15,7 @@ the git history.
 - The code: the roles table is `ROLES` in
   [src/data/chordRoles.ts](../../src/data/chordRoles.ts); the walk, the keys and the joins are in
   [src/engine/chordWalk.ts](../../src/engine/chordWalk.ts); the dial is `dialOf` and `bandOf` in
-  [src/engine/songForm.ts](../../src/engine/songForm.ts); the recipes, the spelling, the scales, the slot order and
+  [src/engine/songDial.ts](../../src/engine/songDial.ts); the recipes, the spelling, the scales, the slot order and
   the passing tones are in [src/engine/harmonySystem.ts](../../src/engine/harmonySystem.ts)
   (`RECIPES`, `spellChord`, `SCALES`, `slotOrder`, `passingScale`, `TAKEN_OUT`), and a section's chords are voiced by
   `chordOf` in [src/engine/songWalks.ts](../../src/engine/songWalks.ts); the numbers are the chord grammar block of

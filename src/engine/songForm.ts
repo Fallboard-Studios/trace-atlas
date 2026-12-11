@@ -6,7 +6,6 @@
 import alea from 'alea';
 import {
   BEATS_PER_MEASURE,
-  DIAL_BANDS,
   DOUBLE_CHORUS_ODDS,
   ENDING_FADE_CHORDS,
   ENDING_ODDS,
@@ -19,15 +18,31 @@ import {
   SETLIST_MAX,
   SETLIST_MIN,
 } from '../constants';
-import { CAST_ROWS, MAP_ROWS, OPENER, SHAPES } from '../data/songTables';
-import { BAND_ORDER, roleOf } from '../data/chordRoles';
+import { CAST_ROWS, OPENER, SHAPES } from '../data/songTables';
+import { roleOf } from '../data/chordRoles';
 import type { DialBand } from '../data/chordRoles';
 import { CLASSIC } from '../data/bands/classic';
 import { songBandsOf } from '../data/bands/resolveBands';
 import type { SongBands } from '../data/bands/bandKeys';
-import { sectionMapsOf, songMapOf } from './songMap';
+import { sectionMapsOf } from './songMap';
 import { borrowGroups, endingGroups, layGroups } from './sectionGroups';
-import { connectorTypeOf, labelOf, parseWritten, pick } from './chordWalk';
+import { labelOf, parseWritten, pick } from './chordWalk';
+import { bandOf, dialOf } from './songDial';
+import {
+  CONNECTOR_TYPES,
+  endingOf,
+  firstShapeFor,
+  openingAt,
+  openingOrder,
+  openingParts,
+  pinnedBand,
+  pinnedRoll,
+  pinnedSection,
+  pinnedSong,
+  pinnedWritten,
+  sectionTypeOf,
+  type PinnedRoll,
+} from './songPin';
 import { backDraws, chordOf, joined, orderDraws, passChoices, sectionOf, walksFor, wholeBetween } from './songWalks';
 import type { DialReading, SongWhere } from './songWalks';
 import type { Robot } from '../types/Robot';
@@ -105,23 +120,6 @@ export function gapBars(bpm: number): number {
 // DRAWS
 // ========================================
 
-/** The nine section types, in the order the tables list them. */
-const SECTION_TYPES: readonly SectionType[] = [
-  'intro',
-  'verseIntro',
-  'verse',
-  'verseOutro',
-  'chorusIntro',
-  'chorus',
-  'chorusOutro',
-  'bridge',
-  'outro',
-];
-
-/** The four types connectorTypeOf names (CHORD_GRAMMAR §1.7): no shape plays one; the joins lay them, and a pin forces
- *  them (§1.13). */
-const CONNECTOR_TYPES: readonly SectionType[] = ['verseIntro', 'verseOutro', 'chorusIntro', 'chorusOutro'];
-
 /** Nothing pinned: a song as its walks lay it. */
 const NONE_PINNED: ReadonlyMap<SectionType, Written> = new Map();
 
@@ -170,40 +168,6 @@ interface Drawn {
   draws: SongDraws;
   where: SongWhere;
   song: Song;
-}
-
-/** What a pin lays over a song's roll (THE_CATALOGUE §1.6): an ending the form knows, and a double. */
-interface PinnedRoll {
-  ending?: SongEnding;
-  doubled?: true;
-}
-
-/** The three endings the form knows (THE_CATALOGUE §1.8). */
-const ENDINGS: readonly SongEnding[] = ['outro', 'thin', 'fade'];
-
-/** The ending `name` is, or none: one of the three, read by value. */
-const endingOf = (name: string | undefined): SongEnding | undefined => ENDINGS.find((ending) => ending === name);
-
-/** What `pin` lays over every song's roll (THE_CATALOGUE §1.6): its ending when the form knows it, and its double. */
-function pinnedRoll(pin: SongPin | null | undefined): PinnedRoll {
-  const ending = endingOf(pin?.ending);
-  return { ...(ending ? { ending } : {}), ...(pin?.doubled ? { doubled: true as const } : {}) };
-}
-
-/** The band `pin` lays every section in (docs/tasks/CHORD_GRAMMAR.md Task 40a), or none: one of the three, by value. */
-const pinnedBand = (pin: SongPin | null | undefined): DialBand | undefined => BAND_ORDER.find((band) => band === pin?.band);
-
-/** `written` read as a whole number, or none: digits alone, so `-1`, `1.5`, `2a` and the empty string are none. */
-const wholeOf = (written: string | undefined): number | undefined => (written !== undefined && /^\d+$/.test(written) ? Number(written) : undefined);
-
-/** The song `pin` opens the world on (Task 40a), or none: a whole number, 0 the opener. */
-const pinnedSong = (pin: SongPin | null | undefined): number | undefined => wholeOf(pin?.song);
-
-/** The section of that song `pin` opens the world on (Task 40a), counted from 1 as the `?debug` song line counts them,
- *  or none: a whole number from 1. */
-function pinnedSection(pin: SongPin | null | undefined): number | undefined {
-  const section = wholeOf(pin?.section);
-  return section !== undefined && section >= 1 ? section : undefined;
 }
 
 /** A song's ending on a draw from 0 to 1 (THE_CATALOGUE §1.8): the plain outro, the thinning fade or the master fade, on
@@ -407,56 +371,6 @@ function songAt(worldKey: string, setlist: Setlist, slot: number, pin: SongPin |
   return songFrom(drawn.shape, drawn.draws, drawn.where, bands, over, pinned, band);
 }
 
-// ========================================
-// THE DIAL (CHORD_GRAMMAR §1.6)
-// ========================================
-
-/**
- * The dial of section `index` of `shape`, the song at `place` in the world `worldKey` (CHORD_GRAMMAR §1.6): the song
- * map in `bands` (songMapOf) read at the section's centre, the sections spaced evenly along the song by count (section
- * i of n at (i + 0.5) ÷ n of its length; the walk has not happened, so not by chords), its points read on the straight
- * lines between them as ratingAt reads a section's; plus the type's lean (MAP_ROWS), kept inside 0 to 100 and rounded.
- * The ending chorus stands in the shape's outro and reads the outro's place and lean: it winds the song down.
- */
-export function dialOf(worldKey: string, place: number, shape: SongShape, index: number, bands: SongBands): number {
-  const map = songMapOf(worldKey, place, bands);
-  const at = ((index + 0.5) / shape.sections.length) * (map.length - 1);
-  const from = Math.min(map.length - 2, Math.floor(at));
-  const onMap = map[from] + (map[from + 1] - map[from]) * (at - from);
-  const lean = MAP_ROWS[shape.sections[index]]?.lean ?? 0;
-  return Math.round(Math.min(100, Math.max(0, onMap + lean)));
-}
-
-/** The band a dial falls in (CHORD_GRAMMAR §1.6): low to DIAL_BANDS.low's top, mid to mid's, high above. */
-export function bandOf(dial: number): DialBand {
-  if (dial <= DIAL_BANDS.low[1]) return 'low';
-  return dial <= DIAL_BANDS.mid[1] ? 'mid' : 'high';
-}
-
-
-/** The section type `name` is, or none: one of the nine, read by value, so an object key such as `constructor` is
- *  not one. */
-const sectionTypeOf = (name: string): SectionType | undefined => SECTION_TYPES.find((type) => type === name);
-
-/**
- * The shape a pinned world's song 0 takes (THE_CATALOGUE §1.6, CHORD_GRAMMAR §1.13): of the opener and the three
- * shapes, in the tables' order, the first that holds every one of `types`; failing that, the first that holds the
- * first of them, the type the world opens on. With none, the opener. A shape holds a drawn type in its sections, and a
- * connector type at a join of its kind (connectorTypeOf of two sections in a row).
- */
-function firstShapeFor(types: readonly SectionType[]): SongShape {
-  const shapes = [OPENER, ...SHAPES];
-  const holds = (shape: SongShape, type: SectionType) =>
-    CONNECTOR_TYPES.includes(type)
-      ? shape.sections.some((from, i) => i + 1 < shape.sections.length && connectorTypeOf(from, shape.sections[i + 1]) === type)
-      : shape.sections.includes(type);
-  return (
-    shapes.find((shape) => types.every((type) => holds(shape, type))) ??
-    shapes.find((shape) => holds(shape, types[0])) ??
-    OPENER
-  );
-}
-
 /** Song 0 of `worldKey` in `shape`: the opener as drawn, or for another shape the opener's own stream drawn for it on
  *  place 0's walks in that shape (THE_CATALOGUE §1.6), kept on the setlist once drawn. */
 function openerIn(worldKey: string, setlist: Setlist, shape: SongShape): Drawn {
@@ -467,44 +381,6 @@ function openerIn(worldKey: string, setlist: Setlist, shape: SongShape): Drawn {
     setlist.openerAs.set(shape.id, drawn);
   }
   return drawn;
-}
-
-/** The pinned types of openingParts, in its order: the types song 0's shape is chosen for. */
-function openingOrder(pin: SongPin | null | undefined): SectionType[] {
-  return openingParts(pin).filter((part): part is SectionType => part !== 'end' && part !== 'double');
-}
-
-/** A part of a pin a world can open on (THE_CATALOGUE §1.6): a pinned type, its ending, or its double. */
-type OpeningPart = SectionType | 'end' | 'double';
-
-/** The parts a world tries to open on, in turn (THE_CATALOGUE §1.6): the pin's first part, then its pinned types, then
- *  its ending, then its double, each only when the form reads it. None without a pin. */
-function openingParts(pin: SongPin | null | undefined): OpeningPart[] {
-  const over = pinnedRoll(pin);
-  const parts: OpeningPart[] = [...pinnedWritten(pin).keys(), ...(over.ending ? ['end' as const] : []), ...(over.doubled ? ['double' as const] : [])];
-  const first = parts.find((part) => part === pin?.opensOn);
-  return first ? [first, ...parts.filter((part) => part !== first)] : parts;
-}
-
-/** Where in `sections` the part opens (THE_CATALOGUE §1.6): a type on its first section (a pinned connector type on
- *  the first connector it forces, CHORD_GRAMMAR §1.13), `end` on the section before the last, `double` on the doubled
- *  chorus; -1 where the song has none. */
-function openingAt(part: OpeningPart, sections: readonly SongSection[]): number {
-  if (part === 'end') return sections.length - 2;
-  if (part === 'double') return sections.findIndex((section) => section.doubled);
-  return sections.findIndex((section) => section.type === part);
-}
-
-/** The written progressions a pin names that the form can read, by type, in the order the pin names them
- *  (CHORD_GRAMMAR §1.13): a section type, then a key and roles (`verse:A:I-ii7-V-I`). */
-function pinnedWritten(pin: SongPin | null | undefined): Map<SectionType, Written> {
-  const pinned = new Map<SectionType, Written>();
-  for (const [name, rest] of Object.entries(pin?.progressions ?? {})) {
-    const type = sectionTypeOf(name);
-    const written = parseWritten(rest);
-    if (type && written) pinned.set(type, written);
-  }
-  return pinned;
 }
 
 /**
