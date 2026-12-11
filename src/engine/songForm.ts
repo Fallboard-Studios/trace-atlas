@@ -394,11 +394,20 @@ const SONG_MEMO_MAX = 256;
 const bandsKeyOf = ({ direction, low, high }: SongBands): string =>
   [direction.weights.climb, direction.weights.level, direction.weights.fall, low.min, low.max, high.min, high.max].join(',');
 
+/** Classic's song bands as bandsKeyOf writes them. */
+const CLASSIC_BANDS_KEY = bandsKeyOf(CLASSIC_SONG_BANDS);
+
 /** The song at `slot` of `setlist` (-1 the opener) with `pin` laid over it, as songOf says, built in `bands`, with every
- *  section in its place. */
+ *  section in its place. In bands of Classic's values with nothing of the pin laid over it (no ending, double, written
+ *  progression or band the form reads), the song its draw built for the alike check (drawSong), not built again. */
 function songAt(worldKey: string, setlist: Setlist, slot: number, pin: SongPin | null | undefined, bands: SongBands): Song {
   const drawn = slot < 0 ? openerIn(worldKey, setlist, firstShapeFor(openingOrder(pin))) : setlist.slots[slot];
-  return songFrom(drawn.shape, drawn.draws, drawn.where, bands, pinnedRoll(pin), pinnedWritten(pin), pinnedBand(pin));
+  const over = pinnedRoll(pin);
+  const pinned = pinnedWritten(pin);
+  const band = pinnedBand(pin);
+  const laidOver = over.ending !== undefined || over.doubled !== undefined || pinned.size > 0 || band !== undefined;
+  if (!laidOver && bandsKeyOf(bands) === CLASSIC_BANDS_KEY) return drawn.song;
+  return songFrom(drawn.shape, drawn.draws, drawn.where, bands, over, pinned, band);
 }
 
 // ========================================
