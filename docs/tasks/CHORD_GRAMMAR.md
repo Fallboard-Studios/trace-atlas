@@ -3593,13 +3593,14 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 ## Phase 7: After all four slices are on `main`
 
 ### Gate L: the listen (stop)
-- [ ] With all four slices on `main`: the three preset worlds (Kryndara 12, 68; Vessport Null −84, 131; Halcyon Drift
+- [x] With all four slices on `main`: the three preset worlds (Kryndara 12, 68; Vessport Null −84, 131; Halcyon Drift
       143, −57) for twenty minutes each with whatever they draw, on one phone too. **It passes if** no note clashes
       with its chord, no chord makes no sense after the one before, a chorus is heard to return as itself, a key
       change reads as an event and not a lurch, and a connector reads as a join and not a stall (spec §5.4; its
       bridge note struck with the column, Task 38e). By ear with it: the bands, the kept-key odds, the breath odds,
       the intro and outro odds. What he moves is a strike on a docs-and-constants branch, named in Results.
-- [ ] His words recorded in Results, "Gate L".
+      (Passed on his word, 2026-12-11, on his desktop and his phone; nothing moved.)
+- [x] His words recorded in Results, "Gate L".
 
 - [ ] **Task 41: the archive**
 
@@ -4194,6 +4195,15 @@ Crawford's, read from 2026-12-10, closed 2026-12-11:
   order's odds and the back slots' kept odds stand at their first cuts (the spec's §7.3), for Gate L to move by ear.
   Raised for this gate and standing as built: a theme changed during a pause reaches the playing section's chords at
   once, and its place in the song can slip (Task 33's item, seen at Task 38).
+
+### Gate L
+
+**Passed, 2026-12-11, on Crawford's word,** with all four slices on `main` (PRs #687, #688, #690 and #691, and Task
+40b's #692). After the merges, on his desktop: "i think i'm happy with the sound for now". Then on his phone (a Pixel
+8a): "ok, i'm happy with the phone. i think we can call Gate L passed and move on to task 41, archiving". Nothing
+moved by ear: the bands, the kept-key odds, the breath odds, the intro and outro odds, the slot order's odds and the
+back slots' kept odds ship at their first cuts (the spec's §7.3). He named no clash, lurch or stall; the gate's
+criteria were passed whole, not one by one.
 
 ## Risks and Mitigations
 
