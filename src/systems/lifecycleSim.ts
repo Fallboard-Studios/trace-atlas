@@ -89,9 +89,9 @@ const isOutDocking = (d: DockingState) => d === DockingState.Active || d === Doc
  * `sim-11`, and the opener's first section with its groups named by them (songStartState, as spawn names it).
  */
 export function buildSongSimRoster(noiseMap: NoiseFunction2D, env: SongEnv): { roster: SongLifecycleSnapshot[]; song: SongState } {
-  const { entries, section } = generateSongStart(noiseMap, { ...env, startMeasure: 0 });
+  const { entries, section, songIndex } = generateSongStart(noiseMap, { ...env, startMeasure: 0 });
   const roster = entries.map((entry, i) => ({ id: `sim-${i}`, ...entry }));
-  return { roster, song: songStartState(section, roster.map((r) => r.id)) };
+  return { roster, song: songStartState(section, roster.map((r) => r.id), songIndex) };
 }
 
 /** One measure of a song sim: the song and every robot's docking after that measure's step (measure 0: the start). */
@@ -109,8 +109,8 @@ export interface SongSimWorld {
   bpm: number;
   /** The roster's ids and companies, in roster order. */
   robots: { id: string; companyId?: string }[];
-  /** Every song the frames reach, by song index, as songOf draws them: what a section's type and a song's shape are
-   *  read from. */
+  /** Every song the frames reach, by song index, as songOf draws them in the sim's bands (their dials, CHORD_GRAMMAR
+   *  §1.6): what a section's type and a song's shape are read from. */
   songs: Song[];
   /** The start, then one frame a measure, ending on the first bar of the song after the setlist. */
   frames: SongSimFrame[];
@@ -149,7 +149,7 @@ export function runSongSim({
       y,
       bpm,
       robots: roster.map((r) => ({ id: r.id, ...(r.companyId !== undefined ? { companyId: r.companyId } : {}) })),
-      songs: Array.from({ length: end + 1 }, (_, i) => songOf(env.worldKey, i)),
+      songs: Array.from({ length: end + 1 }, (_, i) => songOf(env.worldKey, i, undefined, bands)),
       frames,
     };
   });

@@ -12,6 +12,7 @@ import { getCurrentMeasure, subscribeToMeasure } from '../../engine/beatClock';
 import { useAttenuationStyleStore, selectCurrentAttenuationStyle } from '../../stores/attenuationStyleStore';
 import { useLocaleStore } from '../../stores/localeStore';
 import { getSongPin } from '../../utils/debugParams';
+import { currentSongBands } from '../../data/bands/loadingContext';
 
 import { buildHudLines, hudStatus } from './hudLines';
 import './AudioDebugHud.css';
@@ -52,7 +53,10 @@ export function AudioDebugHud() {
   const uptimeMs = Math.max(0, (snapshot.timing.last?.wallMs ?? snapshot.timing.startWallMs) - snapshot.timing.startWallMs);
   // The dev server's `?pin=` (docs/specs/THE_CATALOGUE.md §1.6), read at boot: the song and chord lines read the pinned song.
   const pin = getSongPin();
-  const lines = buildHudLines(snapshot, { seed: styleName, x: coordinates?.x, y: coordinates?.y, song, measure, robots, pin }, uptimeMs);
+  // The installed theme's song bands (docs/specs/CHORD_GRAMMAR.md §1.6): the song's dials are read in them, as the
+  // engine reads its chords. Read each render; a theme is installed before its world renders.
+  const bands = currentSongBands();
+  const lines = buildHudLines(snapshot, { seed: styleName, x: coordinates?.x, y: coordinates?.y, song, measure, robots, pin, bands }, uptimeMs);
   const bad = hudStatus(snapshot) === 'bad';
 
   return (

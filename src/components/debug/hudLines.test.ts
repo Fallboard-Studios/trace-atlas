@@ -1,9 +1,11 @@
 // ========================================
 // IMPORTS
 // ========================================
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 
 import { buildHudLines, hudStatus } from './hudLines';
+import * as form from '../../engine/songForm';
+import { resolveBands, songBandsOf } from '../../data/bands/resolveBands';
 import { BYPASS_KEYS } from '../../engine/audioEngine/bypassCell';
 import { initDiagState, type DiagState } from '../../utils/audioHealth';
 import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
@@ -504,8 +506,9 @@ describe('buildHudLines — the song line (roadmap 97 Task 34)', () => {
   });
 
   // The longest types are the connectors the joins lay (docs/specs/CHORD_GRAMMAR.md §1.7), and a song with them runs
-  // to ten sections or eleven, so its place takes two digits: world 1:1's song 1, `chorusOutro 6/10` (world 0:0's song
-  // 2 until Gate R2's shorter walks left it eight). The line then runs one column past the overlay's 52 and wraps
+  // to ten sections or eleven, so its place takes two digits: world 1:1's song 3, `chorusOutro 5/10` (world 0:0's song
+  // 2 until Gate R2's shorter walks left it eight; world 1:1's song 1, `chorusOutro 6/10`, until the bV7 strike,
+  // CHORD_GRAMMAR Task 40, left it nine). The line then runs one column past the overlay's 52 and wraps
   // (CHORD_GRAMMAR Task 14's As built: his call at Checkpoint C).
   it('runs to 53 columns at its widest: a section of the longest type in a song of ten, all twelve out on its first bar', () => {
     const at11 = { ...at00, x: 1, y: 1 };
@@ -520,7 +523,7 @@ describe('buildHudLines — the song line (roadmap 97 Task 34)', () => {
       section: { index: longest, start: 400, bars: 8, hold: 4, map: [50, 50], take: 1, groups: [{ ids: twelve, from: 400, to: 407, weight: 1 }] },
     };
     const [line] = songLines(buildHudLines(snap(), { ...at11, song: widest, measure: 400 }, 0));
-    expect(line).toBe('song 1 · chorusOutro 6/10 · bar 1/8 · hold 4 · out 12');
+    expect(line).toBe('song 3 · chorusOutro 5/10 · bar 1/8 · hold 4 · out 12');
     expect(line.length).toBe(53);
   });
 
@@ -596,14 +599,15 @@ describe('buildHudLines — the song line under a pin (the catalogue, Task 6)', 
 
   it('ends a forced connector with the pin that forced it, and no other connector', () => {
     const forcing: SongPin = { progressions: { verseOutro: 'A:ii7-V7' }, opensOn: 'verseOutro' };
-    // World 0:0's song 2 has a chorusOutro beside its verseOutros.
-    const song = songOf('0:0', 2, forcing).sections;
-    const at = (index: number): SongState => ({ songIndex: 2, section: { index, start: 700, bars: 4, hold: 2, map: [50, 50], take: 1, groups: [] } });
+    // World 0:0's song 1 has a chorusOutro beside its verseOutros (song 2 until the bands, CHORD_GRAMMAR Task 33, which
+    // left song 2 none).
+    const song = songOf('0:0', 1, forcing).sections;
+    const at = (index: number): SongState => ({ songIndex: 1, section: { index, start: 700, bars: 4, hold: 2, map: [50, 50], take: 1, groups: [] } });
     const line = (index: number) => songLines(buildHudLines(snap(), { ...at00, song: at(index), measure: 700, pin: forcing }, 0))[0];
     const forced = song.findIndex((s) => s.type === 'verseOutro');
     const other = song.findIndex((s) => s.connector !== undefined && s.type !== 'verseOutro');
     expect(song[forced].connector).toBe('pinned');
-    expect(line(forced)).toBe(`song 2 · verseOutro ${forced + 1}/${song.length} · bar 1/4 · hold 2 · out 0 · pin verseOutro:A:ii7-V7`);
+    expect(line(forced)).toBe(`song 1 · verseOutro ${forced + 1}/${song.length} · bar 1/4 · hold 2 · out 0 · pin verseOutro:A:ii7-V7`);
     expect(other).toBeGreaterThanOrEqual(0);
     expect(line(other)).toMatch(/ · out 0$/);
   });
@@ -612,7 +616,9 @@ describe('buildHudLines — the song line under a pin (the catalogue, Task 6)', 
     const intro: SongState = { songIndex: 0, section: { index: 0, start: 600, bars: 12, hold: 2, map: [50, 50], take: 1, groups: [] } };
     const plain = songLines(buildHudLines(snap(), { ...at00, song: intro, measure: 600 }, 0));
     expect(songLines(buildHudLines(snap(), { ...at00, song: intro, measure: 600, pin: null }, 0))).toEqual(plain);
-    expect(plain[0]).toMatch(/^song 0 · intro 1\/5 · /);
+    // The opener's five and, since the bands (CHORD_GRAMMAR Task 33), a breath before its first chorus and a connector
+    // after it; since the bV7 strike (Task 40), a connector after its verse too.
+    expect(plain[0]).toMatch(/^song 0 · intro 1\/8 · /);
   });
 });
 
@@ -824,6 +830,27 @@ describe('buildHudLines — the chord line (the catalogue, Task 6; CHORD_GRAMMAR
 
 // Roadmap 99 Task 19 (docs/specs/COMPANY_MELODY.md §1.10, A21): one line names who sits where, read from the same seatsAt
 // the engine reads, each company by its lead in roster order, so a listen can be checked against the seats.
+describe('buildHudLines — the song in the theme s bands (CHORD_GRAMMAR Task 32)', () => {
+  it('reads the song and chord lines from the song in the bands the world hands in, Classic s with none', () => {
+    const trench = songBandsOf(resolveBands('trench', {}));
+    const at00 = { seed: 'bravo', x: 0, y: 0 };
+    const song: SongState = openSong(0, { bpm: 80, worldKey: '0:0', bands: trench }, []);
+    const read = vi.spyOn(form, 'songOf');
+    try {
+      buildHudLines(snap(), { ...at00, song, measure: 2, bands: trench }, 0);
+      // The song line and the chord line each read the song.
+      expect(read.mock.calls.length).toBeGreaterThanOrEqual(2);
+      for (const call of read.mock.calls) expect(call[3]).toEqual(trench);
+      read.mockClear();
+      buildHudLines(snap(), { ...at00, song, measure: 2 }, 0);
+      expect(read.mock.calls.length).toBeGreaterThanOrEqual(2);
+      for (const call of read.mock.calls) expect(call[3]).toBeUndefined();
+    } finally {
+      read.mockRestore();
+    }
+  });
+});
+
 describe('buildHudLines — the seats line (roadmap 99 Task 19)', () => {
   const at00 = { seed: 'bravo', x: 0, y: 0 };
   const OUT = { docking: 'active', activity: 'working' } as const;

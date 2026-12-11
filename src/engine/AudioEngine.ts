@@ -1032,9 +1032,9 @@ function engineBpm(): number {
  * same thing and cannot drift. Pure as far as the audio goes: it schedules nothing and counts no voice.
  *
  * - pitch: the chord `at.measure` plays (chordAt on the locale's song, roadmap 97; its built notes, docs/specs/
- *   CHORD_GRAMMAR.md §1.9) at the event's note index, with its octave (4 if none), moved `pitchStep` palette steps
- *   when the event has one
- *   (stepInPalette, inside the stored robot's octave range; melody journey §1.7);
+ *   CHORD_GRAMMAR.md §1.9) at the event's note index, with its octave (4 if none), moved `pitchStep` palette steps when
+ *   the event has one (stepInPalette, inside the stored robot's octave range, along the chord's chord tones only;
+ *   melody journey §1.7);
  * - length: the written NoteDuration, or `sixteenths` sixteenths in seconds at the live tempo when the event has one
  *   (melody journey §1.4), or, for a rested or clipped note, its sounding length in seconds at the live tempo
  *   (floored at MIN_SOUNDING_SECONDS, never longer than written) with a short release (docs/specs/
@@ -1056,10 +1056,10 @@ export function stepNotes(at: MusicPosition, time: number, readWorld: () => Acti
   const robotOf = (robotId: string) => roster.find((r) => r.id === robotId);
   const bpmTop = getBand('bpm').max;
   // The chord of the section the measure falls in (docs/specs/SONG_FORM.md §1.10): one ahead of the lifecycle's tick is
-  // read from the forecast at the engine's own tempo, so the engine and the tick agree whichever runs first, under the
-  // same `?pin=` (THE_CATALOGUE §1.6). A chair's part is moved on it (roadmap 99), so it is read before the entries,
-  // along its chord tones only (`tones`, docs/specs/CHORD_GRAMMAR.md §1.9): no chair lands on a bridge tone.
-  const { notes, tones } = chordAt(song, at.measure, { bpm: engineBpm(), worldKey, pin: getSongPin() });
+  // read from the forecast at the engine's own tempo, so the engine and the tick agree whichever runs first, in the
+  // installed theme's song bands (docs/specs/CHORD_GRAMMAR.md §1.6) and under the same `?pin=` (THE_CATALOGUE §1.6).
+  // A chair's part is moved on it (roadmap 99), so it is read before the entries, along its chord tones only (`tones`, docs/specs/CHORD_GRAMMAR.md §1.9): no chair lands on a passing tone.
+  const { notes, tones } = chordAt(song, at.measure, { bpm: engineBpm(), worldKey, bands: currentSongBands(), pin: getSongPin() });
   // The measure's read (HOW_BUSY Task 25): its seats, each robot's part and the song's place, from its first read.
   const { seats, parts, place } = readOn(at.measure, { roster, worldKey, song });
   const events = entriesForStep(robotOf, worldKey, bpmTop, at, notes, seats, parts, place, tones);
@@ -1082,9 +1082,10 @@ export function stepNotes(at: MusicPosition, time: number, readWorld: () => Acti
       let octave = event.octave ?? DEFAULT_NOTE_OCTAVE;
       let pitchName = noteName;
       // A neighbour (melody journey §1.4, §1.7): palette steps from the event's own note, in this measure's palette,
-      // turned back at the stored robot's octave range (no range for a robot the store does not hold).
+      // turned back at the stored robot's octave range (no range for a robot the store does not hold), along its chord
+      // tones only (`tones`; docs/specs/CHORD_GRAMMAR.md §1.9): a step never lands on a passing tone.
       if (event.pitchStep) {
-        const stepped = stepInPalette(notes, event.noteIndex, octave, event.pitchStep, robotOf(robotId)?.octaveRange);
+        const stepped = stepInPalette(notes, event.noteIndex, octave, event.pitchStep, robotOf(robotId)?.octaveRange, tones);
         pitchName = stepped.note;
         octave = stepped.octave;
       }

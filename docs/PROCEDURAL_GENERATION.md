@@ -164,18 +164,26 @@ Until Even Seeded Draws (2026-11-02) every threshold was fitted to the measured 
 ### The song form: the `:song:` streams (roadmaps 97 and 102)
 
 The song form ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-setlist-and-its-draws)) adds no noise-map draw either. Its draws
-are `alea` streams on the world key, each memoised per key and nothing stored:
+are `alea` streams on the world key, nothing stored: the setlist's memoised per key, and a song built on them
+memoised on the key, its place, the theme's song bands and the pin (since roadmap 102 the walks read the bands
+through each section's dial, [SONG_SYSTEM.md](SONG_SYSTEM.md#the-dial), so the same draws make other walks under
+another theme):
 
 | Stream | Draws | Read by |
 |---|---|---|
 | `` `${worldKey}:song:setlist` `` | the setlist's size, then the order of the three shapes, shuffled | `setlistOf` (`songForm.ts`) |
 | `` `${worldKey}:song:slot:${i}` ``, `` `${worldKey}:song:opener` `` | a song's: its chorus's passes, each section's passes, its ending, its doubled chorus (a fixed count for its shape); a slot alike to an earlier one draws again on its own stream | `drawSong` (`songForm.ts`) |
-| `` `${worldKey}:song:${placeName}:walk:${type}` `` | one section type's walk at a place (roadmap 102), for `verse`, `chorus`, `bridge`, `intro` and `outro`: the verse's key (an even pick of the twelve), or the chorus's and the bridge's key move; the intro's and outro's variant draw; then the chord count and the walk, drawn again on the same stream while it cannot cycle or matches an earlier section's roles | `walksFor` (`songWalks.ts`), through `keyMove` and `walkOf` (`chordWalk.ts`) |
+| `` `${worldKey}:song:${placeName}:walk:${type}` `` | one section type's walk at a place (roadmap 102), for `verse`, `chorus`, `bridge`, `intro` and `outro`: the verse's key (an even pick of the twelve), or the chorus's and the bridge's key move; the intro's and outro's variant draw; then the chord count and the walk, drawn again on the same stream while it cannot cycle or matches an earlier section's roles; last, its colour draw (the mid band's one colour or two), none on an intro that plays the chorus's | `walksFor` (`songWalks.ts`), through `keyMove` and `walkOf` (`chordWalk.ts`); `coloursOf` |
 | `` `${worldKey}:song:${placeName}:join:${fromType}-${toType}` `` | the connector at a join from one section type to the next (roadmap 102): an even pick among the shortest paths, or the breath's odds and its two chords | `joinBetween` (`songWalks.ts`), through `connectorOf` and `breathOf` (`chordWalk.ts`) |
+| `` `${worldKey}:song:${placeName}:order:${source}` `` | two draws a chord in playing order (roadmap 102's dial slice): whether its root and fifth swap, and whether its upper slots take the order that keeps the most of the chord before | `orderDraws` (`songWalks.ts`), read by `slotOrder` (`harmonySystem.ts`) |
+| `` `${worldKey}:song:${placeName}:back:${source}` `` | six draws a chord in playing order (roadmap 102's dial slice): for each of slots 5, 6 and 7 a keep (the note before, under `BACK_KEPT_ODDS`) and a pick | `backDraws` (`songWalks.ts`), read by `voiceChord` (`harmonySystem.ts`) |
 
 `${placeName}` is `placeName(songPlace(worldKey, songIndex))`, `opener` or `slot:${i}`, so a song keeps its walks and
 its joins each time the setlist comes round, and a join that recurs in a song lays the same connector. A walk has its
-own stream a type, so a redraw of one moves nothing else, and the slot's stream keeps its fixed draws. Until roadmap
+own stream a type, so a redraw of one moves nothing else, and the slot's stream keeps its fixed draws. `${source}` is
+a section type, or a join's `${fromType}-${toType}`; a copy (an intro playing the chorus's, an outro playing the
+section before's) draws its orders and back slots on its source's streams, so it voices as its source does. Every
+chord's draws are taken whether read or not, so a list's first n are the same whatever its length. Until roadmap
 102 the setlist's stream also dealt each section type's progressions (roadmap 101's deal); that draw is gone, so
 every world's songs moved with it.
 

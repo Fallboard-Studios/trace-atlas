@@ -34,15 +34,17 @@ Stage 5, and the song's singer, Stage 6, are the two ideas put in as stages sinc
 - Roadmap [102](roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own). **The chord
   grammar** — a world's chords built from rules in keys of their own: a moves table of roles a seed walks, a voicing
   recipe per quality, every section in a key drawn from the one before, the small sections as connectors, the song map
-  as the dial, a written bridge column; Crawford's decision of 2026-12-07 at the close of the catalogue, which hands
+  as the dial (a written bridge column too, struck whole at Gate R4 on 2026-12-10); Crawford's decision of 2026-12-07
+  at the close of the catalogue, which hands
   it the batches, the 28 aim and the row tidy (roadmap
   [101](roadmap.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)'s
   Open list) and backlog [7](backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)'s
   leftovers. Refined 2026-12-07 as [the chord grammar](../ideas/chord-grammar.md) and interviewed the same day
   ([intent](../intent/chord-grammar.md)); [spec](../specs/CHORD_GRAMMAR.md) and
   [plan](../tasks/CHORD_GRAMMAR.md) written and approved on paper the same day. Four slices, a read after each, the
-  listen at the end: slices 1 (the sweep) and 2 (the walk) built 2026-12-07 on stacked branches, unmerged; Gate R2
-  read and his strikes built 2026-12-08 (Task 23), his PRs next; the recipe and the dial after.
+  listen at the end: slices 1 (the sweep) and 2 (the walk) merged 2026-12-08 (PRs #687, #688); slice 3 (the recipe)
+  built through Gate R3 and slice 4 (the dial) built 2026-12-09, on stacked branches, unpushed; next Gate R4, his
+  read of the sweep, then his strikes, the listen (Gate L) and the archive.
 
 ## Stage 6 — The song's singer
 

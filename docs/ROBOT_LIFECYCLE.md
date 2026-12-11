@@ -850,6 +850,13 @@ robots silent afterward.
   from the context clock to the tick's time plus the output latency (`AudioEngine.secondsUntilHeard`),
   which covers a small skew; a larger one writes `'charging'` early, so a quiet last note (8–16% of
   the robot's level) is skipped. The order is `powerOnSequence`'s, not this feature's alone.
+- **A theme changed during a pause reaches the chords at once** (roadmap 102, seen at its Gate R4).
+  The theme is changed on the off screen, so with the world paused; on the resume the section laid
+  before keeps its bars, hold, map and groups, so who is out does not move, but its chords are read
+  from the song built again in the new theme's bands, on the same bar. Where the new bands lay other
+  connectors, the laid section's place names another section of the new song (Classic's connector's
+  four bars played as Float's last chorus, then its outro). The laid section remembers no bands; his
+  call ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-step)).
 
 ## Testing Notes
 

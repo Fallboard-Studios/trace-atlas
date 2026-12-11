@@ -10,6 +10,9 @@ import type { DiagSnapshot } from '../../engine/audioDiagnostics';
 import { useAttenuationStyleStore, DEFAULT_PELAGOS } from '../../stores/attenuationStyleStore';
 import { useLocaleStore, DEFAULT_LOCALE, DEFAULT_LOCALE_ID } from '../../stores/localeStore';
 import * as debugParams from '../../utils/debugParams';
+import { withLoading } from '../../data/bands/loadingContext';
+import { resolveBands, songBandsOf } from '../../data/bands/resolveBands';
+import * as hudLines from './hudLines';
 
 // ========================================
 // MOCKS
@@ -206,11 +209,12 @@ describe('AudioDebugHud', () => {
         useLocaleStore.getState().setLocaleData(DEFAULT_LOCALE_ID, {
           song: {
             songIndex: 0,
-            section: { index: 1, start: 112, bars: 24, hold: 2, map: [50, 50], take: 1, groups: [{ ids: ['a1', 'a2'], from: 112, to: 135, weight: 1 }] },
+            // World 0:0's first chorus: index 2 since the bands (CHORD_GRAMMAR Task 33) lay a breath before it.
+            section: { index: 2, start: 112, bars: 24, hold: 2, map: [50, 50], take: 1, groups: [{ ids: ['a1', 'a2'], from: 112, to: 135, weight: 1 }] },
           },
         });
       });
-      expect(songText(container)).toMatch(/^song 0 · chorus 2\/\d+ · bar 1\/24 · hold 2 · out 2$/);
+      expect(songText(container)).toMatch(/^song 0 · chorus 3\/\d+ · bar 1\/24 · hold 2 · out 2$/);
     });
 
     it('shows a dash with no song on the locale', () => {
@@ -232,6 +236,18 @@ describe('AudioDebugHud', () => {
         expect(chord).toMatch(/^chord 3\/5 · intro in D · IV G · /);
       } finally {
         spy.mockRestore();
+      }
+    });
+
+    // CHORD_GRAMMAR Task 32 (§1.6): the song is read in the installed theme's song bands, as the engine reads it.
+    it('hands the lines the installed theme s song bands', () => {
+      const build = vi.spyOn(hudLines, 'buildHudLines');
+      try {
+        withLoading({ theme: 'trench', aspects: {} }, () => render(<AudioDebugHud />));
+        expect(build).toHaveBeenCalled();
+        expect(build.mock.calls[0][1].bands).toEqual(songBandsOf(resolveBands('trench', {})));
+      } finally {
+        build.mockRestore();
       }
     });
   });

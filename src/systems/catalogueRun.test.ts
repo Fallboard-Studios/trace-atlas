@@ -10,7 +10,16 @@ import type { SongSimWorld } from './lifecycleSim';
 import type { SectionType, Song, SongSection, SongState } from '../types/song';
 
 /** A section of `type` played once: the run reads its type and its marks, never its chords. */
-const sec = (type: SectionType, more: Partial<SongSection> = {}): SongSection => ({ type, written: { key: 'C', roles: ['I'] }, chords: [], passes: 1, ...more });
+const sec = (type: SectionType, more: Partial<SongSection> = {}): SongSection => ({
+  type,
+  written: { key: 'C', roles: ['I'] },
+  chords: [],
+  passes: 1,
+  dial: 0,
+  band: 'low',
+  colours: 1,
+  ...more,
+});
 
 /**
  * A hand-built trace at 4 BPM, so a bar is 60 seconds: three whole songs and the first bar of a fourth. Three robots:

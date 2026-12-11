@@ -20,14 +20,31 @@ import {
 } from '../constants';
 import { CAST_ROWS, OPENER, SHAPES } from '../data/songTables';
 import { roleOf } from '../data/chordRoles';
+import type { DialBand } from '../data/chordRoles';
 import { CLASSIC } from '../data/bands/classic';
 import { songBandsOf } from '../data/bands/resolveBands';
 import type { SongBands } from '../data/bands/bandKeys';
 import { sectionMapsOf } from './songMap';
 import { borrowGroups, endingGroups, layGroups } from './sectionGroups';
-import { connectorTypeOf, labelOf, parseWritten, pick } from './chordWalk';
-import { chordOf, COLOURS_UNTIL_DIAL, joined, passChoices, sectionOf, walksFor, wholeBetween } from './songWalks';
-import type { SongWhere, WalkedType } from './songWalks';
+import { labelOf, parseWritten, pick } from './chordWalk';
+import { bandOf, dialOf } from './songDial';
+import {
+  CONNECTOR_TYPES,
+  endingOf,
+  firstShapeFor,
+  openingAt,
+  openingOrder,
+  openingParts,
+  pinnedBand,
+  pinnedRoll,
+  pinnedSection,
+  pinnedSong,
+  pinnedWritten,
+  sectionTypeOf,
+  type PinnedRoll,
+} from './songPin';
+import { backDraws, chordOf, joined, orderDraws, passChoices, sectionOf, walksFor, wholeBetween } from './songWalks';
+import type { DialReading, SongWhere } from './songWalks';
 import type { Robot } from '../types/Robot';
 import type {
   BuiltChord,
@@ -103,25 +120,8 @@ export function gapBars(bpm: number): number {
 // DRAWS
 // ========================================
 
-/** The nine section types, in the order the tables list them. */
-const SECTION_TYPES: readonly SectionType[] = [
-  'intro',
-  'verseIntro',
-  'verse',
-  'verseOutro',
-  'chorusIntro',
-  'chorus',
-  'chorusOutro',
-  'bridge',
-  'outro',
-];
-
-/** The four types connectorTypeOf names (CHORD_GRAMMAR §1.7): no shape plays one; the joins lay them, and a pin forces
- *  them (§1.13). */
-const CONNECTOR_TYPES: readonly SectionType[] = ['verseIntro', 'verseOutro', 'chorusIntro', 'chorusOutro'];
-
-/** No connector forced: a song with no connector type pinned. */
-const NONE_FORCED: ReadonlyMap<SectionType, Written> = new Map();
+/** Nothing pinned: a song as its walks lay it. */
+const NONE_PINNED: ReadonlyMap<SectionType, Written> = new Map();
 
 /** `list` shuffled on `rand`, one draw a place from the last to the second: the shuffle the setlist deals with. */
 function shuffled<T>(list: readonly T[], rand: () => number): T[] {
@@ -138,22 +138,16 @@ function shuffled<T>(list: readonly T[], rand: () => number): T[] {
 // ========================================
 
 /**
- * One song of `shape` from `rand` (§1.6), on the written progressions its place's walks give it (CHORD_GRAMMAR §1.5).
+ * One song of `shape` from `rand` (§1.6), the song its draws make under Classic's bands kept for the alike check.
  * A fixed number of draws for a shape, whatever they are used for: one for the chorus's passes, one a section of the
  * shape for its passes (a verse reads its own, so each verse draws; the rest have one choice), one for its ending and
  * one for its doubled chorus (THE_CATALOGUE §1.8). Song 0, the `opener`, takes both and ends plainly, never doubling.
  */
-function drawSong(
-  rand: () => number,
-  shape: SongShape,
-  walked: ReadonlyMap<SectionType, WalkedType>,
-  opener: boolean,
-  where: SongWhere,
-): Drawn {
+function drawSong(rand: () => number, shape: SongShape, opener: boolean, where: SongWhere): Drawn {
   const chorus = rand();
   const sections = shape.sections.map(() => rand());
   const draws: SongDraws = { chorus, sections, ending: rand(), doubled: rand(), opener };
-  return { shape, walked, draws, where, song: songFrom(shape, walked, draws, where) };
+  return { shape, draws, where, song: songFrom(shape, draws, where, CLASSIC_SONG_BANDS) };
 }
 
 /** A song's own draws as its stream settled, after any redraw: what its passes, its ending and its doubled chorus are
@@ -166,32 +160,14 @@ interface SongDraws {
   opener: boolean;
 }
 
-/** A song as its place drew it (THE_CATALOGUE §1.6): its shape, its walks, its draws, and the song they make. A pinned
- *  song is the same shape and draws with its pinned types' written progressions in place of their walks. */
+/** A song as its place drew it (THE_CATALOGUE §1.6): its shape, its draws, and the song they make under Classic's
+ *  bands, which the setlist's alike check compares (CHORD_GRAMMAR §1.12). The walks are the song's in the bands it is
+ *  asked in (songFrom), so they are not kept here: the draws read no bands. */
 interface Drawn {
   shape: SongShape;
-  walked: ReadonlyMap<SectionType, WalkedType>;
   draws: SongDraws;
   where: SongWhere;
   song: Song;
-}
-
-/** What a pin lays over a song's roll (THE_CATALOGUE §1.6): an ending the form knows, and a double. */
-interface PinnedRoll {
-  ending?: SongEnding;
-  doubled?: true;
-}
-
-/** The three endings the form knows (THE_CATALOGUE §1.8). */
-const ENDINGS: readonly SongEnding[] = ['outro', 'thin', 'fade'];
-
-/** The ending `name` is, or none: one of the three, read by value. */
-const endingOf = (name: string | undefined): SongEnding | undefined => ENDINGS.find((ending) => ending === name);
-
-/** What `pin` lays over every song's roll (THE_CATALOGUE §1.6): its ending when the form knows it, and its double. */
-function pinnedRoll(pin: SongPin | null | undefined): PinnedRoll {
-  const ending = endingOf(pin?.ending);
-  return { ...(ending ? { ending } : {}), ...(pin?.doubled ? { doubled: true as const } : {}) };
 }
 
 /** A song's ending on a draw from 0 to 1 (THE_CATALOGUE §1.8): the plain outro, the thinning fade or the master fade, on
@@ -203,7 +179,12 @@ function endingOn(draw: number): SongEnding {
 }
 
 /**
- * The song `shape` makes on `walked` and `draws`: each section its type's written progression and chords, its passes
+ * The song `shape` makes on `draws` in `bands` (CHORD_GRAMMAR §1.6): each section's dial and band first (dialOf, by its
+ * place in the shape), then its place's walks in those bands (walksFor), a type the pin names (`pinned`) playing the
+ * pinned written progression in place of its walk, its slot orders drawn on its type's order stream (CHORD_GRAMMAR
+ * §1.16, orderDraws) and its back slots on its type's back stream (§1.9, backDraws). Each section its type's written
+ * progression and its chords at its
+ * colours, its passes
  * picked from the choices on that many chords by its draw (every chorus by the one chorus draw), and its ending by
  * the ending's draw, plain for the opener. Under a thinning or a master fade the shape's last section, its outro, is
  * the ending chorus (THE_CATALOGUE §1.10): a chorus on the song's chorus, marked with its kind, its passes from
@@ -217,27 +198,47 @@ function endingOn(draw: number): SongEnding {
  * whatever its ending.
  *
  * Last, each join's connector is laid in between its two sections (CHORD_GRAMMAR §1.7, joinBetween), the ending
- * chorus's and the doubled chorus's joins read as any other, a connector type the pin forces in `forced` (§1.13).
+ * chorus's and the doubled chorus's joins read as any other, a connector type the pin forces (§1.13). The ending
+ * chorus stands at the outro's place on the dial (dialOf); a connector at the dial of the section it leads into.
+ *
+ * With a pinned `band` (docs/tasks/CHORD_GRAMMAR.md Task 40a) every section is laid in it, whatever its dial; the dial
+ * is still read, and carried.
  */
 function songFrom(
   shape: SongShape,
-  walked: ReadonlyMap<SectionType, WalkedType>,
   draws: SongDraws,
   where: SongWhere,
+  bands: SongBands,
   over: PinnedRoll = {},
-  forced: ReadonlyMap<SectionType, Written> = NONE_FORCED,
+  pinned: ReadonlyMap<SectionType, Written> = NONE_PINNED,
+  band?: DialBand,
 ): Song {
+  const dials: DialReading[] = shape.sections.map((_, i) => {
+    const dial = dialOf(where.worldKey, where.place, shape, i, bands);
+    return { dial, band: band ?? bandOf(dial) };
+  });
+  const walked = walksFor(where.worldKey, where.place, shape, dials.map((at) => at.band));
+  const forced = new Map<SectionType, Written>();
+  for (const [type, written] of pinned) {
+    if (CONNECTOR_TYPES.includes(type)) forced.set(type, written);
+    else {
+      const count = written.roles.length;
+      const orders = orderDraws(where.worldKey, where.place, type, count);
+      const backs = backDraws(where.worldKey, where.place, type, count);
+      walked.set(type, { written, colourDraw: walked.get(type)?.colourDraw, orderDraws: orders, backDraws: backs });
+    }
+  }
   const chorus = shape.sections.includes('chorus') ? walked.get('chorus') : undefined;
   const rolled = draws.opener ? 'outro' : endingOn(draws.ending);
   const ending = chorus ? (over.ending ?? rolled) : 'outro';
   const sections: SongSection[] = shape.sections.map((type, i) => {
     const own = walked.get(type)!;
     const choices = passChoices(type, own.written.roles.length);
-    return sectionOf(type, own, pick(choices, type === 'chorus' ? draws.chorus : draws.sections[i]));
+    return sectionOf(type, own, pick(choices, type === 'chorus' ? draws.chorus : draws.sections[i]), dials[i]);
   });
   if (ending !== 'outro' && chorus) {
     const passes = endingPasses(ending, chorus.written.roles.length);
-    sections[sections.length - 1] = { ...sectionOf('chorus', chorus, passes), ending };
+    sections[sections.length - 1] = { ...sectionOf('chorus', chorus, passes, dials[dials.length - 1]), ending };
   }
   const choruses = sections.flatMap((s, i) => (s.type === 'chorus' && !s.ending ? [i] : []));
   const rolledDouble = !draws.opener && ending === 'outro' && draws.doubled < DOUBLE_CHORUS_ODDS;
@@ -278,9 +279,9 @@ const SLOT_REDRAWS_MAX = 100;
 /**
  * The opener and the setlist of `worldKey` (§1.6). The setlist's stream draws its size, then the shapes' order, dealt
  * round so every shape is in before one repeats, and stops; one stream a slot, and the opener's. The opener is place 0
- * and slot i place i + 1, each with its place's walks (walksFor). A slot that comes out alike to an earlier one draws
- * again from its own stream, keeping its walks, up to SLOT_REDRAWS_MAX times; past that the tables are at fault, and it
- * throws. Memoised per key.
+ * and slot i place i + 1. A slot whose song under Classic's bands comes out alike to an earlier one's draws again from
+ * its own stream, its walks' streams untouched, up to SLOT_REDRAWS_MAX times; past that the tables are at fault, and it
+ * throws. Memoised per key: the draws read no bands (songAt builds each song in the bands asked).
  */
 function setlistOf(worldKey: string): Setlist {
   const memo = setlistsByKey.get(worldKey);
@@ -294,18 +295,17 @@ function setlistOf(worldKey: string): Setlist {
   for (let i = 0; i < size; i += 1) {
     const slotRand = alea(`${worldKey}:song:slot:${i}`);
     const shape = order[i % order.length];
-    const walked = walksFor(worldKey, i + 1, shape);
     const where = { worldKey, place: i + 1 };
-    let song = drawSong(slotRand, shape, walked, false, where);
+    let song = drawSong(slotRand, shape, false, where);
     for (let redraws = 0; slots.some((earlier) => sameSong(earlier.song, song.song)); redraws += 1) {
       if (redraws === SLOT_REDRAWS_MAX) {
         throw new Error(`songForm: slot ${i} of ${worldKey} matched an earlier song ${SLOT_REDRAWS_MAX} times; the tables allow too few ${shape.id} songs`);
       }
-      song = drawSong(slotRand, shape, walked, false, where);
+      song = drawSong(slotRand, shape, false, where);
     }
     slots.push(song);
   }
-  const opener = drawSong(alea(`${worldKey}:song:opener`), OPENER, walksFor(worldKey, 0, OPENER), true, { worldKey, place: 0 });
+  const opener = drawSong(alea(`${worldKey}:song:opener`), OPENER, true, { worldKey, place: 0 });
   const setlist = { opener, slots, openerAs: new Map<string, Drawn>() };
   setlistsByKey.set(worldKey, setlist);
   return setlist;
@@ -322,67 +322,53 @@ function setlistOf(worldKey: string): Setlist {
  * join of its kind (joinBetween); the other joins are written round the pinned sections by the rule. A typed move the
  * table lacks is played. A part the form cannot read is ignored (pinFaults names it, and every such move). Song 0
  * takes the shape firstShapeFor gives, drawn from the opener's own stream for that shape on place 0's walks, so a
- * pinned type the opener lacks is heard first. The world's memo stays unpinned: a pinned song is worked out from it
- * once a place and pin, and kept in pinnedMemo. A copy either way, so the memos stay as drawn.
+ * pinned type the opener lacks is heard first. A pinned band (docs/tasks/CHORD_GRAMMAR.md Task 40a) lays every section
+ * of every song in it, each still carrying the dial the song map gave it; the shapes and the draws do not move.
+ *
+ * The song is built in `bands`, the theme's song bands, Classic's when absent (CHORD_GRAMMAR §1.6): each section's dial
+ * and band, and from them its walk, its key move, its colours and its joins (songFrom). The setlist's draws read no
+ * bands and stay remembered on the key alone (a slot drawn again for matching an earlier song is matched under
+ * Classic's bands); the song built on them is remembered on the key, its place, the bands' values and the pin
+ * (songMemo). A copy either way, so the memos stay as drawn.
  */
-export function songOf(worldKey: string, songIndex: number, pin?: SongPin | null): Song {
+export function songOf(worldKey: string, songIndex: number, pin?: SongPin | null, bands?: SongBands): Song {
   const setlist = setlistOf(worldKey);
   const slot = songIndex < 1 ? -1 : (songIndex - 1) % setlist.slots.length;
-  const memoKey = pin ? `${worldKey}|${slot}|${JSON.stringify(pin)}` : undefined;
-  let song = memoKey === undefined ? undefined : pinnedMemo.get(memoKey);
+  const laidIn = bands ?? CLASSIC_SONG_BANDS;
+  const memoKey = `${worldKey}|${slot}|${bandsKeyOf(laidIn)}|${pin ? JSON.stringify(pin) : ''}`;
+  let song = songMemo.get(memoKey);
   if (!song) {
-    song = songAt(worldKey, setlist, slot, pin);
-    if (memoKey !== undefined) {
-      if (pinnedMemo.size >= PINNED_MEMO_MAX) pinnedMemo.clear();
-      pinnedMemo.set(memoKey, song);
-    }
+    song = songAt(worldKey, setlist, slot, pin, laidIn);
+    if (songMemo.size >= SONG_MEMO_MAX) songMemo.clear();
+    songMemo.set(memoKey, song);
   }
   return { ...song, sections: song.sections.map((s) => ({ ...s })) };
 }
 
-/** Pinned songs as worked out (CHORD_GRAMMAR §1.13), by world, place and the pin's JSON: chordAt reads songOf a step
- *  and the HUD's song and chord lines a frame, and working a pinned song out costs about 100 unpinned reads. Emptied
- *  when it reaches PINNED_MEMO_MAX, so it stays small. Dev only: without a `?pin=` nothing goes in. */
-const pinnedMemo = new Map<string, Song>();
-const PINNED_MEMO_MAX = 256;
+/** Songs as built (CHORD_GRAMMAR §1.6, §1.13), by world, place, the bands' values and the pin's JSON: chordAt reads
+ *  songOf a step and the HUD's song and chord lines a frame, and working a pinned song out costs about 100 unpinned
+ *  reads. Emptied when it reaches SONG_MEMO_MAX, so it stays small. */
+const songMemo = new Map<string, Song>();
+const SONG_MEMO_MAX = 256;
 
-/** The song at `slot` of `setlist` (-1 the opener) with `pin` laid over it, as songOf says; the memo's own when the
- *  pin lays nothing. */
-function songAt(worldKey: string, setlist: Setlist, slot: number, pin: SongPin | null | undefined): Song {
-  const pinned = pinnedWritten(pin);
-  const over = pinnedRoll(pin);
+/** The values of `bands` as one string, as songMapOf keys its maps: two tables with the same values are one. */
+const bandsKeyOf = ({ direction, low, high }: SongBands): string =>
+  [direction.weights.climb, direction.weights.level, direction.weights.fall, low.min, low.max, high.min, high.max].join(',');
+
+/** Classic's song bands as bandsKeyOf writes them. */
+const CLASSIC_BANDS_KEY = bandsKeyOf(CLASSIC_SONG_BANDS);
+
+/** The song at `slot` of `setlist` (-1 the opener) with `pin` laid over it, as songOf says, built in `bands`, with every
+ *  section in its place. In bands of Classic's values with nothing of the pin laid over it (no ending, double, written
+ *  progression or band the form reads), the song its draw built for the alike check (drawSong), not built again. */
+function songAt(worldKey: string, setlist: Setlist, slot: number, pin: SongPin | null | undefined, bands: SongBands): Song {
   const drawn = slot < 0 ? openerIn(worldKey, setlist, firstShapeFor(openingOrder(pin))) : setlist.slots[slot];
-  if (pinned.size === 0 && !over.ending && !over.doubled) return drawn.song;
-  const walked = new Map(drawn.walked);
-  const forced = new Map<SectionType, Written>();
-  for (const [type, written] of pinned) {
-    if (CONNECTOR_TYPES.includes(type)) forced.set(type, written);
-    else walked.set(type, { written });
-  }
-  return songFrom(drawn.shape, walked, drawn.draws, drawn.where, over, forced);
-}
-
-/** The section type `name` is, or none: one of the nine, read by value, so an object key such as `constructor` is
- *  not one. */
-const sectionTypeOf = (name: string): SectionType | undefined => SECTION_TYPES.find((type) => type === name);
-
-/**
- * The shape a pinned world's song 0 takes (THE_CATALOGUE §1.6, CHORD_GRAMMAR §1.13): of the opener and the three
- * shapes, in the tables' order, the first that holds every one of `types`; failing that, the first that holds the
- * first of them, the type the world opens on. With none, the opener. A shape holds a drawn type in its sections, and a
- * connector type at a join of its kind (connectorTypeOf of two sections in a row).
- */
-function firstShapeFor(types: readonly SectionType[]): SongShape {
-  const shapes = [OPENER, ...SHAPES];
-  const holds = (shape: SongShape, type: SectionType) =>
-    CONNECTOR_TYPES.includes(type)
-      ? shape.sections.some((from, i) => i + 1 < shape.sections.length && connectorTypeOf(from, shape.sections[i + 1]) === type)
-      : shape.sections.includes(type);
-  return (
-    shapes.find((shape) => types.every((type) => holds(shape, type))) ??
-    shapes.find((shape) => holds(shape, types[0])) ??
-    OPENER
-  );
+  const over = pinnedRoll(pin);
+  const pinned = pinnedWritten(pin);
+  const band = pinnedBand(pin);
+  const laidOver = over.ending !== undefined || over.doubled !== undefined || pinned.size > 0 || band !== undefined;
+  if (!laidOver && bandsKeyOf(bands) === CLASSIC_BANDS_KEY) return drawn.song;
+  return songFrom(drawn.shape, drawn.draws, drawn.where, bands, over, pinned, band);
 }
 
 /** Song 0 of `worldKey` in `shape`: the opener as drawn, or for another shape the opener's own stream drawn for it on
@@ -391,48 +377,10 @@ function openerIn(worldKey: string, setlist: Setlist, shape: SongShape): Drawn {
   if (shape === OPENER) return setlist.opener;
   let drawn = setlist.openerAs.get(shape.id);
   if (!drawn) {
-    drawn = drawSong(alea(`${worldKey}:song:opener`), shape, walksFor(worldKey, 0, shape), true, { worldKey, place: 0 });
+    drawn = drawSong(alea(`${worldKey}:song:opener`), shape, true, { worldKey, place: 0 });
     setlist.openerAs.set(shape.id, drawn);
   }
   return drawn;
-}
-
-/** The pinned types of openingParts, in its order: the types song 0's shape is chosen for. */
-function openingOrder(pin: SongPin | null | undefined): SectionType[] {
-  return openingParts(pin).filter((part): part is SectionType => part !== 'end' && part !== 'double');
-}
-
-/** A part of a pin a world can open on (THE_CATALOGUE §1.6): a pinned type, its ending, or its double. */
-type OpeningPart = SectionType | 'end' | 'double';
-
-/** The parts a world tries to open on, in turn (THE_CATALOGUE §1.6): the pin's first part, then its pinned types, then
- *  its ending, then its double, each only when the form reads it. None without a pin. */
-function openingParts(pin: SongPin | null | undefined): OpeningPart[] {
-  const over = pinnedRoll(pin);
-  const parts: OpeningPart[] = [...pinnedWritten(pin).keys(), ...(over.ending ? ['end' as const] : []), ...(over.doubled ? ['double' as const] : [])];
-  const first = parts.find((part) => part === pin?.opensOn);
-  return first ? [first, ...parts.filter((part) => part !== first)] : parts;
-}
-
-/** Where in `sections` the part opens (THE_CATALOGUE §1.6): a type on its first section (a pinned connector type on
- *  the first connector it forces, CHORD_GRAMMAR §1.13), `end` on the section before the last, `double` on the doubled
- *  chorus; -1 where the song has none. */
-function openingAt(part: OpeningPart, sections: readonly SongSection[]): number {
-  if (part === 'end') return sections.length - 2;
-  if (part === 'double') return sections.findIndex((section) => section.doubled);
-  return sections.findIndex((section) => section.type === part);
-}
-
-/** The written progressions a pin names that the form can read, by type, in the order the pin names them
- *  (CHORD_GRAMMAR §1.13): a section type, then a key and roles (`verse:A:I-ii7-V-I`). */
-function pinnedWritten(pin: SongPin | null | undefined): Map<SectionType, Written> {
-  const pinned = new Map<SectionType, Written>();
-  for (const [name, rest] of Object.entries(pin?.progressions ?? {})) {
-    const type = sectionTypeOf(name);
-    const written = parseWritten(rest);
-    if (type && written) pinned.set(type, written);
-  }
-  return pinned;
 }
 
 /**
@@ -441,10 +389,12 @@ function pinnedWritten(pin: SongPin | null | undefined): Map<SectionType, Writte
  * outro, thin and fade. And what it plays that the table lacks, one a move: each typed move from a role to the next
  * that the first's `next` does not list (`pin: verse plays I → bIII, a move the table lacks`), and, for a type that
  * plays its progression more than once (passChoices), the move from its last role back to its first
- * (`pin: verse comes round I → I, a move the table lacks`; Gate R2). Pure; the start hands each to devWarn, once a
- * world.
+ * (`pin: verse comes round I → I, a move the table lacks`; Gate R2). And (docs/tasks/CHORD_GRAMMAR.md Task 40a) a band
+ * that is none of the three, a song that is not a whole number and a section that is not a whole number from 1; handed
+ * the world (its key and the theme's bands), a section past the last of the song the world opens on, as the pin lays
+ * it (`pin: song 2 has 7 sections; "section:9" is ignored`). Pure; the start hands each to devWarn, once a world.
  */
-export function pinFaults(pin: SongPin | null | undefined): string[] {
+export function pinFaults(pin: SongPin | null | undefined, world?: Pick<SongEnv, 'worldKey' | 'bands'>): string[] {
   const faults: string[] = [];
   for (const [name, rest] of Object.entries(pin?.progressions ?? {})) {
     const written = parseWritten(rest);
@@ -462,6 +412,21 @@ export function pinFaults(pin: SongPin | null | undefined): string[] {
   }
   if (pin?.ending !== undefined && !endingOf(pin.ending)) {
     faults.push(`pin: "${pin.ending}" is not an ending (outro, thin or fade); "end:${pin.ending}" is ignored`);
+  }
+  if (pin?.band !== undefined && !pinnedBand(pin)) {
+    faults.push(`pin: "${pin.band}" is not a band (low, mid or high); "band:${pin.band}" is ignored`);
+  }
+  if (pin?.song !== undefined && pinnedSong(pin) === undefined) {
+    faults.push(`pin: "${pin.song}" is not a song number (0 is the opener); "song:${pin.song}" is ignored`);
+  }
+  const section = pinnedSection(pin);
+  if (pin?.section !== undefined && section === undefined) {
+    faults.push(`pin: "${pin.section}" is not a section number (1 is the first); "section:${pin.section}" is ignored`);
+  }
+  if (world && section !== undefined) {
+    const songIndex = pinnedSong(pin) ?? 0;
+    const count = songOf(world.worldKey, songIndex, pin, world.bands).sections.length;
+    if (section > count) faults.push(`pin: song ${songIndex} has ${count} sections; "section:${pin?.section}" is ignored`);
   }
   return faults;
 }
@@ -660,7 +625,7 @@ function layOut(songIndex: number, index: number, start: number, laying: Laying)
 /** layOut's work, unremembered. */
 function layFresh(songIndex: number, index: number, start: number, laying: Laying): LaidSection {
   const { env, roster } = laying;
-  const song = songOf(env.worldKey, songIndex, env.pin);
+  const song = songOf(env.worldKey, songIndex, env.pin, laying.bands);
   const hold = holdFor(env.bpm);
   const section = song.sections[index];
   if (!section) {
@@ -698,27 +663,41 @@ function layFresh(songIndex: number, index: number, start: number, laying: Layin
 /** Where the section after `song`'s playing one sits: the next of the song, the gap after the last, the next song's
  *  first after the gap. */
 function nextPlace(song: SongState, env: SongEnv): { songIndex: number; index: number } {
-  const sections = songOf(env.worldKey, song.songIndex, env.pin).sections.length;
+  const sections = songOf(env.worldKey, song.songIndex, env.pin, env.bands).sections.length;
   return song.section.index >= sections
     ? { songIndex: song.songIndex + 1, index: 0 }
     : { songIndex: song.songIndex, index: song.section.index + 1 };
 }
 
 /**
- * The opener's first section laid out on `start` (§1.11): song 0, its intro, its groups from the roster now.
+ * Where a world opens (§1.11): song 0's first section.
  *
- * Under a pin (THE_CATALOGUE §1.6), where the first of openingParts that song 0 has opens: the pin's first part, else
- * the next part it names (a type on its first section, `end` on the section before the last, `double` on the doubled
- * chorus); with none, its first section, as without a pin. A borrower
- * opened on is laid as any is, beside its neighbour, which for one that borrows the section before sits on the bars
- * before `start`.
+ * Under a pin (THE_CATALOGUE §1.6), where the first of openingParts that the song has opens: the pin's first part,
+ * else the next part it names (a type on its first section, `end` on the section before the last, `double` on the
+ * doubled chorus); with none, its first section, as without a pin. A pin's song (docs/tasks/CHORD_GRAMMAR.md Task 40a)
+ * is the song it opens: song `n` from the start, past the setlist round as the step goes. A pin's section is the
+ * section it opens on, counted from 1 as the `?debug` song line counts them, over the parts; past the song's last, the
+ * world opens as it would without it.
  */
-export function openSong(start: number, env: SongEnv, roster: readonly CastRobot[]): SongState {
-  const sections = songOf(env.worldKey, 0, env.pin).sections;
+export function openingPlace(env: SongEnv): { songIndex: number; index: number } {
+  const songIndex = pinnedSong(env.pin) ?? 0;
+  const sections = songOf(env.worldKey, songIndex, env.pin, env.bands).sections;
+  const asked = pinnedSection(env.pin);
+  if (asked !== undefined && asked <= sections.length) return { songIndex, index: asked - 1 };
   const index = openingParts(env.pin)
     .map((part) => openingAt(part, sections))
     .find((at) => at >= 0);
-  return { songIndex: 0, section: layOut(0, index ?? 0, start, layingOf(env, roster)) };
+  return { songIndex, index: index ?? 0 };
+}
+
+/**
+ * The section a world opens on laid out on `start` (§1.11): song 0's intro, its groups from the roster now; under a
+ * pin, the section openingPlace names. A borrower opened on is laid as any is, beside its neighbour, which for one that
+ * borrows the section before sits on the bars before `start`.
+ */
+export function openSong(start: number, env: SongEnv, roster: readonly CastRobot[]): SongState {
+  const { songIndex, index } = openingPlace(env);
+  return { songIndex, section: layOut(songIndex, index, start, layingOf(env, roster)) };
 }
 
 /**
@@ -810,30 +789,44 @@ export function forecast(song: SongState, env: SongEnv, roster: readonly CastRob
   return ahead;
 }
 
-/** A chord as a bar plays it (CHORD_GRAMMAR §1.11): a built chord whose `leaving` says whether its leaving row is the
- *  one sounding (its notes and tones then that row's), not the row itself. */
-export type PlayedChord = Omit<BuiltChord, 'leaving'> & { leaving: boolean };
+/** The colours of the chord a world with no song plays (`I` in C): two, as before the dial; no band reads it. */
+const NO_SONG_COLOURS = 2;
 
-/** `chord` as chordAt hands it out: its own copy of the notes, and not leaving (the bridge column is the plan's
- *  Task 35). */
-const playing = ({ leaving: _row, ...chord }: BuiltChord): PlayedChord => ({ ...chord, notes: [...chord.notes], leaving: false });
+/** `chord` as chordAt hands it out: its own copy of the notes. */
+const playing = (chord: BuiltChord): BuiltChord => ({ ...chord, notes: [...chord.notes] });
 
 /**
- * The chord `measure` plays (§1.10, CHORD_GRAMMAR §1.9). In the section it falls in, chord floor((measure − its first
- * bar) ÷ its hold) of its chords, round and round, so every section starts on its first chord and a pass starts it
- * again. A measure past the section playing is read from the sections to come, laid out at `env` as the forecast lays
- * them (a section's bars never depend on who is out, so no roster is read). In a gap, the last chord the song played;
- * before the section's first bar, its first chord; with no song, `I` in C.
+ * The chord `measure` plays in `section`, laid at `laid`'s first bar and hold (§1.10, CHORD_GRAMMAR §1.9): chord
+ * floor((measure − its first bar) ÷ its hold) of its chords, round and round, so every section starts on its first
+ * chord and a pass starts it again; before its first bar, its first chord. The hold is the one the section was laid
+ * at. What chordAt reads in the section a measure falls in, and the HUD's chord line in the locale's laid section.
  */
-export function chordAt(song: SongState | undefined, measure: number, env: SongEnv): PlayedChord {
-  if (!song) return playing(chordOf('I', 'C', COLOURS_UNTIL_DIAL));
+export function chordInSection(section: SongSection, laid: Pick<LaidSection, 'start' | 'hold'>, measure: number): BuiltChord {
+  return playing(section.chords[chordPlaceIn(section, laid, measure)]);
+}
+
+/** The place in `section`'s chords of the chord chordInSection reads at `measure` (0 its first): what the HUD's chord
+ *  line counts from. */
+export function chordPlaceIn(section: Pick<SongSection, 'chords'>, laid: Pick<LaidSection, 'start' | 'hold'>, measure: number): number {
+  const { start, hold } = laid;
+  // Before the section's first bar, its first chord.
+  return Math.floor(Math.max(0, measure - start) / hold) % section.chords.length;
+}
+
+/**
+ * The chord `measure` plays (§1.10, CHORD_GRAMMAR §1.9): in the section it falls in, as chordInSection reads it. A
+ * measure past the section playing is read from the sections to come, laid out at `env` as the forecast lays them (a
+ * section's bars never depend on who is out, so no roster is read). In a gap, the last chord the song played; with
+ * no song, `I` in C.
+ */
+export function chordAt(song: SongState | undefined, measure: number, env: SongEnv): BuiltChord {
+  if (!song) return playing(chordOf('I', 'C', NO_SONG_COLOURS));
   const at = stepSong(song, measure, env, []);
-  const sections = songOf(env.worldKey, at.songIndex, env.pin).sections;
+  const sections = songOf(env.worldKey, at.songIndex, env.pin, env.bands).sections;
   const section = sections[at.section.index];
   if (!section) {
     const last = sections[sections.length - 1].chords;
     return playing(last[last.length - 1]);
   }
-  const chord = Math.max(0, Math.floor((measure - at.section.start) / at.section.hold));
-  return playing(section.chords[chord % section.chords.length]);
+  return chordInSection(section, at.section, measure);
 }

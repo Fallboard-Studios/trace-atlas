@@ -1,6 +1,6 @@
 // The song form's types (docs/specs/SONG_FORM.md §4). Tables hold ids and chord-table row numbers only; a section
 // laid out on its first bar is plain JSON, live state on the locale like `docking`, never saved, linked or shown.
-import type { KeyName } from '../data/chordRoles';
+import type { DialBand, KeyName } from '../data/chordRoles';
 import type { EighthNotes } from '../engine/harmonySystem';
 
 /** The nine section types (spec §1.5). */
@@ -37,10 +37,11 @@ export interface BuiltChord {
   /** As spelt: 'Bm7'. */
   name: string;
   notes: EighthNotes;
-  /** Each slot a chord tone (true) or a bridge tone (false). */
+  /** Each slot a chord tone (true) or not (false: a passing tone, Task 38b). */
   tones: readonly boolean[];
-  /** The row played on the chord's last bar, where the move out has bridge notes and the hold is 2 or 4 (§1.11). */
-  leaving?: { notes: EighthNotes; tones: readonly boolean[] };
+  /** The order its front slots are laid in (docs/specs/CHORD_GRAMMAR.md §1.16; plan Task 36a): slot i plays the
+   *  recipe's slot `order[i]`, `[0, 1, 2, 3, 4]` the recipe's own (root, fifth, third, the colours). */
+  order: readonly number[];
   /** The move it came from, for the sweep and the line: 'first pick' or 'vi7 → IV'. */
   from: string;
 }
@@ -79,6 +80,14 @@ export interface SongSection {
   unended?: true;
   /** A walk that found no cycle and plays `I IV V I` in its key (CHORD_GRAMMAR §1.5, step 4): the sweep marks it. */
   fallback?: true;
+  /** Its dial (CHORD_GRAMMAR §1.6, dialOf): the song map in the bands read at its centre by count plus its type's
+   *  lean, 0 to 100; a connector's is the dial of the section it leads into. */
+  dial: number;
+  /** The dial's band (§1.6, bandOf); a pinned band where the developer's pin names one (Task 40a). */
+  band: DialBand;
+  /** The colours its chords are voiced at (§1.6, §1.9): its band's, one or two by a draw in the mid band, one on an
+   *  intro that plays the chorus's; a connector's the section's it leads into. */
+  colours: 1 | 2;
   passes: number;
   /** The ending chorus (THE_CATALOGUE §1.10): the song's last section, in place of its outro, thinning or fading. */
   ending?: 'thin' | 'fade';
@@ -144,8 +153,17 @@ export interface SongPin {
   ending?: string;
   /** Every song with two choruses doubles its last. */
   doubled?: true;
-  /** The first part kept, which the world opens on: a section type, `'end'` or `'double'`. */
-  opensOn: string;
+  /** The first part kept that the world can open on: a section type, `'end'` or `'double'`; none when the pin names
+   *  only a band, a song or a section. */
+  opensOn?: string;
+  /** The band every section is laid in, as written (`low`, `mid` or `high` are the ones the form knows;
+   *  docs/tasks/CHORD_GRAMMAR.md Task 40a). */
+  band?: string;
+  /** The song the world opens on, as written (a whole number, 0 the opener; Task 40a). */
+  song?: string;
+  /** The section of that song the world opens on, as written (a whole number from 1, as the `?debug` song line counts;
+   *  Task 40a). */
+  section?: string;
 }
 
 /** Where a world is in its setlist (spec §1.11). Live state like `docking`: never saved, linked or shown. */

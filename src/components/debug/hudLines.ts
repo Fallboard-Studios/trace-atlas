@@ -5,13 +5,14 @@ import { formatUptime, peakToDb, STALL_RATE_THRESHOLD } from '../../utils/audioH
 import { effectsLoadToLimits } from '../../utils/audioBudget';
 import { BYPASS_KEYS } from '../../engine/audioEngine/bypassCell';
 import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
-import { songOf } from '../../engine/songForm';
+import { chordPlaceIn, songOf } from '../../engine/songForm';
 import { groupsOutOn, outOn, ownIds, partsAt, songShareOn } from '../../engine/sectionGroups';
 import { ratingAt } from '../../engine/songMap';
 import { worldKeyOf } from '../../utils/worldKey';
 import { seatsAt, type SeatRole } from '../../engine/companySeats';
 import { pinFormOf, whereOf } from '../../engine/chordWalk';
 import type { Robot } from '../../types/Robot';
+import type { SongBands } from '../../data/bands/bandKeys';
 import type { BuiltChord, LaidSection, SongPin, SongSection, SongState } from '../../types/song';
 
 // ========================================
@@ -23,7 +24,9 @@ export type HudRobot = Pick<Robot, 'id' | 'name' | 'companyId' | 'docking' | 'ac
 
 /** What world this session loaded — printed so a screenshot of the HUD identifies it — and where it is in its setlist:
  *  the locale's song and the current measure (roadmap 97), each absent when there is none; its roster in order, for
- *  the seats (roadmap 99); and the dev server's `?pin=` (docs/specs/THE_CATALOGUE.md §1.6), absent or null for none. */
+ *  the seats (roadmap 99); the dev server's `?pin=` (docs/specs/THE_CATALOGUE.md §1.6), absent or null for none; and
+ *  the installed theme's song bands, which the song's dials are read in (docs/specs/CHORD_GRAMMAR.md §1.6), Classic's
+ *  when absent. */
 export interface HudWorld {
   seed: string | null;
   x: number | undefined;
@@ -32,6 +35,7 @@ export interface HudWorld {
   measure?: number;
   robots?: readonly HudRobot[];
   pin?: SongPin | null;
+  bands?: SongBands;
 }
 
 // ========================================
@@ -127,11 +131,11 @@ function underrunLine({ playback }: DiagInfo): string {
   return `underruns ${events} (${withUnit(msNum(playback.underrunDuration))}) · lat ${withUnit(msNum(playback.averageLatency))} (${range})`;
 }
 
-/** The sections of the song `world` is playing, as the form gives them under the world's pin; none without a song or
- *  coordinates (the shape is read from the world's key). */
-function sectionsOf({ song, x, y, pin }: HudWorld): readonly SongSection[] | undefined {
+/** The sections of the song `world` is playing, as the form gives them under the world's pin and in its bands; none
+ *  without a song or coordinates (the shape is read from the world's key). */
+function sectionsOf({ song, x, y, pin, bands }: HudWorld): readonly SongSection[] | undefined {
   if (!song || x === undefined || y === undefined) return undefined;
-  return songOf(worldKeyOf({ x, y }), song.songIndex, pin).sections;
+  return songOf(worldKeyOf({ x, y }), song.songIndex, pin, bands).sections;
 }
 
 /**
@@ -179,12 +183,12 @@ function rolledTails(played: SongSection, section: LaidSection, measure: number,
 /**
  * The chord playing, in one line (docs/specs/THE_CATALOGUE.md §1.14, A16; docs/specs/CHORD_GRAMMAR.md §1.14): its place
  * in the section's chords, the section's type and key, the chord's role and name and its eight notes, as `chord 2/4 ·
- * verse in A · ii7 Bm7 · B F# D A E B D F#`, read from the locale's laid section as chordAt reads it (chord
- * floor((measure − first bar) ÷ hold), round the section's chords). A connector searched between two keys names both,
- * leaving then arriving: `chord 1/2 · verseOutro A→D · V7 E7 · …`, even one that switched on the leaving chord and so
- * reads every role in D (`switched.at` 0); in one key it reads as a drawn section does. In a
- * break, the chord held, the song's last section on its last chord: `chord held · outro in D · I D · …`. A dash with
- * no song, no measure or no coordinates.
+ * verse in A · ii7 Bm7 · B F# D A E B D F#`, read from the locale's laid section as chordAt reads it (chordPlaceIn:
+ * chord floor((measure − first bar) ÷ hold), round the section's chords). A connector searched between two keys names
+ * both, leaving then arriving: `chord 1/2 · verseOutro A→D · V7 E7 · …`, even one that switched on the leaving chord
+ * and so reads every role in D (`switched.at` 0); in one key it reads as a drawn section does. In a break, the chord
+ * held, the song's last section on its last chord: `chord held · outro in D · I D · …`. A dash with no
+ * song, no measure or no coordinates.
  */
 function chordLine(world: HudWorld): string {
   const { song, measure } = world;
@@ -193,12 +197,12 @@ function chordLine(world: HudWorld): string {
   const { section } = song;
   const played = sections[section.index];
   const where = (s: SongSection) => whereOf(s.type, s.written, s.switched);
-  const named = (chord: BuiltChord) => `${chord.role} ${chord.name} · ${chord.notes.join(' ')}`;
+  const named = (chord: Pick<BuiltChord, 'role' | 'name' | 'notes'>) => `${chord.role} ${chord.name} · ${chord.notes.join(' ')}`;
   if (!played) {
     const last = sections[sections.length - 1];
     return `chord held · ${where(last)} · ${named(last.chords[last.chords.length - 1])}`;
   }
-  const place = Math.max(0, Math.floor((measure - section.start) / section.hold)) % played.chords.length;
+  const place = chordPlaceIn(played, section, measure);
   return `chord ${place + 1}/${played.chords.length} · ${where(played)} · ${named(played.chords[place])}`;
 }
 

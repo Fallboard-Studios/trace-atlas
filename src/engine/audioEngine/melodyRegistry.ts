@@ -252,7 +252,7 @@ function keptChair(registered: RegisteredRobot, worldKey: string, robotId: strin
  * - A chair (`second`, `third`) sings the first lead's whole bar for the measure (barOnMeasure, at the lead's part in
  *   `parts`; HOW_BUSY §1.7) moved by chairEvents on `palette`, with the chair's seeded direction and rolls (keptChair)
  *   and its own octave range, along the ladder of the chord's chord tones (`tones`, the chord's mark; docs/specs/
- *   CHORD_GRAMMAR.md §1.9), so a chair never lands on a bridge tone.
+ *   CHORD_GRAMMAR.md §1.9), so a chair never lands on a passing tone.
  *
  * Either way the bar is the lead's entries named the robot's, kept in the robot's own `developed` map, so it is built
  * once and read as a map while nothing changes: a later lead's under the lead's registration and bar key, a chair's

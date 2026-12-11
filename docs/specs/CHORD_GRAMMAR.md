@@ -26,10 +26,16 @@ stepping stone (§0) and every section at the high band (`BAND_UNTIL_DIAL`). Bot
 from its role, key and colours (§1.9), spelt by §1.10, the stone and the twelve rows gone from the code; the ladder
 from chord tones; the sweep's slot reasons and its `scale`, `tone` and `name` checks; the system docs and the sheet
 on the recipe. Until the dial every chord takes two colours (an intro that plays the chorus one), the back slots are
-plain root, third, fifth (led from the chord before at Task 34) and every slot is a chord tone (the bridge tones at
-Task 35). Gate R3 read by Crawford (2026-12-08) and his one strike built (the plan's Task 31): `III7` a dominant 7
-flat 9, its flat nine back (§1.9); the major recipe's 6/9, the spellings and the ladder kept. Not merged. The dial
-(slice 4) is not built.** The plan
+plain root, third, fifth (led from the chord before at Task 34) and every slot is a chord tone. Gate R3 read by
+Crawford (2026-12-08) and his one strike built (the plan's Task 31): `III7` a dominant 7
+flat 9, its flat nine back (§1.9); the major recipe's 6/9, the spellings and the ladder kept. Not merged. Slice 4,
+the dial, is built on `feature/chord-dial`, stacked on it (the plan's Tasks 32 to 39, 2026-12-09), for Gate R4:
+each section's dial and band read off the song map in the theme's bands (§1.6), the walks, colours, key moves and
+breaths in them; the slot order drawn (§1.16); the back slots kept and picked, with passing tones in the key for a
+diatonic chord (§1.9); the sweep's dial columns and checks; the docs. The bridge column was built too, then struck
+whole at Gate R4 on Crawford's word (2026-12-10; the plan's Tasks 38e and 39b; §1.11 keeps the record), and
+`bV7` struck from the roles table the same day (the plan's Task 40; §1.4). Not merged. Where the build moved from
+this spec is in §8, "As built".** The plan
 ([docs/tasks/CHORD_GRAMMAR.md](../tasks/CHORD_GRAMMAR.md), 41 tasks in four slices) was written the same day on this
 spec's defaults, and Crawford then answered §7.4's fifteen questions in an interview over it: **every default kept**
 (minor keys were raised under Q5 and withdrawn: "no minor key for now at least"); §7.1's three assumptions kept;
@@ -63,10 +69,11 @@ chorus). This spec adds these, each plain:
   what the pin takes.
 - **A chord** is a role in a key: a name (`Bm7`) and eight notes built by **the recipe** for its quality. **The
   skeleton** is slots 0 to 2 (the bass, the fifth, the third or fourth); **the colours** are slots 3 and 4; **the back
-  slots** are 5 to 7, voice-led from the chord before.
-- **A chord tone** is a note of the chord's own name; **a bridge tone** is a written note, off key allowed, that sits
-  in the back slots on a chord's last bar to lead into the next chord. **The ladder** is a chord's distinct chord
-  tones in rising order, which the chairs and the pitch step walk.
+  slots** are 5 to 7, colour and passing tones, each keeping the chord before's note on a draw (§1.9, Tasks 38a and
+  38b).
+- **A chord tone** is a note of the chord's own name. **The ladder** is a chord's distinct chord tones in rising
+  order, which the chairs and the pitch step walk. (**A bridge note**, a written note raised a half step to lead into
+  the next chord, was built and struck at Gate R4: §1.11.)
 - **The dial** is one rating a section, read off the song map, that sets how far from home its walk may go, how many
   colours its chords take, and how far its key may move from the section before. **A band** is the dial's range: low
   (0 to 33), mid (34 to 66), high (67 to 100).
@@ -88,7 +95,7 @@ and the order are the first thing to review.
 | `sweep` | The harness that prints a world's setlist by section as written progressions and chord names, every chord's eight notes with the reason on each slot, every connector marked, with the checks and the tallies; written first on today's twelve rows and twelve progressions | — |
 | `walk` | The roles table, the keys, the walk, the written progression, the connectors and the reshaped song form: verse first, then chorus, the small sections as connectors, the intro and outro as variants; the deal, the alike rules, the pin and the `?debug` lines on written progressions | `sweep` (to be read) |
 | `recipe` | The voicing recipe per quality (role + key → eight notes), the spelling, the chord-tone mark on each slot, the ladder from chord tones only; replaces the twelve rows and the walk's transposition | `walk` |
-| `dial` | The rating as the dial: the bands for distance from home, colours and key moves; the voice-led back slots; the bridge column read on a chord's last bar | `walk`, `recipe` |
+| `dial` | The rating as the dial: the bands for distance from home, colours and key moves; the slot order drawn; the back slots kept and picked, with their passing tones (voice-led as drafted; §8); the bridge column read on a chord's last bar (struck at Gate R4: §1.11) | `walk`, `recipe` |
 
 Build order: `sweep` → `walk` → `recipe` → `dial`. **Four slices, one branch and one PR each** (§6), the sweep rerun
 and read by him at the end of each (Gate R), and the listen (Gate L, 101's done line) after the fourth. One spec,
@@ -148,23 +155,24 @@ because every slice is judged by the one sweep and the one listen. Q1 asks wheth
 ### 1.2 The shape of it
 
 ```
-the roles table (roles · quality · distance · sections · can come next · ends · bridge notes), written once
+the roles table (roles · quality · distance · sections · can come next · ends), written once
         │
 the world's key + the theme's bands ──▶ the setlist (size, the shapes' order), as today
         └─ a song, at its place: the verse's key (even, of twelve), then its walk; the chorus's key from the
            verse's by the chorus's dial, then its walk; the bridge's likewise; the intro and the outro as variants
            (or their own walk, 1 in 4); then the joins in song order: direct, or A CONNECTOR of 2 to 4 chords
-                └─ every chord of every section built by THE RECIPE: role + key + the chord before → a name
-                   and eight notes (skeleton · colours by the dial · back slots voice-led), each slot marked
-                   chord tone or bridge tone; the written progression `verse in A · I ii7 V I` is the label
+                └─ every chord of every section built by THE RECIPE: role + key + the chord before + its
+                   song's draws → a name and eight notes (skeleton and colours by the dial, in a drawn order ·
+                   back slots kept and picked: colours, passing tones), each slot marked chord tone or not
+                   (a passing tone); the written progression `verse in A · I ii7 V I` is the label
                         └─ laid on the measure tick, as today: bars = chords × hold × passes; connectors borrow
                            and draw no map, as the small sections do
                                  │
                  ┌───────────────┼──────────────────────────────────┐
           stepNotes reads    the chairs walk the         the ?debug chord line and the sweep
           chordAt(...).notes ladder of chord tones       print the written progression, the
-          (the leaving row    only                       role, the name, the notes and the
-          on a last bar)                                 reason on every slot
+                             only                        role, the name, the notes and the
+                                                         reason on every slot
 ```
 
 Two kinds of fact, as today:
@@ -195,25 +203,25 @@ saved or linked (§1.16, Q13).
 ### 1.4 The roles table (first cut, Claude's; Q3)
 
 One row a role. A move is allowed where the next role is on the row's "can come next" list and both roles are
-within the dial's distance band (§1.6). Even odds among the roles allowed. Fifteen roles, three to ten targets
-each. The chord column is the role in C, for reading only.
+within the dial's distance band (§1.6). Even odds among the roles allowed. Fourteen roles, three to nine targets
+each (fifteen and three to ten until `bV7` was struck at Gate R4). The chord column is the role in C, for reading
+only.
 
 | Role | In C | Recipe | Distance | Sections | Can come next | Ends |
 |---|---|---|---|---|---|---|
-| `I` | C | major | 0 | all | `ii7` `iii7` `IV` `V` `V7` `bV7` `vi7` `bVII` `Isus` `VI` | yes |
+| `I` | C | major | 0 | all | `ii7` `iii7` `IV` `V` `V7` `vi7` `bVII` `Isus` `VI` | yes |
 | `Isus` | C sus (F over C) | sus | 0 | all | `I` `IV` `V` `ii7` `bVII` | yes |
-| `ii7` | Dm7 | minor 7 | 1 | all | `V` `V7` `bV7` `IV` `I` `iii7` `bVII` | no |
+| `ii7` | Dm7 | minor 7 | 1 | all | `V` `V7` `IV` `I` `iii7` `bVII` | no |
 | `iii7` | Em7 | minor 7 | 2 | verse, bridge | `vi7` `IV` `ii7` | no |
-| `IV` | F | major | 1 | all | `I` `V` `V7` `bV7` `ii7` `vi7` `bVII` `Isus` | yes |
+| `IV` | F | major | 1 | all | `I` `V` `V7` `ii7` `vi7` `bVII` `Isus` | yes |
 | `V` | G | major | 1 | all | `I` `vi7` `IV` `Isus` `bVI` | no |
 | `V7` | G7 | dominant 7 | 1 | all | `I` `vi7` `bVI` | no |
-| `bV7` | G♭7, the tritone substitution for G7 | dominant 7 | 1 | all | `I` `vi7` `bVI` | no |
 | `vi7` | Am7 | minor 7 | 1 | all | `IV` `ii7` `V` `bVII` `iii7` `I` `II7` `III7` | yes |
 | `bVII` | B♭ | major | 2 | chorus, bridge, intro | `IV` `I` `bVI` `bIII` `V` | no |
 | `bVI` | A♭ | major 7 | 3 | chorus, bridge | `bVII` `V` `bIII` `IV` | no |
 | `bIII` | E♭ | major | 3 | bridge, verse | `bVII` `bVI` `IV` `I` | no |
 | `VI` | A | major | 3 | verse, bridge | `ii7` `IV` `bVII` `II7` `III7` | no |
-| `II7` | D7 | dominant 7 | 2 | bridge, chorus | `V` `V7` `bV7` `IV` | no |
+| `II7` | D7 | dominant 7 | 2 | bridge, chorus | `V` `V7` `IV` | no |
 | `III7` | E7, the secondary dominant of vi7 | dominant 7 | 3 | verse, chorus, bridge | `IV` `ii7` `bVII` `vi7` | yes |
 
 - **Two moves added at Task 5 (2026-12-07):** `I → VI` and `vi7 → II7`. As first drafted no role listed `VI` or
@@ -224,14 +232,17 @@ each. The chord column is the role in C, for reading only.
   from `I`, `ii7`, `IV` and `II7`) and `III7` (E7 in C, the secondary dominant of `vi7`, reached from `vi7` and `VI`,
   which also gained `II7`; `Isus` gained `bVII`). On the stepping stone `bV7` is row 4's II7 shape moved to its root
   and `III7` is written by hand with a flat nine last, for now ([HARMONY_SYSTEM.md](../HARMONY_SYSTEM.md)).
+- **`bV7` struck at Gate R4 (Crawford, 2026-12-10; the plan's Task 40):** "the tritone sub works in blues and jazz
+  but not here." Its row and the four moves into it (from `I`, `ii7`, `IV` and `II7`) went; the table above is the
+  struck one. Every pair of the twelve keys still shares a chord (§8.3).
 - **Distance from home** is in four steps: 0 home, 1 the key's own chords, 2 the edge (the chords a key borrows
   most), 3 away. The dial's band caps it (§1.6).
 - **Sections** says where a role may be the walk's pick. A connector may use any role (its job is to get somewhere).
   "all" is intro, verse, chorus, bridge and outro.
 - **Ends** marks the roles a song may end on (§1.8's outro swap). Any role may start a section ("Anything may start
   on away from home. A verse can start on a VI major chord if it needs to").
-- **The bridge column** (§1.11) sits on a move, not a role: `IV → V: #4`, `V → vi7: #5`, `I → ii7: #1` are the three
-  first cuts (written as degrees of the key).
+- **The bridge column** (§1.11) sat on a move, not a role: `IV → V: #4`, `V → vi7: #5`, `I → ii7: #1` were the three
+  first cuts (written as degrees of the key). Struck whole at Gate R4 (Crawford, 2026-12-10).
 - A move written as where it lands (`I → bIII`), never as a distance, so a walk can never arrive off the sheet.
 - **Today's twelve rows** survive as the recipes' worked examples in the docs (`C maj9` is `I` in C at two colours,
   `Am11` is `vi7` at two) and as the walk slice's stepping stone (§0); the table itself goes with the recipe slice.
@@ -271,7 +282,7 @@ section and a chord's eight notes hold for the section (Q2 has the per-bar alter
 - **So the chords follow the theme's bands,** as the maps do: a `fall` theme opens rich and plains out. `songOf`
   gains `bands` (Classic's when absent, as `SongEnv` does), and the built songs (walks, keys, joins and chords) are memoised on the
   world's key and the bands; the setlist's own draws (its size, the shapes' order, each slot's passes, ending and
-  doubling) read no bands and stay memoised on the key alone (the plan's OQ19). A theme changed on a live world reaches the chords from the next section laid, as it reaches the maps.
+  doubling) read no bands and stay memoised on the key alone (the plan's OQ19). A theme changed on a live world reaches the chords from the next section laid, as it reaches the maps. (As built it reaches the playing section's chords at once, and where the new bands lay other connectors the section's place in the song slips: §8.)
 
 | Band | Dial | Distance allowed | Colours | Key move at a join (§1.7) | Breath connector odds |
 |---|---|---|---|---|---|
@@ -364,21 +375,36 @@ colours.
 | major (`I`, `IV`, `V`, `bVII`, `bIII`, `VI`) | root · fifth · third | the ninth | the sixth | the major scale on the root |
 | major 7 (`bVI`) | root · fifth · third | the major seventh | the ninth | the major scale on the root |
 | minor 7 (`ii7`, `iii7`, `vi7`) | root · fifth · minor third | the seventh | the eleventh | dorian on the root |
-| dominant 7 (`V7`, `bV7`, `II7`) | root · fifth · third | the seventh | the ninth | mixolydian on the root |
+| dominant 7 (`V7`, `II7`) | root · fifth · third | the seventh | the ninth | mixolydian on the root |
 | dominant 7 flat 9 (`III7`, Gate R3) | root · fifth · third | the seventh | the flat ninth | phrygian dominant on the root |
 | sus (`Isus`) | root · fifth · fourth | the ninth | the sixth | the major scale on the root |
 
-- **Slots 0 to 2 are the skeleton,** fixed: a tune leans on them (70 % of a weighted pick).
+- **Slots 0 to 2 are the skeleton:** a tune leans on them (70 % of a weighted pick). Fixed as drafted; as built
+  (§1.16, the plan's Task 36a) a chord's root and fifth swap on a draw under `SLOT_ORDER_ODDS.rootFifth` (0.15), and
+  slots 2 to 4 take another order under `SLOT_ORDER_ODDS.upper` (0.4), the one that keeps the most of the chord
+  before's notes in place.
 - **Slots 3 and 4 are the colours the dial admits** (§1.6): one colour fills slot 3 and slot 4 repeats the third
   (or fourth); two colours fill both. So every chord has four or five distinct notes; the table test's four to six
   holds.
-- **Slots 5 to 7 are voice-led:** each takes the chord tone of the new chord nearest (in semitones round the octave,
-  ties downward) to the note the same slot held in the chord before, so a repeated motif steps instead of leaping. A
-  section's first chord leads from its last (the cycle), so passes flow; a connector's first chord leads from the
-  chord it leaves; a chord with no predecessor (a pinned progression read alone, a test fixture) takes root, third,
-  fifth. On a chord's last bar the back slots may instead hold the move's bridge notes (§1.11).
-- **Every slot is marked** chord tone or bridge tone (`tones: boolean[8]`). **The ladder is built from chord tones
-  only:** `chordLadder(notes, tones)` skips a bridge tone, so the chairs and the pitch step never land on one.
+- **Slots 5 to 7 are for colour and passing tones** (Crawford 2026-12-09, plan Tasks 38a and 38b; they were voice-led
+  to the nearest chord tone until then, and gathered onto one note). Each back slot, on a draw of its own under
+  `BACK_KEPT_ODDS` (one half), keeps the note it held in the chord before where the new chord has that note among its
+  own; the slots that do not are picked in turn from what is left, no note twice in slots 5 to 7: the chord's colours
+  first (only its own: a chord at one colour never takes the second), then its passing tones, then its root, third
+  (or fourth) and fifth, each group in an order its song draws. A kept note is spelt as the new chord spells it. A
+  section's first chord keeps from its last (the cycle), so passes flow; a connector's first chord from the chord it
+  leaves; a chord with no predecessor (a pinned progression read alone, a test fixture) keeps nothing. The draws, a
+  keep and a pick a back slot, are on the song's own stream `<world>:song:<place>:back:<source>`, its source as the
+  slot order's (§1.16).
+- **A passing tone** (Task 38b) is a note of the scale its chord passes on that is none of its recipe's tones, and
+  not one its recipe takes out (the third of a sus chord, `TAKEN_OUT`). That scale is the key's major scale where the
+  chord is diatonic to its key (`I`, `Isus`, `ii7`, `iii7`, `IV`, `V`, `V7`, `vi7`; Task 38c, Crawford 2026-12-09:
+  "keep passing tones in the key for diatonic chords"), else the chord's own (`passingScale`). At most one of a chord's passing tones sits a half step from another of
+  its notes (a rub); a note off the scale (E♭ over C major) is never one. Marked off the chord (`tones` false), so
+  the ladder and the pitch step skip it; a melody's index 5 to 7 plays it.
+- **Every slot is marked** chord tone or not (`tones: boolean[8]`): a passing tone is not. **The
+  ladder is built from chord tones only:** `chordLadder(notes, tones)` skips the rest, so the chairs and the pitch
+  step never land on one.
 - **Every other note is from its chord's own scale,** by the table above: the sweep's check and a table test. No
   altered chords at launch but `III7`'s flat nine (Gate R3, Crawford 2026-12-08, plan Task 31), which the walk hears as
   the dominant 7 it is built on (`heardAs`, `chordWalk.ts`), so `III7` of one key is `II7` or `V7` of another.
@@ -398,18 +424,25 @@ kind of accidental a row, but a flat ninth keeps its flat over a sharp third (`I
 as the table test holds. The `?debug` line and the sweep print names as spelt; `pitchClass`
 reads either.
 
-### 1.11 The bridge column and the last bar
+### 1.11 The bridge column, struck
 
-- **Written only, never invented.** A move's bridge notes are degrees of the key (`#4`), one to three a move, on a
-  handful of moves. The three first cuts are in §1.4.
-- **Where they sound:** in slots 5 to 7 of the chord being left, for the last bar of its hold only. `chordAt`
-  returns the chord's `leaving` row on that bar: the bridge notes in the back slots (one note fills slot 5, two fill
-  5 and 6, three fill all; the rest keep their voice-led tones), each marked a bridge tone so the ladder skips it.
-- **Gated by the band, not by section type** (Q10): no bridge notes at low; at mid and high as written. **Not under
-  a hold of one bar** (under 80 BPM every bar is a last bar, and a robot's tune would sound slot 7 off key on every
-  bar).
-- A note stored in slot 5 to 7 plays the bridge note at the tune's own sixteenth, not on the last beat: that is the
-  idea's fourth assumption, and the listen judges it at 80 and at 160 BPM.
+There is no bridge column: a chord plays its own eight notes for all of its bars, and a note takes its letter from
+the chord of the measure it sounds in (§1.16). The record:
+
+- **As drafted:** a column written on a move, not a role, as degrees of the key (`IV → V: #4`, `V → vi7: #5`,
+  `I → ii7: #1`), written only, never drawn; gated by the band (none at low; Q10) and not by section type. On the last
+  bar of the leaving chord's hold its bridge notes took back slots 5 to 7, marked off the chord, and none sounded
+  under a hold of one bar (A18).
+- **Built** as drafted at the plan's Task 35 (a leaving row, the bridge note in slot 5; Crawford 2026-12-09), and
+  shown on the `?debug` chord line (Task 36) and in the sweep (Task 37).
+- **Moved** at Task 38d (Crawford 2026-12-10: "Instead of having the raised note as an option to play regularly, it
+  should instead alter any occurrence of the unraised note during the last two beats of the last measure of the first
+  chord"): no slot held a bridge note; on the last two beats of a chord's last bar, at every hold, every note of the
+  plain note's pitch class sounded raised, whoever played it, and Melody Logic gained a clause to allow it.
+- **Struck** at Gate R4 the same day (Crawford 2026-12-10: "i don't like the current idea of bridge notes (the
+  raised half step before certain chords) and want them removed"): the column, the raise, the chord line's
+  ` · leaving` tail and the sweep's `bridge` check removed at the plan's Task 38e, the docs at Task 39b, and Melody
+  Logic's clause with them (§1.16).
 
 ### 1.12 The alike rules
 
@@ -448,12 +481,15 @@ The chord line names the chord playing as the section's written progression read
 matched to what is on screen:
 
 ```
-chord 2/4 · verse in A · ii7 Bm7 · B F# D A E B D F#            place, the label, the role, the name, the notes
-chord 2/4 · verse in A · ii7 Bm7 · B F# D A E B D G# · leaving  the chord's last bar, with a bridge note in slot 7
-chord 1/2 · verseOutro A→D · V7 E7 · E B G# D F# E G# B         a connector, its two keys
-chord held · outro in D · I D · D A F# E B D F# A               in the break: the song's last chord
+chord 2/4 · verse in A · ii7 Bm7 · B F# A D E A E B             place, the label, the role, the name, the notes
+chord 1/2 · verseOutro A→D · bVII G · D G A B E A E B           a connector, its two keys
+chord held · outro in D · vi7 Bm7 · B F# D A D F# A C#          in the break: the song's last chord
 chord -                                                         no song
 ```
+
+As built: the lines are Kryndara's (`12:68`) pinned `verse:A:I-ii7-V-I`, from the shipped code at Task 38e. (From
+Task 36 to Task 38d a chord's last bar ended ` · leaving` with its bridge notes; the tail went with the column,
+§1.11.)
 
 The song line is as today, its pin tail in the new form. The busy line and the seats line are untouched. A tailed
 line wraps past the overlay's 52 columns, as today.
@@ -462,29 +498,35 @@ line wraps past the overlay's 52 columns, as today.
 
 **Read first, then ear.** `npm run sketch:chords` runs `scripts/sketch/chordGrammar.harness.ts`, a harness and not a
 test (it asserts nothing; `npm test` never runs it), over the three preset worlds and the first hundred worlds of the
-121-world grid, under Classic's bands, at one tempo (100 BPM: a hold of 2, so the leaving row shows). It is far too
+121-world grid, under Classic's bands, at one tempo (100 BPM: a hold of 2). It is far too
 long for a terminal, so it writes `scripts/sketch/out/chord-sweep.md` (the folder ignored by git) and prints the
 tallies. Per world, per song (the opener and one setlist), per section:
 
 ```
-song 1 · two-verses · ending outro
-  intro in A · I ii7 V I  (the chorus, plainer)                 A · Bm7 · E · A
-    I    A     A E C# B C# A C# E     bass · fifth · third · ninth · third again · led from A · led from C# · led from E
-    ii7  Bm7   B F# D A D B D F#     bass · fifth · third · seventh · third again · led from A · led from C# · led from E
-  verse in A · vi7 IV I V  · dial 38 mid · key kept
-    vi7  F#m7  ...                   from the first pick
-    IV   D     ...                   move vi7 → IV
-  ↳ verseOutro A→D · ii7 V7  · needed (no move E → Em7)       Bm7 · E7
-    V7   E7    E B G# D F# E G# B    ... · leaving: E B G# D F# E G# C# (bridge #5 from V → vi7... )
-  chorus in D · I IV vi7 V  · dial 71 high · key moved A→D (one step; shares A)
+song 0 · opener · ending outro
+  intro in D · bVII V IV I · 2 passes · dial 52 mid
+    0  bVII   C        C G E E D D E B          bass · fifth · third · third · ninth · ninth · third · passing tone  I → bVII  1 colour (admits 1 or 2) · distance 2 (admits up to 2)
+    1  V      A        A E B C# C# G E B        bass · fifth · ninth · third · third · passing tone · fifth · ninth  bVII → V  1 colour (admits 1 or 2) · distance 1 (admits up to 2)
+    …
+  ↳ chorusIntro in D · V Isus · needed (no move D → D)
+    0  V      A        A E F# B C# A E F#       bass · fifth · sixth · ninth · third · root · fifth · sixth  I → V  2 colours (admits 2) · distance 1 (admits up to 3)
+    1  Isus   Dsus     A D G E B A E B          fifth · root · fourth · ninth · sixth · fifth · ninth · sixth  V → Isus  2 colours (admits 2) · distance 0 (admits up to 3)
+  chorus in D · I bVII I bVII · 3 passes · dial 72 high · key kept
+    …
+  ↳ chorusOutro in D · IV ii7 · needed (no move C → F#m7)
 ```
 
-Every row's eight notes with the reason on each slot (skeleton, the ninth, voice-led from G, bridge from the move),
-every chord with the move it came from, every connector marked and its reason (`needed`, `breath`, `lifted`,
-`borrowed`), every fallback marked. Then the checks, counted and listed by world when they fail:
+As built: Kryndara's (`12:68`) opener from the shipped sweep at Task 40 (the `bV7` strike), in place of the draft's
+sketch. The section line carries its dial and band, the chord line its colours and distance beside what its section
+admits (Task 37), and a slot's reason names what it plays: a recipe tone, `bass`, `third again`, `passing tone` or
+`off the chord`. `Isus`'s `fifth · root` is its root and fifth swapped by the slot order (§1.16). (From Task 37 to Task 38d a
+chord whose move had a bridge note printed a leaving line under it; it went with the column, §1.11.)
 
-- every chord-tone slot is in its chord's scale and is one of its chord tones; every bridge tone is written in the
-  table for that move;
+Every row's eight notes with the reason on each slot, every chord with the move it came from, every connector marked
+and its reason (`needed`, `breath`, `lifted`, `borrowed`), every fallback marked. Then the checks, counted and listed
+by world when they fail:
+
+- every chord-tone slot is in its chord's scale and is one of its chord tones;
 - every move of every walk is in the table; every section of more than one pass cycles; every join is direct or
   connected;
 - every key move is within its band and shares a chord; four to five distinct notes a row; no `X X`.
@@ -497,7 +539,7 @@ connectors a song (needed, breath), key changes a song, fallbacks; worlds with n
 with each row's eight notes labelled skeleton · colours · back ("as written") and the checks that already hold; the
 walk slice adds the labels, the moves, the connectors, the keys and the tallies, the rows marked `row 4 transposed
 +9`; the recipe slice adds the reason on every slot and the scale check; the dial slice adds each section's dial and
-band, the colours and distance admitted, and the bridge tones.
+band, the colours and distance admitted (and the bridge notes, until they were struck: §1.11).
 
 **Crawford reads hundreds of worlds on paper and strikes a reason, not a note:** a move off a role's list, a role's
 tag, a recipe line, a band's edge. Each strike is a change to the table or a constant, on the slice's branch, and
@@ -514,11 +556,23 @@ of the measure it sounds in." Proposed:
 
 > Melodies must store note indices (0..7), never literal pitch strings. A progression is a key and roles (roman
 > numerals relative to that key) and a section stores its progression, never a letter; a chord's eight notes are
-> worked out from its role, its key and the chord before it by the voicing recipe when the song is, never written by
-> hand, saved or linked; a note takes its letter from the chord of the measure it sounds in.
+> worked out from its role, its key, the chord before it and the draws its song makes for its slots by the voicing
+> recipe when the song is, never written by hand, saved or linked; a note takes its letter from the chord of the
+> measure it sounds in.
 
 The day sentence that follows is untouched. A documented change to the guardrail, not a relaxing of it: the thing a
-progression may store moves from a row number to a key and a role; a letter is still never stored.
+progression may store moves from a row number to a key and a role; a letter is still never stored. The slot order
+(Crawford 2026-12-09, Task 36a) joined the inputs on his word: a chord's five front tones are laid in an order its
+song draws on its own streams, so a melody's index 0 is the root most of the time, not always; the order is worked
+out when the song is, never saved or linked. The back slots' draws (Crawford 2026-12-09, Tasks 38a and 38b) widened
+"the order its song draws for its slots" to "the draws its song makes for its slots", on his word: each of slots 5 to
+7 keeps the note it held in the chord before on a draw, and the rest are drawn from the chord's colours, passing
+tones and root, third and fifth (§1.9). The bridge note's raise (Crawford 2026-12-10, plan Task 38d) added the last
+clause on his word: a bridge note no longer takes a back slot for its chord's last bar; on that bar's last two beats,
+every note that would sound as the note the bridge note raises (`#4`'s plain fourth) sounds raised instead, so a
+note's letter reads the beat as well as the measure (§1.11). At Gate R4 (Crawford 2026-12-10, plan Task 38e) he
+struck the bridge notes ("i don't like the current idea of bridge notes ... and want them removed"), and the clause
+went with them, on his word: a note's letter reads the measure alone again.
 
 ### 1.17 What does not change
 
@@ -547,7 +601,8 @@ scripts/sketch/out/.gitignore            # NEW: the folder ignored
 package.json                             # + "sketch:chords"
 
 # Slice 2: walk
-src/data/chordRoles.ts                   # NEW: ROLES (the table, §1.4), KEYS (§1.3), the bridge column (§1.11)
+src/data/chordRoles.ts                   # NEW: ROLES (the table, §1.4), KEYS (§1.3) (and the bridge column, since
+                                         #   struck: §1.11)
 src/engine/chordWalk.ts                  # NEW, pure: keys (sharesChord, keyMove), walkOf, connectorOf, the written
                                          #   form (parseWritten, labelOf), transposeRow (the stepping stone)
 src/types/song.ts                        # Progression → Written { key, roles }; SongSection gains written, chords,
@@ -556,7 +611,7 @@ src/data/songTables.ts                   # PROGRESSIONS go; SHAPES reshaped (§1
 src/engine/songForm.ts                   # the walks and joins replace the deal; songOf(worldKey, i, pin?, bands?);
                                          #   chordAt in place of chordRowAt; the pin's new parts; sameSong on labels
 src/engine/harmonySystem.ts              # HARMONY_PALETTES, chordRow, CHORD_ROW_COUNT go; chordLadder(notes, tones)
-src/engine/AudioEngine.ts                # stepNotes reads chordAt(...).notes (the leaving row on a last bar)
+src/engine/AudioEngine.ts                # stepNotes reads chordAt(...).notes
 src/utils/debugParams.ts                 # parsePinParam keeps type:rest; the form parses the rest (§1.13)
 src/components/debug/hudLines.ts         # the chord line (§1.14); the song line's pin tail
 src/systems/catalogueRun.ts              # the deal rows go; lengths, roll, endings, break stay
@@ -573,16 +628,14 @@ src/engine/companySeats.ts, audioEngine/melodyRegistry.ts, AudioEngine.ts
                                          #   exists only once the recipe does, so here and not in the walk slice)
 
 # Slice 4: dial
-src/engine/songForm.ts, chordWalk.ts     # dialOf (§1.6); the bands on distance, colours, key moves and breath;
-                                         #   the leaving row (§1.11)
-src/data/chordRoles.ts                   # the bridge column read
+src/engine/songForm.ts, chordWalk.ts     # dialOf (§1.6); the bands on distance, colours, key moves and breath
 src/engine/AudioEngine.ts, components/debug/hudLines.ts, AudioDebugHud.tsx, systems/lifecycleSim.ts
                                          # every chord read hands the theme's bands in (stepNotes' chord env has
                                          #   none today, line ~1060, though its seats' env at ~991 does: the plan's
                                          #   finding; without it a theme's sections would play Classic's chords)
 
 # Docs (each slice updates what it changed)
-docs/HARMONY_SYSTEM.md                   # the recipe, the ladder, spelling, the bridge column; the table goes
+docs/HARMONY_SYSTEM.md                   # the recipe, the ladder, spelling; the table goes
 docs/SONG_SYSTEM.md                      # keys, the walk, the dial, the joins, the shapes, the pin, the lines, the sweep
 docs/MELODY_SYSTEM.md                    # the ladder from chord tones
 docs/ROBOT_LIFECYCLE.md                  # the shapes without small sections; connectors as borrowers
@@ -614,8 +667,8 @@ overlay are untouched.
 - A progression stores a key and roles, never a letter (§1.16). A chord's letters are worked out in `songOf` and
   memoised, never saved, linked or hand-written. Nothing of the music is stored on the locale beyond today's laid
   section.
-- Every non-bridge note is a chord tone of its chord's name, in its chord's scale; a bridge tone comes only from the
-  written column.
+- Every chord-tone slot plays a tone of its chord's name, in its chord's scale; a passing tone is in the scale its
+  chord passes on (§1.9).
 - Chords change on bar lines by the hold; a connector is counted in measures like any section; nothing musical is
   timed off the transport.
 - Every user-facing string in `src/content/`. (This phase adds none: the overlay and the sweep are dev text.)
@@ -624,7 +677,7 @@ overlay are untouched.
 
 **Ask first**
 
-- Adding, striking or retagging a role, a move or a bridge note after Gate R has read it: the table is his to
+- Adding, striking or retagging a role or a move after Gate R has read it: the table is his to
   strike, Claude's to draft.
 - A new quality or recipe; minor keys; a sixth scale.
 - A fourth key move in a song, a connector longer than 4 chords, a fifth shape, a tenth section type.
@@ -640,8 +693,7 @@ overlay are untouched.
 
 - `setTimeout`, `setInterval`, `requestAnimationFrame` or `queueMicrotask` for any of this timing.
 - A Tone synth, a timeline or a running count for any of it, or any state a jump to a measure could not rebuild.
-- Generated chromatic approach tones, altered chords, or a note outside the chord's scale that is not a written
-  bridge tone.
+- Generated chromatic approach tones, altered chords, or a note outside the scale its chord passes on.
 - A required chord anywhere: no rule that a section starts on `I`, that a song ends in C or that a connector passes
   through any named chord.
 - A hand-written progression as row numbers, a mood tag, a tag filter.
@@ -678,9 +730,6 @@ export interface Role {
   ends: boolean;
 }
 
-/** A move's written bridge notes (spec §1.11): degrees of the key, as written (`#4`), one to three. */
-export const BRIDGE_NOTES: Readonly<Record<`${string}>${string}`, readonly string[]>>;
-
 // src/types/song.ts
 
 /** A written progression (spec §1.3): a key and roles, never a letter. */
@@ -695,9 +744,7 @@ export interface BuiltChord {
   role: string;
   name: string;                 // 'Bm7'
   notes: EighthNotes;           // as spelt (§1.10)
-  tones: readonly boolean[];    // slot is a chord tone (true) or a bridge tone (false)
-  /** The row played on the chord's last bar, where the move out has bridge notes and the hold is 2 or 4 (§1.11). */
-  leaving?: { notes: EighthNotes; tones: readonly boolean[] };
+  tones: readonly boolean[];    // slot is a chord tone (true) or a passing tone (false)
   /** The move it came from, for the sweep and the line: 'first pick' or 'vi7 → IV'. */
   from: string;
 }
@@ -728,15 +775,17 @@ export function labelOf(type: SectionType, written: Written): string; // 'verse 
 
 // src/engine/harmonySystem.ts
 
-/** Eight notes for `role` in `key` at `colours` (1 or 2), the back slots led from `before` (spec §1.9). Pure. */
-export function voiceChord(role: Role, key: KeyName, colours: 1 | 2, before?: BuiltChord): BuiltChord;
+/** Eight notes for `role` in `key` at `colours` (1 or 2), the front in `order`, the back slots kept from `before`
+ *  and picked on `back` (spec §1.9, §1.16). Pure. As built (§8): a role's name, not a Role; `order` and `back` added;
+ *  no `from` (the walk names the move). */
+export function voiceChord(role: string, key: KeyName, colours: 1 | 2, before?: Pick<BuiltChord, 'notes'>, order?: readonly number[], back?: BackDraws): Omit<BuiltChord, 'from'>;
 export function chordLadder(notes: readonly string[], tones?: readonly boolean[]): number[];
 
 // src/engine/songForm.ts
 
 export function songOf(worldKey: string, songIndex: number, pin?: SongPin | null, bands?: SongBands): Song;
-/** The chord `measure` plays (spec §1.9, §1.11): the section's chord by the hold, its leaving row on its last bar. */
-export function chordAt(song: SongState | undefined, measure: number, env: SongEnv): BuiltChord & { leaving: boolean };
+/** The chord `measure` plays (spec §1.9): the section's chord by the hold, its own notes on every bar. */
+export function chordAt(song: SongState | undefined, measure: number, env: SongEnv): BuiltChord;
 ```
 
 | Stream | Draws |
@@ -762,16 +811,18 @@ keeps its chords when it comes round.
 **`chordRoles.test.ts`** (new) — every role's name is its own; every `next` names a role; every role is reachable from
 every other within three moves in one key (the connector search can always finish); at least one role tagged for
 each of intro, verse, chorus, bridge and outro at distance 0 or 1 (a low-band walk can always start); every bridge
-column key names a move the table allows; the four ends roles exist.
+column key names a move the table allows (until the column was struck, §1.11); the four ends roles exist.
 
 **`harmonySystem.test.ts`** — the twelve-row pins go with the table. The recipe: for every role in every key at one
 and two colours, eight names, one kind of accidental, four or five distinct notes, every chord-tone slot in the
 chord's scale and one of its tones, slots 0 to 2 the root, fifth and third (fourth for sus); `I` in C at two colours
 is `C G E D A …` with the back slots root, third, fifth when led from nothing; voice-led back slots: from C major to
-G major slot 5 (C) goes to B, not G (the nearest tone, ties downward); a chord with a bridge note has that slot
-marked a bridge tone and its leaving row holds it; `chordLadder` skips bridge tones. Spelling: `Gb` major is
-`Gb Bb Db`, `F#m7` is `F# A C# E`, `B` is `B D# F#`, `Ab7` flats throughout. Mutants: ties upward; a bridge tone on
-the ladder; the colour slot reading the wrong degree.
+G major slot 5 (C) goes to B, not G (the nearest tone, ties downward). (As built, §8: the voice-led back slots went
+at Task 38a; the tests hold the back slots kept and picked, the passing tones and the slot order, and `I` in C with
+nothing before is `C G E D A D A F`.) `chordLadder` skips a slot marked off the chord. (The bridge column's tests,
+built at Tasks 35 and 38d, went with it at Task 38e: §1.11.) Spelling: `Gb` major is `Gb Bb Db`, `F#m7` is
+`F# A C# E`, `B` is `B D# F#`, `Ab7` flats throughout. Mutants: ties upward; a marked slot on the ladder; the colour
+slot reading the wrong degree.
 
 **`chordWalk.test.ts`** (new) — `walkOf`: every move in the table; no immediate repeat; roles tagged for the type
 within the band only; a cycle when asked; the fallback after `WALK_REDRAWS_MAX` on a fixture table with no cycle;
@@ -797,21 +848,20 @@ their ids; every drawn type has a cast row and a map row; the small types keep t
   chord leads to the arriving first; a connector's type follows §1.7's naming; two choruses in a row have none; a
   connector borrows and lays no groups (laid, it has its neighbour's groups).
 - `songOf` with other bands gives other chords on the same draws; Classic's with none. `chordAt`: round the
-  section's chords by the hold; the leaving row on a chord's last bar at a hold of 2 and 4 and never at 1; the held
-  chord in the break; a connector's chords in their bars; the forecast and the live read agree on a bar past the
+  section's chords by the hold, its notes its own on every bar; the held chord in the break; a connector's chords in their bars; the forecast and the live read agree on a bar past the
   section.
 - The pin: a typed progression plays in every section of its type, voiced at the section's dial; a typed illegal
   move plays and is named by `pinFaults`; a typed connector is forced at its joins; an unknown key or role is
   ignored and named; an env with no pin is the world's own. Mutants: the memo keyed on the world alone (bands
-  ignored); the leaving row on every bar; the connector's chords counted twice in the map's spacing.
+  ignored); the connector's chords counted twice in the map's spacing.
 - Streams: a redraw of the chorus's walk leaves the slot's passes, ending and doubling unchanged (mutant: the walk
   drawn from the slot's stream).
 
-**`companySeats.test.ts`** — a chair never lands on a bridge tone: with a leaving row whose slot 7 is a bridge tone
+**`companySeats.test.ts`** — a chair never lands on a slot marked off the chord: with a mask whose slot 7 is marked
 the ladder has one rung fewer, and `chairSlot` steps over it.
 
-**`AudioEngine.test.ts`** — `stepNotes` pitches a note from `chordAt(...).notes` for its measure, the leaving row's
-on a last bar, and the first chord of a new section on its first bar; `chordRow` is not imported.
+**`AudioEngine.test.ts`** — `stepNotes` pitches a note from `chordAt(...).notes` for its measure, and the first chord
+of a new section on its first bar; `chordRow` is not imported.
 
 **`chordSweep.test.ts`** (new) — the sweep's checks on a fixture song pass and fail where they should (a note off the
 scale, a move off the table, a join neither direct nor connected); the tallies count a fixture world's connectors,
@@ -824,8 +874,8 @@ always-on rows (every bar of a section has somebody out, nobody in a gap) hold o
 **`debugParams.test.ts`** — a part `verse:A:I-ii7-V-I` keeps `verse` and `A:I-ii7-V-I`; a connector type part; the
 old `type:id` form is just a value the form will not know.
 
-**`hudLines.test.ts`** — the chord line on a drawn section, a leaving bar, a connector and the break, as §1.14; the
-song line's pin tail in the new form.
+**`hudLines.test.ts`** — the chord line on a drawn section, a connector and the break, as §1.14; the song line's pin
+tail in the new form.
 
 ### 5.2 Checks
 
@@ -843,8 +893,9 @@ array read.
 
 **In the browser,** on the dev server with `?debug`, on Kryndara (12, 68) after the dial slice: a world's own songs
 through a key change and a connector, the chord line read against the sweep's page for that world; `?pin=` with a
-typed verse and a typed connector; a tempo drag across a hold edge (79 → 80 BPM) to hear the leaving row arrive; a
-theme change.
+typed verse and a typed connector; a tempo drag across a hold edge (79 → 80 BPM); a theme change. (The drag was
+drafted to hear the leaving row arrive; with the bridge column struck, §1.11, it checks only that a section keeps
+the hold it was laid at.)
 
 ### 5.4 Gates (stop)
 
@@ -854,13 +905,15 @@ theme change.
 - **Gate R, after each slice (the read).** The sweep rerun on the slice's branch; he reads the three preset worlds
   and as many of the hundred as he likes and strikes reasons. The strikes are made on the branch and the sweep rerun
   until it reads clean to him; then the PR. Four reads. The walk slice's read is the one that judges the table and
-  the joins; the recipe slice's the voicings; the dial slice's the bands and the bridge notes.
+  the joins; the recipe slice's the voicings; the dial slice's the bands (and the bridge notes, struck at it:
+  §1.11).
 - **Gate L, the listen (101's done line, carried over).** With all four slices on `main`: the three preset worlds
   (Kryndara 12, 68; Vessport Null −84, 131; Halcyon Drift 143, −57) pass the twenty-minute listen with whatever they
   draw, on one phone too. **It passes if no note clashes with its chord, no chord makes no sense after the one
   before, a chorus is heard to return as itself, a key change reads as an event and not a lurch, a connector reads
-  as a join and not a stall, and a bridge note at 80 and at 160 BPM reads as a lead-in.** With it, by ear: the
-  bands, the kept-key odds, the breath odds, the intro and outro odds.
+  as a join and not a stall.** (Drafted with a sixth, a bridge note at 80 and at 160 BPM reading as a lead-in,
+  struck with the column at Gate R4: §1.11.) With it, by ear: the bands, the kept-key odds, the breath odds, the
+  intro and outro odds.
 
 ### 5.5 Success criteria
 
@@ -870,7 +923,7 @@ First cuts; the gates may move any of them.
   time a song comes round (tests).
 - Every chord of every section of the opener and one setlist of the 121 worlds, under Classic and under each of
   the thirteen themes, has every chord-tone slot in its chord's scale and among its chord tones, four or five
-  distinct notes, one kind of accidental; every bridge tone is written in the table (tests, the sweep).
+  distinct notes, one kind of accidental (tests, the sweep).
 - Every move of every walk is in the table; every section of more than one pass cycles; every join is direct or has
   a connector of 2 to 4 chords; no fallback in the 121 worlds under Classic, or each is listed (the sweep).
 - The verse's key is spread over the twelve; the same key is kept at more than half of the joins that could move it;
@@ -880,7 +933,7 @@ First cuts; the gates may move any of them.
 - A chorus's label is the same on every return; verse, chorus and bridge differ by roles (tests).
 - A typed progression plays where it is pinned, voiced by the recipe; off the dev server the query changes nothing
   (tests).
-- The chairs and the pitch step never land on a bridge tone (tests).
+- The chairs and the pitch step never land on a passing tone (tests).
 - Song lengths with connectors are printed beside today's, and anything new over 7 minutes is put to him at the walk
   slice's Gate R (the run).
 - Gate R passed four times with the strikes recorded in the plan's Results; Gate L passed; §2's docs updated;
@@ -903,8 +956,9 @@ First cuts; the gates may move any of them.
   type, `songOf` on walks, `chordAt`, the transposition stone; the intro and outro variants; the pin's new form; the
   chord line; the sweep's new columns; the song run's rows; the docs, **Gate R2**; the recipe and spelling; the
   chord-tone mark and the ladder; the stone removed and the table with it; the docs, **Gate R3**; the dial and the
-  bands; the voice-led back slots; the bridge column and the leaving row; the browser runs; the docs, CLAUDE.md,
-  **Gate R4**; **Gate L**; the archive.
+  bands; the voice-led back slots (as built, the slot order and the back slots kept and picked with their passing
+  tones: §8); the bridge column and the leaving row (as built, a raise on its last two beats, then struck at Gate
+  R4: §1.11, §8); the browser runs; the docs, CLAUDE.md, **Gate R4**; **Gate L**; the archive.
 - One commit per task, in the repo's voice, ending with the session's attribution line.
 - Roadmap 102 is archived after Gate L, and backlog 7 with it.
 
@@ -949,7 +1003,9 @@ them; the sweep is where a strike is made.
 - **A15. Five recipes;** add 9 and 6/9 are the major recipe at one and two colours; the scales (§1.9).
 - **A16. Voice leading ties downward; a section's first chord leads from its last** (§1.9).
 - **A17. The spelling rule** (§1.10).
-- **A18. The bridge column is gated by the band and not under a hold of 1;** three first-cut notes (§1.11).
+- **A18. The bridge column is gated by the band and not under a hold of 1;** three first-cut notes (§1.11). (As
+  built, Task 38d on Crawford's word, 2026-12-10: a hold of 1 raises too, the reason gone with the row. Moot since
+  Gate R4: the column struck, §1.11.)
 - **A19. Verse, chorus and bridge differ by roles string, key ignored; the variants exempt** (§1.12).
 - **A20. The pin's form** `type:key:roles`, roles joined with `-`; a typed illegal move plays with a warning; a typed
   connector is forced (§1.13).
@@ -977,7 +1033,9 @@ Every number below is Claude's. Strike or change any on paper; Gate R reads them
 | Intro as the chorus, plainer | 3 in 4 | `INTRO_VARIANT_ODDS` |
 | Outro as the section before, ended | 3 in 4 | `OUTRO_VARIANT_ODDS` |
 | Roles | 15 (§1.4; 13 until Gate R2) | `ROLES` |
-| Bridge notes | 3 moves (§1.4) | `BRIDGE_NOTES` |
+| Bridge notes (struck at Gate R4, §1.11) | 3 moves (§1.4) | — (`BRIDGE_NOTES` until Task 38e) |
+| Root and fifth swapped; slots 2 to 4 reordered (§1.16, Task 36a) | 0.15; 0.4 | `SLOT_ORDER_ODDS` |
+| A back slot keeps the chord before's note (§1.9, Task 38a) | 1 in 2 | `BACK_KEPT_ODDS` |
 | The sweep's worlds and tempo | the 3 presets + the grid's first 100, at 100 BPM, Classic | — |
 
 ### 7.4 Questions for Crawford
@@ -1029,7 +1087,9 @@ section the chords read; "a band" is low, mid or high on it; "a connector" is th
   in D are alike); the intro and outro variants are meant to match and are exempt. **Default: as drafted.**
 - **Q10. The bridge column.** Gated by the band (none at low) and not by section type; not played under a hold of
   one bar (under 80 BPM); three first-cut notes. The other answers: by type too (a verse never bridges), or at every
-  hold. **Default: as drafted.**
+  hold. **Default: as drafted.** (Kept 2026-12-07; then at every hold, on his "Yes" of 2026-12-10, when the bridge
+  note became a raise on the last two beats, Task 38d. Moot since Gate R4 the same day: the column struck whole,
+  §1.11.)
 - **Q11. The intro and the outro.** 3 in 4 a plainer copy of the chorus (the intro) or of the section before (the
   outro, its last chord swapped to end); 1 in 4 its own walk. **Default: as drafted.**
 - **Q12. The pin's form.** `pin=verse:A:I-ii7-V-I`; a typed move the table does not allow is played with a warning
@@ -1042,3 +1102,122 @@ section the chords read; "a band" is low, mid or high on it; "a connector" is th
 - **Q15. The sweep's worlds.** The three presets and the grid's first hundred, at 100 BPM under Classic, as one
   markdown file in an ignored folder; the tallies printed. Say if you want another tempo, every theme, or the whole
   grid. **Default: as drafted.**
+
+---
+
+## 8. As built
+
+Where the build moved from §§0 to 7, written at the plan's Task 39 (2026-12-09) with slices 1 and 2 merged (PRs #687
+and #688), slice 3 on `feature/chord-recipe` and slice 4 on `feature/chord-dial`, stacked on it. Each item names the
+plan's task, whose own "As built" holds the detail. Gate R4 is not yet read: its strikes come in at the plan's Task 40,
+and Gate L's after the listen. Task 38d (2026-12-10, before his Gate R4 read) moved the bridge note from a slot to a
+raise, and Gate R4's first strike the same day removed the bridge column whole (Tasks 38e and 39b; §8.2), its
+second `bV7` (Task 40; §8.2); the items below say so where they moved them.
+
+### 8.1 The plan's fill-ins (its Open Questions 16 to 27)
+
+Accepted 2026-12-07 with the plan; as built:
+
+- **16. One fixed band, `high`, on slices 2 and 3** (`BAND_UNTIL_DIAL`): as planned, and removed with
+  `COLOURS_UNTIL_DIAL` at Task 33.
+- **17. The bands reach every chord read:** `stepNotes`' env, `HudWorld.bands` (handed in by `AudioDebugHud`) and the
+  song sim (`lifecycleSim.ts`), Task 32.
+- **18. `DialBand`** names the three bands.
+- **19. The memos:** the setlist's draws on the world's key alone; a built song on the key, its slot, the bands' seven
+  values and the pin's JSON, in one memo of at most 256 songs, emptied when full (`songMemo`, Task 32, in place of
+  the pinned songs' own memo). A slot's look-alike check builds its songs under Classic's bands.
+- **20. The stone spelt by the key's side alone:** as planned, and gone with the stone (Task 26).
+- **21. A connector is a `SongSection` with `connector` set,** and one field past §4: `switched: { from, at }` on a
+  connector searched between two keys, its first `at` roles read in the leaving key (Task 14).
+- **22. `chordAt` with no song** plays `I` in C: the stone's, then the recipe's at two colours (`NO_SONG_COLOURS`).
+- **23. The ladder's mask** landed in the recipe slice (Task 27); the pitch step's at Task 35.
+- **24. `lifecycleSim.ts` and `busyRun.ts`** were not changed in the walk slice; `lifecycleSim.ts` gained the bands
+  at Task 32 (item 17).
+- **25. Gate R1 a baseline read** with no strikes: so read (Results, "Gate R1").
+- **26. Pinned worlds moved** at Tasks 13, 26 and 33, each named in its task, again at Tasks 34 to 38c where a
+  chord's notes moved, and at Task 40 where the walks did.
+- **27. Settled the other way** (Task 28): the sweep reads each slot's reason off the note it plays against the
+  recipe's named tones (`chordTones`), not from a return of `voiceChord`'s.
+
+### 8.2 What the gates struck
+
+- **Gate R1** (2026-12-07): a baseline, nothing struck.
+- **Gate R2** (Crawford, 2026-12-08; the plan's Task 23): two roles added, `bV7` and `III7`, with the moves into them
+  and `VI → II7` and `Isus → bVII` (fifteen roles; §1.4 updated; `bV7` went at Gate R4); `WALK_CHORDS`' verse and
+  chorus from 4 to 8 to 4 to 6; the song run's `WORKED_CHORDS` removed; `pinFaults` names a pinned part that comes
+  round on a move the table lacks, still played. Q13 given (CLAUDE.md's Melody Logic, §1.16) and Q14 (the writing sheet deleted).
+- **Gate R3** (Crawford, 2026-12-08; Task 31): `III7` a dominant 7 flat 9, a sixth quality (`dominant7b9`, phrygian
+  dominant, named `7b9`). Kept: the major recipe's 6/9, the spellings, the chairs' rule. With it, Claude's two: the
+  walk hears `dominant7b9` as `dominant7` (`heardAs`), so no walk moved; a flat ninth keeps its flat over a sharp
+  third.
+- **Gate R4** (Crawford, 2026-12-10, his read under way; the plan's Checkpoint F): first, **the bridge column struck
+  whole** ("i don't like the current idea of bridge notes (the raised half step before certain chords) and want them
+  removed"). The column, its raise on a chord's last two beats, the chord line's ` · leaving` tail and the sweep's
+  `bridge` check removed (Task 38e), the docs brought to none (Task 39b), and Melody Logic's clause with them, on his
+  word (§1.11, §1.16). No chord's notes moved: since Task 38d a bridge note took no slot. Second, **`bV7` struck**
+  ("the tritone sub works in blues and jazz but not here"): its row and the four moves into it (§1.4), the plan's
+  Task 40. Every walk through `I`, `ii7`, `IV` or `II7` draws from one target fewer, so the songs moved, and the
+  sweep's 749 passing tones off the key fell to 390. The rest of his read is to come.
+
+### 8.3 Where the build moved, by section
+
+- **§0, the stepping stone** (Task 11): built with three corrections to its row map (`bIII` row 9 moved to its root
+  first, `V7` keeping its seventh, `IV` on row 4 moved down) and gone whole with the recipe slice (Task 26). §2's
+  `songForm.ts` work was split at Task 23's review: the walks, the joins and the chords are in `songWalks.ts`.
+- **§1.4, the roles table** (Task 5): `I → VI` and `vi7 → II7` added so `VI` and `II7` can be reached at all. **§1.7,
+  sharing a chord** (Task 6): on this table every pair of the twelve keys shares one (the borrowed roles tie far keys
+  together), so the filter excludes nothing and the band's steps alone decide a key move.
+- **§1.5, the walk** (Task 7): a try is drawn again on any chord with nowhere to go, not only the cycle's last.
+- **§1.6, the dial** (Tasks 32, 33): the ending chorus reads the outro's place and lean (it winds the song down); a
+  type's walk and key move read **the lowest band among the shape's sections of that type** (`walkBand`), since a type
+  is walked once a song; a type the shape lacks reads `high`; a section's colours are its own band's, the mid band's one
+  or two drawn once a type a song on its walk stream (`colourDraw`); a copy (an intro playing the chorus's, an outro
+  playing the section before's, the ending chorus) keeps its source's roles past its own band; a connector stands at
+  the dial, band and colours of the section it leads into. **A theme changed during a pause reaches the playing
+  section's chords at once,** not from the next section laid as §1.6 and §1.17 say: `chordAt` reads the song in the
+  env's bands on every bar and a laid section keeps only its place, so where the new bands lay other connectors that
+  place names another section (seen at Task 38: Classic's connector's bars played as Float's last chorus). Making it
+  as written needs a laid section to remember its bands, a field on the saved `SongState`: not made, his call.
+- **§1.7, the joins** (Tasks 9, 10, 14): the search goes by length, two chords, then three, then four; a one-chord path
+  is never written; `connectorTypeOf` names none after an outro or a connector. At the low band nothing leads to
+  `bIII`, so a pinned join into one never breathes there.
+- **§1.9, the recipe** (Tasks 24, 25): `voiceChord` returns `Omit<BuiltChord, 'from'>` (the walk names the move) and a
+  name has no space (`Abmaj7`). A dominant 7 on D♭ or C♯ has no clean spelling by §1.10: the key's side is taken and
+  the awkward note named plainly (kept at Gate R3).
+- **§1.9 and §1.16, the slot order** (Task 36a; Crawford 2026-12-09): not in the draft. A chord's root and fifth swap
+  on a draw under `SLOT_ORDER_ODDS.rootFifth` (0.15) and its slots 2 to 4 take another order under `.upper` (0.4), the
+  one that keeps the most of the chord before's notes in place ("pick the switch", his second note). The draws are on
+  `<world>:song:<place>:order:<source>`; a copy draws on its source's. §1.16's guardrail sentence was widened on his
+  word, and a chord's name reads its root off its role, not slot 0.
+- **§1.9, the back slots** (Tasks 34, 38a, 38b, 38c): built voice-led as drafted (Task 34: each to the tone nearest
+  the note the slot held, ties down), they gathered onto one note (Task 38's sweep: 505 chords, 117 sections with
+  every chord so). Crawford replaced them: **kept and picked** (Task 38a: a slot keeps the note before under
+  `BACK_KEPT_ODDS`, 0.5, where the new chord has it; the rest picked, the colours first, then root, fifth and third; no
+  note twice; draws on `<world>:song:<place>:back:<source>`), then **passing tones** between the colours and the triad
+  (Task 38b: a scale note off the recipe, not the quality's taken-out note, `TAKEN_OUT`; at most one rub; marked
+  `false`), drawn **in the key for a diatonic chord** (Task 38c, `passingScale`). So `V` at one colour plays two
+  passing tones, and `III7`'s flat thirteenth keeps its flat beside sharps.
+- **§1.9, the cycle** (Tasks 34, 38a): a section's chords are gone round until its first chord comes back as it went
+  in, front and back; the settled first is the one led from the last. A cycle that never settles plays its first
+  chord with nothing kept (23 of the grid's 2,110 drawn sections). **Not built:** the description's "a section's first
+  chord after a connector led from the connector's last"; a section has one first chord for all its passes, led from
+  its own last. His call.
+- **§1.11, the bridge column** (Tasks 35, 36, 37, 38d, 38e): built at Task 35 as drafted, a row with the bridge note
+  in slot 5 (Crawford 2026-12-09) for the whole last bar and none at a hold of 1, laid on a built song (a section's
+  last chord leaving twice, round its cycle and out on its last pass); **replaced at Task 38d** (Crawford
+  2026-12-10) by a raise of the plain note on the last two beats of the last bar, at every hold; **struck whole at
+  Task 38e** (Gate R4, the same day). §1.11 keeps the record.
+- **§1.13, the pin:** a pinned section plays at its own band's colours; the band's distance does not bind it.
+- **§1.14, the chord line** (Tasks 17, 36, 38e): the section's type and key, not its whole label; a connector in one
+  key reads as a drawn section (`chorusIntro in D`). The line and `chordAt` read one rule, `chordInSection`. (Its
+  ` · leaving` tail, Tasks 36 to 38d, went with the bridge column.)
+- **§1.15, the sweep** (Tasks 1 to 3, 19, 28, 37, 38a, 38b, 38e): the spelling check reads each name, then the
+  recipe's row-wide rule; a fallback walk is carried on the song so the sweep can mark it (`SongSection.fallback`,
+  Task 19); fifteen checks, the draft's and `distance`, `colours` (Task 37), `back` (Task 38a) and `passing` (Task
+  38b). Task 37's `ladder` went with the leaving row at Task 38d, and its `bridge` with the column at Task 38e, with
+  the leaving lines and the leaving bars' tally. A drawn section's roles are checked against its walk's band. The
+  tallies gained sections by band, chords by slot order, back slots kept and passing tones by quality.
+- **§5.3, the cost** (A25, no bar): `songOf` for a world's opener and setlist about 2.1 ms (2.6 times the recipe
+  slice's), the chord a step reads about 1.5 µs a world at a time; the back slots add about 15 % on a world's songs.
+  `songForm.test.ts`'s 3,000-key sweeps take a 30 s timeout (Task 38a); `companySeats.worlds.test.ts`'s ladder sweep
+  runs at the 5 s default's edge in a full run (Task 38b), not changed.

@@ -48,9 +48,12 @@ const laid = (index: number, start: number, bars: number, map: number[], take: n
 
 const gap = (index: number, start: number, bars: number): LaidSection => laid(index, start, bars, [], 0, []);
 
+/** The dial reading a hand-laid section carries: the plainest (the run reads no band and no colours). */
+const PLAIN_DIAL = { dial: 0, band: 'low', colours: 1 } as const;
+
 const song = (shapeId: string, types: SectionType[]): Song => ({
   shapeId,
-  sections: types.map((type) => ({ type, written: { key: 'C', roles: [] }, chords: [], passes: 1 })),
+  sections: types.map((type) => ({ type, written: { key: 'C', roles: [] }, chords: [], passes: 1, ...PLAIN_DIAL })),
   ending: 'outro',
 });
 
@@ -262,10 +265,10 @@ const E = (() => {
   const shapeF = (ending: 'thin' | 'fade'): Song => ({
     shapeId: 'shape-f',
     sections: [
-      { type: 'chorus', written: { key: 'C', roles: [] }, chords: [], passes: 1 },
-      { type: 'verse', written: { key: 'C', roles: [] }, chords: [], passes: 1 },
-      { type: 'chorus', written: { key: 'C', roles: [] }, chords: [], passes: 1 },
-      { type: 'chorus', written: { key: 'C', roles: [] }, chords: [], passes: 1, ending },
+      { type: 'chorus', written: { key: 'C', roles: [] }, chords: [], passes: 1, ...PLAIN_DIAL },
+      { type: 'verse', written: { key: 'C', roles: [] }, chords: [], passes: 1, ...PLAIN_DIAL },
+      { type: 'chorus', written: { key: 'C', roles: [] }, chords: [], passes: 1, ...PLAIN_DIAL },
+      { type: 'chorus', written: { key: 'C', roles: [] }, chords: [], passes: 1, ending, ...PLAIN_DIAL },
     ],
     ending,
   });

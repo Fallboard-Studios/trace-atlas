@@ -15,6 +15,9 @@ export type Quality = 'major' | 'major7' | 'minor7' | 'dominant7' | 'dominant7b9
 /** The dial's three bands (spec §1.6). Not `Band`: a theme's ranges (`getBand`, `SongBands`) already own that word. */
 export type DialBand = 'low' | 'mid' | 'high';
 
+/** The three bands from the plainest up: the order a walk's lowest band is read in and the sweep lists them. */
+export const BAND_ORDER: readonly DialBand[] = ['low', 'mid', 'high'];
+
 /** The section types a walk is drawn for (spec §1.4's "Sections"); the four small types are connectors, which may use
  *  any role. */
 export type DrawnType = 'intro' | 'verse' | 'chorus' | 'bridge' | 'outro';
@@ -41,7 +44,8 @@ export const KEYS: readonly KeyName[] = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', '
 
 const ALL: readonly DrawnType[] = ['intro', 'verse', 'chorus', 'bridge', 'outro'];
 
-/** The roles table (spec §1.4, first cut): fifteen roles, three to ten targets each. The chord in each comment is
+/** The roles table (spec §1.4, first cut): fourteen roles, three to nine targets each (`bV7`, the tritone
+ *  substitution, struck at Gate R4). The chord in each comment is
  *  the role in C, for reading only. */
 export const ROLES: readonly Role[] = [
   /** C */
@@ -51,7 +55,7 @@ export const ROLES: readonly Role[] = [
     quality: 'major',
     distance: 0,
     sections: ALL,
-    next: ['ii7', 'iii7', 'IV', 'V', 'V7', 'bV7', 'vi7', 'bVII', 'Isus', 'VI'],
+    next: ['ii7', 'iii7', 'IV', 'V', 'V7', 'vi7', 'bVII', 'Isus', 'VI'],
     ends: true,
   },
   /** C sus (F over C) */
@@ -63,7 +67,7 @@ export const ROLES: readonly Role[] = [
     quality: 'minor7',
     distance: 1,
     sections: ALL,
-    next: ['V', 'V7', 'bV7', 'IV', 'I', 'iii7', 'bVII'],
+    next: ['V', 'V7', 'IV', 'I', 'iii7', 'bVII'],
     ends: false,
   },
   /** Em7 */
@@ -83,7 +87,7 @@ export const ROLES: readonly Role[] = [
     quality: 'major',
     distance: 1,
     sections: ALL,
-    next: ['I', 'V', 'V7', 'bV7', 'ii7', 'vi7', 'bVII', 'Isus'],
+    next: ['I', 'V', 'V7', 'ii7', 'vi7', 'bVII', 'Isus'],
     ends: true,
   },
   /** G */
@@ -98,8 +102,6 @@ export const ROLES: readonly Role[] = [
   },
   /** G7 */
   { name: 'V7', degree: 7, quality: 'dominant7', distance: 1, sections: ALL, next: ['I', 'vi7', 'bVI'], ends: false },
-  /** G♭7, the tritone substitution for G7 */
-  { name: 'bV7', degree: 6, quality: 'dominant7', distance: 1, sections: ALL, next: ['I', 'vi7', 'bVI'], ends: false },
   /** Am7 */
   {
     name: 'vi7',
@@ -157,7 +159,7 @@ export const ROLES: readonly Role[] = [
     quality: 'dominant7',
     distance: 2,
     sections: ['bridge', 'chorus'],
-    next: ['V', 'V7', 'bV7', 'IV'],
+    next: ['V', 'V7', 'IV'],
     ends: false,
   },
   /** E7b9, the secondary dominant of vi7, with its flat nine (Gate R3) */
@@ -171,13 +173,6 @@ export const ROLES: readonly Role[] = [
     ends: true,
   },
 ];
-
-/** A move's written bridge notes (spec §1.11, first cuts): degrees of the key, as written (`#4`), keyed `from>to`. */
-export const BRIDGE_NOTES: Readonly<Record<`${string}>${string}`, readonly string[]>> = {
-  'IV>V': ['#4'],
-  'V>vi7': ['#5'],
-  'I>ii7': ['#1'],
-};
 
 const BY_NAME: ReadonlyMap<string, Role> = new Map(ROLES.map((r) => [r.name, r]));
 

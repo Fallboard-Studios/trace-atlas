@@ -240,6 +240,17 @@ describe('the song sim (roadmap 97 Task 26)', () => {
     }
   });
 
+  it('buildSongSimRoster starts on the song and section a pin names, as the start does (CHORD_GRAMMAR Task 40a)', () => {
+    for (const { x, y } of FEW_COORDS) {
+      const env = { bpm: 60, worldKey: `${x}:${y}`, pin: { progressions: {}, song: '2', section: '3' } };
+      const { roster, song } = buildSongSimRoster(simNoiseMap(x, y), env);
+      expect(song.songIndex, `${x}:${y}`).toBe(2);
+      expect(song.section.index, `${x}:${y}`).toBe(2);
+      const start = generateSongStart(simNoiseMap(x, y), { ...env, startMeasure: 0 });
+      expect(song).toEqual(songStartState(start.section, roster.map((r) => r.id), start.songIndex));
+    }
+  });
+
   it("buildSongSimRoster and runSongSim hand the bands through: under Trench's the same worlds lay other maps than under Classic's, from the start", () => {
     const TRENCH = songBandsOf(resolveBands('trench', {}));
     const classic = runSongSim({ coords: FEW_COORDS, bpm: 60 });
@@ -386,7 +397,7 @@ describe('the song sim (roadmap 97 Task 26)', () => {
  *   song 2                                                   verse [r2]
  */
 function handTrace(): SongSimWorld {
-  const sec = (type: SectionType) => ({ type, written: { key: 'C' as const, roles: [] }, chords: [], passes: 1 });
+  const sec = (type: SectionType) => ({ type, written: { key: 'C' as const, roles: [] }, chords: [], passes: 1, dial: 0, band: 'low' as const, colours: 1 as const });
   const songs: Song[] = [
     { shapeId: 'opener', sections: [sec('intro'), sec('chorus'), sec('outro')], ending: 'outro' },
     { shapeId: 'back-to-verse', sections: [sec('verse'), sec('chorus'), sec('outro')], ending: 'outro' },
@@ -537,6 +548,16 @@ describe("the song run's rows (roadmap 97 Task 27)", () => {
     const [w] = runSongSim({ coords: [{ x: 40, y: -80 }], bpm: 60 });
     const last = w.frames[w.frames.length - 1].song.songIndex;
     expect(w.songs).toEqual(Array.from({ length: last + 1 }, (_, i) => songOf('40:-80', i)));
+  });
+
+  it("runSongSim's songs are read in its bands: under Trench's, songOf's in Trench's, their dials not Classic's (CHORD_GRAMMAR Task 32)", () => {
+    const TRENCH = songBandsOf(resolveBands('trench', {}));
+    const [w] = runSongSim({ coords: [{ x: 40, y: -80 }], bpm: 60, bands: TRENCH });
+    const last = w.frames[w.frames.length - 1].song.songIndex;
+    expect(w.songs).toEqual(Array.from({ length: last + 1 }, (_, i) => songOf('40:-80', i, undefined, TRENCH)));
+    // Not vacuous: some section's dial differs from Classic's.
+    const dials = (songs: readonly Song[]) => songs.flatMap((song) => song.sections.map((s) => s.dial));
+    expect(dials(w.songs)).not.toEqual(dials(Array.from({ length: last + 1 }, (_, i) => songOf('40:-80', i))));
   });
 
   it('formatSongReport prints the four tables, a line a tempo (a line a tempo and section type for the casts and turns)', () => {
