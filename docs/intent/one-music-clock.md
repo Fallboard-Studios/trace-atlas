@@ -80,7 +80,7 @@ same world at the same measure gives the same music", and each breaks on a count
   on an offset staying put.
 - Backlog [79](../todo/archive/backlog-archive.md#79-robots-move-in-time-with-their-own-melody)'s early announcements read the cycle's lag
   off the palette in force; once the chord is a function of position they can compute it. Backlog
-  [7](../todo/backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) (tagged progressions, a seeded
+  [7](../todo/archive/backlog-archive.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter) (tagged progressions, a seeded
   mood chain) is the likely shape of "changing chord palettes" and should be read against the spec.
 - The one Tone warning per power-on ("Events scheduled inside of scheduled callbacks should use the passed in scheduling
   time") is still there, although backlog 35 ([intent](beatclock-transport-time.md)) was meant to stop it. Seen in

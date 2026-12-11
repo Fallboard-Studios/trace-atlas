@@ -5,7 +5,7 @@ archived; see [the launch scope](launch-scope.md)). An idea of 2026-11-14:
 a conversation with Crawford that began as "make the chord palette editable" and widened
 to the mental model behind it. Not interviewed, not specced, nothing built. Recorded as roadmap
 [90](../todo/roadmap.md#90-the-score-editable-chords-a-clock-with-two-rulers-hand-edited-parts). It takes in backlog
-[7](../todo/backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter),
+[7](../todo/archive/backlog-archive.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter),
 [20](../todo/archive/backlog-archive.md#20-audio-user-authored-progressions-and-tags-editor-ui--maybe) and
 [65](../todo/backlog.md#65-robot-a-melody-strip-under-the-accents-slider-and-later-editing-the-notes), and touches
 [86](../todo/archive/backlog-archive.md#86-world-move-the-whole-world-to-a-measure) and

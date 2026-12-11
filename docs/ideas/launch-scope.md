@@ -159,7 +159,7 @@ Each "done when" is Claude's first cut, to be settled in the item's own intervie
    Density, Motif Length, Note Variance and Pitch Repeat dimmed while they do nothing. *Done when* the world tune is
    off `main`, and on the three preset worlds Crawford knows a company by its tune on its second visit.
 2. **Chords.** Backlog
-   [7](../todo/backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)'s catalogue and seeded
+   [7](../todo/archive/backlog-archive.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)'s catalogue and seeded
    chain, without its tag filter or Mood row. C major is home. *Done when* the catalogue plays as a walk worked out
    from the seed and the measure alone, and a 20-minute listen leaves home and comes back.
 3. **Mix.** Fine tuning, overall and for the themes, once the notes have stopped changing. *Done when* the three

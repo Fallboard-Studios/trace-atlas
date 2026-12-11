@@ -1,5 +1,10 @@
 # Idea: The chord grammar — a world's chords built from rules
 
+**Shipped 2026-12-11 as roadmap
+[102](../todo/archive/roadmap-archive.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own),
+now archived; where the build moved from this idea is in [the spec's As built](../specs/CHORD_GRAMMAR.md#8-as-built).
+The status below is as it stood before the spec.**
+
 **Status: refined with Crawford in one `/idea-refine` session, 2026-12-07, and interviewed the same evening
 ([the intent](../intent/chord-grammar.md), roadmap
 [102](../todo/roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own)).** The direction
@@ -12,7 +17,7 @@ the same day roadmap
 [101](../todo/archive/roadmap-archive.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)
 (the catalogue) closed with no batch written. It takes in 101's leftovers
 (the batches, the 28 aim, the unused-row tidy, the spec's Q3 and Q4) and backlog
-[7](../todo/backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)'s (a mood tag, a "can come
+[7](../todo/archive/backlog-archive.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)'s (a mood tag, a "can come
 next" list, "C major is home"), and closes both.
 
 The session started from a paragraph Crawford put to Gemini, with the writing sheet (`CATALOGUE_SHEET.md`, since removed)

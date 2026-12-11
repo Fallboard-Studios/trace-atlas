@@ -125,7 +125,7 @@ The fleet is never silent and stops repeating itself, and then a seeded company 
 - **Re-syncing a robot on a Move.** A robot moved by hand keeps what it rolled (the 2026-11-01 rule in
   [COMPANIES.md](../COMPANIES.md)).
 - **Backlog 60's fade on station arcs.** Not part of this intent. It needs a home, or a cut, before 60 archives.
-- **Backlog [7](../todo/backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)** (chord
+- **Backlog [7](../todo/archive/backlog-archive.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)** (chord
   progressions). Still post-launch.
 
 ## Known implementation notes (not yet spec'd)

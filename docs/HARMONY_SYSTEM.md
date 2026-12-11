@@ -15,8 +15,9 @@ the chord before and pick the rest from its colours, its passing tones and its t
 its own eight notes for all of its bars: the bridge column, built at Tasks 35 and 38d, was struck whole at Gate R4
 (Crawford, 2026-12-10; Task 38e; [the spec's §1.11](specs/CHORD_GRAMMAR.md#111-the-bridge-column-struck)). The
 twelve-row chord table and the stepping stone that moved its rows to a key went at the recipe slice (Task 26); the
-rows survive below only as [worked examples](#worked-examples-the-old-twelve-rows). The dial slice is Gate R4's to
-read; a strike is an edit to a constant or the recipe table.
+rows survive below only as [worked examples](#worked-examples-the-old-twelve-rows). The dial slice passed Gate R4
+(closed 2026-12-11; its strikes the bridge column and `bV7`). Gate L, the listen, may still strike; a strike is an
+edit to a constant or the recipe table.
 
 **This is a distinct clock from each locale's own visual day/night cycle** (a flat, universal `DAY_DURATION_MS`
 real-world duration, wall-clock-driven from that locale's own `dayStartTimestamp`, see `src/constants/time.ts`). The
@@ -114,8 +115,8 @@ change the least." So each chord's front is laid in an order its song draws (`Bu
 
 - **`slotOrder(role, key, colours, draws, odds, before?)`** reads a draw pair. Root and fifth swap (the fifth in
   slot 0) where the first is under `odds.rootFifth`; slots 2 to 4 take another order where the second is under
-  `odds.upper`. The odds are `SLOT_ORDER_ODDS` (`rootFifth` 0.15, `upper` 0.4, first cuts, his to strike at Gate R4 or
-  Gate L), handed in by `chordOf`, so the module reads no constants for it.
+  `odds.upper`. The odds are `SLOT_ORDER_ODDS` (`rootFifth` 0.15, `upper` 0.4, first cuts, kept at Gate R4, his to
+  strike at Gate L), handed in by `chordOf`, so the module reads no constants for it.
 - **The shared note is favoured** (his second note, the same day: "if a note is shared between chords it should be
   favored for the switch so the same robot plays the same note twice"). Of the five other orders of slots 2 to 4,
   the one that keeps the most of the chord before's notes in the slots that held them (slot for slot, by pitch

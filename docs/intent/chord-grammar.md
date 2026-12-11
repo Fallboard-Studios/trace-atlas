@@ -181,7 +181,7 @@ From the idea doc, confirmed there and not reopened here:
 
 - **Generated chromatic approach tones:** a wrong note's home. Off-key notes come only from the written bridge column.
 - **A per-world harmonic weather** of continuous dials (Gemini's Direction B); its masks and checks live on as tests.
-- **A mood tag, a Mood row and a tag filter.** Backlog [7](../todo/backlog.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)
+- **A mood tag, a Mood row and a tag filter.** Backlog [7](../todo/archive/backlog-archive.md#7-audio-tagged-chord-progressions-seeded-mood-chain--tag-filter)
   closes with this stage without them: its "can come next" list is the moves table, and its "C major is home" is
   dropped by Crawford's word.
 - **Per-robot or per-company voicings.** After launch.
