@@ -3903,6 +3903,27 @@ describe('the pin s band (CHORD_GRAMMAR Task 40a)', () => {
     expect(moved).toBeGreaterThan(20);
   });
 
+  it('keeps a pinned type s colour draw in the mid band: a pinned chorus plays the colours the unpinned chorus plays, one or two', () => {
+    const seen = { 1: 0, 2: 0 };
+    for (const key of WORLD_KEYS.slice(0, 24)) {
+      const plain = lapOf(key).map((_, n) => songOf(key, n, placePin({ band: 'mid' })));
+      plain.forEach((was, n) => {
+        const song = songOf(key, n, pinOf({ chorus: FOUR }, { band: 'mid' }));
+        drawnOf(song).forEach((section, i) => {
+          if (section.type !== 'chorus') return;
+          const where = `${key} song ${n} #${i}`;
+          expect(section.written, where).toEqual(parseWritten(FOUR));
+          // The colour draw is the chorus's walk's (§1.6), whatever progression the pin plays in its place.
+          expect(section.colours, where).toBe(drawnOf(was)[i].colours);
+          seen[section.colours!] += 1;
+        });
+      });
+    }
+    // The mid band draws both counts, so a pinned chorus that lost its draw would play one where the walk drew two.
+    expect(seen[1]).toBeGreaterThan(0);
+    expect(seen[2]).toBeGreaterThan(0);
+  });
+
   it('ignores a band that is none of the three: the song is the unpinned one', () => {
     for (const band of ['loud', 'Low', '', 'mid ']) {
       expect(songOf(KEY, 1, placePin({ band })), JSON.stringify(band)).toEqual(songOf(KEY, 1));
