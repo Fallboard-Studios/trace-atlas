@@ -33,10 +33,12 @@ Stage 5, and the song's singer, Stage 6, are the two ideas put in as stages sinc
 
 ## Stage 6 — The song's singer
 
-- No number yet (103 at its interview). **The song's singer** — each song sends one freelancer out for the whole song
-  to sing a line over the band, written to its sections' chords, a question and an answer over two passes, coming
-  back developed; sometimes a second singer takes the chorus, and sometimes both sing a repeated last chorus in
-  harmony. Refined 2026-12-10 as [the song's singer](../ideas/the-singer.md); the interview is next.
+- Roadmap [103](roadmap.md#103-the-songs-singers-up-to-three-freelancers-sing-tunes-written-to-a-songs-chords).
+  **The song's singers** — up to three freelancers sing tunes written to a song's chords: the main singer out for the
+  whole song on the verse, a chorus singer and a bridge singer out for their sections, cast per song, each tune a form
+  drawn from a set a pass to a letter, coming back developed, with harmonies and counter-melodies on the fuller
+  choruses at times. Refined 2026-12-10 as [the song's singer](../ideas/the-singer.md) and interviewed 2026-12-11
+  ([intent](../intent/the-singer.md)). Spec next, then the plan.
 
 ## Stage 7 — The line on the Deck
 

@@ -692,3 +692,22 @@ day. Moved to
     84 s, past the 70 s the catalogue met;
   - a pinned intro, in a world whose own intro plays the chorus's chords, takes no colour draw, so in the mid band it
     always plays one colour (the dev server's `?pin=` only).
+
+## 103. The Song's Singers: Up to Three Freelancers Sing Tunes Written to a Song's Chords
+
+**Interviewed 2026-12-11 ([intent](../intent/the-singer.md)); not yet specced.** Stage 6 of [plan.md](plan.md),
+refined on 2026-12-10 as [the song's singer](../ideas/the-singer.md) and opened by its interview. Before it, the
+Highlight test: a freelancer highlighted in a chorus "still sounds like a loop", so the tune is the missing part.
+
+Each song has up to three singers, the world's first three freelancers, made able to sing every note of their tunes
+by a guardrail at spawn and at loading (a singer dealt a slow Envelope pick keeps it but for its attack). Each song
+draws its casting: one voice, a separate chorus singer, or all three. The main singer is out for the whole song and
+sings the verse; the chorus and bridge singers come out for their own sections. A tune is a form drawn from a set (the
+sentence, question and answer, AABA, AABB and others), each letter one pass of its section's chords, drawn to fit the
+passes the section already has; it comes back as itself, developed. On the fuller choruses the singers join at times
+with a harmony or a counter-melody. The band makes room with notes, not volume. Nothing is saved and nothing is a
+control.
+
+One item in slices, a listen at each: the tune maker with a sweep and a dev switch first, the stop point (if the
+preset worlds' chorus tunes are not tunes, the stage stops there); then the singers; then room and level; then the
+harmony; then the counter-melody; then the twenty-minute listen on the three preset worlds.

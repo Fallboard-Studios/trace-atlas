@@ -1,9 +1,16 @@
 # Idea: The song's singer — a line over the band
 
-**Status: refined with Crawford in one `/idea-refine` session, 2026-12-10.** The direction is confirmed: direction 2,
-the song's singer, with a second singer and an end-of-song duet that he added. Nothing is interviewed, specced or
-built. It is Stage 6 of [plan.md](../todo/plan.md), put in after the chord grammar (Stage 5) at his word the same day,
-and takes a roadmap number (the next free is 103) when its interview opens.
+**Status: refined with Crawford in one `/idea-refine` session, 2026-12-10, and interviewed on 2026-12-11
+([the intent](../intent/the-singer.md), roadmap
+[103](../todo/roadmap.md#103-the-songs-singers-up-to-three-freelancers-sing-tunes-written-to-a-songs-chords)).** The
+direction is confirmed: direction 2, the song's singer, with a second singer and an end-of-song duet that he added.
+Nothing is specced or built. The interview changed four things this file leans on: up to three singers, the world's
+first three freelancers made able to sing by a guardrail at spawn and loading, not one picked among the quick ones;
+a casting drawn per song, with a bridge singer as well as a chorus singer; a tune's form drawn from a set (the
+sentence, question and answer, AABA, AABB and others), each letter a whole pass; and harmonies and counter-melodies on
+the fuller choruses at times, in place of the duet on an end repeat. The intent file is the record where the two
+differ. It is Stage 6 of [plan.md](../todo/plan.md), put in after the chord grammar (Stage 5) at his word on
+2026-12-10.
 
 Crawford's points, Claude's leans and the open questions are kept apart below. A lean is not a decision.
 
@@ -150,8 +157,9 @@ Then the twenty-minute listen on the three preset worlds.
 
 ## Key assumptions to validate
 
-- [ ] **The line is what is missing, not the spotlight.** Highlight a freelancer during a chorus on a preset world,
-      with nothing built: if a one-bar loop on top still sounds like a loop, the line is the missing part.
+- [x] **The line is what is missing, not the spotlight.** Highlight a freelancer during a chorus on a preset world,
+      with nothing built: if a one-bar loop on top still sounds like a loop, the line is the missing part. (Crawford,
+      2026-12-11: "it still sounds like a loop".)
 - [ ] **Rules can write a line you would hum.** Step 1's read and listen: the stop point.
 - [ ] **A line over two passes is not a riff** when a chorus plays three or four.
 - [ ] **A robot out for a whole song looks and sounds right:** two to seven minutes of one robot at work, at 40 and
@@ -196,5 +204,6 @@ Then the twenty-minute listen on the three preset worlds.
 
 ## What comes next
 
-His commit word for this doc and plan.md's new Stage 6; the Highlight test; then `/interview-me` on the song's singer
-in a fresh session, from this doc. The interview opens roadmap 103.
+The Highlight test passed and the interview ran on 2026-12-11, opening roadmap 103; [the intent](../intent/the-singer.md)
+answers the open questions above that it reached and lists the rest under "For the spec". The spec
+(`spec-driven-development`) is next, then the plan.
