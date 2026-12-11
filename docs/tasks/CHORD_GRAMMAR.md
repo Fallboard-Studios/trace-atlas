@@ -3471,6 +3471,69 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   warned `pin: "loud" is not a band (low, mid or high); "band:loud" is ignored` and `pin: song 2 has 8 sections;
   "section:40" is ignored` and opened on `song 2 · intro 1/8`; `?pin=song:1` without `?debug` printed nothing.
 
+- [ ] **Task 40b: `sectionGroups.ts`, `songForm.ts` — no join inside a song fades to nothing: the group before plays
+  on**
+
+  From Gate R4's listen.
+
+  **Why (Crawford, 2026-12-10):** "i don't like breaks between sections in a song, it sounds like a mistake". Asked
+  what he hears: "sometimes a section fades out to nothing, that should only happen on outros". Asked how a join should
+  keep someone (the old group plays on, the new group comes early, the intro only): "just don't have a total fade out
+  until the outro". The ending chorus kept as it is (asked: "Keep the ending chorus").
+
+  **Found** (scratchpad `joins.ts`: the song sim of the 121 grid worlds at 60, 90 and 120 BPM, every join inside a
+  song): about one join in ten has nobody out on both sides of its bar line, 338 of 3,313 at 90 BPM. Every robot out on
+  the leaving section's last bar goes home under its station fade, and the arriving section's group starts on the bar
+  line, so the section fades to nothing and the next starts cold. Two-thirds follow the intro, whose own group
+  (`elsewhere`) hands over to the verse's or the chorus's: intro → verse intro 112 of 158, intro → verse 79 of 120,
+  intro → chorus 30 of 90. The rest: verse outro → chorus 34 of 323, verse → chorus 31 of 356, chorus outro → verse 19
+  of 225, and a few more. Kryndara: 2 of 25, songs 1 and 2, intro → verse intro.
+
+  **Description:** a section with a group of its own (not a borrower, not the ending chorus) that is not its song's
+  first reads the groups out on the last bar of **the section it follows**: the one before it, passing over a
+  borrower of the next (a verse intro or a chorus intro, which has out this section's own first bar). Where none of
+  the groups it lays out on its first bar is among them, the first of them that is one of its groups behind **plays
+  on**: it is wanted on the section's first bars for `SPELL_MIN_SECONDS` in bars, besides the bars its join rating
+  wants it on, so its one spell starts on the first bar and runs at least that long. Then it is squared to the last bar
+  as any spell, never dropped, never fading in, and goes home partway as a group behind does. Its order, weight, join
+  rating and `own` roll are its place's in the type's roll, as before.
+  - So the borrower between them has it out too, and every join inside a song keeps a group playing over its bar
+    line. Only the song's last section (its outro, or the ending chorus) goes home to nothing.
+  - The borrowers, the ending chorus and the break are unchanged: a borrower has out its neighbour's groups on the bar
+    beside it, so it carries already.
+  - `GroupsInput` gains `held`: the groups out on the last bar of the section it follows, none for a song's first
+    section. `layFresh` lays the section it follows beside it, at the tempo and the roster now, as a borrower lays its
+    neighbour (`layOut`, remembered), and hands in its last bar's groups (`groupsOutOn`).
+
+  **Proof:** Run. RED first: `layGroups` with `held`, and a world's joins through `stepSong`.
+
+  **Acceptance criteria:**
+  - [ ] `layGroups` with `held` of which no group is out on the section's first bar: the first held group that is a
+        group behind is out from the first bar, for at least `SPELL_MIN_SECONDS` in bars (the whole section where that
+        is shorter, or where it would end within the edge of the last bar), with no `fadeBars`; one its rating wants
+        later stays out from the first bar to its wanted end.
+  - [ ] `layGroups` with `held` of which a group is out on the first bar anyway, and with no `held`, lays what it laid
+        before.
+  - [ ] Every join inside every song of a world (Kryndara's included) keeps a robot out over its bar line, read through
+        `stepSong`; and the song sim of the 121 grid worlds at 60, 90 and 120 BPM has none empty (scratchpad).
+  - [ ] Docking: a robot of the group that plays on is not recalled at the join (its run runs through it), and lands
+        `Docked` on the bar line after its spell.
+  - [ ] Mutants killed: playing on at every join, not only an empty one; the spell not starting on the first bar; the
+        least spell not added; the section followed read as the borrower of the next; the group that plays on fading
+        in.
+
+  **Verification:** the focused files; the song files; the full suite alone; types; lint. A listen-free look on the
+  dev server: Kryndara with `?pin=song:1`, the output level across the intro → verse intro join (scratchpad
+  `probe-level.mjs`) no longer sinks to nothing.
+
+  **Dependencies:** none.
+
+  **Files:** `src/engine/sectionGroups.ts`, `src/engine/songForm.ts`, their tests, and the song files whose pinned
+  spells move; `docs/SONG_SYSTEM.md` (the spells, the step), `docs/ROBOT_LIFECYCLE.md` (a robot out in two sections in
+  a row).
+
+  **Estimated scope:** S
+
 ---
 
 ## Phase 7: After all four slices are on `main`
