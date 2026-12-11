@@ -15,6 +15,9 @@ export type Quality = 'major' | 'major7' | 'minor7' | 'dominant7' | 'dominant7b9
 /** The dial's three bands (spec §1.6). Not `Band`: a theme's ranges (`getBand`, `SongBands`) already own that word. */
 export type DialBand = 'low' | 'mid' | 'high';
 
+/** The three bands from the plainest up: the order a walk's lowest band is read in and the sweep lists them. */
+export const BAND_ORDER: readonly DialBand[] = ['low', 'mid', 'high'];
+
 /** The section types a walk is drawn for (spec §1.4's "Sections"); the four small types are connectors, which may use
  *  any role. */
 export type DrawnType = 'intro' | 'verse' | 'chorus' | 'bridge' | 'outro';

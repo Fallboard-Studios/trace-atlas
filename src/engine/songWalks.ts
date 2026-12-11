@@ -18,7 +18,7 @@ import {
   WALK_CHORDS,
   WALK_REDRAWS_MAX,
 } from '../constants';
-import { KEYS, roleOf } from '../data/chordRoles';
+import { BAND_ORDER, KEYS, roleOf } from '../data/chordRoles';
 import type { DialBand, DrawnType, KeyName } from '../data/chordRoles';
 import { placeName } from './songMap';
 import { breathOf, concrete, connectorOf, connectorTypeOf, keyMove, pick, walkOf } from './chordWalk';
@@ -135,9 +135,6 @@ function walkFor(type: DrawnType, key: KeyName, band: DialBand, rand: () => numb
   }
   return { written: plain(walked!), ...(walked!.fallback ? { fallback: true as const } : {}), colourDraw: rand() };
 }
-
-/** The bands from the plainest up: the lowest of a type's sections is the one its walk reads (walkBand). */
-const BAND_ORDER: readonly DialBand[] = ['low', 'mid', 'high'];
 
 /**
  * The band `type`'s walk and key move read in `shape`, whose sections fall in `bands` one for one (CHORD_GRAMMAR §1.6;

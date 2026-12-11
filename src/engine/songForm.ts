@@ -20,7 +20,7 @@ import {
   SETLIST_MIN,
 } from '../constants';
 import { CAST_ROWS, MAP_ROWS, OPENER, SHAPES } from '../data/songTables';
-import { roleOf } from '../data/chordRoles';
+import { BAND_ORDER, roleOf } from '../data/chordRoles';
 import type { DialBand } from '../data/chordRoles';
 import { CLASSIC } from '../data/bands/classic';
 import { songBandsOf } from '../data/bands/resolveBands';
@@ -190,11 +190,8 @@ function pinnedRoll(pin: SongPin | null | undefined): PinnedRoll {
   return { ...(ending ? { ending } : {}), ...(pin?.doubled ? { doubled: true as const } : {}) };
 }
 
-/** The three bands, low to high (CHORD_GRAMMAR §1.6): DIAL_BANDS' names. */
-const BANDS = Object.keys(DIAL_BANDS) as DialBand[];
-
 /** The band `pin` lays every section in (docs/tasks/CHORD_GRAMMAR.md Task 40a), or none: one of the three, by value. */
-const pinnedBand = (pin: SongPin | null | undefined): DialBand | undefined => BANDS.find((band) => band === pin?.band);
+const pinnedBand = (pin: SongPin | null | undefined): DialBand | undefined => BAND_ORDER.find((band) => band === pin?.band);
 
 /** `written` read as a whole number, or none: digits alone, so `-1`, `1.5`, `2a` and the empty string are none. */
 const wholeOf = (written: string | undefined): number | undefined => (written !== undefined && /^\d+$/.test(written) ? Number(written) : undefined);
@@ -929,10 +926,15 @@ const playing = (chord: BuiltChord): BuiltChord => ({ ...chord, notes: [...chord
  * at. What chordAt reads in the section a measure falls in, and the HUD's chord line in the locale's laid section.
  */
 export function chordInSection(section: SongSection, laid: Pick<LaidSection, 'start' | 'hold'>, measure: number): BuiltChord {
+  return playing(section.chords[chordPlaceIn(section, laid, measure)]);
+}
+
+/** The place in `section`'s chords of the chord chordInSection reads at `measure` (0 its first): what the HUD's chord
+ *  line counts from. */
+export function chordPlaceIn(section: Pick<SongSection, 'chords'>, laid: Pick<LaidSection, 'start' | 'hold'>, measure: number): number {
   const { start, hold } = laid;
   // Before the section's first bar, its first chord.
-  const index = Math.floor(Math.max(0, measure - start) / hold);
-  return playing(section.chords[index % section.chords.length]);
+  return Math.floor(Math.max(0, measure - start) / hold) % section.chords.length;
 }
 
 /**

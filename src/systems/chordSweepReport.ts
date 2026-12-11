@@ -4,11 +4,11 @@
 // The sweep as text: each world, the failed checks, the marks and the tallies.
 // scripts/sketch/chordGrammar.harness.ts prints it.
 import { SWEEP_BPM, type SweepChord, type SweepSection, type SweepWorld } from './chordSweep';
-import { admittedIn, BAND_ORDER, CHECKS, colourWords, sweepChecks, type Admitted } from './chordSweepChecks';
+import { admittedIn, CHECKS, colourWords, sweepChecks, type Admitted } from './chordSweepChecks';
 import { CONNECTOR_KINDS, LABEL_SHARE_MAX, QUALITY_ORDER, ROLE_SHARE_MAX, sweepTallies, type SweepTallies } from './chordSweepTallies';
 import { chordsOf, fifthsBetween } from '../engine/chordWalk';
 import { voiceChord } from '../engine/harmonySystem';
-import { ROLES, roleOf, type KeyName } from '../data/chordRoles';
+import { BAND_ORDER, ROLES, roleOf, type KeyName } from '../data/chordRoles';
 
 /** The width a row's eight notes are padded to, so the reasons line up: eight two-letter names and seven spaces. */
 const NOTES_WIDTH = 23;

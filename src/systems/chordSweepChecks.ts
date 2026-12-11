@@ -5,9 +5,18 @@
 // the passing tones. Pure.
 import { keyAt, recipeOf, type SweepChord, type SweepSection, type SweepSong } from './chordSweep';
 import { concrete, connectorTypeOf, fifthsBetween, movesDirect, roleIn, sharesChord } from '../engine/chordWalk';
-import { chordScale, passingScale, pitchClass, QUALITY_SUFFIX, TAKEN_OUT, type ChordTone } from '../engine/harmonySystem';
+import {
+  chordScale,
+  passingScale,
+  pitchClass,
+  PLAIN_FLATS,
+  PLAIN_SHARPS,
+  QUALITY_SUFFIX,
+  TAKEN_OUT,
+  type ChordTone,
+} from '../engine/harmonySystem';
 import { COLOURS_BY_BAND, DISTANCE_BY_BAND, KEY_STEPS_BY_BAND } from '../constants';
-import { roleOf, type DialBand, type KeyName, type Quality, type Role } from '../data/chordRoles';
+import { BAND_ORDER, roleOf, type DialBand, type KeyName, type Quality, type Role } from '../data/chordRoles';
 import type { SectionType } from '../types/song';
 
 /** The checks. Of the notes (the sweep slice, the recipe's since Task 28): eight names a chord, each name a letter with
@@ -219,9 +228,6 @@ function walkFaults(section: SweepSection, before: SweepSection | undefined): Ch
   return faults;
 }
 
-/** The bands from the plainest up. */
-export const BAND_ORDER: readonly DialBand[] = ['low', 'mid', 'high'];
-
 /** The band `type`'s walk and its key move read in `sections` (CHORD_GRAMMAR §1.6, §1.7; Task 33): the lowest of the
  *  type's own drawn sections' bands, the ending chorus (a copy of the chorus at the outro's place) aside. A section with
  *  no band (a fixture's) reads high, the whole table; so does a type no drawn section plays. */
@@ -360,15 +366,10 @@ function backFault(sections: readonly SweepSection[], s: number, c: number): Cho
 const rubsOn = (pc: number, others: readonly number[]): boolean =>
   others.some((other) => (other - pc + 12) % 12 === 1 || (pc - other + 12) % 12 === 1);
 
-/** Each pitch class's plain name, sharps and flats: a passing tone a row does not hold is named on the row's side. */
-const PLAIN_NAMES = {
-  sharps: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'],
-  flats: ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'],
-} as const;
-
-/** `pc`'s plain name on the side of `chord`'s row: flats where it holds one, else sharps. */
+/** `pc`'s plain name (harmonySystem's) on the side of `chord`'s row: flats where it holds one, else sharps. A passing
+ *  tone a row does not hold is named so. */
 const plainIn = (chord: SweepChord, pc: number): string =>
-  PLAIN_NAMES[chord.notes.some((note) => note.includes('b')) ? 'flats' : 'sharps'][pc];
+  (chord.notes.some((note) => note.includes('b')) ? PLAIN_FLATS : PLAIN_SHARPS)[pc];
 
 /** The passing tones' fault on chord `c` of `sections[s]` (Task 38b), if any, every thing wrong named in one: a slot
  *  marked false (a passing tone in a chord's own row) off the scale its chord passes on (passingScale: the key's on a

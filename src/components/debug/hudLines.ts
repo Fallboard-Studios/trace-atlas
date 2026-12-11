@@ -5,7 +5,7 @@ import { formatUptime, peakToDb, STALL_RATE_THRESHOLD } from '../../utils/audioH
 import { effectsLoadToLimits } from '../../utils/audioBudget';
 import { BYPASS_KEYS } from '../../engine/audioEngine/bypassCell';
 import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
-import { chordInSection, songOf } from '../../engine/songForm';
+import { chordPlaceIn, songOf } from '../../engine/songForm';
 import { groupsOutOn, outOn, ownIds, partsAt, songShareOn } from '../../engine/sectionGroups';
 import { ratingAt } from '../../engine/songMap';
 import { worldKeyOf } from '../../utils/worldKey';
@@ -183,7 +183,7 @@ function rolledTails(played: SongSection, section: LaidSection, measure: number,
 /**
  * The chord playing, in one line (docs/specs/THE_CATALOGUE.md §1.14, A16; docs/specs/CHORD_GRAMMAR.md §1.14): its place
  * in the section's chords, the section's type and key, the chord's role and name and its eight notes, as `chord 2/4 ·
- * verse in A · ii7 Bm7 · B F# D A E B D F#`, read from the locale's laid section as chordAt reads it (chordInSection:
+ * verse in A · ii7 Bm7 · B F# D A E B D F#`, read from the locale's laid section as chordAt reads it (chordPlaceIn:
  * chord floor((measure − first bar) ÷ hold), round the section's chords). A connector searched between two keys names
  * both, leaving then arriving: `chord 1/2 · verseOutro A→D · V7 E7 · …`, even one that switched on the leaving chord
  * and so reads every role in D (`switched.at` 0); in one key it reads as a drawn section does. In a break, the chord
@@ -202,8 +202,8 @@ function chordLine(world: HudWorld): string {
     const last = sections[sections.length - 1];
     return `chord held · ${where(last)} · ${named(last.chords[last.chords.length - 1])}`;
   }
-  const place = Math.max(0, Math.floor((measure - section.start) / section.hold)) % played.chords.length;
-  return `chord ${place + 1}/${played.chords.length} · ${where(played)} · ${named(chordInSection(played, section, measure))}`;
+  const place = chordPlaceIn(played, section, measure);
+  return `chord ${place + 1}/${played.chords.length} · ${where(played)} · ${named(played.chords[place])}`;
 }
 
 /**

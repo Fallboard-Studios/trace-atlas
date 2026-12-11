@@ -37,9 +37,10 @@ const AWKWARD = ['Cb', 'Fb', 'E#', 'B#'];
 /** The keys whose side is sharps in a tie (spec §1.10): the rest, and C, are flats. */
 const SHARP_KEYS: readonly KeyName[] = ['G', 'D', 'A', 'E', 'B'];
 
-/** Each pitch class's plain name on either side, for a note no clean spelling holds. */
-const PLAIN_SHARPS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
-const PLAIN_FLATS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
+/** Each pitch class's plain name on either side, for a note no clean spelling holds (and the sweep's names for a passing
+ *  tone a row does not hold). */
+export const PLAIN_SHARPS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
+export const PLAIN_FLATS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
 
 const mod12 = (n: number) => ((n % 12) + 12) % 12;
 const mod7 = (n: number) => ((n % 7) + 7) % 7;
