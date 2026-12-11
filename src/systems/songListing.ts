@@ -44,17 +44,21 @@ const songLines = (song: Song, n: number, hold: number): string[] => [
   ...song.sections.map((section, i) => sectionLine(section, i + 1, hold)),
 ];
 
+/** Song `n` as the header names it: past the setlist's `size` songs, the setlist's song it plays again (§1.6: song n
+ *  is song (n − 1) mod size + 1), as `song 9 (song 1 again)`. */
+const openedSong = (n: number, size: number): string => (n > size ? `song ${n} (song ${((n - 1) % size) + 1} again)` : `song ${n}`);
+
 /**
  * The songs of `env`'s world as one block of lines (Task 40a): a header with the world, the tempo, the hold and where
- * it opens (openingPlace: `songs of 12:68 at 89 BPM, hold 2 · opens on song 0, section 1`), then every song from the
- * opener to the setlist's last, or on to the song the world opens on where that is later, each as songLines. Read
- * from songOf under `env`'s pin and bands. Pure.
+ * it opens (openingPlace: `songs of 12:68 at 89 BPM, hold 2 · opens on song 0, section 1`; a song past the setlist
+ * named with the setlist's song it plays again), then every song from the opener to the setlist's last, each as
+ * songLines. Read from songOf under `env`'s pin and bands. Pure.
  */
 export function songListing(env: SongEnv): string {
   const hold = holdFor(env.bpm);
   const opens = openingPlace(env);
-  const last = Math.max(setlistSize(env.worldKey), opens.songIndex);
-  const header = `songs of ${env.worldKey} at ${env.bpm} BPM, hold ${hold} · opens on song ${opens.songIndex}, section ${opens.index + 1}`;
-  const songs = Array.from({ length: last + 1 }, (_, n) => songLines(songOf(env.worldKey, n, env.pin, env.bands), n, hold));
+  const size = setlistSize(env.worldKey);
+  const header = `songs of ${env.worldKey} at ${env.bpm} BPM, hold ${hold} · opens on ${openedSong(opens.songIndex, size)}, section ${opens.index + 1}`;
+  const songs = Array.from({ length: size + 1 }, (_, n) => songLines(songOf(env.worldKey, n, env.pin, env.bands), n, hold));
   return [header, ...songs.flat()].join('\n');
 }

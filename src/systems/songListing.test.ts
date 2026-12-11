@@ -106,11 +106,18 @@ describe('songListing (docs/tasks/CHORD_GRAMMAR.md Task 40a)', () => {
     for (const line of sectionLines) expect(line.split(' · ').some((part) => /^low \d+$/.test(part)), line).toBe(true);
   });
 
-  it('lists on to the song the world opens on when that is past the setlist', () => {
-    const env = { bpm: 89, worldKey: '12:68', pin: placePin({ song: '9' }) };
-    const lines = songListing(env).split('\n');
-    expect(lines.slice(1)).toEqual(bodyOf(env, 9));
-    expect(lines.filter((line) => line.startsWith('song '))).toHaveLength(10);
+  it('lists the setlist alone when the world opens past it, the header naming the setlist s song it plays again', () => {
+    const size = setlistSize('12:68');
+    // Song n past the setlist plays song (n - 1) mod size + 1 again (§1.6); a song number of eleven digits too.
+    for (const n of [size + 1, 9, 99999999999]) {
+      const env = { bpm: 89, worldKey: '12:68', pin: placePin({ song: String(n) }) };
+      const lines = songListing(env).split('\n');
+      expect(lines[0], `${n}`).toBe(`songs of 12:68 at 89 BPM, hold ${holdFor(89)} · opens on song ${n} (song ${((n - 1) % size) + 1} again), section 1`);
+      expect(lines.slice(1), `${n}`).toEqual(bodyOf(env, size));
+    }
+    // The setlist's last song is its own.
+    const last = songListing({ bpm: 89, worldKey: '12:68', pin: placePin({ song: String(size) }) });
+    expect(last.split('\n')[0]).toBe(`songs of 12:68 at 89 BPM, hold ${holdFor(89)} · opens on song ${size}, section 1`);
   });
 
   it('marks what the form wrote: every kind of connector, ending, doubled chorus and copy is on some world s lines', () => {

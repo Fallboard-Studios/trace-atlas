@@ -885,7 +885,8 @@ from the tick, the engine (`sectionOn` and the chord in `stepNotes`), the start 
   and the step goes on to the next song after it.
 - **`?debug` prints the world's songs to the console when it starts** (`songListing(env)`, the dev server only; Task
   40a): a header (`songs of 12:68 at 89 BPM, hold 2 · opens on song 0, section 1`), then every song from the opener to
-  the setlist's last (or on to the song it opens on, if later), a line a song and a line a section, as the pin and the
+  the setlist's last (a song past it plays a setlist song again, and the header names which: `opens on song 9 (song 1
+  again), section 1`), a line a song and a line a section, as the pin and the
   theme's bands lay them:
 
   ```
