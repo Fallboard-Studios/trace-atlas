@@ -5,7 +5,12 @@ approval). Source intent: [docs/intent/chord-grammar.md](../intent/chord-grammar
 [102](../todo/roadmap.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own); Stage 5 of
 [plan.md](../todo/plan.md).
 
-**Status (2026-12-08): slices 1 and 2 merged (PRs #687, #688); slice 3 on `feature/chord-recipe`, Tasks 24 to 29
+**Status (2026-12-11): all four slices merged,** slices 3 and 4 as PRs #690 and #691 and Task 40b after them as
+#692. **Gate R4 closed by Crawford the same day:** "i think i'm happy with the sound for now and we can call 40 done".
+Task 40 is done with its two strikes, the bridge notes and `bV7` (Results, "Gate R4 decisions"). **Next: Gate L, the
+listen, then Task 41, the archive.**
+
+Before that, from 2026-12-08: slices 1 and 2 merged (PRs #687, #688); slice 3 on `feature/chord-recipe`, Tasks 24 to 29
 built (every chord through `voiceChord`, the stone and the twelve rows gone; the ladder from chord tones; the sweep's
 reasons and recipe checks; the runs, in Results "Gate R3"), and Task 30 (the system docs and the sheet on the
 recipe); Gate R3 read by Crawford and his one strike built, Task 31 (`III7`'s flat nine back; Results "Gate R3
@@ -30,7 +35,8 @@ Checkpoint F's checks again (clean); then, opening his Gate R4 read the same day
 removed whole (CLAUDE.md's guardrail first, 029c65d3; Task 38e the code, built, the sweep rerun into "Gate R4" and
 Checkpoint F's checks again; Task 39b the docs, done; Results "Gate R4 decisions"); then his second, `bV7` struck
 from the roles table (Task 40, its first strike, built with the songs re-pinned, the docs and the sweep rerun into
-"Gate R4"); next, the rest of his read.**
+"Gate R4"); then Task 40a (his tool for the read: the pin's band, song and section, and the songs in the console),
+the review's items, and Task 40b (no join inside a song fades to nothing), split onto its own branch.
 Before that:
 Phases 2
 to 4 built on `feature/chord-walk` (Tasks 5 to 22), stacked on `feature/chord-sweep` (Phase 1, Tasks 1 to 4);
@@ -1828,9 +1834,11 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
 
 ### Checkpoint E = Gate R3: the voicings (stop)
 - [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] The sweep rerun; his read judges the voicings: a recipe line, a colour, a spelling. Strikes are edits to
-      `voiceChord`'s recipe table and the sweep is rerun until clean.
-- [ ] Reviewed with Crawford; his PR; merge before slice 4 branches.
+- [x] The sweep rerun; his read judges the voicings: a recipe line, a colour, a spelling. Strikes are edits to
+      `voiceChord`'s recipe table and the sweep is rerun until clean. (Read 2026-12-08; his one strike is Task 31,
+      Results "Gate R3 decisions".)
+- [x] Reviewed with Crawford; his PR; merge before slice 4 branches. (Slice 4 was built on it, stacked, at his word;
+      merged as PR #690, 2026-12-11, first of the three.)
 
 - [x] **Task 31: his strikes, pinned**
 
@@ -3300,15 +3308,17 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
       run again after Tasks 38d and 39a, clean; again after Task 38e, clean but for the known full-run timeout of
       `companySeats.worlds.test.ts`; again after Task 40's `bV7` strike, clean but for two full-run timeouts, each
       passing alone: Results, "Gate R4"; again after Task 40b, clean on its second run.)
-- [ ] The sweep rerun; his read judges the bands and the bridge notes: a band's edge, a colour count, a key step, a
+- [x] The sweep rerun; his read judges the bands and the bridge notes: a band's edge, a colour count, a key step, a
       breath rate, a bridge note. Strikes are edits to the constants or `BRIDGE_NOTES`, the sweep rerun until clean.
       (The bridge notes struck whole, 2026-12-10: Tasks 38e and 39b, Results "Gate R4 decisions"; the checks above
       run again after Task 38e and the sweep with them. `bV7` struck the same day, Task 40, the sweep rerun clean.
-      Left for his read: a band's edge, a colour count, a key step, a breath rate.)
-- [ ] The browser looks done or flagged.
-- [ ] Reviewed with Crawford; his PR; merge.
+      Closed by him 2026-12-11 with no further strike: a band's edge, the colour counts, the key steps and the
+      breath rates stand at the spec's §7.3, for Gate L.)
+- [x] The browser looks done or flagged. (Task 38's five headless looks, Results "Gate R4"; nothing was heard in
+      them, so the ear is Gate L's.)
+- [x] Reviewed with Crawford; his PR; merge. (PR #691, the dial, merged 2026-12-11, and Task 40b after it as #692.)
 
-- [ ] **Task 40: his strikes, pinned**
+- [x] **Task 40: his strikes, pinned**
 
   **Description:** As Tasks 23 and 31, for the constants (the bridge column is gone, Task 38e); §7.3's table in the
   spec updated to the shipped numbers.
@@ -3316,7 +3326,7 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   **Proof:** Read and Run.
 
   **Acceptance criteria:**
-  - [ ] Results, "Gate R4 decisions", lists each strike, or says he struck none; the spec's §7.3 matches
+  - [x] Results, "Gate R4 decisions", lists each strike, or says he struck none; the spec's §7.3 matches
         `constants/index.ts`.
 
   **Verification:** the focused tests pass; the song files pass; the sweep rerun.
@@ -3364,6 +3374,11 @@ R2". **His read of `scripts/sketch/out/chord-sweep.md` and his strikes (Task 23)
   connector numbers, the chord-line and sweep examples, the dial's numbers); roadmap 102's Open entry. On the struck
   table every pair of the twelve keys still shares a chord (132 of 132 ordered pairs, scratchpad), so §8.3's
   finding stands. Not changed: `constants/index.ts` (no number struck yet), plan.md.
+
+  **Closed (2026-12-11), on his word:** "i think i'm happy with the sound for now and we can call 40 done", after
+  PRs #690 to #692 merged. Two strikes in all, the bridge notes (Tasks 38e and 39b) and `bV7` (above); no constant
+  struck, so `constants/index.ts` stands as built. The spec's §7.3 matches it, once its roles row read fourteen (it
+  still said fifteen). Proof: a read of §7.3 against `constants/index.ts`, row by row.
 
 - [x] **Task 40a: `debugParams.ts`, `songForm.ts`, `spawnSystem.ts`, `lifecycleSim.ts`, a new `songListing.ts` — the
   pin's band, song and section; the songs in the console**
@@ -4164,7 +4179,7 @@ source). `companySeats.worlds.test.ts`, Task 38e's timeout, passed in both of th
 
 ### Gate R4 decisions
 
-Crawford's, from 2026-12-10, as his read goes:
+Crawford's, read from 2026-12-10, closed 2026-12-11:
 
 - **The bridge notes struck whole.** "i don't like the current idea of bridge notes (the raised half step before
   certain chords) and want them removed." The column (`IV>V` `#4`, `V>vi7` `#5`, `I>ii7` `#1`), its raise on a
@@ -4174,6 +4189,11 @@ Crawford's, from 2026-12-10, as his read goes:
   and the four moves into it (from `I`, `ii7`, `IV` and `II7`) go; the walks through those roles draw again, so the
   songs and the pins moved. Built: Task 40, its first strike (the code, the re-pins and the docs together, as Task
   23).
+- **Closed, no further strike** (2026-12-11, PRs #690 to #692 merged): "i think i'm happy with the sound for now and
+  we can call 40 done." The bands' edges, the colour counts, the key steps, the kept-key and breath odds, the slot
+  order's odds and the back slots' kept odds stand at their first cuts (the spec's §7.3), for Gate L to move by ear.
+  Raised for this gate and standing as built: a theme changed during a pause reaches the playing section's chords at
+  once, and its place in the song can slip (Task 33's item, seen at Task 38).
 
 ## Risks and Mitigations
 

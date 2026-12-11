@@ -28,14 +28,16 @@ from chord tones; the sweep's slot reasons and its `scale`, `tone` and `name` ch
 on the recipe. Until the dial every chord takes two colours (an intro that plays the chorus one), the back slots are
 plain root, third, fifth (led from the chord before at Task 34) and every slot is a chord tone. Gate R3 read by
 Crawford (2026-12-08) and his one strike built (the plan's Task 31): `III7` a dominant 7
-flat 9, its flat nine back (§1.9); the major recipe's 6/9, the spellings and the ladder kept. Not merged. Slice 4,
+flat 9, its flat nine back (§1.9); the major recipe's 6/9, the spellings and the ladder kept. Merged 2026-12-11
+(PR #690). Slice 4,
 the dial, is built on `feature/chord-dial`, stacked on it (the plan's Tasks 32 to 39, 2026-12-09), for Gate R4:
 each section's dial and band read off the song map in the theme's bands (§1.6), the walks, colours, key moves and
 breaths in them; the slot order drawn (§1.16); the back slots kept and picked, with passing tones in the key for a
 diatonic chord (§1.9); the sweep's dial columns and checks; the docs. The bridge column was built too, then struck
 whole at Gate R4 on Crawford's word (2026-12-10; the plan's Tasks 38e and 39b; §1.11 keeps the record), and
-`bV7` struck from the roles table the same day (the plan's Task 40; §1.4). Not merged. Where the build moved from
-this spec is in §8, "As built".** The plan
+`bV7` struck from the roles table the same day (the plan's Task 40; §1.4). Merged 2026-12-11 (PR #691), with the
+plan's Task 40b after it (PR #692: no join inside a song fades to nothing). Gate R4 closed by Crawford the same day
+with those two strikes; next, Gate L, the listen. Where the build moved from this spec is in §8, "As built".** The plan
 ([docs/tasks/CHORD_GRAMMAR.md](../tasks/CHORD_GRAMMAR.md), 41 tasks in four slices) was written the same day on this
 spec's defaults, and Crawford then answered §7.4's fifteen questions in an interview over it: **every default kept**
 (minor keys were raised under Q5 and withdrawn: "no minor key for now at least"); §7.1's three assumptions kept;
@@ -1032,7 +1034,7 @@ Every number below is Claude's. Strike or change any on paper; Gate R reads them
 | Walk redraws before the fallback | 20 | `WALK_REDRAWS_MAX` |
 | Intro as the chorus, plainer | 3 in 4 | `INTRO_VARIANT_ODDS` |
 | Outro as the section before, ended | 3 in 4 | `OUTRO_VARIANT_ODDS` |
-| Roles | 15 (§1.4; 13 until Gate R2) | `ROLES` |
+| Roles | 14 (§1.4; 13 until Gate R2, 15 until Gate R4 struck `bV7`) | `ROLES` |
 | Bridge notes (struck at Gate R4, §1.11) | 3 moves (§1.4) | — (`BRIDGE_NOTES` until Task 38e) |
 | Root and fifth swapped; slots 2 to 4 reordered (§1.16, Task 36a) | 0.15; 0.4 | `SLOT_ORDER_ODDS` |
 | A back slot keeps the chord before's note (§1.9, Task 38a) | 1 in 2 | `BACK_KEPT_ODDS` |
@@ -1109,8 +1111,8 @@ section the chords read; "a band" is low, mid or high on it; "a connector" is th
 
 Where the build moved from §§0 to 7, written at the plan's Task 39 (2026-12-09) with slices 1 and 2 merged (PRs #687
 and #688), slice 3 on `feature/chord-recipe` and slice 4 on `feature/chord-dial`, stacked on it. Each item names the
-plan's task, whose own "As built" holds the detail. Gate R4 is not yet read: its strikes come in at the plan's Task 40,
-and Gate L's after the listen. Task 38d (2026-12-10, before his Gate R4 read) moved the bridge note from a slot to a
+plan's task, whose own "As built" holds the detail. Both slices merged 2026-12-11 (PRs #690 and #691). Gate R4 was
+read from 2026-12-10 and closed 2026-12-11, its strikes the plan's Task 40 (§8.2); Gate L's come after the listen. Task 38d (2026-12-10, before his Gate R4 read) moved the bridge note from a slot to a
 raise, and Gate R4's first strike the same day removed the bridge column whole (Tasks 38e and 39b; §8.2), its
 second `bV7` (Task 40; §8.2); the items below say so where they moved them.
 
@@ -1150,14 +1152,15 @@ Accepted 2026-12-07 with the plan; as built:
   dominant, named `7b9`). Kept: the major recipe's 6/9, the spellings, the chairs' rule. With it, Claude's two: the
   walk hears `dominant7b9` as `dominant7` (`heardAs`), so no walk moved; a flat ninth keeps its flat over a sharp
   third.
-- **Gate R4** (Crawford, 2026-12-10, his read under way; the plan's Checkpoint F): first, **the bridge column struck
+- **Gate R4** (Crawford, read 2026-12-10, closed 2026-12-11; the plan's Checkpoint F): first, **the bridge column struck
   whole** ("i don't like the current idea of bridge notes (the raised half step before certain chords) and want them
   removed"). The column, its raise on a chord's last two beats, the chord line's ` · leaving` tail and the sweep's
   `bridge` check removed (Task 38e), the docs brought to none (Task 39b), and Melody Logic's clause with them, on his
   word (§1.11, §1.16). No chord's notes moved: since Task 38d a bridge note took no slot. Second, **`bV7` struck**
   ("the tritone sub works in blues and jazz but not here"): its row and the four moves into it (§1.4), the plan's
   Task 40. Every walk through `I`, `ii7`, `IV` or `II7` draws from one target fewer, so the songs moved, and the
-  sweep's 749 passing tones off the key fell to 390. The rest of his read is to come.
+  sweep's 749 passing tones off the key fell to 390. He closed the gate with no further strike ("i think i'm happy
+  with the sound for now and we can call 40 done"): §7.3's numbers stand for Gate L.
 
 ### 8.3 Where the build moved, by section
 

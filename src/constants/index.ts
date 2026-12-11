@@ -308,11 +308,11 @@ export const OUTRO_VARIANT_ODDS = 0.75;
  *  2026-12-09: "a little variation ... less like an arpeggiator. the first two should change the least"): its root and
  *  fifth swapped, and its slots 2 to 4 in another order, the one that keeps the most of the chord before's notes in
  *  place (harmonySystem's slotOrder). With these, reckoned off NOTE_INDEX_WEIGHTS, about one melody note in five or
- *  six lands on another tone than the recipe's order would give it. First cuts, his to strike at Gate R4 or Gate L. */
+ *  six lands on another tone than the recipe's order would give it. First cuts, kept at Gate R4, his to strike at Gate L. */
 export const SLOT_ORDER_ODDS = { rootFifth: 0.15, upper: 0.4 } as const;
 /** The odds a back slot (5 to 7) keeps the note it held in the chord before, where the new chord has it among its own
  *  (§1.9; plan Task 38a, Crawford 2026-12-09: "half the time", for each of the three slots on its own draw); the rest
- *  are picked, colours first (harmonySystem's voiceChord). His number, to strike at Gate R4 or Gate L. */
+ *  are picked, colours first (harmonySystem's voiceChord). His number, kept at Gate R4, to strike at Gate L. */
 export const BACK_KEPT_ODDS = 0.5;
 
 // ========================================

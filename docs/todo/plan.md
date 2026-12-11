@@ -42,9 +42,9 @@ Stage 5, and the song's singer, Stage 6, are the two ideas put in as stages sinc
   leftovers. Refined 2026-12-07 as [the chord grammar](../ideas/chord-grammar.md) and interviewed the same day
   ([intent](../intent/chord-grammar.md)); [spec](../specs/CHORD_GRAMMAR.md) and
   [plan](../tasks/CHORD_GRAMMAR.md) written and approved on paper the same day. Four slices, a read after each, the
-  listen at the end: slices 1 (the sweep) and 2 (the walk) merged 2026-12-08 (PRs #687, #688); slice 3 (the recipe)
-  built through Gate R3 and slice 4 (the dial) built 2026-12-09, on stacked branches, unpushed; next Gate R4, his
-  read of the sweep, then his strikes, the listen (Gate L) and the archive.
+  listen at the end: slices 1 (the sweep) and 2 (the walk) merged 2026-12-08 (PRs #687, #688); slices 3 (the
+  recipe) and 4 (the dial) merged 2026-12-11 (PRs #690, #691, and #692 for no join fading to nothing), Gate R4 closed
+  the same day; next the listen (Gate L) and the archive.
 
 ## Stage 6 — The song's singer
 

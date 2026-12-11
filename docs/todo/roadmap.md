@@ -683,7 +683,8 @@ at three widths passed on 2026-11-15 (Fleet Params, then the robot, company and 
 
 **Specced and planned 2026-12-07 ([intent](../intent/chord-grammar.md), [spec](../specs/CHORD_GRAMMAR.md),
 [plan](../tasks/CHORD_GRAMMAR.md)); approved on paper. Slices 1 and 2 merged 2026-12-08 (PRs #687, #688); slices 3
-and 4 built 2026-12-08 and 2026-12-09 on stacked branches, unmerged, at Gate R4.**
+and 4 merged 2026-12-11 (PRs #690, #691, and Task 40b as #692); Gate R4 closed the same day. Next, Gate L, the
+listen.**
 Stage 5 of [plan.md](plan.md),
 the chord-progression revamp, refined the same day as [the chord grammar](../ideas/chord-grammar.md) and opened by
 its interview. It takes in roadmap
@@ -711,19 +712,21 @@ slices with the sweep rerun on each, the listen (101's done line) at the end.
 - The build: four slices, one branch and PR each (`feature/chord-sweep`, `-walk`, `-recipe`, `-dial`), a read of
   the sweep (Gate R) after each and the twenty-minute listen (Gate L) after the fourth, as the
   [plan](../tasks/CHORD_GRAMMAR.md) lays them out. **Slices 1, the sweep, and 2, the walk** (Tasks 1 to 23) are
-  merged (PRs #687 and #688, 2026-12-08). **Slice 3, the recipe** (`feature/chord-recipe`, Tasks 24 to 31) is built
-  through Gate R3 and his strike, unpushed: his review and PR. **Slice 4, the dial** (`feature/chord-dial`, stacked on
-  it, Tasks 32 to 39b) is built, unpushed: each section's dial and band, the slot order, the back slots kept and
-  picked with their passing tones, the sweep's dial columns (0 of fifteen checks failed over 103 worlds and 458
-  songs) and the docs, the spec's "As built" among them ([§8](../specs/CHORD_GRAMMAR.md#8-as-built)). The bridge
+  merged (PRs #687 and #688, 2026-12-08). **Slice 3, the recipe** (Tasks 24 to 31, through Gate R3 and his strike)
+  and **slice 4, the dial** (Tasks 32 to 40a) are merged (PRs #690 and #691, 2026-12-11), with Task 40b after them
+  (PR #692: no join inside a song fades to nothing). Slice 4 holds each section's dial and band, the slot order, the
+  back slots kept and picked with their passing tones, the sweep's dial columns (0 of fifteen checks failed over 103
+  worlds and 458 songs) and the docs, the spec's "As built" among them
+  ([§8](../specs/CHORD_GRAMMAR.md#8-as-built)). The bridge
   column was built too (a bridge note in a back slot, then, from Task 38d, a raise of the plain note on a chord's
   last two beats) and struck whole at Gate R4 on his word of 2026-12-10 (Tasks 38e and 39b; the plan's
   [Gate R4 decisions](../tasks/CHORD_GRAMMAR.md#gate-r4-decisions)); `bV7`, the tritone substitution, was struck from
-  the roles table the same day (Task 40, the songs re-pinned, the sweep still clean). Next: the rest of Gate R4, his
-  read of the sweep (the plan's Checkpoint F), his strikes (Task 40), then Gate L, the listen, with all four slices
-  on `main`, and the archive (Task 41).
-- For Gate R4 ([the plan's Results](../tasks/CHORD_GRAMMAR.md#gate-r4)): a theme changed during a pause reaches the
-  playing section's chords at once, and its place in the song can slip where the new bands lay other connectors (the
+  the roles table the same day (Task 40, the songs re-pinned, the sweep still clean). Gate R4 closed on his word of
+  2026-12-11 with those two strikes: "i think i'm happy with the sound for now and we can call 40 done". Next: Gate L,
+  the listen, and the archive (Task 41).
+- Raised for Gate R4 and standing as built at its close
+  ([the plan's Results](../tasks/CHORD_GRAMMAR.md#gate-r4)): a theme changed during a pause reaches the playing
+  section's chords at once, and its place in the song can slip where the new bands lay other connectors (the
   spec said from the next section laid); Claude's fill-ins in Tasks 32 to 38c, each named in its "As built".
 - Decided at Gate R2 ([the plan's Results](../tasks/CHORD_GRAMMAR.md#gate-r2-decisions)): two roles, `bV7` (struck
   at Gate R4) and `III7`; a verse or chorus of 4 to 6 chords (4 to 8 before), which brought the songs over 7 minutes at 40, 80 and
