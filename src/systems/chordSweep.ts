@@ -105,7 +105,7 @@ function recipeOf(role: string, key: KeyName): ChordTone[] {
  * plays a note of the scale its chord passes on (passingScale: the key's on a diatonic chord, its own on a borrowed
  * one; Task 38c) that is none of its recipe tones (Task 38b), else read as any other slot; a slot playing none of the
  * tones, or any slot of a role the table lacks, is off the chord. Read off the notes, not from the voicing, so it names
- * what is played: a section's colours are not on the song until the dial (Task 28's As built). Pure.
+ * what is played. Pure.
  */
 export function slotReasons(
   chord: Pick<SweepChord, 'role' | 'notes'> & { tones?: readonly boolean[] },
@@ -512,7 +512,7 @@ const heldOver = (chord: SweepChord, behind: SweepChord, slot: number): boolean 
   chord.notes[slot] !== undefined && behind.notes[slot] !== undefined && pitchClass(chord.notes[slot]) === pitchClass(behind.notes[slot]);
 
 /** The colours of `recipe` that `chord`'s front plays (slots 0 to 4), and those of them its back slots leave out. */
-function coloursOf(chord: SweepChord, recipe: readonly ChordTone[]): { played: number[]; left: number[] } {
+function frontColoursOf(chord: SweepChord, recipe: readonly ChordTone[]): { played: number[]; left: number[] } {
   const front = chord.notes.slice(0, 5).map(pitchClass);
   const back = chord.notes.slice(5, 8).map(pitchClass);
   const played = recipe.slice(3).map((tone) => tone.pc).filter((pc) => front.includes(pc));
@@ -532,7 +532,7 @@ function backFault(sections: readonly SweepSection[], s: number, c: number): Cho
     return { chord: c, check: 'back', detail: `a note twice in the back slots: ${back.join(' ')}` };
   }
   const placed = placedAt(sections[s], c);
-  const { played, left } = coloursOf(chord, recipeOf(placed.role, placed.key));
+  const { played, left } = frontColoursOf(chord, recipeOf(placed.role, placed.key));
   if (left.length === 0) return undefined;
   const behind = chordBeforeIn(sections, s, c);
   const picked = [5, 6, 7].filter((slot) => !played.includes(pitchClass(chord.notes[slot])) && !heldOver(chord, behind, slot));
@@ -586,7 +586,7 @@ function passingFault(sections: readonly SweepSection[], s: number, c: number): 
   if (takenOut.length > 0) wrong.push(`the note ${chord.name} takes out: ${named(takenOut)}`);
   const rubbing = marked.filter((slot) => rubsOn(pcs[slot], pcs));
   if (rubbing.length > 1) wrong.push(`passing tones that rub, more than one: ${named(rubbing)}`);
-  const { left } = coloursOf(chord, recipe);
+  const { left } = frontColoursOf(chord, recipe);
   if (left.length === 0) {
     const behind = chordBeforeIn(sections, s, c);
     const skeleton = own.slice(0, 3);
