@@ -10,6 +10,8 @@ import {
   tuneSweepWorlds,
 } from './tuneSweep';
 import type { TuneFault, TunePosition, TuneSweepIdea, TuneSweepSong } from './tuneSweep';
+import type { TuneSweepWorld } from './tuneSweep';
+import { formatTuneSweep, tuneTallies } from './tuneSweepReport';
 import { SIM_SEED_COORDS } from './lifecycleSim';
 import { TUNE_FORMS } from '../data/tuneTables';
 import type { KeyName } from '../data/chordRoles';
@@ -241,6 +243,7 @@ describe('Task 14: the rows', () => {
         tuneRow('verse', { ...FIXTURE_TUNE, A: idea }, plain).ideas.A.notes[1].between
       ).toEqual({
         heard: 'F4',
+        height: 53,
       });
     });
 
@@ -833,5 +836,229 @@ describe('Task 16: the checks as read', () => {
       expect(filled).toBeGreaterThan(0);
       expect(filled).toBeLessThanOrEqual(marked);
     }, 120_000);
+  });
+});
+
+// ---- Task 17 ----
+
+/** A fixture world of two songs: the fixture verse singing `aaB` (with its read), and a chorus tune of the `answer`
+ *  family whose A sings in `lilt` and whose B is flat, sung `aA` between an intro and a connector that sing nothing. */
+const fixtureWorld = (): TuneSweepWorld => {
+  const chorusTune: Tune = {
+    family: 'answer',
+    A: { ...IDEA_A, cell: 'lilt' },
+    B: { ...IDEA_B, flat: true },
+  };
+  return {
+    worldKey: 'fixture',
+    songs: [
+      { ...readSong(), songIndex: 0, place: 0 },
+      {
+        worldKey: 'fixture',
+        songIndex: 1,
+        place: 1,
+        tunes: [tuneRow('chorus', chorusTune, FIXTURE_SECTION)],
+        sections: [
+          { index: 0, type: 'intro' },
+          {
+            index: 1,
+            type: 'chorus',
+            sings: { type: 'chorus', form: 'aA' },
+            read: sectionRead({ type: 'chorus', tune: chorusTune, form: 'aA' }, FIXTURE_SECTION),
+          },
+          { index: 2, type: 'verseOutro' },
+        ],
+      },
+    ],
+  };
+};
+
+/** The report's lines from `from` (a line that equals it) to the next blank line. */
+const block = (text: string, from: string): string[] => {
+  const lines = text.split('\n');
+  const start = lines.indexOf(from);
+  expect(start).toBeGreaterThanOrEqual(0);
+  const end = lines.indexOf('', start);
+  return lines.slice(start, end < 0 ? undefined : end);
+};
+
+describe('Task 17: the tallies and the report', () => {
+  it("a fixture world's tallies count its families, forms, cells, spans, notes a chord, between notes and flat ideas", () => {
+    const world = fixtureWorld();
+    const tallies = tuneTallies([world]);
+    const readBetween = world.songs.flatMap((song) =>
+      song.sections.flatMap((line) => line.read?.between ?? [])
+    );
+    expect(tallies).toMatchObject({
+      worlds: 1,
+      songs: 2,
+      tunes: 2,
+      ideas: 4,
+      families: { sentence: 1, answer: 1, middle: 0, halves: 0 },
+      forms: { 2: { aA: 1 }, 3: { aaB: 1 } },
+      cells: { A: { dotted: 1, lilt: 1 }, B: { walk: 2 } },
+      spans: { 10: 2, 12: 2 },
+      notesPerChord: { 1: 4, 3: 2, 4: 10 },
+      between: {
+        marked: 2,
+        bySection: {
+          marked: readBetween.reduce((n, b) => n + b.marked, 0),
+          filled: readBetween.reduce((n, b) => n + b.filled, 0),
+        },
+      },
+      flat: 1,
+    });
+    const families = Object.values(tallies.families).reduce((a, b) => a + b, 0);
+    expect(families).toBe(tallies.tunes);
+  });
+
+  it('the tallies count the faults by check', () => {
+    const world = fixtureWorld();
+    Object.assign(world.songs[0].tunes[0].ideas.A.notes[0], { slots: 3 });
+    const tallies = tuneTallies([world]);
+    expect(tallies.faults.grid).toBe(1);
+    expect(tallies.failed).toBe(1);
+    expect(Object.keys(tallies.faults)).toEqual([...TUNE_CHECKS]);
+  });
+
+  it('a tune prints its written progression, family, forms and cells', () => {
+    const text = formatTuneSweep([fixtureWorld()]);
+    expect(block(text, '### Song 0 · verse')).toEqual([
+      '### Song 0 · verse',
+      'verse in C · I vi7 IV V',
+      'family sentence (2 aB · 3 aaB · 4 aabB) · A dotted · B walk',
+    ]);
+  });
+
+  it('an idea prints a line a chord: its name, then its eight positions', () => {
+    const text = formatTuneSweep([fixtureWorld()]);
+    const idea = block(text, 'A · dotted');
+    // vi7 at two colours holds nothing between E and G, so the between note on chord 1 is unheard.
+    expect(idea.slice(1, 5).map((line) => line.trim().split(/\s+/))).toEqual([
+      ['C', 'E4', '–', '–', 'G4', 'E4', '–', 'D4', '–'],
+      ['Am7', 'E4', '–', '[]', 'G4', 'E4', '–', '.', '.'],
+      ['F', 'G4', '–', '–', 'A4', 'C5', '–', 'A4', '–'],
+      ['G', 'G4', '–', '–', '–', '.', '.', '.', '.'],
+    ]);
+  });
+
+  it('then its contour: a line a pitch, highest first, a mark where it sounds, no line for a pitch never heard', () => {
+    const text = formatTuneSweep([fixtureWorld()]);
+    const idea = block(text, 'A · dotted');
+    const start = idea.findIndex((line) => line.trim() === 'contour');
+    const contour = idea.slice(start + 1, -1).map((line) => line.trim().split(/\s+/));
+    // The between note on vi7 is unheard, so E4 sounds on through it.
+    expect(contour.map(([pitch]) => pitch)).toEqual(['C5', 'A4', 'G4', 'E4', 'D4']);
+    const marks = Object.fromEntries(contour.map(([pitch, row]) => [pitch, row]));
+    expect(marks.C5).toBe('|........|........|....oo..|........|');
+    expect(marks.A4).toBe('|........|........|...o..oo|........|');
+    expect(marks.G4).toBe('|...o....|...o....|ooo.....|oooo....|');
+    expect(marks.E4).toBe('|ooo.oo..|ooo.oo..|........|........|');
+    expect(marks.D4).toBe('|......oo|........|........|........|');
+  });
+
+  it('a between note its chord fills sounds its own pitch on the contour', () => {
+    // On I at one colour, F lies between E (4) and G (7): E E F G, then G home on chord 3.
+    const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 1) };
+    const idea: Idea = {
+      ...IDEA_A,
+      notes: [at(0, 0, 4, 2, 0), between(0, 4), at(0, 6, 2, 1, 0)],
+    };
+    const world: TuneSweepWorld = {
+      worldKey: 'filled',
+      songs: [
+        {
+          worldKey: 'filled',
+          songIndex: 0,
+          place: 0,
+          tunes: [tuneRow('verse', { ...FIXTURE_TUNE, A: idea }, plain)],
+          sections: [],
+        },
+      ],
+    };
+    const lines = block(formatTuneSweep([world]), 'A · dotted');
+    const start = lines.findIndex((line) => line.trim() === 'contour');
+    expect(lines.slice(start + 1, -1).map((line) => line.trim().split(/\s+/))).toEqual([
+      ['G4', '|...o....|........|........|oooo....|'],
+      ['F4', '|..o.....|........|........|........|'],
+      ['E4', '|oo......|........|........|........|'],
+    ]);
+  });
+
+  it('a tally of counts prints the most first', () => {
+    const second = fixtureWorld();
+    Object.assign(second.songs[1].tunes[0].ideas.B, { cell: 'lilt' });
+    const text = formatTuneSweep([fixtureWorld(), second]);
+    expect(text.split('\n')).toContain(
+      'Cells for A: dotted 2, lilt 2. Cells for B: walk 3, lilt 1.'
+    );
+  });
+
+  it('then its lowest and highest note, its peak and both landings with their tones', () => {
+    const text = formatTuneSweep([fixtureWorld()]);
+    const idea = block(text, 'A · dotted');
+    expect(idea.at(-1)!.trim()).toBe(
+      "lowest D4 · highest C5 · peak C5 on chord 2 (F) · home G4 (the key's fifth) · in the air A4 (the colour)"
+    );
+    const flat = block(text, 'B · walk · flat');
+    expect(flat.at(-1)!.trim()).toMatch(
+      /^lowest C5 · highest C6 · peak C6 on chord 2 \(F\) · home G5/
+    );
+  });
+
+  it('a section line reads its type and its letters, or that it sings nothing', () => {
+    const text = formatTuneSweep([fixtureWorld()]);
+    const read = fixtureWorld().songs[1].sections[1].read!.between;
+    expect(
+      block(text, 'sections')
+        .slice(1)
+        .map((line) => line.trim())
+    ).toEqual([
+      '0 verse · sings the verse: a a B · between notes 2 marked, ' +
+        `${fixtureWorld().songs[0].sections[0].read!.between.filled} filled`,
+    ]);
+    const lines = text.split('\n');
+    const second = lines.indexOf('sections', lines.indexOf('### Song 1 · chorus'));
+    expect(lines.slice(second + 1, second + 4).map((line) => line.trim())).toEqual([
+      '0 intro · sings nothing',
+      `1 chorus · sings the chorus: a A · between notes ${read.marked} marked, ${read.filled} filled`,
+      '2 verseOutro · sings nothing',
+    ]);
+  });
+
+  it('a fault prints with its world, song and place; a clean sweep prints None.; the report ends with the tallies', () => {
+    const clean = formatTuneSweep([fixtureWorld()]);
+    expect(block(clean, '## Checks')).toEqual(['## Checks']);
+    expect(clean.split('\n')[clean.split('\n').indexOf('## Checks') + 2]).toBe('None.');
+    const world = fixtureWorld();
+    Object.assign(world.songs[0].tunes[0].ideas.A.notes[0], { slots: 3 });
+    const faulty = formatTuneSweep([world]);
+    const lines = faulty.split('\n');
+    expect(lines[lines.indexOf('## Checks') + 2]).toBe(
+      '- fixture · song 0 · verse A · chord 0 · grid: E4 is 3 slots'
+    );
+    const tallies = faulty.lastIndexOf('## Tallies');
+    expect(tallies).toBeGreaterThan(faulty.lastIndexOf('## Checks'));
+    expect(faulty.slice(tallies + '## Tallies'.length)).not.toContain('## ');
+    expect(faulty.slice(tallies)).toContain('1 check failed (grid 1)');
+  });
+
+  it('the tallies print their counts', () => {
+    const text = formatTuneSweep([fixtureWorld()]);
+    const tallies = text.slice(text.lastIndexOf('## Tallies')).split('\n');
+    expect(tallies).toEqual(
+      expect.arrayContaining([
+        '1 worlds, 2 songs, 2 tunes, 4 ideas; no check failed.',
+        'Families: sentence 1, answer 1, middle 0, halves 0.',
+        'Forms by passes: 2: aA 1; 3: aaB 1.',
+        'Cells for A: dotted 1, lilt 1. Cells for B: walk 2.',
+        'Spans in semitones: 10: 2, 12: 2.',
+        'Notes a chord: 1: 4, 3: 2, 4: 10.',
+        'Flat ideas kept: 1.',
+      ])
+    );
+    expect(
+      tallies.some((line) => line.startsWith('Between notes: 2 marked in the ideas; by section, '))
+    ).toBe(true);
   });
 });

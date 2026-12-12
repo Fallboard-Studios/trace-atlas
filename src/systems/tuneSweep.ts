@@ -38,14 +38,14 @@ export type TunePosition =
 
 /** One note of an idea on paper as the sweep reads it: its chord, first slot and length in slots; a core note its name
  *  and octave as heard (`E4`, A's first note in octave 4) and its height in semitones over C0; a between note the note
- *  the type's first section gives it, or null. */
+ *  the type's first section gives it and its height, or null and none. */
 export interface TuneSweepNote {
   chord: number;
   slot: number;
   slots: number;
   note?: string;
   height?: number;
-  between?: { heard: string | null };
+  between?: { heard: string | null; height?: number };
 }
 
 /** The tone a landing takes (§1.4, rule 8): home on the key's tonic, third or fifth, else the chord's root; in the
@@ -190,15 +190,16 @@ function ideaRow(
   // The between notes as the section's chords fill them, in order.
   const heard = ideaOnChords(tune, letter, section)
     .filter((read) => read.between)
-    .map((read) => ({
-      ...read,
-      name: `${chords[read.chord].notes[read.noteIndex]}${read.octave + shift}`,
-    }));
+    .map((read) => {
+      const spelt = chords[read.chord].notes[read.noteIndex];
+      const octave = read.octave + shift;
+      return { ...read, name: `${spelt}${octave}`, height: 12 * octave + pitchClass(spelt) };
+    });
   const noteRow = (note: TuneNote): TuneSweepNote => {
     const at = { chord: note.chord, slot: note.slot, slots: note.slots };
     if (!note.tone) {
       const fill = heard.find((read) => read.chord === note.chord && read.slot === note.slot);
-      return { ...at, between: { heard: fill?.name ?? null } };
+      return { ...at, between: fill ? { heard: fill.name, height: fill.height } : { heard: null } };
     }
     const height = heightIn(note);
     return { ...at, note: nameOf(section, note.chord, height), height };
