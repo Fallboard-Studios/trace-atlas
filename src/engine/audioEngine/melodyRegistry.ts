@@ -233,6 +233,40 @@ function entriesOn({ byStep, level, floor }: MeasureBar, step: number): MelodyEv
   return onStep.map((entry) => ({ ...entry, level, floor }));
 }
 
+/** A robot's sung bar for one measure (docs/specs/THE_SINGER.md §1.12; roadmap 103 Task 21): its entries by step, the
+ *  events they came from, and the key it is known by, which names its events (two sung bars of one key hold the same
+ *  events), so a chair's bar moved from it is kept and rebuilt only when it changes. */
+export interface SungBar {
+  byStep: EntriesByStep;
+  events: readonly MelodyEvent[];
+  key: string;
+}
+
+/**
+ * `robotId`'s sung bar of `events`, known by `key`: built once a measure by the caller, so a step is a map read. Every
+ * entry is at level 0 and unaccented: a tune's development is the tune's own (roadmap 103 Task 11), not the robot's
+ * part, and its accent is not the robot's motif's.
+ */
+export function sungBarOf(robotId: string, events: readonly MelodyEvent[], key: string): SungBar {
+  const byStep: EntriesByStep = new Map();
+  for (const event of events) {
+    const entries = byStep.get(event.startStep) ?? [];
+    entries.push({ robotId, event, isGroupAccent: false });
+    byStep.set(event.startStep, entries);
+  }
+  return { byStep, events, key };
+}
+
+/**
+ * A registered robot's `sung` bar as the bar it plays (THE_SINGER §1.12), or null when it has none or its Click Track is
+ * on (it plays the click, as today). Played whole: an empty sung bar plays nothing, and a rest in the tune is never
+ * filled from the robot's own melody.
+ */
+function sungOn(registered: RegisteredRobot, sung: SungBar | undefined): MeasureBar | null {
+  if (!sung || registered.clickTrack) return null;
+  return { byStep: sung.byStep, level: 0, key: `sung:${sung.key}` };
+}
+
 /**
  * A chair robot's seeded version in `worldKey` (seatChair; roadmap 99 Task 21): drawn on its first read in a world and
  * kept on its registration, so a chair reads it as a field every step rather than seeding a stream and taking 17
@@ -249,8 +283,8 @@ function keptChair(registered: RegisteredRobot, worldKey: string, robotId: strin
  * Track robot (A13), a robot the store does not hold, and a lead with nothing registered or not in the store (A12).
  *
  * - A later lead (seated `lead`, naming the first lead; Gate A) sings the first lead's bar as it is.
- * - A chair (`second`, `third`) sings the first lead's whole bar for the measure (barOnMeasure, at the lead's part in
- *   `parts`; HOW_BUSY §1.7) moved by chairEvents on `palette`, with the chair's seeded direction and rolls (keptChair)
+ * - A chair (`second`, `third`) sings the first lead's whole bar for the measure (its sung bar in `sung` when it has
+ *   one (sungOn; THE_SINGER §1.12), else barOnMeasure at the lead's part in `parts`; HOW_BUSY §1.7) moved by chairEvents on `palette`, with the chair's seeded direction and rolls (keptChair)
  *   and its own octave range, along the ladder of the chord's chord tones (`tones`, the chord's mark; docs/specs/
  *   CHORD_GRAMMAR.md §1.9), so a chair never lands on a passing tone.
  *
@@ -271,12 +305,15 @@ function seatedBar(
   tones: readonly boolean[] | undefined,
   parts: ReadonlyMap<string, Part>,
   place: number,
+  sung: ReadonlyMap<string, SungBar> | undefined,
 ): MeasureBar | null {
   if (!seat || seat.leadId === robotId || registered.clickTrack || !robot) return null;
   const leadRegistered = melodyRegistry.get(seat.leadId);
   const lead = robotOf(seat.leadId);
   if (!leadRegistered || !lead) return null;
-  const leadBar = barOnMeasure(seat.leadId, leadRegistered, lead, worldKey, bpmTop, parts.get(seat.leadId), place);
+  const leadBar =
+    sungOn(leadRegistered, sung?.get(seat.leadId)) ??
+    barOnMeasure(seat.leadId, leadRegistered, lead, worldKey, bpmTop, parts.get(seat.leadId), place);
   const leadEntries = () => [...leadBar.byStep.values()].flat();
   const leadKey = `${leadRegistered.generation}:${leadBar.key}`;
   let key: string;
@@ -299,8 +336,9 @@ function seatedBar(
 }
 
 /**
- * Every registered robot's entries on `at.step`, in registration order, each from its bar for `at.measure`: its lead's
- * when `seats` seats it under another robot (seatedBar), else its own (barOnMeasure). `robotOf` finds the stored robot
+ * Every registered robot's entries on `at.step`, in registration order, each from its bar for `at.measure`: its sung
+ * bar when `sung` (the measure's sung bars by robot id, each built once a measure by sungBarOf; THE_SINGER §1.12) has
+ * one (sungOn), else its lead's when `seats` seats it under another robot (seatedBar), else its own (barOnMeasure). `robotOf` finds the stored robot
  * (undefined when the store does not hold it); `worldKey` and `bpmTop` are the active world's key and the top of the
  * theme's bpm band; `palette` is the measure's chord (its notes), `seats` the measure's seats (seatsAt), `parts` the
  * measure's parts by robot id (partsAt; HOW_BUSY §1.6 to §1.10) and `place` the playing song's place in the setlist
@@ -317,12 +355,14 @@ export function entriesForStep(
   parts: ReadonlyMap<string, Part>,
   place: number,
   tones?: readonly boolean[],
+  sung?: ReadonlyMap<string, SungBar>,
 ): MelodyEventEntry[] {
   const events: MelodyEventEntry[] = [];
   melodyRegistry.forEach((registered, robotId) => {
     const robot = robotOf(robotId);
     const bar =
-      seatedBar(robotId, registered, robot, seats.get(robotId), robotOf, worldKey, bpmTop, palette, tones, parts, place) ??
+      sungOn(registered, sung?.get(robotId)) ??
+      seatedBar(robotId, registered, robot, seats.get(robotId), robotOf, worldKey, bpmTop, palette, tones, parts, place, sung) ??
       barOnMeasure(robotId, registered, robot, worldKey, bpmTop, parts.get(robotId), place);
     const onStep = entriesOn(bar, at.step);
     if (onStep) events.push(...onStep);
