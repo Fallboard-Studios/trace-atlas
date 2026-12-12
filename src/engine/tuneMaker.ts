@@ -10,10 +10,35 @@ import alea from 'alea';
 
 import { concrete, pick } from './chordWalk';
 import { chordTones } from './harmonySystem';
+import {
+  TUNE_HALF_CLOSE_SLOTS,
+  TUNE_MOVE_ODDS,
+  TUNE_SLOTS_PER_CHORD,
+  TUNE_START_ODDS,
+  TUNE_WINDOW,
+} from '../constants';
 import { roleOf } from '../data/chordRoles';
 import type { KeyName } from '../data/chordRoles';
 import { TUNE_CELLS, TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName, TuneFamily } from '../data/tuneTables';
+import type { Written } from '../types/song';
+
+// ========================================
+// TYPES
+// ========================================
+
+/** One note of an idea on paper (spec §1.4, §4). */
+export interface TuneNote {
+  /** Its chord's place in the progression, 0 the first. */
+  chord: number;
+  /** Its first slot, 0 to 14, even; and its length, 2, 4, 6 or 8 slots. */
+  slot: number;
+  slots: number;
+  /** A core tone: its place in the chord's four (0 root, 1 fifth, 2 third or fourth, 3 first colour) and its
+   *  octave, counted from the tune's first note's (C to B). Absent on a between note. */
+  tone?: { place: 0 | 1 | 2 | 3; octave: number };
+  between?: true;
+}
 
 // ========================================
 // THE CORE TONES AND THE RUNGS
@@ -99,4 +124,164 @@ export function tuneCells(
     rand()
   );
   return { family, A, B };
+}
+
+// ========================================
+// AN IDEA'S BODY (spec §1.4, rules 1 to 6)
+// ========================================
+
+/** A note's height on its chord's core tones: its place's pitch class and its octave. A between note has none. */
+export function heightOf(note: TuneNote, core: readonly number[]): number {
+  if (!note.tone) throw new Error('heightOf: a between note has no height');
+  return core[note.tone.place] + 12 * note.tone.octave;
+}
+
+/** A core tone as a note's tone: its place in `core` and its octave. */
+function toneAt(core: readonly number[], height: number): NonNullable<TuneNote['tone']> {
+  const octave = Math.floor(height / 12);
+  return { place: core.indexOf(height - 12 * octave) as 0 | 1 | 2 | 3, octave };
+}
+
+/** The places TUNE_START_ODDS reads, in its order: the third (or fourth), the fifth, the root. */
+const START_PLACES = [2, 1, 0] as const;
+
+/** The moves TUNE_MOVE_ODDS reads, in its order, in rungs. */
+const MOVES = [-1, 0, 1, -2, 2] as const;
+
+/** The place a draw falls in `odds` laid end to end. */
+function oddsIndex(odds: readonly number[], draw: number): number {
+  let edge = 0;
+  for (let i = 0; i < odds.length; i++) {
+    edge += odds[i];
+    if (draw < edge) return i;
+  }
+  return odds.length - 1;
+}
+
+/** A note being written: its place and height, and the move in rungs that reached it (none on a start). */
+interface Placed {
+  chord: number;
+  slot: number;
+  slots: number;
+  height: number;
+  move?: number;
+}
+
+/**
+ * An idea's notes before its landing (spec §1.4, rules 1 to 6), on `written`'s chords in `cell`'s rhythm. The last
+ * chord is the landing's; the chords before it are the body, the first half (rounded up) the first phrase and the
+ * rest the second.
+ *
+ * 1. The first note is `from`, else the first chord's third (or fourth), fifth or root on TUNE_START_ODDS (one draw).
+ * 2. The figure: the first chord plays the cell, each note a move from the one before on TUNE_MOVE_ODDS.figure.
+ * 3. Every other chord of the first phrase starts on its own core tone nearest the first note and makes the figure's
+ *    moves again (no draw).
+ * 4. The first phrase's last chord is quiet for its last TUNE_HALF_CLOSE_SLOTS: a note that would start there is
+ *    dropped and one that would run in is cut short. Its draws are taken all the same.
+ * 5. The second phrase's chords play the cell on TUNE_MOVE_ODDS.climb, every note a move.
+ * 6. No note leaves TUNE_WINDOW round the first note: a move that would goes the other way.
+ *
+ * After a move of two rungs the next move is one back, with no draw taken; a move that would sound a rung a third
+ * time running is one rung up (Claude's reading, the plan's Task 3), and so is a later figure's start. Across a chord
+ * change a move is counted from the new chord's core tone nearest the note before. `rand` is handed in so a stream (or
+ * a test) owns the draws.
+ */
+export function ideaBody(
+  written: Written,
+  cell: TuneCellName,
+  rand: () => number,
+  from?: number
+): TuneNote[] {
+  const cores = written.roles.map((role) => coreTones(role, written.key));
+  const bodyChords = written.roles.length - 1;
+  if (bodyChords < 1) return [];
+  const firstPhrase = Math.ceil(bodyChords / 2);
+  const lengths: readonly number[] = TUNE_CELLS[cell];
+  const starts = lengths.map((_, i) => lengths.slice(0, i).reduce((a, b) => a + b, 0));
+
+  const first = from ?? cores[0][START_PLACES[oddsIndex(TUNE_START_ODDS, rand())]];
+  const low = first - TUNE_WINDOW.under;
+  const high = first + TUNE_WINDOW.over;
+  const inside = (h: number) => h >= low && h <= high;
+  const placed: Placed[] = [];
+
+  /** Whether `height` would sound a third time running. */
+  const thrice = (height: number) =>
+    placed.length >= 2 && placed.at(-1)!.height === height && placed.at(-2)!.height === height;
+
+  /** `move` rungs from the note before on `core`: turned where it would leave the window, one rung up where it would
+   *  sound a third time; walked back inside where neither way stays in (a move of none from outside). */
+  const moveFrom = (core: readonly number[], move: number): Placed['height'] => {
+    const before = placed.at(-1)!.height;
+    const base = nearestCore(core, before);
+    let m = move === 0 && thrice(base) ? 1 : move;
+    let h = stepRungs(core, base, m);
+    if (!inside(h)) {
+      m = -m;
+      h = stepRungs(core, base, m);
+    }
+    while (!inside(h)) h = stepRungs(core, h, h < low ? 1 : -1);
+    return h;
+  };
+
+  const place = (chord: number, i: number, height: number, start: boolean) => {
+    const before = placed.at(-1);
+    const move = start || !before ? undefined : rungsBetween(cores[chord], before.height, height);
+    placed.push({ chord, slot: starts[i], slots: lengths[i], height, move });
+  };
+
+  /** The next move's size: one back after two, with no draw; else `chosen()`, a draw or the figure's copy. */
+  const nextMove = (chosen: () => number) => {
+    const last = placed.at(-1)?.move;
+    if (last !== undefined && Math.abs(last) === 2) return -Math.sign(last);
+    return chosen();
+  };
+  const drawn = (odds: readonly number[]) => () => MOVES[oddsIndex(odds, rand())];
+
+  // Rule 2, the figure.
+  place(0, 0, first, true);
+  for (let i = 1; i < lengths.length; i++) {
+    place(0, i, moveFrom(cores[0], nextMove(drawn(TUNE_MOVE_ODDS.figure))), false);
+  }
+  const figure = placed.slice(1).map((p) => p.move!);
+
+  // Rule 3, the figure again. Its copy is the figure's own moves; only a move the window turned makes the one after
+  // it differ (one back after two).
+  for (let chord = 1; chord < firstPhrase; chord++) {
+    const core = cores[chord];
+    const nearest = nearestCore(core, first);
+    place(chord, 0, thrice(nearest) ? stepRungs(core, nearest, 1) : nearest, true);
+    for (let i = 1; i < lengths.length; i++)
+      place(
+        chord,
+        i,
+        moveFrom(
+          core,
+          nextMove(() => figure[i - 1])
+        ),
+        false
+      );
+  }
+
+  // Rule 4, the half close.
+  const quiet = TUNE_SLOTS_PER_CHORD - TUNE_HALF_CLOSE_SLOTS;
+  for (let k = placed.length - 1; k >= 0 && placed[k].chord === firstPhrase - 1; k--) {
+    const p = placed[k];
+    if (p.slot >= quiet) placed.splice(k, 1);
+    else if (p.slot + p.slots > quiet) p.slots = quiet - p.slot;
+  }
+
+  // Rule 5, the climb.
+  for (let chord = firstPhrase; chord < bodyChords; chord++) {
+    for (let i = 0; i < lengths.length; i++) {
+      place(chord, i, moveFrom(cores[chord], nextMove(drawn(TUNE_MOVE_ODDS.climb))), false);
+    }
+  }
+
+  return placed.map((p) => ({
+    chord: p.chord,
+    slot: p.slot,
+    slots: p.slots,
+    tone: toneAt(cores[p.chord], p.height),
+  }));
 }

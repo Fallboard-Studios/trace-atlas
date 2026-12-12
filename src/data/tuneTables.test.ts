@@ -56,16 +56,19 @@ describe('TUNE_FORMS', () => {
     expect(FAMILIES.sort()).toEqual(['answer', 'halves', 'middle', 'sentence']);
   });
 
-  it.each(FAMILIES)('%s: a form for two, three and four passes, a letter a pass, ending home', (family) => {
-    const forms = TUNE_FORMS[family];
-    expect(Object.keys(forms).map(Number).sort()).toEqual([2, 3, 4]);
-    for (const passes of [2, 3, 4] as const) {
-      const form = forms[passes];
-      expect(form).toHaveLength(passes);
-      expect(form).toMatch(/^[aAbB]+$/);
-      expect(form.at(-1)).toMatch(/[AB]/);
+  it.each(FAMILIES)(
+    '%s: a form for two, three and four passes, a letter a pass, ending home',
+    (family) => {
+      const forms = TUNE_FORMS[family];
+      expect(Object.keys(forms).map(Number).sort()).toEqual([2, 3, 4]);
+      for (const passes of [2, 3, 4] as const) {
+        const form = forms[passes];
+        expect(form).toHaveLength(passes);
+        expect(form).toMatch(/^[aAbB]+$/);
+        expect(form.at(-1)).toMatch(/[AB]/);
+      }
     }
-  });
+  );
 
   it.each(FAMILIES)('%s: its three forms end on the same letter', (family) => {
     const forms = TUNE_FORMS[family];
