@@ -11,10 +11,15 @@ import alea from 'alea';
 import { concrete, pick } from './chordWalk';
 import { chordTones, pitchClass } from './harmonySystem';
 import {
+  TUNE_BETWEEN_FROM_SLOTS,
+  TUNE_BETWEEN_GAP_MIN,
+  TUNE_BETWEEN_ODDS,
   TUNE_HALF_CLOSE_SLOTS,
   TUNE_LANDING_SLOTS,
   TUNE_MOVE_ODDS,
+  TUNE_REDRAWS_MAX,
   TUNE_SLOTS_PER_CHORD,
+  TUNE_SPAN_MIN,
   TUNE_START_ODDS,
   TUNE_WINDOW,
 } from '../constants';
@@ -339,4 +344,84 @@ export function landingsOf(
     tone: toneAt(core, height),
   });
   return { home: note(homeHeight), air: note(airs[0]) };
+}
+
+// ========================================
+// AN IDEA WHOLE (spec §1.4, rules 7 and 9)
+// ========================================
+
+/** An idea (spec §1.4, §4): its cell, its notes before the landing (between notes among them) and its two
+ *  landings. */
+export interface Idea {
+  cell: TuneCellName;
+  notes: readonly TuneNote[];
+  landing: { home: TuneNote; air: TuneNote };
+  /** Kept after TUNE_REDRAWS_MAX flat redraws: the sweep marks it. */
+  flat?: true;
+}
+
+/**
+ * Rule 7: wherever two notes next to each other in one chord are TUNE_BETWEEN_GAP_MIN semitones or more apart and the
+ * first is TUNE_BETWEEN_FROM_SLOTS or longer, one draw; under TUNE_BETWEEN_ODDS the first note gives its last two slots
+ * to a between note, which has no tone on paper. One draw at each place, whether it marks or not.
+ */
+function markBetween(
+  body: readonly TuneNote[],
+  cores: readonly (readonly number[])[],
+  rand: () => number
+): TuneNote[] {
+  return body.flatMap((note, i) => {
+    const next = body[i + 1];
+    const place =
+      next?.chord === note.chord &&
+      note.slots >= TUNE_BETWEEN_FROM_SLOTS &&
+      Math.abs(heightOf(next, cores[next.chord]) - heightOf(note, cores[note.chord])) >=
+        TUNE_BETWEEN_GAP_MIN;
+    if (!place || rand() >= TUNE_BETWEEN_ODDS) return [note];
+    const slots = note.slots - 2;
+    return [
+      { ...note, slots },
+      { chord: note.chord, slot: note.slot + slots, slots: 2, between: true as const },
+    ];
+  });
+}
+
+/** One try at an idea: its body, its between marks, its landings. With no body (a progression of one chord) the
+ *  first note is drawn here, and the idea is its landings. */
+function tryIdea(written: Written, cell: TuneCellName, rand: () => number, from?: number): Idea {
+  const cores = written.roles.map((role) => coreTones(role, written.key));
+  const body = ideaBody(written, cell, rand, from);
+  const first =
+    body.length > 0
+      ? heightOf(body[0], cores[0])
+      : (from ?? cores[0][START_PLACES[oddsIndex(TUNE_START_ODDS, rand())]]);
+  const notes = markBetween(body, cores, rand);
+  const before = body.length > 0 ? heightOf(body.at(-1)!, cores[body.at(-1)!.chord]) : first;
+  return { cell, notes, landing: landingsOf(written, before, first) };
+}
+
+/** The span of an idea's body and its home landing in semitones (spec §1.4, rule 9): between notes have no height. */
+function spanOf(idea: Idea, written: Written): number {
+  const heights = [...idea.notes, idea.landing.home]
+    .filter((note) => note.tone)
+    .map((note) => heightOf(note, coreTones(written.roles[note.chord], written.key)));
+  return Math.max(...heights) - Math.min(...heights);
+}
+
+/**
+ * An idea whole (spec §1.4): its body (ideaBody), its between notes (rule 7), then its landings (rule 8). Rule 9: an
+ * idea whose body and home landing span under TUNE_SPAN_MIN semitones is drawn again, on down the same `rand`, up to
+ * TUNE_REDRAWS_MAX times; the last is then kept with `flat`. `from`, where handed in (B's), is every try's first note.
+ */
+export function writeIdea(
+  written: Written,
+  cell: TuneCellName,
+  rand: () => number,
+  from?: number
+): Idea {
+  for (let tries = 0; ; tries++) {
+    const idea = tryIdea(written, cell, rand, from);
+    if (spanOf(idea, written) >= TUNE_SPAN_MIN) return idea;
+    if (tries === TUNE_REDRAWS_MAX) return { ...idea, flat: true };
+  }
 }

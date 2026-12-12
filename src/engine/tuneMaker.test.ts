@@ -6,6 +6,7 @@ import {
   heightOf,
   ideaBody,
   landingsOf,
+  writeIdea,
   nearestCore,
   rungsBetween,
   stepRungs,
@@ -503,5 +504,151 @@ describe('Task 4: landingsOf, rule 8', () => {
   it('where the nearest octave is outside the window, the other is taken', () => {
     // From the top of the window (12), D on … ii7 is nearest at 14, over it: the D at 2 is taken.
     expect(homeIn('I ii7', 12, 0).home).toBe(D);
+  });
+});
+
+describe('Task 5: writeIdea, rules 7 and 9', () => {
+  /** Draws from a list, counting what was read; then 0.5 forever. */
+  const tape = (...list: number[]) => {
+    const read = { count: 0 };
+    const rand = () => (read.count < list.length ? list[read.count++] : (read.count++, 0.5));
+    return { rand, read };
+  };
+  const shape = (notes: readonly TuneNote[]) =>
+    notes.map((n) => `${n.chord}:${n.slot}+${n.slots}${n.between ? 'b' : ''}`).join(' ');
+
+  // I V in C, walk: E; two up (C over it); one back (G, no draw); one down (E, dropped by the half close, its draw
+  // taken). Two places for a between note: E to C (8 semitones) and C to G (5), each a note of four slots.
+  const W = written('C', 'I V');
+  const GOOD = [0.1, 0.95, 0.1];
+
+  it('a draw under 0.6 at a leap marks a between note on the first note last two slots', () => {
+    const idea = writeIdea(W, 'walk', draws(...GOOD, 0.5, 0.7));
+    expect(shape(idea.notes)).toBe('0:0+2 0:2+2b 0:4+4 0:8+4');
+    const between = idea.notes[1];
+    expect(between.between).toBe(true);
+    expect(between.tone).toBeUndefined();
+  });
+
+  it('one draw is taken at each place whether it marks or not', () => {
+    expect(shape(writeIdea(W, 'walk', draws(...GOOD, 0.7, 0.5)).notes)).toBe(
+      '0:0+4 0:4+2 0:6+2b 0:8+4'
+    );
+    expect(shape(writeIdea(W, 'walk', draws(...GOOD, 0.5, 0.5)).notes)).toBe(
+      '0:0+2 0:2+2b 0:4+2 0:6+2b 0:8+4'
+    );
+    expect(shape(writeIdea(W, 'walk', draws(...GOOD, 0.7, 0.7)).notes)).toBe('0:0+4 0:4+4 0:8+4');
+  });
+
+  it('no between note where the gap is under three semitones or the first note under four slots', () => {
+    // E, then E (the same rung), then two up to C and one back to G (dropped): E to E is no place; E to C is.
+    const idea = writeIdea(W, 'walk', draws(0.1, 0.4, 0.95, 0.5));
+    expect(shape(idea.notes)).toBe('0:0+4 0:4+2 0:6+2b 0:8+4');
+    // run-up (2 2 4 8): the notes of two slots never give a between note.
+    for (let seed = 0; seed < 50; seed++) {
+      const notes = writeIdea(W, 'run-up', alea(`run-up:${seed}`)).notes;
+      for (const n of notes.filter((x) => x.between)) expect(n.slot).toBeGreaterThanOrEqual(6);
+    }
+  });
+
+  it('every between note sits on the last two slots of a long note next to a leap, and the idea is whole', () => {
+    let marked = 0;
+    for (const c of sweepCases) {
+      const idea = writeIdea(c.w, c.cell, alea(`idea:${c.w.roles.join(' ')}:${c.seed}`));
+      const cores = coresOf(c.w);
+      const notes = idea.notes;
+      notes.forEach((n, i) => {
+        if (!n.between) return;
+        marked++;
+        const before = notes[i - 1];
+        const after = notes[i + 1];
+        expect(n.slots).toBe(2);
+        expect(n.tone).toBeUndefined();
+        expect(before.chord).toBe(n.chord);
+        expect(before.between).toBeUndefined();
+        expect(before.slot + before.slots).toBe(n.slot);
+        expect(before.slots + 2).toBeGreaterThanOrEqual(4);
+        expect(after.chord).toBe(n.chord);
+        expect(after.between).toBeUndefined();
+        expect(Math.abs(heightIn(after, cores) - heightIn(before, cores))).toBeGreaterThanOrEqual(
+          3
+        );
+      });
+      expect(idea.cell).toBe(c.cell);
+      expect(idea.landing.home.chord).toBe(c.w.roles.length - 1);
+      expect(idea.landing.air.chord).toBe(c.w.roles.length - 1);
+      expect(notes.every((n) => n.chord < c.w.roles.length - 1)).toBe(true);
+    }
+    expect(marked).toBeGreaterThan(100);
+  });
+
+  it('the first try body is the idea, its marks taken after it; the landings follow its last note', () => {
+    const idea = writeIdea(W, 'walk', draws(...GOOD, 0.7, 0.7));
+    const body = ideaBody(W, 'walk', draws(...GOOD));
+    expect(idea.notes).toEqual(body);
+    const cores = coresOf(W);
+    expect(idea.landing).toEqual(
+      landingsOf(W, heightIn(body.at(-1)!, cores), heightIn(body[0], cores))
+    );
+  });
+
+  it('the same draws give the same idea', () => {
+    const w = written('F', 'I iii7 vi7 IV V');
+    expect(writeIdea(w, 'turn', alea('same idea'))).toEqual(
+      writeIdea(w, 'turn', alea('same idea'))
+    );
+  });
+
+  // A flat try: E, E, G, (G); one place (E to G, three semitones), drawn 0.7; home on V is G. Span 3.
+  const FLAT = [0.1, 0.4, 0.65, 0.4, 0.7];
+  const GOOD_TRY = [...GOOD, 0.7, 0.7];
+
+  it('a span under five semitones is drawn again from where the draws had got to', () => {
+    const { rand, read } = tape(...FLAT, ...FLAT, ...FLAT, ...GOOD_TRY);
+    const idea = writeIdea(W, 'walk', rand);
+    expect(idea).toEqual(writeIdea(W, 'walk', draws(...GOOD_TRY)));
+    expect(idea.flat).toBeUndefined();
+    expect(read.count).toBe(FLAT.length * 3 + GOOD_TRY.length);
+  });
+
+  it('after twenty redraws the last is kept and marked flat', () => {
+    const flats = Array.from({ length: 21 }, () => FLAT).flat();
+    const { rand, read } = tape(...flats, ...GOOD_TRY);
+    const idea = writeIdea(W, 'walk', rand);
+    expect(idea.flat).toBe(true);
+    expect(read.count).toBe(FLAT.length * 21);
+    expect(idea.notes).toEqual(ideaBody(W, 'walk', draws(...FLAT)));
+  });
+
+  it('the span counts the home landing: a narrow body landing far is kept', () => {
+    // The flat try's body (E E G, three semitones) on I IV: home on IV is C, the C over G, so the span is eight.
+    const W2 = written('C', 'I IV');
+    const idea = writeIdea(W2, 'walk', draws(...FLAT));
+    expect(idea.notes).toEqual(ideaBody(W2, 'walk', draws(...FLAT)));
+    expect(heightIn(idea.landing.home, coresOf(W2))).toBe(12);
+  });
+
+  it('one more good try in the twenty-first place is still taken', () => {
+    const flats = Array.from({ length: 20 }, () => FLAT).flat();
+    expect(writeIdea(W, 'walk', draws(...flats, ...GOOD_TRY)).flat).toBeUndefined();
+  });
+
+  it('over 500 seeds on a four-chord progression few ideas are kept flat', () => {
+    let flat = 0;
+    for (let seed = 0; seed < 500; seed++) {
+      const idea = writeIdea(
+        written(KEYS[seed % 12], 'I vi7 IV V'),
+        CELL_NAMES[seed % 10],
+        alea(`flat:${seed}`)
+      );
+      if (idea.flat) flat++;
+    }
+    expect(flat).toBeLessThan(25);
+  });
+
+  it('a start handed in is every try first note', () => {
+    const cores = coresOf(W);
+    const idea = writeIdea(W, 'walk', alea('from'), 7);
+    expect(heightIn(idea.notes[0], cores)).toBe(7);
   });
 });
