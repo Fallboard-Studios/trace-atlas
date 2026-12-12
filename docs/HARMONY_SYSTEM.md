@@ -322,6 +322,29 @@ chair sings its lead's note moved a few rungs up or down the measure's ladder, o
 - `stepInPalette` and a chair's move count the same rungs: `stepInPalette` from a slot by `pitchStep`, a chair from
   the lead's sounding rung by its interval. Both give slots of the chord: no letter is stored.
 
+## A tune's note and its slot
+
+Roadmap 103's tune ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-tune-roadmap-103), [the tune
+sheet](reference/TUNE_SHEET.md)) is written on paper before any section is voiced, so it cannot name slots: two
+sections of one type can lay their front slots in other orders and keep other back slots. It is written on the four
+**core tones** every voicing of a chord holds, the first four of `chordTones` for the chord's quality and root (its
+root, its fifth, its third or fourth, its first colour; `coreTones` in `src/engine/tuneMaker.ts`), and each section
+reads it on its own built chords (`ideaOnChords`, and `tuneBar` for a bar):
+
+- **A core note** becomes the **first slot of its chord that holds its pitch class**, in the octave its height gives.
+  The recipe puts all four in the front slots, so every voicing holds them: a tune's bones are the same notes in every
+  section of its type, wherever its slot order lays them. A core tone no slot holds would not be sung; the tune sweep's
+  `slot` check lists one, and finds none.
+- **A between note** has no tone on paper. It becomes a slot of its chord whose note lies **strictly between the
+  notes either side of it** by pitch (the second colour, or a passing tone where the chord has one there), the one
+  nearest the middle (a tie to the one nearer the note after, then the first slot). Where the chord holds none, it is
+  not sung and the note before sounds on through its slots. So a richer chord gives a tune more passing notes, and a
+  plain one (an intro at one colour) fewer. The ladder's chord-tone mask is not read here: a between note may land on
+  a passing tone, which is what it is for.
+
+What plays is still a slot number of the chord of the measure the note sounds in (`chordAt(...).notes[noteIndex]`):
+no letter is stored or handed on.
+
 ## Worked examples: the old twelve rows
 
 Until the recipe slice the chords were the stepping stone: twelve hand-written rows in C, read as roles and moved to a

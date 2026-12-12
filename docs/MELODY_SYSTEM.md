@@ -664,6 +664,111 @@ the sections above describe, until roadmap 99's company melody (above) gave a co
 [docs/specs/WORLD_MELODY_B.md](specs/WORLD_MELODY_B.md) and their plans; an old save or link that carries the dial
 still loads ([SESSION_STORAGE.md](SESSION_STORAGE.md#the-world-tunes-dial-and-the-journey-setting-retired-roadmaps-97-and-100)).
 
+## The tune (roadmap 103)
+
+Roadmap 103, the song's singers: spec [docs/specs/THE_SINGER.md](specs/THE_SINGER.md), plan
+[docs/tasks/THE_SINGER.md](tasks/THE_SINGER.md). Its first slice, `tune`, writes a tune for every verse, chorus and
+bridge of a song, and reads it in bars the engine can play. The words, the cells, the forms, the numbers and how to
+read and strike the sweep are on [the tune sheet](reference/TUNE_SHEET.md); this part says how the pieces fit.
+
+**Nobody is cast to sing yet.** A tune is worked out for every section that sings one, and is heard only under the
+developer's switch, `pin=sing:<n>`, which hands one robot the tunes
+([SONG_SYSTEM.md](SONG_SYSTEM.md#the-pin)). Who sings, the band making room, the singer's level, the harmony and the
+counter-melody are later slices; every robot plays as the sections above describe.
+
+### The grid
+
+A tune is written chord by chord, **sixteen slots a chord** (`TUNE_SLOTS_PER_CHORD`), whatever the tempo. A slot is
+`hold` sixteenths ([SONG_SYSTEM.md](SONG_SYSTEM.md#a-sections-length-the-hold-and-the-passes)): one under 80 BPM, two
+from 80, four from 160. So the same chorus laid at 79 BPM and at 80 sings the same notes at the same speed in seconds,
+over twice the bars. A written note starts on an even slot, is 2, 4, 6 or 8 slots long, and never crosses its chord's
+middle (slot 8).
+
+### An idea
+
+`src/engine/tuneMaker.ts`, pure: no store, no clock, no Tone, no GSAP. An **idea** (`Idea`) is one line over a
+section type's written progression, a chord at a time, in one **cell**, a chord's rhythm in slots (`TUNE_CELLS` in
+[`src/data/tuneTables.ts`](../src/data/tuneTables.ts), ten rows). It is written on each chord's **core tones**, the
+four every voicing of the chord holds (`coreTones`: the first four of `chordTones`, its root, fifth, third or fourth,
+and first colour), never on slot numbers: a chord's slot order is drawn per voicing, so slots would make a different
+tune in each section. A note on paper (`TuneNote`) is a chord, a slot and a length, and either a core tone (its place
+in the four and an octave) or a between mark with no tone. A move is counted in **rungs**, steps along the core tones
+laid octave on octave (`stepRungs`, `nearestCore`, `rungsBetween`).
+
+`ideaBody`, `landingsOf` and `writeIdea` write it by nine rules, in order (the sheet lists them): the first note; the
+figure on the first chord; the figure again on the first phrase's other chords; the half close; the climb; the window;
+the between notes; two landings, **home** and **in the air**, each half a chord with half a chord of rest after it (the
+breath); and a flat idea drawn again, up to `TUNE_REDRAWS_MAX` times, then kept and marked `flat`. `writeTune(written,
+stream, taken)` gives a `Tune`: its family and two ideas, **A** and **B**. B takes another cell, starts
+`TUNE_B_LIFT_RUNGS` over A, climbs, and holds the tune's high point (where its peak is not over A's, its highest body
+note moves to the first rung over A's peak). `tuneCells` draws the family and both cells first, three draws on the
+tune's stream whatever is used.
+
+### The forms
+
+A **family** (`TUNE_FORMS`: `sentence`, `answer`, `middle`, `halves`) has a form for two, three and four passes, a
+letter a pass: `a` or `A` sings idea A, `b` or `B` idea B; a capital lands home, a small letter in the air, and the
+last letter always comes home. The section keeps the passes the song form gives it, and `formFor(family, passes)`
+gives the letters: one pass sings the last letter, five or more the form for four started again, its last letter a
+capital.
+
+### Which tune a section sings
+
+`src/engine/songSingers.ts`, pure. `songTunes(worldKey, place, song)` writes the song's verse, chorus and bridge tunes,
+each from its type's first section that is no connector, on the stream `<world>:song:<placeName(place)>:tune:<type>`,
+each A cell different from the others'. So a song sings the same tunes each time it comes round, every section of a
+type sings its type's tune, and a tune is written from the written progression (its key and roles), never a
+section's built chords. `sectionTune(worldKey, place, song, index)` says what section `index` sings (`SectionTune`:
+the type, the tune and its form): its own type's tune; a doubled chorus the form for half its passes, twice; an intro
+that plays the chorus's chords the chorus's A in the `answer` family's form; an outro that plays the section before
+the last letter of that section's form, once, its landings worked out again on the outro's own last chord
+(`relanded`); nothing for an intro or outro on a walk of its own or a connector. The sheet tables each case.
+
+### Read on a section's chords, in bars, in an octave
+
+- **On the chords.** `ideaOnChords(tune, letter, section)` reads a pass on the section's written progression and
+  built chords (`TuneSection`): a core note becomes the first slot of its chord that holds it, a between note a slot
+  whose note lies strictly between its neighbours (else it is not sung and the note before sounds on). It gives
+  `ReadNote`s: a slot 0 to 7 of the chord, an octave. How a slot is found is in
+  [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#a-tunes-note-and-its-slot).
+- **In bars.** `tuneBar(tune, letter, section, at, singer?)` gives the `MelodyEvent`s of one bar (`TuneAt`: the
+  chord, the bar inside it and the hold): slot `s` falls in bar `floor(s × hold ÷ 16)` on step `(s × hold) mod 16 + 1`,
+  and a note of `n` slots is `n × hold` sixteenths. At a hold of 4 a note that would cross a bar line is cut there and
+  struck again on the next bar's first step. Each event carries its `noteIndex`, `octave` and `sixteenths`, no rest and
+  no mark; its id is `tune:<letter>:<chord>:<bar>:<k>`. A tune's note is a slot of the chord of the measure it sounds
+  in, like every melody's: Melody Logic holds.
+- **In an octave.** With a `singer` (`TuneSinger`: its octave range), the whole tune moves by one octave shift: the
+  shift that puts A's and B's windows inside the range with A's first note nearest octave 4; where none does (about
+  one tune in five spans four octave numbers, past a seeded range's three), the shift that leaves the fewest notes
+  outside, and a note still outside sounds an octave in. With no singer the tune keeps its own octaves (the sweep reads
+  it so).
+- **On a measure.** `tuneBarOn(sung, section, laid, measure, singer?)` finds the pass, its letter, the chord and the bar
+  inside it from the laid section's first bar and hold, as `chordPlaceIn` counts them, and calls `tuneBar`. It is
+  empty before the section and past its form, and where the tune rests.
+
+### Developed
+
+A tune comes back as itself, calmer or busier (spec §1.7), through `tuneBar`'s `singer.position` (0 as written, under
+0 calmer, over 0 busier) and `singer.floor` (the shortest note a busy change may leave, in sixteenths, as
+`developmentFloor`'s). A calm change ties a note into the one before (the between notes first, then the notes off a
+quarter, then the second and fourth quarters, the last first in each; a chord's first slot and its middle never). A
+busy change adds a between note where rule 7 left one unmarked, then strikes a note of a quarter or longer again
+halfway, the longest first; one that would leave a note under the floor is skipped. Nothing moves a written note's
+start or pitch, or fills a rest. `tuneChanges(tune, letter, written)` counts a pass's calm and busy changes, for
+`positionAtFullness`. **Built, not yet heard:** the switch sings every tune at position 0, as written; working out a
+singer's position from the song is a later slice.
+
+### Under the switch
+
+With `pin=sing:<n>`, `sungBarsOn(world, laid, measure, roster, pin)` gives robot `n` of the roster (in order, 1 the
+first) the tune's bar, at position 0 in its own octave range and floor, on every bar it is out (`outOn`) in a section
+that sings a tune, and an empty bar where the tune rests: nobody else, and nobody with no pin. The engine works it out
+once a measure, on the measure's read (`MeasureRead.sung`, by robot id, each bar built by `sungBarOf` and known by its
+events), and `entriesForStep` plays a robot's **sung bar first**, before its seat's and its own (`melodyRegistry.ts`).
+So a lead handed the tunes is followed by its chairs, as any lead's bar is; a Click Track robot plays the click. A sung
+entry is at level 0 and unaccented. With no `sing` part the world plays as it did before the slice, note for note
+(checked in the browser on the three preset worlds, the plan's Task 24).
+
 ## Constants of Interest
 
 - `PERFORMANCE_MIN = 0`, `PERFORMANCE_MAX = 100` (`src/constants/index.ts`) — the shared range of Dynamics, Rests and Accents.
@@ -691,6 +796,11 @@ still loads ([SESSION_STORAGE.md](SESSION_STORAGE.md#the-world-tunes-dial-and-th
   inside Octave Min–Max other than the one it is in, near or far, picked evenly. Until 2026-11-13 a jump went only to an octave
   more than one away: in the three-octave registers a melody that started at an edge leapt straight to the other edge and never
   played the middle (a hollow note cloud), one that started in the middle never jumped, and a two-octave range never jumped.
+- The tune (`src/constants/index.ts`; roadmap 103, first cuts for Gate T): `TUNE_SLOTS_PER_CHORD = 16`,
+  `TUNE_START_ODDS`, `TUNE_MOVE_ODDS`, `TUNE_WINDOW`, `TUNE_HALF_CLOSE_SLOTS = 4`, `TUNE_LANDING_SLOTS = 8`,
+  `TUNE_BETWEEN_ODDS = 0.6`, `TUNE_BETWEEN_GAP_MIN = 3`, `TUNE_BETWEEN_FROM_SLOTS = 4`, `TUNE_B_LIFT_RUNGS = 2`,
+  `TUNE_SPAN_MIN = 5`, `TUNE_REDRAWS_MAX = 20`; each, with the cells and forms, on
+  [the tune sheet](reference/TUNE_SHEET.md#the-numbers).
 - `DURATION_UNIT_VALUES`: `[[1,'16n'], [2,'8n'], [4,'4n'], [8,'2n']]` — grid-unit lengths used to weight `pickDurationForGap()`'s choice (weight = unit value, so `2n` is ~8x more likely than `16n` whenever both fit)
 
 ## Integration at Spawn
@@ -762,3 +872,8 @@ The current tests cover:
   - `AudioEngine.test.ts`: with no song every robot plays as written whatever its Max Intensity; a Click Track robot never developed; a step plays each robot at its group's fullness on the song's path, one in no group as written; one bar ahead of the tick the engine lays the next section itself, at its own tempo and in the installed theme's map; the bar being played keeps its parts; `killAll` forgets the reads; the performance following the group's level (a sparse group quieter at its written length, a busy group shorter at Max Intensity 0 too, never under the floor, accents deeper, every bar of a ramp moving where the melody waits); a home note keeping its accent, rest and mark and an added note none; a company on its own melodies has no seats
   - `companySeats.test.ts`: `seatsAt` with `onOwn` (no seat for a robot in it, the rest of its company seated among themselves, no set or an empty one as before)
   - Max Intensity's seeding (`robotFieldDerivation.test.ts`, `spawnSystem.test.ts`, `aspectDeal.widened.test.ts`), the store's normalisation (`localeStore.test.ts`), the control and the broadcast (`CompositionSections.test.tsx`, `RobotScreen.test.tsx`, `useCompanyOptions.test.ts`) and the save and the link, with Journey's `journey` and `jy` ignored (`sessionDiff.test.ts`, `worldDiffCodec.test.ts`)
+- The tune (roadmap 103, the `tune` slice; each rule mutation-checked, the runs in [docs/tasks/THE_SINGER.md](tasks/THE_SINGER.md)'s Results)
+  - `tuneTables.test.ts`: the tables' own rules (ten cells of 2, 4, 6 or 8 slots adding up to sixteen, one starting on slot 8; four families, each a form for two, three and four passes ending on one capital); the odds adding up to 1
+  - `tuneMaker.test.ts`: the core tones and the rungs, the three draws, each of the nine rules, B and its high point, `formFor`; an idea read on chords, `tuneBar` at a hold of 1, 2 and 4 (every note a slot 0 to 7 inside its bar), the octave shift, the calm and busy changes and the floor; sweeps over hundreds of seeds (`relanded`'s cases are here too)
+  - `songSingers.test.ts`: `songTunes` (the streams, the cells chained), `sectionTune` for every case on the sheet, `tuneBarOn`, `sungBarsOn` under the pin and with none; the 121-world grid read at each hold
+  - `melodyRegistry.test.ts`, the sung bar: played first, a chair following it, a Click Track robot playing the click, an empty bar playing nothing; `AudioEngine.test.ts`, "a sung bar under the pin": the measure's read carries it and a sung note is pitched on its own measure's chord
