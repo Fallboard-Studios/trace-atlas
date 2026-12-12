@@ -5,12 +5,14 @@
 // casting, the singers' spells and what each plays on a bar. No store, no clock, no Tone, no GSAP; the memo only saves
 // writing a tune again. Nothing from songForm.ts at run time (songForm.ts will call this to lay the singers), so every
 // reader hands the song in.
+import { outOn } from './sectionGroups';
 import { placeName } from './songMap';
+import { pinnedSinger } from './songPin';
 import { formFor, relanded, tuneBar, writeTune } from './tuneMaker';
 import type { Tune, TuneSection, TuneSinger } from './tuneMaker';
 import type { TuneCellName } from '../data/tuneTables';
 import type { MelodyEvent } from '../types/Robot';
-import type { LaidSection, Song, SongSection, Written } from '../types/song';
+import type { LaidSection, Song, SongPin, SongSection, Written } from '../types/song';
 
 // ========================================
 // A SONG'S TUNES (spec §1.4, §4)
@@ -155,4 +157,46 @@ export function tuneBarOn(
   if (!letter) return [];
   const at = { chord: Math.floor(bar / laid.hold) % chords, bar: bar % laid.hold, hold: laid.hold };
   return tuneBar(sung.tune, letter, section, at, singer);
+}
+
+// ========================================
+// THE SWITCH'S SUNG BARS (spec §1.13)
+// ========================================
+
+/** The song a measure's sung bars are read in: the world's key, the song's place in it, and the song. */
+export interface SungWorld {
+  worldKey: string;
+  place: number;
+  song: Song;
+}
+
+/** A robot of the roster as the sung bars read it: its id, its octave range and its development floor. */
+export interface SungRobot {
+  id: string;
+  range: readonly [number, number];
+  floor: number;
+}
+
+/**
+ * Each robot's sung bar on `measure`, by robot id (spec §1.13, the `tune` slice). The pin alone casts: under
+ * `sing:<n>` the roster's robot `n` has the tune's bar (tuneBarOn at position 0, in its own range and floor) on every
+ * bar outOn has it out in a section that sings a tune, and an empty bar where the tune rests. Nobody else; nobody with
+ * no pin, or a `sing` that names no robot of `roster` (in order, 1 the first). No casting, guardrail, room or lift.
+ */
+export function sungBarsOn(
+  world: SungWorld,
+  laid: Pick<LaidSection, 'index' | 'start' | 'hold' | 'groups'>,
+  measure: number,
+  roster: readonly SungRobot[],
+  pin: SongPin | null | undefined
+): Map<string, MelodyEvent[]> {
+  const bars = new Map<string, MelodyEvent[]>();
+  const n = pinnedSinger(pin);
+  const robot = n === undefined ? undefined : roster[n - 1];
+  if (!robot || !outOn(laid, measure).includes(robot.id)) return bars;
+  const sung = sectionTune(world.worldKey, world.place, world.song, laid.index);
+  if (!sung) return bars;
+  const singer = { range: robot.range, position: 0, floor: robot.floor };
+  bars.set(robot.id, tuneBarOn(sung, world.song.sections[laid.index], laid, measure, singer));
+  return bars;
 }

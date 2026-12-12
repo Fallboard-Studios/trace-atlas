@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sectionTune, songTunes, tuneBarOn } from './songSingers';
+import { sectionTune, songTunes, sungBarsOn, tuneBarOn } from './songSingers';
 import { setlistSize, songOf, songPlace } from './songForm';
 import { pitchClass } from './harmonySystem';
 import { placeName } from './songMap';
@@ -17,7 +17,15 @@ import {
 import type { KeyName } from '../data/chordRoles';
 import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
 import { SIM_SEED_COORDS } from '../systems/lifecycleSim';
-import type { BuiltChord, SectionType, Song, SongSection, Written } from '../types/song';
+import type {
+  BuiltChord,
+  LaidSection,
+  SectionType,
+  Song,
+  SongPin,
+  SongSection,
+  Written,
+} from '../types/song';
 
 // What a song's singers sing (docs/specs/THE_SINGER.md §1.8, §5.1; plan docs/tasks/THE_SINGER.md Tasks 12 and 13).
 
@@ -422,5 +430,145 @@ describe('Task 13: tuneBarOn, the tune bar on a measure', () => {
       expect(misses).toEqual([]);
       expect(bars).toBeGreaterThan(121 * 100);
     }, 120_000);
+  });
+});
+
+describe('Task 20: sungBarsOn, the switch sung bars', () => {
+  // An intro on a walk of its own (sings nothing), a verse, then a chorus of three passes.
+  const song = songWith(
+    sectionOf('intro', written('C', 'I IV'), 2),
+    sectionOf('verse', VERSE, 2),
+    sectionOf('chorus', CHORUS, 3)
+  );
+  const world = { worldKey: WORLD, place: PLACE, song };
+  const ROSTER = [
+    { id: 'r1', range: [1, 3] as const, floor: 1 },
+    { id: 'r2', range: [2, 4] as const, floor: 2 },
+    { id: 'r3', range: [3, 5] as const, floor: 1 },
+    { id: 'r4', range: [5, 6] as const, floor: 1 },
+    { id: 'r5', range: [3, 5] as const, floor: 1 },
+    { id: 'r6', range: [3, 5] as const, floor: 1 },
+  ];
+  const START = 100;
+  // The chorus at a hold of 2: four chords, two bars each, three passes, so 24 bars.
+  const CHORUS_LAID: LaidSection = {
+    index: 2,
+    start: START,
+    bars: 24,
+    hold: 2,
+    map: [50, 50],
+    take: 1,
+    groups: [
+      { ids: ['r4', 'r5'], from: START, to: START + 23, weight: 3 },
+      { ids: ['r2'], from: START + 8, to: START + 15, weight: 1 },
+    ],
+  };
+  const sing = (n: string): SongPin => ({ progressions: {}, sing: n });
+  const chorusSung = sectionTune(WORLD, PLACE, song, 2)!;
+  const tuneOf = (id: string, measure: number) => {
+    const robot = ROSTER.find((r) => r.id === id)!;
+    return tuneBarOn(chorusSung, song.sections[2], CHORUS_LAID, measure, {
+      range: robot.range,
+      position: 0,
+      floor: robot.floor,
+    });
+  };
+
+  it('under sing:4 the fourth robot has the tune bar on the first bar of a chorus it is out for', () => {
+    const bars = sungBarsOn(world, CHORUS_LAID, START, ROSTER, sing('4'));
+    expect(bars.get('r4')).toEqual(tuneOf('r4', START));
+    expect(bars.get('r4')!.length).toBeGreaterThan(0);
+  });
+
+  it('the bar is in the robot own octave range: robot 4 and robot 1 sing it octaves apart', () => {
+    const high = sungBarsOn(world, CHORUS_LAID, START, ROSTER, sing('4')).get('r4')!;
+    for (const e of high) {
+      expect(e.octave).toBeGreaterThanOrEqual(5);
+      expect(e.octave).toBeLessThanOrEqual(6);
+    }
+    const low = sungBarsOn(
+      world,
+      { ...CHORUS_LAID, groups: [{ ids: ['r1'], from: START, to: START + 23, weight: 3 }] },
+      START,
+      ROSTER,
+      sing('1')
+    ).get('r1')!;
+    expect(low.map((e) => e.noteIndex)).toEqual(high.map((e) => e.noteIndex));
+    expect(low.map((e) => e.octave)).not.toEqual(high.map((e) => e.octave));
+  });
+
+  it('on every bar of the chorus robot 4 has the tune bar; where the tune rests (the breath at a hold of 2) its bar is there and empty', () => {
+    for (let k = 0; k < 24; k++) {
+      expect(sungBarsOn(world, CHORUS_LAID, START + k, ROSTER, sing('4')).get('r4')).toEqual(
+        tuneOf('r4', START + k)
+      );
+    }
+    const breath = sungBarsOn(world, CHORUS_LAID, START + 23, ROSTER, sing('4'));
+    expect(breath.has('r4')).toBe(true);
+    expect(breath.get('r4')).toEqual([]);
+  });
+
+  it('a robot of a group behind has the tune bar from its spell first bar to its last and none outside it', () => {
+    for (let measure = START; measure < START + 24; measure++) {
+      const bars = sungBarsOn(world, CHORUS_LAID, measure, ROSTER, sing('2'));
+      if (measure >= START + 8 && measure <= START + 15) {
+        expect(bars.get('r2')).toEqual(tuneOf('r2', measure));
+      } else {
+        expect(bars.has('r2')).toBe(false);
+      }
+    }
+  });
+
+  it('no other robot has a sung bar, though robot 5 is out beside it', () => {
+    const bars = sungBarsOn(world, CHORUS_LAID, START + 9, ROSTER, sing('4'));
+    expect([...bars.keys()]).toEqual(['r4']);
+  });
+
+  it('nothing for a robot that is not out, on any bar of the chorus', () => {
+    for (let measure = START; measure < START + 24; measure++) {
+      expect(sungBarsOn(world, CHORUS_LAID, measure, ROSTER, sing('6')).size).toBe(0);
+    }
+  });
+
+  it('nothing outside the section bars: before its first and past its last', () => {
+    expect(sungBarsOn(world, CHORUS_LAID, START - 1, ROSTER, sing('4')).size).toBe(0);
+    expect(sungBarsOn(world, CHORUS_LAID, START + 24, ROSTER, sing('4')).size).toBe(0);
+  });
+
+  it('nothing in a section that sings nothing, with the robot out', () => {
+    const intro: LaidSection = {
+      ...CHORUS_LAID,
+      index: 0,
+      bars: 4,
+      groups: [{ ids: ['r4'], from: START, to: START + 3, weight: 3 }],
+    };
+    for (let measure = START; measure < START + 4; measure++) {
+      expect(sungBarsOn(world, intro, measure, ROSTER, sing('4')).size).toBe(0);
+    }
+  });
+
+  it('nothing in the gap', () => {
+    const gap: LaidSection = {
+      index: song.sections.length,
+      start: START,
+      bars: 2,
+      hold: 2,
+      map: [],
+      take: 0,
+      groups: [],
+    };
+    expect(sungBarsOn(world, gap, START, ROSTER, sing('4')).size).toBe(0);
+  });
+
+  it('nobody sings with no pin, a pin with no sing, or a sing that names no robot of the roster', () => {
+    const none = (pin: SongPin | null | undefined) =>
+      sungBarsOn(world, CHORUS_LAID, START, ROSTER, pin).size;
+    expect(none(undefined)).toBe(0);
+    expect(none(null)).toBe(0);
+    expect(none({ progressions: {} })).toBe(0);
+    expect(none(sing('7'))).toBe(0);
+    expect(none(sing('12'))).toBe(0);
+    expect(none(sing('0'))).toBe(0);
+    expect(none(sing('x'))).toBe(0);
   });
 });
