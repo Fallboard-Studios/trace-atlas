@@ -8,6 +8,7 @@ import {
   ideaBody,
   ideaOnChords,
   landingsOf,
+  relanded,
   nearestCore,
   rungsBetween,
   stepRungs,
@@ -1617,5 +1618,37 @@ describe('Task 11: developed, calmer and busier', () => {
         for (const start of starts) expect([0, 8]).toContain(start);
       }
     });
+  });
+});
+
+describe('Task 12: relanded', () => {
+  it('on its own written progression idea A is itself', () => {
+    // (B can differ: where its high note was moved after it landed, it lands again from the note it has now.)
+    for (let seed = 0; seed < 100; seed++) {
+      const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
+      const tune = writeTune(w, `reland:${seed}`);
+      expect(relanded(tune, w).A).toEqual(tune.A);
+    }
+  });
+
+  it('on a last role swapped, both ideas land again on the new last chord from their own last note; nothing else moves', () => {
+    const w = written('C', 'I vi7 IV V');
+    const ended = written('C', 'I vi7 IV I');
+    const cores = coresOf(ended);
+    for (let seed = 0; seed < 100; seed++) {
+      const tune = writeTune(w, `swap:${seed}`);
+      const again = relanded(tune, ended);
+      expect(again.family).toBe(tune.family);
+      for (const idea of ['A', 'B'] as const) {
+        const { notes } = tune[idea];
+        expect(again[idea].notes).toEqual(notes);
+        const last = notes.at(-1)!;
+        expect(again[idea].landing).toEqual(
+          landingsOf(ended, heightIn(last, cores), heightIn(notes[0], cores))
+        );
+        // I in C lands home on C.
+        expect(pcOf(heightIn(again[idea].landing.home, cores))).toBe(C);
+      }
+    }
   });
 });

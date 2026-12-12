@@ -501,6 +501,24 @@ export function writeTune(
   return { family: cells.family, A, B: { ...B, notes } };
 }
 
+/**
+ * `tune` with both ideas' landings worked out again on the last chord of `written` (spec §1.8): an outro that plays the
+ * chords of the section before, its last role swapped for one that ends, still lands home. Each idea lands from its own
+ * last note, its window round its first (landingsOf); its notes, its cell and the family do not move. `written` holds
+ * the tune's chords but its last.
+ */
+export function relanded(tune: Tune, written: Written): Tune {
+  const cores = written.roles.map((role) => coreTones(role, written.key));
+  const again = (idea: Idea): Idea => {
+    const first = idea.notes[0] ?? idea.landing.home;
+    const firstHeight = heightOf(first, cores[first.chord]);
+    const last = idea.notes.at(-1);
+    const before = last ? heightOf(last, cores[last.chord]) : firstHeight;
+    return { ...idea, landing: landingsOf(written, before, firstHeight) };
+  };
+  return { ...tune, A: again(tune.A), B: again(tune.B) };
+}
+
 // ========================================
 // READ ON A SECTION'S CHORDS (spec §1.6)
 // ========================================
