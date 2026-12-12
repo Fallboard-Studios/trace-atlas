@@ -28,7 +28,7 @@ import { roleOf } from '../data/chordRoles';
 import type { KeyName } from '../data/chordRoles';
 import { TUNE_CELLS, TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName, TuneFamily } from '../data/tuneTables';
-import type { Written } from '../types/song';
+import type { SongSection, Written } from '../types/song';
 
 // ========================================
 // TYPES
@@ -497,6 +497,99 @@ export function writeTune(
     return { ...note, tone: toneAt(core, stepRungs(core, aPeak, 1)) };
   });
   return { family: cells.family, A, B: { ...B, notes } };
+}
+
+// ========================================
+// READ ON A SECTION'S CHORDS (spec §1.6)
+// ========================================
+
+/** A section as the reader needs it: its written progression and its built chords, one a role. */
+export type TuneSection = Pick<SongSection, 'written' | 'chords'>;
+
+/** A note of an idea read on a section's chords (spec §1.6): its chord and slots on paper, the slot of its chord that
+ *  sounds it (0 to 7) and its octave (C to B), counted from the tune's. */
+export interface ReadNote {
+  chord: number;
+  slot: number;
+  slots: number;
+  noteIndex: number;
+  octave: number;
+  between?: true;
+}
+
+/** The idea a letter sings (`a`, `A` idea A; `b`, `B` idea B) and its notes on paper, its landing last: a capital the
+ *  home landing, a small letter the one in the air. */
+function paperOf(tune: Tune, letter: string): TuneNote[] {
+  const idea = letter.toLowerCase() === 'b' ? tune.B : tune.A;
+  const capital = letter === letter.toUpperCase();
+  return [...idea.notes, capital ? idea.landing.home : idea.landing.air];
+}
+
+const pcOfHeight = (height: number) => ((height % 12) + 12) % 12;
+
+/**
+ * Paper notes read on `section`'s chords (spec §1.6). A core note is the first slot of its chord that holds its pitch
+ * class, in the octave its height gives; a core tone no slot holds is not sung. A between note is a slot of its chord
+ * whose note lies strictly between the notes either side of it, the nearest the middle (a tie to the one nearer the
+ * note after; then the first slot); with none, it is not sung and the note before it sounds on through its slots.
+ */
+function readOn(paper: readonly TuneNote[], section: TuneSection): ReadNote[] {
+  const { written, chords } = section;
+  const cores = written.roles.map((role) => coreTones(role, written.key));
+  const height = (note: TuneNote) => heightOf(note, cores[note.chord]);
+  const read: ReadNote[] = [];
+  paper.forEach((note, i) => {
+    const pcs = chords[note.chord].notes.map(pitchClass);
+    const at = { chord: note.chord, slot: note.slot, slots: note.slots };
+    if (note.tone) {
+      const h = height(note);
+      const noteIndex = pcs.indexOf(pcOfHeight(h));
+      if (noteIndex >= 0) read.push({ ...at, noteIndex, octave: Math.floor(h / 12) });
+      return;
+    }
+    const before = height(paper[i - 1]);
+    const after = height(paper[i + 1]);
+    const low = Math.min(before, after);
+    const high = Math.max(before, after);
+    const middle = (before + after) / 2;
+    let best: { noteIndex: number; h: number } | undefined;
+    for (let h = low + 1; h < high; h++) {
+      const noteIndex = pcs.indexOf(pcOfHeight(h));
+      if (noteIndex < 0) continue;
+      const nearer =
+        !best ||
+        Math.abs(h - middle) < Math.abs(best.h - middle) ||
+        (Math.abs(h - middle) === Math.abs(best.h - middle) &&
+          Math.abs(h - after) < Math.abs(best.h - after));
+      if (nearer) best = { noteIndex, h };
+    }
+    if (best) {
+      read.push({
+        ...at,
+        noteIndex: best.noteIndex,
+        octave: Math.floor(best.h / 12),
+        between: true,
+      });
+      return;
+    }
+    const last = read.at(-1);
+    if (last && last.chord === note.chord && last.slot + last.slots === note.slot)
+      last.slots += note.slots;
+  });
+  return read;
+}
+
+/**
+ * One pass of a tune's idea read on a section's chords (spec §1.6): `letter` `a` or `A` idea A, `b` or `B` idea B; a
+ * capital its home landing, a small letter its landing in the air. `section` is the written progression and the built
+ * chords of the section that sings it (the plan's Open Question 32: a place needs its chord's role and key to become a
+ * pitch class). A core note is the first slot of its chord that holds it; a between note a slot strictly between its
+ * neighbours, the nearest the middle, else not sung and the note before sounds on; a core tone no slot holds is not
+ * sung (the sweep's `slot` check lists it). Octaves are the tune's own, counted from its first note's (tuneBar places
+ * them in a singer's range).
+ */
+export function ideaOnChords(tune: Tune, letter: string, section: TuneSection): ReadNote[] {
+  return readOn(paperOf(tune, letter), section);
 }
 
 /**

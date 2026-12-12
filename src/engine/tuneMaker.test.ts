@@ -6,6 +6,7 @@ import {
   formFor,
   heightOf,
   ideaBody,
+  ideaOnChords,
   landingsOf,
   nearestCore,
   rungsBetween,
@@ -14,13 +15,15 @@ import {
   writeIdea,
   writeTune,
 } from './tuneMaker';
-import type { Idea, TuneNote } from './tuneMaker';
+import type { Idea, Tune, TuneNote } from './tuneMaker';
+import { pitchClass, voiceChord } from './harmonySystem';
+import { chordOf } from './songWalks';
 import { TUNE_HALF_CLOSE_SLOTS, TUNE_SLOTS_PER_CHORD, TUNE_WINDOW } from '../constants';
 import { KEYS, ROLES } from '../data/chordRoles';
 import type { KeyName } from '../data/chordRoles';
 import { TUNE_CELLS, TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName } from '../data/tuneTables';
-import type { Written } from '../types/song';
+import type { BuiltChord, Written } from '../types/song';
 
 // The tune maker (docs/specs/THE_SINGER.md §1.4 to §1.7, §5.1; plan docs/tasks/THE_SINGER.md Tasks 2 to 11). A height
 // is semitones over C of the tune's octave 0, so C is 0, the G over it 7 and the C over that 12.
@@ -796,5 +799,218 @@ describe('Task 7: formFor', () => {
 
   it('no pass sings nothing', () => {
     expect(formFor('sentence', 0)).toBe('');
+  });
+});
+
+// ---- shared by the reading's tasks ----
+
+/** A section's built chords as the walk builds them: each role voiced in its key at `colours`, led from the one
+ *  before. */
+const chordsFor = (w: Written, colours: 1 | 2): BuiltChord[] => {
+  const chords: BuiltChord[] = [];
+  w.roles.forEach((role, i) => chords.push(chordOf(role, w.key, colours, chords[i - 1])));
+  return chords;
+};
+const sectionOf = (w: Written, colours: 1 | 2 = 2) => ({
+  written: w,
+  chords: chordsFor(w, colours),
+});
+/** A paper note: a core tone at `height` on `core`, or a between note. */
+const toned = (
+  chord: number,
+  slot: number,
+  slots: number,
+  core: readonly number[],
+  height: number
+): TuneNote => {
+  const octave = Math.floor(height / 12);
+  return {
+    chord,
+    slot,
+    slots,
+    tone: { place: core.indexOf(height - 12 * octave) as 0 | 1 | 2 | 3, octave },
+  };
+};
+const betweenAt = (chord: number, slot: number): TuneNote => ({
+  chord,
+  slot,
+  slots: 2,
+  between: true,
+});
+/** A fixture tune whose A is `notes` and its landings, B the same. */
+const fixtureTune = (notes: TuneNote[], landing: { home: TuneNote; air: TuneNote }): Tune => {
+  const idea: Idea = { cell: 'walk', notes, landing };
+  return { family: 'sentence', A: idea, B: idea };
+};
+
+describe('Task 8: ideaOnChords', () => {
+  const W2 = written('C', 'I V');
+  const [I, V] = coresOf(W2);
+  const landing = { home: toned(1, 0, 8, V, G), air: toned(1, 0, 8, V, D + 12) };
+
+  it('a core note is the first slot of its chord that holds its note, in the octave its height gives', () => {
+    // I in C with the third laid first: E C G D A ...
+    const first = {
+      ...chordOf('I', 'C', 2),
+      ...voiceChord('I', 'C', 2, undefined, [2, 0, 1, 3, 4]),
+    };
+    const section = { written: W2, chords: [first, chordOf('V', 'C', 2)] };
+    const tune = fixtureTune([toned(0, 0, 8, I, E + 12), toned(0, 8, 8, I, G)], landing);
+    const read = ideaOnChords(tune, 'A', section);
+    expect(read[0]).toMatchObject({ chord: 0, slot: 0, slots: 8, noteIndex: 0, octave: 1 });
+    expect(first.notes[read[1].noteIndex]).toBe('G');
+    expect(read[1]).toMatchObject({ slot: 8, slots: 8, octave: 0 });
+  });
+
+  it('a note held twice by a chord takes the first slot that holds it', () => {
+    // At one colour I in C is C G E D E D F C: E on slots 2 and 4.
+    const section = { written: W2, chords: [chordOf('I', 'C', 1), chordOf('V', 'C', 1)] };
+    const tune = fixtureTune([toned(0, 0, 16, I, E)], landing);
+    expect(ideaOnChords(tune, 'A', section)[0].noteIndex).toBe(2);
+  });
+
+  it('the letter picks the idea and the landing: a capital home, a small letter in the air', () => {
+    const section = sectionOf(W2);
+    const air = { ...landing.air };
+    const tuneA: Tune = {
+      family: 'sentence',
+      A: { cell: 'walk', notes: [toned(0, 0, 16, I, C)], landing },
+      B: { cell: 'walk', notes: [toned(0, 0, 16, I, G)], landing: { home: landing.home, air } },
+    };
+    const letterOf = (r: ReturnType<typeof ideaOnChords>[number]) =>
+      section.chords[r.chord].notes[r.noteIndex];
+    expect(ideaOnChords(tuneA, 'a', section).map(letterOf)).toEqual(['C', 'D']);
+    expect(ideaOnChords(tuneA, 'A', section).map(letterOf)).toEqual(['C', 'G']);
+    expect(ideaOnChords(tuneA, 'B', section).map(letterOf)).toEqual(['G', 'G']);
+    expect(ideaOnChords(tuneA, 'b', section).map(letterOf)).toEqual(['G', 'D']);
+    expect(ideaOnChords(tuneA, 'a', section).at(-1)).toMatchObject({
+      chord: 1,
+      slot: 0,
+      slots: 8,
+      octave: 1,
+    });
+  });
+
+  it('a tune read on a one-colour and a two-colour voicing of one progression gives the same core notes by letter and octave', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
+      const tune = writeTune(w, `colours:${seed}`);
+      const one = sectionOf(w, 1);
+      const two = sectionOf(w, 2);
+      for (const letter of ['a', 'A', 'b', 'B']) {
+        const named = (s: typeof one) =>
+          ideaOnChords(tune, letter, s)
+            .filter((r) => !r.between)
+            .map((r) => `${r.chord}:${r.slot}:${s.chords[r.chord].notes[r.noteIndex]}${r.octave}`);
+        expect(named(one)).toEqual(named(two));
+      }
+    }
+  });
+
+  it('every core note sounds its own pitch on the first slot that holds it, every slot 0 to 7', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
+      const cores = coresOf(w);
+      const tune = writeTune(w, `pitch:${seed}`);
+      const section = sectionOf(w, seed % 2 === 0 ? 1 : 2);
+      for (const letter of ['a', 'B']) {
+        const idea = letter === 'a' ? tune.A : tune.B;
+        const paper = [...idea.notes, letter === 'a' ? idea.landing.air : idea.landing.home].filter(
+          (n) => n.tone
+        );
+        const read = ideaOnChords(tune, letter, section).filter((r) => !r.between);
+        expect(read).toHaveLength(paper.length);
+        read.forEach((r, k) => {
+          const h = heightIn(paper[k], cores);
+          const pcs = section.chords[r.chord].notes.map(pitchClass);
+          expect(r.noteIndex).toBeGreaterThanOrEqual(0);
+          expect(r.noteIndex).toBeLessThanOrEqual(7);
+          expect(r.noteIndex).toBe(pcs.indexOf(pcOf(h)));
+          expect(r.octave).toBe(Math.floor(h / 12));
+        });
+      }
+    }
+  });
+
+  describe('a between note', () => {
+    const W1 = written('C', 'I V');
+    const letters = (tune: Tune, section: ReturnType<typeof sectionOf>) =>
+      ideaOnChords(tune, 'A', section).map((r) => ({
+        at: r.slot,
+        slots: r.slots,
+        note: `${section.chords[r.chord].notes[r.noteIndex]}${r.octave}`,
+        between: r.between ?? false,
+      }));
+
+    it('takes a slot whose note lies strictly between its neighbours, the nearest the middle', () => {
+      // C to G: D, E and F lie between; E is nearest the middle (3.5).
+      const tune = fixtureTune(
+        [toned(0, 0, 6, I, C), betweenAt(0, 6), toned(0, 8, 8, I, G)],
+        landing
+      );
+      expect(letters(tune, sectionOf(W1))).toEqual([
+        { at: 0, slots: 6, note: 'C0', between: false },
+        { at: 6, slots: 2, note: 'E0', between: true },
+        { at: 8, slots: 8, note: 'G0', between: false },
+        { at: 0, slots: 8, note: 'G0', between: false },
+      ]);
+    });
+
+    it('on a tie, the one nearer the note after, going up and going down', () => {
+      // D to G: E and F are each 0.5 from the middle; F is nearer G. G to D: E is nearer D.
+      const up = fixtureTune(
+        [toned(0, 0, 6, I, D), betweenAt(0, 6), toned(0, 8, 8, I, G)],
+        landing
+      );
+      const down = fixtureTune(
+        [toned(0, 0, 6, I, G), betweenAt(0, 6), toned(0, 8, 8, I, D)],
+        landing
+      );
+      // Two colours: C G E D A, and back slots that hold F.
+      const section = sectionOf(W1, 2);
+      expect(section.chords[0].notes.map(pitchClass)).toContain(F);
+      expect(letters(up, section)[1].note).toBe('F0');
+      expect(letters(down, section)[1].note).toBe('E0');
+    });
+
+    it('takes an octave of its own between neighbours an octave apart', () => {
+      // G to the C over it: A is the only note of the chord between them.
+      const tune = fixtureTune(
+        [toned(0, 0, 6, I, G), betweenAt(0, 6), toned(0, 8, 8, I, C + 12)],
+        landing
+      );
+      expect(letters(tune, sectionOf(W1))[1]).toMatchObject({ note: 'A0', between: true });
+    });
+
+    it('with no note of the chord between its neighbours, is not sung and the note before is its full length again', () => {
+      // D to E: nothing of I in C lies strictly between them.
+      const tune = fixtureTune(
+        [toned(0, 0, 6, I, D), betweenAt(0, 6), toned(0, 8, 8, I, E)],
+        landing
+      );
+      expect(letters(tune, sectionOf(W1))).toEqual([
+        { at: 0, slots: 8, note: 'D0', between: false },
+        { at: 8, slots: 8, note: 'E0', between: false },
+        { at: 0, slots: 8, note: 'G0', between: false },
+      ]);
+    });
+  });
+
+  it('a chord that lacks a core tone drops that note and nothing else', () => {
+    const plain = chordOf('I', 'C', 2);
+    const noThird = {
+      ...plain,
+      notes: plain.notes.map((n) => (n === 'E' ? 'C' : n)) as BuiltChord['notes'],
+    };
+    const section = { written: W2, chords: [noThird, chordOf('V', 'C', 2)] };
+    const tune = fixtureTune(
+      [toned(0, 0, 4, I, C), toned(0, 4, 4, I, E), toned(0, 8, 8, I, G)],
+      landing
+    );
+    expect(ideaOnChords(tune, 'A', section).map((r) => [r.slot, r.slots])).toEqual([
+      [0, 4],
+      [8, 8],
+      [0, 8],
+    ]);
   });
 });
