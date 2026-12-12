@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import { tuneChecks, tuneRow, tuneSweepSong, tuneSweepWorld, tuneSweepWorlds } from './tuneSweep';
+import {
+  sectionRead,
+  TUNE_CHECKS,
+  tuneChecks,
+  tuneRow,
+  tuneSweepSong,
+  tuneSweepWorld,
+  tuneSweepWorlds,
+} from './tuneSweep';
 import type { TuneFault, TunePosition, TuneSweepIdea, TuneSweepSong } from './tuneSweep';
 import { SIM_SEED_COORDS } from './lifecycleSim';
 import { TUNE_FORMS } from '../data/tuneTables';
 import type { KeyName } from '../data/chordRoles';
-import { sectionTune, songTunes } from '../engine/songSingers';
+import { sectionTune, songTunes, tuneBarOn } from '../engine/songSingers';
 import { setlistSize, songOf, songPlace } from '../engine/songForm';
 import { chordOf } from '../engine/songWalks';
 import { ideaOnChords } from '../engine/tuneMaker';
@@ -612,6 +620,218 @@ describe('Task 15: the checks on paper', () => {
         counts[key] = (counts[key] ?? 0) + 1;
       }
       expect(counts).toEqual({ 'step B': 85, 'window B': 87 });
+    }, 120_000);
+  });
+});
+
+// ---- Task 16 ----
+
+/** The fixture tune sung `aaB` by a verse on the fixture's chords: the rows with the section's read. */
+const FIXTURE_SUNG = { type: 'verse' as const, tune: FIXTURE_TUNE, form: 'aaB' };
+const readSong = (section = FIXTURE_SECTION): TuneSweepSong => ({
+  ...fixtureSong(),
+  sections: [
+    {
+      index: 0,
+      type: 'verse',
+      sings: { type: 'verse', form: 'aaB' },
+      read: sectionRead(FIXTURE_SUNG, section),
+    },
+  ],
+});
+const readTwin = (edit: (song: TuneSweepSong) => void): TuneSweepSong => {
+  const song = structuredClone(readSong());
+  edit(song);
+  return song;
+};
+/** The read at a hold, by its place in the list (holds 1, 2 and 4). */
+const holdOf = (song: TuneSweepSong, i: number) => song.sections[0].read!.holds[i];
+
+describe('Task 16: the checks as read', () => {
+  it("a fixture section's read fails nothing", () => {
+    expect(tuneChecks(readSong())).toEqual([]);
+  });
+
+  it('a section is read at a hold of 1, 2 and 4, every bar of its form as tuneBarOn plays it', () => {
+    const read = sectionRead(FIXTURE_SUNG, FIXTURE_SECTION);
+    expect(read.holds.map((h) => h.hold)).toEqual([1, 2, 4]);
+    for (const { hold, bars } of read.holds) {
+      expect(bars).toHaveLength(3 * 4 * hold);
+      bars.forEach((bar, b) => {
+        expect(bar).toMatchObject({
+          bar: b,
+          pass: Math.floor(b / (4 * hold)),
+          letter: 'aaB'[Math.floor(b / (4 * hold))],
+          chord: Math.floor(b / hold) % 4,
+        });
+        const played = tuneBarOn(FIXTURE_SUNG, FIXTURE_SECTION, { start: 0, hold }, b);
+        expect(
+          bar.events.map(({ startStep, sixteenths, noteIndex, octave }) => ({
+            startStep,
+            sixteenths,
+            noteIndex,
+            octave,
+          }))
+        ).toEqual(
+          played.map(({ startStep, sixteenths, noteIndex, octave }) => ({
+            startStep,
+            sixteenths,
+            noteIndex,
+            octave,
+          }))
+        );
+      });
+    }
+  });
+
+  it('each event stands beside the written note it came from, a note cut at a bar line twice', () => {
+    const [, , four] = sectionRead(FIXTURE_SUNG, FIXTURE_SECTION).holds;
+    // At a hold of 4, A's E4 of 6 slots on I sounds in bar 0 (16 sixteenths) and bar 1 (8): one written note.
+    const [first, second] = [four.bars[0].events[0], four.bars[1].events[0]];
+    expect(first).toMatchObject({ startStep: 1, sixteenths: 16, heard: 'E4', height: 52 });
+    expect(second).toMatchObject({ startStep: 1, sixteenths: 8, heard: 'E4', height: 52 });
+    expect(first.written).toEqual({ slot: 0, slots: 6, note: 'E4', height: 52 });
+    expect(second.written).toEqual(first.written);
+  });
+
+  it("a between note's event carries its neighbours' heights", () => {
+    const read = sectionRead(FIXTURE_SUNG, FIXTURE_SECTION);
+    const events = read.holds[0].bars.flatMap((bar) => bar.events);
+    const betweens = events.filter((event) => event.written?.between);
+    const filled = ideaOnChords(FIXTURE_TUNE, 'a', FIXTURE_SECTION).filter((n) => n.between).length;
+    expect(betweens).toHaveLength(2 * filled);
+    for (const event of betweens) expect(event.written?.between).toEqual({ before: 52, after: 55 });
+  });
+
+  it('slot: an index of 8, and a slot whose note is not the one written', () => {
+    const eight = readTwin((s) => Object.assign(holdOf(s, 0).bars[0].events[1], { noteIndex: 8 }));
+    const faults = tuneChecks(eight);
+    expect(checksOf(faults)).toEqual(['slot']);
+    expect(faults[0]).toMatchObject({ section: 0, type: 'verse', chord: 0 });
+    const wrong = readTwin((s) =>
+      Object.assign(holdOf(s, 1).bars[2].events[0], { heard: 'F4', height: 53 })
+    );
+    expect(checksOf(tuneChecks(wrong))).toEqual(['slot']);
+  });
+
+  it('slot: a chord that lacks a core tone lists that note', () => {
+    // I's E taken out of its eight: A's two E4s on I go unsung.
+    const lacking = structuredClone(FIXTURE_SECTION) as typeof FIXTURE_SECTION;
+    (lacking.chords[0].notes as string[]).splice(lacking.chords[0].notes.indexOf('E'), 1, 'F');
+    const read = sectionRead(FIXTURE_SUNG, lacking);
+    // Each letter the form sings, once: A's two E4s and B's E5.
+    expect(read.unsung).toEqual([
+      { letter: 'a', chord: 0, note: 'E4' },
+      { letter: 'a', chord: 0, note: 'E4' },
+      { letter: 'B', chord: 0, note: 'E5' },
+    ]);
+    const faults = tuneChecks(readSong(lacking)).filter((fault) => fault.check === 'slot');
+    expect(faults).toHaveLength(3);
+    expect(faults[0]).toMatchObject({ section: 0, chord: 0 });
+  });
+
+  it('bars: an event of 20 sixteenths on step 5', () => {
+    const song = readTwin((s) =>
+      Object.assign(holdOf(s, 0).bars[0].events[0], { startStep: 5, sixteenths: 20 })
+    );
+    expect(checksOf(tuneChecks(song))).toEqual(['bars']);
+  });
+
+  it('bars: an event that ends on step 16 is inside its bar; one that ends on 17 or starts on 0 is not', () => {
+    const edit = (change: object) =>
+      readTwin((s) => Object.assign(holdOf(s, 0).bars[0].events[0], change));
+    expect(tuneChecks(edit({ startStep: 5, sixteenths: 12 }))).toEqual([]);
+    expect(checksOf(tuneChecks(edit({ startStep: 5, sixteenths: 13 })))).toEqual(['bars']);
+    expect(checksOf(tuneChecks(edit({ startStep: 0, sixteenths: 2 })))).toEqual(['bars']);
+  });
+
+  it('between: a between note over both its neighbours', () => {
+    // On I at one colour, F fills A's between note from E4 to G4.
+    const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 1) };
+    const idea: Idea = { ...IDEA_A, notes: [at(0, 0, 4, 2, 0), between(0, 4), at(0, 6, 2, 1, 0)] };
+    const sung = { type: 'verse' as const, tune: { ...FIXTURE_TUNE, A: idea }, form: 'aA' };
+    const song: TuneSweepSong = {
+      ...fixtureSong(),
+      sections: [
+        {
+          index: 0,
+          type: 'verse',
+          sings: { type: 'verse', form: 'aA' },
+          read: sectionRead(sung, plain),
+        },
+      ],
+    };
+    expect(tuneChecks(song)).toEqual([]);
+    const event = song.sections[0].read!.holds[0].bars[0].events.find((e) => e.written?.between);
+    expect(event).toMatchObject({
+      heard: 'F4',
+      height: 53,
+      written: { between: { before: 52, after: 55 } },
+    });
+    Object.assign(event!, { height: 60, heard: 'C5' });
+    expect(checksOf(tuneChecks(song))).toEqual(['between']);
+    // On either neighbour is not between it either.
+    Object.assign(event!, { height: 55, heard: 'G4' });
+    expect(checksOf(tuneChecks(song))).toEqual(['between']);
+  });
+
+  it("a section's line counts its between notes marked and filled, a pass at a time", () => {
+    const read = sectionRead(FIXTURE_SUNG, FIXTURE_SECTION);
+    const filled = ideaOnChords(FIXTURE_TUNE, 'a', FIXTURE_SECTION).filter((n) => n.between).length;
+    expect(read.between).toEqual({ marked: 2, filled: 2 * filled });
+    // On I at one colour, F fills A's between note on I: one marked and one filled a pass.
+    const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 1) };
+    const idea: Idea = { ...IDEA_A, notes: [at(0, 0, 4, 2, 0), between(0, 4), at(0, 6, 2, 1, 0)] };
+    const onePass = { type: 'verse' as const, tune: { ...FIXTURE_TUNE, A: idea }, form: 'aA' };
+    expect(sectionRead(onePass, plain).between).toEqual({ marked: 2, filled: 2 });
+  });
+
+  it('tuneChecks runs all eleven, in order', () => {
+    const song = readTwin((s) => {
+      s.tunes.push({ ...structuredClone(s.tunes[0]), type: 'chorus' });
+      const { A } = s.tunes[0].ideas;
+      Object.assign(A.notes[9], heard('Bb', 4, 10)); // core
+      Object.assign(A.notes[0], { slots: 3 }); // grid
+      Object.assign(A.landings.home, heard('G', 2, 7)); // window
+      Object.assign(A.notes[1], heard('D', 5, 2)); // step
+      s.tunes[0].ideas.B = structuredClone(s.tunes[0].ideas.A); // peak
+      Object.assign(s.tunes[0].forms, { 3: 'aab' }); // landing
+      A.notes.push({ chord: 3, slot: 10, slots: 2, ...heard('B', 4, 11) }); // breath
+      Object.assign(holdOf(s, 0).bars[0].events[1], { noteIndex: 8 }); // slot
+      Object.assign(holdOf(s, 0).bars[0].events[0], { startStep: 5, sixteenths: 20 }); // bars
+      const e4 = holdOf(s, 0).bars[1].events[0];
+      Object.assign(e4, { written: { slot: 4, slots: 2, between: { before: 52, after: 55 } } }); // between
+    });
+    expect(checksOf(tuneChecks(song))).toEqual(TUNE_CHECKS);
+  });
+
+  it("a world's lines carry a read where they sing and none where they do not", () => {
+    for (const row of tuneSweepWorld(KRYNDARA).songs) {
+      for (const line of row.sections)
+        expect(line.read !== undefined).toBe(line.sings !== undefined);
+    }
+  });
+
+  describe('the grid', () => {
+    it('every section that sings in the 121 grid worlds, read at a hold of 1, 2 and 4, fails none of the three', () => {
+      let sections = 0;
+      let marked = 0;
+      let filled = 0;
+      const faults = SIM_SEED_COORDS.flatMap(({ x, y }) =>
+        tuneSweepWorld(`${x}:${y}`).songs.flatMap((song) => {
+          for (const line of song.sections) {
+            if (!line.read) continue;
+            sections++;
+            marked += line.read.between.marked;
+            filled += line.read.between.filled;
+          }
+          return tuneChecks(song).filter((f) => ['slot', 'bars', 'between'].includes(f.check));
+        })
+      );
+      expect(faults).toEqual([]);
+      expect(sections).toBeGreaterThan(121 * 4);
+      expect(filled).toBeGreaterThan(0);
+      expect(filled).toBeLessThanOrEqual(marked);
     }, 120_000);
   });
 });

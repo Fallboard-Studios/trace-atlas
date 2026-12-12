@@ -8,8 +8,8 @@
 // scripts/sketch/tunes.harness.ts prints it.
 import { pitchClass, PLAIN_FLATS, PLAIN_SHARPS } from '../engine/harmonySystem';
 import { setlistSize, songOf, songPlace } from '../engine/songForm';
-import { sectionTune, songTunes } from '../engine/songSingers';
-import type { TuneType } from '../engine/songSingers';
+import { sectionTune, songTunes, tuneBarOn } from '../engine/songSingers';
+import type { SectionTune, TuneType } from '../engine/songSingers';
 import { coreTones, heightOf, ideaOnChords, rungsBetween } from '../engine/tuneMaker';
 import type { Idea, Tune, TuneNote, TuneSection } from '../engine/tuneMaker';
 import {
@@ -79,12 +79,59 @@ export interface TuneSweepTune {
   ideas: { A: TuneSweepIdea; B: TuneSweepIdea };
 }
 
-/** A section's line: its place, its type, and what it sings (the tune's type and a letter a pass), absent where it
- *  sings nothing. */
+/** One event of a bar as the engine is handed it (tuneBarOn), beside what it plays and where it came from: the note
+ *  it plays as its chord spells it (`E4`, `?` for a slot the chord does not have) and its height over C0 (A's first
+ *  note in octave 4, as the rows); the written note it came from, its first slot and length on paper (as read: a note
+ *  whose between note is not sung sounds on through it) and a core note's name and height, or a between note's
+ *  neighbours' heights. */
+export interface TuneSweepEvent {
+  startStep: number;
+  sixteenths: number;
+  noteIndex: number;
+  octave: number;
+  heard: string;
+  height: number;
+  written?: {
+    slot: number;
+    slots: number;
+    note?: string;
+    height?: number;
+    between?: { before: number; after: number };
+  };
+}
+
+/** One bar of a section's read: its place in the section from 0, its pass and that pass's letter, the chord it is
+ *  read on (its place in the progression) and its events. */
+export interface TuneSweepBar {
+  bar: number;
+  pass: number;
+  letter: string;
+  chord: number;
+  events: TuneSweepEvent[];
+}
+
+/** A section's tune read at one hold: every bar of its form's passes. */
+export interface TuneSweepRead {
+  hold: 1 | 2 | 4;
+  bars: TuneSweepBar[];
+}
+
+/** A section's tune as read (§1.14, Task 16): at a hold of 1, 2 and 4; its between notes marked and filled, a pass at
+ *  a time; and each core note on paper its chord does not hold (left unsung, tuneMaker's ideaOnChords), once for each
+ *  letter the form sings. */
+export interface TuneSweepSectionRead {
+  holds: TuneSweepRead[];
+  between: { marked: number; filled: number };
+  unsung: { letter: string; chord: number; note: string }[];
+}
+
+/** A section's line: its place, its type, and what it sings (the tune's type and a letter a pass) with its read,
+ *  both absent where it sings nothing. */
 export interface TuneSweepSection {
   index: number;
   type: SectionType;
   sings?: { type: TuneType; form: string };
+  read?: TuneSweepSectionRead;
 }
 
 /** One song of a world as the tune sweep reads it. */
@@ -220,6 +267,110 @@ export function tuneRow(type: TuneType, tune: Tune, section: TuneSection): TuneS
   };
 }
 
+/** The holds a section is read at (spec §1.3: under 80 BPM, from 80, from 160). */
+const HOLDS = [1, 2, 4] as const;
+
+/**
+ * What `sung` (sectionTune's answer) plays on `section` (§1.14, Task 16): at each hold, every bar of its form's passes
+ * as tuneBarOn hands it to the engine (as written, in the tune's own octaves: no singer), each event beside the note
+ * it plays and the written note it came from; its between notes marked and filled, a pass at a time; and each core note
+ * its chords do not hold, once a letter. Heights as the rows read them: A's first note in octave DEFAULT_NOTE_OCTAVE.
+ */
+export function sectionRead(sung: SectionTune, section: TuneSection): TuneSweepSectionRead {
+  const { tune, form } = sung;
+  const { written, chords } = section;
+  const cores = written.roles.map((role) => coreTones(role, written.key));
+  const aFirst = tune.A.notes[0] ?? tune.A.landing.home;
+  const shift = DEFAULT_NOTE_OCTAVE - Math.floor(heightOf(aFirst, cores[aFirst.chord]) / 12);
+  const heightIn = (note: TuneNote) => heightOf(note, cores[note.chord]) + 12 * shift;
+
+  /** A letter's notes on paper, its landing last (tuneMaker's paperOf), and as read on the section's chords. */
+  const paperOf = (letter: string): TuneNote[] => {
+    const idea = letter.toLowerCase() === 'b' ? tune.B : tune.A;
+    return [...idea.notes, letter === letter.toUpperCase() ? idea.landing.home : idea.landing.air];
+  };
+  const letters = [...new Set(form)];
+  const papers = new Map(letters.map((letter) => [letter, paperOf(letter)]));
+  const reads = new Map(letters.map((letter) => [letter, ideaOnChords(tune, letter, section)]));
+
+  /** The written note event `e` of chord `chord`'s bar `inChord` came from, at `hold`. */
+  const writtenOf = (
+    letter: string,
+    chord: number,
+    inChord: number,
+    hold: number,
+    e: { startStep: number }
+  ): TuneSweepEvent['written'] => {
+    const at = 16 * inChord + e.startStep - 1;
+    const read = reads
+      .get(letter)!
+      .find((n) => n.chord === chord && n.slot * hold <= at && at < (n.slot + n.slots) * hold);
+    if (!read) return undefined;
+    const paper = papers.get(letter)!;
+    const k = paper.findIndex((p) => p.chord === chord && p.slot === read.slot);
+    const note = paper[k];
+    const place = { slot: read.slot, slots: read.slots };
+    if (note.tone) {
+      const height = heightIn(note);
+      return { ...place, note: nameOf(section, chord, height), height };
+    }
+    return { ...place, between: { before: heightIn(paper[k - 1]), after: heightIn(paper[k + 1]) } };
+  };
+
+  const holds = HOLDS.map((hold): TuneSweepRead => {
+    const perPass = chords.length * hold;
+    const byBar = new Map<string, TuneSweepEvent[]>();
+    const bars = Array.from({ length: form.length * perPass }, (_, bar): TuneSweepBar => {
+      const pass = Math.floor(bar / perPass);
+      const letter = form[pass];
+      const chord = Math.floor(bar / hold) % chords.length;
+      const inChord = bar % hold;
+      const key = `${letter}|${chord}|${inChord}`;
+      let events = byBar.get(key);
+      if (!events) {
+        events = tuneBarOn(sung, section, { start: 0, hold }, bar).map((e) => {
+          const spelt = chords[chord].notes[e.noteIndex];
+          return {
+            startStep: e.startStep,
+            sixteenths: e.sixteenths ?? 0,
+            noteIndex: e.noteIndex,
+            octave: e.octave ?? 0,
+            heard: spelt ? `${spelt}${(e.octave ?? 0) + shift}` : '?',
+            height: spelt ? 12 * ((e.octave ?? 0) + shift) + pitchClass(spelt) : Number.NaN,
+            written: writtenOf(letter, chord, inChord, hold, e),
+          };
+        });
+        byBar.set(key, events);
+      }
+      return { bar, pass, letter, chord, events: events.map((e) => ({ ...e })) };
+    });
+    return { hold, bars };
+  });
+
+  const between = { marked: 0, filled: 0 };
+  for (const letter of form) {
+    between.marked += papers.get(letter)!.filter((note) => note.between).length;
+    between.filled += reads.get(letter)!.filter((note) => note.between).length;
+  }
+
+  const unsung = letters.flatMap((letter) =>
+    papers
+      .get(letter)!
+      .filter((note) => {
+        if (!note.tone) return false;
+        const pc = pcOf(heightIn(note));
+        return !chords[note.chord].notes.some((spelt) => pitchClass(spelt) === pc);
+      })
+      .map((note) => ({
+        letter,
+        chord: note.chord,
+        note: nameOf(section, note.chord, heightIn(note)),
+      }))
+  );
+
+  return { holds, between, unsung };
+}
+
 /** The rows of `song`, song `songIndex` of `worldKey`. */
 function rowsOf(worldKey: string, songIndex: number, song: Song): TuneSweepSong {
   const place = songPlace(worldKey, songIndex);
@@ -238,7 +389,9 @@ function rowsOf(worldKey: string, songIndex: number, song: Song): TuneSweepSong 
       return {
         index,
         type: section.type,
-        ...(sung ? { sings: { type: sung.type, form: sung.form } } : {}),
+        ...(sung
+          ? { sings: { type: sung.type, form: sung.form }, read: sectionRead(sung, section) }
+          : {}),
       };
     }),
   };
@@ -278,7 +431,10 @@ export function tuneSweepWorlds(worldKeys: readonly string[], bands?: SongBands)
  *  idea's window; `step` a move over two rungs, or a move of two not followed by one back; `peak` the high point in A of
  *  a tune whose forms sing B; `landing` a form ending on a small letter, or an idea's two landings on one note;
  *  `breath` a note past the last chord's middle or in a half close's last slots; `alike` two tunes of a song in one
- *  cell for A. As read (Task 16): `slot`, `bars`, `between`. */
+ *  cell for A. As read on a section's chords at a hold of 1, 2 and 4 (Task 16): `slot` an index outside 0 to 7, an
+ *  event whose note is not the one written, or a core note its chord does not hold (left unsung); `bars` an event that
+ *  sounds outside its bar's sixteen steps; `between` a between note that does not lie strictly between its
+ *  neighbours. */
 export type TuneCheck =
   | 'slot'
   | 'core'
@@ -345,8 +501,70 @@ const firstPhraseOf = (written: Written) => Math.ceil((written.roles.length - 1)
 
 const pcOf = (height: number) => ((height % 12) + 12) % 12;
 
-/** The checks on paper, each a song's faults in its own order. */
-const ON_PAPER: Partial<Record<TuneCheck, (song: TuneSweepSong) => Place[]>> = {
+/** Each section line's events at every hold, with the line, the bar and the hold. */
+const eventsOf = (song: TuneSweepSong) =>
+  song.sections.flatMap((line) =>
+    (line.read?.holds ?? []).flatMap(({ hold, bars }) =>
+      bars.flatMap((bar) => bar.events.map((event) => ({ line, hold, bar, event })))
+    )
+  );
+
+/** An event's place and where it sounds, for a fault's detail. */
+const eventAt = (line: TuneSweepSection, hold: number, bar: TuneSweepBar) => ({
+  type: line.type,
+  section: line.index,
+  chord: bar.chord,
+  where: `bar ${bar.bar + 1} at a hold of ${hold}`,
+});
+
+/** The checks, each a song's faults in its own order. */
+const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
+  slot: (song) => [
+    ...song.sections.flatMap((line) =>
+      (line.read?.unsung ?? []).map(({ letter, chord, note }) => ({
+        type: line.type,
+        section: line.index,
+        chord,
+        detail: `${note} in ${letter} is not in its chord: not sung`,
+      }))
+    ),
+    ...eventsOf(song).flatMap(({ line, hold, bar, event }) => {
+      const { where, ...at } = eventAt(line, hold, bar);
+      const { noteIndex, written } = event;
+      if (!Number.isInteger(noteIndex) || noteIndex < 0 || noteIndex > 7)
+        return [{ ...at, detail: `slot ${noteIndex} on ${where}` }];
+      if (!written)
+        return [{ ...at, detail: `${event.heard} on ${where} comes from no written note` }];
+      if (written.height !== undefined && written.height !== event.height)
+        return [{ ...at, detail: `${event.heard} on ${where} was written ${written.note}` }];
+      return [];
+    }),
+  ],
+
+  bars: (song) =>
+    eventsOf(song).flatMap(({ line, hold, bar, event }) => {
+      const { where, ...at } = eventAt(line, hold, bar);
+      const end = event.startStep + event.sixteenths - 1;
+      if (event.startStep >= 1 && end <= 16) return [];
+      return [
+        {
+          ...at,
+          detail: `${event.heard} on ${where} sounds from step ${event.startStep} to ${end}`,
+        },
+      ];
+    }),
+
+  between: (song) =>
+    eventsOf(song).flatMap(({ line, hold, bar, event }) => {
+      const around = event.written?.between;
+      if (!around) return [];
+      const { where, ...at } = eventAt(line, hold, bar);
+      const low = Math.min(around.before, around.after);
+      const high = Math.max(around.before, around.after);
+      if (event.height > low && event.height < high) return [];
+      return [{ ...at, detail: `${event.heard} on ${where} is not between its neighbours` }];
+    }),
+
   core: (song) =>
     ideasOf(song).flatMap(({ tune, letter, idea }) =>
       soundedNotes(idea).flatMap((note) => {
@@ -536,7 +754,7 @@ const ON_PAPER: Partial<Record<TuneCheck, (song: TuneSweepSong) => Place[]>> = {
 /** The faults of one song's rows (§1.14), each with its check, world, song and place, in the order of TUNE_CHECKS. */
 export function tuneChecks(song: TuneSweepSong): TuneFault[] {
   return TUNE_CHECKS.flatMap((check) =>
-    (ON_PAPER[check]?.(song) ?? []).map((place) => ({
+    BY_CHECK[check](song).map((place) => ({
       check,
       worldKey: song.worldKey,
       songIndex: song.songIndex,
