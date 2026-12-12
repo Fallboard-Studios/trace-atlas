@@ -13,6 +13,7 @@ import {
   stepRungs,
   tuneBar,
   tuneCells,
+  tuneChanges,
   writeIdea,
   writeTune,
 } from './tuneMaker';
@@ -1303,6 +1304,317 @@ describe('Task 10: tuneBar, in a singer octave', () => {
           const mid = pitches(tune, letter, section, OCTAVE_REGISTERS.mid);
           expect(mid).toEqual(low.map((h) => h + 12));
         }
+      }
+    });
+  });
+});
+
+describe('Task 11: developed, calmer and busier', () => {
+  // I IV V in C. Chord 0: C (6 slots), a between note, G (4), then the half close. Chord 1: A (4), F (2), G (2),
+  // the C over (8). The landing: G on V.
+  const W3 = written('C', 'I IV V');
+  const [I, IV, V] = coresOf(W3);
+  const fixture = fixtureTune(
+    [
+      toned(0, 0, 6, I, C),
+      betweenAt(0, 6),
+      toned(0, 8, 4, I, G),
+      toned(1, 0, 4, IV, A),
+      toned(1, 4, 2, IV, F),
+      toned(1, 6, 2, IV, G),
+      toned(1, 8, 8, IV, C + 12),
+    ],
+    { home: toned(2, 0, 8, V, G), air: toned(2, 0, 8, V, D + 12) }
+  );
+  const section = sectionOf(W3);
+  const WIDE = [0, 8] as const;
+  /** Each chord's events at a hold of 1, as [step, sixteenths]. */
+  const shape = (position: number, floor = 1, tune: Tune = fixture) =>
+    [0, 1, 2].map((chord) =>
+      tuneBar(tune, 'A', section, { chord, bar: 0, hold: 1 }, { range: WIDE, position, floor }).map(
+        (e) => [e.startStep, eventSixteenths(e)]
+      )
+    );
+
+  it('at position -1 the last between note is tied into the note before it', () => {
+    expect(shape(-1)[0]).toEqual([
+      [1, 8],
+      [9, 4],
+    ]);
+  });
+
+  it('position 0 is the tune as written', () => {
+    expect(shape(0)).toEqual([
+      [
+        [1, 6],
+        [7, 2],
+        [9, 4],
+      ],
+      [
+        [1, 4],
+        [5, 2],
+        [7, 2],
+        [9, 8],
+      ],
+      [[1, 8]],
+    ]);
+  });
+
+  it('each calm step ties one more note: the between notes, then off a quarter, then the second and fourth quarters', () => {
+    // -2: G on slot 6 of chord 1 into F. -3: F on slot 4 into A. Left: each chord first slot and middle.
+    expect(shape(-2)[1]).toEqual([
+      [1, 4],
+      [5, 4],
+      [9, 8],
+    ]);
+    expect(shape(-3)).toEqual([
+      [
+        [1, 8],
+        [9, 4],
+      ],
+      [
+        [1, 8],
+        [9, 8],
+      ],
+      [[1, 8]],
+    ]);
+  });
+
+  it('within each kind the last note goes first', () => {
+    // Two notes off a quarter in one chord: slot 6 is tied before slot 2.
+    const two = fixtureTune(
+      [toned(0, 0, 2, I, C), toned(0, 2, 4, I, D), toned(0, 6, 2, I, E), toned(0, 8, 4, I, G)],
+      fixture.A.landing
+    );
+    expect(shape(-1, 1, two)[0]).toEqual([
+      [1, 2],
+      [3, 6],
+      [9, 4],
+    ]);
+  });
+
+  it('each busy step adds one note: the unmarked between place first, then the longest notes struck again', () => {
+    // +1: A to F is a leap of 4 from a note of 4 slots: a between note on its last two. +2: the C of 8 slots struck
+    // again halfway. +3: the landing. +4: the C of 6. +5: the G of 4.
+    expect(shape(1)[1]).toEqual([
+      [1, 2],
+      [3, 2],
+      [5, 2],
+      [7, 2],
+      [9, 8],
+    ]);
+    expect(shape(2)[1].slice(-2)).toEqual([
+      [9, 4],
+      [13, 4],
+    ]);
+    expect(shape(3)[2]).toEqual([
+      [1, 4],
+      [5, 4],
+    ]);
+    expect(shape(4)[0]).toEqual([
+      [1, 3],
+      [4, 3],
+      [7, 2],
+      [9, 4],
+    ]);
+    expect(shape(5)[0]).toEqual([
+      [1, 3],
+      [4, 3],
+      [7, 2],
+      [9, 2],
+      [11, 2],
+    ]);
+  });
+
+  it('a note struck again keeps its pitch; an added between note lies between its neighbours', () => {
+    const notes = (position: number) =>
+      tuneBar(fixture, 'A', section, { chord: 1, bar: 0, hold: 1 }, { range: WIDE, position }).map(
+        (e) => pitchClass(section.chords[1].notes[e.noteIndex]) + 12 * e.octave
+      );
+    const asWritten = notes(0);
+    const busy = notes(2);
+    // A, the between, F, G, C, C.
+    expect(busy[0]).toBe(asWritten[0]);
+    expect(busy[1]).toBeGreaterThan(asWritten[1]);
+    expect(busy[1]).toBeLessThan(asWritten[0]);
+    expect(busy.slice(2)).toEqual([asWritten[1], asWritten[2], asWritten[3], asWritten[3]]);
+  });
+
+  it('tuneChanges counts both sides, and a position past either end plays the end', () => {
+    expect(tuneChanges(fixture, 'A', W3)).toEqual({ calm: 3, busy: 5 });
+    expect(shape(-10)).toEqual(shape(-3));
+    expect(shape(10)).toEqual(shape(5));
+    expect(shape(5)).not.toEqual(shape(4));
+  });
+
+  it('a busy change that would leave a note under the floor is skipped, and the others still land', () => {
+    // Floor 4 at a hold of 1: the between note (2), the C of 6 (3 and 3) and the G of 4 (2 and 2) are skipped.
+    expect(shape(5, 4)).toEqual([
+      [
+        [1, 6],
+        [7, 2],
+        [9, 4],
+      ],
+      [
+        [1, 4],
+        [5, 2],
+        [7, 2],
+        [9, 4],
+        [13, 4],
+      ],
+      [
+        [1, 4],
+        [5, 4],
+      ],
+    ]);
+    expect(shape(2, 4)).toEqual(shape(5, 4));
+    // At a hold of 2 the same floor is 2 slots: the between note lands.
+    const held2 = tuneBar(
+      fixture,
+      'A',
+      section,
+      { chord: 1, bar: 0, hold: 2 },
+      { range: WIDE, position: 1, floor: 4 }
+    );
+    expect(held2.map((e) => [e.startStep, eventSixteenths(e)])).toEqual([
+      [1, 4],
+      [5, 4],
+      [9, 4],
+      [13, 4],
+    ]);
+  });
+
+  it('a skipped change does not count: the next that fits lands in its place', () => {
+    // Floor 7 at a hold of 2: 3.5 slots. Chord 0: C (6), D (2), E (4), D (4). Chord 1: F (8) leaps to the C over (8).
+    // The between place on F is skipped, so F is still 8 long when its turn comes; C of 6 (3 and 3) is skipped
+    // before it. Position 3: the C over, the landing, then F.
+    const tune = fixtureTune(
+      [
+        toned(0, 0, 6, I, C),
+        toned(0, 6, 2, I, D),
+        toned(0, 8, 4, I, E),
+        toned(0, 12, 4, I, D),
+        toned(1, 0, 8, IV, F),
+        toned(1, 8, 8, IV, C + 12),
+      ],
+      fixture.A.landing
+    );
+    const bar = (chord: number, position: number) =>
+      tuneBar(
+        tune,
+        'A',
+        section,
+        { chord, bar: 0, hold: 2 },
+        { range: WIDE, position, floor: 7 }
+      ).map((e) => [e.startStep, eventSixteenths(e)]);
+    expect(bar(0, 3)).toEqual([
+      [1, 12],
+      [13, 4],
+    ]);
+    expect(bar(1, 3)).toEqual([
+      [1, 8],
+      [9, 8],
+    ]);
+    expect(bar(1, 2)).toEqual([[1, 16]]);
+  });
+
+  it('a calm change never drops a note, whatever the floor', () => {
+    expect(shape(-3, 16)).toEqual(shape(-3, 1));
+  });
+
+  describe('at every position, on 200 seeds at a hold of 1, 2 and 4', () => {
+    /** A pass of a letter as events in its chords: [chord, its sixteenth from the chord start, length, pitch]. */
+    const spans = (
+      tune: Tune,
+      letter: string,
+      s: ReturnType<typeof sectionOf>,
+      hold: 1 | 2 | 4,
+      position: number
+    ) =>
+      s.written.roles.flatMap((_, chord) =>
+        Array.from({ length: hold }, (_, bar) =>
+          tuneBar(tune, letter, s, { chord, bar, hold }, { range: WIDE, position }).map((e) => ({
+            chord,
+            start: 16 * bar + e.startStep - 1,
+            end: 16 * bar + e.startStep - 1 + eventSixteenths(e),
+            inBar: e.startStep >= 1 && e.startStep + eventSixteenths(e) - 1 <= 16,
+            pitch: pitchClass(s.chords[chord].notes[e.noteIndex]) + 12 * e.octave,
+          }))
+        ).flat()
+      );
+    /** Which sixteenths of the pass sound, as one string: a mark a sixteenth, six chords of up to four bars. */
+    const sounding = (list: ReturnType<typeof spans>) => {
+      const marks = new Array<string>(6 * 64).fill('.');
+      for (const n of list) for (let k = n.start; k < n.end; k++) marks[64 * n.chord + k] = 'x';
+      return marks.join('');
+    };
+
+    /** What a developed note breaks, if anything (an empty string where it holds). */
+    const missOf = (
+      n: ReturnType<typeof spans>[number],
+      asWritten: ReturnType<typeof spans>,
+      position: number
+    ) => {
+      if (!n.inBar) return 'outside its bar';
+      const home = asWritten.find(
+        (x) => x.chord === n.chord && x.start <= n.start && n.end <= x.end
+      );
+      if (position < 0) {
+        // A tie: it starts on a written start with its pitch.
+        const at = asWritten.find((x) => x.chord === n.chord && x.start === n.start);
+        return at?.pitch === n.pitch ? '' : 'a calm note off a written start or pitch';
+      }
+      if (!home) return 'a busy note inside no written note';
+      if (home.start === n.start)
+        return n.pitch === home.pitch ? '' : 'a written start with another pitch';
+      // An added note: struck again on its written note, or a between note.
+      const next = asWritten.find((x) => x.chord === n.chord && x.start === home.end);
+      const struck = n.pitch === home.pitch;
+      const between =
+        next !== undefined &&
+        n.pitch > Math.min(home.pitch, next.pitch) &&
+        n.pitch < Math.max(home.pitch, next.pitch);
+      return struck || between ? '' : 'an added note neither struck again nor between';
+    };
+
+    it('no written note start or pitch moves, and nothing sounds where the tune as written rests', () => {
+      const misses: string[] = [];
+      for (let seed = 0; seed < 200; seed++) {
+        const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
+        const tune = writeTune(w, `develop:${seed}`);
+        const s = sectionOf(w, seed % 2 === 0 ? 1 : 2);
+        const letter = ['a', 'A', 'b', 'B'][seed % 4];
+        const { calm, busy } = tuneChanges(tune, letter, w);
+        for (const hold of [1, 2, 4] as const) {
+          const asWritten = spans(tune, letter, s, hold, 0);
+          const heard = sounding(asWritten);
+          for (let position = -calm - 1; position <= busy + 1; position++) {
+            const at = `seed ${seed} hold ${hold} position ${position}`;
+            const developed = spans(tune, letter, s, hold, position);
+            if (sounding(developed) !== heard)
+              misses.push(`${at}: sounds where the tune as written does not`);
+            for (const n of developed) {
+              // At a hold of 4 a bar line cuts notes into pieces: starts are compared at 1 and 2.
+              const miss =
+                hold === 4 ? (n.inBar ? '' : 'outside its bar') : missOf(n, asWritten, position);
+              if (miss) misses.push(`${at}: ${miss}`);
+            }
+          }
+        }
+      }
+      expect(misses).toEqual([]);
+    }, 60_000);
+
+    it('at the calm end each chord keeps only its first slot and its middle', () => {
+      for (let seed = 0; seed < 200; seed++) {
+        const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
+        const tune = writeTune(w, `calm:${seed}`);
+        const s = sectionOf(w, 2);
+        const letter = ['a', 'A', 'b', 'B'][seed % 4];
+        const starts = spans(tune, letter, s, 1, -tuneChanges(tune, letter, w).calm).map(
+          (n) => n.start
+        );
+        for (const start of starts) expect([0, 8]).toContain(start);
       }
     });
   });

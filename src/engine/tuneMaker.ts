@@ -662,7 +662,15 @@ export function tuneBar(
   at: TuneAt,
   singer?: TuneSinger
 ): MelodyEvent[] {
-  const read = ideaOnChords(tune, letter, section);
+  const paper = paperOf(tune, letter);
+  const cores = section.written.roles.map((role) => coreTones(role, section.written.key));
+  const developedPaper = developed(
+    paper,
+    cores,
+    singer?.position ?? 0,
+    (singer?.floor ?? 1) / at.hold
+  );
+  const read = readOn(developedPaper, section);
   const placed = singer
     ? inRange(read, octaveShift(tune, section.written, singer.range), singer.range)
     : read;
@@ -676,6 +684,134 @@ export function tuneBar(
 /** What a singer brings to its tune's bar (spec §1.6, §1.7): its Octave Min and Max. */
 export interface TuneSinger {
   range: readonly [number, number];
+  /** How far the tune is developed (spec §1.7): 0 as written, under 0 calmer, over 0 busier; a caller works it out
+   *  with positionAtFullness from tuneChanges' counts. 0 when absent. */
+  position?: number;
+  /** The shortest note a busy change may leave, in sixteenths (developmentFloor). 1 when absent. */
+  floor?: number;
+}
+
+// ========================================
+// DEVELOPED (spec §1.7)
+// ========================================
+
+/** A quarter of a chord, in slots: the second and fourth quarters start on it, and a note this long or longer is
+ *  struck again on a busy change. */
+const QUARTER = TUNE_SLOTS_PER_CHORD / 4;
+
+/**
+ * An idea's calm changes on paper (spec §1.7), in the order they are made: each ties a note into the note before it in
+ * its chord. The between notes; then the notes that start off a quarter of their chord; then the notes on its second
+ * and fourth quarters; the last note first in each. The floor, the notes on each chord's first slot and its middle, is
+ * never tied.
+ */
+function calmChanges(paper: readonly TuneNote[]): TuneNote[] {
+  const tied = paper.filter((note, i) => i > 0 && paper[i - 1].chord === note.chord);
+  const lastFirst = (keep: (note: TuneNote) => boolean) => tied.filter(keep).reverse();
+  return [
+    ...lastFirst((note) => note.between === true),
+    ...lastFirst((note) => !note.between && note.slot % QUARTER !== 0),
+    ...lastFirst(
+      (note) => !note.between && note.slot % QUARTER === 0 && note.slot % (2 * QUARTER) !== 0
+    ),
+  ];
+}
+
+/** A busy change on paper (spec §1.7): a between note added at a place rule 7 left unmarked, or a note struck again
+ *  halfway. */
+interface BusyChange {
+  kind: 'between' | 'strike';
+  note: TuneNote;
+}
+
+/**
+ * An idea's busy changes on paper (spec §1.7), in the order they are made. First a between note at each place rule 7
+ * left unmarked (a note of TUNE_BETWEEN_FROM_SLOTS or more whose next note in its chord is TUNE_BETWEEN_GAP_MIN
+ * semitones or more away), the first first. Then each note a quarter of its chord or longer, as long as it is once
+ * those between notes are in (Claude's reading: a note that gave its last two slots away is struck as what is left),
+ * the longest first, the first on a tie: the landing among them.
+ */
+function busyChanges(
+  paper: readonly TuneNote[],
+  cores: readonly (readonly number[])[]
+): BusyChange[] {
+  const height = (note: TuneNote) => heightOf(note, cores[note.chord]);
+  const places = paper.filter((note, i) => {
+    const next = paper[i + 1];
+    return (
+      note.tone !== undefined &&
+      next?.tone !== undefined &&
+      next.chord === note.chord &&
+      note.slots >= TUNE_BETWEEN_FROM_SLOTS &&
+      Math.abs(height(next) - height(note)) >= TUNE_BETWEEN_GAP_MIN
+    );
+  });
+  const left = (note: TuneNote) => note.slots - (places.includes(note) ? 2 : 0);
+  const struck = paper
+    .filter((note) => note.tone && left(note) >= QUARTER)
+    .sort((a, b) => left(b) - left(a));
+  return [
+    ...places.map((note) => ({ kind: 'between' as const, note })),
+    ...struck.map((note) => ({ kind: 'strike' as const, note })),
+  ];
+}
+
+/**
+ * `paper` developed `position` changes (spec §1.7): under 0 that many calm changes, over 0 that many busy changes, a
+ * position past either end the end. A busy change that would leave a note under `floorSlots` is skipped and does not
+ * count. Nothing moves a written note's start or its pitch, and nothing sounds where the idea as written rests.
+ */
+function developed(
+  paper: readonly TuneNote[],
+  cores: readonly (readonly number[])[],
+  position: number,
+  floorSlots: number
+): TuneNote[] {
+  const work = paper.map((note) => ({ ...note }));
+  if (position < 0) {
+    for (const note of calmChanges(work).slice(0, -position)) {
+      const i = work.indexOf(note);
+      const before = work[i - 1];
+      before.slots = note.slot + note.slots - before.slot;
+      work.splice(i, 1);
+    }
+    return work;
+  }
+  let landed = 0;
+  for (const { kind, note } of busyChanges(work, cores)) {
+    if (landed >= position) break;
+    const i = work.indexOf(note);
+    if (kind === 'between') {
+      if (Math.min(note.slots - 2, 2) < floorSlots) continue;
+      note.slots -= 2;
+      work.splice(i + 1, 0, {
+        chord: note.chord,
+        slot: note.slot + note.slots,
+        slots: 2,
+        between: true,
+      });
+    } else {
+      const half = note.slots / 2;
+      if (half < floorSlots) continue;
+      note.slots = half;
+      work.splice(i + 1, 0, { ...note, slot: note.slot + half });
+    }
+    landed++;
+  }
+  return work;
+}
+
+/** How many calm and busy changes a pass of `letter` has on paper (spec §1.7), for positionAtFullness: its calm limit
+ *  and its busiest position. `written` is the tune's written progression: a busy place is a leap, which needs its
+ *  chords' core tones (the plan's Task 11 names two arguments; the third is Claude's). */
+export function tuneChanges(
+  tune: Tune,
+  letter: string,
+  written: Written
+): { calm: number; busy: number } {
+  const paper = paperOf(tune, letter);
+  const cores = written.roles.map((role) => coreTones(role, written.key));
+  return { calm: calmChanges(paper).length, busy: busyChanges(paper, cores).length };
 }
 
 /** The octave of a height: its note name's own (C to B). */
