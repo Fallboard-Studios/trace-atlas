@@ -28,6 +28,7 @@ import { roleOf } from '../data/chordRoles';
 import type { KeyName } from '../data/chordRoles';
 import { TUNE_CELLS, TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName, TuneFamily } from '../data/tuneTables';
+import type { MelodyEvent, NoteDuration } from '../types/Robot';
 import type { SongSection, Written } from '../types/song';
 
 // ========================================
@@ -590,6 +591,75 @@ function readOn(paper: readonly TuneNote[], section: TuneSection): ReadNote[] {
  */
 export function ideaOnChords(tune: Tune, letter: string, section: TuneSection): ReadNote[] {
   return readOn(paperOf(tune, letter), section);
+}
+
+// ========================================
+// IN BARS (spec §1.3, §1.6)
+// ========================================
+
+/** Where a bar sits in its section: chord `chord`'s bar `bar` (0 to hold − 1), at the section's hold. */
+export interface TuneAt {
+  chord: number;
+  bar: number;
+  hold: 1 | 2 | 4;
+}
+
+/** The sixteenths in a bar. */
+const BAR_STEPS = 16;
+
+/** The longest note name not over `sixteenths`: a placeholder `length`, the event's `sixteenths` its real length. */
+function lengthName(sixteenths: number): NoteDuration {
+  if (sixteenths >= 16) return '1n';
+  if (sixteenths >= 8) return '2n';
+  if (sixteenths >= 4) return '4n';
+  if (sixteenths >= 2) return '8n';
+  return '16n';
+}
+
+/** Read notes cut into the events of bar `at`: slot `s` at sixteenth `s × hold` of its chord, a note of `n` slots
+ *  `n × hold` sixteenths, cut at the bar line and struck again on the next bar's first step. */
+function cutInBars(
+  read: readonly ReadNote[],
+  at: TuneAt,
+  idOf: (k: number) => string
+): MelodyEvent[] {
+  const from = BAR_STEPS * at.bar;
+  const to = from + BAR_STEPS;
+  return read
+    .filter((note) => note.chord === at.chord)
+    .flatMap((note, k) => {
+      const start = Math.max(note.slot * at.hold, from);
+      const end = Math.min((note.slot + note.slots) * at.hold, to);
+      if (end <= start) return [];
+      const sixteenths = end - start;
+      return [
+        {
+          id: idOf(k),
+          startStep: start - from + 1,
+          length: lengthName(sixteenths),
+          noteIndex: note.noteIndex,
+          octave: note.octave,
+          sixteenths,
+        },
+      ];
+    });
+}
+
+/**
+ * The events of bar `at.bar` of chord `at.chord` of a tune's pass (spec §1.3, §1.6), `letter` and `section` as
+ * ideaOnChords reads them. Slot `s` of a chord falls in bar `floor(s × hold ÷ 16)` on step `(s × hold) mod 16 + 1`, and
+ * a note of `n` slots is `n × hold` sixteenths. At a hold of 4 a note that would cross a bar line is cut there and
+ * struck again on the next bar's first step: two events, nothing held over. Each event has an id of its own, its
+ * `noteIndex`, its `octave` and its length in `sixteenths` (its `length` a placeholder name); no rest, no mark.
+ */
+export function tuneBar(
+  tune: Tune,
+  letter: string,
+  section: TuneSection,
+  at: TuneAt
+): MelodyEvent[] {
+  const read = ideaOnChords(tune, letter, section);
+  return cutInBars(read, at, (k) => `tune:${letter}:${at.chord}:${at.bar}:${k}`);
 }
 
 /**

@@ -11,18 +11,21 @@ import {
   nearestCore,
   rungsBetween,
   stepRungs,
+  tuneBar,
   tuneCells,
   writeIdea,
   writeTune,
 } from './tuneMaker';
 import type { Idea, Tune, TuneNote } from './tuneMaker';
 import { pitchClass, voiceChord } from './harmonySystem';
+import { eventSixteenths } from './melodyDevelopment';
 import { chordOf } from './songWalks';
 import { TUNE_HALF_CLOSE_SLOTS, TUNE_SLOTS_PER_CHORD, TUNE_WINDOW } from '../constants';
 import { KEYS, ROLES } from '../data/chordRoles';
 import type { KeyName } from '../data/chordRoles';
 import { TUNE_CELLS, TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName } from '../data/tuneTables';
+import type { MelodyEvent } from '../types/Robot';
 import type { BuiltChord, Written } from '../types/song';
 
 // The tune maker (docs/specs/THE_SINGER.md §1.4 to §1.7, §5.1; plan docs/tasks/THE_SINGER.md Tasks 2 to 11). A height
@@ -1012,5 +1015,122 @@ describe('Task 8: ideaOnChords', () => {
       [8, 8],
       [0, 8],
     ]);
+  });
+});
+
+describe('Task 9: tuneBar, in bars', () => {
+  const W2 = written('C', 'I V');
+  const [I, V] = coresOf(W2);
+  const landing = { home: toned(1, 0, 8, V, G), air: toned(1, 0, 8, V, D + 12) };
+  const walk = fixtureTune(
+    [toned(0, 0, 4, I, C), toned(0, 4, 4, I, E), toned(0, 8, 4, I, G), toned(0, 12, 4, I, E)],
+    landing
+  );
+  const steps = (events: MelodyEvent[]) => events.map((e) => [e.startStep, eventSixteenths(e)]);
+
+  it('at a hold of 1, a note of 4 slots on slot 4 is one event on step 5, 4 sixteenths long', () => {
+    const bar = tuneBar(walk, 'A', sectionOf(W2), { chord: 0, bar: 0, hold: 1 });
+    expect(bar[1]).toMatchObject({ startStep: 5, sixteenths: 4 });
+    expect(steps(bar)).toEqual([
+      [1, 4],
+      [5, 4],
+      [9, 4],
+      [13, 4],
+    ]);
+  });
+
+  it('each event is the read note: its slot index and octave, its own id, no rest and no mark', () => {
+    const section = sectionOf(W2);
+    const read = ideaOnChords(walk, 'A', section);
+    const bar = tuneBar(walk, 'A', section, { chord: 0, bar: 0, hold: 1 });
+    bar.forEach((e, k) => {
+      expect(e.noteIndex).toBe(read[k].noteIndex);
+      expect(e.octave).toBe(read[k].octave);
+      expect(e.rest).toBeUndefined();
+      expect(e.mark).toBeUndefined();
+    });
+    expect(new Set(bar.map((e) => e.id)).size).toBe(bar.length);
+  });
+
+  it('at a hold of 2 a chord is two bars: slot 8 is step 1 of the second, and the landing fills its first bar', () => {
+    const section = sectionOf(W2);
+    expect(steps(tuneBar(walk, 'A', section, { chord: 0, bar: 0, hold: 2 }))).toEqual([
+      [1, 8],
+      [9, 8],
+    ]);
+    expect(steps(tuneBar(walk, 'A', section, { chord: 0, bar: 1, hold: 2 }))).toEqual([
+      [1, 8],
+      [9, 8],
+    ]);
+    expect(steps(tuneBar(walk, 'A', section, { chord: 1, bar: 0, hold: 2 }))).toEqual([[1, 16]]);
+    expect(tuneBar(walk, 'A', section, { chord: 1, bar: 1, hold: 2 })).toEqual([]);
+  });
+
+  it('at a hold of 1 the landing ends on step 8 and the bar second half is empty', () => {
+    expect(steps(tuneBar(walk, 'a', sectionOf(W2), { chord: 1, bar: 0, hold: 1 }))).toEqual([
+      [1, 8],
+    ]);
+  });
+
+  it('at a hold of 4 a note of 8 slots is two events, one a bar, each on step 1 and 16 sixteenths long', () => {
+    const section = sectionOf(W2);
+    const bars = [0, 1, 2, 3].map((bar) =>
+      steps(tuneBar(walk, 'A', section, { chord: 1, bar, hold: 4 }))
+    );
+    expect(bars).toEqual([[[1, 16]], [[1, 16]], [], []]);
+  });
+
+  it('at a hold of 4 a note of 6 slots on slot 0 is 16 sixteenths in the first bar and 8 on step 1 of the second', () => {
+    const dotted = fixtureTune(
+      [toned(0, 0, 6, I, C), toned(0, 6, 2, I, D), toned(0, 8, 8, I, E)],
+      landing
+    );
+    const section = sectionOf(W2);
+    const bars = [0, 1, 2, 3].map((bar) =>
+      steps(tuneBar(dotted, 'A', section, { chord: 0, bar, hold: 4 }))
+    );
+    expect(bars).toEqual([
+      [[1, 16]],
+      [
+        [1, 8],
+        [9, 8],
+      ],
+      [[1, 16]],
+      [[1, 16]],
+    ]);
+  });
+
+  it('a chord or a bar past the idea holds nothing', () => {
+    expect(tuneBar(walk, 'A', sectionOf(W2), { chord: 2, bar: 0, hold: 1 })).toEqual([]);
+    expect(tuneBar(walk, 'A', sectionOf(W2), { chord: 0, bar: 1, hold: 1 })).toEqual([]);
+  });
+
+  it('at a hold of 1, 2 and 4, over 200 seeds: every event inside its bar, and a chord bars hold its notes whole', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
+      const tune = writeTune(w, `bars:${seed}`);
+      const section = sectionOf(w, seed % 2 === 0 ? 1 : 2);
+      for (const letter of ['a', 'A', 'b', 'B']) {
+        const read = ideaOnChords(tune, letter, section);
+        for (const hold of [1, 2, 4] as const) {
+          w.roles.forEach((_, chord) => {
+            let total = 0;
+            for (let bar = 0; bar < hold; bar++) {
+              for (const e of tuneBar(tune, letter, section, { chord, bar, hold })) {
+                expect(e.startStep).toBeGreaterThanOrEqual(1);
+                expect(e.startStep + eventSixteenths(e) - 1).toBeLessThanOrEqual(16);
+                expect(e.noteIndex).toBeGreaterThanOrEqual(0);
+                expect(e.noteIndex).toBeLessThanOrEqual(7);
+                total += eventSixteenths(e);
+              }
+            }
+            const written = read
+              .filter((r) => r.chord === chord)
+              .reduce((sum, r) => sum + r.slots * hold, 0);
+            expect(total).toBe(written);
+          });
+        }
+      }
+    }
   });
 });
