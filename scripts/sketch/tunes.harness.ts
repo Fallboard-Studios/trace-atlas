@@ -13,26 +13,61 @@
 // the robots of that chorus's group in front, with each one's company or freelancer, a lead marked, its seeded attack
 // under Classic and its register; and the link, singing the group's first lead whose attack is at or under
 // GATE_T_ATTACK, else the listed robot with the shortest attack.
+//
+// Then the cost (docs/tasks/THE_SINGER.md Task 23, spec §5.3), in µs, in rounds as howBusy.harness.ts times a step, each
+// beside today's figure from the same run. No bar is set (A30): it is reported.
+// - A song's three tunes written cold (songTunes on a world it has never seen, so its memo holds nothing for it), over
+//   the grid's 121 worlds moved off the grid by a round's offset, so each round's worlds are new to every memo; beside
+//   songOf for the same world's opener and setlist, as cold (today's: about 2.1 ms a world).
+// - A measure's read of the sung bars as the engine's sungOnMeasure works it out (songOf, the roster's floors, sungBarsOn,
+//   sungBarOf), on every measure of Kryndara's opener under the pin `sing:<Gate T's pick>`, and with no pin (what Task 22
+//   added to every measure's read).
+// - A step through entriesForStep with Kryndara's twelve robots registered, on the opener's bars the pinned robot sings,
+//   with the measure's sung bars beside the same steps without them (today's: about 19 µs a step).
 
 // ========================================
 // IMPORTS
 // ========================================
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { it } from 'vitest';
+import { afterEach, describe, it } from 'vitest';
 import { MAX_ROBOTS } from '@/constants';
-import { openSong, songOf, stepSong, type CastRobot, type SongEnv } from '@/engine/songForm';
+import { getBand } from '@/data/bands/loadingContext';
+import {
+  entriesForStep,
+  registerMelody,
+  sungBarOf,
+  unregisterMelody,
+  type SungBar,
+} from '@/engine/audioEngine/melodyRegistry';
+import { seatsAt } from '@/engine/companySeats';
+import { developmentOptionsOf } from '@/engine/melodyDevelopment';
+import { composeRobotMelody } from '@/engine/regenerateMelody';
+import { ownIds, partsAt, type Part } from '@/engine/sectionGroups';
+import {
+  chordInSection,
+  openSong,
+  setlistSize,
+  songOf,
+  songPlace,
+  stepSong,
+  type CastRobot,
+  type SongEnv,
+} from '@/engine/songForm';
+import { songTunes, sungBarsOn, type SungRobot } from '@/engine/songSingers';
 import { SWEEP_BPM } from '@/systems/chordSweep';
-import { SIM_SEED_COORDS, simNoiseMap } from '@/systems/lifecycleSim';
+import { SIM_SEED_COORDS, percentile, simNoiseMap } from '@/systems/lifecycleSim';
 import {
   companyIdsByIndex,
   founderIndices,
   generateCompanyMembership,
+  generateCompositionSeed,
   generateRobotRosterBaseline,
 } from '@/systems/spawnSystem';
 import { tuneSweepWorlds } from '@/systems/tuneSweep';
 import { formatTuneSweep } from '@/systems/tuneSweepReport';
-import type { SongState } from '@/types/song';
+import { DockingState, type Robot } from '@/types/Robot';
+import type { Song, SongPin, SongState } from '@/types/song';
 import { worldKeyOf } from '@/utils/worldKey';
 
 // ========================================
@@ -79,8 +114,17 @@ interface Listed {
   register: [number, number];
 }
 
-/** The lines for one preset: its opener's first chorus, the group in front's robots and the link with its pick. */
-function gateTLines(preset: (typeof PRESETS)[number]): string[] {
+/** A preset's opener's first chorus: where it is laid, its group in front's robots, and the one Gate T sings on. */
+interface GateTChorus {
+  now: SongState;
+  /** Counted from 1, connectors included, as the `?debug` song line counts. */
+  section: number;
+  listed: Listed[];
+  pick: Listed;
+}
+
+/** A preset's opener's first chorus (GateTChorus), none when the opener has no chorus. */
+function gateTChorus(preset: (typeof PRESETS)[number]): GateTChorus | undefined {
   const worldKey = worldKeyOf(preset);
   const noiseMap = simNoiseMap(preset.x, preset.y);
   const membership = generateCompanyMembership(noiseMap, MAX_ROBOTS);
@@ -102,11 +146,8 @@ function gateTLines(preset: (typeof PRESETS)[number]): string[] {
     now.section.start < MEASURE_LIMIT
   )
     now = stepSong(now, now.section.start + now.section.bars, env, roster);
-  const heading = `### ${preset.name} ${worldKey}`;
   if (now.songIndex !== 0 || opener.sections[now.section.index]?.type !== GATE_T_SECTION)
-    return [heading, '', `The opener has no ${GATE_T_SECTION}.`, ''];
-
-  const section = now.section.index + 1;
+    return undefined;
   const listed: Listed[] = now.section.groups[0].ids.map((id) => {
     const i = Number(id);
     return {
@@ -120,6 +161,15 @@ function gateTLines(preset: (typeof PRESETS)[number]): string[] {
   const pick =
     listed.find((robot) => robot.lead && robot.attack <= GATE_T_ATTACK) ??
     listed.reduce((best, robot) => (robot.attack < best.attack ? robot : best));
+  return { now, section: now.section.index + 1, listed, pick };
+}
+
+/** The lines for one preset: its opener's first chorus, the group in front's robots and the link with its pick. */
+function gateTLines(preset: (typeof PRESETS)[number]): string[] {
+  const heading = `### ${preset.name} ${worldKeyOf(preset)}`;
+  const chorus = gateTChorus(preset);
+  if (!chorus) return [heading, '', `The opener has no ${GATE_T_SECTION}.`, ''];
+  const { now, section, listed, pick } = chorus;
   const url = `${DEV_PAGE}?seed=${preset.seed}&x=${preset.x}&y=${preset.y}&debug&pin=section:${section},sing:${pick.n}`;
   return [
     heading,
@@ -175,4 +225,317 @@ it('the tune sweep (spec §1.14)', () => {
       `(${((Date.now() - started) / 1000).toFixed(1)} s)`,
     ].join('\n')
   );
+});
+
+// ========================================
+// THE COST (Task 23, spec §5.3)
+// ========================================
+
+/** Rounds of the cold songs and tunes, after a warm-up round: each round a new 121 worlds. */
+const SONG_ROUNDS = 5;
+
+/** How far along x each round's worlds are moved off the grid: far enough that no two rounds share a world. */
+const ROUND_OFFSET = 100_000;
+
+/** Rounds of a measure's read, after a warm-up round, the pinned read and the read with no pin taking turns. */
+const MEASURE_ROUNDS = 40;
+
+/** Rounds of a step's read, after a warm-up round, the read with the sung bars and the read without taking turns. */
+const STEP_ROUNDS = 20;
+
+/** A step at 200 BPM, a sixteenth, in µs: what a step's cost is a share of (as howBusy.harness.ts's). */
+const STEP_AT_200_US = (60 / 200 / 4) * 1e6;
+
+/** No sung bars: the measure's read with no pin (the engine's NO_SUNG). */
+const NO_SUNG: ReadonlyMap<string, SungBar> = new Map();
+
+const mean = (times: readonly number[]) => times.reduce((sum, t) => sum + t, 0) / times.length;
+const us = (v: number) => `${v.toFixed(1)} µs`;
+const ms = (v: number) => `${(v / 1000).toFixed(2)} ms`;
+
+/** A table row: a read's count, mean, median, p99 and most, in `unit`. */
+function costRow(
+  label: string,
+  times: readonly number[],
+  unit: (v: number) => string = us
+): string {
+  return `| ${label} | ${times.length} | ${unit(mean(times))} | ${unit(percentile(times, 50))} | ${unit(percentile(times, 99))} | ${unit(percentile(times, 100))} |`;
+}
+
+const COST_HEAD = ['| read | count | mean | median | p99 | most |', '|---|---|---|---|---|---|'];
+
+/** One round of the cold songs and tunes: each grid world moved off the grid by the round's offset, its opener and
+ *  setlist (songOf) timed a world, then each song's three tunes (songTunes) timed a song, the place worked out
+ *  untimed. */
+function songsRound(
+  round: number,
+  songTimes: number[],
+  tuneTimes: number[],
+  tuneWorldTimes: number[]
+): void {
+  for (const { x, y } of SIM_SEED_COORDS) {
+    const worldKey = worldKeyOf({ x: x + (round + 1) * ROUND_OFFSET, y });
+    let start = performance.now();
+    const songs: Song[] = [];
+    for (let i = 0; i <= setlistSize(worldKey); i++) songs.push(songOf(worldKey, i));
+    songTimes.push((performance.now() - start) * 1000);
+    let world = 0;
+    songs.forEach((song, i) => {
+      const place = songPlace(worldKey, i);
+      start = performance.now();
+      songTunes(worldKey, place, song);
+      const took = (performance.now() - start) * 1000;
+      tuneTimes.push(took);
+      world += took;
+    });
+    tuneWorldTimes.push(world);
+  }
+}
+
+/** The cost run's world: Kryndara, its twelve robots as the store holds them after spawn as far as the reads go (the
+ *  roster baseline's fields, its own composition seed, its seeded company, out), each with the home melody it
+ *  registers, the cast roster the form lays on, and Gate T's pick as the pin. */
+function costWorld() {
+  const preset = PRESETS[0];
+  const worldKey = worldKeyOf(preset);
+  const noiseMap = simNoiseMap(preset.x, preset.y);
+  const baselines = generateRobotRosterBaseline(noiseMap, MAX_ROBOTS);
+  const companyOf = companyIdsByIndex(noiseMap, generateCompanyMembership(noiseMap, MAX_ROBOTS));
+  const robots = baselines.map((b, i) => {
+    const compositionSeed = generateCompositionSeed(noiseMap, i);
+    const robot = {
+      ...b,
+      id: String(i),
+      compositionSeed,
+      companyId: companyOf.get(i),
+      docking: DockingState.Active,
+    } as unknown as Robot;
+    return { robot, home: composeRobotMelody({ ...b, compositionSeed }, worldKey) };
+  });
+  const cast: CastRobot[] = robots.map(({ robot }) => ({
+    id: robot.id,
+    companyId: robot.companyId,
+  }));
+  const pick = gateTChorus(preset)?.pick.n ?? 1;
+  const pin: SongPin = { progressions: {}, sing: String(pick) };
+  return { preset, worldKey, robots, cast, pick, pin };
+}
+
+/** Every measure of `worldKey`'s opener, each with the section it is laid in, laid as the form lays it. */
+function openerMeasures(
+  worldKey: string,
+  cast: readonly CastRobot[]
+): { measure: number; at: SongState }[] {
+  const env: SongEnv = { bpm: SWEEP_BPM, worldKey };
+  const measures: { measure: number; at: SongState }[] = [];
+  let at = openSong(0, env, cast);
+  for (let measure = 0; measure < MEASURE_LIMIT; measure++) {
+    at = stepSong(at, measure, env, cast);
+    if (at.songIndex !== 0) break;
+    measures.push({ measure, at });
+  }
+  return measures;
+}
+
+/** The measure's sung bars as the engine's sungOnMeasure works them out (Task 22): the song (songOf under the pin, a
+ *  memo hit after its first), the roster's ranges and floors, sungBarsOn, and each bar through sungBarOf keyed by its
+ *  events. */
+function sungRead(
+  measure: number,
+  at: SongState,
+  worldKey: string,
+  robots: readonly Robot[],
+  bpmTop: number,
+  pin: SongPin | undefined
+): ReadonlyMap<string, SungBar> {
+  const song = songOf(worldKey, at.songIndex, pin);
+  const roster: SungRobot[] = robots.map((robot) => ({
+    id: robot.id,
+    range: robot.octaveRange,
+    floor: developmentOptionsOf(robot, bpmTop).floor,
+  }));
+  const place = songPlace(worldKey, at.songIndex);
+  const bars = sungBarsOn({ worldKey, place, song }, at.section, measure, roster, pin);
+  if (bars.size === 0) return NO_SUNG;
+  const sung = new Map<string, SungBar>();
+  bars.forEach((events, id) => sung.set(id, sungBarOf(id, events, JSON.stringify(events))));
+  return sung;
+}
+
+describe('the cost (Task 23, spec §5.3)', () => {
+  // A turn of the event loop after each case, as howBusy.harness.ts's: a harness's wait, not musical timing.
+  afterEach(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
+  it("a song's three tunes written cold, beside songOf a world's opener and setlist", () => {
+    const warm = { songs: [] as number[], tunes: [] as number[], worlds: [] as number[] };
+    songsRound(0, warm.songs, warm.tunes, warm.worlds);
+    const songs: number[] = [];
+    const tunes: number[] = [];
+    const worlds: number[] = [];
+    for (let round = 1; round <= SONG_ROUNDS; round++) songsRound(round, songs, tunes, worlds);
+    console.log(
+      [
+        '',
+        `## The cost: a song's tunes written cold (${SIM_SEED_COORDS.length} worlds a round, ${SONG_ROUNDS} rounds after a warm-up, each round's worlds new)`,
+        '',
+        ...COST_HEAD,
+        costRow("today: songOf, a world's opener and setlist", songs, ms),
+        costRow("songTunes, a song's three tunes", tunes),
+        costRow("songTunes, a world's songs' tunes (opener and setlist)", worlds, ms),
+        '',
+        `The tunes are ${((mean(worlds) / mean(songs)) * 100).toFixed(1)} % of the songs' time, a world.`,
+      ].join('\n')
+    );
+  });
+
+  it("a measure's read of the sung bars, under the pin and with none", () => {
+    const { preset, worldKey, robots, pick, pin, cast } = costWorld();
+    const roster = robots.map(({ robot }) => robot);
+    const bpmTop = getBand('bpm').max;
+    const measures = openerMeasures(worldKey, cast);
+    const singer = String(pick - 1);
+    const sings = new Set(
+      measures
+        .filter(({ measure, at }) =>
+          sungRead(measure, at, worldKey, roster, bpmTop, pin).has(singer)
+        )
+        .map(({ measure }) => measure)
+    );
+    const times = {
+      pinned: [] as number[],
+      sung: [] as number[],
+      bars: [] as number[],
+      none: [] as number[],
+    };
+    let sink = 0;
+    for (let round = 0; round <= MEASURE_ROUNDS; round++) {
+      const keep = round > 0; // round 0 warms up
+      for (const { measure, at } of measures) {
+        let start = performance.now();
+        sink += sungRead(measure, at, worldKey, roster, bpmTop, pin).size;
+        const took = (performance.now() - start) * 1000;
+        if (keep) {
+          times.pinned.push(took);
+          if (sings.has(measure)) times.sung.push(took);
+        }
+        if (sings.has(measure)) {
+          const song = songOf(worldKey, at.songIndex, pin);
+          const place = songPlace(worldKey, at.songIndex);
+          const sungRoster = roster.map((robot) => ({
+            id: robot.id,
+            range: robot.octaveRange,
+            floor: developmentOptionsOf(robot, bpmTop).floor,
+          }));
+          start = performance.now();
+          sink += sungBarsOn({ worldKey, place, song }, at.section, measure, sungRoster, pin).size;
+          if (keep) times.bars.push((performance.now() - start) * 1000);
+        }
+        start = performance.now();
+        sink += sungRead(measure, at, worldKey, roster, bpmTop, undefined).size;
+        if (keep) times.none.push((performance.now() - start) * 1000);
+      }
+    }
+    if (sink < 0) console.log(sink); // never: keeps the reads from being optimised away
+    console.log(
+      [
+        '',
+        `## The cost: a measure's read of the sung bars (${preset.name}'s opener, ${measures.length} measures, the pin sing:${pick}, ${sings.size} measures it sings; ${MEASURE_ROUNDS} rounds after a warm-up, the reads taking turns)`,
+        '',
+        ...COST_HEAD,
+        costRow('under the pin, every measure', times.pinned),
+        costRow('under the pin, the measures it sings', times.sung),
+        costRow('sungBarsOn alone, the measures it sings', times.bars),
+        costRow('no pin, every measure (what Task 22 added to every read)', times.none),
+      ].join('\n')
+    );
+  });
+
+  it('entriesForStep a step with a sung bar, beside the same step without', () => {
+    const { preset, worldKey, robots, pick, pin, cast } = costWorld();
+    const roster = robots.map(({ robot }) => robot);
+    const byId = new Map(roster.map((robot) => [robot.id, robot]));
+    const robotOf = (id: string) => byId.get(id);
+    const bpmTop = getBand('bpm').max;
+    const singer = String(pick - 1);
+    // What the engine's measure read gives (readOn) and the chord a step reads (chordAt), built before the clock starts,
+    // on the opener's measures the pinned robot sings: only the step's read is timed.
+    const bars = openerMeasures(worldKey, cast).flatMap(({ measure, at }) => {
+      const sung = sungRead(measure, at, worldKey, roster, bpmTop, pin);
+      if (!sung.has(singer)) return [];
+      const section = songOf(worldKey, at.songIndex, pin).sections[at.section.index];
+      const chord = chordInSection(section, at.section, measure);
+      const parts: ReadonlyMap<string, Part> = partsAt(at.section, measure);
+      return [
+        {
+          measure,
+          sung,
+          parts,
+          seats: seatsAt(roster, ownIds(at.section)),
+          place: songPlace(worldKey, at.songIndex),
+          notes: chord.notes,
+          tones: chord.tones,
+        },
+      ];
+    });
+    const round = (withSung: boolean): number[] => {
+      const times: number[] = [];
+      let sink = 0;
+      for (const bar of bars) {
+        for (let step = 1; step <= 16; step++) {
+          const at = { measure: bar.measure, step, sixteenth: bar.measure * 16 + step - 1 };
+          const start = performance.now();
+          sink += entriesForStep(
+            robotOf,
+            worldKey,
+            bpmTop,
+            at,
+            bar.notes,
+            bar.seats,
+            bar.parts,
+            bar.place,
+            bar.tones,
+            withSung ? bar.sung : NO_SUNG
+          ).length;
+          times.push((performance.now() - start) * 1000);
+        }
+      }
+      if (sink < 0) console.log(sink); // never: keeps the reads from being optimised away
+      return times;
+    };
+    for (const { robot, home } of robots) registerMelody(robot.id, home, robot);
+    try {
+      round(true);
+      round(false);
+      const all = { with: [] as number[], without: [] as number[] };
+      const rounds = { with: [] as number[], without: [] as number[] };
+      for (let r = 0; r < STEP_ROUNDS; r++) {
+        for (const name of ['with', 'without'] as const) {
+          const times = round(name === 'with');
+          all[name].push(...times);
+          rounds[name].push(mean(times));
+        }
+      }
+      // The run's own noise: how far the read without the sung bars moves round to round.
+      const noise = Math.max(...rounds.without) - Math.min(...rounds.without);
+      const over = mean(all.with) - mean(all.without);
+      const share = (v: number) => `${((v / STEP_AT_200_US) * 100).toFixed(3)} %`;
+      console.log(
+        [
+          '',
+          `## The cost: entriesForStep a step (${preset.name}: ${roster.length} robots registered, the pin sing:${pick}, the ${bars.length} bars of its opener it sings; ${STEP_ROUNDS} rounds after a warm-up, the reads taking turns)`,
+          '',
+          ...COST_HEAD,
+          costRow('with the sung bars', all.with),
+          costRow("today: without (the measure's read with no pin)", all.without),
+          '',
+          `Round means, with: ${rounds.with.map(us).join(', ')}.`,
+          `Round means, without: ${rounds.without.map(us).join(', ')}.`,
+          `With over without: ${us(over)} a step; the run's own noise (the read without, round to round): ${us(noise)}. ` +
+            `${over <= noise ? 'Not over the noise.' : 'OVER the noise: put to him at Gate T.'} The mean with is ${share(mean(all.with))} of a step at 200 BPM.`,
+        ].join('\n')
+      );
+    } finally {
+      for (const { robot } of robots) unregisterMelody(robot.id);
+    }
+  });
 });
