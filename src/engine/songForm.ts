@@ -15,6 +15,7 @@ import {
   GAP_SECONDS,
   HOLD_FAST_FROM_BPM,
   HOLD_SLOW_BELOW_BPM,
+  MAX_ROBOTS,
   SETLIST_MAX,
   SETLIST_MIN,
 } from '../constants';
@@ -38,6 +39,7 @@ import {
   pinnedBand,
   pinnedRoll,
   pinnedSection,
+  pinnedSinger,
   pinnedSong,
   pinnedWritten,
   sectionTypeOf,
@@ -392,7 +394,8 @@ function openerIn(worldKey: string, setlist: Setlist, shape: SongShape): Drawn {
  * (`pin: verse comes round I → I, a move the table lacks`; Gate R2). And (docs/tasks/CHORD_GRAMMAR.md Task 40a) a band
  * that is none of the three, a song that is not a whole number and a section that is not a whole number from 1; handed
  * the world (its key and the theme's bands), a section past the last of the song the world opens on, as the pin lays
- * it (`pin: song 2 has 7 sections; "section:9" is ignored`). Pure; the start hands each to devWarn, once a world.
+ * it (`pin: song 2 has 7 sections; "section:9" is ignored`). And (docs/tasks/THE_SINGER.md Task 19) a singer that is
+ * not a whole number from 1 to MAX_ROBOTS. Pure; the start hands each to devWarn, once a world.
  */
 export function pinFaults(pin: SongPin | null | undefined, world?: Pick<SongEnv, 'worldKey' | 'bands'>): string[] {
   const faults: string[] = [];
@@ -427,6 +430,9 @@ export function pinFaults(pin: SongPin | null | undefined, world?: Pick<SongEnv,
     const songIndex = pinnedSong(pin) ?? 0;
     const count = songOf(world.worldKey, songIndex, pin, world.bands).sections.length;
     if (section > count) faults.push(`pin: song ${songIndex} has ${count} sections; "section:${pin?.section}" is ignored`);
+  }
+  if (pin?.sing !== undefined && pinnedSinger(pin) === undefined) {
+    faults.push(`pin: "${pin.sing}" is not a robot's number (1 to ${MAX_ROBOTS}); "sing:${pin.sing}" is ignored`);
   }
   return faults;
 }

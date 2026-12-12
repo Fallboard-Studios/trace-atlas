@@ -4097,3 +4097,30 @@ describe('pinFaults: the pin s band, song and section (CHORD_GRAMMAR Task 40a)',
     expect(pinFaults(placePin({ song: '0', section: '1' }), { worldKey: KEY })).toEqual([]);
   });
 });
+
+describe('the pin s singer (THE_SINGER Task 19)', () => {
+  it('names a singer that is not a robot s number, 1 to MAX_ROBOTS', () => {
+    for (const sing of ['0', 'x', '1.5', '13', '-1', '2a', '']) {
+      expect(pinFaults(placePin({ sing })), JSON.stringify(sing)).toEqual([`pin: "${sing}" is not a robot's number (1 to 12); "sing:${sing}" is ignored`]);
+    }
+  });
+
+  it('names nothing for a robot s number, the first and the last among them, with the world or without', () => {
+    for (const sing of ['1', '4', '12']) {
+      expect(pinFaults(placePin({ sing })), sing).toEqual([]);
+      expect(pinFaults(placePin({ sing, section: '3' }), { worldKey: KEY }), sing).toEqual([]);
+    }
+  });
+
+  it('moves nothing of the song or the sections laid: sing:4 alone plays the world with no pin', () => {
+    const sing = placePin({ sing: '4' });
+    for (let n = 0; n <= 4; n += 1) expect(songOf(KEY, n, sing), `song ${n}`).toEqual(songOf(KEY, n));
+    for (const bpm of [60, 150]) {
+      const env: SongEnv = { ...envAt(bpm), pin: sing };
+      const opened = openSong(7, env, R.four);
+      expect(opened, `${bpm}`).toEqual(openSong(7, envAt(bpm), R.four));
+      expect(forecast(opened, env, R.four), `${bpm}`).toEqual(forecast(opened, envAt(bpm), R.four));
+      expect(openingPlace(env), `${bpm}`).toEqual({ songIndex: 0, index: 0 });
+    }
+  });
+});

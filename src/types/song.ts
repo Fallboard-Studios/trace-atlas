@@ -164,6 +164,8 @@ export interface SongPin {
   /** The section of that song the world opens on, as written (a whole number from 1, as the `?debug` song line counts;
    *  Task 40a). */
   section?: string;
+  /** The robot that sings, as written: its number in the roster, 1 the first (docs/tasks/THE_SINGER.md Task 19). */
+  sing?: string;
 }
 
 /** Where a world is in its setlist (spec §1.11). Live state like `docking`: never saved, linked or shown. */

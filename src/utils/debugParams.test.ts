@@ -275,6 +275,33 @@ describe('parsePinParam (?pin=, docs/specs/THE_CATALOGUE.md §1.6)', () => {
     expect(parsePinParam(' band : high , chorus:lift ')).toEqual({ progressions: { chorus: 'lift' }, band: 'high', opensOn: 'chorus' });
   });
 
+  it('reads a singer as typed, never a part the world opens on (THE_SINGER Task 19)', () => {
+    expect(parsePinParam('sing:4')).toEqual({ progressions: {}, sing: '4' });
+    expect(parsePinParam('section:3,sing:4')).toEqual({ progressions: {}, section: '3', sing: '4' });
+    // Beside a type, a band, a song and a section, the type is still the part it opens on.
+    expect(parsePinParam('sing:4,band:low,song:2,section:3,chorus:A:I-IV-V-I')).toEqual({
+      progressions: { chorus: 'A:I-IV-V-I' },
+      band: 'low',
+      song: '2',
+      section: '3',
+      sing: '4',
+      opensOn: 'chorus',
+    });
+    // As typed: pinFaults names what the form cannot read.
+    expect(parsePinParam('sing:x')).toEqual({ progressions: {}, sing: 'x' });
+    expect(parsePinParam(' sing : 13 ')).toEqual({ progressions: {}, sing: '13' });
+    // A singer is never a progression.
+    expect(parsePinParam('sing:4')?.progressions).toEqual({});
+  });
+
+  it('drops a singer with an empty side, bare, or read twice (THE_SINGER Task 19)', () => {
+    for (const raw of ['sing:', 'sing', ' sing : ', ':4']) {
+      expect(parsePinParam(raw), JSON.stringify(raw)).toBeNull();
+    }
+    expect(parsePinParam('sing:4,sing:7')).toEqual({ progressions: {}, sing: '4' });
+    expect(parsePinParam('sing:,sing:7')).toEqual({ progressions: {}, sing: '7' });
+  });
+
   it('reads a type named like an object property as a type of its own', () => {
     const pin = parsePinParam(
       'constructor:lift,toString:far-side,constructor:flat-side,__proto__:drift'
@@ -310,8 +337,16 @@ describe('readSongPin (?pin=, on the dev server only)', () => {
     });
   });
 
+  it('reads a singer from the query on the dev server (THE_SINGER Task 19)', () => {
+    expect(readSongPin('?seed=kr1nd4ra&x=12&y=68&debug&pin=section:3,sing:4', true)).toEqual({
+      progressions: {},
+      section: '3',
+      sing: '4',
+    });
+  });
+
   it('reads no pin with the dev flag off, whatever the query says', () => {
-    for (const query of ['?pin=chorus:lift', '?debug&pin=end:fade,double', '', '?pin=double']) {
+    for (const query of ['?pin=chorus:lift', '?debug&pin=end:fade,double', '', '?pin=double', '?pin=sing:4', '?pin=section:3,sing:4']) {
       expect(readSongPin(query, false), query).toBeNull();
     }
   });
