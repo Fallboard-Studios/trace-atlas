@@ -38,7 +38,8 @@ Stage 5, and the song's singer, Stage 6, are the two ideas put in as stages sinc
   whole song on the verse, a chorus singer and a bridge singer out for their sections, cast per song, each tune a form
   drawn from a set a pass to a letter, coming back developed, with harmonies and counter-melodies on the fuller
   choruses at times. Refined 2026-12-10 as [the song's singer](../ideas/the-singer.md) and interviewed 2026-12-11
-  ([intent](../intent/the-singer.md)). Spec next, then the plan.
+  ([intent](../intent/the-singer.md)). Spec and plan written 2026-12-11; the `tune` slice built 2026-12-12 on
+  `feature/singer-tune`; Gate T, the tunes read and heard, is next.
 
 ## Stage 7 — The line on the Deck
 
