@@ -11,6 +11,7 @@ import alea from 'alea';
 import { concrete, pick } from './chordWalk';
 import { chordTones, pitchClass } from './harmonySystem';
 import {
+  DEFAULT_NOTE_OCTAVE,
   TUNE_B_LIFT_RUNGS,
   TUNE_BETWEEN_FROM_SLOTS,
   TUNE_BETWEEN_GAP_MIN,
@@ -650,16 +651,80 @@ function cutInBars(
  * ideaOnChords reads them. Slot `s` of a chord falls in bar `floor(s × hold ÷ 16)` on step `(s × hold) mod 16 + 1`, and
  * a note of `n` slots is `n × hold` sixteenths. At a hold of 4 a note that would cross a bar line is cut there and
  * struck again on the next bar's first step: two events, nothing held over. Each event has an id of its own, its
- * `noteIndex`, its `octave` and its length in `sixteenths` (its `length` a placeholder name); no rest, no mark.
+ * `noteIndex`, its `octave` and its length in `sixteenths` (its `length` a placeholder name); no rest, no mark. With a
+ * `singer`, the tune sits in its range (octaveShift; a note still outside folds an octave in); with none, in the tune's
+ * own octaves, counted from its first note's (the sweep reads it so).
  */
 export function tuneBar(
   tune: Tune,
   letter: string,
   section: TuneSection,
-  at: TuneAt
+  at: TuneAt,
+  singer?: TuneSinger
 ): MelodyEvent[] {
   const read = ideaOnChords(tune, letter, section);
-  return cutInBars(read, at, (k) => `tune:${letter}:${at.chord}:${at.bar}:${k}`);
+  const placed = singer
+    ? inRange(read, octaveShift(tune, section.written, singer.range), singer.range)
+    : read;
+  return cutInBars(placed, at, (k) => `tune:${letter}:${at.chord}:${at.bar}:${k}`);
+}
+
+// ========================================
+// IN A SINGER'S OCTAVE (spec §1.6)
+// ========================================
+
+/** What a singer brings to its tune's bar (spec §1.6, §1.7): its Octave Min and Max. */
+export interface TuneSinger {
+  range: readonly [number, number];
+}
+
+/** The octave of a height: its note name's own (C to B). */
+const octaveOf = (height: number) => Math.floor(height / 12);
+
+/**
+ * The octaves to add to every note of `tune` for a singer of `range` (spec §1.6): the shift that puts its whole window
+ * (A's and B's together: TUNE_WINDOW round each idea's first note) inside the range, with A's first note in the octave
+ * nearest DEFAULT_NOTE_OCTAVE that allows it. Where no shift does (the window spans four octave numbers in about one
+ * tune in five, past a seeded range's three), "the nearest octave": the shift that leaves the fewest of the tune's notes
+ * on paper outside the range (both ideas, both landings each), then A's first note nearest DEFAULT_NOTE_OCTAVE
+ * (Claude's reading; the plan's Task 10). One shift for the tune, so both ideas and both landings move together.
+ */
+function octaveShift(tune: Tune, written: Written, range: readonly [number, number]): number {
+  const cores = written.roles.map((role) => coreTones(role, written.key));
+  const heightIn = (note: TuneNote) => heightOf(note, cores[note.chord]);
+  const firstOf = (idea: Idea) => heightIn(idea.notes[0] ?? idea.landing.home);
+  const aFirst = octaveOf(firstOf(tune.A));
+  const firsts = [firstOf(tune.A), firstOf(tune.B)];
+  const low = octaveOf(Math.min(...firsts) - TUNE_WINDOW.under);
+  const high = octaveOf(Math.max(...firsts) + TUNE_WINDOW.over);
+  const notes = [...sounded(tune.A), ...sounded(tune.B)].map((note) => octaveOf(heightIn(note)));
+  const [min, max] = range;
+  const windowIn = (shift: number) => low + shift >= min && high + shift <= max;
+  const notesOut = (shift: number) =>
+    notes.filter((o) => o + shift < min || o + shift > max).length;
+  const fromHome = (shift: number) => Math.abs(aFirst + shift - DEFAULT_NOTE_OCTAVE);
+  const shifts = Array.from({ length: max - min + high - low + 1 }, (_, k) => min - high + k);
+  const held = shifts.filter(windowIn);
+  const pool = held.length > 0 ? held : shifts;
+  return pool.reduce((best, shift) =>
+    notesOut(shift) < notesOut(best) ||
+    (notesOut(shift) === notesOut(best) && fromHome(shift) < fromHome(best))
+      ? shift
+      : best
+  );
+}
+
+/** `read` moved `shift` octaves, each note outside `range` folded an octave in until it sounds inside. No slot and
+ *  no step moves. */
+function inRange(
+  read: readonly ReadNote[],
+  shift: number,
+  range: readonly [number, number]
+): ReadNote[] {
+  return read.map((note) => ({
+    ...note,
+    octave: Math.min(range[1], Math.max(range[0], note.octave + shift)),
+  }));
 }
 
 /**

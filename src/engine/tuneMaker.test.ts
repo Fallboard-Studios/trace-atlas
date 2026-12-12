@@ -21,6 +21,7 @@ import { pitchClass, voiceChord } from './harmonySystem';
 import { eventSixteenths } from './melodyDevelopment';
 import { chordOf } from './songWalks';
 import { TUNE_HALF_CLOSE_SLOTS, TUNE_SLOTS_PER_CHORD, TUNE_WINDOW } from '../constants';
+import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
 import { KEYS, ROLES } from '../data/chordRoles';
 import type { KeyName } from '../data/chordRoles';
 import { TUNE_CELLS, TUNE_FORMS } from '../data/tuneTables';
@@ -1132,5 +1133,177 @@ describe('Task 9: tuneBar, in bars', () => {
         }
       }
     }
+  });
+});
+
+describe('Task 10: tuneBar, in a singer octave', () => {
+  const W2 = written('C', 'I V');
+  const [I, V] = coresOf(W2);
+  const landing = { home: toned(1, 0, 8, V, G), air: toned(1, 0, 8, V, D + 12) };
+  const walk = fixtureTune(
+    [toned(0, 0, 4, I, C), toned(0, 4, 4, I, E), toned(0, 8, 4, I, G), toned(0, 12, 4, I, C + 12)],
+    landing
+  );
+  const firstOctave = (range: readonly [number, number]) =>
+    tuneBar(walk, 'A', sectionOf(W2), { chord: 0, bar: 0, hold: 1 }, { range })[0].octave;
+
+  it('in a range of 2 to 4, a tune whose first note would sit in octave 4 with notes above the range sits an octave lower', () => {
+    // The window runs from 7 under C (octave -1 of the tune) to 12 over it (octave 1): three octaves.
+    expect(firstOctave([3, 5])).toBe(4);
+    expect(firstOctave([2, 4])).toBe(3);
+  });
+
+  it('each seeded register places the first note as near octave 4 as the window allows', () => {
+    expect(firstOctave(OCTAVE_REGISTERS.bass)).toBe(2);
+    expect(firstOctave(OCTAVE_REGISTERS.low)).toBe(3);
+    expect(firstOctave(OCTAVE_REGISTERS.mid)).toBe(4);
+    expect(firstOctave(OCTAVE_REGISTERS.high)).toBe(5);
+    expect(firstOctave(OCTAVE_REGISTERS.treble)).toBe(6);
+    // A wide range takes octave 4 itself.
+    expect(firstOctave([1, 7])).toBe(4);
+  });
+
+  it('a range of one octave folds a note outside it an octave in; no slot and no step moves', () => {
+    const section = sectionOf(W2);
+    const at = { chord: 0, bar: 0, hold: 1 } as const;
+    const placed = tuneBar(walk, 'A', section, at, { range: [4, 4] });
+    const wide = tuneBar(walk, 'A', section, at, { range: [3, 5] });
+    expect(placed.map((e) => e.octave)).toEqual([4, 4, 4, 4]);
+    expect(wide.map((e) => e.octave)).toEqual([4, 4, 4, 5]);
+    expect(placed.map((e) => [e.startStep, e.noteIndex, e.sixteenths])).toEqual(
+      wide.map((e) => [e.startStep, e.noteIndex, e.sixteenths])
+    );
+  });
+
+  /** Every event of a pass at a hold of 1, as a pitch: its slot note's pitch class and its octave. */
+  const pitches = (
+    tune: Tune,
+    letter: string,
+    section: ReturnType<typeof sectionOf>,
+    range: readonly [number, number]
+  ) =>
+    section.written.roles.flatMap((_, chord) =>
+      tuneBar(tune, letter, section, { chord, bar: 0, hold: 1 }, { range }).map(
+        (e) => pitchClass(section.chords[chord].notes[e.noteIndex]) + 12 * e.octave
+      )
+    );
+
+  describe('over 200 tunes', () => {
+    const cases = Array.from({ length: 200 }, (_, seed) => {
+      const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
+      return { w, tune: writeTune(w, `octave:${seed}`), section: sectionOf(w, 2) };
+    });
+    const ranges = Object.values(OCTAVE_REGISTERS);
+
+    it('every note of both ideas sounds inside each seeded range', () => {
+      for (const { tune, section } of cases) {
+        for (const range of ranges) {
+          for (const letter of ['a', 'A', 'b', 'B']) {
+            for (const h of pitches(tune, letter, section, range)) {
+              expect(Math.floor(h / 12)).toBeGreaterThanOrEqual(range[0]);
+              expect(Math.floor(h / 12)).toBeLessThanOrEqual(range[1]);
+            }
+          }
+        }
+      }
+    });
+
+    /** A tune on paper as octaves: A first note's, the window of A and B together, and every note's (both
+     *  landings of each idea). */
+    const paperOf = (w: Written, tune: Tune) => {
+      const cores = coresOf(w);
+      const firsts = [tune.A, tune.B].map((idea) =>
+        heightIn(idea.notes[0] ?? idea.landing.home, cores)
+      );
+      const notes = [tune.A, tune.B].flatMap((idea) =>
+        [...idea.notes, idea.landing.home, idea.landing.air]
+          .filter((n) => n.tone)
+          .map((n) => Math.floor(heightIn(n, cores) / 12))
+      );
+      return {
+        aFirst: Math.floor(firsts[0] / 12),
+        low: Math.floor((Math.min(...firsts) - TUNE_WINDOW.under) / 12),
+        high: Math.floor((Math.max(...firsts) + TUNE_WINDOW.over) / 12),
+        notes,
+      };
+    };
+    /** Whether some octave holds every note of the tune inside `range` (no note folded). */
+    const notesHeld = (w: Written, tune: Tune, range: readonly [number, number]) => {
+      const { notes } = paperOf(w, tune);
+      return Math.max(...notes) - Math.min(...notes) <= range[1] - range[0];
+    };
+
+    it('A first note is in the octave nearest 4 that keeps the window of A and B together inside the range', () => {
+      let windowHeld = 0;
+      for (const { w, tune, section } of cases) {
+        const paper = paperOf(w, tune);
+        for (const range of ranges) {
+          const octaves = [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+          const fits = octaves.filter((octave) => {
+            const shift = octave - paper.aFirst;
+            return paper.low + shift >= range[0] && paper.high + shift <= range[1];
+          });
+          if (fits.length === 0) continue;
+          windowHeld++;
+          const want = fits.reduce((best, o) => (Math.abs(o - 4) < Math.abs(best - 4) ? o : best));
+          expect(Math.floor(pitches(tune, 'A', section, range)[0] / 12)).toBe(want);
+        }
+      }
+      expect(windowHeld).toBeGreaterThan(cases.length * 3);
+    });
+
+    it('where no octave holds the window, the one that leaves the fewest notes outside, then A first note nearest 4', () => {
+      let fallbacks = 0;
+      for (const { w, tune, section } of cases) {
+        const paper = paperOf(w, tune);
+        for (const range of ranges) {
+          const octaves = [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+          const shifted = (octave: number) => octave - paper.aFirst;
+          const windowFits = octaves.some(
+            (o) => paper.low + shifted(o) >= range[0] && paper.high + shifted(o) <= range[1]
+          );
+          if (windowFits) continue;
+          fallbacks++;
+          const out = (o: number) =>
+            paper.notes.filter((n) => n + shifted(o) < range[0] || n + shifted(o) > range[1])
+              .length;
+          const want = octaves.reduce((best, o) =>
+            out(o) < out(best) || (out(o) === out(best) && Math.abs(o - 4) < Math.abs(best - 4))
+              ? o
+              : best
+          );
+          expect(Math.floor(pitches(tune, 'A', section, range)[0] / 12)).toBe(want);
+        }
+      }
+      expect(fallbacks).toBeGreaterThan(0);
+    });
+
+    it('B keeps its height against A: one octave shift for the whole tune', () => {
+      let checked = 0;
+      for (const { w, tune, section } of cases) {
+        const cores = coresOf(w);
+        const paperA = heightIn(tune.A.notes[0], cores);
+        const paperB = heightIn(tune.B.notes[0], cores);
+        for (const range of [...ranges, [0, 8] as const]) {
+          if (!notesHeld(w, tune, range)) continue;
+          checked++;
+          const a = pitches(tune, 'A', section, range)[0];
+          const b = pitches(tune, 'B', section, range)[0];
+          expect(b - a).toBe(paperB - paperA);
+        }
+      }
+      expect(checked).toBeGreaterThan(cases.length * 5);
+    });
+
+    it('two singers whose ranges sit an octave apart sing one tune an octave apart, note for note', () => {
+      for (const { w, tune, section } of cases) {
+        if (!notesHeld(w, tune, OCTAVE_REGISTERS.low)) continue;
+        for (const letter of ['a', 'B']) {
+          const low = pitches(tune, letter, section, OCTAVE_REGISTERS.low);
+          const mid = pitches(tune, letter, section, OCTAVE_REGISTERS.mid);
+          expect(mid).toEqual(low.map((h) => h + 12));
+        }
+      }
+    });
   });
 });
