@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   coreTones,
+  formFor,
   heightOf,
   ideaBody,
   landingsOf,
@@ -753,5 +754,47 @@ describe('Task 6: B, and writeTune', () => {
       expect(tune.B.notes.length).toBeGreaterThan(0);
     }
     expect(families.size).toBe(4);
+  });
+});
+
+describe('Task 7: formFor', () => {
+  const FAMILY_NAMES = Object.keys(TUNE_FORMS) as (keyof typeof TUNE_FORMS)[];
+
+  it('two, three and four passes give the table forms', () => {
+    expect(formFor('sentence', 3)).toBe('aaB');
+    for (const family of FAMILY_NAMES) {
+      for (const passes of [2, 3, 4] as const)
+        expect(formFor(family, passes)).toBe(TUNE_FORMS[family][passes]);
+    }
+  });
+
+  it('one pass sings the family last letter: B for sentence and halves, A for answer and middle', () => {
+    expect(formFor('sentence', 1)).toBe('B');
+    expect(formFor('halves', 1)).toBe('B');
+    expect(formFor('answer', 1)).toBe('A');
+    expect(formFor('middle', 1)).toBe('A');
+  });
+
+  it('five passes or more start the form for four again, the last letter a capital', () => {
+    expect(formFor('sentence', 5)).toBe('aabBA');
+    expect(formFor('sentence', 6)).toBe('aabBaA');
+    expect(formFor('sentence', 8)).toBe('aabBaabB');
+    expect(formFor('answer', 5)).toBe('aAaAA');
+    expect(formFor('middle', 7)).toBe('aAbAaAB');
+  });
+
+  it('for 1 to 12 passes of each family: that many letters, ending on a capital', () => {
+    for (const family of FAMILY_NAMES) {
+      for (let passes = 1; passes <= 12; passes++) {
+        const form = formFor(family, passes);
+        expect(form).toHaveLength(passes);
+        expect(form).toMatch(/^[aAbB]+$/);
+        expect(form.at(-1)).toMatch(/[AB]/);
+      }
+    }
+  });
+
+  it('no pass sings nothing', () => {
+    expect(formFor('sentence', 0)).toBe('');
   });
 });

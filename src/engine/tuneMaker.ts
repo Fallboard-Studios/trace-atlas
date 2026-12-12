@@ -498,3 +498,20 @@ export function writeTune(
   });
   return { family: cells.family, A, B: { ...B, notes } };
 }
+
+/**
+ * The letters a section of `passes` passes sings (spec §1.5): a letter a pass, `a` and `b` ending in the air, `A` and
+ * `B` home. Two, three and four passes sing the table's form; one pass the family's last letter; five or more the form
+ * for four started again for the passes there are, its last letter a capital so the section still ends home (Claude's
+ * reading of "start it again" beside "the last letter always comes home", the plan's Open Question 27). None sings
+ * nothing.
+ */
+export function formFor(family: TuneFamily, passes: number): string {
+  const forms = TUNE_FORMS[family];
+  if (passes < 1) return '';
+  if (passes === 1) return forms[2].slice(-1);
+  if (passes <= 4) return forms[passes as 2 | 3 | 4];
+  const letters = Array.from({ length: passes }, (_, i) => forms[4][i % 4]);
+  letters[passes - 1] = letters[passes - 1].toUpperCase();
+  return letters.join('');
+}
