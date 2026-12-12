@@ -61,7 +61,8 @@ import {
   type BusFilter,
   type BusFilterContext,
 } from './audioEngine/busFilter';
-import { HIGHLIGHT_DIP_GAIN, robotBusGain } from './audioEngine/headroom';
+import { HIGHLIGHT_DIP_GAIN, SINGER_ROOM_DIP_GAIN, robotBusGain } from './audioEngine/headroom';
+import { pinnedSinger } from './songPin';
 import { getToneCtor, toneHasWebAudio, makeStubPanner, makeStubGain, makeStubFilter, type MinimalToneNode, type ModulationTarget } from './audioEngine/toneHelpers';
 import { createCompositeVoice, type CompositeVoice } from './audioEngine/compositeVoice';
 import { disposeVoiceNodes, rampOrSet, rampOver, type RampableParam, type VoiceEntry } from './audioEngine/voiceEntry';
@@ -268,13 +269,26 @@ function continueStationFade(robotId: string, busGain: Tone.Gain): void {
  *  (docs/specs/HOW_BUSY.md §1.9, §1.10; groupLevelOf) reads the Volume position at BEHIND_VOLUME for a group behind,
  *  before the taper, and multiplies in a fading group's share; the stored Volume and its slider do not move. The
  *  song's share (docs/specs/THE_CATALOGUE.md §1.12, A14; songShareOf) multiplies in on every bus alike, a robot in a
- *  laid group or not: a master fade sinks them all, and the master gain stays the Volume control's. Every bus-gain
- *  write goes through it. */
+ *  laid group or not: a master fade sinks them all, and the master gain stays the Volume control's. Under the dev
+ *  server's `?pin=sing:<n>` every robot but the singer is dipped by `SINGER_ROOM_DIP_GAIN` too (singerRoomOf). Every
+ *  bus-gain write goes through it. */
 function busGainTarget(robotId: string, masterVolume: number): number {
   const underHighlight = highlightedLive.size > 0 && !highlightedLive.has(robotId) ? HIGHLIGHT_DIP_GAIN : 1;
   const level = groupLevelOf(robotId);
   const share = level.share * songShareOf();
-  return robotBusGain(masterVolume * level.volume) * share * underHighlight * liftOf(robotId) * stationFadeFactor(robotId);
+  return robotBusGain(masterVolume * level.volume) * share * underHighlight * singerRoomOf(robotId) * liftOf(robotId)
+    * stationFadeFactor(robotId);
+}
+
+/** The singer's room (headroom.ts SINGER_ROOM_DIP_DB; Crawford, 2026-12-12, before Gate T): under `?pin=sing:<n>` that
+ *  names a robot of the active world's roster (1 the first, as sungOnMeasure counts it), every other robot, companies
+ *  and freelancers alike, is dipped by `SINGER_ROOM_DIP_GAIN`; the singer, and every robot with no such pin, by
+ *  nothing. The pin is read at boot and the roster is fixed, so the dip holds for the session and never steps. */
+function singerRoomOf(robotId: string): number {
+  const n = pinnedSinger(getSongPin());
+  if (n === undefined) return 1;
+  const singer = activeWorld().roster[n - 1];
+  return singer && singer.id !== robotId ? SINGER_ROOM_DIP_GAIN : 1;
 }
 
 /**

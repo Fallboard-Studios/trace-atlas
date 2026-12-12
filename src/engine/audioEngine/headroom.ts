@@ -19,6 +19,13 @@ export const HEADROOM_TRIM_GAIN = 10 ** (HEADROOM_TRIM_DB / 20);
 export const HIGHLIGHT_DIP_DB = -10;
 export const HIGHLIGHT_DIP_GAIN = 10 ** (HIGHLIGHT_DIP_DB / 20);
 
+/** The singer's room under the dev server's `?pin=sing:<n>` (docs/tasks/THE_SINGER.md, before Gate T): every robot but
+ *  the pinned singer, companies and freelancers alike, has its bus gain multiplied by this for the whole session.
+ *  Crawford, 2026-12-12: "the tune singing robots don't stand out enough, particularly on faster themes like shatter";
+ *  his number, 3 dB. A stand-in until the `room` slice's singer lift. */
+export const SINGER_ROOM_DIP_DB = -3;
+export const SINGER_ROOM_DIP_GAIN = 10 ** (SINGER_ROOM_DIP_DB / 20);
+
 /** The voice level's note length (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.3, F3): the everyday reading over a note's
  *  first second. Chosen on the 2026-11-30 run: 1 s followed the own melody best (4.3 LU sd). */
 export const FLOOR_NOTE_SECONDS = 1;

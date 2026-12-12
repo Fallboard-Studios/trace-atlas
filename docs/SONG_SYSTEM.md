@@ -930,11 +930,13 @@ from the tick, the engine (`sectionOn` and the chord in `stepNotes`), the start 
   written, in its own octave range, and rests where the tune rests; where it is not out, or the section sings nothing,
   it plays as it would. Its chairs follow it as they follow any lead's bar. The engine works the sung bars out once a
   measure, on the measure's read (`sungBarsOn`, `MeasureRead.sung`), and `entriesForStep` plays a sung bar before a
-  seat's or the robot's own ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#under-the-switch)). Nothing else moves: the song, the
+  seat's or the robot's own ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#under-the-switch)). Every other robot, companies and
+  freelancers alike, sits 3 dB down for the session (the singer's room, `SINGER_ROOM_DIP_DB`;
+  [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md), beside Highlight's dip; Crawford, 2026-12-12). Nothing else moves: the song, the
   sections laid, who is out, every other robot's notes. With `section:` it opens straight on a chorus, as
   [the tune sheet](reference/TUNE_SHEET.md#the-switch-pinsingn)'s three links for Gate T do
-  (`?seed=kr1nd4ra&x=12&y=68&debug&pin=section:3,sing:1`). There is no casting, guardrail, room or lift: those are the
-  later slices'. **With `?debug` too, robot `n` wears a red ring in the world** (`Robot.tsx`, `.robot__singer-ring`;
+  (`?seed=kr1nd4ra&x=12&y=68&debug&pin=section:3,sing:1`). There is no casting, guardrail, room rule or lift: those are
+  the later slices'. **With `?debug` too, robot `n` wears a red ring in the world** (`Robot.tsx`, `.robot__singer-ring`;
   Crawford, 2026-12-12), so the ear can find it: a dev aid beside the body in its row, clearing the canvas at the
   robot's own body scale, taking no clicks, whether or not the robot is singing that bar. It reads the body's scale and
   writes nothing to it, so it is no overlay (ROBOT_DESIGN.md's three stand). Without `?debug`, or without `sing:`, no
