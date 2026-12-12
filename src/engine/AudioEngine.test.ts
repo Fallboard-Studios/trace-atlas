@@ -334,6 +334,7 @@ import { BEHIND_VOLUME, HEADROOM_TRIM_GAIN, HIGHLIGHT_DIP_GAIN, robotBusGain } f
 import { precomputeDataX } from '../utils/getSeededVal';
 import { robotSendLevels } from '../data/robotSends';
 import type { LaidGroup, LaidSection, SongPin, SongState } from '../types/song';
+import type { MelodyEvent } from '../types/Robot';
 import type { Part } from './sectionGroups';
 
 /** Shared placeholder ADSR for tests that don't care about specific envelope values —
@@ -7897,6 +7898,145 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
         // Not the chorus as drawn: five chords, not eight, so other bars.
         expect(ahead.section.bars).not.toBe(stepSong(INTRO, 12, env, world.roster).section.bars);
       });
+    });
+  });
+
+  // The song's singers, the switch (docs/specs/THE_SINGER.md §1.13; docs/tasks/THE_SINGER.md Task 22): under the dev
+  // server's `?pin=sing:<n>` the measure's read carries the roster's robot n's sung bar (sungBarsOn, once a measure), and
+  // the step pitches a sung note as it pitches every note: from the chord of the measure it sounds in.
+  describe('a sung bar under the pin (roadmap 103 Task 22)', () => {
+    /** The test locale's opener chorus (section 1, from measure 12, two bars a chord: E on 12 and 13, F# on 14 and
+     *  15), `ids` out from its first bar to `to`. */
+    const chorusWith = (ids: string[], to = 43): SongState => ({
+      songIndex: 0,
+      section: { index: 1, start: 12, bars: 32, hold: 2, map: [50, 50], take: 1, groups: [{ ids, from: 12, to, weight: 1 }] },
+    });
+    const SING_1: SongPin = { progressions: {}, sing: '1' };
+    /** A robot's own melody: slot 7 low down on every step, so any step it is heard on shows. */
+    const OWN = Array.from({ length: 16 }, (_, k) => eventFixture({ id: `own${k + 1}`, startStep: k + 1, noteIndex: 7, octave: 3 }));
+    const ENV = { bpm: 120, worldKey: 'testLocale' };
+
+    /** setup with `robots` and `song` on the test locale and `pin` read at boot; `sungOn(m)` is each robot's sung bar
+     *  on measure m as the real sungBarsOn gives it on the pinned song, `chordOn(m)` the measure's chord, and
+     *  `heard(m)` every note the step reads over the bar, by robot, as `step:note`. */
+    async function setupSung(robots: Array<ReturnType<typeof robotFixture>>, song: SongState, pin: SongPin | null) {
+      const ctx = await setup(robots);
+      ctx.stateSpy.mockReturnValue({ locales: { testLocale: { robots, song } } } as never);
+      const debug = await import('../utils/debugParams');
+      vi.spyOn(debug, 'getSongPin').mockReturnValue(pin);
+      const form = await vi.importActual<typeof import('./songForm')>('./songForm');
+      const singers = await vi.importActual<typeof import('./songSingers')>('./songSingers');
+      const { developmentOptionsOf } = await import('./melodyDevelopment');
+      const { currentSongBands, getBand } = await import('../data/bands/loadingContext');
+      const roster = robots.map((r) => ({
+        id: r.id,
+        range: r.octaveRange as [number, number],
+        floor: developmentOptionsOf(r as never, getBand('bpm').max).floor,
+      }));
+      const sungOn = (measure: number) => {
+        const tune = form.songOf('testLocale', song.songIndex, pin, currentSongBands());
+        return singers.sungBarsOn({ worldKey: 'testLocale', place: 0, song: tune }, song.section, measure, roster, pin);
+      };
+      const chordOn = (measure: number) => form.chordAt(song, measure, { ...ENV, pin, bands: currentSongBands() });
+      const heard = (measure: number) => {
+        const out = new Map<string, string[]>();
+        for (let step = 1; step <= 16; step++) {
+          for (const n of ctx.stepNotes(atStep(step, measure), 0)) out.set(n.robotId, [...(out.get(n.robotId) ?? []), `${step}:${n.note}`]);
+        }
+        return (robotId: string) => out.get(robotId) ?? [];
+      };
+      /** `events` as the measure's chord pitches them, at their own octave, as `step:note`. */
+      const pitched = (events: readonly MelodyEvent[], measure: number) =>
+        [...events].sort((p, q) => p.startStep - q.startStep).map((e) => `${e.startStep}:${chordOn(measure).notes[e.noteIndex]}${e.octave}`);
+      return { ...ctx, sungOn, chordOn, heard, pitched };
+    }
+
+    it("under sing:1 a tune's note on the chorus's second chord is scheduled with that chord's letter", async () => {
+      const robots = [robotFixture('r')];
+      const { AudioEngine, params, sungOn, chordOn, pitched } = await setupSung(robots, chorusWith(['r']), SING_1);
+      AudioEngine.registerRobotMelody('r', OWN as never);
+      const sung = sungOn(14).get('r')!;
+      expect(sung.length, 'precondition: the tune sings on measure 14').toBeGreaterThan(0);
+      expect(sung.some((e) => e.pitchStep), 'precondition: no palette step to follow').toBe(false);
+      expect(
+        sung.some((e) => chordOn(12).notes[e.noteIndex] !== chordOn(14).notes[e.noteIndex]),
+        "precondition: the section's first chord would give another letter",
+      ).toBe(true);
+      for (let step = 1; step <= 16; step++) AudioEngine.processMelodyStep(atStep(step, 14), 0);
+      const scheduled = params()
+        .filter((p) => p.robotId === 'r')
+        .map((p) => `${p.position! - 14 * 16 + 1}:${p.note}`);
+      expect(scheduled).toEqual(pitched(sung, 14));
+    });
+
+    it('a sung bar is read on every bar of the chorus it is out for, each pitched on its own measure; where the tune rests it is silent', async () => {
+      const robots = [robotFixture('r')];
+      const { AudioEngine, sungOn, heard, pitched } = await setupSung(robots, chorusWith(['r']), SING_1);
+      AudioEngine.registerRobotMelody('r', OWN as never);
+      let rests = 0;
+      for (let m = 12; m < 44; m++) {
+        const sung = sungOn(m).get('r');
+        expect(sung, `precondition: m${m} has a sung bar`).toBeDefined();
+        if (sung!.length === 0) rests++;
+        expect(heard(m)('r'), `m${m}`).toEqual(pitched(sung!, m));
+      }
+      expect(rests, 'precondition: the tune rests on a bar').toBeGreaterThan(0);
+    });
+
+    it('a bar the singer is not out on, and every bar with no pin, plays its own melody as today', async () => {
+      const robots = [robotFixture('r')];
+      const own = (ctx: { chordOn: (m: number) => { notes: readonly string[] } }, m: number) =>
+        Array.from({ length: 16 }, (_, k) => `${k + 1}:${ctx.chordOn(m).notes[7]}3`);
+      // Out for the chorus's first chord only: 14 is not its bar.
+      const spell = await setupSung(robots, chorusWith(['r'], 13), SING_1);
+      spell.AudioEngine.registerRobotMelody('r', OWN as never);
+      expect(spell.sungOn(14).size, 'precondition: no sung bar off its spell').toBe(0);
+      expect(spell.heard(14)('r')).toEqual(own(spell, 14));
+      const none = await setupSung(robots, chorusWith(['r']), null);
+      none.AudioEngine.registerRobotMelody('r', OWN as never);
+      for (const m of [12, 14]) expect(none.heard(m)('r'), `m${m}`).toEqual(own(none, m));
+    });
+
+    it("the sung bars are worked out once a measure: a bar's sixteen steps make one sungBarsOn call", async () => {
+      vi.doMock('./songSingers', async () => {
+        const actual = await vi.importActual<typeof import('./songSingers')>('./songSingers');
+        return { ...actual, sungBarsOn: vi.fn(actual.sungBarsOn) };
+      });
+      try {
+        const robots = [robotFixture('r')];
+        const { AudioEngine, heard } = await setupSung(robots, chorusWith(['r']), SING_1);
+        AudioEngine.registerRobotMelody('r', OWN as never);
+        const { sungBarsOn } = await import('./songSingers');
+        heard(14);
+        expect(sungBarsOn).toHaveBeenCalledTimes(1);
+        heard(14);
+        heard(15);
+        expect(sungBarsOn).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.doUnmock('./songSingers');
+      }
+    });
+
+    it("a chair of the singer's company follows the sung bar of each measure, not the one before it", async () => {
+      const member = (id: string) => robotFixture(id, { companyId: 'co', docking: 'active', activity: 'working', octaveRange: [3, 5] });
+      const robots = [member('a'), member('b')];
+      const song = chorusWith(['a', 'b']);
+      const { AudioEngine, sungOn, chordOn, heard } = await setupSung(robots, song, SING_1);
+      AudioEngine.registerRobotMelody('a', OWN as never);
+      AudioEngine.registerRobotMelody('b', OWN as never);
+      const seats = await vi.importActual<typeof import('./companySeats')>('./companySeats');
+      const sections = await vi.importActual<typeof import('./sectionGroups')>('./sectionGroups');
+      const seat = seats.seatsAt(robots as never, sections.ownIds(song.section)).get('b')!;
+      expect(seat.leadId, 'precondition: b sits under the singer').toBe('a');
+      const chairOn = (m: number) => {
+        const { notes, tones } = chordOn(m);
+        const lead = sungOn(m).get('a')!;
+        const moved = seats.chairEvents(notes, lead, seat.role as 'second', seats.seatChair('testLocale', 'b'), [3, 5], [3, 5], tones);
+        return moved.map((e) => `${e.startStep}:${notes[e.noteIndex]}${e.octave}`).sort();
+      };
+      // Measures 12 and 13 play one chord, so only the sung bar tells them apart.
+      expect(chairOn(13), 'precondition: the two bars of the chord are sung differently').not.toEqual(chairOn(12));
+      for (const m of [12, 13]) expect([...heard(m)('b')].sort(), `m${m}`).toEqual(chairOn(m));
     });
   });
 

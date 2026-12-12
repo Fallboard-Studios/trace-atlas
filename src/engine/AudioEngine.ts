@@ -13,7 +13,9 @@ import type { OscillatorLayer } from '../types/layeredAudio';
 import { GLOBAL_LFO_TARGET_IDS, type RobotLfoTargetId } from '../types/lfo';
 import { ROBOT_SENDS, isRoomSendKey, recordByEngineKey, robotSendLevels, type SendEngineKey } from '../data/robotSends';
 import { stepInPalette } from './harmonySystem';
-import { chordAt, songPlace, stepSong } from './songForm';
+import { chordAt, songOf, songPlace, stepSong } from './songForm';
+import { sungBarsOn } from './songSingers';
+import { developmentOptionsOf } from './melodyDevelopment';
 import type { SongState } from '../types/song';
 import { resetBeatClock, initBeatClock, positionAt, getTickSeconds, type MusicPosition } from './beatClock';
 import { MIN_LEAD, MAX_POLYPHONY, FILTER_RAMP_SECONDS, PERFORMANCE_MIN, PERFORMANCE_MAX, HUMANIZE_MIN_MS, HUMANIZE_MAX_MS, MIN_SOUNDING_SECONDS, CUT_RELEASE_SECONDS, NOTE_LATENCY_MAX_SECONDS, STATION_FADE_RECOVER_SECONDS, DEFAULT_NOTE_OCTAVE, JOURNEY_BUSY_ACCENT_GAIN, JOURNEY_BUSY_LENGTH_CUT, JOURNEY_CALM_VELOCITY_CUT } from '../constants';
@@ -34,7 +36,7 @@ import {
   takeSeatLifts,
   takeSongShare,
 } from './audioEngine/busLifts';
-import { entriesForStep, hasRegisteredMelodies, registerMelody, registeredEvents, unregisterMelody } from './audioEngine/melodyRegistry';
+import { entriesForStep, hasRegisteredMelodies, registerMelody, registeredEvents, sungBarOf, unregisterMelody, type SungBar } from './audioEngine/melodyRegistry';
 import { seatsAt, type Seat } from './companySeats';
 import { ownIds, partsAt, songShareOn, type Part } from './sectionGroups';
 import { currentSongBands, getBand } from '../data/bands/loadingContext';
@@ -956,13 +958,15 @@ function activeWorld(): ActiveWorld {
 }
 
 /** What a measure plays by, worked out on its first read (docs/specs/COMPANY_MELODY.md §1.4, A5; docs/specs/HOW_BUSY.md
- *  §1.7): the companies' seats, each robot's part in the section the measure falls in, the song's place, and the song's
- *  share of every bus at the bar's start and at its end (docs/specs/THE_CATALOGUE.md §1.12; 1 and 1 with no song). */
+ *  §1.7): the companies' seats, each robot's part in the section the measure falls in, the song's place, the song's
+ *  share of every bus at the bar's start and at its end (docs/specs/THE_CATALOGUE.md §1.12; 1 and 1 with no song), and
+ *  each singer's sung bar by robot id (docs/specs/THE_SINGER.md §1.12, §1.13; none with no song or no pin). */
 export interface MeasureRead {
   seats: ReadonlyMap<string, Seat>;
   parts: ReadonlyMap<string, Part>;
   place: number;
   share: readonly [number, number];
+  sung: ReadonlyMap<string, SungBar>;
 }
 
 /** The song's share with no song: every bus at its level. */
@@ -978,6 +982,32 @@ const READS_KEPT = 2;
 
 /** No section, no parts: every robot plays as written (HOW_BUSY A14). */
 const NO_PARTS: ReadonlyMap<string, Part> = new Map();
+
+/** No song: nobody sings. */
+const NO_SUNG: ReadonlyMap<string, SungBar> = new Map();
+
+/**
+ * The sung bars of `measure` in the section `at` lays (docs/specs/THE_SINGER.md §1.13, the `tune` slice): sungBarsOn on
+ * the song as chordAt reads it (songOf at the world's key, under the pin and the installed theme's song bands), its
+ * place, the laid section and the roster in order, each robot with its octave range and its development floor; each bar
+ * through sungBarOf. A bar is known by its events, so two different bars never share a key (a chair keeps its moved bar
+ * under it) and the same bar sung again is the same key.
+ */
+function sungOnMeasure(measure: number, at: SongState, place: number, world: ActiveWorld): ReadonlyMap<string, SungBar> {
+  const pin = getSongPin();
+  const song = songOf(world.worldKey, at.songIndex, pin, currentSongBands());
+  const bpmTop = getBand('bpm').max;
+  const roster = world.roster.map((robot) => ({
+    id: robot.id,
+    range: robot.octaveRange,
+    floor: developmentOptionsOf(robot, bpmTop).floor,
+  }));
+  const bars = sungBarsOn({ worldKey: world.worldKey, place, song }, at.section, measure, roster, pin);
+  if (bars.size === 0) return NO_SUNG;
+  const sung = new Map<string, SungBar>();
+  bars.forEach((events, robotId) => sung.set(robotId, sungBarOf(robotId, events, JSON.stringify(events))));
+  return sung;
+}
 
 /**
  * The song at `measure` (docs/specs/HOW_BUSY.md §1.12): the locale's own while the measure is inside its section; one
@@ -997,12 +1027,14 @@ function readOn(measure: number, world: ActiveWorld): MeasureRead {
   let read = readsForMeasure.get(measure);
   if (!read) {
     const at = sectionOn(measure, world);
+    const place = at ? songPlace(world.worldKey, at.songIndex) : 0;
     read = {
       // A group behind laid on its members' own melodies has no seats (HOW_BUSY §1.8, Task 27).
       seats: seatsAt(world.roster, at ? ownIds(at.section) : undefined),
       parts: at ? partsAt(at.section, measure) : NO_PARTS,
-      place: at ? songPlace(world.worldKey, at.songIndex) : 0,
+      place,
       share: at ? songShareOn(at.section, measure) : FULL_SHARE,
+      sung: at ? sungOnMeasure(measure, at, place, world) : NO_SUNG,
     };
     if (readsForMeasure.size >= READS_KEPT) readsForMeasure.delete(readsForMeasure.keys().next().value!);
     readsForMeasure.set(measure, read);
@@ -1060,9 +1092,10 @@ export function stepNotes(at: MusicPosition, time: number, readWorld: () => Acti
   // installed theme's song bands (docs/specs/CHORD_GRAMMAR.md §1.6) and under the same `?pin=` (THE_CATALOGUE §1.6).
   // A chair's part is moved on it (roadmap 99), so it is read before the entries, along its chord tones only (`tones`, docs/specs/CHORD_GRAMMAR.md §1.9): no chair lands on a passing tone.
   const { notes, tones } = chordAt(song, at.measure, { bpm: engineBpm(), worldKey, bands: currentSongBands(), pin: getSongPin() });
-  // The measure's read (HOW_BUSY Task 25): its seats, each robot's part and the song's place, from its first read.
-  const { seats, parts, place } = readOn(at.measure, { roster, worldKey, song });
-  const events = entriesForStep(robotOf, worldKey, bpmTop, at, notes, seats, parts, place, tones);
+  // The measure's read (HOW_BUSY Task 25): its seats, each robot's part, the song's place and the sung bars (THE_SINGER
+  // Task 22), from its first read. A sung note is pitched below as every note is, on this measure's chord.
+  const { seats, parts, place, sung } = readOn(at.measure, { roster, worldKey, song });
+  const events = entriesForStep(robotOf, worldKey, bpmTop, at, notes, seats, parts, place, tones, sung);
   if (events.length === 0) return [];
   const position = at.sixteenth;
   const humanizeOffset = humanizeOffsetFor(position, roster);
