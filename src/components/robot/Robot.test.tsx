@@ -14,13 +14,18 @@ vi.mock('@/systems/workLoop', () => ({
 }));
 // The note cloud's ?notes=off switch is read once at load; the flag lets a case turn it off.
 const noteCloudSwitch = vi.hoisted(() => ({ on: true }));
+// `?debug` and `?pin=` are read once at load too; the flags let a case set them (the singer's ring, below).
+const debugSwitch = vi.hoisted(() => ({ debug: false, pin: null as import('@/types/song').SongPin | null }));
 vi.mock('@/utils/debugParams', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/debugParams')>()),
   isNoteCloudEnabled: () => noteCloudSwitch.on,
+  isDebugEnabled: () => debugSwitch.debug,
+  getSongPin: () => debugSwitch.pin,
 }));
 
 import { Robot } from './Robot';
 import { GEM_CANVAS_H, gemWidth, getRobotGem } from './gem/polygon';
+import { bodyShapeFromAdsr, calculateBodyScale } from './robotVisualHelpers';
 import { onRobotMounted } from '@/systems/workLoop';
 import { getRef } from '@/utils/refs';
 import { useAttenuationStyleStore, selectCurrentAttenuationStyle } from '@/stores/attenuationStyleStore';
@@ -559,5 +564,95 @@ describe('Robot: the pointer sets the pointed-at robot', () => {
     setPointedRobot('r2');
     unmount();
     expect(getPointedRobotId()).toBe('r2');
+  });
+});
+
+// The singer's ring (Crawford, 2026-12-12, for Gate T's hearing): with `?debug`, the robot `?pin=sing:<n>` names, the
+// roster's robot n, 1 the first, wears a red ring, so the ear can find it. A dev aid beside the body, not an overlay on
+// it: never on the body, and it takes no clicks.
+describe('Robot: the singer\'s ring under ?debug', () => {
+  const pinSing = (sing: string) => ({ progressions: {}, sing });
+
+  /** The roster r1, r2, r3 in order, each rendered: whether each wears the ring. */
+  const ringsOf = () => {
+    const ids = ['r1', 'r2', 'r3'];
+    ids.forEach((id) => useLocaleStore.getState().addRobot(localeId, makeRobot({ id })));
+    const { container } = render(<>{ids.map((id) => <Robot key={id} robotId={id} />)}</>);
+    return ids.map((id) => container.querySelector(`[data-robot-id="${id}"] .robot__singer-ring`) !== null);
+  };
+
+  beforeEach(() => {
+    debugSwitch.debug = false;
+    debugSwitch.pin = null;
+    useLocaleStore.getState().setLocaleData(localeId, { robots: [] } as unknown as Partial<Locale>);
+  });
+
+  it('with ?debug, the roster\'s robot n of sing:n wears it, and nobody else', () => {
+    debugSwitch.debug = true;
+    debugSwitch.pin = pinSing('2');
+    expect(ringsOf()).toEqual([false, true, false]);
+  });
+
+  it('counts the roster from 1: sing:1 is its first robot', () => {
+    debugSwitch.debug = true;
+    debugSwitch.pin = pinSing('1');
+    expect(ringsOf()).toEqual([true, false, false]);
+  });
+
+  it('without ?debug, nobody wears it, even under sing:n', () => {
+    debugSwitch.pin = pinSing('2');
+    expect(ringsOf()).toEqual([false, false, false]);
+  });
+
+  it('with ?debug and no sing, nobody wears it', () => {
+    debugSwitch.debug = true;
+    debugSwitch.pin = { progressions: {}, section: '3' };
+    expect(ringsOf()).toEqual([false, false, false]);
+  });
+
+  it('a sing past the roster rings nobody', () => {
+    debugSwitch.debug = true;
+    debugSwitch.pin = pinSing('4');
+    expect(ringsOf()).toEqual([false, false, false]);
+  });
+
+  it('sits beside the body in the row (it scales with the back row), never inside it, and takes no clicks', () => {
+    debugSwitch.debug = true;
+    debugSwitch.pin = pinSing('1');
+    const { container } = renderRobot({ id: 'r1' });
+    const ring = container.querySelector('.robot__singer-ring')!;
+    expect(ring.parentElement!.classList.contains('robot__row')).toBe(true);
+    expect(container.querySelector('[data-testid="robot-body-stub"]')!.contains(ring)).toBe(false);
+    expect(ring.getAttribute('pointer-events')).toBe('none');
+  });
+
+  // The body scales about the canvas centre (up to 1.69), so the ring clears the canvas at the robot's own scale: a
+  // small robot and a large one each wear one that fits.
+  it.each([
+    ['small', { attack: 2, octaveRange: [4, 6] as [number, number] }],
+    ['large', { attack: 0.01, octaveRange: [1, 3] as [number, number] }],
+  ])('rings the whole canvas at a %s robot\'s own body scale, centred on it', (_size, { attack, octaveRange }) => {
+    debugSwitch.debug = true;
+    debugSwitch.pin = pinSing('1');
+    const adsr = { attack, decay: 0.1, sustain: 0.8, release: 0.3 };
+    const { container } = renderRobot({
+      id: 'r1',
+      gemSeed: 101,
+      octaveRange,
+      audioAttributes: { adsr, filterFreq: 0, waveform: 'sine' } as RobotType['audioAttributes'],
+    });
+    const gem = getRobotGem(101);
+    const scale = calculateBodyScale(octaveRange, bodyShapeFromAdsr(adsr).scale);
+    const ring = container.querySelector('.robot__singer-ring')!;
+    expect(Number(ring.getAttribute('cx'))).toBe(gemWidth(gem) / 2);
+    expect(Number(ring.getAttribute('cy'))).toBe(GEM_CANVAS_H / 2);
+    expect(Number(ring.getAttribute('r'))).toBeGreaterThan((Math.hypot(gemWidth(gem), GEM_CANVAS_H) / 2) * scale);
+  });
+
+  it('the two robots of the case above really do differ in scale', () => {
+    const small = calculateBodyScale([4, 6], bodyShapeFromAdsr({ attack: 2, decay: 0.1, sustain: 0.8, release: 0.3 }).scale);
+    const large = calculateBodyScale([1, 3], bodyShapeFromAdsr({ attack: 0.01, decay: 0.1, sustain: 0.8, release: 0.3 }).scale);
+    expect(large).toBeGreaterThan(small);
+    expect(large).toBeGreaterThan(1);
   });
 });

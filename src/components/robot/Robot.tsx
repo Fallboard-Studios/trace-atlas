@@ -15,6 +15,26 @@ import { onRobotMounted } from '../../systems/workLoop';
 import { getPointedRobotId, setPointedRobot } from '../../systems/robotAttention';
 import { selectEntity } from '../panels/screen/nav/navActions';
 import { slotForLayer } from '../panels/screen/worldView/sceneStack';
+import { bodyShapeFromAdsr, calculateBodyScale } from './robotVisualHelpers';
+import { getSongPin, isDebugEnabled } from '../../utils/debugParams';
+import { pinnedSinger } from '../../engine/songPin';
+import type { Robot as RobotData } from '../../types/Robot';
+import type { RobotGem } from './gem/polygon';
+
+/** The singer ring's gap past the scaled canvas, in canvas units. */
+const SINGER_RING_GAP = 6;
+
+/**
+ * The singer's ring (Crawford, 2026-12-12, for docs/tasks/THE_SINGER.md's Gate T): a dev aid that finds the robot
+ * `?pin=sing:<n>` names, drawn only with `?debug`. Its radius clears the canvas at the robot's own body scale (the body
+ * scales about the canvas centre), so it never crosses the body. Not an overlay: it reads the body's scale, never
+ * writes to it.
+ */
+function singerRingRadius(robot: RobotData, gem: RobotGem): number {
+  const octaveRange = robot.audioAttributes.octaveRange ?? robot.octaveRange;
+  const scale = calculateBodyScale(octaveRange, bodyShapeFromAdsr(robot.audioAttributes.adsr).scale);
+  return (Math.hypot(gemWidth(gem), GEM_CANVAS_H) / 2) * scale + SINGER_RING_GAP;
+}
 
 // ========================================
 // TYPES
@@ -75,6 +95,10 @@ export const Robot = memo(function Robot({ robotId }: RobotProps) {
   const companyColor = useLocaleStore((s) => (isCompanyMember
     ? s.locales[localeId]?.companies?.find((c) => c.id === selectedCompanyId)?.color
     : undefined));
+  // The singer's ring (singerRingRadius): with `?debug`, the roster's robot n of `?pin=sing:<n>`, 1 the first, as the
+  // engine counts it (AudioEngine's activeWorld reads the same `robots`). A boolean, so no other write re-renders here.
+  const singer = isDebugEnabled() ? pinnedSinger(getSongPin()) : undefined;
+  const isSinger = useLocaleStore((s) => singer !== undefined && s.locales[localeId]?.robots?.[singer - 1]?.id === robotId);
 
   // useGSAP fires before paint (like useLayoutEffect), preventing a single frame at (0,0).
   // Intentionally run this effect only on mount so GSAP owns transforms.
@@ -167,6 +191,15 @@ export const Robot = memo(function Robot({ robotId }: RobotProps) {
         >
           <g className="robot__row">
             <RobotBody robot={robot} motion="world" />
+            {isSinger && (
+              <circle
+                className="robot__singer-ring"
+                cx={gemWidth(gem) / 2}
+                cy={GEM_CANVAS_H / 2}
+                r={singerRingRadius(robot, gem)}
+                pointerEvents="none"
+              />
+            )}
           </g>
         </g>
       </svg>

@@ -934,7 +934,11 @@ from the tick, the engine (`sectionOn` and the chord in `stepNotes`), the start 
   sections laid, who is out, every other robot's notes. With `section:` it opens straight on a chorus, as
   [the tune sheet](reference/TUNE_SHEET.md#the-switch-pinsingn)'s three links for Gate T do
   (`?seed=kr1nd4ra&x=12&y=68&debug&pin=section:3,sing:1`). There is no casting, guardrail, room or lift: those are the
-  later slices'.
+  later slices'. **With `?debug` too, robot `n` wears a red ring in the world** (`Robot.tsx`, `.robot__singer-ring`;
+  Crawford, 2026-12-12), so the ear can find it: a dev aid beside the body in its row, clearing the canvas at the
+  robot's own body scale, taking no clicks, whether or not the robot is singing that bar. It reads the body's scale and
+  writes nothing to it, so it is no overlay (ROBOT_DESIGN.md's three stand). Without `?debug`, or without `sing:`, no
+  robot wears it.
 - **`?debug` prints the world's songs to the console when it starts** (`songListing(env)`, the dev server only; Task
   40a): a header (`songs of 12:68 at 89 BPM, hold 2 · opens on song 0, section 1`), then every song from the opener to
   the setlist's last (a song past it plays a setlist song again, and the header names which: `opens on song 9 (song 1
