@@ -6,13 +6,14 @@ import {
   heightOf,
   ideaBody,
   landingsOf,
-  writeIdea,
   nearestCore,
   rungsBetween,
   stepRungs,
   tuneCells,
+  writeIdea,
+  writeTune,
 } from './tuneMaker';
-import type { TuneNote } from './tuneMaker';
+import type { Idea, TuneNote } from './tuneMaker';
 import { TUNE_HALF_CLOSE_SLOTS, TUNE_SLOTS_PER_CHORD, TUNE_WINDOW } from '../constants';
 import { KEYS, ROLES } from '../data/chordRoles';
 import type { KeyName } from '../data/chordRoles';
@@ -650,5 +651,107 @@ describe('Task 5: writeIdea, rules 7 and 9', () => {
     const cores = coresOf(W);
     const idea = writeIdea(W, 'walk', alea('from'), 7);
     expect(heightIn(idea.notes[0], cores)).toBe(7);
+  });
+});
+
+describe('Task 6: B, and writeTune', () => {
+  const W4 = written('C', 'I vi7 IV V');
+  const tuneStreams = Array.from({ length: 500 }, (_, i) => `w${i}:song:slot:${i % 4}:tune:verse`);
+  const tuneWritten = (i: number) => written(KEYS[i % 12], SWEEP_ROLES[i % 3]);
+  const notesWithTone = (idea: Idea) =>
+    [...idea.notes, idea.landing.home, idea.landing.air].filter((n) => n.tone);
+  const peakOf = (idea: Idea, cores: readonly (readonly number[])[]) =>
+    Math.max(...notesWithTone(idea).map((n) => heightIn(n, cores)));
+
+  it('one progression and stream twice give one tune; another stream another', () => {
+    expect(writeTune(W4, 'x:song:opener:tune:chorus')).toEqual(
+      writeTune(W4, 'x:song:opener:tune:chorus')
+    );
+    const tunes = new Set(tuneStreams.slice(0, 20).map((s) => JSON.stringify(writeTune(W4, s))));
+    expect(tunes.size).toBe(20);
+  });
+
+  it('the family and both cells are tuneCells; A is none of taken and B is not A', () => {
+    const taken: TuneCellName[] = ['walk', 'push'];
+    for (const stream of tuneStreams.slice(0, 100)) {
+      const tune = writeTune(W4, stream, taken);
+      const cells = tuneCells(stream, taken);
+      expect(tune.family).toBe(cells.family);
+      expect(tune.A.cell).toBe(cells.A);
+      expect(tune.B.cell).toBe(cells.B);
+      expect(taken).not.toContain(tune.A.cell);
+      expect(tune.B.cell).not.toBe(tune.A.cell);
+    }
+  });
+
+  it('A is its own stream idea, whatever B is', () => {
+    for (const stream of tuneStreams.slice(0, 100)) {
+      const tune = writeTune(W4, stream);
+      expect(tune.A).toEqual(writeIdea(W4, tune.A.cell, alea(`${stream}:A`)));
+    }
+  });
+
+  it('B is two rungs over A on the first chord, and holds the tune high point, in each of 500 seeds', () => {
+    tuneStreams.forEach((stream, i) => {
+      const w = tuneWritten(i);
+      const cores = coresOf(w);
+      const tune = writeTune(w, stream);
+      const lift = stepRungs(cores[0], heightIn(tune.A.notes[0], cores), 2);
+      const raw = writeIdea(w, tune.B.cell, alea(`${stream}:B`), lift, true);
+      const bFirst = heightIn(tune.B.notes[0], cores);
+      // The first note is the lift, unless it was the note moved up to the high point.
+      if (bFirst !== lift) expect(bFirst).toBe(peakOf(tune.B, cores));
+      expect(heightIn(raw.notes[0], cores)).toBe(lift);
+      expect(peakOf(tune.B, cores)).toBeGreaterThan(peakOf(tune.A, cores));
+    });
+  });
+
+  it('where B is drawn under A, its highest body note moves to the first rung over A peak, and nothing else moves', () => {
+    let found = 0;
+    tuneStreams.forEach((stream, i) => {
+      const w = tuneWritten(i);
+      const cores = coresOf(w);
+      const tune = writeTune(w, stream);
+      const lift = stepRungs(cores[0], heightIn(tune.A.notes[0], cores), 2);
+      const raw = writeIdea(w, tune.B.cell, alea(`${stream}:B`), lift, true);
+      const aPeak = peakOf(tune.A, cores);
+      if (peakOf(raw, cores) > aPeak) {
+        expect(tune.B).toEqual(raw);
+        return;
+      }
+      found++;
+      const heights = raw.notes.map((n) => (n.tone ? heightIn(n, cores) : -Infinity));
+      const top = heights.indexOf(Math.max(...heights));
+      tune.B.notes.forEach((n, k) => {
+        if (k !== top) expect(n).toEqual(raw.notes[k]);
+        else expect(heightIn(n, cores)).toBe(stepRungs(cores[n.chord], aPeak, 1));
+      });
+      expect(tune.B.landing).toEqual(raw.landing);
+    });
+    expect(found).toBeGreaterThan(0);
+  });
+
+  it('B climbs on every chord after the figure: no figure again', () => {
+    // All draws 0.45: in the figure the same rung (one up where it would sound a third time); in the climb one up.
+    const cores = coresOf(W4);
+    const notes = ideaBody(W4, 'walk', () => 0.45, E, true);
+    const chord1 = notes.filter((n) => n.chord === 1).map((n) => heightIn(n, cores));
+    const before = heightIn(notes.filter((n) => n.chord === 0).at(-1)!, cores);
+    [before, ...chord1].slice(1).forEach((h, k, all) => {
+      const from = k === 0 ? before : all[k - 1];
+      expect(rungsBetween(cores[1], from, h)).toBe(1);
+    });
+    // It keeps the half close on the first phrase last chord.
+    expect(Math.max(...notes.filter((n) => n.chord === 1).map((n) => n.slot + n.slots))).toBe(12);
+  });
+
+  it('B is written whatever the family', () => {
+    const families = new Set<string>();
+    for (const stream of tuneStreams.slice(0, 200)) {
+      const tune = writeTune(W4, stream);
+      families.add(tune.family);
+      expect(tune.B.notes.length).toBeGreaterThan(0);
+    }
+    expect(families.size).toBe(4);
   });
 });

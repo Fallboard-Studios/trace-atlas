@@ -11,6 +11,7 @@ import alea from 'alea';
 import { concrete, pick } from './chordWalk';
 import { chordTones, pitchClass } from './harmonySystem';
 import {
+  TUNE_B_LIFT_RUNGS,
   TUNE_BETWEEN_FROM_SLOTS,
   TUNE_BETWEEN_GAP_MIN,
   TUNE_BETWEEN_ODDS,
@@ -190,13 +191,15 @@ interface Placed {
  * After a move of two rungs the next move is one back, with no draw taken; a move that would sound a rung a third
  * time running is one rung up (Claude's reading, the plan's Task 3), and so is a later figure's start. Across a chord
  * change a move is counted from the new chord's core tone nearest the note before. `rand` is handed in so a stream (or
- * a test) owns the draws.
+ * a test) owns the draws. With `climbs` (B's, spec §1.4) every chord after the figure climbs: no figure again, the
+ * half close kept (Claude's reading).
  */
 export function ideaBody(
   written: Written,
   cell: TuneCellName,
   rand: () => number,
-  from?: number
+  from?: number,
+  climbs = false
 ): TuneNote[] {
   const cores = written.roles.map((role) => coreTones(role, written.key));
   const bodyChords = written.roles.length - 1;
@@ -251,13 +254,24 @@ export function ideaBody(
   }
   const figure = placed.slice(1).map((p) => p.move!);
 
-  // Rule 3, the figure again. Its copy is the figure's own moves; only a move the window turned makes the one after
-  // it differ (one back after two).
+  /** Rule 5's chord: the cell on TUNE_MOVE_ODDS.climb, every note a move. */
+  const climb = (chord: number) => {
+    for (let i = 0; i < lengths.length; i++) {
+      place(chord, i, moveFrom(cores[chord], nextMove(drawn(TUNE_MOVE_ODDS.climb))), false);
+    }
+  };
+
+  // Rule 3, the figure again (B climbs instead). Its copy is the figure's own moves; only a move the window turned
+  // makes the one after it differ (one back after two).
   for (let chord = 1; chord < firstPhrase; chord++) {
+    if (climbs) {
+      climb(chord);
+      continue;
+    }
     const core = cores[chord];
     const nearest = nearestCore(core, first);
     place(chord, 0, thrice(nearest) ? stepRungs(core, nearest, 1) : nearest, true);
-    for (let i = 1; i < lengths.length; i++)
+    for (let i = 1; i < lengths.length; i++) {
       place(
         chord,
         i,
@@ -267,6 +281,7 @@ export function ideaBody(
         ),
         false
       );
+    }
   }
 
   // Rule 4, the half close.
@@ -278,11 +293,7 @@ export function ideaBody(
   }
 
   // Rule 5, the climb.
-  for (let chord = firstPhrase; chord < bodyChords; chord++) {
-    for (let i = 0; i < lengths.length; i++) {
-      place(chord, i, moveFrom(cores[chord], nextMove(drawn(TUNE_MOVE_ODDS.climb))), false);
-    }
-  }
+  for (let chord = firstPhrase; chord < bodyChords; chord++) climb(chord);
 
   return placed.map((p) => ({
     chord: p.chord,
@@ -388,9 +399,15 @@ function markBetween(
 
 /** One try at an idea: its body, its between marks, its landings. With no body (a progression of one chord) the
  *  first note is drawn here, and the idea is its landings. */
-function tryIdea(written: Written, cell: TuneCellName, rand: () => number, from?: number): Idea {
+function tryIdea(
+  written: Written,
+  cell: TuneCellName,
+  rand: () => number,
+  from: number | undefined,
+  climbs: boolean
+): Idea {
   const cores = written.roles.map((role) => coreTones(role, written.key));
-  const body = ideaBody(written, cell, rand, from);
+  const body = ideaBody(written, cell, rand, from, climbs);
   const first =
     body.length > 0
       ? heightOf(body[0], cores[0])
@@ -411,17 +428,73 @@ function spanOf(idea: Idea, written: Written): number {
 /**
  * An idea whole (spec §1.4): its body (ideaBody), its between notes (rule 7), then its landings (rule 8). Rule 9: an
  * idea whose body and home landing span under TUNE_SPAN_MIN semitones is drawn again, on down the same `rand`, up to
- * TUNE_REDRAWS_MAX times; the last is then kept with `flat`. `from`, where handed in (B's), is every try's first note.
+ * TUNE_REDRAWS_MAX times; the last is then kept with `flat`. `from`, where handed in (B's), is every try's first note;
+ * `climbs` is ideaBody's.
  */
 export function writeIdea(
   written: Written,
   cell: TuneCellName,
   rand: () => number,
-  from?: number
+  from?: number,
+  climbs = false
 ): Idea {
   for (let tries = 0; ; tries++) {
-    const idea = tryIdea(written, cell, rand, from);
+    const idea = tryIdea(written, cell, rand, from, climbs);
     if (spanOf(idea, written) >= TUNE_SPAN_MIN) return idea;
     if (tries === TUNE_REDRAWS_MAX) return { ...idea, flat: true };
   }
+}
+
+// ========================================
+// A TUNE (spec §1.4, §1.5)
+// ========================================
+
+/** A section type's tune in a song (spec §1.4, §1.5, §4): its family and its two ideas. */
+export interface Tune {
+  family: TuneFamily;
+  A: Idea;
+  B: Idea;
+}
+
+/** An idea's notes that have a height: its body's core notes and both landings. */
+const sounded = (idea: Idea) =>
+  [...idea.notes, idea.landing.home, idea.landing.air].filter((note) => note.tone);
+
+/** An idea's peak (spec §1.4, rule 5): its highest note, its landings counted. */
+function peakOf(idea: Idea, cores: readonly (readonly number[])[]): number {
+  return Math.max(...sounded(idea).map((note) => heightOf(note, cores[note.chord])));
+}
+
+/**
+ * The tune of `written` on `stream` (spec §1.4): tuneCells's family and two cells; idea A on `${stream}:A` in A's cell;
+ * idea B on `${stream}:B` in B's. B's first note is TUNE_B_LIFT_RUNGS rungs over A's on the first chord; every chord
+ * of its body after the figure climbs; its octaves are counted from A's first note (one frame of heights for both). B
+ * holds the tune's high point: where its peak is not over A's, its highest body note (the first, on a tie) moves up to
+ * the first rung over A's peak on its own chord. A's cell is none of `taken`.
+ */
+export function writeTune(
+  written: Written,
+  stream: string,
+  taken: readonly TuneCellName[] = []
+): Tune {
+  const cores = written.roles.map((role) => coreTones(role, written.key));
+  const cells = tuneCells(stream, taken);
+  const A = writeIdea(written, cells.A, alea(`${stream}:A`));
+  const aFirst = A.notes[0] ?? A.landing.home;
+  const lift = stepRungs(cores[0], heightOf(aFirst, cores[aFirst.chord]), TUNE_B_LIFT_RUNGS);
+  const B = writeIdea(written, cells.B, alea(`${stream}:B`), lift, true);
+  const aPeak = peakOf(A, cores);
+  if (peakOf(B, cores) > aPeak) return { family: cells.family, A, B };
+
+  const heights = B.notes.map((note) =>
+    note.tone ? heightOf(note, cores[note.chord]) : -Infinity
+  );
+  const top = heights.indexOf(Math.max(...heights));
+  if (top < 0 || heights[top] === -Infinity) return { family: cells.family, A, B };
+  const notes = B.notes.map((note, k) => {
+    if (k !== top) return note;
+    const core = cores[note.chord];
+    return { ...note, tone: toneAt(core, stepRungs(core, aPeak, 1)) };
+  });
+  return { family: cells.family, A, B: { ...B, notes } };
 }
