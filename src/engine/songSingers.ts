@@ -6,10 +6,11 @@
 // writing a tune again. Nothing from songForm.ts at run time (songForm.ts will call this to lay the singers), so every
 // reader hands the song in.
 import { placeName } from './songMap';
-import { formFor, relanded, writeTune } from './tuneMaker';
-import type { Tune } from './tuneMaker';
+import { formFor, relanded, tuneBar, writeTune } from './tuneMaker';
+import type { Tune, TuneSection, TuneSinger } from './tuneMaker';
 import type { TuneCellName } from '../data/tuneTables';
-import type { Song, SongSection, Written } from '../types/song';
+import type { MelodyEvent } from '../types/Robot';
+import type { LaidSection, Song, SongSection, Written } from '../types/song';
 
 // ========================================
 // A SONG'S TUNES (spec §1.4, §4)
@@ -127,4 +128,31 @@ export function sectionTune(
     };
   }
   return undefined;
+}
+
+// ========================================
+// THE TUNE'S BAR ON A MEASURE (spec §1.6)
+// ========================================
+
+/**
+ * The bar a laid section's tune plays on `measure` (spec §1.6): `sung` is what the section sings (sectionTune),
+ * `section` its written progression and built chords, `laid` its first bar and its hold. The pass is
+ * `floor((measure − start) ÷ (chords × hold))` and its letter the form's; the chord and the bar inside it are counted
+ * as chordPlaceIn counts them; then tuneBar, in `singer`'s range and development. Empty before the section's first bar
+ * and past its form (an outro's later passes), and where the tune rests.
+ */
+export function tuneBarOn(
+  sung: SectionTune,
+  section: TuneSection,
+  laid: Pick<LaidSection, 'start' | 'hold'>,
+  measure: number,
+  singer?: TuneSinger
+): MelodyEvent[] {
+  const bar = measure - laid.start;
+  const chords = section.chords.length;
+  // Before the first bar the pass is negative, and a form has no letter there.
+  const letter = sung.form[Math.floor(bar / (chords * laid.hold))];
+  if (!letter) return [];
+  const at = { chord: Math.floor(bar / laid.hold) % chords, bar: bar % laid.hold, hold: laid.hold };
+  return tuneBar(sung.tune, letter, section, at, singer);
 }

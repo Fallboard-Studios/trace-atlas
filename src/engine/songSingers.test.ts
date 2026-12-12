@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
-import { sectionTune, songTunes } from './songSingers';
+import { sectionTune, songTunes, tuneBarOn } from './songSingers';
 import { setlistSize, songOf, songPlace } from './songForm';
 import { pitchClass } from './harmonySystem';
 import { placeName } from './songMap';
 import { chordOf } from './songWalks';
-import { coreTones, formFor, heightOf, landingsOf, writeTune } from './tuneMaker';
+import {
+  coreTones,
+  formFor,
+  heightOf,
+  ideaOnChords,
+  landingsOf,
+  tuneBar,
+  writeTune,
+} from './tuneMaker';
 import type { KeyName } from '../data/chordRoles';
+import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
 import { SIM_SEED_COORDS } from '../systems/lifecycleSim';
 import type { BuiltChord, SectionType, Song, SongSection, Written } from '../types/song';
 
@@ -279,4 +288,139 @@ describe('Task 12: sectionTune, what a section sings', () => {
     }
     expect(singing).toBeGreaterThan(30 * 4 * 2);
   }, 60_000);
+});
+
+describe('Task 13: tuneBarOn, the tune bar on a measure', () => {
+  const MID = { range: OCTAVE_REGISTERS.mid };
+  const song = songWith(sectionOf('verse', VERSE, 2), sectionOf('chorus', CHORUS, 3));
+  const chorus = song.sections[1];
+  const sung = sectionTune(WORLD, PLACE, song, 1)!;
+  const START = 100;
+  const barsOf = (hold: 1 | 2 | 4) =>
+    Array.from({ length: CHORUS.roles.length * hold * 3 }, (_, k) =>
+      tuneBarOn(sung, chorus, { start: START, hold }, START + k, MID)
+    );
+
+  it('the first bar of a chorus is the first bar of its first letter idea', () => {
+    expect(tuneBarOn(sung, chorus, { start: START, hold: 2 }, START, MID)).toEqual(
+      tuneBar(sung.tune, sung.form[0], chorus, { chord: 0, bar: 0, hold: 2 }, MID)
+    );
+    expect(tuneBarOn(sung, chorus, { start: START, hold: 2 }, START).length).toBeGreaterThan(0);
+  });
+
+  it('over three passes at a hold of 2, each pass is its letter idea chord by chord, two bars a chord', () => {
+    const bars = barsOf(2);
+    expect(sung.form).toHaveLength(3);
+    for (let pass = 0; pass < 3; pass++) {
+      CHORUS.roles.forEach((_, chord) => {
+        for (const bar of [0, 1]) {
+          expect(bars[pass * 8 + chord * 2 + bar]).toEqual(
+            tuneBar(sung.tune, sung.form[pass], chorus, { chord, bar, hold: 2 }, MID)
+          );
+        }
+      });
+    }
+    // Pass 3 ends home: its last chord is the home landing, then an empty bar.
+    const idea = sung.form[2] === 'B' ? sung.tune.B : sung.tune.A;
+    expect(sung.form[2]).toMatch(/[AB]/);
+    expect(bars[22]).toHaveLength(1);
+    expect(bars[22][0]).toMatchObject({ startStep: 1, sixteenths: 16 });
+    const home = tuneBar(
+      { ...sung.tune, A: { ...idea, notes: [] }, B: { ...idea, notes: [] } },
+      'A',
+      chorus,
+      { chord: 3, bar: 0, hold: 2 },
+      MID
+    );
+    expect(bars[22][0].noteIndex).toBe(home[0].noteIndex);
+    expect(bars[23]).toEqual([]);
+  });
+
+  it('nothing before the section first bar, or past its form', () => {
+    expect(tuneBarOn(sung, chorus, { start: START, hold: 1 }, START - 1, MID)).toEqual([]);
+    expect(tuneBarOn(sung, chorus, { start: START, hold: 1 }, START + 4 * 3, MID)).toEqual([]);
+  });
+
+  /** A section's bars as notes on its chords' slots: [chord, slot, slots, noteIndex, octave], hold undone. */
+  const onSlots = (hold: 1 | 2 | 4) =>
+    barsOf(hold).flatMap((events, k) => {
+      const chord = Math.floor(k / hold) % CHORUS.roles.length;
+      const pass = Math.floor(k / (hold * CHORUS.roles.length));
+      return events.map((e) => [
+        pass,
+        chord,
+        ((k % hold) * 16 + e.startStep - 1) / hold,
+        (e.sixteenths ?? 0) / hold,
+        e.noteIndex,
+        e.octave,
+      ]);
+    });
+
+  it('laid at a hold of 1 and at a hold of 2 the same section plays the same notes on the same slots', () => {
+    expect(onSlots(2)).toEqual(onSlots(1));
+  });
+
+  it('two choruses of one song voiced with other colours give the same core notes by letter on every bar', () => {
+    const plain = sectionOf('chorus', CHORUS, 3, {}, 1);
+    const rich = sectionOf('chorus', CHORUS, 3, {}, 2);
+    let compared = 0;
+    for (let k = 0; k < CHORUS.roles.length * 2 * 3; k++) {
+      const chord = Math.floor(k / 2) % CHORUS.roles.length;
+      const pass = Math.floor(k / 8);
+      const read = (s: SongSection) => ideaOnChords(sung.tune, sung.form[pass], s);
+      const core = (s: SongSection) =>
+        tuneBarOn(sung, s, { start: START, hold: 2 }, START + k, MID)
+          .filter((e) => {
+            const slot = ((k % 2) * 16 + e.startStep - 1) / 2;
+            return read(s).some((r) => r.chord === chord && r.slot === slot && !r.between);
+          })
+          .map((e) => `${e.startStep}:${s.chords[chord].notes[e.noteIndex]}${e.octave}`);
+      expect(core(rich)).toEqual(core(plain));
+      compared += core(plain).length;
+    }
+    expect(compared).toBeGreaterThan(10);
+  });
+
+  describe('the grid (spec §5.5)', () => {
+    it('every section that sings in the opener and setlist of the 121 grid worlds, at a hold of 1, 2 and 4: every event an index of 0 to 7, inside its bar', () => {
+      const misses: string[] = [];
+      let bars = 0;
+      for (const { x, y } of SIM_SEED_COORDS) {
+        const worldKey = `${x}:${y}`;
+        for (let songIndex = 0; songIndex <= setlistSize(worldKey); songIndex++) {
+          const s = songOf(worldKey, songIndex);
+          const place = songPlace(worldKey, songIndex);
+          s.sections.forEach((section, index) => {
+            const tune = sectionTune(worldKey, place, s, index);
+            if (!tune) return;
+            const chords = section.chords.length;
+            for (const hold of [1, 2, 4] as const) {
+              // Each letter's first pass: a later pass of the same letter plays the same bars.
+              const passes = [...new Set(tune.form)].map((letter) => tune.form.indexOf(letter));
+              for (const pass of passes) {
+                for (let k = 0; k < chords * hold; k++) {
+                  bars++;
+                  for (const e of tuneBarOn(
+                    tune,
+                    section,
+                    { start: 0, hold },
+                    pass * chords * hold + k,
+                    MID
+                  )) {
+                    const inside = e.startStep >= 1 && e.startStep + (e.sixteenths ?? 0) - 1 <= 16;
+                    const indexed =
+                      Number.isInteger(e.noteIndex) && e.noteIndex >= 0 && e.noteIndex <= 7;
+                    if (!inside || !indexed)
+                      misses.push(`${worldKey} song ${songIndex} section ${index} hold ${hold}`);
+                  }
+                }
+              }
+            }
+          });
+        }
+      }
+      expect(misses).toEqual([]);
+      expect(bars).toBeGreaterThan(121 * 100);
+    }, 120_000);
+  });
 });
