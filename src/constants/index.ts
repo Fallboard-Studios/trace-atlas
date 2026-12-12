@@ -316,6 +316,42 @@ export const SLOT_ORDER_ODDS = { rootFifth: 0.15, upper: 0.4 } as const;
 export const BACK_KEPT_ODDS = 0.5;
 
 // ========================================
+// THE TUNE (roadmap 103; docs/specs/THE_SINGER.md §7.3)
+// ========================================
+// First cuts, each Claude's; Gate T strikes or moves them. A slot is a sixteenth of a chord, whatever the tempo
+// (§1.3); a rung is a step along a chord's four core tones laid octave on octave (§1.4).
+/** Slots a chord (§1.3): a written note is 2, 4, 6 or 8 of them, on an even slot (tuneTables.ts's cells). */
+export const TUNE_SLOTS_PER_CHORD = 16;
+/** An idea's first note (§1.4, rule 1), laid end to end on one draw: the first chord's third (or fourth), its fifth,
+ *  its root. */
+export const TUNE_START_ODDS = [0.5, 0.35, 0.15] as const;
+/** A move from the note before (§1.4, rules 2 and 5), laid end to end on one draw, each row in the order one rung
+ *  down, the same rung, one up, two down, two up. The figure's sits still; the climb's leans up. */
+export const TUNE_MOVE_ODDS = {
+  figure: [0.3, 0.2, 0.3, 0.1, 0.1],
+  climb: [0.15, 0.15, 0.5, 0.05, 0.15],
+} as const;
+/** The window (§1.4, rule 6): no note more than `under` semitones under an idea's first note or `over` over it. */
+export const TUNE_WINDOW = { under: 7, over: 12 } as const;
+/** The half close (§1.4, rule 4): the first phrase's last chord is quiet for its last this many slots. */
+export const TUNE_HALF_CLOSE_SLOTS = 4;
+/** The landing (§1.4, rule 8): one note on the last chord's first slot this many slots long; the rest of the chord is
+ *  the breath. */
+export const TUNE_LANDING_SLOTS = 8;
+/** A between note (§1.4, rule 7): the odds one is marked where two neighbours in a chord are TUNE_BETWEEN_GAP_MIN
+ *  semitones or more apart and the first is TUNE_BETWEEN_FROM_SLOTS slots or longer. It takes the first's last two
+ *  slots. */
+export const TUNE_BETWEEN_ODDS = 0.6;
+export const TUNE_BETWEEN_GAP_MIN = 3;
+export const TUNE_BETWEEN_FROM_SLOTS = 4;
+/** B's first note, this many rungs over A's (§1.4). */
+export const TUNE_B_LIFT_RUNGS = 2;
+/** A flat idea (§1.4, rule 9): one whose body and home landing span under TUNE_SPAN_MIN semitones is drawn again,
+ *  up to TUNE_REDRAWS_MAX times, then kept and marked. */
+export const TUNE_SPAN_MIN = 5;
+export const TUNE_REDRAWS_MAX = 20;
+
+// ========================================
 // HOW BUSY (docs/specs/HOW_BUSY.md §7.3)
 // ========================================
 // First cuts, each Claude's unless marked Crawford's; that spec's Gate A measures them.
