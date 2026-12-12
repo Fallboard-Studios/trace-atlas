@@ -5,6 +5,7 @@ import {
   coreTones,
   heightOf,
   ideaBody,
+  landingsOf,
   nearestCore,
   rungsBetween,
   stepRungs,
@@ -179,6 +180,7 @@ const draws = (...list: number[]) => {
 const heightIn = (note: TuneNote, cores: readonly (readonly number[])[]) =>
   heightOf(note, cores[note.chord]);
 const firstPhraseOf = (w: Written) => Math.ceil((w.roles.length - 1) / 2);
+const pcOf = (h: number) => ((h % 12) + 12) % 12;
 
 /** The sweep's progressions: four, five and six chords, each in every key in turn. */
 const SWEEP_ROLES = ['I vi7 IV V', 'I iii7 vi7 IV V', 'I ii7 V vi7 IV V'];
@@ -422,5 +424,84 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
       expect(heightIn(n, cores)).toBeGreaterThanOrEqual(12 - TUNE_WINDOW.under);
       expect(heightIn(n, cores)).toBeLessThanOrEqual(12 + TUNE_WINDOW.over);
     }
+  });
+});
+
+describe('Task 4: landingsOf, rule 8', () => {
+  const homeIn = (roles: string, before: number, first = before) => {
+    const w = written('C', roles);
+    const cores = coresOf(w);
+    const { home, air } = landingsOf(w, before, first);
+    return {
+      home: heightIn(home, cores),
+      air: heightIn(air, cores),
+      cores,
+      homeNote: home,
+      airNote: air,
+    };
+  };
+
+  it('in C, home on … I is C, on … IV C, on … V G, on … ii7 D (its triad holds none of C, E and G)', () => {
+    expect(homeIn('V I', C).home).toBe(C);
+    expect(homeIn('I IV', C).home).toBe(C);
+    expect(homeIn('I V', G).home).toBe(G);
+    expect(homeIn('I ii7', D).home).toBe(D);
+  });
+
+  it('in another key: home on … I in A is A, on … V in Eb Bb', () => {
+    const inA = written('A', 'V I');
+    expect(pcOf(heightOf(landingsOf(inA, A, A).home, coresOf(inA)[1]))).toBe(A);
+    const inEb = written('Eb', 'I V');
+    expect(pcOf(heightOf(landingsOf(inEb, 10, 10).home, coresOf(inEb)[1]))).toBe(10);
+  });
+
+  it('home takes the octave nearest the note before, the one at or under it on a tie', () => {
+    expect(homeIn('V I', G, 0).home).toBe(12);
+    expect(homeIn('V I', 6, 0).home).toBe(C);
+    expect(homeIn('V I', D, 0).home).toBe(C);
+    expect(homeIn('V I', -5, 0).home).toBe(C);
+    // From -7 the C at -12 is nearer, but under the window: the C at 0 is taken.
+    expect(homeIn('V I', -7, 0).home).toBe(C);
+    expect(homeIn('V I', -7, -7).home).toBe(-12);
+  });
+
+  it('the landing in the air is the nearer of the first colour and the fifth, never home', () => {
+    // … I in C: the colour is D, the fifth G.
+    expect(homeIn('V I', E, 0).air).toBe(D);
+    expect(homeIn('V I', A, 0).air).toBe(G);
+    // … IV in C, where home is the chord's fifth (C): the first colour (G) whatever is nearer.
+    const iv = homeIn('I IV', C, 0);
+    expect(iv.home).toBe(C);
+    expect(pcOf(iv.air)).toBe(G);
+    for (const before of [-7, -3, 0, 2, 4, 7, 9, 12]) {
+      for (const roles of ['V I', 'I IV', 'I V', 'I ii7', 'I vi7', 'I iii7', 'I bVII', 'I Isus']) {
+        const got = homeIn(roles, before, 0);
+        expect(pcOf(got.air)).not.toBe(pcOf(got.home));
+        expect([1, 3]).toContain(got.airNote.tone?.place);
+      }
+    }
+  });
+
+  it('each landing is one note of 8 slots on slot 0 of the last chord, inside the window', () => {
+    for (const before of [-7, -5, 0, 5, 9, 12]) {
+      for (const roles of ['V I', 'I IV', 'I V', 'I ii7', 'I vi7 IV V', 'ii7 V7 I']) {
+        const got = homeIn(roles, before, 0);
+        for (const [note, h] of [
+          [got.homeNote, got.home],
+          [got.airNote, got.air],
+        ] as const) {
+          expect(note.chord).toBe(roles.split(' ').length - 1);
+          expect(note.slot).toBe(0);
+          expect(note.slots).toBe(8);
+          expect(h).toBeGreaterThanOrEqual(-TUNE_WINDOW.under);
+          expect(h).toBeLessThanOrEqual(TUNE_WINDOW.over);
+        }
+      }
+    }
+  });
+
+  it('where the nearest octave is outside the window, the other is taken', () => {
+    // From the top of the window (12), D on … ii7 is nearest at 14, over it: the D at 2 is taken.
+    expect(homeIn('I ii7', 12, 0).home).toBe(D);
   });
 });

@@ -9,9 +9,10 @@
 import alea from 'alea';
 
 import { concrete, pick } from './chordWalk';
-import { chordTones } from './harmonySystem';
+import { chordTones, pitchClass } from './harmonySystem';
 import {
   TUNE_HALF_CLOSE_SLOTS,
+  TUNE_LANDING_SLOTS,
   TUNE_MOVE_ODDS,
   TUNE_SLOTS_PER_CHORD,
   TUNE_START_ODDS,
@@ -284,4 +285,58 @@ export function ideaBody(
     slots: p.slots,
     tone: toneAt(cores[p.chord], p.height),
   }));
+}
+
+// ========================================
+// THE TWO LANDINGS (spec §1.4, rule 8)
+// ========================================
+
+/** The height of pitch class `pc` nearest `before` inside [low, high], the lower on a tie; where the nearest is
+ *  outside, the next nearest. The window is nineteen semitones wide, so some octave always fits. */
+function octaveNear(pc: number, before: number, low: number, high: number): number {
+  const under = pc + 12 * Math.floor((before - pc) / 12);
+  const heights = [-2, -1, 0, 1, 2].map((k) => under + 12 * k);
+  heights.sort((a, b) => Math.abs(a - before) - Math.abs(b - before) || a - b);
+  return heights.find((h) => h >= low && h <= high) ?? heights[0];
+}
+
+/**
+ * An idea's two landings on the last chord of `written` (spec §1.4, rule 8), `before` the note before (the body's
+ * last; with no body, the first note) and the window counted from `first`, the idea's first note. Each is one note on
+ * slot 0, TUNE_LANDING_SLOTS long, so the chord's second half is the breath.
+ *
+ * - Home: of the chord's root, third (or fourth) and fifth, the key's tonic, else the key's third, else its fifth;
+ *   where the triad holds none of them, the chord's root.
+ * - In the air: the chord's first colour or its fifth, whichever is nearer `before` (the lower on a tie); never the
+ *   note home takes, so where home is the fifth, the first colour.
+ *
+ * Each in the octave nearest `before`, at or under it on a tie, inside the window.
+ */
+export function landingsOf(
+  written: Written,
+  before: number,
+  first: number = before
+): { home: TuneNote; air: TuneNote } {
+  const chord = written.roles.length - 1;
+  const core = coreTones(written.roles[chord], written.key);
+  const tonic = pitchClass(written.key);
+  const low = first - TUNE_WINDOW.under;
+  const high = first + TUNE_WINDOW.over;
+  const triad = [0, 2, 1] as const;
+  const homePlace =
+    [tonic, tonic + 4, tonic + 7]
+      .map((pc) => triad.find((place) => core[place] === pc % 12))
+      .find((place) => place !== undefined) ?? 0;
+  const homeHeight = octaveNear(core[homePlace], before, low, high);
+  const airs = (homePlace === 1 ? [3] : [3, 1]).map((place) =>
+    octaveNear(core[place], before, low, high)
+  );
+  airs.sort((a, b) => Math.abs(a - before) - Math.abs(b - before) || a - b);
+  const note = (height: number): TuneNote => ({
+    chord,
+    slot: 0,
+    slots: TUNE_LANDING_SLOTS,
+    tone: toneAt(core, height),
+  });
+  return { home: note(homeHeight), air: note(airs[0]) };
 }
