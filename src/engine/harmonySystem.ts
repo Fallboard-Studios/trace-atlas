@@ -45,6 +45,11 @@ export const PLAIN_FLATS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A'
 const mod12 = (n: number) => ((n % 12) + 12) % 12;
 const mod7 = (n: number) => ((n % 7) + 7) % 7;
 
+/** Pitch class `pc`'s plain name on `key`'s side: sharps in G, D, A, E and B, flats in the rest and C. */
+export function plainName(pc: number, key: KeyName): string {
+  return (SHARP_KEYS.includes(key) ? PLAIN_SHARPS : PLAIN_FLATS)[mod12(pc)];
+}
+
 /** Pitch class `pc` named by the letter `steps` above `letter` (an index into LETTERS), the accidental following. */
 function nameAt(letter: number, steps: number, pc: number): string {
   const name = LETTERS[(letter + steps) % 7];
@@ -223,7 +228,7 @@ function passingOf(quality: Quality, rootPc: number, rootLetter: number, played:
     .map((pc) => {
       const steps = diatonic ? mod7(degreeIn(pc, keyPc) - degreeIn(rootPc, keyPc)) : INTERVAL_STEPS[mod12(pc - rootPc)];
       const spelt = nameAt(rootLetter, steps, pc);
-      const name = isClean([spelt]) ? spelt : (SHARP_KEYS.includes(key) ? PLAIN_SHARPS : PLAIN_FLATS)[pc];
+      const name = isClean([spelt]) ? spelt : plainName(pc, key);
       const rubs = played.some((other) => mod12(other - pc) === 1 || mod12(pc - other) === 1);
       return { name, pc, passing: true, rubs };
     });

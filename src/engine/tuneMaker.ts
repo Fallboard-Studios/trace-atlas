@@ -63,6 +63,12 @@ export function coreTones(role: string, key: KeyName): number[] {
     .map((tone) => tone.pc);
 }
 
+/** Each chord's core tones in `written` (coreTones), in order: a note on paper reads its height on
+ *  `cores[note.chord]`. */
+export function coresOf(written: Written): number[][] {
+  return written.roles.map((role) => coreTones(role, written.key));
+}
+
 /** The ladder notes of `core` in the octave of `height` and the one either side, low to high. */
 function ladderAround(core: readonly number[], height: number): number[] {
   const base = 12 * Math.floor(height / 12);
@@ -201,7 +207,7 @@ export function ideaBody(
   from?: number,
   climbs = false
 ): TuneNote[] {
-  const cores = written.roles.map((role) => coreTones(role, written.key));
+  const cores = coresOf(written);
   const bodyChords = written.roles.length - 1;
   if (bodyChords < 1) return [];
   const firstPhrase = Math.ceil(bodyChords / 2);
@@ -406,7 +412,7 @@ function tryIdea(
   from: number | undefined,
   climbs: boolean
 ): Idea {
-  const cores = written.roles.map((role) => coreTones(role, written.key));
+  const cores = coresOf(written);
   const body = ideaBody(written, cell, rand, from, climbs);
   const first =
     body.length > 0
@@ -477,7 +483,7 @@ export function writeTune(
   stream: string,
   taken: readonly TuneCellName[] = []
 ): Tune {
-  const cores = written.roles.map((role) => coreTones(role, written.key));
+  const cores = coresOf(written);
   const cells = tuneCells(stream, taken);
   const A = writeIdea(written, cells.A, alea(`${stream}:A`));
   const aFirst = A.notes[0] ?? A.landing.home;
@@ -506,7 +512,7 @@ export function writeTune(
  * the tune's chords but its last.
  */
 export function relanded(tune: Tune, written: Written): Tune {
-  const cores = written.roles.map((role) => coreTones(role, written.key));
+  const cores = coresOf(written);
   const again = (idea: Idea): Idea => {
     const first = idea.notes[0] ?? idea.landing.home;
     const firstHeight = heightOf(first, cores[first.chord]);

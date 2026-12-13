@@ -6,13 +6,13 @@
 // line a section saying what it sings. Read from songOf and songSingers.ts, nothing else: no store, no clock, no
 // BeatClock, no Tone. Built as the chord sweep is (chordSweep.ts); the report is tuneSweepReport.ts's and
 // scripts/sketch/tunes.harness.ts prints it.
-import { pitchClass, PLAIN_FLATS, PLAIN_SHARPS } from '../engine/harmonySystem';
+import { pitchClass, plainName } from '../engine/harmonySystem';
 import { setlistSize, songOf, songPlace } from '../engine/songForm';
-import { sectionTune, songTunes, tuneBarOn } from '../engine/songSingers';
+import { sectionTune, songTunes, TUNE_TYPES, tuneBarOn } from '../engine/songSingers';
 import type { SectionTune, TuneType } from '../engine/songSingers';
-import { ideaOnChords } from '../engine/tuneBars';
+import { ideaOnChords, paperOf, pcOfHeight } from '../engine/tuneBars';
 import type { TuneSection } from '../engine/tuneBars';
-import { coreTones, heightOf, rungsBetween } from '../engine/tuneMaker';
+import { coresOf, coreTones, heightOf, rungsBetween } from '../engine/tuneMaker';
 import type { Idea, Tune, TuneNote } from '../engine/tuneMaker';
 import {
   DEFAULT_NOTE_OCTAVE,
@@ -151,27 +151,28 @@ export interface TuneSweepWorld {
   songs: TuneSweepSong[];
 }
 
-/** The tune types in the order a song's rows give them. */
-const TUNE_TYPES: readonly TuneType[] = ['verse', 'chorus', 'bridge'];
-
 /** The positions of a chord: two slots each. */
 const POSITIONS = TUNE_SLOTS_PER_CHORD / 2;
-
-/** The keys whose plain names are sharps (harmonySystem's SHARP_KEYS: the rest are flats). */
-const SHARP_KEYS: readonly string[] = ['G', 'D', 'A', 'E', 'B'];
 
 /** A note's name and octave: its pitch class as `section`'s chord `chord` spells it (the plain name on the key's side
  *  where the chord does not hold it), and its octave, the name's own (C to B). */
 function nameOf(section: TuneSection, chord: number, height: number): string {
-  const pc = ((height % 12) + 12) % 12;
+  const pc = pcOfHeight(height);
   const spelt = section.chords[chord]?.notes.find((note) => pitchClass(note) === pc);
-  const plain = SHARP_KEYS.includes(section.written.key) ? PLAIN_SHARPS : PLAIN_FLATS;
-  return `${spelt ?? plain[pc]}${Math.floor(height / 12)}`;
+  return `${spelt ?? plainName(pc, section.written.key)}${Math.floor(height / 12)}`;
+}
+
+/** The octaves the sweep moves every note of `tune` on `cores` (its written progression's), so A's first note sits in
+ *  octave DEFAULT_NOTE_OCTAVE, the octave a wide range sings it in (tuneBars's octaveShift); B keeps its height
+ *  against A. The rows and the reads count heights so. */
+function aFirstShift(tune: Tune, cores: readonly (readonly number[])[]): number {
+  const aFirst = tune.A.notes[0] ?? tune.A.landing.home;
+  return DEFAULT_NOTE_OCTAVE - Math.floor(heightOf(aFirst, cores[aFirst.chord]) / 12);
 }
 
 /** The tone a home landing takes: the key's tonic, third or fifth by its pitch class, else the chord's root. */
 function homeTone(written: Written, height: number): LandingTone {
-  const step = (((height - pitchClass(written.key)) % 12) + 12) % 12;
+  const step = pcOfHeight(height - pitchClass(written.key));
   if (step === 0) return 'tonic';
   if (step === 4) return 'third';
   return step === 7 ? 'fifth' : 'root';
@@ -186,7 +187,7 @@ function ideaRow(
 ): TuneSweepIdea {
   const idea: Idea = tune[letter];
   const { written, chords } = section;
-  const cores = written.roles.map((role) => coreTones(role, written.key));
+  const cores = coresOf(written);
   const heightIn = (note: TuneNote) => heightOf(note, cores[note.chord]) + 12 * shift;
 
   // The between notes as the section's chords fill them, in order.
@@ -251,13 +252,10 @@ function ideaRow(
 /**
  * A tune row (§1.14): `tune`, the tune of `type`, read on `section`, the type's first section that is no connector
  * (its written progression and its built chords: its chords' names and spellings, and the notes its between notes
- * take). Every note is moved so A's first note sits in octave DEFAULT_NOTE_OCTAVE, the octave a wide range sings it in
- * (tuneBars's octaveShift); B keeps its height against A.
+ * take). Every note is moved so A's first note sits in octave DEFAULT_NOTE_OCTAVE (aFirstShift).
  */
 export function tuneRow(type: TuneType, tune: Tune, section: TuneSection): TuneSweepTune {
-  const cores = section.written.roles.map((role) => coreTones(role, section.written.key));
-  const aFirst = tune.A.notes[0] ?? tune.A.landing.home;
-  const shift = DEFAULT_NOTE_OCTAVE - Math.floor(heightOf(aFirst, cores[aFirst.chord]) / 12);
+  const shift = aFirstShift(tune, coresOf(section.written));
   return {
     type,
     written: { key: section.written.key, roles: [...section.written.roles] },
@@ -282,18 +280,13 @@ const HOLDS = [1, 2, 4] as const;
 export function sectionRead(sung: SectionTune, section: TuneSection): TuneSweepSectionRead {
   const { tune, form } = sung;
   const { written, chords } = section;
-  const cores = written.roles.map((role) => coreTones(role, written.key));
-  const aFirst = tune.A.notes[0] ?? tune.A.landing.home;
-  const shift = DEFAULT_NOTE_OCTAVE - Math.floor(heightOf(aFirst, cores[aFirst.chord]) / 12);
+  const cores = coresOf(written);
+  const shift = aFirstShift(tune, cores);
   const heightIn = (note: TuneNote) => heightOf(note, cores[note.chord]) + 12 * shift;
 
-  /** A letter's notes on paper, its landing last (tuneMaker's paperOf), and as read on the section's chords. */
-  const paperOf = (letter: string): TuneNote[] => {
-    const idea = letter.toLowerCase() === 'b' ? tune.B : tune.A;
-    return [...idea.notes, letter === letter.toUpperCase() ? idea.landing.home : idea.landing.air];
-  };
+  // Each letter's notes on paper, its landing last, and as read on the section's chords.
   const letters = [...new Set(form)];
-  const papers = new Map(letters.map((letter) => [letter, paperOf(letter)]));
+  const papers = new Map(letters.map((letter) => [letter, paperOf(tune, letter)]));
   const reads = new Map(letters.map((letter) => [letter, ideaOnChords(tune, letter, section)]));
 
   /** The written note event `e` of chord `chord`'s bar `inChord` came from, at `hold`. */
@@ -361,7 +354,7 @@ export function sectionRead(sung: SectionTune, section: TuneSection): TuneSweepS
       .get(letter)!
       .filter((note) => {
         if (!note.tone) return false;
-        const pc = pcOf(heightIn(note));
+        const pc = pcOfHeight(heightIn(note));
         return !chords[note.chord].notes.some((spelt) => pitchClass(spelt) === pc);
       })
       .map((note) => ({
@@ -502,8 +495,6 @@ const soundedNotes = (idea: TuneSweepIdea) =>
 /** The first phrase's chords (§1.4): the first half of the body, rounded up. */
 const firstPhraseOf = (written: Written) => Math.ceil((written.roles.length - 1) / 2);
 
-const pcOf = (height: number) => ((height % 12) + 12) % 12;
-
 /** Each section line's events at every hold, with the line, the bar and the hold. */
 const eventsOf = (song: TuneSweepSong) =>
   song.sections.flatMap((line) =>
@@ -572,7 +563,7 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
     ideasOf(song).flatMap(({ tune, letter, idea }) =>
       soundedNotes(idea).flatMap((note) => {
         const core = coreTones(tune.written.roles[note.chord], tune.written.key);
-        if (core.includes(pcOf(note.height!))) return [];
+        if (core.includes(pcOfHeight(note.height!))) return [];
         const chord = idea.chords[note.chord].name;
         return [
           {

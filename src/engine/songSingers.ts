@@ -25,7 +25,7 @@ export type TuneType = 'verse' | 'chorus' | 'bridge';
 
 /** The tune types in the order their cells are chained: a verse's A cell is not the chorus's, nor either the
  *  bridge's. */
-const TUNE_TYPES: readonly TuneType[] = ['verse', 'chorus', 'bridge'];
+export const TUNE_TYPES: readonly TuneType[] = ['verse', 'chorus', 'bridge'];
 
 /** The section of `type` a tune is written from: the song's first that is no connector. */
 const firstOf = (song: Song, type: TuneType): SongSection | undefined =>

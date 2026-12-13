@@ -4,7 +4,7 @@
 // Pure: a tune that tuneMaker.ts wrote, read on a section's built chords (each note a slot of its chord, 0 to 7, never a
 // pitch string: CLAUDE.md, Melody Logic), developed calmer or busier, put in a singer's octaves and cut into a bar's
 // events. It knows no song, no robot, no store and no clock.
-import { coreTones, heightOf, sounded } from './tuneMaker';
+import { coresOf, heightOf, sounded } from './tuneMaker';
 import type { Idea, Tune, TuneNote } from './tuneMaker';
 import { pitchClass } from './harmonySystem';
 import {
@@ -37,13 +37,14 @@ export interface ReadNote {
 
 /** The idea a letter sings (`a`, `A` idea A; `b`, `B` idea B) and its notes on paper, its landing last: a capital the
  *  home landing, a small letter the one in the air. */
-function paperOf(tune: Tune, letter: string): TuneNote[] {
+export function paperOf(tune: Tune, letter: string): TuneNote[] {
   const idea = letter.toLowerCase() === 'b' ? tune.B : tune.A;
   const capital = letter === letter.toUpperCase();
   return [...idea.notes, capital ? idea.landing.home : idea.landing.air];
 }
 
-const pcOfHeight = (height: number) => ((height % 12) + 12) % 12;
+/** A height's pitch class, 0 (C) to 11 (B), a height under C0 counted too. */
+export const pcOfHeight = (height: number) => ((height % 12) + 12) % 12;
 
 /**
  * Paper notes read on `section`'s chords (spec §1.6). A core note is the first slot of its chord that holds its pitch
@@ -53,7 +54,7 @@ const pcOfHeight = (height: number) => ((height % 12) + 12) % 12;
  */
 function readOn(paper: readonly TuneNote[], section: TuneSection): ReadNote[] {
   const { written, chords } = section;
-  const cores = written.roles.map((role) => coreTones(role, written.key));
+  const cores = coresOf(written);
   const height = (note: TuneNote) => heightOf(note, cores[note.chord]);
   const read: ReadNote[] = [];
   paper.forEach((note, i) => {
@@ -229,7 +230,7 @@ export function tuneChanges(
   written: Written
 ): { calm: number; busy: number } {
   const paper = paperOf(tune, letter);
-  const cores = written.roles.map((role) => coreTones(role, written.key));
+  const cores = coresOf(written);
   return { calm: calmChanges(paper).length, busy: busyChanges(paper, cores).length };
 }
 
@@ -259,7 +260,7 @@ const octaveOf = (height: number) => Math.floor(height / 12);
  * (Claude's reading; the plan's Task 10). One shift for the tune, so both ideas and both landings move together.
  */
 function octaveShift(tune: Tune, written: Written, range: readonly [number, number]): number {
-  const cores = written.roles.map((role) => coreTones(role, written.key));
+  const cores = coresOf(written);
   const heightIn = (note: TuneNote) => heightOf(note, cores[note.chord]);
   const firstOf = (idea: Idea) => heightIn(idea.notes[0] ?? idea.landing.home);
   const aFirst = octaveOf(firstOf(tune.A));
@@ -365,7 +366,7 @@ export function tuneBar(
   singer?: TuneSinger
 ): MelodyEvent[] {
   const paper = paperOf(tune, letter);
-  const cores = section.written.roles.map((role) => coreTones(role, section.written.key));
+  const cores = coresOf(section.written);
   const developedPaper = developed(
     paper,
     cores,
