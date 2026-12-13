@@ -494,6 +494,13 @@ describe('Task 4: landingsOf, rule 8', () => {
     }
   });
 
+  it('on a tie the landing in the air takes the lower of the first colour and the fifth', () => {
+    // … bVI in C is Ab, Eb, C, G: home is its third (C), the colour G and the fifth Eb are four apart, so a note
+    // before can sit midway. From F (5): Eb at 3 and G at 7, Eb the lower. From B (-1): G at -5 and Eb at 3, G the lower.
+    expect(homeIn('I bVI', F, 0).air).toBe(3);
+    expect(homeIn('I bVI', -1, 0).air).toBe(-5);
+  });
+
   it('each landing is one note of 8 slots on slot 0 of the last chord, inside the window', () => {
     for (const before of [-7, -5, 0, 5, 9, 12]) {
       for (const roles of ['V I', 'I IV', 'I V', 'I ii7', 'I vi7 IV V', 'ii7 V7 I']) {
