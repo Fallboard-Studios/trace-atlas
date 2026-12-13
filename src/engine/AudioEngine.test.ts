@@ -7930,7 +7930,6 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       const { currentSongBands, getBand } = await import('../data/bands/loadingContext');
       const roster = robots.map((r) => ({
         id: r.id,
-        range: r.octaveRange as [number, number],
         floor: developmentOptionsOf(r as never, getBand('bpm').max).floor,
       }));
       const sungOn = (measure: number) => {

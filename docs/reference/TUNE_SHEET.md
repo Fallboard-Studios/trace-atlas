@@ -125,6 +125,7 @@ The tune block of `constants/index.ts`, first cuts each (the spec's §7.3):
 | `TUNE_BETWEEN_FROM_SLOTS` | 4 | The length the first of the two must have; the between note takes its last two slots |
 | `TUNE_B_LIFT_RUNGS` | 2 | B's first note, this many rungs over A's |
 | `TUNE_SPAN_MIN` | 5 | An idea whose body and home landing span fewer semitones is flat (rule 9) |
+| `TUNE_OCTAVES` | 3 to 6 | The octaves a singer sings its tune in, whatever its own range (yours) |
 | `TUNE_REDRAWS_MAX` | 20 | A flat idea is drawn again up to this many times, then kept and marked `flat` |
 
 ## How an idea is written
@@ -163,8 +164,11 @@ its chord that holds it: every voicing holds all four core tones, so a tune's bo
 its type. A between note becomes a slot whose note lies strictly between its neighbours, the nearest the middle; with
 none, it is not sung. So a richer chord gives the tune more passing notes, and a plain one (an intro at one colour)
 fewer. **In bars:** slot `s` falls in the chord's bar `floor(s × hold ÷ 16)` on step `(s × hold) mod 16 + 1`.
-**In a singer's octave:** the shift that puts the window inside the singer's range with the first note nearest octave
-4; where none does, the shift that leaves the fewest notes outside, and a note still outside sounds an octave in.
+**In a singer's octave:** a singer sings in octaves 3 to 6 (`TUNE_OCTAVES`, yours at Gate T), whatever its own Octave
+Min and Max. The shift is the one that puts the window inside them with the first note nearest octave 4; a tune of two
+octaves always fits, so A's first note sounds in octave 4 and no note is folded. (`tuneBar` still takes any range:
+where the window does not fit, the shift that leaves the fewest notes outside, and a note still outside sounds an
+octave in.)
 
 ## Reading the sweep
 
@@ -283,7 +287,8 @@ On the dev server (`npm run dev`) only, like every `pin=` part: a production bui
 saved, linked or shown. `<n>` is a robot's number in the roster, 1 the first, up to 12. Add it to the world's link and
 reload.
 
-- **Robot `n` sings the tune of every section that sings one, as written,** on every bar it is out by today's cast.
+- **Robot `n` sings the tune of every section that sings one, as written, in octaves 3 to 6** (whatever its own
+  range), on every bar it is out by today's cast.
   Where it is not out, it sings nothing; where the tune rests, it rests. Its chairs follow it, as any lead's bar is
   followed. Nothing else changes: no casting, no room, no lift, no development.
 - **It goes with the other parts,** separated by commas: `pin=section:3,sing:1` opens on the third section and sings

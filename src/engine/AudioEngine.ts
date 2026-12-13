@@ -1003,9 +1003,9 @@ const NO_SUNG: ReadonlyMap<string, SungBar> = new Map();
 /**
  * The sung bars of `measure` in the section `at` lays (docs/specs/THE_SINGER.md §1.13, the `tune` slice): sungBarsOn on
  * the song as chordAt reads it (songOf at the world's key, under the pin and the installed theme's song bands), its
- * place, the laid section and the roster in order, each robot with its octave range and its development floor; each bar
- * through sungBarOf. A bar is known by its events, so two different bars never share a key (a chair keeps its moved bar
- * under it) and the same bar sung again is the same key.
+ * place, the laid section and the roster in order, each robot with its development floor (a singer sings in
+ * TUNE_OCTAVES, whatever its own range); each bar through sungBarOf. A bar is known by its events, so two different
+ * bars never share a key (a chair keeps its moved bar under it) and the same bar sung again is the same key.
  */
 function sungOnMeasure(measure: number, at: SongState, place: number, world: ActiveWorld): ReadonlyMap<string, SungBar> {
   const pin = getSongPin();
@@ -1013,7 +1013,6 @@ function sungOnMeasure(measure: number, at: SongState, place: number, world: Act
   const bpmTop = getBand('bpm').max;
   const roster = world.roster.map((robot) => ({
     id: robot.id,
-    range: robot.octaveRange,
     floor: developmentOptionsOf(robot, bpmTop).floor,
   }));
   const bars = sungBarsOn({ worldKey: world.worldKey, place, song }, at.section, measure, roster, pin);

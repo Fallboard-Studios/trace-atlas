@@ -740,11 +740,12 @@ the last letter of that section's form, once, its landings worked out again on t
   struck again on the next bar's first step. Each event carries its `noteIndex`, `octave` and `sixteenths`, no rest and
   no mark; its id is `tune:<letter>:<chord>:<bar>:<k>`. A tune's note is a slot of the chord of the measure it sounds
   in, like every melody's: Melody Logic holds.
-- **In an octave.** With a `singer` (`TuneSinger`: its octave range), the whole tune moves by one octave shift: the
-  shift that puts A's and B's windows inside the range with A's first note nearest octave 4; where none does (about
-  one tune in five spans four octave numbers, past a seeded range's three), the shift that leaves the fewest notes
-  outside, and a note still outside sounds an octave in. With no singer the tune keeps its own octaves (the sweep reads
-  it so).
+- **In an octave.** With a `singer` (`TuneSinger`: the octaves it sings in), the whole tune moves by one octave shift:
+  the shift that puts A's and B's windows inside the range with A's first note nearest octave 4; where none does, the
+  shift that leaves the fewest notes outside, and a note still outside sounds an octave in. A singer sings in
+  `TUNE_OCTAVES` (3 to 6, his at Gate T), whatever its own Octave Min and Max; a tune spans two octaves at most, so
+  there A's first note always sounds in octave 4 and nothing folds. With no singer the tune keeps its own octaves (the
+  sweep reads it so).
 - **On a measure.** `tuneBarOn(sung, section, laid, measure, singer?)` finds the pass, its letter, the chord and the bar
   inside it from the laid section's first bar and hold, as `chordPlaceIn` counts them, and calls `tuneBar`. It is
   empty before the section and past its form, and where the tune rests.
@@ -764,7 +765,7 @@ singer's position from the song is a later slice.
 ### Under the switch
 
 With `pin=sing:<n>`, `sungBarsOn(world, laid, measure, roster, pin)` gives robot `n` of the roster (in order, 1 the
-first) the tune's bar, at position 0 in its own octave range and floor, on every bar it is out (`outOn`) in a section
+first) the tune's bar, at position 0 in `TUNE_OCTAVES` and at its own floor, on every bar it is out (`outOn`) in a section
 that sings a tune, and an empty bar where the tune rests: nobody else, and nobody with no pin. The engine works it out
 once a measure, on the measure's read (`MeasureRead.sung`, by robot id, each bar built by `sungBarOf` and known by its
 events), and `entriesForStep` plays a robot's **sung bar first**, before its seat's and its own (`melodyRegistry.ts`).
@@ -800,7 +801,7 @@ entry is at level 0 and unaccented. With no `sing` part the world plays as it di
   more than one away: in the three-octave registers a melody that started at an edge leapt straight to the other edge and never
   played the middle (a hollow note cloud), one that started in the middle never jumped, and a two-octave range never jumped.
 - The tune (`src/constants/index.ts`; roadmap 103, first cuts for Gate T): `TUNE_SLOTS_PER_CHORD = 16`,
-  `TUNE_START_ODDS`, `TUNE_MOVE_ODDS`, `TUNE_WINDOW`, `TUNE_SPAN_MAX = 24` (his), `TUNE_HALF_CLOSE_SLOTS = 4`, `TUNE_LANDING_SLOTS = 8`,
+  `TUNE_START_ODDS`, `TUNE_MOVE_ODDS`, `TUNE_WINDOW`, `TUNE_SPAN_MAX = 24` and `TUNE_OCTAVES = [3, 6]` (his), `TUNE_HALF_CLOSE_SLOTS = 4`, `TUNE_LANDING_SLOTS = 8`,
   `TUNE_BETWEEN_ODDS = 0.6`, `TUNE_BETWEEN_GAP_MIN = 3`, `TUNE_BETWEEN_FROM_SLOTS = 4`, `TUNE_B_LIFT_RUNGS = 2`,
   `TUNE_SPAN_MIN = 5`, `TUNE_REDRAWS_MAX = 20`; each, with the cells and forms, on
   [the tune sheet](reference/TUNE_SHEET.md#the-numbers).

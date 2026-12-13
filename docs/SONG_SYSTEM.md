@@ -928,7 +928,7 @@ from the tick, the engine (`sectionOn` and the chord in `stepNotes`), the start 
 - **`sing:<n>` hands robot `n` the tunes** (roadmap 103, its `tune` slice; the spec's §1.13): `n` is the robot's
   number in the roster in the store's order, 1 the first, up to `MAX_ROBOTS` (`pinnedSinger`). On every bar the robot is
   out by the cast as it stands (`outOn`), in a section that sings a tune (`sectionTune`), it sings the tune's bar as
-  written, in its own octave range, and rests where the tune rests; where it is not out, or the section sings nothing,
+  written, in octaves 3 to 6 whatever its own range (`TUNE_OCTAVES`, his at Gate T), and rests where the tune rests; where it is not out, or the section sings nothing,
   it plays as it would. Its chairs follow it as they follow any lead's bar. The engine works the sung bars out once a
   measure, on the measure's read (`sungBarsOn`, `MeasureRead.sung`), and `entriesForStep` plays a sung bar before a
   seat's or the robot's own ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#under-the-switch)). Every other robot, companies and

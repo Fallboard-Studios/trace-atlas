@@ -22,6 +22,7 @@ import { eventSixteenths } from './melodyDevelopment';
 import { chordOf } from './songWalks';
 import {
   TUNE_HALF_CLOSE_SLOTS,
+  TUNE_OCTAVES,
   TUNE_SLOTS_PER_CHORD,
   TUNE_SPAN_MAX,
   TUNE_WINDOW,
@@ -1238,6 +1239,20 @@ describe('Task 10: tuneBar, in a singer octave', () => {
             }
           }
         }
+      }
+    }, 30_000);
+
+    it('in TUNE_OCTAVES every tune is sung whole with A first note in octave 4, as in a range that holds anything', () => {
+      for (const { tune, section } of cases) {
+        for (const letter of ['a', 'A', 'b', 'B']) {
+          const sung = pitches(tune, letter, section, TUNE_OCTAVES);
+          expect(sung).toEqual(pitches(tune, letter, section, [0, 9]));
+          for (const h of sung) {
+            expect(Math.floor(h / 12)).toBeGreaterThanOrEqual(TUNE_OCTAVES[0]);
+            expect(Math.floor(h / 12)).toBeLessThanOrEqual(TUNE_OCTAVES[1]);
+          }
+        }
+        expect(Math.floor(pitches(tune, 'A', section, TUNE_OCTAVES)[0] / 12)).toBe(4);
       }
     }, 30_000);
 

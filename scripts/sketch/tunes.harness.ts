@@ -338,8 +338,7 @@ function openerMeasures(
 }
 
 /** The measure's sung bars as the engine's sungOnMeasure works them out (Task 22): the song (songOf under the pin, a
- *  memo hit after its first), the roster's ranges and floors, sungBarsOn, and each bar through sungBarOf keyed by its
- *  events. */
+ *  memo hit after its first), the roster's floors, sungBarsOn, and each bar through sungBarOf keyed by its events. */
 function sungRead(
   measure: number,
   at: SongState,
@@ -351,7 +350,6 @@ function sungRead(
   const song = songOf(worldKey, at.songIndex, pin);
   const roster: SungRobot[] = robots.map((robot) => ({
     id: robot.id,
-    range: robot.octaveRange,
     floor: developmentOptionsOf(robot, bpmTop).floor,
   }));
   const place = songPlace(worldKey, at.songIndex);
@@ -423,7 +421,6 @@ describe('the cost (Task 23, spec §5.3)', () => {
           const place = songPlace(worldKey, at.songIndex);
           const sungRoster = roster.map((robot) => ({
             id: robot.id,
-            range: robot.octaveRange,
             floor: developmentOptionsOf(robot, bpmTop).floor,
           }));
           start = performance.now();

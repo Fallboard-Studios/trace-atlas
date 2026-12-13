@@ -7,6 +7,7 @@ import { placeName } from './songMap';
 import { chordOf } from './songWalks';
 import { ideaOnChords, tuneBar } from './tuneBars';
 import { coreTones, formFor, heightOf, landingsOf, writeTune } from './tuneMaker';
+import { TUNE_OCTAVES } from '../constants';
 import type { KeyName } from '../data/chordRoles';
 import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
 import { SIM_SEED_COORDS } from '../systems/lifecycleSim';
@@ -435,12 +436,12 @@ describe('Task 20: sungBarsOn, the switch sung bars', () => {
   );
   const world = { worldKey: WORLD, place: PLACE, song };
   const ROSTER = [
-    { id: 'r1', range: [1, 3] as const, floor: 1 },
-    { id: 'r2', range: [2, 4] as const, floor: 2 },
-    { id: 'r3', range: [3, 5] as const, floor: 1 },
-    { id: 'r4', range: [5, 6] as const, floor: 1 },
-    { id: 'r5', range: [3, 5] as const, floor: 1 },
-    { id: 'r6', range: [3, 5] as const, floor: 1 },
+    { id: 'r1', floor: 1 },
+    { id: 'r2', floor: 2 },
+    { id: 'r3', floor: 1 },
+    { id: 'r4', floor: 1 },
+    { id: 'r5', floor: 1 },
+    { id: 'r6', floor: 1 },
   ];
   const START = 100;
   // The chorus at a hold of 2: four chords, two bars each, three passes, so 24 bars.
@@ -461,7 +462,7 @@ describe('Task 20: sungBarsOn, the switch sung bars', () => {
   const tuneOf = (id: string, measure: number) => {
     const robot = ROSTER.find((r) => r.id === id)!;
     return tuneBarOn(chorusSung, song.sections[2], CHORUS_LAID, measure, {
-      range: robot.range,
+      range: TUNE_OCTAVES,
       position: 0,
       floor: robot.floor,
     });
@@ -473,21 +474,22 @@ describe('Task 20: sungBarsOn, the switch sung bars', () => {
     expect(bars.get('r4')!.length).toBeGreaterThan(0);
   });
 
-  it('the bar is in the robot own octave range: robot 4 and robot 1 sing it octaves apart', () => {
-    const high = sungBarsOn(world, CHORUS_LAID, START, ROSTER, sing('4')).get('r4')!;
-    for (const e of high) {
-      expect(e.octave).toBeGreaterThanOrEqual(5);
-      expect(e.octave).toBeLessThanOrEqual(6);
+  it('every singer sings in octaves 3 to 6, its own range not read: robot 4 and robot 1 sing it alike', () => {
+    for (let k = 0; k < 24; k++) {
+      const high = sungBarsOn(world, CHORUS_LAID, START + k, ROSTER, sing('4')).get('r4')!;
+      const low = sungBarsOn(
+        world,
+        { ...CHORUS_LAID, groups: [{ ids: ['r1'], from: START, to: START + 23, weight: 3 }] },
+        START + k,
+        ROSTER,
+        sing('1')
+      ).get('r1')!;
+      expect(low).toEqual(high);
+      for (const e of high) {
+        expect(e.octave).toBeGreaterThanOrEqual(3);
+        expect(e.octave).toBeLessThanOrEqual(6);
+      }
     }
-    const low = sungBarsOn(
-      world,
-      { ...CHORUS_LAID, groups: [{ ids: ['r1'], from: START, to: START + 23, weight: 3 }] },
-      START,
-      ROSTER,
-      sing('1')
-    ).get('r1')!;
-    expect(low.map((e) => e.noteIndex)).toEqual(high.map((e) => e.noteIndex));
-    expect(low.map((e) => e.octave)).not.toEqual(high.map((e) => e.octave));
   });
 
   it('on every bar of the chorus robot 4 has the tune bar; where the tune rests (the breath at a hold of 2) its bar is there and empty', () => {

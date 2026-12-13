@@ -12,6 +12,7 @@ import { tuneBar } from './tuneBars';
 import type { TuneSection, TuneSinger } from './tuneBars';
 import { formFor, relanded, writeTune } from './tuneMaker';
 import type { Tune } from './tuneMaker';
+import { TUNE_OCTAVES } from '../constants';
 import type { TuneCellName } from '../data/tuneTables';
 import type { MelodyEvent } from '../types/Robot';
 import type { LaidSection, Song, SongPin, SongSection, Written } from '../types/song';
@@ -172,18 +173,18 @@ export interface SungWorld {
   song: Song;
 }
 
-/** A robot of the roster as the sung bars read it: its id, its octave range and its development floor. */
+/** A robot of the roster as the sung bars read it: its id and its development floor. */
 export interface SungRobot {
   id: string;
-  range: readonly [number, number];
   floor: number;
 }
 
 /**
  * Each robot's sung bar on `measure`, by robot id (spec §1.13, the `tune` slice). The pin alone casts: under
- * `sing:<n>` the roster's robot `n` has the tune's bar (tuneBarOn at position 0, in its own range and floor) on every
- * bar outOn has it out in a section that sings a tune, and an empty bar where the tune rests. Nobody else; nobody with
- * no pin, or a `sing` that names no robot of `roster` (in order, 1 the first). No casting, guardrail, room or lift.
+ * `sing:<n>` the roster's robot `n` has the tune's bar (tuneBarOn at position 0, in TUNE_OCTAVES whatever its own
+ * Octave Min and Max, Crawford's at Gate T; at its own floor) on every bar outOn has it out in a section that sings a
+ * tune, and an empty bar where the tune rests. Nobody else; nobody with no pin, or a `sing` that names no robot of
+ * `roster` (in order, 1 the first). No casting, guardrail, room or lift.
  */
 export function sungBarsOn(
   world: SungWorld,
@@ -198,7 +199,7 @@ export function sungBarsOn(
   if (!robot || !outOn(laid, measure).includes(robot.id)) return bars;
   const sung = sectionTune(world.worldKey, world.place, world.song, laid.index);
   if (!sung) return bars;
-  const singer = { range: robot.range, position: 0, floor: robot.floor };
+  const singer = { range: TUNE_OCTAVES, position: 0, floor: robot.floor };
   bars.set(robot.id, tuneBarOn(sung, world.song.sections[laid.index], laid, measure, singer));
   return bars;
 }
