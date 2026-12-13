@@ -53,6 +53,8 @@ counter-melody are later slices.
   four of `chordTones`) laid octave on octave by pitch: one to five semitones. On a major chord the four are do, re,
   mi and so. A move is counted in rungs.
 - **The window** is how far an idea may wander from its first note: 7 semitones under it, 12 over (`TUNE_WINDOW`).
+- **The tune's window** is how far the whole tune may spread: from 7 semitones under A's first note, two octaves up
+  (`TUNE_SPAN_MAX`, 24). B's window is cut to it, so a tune spans two octaves at most (yours, at Gate T).
 
 ## The cells
 
@@ -115,6 +117,7 @@ The tune block of `constants/index.ts`, first cuts each (the spec's §7.3):
 | `TUNE_MOVE_ODDS.figure` | one down 0.3, the same 0.2, one up 0.3, two down 0.1, two up 0.1 | A move in the figure, in rungs (rule 2) |
 | `TUNE_MOVE_ODDS.climb` | one down 0.15, the same 0.15, one up 0.5, two down 0.05, two up 0.15 | A move in the climb: it leans up (rule 5) |
 | `TUNE_WINDOW` | under 7, over 12 | Semitones an idea may sit under or over its first note (rule 6) |
+| `TUNE_SPAN_MAX` | 24 | The tune's window: semitones from 7 under A's first note to its top; B's window is cut to it (yours) |
 | `TUNE_HALF_CLOSE_SLOTS` | 4 | The quiet end of the first phrase's last chord (rule 4) |
 | `TUNE_LANDING_SLOTS` | 8 | A landing's length; the other half of the chord is the breath (rule 8) |
 | `TUNE_BETWEEN_ODDS` | 0.6 | A place that may hold a between note marks one this often (rule 7) |
@@ -141,7 +144,7 @@ the same world and song always write the same tune:
    is dropped, one that would run into them is cut short.
 5. **The climb.** The second phrase's chords play the cell, every note a move on `TUNE_MOVE_ODDS.climb`. The idea's
    highest note, its landings counted, is its **peak**.
-6. **The window.** A move that would leave the window goes the other way.
+6. **The window.** A move that would leave the window goes the other way. B's window is cut to the tune's.
 7. **The between notes.** Where two neighbours in one chord are 3 semitones or more apart and the first is 4 slots or
    longer, one draw: under 0.6 the first gives its last two slots to a between note.
 8. **The landing.** Home and in the air, each 8 slots on the last chord's first slot, in the octave nearest the note
@@ -150,7 +153,8 @@ the same world and song always write the same tune:
    semitones.
 
 **How B differs from A.** B takes another cell. Its first note is two rungs over A's. Every chord of its body after
-the figure climbs (no figure again; the half close kept). **B holds the tune's high point:** where B's peak is not over
+the figure climbs (no figure again; the half close kept). Its window, landings included, is cut to the tune's, so no
+note of the tune sits more than two octaves over its lowest height. **B holds the tune's high point:** where B's peak is not over
 A's, B's highest body note (the first, on a tie) moves up to the first rung over A's peak. That move is what fails the
 sweep's checks today (below).
 
@@ -239,9 +243,10 @@ sections
   chord (the notes starting on each chord of each idea, between notes and the home landing counted); the between
   notes marked in the ideas, and marked and filled by section; the flat ideas kept.
 
-**Today's run fails 152 checks, all in B** (window 79, step 73), from rule "B holds the high point": the note moved
+**Today's run fails 155 checks, all in B** (window 79, step 76), from rule "B holds the high point": the note moved
 up can leap past two rungs, and where it is B's first it carries B's window with it. The generator is left as built
-for Gate T to rule (the plan's Results, "Phase 3, as built"). Nothing else fails; no flat idea is kept.
+for Gate T to rule (the plan's Results, "Phase 3, as built"). Nothing else fails; no flat idea is kept. (152 before
+the tune's window: cut down, B is drawn under A in a few more tunes, and its high note moves.)
 
 ### Striking
 
@@ -257,6 +262,7 @@ Strike a reason, not a note. Each kind of strike is one edit on the slice's bran
 | A figure that jumps about, or sits still | `TUNE_MOVE_ODDS.figure` |
 | A climb that does not go anywhere, or lurches | `TUNE_MOVE_ODDS.climb` |
 | Ideas that wander too far, or too little | `TUNE_WINDOW` |
+| A tune that spreads too wide, or too narrow | `TUNE_SPAN_MAX` |
 | No breath in the middle, or too long a one | `TUNE_HALF_CLOSE_SLOTS` |
 | A landing too short or too long | `TUNE_LANDING_SLOTS` (with the breath: the two make a chord) |
 | Too many passing notes, or too few | `TUNE_BETWEEN_ODDS`, `TUNE_BETWEEN_GAP_MIN`, `TUNE_BETWEEN_FROM_SLOTS` |

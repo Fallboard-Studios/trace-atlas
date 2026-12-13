@@ -1134,8 +1134,8 @@ times the tunes (`songTunes` cold, a measure's sung bars, a step of `entriesForS
 numbers are in [the plan's Results](tasks/THE_SINGER.md#gate-t).
 
 **The tune's numbers** (roadmap 103's sweep, 2026-12-12, [the plan's Results](tasks/THE_SINGER.md#gate-t)), for Gate T:
-103 worlds, 458 songs, 1,035 tunes, 2,070 ideas, no flat idea kept. 152 checks fail, all in B (`window` 79, `step`
-73), from "B holds the high point": the note moved up can leap past two rungs, and where it is B's first it carries
+103 worlds, 458 songs, 1,035 tunes, 2,070 ideas, no flat idea kept. 155 checks fail, all in B (`window` 79, `step`
+76; 152 and 73 before the tune's window of two octaves, his at Gate T, 2026-12-13), from "B holds the high point": the note moved up can leap past two rungs, and where it is B's first it carries
 B's window with it. The generator is left as built for Gate T to rule. A song's three tunes cost about what building
 its songs does (about 1.6 ms a world against `songOf`'s 1.4 ms in the same run), once a song; a measure the pinned
 robot sings, about 30 µs; with no pin about 3 µs a measure; a step no slower.

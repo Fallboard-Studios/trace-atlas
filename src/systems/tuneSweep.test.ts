@@ -612,7 +612,9 @@ describe('Task 15: the checks on paper', () => {
     // Found at Task 15, put to Crawford at Gate T: of 1,219 tunes, 54 have B's highest note moved up to the first rung
     // over A's peak (spec §1.4, "B holds the tune's high point"), which can leap past two rungs and, where the note
     // moved is B's first, carry B's window with it: 171 faults, all `step` and `window`. One more (40:0's opener
-    // chorus) is the window (rule 6) turning a one-back move after a move of two. Nothing else fails.
+    // chorus) is the window (rule 6) turning a one-back move after a move of two. Nothing else fails. With B's window
+    // cut to the tune's (TUNE_SPAN_MAX, his at Gate T, 2026-12-13), B is drawn under A and has its high note moved in
+    // two more (-200:160's song 3 chorus, 40:-160's song 2 bridge: four `step`), and 40:0's one is gone.
     it('the opener and setlist of the 121 grid worlds fail none of the other six; step and window only in B, as found', () => {
       const faults = SIM_SEED_COORDS.flatMap(({ x, y }) =>
         tuneSweepWorld(`${x}:${y}`).songs.flatMap((song) => tuneChecks(song))
@@ -622,7 +624,7 @@ describe('Task 15: the checks on paper', () => {
         const key = `${fault.check} ${fault.idea}`;
         counts[key] = (counts[key] ?? 0) + 1;
       }
-      expect(counts).toEqual({ 'step B': 85, 'window B': 87 });
+      expect(counts).toEqual({ 'step B': 88, 'window B': 87 });
     }, 120_000);
   });
 });

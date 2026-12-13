@@ -20,7 +20,12 @@ import type { Idea, Tune, TuneNote } from './tuneMaker';
 import { pitchClass, voiceChord } from './harmonySystem';
 import { eventSixteenths } from './melodyDevelopment';
 import { chordOf } from './songWalks';
-import { TUNE_HALF_CLOSE_SLOTS, TUNE_SLOTS_PER_CHORD, TUNE_WINDOW } from '../constants';
+import {
+  TUNE_HALF_CLOSE_SLOTS,
+  TUNE_SLOTS_PER_CHORD,
+  TUNE_SPAN_MAX,
+  TUNE_WINDOW,
+} from '../constants';
 import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
 import { KEYS, ROLES } from '../data/chordRoles';
 import type { KeyName } from '../data/chordRoles';
@@ -677,6 +682,11 @@ describe('Task 6: B, and writeTune', () => {
     [...idea.notes, idea.landing.home, idea.landing.air].filter((n) => n.tone);
   const peakOf = (idea: Idea, cores: readonly (readonly number[])[]) =>
     Math.max(...notesWithTone(idea).map((n) => heightIn(n, cores)));
+  /** The tune's window B is written in: TUNE_WINDOW.under under A's first note, TUNE_SPAN_MAX wide. */
+  const capOf = (tune: Tune, cores: readonly (readonly number[])[]) => {
+    const low = heightIn(tune.A.notes[0], cores) - TUNE_WINDOW.under;
+    return { low, high: low + TUNE_SPAN_MAX };
+  };
 
   it('one progression and stream twice give one tune; another stream another', () => {
     expect(writeTune(W4, 'x:song:opener:tune:chorus')).toEqual(
@@ -712,7 +722,7 @@ describe('Task 6: B, and writeTune', () => {
       const cores = coresOf(w);
       const tune = writeTune(w, stream);
       const lift = stepRungs(cores[0], heightIn(tune.A.notes[0], cores), 2);
-      const raw = writeIdea(w, tune.B.cell, alea(`${stream}:B`), lift, true);
+      const raw = writeIdea(w, tune.B.cell, alea(`${stream}:B`), lift, true, capOf(tune, cores));
       const bFirst = heightIn(tune.B.notes[0], cores);
       // The first note is the lift, unless it was the note moved up to the high point.
       if (bFirst !== lift) expect(bFirst).toBe(peakOf(tune.B, cores));
@@ -728,7 +738,7 @@ describe('Task 6: B, and writeTune', () => {
       const cores = coresOf(w);
       const tune = writeTune(w, stream);
       const lift = stepRungs(cores[0], heightIn(tune.A.notes[0], cores), 2);
-      const raw = writeIdea(w, tune.B.cell, alea(`${stream}:B`), lift, true);
+      const raw = writeIdea(w, tune.B.cell, alea(`${stream}:B`), lift, true, capOf(tune, cores));
       const aPeak = peakOf(tune.A, cores);
       if (peakOf(raw, cores) > aPeak) {
         expect(tune.B).toEqual(raw);
@@ -744,6 +754,22 @@ describe('Task 6: B, and writeTune', () => {
       expect(tune.B.landing).toEqual(raw.landing);
     });
     expect(found).toBeGreaterThan(0);
+  });
+
+  it('every note of the tune, landings included, sits in its window: from TUNE_WINDOW.under under A first note, TUNE_SPAN_MAX wide, in each of 500 seeds', () => {
+    const out: string[] = [];
+    tuneStreams.forEach((stream, i) => {
+      const w = tuneWritten(i);
+      const cores = coresOf(w);
+      const tune = writeTune(w, stream);
+      const low = heightIn(tune.A.notes[0], cores) - TUNE_WINDOW.under;
+      for (const n of [...notesWithTone(tune.A), ...notesWithTone(tune.B)]) {
+        const h = heightIn(n, cores);
+        if (h < low || h > low + TUNE_SPAN_MAX)
+          out.push(`${stream}: ${h} outside ${low} to ${low + TUNE_SPAN_MAX}`);
+      }
+    });
+    expect(out).toEqual([]);
   });
 
   it('B climbs on every chord after the figure: no figure again', () => {
@@ -1636,20 +1662,22 @@ describe('Task 12: relanded', () => {
     }
   });
 
-  it('on a last role swapped, both ideas land again on the new last chord from their own last note; nothing else moves', () => {
+  it('on a last role swapped, both ideas land again on the new last chord from their own last note, B in the tune window; nothing else moves', () => {
     const w = written('C', 'I vi7 IV V');
     const ended = written('C', 'I vi7 IV I');
     const cores = coresOf(ended);
     for (let seed = 0; seed < 100; seed++) {
       const tune = writeTune(w, `swap:${seed}`);
       const again = relanded(tune, ended);
+      const low = heightIn(tune.A.notes[0], cores) - TUNE_WINDOW.under;
+      const caps = { A: undefined, B: { low, high: low + TUNE_SPAN_MAX } };
       expect(again.family).toBe(tune.family);
       for (const idea of ['A', 'B'] as const) {
         const { notes } = tune[idea];
         expect(again[idea].notes).toEqual(notes);
         const last = notes.at(-1)!;
         expect(again[idea].landing).toEqual(
-          landingsOf(ended, heightIn(last, cores), heightIn(notes[0], cores))
+          landingsOf(ended, heightIn(last, cores), heightIn(notes[0], cores), caps[idea])
         );
         // I in C lands home on C.
         expect(pcOf(heightIn(again[idea].landing.home, cores))).toBe(C);

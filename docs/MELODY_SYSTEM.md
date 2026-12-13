@@ -700,8 +700,9 @@ figure on the first chord; the figure again on the first phrase's other chords; 
 the between notes; two landings, **home** and **in the air**, each half a chord with half a chord of rest after it (the
 breath); and a flat idea drawn again, up to `TUNE_REDRAWS_MAX` times, then kept and marked `flat`. `writeTune(written,
 stream, taken)` gives a `Tune`: its family and two ideas, **A** and **B**. B takes another cell, starts
-`TUNE_B_LIFT_RUNGS` over A, climbs, and holds the tune's high point (where its peak is not over A's, its highest body
-note moves to the first rung over A's peak). `tuneCells` draws the family and both cells first, three draws on the
+`TUNE_B_LIFT_RUNGS` over A, climbs inside a window cut to the tune's (from `TUNE_WINDOW.under` under A's first note,
+`TUNE_SPAN_MAX` wide: a tune spans two octaves at most), and holds the tune's high point (where its peak is not over
+A's, its highest body note moves to the first rung over A's peak). `tuneCells` draws the family and both cells first, three draws on the
 tune's stream whatever is used.
 
 ### The forms
@@ -799,7 +800,7 @@ entry is at level 0 and unaccented. With no `sing` part the world plays as it di
   more than one away: in the three-octave registers a melody that started at an edge leapt straight to the other edge and never
   played the middle (a hollow note cloud), one that started in the middle never jumped, and a two-octave range never jumped.
 - The tune (`src/constants/index.ts`; roadmap 103, first cuts for Gate T): `TUNE_SLOTS_PER_CHORD = 16`,
-  `TUNE_START_ODDS`, `TUNE_MOVE_ODDS`, `TUNE_WINDOW`, `TUNE_HALF_CLOSE_SLOTS = 4`, `TUNE_LANDING_SLOTS = 8`,
+  `TUNE_START_ODDS`, `TUNE_MOVE_ODDS`, `TUNE_WINDOW`, `TUNE_SPAN_MAX = 24` (his), `TUNE_HALF_CLOSE_SLOTS = 4`, `TUNE_LANDING_SLOTS = 8`,
   `TUNE_BETWEEN_ODDS = 0.6`, `TUNE_BETWEEN_GAP_MIN = 3`, `TUNE_BETWEEN_FROM_SLOTS = 4`, `TUNE_B_LIFT_RUNGS = 2`,
   `TUNE_SPAN_MIN = 5`, `TUNE_REDRAWS_MAX = 20`; each, with the cells and forms, on
   [the tune sheet](reference/TUNE_SHEET.md#the-numbers).

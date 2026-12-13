@@ -333,6 +333,12 @@ export const TUNE_MOVE_ODDS = {
 } as const;
 /** The window (§1.4, rule 6): no note more than `under` semitones under an idea's first note or `over` over it. */
 export const TUNE_WINDOW = { under: 7, over: 12 } as const;
+/** The tune's window (§1.4; Crawford's, at Gate T, 2026-12-13): no note of A or B, landings included, more than
+ *  TUNE_WINDOW.under semitones under A's first note, nor over that lowest height plus this, two octaves. */
+export const TUNE_SPAN_MAX = 24;
+/** The octaves a singer sings its tune in (§1.6; Crawford's, at Gate T, 2026-12-13), C3 to B6 both in, whatever its
+ *  own Octave Min and Max. */
+export const TUNE_OCTAVES = [3, 6] as const;
 /** The half close (§1.4, rule 4): the first phrase's last chord is quiet for its last this many slots. */
 export const TUNE_HALF_CLOSE_SLOTS = 4;
 /** The landing (§1.4, rule 8): one note on the last chord's first slot this many slots long; the rest of the chord is
