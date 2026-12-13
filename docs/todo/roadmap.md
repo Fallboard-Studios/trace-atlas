@@ -696,10 +696,11 @@ day. Moved to
 ## 103. The Song's Singers: Up to Three Freelancers Sing Tunes Written to a Song's Chords
 
 **Interviewed 2026-12-11 ([intent](../intent/the-singer.md)); spec and plan written 2026-12-11
-(`docs/specs/THE_SINGER.md`, `docs/tasks/THE_SINGER.md`, on the spec's defaults, not yet approved); the first slice,
+(`docs/specs/THE_SINGER.md`, `docs/tasks/THE_SINGER.md`, on the spec's defaults, the build begun at his word); the first slice,
 `tune`, built 2026-12-12 on `feature/singer-tune` (the plan's Tasks 1 to 26: the tune maker, the tune sweep
-`npm run sketch:tunes`, the developer's switch `pin=sing:<n>`, the sheet `docs/reference/TUNE_SHEET.md`). Gate T is
-next: his read of the sweep and his listen to the three preset worlds' chorus tunes. Nobody is cast to sing yet.**
+`npm run sketch:tunes`, the developer's switch `pin=sing:<n>`, the sheet `docs/reference/TUNE_SHEET.md`). Gate T
+closed 2026-12-13 at his word, after his ruling on the tune's window (two octaves at most, sung in octaves 3 to 6, the
+plan's Task 27). Next: the slice's PR, then the `cast` slice. Nobody is cast to sing yet.**
 Stage 6 of [plan.md](plan.md),
 refined on 2026-12-10 as [the song's singer](../ideas/the-singer.md) and opened by its interview. Before it, the
 Highlight test: a freelancer highlighted in a chorus "still sounds like a loop", so the tune is the missing part.
