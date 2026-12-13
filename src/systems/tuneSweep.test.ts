@@ -18,7 +18,7 @@ import type { KeyName } from '../data/chordRoles';
 import { sectionTune, songTunes, tuneBarOn } from '../engine/songSingers';
 import { setlistSize, songOf, songPlace } from '../engine/songForm';
 import { chordOf } from '../engine/songWalks';
-import { ideaOnChords } from '../engine/tuneMaker';
+import { ideaOnChords } from '../engine/tuneBars';
 import type { Idea, Tune, TuneNote } from '../engine/tuneMaker';
 import type { BuiltChord, SongSection, Written } from '../types/song';
 

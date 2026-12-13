@@ -10,9 +10,10 @@ the branch that makes it (the plan's Task 27).
   its Results' "Phase 1, as built" to "Phase 4, as built", and [Gate T](../tasks/THE_SINGER.md#gate-t).
 - The code: the cells and the forms are `TUNE_CELLS` and `TUNE_FORMS` in
   [src/data/tuneTables.ts](../../src/data/tuneTables.ts); the numbers are the tune block of
-  [src/constants/index.ts](../../src/constants/index.ts); an idea, a tune, its reading on a section's chords and in
-  bars are in [src/engine/tuneMaker.ts](../../src/engine/tuneMaker.ts) (`writeIdea`, `writeTune`, `ideaOnChords`,
-  `tuneBar`); a song's tunes, what a section sings and the switch's sung bars are in
+  [src/constants/index.ts](../../src/constants/index.ts); an idea and a tune are in
+  [src/engine/tuneMaker.ts](../../src/engine/tuneMaker.ts) (`writeIdea`, `writeTune`), its reading on a section's
+  chords and in bars in [src/engine/tuneBars.ts](../../src/engine/tuneBars.ts) (`ideaOnChords`, `tuneBar`); a song's
+  tunes, what a section sings and the switch's sung bars are in
   [src/engine/songSingers.ts](../../src/engine/songSingers.ts) (`songTunes`, `sectionTune`, `tuneBarOn`,
   `sungBarsOn`); the switch's number is read by `pinnedSinger` in [src/engine/songPin.ts](../../src/engine/songPin.ts);
   the sweep is [src/systems/tuneSweep.ts](../../src/systems/tuneSweep.ts) (the rows and the checks), with its tallies

@@ -1,20 +1,18 @@
 import alea from 'alea';
 import { describe, expect, it } from 'vitest';
 
+import { ideaOnChords, tuneBar, tuneChanges } from './tuneBars';
 import {
   coreTones,
   formFor,
   heightOf,
   ideaBody,
-  ideaOnChords,
   landingsOf,
   relanded,
   nearestCore,
   rungsBetween,
   stepRungs,
-  tuneBar,
   tuneCells,
-  tuneChanges,
   writeIdea,
   writeTune,
 } from './tuneMaker';

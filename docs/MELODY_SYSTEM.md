@@ -726,6 +726,8 @@ the last letter of that section's form, once, its landings worked out again on t
 
 ### Read on a section's chords, in bars, in an octave
 
+`src/engine/tuneBars.ts`, pure like the tune maker it reads.
+
 - **On the chords.** `ideaOnChords(tune, letter, section)` reads a pass on the section's written progression and
   built chords (`TuneSection`): a core note becomes the first slot of its chord that holds it, a between note a slot
   whose note lies strictly between its neighbours (else it is not sung and the note before sounds on). It gives

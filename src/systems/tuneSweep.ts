@@ -10,8 +10,10 @@ import { pitchClass, PLAIN_FLATS, PLAIN_SHARPS } from '../engine/harmonySystem';
 import { setlistSize, songOf, songPlace } from '../engine/songForm';
 import { sectionTune, songTunes, tuneBarOn } from '../engine/songSingers';
 import type { SectionTune, TuneType } from '../engine/songSingers';
-import { coreTones, heightOf, ideaOnChords, rungsBetween } from '../engine/tuneMaker';
-import type { Idea, Tune, TuneNote, TuneSection } from '../engine/tuneMaker';
+import { ideaOnChords } from '../engine/tuneBars';
+import type { TuneSection } from '../engine/tuneBars';
+import { coreTones, heightOf, rungsBetween } from '../engine/tuneMaker';
+import type { Idea, Tune, TuneNote } from '../engine/tuneMaker';
 import {
   DEFAULT_NOTE_OCTAVE,
   TUNE_HALF_CLOSE_SLOTS,
@@ -117,7 +119,7 @@ export interface TuneSweepRead {
 }
 
 /** A section's tune as read (§1.14, Task 16): at a hold of 1, 2 and 4; its between notes marked and filled, a pass at
- *  a time; and each core note on paper its chord does not hold (left unsung, tuneMaker's ideaOnChords), once for each
+ *  a time; and each core note on paper its chord does not hold (left unsung, tuneBars's ideaOnChords), once for each
  *  letter the form sings. */
 export interface TuneSweepSectionRead {
   holds: TuneSweepRead[];
@@ -250,7 +252,7 @@ function ideaRow(
  * A tune row (§1.14): `tune`, the tune of `type`, read on `section`, the type's first section that is no connector
  * (its written progression and its built chords: its chords' names and spellings, and the notes its between notes
  * take). Every note is moved so A's first note sits in octave DEFAULT_NOTE_OCTAVE, the octave a wide range sings it in
- * (tuneMaker's octaveShift); B keeps its height against A.
+ * (tuneBars's octaveShift); B keeps its height against A.
  */
 export function tuneRow(type: TuneType, tune: Tune, section: TuneSection): TuneSweepTune {
   const cores = section.written.roles.map((role) => coreTones(role, section.written.key));

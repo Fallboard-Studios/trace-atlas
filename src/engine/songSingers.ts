@@ -8,8 +8,10 @@
 import { outOn } from './sectionGroups';
 import { placeName } from './songMap';
 import { pinnedSinger } from './songPin';
-import { formFor, relanded, tuneBar, writeTune } from './tuneMaker';
-import type { Tune, TuneSection, TuneSinger } from './tuneMaker';
+import { tuneBar } from './tuneBars';
+import type { TuneSection, TuneSinger } from './tuneBars';
+import { formFor, relanded, writeTune } from './tuneMaker';
+import type { Tune } from './tuneMaker';
 import type { TuneCellName } from '../data/tuneTables';
 import type { MelodyEvent } from '../types/Robot';
 import type { LaidSection, Song, SongPin, SongSection, Written } from '../types/song';

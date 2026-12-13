@@ -5,15 +5,8 @@ import { setlistSize, songOf, songPlace } from './songForm';
 import { pitchClass } from './harmonySystem';
 import { placeName } from './songMap';
 import { chordOf } from './songWalks';
-import {
-  coreTones,
-  formFor,
-  heightOf,
-  ideaOnChords,
-  landingsOf,
-  tuneBar,
-  writeTune,
-} from './tuneMaker';
+import { ideaOnChords, tuneBar } from './tuneBars';
+import { coreTones, formFor, heightOf, landingsOf, writeTune } from './tuneMaker';
 import type { KeyName } from '../data/chordRoles';
 import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
 import { SIM_SEED_COORDS } from '../systems/lifecycleSim';

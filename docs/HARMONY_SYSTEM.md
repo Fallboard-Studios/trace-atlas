@@ -329,7 +329,7 @@ sheet](reference/TUNE_SHEET.md)) is written on paper before any section is voice
 sections of one type can lay their front slots in other orders and keep other back slots. It is written on the four
 **core tones** every voicing of a chord holds, the first four of `chordTones` for the chord's quality and root (its
 root, its fifth, its third or fourth, its first colour; `coreTones` in `src/engine/tuneMaker.ts`), and each section
-reads it on its own built chords (`ideaOnChords`, and `tuneBar` for a bar):
+reads it on its own built chords (`ideaOnChords`, and `tuneBar` for a bar, in `src/engine/tuneBars.ts`):
 
 - **A core note** becomes the **first slot of its chord that holds its pitch class**, in the octave its height gives.
   The recipe puts all four in the front slots, so every voicing holds them: a tune's bones are the same notes in every
