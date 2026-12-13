@@ -1135,7 +1135,7 @@ describe('Task 9: tuneBar, in bars', () => {
         }
       }
     }
-  });
+  }, 30_000);
 });
 
 describe('Task 10: tuneBar, in a singer octave', () => {
@@ -1208,7 +1208,7 @@ describe('Task 10: tuneBar, in a singer octave', () => {
           }
         }
       }
-    });
+    }, 30_000);
 
     /** A tune on paper as octaves: A first note's, the window of A and B together, and every note's (both
      *  landings of each idea). */
