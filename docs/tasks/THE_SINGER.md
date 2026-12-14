@@ -1411,12 +1411,13 @@ From `main` once slice 1 is on it and Gate T has passed.
   `npm run build:types`, ESLint (0 errors) clean; full suite 16,685 passed, 0 failed, 1 skipped.
 
 ### Checkpoint E: the guardrail
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
-- [ ] Every seeded singer of the grid is inside its theme's cap and off the bass register; nobody else moved; an
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
+- [x] Every seeded singer of the grid is inside its theme's cap and off the bass register; nobody else moved; an
       untouched world saves no override under every theme and every Envelope pick.
-- [ ] `singer.ts` reads no store; `robotFieldDerivation.ts` is untouched (the guardrail narrows the bands it is
+- [x] `singer.ts` reads no store; `robotFieldDerivation.ts` is untouched (the guardrail narrows the bands it is
       handed, as the founder band does).
-- [ ] Reviewed with Crawford before Phase 6.
+- [x] Reviewed with Crawford before Phase 6. (2026-12-14: read through, "so far i'm happy"; the bass-register rule ruled to stay,
+      Open Question 6; Task 32 is run in another session.)
 
 ---
 
