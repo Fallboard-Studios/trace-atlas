@@ -1281,9 +1281,8 @@ From `main` once slice 1 is on it and Gate T has passed.
   slot moves the cap (Open Question 2); a pick that weighs bass alone gives low `1`. `singerBands` takes a table with
   at least one of the three keys (`Partial<SingerDrawBands>`): a Melody table is a type error, not a no-op. **Still
   his, as Results, "Gate T decisions", left it:** whether a singer still never draws the bass register now that the
-  tune is sung in octaves 3 to 6 whatever its range. Built as the plan has it (Open Question 6's default); if he
-  strikes it, `withoutBass` and its tests go, `robot.octaveRegister` leaves `SingerDrawBands`, and Tasks 29 and 31 lose
-  its criteria.
+  tune is sung in octaves 3 to 6 whatever its range. **Ruled 2026-12-14: it does; the rule stays** (his words under Open
+  Question 6: the bass gets lost on bad speakers and he cannot tell when). Built as the plan has it (Open Question 6's default).
 
 - [x] **Task 29: `src/systems/spawnSystem.ts` — spawn and the baseline take a singer, dark**
 
@@ -1325,7 +1324,7 @@ From `main` once slice 1 is on it and Gate T has passed.
   `generateAudioAttributes` alone: the attack rail, the Volume bias and the low-pass seed follow the attack and the
   register it returns with no other change. The no-locale path (a constant noise map) never lands on bass plain, so
   only its attack shows the flag at work there; the all-world test covers the register. **The register half is built
-  as the plan has it (Open Question 6's default, bass weight 0), and is still his to strike** (see Task 28's Done).
+  as the plan has it (Open Question 6's default, bass weight 0); ruled his 2026-12-14: it stays** (see Task 28's Done).
 
 - [x] **Task 30: `spawnSystem.ts`, `constants/index.ts` — `singerIndices`**
 
@@ -3118,7 +3117,9 @@ beside it.
    rule is its task's criteria and its check in Task 15.
 5. **How quick a singer's attack must be (Q5).** Default: the whole peak inside two slots (Task 28). *Half the
    peak:* the cap doubles (0.75 s under Classic); Task 28's numbers and Task 31's pins change, nothing else.
-6. **The register (Q6).** Default: never bass (Task 28). *Low, mid or high only:* a second weight at 0. *No rule:*
+6. **The register (Q6). RULED 2026-12-14, his: keep the default, never bass** ("sometimes the bass gets lost on bad
+   speakers, and i don't really have a way of knowing when that's happening, so let's keep the melody out of the
+   bass"). Built as Tasks 28, 29 and 31 have it; nothing to strike. Default: never bass (Task 28). *Low, mid or high only:* a second weight at 0. *No rule:*
    the register leaves `SingerDrawBands`, and Tasks 29 and 31 lose its criteria.
 7. **The cast without the singers (Q7).** Default: out of the cast (Task 37). *The singers stay in their group:* a
    robot needs two spells in a section, which `spellOf` and `partsAt` cannot hold: Tasks 35, 37 and 39 are
