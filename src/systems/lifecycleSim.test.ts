@@ -424,6 +424,7 @@ function handTrace(): SongSimWorld {
       map: groups.length > 0 ? [50, 50] : [],
       take: groups.length > 0 ? 1 : 0,
       groups: groups.map(({ ids, spell: [from, to] = [start, start + bars - 1] }) => ({ ids, from, to, weight: 1 })),
+      singers: [],
     },
   });
   const chorus1 = [g(['r0', 'r1']), g(['r3']), g(['r5', 'r6'])];

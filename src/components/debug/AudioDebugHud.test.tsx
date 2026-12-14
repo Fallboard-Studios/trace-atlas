@@ -179,7 +179,7 @@ describe('AudioDebugHud', () => {
       [...container.querySelectorAll('.audio-debug-hud > div')].map((d) => d.textContent!).find((t) => t.startsWith('song '));
     const INTRO = {
       songIndex: 0,
-      section: { index: 0, start: 100, bars: 12, hold: 2 as const, map: [50, 50], take: 1, groups: [{ ids: ['f1', 'f2'], from: 100, to: 111, weight: 1 }] },
+      section: { index: 0, start: 100, bars: 12, hold: 2 as const, map: [50, 50], take: 1, groups: [{ ids: ['f1', 'f2'], from: 100, to: 111, weight: 1 }], singers: [] },
     };
 
     beforeEach(() => {
@@ -210,7 +210,7 @@ describe('AudioDebugHud', () => {
           song: {
             songIndex: 0,
             // World 0:0's first chorus: index 2 since the bands (CHORD_GRAMMAR Task 33) lay a breath before it.
-            section: { index: 2, start: 112, bars: 24, hold: 2, map: [50, 50], take: 1, groups: [{ ids: ['a1', 'a2'], from: 112, to: 135, weight: 1 }] },
+            section: { index: 2, start: 112, bars: 24, hold: 2, map: [50, 50], take: 1, groups: [{ ids: ['a1', 'a2'], from: 112, to: 135, weight: 1 }], singers: [] },
           },
         });
       });

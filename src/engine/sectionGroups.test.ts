@@ -1011,7 +1011,7 @@ describe('endingGroups (THE_CATALOGUE §1.10 to §1.12): who an ending chorus ha
 /** A laid section from `start` for `bars`, with one group out for all of it unless it is a break. */
 function laidAt(start: number, bars: number, extra: Partial<LaidSection> = {}): LaidSection {
   const groups: LaidGroup[] = extra.map?.length === 0 ? [] : [{ ids: ['a1'], from: start, to: start + bars - 1, weight: 1 }];
-  return { index: 0, start, bars, hold: 2, map: [50, 50], take: 1, groups, ...extra };
+  return { index: 0, start, bars, hold: 2, map: [50, 50], take: 1, groups, singers: [], ...extra };
 }
 
 describe('songShareOn (THE_CATALOGUE §1.12): the song s share of every bus on a bar', () => {

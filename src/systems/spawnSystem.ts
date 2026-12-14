@@ -28,7 +28,7 @@ import {
 import { worldKeyOf } from '../utils/worldKey';
 import { entranceOf, forecast, openSong, pinFaults, runEnd } from '../engine/songForm';
 import { outOn } from '../engine/sectionGroups';
-import type { LaidGroup, LaidSection, SongPin, SongState } from '../types/song';
+import type { LaidGroup, LaidSection, LaidSinger, SongPin, SongState } from '../types/song';
 import { getSongPin, isDebugEnabled } from '../utils/debugParams';
 import { devWarn } from '../utils/helpers';
 import { songListing } from './songListing';
@@ -863,7 +863,10 @@ export type StartGroup = Omit<LaidGroup, 'ids'> & { ids: number[] };
 
 /** The opener's first section as the start lays it out, each group's robots as roster indices: the start runs before
  *  the robots exist, so each caller names the indices by its own robots' ids (songStartState). */
-export type StartSection = Omit<LaidSection, 'groups'> & { groups: StartGroup[] };
+export type StartSection = Omit<LaidSection, 'groups' | 'singers'> & { groups: StartGroup[]; singers: StartSinger[] };
+
+/** A laid singer as the start lays it out, its robot as a roster index (THE_SINGER Task 34). */
+export type StartSinger = Omit<LaidSinger, 'id'> & { id: number };
 
 /**
  * The start of a world on its opener, per roster index (spec §1.11). Pure, from the noise map alone. The opener's
@@ -914,6 +917,7 @@ export function generateSongStart(
     section: {
       ...song.section,
       groups: song.section.groups.map((group) => ({ ...group, ids: toIndices(group.ids) })),
+      singers: song.section.singers.map((singer) => ({ ...singer, id: indexOf.get(singer.id)! })),
     },
     songIndex: song.songIndex,
   };
@@ -930,6 +934,7 @@ export function songStartState(section: StartSection, ids: readonly string[], so
       ...section,
       map: [...section.map],
       groups: section.groups.map((group) => ({ ...group, ids: toIds(group.ids) })),
+      singers: section.singers.map((singer) => ({ ...singer, id: ids[singer.id] })),
     },
   };
 }

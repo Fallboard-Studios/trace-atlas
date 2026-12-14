@@ -1030,7 +1030,7 @@ describe('stepSongLifecycle (roadmap 97)', () => {
   /** A section laid by hand, for a tempo the fixture is not laid at: `ids` its one group, out for all of it. */
   const laid = (songIndex: number, index: number, start: number, bars: number, ids: string[]): SongState => ({
     songIndex,
-    section: { index, start, bars, hold: 2, map: [50, 50], take: 1, groups: [{ ids, from: start, to: start + bars - 1, weight: 1 }] },
+    section: { index, start, bars, hold: 2, map: [50, 50], take: 1, groups: [{ ids, from: start, to: start + bars - 1, weight: 1 }], singers: [] },
   });
   /** The opener's section playing on `measure`, laid by the form from 100 at ENV on this roster, so it holds its map,
    *  take and groups (HOW_BUSY Task 12). The fixture case pins the rest. */

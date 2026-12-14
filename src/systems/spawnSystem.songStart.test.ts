@@ -236,6 +236,25 @@ describe('songStartState (spec §1.11)', () => {
     expect(section.groups.length).toBeGreaterThan(0);
   });
 
+  it('names each singer index by the id at that place, in order, and lays none at the start yet', () => {
+    expect(section.singers).toEqual([]);
+    const sung = {
+      ...section,
+      singers: [
+        { id: 3, cast: 'main' as const, from: 4, to: 9, sings: true as const },
+        { id: 0, cast: 'chorus' as const, from: 6, to: 9 },
+      ],
+    };
+    const reversed = [...IDS].reverse();
+    const song = songStartState(sung, reversed);
+    expect(song.section.singers).toEqual([
+      { id: reversed[3], cast: 'main', from: 4, to: 9, sings: true },
+      { id: reversed[0], cast: 'chorus', from: 6, to: 9 },
+    ]);
+    song.section.singers[0].to = 99;
+    expect(sung.singers[0].to).toBe(9);
+  });
+
   it('leaves the section it is handed as it was', () => {
     const before = JSON.stringify(section);
     const song = songStartState(section, IDS);

@@ -867,7 +867,7 @@ describe('audioBudgetSystem', () => {
     /** A section of 32 bars from measure 0 with `groups` out for all of it, the group in front first; none is a gap. */
     const sectionOf = (...groups: string[][]): SongState => ({
       songIndex: 0,
-      section: { index: 0, start: 0, bars: 32, hold: 2, map: [50, 50], take: 1, groups: groups.map((ids) => ({ ids, from: 0, to: 31, weight: 1 })) },
+      section: { index: 0, start: 0, bars: 32, hold: 2, map: [50, 50], take: 1, groups: groups.map((ids) => ({ ids, from: 0, to: 31, weight: 1 })), singers: [] },
     });
     const setWorld = (robots: Robot[], song?: SongState): void =>
       useLocaleStore.setState({ locales: { [DEFAULT_LOCALE_ID]: { ...DEFAULT_LOCALE, robots, ...(song ? { song } : {}) } } });

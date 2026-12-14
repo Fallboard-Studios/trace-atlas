@@ -601,6 +601,7 @@ const copyOfLaid = (laid: LaidSection): LaidSection => ({
   ...laid,
   map: [...laid.map],
   groups: laid.groups.map((group) => ({ ...group, ids: [...group.ids] })),
+  singers: laid.singers.map((singer) => ({ ...singer })),
 });
 
 /**
@@ -643,7 +644,7 @@ function layFresh(songIndex: number, index: number, start: number, laying: Layin
   const hold = holdFor(env.bpm);
   const section = song.sections[index];
   if (!section) {
-    const gap: LaidSection = { index: song.sections.length, start, bars: gapBars(env.bpm), hold, map: [], take: 0, groups: [] };
+    const gap: LaidSection = { index: song.sections.length, start, bars: gapBars(env.bpm), hold, map: [], take: 0, groups: [], singers: [] };
     return song.ending === 'fade' ? { ...gap, faded: true } : gap;
   }
   const bars = barsOf(section, hold);
@@ -654,7 +655,7 @@ function layFresh(songIndex: number, index: number, start: number, laying: Layin
     const from = before.map[before.map.length - 1];
     const to = section.ending === 'thin' ? Math.min(from, ENDING_THIN_TO) : from;
     const groups = endingGroups(before, section.ending, start, bars, hold);
-    return { index, start, bars, hold, map: [from, to], take: before.take, groups, ending: section.ending };
+    return { index, start, bars, hold, map: [from, to], take: before.take, groups, singers: [], ending: section.ending };
   }
 
   const place = songPlace(env.worldKey, songIndex);
@@ -667,12 +668,12 @@ function layFresh(songIndex: number, index: number, start: number, laying: Layin
     const at = row.borrows === 'next' ? index + 1 : index - 1;
     const besideStart = row.borrows === 'next' ? start + bars : start - barsOf(song.sections[at], hold);
     const neighbour = layOut(songIndex, at, besideStart, laying);
-    return { index, start, bars, hold, map, take: neighbour.take, groups: borrowGroups(neighbour, row.borrows, start, bars) };
+    return { index, start, bars, hold, map, take: neighbour.take, groups: borrowGroups(neighbour, row.borrows, start, bars), singers: [] };
   }
   const groups = songGroups(roster, songIndex, { song, index });
   const held = heldBefore(song, songIndex, index, start, laying);
   const laid = layGroups({ worldKey: env.worldKey, place, index, type: section.type, start, bars, map, bpm: env.bpm, groups, held });
-  return { index, start, bars, hold, map, take: laid.take, groups: laid.groups };
+  return { index, start, bars, hold, map, take: laid.take, groups: laid.groups, singers: [] };
 }
 
 /**

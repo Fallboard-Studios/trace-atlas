@@ -21,7 +21,7 @@ const group = (ids: string[], extra: Partial<LaidGroup> = {}): LaidGroup => ({ i
 /** The section playing: laid on measure 0 for 16 bars, its groups the group in front first. */
 const songWith = (groups: LaidGroup[], start = 0): SongState => ({
   songIndex: 0,
-  section: { index: 0, start, bars: 16, hold: 2, map: [50, 50], take: 1, groups },
+  section: { index: 0, start, bars: 16, hold: 2, map: [50, 50], take: 1, groups, singers: [] },
 });
 
 /** The active locale with `robots` and, if given, `song`. */

@@ -1702,7 +1702,7 @@ function expectedSection(
   const hold = holdFor(bpm);
   if (index === song.sections.length) {
     const bars = Math.max(GAP_BARS_MIN, Math.round((GAP_SECONDS * bpm) / 240));
-    return { index, start, bars, hold, map: [], take: 0, groups: [], ...(song.ending === 'fade' ? { faded: true as const } : {}) };
+    return { index, start, bars, hold, map: [], take: 0, groups: [], singers: [], ...(song.ending === 'fade' ? { faded: true as const } : {}) };
   }
   const section = song.sections[index];
   const bars = chordsOf(section) * hold * section.passes;
@@ -1712,7 +1712,7 @@ function expectedSection(
     const from = before.map[before.map.length - 1];
     const map = [from, section.ending === 'thin' ? Math.min(from, THIN_TO) : from];
     const groups = endingGroups(before, section.ending, start, bars, hold);
-    return { index, start, bars, hold, map, take: before.take, groups, ending: section.ending };
+    return { index, start, bars, hold, map, take: before.take, groups, singers: [], ending: section.ending };
   }
   const place = songPlace(KEY, songIndex);
   const map = sectionMapsOf(KEY, place, mapSectionsOf(song), bands)[index];
@@ -1722,7 +1722,7 @@ function expectedSection(
     const beside = song.sections[at];
     const besideBars = chordsOf(beside) * hold * beside.passes;
     const neighbour = expectedSection(songIndex, at, row.borrows === 'next' ? start + bars : start - besideBars, bpm, roster, bands);
-    return { index, start, bars, hold, map, take: neighbour.take, groups: borrowGroups(neighbour, row.borrows, start, bars) };
+    return { index, start, bars, hold, map, take: neighbour.take, groups: borrowGroups(neighbour, row.borrows, start, bars), singers: [] };
   }
   const groups = songGroups(roster, songIndex, { song, index });
   let at = index - 1;
@@ -1734,7 +1734,7 @@ function expectedSection(
   }
   const followed = at >= 0 ? expectedSection(songIndex, at, from, bpm, roster, bands) : undefined;
   const held = followed ? groupsOutOn(followed, followed.start + followed.bars - 1).map((g) => g.ids) : [];
-  return { index, start, bars, hold, map, ...layGroups({ worldKey: KEY, place, index, type: section.type, start, bars, map, bpm, groups, held }) };
+  return { index, start, bars, hold, map, ...layGroups({ worldKey: KEY, place, index, type: section.type, start, bars, map, bpm, groups, held }), singers: [] };
 }
 
 /** The oracle's first `count` sections from the opener laid out on `start`, at a steady tempo and roster. */
@@ -2163,9 +2163,24 @@ describe('a laid section holds its map, its take and its groups (HOW_BUSY Task 1
       section.map.push(1);
       section.groups[0]?.ids.push('x');
       section.groups.push({ ids: ['x'], from: 0, to: 0, weight: 1 });
+      section.singers.push({ id: 'x', cast: 'main', from: 0, to: 0 });
     }
     expect(openSong(0, envAt(120), R.four)).toEqual(kept.opened);
     expect(forecast(kept.opened, envAt(120), R.four)).toEqual(kept.ahead);
+  });
+
+  it('lays no singer yet: every section laid has an empty singers list, the gap too, each its own array', () => {
+    const lists = new Set<unknown>();
+    let gaps = 0;
+    for (const { laid } of walks().slice(0, 12)) {
+      for (const state of laid) {
+        expect(state.section.singers).toEqual([]);
+        lists.add(state.section.singers);
+        if (state.section.groups.length === 0) gaps += 1;
+      }
+    }
+    expect(gaps).toBeGreaterThan(0);
+    expect(lists.size).toBeGreaterThan(12);
   });
 
   it('is plain JSON: every laid section round-trips through JSON.stringify', () => {
@@ -2189,6 +2204,7 @@ const spelled = (start: number, bars: number, ...spells: [ids: string[], from: n
   map: spells.length > 0 ? [50, 50] : [],
   take: spells.length > 0 ? 1 : 0,
   groups: spells.map(([ids, from, to]) => ({ ids, from, to, weight: 1 })),
+  singers: [],
 });
 
 /** World -23:69's opener at 80 BPM (a hold of 2, the lead 8 bars) laid by the form from bar 100 on seven robots,
@@ -2329,9 +2345,9 @@ describe('chordAt (spec §1.10; CHORD_GRAMMAR §1.9)', () => {
   const chords = chorus.chords.map(heard);
   const laid: SongState = {
     songIndex: 0,
-    section: { index: chorusIndex, start: 101, bars: chords.length * 2 * chorus.passes, hold: 2, map: [50, 50], take: 1, groups: [] },
+    section: { index: chorusIndex, start: 101, bars: chords.length * 2 * chorus.passes, hold: 2, map: [50, 50], take: 1, groups: [], singers: [] },
   };
-  const read = (state: SongState | undefined, m: number, env: SongEnv) => heard(chordAt(state, m, env));
+  const read =(state: SongState | undefined, m: number, env: SongEnv) => heard(chordAt(state, m, env));
 
   it('on world 12:68, plays the opener s intro as the form opens it: its first chord on its first bar, its second on the hold s next bar, and its first section of two passes round again', () => {
     // At 80 BPM, a hold of 2.
@@ -3375,7 +3391,7 @@ describe('a pinned world s first song and the section it opens on (THE_CATALOGUE
             const beforeStart = 500 - sectionBars(chordsOf(before), holdFor(bpm), before.passes);
             const hand: SongState = {
               songIndex: 0,
-              section: { index: opened.index - 2, start: beforeStart - 1, bars: 1, hold: holdFor(bpm), map: [50, 50], take: 1, groups: [] },
+              section: { index: opened.index - 2, start: beforeStart - 1, bars: 1, hold: holdFor(bpm), map: [50, 50], take: 1, groups: [], singers: [] },
             };
             neighbour = stepSong(hand, beforeStart, env, R.four).section;
           }

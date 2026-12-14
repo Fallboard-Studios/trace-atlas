@@ -7216,7 +7216,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
    *  no coordinates, so its key is 'testLocale'). It plays its chorus's walk (CHORD_GRAMMAR Task 13; in the bands since
    *  Task 33), IV V Isus IV ii7 V in B at the mid band, two bars a chord: measures 0 and 1 play E, measure 5 Bsus, measure 6 E again, and measure 12 starts the chorus on E. The palette cases put it on the
    *  locale in place of the lap they read before. */
-  const TEST_INTRO: SongState = { songIndex: 0, section: { index: 0, start: 0, bars: 12, hold: 2, map: [50, 50], take: 1, groups: [] } };
+  const TEST_INTRO: SongState = { songIndex: 0, section: { index: 0, start: 0, bars: 12, hold: 2, map: [50, 50], take: 1, groups: [], singers: [] } };
 
   afterEach(() => {
     vi.doUnmock('../utils/noiseMaps');
@@ -7809,7 +7809,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
   // and its chorus, I in B at the end of its outro: TEST_INTRO on 0-11, two bars a chord, then the chorus from 12.
   describe('a note takes its chord from the section (roadmap 97 Task 33)', () => {
     const INTRO = TEST_INTRO;
-    const CHORUS: SongState = { songIndex: 0, section: { index: 1, start: 12, bars: 32, hold: 2, map: [50, 50], take: 1, groups: [] } };
+    const CHORUS: SongState = { songIndex: 0, section: { index: 1, start: 12, bars: 32, hold: 2, map: [50, 50], take: 1, groups: [], singers: [] } };
 
     /** setup with `song` on the test locale. */
     async function setupWithSong(robots: Array<ReturnType<typeof robotFixture>>, song: unknown) {
@@ -7850,7 +7850,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
     it("in the gap a note plays the song's last chord", async () => {
       // The opener's outro ends on I in B (B F# D# C# G# B D# F#); its gap from 116, index 6 since the bands (CHORD_GRAMMAR
       // Task 33) lay a chorusOutro before its verse. Its first chord, E, has B in slot 1.
-      const GAP: SongState = { songIndex: 0, section: { index: 6, start: 116, bars: 7, hold: 2, map: [], take: 0, groups: [] } };
+      const GAP: SongState = { songIndex: 0, section: { index: 6, start: 116, bars: 7, hold: 2, map: [], take: 0, groups: [], singers: [] } };
       const { AudioEngine, stepNotes } = await setupWithSong([robotFixture('r', { audioMode: 'solo', docking: 'docked' })], GAP);
       AudioEngine.registerRobotMelody('r', [eventFixture({ startStep: 1, noteIndex: 1, octave: 4 })] as never);
       expect(stepNotes(atStep(1, 118), 0).map((n) => n.note)).toEqual(['F#4']);
@@ -7909,7 +7909,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
      *  15), `ids` out from its first bar to `to`. */
     const chorusWith = (ids: string[], to = 43): SongState => ({
       songIndex: 0,
-      section: { index: 1, start: 12, bars: 32, hold: 2, map: [50, 50], take: 1, groups: [{ ids, from: 12, to, weight: 1 }] },
+      section: { index: 1, start: 12, bars: 32, hold: 2, map: [50, 50], take: 1, groups: [{ ids, from: 12, to, weight: 1 }], singers: [] },
     });
     const SING_1: SongPin = { progressions: {}, sing: '1' };
     /** A robot's own melody: slot 7 low down on every step, so any step it is heard on shows. */
@@ -8628,7 +8628,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
     /** Song `songIndex` playing a section laid on measure 0 for 16 bars, with `map` and `groups` (the group in front first). */
     const songWith = (groups: LaidGroup[], map: number[], extra: Partial<LaidSection> = {}, songIndex = 0): SongState => ({
       songIndex,
-      section: { index: 0, start: 0, bars: 16, hold: 2, map, take: 1, groups, ...extra },
+      section: { index: 0, start: 0, bars: 16, hold: 2, map, take: 1, groups, singers: [], ...extra },
     });
     const THEME = 'trench';
 
@@ -9673,7 +9673,7 @@ describe('the engine announces a step ahead of its trigger (note cloud Task 34)'
 
   /** World 0:0's opener intro at 120 BPM from measure 0 (roadmap 97 Task 33), cut to 12 bars: its chorus's walk (CHORD_
    *  GRAMMAR Task 13), IV bVII IV V in Ab since the bands (Task 33), two bars a chord: Db, Gb, Db, Eb. */
-  const INTRO_0_0: SongState = { songIndex: 0, section: { index: 0, start: 0, bars: 12, hold: 2, map: [50, 50], take: 1, groups: [] } };
+  const INTRO_0_0: SongState = { songIndex: 0, section: { index: 0, start: 0, bars: 12, hold: 2, map: [50, 50], take: 1, groups: [], singers: [] } };
 
   /** Puts `robots` in the active locale at (0, 0) with a noise map (so Humanize rolls), the opener's intro (INTRO_0_0)
    *  and a 120 BPM clock; starts the engine, reserves a voice for each, listens to robot `n`, and hands back the live

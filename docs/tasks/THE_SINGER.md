@@ -1504,7 +1504,7 @@ From `main` once slice 1 is on it and Gate T has passed.
   ("castingOf under the pin"). 1 mutant run, killed (the pin's `cast` read as `kind`). `npm run build:types` and ESLint
   clean; the three files pass (451 tests).
 
-- [ ] **Task 34: `types/song.ts`, `songForm.ts`, `spawnSystem.ts` — `LaidSinger`, `LaidSection.singers`, the copies**
+- [x] **Task 34: `types/song.ts`, `songForm.ts`, `spawnSystem.ts` — `LaidSinger`, `LaidSection.singers`, the copies**
 
   **Description:** `SingerCast` (`main`, `chorus`, `bridge`) and `LaidSinger { id, cast, from, to, sings? }`: a
   singer's spell in a laid section, plain JSON, and `sings: true` on the one cast for the section's tune (Open
@@ -1520,16 +1520,16 @@ From `main` once slice 1 is on it and Gate T has passed.
   copy's leaves the original's).
 
   **Acceptance criteria:**
-  - [ ] Every section `layOut` lays has `singers: []`, the gap too; a copy's singers are equal and not the same
+  - [x] Every section `layOut` lays has `singers: []`, the gap too; a copy's singers are equal and not the same
         objects.
-  - [ ] `songStartState` turns a start section's singers from roster indices into the ids handed in, in order, as it
+  - [x] `songStartState` turns a start section's singers from roster indices into the ids handed in, in order, as it
         turns its groups.
-  - [ ] `npm run build:types` is clean with `singers` required; the eleven files' fixtures changed by that one line
+  - [x] `npm run build:types` is clean with `singers` required; the eleven files' fixtures changed by that one line
         each and nothing else.
-  - [ ] Mutant: `copyOfLaid` sharing the singers' array with the original.
+  - [x] Mutant: `copyOfLaid` sharing the singers' array with the original.
 
   **Verification:**
-  - [ ] The song files pass; `npx vitest run src/hooks/useIsChair.test.ts src/systems/audioBudgetSystem.test.ts`
+  - [x] The song files pass; `npx vitest run src/hooks/useIsChair.test.ts src/systems/audioBudgetSystem.test.ts`
         passes.
 
   **Dependencies:** None.
@@ -1539,6 +1539,16 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** L by files, mechanical: one type, four small code changes, and one line a fixture. It is one
   commit because the type is required
+
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit. `LaidSinger` joins `SingerCast` in
+  `types/song.ts`; `LaidSection.singers` is required; `layFresh`'s four returns lay `[]`, `copyOfLaid` copies each
+  singer, and the start carries them by roster index (`StartSinger`, `generateSongStart`, `songStartState`).
+  The fixtures that gained `singers: []` are in 13 test files, not the plan's eleven: `busyRun.test.ts`,
+  `catalogueRun.test.ts`, `lifecycleSim.test.ts` and `songSingers.test.ts` were not counted, and the oracle in
+  `songForm.test.ts` mirrors `layFresh`. Tests: 1 added to the copy test and 1 new in `songForm.test.ts`
+  (an empty list in every section laid, the gap too, each its own array), 1 in `spawnSystem.songStart.test.ts`
+  (singer indices named by ids, in order). 1 mutant run, killed (`copyOfLaid` sharing the array). `npm run build:types`
+  and ESLint clean; the full suite passes (16,709 tests; the known `onTaskUpdate` timeout error is back).
 
 - [ ] **Task 35: `songForm.ts`, `sectionGroups.ts` — `spellOf` and `outOn` read the singers**
 

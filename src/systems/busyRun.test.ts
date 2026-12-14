@@ -44,6 +44,7 @@ const laid = (index: number, start: number, bars: number, map: number[], take: n
   map,
   take,
   groups,
+  singers: [],
 });
 
 const gap = (index: number, start: number, bars: number): LaidSection => laid(index, start, bars, [], 0, []);

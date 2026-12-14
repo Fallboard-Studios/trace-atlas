@@ -456,6 +456,7 @@ describe('Task 20: sungBarsOn, the switch sung bars', () => {
       { ids: ['r4', 'r5'], from: START, to: START + 23, weight: 3 },
       { ids: ['r2'], from: START + 8, to: START + 15, weight: 1 },
     ],
+    singers: [],
   };
   const sing = (n: string): SongPin => ({ progressions: {}, sing: n });
   const chorusSung = sectionTune(WORLD, PLACE, song, 2)!;
@@ -551,6 +552,7 @@ describe('Task 20: sungBarsOn, the switch sung bars', () => {
       map: [],
       take: 0,
       groups: [],
+      singers: [],
     };
     expect(sungBarsOn(world, gap, START, ROSTER, sing('4')).size).toBe(0);
   });

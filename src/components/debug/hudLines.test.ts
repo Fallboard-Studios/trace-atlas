@@ -485,7 +485,7 @@ describe('buildHudLines — the song line (roadmap 97 Task 34)', () => {
   const songLines = (lines: string[]) => lines.filter((l) => l.startsWith('song '));
   const inChorus: SongState = {
     songIndex: 1,
-    section: { index: chorus, start: 200, bars: 16, hold: 2, map: [50, 50], take: 1, groups: [{ ids: ['a', 'b', 'c', 'd'], from: 200, to: 215, weight: 1 }] },
+    section: { index: chorus, start: 200, bars: 16, hold: 2, map: [50, 50], take: 1, groups: [{ ids: ['a', 'b', 'c', 'd'], from: 200, to: 215, weight: 1 }], singers: [] },
   };
 
   it('mid-section: the song, the section and its place in the shape, the bar in the section, the hold and the robots out', () => {
@@ -520,7 +520,7 @@ describe('buildHudLines — the song line (roadmap 97 Task 34)', () => {
     const twelve = Array.from({ length: 12 }, (_, i) => `r${i}`);
     const widest: SongState = {
       songIndex,
-      section: { index: longest, start: 400, bars: 8, hold: 4, map: [50, 50], take: 1, groups: [{ ids: twelve, from: 400, to: 407, weight: 1 }] },
+      section: { index: longest, start: 400, bars: 8, hold: 4, map: [50, 50], take: 1, groups: [{ ids: twelve, from: 400, to: 407, weight: 1 }], singers: [] },
     };
     const [line] = songLines(buildHudLines(snap(), { ...at11, song: widest, measure: 400 }, 0));
     expect(line).toBe('song 3 · chorusOutro 5/10 · bar 1/8 · hold 4 · out 12');
@@ -533,7 +533,7 @@ describe('buildHudLines — the song line (roadmap 97 Task 34)', () => {
   });
 
   it('in a gap names the gap and its bar', () => {
-    const gap: SongState = { songIndex: 1, section: { index: shape.sections.length, start: 300, bars: 9, hold: 4, map: [], take: 0, groups: [] } };
+    const gap: SongState = { songIndex: 1, section: { index: shape.sections.length, start: 300, bars: 9, hold: 4, map: [], take: 0, groups: [], singers: [] } };
     expect(songLines(buildHudLines(snap(), { ...at00, song: gap, measure: 302 }, 0))).toEqual(['song 1 · gap · bar 3/9']);
   });
 
@@ -588,11 +588,11 @@ describe('buildHudLines — the song line under a pin (the catalogue, Task 6)', 
     const line = (song: SongState, measure: number, pin: SongPin) =>
       songLines(buildHudLines(snap(), { ...at00, song, measure, pin }, 0))[0];
     expect(line(next, next.section.start, PIN)).toMatch(/ · out \d+$/);
-    const gap: SongState = { songIndex: 0, section: { index: sections.length, start: 500, bars: 4, hold: 2, map: [], take: 0, groups: [] } };
+    const gap: SongState = { songIndex: 0, section: { index: sections.length, start: 500, bars: 4, hold: 2, map: [], take: 0, groups: [], singers: [] } };
     expect(line(gap, 501, PIN)).toBe('song 0 · gap · bar 2/4');
     // A pin the tables do not know plays nothing pinned: the song as drawn, no tail.
     const unknown: SongPin = { progressions: { intro: 'no-such' }, opensOn: 'intro' };
-    const intro: SongState = { songIndex: 0, section: { index: 0, start: 600, bars: 12, hold: 2, map: [50, 50], take: 1, groups: [] } };
+    const intro: SongState = { songIndex: 0, section: { index: 0, start: 600, bars: 12, hold: 2, map: [50, 50], take: 1, groups: [], singers: [] } };
     expect(line(intro, 600, unknown)).toBe(line(intro, 600, { progressions: {}, opensOn: 'intro' }));
     expect(line(intro, 600, unknown)).toMatch(/^song 0 · intro 1\/\d+ · bar 1\/12 · hold 2 · out 0$/);
   });
@@ -602,7 +602,7 @@ describe('buildHudLines — the song line under a pin (the catalogue, Task 6)', 
     // World 0:0's song 1 has a chorusOutro beside its verseOutros (song 2 until the bands, CHORD_GRAMMAR Task 33, which
     // left song 2 none).
     const song = songOf('0:0', 1, forcing).sections;
-    const at = (index: number): SongState => ({ songIndex: 1, section: { index, start: 700, bars: 4, hold: 2, map: [50, 50], take: 1, groups: [] } });
+    const at = (index: number): SongState => ({ songIndex: 1, section: { index, start: 700, bars: 4, hold: 2, map: [50, 50], take: 1, groups: [], singers: [] } });
     const line = (index: number) => songLines(buildHudLines(snap(), { ...at00, song: at(index), measure: 700, pin: forcing }, 0))[0];
     const forced = song.findIndex((s) => s.type === 'verseOutro');
     const other = song.findIndex((s) => s.connector !== undefined && s.type !== 'verseOutro');
@@ -613,7 +613,7 @@ describe('buildHudLines — the song line under a pin (the catalogue, Task 6)', 
   });
 
   it('with no pin, or a null one, reads the song as drawn', () => {
-    const intro: SongState = { songIndex: 0, section: { index: 0, start: 600, bars: 12, hold: 2, map: [50, 50], take: 1, groups: [] } };
+    const intro: SongState = { songIndex: 0, section: { index: 0, start: 600, bars: 12, hold: 2, map: [50, 50], take: 1, groups: [], singers: [] } };
     const plain = songLines(buildHudLines(snap(), { ...at00, song: intro, measure: 600 }, 0));
     expect(songLines(buildHudLines(snap(), { ...at00, song: intro, measure: 600, pin: null }, 0))).toEqual(plain);
     // The opener's five and, since the bands (CHORD_GRAMMAR Task 33), a breath before its first chorus and a connector
@@ -644,7 +644,7 @@ describe('buildHudLines — the song line tails (the catalogue, Task 28)', () =>
   /** A laid section at `index` of `bars` bars from `start`, four robots out throughout. */
   const laid = (songIndex: number, index: number, start: number, bars: number, extra: Record<string, unknown> = {}): SongState => ({
     songIndex,
-    section: { index, start, bars, hold: 2, map: [50, 50], take: 1, groups: [{ ids: ['a', 'b', 'c', 'd'], from: start, to: start + bars - 1, weight: 1 }], ...extra },
+    section: { index, start, bars, hold: 2, map: [50, 50], take: 1, groups: [{ ids: ['a', 'b', 'c', 'd'], from: start, to: start + bars - 1, weight: 1 }], singers: [], ...extra },
   });
 
   it('a doubled chorus ends · x2', () => {
@@ -739,7 +739,7 @@ describe('buildHudLines — the chord line (the catalogue, Task 6; CHORD_GRAMMAR
   const chords = shape.sections[chorus].chords;
   const inChorus: SongState = {
     songIndex: 1,
-    section: { index: chorus, start: 200, bars: chords.length * 2 * 2, hold: 2, map: [50, 50], take: 1, groups: [] },
+    section: { index: chorus, start: 200, bars: chords.length * 2 * 2, hold: 2, map: [50, 50], take: 1, groups: [], singers: [] },
   };
   const chordLines = (world: Parameters<typeof buildHudLines>[1]) => buildHudLines(snap(), world, 0).filter((l) => l.startsWith('chord '));
   const named = (chord: { role: string; name: string; notes: readonly string[] }) => `${chord.role} ${chord.name} · ${chord.notes.join(' ')}`;
@@ -770,7 +770,7 @@ describe('buildHudLines — the chord line (the catalogue, Task 6; CHORD_GRAMMAR
 
   it('reads a connector searched between two keys with both, leaving then arriving: chord 1/2 · verseOutro A→D · V7 E7 · …', () => {
     const { x, y, n, index, section } = connectorWhere((s) => s.switched !== undefined);
-    const laid: SongState = { songIndex: n, section: { index, start: 400, bars: section.chords.length * 2, hold: 2, map: [50, 50], take: 1, groups: [] } };
+    const laid: SongState = { songIndex: n, section: { index, start: 400, bars: section.chords.length * 2, hold: 2, map: [50, 50], take: 1, groups: [], singers: [] } };
     const env = { bpm: 80, worldKey: `${x}:${y}` };
     const keys = `${section.switched!.from}→${section.written.key}`;
     expect(section.switched!.from).not.toBe(section.written.key);
@@ -785,7 +785,7 @@ describe('buildHudLines — the chord line (the catalogue, Task 6; CHORD_GRAMMAR
 
   it('reads a connector in one key by its key, as a drawn section reads: chord 1/2 · chorusIntro in D · …', () => {
     const { x, y, n, index, section } = connectorWhere((s) => s.switched === undefined);
-    const laid: SongState = { songIndex: n, section: { index, start: 400, bars: section.chords.length * 2, hold: 2, map: [50, 50], take: 1, groups: [] } };
+    const laid: SongState = { songIndex: n, section: { index, start: 400, bars: section.chords.length * 2, hold: 2, map: [50, 50], take: 1, groups: [], singers: [] } };
     const chord = chordAt(laid, 400, { bpm: 80, worldKey: `${x}:${y}` });
     expect(chordLines({ seed: 'bravo', x, y, song: laid, measure: 400 })).toEqual([
       `chord 1/${section.chords.length} · ${section.type} in ${section.written.key} · ${named(chord)}`,
@@ -793,7 +793,7 @@ describe('buildHudLines — the chord line (the catalogue, Task 6; CHORD_GRAMMAR
   });
 
   it('in a break, the chord held: the song s last section on its last chord, as chordAt gives it', () => {
-    const gap: SongState = { songIndex: 1, section: { index: shape.sections.length, start: 300, bars: 9, hold: 4, map: [], take: 0, groups: [] } };
+    const gap: SongState = { songIndex: 1, section: { index: shape.sections.length, start: 300, bars: 9, hold: 4, map: [], take: 0, groups: [], singers: [] } };
     const lastSection = shape.sections[shape.sections.length - 1];
     const held = lastSection.chords[lastSection.chords.length - 1];
     for (const measure of [300, 304, 308]) {
@@ -923,7 +923,7 @@ describe('buildHudLines — the busy line (HOW_BUSY Task 31)', () => {
   const whole = (ids: string[], weight: number, extra: Partial<LaidGroup> = {}): LaidGroup => ({ ids, from: 200, to: 215, weight, ...extra });
   const songWith = (groups: LaidGroup[], map = [48, 48]): SongState => ({
     songIndex: 1,
-    section: { index: 0, start: 200, bars: 16, hold: 2, map, take: 1, groups },
+    section: { index: 0, start: 200, bars: 16, hold: 2, map, take: 1, groups, singers: [] },
   });
   // `null` for no roster: a default parameter would turn an explicit undefined back into the roster.
   const busyOf = (song: SongState | undefined, measure: number | undefined, robots: typeof roster | null = roster) =>
@@ -986,7 +986,7 @@ describe('buildHudLines — the busy line (HOW_BUSY Task 31)', () => {
   });
 
   it('in a gap, with no song or with no measure, shows a dash', () => {
-    const gap: SongState = { songIndex: 1, section: { index: 9, start: 300, bars: 9, hold: 4, map: [], take: 0, groups: [] } };
+    const gap: SongState = { songIndex: 1, section: { index: 9, start: 300, bars: 9, hold: 4, map: [], take: 0, groups: [], singers: [] } };
     expect(busyOf(gap, 302)).toEqual(['busy -']);
     expect(busyOf(undefined, 204)).toEqual(['busy -']);
     expect(busyOf(songWith([whole(['a', 'b'], 1)]), undefined)).toEqual(['busy -']);
