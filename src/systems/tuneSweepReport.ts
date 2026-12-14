@@ -1,0 +1,341 @@
+// ========================================
+// THE TUNE SWEEP'S TALLIES AND REPORT (docs/specs/THE_SINGER.md §1.14; docs/tasks/THE_SINGER.md Task 17)
+// ========================================
+// The tune sweep as text: each world's songs, each tune with its ideas chord by chord and their contours, a line a
+// section, then the failed checks and the tallies, last, so the harness can print from them. Pure: reads the rows
+// (tuneSweep.ts) and nothing else. scripts/sketch/tunes.harness.ts prints it.
+import { TUNE_CHECKS, tuneChecks } from './tuneSweep';
+import type {
+  LandingTone,
+  TuneCheck,
+  TuneFault,
+  TunePosition,
+  TuneSweepIdea,
+  TuneSweepSection,
+  TuneSweepSong,
+  TuneSweepTune,
+  TuneSweepWorld,
+} from './tuneSweep';
+import { labelOf } from '../engine/chordWalk';
+import { TUNE_FORMS } from '../data/tuneTables';
+import type { TuneCellName, TuneFamily } from '../data/tuneTables';
+
+// ========================================
+// THE TALLIES
+// ========================================
+
+/** The tallies of a sweep (§1.14): its counts; the faults by check; the tunes by family; the forms the sections sing,
+ *  by their passes; A's and B's cells; the ideas by span in semitones; the chords of the ideas by the notes that start
+ *  on them (between notes and the home landing counted); the between notes marked in the ideas, and marked and filled
+ *  by the sections that sing them, a pass at a time; and the flat ideas kept. */
+export interface TuneTallies {
+  worlds: number;
+  songs: number;
+  tunes: number;
+  ideas: number;
+  faults: Record<TuneCheck, number>;
+  failed: number;
+  families: Record<TuneFamily, number>;
+  forms: Record<number, Record<string, number>>;
+  cells: { A: Partial<Record<TuneCellName, number>>; B: Partial<Record<TuneCellName, number>> };
+  spans: Record<number, number>;
+  notesPerChord: Record<number, number>;
+  between: { marked: number; bySection: { marked: number; filled: number } };
+  flat: number;
+}
+
+const FAMILIES = Object.keys(TUNE_FORMS) as TuneFamily[];
+
+const bump = <K extends string | number>(counts: Partial<Record<K, number>>, key: K) => {
+  counts[key] = (counts[key] ?? 0) + 1;
+};
+
+/** The tallies of `worlds` (§1.14). Pure. */
+export function tuneTallies(worlds: readonly TuneSweepWorld[]): TuneTallies {
+  const songs = worlds.flatMap((world) => world.songs);
+  const tunes = songs.flatMap((song) => song.tunes);
+  const ideas = tunes.flatMap((tune) => [tune.ideas.A, tune.ideas.B]);
+  const lines = songs.flatMap((song) => song.sections);
+  const faultList = songs.flatMap((song) => tuneChecks(song));
+
+  const faults = Object.fromEntries(TUNE_CHECKS.map((check) => [check, 0])) as Record<
+    TuneCheck,
+    number
+  >;
+  for (const fault of faultList) faults[fault.check]++;
+  const families = Object.fromEntries(FAMILIES.map((family) => [family, 0])) as Record<
+    TuneFamily,
+    number
+  >;
+  for (const tune of tunes) families[tune.family]++;
+
+  const forms: Record<number, Record<string, number>> = {};
+  for (const line of lines) {
+    if (!line.sings) continue;
+    bump((forms[line.sings.form.length] ??= {}), line.sings.form);
+  }
+  const cells: TuneTallies['cells'] = { A: {}, B: {} };
+  for (const tune of tunes) {
+    bump(cells.A, tune.ideas.A.cell);
+    bump(cells.B, tune.ideas.B.cell);
+  }
+  const spans: Record<number, number> = {};
+  const notesPerChord: Record<number, number> = {};
+  for (const idea of ideas) {
+    bump(spans, idea.span);
+    idea.chords.forEach((_, chord) =>
+      bump(
+        notesPerChord,
+        [...idea.notes, idea.landings.home].filter((note) => note.chord === chord).length
+      )
+    );
+  }
+  const bySection = { marked: 0, filled: 0 };
+  for (const line of lines) {
+    bySection.marked += line.read?.between.marked ?? 0;
+    bySection.filled += line.read?.between.filled ?? 0;
+  }
+  return {
+    worlds: worlds.length,
+    songs: songs.length,
+    tunes: tunes.length,
+    ideas: ideas.length,
+    faults,
+    failed: faultList.length,
+    families,
+    forms,
+    cells,
+    spans,
+    notesPerChord,
+    between: {
+      marked: ideas.reduce((n, idea) => n + idea.notes.filter((note) => note.between).length, 0),
+      bySection,
+    },
+    flat: ideas.filter((idea) => idea.flat).length,
+  };
+}
+
+// ========================================
+// THE REPORT
+// ========================================
+
+/** The width a chord's name is padded to (`Dbmaj7` and one), and a position (`[F#4]` and one). */
+const NAME_WIDTH = 8;
+const POSITION_WIDTH = 6;
+/** The width a contour line's pitch is padded to (`Db5` and one). */
+const PITCH_WIDTH = 5;
+
+/** A position as printed: a note `E4`, a between note `[F#4]` or `[]` where its chord fills none, held `–`, a rest
+ *  `.`. */
+function positionText(position: TunePosition): string {
+  switch (position.kind) {
+    case 'note':
+      return position.note;
+    case 'between':
+      return `[${position.heard ?? ''}]`;
+    case 'held':
+      return '–';
+    case 'rest':
+      return '.';
+  }
+}
+
+/** The tone a landing takes, in words. */
+const TONE_WORDS: Record<'home' | 'air', Partial<Record<LandingTone, string>>> = {
+  home: {
+    tonic: "the key's tonic",
+    third: "the key's third",
+    fifth: "the key's fifth",
+    root: "the chord's root",
+  },
+  air: { colour: 'the colour', fifth: 'the fifth' },
+};
+
+/** The pitch each position of an idea sounds, chord by chord (its notes and its home landing, as the positions show
+ *  them): a note where it starts and through its held positions; a between note its own where its chord fills it,
+ *  else the note before it sounding on; nothing on a rest. Each with the name it is first heard by. */
+function soundingOf(idea: TuneSweepIdea): ({ height: number; name: string } | undefined)[][] {
+  const sounding = idea.chords.map(() =>
+    Array.from<{ height: number; name: string } | undefined>({ length: 8 })
+  );
+  let before: { height: number; name: string } | undefined;
+  for (const note of [...idea.notes, idea.landings.home]) {
+    const pitch =
+      note.height !== undefined
+        ? { height: note.height, name: note.note! }
+        : note.between?.height !== undefined
+          ? { height: note.between.height, name: note.between.heard! }
+          : before;
+    for (let p = note.slot / 2; p < (note.slot + note.slots) / 2; p++)
+      sounding[note.chord][p] = pitch;
+    if (note.height !== undefined) before = pitch;
+  }
+  return sounding;
+}
+
+/** An idea's contour (§1.14): a line a pitch it sounds, highest first, a mark `o` under each position it sounds on, a
+ *  `|` between chords. */
+function contourLines(idea: TuneSweepIdea): string[] {
+  const sounding = soundingOf(idea);
+  const pitches = new Map<number, string>();
+  for (const pitch of sounding.flat())
+    if (pitch && !pitches.has(pitch.height)) pitches.set(pitch.height, pitch.name);
+  return [...pitches]
+    .sort(([a], [b]) => b - a)
+    .map(([height, name]) => {
+      const row = sounding
+        .map((chord) => chord.map((pitch) => (pitch?.height === height ? 'o' : '.')).join(''))
+        .join('|');
+      return `    ${name.padEnd(PITCH_WIDTH)}|${row}|`;
+    });
+}
+
+/** An idea's lines: its heading (its letter, cell and `flat`), a line a chord, its contour, then its lowest and
+ *  highest note, its peak (the chord its highest note first sounds on, counted from 0) and both landings. */
+function ideaLines(letter: 'A' | 'B', idea: TuneSweepIdea): string[] {
+  const chords = idea.chords.map(
+    (chord) =>
+      `    ${chord.name.padEnd(NAME_WIDTH)}${chord.positions
+        .map((p) => positionText(p).padEnd(POSITION_WIDTH))
+        .join('')
+        .trimEnd()}`
+  );
+  const sounded = [...idea.notes, idea.landings.home, idea.landings.air].filter(
+    (note) => note.height !== undefined
+  );
+  const top = Math.max(...sounded.map((note) => note.height!));
+  const peak = sounded.find((note) => note.height === top)!;
+  const { home, air } = idea.landings;
+  const summary = [
+    `lowest ${idea.lowest}`,
+    `highest ${idea.highest}`,
+    `peak ${peak.note} on chord ${peak.chord} (${idea.chords[peak.chord].name})`,
+    `home ${home.note} (${TONE_WORDS.home[home.tone]})`,
+    `in the air ${air.note} (${TONE_WORDS.air[air.tone]})`,
+  ].join(' · ');
+  return [
+    [letter, idea.cell, ...(idea.flat ? ['flat'] : [])].join(' · '),
+    ...chords,
+    '  contour',
+    ...contourLines(idea),
+    `  ${summary}`,
+    '',
+  ];
+}
+
+/** A tune's lines: its heading, its written progression, its family and forms and cells, then both ideas. */
+function tuneLines(song: TuneSweepSong, tune: TuneSweepTune): string[] {
+  const forms = ([2, 3, 4] as const).map((passes) => `${passes} ${tune.forms[passes]}`).join(' · ');
+  return [
+    `### Song ${song.songIndex} · ${tune.type}`,
+    labelOf(tune.type, tune.written),
+    `family ${tune.family} (${forms}) · A ${tune.ideas.A.cell} · B ${tune.ideas.B.cell}`,
+    '',
+    ...ideaLines('A', tune.ideas.A),
+    ...ideaLines('B', tune.ideas.B),
+  ];
+}
+
+/** A section's line: its place and type, then what it sings (the tune's type and its letters, and its between notes
+ *  marked and filled), or that it sings nothing. */
+function sectionLine(line: TuneSweepSection): string {
+  const what = line.sings
+    ? [
+        `sings the ${line.sings.type}: ${[...line.sings.form].join(' ')}`,
+        ...(line.read
+          ? [`between notes ${line.read.between.marked} marked, ${line.read.between.filled} filled`]
+          : []),
+      ]
+    : ['sings nothing'];
+  return `  ${[`${line.index} ${line.type}`, ...what].join(' · ')}`;
+}
+
+/** A world's lines: its heading, then each song's tunes and its sections. */
+function worldLines(world: TuneSweepWorld): string[] {
+  return [
+    `## ${world.worldKey}`,
+    '',
+    ...world.songs.flatMap((song) => [
+      ...(song.tunes.length === 0 ? [`### Song ${song.songIndex}`, '', 'No tune.', ''] : []),
+      ...song.tunes.flatMap((tune) => tuneLines(song, tune)),
+      'sections',
+      ...song.sections.map(sectionLine),
+      '',
+    ]),
+  ];
+}
+
+/** A fault's place: its tune's type and idea, or its section, then its chord, each counted from 0. */
+function faultLine(fault: TuneFault): string {
+  const where = [
+    ...(fault.section !== undefined ? [`section ${fault.section} (${fault.type})`] : []),
+    ...(fault.section === undefined && fault.type
+      ? [[fault.type, fault.idea].filter(Boolean).join(' ')]
+      : []),
+    ...(fault.chord !== undefined ? [`chord ${fault.chord}`] : []),
+  ];
+  return `- ${[fault.worldKey, `song ${fault.songIndex}`, ...where].join(' · ')} · ${fault.check}: ${fault.detail}`;
+}
+
+/** The failed checks, a line a fault, or `None.`. */
+function checkLines(worlds: readonly TuneSweepWorld[]): string[] {
+  const faults = worlds.flatMap((world) => world.songs.flatMap((song) => tuneChecks(song)));
+  return ['## Checks', '', ...(faults.length > 0 ? faults.map(faultLine) : ['None.']), ''];
+}
+
+/** `counts` as `key n` pairs, the most first, then by key. */
+const countsText = (counts: Partial<Record<string, number>>) =>
+  Object.entries(counts)
+    .sort(([a, m], [b, n]) => n! - m! || a.localeCompare(b))
+    .map(([key, n]) => `${key} ${n}`)
+    .join(', ');
+
+/** `counts` keyed by a number as `key: n` pairs, by key. */
+const numberedText = (counts: Record<number, number>) =>
+  Object.entries(counts)
+    .sort(([a], [b]) => Number(a) - Number(b))
+    .map(([key, n]) => `${key}: ${n}`)
+    .join(', ');
+
+/** The tallies as text. */
+function tallyLines(tallies: TuneTallies): string[] {
+  const { failed, faults, between } = tallies;
+  const failedText =
+    failed === 0
+      ? 'no check failed'
+      : `${failed} ${failed === 1 ? 'check' : 'checks'} failed (${TUNE_CHECKS.filter(
+          (c) => faults[c] > 0
+        )
+          .map((c) => `${c} ${faults[c]}`)
+          .join(', ')})`;
+  const forms = Object.entries(tallies.forms)
+    .sort(([a], [b]) => Number(a) - Number(b))
+    .map(([passes, byForm]) => `${passes}: ${countsText(byForm)}`)
+    .join('; ');
+  const share =
+    between.bySection.marked > 0 ? between.bySection.filled / between.bySection.marked : 0;
+  return [
+    '## Tallies',
+    '',
+    `${tallies.worlds} worlds, ${tallies.songs} songs, ${tallies.tunes} tunes, ${tallies.ideas} ideas; ${failedText}.`,
+    `Families: ${FAMILIES.map((family) => `${family} ${tallies.families[family]}`).join(', ')}.`,
+    `Forms by passes: ${forms}.`,
+    `Cells for A: ${countsText(tallies.cells.A)}. Cells for B: ${countsText(tallies.cells.B)}.`,
+    `Spans in semitones: ${numberedText(tallies.spans)}.`,
+    `Notes a chord: ${numberedText(tallies.notesPerChord)}.`,
+    `Between notes: ${between.marked} marked in the ideas; by section, ${between.bySection.filled} of ` +
+      `${between.bySection.marked} marked filled (${(share * 100).toFixed(1)} %).`,
+    `Flat ideas kept: ${tallies.flat}.`,
+    '',
+  ];
+}
+
+/** The tune sweep as text (§1.14): each world in the order given, then `## Checks`, then `## Tallies`, last.
+ *  Deterministic on `worlds`; reads nothing else and writes nothing to them. */
+export function formatTuneSweep(worlds: readonly TuneSweepWorld[]): string {
+  return [
+    ...worlds.flatMap(worldLines),
+    ...checkLines(worlds),
+    ...tallyLines(tuneTallies(worlds)),
+  ].join('\n');
+}

@@ -1047,3 +1047,69 @@ describe('the master fade\'s edges (THE_CATALOGUE Task 27, spec §1.12, §1.13)'
     expect(seen).toEqual(['ending', 'faded break', 'song 1']);
   });
 });
+
+// ========================================
+// THE SINGER'S ROOM: EVERY OTHER ROBOT 3 dB DOWN UNDER sing:<n>
+// ========================================
+// Crawford, 2026-12-12, before Gate T: "the tune singing robots don't stand out enough, particularly on faster themes
+// like shatter". Under the dev server's `?pin=sing:<n>` every robot but the roster's robot n (companies and freelancers
+// alike) sits SINGER_ROOM_DIP_DB down, on every bus write, for the whole session: the pin is read at boot.
+describe("the singer's room: under sing:<n> every other robot sits 3 dB down", () => {
+  /** The pin the engine reads at boot, on the fresh debugParams it is about to import; `floorOff` drops the lifts. */
+  async function pinned(pin: { progressions: Record<string, string>; sing?: string } | null, floorOff = true) {
+    const debug = await import('../utils/debugParams');
+    vi.spyOn(debug, 'getSongPin').mockReturnValue(pin);
+    vi.spyOn(debug, 'isFloorOff').mockReturnValue(floorOff);
+  }
+  const three = () => [robot('a', LOUD), robot('b', LOUD), robot('c', LOUD)];
+  const full = robotBusGain(VOLUME);
+
+  it('the dip is 3 dB', async () => {
+    const { SINGER_ROOM_DIP_GAIN } = await import('./audioEngine/headroom');
+    expect(SINGER_ROOM_DIP_GAIN).toBeCloseTo(10 ** (-3 / 20), 12);
+  });
+
+  it("under sing:2 the roster's second robot is built at its Volume, every other robot at the dip", async () => {
+    const { SINGER_ROOM_DIP_GAIN } = await import('./audioEngine/headroom');
+    await pinned({ progressions: {}, sing: '2' });
+    const { builtAt } = await setUp(three());
+    expect(builtAt('a')).toBeCloseTo(full * SINGER_ROOM_DIP_GAIN, 12);
+    expect(builtAt('b')).toBe(full);
+    expect(builtAt('c')).toBeCloseTo(full * SINGER_ROOM_DIP_GAIN, 12);
+  });
+
+  it('counts the roster from 1: under sing:1 the first robot is the one left up', async () => {
+    const { SINGER_ROOM_DIP_GAIN } = await import('./audioEngine/headroom');
+    await pinned({ progressions: {}, sing: '1' });
+    const { builtAt } = await setUp(three());
+    expect(builtAt('a')).toBe(full);
+    expect(builtAt('b')).toBeCloseTo(full * SINGER_ROOM_DIP_GAIN, 12);
+  });
+
+  it('with no pin, a pin with no sing, or a sing past the roster, nobody is dipped', async () => {
+    for (const pin of [null, { progressions: {} }, { progressions: {}, sing: '4' }]) {
+      vi.resetModules();
+      await pinned(pin);
+      const { builtAt } = await setUp(three());
+      expect(['a', 'b', 'c'].map((id) => builtAt(id)), JSON.stringify(pin)).toEqual([full, full, full]);
+    }
+  });
+
+  it("a lifted robot keeps its floor lift under the dip, as under a Highlight's", async () => {
+    const { SINGER_ROOM_DIP_GAIN } = await import('./audioEngine/headroom');
+    await pinned({ progressions: {}, sing: '2' }, false);
+    const quiet = robot('q', QUIET);
+    const { step, builtAt } = await setUp([quiet, robot('l', LOUD)]);
+    step();
+    expect(builtAt('q')).toBeCloseTo(full * SINGER_ROOM_DIP_GAIN * liftOf(quiet), 12);
+  });
+
+  it('a Highlight multiplies in: with the singer highlighted, another robot sits at both dips', async () => {
+    const { SINGER_ROOM_DIP_GAIN } = await import('./audioEngine/headroom');
+    await pinned({ progressions: {}, sing: '2' });
+    const { AudioEngine, buses } = await setUp(three());
+    AudioEngine.setHighlightedRobots(['b']);
+    expect(buses.get('a')!.rampTo.mock.calls.at(-1)![0]).toBeCloseTo(full * SINGER_ROOM_DIP_GAIN * HIGHLIGHT_DIP_GAIN, 12);
+    expect(buses.get('b')!.rampTo.mock.calls.at(-1)![0]).toBe(full);
+  });
+});

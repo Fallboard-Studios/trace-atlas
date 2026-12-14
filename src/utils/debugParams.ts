@@ -62,8 +62,9 @@ export function readFloorOff(search: string, dev: boolean): boolean {
 }
 
 /** The parts of a pin that say where and how the world plays, not what (docs/tasks/CHORD_GRAMMAR.md Task 40a): the
- *  band every section is laid in, and the song and section it opens on. */
-const PLACE_PARTS = ['band', 'song', 'section'] as const;
+ *  band every section is laid in, the song and section it opens on, and the robot that sings (docs/tasks/THE_SINGER.md
+ *  Task 19). */
+const PLACE_PARTS = ['band', 'song', 'section', 'sing'] as const;
 type PlacePart = (typeof PLACE_PARTS)[number];
 const placePartOf = (name: string): PlacePart | undefined => PLACE_PARTS.find((part) => part === name);
 
@@ -72,11 +73,12 @@ const placePartOf = (name: string): PlacePart | undefined => PLACE_PARTS.find((p
  * `<type>:<key>:<roles>` pins a section type to a written progression (docs/specs/CHORD_GRAMMAR.md §1.13: split at the
  * first colon, so `verse:A:I-ii7-V-I` keeps `verse` and `A:I-ii7-V-I`, both as written), `end:<kind>` an ending, and
  * `double` the doubled chorus; `band:<band>`, `song:<n>` and `section:<n>` (docs/tasks/CHORD_GRAMMAR.md Task 40a) the
- * band every section is laid in and the song and section the world opens on. A part with an empty side, a bare word
- * other than `double`, `double` with a colon, and a second part for a type, an ending, a band, a song or a section
- * already read are dropped. `opensOn` is the first part kept that the world can open on: a type, `end` or `double`,
- * never a band, a song or a section. Null with no part kept. Pure string parsing: nothing is checked against the
- * tables here.
+ * band every section is laid in and the song and section the world opens on; `sing:<n>` (docs/tasks/THE_SINGER.md
+ * Task 19) the robot that sings, its number in the roster. A part with an empty side, a bare word other than `double`,
+ * `double` with a colon, and a second part for a type, an ending, a band, a song, a section or a singer already read
+ * are dropped. `opensOn` is the first part kept that the world can open on: a type, `end` or `double`, never a band, a
+ * song, a section or a singer. Null with no part kept. Pure string parsing: nothing is checked against the tables
+ * here.
  */
 export function parsePinParam(raw: string | null | undefined): SongPin | null {
   if (raw === null || raw === undefined) return null;

@@ -1,0 +1,569 @@
+import { describe, expect, it } from 'vitest';
+
+import { sectionTune, songTunes, sungBarsOn, tuneBarOn } from './songSingers';
+import { setlistSize, songOf, songPlace } from './songForm';
+import { pitchClass } from './harmonySystem';
+import { placeName } from './songMap';
+import { chordOf } from './songWalks';
+import { ideaOnChords, tuneBar } from './tuneBars';
+import { coreTones, formFor, heightOf, landingsOf, writeTune } from './tuneMaker';
+import { TUNE_OCTAVES } from '../constants';
+import type { KeyName } from '../data/chordRoles';
+import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
+import { SIM_SEED_COORDS } from '../systems/lifecycleSim';
+import type {
+  BuiltChord,
+  LaidSection,
+  SectionType,
+  Song,
+  SongPin,
+  SongSection,
+  Written,
+} from '../types/song';
+
+// What a song's singers sing (docs/specs/THE_SINGER.md §1.8, §5.1; plan docs/tasks/THE_SINGER.md Tasks 12 and 13).
+
+// ---- fixture songs ----
+
+const written = (key: KeyName, roles: string): Written => ({ key, roles: roles.split(' ') });
+const chordsFor = (w: Written, colours: 1 | 2): BuiltChord[] => {
+  const chords: BuiltChord[] = [];
+  w.roles.forEach((role, i) => chords.push(chordOf(role, w.key, colours, chords[i - 1])));
+  return chords;
+};
+/** A section of a fixture song: `type` playing `w` for `passes`, voiced at `colours`. */
+const sectionOf = (
+  type: SectionType,
+  w: Written,
+  passes: number,
+  extra: Partial<SongSection> = {},
+  colours: 1 | 2 = 2
+): SongSection => ({
+  type,
+  written: w,
+  chords: chordsFor(w, colours),
+  dial: 50,
+  band: 'mid',
+  colours,
+  passes,
+  ...extra,
+});
+const VERSE = written('C', 'I vi7 IV V');
+const CHORUS = written('F', 'IV V iii7 vi7');
+const BRIDGE = written('A', 'vi7 IV I V');
+const songWith = (...sections: SongSection[]): Song => ({
+  shapeId: 'fixture',
+  sections,
+  ending: 'outro',
+});
+const WORLD = 'fixture:world';
+const PLACE = 1;
+const streamOf = (type: string) => `${WORLD}:song:${placeName(PLACE)}:tune:${type}`;
+
+describe('Task 12: songTunes', () => {
+  const song = songWith(
+    sectionOf('verse', VERSE, 2),
+    sectionOf('chorus', CHORUS, 2),
+    sectionOf('bridge', BRIDGE, 1),
+    sectionOf('chorus', CHORUS, 2)
+  );
+
+  it('the verse, chorus and bridge tunes are writeTune on each type written progression and stream, the cells chained', () => {
+    const tunes = songTunes(WORLD, PLACE, song);
+    const verse = writeTune(VERSE, streamOf('verse'));
+    const chorus = writeTune(CHORUS, streamOf('chorus'), [verse.A.cell]);
+    const bridge = writeTune(BRIDGE, streamOf('bridge'), [verse.A.cell, chorus.A.cell]);
+    expect(tunes).toEqual({ verse, chorus, bridge });
+  });
+
+  it('none for a type the song does not play; the chain skips it', () => {
+    const tunes = songTunes(
+      WORLD,
+      PLACE,
+      songWith(sectionOf('chorus', CHORUS, 2), sectionOf('bridge', BRIDGE, 1))
+    );
+    const chorus = writeTune(CHORUS, streamOf('chorus'));
+    expect(tunes).toEqual({
+      chorus,
+      bridge: writeTune(BRIDGE, streamOf('bridge'), [chorus.A.cell]),
+    });
+  });
+
+  it('a type tune is written from its first section that is no connector', () => {
+    const connector = sectionOf('verse', written('C', 'ii7 V'), 1, { connector: 'pinned' });
+    const tunes = songTunes(WORLD, PLACE, songWith(connector, sectionOf('verse', VERSE, 2)));
+    expect(tunes.verse).toEqual(writeTune(VERSE, streamOf('verse')));
+  });
+
+  it('the same song gives the same tunes each time, and another place others', () => {
+    expect(songTunes(WORLD, PLACE, song)).toEqual(
+      songTunes(WORLD, PLACE, songWith(...song.sections))
+    );
+    expect(songTunes(WORLD, PLACE + 1, song).verse).not.toEqual(
+      songTunes(WORLD, PLACE, song).verse
+    );
+  });
+
+  it('a pinned progression for one type gives that type another tune and leaves the others', () => {
+    const worldKey = '-84:131';
+    const plain = songOf(worldKey, 1);
+    const pinned = songOf(worldKey, 1, { progressions: { verse: 'D:I-IV-ii7-V' } });
+    const before = songTunes(worldKey, songPlace(worldKey, 1), plain);
+    const after = songTunes(worldKey, songPlace(worldKey, 1), pinned);
+    expect(after.verse).not.toEqual(before.verse);
+    expect(after.verse?.A.cell).toBe(before.verse?.A.cell);
+    expect(after.chorus).toEqual(before.chorus);
+    expect(after.bridge).toEqual(before.bridge);
+  });
+
+  describe('the grid', () => {
+    it('in the opener and setlist of all 121 grid worlds, a song verse, chorus and bridge take different cells for A', () => {
+      let songs = 0;
+      for (const { x, y } of SIM_SEED_COORDS) {
+        const worldKey = `${x}:${y}`;
+        for (let songIndex = 0; songIndex <= setlistSize(worldKey); songIndex++) {
+          const tunes = Object.values(
+            songTunes(worldKey, songPlace(worldKey, songIndex), songOf(worldKey, songIndex))
+          );
+          const cells = tunes.map((tune) => tune.A.cell);
+          expect(new Set(cells).size).toBe(cells.length);
+          songs++;
+        }
+      }
+      expect(songs).toBeGreaterThan(121 * 4);
+    }, 60_000);
+
+    it('a song keeps its tunes when it comes round, whichever is asked first', () => {
+      const worldKey = '143:-57';
+      const size = setlistSize(worldKey);
+      const later = songTunes(worldKey, songPlace(worldKey, 1 + size), songOf(worldKey, 1 + size));
+      const first = songTunes(worldKey, songPlace(worldKey, 1), songOf(worldKey, 1));
+      expect(later).toEqual(first);
+    });
+  });
+});
+
+describe('Task 12: sectionTune, what a section sings', () => {
+  const tunesOf = (song: Song) => songTunes(WORLD, PLACE, song);
+  const sung = (song: Song, index: number) => sectionTune(WORLD, PLACE, song, index);
+
+  it('a verse of three passes sings its family three letters', () => {
+    const song = songWith(sectionOf('verse', VERSE, 3), sectionOf('chorus', CHORUS, 2));
+    const verse = tunesOf(song).verse!;
+    expect(sung(song, 0)).toEqual({ type: 'verse', tune: verse, form: formFor(verse.family, 3) });
+    expect(sung(song, 0)?.form).toHaveLength(3);
+  });
+
+  it('a chorus and a bridge sing their own tunes in the form for their passes', () => {
+    const song = songWith(sectionOf('chorus', CHORUS, 4), sectionOf('bridge', BRIDGE, 2));
+    const tunes = tunesOf(song);
+    expect(sung(song, 0)).toEqual({
+      type: 'chorus',
+      tune: tunes.chorus,
+      form: formFor(tunes.chorus!.family, 4),
+    });
+    expect(sung(song, 1)).toEqual({
+      type: 'bridge',
+      tune: tunes.bridge,
+      form: formFor(tunes.bridge!.family, 2),
+    });
+  });
+
+  it('a doubled chorus sings the form for half its passes, twice', () => {
+    const song = songWith(
+      sectionOf('chorus', CHORUS, 2),
+      sectionOf('chorus', CHORUS, 6, { doubled: true })
+    );
+    const chorus = tunesOf(song).chorus!;
+    const half = formFor(chorus.family, 3);
+    expect(sung(song, 1)).toEqual({ type: 'chorus', tune: chorus, form: half + half });
+  });
+
+  it('the ending chorus sings the chorus tune in the form for its own passes', () => {
+    const song = songWith(
+      sectionOf('chorus', CHORUS, 4),
+      sectionOf('chorus', CHORUS, 3, { ending: 'thin' })
+    );
+    const chorus = tunesOf(song).chorus!;
+    expect(sung(song, 1)).toEqual({
+      type: 'chorus',
+      tune: chorus,
+      form: formFor(chorus.family, 3),
+    });
+  });
+
+  it('an intro that plays the chorus chords sings the chorus idea A in the answer form: aA at two passes', () => {
+    const song = songWith(
+      sectionOf('intro', CHORUS, 2, { variant: 'chorus' }, 1),
+      sectionOf('chorus', CHORUS, 2)
+    );
+    expect(sung(song, 0)).toEqual({ type: 'chorus', tune: tunesOf(song).chorus, form: 'aA' });
+    const three = songWith(
+      sectionOf('intro', CHORUS, 3, { variant: 'chorus' }),
+      sectionOf('chorus', CHORUS, 2)
+    );
+    expect(sung(three, 0)?.form).toBe(formFor('answer', 3));
+  });
+
+  describe('an outro that plays the section before', () => {
+    // The chorus ends on vi7; the outro plays its chords with the last swapped for one that ends: I.
+    const ENDED = written('F', 'IV V iii7 I');
+    const song = songWith(
+      sectionOf('verse', VERSE, 2),
+      sectionOf('chorus', CHORUS, 3),
+      sectionOf('chorusOutro', written('F', 'ii7 V'), 1, { connector: 'needed' }),
+      sectionOf('outro', ENDED, 1, { variant: 'before' })
+    );
+    const chorus = tunesOf(song).chorus!;
+
+    it('sings the last letter of the form the section before it sings, once, that is no connector', () => {
+      const outro = sung(song, 3)!;
+      expect(outro.type).toBe('chorus');
+      expect(outro.form).toBe(formFor(chorus.family, 3).slice(-1));
+    });
+
+    it('its landings are worked out again on its own last chord, so a swapped last role lands home', () => {
+      const outro = sung(song, 3)!;
+      const cores = ENDED.roles.map((role) => coreTones(role, ENDED.key));
+      for (const idea of ['A', 'B'] as const) {
+        const borrowed = outro.tune[idea];
+        const first = heightOf(borrowed.notes[0], cores[0]);
+        const last = borrowed.notes.at(-1)!;
+        expect(borrowed.landing).toEqual(
+          landingsOf(ENDED, heightOf(last, cores[last.chord]), first)
+        );
+        expect(borrowed.notes).toEqual(chorus[idea].notes);
+        // I in F lands on F.
+        expect((heightOf(borrowed.landing.home, cores[3]) + 120) % 12).toBe(pitchClass('F'));
+      }
+      expect(outro.tune.A.landing).not.toEqual(chorus.A.landing);
+    });
+  });
+
+  it('nothing for an intro or an outro whose chords are not as many as its tune (a pin makes one)', () => {
+    const song = songWith(
+      sectionOf('intro', written('F', 'IV V vi7'), 2, { variant: 'chorus' }),
+      sectionOf('chorus', CHORUS, 2),
+      sectionOf('outro', written('F', 'IV V I'), 1, { variant: 'before' })
+    );
+    expect(sung(song, 0)).toBeUndefined();
+    expect(sung(song, 2)).toBeUndefined();
+  });
+
+  it('nothing for an intro or an outro on a walk of its own, a connector, or past the last section', () => {
+    const song = songWith(
+      sectionOf('intro', written('C', 'I IV'), 2),
+      sectionOf('verse', VERSE, 2),
+      sectionOf('verseOutro', written('C', 'ii7 V'), 1, { connector: 'needed' }),
+      sectionOf('chorus', CHORUS, 2),
+      sectionOf('outro', written('F', 'IV I'), 1)
+    );
+    expect(sung(song, 0)).toBeUndefined();
+    expect(sung(song, 2)).toBeUndefined();
+    expect(sung(song, 4)).toBeUndefined();
+    expect(sung(song, 5)).toBeUndefined();
+    expect(sung(song, 1)?.type).toBe('verse');
+    // A connector sings nothing, whatever its type.
+    const pinned = songWith(
+      sectionOf('chorus', CHORUS, 2),
+      sectionOf('chorus', written('F', 'ii7 V'), 1, { connector: 'pinned' })
+    );
+    expect(sung(pinned, 1)).toBeUndefined();
+  });
+
+  it('every section of the grid songs that sings has a letter a pass, of its type tune', () => {
+    let singing = 0;
+    for (const { x, y } of SIM_SEED_COORDS.slice(0, 30)) {
+      const worldKey = `${x}:${y}`;
+      for (let songIndex = 0; songIndex <= setlistSize(worldKey); songIndex++) {
+        const song = songOf(worldKey, songIndex);
+        const place = songPlace(worldKey, songIndex);
+        song.sections.forEach((section, index) => {
+          const tune = sectionTune(worldKey, place, song, index);
+          if (!tune) return;
+          singing++;
+          expect(tune.form).toMatch(/^[aAbB]+$/);
+          if (section.type !== 'outro') expect(tune.form).toHaveLength(section.passes);
+          expect(tune.form.at(-1)).toMatch(/[AB]/);
+        });
+      }
+    }
+    expect(singing).toBeGreaterThan(30 * 4 * 2);
+  }, 60_000);
+});
+
+describe('Task 13: tuneBarOn, the tune bar on a measure', () => {
+  const MID = { range: OCTAVE_REGISTERS.mid };
+  const song = songWith(sectionOf('verse', VERSE, 2), sectionOf('chorus', CHORUS, 3));
+  const chorus = song.sections[1];
+  const sung = sectionTune(WORLD, PLACE, song, 1)!;
+  const START = 100;
+  const barsOf = (hold: 1 | 2 | 4) =>
+    Array.from({ length: CHORUS.roles.length * hold * 3 }, (_, k) =>
+      tuneBarOn(sung, chorus, { start: START, hold }, START + k, MID)
+    );
+
+  it('the first bar of a chorus is the first bar of its first letter idea', () => {
+    expect(tuneBarOn(sung, chorus, { start: START, hold: 2 }, START, MID)).toEqual(
+      tuneBar(sung.tune, sung.form[0], chorus, { chord: 0, bar: 0, hold: 2 }, MID)
+    );
+    expect(tuneBarOn(sung, chorus, { start: START, hold: 2 }, START).length).toBeGreaterThan(0);
+  });
+
+  it('over three passes at a hold of 2, each pass is its letter idea chord by chord, two bars a chord', () => {
+    const bars = barsOf(2);
+    expect(sung.form).toHaveLength(3);
+    for (let pass = 0; pass < 3; pass++) {
+      CHORUS.roles.forEach((_, chord) => {
+        for (const bar of [0, 1]) {
+          expect(bars[pass * 8 + chord * 2 + bar]).toEqual(
+            tuneBar(sung.tune, sung.form[pass], chorus, { chord, bar, hold: 2 }, MID)
+          );
+        }
+      });
+    }
+    // Pass 3 ends home: its last chord is the home landing, then an empty bar.
+    const idea = sung.form[2] === 'B' ? sung.tune.B : sung.tune.A;
+    expect(sung.form[2]).toMatch(/[AB]/);
+    expect(bars[22]).toHaveLength(1);
+    expect(bars[22][0]).toMatchObject({ startStep: 1, sixteenths: 16 });
+    const home = tuneBar(
+      { ...sung.tune, A: { ...idea, notes: [] }, B: { ...idea, notes: [] } },
+      'A',
+      chorus,
+      { chord: 3, bar: 0, hold: 2 },
+      MID
+    );
+    expect(bars[22][0].noteIndex).toBe(home[0].noteIndex);
+    expect(bars[23]).toEqual([]);
+  });
+
+  it('nothing before the section first bar, or past its form', () => {
+    expect(tuneBarOn(sung, chorus, { start: START, hold: 1 }, START - 1, MID)).toEqual([]);
+    expect(tuneBarOn(sung, chorus, { start: START, hold: 1 }, START + 4 * 3, MID)).toEqual([]);
+  });
+
+  /** A section's bars as notes on its chords' slots: [chord, slot, slots, noteIndex, octave], hold undone. */
+  const onSlots = (hold: 1 | 2 | 4) =>
+    barsOf(hold).flatMap((events, k) => {
+      const chord = Math.floor(k / hold) % CHORUS.roles.length;
+      const pass = Math.floor(k / (hold * CHORUS.roles.length));
+      return events.map((e) => [
+        pass,
+        chord,
+        ((k % hold) * 16 + e.startStep - 1) / hold,
+        (e.sixteenths ?? 0) / hold,
+        e.noteIndex,
+        e.octave,
+      ]);
+    });
+
+  it('laid at a hold of 1 and at a hold of 2 the same section plays the same notes on the same slots', () => {
+    expect(onSlots(2)).toEqual(onSlots(1));
+  });
+
+  it('two choruses of one song voiced with other colours give the same core notes by letter on every bar', () => {
+    const plain = sectionOf('chorus', CHORUS, 3, {}, 1);
+    const rich = sectionOf('chorus', CHORUS, 3, {}, 2);
+    let compared = 0;
+    for (let k = 0; k < CHORUS.roles.length * 2 * 3; k++) {
+      const chord = Math.floor(k / 2) % CHORUS.roles.length;
+      const pass = Math.floor(k / 8);
+      const read = (s: SongSection) => ideaOnChords(sung.tune, sung.form[pass], s);
+      const core = (s: SongSection) =>
+        tuneBarOn(sung, s, { start: START, hold: 2 }, START + k, MID)
+          .filter((e) => {
+            const slot = ((k % 2) * 16 + e.startStep - 1) / 2;
+            return read(s).some((r) => r.chord === chord && r.slot === slot && !r.between);
+          })
+          .map((e) => `${e.startStep}:${s.chords[chord].notes[e.noteIndex]}${e.octave}`);
+      expect(core(rich)).toEqual(core(plain));
+      compared += core(plain).length;
+    }
+    expect(compared).toBeGreaterThan(10);
+  });
+
+  describe('the grid (spec §5.5)', () => {
+    it('every section that sings in the opener and setlist of the 121 grid worlds, at a hold of 1, 2 and 4: every event an index of 0 to 7, inside its bar', () => {
+      const misses: string[] = [];
+      let bars = 0;
+      for (const { x, y } of SIM_SEED_COORDS) {
+        const worldKey = `${x}:${y}`;
+        for (let songIndex = 0; songIndex <= setlistSize(worldKey); songIndex++) {
+          const s = songOf(worldKey, songIndex);
+          const place = songPlace(worldKey, songIndex);
+          s.sections.forEach((section, index) => {
+            const tune = sectionTune(worldKey, place, s, index);
+            if (!tune) return;
+            const chords = section.chords.length;
+            for (const hold of [1, 2, 4] as const) {
+              // Each letter's first pass: a later pass of the same letter plays the same bars.
+              const passes = [...new Set(tune.form)].map((letter) => tune.form.indexOf(letter));
+              for (const pass of passes) {
+                for (let k = 0; k < chords * hold; k++) {
+                  bars++;
+                  for (const e of tuneBarOn(
+                    tune,
+                    section,
+                    { start: 0, hold },
+                    pass * chords * hold + k,
+                    MID
+                  )) {
+                    const inside = e.startStep >= 1 && e.startStep + (e.sixteenths ?? 0) - 1 <= 16;
+                    const indexed =
+                      Number.isInteger(e.noteIndex) && e.noteIndex >= 0 && e.noteIndex <= 7;
+                    if (!inside || !indexed)
+                      misses.push(`${worldKey} song ${songIndex} section ${index} hold ${hold}`);
+                  }
+                }
+              }
+            }
+          });
+        }
+      }
+      expect(misses).toEqual([]);
+      expect(bars).toBeGreaterThan(121 * 100);
+    }, 120_000);
+  });
+});
+
+describe('Task 20: sungBarsOn, the switch sung bars', () => {
+  // An intro on a walk of its own (sings nothing), a verse, then a chorus of three passes.
+  const song = songWith(
+    sectionOf('intro', written('C', 'I IV'), 2),
+    sectionOf('verse', VERSE, 2),
+    sectionOf('chorus', CHORUS, 3)
+  );
+  const world = { worldKey: WORLD, place: PLACE, song };
+  const ROSTER = [
+    { id: 'r1', floor: 1 },
+    { id: 'r2', floor: 2 },
+    { id: 'r3', floor: 1 },
+    { id: 'r4', floor: 1 },
+    { id: 'r5', floor: 1 },
+    { id: 'r6', floor: 1 },
+  ];
+  const START = 100;
+  // The chorus at a hold of 2: four chords, two bars each, three passes, so 24 bars.
+  const CHORUS_LAID: LaidSection = {
+    index: 2,
+    start: START,
+    bars: 24,
+    hold: 2,
+    map: [50, 50],
+    take: 1,
+    groups: [
+      { ids: ['r4', 'r5'], from: START, to: START + 23, weight: 3 },
+      { ids: ['r2'], from: START + 8, to: START + 15, weight: 1 },
+    ],
+  };
+  const sing = (n: string): SongPin => ({ progressions: {}, sing: n });
+  const chorusSung = sectionTune(WORLD, PLACE, song, 2)!;
+  const tuneOf = (id: string, measure: number) => {
+    const robot = ROSTER.find((r) => r.id === id)!;
+    return tuneBarOn(chorusSung, song.sections[2], CHORUS_LAID, measure, {
+      range: TUNE_OCTAVES,
+      position: 0,
+      floor: robot.floor,
+    });
+  };
+
+  it('under sing:4 the fourth robot has the tune bar on the first bar of a chorus it is out for', () => {
+    const bars = sungBarsOn(world, CHORUS_LAID, START, ROSTER, sing('4'));
+    expect(bars.get('r4')).toEqual(tuneOf('r4', START));
+    expect(bars.get('r4')!.length).toBeGreaterThan(0);
+  });
+
+  it('every singer sings in octaves 3 to 6, its own range not read: robot 4 and robot 1 sing it alike', () => {
+    for (let k = 0; k < 24; k++) {
+      const high = sungBarsOn(world, CHORUS_LAID, START + k, ROSTER, sing('4')).get('r4')!;
+      const low = sungBarsOn(
+        world,
+        { ...CHORUS_LAID, groups: [{ ids: ['r1'], from: START, to: START + 23, weight: 3 }] },
+        START + k,
+        ROSTER,
+        sing('1')
+      ).get('r1')!;
+      expect(low).toEqual(high);
+      for (const e of high) {
+        expect(e.octave).toBeGreaterThanOrEqual(3);
+        expect(e.octave).toBeLessThanOrEqual(6);
+      }
+    }
+  });
+
+  it('on every bar of the chorus robot 4 has the tune bar; where the tune rests (the breath at a hold of 2) its bar is there and empty', () => {
+    for (let k = 0; k < 24; k++) {
+      expect(sungBarsOn(world, CHORUS_LAID, START + k, ROSTER, sing('4')).get('r4')).toEqual(
+        tuneOf('r4', START + k)
+      );
+    }
+    const breath = sungBarsOn(world, CHORUS_LAID, START + 23, ROSTER, sing('4'));
+    expect(breath.has('r4')).toBe(true);
+    expect(breath.get('r4')).toEqual([]);
+  });
+
+  it('a robot of a group behind has the tune bar from its spell first bar to its last and none outside it', () => {
+    for (let measure = START; measure < START + 24; measure++) {
+      const bars = sungBarsOn(world, CHORUS_LAID, measure, ROSTER, sing('2'));
+      if (measure >= START + 8 && measure <= START + 15) {
+        expect(bars.get('r2')).toEqual(tuneOf('r2', measure));
+      } else {
+        expect(bars.has('r2')).toBe(false);
+      }
+    }
+  });
+
+  it('no other robot has a sung bar, though robot 5 is out beside it', () => {
+    const bars = sungBarsOn(world, CHORUS_LAID, START + 9, ROSTER, sing('4'));
+    expect([...bars.keys()]).toEqual(['r4']);
+  });
+
+  it('nothing for a robot that is not out, on any bar of the chorus', () => {
+    for (let measure = START; measure < START + 24; measure++) {
+      expect(sungBarsOn(world, CHORUS_LAID, measure, ROSTER, sing('6')).size).toBe(0);
+    }
+  });
+
+  it('nothing outside the section bars: before its first and past its last', () => {
+    expect(sungBarsOn(world, CHORUS_LAID, START - 1, ROSTER, sing('4')).size).toBe(0);
+    expect(sungBarsOn(world, CHORUS_LAID, START + 24, ROSTER, sing('4')).size).toBe(0);
+  });
+
+  it('nothing in a section that sings nothing, with the robot out', () => {
+    const intro: LaidSection = {
+      ...CHORUS_LAID,
+      index: 0,
+      bars: 4,
+      groups: [{ ids: ['r4'], from: START, to: START + 3, weight: 3 }],
+    };
+    for (let measure = START; measure < START + 4; measure++) {
+      expect(sungBarsOn(world, intro, measure, ROSTER, sing('4')).size).toBe(0);
+    }
+  });
+
+  it('nothing in the gap', () => {
+    const gap: LaidSection = {
+      index: song.sections.length,
+      start: START,
+      bars: 2,
+      hold: 2,
+      map: [],
+      take: 0,
+      groups: [],
+    };
+    expect(sungBarsOn(world, gap, START, ROSTER, sing('4')).size).toBe(0);
+  });
+
+  it('nobody sings with no pin, a pin with no sing, or a sing that names no robot of the roster', () => {
+    const none = (pin: SongPin | null | undefined) =>
+      sungBarsOn(world, CHORUS_LAID, START, ROSTER, pin).size;
+    expect(none(undefined)).toBe(0);
+    expect(none(null)).toBe(0);
+    expect(none({ progressions: {} })).toBe(0);
+    expect(none(sing('7'))).toBe(0);
+    expect(none(sing('12'))).toBe(0);
+    expect(none(sing('0'))).toBe(0);
+    expect(none(sing('x'))).toBe(0);
+  });
+});

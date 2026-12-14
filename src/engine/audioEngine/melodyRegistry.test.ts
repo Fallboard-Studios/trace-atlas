@@ -18,7 +18,7 @@ import {
 } from '../melodyDevelopment';
 import type { Part } from '../sectionGroups';
 import { FULLNESS_AS_WRITTEN } from '../../constants';
-import { entriesForStep, registerMelody, unregisterMelody, type MelodyEventEntry } from './melodyRegistry';
+import { entriesForStep, registerMelody, sungBarOf, unregisterMelody, type MelodyEventEntry, type SungBar } from './melodyRegistry';
 
 // The chair's move and its seeded version, wrapped so a case can count how often a chair's bar is built (roadmap 99
 // Task 12) and how often its version is drawn (Task 21).
@@ -716,5 +716,160 @@ describe('entriesForStep — a chair\'s seeded version is kept (roadmap 99 Task 
     register('c2', homeBar('again'), CHAIR_2);
     readThreeMeasures(lookup);
     expect(drawsOf('c2')).toEqual([WORLD, WORLD]);
+  });
+});
+
+// docs/tasks/THE_SINGER.md Task 21 (spec §1.12): a robot's sung bar is played first, then its seat's, then its own.
+describe('entriesForStep — a sung bar first (roadmap 103 Task 21)', () => {
+  const LEAD = robot('lead', { companyId: 'co', rhythmicMotifLength: { active: true, value: 8 } });
+  const CHAIR_2 = robot('c2', { companyId: 'co', compositionSeed: 0.81, octaveRange: [4, 5], audioAttributes: SLOW_ATTACK });
+  const FREE = robot('free');
+  const SEATED = seats(['lead', 'lead', 'lead'], ['c2', 'second', 'lead']);
+
+  /** A tune's bar: notes on steps 3, 7 and 11 (none on its own melody's 1, 5, 9, 13), a rest from 12. */
+  const TUNE: MelodyEvent[] = [
+    { id: 'tune-0', startStep: 3, length: '4n', noteIndex: 1, octave: 5 },
+    { id: 'tune-1', startStep: 7, length: '8n', noteIndex: 3, octave: 5 },
+    { id: 'tune-2', startStep: 11, length: '8n', noteIndex: 5, octave: 4 },
+  ];
+  /** Another bar of the tune: a different line on the same steps. */
+  const TUNE_NEXT: MelodyEvent[] = TUNE.map((e, i) => ({ ...e, id: `next-${i}`, noteIndex: [6, 4, 0][i] }));
+
+  const sungOf = (...rows: [string, SungBar][]): ReadonlyMap<string, SungBar> => new Map(rows);
+
+  /** Every event `robotId` plays over a bar, read with `sung`. */
+  const barRead = (
+    lookup: (id: string) => Robot | undefined,
+    robotId: string,
+    sung: ReadonlyMap<string, SungBar> | undefined,
+    parts: ReadonlyMap<string, Part> = NO_PARTS,
+    seated: ReadonlyMap<string, Seat> = NO_SEATS,
+  ) => wholeBar((step) => entriesForStep(lookup, WORLD, BPM_TOP, at(3, step), ROW_0, seated, parts, PLACE, undefined, sung), robotId);
+
+  describe('sungBarOf', () => {
+    it('holds the events it came from and its entries by step, every one the robot\'s, at level 0, unaccented', () => {
+      const twoOnOne: MelodyEvent[] = [...TUNE, { id: 'tune-3', startStep: 7, length: '8n', noteIndex: 0, octave: 4 }];
+      const bar = sungBarOf('free', twoOnOne, 'k');
+      expect(bar.events).toEqual(twoOnOne);
+      expect(bar.key).toBe('k');
+      expect([...bar.byStep.keys()]).toEqual([3, 7, 11]);
+      expect(bar.byStep.get(7)!.map((e) => e.event.id)).toEqual(['tune-1', 'tune-3']);
+      const entries = [...bar.byStep.values()].flat();
+      expect(entries.every((e) => e.robotId === 'free' && !e.isGroupAccent && e.level === undefined && !e.clickTrack)).toBe(true);
+    });
+
+    it('an empty bar has no steps', () => {
+      expect(sungBarOf('free', [], 'k').byStep.size).toBe(0);
+    });
+  });
+
+  it('a robot with a sung bar plays its note on the step and not its own melody\'s', () => {
+    register('free', homeBar('own'), FREE);
+    const sung = sungOf(['free', sungBarOf('free', TUNE, 'bar-1')]);
+    expect(of(entriesForStep(storeOf(FREE), WORLD, BPM_TOP, at(3, 3), ROW_0, NO_SEATS, NO_PARTS, PLACE, undefined, sung), 'free').map((e) => e.event)).toEqual([TUNE[0]]);
+    expect(entriesForStep(storeOf(FREE), WORLD, BPM_TOP, at(3, 5), ROW_0, NO_SEATS, NO_PARTS, PLACE, undefined, sung)).toEqual([]);
+    expect(barRead(storeOf(FREE), 'free', sung).map((e) => e.event)).toEqual(TUNE);
+  });
+
+  it('on a rest in the sung bar it plays nothing, never its own melody', () => {
+    register('free', homeBar('own'), FREE);
+    const oneNote = sungOf(['free', sungBarOf('free', [{ id: 't', startStep: 1, length: '2n', noteIndex: 2, octave: 5 }], 'bar-1')]);
+    for (const step of [5, 9, 13]) {
+      expect(entriesForStep(storeOf(FREE), WORLD, BPM_TOP, at(3, step), ROW_0, NO_SEATS, NO_PARTS, PLACE, undefined, oneNote), `step ${step}`).toEqual([]);
+    }
+    expect(barRead(storeOf(FREE), 'free', oneNote).map((e) => e.event.id)).toEqual(['t']);
+  });
+
+  it('an empty sung bar plays nothing on every step of the bar', () => {
+    register('free', homeBar('own'), FREE);
+    expect(barRead(storeOf(FREE), 'free', sungOf(['free', sungBarOf('free', [], 'rest')]))).toEqual([]);
+  });
+
+  it('a sung bar is played as written, at level 0 and unaccented, whatever the robot\'s part and motif accent', () => {
+    // A lead whose own motif accent falls on step 1, at a developed fullness: the tune's bar carries neither.
+    const lead = robot('lead', { companyId: 'co', journeyMaxIntensity: 16, rhythmicMotifLength: { active: true, value: 8 } });
+    const melody = homeBar('L', [1, 3, 5, 7]);
+    register('lead', melody, lead);
+    const { fullness } = developedFullness(lead, melody);
+    const onOne: MelodyEvent[] = [{ id: 'one', startStep: 1, length: '4n', noteIndex: 4, octave: 5 }, ...TUNE];
+    const read = barRead(storeOf(lead), 'lead', sungOf(['lead', sungBarOf('lead', onOne, 'bar-1')]), partsOf(['lead', fullness]));
+    expect(read.map((e) => e.event)).toEqual(onOne);
+    expect(read.every((e) => !e.isGroupAccent && e.level === undefined && e.floor === undefined)).toBe(true);
+  });
+
+  it('a robot with no sung bar plays as today, beside one that has one', () => {
+    register('lead', homeBar('L'), LEAD);
+    register('free', homeBar('own'), FREE);
+    const lookup = storeOf(LEAD, FREE);
+    const sung = sungOf(['free', sungBarOf('free', TUNE, 'bar-1')]);
+    expect(barRead(lookup, 'lead', sung)).toEqual(barRead(lookup, 'lead', undefined));
+    expect(barRead(lookup, 'lead', sung).map((e) => e.event)).toEqual(homeBar('L'));
+    // An empty map of sung bars is the same as none.
+    expect(barRead(lookup, 'free', new Map())).toEqual(barRead(lookup, 'free', undefined));
+    expect(barRead(lookup, 'free', new Map()).map((e) => e.event)).toEqual(homeBar('own'));
+  });
+
+  it('a seated robot with a sung bar of its own plays that, not its seat\'s bar', () => {
+    register('lead', homeBar('L'), LEAD);
+    register('c2', homeBar('own'), CHAIR_2);
+    const sung = sungOf(['c2', sungBarOf('c2', TUNE, 'bar-1')]);
+    expect(barRead(storeOf(LEAD, CHAIR_2), 'c2', sung, NO_PARTS, SEATED).map((e) => e.event)).toEqual(TUNE);
+    // The lead, with none, plays its own.
+    expect(barRead(storeOf(LEAD, CHAIR_2), 'lead', sung, NO_PARTS, SEATED).map((e) => e.event)).toEqual(homeBar('L'));
+  });
+
+  it('a chair whose lead has a sung bar follows that bar along the ladder, note for note in time', () => {
+    register('lead', homeBar('L'), LEAD);
+    register('c2', homeBar('own'), CHAIR_2);
+    const sung = sungOf(['lead', sungBarOf('lead', TUNE, 'bar-1')]);
+    const tones = [true, true, true, true, false, true, true, true];
+    const expected = chairEvents(ROW_0, TUNE, 'second', seatChair(WORLD, 'c2'), LEAD.octaveRange, CHAIR_2.octaveRange, tones);
+    const chair = wholeBar(
+      (step) => entriesForStep(storeOf(LEAD, CHAIR_2), WORLD, BPM_TOP, at(3, step), ROW_0, SEATED, NO_PARTS, PLACE, tones, sung),
+      'c2',
+    );
+    expect(chair.map((e) => e.event)).toEqual(expected);
+    expect(chair.map((e) => e.event.startStep)).toEqual(TUNE.map((e) => e.startStep));
+    expect(chair.every((e) => !e.isGroupAccent && e.level === undefined)).toBe(true);
+    // Not the lead's home melody moved.
+    const fromHome = chairEvents(ROW_0, homeBar('L'), 'second', seatChair(WORLD, 'c2'), LEAD.octaveRange, CHAIR_2.octaveRange, tones);
+    expect(chair.map((e) => e.event)).not.toEqual(fromHome);
+  });
+
+  it('a chair follows its lead\'s next sung bar, never the one kept from before', () => {
+    register('lead', homeBar('L'), LEAD);
+    register('c2', homeBar('own'), CHAIR_2);
+    const lookup = storeOf(LEAD, CHAIR_2);
+    const first = barRead(lookup, 'c2', sungOf(['lead', sungBarOf('lead', TUNE, 'bar-1')]), NO_PARTS, SEATED);
+    const next = barRead(lookup, 'c2', sungOf(['lead', sungBarOf('lead', TUNE_NEXT, 'bar-2')]), NO_PARTS, SEATED);
+    expect(first.map((e) => e.event)).toEqual(chairEvents(ROW_0, TUNE, 'second', seatChair(WORLD, 'c2'), LEAD.octaveRange, CHAIR_2.octaveRange));
+    expect(next.map((e) => e.event)).toEqual(chairEvents(ROW_0, TUNE_NEXT, 'second', seatChair(WORLD, 'c2'), LEAD.octaveRange, CHAIR_2.octaveRange));
+    // And back to the lead's home bar once the lead sings nothing.
+    const home = barRead(lookup, 'c2', undefined, NO_PARTS, SEATED);
+    expect(home.map((e) => e.event)).toEqual(chairEvents(ROW_0, homeBar('L'), 'second', seatChair(WORLD, 'c2'), LEAD.octaveRange, CHAIR_2.octaveRange));
+  });
+
+  it('a chair whose lead has an empty sung bar plays nothing', () => {
+    register('lead', homeBar('L'), LEAD);
+    register('c2', homeBar('own'), CHAIR_2);
+    expect(barRead(storeOf(LEAD, CHAIR_2), 'c2', sungOf(['lead', sungBarOf('lead', [], 'rest')]), NO_PARTS, SEATED)).toEqual([]);
+  });
+
+  it('a robot with Click Track on and a sung bar plays the click', () => {
+    const clicking = robot('free', { clickTrackActive: true });
+    register('free', homeBar('own'), clicking);
+    const read = barRead(storeOf(clicking), 'free', sungOf(['free', sungBarOf('free', TUNE, 'bar-1')]));
+    expect(read.map((e) => e.event)).toEqual(buildClickTrackMelody(3));
+    expect(read.every((e) => e.clickTrack)).toBe(true);
+  });
+
+  it('a Click Track lead with a sung bar is followed as it plays: the chair moves the click', () => {
+    const clicking = robot('lead', { ...LEAD, clickTrackActive: true });
+    register('lead', homeBar('L'), clicking);
+    register('c2', homeBar('own'), CHAIR_2);
+    const chair = barRead(storeOf(clicking, CHAIR_2), 'c2', sungOf(['lead', sungBarOf('lead', TUNE, 'bar-1')]), NO_PARTS, SEATED);
+    expect(chair.map((e) => e.event)).toEqual(
+      chairEvents(ROW_0, buildClickTrackMelody(3), 'second', seatChair(WORLD, 'c2'), clicking.octaveRange, CHAIR_2.octaveRange),
+    );
   });
 });

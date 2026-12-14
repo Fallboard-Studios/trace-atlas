@@ -6,6 +6,7 @@
 // the double it lays over every song's roll, the band it lays every section in, the song and section a world opens
 // on, the parts a world tries to open on, and the shape a pinned world's song 0 takes. Pure: songForm.ts lays them,
 // and its pinFaults names what they ignore.
+import { MAX_ROBOTS } from '../constants';
 import { BAND_ORDER, type DialBand } from '../data/chordRoles';
 import { OPENER, SHAPES } from '../data/songTables';
 import { connectorTypeOf, parseWritten } from './chordWalk';
@@ -60,6 +61,13 @@ export const pinnedSong = (pin: SongPin | null | undefined): number | undefined 
 export function pinnedSection(pin: SongPin | null | undefined): number | undefined {
   const section = wholeOf(pin?.section);
   return section !== undefined && section >= 1 ? section : undefined;
+}
+
+/** The robot `pin` names to sing (docs/tasks/THE_SINGER.md Task 19), its number in the roster as written, 1 the first, or
+ *  none: a whole number from 1 to MAX_ROBOTS. */
+export function pinnedSinger(pin: SongPin | null | undefined): number | undefined {
+  const sing = wholeOf(pin?.sing);
+  return sing !== undefined && sing >= 1 && sing <= MAX_ROBOTS ? sing : undefined;
 }
 
 /** The section type `name` is, or none: one of the nine, read by value, so an object key such as `constructor` is
