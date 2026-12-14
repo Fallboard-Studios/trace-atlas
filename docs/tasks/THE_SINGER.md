@@ -1237,7 +1237,7 @@ From `main` once slice 1 is on it and Gate T has passed.
 
 ## Phase 5: The guardrail
 
-- [ ] **Task 28: `src/data/bands/singer.ts` — `singerAttackCap`, `singerBands`**
+- [x] **Task 28: `src/data/bands/singer.ts` — `singerAttackCap`, `singerBands`**
 
   **Description:** A new band file beside `founder.ts`. `singerAttackCap(bpm)`: the longest attack a singer may draw
   under a tempo band (spec §1.9): two of the tune's slots at the band's shortest slot. A slot is `15 × hold ÷ bpm`
@@ -1254,23 +1254,36 @@ From `main` once slice 1 is on it and Gate T has passed.
   **Proof:** RED test — `src/data/bands/singer.test.ts` (new): `singerAttackCap` of 40 to 100 BPM is 0.375 s.
 
   **Acceptance criteria:**
-  - [ ] `singerAttackCap`: 0.375 s for 40 to 100 BPM (it crosses 80) and for a band that crosses 160; 0.667 s for 25
+  - [x] `singerAttackCap`: 0.375 s for 40 to 100 BPM (it crosses 80) and for a band that crosses 160; 0.667 s for 25
         to 45; 0.429 s for 110 to 140; a band that starts on 80 does not cross it (80 to 100: 0.6 s).
-  - [ ] `singerBands`: an attack band under the cap is the same object; one across it keeps its bottom and takes
+  - [x] `singerBands`: an attack band under the cap is the same object; one across it keeps its bottom and takes
         the cap as its top; one over it collapses onto the cap; `robot.shapedAttack` the same.
-  - [ ] The register pick's bass weight is 0 and the others are as they were; a pick that weighs bass alone gives
+  - [x] The register pick's bass weight is 0 and the others are as they were; a pick that weighs bass alone gives
         low; every other key is the same object.
-  - [ ] Mutants (spec): the cap as a floor; the collapse onto the band's own bottom (the founder rule's direction);
+  - [x] Mutants (spec): the cap as a floor; the collapse onto the band's own bottom (the founder rule's direction);
         the bass weight left.
 
   **Verification:**
-  - [ ] `npx vitest run src/data/bands/singer.test.ts` passes.
+  - [x] `npx vitest run src/data/bands/singer.test.ts` passes.
 
   **Dependencies:** None.
 
   **Files:** `src/data/bands/singer.ts`, `src/data/bands/singer.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written; 44 tests, 20 mutants run and all killed (the three
+  the task names, and the edges hardcoded, the cap read at the band's top, a bottom or a top on an edge, one slot, the
+  lit share dropped, a missing key gaining an entry, the cap fixed at Classic's tempo). Where it goes past the words
+  above: the stretches of tempo (`HOLDS`) are read from the two constants, so the cap is each stretch the band touches
+  taken at its top, or just under its edge where the band crosses one (a top on an edge crosses it, a bottom does
+  not); the tune's shortest note is read off `TUNE_CELLS` (2 slots) and not written as a 2, so a cell struck to one
+  slot moves the cap (Open Question 2); a pick that weighs bass alone gives low `1`. `singerBands` takes a table with
+  at least one of the three keys (`Partial<SingerDrawBands>`): a Melody table is a type error, not a no-op. **Still
+  his, as Results, "Gate T decisions", left it:** whether a singer still never draws the bass register now that the
+  tune is sung in octaves 3 to 6 whatever its range. Built as the plan has it (Open Question 6's default); if he
+  strikes it, `withoutBass` and its tests go, `robot.octaveRegister` leaves `SingerDrawBands`, and Tasks 29 and 31 lose
+  its criteria.
 
 - [ ] **Task 29: `src/systems/spawnSystem.ts` — spawn and the baseline take a singer, dark**
 
