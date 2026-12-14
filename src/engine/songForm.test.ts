@@ -2338,6 +2338,44 @@ describe('entranceOf (HOW_BUSY §1.11)', () => {
   });
 });
 
+// ========================================
+// THE SINGERS' SPELLS (THE_SINGER Task 35)
+// ========================================
+
+/** A laid section with the singers `[id, cast, from, to]` laid on it, main first. */
+const sang = (section: LaidSection, ...singers: [id: string, cast: 'main' | 'chorus' | 'bridge', from: number, to: number][]): LaidSection => ({
+  ...section,
+  singers: singers.map(([id, cast, from, to]) => ({ id, cast, from, to })),
+});
+
+describe("the singers' spells (THE_SINGER Task 35): spellOf, runEnd and entranceOf read them", () => {
+  it("spellOf answers a singer's spell where the robot is one of the section's singers, and a group's as before", () => {
+    const section = sang(spelled(0, 20, [['x'], 0, 19]), ['m', 'main', 0, 19], ['c', 'chorus', 4, 9]);
+    expect(spellOf(section, 'm')).toEqual({ from: 0, to: 19 });
+    expect(spellOf(section, 'c')).toEqual({ from: 4, to: 9 });
+    expect(spellOf(section, 'x')).toEqual({ from: 0, to: 19 });
+  });
+
+  it('spellOf is none for a robot in neither a group nor the singers, and for a singer laid nowhere', () => {
+    const section = sang(spelled(0, 20, [['x'], 0, 19]), ['m', 'main', 0, 19]);
+    expect(spellOf(section, 'z')).toBeUndefined();
+    expect(spellOf(spelled(0, 20), 'm')).toBeUndefined();
+  });
+
+  it('runEnd of a main singer laid in every section of a song is the song\'s last bar', () => {
+    const sections = SPELLS.slice(0, 7).map((s) => sang(s, ['m', 'main', s.start, s.start + s.bars - 1]));
+    expect(runEnd(sections, 'm')).toBe(217);
+  });
+
+  it('entranceOf a chorus singer is its chorus\'s first bar', () => {
+    const verse = spelled(0, 20);
+    const chorus = sang(spelled(20, 10), ['c', 'chorus', 20, 29]);
+    expect(entranceOf([verse, chorus], 'c', 0)).toBe(20);
+    expect(entranceOf([verse, chorus], 'c', 20)).toBe(20);
+  });
+});
+
+
 describe('chordAt (spec §1.10; CHORD_GRAMMAR §1.9)', () => {
   /** The chorus of Kryndara's opener, laid by hand on measure 101 with a hold of 2. */
   const chorusIndex = songOf(KEY, 0).sections.findIndex((s) => s.type === 'chorus');

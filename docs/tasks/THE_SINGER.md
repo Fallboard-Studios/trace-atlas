@@ -1550,7 +1550,7 @@ From `main` once slice 1 is on it and Gate T has passed.
   (singer indices named by ids, in order). 1 mutant run, killed (`copyOfLaid` sharing the array). `npm run build:types`
   and ESLint clean; the full suite passes (16,709 tests; the known `onTaskUpdate` timeout error is back).
 
-- [ ] **Task 35: `songForm.ts`, `sectionGroups.ts` — `spellOf` and `outOn` read the singers**
+- [x] **Task 35: `songForm.ts`, `sectionGroups.ts` — `spellOf` and `outOn` read the singers**
 
   **Description:** `spellOf(section, id)` answers a singer's spell where `id` is one of the section's singers, and a
   group's as today. `outOn(section, measure)` is the groups' robots out, as today, then the singers out on the bar,
@@ -1561,15 +1561,24 @@ From `main` once slice 1 is on it and Gate T has passed.
   **Proof:** RED test — `src/engine/songForm.test.ts`: `spellOf` on a fixture section answers its singer's spell.
 
   **Acceptance criteria:**
-  - [ ] `spellOf` answers a singer's `from` and `to`; a robot in neither a group nor the singers has none.
-  - [ ] `outOn` counts the singers out on a bar after the groups' robots, the main singer first, and leaves out a
+  - [x] `spellOf` answers a singer's `from` and `to`; a robot in neither a group nor the singers has none.
+  - [x] `outOn` counts the singers out on a bar after the groups' robots, the main singer first, and leaves out a
         singer whose spell has not begun or has ended; `frontIds` is still the group in front's robots.
-  - [ ] Over fixture sections, `runEnd` of a main singer laid in every section is the song's last bar, and
+  - [x] Over fixture sections, `runEnd` of a main singer laid in every section is the song's last bar, and
         `entranceOf` of a chorus singer is its chorus's first bar.
-  - [ ] Mutant (spec): `spellOf` reading the groups alone.
+  - [x] Mutant (spec): `spellOf` reading the groups alone.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songForm.test.ts src/engine/sectionGroups.test.ts` passes; the song files pass.
+  - [x] `npx vitest run src/engine/songForm.test.ts src/engine/sectionGroups.test.ts` passes; the song files pass.
+
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit. `spellOf` takes a group's spell
+  first, then a singer's; `outOn` lists the groups' robots then the singers out on the bar, each once. `runEnd` and
+  `entranceOf` follow through `spellOf`; `frontIds` is unchanged. Tests: 4 new in `songForm.test.ts` (spellOf twice,
+  runEnd, entranceOf) and 4 in `sectionGroups.test.ts` (outOn with singers), written RED first; 5 failed before the
+  change. One existing pin changed: the
+  "reads nothing of a section but its groups" test now allows `singers`, since `outOn` reads them by design. 1 mutant
+  run (`spellOf` reading groups alone), killed by 3 tests, reverted. `npm run build:types` and ESLint clean; the four
+  song files pass (591 tests).
 
   **Dependencies:** Task 34.
 

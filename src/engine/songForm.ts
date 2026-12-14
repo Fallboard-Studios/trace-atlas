@@ -53,6 +53,7 @@ import type {
   BuiltChord,
   CastRole,
   LaidSection,
+  LaidSinger,
   SectionType,
   Song,
   SongEnding,
@@ -766,11 +767,16 @@ export interface Spell {
   to: number;
 }
 
-/** The spell of the group `id` is in, in a laid section (HOW_BUSY §1.11), or none: for a robot in no group of it, and
- *  for everyone in a gap. */
-export function spellOf(section: Pick<LaidSection, 'groups'>, id: string): Spell | undefined {
+/** The spell of the group `id` is in, or the spell of the singer `id` is, in a laid section (HOW_BUSY §1.11, THE_SINGER
+ *  Task 35), or none: for a robot in neither, and for everyone in a gap. A group's spell first, as it always was. */
+export function spellOf(
+  section: Pick<LaidSection, 'groups'> & { singers?: readonly LaidSinger[] },
+  id: string,
+): Spell | undefined {
   const group = section.groups.find((g) => g.ids.includes(id));
-  return group && { from: group.from, to: group.to };
+  if (group) return { from: group.from, to: group.to };
+  const singer = section.singers?.find((s) => s.id === id);
+  return singer && { from: singer.from, to: singer.to };
 }
 
 /**

@@ -21,7 +21,7 @@ import {
   SPELL_MIN_SECONDS,
   TAKE_MIN,
 } from '../constants';
-import type { LaidGroup, LaidSection, SectionType } from '../types/song';
+import type { LaidGroup, LaidSection, LaidSinger, SectionType } from '../types/song';
 
 // ========================================
 // FULLNESS: THE TABLE AS ARITHMETIC (§1.6)
@@ -277,9 +277,11 @@ export function groupsOutOn(section: Pick<Grouped, 'groups'>, measure: number): 
   return section.groups.filter((group) => group.from <= measure && measure <= group.to);
 }
 
-/** The robots out on `measure` (§1.5): groupsOutOn's, each once, the group in front's first. */
-export function outOn(section: Pick<Grouped, 'groups'>, measure: number): string[] {
-  return [...new Set(groupsOutOn(section, measure).flatMap((group) => group.ids))];
+/** The robots out on `measure` (§1.5): groupsOutOn's, each once, the group in front's first; then the singers out on it
+ *  (THE_SINGER Task 35), the main singer first as laid. `singers` is optional, so a section of groups alone reads. */
+export function outOn(section: Pick<Grouped, 'groups'> & { singers?: readonly LaidSinger[] }, measure: number): string[] {
+  const singing = (section.singers ?? []).filter((s) => s.from <= measure && measure <= s.to).map((s) => s.id);
+  return [...new Set([...groupsOutOn(section, measure).flatMap((group) => group.ids), ...singing])];
 }
 
 /**

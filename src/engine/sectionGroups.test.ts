@@ -790,7 +790,7 @@ const MIXED = {
 function watched<T extends object>(section: T): T {
   return new Proxy(section, {
     get(target, prop) {
-      if (prop !== 'groups' && prop !== 'start' && prop !== 'bars') throw new Error(`read ${String(prop)}`);
+      if (prop !== 'groups' && prop !== 'singers' && prop !== 'start' && prop !== 'bars') throw new Error(`read ${String(prop)}`);
       return target[prop as keyof T];
     },
   });
@@ -830,9 +830,37 @@ describe('groupsOutOn and outOn (§1.5): who is out on a bar', () => {
     expect(outOn(doubled, 4)).toEqual(['x', 'y', 'z']);
   });
 
-  it('reads nothing of a section but its groups', () => {
+  it('reads nothing of a section but its groups and singers (THE_SINGER Task 35)', () => {
     expect(groupsOutOn(watched(MIXED), 121)).toEqual(groupsOutOn(MIXED, 121));
     expect(outOn(watched(MIXED), 121)).toEqual(outOn(MIXED, 121));
+  });
+});
+
+describe('outOn with the singers (THE_SINGER Task 35): the singers out on a bar after the groups', () => {
+  const sung = {
+    groups: [{ ids: ['f1', 'f2'], from: 0, to: 9, weight: 1 }],
+    singers: [
+      { id: 'm', cast: 'main' as const, from: 0, to: 9 },
+      { id: 'c', cast: 'chorus' as const, from: 2, to: 5 },
+    ],
+  };
+
+  it('counts the singers out on the bar after the groups, the main singer first', () => {
+    expect(outOn(sung, 3)).toEqual(['f1', 'f2', 'm', 'c']);
+  });
+
+  it('leaves out a singer whose spell has not begun or has ended', () => {
+    expect(outOn(sung, 1)).toEqual(['f1', 'f2', 'm']);
+    expect(outOn(sung, 6)).toEqual(['f1', 'f2', 'm']);
+  });
+
+  it('lists a robot once when it is a singer and in a group', () => {
+    const both = { groups: [{ ids: ['f1'], from: 0, to: 9, weight: 1 }], singers: [{ id: 'f1', cast: 'main' as const, from: 0, to: 9 }] };
+    expect(outOn(both, 4)).toEqual(['f1']);
+  });
+
+  it('keeps frontIds to the group in front, whatever the singers', () => {
+    expect(frontIds(sung)).toEqual(['f1', 'f2']);
   });
 });
 
