@@ -272,6 +272,40 @@ describe('songStartState (spec §1.11)', () => {
   });
 });
 
+// THE_SINGER Task 38: a world opens with its main singer out (spec §1.10, §1.11). The start's section lays the main
+// singer on its first bar, so its robot starts Active at 100 with its run to the singer's last bar in the moves.
+describe('the start with its main singer (THE_SINGER Task 38)', () => {
+  it("a world opens with its main singer out on the start bar: Active at 100, its run read through the forecast to its last bar", () => {
+    let mains = 0;
+    let runsOn = 0;
+    for (const c of SIM_SEED_COORDS) {
+      for (const bpm of [60, 120]) {
+        for (const startMeasure of [0, 37]) {
+          const { entries, section } = startOf(c, bpm, startMeasure);
+          const main = section.singers.find((s) => s.cast === 'main');
+          if (!main) continue;
+          mains++;
+          const where = `${keyOf(c)} @${bpm} from ${startMeasure}`;
+          expect(main.from, where).toBeLessThanOrEqual(startMeasure);
+          expect(main.to, where).toBeGreaterThanOrEqual(startMeasure);
+          expect(entries[main.id].docking, where).toBe(DockingState.Active);
+          expect(entries[main.id].batteryLevel, where).toBe(100);
+          expect(entries[main.id].entersAtMeasure, where).toBeUndefined();
+          // The whole run, through the forecast: a singer that carries past its section's join is out on through it.
+          const env = { bpm, worldKey: keyOf(c) };
+          const song = openSong(startMeasure, env, rosterUnderIds(c));
+          const sections = [song.section, ...forecast(song, env, rosterUnderIds(c))];
+          expect(entries[main.id].exitsAtMeasure, where).toBe(runEnd(sections, IDS[main.id]));
+          if (entries[main.id].exitsAtMeasure! > main.to) runsOn++;
+        }
+      }
+    }
+    // Not vacuous: the opener of most worlds carries a main singer, and some singers run on past their section.
+    expect(mains).toBeGreaterThan(SIM_SEED_COORDS.length);
+    expect(runsOn).toBeGreaterThan(0);
+  });
+});
+
 // Roadmap 97 Task 31 (docs/specs/SONG_FORM.md §1.11): spawn reads generateSongStart, so a real locale brought online
 // starts on its opener, its groups the real robot ids by roster index.
 describe('spawnInitialRoster on the opener (roadmap 97 Task 31, spec §1.11)', () => {

@@ -1714,6 +1714,15 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** S
 
+  **Done (2026-12-14), partly:** the RED case is `spawnSystem.songStart.test.ts` ("the start with its main singer"): a
+  world opens with its main singer out on the start bar, Active at 100, its run read through the forecast with
+  `runEnd`. It passed on its first run, so it is proven by two hand-run mutants, both reverted: the start drops the
+  singers from `outOn` (the case fails); the run read on the first section alone, `runEnd([sections[0]], id)` (the case
+  fails, and so do the three existing start pins). No `robotSystems.ts` or `spawnSystem.ts` fault was found, so no
+  source changed. **Not re-proven here:** acceptance 1 to 3 (the undock and recall bars, the chorus and bridge singers'
+  bars, the always-on rows at 60 and 120 BPM) rest on the Task 37 pins in `robotSystems.test.ts` and
+  `lifecycleSim.test.ts`, which pass; those boxes stay open until a case of their own is written.
+
 ### Checkpoint F: the singers laid
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
 - [ ] With the singers in: every bar of every section has somebody out, nobody is out in the break, no group is
