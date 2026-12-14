@@ -7,7 +7,7 @@ import { createNoise2D, type NoiseFunction2D } from 'simplex-noise';
 import type { AudioAttributes, Robot } from '../types/Robot';
 import { ENVELOPE_CURVE_NAMES } from '../types/Robot';
 
-import { generateSpawnPosition, generateAudioAttributes, generateRobotLfoLinks, generateRobotSends, generateRobotAudioBaseline, generateRobotRosterBaseline, generateCompanyRosterBaseline, generateCompanyMembership, companyFounders, founderIndices, spawnRobot, spawnInitialRoster, spawnInitialCompanies, generateCompanyName, generateCompanyIdentityColor, reRegisterAllRobotsAudio, ADJECTIVES, COMPANY_NOUNS } from './spawnSystem';
+import { generateSpawnPosition, generateAudioAttributes, generateRobotLfoLinks, generateRobotSends, generateRobotAudioBaseline, generateRobotRosterBaseline, generateCompanyRosterBaseline, generateCompanyMembership, companyFounders, founderIndices, singerIndices, spawnRobot, spawnInitialRoster, spawnInitialCompanies, generateCompanyName, generateCompanyIdentityColor, reRegisterAllRobotsAudio, ADJECTIVES, COMPANY_NOUNS } from './spawnSystem';
 import { audibleDensityBand, currentEnvelopeBands, currentMelodyBands, currentVoiceBands, deriveEnvelopeFields, deriveMelodyFields, deriveOctaveRange, deriveRhythmicDensity, deriveSendFields, deriveVoiceFields } from './robotFieldDerivation';
 import { singerAttackCap, singerBands } from '../data/bands/singer';
 import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
@@ -26,7 +26,7 @@ import {
   MAX_ROBOTS,
   INITIAL_COMPANIES_MIN, INITIAL_COMPANIES_MAX, COMPANY_SIZE_MIN, COMPANY_SIZE_MAX,
   ENVELOPE_ATTACK_MIN_SECONDS, ENVELOPE_RELEASE_MIN_SECONDS,
-  FREELANCERS_MIN,
+  FREELANCERS_MIN, SINGERS_MAX,
 } from '../constants';
 import { SIM_SEED_COORDS, simNoiseMap } from './lifecycleSim';
 import { ACCENT_COLORS, ROBOT_IDENTITY_COLOR_NAMES } from '../constants/accentColors';
@@ -5014,5 +5014,63 @@ describe('spawnRobot: max intensity, and no journey (roadmap 92 Tasks 19 and 34;
       const founder = founders.get(i);
       if (founder !== undefined) expect(baseline.journeyMaxIntensity, `robot ${i}`).toBe(baselines[founder].journeyMaxIntensity);
     });
+  });
+});
+
+// docs/tasks/THE_SINGER.md Task 30 (spec §1.9): the one reading of "a seeded singer" that spawn, the baseline and the
+// deal will share (Task 31 hands it in). No caller yet, so no world changes.
+describe('singerIndices: the first freelancers of a roster (THE_SINGER Task 30)', () => {
+  it('SINGERS_MAX is 3', () => {
+    expect(SINGERS_MAX).toBe(3);
+  });
+
+  it('a membership of [[0, 1, 2], [3, 4]] in a roster of 8 gives 5, 6 and 7', () => {
+    expect(singerIndices([[0, 1, 2], [3, 4]], 8)).toEqual([5, 6, 7]);
+  });
+
+  it('takes only the first SINGERS_MAX freelancers, lowest first', () => {
+    expect(singerIndices([[0, 1, 2]], 12)).toEqual([3, 4, 5]);
+    expect(singerIndices([], 12)).toEqual([0, 1, 2]);
+  });
+
+  it('skips a company\'s members wherever they sit, and reads their order as no order', () => {
+    expect(singerIndices([[4, 0, 2], [7, 1]], 10)).toEqual([3, 5, 6]);
+    expect(singerIndices([[1, 3], [0]], 6)).toEqual([2, 4, 5]);
+  });
+
+  it('gives two in a world of two freelancers, one of one, none of none', () => {
+    expect(singerIndices([[0, 1, 2], [3, 4, 5]], 8)).toEqual([6, 7]);
+    expect(singerIndices([[0, 1, 2], [3, 4, 5]], 7)).toEqual([6]);
+    expect(singerIndices([[0, 1, 2], [3, 4, 5]], 6)).toEqual([]);
+    expect(singerIndices([], 0)).toEqual([]);
+  });
+
+  it('gives a freelancer between two companies its place', () => {
+    expect(singerIndices([[0, 1, 2], [4, 5, 6]], 7)).toEqual([3]);
+  });
+
+  it('is never longer than the roster and never reads past it', () => {
+    expect(singerIndices([], 2)).toEqual([0, 1]);
+    expect(singerIndices([], 1)).toEqual([0]);
+  });
+
+  it('over the 121 sim worlds every answer holds two or three indices, none in a company of generateCompanyMembership', () => {
+    expect(SIM_SEED_COORDS).toHaveLength(121);
+    const bad: string[] = [];
+    let threes = 0;
+    for (const { x, y } of SIM_SEED_COORDS) {
+      const membership = generateCompanyMembership(simNoiseMap(x, y), MAX_ROBOTS);
+      const inCompany = new Set(membership.flat());
+      const singers = singerIndices(membership, MAX_ROBOTS);
+      if (singers.length < 2 || singers.length > SINGERS_MAX) bad.push(`${x}:${y} holds ${singers.length}`);
+      if (singers.some((i) => inCompany.has(i))) bad.push(`${x}:${y} has a company member`);
+      if (singers.some((i, k) => k > 0 && i <= singers[k - 1])) bad.push(`${x}:${y} is not lowest first`);
+      // The first freelancers: nobody lower than the last singer is a freelancer left out.
+      const left = Array.from({ length: MAX_ROBOTS }, (_, i) => i).filter((i) => !inCompany.has(i) && i < singers[singers.length - 1] && !singers.includes(i));
+      if (left.length > 0) bad.push(`${x}:${y} skips freelancer ${left[0]}`);
+      if (singers.length === SINGERS_MAX) threes++;
+    }
+    expect(bad).toEqual([]);
+    expect(threes, 'a precondition: some world has a fourth freelancer, so the cap is read').toBeGreaterThan(0);
   });
 });

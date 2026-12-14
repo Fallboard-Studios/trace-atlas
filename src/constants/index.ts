@@ -783,3 +783,7 @@ export const COMPANY_SIZE_MAX = 4;
 /** At least this many robots stay Freelance at spawn (Company Families B4): a company's size is capped at the pool
  *  less this, and a company that cannot then reach COMPANY_SIZE_MIN is not made (B14). See generateCompanyMembership. */
 export const FREELANCERS_MIN = 2;
+
+/** The most singers a song casts (docs/specs/THE_SINGER.md §1.9): the first this many robots in no seeded company. The
+ *  guardrail on their draw (singerIndices; src/data/bands/singer.ts) and the casting (songSingers.ts) read it. */
+export const SINGERS_MAX = 3;

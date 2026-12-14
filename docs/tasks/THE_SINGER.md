@@ -1327,7 +1327,7 @@ From `main` once slice 1 is on it and Gate T has passed.
   only its attack shows the flag at work there; the all-world test covers the register. **The register half is built
   as the plan has it (Open Question 6's default, bass weight 0), and is still his to strike** (see Task 28's Done).
 
-- [ ] **Task 30: `spawnSystem.ts`, `constants/index.ts` — `singerIndices`**
+- [x] **Task 30: `spawnSystem.ts`, `constants/index.ts` — `singerIndices`**
 
   **Description:** `singerIndices(membership, rosterSize)` beside `founderIndices`: the roster indices of the first
   `SINGERS_MAX` (3, new in `constants/index.ts`) robots in no seeded company, lowest first. The one reading of "a
@@ -1337,20 +1337,27 @@ From `main` once slice 1 is on it and Gate T has passed.
   and 7.
 
   **Acceptance criteria:**
-  - [ ] The first three indices in no company, in order; two in a world of two freelancers, one of one, none of
+  - [x] The first three indices in no company, in order; two in a world of two freelancers, one of one, none of
         none; never a company's member.
-  - [ ] Over the 121 sim worlds every answer holds two or three indices, none in a company of
+  - [x] Over the 121 sim worlds every answer holds two or three indices, none in a company of
         `generateCompanyMembership`.
-  - [ ] Mutant: the first three roster indices, whatever their company.
+  - [x] Mutant: the first three roster indices, whatever their company.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/spawnSystem.test.ts` passes.
+  - [x] `npx vitest run src/systems/spawnSystem.test.ts` passes.
 
   **Dependencies:** None.
 
   **Files:** `src/systems/spawnSystem.ts`, `src/systems/spawnSystem.test.ts`, `src/constants/index.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written; 8 tests in `spawnSystem.test.ts` ("singerIndices:
+  the first freelancers of a roster"), 2 mutants run and both killed (the company test dropped, so the first three
+  roster indices whatever their company; the cap read as `<=`, so four). The grid test also checks lowest first and
+  that no freelancer below the last singer is left out, and that some world holds three (so the cap is read, not
+  met by chance). `singerIndices` takes `membership` as `generateCompanyMembership` gives it, in any member order, and
+  no caller yet. `npm run build:types` and ESLint clean; `spawnSystem.test.ts` + `sessionDiff.test.ts` 692 passed.
 
 - [ ] **Task 31: `aspectDeal.ts`, `spawnSystem.ts` — the deal takes a singer; the guardrail switched on**
 

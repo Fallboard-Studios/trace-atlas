@@ -22,7 +22,7 @@ import type { OscillatorLayer } from '../types/layeredAudio';
 import type { Company } from '../types/Company';
 import {
   DEV_TUNING, MAX_ROBOTS,
-  INITIAL_COMPANIES_MIN, INITIAL_COMPANIES_MAX, COMPANY_SIZE_MIN, COMPANY_SIZE_MAX, FREELANCERS_MIN,
+  INITIAL_COMPANIES_MIN, INITIAL_COMPANIES_MAX, COMPANY_SIZE_MIN, COMPANY_SIZE_MAX, FREELANCERS_MIN, SINGERS_MAX,
   DEFAULT_JOURNEY_MAX_INTENSITY,
 } from '../constants';
 import { worldKeyOf } from '../utils/worldKey';
@@ -491,6 +491,19 @@ export function companyFounders(membership: readonly (readonly number[])[]): Map
  */
 export function founderIndices(membership: readonly (readonly number[])[]): ReadonlySet<number> {
   return new Set(membership.map(founderOf));
+}
+
+/**
+ * The roster indices of the seeded singers (docs/specs/THE_SINGER.md §1.9; docs/tasks/THE_SINGER.md Task 30): the first
+ * SINGERS_MAX robots in no company of `membership` (generateCompanyMembership's) in a roster of `rosterSize`, lowest
+ * first. The one reading of "a seeded singer" that spawn, the roster baseline and the deal (aspectDeal.ts) share, as
+ * founderIndices is for a founder. Fewer when the world has fewer freelancers; a hand-added robot is never in it.
+ */
+export function singerIndices(membership: readonly (readonly number[])[], rosterSize: number): number[] {
+  const inCompany = new Set(membership.flat());
+  const singers: number[] = [];
+  for (let i = 0; i < rosterSize && singers.length < SINGERS_MAX; i++) if (!inCompany.has(i)) singers.push(i);
+  return singers;
 }
 
 /**
