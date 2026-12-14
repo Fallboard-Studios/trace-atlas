@@ -35,7 +35,7 @@ import {
   TAKE_MIN,
 } from '../constants';
 import { recallLeadBars } from '../systems/robotSystems';
-import type { LaidGroup, LaidSection, SectionType } from '../types/song';
+import type { LaidGroup, LaidSection, LaidSinger, SectionType } from '../types/song';
 
 // How Busy (docs/specs/HOW_BUSY.md §1.5 to §1.10): a section's groups, their spells, and each group's part on a bar.
 // Pure: the laid section and the measure, and what a caller hands in.
@@ -1219,6 +1219,92 @@ describe('partsAt (§1.6 to §1.10): a robot s part on a bar', () => {
       }
     }
     expect(broken).toEqual([]);
+  });
+});
+
+describe('partsAt with the singers (THE_SINGER Task 39, spec §1.12): a laid singer s part on a bar', () => {
+  /** The spec's chorus with a main singer out for all of it, a chorus singer out for its first half and a bridge singer
+   *  for its last quarter. */
+  const withSingers = (singers: LaidSinger[]) => ({ ...SPEC_CHORUS, singers });
+  const SINGING: LaidSinger[] = [
+    { id: 's1', cast: 'main', from: 100, to: 131 },
+    { id: 's2', cast: 'chorus', from: 100, to: 115, sings: true },
+    { id: 's3', cast: 'bridge', from: 124, to: 131 },
+  ];
+
+  it('gives a singer out on a bar the group in front s fullness, on its own melody, behind, with no fade', () => {
+    const parts = partsAt(withSingers(SINGING), 110);
+    const front = parts.get('f1')!;
+    const main = parts.get('s1')!;
+    expect(main.fullness).toBe(front.fullness);
+    expect(main).toEqual({ fullness: front.fullness, behind: true, own: true, fade: [1, 1] });
+  });
+
+  it('follows the group in front bar by bar, not the groups behind or the singers', () => {
+    const section = withSingers(SINGING);
+    for (const measure of [100, 113, 114, 115, 131]) {
+      const parts = partsAt(section, measure);
+      expect(parts.get('s1')!.fullness, `m${measure}`).toBe(parts.get('f1')!.fullness);
+    }
+    // The group in front thins as the group behind fades in, and the singer thins with it.
+    const fading = { ...FADING_CHORUS, singers: SINGING };
+    expect(partsAt(fading, 114).get('s1')!.fullness).toBe(partsAt(fading, 114).get('f1')!.fullness);
+    expect(partsAt(fading, 114).get('s1')!.fullness).toBeLessThan(partsAt(fading, 113).get('s1')!.fullness);
+  });
+
+  it('is not behind on the singer that sings: it is read at full level, and its part is otherwise the same', () => {
+    const parts = partsAt(withSingers(SINGING), 110);
+    expect(parts.get('s2')!.behind).toBe(false);
+    expect(parts.get('s2')!.own).toBe(true);
+    expect(parts.get('s2')!.fullness).toBe(parts.get('f1')!.fullness);
+    expect(parts.get('s1')!.behind).toBe(true);
+  });
+
+  it('gives a singer none before its spell and none after it, where a group reads its nearer end', () => {
+    const section = withSingers(SINGING);
+    expect(partsAt(section, 110).has('s3')).toBe(false);
+    expect(partsAt(section, 123).has('s3')).toBe(false);
+    expect(partsAt(section, 124).has('s3')).toBe(true);
+    expect(partsAt(section, 131).has('s3')).toBe(true);
+    expect(partsAt(section, 115).has('s2')).toBe(true);
+    expect(partsAt(section, 116).has('s2')).toBe(false);
+    expect(partsAt(section, 99).has('s1')).toBe(false);
+    expect(partsAt(section, 132).has('s1')).toBe(false);
+  });
+
+  it('leaves the groups robots as they were: with singers laid or not', () => {
+    for (const measure of [99, 100, 113, 114, 131, 132]) {
+      const bare = partsAt(SPEC_CHORUS, measure);
+      const sung = partsAt(withSingers(SINGING), measure);
+      for (const id of ['f1', 'f2', 'a1', 'b1', 'b2']) expect(sung.get(id), `${id} on ${measure}`).toEqual(bare.get(id));
+    }
+    expect(partsAt({ ...SPEC_CHORUS, singers: [] }, 120)).toEqual(partsAt(SPEC_CHORUS, 120));
+  });
+
+  it('puts a singer in the map alone in a gap: no groups, no singers, no parts', () => {
+    expect(partsAt({ start: 300, bars: 8, map: [], take: 0.7, groups: [], singers: [] }, 302).size).toBe(0);
+  });
+
+  it('reads a singer that is also a group robot as the singer: the singer s own melody, not its group s part', () => {
+    const doubled = { ...SPEC_CHORUS, singers: [{ id: 'a1', cast: 'main' as const, from: 100, to: 131 }] };
+    const part = partsAt(doubled, 110).get('a1')!;
+    expect(part).toEqual({ fullness: partsAt(doubled, 110).get('f1')!.fullness, behind: true, own: true, fade: [1, 1] });
+  });
+
+  it('keeps the singer that sings when one robot is laid for two casts of a bar', () => {
+    const twice = withSingers([
+      { id: 's1', cast: 'main', from: 100, to: 131 },
+      { id: 's1', cast: 'chorus', from: 100, to: 131, sings: true },
+    ]);
+    expect(partsAt(twice, 110).get('s1')!.behind).toBe(false);
+    expect(partsAt(withSingers([...twice.singers].reverse()), 110).get('s1')!.behind).toBe(false);
+  });
+
+  it('is a function of the laid section and the measure alone: frozen inputs, the same answer twice', () => {
+    const frozen = deepFreeze(structuredClone(withSingers(SINGING)));
+    for (let measure = 98; measure <= 134; measure += 1) {
+      expect(partsAt(frozen, measure), `${measure}`).toEqual(partsAt(withSingers(SINGING), measure));
+    }
   });
 });
 

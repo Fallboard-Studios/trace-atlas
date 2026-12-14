@@ -333,7 +333,7 @@ import { volumePositionToGain } from './audioEngine/volumeTaper';
 import { BEHIND_VOLUME, HEADROOM_TRIM_GAIN, HIGHLIGHT_DIP_GAIN, robotBusGain } from './audioEngine/headroom';
 import { precomputeDataX } from '../utils/getSeededVal';
 import { robotSendLevels } from '../data/robotSends';
-import type { LaidGroup, LaidSection, SongPin, SongState } from '../types/song';
+import type { LaidGroup, LaidSection, LaidSinger, SongPin, SongState } from '../types/song';
 import type { MelodyEvent } from '../types/Robot';
 import type { Part } from './sectionGroups';
 import { spellOf } from './songForm';
@@ -8404,6 +8404,52 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
           expect(noteOf.c).toBe(ownNote(5));
           expect(chairNote('c', 'third', 5, 6).name, 'precondition: a chair would sing another note').not.toBe(ownNote(5));
           expect(writes('c')).toBe(0);
+        });
+      });
+
+      // THE_SINGER Task 39 (docs/specs/THE_SINGER.md §1.12): a laid singer has a part in the measure's read, so the path a
+      // group behind on its own melodies takes plays it with no new code: its own melody's notes, its bus at BEHIND_VOLUME.
+      // The singer that sings the tune is not behind: its bus is not held down. Two groups of one weight at a rating of 50,
+      // each at a fullness of 25, so every bar is as written.
+      describe('a laid singer plays its own melody, behind unless it sings (THE_SINGER Task 39)', () => {
+        const group = (ids: string[]): LaidGroup => ({ ids, from: 0, to: 11, weight: 1 });
+        const singer = (id: string, cast: 'main' | 'chorus', sings?: true): LaidSinger => ({ id, cast, from: 0, to: 11, ...(sings ? { sings } : {}) });
+        /** The company f in front and co behind, the singers `singers` out beside them. */
+        const song = (singers: LaidSinger[]): SongState => ({
+          ...TEST_INTRO,
+          section: { ...TEST_INTRO.section, map: [50, 50], groups: [group(['f1', 'f2']), group(['a', 'b'])], singers },
+        });
+        const world = () => [
+          voiced(member('f1', 'f'), LOUD),
+          voiced(member('f2', 'f'), LOUD),
+          voiced(member('a', 'co'), LOUD),
+          voiced(member('b', 'co'), LOUD),
+          voiced(member('s1', undefined), LOUD),
+          voiced(member('s2', undefined), LOUD),
+        ];
+        async function setUpSinging(singers: LaidSinger[]) {
+          const robots = world();
+          const ctx = await setUpWorld(robots);
+          ctx.stateSpy.mockReturnValue({ locales: { testLocale: { robots, song: song(singers) } } } as never);
+          for (const r of robots) ctx.AudioEngine.registerRobotMelody(r.id, OWN_BAR(r.id) as never);
+          ctx.AudioEngine.processMelodyStep(atStep(6, 5), TIME);
+          return ctx;
+        }
+
+        it('a singer that does not sing plays its own melody with its bus at BEHIND_VOLUME, and the tune\'s singer\'s bus is not held down', async () => {
+          const { params, ownNote, lastWrite } = await setUpSinging([singer('s1', 'main'), singer('s2', 'chorus', true)]);
+          const noteOf = Object.fromEntries(params().map((n) => [n.robotId, n.note]));
+          expect(noteOf.s1, 'its own slot').toBe(ownNote(5));
+          expect(noteOf.s2, 'its own slot, no sung bar yet').toBe(ownNote(5));
+          expect(lastWrite('s1')).toBeCloseTo(robotBusGain(VOLUME * BEHIND_VOLUME), 12);
+          // The tune's singer reads Volume at 1: nothing held it down, so no write took it below its Volume.
+          expect(lastWrite('s2') ?? robotBusGain(VOLUME)).toBeCloseTo(robotBusGain(VOLUME), 12);
+        });
+
+        it('with no singer laid, a freelancer is as it was: its own melody, at its own Volume', async () => {
+          const { params, ownNote, lastWrite } = await setUpSinging([]);
+          expect(params().find((n) => n.robotId === 's1')?.note).toBe(ownNote(5));
+          expect(lastWrite('s1') ?? robotBusGain(VOLUME)).toBeCloseTo(robotBusGain(VOLUME), 12);
         });
       });
     });

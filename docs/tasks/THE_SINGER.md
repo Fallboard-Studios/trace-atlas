@@ -1772,13 +1772,13 @@ From `main` once slice 1 is on it and Gate T has passed.
 - [x] With the singers in: every bar of every section has somebody out, nobody is out in the break, no group is
       empty under any casting, and a song is as long as it was.
 - [x] `songSingers.ts` imports nothing from `songForm.ts` at run time.
-- [ ] Reviewed with Crawford before Phase 7.
+- [x] Reviewed with Crawford before Phase 7.
 
 ---
 
 ## Phase 7: What a singer plays
 
-- [ ] **Task 39: `sectionGroups.ts` — a singer's part in `partsAt`**
+- [x] **Task 39: `sectionGroups.ts` — a singer's part in `partsAt`**
 
   **Description:** `partsAt(section, measure)` gives every singer out on the bar a part, beside the groups' robots':
   the fullness of the group in front on that bar, `own` (its own melody, not by seat), `behind` unless it `sings`,
@@ -1790,15 +1790,15 @@ From `main` once slice 1 is on it and Gate T has passed.
   front's fullness, behind, its own melody.
 
   **Acceptance criteria:**
-  - [ ] A singer out on a bar has a part with the group in front's fullness and `own`; `behind` is true unless it
+  - [x] A singer out on a bar has a part with the group in front's fullness and `own`; `behind` is true unless it
         `sings`. A singer whose spell has not begun or has ended has none.
-  - [ ] The groups' robots' parts are what they were (the file's existing cases pass).
-  - [ ] `AudioEngine.test.ts`: on a live tick a laid singer that does not sing plays its own melody's notes with its
+  - [x] The groups' robots' parts are what they were (the file's existing cases pass).
+  - [x] `AudioEngine.test.ts`: on a live tick a laid singer that does not sing plays its own melody's notes with its
         bus at `BEHIND_VOLUME`, and the tune's singer's bus is not held down.
-  - [ ] Mutant: the tune's singer read as behind.
+  - [x] Mutant: the tune's singer read as behind.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/sectionGroups.test.ts src/engine/AudioEngine.test.ts` passes; the song files
+  - [x] `npx vitest run src/engine/sectionGroups.test.ts src/engine/AudioEngine.test.ts` passes; the song files
         pass.
 
   **Dependencies:** Task 37.
