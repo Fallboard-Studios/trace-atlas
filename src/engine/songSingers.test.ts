@@ -710,3 +710,87 @@ describe('castingOf', () => {
     }
   });
 });
+
+describe('castingOf under the pin (THE_SINGER Task 33)', () => {
+  const pinned = (extra: Partial<SongPin>): SongPin => ({ progressions: {}, ...extra });
+  /** Every song of the first grid worlds: [worldKey, place]. */
+  const songs: [string, number][] = SIM_SEED_COORDS.slice(0, 12).flatMap(({ x, y }) => {
+    const worldKey = `${x}:${y}`;
+    return Array.from({ length: setlistSize(worldKey) + 1 }, (_, place): [string, number] => [worldKey, place]);
+  });
+
+  it('under cast:three every song drawn is three and its join is its own draw', () => {
+    for (const [worldKey, place] of songs) {
+      const free = castingOf(worldKey, place, FREE_THREE);
+      const casting = castingOf(worldKey, place, FREE_THREE, pinned({ cast: 'three' }));
+      expect(casting.drawn, `${worldKey}/${place}`).toBe('three');
+      expect(casting.kind, `${worldKey}/${place}`).toBe('three');
+      expect(casting.join, `${worldKey}/${place}`).toBe(free.join);
+      expect(casting.singers, `${worldKey}/${place}`).toEqual({ main: 'r1', chorus: 'r2', bridge: 'r3' });
+    }
+  });
+
+  it('under cast:one and cast:two the same, one and two singers', () => {
+    const [worldKey, place] = songs[0];
+    expect(castingOf(worldKey, place, FREE_THREE, pinned({ cast: 'one' }))).toMatchObject({
+      drawn: 'one',
+      kind: 'one',
+      singers: { main: 'r1' },
+    });
+    expect(castingOf(worldKey, place, FREE_THREE, pinned({ cast: 'two' }))).toMatchObject({
+      drawn: 'two',
+      kind: 'two',
+      singers: { main: 'r1', chorus: 'r2' },
+    });
+  });
+
+  it('in a world of two freelancers cast:three has the kind two and lays no bridge singer', () => {
+    const two = rosterWith(5, [2, 3, 4]);
+    for (const [worldKey, place] of songs) {
+      const casting = castingOf(worldKey, place, two, pinned({ cast: 'three' }));
+      expect(casting.drawn, `${worldKey}/${place}`).toBe('three');
+      expect(casting.kind, `${worldKey}/${place}`).toBe('two');
+      expect(casting.singers, `${worldKey}/${place}`).toEqual({ main: 'r1', chorus: 'r2' });
+    }
+    // One freelancer: every cast reads as one.
+    const casting = castingOf(songs[0][0], songs[0][1], rosterWith(4, [0, 1, 2]), pinned({ cast: 'two' }));
+    expect(casting).toMatchObject({ drawn: 'two', kind: 'one', singers: { main: 'r4' } });
+  });
+
+  it('a cast the form does not know is read as no pin, and a pin with none changes nothing', () => {
+    for (const [worldKey, place] of songs) {
+      const none = castingOf(worldKey, place, FREE_THREE);
+      expect(castingOf(worldKey, place, FREE_THREE, pinned({ cast: 'four' }))).toEqual(none);
+      expect(castingOf(worldKey, place, FREE_THREE, pinned({}))).toEqual(none);
+      expect(castingOf(worldKey, place, FREE_THREE, null)).toEqual(none);
+    }
+  });
+
+  it('under sing:4 every song is cast one with the fourth robot as main, a company member included', () => {
+    const roster = rosterWith(6, [3]);
+    for (const [worldKey, place] of songs) {
+      const free = castingOf(worldKey, place, roster);
+      const casting = castingOf(worldKey, place, roster, pinned({ sing: '4' }));
+      expect(casting.drawn, `${worldKey}/${place}`).toBe('one');
+      expect(casting.kind, `${worldKey}/${place}`).toBe('one');
+      expect(casting.singers, `${worldKey}/${place}`).toEqual({ main: 'r4' });
+      expect(casting.join, `${worldKey}/${place}`).toBe(free.join);
+    }
+  });
+
+  it('sing wins over a cast beside it, and a sing past the roster is read as no pin', () => {
+    const [worldKey, place] = songs[1];
+    expect(castingOf(worldKey, place, FREE_THREE, pinned({ sing: '2', cast: 'three' }))).toMatchObject({
+      drawn: 'one',
+      kind: 'one',
+      singers: { main: 'r2' },
+    });
+    // The roster holds five robots: a sing of 6 names none of them, and a sing of 13 names none at all.
+    for (const sing of ['6', '13', 'x']) {
+      expect(castingOf(worldKey, place, FREE_THREE, pinned({ sing }))).toEqual(castingOf(worldKey, place, FREE_THREE));
+      expect(castingOf(worldKey, place, FREE_THREE, pinned({ sing, cast: 'two' }))).toEqual(
+        castingOf(worldKey, place, FREE_THREE, pinned({ cast: 'two' }))
+      );
+    }
+  });
+});

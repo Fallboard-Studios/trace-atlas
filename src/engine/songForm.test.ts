@@ -4112,6 +4112,35 @@ describe('the pin s singer (THE_SINGER Task 19)', () => {
     }
   });
 
+  it('names a cast that is not one, two or three (THE_SINGER Task 33)', () => {
+    for (const cast of ['four', 'zero', '2', 'One', '']) {
+      expect(pinFaults(placePin({ cast })), JSON.stringify(cast)).toEqual([`pin: "${cast}" is not a casting (one, two or three); "cast:${cast}" is ignored`]);
+    }
+    for (const cast of ['one', 'two', 'three']) {
+      expect(pinFaults(placePin({ cast })), cast).toEqual([]);
+      expect(pinFaults(placePin({ cast, section: '3' }), { worldKey: KEY }), cast).toEqual([]);
+    }
+  });
+
+  it('names a cast beside a sing, which plays one voice and ignores it', () => {
+    expect(pinFaults(placePin({ cast: 'two', sing: '4' }))).toEqual(['pin: "cast:two" is ignored beside "sing:4", which casts one singer']);
+    // A sing the form cannot read is ignored, so the cast stands: only the sing is named.
+    expect(pinFaults(placePin({ cast: 'two', sing: '13' }))).toEqual([`pin: "13" is not a robot's number (1 to 12); "sing:13" is ignored`]);
+    // A bad cast beside a sing: the bad cast is named, and nothing is said of it twice.
+    expect(pinFaults(placePin({ cast: 'four', sing: '4' }))).toEqual(['pin: "four" is not a casting (one, two or three); "cast:four" is ignored']);
+  });
+
+  it('moves nothing of the song or the sections laid: cast:two alone plays the world with no pin (THE_SINGER Task 33)', () => {
+    const cast = placePin({ cast: 'two' });
+    for (let n = 0; n <= 4; n += 1) expect(songOf(KEY, n, cast), `song ${n}`).toEqual(songOf(KEY, n));
+    for (const bpm of [60, 150]) {
+      const env: SongEnv = { ...envAt(bpm), pin: cast };
+      const opened = openSong(7, env, R.four);
+      expect(opened, `${bpm}`).toEqual(openSong(7, envAt(bpm), R.four));
+      expect(openingPlace(env), `${bpm}`).toEqual({ songIndex: 0, index: 0 });
+    }
+  });
+
   it('moves nothing of the song or the sections laid: sing:4 alone plays the world with no pin', () => {
     const sing = placePin({ sing: '4' });
     for (let n = 0; n <= 4; n += 1) expect(songOf(KEY, n, sing), `song ${n}`).toEqual(songOf(KEY, n));

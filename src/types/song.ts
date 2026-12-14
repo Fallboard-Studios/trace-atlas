@@ -170,6 +170,8 @@ export interface SongPin {
   section?: string;
   /** The robot that sings, as written: its number in the roster, 1 the first (docs/tasks/THE_SINGER.md Task 19). */
   sing?: string;
+  /** The casting every song plays at, as written: `one`, `two` or `three` (docs/tasks/THE_SINGER.md Task 33). */
+  cast?: string;
 }
 
 /** Where a world is in its setlist (spec §1.11). Live state like `docking`: never saved, linked or shown. */

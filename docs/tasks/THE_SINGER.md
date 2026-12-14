@@ -1460,7 +1460,7 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit, plus `SingerCast` in `types/song.ts` (Task 34 reads it, not adds it). `castingOf` takes the two draws on `<world>:song:<place>:singers` whatever the roster holds, `drawn` and `join` laid end to end on `SINGER_CASTING_ODDS` and `SINGER_JOIN_ODDS`; `kind` is `drawn` capped by the freelancers the roster holds; `singers` is the first `SINGERS_MAX` robots with no company. The `pin` is taken as `_pin` and unread until Task 33. Tests: 10 in `songSingers.test.ts` ("castingOf"; the shares over the 121 grid worlds). 3 mutants run, all killed (`kind` not capped; the roster in the stream; companies ignored). The spec mutant (the casting from the slot's own stream) waits for Task 37. `npm run build:types` and ESLint clean.
 
-- [ ] **Task 33: `types/song.ts`, `debugParams.ts`, `songForm.ts`, `songSingers.ts` — the pin's `cast` part**
+- [x] **Task 33: `types/song.ts`, `debugParams.ts`, `songForm.ts`, `songSingers.ts` — the pin's `cast` part**
 
   **Description:** `SongPin` gains `cast?: string`; `PLACE_PARTS` gains `cast` (kept as written, never a part the
   world opens on). `pinFaults` names a `cast` that is not `one`, `two` or `three`, and a `cast` beside a `sing` (it
@@ -1473,16 +1473,16 @@ From `main` once slice 1 is on it and Gate T has passed.
   no `opensOn`.
 
   **Acceptance criteria:**
-  - [ ] `cast:two` is kept as written and opens the world on nothing; off the dev server nothing is read.
+  - [x] `cast:two` is kept as written and opens the world on nothing; off the dev server nothing is read.
         `pinFaults` names `cast:four`, and `cast:two` beside `sing:4`.
-  - [ ] Under `cast:three` every song's `drawn` is `three` and its `join` is its own draw; in a world of two
+  - [x] Under `cast:three` every song's `drawn` is `three` and its `join` is its own draw; in a world of two
         freelancers its `kind` is `two`.
-  - [ ] Under `sing:4` every song is cast `one` with the fourth robot as `main`, a company's member included, and no
+  - [x] Under `sing:4` every song is cast `one` with the fourth robot as `main`, a company's member included, and no
         other singer.
-  - [ ] Mutant: the pin's `cast` read as `kind` (a world of two freelancers lays a bridge singer that is not there).
+  - [x] Mutant: the pin's `cast` read as `kind` (a world of two freelancers lays a bridge singer that is not there).
 
   **Verification:**
-  - [ ] `npx vitest run src/utils/debugParams.test.ts src/engine/songForm.test.ts src/engine/songSingers.test.ts`
+  - [x] `npx vitest run src/utils/debugParams.test.ts src/engine/songForm.test.ts src/engine/songSingers.test.ts`
         passes.
 
   **Dependencies:** Task 32.
@@ -1492,6 +1492,17 @@ From `main` once slice 1 is on it and Gate T has passed.
   `src/engine/songSingers.test.ts`
 
   **Estimated scope:** M by files (seven), small in each: one pin part, one fault, one reader
+
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit, plus `pinnedCast` in `songPin.ts`
+  (the reader `pinFaults` and `castingOf` share, as `pinnedSinger` is). `cast` joins `PLACE_PARTS` (read, never a part
+  the world opens on); `pinFaults` names a `cast` that is none of the three, and a good `cast` beside a good `sing`
+  (a bad one is named alone, a bad `sing` beside a `cast` leaves the cast standing). `castingOf` still takes both draws
+  whatever the pin says, so no other song's draw moves: `cast:<kind>` replaces the first (`drawn` the pin's, `kind` what
+  the freelancers allow of it), and `sing:<n>` with a robot `n` in the roster gives `drawn` and `kind` `one`, `main` that
+  robot (a company's member too) and no other singer, the join as drawn. Tests: 2 in `debugParams.test.ts` (parse) and
+  1 (`readSongPin`, the off-dev-server read extended by one query), 3 in `songForm.test.ts`, 6 in `songSingers.test.ts`
+  ("castingOf under the pin"). 1 mutant run, killed (the pin's `cast` read as `kind`). `npm run build:types` and ESLint
+  clean; the three files pass (451 tests).
 
 - [ ] **Task 34: `types/song.ts`, `songForm.ts`, `spawnSystem.ts` — `LaidSinger`, `LaidSection.singers`, the copies**
 

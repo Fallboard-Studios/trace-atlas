@@ -8,7 +8,7 @@
 import alea from 'alea';
 import { outOn } from './sectionGroups';
 import { placeName } from './songMap';
-import { pinnedSinger } from './songPin';
+import { pinnedCast, pinnedSinger } from './songPin';
 import type { CastRobot } from './songForm';
 import { tuneBar } from './tuneBars';
 import type { TuneSection, TuneSinger } from './tuneBars';
@@ -242,17 +242,26 @@ function laidOn<T>(list: readonly T[], odds: readonly number[], draw: number): T
  * `<world>:song:<placeName(place)>:singers`, taken whatever `roster` holds, so a song keeps its casting each time it
  * comes round and a roster change moves nobody's draw: who sings on SINGER_CASTING_ODDS, then the part its fuller
  * choruses add on SINGER_JOIN_ODDS. The singers are the first SINGERS_MAX robots with no company in `roster`, as it
- * stands. `pin` is read in Task 33.
+ * stands.
+ *
+ * The pin (spec §1.13; both draws are still taken, so a pin moves no other song's draw): `cast:<kind>` stands in for the
+ * first draw, `drawn` the pin's and `kind` what the freelancers allow of it, the join as drawn; under `sing:<n>` the
+ * casting is `one` and its main singer the roster's robot `n`, in a company or not, the song's one voice. A `sing` that
+ * names no robot of `roster` is read as no pin, and a `cast` that is none of the three likewise.
  */
 export function castingOf(
   worldKey: string,
   place: number,
   roster: readonly CastRobot[],
-  _pin?: SongPin | null
+  pin?: SongPin | null
 ): Casting {
   const rand = alea(`${worldKey}:song:${placeName(place)}:singers`);
-  const drawn = laidOn(KINDS, SINGER_CASTING_ODDS, rand());
+  const draw = laidOn(KINDS, SINGER_CASTING_ODDS, rand());
   const join = laidOn(JOINS, SINGER_JOIN_ODDS, rand());
+  const n = pinnedSinger(pin);
+  const voice = n === undefined ? undefined : roster[n - 1];
+  if (voice) return { drawn: 'one', kind: 'one', join, singers: { main: voice.id } };
+  const drawn = pinnedCast(pin) ?? draw;
   const free = roster.filter((robot) => robot.companyId === undefined).slice(0, SINGERS_MAX);
   const allowed = KINDS[Math.min(KINDS.indexOf(drawn), Math.max(free.length, 1) - 1)];
   const singers: Casting['singers'] = {};

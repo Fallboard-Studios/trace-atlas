@@ -70,6 +70,13 @@ export function pinnedSinger(pin: SongPin | null | undefined): number | undefine
   return sing !== undefined && sing >= 1 && sing <= MAX_ROBOTS ? sing : undefined;
 }
 
+const CASTINGS = ['one', 'two', 'three'] as const;
+
+/** The casting `pin` names every song to play at (docs/tasks/THE_SINGER.md Task 33), or none: `one`, `two` or `three`,
+ *  by value. */
+export const pinnedCast = (pin: SongPin | null | undefined): (typeof CASTINGS)[number] | undefined =>
+  CASTINGS.find((cast) => cast === pin?.cast);
+
 /** The section type `name` is, or none: one of the nine, read by value, so an object key such as `constructor` is
  *  not one. */
 export const sectionTypeOf = (name: string): SectionType | undefined => SECTION_TYPES.find((type) => type === name);
