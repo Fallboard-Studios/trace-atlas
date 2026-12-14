@@ -432,7 +432,7 @@ export interface RobotAudioBaseline {
  * don't exist yet) has nothing meaningful to diff against, so it's not mirrored here. A seeded company's founder
  * (`founder`, founderIndices) draws its Melody fields under the founder band (docs/specs/COMPANY_MELODY.md §1.7), as
  * spawnRobot's `founder` option does. A `singer` (docs/specs/THE_SINGER.md §1.9) draws its Envelope and register under
- * singerBands, as spawnRobot's `singer` option does; nothing hands it in yet (Task 31 does).
+ * singerBands, as spawnRobot's `singer` option does; generateRobotRosterBaseline hands it in for singerIndices.
  */
 export function generateRobotAudioBaseline(
   noiseMap: NoiseFunction2D,
@@ -516,12 +516,14 @@ export function generateRobotRosterBaseline(noiseMap: NoiseFunction2D, count: nu
   const membership = generateCompanyMembership(noiseMap, count);
   const founders = companyFounders(membership);
   const founderSet = founderIndices(membership);
+  // The first freelancers sing (docs/specs/THE_SINGER.md §1.9): their Envelope and register draw under singerBands.
+  const singerSet = new Set(singerIndices(membership, count));
   const baselines: RobotAudioBaseline[] = [];
   for (let i = 0; i < count; i++) {
     const founder = founders.get(i);
     baselines.push(
       founder === undefined
-        ? generateRobotAudioBaseline(noiseMap, i, baselines, founderSet.has(i))
+        ? generateRobotAudioBaseline(noiseMap, i, baselines, founderSet.has(i), singerSet.has(i))
         : memberBaseline(noiseMap, i, baselines[founder]),
     );
   }
@@ -603,7 +605,7 @@ export function generateCompanyRosterBaseline(noiseMap: NoiseFunction2D, robotId
  *   that draws its Melody fields under the founder band, the alea fallback too. spawnInitialRoster sets it; a lone
  *   spawn leaves it off, so a hand-added robot is never narrowed.
  * @param options.singer A seeded song's singer (docs/specs/THE_SINGER.md §1.9): an original whose Envelope and register
- *   draws read singerBands, the alea fallback's density following the attack it lands on. Nothing sets it yet (Task 31).
+ *   draws read singerBands, the alea fallback's density following the attack it lands on. spawnInitialRoster sets it (singerIndices).
  */
 export function spawnRobot(
   localeId: string,
@@ -957,6 +959,8 @@ export function spawnInitialRoster(localeId: string, { bpm = START_DEFAULT_BPM }
   const founders = companyFounders(membership);
   // Each company's founder draws under the founder band (docs/specs/COMPANY_MELODY.md §1.7); its members inherit it.
   const founderSet = founderIndices(membership);
+  // The first freelancers sing (singerIndices; docs/specs/THE_SINGER.md §1.9): they draw under singerBands, as the baseline does.
+  const singerSet = new Set(singerIndices(membership, MAX_ROBOTS));
 
   // A world starts on its opener (roadmap 97, spec §1.11), from the noise map at the tempo the caller hands in, the
   // world's key, the measure it was created at, the installed theme's song bands (HOW_BUSY §1.3) and the dev server's
@@ -981,6 +985,7 @@ export function spawnInitialRoster(localeId: string, { bpm = START_DEFAULT_BPM }
       batteryLevel: start.entries[i].batteryLevel,
       founderIndex: founders.get(i),
       founder: founderSet.has(i),
+      singer: singerSet.has(i),
     });
   }
 

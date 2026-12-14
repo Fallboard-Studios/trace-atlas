@@ -1359,7 +1359,7 @@ From `main` once slice 1 is on it and Gate T has passed.
   met by chance). `singerIndices` takes `membership` as `generateCompanyMembership` gives it, in any member order, and
   no caller yet. `npm run build:types` and ESLint clean; `spawnSystem.test.ts` + `sessionDiff.test.ts` 692 passed.
 
-- [ ] **Task 31: `aspectDeal.ts`, `spawnSystem.ts` — the deal takes a singer; the guardrail switched on**
+- [x] **Task 31: `aspectDeal.ts`, `spawnSystem.ts` — the deal takes a singer; the guardrail switched on**
 
   **Description:** `dealtFields` gains `singer`: at a singer's deal index the resolved bands go through
   `singerBands(resolved, resolved.bpm)`, as a founder's go through `founderBands`, so a dealt singer is what it
@@ -1374,19 +1374,19 @@ From `main` once slice 1 is on it and Gate T has passed.
   at or under 0.375 s.
 
   **Acceptance criteria:**
-  - [ ] Over the 121 sim worlds under Classic every singer's attack is at or under 0.375 s and its range is not
+  - [x] Over the 121 sim worlds under Classic every singer's attack is at or under 0.375 s and its range is not
         bass; the fourth freelancer on and every company member have the fields the unflagged functions give.
-  - [ ] `aspectDeal.test.ts`: a singer dealt Swelling draws an attack of 0.3 to 0.375 s and keeps Swelling's sustain
+  - [x] `aspectDeal.test.ts`: a singer dealt Swelling draws an attack of 0.3 to 0.375 s and keeps Swelling's sustain
         and release; dealt Bowed, 0.375 s; the fourth freelancer dealt Bowed keeps 0.4 to 1.2 s; a re-deal in place
         and a theme change give a singer the fields a fresh spawn under the same picks has.
-  - [ ] `sessionDiff.test.ts`: an untouched world under every theme and under each Envelope pick saves as
+  - [x] `sessionDiff.test.ts`: an untouched world under every theme and under each Envelope pick saves as
         `robotOverrides: {}`.
-  - [ ] Mutants (spec): the flag dropped from each of the five call sites in turn; the cap worked out from Classic's
+  - [x] Mutants (spec): the flag dropped from each of the five call sites in turn; the cap worked out from Classic's
         tempo band under another theme.
-  - [ ] The song files pass, and every other test pinned on a seeded freelancer's sound, each moved pin named.
+  - [x] The song files pass, and every other test pinned on a seeded freelancer's sound, each moved pin named.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/spawnSystem.test.ts src/systems/aspectDeal.test.ts src/utils/sessionDiff.test.ts`
+  - [x] `npx vitest run src/systems/spawnSystem.test.ts src/systems/aspectDeal.test.ts src/utils/sessionDiff.test.ts`
         passes; the song files pass; `npm test` clean.
 
   **Dependencies:** Tasks 28, 29, 30.
@@ -1395,6 +1395,21 @@ From `main` once slice 1 is on it and Gate T has passed.
   `src/systems/spawnSystem.test.ts`, `src/utils/sessionDiff.test.ts`, and the tests whose pins move
 
   **Estimated scope:** M (one flag and five call sites of a line each; the pins are the bulk. It cannot be split)
+
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit. `dealtFields` takes `singer` and reads
+  `singerBands(resolved, resolved.bpm)` (the resolved table's own tempo band, so the cap is the loaded theme's); the five
+  call sites hand `singerIndices`' answer in (`spawnInitialRoster` over `MAX_ROBOTS`, the others over the roster they
+  hold). Tests: 4 in `spawnSystem.test.ts` ("the guardrail on", the 121 sim worlds), 6 in `aspectDeal.test.ts` ("the deal
+  narrows a singer": Swelling 0.3 to 0.375 s, Bowed 0.375 s, the fourth freelancer and members unmoved, every theme live
+  against baseline, the theme's own cap, re-deal in place and theme change against a fresh build), 14 in `sessionDiff.test.ts`, one a theme:
+  an untouched world saves `robotOverrides: {}` with no pick and each Envelope pick, three
+  worlds a case). 7 mutants run and all killed (the flag dropped from each of the five call sites in turn, the cap read from
+  Classic's tempo band, `dealtFields` ignoring the flag). **Pins moved, old to new:** `spawnSystem.test.ts` "Classic parity:
+  a fixed roster baseline" (a roster of three is all singers: attacks 0.7031 -> 0.1398, 0.9793 -> 0.1899, 0.1807 -> 0.0450 s;
+  registers of robots 1 and 2 [2, 4] -> [3, 5]; densities 1 -> 2 and 25 -> 82; volumes 0.78 -> 0.73 and 0.83 -> 0.78) now
+  reads the unflagged draw, so it stays the bands' parity pin; "the deal pass (band-table T27)" applyDealToBaselines test,
+  robot 9 (a singer in that world) density 22 -> 57, its expected robot now drawn with the singer flag. No other pin moved.
+  `npm run build:types`, ESLint (0 errors) clean; full suite 16,685 passed, 0 failed, 1 skipped.
 
 ### Checkpoint E: the guardrail
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).

@@ -29,12 +29,14 @@ import {
   type PerformanceFields,
 } from './robotFieldDerivation';
 import { founderBands } from '../data/bands/founder';
+import { singerBands } from '../data/bands/singer';
 import {
   companyFounders,
   founderIndices,
   generateCompanyMembership,
   generateCompanyRosterBaseline,
   generateRobotRosterBaseline,
+  singerIndices,
   type CompanyRosterBaseline,
   type RobotAudioBaseline,
 } from './spawnSystem';
@@ -145,7 +147,13 @@ const DERIVE_ORDER: readonly AspectFamilyId[] = ['envelope', ...ASPECT_FAMILY_ID
  *  The founder band (docs/specs/COMPANY_MELODY.md §1.7): at a seeded founder's deal index (`founder`, founderIndices) the
  *  resolved bands are narrowed by founderBands before the Melody draw and Envelope's density re-draw, as spawn narrows
  *  them, so a dealt founder - and a member, dealt at its founder's index - is what it would have been had it spawned
- *  under the aspect. founderBands moves only four Melody keys; the other families read none of them. */
+ *  under the aspect. founderBands moves only four Melody keys; the other families read none of them.
+ *
+ *  The singer guardrail (docs/specs/THE_SINGER.md §1.9): at a seeded singer's deal index (`singer`, singerIndices) the
+ *  resolved bands go through singerBands, under their own tempo band, before the draw, as spawn's singer draws under it,
+ *  so a dealt singer is what it would have been had it spawned under the aspect. singerBands moves only the attack, its
+ *  shaped twin and the register's pick; Envelope reads the attacks (the register is drawn once, at spawn: Voice's case
+ *  reuses it), and a singer is never a founder, so the two narrowings never meet. */
 function dealtFields(
   noiseMap: NoiseFunction2D,
   spawnIndex: number,
@@ -154,13 +162,14 @@ function dealtFields(
   robot: Pick<RobotAudioBaseline, 'audioAttributes'>,
   priorLanes: PriorLanes,
   founder: boolean,
+  singer: boolean,
 ): DealtFields {
   let fields: DealtFields = {};
   for (const family of DERIVE_ORDER) {
     const aspect = aspects[family];
     if (aspect === undefined) continue;
     const resolved = resolveBands(theme, { [family]: aspect });
-    const bands = founder ? founderBands(resolved) : resolved;
+    const bands = singer ? singerBands(resolved, resolved.bpm) : founder ? founderBands(resolved) : resolved;
     fields = { ...fields, ...deriveFamilyFields(family, noiseMap, spawnIndex, bands, { ...robot, ...fields }, priorLanes) };
   }
   return fields;
@@ -186,11 +195,12 @@ export function applyDealToBaselines(
   const membership = generateCompanyMembership(noiseMap, robotIds.length);
   const founders = companyFounders(membership);
   const founderSet = founderIndices(membership);
+  const singerSet = new Set(singerIndices(membership, baselines.length));
   return baselines.map((baseline, i) => {
     const aspects = dealt.get(robotIds[i]);
     if (!aspects) return baseline;
     const at = founders.get(i) ?? i;
-    const fields = dealtFields(noiseMap, at, identity.theme, aspects, baseline, priorLanesOf(baselines, at), founderSet.has(at));
+    const fields = dealtFields(noiseMap, at, identity.theme, aspects, baseline, priorLanesOf(baselines, at), founderSet.has(at), singerSet.has(at));
     return { ...baseline, ...fields, loadedUnder: aspects };
   });
 }
@@ -284,12 +294,14 @@ export function applyAspectDeal(localeId: string): void {
   const { theme, aspects } = useLoadingStore.getState();
   const noiseMap = getLocaleNoiseMap(localeId, locale.coordinates.x, locale.coordinates.y);
   const dealt = dealAspects({ aspects }, locale.companies, locale.robots, noiseMap);
-  const founderSet = founderIndices(generateCompanyMembership(noiseMap, locale.robots.length));
+  const membership = generateCompanyMembership(noiseMap, locale.robots.length);
+  const founderSet = founderIndices(membership);
+  const singerSet = new Set(singerIndices(membership, locale.robots.length));
   locale.robots.forEach((robot, i) => {
     const robotAspects = dealt.get(robot.id);
     if (!robotAspects) return;
     const at = dealIndex(robot, i);
-    const fields = dealtFields(noiseMap, at, theme, robotAspects, robot, priorLanesOf(locale.robots, at), founderSet.has(at));
+    const fields = dealtFields(noiseMap, at, theme, robotAspects, robot, priorLanesOf(locale.robots, at), founderSet.has(at), singerSet.has(at));
     useLocaleStore.getState().updateRobot(localeId, robot.id, { ...fields, loadedUnder: robotAspects });
     const updated = useLocaleStore.getState().getLocaleById(localeId)?.robots.find((r) => r.id === robot.id);
     if (!updated) return;
@@ -454,8 +466,11 @@ export function rederiveLoading(
   const to: LoadingIdentity = { theme, aspects };
   const noiseMap = getLocaleNoiseMap(localeId, locale.coordinates.x, locale.coordinates.y);
   const ids = locale.robots.map((robot) => robot.id);
-  // A seeded founder's deal index narrows here as in the live deal and the baseline (docs/specs/COMPANY_MELODY.md §1.7).
-  const founderSet = founderIndices(generateCompanyMembership(noiseMap, ids.length));
+  // A seeded founder's and a seeded singer's deal index narrow here as in the live deal and the baseline
+  // (docs/specs/COMPANY_MELODY.md §1.7; docs/specs/THE_SINGER.md §1.9).
+  const membership = generateCompanyMembership(noiseMap, ids.length);
+  const founderSet = founderIndices(membership);
+  const singerSet = new Set(singerIndices(membership, ids.length));
   // The deal runs over the companies as they stand, not the seeded ones a rebuild or the session baseline deals over,
   // under both loadings. A robot's aspects change only in the families whose deal the change moves for it; every other
   // family keeps the robot's own `loadedUnder`. So a robot moved to another company keeps what it rolled until a change
@@ -474,7 +489,7 @@ export function rederiveLoading(
   ): RobotAudioBaseline => {
     if (!dealt) return roster[i];
     const at = dealIndex(locale.robots[i], i);
-    const fields = dealtFields(noiseMap, at, theme, dealt, roster[i], priorLanesOf(roster, at), founderSet.has(at));
+    const fields = dealtFields(noiseMap, at, theme, dealt, roster[i], priorLanesOf(roster, at), founderSet.has(at), singerSet.has(at));
     return { ...roster[i], ...fields, loadedUnder: dealt };
   };
   const aspectsAfter = (robot: Robot): RobotAspects | undefined => {
