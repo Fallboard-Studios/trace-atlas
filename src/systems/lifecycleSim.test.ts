@@ -37,15 +37,17 @@ import {
   type ReadinessSeedRow,
 } from './lifecycleSim';
 import {
+  recallLeadBars,
   stepSongLifecycle,
   type RobotLifecycleSnapshot,
   type SongLifecycleSnapshot,
 } from './robotSystems';
-import { songOf } from '../engine/songForm';
+import { songOf, songPlace } from '../engine/songForm';
+import { castingOf } from '../engine/songSingers';
 import { CAST_ROWS } from '../data/songTables';
 import { outOn } from '../engine/sectionGroups';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
-import type { LaidSection, SectionType, Song, SongState } from '../types/song';
+import type { LaidSection, SectionType, SingerCast, Song, SongState } from '../types/song';
 import { robotLoadToLimits } from '../utils/audioBudget';
 import {
   generateSongStart,
@@ -339,6 +341,100 @@ describe('the song sim (roadmap 97 Task 26)', () => {
       expect(endings.thin.size).toBeGreaterThan(30);
       expect(endings.fade.size).toBeGreaterThan(30);
       expect(endings.faded.size).toBe(endings.fade.size);
+    },
+    120_000,
+  );
+
+  // THE_SINGER Task 38: the docking machine reads a singer's spell as it reads a group's, so a song's singers come and go
+  // on the form's bar lines. Read off the song sim, on the casting the form draws for each song (castingOf).
+  it.each([60, 120])(
+    "over the grid at %i BPM: a singer is out on every bar of its spell and home on every other, comes out on its spell's first bar and goes home on the bar after its run, and the main singer comes out the bar before its song and is recalled the lead before its last bar (THE_SINGER Task 38)",
+    (bpm) => {
+      const worlds = runSongSim({ coords: SIM_SEED_COORDS, bpm });
+      const lead = recallLeadBars(bpm);
+      const wrong: string[] = [];
+      const bars = { main: 0, chorus: 0, bridge: 0 };
+      const comes = { main: 0, chorus: 0, bridge: 0 };
+      const goes = { main: 0, chorus: 0, bridge: 0 };
+      let opened = 0;
+      let closed = 0;
+      let leftEarly = 0;
+      for (const w of worlds) {
+        const key = keyOf(w);
+        const index = new Map(w.robots.map((r, i) => [r.id, i]));
+        w.frames.forEach((f, t) => {
+          const { songIndex, section } = f.song;
+          const shape = songOf(key, songIndex).sections;
+          // The break lays no singer, so it reads as a spell nobody has: its singers are home, the song's last run landed
+          // Docked on its first bar.
+          const before = w.frames[t - 1];
+          const casting = castingOf(key, songPlace(key, songIndex), w.robots);
+          for (const [cast, id] of Object.entries(casting.singers) as [SingerCast, string][]) {
+            const i = index.get(id)!;
+            const at = `${key} @${bpm} measure ${f.measure} ${cast} ${id}`;
+            const laid = section.singers.find((s) => s.id === id);
+            const inSpell = laid !== undefined && laid.from <= f.measure && f.measure <= laid.to;
+            if (isOutDocking(f.docking[i]) !== inSpell) wrong.push(`${at}: ${f.docking[i]} against a spell ${laid?.from}-${laid?.to}`);
+            if (inSpell) bars[cast]++;
+            if (laid && laid.from !== section.start) wrong.push(`${at}: a spell from ${laid.from}, not its section's first bar ${section.start}`);
+            if (before === undefined) continue;
+            // A section the cast's players are in: the main singer's every one, the chorus singer's a chorus or a section
+            // that borrows its players, the bridge singer's a bridge or one that does.
+            const hasCast = (state: SongState) => {
+              const row = CAST_ROWS[songOf(key, state.songIndex).sections[state.section.index]?.type ?? 'verse'];
+              return cast === 'main' || 'borrows' in row || row.out.includes(cast);
+            };
+            // Out on its spell's first bar, after one bar Undocking (or already out: its run goes on).
+            if (before.docking[i] === DockingState.Undocking && f.docking[i] === DockingState.Active) {
+              if (laid?.from !== f.measure) wrong.push(`${at}: landed Active off its spell's first bar`);
+              if (!hasCast(f.song)) wrong.push(`${at}: landed Active in a section without its players`);
+              comes[cast]++;
+            }
+            // Home on the bar after its run: the section playing the bar before had its spell end there.
+            if (before.docking[i] === DockingState.Recalled && f.docking[i] === DockingState.Docked) {
+              if (before.song.section.singers.find((s) => s.id === id)?.to !== f.measure - 1) wrong.push(`${at}: landed Docked off the bar after its spell`);
+              if (!hasCast(before.song)) wrong.push(`${at}: landed Docked after a section without its players`);
+              goes[cast]++;
+            }
+          }
+          const main = casting.singers.main;
+          if (main === undefined || section.index >= shape.length) return;
+          const i = index.get(main)!;
+          const last = shape.length - 1;
+          // The bar before its song's first: Undocking, then Active on it (from the break before, so not song 0).
+          if (songIndex > 0 && section.index === 0 && f.measure === section.start) {
+            opened++;
+            if (before.docking[i] !== DockingState.Undocking || f.docking[i] !== DockingState.Active) wrong.push(`${key} @${bpm} song ${songIndex}: the main singer ${before.docking[i]} then ${f.docking[i]} on the song's first bar`);
+          }
+          // The lead before the last bar of its spell: Active, then Recalled from the lead on, home the bar after. That bar
+          // is the song's last, but where a thinning fade lets the chorus sing the ending chorus, the main singer leaves with
+          // the first group to go (spec §1.11), partway through the ending.
+          if (section.index === last && f.measure === section.start) {
+            const end = section.singers.find((s) => s.id === main)!.to;
+            if (end === section.start + section.bars - 1) closed++;
+            else {
+              leftEarly++;
+              if (section.ending !== 'thin') wrong.push(`${key} @${bpm} song ${songIndex}: the main singer leaves early without a thinning fade`);
+            }
+            const [early, recalled, home] = [end - lead - 1, end - lead, end + 1].map((m) => w.frames[m].docking[i]);
+            if (early !== DockingState.Active || recalled !== DockingState.Recalled || home !== DockingState.Docked) {
+              wrong.push(`${key} @${bpm} song ${songIndex}: the main singer ${early}, ${recalled}, then ${home} around its last bar ${end}`);
+            }
+          }
+        });
+      }
+      expect(wrong).toEqual([]);
+      // Not vacuous: the main and chorus singers sing on thousands of bars and come and go hundreds of times, the bridge
+      // singer (the casting `three`, a third of the songs of the worlds with three freelancers) on hundreds and tens; songs
+      // open and close on the main singer, and some thin to an ending the chorus singer sings.
+      for (const [cast, least] of [['main', 100], ['chorus', 100], ['bridge', 10]] as const) {
+        expect(bars[cast], cast).toBeGreaterThan(least * 10);
+        expect(comes[cast], cast).toBeGreaterThan(least);
+        expect(goes[cast], cast).toBeGreaterThan(least);
+      }
+      expect(opened).toBeGreaterThan(worlds.length * 2);
+      expect(closed).toBeGreaterThan(worlds.length * 2);
+      expect(leftEarly).toBeGreaterThan(5);
     },
     120_000,
   );

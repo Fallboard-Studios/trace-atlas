@@ -15,6 +15,7 @@ import { castingOf, dealtRoster } from '../engine/songSingers';
 import { outOn } from '../engine/sectionGroups';
 import { parseWritten } from '../engine/chordWalk';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
+import { CAST_ROWS } from '../data/songTables';
 import { withLoading } from '../data/bands/loadingContext';
 import { useLocaleStore } from '../stores/localeStore';
 import { getUniformSeededVal } from '../utils/getSeededVal';
@@ -303,6 +304,48 @@ describe('the start with its main singer (THE_SINGER Task 38)', () => {
     // Not vacuous: the opener of most worlds carries a main singer, and some singers run on past their section.
     expect(mains).toBeGreaterThan(SIM_SEED_COORDS.length);
     expect(runsOn).toBeGreaterThan(0);
+  });
+
+  it("a singer the opener has not out on the start bar starts home, battery seeded, with its entrance on the first bar of its first spell, in a section of its players", () => {
+    let waiting = 0;
+    for (const c of SIM_SEED_COORDS) {
+      for (const bpm of [60, 120]) {
+        for (const startMeasure of [0, 37]) {
+          const key = keyOf(c);
+          const env = { bpm, worldKey: key };
+          const roster = rosterUnderIds(c);
+          const { entries } = startOf(c, bpm, startMeasure);
+          const song = openSong(startMeasure, env, roster);
+          const sections = [song.section, ...forecast(song, env, roster)];
+          const shape = songOf(key, 0).sections;
+          for (const [cast, id] of Object.entries(castingOf(key, songPlace(key, 0), roster).singers)) {
+            const where = `${key} @${bpm} from ${startMeasure} ${cast} ${id}`;
+            const e = entries[IDS.indexOf(id)];
+            const here = spellOf(song.section, id);
+            // Read independently of outOn: out when a spell covers the start bar.
+            if (here && here.from <= startMeasure && startMeasure <= here.to) {
+              expect(e.docking, where).toBe(DockingState.Active);
+              continue;
+            }
+            expect(e.docking, where).toBe(DockingState.Docked);
+            expect(e.batteryLevel, where).toBeLessThan(100);
+            // The opener's own sections (the forecast runs on into the next song's first, with its own singers). A bridge
+            // singer of a song whose opener has no bridge has no spell to come.
+            const first = sections.slice(0, shape.length - song.section.index).find((s) => spellOf(s, id) !== undefined);
+            if (!first) continue;
+            expect(e.entersAtMeasure, where).toBe(first.start);
+            // Its players are in that section: a chorus for the chorus singer, a bridge for the bridge singer, or a section
+            // that borrows theirs.
+            const row = CAST_ROWS[shape[first.index].type];
+            expect('borrows' in row || row.out.includes(cast as 'chorus' | 'bridge'), where).toBe(true);
+            waiting++;
+          }
+        }
+      }
+    }
+    // Not vacuous: chorus singers wait in hundreds of starts. (The opener has no bridge, so no bridge singer waits in one;
+    // the song sim's rows read the bridge singer.)
+    expect(waiting).toBeGreaterThan(100);
   });
 });
 

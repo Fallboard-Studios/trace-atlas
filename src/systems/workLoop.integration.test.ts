@@ -562,10 +562,13 @@ describe('one bar line, by the form (roadmap 97 Task 35)', () => {
         expect(f.time + f.seconds, f.id).toBeCloseTo(barLine * sim.measureSeconds, 9);
       }
       for (const id of DROPPED) {
-        // 'charging' is written as the fade ends, inside the fade's bar (the join case reads it the same way). Task 37 moved
-        // the exact sixteenth from the bar's first (r1 no longer goes in with them); the cause is not yet traced (Task 38).
-        expect(seen.firstAt(id, 'charging'), id).toBeGreaterThanOrEqual((barLine - 1) * 16);
-        expect(seen.firstAt(id, 'charging'), id).toBeLessThan(barLine * 16);
+        // 'charging' is written by the entry arc's end, which runs over the fade: the last sixteenth before the bar line (the
+        // GSAP frame that ends the arc lands just before the Transport crosses the line). Before THE_SINGER Task 37 this read
+        // the bar's FIRST sixteenth, and that was the sim's, not the loop's: with all three robots docking nothing kept GSAP's
+        // root timeline long, so the sim's `globalTimeline.time(...)` was clamped to the root's duration and the 4 s arc ran
+        // out in one jump. The singer r4 and the verse's r1 keep tweens running, so the root keeps pace and the arc takes
+        // its whole fade.
+        expect(seen.firstAt(id, 'charging'), id).toBe(barLine * 16 - 1);
         expect(seen.landedOn(id, 'docked' as DockingState), id).toBe(barLine);
       }
       expect(seen.changes.r1.map((c) => c.activity)).not.toContain('charging');

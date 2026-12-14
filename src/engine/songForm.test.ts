@@ -2497,6 +2497,80 @@ describe('the singers laid, the cast dealt without them (THE_SINGER Task 37)', (
     expect(before.section.singers.find((s) => s.cast === 'main')?.id).toBe('r0');
     expect(after.section.groups.flatMap((group) => group.ids)).not.toContain('r1');
   });
+
+  /** The opener's song 0 as the live step lays it, a section at a time: each state `stepSong` hands back on the bar line
+   *  after the one before, through the gap. */
+  const liveRun = (env: SongEnv, roster: CastRobot[]): SongState[] => {
+    const run = [openSong(0, env, roster)];
+    const count = songOf(env.worldKey, 0).sections.length + 1;
+    while (run.length < count) {
+      const last = run[run.length - 1];
+      run.push(stepSong(last, last.section.start + last.section.bars, env, roster));
+    }
+    return run;
+  };
+
+  it('the forecast and the live read agree on a singer\'s spell past the section playing, and on its run', () => {
+    const disagree: string[] = [];
+    let spells = 0;
+    let runs = 0;
+    for (const worldKey of WORLD_KEYS.slice(0, 40)) {
+      for (const roster of [R.four, R.two, R.none]) {
+        for (const bpm of [60, 120]) {
+          const env: SongEnv = { bpm, worldKey };
+          const live = liveRun(env, roster);
+          const singerIds = Object.values(castingOf(worldKey, songPlace(worldKey, 0), roster).singers);
+          for (let i = 0; i < live.length - 1; i += 1) {
+            const ahead = forecast(live[i], env, roster);
+            ahead.forEach((section, j) => {
+              const seen = live[i + 1 + j]?.section;
+              if (!seen) return;
+              const where = `${worldKey} @${bpm} from ${i} to ${i + 1 + j}`;
+              if (JSON.stringify(section.singers) !== JSON.stringify(seen.singers)) disagree.push(`${where}: singers`);
+              for (const id of singerIds) {
+                if (JSON.stringify(spellOf(section, id)) !== JSON.stringify(spellOf(seen, id))) disagree.push(`${where}: ${id}`);
+                if (spellOf(seen, id)) spells += 1;
+              }
+            });
+            for (const id of singerIds) {
+              const fromForecast = runEnd([live[i].section, ...ahead], id);
+              const fromLive = runEnd(live.slice(i).map((state) => state.section), id);
+              if (fromForecast !== fromLive) disagree.push(`${worldKey} @${bpm} from ${i}: ${id} run ${fromForecast} v ${fromLive}`);
+              if (fromLive !== undefined) runs += 1;
+            }
+          }
+        }
+      }
+    }
+    expect(disagree).toEqual([]);
+    // Not vacuous: singers' spells past the section playing were compared, and runs were read through the forecast.
+    expect(spells).toBeGreaterThan(1000);
+    expect(runs).toBeGreaterThan(500);
+  }, 120_000);
+
+  it('a song is as long as it was: every section\'s first bar and bars are the form\'s own, whoever sings', () => {
+    const wrong: string[] = [];
+    let checked = 0;
+    for (const worldKey of WORLD_KEYS.slice(0, 40)) {
+      for (const roster of [R.four, R.two, R.none]) {
+        for (const bpm of [60, 120]) {
+          const env: SongEnv = { bpm, worldKey };
+          const song = songOf(worldKey, 0);
+          const hold = holdFor(bpm);
+          let start = 0;
+          liveRun(env, roster).forEach(({ section: laid }, index) => {
+            const written = song.sections[index];
+            const bars = written ? sectionBars(written.chords.length, hold, written.passes) : gapBars(bpm);
+            if (laid.start !== start || laid.bars !== bars || laid.hold !== hold) wrong.push(`${worldKey} @${bpm} section ${index}: ${laid.start}+${laid.bars} v ${start}+${bars}`);
+            start += bars;
+            checked += 1;
+          });
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(checked).toBeGreaterThan(500);
+  }, 120_000);
 });
 
 describe('chordAt (spec §1.10; CHORD_GRAMMAR §1.9)', () => {

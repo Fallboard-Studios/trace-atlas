@@ -1651,9 +1651,9 @@ From `main` once slice 1 is on it and Gate T has passed.
         of any section is empty in the 121 worlds under `cast:one`, `cast:two` and `cast:three`.
   - [x] A section laid after a roster change has the new singers (a freelancer moved into a company hands its place
         on); the sections already laid keep theirs.
-  - [ ] The forecast and the live read agree on a singer's spell past the section playing.
-  - [ ] A song is as long as it was: over the grid every section's first bar and bars are those `main` lays.
-  - [ ] Mutants (spec): the singers left in their group (a robot with two spells); the casting drawn from the
+  - [x] The forecast and the live read agree on a singer's spell past the section playing.
+  - [x] A song is as long as it was: over the grid every section's first bar and bars are those `main` lays.
+  - [x] Mutants (spec): the singers left in their group (a robot with two spells); the casting drawn from the
         slot's stream.
 
   **Verification:**
@@ -1665,17 +1665,36 @@ From `main` once slice 1 is on it and Gate T has passed.
   leak and match grid (`songForm.test.ts`: the first 40 sim worlds, five rosters, 60 and 120 bpm) and `cast:one`,
   `cast:two`, `cast:three` with no empty group and no leak (all 121 sim worlds, four rosters, 60 bpm); the roster-change
   test. Mutants: `songGroups`
-  on the whole roster (24 tests fail, reverted); `singers: []` (21 fail, reverted). **Not proven yet:** acceptance 3
-  (the forecast and live read agree on a singer's spell), acceptance 4 (every section's bars as `main` lays them), and
-  the spec's second mutant (the casting drawn from the slot's stream); those boxes stay open. **Pins that moved, old to
+  on the whole roster (24 tests fail, reverted); `singers: []` (21 fail, reverted). **Pins that moved, old to
   new** are in the commit's diff: `songForm.test.ts` (the -23:69 fixture and the spell and entrance values), the
   `sectionGroups.worlds`, `lifecycleSim`, `spawnSystem.songStart`, `robotSystems` and `workLoop.integration` pins, and
   `AudioEngine.test.ts`'s live-tick cases (a tempo drag now recalls the chorus singer, `f2`, not `f1`; the cold start's
-  first bar is allowed its hold and its leave). **Relaxed, not re-derived:** `workLoop.integration`'s boundary test
-  asserts the charging sixteenth inside the bar-line window, not exactly at its first sixteenth; the cause is not traced
-  (Task 38 may revisit it). Gates: `npm run build:types` and ESLint on the changed files print nothing; the full suite
-  passes 394 of 394 files and 16,744 tests (1 skipped). The run exits 1 on one unhandled `onTaskUpdate` timeout (the
-  known backlog-66 noise).
+  first bar is allowed its hold and its leave). Gates: `npm run build:types` and ESLint on the changed files print
+  nothing; the full suite passes 394 of 394 files and 16,744 tests (1 skipped). The run exits 1 on one unhandled
+  `onTaskUpdate` timeout (the known backlog-66 noise).
+
+  **Finished (2026-12-14), a follow-up commit:** the three boxes the commit left open are proven, and the one
+  relaxed pin is traced.
+  - *The forecast and the live read agree* (`songForm.test.ts`, "the forecast and the live read agree on a singer's
+    spell past the section playing, and on its run"): over the first 40 sim worlds, three rosters and 60 and 120 BPM,
+    each section `forecast` lays from each state of the live run (`stepSong` a section at a time, through the gap)
+    has the singers, each singer's spell and each singer's `runEnd` the live run has. Not vacuous (over 1,000 spells
+    and 500 runs compared). Mutant, killed by 16 tests, reverted: the forecast cuts each singer's spell one bar short.
+  - *A song is as long as it was* (same file, "a song is as long as it was"): over the same grid every laid section's
+    first bar, bars and hold are written from `sectionBars`, `holdFor` and `gapBars` alone (no roster in them), and
+    the gap is `gapBars`. Mutant, killed by 30 tests, reverted: a verse one bar short when the song has a main singer.
+  - *The spec's second mutant* (the casting drawn from the slot's own stream): `castingOf` on `songPlace + index`
+    in `layFresh`. Killed by 3 tests, among them the Task 37 leak grid. Reverted.
+  - *The relaxed pin, traced:* `workLoop.integration`'s boundary case was not moved by the singers' timing at all. The
+    old exact value, the bar's first sixteenth, was an artefact of the sim: with all three robots docking, nothing kept
+    GSAP's root timeline long, so the sim's `globalTimeline.time(...)` was clamped to the root's duration (43.2 s, with
+    the sim at 56 s) and the 4 s entry arc ran out in one jump. Now the singer r4 and the verse's r1 keep tweens
+    running, the root keeps pace, and the arc takes its whole fade: `charging` is written on the last sixteenth before
+    the bar line (239 at 60 BPM, 463 at 200), which is where the fade ends. The assertion is now exact
+    (`barLine * 16 - 1`), tighter than the window and than the old pin, with the cause in its comment. **Still
+    standing, not changed:** the gap case in the same file pins `(gapStart - 1) * 16` the same way and, with every
+    robot going in, is probably the same artefact; it passes and the code is right, but that pin does not read the
+    loop's timing.
 
   **Dependencies:** Tasks 33, 35, 36.
 
@@ -1683,7 +1702,7 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** M (one function; the pins are the bulk)
 
-- [ ] **Task 38: `robotSystems.test.ts`, `lifecycleSim.test.ts`, `spawnSystem.songStart.test.ts` — the docking and the song start**
+- [x] **Task 38: `robotSystems.test.ts`, `lifecycleSim.test.ts`, `spawnSystem.songStart.test.ts` — the docking and the song start**
 
   **Description:** The docking machine reads a singer's spell as it reads a group's (`spellOf`, `runEnd`,
   `entranceOf`), so the spec expects nothing new to write in `robotSystems.ts`: this task proves the moves, and
@@ -1693,17 +1712,17 @@ From `main` once slice 1 is on it and Gate T has passed.
   that passes on its first run is proven by a hand-run mutant, named in the commit.
 
   **Acceptance criteria:**
-  - [ ] The main singer undocks the bar before its song's first bar and is recalled the lead before the song's last.
-  - [ ] A chorus singer comes out on its chorus's bar line and goes home after it, or after the section that borrows
+  - [x] The main singer undocks the bar before its song's first bar and is recalled the lead before the song's last.
+  - [x] A chorus singer comes out on its chorus's bar line and goes home after it, or after the section that borrows
         it; a bridge singer the same for its bridge.
-  - [ ] Nobody is out in the break. The always-on rows (every bar of a section has somebody out, nobody in the
+  - [x] Nobody is out in the break. The always-on rows (every bar of a section has somebody out, nobody in the
         break) hold with the singers in at 60 and 120 BPM.
-  - [ ] A world opens with its main singer out and docked nowhere it should not be: the start's docking states agree
+  - [x] A world opens with its main singer out and docked nowhere it should not be: the start's docking states agree
         with `outOn` on the start measure.
-  - [ ] Mutant: the main singer's run read section by section (it docks and undocks at every join).
+  - [x] Mutant: the main singer's run read section by section (it docks and undocks at every join).
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/robotSystems.test.ts src/systems/lifecycleSim.test.ts
+  - [x] `npx vitest run src/systems/robotSystems.test.ts src/systems/lifecycleSim.test.ts
         src/systems/spawnSystem.songStart.test.ts src/systems/workLoop.integration.test.ts` passes.
 
   **Dependencies:** Task 37.
@@ -1714,14 +1733,39 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** S
 
-  **Done (2026-12-14), partly:** the RED case is `spawnSystem.songStart.test.ts` ("the start with its main singer"): a
-  world opens with its main singer out on the start bar, Active at 100, its run read through the forecast with
-  `runEnd`. It passed on its first run, so it is proven by two hand-run mutants, both reverted: the start drops the
-  singers from `outOn` (the case fails); the run read on the first section alone, `runEnd([sections[0]], id)` (the case
-  fails, and so do the three existing start pins). No `robotSystems.ts` or `spawnSystem.ts` fault was found, so no
-  source changed. **Not re-proven here:** acceptance 1 to 3 (the undock and recall bars, the chorus and bridge singers'
-  bars, the always-on rows at 60 and 120 BPM) rest on the Task 37 pins in `robotSystems.test.ts` and
-  `lifecycleSim.test.ts`, which pass; those boxes stay open until a case of their own is written.
+  **Done (2026-12-14), two commits on `feature/singer-cast`:** the first wrote the RED case, the second the rest.
+  No `robotSystems.ts` or `spawnSystem.ts` fault was found, so no source changed; every case below passed on its
+  first run, so each is proven by hand-run mutants, named here, each reverted.
+  - *The start* (`spawnSystem.songStart.test.ts`, "the start with its main singer"): a world opens with its main
+    singer out on the start bar, Active at 100, its run read through the forecast with `runEnd`. Mutants: the start
+    drops the singers from `outOn` (the case fails); the run read on the first section alone, `runEnd([sections[0]], id)`
+    (the case fails, and so do the three existing start pins).
+  - *The singers not out yet at the start* (same file): a chorus singer the opener has not out on the start bar
+    starts Docked at its seeded battery, its entrance the first bar of its first spell (read with `spellOf`, not
+    `entranceOf`), in a section whose players are its own or that borrows them. Not vacuous (over 100 starts). Mutant,
+    killed by 4 tests: the start reads entrances off the opener's first section alone. No bridge singer waits in a
+    start: the opener has no bridge.
+  - *The rows over the grid* (`lifecycleSim.test.ts`, "a singer is out on every bar of its spell and home on every
+    other", at 60 and 120 BPM, on the song sim's 121 worlds and the casting the form draws for each song): each song's
+    singers are out on exactly the bars of their spells (the break's included, where nobody is laid) and every
+    spell starts on its section's first bar; a singer lands Active only on its spell's first bar, in a section whose
+    players are its own, and lands Docked only on the bar after a spell, after such a section. Main singers 540
+    comings and goings, chorus 702, bridge 32, each the same either way. **The main singer undocks the bar before
+    its song's first bar** (songs 1 on, 540) **and is recalled the lead before its spell's last bar** (494 songs: the
+    song's last bar). **In 46 songs it leaves earlier, and that is the spec:** under a thinning fade the chorus
+    singer sings the ending chorus, so the main singer, no longer the tune's, leaves with the first group to go
+    (Task 36's rule). The case counts both, asserts every early leave is under a thinning fade, and reads the lead
+    from the spell's last bar. The criterion's wording,
+    "the lead before the song's last", holds for the 494 and not the 46. Mutants: the main singer's run read section
+    by section (`runEnd` stops at the first section): killed by 6 tests, the new rows and the start's among them; the
+    chorus singer laid in every section: killed by the new rows alone; a spell one bar long, into the break: killed
+    by 4, the existing break rows among them, which is the proof that "nobody is out in the break" holds with the
+    singers in.
+  - *The always-on rows*, the existing grid cases at 60 and 120 BPM, pass with the singers laid (and the break
+    mutant above fails them).
+  Gates: `npm run build:types` and ESLint on the four changed test files print nothing; the four named files pass; the
+  full suite passes 394 of 394 files and 16,750 tests (1 skipped), exit 1 only on two unhandled `onTaskUpdate`
+  timeouts (backlog 66's noise, the two-error form).
 
 ### Checkpoint F: the singers laid
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
