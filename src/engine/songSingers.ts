@@ -17,7 +17,17 @@ import type { Tune } from './tuneMaker';
 import { SINGERS_MAX, SINGER_CASTING_ODDS, SINGER_JOIN_ODDS, TUNE_OCTAVES } from '../constants';
 import type { TuneCellName } from '../data/tuneTables';
 import type { MelodyEvent } from '../types/Robot';
-import type { LaidSection, SingerCast, Song, SongPin, SongSection, Written } from '../types/song';
+import { CAST_ROWS } from '../data/songTables';
+import type {
+  CastRole,
+  LaidSection,
+  LaidSinger,
+  SingerCast,
+  Song,
+  SongPin,
+  SongSection,
+  Written,
+} from '../types/song';
 
 // ========================================
 // A SONG'S TUNES (spec §1.4, §4)
@@ -271,4 +281,113 @@ export function castingOf(
     if (allowed === 'three') singers.bridge = free[2].id;
   }
   return { drawn, kind: allowed, join, singers };
+}
+
+// ========================================
+// THE SINGERS LAID (spec §1.10, §1.11)
+// ========================================
+
+/** The groups section `index` has out, as CAST_ROWS names them: a borrower's are its neighbour's, as castOf reads them.
+ *  Read here, not imported from songForm.ts, which will call this module to lay the singers. */
+const rolesOf = (song: Song, index: number): readonly CastRole[] => {
+  const section = song.sections[index];
+  if (!section) return [];
+  const row = CAST_ROWS[section.type];
+  if ('borrows' in row) return rolesOf(song, row.borrows === 'next' ? index + 1 : index - 1);
+  return row.out;
+};
+
+/** The tune type section `index` sings, read from the song alone: sectionTune's type, its conditions the same, without
+ *  the tune or its form. Undefined where sectionTune says nothing (laySingers has no world to hand it). */
+const tuneTypeOf = (song: Song, index: number): TuneType | undefined => {
+  const section = song.sections[index];
+  if (!section || section.connector) return undefined;
+  if (isTuneType(section.type)) return section.type;
+  const lengthOf = (type: TuneType) => firstOf(song, type)?.written.roles.length;
+  if (section.type === 'intro' && section.variant === 'chorus') {
+    return lengthOf('chorus') === section.written.roles.length ? 'chorus' : undefined;
+  }
+  if (section.type === 'outro' && section.variant === 'before') {
+    let before = index - 1;
+    while (before >= 0 && song.sections[before].connector) before--;
+    const type = before < 0 ? undefined : tuneTypeOf(song, before);
+    return type !== undefined && lengthOf(type) === section.written.roles.length ? type : undefined;
+  }
+  return undefined;
+};
+
+/**
+ * The cast that sings section `index`'s tune (spec §1.10's table): a verse's the main singer; a chorus's the main singer
+ * under `one`, else the chorus singer; a bridge's the bridge singer under `three`, else the main singer; an intro's the
+ * main singer; an outro's whoever sang the section before it (the last section that is no connector). None for the
+ * other types, and past the song's last section.
+ */
+export function tuneSingerOf(casting: Casting, song: Song, index: number): SingerCast | undefined {
+  const section = song.sections[index];
+  if (!section) return undefined;
+  switch (section.type) {
+    case 'verse':
+      return 'main';
+    case 'chorus':
+      return casting.kind === 'one' ? 'main' : 'chorus';
+    case 'bridge':
+      return casting.kind === 'three' ? 'bridge' : 'main';
+    case 'intro':
+      return 'main';
+    case 'outro': {
+      let before = index - 1;
+      while (before >= 0 && song.sections[before].connector) before--;
+      return before < 0 ? undefined : tuneSingerOf(casting, song, before);
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** The bar a singer that is not the tune's leaves by under a thinning fade (spec §1.11): the first group to go, or
+ *  halfway through the section, in whole chords, where the group in front is out alone. */
+const leaveBy = (laid: Pick<LaidSection, 'start' | 'bars' | 'hold' | 'groups'>): number => {
+  if (laid.groups.length > 1) return Math.min(...laid.groups.map((group) => group.to));
+  const chords = laid.bars / laid.hold;
+  return laid.start + Math.max(1, Math.round(chords / 2)) * laid.hold - 1;
+};
+
+const SINGER_CASTS: readonly SingerCast[] = ['main', 'chorus', 'bridge'];
+
+/**
+ * The singers section `index` of `song` has out, each with its spell, the main singer first (spec §1.10, §1.11):
+ * - the main singer, for the whole of every section;
+ * - the chorus singer (castings two and three), for each section whose players are the chorus's, a borrower's as
+ *   CAST_ROWS resolves it: each chorus, the ending chorus and the connectors and outros that borrow its players;
+ * - the bridge singer (casting three), for the bridge and the sections that borrow its players.
+ * Nobody past the song's last section, which is the break. A spell runs the section's whole length, except under a
+ * thinning fade (`laid.ending` 'thin'): the tune's singer stays to the last bar, and any other leaves with the first
+ * group to go (leaveBy). Under a master fade every spell is whole. `sings` is set on the singer tuneSingerOf names,
+ * where the section sings a tune.
+ */
+export function laySingers(
+  casting: Casting,
+  song: Song,
+  index: number,
+  laid: Pick<LaidSection, 'start' | 'bars' | 'hold' | 'groups' | 'ending'>
+): LaidSinger[] {
+  if (!song.sections[index] || !casting.singers.main) return [];
+  const lays: Record<SingerCast, boolean> = {
+    main: true,
+    chorus: rolesOf(song, index).includes('chorus'),
+    bridge: rolesOf(song, index).includes('bridge'),
+  };
+  const tuneSinger = tuneSingerOf(casting, song, index);
+  const singsTune = tuneTypeOf(song, index) !== undefined;
+  const thin = laid.ending === 'thin';
+  const out: LaidSinger[] = [];
+  for (const cast of SINGER_CASTS) {
+    const id = casting.singers[cast];
+    if (id === undefined || !lays[cast]) continue;
+    const tunes = cast === tuneSinger;
+    const to = thin && !tunes ? leaveBy(laid) : laid.start + laid.bars - 1;
+    const sings = singsTune && tunes;
+    out.push({ id, cast, from: laid.start, to, ...(sings ? { sings: true as const } : {}) });
+  }
+  return out;
 }

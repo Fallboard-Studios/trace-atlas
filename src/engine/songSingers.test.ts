@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { castingOf, sectionTune, songTunes, sungBarsOn, tuneBarOn } from './songSingers';
+import {
+  castingOf,
+  laySingers,
+  sectionTune,
+  songTunes,
+  sungBarsOn,
+  tuneBarOn,
+  tuneSingerOf,
+  type Casting,
+} from './songSingers';
 import { setlistSize, songOf, songPlace, type CastRobot } from './songForm';
 import { pitchClass } from './harmonySystem';
 import { placeName } from './songMap';
@@ -13,6 +22,7 @@ import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
 import { SIM_SEED_COORDS } from '../systems/lifecycleSim';
 import type {
   BuiltChord,
+  LaidGroup,
   LaidSection,
   SectionType,
   Song,
@@ -796,3 +806,174 @@ describe('castingOf under the pin (THE_SINGER Task 33)', () => {
     }
   });
 });
+
+// ---- Task 36: laySingers and tuneSingerOf (spec §1.10, §1.11) ----
+
+const casting = (kind: Casting['kind'], singers: Casting['singers']): Casting => ({
+  drawn: kind,
+  kind,
+  join: 'none',
+  singers,
+});
+const ONE = casting('one', { main: 'r1' });
+const TWO = casting('two', { main: 'r1', chorus: 'r2' });
+const THREE = casting('three', { main: 'r1', chorus: 'r2', bridge: 'r3' });
+const group = (ids: string[], from: number, to: number): LaidGroup => ({ ids, from, to, weight: 1 });
+/** A laid section of `bars` from `start`, two-bar holds, out with one group of robots that sing nothing. */
+const laid = (
+  start: number,
+  bars: number,
+  groups: LaidGroup[] = [group(['r9'], start, start + bars - 1)],
+  ending?: 'thin' | 'fade'
+): Pick<LaidSection, 'start' | 'bars' | 'hold' | 'groups' | 'ending'> => ({
+  start,
+  bars,
+  hold: 2,
+  groups,
+  ...(ending ? { ending } : {}),
+});
+
+// intro, verse, chorus, outro (plays the chorus before it): the song most cases read.
+const SONG = songWith(
+  sectionOf('intro', VERSE, 1),
+  sectionOf('verse', VERSE, 2),
+  sectionOf('chorus', CHORUS, 2),
+  sectionOf('outro', CHORUS, 1, { variant: 'before' })
+);
+// intro (plays the chorus), chorus.
+const CHORUS_INTRO = songWith(sectionOf('intro', CHORUS, 1, { variant: 'chorus' }), sectionOf('chorus', CHORUS, 2));
+// intro, verse, bridge, outro (plays the bridge before it).
+const BRIDGE_SONG = songWith(
+  sectionOf('intro', VERSE, 1),
+  sectionOf('verse', VERSE, 2),
+  sectionOf('bridge', BRIDGE, 1),
+  sectionOf('outro', BRIDGE, 1, { variant: 'before' })
+);
+
+describe('Task 36: laySingers', () => {
+  it('under one a fixture chorus lays the main singer for the whole of it, and it sings', () => {
+    expect(laySingers(ONE, SONG, 2, laid(9, 8))).toEqual([{ id: 'r1', cast: 'main', from: 9, to: 16, sings: true }]);
+  });
+
+  it('under two a chorus is sung by the chorus singer, the main singer staying out for the whole of it', () => {
+    expect(laySingers(TWO, SONG, 2, laid(9, 8))).toEqual([
+      { id: 'r1', cast: 'main', from: 9, to: 16 },
+      { id: 'r2', cast: 'chorus', from: 9, to: 16, sings: true },
+    ]);
+  });
+
+  it('under two a verse is sung by the main singer, and no chorus singer is laid for it', () => {
+    expect(laySingers(TWO, SONG, 1, laid(5, 4))).toEqual([{ id: 'r1', cast: 'main', from: 5, to: 8, sings: true }]);
+  });
+
+  it('under two an outro that plays the chorus before it is sung by the chorus singer, laid for it', () => {
+    expect(laySingers(TWO, SONG, 3, laid(17, 2))).toEqual([
+      { id: 'r1', cast: 'main', from: 17, to: 18 },
+      { id: 'r2', cast: 'chorus', from: 17, to: 18, sings: true },
+    ]);
+  });
+
+  it('an intro is sung by the main singer, and sings only when it plays the chorus chords', () => {
+    expect(laySingers(TWO, SONG, 0, laid(1, 4))).toEqual([{ id: 'r1', cast: 'main', from: 1, to: 4 }]);
+    expect(laySingers(TWO, CHORUS_INTRO, 0, laid(1, 4))).toEqual([
+      { id: 'r1', cast: 'main', from: 1, to: 4, sings: true },
+    ]);
+  });
+
+  it('under three the bridge singer is laid for the bridge and the outro after it, and sings them', () => {
+    expect(laySingers(THREE, BRIDGE_SONG, 2, laid(9, 4))).toEqual([
+      { id: 'r1', cast: 'main', from: 9, to: 12 },
+      { id: 'r3', cast: 'bridge', from: 9, to: 12, sings: true },
+    ]);
+    expect(laySingers(THREE, BRIDGE_SONG, 3, laid(13, 2))).toEqual([
+      { id: 'r1', cast: 'main', from: 13, to: 14 },
+      { id: 'r3', cast: 'bridge', from: 13, to: 14, sings: true },
+    ]);
+  });
+
+  it('under two a bridge is sung by the main singer, and no bridge singer is laid', () => {
+    expect(laySingers(TWO, BRIDGE_SONG, 2, laid(9, 4))).toEqual([
+      { id: 'r1', cast: 'main', from: 9, to: 12, sings: true },
+    ]);
+  });
+
+  it('nobody is laid past the last section, which is the break', () => {
+    expect(laySingers(THREE, SONG, 4, laid(20, 8))).toEqual([]);
+    expect(laySingers(THREE, SONG, 99, laid(20, 8))).toEqual([]);
+  });
+
+  it('a casting with no singers lays none', () => {
+    expect(laySingers(casting('one', {}), SONG, 1, laid(5, 4))).toEqual([]);
+  });
+
+  it('a connector sings no tune, whichever of its singers it has out', () => {
+    const song = songWith(
+      sectionOf('intro', VERSE, 1),
+      sectionOf('chorus', CHORUS, 1, { connector: 'needed' }),
+      sectionOf('chorus', CHORUS, 2)
+    );
+    const singers = laySingers(TWO, song, 1, laid(5, 2));
+    expect(singers.length).toBeGreaterThan(0);
+    expect(singers.some((singer) => singer.sings)).toBe(false);
+  });
+
+  it('under a thinning fade the tune singer stays to the last bar and any other leaves with the first group to go', () => {
+    const groups = [group(['r3'], 9, 16), group(['r4'], 9, 12)];
+    expect(laySingers(TWO, SONG, 2, laid(9, 8, groups, 'thin'))).toEqual([
+      { id: 'r1', cast: 'main', from: 9, to: 12 },
+      { id: 'r2', cast: 'chorus', from: 9, to: 16, sings: true },
+    ]);
+  });
+
+  it('under a thinning fade a singer that is not the tune singer leaves halfway where the group in front is out alone', () => {
+    const groups = [group(['r3'], 9, 16)];
+    expect(laySingers(TWO, SONG, 2, laid(9, 8, groups, 'thin'))).toEqual([
+      { id: 'r1', cast: 'main', from: 9, to: 12 },
+      { id: 'r2', cast: 'chorus', from: 9, to: 16, sings: true },
+    ]);
+  });
+
+  it('under a master fade nobody leaves early', () => {
+    const groups = [group(['r3'], 9, 16), group(['r4'], 9, 12)];
+    expect(laySingers(TWO, SONG, 2, laid(9, 8, groups, 'fade'))).toEqual([
+      { id: 'r1', cast: 'main', from: 9, to: 16 },
+      { id: 'r2', cast: 'chorus', from: 9, to: 16, sings: true },
+    ]);
+  });
+
+  it('over the grid, a section sings exactly where sectionTune says it sings, under its tune singer', () => {
+    for (const { x, y } of SIM_SEED_COORDS) {
+      const worldKey = `${x}:${y}`;
+      for (let songIndex = 0; songIndex <= setlistSize(worldKey); songIndex++) {
+        const place = songPlace(worldKey, songIndex);
+        const song = songOf(worldKey, songIndex);
+        const drawn = castingOf(worldKey, place, FREE_THREE);
+        song.sections.forEach((_, index) => {
+          const singers = laySingers(drawn, song, index, laid(0, 4, []));
+          const singer = singers.find((s) => s.sings);
+          const where = `${worldKey}/${songIndex}/${index}`;
+          expect(Boolean(singer), where).toBe(Boolean(sectionTune(worldKey, place, song, index)));
+          const sungBy = sectionTune(worldKey, place, song, index) ? tuneSingerOf(drawn, song, index) : undefined;
+          expect(singer?.cast, where).toBe(sungBy);
+        });
+      }
+    }
+  }, 60_000);
+});
+
+describe('Task 36: tuneSingerOf', () => {
+  it.each([
+    ['a verse, under any casting', TWO, SONG, 1, 'main'],
+    ['a chorus under one, the main singer', ONE, SONG, 2, 'main'],
+    ['a chorus under two, the chorus singer', TWO, SONG, 2, 'chorus'],
+    ['a chorus under three, the chorus singer', THREE, SONG, 2, 'chorus'],
+    ['a bridge under three, the bridge singer', THREE, BRIDGE_SONG, 2, 'bridge'],
+    ['a bridge under two, the main singer', TWO, BRIDGE_SONG, 2, 'main'],
+    ['an intro, the main singer', THREE, SONG, 0, 'main'],
+    ['an outro after a chorus under two, the chorus singer', TWO, SONG, 3, 'chorus'],
+    ['an outro after a bridge under three, the bridge singer', THREE, BRIDGE_SONG, 3, 'bridge'],
+  ] as const)('%s', (_, c, song, index, cast) => {
+    expect(tuneSingerOf(c, song, index)).toBe(cast);
+  });
+});
+

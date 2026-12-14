@@ -1587,7 +1587,7 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** S
 
-- [ ] **Task 36: `songSingers.ts` — `laySingers`**
+- [x] **Task 36: `songSingers.ts` — `laySingers`**
 
   **Description:** `laySingers(casting, song, index, laid)`: the singers a section has out, each with its spell
   (spec §1.11), from the casting, the song, the section's place in it and the section as laid (its first bar, its
@@ -1605,18 +1605,30 @@ From `main` once slice 1 is on it and Gate T has passed.
   whole of it, and it `sings`.
 
   **Acceptance criteria:**
-  - [ ] The main singer's spell is the whole of every section. The chorus singer's is each chorus, the ending chorus
+  - [x] The main singer's spell is the whole of every section. The chorus singer's is each chorus, the ending chorus
         and every section that borrows the chorus's players (a connector either side, an outro after), and no other.
         The bridge singer's is the bridge and its borrowers. The gap has none.
-  - [ ] `sings` is on one singer at the most, and on none in a section that sings nothing: under `two` the chorus
+  - [x] `sings` is on one singer at the most, and on none in a section that sings nothing: under `two` the chorus
         singer on a chorus, the main singer on a verse, a bridge and a chorus-variant intro; on a before-variant
         outro whoever sang the section before.
-  - [ ] Under a thinning fade the tune's singer stays to the last bar and any other leaves with the first group to
+  - [x] Under a thinning fade the tune's singer stays to the last bar and any other leaves with the first group to
         go; where the group in front is out alone, halfway. Under a master fade nobody leaves early.
-  - [ ] Mutants: the chorus singer laid in every section (a second voice never arrives); `sings` set on a connector.
+  - [x] Mutants: the chorus singer laid in every section (a second voice never arrives); `sings` set on a connector.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songSingers.test.ts` passes.
+  - [x] `npx vitest run src/engine/songSingers.test.ts` passes.
+
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit. `laySingers` and `tuneSingerOf` join
+  `songSingers.ts`. `laySingers` lays each singer the casting names (the chorus singer under `two` and `three`, the
+  bridge singer under `three`) in the sections whose players are theirs, a borrower resolved through `CAST_ROWS` as
+  `castOf` resolves it; it imports nothing from `songForm.ts` at run time. `sings` is decided from the song alone by
+  `tuneTypeOf`, which mirrors `sectionTune`'s conditions; a grid test holds the two to agree. Two choices the spec left
+  open: halfway is `round(chords ÷ 2)` chords, at least one, as `endingGroups` rounds; "the first group to go" is the
+  earliest `to` among the laid groups. Tests: 23 new in `songSingers.test.ts`, RED first (all 23 failed on the missing
+  functions). One assertion was corrected after the first green run: `tuneSingerOf` answers by type, so the grid test
+  compares its cast only where the section sings. 2 mutants run by hand, both killed, both reverted: the chorus singer
+  in every section (4 tests), a connector singing (1 test). `npm run build:types` and ESLint clean; 624 tests pass across
+  `songSingers`, `songForm`, `sectionGroups` and `tuneBars`.
 
   **Dependencies:** Tasks 12, 32, 34.
 
