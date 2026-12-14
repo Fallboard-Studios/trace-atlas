@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { sectionTune, songTunes, sungBarsOn, tuneBarOn } from './songSingers';
-import { setlistSize, songOf, songPlace } from './songForm';
+import { castingOf, sectionTune, songTunes, sungBarsOn, tuneBarOn } from './songSingers';
+import { setlistSize, songOf, songPlace, type CastRobot } from './songForm';
 import { pitchClass } from './harmonySystem';
 import { placeName } from './songMap';
 import { chordOf } from './songWalks';
 import { ideaOnChords, tuneBar } from './tuneBars';
 import { coreTones, formFor, heightOf, landingsOf, writeTune } from './tuneMaker';
-import { TUNE_OCTAVES } from '../constants';
+import { SINGER_CASTING_ODDS, SINGER_JOIN_ODDS, TUNE_OCTAVES } from '../constants';
 import type { KeyName } from '../data/chordRoles';
 import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
 import { SIM_SEED_COORDS } from '../systems/lifecycleSim';
@@ -565,5 +565,148 @@ describe('Task 20: sungBarsOn, the switch sung bars', () => {
     expect(none(sing('12'))).toBe(0);
     expect(none(sing('0'))).toBe(0);
     expect(none(sing('x'))).toBe(0);
+  });
+});
+
+// ========================================
+// THE CASTING (docs/specs/THE_SINGER.md §1.10; plan docs/tasks/THE_SINGER.md Task 32)
+// ========================================
+
+/** A roster of `ids` in order; `inCompany` names the ones a company holds. */
+const rosterWith = (count: number, inCompany: readonly number[] = []): CastRobot[] =>
+  Array.from({ length: count }, (_, i) => ({
+    id: `r${i + 1}`,
+    ...(inCompany.includes(i) ? { companyId: 'c1' } : {}),
+  }));
+/** Three freelancers first, so every kind is allowed. */
+const FREE_THREE = rosterWith(5);
+
+describe('castingOf', () => {
+  it('the same world and place give the same casting, whichever song is asked first', () => {
+    const forward = [0, 1, 2, 3].map((place) => castingOf('7:9', place, FREE_THREE));
+    const backward = [3, 2, 1, 0].map((place) => castingOf('7:9', place, FREE_THREE)).reverse();
+    expect(backward).toEqual(forward);
+    expect(castingOf('7:9', 2, FREE_THREE)).toEqual(castingOf('7:9', 2, FREE_THREE));
+  });
+
+  it('the opener and each slot draw their own', () => {
+    const kinds = new Set<string>();
+    for (const { x, y } of SIM_SEED_COORDS.slice(0, 20)) {
+      const worldKey = `${x}:${y}`;
+      for (let place = 0; place <= setlistSize(worldKey); place++) {
+        const casting = castingOf(worldKey, place, FREE_THREE);
+        kinds.add(`${casting.drawn}/${casting.join}`);
+      }
+    }
+    // Nine pairs are possible; places sharing one draw would leave a pair or two.
+    expect(kinds.size).toBeGreaterThan(5);
+    const a = castingOf('7:9', 1, FREE_THREE);
+    const places = [0, 1, 2, 3, 4, 5].map((place) => castingOf('7:9', place, FREE_THREE));
+    expect(places.some((c) => c.drawn !== a.drawn || c.join !== a.join)).toBe(true);
+  });
+
+  it('over the grid songs the shares of drawn and join sit within five points of their odds', () => {
+    const drawn = { one: 0, two: 0, three: 0 };
+    const join = { none: 0, harmony: 0, counter: 0 };
+    let songs = 0;
+    for (const { x, y } of SIM_SEED_COORDS) {
+      const worldKey = `${x}:${y}`;
+      for (let place = 0; place <= setlistSize(worldKey); place++) {
+        const casting = castingOf(worldKey, place, FREE_THREE);
+        drawn[casting.drawn]++;
+        join[casting.join]++;
+        songs++;
+      }
+    }
+    expect(songs).toBeGreaterThan(121 * 4);
+    const near = (count: number, odds: number) => Math.abs(count / songs - odds) <= 0.05;
+    expect(near(drawn.one, SINGER_CASTING_ODDS[0])).toBe(true);
+    expect(near(drawn.two, SINGER_CASTING_ODDS[1])).toBe(true);
+    expect(near(drawn.three, SINGER_CASTING_ODDS[2])).toBe(true);
+    expect(near(join.none, SINGER_JOIN_ODDS[0])).toBe(true);
+    expect(near(join.harmony, SINGER_JOIN_ODDS[1])).toBe(true);
+    expect(near(join.counter, SINGER_JOIN_ODDS[2])).toBe(true);
+  }, 60_000);
+
+  // A place whose draw is each kind, found in the grid so the cases below do not depend on one world's luck.
+  const placeOf = (kind: 'one' | 'two' | 'three'): { worldKey: string; place: number } => {
+    for (const { x, y } of SIM_SEED_COORDS) {
+      const worldKey = `${x}:${y}`;
+      for (let place = 0; place <= setlistSize(worldKey); place++) {
+        if (castingOf(worldKey, place, FREE_THREE).drawn === kind) return { worldKey, place };
+      }
+    }
+    throw new Error(`no ${kind} in the grid`);
+  };
+
+  it('the singers are the first three robots with no company, main then chorus then bridge', () => {
+    const { worldKey, place } = placeOf('three');
+    expect(castingOf(worldKey, place, FREE_THREE).singers).toEqual({
+      main: 'r1',
+      chorus: 'r2',
+      bridge: 'r3',
+    });
+  });
+
+  it('a freelancer moved into a company hands its place to the next', () => {
+    const { worldKey, place } = placeOf('three');
+    const moved = rosterWith(5, [0]);
+    expect(castingOf(worldKey, place, moved).singers).toEqual({
+      main: 'r2',
+      chorus: 'r3',
+      bridge: 'r4',
+    });
+    const fourth = rosterWith(6, [0, 2]);
+    expect(castingOf(worldKey, place, fourth).singers).toEqual({
+      main: 'r2',
+      chorus: 'r4',
+      bridge: 'r5',
+    });
+  });
+
+  it('under one only main is cast, under two main and chorus', () => {
+    const one = placeOf('one');
+    expect(castingOf(one.worldKey, one.place, FREE_THREE).singers).toEqual({ main: 'r1' });
+    const two = placeOf('two');
+    expect(castingOf(two.worldKey, two.place, FREE_THREE).singers).toEqual({
+      main: 'r1',
+      chorus: 'r2',
+    });
+  });
+
+  it('with two freelancers three reads as two and drawn is still three', () => {
+    const { worldKey, place } = placeOf('three');
+    const casting = castingOf(worldKey, place, rosterWith(5, [2, 3, 4]));
+    expect(casting.drawn).toBe('three');
+    expect(casting.kind).toBe('two');
+    expect(casting.singers).toEqual({ main: 'r1', chorus: 'r2' });
+  });
+
+  it('with one freelancer every kind is one, whatever was drawn', () => {
+    for (const drawn of ['one', 'two', 'three'] as const) {
+      const { worldKey, place } = placeOf(drawn);
+      const casting = castingOf(worldKey, place, rosterWith(4, [0, 1, 2]));
+      expect(casting.drawn).toBe(drawn);
+      expect(casting.kind).toBe('one');
+      expect(casting.singers).toEqual({ main: 'r4' });
+    }
+  });
+
+  it('with none there are no singers', () => {
+    const { worldKey, place } = placeOf('three');
+    const casting = castingOf(worldKey, place, rosterWith(3, [0, 1, 2]));
+    expect(casting.singers).toEqual({});
+    expect(casting.drawn).toBe('three');
+    expect(castingOf(worldKey, place, [])).toMatchObject({ singers: {}, drawn: 'three' });
+  });
+
+  it('what is drawn and the join do not move with the roster', () => {
+    const { worldKey, place } = placeOf('three');
+    const full = castingOf(worldKey, place, FREE_THREE);
+    for (const roster of [rosterWith(5, [0]), rosterWith(3, [0, 1]), rosterWith(2, [0, 1]), []]) {
+      const other = castingOf(worldKey, place, roster);
+      expect(other.drawn).toBe(full.drawn);
+      expect(other.join).toBe(full.join);
+    }
   });
 });

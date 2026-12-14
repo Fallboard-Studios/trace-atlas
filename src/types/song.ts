@@ -143,6 +143,10 @@ export interface LaidSection {
   faded?: true;
 }
 
+/** The three casts a song's singers take (docs/specs/THE_SINGER.md §1.10): the main singer, the chorus singer and the
+ *  bridge singer. */
+export type SingerCast = 'main' | 'chorus' | 'bridge';
+
 /** What `?pin=` asks for (docs/specs/THE_CATALOGUE.md §1.6), as parsed. Developer-only: never stored, saved, linked
  *  or shown. Nothing in it is checked against the tables: the form ignores what it does not know. */
 export interface SongPin {

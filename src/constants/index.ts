@@ -787,3 +787,10 @@ export const FREELANCERS_MIN = 2;
 /** The most singers a song casts (docs/specs/THE_SINGER.md §1.9): the first this many robots in no seeded company. The
  *  guardrail on their draw (singerIndices; src/data/bands/singer.ts) and the casting (songSingers.ts) read it. */
 export const SINGERS_MAX = 3;
+
+/** Who sings a song (docs/specs/THE_SINGER.md §1.10, first cuts; Gate S strikes or moves them): one voice, a chorus
+ *  singer too, all three, laid end to end on a song's first draw of its casting stream. */
+export const SINGER_CASTING_ODDS = [0.25, 0.4, 0.35] as const;
+/** The part a song's fuller choruses add (§1.10, §1.17, first cuts): none, a harmony, a counter-melody, laid end to
+ *  end on a song's second draw of its casting stream. */
+export const SINGER_JOIN_ODDS = [0.35, 0.4, 0.25] as const;

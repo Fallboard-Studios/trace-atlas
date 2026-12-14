@@ -5,17 +5,19 @@
 // casting, the singers' spells and what each plays on a bar. No store, no clock, no Tone, no GSAP; the memo only saves
 // writing a tune again. Nothing from songForm.ts at run time (songForm.ts will call this to lay the singers), so every
 // reader hands the song in.
+import alea from 'alea';
 import { outOn } from './sectionGroups';
 import { placeName } from './songMap';
 import { pinnedSinger } from './songPin';
+import type { CastRobot } from './songForm';
 import { tuneBar } from './tuneBars';
 import type { TuneSection, TuneSinger } from './tuneBars';
 import { formFor, relanded, writeTune } from './tuneMaker';
 import type { Tune } from './tuneMaker';
-import { TUNE_OCTAVES } from '../constants';
+import { SINGERS_MAX, SINGER_CASTING_ODDS, SINGER_JOIN_ODDS, TUNE_OCTAVES } from '../constants';
 import type { TuneCellName } from '../data/tuneTables';
 import type { MelodyEvent } from '../types/Robot';
-import type { LaidSection, Song, SongPin, SongSection, Written } from '../types/song';
+import type { LaidSection, SingerCast, Song, SongPin, SongSection, Written } from '../types/song';
 
 // ========================================
 // A SONG'S TUNES (spec §1.4, §4)
@@ -202,4 +204,62 @@ export function sungBarsOn(
   const singer = { range: TUNE_OCTAVES, position: 0, floor: robot.floor };
   bars.set(robot.id, tuneBarOn(sung, world.song.sections[laid.index], laid, measure, singer));
   return bars;
+}
+
+// ========================================
+// THE CASTING (spec §1.10)
+// ========================================
+
+/** A song's casting (spec §1.10): who sings, and the part its fuller choruses add. */
+export interface Casting {
+  /** The first draw as drawn, whatever the roster allows of it. */
+  drawn: 'one' | 'two' | 'three';
+  /** What the roster's freelancers allow of `drawn`: `three` reads as `two` with two of them, every kind as `one` with
+   *  one. */
+  kind: 'one' | 'two' | 'three';
+  /** The second draw, as drawn. */
+  join: 'none' | 'harmony' | 'counter';
+  /** The robots the casting uses, by cast: the first SINGERS_MAX robots with no company, the first `main`, the second
+   *  `chorus` (under `two` and `three`), the third `bridge` (under `three`). Empty with no freelancer. */
+  singers: Partial<Record<SingerCast, string>>;
+}
+
+const KINDS = ['one', 'two', 'three'] as const;
+const JOINS = ['none', 'harmony', 'counter'] as const;
+
+/** The item of `list` a draw from 0 to 1 lands on, `odds` laid end to end. */
+function laidOn<T>(list: readonly T[], odds: readonly number[], draw: number): T {
+  let end = 0;
+  for (let i = 0; i < list.length - 1; i++) {
+    end += odds[i];
+    if (draw < end) return list[i];
+  }
+  return list[list.length - 1];
+}
+
+/**
+ * Song `place`'s casting in the world `worldKey` (spec §1.10): two draws on the stream
+ * `<world>:song:<placeName(place)>:singers`, taken whatever `roster` holds, so a song keeps its casting each time it
+ * comes round and a roster change moves nobody's draw: who sings on SINGER_CASTING_ODDS, then the part its fuller
+ * choruses add on SINGER_JOIN_ODDS. The singers are the first SINGERS_MAX robots with no company in `roster`, as it
+ * stands. `pin` is read in Task 33.
+ */
+export function castingOf(
+  worldKey: string,
+  place: number,
+  roster: readonly CastRobot[],
+  _pin?: SongPin | null
+): Casting {
+  const rand = alea(`${worldKey}:song:${placeName(place)}:singers`);
+  const drawn = laidOn(KINDS, SINGER_CASTING_ODDS, rand());
+  const join = laidOn(JOINS, SINGER_JOIN_ODDS, rand());
+  const free = roster.filter((robot) => robot.companyId === undefined).slice(0, SINGERS_MAX);
+  const allowed = KINDS[Math.min(KINDS.indexOf(drawn), Math.max(free.length, 1) - 1)];
+  const singers: Casting['singers'] = {};
+  if (free.length > 0) {
+    singers.main = free[0].id;
+    if (allowed !== 'one') singers.chorus = free[1].id;
+    if (allowed === 'three') singers.bridge = free[2].id;
+  }
+  return { drawn, kind: allowed, join, singers };
 }

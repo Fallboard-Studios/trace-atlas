@@ -1423,7 +1423,7 @@ From `main` once slice 1 is on it and Gate T has passed.
 
 ## Phase 6: The casting and the singers laid
 
-- [ ] **Task 32: `songSingers.ts`, `constants/index.ts` — `castingOf`**
+- [x] **Task 32: `songSingers.ts`, `constants/index.ts` — `castingOf`**
 
   **Description:** `castingOf(worldKey, place, roster, pin?)`: a song's casting (spec §1.10), `{ drawn, kind, join,
   singers }`. Two draws on the stream `<world>:song:<placeName(place)>:singers`, taken whatever the roster holds:
@@ -1438,25 +1438,27 @@ From `main` once slice 1 is on it and Gate T has passed.
   **Proof:** RED test — `src/engine/songSingers.test.ts`: the same world and place give the same casting.
 
   **Acceptance criteria:**
-  - [ ] The same world and place give the same casting, whichever song is asked first; the opener and each slot
+  - [x] The same world and place give the same casting, whichever song is asked first; the opener and each slot
         draw their own.
-  - [ ] Over the grid's songs the shares of `drawn` sit within five points of `SINGER_CASTING_ODDS`, and those of
+  - [x] Over the grid's songs the shares of `drawn` sit within five points of `SINGER_CASTING_ODDS`, and those of
         `join` within five of `SINGER_JOIN_ODDS`.
-  - [ ] The singers are the first three robots with no company in the roster handed in, so a freelancer moved into a
+  - [x] The singers are the first three robots with no company in the roster handed in, so a freelancer moved into a
         company hands its place to the next. Under `one` only `main` is cast, under `two` `main` and `chorus`.
-  - [ ] With two freelancers `three` reads as `two` and `drawn` is still `three`; with one every `kind` is `one`;
+  - [x] With two freelancers `three` reads as `two` and `drawn` is still `three`; with one every `kind` is `one`;
         with none there are no singers.
   - [ ] Mutant (spec, with Task 37): the casting drawn from the slot's own stream (a redraw then moves the song's
         passes).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songSingers.test.ts` passes.
+  - [x] `npx vitest run src/engine/songSingers.test.ts` passes.
 
   **Dependencies:** None (slice 1 merged).
 
   **Files:** `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`, `src/constants/index.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit, plus `SingerCast` in `types/song.ts` (Task 34 reads it, not adds it). `castingOf` takes the two draws on `<world>:song:<place>:singers` whatever the roster holds, `drawn` and `join` laid end to end on `SINGER_CASTING_ODDS` and `SINGER_JOIN_ODDS`; `kind` is `drawn` capped by the freelancers the roster holds; `singers` is the first `SINGERS_MAX` robots with no company. The `pin` is taken as `_pin` and unread until Task 33. Tests: 10 in `songSingers.test.ts` ("castingOf"; the shares over the 121 grid worlds). 3 mutants run, all killed (`kind` not capped; the roster in the stream; companies ignored). The spec mutant (the casting from the slot's own stream) waits for Task 37. `npm run build:types` and ESLint clean.
 
 - [ ] **Task 33: `types/song.ts`, `debugParams.ts`, `songForm.ts`, `songSingers.ts` — the pin's `cast` part**
 
