@@ -1768,10 +1768,10 @@ From `main` once slice 1 is on it and Gate T has passed.
   timeouts (backlog 66's noise, the two-error form).
 
 ### Checkpoint F: the singers laid
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
-- [ ] With the singers in: every bar of every section has somebody out, nobody is out in the break, no group is
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
+- [x] With the singers in: every bar of every section has somebody out, nobody is out in the break, no group is
       empty under any casting, and a song is as long as it was.
-- [ ] `songSingers.ts` imports nothing from `songForm.ts` at run time.
+- [x] `songSingers.ts` imports nothing from `songForm.ts` at run time.
 - [ ] Reviewed with Crawford before Phase 7.
 
 ---
