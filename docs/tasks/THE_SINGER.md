@@ -1285,7 +1285,7 @@ From `main` once slice 1 is on it and Gate T has passed.
   strikes it, `withoutBass` and its tests go, `robot.octaveRegister` leaves `SingerDrawBands`, and Tasks 29 and 31 lose
   its criteria.
 
-- [ ] **Task 29: `src/systems/spawnSystem.ts` — spawn and the baseline take a singer, dark**
+- [x] **Task 29: `src/systems/spawnSystem.ts` — spawn and the baseline take a singer, dark**
 
   **Description:** `generateAudioAttributes(noiseMap, offset, singer = false)`,
   `generateRobotAudioBaseline(noiseMap, spawnCount, priorBaselines, founder = false, singer = false)` and
@@ -1298,25 +1298,34 @@ From `main` once slice 1 is on it and Gate T has passed.
   world's index whose seeded attack is over 0.375 s, gives one at or under it.
 
   **Acceptance criteria:**
-  - [ ] With the flag, at every roster index of the 121 sim worlds under Classic: the attack is at or under 0.375 s
+  - [x] With the flag, at every roster index of the 121 sim worlds under Classic: the attack is at or under 0.375 s
         and the register is not bass; `spawnRobot` with the option and the baseline with the flag agree field for
         field.
-  - [ ] The density sits inside the attack rail of the attack it landed on; the Volume bias and the low-pass seed
+  - [x] The density sits inside the attack rail of the attack it landed on; the Volume bias and the low-pass seed
         are the landed register's. Every field not drawn from, or against, the attack or the register is the
         unflagged robot's.
-  - [ ] `spawnRobot` with no noise map takes the same cap.
-  - [ ] With the flag false or left out every field is today's: the file's existing cases pass as they are.
-  - [ ] Mutants: the flag read by spawn and not by the baseline; the Volume bias read from the register before the
+  - [x] `spawnRobot` with no noise map takes the same cap.
+  - [x] With the flag false or left out every field is today's: the file's existing cases pass as they are.
+  - [x] Mutants: the flag read by spawn and not by the baseline; the Volume bias read from the register before the
         narrowing.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/spawnSystem.test.ts src/utils/sessionDiff.test.ts` passes.
+  - [x] `npx vitest run src/systems/spawnSystem.test.ts src/utils/sessionDiff.test.ts` passes.
 
   **Dependencies:** Task 28.
 
   **Files:** `src/systems/spawnSystem.ts`, `src/systems/spawnSystem.test.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written; 11 tests under "a singer's draw" in
+  `spawnSystem.test.ts`, 4 mutants run and all killed (the baseline not reading the flag, spawn not reading the
+  option, the Volume bias read off the plain register, the low-pass seed read off the plain register). The tempo band
+  is `getBand('bpm')`, the loaded theme's, read where `currentMelodyBands().bpm` reads it. The flag lives in
+  `generateAudioAttributes` alone: the attack rail, the Volume bias and the low-pass seed follow the attack and the
+  register it returns with no other change. The no-locale path (a constant noise map) never lands on bass plain, so
+  only its attack shows the flag at work there; the all-world test covers the register. **The register half is built
+  as the plan has it (Open Question 6's default, bass weight 0), and is still his to strike** (see Task 28's Done).
 
 - [ ] **Task 30: `spawnSystem.ts`, `constants/index.ts` — `singerIndices`**
 

@@ -8,7 +8,9 @@ import type { AudioAttributes, Robot } from '../types/Robot';
 import { ENVELOPE_CURVE_NAMES } from '../types/Robot';
 
 import { generateSpawnPosition, generateAudioAttributes, generateRobotLfoLinks, generateRobotSends, generateRobotAudioBaseline, generateRobotRosterBaseline, generateCompanyRosterBaseline, generateCompanyMembership, companyFounders, founderIndices, spawnRobot, spawnInitialRoster, spawnInitialCompanies, generateCompanyName, generateCompanyIdentityColor, reRegisterAllRobotsAudio, ADJECTIVES, COMPANY_NOUNS } from './spawnSystem';
-import { audibleDensityBand, deriveEnvelopeFields, deriveMelodyFields, deriveRhythmicDensity, deriveSendFields, deriveVoiceFields } from './robotFieldDerivation';
+import { audibleDensityBand, currentEnvelopeBands, currentMelodyBands, currentVoiceBands, deriveEnvelopeFields, deriveMelodyFields, deriveOctaveRange, deriveRhythmicDensity, deriveSendFields, deriveVoiceFields } from './robotFieldDerivation';
+import { singerAttackCap, singerBands } from '../data/bands/singer';
+import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
 import { generateDealtRosterBaseline, applyDealToBaselines, applyAspectDeal, rederiveLoading } from './aspectDeal';
 import { resolveBands } from '../data/bands/resolveBands';
 import { founderBands } from '../data/bands/founder';
@@ -4726,6 +4728,187 @@ describe('spawnSystem', () => {
         expect(seeded(robotOf())).toEqual(seeded(fresh));
       });
     });
+  });
+});
+
+// docs/tasks/THE_SINGER.md Task 29 (spec §1.9): spawn and the baseline take a singer, dark. Nothing hands the flag in yet
+// (Task 31 does), so no world changes; with it a robot's Envelope draw and its register pick read singerBands.
+describe('a singer\'s draw: spawn and the baseline take a singer (THE_SINGER Task 29)', () => {
+  const CAP = singerAttackCap(CLASSIC.bpm);
+  const BASS = OCTAVE_REGISTERS.bass;
+  const WORLDS = SIM_SEED_COORDS.map(({ x, y }) => ({ key: `${x}:${y}`, noiseMap: simNoiseMap(x, y) }));
+  const ALL = new Set(Array.from({ length: MAX_ROBOTS }, (_, i) => i));
+  const isBass = (range: readonly number[]) => range[0] === BASS[0] && range[1] === BASS[1];
+
+  /** A world's roster as originals, each flagged a singer or not by `singers`, chained for the lane tally as the roster is. */
+  const rosterOf = (noiseMap: NoiseFunction2D, singers: ReadonlySet<number>) => {
+    const baselines: RobotAudioBaseline[] = [];
+    for (let i = 0; i < MAX_ROBOTS; i++) baselines.push(generateRobotAudioBaseline(noiseMap, i, baselines, false, singers.has(i)));
+    return baselines;
+  };
+  /** The unflagged and the flagged baseline at every roster index of the 121 sim worlds. */
+  const pairs = WORLDS.flatMap(({ key, noiseMap }) => {
+    const plain = rosterOf(noiseMap, new Set());
+    const singing = rosterOf(noiseMap, ALL);
+    return plain.map((before, i) => ({ at: `${key} #${i}`, noiseMap, i, before, after: singing[i] }));
+  });
+
+  let locales = 0;
+  const freshLocale = (coordinates: { x: number; y: number }) => {
+    const localeId = `singer-t29-${locales++}`;
+    useLocaleStore.setState((state) => ({
+      locales: { ...state.locales, [localeId]: { ...DEFAULT_LOCALE, id: localeId, coordinates, robots: [], companies: [] } },
+    }));
+    return localeId;
+  };
+
+  it('a sim world\'s robot whose seeded attack is over 0.375 s gets one at or under it with the flag', () => {
+    const slow = pairs.find(({ before }) => before.audioAttributes.adsr.attack > CAP);
+    expect(slow, 'a precondition: some robot seeds a slow attack').toBeDefined();
+    expect(CAP).toBeCloseTo(0.375, 6);
+    expect(slow!.after.audioAttributes.adsr.attack, slow!.at).toBeLessThanOrEqual(CAP);
+  });
+
+  it('at every roster index of the 121 sim worlds the flagged attack is at or under the cap and the register is not bass', () => {
+    expect(WORLDS).toHaveLength(121);
+    const slowAttack = pairs.filter(({ after }) => after.audioAttributes.adsr.attack > CAP).map(({ at }) => at);
+    const bass = pairs.filter(({ after }) => isBass(after.octaveRange)).map(({ at }) => at);
+    expect(slowAttack).toEqual([]);
+    expect(bass).toEqual([]);
+    // Preconditions: the plain draw breaks both somewhere, so neither holds by coincidence.
+    expect(pairs.some(({ before }) => before.audioAttributes.adsr.attack > CAP)).toBe(true);
+    expect(pairs.some(({ before }) => isBass(before.octaveRange))).toBe(true);
+  });
+
+  it('the flagged envelope and register are the plain draws read under singerBands', () => {
+    const bad = pairs.filter(({ noiseMap, i, after }) => {
+      const envelope = deriveEnvelopeFields(noiseMap, i, singerBands(currentEnvelopeBands(), CLASSIC.bpm));
+      const register = deriveOctaveRange(noiseMap, i, singerBands({ 'robot.octaveRegister': CLASSIC['robot.octaveRegister'] }, CLASSIC.bpm)['robot.octaveRegister']);
+      return JSON.stringify(after.audioAttributes.adsr) !== JSON.stringify(envelope) || JSON.stringify(after.octaveRange) !== JSON.stringify(register);
+    });
+    expect(bad.map(({ at }) => at)).toEqual([]);
+    expect(pairs.every(({ after }) => JSON.stringify(after.audioAttributes.octaveRange) === JSON.stringify(after.octaveRange))).toBe(true);
+  });
+
+  it('the density sits inside the attack rail of the attack it landed on, the whole Melody draw reading that attack', () => {
+    const bad = pairs.filter(({ noiseMap, i, after }) => {
+      const drawn = deriveMelodyFields(noiseMap, i, currentMelodyBands(), after.audioAttributes.adsr.attack);
+      return JSON.stringify(drawn) !== JSON.stringify({
+        rhythmicDensity: after.rhythmicDensity,
+        rhythmicMotifLength: after.rhythmicMotifLength,
+        noteVariance: after.noteVariance,
+        pitchRepeat: after.pitchRepeat,
+        journeyMaxIntensity: after.journeyMaxIntensity,
+      });
+    });
+    expect(bad.map(({ at }) => at)).toEqual([]);
+    // Precondition: the narrowing moves a density somewhere, so the rail is not read off the plain attack by coincidence.
+    expect(pairs.some(({ before, after }) => before.rhythmicDensity !== after.rhythmicDensity)).toBe(true);
+  });
+
+  it('the Volume bias and the low-pass seed are the landed register\'s', () => {
+    const volume = CLASSIC['robot.masterVolume'];
+    const bad = pairs.filter(({ noiseMap, i, after }) => {
+      const seeded = getUniformSeededVal(noiseMap, 'robot.masterVolume', i, volume.min, volume.max);
+      const mid = (after.octaveRange[0] + after.octaveRange[1]) / 2;
+      const expected = Math.round(Math.max(0.5, Math.min(0.95, seeded + (4.5 - mid) * 0.05)) * 100) / 100;
+      const voice = deriveVoiceFields(noiseMap, i, currentVoiceBands(), after.octaveRange);
+      const { filterFreq, filterQ, filterType, waveform, layers } = after.audioAttributes;
+      return Math.abs(after.masterVolume - expected) > 1e-9
+        || JSON.stringify(voice) !== JSON.stringify({ filterFreq, filterQ, filterType, waveform, layers });
+    });
+    expect(bad.map(({ at }) => at)).toEqual([]);
+    // Preconditions: a register moved, and its volume with it, so a bias read off the plain register would differ.
+    const moved = pairs.filter(({ before, after }) => JSON.stringify(before.octaveRange) !== JSON.stringify(after.octaveRange));
+    expect(moved.length).toBeGreaterThan(0);
+    expect(moved.some(({ before, after }) => before.masterVolume !== after.masterVolume)).toBe(true);
+  });
+
+  it('every field not drawn from, or against, the attack or the register is the plain robot\'s', () => {
+    const bad = pairs.filter(({ before, after }) => {
+      const a = before.audioAttributes;
+      const b = after.audioAttributes;
+      const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
+      return !(
+        same(before.name, after.name) && same(before.lfoLinks, after.lfoLinks)
+        && same([before.reverbSend, before.delaySend, before.gritSend, before.shimmerSend, before.doubleSend],
+          [after.reverbSend, after.delaySend, after.gritSend, after.shimmerSend, after.doubleSend])
+        && same([before.dynamics, before.rests, before.accents], [after.dynamics, after.rests, after.accents])
+        && same([a.phase, a.detune, a.portamento], [b.phase, b.detune, b.portamento])
+        && same([a.adsr.decay, a.adsr.sustain, a.adsr.release, a.adsr.attackCurve, a.adsr.releaseCurve],
+          [b.adsr.decay, b.adsr.sustain, b.adsr.release, b.adsr.attackCurve, b.adsr.releaseCurve])
+      );
+    });
+    expect(bad.map(({ at }) => at)).toEqual([]);
+  });
+
+  it('generateAudioAttributes takes the flag as its third argument', () => {
+    const { noiseMap } = WORLDS[0];
+    for (let i = 0; i < MAX_ROBOTS; i++) {
+      const attributes = generateAudioAttributes(noiseMap, i, true);
+      expect(attributes.adsr.attack, `#${i}`).toBeLessThanOrEqual(CAP);
+      expect(isBass(attributes.octaveRange ?? []), `#${i}`).toBe(false);
+    }
+  });
+
+  it('with the flag false or left out every field is the plain robot\'s', () => {
+    for (const { noiseMap } of WORLDS.slice(0, 12)) {
+      for (let i = 0; i < MAX_ROBOTS; i++) {
+        const plain = generateRobotAudioBaseline(noiseMap, i, []);
+        expect(generateRobotAudioBaseline(noiseMap, i, [], false, false)).toEqual(plain);
+        expect(generateAudioAttributes(noiseMap, i, false)).toEqual(generateAudioAttributes(noiseMap, i));
+      }
+    }
+  });
+
+  it('spawnRobot with the singer option and the baseline with the flag agree field for field', () => {
+    for (const coordinates of [{ x: 12, y: 68 }, { x: -84, y: 131 }, { x: 143, y: -57 }]) {
+      const localeId = freshLocale(coordinates);
+      for (let i = 0; i < MAX_ROBOTS; i++) spawnRobot(localeId, { singer: true });
+      const robots = useLocaleStore.getState().getLocaleById(localeId)!.robots;
+      const baselines = rosterOf(getLocaleNoiseMap(localeId, coordinates.x, coordinates.y), ALL);
+      robots.forEach((robot, i) => {
+        for (const [field, value] of Object.entries(baselines[i])) {
+          expect(robot[field as keyof Robot], `${coordinates.x}:${coordinates.y} #${i} ${field}`).toEqual(value);
+        }
+      });
+      // Precondition: the flag did something at this world, so agreement is not two plain draws.
+      const plain = rosterOf(getLocaleNoiseMap(localeId, coordinates.x, coordinates.y), new Set());
+      expect(JSON.stringify(plain)).not.toBe(JSON.stringify(baselines));
+    }
+  });
+
+  it('spawnRobot with no noise map takes the same cap and never draws bass', () => {
+    const added: Robot[] = [];
+    const realAddRobot = useLocaleStore.getState().addRobot;
+    useLocaleStore.setState({ addRobot: (_localeId, robot) => { added.push(robot); } });
+    const plain: Robot[] = [];
+    try {
+      for (let i = 0; i < 60; i++) spawnRobot('singer-t29-no-locale-plain');
+      plain.push(...added.splice(0));
+      for (let i = 0; i < 60; i++) spawnRobot('singer-t29-no-locale-singer', { singer: true });
+    } finally {
+      useLocaleStore.setState({ addRobot: realAddRobot });
+    }
+    expect(added).toHaveLength(60);
+    for (const robot of added) {
+      expect(robot.audioAttributes.adsr.attack, robot.id).toBeLessThanOrEqual(CAP);
+      expect(isBass(robot.octaveRange), robot.id).toBe(false);
+      expect(robot.rhythmicDensity, robot.id).toBeLessThanOrEqual(Math.ceil(audibleDensityBand(CLASSIC['robot.rhythmicDensity'], robot.audioAttributes.adsr.attack, CLASSIC.bpm).max));
+    }
+    // Precondition: the same draws without the flag go over the cap. (This path's noise map is a constant, whose
+    // register pick never lands on bass, so only the attack can show the flag at work here.)
+    expect(plain.some((robot) => robot.audioAttributes.adsr.attack > CAP)).toBe(true);
+  });
+
+  it('a hand-added robot, and a spawn with the option false, are plain', () => {
+    const localeId = freshLocale({ x: 12, y: 68 });
+    const noiseMap = getLocaleNoiseMap(localeId, 12, 68);
+    spawnRobot(localeId);
+    spawnRobot(localeId, { singer: false });
+    const [first, second] = useLocaleStore.getState().getLocaleById(localeId)!.robots;
+    expect(first.audioAttributes).toEqual(generateAudioAttributes(noiseMap, 0));
+    expect(second.audioAttributes).toEqual(generateAudioAttributes(noiseMap, 1));
   });
 });
 
