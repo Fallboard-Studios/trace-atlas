@@ -283,6 +283,15 @@ export function castingOf(
   return { drawn, kind: allowed, join, singers };
 }
 
+/**
+ * The roster the groups of a song are dealt from: `roster` without the casting's singers, who are laid beside the groups
+ * (laySingers) and so are out of them (THE_SINGER Task 37). A freelancer the casting does not use stays in it.
+ */
+export function dealtRoster<T extends { id: string }>(roster: readonly T[], casting: Casting): T[] {
+  const sung = new Set(Object.values(casting.singers));
+  return roster.filter((robot) => !sung.has(robot.id));
+}
+
 // ========================================
 // THE SINGERS LAID (spec §1.10, §1.11)
 // ========================================

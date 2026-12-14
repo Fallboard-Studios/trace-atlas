@@ -48,6 +48,7 @@ import {
 } from './songPin';
 import { backDraws, chordOf, joined, orderDraws, passChoices, sectionOf, walksFor, wholeBetween } from './songWalks';
 import type { DialReading, SongWhere } from './songWalks';
+import { castingOf, dealtRoster, laySingers } from './songSingers';
 import type { Robot } from '../types/Robot';
 import type {
   BuiltChord,
@@ -643,6 +644,10 @@ function layFresh(songIndex: number, index: number, start: number, laying: Layin
   const { env, roster } = laying;
   const song = songOf(env.worldKey, songIndex, env.pin, laying.bands);
   const hold = holdFor(env.bpm);
+  // THE_SINGER Task 37: the song's singers are out of the groups, which are dealt from the roster without them, and laid
+  // beside them on every section (laySingers). A freelancer the casting does not use stays in the roster.
+  const casting = castingOf(env.worldKey, songPlace(env.worldKey, songIndex), roster, env.pin);
+  const dealt = dealtRoster(roster, casting);
   const section = song.sections[index];
   if (!section) {
     const gap: LaidSection = { index: song.sections.length, start, bars: gapBars(env.bpm), hold, map: [], take: 0, groups: [], singers: [] };
@@ -656,7 +661,8 @@ function layFresh(songIndex: number, index: number, start: number, laying: Layin
     const from = before.map[before.map.length - 1];
     const to = section.ending === 'thin' ? Math.min(from, ENDING_THIN_TO) : from;
     const groups = endingGroups(before, section.ending, start, bars, hold);
-    return { index, start, bars, hold, map: [from, to], take: before.take, groups, singers: [], ending: section.ending };
+    const ended = { index, start, bars, hold, map: [from, to], take: before.take, groups, ending: section.ending };
+    return { ...ended, singers: laySingers(casting, song, index, ended) };
   }
 
   const place = songPlace(env.worldKey, songIndex);
@@ -669,12 +675,14 @@ function layFresh(songIndex: number, index: number, start: number, laying: Layin
     const at = row.borrows === 'next' ? index + 1 : index - 1;
     const besideStart = row.borrows === 'next' ? start + bars : start - barsOf(song.sections[at], hold);
     const neighbour = layOut(songIndex, at, besideStart, laying);
-    return { index, start, bars, hold, map, take: neighbour.take, groups: borrowGroups(neighbour, row.borrows, start, bars), singers: [] };
+    const borrowed = { index, start, bars, hold, map, take: neighbour.take, groups: borrowGroups(neighbour, row.borrows, start, bars) };
+    return { ...borrowed, singers: laySingers(casting, song, index, borrowed) };
   }
-  const groups = songGroups(roster, songIndex, { song, index });
+  const groups = songGroups(dealt, songIndex, { song, index });
   const held = heldBefore(song, songIndex, index, start, laying);
   const laid = layGroups({ worldKey: env.worldKey, place, index, type: section.type, start, bars, map, bpm: env.bpm, groups, held });
-  return { index, start, bars, hold, map, take: laid.take, groups: laid.groups, singers: [] };
+  const own = { index, start, bars, hold, map, take: laid.take, groups: laid.groups };
+  return { ...own, singers: laySingers(casting, song, index, own) };
 }
 
 /**

@@ -140,9 +140,11 @@ describe('lifecycleSim', () => {
       expect(sim.roster.map(songFields)).toEqual(real.map(songFields));
       // The song too: the same section, its groups the same robots by roster index (groups: HOW_BUSY Task 12).
       const byIndex = (ids: readonly string[], roster: readonly { id: string }[]) => ids.map((id) => roster.findIndex((r) => r.id === id));
+      // The singers are mapped as the groups are (THE_SINGER Task 37): each by its roster index.
       const indexed = (section: LaidSection, roster: readonly { id: string }[]) => ({
         ...section,
         groups: section.groups.map((group) => ({ ...group, ids: byIndex(group.ids, roster) })),
+        singers: section.singers.map((singer) => ({ ...singer, id: byIndex([singer.id], roster)[0] })),
       });
       expect(indexed(locale.song!.section, real)).toEqual(indexed(sim.song.section, sim.roster));
 

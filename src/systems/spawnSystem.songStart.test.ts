@@ -10,7 +10,8 @@ import type { SongPin } from '../types/song';
 import { SIM_SEED_COORDS, simNoiseMap } from './lifecycleSim';
 import { songListing } from './songListing';
 import { stepSongLifecycle, type SongLifecycleSnapshot } from './robotSystems';
-import { castGroups, castOf, entranceOf, forecast, holdFor, openSong, runEnd, sectionBars, songOf, spellOf } from '../engine/songForm';
+import { castGroups, castOf, entranceOf, forecast, holdFor, openSong, runEnd, sectionBars, songOf, songPlace, spellOf } from '../engine/songForm';
+import { castingOf, dealtRoster } from '../engine/songSingers';
 import { outOn } from '../engine/sectionGroups';
 import { parseWritten } from '../engine/chordWalk';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
@@ -42,10 +43,14 @@ function rosterUnderIds(c: { x: number; y: number }) {
   return IDS.map((id, i) => ({ id, companyId: companyOf.get(i) }));
 }
 
+/** The roster the opener's groups are dealt from (THE_SINGER Task 37): `roster` without the opener's singers. */
+const dealtForOpener = (key: string, roster: readonly { id: string; companyId?: string }[]) =>
+  dealtRoster(roster, castingOf(key, songPlace(key, 0), roster));
+
 /** The opener's first section's group in front under IDS, read independently: the seeded companies by roster index,
- *  the section's own group by songForm's own rule (castOf). */
+ *  the section's own group by songForm's own rule (castOf), its groups dealt without the opener's singers. */
 function openerFront(c: { x: number; y: number }): string[] {
-  return castOf(songOf(keyOf(c), 0), 0, castGroups(rosterUnderIds(c), 0));
+  return castOf(songOf(keyOf(c), 0), 0, castGroups(dealtForOpener(keyOf(c), rosterUnderIds(c)), 0));
 }
 
 /** Trench's three song bands (docs/specs/HOW_BUSY.md §1.3). */
@@ -226,7 +231,11 @@ describe('songStartState (spec §1.11)', () => {
   const { section } = startOf(SIM_SEED_COORDS[3]);
   const named = (ids: readonly string[]) => ({
     songIndex: 0,
-    section: { ...section, groups: section.groups.map((g) => ({ ...g, ids: g.ids.map((i) => ids[i]) })) },
+    section: {
+      ...section,
+      groups: section.groups.map((g) => ({ ...g, ids: g.ids.map((i) => ids[i]) })),
+      singers: section.singers.map((s) => ({ ...s, id: ids[s.id] })),
+    },
   });
 
   it('is song 0 on the start section, each group index named by the id at that place', () => {
@@ -236,8 +245,7 @@ describe('songStartState (spec §1.11)', () => {
     expect(section.groups.length).toBeGreaterThan(0);
   });
 
-  it('names each singer index by the id at that place, in order, and lays none at the start yet', () => {
-    expect(section.singers).toEqual([]);
+  it('names each singer index by the id at that place, in order (THE_SINGER Task 37: the start lays its singers)', () => {
     const sung = {
       ...section,
       singers: [
@@ -305,7 +313,9 @@ describe('spawnInitialRoster on the opener (roadmap 97 Task 31, spec §1.11)', (
     for (const c of SIM_SEED_COORDS.slice(0, 30)) {
       const locale = spawnAt(c, { companies: true });
       companies += locale.companies.length;
-      expect(locale.song!.section.groups[0].ids, keyOf(c)).toEqual(castOf(songOf(keyOf(c), 0), 0, castGroups(locale.robots, 0)));
+      expect(locale.song!.section.groups[0].ids, keyOf(c)).toEqual(
+        castOf(songOf(keyOf(c), 0), 0, castGroups(dealtForOpener(keyOf(c), locale.robots), 0)),
+      );
       // The whole section, its groups by the real ids, is the opener the form lays from the store (HOW_BUSY Task 12).
       expect(locale.song, keyOf(c)).toEqual(openSong(0, { bpm: 60, worldKey: keyOf(c) }, locale.robots));
       // And the sections to come, read from the store, agree with the moves spawn wrote.
