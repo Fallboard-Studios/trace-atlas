@@ -321,12 +321,14 @@ function costWorld() {
   return { preset, worldKey, robots, cast, pick, pin };
 }
 
-/** Every measure of `worldKey`'s opener, each with the section it is laid in, laid as the form lays it. */
+/** Every measure of `worldKey`'s opener, each with the section it is laid in, laid as the form lays it: under `pin`
+ *  the pinned robot is the song's laid main singer (THE_SINGER Task 37), with none the world's own casting. */
 function openerMeasures(
   worldKey: string,
-  cast: readonly CastRobot[]
+  cast: readonly CastRobot[],
+  pin?: SongPin
 ): { measure: number; at: SongState }[] {
-  const env: SongEnv = { bpm: SWEEP_BPM, worldKey };
+  const env: SongEnv = { bpm: SWEEP_BPM, worldKey, ...(pin ? { pin } : {}) };
   const measures: { measure: number; at: SongState }[] = [];
   let at = openSong(0, env, cast);
   for (let measure = 0; measure < MEASURE_LIMIT; measure++) {
@@ -337,8 +339,9 @@ function openerMeasures(
   return measures;
 }
 
-/** The measure's sung bars as the engine's sungOnMeasure works them out (Task 22): the song (songOf under the pin, a
- *  memo hit after its first), the roster's floors, sungBarsOn, and each bar through sungBarOf keyed by its events. */
+/** The measure's sung bars as the engine's sungOnMeasure works them out (Tasks 22 and 40): the song (songOf under the
+ *  pin, a memo hit after its first), the measure's parts, the roster's floors, sungBarsOn on the section's laid
+ *  singers, and each bar through sungBarOf keyed by its events. */
 function sungRead(
   measure: number,
   at: SongState,
@@ -353,7 +356,7 @@ function sungRead(
     floor: developmentOptionsOf(robot, bpmTop).floor,
   }));
   const place = songPlace(worldKey, at.songIndex);
-  const bars = sungBarsOn({ worldKey, place, song }, at.section, measure, roster, pin);
+  const bars = sungBarsOn({ worldKey, place, song }, at.section, measure, partsAt(at.section, measure), roster);
   if (bars.size === 0) return NO_SUNG;
   const sung = new Map<string, SungBar>();
   bars.forEach((events, id) => sung.set(id, sungBarOf(id, events, JSON.stringify(events))));
@@ -390,7 +393,9 @@ describe('the cost (Task 23, spec §5.3)', () => {
     const { preset, worldKey, robots, pick, pin, cast } = costWorld();
     const roster = robots.map(({ robot }) => robot);
     const bpmTop = getBand('bpm').max;
-    const measures = openerMeasures(worldKey, cast);
+    const measures = openerMeasures(worldKey, cast, pin);
+    // The same opener laid with no pin: its own casting, the measures the "no pin" row reads.
+    const unpinned = openerMeasures(worldKey, cast);
     const singer = String(pick - 1);
     const sings = new Set(
       measures
@@ -408,7 +413,7 @@ describe('the cost (Task 23, spec §5.3)', () => {
     let sink = 0;
     for (let round = 0; round <= MEASURE_ROUNDS; round++) {
       const keep = round > 0; // round 0 warms up
-      for (const { measure, at } of measures) {
+      for (const [i, { measure, at }] of measures.entries()) {
         let start = performance.now();
         sink += sungRead(measure, at, worldKey, roster, bpmTop, pin).size;
         const took = (performance.now() - start) * 1000;
@@ -423,12 +428,13 @@ describe('the cost (Task 23, spec §5.3)', () => {
             id: robot.id,
             floor: developmentOptionsOf(robot, bpmTop).floor,
           }));
+          const parts = partsAt(at.section, measure);
           start = performance.now();
-          sink += sungBarsOn({ worldKey, place, song }, at.section, measure, sungRoster, pin).size;
+          sink += sungBarsOn({ worldKey, place, song }, at.section, measure, parts, sungRoster).size;
           if (keep) times.bars.push((performance.now() - start) * 1000);
         }
         start = performance.now();
-        sink += sungRead(measure, at, worldKey, roster, bpmTop, undefined).size;
+        sink += sungRead(measure, unpinned[i]?.at ?? at, worldKey, roster, bpmTop, undefined).size;
         if (keep) times.none.push((performance.now() - start) * 1000);
       }
     }
@@ -456,7 +462,7 @@ describe('the cost (Task 23, spec §5.3)', () => {
     const singer = String(pick - 1);
     // What the engine's measure read gives (readOn) and the chord a step reads (chordAt), built before the clock starts,
     // on the opener's measures the pinned robot sings: only the step's read is timed.
-    const bars = openerMeasures(worldKey, cast).flatMap(({ measure, at }) => {
+    const bars = openerMeasures(worldKey, cast, pin).flatMap(({ measure, at }) => {
       const sung = sungRead(measure, at, worldKey, roster, bpmTop, pin);
       if (!sung.has(singer)) return [];
       const section = songOf(worldKey, at.songIndex, pin).sections[at.section.index];

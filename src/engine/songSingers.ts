@@ -6,15 +6,22 @@
 // writing a tune again. Nothing from songForm.ts at run time (songForm.ts will call this to lay the singers), so every
 // reader hands the song in.
 import alea from 'alea';
-import { outOn } from './sectionGroups';
+import { positionAtFullness } from './melodyDevelopment';
+import type { Part } from './sectionGroups';
 import { placeName } from './songMap';
 import { pinnedCast, pinnedSinger } from './songPin';
 import type { CastRobot } from './songForm';
-import { tuneBar } from './tuneBars';
+import { tuneBar, tuneChanges } from './tuneBars';
 import type { TuneSection, TuneSinger } from './tuneBars';
 import { formFor, relanded, writeTune } from './tuneMaker';
 import type { Tune } from './tuneMaker';
-import { SINGERS_MAX, SINGER_CASTING_ODDS, SINGER_JOIN_ODDS, TUNE_OCTAVES } from '../constants';
+import {
+  FULLNESS_AS_WRITTEN,
+  SINGERS_MAX,
+  SINGER_CASTING_ODDS,
+  SINGER_JOIN_ODDS,
+  TUNE_OCTAVES,
+} from '../constants';
 import type { TuneCellName } from '../data/tuneTables';
 import type { MelodyEvent } from '../types/Robot';
 import { CAST_ROWS } from '../data/songTables';
@@ -165,17 +172,27 @@ export function tuneBarOn(
   measure: number,
   singer?: TuneSinger
 ): MelodyEvent[] {
+  const letter = passLetterOn(sung, section, laid, measure);
+  if (!letter) return [];
   const bar = measure - laid.start;
   const chords = section.chords.length;
-  // Before the first bar the pass is negative, and a form has no letter there.
-  const letter = sung.form[Math.floor(bar / (chords * laid.hold))];
-  if (!letter) return [];
   const at = { chord: Math.floor(bar / laid.hold) % chords, bar: bar % laid.hold, hold: laid.hold };
   return tuneBar(sung.tune, letter, section, at, singer);
 }
 
+/** The letter of the pass `measure` is in (spec §1.6): the form's letter at `floor((measure − start) ÷ (chords × hold))`.
+ *  None before the section's first bar (the pass is negative) and past its form (an outro's later passes). */
+function passLetterOn(
+  sung: SectionTune,
+  section: TuneSection,
+  laid: Pick<LaidSection, 'start' | 'hold'>,
+  measure: number
+): string | undefined {
+  return sung.form[Math.floor((measure - laid.start) / (section.chords.length * laid.hold))];
+}
+
 // ========================================
-// THE SWITCH'S SUNG BARS (spec §1.13)
+// WHAT A SINGER PLAYS ON A BAR (spec §1.12, §1.13)
 // ========================================
 
 /** The song a measure's sung bars are read in: the world's key, the song's place in it, and the song. */
@@ -191,28 +208,59 @@ export interface SungRobot {
   floor: number;
 }
 
+/** What a singer plays on a bar (spec §1.12): the tune's bar, a harmony's or a counter-melody's, or its own melody. */
+export type SingerPart = 'tune' | 'harmony' | 'counter' | 'own';
+
 /**
- * Each robot's sung bar on `measure`, by robot id (spec §1.13, the `tune` slice). The pin alone casts: under
- * `sing:<n>` the roster's robot `n` has the tune's bar (tuneBarOn at position 0, in TUNE_OCTAVES whatever its own
- * Octave Min and Max, Crawford's at Gate T; at its own floor) on every bar outOn has it out in a section that sings a
- * tune, and an empty bar where the tune rests. Nobody else; nobody with no pin, or a `sing` that names no robot of
- * `roster` (in order, 1 the first). No casting, guardrail, room or lift.
+ * What the laid `singer` plays on `measure` of `laid`, in `world` (spec §1.12's table): `tune` where it `sings`, else
+ * `own`. The harmony and the counter-melody arrive with their slices, so a song that drew one adds nothing yet, and
+ * `world`, `laid` and `measure` are what they will read (the song's added part, the pass, the bar).
+ */
+export function singerPartOn(
+  _world: SungWorld,
+  _laid: Pick<LaidSection, 'index' | 'start' | 'hold' | 'singers'>,
+  _measure: number,
+  singer: LaidSinger
+): SingerPart {
+  return singer.sings === true ? 'tune' : 'own';
+}
+
+/**
+ * Each singer's sung bar on `measure`, by robot id (spec §1.12, §1.13): the bar of every singer `laid` has out on it
+ * whose part (singerPartOn) is the tune. The bar is the tune's, in TUNE_OCTAVES whatever the singer's own Octave Min
+ * and Max (Crawford's at Gate T) and at the singer's own `floor` from `roster`, developed by the group in front's
+ * fullness as `parts` has it (positionAtFullness, on the pass's own counts of calm and busy changes from tuneChanges,
+ * not the singer's Max Intensity): as written at FULLNESS_AS_WRITTEN, calmer under it and busier over it. An empty bar
+ * where the tune rests. A singer on its own melody has none; nor has a robot not laid as a singer, a singer outside its
+ * spell, a section that sings nothing or the gap. Reads the laid section's singers alone: the pin only decides, once
+ * a song is laid, who they are (castingOf).
  */
 export function sungBarsOn(
   world: SungWorld,
-  laid: Pick<LaidSection, 'index' | 'start' | 'hold' | 'groups'>,
+  laid: Pick<LaidSection, 'index' | 'start' | 'hold' | 'singers'>,
   measure: number,
-  roster: readonly SungRobot[],
-  pin: SongPin | null | undefined
+  parts: ReadonlyMap<string, Part>,
+  roster: readonly SungRobot[]
 ): Map<string, MelodyEvent[]> {
   const bars = new Map<string, MelodyEvent[]>();
-  const n = pinnedSinger(pin);
-  const robot = n === undefined ? undefined : roster[n - 1];
-  if (!robot || !outOn(laid, measure).includes(robot.id)) return bars;
   const sung = sectionTune(world.worldKey, world.place, world.song, laid.index);
   if (!sung) return bars;
-  const singer = { range: TUNE_OCTAVES, position: 0, floor: robot.floor };
-  bars.set(robot.id, tuneBarOn(sung, world.song.sections[laid.index], laid, measure, singer));
+  const section = world.song.sections[laid.index];
+  const letter = passLetterOn(sung, section, laid, measure);
+  const changes = letter ? tuneChanges(sung.tune, letter, section.written) : { calm: 0, busy: 0 };
+  for (const singer of laid.singers) {
+    if (measure < singer.from || measure > singer.to) continue;
+    if (singerPartOn(world, laid, measure, singer) !== 'tune') continue;
+    const fullness = parts.get(singer.id)?.fullness ?? FULLNESS_AS_WRITTEN;
+    bars.set(
+      singer.id,
+      tuneBarOn(sung, section, laid, measure, {
+        range: TUNE_OCTAVES,
+        position: positionAtFullness(fullness, changes.busy, changes.calm),
+        floor: roster.find((robot) => robot.id === singer.id)?.floor ?? 1,
+      })
+    );
+  }
   return bars;
 }
 

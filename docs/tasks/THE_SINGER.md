@@ -1807,7 +1807,7 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** S
 
-- [ ] **Task 40: `songSingers.ts`, `AudioEngine.ts` — a singer's part on a bar, its sung bar, the pin's one voice**
+- [x] **Task 40: `songSingers.ts`, `AudioEngine.ts` — a singer's part on a bar, its sung bar, the pin's one voice**
 
   **Description:** `singerPartOn(world, laid, measure, singer)`: what a laid singer plays on a bar (spec §1.12):
   `tune` where it `sings`, else `own`. (`harmony` and `counter` arrive with their slices: a song that drew one adds
@@ -1822,26 +1822,44 @@ From `main` once slice 1 is on it and Gate T has passed.
   tune's bar, and the main singer beside it has none.
 
   **Acceptance criteria:**
-  - [ ] §1.12's table on fixture sections: the singer cast for the section's tune is on `tune` with the tune's bar;
+  - [x] §1.12's table on fixture sections: the singer cast for the section's tune is on `tune` with the tune's bar;
         on a bar the tune rests on its bar is empty; in a section that sings nothing every singer is on `own` with
         no sung bar; the main singer on a chorus the chorus singer sings is on `own`.
-  - [ ] The tune follows the group in front: at a fullness of 25 the bar is the tune as written; under 25 calmer and
+  - [x] The tune follows the group in front: at a fullness of 25 the bar is the tune as written; under 25 calmer and
         over it busier, by `positionAtFullness` on the idea's counts.
-  - [ ] Under `sing:<n>` robot `n` has the tune's bar on every bar of every section that sings, and nobody else has
+  - [x] Under `sing:<n>` robot `n` has the tune's bar on every bar of every section that sings, and nobody else has
         one.
-  - [ ] `AudioEngine.test.ts`: the measure's read carries the singing singer's bar; in the gap `sung` is empty.
-  - [ ] Mutants: the tune developed on the singer's own Max Intensity; the main singer handed the chorus's tune
+  - [x] `AudioEngine.test.ts`: the measure's read carries the singing singer's bar; in the gap `sung` is empty.
+  - [x] Mutants: the tune developed on the singer's own Max Intensity; the main singer handed the chorus's tune
         under `two`.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songSingers.test.ts src/engine/AudioEngine.test.ts` passes; the song files pass.
+  - [x] `npx vitest run src/engine/songSingers.test.ts src/engine/AudioEngine.test.ts` passes; the song files pass.
 
   **Dependencies:** Task 39.
 
   **Files:** `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`, `src/engine/AudioEngine.ts`,
-  `src/engine/AudioEngine.test.ts`
+  `src/engine/AudioEngine.test.ts`, and `scripts/sketch/tunes.harness.ts` (it called `sungBarsOn`)
 
   **Estimated scope:** M
+
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit. `singerPartOn` answers `tune` for
+  the singer that `sings`, else `own`; `sungBarsOn(world, laid, measure, parts, roster)` has no pin and gives each
+  laid singer on `tune` the tune's bar in `TUNE_OCTAVES` at its own floor, developed by `positionAtFullness(the
+  group in front's fullness, busy, calm)` on the pass's `tuneChanges` (never the singer's Max Intensity), empty where
+  the tune rests; `readOn` hands the measure's parts in, and `sungOnMeasure` returns early with no singer laid.
+  Under `sing:<n>` robot `n` is the laid main singer (Tasks 33, 37) and sings by this path. Tests: the old Task 20
+  block became Task 40 tests in `songSingers.test.ts` (the §1.12 table, the fullness sweep at 0, 10, 24, 25, 26, 60
+  and 100, the floor, the octaves, a spell, the `sing:<n>` sweep over every bar of every section, the gap); in
+  `AudioEngine.test.ts` the Task 22 fixtures lay their singer, and new cases cover the tune developed by fullness on a
+  robot with Max Intensity 0, a laid singer with no pin, and the gap. Mutants run, each reverted: the tune developed
+  on the singer's own Max Intensity (killed by 3 tests), the main singer handed the chorus's tune under `two` (3),
+  the tune left as written at floor 1 (4). **Outside the Files line:** `tunes.harness.ts` follows the new signature
+  (its "no pin" cost row now reads the opener laid without the pin; Task 46 re-measures); Task 39's tune-singer case
+  expects the sung bar it said was "not yet"; two Task 33 chord tests put their lone robot in a company, since a lone
+  freelancer is now the main singer of the section laid ahead (the Task 41 world). Reviewed once by `task-reviewer`:
+  approve, four nits, no fix needed. Gates: `npm run build:types` and `npm run lint` clean (0 errors); the five song
+  files pass, 1,184 tests. The full suite is the checkpoint's.
 
 - [ ] **Task 41: `songSingers.ts`, `AudioEngine.ts` — with one freelancer, and with none**
 
