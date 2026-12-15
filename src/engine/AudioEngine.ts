@@ -1004,8 +1004,9 @@ const NO_SUNG: ReadonlyMap<string, SungBar> = new Map();
  * The sung bars of `measure` in the section `at` lays (docs/specs/THE_SINGER.md §1.12, §1.13): sungBarsOn on the song as
  * chordAt reads it (songOf at the world's key, under the pin and the installed theme's song bands), its place, the
  * laid section's singers, the measure's `parts` (the group in front's fullness, which develops the tune) and the roster
- * in order, each robot with its development floor (a singer sings in TUNE_OCTAVES, whatever its own range); each bar
- * through sungBarOf. The pin only decides who the singers are, when the section is laid. A bar is known by its events,
+ * in order, each robot with its development floor (a singer sings in TUNE_OCTAVES, whatever its own range) and the
+ * measure's `seats`, which find the lead that sings in a world with no singer laid (spec §1.19); each bar through
+ * sungBarOf. The pin only decides who the singers are, when the section is laid. A bar is known by its events,
  * so two different bars never share a key (a chair keeps its moved bar under it) and the same bar sung again is the
  * same key.
  */
@@ -1014,16 +1015,17 @@ function sungOnMeasure(
   at: SongState,
   place: number,
   parts: ReadonlyMap<string, Part>,
+  seats: ReadonlyMap<string, Seat>,
   world: ActiveWorld
 ): ReadonlyMap<string, SungBar> {
-  if (at.section.singers.length === 0) return NO_SUNG;
+  if (at.section.singers.length === 0 && seats.size === 0) return NO_SUNG;
   const song = songOf(world.worldKey, at.songIndex, getSongPin(), currentSongBands());
   const bpmTop = getBand('bpm').max;
   const roster = world.roster.map((robot) => ({
     id: robot.id,
     floor: developmentOptionsOf(robot, bpmTop).floor,
   }));
-  const bars = sungBarsOn({ worldKey: world.worldKey, place, song }, at.section, measure, parts, roster);
+  const bars = sungBarsOn({ worldKey: world.worldKey, place, song }, at.section, measure, parts, roster, seats);
   if (bars.size === 0) return NO_SUNG;
   const sung = new Map<string, SungBar>();
   bars.forEach((events, robotId) => sung.set(robotId, sungBarOf(robotId, events, JSON.stringify(events))));
@@ -1050,14 +1052,15 @@ function readOn(measure: number, world: ActiveWorld): MeasureRead {
     const at = sectionOn(measure, world);
     const place = at ? songPlace(world.worldKey, at.songIndex) : 0;
     const parts = at ? partsAt(at.section, measure) : NO_PARTS;
+    // A group behind laid on its members' own melodies has no seats (HOW_BUSY §1.8, Task 27).
+    const seats = seatsAt(world.roster, at ? ownIds(at.section) : undefined);
     read = {
-      // A group behind laid on its members' own melodies has no seats (HOW_BUSY §1.8, Task 27).
-      seats: seatsAt(world.roster, at ? ownIds(at.section) : undefined),
+      seats,
       parts,
       place,
       share: at ? songShareOn(at.section, measure) : FULL_SHARE,
-      // The singers' bars are developed by the parts' fullness (THE_SINGER Task 40).
-      sung: at ? sungOnMeasure(measure, at, place, parts, world) : NO_SUNG,
+      // The singers' bars are developed by the parts' fullness (THE_SINGER Task 40); with none laid, the first lead sings (Task 41).
+      sung: at ? sungOnMeasure(measure, at, place, parts, seats, world) : NO_SUNG,
     };
     if (readsForMeasure.size >= READS_KEPT) readsForMeasure.delete(readsForMeasure.keys().next().value!);
     readsForMeasure.set(measure, read);

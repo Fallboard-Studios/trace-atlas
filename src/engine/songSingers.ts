@@ -7,7 +7,8 @@
 // reader hands the song in.
 import alea from 'alea';
 import { positionAtFullness } from './melodyDevelopment';
-import type { Part } from './sectionGroups';
+import type { Seat } from './companySeats';
+import { groupsOutOn, type Part } from './sectionGroups';
 import { placeName } from './songMap';
 import { pinnedCast, pinnedSinger } from './songPin';
 import type { CastRobot } from './songForm';
@@ -225,6 +226,9 @@ export function singerPartOn(
   return singer.sings === true ? 'tune' : 'own';
 }
 
+/** No seats: nobody leads, so a section with no singer laid has no voice (sungBarsOn's default). */
+const NO_SEATS: ReadonlyMap<string, Seat> = new Map();
+
 /**
  * Each singer's sung bar on `measure`, by robot id (spec §1.12, §1.13): the bar of every singer `laid` has out on it
  * whose part (singerPartOn) is the tune. The bar is the tune's, in TUNE_OCTAVES whatever the singer's own Octave Min
@@ -232,15 +236,20 @@ export function singerPartOn(
  * fullness as `parts` has it (positionAtFullness, on the pass's own counts of calm and busy changes from tuneChanges,
  * not the singer's Max Intensity): as written at FULLNESS_AS_WRITTEN, calmer under it and busier over it. An empty bar
  * where the tune rests. A singer on its own melody has none; nor has a robot not laid as a singer, a singer outside its
- * spell, a section that sings nothing or the gap. Reads the laid section's singers alone: the pin only decides, once
- * a song is laid, who they are (castingOf).
+ * spell, a section that sings nothing or the gap. Reads the laid section's singers: the pin only decides, once a song
+ * is laid, who they are (castingOf).
+ *
+ * With no singer laid (a world with no freelancer; spec §1.19) the first robot of the group in front that leads its
+ * company in `seats` (the measure's, seatsAt) sings the tune instead, as a singer does, and its chairs follow its bar
+ * through the registry. Never read where a singer is laid.
  */
 export function sungBarsOn(
   world: SungWorld,
-  laid: Pick<LaidSection, 'index' | 'start' | 'hold' | 'singers'>,
+  laid: Pick<LaidSection, 'index' | 'start' | 'hold' | 'singers' | 'groups'>,
   measure: number,
   parts: ReadonlyMap<string, Part>,
-  roster: readonly SungRobot[]
+  roster: readonly SungRobot[],
+  seats: ReadonlyMap<string, Seat> = NO_SEATS
 ): Map<string, MelodyEvent[]> {
   const bars = new Map<string, MelodyEvent[]>();
   const sung = sectionTune(world.worldKey, world.place, world.song, laid.index);
@@ -248,18 +257,23 @@ export function sungBarsOn(
   const section = world.song.sections[laid.index];
   const letter = passLetterOn(sung, section, laid, measure);
   const changes = letter ? tuneChanges(sung.tune, letter, section.written) : { calm: 0, busy: 0 };
+  const barOf = (id: string): MelodyEvent[] =>
+    tuneBarOn(sung, section, laid, measure, {
+      range: TUNE_OCTAVES,
+      position: positionAtFullness(parts.get(id)?.fullness ?? FULLNESS_AS_WRITTEN, changes.busy, changes.calm),
+      floor: roster.find((robot) => robot.id === id)?.floor ?? 1,
+    });
   for (const singer of laid.singers) {
     if (measure < singer.from || measure > singer.to) continue;
     if (singerPartOn(world, laid, measure, singer) !== 'tune') continue;
-    const fullness = parts.get(singer.id)?.fullness ?? FULLNESS_AS_WRITTEN;
-    bars.set(
-      singer.id,
-      tuneBarOn(sung, section, laid, measure, {
-        range: TUNE_OCTAVES,
-        position: positionAtFullness(fullness, changes.busy, changes.calm),
-        floor: roster.find((robot) => robot.id === singer.id)?.floor ?? 1,
-      })
-    );
+    bars.set(singer.id, barOf(singer.id));
+  }
+  if (laid.singers.length === 0) {
+    const lead = groupsOutOn(laid, measure)[0]?.ids.find((id) => {
+      const seat = seats.get(id);
+      return seat?.role === 'lead' && seat.leadId === id;
+    });
+    if (lead !== undefined) bars.set(lead, barOf(lead));
   }
   return bars;
 }

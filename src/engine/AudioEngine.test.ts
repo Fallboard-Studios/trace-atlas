@@ -7832,9 +7832,10 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       // Measure 12 is the chorus's first chord (E) and 14 its second (F#); had the intro run on they would be its seventh
       // and eighth, F#7 and Gmaj7.
       // `r` is in a company, so it is no singer of the section the engine lays ahead and plays its own note (THE_SINGER
-      // Task 40: a lone freelancer would sing that section's tune).
+      // Task 40: a lone freelancer would sing that section's tune); a freelancer beside it sings, so the lead does not
+      // (Task 41: with none, the lead would).
       for (const song of [INTRO, CHORUS]) {
-        const { AudioEngine, stepNotes } = await setupWithSong([robotFixture('r', { companyId: 'co' })], song);
+        const { AudioEngine, stepNotes } = await setupWithSong([robotFixture('f'), robotFixture('r', { companyId: 'co' })], song);
         AudioEngine.registerRobotMelody('r', [eventFixture({ startStep: 1, noteIndex: 0, octave: 4 })] as never);
         expect(stepNotes(atStep(1, 12), 0).map((n) => n.note), `${song.section.index} at 12`).toEqual(['E4']);
         expect(stepNotes(atStep(1, 14), 0).map((n) => n.note), `${song.section.index} at 14`).toEqual(['F#4']);
@@ -7842,8 +7843,9 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
     });
 
     it("lays a section not yet laid at the engine's own tempo: at 200 BPM the chorus holds a chord 4 bars", async () => {
-      // In a company, so no singer of the section laid ahead (THE_SINGER Task 40): it plays its own note.
-      const { AudioEngine, Tone, stepNotes } = await setupWithSong([robotFixture('r', { companyId: 'co' })], INTRO);
+      // In a company, so no singer of the section laid ahead (THE_SINGER Task 40), and a freelancer sings, so the lead
+      // does not (Task 41): it plays its own note.
+      const { AudioEngine, Tone, stepNotes } = await setupWithSong([robotFixture('f'), robotFixture('r', { companyId: 'co' })], INTRO);
       (Tone.getTransport as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ bpm: { value: 200 } });
       AudioEngine.registerRobotMelody('r', [eventFixture({ startStep: 1, noteIndex: 0, octave: 4 })] as never);
       // The chorus laid at 200 BPM from 12 holds E to 15; at 120 measure 14 would be F#.
@@ -7948,12 +7950,14 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
         floor: developmentOptionsOf(r as never, getBand('bpm').max).floor,
       }));
       const sections = await vi.importActual<typeof import('./sectionGroups')>('./sectionGroups');
+      const { seatsAt } = await vi.importActual<typeof import('./companySeats')>('./companySeats');
       const { tuneChanges } = await import('./tuneBars');
       const { positionAtFullness } = await import('./melodyDevelopment');
       const { TUNE_OCTAVES } = await import('../constants');
       const sungOn = (measure: number) => {
         const tune = form.songOf('testLocale', song.songIndex, pin, currentSongBands());
-        return singers.sungBarsOn({ worldKey: 'testLocale', place: 0, song: tune }, song.section, measure, sections.partsAt(song.section, measure), roster);
+        const seats = seatsAt(robots as never, sections.ownIds(song.section));
+        return singers.sungBarsOn({ worldKey: 'testLocale', place: 0, song: tune }, song.section, measure, sections.partsAt(song.section, measure), roster, seats);
       };
       /** The tune's bar on `measure` as the spec reads it, apart from sungBarsOn: the pass's letter, the idea's own
        *  counts of calm and busy changes, positionAtFullness at the group in front's fullness, in octaves 3 to 6. */
@@ -8104,6 +8108,47 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       // Measures 12 and 13 play one chord, so only the sung bar tells them apart.
       expect(chairOn(13), 'precondition: the two bars of the chord are sung differently').not.toEqual(chairOn(12));
       for (const m of [12, 13]) expect([...heard(m)('b')].sort(), `m${m}`).toEqual(chairOn(m));
+    });
+
+    // A world with no freelancer (spec §1.19; Task 41): nobody is laid as a singer, so the first lead of the group in
+    // front sings the tune and its chairs follow that bar through the registry.
+    describe('with no singer laid, the lead sings (roadmap 103 Task 41)', () => {
+      const member = (id: string) => robotFixture(id, { companyId: 'co', docking: 'active', activity: 'working', octaveRange: [3, 5] });
+
+      it("the first lead of the group in front plays the tune's bar on each measure, and its chair that bar moved along the ladder", async () => {
+        const robots = [member('a'), member('b')];
+        const song = chorusWith(['b', 'a'], 43, false);
+        const { AudioEngine, sungOn, chordOn, heard, pitched } = await setupSung(robots, song, null);
+        AudioEngine.registerRobotMelody('a', OWN as never);
+        AudioEngine.registerRobotMelody('b', OWN as never);
+        const seats = await vi.importActual<typeof import('./companySeats')>('./companySeats');
+        const sections = await vi.importActual<typeof import('./sectionGroups')>('./sectionGroups');
+        const seat = seats.seatsAt(robots as never, sections.ownIds(song.section)).get('b')!;
+        expect(seat, 'precondition: b is the second chair under a, though first in the group').toMatchObject({ role: 'second', leadId: 'a' });
+        const chairOn = (m: number) => {
+          const { notes, tones } = chordOn(m);
+          const moved = seats.chairEvents(notes, sungOn(m).get('a')!, 'second', seats.seatChair('testLocale', 'b'), [3, 5], [3, 5], tones);
+          return moved.map((e) => `${e.startStep}:${notes[e.noteIndex]}${e.octave}`).sort();
+        };
+        let sung = 0;
+        for (const m of [12, 13, 14, 15]) {
+          expect([...sungOn(m).keys()], `precondition: only the lead has a bar on m${m}`).toEqual(['a']);
+          expect(heard(m)('a'), `lead m${m}`).toEqual(pitched(sungOn(m).get('a')!, m));
+          expect([...heard(m)('b')].sort(), `chair m${m}`).toEqual(chairOn(m));
+          if (sungOn(m).get('a')!.length > 0) sung++;
+        }
+        expect(sung, 'precondition: the tune sings on these bars').toBeGreaterThan(0);
+      });
+
+      it('a lead in the group in front with a singer laid beside it plays its own melody: the fallback is not read', async () => {
+        // f is laid as the singer (the first of the ids); a leads its company in the group in front.
+        const robots = [robotFixture('f'), member('a')];
+        const { AudioEngine, sungOn, heard, chordOn } = await setupSung(robots, chorusWith(['f', 'a']), null);
+        AudioEngine.registerRobotMelody('f', OWN as never);
+        AudioEngine.registerRobotMelody('a', OWN as never);
+        expect([...sungOn(14).keys()], 'precondition: the singer alone has a bar').toEqual(['f']);
+        expect(heard(14)('a')).toEqual(Array.from({ length: 16 }, (_, k) => `${k + 1}:${chordOn(14).notes[7]}3`));
+      });
     });
   });
 
@@ -8400,16 +8445,23 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       // two groups of one weight at a rating of 50: each at a fullness of 25, so every bar is as written.
       describe('a company on its own melodies has no seats (HOW_BUSY Task 27)', () => {
         const group = (ids: string[], own?: true): LaidGroup => ({ ids, from: 0, to: 11, weight: 1, ...(own ? { own } : {}) });
-        /** TEST_INTRO with the company f in front and co behind, co laid on its own melodies or not. */
+        /** TEST_INTRO with the company f in front and co behind, co laid on its own melodies or not, and the freelancer
+         *  s laid as the singer: with none laid the front company's lead would sing the tune (THE_SINGER Task 41). */
         const songOf = (ownBehind: boolean): SongState => ({
           ...TEST_INTRO,
-          section: { ...TEST_INTRO.section, map: [50, 50], groups: [group(['f1', 'f2']), group(['a', 'b'], ownBehind ? true : undefined)] },
+          section: {
+            ...TEST_INTRO.section,
+            map: [50, 50],
+            groups: [group(['f1', 'f2']), group(['a', 'b'], ownBehind ? true : undefined)],
+            singers: [{ id: 's', cast: 'main', from: 0, to: 11 }],
+          },
         });
         const world = (extra: WorldRobot[] = []) => [
           voiced(member('f1', 'f'), LOUD),
           voiced(member('f2', 'f'), LOUD),
           voiced(member('a', 'co'), LOUD),
           voiced(member('b', 'co'), LOUD),
+          voiced(member('s', undefined), LOUD),
           ...extra,
         ];
         /** The front company's lead bar: the lead bar three slots higher, so its chair's notes differ from co's and from
@@ -9085,7 +9137,10 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
         expect(probe.real.positionAtFullness(80, 4, probe.real.calmLimit(marked as never)), 'precondition').toBe(3);
         const companyId = writtenOrderCompany(probe.real, developing('x'), marked, 3, bpmTop);
         const r = developing('r', { companyId, rhythmicMotifLength: motif });
-        const { stepNotes, real, register } = await setupParts([r], songWith([group(['r'], 0, 15)], [80, 80]));
+        // The freelancer z is laid as the singer: with none laid, r, the lead of its company, would sing the tune (Task 41).
+        const z = developing('z');
+        const sings = { singers: [{ id: 'z', cast: 'main' as const, from: 0, to: 15 }] };
+        const { stepNotes, real, register } = await setupParts([r, z], songWith([group(['r'], 0, 15)], [80, 80], sings));
         register(marked);
         const read = (step: number) => at(stepNotes(atStep(step, 3), 0), 'r');
         // A busy bar: the level deepens each accent's lift and shortens each note, never under the floor (one
@@ -9121,7 +9176,10 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
         expect(probe.real.positionAtFullness(12, 4, probe.real.calmLimit(HOME as never)), 'precondition').toBe(-1);
         const companyId = writtenOrderCompany(probe.real, developing('x'), HOME, -1, bpmTop);
         const r = developing('r', { companyId, rhythmicMotifLength: { active: true, value: 4 } });
-        const { stepNotes, real, register } = await setupParts([r], songWith([group(['r'], 0, 15)], [12, 12]));
+        // The freelancer z is laid as the singer: with none laid, r, the lead of its company, would sing the tune (Task 41).
+        const z = developing('z');
+        const sings = { singers: [{ id: 'z', cast: 'main' as const, from: 0, to: 15 }] };
+        const { stepNotes, real, register } = await setupParts([r, z], songWith([group(['r'], 0, 15)], [12, 12], sings));
         register();
         // A sparse bar: every note is quieter by the level's share of the calm cut, the accent still on top.
         const quiet = 1 + JOURNEY_CALM_VELOCITY_CUT * real.levelAtFullness(12);

@@ -1861,7 +1861,7 @@ From `main` once slice 1 is on it and Gate T has passed.
   approve, four nits, no fix needed. Gates: `npm run build:types` and `npm run lint` clean (0 errors); the five song
   files pass, 1,184 tests. The full suite is the checkpoint's.
 
-- [ ] **Task 41: `songSingers.ts`, `AudioEngine.ts` — with one freelancer, and with none**
+- [x] **Task 41: `songSingers.ts`, `AudioEngine.ts` — with one freelancer, and with none**
 
   **Description:** Both are a user's worlds (spec §1.19). **One:** the casting is `one` whatever was drawn (Task
   32), so it sings every section and nothing is added; this task proves it end to end. **None:** no singer is laid,
@@ -1874,16 +1874,16 @@ From `main` once slice 1 is on it and Gate T has passed.
   group in front has the tune's bar.
 
   **Acceptance criteria:**
-  - [ ] A roster of one freelancer: every song is cast `one`, it sings every section that sings, and no other singer
+  - [x] A roster of one freelancer: every song is cast `one`, it sings every section that sings, and no other singer
         is laid.
-  - [ ] A roster of none: no section has a singer; on each bar of a section that sings, the first lead of the group
+  - [x] A roster of none: no section has a singer; on each bar of a section that sings, the first lead of the group
         in front has the tune's bar and no other robot has one; through `entriesForStep` its chairs play that bar
         moved along the ladder.
-  - [ ] The fallback is not read where a singer is laid: in a seeded world no lead has a sung bar.
-  - [ ] Mutant: the first robot of the group in front, lead or not.
+  - [x] The fallback is not read where a singer is laid: in a seeded world no lead has a sung bar.
+  - [x] Mutant: the first robot of the group in front, lead or not.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songSingers.test.ts src/engine/AudioEngine.test.ts` passes.
+  - [x] `npx vitest run src/engine/songSingers.test.ts src/engine/AudioEngine.test.ts` passes.
 
   **Dependencies:** Task 40.
 
@@ -1891,6 +1891,8 @@ From `main` once slice 1 is on it and Gate T has passed.
   `src/engine/AudioEngine.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit. `sungBarsOn(world, laid, measure, parts, roster, seats)` takes the measure's seats (default none); with no singer laid, the first robot of the group in front out on the bar whose seat is a lead naming itself (a fourth member names the first lead and is passed over) has the tune's bar, in `TUNE_OCTAVES` at its own floor, developed by its group's fullness as a singer's is, so its chairs follow it through the registry (Task 21); it is never read where a singer is laid. The octaves are `TUNE_OCTAVES`, not "its own range" as the Description says: Gate T ruled it for every voice. `AudioEngine.ts` computes the seats once in `readOn`, hands them to `sungOnMeasure`, and returns early only with no singer and no seats. Nothing is laid for the lead and nothing is dimmed (Task 42 reads the laid section alone). Tests: `songSingers.test.ts` (one freelancer over 40 places, the sweep of every section, no singer laid, the fullness, a section that sings nothing, the gap, no seats, a docked lead, a fourth member, the fallback not read beside a laid singer) and `AudioEngine.test.ts` (the lead hears the tune and its chair that bar moved along the ladder over m12 to m15; a lead beside a laid singer plays its own melody). Mutants run, each reverted: the first robot of the group in front, lead or not (killed by 4 tests); the engine's early return kept on singers alone (1); the `leadId` clause dropped (1, after the reviewer's nit). **Outside the Files line:** five existing `AudioEngine.test.ts` cases used company-only worlds with no singer laid, which now sing the lead's tune, so each has a freelancer laid as the singer (the Task 33 pair, the HOW_BUSY Task 27 world, the two accents tests). Reviewed twice by `task-reviewer`: approve both times; the first review's nits (the `leadId` clause untested, a blank line, an escaped apostrophe) were fixed. Gates: `npm run build:types` and `npm run lint` clean (0 errors); `songSingers.test.ts` and `AudioEngine.test.ts` pass (661). **Found, not mine:** `AudioEngine.floor.test.ts` has 21 failing cases at Task 40's commit too: its hand-written sections have no `singers` field, which `sungOnMeasure` has read since Task 40; Checkpoint G's full suite is where it is fixed.
 
 - [ ] **Task 42: `src/hooks/useIsSinging.ts` — one boolean from the store**
 

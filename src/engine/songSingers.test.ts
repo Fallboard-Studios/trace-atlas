@@ -12,6 +12,7 @@ import {
   type Casting,
 } from './songSingers';
 import { setlistSize, songOf, songPlace, type CastRobot } from './songForm';
+import { seatsAt, type SeatRobot } from './companySeats';
 import { pitchClass } from './harmonySystem';
 import { placeName } from './songMap';
 import { chordOf } from './songWalks';
@@ -25,6 +26,7 @@ import {
   SINGER_JOIN_ODDS,
   TUNE_OCTAVES,
 } from '../constants';
+import { DockingState } from '../types/Robot';
 import type { KeyName } from '../data/chordRoles';
 import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
 import { SIM_SEED_COORDS } from '../systems/lifecycleSim';
@@ -1071,3 +1073,215 @@ describe('Task 36: tuneSingerOf', () => {
   });
 });
 
+// ---- Task 41: with one freelancer, and with none (spec §1.19) ----
+
+describe('Task 41: with one freelancer, and with none', () => {
+  // An intro that sings nothing, a verse, a chorus of three passes, each at a hold of 2.
+  const song = songWith(
+    sectionOf('intro', written('C', 'I IV'), 2),
+    sectionOf('verse', VERSE, 2),
+    sectionOf('chorus', CHORUS, 3)
+  );
+  const world = { worldKey: WORLD, place: PLACE, song };
+  const HOLD = 2;
+  const START = 100;
+  const bot = (id: string, companyId?: string): SeatRobot => ({
+    id,
+    ...(companyId ? { companyId } : {}),
+    docking: DockingState.Active,
+    activity: 'working',
+  });
+  const castOf = (roster: readonly SeatRobot[], pin?: SongPin) =>
+    castingOf(WORLD, PLACE, roster, pin);
+  const floors = (roster: readonly SeatRobot[]) => roster.map((r) => ({ id: r.id, floor: 1 }));
+  /** Section `index` laid at `start`, `front` the group in front and `behind` the group behind, with `casting`'s singers. */
+  const laidFor = (
+    casting: Casting,
+    index: number,
+    start: number,
+    front: string[],
+    behind: string[]
+  ): LaidSection => {
+    const bars = song.sections[index].chords.length * song.sections[index].passes * HOLD;
+    const groups: LaidGroup[] = [
+      { ids: front, from: start, to: start + bars - 1, weight: 3 },
+      { ids: behind, from: start, to: start + bars - 1, weight: 1 },
+    ];
+    return {
+      index,
+      start,
+      bars,
+      hold: HOLD,
+      map: [50, 50],
+      take: 1,
+      groups,
+      singers: laySingers(casting, song, index, { start, bars, hold: HOLD, groups }),
+    };
+  };
+  const tuneFor = (laid: LaidSection, measure: number, fullness: number) => {
+    const section = song.sections[laid.index];
+    const sung = sectionTune(WORLD, PLACE, song, laid.index)!;
+    const letter = sung.form[Math.floor((measure - laid.start) / (section.chords.length * laid.hold))];
+    const { calm, busy } = letter ? tuneChanges(sung.tune, letter, section.written) : { calm: 0, busy: 0 };
+    return tuneBarOn(sung, section, laid, measure, {
+      range: TUNE_OCTAVES,
+      position: positionAtFullness(fullness, busy, calm),
+      floor: 1,
+    });
+  };
+
+  describe('with one freelancer', () => {
+    const roster = [bot('f1'), bot('a1', 'A'), bot('a2', 'A'), bot('b1', 'B')];
+
+    it('every song is cast one whatever was drawn, and the freelancer is its only singer', () => {
+      const kinds = new Set<string>();
+      for (let place = 0; place < 40; place++) {
+        const casting = castingOf(`world:${place}`, place, roster);
+        kinds.add(casting.drawn);
+        expect(casting.kind, `place ${place}`).toBe('one');
+        expect(casting.singers, `place ${place}`).toEqual({ main: 'f1' });
+      }
+      // Not vacuous: the draws did vary.
+      expect(kinds.size).toBeGreaterThan(1);
+    });
+
+    it('it sings every section that sings, and no other singer is laid', () => {
+      const casting = castOf(roster);
+      let start = START;
+      let sang = 0;
+      song.sections.forEach((_, index) => {
+        const laid = laidFor(casting, index, start, ['a1', 'a2'], ['b1']);
+        expect(laid.singers.map((s) => s.id)).toEqual(['f1']);
+        const sings = sectionTune(WORLD, PLACE, song, index) !== undefined;
+        for (let measure = laid.start; measure < laid.start + laid.bars; measure++) {
+          const bars = sungBarsOn(world, laid, measure, partsAt(laid, measure), floors(roster), seatsAt(roster));
+          expect([...bars.keys()], `section ${index} bar ${measure}`).toEqual(sings ? ['f1'] : []);
+          if (sings) sang++;
+        }
+        start += laid.bars;
+      });
+      expect(sang).toBeGreaterThan(0);
+    });
+  });
+
+  describe('with none', () => {
+    // Two companies, nobody free. a2 is ahead of a1 in the group in front: the first robot of the group is a second
+    // chair, and the first lead is behind it.
+    const roster = [bot('a1', 'A'), bot('a2', 'A'), bot('a3', 'A'), bot('b1', 'B'), bot('b2', 'B')];
+    const front = ['a2', 'a1', 'b1'];
+    const behind = ['a3', 'b2'];
+    const casting = castOf(roster);
+    const chorus = laidFor(casting, 2, START, front, behind);
+    const barsOf = (laid: LaidSection, measure: number, seats = seatsAt(roster)) =>
+      sungBarsOn(world, laid, measure, partsAt(laid, measure), floors(roster), seats);
+
+    it('no section has a singer', () => {
+      expect(casting.singers).toEqual({});
+      song.sections.forEach((_, index) => {
+        expect(laidFor(casting, index, START, front, behind).singers).toEqual([]);
+      });
+    });
+
+    it("on each bar of a section that sings, the first lead of the group in front has the tune's bar and nobody else has one", () => {
+      let sang = 0;
+      for (let measure = chorus.start; measure < chorus.start + chorus.bars; measure++) {
+        const bars = barsOf(chorus, measure);
+        expect([...bars.keys()], `bar ${measure}`).toEqual(['a1']);
+        expect(bars.get('a1'), `bar ${measure}`).toEqual(
+          tuneFor(chorus, measure, partsAt(chorus, measure).get('a1')!.fullness)
+        );
+        if (bars.get('a1')!.length > 0) sang++;
+      }
+      expect(sang).toBeGreaterThan(0);
+    });
+
+    it("the tune follows the group in front as a singer's does: it is developed by its fullness", () => {
+      let moved = 0;
+      for (let measure = chorus.start; measure < chorus.start + chorus.bars; measure++) {
+        const at = (fullness: number) =>
+          sungBarsOn(
+            world,
+            chorus,
+            measure,
+            new Map([['a1', { fullness, behind: false, own: false, fade: [1, 1] as const }]]),
+            floors(roster),
+            seatsAt(roster)
+          ).get('a1');
+        expect(at(100), `bar ${measure}`).toEqual(tuneFor(chorus, measure, 100));
+        expect(at(0), `bar ${measure}`).toEqual(tuneFor(chorus, measure, 0));
+        if (JSON.stringify(at(0)) !== JSON.stringify(at(100))) moved++;
+      }
+      expect(moved).toBeGreaterThan(0);
+    });
+
+    it('a section that sings nothing has no lead singing', () => {
+      const intro = laidFor(casting, 0, START - 16, front, behind);
+      for (let measure = intro.start; measure < intro.start + intro.bars; measure++) {
+        expect(barsOf(intro, measure).size, `bar ${measure}`).toBe(0);
+      }
+    });
+
+    it('nothing in the gap', () => {
+      const gap: LaidSection = {
+        index: song.sections.length,
+        start: START,
+        bars: 2,
+        hold: 2,
+        map: [],
+        take: 0,
+        groups: [],
+        singers: [],
+      };
+      expect(sungBarsOn(world, gap, START, new Map(), floors(roster), seatsAt(roster)).size).toBe(0);
+    });
+
+    it("a lead's company that has nobody of it in the group in front is not read: only the group in front sings", () => {
+      // b1 leads company B and is behind; a1 leads A and is in front.
+      const swapped = laidFor(casting, 2, START, ['a2', 'a3'], ['b1', 'b2', 'a1']);
+      const seats = seatsAt(roster);
+      // a2 is a second chair, a3 a third: nobody of the group in front leads, so nobody sings the tune.
+      expect(barsOf(swapped, START, seats).size).toBe(0);
+    });
+
+    it('with no seats given there is no lead, so nothing is sung', () => {
+      const none = barsOf(chorus, START, new Map());
+      expect(none.size).toBe(0);
+    });
+
+    it("a later lead of a company (a fourth member) is no first lead: the company's first lead sings, wherever it stands in the group", () => {
+      // a4 is dealt the lead seat again (lead, second, third, lead) but names a1, whose melody it sings: it stands ahead of a1.
+      const four = [bot('a1', 'A'), bot('a2', 'A'), bot('a3', 'A'), bot('a4', 'A')];
+      const seats = seatsAt(four);
+      expect(seats.get('a4'), 'precondition: a4 is a lead that names another').toEqual({ role: 'lead', leadId: 'a1' });
+      const laidFour = laidFor(castOf(four), 2, START, ['a4', 'a2', 'a1'], ['a3']);
+      const bars = sungBarsOn(world, laidFour, START, partsAt(laidFour, START), floors(four), seats);
+      expect([...bars.keys()]).toEqual(['a1']);
+    });
+
+    it('a docked lead (no seat) leaves the next lead of the group in front to sing', () => {
+      const docked = roster.map((r) =>
+        r.id === 'a1' ? { ...r, docking: DockingState.Docked, activity: 'charging' as const } : r
+      );
+      const bars = sungBarsOn(world, chorus, START, partsAt(chorus, START), floors(roster), seatsAt(docked));
+      // a2 takes the lead seat of company A, b1 leads B: a2 is first in the group in front.
+      expect([...bars.keys()]).toEqual(['a2']);
+    });
+  });
+
+  it('the fallback is not read where a singer is laid: in a seeded world no lead has a sung bar', () => {
+    const roster = [bot('f1'), bot('f2'), bot('a1', 'A'), bot('a2', 'A'), bot('b1', 'B')];
+    const casting = castOf(roster);
+    expect(casting.singers.main).toBe('f1');
+    let sung = 0;
+    song.sections.forEach((_, index) => {
+      const laid = laidFor(casting, index, START, ['a1', 'a2', 'b1'], []);
+      for (let measure = laid.start; measure < laid.start + laid.bars; measure++) {
+        const bars = sungBarsOn(world, laid, measure, partsAt(laid, measure), floors(roster), seatsAt(roster));
+        expect(bars.has('a1'), `section ${index} bar ${measure}`).toBe(false);
+        expect(bars.has('b1'), `section ${index} bar ${measure}`).toBe(false);
+        sung += bars.size;
+      }
+    });
+    expect(sung).toBeGreaterThan(0);
+  });
+});
