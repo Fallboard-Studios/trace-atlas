@@ -1308,6 +1308,93 @@ describe('partsAt with the singers (THE_SINGER Task 39, spec §1.12): a laid sin
   });
 });
 
+describe('partsAt on a sung bar (THE_SINGER Task 50, spec §1.15): the group in front holds back, nobody else', () => {
+  const FRONT = ['f1', 'f2'];
+  const BEHIND = ['a1', 'b1', 'b2'];
+  /** A bar where the group in front is over 25 and every group is out: the spec's chorus on measure 131. */
+  const BUSY = 131;
+  /** The spec's chorus on a map so low the group in front is under 25 on every bar. */
+  const QUIET = { ...SPEC_CHORUS, map: [4, 8, 12] };
+  const withSingers = (singers: LaidSinger[]) => ({ ...SPEC_CHORUS, singers });
+
+  it('holds every robot of the group in front to 25 on a sung bar, and everyone else to its own', () => {
+    const open = partsAt(SPEC_CHORUS, BUSY);
+    const sung = partsAt(SPEC_CHORUS, BUSY, true);
+    for (const id of FRONT) {
+      expect(open.get(id)!.fullness, id).toBeGreaterThan(25);
+      expect(sung.get(id)!.fullness, id).toBe(25);
+    }
+    for (const id of BEHIND) expect(sung.get(id), id).toEqual(open.get(id));
+  });
+
+  it('plays everyone at its own with no `sung`, and with sung false', () => {
+    expect(partsAt(SPEC_CHORUS, BUSY, false)).toEqual(partsAt(SPEC_CHORUS, BUSY));
+    expect(roundedOf(partsAt(SPEC_CHORUS, BUSY), FRONT)).toEqual([42, 42]);
+  });
+
+  it('never raises a fullness already under 25 to it', () => {
+    for (const measure of [100, 113, 114, 131]) {
+      const open = partsAt(QUIET, measure);
+      for (const id of FRONT) expect(open.get(id)!.fullness, `${id} on ${measure}`).toBeLessThan(25);
+      expect(partsAt(QUIET, measure, true), `m${measure}`).toEqual(open);
+    }
+  });
+
+  it('is the smaller of its own fullness and 25 on every bar', () => {
+    for (const measure of [100, 113, 114, 131]) {
+      const sung = partsAt(SPEC_CHORUS, measure, true);
+      for (const id of FRONT) expect(sung.get(id)!.fullness, `${id} on ${measure}`).toBe(Math.min(25, partsAt(SPEC_CHORUS, measure).get(id)!.fullness));
+    }
+  });
+
+  it('writes no gain: behind, own and fade are the same with and without sung, for every robot', () => {
+    for (const section of [SPEC_CHORUS, FADING_CHORUS, MIXED_PLAYING]) {
+      for (const measure of [100, 113, 114, 115, 116, 120, 131]) {
+        const open = partsAt(section, measure);
+        const sung = partsAt(section, measure, true);
+        expect([...sung.keys()], `keys on ${measure}`).toEqual([...open.keys()]);
+        for (const [id, part] of open) {
+          expect(sung.get(id)!.behind, `${id} behind on ${measure}`).toBe(part.behind);
+          expect(sung.get(id)!.own, `${id} own on ${measure}`).toBe(part.own);
+          expect(sung.get(id)!.fade, `${id} fade on ${measure}`).toEqual(part.fade);
+        }
+      }
+    }
+  });
+
+  it('holds the group in front by what the fade leaves it, not by the unfaded rating', () => {
+    const open = partsAt(FADING_CHORUS, 114).get('f1')!.fullness;
+    expect(partsAt(FADING_CHORUS, 114, true).get('f1')!.fullness).toBe(Math.min(25, open));
+  });
+
+  it("keeps a singer's part at the group in front's fullness from before the hold, on a sung bar too", () => {
+    const section = withSingers([
+      { id: 's1', cast: 'main', from: 100, to: 131 },
+      { id: 's2', cast: 'chorus', from: 100, to: 131, sings: true },
+    ]);
+    const open = partsAt(section, BUSY);
+    const sung = partsAt(section, BUSY, true);
+    expect(open.get('f1')!.fullness).toBeGreaterThan(25);
+    expect(sung.get('f1')!.fullness).toBe(25);
+    for (const id of ['s1', 's2']) expect(sung.get(id), id).toEqual(open.get(id));
+    expect(sung.get('s1')!.fullness).toBe(open.get('f1')!.fullness);
+  });
+
+  it('holds a group-in-front robot that is also laid as a singer as the singer: unheld', () => {
+    const doubled = withSingers([{ id: 'f1', cast: 'main', from: 100, to: 131 }]);
+    const sung = partsAt(doubled, BUSY, true);
+    expect(sung.get('f1')).toEqual(partsAt(doubled, BUSY).get('f1'));
+    expect(sung.get('f2')!.fullness).toBe(25);
+  });
+
+  it('is a function of the laid section and the measure alone on a sung bar too', () => {
+    const frozen = deepFreeze(structuredClone(FADING_CHORUS));
+    for (let measure = 98; measure <= 134; measure += 1) {
+      expect(partsAt(frozen, measure, true), `${measure}`).toEqual(partsAt(FADING_CHORUS, measure, true));
+    }
+  });
+});
+
 describe('ownIds (§1.8): the robots of the groups laid on their own melodies', () => {
   it('is the robots of every group laid own, and nobody else', () => {
     expect([...ownIds(MIXED)]).toEqual(['a1']);

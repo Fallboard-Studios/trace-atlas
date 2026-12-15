@@ -8,7 +8,7 @@
 import alea from 'alea';
 import { positionAtFullness } from './melodyDevelopment';
 import type { Seat } from './companySeats';
-import { groupsOutOn, type Part } from './sectionGroups';
+import { groupsOutOn, partsAt, type Part } from './sectionGroups';
 import { placeName } from './songMap';
 import { pinnedCast, pinnedSinger } from './songPin';
 import type { CastRobot } from './songForm';
@@ -241,6 +241,19 @@ export function isSungBar(
   return tuneBarOn(sung, section, laid, measure).some(
     (event) => event.startStep + (event.sixteenths ?? 1) - 1 >= SUNG_FROM_STEP
   );
+}
+
+/**
+ * A robot's part on `measure` of `laid` with the room rule applied (spec §1.15, Open Question 21): `partsAt` held on a
+ * sung bar (isSungBar) and as it is on any other. The one reader the engine, the `?debug` busy line and the busy run
+ * call, so all three read one rule.
+ */
+export function partsOn(
+  world: SungWorld,
+  laid: Parameters<typeof partsAt>[0] & Pick<LaidSection, 'index' | 'hold'>,
+  measure: number
+): ReadonlyMap<string, Part> {
+  return partsAt(laid, measure, isSungBar(world, laid, measure));
 }
 
 /** No seats: nobody leads, so a section with no singer laid has no voice (sungBarsOn's default). */

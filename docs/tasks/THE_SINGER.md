@@ -2267,7 +2267,7 @@ From `main` once slice 2 is on it.
   review's nit (the comment above the cast test) taken, the rest left. `npm run lint` 0 errors (the same 4 warnings)
   and `npm run build:types` clean. Prettier flags both files on `main` too (not run by lint), so not touched here.
 
-- [ ] **Task 50: `sectionGroups.ts`, `songSingers.ts` — `partsAt` holds the group in front; `partsOn`**
+- [x] **Task 50: `sectionGroups.ts`, `songSingers.ts` — `partsAt` holds the group in front; `partsOn`**
 
   **Description:** `partsAt(section, measure, sung = false)`: on a sung bar every robot of the group in front plays
   at `FULLNESS_AS_WRITTEN` (25) at the most: the smaller of its own fullness and 25, never raised. The groups behind
@@ -2281,15 +2281,15 @@ From `main` once slice 2 is on it.
   fullness of 25 or under.
 
   **Acceptance criteria:**
-  - [ ] With `sung`, every robot of the group in front has a fullness of 25 or under and every robot of a group
+  - [x] With `sung`, every robot of the group in front has a fullness of 25 or under and every robot of a group
         behind has its own; without it everyone has its own; a fullness already under 25 is not raised.
-  - [ ] A singer's part has the group in front's fullness from before the hold, on a sung bar too.
-  - [ ] `behind`, `own` and `fade` are the same with and without `sung`.
-  - [ ] `partsOn` is `partsAt(laid, measure, true)` on a sung bar and `partsAt(laid, measure)` on any other.
-  - [ ] Mutants (spec): every group held; the breath's bar held; a fullness under 25 lifted to it.
+  - [x] A singer's part has the group in front's fullness from before the hold, on a sung bar too.
+  - [x] `behind`, `own` and `fade` are the same with and without `sung`.
+  - [x] `partsOn` is `partsAt(laid, measure, true)` on a sung bar and `partsAt(laid, measure)` on any other.
+  - [x] Mutants (spec): every group held; the breath's bar held; a fullness under 25 lifted to it.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/sectionGroups.test.ts src/engine/songSingers.test.ts` passes.
+  - [x] `npx vitest run src/engine/sectionGroups.test.ts src/engine/songSingers.test.ts` passes.
 
   **Dependencies:** Task 49.
 
@@ -2297,6 +2297,17 @@ From `main` once slice 2 is on it.
   `src/engine/songSingers.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-15), on `feature/singer-room`:** built as written; 9 tests in `sectionGroups.test.ts` ("partsAt on
+  a sung bar") and 4 in `songSingers.test.ts` ("Task 50: partsOn"), 218 pass across the two files. The three named
+  mutants run and killed (every group held: the held-to-25 test and the group-behind `partsOn` test; the breath's bar
+  held: the `partsOn` pair and the intro test; a fullness under 25 lifted to it: the quiet-section test). The held
+  fullness is `Math.min(fullness, FULLNESS_AS_WRITTEN)` on group 0 only, taken after the fade has thinned it, and
+  `singerPartsOn` still reads the unheld share, so a singer follows the group in front from before the hold.
+  `partsOn(world, laid, measure)` is `partsAt(laid, measure, isSungBar(...))`. Nothing calls either yet (Task 51).
+  Reviewed once by `task-reviewer`: approve, no must fix; its three nits left (a test that restates the expression,
+  the literal 25 in `sectionGroups.test.ts` as that file pins Crawford's numbers, an intro test that relies on Task 49).
+  `npm run lint` 0 errors (the same 4 warnings) and `npm run build:types` clean.
 
 - [ ] **Task 51: `AudioEngine.ts`, `hudLines.ts`, `busyRun.ts` — the three readers on one rule; the room mark**
 
