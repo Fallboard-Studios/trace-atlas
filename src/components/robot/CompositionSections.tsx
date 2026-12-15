@@ -95,13 +95,18 @@ interface CompositionProps {
    *  shape it are dimmed, values kept, and one note above the box says why. The octaves and the dev Click Track stay
    *  live. Only the robot screen passes it; the company and All Probes screens broadcast to the lead too. */
   chair?: boolean;
+  /** The robot sings the song's tune (docs/specs/THE_SINGER.md §1.12): its own melody is not heard, so the same seven
+   *  controls dim as a chair's, values kept, with the singer's own note. The octaves (a narrowed range moves the tune's
+   *  octave) and the dev Click Track stay live. Only the robot screen passes it. */
+  singing?: boolean;
 }
 
-/** The chair's one line above a section's box (docs/specs/COMPANY_MELODY.md §1.9), in the held-off note's look. */
-function ChairNote() {
+/** The one line above a section's box, in the held-off note's look: the singer's when the robot sings the tune
+ *  (docs/specs/THE_SINGER.md §1.12), otherwise the chair's (docs/specs/COMPANY_MELODY.md §1.9). */
+function MelodyNote({ singing }: { singing?: boolean }) {
   return (
     <p className="held-off-note" role="note">
-      {CONTENT['probe.composition.syncing'].human}
+      {(singing ? CONTENT['probe.composition.singing'] : CONTENT['probe.composition.syncing']).human}
     </p>
   );
 }
@@ -109,7 +114,7 @@ function ChairNote() {
 type RhythmMelodyProps = Pick<
   CompositionProps,
   | 'onClickTrackActiveChange' | 'onDensityChange' | 'onMotifLengthChange' | 'onPitchRepeatChange' | 'onNoteVarianceChange'
-  | 'onJourneyMaxIntensityChange' | 'disabled' | 'chair'
+  | 'onJourneyMaxIntensityChange' | 'disabled' | 'chair' | 'singing'
 > & {
   value: Pick<PingControlsValue, 'rhythmicDensity' | 'rhythmicMotifLength' | 'pitchRepeat' | 'noteVariance' | 'clickTrackActive' | 'journeyMaxIntensity'>;
 };
@@ -126,17 +131,18 @@ type RhythmMelodyProps = Pick<
  */
 export const CompositionRhythmMelodySection = memo(function CompositionRhythmMelodySection({
   value, onClickTrackActiveChange, onDensityChange, onMotifLengthChange, onPitchRepeatChange, onNoteVarianceChange,
-  onJourneyMaxIntensityChange, disabled, chair,
+  onJourneyMaxIntensityChange, disabled, chair, singing,
 }: RhythmMelodyProps) {
-  // A chair's own melody is not heard, so the five controls that shape it dim with the section's own `disabled`; the
-  // Click Track reads `disabled` alone, since it overrides the seat (docs/specs/COMPANY_MELODY.md §1.9, A13).
-  const melodyDisabled = disabled || chair;
+  // A chair's or a singer's own melody is not heard, so the five controls that shape it dim with the section's own
+  // `disabled`; the Click Track reads `disabled` alone, since it overrides the seat (docs/specs/COMPANY_MELODY.md §1.9,
+  // A13) and the tune alike.
+  const melodyDisabled = disabled || chair || singing;
   // Pitch Repeat still needs a tiled motif to lock cells within — no cell concept exists when
   // Motif Length is off (docs/specs/archive/PITCH_REPEAT.md) — unrelated to the removed Click Track gate.
   const pitchRepeatDisabled = melodyDisabled || value.rhythmicMotifLength === 0;
   return (
     <>
-      {chair && <ChairNote />}
+      {(chair || singing) && <MelodyNote singing={singing} />}
       <DirectionalPanel schema={RHYTHM_MELODY_P1_SCHEMA}>
         <DirectionalPanel schema={RHYTHM_MELODY_P1_R1_SCHEMA}>
           <SliderLinear schema={DENSITY_SCHEMA} value={value.rhythmicDensity} onChange={onDensityChange} disabled={melodyDisabled} />
@@ -170,24 +176,25 @@ export const CompositionRhythmMelodySection = memo(function CompositionRhythmMel
 
 type DetailsProps = Pick<
   CompositionProps,
-  'onRestsChange' | 'onAccentsChange' | 'onOctaveMinChange' | 'onOctaveMaxChange' | 'disabled' | 'chair'
+  'onRestsChange' | 'onAccentsChange' | 'onOctaveMinChange' | 'onOctaveMaxChange' | 'disabled' | 'chair' | 'singing'
 > & { value: Pick<PingControlsValue, 'rests' | 'accents' | 'octaveRange'> };
 
 /**
  * Composition > Details (docs/specs/CONTENT_LAYOUT.md §1.3): one box, Rests beside Accents (docs/specs/ROBOT_PERFORMANCE.md
  * §1.6; a plain row now, the Articulation panel and its heading gone), then Octave Min beside Octave Max. Neither Rests
- * nor Accents needs a tiled motif, so unlike Pitch Repeat they are gated by `disabled` and `chair` alone. A chair
- * (docs/specs/COMPANY_MELODY.md §1.9, A19) dims Rests and Accents, baked into the melody nobody hears, and keeps the
- * octaves live: a chair sings in its own range.
+ * nor Accents needs a tiled motif, so unlike Pitch Repeat they are gated by `disabled`, `chair` and `singing` alone. A
+ * chair (docs/specs/COMPANY_MELODY.md §1.9, A19) or a singer (docs/specs/THE_SINGER.md §1.12) dims Rests and Accents,
+ * baked into the melody nobody hears, and keeps the octaves live: a chair sings in its own range, and a narrowed range
+ * moves the tune's octave.
  */
 export const CompositionDetailsSection = memo(function CompositionDetailsSection({
-  value, onRestsChange, onAccentsChange, onOctaveMinChange, onOctaveMaxChange, disabled, chair,
+  value, onRestsChange, onAccentsChange, onOctaveMinChange, onOctaveMaxChange, disabled, chair, singing,
 }: DetailsProps) {
   const [octMin, octMax] = value.octaveRange;
-  const melodyDisabled = disabled || chair;
+  const melodyDisabled = disabled || chair || singing;
   return (
     <>
-      {chair && <ChairNote />}
+      {(chair || singing) && <MelodyNote singing={singing} />}
       <DirectionalPanel schema={DETAILS_P1_SCHEMA}>
         <DirectionalPanel schema={DETAILS_P1_R1_SCHEMA}>
           <SliderLinear schema={RESTS_SCHEMA} value={value.rests} onChange={onRestsChange} disabled={melodyDisabled} />

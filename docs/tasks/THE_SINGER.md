@@ -1930,7 +1930,7 @@ From `main` once slice 1 is on it and Gate T has passed.
   `task-reviewer`: approve; its one nit (the §1.12 citation) is right as it stands, so no fix. Gates: `npm run
   build:types` clean, `npm run lint` 0 errors (4 warnings in files this task did not touch); the new test file passes.
 
-- [ ] **Task 43: `CompositionSections.tsx`, `RobotScreen.tsx`, `src/content/copy/probe.ts` — the dim and its note**
+- [x] **Task 43: `CompositionSections.tsx`, `RobotScreen.tsx`, `src/content/copy/probe.ts` — the dim and its note**
 
   **Description:** `CompositionSections` gains `singing`, beside `chair`. While it is true the seven controls a
   chair's note dims (Density, Phrase Length, Pitch Repeat, Note Variance, Max Intensity, Rests, Accents) are
@@ -1943,13 +1943,13 @@ From `main` once slice 1 is on it and Gate T has passed.
   disabled and the note is shown.
 
   **Acceptance criteria:**
-  - [ ] With `singing` the seven controls are disabled and keep their values, the octave controls are live, and the
+  - [x] With `singing` the seven controls are disabled and keep their values, the octave controls are live, and the
         note is shown with `role="note"` from the content entry. Without it nothing is dimmed and there is no note.
-  - [ ] `RobotScreen.test.tsx`: the screen dims them while `useIsSinging` is true for its robot.
-  - [ ] `src/content/content.test.ts` passes: the note's words are in `src/content/` alone.
+  - [x] `RobotScreen.test.tsx`: the screen dims them while `useIsSinging` is true for its robot.
+  - [x] `src/content/content.test.ts` passes: the note's words are in `src/content/` alone.
 
   **Verification:**
-  - [ ] `npx vitest run src/components/robot/CompositionSections.test.tsx
+  - [x] `npx vitest run src/components/robot/CompositionSections.test.tsx
         src/components/panels/screen/screens/RobotScreen.test.tsx src/content/content.test.ts` passes.
 
   **Dependencies:** Task 42.
@@ -1959,6 +1959,21 @@ From `main` once slice 1 is on it and Gate T has passed.
   `src/components/panels/screen/screens/RobotScreen.test.tsx`, `src/content/copy/probe.ts`
 
   **Estimated scope:** M by files (five), small in each: one prop, one line of wiring, one content entry
+
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit. Both sections take `singing` beside
+  `chair`: it joins `melodyDisabled`, so Density, Phrase Length, Pitch Repeat (still also off at Phrase Length 0), Note
+  Variance, Max Intensity, Rests and Accents dim with their values kept, while the octaves and the dev Click Track read
+  `disabled` alone and stay live. The one note above the box is now `MelodyNote`: the singer's line
+  (`probe.composition.singing`) when `singing`, else the chair's; a robot that is both shows the singer's alone (the
+  task did not say, so the more specific note wins). `RobotScreen` hands `useIsSinging(robot.id)` to both halves and
+  into the memo's deps. The note's words are a stand-in in `probe.ts`; the words are his. Tests: `CompositionSections.test.tsx`
+  (the singer's dim, kept values, live octaves and Click Track, the note above the box and not the chair's words, no
+  dim or note for false or absent, the chair-and-singer case, disabled with a singer) and `RobotScreen.test.tsx` (the
+  singer true and a robot on its own melody false, Details the same, no song, the next section laid flipping the dim).
+  Mutants run, each reverted: the octaves dimmed by the singer (killed by 2 tests), the Rhythm section ignoring
+  `singing` (1), the screen dimming for every robot (3). Reviewed once by `task-reviewer`: approve; its one nit (the
+  entry has no `lore`) matches `probe.composition.syncing`, so no fix. Gates: `npm run build:types` clean, `npm run
+  lint` 0 errors (4 warnings in files this task did not touch), the three verification files pass (494).
 
 ### Checkpoint G: what a singer plays
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).

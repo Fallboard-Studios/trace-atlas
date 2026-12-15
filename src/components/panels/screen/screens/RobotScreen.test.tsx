@@ -163,6 +163,7 @@ vi.mock('@/components/robot/CompositionSections', () => ({
     onNoteVarianceChange: (v: number) => void;
     onJourneyMaxIntensityChange?: (v: number) => void;
     chair?: boolean;
+    singing?: boolean;
   }) => {
     compositionStub.record({ onDensityChange: props.onDensityChange });
     return (
@@ -170,6 +171,7 @@ vi.mock('@/components/robot/CompositionSections', () => ({
         data-testid="composition-stub"
         data-half="rhythmMelody"
         data-chair={String(props.chair)}
+        data-singing={String(props.singing)}
         data-density={props.value.rhythmicDensity}
         data-pitch-repeat={props.value.pitchRepeat}
         data-click-track={String(props.value.clickTrackActive)}
@@ -193,10 +195,11 @@ vi.mock('@/components/robot/CompositionSections', () => ({
     onRestsChange: (v: number) => void;
     onAccentsChange: (v: number) => void;
     chair?: boolean;
+    singing?: boolean;
   }) => {
     compositionStub.record({ onRestsChange: props.onRestsChange, onAccentsChange: props.onAccentsChange });
     return (
-      <div data-testid="composition-stub" data-half="details" data-chair={String(props.chair)} data-rests={props.value.rests} data-accents={props.value.accents}>
+      <div data-testid="composition-stub" data-half="details" data-chair={String(props.chair)} data-singing={String(props.singing)} data-rests={props.value.rests} data-accents={props.value.accents}>
         <button onClick={() => props.onOctaveMinChange(4)}>probe-octave-min</button>
         <button onClick={() => props.onOctaveMaxChange(6)}>probe-octave-max</button>
         <button onClick={() => props.onRestsChange(100)}>probe-rests</button>
@@ -1658,6 +1661,76 @@ describe('RobotScreen — each section reaches the robot as before (moved from R
         expect(renders).toBe(before.screen);
         expect(compositionStub.renders).toBe(before.section);
         expect(chairOf()).toBe('true');
+      });
+    });
+
+    // docs/specs/THE_SINGER.md §1.12 (docs/tasks/THE_SINGER.md Task 43): the screen asks `useIsSinging` whether the robot
+    // is the singer of the section playing, and hands both halves `singing`. It follows the store.
+    describe('the singer (the singer Task 43)', () => {
+      const singingOf = () => screen.getByTestId('composition-stub').getAttribute('data-singing');
+      /** The section playing, its singers as given. */
+      const layTune = (singers: { id: string; sings?: boolean }[]) =>
+        act(() => {
+          useLocaleStore.getState().setLocaleData(localeId, {
+            song: {
+              songIndex: 0,
+              section: {
+                index: 0, start: 0, bars: 16, hold: 2, map: [50, 50], take: 1, groups: [],
+                singers: singers.map((s) => ({ cast: 'main', from: 0, to: 15, ...s })),
+              },
+            },
+          } as unknown as Partial<Locale>);
+        });
+      const select = (id: string, subsection: RobotSubsection | null = null) => {
+        useUIStore.getState().selectRobot(id);
+        useUIStore.getState().setSelectedSection('melody');
+        useUIStore.getState().setSelectedSubsection(subsection);
+      };
+      // Two robots and no song: the locale's song outlives the suite's own reset, so it is cleared here.
+      const seed = (subsection: RobotSubsection | null = null) => {
+        useLocaleStore.getState().setLocaleData(localeId, { song: undefined } as unknown as Partial<Locale>);
+        useLocaleStore.getState().addRobot(localeId, makeRobot('s1'));
+        useLocaleStore.getState().addRobot(localeId, makeRobot('s2'));
+        select('s1', subsection);
+      };
+      afterEach(() => {
+        useLocaleStore.getState().setLocaleData(localeId, { song: undefined } as unknown as Partial<Locale>);
+      });
+
+      it('Rhythm & Melody: true for the singer of the section playing, false for a robot on its own melody', () => {
+        seed();
+        layTune([{ id: 's1', sings: true }, { id: 's2' }]);
+        const singer = render(<RobotScreen />);
+        expect(singingOf()).toBe('true');
+        singer.unmount();
+        select('s2');
+        render(<RobotScreen />);
+        expect(singingOf()).toBe('false');
+      });
+
+      it('Details gets the same answer', () => {
+        seed('details');
+        layTune([{ id: 's1', sings: true }]);
+        render(<RobotScreen />);
+        expect(screen.getByTestId('composition-stub').getAttribute('data-half')).toBe('details');
+        expect(singingOf()).toBe('true');
+      });
+
+      it('false with no song laid', () => {
+        seed();
+        render(<RobotScreen />);
+        expect(singingOf()).toBe('false');
+      });
+
+      it('the next section laid with another singer flips the dim on the open screen', () => {
+        seed();
+        layTune([{ id: 's1', sings: true }]);
+        render(<RobotScreen />);
+        expect(singingOf()).toBe('true');
+        layTune([{ id: 's2', sings: true }]);
+        expect(singingOf()).toBe('false');
+        layTune([{ id: 's1', sings: true }]);
+        expect(singingOf()).toBe('true');
       });
     });
 
