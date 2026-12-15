@@ -2119,7 +2119,7 @@ From `main` once slice 1 is on it and Gate T has passed.
   and a robot is out on 3.3 % of bars. Gates: `build:types` and `lint` clean (0 errors, the same 4 warnings); no code
   changed.
 
-- [ ] **Task 47: the browser looks**
+- [x] **Task 47: the browser looks**
 
   **Description:** On the dev server with `?debug`, on Kryndara (spec §5.3, "after `singers`"): a song through its
   casting, with `pin=cast:three` to be sure of three; a second voice seen to arrive (it undocks the bar before its
@@ -2130,18 +2130,32 @@ From `main` once slice 1 is on it and Gate T has passed.
   **Proof:** Look — each, what was seen in Results.
 
   **Acceptance criteria:**
-  - [ ] Each look above done and recorded, or flagged for him by name.
-  - [ ] The note reads right at the narrowest screen the console supports and with reduced motion on (the dim is a
+  - [x] Each look above done and recorded, or flagged for him by name.
+  - [x] The note reads right at the narrowest screen the console supports and with reduced motion on (the dim is a
         state, not an animation).
 
   **Verification:**
-  - [ ] The looks above, recorded in Results under "Gate S, singers".
+  - [x] The looks above, recorded in Results under "Gate S, singers".
 
   **Dependencies:** Tasks 41, 43.
 
   **Files:** none (Results in this plan)
 
   **Estimated scope:** XS
+
+  **Done (2026-12-15), on `feature/singer-cast`:** the looks, no code. Recorded under "Gate S, singers", "The looks", in
+  Results. Seen: `pin=cast:three` lays two voices in a song with no bridge and all three in Kryndara's song 2 (robots
+  2, 5 and 7), never more than two out at once, which is §1.11 and answers Task 46's open question; a second voice
+  undocks the bar before its section, is recalled the lead before its exit, and lands home on the bar line; the seven
+  controls dim with their values kept while it sings and are live again when the section sings nothing, with the note
+  above them, at 1280 px and at 320 px with reduced motion on and off (the note wraps to two lines, nothing clipped);
+  under all 14 themes the three singers' attacks are at or under the theme's cap and the fourth freelancer and the
+  members keep the theme's draw; a save under Float has `robotOverrides: {}` and its load gives the same sounds, in
+  the page and after a reload. No console error; the "AudioContext suspended" warning on a paused world's theme click
+  is on `main` too (7 of 14 clicks) and comes more often here (11 of 14), not looked into. Flagged for him: the ear,
+  the picture of the world, a click on the robot's card, the dim's words, and a singer edited by hand then saved. The
+  attack was read from the store the readout binds to, not off the screen's readout. Gates: no code or file but this
+  plan changed; `main`'s worktree and both dev servers are removed.
 
 - [ ] **Task 48: the docs — who sings**
 
@@ -3387,6 +3401,82 @@ spike) ran 306 to 1,326 µs on either side and is the run's noise. Worked sums:
 **Gates for the task:** no code or file but this plan changed; `main`'s worktree (a junction on `node_modules`) is
 removed. The song-run and busy-run output kept in the session's scratchpad (`songs-main.txt`, `songs-branch.txt`,
 `busy-main.txt`, `busy-branch.txt`, `tunes-main.txt`), not in the repo.
+
+**The looks** (Task 47; 2026-12-15, on 00e4f500, `feature/singer-cast`). Headless Chrome on the dev server
+(`npx vite --port 5201`), audio muted, driven by scratchpad probes on `scripts/perf/cdp-lib.mjs`'s `withChrome` (not in
+the repo): a sampler on the page's own stores (`useLocaleStore`'s `song.section.singers`, each robot's `docking`) and
+`onRobotNote` for each measure's notes, the real buttons clicked for Power, the Probes tile, the theme row and Save, the
+store call for the robot picked (`selectRobot`, not the card). Kryndara (`?seed=kr1nd4ra&x=12&y=68`) plays at 89 BPM, a
+hold of 2. `main` (700673c6) was run in a scratch worktree for the one comparison below, then removed.
+
+- **A song through its casting.** `pin=cast:three` on the opener (song 0) lays **two** voices, not three: the opener has
+  no bridge, and the bridge singer's spell is the bridge (§1.11). The main singer, robot 2, is out the whole song and
+  sings the verse (m48 to 77). The chorus singer, robot 5, is laid for the choruses and the connector after each
+  (m16 to 47, m78 on) and sings the chorus's tune from m20. Songs 1, 3 and 4 of the same pin (`song:n`) have no bridge
+  either; **song 2 has one, and plays all three**: robot 2 (main, out all song, sings the verse m16 to 39), robot 5
+  (chorus, m44 to 67 and m84 on) and robot 7 (bridge, m68 to 83, singing it). No bar of any run had more than two out,
+  as §1.11 has it (the chorus and bridge spells do not overlap): **this answers Task 46's open question** (111 songs
+  cast three, no bar with three out), by design, not a fault.
+- **A second voice arrives and goes home.** Per measure, from the docking letters: the chorus singer is `undocking`
+  at m15 (opener) and m43 (song 2), the bar before its chorus at m16 and m44, `active` through it, `recalled` at m38
+  (opener) and m62 (song 2) (the lead before its exit, still out and heard), and `docked` at m68 (song 2; song 1's
+  chorus singer lands at m84 the same way). The bridge singer is `undocking` at m67, `active` m68 to 81, `recalled`
+  m82, `docked` m84 (and the chorus singer is already undocking again at m83 for the chorus at m84). The tune is
+  sung from the section's first bar: robot 5 plays 1 to 4 notes a bar over m44 to 67 and robot 7 1 to 3 over m68 to
+  72 (the bars read). The main singer plays its own 4 a bar under the chorus
+  singer's tune (the other voices keep their own melodies, as designed), and 2 or fewer a bar over the verse after
+  its first.
+- **The dim, and live again.** Picked robot 5 (Solar Tide) in the opener's chorus: on Composition, Rhythm & Melody
+  tab, **Note Density 95, Phrase Length 1, Pitch Repeat Chance 41, Note Variance 1, Max Intensity 14 are dimmed**; on
+  Details, **Rests 7 and Accents 22 are dimmed**; Octave Min 3, Octave Max 5 and Click Track are live; the note ("This
+  probe is singing the song’s tune, so its own melody is resting", `role="note"`) is above the controls. The next
+  section sings nothing (m44, 4 bars): the same seven controls are live with the same values (95, 1, 41, 1, 14, 7, 22)
+  and the note is gone. **The robot was recalled at m38 and still dimmed to the section's end**, as Task 42 has it (the
+  laid section alone).
+- **The narrowest screen, and reduced motion.** At 1280 px the note is 596 × 26 px on one line. At **320 px** (the phone
+  shell's floor, `docs/intent/layout-rework.md`), opening on the chorus (`pin=cast:three,section:2`), with reduced
+  motion on (`prefers-reduced-motion: reduce`) and with it off, the same seven controls dim and keep their values and
+  the same readings come back when the section stops; the note wraps to two lines in 248 × 44 px, `scrollWidth` equals
+  `clientWidth`, and the page does not scroll sideways (document 320 px wide). Seen in screenshots taken without
+  `?debug`, which otherwise covers the note at 320 px (the HUD, a dev overlay). The dim is a state (the `disabled`
+  attribute), there is no motion on it to reduce.
+- **A theme change on the off screen.** The Trace Type row clicked through all 14 themes on the paused world (the real
+  buttons; the roster re-derived in place), the singers (robots 2, 5 and 7, the first three with no company) read
+  off their ADSR attack and held against `singerAttackCap(resolveBands(theme, {}).bpm)`: **all three are at or under
+  the cap under every theme.** Singers' attacks, in s (cap): Classic 0.140 · 0.139 · 0.167 (0.375); Float 0.370 · 0.369 ·
+  0.384 (0.5); Anchor 0.015 ×3 (0.375); Shatter 0.015 ×3 (0.4286); Undertow 0.261 · 0.260 · 0.274 (0.375); Trench
+  0.242 · 0.240 · 0.289 (0.6667); Tidepool 0.017 ×3 (0.5); Floe 0.516 · 0.516 · 0.519 (0.5455); Thicket and Beacon as
+  Classic (0.375); Wreck 0.170 · 0.169 · 0.203 (0.4615); Open Water 0.149 · 0.148 · 0.177 (0.4); Vent Field 0.020 ·
+  0.020 · 0.021 (0.48); Polar Low 0.017 ×3 (0.375). **The fourth freelancer keeps the theme's own draw** (robot 9:
+  Classic 1.898, Trench 1.898, Floe 1.449, Float 0.774), and so do the company members (Classic's slowest 1.151).
+- **A save and a load with the same sounds.** Float picked, Save Current clicked: the payload has `theme: "float"` and
+  **`robotOverrides: {}`** (nothing about the singers is saved), then Classic picked (the singers back to 0.140 · 0.139
+  · 0.166), then the saved row picked: the world reads Float again, singers 0.370 · 0.369 · 0.384. Every robot's
+  `audioAttributes`, octave range, rhythm and melody fields, sends and melody notes were compared field by field
+  against the Float world before the save: none differs, in the same page and again after a full page reload and the
+  same pick. Left out of the comparison, each read as not a sound of the save: every melody event's `id` (a fresh uuid
+  at each generation) and each layer's `gain` and `detune`, which differ only against a snapshot taken after a power
+  cycle (the LFOs had moved them) and read the seeded value on a cold load (not proved apart).
+- **Console.** No error in any run (headless runs of 100 to 330 s on Kryndara, its songs 0 to 4, the 14 theme
+  clicks and the loads). Warnings: Tone's "Events scheduled inside of scheduled callbacks…", once a power-on, as on `main`
+  (seen since 2026-11-12); and **"The AudioContext is "suspended"…" on theme clicks in the paused world**: 11 of 14
+  clicks on this branch against 7 of 14 on `main`, the same clicks, the count the same on two runs each. A warning on
+  `main` too, and not an error; why the branch gives it on four more clicks is not looked into (more robots' fields
+  move on a theme change now that three singers are narrowed, so more writes reach the suspended context: a guess).
+
+Not looked at, for him by name:
+
+- **The ear.** Nothing was heard (muted). Whether a second voice arriving reads as an event, whether a tune is
+  swallowed on an untouched world, and whether the band reads thin without its singers is Gate S's listen.
+- **The picture.** No screenshot of the world itself (the robots, the note cloud): only the Probes screen at 1280 and
+  320 px. The `?debug` overlay has no line for the singers yet (the sings line is slice 3, Task 55).
+- **The attack readout on the screen.** The singers' attacks were read from the store value the readout binds to
+  (`audioAttributes.adsr.attack`), not off the Envelope tab's readout.
+- **A pointer on the robot's card.** The robot was selected through the store (`selectRobot`) with the Probes tile
+  open, as Task 24 moved the tempo through the store, not by a click on its card.
+- **The dim's words.** A stand-in (Task 43); they are his.
+- **A singer edited by hand, saved and loaded** (a `robotOverrides` entry for a singer), and **worlds of one freelancer
+  and of none** in the browser (Task 41's tests hold them).
 
 ## Risks and Mitigations
 
