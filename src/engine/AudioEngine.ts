@@ -14,9 +14,9 @@ import { GLOBAL_LFO_TARGET_IDS, type RobotLfoTargetId } from '../types/lfo';
 import { ROBOT_SENDS, isRoomSendKey, recordByEngineKey, robotSendLevels, type SendEngineKey } from '../data/robotSends';
 import { stepInPalette } from './harmonySystem';
 import { chordAt, songOf, songPlace, stepSong } from './songForm';
-import { sungBarsOn } from './songSingers';
+import { partsOn, sungBarsOn } from './songSingers';
 import { developmentOptionsOf } from './melodyDevelopment';
-import type { SongState } from '../types/song';
+import type { Song, SongState } from '../types/song';
 import { resetBeatClock, initBeatClock, positionAt, getTickSeconds, type MusicPosition } from './beatClock';
 import { MIN_LEAD, MAX_POLYPHONY, FILTER_RAMP_SECONDS, PERFORMANCE_MIN, PERFORMANCE_MAX, HUMANIZE_MIN_MS, HUMANIZE_MAX_MS, MIN_SOUNDING_SECONDS, CUT_RELEASE_SECONDS, NOTE_LATENCY_MAX_SECONDS, STATION_FADE_RECOVER_SECONDS, DEFAULT_NOTE_OCTAVE, JOURNEY_BUSY_ACCENT_GAIN, JOURNEY_BUSY_LENGTH_CUT, JOURNEY_CALM_VELOCITY_CUT } from '../constants';
 import { emitRobotNote, getNotePreviewSeconds, hasRobotNoteListener } from './noteEvents';
@@ -1014,12 +1014,12 @@ function sungOnMeasure(
   measure: number,
   at: SongState,
   place: number,
+  song: Song,
   parts: ReadonlyMap<string, Part>,
   seats: ReadonlyMap<string, Seat>,
   world: ActiveWorld
 ): ReadonlyMap<string, SungBar> {
   if (at.section.singers.length === 0 && seats.size === 0) return NO_SUNG;
-  const song = songOf(world.worldKey, at.songIndex, getSongPin(), currentSongBands());
   const bpmTop = getBand('bpm').max;
   const roster = world.roster.map((robot) => ({
     id: robot.id,
@@ -1051,16 +1051,22 @@ function readOn(measure: number, world: ActiveWorld): MeasureRead {
   if (!read) {
     const at = sectionOn(measure, world);
     const place = at ? songPlace(world.worldKey, at.songIndex) : 0;
-    const parts = at ? partsAt(at.section, measure) : NO_PARTS;
+    // The song as the chords read it: the room rule needs its tune to know a sung bar (THE_SINGER §1.15).
+    const song = at ? songOf(world.worldKey, at.songIndex, getSongPin(), currentSongBands()) : undefined;
+    // Every robot's part with the room rule applied: the group in front held to as written on a sung bar, no gain written.
+    const parts = at && song ? partsOn({ worldKey: world.worldKey, place, song }, at.section, measure) : NO_PARTS;
     // A group behind laid on its members' own melodies has no seats (HOW_BUSY §1.8, Task 27).
     const seats = seatsAt(world.roster, at ? ownIds(at.section) : undefined);
+    // The tune follows the group in front's fullness from before the hold (§1.7). A laid singer's part already does;
+    // with none laid the lead that sings is of the group in front, whose part is held, so its tune reads the open one.
+    const tuneParts = at && at.section.singers.length === 0 ? partsAt(at.section, measure) : parts;
     read = {
       seats,
       parts,
       place,
       share: at ? songShareOn(at.section, measure) : FULL_SHARE,
       // The singers' bars are developed by the parts' fullness (THE_SINGER Task 40); with none laid, the first lead sings (Task 41).
-      sung: at ? sungOnMeasure(measure, at, place, parts, seats, world) : NO_SUNG,
+      sung: at && song ? sungOnMeasure(measure, at, place, song, tuneParts, seats, world) : NO_SUNG,
     };
     if (readsForMeasure.size >= READS_KEPT) readsForMeasure.delete(readsForMeasure.keys().next().value!);
     readsForMeasure.set(measure, read);

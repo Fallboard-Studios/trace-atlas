@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { formatBusyReport, simPlayersOf, tallyBusyRun, type BusyPlayer } from './busyRun';
-import { simNoiseMap, type SongSimFrame, type SongSimWorld } from './lifecycleSim';
+import { percentile, simNoiseMap, type SongSimFrame, type SongSimWorld } from './lifecycleSim';
 import { generateCompositionSeed, generateRobotRosterBaseline } from './spawnSystem';
 import { songMapOf } from '../engine/songMap';
 import { partsAt } from '../engine/sectionGroups';
 import { songOf, songPlace } from '../engine/songForm';
-import { sungBarsOn } from '../engine/songSingers';
+import { isSungBar, partsOn, sungBarsOn } from '../engine/songSingers';
+import { FULLNESS_AS_WRITTEN } from '../constants';
 import { developmentFloor } from '../engine/melodyDevelopment';
 import { composeRobotMelody } from '../engine/regenerateMelody';
 import { getBand } from '../data/bands/loadingContext';
@@ -510,28 +511,38 @@ describe('tallyBusyRun: the singers (THE_SINGER Task 45)', () => {
     tallyBusyRun([world], BANDS, PLAYERS).notes.flatMap((bracket) => (bracket.notes.count > 0 ? [[bracket.notes.count, bracket.notes.least, bracket.notes.most]] : []));
 
   it('counts a singer on its own melody as the group in front s fullness plays it, with its group s notes', () => {
-    // Every hand-laid robot plays the four quarters (Max Intensity 4): 5 notes at the verse's 40, 6 at the chorus's 60.
-    // With no singer tune-singing, x1, x2 and x3 play their own melodies at that fullness. The verse's bars: s1 and s2
-    // and x1, 15; the chorus's bars 4 and 5: s1 to s4 and x1, 30; bar 6: s1 to s4, x1, x2 and x3, 42; bar 7: s1 to s4,
-    // x2 and x3, 36.
+    // Every hand-laid robot plays the four quarters (Max Intensity 4): 5 notes at the verse's 40, 6 at the chorus's 60,
+    // and 4 at 25, as written. With no singer tune-singing, x1, x2 and x3 play their own melodies at the group in front's
+    // fullness, not held (THE_SINGER Task 51, Open Question 26). The verse's bars 0 to 2 and the chorus's 4 to 6 are sung
+    // bars, on which the group in front is held to 25: s1 and s2 play 4 each, s1 to s4 4 each. The verse's bars: s1 and
+    // s2 and x1, 13 on a sung bar, 15 on bar 3; the chorus's bars 4 and 5: s1 to s4 and x1, 22; bar 6: s1 to s4, x1, x2
+    // and x3, 34; bar 7, not sung: s1 to s4, x2 and x3, 36.
+    // Re-pinned (Task 51), the group in front held on a sung bar: without singers [4, 10, 10] and [4, 24, 24] are now
+    // [4, 8, 10] and [4, 16, 24] (4 notes each on a sung bar, where it was 5 and 6); on their own [4, 15, 15] and
+    // [4, 30, 42] are now [4, 13, 15] and [4, 22, 36].
     const own = resung(S, (section) => section.singers.map(({ sings: _sings, ...rest }) => rest));
     expect(notesOfBrackets(withoutSingers(S))).toEqual([
-      [4, 10, 10],
-      [4, 24, 24],
+      [4, 8, 10],
+      [4, 16, 24],
     ]);
     expect(notesOfBrackets(own)).toEqual([
-      [4, 15, 15],
-      [4, 30, 42],
+      [4, 13, 15],
+      [4, 22, 36],
     ]);
   });
 
   it('counts the tune s singer by the tune s bar it plays, not by its own melody', () => {
-    // The verse's bars: s1 and s2 at 5 each, and the tune's bar for x1 as sungBarsOn reads it, the oracle here.
+    // The verse's bars: s1 and s2 at 4 each on a sung bar (bars 0 to 2, held to 25: THE_SINGER Task 51) and at 5 each on
+    // bar 3, and the tune's bar for x1 as sungBarsOn reads it, the oracle here: the tune follows the group in front's
+    // fullness from before the hold, so it reads partsAt as it is written.
+    const world = { worldKey: '6:7', place: songPlace('6:7', 0), song: S.songs[0] };
     const section = S.frames[0].song.section;
-    const sung = [0, 1, 2, 3].map((m) => sungBarsOn({ worldKey: '6:7', place: songPlace('6:7', 0), song: S.songs[0] }, section, m, partsAt(section, m), [{ id: 'x1', floor: 1 }]).get('x1')?.length);
+    const sung = [0, 1, 2, 3].map((m) => sungBarsOn(world, section, m, partsAt(section, m), [{ id: 'x1', floor: 1 }]).get('x1')?.length);
     expect(sung.every((n) => n !== undefined && n > 0)).toBe(true);
+    const bar = (m: number) => (isSungBar(world, section, m) ? 2 * 4 : 2 * 5) + sung[m]!;
+    expect([0, 1, 2].every((m) => isSungBar(world, section, m)) && !isSungBar(world, section, 3), 'precondition: bars 0 to 2 are sung, bar 3 is not').toBe(true);
     const [verse] = notesOfBrackets(S);
-    expect(verse).toEqual([4, 10 + Math.min(...(sung as number[])), 10 + Math.max(...(sung as number[]))]);
+    expect(verse).toEqual([4, Math.min(...[0, 1, 2, 3].map(bar)), Math.max(...[0, 1, 2, 3].map(bar))]);
   });
 
   it('counts the bars on which the tune s singer does not sound on the phone, at 4 and at 8', () => {
@@ -765,5 +776,39 @@ describe('tallyBusyRun: the shares and the tempo', () => {
   it('throws on worlds at two tempos, and on none, as tallySongRun does', () => {
     expect(() => tallyBusyRun([A, { ...B, bpm: 100 }], BANDS, PLAYERS)).toThrow(/tempo/);
     expect(() => tallyBusyRun([], BANDS, PLAYERS)).toThrow(/no worlds/);
+  });
+});
+
+// THE_SINGER Task 51 (docs/specs/THE_SINGER.md §1.15): the run reads a bar's parts through partsOn, as the engine does,
+// so on a sung bar the group in front is at 25 at the most in the run too. World S's song is a real verse and chorus,
+// so it has a tune and sung bars; its group in front is alone, so its fullness is the bar's rating (40, then 60).
+describe('tallyBusyRun: the room rule (THE_SINGER Task 51)', () => {
+  const world = { worldKey: '6:7', place: songPlace('6:7', 0), song: S.songs[0] };
+  const bars = [0, 1, 2, 3, 4, 5, 6, 7];
+  const sectionOn = (m: number) => S.frames.find((frame) => frame.measure === m)!.song.section;
+  const front = (m: number) => partsOn(world, sectionOn(m), m).get('s1')!.fullness;
+  const written = (m: number) => partsAt(sectionOn(m), m).get('s1')!.fullness;
+
+  it('has bars held to as written and bars not, so that what follows is not vacuous', () => {
+    const held = bars.filter((m) => isSungBar(world, sectionOn(m), m));
+    expect(held.length).toBeGreaterThan(0);
+    expect(held.length).toBeLessThan(bars.length);
+    for (const m of held) expect(written(m), `m${m} is busier than as written`).toBeGreaterThan(FULLNESS_AS_WRITTEN);
+  });
+
+  it("spreads the group in front's fullness as the engine reads it: held on a sung bar, its own on any other", () => {
+    const values = bars.map(front);
+    expect(values.some((v, m) => v !== written(m)), 'precondition: the rule moves a bar').toBe(true);
+    expect(tallyBusyRun([S], BANDS, PLAYERS).thin.fullness).toEqual({
+      count: 8,
+      least: percentile(values, 0),
+      median: percentile(values, 50),
+      most: percentile(values, 100),
+    });
+  });
+
+  it('counts the first bar of a song at the fullness it is held to, when it is a sung bar', () => {
+    const first = tallyBusyRun([S], BANDS, PLAYERS).thin.firstBar;
+    expect(first).toEqual({ count: 1, least: front(0), median: front(0), most: front(0) });
   });
 });

@@ -1459,3 +1459,24 @@ describe('Task 50: partsOn', () => {
     }
   });
 });
+
+describe('Task 51: a section with no roles has no tune', () => {
+  // A hand-laid song (the busy run's fixtures) has sections that play no chords: there is nothing to write a tune from, so
+  // the section sings nothing and its bars are the band's, rather than the tune maker failing on an empty progression.
+  const bare = { key: 'C' as KeyName, roles: [] as string[] };
+  const song = songWith(
+    { ...sectionOf('verse', bare, 2), chords: [] },
+    { ...sectionOf('chorus', bare, 2), chords: [] }
+  );
+
+  it('writes no tune for a type whose written progression has no roles, and the others as ever', () => {
+    expect(songTunes(WORLD, PLACE, song)).toEqual({});
+    const mixed = songWith({ ...sectionOf('verse', bare, 2), chords: [] }, sectionOf('chorus', CHORUS, 2));
+    expect(Object.keys(songTunes(WORLD, PLACE, mixed))).toEqual(['chorus']);
+  });
+
+  it('has no sung bar', () => {
+    expect(sectionTune(WORLD, PLACE, song, 0)).toBeUndefined();
+    expect(isSungBar({ worldKey: WORLD, place: PLACE, song }, { index: 0, start: 0, hold: 1 }, 0)).toBe(false);
+  });
+});

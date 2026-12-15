@@ -12,7 +12,9 @@ import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
 import { chordAt, openSong, songOf, stepSong } from '../../engine/songForm';
 import { outOn, songShareOn } from '../../engine/sectionGroups';
 import { parseWritten } from '../../engine/chordWalk';
-import type { LaidGroup, SongPin, SongSection, SongState } from '../../types/song';
+import { isSungBar, sectionTune } from '../../engine/songSingers';
+import { worldKeyOf } from '../../utils/worldKey';
+import type { LaidGroup, LaidSection, SongPin, SongSection, SongState } from '../../types/song';
 
 // ========================================
 // HELPERS
@@ -921,9 +923,15 @@ describe('buildHudLines — the busy line (HOW_BUSY Task 31)', () => {
     robot('f', 'Solar Tide'),
   ];
   const whole = (ids: string[], weight: number, extra: Partial<LaidGroup> = {}): LaidGroup => ({ ids, from: 200, to: 215, weight, ...extra });
+  // These pin the song's fullness arithmetic (HOW_BUSY §1.6), not the room rule (THE_SINGER Task 51, which holds the
+  // group in front on a sung bar and has its own tests below), so they are laid in the song's first section that sings
+  // nothing: the line reads the real song at world 0,0, whose section 0 has a tune.
+  const key00 = worldKeyOf({ x: 0, y: 0 });
+  const song00 = songOf(key00, 1);
+  const SILENT = song00.sections.findIndex((_, index) => sectionTune(key00, form.songPlace(key00, 1), song00, index) === undefined);
   const songWith = (groups: LaidGroup[], map = [48, 48]): SongState => ({
     songIndex: 1,
-    section: { index: 0, start: 200, bars: 16, hold: 2, map, take: 1, groups, singers: [] },
+    section: { index: SILENT, start: 200, bars: 16, hold: 2, map, take: 1, groups, singers: [] },
   });
   // `null` for no roster: a default parameter would turn an explicit undefined back into the roster.
   const busyOf = (song: SongState | undefined, measure: number | undefined, robots: typeof roster | null = roster) =>
@@ -1010,5 +1018,72 @@ describe('buildHudLines — the busy line (HOW_BUSY Task 31)', () => {
     const onOwn = songWith([whole(['c', 'd'], 2), whole(['a', 'b'], 1, { own: true }), whole(['e', 'f'], 1)]);
     expect(seatsOf(bySeat)).toEqual(['seats Solar Seeker L · Tidal Pilot 2 | Glass Pilot L · Null Nomad 2']);
     expect(seatsOf(onOwn)).toEqual(['seats Glass Pilot L · Null Nomad 2']);
+  });
+});
+
+// THE_SINGER Task 51 (docs/specs/THE_SINGER.md §1.15): on a sung bar the group in front is held to as written, and the
+// busy line marks it `room` whether or not its number moved. The world and its song are the real ones at the key the
+// line reads them in; the sung bars are found with isSungBar, not worked out here.
+describe('buildHudLines — the busy line room mark (THE_SINGER Task 51)', () => {
+  const at00 = { seed: 'bravo', x: 0, y: 0 };
+  const worldKey = worldKeyOf({ x: 0, y: 0 });
+  const SONG_INDEX = 1;
+  const START = 200;
+  const BARS = 24;
+  const OUT = { docking: 'active', activity: 'working' } as const;
+  const robots = [
+    { id: 'a', name: 'Solar Seeker', ...OUT },
+    { id: 'b', name: 'Glass Pilot', ...OUT },
+  ];
+  const song = songOf(worldKey, SONG_INDEX);
+  const place = form.songPlace(worldKey, SONG_INDEX);
+  const world = { worldKey, place, song };
+  const tuned = song.sections.findIndex((_, index) => sectionTune(worldKey, place, song, index) !== undefined);
+  const silent = song.sections.findIndex((_, index) => sectionTune(worldKey, place, song, index) === undefined);
+
+  const laid = (index: number, groups: LaidGroup[]): LaidSection => ({ index, start: START, bars: BARS, hold: 2, map: [60, 60], take: 1, groups, singers: [] });
+  const front = (): LaidGroup => ({ ids: ['a'], from: START, to: START + BARS - 1, weight: 1 });
+  const behind = (): LaidGroup => ({ ids: ['b'], from: START, to: START + BARS - 1, weight: 1 });
+  const busyOf = (section: LaidSection, measure: number) =>
+    buildHudLines(snap(), { ...at00, song: { songIndex: SONG_INDEX, section }, measure, robots }, 0).filter((l) => l.startsWith('busy'));
+  const measures = Array.from({ length: BARS }, (_, k) => START + k);
+
+  it('the song has a section with a tune and one without, each with bars to read', () => {
+    expect(tuned).toBeGreaterThanOrEqual(0);
+    expect(silent).toBeGreaterThanOrEqual(0);
+    const section = laid(tuned, [front()]);
+    expect(measures.some((m) => isSungBar(world, section, m))).toBe(true);
+    expect(measures.some((m) => !isSungBar(world, section, m))).toBe(true);
+  });
+
+  it('marks the group in front room on a sung bar, at the number it is held to', () => {
+    const section = laid(tuned, [front()]);
+    const sungBars = measures.filter((m) => isSungBar(world, section, m));
+    for (const measure of sungBars) expect(busyOf(section, measure), `m${measure}`).toEqual(['busy 60 · Solar Seeker 25 room']);
+  });
+
+  it('marks nothing on a bar the band has to itself, the breath among them', () => {
+    const section = laid(tuned, [front()]);
+    const open = measures.filter((m) => !isSungBar(world, section, m));
+    for (const measure of open) expect(busyOf(section, measure), `m${measure}`).toEqual(['busy 60 · Solar Seeker 60']);
+  });
+
+  it('marks the group in front and no other on a sung bar; the group behind keeps its number', () => {
+    // 48 shared 2 : 1 is 32 and 16: the group in front is held to 25, the group behind is not.
+    const section = { ...laid(tuned, [{ ...front(), weight: 2 }, behind()]), map: [48, 48] };
+    const measure = measures.find((m) => isSungBar(world, section, m))!;
+    expect(busyOf(section, measure)).toEqual(['busy 48 · Solar Seeker 25 room · Glass Pilot 16']);
+  });
+
+  it('marks the group in front whether or not its number moved: a group already at 25 or under', () => {
+    const section = { ...laid(tuned, [front(), behind()]), map: [30, 30] };
+    const measure = measures.find((m) => isSungBar(world, section, m))!;
+    // 30 shared 1 : 1 is 15 and 15; neither is raised to 25, and the group in front is marked all the same.
+    expect(busyOf(section, measure)).toEqual(['busy 30 · Solar Seeker 15 room · Glass Pilot 15']);
+  });
+
+  it('marks nothing in a section that sings nothing, on any bar', () => {
+    const section = laid(silent, [front()]);
+    for (const measure of measures) expect(busyOf(section, measure), `m${measure}`).toEqual(['busy 60 · Solar Seeker 60']);
   });
 });

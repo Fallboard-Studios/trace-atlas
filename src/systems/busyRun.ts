@@ -6,7 +6,7 @@
 // clock, no BeatClock, no Tone.
 import { AUDIO_LOAD_PRESETS, BEATS_PER_MEASURE, FULLNESS_AS_WRITTEN, SPELL_EDGE_SECONDS, SPELL_MIN_SECONDS } from '../constants';
 import { songPlace } from '../engine/songForm';
-import { sungBarsOn } from '../engine/songSingers';
+import { partsOn, sungBarsOn, type SungWorld } from '../engine/songSingers';
 import { ratingAt, songMapOf } from '../engine/songMap';
 import { BRACKET_TOPS, barsFor, bracketFloor, bracketOf, groupsOutOn, outOn, partsAt, placeInBracket, singersOutOn } from '../engine/sectionGroups';
 import { calmLimit, developMelody, developmentFloor, positionAtFullness, type DevelopmentOptions } from '../engine/melodyDevelopment';
@@ -180,17 +180,18 @@ const barsOf = (section: LaidSection): number[] => Array.from({ length: section.
 /** The average of `values`, 0 for none. */
 const mean = (values: readonly number[]): number => (values.length > 0 ? values.reduce((total, v) => total + v, 0) / values.length : 0);
 
-/** Each group out on `measure` with its fullness (§1.6), in laid order: read off its first robot's part. The singers
- *  are laid beside the groups, never inside one (THE_SINGER Task 37, `dealtRoster`), so their parts do not touch a
- *  group's read. */
-function groupFullnessOn(section: LaidSection, measure: number): { group: LaidGroup; fullness: number }[] {
-  const parts = partsAt(section, measure);
+/** Each group out on `measure` with its fullness (§1.6), in laid order: read off its first robot's part, through
+ *  `partsOn` as the engine reads it, so the group in front is held to as written on a sung bar (THE_SINGER Task 51).
+ *  The singers are laid beside the groups, never inside one (THE_SINGER Task 37, `dealtRoster`), so their parts do not
+ *  touch a group's read. */
+function groupFullnessOn(room: SungWorld, section: LaidSection, measure: number): { group: LaidGroup; fullness: number }[] {
+  const parts = partsOn(room, section, measure);
   return groupsOutOn(section, measure).map((group) => ({ group, fullness: parts.get(group.ids[0])?.fullness ?? 0 }));
 }
 
 /** The groups out on `measure` added together (§1.6): each group's fullness once. */
-const totalFullnessOn = (section: LaidSection, measure: number): number =>
-  groupFullnessOn(section, measure).reduce((total, { fullness }) => total + fullness, 0);
+const totalFullnessOn = (room: SungWorld, section: LaidSection, measure: number): number =>
+  groupFullnessOn(room, section, measure).reduce((total, { fullness }) => total + fullness, 0);
 
 /** The Robot Load presets' caps on robots sounding, Light first. */
 const PRESET_CAPS: readonly number[] = Object.values(AUDIO_LOAD_PRESETS).map((load) => robotLoadToLimits(load).maxAudibleRobots);
@@ -326,6 +327,8 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
     for (const { songIndex, song, sections } of wholeSongs) {
       songCount++;
       const typeOf = (section: LaidSection) => song.sections[section.index].type;
+      // The song as the room rule reads it (THE_SINGER §1.15): a sung bar holds the group in front, as the engine's does.
+      const room: SungWorld = { worldKey, place: songPlace(worldKey, songIndex), song };
 
       // The song map.
       const map = songMapOf(worldKey, songPlace(worldKey, songIndex), bands);
@@ -343,7 +346,7 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
       if (choruses.length >= 2) {
         const [a, b] = [choruses[0], choruses[choruses.length - 1]];
         const rating = (s: LaidSection) => mean(barsOf(s).map((m) => ratingAt(s, m)!));
-        const fullness = (s: LaidSection) => mean(barsOf(s).map((m) => totalFullnessOn(s, m)));
+        const fullness = (s: LaidSection) => mean(barsOf(s).map((m) => totalFullnessOn(room, s, m)));
         rise.songs++;
         if (rating(b) > rating(a)) rise.higherRating++;
         if (fullness(b) > fullness(a)) rise.fuller++;
@@ -362,7 +365,7 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
       let songWritten = 0;
       for (const section of sections) {
         for (const m of barsOf(section)) {
-          const out = groupFullnessOn(section, m);
+          const out = groupFullnessOn(room, section, m);
           groupBars[out.length - 1]++;
           // A robot laid for two casts is one singer; three casts (main, chorus, bridge) at the most.
           const singing = new Set(singersOutOn(section, m).map((singer) => singer.id));
@@ -399,8 +402,8 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
             songJoins++;
             if (group.fadeBars) fades++;
             else inAtFull++;
-            const before = new Map(groupFullnessOn(section, group.from - 1).map((was) => [was.group, was.fullness]));
-            for (const now of groupFullnessOn(section, group.from)) {
+            const before = new Map(groupFullnessOn(room, section, group.from - 1).map((was) => [was.group, was.fullness]));
+            for (const now of groupFullnessOn(room, section, group.from)) {
               const was = before.get(now.group);
               if (was !== undefined) (group.fadeBars ? thinning.fades : thinning.inAtFull).push(was - now.fullness);
             }
@@ -422,7 +425,7 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
       }
       joins.push(songJoins);
       leaves.push(songLeaves);
-      firstBars.push(...groupFullnessOn(sections[0], sections[0].start).map(({ fullness }) => fullness));
+      firstBars.push(...groupFullnessOn(room, sections[0], sections[0].start).map(({ fullness }) => fullness));
       written.groupBars += songGroupBars;
       written.atOrOver += songWritten;
       songShares.push(shareOf(songWritten, songGroupBars));

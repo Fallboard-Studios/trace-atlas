@@ -5,8 +5,9 @@ import { formatUptime, peakToDb, STALL_RATE_THRESHOLD } from '../../utils/audioH
 import { effectsLoadToLimits } from '../../utils/audioBudget';
 import { BYPASS_KEYS } from '../../engine/audioEngine/bypassCell';
 import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
-import { chordPlaceIn, songOf } from '../../engine/songForm';
+import { chordPlaceIn, songOf, songPlace } from '../../engine/songForm';
 import { groupsOutOn, outOn, ownIds, partsAt, songShareOn } from '../../engine/sectionGroups';
+import { isSungBar, partsOn, type SungWorld } from '../../engine/songSingers';
 import { ratingAt } from '../../engine/songMap';
 import { worldKeyOf } from '../../utils/worldKey';
 import { seatsAt, type SeatRole } from '../../engine/companySeats';
@@ -138,6 +139,14 @@ function sectionsOf({ song, x, y, pin, bands }: HudWorld): readonly SongSection[
   return songOf(worldKeyOf({ x, y }), song.songIndex, pin, bands).sections;
 }
 
+/** The song `world` is playing as its sung bars are read (THE_SINGER §1.15): the world's key, the song's place in it and
+ *  the song, under the world's pin and in its bands. None without a song or coordinates. */
+function sungWorldOf({ song, x, y, pin, bands }: HudWorld): SungWorld | undefined {
+  if (!song || x === undefined || y === undefined) return undefined;
+  const worldKey = worldKeyOf({ x, y });
+  return { worldKey, place: songPlace(worldKey, song.songIndex), song: songOf(worldKey, song.songIndex, pin, bands) };
+}
+
 /**
  * Where the world is in its setlist, in one line (docs/specs/SONG_FORM.md §7.1 A17): the song's number (0 is the
  * opener), the section's type and its place in the song's shape, the bar in the section, the hold and the robots the
@@ -209,25 +218,34 @@ function chordLine(world: HudWorld): string {
 /**
  * What the song asks for on the bar, in one line (docs/specs/HOW_BUSY.md §1.14, A18), from the locale's laid section
  * as the engine reads it: the rating (`ratingAt`), then each group out on the bar (`groupsOutOn`) by its first robot's
- * name, the group in front first, with its fullness (`partsAt`) rounded, as `busy 58 · Solar Seeker 28 · Glass Pilot
- * 18`. `own` after a group laid on its own melodies that holds a company member (freelancers have no seat to leave, so
+ * name, the group in front first, with its fullness (`partsOn`) rounded, as `busy 58 · Solar Seeker 28 · Glass Pilot
+ * 18`. `room` after the group in front's number on every sung bar (THE_SINGER §1.15), whether or not its number moved:
+ * `Solar Seeker 25 room`, on no other group and on no other bar. `own` after a group laid on its own melodies that holds a company member (freelancers have no seat to leave, so
  * a group of freelancers alone is never marked); `fade k/N` on bar k of a fade in of N bars. With no roster a group is
  * named by its first robot's id. A dash in a gap, with no song or with no measure.
  */
-function busyLine({ song, measure, robots }: HudWorld): string {
+function busyLine(world: HudWorld): string {
+  const { song, measure, robots } = world;
   if (!song || measure === undefined) return `busy ${DASH}`;
   const { section } = song;
   const rating = ratingAt(section, measure);
   if (rating === undefined) return `busy ${DASH}`;
-  const parts = partsAt(section, measure);
+  // The room rule (THE_SINGER §1.15): the song's own bar is read as the engine reads it. With no coordinates there is
+  // no song to read a tune from, so the bar is the band's.
+  const sung = sungWorldOf(world);
+  const room = sung !== undefined && isSungBar(sung, section, measure);
+  const parts = sung ? partsOn(sung, section, measure) : partsAt(section, measure);
+  const front = section.groups[0];
   const byId = new Map((robots ?? []).map((r) => [r.id, r]));
-  const groups = groupsOutOn(section, measure).map(({ ids, own, fadeBars, from }) => {
+  const groups = groupsOutOn(section, measure).map((group) => {
+    const { ids, own, fadeBars, from } = group;
     const [first] = ids;
     const name = byId.get(first)?.name ?? first;
     const fullness = Math.round(parts.get(first)?.fullness ?? 0);
+    const held = room && group === front ? ' room' : '';
     const owned = own && ids.some((id) => byId.get(id)?.companyId !== undefined) ? ' own' : '';
     const fade = fadeBars && measure - from < fadeBars ? ` fade ${measure - from + 1}/${fadeBars}` : '';
-    return `${name} ${fullness}${owned}${fade}`;
+    return `${name} ${fullness}${held}${owned}${fade}`;
   });
   return `busy ${[String(rating), ...groups].join(' · ')}`;
 }

@@ -2309,7 +2309,7 @@ From `main` once slice 2 is on it.
   the literal 25 in `sectionGroups.test.ts` as that file pins Crawford's numbers, an intro test that relies on Task 49).
   `npm run lint` 0 errors (the same 4 warnings) and `npm run build:types` clean.
 
-- [ ] **Task 51: `AudioEngine.ts`, `hudLines.ts`, `busyRun.ts` — the three readers on one rule; the room mark**
+- [x] **Task 51: `AudioEngine.ts`, `hudLines.ts`, `busyRun.ts` — the three readers on one rule; the room mark**
 
   **Description:** The engine's measure read (`readOn`), the `?debug` busy line and the busy run's fullness read
   take their parts from `partsOn` in place of `partsAt`. The busy line marks the group in front on every sung bar,
@@ -2322,25 +2322,47 @@ From `main` once slice 2 is on it.
   sung bar and not on the breath's.
 
   **Acceptance criteria:**
-  - [ ] `AudioEngine.test.ts`: on a sung bar the measure's read has the group in front at 25 or under, and on the
+  - [x] `AudioEngine.test.ts`: on a sung bar the measure's read has the group in front at 25 or under, and on the
         breath's bar at its own; no bus gain is written for it (the levels `takeGroupLevels` writes are the same on
         both bars).
-  - [ ] `hudLines.test.ts`: `room` after the group in front's number on a sung bar, on no other group, and on no
+  - [x] `hudLines.test.ts`: `room` after the group in front's number on a sung bar, on no other group, and on no
         bar of the breath or of a section that sings nothing.
-  - [ ] `busyRun.test.ts`: the run's fullness on a sung bar is the engine's.
-  - [ ] A tune over a group in front at 60 is as busy on a sung bar as the same fullness makes it anywhere.
-  - [ ] The song files pass, each moved pin named.
+  - [x] `busyRun.test.ts`: the run's fullness on a sung bar is the engine's.
+  - [x] A tune over a group in front at 60 is as busy on a sung bar as the same fullness makes it anywhere.
+  - [x] The song files pass, each moved pin named.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/AudioEngine.test.ts src/components/debug/hudLines.test.ts
+  - [x] `npx vitest run src/engine/AudioEngine.test.ts src/components/debug/hudLines.test.ts
         src/systems/busyRun.test.ts` passes; the song files pass.
 
   **Dependencies:** Task 50.
 
   **Files:** `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.test.ts`, `src/components/debug/hudLines.ts`,
-  `src/components/debug/hudLines.test.ts`, `src/systems/busyRun.ts`, `src/systems/busyRun.test.ts`
+  `src/components/debug/hudLines.test.ts`, `src/systems/busyRun.ts`, `src/systems/busyRun.test.ts`, and, for the
+  empty-roles guard below, `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`
 
   **Estimated scope:** M (three call sites and one mark; the pins)
+
+  **Done (2026-12-15), on `feature/singer-room`:** built as written, plus one guard. `readOn` takes its parts from
+  `partsOn`; the tune keeps the group in front's fullness from before the hold: a laid singer's part already is
+  (`singerPartsOn`), and with none laid the lead that sings reads `partsAt` unheld (`tuneParts`; the Task 41 test kills
+  the mutant that reads the held parts). `songOf` moved from `sungOnMeasure` into `readOn` so the room rule and the
+  tune share it (it is memoised). The busy line marks `group === section.groups[0]` ` room` on a sung bar through
+  `partsOn`, with no coordinates a bar is the band's. `groupFullnessOn` and `totalFullnessOn` in `busyRun.ts` take the
+  song's `SungWorld`. Tests: 3 in `AudioEngine.test.ts` ("the group in front makes room on a sung bar"), 1 for the tune at
+  60, 6 in `hudLines.test.ts`, 3 in `busyRun.test.ts`, 2 in `songSingers.test.ts`. Mutants run and killed: every group
+  marked, the mark on every bar (HUD), the lead's tune read from the held parts (engine); the engine and the run without
+  `partsOn` failed RED first. **The guard:** `songTunes` writes no tune for a type whose written progression has no roles
+  (a hand-laid song's; the tune maker threw on it now that the run reads tunes), two tests; real songs never have one.
+  **Pins moved, old to new:** `hudLines.test.ts` busy-line fixtures, `AudioEngine.test.ts` Task 25 fixtures
+  (`songWith`) and `busyRun.test.ts` fixtures moved to the song's first section that sings nothing, so they still pin the
+  fullness arithmetic; the Task 25 `fullnessOf` and the Task 30 `expectAgreed` oracles now read `partsAt` held on
+  `isSungBar`; Task 30's "thins on 111" reads the written parts (bar 110 is held to 25). `busyRun.test.ts` (world S):
+  without singers `[4,10,10]`, `[4,24,24]` to `[4,8,10]`, `[4,16,24]`; on their own melodies `[4,15,15]`, `[4,30,42]` to
+  `[4,13,15]`, `[4,22,36]`; the tune singer's verse row now sums 4 notes a robot on a sung bar. No other song file moved
+  (15 files, 1,726 tests pass). Reviewed once by `task-reviewer`: approve, no must fix; its nits taken: the Files line
+  (above); `songOf` is memoised; the song files were run in full. `npm run lint` 0 errors (the same 4 warnings) and
+  `npm run build:types` clean.
 
 - [ ] **Task 52: `loudnessFloor.ts`, `headroom.ts` — `singerLiftDb`, `SINGER_MARGIN_DB`**
 
