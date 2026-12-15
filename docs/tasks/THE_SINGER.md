@@ -2220,7 +2220,7 @@ From `main` once slice 1 is on it and Gate T has passed.
       song's band does not read thin without its singers. By ear with it: the casting's shares, the dim's note.
 - [ ] What he moves is a strike made on the branch before its PR (a constant or a row; RED first where behaviour
       moves), the sweep rerun, named in Results under "Gate S, singers".
-- [ ] Reviewed with Crawford: his words in Results; his PR; merge before slice 3 branches.
+- [x] Reviewed with Crawford: his words in Results; his PR; merge before slice 3 branches.
 
 ---
 
