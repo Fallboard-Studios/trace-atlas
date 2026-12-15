@@ -22,11 +22,13 @@ and each join between two sections is read and **connected** where it needs it
 colours and the chord before it by the voicing recipe ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)), and each section
 reads **the dial**, the song map at its place, whose band sets how far its walk reaches, its colours, how far its key
 moves and how often a join breathes ([The dial](#the-dial)). Roadmap 103, the song's singers
-([spec](specs/THE_SINGER.md), [plan](tasks/THE_SINGER.md)), has built its first slice, `tune`: each song's verse,
-chorus and bridge has a **tune** written to its chords, worked out from the song like everything else here, read on
-paper by the tune sweep and heard only under the pin's `sing` part ([The pin](#the-pin)). Nobody is cast to sing yet;
-how a tune is written and read is in [MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-tune-roadmap-103), its rules on
-[the tune sheet](reference/TUNE_SHEET.md).
+([spec](specs/THE_SINGER.md), [plan](tasks/THE_SINGER.md)), has built two slices. The first, `tune`: each song's verse,
+chorus and bridge has a **tune** written to its chords, worked out from the song like everything else here and read on
+paper by the tune sweep. The second, `cast`: each song draws a **casting** (one voice, two or three) from the world's
+first three freelancers, who sing those tunes and are laid beside the groups with spells of their own
+([The singers](#the-singers-roadmap-103)). How a tune is written and read is in
+[MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-tune-roadmap-103), its rules on [the tune sheet](reference/TUNE_SHEET.md). The
+band making room for a singer, the singer's level and the harmony and counter-melody are later slices.
 
 ```
 the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,          (worked out, never stored)
@@ -52,23 +54,24 @@ the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,   
 | [`src/data/songTables.ts`](../src/data/songTables.ts) | The three tables: `OPENER` and `SHAPES`, `CAST_ROWS`, and `MAP_ROWS` (`MapRow`: each section type's lean and tilt). Ids, section types and ratings only |
 | [`src/data/chordRoles.ts`](../src/data/chordRoles.ts) | The roles table (roadmap 102): `ROLES` (`Role`: its name, degree, quality, distance, sections, `next` and `ends`), `KEYS` (`KeyName`), `Quality`, `DialBand`, `DrawnType`, `roleOf` |
 | [`src/engine/chordWalk.ts`](../src/engine/chordWalk.ts) | The walk, pure (roadmap 102): `keyMove`, `fifthsBetween`, `sharesChord`, `chordsOf`, `walkOf`, `parseWritten`, `whereOf`, `labelOf`, `pinFormOf`, `concrete` (`Concrete`), `roleIn`, `movesDirect`, `connectorOf` (`Connector`), `breathOf`, `connectorTypeOf`, `pick` |
-| [`src/engine/songForm.ts`](../src/engine/songForm.ts) | The form, pure: `SongEnv`, `holdFor`, `passChoices` (songWalks.ts's), `endingPasses`, `sectionBars`, `gapBars`, `songOf`, `pinFaults`, `setlistSize`, `songPlace`, `castGroups`, `castOf`, `songGroups`, `openingPlace`, `openSong`, `stepSong`, `forecast`, `chordInSection`, `chordPlaceIn`, `chordAt`; a robot's two moves, `spellOf` (`Spell`), `runEnd` and `entranceOf` |
+| [`src/engine/songForm.ts`](../src/engine/songForm.ts) | The form, pure: `SongEnv`, `holdFor`, `passChoices` (songWalks.ts's), `endingPasses`, `sectionBars`, `gapBars`, `songOf`, `pinFaults`, `setlistSize`, `songPlace`, `castGroups`, `castOf`, `songGroups`, `openingPlace`, `openSong`, `stepSong`, `forecast`, `chordInSection`, `chordPlaceIn`, `chordAt`; a robot's two moves, `spellOf` (`Spell`: a group's spell, else a singer's), `runEnd` and `entranceOf` |
 | [`src/engine/songDial.ts`](../src/engine/songDial.ts) | The dial, pure (roadmap 102): `dialOf`, `bandOf` |
-| [`src/engine/songPin.ts`](../src/engine/songPin.ts) | What the form reads of the pin, pure (roadmap 101, 102): `pinnedWritten`, `pinnedRoll` (`PinnedRoll`), `endingOf`, `pinnedBand`, `pinnedSong`, `pinnedSection`, roadmap 103's `pinnedSinger`, `sectionTypeOf`, `CONNECTOR_TYPES`, `firstShapeFor`, `openingParts` (`OpeningPart`), `openingOrder`, `openingAt` |
+| [`src/engine/songPin.ts`](../src/engine/songPin.ts) | What the form reads of the pin, pure (roadmap 101, 102): `pinnedWritten`, `pinnedRoll` (`PinnedRoll`), `endingOf`, `pinnedBand`, `pinnedSong`, `pinnedSection`, roadmap 103's `pinnedSinger` and `pinnedCast`, `sectionTypeOf`, `CONNECTOR_TYPES`, `firstShapeFor`, `openingParts` (`OpeningPart`), `openingOrder`, `openingAt` |
 | [`src/engine/songWalks.ts`](../src/engine/songWalks.ts) | The walks and the joins, pure (roadmap 102): `passChoices`, `wholeBetween`, `orderDraws`, `backDraws`, `walksFor` (`WalkedType`), `coloursOf`, `DialReading`, `chordOf`, `joined` (`joinBetween`, `SongWhere`), `sectionOf` |
 | [`src/utils/debugParams.ts`](../src/utils/debugParams.ts) | The pin read from the address bar (roadmap 101): `parsePinParam`, `readSongPin`, `getSongPin` |
 | [`src/systems/songListing.ts`](../src/systems/songListing.ts) | Every song of a world on paper, for `?debug`'s console (roadmap 102, Task 40a): `songListing` |
 | [`src/engine/songMap.ts`](../src/engine/songMap.ts) | The maps, pure (roadmap 100): `placeName`, `songMapOf`, `MapSection`, `sectionMapsOf`, `sectionDraws`, `ratingAt` |
-| [`src/engine/sectionGroups.ts`](../src/engine/sectionGroups.ts) | A section's groups, pure (roadmap 100): `groupFullness`, `barsFor`, `TypeRoll`, `typeRollOf`, `GroupsInput`, `layGroups`, `fadeBarsFor`, `groupsOutOn`, `outOn`, `borrowGroups`, `Part`, `partsAt`, `ownIds`, `frontIds`; roadmap 101's `endingGroups` and `songShareOn` |
+| [`src/engine/sectionGroups.ts`](../src/engine/sectionGroups.ts) | A section's groups, pure (roadmap 100): `groupFullness`, `barsFor`, `TypeRoll`, `typeRollOf`, `GroupsInput`, `layGroups`, `fadeBarsFor`, `groupsOutOn`, `outOn`, `borrowGroups`, `Part`, `partsAt` (a singer out on the bar has a part beside the groups' robots), `ownIds`, `frontIds`; roadmap 101's `endingGroups` and `songShareOn` |
 | [`src/constants/index.ts`](../src/constants/index.ts) | `HOLD_SLOW_BELOW_BPM`, `HOLD_FAST_FROM_BPM`, `LONG_PROGRESSION_OVER`, `PASSES_LONG`, `PASSES_SHORT`, `PASSES_BRIDGE`, `PASSES_INTRO`, `SETLIST_MIN`, `SETLIST_MAX`; `RECALL_LEAD_SECONDS`; roadmap 101's `GAP_SECONDS`, `GAP_BARS_MIN`, `ENDING_ODDS`, `ENDING_THIN_CHORDS`, `ENDING_FADE_CHORDS`, `ENDING_THIN_TO`, `ENDING_FADE_CURVE`, `DOUBLE_CHORUS_ODDS`; roadmap 100's `SONG_MAP_POINT_ODDS`, `SONG_MAP_BEND`, `SECTION_DRIFT`, `SECTION_LONG_CHORDS`, `SECTION_BEND`, `RATING_BRACKETS`, `ALLOWANCE_AT_66`, `ALLOWANCE_AT_75`, `GROUP_WEIGHT_MAX`, `TAKE_MIN`, `FULLNESS_AS_WRITTEN`, `SPELL_EDGE_SECONDS`, `SPELL_MIN_SECONDS`, `OWN_ODDS_MIN`, `OWN_ODDS_MAX`, `JOIN_FADE_ODDS`, `JOIN_FADE_SECONDS`; roadmap 102's `DIAL_BANDS`, `DISTANCE_BY_BAND`, `COLOURS_BY_BAND`, `KEY_STEPS_BY_BAND`, `KEY_KEPT_ODDS`, `BREATH_ODDS_BY_BAND`, `WALK_CHORDS`, `WALK_REDRAWS_MAX`, `INTRO_VARIANT_ODDS`, `OUTRO_VARIANT_ODDS`, `SLOT_ORDER_ODDS`, `BACK_KEPT_ODDS`; roadmap 103's tune block, `TUNE_SLOTS_PER_CHORD` to `TUNE_REDRAWS_MAX` ([the tune sheet](reference/TUNE_SHEET.md#the-numbers)) |
 | [`src/data/tuneTables.ts`](../src/data/tuneTables.ts) | The tune's tables (roadmap 103): `TUNE_CELLS` (`TuneCell`, `TuneCellName`) and `TUNE_FORMS` (`TuneFamily`). Written rows only |
 | [`src/engine/tuneMaker.ts`](../src/engine/tuneMaker.ts) | The tune maker, pure (roadmap 103): `coreTones`, `stepRungs`, `nearestCore`, `rungsBetween`, `tuneCells`, `heightOf`, `ideaBody`, `landingsOf`, `writeIdea` (`Idea`, `TuneNote`), `writeTune` (`Tune`), `relanded`, `formFor` ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-tune-roadmap-103)) |
 | [`src/engine/tuneBars.ts`](../src/engine/tuneBars.ts) | A tune read and in bars, pure (roadmap 103): `ideaOnChords` (`TuneSection`, `ReadNote`), `tuneBar` (`TuneAt`, `TuneSinger`), `tuneChanges` ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#read-on-a-sections-chords-in-bars-in-an-octave)) |
-| [`src/engine/songSingers.ts`](../src/engine/songSingers.ts) | What a song's singers sing, pure (roadmap 103): `songTunes` (`TuneType`), `sectionTune` (`SectionTune`), `tuneBarOn`, `sungBarsOn` (`SungWorld`, `SungRobot`) |
+| [`src/engine/songSingers.ts`](../src/engine/songSingers.ts) | Who sings and what, pure (roadmap 103): `songTunes` (`TuneType`), `sectionTune` (`SectionTune`), `tuneBarOn`; the casting, `castingOf` (`Casting`), `dealtRoster`, `tuneSingerOf`, `laySingers`; what a singer plays on a bar, `singerPartOn` (`SingerPart`) and `sungBarsOn` (`SungWorld`, `SungRobot`) |
+| [`src/data/bands/singer.ts`](../src/data/bands/singer.ts) | The singer guardrail's bands (roadmap 103): `singerAttackCap`, `singerBands` ([COMPANIES.md](COMPANIES.md#the-singer-guardrail-roadmap-103)) |
 | [`src/data/bands/`](../src/data/bands/) | The theme's three song bands: `SONG_PICK_KEYS`, `SONG_RANGE_KEYS` and `SongBands` (`bandKeys.ts`), Classic's (`classic.ts`), the thirteen themes' (`themes.ts`), `songBandsOf` (`resolveBands.ts`), `currentSongBands` (`loadingContext.ts`) |
 | [`src/engine/harmonySystem.ts`](../src/engine/harmonySystem.ts) | The voicing recipe (roadmap 102): `voiceChord`, `slotOrder`, `spellChord`, `chordScale`, `passingScale`, `chordTones`, `TAKEN_OUT`, `QUALITY_SUFFIX`, the pitch step `stepInPalette` and the ladder `chordLadder`. `songWalks.ts`'s `chordOf` is `voiceChord`'s caller in the form ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)) |
 | [`src/systems/robotSystems.ts`](../src/systems/robotSystems.ts) | The docking step on the form: `stepSongLifecycle`, `SongLifecycleSnapshot`, `recallLeadBars`, the tick `tickRobotLifecycle`, `replayLifecycle` ([ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md)) |
-| [`src/systems/spawnSystem.ts`](../src/systems/spawnSystem.ts) | The start on the opener: `generateSongStart`, `SongStartEntry`, `StartGroup`, `StartSection`, `songStartState`, `companyIdsByIndex`, `spawnInitialRoster` |
+| [`src/systems/spawnSystem.ts`](../src/systems/spawnSystem.ts) | The start on the opener: `generateSongStart`, `SongStartEntry`, `StartGroup`, `StartSection`, `songStartState`, `companyIdsByIndex`, `spawnInitialRoster`; roadmap 103's `StartSinger` and `singerIndices` |
 | [`src/engine/AudioEngine.ts`](../src/engine/AudioEngine.ts) | `stepNotes` reads a note's chord as `chordAt(song, at.measure, env).notes`, and each measure's `MeasureRead` (its seats, its parts, the song's place, and since roadmap 101 the song's share, `songShareOn`'s; since roadmap 103 the sung bars, `sungBarsOn`'s under the pin) from the section `sectionOn` gives |
 | [`src/systems/lifecycleSim.ts`](../src/systems/lifecycleSim.ts) | The song sim and the song run's rows: `buildSongSimRoster`, `runSongSim`, `tallySongRun`, `formatSongReport` |
 | [`src/systems/busyRun.ts`](../src/systems/busyRun.ts) | The busy run's rows (roadmap 100): `tallyBusyRun`, `simPlayersOf`, `formatBusyReport` |
@@ -166,11 +169,14 @@ each chord's colours and each join's connector (`songOf` with the theme's bands)
 the type's first written progression on the song's own streams) and what each section sings (`sectionTune`). The
 tunes are remembered beside the song only as the songs are, in a memo (`songTunes`', up to 256 sets of a song's tunes,
 emptied when full) that saves writing them again: a song keeps its tunes each time it comes round because they are
-drawn from its world and place, not because they are kept. Nothing of a tune is on `Locale.song`, saved or linked.
+drawn from its world and place, not because they are kept. Nothing of a tune is on `Locale.song`, saved or linked. A
+song's **casting** (`castingOf`, roadmap 103) is worked out from the world, the place and the roster as it stands when
+a song is laid, and is not stored; what the form keeps of it is the laid section's `singers` (below).
 
 **Remembered** on the locale as `Locale.song` (a `SongState`: `songIndex` and the laid `section`), because a section
 is laid out once and then kept: where it began, its bars, the hold it took from the tempo on its first bar, its map in
-the theme loaded then, its take, and its groups and their spells, from the companies as they stood then. Everything
+the theme loaded then, its take, and its groups and their spells, from the companies as they stood then, and since
+roadmap 103 its singers and their spells (`singers`). Everything
 read on a bar (the rating, who is out, each group's fullness, who is behind, the fade) is a pure function of the laid
 section and the measure, so nothing is counted as the music plays. It is plain JSON and live state like `docking`:
 the lifecycle tick writes it on the measure a section begins and on no other, and it is never saved, linked or shown.
@@ -585,6 +591,40 @@ chairs. A company behind sings by seat too, unless its spell rolled its members'
 every seeded world, a bridge with two companies) plays its own melodies. Each company out has its own seats. No row
 field says so: an arrangement field is Stage 4's.
 
+## The singers (roadmap 103)
+
+The singers are the first three robots of the roster in no company, in roster order (`SINGERS_MAX`): the **main
+singer**, the **chorus singer** and the **bridge singer**, the same three in every song. What they sing and how a tune
+follows the group in front is in [MELODY_SYSTEM.md](MELODY_SYSTEM.md#who-sings-the-tune); this part is the song
+form's side of it.
+
+- **The casting and its stream.** `castingOf(worldKey, place, roster, pin?)` makes two draws on the stream
+  `<worldKey>:song:<placeName(place)>:singers`, whatever the roster holds, so a song keeps its casting each time it
+  comes round and a roster change moves nobody's draw: who sings (`one`, `two` or `three`, on `SINGER_CASTING_ODDS`)
+  and the part a fuller chorus would add (`none`, `harmony` or `counter`, on `SINGER_JOIN_ODDS`; drawn and kept as
+  `join`, read by nothing yet). `kind` is what the freelancers allow of the first draw: `three` reads as `two` with two
+  freelancers, every casting as `one` with one, and with none `singers` is empty. `layFresh` takes it once a song is
+  laid and hands it to `laySingers` for each section it returns (the ending, borrower and normal paths alike; the gap
+  lays none). It is worked out from the roster as it stands then; nothing of it is saved.
+- **The singers' spells beside the groups'.** A laid section has `singers` (`LaidSection.singers`, each a `LaidSinger`:
+  the robot's `id`, its `cast`, its spell's `from` and `to`, and `sings` where it is cast for the section's tune), plain
+  JSON like the groups. The main singer has a spell for the whole of every section; the chorus singer for each section
+  whose players are the chorus's (a borrower's resolved as `CAST_ROWS` names them), the bridge singer for the bridge's;
+  nobody in the break. A spell runs the section's whole length, except under a thinning fade, where the tune's singer
+  stays to the last bar and any other leaves with the first group to go, or halfway through where the group in front
+  is out alone; under a master fade every spell is whole and the singers are called home with the fleet. `spellOf`
+  answers a group's spell, then a singer's, so `runEnd` and `entranceOf` need no new rule; `outOn` lists the groups'
+  robots out on a bar, then the singers (the main singer first); `partsAt` gives each singer out a part
+  ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#who-sings-the-tune)); `frontIds` and the fullness are the groups' alone.
+- **The cast is dealt without them.** `layFresh` deals the groups from `dealtRoster(roster, casting)`, the roster
+  without the singers the casting uses, because a robot has one spell in a laid section and the main singer is out for
+  all of every section while its group is not. A freelancer the casting does not use stays in the roster and in the
+  cast; a group left with nobody takes the verse group's robots, as before. A song with singers is as long as one
+  without: the passes, the hold, the walks, the keys and the chords do not read them.
+- **The start.** A world opens with its main singer out: `generateSongStart` lays the opener with its singers and
+  starts each one out on the start bar `Active`, a singer the opener has not out `Docked` with its entrance on the first
+  bar of its first spell (`StartSinger`, a laid singer with its robot as a roster index, `songStartState`).
+
 ## How busy (roadmap 100)
 
 Each song rolls a map of how busy it is along its length, and each section a map of its own that loosely follows
@@ -747,7 +787,9 @@ budget's rank for the group in front, in [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md).
 - **A company behind** sings by seat or plays its members' own melodies, by its spell's own roll, for the whole
   spell. With no seat a robot plays its own bar, its company's lead is not lifted, and its composition controls are
   live (`useIsChair` reads `seatsAt` with the same `ownIds`).
-- **Freelancers play their own melodies,** in front or behind.
+- **Freelancers play their own melodies,** in front or behind, except a song's singers
+  ([The singers](#the-singers-roadmap-103)): the one cast for the section's tune sings it, and the others it casts play
+  their own melodies as a group behind does.
 - A robot moved into a company on its own melodies mid-section is not in the laid group, so it is seated alone and
   plays its own melody too.
 
@@ -873,8 +915,8 @@ production build never reads it. `parsePinParam` reads the parts between commas 
 (`src/types/song.ts`): `<section type>:<key>:<roles>` into `progressions` (split at the first colon, so
 `verse:A:vi7-ii7-V-I` keeps `verse` and `A:vi7-ii7-V-I`, both as typed), `end:<kind>` into `ending`, `double` into
 `doubled`, `band:`, `song:` and `section:` into `band`, `song` and `section` (roadmap 102, Task 40a), `sing:` into
-`sing` (roadmap 103), each as typed, and the first part kept that the world can open on (a type, `end` or `double`)
-as `opensOn`, none for a pin of a band, a song, a section or a singer alone. A part with an empty side, a bare word other than `double`, and a second part of a name already read
+`sing` and `cast:` into `cast` (roadmap 103), each as typed, and the first part kept that the world can open on (a type, `end` or `double`)
+as `opensOn`, none for a pin of a band, a song, a section, a singer or a casting alone. A part with an empty side, a bare word other than `double`, and a second part of a name already read
 are dropped; nothing is checked against the tables there. `getSongPin()` hands back a copy of the boot read.
 
 | Part | What it does | Example |
@@ -884,7 +926,8 @@ are dropped; nothing is checked against the tables there. `getSongPin()` hands b
 | `end:<kind>`, `double` | The ending and the doubled chorus, below | `end:fade`, `double` |
 | `band:<band>` | Every section of every song is laid in that band, below | `band:low`, `band:high` |
 | `song:<n>`, `section:<n>` | The song the world opens on (0 is the opener) and the section of it, counted from 1 as the song line counts | `song:2`, `song:2,section:3` |
-| `sing:<n>` | Robot `n` of the roster (1 the first) sings the tunes, below (roadmap 103) | `sing:1`, `section:3,sing:1` |
+| `sing:<n>` | Robot `n` of the roster (1 the first) is the song's one voice, below (roadmap 103) | `sing:1`, `section:3,sing:1` |
+| `cast:<kind>` | Every song is cast that way: `one`, `two` or `three` voices, below (roadmap 103) | `cast:three`, `cast:two,section:3` |
 
 **It is handed in, not read.** `songForm.ts` stays pure: the pin reaches it on `SongEnv`, as the theme's bands do,
 from the tick, the engine (`sectionOn` and the chord in `stepNotes`), the start and the `?debug` overlay.
@@ -925,23 +968,29 @@ from the tick, the engine (`sectionOn` and the chord in `stepNotes`), the start 
   on; with a song and no section, the world opens on that song's first pinned part, else its first section. Past the
   song's last section, the world opens as it would without one. The start lays it, writes `Locale.song` at that song,
   and the step goes on to the next song after it.
-- **`sing:<n>` hands robot `n` the tunes** (roadmap 103, its `tune` slice; the spec's §1.13): `n` is the robot's
-  number in the roster in the store's order, 1 the first, up to `MAX_ROBOTS` (`pinnedSinger`). On every bar the robot is
-  out by the cast as it stands (`outOn`), in a section that sings a tune (`sectionTune`), it sings the tune's bar as
-  written, in octaves 3 to 6 whatever its own range (`TUNE_OCTAVES`, his at Gate T), and rests where the tune rests; where it is not out, or the section sings nothing,
-  it plays as it would. Its chairs follow it as they follow any lead's bar. The engine works the sung bars out once a
-  measure, on the measure's read (`sungBarsOn`, `MeasureRead.sung`), and `entriesForStep` plays a sung bar before a
-  seat's or the robot's own ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#under-the-switch)). Every other robot, companies and
-  freelancers alike, sits 3 dB down for the session (the singer's room, `SINGER_ROOM_DIP_DB`;
-  [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md), beside Highlight's dip; Crawford, 2026-12-12). Nothing else moves: the song, the
-  sections laid, who is out, every other robot's notes. With `section:` it opens straight on a chorus, as
+- **`sing:<n>` makes robot `n` the song's one voice** (roadmap 103; the spec's §1.13): `n` is the robot's number in the
+  roster in the store's order, 1 the first, up to `MAX_ROBOTS` (`pinnedSinger`). `castingOf` reads it: every song is
+  cast `one` and its main singer is robot `n`, in a company or not (`join` as drawn), so `n` leaves its group, is out
+  for the whole of every section (`laySingers`) and sings the tune of every section that sings one, by the path
+  [MELODY_SYSTEM.md](MELODY_SYSTEM.md#who-sings-the-tune) has: in octaves 3 to 6 whatever its own range
+  (`TUNE_OCTAVES`, his at Gate T), developed by the group in front, resting where the tune rests. A pin never changes a
+  robot's sound, so the guardrail is not applied to it, and a `sing` that names no robot of the roster is read as no
+  pin. Its chairs follow it as they follow any lead's bar. Every other robot, companies and freelancers alike, sits
+  3 dB down for the session (the singer's room, `SINGER_ROOM_DIP_DB`; [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md), beside
+  Highlight's dip; Crawford, 2026-12-12). With `section:` it opens straight on a chorus, as
   [the tune sheet](reference/TUNE_SHEET.md#the-switch-pinsingn)'s three links for Gate T do
-  (`?seed=kr1nd4ra&x=12&y=68&debug&pin=section:3,sing:1`). There is no casting, guardrail, room rule or lift: those are
-  the later slices'. **With `?debug` too, robot `n` wears a red ring in the world** (`Robot.tsx`, `.robot__singer-ring`;
+  (`?seed=kr1nd4ra&x=12&y=68&debug&pin=section:3,sing:1`). **With `?debug` too, robot `n` wears a red ring in the world** (`Robot.tsx`, `.robot__singer-ring`;
   Crawford, 2026-12-12), so the ear can find it: a dev aid beside the body in its row, clearing the canvas at the
   robot's own body scale, taking no clicks, whether or not the robot is singing that bar. It reads the body's scale and
   writes nothing to it, so it is no overlay (ROBOT_DESIGN.md's three stand). Without `?debug`, or without `sing:`, no
   robot wears it.
+- **`cast:<kind>` casts every song that way** (roadmap 103, its `cast` slice; `one`, `two` or `three`, `pinnedCast`):
+  `castingOf` still takes both draws, so no other song's draw moves, and the pin stands in for the first: `drawn` is the
+  pin's and `kind` what the freelancers allow of it (`three` is `two` with two freelancers, `one` with one), the second
+  draw as drawn. A song with no bridge lays no bridge singer under `three`, so `cast:three` lays two voices there and
+  all three in a song with a bridge. It is ignored beside a good `sing` (a one-singer cast), and `pinFaults` names a
+  `cast` that is none of the three. It goes with `section:` and `song:` as any part does
+  (`?seed=kr1nd4ra&x=12&y=68&debug&pin=cast:three,song:2`). Nothing else of the song moves.
 - **`?debug` prints the world's songs to the console when it starts** (`songListing(env)`, the dev server only; Task
   40a): a header (`songs of 12:68 at 89 BPM, hold 2 · opens on song 0, section 1`), then every song from the opener to
   the setlist's last (a song past it plays a setlist song again, and the header names which: `opens on song 9 (song 1
@@ -966,7 +1015,8 @@ from the tick, the engine (`sectionOn` and the chord in `stepNotes`), the start 
 - **What the form does not know is ignored** (a type that is not one of the nine, a key that is not one of the twelve
   as written, a role the table lacks, an ending that is none of the three, a band that is none of the three, a song
   that is not a whole number, a section that is not a whole number from 1, a singer that is not a whole number from 1
-  to 12: `pin: "13" is not a robot's number (1 to 12); "sing:13" is ignored`), and `pinFaults(pin, world?)` lists it as
+  to 12: `pin: "13" is not a robot's number (1 to 12); "sing:13" is ignored`, and a `cast` that is none of `one`, `two`
+  and `three`: `pin: "four" is not a casting (one, two or three); "cast:four" is ignored`), and `pinFaults(pin, world?)` lists it as
   plain sentences, with each typed move the table lacks and, handed the world, a section past the last of the song
   the world opens on (`pin: song 2 has 7 sections; "section:9" is ignored`), which `spawnInitialRoster` hands to
   `devWarn`, once a world. It
@@ -1125,7 +1175,13 @@ eleven checks), and [`tuneSweepReport.ts`](../src/systems/tuneSweepReport.ts) it
 cost tables after it take longer. The page opens with Gate T's three links, then a world at a time: for each song's
 verse, chorus and bridge its written progression, its family and forms, and each idea chord by chord (its notes on
 eight positions of two slots, a contour, its lowest, highest and peak notes and its two landings); for each section
-what it sings, a letter a pass, and its between notes marked and filled. Then **the checks**, each failure by world,
+what it sings, a letter a pass, and its between notes marked and filled. With each world's roster handed in (the harness
+builds it from the world's coordinates), a song's row gains its **casting** and a section's line who sings it: a `casting
+two (drawn three) · added part harmony` line above the song's sections (the casting as sung and, where the roster
+allowed less, as drawn; `nobody` where no freelancer is cast), and `sung by chorus · main out` on a section's line (its
+cast, `the lead` where nobody is cast, and each other singer `laySingers` lays). The tallies gain the castings drawn
+beside `SINGER_CASTING_ODDS`, as sung (a `three` drawn over two freelancers is sung as `two`), and the added parts
+drawn beside `SINGER_JOIN_ODDS`; a sweep with no roster prints none of it. Then **the checks**, each failure by world,
 song and place: on paper `core`, `grid`, `window`, `step`, `peak`, `landing`, `breath` and `alike`; read on each
 section's chords at a hold of 1, 2 and 4, `slot`, `bars` and `between`. Then **the tallies** (the families, the forms
 by passes, the cells, the spans, notes a chord, the between notes, the flat ideas kept). How to read it and strike a

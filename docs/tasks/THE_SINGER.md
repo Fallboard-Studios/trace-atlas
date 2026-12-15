@@ -2157,7 +2157,7 @@ From `main` once slice 1 is on it and Gate T has passed.
   attack was read from the store the readout binds to, not off the screen's readout. Gates: no code or file but this
   plan changed; `main`'s worktree and both dev servers are removed.
 
-- [ ] **Task 48: the docs — who sings**
+- [x] **Task 48: the docs — who sings**
 
   **Description:** `docs/MELODY_SYSTEM.md`: "Who sings": the singers, the casting, what a singer plays on a bar, the
   tune following the group in front, the fallbacks; the line from Task 26 that nobody is cast goes.
@@ -2171,19 +2171,41 @@ From `main` once slice 1 is on it and Gate T has passed.
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every function, constant and file the docs name exists as named; every number matches the constants.
-  - [ ] No doc says the band makes room, a singer is lifted or a harmony is sung: those are later slices.
-  - [ ] Links resolve; `npm run lint` clean.
+  - [x] Every function, constant and file the docs name exists as named; every number matches the constants.
+  - [x] No doc says the band makes room, a singer is lifted or a harmony is sung: those are later slices.
+  - [x] Links resolve; `npm run lint` clean.
 
   **Verification:**
-  - [ ] Manual review; links resolve.
+  - [x] Manual review; links resolve.
 
   **Dependencies:** Tasks 46, 47.
 
   **Files:** `docs/MELODY_SYSTEM.md`, `docs/SONG_SYSTEM.md`, `docs/COMPANIES.md`, `docs/ROBOT_LIFECYCLE.md`,
-  `docs/reference/TUNE_SHEET.md`, `docs/todo/roadmap.md`, `docs/todo/plan.md`, `docs/specs/THE_SINGER.md`
+  `docs/UI_SHELL.md`, `docs/reference/TUNE_SHEET.md`, `docs/todo/roadmap.md`, `docs/todo/plan.md`,
+  `docs/specs/THE_SINGER.md`
 
   **Estimated scope:** S (docs only)
+
+  **Done (2026-12-15), on `feature/singer-cast`:** docs only, no test (Proof: a read). `MELODY_SYSTEM.md` gains "Who
+  sings the tune" (the singers, the casting and its table, the singers laid, what a singer plays on a bar, the tune
+  following the group in front, the fallbacks for one freelancer and none, the dimmed controls), its "Under the switch"
+  and "Developed" are rewritten (the switch is the song's one voice; a sung tune is developed by the group in front, no
+  longer position 0), and the line that nobody is cast is gone, here and in `SONG_SYSTEM.md` and `TUNE_SHEET.md`.
+  `SONG_SYSTEM.md`: "The singers" (the casting and its stream, the spells beside the groups', the cast dealt without
+  them, the start), the pin's `cast` part and what `sing` means now, the sweep's casting columns. `COMPANIES.md`: "The
+  singer guardrail" beside the founder band (`singerIndices`, `singerBands`, the cap, the deal's flag, which freelancers
+  keep the theme's bands). `ROBOT_LIFECYCLE.md`: "A singer's spell". `TUNE_SHEET.md`: the casting columns, the three
+  constants, the switch. `UI_SHELL.md` names the chair's note, so it gained the singer's, which is why it is on the
+  Files line now. Roadmap 103's status, plan.md's Stage 6 line, and the spec's status and a new "As built" part for the
+  `cast` slice (the names, the rules, what Gate S's runs and looks found). Reviewed twice by `task-reviewer`: approve
+  both times; the first review's nits fixed (UI_SHELL on the Files line, a blank line in `ROBOT_LIFECYCLE.md`, one line
+  saying a singer's Octave Min and Max stay live but do not move the tune), the second's left (a long line, and the
+  sim's 121 worlds taken from the other docs). **Found, not mine:** the comment above `CompositionDetailsSection` in
+  `CompositionSections.tsx` says a narrowed range "moves the tune's octave"; the tune is sung in `TUNE_OCTAVES`
+  whatever the range (Gate T), so the comment is stale from slice 1. **Cleared:** Task 46's open question about the
+  casting drawn (162 two, 161 three) against sung (212, 111) is the roster's cap: 50 drawn `three`s are sung as `two`
+  with two freelancers; recorded in the spec's "As built". Gates: `npm run lint` 0 errors (the same 4 warnings) and
+  `npm run build:types` clean.
 
 ### Checkpoint H = Gate S, singers: a second voice (stop)
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.

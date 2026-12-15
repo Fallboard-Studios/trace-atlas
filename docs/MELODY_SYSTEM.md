@@ -504,7 +504,9 @@ names.
   laid group's `own`; [SONG_SYSTEM.md](SONG_SYSTEM.md#how-busy-roadmap-100)). The higher the rating within its bracket
   on the spell's first bar, the likelier its own melodies: `OWN_ODDS_MIN` (0.1) at the bracket's floor to
   `OWN_ODDS_MAX` (0.9) at its top.
-- **Freelancers play their own melodies,** in front or behind.
+- **Freelancers play their own melodies,** in front or behind, except a song's singers: the one cast for a section's
+  tune sings that tune, and the others it casts play their own melodies as a group behind does
+  ([Who sings the tune](#who-sings-the-tune), roadmap 103).
 - **How.** `ownIds(section)` lists the robots on their own melodies, and `seatsAt(roster, onOwn)` gives none of them a
   seat: each plays its own bar at its group's fullness, its company's lead is not lifted, and its composition controls
   are live (`useIsChair` reads the same function with the same set).
@@ -668,13 +670,14 @@ still loads ([SESSION_STORAGE.md](SESSION_STORAGE.md#the-world-tunes-dial-and-th
 
 Roadmap 103, the song's singers: spec [docs/specs/THE_SINGER.md](specs/THE_SINGER.md), plan
 [docs/tasks/THE_SINGER.md](tasks/THE_SINGER.md). Its first slice, `tune`, writes a tune for every verse, chorus and
-bridge of a song, and reads it in bars the engine can play. The words, the cells, the forms, the numbers and how to
-read and strike the sweep are on [the tune sheet](reference/TUNE_SHEET.md); this part says how the pieces fit.
+bridge of a song, and reads it in bars the engine can play. Its second, `cast`, says who sings it: the world's first
+three freelancers are made able to, each song draws a casting, and the singers are laid beside the groups with spells of
+their own ([Who sings the tune](#who-sings-the-tune)). The words, the cells, the forms, the numbers and how to read and
+strike the sweep are on [the tune sheet](reference/TUNE_SHEET.md); this part says how the pieces fit.
 
-**Nobody is cast to sing yet.** A tune is worked out for every section that sings one, and is heard only under the
-developer's switch, `pin=sing:<n>`, which hands one robot the tunes
-([SONG_SYSTEM.md](SONG_SYSTEM.md#the-pin)). Who sings, the band making room, the singer's level, the harmony and the
-counter-melody are later slices; every robot plays as the sections above describe.
+**What is not built yet.** The band making room on a bar the tune sounds in, the singer's level, the harmony and the
+counter-melody are later slices. A song's casting already draws its added part (`join`), and nothing reads it. Every
+robot that is no singer plays as the sections above describe.
 
 ### The grid
 
@@ -759,19 +762,85 @@ quarter, then the second and fourth quarters, the last first in each; a chord's 
 busy change adds a between note where rule 7 left one unmarked, then strikes a note of a quarter or longer again
 halfway, the longest first; one that would leave a note under the floor is skipped. Nothing moves a written note's
 start or pitch, or fills a rest. `tuneChanges(tune, letter, written)` counts a pass's calm and busy changes, for
-`positionAtFullness`. **Built, not yet heard:** the switch sings every tune at position 0, as written; working out a
-singer's position from the song is a later slice.
+`positionAtFullness`. A song sings its tune at the position **the group in front's fullness** gives it, as a group's
+melody does ([Fullness to a position](#fullness-to-a-position)): as written at `FULLNESS_AS_WRITTEN` (25), calmer under
+it, busier over it, on the pass's own counts from `tuneChanges`, never the singer's Max Intensity
+([Who sings the tune](#who-sings-the-tune)). The sweep reads a tune as written.
+
+### Who sings the tune
+
+`src/engine/songSingers.ts`, pure like the rest of the file: every reader hands the song in.
+
+- **The singers.** Three robots, the first three of the roster that are in no company, in roster order: the **main
+  singer**, the **chorus singer** and the **bridge singer** (`SINGERS_MAX`, 3). The same three sing every song. A world
+  seeds them able to: their Envelope and register are drawn under the guardrail (`singerBands`, `singerIndices`;
+  [COMPANIES.md](COMPANIES.md#the-singer-guardrail-roadmap-103)). Who sings is read from the roster as it stands when a
+  section is laid, so a freelancer moved into a company hands its place to the next; nothing re-applies the guardrail.
+- **The casting.** `castingOf(worldKey, place, roster, pin?)` gives a song's `Casting`: `{ drawn, kind, join,
+  singers }`. Two draws on the stream `<world>:song:<placeName(place)>:singers`, taken whatever the roster holds, so a
+  song keeps its casting each time it comes round: who sings (`one`, `two` or `three` on `SINGER_CASTING_ODDS`: 0.25,
+  0.4, 0.35) and the part a fuller chorus would add (`none`, `harmony` or `counter` on `SINGER_JOIN_ODDS`: 0.35, 0.4,
+  0.25; kept as `join`, read by nothing yet). `drawn` is the first draw; `kind` is what the freelancers allow of it
+  (`three` reads as `two` with two of them, every casting as `one` with one); `singers` names the robots by cast.
+
+  | Casting | The verse's tune | The chorus's | The bridge's |
+  |---|---|---|---|
+  | `one` | main | main | main |
+  | `two` | main | chorus singer | main |
+  | `three` | main | chorus singer | bridge singer |
+
+  `tuneSingerOf(casting, song, index)` reads the table: an intro's tune is the main singer's, an outro's is whoever sang
+  the section before it, the other types have none.
+- **Laid beside the groups.** `laySingers` gives each section its `singers` (`LaidSection.singers`, a `LaidSinger`: `id`,
+  `cast`, `from`, `to` and `sings` on the one cast for the section's tune). The main singer has a spell for the whole of
+  every section of the song. The chorus singer has one for each section whose players are the chorus's (each chorus,
+  the ending chorus, a connector or outro that borrows them: `CAST_ROWS` resolves a borrower as `castOf` does), the
+  bridge singer for the bridge and what borrows its players. Nobody has one in the break. Under a thinning fade the
+  tune's singer stays to the last bar and any other leaves with the first group to go, or halfway through where the
+  group in front is out alone (`leaveBy`); under a master fade every spell is whole. `sings` is set where the section
+  sings a tune (`tuneTypeOf`, which mirrors `sectionTune`'s conditions). A casting's singers are **not in its groups**:
+  the groups are dealt from the roster without them (`dealtRoster`), since a robot has one spell in a laid section. A
+  freelancer the casting does not use stays in the roster. The docking machine reads a singer's spell as a group's
+  ([ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md#a-singers-spell-roadmap-103)).
+- **What a singer plays on a bar** (`singerPartOn`), worked out once a measure with the measure's read:
+
+  | The singer, on this bar | It plays |
+  |---|---|
+  | Cast for the section's tune (`sings`), the section sings one | **The tune's bar**: in `TUNE_OCTAVES` at its own floor, developed by the group in front's fullness; nothing where the tune rests |
+  | Out and not the tune's singer | **Its own melody**, as a robot of a group behind on its own melody: at the group in front's fullness, read at `BEHIND_VOLUME` (`singerPartsOn` in `sectionGroups.ts` gives it a part beside the groups' robots, so the path a group behind takes plays it) |
+
+  The tune's singer is read at full level, not behind. `SingerPart` also names `harmony` and `counter`; nothing
+  returns them yet. A sung bar comes first in `entriesForStep`, before a seat's and the robot's own
+  (`sungBar ?? seatedBar ?? barOnMeasure`), so while a singer sings the tune its own melody does not sound; the
+  note's letter is the measure's chord at its index, as for every melody.
+- **The tune follows the group in front.** `sungBarsOn` develops the bar by `positionAtFullness(part.fullness,
+  changes.busy, changes.calm)`, `part.fullness` the group in front's on the bar and `changes` the pass's
+  (`tuneChanges`). A thin intro sings a calm tune and a full chorus a busy one, with no setting of the singer's own: its
+  Max Intensity and its composition controls do not move the tune.
+- **With one freelancer, and with none** (a user's worlds; a seeded world has two or more). One: the casting is `one`
+  whatever was drawn, so it sings every section that sings, and nothing is added. None: no singer is laid, and in a
+  section that sings, the first robot of the group in front out on the bar whose seat is a lead naming itself takes the
+  tune's bar (the same `TUNE_OCTAVES`, floor and development), so its chairs follow it through the registry and
+  harmonise the tune ([The company melody](#the-company-melody-roadmap-99)). Nothing is laid for it and its controls are
+  not dimmed. The fallback is never read where a singer is laid.
+- **The dimmed controls.** `useIsSinging(robotId)` (`src/hooks/useIsSinging.ts`) is true while the section playing has
+  the robot as a singer that `sings`; it reads the laid section alone, so a singer on its own melody and the lead of
+  the fallback are not counted. While it is true the seven controls a chair's dim (Density, Phrase Length, Pitch
+  Repeat, Note Variance, Max Intensity, Rests and Accents) do nothing and are dimmed with their values kept (Octave
+  Min and Max stay live: they set the range of its own melody, and the tune is sung in `TUNE_OCTAVES` whatever they
+  say), with one
+  note above them (`probe.composition.singing`, a stand-in line; [UI_SHELL.md](UI_SHELL.md)).
 
 ### Under the switch
 
-With `pin=sing:<n>`, `sungBarsOn(world, laid, measure, roster, pin)` gives robot `n` of the roster (in order, 1 the
-first) the tune's bar, at position 0 in `TUNE_OCTAVES` and at its own floor, on every bar it is out (`outOn`) in a section
-that sings a tune, and an empty bar where the tune rests: nobody else, and nobody with no pin. The engine works it out
-once a measure, on the measure's read (`MeasureRead.sung`, by robot id, each bar built by `sungBarOf` and known by its
-events), and `entriesForStep` plays a robot's **sung bar first**, before its seat's and its own (`melodyRegistry.ts`).
-So a lead handed the tunes is followed by its chairs, as any lead's bar is; a Click Track robot plays the click. A sung
-entry is at level 0 and unaccented. With no `sing` part the world plays as it did before the slice, note for note
-(checked in the browser on the three preset worlds, the plan's Task 24).
+`pin=sing:<n>` makes robot `n` of the roster (in order, 1 the first) the song's one voice: the casting is `one` and its
+main singer is that robot, a company's member too, out for the whole of every section of every song, so it sings by the
+path above ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-pin)). A pin never changes a robot's sound, so the guardrail is not
+applied to it. `cast:one|two|three` stands in for the first draw of every song (`kind` is still what the freelancers
+allow of it). With no pin the world's own casting stands. The engine works the sung bars out once a measure, on the
+measure's read (`MeasureRead.sung`, by robot id, each bar built by `sungBarOf` and known by its events), and
+`entriesForStep` plays a robot's **sung bar first** (`melodyRegistry.ts`). So a lead handed the tunes is followed by its
+chairs, as any lead's bar is; a Click Track robot plays the click. A sung entry is at level 0 and unaccented.
 
 ## Constants of Interest
 
@@ -805,6 +874,10 @@ entry is at level 0 and unaccented. With no `sing` part the world plays as it di
   `TUNE_BETWEEN_ODDS = 0.6`, `TUNE_BETWEEN_GAP_MIN = 3`, `TUNE_BETWEEN_FROM_SLOTS = 4`, `TUNE_B_LIFT_RUNGS = 2`,
   `TUNE_SPAN_MIN = 5`, `TUNE_REDRAWS_MAX = 20`; each, with the cells and forms, on
   [the tune sheet](reference/TUNE_SHEET.md#the-numbers).
+- The singers (`src/constants/index.ts`; roadmap 103, first cuts for Gate S): `SINGERS_MAX = 3`, the singers a song
+  casts and the freelancers made able to sing; `SINGER_CASTING_ODDS = [0.25, 0.4, 0.35]`, a song's draw of one, two or
+  three voices; `SINGER_JOIN_ODDS = [0.35, 0.4, 0.25]`, its draw of the added part (none, harmony, counter; read by
+  nothing yet).
 - `DURATION_UNIT_VALUES`: `[[1,'16n'], [2,'8n'], [4,'4n'], [8,'2n']]` — grid-unit lengths used to weight `pickDurationForGap()`'s choice (weight = unit value, so `2n` is ~8x more likely than `16n` whenever both fit)
 
 ## Integration at Spawn

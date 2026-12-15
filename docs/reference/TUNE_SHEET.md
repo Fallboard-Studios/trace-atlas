@@ -1,8 +1,8 @@
 # The Tune: the sheet
 
 What to have in front of you when reading the tune sweep and striking what it shows (roadmap 103, Stage 6 of
-[plan.md](../todo/plan.md), its first slice, `tune`). It is kept true as the tables change: every strike updates it on
-the branch that makes it (the plan's Task 27).
+[plan.md](../todo/plan.md), its first two slices, `tune` and `cast`). It is kept true as the tables change: every strike
+updates it on the branch that makes it (the plan's Task 27).
 
 - The record of what was decided: the intent, `docs/intent/the-singer.md` (on `docs/singer-intent` until it merges).
   The design: [the spec](../specs/THE_SINGER.md), §1.3 to §1.8 (the tune), §1.13 (the switch) and §1.14 (the sweep).
@@ -13,16 +13,19 @@ the branch that makes it (the plan's Task 27).
   [src/constants/index.ts](../../src/constants/index.ts); an idea and a tune are in
   [src/engine/tuneMaker.ts](../../src/engine/tuneMaker.ts) (`writeIdea`, `writeTune`), its reading on a section's
   chords and in bars in [src/engine/tuneBars.ts](../../src/engine/tuneBars.ts) (`ideaOnChords`, `tuneBar`); a song's
-  tunes, what a section sings and the switch's sung bars are in
-  [src/engine/songSingers.ts](../../src/engine/songSingers.ts) (`songTunes`, `sectionTune`, `tuneBarOn`,
-  `sungBarsOn`); the switch's number is read by `pinnedSinger` in [src/engine/songPin.ts](../../src/engine/songPin.ts);
+  tunes, what a section sings, who sings it and its sung bars are in
+  [src/engine/songSingers.ts](../../src/engine/songSingers.ts) (`songTunes`, `sectionTune`, `tuneBarOn`, `castingOf`,
+  `laySingers`, `sungBarsOn`); the switch's number and the casting's are read by `pinnedSinger` and `pinnedCast` in
+  [src/engine/songPin.ts](../../src/engine/songPin.ts);
   the sweep is [src/systems/tuneSweep.ts](../../src/systems/tuneSweep.ts) (the rows and the checks), with its tallies
   and report in [src/systems/tuneSweepReport.ts](../../src/systems/tuneSweepReport.ts), run by
   [scripts/sketch/tunes.harness.ts](../../scripts/sketch/tunes.harness.ts).
 
-**Nobody is cast to sing yet.** In this slice a tune is written for every verse, chorus and bridge, and is heard only
-under the switch (`pin=sing:<n>`, below). The casting, the room the band makes, the lift, the harmony and the
-counter-melody are later slices.
+**Who sings.** A tune is written for every verse, chorus and bridge, and each song draws a casting that says who sings
+it: the world's first three freelancers, as one voice, two or three ([MELODY_SYSTEM.md](../MELODY_SYSTEM.md#who-sings-the-tune)).
+A sung tune follows the group in front, calmer when it is thin and busier when it is full. The room the band makes, the
+singer's level, the harmony and the counter-melody are later slices, and the added part a casting draws is read by
+nothing yet.
 
 ## The words
 
@@ -127,6 +130,9 @@ The tune block of `constants/index.ts`, first cuts each (the spec's §7.3):
 | `TUNE_SPAN_MIN` | 5 | An idea whose body and home landing span fewer semitones is flat (rule 9) |
 | `TUNE_OCTAVES` | 3 to 6 | The octaves a singer sings its tune in, whatever its own range (yours) |
 | `TUNE_REDRAWS_MAX` | 20 | A flat idea is drawn again up to this many times, then kept and marked `flat` |
+| `SINGERS_MAX` | 3 | The singers a song casts: the first three freelancers (the guardrail and the casting read it) |
+| `SINGER_CASTING_ODDS` | one 0.25, two 0.4, three 0.35 | A song's draw of who sings |
+| `SINGER_JOIN_ODDS` | none 0.35, harmony 0.4, counter 0.25 | A song's draw of the part its fuller choruses add; read by nothing yet |
 
 ## How an idea is written
 
@@ -230,7 +236,17 @@ sections
 - **The summary line:** the idea's lowest and highest note (the air landing counted), its peak and the chord it first
   sounds on, then both landings with the tone each takes.
 - **A section line:** its place in the song and its type, then what it sings, a letter a pass, and its between notes
-  marked and filled (a pass at a time, summed), or `sings nothing`. A connector always sings nothing.
+  marked and filled (a pass at a time, summed), or `sings nothing`. A connector always sings nothing. With the casting
+  (below) it ends with who sings it, `sung by chorus` (its cast: `main`, `chorus` or `bridge`; `the lead` where no
+  freelancer is cast), and `main out` for each other singer laid on the section.
+- **The casting columns** (the sweep is handed each world's roster): above a song's sections a line `casting two (drawn
+  three) · added part harmony`: who sings as sung (`one`, `two`, `three`, or `nobody` with no freelancer), the draw in
+  brackets where the freelancers allowed less (two freelancers read `three` as `two`), and the part the fuller choruses
+  would add. The tallies gain three lines: **Castings drawn** with each share beside `SINGER_CASTING_ODDS`,
+  **Castings as sung** (the count by kind, and nobody), and **Added parts drawn** beside `SINGER_JOIN_ODDS`. The
+  as-sung counts differ from the drawn ones only where a roster holds too few freelancers (a drawn `three` over two is
+  sung as `two`), so `two` is sung more often than it is drawn. All of it is read from `castingOf` and `laySingers`, so
+  the sweep restates no rule. A sweep with no roster prints none of it.
 - **## Checks:** eleven, a line a failure: its world, song, then the tune's type and idea or the section, then the
   chord, the check and what failed (`-200:-200 · song 2 · chorus B · chord 0 · step: A5 is a move of 3 rungs`), or
   `None.`. On paper: `core` (a written note none of its chord's four core tones), `grid` (a note on an odd slot, not
@@ -273,6 +289,7 @@ Strike a reason, not a note. Each kind of strike is one edit on the slice's bran
 | B not lifting off A enough, or too far | `TUNE_B_LIFT_RUNGS` |
 | Ideas too flat | `TUNE_SPAN_MIN`, `TUNE_REDRAWS_MAX` |
 | A rule itself (B's high point, the one back after two, where the figure starts again) | `tuneMaker.ts`, with its test RED first |
+| Too many songs with one voice, or three | `SINGER_CASTING_ODDS` (read the shares beside the odds in the tallies) |
 
 A strike that breaks one of the tables' own rules fails `tuneTables.test.ts` and is put back to him: ten cells, no two
 the same rhythm, each of 2, 4, 6 or 8 slots adding up to sixteen, one to three lengths a cell, a note starting on slot
@@ -287,13 +304,17 @@ On the dev server (`npm run dev`) only, like every `pin=` part: a production bui
 saved, linked or shown. `<n>` is a robot's number in the roster, 1 the first, up to 12. Add it to the world's link and
 reload.
 
-- **Robot `n` sings the tune of every section that sings one, as written, in octaves 3 to 6** (whatever its own
-  range), on every bar it is out by today's cast.
-  Where it is not out, it sings nothing; where the tune rests, it rests. Its chairs follow it, as any lead's bar is
-  followed. Nothing else changes: no casting, no room, no lift, no development.
-- **It goes with the other parts,** separated by commas: `pin=section:3,sing:1` opens on the third section and sings
-  robot 1. A number that is not a whole number from 1 to 12 is ignored, with a warning.
-- **With no `sing` part the world plays as on `main`,** note for note.
+- **Robot `n` is the song's one voice:** every song is cast `one` with robot `n` its main singer, in a company or not,
+  out for the whole of every section. It sings the tune of every section that sings one, in octaves 3 to 6 (whatever its
+  own range), developed by the group in front's fullness; where the tune rests, it rests. Its chairs follow it, as any
+  lead's bar is followed. The pin never changes the robot's sound, so the guardrail is not applied to it.
+- **`cast:one`, `cast:two` and `cast:three`** cast every song that way (`three` is `two` with two freelancers and `one`
+  with one), for hearing a second or third voice on demand. A song with no bridge lays no bridge singer, so `cast:three`
+  gives two voices there. It is ignored beside `sing`.
+- **They go with the other parts,** separated by commas: `pin=section:3,sing:1` opens on the third section and sings
+  robot 1. A number that is not a whole number from 1 to 12, or a casting that is none of the three, is ignored, with a
+  warning.
+- **With no `sing` or `cast` part the world's own casting stands.**
 
 **Gate T's links** (the plan's Task 18, opened in the browser at Task 24). Each opens on its opener's first chorus
 (`section:` counts from 1, connectors included, as the `?debug` song line does) and sings a robot of that chorus's
