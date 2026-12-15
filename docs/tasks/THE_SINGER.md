@@ -2364,7 +2364,7 @@ From `main` once slice 2 is on it.
   (above); `songOf` is memoised; the song files were run in full. `npm run lint` 0 errors (the same 4 warnings) and
   `npm run build:types` clean.
 
-- [ ] **Task 52: `loudnessFloor.ts`, `headroom.ts` — `singerLiftDb`, `SINGER_MARGIN_DB`**
+- [x] **Task 52: `loudnessFloor.ts`, `headroom.ts` — `singerLiftDb`, `SINGER_MARGIN_DB`**
 
   **Description:** `singerLiftDb(singerLevel, otherLevels, floorLift)`, in `leadLiftDb`'s shape, pure: the lift that
   puts the tune's singer `SINGER_MARGIN_DB` (3 dB, new in `headroom.ts`) over the loudest of the other robots out,
@@ -2375,13 +2375,13 @@ From `main` once slice 2 is on it.
   lifted 5 dB.
 
   **Acceptance criteria:**
-  - [ ] The lift puts the singer 3 dB over the loudest of the others; a singer already 3 dB over them keeps its
+  - [x] The lift puts the singer 3 dB over the loudest of the others; a singer already 3 dB over them keeps its
         floor lift; with nobody else out, its floor lift.
-  - [ ] Never under the floor lift; never over 12 dB.
-  - [ ] Mutants (spec): the margin over the quietest; the cap dropped.
+  - [x] Never under the floor lift; never over 12 dB.
+  - [x] Mutants (spec): the margin over the quietest; the cap dropped.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/loudnessFloor.test.ts` passes.
+  - [x] `npx vitest run src/engine/loudnessFloor.test.ts` passes.
 
   **Dependencies:** None.
 
@@ -2389,6 +2389,18 @@ From `main` once slice 2 is on it.
   `src/engine/audioEngine/headroom.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-15), on `feature/singer-room`:** built as written; `singerLiftDb(singerLevel, otherLevels,
+  floorLift)` is `leadLiftDb`'s shape with `SINGER_MARGIN_DB` (3, new in `headroom.ts`, its own number beside
+  `SEAT_LEAD_MARGIN_DB`). 10 tests in `loudnessFloor.test.ts` ("singerLiftDb: the tune's singer over the loudest other
+  robot out"): the RED case (2 dB under, lifted 5), the margin over the loudest in either order, the floor lift kept
+  when already 3 dB over and with nobody else out, the larger of the two lifts, the cap (a floor lift over it
+  included), and NaN and −Infinity on each argument. 2 mutants run and both killed (the margin over the quietest
+  other, 4 tests fail; the cap dropped, 2 fail). The third mutant, the singer counted among the others, is Task 53's
+  engine call and is pinned there. No caller yet. `npx vitest run src/engine/loudnessFloor.test.ts` 25 passed;
+  `npm run lint` 0 errors (the same 4 warnings) and `npm run build:types` clean. Reviewed once by `task-reviewer`:
+  approve, no must fix; three nits, none taken (the constant pin matches `leadLiftDb`'s test; the import line is
+  over 100 characters as its neighbour already was; the ticks are this edit).
 
 - [ ] **Task 53: `busLifts.ts`, `AudioEngine.ts` — `takeSingerLifts`, `liftOf`, `?floor=off`**
 
