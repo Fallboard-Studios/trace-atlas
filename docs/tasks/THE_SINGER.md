@@ -1976,9 +1976,15 @@ From `main` once slice 1 is on it and Gate T has passed.
   lint` 0 errors (4 warnings in files this task did not touch), the three verification files pass (494).
 
 ### Checkpoint G: what a singer plays
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
-- [ ] A tune's note still reaches the engine as a slot number and leaves through `scheduleNote` on the transport's
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (full suite). (2026-12-14, on d49ebe3b: types clean; lint
+      0 errors, the same 4 warnings in files this slice did not touch; 395 files, 16,803 passed, 1 skipped, 0 failed,
+      and backlog 66's one `onTaskUpdate` worker timeout, which makes the run exit 1.)
+- [x] A tune's note still reaches the engine as a slot number and leaves through `scheduleNote` on the transport's
       path: no synth, voice, timer or timeline was added (CLAUDE.md's checklist, read against the slice's diff).
+      (2026-12-14: `git diff main...HEAD` over the 15 changed non-test source files, searched for `Tone`, synths,
+      `setTimeout`, `setInterval`, `requestAnimationFrame`, `queueMicrotask`, GSAP, `timelineMap`, `useGSAP`,
+      `scheduleNote`, `Transport` and voice calls: no match. The one engine change is `sungOnMeasure` in
+      `AudioEngine.ts` reading the measure's `parts` and `seats`; the measure read stays the one reader.)
 - [ ] Reviewed with Crawford before Phase 8.
 
 ---
