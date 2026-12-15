@@ -1985,7 +1985,7 @@ From `main` once slice 1 is on it and Gate T has passed.
       `setTimeout`, `setInterval`, `requestAnimationFrame`, `queueMicrotask`, GSAP, `timelineMap`, `useGSAP`,
       `scheduleNote`, `Transport` and voice calls: no match. The one engine change is `sungOnMeasure` in
       `AudioEngine.ts` reading the measure's `parts` and `seats`; the measure read stays the one reader.)
-- [ ] Reviewed with Crawford before Phase 8.
+- [x] Reviewed with Crawford before Phase 8. (Confirmed by him, 2026-12-15.)
 
 ---
 
