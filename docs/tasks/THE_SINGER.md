@@ -2213,9 +2213,9 @@ From `main` once slice 1 is on it and Gate T has passed.
   `npm run build:types` clean.
 
 ### Checkpoint H = Gate S, singers: a second voice (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] The sweep rerun on the branch's last commit; the casting tallies and the song run's lines put to him.
-- [ ] **The listen (Ear),** on Kryndara and one other preset, on the branch before its PR. **It judges** (spec
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [x] The sweep rerun on the branch's last commit; the casting tallies and the song run's lines put to him.
+- [x] **The listen (Ear),** on Kryndara and one other preset, on the branch before its PR. **It judges** (spec
       §5.4): a second voice arriving reads as an event; no note of a tune is swallowed on an untouched world; a
       song's band does not read thin without its singers. By ear with it: the casting's shares, the dim's note.
 - [ ] What he moves is a strike made on the branch before its PR (a constant or a row; RED first where behaviour
@@ -3508,6 +3508,28 @@ Not looked at, for him by name:
 - **The dim's words.** A stand-in (Task 43); they are his.
 - **A singer edited by hand, saved and loaded** (a `robotOverrides` entry for a singer), and **worlds of one freelancer
   and of none** in the browser (Task 41's tests hold them).
+
+**Checkpoint H's gates, rerun** (2026-12-15, on e8d163cb). `npm run build:types`, `npm run lint` (0 errors, the same 4
+fast-refresh warnings), `npm test` (395 files, 16,828 passed, 1 skipped; the two `onTaskUpdate` timeouts of backlog 66
+as before) and `npm run build` clean. `npm run sketch:tunes` rerun: the same figures as the sweep above to the digit
+(103 worlds, 458 songs, 1,035 tunes, 2,070 ideas; 155 checks failed, window 79 and step 76; castings drawn one 135,
+two 162, three 161; as sung one 135, two 212, three 111, nobody 0; added parts none 150, harmony 202, counter 106).
+
+**His listen** (Kryndara and Vessport Null, the world's own casting and `pin=cast:*` links; the default theme; his
+words, 2026-12-15).
+- **The band does not sound thin** without its singers.
+- **No swallowed tune note** heard on an untouched world.
+- **A second voice arriving is not very noticeable:** it is typically too quiet and is lost in the mix. **Slice 3's,
+  not a strike on this branch** (Tasks 52 to 54: the singer's lift, `SINGER_MARGIN_DB`, the budget's ranks); the
+  casting itself is as drawn.
+- Not listened to: a slow-attack theme (Float, Floe); the casting's shares and the dim's note by ear.
+
+**The singers' ring, widened at his ask during the listen** (not a planned task; 2026-12-15). `?debug` alone, with no
+`sing:` pin, rings every singer the laid section has out (the main singer in every section, the chorus and bridge
+singers in theirs; none in the break or a world with no freelancer), where it rang only the `sing:<n>` robot. A dev aid
+in `Robot.tsx` (`.robot__singer-ring`), no change to sound or to any body. Tests in `Robot.test.tsx`;
+`docs/SONG_SYSTEM.md`'s pin paragraph says it. He keeps it. The ring does not say which singer carries the tune; a
+second colour for it is his to ask.
 
 ## Risks and Mitigations
 
