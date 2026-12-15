@@ -2230,7 +2230,7 @@ From `main` once slice 2 is on it.
 
 ## Phase 9: Room, level, the phone
 
-- [ ] **Task 49: `songSingers.ts` — a sung bar**
+- [x] **Task 49: `songSingers.ts` — a sung bar**
 
   **Description:** `isSungBar(world, laid, measure)`: whether the section's tune, as written, is still sounding at
   or after the bar's ninth sixteenth (spec §1.15). It reads the tune at position 0 through `tuneBarOn`, so the answer
@@ -2241,21 +2241,31 @@ From `main` once slice 2 is on it.
   breath's is not.
 
   **Acceptance criteria:**
-  - [ ] At a hold of 1 a bar with a note sounding on its ninth sixteenth or later is a sung bar, and the landing's
+  - [x] At a hold of 1 a bar with a note sounding on its ninth sixteenth or later is a sung bar, and the landing's
         bar is not (its note ends on the eighth). At a hold of 2 the landing's bar is one and the breath's is not.
         At a hold of 4 the landing's two bars are and the breath's two are not.
-  - [ ] A section that sings nothing has none; the gap has none.
-  - [ ] The answer does not move with the group in front's fullness or with who is cast.
-  - [ ] Mutant: a bar read as sung wherever a note starts in it (the landing's bar at a hold of 1).
+  - [x] A section that sings nothing has none; the gap has none.
+  - [x] The answer does not move with the group in front's fullness or with who is cast.
+  - [x] Mutant: a bar read as sung wherever a note starts in it (the landing's bar at a hold of 1).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songSingers.test.ts` passes.
+  - [x] `npx vitest run src/engine/songSingers.test.ts` passes.
 
   **Dependencies:** None (slice 2 merged).
 
   **Files:** `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-15), on `feature/singer-room`:** built as written; 7 tests in `songSingers.test.ts` ("Task 49:
+  isSungBar"), the one named mutant run and killed (a bar sung wherever a note starts in it: the hold-1 landing bar
+  test and the hold-1 pattern test both fail). `isSungBar(world, laid, measure)` reads `sectionTune` and `tuneBarOn`
+  with no singer (position 0, the tune's own octaves) and is true when an event's last sounding sixteenth,
+  `startStep + sixteenths - 1`, is the ninth or later (`SUNG_FROM_STEP`). Its `laid` is `Pick<'index' | 'start' |
+  'hold'>`, so it cannot read groups, fullness or singers: "does not move with who is cast" is held by the type, and
+  the test says so. Nothing calls it yet (Task 50). Reviewed twice by `task-reviewer`: approve both times; the first
+  review's nit (the comment above the cast test) taken, the rest left. `npm run lint` 0 errors (the same 4 warnings)
+  and `npm run build:types` clean. Prettier flags both files on `main` too (not run by lint), so not touched here.
 
 - [ ] **Task 50: `sectionGroups.ts`, `songSingers.ts` — `partsAt` holds the group in front; `partsOn`**
 

@@ -220,6 +220,29 @@ export function singerPartOn(
   return singer.sings === true ? 'tune' : 'own';
 }
 
+/** The sixteenth a sung bar's note must still be sounding on (spec §1.15): the ninth, the bar's second half. */
+const SUNG_FROM_STEP = 9;
+
+/**
+ * Whether `measure` of `laid` is a sung bar (spec §1.15): the section's tune, as written, is still sounding at or after
+ * the bar's ninth sixteenth. Read at position 0 through tuneBarOn, in the tune's own octaves, so the answer is the
+ * song's: the same whoever sings, however they are developed, muted or not. A landing ends at its chord's middle, so
+ * the breath's bars are the band's (the landing's own bar at a hold of 1, the bar or two after it from 2). False for a
+ * section that sings nothing, the gap, and a measure outside the section's form.
+ */
+export function isSungBar(
+  world: SungWorld,
+  laid: Pick<LaidSection, 'index' | 'start' | 'hold'>,
+  measure: number
+): boolean {
+  const sung = sectionTune(world.worldKey, world.place, world.song, laid.index);
+  if (!sung) return false;
+  const section = world.song.sections[laid.index];
+  return tuneBarOn(sung, section, laid, measure).some(
+    (event) => event.startStep + (event.sixteenths ?? 1) - 1 >= SUNG_FROM_STEP
+  );
+}
+
 /** No seats: nobody leads, so a section with no singer laid has no voice (sungBarsOn's default). */
 const NO_SEATS: ReadonlyMap<string, Seat> = new Map();
 
