@@ -2083,7 +2083,7 @@ From `main` once slice 1 is on it and Gate T has passed.
   them by position, so the eleventh breaks nothing, and Task 46 adds it there if the run is to print it). Gates:
   `npm run build:types` clean, `npm run lint` 0 errors (the same 4 warnings), `busyRun.test.ts` 48 passed.
 
-- [ ] **Task 46: the runs: the sweep, the song run, the busy run, the cost**
+- [x] **Task 46: the runs: the sweep, the song run, the busy run, the cost**
 
   **Description:** `npm run sketch:tunes`: the casting tallies. `npm run sketch:songs`: the always-on rows with the
   singers in, and the song lengths beside `main`'s from the same session (they are to be the same). `npm run
@@ -2094,17 +2094,30 @@ From `main` once slice 1 is on it and Gate T has passed.
   **Proof:** Run — the four, their numbers in Results.
 
   **Acceptance criteria:**
-  - [ ] Results, "Gate S, singers", holds: the casting tallies beside the odds; the always-on lines met or missed;
+  - [x] Results, "Gate S, singers", holds: the casting tallies beside the odds; the always-on lines met or missed;
         the song lengths the same as `main`'s or each difference listed; the busy run's counts; the cost pair.
 
   **Verification:**
-  - [ ] The runs above, recorded.
+  - [x] The runs above, recorded.
 
   **Dependencies:** Tasks 38, 44, 45.
 
   **Files:** none (Results in this plan)
 
   **Estimated scope:** XS
+
+  **Done (2026-12-15), on `feature/singer-cast`:** the four runs, no code. Recorded under "Gate S, singers" in
+  Results, each beside `main`'s (700673c6, in a scratch worktree, the same session). The sweep: 155 checks failed, as
+  on `main`; the casting drawn 29.5 / 35.4 / 35.2 % against the odds 25 / 40 / 35. The song run: every song length is
+  `main`'s to the character, and the breaks' bars and seconds too; the loop and break lines MET; the opener's chorus
+  inside 70 s MISSED, as on `main`. The busy run: the spec's lines MET; the tune's singer waits on 75 to 77 % of bars
+  at a cap of 4 and 31 to 33 % at 8 (the number the room slice is to bring to none); the busiest bars carry fewer
+  notes (106 to 93 at 100 BPM), put to him at the listen. The cost: the measure's read with singers laid is 26.4 µs
+  against 3.2 µs on `main` (once a measure, 0.002 % of one); the step is unchanged. Open, and named there: the
+  casting drawn (162 two, 161 three) is not the casting sung (212 two, 111 three), and no bar has three singers out
+  though 111 songs sing three (probably one question, not looked into); the report counts a singer as "never cast";
+  and a robot is out on 3.3 % of bars. Gates: `build:types` and `lint` clean (0 errors, the same 4 warnings); no code
+  changed.
 
 - [ ] **Task 47: the browser looks**
 
@@ -3284,6 +3297,96 @@ Task 27's record, filled as he rules. Before the hearing, 2026-12-13:
 - **The room's band dip: kept** (2026-12-13, "keep the dip"). Task 53 now keeps `SINGER_ROOM_DIP_DB`, read from the
   laid section's singer, in place of removing it.
 - **Still his:** the review's nits and FYIs, then his PR and the merge before slice 2 branches.
+
+### Gate S, singers
+
+**The runs** (Task 46; 2026-12-15, on 16a0eb87, `feature/singer-cast`). Each is `npm run sketch:*` on the branch, and
+where a "main" figure is named it is the same command run in a worktree of `main` (700673c6, slice 1 merged, no
+singer laid) in the same session, one at a time, so the pairs are read against each other. Each harness runs in node
+and in jsdom; they agreed, and the figures below are node's unless a jsdom one is named.
+
+**The sweep** (`npm run sketch:tunes`; 3.6 s). 103 worlds, 458 songs, 1,035 tunes, 2,070 ideas. Checks failed: 155
+(window 79, step 76), the same on `main`: the singers change no tune. The casting, drawn beside its odds:
+
+| | drawn | share | odds |
+|---|---|---|---|
+| one singer | 135 | 29.5 % | 25 % |
+| two | 162 | 35.4 % | 40 % |
+| three | 161 | 35.2 % | 35 % |
+
+As sung: one 135, two 212, three 111, nobody 0 (the sweep's own line; "as sung" is not the draw's, and the 212 against
+the 162 drawn is not explained here). The added parts drawn: none 150 (32.8 %, odds 35 %), harmony
+202 (44.1 %, 40 %), counter 106 (23.1 %, 25 %). Every share is within five points of its odds; the 40 % cast of two
+is the furthest under (4.6 points). Nothing here is put to him but the reading.
+
+**The song run** (`npm run sketch:songs`, 28 s; `main`'s 27 s).
+- **Song lengths: the same as `main`'s, every row.** The lengths table (the opener, two-verses, bridge and
+  back-to-verse by tempo, the 2 to 7 minute share, the opener to its chorus) and the catalogue's roll, lengths and
+  endings tables are identical to the character, at all 13 tempos. No difference to list.
+- **The always-on lines.** The break: no first bar after a break is thin or empty at any of the 13 tempos (0 thin, 0
+  empty of 540 each): MET. The loop sim, the door on: 0 late members and 0 turn-backs at 20, 110 and 200 BPM: MET;
+  late members 0 of 548, 2,250 and 1,965 member exits (`main`: 573, 2,323 and 2,030: 3 to 4 % fewer, not
+  looked into further). The break table's "Not yet Active" is 0 at every tempo, and its bars (2 to 4) and seconds
+  are `main`'s. **Missed, as on `main`:** "the opener's chorus inside 70 s at every seeded tempo" reads
+  MISSED on both, to the character (25 BPM 134 s, 40 and 80 and 160 BPM 84 s, 48 BPM 70 s); it is the hold's own,
+  not the singers'.
+- **What moved.** The cast tables count who is spelled in a section's groups, and a singer is laid beside the
+  groups, so they read differently. *Robots never cast* is 162 where `main`'s is 0 (a coincidence with the sweep's 162 two-singer songs: robots in the song run's 121 worlds, not songs in the sweep's 103): `tallySongRun` reads `spelledIn`,
+  the groups' ids only, so a singer is "never cast", a counting artefact of the report (read off `lifecycleSim.ts`,
+  not a missed cast). The freelancers' share of bars out is 96.5 to 97.6 % (`main`'s 32 to 97 %), and the robots'
+  share runs from 3.3 % (`main`'s 32 %); not looked into further, most likely a robot that sings a bridge only. The
+  thinning table's "robots out by stage, median (least to most)" is 10 (4–11) → 7 (3–10) → 3 (3–7) → 4 (3–4) where
+  `main`'s is 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4), and the busy run's most robots out at once is 11 where it
+  was 12. Whether the report should count singers is his; no code changed here.
+
+**The busy run** (`npm run sketch:busy`, 13 s for Classic; `main`'s the same).
+- **The criteria, all met, as on `main`:** the last chorus over the first in 82.5 % of songs with two choruses (70 %
+  asked) and fuller in 82.5 to 82.7 %; 3 places or more hold the highest rating in each shape; the notes a bar rise
+  bracket to bracket. The first three tables are identical to `main`'s.
+- **The count the next slice is to bring to none: the phone's frames without the tune's singer.** At a cap of 4 the
+  tune's singer waits on **74.8 %, 77.0 %, 76.5 % and 75.5 %** of bars (25, 60, 100 and 160 BPM); at a cap of 8,
+  **30.8 %, 32.5 %, 32.3 % and 31.4 %**. The group in front's own waits are 0.3 % at a cap of 4 and 0.0 % at 8 (`main`:
+  5.0 % and 0.0 %). So with the singer admitted by `outOn` the phone keeps a robot in front on nearly every bar and
+  the tune's singer on about a quarter of bars at a cap of 4: the room slice's number.
+- **The singers out:** one singer on 64.5 % of bars, two on 35.5 %, three on 0.0 % at every tempo. **A question,
+  unanswered here:** 111 songs are cast three, yet no bar has three singers out; the spec's three (main, chorus,
+  bridge) have spells that may simply never overlap all at once (§1.8 puts three voices on the last choruses at the
+  `harmony` slice), but this run did not check it.
+- **What moved against `main`, from the singers.** Robots out at once: median 9 as before, least 1 (was 2), most 11
+  (was 12); four groups out together on 3.6 % of bars (was 10.6 %), three on 51 % (was 45 %). The group in front's
+  fullness: median 30.5 (was 30.0) and at 25 or over on 68.4 % of bars (was 66.7 %), at 100 BPM. **Notes a bar by
+  bracket at 100 BPM: 20, 40, 63, 86, 93 where `main`'s are 24, 44, 67, 92, 106**, 4 to 13 fewer a bracket and
+  still rising bracket to bracket (the criterion's test). The top bracket loses most (106 to 93, about an eighth).
+  Likely the singers' tune standing in for their robots' own parts, not checked. **A fact to put to him at Gate S's
+  listen:** the busiest bars carry fewer notes than before.
+- **The cost of a step** (Kryndara 12, 68; the busy run's own harness): 20.2 µs with a rating that moves every bar and
+  8.7 µs held as written; 0.027 % and 0.012 % of a 75 ms step at 200 BPM.
+
+**The cost pair** (`npm run sketch:tunes` on each; the measure's read of the sung bars, Kryndara's opener, 4,480
+measures a read; mean; median; p99). Mean, node:
+
+| | `main` (slice 1: no singer laid) | the branch (singers laid) |
+|---|---|---|
+| The measure's sung bars, no pin, every measure | 3.2; 2.9; 8.2 µs | **26.4; 27.7; 72.1 µs** |
+| The same under the pin, every measure | 15.8; 19.8; 49.0 µs | 27.2; 28.5; 73.5 µs |
+| `sungBarsOn` alone, the measures the robot sings | 22.1 (2,240 measures); 19.1; 47.5 µs | 26.2 (3,440 measures); 23.2; 60.4 µs |
+| `entriesForStep` a step with the sung bars | 11.6; 10.2; 37.4 µs | 11.9; 10.9; 33.4 µs |
+| `entriesForStep` a step without | 14.1; 13.0; 41.5 µs | 14.5; 13.4; 41.1 µs |
+
+jsdom agrees (no pin 3.1 → 25.9 µs; the step 10.4 → 11.9 µs with, 12.9 → 14.4 without). Most (a once-in-a-run
+spike) ran 306 to 1,326 µs on either side and is the run's noise. Worked sums:
+- **The measure's read with the singers laid is about 8 times `main`'s with none** (26 µs against 3 µs): it now
+  works out the song's casting and the sung bars of up to three singers every measure, where `main` found nobody to
+  read. It is once a measure (a measure is 1.2 s at 200 BPM and longer below it), so 26 µs is 0.002 % of one, and p99
+  72 µs is under a tenth of a millisecond: **nothing to put to him on cost.**
+- **The step is unchanged** (a step with the sung bars is 2.6 µs below the step without, as on `main`, inside the
+  run's own noise of 1.6 to 2.3 µs): 0.016 % of a step.
+- **The tunes' own cost** is slice 1's (`songTunes` 365 µs a song and 1.65 ms a world, 114 % of `songOf`'s 1.45 ms,
+  against 116 % at Gate T): the casting did not touch it.
+
+**Gates for the task:** no code or file but this plan changed; `main`'s worktree (a junction on `node_modules`) is
+removed. The song-run and busy-run output kept in the session's scratchpad (`songs-main.txt`, `songs-branch.txt`,
+`busy-main.txt`, `busy-branch.txt`, `tunes-main.txt`), not in the repo.
 
 ## Risks and Mitigations
 
