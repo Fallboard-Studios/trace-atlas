@@ -277,10 +277,17 @@ export function groupsOutOn(section: Pick<Grouped, 'groups'>, measure: number): 
   return section.groups.filter((group) => group.from <= measure && measure <= group.to);
 }
 
+/** The laid singers out on `measure` (THE_SINGER Task 35): those whose spell holds it, in their laid order, the main
+ *  singer first. A robot laid for two casts shows once for each. `singers` is optional, so a section of groups alone
+ *  reads. */
+export function singersOutOn(section: { singers?: readonly LaidSinger[] }, measure: number): LaidSinger[] {
+  return (section.singers ?? []).filter((s) => s.from <= measure && measure <= s.to);
+}
+
 /** The robots out on `measure` (§1.5): groupsOutOn's, each once, the group in front's first; then the singers out on it
- *  (THE_SINGER Task 35), the main singer first as laid. `singers` is optional, so a section of groups alone reads. */
+ *  (singersOutOn), the main singer first as laid. */
 export function outOn(section: Pick<Grouped, 'groups'> & { singers?: readonly LaidSinger[] }, measure: number): string[] {
-  const singing = (section.singers ?? []).filter((s) => s.from <= measure && measure <= s.to).map((s) => s.id);
+  const singing = singersOutOn(section, measure).map((s) => s.id);
   return [...new Set([...groupsOutOn(section, measure).flatMap((group) => group.ids), ...singing])];
 }
 

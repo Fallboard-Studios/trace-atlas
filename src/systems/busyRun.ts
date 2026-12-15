@@ -6,8 +6,9 @@
 // clock, no BeatClock, no Tone.
 import { AUDIO_LOAD_PRESETS, BEATS_PER_MEASURE, FULLNESS_AS_WRITTEN, SPELL_EDGE_SECONDS, SPELL_MIN_SECONDS } from '../constants';
 import { songPlace } from '../engine/songForm';
+import { sungBarsOn } from '../engine/songSingers';
 import { ratingAt, songMapOf } from '../engine/songMap';
-import { BRACKET_TOPS, barsFor, bracketFloor, bracketOf, groupsOutOn, outOn, partsAt, placeInBracket } from '../engine/sectionGroups';
+import { BRACKET_TOPS, barsFor, bracketFloor, bracketOf, groupsOutOn, outOn, partsAt, placeInBracket, singersOutOn } from '../engine/sectionGroups';
 import { calmLimit, developMelody, developmentFloor, positionAtFullness, type DevelopmentOptions } from '../engine/melodyDevelopment';
 import { composeRobotMelody } from '../engine/regenerateMelody';
 import { orderByArrival, reconcileSounding, robotLoadToLimits } from '../utils/audioBudget';
@@ -17,7 +18,7 @@ import { CAST_ROWS } from '../data/songTables';
 import { getBand } from '../data/bands/loadingContext';
 import type { SongBands } from '../data/bands/bandKeys';
 import type { MelodyEvent } from '../types/Robot';
-import type { LaidGroup, LaidSection, LaidSinger, SectionType, Song } from '../types/song';
+import type { LaidGroup, LaidSection, SectionType, Song } from '../types/song';
 
 // ========================================
 // THE ROWS
@@ -55,9 +56,11 @@ export interface BusyRunRow {
     /** The share of bars with one, two, three and four groups out. */
     groups: { one: number; two: number; three: number; four: number };
     /** The share of those bars with one, two and three singers out (THE_SINGER Task 45): a robot laid for two casts is
-     *  one singer; a bar with none is in none of the three. The groups' counts above leave the singers out. */
+     *  one singer; a bar with none is in none of the three. The groups' counts above leave the singers out. `three` is
+     *  always 0 in a world the form lays: the chorus and bridge singers' spells never overlap (spec §1.11), so it holds
+     *  only a hand-laid fixture. */
     singers: { one: number; two: number; three: number };
-    /** Robots out on a bar. */
+    /** Robots out on a bar, the singers among them (THE_SINGER Task 45), each once. */
     robots: SongRunSpread;
     /** The share of bars with more robots out than each Robot Load preset's cap sounds (Light, Standard, Full). */
     overCaps: { cap: number; share: number }[];
@@ -177,17 +180,13 @@ const barsOf = (section: LaidSection): number[] => Array.from({ length: section.
 /** The average of `values`, 0 for none. */
 const mean = (values: readonly number[]): number => (values.length > 0 ? values.reduce((total, v) => total + v, 0) / values.length : 0);
 
-/** Each group out on `measure` with its fullness (§1.6), in laid order: read off its first robot's part. The section's
- *  singers are left off the read: a singer's part (THE_SINGER Task 39) replaces its robot's, so a singer laid inside a
- *  group would give the group the group in front's fullness. A group's fullness never reads the singers. */
+/** Each group out on `measure` with its fullness (§1.6), in laid order: read off its first robot's part. The singers
+ *  are laid beside the groups, never inside one (THE_SINGER Task 37, `dealtRoster`), so their parts do not touch a
+ *  group's read. */
 function groupFullnessOn(section: LaidSection, measure: number): { group: LaidGroup; fullness: number }[] {
-  const parts = partsAt({ ...section, singers: [] }, measure);
+  const parts = partsAt(section, measure);
   return groupsOutOn(section, measure).map((group) => ({ group, fullness: parts.get(group.ids[0])?.fullness ?? 0 }));
 }
-
-/** The singers whose spell holds `measure` (THE_SINGER Task 45), as laid. */
-const singersOutOn = (section: Pick<LaidSection, 'singers'>, measure: number): LaidSinger[] =>
-  section.singers.filter((singer) => singer.from <= measure && measure <= singer.to);
 
 /** The groups out on `measure` added together (§1.6): each group's fullness once. */
 const totalFullnessOn = (section: LaidSection, measure: number): number =>
@@ -319,7 +318,9 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
 
   for (const world of worlds) {
     const worldKey = `${world.x}:${world.y}`;
-    const notesOf = notesFor(playersOf(world), worldKey);
+    const players = playersOf(world);
+    const notesOf = notesFor(players, worldKey);
+    const roster = world.robots.map((robot) => ({ id: robot.id, floor: players.get(robot.id)?.options.floor ?? 0 }));
     const companyOf = new Map(world.robots.map((robot) => [robot.id, robot.companyId]));
     const wholeSongs = wholeSongsOf(world);
     for (const { songIndex, song, sections } of wholeSongs) {
@@ -364,15 +365,23 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
           const out = groupFullnessOn(section, m);
           groupBars[out.length - 1]++;
           // A robot laid for two casts is one singer; three casts (main, chorus, bridge) at the most.
-          const singing = new Set(singersOutOn(section, m).map((singer) => singer.id)).size;
-          if (singing > 0) singerBars[Math.min(singing, singerBars.length) - 1]++;
-          robotsOut.push(new Set(out.flatMap(({ group }) => group.ids)).size);
+          const singing = new Set(singersOutOn(section, m).map((singer) => singer.id));
+          if (singing.size > 0) singerBars[Math.min(singing.size, singerBars.length) - 1]++;
+          // The singers are out beside the groups (THE_SINGER Task 37), so they count as robots out and for their notes,
+          // as the phone admits them (Task 45): the tune's bar for a singer that sings it, its own melody at the group in
+          // front's fullness for another (sungBarsOn, partsAt).
+          robotsOut.push(new Set([...out.flatMap(({ group }) => group.ids), ...singing]).size);
           let notes = 0;
           for (const { group, fullness } of out) {
             fullnesses.push(fullness);
             songGroupBars++;
             if (fullness >= FULLNESS_AS_WRITTEN) songWritten++;
             for (const id of group.ids) notes += notesOf(id, fullness);
+          }
+          if (singing.size > 0) {
+            const parts = partsAt(section, m);
+            const sung = sungBarsOn({ worldKey, place: songPlace(worldKey, songIndex), song }, section, m, parts, roster);
+            for (const id of singing) notes += sung.get(id)?.length ?? notesOf(id, parts.get(id)?.fullness ?? 0);
           }
           notesByBracket[bracketOf(ratingAt(section, m)!)].push(notes);
         }
@@ -581,7 +590,7 @@ export function formatBusyReport(rows: readonly BusyRunRow[]): string {
     for (const p of r.phone) phone.push(line([r.bpm, p.cap, three(p.putOut, String), pct(p.startsPuttingOut), pct(p.frontWaits), pct(p.singerWaits)]));
   }
 
-  const singers = header(['BPM', 'Bars', 'One, two, three singers out']);
+  const singers = header(['BPM', 'Bars', 'One, two, three singers out (never three: spec §1.11)']);
   for (const r of rows) singers.push(line([r.bpm, r.out.bars, `${pct(r.out.singers.one)}, ${pct(r.out.singers.two)}, ${pct(r.out.singers.three)}`]));
 
   return [maps, rise, peaks, out, partway, thin, notes, thinning, own, phone, singers].map((table) => table.join('\n')).join('\n\n');

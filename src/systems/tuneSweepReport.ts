@@ -18,6 +18,7 @@ import type {
   TuneSweepWorld,
 } from './tuneSweep';
 import { labelOf } from '../engine/chordWalk';
+import { CASTING_JOINS as JOINS, CASTING_KINDS as KINDS } from '../engine/songSingers';
 import { SINGER_CASTING_ODDS, SINGER_JOIN_ODDS } from '../constants';
 import { TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName, TuneFamily } from '../data/tuneTables';
@@ -53,8 +54,6 @@ export interface TuneTallies {
   };
 }
 
-const KINDS = ['one', 'two', 'three'] as const;
-const JOINS = ['none', 'harmony', 'counter'] as const;
 const zeros = <K extends string>(keys: readonly K[]) =>
   Object.fromEntries(keys.map((key) => [key, 0])) as Record<K, number>;
 

@@ -4,7 +4,7 @@
 // Gate A's numbers. Not a test: it asserts nothing, because a measurement is not a gate. Run it with
 // `npm run sketch:busy` (vitest.sketch.config.ts with this file named), so `npm test` never runs it. It prints:
 // - the busy run under Classic: the song sim over the 121-coordinate grid, the opener and one whole setlist a world, at
-//   25, 60, 100 and 160 BPM, each tempo tallied by tallyBusyRun and printed as formatBusyReport's ten tables;
+//   25, 60, 100 and 160 BPM, each tempo tallied by tallyBusyRun and printed as formatBusyReport's eleven tables;
 // - under each of the thirteen other themes, the same run's song maps and how thin it is, two of the same tables;
 // - spec §5.5's measured criteria under Classic, each met or missed: the last chorus over the first in 70 % of songs
 //   with two choruses (the share fuller beside it), three places or more for the highest rating in each shape, the
@@ -49,7 +49,7 @@ const RISE_SHARE_MIN = 0.7;
 const PLACES_MIN = 3;
 
 /** formatBusyReport's tables, in its order. */
-const TABLES = ['maps', 'choruses', 'peaks', 'out', 'partway', 'thin', 'notes', 'thinning', 'own', 'phone'] as const;
+const TABLES = ['maps', 'choruses', 'peaks', 'out', 'partway', 'thin', 'notes', 'thinning', 'own', 'phone', 'singers'] as const;
 
 // ========================================
 // THE RUNS

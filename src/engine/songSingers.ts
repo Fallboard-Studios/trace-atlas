@@ -299,8 +299,9 @@ export interface Casting {
   singers: Partial<Record<SingerCast, string>>;
 }
 
-const KINDS = ['one', 'two', 'three'] as const;
-const JOINS = ['none', 'harmony', 'counter'] as const;
+/** The castings and the added parts, in the order SINGER_CASTING_ODDS and SINGER_JOIN_ODDS lay them. */
+export const CASTING_KINDS = ['one', 'two', 'three'] as const;
+export const CASTING_JOINS = ['none', 'harmony', 'counter'] as const;
 
 /** The item of `list` a draw from 0 to 1 lands on, `odds` laid end to end. */
 function laidOn<T>(list: readonly T[], odds: readonly number[], draw: number): T {
@@ -331,14 +332,14 @@ export function castingOf(
   pin?: SongPin | null
 ): Casting {
   const rand = alea(`${worldKey}:song:${placeName(place)}:singers`);
-  const draw = laidOn(KINDS, SINGER_CASTING_ODDS, rand());
-  const join = laidOn(JOINS, SINGER_JOIN_ODDS, rand());
+  const draw = laidOn(CASTING_KINDS, SINGER_CASTING_ODDS, rand());
+  const join = laidOn(CASTING_JOINS, SINGER_JOIN_ODDS, rand());
   const n = pinnedSinger(pin);
   const voice = n === undefined ? undefined : roster[n - 1];
   if (voice) return { drawn: 'one', kind: 'one', join, singers: { main: voice.id } };
   const drawn = pinnedCast(pin) ?? draw;
   const free = roster.filter((robot) => robot.companyId === undefined).slice(0, SINGERS_MAX);
-  const allowed = KINDS[Math.min(KINDS.indexOf(drawn), Math.max(free.length, 1) - 1)];
+  const allowed = CASTING_KINDS[Math.min(CASTING_KINDS.indexOf(drawn), Math.max(free.length, 1) - 1)];
   const singers: Casting['singers'] = {};
   if (free.length > 0) {
     singers.main = free[0].id;

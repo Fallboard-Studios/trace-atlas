@@ -4,6 +4,9 @@ import { formatBusyReport, simPlayersOf, tallyBusyRun, type BusyPlayer } from '.
 import { simNoiseMap, type SongSimFrame, type SongSimWorld } from './lifecycleSim';
 import { generateCompositionSeed, generateRobotRosterBaseline } from './spawnSystem';
 import { songMapOf } from '../engine/songMap';
+import { partsAt } from '../engine/sectionGroups';
+import { songOf, songPlace } from '../engine/songForm';
+import { sungBarsOn } from '../engine/songSingers';
 import { developmentFloor } from '../engine/melodyDevelopment';
 import { composeRobotMelody } from '../engine/regenerateMelody';
 import { getBand } from '../data/bands/loadingContext';
@@ -468,13 +471,11 @@ const S = (() => {
     laid(1, 4, 4, [60, 60], 1, [group(['s1', 's2', 's3', 's4'], 4, 7, 2)], [singer('x1', 'main', 4, 6, true), singer('x2', 'chorus', 6, 7), singer('x3', 'bridge', 6, 7)]),
     gap(2, 8, 2),
   ];
-  return worldOf(6, 7, [song('shape-s', ['verse', 'chorus']), song('shape-c', ['verse'])], [sections], laid(0, 10, 4, [10, 10], 1, [group(['s1'], 10, 13, 1)]));
-})();
-
-/** World T, key 9:7, one song (shape-t): a verse of 4 bars (50) with t1 in front (weight 2) and t2 and t3 behind (1), t2 laid as a singer too. */
-const T = (() => {
-  const sections = [laid(0, 0, 4, [50, 50], 1, [group(['t1'], 0, 3, 2), group(['t2', 't3'], 0, 3, 1)], [singer('t2', 'chorus', 0, 3)]), gap(1, 4, 2)];
-  return worldOf(9, 7, [song('shape-t', ['verse']), song('shape-c', ['verse'])], [sections], laid(0, 6, 4, [10, 10], 1, [group(['t1'], 6, 9, 1)]));
+  // Song 0 is a real one's first verse and first chorus: the tune's singer reads a real tune (sungBarsOn), which a
+  // hand-made song with no roles has none of.
+  const real = Array.from({ length: 6 }, (_, i) => songOf('6:7', i)).find((s) => s.sections.some((x) => x.type === 'verse' && !x.connector) && s.sections.some((x) => x.type === 'chorus' && !x.connector))!;
+  const [verse, chorus] = (['verse', 'chorus'] as const).map((type) => real.sections.find((x) => x.type === type && !x.connector)!);
+  return worldOf(6, 7, [{ ...real, shapeId: 'shape-s', sections: [verse, chorus] }, song('shape-c', ['verse'])], [sections], laid(0, 10, 4, [10, 10], 1, [group(['s1'], 10, 13, 1)]));
 })();
 
 /** `world` with every laid section's singers changed by `change`: the same groups, the same song. */
@@ -498,6 +499,41 @@ describe('tallyBusyRun: the singers (THE_SINGER Task 45)', () => {
     expect(tallyBusyRun([A, B], BANDS, PLAYERS).out.singers).toEqual({ one: 0, two: 0, three: 0 });
   });
 
+  it('counts the singers among the robots out on a bar, as the phone admits them', () => {
+    // Without singers S has two robots out on the verse's four bars and four on the chorus's. With them: x1 on bars 0 to
+    // 5 (3 on the verse, 5 on bars 4 and 5), x1, x2 and x3 on bar 6 (7), x2 and x3 on bar 7 (6).
+    expect(tallyBusyRun([withoutSingers(S)], BANDS, PLAYERS).out.robots).toEqual({ count: 8, least: 2, median: 2, most: 4 });
+    expect(tallyBusyRun([S], BANDS, PLAYERS).out.robots).toEqual({ count: 8, least: 3, median: 3, most: 7 });
+  });
+
+  const notesOfBrackets = (world: SongSimWorld) =>
+    tallyBusyRun([world], BANDS, PLAYERS).notes.flatMap((bracket) => (bracket.notes.count > 0 ? [[bracket.notes.count, bracket.notes.least, bracket.notes.most]] : []));
+
+  it('counts a singer on its own melody as the group in front s fullness plays it, with its group s notes', () => {
+    // Every hand-laid robot plays the four quarters (Max Intensity 4): 5 notes at the verse's 40, 6 at the chorus's 60.
+    // With no singer tune-singing, x1, x2 and x3 play their own melodies at that fullness. The verse's bars: s1 and s2
+    // and x1, 15; the chorus's bars 4 and 5: s1 to s4 and x1, 30; bar 6: s1 to s4, x1, x2 and x3, 42; bar 7: s1 to s4,
+    // x2 and x3, 36.
+    const own = resung(S, (section) => section.singers.map(({ sings: _sings, ...rest }) => rest));
+    expect(notesOfBrackets(withoutSingers(S))).toEqual([
+      [4, 10, 10],
+      [4, 24, 24],
+    ]);
+    expect(notesOfBrackets(own)).toEqual([
+      [4, 15, 15],
+      [4, 30, 42],
+    ]);
+  });
+
+  it('counts the tune s singer by the tune s bar it plays, not by its own melody', () => {
+    // The verse's bars: s1 and s2 at 5 each, and the tune's bar for x1 as sungBarsOn reads it, the oracle here.
+    const section = S.frames[0].song.section;
+    const sung = [0, 1, 2, 3].map((m) => sungBarsOn({ worldKey: '6:7', place: songPlace('6:7', 0), song: S.songs[0] }, section, m, partsAt(section, m), [{ id: 'x1', floor: 1 }]).get('x1')?.length);
+    expect(sung.every((n) => n !== undefined && n > 0)).toBe(true);
+    const [verse] = notesOfBrackets(S);
+    expect(verse).toEqual([4, 10 + Math.min(...(sung as number[])), 10 + Math.max(...(sung as number[]))]);
+  });
+
   it('counts the bars on which the tune s singer does not sound on the phone, at 4 and at 8', () => {
     // x1 is put out on bar 4 and waits to its spell s end: bars 4 to 6, 3 of 8. x2 and x3 wait on bar 7, but are not the
     // tune s singer.
@@ -513,13 +549,10 @@ describe('tallyBusyRun: the singers (THE_SINGER Task 45)', () => {
   });
 
   it('reads the group in front s fullness, and every group s, as it was with a singer s part beside it', () => {
-    for (const world of [S, T]) {
-      const row = tallyBusyRun([world], BANDS, PLAYERS);
-      const bare = tallyBusyRun([withoutSingers(world)], BANDS, PLAYERS);
-      expect(row.thin).toEqual(bare.thin);
-      expect(row.notes).toEqual(bare.notes);
-      expect(row.chorusesRise).toEqual(bare.chorusesRise);
-    }
+    const row = tallyBusyRun([S], BANDS, PLAYERS);
+    const bare = tallyBusyRun([withoutSingers(S)], BANDS, PLAYERS);
+    expect(row.thin).toEqual(bare.thin);
+    expect(row.chorusesRise).toEqual(bare.chorusesRise);
   });
 
   it('prints the singers under who is out, and the singer s waits beside the group in front s', () => {
@@ -530,7 +563,7 @@ describe('tallyBusyRun: the singers (THE_SINGER Task 45)', () => {
     expect(phone[0]).toBe('| BPM | Cap | Put out for the group in front, a song (least, median, most) | Section starts putting one out | Bars a robot in front waits | Bars the tune singer waits |');
     expect(phone[2]).toBe('| 60 | 4 | 1, 1, 1 | 50.0 % | 0.0 % | 37.5 % |');
     expect(phone[3]).toBe('| 60 | 8 | 0, 0, 0 | 0.0 % | 0.0 % | 0.0 % |');
-    expect(blocks[10]).toEqual(['| BPM | Bars | One, two, three singers out |', '|---|---|---|', '| 60 | 8 | 75.0 %, 12.5 %, 12.5 % |']);
+    expect(blocks[10]).toEqual(['| BPM | Bars | One, two, three singers out (never three: spec §1.11) |', '|---|---|---|', '| 60 | 8 | 75.0 %, 12.5 %, 12.5 % |']);
   });
 });
 

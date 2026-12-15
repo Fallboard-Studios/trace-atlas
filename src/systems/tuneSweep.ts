@@ -137,14 +137,14 @@ export interface TuneSweepSectionRead {
 
 /** A section's line: its place, its type, and what it sings (the tune's type and a letter a pass) with its read,
  *  both absent where it sings nothing. With a roster handed in (§1.14, Task 44), also who sings it, by cast (`lead`
- *  where no freelancer is cast: the lead of the group in front; absent where it sings nothing), and each other singer
- *  out. */
+ *  where no freelancer is cast: the lead of the group in front; `nobody` if the section sings a tune and no singer is
+ *  laid for it, which the grid never shows; absent where it sings nothing), and each other singer out. */
 export interface TuneSweepSection {
   index: number;
   type: SectionType;
   sings?: { type: TuneType; form: string };
   read?: TuneSweepSectionRead;
-  singer?: SingerCast | 'lead';
+  singer?: SingerCast | 'lead' | 'nobody';
   out?: SingerCast[];
 }
 
@@ -430,11 +430,13 @@ function rowsOf(
     sections: song.sections.map((section, index) => {
       const sung = sectionTune(worldKey, place, song, index);
       const laid = casting ? laySingers(casting, song, index, ANY_SPELL) : [];
+      // A section that sings a tune is sung by the cast laySingers marks, or the lead with no freelancer; if sectionTune
+      // and laySingers ever disagree, the line reads `nobody`, not a blank.
       const singer =
         casting && sung
           ? casting.singers.main === undefined
             ? ('lead' as const)
-            : laid.find((s) => s.sings)?.cast
+            : (laid.find((s) => s.sings)?.cast ?? ('nobody' as const))
           : undefined;
       return {
         index,

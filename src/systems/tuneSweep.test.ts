@@ -1155,7 +1155,7 @@ describe('Task 44: the sweep’s casting columns', () => {
       const song = tuneSweepSong(worldKey, songIndex, undefined, rosterOf(3));
       const lines = (type: string) =>
         song.sections.filter((line) => line.type === type && line.sings);
-      expect(lines('verse').length).toBeGreaterThan(0);
+      for (const type of ['verse', 'chorus', 'bridge']) expect(lines(type).length).toBeGreaterThan(0);
       for (const line of lines('verse')) expect(line).toMatchObject({ singer: 'main', out: [] });
       for (const line of lines('chorus'))
         expect(line).toMatchObject({ singer: 'chorus', out: ['main'] });
@@ -1261,6 +1261,15 @@ describe('Task 44: the sweep’s casting columns', () => {
       const verse = song.sections.findIndex((l) => l.type === 'verse' && l.sings);
       expect(sections[chorus]).toMatch(/ · sung by chorus · main out$/);
       expect(sections[verse]).toMatch(/ · sung by main$/);
+    });
+
+    it('a line that sings a tune with no singer laid reads nobody, not a blank', () => {
+      const { worldKey, songIndex } = songThatDrew('one', ['verse']);
+      const song = tuneSweepSong(worldKey, songIndex, undefined, rosterOf(3));
+      const at = song.sections.findIndex((line) => line.sings);
+      const sections = song.sections.map((line, i) => (i === at ? { ...line, singer: 'nobody' as const } : line));
+      const text = formatTuneSweep([{ worldKey, songs: [{ ...song, sections }] }]);
+      expect(text.split('\n').filter((line) => line.endsWith(' · sung by nobody'))).toHaveLength(1);
     });
 
     it('the tallies print the drawn shares beside the odds, the sung counts and the added parts', () => {

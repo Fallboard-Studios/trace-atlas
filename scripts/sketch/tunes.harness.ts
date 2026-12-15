@@ -144,10 +144,7 @@ function gateTChorus(preset: (typeof PRESETS)[number]): GateTChorus | undefined 
   const companyOf = companyIdsByIndex(noiseMap, membership);
   const leads = founderIndices(membership);
   const baselines = generateRobotRosterBaseline(noiseMap, MAX_ROBOTS);
-  const roster: CastRobot[] = Array.from({ length: MAX_ROBOTS }, (_, i) => ({
-    id: String(i),
-    companyId: companyOf.get(i),
-  }));
+  const roster = rosterAt(preset.x, preset.y);
   const env: SongEnv = { bpm: SWEEP_BPM, worldKey };
   const opener = songOf(worldKey, 0);
 
@@ -327,10 +324,7 @@ function costWorld() {
     } as unknown as Robot;
     return { robot, home: composeRobotMelody({ ...b, compositionSeed }, worldKey) };
   });
-  const cast: CastRobot[] = robots.map(({ robot }) => ({
-    id: robot.id,
-    companyId: robot.companyId,
-  }));
+  const cast = rosterAt(preset.x, preset.y);
   const pick = gateTChorus(preset)?.pick.n ?? 1;
   const pin: SongPin = { progressions: {}, sing: String(pick) };
   return { preset, worldKey, robots, cast, pick, pin };
