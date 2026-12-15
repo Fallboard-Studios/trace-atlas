@@ -1991,7 +1991,7 @@ From `main` once slice 1 is on it and Gate T has passed.
 
 ## Phase 8: The numbers, the looks, the docs
 
-- [ ] **Task 44: `tuneSweep.ts`, `tuneSweepReport.ts`, `tunes.harness.ts` — the sweep's casting columns**
+- [x] **Task 44: `tuneSweep.ts`, `tuneSweepReport.ts`, `tunes.harness.ts` — the sweep's casting columns**
 
   **Description:** The sweep takes each world's roster (ids and companies); the harness builds it from the world's
   coordinates as the song sim does (`companyIdsByIndex(simNoiseMap(x, y))`). A song's row gains its casting, as
@@ -2002,15 +2002,15 @@ From `main` once slice 1 is on it and Gate T has passed.
   **Proof:** RED test — `src/systems/tuneSweep.test.ts`: a fixture world's song row names its casting.
 
   **Acceptance criteria:**
-  - [ ] A song's row holds its casting as drawn and as sung and its added part; a section's line names who sings
+  - [x] A song's row holds its casting as drawn and as sung and its added part; a section's line names who sings
         it, by cast, and each other singer out.
-  - [ ] The tallies count the castings both ways and the added parts; the report prints the drawn shares beside
+  - [x] The tallies count the castings both ways and the added parts; the report prints the drawn shares beside
         `SINGER_CASTING_ODDS` and `SINGER_JOIN_ODDS`.
-  - [ ] A fixture world of two freelancers that drew `three` reads `two (drawn three)` on its line and counts once
+  - [x] A fixture world of two freelancers that drew `three` reads `two (drawn three)` on its line and counts once
         in each tally.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/tuneSweep.test.ts` passes.
+  - [x] `npx vitest run src/systems/tuneSweep.test.ts` passes.
 
   **Dependencies:** Task 40.
 
@@ -2018,6 +2018,27 @@ From `main` once slice 1 is on it and Gate T has passed.
   `scripts/sketch/tunes.harness.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-15), on `feature/singer-cast`:** built as written, in one commit. `tuneSweepSong`, `tuneSweepWorld`
+  and `tuneSweepWorlds` take the roster (the last a function, a world's key to its roster, since each world's differs);
+  with none the rows are slice 1's, nothing added. With one a song's row gains `casting` (`drawn`, `kind`, `join` and
+  `cast`, the singers cast, 0 with no freelancer) from `castingOf`, and a section's line `singer` (its cast, or `lead`
+  where no freelancer is cast, absent where it sings nothing) and `out` (each other singer `laySingers` lays), both read
+  from `laySingers` so the sweep restates no rule. The tallies gain `casting`: drawn and sung by kind, `nobody` (a song
+  with no freelancer, counted in neither `sung` kind) and the added parts; the report prints a `casting two (drawn
+  three) · added part harmony` line above a song's sections, `sung by chorus · main out` on a section's line, and the
+  drawn shares beside the odds, the sung counts and the added parts in the tallies, none of it for a sweep with no
+  roster. `tunes.harness.ts` builds each world's roster from its coordinates (`companyIdsByIndex` over `simNoiseMap`,
+  as `gateTChorus` does). Tests: 14 in `tuneSweep.test.ts` ("Task 44") over the grid's real songs and rosters of 3, 2,
+  1 and 0 freelancers. Mutants run, each reverted: the sung tally read from the drawn kind (killed by 2 tests), the
+  `(drawn …)` suffix never printed (1), `out` keeping the tune's singer (3), no `lead` fallback (1), nobody counted as
+  sung (1). Reviewed twice by `task-reviewer`: approve both times; its first nits fixed (Prettier's reflow of three
+  unrelated harness lines undone; `singer` worked out only with a casting), the rest left (an `one` song with nobody
+  cast reads `nobody (drawn one)`, accurate). The sweep over the 103 worlds (`npm run sketch:tunes`, the sweep case
+  alone): 458 songs, the same 155 checks failed as slice 1 (window and step, in B); castings drawn one 135, two 162,
+  three 161 (29.5 / 35.4 / 35.2 % against 25 / 40 / 35), as sung one 135, two 212, three 111, nobody 0; added parts
+  none 150, harmony 202, counter 106 (32.8 / 44.1 / 23.1 % against 35 / 40 / 25). Gates: `npm run build:types` clean,
+  `npm run lint` 0 errors (the same 4 warnings), `tuneSweep.test.ts` 77 passed.
 
 - [ ] **Task 45: `src/systems/busyRun.ts` — the busy run counts the singers**
 

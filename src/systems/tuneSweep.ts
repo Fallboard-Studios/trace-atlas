@@ -8,8 +8,16 @@
 // scripts/sketch/tunes.harness.ts prints it.
 import { pitchClass, plainName } from '../engine/harmonySystem';
 import { setlistSize, songOf, songPlace } from '../engine/songForm';
-import { sectionTune, songTunes, TUNE_TYPES, tuneBarOn } from '../engine/songSingers';
-import type { SectionTune, TuneType } from '../engine/songSingers';
+import type { CastRobot } from '../engine/songForm';
+import {
+  castingOf,
+  laySingers,
+  sectionTune,
+  songTunes,
+  TUNE_TYPES,
+  tuneBarOn,
+} from '../engine/songSingers';
+import type { Casting, SectionTune, TuneType } from '../engine/songSingers';
 import { ideaOnChords, paperOf, pcOfHeight } from '../engine/tuneBars';
 import type { TuneSection } from '../engine/tuneBars';
 import { coresOf, coreTones, heightOf, rungsBetween } from '../engine/tuneMaker';
@@ -23,7 +31,7 @@ import {
 import type { SongBands } from '../data/bands/bandKeys';
 import { TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName, TuneFamily } from '../data/tuneTables';
-import type { SectionType, Song, Written } from '../types/song';
+import type { LaidSection, SectionType, SingerCast, Song, Written } from '../types/song';
 
 // ========================================
 // THE ROWS
@@ -128,19 +136,33 @@ export interface TuneSweepSectionRead {
 }
 
 /** A section's line: its place, its type, and what it sings (the tune's type and a letter a pass) with its read,
- *  both absent where it sings nothing. */
+ *  both absent where it sings nothing. With a roster handed in (§1.14, Task 44), also who sings it, by cast (`lead`
+ *  where no freelancer is cast: the lead of the group in front; absent where it sings nothing), and each other singer
+ *  out. */
 export interface TuneSweepSection {
   index: number;
   type: SectionType;
   sings?: { type: TuneType; form: string };
   read?: TuneSweepSectionRead;
+  singer?: SingerCast | 'lead';
+  out?: SingerCast[];
 }
 
-/** One song of a world as the tune sweep reads it. */
+/** A song's casting as the sweep reads it (§1.10, §1.14): the first draw as drawn and as the roster's freelancers allow
+ *  it, the part its fuller choruses add, and how many singers are cast (none with no freelancer). */
+export interface TuneSweepCasting {
+  drawn: Casting['drawn'];
+  kind: Casting['kind'];
+  join: Casting['join'];
+  cast: number;
+}
+
+/** One song of a world as the tune sweep reads it. `casting` is absent where no roster was handed in. */
 export interface TuneSweepSong {
   worldKey: string;
   songIndex: number;
   place: number;
+  casting?: TuneSweepCasting;
   tunes: TuneSweepTune[];
   sections: TuneSweepSection[];
 }
@@ -367,14 +389,39 @@ export function sectionRead(sung: SectionTune, section: TuneSection): TuneSweepS
   return { holds, between, unsung };
 }
 
-/** The rows of `song`, song `songIndex` of `worldKey`. */
-function rowsOf(worldKey: string, songIndex: number, song: Song): TuneSweepSong {
+/** The spells laySingers is asked for: only which singers a section lays is read, never when they leave. */
+const ANY_SPELL: Pick<LaidSection, 'start' | 'bars' | 'hold' | 'groups'> = {
+  start: 0,
+  bars: 1,
+  hold: 1,
+  groups: [],
+};
+
+/** The rows of `song`, song `songIndex` of `worldKey`; with `roster` its casting (castingOf) and, on each section's
+ *  line, who sings it and who else is out (laySingers). */
+function rowsOf(
+  worldKey: string,
+  songIndex: number,
+  song: Song,
+  roster?: readonly CastRobot[]
+): TuneSweepSong {
   const place = songPlace(worldKey, songIndex);
   const tunes = songTunes(worldKey, place, song);
+  const casting = roster ? castingOf(worldKey, place, roster) : undefined;
   return {
     worldKey,
     songIndex,
     place,
+    ...(casting
+      ? {
+          casting: {
+            drawn: casting.drawn,
+            kind: casting.kind,
+            join: casting.join,
+            cast: Object.keys(casting.singers).length,
+          },
+        }
+      : {}),
     tunes: TUNE_TYPES.flatMap((type) => {
       const tune = tunes[type];
       const first = song.sections.find((section) => section.type === type && !section.connector);
@@ -382,11 +429,24 @@ function rowsOf(worldKey: string, songIndex: number, song: Song): TuneSweepSong 
     }),
     sections: song.sections.map((section, index) => {
       const sung = sectionTune(worldKey, place, song, index);
+      const laid = casting ? laySingers(casting, song, index, ANY_SPELL) : [];
+      const singer =
+        casting && sung
+          ? casting.singers.main === undefined
+            ? ('lead' as const)
+            : laid.find((s) => s.sings)?.cast
+          : undefined;
       return {
         index,
         type: section.type,
         ...(sung
           ? { sings: { type: sung.type, form: sung.form }, read: sectionRead(sung, section) }
+          : {}),
+        ...(casting
+          ? {
+              ...(singer ? { singer } : {}),
+              out: laid.filter((s) => !s.sings).map((s) => s.cast),
+            }
           : {}),
       };
     }),
@@ -394,28 +454,40 @@ function rowsOf(worldKey: string, songIndex: number, song: Song): TuneSweepSong 
 }
 
 /** Song `songIndex` of `worldKey` in `bands` (Classic's when absent) as the tune sweep reads it: a tune row for each
- *  of its verse, chorus and bridge, and a line a section. */
+ *  of its verse, chorus and bridge, and a line a section. With the world's `roster` (ids and companies, as the form is
+ *  handed it) also the song's casting and, on each line, who sings it; without, slice 1's rows. */
 export function tuneSweepSong(
   worldKey: string,
   songIndex: number,
-  bands?: SongBands
+  bands?: SongBands,
+  roster?: readonly CastRobot[]
 ): TuneSweepSong {
-  return rowsOf(worldKey, songIndex, songOf(worldKey, songIndex, undefined, bands));
+  return rowsOf(worldKey, songIndex, songOf(worldKey, songIndex, undefined, bands), roster);
 }
 
-/** The opener and every song of the setlist of `worldKey` in `bands` (Classic's when absent), in order. */
-export function tuneSweepWorld(worldKey: string, bands?: SongBands): TuneSweepWorld {
+/** The opener and every song of the setlist of `worldKey` in `bands` (Classic's when absent), in order, on `roster`
+ *  where one is handed in. */
+export function tuneSweepWorld(
+  worldKey: string,
+  bands?: SongBands,
+  roster?: readonly CastRobot[]
+): TuneSweepWorld {
   return {
     worldKey,
     songs: Array.from({ length: 1 + setlistSize(worldKey) }, (_, i) =>
-      tuneSweepSong(worldKey, i, bands)
+      tuneSweepSong(worldKey, i, bands, roster)
     ),
   };
 }
 
-/** Each of `worldKeys` swept in `bands` (Classic's when absent), in the order given. */
-export function tuneSweepWorlds(worldKeys: readonly string[], bands?: SongBands): TuneSweepWorld[] {
-  return worldKeys.map((worldKey) => tuneSweepWorld(worldKey, bands));
+/** Each of `worldKeys` swept in `bands` (Classic's when absent), in the order given; `rosterOf` hands each world its
+ *  roster (the harness builds it from the world's coordinates), none where it is not given. */
+export function tuneSweepWorlds(
+  worldKeys: readonly string[],
+  bands?: SongBands,
+  rosterOf?: (worldKey: string) => readonly CastRobot[]
+): TuneSweepWorld[] {
+  return worldKeys.map((worldKey) => tuneSweepWorld(worldKey, bands, rosterOf?.(worldKey)));
 }
 
 // ========================================

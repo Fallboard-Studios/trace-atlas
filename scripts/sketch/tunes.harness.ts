@@ -3,7 +3,9 @@
 // ========================================
 // The read before the listen. Not a test: it asserts nothing. Run it with `npm run sketch:tunes`
 // (vitest.sketch.config.ts with this file named), so `npm test` never runs it. It sweeps the three preset worlds and
-// the first hundred worlds of the 121-world grid, each its opener and one whole setlist, under Classic's bands, writes
+// the first hundred worlds of the 121-world grid, each its opener and one whole setlist, under Classic's bands, each on
+// the roster the song sim gives its coordinates (companyIdsByIndex over simNoiseMap(x, y), as the form is handed it, so
+// the sweep reads each song's casting and who sings each section, Task 44), writes
 // formatTuneSweep's text to scripts/sketch/out/tune-sweep.md (the folder is ignored by git; far too long for a
 // terminal) and prints the tallies.
 //
@@ -93,6 +95,17 @@ const GATE_T_ATTACK = 0.375;
 
 /** The section type whose first in the opener Gate T plays. */
 const GATE_T_SECTION = 'chorus';
+
+/** The roster of the world at `x`, `y` as the song sim builds it: MAX_ROBOTS robots, each with the company the seeded
+ *  membership puts it in, or none. */
+function rosterAt(x: number, y: number): CastRobot[] {
+  const noiseMap = simNoiseMap(x, y);
+  const companyOf = companyIdsByIndex(noiseMap, generateCompanyMembership(noiseMap, MAX_ROBOTS));
+  return Array.from({ length: MAX_ROBOTS }, (_, i) => ({
+    id: String(i),
+    companyId: companyOf.get(i),
+  }));
+}
 
 /** The dev server's page the links open. */
 const DEV_PAGE = 'http://localhost:5173/trace-atlas/';
@@ -195,17 +208,19 @@ function gateTLines(preset: (typeof PRESETS)[number]): string[] {
 
 it('the tune sweep (spec §1.14)', () => {
   const started = Date.now();
-  const keys = [
-    ...PRESETS.map(worldKeyOf),
-    ...SIM_SEED_COORDS.slice(0, GRID_WORLDS).map(worldKeyOf),
-  ];
-  const worlds = tuneSweepWorlds(keys);
+  const swept = [...PRESETS, ...SIM_SEED_COORDS.slice(0, GRID_WORLDS)];
+  const keys = swept.map(worldKeyOf);
+  const coordsOf = new Map(swept.map((world) => [worldKeyOf(world), world]));
+  const worlds = tuneSweepWorlds(keys, undefined, (key) => {
+    const { x, y } = coordsOf.get(key)!;
+    return rosterAt(x, y);
+  });
   const heading = [
     '# The tune sweep',
     '',
     `${worlds.length} worlds: the presets (${PRESETS.map((p) => `${p.name} ${worldKeyOf(p)}`).join(', ')}) and the first ` +
       `${GRID_WORLDS} of the ${SIM_SEED_COORDS.length}-world grid, each its opener and one whole setlist. Classic's ` +
-      `bands. Sections and chords are counted from 0. Written by \`npm run sketch:tunes\`.`,
+      `bands, each on its sim roster. Sections and chords are counted from 0. Written by \`npm run sketch:tunes\`.`,
     '',
   ];
   const text = formatTuneSweep(worlds);

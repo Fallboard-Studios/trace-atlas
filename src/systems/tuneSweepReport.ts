@@ -8,6 +8,7 @@ import { TUNE_CHECKS, tuneChecks } from './tuneSweep';
 import type {
   LandingTone,
   TuneCheck,
+  TuneSweepCasting,
   TuneFault,
   TunePosition,
   TuneSweepIdea,
@@ -17,6 +18,7 @@ import type {
   TuneSweepWorld,
 } from './tuneSweep';
 import { labelOf } from '../engine/chordWalk';
+import { SINGER_CASTING_ODDS, SINGER_JOIN_ODDS } from '../constants';
 import { TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName, TuneFamily } from '../data/tuneTables';
 
@@ -27,7 +29,8 @@ import type { TuneCellName, TuneFamily } from '../data/tuneTables';
 /** The tallies of a sweep (§1.14): its counts; the faults by check; the tunes by family; the forms the sections sing,
  *  by their passes; A's and B's cells; the ideas by span in semitones; the chords of the ideas by the notes that start
  *  on them (between notes and the home landing counted); the between notes marked in the ideas, and marked and filled
- *  by the sections that sing them, a pass at a time; and the flat ideas kept. */
+ *  by the sections that sing them, a pass at a time; the flat ideas kept; and, of the songs swept with a roster, the
+ *  castings as drawn and as sung (`nobody` where no freelancer is cast) and the added parts drawn. */
 export interface TuneTallies {
   worlds: number;
   songs: number;
@@ -42,7 +45,18 @@ export interface TuneTallies {
   notesPerChord: Record<number, number>;
   between: { marked: number; bySection: { marked: number; filled: number } };
   flat: number;
+  casting: {
+    drawn: Record<TuneSweepCasting['drawn'], number>;
+    sung: Record<TuneSweepCasting['kind'], number>;
+    nobody: number;
+    joins: Record<TuneSweepCasting['join'], number>;
+  };
 }
+
+const KINDS = ['one', 'two', 'three'] as const;
+const JOINS = ['none', 'harmony', 'counter'] as const;
+const zeros = <K extends string>(keys: readonly K[]) =>
+  Object.fromEntries(keys.map((key) => [key, 0])) as Record<K, number>;
 
 const FAMILIES = Object.keys(TUNE_FORMS) as TuneFamily[];
 
@@ -90,6 +104,19 @@ export function tuneTallies(worlds: readonly TuneSweepWorld[]): TuneTallies {
       )
     );
   }
+  const casting: TuneTallies['casting'] = {
+    drawn: zeros(KINDS),
+    sung: zeros(KINDS),
+    nobody: 0,
+    joins: zeros(JOINS),
+  };
+  for (const { casting: row } of songs) {
+    if (!row) continue;
+    casting.drawn[row.drawn]++;
+    if (row.cast === 0) casting.nobody++;
+    else casting.sung[row.kind]++;
+    casting.joins[row.join]++;
+  }
   const bySection = { marked: 0, filled: 0 };
   for (const line of lines) {
     bySection.marked += line.read?.between.marked ?? 0;
@@ -112,6 +139,7 @@ export function tuneTallies(worlds: readonly TuneSweepWorld[]): TuneTallies {
       bySection,
     },
     flat: ideas.filter((idea) => idea.flat).length,
+    casting,
   };
 }
 
@@ -239,6 +267,11 @@ function tuneLines(song: TuneSweepSong, tune: TuneSweepTune): string[] {
 /** A section's line: its place and type, then what it sings (the tune's type and its letters, and its between notes
  *  marked and filled), or that it sings nothing. */
 function sectionLine(line: TuneSweepSection): string {
+  const sungBy = line.singer === 'lead' ? 'the lead' : line.singer;
+  const who = [
+    ...(sungBy ? [`sung by ${sungBy}`] : []),
+    ...(line.out && line.out.length > 0 ? [`${line.out.join(', ')} out`] : []),
+  ];
   const what = line.sings
     ? [
         `sings the ${line.sings.type}: ${[...line.sings.form].join(' ')}`,
@@ -247,7 +280,15 @@ function sectionLine(line: TuneSweepSection): string {
           : []),
       ]
     : ['sings nothing'];
-  return `  ${[`${line.index} ${line.type}`, ...what].join(' · ')}`;
+  return `  ${[`${line.index} ${line.type}`, ...what, ...who].join(' · ')}`;
+}
+
+/** A song's casting line (§1.14): who sings, as sung and, where the roster allowed less, as drawn, and the part its
+ *  fuller choruses add. */
+function castingLine(casting: TuneSweepCasting): string {
+  const kind = casting.cast === 0 ? 'nobody' : casting.kind;
+  const drawn = kind === casting.drawn ? '' : ` (drawn ${casting.drawn})`;
+  return `casting ${kind}${drawn} · added part ${casting.join}`;
 }
 
 /** A world's lines: its heading, then each song's tunes and its sections. */
@@ -258,6 +299,7 @@ function worldLines(world: TuneSweepWorld): string[] {
     ...world.songs.flatMap((song) => [
       ...(song.tunes.length === 0 ? [`### Song ${song.songIndex}`, '', 'No tune.', ''] : []),
       ...song.tunes.flatMap((tune) => tuneLines(song, tune)),
+      ...(song.casting ? [castingLine(song.casting)] : []),
       'sections',
       ...song.sections.map(sectionLine),
       '',
@@ -314,6 +356,27 @@ function tallyLines(tallies: TuneTallies): string[] {
     .join('; ');
   const share =
     between.bySection.marked > 0 ? between.bySection.filled / between.bySection.marked : 0;
+  const { casting } = tallies;
+  const songsCast = Object.values(casting.drawn).reduce((a, b) => a + b, 0);
+  const shares = <K extends string>(
+    keys: readonly K[],
+    counts: Record<K, number>,
+    odds: readonly number[]
+  ) =>
+    keys
+      .map(
+        (key, i) =>
+          `${key} ${counts[key]} (${((counts[key] / songsCast) * 100).toFixed(1)} %, odds ${Math.round(odds[i] * 100)} %)`
+      )
+      .join(', ');
+  const castingText =
+    songsCast === 0
+      ? []
+      : [
+          `Castings drawn: ${shares(KINDS, casting.drawn, SINGER_CASTING_ODDS)}.`,
+          `Castings as sung: ${KINDS.map((kind) => `${kind} ${casting.sung[kind]}`).join(', ')}, nobody ${casting.nobody}.`,
+          `Added parts drawn: ${shares(JOINS, casting.joins, SINGER_JOIN_ODDS)}.`,
+        ];
   return [
     '## Tallies',
     '',
@@ -326,6 +389,7 @@ function tallyLines(tallies: TuneTallies): string[] {
     `Between notes: ${between.marked} marked in the ideas; by section, ${between.bySection.filled} of ` +
       `${between.bySection.marked} marked filled (${(share * 100).toFixed(1)} %).`,
     `Flat ideas kept: ${tallies.flat}.`,
+    ...castingText,
     '',
   ];
 }
