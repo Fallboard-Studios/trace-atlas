@@ -2040,7 +2040,7 @@ From `main` once slice 1 is on it and Gate T has passed.
   none 150, harmony 202, counter 106 (32.8 / 44.1 / 23.1 % against 35 / 40 / 25). Gates: `npm run build:types` clean,
   `npm run lint` 0 errors (the same 4 warnings), `tuneSweep.test.ts` 77 passed.
 
-- [ ] **Task 45: `src/systems/busyRun.ts` — the busy run counts the singers**
+- [x] **Task 45: `src/systems/busyRun.ts` — the busy run counts the singers**
 
   **Description:** The busy run reads who is out through `outOn` and the parts through `partsAt`, so the singers
   are in it from Tasks 35 and 39. A row gains what the next slice is judged against: the bars with one, two and
@@ -2051,19 +2051,37 @@ From `main` once slice 1 is on it and Gate T has passed.
   not sound counts as a wait.
 
   **Acceptance criteria:**
-  - [ ] A row counts the bars with one, two and three singers out, and the phone's frames without the tune's
+  - [x] A row counts the bars with one, two and three singers out, and the phone's frames without the tune's
         singer.
-  - [ ] The group in front's fullness on a bar is what it was with a singer's part beside it.
-  - [ ] The report prints the new counts under the old ones.
+  - [x] The group in front's fullness on a bar is what it was with a singer's part beside it.
+  - [x] The report prints the new counts under the old ones.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/busyRun.test.ts` passes.
+  - [x] `npx vitest run src/systems/busyRun.test.ts` passes.
 
   **Dependencies:** Task 40.
 
   **Files:** `src/systems/busyRun.ts`, `src/systems/busyRun.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-15), on `feature/singer-cast`:** built as written, in one commit. A row's `out.singers` holds the
+  share of the section bars (gaps out) with one, two and three singers out, a robot laid for two casts counted once,
+  and each phone entry gains `singerWaits`, the share of bars on which the section's tune singer (the laid singer that
+  `sings`) is out and not sounding, counted where `frontWaits` is, so the two share a denominator. The phone already
+  admitted the singers, since `outOn` reads them; nothing in the admission changed. `groupFullnessOn` now reads
+  `partsAt` with the section's singers left off: a singer's part replaces its robot's, so a singer laid inside a group
+  behind would have given that group the group in front's fullness (the criterion's line; the engine lays singers out
+  of the groups, so it is a guard). The report's phone table gains a "Bars the tune singer waits" column beside the
+  group in front's, and an eleventh table, "One, two, three singers out", comes under the old ten. Tests: 6 new in
+  `busyRun.test.ts` ("Task 45") on two hand-laid worlds, S (the tune's singer put out at a cap of 4 for three bars,
+  two other singers waiting on a fourth, three singers out on one bar) and T (a singer inside a group behind), and the
+  phone and report tests' expected rows updated to the new shape. Mutants run, each reverted: the singers left in
+  `groupFullnessOn`'s read (killed by 1 test), any singer counted as the tune's (2), singers counted by entry not by
+  robot (1), a singer's spell ignored (4). Reviewed once by `task-reviewer`: approve, no must fix; its nits left (the
+  test titles drop their apostrophes by the repo's rule; `scripts/sketch/howBusy.harness.ts` says "ten tables" and reads
+  them by position, so the eleventh breaks nothing, and Task 46 adds it there if the run is to print it). Gates:
+  `npm run build:types` clean, `npm run lint` 0 errors (the same 4 warnings), `busyRun.test.ts` 48 passed.
 
 - [ ] **Task 46: the runs: the sweep, the song run, the busy run, the cost**
 

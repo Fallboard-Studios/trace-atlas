@@ -17,7 +17,7 @@ import { CAST_ROWS } from '../data/songTables';
 import { getBand } from '../data/bands/loadingContext';
 import type { SongBands } from '../data/bands/bandKeys';
 import type { MelodyEvent } from '../types/Robot';
-import type { LaidGroup, LaidSection, SectionType, Song } from '../types/song';
+import type { LaidGroup, LaidSection, LaidSinger, SectionType, Song } from '../types/song';
 
 // ========================================
 // THE ROWS
@@ -54,6 +54,9 @@ export interface BusyRunRow {
     bars: number;
     /** The share of bars with one, two, three and four groups out. */
     groups: { one: number; two: number; three: number; four: number };
+    /** The share of those bars with one, two and three singers out (THE_SINGER Task 45): a robot laid for two casts is
+     *  one singer; a bar with none is in none of the three. The groups' counts above leave the singers out. */
+    singers: { one: number; two: number; three: number };
     /** Robots out on a bar. */
     robots: SongRunSpread;
     /** The share of bars with more robots out than each Robot Load preset's cap sounds (Light, Standard, Full). */
@@ -96,8 +99,10 @@ export interface BusyRunRow {
   own: { spells: number; share: number; byPlace: { from: number; to: number; spells: number; share: number }[] };
   /** The phone (§1.12, Q5): at the Light and Standard presets' caps, the real admission run bar by bar over who is out,
    *  the section's group in front handed in. The robots put out to make room for it, a song; the share of section
-   *  starts on which one is; the share of bars on which a robot of the group in front waits. */
-  phone: { cap: number; putOut: SongRunSpread; startsPuttingOut: number; frontWaits: number }[];
+   *  starts on which one is; the share of bars on which a robot of the group in front waits; and, beside it, the share
+   *  of bars on which the tune's singer (the laid singer that `sings`) is out and does not sound (THE_SINGER Task 45):
+   *  the number the room slice is to bring to none. */
+  phone: { cap: number; putOut: SongRunSpread; startsPuttingOut: number; frontWaits: number; singerWaits: number }[];
 }
 
 /** What the notes row reads of a robot (§5.3): its home melody, its Max Intensity, and what its changes read. */
@@ -172,11 +177,17 @@ const barsOf = (section: LaidSection): number[] => Array.from({ length: section.
 /** The average of `values`, 0 for none. */
 const mean = (values: readonly number[]): number => (values.length > 0 ? values.reduce((total, v) => total + v, 0) / values.length : 0);
 
-/** Each group out on `measure` with its fullness (§1.6), in laid order: read off its first robot's part. */
+/** Each group out on `measure` with its fullness (§1.6), in laid order: read off its first robot's part. The section's
+ *  singers are left off the read: a singer's part (THE_SINGER Task 39) replaces its robot's, so a singer laid inside a
+ *  group would give the group the group in front's fullness. A group's fullness never reads the singers. */
 function groupFullnessOn(section: LaidSection, measure: number): { group: LaidGroup; fullness: number }[] {
-  const parts = partsAt(section, measure);
+  const parts = partsAt({ ...section, singers: [] }, measure);
   return groupsOutOn(section, measure).map((group) => ({ group, fullness: parts.get(group.ids[0])?.fullness ?? 0 }));
 }
+
+/** The singers whose spell holds `measure` (THE_SINGER Task 45), as laid. */
+const singersOutOn = (section: Pick<LaidSection, 'singers'>, measure: number): LaidSinger[] =>
+  section.singers.filter((singer) => singer.from <= measure && measure <= singer.to);
 
 /** The groups out on `measure` added together (§1.6): each group's fullness once. */
 const totalFullnessOn = (section: LaidSection, measure: number): number =>
@@ -218,18 +229,22 @@ interface PhoneRun {
   startsPuttingOut: number;
   bars: number;
   frontWaits: number;
+  /** Bars on which the tune's singer is out and not sounding. */
+  singerWaits: number;
 }
 
 /**
  * The real admission on every frame of `world`, in order: orderByArrival over the robots out on the measure (outOn), in
  * roster order, then reconcileSounding with the section's group in front as `frontIds`, no Solo and no Highlight, at
  * `cap`. A robot put out is one sounding before the bar, still out on it and not sounding after: with the cap held and
- * no Solo or Highlight, only the group in front puts a robot out.
+ * no Solo or Highlight, only the group in front puts a robot out. The singers are out beside the groups (outOn), at the
+ * rank of any other robot until the room slice ranks them; a bar on which the section's tune singer is out and not
+ * sounding is one the singer waits.
  */
 function phoneOf(world: SongSimWorld, songs: readonly WholeSong[], cap: number): PhoneRun {
   const rosterIds = world.robots.map((robot) => robot.id);
   const putOut = new Map(songs.map(({ songIndex }) => [songIndex, 0]));
-  const run: PhoneRun = { putOut: [], starts: 0, startsPuttingOut: 0, bars: 0, frontWaits: 0 };
+  const run: PhoneRun = { putOut: [], starts: 0, startsPuttingOut: 0, bars: 0, frontWaits: 0, singerWaits: 0 };
   let order: readonly string[] = [];
   let sounding: readonly string[] = [];
   for (const { measure, song } of world.frames) {
@@ -245,6 +260,7 @@ function phoneOf(world: SongSimWorld, songs: readonly WholeSong[], cap: number):
       putOut.set(songIndex, putOut.get(songIndex)! + put);
       run.bars++;
       if (frontIds.some((id) => !sounds.has(id))) run.frontWaits++;
+      if (singersOutOn(section, measure).some((s) => s.sings === true && !sounds.has(s.id))) run.singerWaits++;
       if (measure === section.start) {
         run.starts++;
         if (put > 0) run.startsPuttingOut++;
@@ -282,6 +298,7 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
   const endings = { thin: 0, fade: 0 };
   const peaks = new Map<string, Map<number, { type: SectionType; songs: number }>>();
   const groupBars = [0, 0, 0, 0];
+  const singerBars = [0, 0, 0];
   const robotsOut: number[] = [];
   const joins: number[] = [];
   const leaves: number[] = [];
@@ -298,7 +315,7 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
   const notesByBracket: number[][] = BRACKET_TOPS.map(() => []);
   const thinning = { fades: [] as number[], inAtFull: [] as number[] };
   const ownPlaces = Array.from({ length: OWN_PLACES }, () => ({ spells: 0, own: 0 }));
-  const phones = PHONE_CAPS.map((cap) => ({ cap, putOut: [] as number[], starts: 0, startsPuttingOut: 0, bars: 0, frontWaits: 0 }));
+  const phones = PHONE_CAPS.map((cap) => ({ cap, putOut: [] as number[], starts: 0, startsPuttingOut: 0, bars: 0, frontWaits: 0, singerWaits: 0 }));
 
   for (const world of worlds) {
     const worldKey = `${world.x}:${world.y}`;
@@ -346,6 +363,9 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
         for (const m of barsOf(section)) {
           const out = groupFullnessOn(section, m);
           groupBars[out.length - 1]++;
+          // A robot laid for two casts is one singer; three casts (main, chorus, bridge) at the most.
+          const singing = new Set(singersOutOn(section, m).map((singer) => singer.id)).size;
+          if (singing > 0) singerBars[Math.min(singing, singerBars.length) - 1]++;
           robotsOut.push(new Set(out.flatMap(({ group }) => group.ids)).size);
           let notes = 0;
           for (const { group, fullness } of out) {
@@ -408,6 +428,7 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
       phone.startsPuttingOut += run.startsPuttingOut;
       phone.bars += run.bars;
       phone.frontWaits += run.frontWaits;
+      phone.singerWaits += run.singerWaits;
     }
   }
 
@@ -446,6 +467,7 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
         three: shareOf(groupBars[2], bars),
         four: shareOf(groupBars[3], bars),
       },
+      singers: { one: shareOf(singerBars[0], bars), two: shareOf(singerBars[1], bars), three: shareOf(singerBars[2], bars) },
       robots: spreadOf(robotsOut),
       overCaps: PRESET_CAPS.map((cap) => ({ cap, share: shareOf(robotsOut.filter((n) => n > cap).length, bars) })),
     },
@@ -478,6 +500,7 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
       putOut: spreadOf(phone.putOut),
       startsPuttingOut: shareOf(phone.startsPuttingOut, phone.starts),
       frontWaits: shareOf(phone.frontWaits, phone.bars),
+      singerWaits: shareOf(phone.singerWaits, phone.bars),
     })),
   };
 }
@@ -487,9 +510,10 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
 // ========================================
 
 /**
- * The busy run's rows as ten markdown tables, for Results: the song maps, the choruses, the peaks (a line a tempo and
+ * The busy run's rows as eleven markdown tables, for Results: the song maps, the choruses, the peaks (a line a tempo and
  * shape, places by their index from 0), who is out, the spells partway, how thin it is, notes a bar by bracket, a join's
- * thinning, by seat or own, and the phone (a line a tempo and cap). Every other table has a line a tempo. Prints what
+ * thinning, by seat or own, the phone (a line a tempo and cap), and under them the bars with one, two and three singers
+ * out. Every other table has a line a tempo. Prints what
  * the rows hold and works nothing out: shares as percentages, fullness and ratings to a tenth, a spread as its least,
  * median and most (with its count where the row's count is not the table's), an empty spread or no spell as "–".
  */
@@ -545,10 +569,20 @@ export function formatBusyReport(rows: readonly BusyRunRow[]): string {
   const own = header(['BPM', 'Spells', 'On their own melodies', ...places]);
   for (const r of rows) own.push(line([r.bpm, r.own.spells, pct(r.own.share), ...r.own.byPlace.map((p) => `${p.spells}: ${pct(p.share)}`)]));
 
-  const phone = header(['BPM', 'Cap', 'Put out for the group in front, a song (least, median, most)', 'Section starts putting one out', 'Bars a robot in front waits']);
+  const phone = header([
+    'BPM',
+    'Cap',
+    'Put out for the group in front, a song (least, median, most)',
+    'Section starts putting one out',
+    'Bars a robot in front waits',
+    'Bars the tune singer waits',
+  ]);
   for (const r of rows) {
-    for (const p of r.phone) phone.push(line([r.bpm, p.cap, three(p.putOut, String), pct(p.startsPuttingOut), pct(p.frontWaits)]));
+    for (const p of r.phone) phone.push(line([r.bpm, p.cap, three(p.putOut, String), pct(p.startsPuttingOut), pct(p.frontWaits), pct(p.singerWaits)]));
   }
 
-  return [maps, rise, peaks, out, partway, thin, notes, thinning, own, phone].map((table) => table.join('\n')).join('\n\n');
+  const singers = header(['BPM', 'Bars', 'One, two, three singers out']);
+  for (const r of rows) singers.push(line([r.bpm, r.out.bars, `${pct(r.out.singers.one)}, ${pct(r.out.singers.two)}, ${pct(r.out.singers.three)}`]));
+
+  return [maps, rise, peaks, out, partway, thin, notes, thinning, own, phone, singers].map((table) => table.join('\n')).join('\n\n');
 }
