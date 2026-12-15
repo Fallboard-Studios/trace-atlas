@@ -3,7 +3,9 @@
 // ========================================
 // The read before the listen. Not a test: it asserts nothing. Run it with `npm run sketch:tunes`
 // (vitest.sketch.config.ts with this file named), so `npm test` never runs it. It sweeps the three preset worlds and
-// the first hundred worlds of the 121-world grid, each its opener and one whole setlist, under Classic's bands, writes
+// the first hundred worlds of the 121-world grid, each its opener and one whole setlist, under Classic's bands, each on
+// the roster the song sim gives its coordinates (companyIdsByIndex over simNoiseMap(x, y), as the form is handed it, so
+// the sweep reads each song's casting and who sings each section, Task 44), writes
 // formatTuneSweep's text to scripts/sketch/out/tune-sweep.md (the folder is ignored by git; far too long for a
 // terminal) and prints the tallies.
 //
@@ -94,6 +96,17 @@ const GATE_T_ATTACK = 0.375;
 /** The section type whose first in the opener Gate T plays. */
 const GATE_T_SECTION = 'chorus';
 
+/** The roster of the world at `x`, `y` as the song sim builds it: MAX_ROBOTS robots, each with the company the seeded
+ *  membership puts it in, or none. */
+function rosterAt(x: number, y: number): CastRobot[] {
+  const noiseMap = simNoiseMap(x, y);
+  const companyOf = companyIdsByIndex(noiseMap, generateCompanyMembership(noiseMap, MAX_ROBOTS));
+  return Array.from({ length: MAX_ROBOTS }, (_, i) => ({
+    id: String(i),
+    companyId: companyOf.get(i),
+  }));
+}
+
 /** The dev server's page the links open. */
 const DEV_PAGE = 'http://localhost:5173/trace-atlas/';
 
@@ -131,10 +144,7 @@ function gateTChorus(preset: (typeof PRESETS)[number]): GateTChorus | undefined 
   const companyOf = companyIdsByIndex(noiseMap, membership);
   const leads = founderIndices(membership);
   const baselines = generateRobotRosterBaseline(noiseMap, MAX_ROBOTS);
-  const roster: CastRobot[] = Array.from({ length: MAX_ROBOTS }, (_, i) => ({
-    id: String(i),
-    companyId: companyOf.get(i),
-  }));
+  const roster = rosterAt(preset.x, preset.y);
   const env: SongEnv = { bpm: SWEEP_BPM, worldKey };
   const opener = songOf(worldKey, 0);
 
@@ -195,17 +205,19 @@ function gateTLines(preset: (typeof PRESETS)[number]): string[] {
 
 it('the tune sweep (spec §1.14)', () => {
   const started = Date.now();
-  const keys = [
-    ...PRESETS.map(worldKeyOf),
-    ...SIM_SEED_COORDS.slice(0, GRID_WORLDS).map(worldKeyOf),
-  ];
-  const worlds = tuneSweepWorlds(keys);
+  const swept = [...PRESETS, ...SIM_SEED_COORDS.slice(0, GRID_WORLDS)];
+  const keys = swept.map(worldKeyOf);
+  const coordsOf = new Map(swept.map((world) => [worldKeyOf(world), world]));
+  const worlds = tuneSweepWorlds(keys, undefined, (key) => {
+    const { x, y } = coordsOf.get(key)!;
+    return rosterAt(x, y);
+  });
   const heading = [
     '# The tune sweep',
     '',
     `${worlds.length} worlds: the presets (${PRESETS.map((p) => `${p.name} ${worldKeyOf(p)}`).join(', ')}) and the first ` +
       `${GRID_WORLDS} of the ${SIM_SEED_COORDS.length}-world grid, each its opener and one whole setlist. Classic's ` +
-      `bands. Sections and chords are counted from 0. Written by \`npm run sketch:tunes\`.`,
+      `bands, each on its sim roster. Sections and chords are counted from 0. Written by \`npm run sketch:tunes\`.`,
     '',
   ];
   const text = formatTuneSweep(worlds);
@@ -312,21 +324,20 @@ function costWorld() {
     } as unknown as Robot;
     return { robot, home: composeRobotMelody({ ...b, compositionSeed }, worldKey) };
   });
-  const cast: CastRobot[] = robots.map(({ robot }) => ({
-    id: robot.id,
-    companyId: robot.companyId,
-  }));
+  const cast = rosterAt(preset.x, preset.y);
   const pick = gateTChorus(preset)?.pick.n ?? 1;
   const pin: SongPin = { progressions: {}, sing: String(pick) };
   return { preset, worldKey, robots, cast, pick, pin };
 }
 
-/** Every measure of `worldKey`'s opener, each with the section it is laid in, laid as the form lays it. */
+/** Every measure of `worldKey`'s opener, each with the section it is laid in, laid as the form lays it: under `pin`
+ *  the pinned robot is the song's laid main singer (THE_SINGER Task 37), with none the world's own casting. */
 function openerMeasures(
   worldKey: string,
-  cast: readonly CastRobot[]
+  cast: readonly CastRobot[],
+  pin?: SongPin
 ): { measure: number; at: SongState }[] {
-  const env: SongEnv = { bpm: SWEEP_BPM, worldKey };
+  const env: SongEnv = { bpm: SWEEP_BPM, worldKey, ...(pin ? { pin } : {}) };
   const measures: { measure: number; at: SongState }[] = [];
   let at = openSong(0, env, cast);
   for (let measure = 0; measure < MEASURE_LIMIT; measure++) {
@@ -337,8 +348,9 @@ function openerMeasures(
   return measures;
 }
 
-/** The measure's sung bars as the engine's sungOnMeasure works them out (Task 22): the song (songOf under the pin, a
- *  memo hit after its first), the roster's floors, sungBarsOn, and each bar through sungBarOf keyed by its events. */
+/** The measure's sung bars as the engine's sungOnMeasure works them out (Tasks 22 and 40): the song (songOf under the
+ *  pin, a memo hit after its first), the measure's parts, the roster's floors, sungBarsOn on the section's laid
+ *  singers, and each bar through sungBarOf keyed by its events. */
 function sungRead(
   measure: number,
   at: SongState,
@@ -353,7 +365,7 @@ function sungRead(
     floor: developmentOptionsOf(robot, bpmTop).floor,
   }));
   const place = songPlace(worldKey, at.songIndex);
-  const bars = sungBarsOn({ worldKey, place, song }, at.section, measure, roster, pin);
+  const bars = sungBarsOn({ worldKey, place, song }, at.section, measure, partsAt(at.section, measure), roster);
   if (bars.size === 0) return NO_SUNG;
   const sung = new Map<string, SungBar>();
   bars.forEach((events, id) => sung.set(id, sungBarOf(id, events, JSON.stringify(events))));
@@ -390,7 +402,9 @@ describe('the cost (Task 23, spec §5.3)', () => {
     const { preset, worldKey, robots, pick, pin, cast } = costWorld();
     const roster = robots.map(({ robot }) => robot);
     const bpmTop = getBand('bpm').max;
-    const measures = openerMeasures(worldKey, cast);
+    const measures = openerMeasures(worldKey, cast, pin);
+    // The same opener laid with no pin: its own casting, the measures the "no pin" row reads.
+    const unpinned = openerMeasures(worldKey, cast);
     const singer = String(pick - 1);
     const sings = new Set(
       measures
@@ -408,7 +422,9 @@ describe('the cost (Task 23, spec §5.3)', () => {
     let sink = 0;
     for (let round = 0; round <= MEASURE_ROUNDS; round++) {
       const keep = round > 0; // round 0 warms up
-      for (const { measure, at } of measures) {
+      for (const [i, { measure, at }] of measures.entries()) {
+        // Casting moves no song's length (spec §1.20), so the two openers line up measure for measure.
+        const unpinnedAt = unpinned[i].at;
         let start = performance.now();
         sink += sungRead(measure, at, worldKey, roster, bpmTop, pin).size;
         const took = (performance.now() - start) * 1000;
@@ -423,12 +439,13 @@ describe('the cost (Task 23, spec §5.3)', () => {
             id: robot.id,
             floor: developmentOptionsOf(robot, bpmTop).floor,
           }));
+          const parts = partsAt(at.section, measure);
           start = performance.now();
-          sink += sungBarsOn({ worldKey, place, song }, at.section, measure, sungRoster, pin).size;
+          sink += sungBarsOn({ worldKey, place, song }, at.section, measure, parts, sungRoster).size;
           if (keep) times.bars.push((performance.now() - start) * 1000);
         }
         start = performance.now();
-        sink += sungRead(measure, at, worldKey, roster, bpmTop, undefined).size;
+        sink += sungRead(measure, unpinnedAt, worldKey, roster, bpmTop, undefined).size;
         if (keep) times.none.push((performance.now() - start) * 1000);
       }
     }
@@ -442,7 +459,7 @@ describe('the cost (Task 23, spec §5.3)', () => {
         costRow('under the pin, every measure', times.pinned),
         costRow('under the pin, the measures it sings', times.sung),
         costRow('sungBarsOn alone, the measures it sings', times.bars),
-        costRow('no pin, every measure (what Task 22 added to every read)', times.none),
+        costRow("no pin, every measure (the world's own casting, what every read now costs)", times.none),
       ].join('\n')
     );
   });
@@ -456,7 +473,7 @@ describe('the cost (Task 23, spec §5.3)', () => {
     const singer = String(pick - 1);
     // What the engine's measure read gives (readOn) and the chord a step reads (chordAt), built before the clock starts,
     // on the opener's measures the pinned robot sings: only the step's read is timed.
-    const bars = openerMeasures(worldKey, cast).flatMap(({ measure, at }) => {
+    const bars = openerMeasures(worldKey, cast, pin).flatMap(({ measure, at }) => {
       const sung = sungRead(measure, at, worldKey, roster, bpmTop, pin);
       if (!sung.has(singer)) return [];
       const section = songOf(worldKey, at.songIndex, pin).sections[at.section.index];

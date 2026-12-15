@@ -616,6 +616,52 @@ describe('Robot: the singer\'s ring under ?debug', () => {
     expect(ringsOf()).toEqual([false, false, false]);
   });
 
+  // With no pin at all: the song's own casting. The ring follows the singers the laid section has out.
+  const laidSong = (singers: { id: string; cast: 'main' | 'chorus' | 'bridge'; sings?: true }[]) =>
+    ({
+      songIndex: 0,
+      section: { index: 0, start: 0, bars: 16, hold: 2, map: [50, 50], take: 1, groups: [], singers: singers.map((s) => ({ ...s, from: 0, to: 15 })) },
+    }) as unknown as Locale['song'];
+  const layOnLocale = (song: Locale['song']) =>
+    useLocaleStore.getState().setLocaleData(localeId, { robots: [], song } as unknown as Partial<Locale>);
+
+  it('with ?debug and no pin, every singer the laid section has out wears it, the tune\'s or not, and nobody else', () => {
+    debugSwitch.debug = true;
+    layOnLocale(laidSong([{ id: 'r1', cast: 'main' }, { id: 'r2', cast: 'chorus', sings: true }]));
+    expect(ringsOf()).toEqual([true, true, false]);
+  });
+
+  it('with ?debug, the main singer wears it in a section that sings no tune', () => {
+    debugSwitch.debug = true;
+    layOnLocale(laidSong([{ id: 'r1', cast: 'main' }]));
+    expect(ringsOf()).toEqual([true, false, false]);
+  });
+
+  it('with ?debug and nobody laid (a gap, or no freelancer), nobody wears it', () => {
+    debugSwitch.debug = true;
+    layOnLocale(laidSong([]));
+    expect(ringsOf()).toEqual([false, false, false]);
+  });
+
+  it('without ?debug, nobody wears it, however the section is laid', () => {
+    layOnLocale(laidSong([{ id: 'r2', cast: 'chorus', sings: true }]));
+    expect(ringsOf()).toEqual([false, false, false]);
+  });
+
+  it('moves with the song: a singer\'s ring goes when its spell does, and the main singer keeps it', () => {
+    debugSwitch.debug = true;
+    layOnLocale(laidSong([{ id: 'r1', cast: 'main' }, { id: 'r2', cast: 'chorus', sings: true }]));
+    const ids = ['r1', 'r2', 'r3'];
+    ids.forEach((id) => useLocaleStore.getState().addRobot(localeId, makeRobot({ id })));
+    const { container } = render(<>{ids.map((id) => <Robot key={id} robotId={id} />)}</>);
+    const ringed = () => ids.filter((id) => container.querySelector(`[data-robot-id="${id}"] .robot__singer-ring`) !== null);
+    expect(ringed()).toEqual(['r1', 'r2']);
+    act(() => {
+      useLocaleStore.getState().setLocaleData(localeId, { song: laidSong([{ id: 'r1', cast: 'main', sings: true }]) } as unknown as Partial<Locale>);
+    });
+    expect(ringed()).toEqual(['r1']);
+  });
+
   it('sits beside the body in the row (it scales with the back row), never inside it, and takes no clicks', () => {
     debugSwitch.debug = true;
     debugSwitch.pin = pinSing('1');

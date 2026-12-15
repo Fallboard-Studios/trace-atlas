@@ -10,10 +10,12 @@ import type { SongPin } from '../types/song';
 import { SIM_SEED_COORDS, simNoiseMap } from './lifecycleSim';
 import { songListing } from './songListing';
 import { stepSongLifecycle, type SongLifecycleSnapshot } from './robotSystems';
-import { castGroups, castOf, entranceOf, forecast, holdFor, openSong, runEnd, sectionBars, songOf, spellOf } from '../engine/songForm';
+import { castGroups, castOf, entranceOf, forecast, holdFor, openSong, runEnd, sectionBars, songOf, songPlace, spellOf } from '../engine/songForm';
+import { castingOf, dealtRoster } from '../engine/songSingers';
 import { outOn } from '../engine/sectionGroups';
 import { parseWritten } from '../engine/chordWalk';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
+import { CAST_ROWS } from '../data/songTables';
 import { withLoading } from '../data/bands/loadingContext';
 import { useLocaleStore } from '../stores/localeStore';
 import { getUniformSeededVal } from '../utils/getSeededVal';
@@ -42,10 +44,14 @@ function rosterUnderIds(c: { x: number; y: number }) {
   return IDS.map((id, i) => ({ id, companyId: companyOf.get(i) }));
 }
 
+/** The roster the opener's groups are dealt from (THE_SINGER Task 37): `roster` without the opener's singers. */
+const dealtForOpener = (key: string, roster: readonly { id: string; companyId?: string }[]) =>
+  dealtRoster(roster, castingOf(key, songPlace(key, 0), roster));
+
 /** The opener's first section's group in front under IDS, read independently: the seeded companies by roster index,
- *  the section's own group by songForm's own rule (castOf). */
+ *  the section's own group by songForm's own rule (castOf), its groups dealt without the opener's singers. */
 function openerFront(c: { x: number; y: number }): string[] {
-  return castOf(songOf(keyOf(c), 0), 0, castGroups(rosterUnderIds(c), 0));
+  return castOf(songOf(keyOf(c), 0), 0, castGroups(dealtForOpener(keyOf(c), rosterUnderIds(c)), 0));
 }
 
 /** Trench's three song bands (docs/specs/HOW_BUSY.md §1.3). */
@@ -226,7 +232,11 @@ describe('songStartState (spec §1.11)', () => {
   const { section } = startOf(SIM_SEED_COORDS[3]);
   const named = (ids: readonly string[]) => ({
     songIndex: 0,
-    section: { ...section, groups: section.groups.map((g) => ({ ...g, ids: g.ids.map((i) => ids[i]) })) },
+    section: {
+      ...section,
+      groups: section.groups.map((g) => ({ ...g, ids: g.ids.map((i) => ids[i]) })),
+      singers: section.singers.map((s) => ({ ...s, id: ids[s.id] })),
+    },
   });
 
   it('is song 0 on the start section, each group index named by the id at that place', () => {
@@ -236,12 +246,106 @@ describe('songStartState (spec §1.11)', () => {
     expect(section.groups.length).toBeGreaterThan(0);
   });
 
+  it('names each singer index by the id at that place, in order (THE_SINGER Task 37: the start lays its singers)', () => {
+    const sung = {
+      ...section,
+      singers: [
+        { id: 3, cast: 'main' as const, from: 4, to: 9, sings: true as const },
+        { id: 0, cast: 'chorus' as const, from: 6, to: 9 },
+      ],
+    };
+    const reversed = [...IDS].reverse();
+    const song = songStartState(sung, reversed);
+    expect(song.section.singers).toEqual([
+      { id: reversed[3], cast: 'main', from: 4, to: 9, sings: true },
+      { id: reversed[0], cast: 'chorus', from: 6, to: 9 },
+    ]);
+    song.section.singers[0].to = 99;
+    expect(sung.singers[0].to).toBe(9);
+  });
+
   it('leaves the section it is handed as it was', () => {
     const before = JSON.stringify(section);
     const song = songStartState(section, IDS);
     song.section.groups[0].ids.push('extra');
     song.section.map.push(1);
     expect(JSON.stringify(section)).toBe(before);
+  });
+});
+
+// THE_SINGER Task 38: a world opens with its main singer out (spec §1.10, §1.11). The start's section lays the main
+// singer on its first bar, so its robot starts Active at 100 with its run to the singer's last bar in the moves.
+describe('the start with its main singer (THE_SINGER Task 38)', () => {
+  it("a world opens with its main singer out on the start bar: Active at 100, its run read through the forecast to its last bar", () => {
+    let mains = 0;
+    let runsOn = 0;
+    for (const c of SIM_SEED_COORDS) {
+      for (const bpm of [60, 120]) {
+        for (const startMeasure of [0, 37]) {
+          const { entries, section } = startOf(c, bpm, startMeasure);
+          const main = section.singers.find((s) => s.cast === 'main');
+          if (!main) continue;
+          mains++;
+          const where = `${keyOf(c)} @${bpm} from ${startMeasure}`;
+          expect(main.from, where).toBeLessThanOrEqual(startMeasure);
+          expect(main.to, where).toBeGreaterThanOrEqual(startMeasure);
+          expect(entries[main.id].docking, where).toBe(DockingState.Active);
+          expect(entries[main.id].batteryLevel, where).toBe(100);
+          expect(entries[main.id].entersAtMeasure, where).toBeUndefined();
+          // The whole run, through the forecast: a singer that carries past its section's join is out on through it.
+          const env = { bpm, worldKey: keyOf(c) };
+          const song = openSong(startMeasure, env, rosterUnderIds(c));
+          const sections = [song.section, ...forecast(song, env, rosterUnderIds(c))];
+          expect(entries[main.id].exitsAtMeasure, where).toBe(runEnd(sections, IDS[main.id]));
+          if (entries[main.id].exitsAtMeasure! > main.to) runsOn++;
+        }
+      }
+    }
+    // Not vacuous: the opener of most worlds carries a main singer, and some singers run on past their section.
+    expect(mains).toBeGreaterThan(SIM_SEED_COORDS.length);
+    expect(runsOn).toBeGreaterThan(0);
+  });
+
+  it("a singer the opener has not out on the start bar starts home, battery seeded, with its entrance on the first bar of its first spell, in a section of its players", () => {
+    let waiting = 0;
+    for (const c of SIM_SEED_COORDS) {
+      for (const bpm of [60, 120]) {
+        for (const startMeasure of [0, 37]) {
+          const key = keyOf(c);
+          const env = { bpm, worldKey: key };
+          const roster = rosterUnderIds(c);
+          const { entries } = startOf(c, bpm, startMeasure);
+          const song = openSong(startMeasure, env, roster);
+          const sections = [song.section, ...forecast(song, env, roster)];
+          const shape = songOf(key, 0).sections;
+          for (const [cast, id] of Object.entries(castingOf(key, songPlace(key, 0), roster).singers)) {
+            const where = `${key} @${bpm} from ${startMeasure} ${cast} ${id}`;
+            const e = entries[IDS.indexOf(id)];
+            const here = spellOf(song.section, id);
+            // Read independently of outOn: out when a spell covers the start bar.
+            if (here && here.from <= startMeasure && startMeasure <= here.to) {
+              expect(e.docking, where).toBe(DockingState.Active);
+              continue;
+            }
+            expect(e.docking, where).toBe(DockingState.Docked);
+            expect(e.batteryLevel, where).toBeLessThan(100);
+            // The opener's own sections (the forecast runs on into the next song's first, with its own singers). A bridge
+            // singer of a song whose opener has no bridge has no spell to come.
+            const first = sections.slice(0, shape.length - song.section.index).find((s) => spellOf(s, id) !== undefined);
+            if (!first) continue;
+            expect(e.entersAtMeasure, where).toBe(first.start);
+            // Its players are in that section: a chorus for the chorus singer, a bridge for the bridge singer, or a section
+            // that borrows theirs.
+            const row = CAST_ROWS[shape[first.index].type];
+            expect('borrows' in row || row.out.includes(cast as 'chorus' | 'bridge'), where).toBe(true);
+            waiting++;
+          }
+        }
+      }
+    }
+    // Not vacuous: chorus singers wait in hundreds of starts. (The opener has no bridge, so no bridge singer waits in one;
+    // the song sim's rows read the bridge singer.)
+    expect(waiting).toBeGreaterThan(100);
   });
 });
 
@@ -286,7 +390,9 @@ describe('spawnInitialRoster on the opener (roadmap 97 Task 31, spec §1.11)', (
     for (const c of SIM_SEED_COORDS.slice(0, 30)) {
       const locale = spawnAt(c, { companies: true });
       companies += locale.companies.length;
-      expect(locale.song!.section.groups[0].ids, keyOf(c)).toEqual(castOf(songOf(keyOf(c), 0), 0, castGroups(locale.robots, 0)));
+      expect(locale.song!.section.groups[0].ids, keyOf(c)).toEqual(
+        castOf(songOf(keyOf(c), 0), 0, castGroups(dealtForOpener(keyOf(c), locale.robots), 0)),
+      );
       // The whole section, its groups by the real ids, is the opener the form lays from the store (HOW_BUSY Task 12).
       expect(locale.song, keyOf(c)).toEqual(openSong(0, { bpm: 60, worldKey: keyOf(c) }, locale.robots));
       // And the sections to come, read from the store, agree with the moves spawn wrote.

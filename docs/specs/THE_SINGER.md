@@ -19,9 +19,11 @@
 (`idea-refine`, 2026-12-10). Roadmap
 [103](../todo/roadmap.md#103-the-songs-singers-up-to-three-freelancers-sing-tunes-written-to-a-songs-chords), Stage 6
 of [plan.md](../todo/plan.md). **Not yet approved.** The plan, [docs/tasks/THE_SINGER.md](../tasks/THE_SINGER.md),
-was written on this spec's defaults (2026-12-11), and the first slice, `tune`, is built on `feature/singer-tune`
-(2026-12-12, the plan's Tasks 1 to 26). **Gate T is next.** Where the build moved from this spec is in §8, "As built";
-the slices after `tune` are not built.
+was written on this spec's defaults (2026-12-11). The first slice, `tune`, was built on `feature/singer-tune`
+(2026-12-12, the plan's Tasks 1 to 26) and closed at Gate T (2026-12-13); the second, `cast`, is built on
+`feature/singer-cast` (2026-12-14 to 2026-12-15, Tasks 28 to 48), and **Gate S, singers, is next**. Where the build
+moved from this spec is in §8, "As built"; the slices after `cast` (room, level and the phone; the harmony; the
+counter-melody) are not built.
 
 **Where the facts come from.** Everything marked **(code)** was read on 2026-12-11 on `docs/singer-intent` (eb52aa84,
 on `main` at 4525e011 with roadmap 102 merged and archived). Everything marked **(docs)** is a number the system docs
@@ -1355,3 +1357,69 @@ Commands' example link above is the draft's; the plan's three links, checked in 
 
 **The sweep (§1.14).** As drafted, plus: the page opens with Gate T's links; the harness times the cost after the
 sweep. A between note carries the note the type's first section fills it with.
+
+### The `cast` slice (2026-12-14 to 2026-12-15, on `feature/singer-cast`, the plan's Tasks 28 to 47)
+
+The system docs describe the code as built ([MELODY_SYSTEM.md](../MELODY_SYSTEM.md#who-sings-the-tune),
+[SONG_SYSTEM.md](../SONG_SYSTEM.md#the-singers-roadmap-103), [COMPANIES.md](../COMPANIES.md#the-singer-guardrail-roadmap-103),
+[ROBOT_LIFECYCLE.md](../ROBOT_LIFECYCLE.md#a-singers-spell-roadmap-103)); the detail and the runs are in
+[the plan's Results](../tasks/THE_SINGER.md#gate-s-singers).
+
+**Gate T's rulings carried over.** The tune is sung in `TUNE_OCTAVES` whatever a robot's range, so the lead that sings
+with no freelancer (§1.19) sings in them too, not "in its own range". **A singer never draws the bass register: ruled
+2026-12-14** (his words under Open Question 6: the bass gets lost on bad speakers and he cannot tell when), so §1.9's
+register rule is built as written even though the tune no longer needs it.
+
+**The names, as built** (§2 and §4 drafted them):
+
+| Spec (draft) | As built |
+|---|---|
+| `Casting { kind, join, singers }` | Also `drawn`, the first draw as drawn, whatever the roster allows (`kind` is what it allows) |
+| `LaidSinger { id, cast, from, to }` | Also `sings?: true` on the one cast for the section's tune, where the section sings one; `SingerCast` and `LaidSinger` in `types/song.ts`, `LaidSection.singers` required |
+| `singerBands<T>(bands)` | `singerBands(bands, bpm)`: the cap is the theme's tempo band's, handed in (an Envelope table holds none); `T extends Partial<SingerDrawBands>`, so a table of any of the three keys narrows |
+| `singerAttackCap(bpm)` | As drafted; read from `HOLD_SLOW_BELOW_BPM`, `HOLD_FAST_FROM_BPM` and the tune's shortest note off `TUNE_CELLS`, not written as 2 |
+| A seeded singer | `singerIndices(membership, rosterSize)` in `spawnSystem.ts`; `generateAudioAttributes`, `spawnRobot`, `generateRobotAudioBaseline` and `dealtFields` take a `singer` flag; the five call sites are `spawnInitialRoster`, `generateRobotRosterBaseline`, `applyDealToBaselines`, `applyAspectDeal` and `rederiveLoading` |
+| The groups dealt without the singers | `dealtRoster(roster, casting)`; the tune's cast `tuneSingerOf(casting, song, index)`; `tuneTypeOf`, private, mirrors `sectionTune`'s conditions from the song alone (`laySingers` has no world) |
+| `spellOf`, `outOn` read the singers | Both take `{ groups, singers? }`, so a fixture of groups alone reads; `partsAt` gives a singer out on the bar a part (`singerPartsOn`) |
+| A singer's part on a bar | `singerPartOn(world, laid, measure, singer)`, `tune` where it `sings` and `own` else; `harmony` and `counter` are in the type and never returned yet |
+| `sungBarsOn(world, laid, measure, roster, pin)` | `sungBarsOn(world, laid, measure, parts, roster, seats?)`: no pin (the laid section's singers decide, and the pin only decides who they are in `castingOf`); `parts` the measure's, `seats` the fallback's |
+| The pin's `cast` part | `pinnedCast` in `songPin.ts` beside `pinnedSinger`; `cast` is read, never a part the world opens on; `join` is the `harmony` slice's |
+| The song start carries the singers | `StartSinger` (a laid singer with its robot as a roster index), `generateSongStart`, `songStartState` |
+| `useIsSinging(robotId)` | As drafted; a robot that is both a chair and a singer shows the singer's note alone |
+
+**The rules, as built.**
+
+- **Halfway** (§1.11, a singer that does not sing leaves "halfway through where the group in front is out alone"):
+  `round(chords ÷ 2)` chords, at least one, as `endingGroups` rounds; "the first group to go" is the earliest `to` among
+  the laid groups.
+- **A tune follows the group in front** (§1.12): `positionAtFullness` on the group in front's fullness and the pass's
+  `tuneChanges`, never the singer's Max Intensity. A singer on its own melody has the group in front's fullness too,
+  read at `BEHIND_VOLUME`.
+- **The pin's one voice** (§1.13): `sing:<n>` casts `one` with robot `n` as the main singer, a company's member too; a
+  `cast` beside it is ignored and named by `pinFaults`; a `sing` that names no robot of the roster is read as no pin.
+- **A deal narrows a singer as spawn does** (§1.9): at a singer's deal index the resolved bands go through
+  `singerBands(resolved, resolved.bpm)`, so the cap is the loaded theme's. The five call sites were handed the answer in
+  one commit; an untouched world saves `robotOverrides: {}` under every theme and each Envelope pick.
+- **Pins that moved** with the guardrail: `spawnSystem.test.ts`'s "Classic parity" roster baseline (a roster of three is
+  all singers) now reads the unflagged draw, so it stays the bands' parity pin, and the deal pass's robot 9 (a singer in
+  that world) reads a draw made with the flag.
+
+**Found at Gate S's runs and looks (2026-12-15).**
+
+- **Three singers never sing at once.** 111 songs are cast three, yet no bar has three singers out: the chorus and the
+  bridge singer's spells do not overlap (§1.11), so a song with a bridge lays all three and never has more than two out
+  at once. By design (§1.11), seen in the browser on Kryndara's song 2.
+- **"As sung" is the draw capped by the roster.** The sweep sings `two` 212 times against 162 drawn because a drawn
+  `three` is sung as `two` with two freelancers (50 of the 161 drawn); nothing is lost.
+- **The song run's report counts a singer as "never cast"** (`tallySongRun` reads the groups' ids only): a counting
+  artefact of the report, 162 robots in the 121 worlds, not a missed cast. Song lengths, the break and the always-on
+  lines are `main`'s to the character.
+- **The busy run counts the singers** (corrected in the review of Tasks 44 to 48): its first run counted the groups'
+  robots only, and showed the busiest bars with fewer notes (106 to 93 at 100 BPM), which was the singers missing from
+  the count. Counting each singer out as a robot and for its notes, the brackets at 100 BPM are 22, 44, 70, 93, 103
+  against `main`'s 24, 44, 67, 92, 106. Nothing about the notes is put to him at the listen.
+- **The cost:** the measure's read with the singers laid is 26 µs against 3 µs on `main`, once a measure (0.002 % of
+  one); the step is unchanged.
+- **Left for later:** the tune's singer waits on 75 to 77 % of bars at the phone's cap of 4 and 31 to 33 % at 8 (the
+  room slice's number); a paused world's theme click warns "AudioContext suspended" more often than on `main` (11 of 14
+  against 7 of 14), not looked into.

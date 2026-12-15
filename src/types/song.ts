@@ -137,10 +137,28 @@ export interface LaidSection {
   take: number;
   /** The groups it has out, the group in front first (HOW_BUSY §1.5). Empty in a gap. */
   groups: LaidGroup[];
+  /** The singers it has out, the main singer first (THE_SINGER Task 34). Empty in a gap, and in a world with no freelancer. */
+  singers: LaidSinger[];
   /** The ending chorus's kind (docs/specs/THE_CATALOGUE.md §1.10). */
   ending?: 'thin' | 'fade';
   /** A break that follows a master fade: the song's share stays at 0 through it (THE_CATALOGUE §1.12). */
   faded?: true;
+}
+
+/** The three casts a song's singers take (docs/specs/THE_SINGER.md §1.10): the main singer, the chorus singer and the
+ *  bridge singer. */
+export type SingerCast = 'main' | 'chorus' | 'bridge';
+
+/** A singer's spell in a laid section (docs/tasks/THE_SINGER.md Task 34). Plain JSON. */
+export interface LaidSinger {
+  /** The robot that sings. */
+  id: string;
+  cast: SingerCast;
+  /** The measures of the first and last bar of its spell. */
+  from: number;
+  to: number;
+  /** True on the one cast whose voice carries the section's tune (Open Question 19). */
+  sings?: true;
 }
 
 /** What `?pin=` asks for (docs/specs/THE_CATALOGUE.md §1.6), as parsed. Developer-only: never stored, saved, linked
@@ -166,6 +184,8 @@ export interface SongPin {
   section?: string;
   /** The robot that sings, as written: its number in the roster, 1 the first (docs/tasks/THE_SINGER.md Task 19). */
   sing?: string;
+  /** The casting every song plays at, as written: `one`, `two` or `three` (docs/tasks/THE_SINGER.md Task 33). */
+  cast?: string;
 }
 
 /** Where a world is in its setlist (spec §1.11). Live state like `docking`: never saved, linked or shown. */

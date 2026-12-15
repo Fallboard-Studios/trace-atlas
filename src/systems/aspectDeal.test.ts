@@ -4,8 +4,11 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import type { Robot } from '../types/Robot';
 import { JobType } from '../types/Robot';
-import { founderIndices, generateCompanyMembership, spawnInitialRoster, spawnInitialCompanies } from './spawnSystem';
+import { founderIndices, generateCompanyMembership, singerIndices, spawnInitialRoster, spawnInitialCompanies } from './spawnSystem';
 import { founderBands } from '../data/bands/founder';
+import { singerAttackCap, singerBands } from '../data/bands/singer';
+import { THEME_IDS } from '../data/bands/themes';
+import { deriveEnvelopeFields } from './robotFieldDerivation';
 import { applyAspectDeal, generateDealtRosterBaseline, rederiveLoading } from './aspectDeal';
 import { DEFAULT_LOADING, useLoadingStore, type LoadingIdentity } from '../stores/loadingStore';
 import { useLocaleStore, DEFAULT_LOCALE } from '../stores/localeStore';
@@ -715,6 +718,174 @@ describe('the deal narrows a founder (roadmap 99 Task 3)', () => {
       useLoadingStore.getState().setLoading(to);
       rederiveLoading(live, from, vi.fn());
       robotsOf(live).forEach((robot, i) => expect(melodyOf(robot), `${x}:${y} robot ${i}`).toEqual(melodyOf(fresh[i])));
+    }
+  });
+});
+
+// docs/tasks/THE_SINGER.md Task 31 (spec §1.9): the deal takes a singer. At a seeded singer's deal index the resolved bands go
+// through singerBands before the Envelope draw, as a spawn under the aspect draws them, so a dealt singer is what it would have
+// been had it spawned under the aspect. A singer is a freelancer, so it is dealt at its own index.
+describe('the deal narrows a singer (THE_SINGER Task 31)', () => {
+  let worlds = 0;
+  const GRID = SIM_SEED_COORDS.filter((_, i) => i % 8 === 0); // 16 worlds
+  const CAP = singerAttackCap(CLASSIC.bpm);
+  const buildWorld = (loading: LoadingIdentity, x: number, y: number) => {
+    useLoadingStore.getState().setLoading(loading);
+    const localeId = `deal-singer-band-${worlds++}`;
+    useLocaleStore.setState((state) => ({
+      locales: { ...state.locales, [localeId]: { ...DEFAULT_LOCALE, id: localeId, coordinates: { x, y }, robots: [], companies: [] } },
+    }));
+    spawnInitialRoster(localeId);
+    spawnInitialCompanies(localeId);
+    applyAspectDeal(localeId);
+    return localeId;
+  };
+  const robotsOf = (localeId: string) => useLocaleStore.getState().getLocaleById(localeId)!.robots;
+  /** A world's roster indices: its singers, its other freelancers (the fourth on) and its company members. */
+  const castOf = (localeId: string, x: number, y: number) => {
+    const membership = generateCompanyMembership(getLocaleNoiseMap(localeId, x, y), 12);
+    const inCompany = new Set(membership.flat());
+    const singers = singerIndices(membership, 12);
+    const others = Array.from({ length: 12 }, (_, i) => i).filter((i) => !inCompany.has(i) && !singers.includes(i));
+    return { singers, others, members: [...inCompany] };
+  };
+  const stubEngine = () => {
+    vi.spyOn(AudioEngine, 'reserveVoice').mockReturnValue(true);
+    vi.spyOn(AudioEngine, 'registerRobotMelody').mockImplementation(() => {});
+    vi.spyOn(AudioEngine, 'updateRobotSends').mockImplementation(() => {});
+    vi.spyOn(AudioEngine, 'updateVoiceEnvelope').mockImplementation(() => {});
+    vi.spyOn(AudioEngine, 'reReserveVoice').mockImplementation(() => true);
+    vi.spyOn(AudioEngine, 'updateVoicePortamento').mockImplementation(() => {});
+    vi.spyOn(AudioEngine, 'updateRobotMasterVolume').mockImplementation(() => {});
+  };
+
+  afterEach(() => {
+    useLoadingStore.getState().setLoading(DEFAULT_LOADING);
+    vi.restoreAllMocks();
+  });
+
+  it('a singer dealt Swelling draws an attack of 0.3 to 0.375 s and keeps Swelling\'s sustain, shaped attack and the theme\'s release', () => {
+    stubEngine();
+    const bands = resolveBands('classic', { envelope: 'swelling' });
+    let singers = 0;
+    for (const { x, y } of GRID) {
+      const localeId = buildWorld({ theme: 'classic', aspects: { envelope: ['swelling'] } }, x, y);
+      const noiseMap = getLocaleNoiseMap(localeId, x, y);
+      for (const i of castOf(localeId, x, y).singers) {
+        singers++;
+        const { adsr } = robotsOf(localeId)[i].audioAttributes;
+        expect(adsr.attack, `${x}:${y} singer ${i}`).toBeGreaterThanOrEqual(0.3);
+        expect(adsr.attack, `${x}:${y} singer ${i}`).toBeLessThanOrEqual(CAP);
+        expect(adsr.sustain, `${x}:${y} singer ${i}`).toBeGreaterThanOrEqual(0.7);
+        // The release is the theme's own, drawn as an unnarrowed Swelling deal draws it.
+        expect(adsr.release, `${x}:${y} singer ${i}`).toBe(deriveEnvelopeFields(noiseMap, i, bands).release);
+        expect(adsr.sustain, `${x}:${y} singer ${i}`).toBe(deriveEnvelopeFields(noiseMap, i, bands).sustain);
+      }
+    }
+    expect(singers).toBeGreaterThanOrEqual(GRID.length * 2);
+  });
+
+  it('a singer dealt Bowed draws an attack of 0.375 s, the cap its whole band collapses onto, and keeps Bowed\'s sustain and release', () => {
+    stubEngine();
+    const bands = resolveBands('classic', { envelope: 'bowed' });
+    for (const { x, y } of GRID) {
+      const localeId = buildWorld({ theme: 'classic', aspects: { envelope: ['bowed'] } }, x, y);
+      const noiseMap = getLocaleNoiseMap(localeId, x, y);
+      for (const i of castOf(localeId, x, y).singers) {
+        const { adsr } = robotsOf(localeId)[i].audioAttributes;
+        expect(adsr.attack, `${x}:${y} singer ${i}`).toBeCloseTo(0.375, 9);
+        expect(adsr.sustain, `${x}:${y} singer ${i}`).toBe(deriveEnvelopeFields(noiseMap, i, bands).sustain);
+        expect(adsr.release, `${x}:${y} singer ${i}`).toBe(deriveEnvelopeFields(noiseMap, i, bands).release);
+      }
+    }
+  });
+
+  it('the fourth freelancer and every company member dealt Bowed keep the unnarrowed draw: 0.4 to 1.2 s', () => {
+    stubEngine();
+    const bands = resolveBands('classic', { envelope: 'bowed' });
+    let fourth = 0;
+    for (const { x, y } of GRID) {
+      const localeId = buildWorld({ theme: 'classic', aspects: { envelope: ['bowed'] } }, x, y);
+      const noiseMap = getLocaleNoiseMap(localeId, x, y);
+      const { others } = castOf(localeId, x, y);
+      for (const i of others) {
+        fourth++;
+        const robot = robotsOf(localeId)[i];
+        expect(robot.audioAttributes.adsr, `${x}:${y} freelancer ${i}`).toEqual(deriveEnvelopeFields(noiseMap, i, bands));
+        expect(robot.audioAttributes.adsr.attack).toBeGreaterThanOrEqual(0.4);
+        expect(robot.audioAttributes.adsr.attack).toBeLessThanOrEqual(1.2);
+      }
+      for (const robot of robotsOf(localeId).filter((r) => r.lineage !== undefined && r.loadedUnder?.envelope === 'bowed')) {
+        const founder = robotsOf(localeId)[robot.lineage!.founderIndex];
+        expect(robot.audioAttributes.adsr, `${x}:${y} member ${robot.name}`).toEqual(founder.audioAttributes.adsr);
+        expect(robot.audioAttributes.adsr.attack).toBeGreaterThanOrEqual(0.4);
+      }
+    }
+    expect(fourth, 'a precondition: some grid world has a fourth freelancer').toBeGreaterThan(0);
+  });
+
+  it('under every theme the live deal and the baseline agree on every robot, and a singer\'s attack is at its theme\'s cap or under', () => {
+    stubEngine();
+    for (const theme of THEME_IDS) {
+      const loading: LoadingIdentity = { theme, aspects: { envelope: ['swelling', 'bowed'] } };
+      const cap = singerAttackCap(resolveBands(theme, {}).bpm);
+      for (const { x, y } of GRID.slice(0, 4)) {
+        const localeId = buildWorld(loading, x, y);
+        const robots = robotsOf(localeId);
+        const { robots: baselines } = generateDealtRosterBaseline(getLocaleNoiseMap(localeId, x, y), robots.map((r) => r.id), loading);
+        robots.forEach((robot, i) => {
+          expect(robot.audioAttributes.adsr, `${theme} ${x}:${y} robot ${i}`).toEqual(baselines[i].audioAttributes.adsr);
+          expect(robot.rhythmicDensity, `${theme} ${x}:${y} robot ${i}`).toBe(baselines[i].rhythmicDensity);
+        });
+        for (const i of castOf(localeId, x, y).singers) {
+          expect(robots[i].audioAttributes.adsr.attack, `${theme} ${x}:${y} singer ${i}`).toBeLessThanOrEqual(cap + 1e-9);
+        }
+      }
+    }
+  });
+
+  it('a singer dealt under a theme is what a spawn under it draws: the cap is the theme\'s own, not Classic\'s', () => {
+    stubEngine();
+    // Anchor and Undertow are slow, Shatter fast: their caps differ from Classic's, so a cap worked out from Classic's
+    // tempo band would hold a singer to the wrong attack.
+    const caps = THEME_IDS.map((theme) => singerAttackCap(resolveBands(theme, {}).bpm));
+    expect(new Set(caps.map((c) => c.toFixed(6))).size, 'a precondition: the themes\' caps are not all one').toBeGreaterThan(1);
+    for (const theme of THEME_IDS) {
+      const bands = resolveBands(theme, { envelope: 'bowed' });
+      for (const { x, y } of GRID.slice(0, 3)) {
+        const localeId = buildWorld({ theme, aspects: { envelope: ['bowed'] } }, x, y);
+        const noiseMap = getLocaleNoiseMap(localeId, x, y);
+        for (const i of castOf(localeId, x, y).singers) {
+          expect(robotsOf(localeId)[i].audioAttributes.adsr, `${theme} ${x}:${y} singer ${i}`).toEqual(
+            deriveEnvelopeFields(noiseMap, i, singerBands(bands, bands.bpm)),
+          );
+        }
+      }
+    }
+  });
+
+  it('a re-deal in place and a theme change give a singer the fields a fresh spawn under the same picks has', () => {
+    stubEngine();
+    const classicBowed: LoadingIdentity = { theme: 'classic', aspects: { envelope: ['bowed'] } };
+    const moves: [LoadingIdentity, LoadingIdentity][] = [
+      [{ theme: 'classic', aspects: {} }, classicBowed],
+      [classicBowed, { theme: 'classic', aspects: { envelope: ['swelling'] } }],
+      [{ theme: 'classic', aspects: {} }, { theme: 'anchor', aspects: {} }],
+      [classicBowed, { theme: 'shatter', aspects: { envelope: ['bowed'] } }],
+    ];
+    for (const [from, to] of moves) {
+      for (const { x, y } of GRID.slice(0, 4)) {
+        const live = buildWorld(from, x, y);
+        const fresh = robotsOf(buildWorld(to, x, y));
+        useLoadingStore.getState().setLoading(to);
+        rederiveLoading(live, from, vi.fn());
+        for (const i of castOf(live, x, y).singers) {
+          const robot = robotsOf(live)[i];
+          const label = `${from.theme} -> ${to.theme} ${x}:${y} singer ${i}`;
+          expect(robot.audioAttributes.adsr, label).toEqual(fresh[i].audioAttributes.adsr);
+          expect(robot.rhythmicDensity, label).toBe(fresh[i].rhythmicDensity);
+        }
+      }
     }
   });
 });

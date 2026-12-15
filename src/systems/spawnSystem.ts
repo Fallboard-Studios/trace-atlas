@@ -22,13 +22,13 @@ import type { OscillatorLayer } from '../types/layeredAudio';
 import type { Company } from '../types/Company';
 import {
   DEV_TUNING, MAX_ROBOTS,
-  INITIAL_COMPANIES_MIN, INITIAL_COMPANIES_MAX, COMPANY_SIZE_MIN, COMPANY_SIZE_MAX, FREELANCERS_MIN,
+  INITIAL_COMPANIES_MIN, INITIAL_COMPANIES_MAX, COMPANY_SIZE_MIN, COMPANY_SIZE_MAX, FREELANCERS_MIN, SINGERS_MAX,
   DEFAULT_JOURNEY_MAX_INTENSITY,
 } from '../constants';
 import { worldKeyOf } from '../utils/worldKey';
 import { entranceOf, forecast, openSong, pinFaults, runEnd } from '../engine/songForm';
 import { outOn } from '../engine/sectionGroups';
-import type { LaidGroup, LaidSection, SongPin, SongState } from '../types/song';
+import type { LaidGroup, LaidSection, LaidSinger, SongPin, SongState } from '../types/song';
 import { getSongPin, isDebugEnabled } from '../utils/debugParams';
 import { devWarn } from '../utils/helpers';
 import { songListing } from './songListing';
@@ -36,6 +36,7 @@ import { recordByField, robotSendLevels, type RobotSendField } from '../data/rob
 import { currentSongBands, getBand } from '../data/bands/loadingContext';
 import type { SongBands } from '../data/bands/bandKeys';
 import { founderBands } from '../data/bands/founder';
+import { singerBands } from '../data/bands/singer';
 import type { RobotAspects } from '../data/bands/dealAspects';
 import useLocaleStore from '../stores/localeStore';
 import { primeRobotLinks, primeRosterLinks } from './robotLfoLinks';
@@ -281,12 +282,15 @@ export function generateSpawnPosition(noiseMap: NoiseFunction2D, offset: number)
 
 /**
  * A robot's seeded audio attributes: the envelope, glide, register, voice (filter, waveform, layers), phase, detune
- * and pulse width. Sound, not shape: the body's geometry comes from the gem seed (docs/ROBOT_DESIGN.md).
+ * and pulse width. Sound, not shape: the body's geometry comes from the gem seed (docs/ROBOT_DESIGN.md). A `singer`
+ * (docs/specs/THE_SINGER.md §1.9) draws its Envelope and its register under singerBands of the loaded theme's bands,
+ * at the theme's tempo band: the attack held under the cap, never the bass register. What is drawn against either
+ * (the Volume bias, the low-pass seed) follows the register it lands on, as it follows any robot's.
  */
-export function generateAudioAttributes(noiseMap: NoiseFunction2D, offset: number): AudioAttributes {
+export function generateAudioAttributes(noiseMap: NoiseFunction2D, offset: number, singer = false): AudioAttributes {
   // Seeded ADSR envelope, every band from the loading context (band-table T21), through the Envelope family's one
   // derivation (revisions Task 8).
-  const adsr = deriveEnvelopeFields(noiseMap, offset, currentEnvelopeBands());
+  const adsr = deriveEnvelopeFields(noiseMap, offset, singer ? singerBands(currentEnvelopeBands(), getBand('bpm')) : currentEnvelopeBands());
 
   // Seeded portamento — most robots don't glide; a glider slurs each note into the next — through the Motion family's
   // derivation (docs/tasks/THEME_AND_ASPECTS_REFINEMENT.md T7a).
@@ -294,7 +298,10 @@ export function generateAudioAttributes(noiseMap: NoiseFunction2D, offset: numbe
 
   // Seeded octave register — a direct [min, max] tuple, no Hz indirection, through the robot.octaveRegister pick
   // (docs/tasks/THEME_AND_ASPECTS_REFINEMENT.md T6).
-  const octaveRange = deriveOctaveRange(noiseMap, offset, getBand('robot.octaveRegister'));
+  const octaveRegister = singer
+    ? singerBands({ 'robot.octaveRegister': getBand('robot.octaveRegister') }, getBand('bpm'))['robot.octaveRegister']
+    : getBand('robot.octaveRegister');
+  const octaveRange = deriveOctaveRange(noiseMap, offset, octaveRegister);
 
   // The voice - the bus filter, the waveform and the 3-layer Signature Array - through the Voice family's one
   // derivation (revisions Task 10), handed the register just drawn for the seed rule (docs/specs/ROBOT_LOUDNESS_FLOOR.md
@@ -424,18 +431,20 @@ export interface RobotAudioBaseline {
  * replayed; spawnRobot's own no-noiseMap `alea(...)` fallback (used only when a locale/coordinates
  * don't exist yet) has nothing meaningful to diff against, so it's not mirrored here. A seeded company's founder
  * (`founder`, founderIndices) draws its Melody fields under the founder band (docs/specs/COMPANY_MELODY.md §1.7), as
- * spawnRobot's `founder` option does.
+ * spawnRobot's `founder` option does. A `singer` (docs/specs/THE_SINGER.md §1.9) draws its Envelope and register under
+ * singerBands, as spawnRobot's `singer` option does; generateRobotRosterBaseline hands it in for singerIndices.
  */
 export function generateRobotAudioBaseline(
   noiseMap: NoiseFunction2D,
   spawnCount: number,
   priorBaselines: readonly RobotAudioBaseline[],
   founder = false,
+  singer = false,
 ): RobotAudioBaseline {
   const name = generateRobotName(noiseMap, spawnCount);
   const sends = generateRobotSends(noiseMap, spawnCount);
 
-  const audioAttributes = generateAudioAttributes(noiseMap, spawnCount);
+  const audioAttributes = generateAudioAttributes(noiseMap, spawnCount, singer);
   const octaveRange = audioAttributes.octaveRange ?? [2, 4] as [number, number];
   const melodyBands = founder ? founderBands(currentMelodyBands()) : currentMelodyBands();
   const { rhythmicDensity, rhythmicMotifLength, noteVariance, pitchRepeat, journeyMaxIntensity } = deriveMelodyFields(noiseMap, spawnCount, melodyBands, audioAttributes.adsr.attack);
@@ -485,6 +494,19 @@ export function founderIndices(membership: readonly (readonly number[])[]): Read
 }
 
 /**
+ * The roster indices of the seeded singers (docs/specs/THE_SINGER.md §1.9; docs/tasks/THE_SINGER.md Task 30): the first
+ * SINGERS_MAX robots in no company of `membership` (generateCompanyMembership's) in a roster of `rosterSize`, lowest
+ * first. The one reading of "a seeded singer" that spawn, the roster baseline and the deal (aspectDeal.ts) share, as
+ * founderIndices is for a founder. Fewer when the world has fewer freelancers; a hand-added robot is never in it.
+ */
+export function singerIndices(membership: readonly (readonly number[])[], rosterSize: number): number[] {
+  const inCompany = new Set(membership.flat());
+  const singers: number[] = [];
+  for (let i = 0; i < rosterSize && singers.length < SINGERS_MAX; i++) if (!inCompany.has(i)) singers.push(i);
+  return singers;
+}
+
+/**
  * Replays spawnInitialRoster's robots for a full `count`-robot roster in spawn order, purely from the noise map: an
  * original through generateRobotAudioBaseline (a seeded founder under the founder band), a company member
  * (generateCompanyMembership) as its founder's baseline with its own name. Used by sessionDiff.ts to compute
@@ -494,12 +516,14 @@ export function generateRobotRosterBaseline(noiseMap: NoiseFunction2D, count: nu
   const membership = generateCompanyMembership(noiseMap, count);
   const founders = companyFounders(membership);
   const founderSet = founderIndices(membership);
+  // The first freelancers sing (docs/specs/THE_SINGER.md §1.9): their Envelope and register draw under singerBands.
+  const singerSet = new Set(singerIndices(membership, count));
   const baselines: RobotAudioBaseline[] = [];
   for (let i = 0; i < count; i++) {
     const founder = founders.get(i);
     baselines.push(
       founder === undefined
-        ? generateRobotAudioBaseline(noiseMap, i, baselines, founderSet.has(i))
+        ? generateRobotAudioBaseline(noiseMap, i, baselines, founderSet.has(i), singerSet.has(i))
         : memberBaseline(noiseMap, i, baselines[founder]),
     );
   }
@@ -580,10 +604,12 @@ export function generateCompanyRosterBaseline(noiseMap: NoiseFunction2D, robotId
  * @param options.founder A seeded company's founder (founderIndices; docs/specs/COMPANY_MELODY.md §1.7): an original
  *   that draws its Melody fields under the founder band, the alea fallback too. spawnInitialRoster sets it; a lone
  *   spawn leaves it off, so a hand-added robot is never narrowed.
+ * @param options.singer A seeded song's singer (docs/specs/THE_SINGER.md §1.9): an original whose Envelope and register
+ *   draws read singerBands, the alea fallback's density following the attack it lands on. spawnInitialRoster sets it (singerIndices).
  */
 export function spawnRobot(
   localeId: string,
-  options?: { docking?: DockingState; batteryLevel?: number; founderIndex?: number; founder?: boolean },
+  options?: { docking?: DockingState; batteryLevel?: number; founderIndex?: number; founder?: boolean; singer?: boolean },
 ): void {
   const docking = options?.docking ?? DockingState.Active;
   const batteryLevel = options?.batteryLevel ?? 100;
@@ -643,8 +669,8 @@ export function spawnRobot(
   } else {
     // Generate audio attributes — octaveRange is seeded directly inside generateAudioAttributes
     audioAttributes = noiseMap
-      ? generateAudioAttributes(noiseMap, spawnCount)
-      : generateAudioAttributes((_x: number, _y: number) => 0 as number, spawnCount);
+      ? generateAudioAttributes(noiseMap, spawnCount, options?.singer)
+      : generateAudioAttributes((_x: number, _y: number) => 0 as number, spawnCount, options?.singer);
     octaveRange = audioAttributes.octaveRange ?? [2, 4] as [number, number];
     spawnLfoLinks = noiseMap
       ? generateRobotLfoLinks(noiseMap, spawnCount, priorLaneCounts)
@@ -837,7 +863,10 @@ export type StartGroup = Omit<LaidGroup, 'ids'> & { ids: number[] };
 
 /** The opener's first section as the start lays it out, each group's robots as roster indices: the start runs before
  *  the robots exist, so each caller names the indices by its own robots' ids (songStartState). */
-export type StartSection = Omit<LaidSection, 'groups'> & { groups: StartGroup[] };
+export type StartSection = Omit<LaidSection, 'groups' | 'singers'> & { groups: StartGroup[]; singers: StartSinger[] };
+
+/** A laid singer as the start lays it out, its robot as a roster index (THE_SINGER Task 34). */
+export type StartSinger = Omit<LaidSinger, 'id'> & { id: number };
 
 /**
  * The start of a world on its opener, per roster index (spec §1.11). Pure, from the noise map alone. The opener's
@@ -888,6 +917,7 @@ export function generateSongStart(
     section: {
       ...song.section,
       groups: song.section.groups.map((group) => ({ ...group, ids: toIndices(group.ids) })),
+      singers: song.section.singers.map((singer) => ({ ...singer, id: indexOf.get(singer.id)! })),
     },
     songIndex: song.songIndex,
   };
@@ -904,6 +934,7 @@ export function songStartState(section: StartSection, ids: readonly string[], so
       ...section,
       map: [...section.map],
       groups: section.groups.map((group) => ({ ...group, ids: toIds(group.ids) })),
+      singers: section.singers.map((singer) => ({ ...singer, id: ids[singer.id] })),
     },
   };
 }
@@ -933,6 +964,8 @@ export function spawnInitialRoster(localeId: string, { bpm = START_DEFAULT_BPM }
   const founders = companyFounders(membership);
   // Each company's founder draws under the founder band (docs/specs/COMPANY_MELODY.md §1.7); its members inherit it.
   const founderSet = founderIndices(membership);
+  // The first freelancers sing (singerIndices; docs/specs/THE_SINGER.md §1.9): they draw under singerBands, as the baseline does.
+  const singerSet = new Set(singerIndices(membership, MAX_ROBOTS));
 
   // A world starts on its opener (roadmap 97, spec §1.11), from the noise map at the tempo the caller hands in, the
   // world's key, the measure it was created at, the installed theme's song bands (HOW_BUSY §1.3) and the dev server's
@@ -957,6 +990,7 @@ export function spawnInitialRoster(localeId: string, { bpm = START_DEFAULT_BPM }
       batteryLevel: start.entries[i].batteryLevel,
       founderIndex: founders.get(i),
       founder: founderSet.has(i),
+      singer: singerSet.has(i),
     });
   }
 

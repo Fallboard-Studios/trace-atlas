@@ -106,11 +106,50 @@ both gates.
   Envelope's density re-draw. So an untouched world still saves and shares as `robotOverrides: {}`, and a dealt founder
   is what it would have been had it spawned under the aspect. A member inherits its founder's fields as before, so the
   whole company carries the band; a hand-added robot is never a founder.
-- **Freelancers keep the theme's bands.** A thin freelancer is texture.
+- **Freelancers keep the theme's bands,** but for the first three, the song's singers ([The singer
+  guardrail](#the-singer-guardrail-roadmap-103)). A thin freelancer is texture.
 - **What it does** (the leads run, `npm run sketch:leads`, the 288 seeded company leads of the 121 sim worlds,
   Classic): one-pitch leads 56 (19.4 %) to 0; leads of four notes or more on three pitches or more 51.4 % to 86.1 %;
   leads that never develop 27.8 % to 0. The rail still holds 138 founders (47.9 %) under the Density floor
   ([tasks/COMPANY_MELODY.md](tasks/COMPANY_MELODY.md), Results).
+
+### The singer guardrail (roadmap 103)
+
+A song's tune is sung by the world's first three freelancers ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#who-sings-the-tune)),
+so a seeded singer is made able to sing every note of it: its attack no longer than the tune's shortest note, and no
+bass register. Beside the founder band, as a second narrowing of a theme's or aspect's bands
+([specs/THE_SINGER.md](specs/THE_SINGER.md) §1.9).
+
+| Key | Singer band | Narrowed as |
+|---|---|---|
+| `robot.attack`, `robot.shapedAttack` | at most `singerAttackCap(bpm)` | a ceiling on the range: as it stands when it is already under, its top the cap where it crosses, the cap alone where its bottom is over it |
+| `robot.octaveRegister` | the pick without the bass | the bass weight 0, the others as they were; `low` alone where bass was all the pick weighed |
+
+- **The cap** (`singerAttackCap(bpm)`, `src/data/bands/singer.ts`) is the tune's shortest note, two slots (read off
+  `TUNE_CELLS`), at the shortest slot the theme's tempo band gives: each stretch of tempo the band touches (a hold of 1, 2
+  or 4, from `HOLD_SLOW_BELOW_BPM` and `HOLD_FAST_FROM_BPM`) at its top, or just under its edge where the band crosses
+  it. Under Classic (40 to 100 BPM) it is **0.375 s**. A Swelling singer draws 0.3 to 0.375 s; a Bowed singer 0.375 s,
+  with the pick's own sustain and release.
+- **The singer wins** where a band's bottom is over the cap: the band collapses onto the cap, the reverse of the founder
+  rule, on this one field (Crawford, the intent's Q8). A singer is in no company, so it is never a founder and the two
+  narrowings never meet. `singerBands(bands, bpm)` takes a whole table or an Envelope or Voice table alone: only those
+  three keys move, every other key is the same object.
+- **One reading of "a singer".** `singerIndices(membership, rosterSize)` (`spawnSystem.ts`) is the roster indices of the
+  first `SINGERS_MAX` (3) robots in no seeded company of `generateCompanyMembership`, lowest first: two in a world of two
+  freelancers, one of one, none of none, never a company's member. Every caller that draws a singer's Envelope and
+  register reads it: `spawnInitialRoster` (the `singer` option of `spawnRobot`, so the alea fallback narrows too),
+  `generateRobotRosterBaseline` (`generateRobotAudioBaseline`'s `singer` flag), and the deal: `dealtFields` takes a
+  `singer` flag beside the founder's and reads `singerBands(resolved, resolved.bpm)`, the resolved table's own tempo band,
+  so a dealt singer is what it would have been had it spawned under the aspect (`applyDealToBaselines`,
+  `applyAspectDeal` and `rederiveLoading`, each handed `singerIndices`' answer over the roster it holds).
+  `generateAudioAttributes(noiseMap, offset, singer)` is where spawn narrows, the loaded theme's tempo band
+  (`getBand('bpm')`) setting the cap; the Volume bias and the low-pass seed follow the attack and register a singer
+  lands on, as any robot's do. So an untouched world still saves and shares as `robotOverrides: {}`, under every theme.
+- **Which freelancers keep the theme's bands.** The fourth freelancer on, and every company member: a thin freelancer is
+  texture, and slow pads stay slow.
+- **A user can break it.** Nothing re-applies the guardrail after a hand edit, a company edit or a tempo drag; who sings
+  is read from the roster as it stands when a song is laid, and a freelancer moved into a company hands its place to the
+  next. A theme or aspect change on the off screen re-derives the singers inside the new theme's cap.
 
 ### The deal (roadmap 57, docs/specs/OFF_SCREEN.md assumptions 21, 22 and 24)
 

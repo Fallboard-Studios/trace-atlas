@@ -5,17 +5,31 @@
 // casting, the singers' spells and what each plays on a bar. No store, no clock, no Tone, no GSAP; the memo only saves
 // writing a tune again. Nothing from songForm.ts at run time (songForm.ts will call this to lay the singers), so every
 // reader hands the song in.
-import { outOn } from './sectionGroups';
+import alea from 'alea';
+import { positionAtFullness } from './melodyDevelopment';
+import type { Seat } from './companySeats';
+import { groupsOutOn, type Part } from './sectionGroups';
 import { placeName } from './songMap';
-import { pinnedSinger } from './songPin';
-import { tuneBar } from './tuneBars';
+import { pinnedCast, pinnedSinger } from './songPin';
+import type { CastRobot } from './songForm';
+import { tuneBar, tuneChanges } from './tuneBars';
 import type { TuneSection, TuneSinger } from './tuneBars';
 import { formFor, relanded, writeTune } from './tuneMaker';
 import type { Tune } from './tuneMaker';
-import { TUNE_OCTAVES } from '../constants';
+import { SINGERS_MAX, SINGER_CASTING_ODDS, SINGER_JOIN_ODDS, TUNE_OCTAVES } from '../constants';
 import type { TuneCellName } from '../data/tuneTables';
 import type { MelodyEvent } from '../types/Robot';
-import type { LaidSection, Song, SongPin, SongSection, Written } from '../types/song';
+import { CAST_ROWS } from '../data/songTables';
+import type {
+  CastRole,
+  LaidSection,
+  LaidSinger,
+  SingerCast,
+  Song,
+  SongPin,
+  SongSection,
+  Written,
+} from '../types/song';
 
 // ========================================
 // A SONG'S TUNES (spec §1.4, §4)
@@ -153,17 +167,27 @@ export function tuneBarOn(
   measure: number,
   singer?: TuneSinger
 ): MelodyEvent[] {
+  const letter = passLetterOn(sung, section, laid, measure);
+  if (!letter) return [];
   const bar = measure - laid.start;
   const chords = section.chords.length;
-  // Before the first bar the pass is negative, and a form has no letter there.
-  const letter = sung.form[Math.floor(bar / (chords * laid.hold))];
-  if (!letter) return [];
   const at = { chord: Math.floor(bar / laid.hold) % chords, bar: bar % laid.hold, hold: laid.hold };
   return tuneBar(sung.tune, letter, section, at, singer);
 }
 
+/** The letter of the pass `measure` is in (spec §1.6): the form's letter at `floor((measure − start) ÷ (chords × hold))`.
+ *  None before the section's first bar (the pass is negative) and past its form (an outro's later passes). */
+function passLetterOn(
+  sung: SectionTune,
+  section: TuneSection,
+  laid: Pick<LaidSection, 'start' | 'hold'>,
+  measure: number
+): string | undefined {
+  return sung.form[Math.floor((measure - laid.start) / (section.chords.length * laid.hold))];
+}
+
 // ========================================
-// THE SWITCH'S SUNG BARS (spec §1.13)
+// WHAT A SINGER PLAYS ON A BAR (spec §1.12, §1.13)
 // ========================================
 
 /** The song a measure's sung bars are read in: the world's key, the song's place in it, and the song. */
@@ -179,27 +203,266 @@ export interface SungRobot {
   floor: number;
 }
 
+/** What a singer plays on a bar (spec §1.12): the tune's bar, a harmony's or a counter-melody's, or its own melody. */
+export type SingerPart = 'tune' | 'harmony' | 'counter' | 'own';
+
 /**
- * Each robot's sung bar on `measure`, by robot id (spec §1.13, the `tune` slice). The pin alone casts: under
- * `sing:<n>` the roster's robot `n` has the tune's bar (tuneBarOn at position 0, in TUNE_OCTAVES whatever its own
- * Octave Min and Max, Crawford's at Gate T; at its own floor) on every bar outOn has it out in a section that sings a
- * tune, and an empty bar where the tune rests. Nobody else; nobody with no pin, or a `sing` that names no robot of
- * `roster` (in order, 1 the first). No casting, guardrail, room or lift.
+ * What the laid `singer` plays on `measure` of `laid`, in `world` (spec §1.12's table): `tune` where it `sings`, else
+ * `own`. The harmony and the counter-melody arrive with their slices, so a song that drew one adds nothing yet, and
+ * `world`, `laid` and `measure` are what they will read (the song's added part, the pass, the bar).
+ */
+export function singerPartOn(
+  _world: SungWorld,
+  _laid: Pick<LaidSection, 'index' | 'start' | 'hold' | 'singers'>,
+  _measure: number,
+  singer: LaidSinger
+): SingerPart {
+  return singer.sings === true ? 'tune' : 'own';
+}
+
+/** No seats: nobody leads, so a section with no singer laid has no voice (sungBarsOn's default). */
+const NO_SEATS: ReadonlyMap<string, Seat> = new Map();
+
+/**
+ * Each singer's sung bar on `measure`, by robot id (spec §1.12, §1.13): the bar of every singer `laid` has out on it
+ * whose part (singerPartOn) is the tune. The bar is the tune's, in TUNE_OCTAVES whatever the singer's own Octave Min
+ * and Max (Crawford's at Gate T) and at the singer's own `floor` from `roster`, developed by the group in front's
+ * fullness as `parts` has it (positionAtFullness, on the pass's own counts of calm and busy changes from tuneChanges,
+ * not the singer's Max Intensity): as written at FULLNESS_AS_WRITTEN, calmer under it and busier over it. An empty bar
+ * where the tune rests. A singer on its own melody has none; nor has a robot not laid as a singer, a singer outside its
+ * spell, a section that sings nothing or the gap. Reads the laid section's singers: the pin only decides, once a song
+ * is laid, who they are (castingOf).
+ *
+ * With no singer laid (a world with no freelancer; spec §1.19) the first robot of the group in front that leads its
+ * company in `seats` (the measure's, seatsAt) sings the tune instead, as a singer does, and its chairs follow its bar
+ * through the registry. Never read where a singer is laid.
  */
 export function sungBarsOn(
   world: SungWorld,
-  laid: Pick<LaidSection, 'index' | 'start' | 'hold' | 'groups'>,
+  laid: Pick<LaidSection, 'index' | 'start' | 'hold' | 'singers' | 'groups'>,
   measure: number,
+  parts: ReadonlyMap<string, Part>,
   roster: readonly SungRobot[],
-  pin: SongPin | null | undefined
+  seats: ReadonlyMap<string, Seat> = NO_SEATS
 ): Map<string, MelodyEvent[]> {
   const bars = new Map<string, MelodyEvent[]>();
-  const n = pinnedSinger(pin);
-  const robot = n === undefined ? undefined : roster[n - 1];
-  if (!robot || !outOn(laid, measure).includes(robot.id)) return bars;
+  // Who sings the tune on this bar, before any tune is read: most bars of a section that sings nothing end here.
+  const voices = laid.singers
+    .filter((singer) => measure >= singer.from && measure <= singer.to && singerPartOn(world, laid, measure, singer) === 'tune')
+    .map((singer) => singer.id);
+  if (laid.singers.length === 0) {
+    const lead = groupsOutOn(laid, measure)[0]?.ids.find((id) => {
+      const seat = seats.get(id);
+      return seat?.role === 'lead' && seat.leadId === id;
+    });
+    if (lead !== undefined) voices.push(lead);
+  }
+  if (voices.length === 0) return bars;
   const sung = sectionTune(world.worldKey, world.place, world.song, laid.index);
   if (!sung) return bars;
-  const singer = { range: TUNE_OCTAVES, position: 0, floor: robot.floor };
-  bars.set(robot.id, tuneBarOn(sung, world.song.sections[laid.index], laid, measure, singer));
+  const section = world.song.sections[laid.index];
+  const letter = passLetterOn(sung, section, laid, measure);
+  const changes = letter ? tuneChanges(sung.tune, letter, section.written) : { calm: 0, busy: 0 };
+  for (const id of voices) {
+    // A voice with no part (never one laid in its spell) or no place in the roster (a robot deleted while its section
+    // is laid) has nothing to sing: no default stands in for either.
+    const part = parts.get(id);
+    const robot = roster.find((r) => r.id === id);
+    if (!part || !robot) continue;
+    bars.set(
+      id,
+      tuneBarOn(sung, section, laid, measure, {
+        range: TUNE_OCTAVES,
+        position: positionAtFullness(part.fullness, changes.busy, changes.calm),
+        floor: robot.floor,
+      })
+    );
+  }
   return bars;
+}
+
+// ========================================
+// THE CASTING (spec §1.10)
+// ========================================
+
+/** A song's casting (spec §1.10): who sings, and the part its fuller choruses add. */
+export interface Casting {
+  /** The first draw as drawn, whatever the roster allows of it. */
+  drawn: 'one' | 'two' | 'three';
+  /** What the roster's freelancers allow of `drawn`: `three` reads as `two` with two of them, every kind as `one` with
+   *  one. */
+  kind: 'one' | 'two' | 'three';
+  /** The second draw, as drawn. */
+  join: 'none' | 'harmony' | 'counter';
+  /** The robots the casting uses, by cast: the first SINGERS_MAX robots with no company, the first `main`, the second
+   *  `chorus` (under `two` and `three`), the third `bridge` (under `three`). Empty with no freelancer. */
+  singers: Partial<Record<SingerCast, string>>;
+}
+
+/** The castings and the added parts, in the order SINGER_CASTING_ODDS and SINGER_JOIN_ODDS lay them. */
+export const CASTING_KINDS = ['one', 'two', 'three'] as const;
+export const CASTING_JOINS = ['none', 'harmony', 'counter'] as const;
+
+/** The item of `list` a draw from 0 to 1 lands on, `odds` laid end to end. */
+function laidOn<T>(list: readonly T[], odds: readonly number[], draw: number): T {
+  let end = 0;
+  for (let i = 0; i < list.length - 1; i++) {
+    end += odds[i];
+    if (draw < end) return list[i];
+  }
+  return list[list.length - 1];
+}
+
+/**
+ * Song `place`'s casting in the world `worldKey` (spec §1.10): two draws on the stream
+ * `<world>:song:<placeName(place)>:singers`, taken whatever `roster` holds, so a song keeps its casting each time it
+ * comes round and a roster change moves nobody's draw: who sings on SINGER_CASTING_ODDS, then the part its fuller
+ * choruses add on SINGER_JOIN_ODDS. The singers are the first SINGERS_MAX robots with no company in `roster`, as it
+ * stands.
+ *
+ * The pin (spec §1.13; both draws are still taken, so a pin moves no other song's draw): `cast:<kind>` stands in for the
+ * first draw, `drawn` the pin's and `kind` what the freelancers allow of it, the join as drawn; under `sing:<n>` the
+ * casting is `one` and its main singer the roster's robot `n`, in a company or not, the song's one voice. A `sing` that
+ * names no robot of `roster` is read as no pin, and a `cast` that is none of the three likewise.
+ */
+export function castingOf(
+  worldKey: string,
+  place: number,
+  roster: readonly CastRobot[],
+  pin?: SongPin | null
+): Casting {
+  const rand = alea(`${worldKey}:song:${placeName(place)}:singers`);
+  const draw = laidOn(CASTING_KINDS, SINGER_CASTING_ODDS, rand());
+  const join = laidOn(CASTING_JOINS, SINGER_JOIN_ODDS, rand());
+  const n = pinnedSinger(pin);
+  const voice = n === undefined ? undefined : roster[n - 1];
+  if (voice) return { drawn: 'one', kind: 'one', join, singers: { main: voice.id } };
+  const drawn = pinnedCast(pin) ?? draw;
+  const free = roster.filter((robot) => robot.companyId === undefined).slice(0, SINGERS_MAX);
+  const allowed = CASTING_KINDS[Math.min(CASTING_KINDS.indexOf(drawn), Math.max(free.length, 1) - 1)];
+  const singers: Casting['singers'] = {};
+  if (free.length > 0) {
+    singers.main = free[0].id;
+    if (allowed !== 'one') singers.chorus = free[1].id;
+    if (allowed === 'three') singers.bridge = free[2].id;
+  }
+  return { drawn, kind: allowed, join, singers };
+}
+
+/**
+ * The roster the groups of a song are dealt from: `roster` without the casting's singers, who are laid beside the groups
+ * (laySingers) and so are out of them (THE_SINGER Task 37). A freelancer the casting does not use stays in it.
+ */
+export function dealtRoster<T extends { id: string }>(roster: readonly T[], casting: Casting): T[] {
+  const sung = new Set(Object.values(casting.singers));
+  return roster.filter((robot) => !sung.has(robot.id));
+}
+
+// ========================================
+// THE SINGERS LAID (spec §1.10, §1.11)
+// ========================================
+
+/** The groups section `index` has out, as CAST_ROWS names them: a borrower's are its neighbour's, as castOf reads them.
+ *  Read here, not imported from songForm.ts, which will call this module to lay the singers. */
+const rolesOf = (song: Song, index: number): readonly CastRole[] => {
+  const section = song.sections[index];
+  if (!section) return [];
+  const row = CAST_ROWS[section.type];
+  if ('borrows' in row) return rolesOf(song, row.borrows === 'next' ? index + 1 : index - 1);
+  return row.out;
+};
+
+/** The tune type section `index` sings, read from the song alone: sectionTune's type, its conditions the same, without
+ *  the tune or its form. Undefined where sectionTune says nothing (laySingers has no world to hand it). */
+const tuneTypeOf = (song: Song, index: number): TuneType | undefined => {
+  const section = song.sections[index];
+  if (!section || section.connector) return undefined;
+  if (isTuneType(section.type)) return section.type;
+  const lengthOf = (type: TuneType) => firstOf(song, type)?.written.roles.length;
+  if (section.type === 'intro' && section.variant === 'chorus') {
+    return lengthOf('chorus') === section.written.roles.length ? 'chorus' : undefined;
+  }
+  if (section.type === 'outro' && section.variant === 'before') {
+    let before = index - 1;
+    while (before >= 0 && song.sections[before].connector) before--;
+    const type = before < 0 ? undefined : tuneTypeOf(song, before);
+    return type !== undefined && lengthOf(type) === section.written.roles.length ? type : undefined;
+  }
+  return undefined;
+};
+
+/**
+ * The cast that sings section `index`'s tune (spec §1.10's table): a verse's the main singer; a chorus's the main singer
+ * under `one`, else the chorus singer; a bridge's the bridge singer under `three`, else the main singer; an intro's the
+ * main singer; an outro's whoever sang the section before it (the last section that is no connector). None for the
+ * other types, and past the song's last section.
+ */
+export function tuneSingerOf(casting: Casting, song: Song, index: number): SingerCast | undefined {
+  const section = song.sections[index];
+  if (!section) return undefined;
+  switch (section.type) {
+    case 'verse':
+      return 'main';
+    case 'chorus':
+      return casting.kind === 'one' ? 'main' : 'chorus';
+    case 'bridge':
+      return casting.kind === 'three' ? 'bridge' : 'main';
+    case 'intro':
+      return 'main';
+    case 'outro': {
+      let before = index - 1;
+      while (before >= 0 && song.sections[before].connector) before--;
+      return before < 0 ? undefined : tuneSingerOf(casting, song, before);
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** The bar a singer that is not the tune's leaves by under a thinning fade (spec §1.11): the first group to go, or
+ *  halfway through the section, in whole chords, where the group in front is out alone. */
+const leaveBy = (laid: Pick<LaidSection, 'start' | 'bars' | 'hold' | 'groups'>): number => {
+  if (laid.groups.length > 1) return Math.min(...laid.groups.map((group) => group.to));
+  const chords = laid.bars / laid.hold;
+  return laid.start + Math.max(1, Math.round(chords / 2)) * laid.hold - 1;
+};
+
+const SINGER_CASTS: readonly SingerCast[] = ['main', 'chorus', 'bridge'];
+
+/**
+ * The singers section `index` of `song` has out, each with its spell, the main singer first (spec §1.10, §1.11):
+ * - the main singer, for the whole of every section;
+ * - the chorus singer (castings two and three), for each section whose players are the chorus's, a borrower's as
+ *   CAST_ROWS resolves it: each chorus, the ending chorus and the connectors and outros that borrow its players;
+ * - the bridge singer (casting three), for the bridge and the sections that borrow its players.
+ * Nobody past the song's last section, which is the break. A spell runs the section's whole length, except under a
+ * thinning fade (`laid.ending` 'thin'): the tune's singer stays to the last bar, and any other leaves with the first
+ * group to go (leaveBy). Under a master fade every spell is whole. `sings` is set on the singer tuneSingerOf names,
+ * where the section sings a tune.
+ */
+export function laySingers(
+  casting: Casting,
+  song: Song,
+  index: number,
+  laid: Pick<LaidSection, 'start' | 'bars' | 'hold' | 'groups' | 'ending'>
+): LaidSinger[] {
+  if (!song.sections[index] || !casting.singers.main) return [];
+  const lays: Record<SingerCast, boolean> = {
+    main: true,
+    chorus: rolesOf(song, index).includes('chorus'),
+    bridge: rolesOf(song, index).includes('bridge'),
+  };
+  const tuneSinger = tuneSingerOf(casting, song, index);
+  const singsTune = tuneTypeOf(song, index) !== undefined;
+  const thin = laid.ending === 'thin';
+  const out: LaidSinger[] = [];
+  for (const cast of SINGER_CASTS) {
+    const id = casting.singers[cast];
+    if (id === undefined || !lays[cast]) continue;
+    const tunes = cast === tuneSinger;
+    const to = thin && !tunes ? leaveBy(laid) : laid.start + laid.bars - 1;
+    const sings = singsTune && tunes;
+    out.push({ id, cast, from: laid.start, to, ...(sings ? { sings: true as const } : {}) });
+  }
+  return out;
 }

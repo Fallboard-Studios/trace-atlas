@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { castGroups, castOf, openSong, setlistSize, songGroups, songOf, songPlace, stepSong, type CastRobot } from './songForm';
 import { groupsOutOn, outOn, partsAt, songShareOn, typeRollOf } from './sectionGroups';
 import { ratingAt } from './songMap';
+import { castingOf, dealtRoster } from './songSingers';
 import { CAST_ROWS } from '../data/songTables';
 import { SPELL_EDGE_SECONDS, SPELL_MIN_SECONDS } from '../constants';
 import { SIM_SEED_COORDS, buildSongSimRoster, simNoiseMap } from '../systems/lifecycleSim';
@@ -127,12 +128,16 @@ function followedOf(s: Swept): Swept | undefined {
   return undefined;
 }
 
+/** The roster the song's groups are dealt from (THE_SINGER Task 37): the world's roster without the song's singers. */
+const dealtOf = (s: Pick<Swept, 'worldKey' | 'songIndex' | 'roster'>): CastRobot[] =>
+  dealtRoster(s.roster, castingOf(s.worldKey, songPlace(s.worldKey, s.songIndex), s.roster));
+
 /** The join rating of laid group `group` behind in `s` (§1.5): its type's roll, by the group's place in the order the
  *  song's groups behind come out. Undefined when the group is none of them. */
 function joinOf(s: Swept, group: LaidGroup): number | undefined {
   const type = typeOf(s)!;
   const roll = typeRollOf(s.worldKey, songPlace(s.worldKey, s.songIndex), type);
-  const [, ...behind] = songGroups(s.roster, s.songIndex, { song: s.song, index: s.section.index });
+  const [, ...behind] = songGroups(dealtOf(s), s.songIndex, { song: s.song, index: s.section.index });
   const at = behind.findIndex((ids) => sameIds(ids, group.ids));
   const k = roll.order.filter((place) => place < behind.length).indexOf(at);
   return at < 0 || k < 0 ? undefined : roll.joins[k];
@@ -166,7 +171,7 @@ describe('the worlds sweep: every section of the opener and one setlist of the 1
         // The ending chorus's group in front is the section before's (THE_CATALOGUE §1.10), read by the cast of the
         // section before.
         const castAt = isEnding(s) ? section.index - 1 : section.index;
-        const cast = castOf(s.song, castAt, castGroups(s.roster, s.songIndex));
+        const cast = castOf(s.song, castAt, castGroups(dealtOf(s), s.songIndex));
         if (!sameIds(front.ids, cast)) return `the group in front is ${front.ids.join(' ')}, the cast ${cast.join(' ')}`;
         for (const m of barsOf(section)) {
           bars++;
@@ -252,7 +257,7 @@ describe('the worlds sweep: every section of the opener and one setlist of the 1
     expect(
       sweep(bpm, (s) => {
         const { groups } = s.section;
-        const songs = songGroups(s.roster, s.songIndex).length;
+        const songs = songGroups(dealtOf(s), s.songIndex).length;
         if (groups.length > songs) return `${groups.length} groups laid of ${songs}`;
         const ids = groups.flatMap((g) => g.ids);
         return new Set(ids).size !== ids.length ? 'a robot in two groups' : null;
@@ -344,7 +349,7 @@ describe('the worlds sweep of the endings (THE_CATALOGUE Task 19)', () => {
     expect(
       sweepEndings(bpm, runOf(run), ({ before, chorus }) => {
         const { groups } = chorus.section;
-        const songs = songGroups(chorus.roster, chorus.songIndex).length;
+        const songs = songGroups(dealtOf(chorus), chorus.songIndex).length;
         if (groups.length > songs) return `${groups.length} groups laid of ${songs}`;
         // Everyone in the ending was out on the last bar of the section before it.
         const out = new Set(outOn(before.section, before.section.start + before.section.bars - 1));

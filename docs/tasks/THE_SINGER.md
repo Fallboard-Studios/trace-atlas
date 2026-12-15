@@ -1237,7 +1237,7 @@ From `main` once slice 1 is on it and Gate T has passed.
 
 ## Phase 5: The guardrail
 
-- [ ] **Task 28: `src/data/bands/singer.ts` — `singerAttackCap`, `singerBands`**
+- [x] **Task 28: `src/data/bands/singer.ts` — `singerAttackCap`, `singerBands`**
 
   **Description:** A new band file beside `founder.ts`. `singerAttackCap(bpm)`: the longest attack a singer may draw
   under a tempo band (spec §1.9): two of the tune's slots at the band's shortest slot. A slot is `15 × hold ÷ bpm`
@@ -1254,17 +1254,17 @@ From `main` once slice 1 is on it and Gate T has passed.
   **Proof:** RED test — `src/data/bands/singer.test.ts` (new): `singerAttackCap` of 40 to 100 BPM is 0.375 s.
 
   **Acceptance criteria:**
-  - [ ] `singerAttackCap`: 0.375 s for 40 to 100 BPM (it crosses 80) and for a band that crosses 160; 0.667 s for 25
+  - [x] `singerAttackCap`: 0.375 s for 40 to 100 BPM (it crosses 80) and for a band that crosses 160; 0.667 s for 25
         to 45; 0.429 s for 110 to 140; a band that starts on 80 does not cross it (80 to 100: 0.6 s).
-  - [ ] `singerBands`: an attack band under the cap is the same object; one across it keeps its bottom and takes
+  - [x] `singerBands`: an attack band under the cap is the same object; one across it keeps its bottom and takes
         the cap as its top; one over it collapses onto the cap; `robot.shapedAttack` the same.
-  - [ ] The register pick's bass weight is 0 and the others are as they were; a pick that weighs bass alone gives
+  - [x] The register pick's bass weight is 0 and the others are as they were; a pick that weighs bass alone gives
         low; every other key is the same object.
-  - [ ] Mutants (spec): the cap as a floor; the collapse onto the band's own bottom (the founder rule's direction);
+  - [x] Mutants (spec): the cap as a floor; the collapse onto the band's own bottom (the founder rule's direction);
         the bass weight left.
 
   **Verification:**
-  - [ ] `npx vitest run src/data/bands/singer.test.ts` passes.
+  - [x] `npx vitest run src/data/bands/singer.test.ts` passes.
 
   **Dependencies:** None.
 
@@ -1272,7 +1272,19 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** S
 
-- [ ] **Task 29: `src/systems/spawnSystem.ts` — spawn and the baseline take a singer, dark**
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written; 44 tests, 20 mutants run and all killed (the three
+  the task names, and the edges hardcoded, the cap read at the band's top, a bottom or a top on an edge, one slot, the
+  lit share dropped, a missing key gaining an entry, the cap fixed at Classic's tempo). Where it goes past the words
+  above: the stretches of tempo (`HOLDS`) are read from the two constants, so the cap is each stretch the band touches
+  taken at its top, or just under its edge where the band crosses one (a top on an edge crosses it, a bottom does
+  not); the tune's shortest note is read off `TUNE_CELLS` (2 slots) and not written as a 2, so a cell struck to one
+  slot moves the cap (Open Question 2); a pick that weighs bass alone gives low `1`. `singerBands` takes a table with
+  at least one of the three keys (`Partial<SingerDrawBands>`): a Melody table is a type error, not a no-op. **Still
+  his, as Results, "Gate T decisions", left it:** whether a singer still never draws the bass register now that the
+  tune is sung in octaves 3 to 6 whatever its range. **Ruled 2026-12-14: it does; the rule stays** (his words under Open
+  Question 6: the bass gets lost on bad speakers and he cannot tell when). Built as the plan has it (Open Question 6's default).
+
+- [x] **Task 29: `src/systems/spawnSystem.ts` — spawn and the baseline take a singer, dark**
 
   **Description:** `generateAudioAttributes(noiseMap, offset, singer = false)`,
   `generateRobotAudioBaseline(noiseMap, spawnCount, priorBaselines, founder = false, singer = false)` and
@@ -1285,19 +1297,19 @@ From `main` once slice 1 is on it and Gate T has passed.
   world's index whose seeded attack is over 0.375 s, gives one at or under it.
 
   **Acceptance criteria:**
-  - [ ] With the flag, at every roster index of the 121 sim worlds under Classic: the attack is at or under 0.375 s
+  - [x] With the flag, at every roster index of the 121 sim worlds under Classic: the attack is at or under 0.375 s
         and the register is not bass; `spawnRobot` with the option and the baseline with the flag agree field for
         field.
-  - [ ] The density sits inside the attack rail of the attack it landed on; the Volume bias and the low-pass seed
+  - [x] The density sits inside the attack rail of the attack it landed on; the Volume bias and the low-pass seed
         are the landed register's. Every field not drawn from, or against, the attack or the register is the
         unflagged robot's.
-  - [ ] `spawnRobot` with no noise map takes the same cap.
-  - [ ] With the flag false or left out every field is today's: the file's existing cases pass as they are.
-  - [ ] Mutants: the flag read by spawn and not by the baseline; the Volume bias read from the register before the
+  - [x] `spawnRobot` with no noise map takes the same cap.
+  - [x] With the flag false or left out every field is today's: the file's existing cases pass as they are.
+  - [x] Mutants: the flag read by spawn and not by the baseline; the Volume bias read from the register before the
         narrowing.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/spawnSystem.test.ts src/utils/sessionDiff.test.ts` passes.
+  - [x] `npx vitest run src/systems/spawnSystem.test.ts src/utils/sessionDiff.test.ts` passes.
 
   **Dependencies:** Task 28.
 
@@ -1305,7 +1317,16 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** M
 
-- [ ] **Task 30: `spawnSystem.ts`, `constants/index.ts` — `singerIndices`**
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written; 11 tests under "a singer's draw" in
+  `spawnSystem.test.ts`, 4 mutants run and all killed (the baseline not reading the flag, spawn not reading the
+  option, the Volume bias read off the plain register, the low-pass seed read off the plain register). The tempo band
+  is `getBand('bpm')`, the loaded theme's, read where `currentMelodyBands().bpm` reads it. The flag lives in
+  `generateAudioAttributes` alone: the attack rail, the Volume bias and the low-pass seed follow the attack and the
+  register it returns with no other change. The no-locale path (a constant noise map) never lands on bass plain, so
+  only its attack shows the flag at work there; the all-world test covers the register. **The register half is built
+  as the plan has it (Open Question 6's default, bass weight 0); ruled his 2026-12-14: it stays** (see Task 28's Done).
+
+- [x] **Task 30: `spawnSystem.ts`, `constants/index.ts` — `singerIndices`**
 
   **Description:** `singerIndices(membership, rosterSize)` beside `founderIndices`: the roster indices of the first
   `SINGERS_MAX` (3, new in `constants/index.ts`) robots in no seeded company, lowest first. The one reading of "a
@@ -1315,14 +1336,14 @@ From `main` once slice 1 is on it and Gate T has passed.
   and 7.
 
   **Acceptance criteria:**
-  - [ ] The first three indices in no company, in order; two in a world of two freelancers, one of one, none of
+  - [x] The first three indices in no company, in order; two in a world of two freelancers, one of one, none of
         none; never a company's member.
-  - [ ] Over the 121 sim worlds every answer holds two or three indices, none in a company of
+  - [x] Over the 121 sim worlds every answer holds two or three indices, none in a company of
         `generateCompanyMembership`.
-  - [ ] Mutant: the first three roster indices, whatever their company.
+  - [x] Mutant: the first three roster indices, whatever their company.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/spawnSystem.test.ts` passes.
+  - [x] `npx vitest run src/systems/spawnSystem.test.ts` passes.
 
   **Dependencies:** None.
 
@@ -1330,7 +1351,14 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** XS
 
-- [ ] **Task 31: `aspectDeal.ts`, `spawnSystem.ts` — the deal takes a singer; the guardrail switched on**
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written; 8 tests in `spawnSystem.test.ts` ("singerIndices:
+  the first freelancers of a roster"), 2 mutants run and both killed (the company test dropped, so the first three
+  roster indices whatever their company; the cap read as `<=`, so four). The grid test also checks lowest first and
+  that no freelancer below the last singer is left out, and that some world holds three (so the cap is read, not
+  met by chance). `singerIndices` takes `membership` as `generateCompanyMembership` gives it, in any member order, and
+  no caller yet. `npm run build:types` and ESLint clean; `spawnSystem.test.ts` + `sessionDiff.test.ts` 692 passed.
+
+- [x] **Task 31: `aspectDeal.ts`, `spawnSystem.ts` — the deal takes a singer; the guardrail switched on**
 
   **Description:** `dealtFields` gains `singer`: at a singer's deal index the resolved bands go through
   `singerBands(resolved, resolved.bpm)`, as a founder's go through `founderBands`, so a dealt singer is what it
@@ -1345,19 +1373,19 @@ From `main` once slice 1 is on it and Gate T has passed.
   at or under 0.375 s.
 
   **Acceptance criteria:**
-  - [ ] Over the 121 sim worlds under Classic every singer's attack is at or under 0.375 s and its range is not
+  - [x] Over the 121 sim worlds under Classic every singer's attack is at or under 0.375 s and its range is not
         bass; the fourth freelancer on and every company member have the fields the unflagged functions give.
-  - [ ] `aspectDeal.test.ts`: a singer dealt Swelling draws an attack of 0.3 to 0.375 s and keeps Swelling's sustain
+  - [x] `aspectDeal.test.ts`: a singer dealt Swelling draws an attack of 0.3 to 0.375 s and keeps Swelling's sustain
         and release; dealt Bowed, 0.375 s; the fourth freelancer dealt Bowed keeps 0.4 to 1.2 s; a re-deal in place
         and a theme change give a singer the fields a fresh spawn under the same picks has.
-  - [ ] `sessionDiff.test.ts`: an untouched world under every theme and under each Envelope pick saves as
+  - [x] `sessionDiff.test.ts`: an untouched world under every theme and under each Envelope pick saves as
         `robotOverrides: {}`.
-  - [ ] Mutants (spec): the flag dropped from each of the five call sites in turn; the cap worked out from Classic's
+  - [x] Mutants (spec): the flag dropped from each of the five call sites in turn; the cap worked out from Classic's
         tempo band under another theme.
-  - [ ] The song files pass, and every other test pinned on a seeded freelancer's sound, each moved pin named.
+  - [x] The song files pass, and every other test pinned on a seeded freelancer's sound, each moved pin named.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/spawnSystem.test.ts src/systems/aspectDeal.test.ts src/utils/sessionDiff.test.ts`
+  - [x] `npx vitest run src/systems/spawnSystem.test.ts src/systems/aspectDeal.test.ts src/utils/sessionDiff.test.ts`
         passes; the song files pass; `npm test` clean.
 
   **Dependencies:** Tasks 28, 29, 30.
@@ -1367,19 +1395,35 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** M (one flag and five call sites of a line each; the pins are the bulk. It cannot be split)
 
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit. `dealtFields` takes `singer` and reads
+  `singerBands(resolved, resolved.bpm)` (the resolved table's own tempo band, so the cap is the loaded theme's); the five
+  call sites hand `singerIndices`' answer in (`spawnInitialRoster` over `MAX_ROBOTS`, the others over the roster they
+  hold). Tests: 4 in `spawnSystem.test.ts` ("the guardrail on", the 121 sim worlds), 6 in `aspectDeal.test.ts` ("the deal
+  narrows a singer": Swelling 0.3 to 0.375 s, Bowed 0.375 s, the fourth freelancer and members unmoved, every theme live
+  against baseline, the theme's own cap, re-deal in place and theme change against a fresh build), 14 in `sessionDiff.test.ts`, one a theme:
+  an untouched world saves `robotOverrides: {}` with no pick and each Envelope pick, three
+  worlds a case). 7 mutants run and all killed (the flag dropped from each of the five call sites in turn, the cap read from
+  Classic's tempo band, `dealtFields` ignoring the flag). **Pins moved, old to new:** `spawnSystem.test.ts` "Classic parity:
+  a fixed roster baseline" (a roster of three is all singers: attacks 0.7031 -> 0.1398, 0.9793 -> 0.1899, 0.1807 -> 0.0450 s;
+  registers of robots 1 and 2 [2, 4] -> [3, 5]; densities 1 -> 2 and 25 -> 82; volumes 0.78 -> 0.73 and 0.83 -> 0.78) now
+  reads the unflagged draw, so it stays the bands' parity pin; "the deal pass (band-table T27)" applyDealToBaselines test,
+  robot 9 (a singer in that world) density 22 -> 57, its expected robot now drawn with the singer flag. No other pin moved.
+  `npm run build:types`, ESLint (0 errors) clean; full suite 16,685 passed, 0 failed, 1 skipped.
+
 ### Checkpoint E: the guardrail
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
-- [ ] Every seeded singer of the grid is inside its theme's cap and off the bass register; nobody else moved; an
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
+- [x] Every seeded singer of the grid is inside its theme's cap and off the bass register; nobody else moved; an
       untouched world saves no override under every theme and every Envelope pick.
-- [ ] `singer.ts` reads no store; `robotFieldDerivation.ts` is untouched (the guardrail narrows the bands it is
+- [x] `singer.ts` reads no store; `robotFieldDerivation.ts` is untouched (the guardrail narrows the bands it is
       handed, as the founder band does).
-- [ ] Reviewed with Crawford before Phase 6.
+- [x] Reviewed with Crawford before Phase 6. (2026-12-14: read through, "so far i'm happy"; the bass-register rule ruled to stay,
+      Open Question 6; Task 32 is run in another session.)
 
 ---
 
 ## Phase 6: The casting and the singers laid
 
-- [ ] **Task 32: `songSingers.ts`, `constants/index.ts` — `castingOf`**
+- [x] **Task 32: `songSingers.ts`, `constants/index.ts` — `castingOf`**
 
   **Description:** `castingOf(worldKey, place, roster, pin?)`: a song's casting (spec §1.10), `{ drawn, kind, join,
   singers }`. Two draws on the stream `<world>:song:<placeName(place)>:singers`, taken whatever the roster holds:
@@ -1394,19 +1438,19 @@ From `main` once slice 1 is on it and Gate T has passed.
   **Proof:** RED test — `src/engine/songSingers.test.ts`: the same world and place give the same casting.
 
   **Acceptance criteria:**
-  - [ ] The same world and place give the same casting, whichever song is asked first; the opener and each slot
+  - [x] The same world and place give the same casting, whichever song is asked first; the opener and each slot
         draw their own.
-  - [ ] Over the grid's songs the shares of `drawn` sit within five points of `SINGER_CASTING_ODDS`, and those of
+  - [x] Over the grid's songs the shares of `drawn` sit within five points of `SINGER_CASTING_ODDS`, and those of
         `join` within five of `SINGER_JOIN_ODDS`.
-  - [ ] The singers are the first three robots with no company in the roster handed in, so a freelancer moved into a
+  - [x] The singers are the first three robots with no company in the roster handed in, so a freelancer moved into a
         company hands its place to the next. Under `one` only `main` is cast, under `two` `main` and `chorus`.
-  - [ ] With two freelancers `three` reads as `two` and `drawn` is still `three`; with one every `kind` is `one`;
+  - [x] With two freelancers `three` reads as `two` and `drawn` is still `three`; with one every `kind` is `one`;
         with none there are no singers.
   - [ ] Mutant (spec, with Task 37): the casting drawn from the slot's own stream (a redraw then moves the song's
         passes).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songSingers.test.ts` passes.
+  - [x] `npx vitest run src/engine/songSingers.test.ts` passes.
 
   **Dependencies:** None (slice 1 merged).
 
@@ -1414,7 +1458,9 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** S
 
-- [ ] **Task 33: `types/song.ts`, `debugParams.ts`, `songForm.ts`, `songSingers.ts` — the pin's `cast` part**
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit, plus `SingerCast` in `types/song.ts` (Task 34 reads it, not adds it). `castingOf` takes the two draws on `<world>:song:<place>:singers` whatever the roster holds, `drawn` and `join` laid end to end on `SINGER_CASTING_ODDS` and `SINGER_JOIN_ODDS`; `kind` is `drawn` capped by the freelancers the roster holds; `singers` is the first `SINGERS_MAX` robots with no company. The `pin` is taken as `_pin` and unread until Task 33. Tests: 10 in `songSingers.test.ts` ("castingOf"; the shares over the 121 grid worlds). 3 mutants run, all killed (`kind` not capped; the roster in the stream; companies ignored). The spec mutant (the casting from the slot's own stream) waits for Task 37. `npm run build:types` and ESLint clean.
+
+- [x] **Task 33: `types/song.ts`, `debugParams.ts`, `songForm.ts`, `songSingers.ts` — the pin's `cast` part**
 
   **Description:** `SongPin` gains `cast?: string`; `PLACE_PARTS` gains `cast` (kept as written, never a part the
   world opens on). `pinFaults` names a `cast` that is not `one`, `two` or `three`, and a `cast` beside a `sing` (it
@@ -1427,16 +1473,16 @@ From `main` once slice 1 is on it and Gate T has passed.
   no `opensOn`.
 
   **Acceptance criteria:**
-  - [ ] `cast:two` is kept as written and opens the world on nothing; off the dev server nothing is read.
+  - [x] `cast:two` is kept as written and opens the world on nothing; off the dev server nothing is read.
         `pinFaults` names `cast:four`, and `cast:two` beside `sing:4`.
-  - [ ] Under `cast:three` every song's `drawn` is `three` and its `join` is its own draw; in a world of two
+  - [x] Under `cast:three` every song's `drawn` is `three` and its `join` is its own draw; in a world of two
         freelancers its `kind` is `two`.
-  - [ ] Under `sing:4` every song is cast `one` with the fourth robot as `main`, a company's member included, and no
+  - [x] Under `sing:4` every song is cast `one` with the fourth robot as `main`, a company's member included, and no
         other singer.
-  - [ ] Mutant: the pin's `cast` read as `kind` (a world of two freelancers lays a bridge singer that is not there).
+  - [x] Mutant: the pin's `cast` read as `kind` (a world of two freelancers lays a bridge singer that is not there).
 
   **Verification:**
-  - [ ] `npx vitest run src/utils/debugParams.test.ts src/engine/songForm.test.ts src/engine/songSingers.test.ts`
+  - [x] `npx vitest run src/utils/debugParams.test.ts src/engine/songForm.test.ts src/engine/songSingers.test.ts`
         passes.
 
   **Dependencies:** Task 32.
@@ -1447,7 +1493,18 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** M by files (seven), small in each: one pin part, one fault, one reader
 
-- [ ] **Task 34: `types/song.ts`, `songForm.ts`, `spawnSystem.ts` — `LaidSinger`, `LaidSection.singers`, the copies**
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit, plus `pinnedCast` in `songPin.ts`
+  (the reader `pinFaults` and `castingOf` share, as `pinnedSinger` is). `cast` joins `PLACE_PARTS` (read, never a part
+  the world opens on); `pinFaults` names a `cast` that is none of the three, and a good `cast` beside a good `sing`
+  (a bad one is named alone, a bad `sing` beside a `cast` leaves the cast standing). `castingOf` still takes both draws
+  whatever the pin says, so no other song's draw moves: `cast:<kind>` replaces the first (`drawn` the pin's, `kind` what
+  the freelancers allow of it), and `sing:<n>` with a robot `n` in the roster gives `drawn` and `kind` `one`, `main` that
+  robot (a company's member too) and no other singer, the join as drawn. Tests: 2 in `debugParams.test.ts` (parse) and
+  1 (`readSongPin`, the off-dev-server read extended by one query), 3 in `songForm.test.ts`, 6 in `songSingers.test.ts`
+  ("castingOf under the pin"). 1 mutant run, killed (the pin's `cast` read as `kind`). `npm run build:types` and ESLint
+  clean; the three files pass (451 tests).
+
+- [x] **Task 34: `types/song.ts`, `songForm.ts`, `spawnSystem.ts` — `LaidSinger`, `LaidSection.singers`, the copies**
 
   **Description:** `SingerCast` (`main`, `chorus`, `bridge`) and `LaidSinger { id, cast, from, to, sings? }`: a
   singer's spell in a laid section, plain JSON, and `sings: true` on the one cast for the section's tune (Open
@@ -1463,16 +1520,16 @@ From `main` once slice 1 is on it and Gate T has passed.
   copy's leaves the original's).
 
   **Acceptance criteria:**
-  - [ ] Every section `layOut` lays has `singers: []`, the gap too; a copy's singers are equal and not the same
+  - [x] Every section `layOut` lays has `singers: []`, the gap too; a copy's singers are equal and not the same
         objects.
-  - [ ] `songStartState` turns a start section's singers from roster indices into the ids handed in, in order, as it
+  - [x] `songStartState` turns a start section's singers from roster indices into the ids handed in, in order, as it
         turns its groups.
-  - [ ] `npm run build:types` is clean with `singers` required; the eleven files' fixtures changed by that one line
+  - [x] `npm run build:types` is clean with `singers` required; the eleven files' fixtures changed by that one line
         each and nothing else.
-  - [ ] Mutant: `copyOfLaid` sharing the singers' array with the original.
+  - [x] Mutant: `copyOfLaid` sharing the singers' array with the original.
 
   **Verification:**
-  - [ ] The song files pass; `npx vitest run src/hooks/useIsChair.test.ts src/systems/audioBudgetSystem.test.ts`
+  - [x] The song files pass; `npx vitest run src/hooks/useIsChair.test.ts src/systems/audioBudgetSystem.test.ts`
         passes.
 
   **Dependencies:** None.
@@ -1483,7 +1540,17 @@ From `main` once slice 1 is on it and Gate T has passed.
   **Estimated scope:** L by files, mechanical: one type, four small code changes, and one line a fixture. It is one
   commit because the type is required
 
-- [ ] **Task 35: `songForm.ts`, `sectionGroups.ts` — `spellOf` and `outOn` read the singers**
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit. `LaidSinger` joins `SingerCast` in
+  `types/song.ts`; `LaidSection.singers` is required; `layFresh`'s four returns lay `[]`, `copyOfLaid` copies each
+  singer, and the start carries them by roster index (`StartSinger`, `generateSongStart`, `songStartState`).
+  The fixtures that gained `singers: []` are in 13 test files, not the plan's eleven: `busyRun.test.ts`,
+  `catalogueRun.test.ts`, `lifecycleSim.test.ts` and `songSingers.test.ts` were not counted, and the oracle in
+  `songForm.test.ts` mirrors `layFresh`. Tests: 1 added to the copy test and 1 new in `songForm.test.ts`
+  (an empty list in every section laid, the gap too, each its own array), 1 in `spawnSystem.songStart.test.ts`
+  (singer indices named by ids, in order). 1 mutant run, killed (`copyOfLaid` sharing the array). `npm run build:types`
+  and ESLint clean; the full suite passes (16,709 tests; the known `onTaskUpdate` timeout error is back).
+
+- [x] **Task 35: `songForm.ts`, `sectionGroups.ts` — `spellOf` and `outOn` read the singers**
 
   **Description:** `spellOf(section, id)` answers a singer's spell where `id` is one of the section's singers, and a
   group's as today. `outOn(section, measure)` is the groups' robots out, as today, then the singers out on the bar,
@@ -1494,15 +1561,24 @@ From `main` once slice 1 is on it and Gate T has passed.
   **Proof:** RED test — `src/engine/songForm.test.ts`: `spellOf` on a fixture section answers its singer's spell.
 
   **Acceptance criteria:**
-  - [ ] `spellOf` answers a singer's `from` and `to`; a robot in neither a group nor the singers has none.
-  - [ ] `outOn` counts the singers out on a bar after the groups' robots, the main singer first, and leaves out a
+  - [x] `spellOf` answers a singer's `from` and `to`; a robot in neither a group nor the singers has none.
+  - [x] `outOn` counts the singers out on a bar after the groups' robots, the main singer first, and leaves out a
         singer whose spell has not begun or has ended; `frontIds` is still the group in front's robots.
-  - [ ] Over fixture sections, `runEnd` of a main singer laid in every section is the song's last bar, and
+  - [x] Over fixture sections, `runEnd` of a main singer laid in every section is the song's last bar, and
         `entranceOf` of a chorus singer is its chorus's first bar.
-  - [ ] Mutant (spec): `spellOf` reading the groups alone.
+  - [x] Mutant (spec): `spellOf` reading the groups alone.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songForm.test.ts src/engine/sectionGroups.test.ts` passes; the song files pass.
+  - [x] `npx vitest run src/engine/songForm.test.ts src/engine/sectionGroups.test.ts` passes; the song files pass.
+
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit. `spellOf` takes a group's spell
+  first, then a singer's; `outOn` lists the groups' robots then the singers out on the bar, each once. `runEnd` and
+  `entranceOf` follow through `spellOf`; `frontIds` is unchanged. Tests: 4 new in `songForm.test.ts` (spellOf twice,
+  runEnd, entranceOf) and 4 in `sectionGroups.test.ts` (outOn with singers), written RED first; 5 failed before the
+  change. One existing pin changed: the
+  "reads nothing of a section but its groups" test now allows `singers`, since `outOn` reads them by design. 1 mutant
+  run (`spellOf` reading groups alone), killed by 3 tests, reverted. `npm run build:types` and ESLint clean; the four
+  song files pass (591 tests).
 
   **Dependencies:** Task 34.
 
@@ -1511,7 +1587,7 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** S
 
-- [ ] **Task 36: `songSingers.ts` — `laySingers`**
+- [x] **Task 36: `songSingers.ts` — `laySingers`**
 
   **Description:** `laySingers(casting, song, index, laid)`: the singers a section has out, each with its spell
   (spec §1.11), from the casting, the song, the section's place in it and the section as laid (its first bar, its
@@ -1529,18 +1605,30 @@ From `main` once slice 1 is on it and Gate T has passed.
   whole of it, and it `sings`.
 
   **Acceptance criteria:**
-  - [ ] The main singer's spell is the whole of every section. The chorus singer's is each chorus, the ending chorus
+  - [x] The main singer's spell is the whole of every section. The chorus singer's is each chorus, the ending chorus
         and every section that borrows the chorus's players (a connector either side, an outro after), and no other.
         The bridge singer's is the bridge and its borrowers. The gap has none.
-  - [ ] `sings` is on one singer at the most, and on none in a section that sings nothing: under `two` the chorus
+  - [x] `sings` is on one singer at the most, and on none in a section that sings nothing: under `two` the chorus
         singer on a chorus, the main singer on a verse, a bridge and a chorus-variant intro; on a before-variant
         outro whoever sang the section before.
-  - [ ] Under a thinning fade the tune's singer stays to the last bar and any other leaves with the first group to
+  - [x] Under a thinning fade the tune's singer stays to the last bar and any other leaves with the first group to
         go; where the group in front is out alone, halfway. Under a master fade nobody leaves early.
-  - [ ] Mutants: the chorus singer laid in every section (a second voice never arrives); `sings` set on a connector.
+  - [x] Mutants: the chorus singer laid in every section (a second voice never arrives); `sings` set on a connector.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songSingers.test.ts` passes.
+  - [x] `npx vitest run src/engine/songSingers.test.ts` passes.
+
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit. `laySingers` and `tuneSingerOf` join
+  `songSingers.ts`. `laySingers` lays each singer the casting names (the chorus singer under `two` and `three`, the
+  bridge singer under `three`) in the sections whose players are theirs, a borrower resolved through `CAST_ROWS` as
+  `castOf` resolves it; it imports nothing from `songForm.ts` at run time. `sings` is decided from the song alone by
+  `tuneTypeOf`, which mirrors `sectionTune`'s conditions; a grid test holds the two to agree. Two choices the spec left
+  open: halfway is `round(chords ÷ 2)` chords, at least one, as `endingGroups` rounds; "the first group to go" is the
+  earliest `to` among the laid groups. Tests: 23 new in `songSingers.test.ts`, RED first (all 23 failed on the missing
+  functions). One assertion was corrected after the first green run: `tuneSingerOf` answers by type, so the grid test
+  compares its cast only where the section sings. 2 mutants run by hand, both killed, both reverted: the chorus singer
+  in every section (4 tests), a connector singing (1 test). `npm run build:types` and ESLint clean; 624 tests pass across
+  `songSingers`, `songForm`, `sectionGroups` and `tuneBars`.
 
   **Dependencies:** Tasks 12, 32, 34.
 
@@ -1548,7 +1636,7 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** M
 
-- [ ] **Task 37: `songForm.ts` — the singers laid, the cast dealt without them**
+- [x] **Task 37: `songForm.ts` — the singers laid, the cast dealt without them**
 
   **Description:** `layFresh` reads the song's casting (`castingOf(env.worldKey, place, roster, env.pin)`), deals
   the four groups (`songGroups`) from the roster without the casting's singers, and lays the singers
@@ -1559,17 +1647,54 @@ From `main` once slice 1 is on it and Gate T has passed.
   **Proof:** RED test — `src/engine/songForm.test.ts`: a laid section's groups hold none of its song's singers.
 
   **Acceptance criteria:**
-  - [ ] A laid section's groups hold none of its song's singers, and its singers are `laySingers`' for it. No group
+  - [x] A laid section's groups hold none of its song's singers, and its singers are `laySingers`' for it. No group
         of any section is empty in the 121 worlds under `cast:one`, `cast:two` and `cast:three`.
-  - [ ] A section laid after a roster change has the new singers (a freelancer moved into a company hands its place
+  - [x] A section laid after a roster change has the new singers (a freelancer moved into a company hands its place
         on); the sections already laid keep theirs.
-  - [ ] The forecast and the live read agree on a singer's spell past the section playing.
-  - [ ] A song is as long as it was: over the grid every section's first bar and bars are those `main` lays.
-  - [ ] Mutants (spec): the singers left in their group (a robot with two spells); the casting drawn from the
+  - [x] The forecast and the live read agree on a singer's spell past the section playing.
+  - [x] A song is as long as it was: over the grid every section's first bar and bars are those `main` lays.
+  - [x] Mutants (spec): the singers left in their group (a robot with two spells); the casting drawn from the
         slot's stream.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songForm.test.ts` passes; the song files pass, each moved pin named.
+  - [x] `npx vitest run src/engine/songForm.test.ts` passes; the song files pass, each moved pin named.
+
+  **Done (2026-12-14), on `feature/singer-cast`:** `layFresh` casts with `castingOf`, deals `songGroups` from
+  `dealtRoster` (the roster without the casting's singers), and lays `laySingers` on every section it returns: ending,
+  borrower and normal paths; a gap lays none. A freelancer the casting does not use stays in the roster. Tests: the
+  leak and match grid (`songForm.test.ts`: the first 40 sim worlds, five rosters, 60 and 120 bpm) and `cast:one`,
+  `cast:two`, `cast:three` with no empty group and no leak (all 121 sim worlds, four rosters, 60 bpm); the roster-change
+  test. Mutants: `songGroups`
+  on the whole roster (24 tests fail, reverted); `singers: []` (21 fail, reverted). **Pins that moved, old to
+  new** are in the commit's diff: `songForm.test.ts` (the -23:69 fixture and the spell and entrance values), the
+  `sectionGroups.worlds`, `lifecycleSim`, `spawnSystem.songStart`, `robotSystems` and `workLoop.integration` pins, and
+  `AudioEngine.test.ts`'s live-tick cases (a tempo drag now recalls the chorus singer, `f2`, not `f1`; the cold start's
+  first bar is allowed its hold and its leave). Gates: `npm run build:types` and ESLint on the changed files print
+  nothing; the full suite passes 394 of 394 files and 16,744 tests (1 skipped). The run exits 1 on one unhandled
+  `onTaskUpdate` timeout (the known backlog-66 noise).
+
+  **Finished (2026-12-14), a follow-up commit:** the three boxes the commit left open are proven, and the one
+  relaxed pin is traced.
+  - *The forecast and the live read agree* (`songForm.test.ts`, "the forecast and the live read agree on a singer's
+    spell past the section playing, and on its run"): over the first 40 sim worlds, three rosters and 60 and 120 BPM,
+    each section `forecast` lays from each state of the live run (`stepSong` a section at a time, through the gap)
+    has the singers, each singer's spell and each singer's `runEnd` the live run has. Not vacuous (over 1,000 spells
+    and 500 runs compared). Mutant, killed by 16 tests, reverted: the forecast cuts each singer's spell one bar short.
+  - *A song is as long as it was* (same file, "a song is as long as it was"): over the same grid every laid section's
+    first bar, bars and hold are written from `sectionBars`, `holdFor` and `gapBars` alone (no roster in them), and
+    the gap is `gapBars`. Mutant, killed by 30 tests, reverted: a verse one bar short when the song has a main singer.
+  - *The spec's second mutant* (the casting drawn from the slot's own stream): `castingOf` on `songPlace + index`
+    in `layFresh`. Killed by 3 tests, among them the Task 37 leak grid. Reverted.
+  - *The relaxed pin, traced:* `workLoop.integration`'s boundary case was not moved by the singers' timing at all. The
+    old exact value, the bar's first sixteenth, was an artefact of the sim: with all three robots docking, nothing kept
+    GSAP's root timeline long, so the sim's `globalTimeline.time(...)` was clamped to the root's duration (43.2 s, with
+    the sim at 56 s) and the 4 s entry arc ran out in one jump. Now the singer r4 and the verse's r1 keep tweens
+    running, the root keeps pace, and the arc takes its whole fade: `charging` is written on the last sixteenth before
+    the bar line (239 at 60 BPM, 463 at 200), which is where the fade ends. The assertion is now exact
+    (`barLine * 16 - 1`), tighter than the window and than the old pin, with the cause in its comment. **Still
+    standing, not changed:** the gap case in the same file pins `(gapStart - 1) * 16` the same way and, with every
+    robot going in, is probably the same artefact; it passes and the code is right, but that pin does not read the
+    loop's timing.
 
   **Dependencies:** Tasks 33, 35, 36.
 
@@ -1577,7 +1702,7 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** M (one function; the pins are the bulk)
 
-- [ ] **Task 38: `robotSystems.test.ts`, `lifecycleSim.test.ts`, `spawnSystem.songStart.test.ts` — the docking and the song start**
+- [x] **Task 38: `robotSystems.test.ts`, `lifecycleSim.test.ts`, `spawnSystem.songStart.test.ts` — the docking and the song start**
 
   **Description:** The docking machine reads a singer's spell as it reads a group's (`spellOf`, `runEnd`,
   `entranceOf`), so the spec expects nothing new to write in `robotSystems.ts`: this task proves the moves, and
@@ -1587,17 +1712,17 @@ From `main` once slice 1 is on it and Gate T has passed.
   that passes on its first run is proven by a hand-run mutant, named in the commit.
 
   **Acceptance criteria:**
-  - [ ] The main singer undocks the bar before its song's first bar and is recalled the lead before the song's last.
-  - [ ] A chorus singer comes out on its chorus's bar line and goes home after it, or after the section that borrows
+  - [x] The main singer undocks the bar before its song's first bar and is recalled the lead before the song's last.
+  - [x] A chorus singer comes out on its chorus's bar line and goes home after it, or after the section that borrows
         it; a bridge singer the same for its bridge.
-  - [ ] Nobody is out in the break. The always-on rows (every bar of a section has somebody out, nobody in the
+  - [x] Nobody is out in the break. The always-on rows (every bar of a section has somebody out, nobody in the
         break) hold with the singers in at 60 and 120 BPM.
-  - [ ] A world opens with its main singer out and docked nowhere it should not be: the start's docking states agree
+  - [x] A world opens with its main singer out and docked nowhere it should not be: the start's docking states agree
         with `outOn` on the start measure.
-  - [ ] Mutant: the main singer's run read section by section (it docks and undocks at every join).
+  - [x] Mutant: the main singer's run read section by section (it docks and undocks at every join).
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/robotSystems.test.ts src/systems/lifecycleSim.test.ts
+  - [x] `npx vitest run src/systems/robotSystems.test.ts src/systems/lifecycleSim.test.ts
         src/systems/spawnSystem.songStart.test.ts src/systems/workLoop.integration.test.ts` passes.
 
   **Dependencies:** Task 37.
@@ -1608,18 +1733,52 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** S
 
+  **Done (2026-12-14), two commits on `feature/singer-cast`:** the first wrote the RED case, the second the rest.
+  No `robotSystems.ts` or `spawnSystem.ts` fault was found, so no source changed; every case below passed on its
+  first run, so each is proven by hand-run mutants, named here, each reverted.
+  - *The start* (`spawnSystem.songStart.test.ts`, "the start with its main singer"): a world opens with its main
+    singer out on the start bar, Active at 100, its run read through the forecast with `runEnd`. Mutants: the start
+    drops the singers from `outOn` (the case fails); the run read on the first section alone, `runEnd([sections[0]], id)`
+    (the case fails, and so do the three existing start pins).
+  - *The singers not out yet at the start* (same file): a chorus singer the opener has not out on the start bar
+    starts Docked at its seeded battery, its entrance the first bar of its first spell (read with `spellOf`, not
+    `entranceOf`), in a section whose players are its own or that borrows them. Not vacuous (over 100 starts). Mutant,
+    killed by 4 tests: the start reads entrances off the opener's first section alone. No bridge singer waits in a
+    start: the opener has no bridge.
+  - *The rows over the grid* (`lifecycleSim.test.ts`, "a singer is out on every bar of its spell and home on every
+    other", at 60 and 120 BPM, on the song sim's 121 worlds and the casting the form draws for each song): each song's
+    singers are out on exactly the bars of their spells (the break's included, where nobody is laid) and every
+    spell starts on its section's first bar; a singer lands Active only on its spell's first bar, in a section whose
+    players are its own, and lands Docked only on the bar after a spell, after such a section. Main singers 540
+    comings and goings, chorus 702, bridge 32, each the same either way. **The main singer undocks the bar before
+    its song's first bar** (songs 1 on, 540) **and is recalled the lead before its spell's last bar** (494 songs: the
+    song's last bar). **In 46 songs it leaves earlier, and that is the spec:** under a thinning fade the chorus
+    singer sings the ending chorus, so the main singer, no longer the tune's, leaves with the first group to go
+    (Task 36's rule). The case counts both, asserts every early leave is under a thinning fade, and reads the lead
+    from the spell's last bar. The criterion's wording,
+    "the lead before the song's last", holds for the 494 and not the 46. Mutants: the main singer's run read section
+    by section (`runEnd` stops at the first section): killed by 6 tests, the new rows and the start's among them; the
+    chorus singer laid in every section: killed by the new rows alone; a spell one bar long, into the break: killed
+    by 4, the existing break rows among them, which is the proof that "nobody is out in the break" holds with the
+    singers in.
+  - *The always-on rows*, the existing grid cases at 60 and 120 BPM, pass with the singers laid (and the break
+    mutant above fails them).
+  Gates: `npm run build:types` and ESLint on the four changed test files print nothing; the four named files pass; the
+  full suite passes 394 of 394 files and 16,750 tests (1 skipped), exit 1 only on two unhandled `onTaskUpdate`
+  timeouts (backlog 66's noise, the two-error form).
+
 ### Checkpoint F: the singers laid
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
-- [ ] With the singers in: every bar of every section has somebody out, nobody is out in the break, no group is
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
+- [x] With the singers in: every bar of every section has somebody out, nobody is out in the break, no group is
       empty under any casting, and a song is as long as it was.
-- [ ] `songSingers.ts` imports nothing from `songForm.ts` at run time.
-- [ ] Reviewed with Crawford before Phase 7.
+- [x] `songSingers.ts` imports nothing from `songForm.ts` at run time.
+- [x] Reviewed with Crawford before Phase 7.
 
 ---
 
 ## Phase 7: What a singer plays
 
-- [ ] **Task 39: `sectionGroups.ts` — a singer's part in `partsAt`**
+- [x] **Task 39: `sectionGroups.ts` — a singer's part in `partsAt`**
 
   **Description:** `partsAt(section, measure)` gives every singer out on the bar a part, beside the groups' robots':
   the fullness of the group in front on that bar, `own` (its own melody, not by seat), `behind` unless it `sings`,
@@ -1631,15 +1790,15 @@ From `main` once slice 1 is on it and Gate T has passed.
   front's fullness, behind, its own melody.
 
   **Acceptance criteria:**
-  - [ ] A singer out on a bar has a part with the group in front's fullness and `own`; `behind` is true unless it
+  - [x] A singer out on a bar has a part with the group in front's fullness and `own`; `behind` is true unless it
         `sings`. A singer whose spell has not begun or has ended has none.
-  - [ ] The groups' robots' parts are what they were (the file's existing cases pass).
-  - [ ] `AudioEngine.test.ts`: on a live tick a laid singer that does not sing plays its own melody's notes with its
+  - [x] The groups' robots' parts are what they were (the file's existing cases pass).
+  - [x] `AudioEngine.test.ts`: on a live tick a laid singer that does not sing plays its own melody's notes with its
         bus at `BEHIND_VOLUME`, and the tune's singer's bus is not held down.
-  - [ ] Mutant: the tune's singer read as behind.
+  - [x] Mutant: the tune's singer read as behind.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/sectionGroups.test.ts src/engine/AudioEngine.test.ts` passes; the song files
+  - [x] `npx vitest run src/engine/sectionGroups.test.ts src/engine/AudioEngine.test.ts` passes; the song files
         pass.
 
   **Dependencies:** Task 37.
@@ -1648,7 +1807,7 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** S
 
-- [ ] **Task 40: `songSingers.ts`, `AudioEngine.ts` — a singer's part on a bar, its sung bar, the pin's one voice**
+- [x] **Task 40: `songSingers.ts`, `AudioEngine.ts` — a singer's part on a bar, its sung bar, the pin's one voice**
 
   **Description:** `singerPartOn(world, laid, measure, singer)`: what a laid singer plays on a bar (spec §1.12):
   `tune` where it `sings`, else `own`. (`harmony` and `counter` arrive with their slices: a song that drew one adds
@@ -1663,28 +1822,46 @@ From `main` once slice 1 is on it and Gate T has passed.
   tune's bar, and the main singer beside it has none.
 
   **Acceptance criteria:**
-  - [ ] §1.12's table on fixture sections: the singer cast for the section's tune is on `tune` with the tune's bar;
+  - [x] §1.12's table on fixture sections: the singer cast for the section's tune is on `tune` with the tune's bar;
         on a bar the tune rests on its bar is empty; in a section that sings nothing every singer is on `own` with
         no sung bar; the main singer on a chorus the chorus singer sings is on `own`.
-  - [ ] The tune follows the group in front: at a fullness of 25 the bar is the tune as written; under 25 calmer and
+  - [x] The tune follows the group in front: at a fullness of 25 the bar is the tune as written; under 25 calmer and
         over it busier, by `positionAtFullness` on the idea's counts.
-  - [ ] Under `sing:<n>` robot `n` has the tune's bar on every bar of every section that sings, and nobody else has
+  - [x] Under `sing:<n>` robot `n` has the tune's bar on every bar of every section that sings, and nobody else has
         one.
-  - [ ] `AudioEngine.test.ts`: the measure's read carries the singing singer's bar; in the gap `sung` is empty.
-  - [ ] Mutants: the tune developed on the singer's own Max Intensity; the main singer handed the chorus's tune
+  - [x] `AudioEngine.test.ts`: the measure's read carries the singing singer's bar; in the gap `sung` is empty.
+  - [x] Mutants: the tune developed on the singer's own Max Intensity; the main singer handed the chorus's tune
         under `two`.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songSingers.test.ts src/engine/AudioEngine.test.ts` passes; the song files pass.
+  - [x] `npx vitest run src/engine/songSingers.test.ts src/engine/AudioEngine.test.ts` passes; the song files pass.
 
   **Dependencies:** Task 39.
 
   **Files:** `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`, `src/engine/AudioEngine.ts`,
-  `src/engine/AudioEngine.test.ts`
+  `src/engine/AudioEngine.test.ts`, and `scripts/sketch/tunes.harness.ts` (it called `sungBarsOn`)
 
   **Estimated scope:** M
 
-- [ ] **Task 41: `songSingers.ts`, `AudioEngine.ts` — with one freelancer, and with none**
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit. `singerPartOn` answers `tune` for
+  the singer that `sings`, else `own`; `sungBarsOn(world, laid, measure, parts, roster)` has no pin and gives each
+  laid singer on `tune` the tune's bar in `TUNE_OCTAVES` at its own floor, developed by `positionAtFullness(the
+  group in front's fullness, busy, calm)` on the pass's `tuneChanges` (never the singer's Max Intensity), empty where
+  the tune rests; `readOn` hands the measure's parts in, and `sungOnMeasure` returns early with no singer laid.
+  Under `sing:<n>` robot `n` is the laid main singer (Tasks 33, 37) and sings by this path. Tests: the old Task 20
+  block became Task 40 tests in `songSingers.test.ts` (the §1.12 table, the fullness sweep at 0, 10, 24, 25, 26, 60
+  and 100, the floor, the octaves, a spell, the `sing:<n>` sweep over every bar of every section, the gap); in
+  `AudioEngine.test.ts` the Task 22 fixtures lay their singer, and new cases cover the tune developed by fullness on a
+  robot with Max Intensity 0, a laid singer with no pin, and the gap. Mutants run, each reverted: the tune developed
+  on the singer's own Max Intensity (killed by 3 tests), the main singer handed the chorus's tune under `two` (3),
+  the tune left as written at floor 1 (4). **Outside the Files line:** `tunes.harness.ts` follows the new signature
+  (its "no pin" cost row now reads the opener laid without the pin; Task 46 re-measures); Task 39's tune-singer case
+  expects the sung bar it said was "not yet"; two Task 33 chord tests put their lone robot in a company, since a lone
+  freelancer is now the main singer of the section laid ahead (the Task 41 world). Reviewed once by `task-reviewer`:
+  approve, four nits, no fix needed. Gates: `npm run build:types` and `npm run lint` clean (0 errors); the five song
+  files pass, 1,184 tests. The full suite is the checkpoint's.
+
+- [x] **Task 41: `songSingers.ts`, `AudioEngine.ts` — with one freelancer, and with none**
 
   **Description:** Both are a user's worlds (spec §1.19). **One:** the casting is `one` whatever was drawn (Task
   32), so it sings every section and nothing is added; this task proves it end to end. **None:** no singer is laid,
@@ -1697,16 +1874,16 @@ From `main` once slice 1 is on it and Gate T has passed.
   group in front has the tune's bar.
 
   **Acceptance criteria:**
-  - [ ] A roster of one freelancer: every song is cast `one`, it sings every section that sings, and no other singer
+  - [x] A roster of one freelancer: every song is cast `one`, it sings every section that sings, and no other singer
         is laid.
-  - [ ] A roster of none: no section has a singer; on each bar of a section that sings, the first lead of the group
+  - [x] A roster of none: no section has a singer; on each bar of a section that sings, the first lead of the group
         in front has the tune's bar and no other robot has one; through `entriesForStep` its chairs play that bar
         moved along the ladder.
-  - [ ] The fallback is not read where a singer is laid: in a seeded world no lead has a sung bar.
-  - [ ] Mutant: the first robot of the group in front, lead or not.
+  - [x] The fallback is not read where a singer is laid: in a seeded world no lead has a sung bar.
+  - [x] Mutant: the first robot of the group in front, lead or not.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songSingers.test.ts src/engine/AudioEngine.test.ts` passes.
+  - [x] `npx vitest run src/engine/songSingers.test.ts src/engine/AudioEngine.test.ts` passes.
 
   **Dependencies:** Task 40.
 
@@ -1715,7 +1892,9 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** S
 
-- [ ] **Task 42: `src/hooks/useIsSinging.ts` — one boolean from the store**
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit. `sungBarsOn(world, laid, measure, parts, roster, seats)` takes the measure's seats (default none); with no singer laid, the first robot of the group in front out on the bar whose seat is a lead naming itself (a fourth member names the first lead and is passed over) has the tune's bar, in `TUNE_OCTAVES` at its own floor, developed by its group's fullness as a singer's is, so its chairs follow it through the registry (Task 21); it is never read where a singer is laid. The octaves are `TUNE_OCTAVES`, not "its own range" as the Description says: Gate T ruled it for every voice. `AudioEngine.ts` computes the seats once in `readOn`, hands them to `sungOnMeasure`, and returns early only with no singer and no seats. Nothing is laid for the lead and nothing is dimmed (Task 42 reads the laid section alone). Tests: `songSingers.test.ts` (one freelancer over 40 places, the sweep of every section, no singer laid, the fullness, a section that sings nothing, the gap, no seats, a docked lead, a fourth member, the fallback not read beside a laid singer) and `AudioEngine.test.ts` (the lead hears the tune and its chair that bar moved along the ladder over m12 to m15; a lead beside a laid singer plays its own melody). Mutants run, each reverted: the first robot of the group in front, lead or not (killed by 4 tests); the engine's early return kept on singers alone (1); the `leadId` clause dropped (1, after the reviewer's nit). **Outside the Files line:** five existing `AudioEngine.test.ts` cases used company-only worlds with no singer laid, which now sing the lead's tune, so each has a freelancer laid as the singer (the Task 33 pair, the HOW_BUSY Task 27 world, the two accents tests). Reviewed twice by `task-reviewer`: approve both times; the first review's nits (the `leadId` clause untested, a blank line, an escaped apostrophe) were fixed. Gates: `npm run build:types` and `npm run lint` clean (0 errors); `songSingers.test.ts` and `AudioEngine.test.ts` pass (661). **Found, not mine:** `AudioEngine.floor.test.ts` has 21 failing cases at Task 40's commit too: its hand-written sections have no `singers` field, which `sungOnMeasure` has read since Task 40; Checkpoint G's full suite is where it is fixed.
+
+- [x] **Task 42: `src/hooks/useIsSinging.ts` — one boolean from the store**
 
   **Description:** `useIsSinging(robotId)`, as `useIsChair` is: true while the section playing
   (`Locale.song.section`) has the robot as a singer that `sings`. It reads the laid section alone, so neither the
@@ -1726,13 +1905,13 @@ From `main` once slice 1 is on it and Gate T has passed.
   playing.
 
   **Acceptance criteria:**
-  - [ ] True for the robot cast for the tune of the section playing; false for any other robot, for a singer out on
+  - [x] True for the robot cast for the tune of the section playing; false for any other robot, for a singer out on
         its own melody, in a section that sings nothing, and with no song.
-  - [ ] It follows the store: when the next section is laid with another singer, the answer changes.
-  - [ ] Mutant: true for every singer out.
+  - [x] It follows the store: when the next section is laid with another singer, the answer changes.
+  - [x] Mutant: true for every singer out.
 
   **Verification:**
-  - [ ] `npx vitest run src/hooks/useIsSinging.test.ts` passes.
+  - [x] `npx vitest run src/hooks/useIsSinging.test.ts` passes.
 
   **Dependencies:** Task 37.
 
@@ -1740,7 +1919,18 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** XS
 
-- [ ] **Task 43: `CompositionSections.tsx`, `RobotScreen.tsx`, `src/content/copy/probe.ts` — the dim and its note**
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit. `useIsSinging(robotId)` selects the
+  active locale's `song.section.singers` and is true for an entry with that id and `sings`; it reads the laid section
+  alone, as `useIsChair` reads the laid groups, so the lead that sings with no freelancer and a singer on its own
+  melody are not counted, and the selector returns one boolean, so the screen re-renders only when the answer flips.
+  Tests (`useIsSinging.test.ts`, 6): the cast singer is true; a chorus singer on its own melody and a robot that is no
+  singer are false; a section that sings nothing, an empty section, no song and no locale are false; the next section
+  laid with another singer flips both answers, one render each; a battery tick does not re-render. Mutant run,
+  reverted: true for every singer out (the `sings` clause dropped), killed by 3 tests. Reviewed once by
+  `task-reviewer`: approve; its one nit (the §1.12 citation) is right as it stands, so no fix. Gates: `npm run
+  build:types` clean, `npm run lint` 0 errors (4 warnings in files this task did not touch); the new test file passes.
+
+- [x] **Task 43: `CompositionSections.tsx`, `RobotScreen.tsx`, `src/content/copy/probe.ts` — the dim and its note**
 
   **Description:** `CompositionSections` gains `singing`, beside `chair`. While it is true the seven controls a
   chair's note dims (Density, Phrase Length, Pitch Repeat, Note Variance, Max Intensity, Rests, Accents) are
@@ -1753,13 +1943,13 @@ From `main` once slice 1 is on it and Gate T has passed.
   disabled and the note is shown.
 
   **Acceptance criteria:**
-  - [ ] With `singing` the seven controls are disabled and keep their values, the octave controls are live, and the
+  - [x] With `singing` the seven controls are disabled and keep their values, the octave controls are live, and the
         note is shown with `role="note"` from the content entry. Without it nothing is dimmed and there is no note.
-  - [ ] `RobotScreen.test.tsx`: the screen dims them while `useIsSinging` is true for its robot.
-  - [ ] `src/content/content.test.ts` passes: the note's words are in `src/content/` alone.
+  - [x] `RobotScreen.test.tsx`: the screen dims them while `useIsSinging` is true for its robot.
+  - [x] `src/content/content.test.ts` passes: the note's words are in `src/content/` alone.
 
   **Verification:**
-  - [ ] `npx vitest run src/components/robot/CompositionSections.test.tsx
+  - [x] `npx vitest run src/components/robot/CompositionSections.test.tsx
         src/components/panels/screen/screens/RobotScreen.test.tsx src/content/content.test.ts` passes.
 
   **Dependencies:** Task 42.
@@ -1770,17 +1960,38 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** M by files (five), small in each: one prop, one line of wiring, one content entry
 
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit. Both sections take `singing` beside
+  `chair`: it joins `melodyDisabled`, so Density, Phrase Length, Pitch Repeat (still also off at Phrase Length 0), Note
+  Variance, Max Intensity, Rests and Accents dim with their values kept, while the octaves and the dev Click Track read
+  `disabled` alone and stay live. The one note above the box is now `MelodyNote`: the singer's line
+  (`probe.composition.singing`) when `singing`, else the chair's; a robot that is both shows the singer's alone (the
+  task did not say, so the more specific note wins). `RobotScreen` hands `useIsSinging(robot.id)` to both halves and
+  into the memo's deps. The note's words are a stand-in in `probe.ts`; the words are his. Tests: `CompositionSections.test.tsx`
+  (the singer's dim, kept values, live octaves and Click Track, the note above the box and not the chair's words, no
+  dim or note for false or absent, the chair-and-singer case, disabled with a singer) and `RobotScreen.test.tsx` (the
+  singer true and a robot on its own melody false, Details the same, no song, the next section laid flipping the dim).
+  Mutants run, each reverted: the octaves dimmed by the singer (killed by 2 tests), the Rhythm section ignoring
+  `singing` (1), the screen dimming for every robot (3). Reviewed once by `task-reviewer`: approve; its one nit (the
+  entry has no `lore`) matches `probe.composition.syncing`, so no fix. Gates: `npm run build:types` clean, `npm run
+  lint` 0 errors (4 warnings in files this task did not touch), the three verification files pass (494).
+
 ### Checkpoint G: what a singer plays
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (full suite).
-- [ ] A tune's note still reaches the engine as a slot number and leaves through `scheduleNote` on the transport's
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (full suite). (2026-12-14, on d49ebe3b: types clean; lint
+      0 errors, the same 4 warnings in files this slice did not touch; 395 files, 16,803 passed, 1 skipped, 0 failed,
+      and backlog 66's one `onTaskUpdate` worker timeout, which makes the run exit 1.)
+- [x] A tune's note still reaches the engine as a slot number and leaves through `scheduleNote` on the transport's
       path: no synth, voice, timer or timeline was added (CLAUDE.md's checklist, read against the slice's diff).
-- [ ] Reviewed with Crawford before Phase 8.
+      (2026-12-14: `git diff main...HEAD` over the 15 changed non-test source files, searched for `Tone`, synths,
+      `setTimeout`, `setInterval`, `requestAnimationFrame`, `queueMicrotask`, GSAP, `timelineMap`, `useGSAP`,
+      `scheduleNote`, `Transport` and voice calls: no match. The one engine change is `sungOnMeasure` in
+      `AudioEngine.ts` reading the measure's `parts` and `seats`; the measure read stays the one reader.)
+- [x] Reviewed with Crawford before Phase 8. (Confirmed by him, 2026-12-15.)
 
 ---
 
 ## Phase 8: The numbers, the looks, the docs
 
-- [ ] **Task 44: `tuneSweep.ts`, `tuneSweepReport.ts`, `tunes.harness.ts` — the sweep's casting columns**
+- [x] **Task 44: `tuneSweep.ts`, `tuneSweepReport.ts`, `tunes.harness.ts` — the sweep's casting columns**
 
   **Description:** The sweep takes each world's roster (ids and companies); the harness builds it from the world's
   coordinates as the song sim does (`companyIdsByIndex(simNoiseMap(x, y))`). A song's row gains its casting, as
@@ -1791,15 +2002,15 @@ From `main` once slice 1 is on it and Gate T has passed.
   **Proof:** RED test — `src/systems/tuneSweep.test.ts`: a fixture world's song row names its casting.
 
   **Acceptance criteria:**
-  - [ ] A song's row holds its casting as drawn and as sung and its added part; a section's line names who sings
+  - [x] A song's row holds its casting as drawn and as sung and its added part; a section's line names who sings
         it, by cast, and each other singer out.
-  - [ ] The tallies count the castings both ways and the added parts; the report prints the drawn shares beside
+  - [x] The tallies count the castings both ways and the added parts; the report prints the drawn shares beside
         `SINGER_CASTING_ODDS` and `SINGER_JOIN_ODDS`.
-  - [ ] A fixture world of two freelancers that drew `three` reads `two (drawn three)` on its line and counts once
+  - [x] A fixture world of two freelancers that drew `three` reads `two (drawn three)` on its line and counts once
         in each tally.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/tuneSweep.test.ts` passes.
+  - [x] `npx vitest run src/systems/tuneSweep.test.ts` passes.
 
   **Dependencies:** Task 40.
 
@@ -1808,7 +2019,28 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** M
 
-- [ ] **Task 45: `src/systems/busyRun.ts` — the busy run counts the singers**
+  **Done (2026-12-15), on `feature/singer-cast`:** built as written, in one commit. `tuneSweepSong`, `tuneSweepWorld`
+  and `tuneSweepWorlds` take the roster (the last a function, a world's key to its roster, since each world's differs);
+  with none the rows are slice 1's, nothing added. With one a song's row gains `casting` (`drawn`, `kind`, `join` and
+  `cast`, the singers cast, 0 with no freelancer) from `castingOf`, and a section's line `singer` (its cast, or `lead`
+  where no freelancer is cast, absent where it sings nothing) and `out` (each other singer `laySingers` lays), both read
+  from `laySingers` so the sweep restates no rule. The tallies gain `casting`: drawn and sung by kind, `nobody` (a song
+  with no freelancer, counted in neither `sung` kind) and the added parts; the report prints a `casting two (drawn
+  three) · added part harmony` line above a song's sections, `sung by chorus · main out` on a section's line, and the
+  drawn shares beside the odds, the sung counts and the added parts in the tallies, none of it for a sweep with no
+  roster. `tunes.harness.ts` builds each world's roster from its coordinates (`companyIdsByIndex` over `simNoiseMap`,
+  as `gateTChorus` does). Tests: 14 in `tuneSweep.test.ts` ("Task 44") over the grid's real songs and rosters of 3, 2,
+  1 and 0 freelancers. Mutants run, each reverted: the sung tally read from the drawn kind (killed by 2 tests), the
+  `(drawn …)` suffix never printed (1), `out` keeping the tune's singer (3), no `lead` fallback (1), nobody counted as
+  sung (1). Reviewed twice by `task-reviewer`: approve both times; its first nits fixed (Prettier's reflow of three
+  unrelated harness lines undone; `singer` worked out only with a casting), the rest left (an `one` song with nobody
+  cast reads `nobody (drawn one)`, accurate). The sweep over the 103 worlds (`npm run sketch:tunes`, the sweep case
+  alone): 458 songs, the same 155 checks failed as slice 1 (window and step, in B); castings drawn one 135, two 162,
+  three 161 (29.5 / 35.4 / 35.2 % against 25 / 40 / 35), as sung one 135, two 212, three 111, nobody 0; added parts
+  none 150, harmony 202, counter 106 (32.8 / 44.1 / 23.1 % against 35 / 40 / 25). Gates: `npm run build:types` clean,
+  `npm run lint` 0 errors (the same 4 warnings), `tuneSweep.test.ts` 77 passed.
+
+- [x] **Task 45: `src/systems/busyRun.ts` — the busy run counts the singers**
 
   **Description:** The busy run reads who is out through `outOn` and the parts through `partsAt`, so the singers
   are in it from Tasks 35 and 39. A row gains what the next slice is judged against: the bars with one, two and
@@ -1819,13 +2051,13 @@ From `main` once slice 1 is on it and Gate T has passed.
   not sound counts as a wait.
 
   **Acceptance criteria:**
-  - [ ] A row counts the bars with one, two and three singers out, and the phone's frames without the tune's
+  - [x] A row counts the bars with one, two and three singers out, and the phone's frames without the tune's
         singer.
-  - [ ] The group in front's fullness on a bar is what it was with a singer's part beside it.
-  - [ ] The report prints the new counts under the old ones.
+  - [x] The group in front's fullness on a bar is what it was with a singer's part beside it.
+  - [x] The report prints the new counts under the old ones.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/busyRun.test.ts` passes.
+  - [x] `npx vitest run src/systems/busyRun.test.ts` passes.
 
   **Dependencies:** Task 40.
 
@@ -1833,7 +2065,28 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** S
 
-- [ ] **Task 46: the runs: the sweep, the song run, the busy run, the cost**
+  **Done (2026-12-15), on `feature/singer-cast`:** built as written, in one commit. A row's `out.singers` holds the
+  share of the section bars (gaps out) with one, two and three singers out, a robot laid for two casts counted once,
+  and each phone entry gains `singerWaits`, the share of bars on which the section's tune singer (the laid singer that
+  `sings`) is out and not sounding, counted where `frontWaits` is, so the two share a denominator. The phone already
+  admitted the singers, since `outOn` reads them; nothing in the admission changed. `groupFullnessOn` now reads
+  `partsAt` with the section's singers left off: a singer's part replaces its robot's, so a singer laid inside a group
+  behind would have given that group the group in front's fullness (the criterion's line; the engine lays singers out
+  of the groups, so it is a guard; **removed in the review, 2026-12-15**, with its world T). The report's phone table gains a "Bars the tune singer waits" column beside the
+  group in front's, and an eleventh table, "One, two, three singers out", comes under the old ten. Tests: 6 new in
+  `busyRun.test.ts` ("Task 45") on two hand-laid worlds, S (the tune's singer put out at a cap of 4 for three bars,
+  two other singers waiting on a fourth, three singers out on one bar) and T (a singer inside a group behind), and the
+  phone and report tests' expected rows updated to the new shape. Mutants run, each reverted: the singers left in
+  `groupFullnessOn`'s read (killed by 1 test), any singer counted as the tune's (2), singers counted by entry not by
+  robot (1), a singer's spell ignored (4). Reviewed once by `task-reviewer`: approve, no must fix; its nits left (the
+  test titles drop their apostrophes by the repo's rule; `scripts/sketch/howBusy.harness.ts` says "ten tables" and reads
+  them by position, so the eleventh breaks nothing, and Task 46 adds it there if the run is to print it). Gates:
+  `npm run build:types` clean, `npm run lint` 0 errors (the same 4 warnings), `busyRun.test.ts` 48 passed.
+  **Reviewed again with Tasks 44 to 48 (2026-12-15):** the run counted the groups' robots only, so the singers were
+  missing from "robots out" and the notes a bar; it now counts them (`busyRun.test.ts` 51 passed), and `howBusy` says
+  eleven tables and lists the eleventh.
+
+- [x] **Task 46: the runs: the sweep, the song run, the busy run, the cost**
 
   **Description:** `npm run sketch:tunes`: the casting tallies. `npm run sketch:songs`: the always-on rows with the
   singers in, and the song lengths beside `main`'s from the same session (they are to be the same). `npm run
@@ -1844,11 +2097,11 @@ From `main` once slice 1 is on it and Gate T has passed.
   **Proof:** Run — the four, their numbers in Results.
 
   **Acceptance criteria:**
-  - [ ] Results, "Gate S, singers", holds: the casting tallies beside the odds; the always-on lines met or missed;
+  - [x] Results, "Gate S, singers", holds: the casting tallies beside the odds; the always-on lines met or missed;
         the song lengths the same as `main`'s or each difference listed; the busy run's counts; the cost pair.
 
   **Verification:**
-  - [ ] The runs above, recorded.
+  - [x] The runs above, recorded.
 
   **Dependencies:** Tasks 38, 44, 45.
 
@@ -1856,7 +2109,22 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** XS
 
-- [ ] **Task 47: the browser looks**
+  **Done (2026-12-15), on `feature/singer-cast`:** the four runs, no code. Recorded under "Gate S, singers" in
+  Results, each beside `main`'s (700673c6, in a scratch worktree, the same session). The sweep: 155 checks failed, as
+  on `main`; the casting drawn 29.5 / 35.4 / 35.2 % against the odds 25 / 40 / 35. The song run: every song length is
+  `main`'s to the character, and the breaks' bars and seconds too; the loop and break lines MET; the opener's chorus
+  inside 70 s MISSED, as on `main`. The busy run: the spec's lines MET; the tune's singer waits on 75 to 77 % of bars
+  at a cap of 4 and 31 to 33 % at 8 (the number the room slice is to bring to none); the busiest bars carry fewer
+  notes (106 to 93 at 100 BPM; **withdrawn in the review: the run had left the singers out, and counted, the top
+  bracket is 103**). The cost: the measure's read with singers laid is 26.4 µs
+  against 3.2 µs on `main` (once a measure, 0.002 % of one); the step is unchanged. Open, and named there: the
+  casting drawn (162 two, 161 three) is not the casting sung (212 two, 111 three), and no bar has three singers out
+  though 111 songs sing three (both answered at Task 47 and 48: the roster's cap, and §1.11's spells); the report
+  counts a singer as "never cast";
+  and a robot is out on 3.3 % of bars. Gates: `build:types` and `lint` clean (0 errors, the same 4 warnings); no code
+  changed.
+
+- [x] **Task 47: the browser looks**
 
   **Description:** On the dev server with `?debug`, on Kryndara (spec §5.3, "after `singers`"): a song through its
   casting, with `pin=cast:three` to be sure of three; a second voice seen to arrive (it undocks the bar before its
@@ -1867,12 +2135,12 @@ From `main` once slice 1 is on it and Gate T has passed.
   **Proof:** Look — each, what was seen in Results.
 
   **Acceptance criteria:**
-  - [ ] Each look above done and recorded, or flagged for him by name.
-  - [ ] The note reads right at the narrowest screen the console supports and with reduced motion on (the dim is a
+  - [x] Each look above done and recorded, or flagged for him by name.
+  - [x] The note reads right at the narrowest screen the console supports and with reduced motion on (the dim is a
         state, not an animation).
 
   **Verification:**
-  - [ ] The looks above, recorded in Results under "Gate S, singers".
+  - [x] The looks above, recorded in Results under "Gate S, singers".
 
   **Dependencies:** Tasks 41, 43.
 
@@ -1880,7 +2148,21 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Estimated scope:** XS
 
-- [ ] **Task 48: the docs — who sings**
+  **Done (2026-12-15), on `feature/singer-cast`:** the looks, no code. Recorded under "Gate S, singers", "The looks", in
+  Results. Seen: `pin=cast:three` lays two voices in a song with no bridge and all three in Kryndara's song 2 (robots
+  2, 5 and 7), never more than two out at once, which is §1.11 and answers Task 46's open question; a second voice
+  undocks the bar before its section, is recalled the lead before its exit, and lands home on the bar line; the seven
+  controls dim with their values kept while it sings and are live again when the section sings nothing, with the note
+  above them, at 1280 px and at 320 px with reduced motion on and off (the note wraps to two lines, nothing clipped);
+  under all 14 themes the three singers' attacks are at or under the theme's cap and the fourth freelancer and the
+  members keep the theme's draw; a save under Float has `robotOverrides: {}` and its load gives the same sounds, in
+  the page and after a reload. No console error; the "AudioContext suspended" warning on a paused world's theme click
+  is on `main` too (7 of 14 clicks) and comes more often here (11 of 14), not looked into. Flagged for him: the ear,
+  the picture of the world, a click on the robot's card, the dim's words, and a singer edited by hand then saved. The
+  attack was read from the store the readout binds to, not off the screen's readout. Gates: no code or file but this
+  plan changed; `main`'s worktree and both dev servers are removed.
+
+- [x] **Task 48: the docs — who sings**
 
   **Description:** `docs/MELODY_SYSTEM.md`: "Who sings": the singers, the casting, what a singer plays on a bar, the
   tune following the group in front, the fallbacks; the line from Task 26 that nobody is cast goes.
@@ -1894,24 +2176,46 @@ From `main` once slice 1 is on it and Gate T has passed.
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every function, constant and file the docs name exists as named; every number matches the constants.
-  - [ ] No doc says the band makes room, a singer is lifted or a harmony is sung: those are later slices.
-  - [ ] Links resolve; `npm run lint` clean.
+  - [x] Every function, constant and file the docs name exists as named; every number matches the constants.
+  - [x] No doc says the band makes room, a singer is lifted or a harmony is sung: those are later slices.
+  - [x] Links resolve; `npm run lint` clean.
 
   **Verification:**
-  - [ ] Manual review; links resolve.
+  - [x] Manual review; links resolve.
 
   **Dependencies:** Tasks 46, 47.
 
   **Files:** `docs/MELODY_SYSTEM.md`, `docs/SONG_SYSTEM.md`, `docs/COMPANIES.md`, `docs/ROBOT_LIFECYCLE.md`,
-  `docs/reference/TUNE_SHEET.md`, `docs/todo/roadmap.md`, `docs/todo/plan.md`, `docs/specs/THE_SINGER.md`
+  `docs/UI_SHELL.md`, `docs/reference/TUNE_SHEET.md`, `docs/todo/roadmap.md`, `docs/todo/plan.md`,
+  `docs/specs/THE_SINGER.md`
 
   **Estimated scope:** S (docs only)
 
+  **Done (2026-12-15), on `feature/singer-cast`:** docs only, no test (Proof: a read). `MELODY_SYSTEM.md` gains "Who
+  sings the tune" (the singers, the casting and its table, the singers laid, what a singer plays on a bar, the tune
+  following the group in front, the fallbacks for one freelancer and none, the dimmed controls), its "Under the switch"
+  and "Developed" are rewritten (the switch is the song's one voice; a sung tune is developed by the group in front, no
+  longer position 0), and the line that nobody is cast is gone, here and in `SONG_SYSTEM.md` and `TUNE_SHEET.md`.
+  `SONG_SYSTEM.md`: "The singers" (the casting and its stream, the spells beside the groups', the cast dealt without
+  them, the start), the pin's `cast` part and what `sing` means now, the sweep's casting columns. `COMPANIES.md`: "The
+  singer guardrail" beside the founder band (`singerIndices`, `singerBands`, the cap, the deal's flag, which freelancers
+  keep the theme's bands). `ROBOT_LIFECYCLE.md`: "A singer's spell". `TUNE_SHEET.md`: the casting columns, the three
+  constants, the switch. `UI_SHELL.md` names the chair's note, so it gained the singer's, which is why it is on the
+  Files line now. Roadmap 103's status, plan.md's Stage 6 line, and the spec's status and a new "As built" part for the
+  `cast` slice (the names, the rules, what Gate S's runs and looks found). Reviewed twice by `task-reviewer`: approve
+  both times; the first review's nits fixed (UI_SHELL on the Files line, a blank line in `ROBOT_LIFECYCLE.md`, one line
+  saying a singer's Octave Min and Max stay live but do not move the tune), the second's left (a long line, and the
+  sim's 121 worlds taken from the other docs). **Found, not mine:** the comment above `CompositionDetailsSection` in
+  `CompositionSections.tsx` says a narrowed range "moves the tune's octave"; the tune is sung in `TUNE_OCTAVES`
+  whatever the range (Gate T), so the comment is stale from slice 1. **Cleared:** Task 46's open question about the
+  casting drawn (162 two, 161 three) against sung (212, 111) is the roster's cap: 50 drawn `three`s are sung as `two`
+  with two freelancers; recorded in the spec's "As built". Gates: `npm run lint` 0 errors (the same 4 warnings) and
+  `npm run build:types` clean.
+
 ### Checkpoint H = Gate S, singers: a second voice (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] The sweep rerun on the branch's last commit; the casting tallies and the song run's lines put to him.
-- [ ] **The listen (Ear),** on Kryndara and one other preset, on the branch before its PR. **It judges** (spec
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [x] The sweep rerun on the branch's last commit; the casting tallies and the song run's lines put to him.
+- [x] **The listen (Ear),** on Kryndara and one other preset, on the branch before its PR. **It judges** (spec
       §5.4): a second voice arriving reads as an event; no note of a tune is swallowed on an untouched world; a
       song's band does not read thin without its singers. By ear with it: the casting's shares, the dim's note.
 - [ ] What he moves is a strike made on the branch before its PR (a constant or a row; RED first where behaviour
@@ -3035,6 +3339,198 @@ Task 27's record, filled as he rules. Before the hearing, 2026-12-13:
   laid section's singer, in place of removing it.
 - **Still his:** the review's nits and FYIs, then his PR and the merge before slice 2 branches.
 
+### Gate S, singers
+
+**The runs** (Task 46; 2026-12-15, on 16a0eb87, `feature/singer-cast`). Each is `npm run sketch:*` on the branch, and
+where a "main" figure is named it is the same command run in a worktree of `main` (700673c6, slice 1 merged, no
+singer laid) in the same session, one at a time, so the pairs are read against each other. Each harness runs in node
+and in jsdom; they agreed, and the figures below are node's unless a jsdom one is named.
+
+**The sweep** (`npm run sketch:tunes`; 3.6 s). 103 worlds, 458 songs, 1,035 tunes, 2,070 ideas. Checks failed: 155
+(window 79, step 76), the same on `main`: the singers change no tune. The casting, drawn beside its odds:
+
+| | drawn | share | odds |
+|---|---|---|---|
+| one singer | 135 | 29.5 % | 25 % |
+| two | 162 | 35.4 % | 40 % |
+| three | 161 | 35.2 % | 35 % |
+
+As sung: one 135, two 212, three 111, nobody 0 (the sweep's own line; "as sung" is not the draw's, and the 212 against
+the 162 drawn is not explained here). The added parts drawn: none 150 (32.8 %, odds 35 %), harmony
+202 (44.1 %, 40 %), counter 106 (23.1 %, 25 %). Every share is within five points of its odds; the 40 % cast of two
+is the furthest under (4.6 points). Nothing here is put to him but the reading.
+
+**The song run** (`npm run sketch:songs`, 28 s; `main`'s 27 s).
+- **Song lengths: the same as `main`'s, every row.** The lengths table (the opener, two-verses, bridge and
+  back-to-verse by tempo, the 2 to 7 minute share, the opener to its chorus) and the catalogue's roll, lengths and
+  endings tables are identical to the character, at all 13 tempos. No difference to list.
+- **The always-on lines.** The break: no first bar after a break is thin or empty at any of the 13 tempos (0 thin, 0
+  empty of 540 each): MET. The loop sim, the door on: 0 late members and 0 turn-backs at 20, 110 and 200 BPM: MET;
+  late members 0 of 548, 2,250 and 1,965 member exits (`main`: 573, 2,323 and 2,030: 3 to 4 % fewer, not
+  looked into further). The break table's "Not yet Active" is 0 at every tempo, and its bars (2 to 4) and seconds
+  are `main`'s. **Missed, as on `main`:** "the opener's chorus inside 70 s at every seeded tempo" reads
+  MISSED on both, to the character (25 BPM 134 s, 40 and 80 and 160 BPM 84 s, 48 BPM 70 s); it is the hold's own,
+  not the singers'.
+- **What moved.** The cast tables count who is spelled in a section's groups, and a singer is laid beside the
+  groups, so they read differently. *Robots never cast* is 162 where `main`'s is 0 (a coincidence with the sweep's 162 two-singer songs: robots in the song run's 121 worlds, not songs in the sweep's 103): `tallySongRun` reads `spelledIn`,
+  the groups' ids only, so a singer is "never cast", a counting artefact of the report (read off `lifecycleSim.ts`,
+  not a missed cast). The freelancers' share of bars out is 96.5 to 97.6 % (`main`'s 32 to 97 %), and the robots'
+  share runs from 3.3 % (`main`'s 32 %); not looked into further, most likely a robot that sings a bridge only. The
+  thinning table's "robots out by stage, median (least to most)" is 10 (4–11) → 7 (3–10) → 3 (3–7) → 4 (3–4) where
+  `main`'s is 12 (4–12) → 8 (3–10) → 4 (3–7) → 3 (3–4), and the busy run's most robots out at once is 11 where it
+  was 12. Whether the report should count singers is his; no code changed here.
+
+**The busy run** (`npm run sketch:busy`, 13 s for Classic; `main`'s the same).
+- **The criteria, all met, as on `main`:** the last chorus over the first in 82.5 % of songs with two choruses (70 %
+  asked) and fuller in 82.5 to 82.7 %; 3 places or more hold the highest rating in each shape; the notes a bar rise
+  bracket to bracket. The first three tables are identical to `main`'s.
+- **The count the next slice is to bring to none: the phone's frames without the tune's singer.** At a cap of 4 the
+  tune's singer waits on **74.8 %, 77.0 %, 76.5 % and 75.5 %** of bars (25, 60, 100 and 160 BPM); at a cap of 8,
+  **30.8 %, 32.5 %, 32.3 % and 31.4 %**. The group in front's own waits are 0.3 % at a cap of 4 and 0.0 % at 8 (`main`:
+  5.0 % and 0.0 %). So with the singer admitted by `outOn` the phone keeps a robot in front on nearly every bar and
+  the tune's singer on about a quarter of bars at a cap of 4: the room slice's number.
+- **The singers out:** one singer on 64.5 % of bars, two on 35.5 %, three on 0.0 % at every tempo. **Answered by
+  Task 47:** 111 songs are cast three, yet no bar has three singers out, because the chorus and bridge singers' spells
+  never overlap (§1.11): by design, so the third column is always 0 and the report's header says so.
+- **What moved against `main`, from the singers.** Four groups out together on 3.6 % of bars (was 10.6 %), three on
+  51 % (was 45 %): the singers are out of the groups. The group in front's fullness: median 30.5 (was 30.0) and at 25
+  or over on 68.4 % of bars (was 66.7 %), at 100 BPM. **As first run, the busy run counted the groups' robots only**,
+  so the singers (out of the groups since Task 37) were missing from "robots out" (most 11, least 1) and from the
+  notes a bar (**20, 40, 63, 86, 93** at 100 BPM against `main`'s 24, 44, 67, 92, 106), and the run put "the busiest
+  bars carry fewer notes" to him as a fact. **Corrected in the review of Tasks 44 to 48 (2026-12-15):** `busyRun.ts`
+  counts each singer out as a robot out and for its notes on a bar (the tune's bar for the tune's singer,
+  `sungBarsOn`; its own melody at the group in front's fullness for another). Rerun, Classic: robots out least 2,
+  median 10, most 12 (`main`'s: 2, 9, 12); notes a bar by bracket at 100 BPM **22, 44, 70, 93, 103** against `main`'s
+  24, 44, 67, 92, 106, so the top bracket is 3 under (about 3 %) and the middle three level or over; the criterion
+  MET at every tempo; the phone's waits and the singers-out shares are unchanged. Nothing here about the notes is put
+  to him: the band's notes are as they were, the singers' own added.
+- **The cost of a step** (Kryndara 12, 68; the busy run's own harness): 20.2 µs with a rating that moves every bar and
+  8.7 µs held as written; 0.027 % and 0.012 % of a 75 ms step at 200 BPM.
+
+**The cost pair** (`npm run sketch:tunes` on each; the measure's read of the sung bars, Kryndara's opener, 4,480
+measures a read; mean; median; p99). Mean, node:
+
+| | `main` (slice 1: no singer laid) | the branch (singers laid) |
+|---|---|---|
+| The measure's sung bars, no pin, every measure | 3.2; 2.9; 8.2 µs | **26.4; 27.7; 72.1 µs** |
+| The same under the pin, every measure | 15.8; 19.8; 49.0 µs | 27.2; 28.5; 73.5 µs |
+| `sungBarsOn` alone, the measures the robot sings | 22.1 (2,240 measures); 19.1; 47.5 µs | 26.2 (3,440 measures); 23.2; 60.4 µs |
+| `entriesForStep` a step with the sung bars | 11.6; 10.2; 37.4 µs | 11.9; 10.9; 33.4 µs |
+| `entriesForStep` a step without | 14.1; 13.0; 41.5 µs | 14.5; 13.4; 41.1 µs |
+
+jsdom agrees (no pin 3.1 → 25.9 µs; the step 10.4 → 11.9 µs with, 12.9 → 14.4 without). Most (a once-in-a-run
+spike) ran 306 to 1,326 µs on either side and is the run's noise. Worked sums:
+- **The measure's read with the singers laid is about 8 times `main`'s with none** (26 µs against 3 µs): it now
+  works out the song's casting and the sung bars of up to three singers every measure, where `main` found nobody to
+  read. It is once a measure (a measure is 1.2 s at 200 BPM and longer below it), so 26 µs is 0.002 % of one, and p99
+  72 µs is under a tenth of a millisecond: **nothing to put to him on cost.**
+- **The step is unchanged** (a step with the sung bars is 2.6 µs below the step without, as on `main`, inside the
+  run's own noise of 1.6 to 2.3 µs): 0.016 % of a step.
+- **The tunes' own cost** is slice 1's (`songTunes` 365 µs a song and 1.65 ms a world, 114 % of `songOf`'s 1.45 ms,
+  against 116 % at Gate T): the casting did not touch it.
+
+**Gates for the task:** no code or file but this plan changed; `main`'s worktree (a junction on `node_modules`) is
+removed. The song-run and busy-run output kept in the session's scratchpad (`songs-main.txt`, `songs-branch.txt`,
+`busy-main.txt`, `busy-branch.txt`, `tunes-main.txt`), not in the repo.
+
+**The looks** (Task 47; 2026-12-15, on 00e4f500, `feature/singer-cast`). Headless Chrome on the dev server
+(`npx vite --port 5201`), audio muted, driven by scratchpad probes on `scripts/perf/cdp-lib.mjs`'s `withChrome` (not in
+the repo): a sampler on the page's own stores (`useLocaleStore`'s `song.section.singers`, each robot's `docking`) and
+`onRobotNote` for each measure's notes, the real buttons clicked for Power, the Probes tile, the theme row and Save, the
+store call for the robot picked (`selectRobot`, not the card). Kryndara (`?seed=kr1nd4ra&x=12&y=68`) plays at 89 BPM, a
+hold of 2. `main` (700673c6) was run in a scratch worktree for the one comparison below, then removed.
+
+- **A song through its casting.** `pin=cast:three` on the opener (song 0) lays **two** voices, not three: the opener has
+  no bridge, and the bridge singer's spell is the bridge (§1.11). The main singer, robot 2, is out the whole song and
+  sings the verse (m48 to 77). The chorus singer, robot 5, is laid for the choruses and the connector after each
+  (m16 to 47, m78 on) and sings the chorus's tune from m20. Songs 1, 3 and 4 of the same pin (`song:n`) have no bridge
+  either; **song 2 has one, and plays all three**: robot 2 (main, out all song, sings the verse m16 to 39), robot 5
+  (chorus, m44 to 67 and m84 on) and robot 7 (bridge, m68 to 83, singing it). No bar of any run had more than two out,
+  as §1.11 has it (the chorus and bridge spells do not overlap): **this answers Task 46's open question** (111 songs
+  cast three, no bar with three out), by design, not a fault.
+- **A second voice arrives and goes home.** Per measure, from the docking letters: the chorus singer is `undocking`
+  at m15 (opener) and m43 (song 2), the bar before its chorus at m16 and m44, `active` through it, `recalled` at m38
+  (opener) and m62 (song 2) (the lead before its exit, still out and heard), and `docked` at m68 (song 2; song 1's
+  chorus singer lands at m84 the same way). The bridge singer is `undocking` at m67, `active` m68 to 81, `recalled`
+  m82, `docked` m84 (and the chorus singer is already undocking again at m83 for the chorus at m84). The tune is
+  sung from the section's first bar: robot 5 plays 1 to 4 notes a bar over m44 to 67 and robot 7 1 to 3 over m68 to
+  72 (the bars read). The main singer plays its own 4 a bar under the chorus
+  singer's tune (the other voices keep their own melodies, as designed), and 2 or fewer a bar over the verse after
+  its first.
+- **The dim, and live again.** Picked robot 5 (Solar Tide) in the opener's chorus: on Composition, Rhythm & Melody
+  tab, **Note Density 95, Phrase Length 1, Pitch Repeat Chance 41, Note Variance 1, Max Intensity 14 are dimmed**; on
+  Details, **Rests 7 and Accents 22 are dimmed**; Octave Min 3, Octave Max 5 and Click Track are live; the note ("This
+  probe is singing the song’s tune, so its own melody is resting", `role="note"`) is above the controls. The next
+  section sings nothing (m44, 4 bars): the same seven controls are live with the same values (95, 1, 41, 1, 14, 7, 22)
+  and the note is gone. **The robot was recalled at m38 and still dimmed to the section's end**, as Task 42 has it (the
+  laid section alone).
+- **The narrowest screen, and reduced motion.** At 1280 px the note is 596 × 26 px on one line. At **320 px** (the phone
+  shell's floor, `docs/intent/layout-rework.md`), opening on the chorus (`pin=cast:three,section:2`), with reduced
+  motion on (`prefers-reduced-motion: reduce`) and with it off, the same seven controls dim and keep their values and
+  the same readings come back when the section stops; the note wraps to two lines in 248 × 44 px, `scrollWidth` equals
+  `clientWidth`, and the page does not scroll sideways (document 320 px wide). Seen in screenshots taken without
+  `?debug`, which otherwise covers the note at 320 px (the HUD, a dev overlay). The dim is a state (the `disabled`
+  attribute), there is no motion on it to reduce.
+- **A theme change on the off screen.** The Trace Type row clicked through all 14 themes on the paused world (the real
+  buttons; the roster re-derived in place), the singers (robots 2, 5 and 7, the first three with no company) read
+  off their ADSR attack and held against `singerAttackCap(resolveBands(theme, {}).bpm)`: **all three are at or under
+  the cap under every theme.** Singers' attacks, in s (cap): Classic 0.140 · 0.139 · 0.167 (0.375); Float 0.370 · 0.369 ·
+  0.384 (0.5); Anchor 0.015 ×3 (0.375); Shatter 0.015 ×3 (0.4286); Undertow 0.261 · 0.260 · 0.274 (0.375); Trench
+  0.242 · 0.240 · 0.289 (0.6667); Tidepool 0.017 ×3 (0.5); Floe 0.516 · 0.516 · 0.519 (0.5455); Thicket and Beacon as
+  Classic (0.375); Wreck 0.170 · 0.169 · 0.203 (0.4615); Open Water 0.149 · 0.148 · 0.177 (0.4); Vent Field 0.020 ·
+  0.020 · 0.021 (0.48); Polar Low 0.017 ×3 (0.375). **The fourth freelancer keeps the theme's own draw** (robot 9:
+  Classic 1.898, Trench 1.898, Floe 1.449, Float 0.774), and so do the company members (Classic's slowest 1.151).
+- **A save and a load with the same sounds.** Float picked, Save Current clicked: the payload has `theme: "float"` and
+  **`robotOverrides: {}`** (nothing about the singers is saved), then Classic picked (the singers back to 0.140 · 0.139
+  · 0.166), then the saved row picked: the world reads Float again, singers 0.370 · 0.369 · 0.384. Every robot's
+  `audioAttributes`, octave range, rhythm and melody fields, sends and melody notes were compared field by field
+  against the Float world before the save: none differs, in the same page and again after a full page reload and the
+  same pick. Left out of the comparison, each read as not a sound of the save: every melody event's `id` (a fresh uuid
+  at each generation) and each layer's `gain` and `detune`, which differ only against a snapshot taken after a power
+  cycle (the LFOs had moved them) and read the seeded value on a cold load (not proved apart).
+- **Console.** No error in any run (headless runs of 100 to 330 s on Kryndara, its songs 0 to 4, the 14 theme
+  clicks and the loads). Warnings: Tone's "Events scheduled inside of scheduled callbacks…", once a power-on, as on `main`
+  (seen since 2026-11-12); and **"The AudioContext is "suspended"…" on theme clicks in the paused world**: 11 of 14
+  clicks on this branch against 7 of 14 on `main`, the same clicks, the count the same on two runs each. A warning on
+  `main` too, and not an error; why the branch gives it on four more clicks is not looked into (more robots' fields
+  move on a theme change now that three singers are narrowed, so more writes reach the suspended context: a guess).
+
+Not looked at, for him by name:
+
+- **The ear.** Nothing was heard (muted). Whether a second voice arriving reads as an event, whether a tune is
+  swallowed on an untouched world, and whether the band reads thin without its singers is Gate S's listen.
+- **The picture.** No screenshot of the world itself (the robots, the note cloud): only the Probes screen at 1280 and
+  320 px. The `?debug` overlay has no line for the singers yet (the sings line is slice 3, Task 55).
+- **The attack readout on the screen.** The singers' attacks were read from the store value the readout binds to
+  (`audioAttributes.adsr.attack`), not off the Envelope tab's readout.
+- **A pointer on the robot's card.** The robot was selected through the store (`selectRobot`) with the Probes tile
+  open, as Task 24 moved the tempo through the store, not by a click on its card.
+- **The dim's words.** A stand-in (Task 43); they are his.
+- **A singer edited by hand, saved and loaded** (a `robotOverrides` entry for a singer), and **worlds of one freelancer
+  and of none** in the browser (Task 41's tests hold them).
+
+**Checkpoint H's gates, rerun** (2026-12-15, on e8d163cb). `npm run build:types`, `npm run lint` (0 errors, the same 4
+fast-refresh warnings), `npm test` (395 files, 16,828 passed, 1 skipped; the two `onTaskUpdate` timeouts of backlog 66
+as before) and `npm run build` clean. `npm run sketch:tunes` rerun: the same figures as the sweep above to the digit
+(103 worlds, 458 songs, 1,035 tunes, 2,070 ideas; 155 checks failed, window 79 and step 76; castings drawn one 135,
+two 162, three 161; as sung one 135, two 212, three 111, nobody 0; added parts none 150, harmony 202, counter 106).
+
+**His listen** (Kryndara and Vessport Null, the world's own casting and `pin=cast:*` links; the default theme; his
+words, 2026-12-15).
+- **The band does not sound thin** without its singers.
+- **No swallowed tune note** heard on an untouched world.
+- **A second voice arriving is not very noticeable:** it is typically too quiet and is lost in the mix. **Slice 3's,
+  not a strike on this branch** (Tasks 52 to 54: the singer's lift, `SINGER_MARGIN_DB`, the budget's ranks); the
+  casting itself is as drawn.
+- Not listened to: a slow-attack theme (Float, Floe); the casting's shares and the dim's note by ear.
+
+**The singers' ring, widened at his ask during the listen** (not a planned task; 2026-12-15). `?debug` alone, with no
+`sing:` pin, rings every singer the laid section has out (the main singer in every section, the chorus and bridge
+singers in theirs; none in the break or a world with no freelancer), where it rang only the `sing:<n>` robot. A dev aid
+in `Robot.tsx` (`.robot__singer-ring`), no change to sound or to any body. Tests in `Robot.test.tsx`;
+`docs/SONG_SYSTEM.md`'s pin paragraph says it. He keeps it. The ring does not say which singer carries the tune; a
+second colour for it is his to ask.
+
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
@@ -3074,7 +3570,9 @@ beside it.
    rule is its task's criteria and its check in Task 15.
 5. **How quick a singer's attack must be (Q5).** Default: the whole peak inside two slots (Task 28). *Half the
    peak:* the cap doubles (0.75 s under Classic); Task 28's numbers and Task 31's pins change, nothing else.
-6. **The register (Q6).** Default: never bass (Task 28). *Low, mid or high only:* a second weight at 0. *No rule:*
+6. **The register (Q6). RULED 2026-12-14, his: keep the default, never bass** ("sometimes the bass gets lost on bad
+   speakers, and i don't really have a way of knowing when that's happening, so let's keep the melody out of the
+   bass"). Built as Tasks 28, 29 and 31 have it; nothing to strike. Default: never bass (Task 28). *Low, mid or high only:* a second weight at 0. *No rule:*
    the register leaves `SingerDrawBands`, and Tasks 29 and 31 lose its criteria.
 7. **The cast without the singers (Q7).** Default: out of the cast (Task 37). *The singers stay in their group:* a
    robot needs two spells in a section, which `spellOf` and `partsAt` cannot hold: Tasks 35, 37 and 39 are

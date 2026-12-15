@@ -37,6 +37,7 @@ import {
   openingOrder,
   openingParts,
   pinnedBand,
+  pinnedCast,
   pinnedRoll,
   pinnedSection,
   pinnedSinger,
@@ -47,11 +48,13 @@ import {
 } from './songPin';
 import { backDraws, chordOf, joined, orderDraws, passChoices, sectionOf, walksFor, wholeBetween } from './songWalks';
 import type { DialReading, SongWhere } from './songWalks';
+import { castingOf, dealtRoster, laySingers } from './songSingers';
 import type { Robot } from '../types/Robot';
 import type {
   BuiltChord,
   CastRole,
   LaidSection,
+  LaidSinger,
   SectionType,
   Song,
   SongEnding,
@@ -395,7 +398,8 @@ function openerIn(worldKey: string, setlist: Setlist, shape: SongShape): Drawn {
  * that is none of the three, a song that is not a whole number and a section that is not a whole number from 1; handed
  * the world (its key and the theme's bands), a section past the last of the song the world opens on, as the pin lays
  * it (`pin: song 2 has 7 sections; "section:9" is ignored`). And (docs/tasks/THE_SINGER.md Task 19) a singer that is
- * not a whole number from 1 to MAX_ROBOTS. Pure; the start hands each to devWarn, once a world.
+ * not a whole number from 1 to MAX_ROBOTS, a cast (Task 33) that is none of one, two and three, and a good cast beside a
+ * good sing, which plays one voice and ignores it. Pure; the start hands each to devWarn, once a world.
  */
 export function pinFaults(pin: SongPin | null | undefined, world?: Pick<SongEnv, 'worldKey' | 'bands'>): string[] {
   const faults: string[] = [];
@@ -433,6 +437,11 @@ export function pinFaults(pin: SongPin | null | undefined, world?: Pick<SongEnv,
   }
   if (pin?.sing !== undefined && pinnedSinger(pin) === undefined) {
     faults.push(`pin: "${pin.sing}" is not a robot's number (1 to ${MAX_ROBOTS}); "sing:${pin.sing}" is ignored`);
+  }
+  if (pin?.cast !== undefined && pinnedCast(pin) === undefined) {
+    faults.push(`pin: "${pin.cast}" is not a casting (one, two or three); "cast:${pin.cast}" is ignored`);
+  } else if (pin?.cast !== undefined && pinnedSinger(pin) !== undefined) {
+    faults.push(`pin: "cast:${pin.cast}" is ignored beside "sing:${pin.sing}", which casts one singer`);
   }
   return faults;
 }
@@ -594,6 +603,7 @@ const copyOfLaid = (laid: LaidSection): LaidSection => ({
   ...laid,
   map: [...laid.map],
   groups: laid.groups.map((group) => ({ ...group, ids: [...group.ids] })),
+  singers: laid.singers.map((singer) => ({ ...singer })),
 });
 
 /**
@@ -634,9 +644,13 @@ function layFresh(songIndex: number, index: number, start: number, laying: Layin
   const { env, roster } = laying;
   const song = songOf(env.worldKey, songIndex, env.pin, laying.bands);
   const hold = holdFor(env.bpm);
+  // THE_SINGER Task 37: the song's singers are out of the groups, which are dealt from the roster without them, and laid
+  // beside them on every section (laySingers). A freelancer the casting does not use stays in the roster.
+  const casting = castingOf(env.worldKey, songPlace(env.worldKey, songIndex), roster, env.pin);
+  const dealt = dealtRoster(roster, casting);
   const section = song.sections[index];
   if (!section) {
-    const gap: LaidSection = { index: song.sections.length, start, bars: gapBars(env.bpm), hold, map: [], take: 0, groups: [] };
+    const gap: LaidSection = { index: song.sections.length, start, bars: gapBars(env.bpm), hold, map: [], take: 0, groups: [], singers: [] };
     return song.ending === 'fade' ? { ...gap, faded: true } : gap;
   }
   const bars = barsOf(section, hold);
@@ -647,7 +661,8 @@ function layFresh(songIndex: number, index: number, start: number, laying: Layin
     const from = before.map[before.map.length - 1];
     const to = section.ending === 'thin' ? Math.min(from, ENDING_THIN_TO) : from;
     const groups = endingGroups(before, section.ending, start, bars, hold);
-    return { index, start, bars, hold, map: [from, to], take: before.take, groups, ending: section.ending };
+    const ended = { index, start, bars, hold, map: [from, to], take: before.take, groups, ending: section.ending };
+    return { ...ended, singers: laySingers(casting, song, index, ended) };
   }
 
   const place = songPlace(env.worldKey, songIndex);
@@ -660,12 +675,14 @@ function layFresh(songIndex: number, index: number, start: number, laying: Layin
     const at = row.borrows === 'next' ? index + 1 : index - 1;
     const besideStart = row.borrows === 'next' ? start + bars : start - barsOf(song.sections[at], hold);
     const neighbour = layOut(songIndex, at, besideStart, laying);
-    return { index, start, bars, hold, map, take: neighbour.take, groups: borrowGroups(neighbour, row.borrows, start, bars) };
+    const borrowed = { index, start, bars, hold, map, take: neighbour.take, groups: borrowGroups(neighbour, row.borrows, start, bars) };
+    return { ...borrowed, singers: laySingers(casting, song, index, borrowed) };
   }
-  const groups = songGroups(roster, songIndex, { song, index });
+  const groups = songGroups(dealt, songIndex, { song, index });
   const held = heldBefore(song, songIndex, index, start, laying);
   const laid = layGroups({ worldKey: env.worldKey, place, index, type: section.type, start, bars, map, bpm: env.bpm, groups, held });
-  return { index, start, bars, hold, map, take: laid.take, groups: laid.groups };
+  const own = { index, start, bars, hold, map, take: laid.take, groups: laid.groups };
+  return { ...own, singers: laySingers(casting, song, index, own) };
 }
 
 /**
@@ -758,11 +775,16 @@ export interface Spell {
   to: number;
 }
 
-/** The spell of the group `id` is in, in a laid section (HOW_BUSY §1.11), or none: for a robot in no group of it, and
- *  for everyone in a gap. */
-export function spellOf(section: Pick<LaidSection, 'groups'>, id: string): Spell | undefined {
+/** The spell of the group `id` is in, or the spell of the singer `id` is, in a laid section (HOW_BUSY §1.11, THE_SINGER
+ *  Task 35), or none: for a robot in neither, and for everyone in a gap. A group's spell first, as it always was. */
+export function spellOf(
+  section: Pick<LaidSection, 'groups'> & { singers?: readonly LaidSinger[] },
+  id: string,
+): Spell | undefined {
   const group = section.groups.find((g) => g.ids.includes(id));
-  return group && { from: group.from, to: group.to };
+  if (group) return { from: group.from, to: group.to };
+  const singer = section.singers?.find((s) => s.id === id);
+  return singer && { from: singer.from, to: singer.to };
 }
 
 /**

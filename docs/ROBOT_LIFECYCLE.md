@@ -270,6 +270,34 @@ table above writes them.
   [98](todo/backlog.md#98-songs-a-tempo-drag-up-can-empty-an-outro-for-two-bars) can reach an ending
   chorus too, since it borrows as the outro did; the runs did not see it.
 
+### A singer's spell (roadmap 103)
+
+A song's singers ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-singers-roadmap-103)) are laid beside its groups
+(`LaidSection.singers`), each with a spell, and **the docking machine reads a singer's spell as a group's**: `spellOf`
+answers a group's, then a singer's, and `runEnd` and `entranceOf` follow through it. The moves table above is
+unchanged, and `robotSystems.ts` has no singer code. A singer is in no group of the song it sings (the groups are dealt
+from the roster without it), so it has one spell in a section.
+
+- **An entrance.** A chorus or bridge singer's spell starts on its section's first bar, so it begins `Undocking` the
+  bar before and lands `Active` on the bar line, whole: a second voice arriving is seen. Seen on Kryndara at 89 BPM
+  (`pin=cast:three`): the chorus singer `undocking` on measure 15, `active` from 16.
+- **An exit.** A spell that ends on its section's last bar is recalled the lead before it (`recallLeadBars`) and lands
+  `Docked` on the bar line after it, as a group does; one that runs into the next section's spell stays out. Under a
+  thinning fade the singers that do not sing the tune leave with the first group to go, or halfway through; the tune's
+  singer goes home on the song's last bar line with the group in front. Under a master fade every spell runs to the
+  last bar and the singers are called home with the fleet.
+- **The main singer's run** is the whole song: its spell is the whole of every section, so `runEnd` carries its exit
+  over every join to the song's last bar, and it lands `Docked` on the break's first bar line with everyone else (the
+  break has nobody out) and begins `Undocking` on the break's last bar for the next song's first. So in a song with a
+  singer laid somebody is out on every bar of it.
+- **The song start.** A world opens with its main singer out: `generateSongStart` starts it `Active` at 100 with its exit
+  at the end of its run, read through the forecast. A singer the opener has not out (the chorus singer, in an opener
+  that has no chorus on its first bar) starts `Docked` at its seeded battery, its entrance the first bar of its first
+  spell, read with `spellOf`. The start carries singers by roster index (`StartSinger`).
+
+Held by `spawnSystem.songStart.test.ts` (the start with its main singer) and `lifecycleSim.test.ts` (a singer is out on
+every bar of its spell and home on every other, at 60 and 120 BPM over the song sim's 121 worlds).
+
 ### The plan (roadmap 94)
 
 History. From 2026-11-20 until roadmap 97 the two moves were drawn ahead by a plan

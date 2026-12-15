@@ -15,8 +15,9 @@ import { formatTuneSweep, tuneTallies } from './tuneSweepReport';
 import { SIM_SEED_COORDS } from './lifecycleSim';
 import { TUNE_FORMS } from '../data/tuneTables';
 import type { KeyName } from '../data/chordRoles';
-import { sectionTune, songTunes, tuneBarOn } from '../engine/songSingers';
+import { castingOf, sectionTune, songTunes, tuneBarOn } from '../engine/songSingers';
 import { setlistSize, songOf, songPlace } from '../engine/songForm';
+import type { CastRobot } from '../engine/songForm';
 import { chordOf } from '../engine/songWalks';
 import { ideaOnChords } from '../engine/tuneBars';
 import type { Idea, Tune, TuneNote } from '../engine/tuneMaker';
@@ -1062,5 +1063,226 @@ describe('Task 17: the tallies and the report', () => {
     expect(
       tallies.some((line) => line.startsWith('Between notes: 2 marked in the ideas; by section, '))
     ).toBe(true);
+  });
+});
+
+// ---- Task 44 ----
+
+/** A roster of `free` robots with no company, then `companied` in company `c`. */
+const rosterOf = (free: number, companied = 6): CastRobot[] => [
+  ...Array.from({ length: free }, (_, i) => ({ id: `f${i}`, companyId: undefined })),
+  ...Array.from({ length: companied }, (_, i) => ({ id: `c${i}`, companyId: 'c' })),
+];
+
+/** The first world of the grid with a song that drew `drawn` and has the sections `needs` (non-connector types);
+ *  its key and the song's place in the setlist. */
+const songThatDrew = (
+  drawn: 'one' | 'two' | 'three',
+  needs: readonly string[] = []
+): { worldKey: string; songIndex: number } => {
+  for (const { x, y } of SIM_SEED_COORDS) {
+    const worldKey = `${x}:${y}`;
+    for (let songIndex = 0; songIndex <= setlistSize(worldKey); songIndex++) {
+      const song = songOf(worldKey, songIndex);
+      if (
+        castingOf(worldKey, songPlace(worldKey, songIndex), rosterOf(3)).drawn === drawn &&
+        needs.every((type) => song.sections.some((s) => s.type === type && !s.connector))
+      )
+        return { worldKey, songIndex };
+    }
+  }
+  throw new Error(`no song drew ${drawn}`);
+};
+
+describe('Task 44: the sweep’s casting columns', () => {
+  describe('the rows', () => {
+    it('with no roster handed in a song has no casting and a line has no singer: slice 1’s rows', () => {
+      for (const song of tuneSweepWorld(KRYNDARA).songs) {
+        expect(song.casting).toBeUndefined();
+        for (const line of song.sections) {
+          expect(line.singer).toBeUndefined();
+          expect(line.out).toBeUndefined();
+        }
+      }
+    });
+
+    it('a song’s row holds its casting as drawn and as sung, and its added part, as castingOf reads the roster', () => {
+      const roster = rosterOf(3);
+      const world = tuneSweepWorld(KRYNDARA, undefined, roster);
+      for (const song of world.songs) {
+        const casting = castingOf(KRYNDARA, songPlace(KRYNDARA, song.songIndex), roster);
+        expect(song.casting).toEqual({
+          drawn: casting.drawn,
+          kind: casting.kind,
+          join: casting.join,
+          cast: 3 - (casting.kind === 'one' ? 2 : casting.kind === 'two' ? 1 : 0),
+        });
+      }
+    });
+
+    it('two freelancers that drew three sing two: drawn three, kind two, two cast', () => {
+      const { worldKey, songIndex } = songThatDrew('three');
+      const row = tuneSweepSong(worldKey, songIndex, undefined, rosterOf(2));
+      expect(row.casting).toMatchObject({ drawn: 'three', kind: 'two', cast: 2 });
+    });
+
+    it('one freelancer sings every casting alone; none casts nobody', () => {
+      const { worldKey, songIndex } = songThatDrew('three');
+      expect(tuneSweepSong(worldKey, songIndex, undefined, rosterOf(1)).casting).toMatchObject({
+        drawn: 'three',
+        kind: 'one',
+        cast: 1,
+      });
+      expect(tuneSweepSong(worldKey, songIndex, undefined, rosterOf(0)).casting).toMatchObject({
+        drawn: 'three',
+        kind: 'one',
+        cast: 0,
+      });
+    });
+
+    it('a roster is read for every world by the function the worlds are swept with', () => {
+      const [first, second] = tuneSweepWorlds([KRYNDARA, '3:4'], undefined, (key) =>
+        rosterOf(key === KRYNDARA ? 3 : 0)
+      );
+      expect(first.songs[0].casting?.cast).toBeGreaterThan(0);
+      expect(second.songs[0].casting?.cast).toBe(0);
+    });
+  });
+
+  describe('a section’s line', () => {
+    it('under three: the verse is main’s, the chorus the chorus singer’s with main out, the bridge the bridge singer’s with main out', () => {
+      const { worldKey, songIndex } = songThatDrew('three', ['verse', 'chorus', 'bridge']);
+      const song = tuneSweepSong(worldKey, songIndex, undefined, rosterOf(3));
+      const lines = (type: string) =>
+        song.sections.filter((line) => line.type === type && line.sings);
+      for (const type of ['verse', 'chorus', 'bridge']) expect(lines(type).length).toBeGreaterThan(0);
+      for (const line of lines('verse')) expect(line).toMatchObject({ singer: 'main', out: [] });
+      for (const line of lines('chorus'))
+        expect(line).toMatchObject({ singer: 'chorus', out: ['main'] });
+      for (const line of lines('bridge'))
+        expect(line).toMatchObject({ singer: 'bridge', out: ['main'] });
+    });
+
+    it('under one the main singer sings them all and nobody else is out', () => {
+      const { worldKey, songIndex } = songThatDrew('one', ['verse', 'chorus']);
+      const song = tuneSweepSong(worldKey, songIndex, undefined, rosterOf(3));
+      for (const line of song.sections.filter((l) => l.sings)) {
+        expect(line.singer).toBe('main');
+        expect(line.out).toEqual([]);
+      }
+    });
+
+    it('a section that sings nothing has no singer, and each singer out is named', () => {
+      const { worldKey, songIndex } = songThatDrew('two', ['chorus']);
+      const song = tuneSweepSong(worldKey, songIndex, undefined, rosterOf(3));
+      const silent = song.sections.filter((line) => !line.sings);
+      expect(silent.length).toBeGreaterThan(0);
+      for (const line of silent) {
+        expect(line.singer).toBeUndefined();
+        expect(line.out).toContain('main');
+      }
+    });
+
+    it('with no freelancer the lead sings a section that sings, and nobody is out', () => {
+      const { worldKey, songIndex } = songThatDrew('three', ['verse']);
+      const song = tuneSweepSong(worldKey, songIndex, undefined, rosterOf(0));
+      for (const line of song.sections) {
+        expect(line.singer).toBe(line.sings ? 'lead' : undefined);
+        expect(line.out).toEqual([]);
+      }
+    });
+  });
+
+  describe('the tallies and the report', () => {
+    const drew = () => {
+      const { worldKey, songIndex } = songThatDrew('three');
+      const song = tuneSweepSong(worldKey, songIndex, undefined, rosterOf(2));
+      const world: TuneSweepWorld = { worldKey, songs: [song] };
+      return { world, song };
+    };
+
+    it('a song that drew three over two freelancers counts once drawn three, once sung two, and once for its added part', () => {
+      const { world, song } = drew();
+      const { casting } = tuneTallies([world]);
+      expect(casting.drawn).toEqual({ one: 0, two: 0, three: 1 });
+      expect(casting.sung).toEqual({ one: 0, two: 1, three: 0 });
+      expect(casting.nobody).toBe(0);
+      expect(casting.joins).toEqual({
+        none: song.casting!.join === 'none' ? 1 : 0,
+        harmony: song.casting!.join === 'harmony' ? 1 : 0,
+        counter: song.casting!.join === 'counter' ? 1 : 0,
+      });
+    });
+
+    it('a song with nobody cast counts as nobody, not as one', () => {
+      const { worldKey, songIndex } = songThatDrew('two');
+      const song = tuneSweepSong(worldKey, songIndex, undefined, rosterOf(0));
+      const { casting } = tuneTallies([{ worldKey, songs: [song] }]);
+      expect(casting.drawn.two).toBe(1);
+      expect(casting.sung).toEqual({ one: 0, two: 0, three: 0 });
+      expect(casting.nobody).toBe(1);
+    });
+
+    it('a sweep with no roster tallies no casting and prints none', () => {
+      const world = fixtureWorld();
+      const { casting } = tuneTallies([world]);
+      expect(casting.drawn).toEqual({ one: 0, two: 0, three: 0 });
+      expect(casting.nobody).toBe(0);
+      const text = formatTuneSweep([world]);
+      expect(text).not.toContain('casting');
+      expect(text).not.toContain('Casting');
+    });
+
+    it('the song’s line reads `two (drawn three)`; a casting drawn as sung reads plain; nobody reads nobody', () => {
+      const { world, song } = drew();
+      const lines = formatTuneSweep([world]).split('\n');
+      expect(lines).toContain(`casting two (drawn three) · added part ${song.casting!.join}`);
+      const one = songThatDrew('one');
+      const plain = tuneSweepSong(one.worldKey, one.songIndex, undefined, rosterOf(3));
+      expect(formatTuneSweep([{ worldKey: one.worldKey, songs: [plain] }]).split('\n')).toContain(
+        `casting one · added part ${plain.casting!.join}`
+      );
+      const none = tuneSweepSong(one.worldKey, one.songIndex, undefined, rosterOf(0));
+      expect(formatTuneSweep([{ worldKey: one.worldKey, songs: [none] }]).split('\n')).toContain(
+        `casting nobody (drawn one) · added part ${none.casting!.join}`
+      );
+    });
+
+    it('a section’s line names who sings it and who else is out', () => {
+      const { worldKey, songIndex } = songThatDrew('three', ['verse', 'chorus']);
+      const song = tuneSweepSong(worldKey, songIndex, undefined, rosterOf(3));
+      const text = formatTuneSweep([{ worldKey, songs: [song] }]);
+      const lines = text.split('\n');
+      const sections = lines.slice(
+        lines.indexOf('sections') + 1,
+        lines.indexOf('', lines.indexOf('sections'))
+      );
+      const chorus = song.sections.findIndex((l) => l.type === 'chorus' && l.sings);
+      const verse = song.sections.findIndex((l) => l.type === 'verse' && l.sings);
+      expect(sections[chorus]).toMatch(/ · sung by chorus · main out$/);
+      expect(sections[verse]).toMatch(/ · sung by main$/);
+    });
+
+    it('a line that sings a tune with no singer laid reads nobody, not a blank', () => {
+      const { worldKey, songIndex } = songThatDrew('one', ['verse']);
+      const song = tuneSweepSong(worldKey, songIndex, undefined, rosterOf(3));
+      const at = song.sections.findIndex((line) => line.sings);
+      const sections = song.sections.map((line, i) => (i === at ? { ...line, singer: 'nobody' as const } : line));
+      const text = formatTuneSweep([{ worldKey, songs: [{ ...song, sections }] }]);
+      expect(text.split('\n').filter((line) => line.endsWith(' · sung by nobody'))).toHaveLength(1);
+    });
+
+    it('the tallies print the drawn shares beside the odds, the sung counts and the added parts', () => {
+      const { world } = drew();
+      const text = formatTuneSweep([world]);
+      const tallies = text.slice(text.lastIndexOf('## Tallies')).split('\n');
+      expect(tallies).toContain(
+        'Castings drawn: one 0 (0.0 %, odds 25 %), two 0 (0.0 %, odds 40 %), three 1 (100.0 %, odds 35 %).'
+      );
+      expect(tallies).toContain('Castings as sung: one 0, two 1, three 0, nobody 0.');
+      expect(tallies.find((line) => line.startsWith('Added parts drawn: none '))).toMatch(
+        /^Added parts drawn: none \d \([\d.]+ %, odds 35 %\), harmony \d \([\d.]+ %, odds 40 %\), counter \d \([\d.]+ %, odds 25 %\)\.$/
+      );
+    });
   });
 });

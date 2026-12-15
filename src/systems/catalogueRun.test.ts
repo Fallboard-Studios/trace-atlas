@@ -58,6 +58,7 @@ function handTrace(): SongSimWorld {
         map: gap ? [] : [50, 50],
         take: gap ? 0 : 1,
         groups: gap ? [] : [{ ids: everyone, from: start, to: start + bars - 1, weight: 1 }],
+        singers: [],
         ...more,
       },
     };
@@ -119,7 +120,7 @@ function endingsTrace(): SongSimWorld {
   const whole = (ids: string[], start: number, bars: number) => ({ ids, from: start, to: start + bars - 1, weight: 1 });
   const laid = (songIndex: number, index: number, start: number, bars: number, groups: SongState['section']['groups'], more: Partial<SongState['section']> = {}): SongState => ({
     songIndex,
-    section: { index, start, bars, hold: 1, map: groups.length > 0 ? [50, 50] : [], take: groups.length > 0 ? 1 : 0, groups, ...more },
+    section: { index, start, bars, hold: 1, map: groups.length > 0 ? [50, 50] : [], take: groups.length > 0 ? 1 : 0, groups, singers: [], ...more },
   });
   const plan = [
     laid(0, 0, 0, 1, [whole(['r4'], 0, 1)]),
@@ -206,7 +207,7 @@ describe("the catalogue's run: the roll and the lengths (THE_CATALOGUE Task 20)"
     songs.forEach((song, songIndex) => {
       for (let index = 0; index <= song.sections.length; index++) {
         const gap = index === song.sections.length;
-        plan.push({ songIndex, section: { index, start, bars: 1, hold: 1, map: gap ? [] : [50, 50], take: gap ? 0 : 1, groups: [] } });
+        plan.push({ songIndex, section: { index, start, bars: 1, hold: 1, map: gap ? [] : [50, 50], take: gap ? 0 : 1, groups: [], singers: [] } });
         start++;
       }
     });
@@ -310,7 +311,7 @@ describe("the catalogue's run: the endings in seconds, and the break (THE_CATALO
     const songs = [verse(), verse(), verse()];
     const section = (songIndex: number, index: number, start: number, bars: number): SongState => ({
       songIndex,
-      section: { index, start, bars, hold: 1, map: index === 0 ? [50, 50] : [], take: index === 0 ? 1 : 0, groups: index === 0 ? [{ ids: ['r0'], from: start, to: start + bars - 1, weight: 1 }] : [] },
+      section: { index, start, bars, hold: 1, map: index === 0 ? [50, 50] : [], take: index === 0 ? 1 : 0, groups: index === 0 ? [{ ids: ['r0'], from: start, to: start + bars - 1, weight: 1 }] : [], singers: [] },
     });
     const plan = [section(0, 0, 0, 1), section(0, 1, 1, 2), section(1, 0, 3, 1), section(1, 1, 4, 2), section(2, 0, 6, 1)];
     const world: SongSimWorld = {

@@ -230,6 +230,9 @@ export const probe = {
   // The line above a chair's dimmed controls (docs/specs/COMPANY_MELODY.md §1.9): Crawford's stand-in words; the final
   // ones are Stage 8's content pass.
   'probe.composition.syncing': { human: 'This probe is currently syncing; please wait for changes' },
+  // The line above a singer's dimmed controls (docs/specs/THE_SINGER.md §1.12): stand-in words in the copy guide's voice;
+  // the words are Crawford's, and the final ones are Stage 8's content pass.
+  'probe.composition.singing': { human: 'This probe is singing the song’s tune, so its own melody is resting' },
   'probe.composition.clickTrack': {
     human: 'Click Track',
     lore: 'CALIBRATION PULSE',

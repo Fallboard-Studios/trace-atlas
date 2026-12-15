@@ -21,7 +21,7 @@ import {
   SPELL_MIN_SECONDS,
   TAKE_MIN,
 } from '../constants';
-import type { LaidGroup, LaidSection, SectionType } from '../types/song';
+import type { LaidGroup, LaidSection, LaidSinger, SectionType } from '../types/song';
 
 // ========================================
 // FULLNESS: THE TABLE AS ARITHMETIC (§1.6)
@@ -277,9 +277,18 @@ export function groupsOutOn(section: Pick<Grouped, 'groups'>, measure: number): 
   return section.groups.filter((group) => group.from <= measure && measure <= group.to);
 }
 
-/** The robots out on `measure` (§1.5): groupsOutOn's, each once, the group in front's first. */
-export function outOn(section: Pick<Grouped, 'groups'>, measure: number): string[] {
-  return [...new Set(groupsOutOn(section, measure).flatMap((group) => group.ids))];
+/** The laid singers out on `measure` (THE_SINGER Task 35): those whose spell holds it, in their laid order, the main
+ *  singer first. A robot laid for two casts shows once for each. `singers` is optional, so a section of groups alone
+ *  reads. */
+export function singersOutOn(section: { singers?: readonly LaidSinger[] }, measure: number): LaidSinger[] {
+  return (section.singers ?? []).filter((s) => s.from <= measure && measure <= s.to);
+}
+
+/** The robots out on `measure` (§1.5): groupsOutOn's, each once, the group in front's first; then the singers out on it
+ *  (singersOutOn), the main singer first as laid. */
+export function outOn(section: Pick<Grouped, 'groups'> & { singers?: readonly LaidSinger[] }, measure: number): string[] {
+  const singing = singersOutOn(section, measure).map((s) => s.id);
+  return [...new Set([...groupsOutOn(section, measure).flatMap((group) => group.ids), ...singing])];
 }
 
 /**
@@ -364,6 +373,8 @@ export interface Part {
 interface Playing extends Grouped {
   map: readonly number[];
   take: number;
+  /** The singers it has out (THE_SINGER Task 39); optional, so a section of groups alone reads. */
+  singers?: readonly LaidSinger[];
 }
 
 /** A group's fade shares on `measure`, a bar of its spell (§1.10): on bar k of a fade of N bars, k ÷ N at the bar's
@@ -390,7 +401,8 @@ function fullnessOn(section: Playing, measure: number): Map<LaidGroup, number> {
  * `own` as laid; the fade's two shares on the fade's bars. A robot outside its spell reads its group's fullness on the
  * nearer end of the spell, with a fade of [1, 1]. A robot the section has no spell for is not in the map, and a gap's
  * map is empty. Each bar's shares are worked out once a call: the measure's for every group out on it, and a spell's
- * nearer end for a group outside it. Pure: the laid section and the measure, nothing else.
+ * nearer end for a group outside it. The singers out on the bar have a part beside them (singerPartsOn, THE_SINGER
+ * Task 39). Pure: the laid section and the measure, nothing else.
  */
 export function partsAt(section: Playing, measure: number): ReadonlyMap<string, Part> {
   const parts = new Map<string, Part>();
@@ -412,6 +424,25 @@ export function partsAt(section: Playing, measure: number): ReadonlyMap<string, 
     };
     for (const id of group.ids) parts.set(id, part);
   });
+  singerPartsOn(section, measure, sharesOn(measure)).forEach((part, id) => parts.set(id, part));
+  return parts;
+}
+
+/**
+ * The part of each singer out on `measure` (THE_SINGER Task 39, spec §1.12): the group in front's fullness on the bar,
+ * its own melody (no seat), behind unless it `sings` (the tune's singer is read at full level), and a fade of [1, 1].
+ * A singer outside its spell has none: unlike a group's robot it reads no nearer end. A robot laid for two casts takes
+ * the one that sings. `shares` is the bar's fullness by group; a section with no group in front gives them 0.
+ */
+function singerPartsOn(section: Playing, measure: number, shares: ReadonlyMap<LaidGroup, number>): Map<string, Part> {
+  const parts = new Map<string, Part>();
+  const front = section.groups[0];
+  const fullness = front ? (shares.get(front) ?? 0) : 0;
+  for (const singer of section.singers ?? []) {
+    if (measure < singer.from || measure > singer.to) continue;
+    if (parts.get(singer.id)?.behind === false) continue;
+    parts.set(singer.id, { fullness, behind: singer.sings !== true, own: true, fade: [1, 1] });
+  }
   return parts;
 }
 

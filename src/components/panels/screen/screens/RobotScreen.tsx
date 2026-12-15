@@ -9,6 +9,7 @@ import { NoteCloudLayer } from '@/components/robot/notes/NoteCloudLayers';
 import { LevelsMixSection, LevelsSendsSection, type AudioSettingValue } from '@/components/robot/LevelsSections';
 import { useHeldOffSends } from '@/components/robot/useHeldOffSends';
 import { useIsChair } from '@/hooks/useIsChair';
+import { useIsSinging } from '@/hooks/useIsSinging';
 import { CompositionDetailsSection, CompositionRhythmMelodySection, type PingControlsValue } from '@/components/robot/CompositionSections';
 import { EnvelopeCharacterSection, EnvelopeContourSection } from '@/components/robot/EnvelopeSections';
 import { SignatureArrayLayer, type SignatureArrayValue } from '@/components/robot/SignatureArrayDrawer';
@@ -227,6 +228,8 @@ function useRobotSubsectionRenderer(robot: Robot, localeId: string) {
   // A chair's composition controls dim with a note (docs/specs/COMPANY_MELODY.md §1.9). Read here, not in the sections:
   // the company and All Probes screens broadcast to the lead too, so they pass no chair.
   const chair = useIsChair(robot.id);
+  // A singer's do too, with its own note (docs/specs/THE_SINGER.md §1.12): the laid section's singer that sings.
+  const singing = useIsSinging(robot.id);
 
   const audioSettingValue: AudioSettingValue = useMemo(() => ({
     audioMode: robot.audioMode ?? 'none',
@@ -385,6 +388,7 @@ function useRobotSubsectionRenderer(robot: Robot, localeId: string) {
             onNoteVarianceChange={handleNoteVarianceChange}
             onJourneyMaxIntensityChange={handleJourneyMaxIntensityChange}
             chair={chair}
+            singing={singing}
           />
         );
       case 'details':
@@ -396,6 +400,7 @@ function useRobotSubsectionRenderer(robot: Robot, localeId: string) {
             onOctaveMinChange={handleOctaveMinChange}
             onOctaveMaxChange={handleOctaveMaxChange}
             chair={chair}
+            singing={singing}
           />
         );
       case 'envelopeContour':
@@ -445,7 +450,7 @@ function useRobotSubsectionRenderer(robot: Robot, localeId: string) {
     handleSendChange, handleDynamicsChange, sendSwelling,
     pingControlsValue, handleDensityChange, handleMotifLengthChange, handlePitchRepeatChange,
     handleOctaveMinChange, handleOctaveMaxChange, handleNoteVarianceChange, handleRestsChange, handleAccentsChange,
-    handleClickTrackActiveChange, handleJourneyMaxIntensityChange, chair,
+    handleClickTrackActiveChange, handleJourneyMaxIntensityChange, chair, singing,
     robot.audioAttributes.adsr, handleAdsrChange, portamento, handlePortamentoChange, adsrSwelling,
     signatureArrayValue, layer0Swelling, layer1Swelling, layer2Swelling,
     handleLayerTypeChange, handleLayerParamChange, handleLayerLfoFieldChange,

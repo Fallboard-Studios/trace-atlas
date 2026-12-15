@@ -700,7 +700,10 @@ day. Moved to
 `tune`, built 2026-12-12 on `feature/singer-tune` (the plan's Tasks 1 to 26: the tune maker, the tune sweep
 `npm run sketch:tunes`, the developer's switch `pin=sing:<n>`, the sheet `docs/reference/TUNE_SHEET.md`). Gate T
 closed 2026-12-13 at his word, after his ruling on the tune's window (two octaves at most, sung in octaves 3 to 6, the
-plan's Task 27). Next: the slice's PR, then the `cast` slice. Nobody is cast to sing yet.**
+plan's Task 27). The second slice, `cast`, built 2026-12-14 to 2026-12-15 on `feature/singer-cast` (the plan's Tasks 28
+to 48): the guardrail on the first three freelancers, a casting a song, the singers laid beside the groups, a singer's
+part on a bar, the dimmed controls, the runs and the looks. Next: Gate S, singers (the listen, his), then the slice's
+PR and the `room` slice.**
 Stage 6 of [plan.md](plan.md),
 refined on 2026-12-10 as [the song's singer](../ideas/the-singer.md) and opened by its interview. Before it, the
 Highlight test: a freelancer highlighted in a chorus "still sounds like a loop", so the tune is the missing part.

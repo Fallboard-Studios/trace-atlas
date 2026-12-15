@@ -644,3 +644,111 @@ describe('a chair: the dim and the note (company melody Task 17)', () => {
     });
   });
 });
+
+// docs/specs/THE_SINGER.md §1.12 (docs/tasks/THE_SINGER.md Task 43): while a robot sings the tune its own melody is not
+// heard, so the seven controls that shape it dim as a chair's do, values kept, with the singer's own note above the box.
+// The octaves (a narrowed range moves the tune's octave) and the dev Click Track stay live.
+describe('a singer: the dim and the note (the singer Task 43)', () => {
+  const RHYTHM_HANDLERS = { onDensityChange: () => {}, onMotifLengthChange: () => {}, onPitchRepeatChange: () => {}, onNoteVarianceChange: () => {}, ...JOURNEY_HANDLERS };
+  const DETAILS_HANDLERS = { onRestsChange: () => {}, onAccentsChange: () => {}, onOctaveMinChange: () => {}, onOctaveMaxChange: () => {} };
+  const RHYTHM_SLIDERS = [/density/i, /phrase length/i, /pitch repeat/i, /note variance/i, /max intensity/i];
+  const DETAILS_DIMMED = [/^rests/i, /^accents/i];
+  const NOTE = () => CONTENT['probe.composition.singing'].human;
+  const isDimmed = (el: HTMLElement) => el.getAttribute('data-disabled') === '';
+  const slider = (name: RegExp) => screen.getByRole('slider', { name });
+  const clickTrack = () => screen.getByRole('switch', { name: /Click Track/i }) as HTMLButtonElement;
+  const notes = () => screen.queryAllByRole('note');
+  // No value that dims a control on its own (Phrase Length 0 dims Pitch Repeat), so a dim seen here is the singer's.
+  const LIVE = { rhythmicMotifLength: 4, journeyMaxIntensity: 6, pitchRepeat: 30, rests: 35, accents: 80 } as const;
+  type Extra = { singing?: boolean; chair?: boolean; disabled?: boolean };
+
+  function renderRhythm(extra: Extra = {}) {
+    return render(<CompositionRhythmMelodySection value={makeValue(LIVE)} {...RHYTHM_HANDLERS} onClickTrackActiveChange={() => {}} {...extra} />);
+  }
+  function renderDetails(extra: Extra = {}, h: Partial<typeof DETAILS_HANDLERS> = {}) {
+    return render(<CompositionDetailsSection value={makeValue({ ...LIVE, octaveRange: [2, 6] })} {...DETAILS_HANDLERS} {...h} {...extra} />);
+  }
+
+  beforeEach(() => {
+    mockDevTuning = true;
+    stubMatchMedia({ mobile: false, tablet: false });
+  });
+
+  describe('Rhythm & Melody', () => {
+    it('a singer dims Density, Phrase Length, Pitch Repeat, Note Variance and Max Intensity, values kept', () => {
+      renderRhythm({ singing: true });
+      for (const name of RHYTHM_SLIDERS) expect(isDimmed(slider(name)), String(name)).toBe(true);
+      expect(slider(/density/i).getAttribute('aria-valuenow')).toBe('50');
+      expect(slider(/phrase length/i).getAttribute('aria-valuenow')).toBe('4');
+      expect(slider(/pitch repeat/i).getAttribute('aria-valuenow')).toBe('30');
+      expect(slider(/max intensity/i).getAttribute('aria-valuenow')).toBe('6');
+    });
+
+    it('a singer leaves the dev Click Track live', () => {
+      renderRhythm({ singing: true });
+      expect(clickTrack().disabled).toBe(false);
+    });
+
+    it('a singer renders one note, the content line, above the box', () => {
+      const { container } = renderRhythm({ singing: true });
+      expect(notes()).toHaveLength(1);
+      expect(notes()[0].textContent).toBe(NOTE());
+      expect(NOTE()).not.toBe(CONTENT['probe.composition.syncing'].human);
+      const box = container.querySelector('[data-panel-id="robotOptions.rhythmMelody.p1"]')!;
+      expect(box.contains(notes()[0])).toBe(false);
+      expect(!!(notes()[0].compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    });
+
+    it.each([[false], [undefined]])('singing %s dims nothing and renders no note', (singing) => {
+      renderRhythm({ singing });
+      for (const name of RHYTHM_SLIDERS) expect(isDimmed(slider(name)), String(name)).toBe(false);
+      expect(clickTrack().disabled).toBe(false);
+      expect(notes()).toHaveLength(0);
+    });
+
+    it('a chair that is also laid as a singer shows one note, the singer’s', () => {
+      renderRhythm({ singing: true, chair: true });
+      expect(notes()).toHaveLength(1);
+      expect(notes()[0].textContent).toBe(NOTE());
+    });
+  });
+
+  describe('Details', () => {
+    it('a singer dims Rests and Accents, values kept, and leaves Octave Min and Max live', () => {
+      renderDetails({ singing: true });
+      for (const name of DETAILS_DIMMED) expect(isDimmed(slider(name)), String(name)).toBe(true);
+      expect(isDimmed(slider(/octave min/i))).toBe(false);
+      expect(isDimmed(slider(/octave max/i))).toBe(false);
+      expect(slider(/^rests/i).getAttribute('aria-valuenow')).toBe('35');
+      expect(slider(/^accents/i).getAttribute('aria-valuenow')).toBe('80');
+    });
+
+    it('an octave step still reaches its handler for a singer', () => {
+      const onOctaveMinChange = vi.fn();
+      renderDetails({ singing: true }, { onOctaveMinChange });
+      fireEvent.keyDown(slider(/octave min/i), { key: 'ArrowRight' });
+      expect(onOctaveMinChange).toHaveBeenCalledWith(3);
+    });
+
+    it('a singer renders one note, the content line, above the box', () => {
+      const { container } = renderDetails({ singing: true });
+      expect(notes()).toHaveLength(1);
+      expect(notes()[0].textContent).toBe(NOTE());
+      const box = container.querySelector('[data-panel-id="robotOptions.details.p1"]')!;
+      expect(box.contains(notes()[0])).toBe(false);
+      expect(!!(notes()[0].compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    });
+
+    it.each([[false], [undefined]])('singing %s dims nothing and renders no note', (singing) => {
+      renderDetails({ singing });
+      for (const name of [...DETAILS_DIMMED, /octave min/i, /octave max/i]) expect(isDimmed(slider(name)), String(name)).toBe(false);
+      expect(notes()).toHaveLength(0);
+    });
+
+    it('disabled with a singer still dims the octaves, and renders the one note', () => {
+      renderDetails({ singing: true, disabled: true });
+      expect(isDimmed(slider(/octave min/i))).toBe(true);
+      expect(notes()).toHaveLength(1);
+    });
+  });
+});

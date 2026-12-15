@@ -67,6 +67,8 @@ import { spawnInitialRoster, spawnInitialCompanies } from '../systems/spawnSyste
 import { SIM_SEED_COORDS } from '../systems/lifecycleSim';
 import { applyAspectDeal, rederiveLoading } from '../systems/aspectDeal';
 import { ASPECT_FAMILIES } from '../data/bands/aspects';
+import { THEME_IDS } from '../data/bands/themes';
+import type { AspectIdOf } from '../data/bands/aspects';
 import * as worldTransition from '../systems/worldTransition';
 import { stopRobotLifecycle, tickRobotLifecycle } from '../systems/robotSystems';
 import { stopAudioSwells, tickAudioSwells, getActiveSwellSnapshot } from '../systems/audioSwells';
@@ -626,6 +628,8 @@ describe('computeRobotAudioOverrideDiff', () => {
   });
 });
 
+type EnvelopeAspectId = AspectIdOf<'envelope'>;
+
 describe('buildSessionPayload', () => {
   // A fresh, dedicated locale id per test, not DEFAULT_LOCALE_ID: spawnSystem.ts's spawnCounters
   // map is keyed per-locale and lives at module scope, so it survives a Zustand store reset --
@@ -798,6 +802,29 @@ describe('buildSessionPayload', () => {
       const payload = buildSessionPayload();
       expect(payload.robotOverrides, `${x}:${y}`).toEqual({});
       expect(payload.companyDiffs, `${x}:${y}`).toEqual({});
+    }
+  });
+
+  // docs/tasks/THE_SINGER.md Task 31: a world's first three freelancers draw as singers at spawn, in the roster baseline and in
+  // the deal, and a save is the diff of the live robots against that baseline, so one path left off the flag would make every
+  // world carry overrides. Under every theme (each cap is its own tempo band's), with no pick and with each Envelope pick (the
+  // deal's own narrowing), three worlds a case.
+  it.each(THEME_IDS)('an untouched world saves robotOverrides {} under %s, with no pick and with each Envelope pick', (theme) => {
+    const picks: (EnvelopeAspectId | undefined)[] = [undefined, ...(Object.keys(ASPECT_FAMILIES.envelope.options) as EnvelopeAspectId[])];
+    for (const pick of picks) {
+      for (const { x, y } of SIM_SEED_COORDS.filter((_, i) => i % 40 === 0)) {
+        useLoadingStore.getState().setLoading({ theme, aspects: pick === undefined ? {} : { envelope: [pick] } });
+        const localeId = setupWorld();
+        useLocaleStore.setState((state) => ({
+          locales: { ...state.locales, [localeId]: { ...state.locales[localeId], coordinates: { x, y } } },
+        }));
+        spawnInitialRoster(localeId);
+        spawnInitialCompanies(localeId);
+        applyAspectDeal(localeId);
+        const payload = buildSessionPayload();
+        expect(payload.robotOverrides, `${theme} ${pick ?? 'no pick'} ${x}:${y}`).toEqual({});
+        expect(payload.companyDiffs, `${theme} ${pick ?? 'no pick'} ${x}:${y}`).toEqual({});
+      }
     }
   });
 

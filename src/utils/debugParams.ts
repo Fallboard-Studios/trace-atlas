@@ -62,9 +62,9 @@ export function readFloorOff(search: string, dev: boolean): boolean {
 }
 
 /** The parts of a pin that say where and how the world plays, not what (docs/tasks/CHORD_GRAMMAR.md Task 40a): the
- *  band every section is laid in, the song and section it opens on, and the robot that sings (docs/tasks/THE_SINGER.md
- *  Task 19). */
-const PLACE_PARTS = ['band', 'song', 'section', 'sing'] as const;
+ *  band every section is laid in, the song and section it opens on, the robot that sings (docs/tasks/THE_SINGER.md
+ *  Task 19) and the casting every song plays at (Task 33). */
+const PLACE_PARTS = ['band', 'song', 'section', 'sing', 'cast'] as const;
 type PlacePart = (typeof PLACE_PARTS)[number];
 const placePartOf = (name: string): PlacePart | undefined => PLACE_PARTS.find((part) => part === name);
 
@@ -74,10 +74,10 @@ const placePartOf = (name: string): PlacePart | undefined => PLACE_PARTS.find((p
  * first colon, so `verse:A:I-ii7-V-I` keeps `verse` and `A:I-ii7-V-I`, both as written), `end:<kind>` an ending, and
  * `double` the doubled chorus; `band:<band>`, `song:<n>` and `section:<n>` (docs/tasks/CHORD_GRAMMAR.md Task 40a) the
  * band every section is laid in and the song and section the world opens on; `sing:<n>` (docs/tasks/THE_SINGER.md
- * Task 19) the robot that sings, its number in the roster. A part with an empty side, a bare word other than `double`,
- * `double` with a colon, and a second part for a type, an ending, a band, a song, a section or a singer already read
- * are dropped. `opensOn` is the first part kept that the world can open on: a type, `end` or `double`, never a band, a
- * song, a section or a singer. Null with no part kept. Pure string parsing: nothing is checked against the tables
+ * Task 19) the robot that sings, its number in the roster; `cast:<kind>` (Task 33) the casting every song plays at. A
+ * part with an empty side, a bare word other than `double`, `double` with a colon, and a second part for a type, an
+ * ending, a band, a song, a section, a singer or a cast already read are dropped. `opensOn` is the first part kept that
+ * the world can open on: a type, `end` or `double`, never a band, a song, a section, a singer or a cast. Null with no part kept. Pure string parsing: nothing is checked against the tables
  * here.
  */
 export function parsePinParam(raw: string | null | undefined): SongPin | null {
