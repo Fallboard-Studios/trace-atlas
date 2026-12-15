@@ -16,13 +16,7 @@ import { tuneBar, tuneChanges } from './tuneBars';
 import type { TuneSection, TuneSinger } from './tuneBars';
 import { formFor, relanded, writeTune } from './tuneMaker';
 import type { Tune } from './tuneMaker';
-import {
-  FULLNESS_AS_WRITTEN,
-  SINGERS_MAX,
-  SINGER_CASTING_ODDS,
-  SINGER_JOIN_ODDS,
-  TUNE_OCTAVES,
-} from '../constants';
+import { SINGERS_MAX, SINGER_CASTING_ODDS, SINGER_JOIN_ODDS, TUNE_OCTAVES } from '../constants';
 import type { TuneCellName } from '../data/tuneTables';
 import type { MelodyEvent } from '../types/Robot';
 import { CAST_ROWS } from '../data/songTables';
@@ -252,28 +246,37 @@ export function sungBarsOn(
   seats: ReadonlyMap<string, Seat> = NO_SEATS
 ): Map<string, MelodyEvent[]> {
   const bars = new Map<string, MelodyEvent[]>();
-  const sung = sectionTune(world.worldKey, world.place, world.song, laid.index);
-  if (!sung) return bars;
-  const section = world.song.sections[laid.index];
-  const letter = passLetterOn(sung, section, laid, measure);
-  const changes = letter ? tuneChanges(sung.tune, letter, section.written) : { calm: 0, busy: 0 };
-  const barOf = (id: string): MelodyEvent[] =>
-    tuneBarOn(sung, section, laid, measure, {
-      range: TUNE_OCTAVES,
-      position: positionAtFullness(parts.get(id)?.fullness ?? FULLNESS_AS_WRITTEN, changes.busy, changes.calm),
-      floor: roster.find((robot) => robot.id === id)?.floor ?? 1,
-    });
-  for (const singer of laid.singers) {
-    if (measure < singer.from || measure > singer.to) continue;
-    if (singerPartOn(world, laid, measure, singer) !== 'tune') continue;
-    bars.set(singer.id, barOf(singer.id));
-  }
+  // Who sings the tune on this bar, before any tune is read: most bars of a section that sings nothing end here.
+  const voices = laid.singers
+    .filter((singer) => measure >= singer.from && measure <= singer.to && singerPartOn(world, laid, measure, singer) === 'tune')
+    .map((singer) => singer.id);
   if (laid.singers.length === 0) {
     const lead = groupsOutOn(laid, measure)[0]?.ids.find((id) => {
       const seat = seats.get(id);
       return seat?.role === 'lead' && seat.leadId === id;
     });
-    if (lead !== undefined) bars.set(lead, barOf(lead));
+    if (lead !== undefined) voices.push(lead);
+  }
+  if (voices.length === 0) return bars;
+  const sung = sectionTune(world.worldKey, world.place, world.song, laid.index);
+  if (!sung) return bars;
+  const section = world.song.sections[laid.index];
+  const letter = passLetterOn(sung, section, laid, measure);
+  const changes = letter ? tuneChanges(sung.tune, letter, section.written) : { calm: 0, busy: 0 };
+  for (const id of voices) {
+    // A voice with no part (never one laid in its spell) or no place in the roster (a robot deleted while its section
+    // is laid) has nothing to sing: no default stands in for either.
+    const part = parts.get(id);
+    const robot = roster.find((r) => r.id === id);
+    if (!part || !robot) continue;
+    bars.set(
+      id,
+      tuneBarOn(sung, section, laid, measure, {
+        range: TUNE_OCTAVES,
+        position: positionAtFullness(part.fullness, changes.busy, changes.calm),
+        floor: robot.floor,
+      })
+    );
   }
   return bars;
 }

@@ -414,6 +414,8 @@ describe('the cost (Task 23, spec §5.3)', () => {
     for (let round = 0; round <= MEASURE_ROUNDS; round++) {
       const keep = round > 0; // round 0 warms up
       for (const [i, { measure, at }] of measures.entries()) {
+        // Casting moves no song's length (spec §1.20), so the two openers line up measure for measure.
+        const unpinnedAt = unpinned[i].at;
         let start = performance.now();
         sink += sungRead(measure, at, worldKey, roster, bpmTop, pin).size;
         const took = (performance.now() - start) * 1000;
@@ -434,7 +436,7 @@ describe('the cost (Task 23, spec §5.3)', () => {
           if (keep) times.bars.push((performance.now() - start) * 1000);
         }
         start = performance.now();
-        sink += sungRead(measure, unpinned[i]?.at ?? at, worldKey, roster, bpmTop, undefined).size;
+        sink += sungRead(measure, unpinnedAt, worldKey, roster, bpmTop, undefined).size;
         if (keep) times.none.push((performance.now() - start) * 1000);
       }
     }
@@ -448,7 +450,7 @@ describe('the cost (Task 23, spec §5.3)', () => {
         costRow('under the pin, every measure', times.pinned),
         costRow('under the pin, the measures it sings', times.sung),
         costRow('sungBarsOn alone, the measures it sings', times.bars),
-        costRow('no pin, every measure (what Task 22 added to every read)', times.none),
+        costRow("no pin, every measure (the world's own casting, what every read now costs)", times.none),
       ].join('\n')
     );
   });

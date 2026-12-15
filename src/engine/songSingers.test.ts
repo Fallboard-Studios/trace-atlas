@@ -550,6 +550,15 @@ describe('Task 40: singerPartOn and sungBarsOn on the laid singers', () => {
     }
   });
 
+  it('a singer the roster no longer holds (a robot deleted while its section is laid) has no bar, and no default floor stands in', () => {
+    const without = ROSTER.filter((robot) => robot.id !== 'r2');
+    expect(sungBarsOn(world, CHORUS_TWO, START, AS_WRITTEN, without).size).toBe(0);
+  });
+
+  it('a singer with no part on the bar has no bar, and no default fullness stands in', () => {
+    expect(sungBarsOn(world, CHORUS_TWO, START, heldAt(FULLNESS_AS_WRITTEN, 'r1'), ROSTER).size).toBe(0);
+  });
+
   it("the tune follows the group in front: as written at a fullness of 25, calmer under it and busier over it", () => {
     const at = (fullness: number, measure: number) =>
       sungBarsOn(world, CHORUS_TWO, measure, heldAt(fullness, 'r1', 'r2'), ROSTER).get('r2')!;

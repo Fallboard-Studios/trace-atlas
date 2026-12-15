@@ -672,7 +672,7 @@ const group = (ids: string[], from = 0, to = 15, extra: Record<string, unknown> 
 /** A section laid on `start` for `bars` bars, its groups the group in front first (fullness 25 each at rating 50). */
 const songWith = (groups: ReturnType<typeof group>[], start = 0, bars = 16, extra: Record<string, unknown> = {}) => ({
   songIndex: 0,
-  section: { index: 0, start, bars, hold: 2, map: [50, 50], take: 1, groups, ...extra },
+  section: { index: 0, start, bars, hold: 2, map: [50, 50], take: 1, groups, singers: [], ...extra },
 });
 /** A robot's bus at three quarters of `volume`: a robot behind, with no lift. */
 const behind = (volume = VOLUME) => robotBusGain(volume * BEHIND_VOLUME);

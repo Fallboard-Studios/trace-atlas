@@ -137,7 +137,7 @@ export interface LaidSection {
   take: number;
   /** The groups it has out, the group in front first (HOW_BUSY §1.5). Empty in a gap. */
   groups: LaidGroup[];
-  /** The singers it has out, the main singer first (THE_SINGER Task 34). Empty in a gap, and for now everywhere. */
+  /** The singers it has out, the main singer first (THE_SINGER Task 34). Empty in a gap, and in a world with no freelancer. */
   singers: LaidSinger[];
   /** The ending chorus's kind (docs/specs/THE_CATALOGUE.md §1.10). */
   ending?: 'thin' | 'fade';

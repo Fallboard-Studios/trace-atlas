@@ -11,7 +11,7 @@ import { useActiveLocaleId } from '@/utils/localeHelpers';
 export function useIsSinging(robotId: string): boolean {
   const localeId = useActiveLocaleId();
   return useLocaleStore((s) => {
-    const singers = s.locales[localeId]?.song?.section.singers;
-    return singers?.some((singer) => singer.id === robotId && singer.sings === true) ?? false;
+    const section = s.locales[localeId]?.song?.section;
+    return section !== undefined && section.singers.some((singer) => singer.id === robotId && singer.sings === true);
   });
 }
