@@ -2072,7 +2072,7 @@ From `main` once slice 1 is on it and Gate T has passed.
   admitted the singers, since `outOn` reads them; nothing in the admission changed. `groupFullnessOn` now reads
   `partsAt` with the section's singers left off: a singer's part replaces its robot's, so a singer laid inside a group
   behind would have given that group the group in front's fullness (the criterion's line; the engine lays singers out
-  of the groups, so it is a guard). The report's phone table gains a "Bars the tune singer waits" column beside the
+  of the groups, so it is a guard; **removed in the review, 2026-12-15**, with its world T). The report's phone table gains a "Bars the tune singer waits" column beside the
   group in front's, and an eleventh table, "One, two, three singers out", comes under the old ten. Tests: 6 new in
   `busyRun.test.ts` ("Task 45") on two hand-laid worlds, S (the tune's singer put out at a cap of 4 for three bars,
   two other singers waiting on a fourth, three singers out on one bar) and T (a singer inside a group behind), and the
@@ -2082,6 +2082,9 @@ From `main` once slice 1 is on it and Gate T has passed.
   test titles drop their apostrophes by the repo's rule; `scripts/sketch/howBusy.harness.ts` says "ten tables" and reads
   them by position, so the eleventh breaks nothing, and Task 46 adds it there if the run is to print it). Gates:
   `npm run build:types` clean, `npm run lint` 0 errors (the same 4 warnings), `busyRun.test.ts` 48 passed.
+  **Reviewed again with Tasks 44 to 48 (2026-12-15):** the run counted the groups' robots only, so the singers were
+  missing from "robots out" and the notes a bar; it now counts them (`busyRun.test.ts` 51 passed), and `howBusy` says
+  eleven tables and lists the eleventh.
 
 - [x] **Task 46: the runs: the sweep, the song run, the busy run, the cost**
 
@@ -2112,10 +2115,12 @@ From `main` once slice 1 is on it and Gate T has passed.
   `main`'s to the character, and the breaks' bars and seconds too; the loop and break lines MET; the opener's chorus
   inside 70 s MISSED, as on `main`. The busy run: the spec's lines MET; the tune's singer waits on 75 to 77 % of bars
   at a cap of 4 and 31 to 33 % at 8 (the number the room slice is to bring to none); the busiest bars carry fewer
-  notes (106 to 93 at 100 BPM), put to him at the listen. The cost: the measure's read with singers laid is 26.4 µs
+  notes (106 to 93 at 100 BPM; **withdrawn in the review: the run had left the singers out, and counted, the top
+  bracket is 103**). The cost: the measure's read with singers laid is 26.4 µs
   against 3.2 µs on `main` (once a measure, 0.002 % of one); the step is unchanged. Open, and named there: the
   casting drawn (162 two, 161 three) is not the casting sung (212 two, 111 three), and no bar has three singers out
-  though 111 songs sing three (probably one question, not looked into); the report counts a singer as "never cast";
+  though 111 songs sing three (both answered at Task 47 and 48: the roster's cap, and §1.11's spells); the report
+  counts a singer as "never cast";
   and a robot is out on 3.3 % of bars. Gates: `build:types` and `lint` clean (0 errors, the same 4 warnings); no code
   changed.
 
@@ -3387,20 +3392,18 @@ is the furthest under (4.6 points). Nothing here is put to him but the reading.
 - **The singers out:** one singer on 64.5 % of bars, two on 35.5 %, three on 0.0 % at every tempo. **Answered by
   Task 47:** 111 songs are cast three, yet no bar has three singers out, because the chorus and bridge singers' spells
   never overlap (§1.11): by design, so the third column is always 0 and the report's header says so.
-- **What moved against `main`, from the singers.** Robots out at once: median 9 as before, least 1 (was 2), most 11
-  (was 12); four groups out together on 3.6 % of bars (was 10.6 %), three on 51 % (was 45 %). The group in front's
-  fullness: median 30.5 (was 30.0) and at 25 or over on 68.4 % of bars (was 66.7 %), at 100 BPM. **Notes a bar by
-  bracket at 100 BPM: 20, 40, 63, 86, 93 where `main`'s are 24, 44, 67, 92, 106**, 4 to 13 fewer a bracket and
-  still rising bracket to bracket (the criterion's test). The top bracket loses most (106 to 93, about an eighth).
-  Likely the singers' tune standing in for their robots' own parts, not checked. ~~A fact to put to him at Gate S's
-  listen: the busiest bars carry fewer notes than before.~~ **Withdrawn (review of Tasks 44 to 48, 2026-12-15):** the
-  run counted the groups' robots only, and the singers are out of the groups (Task 37), so their notes and their
-  places in "robots out" were missing from every row above that reads them. `busyRun.ts` now counts each singer out
-  as a robot out and its notes on a bar (the tune's bar for the tune's singer, `sungBarsOn`; its own melody at the group
-  in front's fullness for another). Rerun, Classic: robots out least 2, median 10, most 12 (`main`'s most is 12); notes
-  a bar by bracket at 100 BPM **22, 44, 70, 93, 103** against `main`'s 24, 44, 67, 92, 106, so the top bracket is 3
-  under (about 3 %), the middle three level or over and the criterion MET at every tempo; the phone's waits and the
-  singers-out shares are unchanged. The earlier 93 was the missing count, not a thinner band.
+- **What moved against `main`, from the singers.** Four groups out together on 3.6 % of bars (was 10.6 %), three on
+  51 % (was 45 %): the singers are out of the groups. The group in front's fullness: median 30.5 (was 30.0) and at 25
+  or over on 68.4 % of bars (was 66.7 %), at 100 BPM. **As first run, the busy run counted the groups' robots only**,
+  so the singers (out of the groups since Task 37) were missing from "robots out" (most 11, least 1) and from the
+  notes a bar (**20, 40, 63, 86, 93** at 100 BPM against `main`'s 24, 44, 67, 92, 106), and the run put "the busiest
+  bars carry fewer notes" to him as a fact. **Corrected in the review of Tasks 44 to 48 (2026-12-15):** `busyRun.ts`
+  counts each singer out as a robot out and for its notes on a bar (the tune's bar for the tune's singer,
+  `sungBarsOn`; its own melody at the group in front's fullness for another). Rerun, Classic: robots out least 2,
+  median 10, most 12 (`main`'s: 2, 9, 12); notes a bar by bracket at 100 BPM **22, 44, 70, 93, 103** against `main`'s
+  24, 44, 67, 92, 106, so the top bracket is 3 under (about 3 %) and the middle three level or over; the criterion
+  MET at every tempo; the phone's waits and the singers-out shares are unchanged. Nothing here about the notes is put
+  to him: the band's notes are as they were, the singers' own added.
 - **The cost of a step** (Kryndara 12, 68; the busy run's own harness): 20.2 µs with a rating that moves every bar and
   8.7 µs held as written; 0.027 % and 0.012 % of a 75 ms step at 200 BPM.
 

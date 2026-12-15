@@ -1414,8 +1414,10 @@ register rule is built as written even though the tune no longer needs it.
 - **The song run's report counts a singer as "never cast"** (`tallySongRun` reads the groups' ids only): a counting
   artefact of the report, 162 robots in the 121 worlds, not a missed cast. Song lengths, the break and the always-on
   lines are `main`'s to the character.
-- **The busiest bars carry fewer notes** (106 to 93 at 100 BPM; 4 to 13 fewer in each bracket, still rising): the
-  singers' tune stands in for their robots' own parts. Put to him at Gate S's listen.
+- **The busy run counts the singers** (corrected in the review of Tasks 44 to 48): its first run counted the groups'
+  robots only, and showed the busiest bars with fewer notes (106 to 93 at 100 BPM), which was the singers missing from
+  the count. Counting each singer out as a robot and for its notes, the brackets at 100 BPM are 22, 44, 70, 93, 103
+  against `main`'s 24, 44, 67, 92, 106. Nothing about the notes is put to him at the listen.
 - **The cost:** the measure's read with the singers laid is 26 µs against 3 µs on `main`, once a measure (0.002 % of
   one); the step is unchanged.
 - **Left for later:** the tune's singer waits on 75 to 77 % of bars at the phone's cap of 4 and 31 to 33 % at 8 (the
