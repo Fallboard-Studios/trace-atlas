@@ -982,8 +982,12 @@ from the tick, the engine (`sectionOn` and the chord in `stepNotes`), the start 
   (`?seed=kr1nd4ra&x=12&y=68&debug&pin=section:3,sing:1`). **With `?debug` too, robot `n` wears a red ring in the world** (`Robot.tsx`, `.robot__singer-ring`;
   Crawford, 2026-12-12), so the ear can find it: a dev aid beside the body in its row, clearing the canvas at the
   robot's own body scale, taking no clicks, whether or not the robot is singing that bar. It reads the body's scale and
-  writes nothing to it, so it is no overlay (ROBOT_DESIGN.md's three stand). Without `?debug`, or without `sing:`, no
-  robot wears it.
+  writes nothing to it, so it is no overlay (ROBOT_DESIGN.md's three stand). Without `?debug`, no robot wears it.
+  **With `?debug` alone, no pin, the ring marks every singer the section playing has out** (the laid singers, the tune's
+  or not), so the casting the world drew can be found by eye: the main singer in every section, with the harmony it
+  sings on a fuller pass (§1.17), and the chorus and bridge singers in theirs. It goes when a singer's spell does, and
+  nobody wears it in the break or in a world with no freelancer (Crawford, 2026-12-15). Under `sing:` the pinned robot
+  wears it as above.
 - **`cast:<kind>` casts every song that way** (roadmap 103, its `cast` slice; `one`, `two` or `three`, `pinnedCast`):
   `castingOf` still takes both draws, so no other song's draw moves, and the pin stands in for the first: `drawn` is the
   pin's and `kind` what the freelancers allow of it (`three` is `two` with two freelancers, `one` with one), the second

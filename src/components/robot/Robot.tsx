@@ -95,10 +95,18 @@ export const Robot = memo(function Robot({ robotId }: RobotProps) {
   const companyColor = useLocaleStore((s) => (isCompanyMember
     ? s.locales[localeId]?.companies?.find((c) => c.id === selectedCompanyId)?.color
     : undefined));
-  // The singer's ring (singerRingRadius): with `?debug`, the roster's robot n of `?pin=sing:<n>`, 1 the first, as the
+  // The singer's ring (singerRingRadius), with `?debug` only: every singer the laid section has out, whatever the
+  // casting drew and whether or not it carries the tune that bar (the main singer, a harmony's included, in every
+  // section; the chorus and bridge singers in theirs), and the roster's robot n of `?pin=sing:<n>`, 1 the first, as the
   // engine counts it (AudioEngine's activeWorld reads the same `robots`). A boolean, so no other write re-renders here.
-  const singer = isDebugEnabled() ? pinnedSinger(getSongPin()) : undefined;
-  const isSinger = useLocaleStore((s) => singer !== undefined && s.locales[localeId]?.robots?.[singer - 1]?.id === robotId);
+  const debug = isDebugEnabled();
+  const singer = debug ? pinnedSinger(getSongPin()) : undefined;
+  const isSinger = useLocaleStore(
+    (s) =>
+      debug &&
+      ((singer !== undefined && s.locales[localeId]?.robots?.[singer - 1]?.id === robotId) ||
+        (s.locales[localeId]?.song?.section.singers.some((laid) => laid.id === robotId) ?? false))
+  );
 
   // useGSAP fires before paint (like useLayoutEffect), preventing a single frame at (0,0).
   // Intentionally run this effect only on mount so GSAP owns transforms.
