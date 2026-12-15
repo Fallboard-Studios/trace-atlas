@@ -1894,7 +1894,7 @@ From `main` once slice 1 is on it and Gate T has passed.
 
   **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit. `sungBarsOn(world, laid, measure, parts, roster, seats)` takes the measure's seats (default none); with no singer laid, the first robot of the group in front out on the bar whose seat is a lead naming itself (a fourth member names the first lead and is passed over) has the tune's bar, in `TUNE_OCTAVES` at its own floor, developed by its group's fullness as a singer's is, so its chairs follow it through the registry (Task 21); it is never read where a singer is laid. The octaves are `TUNE_OCTAVES`, not "its own range" as the Description says: Gate T ruled it for every voice. `AudioEngine.ts` computes the seats once in `readOn`, hands them to `sungOnMeasure`, and returns early only with no singer and no seats. Nothing is laid for the lead and nothing is dimmed (Task 42 reads the laid section alone). Tests: `songSingers.test.ts` (one freelancer over 40 places, the sweep of every section, no singer laid, the fullness, a section that sings nothing, the gap, no seats, a docked lead, a fourth member, the fallback not read beside a laid singer) and `AudioEngine.test.ts` (the lead hears the tune and its chair that bar moved along the ladder over m12 to m15; a lead beside a laid singer plays its own melody). Mutants run, each reverted: the first robot of the group in front, lead or not (killed by 4 tests); the engine's early return kept on singers alone (1); the `leadId` clause dropped (1, after the reviewer's nit). **Outside the Files line:** five existing `AudioEngine.test.ts` cases used company-only worlds with no singer laid, which now sing the lead's tune, so each has a freelancer laid as the singer (the Task 33 pair, the HOW_BUSY Task 27 world, the two accents tests). Reviewed twice by `task-reviewer`: approve both times; the first review's nits (the `leadId` clause untested, a blank line, an escaped apostrophe) were fixed. Gates: `npm run build:types` and `npm run lint` clean (0 errors); `songSingers.test.ts` and `AudioEngine.test.ts` pass (661). **Found, not mine:** `AudioEngine.floor.test.ts` has 21 failing cases at Task 40's commit too: its hand-written sections have no `singers` field, which `sungOnMeasure` has read since Task 40; Checkpoint G's full suite is where it is fixed.
 
-- [ ] **Task 42: `src/hooks/useIsSinging.ts` — one boolean from the store**
+- [x] **Task 42: `src/hooks/useIsSinging.ts` — one boolean from the store**
 
   **Description:** `useIsSinging(robotId)`, as `useIsChair` is: true while the section playing
   (`Locale.song.section`) has the robot as a singer that `sings`. It reads the laid section alone, so neither the
@@ -1905,19 +1905,30 @@ From `main` once slice 1 is on it and Gate T has passed.
   playing.
 
   **Acceptance criteria:**
-  - [ ] True for the robot cast for the tune of the section playing; false for any other robot, for a singer out on
+  - [x] True for the robot cast for the tune of the section playing; false for any other robot, for a singer out on
         its own melody, in a section that sings nothing, and with no song.
-  - [ ] It follows the store: when the next section is laid with another singer, the answer changes.
-  - [ ] Mutant: true for every singer out.
+  - [x] It follows the store: when the next section is laid with another singer, the answer changes.
+  - [x] Mutant: true for every singer out.
 
   **Verification:**
-  - [ ] `npx vitest run src/hooks/useIsSinging.test.ts` passes.
+  - [x] `npx vitest run src/hooks/useIsSinging.test.ts` passes.
 
   **Dependencies:** Task 37.
 
   **Files:** `src/hooks/useIsSinging.ts`, `src/hooks/useIsSinging.test.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-14), on `feature/singer-cast`:** built as written, in one commit. `useIsSinging(robotId)` selects the
+  active locale's `song.section.singers` and is true for an entry with that id and `sings`; it reads the laid section
+  alone, as `useIsChair` reads the laid groups, so the lead that sings with no freelancer and a singer on its own
+  melody are not counted, and the selector returns one boolean, so the screen re-renders only when the answer flips.
+  Tests (`useIsSinging.test.ts`, 6): the cast singer is true; a chorus singer on its own melody and a robot that is no
+  singer are false; a section that sings nothing, an empty section, no song and no locale are false; the next section
+  laid with another singer flips both answers, one render each; a battery tick does not re-render. Mutant run,
+  reverted: true for every singer out (the `sings` clause dropped), killed by 3 tests. Reviewed once by
+  `task-reviewer`: approve; its one nit (the §1.12 citation) is right as it stands, so no fix. Gates: `npm run
+  build:types` clean, `npm run lint` 0 errors (4 warnings in files this task did not touch); the new test file passes.
 
 - [ ] **Task 43: `CompositionSections.tsx`, `RobotScreen.tsx`, `src/content/copy/probe.ts` — the dim and its note**
 
