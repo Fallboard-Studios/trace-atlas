@@ -672,12 +672,14 @@ Roadmap 103, the song's singers: spec [docs/specs/THE_SINGER.md](specs/THE_SINGE
 [docs/tasks/THE_SINGER.md](tasks/THE_SINGER.md). Its first slice, `tune`, writes a tune for every verse, chorus and
 bridge of a song, and reads it in bars the engine can play. Its second, `cast`, says who sings it: the world's first
 three freelancers are made able to, each song draws a casting, and the singers are laid beside the groups with spells of
-their own ([Who sings the tune](#who-sings-the-tune)). The words, the cells, the forms, the numbers and how to read and
-strike the sweep are on [the tune sheet](reference/TUNE_SHEET.md); this part says how the pieces fit.
+their own ([Who sings the tune](#who-sings-the-tune)). Its third, `room`, makes room for the voice on top: the group in
+front is held back on the bars the tune sounds in, the tune's singer is lifted over the band, and a phone's few places
+go to the singers first ([Room on a sung bar](#room-on-a-sung-bar)). The words, the cells, the forms, the numbers and
+how to read and strike the sweep are on [the tune sheet](reference/TUNE_SHEET.md); this part says how the pieces fit.
 
-**What is not built yet.** The band making room on a bar the tune sounds in, the singer's level, the harmony and the
-counter-melody are later slices. A song's casting already draws its added part (`join`), and nothing reads it. Every
-robot that is no singer plays as the sections above describe.
+**What is not built yet.** The harmony and the counter-melody are later slices. A song's casting already draws its
+added part (`join`), and nothing reads it. Every robot that is no singer plays as the sections above describe, but for
+the room the group in front gives a sung bar.
 
 ### The grid
 
@@ -831,6 +833,43 @@ it, busier over it, on the pass's own counts from `tuneChanges`, never the singe
   say), with one
   note above them (`probe.composition.singing`, a stand-in line; [UI_SHELL.md](UI_SHELL.md)).
 
+### Room on a sung bar
+
+The band makes room with notes, not volume (spec §1.15; roadmap 103's `room` slice). A song with a voice on top has a
+group in front playing at the fullness the song gave it, and a busy group in front over a tune buries the tune, so on
+the bars the tune sounds in the group in front plays no fuller than it would as written.
+
+- **A sung bar** (`isSungBar(world, laid, measure)`, `songSingers.ts`): a bar in which the section's tune, as written,
+  is still sounding at or after the bar's ninth sixteenth (`SUNG_FROM_STEP`, 9: an event's last sounding sixteenth,
+  `startStep + sixteenths − 1`, is the ninth or later). The tune is read at position 0, in its own octaves and through
+  `tuneBarOn`, so the answer is the song's: the same whoever sings, however they are developed, muted or not, and
+  whatever the group in front's fullness. A landing ends at its chord's middle, so the **breath's bars are the band's**:
+  at a hold of 1 the landing's own bar is not sung (its note ends on the eighth), at a hold of 2 the landing's bar is
+  and the breath's is not, at a hold of 4 the landing's two bars are and the breath's two are not. A section that sings
+  nothing, a gap and a measure outside the section's form have none. Its `laid` is a `Pick` of `index`, `start` and
+  `hold`, so it cannot read the groups, the fullness or the singers.
+- **The hold** (`partsAt(section, measure, sung = false)`, `sectionGroups.ts`): on a sung bar every robot of the group
+  in front (`section.groups[0]`) plays at `FULLNESS_AS_WRITTEN` (25) at the most, the smaller of its own fullness and
+  25, taken after the fade has thinned it and never raised. The groups behind are not held, and `behind`, `own` and
+  `fade` do not move with `sung`: **no gain is written**, so the room is in the notes and the bus levels
+  `takeGroupLevels` writes are the same on both bars. A group on its own melodies in front is held the same way.
+- **One reader** (`partsOn(world, laid, measure)`, `songSingers.ts`): `partsAt(laid, measure, sung)` called with
+  `sung` set to `isSungBar`'s answer on every bar, so a sung bar is held and any other is as it is. The engine's measure read (`readOn`), the `?debug` busy line ([SONG_SYSTEM.md](SONG_SYSTEM.md#seeing-it-the-debug-line))
+  and the busy run's fullness (`groupFullnessOn`, `totalFullnessOn`, `busyRun.ts`) all take their parts from it, so the
+  three cannot read two rules.
+- **The tune is read before the hold.** A singer's part (`singerPartsOn`) keeps the group in front's fullness from
+  before the hold, so the tune follows the group in front as it was, not as held (spec §1.7), and a singer on its own
+  melody is not held either. In a world with no freelancer the lead that sings the tune is read from `partsAt` unheld
+  (`tuneParts` in `AudioEngine.ts`), its chairs following its bar as ever.
+- **The level and the phone** are not here: the tune's singer's lift over the loudest other robot out, the band's 3 dB
+  dip and `?floor=off` are in [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline), and the ranks that put the
+  singers before the group in front on a phone's four are in
+  [the budget's paragraph](AUDIO_SYSTEM.md#audio-load-budget).
+- **What it costs the form.** Under Classic the busy run (`npm run sketch:busy`) reads the group in front at about 24 on
+  a sung bar against 38 on the band's, and the last chorus fuller than the first in 82.5 to 82.7 % of songs with the
+  rule and with or without it to within a song of 399, level with the share before the slice. Its report prints
+  both ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-runs-and-the-gates)).
+
 ### Under the switch
 
 `pin=sing:<n>` makes robot `n` of the roster (in order, 1 the first) the song's one voice: the casting is `one` and its
@@ -954,3 +993,7 @@ The current tests cover:
   - `tuneMaker.test.ts`: the core tones and the rungs, the three draws, each of the nine rules, B and its high point, `formFor`; an idea read on chords, `tuneBar` at a hold of 1, 2 and 4 (every note a slot 0 to 7 inside its bar), the octave shift, the calm and busy changes and the floor; sweeps over hundreds of seeds (`relanded`'s cases are here too)
   - `songSingers.test.ts`: `songTunes` (the streams, the cells chained), `sectionTune` for every case on the sheet, `tuneBarOn`, `sungBarsOn` under the pin and with none; the 121-world grid read at each hold
   - `melodyRegistry.test.ts`, the sung bar: played first, a chair following it, a Click Track robot playing the click, an empty bar playing nothing; `AudioEngine.test.ts`, "a sung bar under the pin": the measure's read carries it and a sung note is pitched on its own measure's chord
+- Room (roadmap 103, the `room` slice)
+  - `songSingers.test.ts`: `isSungBar` at a hold of 1, 2 and 4 (the landing's bar, the breath's), a section that sings nothing and the gap, and an answer that does not move with who is cast; `partsOn` on a sung bar and on the breath's
+  - `sectionGroups.test.ts`, "partsAt on a sung bar": the group in front at 25 or under, a group behind with its own, a fullness under 25 not raised, `behind`, `own` and `fade` unchanged, a singer's part from before the hold
+  - `AudioEngine.test.ts`, "the group in front makes room on a sung bar": the measure's read holds the group in front on a sung bar and not on the breath's, writes no bus gain for it, and the tune keeps the fullness from before the hold; `hudLines.test.ts` the busy line's `room` mark and the sings line; `busyRun.test.ts` the sung rows and the last chorus with and without the rule

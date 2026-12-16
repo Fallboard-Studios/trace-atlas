@@ -14,9 +14,9 @@ import { GLOBAL_LFO_TARGET_IDS, type RobotLfoTargetId } from '../types/lfo';
 import { ROBOT_SENDS, isRoomSendKey, recordByEngineKey, robotSendLevels, type SendEngineKey } from '../data/robotSends';
 import { stepInPalette } from './harmonySystem';
 import { chordAt, songOf, songPlace, stepSong } from './songForm';
-import { sungBarsOn } from './songSingers';
+import { partsOn, sungBarsOn } from './songSingers';
 import { developmentOptionsOf } from './melodyDevelopment';
-import type { SongState } from '../types/song';
+import type { Song, SongState } from '../types/song';
 import { resetBeatClock, initBeatClock, positionAt, getTickSeconds, type MusicPosition } from './beatClock';
 import { MIN_LEAD, MAX_POLYPHONY, FILTER_RAMP_SECONDS, PERFORMANCE_MIN, PERFORMANCE_MAX, HUMANIZE_MIN_MS, HUMANIZE_MAX_MS, MIN_SOUNDING_SECONDS, CUT_RELEASE_SECONDS, NOTE_LATENCY_MAX_SECONDS, STATION_FADE_RECOVER_SECONDS, DEFAULT_NOTE_OCTAVE, JOURNEY_BUSY_ACCENT_GAIN, JOURNEY_BUSY_LENGTH_CUT, JOURNEY_CALM_VELOCITY_CUT } from '../constants';
 import { emitRobotNote, getNotePreviewSeconds, hasRobotNoteListener } from './noteEvents';
@@ -28,17 +28,21 @@ import {
   clearBusLifts,
   dropGroupLevels,
   dropSeatLifts,
+  dropSingerLifts,
   groupLevelOf,
   liftOf,
+  singerRoomOf,
   songShareOf,
   takeFloorLifts,
   takeGroupLevels,
   takeSeatLifts,
+  takeSingerLifts,
+  takeSingerRoom,
   takeSongShare,
 } from './audioEngine/busLifts';
 import { entriesForStep, hasRegisteredMelodies, registerMelody, registeredEvents, sungBarOf, unregisterMelody, type SungBar } from './audioEngine/melodyRegistry';
 import { seatsAt, type Seat } from './companySeats';
-import { ownIds, partsAt, songShareOn, type Part } from './sectionGroups';
+import { outOn, ownIds, partsAt, singersOutOn, songShareOn, type Part } from './sectionGroups';
 import { currentSongBands, getBand } from '../data/bands/loadingContext';
 
 import { getRef } from '../utils/refs';
@@ -61,8 +65,7 @@ import {
   type BusFilter,
   type BusFilterContext,
 } from './audioEngine/busFilter';
-import { HIGHLIGHT_DIP_GAIN, SINGER_ROOM_DIP_GAIN, robotBusGain } from './audioEngine/headroom';
-import { pinnedSinger } from './songPin';
+import { HIGHLIGHT_DIP_GAIN, robotBusGain } from './audioEngine/headroom';
 import { getToneCtor, toneHasWebAudio, makeStubPanner, makeStubGain, makeStubFilter, type MinimalToneNode, type ModulationTarget } from './audioEngine/toneHelpers';
 import { createCompositeVoice, type CompositeVoice } from './audioEngine/compositeVoice';
 import { disposeVoiceNodes, rampOrSet, rampOver, type RampableParam, type VoiceEntry } from './audioEngine/voiceEntry';
@@ -269,26 +272,15 @@ function continueStationFade(robotId: string, busGain: Tone.Gain): void {
  *  (docs/specs/HOW_BUSY.md §1.9, §1.10; groupLevelOf) reads the Volume position at BEHIND_VOLUME for a group behind,
  *  before the taper, and multiplies in a fading group's share; the stored Volume and its slider do not move. The
  *  song's share (docs/specs/THE_CATALOGUE.md §1.12, A14; songShareOf) multiplies in on every bus alike, a robot in a
- *  laid group or not: a master fade sinks them all, and the master gain stays the Volume control's. Under the dev
- *  server's `?pin=sing:<n>` every robot but the singer is dipped by `SINGER_ROOM_DIP_GAIN` too (singerRoomOf). Every
- *  bus-gain write goes through it. */
+ *  laid group or not: a master fade sinks them all, and the master gain stays the Volume control's. While the laid
+ *  section's singer sings the tune every robot but the singer is dipped by `SINGER_ROOM_DIP_GAIN` too (the singer's
+ *  room, busLifts.ts `singerRoomOf`). Every bus-gain write goes through it. */
 function busGainTarget(robotId: string, masterVolume: number): number {
   const underHighlight = highlightedLive.size > 0 && !highlightedLive.has(robotId) ? HIGHLIGHT_DIP_GAIN : 1;
   const level = groupLevelOf(robotId);
   const share = level.share * songShareOf();
   return robotBusGain(masterVolume * level.volume) * share * underHighlight * singerRoomOf(robotId) * liftOf(robotId)
     * stationFadeFactor(robotId);
-}
-
-/** The singer's room (headroom.ts SINGER_ROOM_DIP_DB; Crawford, 2026-12-12, before Gate T): under `?pin=sing:<n>` that
- *  names a robot of the active world's roster (1 the first, as sungOnMeasure counts it), every other robot, companies
- *  and freelancers alike, is dipped by `SINGER_ROOM_DIP_GAIN`; the singer, and every robot with no such pin, by
- *  nothing. The pin is read at boot and the roster is fixed, so the dip holds for the session and never steps. */
-function singerRoomOf(robotId: string): number {
-  const n = pinnedSinger(getSongPin());
-  if (n === undefined) return 1;
-  const singer = activeWorld().roster[n - 1];
-  return singer && singer.id !== robotId ? SINGER_ROOM_DIP_GAIN : 1;
 }
 
 /**
@@ -314,6 +306,7 @@ function takeBusLifts(world: () => ActiveWorld, at: MusicPosition): ReadonlyMap<
   const floorOff = isFloorOff();
   if (floorOff) {
     for (const robotId of dropSeatLifts()) moved.set(robotId, false);
+    for (const robotId of dropSingerLifts()) moved.set(robotId, false);
     for (const robotId of dropGroupLevels()) moved.set(robotId, false);
   }
   if (compositeVoices.size === 0 || !hasRegisteredMelodies()) return moved;
@@ -325,14 +318,23 @@ function takeBusLifts(world: () => ActiveWorld, at: MusicPosition): ReadonlyMap<
     return moved;
   }
   const { roster } = read;
-  const { seats, parts, share } = readOn(at.measure, read);
+  const { seats, parts, share, tune } = readOn(at.measure, read);
   const unfaded = [...compositeVoices.keys()].filter((robotId) => !stationFades.has(robotId));
+  const voiced = (id: string) => compositeVoices.has(id);
   if (!floorOff) {
     for (const [robotId, first] of takeFloorLifts(unfaded, roster)) moved.set(robotId, first);
-    for (const robotId of takeSeatLifts(at.measure, roster, seats, (id) => compositeVoices.has(id))) {
+    for (const robotId of takeSeatLifts(at.measure, roster, seats, voiced)) {
+      if (!moved.has(robotId)) moved.set(robotId, false);
+    }
+    // After the leads', so every other robot is read with the lift it has.
+    for (const robotId of takeSingerLifts(at.measure, roster, tune?.singer, tune?.out ?? [], voiced)) {
       if (!moved.has(robotId)) moved.set(robotId, false);
     }
     for (const [robotId, first] of takeGroupLevels(at, parts)) moved.set(robotId, first || (moved.get(robotId) ?? false));
+  }
+  // The singer's room is the band's, not a lift: it stays under `?floor=off`. When it moves, every bus it reaches is written.
+  for (const robotId of takeSingerRoom(tune?.singer, unfaded)) {
+    if (!moved.has(robotId)) moved.set(robotId, false);
   }
   const shareMove = takeSongShare(at, share);
   if (shareMove !== 'held') {
@@ -360,7 +362,7 @@ function writeBusLifts(moved: ReadonlyMap<string, boolean>, time: number): void 
       if (first && typeof gain.setValueAtTime === 'function') gain.setValueAtTime(target, time);
       else writeBusGain(robotId, entry, target, VOLUME_RAMP_SECONDS, time);
     } catch (err) {
-      devWarn('[AudioEngine] the floor lift failed', err);
+      devWarn('[AudioEngine] the bus lift write failed', err);
     }
   }
 }
@@ -981,6 +983,10 @@ export interface MeasureRead {
   place: number;
   share: readonly [number, number];
   sung: ReadonlyMap<string, SungBar>;
+  /** The laid singer that sings the tune on the bar and the robots out on it (THE_SINGER §1.16): the bus's lift and the
+   *  room the others give it. None where no laid singer sings it: a section that sings nothing, a world with no
+   *  freelancer (its lead sings, and has the lead's lift), the gap. */
+  tune: { singer: string; out: readonly string[] } | undefined;
 }
 
 /** The song's share with no song: every bus at its level. */
@@ -1014,12 +1020,12 @@ function sungOnMeasure(
   measure: number,
   at: SongState,
   place: number,
+  song: Song,
   parts: ReadonlyMap<string, Part>,
   seats: ReadonlyMap<string, Seat>,
   world: ActiveWorld
 ): ReadonlyMap<string, SungBar> {
   if (at.section.singers.length === 0 && seats.size === 0) return NO_SUNG;
-  const song = songOf(world.worldKey, at.songIndex, getSongPin(), currentSongBands());
   const bpmTop = getBand('bpm').max;
   const roster = world.roster.map((robot) => ({
     id: robot.id,
@@ -1051,16 +1057,26 @@ function readOn(measure: number, world: ActiveWorld): MeasureRead {
   if (!read) {
     const at = sectionOn(measure, world);
     const place = at ? songPlace(world.worldKey, at.songIndex) : 0;
-    const parts = at ? partsAt(at.section, measure) : NO_PARTS;
+    // The song as the chords read it: the room rule needs its tune to know a sung bar (THE_SINGER §1.15).
+    const song = at ? songOf(world.worldKey, at.songIndex, getSongPin(), currentSongBands()) : undefined;
+    // Every robot's part with the room rule applied: the group in front held to as written on a sung bar, no gain written.
+    const parts = at && song ? partsOn({ worldKey: world.worldKey, place, song }, at.section, measure) : NO_PARTS;
     // A group behind laid on its members' own melodies has no seats (HOW_BUSY §1.8, Task 27).
     const seats = seatsAt(world.roster, at ? ownIds(at.section) : undefined);
+    // The tune follows the group in front's fullness from before the hold (§1.7). A laid singer's part already does;
+    // with none laid the lead that sings is of the group in front, whose part is held, so its tune reads the open one.
+    const tuneParts = at && at.section.singers.length === 0 ? partsAt(at.section, measure) : parts;
+    // The singers' bars are developed by the parts' fullness (THE_SINGER Task 40); with none laid, the first lead sings (Task 41).
+    const sung = at && song ? sungOnMeasure(measure, at, place, song, tuneParts, seats, world) : NO_SUNG;
+    // The laid singer whose bar is on the measure is the one that sings the tune (singerPartOn), out on it.
+    const singer = at ? singersOutOn(at.section, measure).find((s) => sung.has(s.id))?.id : undefined;
     read = {
       seats,
       parts,
       place,
       share: at ? songShareOn(at.section, measure) : FULL_SHARE,
-      // The singers' bars are developed by the parts' fullness (THE_SINGER Task 40); with none laid, the first lead sings (Task 41).
-      sung: at ? sungOnMeasure(measure, at, place, parts, seats, world) : NO_SUNG,
+      sung,
+      tune: at && singer !== undefined ? { singer, out: outOn(at.section, measure) } : undefined,
     };
     if (readsForMeasure.size >= READS_KEPT) readsForMeasure.delete(readsForMeasure.keys().next().value!);
     readsForMeasure.set(measure, read);

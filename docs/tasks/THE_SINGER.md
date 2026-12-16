@@ -2230,7 +2230,7 @@ From `main` once slice 2 is on it.
 
 ## Phase 9: Room, level, the phone
 
-- [ ] **Task 49: `songSingers.ts` — a sung bar**
+- [x] **Task 49: `songSingers.ts` — a sung bar**
 
   **Description:** `isSungBar(world, laid, measure)`: whether the section's tune, as written, is still sounding at
   or after the bar's ninth sixteenth (spec §1.15). It reads the tune at position 0 through `tuneBarOn`, so the answer
@@ -2241,15 +2241,15 @@ From `main` once slice 2 is on it.
   breath's is not.
 
   **Acceptance criteria:**
-  - [ ] At a hold of 1 a bar with a note sounding on its ninth sixteenth or later is a sung bar, and the landing's
+  - [x] At a hold of 1 a bar with a note sounding on its ninth sixteenth or later is a sung bar, and the landing's
         bar is not (its note ends on the eighth). At a hold of 2 the landing's bar is one and the breath's is not.
         At a hold of 4 the landing's two bars are and the breath's two are not.
-  - [ ] A section that sings nothing has none; the gap has none.
-  - [ ] The answer does not move with the group in front's fullness or with who is cast.
-  - [ ] Mutant: a bar read as sung wherever a note starts in it (the landing's bar at a hold of 1).
+  - [x] A section that sings nothing has none; the gap has none.
+  - [x] The answer does not move with the group in front's fullness or with who is cast.
+  - [x] Mutant: a bar read as sung wherever a note starts in it (the landing's bar at a hold of 1).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songSingers.test.ts` passes.
+  - [x] `npx vitest run src/engine/songSingers.test.ts` passes.
 
   **Dependencies:** None (slice 2 merged).
 
@@ -2257,7 +2257,17 @@ From `main` once slice 2 is on it.
 
   **Estimated scope:** S
 
-- [ ] **Task 50: `sectionGroups.ts`, `songSingers.ts` — `partsAt` holds the group in front; `partsOn`**
+  **Done (2026-12-15), on `feature/singer-room`:** built as written; 7 tests in `songSingers.test.ts` ("Task 49:
+  isSungBar"), the one named mutant run and killed (a bar sung wherever a note starts in it: the hold-1 landing bar
+  test and the hold-1 pattern test both fail). `isSungBar(world, laid, measure)` reads `sectionTune` and `tuneBarOn`
+  with no singer (position 0, the tune's own octaves) and is true when an event's last sounding sixteenth,
+  `startStep + sixteenths - 1`, is the ninth or later (`SUNG_FROM_STEP`). Its `laid` is `Pick<'index' | 'start' |
+  'hold'>`, so it cannot read groups, fullness or singers: "does not move with who is cast" is held by the type, and
+  the test says so. Nothing calls it yet (Task 50). Reviewed twice by `task-reviewer`: approve both times; the first
+  review's nit (the comment above the cast test) taken, the rest left. `npm run lint` 0 errors (the same 4 warnings)
+  and `npm run build:types` clean. Prettier flags both files on `main` too (not run by lint), so not touched here.
+
+- [x] **Task 50: `sectionGroups.ts`, `songSingers.ts` — `partsAt` holds the group in front; `partsOn`**
 
   **Description:** `partsAt(section, measure, sung = false)`: on a sung bar every robot of the group in front plays
   at `FULLNESS_AS_WRITTEN` (25) at the most: the smaller of its own fullness and 25, never raised. The groups behind
@@ -2271,15 +2281,15 @@ From `main` once slice 2 is on it.
   fullness of 25 or under.
 
   **Acceptance criteria:**
-  - [ ] With `sung`, every robot of the group in front has a fullness of 25 or under and every robot of a group
+  - [x] With `sung`, every robot of the group in front has a fullness of 25 or under and every robot of a group
         behind has its own; without it everyone has its own; a fullness already under 25 is not raised.
-  - [ ] A singer's part has the group in front's fullness from before the hold, on a sung bar too.
-  - [ ] `behind`, `own` and `fade` are the same with and without `sung`.
-  - [ ] `partsOn` is `partsAt(laid, measure, true)` on a sung bar and `partsAt(laid, measure)` on any other.
-  - [ ] Mutants (spec): every group held; the breath's bar held; a fullness under 25 lifted to it.
+  - [x] A singer's part has the group in front's fullness from before the hold, on a sung bar too.
+  - [x] `behind`, `own` and `fade` are the same with and without `sung`.
+  - [x] `partsOn` is `partsAt(laid, measure, true)` on a sung bar and `partsAt(laid, measure)` on any other.
+  - [x] Mutants (spec): every group held; the breath's bar held; a fullness under 25 lifted to it.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/sectionGroups.test.ts src/engine/songSingers.test.ts` passes.
+  - [x] `npx vitest run src/engine/sectionGroups.test.ts src/engine/songSingers.test.ts` passes.
 
   **Dependencies:** Task 49.
 
@@ -2288,7 +2298,18 @@ From `main` once slice 2 is on it.
 
   **Estimated scope:** S
 
-- [ ] **Task 51: `AudioEngine.ts`, `hudLines.ts`, `busyRun.ts` — the three readers on one rule; the room mark**
+  **Done (2026-12-15), on `feature/singer-room`:** built as written; 9 tests in `sectionGroups.test.ts` ("partsAt on
+  a sung bar") and 4 in `songSingers.test.ts` ("Task 50: partsOn"), 218 pass across the two files. The three named
+  mutants run and killed (every group held: the held-to-25 test and the group-behind `partsOn` test; the breath's bar
+  held: the `partsOn` pair and the intro test; a fullness under 25 lifted to it: the quiet-section test). The held
+  fullness is `Math.min(fullness, FULLNESS_AS_WRITTEN)` on group 0 only, taken after the fade has thinned it, and
+  `singerPartsOn` still reads the unheld share, so a singer follows the group in front from before the hold.
+  `partsOn(world, laid, measure)` is `partsAt(laid, measure, isSungBar(...))`. Nothing calls either yet (Task 51).
+  Reviewed once by `task-reviewer`: approve, no must fix; its three nits left (a test that restates the expression,
+  the literal 25 in `sectionGroups.test.ts` as that file pins Crawford's numbers, an intro test that relies on Task 49).
+  `npm run lint` 0 errors (the same 4 warnings) and `npm run build:types` clean.
+
+- [x] **Task 51: `AudioEngine.ts`, `hudLines.ts`, `busyRun.ts` — the three readers on one rule; the room mark**
 
   **Description:** The engine's measure read (`readOn`), the `?debug` busy line and the busy run's fullness read
   take their parts from `partsOn` in place of `partsAt`. The busy line marks the group in front on every sung bar,
@@ -2301,27 +2322,49 @@ From `main` once slice 2 is on it.
   sung bar and not on the breath's.
 
   **Acceptance criteria:**
-  - [ ] `AudioEngine.test.ts`: on a sung bar the measure's read has the group in front at 25 or under, and on the
+  - [x] `AudioEngine.test.ts`: on a sung bar the measure's read has the group in front at 25 or under, and on the
         breath's bar at its own; no bus gain is written for it (the levels `takeGroupLevels` writes are the same on
         both bars).
-  - [ ] `hudLines.test.ts`: `room` after the group in front's number on a sung bar, on no other group, and on no
+  - [x] `hudLines.test.ts`: `room` after the group in front's number on a sung bar, on no other group, and on no
         bar of the breath or of a section that sings nothing.
-  - [ ] `busyRun.test.ts`: the run's fullness on a sung bar is the engine's.
-  - [ ] A tune over a group in front at 60 is as busy on a sung bar as the same fullness makes it anywhere.
-  - [ ] The song files pass, each moved pin named.
+  - [x] `busyRun.test.ts`: the run's fullness on a sung bar is the engine's.
+  - [x] A tune over a group in front at 60 is as busy on a sung bar as the same fullness makes it anywhere.
+  - [x] The song files pass, each moved pin named.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/AudioEngine.test.ts src/components/debug/hudLines.test.ts
+  - [x] `npx vitest run src/engine/AudioEngine.test.ts src/components/debug/hudLines.test.ts
         src/systems/busyRun.test.ts` passes; the song files pass.
 
   **Dependencies:** Task 50.
 
   **Files:** `src/engine/AudioEngine.ts`, `src/engine/AudioEngine.test.ts`, `src/components/debug/hudLines.ts`,
-  `src/components/debug/hudLines.test.ts`, `src/systems/busyRun.ts`, `src/systems/busyRun.test.ts`
+  `src/components/debug/hudLines.test.ts`, `src/systems/busyRun.ts`, `src/systems/busyRun.test.ts`, and, for the
+  empty-roles guard below, `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`
 
   **Estimated scope:** M (three call sites and one mark; the pins)
 
-- [ ] **Task 52: `loudnessFloor.ts`, `headroom.ts` — `singerLiftDb`, `SINGER_MARGIN_DB`**
+  **Done (2026-12-15), on `feature/singer-room`:** built as written, plus one guard. `readOn` takes its parts from
+  `partsOn`; the tune keeps the group in front's fullness from before the hold: a laid singer's part already is
+  (`singerPartsOn`), and with none laid the lead that sings reads `partsAt` unheld (`tuneParts`; the Task 41 test kills
+  the mutant that reads the held parts). `songOf` moved from `sungOnMeasure` into `readOn` so the room rule and the
+  tune share it (it is memoised). The busy line marks `group === section.groups[0]` ` room` on a sung bar through
+  `partsOn`, with no coordinates a bar is the band's. `groupFullnessOn` and `totalFullnessOn` in `busyRun.ts` take the
+  song's `SungWorld`. Tests: 3 in `AudioEngine.test.ts` ("the group in front makes room on a sung bar"), 1 for the tune at
+  60, 6 in `hudLines.test.ts`, 3 in `busyRun.test.ts`, 2 in `songSingers.test.ts`. Mutants run and killed: every group
+  marked, the mark on every bar (HUD), the lead's tune read from the held parts (engine); the engine and the run without
+  `partsOn` failed RED first. **The guard:** `songTunes` writes no tune for a type whose written progression has no roles
+  (a hand-laid song's; the tune maker threw on it now that the run reads tunes), two tests; real songs never have one.
+  **Pins moved, old to new:** `hudLines.test.ts` busy-line fixtures, `AudioEngine.test.ts` Task 25 fixtures
+  (`songWith`) and `busyRun.test.ts` fixtures moved to the song's first section that sings nothing, so they still pin the
+  fullness arithmetic; the Task 25 `fullnessOf` and the Task 30 `expectAgreed` oracles now read `partsAt` held on
+  `isSungBar`; Task 30's "thins on 111" reads the written parts (bar 110 is held to 25). `busyRun.test.ts` (world S):
+  without singers `[4,10,10]`, `[4,24,24]` to `[4,8,10]`, `[4,16,24]`; on their own melodies `[4,15,15]`, `[4,30,42]` to
+  `[4,13,15]`, `[4,22,36]`; the tune singer's verse row now sums 4 notes a robot on a sung bar. No other song file moved
+  (15 files, 1,726 tests pass). Reviewed once by `task-reviewer`: approve, no must fix; its nits taken: the Files line
+  (above); `songOf` is memoised; the song files were run in full. `npm run lint` 0 errors (the same 4 warnings) and
+  `npm run build:types` clean.
+
+- [x] **Task 52: `loudnessFloor.ts`, `headroom.ts` — `singerLiftDb`, `SINGER_MARGIN_DB`**
 
   **Description:** `singerLiftDb(singerLevel, otherLevels, floorLift)`, in `leadLiftDb`'s shape, pure: the lift that
   puts the tune's singer `SINGER_MARGIN_DB` (3 dB, new in `headroom.ts`) over the loudest of the other robots out,
@@ -2332,13 +2375,13 @@ From `main` once slice 2 is on it.
   lifted 5 dB.
 
   **Acceptance criteria:**
-  - [ ] The lift puts the singer 3 dB over the loudest of the others; a singer already 3 dB over them keeps its
+  - [x] The lift puts the singer 3 dB over the loudest of the others; a singer already 3 dB over them keeps its
         floor lift; with nobody else out, its floor lift.
-  - [ ] Never under the floor lift; never over 12 dB.
-  - [ ] Mutants (spec): the margin over the quietest; the cap dropped.
+  - [x] Never under the floor lift; never over 12 dB.
+  - [x] Mutants (spec): the margin over the quietest; the cap dropped.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/loudnessFloor.test.ts` passes.
+  - [x] `npx vitest run src/engine/loudnessFloor.test.ts` passes.
 
   **Dependencies:** None.
 
@@ -2347,7 +2390,19 @@ From `main` once slice 2 is on it.
 
   **Estimated scope:** S
 
-- [ ] **Task 53: `busLifts.ts`, `AudioEngine.ts` — `takeSingerLifts`, `liftOf`, `?floor=off`**
+  **Done (2026-12-15), on `feature/singer-room`:** built as written; `singerLiftDb(singerLevel, otherLevels,
+  floorLift)` is `leadLiftDb`'s shape with `SINGER_MARGIN_DB` (3, new in `headroom.ts`, its own number beside
+  `SEAT_LEAD_MARGIN_DB`). 10 tests in `loudnessFloor.test.ts` ("singerLiftDb: the tune's singer over the loudest other
+  robot out"): the RED case (2 dB under, lifted 5), the margin over the loudest in either order, the floor lift kept
+  when already 3 dB over and with nobody else out, the larger of the two lifts, the cap (a floor lift over it
+  included), and NaN and −Infinity on each argument. 2 mutants run and both killed (the margin over the quietest
+  other, 4 tests fail; the cap dropped, 2 fail). The third mutant, the singer counted among the others, is Task 53's
+  engine call and is pinned there. No caller yet. `npx vitest run src/engine/loudnessFloor.test.ts` 25 passed;
+  `npm run lint` 0 errors (the same 4 warnings) and `npm run build:types` clean. Reviewed once by `task-reviewer`:
+  approve, no must fix; three nits, none taken (the constant pin matches `leadLiftDb`'s test; the import line is
+  over 100 characters as its neighbour already was; the ticks are this edit).
+
+- [x] **Task 53: `busLifts.ts`, `AudioEngine.ts` — `takeSingerLifts`, `liftOf`, `?floor=off`**
 
   **Description:** `takeSingerLifts`: once a measure, after the leads' lifts (`takeSeatLifts`), so every other robot
   is read with the lift it has: for the laid section's singer that `sings`, out on the bar, `singerLiftDb` over
@@ -2365,18 +2420,18 @@ From `main` once slice 2 is on it.
   loudest other robot out, a lifted lead counted with its lift.
 
   **Acceptance criteria:**
-  - [ ] The tune's singer is 3 dB over the loudest other robot out, each read with the lift it has; a singer on its
+  - [x] The tune's singer is 3 dB over the loudest other robot out, each read with the lift it has; a singer on its
         own melody has its floor lift alone.
-  - [ ] `liftOf` answers the singer's lift first; it is worked out once a measure; a change of Volume moves nothing.
-  - [ ] On the measure after its section ends the old singer's lift is gone.
-  - [ ] `AudioEngine.test.ts`: under `?floor=off` the singer's bus target is as with no lift.
-  - [ ] Mutants: the singer counted among the others (spec); the lift kept past the section.
-  - [ ] The band's dip is read from the laid section's singer, not the pin: every other robot is `SINGER_ROOM_DIP_DB`
+  - [x] `liftOf` answers the singer's lift first; it is worked out once a measure; a change of Volume moves nothing.
+  - [x] On the measure after its section ends the old singer's lift is gone.
+  - [x] `AudioEngine.test.ts`: under `?floor=off` the singer's bus target is as with no lift.
+  - [x] Mutants: the singer counted among the others (spec); the lift kept past the section.
+  - [x] The band's dip is read from the laid section's singer, not the pin: every other robot is `SINGER_ROOM_DIP_DB`
         down on the bars its singer sings the tune and not on others; with no singer singing nobody is dipped; its
         cases in `AudioEngine.floor.test.ts` and its lines in the docs say so.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/audioEngine/busLifts.test.ts src/engine/AudioEngine.test.ts
+  - [x] `npx vitest run src/engine/audioEngine/busLifts.test.ts src/engine/AudioEngine.test.ts
         src/engine/AudioEngine.floor.test.ts` passes.
 
   **Dependencies:** Task 52.
@@ -2387,7 +2442,32 @@ From `main` once slice 2 is on it.
 
   **Estimated scope:** M
 
-- [ ] **Task 54: `audioBudget.ts`, `audioBudgetSystem.ts`, `busyRun.ts` — the budget's ranks**
+  **Done (2026-12-15), on `feature/singer-room`:** built as written. **His ruling (2026-12-15): the lift is worked out
+  against the others before their dip** ("before the dip is fine"), so the singer sits 3 dB over the others as they
+  are and the dip then takes them 3 dB further down. `takeSingerLifts(measure, roster, singerId, outIds, voiced)` in
+  `busLifts.ts`, once a measure after `takeSeatLifts`, reads each other robot out at its voice level and its lead or
+  floor lift (`singerLiftDb`); `liftOf` answers the singer's lift, then the lead's, then the floor's; `dropSingerLifts`
+  joins the others under `?floor=off`. The band's dip is `singerRoomOf` and `takeSingerRoom(singerId, robotIds)` in
+  `busLifts.ts` (not `headroom.ts`: the constants were there already), read from `MeasureRead.tune`, the laid singer
+  whose bar is sung on the measure, never from the pin; it hands back the robots whose share moved, so each bus is
+  written once, and it stays under `?floor=off` (it is the band's, not a lift). The old pin-reading `singerRoomOf` in
+  `AudioEngine.ts` is gone. Tests: 17 new in `busLifts.test.ts` (the lift and the room), 8 in `AudioEngine.floor.test.ts`
+  ("the tune's singer: its lift and the room the others give it"), which replace the six pin-based dip cases there.
+  Mutants run and killed: the singer counted among the others, the lift kept past its section, and the singer's lift
+  not dropped under `?floor=off`. **Pins moved, old to new:** `AudioEngine.test.ts`, the Task 39 singer case: the
+  non-singing singer's bus `robotBusGain(VOLUME * BEHIND_VOLUME)` to that times `SINGER_ROOM_DIP_GAIN`, and the tune's
+  singer's `= robotBusGain(VOLUME)` to above it (it is lifted); the A19 case: a1's bus on bars 137 and 138 read over
+  `robotBusGain(VOLUME) * SINGER_ROOM_DIP_GAIN` (its +3 dB lead lift and the −3 dB dip had made it exactly its Volume).
+  No other file moved (the song and engine files, 697 + 412 tests, pass). Reviewed three times by `task-reviewer`:
+  approve; then one must fix, real: the others were read through `liftOf`, which answers the last measure's singer
+  lift first, so a new singer sat 3 dB too loud (a test failed RED by exactly 3 dB; the others are now read at the
+  lead's or floor lift); its nits taken: a weak assertion tightened, a missing space. Not taken: `roomSinger` stays set
+  for a tick when a step returns early (no voices, no melodies), where nothing sounds. The third review was not run
+  (his instruction: do not loop). Docs: `AUDIO_SYSTEM.md` (the room, the singer's lift, the order and `?floor=off`) and
+  `SONG_SYSTEM.md` (the dip under `sing:<n>`). `npm run lint` 0 errors (the same 4 warnings) and `npm run build:types`
+  clean.
+
+- [x] **Task 54: `audioBudget.ts`, `audioBudgetSystem.ts`, `busyRun.ts` — the budget's ranks**
 
   **Description:** `reconcileSounding` has one rank for the group in front, a set, so an order inside it cannot be
   said (Open Question 22). Two ranks are added over it: the tune's singer, then the other singers out.
@@ -2400,16 +2480,16 @@ From `main` once slice 2 is on it.
   the group in front.
 
   **Acceptance criteria:**
-  - [ ] `audioBudgetSystem.test.ts`: with four robots allowed the tune's singer is admitted first, then the other
+  - [x] `audioBudgetSystem.test.ts`: with four robots allowed the tune's singer is admitted first, then the other
         singers out, then the group in front; Solo and Highlight still come before all three; with no singer the
         front rank is the group in front, as today.
-  - [ ] A tune's singer that arrives when four are sounding takes the place of the newest robot of the lowest rank,
+  - [x] A tune's singer that arrives when four are sounding takes the place of the newest robot of the lowest rank,
         on that measure.
-  - [ ] `busyRun.test.ts`: on a fixture world the phone has no frame without the tune's singer.
-  - [ ] Mutant (spec): the singers placed after the group in front.
+  - [x] `busyRun.test.ts`: on a fixture world the phone has no frame without the tune's singer.
+  - [x] Mutant (spec): the singers placed after the group in front.
 
   **Verification:**
-  - [ ] `npx vitest run src/utils/audioBudget.test.ts src/systems/audioBudgetSystem.test.ts
+  - [x] `npx vitest run src/utils/audioBudget.test.ts src/systems/audioBudgetSystem.test.ts
         src/systems/busyRun.test.ts` passes.
 
   **Dependencies:** None (slice 2 merged).
@@ -2419,7 +2499,27 @@ From `main` once slice 2 is on it.
 
   **Estimated scope:** M (two ranks; two call sites of a line each)
 
-- [ ] **Task 55: `hudLines.ts` — the sings line**
+  **Done (2026-12-15), on `feature/singer-room`:** built as written. `AdmissionRanks` gains `tuneIds` and `singerIds`;
+  `reconcileSounding` ranks Solo, Highlight, the tune's singer, the other singers, the group in front, Auto (six rank
+  constants; the admit order and the eviction order both follow them). `audioBudgetSystem.ts` hands both from the laid
+  section's singers (`activeSingerRanks`: the one that `sings`, then the rest) and the signature carries them, so the
+  tick that lays a new section reconciles on a new singer alone. **Reading to know:** the store's section is laid on
+  the bar the section begins and carries no bar, so the system ranks every singer the section lays, not only those out
+  on the bar; a singer that is not out is not eligible and the budget ignores it, and a singer is never in a group
+  (Task 37), so a singer whose spell ends early goes home and drops out. The busy run reads `singersOutOn` per bar,
+  the same ranks. Tests: 9 in `audioBudget.test.ts` ("the tune's singer and the other singers rank over the group in
+  front"), 7 in `audioBudgetSystem.test.ts` ("the singers are admitted before the group in front"). Mutant run and
+  killed: the singers ranked and admitted after the group in front (11 tests fail across the three files; reviewer
+  also tried swapping the two singer ranks, dropping an `admit` and dropping the signature change, each caught).
+  **Pins moved, old to new:** `busyRun.test.ts`, world S's phone at a cap of 4: put out per song 1 to 2, section starts
+  putting one out 1/2 to 0, bars a robot in front waits 0 to 4/8, bars the tune's singer waits 3/8 to 0 (x1 keeps its
+  slot to bar 6, so s4 waits on bars 4 and 5, x2 and x3 put out s3 and s2 on bar 6, and s2 and s3 wait on bar 7); the
+  printed phone row `1, 1, 1 | 50.0 % | 0.0 % | 37.5 %` to `2, 2, 2 | 0.0 % | 50.0 % | 0.0 %`; two comments reworded.
+  No other file moved. Reviewed once by `task-reviewer`: approve, no must fix; nits not taken: the system ranks the
+  section's singers, not the bar's (above, and no spell-window fixture, since a singer is never in a group), and the
+  ticks (this edit). `npm run lint` 0 errors (the same 4 warnings) and `npm run build:types` clean.
+
+- [x] **Task 55: `hudLines.ts` — the sings line**
 
   **Description:** A line after the seats line (spec §1.16): `sings Tidal Wisp chorus b 3/4 · Iron Rover harmony`.
   The tune's singer by name, the section's type, the letter of the pass playing and the pass of its passes; then
@@ -2430,22 +2530,42 @@ From `main` once slice 2 is on it.
   **Proof:** RED test — `src/components/debug/hudLines.test.ts`: the sings line in §1.16's three shapes.
 
   **Acceptance criteria:**
-  - [ ] The three shapes on fixture worlds: a tune's singer with its type, letter and pass, and another singer on
+  - [x] The three shapes on fixture worlds: a tune's singer with its type, letter and pass, and another singer on
         `own`; `sings rest` with the singers out in a section that sings nothing; `sings -` in the gap, with no song
         and in a world with no freelancer.
-  - [ ] The letter is the pass's own: a doubled chorus's fourth pass reads the first letter of its second form.
-  - [ ] The line comes after the seats line in `buildHudLines`, and a singer with no roster entry is named by id.
+  - [x] The letter is the pass's own: a doubled chorus's fourth pass reads the first letter of its second form.
+  - [x] The line comes after the seats line in `buildHudLines`, and a singer with no roster entry is named by id.
 
   **Verification:**
-  - [ ] `npx vitest run src/components/debug` passes.
+  - [x] `npx vitest run src/components/debug` passes.
 
   **Dependencies:** None (slice 2 merged).
 
-  **Files:** `src/components/debug/hudLines.ts`, `src/components/debug/hudLines.test.ts`
+  **Files:** `src/components/debug/hudLines.ts`, `src/components/debug/hudLines.test.ts`,
+  `src/engine/songSingers.ts` (two exports: `passIndexOn`, and `passLetterOn` now exported)
 
   **Estimated scope:** S
 
-- [ ] **Task 56: `busyRun.ts` — the busy run's sung rows**
+  **Done (2026-12-15), on `feature/singer-room`:** built as written. `singsLine(world)` in `hudLines.ts`, after
+  `seatsLine` in `buildHudLines`: the tune's singer (the laid singer out on the bar that `sings`) by name, the
+  section's type from `sectionTune`, the pass's own letter and `pass/passes`, then each other singer out as
+  `singerPartOn` answers it, a robot laid for two casts once and never as the other of the tune's singer; `sings rest`
+  where nothing sings the tune on the bar (no tune, the tune's singer home, a pass past the form); `sings -` with no
+  singer laid, in the gap, and with no song, measure or coordinates. **One file beyond the Files line:** the pass
+  number and its letter were worked out privately in `songSingers.ts`, so `passIndexOn` is split out of `passLetterOn`
+  and both are exported rather than the arithmetic copied (no behaviour change; `tuneBarOn` reads them as before).
+  Tests: 9 in `hudLines.test.ts` ("the sings line"). Mutants run and killed: the letter always the form's first, the
+  pass counted from 0, and the tune's singer listed among the others. **Pin moved, old to new:** the seats-line test
+  ("the other lines are unchanged") had the events line right after the seats line; the sings line now sits between
+  (`line + 1` the sings line, `line + 2` the events). No other file moved (`src/components/debug` 138 tests and the
+  songSingers files, 239, pass). Reviewed twice by `task-reviewer`: the first approve (nits: the file beyond the Files
+  line, the `split(' ')[4]` in the doubled test, taken); the second flagged only the file beyond the Files line as a
+  must fix, a scope note, now on the Files line and here. Not taken: the tune's singer is left out of the line on a pass
+  past the form (an outro's later passes), where `rest` is said; the spec does not say what to show there, and the only
+  part `singerPartOn` can answer for it is `tune`, which the bar does not play. `npm run lint` 0 errors (the same 4
+  warnings) and `npm run build:types` clean.
+
+- [x] **Task 56: `busyRun.ts` — the busy run's sung rows**
 
   **Description:** A row gains the group in front's fullness on sung bars and on the band's (every other bar of a
   section that sings), and its share of songs whose last chorus is fuller than the first is worked out twice: with
@@ -2456,14 +2576,14 @@ From `main` once slice 2 is on it.
   fullness on sung bars, 25 or under, beside its fullness on the band's.
 
   **Acceptance criteria:**
-  - [ ] The two fullness figures are means over the fixture's sung bars and its other bars, and the first is 25 or
+  - [x] The two fullness figures are means over the fixture's sung bars and its other bars, and the first is 25 or
         under.
-  - [ ] The last-chorus-fuller share is given with the rule and without it; on a fixture where the rule flattens
+  - [x] The last-chorus-fuller share is given with the rule and without it; on a fixture where the rule flattens
         the last chorus the two differ.
-  - [ ] The report prints both pairs.
+  - [x] The report prints both pairs.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/busyRun.test.ts` passes.
+  - [x] `npx vitest run src/systems/busyRun.test.ts` passes.
 
   **Dependencies:** Task 51.
 
@@ -2471,7 +2591,25 @@ From `main` once slice 2 is on it.
 
   **Estimated scope:** S
 
-- [ ] **Task 57: the runs**
+  **Done (2026-12-15), on `feature/singer-room`:** built as written. `BusyRunRow` gains `chorusesRise.fullerAsWritten`
+  (the last chorus fuller read through `partsAt`, beside `fuller`, which reads through `partsOn`: `groupFullnessOn` and
+  `totalFullnessOn` take a `held` flag, true by default) and `room: { sung, band }`, each `{ bars, mean }`: the group in
+  front's (`section.groups[0]`) fullness as `partsOn` gives it, on a sung bar (`isSungBar`) and on every other bar of a
+  section that has a tune (`sectionTune`), a bar with the group in front home counted in neither. The report's choruses
+  table gains a "no room rule" column and a twelfth table, last, prints the two means with their bars. Tests: 8 in
+  `busyRun.test.ts` ("the sung rows", "the group in front, not the first group out"); world R (two choruses of two sung
+  bars, 40 then 70) is where the rule flattens the last chorus, `fuller` 0 and `fullerAsWritten` 1; world S gives 6 sung
+  bars at 25 and 2 of the band's at 50. Mutants run and killed: the without-rule share read with the rule, the sung mean
+  read as written, no-tune sections counted on the band's side, and the first group out taken for the group in front
+  (the last found by the first review, a test added). **Pins moved, old to new:** three `chorusesRise` pins gain
+  `fullerAsWritten` (equal to `fuller`: those worlds have no tune); the rise table's printed row gains its fifth column
+  (`| 60 | 3 | 66.7 % | 33.3 % |` to `... | 33.3 % | 33.3 % |`); the report's table count 11 to 12. No other file moved.
+  Reviewed twice by `task-reviewer`: approve both times. Not taken, left to Task 57: `scripts/sketch/howBusy.harness.ts`
+  (`TABLES` and its "eleven tables" comment take `room`, and `criteriaOf` may read `fullerAsWritten`), and the busy
+  run's table line in `docs/SONG_SYSTEM.md` (Task 59). `npm run lint` 0 errors (the same 4 warnings) and
+  `npm run build:types` clean.
+
+- [x] **Task 57: the runs**
 
   **Description:** `npm run sketch:busy`: the group in front's fullness on sung bars and on the band's; the share of
   songs whose last chorus is fuller than the first, with the rule and without; the phone's frames without the tune's
@@ -2481,11 +2619,13 @@ From `main` once slice 2 is on it.
   **Proof:** Run — the three, their numbers in Results.
 
   **Acceptance criteria:**
-  - [ ] Results, "Gate S, room", holds the busy run's two pairs, the phone's count and the cost pair.
-  - [ ] A fall in the last-chorus-fuller share is put to him at the gate, with the songs that lost it listed.
+  - [x] Results, "Gate S, room", holds the busy run's two pairs, the phone's count and the cost pair.
+  - [x] A fall in the last-chorus-fuller share is put to him at the gate, with the songs that lost it listed. (Put
+        to him, flagged by name, **the list not made**: 82.5 to 82.7 % with the rule, as on slice 2; against the share
+        without the rule one song of 399 is lost at 25 and 60 BPM and one gained at 160. The run does not name songs.)
 
   **Verification:**
-  - [ ] The runs above, recorded.
+  - [x] The runs above, recorded.
 
   **Dependencies:** Tasks 53, 54, 56.
 
@@ -2493,7 +2633,22 @@ From `main` once slice 2 is on it.
 
   **Estimated scope:** XS
 
-- [ ] **Task 58: the browser look**
+  **Done (2026-12-15), on `feature/singer-room`:** the runs, no code; recorded under "Gate S, room" in Results, on
+  c1a0f0e2. `npm run sketch:busy` (438 s, 30 tests) and `npm run sketch:tunes` (11 s, the sweep's figures as before to
+  the digit: 103 worlds, 155 checks failed, castings as sung one 135, two 212, three 111). The group in front plays at
+  24.0 on a sung bar and 38.2 to 38.6 on the band's; the last chorus is fuller in 82.5 to 82.7 % of songs with the room
+  rule (level with slice 2; against the share without the rule one of 399 songs lost at 25 and 60 BPM and one gained
+  at 160, not named by the run, put to him); **the tune's singer waits on 0.0 % of the phone's bars at caps of 4
+  and 8** (slice 2: 74.8 to 77.0 % and 30.8 to 32.5 %). **For him by name:** a robot of the group in front now waits on
+  64.1 % of bars at a cap of 4 (slice 2: 0.3 %), the price of the singers' rank; at 8 it is 0.0 %. The cost: the
+  measure's read 25.0 µs against slice 2's 26.4 (level), the step 12.5 µs with the sung bars; the singer's lift
+  (`takeSingerLifts`, timed with a throwaway harness, not kept) 77 µs with four robots out to about 220 µs with twelve,
+  once a measure. Not taken, noted: `scripts/sketch/howBusy.harness.ts`'s `TABLES` list and its "eleven tables"
+  comment (Task 56's note) are still as they were: the file's own tests pass and nothing the run printed is missing,
+  but `TABLES` stops at `singers`, so `tableOf` cannot name the two newer tables; it is a code change, outside this
+  task's Files, left to him.
+
+- [x] **Task 58: the browser look**
 
   **Description:** On the dev server with `?debug`, on Kryndara (spec §5.3, "after `room`"): the sings line's
   letter and pass read against the sweep's line for the section; the busy line's `room` mark on the sung bars and
@@ -2503,10 +2658,10 @@ From `main` once slice 2 is on it.
   **Proof:** Look — each, what was seen in Results.
 
   **Acceptance criteria:**
-  - [ ] Each look above done and recorded, or flagged for him by name. No console error.
+  - [x] Each look above done and recorded, or flagged for him by name. No console error.
 
   **Verification:**
-  - [ ] The looks above, recorded in Results under "Gate S, room".
+  - [x] The looks above, recorded in Results under "Gate S, room".
 
   **Dependencies:** Tasks 51, 53, 54, 55.
 
@@ -2514,7 +2669,22 @@ From `main` once slice 2 is on it.
 
   **Estimated scope:** XS
 
-- [ ] **Task 59: the docs — room, level, the phone**
+  **Done (2026-12-15), on `feature/singer-room`:** the looks, no code; recorded under "Gate S, room", "The looks", in
+  Results. Seen on Kryndara with `?debug`, `pin=section:3,cast:three` (the verse at `pin=section:5`): the sings line
+  reads the sweep's page for the section letter by letter and pass by pass (the chorus `a A B`, the verse `a a B`,
+  the tune on the chorus singer, `own` on the main singer, `rest` through the outro); the busy line's `room` mark is
+  on the group in front on every sung bar and **off on the breath bars** (the chorus's fourth bar of every four, the
+  verse's bars 4, 10, 14, 20, 24 and 30), where the group in front reads about 40 for 25, and absent on the outro; under `?load=light` four robots sound throughout and **the tune's singer sounds on every bar it
+  is out (185 of 185)**, with two of the four front robots sounding (the price Task 57 named, seen); the singer's lift
+  is 1.25 to 1.77 over the chorus and 3.98 (12 dB, the cap) in the verse with the floor on and **1.0 on every sample
+  with `?floor=off`**, the room (0.708 on the others) staying. No console error. **Flagged for him:** one Tone
+  warning at a section change, from the budget's `reconcile` through `standingBy`'s `admit` and `rebuildVoice` to
+  `rampOrSet` (a voice re-seated in a transport callback), on a Full run too, whether it predates the slice unknown
+  (not run on `main`); the ear, a real
+  phone, and a tempo change across a hold edge. Gates: no code or file but this plan changed; the dev server is
+  stopped and no Chrome is left.
+
+- [x] **Task 59: the docs — room, level, the phone**
 
   **Description:** `docs/AUDIO_SYSTEM.md`: the singer's lift beside the lead's and the floor's (the margin, the cap,
   once a measure, `?floor=off`), and the budget's ranks. `docs/MELODY_SYSTEM.md`: room, in the fullness part: a sung
@@ -2526,27 +2696,44 @@ From `main` once slice 2 is on it.
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every function, constant and file the docs name exists as named; every number matches the code.
-  - [ ] Links resolve; `npm run lint` clean.
+  - [x] Every function, constant and file the docs name exists as named; every number matches the code.
+  - [x] Links resolve; `npm run lint` clean.
 
   **Verification:**
-  - [ ] Manual review; links resolve.
+  - [x] Manual review; links resolve.
 
   **Dependencies:** Tasks 57, 58.
 
-  **Files:** `docs/AUDIO_SYSTEM.md`, `docs/MELODY_SYSTEM.md`, `docs/SONG_SYSTEM.md`,
+  **Files:** `docs/AUDIO_SYSTEM.md`, `docs/MELODY_SYSTEM.md`, `docs/SONG_SYSTEM.md`, `docs/ROBOT_LIFECYCLE.md`,
   `docs/reference/TUNE_SHEET.md`, `docs/todo/roadmap.md`, `docs/todo/plan.md`, `docs/specs/THE_SINGER.md`
 
   **Estimated scope:** S (docs only)
 
+  **Done (2026-12-15), on `feature/singer-room`:** docs only, no test (Proof: a read). `AUDIO_SYSTEM.md`: the budget's
+  paragraph carries the two singer ranks (`tuneIds`, `singerIds`, `activeSingerRanks`), the admission and eviction
+  order and the signature; the singer's lift, its margin, cap, once-a-measure take and `?floor=off` were written at
+  Task 53 and stand. `MELODY_SYSTEM.md`: "Room on a sung bar" (the sung bar, the hold, the one reader, the tune read
+  before the hold, what it costs the form), its "What is not built yet" and the Testing Notes. `SONG_SYSTEM.md`: the
+  sings line and the busy line's `room` mark among the `?debug` lines, the busy run's new columns and table, the
+  slice named in the intro. `TUNE_SHEET.md`: "Reading the sings and busy lines", the room's numbers and two strikes.
+  `ROBOT_LIFECYCLE.md` names the budget's ranks too, so it is on the Files line now; `POLYPHONY_GUIDE.md` names none
+  and is untouched. Roadmap 103's status, plan.md's Stage 6 line, and the spec's status and an "As built" part for the
+  `room` slice. Reviewed twice by `task-reviewer`: the first found one must fix, real (`ROBOT_LIFECYCLE.md`'s next
+  paragraph still gave the eviction order without the singers), fixed with its two nits; the second approved, its
+  nits taken (this line; "while it is out" on the phone's four; the breath described without a row number) but one:
+  `scripts/sketch/howBusy.harness.ts`'s `TABLES` item stays open for him to place (spec "As built", "Left open"), as
+  Task 57 noted. **Not taken, checked only against Results:** the run and look numbers (24.0 and 38, 64.1 %, the cost
+  pair, 38 to 40 on the breath), which are copied from Results and not rerun. Gates: `npm run lint` 0 errors (the same
+  4 warnings) and `npm run build:types` clean.
+
 ### Checkpoint I = Gate S, room: one voice on top (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] The sweep and the busy run rerun on the branch's last commit; the last-chorus-fuller pair put to him.
-- [ ] **The listen (Ear),** on Kryndara and one other preset, on a phone too. **It judges** (spec §5.4): one voice
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [x] The sweep and the busy run rerun on the branch's last commit; the last-chorus-fuller pair put to him.
+- [x] **The listen (Ear),** on Kryndara and one other preset, on a phone too. **It judges** (spec §5.4): one voice
       on top; the band makes room and nothing pumps. By ear with it: the margin (3 dB) and the cap (12 dB), each a
       constant he may move.
-- [ ] What he moves is a strike made on the branch before its PR (RED first where behaviour moves), the runs
-      rerun, named in Results under "Gate S, room".
+- [x] What he moves is a strike made on the branch before its PR (RED first where behaviour moves), the runs
+      rerun, named in Results under "Gate S, room". (He moved nothing: the runs above are on the branch as built.)
 - [ ] Reviewed with Crawford: his words in Results; his PR; merge before slice 4 branches.
 
 ---
@@ -3530,6 +3717,156 @@ singers in theirs; none in the break or a world with no freelancer), where it ra
 in `Robot.tsx` (`.robot__singer-ring`), no change to sound or to any body. Tests in `Robot.test.tsx`;
 `docs/SONG_SYSTEM.md`'s pin paragraph says it. He keeps it. The ring does not say which singer carries the tune; a
 second colour for it is his to ask.
+
+### Gate S, room
+
+**The runs** (Task 57; 2026-12-15, on c1a0f0e2, `feature/singer-room`, Classic; scratchpad copies `busy-room.txt` and
+`tunes-room.txt`, not in the repo). `npm run sketch:busy` 438 s (30 tests; the tables print twice, the harness's two
+passes, to the digit), `npm run sketch:tunes` 11 s. The criteria lines MET at every tempo, as on slice 2.
+
+**The busy run's two pairs** (25, 60, 100, 160 BPM):
+
+| | Slice 2 (the group in front held by the song's number on every bar) | Now |
+|---|---|---|
+| The group in front's fullness on a sung bar (mean) | not worked out | **24.1, 23.9, 23.9, 24.0** (25473, 25473, 50946, 108509 sung bars) |
+| The same on the band's bars (mean) | not worked out | 38.6, 38.2, 38.2, 38.4 (6617, 6617, 13234, 19851 bars) |
+| Last chorus fuller than the first, with the room rule | 82.5 to 82.7 % | **82.5, 82.5, 82.5, 82.7 %** (of 399 songs with two choruses) |
+| The same without the rule (`partsAt`) | | 82.7, 82.7, 82.5, 82.5 % |
+
+The rule holds the group in front at 25 or under on a sung bar (24.0 mean, the 25-or-under criterion met) and leaves
+the band's bars at 38. **A fall of one song, not listed, for him by name:** of 399 songs 82.5 % is 329 and 82.7 % is
+330, so at 25 and 60 BPM **one song** is fuller without the rule than with it (the rule costs it the last chorus's
+lead), and at 160 BPM one song goes the other way (fuller with the rule than without); at 100 BPM they are level.
+Against slice 2 the share is level (82.5 to 82.7 %). The busy run tallies songs and does not name them, so the song
+is not listed here; naming it is a probe the report does not make, his to ask. The last chorus over the first in
+rating stays at 82.5 %.
+
+**The phone's count** (the busy run's phone table, caps of 4 and 8, Light and Standard):
+
+| BPM | The tune's singer waits, cap 4 (slice 2) | cap 8 (slice 2) | A robot of the group in front waits, cap 4 (slice 2) | cap 8 (slice 2) |
+|---|---|---|---|---|
+| 25 | **0.0 %** (74.8 %) | **0.0 %** (30.8 %) | 64.1 % (0.3 %) | 0.0 % (0.0 %) |
+| 60 | **0.0 %** (77.0 %) | **0.0 %** (32.5 %) | 64.1 % | 0.0 % |
+| 100 | **0.0 %** (76.5 %) | **0.0 %** (32.3 %) | 64.1 % | 0.0 % |
+| 160 | **0.0 %** (75.5 %) | **0.0 %** (31.4 %) | 64.1 % | 0.0 % |
+
+The tune's singer is never out of the sound at either cap: **the phone's frames without it are none** (Task 54's
+ranks). **For him by name, a price of that:** at a cap of 4 a robot of the group in front now waits on **64.1 %** of
+bars where slice 2's was 0.3 % (and at a cap of 8, 0.0 % as before). The singers (up to two out on a bar, 35.5 % of
+bars with two) are admitted first, so a front group of three or four loses a place on about two bars in three. The
+phone's four sounding robots then carry the singer or singers and the rest of the front group, not the whole group;
+"put out for the group in front" is the same median, 7 robots a song (0 to 12), at a cap of 4 and 3 (0 to 12) at 8.
+This is the order the spec writes (§1.16) and Task 54 pinned (its Done line: "bars a robot in front waits 0 to
+4/8"); the size of it was not known until the run. Whether it reads as a thin chorus on a phone is the listen's
+(Gate S, room, "on a phone too"); the lever, if he wants one, is the cap or the rank.
+
+**The cost pair** (`npm run sketch:tunes`, node, then jsdom; mean over every measure of Kryndara's opener, 4,480 a
+read; slice 2's from its Gate S, singers, run above):
+
+| | Slice 2 (singers laid, no `room`) | Now |
+|---|---|---|
+| The measure's read, no pin, every measure | 26.4 µs (median 27.7; p99 72.1) | **25.0 µs** (27.2; 64.8); jsdom 25.5 (27.7; 64.0) |
+| Under the pin, every measure | 27.2 µs | 26.2 µs; jsdom 26.8 |
+| `sungBarsOn` alone, the measures the robot sings | 26.2 µs (3,440 measures) | 25.5 µs; jsdom 25.7 |
+| `entriesForStep` a step, with the sung bars | 11.9 µs | 12.5 µs; jsdom 12.2 |
+| `entriesForStep` a step, without | 14.5 µs | 15.0 µs; jsdom 14.7 |
+
+The measure's read is level with slice 2's (`isSungBar` is the read `sungBarsOn` already made; the room rule adds a
+map read). With over without: -2.5 µs a step, inside the run's own noise (2.9 µs node, 2.2 µs jsdom).
+**The singer's lift** (`takeSingerLifts`, once a measure, in `AudioEngine`'s step: not in the sweep's harness, so
+timed once with a throwaway harness, not kept, over a 12-robot roster, the singer and 4, 8 and 12 robots out, 4,480
+calls each, node, two runs): mean **77 µs, 161 to 167 µs, 210 to 239 µs** (median 72, 151 to 156, 207 to 227; p99 156
+to 176, 318 to 333, 285 to 474). About 20 µs for each other robot out (each one's `seatLevelOf`, its voice level
+worked out afresh), so a full fleet is a quarter of a millisecond once a measure: 0.02 % of a measure at 200 BPM
+(1.2 s). It is the one new cost of slice 3 and **nothing to put to him on cost.** A level cached by robot would take
+it to a map read; not proposed, no bar is set (spec §5.3).
+
+**The looks** (Task 58; 2026-12-15, on ab33ad4d, `feature/singer-room`). Headless Chrome on the dev server
+(`npx vite --port 5201`), audio muted, driven by a scratchpad probe on `scripts/perf/powered-world.mjs`'s
+`withPoweredWorld` (not in the repo): the page's own overlay lines (`song`, `busy`, `sings`, the budget's `load`
+line) read each 400 ms, with `liftOf` and `singerRoomOf` from `busLifts.ts`, the sounding set from `useAudioStore` and
+each robot's docking, imported from the dev server's own modules. Kryndara (`?seed=kr1nd4ra&x=12&y=68`, `?debug`),
+opened on the opener's chorus with `pin=section:3,cast:three` (the sweep's link, `section:3`, without `sing:1`),
+85 s, about 35 bars; three runs, then the verse (`pin=section:5`), the same sampler. The sweep's file is the one
+Task 57 wrote (`scripts/sketch/out/tune-sweep.md`, "12:68", song 0).
+
+- **The sings line against the sweep.** The sweep's page for song 0 says `2 chorus · sings the chorus: a A B · sung by
+  chorus · main out` and `4 verse · sings the verse: a a B · sung by main`. The line reads the same, bar by bar:
+  `sings Solar Tide chorus a 1/3 · Azure Seeker own` on bars 1 to 8, `chorus A 2/3` on 9 to 16, `chorus B 3/3` on 17 to
+  24 (the capital is the second form's, as the sweep prints it), the chorus singer (Solar Tide) on the tune, the main
+  singer (Azure Seeker) on `own`; then `sings rest · Azure Seeker own · Solar Tide own` through the outro's four bars
+  (nothing sings the tune there) and `sings Azure Seeker verse a 1/3` from the verse's first bar, `a 2/3` from bar 11
+  and `B 3/3` from bar 21 (three passes of ten: a a B). The sweep's section numbers are its own (counted from 0 there,
+  from 1 in the overlay).
+- **The busy line's `room` mark.** On the chorus the group in front reads `Solar Seeker 25 room` on bars 1 to 3 of
+  every four and **`Solar Seeker 40`, no mark, on the fourth** (bars 4, 8, 12, 16, 20 and 24, where bar 24 reads 42, not 40): the
+  breath, where the tune is a held note that ends before the bar's ninth sixteenth, as the sweep's pass shows it (its
+  fourth row of each pass is one note, `C5 – – –`, then rests). The groups behind (Drift Tide, Azure Courier) are
+  never marked and never held. The outro (`sings rest`) has no mark on any bar, and the group in front (42, falling
+  to 29) is not held; the verse is marked on its sung bars (`Azure Courier 25 room`) and off on its breaths (bars 4,
+  10, 14, 20, 24 and 30 of its 30, two in each pass of ten, reading 38 to 40 for 25).
+- **The phone's budget of four, through a chorus with a second voice out.** `?load=light` reads `sounding 4/4`
+  throughout (its cap, `load 20%`). **The tune's singer sounds on every sample it is out, 185 of 185 (Full: 186 of
+  186)**: the four are the tune's singer, the other singer (Azure Seeker, own) and two of the group in front (Glass
+  Pilot and Solar Seeker), the chorus outro and the verse the same way, the verse's four being Azure Seeker (the main
+  singer, on the tune), Azure Courier, Glass Seeker and Solar Courier. The price Task 57 named is seen: the group in
+  front is four robots in this chorus and **two of them sound**, not all.
+- **The lift, and `?floor=off` beside it.** With the floor on, under Full and Light alike, the tune's singer's bus is
+  lifted: **1.25 to 1.77 over the chorus** (the singer over the loudest other robot out, worked once a measure and
+  moving from bar to bar with the others' levels: 1.25 on 11 of 24 bars, up to 1.77 on bar 3), **3.98 in the verse**
+  (12 dB, the cap); every other robot's room is 0.708 (3 dB under) on a sung bar and 1.0 off it, the singer's 1.0.
+  With `?load=light&floor=off` the singer's lift is **1.0 on every sample**, in the chorus and the verse, and the
+  other lifts are 1.0 too; **the room stays (0.708 on the others)** as the code says (the floor's switch is for the
+  lifts). Same four sounding, same bars, no other difference between the two runs.
+- **Console.** No console error and no exception on any run. **For him by name:** one Tone warning ("Events scheduled
+  inside of scheduled callbacks should use the passed in scheduling time") on `?load=light` and on a Full run too,
+  at a section change, from `reconcile` (`audioBudgetSystem.ts`) through `admit` (`standingBy.ts`), `rebuildVoice`
+  and `updateRobotSends` to `rampOrSet`: the budget re-seating a robot's voice inside a transport callback. A warning,
+  not an error. **Whether it was there before this slice is not known:** the call path runs through `reconcile`, whose
+  ranks Task 54 changed, and it was not run on `main`; the run on `main` is his to ask.
+- **Not looked at, for the listen:** whether the lift and the room sound as one voice on top and nothing pumps, the
+  margin (3 dB) and the cap (12 dB) by ear, a thin chorus on a phone with two of four front robots; an ear on a real
+  phone; a tempo change across a hold edge under the room (the sweep's page is the song's, not the tempo's).
+
+**The reruns at Checkpoint I** (2026-12-16, on 72867c2c, the branch's last commit, `feature/singer-room`, Classic).
+`npm run sketch:tunes` 12 s: 103 worlds, 458 songs, 1,035 tunes, 2,070 ideas; 155 checks failed (window 79, step 76);
+castings drawn one 135, two 162, three 161, as sung one 135, two 212, three 111, nobody 0; added parts none 150,
+harmony 202, counter 106: **the same as Task 57's run, to the digit.** The cost's read with no pin was 24.4 µs (node)
+and 24.5 µs (jsdom), entriesForStep with over without -2.7 and -2.3 µs a step, inside the noise (1.9 and 1.6 µs).
+`npm run sketch:busy` 427 s, 30 tests passed, no MISS: **the same as Task 57's, to the digit.** The group in front on
+a sung bar 24.1, 23.9, 23.9, 24.0 and on the band's bars 38.6, 38.2, 38.2, 38.4 (25, 60, 100, 160 BPM). **The
+last-chorus-fuller pair** (of 399 songs with two choruses): with the room rule 82.5, 82.5, 82.5, 82.7 %, without it
+82.7, 82.7, 82.5, 82.5 %: level to within one song, the sign flipping across tempos, so the rule costs the last
+chorus nothing the run can see, and it stays well over the 70 % bar. The phone's count as at Task 57: the tune's
+singer waits 0.0 % of bars at both caps; a robot of the group in front waits 64.1 % at a cap of 4 and 0.0 % at 8.
+The `TABLES` item below was closed after these runs (0a9c934c).
+
+**The suite at Checkpoint I** (2026-12-16, on 72867c2c with the cut below): `npm run build:types`, `npm
+run lint` (0 errors, the same 4 warnings) and `npm run build` clean; `npm test` 395 files and 16,933 tests passed, 1
+skipped, **no test failed**, and the run exits 1 on one unhandled error, `[vitest-worker]: Timeout calling
+"onTaskUpdate"`: the known worker error at 8 workers (backlog 66), not this slice's, ticked by him as known and
+already planned for. **A test cut:** the first two full runs failed one test, `songSingers.test.ts` "every bar of
+every real tune ends on the 8th, 12th or 16th sixteenth, or rests" (the tripwire the review of Tasks 49-59 added in
+72867c2c), on its 5,000 ms limit (5,226 ms in the suite, 2.7 s alone; 224,630 bars read, 3.0 s of it `tuneBarOn`,
+13 ms the songs, 271 ms the tunes). **Cut, on his word:** a bar's last note stops on a boundary of the written
+cells (2, 4, 6 or 8 slots, all even) and the busy and calm changes split or merge inside that span without moving
+where the last note stops, so a stop on the ninth sixteenth, the one place `>= 9` and `> 9` differ, cannot happen
+(the part of `readOn` that drops a core tone no slot holds was not read).
+
+**The listen** (2026-12-16; Checkpoint I). His words, in order: "i'm happy with the overall sound of
+the app so far" (before the reruns); then, after the links and what to listen for: "kryndara sounds good, second
+preset is fine, phone sounded good, i'm happy with the margin and cap." **Nothing moved:** the margin stays 3 dB
+(`SINGER_MARGIN_DB`) and the cap 12 dB (`LOUDNESS_LIFT_MAX_DB`), the room's dip 3 dB. **Asked and dropped:** whether
+two groups out together sit at even volumes, and whether the louder should come down by up to 10 %. They are not
+evened (the group in front is at full Volume, a group behind at 0.75 of it, 6.5 to 10 dB down; every lift only
+raises, nothing lowers a louder group but the room's flat dip), by his backlog 96 ruling, "a floor, not evenness". He
+dropped the request ("i think i'm looking for perfection where none exists because of what i've built, and we can
+skip my request"), so nothing was measured and nothing changed.
+
+**Closed at Checkpoint I:** `scripts/sketch/howBusy.harness.ts`'s `TABLES` (eleven names, the report prints twelve)
+and its "eleven tables" comment, left by Task 56 to Task 57, owned by no task: `room` added and the comment says
+twelve (0a9c934c, on his word; build:types and lint clean, no test, the harness asserts nothing). **Not yet:** his PR
+and the merge (Checkpoint I's last box).
 
 ## Risks and Mitigations
 

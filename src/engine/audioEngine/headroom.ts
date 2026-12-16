@@ -50,6 +50,10 @@ export const LOUDNESS_LIFT_MAX_DB = 12;
  *  Crawford's "about 3 dB", the C branch's singer margin carried over. leadLiftDb reads it. */
 export const SEAT_LEAD_MARGIN_DB = 3;
 
+/** How far the tune's singer sits over the loudest other robot out on its bar (docs/specs/THE_SINGER.md §1.16; roadmap
+ *  103): the lead's margin, kept as its own number so the two can move apart. `singerLiftDb` reads it. */
+export const SINGER_MARGIN_DB = 3;
+
 /** How much of its Volume a robot of a group behind is read at (docs/specs/HOW_BUSY.md §1.9; Crawford's answer to Q3):
  *  its slider position times this, before the taper. On the taper that is 10 dB down at full Volume, 6.5 to 8.5 dB on
  *  a seeded robot (65 to 85 %). The slider does not move and nothing is saved. */

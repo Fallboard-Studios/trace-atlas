@@ -6,12 +6,12 @@
 // clock, no BeatClock, no Tone.
 import { AUDIO_LOAD_PRESETS, BEATS_PER_MEASURE, FULLNESS_AS_WRITTEN, SPELL_EDGE_SECONDS, SPELL_MIN_SECONDS } from '../constants';
 import { songPlace } from '../engine/songForm';
-import { sungBarsOn } from '../engine/songSingers';
+import { isSungBar, partsOn, sectionTune, sungBarsOn, type SungWorld } from '../engine/songSingers';
 import { ratingAt, songMapOf } from '../engine/songMap';
 import { BRACKET_TOPS, barsFor, bracketFloor, bracketOf, groupsOutOn, outOn, partsAt, placeInBracket, singersOutOn } from '../engine/sectionGroups';
 import { calmLimit, developMelody, developmentFloor, positionAtFullness, type DevelopmentOptions } from '../engine/melodyDevelopment';
 import { composeRobotMelody } from '../engine/regenerateMelody';
-import { orderByArrival, reconcileSounding, robotLoadToLimits } from '../utils/audioBudget';
+import { orderByArrival, reconcileSounding, robotLoadToLimits, singerRanksOf } from '../utils/audioBudget';
 import { percentile, simNoiseMap, type SongRunSpread, type SongSimWorld } from './lifecycleSim';
 import { generateCompositionSeed, generateRobotRosterBaseline } from './spawnSystem';
 import { CAST_ROWS } from '../data/songTables';
@@ -42,8 +42,14 @@ export interface BusyRunRow {
     last: SongRunSpread;
   };
   /** Of the songs with two choruses or more (§5.5), the share whose last chorus has a higher average rating than its
-   *  first, and the share whose last has a higher average total fullness (the groups out added together on a bar). */
-  chorusesRise: { songs: number; higherRating: number; fuller: number };
+   *  first, and the share whose last has a higher average total fullness (the groups out added together on a bar), read
+   *  as the engine reads a bar, a sung bar's group in front held (`fuller`; THE_SINGER §1.15), and as it is written
+   *  (`fullerAsWritten`), so a fall the room rule makes is on the page (THE_SINGER Task 56). */
+  chorusesRise: { songs: number; higherRating: number; fuller: number; fullerAsWritten: number };
+  /** The group in front's fullness on a bar it is out, as the engine reads it, in the sections that sing (a tune is
+   *  written): on a sung bar, held to 25 at the most, and on the band's, every other bar of such a section (THE_SINGER
+   *  Task 56, §1.15). Each a count of bars and the mean over them, 0 for none. */
+  room: { sung: { bars: number; mean: number }; band: { bars: number; mean: number } };
   /** The ending choruses read, by kind (docs/specs/THE_CATALOGUE.md §1.10). An ending is outside the song map: the
    *  choruses, the peaks and the spells partway leave it out; who is out, how thin, the notes and the rest read it. */
   endings: { thin: number; fade: number };
@@ -104,7 +110,7 @@ export interface BusyRunRow {
    *  the section's group in front handed in. The robots put out to make room for it, a song; the share of section
    *  starts on which one is; the share of bars on which a robot of the group in front waits; and, beside it, the share
    *  of bars on which the tune's singer (the laid singer that `sings`) is out and does not sound (THE_SINGER Task 45):
-   *  the number the room slice is to bring to none. */
+   *  none, now the budget ranks the singers over the group in front (Task 54). */
   phone: { cap: number; putOut: SongRunSpread; startsPuttingOut: number; frontWaits: number; singerWaits: number }[];
 }
 
@@ -180,17 +186,18 @@ const barsOf = (section: LaidSection): number[] => Array.from({ length: section.
 /** The average of `values`, 0 for none. */
 const mean = (values: readonly number[]): number => (values.length > 0 ? values.reduce((total, v) => total + v, 0) / values.length : 0);
 
-/** Each group out on `measure` with its fullness (§1.6), in laid order: read off its first robot's part. The singers
- *  are laid beside the groups, never inside one (THE_SINGER Task 37, `dealtRoster`), so their parts do not touch a
- *  group's read. */
-function groupFullnessOn(section: LaidSection, measure: number): { group: LaidGroup; fullness: number }[] {
-  const parts = partsAt(section, measure);
+/** Each group out on `measure` with its fullness (§1.6), in laid order: read off its first robot's part, through
+ *  `partsOn` as the engine reads it, so the group in front is held to as written on a sung bar (THE_SINGER Task 51).
+ *  The singers are laid beside the groups, never inside one (THE_SINGER Task 37, `dealtRoster`), so their parts do not
+ *  touch a group's read. With `held` false the bar is read as written (`partsAt`, no room rule). */
+function groupFullnessOn(room: SungWorld, section: LaidSection, measure: number, held = true): { group: LaidGroup; fullness: number }[] {
+  const parts = held ? partsOn(room, section, measure) : partsAt(section, measure);
   return groupsOutOn(section, measure).map((group) => ({ group, fullness: parts.get(group.ids[0])?.fullness ?? 0 }));
 }
 
 /** The groups out on `measure` added together (§1.6): each group's fullness once. */
-const totalFullnessOn = (section: LaidSection, measure: number): number =>
-  groupFullnessOn(section, measure).reduce((total, { fullness }) => total + fullness, 0);
+const totalFullnessOn = (room: SungWorld, section: LaidSection, measure: number, held = true): number =>
+  groupFullnessOn(room, section, measure, held).reduce((total, { fullness }) => total + fullness, 0);
 
 /** The Robot Load presets' caps on robots sounding, Light first. */
 const PRESET_CAPS: readonly number[] = Object.values(AUDIO_LOAD_PRESETS).map((load) => robotLoadToLimits(load).maxAudibleRobots);
@@ -234,11 +241,11 @@ interface PhoneRun {
 
 /**
  * The real admission on every frame of `world`, in order: orderByArrival over the robots out on the measure (outOn), in
- * roster order, then reconcileSounding with the section's group in front as `frontIds`, no Solo and no Highlight, at
- * `cap`. A robot put out is one sounding before the bar, still out on it and not sounding after: with the cap held and
- * no Solo or Highlight, only the group in front puts a robot out. The singers are out beside the groups (outOn), at the
- * rank of any other robot until the room slice ranks them; a bar on which the section's tune singer is out and not
- * sounding is one the singer waits.
+ * roster order, then reconcileSounding with the section's group in front as `frontIds`, the singers out on the bar
+ * handed in as the system hands them (the laid singer that `sings` as `tuneIds`, the others as `singerIds`; THE_SINGER
+ * Task 54), no Solo and no Highlight, at `cap`. A robot put out is one sounding before the bar, still out on it and not
+ * sounding after: with the cap held and no Solo or Highlight, only a singer or the group in front puts a robot out. A
+ * bar on which the section's tune singer is out and not sounding is one the singer waits.
  */
 function phoneOf(world: SongSimWorld, songs: readonly WholeSong[], cap: number): PhoneRun {
   const rosterIds = world.robots.map((robot) => robot.id);
@@ -251,7 +258,7 @@ function phoneOf(world: SongSimWorld, songs: readonly WholeSong[], cap: number):
     const out = new Set(outOn(section, measure));
     const frontIds = section.groups[0]?.ids ?? [];
     order = orderByArrival(order, rosterIds.filter((id) => out.has(id)));
-    const next = reconcileSounding(sounding, order, { soloIds: [], highlightIds: [], frontIds }, cap);
+    const next = reconcileSounding(sounding, order, { soloIds: [], highlightIds: [], frontIds, ...singerRanksOf(singersOutOn(section, measure)) }, cap);
     const playing = putOut.has(songIndex) && world.songs[songIndex].sections[section.index] !== undefined;
     if (playing) {
       const sounds = new Set(next);
@@ -293,7 +300,9 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
   const pointCounts = { two: 0, three: 0, four: 0 };
   const firsts: number[] = [];
   const lasts: number[] = [];
-  const rise = { songs: 0, higherRating: 0, fuller: 0 };
+  const rise = { songs: 0, higherRating: 0, fuller: 0, fullerAsWritten: 0 };
+  const frontSung: number[] = [];
+  const frontBand: number[] = [];
   const endings = { thin: 0, fade: 0 };
   const peaks = new Map<string, Map<number, { type: SectionType; songs: number }>>();
   const groupBars = [0, 0, 0, 0];
@@ -326,6 +335,8 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
     for (const { songIndex, song, sections } of wholeSongs) {
       songCount++;
       const typeOf = (section: LaidSection) => song.sections[section.index].type;
+      // The song as the room rule reads it (THE_SINGER §1.15): a sung bar holds the group in front, as the engine's does.
+      const room: SungWorld = { worldKey, place: songPlace(worldKey, songIndex), song };
 
       // The song map.
       const map = songMapOf(worldKey, songPlace(worldKey, songIndex), bands);
@@ -343,10 +354,11 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
       if (choruses.length >= 2) {
         const [a, b] = [choruses[0], choruses[choruses.length - 1]];
         const rating = (s: LaidSection) => mean(barsOf(s).map((m) => ratingAt(s, m)!));
-        const fullness = (s: LaidSection) => mean(barsOf(s).map((m) => totalFullnessOn(s, m)));
+        const fullness = (s: LaidSection, held: boolean) => mean(barsOf(s).map((m) => totalFullnessOn(room, s, m, held)));
         rise.songs++;
         if (rating(b) > rating(a)) rise.higherRating++;
-        if (fullness(b) > fullness(a)) rise.fuller++;
+        if (fullness(b, true) > fullness(a, true)) rise.fuller++;
+        if (fullness(b, false) > fullness(a, false)) rise.fullerAsWritten++;
       }
       const highest = mapped.map((s) => Math.max(...barsOf(s).map((m) => ratingAt(s, m)!)));
       const peak = mapped[highest.indexOf(Math.max(...highest))];
@@ -362,8 +374,14 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
       let songWritten = 0;
       for (const section of sections) {
         for (const m of barsOf(section)) {
-          const out = groupFullnessOn(section, m);
+          const out = groupFullnessOn(room, section, m);
           groupBars[out.length - 1]++;
+          // The group in front on a bar of a section that sings: held on a sung bar, its own on the band's (THE_SINGER Task 56).
+          const front = out.find(({ group }) => group === section.groups[0]);
+          if (front && sectionTune(worldKey, room.place, song, section.index)) {
+            const side = isSungBar(room, section, m) ? frontSung : frontBand;
+            side.push(front.fullness);
+          }
           // A robot laid for two casts is one singer; three casts (main, chorus, bridge) at the most.
           const singing = new Set(singersOutOn(section, m).map((singer) => singer.id));
           if (singing.size > 0) singerBars[Math.min(singing.size, singerBars.length) - 1]++;
@@ -399,8 +417,8 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
             songJoins++;
             if (group.fadeBars) fades++;
             else inAtFull++;
-            const before = new Map(groupFullnessOn(section, group.from - 1).map((was) => [was.group, was.fullness]));
-            for (const now of groupFullnessOn(section, group.from)) {
+            const before = new Map(groupFullnessOn(room, section, group.from - 1).map((was) => [was.group, was.fullness]));
+            for (const now of groupFullnessOn(room, section, group.from)) {
               const was = before.get(now.group);
               if (was !== undefined) (group.fadeBars ? thinning.fades : thinning.inAtFull).push(was - now.fullness);
             }
@@ -422,7 +440,7 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
       }
       joins.push(songJoins);
       leaves.push(songLeaves);
-      firstBars.push(...groupFullnessOn(sections[0], sections[0].start).map(({ fullness }) => fullness));
+      firstBars.push(...groupFullnessOn(room, sections[0], sections[0].start).map(({ fullness }) => fullness));
       written.groupBars += songGroupBars;
       written.atOrOver += songWritten;
       songShares.push(shareOf(songWritten, songGroupBars));
@@ -461,7 +479,13 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
       first: spreadOf(firsts),
       last: spreadOf(lasts),
     },
-    chorusesRise: { songs: rise.songs, higherRating: shareOf(rise.higherRating, rise.songs), fuller: shareOf(rise.fuller, rise.songs) },
+    chorusesRise: {
+      songs: rise.songs,
+      higherRating: shareOf(rise.higherRating, rise.songs),
+      fuller: shareOf(rise.fuller, rise.songs),
+      fullerAsWritten: shareOf(rise.fullerAsWritten, rise.songs),
+    },
+    room: { sung: { bars: frontSung.length, mean: mean(frontSung) }, band: { bars: frontBand.length, mean: mean(frontBand) } },
     endings,
     peaks: [...peaks].map(([shapeId, places]) => ({
       shapeId,
@@ -519,10 +543,11 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
 // ========================================
 
 /**
- * The busy run's rows as eleven markdown tables, for Results: the song maps, the choruses, the peaks (a line a tempo and
- * shape, places by their index from 0), who is out, the spells partway, how thin it is, notes a bar by bracket, a join's
- * thinning, by seat or own, the phone (a line a tempo and cap), and under them the bars with one, two and three singers
- * out. Every other table has a line a tempo. Prints what
+ * The busy run's rows as twelve markdown tables, for Results: the song maps, the choruses (the last chorus fuller with the
+ * room rule and without it), the peaks (a line a tempo and shape, places by their index from 0), who is out, the spells
+ * partway, how thin it is, notes a bar by bracket, a join's thinning, by seat or own, the phone (a line a tempo and cap),
+ * and under them the bars with one, two and three singers out, and the group in front's mean fullness on the sung bars
+ * and on the band's. Every other table has a line a tempo. Prints what
  * the rows hold and works nothing out: shares as percentages, fullness and ratings to a tenth, a spread as its least,
  * median and most (with its count where the row's count is not the table's), an empty spread or no spell as "–".
  */
@@ -541,8 +566,8 @@ export function formatBusyReport(rows: readonly BusyRunRow[]): string {
     maps.push(line([r.bpm, r.songs, `${pct(d.climb)}, ${pct(d.level)}, ${pct(d.fall)}`, `${pct(p.two)}, ${pct(p.three)}, ${pct(p.four)}`, three(r.maps.first, tenth), three(r.maps.last, tenth)]));
   }
 
-  const rise = header(['BPM', 'Songs with two choruses', 'Last chorus higher', 'Last chorus fuller']);
-  for (const r of rows) rise.push(line([r.bpm, r.chorusesRise.songs, pct(r.chorusesRise.higherRating), pct(r.chorusesRise.fuller)]));
+  const rise = header(['BPM', 'Songs with two choruses', 'Last chorus higher', 'Last chorus fuller', 'Last chorus fuller, no room rule']);
+  for (const r of rows) rise.push(line([r.bpm, r.chorusesRise.songs, pct(r.chorusesRise.higherRating), pct(r.chorusesRise.fuller), pct(r.chorusesRise.fullerAsWritten)]));
 
   const peaks = header(['BPM', 'Shape', 'Songs', 'Where the highest rating is (section index: songs)']);
   for (const r of rows) {
@@ -593,5 +618,9 @@ export function formatBusyReport(rows: readonly BusyRunRow[]): string {
   const singers = header(['BPM', 'Bars', 'One, two, three singers out (never three: spec §1.11)']);
   for (const r of rows) singers.push(line([r.bpm, r.out.bars, `${pct(r.out.singers.one)}, ${pct(r.out.singers.two)}, ${pct(r.out.singers.three)}`]));
 
-  return [maps, rise, peaks, out, partway, thin, notes, thinning, own, phone, singers].map((table) => table.join('\n')).join('\n\n');
+  const meanOf = (r: { bars: number; mean: number }) => (r.bars > 0 ? tenth(r.mean) : '–');
+  const room = header(['BPM', 'Sung bars', 'Group in front on a sung bar (mean)', "The band's bars", "Group in front on the band's bar (mean)"]);
+  for (const r of rows) room.push(line([r.bpm, r.room.sung.bars, meanOf(r.room.sung), r.room.band.bars, meanOf(r.room.band)]));
+
+  return [maps, rise, peaks, out, partway, thin, notes, thinning, own, phone, singers, room].map((table) => table.join('\n')).join('\n\n');
 }

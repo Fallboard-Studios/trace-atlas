@@ -8,7 +8,7 @@
 import alea from 'alea';
 import { positionAtFullness } from './melodyDevelopment';
 import type { Seat } from './companySeats';
-import { groupsOutOn, type Part } from './sectionGroups';
+import { groupsOutOn, partsAt, type Part } from './sectionGroups';
 import { placeName } from './songMap';
 import { pinnedCast, pinnedSinger } from './songPin';
 import type { CastRobot } from './songForm';
@@ -60,8 +60,8 @@ const TUNES_MEMO_MAX = 256;
  * The tunes of `song`'s verse, chorus and bridge at `place` in the world `worldKey` (spec §1.4, §4): each writeTune on
  * its type's written progression (its first section that is no connector) and the stream
  * `<world>:song:<placeName(place)>:tune:<type>`, the A cells chained verse, chorus, bridge (each the others' `taken`,
- * of the types the song plays). None for a type the song does not play. Memoised on the world, the place and each
- * written progression; a copy each call.
+ * of the types the song plays). None for a type the song does not play, or whose written progression has no roles.
+ * Memoised on the world, the place and each written progression; a copy each call.
  */
 export function songTunes(
   worldKey: string,
@@ -76,7 +76,8 @@ export function songTunes(
     const taken: TuneCellName[] = [];
     TUNE_TYPES.forEach((type, i) => {
       const from = written[i];
-      if (!from) return;
+      // A progression of no roles has nothing to write a tune from (a hand-laid song's, never a laid one's).
+      if (!from || from.roles.length === 0) return;
       const tune = writeTune(from, `${worldKey}:song:${placeName(place)}:tune:${type}`, [...taken]);
       taken.push(tune.A.cell);
       tunes![type] = tune;
@@ -175,15 +176,21 @@ export function tuneBarOn(
   return tuneBar(sung.tune, letter, section, at, singer);
 }
 
-/** The letter of the pass `measure` is in (spec §1.6): the form's letter at `floor((measure − start) ÷ (chords × hold))`.
- *  None before the section's first bar (the pass is negative) and past its form (an outro's later passes). */
-function passLetterOn(
+/** The pass `measure` is in, counted from 0 (spec §1.6): `floor((measure − start) ÷ (chords × hold))`. Negative before
+ *  the section's first bar. */
+export function passIndexOn(section: Pick<TuneSection, 'chords'>, laid: Pick<LaidSection, 'start' | 'hold'>, measure: number): number {
+  return Math.floor((measure - laid.start) / (section.chords.length * laid.hold));
+}
+
+/** The letter of the pass `measure` is in (spec §1.6): the form's letter at `passIndexOn`. None before the section's
+ *  first bar (the pass is negative) and past its form (an outro's later passes). */
+export function passLetterOn(
   sung: SectionTune,
-  section: TuneSection,
+  section: Pick<TuneSection, 'chords'>,
   laid: Pick<LaidSection, 'start' | 'hold'>,
   measure: number
 ): string | undefined {
-  return sung.form[Math.floor((measure - laid.start) / (section.chords.length * laid.hold))];
+  return sung.form[passIndexOn(section, laid, measure)];
 }
 
 // ========================================
@@ -218,6 +225,42 @@ export function singerPartOn(
   singer: LaidSinger
 ): SingerPart {
   return singer.sings === true ? 'tune' : 'own';
+}
+
+/** The sixteenth a sung bar's note must still be sounding on (spec §1.15): the ninth, the bar's second half. */
+const SUNG_FROM_STEP = 9;
+
+/**
+ * Whether `measure` of `laid` is a sung bar (spec §1.15): the section's tune, as written, is still sounding at or after
+ * the bar's ninth sixteenth. Read at position 0 through tuneBarOn, in the tune's own octaves, so the answer is the
+ * song's: the same whoever sings, however they are developed, muted or not. A landing ends at its chord's middle, so
+ * the breath's bars are the band's (the landing's own bar at a hold of 1, the bar or two after it from 2). False for a
+ * section that sings nothing, the gap, and a measure outside the section's form.
+ */
+export function isSungBar(
+  world: SungWorld,
+  laid: Pick<LaidSection, 'index' | 'start' | 'hold'>,
+  measure: number
+): boolean {
+  const sung = sectionTune(world.worldKey, world.place, world.song, laid.index);
+  if (!sung) return false;
+  const section = world.song.sections[laid.index];
+  return tuneBarOn(sung, section, laid, measure).some(
+    (event) => event.startStep + (event.sixteenths ?? 1) - 1 >= SUNG_FROM_STEP
+  );
+}
+
+/**
+ * A robot's part on `measure` of `laid` with the room rule applied (spec §1.15, Open Question 21): `partsAt` held on a
+ * sung bar (isSungBar) and as it is on any other. The one reader the engine, the `?debug` busy line and the busy run
+ * call, so all three read one rule.
+ */
+export function partsOn(
+  world: SungWorld,
+  laid: Parameters<typeof partsAt>[0] & Pick<LaidSection, 'index' | 'hold'>,
+  measure: number
+): ReadonlyMap<string, Part> {
+  return partsAt(laid, measure, isSungBar(world, laid, measure));
 }
 
 /** No seats: nobody leads, so a section with no singer laid has no voice (sungBarsOn's default). */

@@ -18,6 +18,7 @@ import {
   parseLoadParam,
   reconcileSounding,
   robotLoadToLimits,
+  singerRanksOf,
   withParam,
 } from '../utils/audioBudget';
 import { getActiveLocaleId } from '../utils/localeHelpers';
@@ -68,18 +69,30 @@ function activeFrontIds(): readonly string[] {
 }
 
 /**
- * The active locale plus `id:audioMode:docking:inStation` per robot, then the ids of the group in front. `updateRobot`
- * rewrites the locale on every battery tick and swell write (backlog items 21–27), so subscribing to the robots
- * themselves would run this 12×/measure; the signature only changes when a robot's audibility or rank can. `inStation`
- * is one bit of `activity` (`'charging'`, backlog 84: the dock's silence begins there), so the work loop's other legs
- * change nothing. The group in front (HOW_BUSY Task 30b) moves only on a section's bar line, so the tick that lays a
- * new section reconciles even when no robot's docking changes.
+ * The laid section's singers, as the budget ranks them (THE_SINGER spec §1.16, Task 54): the one that `sings`, the
+ * voice of the section's tune, and the other singers the section lays. The store's section is the one the tick laid on
+ * the bar the section began, so the bar is not read here: a singer that is not out is not eligible, and the budget
+ * ignores an id that is not eligible. None with no song, or in a gap with no singer laid.
+ */
+function activeSingerRanks(): { tuneIds: readonly string[]; singerIds: readonly string[] } {
+  return singerRanksOf(useLocaleStore.getState().locales[getActiveLocaleId()]?.song?.section.singers ?? []);
+}
+
+/**
+ * The active locale plus `id:audioMode:docking:inStation` per robot, then the ids of the group in front, the tune's
+ * singer and the other singers. `updateRobot` rewrites the locale on every battery tick and swell write (backlog items
+ * 21–27), so subscribing to the robots themselves would run this 12×/measure; the signature only changes when a
+ * robot's audibility or rank can. `inStation` is one bit of `activity` (`'charging'`, backlog 84: the dock's silence
+ * begins there), so the work loop's other legs change nothing. The group in front (HOW_BUSY Task 30b) and the singers
+ * (THE_SINGER Task 54) move only on a section's bar line, so the tick that lays a new section reconciles even when no
+ * robot's docking changes.
  */
 function signature(): string {
   const localeId = getActiveLocaleId();
   const robots = useLocaleStore.getState().locales[localeId]?.robots ?? [];
   const robotsPart = robots.map((r) => `${r.id}:${r.audioMode ?? ''}:${r.docking}:${r.activity === 'charging' ? 1 : 0}`).join(',');
-  return `${localeId}|${robotsPart}|${activeFrontIds().join(',')}`;
+  const { tuneIds, singerIds } = activeSingerRanks();
+  return `${localeId}|${robotsPart}|${activeFrontIds().join(',')}|${tuneIds.join(',')}|${singerIds.join(',')}`;
 }
 
 function applySet(next: readonly string[]): void {
@@ -136,8 +149,9 @@ function reconcile(force = false): void {
 
   arrivalOrder = orderByArrival(arrivalOrder, eligible);
   // The group in front is admitted before the rest (HOW_BUSY §1.12, Q5): a robot of a group behind gives its slot to
-  // an arriving robot of the group in front.
-  const ranks = { soloIds, highlightIds: [...highlighted], frontIds: activeFrontIds() };
+  // an arriving robot of the group in front. The section's singers are admitted before it (THE_SINGER §1.16): the
+  // tune's singer first, then the other singers.
+  const ranks = { soloIds, highlightIds: [...highlighted], frontIds: activeFrontIds(), ...activeSingerRanks() };
   const next = reconcileSounding(sounding, arrivalOrder, ranks, limits.maxAudibleRobots);
   applyHighlighted(next.filter((id) => highlighted.has(id)), force);
   if (force || next !== sounding) applySet(next);

@@ -1,7 +1,24 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BEHIND_VOLUME } from './headroom';
-import { clearBusLifts, dropGroupLevels, groupLevelOf, songShareOf, takeGroupLevels, takeSongShare } from './busLifts';
+import { BEHIND_VOLUME, LOUDNESS_LIFT_MAX_DB, SINGER_MARGIN_DB, SINGER_ROOM_DIP_DB, SINGER_ROOM_DIP_GAIN } from './headroom';
+import {
+  clearBusLifts,
+  dropGroupLevels,
+  dropSingerLifts,
+  groupLevelOf,
+  liftOf,
+  singerRoomOf,
+  songShareOf,
+  takeFloorLifts,
+  takeGroupLevels,
+  takeSeatLifts,
+  takeSingerLifts,
+  takeSingerRoom,
+  takeSongShare,
+} from './busLifts';
+import { floorLiftDb } from '../loudnessFloor';
+import { ownVoiceLevel } from '../voiceLevel';
 import type { Part } from '../sectionGroups';
+import type { Robot } from '../../types/Robot';
 
 // ========================================
 // THE GROUP LEVELS (docs/specs/HOW_BUSY.md §1.9, §1.10; Task 28)
@@ -177,5 +194,188 @@ describe('takeSongShare and songShareOf (THE_CATALOGUE Task 25)', () => {
     clearBusLifts();
     expect(songShareOf()).toBe(1);
     expect(takeSongShare(at(0, 1), [1, 1])).toBe('held');
+  });
+});
+
+// ========================================
+// THE TUNE'S SINGER'S LIFT (docs/specs/THE_SINGER.md §1.16; roadmap 103 Task 53)
+// ========================================
+// Beside the floor's lift and the lead's, the tune's singer is lifted over the loudest other robot out, once a measure,
+// each other robot read by its voice and the lift it has. Volume is not read.
+
+const ADSR = { attack: 0.01, decay: 0.1, sustain: 0.8, release: 0.5 };
+const sawLayer = (gain: number) => ({ type: 'sawtooth', gain, detune: 0, phase: 0 });
+const sineLayer = (gain: number) => ({ type: 'sine', gain, detune: 0, phase: 0 });
+/** A stored robot with a voice the level reads; `volume` is its Volume, which no lift may read. */
+const voiced = (id: string, layers: unknown[], volume = 0.8): Robot =>
+  ({
+    id,
+    masterVolume: volume,
+    octaveRange: [3, 5],
+    audioAttributes: { adsr: ADSR, waveform: 'sine', filterFreq: 0, filterType: 'lowpass', layers },
+  }) as unknown as Robot;
+/** A voice level, in dB, as the app works it out. */
+const levelOf = (robot: Robot): number =>
+  ownVoiceLevel({
+    layers: robot.audioAttributes!.layers!.map((l) => ({ type: l.type, gain: l.gain ?? 1, pulseWidth: l.pulseWidth })),
+    adsr: robot.audioAttributes!.adsr,
+    filterFreq: robot.audioAttributes!.filterFreq,
+    filterQ: robot.audioAttributes!.filterQ,
+    filterType: robot.audioAttributes!.filterType,
+    octaveRange: robot.octaveRange ?? [3, 5],
+  });
+const dbOf = (gain: number) => 20 * Math.log10(gain);
+const everyone = () => true;
+
+describe("takeSingerLifts and liftOf: the tune's singer over the loudest other robot out (Task 53)", () => {
+  // A singer well over the floor (no floor lift), a louder voice and a quieter one out with it.
+  const singer = voiced('s', [sawLayer(0.4)]);
+  const loud = voiced('l', [sawLayer(0.7)]);
+  const soft = voiced('p', [sawLayer(0.2)]);
+  const roster = [singer, loud, soft];
+
+  /** The singer's level as the bus carries it: its voice level and its lift, in dB. */
+  const carried = (robot: Robot) => levelOf(robot) + dbOf(liftOf(robot.id));
+  const take = (measure: number, ids: readonly string[], singerId: string | null = 's', among = roster) => {
+    takeFloorLifts(ids, among);
+    return takeSingerLifts(measure, among, singerId ?? undefined, ids, everyone);
+  };
+
+  it('puts the singer SINGER_MARGIN_DB over the loudest other robot out, each read with the lift it has', () => {
+    take(0, ['s', 'l', 'p']);
+    expect(SINGER_MARGIN_DB).toBe(3);
+    expect(carried(singer)).toBeCloseTo(carried(loud) + SINGER_MARGIN_DB, 10);
+    // Precondition: the lift is a real one, short of the cap and over the singer's floor lift.
+    expect(dbOf(liftOf('s'))).toBeGreaterThan(0.5);
+    expect(dbOf(liftOf('s'))).toBeLessThan(LOUDNESS_LIFT_MAX_DB);
+  });
+
+  it('reads a robot not out as no robot: the singer is lifted over the loudest of those out', () => {
+    take(0, ['s', 'p']);
+    expect(carried(singer)).toBeCloseTo(carried(soft) + SINGER_MARGIN_DB, 10);
+  });
+
+  it('reads a lifted lead with its lift: the singer sits over the lead as raised over its chairs', () => {
+    const lead = voiced('a', [sawLayer(0.3)]);
+    const chair = voiced('b', [sawLayer(0.5)]);
+    const among = [singer, lead, chair];
+    takeFloorLifts(['s', 'a', 'b'], among);
+    takeSeatLifts(0, among, new Map([['a', { role: 'lead', leadId: 'a' }], ['b', { role: 'second', leadId: 'a' }]] as never), everyone);
+    expect(dbOf(liftOf('a')), 'precondition: the lead is lifted over its chair').toBeGreaterThan(dbOf(liftOf('b')) + 1);
+    takeSingerLifts(0, among, 's', ['s', 'a', 'b'], everyone);
+    const loudest = Math.max(carried(lead), carried(chair));
+    expect(carried(singer)).toBeCloseTo(loudest + SINGER_MARGIN_DB, 10);
+    // Read without the lead's lift the loudest would be the chair, 3 dB under where it is.
+    expect(carried(lead)).toBeGreaterThan(carried(chair));
+  });
+
+  it("reads the others without the last singer's lift: a new singer sits 3 dB over the old one as it stands now", () => {
+    const mid = voiced('m', [sawLayer(0.5)]);
+    const among = [singer, loud, mid];
+    take(0, ['s', 'l', 'm'], 's', among);
+    expect(carried(singer), 'precondition: s sang the tune over l').toBeCloseTo(carried(loud) + SINGER_MARGIN_DB, 10);
+    // Measure 1: m sings, s is still out. s is read at its floor lift again, not at the lift it had as the singer.
+    takeSingerLifts(1, among, 'm', ['s', 'l', 'm'], everyone);
+    expect(carried(mid)).toBeCloseTo(Math.max(carried(loud), levelOf(singer) + floorLiftDb(levelOf(singer))) + SINGER_MARGIN_DB, 10);
+    expect(dbOf(liftOf('m')), 'precondition: a real lift, short of the cap').toBeLessThan(LOUDNESS_LIFT_MAX_DB);
+    expect(liftOf('s')).toBe(10 ** (floorLiftDb(levelOf(singer)) / 20));
+  });
+
+  it('does not count the singer among the others: alone out it keeps its floor lift', () => {
+    take(0, ['s']);
+    expect(liftOf('s')).toBe(10 ** (floorLiftDb(levelOf(singer)) / 20));
+  });
+
+  it('a singer already 3 dB over the others keeps its floor lift', () => {
+    const roar = voiced('r', [sawLayer(0.9), sawLayer(0.9)]);
+    const hush = voiced('h', [sawLayer(0.05)]);
+    take(0, ['r', 'h'], 'r', [roar, hush]);
+    expect(liftOf('r')).toBe(10 ** (floorLiftDb(levelOf(roar)) / 20));
+  });
+
+  it('is never over LOUDNESS_LIFT_MAX_DB', () => {
+    const buried = voiced('u', [sineLayer(0.05)]);
+    take(0, ['u', 'l'], 'u', [buried, loud]);
+    expect(dbOf(liftOf('u'))).toBeCloseTo(LOUDNESS_LIFT_MAX_DB, 10);
+  });
+
+  it('reads voices alone: a change of Volume on the singer or on another robot moves nothing', () => {
+    take(0, ['s', 'l']);
+    const first = liftOf('s');
+    clearBusLifts();
+    take(0, ['s', 'l'], 's', [voiced('s', [sawLayer(0.4)], 0.1), voiced('l', [sawLayer(0.7)], 1)]);
+    expect(liftOf('s')).toBe(first);
+  });
+
+  it('gives a robot that sings a part but the tune, or no singer, its floor lift alone', () => {
+    take(0, ['s', 'l'], null);
+    expect(liftOf('s')).toBe(10 ** (floorLiftDb(levelOf(singer)) / 20));
+    expect(liftOf('l')).toBe(10 ** (floorLiftDb(levelOf(loud)) / 20));
+  });
+
+  it('is taken once a measure: a second call on the same measure hands back nothing and moves nothing', () => {
+    expect(take(4, ['s', 'l'])).toEqual(new Set(['s']));
+    const lift = liftOf('s');
+    expect(takeSingerLifts(4, roster, undefined, ['s', 'l'], everyone)).toEqual(new Set());
+    expect(liftOf('s')).toBe(lift);
+  });
+
+  it('hands back the singer whose lift moved, and loses the lift on the next measure when it no longer sings', () => {
+    const floor = 10 ** (floorLiftDb(levelOf(singer)) / 20);
+    expect(take(0, ['s', 'l'])).toEqual(new Set(['s']));
+    expect(liftOf('s')).toBeGreaterThan(floor);
+    expect(takeSingerLifts(1, roster, undefined, ['s', 'l'], everyone)).toEqual(new Set(['s']));
+    expect(liftOf('s')).toBe(floor);
+  });
+
+  it('answers the singer\'s lift before the lead\'s and the floor\'s, and drops it under dropSingerLifts', () => {
+    take(0, ['s', 'l']);
+    const lifted = liftOf('s');
+    expect(dropSingerLifts()).toEqual(new Set(['s']));
+    expect(liftOf('s')).toBeLessThan(lifted);
+    expect(liftOf('s')).toBe(10 ** (floorLiftDb(levelOf(singer)) / 20));
+  });
+
+  it('a singer with no voice is not lifted, and clearBusLifts drops the lift with the world', () => {
+    expect(takeSingerLifts(0, roster, 's', ['s', 'l'], (id) => id !== 's')).toEqual(new Set());
+    expect(liftOf('s')).toBe(1);
+    take(1, ['s', 'l']);
+    clearBusLifts();
+    expect(liftOf('s')).toBe(1);
+  });
+});
+
+describe("takeSingerRoom and singerRoomOf: every robot but the tune's singer, while it sings (Task 53)", () => {
+  it('is 1 for everyone until a singer is taken', () => {
+    expect(singerRoomOf('s')).toBe(1);
+    expect(singerRoomOf('l')).toBe(1);
+  });
+
+  const ALL = ['s', 't', 'l'];
+
+  it('dips every robot but the singer by SINGER_ROOM_DIP_GAIN while it sings the tune', () => {
+    takeSingerRoom('s', ALL);
+    expect(singerRoomOf('s')).toBe(1);
+    expect(singerRoomOf('l')).toBe(SINGER_ROOM_DIP_GAIN);
+    expect(singerRoomOf('anyone else, out or not')).toBe(SINGER_ROOM_DIP_GAIN);
+    expect(dbOf(SINGER_ROOM_DIP_GAIN)).toBeCloseTo(SINGER_ROOM_DIP_DB, 10);
+  });
+
+  it('dips nobody when no singer sings the tune, and hands back the robots whose share moved', () => {
+    expect(takeSingerRoom(undefined, ALL)).toEqual(new Set());
+    expect(takeSingerRoom('s', ALL), 'every robot but the singer comes down').toEqual(new Set(['t', 'l']));
+    expect(takeSingerRoom('s', ALL), 'the same singer moves nothing').toEqual(new Set());
+    expect(takeSingerRoom('t', ALL), 'one singer for another: the two swap, the rest stay down').toEqual(new Set(['s', 't']));
+    expect(singerRoomOf('s')).toBe(SINGER_ROOM_DIP_GAIN);
+    expect(singerRoomOf('t')).toBe(1);
+    expect(takeSingerRoom(undefined, ALL), 'nobody singing: every robot but the old singer comes back').toEqual(new Set(['s', 'l']));
+    expect(singerRoomOf('s')).toBe(1);
+  });
+
+  it('is not a lift: liftOf does not read it, and clearBusLifts drops it with the world', () => {
+    takeSingerRoom('s', ALL);
+    expect(liftOf('l')).toBe(1);
+    clearBusLifts();
+    expect(singerRoomOf('l')).toBe(1);
   });
 });

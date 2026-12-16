@@ -944,6 +944,111 @@ describe('audioBudgetSystem', () => {
     });
   });
 
+  // THE_SINGER Task 54 (spec §1.16, Open Question 22): the laid section's singers rank over the group in front, the
+  // one that sings first; the signature carries them, so the tick that lays a new section reconciles on them alone.
+  describe("the singers are admitted before the group in front (THE_SINGER Task 54)", () => {
+    /** A section of 32 bars from measure 0: `front` out as the group in front and `singers` laid beside it, the one at
+     *  `tune` singing the tune. */
+    const sectionWith = (front: string[], singers: string[], tune: string | null): SongState => ({
+      songIndex: 0,
+      section: {
+        index: 0,
+        start: 0,
+        bars: 32,
+        hold: 2,
+        map: [50, 50],
+        take: 1,
+        groups: front.length > 0 ? [{ ids: front, from: 0, to: 31, weight: 1 }] : [],
+        singers: singers.map((id) => ({ id, cast: 'main' as const, from: 0, to: 31, ...(id === tune ? { sings: true as const } : {}) })),
+      },
+    });
+    const setWorld = (robots: Robot[], song?: SongState): void =>
+      useLocaleStore.setState({ locales: { [DEFAULT_LOCALE_ID]: { ...DEFAULT_LOCALE, robots, ...(song ? { song } : {}) } } });
+    const setSong = (song: SongState): void => useLocaleStore.getState().setLocaleData(DEFAULT_LOCALE_ID, { song });
+    const HOME = { docking: DockingState.Docked, activity: 'charging' as const };
+
+    beforeEach(() => {
+      useAudioStore.setState({ robotLoad: 0.2 }); // 4 slots
+    });
+
+    it("with four allowed, the tune's singer is admitted first, then the other singers out, then the group in front", () => {
+      const front = ['f1', 'f2', 'f3', 'f4'];
+      // The singers sit last in the roster, so arrival order alone would leave them out.
+      setWorld([...front, 'x', 'y'].map((id) => makeRobot(id)), sectionWith(front, ['x', 'y'], 'y'));
+
+      startAudioBudget();
+
+      expect(sounding()).toEqual(['y', 'x', 'f1', 'f2']);
+      expect(engineStandBy).toHaveBeenLastCalledWith(['f3', 'f4']);
+    });
+
+    it('a tune\'s singer arriving when four sound takes the newest Auto robot\'s place on that measure', () => {
+      const auto = ['a1', 'a2', 'a3', 'a4'];
+      setWorld([...auto.map((id) => makeRobot(id)), makeRobot('t', HOME)], sectionWith([], ['t'], 't'));
+      startAudioBudget();
+      expect(sounding()).toEqual(auto);
+
+      update('t', { docking: DockingState.Active, activity: 'exiting' });
+
+      expect(sounding()).toEqual(['a1', 'a2', 'a3', 't']);
+    });
+
+    it('Solo and Highlight still come before all three', () => {
+      const front = ['f1', 'f2'];
+      setWorld(
+        [makeRobot('h', { audioMode: 'highlight' }), ...front.map((id) => makeRobot(id)), makeRobot('x'), makeRobot('t')],
+        sectionWith(front, ['x', 't'], 't'),
+      );
+      startAudioBudget();
+      expect(sounding()).toEqual(['h', 't', 'x', 'f1']);
+
+      update('f1', { audioMode: 'solo' });
+
+      expect(sounding()).toEqual(['f1']);
+    });
+
+    it('a singer that is not out stands by, and does not take a slot from one that is', () => {
+      setWorld([makeRobot('a1'), makeRobot('a2'), makeRobot('t', HOME)], sectionWith([], ['t'], 't'));
+
+      startAudioBudget();
+
+      expect(sounding()).toEqual(['a1', 'a2']);
+    });
+
+    it('with no singer laid, the front rank is the group in front, as today', () => {
+      const front = ['f1', 'f2'];
+      setWorld([...['a1', 'a2', 'a3'].map((id) => makeRobot(id)), ...front.map((id) => makeRobot(id))], sectionWith(front, [], null));
+
+      startAudioBudget();
+
+      expect(sounding()).toEqual(['f1', 'f2', 'a1', 'a2']);
+    });
+
+    it('a new section with the same group in front and a new singer reconciles, though no docking changes', () => {
+      const front = ['f1', 'f2'];
+      setWorld([...front, 'a1', 'a2', 'x'].map((id) => makeRobot(id)), sectionWith(front, [], null));
+      startAudioBudget();
+      expect(sounding()).toEqual(['f1', 'f2', 'a1', 'a2']);
+
+      setSong(sectionWith(front, ['x'], 'x'));
+
+      expect(sounding()).toEqual(['f1', 'f2', 'a1', 'x']);
+    });
+
+    it('a write that changes no singer id does not reconcile', () => {
+      setWorld(['f1', 'x'].map((id) => makeRobot(id)), sectionWith(['f1'], ['x'], 'x'));
+      startAudioBudget();
+      vi.mocked(isRobotAudible).mockClear();
+      engineSet.mockClear();
+
+      update('x', { batteryLevel: 60 });
+      setSong({ songIndex: 0, section: { ...sectionWith(['f1'], ['x'], 'x').section, index: 1, start: 32 } });
+
+      expect(isRobotAudible).not.toHaveBeenCalled();
+      expect(engineSet).not.toHaveBeenCalled();
+    });
+  });
+
   describe('lifecycle of the system itself', () => {
     it('is idempotent to start twice: one roster change is handled once', () => {
       setRoster(roster(2));

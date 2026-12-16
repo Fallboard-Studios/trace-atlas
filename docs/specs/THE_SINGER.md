@@ -20,10 +20,10 @@
 [103](../todo/roadmap.md#103-the-songs-singers-up-to-three-freelancers-sing-tunes-written-to-a-songs-chords), Stage 6
 of [plan.md](../todo/plan.md). **Not yet approved.** The plan, [docs/tasks/THE_SINGER.md](../tasks/THE_SINGER.md),
 was written on this spec's defaults (2026-12-11). The first slice, `tune`, was built on `feature/singer-tune`
-(2026-12-12, the plan's Tasks 1 to 26) and closed at Gate T (2026-12-13); the second, `cast`, is built on
-`feature/singer-cast` (2026-12-14 to 2026-12-15, Tasks 28 to 48), and **Gate S, singers, is next**. Where the build
-moved from this spec is in §8, "As built"; the slices after `cast` (room, level and the phone; the harmony; the
-counter-melody) are not built.
+(2026-12-12, the plan's Tasks 1 to 26) and closed at Gate T (2026-12-13); the second, `cast`, was built on
+`feature/singer-cast` (2026-12-14 to 2026-12-15, Tasks 28 to 48) and merged (PR #696); the third, `room`, is built on
+`feature/singer-room` (2026-12-15, Tasks 49 to 59), and **Gate S, room, is next**. Where the build moved from this
+spec is in §8, "As built"; the slices after `room` (the harmony; the counter-melody) are not built.
 
 **Where the facts come from.** Everything marked **(code)** was read on 2026-12-11 on `docs/singer-intent` (eb52aa84,
 on `main` at 4525e011 with roadmap 102 merged and archived). Everything marked **(docs)** is a number the system docs
@@ -1423,3 +1423,59 @@ register rule is built as written even though the tune no longer needs it.
 - **Left for later:** the tune's singer waits on 75 to 77 % of bars at the phone's cap of 4 and 31 to 33 % at 8 (the
   room slice's number); a paused world's theme click warns "AudioContext suspended" more often than on `main` (11 of 14
   against 7 of 14), not looked into.
+
+### The `room` slice (2026-12-15, on `feature/singer-room`, the plan's Tasks 49 to 59)
+
+The system docs describe the code as built ([MELODY_SYSTEM.md](../MELODY_SYSTEM.md#room-on-a-sung-bar),
+[AUDIO_SYSTEM.md](../AUDIO_SYSTEM.md#note-resolution-pipeline), [SONG_SYSTEM.md](../SONG_SYSTEM.md#seeing-it-the-debug-line),
+[the tune sheet](../reference/TUNE_SHEET.md#reading-the-sings-and-busy-lines)); the detail and the runs are in
+[the plan's Results](../tasks/THE_SINGER.md#gate-s-room).
+
+**The names, as built** (§1.15, §1.16 and §2 drafted them):
+
+| What | As built |
+|---|---|
+| A sung bar | `isSungBar(world, laid, measure)` in `songSingers.ts`, reading the tune at position 0 in its own octaves (`SUNG_FROM_STEP`, 9); its `laid` is a `Pick` of `index`, `start` and `hold`, so it cannot read the groups, the fullness or the singers |
+| The hold | `partsAt(section, measure, sung = false)`: the group in front at the smaller of its fullness and `FULLNESS_AS_WRITTEN`, taken after the fade; no gain written |
+| The one reader (Open Question 21) | `partsOn(world, laid, measure)`, which the engine's `readOn`, the `?debug` busy line and the busy run's `groupFullnessOn` and `totalFullnessOn` all call |
+| The singer's lift | `singerLiftDb(singerLevel, otherLevels, floorLift)` (`loudnessFloor.ts`), `SINGER_MARGIN_DB` (`headroom.ts`), `takeSingerLifts` and `dropSingerLifts` in `busLifts.ts`, `liftOf` answering the singer's lift first |
+| The band's dip | `singerRoomOf`, `takeSingerRoom(singerId, robotIds)` in `busLifts.ts` on `SINGER_ROOM_DIP_DB`, read from `MeasureRead.tune`, never the pin |
+| The phone's ranks (Open Question 22) | `AdmissionRanks.tuneIds` and `singerIds`, handed by `activeSingerRanks` in `audioBudgetSystem.ts` |
+| The sings line | `singsLine` in `hudLines.ts`; `passIndexOn` split out of `passLetterOn` in `songSingers.ts` and both exported |
+
+**The rules, as built.**
+
+- **The lift is worked out against the others before their dip** (his, 2026-12-15, "before the dip is fine"): the
+  singer sits 3 dB over the others as they are and the dip then takes them 3 dB further down. The others are read at
+  their lead's or floor lift, never at a singer's, or a new singer would sit 3 dB too loud (the review of Task 53 found
+  it).
+- **The dip is kept** (his, 2026-12-13, "keep the dip") and is read from the laid section's singer: on the bars its
+  singer sings the tune, with the pin or without. It stays under `?floor=off`, which takes the lifts only.
+- **A tune is read before the hold** (§1.7, Open Question 26): a singer's part keeps the group in front's fullness from
+  before the hold, so a singer on its own melody is not held either; the lead that sings with no freelancer reads
+  `partsAt` unheld.
+- **The budget ranks every singer the section lays**, not only those out on the bar (the store's section carries no
+  bar): one that is not out is not eligible and the budget ignores it.
+- **`songTunes` writes no tune for a type whose written progression has no roles** (a hand-laid song's), a guard the
+  busy run needed now that it reads tunes; real songs never have one.
+- **`sings rest`** is said for a pass past the form too (an outro's later passes), where the spec says nothing.
+
+**Found at Gate S's runs and looks (2026-12-15).**
+
+- **The group in front plays at 24.0 on a sung bar and 38 on the band's** (the busy run, Classic, 25 to 160 BPM). The
+  last chorus is fuller than the first in 82.5 to 82.7 % of songs with the rule, level with slice 2; against the share
+  without the rule one song of 399 is lost at 25 and 60 BPM and one gained at 160. The run tallies songs and does not
+  name them, so none is listed.
+- **A price on the phone, for him by name.** The tune's singer is never out of the sound at a cap of 4 or 8 (it waited
+  on 74.8 to 77.0 % and 30.8 to 32.5 % of bars on slice 2), but a robot of the group in front now waits on 64.1 % of
+  bars at a cap of 4 (0.3 % on slice 2; 0.0 % at 8): the singers, up to two out, are admitted first. Seen in the
+  browser: two of a chorus's four front robots sound under `?load=light`.
+- **The lift:** 1.25 to 1.77 over a chorus and 3.98 (12 dB, the cap) in the verse on Kryndara with the floor on; 1.0 on
+  every sample with `?floor=off`, the dip (0.708 on the others) staying.
+- **The cost:** the measure's read 25.0 µs against slice 2's 26.4, the step 12.5 µs with the sung bars; `takeSingerLifts`
+  77 µs with four robots out to about 220 µs with twelve, once a measure.
+- **One Tone warning** at a section change ("Events scheduled inside of scheduled callbacks...", from the budget's
+  `reconcile` through `standingBy`'s `admit` and `rebuildVoice` to `rampOrSet`), on a Full run too; whether it predates
+  the slice is not known (not run on `main`).
+- **Left open:** a tempo change across a hold edge under the room. (`howBusy.harness.ts`'s `TABLES` now names all twelve
+  tables, 0a9c934c; the listen was done at Checkpoint I, on Kryndara, a second preset and a phone: good, nothing moved.)

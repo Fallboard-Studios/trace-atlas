@@ -5,8 +5,9 @@ import { formatUptime, peakToDb, STALL_RATE_THRESHOLD } from '../../utils/audioH
 import { effectsLoadToLimits } from '../../utils/audioBudget';
 import { BYPASS_KEYS } from '../../engine/audioEngine/bypassCell';
 import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
-import { chordPlaceIn, songOf } from '../../engine/songForm';
-import { groupsOutOn, outOn, ownIds, partsAt, songShareOn } from '../../engine/sectionGroups';
+import { chordPlaceIn, songOf, songPlace } from '../../engine/songForm';
+import { groupsOutOn, outOn, ownIds, partsAt, singersOutOn, songShareOn } from '../../engine/sectionGroups';
+import { isSungBar, partsOn, passIndexOn, passLetterOn, sectionTune, singerPartOn, type SungWorld } from '../../engine/songSingers';
 import { ratingAt } from '../../engine/songMap';
 import { worldKeyOf } from '../../utils/worldKey';
 import { seatsAt, type SeatRole } from '../../engine/companySeats';
@@ -138,6 +139,14 @@ function sectionsOf({ song, x, y, pin, bands }: HudWorld): readonly SongSection[
   return songOf(worldKeyOf({ x, y }), song.songIndex, pin, bands).sections;
 }
 
+/** The song `world` is playing as its sung bars are read (THE_SINGER §1.15): the world's key, the song's place in it and
+ *  the song, under the world's pin and in its bands. None without a song or coordinates. */
+function sungWorldOf({ song, x, y, pin, bands }: HudWorld): SungWorld | undefined {
+  if (!song || x === undefined || y === undefined) return undefined;
+  const worldKey = worldKeyOf({ x, y });
+  return { worldKey, place: songPlace(worldKey, song.songIndex), song: songOf(worldKey, song.songIndex, pin, bands) };
+}
+
 /**
  * Where the world is in its setlist, in one line (docs/specs/SONG_FORM.md §7.1 A17): the song's number (0 is the
  * opener), the section's type and its place in the song's shape, the bar in the section, the hold and the robots the
@@ -209,25 +218,35 @@ function chordLine(world: HudWorld): string {
 /**
  * What the song asks for on the bar, in one line (docs/specs/HOW_BUSY.md §1.14, A18), from the locale's laid section
  * as the engine reads it: the rating (`ratingAt`), then each group out on the bar (`groupsOutOn`) by its first robot's
- * name, the group in front first, with its fullness (`partsAt`) rounded, as `busy 58 · Solar Seeker 28 · Glass Pilot
- * 18`. `own` after a group laid on its own melodies that holds a company member (freelancers have no seat to leave, so
- * a group of freelancers alone is never marked); `fade k/N` on bar k of a fade in of N bars. With no roster a group is
- * named by its first robot's id. A dash in a gap, with no song or with no measure.
+ * name, the group in front first, with its fullness (`partsOn`) rounded, as `busy 58 · Solar Seeker 28 · Glass Pilot
+ * 18`. `room` after the group in front's number on every sung bar (THE_SINGER §1.15), whether or not its number moved:
+ * `Solar Seeker 25 room`, on no other group and on no other bar. `own` after a group laid on its own melodies that
+ * holds a company member (freelancers have no seat to leave, so a group of freelancers alone is never marked);
+ * `fade k/N` on bar k of a fade in of N bars. With no roster a group is named by its first robot's id. A dash in a gap,
+ * with no song or with no measure.
  */
-function busyLine({ song, measure, robots }: HudWorld): string {
+function busyLine(world: HudWorld): string {
+  const { song, measure, robots } = world;
   if (!song || measure === undefined) return `busy ${DASH}`;
   const { section } = song;
   const rating = ratingAt(section, measure);
   if (rating === undefined) return `busy ${DASH}`;
-  const parts = partsAt(section, measure);
+  // The room rule (THE_SINGER §1.15): the song's own bar is read as the engine reads it. With no coordinates there is
+  // no song to read a tune from, so the bar is the band's.
+  const sung = sungWorldOf(world);
+  const room = sung !== undefined && isSungBar(sung, section, measure);
+  const parts = sung ? partsOn(sung, section, measure) : partsAt(section, measure);
+  const front = section.groups[0];
   const byId = new Map((robots ?? []).map((r) => [r.id, r]));
-  const groups = groupsOutOn(section, measure).map(({ ids, own, fadeBars, from }) => {
+  const groups = groupsOutOn(section, measure).map((group) => {
+    const { ids, own, fadeBars, from } = group;
     const [first] = ids;
     const name = byId.get(first)?.name ?? first;
     const fullness = Math.round(parts.get(first)?.fullness ?? 0);
+    const held = room && group === front ? ' room' : '';
     const owned = own && ids.some((id) => byId.get(id)?.companyId !== undefined) ? ' own' : '';
     const fade = fadeBars && measure - from < fadeBars ? ` fade ${measure - from + 1}/${fadeBars}` : '';
-    return `${name} ${fullness}${owned}${fade}`;
+    return `${name} ${fullness}${held}${owned}${fade}`;
   });
   return `busy ${[String(rating), ...groups].join(' · ')}`;
 }
@@ -255,6 +274,38 @@ function seatsLine({ robots, song }: HudWorld): string {
   return `seats ${[...companies.values()].map((row) => row.join(' · ')).join(' | ')}`;
 }
 
+/**
+ * Who sings, in one line (THE_SINGER §1.16), from the laid section's singers out on the bar (`singersOutOn`): the tune's
+ * singer (the one that `sings`) by name, the section's type, the letter of the pass playing and the pass of its passes,
+ * then each other singer out with what it plays (`singerPartOn`), as `sings Tidal Wisp chorus b 3/4 · Iron Rover own`.
+ * The letter is the pass's own (`passLetterOn`), so a doubled chorus's second form starts again on its first. `sings
+ * rest` where nothing sings the tune on the bar (a section with no tune, the tune's singer home, a pass past the form),
+ * the singers out after it. A robot laid for two casts shows once, and never as the other of the tune's singer. With no
+ * roster entry a singer is named by its id. A dash with no singer laid, in a gap, and with no song, measure or
+ * coordinates.
+ */
+function singsLine(world: HudWorld): string {
+  const { song, measure, robots } = world;
+  const sung = sungWorldOf(world);
+  if (!song || measure === undefined || !sung || song.section.singers.length === 0) return `sings ${DASH}`;
+  const { section } = song;
+  const played = sung.song.sections[section.index];
+  if (!played) return `sings ${DASH}`;
+  const names = new Map((robots ?? []).map((r) => [r.id, r.name]));
+  const nameOf = (id: string): string => names.get(id) ?? id;
+  const out = singersOutOn(section, measure);
+  const tuneSinger = out.find((s) => s.sings === true);
+  const tune = sectionTune(sung.worldKey, sung.place, sung.song, section.index);
+  const letter = tune ? passLetterOn(tune, played, section, measure) : undefined;
+  const voice =
+    tuneSinger && tune && letter
+      ? `${nameOf(tuneSinger.id)} ${tune.type} ${letter} ${passIndexOn(played, section, measure) + 1}/${played.passes}`
+      : 'rest';
+  const others = [...new Map(out.filter((s) => s.id !== tuneSinger?.id).map((s) => [s.id, s])).values()];
+  const parts = others.map((s) => `${nameOf(s.id)} ${singerPartOn(sung, section, measure, s)}`);
+  return `sings ${[voice, ...parts].join(' · ')}`;
+}
+
 /** The HUD's text, one string per line. `uptimeMs` is the time since diagnostics started. */
 export function buildHudLines(snapshot: DiagSnapshot, world: HudWorld, uptimeMs: number): string[] {
   const { timing, info } = snapshot;
@@ -278,6 +329,7 @@ export function buildHudLines(snapshot: DiagSnapshot, world: HudWorld, uptimeMs:
     chordLine(world),
     busyLine(world),
     seatsLine(world),
+    singsLine(world),
   ];
 
   if (timing.events.length === 0) {

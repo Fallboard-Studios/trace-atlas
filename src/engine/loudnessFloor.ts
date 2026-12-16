@@ -3,7 +3,7 @@
  * is `voiceLevel.ts`'s; this module knows only levels: the floor and the cap. Pure: no store, no clock, no Tone. A lift
  * is never under 0 dB and never over `LOUDNESS_LIFT_MAX_DB`.
  */
-import { LOUDNESS_FLOOR_LKFS, LOUDNESS_LIFT_MAX_DB, SEAT_LEAD_MARGIN_DB } from './audioEngine/headroom';
+import { LOUDNESS_FLOOR_LKFS, LOUDNESS_LIFT_MAX_DB, SEAT_LEAD_MARGIN_DB, SINGER_MARGIN_DB } from './audioEngine/headroom';
 
 /** `value` held to [0, the cap]; NaN reads as 0. */
 function clampLift(value: number): number {
@@ -27,4 +27,16 @@ export function floorLiftDb(level: number): number {
 export function leadLiftDb(leadLevel: number, chairLevels: readonly number[], floorLift: number): number {
   const loudest = Math.max(...chairLevels.filter((level) => !Number.isNaN(level)));
   return Math.max(clampLift(floorLift), clampLift(loudest + SEAT_LEAD_MARGIN_DB - leadLevel));
+}
+
+/**
+ * The tune's singer's lift over the other robots out (docs/specs/THE_SINGER.md §1.16), in `leadLiftDb`'s shape, in dB:
+ * SINGER_MARGIN_DB over the loudest of `otherLevels`, from `singerLevel`, never under the singer's own `floorLift` and
+ * never over the cap. A NaN other level is passed over; with none left (the loudest of none is −Infinity) or a NaN
+ * singer level it is the floor lift. Levels are in dB, by voice: the singer's voice level, each other robot's voice
+ * level with the lift it has in (the engine reads them). Volume is not in them: it is the user's, on top of the lift.
+ */
+export function singerLiftDb(singerLevel: number, otherLevels: readonly number[], floorLift: number): number {
+  const loudest = Math.max(...otherLevels.filter((level) => !Number.isNaN(level)));
+  return Math.max(clampLift(floorLift), clampLift(loudest + SINGER_MARGIN_DB - singerLevel));
 }

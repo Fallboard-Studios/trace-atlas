@@ -30,6 +30,7 @@ import {
   resolveInitialAudioLoad,
   resolveInitialEffectsLoad,
   robotLoadToLimits,
+  singerRanksOf,
   withParam,
   type AdmissionRanks,
 } from './audioBudget';
@@ -911,6 +912,103 @@ describe('reconcileSounding', () => {
         expect(reconcileSounding(previous, eligible, { ...ranks, frontIds: [] }, cap)).toEqual(without);
         expect(reconcileSounding(previous, eligible, { ...ranks, frontIds: undefined }, cap)).toEqual(without);
       }
+    });
+  });
+
+  // THE_SINGER Task 54 (spec §1.16, Open Question 22): two ranks over the group in front, the tune's singer then the
+  // other singers out, so Solo, Highlight, the tune's singer, the other singers, the group in front, Auto.
+  describe("the tune's singer and the other singers rank over the group in front (THE_SINGER Task 54)", () => {
+    const ranked = (over: Partial<AdmissionRanks>): AdmissionRanks => ({ soloIds: none, highlightIds: none, ...over });
+
+    it("with four allowed, the tune's singer is admitted before the group in front, though it arrives last", () => {
+      const eligible = ['f1', 'f2', 'f3', 'f4', 't'];
+      const ranks = ranked({ frontIds: ['f1', 'f2', 'f3', 'f4'], tuneIds: ['t'] });
+      expect(reconcileSounding(none, eligible, ranks, 4)).toEqual(['t', 'f1', 'f2', 'f3']);
+    });
+
+    it("admits the tune's singer, then the other singers, then the group in front, then the rest", () => {
+      const eligible = ['a1', 'f1', 'f2', 's1', 's2', 't'];
+      const ranks = ranked({ frontIds: ['f1', 'f2'], tuneIds: ['t'], singerIds: ['s1', 's2'] });
+      expect(reconcileSounding(none, eligible, ranks, 3)).toEqual(['t', 's1', 's2']);
+      expect(reconcileSounding(none, eligible, ranks, 4)).toEqual(['t', 's1', 's2', 'f1']);
+      expect(reconcileSounding(none, eligible, ranks, 5)).toEqual(['t', 's1', 's2', 'f1', 'f2']);
+    });
+
+    it("a tune's singer arriving when four sound takes the place of the newest Auto robot, then the newest of the group in front", () => {
+      const ranks = ranked({ frontIds: ['f1', 'f2'], tuneIds: ['t'] });
+      expect(reconcileSounding(['f1', 'a1', 'a2', 'f2'], ['f1', 'a1', 'a2', 'f2', 't'], ranks, 4)).toEqual(['f1', 'a1', 'f2', 't']);
+      expect(reconcileSounding(['f1', 'f2', 'a1'], ['f1', 'f2', 'a1', 't'], ranks, 3)).toEqual(['f1', 'f2', 't']);
+      expect(reconcileSounding(['f1', 'f2'], ['f1', 'f2', 't'], ranks, 2)).toEqual(['f1', 't']);
+    });
+
+    it('another singer puts out the newest of the group in front but never the tune\'s singer', () => {
+      const ranks = ranked({ frontIds: ['f1', 'f2'], tuneIds: ['t'], singerIds: ['s'] });
+      expect(reconcileSounding(['t', 'f1', 'f2'], ['t', 'f1', 'f2', 's'], ranks, 3)).toEqual(['t', 'f1', 's']);
+      expect(reconcileSounding(['t'], ['t', 's'], ranks, 1)).toEqual(['t']);
+    });
+
+    it("a Highlight or a Solo puts out a singer, the other singers before the tune's, and a singer never puts either out", () => {
+      const ranks: AdmissionRanks = { soloIds: ['so'], highlightIds: ['h'], tuneIds: ['t'], singerIds: ['s'] };
+      expect(reconcileSounding(['t', 's'], ['t', 's', 'h'], ranks, 2)).toEqual(['t', 'h']);
+      expect(reconcileSounding(['t', 'h'], ['t', 'h', 'so'], ranks, 2)).toEqual(['h', 'so']);
+      expect(reconcileSounding(['so', 'h'], ['so', 'h', 't', 's'], ranks, 2)).toEqual(['so', 'h']);
+    });
+
+    it("a fallen cap puts out the newest Auto, then of the group in front, then the other singers, then the tune's singer, Highlight, Solo", () => {
+      const previous = ['s1', 'a1', 'f1', 'h1', 't', 'a2', 'f2', 'x1', 'x2'];
+      const ranks: AdmissionRanks = { soloIds: ['s1'], highlightIds: ['h1'], frontIds: ['f1', 'f2'], tuneIds: ['t'], singerIds: ['x1', 'x2'] };
+      const at = (cap: number) => reconcileSounding(previous, previous, ranks, cap);
+      expect(at(8)).toEqual(['s1', 'a1', 'f1', 'h1', 't', 'f2', 'x1', 'x2']);
+      expect(at(6)).toEqual(['s1', 'f1', 'h1', 't', 'x1', 'x2']);
+      expect(at(4)).toEqual(['s1', 'h1', 't', 'x1']);
+      expect(at(3)).toEqual(['s1', 'h1', 't']);
+      expect(at(2)).toEqual(['s1', 'h1']);
+    });
+
+    it('an id in two lists takes its highest rank, and an id that is not eligible is ignored', () => {
+      // t is in front and the tune's singer: as the tune's singer it puts out the newest of the group in front.
+      const both = ranked({ frontIds: ['f1', 'f2', 't'], tuneIds: ['t'] });
+      expect(reconcileSounding(['f1', 'f2'], ['f1', 'f2', 't'], both, 2)).toEqual(['f1', 't']);
+      // s is a singer and the tune's singer: it ranks as the tune's, so another singer cannot put it out.
+      const twice = ranked({ tuneIds: ['s'], singerIds: ['s', 'o'] });
+      expect(reconcileSounding(['s'], ['s', 'o'], twice, 1)).toEqual(['s']);
+      expect(reconcileSounding(['a'], ['a', 'b'], ranked({ tuneIds: ['ghost'], singerIds: ['ghost'] }), 1)).toEqual(['a']);
+    });
+
+    it('with no tuneIds or singerIds, or empty lists, admits as before', () => {
+      const cases: [string[], string[], AdmissionRanks, number][] = [
+        [['a', 'b', 'c', 'd'], ['a', 'b', 'c', 'd', 'f'], ranked({ frontIds: ['f'] }), 4],
+        [['b', 's', 'h1'], ['b', 's', 'h1', 'h2'], { soloIds: ['s'], highlightIds: ['h1', 'h2'] }, 3],
+        [none, ['a', 'b', 'c', 'd', 'e'], noRanks, 3],
+      ];
+      for (const [previous, eligible, ranks, cap] of cases) {
+        const without = reconcileSounding(previous, eligible, ranks, cap);
+        expect(reconcileSounding(previous, eligible, { ...ranks, tuneIds: [], singerIds: [] }, cap)).toEqual(without);
+        expect(reconcileSounding(previous, eligible, { ...ranks, tuneIds: undefined, singerIds: undefined }, cap)).toEqual(without);
+      }
+    });
+
+    it('returns previous itself when the singers change nothing', () => {
+      const previous = ['t', 's'];
+      const ranks = ranked({ tuneIds: ['t'], singerIds: ['s'], frontIds: ['f'] });
+      expect(reconcileSounding(previous, ['t', 's', 'f'], ranks, 2)).toBe(previous);
+    });
+  });
+
+  // The one place the system and the busy run split a section's singers into the two ranks (THE_SINGER Task 54).
+  describe('singerRanksOf: the tune\'s singer and the other singers, from a section\'s singers', () => {
+    it('the singers that sing the tune are the tune\'s, the rest the others, each id once, in order', () => {
+      const singers = [{ id: 'm' }, { id: 'c', sings: true }, { id: 'b', sings: false }];
+      expect(singerRanksOf(singers)).toEqual({ tuneIds: ['c'], singerIds: ['m', 'b'] });
+    });
+
+    it('a robot laid for two casts is one id, and the tune\'s wins over the other', () => {
+      const singers = [{ id: 'a' }, { id: 'a', sings: true }, { id: 'b' }, { id: 'b' }];
+      expect(singerRanksOf(singers)).toEqual({ tuneIds: ['a'], singerIds: ['b'] });
+    });
+
+    it('no singers, no ranks', () => {
+      expect(singerRanksOf([])).toEqual({ tuneIds: [], singerIds: [] });
     });
   });
 

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   castingOf,
+  isSungBar,
   laySingers,
+  partsOn,
   sectionTune,
   singerPartOn,
   songTunes,
@@ -1292,5 +1294,189 @@ describe('Task 41: with one freelancer, and with none', () => {
       }
     });
     expect(sung).toBeGreaterThan(0);
+  });
+});
+
+describe('Task 49: isSungBar', () => {
+  // An intro on a walk of its own (sings nothing), then a chorus of three passes: the tune's last chord ends on its
+  // home landing, which ends at its chord's middle (spec §1.15).
+  const song = songWith(sectionOf('intro', written('C', 'I IV'), 2), sectionOf('chorus', CHORUS, 3));
+  const world = { worldKey: WORLD, place: PLACE, song };
+  const INTRO = 0;
+  const CHORUS_AT = 1;
+  const START = 100;
+  const CHORDS = CHORUS.roles.length;
+  const sung = sectionTune(WORLD, PLACE, song, CHORUS_AT)!;
+  const chorus = song.sections[CHORUS_AT];
+  const at = (hold: 1 | 2 | 4) => ({ index: CHORUS_AT, start: START, hold });
+  /** The chorus's bars of one hold, each sung or not, in order. */
+  const barsOf = (hold: 1 | 2 | 4) =>
+    Array.from({ length: CHORDS * hold * 3 }, (_, k) => isSungBar(world, at(hold), START + k));
+  /** The step a bar's last note stops sounding on, 0 for a bar with none: the tune as written. */
+  const endOf = (hold: 1 | 2 | 4, k: number) =>
+    Math.max(
+      0,
+      ...tuneBarOn(sung, chorus, at(hold), START + k).map((e) => e.startStep + (e.sixteenths ?? 0) - 1)
+    );
+
+  it('at a hold of 1 the landing bar is not a sung bar: its note ends on the eighth sixteenth', () => {
+    const last = CHORDS * 3 - 1;
+    expect(endOf(1, last)).toBe(8);
+    expect(barsOf(1)[last]).toBe(false);
+  });
+
+  it('at a hold of 1 a bar with a note sounding on its ninth sixteenth or later is a sung bar', () => {
+    const bars = barsOf(1);
+    const sounding = bars.map((_, k) => endOf(1, k) >= 9);
+    expect(bars).toEqual(sounding);
+    expect(bars.filter(Boolean).length).toBeGreaterThan(CHORDS);
+  });
+
+  it("at a hold of 2 the landing's bar is a sung bar and the breath's is not", () => {
+    const bars = barsOf(2);
+    expect(endOf(2, bars.length - 2)).toBe(16);
+    expect(bars[bars.length - 2]).toBe(true);
+    expect(tuneBarOn(sung, chorus, at(2), START + bars.length - 1)).toEqual([]);
+    expect(bars[bars.length - 1]).toBe(false);
+  });
+
+  it("at a hold of 4 the landing's two bars are sung bars and the breath's two are not", () => {
+    const bars = barsOf(4);
+    expect(bars.slice(-4)).toEqual([true, true, false, false]);
+    expect(tuneBarOn(sung, chorus, at(4), START + bars.length - 2)).toEqual([]);
+    expect(tuneBarOn(sung, chorus, at(4), START + bars.length - 1)).toEqual([]);
+  });
+
+  it('a section that sings nothing has no sung bar, at any hold', () => {
+    expect(sectionTune(WORLD, PLACE, song, INTRO)).toBeUndefined();
+    for (const hold of [1, 2, 4] as const) {
+      for (let k = 0; k < 2 * hold * 2; k++) {
+        expect(isSungBar(world, { index: INTRO, start: START, hold }, START + k), `hold ${hold} bar ${k}`).toBe(false);
+      }
+    }
+  });
+
+  it('the gap, a measure before the section and a measure past it have no sung bar', () => {
+    const gap = { index: song.sections.length, start: START, hold: 2 as const };
+    for (let k = 0; k < 4; k++) expect(isSungBar(world, gap, START + k)).toBe(false);
+    expect(isSungBar(world, at(2), START - 1)).toBe(false);
+    expect(isSungBar(world, at(2), START + CHORDS * 2 * 3)).toBe(false);
+  });
+
+  // The guarantee is the type: isSungBar's `laid` is Pick<'index' | 'start' | 'hold'>, so it cannot read groups,
+  // fullness or singers. This pins that a full laid section, whoever it casts, answers as the bare three fields do.
+  it("does not move with the group in front's fullness or with who is cast", () => {
+    const groups = (start: number, bars: number): LaidGroup[] => [{ ids: ['r5'], from: start, to: start + bars - 1, weight: 3 }];
+    const bars = CHORDS * 2 * 3;
+    const casts: Casting[] = [
+      { drawn: 'one', kind: 'one', join: 'none', singers: { main: 'r1' } },
+      { drawn: 'two', kind: 'two', join: 'none', singers: { main: 'r1', chorus: 'r2' } },
+    ];
+    const laidFor = (casting: Casting): LaidSection => ({
+      index: CHORUS_AT,
+      start: START,
+      bars,
+      hold: 2,
+      map: [50, 50],
+      take: 1,
+      groups: groups(START, bars),
+      singers: laySingers(casting, song, CHORUS_AT, { start: START, bars, hold: 2, groups: groups(START, bars) }),
+    });
+    const answers = (laid: Pick<LaidSection, 'index' | 'start' | 'hold'>) =>
+      Array.from({ length: bars }, (_, k) => isSungBar(world, laid, START + k));
+    expect(answers(laidFor(casts[0]))).toEqual(barsOf(2));
+    expect(answers(laidFor(casts[1]))).toEqual(barsOf(2));
+    expect(barsOf(2).some(Boolean)).toBe(true);
+  });
+});
+
+describe('Task 50: partsOn', () => {
+  // The Task 49 song: an intro that sings nothing, then a chorus of three passes. A group in front busy enough to be
+  // held, one behind it, and a singer out for all of the chorus.
+  const song = songWith(sectionOf('intro', written('C', 'I IV'), 2), sectionOf('chorus', CHORUS, 3));
+  const world = { worldKey: WORLD, place: PLACE, song };
+  const START = 100;
+  const HOLD = 2;
+  const CHORUS_AT = 1;
+  const BARS = CHORUS.roles.length * HOLD * 3;
+  const laidAt = (index: number, bars: number): LaidSection => {
+    const groups: LaidGroup[] = [
+      { ids: ['f1'], from: START, to: START + bars - 1, weight: 2 },
+      { ids: ['b1'], from: START, to: START + bars - 1, weight: 1 },
+    ];
+    return {
+      index,
+      start: START,
+      bars,
+      hold: HOLD,
+      map: [90, 90],
+      take: 1,
+      groups,
+      singers: [{ id: 's1', cast: 'main', from: START, to: START + bars - 1, sings: true }],
+    };
+  };
+  const chorus = laidAt(CHORUS_AT, BARS);
+  const measures = Array.from({ length: BARS }, (_, k) => START + k);
+
+  it('is partsAt held on a sung bar and partsAt as it is on any other', () => {
+    for (const measure of measures) {
+      const sung = isSungBar(world, chorus, measure);
+      expect(partsOn(world, chorus, measure), `m${measure}`).toEqual(partsAt(chorus, measure, sung));
+    }
+  });
+
+  it("holds the group in front to 25 on a sung bar and leaves the breath's bar as it is", () => {
+    const sungBars = measures.filter((measure) => isSungBar(world, chorus, measure));
+    const breath = measures.filter((measure) => !isSungBar(world, chorus, measure));
+    expect(sungBars.length).toBeGreaterThan(0);
+    expect(breath.length).toBeGreaterThan(0);
+    for (const measure of sungBars) {
+      expect(partsAt(chorus, measure).get('f1')!.fullness, `open m${measure}`).toBeGreaterThan(FULLNESS_AS_WRITTEN);
+      expect(partsOn(world, chorus, measure).get('f1')!.fullness, `m${measure}`).toBe(FULLNESS_AS_WRITTEN);
+    }
+    for (const measure of breath) {
+      expect(partsOn(world, chorus, measure).get('f1')!.fullness, `breath m${measure}`).toBe(
+        partsAt(chorus, measure).get('f1')!.fullness
+      );
+    }
+  });
+
+  it('leaves the group behind and the singer as they are on a sung bar', () => {
+    const measure = measures.find((m) => isSungBar(world, chorus, m))!;
+    const open = partsAt(chorus, measure);
+    const held = partsOn(world, chorus, measure);
+    expect(held.get('b1')).toEqual(open.get('b1'));
+    expect(held.get('s1')).toEqual(open.get('s1'));
+    expect(held.get('s1')!.fullness).toBe(open.get('f1')!.fullness);
+  });
+
+  it('holds nothing in a section that sings nothing, or in the gap', () => {
+    const intro = laidAt(0, 4);
+    const gap = { ...laidAt(song.sections.length, 4), groups: [], singers: [] };
+    for (let k = 0; k < 4; k++) {
+      expect(partsOn(world, intro, START + k), `intro m${START + k}`).toEqual(partsAt(intro, START + k));
+      expect(partsOn(world, gap, START + k).size, `gap m${START + k}`).toBe(0);
+    }
+  });
+});
+
+describe('Task 51: a section with no roles has no tune', () => {
+  // A hand-laid song (the busy run's fixtures) has sections that play no chords: there is nothing to write a tune from, so
+  // the section sings nothing and its bars are the band's, rather than the tune maker failing on an empty progression.
+  const bare = { key: 'C' as KeyName, roles: [] as string[] };
+  const song = songWith(
+    { ...sectionOf('verse', bare, 2), chords: [] },
+    { ...sectionOf('chorus', bare, 2), chords: [] }
+  );
+
+  it('writes no tune for a type whose written progression has no roles, and the others as ever', () => {
+    expect(songTunes(WORLD, PLACE, song)).toEqual({});
+    const mixed = songWith({ ...sectionOf('verse', bare, 2), chords: [] }, sectionOf('chorus', CHORUS, 2));
+    expect(Object.keys(songTunes(WORLD, PLACE, mixed))).toEqual(['chorus']);
+  });
+
+  it('has no sung bar', () => {
+    expect(sectionTune(WORLD, PLACE, song, 0)).toBeUndefined();
+    expect(isSungBar({ worldKey: WORLD, place: PLACE, song }, { index: 0, start: 0, hold: 1 }, 0)).toBe(false);
   });
 });

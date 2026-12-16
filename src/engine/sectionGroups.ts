@@ -11,6 +11,7 @@ import {
   ALLOWANCE_AT_75,
   BEATS_PER_MEASURE,
   ENDING_FADE_CURVE,
+  FULLNESS_AS_WRITTEN,
   GROUP_WEIGHT_MAX,
   JOIN_FADE_ODDS,
   JOIN_FADE_SECONDS,
@@ -402,9 +403,13 @@ function fullnessOn(section: Playing, measure: number): Map<LaidGroup, number> {
  * nearer end of the spell, with a fade of [1, 1]. A robot the section has no spell for is not in the map, and a gap's
  * map is empty. Each bar's shares are worked out once a call: the measure's for every group out on it, and a spell's
  * nearer end for a group outside it. The singers out on the bar have a part beside them (singerPartsOn, THE_SINGER
- * Task 39). Pure: the laid section and the measure, nothing else.
+ * Task 39). On a `sung` bar (THE_SINGER §1.15: the caller reads isSungBar) every robot of the group in front plays at
+ * FULLNESS_AS_WRITTEN at the most: the smaller of its own fullness and that, never raised. The groups behind are not
+ * held, a singer's part keeps the group in front's fullness from before the hold (the tune follows it, §1.7), and no
+ * gain is written: `behind`, `own` and `fade` are the same with and without it. Pure: the laid section, the measure and
+ * `sung`, nothing else.
  */
-export function partsAt(section: Playing, measure: number): ReadonlyMap<string, Part> {
+export function partsAt(section: Playing, measure: number, sung = false): ReadonlyMap<string, Part> {
   const parts = new Map<string, Part>();
   const sharesBy = new Map<number, Map<LaidGroup, number>>();
   const sharesOn = (bar: number): Map<LaidGroup, number> => {
@@ -416,8 +421,9 @@ export function partsAt(section: Playing, measure: number): ReadonlyMap<string, 
   };
   section.groups.forEach((group, i) => {
     const at = Math.min(group.to, Math.max(group.from, measure));
+    const fullness = sharesOn(at).get(group) ?? 0;
     const part: Part = {
-      fullness: sharesOn(at).get(group) ?? 0,
+      fullness: sung && i === 0 ? Math.min(fullness, FULLNESS_AS_WRITTEN) : fullness,
       behind: i > 0,
       own: group.own === true,
       fade: at === measure ? fadeOn(group, measure) : [1, 1],
