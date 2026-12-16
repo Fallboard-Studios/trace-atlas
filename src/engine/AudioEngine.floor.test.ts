@@ -8,9 +8,9 @@
 // harness mocks Tone's few constructors a voice is built from, and the active locale's id. The store robots carry layers, an envelope, a filter and an octave range, so the voice level reads what the
 // app would; the expected lift is worked out by the app's own voiceLevel and loudnessFloor.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { BEHIND_VOLUME, HIGHLIGHT_DIP_GAIN, LOUDNESS_LIFT_MAX_DB, SEAT_LEAD_MARGIN_DB, robotBusGain } from './audioEngine/headroom';
+import { BEHIND_VOLUME, HIGHLIGHT_DIP_GAIN, LOUDNESS_LIFT_MAX_DB, SEAT_LEAD_MARGIN_DB, SINGER_MARGIN_DB, SINGER_ROOM_DIP_GAIN, robotBusGain } from './audioEngine/headroom';
 import { ownVoiceLevel, type VoiceSettings } from './voiceLevel';
-import { floorLiftDb, leadLiftDb } from './loudnessFloor';
+import { floorLiftDb, leadLiftDb, singerLiftDb } from './loudnessFloor';
 import { songShareOn } from './sectionGroups';
 
 vi.mock('../utils/localeHelpers', () => ({ getActiveLocaleId: vi.fn(() => 'testLocale') }));
@@ -1049,67 +1049,138 @@ describe('the master fade\'s edges (THE_CATALOGUE Task 27, spec §1.12, §1.13)'
 });
 
 // ========================================
-// THE SINGER'S ROOM: EVERY OTHER ROBOT 3 dB DOWN UNDER sing:<n>
+// THE TUNE'S SINGER: ITS LIFT, AND THE ROOM THE OTHERS GIVE IT (THE_SINGER §1.16; roadmap 103 Task 53)
 // ========================================
-// Crawford, 2026-12-12, before Gate T: "the tune singing robots don't stand out enough, particularly on faster themes
-// like shatter". Under the dev server's `?pin=sing:<n>` every robot but the roster's robot n (companies and freelancers
-// alike) sits SINGER_ROOM_DIP_DB down, on every bus write, for the whole session: the pin is read at boot.
-describe("the singer's room: under sing:<n> every other robot sits 3 dB down", () => {
-  /** The pin the engine reads at boot, on the fresh debugParams it is about to import; `floorOff` drops the lifts. */
-  async function pinned(pin: { progressions: Record<string, string>; sing?: string } | null, floorOff = true) {
-    const debug = await import('../utils/debugParams');
-    vi.spyOn(debug, 'getSongPin').mockReturnValue(pin);
-    vi.spyOn(debug, 'isFloorOff').mockReturnValue(floorOff);
-  }
-  const three = () => [robot('a', LOUD), robot('b', LOUD), robot('c', LOUD)];
+// The laid section's singer that sings the tune, while it is out and sings it, is lifted 3 dB over the loudest other robot
+// out (once a measure, after the leads'), and every other robot sits SINGER_ROOM_DIP_DB down (Crawford, 2026-12-12: "the
+// tune singing robots don't stand out enough"; 2026-12-13: "keep the dip"). Both are read from the section the measure
+// falls in, never from the pin: the pin only decides, once a song is laid, who the singers are. The opener's chorus is
+// section 1, from measure 12: its tune is the one sung.
+describe("the tune's singer: its lift and the room the others give it (Task 53)", () => {
+  const CHORUS = 1;
+  const FROM = 12;
+  const TO = 43;
+  /** The opener's chorus with the group `ids` out and `singers` laid: robot s sings the tune unless told otherwise. */
+  const chorusWith = (ids: string[], singers: Record<string, unknown>[] = [{ id: 's', cast: 'main', from: FROM, to: TO, sings: true }]) =>
+    songWith([group(ids, FROM, TO)], FROM, 32, { index: CHORUS, singers });
+  /** A section after it that sings nothing: the intro of the song that follows, with the same robots out. */
+  const SILENT = (ids: string[]) => ({ ...songWith([group(ids, 44, 55)], 44, 12, { index: 0, singers: [] }), songIndex: 1 });
+  const SINGER = { layers: [saw(0.4)] };
+  const OTHER = { layers: [saw(0.7)] };
+  const dbOf = (gain: number) => 20 * Math.log10(gain);
   const full = robotBusGain(VOLUME);
+  /** A voice's level, as the app works it out. */
+  const levelOf = (r: FloorRobot) => ownVoiceLevel(voiceOf(r));
+  /** The lift a singer is given over `others`, as a gain, from the app's own functions. */
+  const singerLift = (singer: FloorRobot, others: FloorRobot[]) =>
+    10 ** (singerLiftDb(levelOf(singer), others.map((o) => levelOf(o) + dbOf(liftOf(o))), floorLiftDb(levelOf(singer))) / 20);
+  /** `?floor=off`, on the fresh debugParams the engine is about to import. */
+  async function floorOff(off = true) {
+    const debug = await import('../utils/debugParams');
+    vi.spyOn(debug, 'isFloorOff').mockReturnValue(off);
+  }
 
-  it('the dip is 3 dB', async () => {
-    const { SINGER_ROOM_DIP_GAIN } = await import('./audioEngine/headroom');
-    expect(SINGER_ROOM_DIP_GAIN).toBeCloseTo(10 ** (-3 / 20), 12);
+
+  it('lifts the tune\'s singer over the loudest other robot out, and dips every other robot, on the bar line', async () => {
+    const singer = robot('s', SINGER);
+    const other = robot('o', OTHER);
+    const { buses, at } = await setUpSection([singer, other], chorusWith(['o']));
+    at(FROM, 1);
+    const lift = singerLift(singer, [other]);
+    expect(dbOf(lift), 'precondition: a real lift, short of the cap').toBeGreaterThan(1);
+    expect(dbOf(lift)).toBeLessThan(LOUDNESS_LIFT_MAX_DB);
+    expect(lastWrite(buses.get('s')!)).toBeCloseTo(full * lift, 12);
+    expect(lastWrite(buses.get('o')!)).toBeCloseTo(full * SINGER_ROOM_DIP_GAIN * liftOf(other), 12);
+    // As the bus carries them (voice and lift, the dip a mix move on the others alone), the singer is 3 dB over.
+    expect(levelOf(singer) + dbOf(lift)).toBeCloseTo(levelOf(other) + dbOf(liftOf(other)) + SINGER_MARGIN_DB, 10);
   });
 
-  it("under sing:2 the roster's second robot is built at its Volume, every other robot at the dip", async () => {
-    const { SINGER_ROOM_DIP_GAIN } = await import('./audioEngine/headroom');
-    await pinned({ progressions: {}, sing: '2' });
-    const { builtAt } = await setUp(three());
-    expect(builtAt('a')).toBeCloseTo(full * SINGER_ROOM_DIP_GAIN, 12);
-    expect(builtAt('b')).toBe(full);
-    expect(builtAt('c')).toBeCloseTo(full * SINGER_ROOM_DIP_GAIN, 12);
+  it('is worked out once a measure: a step later in the bar writes nothing, a Volume edit moves no lift', async () => {
+    const singer = robot('s', SINGER);
+    const other = robot('o', OTHER);
+    const { buses, at, writes, AudioEngine } = await setUpSection([singer, other], chorusWith(['o']));
+    at(FROM, 1);
+    const written = [writes(buses.get('s')!), writes(buses.get('o')!)];
+    at(FROM, 2);
+    at(FROM, 9);
+    expect([writes(buses.get('s')!), writes(buses.get('o')!)]).toEqual(written);
+    // The Volume is the user's, on top: it moves the bus by its own taper, the lift stays what the voices made it.
+    AudioEngine.updateRobotMasterVolume('o', 0.3);
+    at(FROM + 1, 1);
+    expect(lastWrite(buses.get('s')!)).toBeCloseTo(full * singerLift(singer, [other]), 12);
   });
 
-  it('counts the roster from 1: under sing:1 the first robot is the one left up', async () => {
-    const { SINGER_ROOM_DIP_GAIN } = await import('./audioEngine/headroom');
-    await pinned({ progressions: {}, sing: '1' });
-    const { builtAt } = await setUp(three());
-    expect(builtAt('a')).toBe(full);
-    expect(builtAt('b')).toBeCloseTo(full * SINGER_ROOM_DIP_GAIN, 12);
+  it('keeps a singer on its own melody, and a section with no singer laid, at the floor lift alone, and dips nobody', async () => {
+    const singer = robot('s', SINGER);
+    const other = robot('o', OTHER);
+    const own = await setUpSection([singer, other], chorusWith(['o'], [{ id: 's', cast: 'chorus', from: FROM, to: TO }]));
+    own.at(FROM, 1);
+    // A singer on its own melody is a robot behind: its Volume at three quarters, its floor lift on top, no singer's lift.
+    expect(own.builtAt('s')).toBeCloseTo(behind() * liftOf(singer), 12);
+    expect(own.builtAt('o')).toBeCloseTo(full * liftOf(other), 12);
+    expect(own.writes(own.buses.get('o')!), 'nobody is dipped: the group in front is not written').toBe(0);
+    vi.resetModules();
+    const none = await setUpSection([singer, other], chorusWith(['s', 'o'], []));
+    none.at(FROM, 1);
+    expect(none.builtAt('s')).toBeCloseTo(full * liftOf(singer), 12);
+    expect(none.builtAt('o')).toBeCloseTo(full * liftOf(other), 12);
   });
 
-  it('with no pin, a pin with no sing, or a sing past the roster, nobody is dipped', async () => {
-    for (const pin of [null, { progressions: {} }, { progressions: {}, sing: '4' }]) {
-      vi.resetModules();
-      await pinned(pin);
-      const { builtAt } = await setUp(three());
-      expect(['a', 'b', 'c'].map((id) => builtAt(id)), JSON.stringify(pin)).toEqual([full, full, full]);
-    }
+  it("loses both on the measure after the singer's section: the old singer's lift is gone and nobody is dipped", async () => {
+    const singer = robot('s', SINGER);
+    const other = robot('o', OTHER);
+    const { buses, at, setSong, builtAt } = await setUpSection([singer, other], chorusWith(['o']));
+    at(FROM, 1);
+    expect(lastWrite(buses.get('s')!)).toBeGreaterThan(full * liftOf(singer) + 0.001); // precondition: it was lifted
+    setSong(SILENT(['s', 'o']));
+    at(44, 1);
+    expect(lastWrite(buses.get('s')!)).toBeCloseTo(full * liftOf(singer), 12);
+    expect(lastWrite(buses.get('o')!)).toBeCloseTo(full * liftOf(other), 12);
+    expect(builtAt('s')).toBeCloseTo(full * liftOf(singer), 12);
+    expect(builtAt('o')).toBeCloseTo(full * liftOf(other), 12);
   });
 
-  it("a lifted robot keeps its floor lift under the dip, as under a Highlight's", async () => {
-    const { SINGER_ROOM_DIP_GAIN } = await import('./audioEngine/headroom');
-    await pinned({ progressions: {}, sing: '2' }, false);
-    const quiet = robot('q', QUIET);
-    const { step, builtAt } = await setUp([quiet, robot('l', LOUD)]);
-    step();
-    expect(builtAt('q')).toBeCloseTo(full * SINGER_ROOM_DIP_GAIN * liftOf(quiet), 12);
+  it('a voice built while the singer sings the tune is built in the room: the dip and the lift', async () => {
+    const singer = robot('s', SINGER);
+    const other = robot('o', OTHER);
+    const { at, builtAt } = await setUpSection([singer, other], chorusWith(['o']));
+    at(FROM, 1);
+    expect(builtAt('s')).toBeCloseTo(full * singerLift(singer, [other]), 12);
+    expect(builtAt('o')).toBeCloseTo(full * SINGER_ROOM_DIP_GAIN * liftOf(other), 12);
   });
 
-  it('a Highlight multiplies in: with the singer highlighted, another robot sits at both dips', async () => {
-    const { SINGER_ROOM_DIP_GAIN } = await import('./audioEngine/headroom');
-    await pinned({ progressions: {}, sing: '2' });
-    const { AudioEngine, buses } = await setUp(three());
-    AudioEngine.setHighlightedRobots(['b']);
-    expect(buses.get('a')!.rampTo.mock.calls.at(-1)![0]).toBeCloseTo(full * SINGER_ROOM_DIP_GAIN * HIGHLIGHT_DIP_GAIN, 12);
-    expect(buses.get('b')!.rampTo.mock.calls.at(-1)![0]).toBe(full);
+  it("under ?floor=off the singer's bus is as with no lift; the dip stays, it is the band's", async () => {
+    await floorOff();
+    const singer = robot('s', SINGER);
+    const other = robot('o', OTHER);
+    const { buses, at, builtAt, writes } = await setUpSection([singer, other], chorusWith(['o']));
+    at(FROM, 1);
+    expect(writes(buses.get('s')!)).toBe(0);
+    expect(builtAt('s')).toBe(full);
+    expect(lastWrite(buses.get('o')!)).toBeCloseTo(full * SINGER_ROOM_DIP_GAIN, 12);
+  });
+
+  it('is read from the laid section, not the pin: a pin naming another robot moves nothing', async () => {
+    const debug = await import('../utils/debugParams');
+    vi.spyOn(debug, 'getSongPin').mockReturnValue({ progressions: {}, sing: '2' });
+    const singer = robot('s', SINGER);
+    const other = robot('o', OTHER);
+    // The roster's second robot is 'o'; the laid singer is 's'.
+    const { buses, at } = await setUpSection([singer, other], chorusWith(['o']));
+    at(FROM, 1);
+    expect(lastWrite(buses.get('s')!)).toBeCloseTo(full * singerLift(singer, [other]), 12);
+  });
+
+  it("a lifted lead is read with its lift: the singer sits 3 dB over the lead as raised over its chair", async () => {
+    const lead = robot('a', { layers: [saw(0.3)] }, { companyId: 'co' });
+    const chair = robot('b', { layers: [saw(0.5)] }, { companyId: 'co' });
+    const singer = robot('s', SINGER);
+    const { buses, at } = await setUpSection([lead, chair, singer], chorusWith(['a', 'b']));
+    at(FROM, 1);
+    const leadLift = lastWrite(buses.get('a')!)! / (full * SINGER_ROOM_DIP_GAIN);
+    expect(dbOf(leadLift), 'precondition: the lead is lifted over its chair').toBeGreaterThan(dbOf(liftOf(chair)) + 1);
+    const carriedLoudest = Math.max(levelOf(lead) + dbOf(leadLift), levelOf(chair) + dbOf(liftOf(chair)));
+    const singerGain = lastWrite(buses.get('s')!)! / full;
+    expect(levelOf(singer) + dbOf(singerGain)).toBeCloseTo(carriedLoudest + SINGER_MARGIN_DB, 6);
   });
 });

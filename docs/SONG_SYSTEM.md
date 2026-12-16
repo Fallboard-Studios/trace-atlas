@@ -975,9 +975,13 @@ from the tick, the engine (`sectionOn` and the chord in `stepNotes`), the start 
   [MELODY_SYSTEM.md](MELODY_SYSTEM.md#who-sings-the-tune) has: in octaves 3 to 6 whatever its own range
   (`TUNE_OCTAVES`, his at Gate T), developed by the group in front, resting where the tune rests. A pin never changes a
   robot's sound, so the guardrail is not applied to it, and a `sing` that names no robot of the roster is read as no
-  pin. Its chairs follow it as they follow any lead's bar. Every other robot, companies and freelancers alike, sits
-  3 dB down for the session (the singer's room, `SINGER_ROOM_DIP_DB`; [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md), beside
-  Highlight's dip; Crawford, 2026-12-12). With `section:` it opens straight on a chorus, as
+  pin. Its chairs follow it as they follow any lead's bar. While it sings the tune, every other robot, companies and
+  freelancers alike, sits 3 dB down (the singer's room, `SINGER_ROOM_DIP_DB`; [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md), beside
+  Highlight's dip; Crawford, 2026-12-12, kept 2026-12-13). The dip is read from the laid section's singer, not from the
+  pin, so it is the song's own rule: it holds on the bars of a section whose singer sings the tune, with the pin or
+  without, and nobody is dipped in a section that sings nothing, with a singer on its own melody, with no freelancer or
+  in the break; the pin only decides, once a song is laid, who the singer is (roadmap 103 Task 53). With `section:` it
+  opens straight on a chorus, as
   [the tune sheet](reference/TUNE_SHEET.md#the-switch-pinsingn)'s three links for Gate T do
   (`?seed=kr1nd4ra&x=12&y=68&debug&pin=section:3,sing:1`). **With `?debug` too, robot `n` wears a red ring in the world** (`Robot.tsx`, `.robot__singer-ring`;
   Crawford, 2026-12-12), so the ear can find it: a dev aid beside the body in its row, clearing the canvas at the

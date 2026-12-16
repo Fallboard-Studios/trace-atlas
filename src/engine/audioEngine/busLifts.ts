@@ -1,9 +1,11 @@
 /**
  * The bus lifts: what a robot's bus is raised by on top of its Volume, kept per robot as the melody tick last took
- * them. Two lifts, one read (`liftOf`): the loudness floor's (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4, §1.7; backlog
- * 96), a quiet voice raised toward the floor, taken each step; and the lead's (docs/specs/COMPANY_MELODY.md §1.6, A14,
- * A15; roadmap 99), a company's first lead raised over its own chairs, taken once a measure with the seats. Both read
- * voices alone, never Volume: Volume is the user's, on top.
+ * them. Three lifts, one read (`liftOf`): the loudness floor's (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.4, §1.7; backlog
+ * 96), a quiet voice raised toward the floor, taken each step; the lead's (docs/specs/COMPANY_MELODY.md §1.6, A14,
+ * A15; roadmap 99), a company's first lead raised over its own chairs, taken once a measure with the seats; and the tune's
+ * singer's (docs/specs/THE_SINGER.md §1.16; roadmap 103), the one robot that sings the section's tune raised over the
+ * loudest other robot out, taken once a measure after the lead's. All read voices alone, never Volume: Volume is the
+ * user's, on top. Beside them the singer's room: every other robot dipped while that singer sings (`singerRoomOf`).
  *
  * Beside them, the group levels (docs/specs/HOW_BUSY.md §1.9, §1.10): a robot of a group behind read at three quarters
  * of its Volume, and a group fading in at its fade's share, taken each step from the measure's parts (`groupLevelOf`).
@@ -20,8 +22,8 @@ import { devWarn } from '../../utils/helpers';
 import type { MusicPosition } from '../beatClock';
 import type { Seat } from '../companySeats';
 import type { Part } from '../sectionGroups';
-import { BEHIND_VOLUME } from './headroom';
-import { floorLiftDb, leadLiftDb } from '../loudnessFloor';
+import { BEHIND_VOLUME, SINGER_ROOM_DIP_GAIN } from './headroom';
+import { floorLiftDb, leadLiftDb, singerLiftDb } from '../loudnessFloor';
 import { ownVoiceLevel, type VoiceSettings } from '../voiceLevel';
 
 /** What a robot's voice level reads off the store, compared each step (F14): the layers and the envelope by identity,
@@ -44,10 +46,17 @@ const floorLifts = new Map<string, { gain: number; reads: FloorReads }>();
 const seatLifts = new Map<string, number>();
 /** The measure the lead's lifts were last taken on: they are taken once a measure, with the seats. */
 let seatLiftsMeasure: number | undefined;
+// The tune's singer's lift (docs/specs/THE_SINGER.md §1.16; roadmap 103 Task 53): robotId → the gain the one robot that
+// sings the section's tune is raised by over the loudest other robot out. Like the lead's it already holds the floor
+// lift (singerLiftDb is never under it).
+const singerLifts = new Map<string, number>();
+/** The measure the singer's lift was last taken on: it is taken once a measure, after the leads'. */
+let singerLiftsMeasure: number | undefined;
 
-/** A robot's lift as a gain: the lead's lift while it leads with a chair, else the floor's, else 1. */
+/** A robot's lift as a gain: the tune's singer's while it sings the tune, else the lead's while it leads with a chair,
+ *  else the floor's, else 1. */
 export function liftOf(robotId: string): number {
-  return seatLifts.get(robotId) ?? floorLifts.get(robotId)?.gain ?? 1;
+  return singerLifts.get(robotId) ?? seatLifts.get(robotId) ?? floorLifts.get(robotId)?.gain ?? 1;
 }
 
 /** What the voice level reads off a stored robot (voiceLevel.ts), or null when the store holds no layers for it. A
@@ -183,6 +192,90 @@ function replaceSeatLifts(next: ReadonlyMap<string, number>): ReadonlySet<string
   return moved;
 }
 
+/**
+ * The tune's singer's lift for `measure` (THE_SINGER §1.16), taken once a measure, after the leads' (takeSeatLifts), so
+ * every other robot is read with the lift it has: the floor's, or the lead's. `singerId` is the laid section's singer that
+ * sings the tune on the bar (none where nobody does), `outIds` the robots out on it and `voiced` whether a robot has a
+ * voice. The singer is lifted (singerLiftDb) over the loudest other robot out with a voice, from its own voice level.
+ * Volume is not read, so a Volume edit or swell stands across the bar line. A singer on a harmony, a counter-melody or
+ * its own melody is not handed in, so it keeps its floor lift alone; a robot no longer singing loses the lift, so its
+ * floor lift stands again: take the floor's lifts for the step first.
+ *
+ * Takes the lift only: it hands back each robot whose lift (as liftOf reads it) moved.
+ */
+export function takeSingerLifts(
+  measure: number,
+  roster: readonly Robot[],
+  singerId: string | undefined,
+  outIds: readonly string[],
+  voiced: (robotId: string) => boolean,
+): ReadonlySet<string> {
+  if (measure === singerLiftsMeasure) return new Set();
+  singerLiftsMeasure = measure;
+  const next = new Map<string, number>();
+  if (singerId !== undefined) {
+    try {
+      const singer = seatLevelOf(singerId, roster, voiced);
+      if (singer) {
+        const others: number[] = [];
+        for (const id of new Set(outIds)) {
+          const other = id === singerId ? undefined : seatLevelOf(id, roster, voiced);
+          // With the lift it has without the last singer's: the lead's, else the floor's (singerLifts still holds the
+          // measure before's singer, which is no lift this one's others have).
+          const lift = seatLifts.get(id) ?? floorLifts.get(id)?.gain ?? 1;
+          if (other) others.push(other.own + 20 * Math.log10(lift));
+        }
+        next.set(singerId, 10 ** (singerLiftDb(singer.own, others, singer.floor) / 20));
+      }
+    } catch (err) {
+      devWarn('[AudioEngine] the singer lift failed', err);
+    }
+  }
+  return replaceSingerLifts(next);
+}
+
+/** Drop the tune's singer's lift (`?floor=off`), so its floor lift stands again; hands back the robots whose lift
+ *  moved. */
+export function dropSingerLifts(): ReadonlySet<string> {
+  return replaceSingerLifts(new Map());
+}
+
+/** Put `next` in place of the singer's lifts, and hand back each robot whose lift (as liftOf reads it) moved. */
+function replaceSingerLifts(next: ReadonlyMap<string, number>): ReadonlySet<string> {
+  const moved = new Set<string>();
+  for (const robotId of new Set([...singerLifts.keys(), ...next.keys()])) {
+    const rest = seatLifts.get(robotId) ?? floorLifts.get(robotId)?.gain ?? 1;
+    if ((singerLifts.get(robotId) ?? rest) !== (next.get(robotId) ?? rest)) moved.add(robotId);
+  }
+  singerLifts.clear();
+  for (const [robotId, gain] of next) singerLifts.set(robotId, gain);
+  return moved;
+}
+
+// The singer's room (headroom.ts SINGER_ROOM_DIP_DB; Crawford, 2026-12-12; "keep the dip", 2026-12-13): the robot that
+// sings the laid section's tune on the bar the step is on, while it sings it. Every other robot sits SINGER_ROOM_DIP_GAIN
+// down. Not a lift (liftOf does not read it), and kept under `?floor=off`: the floor's switch is for the lifts.
+let roomSinger: string | undefined;
+
+/** A robot's share of the singer's room: SINGER_ROOM_DIP_GAIN for every robot but the one that sings the tune, 1 for it
+ *  and for everyone while nobody does. */
+export function singerRoomOf(robotId: string): number {
+  return roomSinger !== undefined && roomSinger !== robotId ? SINGER_ROOM_DIP_GAIN : 1;
+}
+
+/** Take the singer's room for the step: `singerId`, the laid section's singer that sings the tune on the bar (none where
+ *  nobody does). Hands back each of `robotIds` whose share of the room moved, so the engine writes the buses the dip
+ *  reaches and no more: all but the singer when it comes or goes, the old singer and the new when one takes over. */
+export function takeSingerRoom(singerId: string | undefined, robotIds: Iterable<string>): ReadonlySet<string> {
+  const moved = new Set<string>();
+  if (singerId === roomSinger) return moved;
+  const was = new Map<string, number>();
+  for (const robotId of robotIds) was.set(robotId, singerRoomOf(robotId));
+  roomSinger = singerId;
+  for (const [robotId, share] of was) if (singerRoomOf(robotId) !== share) moved.add(robotId);
+  return moved;
+}
+
 // ========================================
 // THE GROUP LEVELS (docs/specs/HOW_BUSY.md §1.9, §1.10)
 // ========================================
@@ -293,6 +386,9 @@ export function clearBusLifts(): void {
   floorLifts.clear();
   seatLifts.clear();
   seatLiftsMeasure = undefined;
+  singerLifts.clear();
+  singerLiftsMeasure = undefined;
+  roomSinger = undefined;
   groupLevels.clear();
   songShare = 1;
 }

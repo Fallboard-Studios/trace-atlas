@@ -2402,7 +2402,7 @@ From `main` once slice 2 is on it.
   approve, no must fix; three nits, none taken (the constant pin matches `leadLiftDb`'s test; the import line is
   over 100 characters as its neighbour already was; the ticks are this edit).
 
-- [ ] **Task 53: `busLifts.ts`, `AudioEngine.ts` — `takeSingerLifts`, `liftOf`, `?floor=off`**
+- [x] **Task 53: `busLifts.ts`, `AudioEngine.ts` — `takeSingerLifts`, `liftOf`, `?floor=off`**
 
   **Description:** `takeSingerLifts`: once a measure, after the leads' lifts (`takeSeatLifts`), so every other robot
   is read with the lift it has: for the laid section's singer that `sings`, out on the bar, `singerLiftDb` over
@@ -2420,18 +2420,18 @@ From `main` once slice 2 is on it.
   loudest other robot out, a lifted lead counted with its lift.
 
   **Acceptance criteria:**
-  - [ ] The tune's singer is 3 dB over the loudest other robot out, each read with the lift it has; a singer on its
+  - [x] The tune's singer is 3 dB over the loudest other robot out, each read with the lift it has; a singer on its
         own melody has its floor lift alone.
-  - [ ] `liftOf` answers the singer's lift first; it is worked out once a measure; a change of Volume moves nothing.
-  - [ ] On the measure after its section ends the old singer's lift is gone.
-  - [ ] `AudioEngine.test.ts`: under `?floor=off` the singer's bus target is as with no lift.
-  - [ ] Mutants: the singer counted among the others (spec); the lift kept past the section.
-  - [ ] The band's dip is read from the laid section's singer, not the pin: every other robot is `SINGER_ROOM_DIP_DB`
+  - [x] `liftOf` answers the singer's lift first; it is worked out once a measure; a change of Volume moves nothing.
+  - [x] On the measure after its section ends the old singer's lift is gone.
+  - [x] `AudioEngine.test.ts`: under `?floor=off` the singer's bus target is as with no lift.
+  - [x] Mutants: the singer counted among the others (spec); the lift kept past the section.
+  - [x] The band's dip is read from the laid section's singer, not the pin: every other robot is `SINGER_ROOM_DIP_DB`
         down on the bars its singer sings the tune and not on others; with no singer singing nobody is dipped; its
         cases in `AudioEngine.floor.test.ts` and its lines in the docs say so.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/audioEngine/busLifts.test.ts src/engine/AudioEngine.test.ts
+  - [x] `npx vitest run src/engine/audioEngine/busLifts.test.ts src/engine/AudioEngine.test.ts
         src/engine/AudioEngine.floor.test.ts` passes.
 
   **Dependencies:** Task 52.
@@ -2441,6 +2441,31 @@ From `main` once slice 2 is on it.
   `src/engine/audioEngine/headroom.ts`, `docs/AUDIO_SYSTEM.md`, `docs/SONG_SYSTEM.md`
 
   **Estimated scope:** M
+
+  **Done (2026-12-15), on `feature/singer-room`:** built as written. **His ruling (2026-12-15): the lift is worked out
+  against the others before their dip** ("before the dip is fine"), so the singer sits 3 dB over the others as they
+  are and the dip then takes them 3 dB further down. `takeSingerLifts(measure, roster, singerId, outIds, voiced)` in
+  `busLifts.ts`, once a measure after `takeSeatLifts`, reads each other robot out at its voice level and its lead or
+  floor lift (`singerLiftDb`); `liftOf` answers the singer's lift, then the lead's, then the floor's; `dropSingerLifts`
+  joins the others under `?floor=off`. The band's dip is `singerRoomOf` and `takeSingerRoom(singerId, robotIds)` in
+  `busLifts.ts` (not `headroom.ts`: the constants were there already), read from `MeasureRead.tune`, the laid singer
+  whose bar is sung on the measure, never from the pin; it hands back the robots whose share moved, so each bus is
+  written once, and it stays under `?floor=off` (it is the band's, not a lift). The old pin-reading `singerRoomOf` in
+  `AudioEngine.ts` is gone. Tests: 17 new in `busLifts.test.ts` (the lift and the room), 8 in `AudioEngine.floor.test.ts`
+  ("the tune's singer: its lift and the room the others give it"), which replace the six pin-based dip cases there.
+  Mutants run and killed: the singer counted among the others, the lift kept past its section, and the singer's lift
+  not dropped under `?floor=off`. **Pins moved, old to new:** `AudioEngine.test.ts`, the Task 39 singer case: the
+  non-singing singer's bus `robotBusGain(VOLUME * BEHIND_VOLUME)` to that times `SINGER_ROOM_DIP_GAIN`, and the tune's
+  singer's `= robotBusGain(VOLUME)` to above it (it is lifted); the A19 case: a1's bus on bars 137 and 138 read over
+  `robotBusGain(VOLUME) * SINGER_ROOM_DIP_GAIN` (its +3 dB lead lift and the −3 dB dip had made it exactly its Volume).
+  No other file moved (the song and engine files, 697 + 412 tests, pass). Reviewed three times by `task-reviewer`:
+  approve; then one must fix, real: the others were read through `liftOf`, which answers the last measure's singer
+  lift first, so a new singer sat 3 dB too loud (a test failed RED by exactly 3 dB; the others are now read at the
+  lead's or floor lift); its nits taken: a weak assertion tightened, a missing space. Not taken: `roomSinger` stays set
+  for a tick when a step returns early (no voices, no melodies), where nothing sounds. The third review was not run
+  (his instruction: do not loop). Docs: `AUDIO_SYSTEM.md` (the room, the singer's lift, the order and `?floor=off`) and
+  `SONG_SYSTEM.md` (the dip under `sing:<n>`). `npm run lint` 0 errors (the same 4 warnings) and `npm run build:types`
+  clean.
 
 - [ ] **Task 54: `audioBudget.ts`, `audioBudgetSystem.ts`, `busyRun.ts` — the budget's ranks**
 
