@@ -22,13 +22,15 @@ and each join between two sections is read and **connected** where it needs it
 colours and the chord before it by the voicing recipe ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)), and each section
 reads **the dial**, the song map at its place, whose band sets how far its walk reaches, its colours, how far its key
 moves and how often a join breathes ([The dial](#the-dial)). Roadmap 103, the song's singers
-([spec](specs/THE_SINGER.md), [plan](tasks/THE_SINGER.md)), has built two slices. The first, `tune`: each song's verse,
+([spec](specs/THE_SINGER.md), [plan](tasks/THE_SINGER.md)), has built three slices. The first, `tune`: each song's verse,
 chorus and bridge has a **tune** written to its chords, worked out from the song like everything else here and read on
 paper by the tune sweep. The second, `cast`: each song draws a **casting** (one voice, two or three) from the world's
 first three freelancers, who sing those tunes and are laid beside the groups with spells of their own
-([The singers](#the-singers-roadmap-103)). How a tune is written and read is in
-[MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-tune-roadmap-103), its rules on [the tune sheet](reference/TUNE_SHEET.md). The
-band making room for a singer, the singer's level and the harmony and counter-melody are later slices.
+([The singers](#the-singers-roadmap-103)). The third, `room`: on the bars the tune sounds in (**a sung bar**) the group
+in front plays no fuller than as written, the tune's singer is lifted over the band, and on a phone the singers are
+admitted before the group in front ([Room on a sung bar](MELODY_SYSTEM.md#room-on-a-sung-bar)). How a tune is written
+and read is in [MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-tune-roadmap-103), its rules on
+[the tune sheet](reference/TUNE_SHEET.md). The harmony and counter-melody are a later slice.
 
 ```
 the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,          (worked out, never stored)
@@ -61,25 +63,25 @@ the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,   
 | [`src/utils/debugParams.ts`](../src/utils/debugParams.ts) | The pin read from the address bar (roadmap 101): `parsePinParam`, `readSongPin`, `getSongPin` |
 | [`src/systems/songListing.ts`](../src/systems/songListing.ts) | Every song of a world on paper, for `?debug`'s console (roadmap 102, Task 40a): `songListing` |
 | [`src/engine/songMap.ts`](../src/engine/songMap.ts) | The maps, pure (roadmap 100): `placeName`, `songMapOf`, `MapSection`, `sectionMapsOf`, `sectionDraws`, `ratingAt` |
-| [`src/engine/sectionGroups.ts`](../src/engine/sectionGroups.ts) | A section's groups, pure (roadmap 100): `groupFullness`, `barsFor`, `TypeRoll`, `typeRollOf`, `GroupsInput`, `layGroups`, `fadeBarsFor`, `groupsOutOn`, `outOn`, `borrowGroups`, `Part`, `partsAt` (a singer out on the bar has a part beside the groups' robots), `ownIds`, `frontIds`; roadmap 101's `endingGroups` and `songShareOn` |
+| [`src/engine/sectionGroups.ts`](../src/engine/sectionGroups.ts) | A section's groups, pure (roadmap 100): `groupFullness`, `barsFor`, `TypeRoll`, `typeRollOf`, `GroupsInput`, `layGroups`, `fadeBarsFor`, `groupsOutOn`, `outOn`, `borrowGroups`, `Part`, `partsAt` (a singer out on the bar has a part beside the groups' robots; on a sung bar the group in front is held at 25 at the most, roadmap 103's room), `ownIds`, `frontIds`; roadmap 101's `endingGroups` and `songShareOn` |
 | [`src/constants/index.ts`](../src/constants/index.ts) | `HOLD_SLOW_BELOW_BPM`, `HOLD_FAST_FROM_BPM`, `LONG_PROGRESSION_OVER`, `PASSES_LONG`, `PASSES_SHORT`, `PASSES_BRIDGE`, `PASSES_INTRO`, `SETLIST_MIN`, `SETLIST_MAX`; `RECALL_LEAD_SECONDS`; roadmap 101's `GAP_SECONDS`, `GAP_BARS_MIN`, `ENDING_ODDS`, `ENDING_THIN_CHORDS`, `ENDING_FADE_CHORDS`, `ENDING_THIN_TO`, `ENDING_FADE_CURVE`, `DOUBLE_CHORUS_ODDS`; roadmap 100's `SONG_MAP_POINT_ODDS`, `SONG_MAP_BEND`, `SECTION_DRIFT`, `SECTION_LONG_CHORDS`, `SECTION_BEND`, `RATING_BRACKETS`, `ALLOWANCE_AT_66`, `ALLOWANCE_AT_75`, `GROUP_WEIGHT_MAX`, `TAKE_MIN`, `FULLNESS_AS_WRITTEN`, `SPELL_EDGE_SECONDS`, `SPELL_MIN_SECONDS`, `OWN_ODDS_MIN`, `OWN_ODDS_MAX`, `JOIN_FADE_ODDS`, `JOIN_FADE_SECONDS`; roadmap 102's `DIAL_BANDS`, `DISTANCE_BY_BAND`, `COLOURS_BY_BAND`, `KEY_STEPS_BY_BAND`, `KEY_KEPT_ODDS`, `BREATH_ODDS_BY_BAND`, `WALK_CHORDS`, `WALK_REDRAWS_MAX`, `INTRO_VARIANT_ODDS`, `OUTRO_VARIANT_ODDS`, `SLOT_ORDER_ODDS`, `BACK_KEPT_ODDS`; roadmap 103's tune block, `TUNE_SLOTS_PER_CHORD` to `TUNE_REDRAWS_MAX` ([the tune sheet](reference/TUNE_SHEET.md#the-numbers)) |
 | [`src/data/tuneTables.ts`](../src/data/tuneTables.ts) | The tune's tables (roadmap 103): `TUNE_CELLS` (`TuneCell`, `TuneCellName`) and `TUNE_FORMS` (`TuneFamily`). Written rows only |
 | [`src/engine/tuneMaker.ts`](../src/engine/tuneMaker.ts) | The tune maker, pure (roadmap 103): `coreTones`, `stepRungs`, `nearestCore`, `rungsBetween`, `tuneCells`, `heightOf`, `ideaBody`, `landingsOf`, `writeIdea` (`Idea`, `TuneNote`), `writeTune` (`Tune`), `relanded`, `formFor` ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-tune-roadmap-103)) |
 | [`src/engine/tuneBars.ts`](../src/engine/tuneBars.ts) | A tune read and in bars, pure (roadmap 103): `ideaOnChords` (`TuneSection`, `ReadNote`), `tuneBar` (`TuneAt`, `TuneSinger`), `tuneChanges` ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#read-on-a-sections-chords-in-bars-in-an-octave)) |
-| [`src/engine/songSingers.ts`](../src/engine/songSingers.ts) | Who sings and what, pure (roadmap 103): `songTunes` (`TuneType`), `sectionTune` (`SectionTune`), `tuneBarOn`; the casting, `castingOf` (`Casting`), `dealtRoster`, `tuneSingerOf`, `laySingers`; what a singer plays on a bar, `singerPartOn` (`SingerPart`) and `sungBarsOn` (`SungWorld`, `SungRobot`) |
+| [`src/engine/songSingers.ts`](../src/engine/songSingers.ts) | Who sings and what, pure (roadmap 103): `songTunes` (`TuneType`), `sectionTune` (`SectionTune`), `tuneBarOn`; the casting, `castingOf` (`Casting`), `dealtRoster`, `tuneSingerOf`, `laySingers`; what a singer plays on a bar, `singerPartOn` (`SingerPart`) and `sungBarsOn` (`SungWorld`, `SungRobot`); the room, `isSungBar` and `partsOn`; the pass the `?debug` sings line reads, `passIndexOn` and `passLetterOn` |
 | [`src/data/bands/singer.ts`](../src/data/bands/singer.ts) | The singer guardrail's bands (roadmap 103): `singerAttackCap`, `singerBands` ([COMPANIES.md](COMPANIES.md#the-singer-guardrail-roadmap-103)) |
 | [`src/data/bands/`](../src/data/bands/) | The theme's three song bands: `SONG_PICK_KEYS`, `SONG_RANGE_KEYS` and `SongBands` (`bandKeys.ts`), Classic's (`classic.ts`), the thirteen themes' (`themes.ts`), `songBandsOf` (`resolveBands.ts`), `currentSongBands` (`loadingContext.ts`) |
 | [`src/engine/harmonySystem.ts`](../src/engine/harmonySystem.ts) | The voicing recipe (roadmap 102): `voiceChord`, `slotOrder`, `spellChord`, `chordScale`, `passingScale`, `chordTones`, `TAKEN_OUT`, `QUALITY_SUFFIX`, the pitch step `stepInPalette` and the ladder `chordLadder`. `songWalks.ts`'s `chordOf` is `voiceChord`'s caller in the form ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)) |
 | [`src/systems/robotSystems.ts`](../src/systems/robotSystems.ts) | The docking step on the form: `stepSongLifecycle`, `SongLifecycleSnapshot`, `recallLeadBars`, the tick `tickRobotLifecycle`, `replayLifecycle` ([ROBOT_LIFECYCLE.md](ROBOT_LIFECYCLE.md)) |
 | [`src/systems/spawnSystem.ts`](../src/systems/spawnSystem.ts) | The start on the opener: `generateSongStart`, `SongStartEntry`, `StartGroup`, `StartSection`, `songStartState`, `companyIdsByIndex`, `spawnInitialRoster`; roadmap 103's `StartSinger` and `singerIndices` |
-| [`src/engine/AudioEngine.ts`](../src/engine/AudioEngine.ts) | `stepNotes` reads a note's chord as `chordAt(song, at.measure, env).notes`, and each measure's `MeasureRead` (its seats, its parts, the song's place, and since roadmap 101 the song's share, `songShareOn`'s; since roadmap 103 the sung bars, `sungBarsOn`'s under the pin) from the section `sectionOn` gives |
+| [`src/engine/AudioEngine.ts`](../src/engine/AudioEngine.ts) | `stepNotes` reads a note's chord as `chordAt(song, at.measure, env).notes`, and each measure's `MeasureRead` (its seats, its parts, the song's place, and since roadmap 101 the song's share, `songShareOn`'s; since roadmap 103 the sung bars, `sungBarsOn`'s, and its parts held on a sung bar, `partsOn`'s) from the section `sectionOn` gives |
 | [`src/systems/lifecycleSim.ts`](../src/systems/lifecycleSim.ts) | The song sim and the song run's rows: `buildSongSimRoster`, `runSongSim`, `tallySongRun`, `formatSongReport` |
 | [`src/systems/busyRun.ts`](../src/systems/busyRun.ts) | The busy run's rows (roadmap 100): `tallyBusyRun`, `simPlayersOf`, `formatBusyReport` |
 | [`src/systems/catalogueRun.ts`](../src/systems/catalogueRun.ts) | The catalogue's rows (roadmap 101): `tallyCatalogueRun`, `formatCatalogueReport`, `CatalogueRunRow`, `SongKind` |
 | [`src/systems/chordSweep.ts`](../src/systems/chordSweep.ts), [`chordSweepChecks.ts`](../src/systems/chordSweepChecks.ts), [`chordSweepTallies.ts`](../src/systems/chordSweepTallies.ts), [`chordSweepReport.ts`](../src/systems/chordSweepReport.ts) | The chord sweep (roadmap 102): its rows, `sweepSong`, `sweepWorld`, `sweepWorlds`, `slotReasons`, `SWEEP_BPM`; its checks, `sweepChecks`; its tallies, `sweepTallies`; its report, `formatSweep` |
 | [`src/systems/tuneSweep.ts`](../src/systems/tuneSweep.ts), [`tuneSweepReport.ts`](../src/systems/tuneSweepReport.ts) | The tune sweep (roadmap 103): its rows, `tuneRow`, `sectionRead`, `tuneSweepSong`, `tuneSweepWorld`, `tuneSweepWorlds`; its checks, `TUNE_CHECKS` and `tuneChecks` (`TuneFault`); its tallies, `tuneTallies`; its report, `formatTuneSweep` |
 | [`scripts/sketch/songRun.harness.ts`](../scripts/sketch/songRun.harness.ts), [`scripts/sketch/howBusy.harness.ts`](../scripts/sketch/howBusy.harness.ts), [`scripts/sketch/chordGrammar.harness.ts`](../scripts/sketch/chordGrammar.harness.ts), [`scripts/sketch/tunes.harness.ts`](../scripts/sketch/tunes.harness.ts) | The song run, `npm run sketch:songs`; the busy run, `npm run sketch:busy`; the sweep, `npm run sketch:chords`; the tune sweep, `npm run sketch:tunes` |
-| [`src/components/debug/hudLines.ts`](../src/components/debug/hudLines.ts) | The `?debug` overlay's song line (with its tails), chord line and busy line |
+| [`src/components/debug/hudLines.ts`](../src/components/debug/hudLines.ts) | The `?debug` overlay's song line (with its tails), chord line, busy line (with its `room` mark), seats line and sings line |
 | [`docs/reference/CHORD_GRAMMAR_SHEET.md`](reference/CHORD_GRAMMAR_SHEET.md) | The chord grammar's sheet (roadmap 102): the words, the roles table, the numbers, how a song is walked, how to read the sweep and strike a reason, how to pin one. It replaced the catalogue's writing sheet (`CATALOGUE_SHEET.md`, removed at the chord grammar spec's Q14) |
 | [`docs/reference/TUNE_SHEET.md`](reference/TUNE_SHEET.md) | The tune sheet (roadmap 103): the words, the cells, the families and their forms, the numbers, the rules, how to read the tune sweep and strike a row, and the switch with Gate T's links |
 
@@ -1086,16 +1088,38 @@ it:
 
 ```
 busy 58 · Solar Seeker 28 · Glass Pilot 18 · Null Nomad 24 own fade 1/3
+busy 58 · Solar Seeker 25 room · Glass Pilot 18       a sung bar: the group in front held
 busy -                                               in a gap, or with no song
 ```
 
 The rating, then each group out on the bar by its first robot's name, the group in front first, with its fullness
-rounded; `own` after a group laid on its own melodies that holds a company member (a group of freelancers alone is
-never marked); `fade k/N` on bar k of a fade in of N bars. It is a dev overlay for checking a listen, not a readout.
+rounded; `room` after the group in front's number on every sung bar (roadmap 103; [the room rule](MELODY_SYSTEM.md#room-on-a-sung-bar)),
+whether or not its number moved, and on no other group and no other bar, so the breath's bars, a section that sings
+nothing and a world with no coordinates read without it (the number is `partsOn`'s, the engine's own); `own` after a
+group laid on its own melodies that holds a company member (a group of freelancers alone is never marked); `fade k/N` on
+bar k of a fade in of N bars. It is a dev overlay for checking a listen, not a readout.
 
 The line after the busy line shows the seats of the companies out (roadmap 99,
 [MELODY_SYSTEM.md](MELODY_SYSTEM.md#seeing-it-the-debug-seats-line)): `seats Solar Seeker L · Glass Pilot 2 · Null
 Nomad 3`, or `seats -`. A company the section laid on its own melodies has no seats there, as the engine reads it.
+
+The line after the seats line (roadmap 103; `singsLine`, `hudLines.ts`) says who sings, from the laid section's singers
+out on the bar and the song as the engine reads it:
+
+```
+sings Solar Tide chorus a 1/3 · Azure Seeker own     the tune's singer, the type, the pass's letter and pass k of N, then each other singer out and what it plays
+sings rest · Azure Seeker own · Solar Tide own       the section sings nothing on this bar
+sings -                                              no singer laid, a gap, or no song
+```
+
+The tune's singer by name, then the section's type, the letter of the pass playing (`passLetterOn`: the pass's own, so
+a doubled chorus's fourth pass reads the first letter of its second form, and a form's letters print as the sweep
+prints them, `a A B` for a chorus) and `pass/passes` (`passIndexOn`, counted from 1); then each other singer out, with what it plays as
+`singerPartOn` answers it (`own` for now: `harmony` and `counter` come with their slices). `sings rest` is said where
+nothing sings the tune on the bar (a section that sings nothing, the tune's singer home, a pass past the form: an
+outro's later passes); the singers out follow it. A robot laid for two casts shows once, and never as another of the
+tune's singer. A singer with no roster entry is named by its id. Read against [the tune sheet](reference/TUNE_SHEET.md#reading-the-sings-and-busy-lines)'s
+page for the section, the line's letter and pass are the sweep's.
 
 ## The runs and the gates
 
@@ -1114,7 +1138,12 @@ the song step at 20, 110 and 200 BPM, the specs' measured criteria, met or misse
 a harness too. It prints the busy run: the song sim over the same grid at 25, 60, 100 and 160 BPM, tallied by
 `tallyBusyRun` and printed by `formatBusyReport` under Classic (the song maps, the two choruses, where a song peaks,
 who is out, joins and leaves partway, how thin it is, notes a bar by bracket, a join's thinning, by seat or own, and
-the phone's admission at a cap of 4 and 8), then the maps and how thin it is under each of the thirteen themes, the
+the phone's admission at a cap of 4 and 8, in which the tune's singer and the other singers out are admitted before
+the group in front, so "bars the tune's singer waits" is 0 and a robot of the group in front waits more; and, since
+roadmap 103's `room` slice, the last chorus fuller than the first worked out twice, with the room rule (`partsOn`) and
+without it (`partsAt`) in a column of its own, and a last table of the group in front's mean fullness on the sung bars
+and on the band's, each with its count of bars, so a fall the rule makes is on the page), then the maps and how thin it
+is under each of the thirteen themes, the
 spec's measured criteria met or missed, and the cost of `entriesForStep` a step. The robots play their Classic
 melodies under every theme, so the notes are printed under Classic alone. An ending chorus is read apart (roadmap
 101): it is never a song's last chorus, never the place a song peaks, and its leaves are not leaves partway, but who
@@ -1477,7 +1506,8 @@ in `songTables.test.ts`.
 and the read ones that fail nowhere. The tune maker's and the singers' own tests
   are listed in [MELODY_SYSTEM.md](MELODY_SYSTEM.md#testing-notes). Since roadmap 102 the
   `lifecycleSim.test.ts` grid pass also holds that every bar of a connector has its neighbour's players out.
-- `src/components/debug/hudLines.test.ts`: the `?debug` song line (its tails and its pin marks), the chord line and
-  the busy line.
+- `src/components/debug/hudLines.test.ts`: the `?debug` song line (its tails and its pin marks), the chord line, the
+  busy line (and its `room` mark on a sung bar, on no other group and no other bar) and the sings line (its three
+  shapes, the pass's own letter).
 - The song's share on the bus is tested in `AudioEngine.floor.test.ts` and `busLifts.test.ts`
   ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#the-songs-share-the-master-fade-roadmap-101)).

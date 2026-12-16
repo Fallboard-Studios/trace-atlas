@@ -40,7 +40,8 @@ Stage 5, and the song's singer, Stage 6, are the two ideas put in as stages sinc
   choruses at times. Refined 2026-12-10 as [the song's singer](../ideas/the-singer.md) and interviewed 2026-12-11
   ([intent](../intent/the-singer.md)). Spec and plan written 2026-12-11; the `tune` slice built 2026-12-12 on
   `feature/singer-tune`; Gate T, the tunes read and heard, closed 2026-12-13; the `cast` slice built 2026-12-15 on
-  `feature/singer-cast`. Gate S, singers (the listen), is next, then the `room` slice.
+  `feature/singer-cast` and merged (PR #696); the `room` slice built 2026-12-15 on `feature/singer-room`. Gate S, room
+  (the listen), is next, then the `harmony` slice.
 
 ## Stage 7 — The line on the Deck
 

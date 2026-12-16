@@ -2684,7 +2684,7 @@ From `main` once slice 2 is on it.
   phone, and a tempo change across a hold edge. Gates: no code or file but this plan changed; the dev server is
   stopped and no Chrome is left.
 
-- [ ] **Task 59: the docs — room, level, the phone**
+- [x] **Task 59: the docs — room, level, the phone**
 
   **Description:** `docs/AUDIO_SYSTEM.md`: the singer's lift beside the lead's and the floor's (the margin, the cap,
   once a measure, `?floor=off`), and the budget's ranks. `docs/MELODY_SYSTEM.md`: room, in the fullness part: a sung
@@ -2696,18 +2696,35 @@ From `main` once slice 2 is on it.
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every function, constant and file the docs name exists as named; every number matches the code.
-  - [ ] Links resolve; `npm run lint` clean.
+  - [x] Every function, constant and file the docs name exists as named; every number matches the code.
+  - [x] Links resolve; `npm run lint` clean.
 
   **Verification:**
-  - [ ] Manual review; links resolve.
+  - [x] Manual review; links resolve.
 
   **Dependencies:** Tasks 57, 58.
 
-  **Files:** `docs/AUDIO_SYSTEM.md`, `docs/MELODY_SYSTEM.md`, `docs/SONG_SYSTEM.md`,
+  **Files:** `docs/AUDIO_SYSTEM.md`, `docs/MELODY_SYSTEM.md`, `docs/SONG_SYSTEM.md`, `docs/ROBOT_LIFECYCLE.md`,
   `docs/reference/TUNE_SHEET.md`, `docs/todo/roadmap.md`, `docs/todo/plan.md`, `docs/specs/THE_SINGER.md`
 
   **Estimated scope:** S (docs only)
+
+  **Done (2026-12-15), on `feature/singer-room`:** docs only, no test (Proof: a read). `AUDIO_SYSTEM.md`: the budget's
+  paragraph carries the two singer ranks (`tuneIds`, `singerIds`, `activeSingerRanks`), the admission and eviction
+  order and the signature; the singer's lift, its margin, cap, once-a-measure take and `?floor=off` were written at
+  Task 53 and stand. `MELODY_SYSTEM.md`: "Room on a sung bar" (the sung bar, the hold, the one reader, the tune read
+  before the hold, what it costs the form), its "What is not built yet" and the Testing Notes. `SONG_SYSTEM.md`: the
+  sings line and the busy line's `room` mark among the `?debug` lines, the busy run's new columns and table, the
+  slice named in the intro. `TUNE_SHEET.md`: "Reading the sings and busy lines", the room's numbers and two strikes.
+  `ROBOT_LIFECYCLE.md` names the budget's ranks too, so it is on the Files line now; `POLYPHONY_GUIDE.md` names none
+  and is untouched. Roadmap 103's status, plan.md's Stage 6 line, and the spec's status and an "As built" part for the
+  `room` slice. Reviewed twice by `task-reviewer`: the first found one must fix, real (`ROBOT_LIFECYCLE.md`'s next
+  paragraph still gave the eviction order without the singers), fixed with its two nits; the second approved, its
+  nits taken (this line; "while it is out" on the phone's four; the breath described without a row number) but one:
+  `scripts/sketch/howBusy.harness.ts`'s `TABLES` item stays open for him to place (spec "As built", "Left open"), as
+  Task 57 noted. **Not taken, checked only against Results:** the run and look numbers (24.0 and 38, 64.1 %, the cost
+  pair, 38 to 40 on the breath), which are copied from Results and not rerun. Gates: `npm run lint` 0 errors (the same
+  4 warnings) and `npm run build:types` clean.
 
 ### Checkpoint I = Gate S, room: one voice on top (stop)
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.

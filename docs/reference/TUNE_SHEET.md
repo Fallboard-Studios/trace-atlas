@@ -23,9 +23,12 @@ updates it on the branch that makes it (the plan's Task 27).
 
 **Who sings.** A tune is written for every verse, chorus and bridge, and each song draws a casting that says who sings
 it: the world's first three freelancers, as one voice, two or three ([MELODY_SYSTEM.md](../MELODY_SYSTEM.md#who-sings-the-tune)).
-A sung tune follows the group in front, calmer when it is thin and busier when it is full. The room the band makes, the
-singer's level, the harmony and the counter-melody are later slices, and the added part a casting draws is read by
-nothing yet.
+A sung tune follows the group in front, calmer when it is thin and busier when it is full. **The band makes room for it**
+([MELODY_SYSTEM.md](../MELODY_SYSTEM.md#room-on-a-sung-bar)): on a sung bar the group in front plays at 25 at the most,
+the tune's singer is lifted 3 dB over the loudest other robot out, every other robot sits 3 dB under it, and on a phone
+the singers are admitted before the group in front ([AUDIO_SYSTEM.md](../AUDIO_SYSTEM.md#note-resolution-pipeline)).
+[Reading the sings and busy lines](#reading-the-sings-and-busy-lines) says how to hear it against the sweep. The
+harmony and the counter-melody are a later slice, and the added part a casting draws is read by nothing yet.
 
 ## The words
 
@@ -133,6 +136,17 @@ The tune block of `constants/index.ts`, first cuts each (the spec's §7.3):
 | `SINGERS_MAX` | 3 | The singers a song casts: the first three freelancers (the guardrail and the casting read it) |
 | `SINGER_CASTING_ODDS` | one 0.25, two 0.4, three 0.35 | A song's draw of who sings |
 | `SINGER_JOIN_ODDS` | none 0.35, harmony 0.4, counter 0.25 | A song's draw of the part its fuller choruses add; read by nothing yet |
+
+**The room's numbers** (roadmap 103, the `room` slice; the listen judges them, Gate S, room). Not in the tune block:
+each is a constant where it is used.
+
+| Constant | Value | Where | What it does |
+|---|---|---|---|
+| `FULLNESS_AS_WRITTEN` | 25 | `constants/index.ts` | The most the group in front plays at on a sung bar: the smaller of its own fullness and this, never raised. It is also the number that plays any melody as written, so it is his for the whole song, not for the room alone |
+| `SUNG_FROM_STEP` | 9 | `songSingers.ts`, not exported | The sixteenth a bar's note must still be sounding on for the bar to be sung: the second half of the bar |
+| `SINGER_MARGIN_DB` | 3 | `audioEngine/headroom.ts` | How far over the loudest other robot out the tune's singer is lifted (`singerLiftDb`) |
+| `LOUDNESS_LIFT_MAX_DB` | 12 | `audioEngine/headroom.ts` | The cap of every lift: the floor's, the lead's and the singer's, so a move of it moves all three |
+| `SINGER_ROOM_DIP_DB` | −3 | `audioEngine/headroom.ts` | How far every robot but the tune's singer sits under it while it sings (`singerRoomOf`); stays under `?floor=off` |
 
 ## How an idea is written
 
@@ -290,6 +304,8 @@ Strike a reason, not a note. Each kind of strike is one edit on the slice's bran
 | Ideas too flat | `TUNE_SPAN_MIN`, `TUNE_REDRAWS_MAX` |
 | A rule itself (B's high point, the one back after two, where the figure starts again) | `tuneMaker.ts`, with its test RED first |
 | Too many songs with one voice, or three | `SINGER_CASTING_ODDS` (read the shares beside the odds in the tallies) |
+| The tune still sits in the band, or sticks out | `SINGER_MARGIN_DB` (the lift), then `SINGER_ROOM_DIP_DB` (the band's dip); a constant each, then the busy run's pairs rerun and the looks below repeated |
+| The tune's singer lifted so far it pumps | `LOUDNESS_LIFT_MAX_DB`, which caps the floor's and the lead's lifts too |
 
 A strike that breaks one of the tables' own rules fails `tuneTables.test.ts` and is put back to him: ten cells, no two
 the same rhythm, each of 2, 4, 6 or 8 slots adding up to sixteen, one to three lengths a cell, a note starting on slot
@@ -297,6 +313,31 @@ the same rhythm, each of 2, 4, 6 or 8 slots adding up to sixteen, one to three l
 ending on a capital, its three forms on one last letter; the first-note odds and each move row adding up to 1, the
 climb's likeliest move one rung up, the window reaching both ways, and a landing half a chord. A cell struck or added
 moves the count of ten; a family struck moves the four.
+
+## Reading the sings and busy lines
+
+With `?debug` the overlay has two lines that read the sweep's page live ([SONG_SYSTEM.md](../SONG_SYSTEM.md#seeing-it-the-debug-line)
+has their shapes). Open a world on a chorus (`pin=section:3` on Kryndara, with `cast:three` to hear all three voices) and
+read them against the sweep's section line. The sweep counts sections from 0 and the overlay and `section:` from 1, so
+the sweep's `2 chorus · sings the chorus: a A B` is the overlay's third section.
+
+- **The sings line.** `sings Solar Tide chorus a 1/3 · Azure Seeker own`: the singer of the tune, the type, the pass's
+  letter and pass `k/N`. The letters are the section's, a pass at a time, as the sweep prints them (`a A B` is `a 1/3`,
+  `A 2/3`, `B 3/3`), each a pass of the section's chords, so the letter changes every `chords × hold` bars. The name is
+  the sweep's `sung by` (`main`, `chorus` or `bridge`); `own` after another singer is its own melody. `sings rest` is a
+  section that sings nothing, or a pass past the form (an outro sings one letter, then rests), the singers out named
+  after it.
+- **The busy line's `room` mark.** `busy 58 · Solar Seeker 25 room · Drift Tide 18`: the group in front, held at 25. It
+  is on every sung bar and **off on the breath's bars**, where the tune's landing has ended and the group in front reads
+  its own number (38 to 40 on Kryndara; in its chorus the fourth bar of every four, as the Gate S, room, looks saw). Count
+  the bars of a pass against the sweep's contour: a pass's breath is the bars after its landing's, where the sweep shows
+  one held note that ends at its chord's middle and then rests. A section that sings nothing never has the mark.
+- **What to hear.** The tune on top, the band under it, nothing pumping as the breath's bars bring the band back up. A
+  sound the band makes room for is the singer's lift and the dip ([AUDIO_SYSTEM.md](../AUDIO_SYSTEM.md#note-resolution-pipeline));
+  `?floor=off` takes the lifts away and keeps the dip, for the comparison. `?load=light` holds four robots sounding,
+  and the tune's singer is one of them while it is out (a Solo or a Highlight still outranks it).
+- **The last chorus.** The busy run's pair (`npm run sketch:busy`: the last chorus fuller than the first, with the room
+  rule and without it) says whether the rule flattened the song's end; the listen is where to hear it.
 
 ## The switch: `pin=sing:<n>`
 
