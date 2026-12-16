@@ -2927,7 +2927,7 @@ From `main` once slice 3 is on it.
   comment, a bare `found!`: all fixed) and approved on its second, with three nits left (the tempo is in the tally
   line, not a heading; the part test leans on `songThatDrew`; the new `hudLines` loop throws if no song qualifies).
 
-- [ ] **Task 64: the run and the look**
+- [x] **Task 64: the run and the look**
 
   **Description:** `npm run sketch:tunes`: the tally of choruses with a fuller pass, which says how often an added
   part is heard at all. In the browser, on the dev server with `?debug`: `pin=cast:two,join:harmony` on a chorus
@@ -2938,17 +2938,31 @@ From `main` once slice 3 is on it.
   **Proof:** Run — the sweep and the cost; Look — the chorus. All in Results.
 
   **Acceptance criteria:**
-  - [ ] Results, "Gate S, harmony", holds the tally, the cost pair, the world and song looked at and what was seen.
-  - [ ] A tally under one chorus in ten with a fuller pass is put to him at the gate: the part would be rare.
+  - [x] Results, "Gate S, harmony", holds the tally, the cost pair, the world and song looked at and what was seen.
+  - [x] A tally under one chorus in ten with a fuller pass is put to him at the gate: the part would be rare. (Not
+        under: 573 of 901 choruses, 63.6 %; nothing to put.)
 
   **Verification:**
-  - [ ] The run and the look above, recorded.
+  - [x] The run and the look above, recorded.
 
   **Dependencies:** Task 63.
 
   **Files:** none (Results in this plan)
 
   **Estimated scope:** XS
+
+  **Done (2026-12-16), on `feature/singer-harmony`:** the run and the look, no code; recorded under "Gate S, harmony" in
+  Results, on 4ca205db. `npm run sketch:tunes` (the sweep's figures as at Checkpoint I to the digit: 155 checks failed,
+  added parts none 150, harmony 202, counter 106) tallies **573 of 901 choruses (63.6 %) with a fuller pass and 1443
+  of 2665 chorus passes**, far over one in ten. The cost: a harmony's bar adds about 26 µs to the measure's read on the
+  24 of Kryndara's 112 opener measures that carry one (83.4 to 109.8 µs node, 71.9 to 100.4 jsdom), 6 to 7 µs over
+  every measure, once a measure; the machine ran about twice as slow as at Gate S, room, so the pairs are within the
+  one run (the kept harness's no-pin read was 58.9 µs against 25.0). The look, on Kryndara's first chorus under
+  `pin=section:3,cast:two,join:harmony`: the main singer reads `own` on pass 1 (the first bar rates 66), `harmony` on
+  passes 2 and 3 (67), `own` in the outro, on bar lines, as the sweep's page says; `join:none` never reads `harmony`;
+  no console error. The harmony's cost was timed with a throwaway harness (deleted, not kept; the kept one reads no
+  `join`). The ear, the fuller line and a second preset are the listen's. No file but this plan changed; the dev server
+  is stopped and no Chrome is left.
 
 - [ ] **Task 65: the docs — the harmony**
 
@@ -3936,6 +3950,63 @@ skip my request"), so nothing was measured and nothing changed.
 and its "eleven tables" comment, left by Task 56 to Task 57, owned by no task: `room` added and the comment says
 twelve (0a9c934c, on his word; build:types and lint clean, no test, the harness asserts nothing). **Not yet:** his PR
 and the merge (Checkpoint I's last box).
+
+### Gate S, harmony
+
+**The runs** (Task 64; 2026-12-16, on 4ca205db, `feature/singer-harmony`, Classic; scratchpad copies
+`tunes-harmony.txt` and `harmony-cost.txt`, not in the repo). `npm run sketch:tunes` exits 0 (103 worlds, 458 songs,
+1,035 tunes, 2,070 ideas; 155 checks failed, window 79 and step 76; castings drawn one 135, two 162, three 161, as
+sung one 135, two 212, three 111; added parts none 150, harmony 202, counter 106: **the same as Checkpoint I's run, to
+the digit**, so the slice moved nothing the sweep counted before it).
+
+**The tally.** `Fuller passes, laid at 100 BPM: 573 of 901 choruses have one (63.6 %); 1443 of 2665 chorus passes are
+fuller.` **Well over one chorus in ten, so nothing is put to him on rarity.** It counts every chorus, including those
+of songs cast `one` or that drew `none` or `counter`, which add no harmony: the share of choruses that are fuller
+*and* carry a harmony is smaller (a song is cast two or three in 212 + 111 of 458, drew `harmony` in 202 of 458) and
+**is not worked out by the run**; the chorus lines of `tune-sweep.md` carry both facts (`fuller passes 2, 3 of 3 ·
+harmony`), so his to read there.
+
+**The cost pair** (`npm run sketch:tunes`, node then jsdom, Kryndara's opener, 4,480 reads a row; **this machine was
+about twice as slow as at Gate S, room**: the same no-pin read is 58.9 µs here against 25.0 there, so the pairs below
+are within one run, not across runs):
+
+| The measure's read (`sungRead`, as the engine's `sungOnMeasure`) | Node | jsdom |
+|---|---|---|
+| Slice 3's rows, this run: no pin, every measure | 58.9 µs (median 58.5; p99 181.2) | 63.8 µs |
+| Slice 3's rows, this run: `sing:1`, every measure | 54.0 µs | 58.0 µs |
+| Slice 3's rows, this run: `entriesForStep` a step, with the sung bars | 26.0 µs (-6.2 over without, noise 14.1) | 14.6 µs (-3.5, noise 9.5) |
+| `cast:two,join:none`, every measure (throwaway harness, alongside the harmony's) | 64.3 µs (65.7; p99 184.4) | 54.0 µs |
+| `cast:two,join:harmony`, every measure | **70.2 µs** (68.1; p99 209.2) | 61.1 µs |
+| The same, the 24 measures of 112 with a harmony's bar (960 reads): `join:none` | 83.4 µs (79.6) | 71.9 µs |
+| The same 24 measures, `join:harmony` | **109.8 µs** (99.2; p99 274.3) | 100.4 µs |
+
+A harmony's bar adds **about 26 µs a measure it is sung on** (node 26.4, jsdom 28.5), 6 to 7 µs over every measure
+of the opener, once a measure; the step is a map read as before. About 0.002 % of a bar at 200 BPM (1.2 s), the same order
+as slice 3's cost (25 µs) and nothing to put to him. The throwaway harness (`scripts/sketch/tmpHarmonyCost.harness.ts`:
+the harness's own `sungRead` with `singerPartOn` marking the harmony measures) is deleted, as slice 3's was; the
+kept harness reads no `join`. Its pin is `{ cast: 'two', join: 'harmony' }`, with no `sing`, a song of one voice.
+
+**The look** (Task 64; 2026-12-16, on 4ca205db). Headless Chrome on the dev server (`npx vite --port 5201`), driven
+by a scratchpad probe on `scripts/perf/powered-world.mjs`'s `withPoweredWorld` (not in the repo), the overlay's lines
+read each 400 ms. Kryndara (`?seed=kr1nd4ra&x=12&y=68`, `?debug`), `pin=section:3,cast:two,join:harmony`: the opener's
+first chorus (24 bars at 100 BPM, passes of 8; the sweep's page for song 0 says `fuller passes 2, 3 of 3 · harmony`),
+70 s.
+
+- **The sings line.** Bars 1 to 8 (pass `a 1/3`): `sings Solar Tide chorus a 1/3 · Azure Seeker own`. Bars 9 to 16
+  (`A 2/3`) and 17 to 24 (`B 3/3`): `sings Solar Tide chorus A 2/3 · Azure Seeker harmony`, then `B 3/3 · Azure Seeker
+  harmony`. In the outro `sings rest · Azure Seeker own · Solar Tide own`. **The main singer is on the harmony on the
+  two fuller passes and on its own melody on the first, as the sweep says**, the chorus singer on the tune throughout.
+  The part comes in on bar 9's first sample and goes in the outro's: on bar lines, never mid-bar.
+- **Why pass 1 is not fuller.** The busy line's rating reads 66 on bars 1 and 2 and 67 from bar 3, so the pass's first
+  bar is under 67; pass 2's first bar (bar 9) reads 67 and pass 3's too: the threshold seen (`isFullerPass` rates the
+  first bar of a pass).
+- **The control.** `pin=section:3,cast:two,join:none`, 66 s: the sings line never reads `harmony`; the chorus's
+  passes `a 1/3`, `A 2/3`, `B 3/3` and the outro are as before.
+- **Console.** No console error and no exception on either run.
+- **Not looked at, for the listen:** whether the harmony sits with the tune and not against its chord (spec §5.4), by
+  ear; the fuller line (67) by ear; a second preset (Vessport Null, Halcyon Drift) and the pin's `join:harmony` on a
+  chorus the world did not draw one. Gates: no file but this plan changed; the dev server is stopped, no Chrome is
+  left, the throwaway harness is deleted.
 
 ## Risks and Mitigations
 
