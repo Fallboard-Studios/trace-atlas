@@ -4392,6 +4392,36 @@ describe('the pin s singer (THE_SINGER Task 19)', () => {
     }
   });
 
+  it('names a join that is not none, harmony or counter (THE_SINGER Task 60)', () => {
+    for (const join of ['duet', 'two', 'Harmony', '']) {
+      expect(pinFaults(placePin({ join })), JSON.stringify(join)).toEqual([`pin: "${join}" is not a join (none, harmony or counter); "join:${join}" is ignored`]);
+    }
+    for (const join of ['none', 'harmony', 'counter']) {
+      expect(pinFaults(placePin({ join })), join).toEqual([]);
+      expect(pinFaults(placePin({ join, cast: 'two', section: '3' }), { worldKey: KEY }), join).toEqual([]);
+    }
+  });
+
+  it('names a join beside a sing, which plays one voice and adds nothing (THE_SINGER Task 60)', () => {
+    expect(pinFaults(placePin({ join: 'harmony', sing: '4' }))).toEqual(['pin: "join:harmony" is ignored beside "sing:4", which casts one singer']);
+    // A sing the form cannot read is ignored, so the join stands: only the sing is named.
+    expect(pinFaults(placePin({ join: 'harmony', sing: '13' }))).toEqual([`pin: "13" is not a robot's number (1 to 12); "sing:13" is ignored`]);
+    // A bad join beside a sing: the bad join is named, and nothing is said of it twice.
+    expect(pinFaults(placePin({ join: 'duet', sing: '4' }))).toEqual(['pin: "duet" is not a join (none, harmony or counter); "join:duet" is ignored']);
+    // A cast and a join together are the gates' pair.
+    expect(pinFaults(placePin({ cast: 'two', join: 'harmony' }))).toEqual([]);
+  });
+
+  it('moves nothing of the song or the sections laid: join:harmony alone plays the world with no pin (THE_SINGER Task 60)', () => {
+    const join = placePin({ join: 'harmony' });
+    for (let n = 0; n <= 4; n += 1) expect(songOf(KEY, n, join), `song ${n}`).toEqual(songOf(KEY, n));
+    for (const bpm of [60, 150]) {
+      const env: SongEnv = { ...envAt(bpm), pin: join };
+      expect(openSong(7, env, R.four), `${bpm}`).toEqual(openSong(7, envAt(bpm), R.four));
+      expect(openingPlace(env), `${bpm}`).toEqual({ songIndex: 0, index: 0 });
+    }
+  });
+
   it('moves no song and no bar: sing:4 lays robot 4 as the main singer out of the groups, and nothing else (THE_SINGER Task 37; was "moves nothing", Task 19)', () => {
     const sing = placePin({ sing: '4' });
     for (let n = 0; n <= 4; n += 1) expect(songOf(KEY, n, sing), `song ${n}`).toEqual(songOf(KEY, n));

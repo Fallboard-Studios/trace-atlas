@@ -186,6 +186,9 @@ export interface SongPin {
   sing?: string;
   /** The casting every song plays at, as written: `one`, `two` or `three` (docs/tasks/THE_SINGER.md Task 33). */
   cast?: string;
+  /** The part every song's fuller choruses add, as written: `none`, `harmony` or `counter` (docs/tasks/THE_SINGER.md
+   *  Task 60). Ignored beside a `sing`, a song of one voice. */
+  join?: string;
 }
 
 /** Where a world is in its setlist (spec §1.11). Live state like `docking`: never saved, linked or shown. */

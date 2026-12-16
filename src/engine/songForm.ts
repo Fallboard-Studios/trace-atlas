@@ -38,6 +38,7 @@ import {
   openingParts,
   pinnedBand,
   pinnedCast,
+  pinnedJoin,
   pinnedRoll,
   pinnedSection,
   pinnedSinger,
@@ -399,7 +400,8 @@ function openerIn(worldKey: string, setlist: Setlist, shape: SongShape): Drawn {
  * the world (its key and the theme's bands), a section past the last of the song the world opens on, as the pin lays
  * it (`pin: song 2 has 7 sections; "section:9" is ignored`). And (docs/tasks/THE_SINGER.md Task 19) a singer that is
  * not a whole number from 1 to MAX_ROBOTS, a cast (Task 33) that is none of one, two and three, and a good cast beside a
- * good sing, which plays one voice and ignores it. Pure; the start hands each to devWarn, once a world.
+ * good sing, which plays one voice and ignores it; and a join (Task 60) that is none of none, harmony and counter, and a
+ * good join beside a good sing, likewise. Pure; the start hands each to devWarn, once a world.
  */
 export function pinFaults(pin: SongPin | null | undefined, world?: Pick<SongEnv, 'worldKey' | 'bands'>): string[] {
   const faults: string[] = [];
@@ -442,6 +444,11 @@ export function pinFaults(pin: SongPin | null | undefined, world?: Pick<SongEnv,
     faults.push(`pin: "${pin.cast}" is not a casting (one, two or three); "cast:${pin.cast}" is ignored`);
   } else if (pin?.cast !== undefined && pinnedSinger(pin) !== undefined) {
     faults.push(`pin: "cast:${pin.cast}" is ignored beside "sing:${pin.sing}", which casts one singer`);
+  }
+  if (pin?.join !== undefined && pinnedJoin(pin) === undefined) {
+    faults.push(`pin: "${pin.join}" is not a join (none, harmony or counter); "join:${pin.join}" is ignored`);
+  } else if (pin?.join !== undefined && pinnedSinger(pin) !== undefined) {
+    faults.push(`pin: "join:${pin.join}" is ignored beside "sing:${pin.sing}", which casts one singer`);
   }
   return faults;
 }

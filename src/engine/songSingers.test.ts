@@ -914,6 +914,65 @@ describe('castingOf under the pin (THE_SINGER Task 33)', () => {
   });
 });
 
+describe('castingOf under the pin: the join (THE_SINGER Task 60)', () => {
+  const pinned = (extra: Partial<SongPin>): SongPin => ({ progressions: {}, ...extra });
+  const songs: [string, number][] = SIM_SEED_COORDS.slice(0, 12).flatMap(({ x, y }) => {
+    const worldKey = `${x}:${y}`;
+    return Array.from({ length: setlistSize(worldKey) + 1 }, (_, place): [string, number] => [worldKey, place]);
+  });
+
+  it('under join:harmony every song joins harmony and its casting is its own draw', () => {
+    for (const [worldKey, place] of songs) {
+      const free = castingOf(worldKey, place, FREE_THREE);
+      const casting = castingOf(worldKey, place, FREE_THREE, pinned({ join: 'harmony' }));
+      expect(casting.join, `${worldKey}/${place}`).toBe('harmony');
+      expect(casting.drawn, `${worldKey}/${place}`).toBe(free.drawn);
+      expect(casting.kind, `${worldKey}/${place}`).toBe(free.kind);
+      expect(casting.singers, `${worldKey}/${place}`).toEqual(free.singers);
+    }
+  });
+
+  it('under join:none and join:counter the same, and some song would have drawn another', () => {
+    for (const join of ['none', 'counter'] as const) {
+      for (const [worldKey, place] of songs) {
+        const free = castingOf(worldKey, place, FREE_THREE);
+        const casting = castingOf(worldKey, place, FREE_THREE, pinned({ join }));
+        expect(casting.join, `${join} ${worldKey}/${place}`).toBe(join);
+        expect({ ...casting, join: free.join }, `${join} ${worldKey}/${place}`).toEqual(free);
+      }
+      expect(songs.some(([worldKey, place]) => castingOf(worldKey, place, FREE_THREE).join !== join), join).toBe(true);
+    }
+  });
+
+  it('beside a cast it is the gates pair: cast:two,join:harmony', () => {
+    const [worldKey, place] = songs[0];
+    expect(castingOf(worldKey, place, FREE_THREE, pinned({ cast: 'two', join: 'harmony' }))).toMatchObject({
+      drawn: 'two',
+      kind: 'two',
+      join: 'harmony',
+      singers: { main: 'r1', chorus: 'r2' },
+    });
+  });
+
+  it('a join the form does not know is read as no pin', () => {
+    for (const [worldKey, place] of songs) {
+      const none = castingOf(worldKey, place, FREE_THREE);
+      expect(castingOf(worldKey, place, FREE_THREE, pinned({ join: 'duet' }))).toEqual(none);
+      expect(castingOf(worldKey, place, FREE_THREE, pinned({ join: '' }))).toEqual(none);
+    }
+  });
+
+  it('under sing:4 the song is one voice and its join is as drawn', () => {
+    const roster = rosterWith(6, [3]);
+    for (const [worldKey, place] of songs) {
+      const free = castingOf(worldKey, place, roster);
+      const casting = castingOf(worldKey, place, roster, pinned({ sing: '4', join: 'harmony' }));
+      expect(casting.join, `${worldKey}/${place}`).toBe(free.join);
+      expect(casting.singers, `${worldKey}/${place}`).toEqual({ main: 'r4' });
+    }
+  });
+});
+
 // ---- Task 36: laySingers and tuneSingerOf (spec §1.10, §1.11) ----
 
 const casting = (kind: Casting['kind'], singers: Casting['singers']): Casting => ({

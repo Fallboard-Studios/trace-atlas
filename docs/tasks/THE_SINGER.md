@@ -2744,7 +2744,7 @@ From `main` once slice 3 is on it.
 
 ## Phase 10: The harmony
 
-- [ ] **Task 60: `types/song.ts`, `debugParams.ts`, `songForm.ts`, `songSingers.ts` — the pin's `join` part**
+- [x] **Task 60: `types/song.ts`, `debugParams.ts`, `songForm.ts`, `songSingers.ts` — the pin's `join` part**
 
   **Description:** `SongPin` gains `join?: string`; `PLACE_PARTS` gains `join` (kept as written, never a part the
   world opens on). `pinFaults` names a `join` that is not `none`, `harmony` or `counter`, and a `join` beside a
@@ -2755,22 +2755,35 @@ From `main` once slice 3 is on it.
   and has no `opensOn`.
 
   **Acceptance criteria:**
-  - [ ] `join:counter` is kept as written beside the other parts and opens the world on nothing; off the dev server
+  - [x] `join:counter` is kept as written beside the other parts and opens the world on nothing; off the dev server
         nothing is read. `pinFaults` names `join:duet`, and `join:harmony` beside `sing:4`.
-  - [ ] Under `join:harmony` every song's `join` is `harmony` and its casting is its own draw.
-  - [ ] Mutant: the pin's `join` read in place of the first draw.
+  - [x] Under `join:harmony` every song's `join` is `harmony` and its casting is its own draw.
+  - [x] Mutant: the pin's `join` read in place of the first draw.
 
   **Verification:**
-  - [ ] `npx vitest run src/utils/debugParams.test.ts src/engine/songForm.test.ts src/engine/songSingers.test.ts`
+  - [x] `npx vitest run src/utils/debugParams.test.ts src/engine/songForm.test.ts src/engine/songSingers.test.ts`
         passes.
 
   **Dependencies:** None (slice 3 merged).
 
   **Files:** `src/types/song.ts`, `src/utils/debugParams.ts`, `src/utils/debugParams.test.ts`,
-  `src/engine/songForm.ts`, `src/engine/songForm.test.ts`, `src/engine/songSingers.ts`,
+  `src/engine/songPin.ts`, `src/engine/songForm.ts`, `src/engine/songForm.test.ts`, `src/engine/songSingers.ts`,
   `src/engine/songSingers.test.ts`
 
   **Estimated scope:** M by files (seven), small in each: Task 33's shape again
+
+  **Done (2026-12-16), on `feature/singer-harmony`:** built as written, in one commit, plus `pinnedJoin` in
+  `songPin.ts` (the reader `pinFaults` and `castingOf` share, as `pinnedCast` is). `join` joins `PLACE_PARTS` (read,
+  never a part the world opens on); `pinFaults` names a `join` that is none of the three, and a good `join` beside a
+  good `sing` (a bad one is named alone, a bad `sing` beside a `join` leaves the join standing). `castingOf` still takes
+  both draws whatever the pin says, so no other song's draw moves: `join:<part>` replaces the second, the casting as
+  drawn; under `sing:<n>` the join stays as drawn (one voice adds nothing). Tests: 2 in `debugParams.test.ts` (parse) and
+  1 (`readSongPin`, the off-dev-server read extended by one query), 3 in `songForm.test.ts`, 5 in `songSingers.test.ts`
+  ("castingOf under the pin: the join"). 2 mutants run, both killed (the pin's `join` read in place of the first draw,
+  so the casting moves; the pin's `join` read under a `sing`). `npm run build:types` and ESLint clean (0 errors; 4
+  warnings in files not touched); the three files pass (525 tests). The task reviewer approved twice, with three nits:
+  the Files line (fixed), the doc comment's width (reflowed) and the sing-beside-a-join fault firing on a robot number
+  the roster lacks, as `cast`'s does (left).
 
 - [ ] **Task 61: `songSingers.ts`, `constants/index.ts` — a fuller pass**
 

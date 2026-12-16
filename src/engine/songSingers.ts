@@ -10,7 +10,7 @@ import { positionAtFullness } from './melodyDevelopment';
 import type { Seat } from './companySeats';
 import { groupsOutOn, partsAt, type Part } from './sectionGroups';
 import { placeName } from './songMap';
-import { pinnedCast, pinnedSinger } from './songPin';
+import { pinnedCast, pinnedJoin, pinnedSinger } from './songPin';
 import type { CastRobot } from './songForm';
 import { tuneBar, tuneChanges } from './tuneBars';
 import type { TuneSection, TuneSinger } from './tuneBars';
@@ -364,9 +364,10 @@ function laidOn<T>(list: readonly T[], odds: readonly number[], draw: number): T
  * stands.
  *
  * The pin (spec §1.13; both draws are still taken, so a pin moves no other song's draw): `cast:<kind>` stands in for the
- * first draw, `drawn` the pin's and `kind` what the freelancers allow of it, the join as drawn; under `sing:<n>` the
- * casting is `one` and its main singer the roster's robot `n`, in a company or not, the song's one voice. A `sing` that
- * names no robot of `roster` is read as no pin, and a `cast` that is none of the three likewise.
+ * first draw, `drawn` the pin's and `kind` what the freelancers allow of it; `join:<part>` (Task 60) stands in for the
+ * second, the casting as drawn; under `sing:<n>` the casting is `one` and its main singer the roster's robot `n`, in a
+ * company or not, the song's one voice, and the join as drawn (one voice adds nothing). A `sing` that names no robot of
+ * `roster` is read as no pin, and a `cast` or a `join` the form does not know likewise.
  */
 export function castingOf(
   worldKey: string,
@@ -376,10 +377,12 @@ export function castingOf(
 ): Casting {
   const rand = alea(`${worldKey}:song:${placeName(place)}:singers`);
   const draw = laidOn(CASTING_KINDS, SINGER_CASTING_ODDS, rand());
-  const join = laidOn(CASTING_JOINS, SINGER_JOIN_ODDS, rand());
+  const joinDrawn = laidOn(CASTING_JOINS, SINGER_JOIN_ODDS, rand());
   const n = pinnedSinger(pin);
   const voice = n === undefined ? undefined : roster[n - 1];
-  if (voice) return { drawn: 'one', kind: 'one', join, singers: { main: voice.id } };
+  // One voice adds nothing, so a `join` beside a `sing` is ignored (pinFaults names it) and the join stays as drawn.
+  if (voice) return { drawn: 'one', kind: 'one', join: joinDrawn, singers: { main: voice.id } };
+  const join = pinnedJoin(pin) ?? joinDrawn;
   const drawn = pinnedCast(pin) ?? draw;
   const free = roster.filter((robot) => robot.companyId === undefined).slice(0, SINGERS_MAX);
   const allowed = CASTING_KINDS[Math.min(CASTING_KINDS.indexOf(drawn), Math.max(free.length, 1) - 1)];
