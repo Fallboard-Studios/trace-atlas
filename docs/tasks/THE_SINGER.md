@@ -2519,7 +2519,7 @@ From `main` once slice 2 is on it.
   section's singers, not the bar's (above, and no spell-window fixture, since a singer is never in a group), and the
   ticks (this edit). `npm run lint` 0 errors (the same 4 warnings) and `npm run build:types` clean.
 
-- [ ] **Task 55: `hudLines.ts` — the sings line**
+- [x] **Task 55: `hudLines.ts` — the sings line**
 
   **Description:** A line after the seats line (spec §1.16): `sings Tidal Wisp chorus b 3/4 · Iron Rover harmony`.
   The tune's singer by name, the section's type, the letter of the pass playing and the pass of its passes; then
@@ -2530,20 +2530,40 @@ From `main` once slice 2 is on it.
   **Proof:** RED test — `src/components/debug/hudLines.test.ts`: the sings line in §1.16's three shapes.
 
   **Acceptance criteria:**
-  - [ ] The three shapes on fixture worlds: a tune's singer with its type, letter and pass, and another singer on
+  - [x] The three shapes on fixture worlds: a tune's singer with its type, letter and pass, and another singer on
         `own`; `sings rest` with the singers out in a section that sings nothing; `sings -` in the gap, with no song
         and in a world with no freelancer.
-  - [ ] The letter is the pass's own: a doubled chorus's fourth pass reads the first letter of its second form.
-  - [ ] The line comes after the seats line in `buildHudLines`, and a singer with no roster entry is named by id.
+  - [x] The letter is the pass's own: a doubled chorus's fourth pass reads the first letter of its second form.
+  - [x] The line comes after the seats line in `buildHudLines`, and a singer with no roster entry is named by id.
 
   **Verification:**
-  - [ ] `npx vitest run src/components/debug` passes.
+  - [x] `npx vitest run src/components/debug` passes.
 
   **Dependencies:** None (slice 2 merged).
 
-  **Files:** `src/components/debug/hudLines.ts`, `src/components/debug/hudLines.test.ts`
+  **Files:** `src/components/debug/hudLines.ts`, `src/components/debug/hudLines.test.ts`,
+  `src/engine/songSingers.ts` (two exports: `passIndexOn`, and `passLetterOn` now exported)
 
   **Estimated scope:** S
+
+  **Done (2026-12-15), on `feature/singer-room`:** built as written. `singsLine(world)` in `hudLines.ts`, after
+  `seatsLine` in `buildHudLines`: the tune's singer (the laid singer out on the bar that `sings`) by name, the
+  section's type from `sectionTune`, the pass's own letter and `pass/passes`, then each other singer out as
+  `singerPartOn` answers it, a robot laid for two casts once and never as the other of the tune's singer; `sings rest`
+  where nothing sings the tune on the bar (no tune, the tune's singer home, a pass past the form); `sings -` with no
+  singer laid, in the gap, and with no song, measure or coordinates. **One file beyond the Files line:** the pass
+  number and its letter were worked out privately in `songSingers.ts`, so `passIndexOn` is split out of `passLetterOn`
+  and both are exported rather than the arithmetic copied (no behaviour change; `tuneBarOn` reads them as before).
+  Tests: 9 in `hudLines.test.ts` ("the sings line"). Mutants run and killed: the letter always the form's first, the
+  pass counted from 0, and the tune's singer listed among the others. **Pin moved, old to new:** the seats-line test
+  ("the other lines are unchanged") had the events line right after the seats line; the sings line now sits between
+  (`line + 1` the sings line, `line + 2` the events). No other file moved (`src/components/debug` 138 tests and the
+  songSingers files, 239, pass). Reviewed twice by `task-reviewer`: the first approve (nits: the file beyond the Files
+  line, the `split(' ')[4]` in the doubled test, taken); the second flagged only the file beyond the Files line as a
+  must fix, a scope note, now on the Files line and here. Not taken: the tune's singer is left out of the line on a pass
+  past the form (an outro's later passes), where `rest` is said; the spec does not say what to show there, and the only
+  part `singerPartOn` can answer for it is `tune`, which the bar does not play. `npm run lint` 0 errors (the same 4
+  warnings) and `npm run build:types` clean.
 
 - [ ] **Task 56: `busyRun.ts` — the busy run's sung rows**
 

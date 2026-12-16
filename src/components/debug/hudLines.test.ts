@@ -892,14 +892,16 @@ describe('buildHudLines — the seats line (roadmap 99 Task 19)', () => {
     expect(seatsOf(undefined)).toEqual(['seats -']);
   });
 
-  // HOW_BUSY Task 31 moved the line before it: the busy line now sits between the song line and the seats line.
-  it('the other lines are unchanged, and the seats line sits after the busy line, before the events', () => {
+  // HOW_BUSY Task 31 moved the line before it: the busy line now sits between the song line and the seats line. THE_SINGER
+  // Task 55 put the sings line after it: the events now follow the sings line.
+  it('the other lines are unchanged, and the seats line sits after the busy line, before the sings line', () => {
     const without = buildHudLines(snap(), at00, 0);
     const withSeats = buildHudLines(snap(), { ...at00, robots: [robot('A', 'c1'), robot('B', 'c1')] }, 0);
     expect(withSeats.filter((l) => !l.startsWith('seats'))).toEqual(without.filter((l) => !l.startsWith('seats')));
     const line = withSeats.findIndex((l) => l.startsWith('seats'));
     expect(withSeats[line - 1]).toMatch(/^busy /);
-    expect(withSeats[line + 1]).toMatch(/no events/);
+    expect(withSeats[line + 1]).toMatch(/^sings /);
+    expect(withSeats[line + 2]).toMatch(/no events/);
     expect(withSeats).toHaveLength(without.length);
   });
 });
@@ -1085,5 +1087,123 @@ describe('buildHudLines — the busy line room mark (THE_SINGER Task 51)', () =>
   it('marks nothing in a section that sings nothing, on any bar', () => {
     const section = laid(silent, [front()]);
     for (const measure of measures) expect(busyOf(section, measure), `m${measure}`).toEqual(['busy 60 · Solar Seeker 60']);
+  });
+});
+
+// THE_SINGER Task 55 (docs/specs/THE_SINGER.md §1.16): the sings line, after the seats line. The world and its song are
+// the real ones at the key the line reads them in; what a section sings is asked of sectionTune, not worked out here.
+describe('buildHudLines — the sings line (THE_SINGER Task 55)', () => {
+  const at00 = { seed: 'bravo', x: 0, y: 0 };
+  const worldKey = worldKeyOf({ x: 0, y: 0 });
+  const START = 200;
+  const robots = [
+    { id: 'a', name: 'Solar Seeker', docking: 'active', activity: 'working' },
+    { id: 's1', name: 'Tidal Wisp', docking: 'active', activity: 'working' },
+    { id: 's2', name: 'Iron Rover', docking: 'active', activity: 'working' },
+  ] as const;
+
+  /** A song of the world, its tunes, and a section of it laid on its whole length, the singers as given. */
+  const laidOf = (songIndex: number, index: number, singers: LaidSection['singers'], pin?: SongPin) => {
+    const song = songOf(worldKey, songIndex, pin);
+    const section = song.sections[index];
+    const hold = 2;
+    const bars = section.chords.length * hold * section.passes;
+    const laid: LaidSection = { index, start: START, bars, hold, map: [60, 60], take: 1, groups: [{ ids: ['a'], from: START, to: START + bars - 1, weight: 1 }], singers };
+    const sung = sectionTune(worldKey, form.songPlace(worldKey, songIndex), song, index);
+    return { song, section, laid, sung, perPass: section.chords.length * hold };
+  };
+  const singsOf = (songIndex: number, laid: LaidSection, measure: number, pin?: SongPin, world: object = at00) =>
+    buildHudLines(snap(), { ...world, song: { songIndex, section: laid }, measure, robots, pin } as never, 0).filter((l) => l.startsWith('sings'));
+  const inSpell = (extra: Partial<LaidSection['singers'][number]> = {}) => ({ from: START, to: START + 1000, ...extra });
+  const main = (): LaidSection['singers'][number] => ({ id: 's1', cast: 'main', sings: true, ...inSpell() });
+  const other = (): LaidSection['singers'][number] => ({ id: 's2', cast: 'chorus', ...inSpell() });
+
+  /** The first song of the world that has a section sung by a tune, of the type asked for, with `passes` or more. */
+  const find = (want: (s: { type: string; passes: number; doubled?: boolean }) => boolean, pin?: SongPin) => {
+    for (let songIndex = 0; songIndex < 12; songIndex++) {
+      const song = songOf(worldKey, songIndex, pin);
+      const index = song.sections.findIndex((s, i) => want(s) && sectionTune(worldKey, form.songPlace(worldKey, songIndex), song, i) !== undefined);
+      if (index >= 0) return { songIndex, index };
+    }
+    throw new Error('no such section in the first twelve songs');
+  };
+
+  it('names the tune\'s singer with the section type, the pass\'s letter and the pass of its passes, then the other singer on own', () => {
+    const { songIndex, index } = find((s) => s.type === 'chorus' && s.passes >= 3);
+    const { laid, sung, section, perPass } = laidOf(songIndex, index, [main(), other()]);
+    for (let pass = 0; pass < section.passes; pass++) {
+      expect(singsOf(songIndex, laid, START + pass * perPass), `pass ${pass + 1}`).toEqual([
+        `sings Tidal Wisp ${sung!.type} ${sung!.form[pass]} ${pass + 1}/${section.passes} · Iron Rover own`,
+      ]);
+    }
+  });
+
+  it('is the same on any bar of a pass: the pass is the pass of the bar', () => {
+    const { songIndex, index } = find((s) => s.type === 'chorus' && s.passes >= 3);
+    const { laid, sung, section, perPass } = laidOf(songIndex, index, [main()]);
+    const last = START + section.passes * perPass - 1;
+    expect(singsOf(songIndex, laid, last)).toEqual([`sings Tidal Wisp ${sung!.type} ${sung!.form[section.passes - 1]} ${section.passes}/${section.passes}`]);
+  });
+
+  it('reads the letter of the pass itself: a doubled chorus\'s second form starts again on its first letter', () => {
+    const pin: SongPin = { progressions: {}, doubled: true };
+    const { songIndex, index } = find((s) => s.doubled === true, pin);
+    const { laid, sung, section, perPass } = laidOf(songIndex, index, [main()], pin);
+    const half = section.passes / 2;
+    const letter = (pass: number) => singsOf(songIndex, laid, START + (pass - 1) * perPass, pin)[0].match(/ chorus (\S+) \d+\/\d+/)?.[1];
+    expect(letter(half + 1)).toBe(sung!.form[0]);
+    expect(letter(half + 1)).toBe(letter(1));
+    expect(singsOf(songIndex, laid, START + half * perPass, pin)).toEqual([
+      `sings Tidal Wisp chorus ${sung!.form[half]} ${half + 1}/${section.passes}`,
+    ]);
+  });
+
+  it('says rest where the section sings nothing, with the singers out on own', () => {
+    const { songIndex } = find(() => true);
+    const song = songOf(worldKey, songIndex);
+    const none = song.sections.findIndex((_, i) => sectionTune(worldKey, form.songPlace(worldKey, songIndex), song, i) === undefined);
+    expect(none).toBeGreaterThanOrEqual(0);
+    const { laid } = laidOf(songIndex, none, [other()]);
+    expect(singsOf(songIndex, laid, START)).toEqual(['sings rest · Iron Rover own']);
+    expect(singsOf(songIndex, { ...laid, singers: [{ ...other(), from: START + 500, to: START + 600 }] }, START)).toEqual(['sings rest']);
+  });
+
+  it('says rest when the tune\'s singer is not out on the bar', () => {
+    const { songIndex, index } = find((s) => s.type === 'chorus');
+    const { laid } = laidOf(songIndex, index, [{ ...main(), from: START + 500, to: START + 600 }, other()]);
+    expect(singsOf(songIndex, laid, START)).toEqual(['sings rest · Iron Rover own']);
+  });
+
+  it('names a singer with no roster entry by its id', () => {
+    const { songIndex, index } = find((s) => s.type === 'chorus');
+    const { laid, sung } = laidOf(songIndex, index, [{ ...main(), id: 'gone' }, { ...other(), id: 'also-gone' }]);
+    expect(singsOf(songIndex, laid, START)).toEqual([`sings gone ${sung!.type} ${sung!.form[0]} 1/${laidOf(songIndex, index, []).section.passes} · also-gone own`]);
+  });
+
+  it('lists a robot laid for two casts once, and not as the other of itself', () => {
+    const { songIndex, index } = find((s) => s.type === 'chorus');
+    const { laid, sung, section } = laidOf(songIndex, index, [main(), { ...main(), cast: 'chorus', sings: undefined }, other(), { ...other(), cast: 'bridge' }]);
+    expect(singsOf(songIndex, laid, START)).toEqual([`sings Tidal Wisp ${sung!.type} ${sung!.form[0]} 1/${section.passes} · Iron Rover own`]);
+  });
+
+  it('is a dash in the gap, with no song, no measure, no coordinates, and in a world with no singer laid', () => {
+    const { songIndex, index } = find((s) => s.type === 'chorus');
+    const { laid, song } = laidOf(songIndex, index, [main(), other()]);
+    const gap = { ...laid, index: song.sections.length, singers: [main(), other()] };
+    expect(singsOf(songIndex, gap, START)).toEqual(['sings -']);
+    expect(singsOf(songIndex, { ...laid, singers: [] }, START)).toEqual(['sings -']);
+    const lines = (w: object) => buildHudLines(snap(), w as never, 0).filter((l) => l.startsWith('sings'));
+    expect(lines({ ...at00, measure: START, robots })).toEqual(['sings -']);
+    expect(lines({ ...at00, song: { songIndex, section: laid }, robots })).toEqual(['sings -']);
+    expect(lines({ seed: 'bravo', x: undefined, y: undefined, song: { songIndex, section: laid }, measure: START, robots })).toEqual(['sings -']);
+  });
+
+  it('comes right after the seats line', () => {
+    const { songIndex, index } = find((s) => s.type === 'chorus');
+    const { laid } = laidOf(songIndex, index, [main()]);
+    const all = buildHudLines(snap(), { ...at00, song: { songIndex, section: laid }, measure: START, robots }, 0);
+    const seats = all.findIndex((l) => l.startsWith('seats'));
+    expect(seats).toBeGreaterThanOrEqual(0);
+    expect(all[seats + 1].startsWith('sings')).toBe(true);
   });
 });

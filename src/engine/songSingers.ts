@@ -177,15 +177,21 @@ export function tuneBarOn(
   return tuneBar(sung.tune, letter, section, at, singer);
 }
 
-/** The letter of the pass `measure` is in (spec §1.6): the form's letter at `floor((measure − start) ÷ (chords × hold))`.
- *  None before the section's first bar (the pass is negative) and past its form (an outro's later passes). */
-function passLetterOn(
+/** The pass `measure` is in, counted from 0 (spec §1.6): `floor((measure − start) ÷ (chords × hold))`. Negative before
+ *  the section's first bar. */
+export function passIndexOn(section: Pick<TuneSection, 'chords'>, laid: Pick<LaidSection, 'start' | 'hold'>, measure: number): number {
+  return Math.floor((measure - laid.start) / (section.chords.length * laid.hold));
+}
+
+/** The letter of the pass `measure` is in (spec §1.6): the form's letter at `passIndexOn`. None before the section's
+ *  first bar (the pass is negative) and past its form (an outro's later passes). */
+export function passLetterOn(
   sung: SectionTune,
-  section: TuneSection,
+  section: Pick<TuneSection, 'chords'>,
   laid: Pick<LaidSection, 'start' | 'hold'>,
   measure: number
 ): string | undefined {
-  return sung.form[Math.floor((measure - laid.start) / (section.chords.length * laid.hold))];
+  return sung.form[passIndexOn(section, laid, measure)];
 }
 
 // ========================================
