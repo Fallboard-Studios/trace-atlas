@@ -227,7 +227,7 @@ describe('tallyBusyRun: the done-when, in numbers (HOW_BUSY §5.3, §5.5)', () =
     // A song 1: 50 then 60; 50 (one group) then 78.75 (60 shared by two at a take of 1: 60 x 1.3125). Higher, fuller.
     // B song 0: 56 then 60; 66.5 (56 shared by three: 56 x 1.1875) then 60 (one group). Higher, not fuller.
     // B song 1: 62 then 50; 62 then 50 by the groups (75 by the robots). Neither.
-    expect(row.chorusesRise).toEqual({ songs: 3, higherRating: 2 / 3, fuller: 1 / 3 });
+    expect(row.chorusesRise).toEqual({ songs: 3, higherRating: 2 / 3, fuller: 1 / 3, fullerAsWritten: 1 / 3 });
   });
 
   it('reads a song of three choruses by its first and last, and a tie for the highest rating at its first place', () => {
@@ -243,7 +243,7 @@ describe('tallyBusyRun: the done-when, in numbers (HOW_BUSY §5.3, §5.5)', () =
     ];
     const C = worldOf(1, 7, [song('shape-e', ['chorus', 'verse', 'chorus', 'chorus']), song('shape-c', ['verse'])], [sections], laid(0, 18, 4, [10, 10], 1, [group(x, 18, 21, 1)]));
     const c = tallyBusyRun([C], BANDS, PLAYERS);
-    expect(c.chorusesRise).toEqual({ songs: 1, higherRating: 0, fuller: 0 });
+    expect(c.chorusesRise).toEqual({ songs: 1, higherRating: 0, fuller: 0, fullerAsWritten: 0 });
     expect(c.peaks).toEqual([{ shapeId: 'shape-e', songs: 1, places: [{ index: 1, type: 'verse', songs: 1 }] }]);
   });
 
@@ -298,7 +298,7 @@ describe('tallyBusyRun: an ending chorus read apart (THE_CATALOGUE Task 22)', ()
 
   it('compares a song s first chorus with its last real chorus, never its ending', () => {
     // Both songs: 55 then 60, one group each. Song 0's thinning ending (50) is lower than the first chorus.
-    expect(row.chorusesRise).toEqual({ songs: 2, higherRating: 1, fuller: 1 });
+    expect(row.chorusesRise).toEqual({ songs: 2, higherRating: 1, fuller: 1, fullerAsWritten: 1 });
   });
 
   it('places a song s highest rating outside its ending', () => {
@@ -735,15 +735,16 @@ describe('formatBusyReport (HOW_BUSY §5.3)', () => {
     .map((block) => block.split('\n'));
 
   it('prints a table a row group, each a line a tempo (a tempo and shape for the peaks, a tempo and cap for the phone)', () => {
-    expect(blocks.map((lines) => lines.length)).toEqual([4, 4, 2 + 6, 4, 4, 4, 4, 4, 4, 2 + 4, 4]);
+    expect(blocks.map((lines) => lines.length)).toEqual([4, 4, 2 + 6, 4, 4, 4, 4, 4, 4, 2 + 4, 4, 4]);
     expect(blocks.every((lines) => lines[1].startsWith('|---'))).toBe(true);
-    expect(blocks.map((lines) => lines[2].split(' | ')[0])).toEqual(Array(11).fill('| 60'));
+    expect(blocks.map((lines) => lines[2].split(' | ')[0])).toEqual(Array(12).fill('| 60'));
   });
 
   it('prints what the rows hold', () => {
-    const [maps, rise, peaks, out, partway, thin, notes, thinning, own, phone, singers] = blocks;
+    const [maps, rise, peaks, out, partway, thin, notes, thinning, own, phone, singers, room] = blocks;
     expect(maps[2]).toBe('| 60 | 4 | 50.0 %, 25.0 %, 25.0 % | 50.0 %, 25.0 %, 25.0 % | 30.0, 30.0, 80.0 | 30.0, 55.0, 80.0 |');
-    expect(rise[2]).toBe('| 60 | 3 | 66.7 % | 33.3 % |');
+    expect(rise[2]).toBe('| 60 | 3 | 66.7 % | 33.3 % | 33.3 % |');
+    expect(room[2]).toBe('| 60 | 0 | – | 0 | – |');
     expect(peaks[3]).toBe('| 60 | shape-b | 2 | #0 chorus: 1, #2 chorus: 1 |');
     expect(out[2]).toBe('| 60 | 139 | 40.3 %, 51.1 %, 8.6 %, 0.0 % | 1, 3, 6 | 7.9 % | 0.0 % | 0.0 % |');
     expect(partway[2]).toBe('| 60 | 0, 1, 1 | 0, 0, 1 | 9: 77.8 % | 36 | 2, 1 |');
@@ -812,5 +813,95 @@ describe('tallyBusyRun: the room rule (THE_SINGER Task 51)', () => {
   it('counts the first bar of a song at the fullness it is held to, when it is a sung bar', () => {
     const first = tallyBusyRun([S], BANDS, PLAYERS).thin.firstBar;
     expect(first).toEqual({ count: 1, least: front(0), median: front(0), most: front(0) });
+  });
+});
+
+// THE_SINGER Task 56 (docs/specs/THE_SINGER.md §5.3, §5.5): the busy run's sung rows. The group in front's fullness is
+// a mean over the sung bars and a mean over the band's (every other bar of a section that sings), and the share of
+// songs whose last chorus is fuller than the first is worked out with the room rule (partsOn) and without it (partsAt).
+describe('tallyBusyRun: the sung rows (THE_SINGER Task 56)', () => {
+  // World R, key 9:7, one song (shape-r) of two choruses of a real song, each only its first two bars (both sung, which
+  // the first test checks), r1 and r2 in front throughout: the first chorus at 40, the last at 70. Held to 25 on a sung
+  // bar, both choruses are at 25 on both bars: the last is no fuller. As written, 40 then 70: it is.
+  const R = (() => {
+    const real = Array.from({ length: 6 }, (_, i) => songOf('9:7', i)).find((s) => s.sections.some((x) => x.type === 'chorus' && !x.connector))!;
+    const chorus = real.sections.find((x) => x.type === 'chorus' && !x.connector)!;
+    const sections = [laid(0, 0, 2, [40, 40], 1, [group(['r1', 'r2'], 0, 1, 2)]), laid(1, 2, 2, [70, 70], 1, [group(['r1', 'r2'], 2, 3, 2)])];
+    return worldOf(9, 7, [{ ...real, shapeId: 'shape-r', sections: [chorus, chorus] }, song('shape-c', ['verse'])], [sections], laid(0, 4, 4, [10, 10], 1, [group(['r1'], 4, 7, 1)]));
+  })();
+
+  it('has sung bars in R, so that what follows is not vacuous', () => {
+    const world = { worldKey: '9:7', place: songPlace('9:7', 0), song: R.songs[0] };
+    for (const frame of R.frames.slice(0, 4)) expect(isSungBar(world, frame.song.section, frame.measure), `m${frame.measure}`).toBe(true);
+  });
+
+  it('means the group in front s fullness over the sung bars and over the band s, held to 25 on the first', () => {
+    // S: its bars 0 to 2 and 4 to 6 are sung (Task 51's test), the group in front alone at the bar's rating (40, 60),
+    // held to 25 on each: 6 bars at 25. The band's bars are 3 and 7, at 40 and at 60: 2 bars at 50. The gap's two bars
+    // are no section of the song and no bar of either.
+    const { room } = tallyBusyRun([S], BANDS, PLAYERS);
+    expect(room.sung.bars).toBe(6);
+    expect(room.sung.mean).toBeCloseTo(25, 9);
+    expect(room.band.bars).toBe(2);
+    expect(room.band.mean).toBeCloseTo(50, 9);
+    expect(room.sung.mean).toBeLessThanOrEqual(FULLNESS_AS_WRITTEN);
+  });
+
+  it('pools the bars of every world, a mean over the bars and not over the worlds', () => {
+    // R: 4 sung bars at 25. With S: 10 sung bars at 25; the band's bars are S's alone.
+    const { room } = tallyBusyRun([S, R], BANDS, PLAYERS);
+    expect([room.sung.bars, room.band.bars]).toEqual([10, 2]);
+    expect(room.sung.mean).toBeCloseTo(25, 9);
+    expect(room.band.mean).toBeCloseTo(50, 9);
+  });
+
+  it('counts no bar of a section that sings nothing, a world with no tune holding none of either', () => {
+    const { room } = tallyBusyRun([A, B], BANDS, PLAYERS);
+    expect(room).toEqual({ sung: { bars: 0, mean: 0 }, band: { bars: 0, mean: 0 } });
+  });
+
+  it('gives the last-chorus-fuller share with the rule and without it, which differ where the rule flattens the last', () => {
+    const { chorusesRise } = tallyBusyRun([R], BANDS, PLAYERS);
+    expect(chorusesRise).toEqual({ songs: 1, higherRating: 1, fuller: 0, fullerAsWritten: 1 });
+  });
+
+  it('gives the two shares as one where no bar is held, a world with no tune among them', () => {
+    const { chorusesRise } = tallyBusyRun([A, B], BANDS, PLAYERS);
+    expect(chorusesRise.fullerAsWritten).toBe(chorusesRise.fuller);
+    expect(chorusesRise.fuller).toBe(1 / 3);
+  });
+
+  it('prints both pairs: the two shares side by side, and the two means with their bars', () => {
+    const blocks = formatBusyReport([tallyBusyRun([R], BANDS, PLAYERS), tallyBusyRun([S], BANDS, PLAYERS)].map((row, i) => ({ ...row, bpm: 60 + i * 40 })))
+      .split('\n\n')
+      .map((block) => block.split('\n'));
+    const rise = blocks[1];
+    expect(rise[0]).toBe('| BPM | Songs with two choruses | Last chorus higher | Last chorus fuller | Last chorus fuller, no room rule |');
+    expect(rise[2]).toBe('| 60 | 1 | 100.0 % | 0.0 % | 100.0 % |');
+    expect(blocks[11]).toEqual([
+      "| BPM | Sung bars | Group in front on a sung bar (mean) | The band's bars | Group in front on the band's bar (mean) |",
+      '|---|---|---|---|---|',
+      '| 60 | 4 | 25.0 | 0 | – |',
+      '| 100 | 6 | 25.0 | 2 | 50.0 |',
+    ]);
+  });
+});
+
+describe('tallyBusyRun: the group in front, not the first group out (THE_SINGER Task 56)', () => {
+  it('counts no bar on which the group in front is home, a group behind it still out', () => {
+    // R's first chorus with its group in front leaving after bar 0 and a group behind staying to bar 1: bar 1 is a sung
+    // bar with nobody in front, so it is no bar of either mean. The sung bars are bar 0 and the last chorus's two.
+    const R = (() => {
+      const real = Array.from({ length: 6 }, (_, i) => songOf('9:7', i)).find((s) => s.sections.some((x) => x.type === 'chorus' && !x.connector))!;
+      const chorus = real.sections.find((x) => x.type === 'chorus' && !x.connector)!;
+      const sections = [
+        laid(0, 0, 2, [40, 40], 1, [group(['r1'], 0, 0, 2), group(['r2'], 0, 1, 1)]),
+        laid(1, 2, 2, [70, 70], 1, [group(['r1', 'r2'], 2, 3, 2)]),
+      ];
+      return worldOf(9, 7, [{ ...real, shapeId: 'shape-r', sections: [chorus, chorus] }, song('shape-c', ['verse'])], [sections], laid(0, 4, 4, [10, 10], 1, [group(['r1'], 4, 7, 1)]));
+    })();
+    const { room } = tallyBusyRun([R], BANDS, PLAYERS);
+    expect(room.sung.bars).toBe(3);
+    expect(room.band.bars).toBe(0);
   });
 });

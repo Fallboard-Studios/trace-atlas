@@ -2565,7 +2565,7 @@ From `main` once slice 2 is on it.
   part `singerPartOn` can answer for it is `tune`, which the bar does not play. `npm run lint` 0 errors (the same 4
   warnings) and `npm run build:types` clean.
 
-- [ ] **Task 56: `busyRun.ts` — the busy run's sung rows**
+- [x] **Task 56: `busyRun.ts` — the busy run's sung rows**
 
   **Description:** A row gains the group in front's fullness on sung bars and on the band's (every other bar of a
   section that sings), and its share of songs whose last chorus is fuller than the first is worked out twice: with
@@ -2576,20 +2576,38 @@ From `main` once slice 2 is on it.
   fullness on sung bars, 25 or under, beside its fullness on the band's.
 
   **Acceptance criteria:**
-  - [ ] The two fullness figures are means over the fixture's sung bars and its other bars, and the first is 25 or
+  - [x] The two fullness figures are means over the fixture's sung bars and its other bars, and the first is 25 or
         under.
-  - [ ] The last-chorus-fuller share is given with the rule and without it; on a fixture where the rule flattens
+  - [x] The last-chorus-fuller share is given with the rule and without it; on a fixture where the rule flattens
         the last chorus the two differ.
-  - [ ] The report prints both pairs.
+  - [x] The report prints both pairs.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/busyRun.test.ts` passes.
+  - [x] `npx vitest run src/systems/busyRun.test.ts` passes.
 
   **Dependencies:** Task 51.
 
   **Files:** `src/systems/busyRun.ts`, `src/systems/busyRun.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-15), on `feature/singer-room`:** built as written. `BusyRunRow` gains `chorusesRise.fullerAsWritten`
+  (the last chorus fuller read through `partsAt`, beside `fuller`, which reads through `partsOn`: `groupFullnessOn` and
+  `totalFullnessOn` take a `held` flag, true by default) and `room: { sung, band }`, each `{ bars, mean }`: the group in
+  front's (`section.groups[0]`) fullness as `partsOn` gives it, on a sung bar (`isSungBar`) and on every other bar of a
+  section that has a tune (`sectionTune`), a bar with the group in front home counted in neither. The report's choruses
+  table gains a "no room rule" column and a twelfth table, last, prints the two means with their bars. Tests: 8 in
+  `busyRun.test.ts` ("the sung rows", "the group in front, not the first group out"); world R (two choruses of two sung
+  bars, 40 then 70) is where the rule flattens the last chorus, `fuller` 0 and `fullerAsWritten` 1; world S gives 6 sung
+  bars at 25 and 2 of the band's at 50. Mutants run and killed: the without-rule share read with the rule, the sung mean
+  read as written, no-tune sections counted on the band's side, and the first group out taken for the group in front
+  (the last found by the first review, a test added). **Pins moved, old to new:** three `chorusesRise` pins gain
+  `fullerAsWritten` (equal to `fuller`: those worlds have no tune); the rise table's printed row gains its fifth column
+  (`| 60 | 3 | 66.7 % | 33.3 % |` to `... | 33.3 % | 33.3 % |`); the report's table count 11 to 12. No other file moved.
+  Reviewed twice by `task-reviewer`: approve both times. Not taken, left to Task 57: `scripts/sketch/howBusy.harness.ts`
+  (`TABLES` and its "eleven tables" comment take `room`, and `criteriaOf` may read `fullerAsWritten`), and the busy
+  run's table line in `docs/SONG_SYSTEM.md` (Task 59). `npm run lint` 0 errors (the same 4 warnings) and
+  `npm run build:types` clean.
 
 - [ ] **Task 57: the runs**
 
