@@ -1171,6 +1171,24 @@ describe("the tune's singer: its lift and the room the others give it (Task 53)"
     expect(lastWrite(buses.get('s')!)).toBeCloseTo(full * singerLift(singer, [other]), 12);
   });
 
+  it("the main singer on a harmony is not the tune's singer: the chorus singer has the lift, the main singer its floor lift alone (Task 62)", async () => {
+    const debug = await import('../utils/debugParams');
+    vi.spyOn(debug, 'getSongPin').mockReturnValue({ progressions: {}, join: 'harmony' });
+    const main = robot('m', SINGER);
+    const chorus = robot('s', SINGER);
+    const other = robot('o', OTHER);
+    // The main singer is laid first, as laySingers lays it, and has a bar of its own: the harmony, on this fuller pass.
+    const singers = [
+      { id: 'm', cast: 'main', from: FROM, to: TO },
+      { id: 's', cast: 'chorus', from: FROM, to: TO, sings: true },
+    ];
+    const { buses, at, builtAt } = await setUpSection([main, chorus, other], songWith([group(['o'], FROM, TO)], FROM, 32, { index: CHORUS, map: [90, 90], singers }));
+    at(FROM, 1);
+    expect(lastWrite(buses.get('s')!), 'the chorus singer is lifted').toBeGreaterThan(full * liftOf(chorus) + 0.001);
+    // Behind, in the room the lift makes: its floor lift and the dip, no singer's lift.
+    expect(builtAt('m')).toBeCloseTo(behind() * SINGER_ROOM_DIP_GAIN * liftOf(main), 12);
+  });
+
   it("a lifted lead is read with its lift: the singer sits 3 dB over the lead as raised over its chair", async () => {
     const lead = robot('a', { layers: [saw(0.3)] }, { companyId: 'co' });
     const chair = robot('b', { layers: [saw(0.5)] }, { companyId: 'co' });

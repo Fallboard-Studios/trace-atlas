@@ -1031,7 +1031,7 @@ function sungOnMeasure(
     id: robot.id,
     floor: developmentOptionsOf(robot, bpmTop).floor,
   }));
-  const bars = sungBarsOn({ worldKey: world.worldKey, place, song }, at.section, measure, parts, roster, seats);
+  const bars = sungBarsOn({ worldKey: world.worldKey, place, song, pin: getSongPin() }, at.section, measure, parts, roster, seats);
   if (bars.size === 0) return NO_SUNG;
   const sung = new Map<string, SungBar>();
   bars.forEach((events, robotId) => sung.set(robotId, sungBarOf(robotId, events, JSON.stringify(events))));
@@ -1068,8 +1068,9 @@ function readOn(measure: number, world: ActiveWorld): MeasureRead {
     const tuneParts = at && at.section.singers.length === 0 ? partsAt(at.section, measure) : parts;
     // The singers' bars are developed by the parts' fullness (THE_SINGER Task 40); with none laid, the first lead sings (Task 41).
     const sung = at && song ? sungOnMeasure(measure, at, place, song, tuneParts, seats, world) : NO_SUNG;
-    // The laid singer whose bar is on the measure is the one that sings the tune (singerPartOn), out on it.
-    const singer = at ? singersOutOn(at.section, measure).find((s) => sung.has(s.id))?.id : undefined;
+    // The laid singer that sings the tune and has its bar on the measure, out on it: not the main singer on a harmony,
+    // which has a bar of its own and keeps its floor lift alone (THE_SINGER §1.16, Open Question 25).
+    const singer = at ? singersOutOn(at.section, measure).find((s) => s.sings === true && sung.has(s.id))?.id : undefined;
     read = {
       seats,
       parts,

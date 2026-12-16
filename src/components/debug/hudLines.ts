@@ -144,7 +144,7 @@ function sectionsOf({ song, x, y, pin, bands }: HudWorld): readonly SongSection[
 function sungWorldOf({ song, x, y, pin, bands }: HudWorld): SungWorld | undefined {
   if (!song || x === undefined || y === undefined) return undefined;
   const worldKey = worldKeyOf({ x, y });
-  return { worldKey, place: songPlace(worldKey, song.songIndex), song: songOf(worldKey, song.songIndex, pin, bands) };
+  return { worldKey, place: songPlace(worldKey, song.songIndex), song: songOf(worldKey, song.songIndex, pin, bands), pin };
 }
 
 /**

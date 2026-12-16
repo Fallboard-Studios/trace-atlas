@@ -2825,7 +2825,7 @@ From `main` once slice 3 is on it.
   passes (113 tests). The task reviewer approved on its first read, with one nit, left: the constant's own test
   restates the number the boundary test already pins.
 
-- [ ] **Task 62: `songSingers.ts` — the harmony's bar**
+- [x] **Task 62: `songSingers.ts` — the harmony's bar**
 
   **Description:** `singerPartOn` gains `harmony`: the main singer, in a song cast `two` or `three` (as sung) that
   drew `harmony`, on a fuller pass of a chorus the chorus singer sings (spec §1.17). `sungBarsOn` gives it the
@@ -2840,22 +2840,45 @@ From `main` once slice 3 is on it.
   `seatChair`.
 
   **Acceptance criteria:**
-  - [ ] On a fuller pass the main singer's sung bar is that `chairEvents` answer; on any other pass of the chorus it
+  - [x] On a fuller pass the main singer's sung bar is that `chairEvents` answer; on any other pass of the chorus it
         has none and plays its own melody.
-  - [ ] Every harmony note starts and ends with the tune's note and is a chord tone of its bar's chord, never a
+  - [x] Every harmony note starts and ends with the tune's note and is a chord tone of its bar's chord, never a
         passing tone; where the tune rests the harmony rests.
-  - [ ] A song cast `one` adds nothing; a song that drew `none` or `counter` adds nothing; `join:harmony` on the pin
+  - [x] A song cast `one` adds nothing; a song that drew `none` or `counter` adds nothing; `join:harmony` on the pin
         forces the part in a song cast `two` or `three`.
-  - [ ] Mutant (spec): the harmony left on under 67.
+  - [x] Mutant (spec): the harmony left on under 67.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songSingers.test.ts src/engine/AudioEngine.test.ts` passes; the song files pass.
+  - [x] `npx vitest run src/engine/songSingers.test.ts src/engine/AudioEngine.test.ts` passes; the song files pass.
 
   **Dependencies:** Tasks 60, 61.
 
-  **Files:** `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`
+  **Files:** `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`, `src/engine/AudioEngine.ts`,
+  `src/engine/AudioEngine.floor.test.ts`, `src/components/debug/hudLines.ts`, `src/components/debug/hudLines.test.ts`
+  (the last four are the engine's reads of the part, found in the build: see the Done line)
 
   **Estimated scope:** M
+
+  **Done (2026-12-16), on `feature/singer-harmony`:** built as written, in one commit, plus three small reads the
+  part needs to be heard and read right. `SungWorld` gains `pin?` (the pin's `join` forces the part; the drawn part is
+  read through `castingOf` on the world's key and place, with no roster: the join is drawn whatever the roster holds).
+  `singerPartOn` answers `harmony` for the `main` singer when another singer sings the tune on the bar, the part is a
+  harmony and `isFullerPass`; `sungBarsOn` gives it `chairEvents(chord.notes, the tune singer's bar, 'second',
+  seatChair(worldKey, id), TUNE_OCTAVES, TUNE_OCTAVES, chord.tones)` on the section's chord of the measure, and none
+  where the tune singer has no bar. In `AudioEngine.ts` the measure's `tune.singer` is now the laid singer that `sings`
+  (the main singer is laid first and now has a bar of its own, so it was taken for the tune's singer and got the lift:
+  Open Question 25), and `sungOnMeasure` hands the pin in; `hudLines.ts`'s `sungWorldOf` hands it in too, so the sings
+  line reads `harmony` under `join:harmony`. Tests: 13 in `songSingers.test.ts` ("Task 62: the harmony"), 1 in
+  `AudioEngine.floor.test.ts` (the main singer on a harmony has its floor lift alone, the chorus singer the lift), 1 in
+  `hudLines.test.ts` (the pin's harmony on a song that drew none, and `own` under 67). 5 mutants run, all killed
+  (the harmony left on under 67; the "another singer sings the tune" condition dropped, which first survived and
+  brought a test; any added part read as a harmony; the chord tones not handed to the chair; the engine's `sings`
+  filter dropped). `busyRun.ts` is left reading the drawn part only (it holds no pin). `npm run build:types` and
+  ESLint clean (0 errors; the same 4 warnings in files not touched); `songSingers`, `AudioEngine`,
+  `AudioEngine.floor`, `hudLines`, `busyRun`, `songForm` and `sectionGroups` tests pass (1466). The task reviewer
+  approved on its first read, with four nits: the Files line (fixed), Task 63's "no code" claim (fixed below), a
+  shadowed `lead` (renamed) and no three-cast test for a bridge singer sitting out a chorus (left: `laySingers`
+  never lays one).
 
 - [ ] **Task 63: `tuneSweep.ts`, `tuneSweepReport.ts`, `hudLines.test.ts` — the sweep's tally; the overlay's case**
 
@@ -2863,7 +2886,8 @@ From `main` once slice 3 is on it.
   one, and how many passes; a chorus's line names its fuller passes and the part its song adds on them. A rating is
   read off a laid section, so the sweep lays each song on its world's roster at the chord sweep's tempo
   (`SWEEP_BPM`, named in the report's heading). The sings line already prints what `singerPartOn` answers (Task
-  55), so its `harmony` case is a test and no code.
+  55), so its `harmony` case is a test and no code. Task 62 added the pinned case (`join:harmony` on a song that drew
+  none, and `own` under 67) and the one line that hands the pin to the line; this task adds the drawn case.
 
   **Proof:** RED test — `src/systems/tuneSweep.test.ts`: a fixture world's tallies count its choruses with a fuller
   pass. The sings line's case passes on its first run and is proven by a hand-run mutant, named in the commit.

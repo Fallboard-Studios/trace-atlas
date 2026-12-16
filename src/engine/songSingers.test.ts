@@ -13,9 +13,10 @@ import {
   tuneBarOn,
   tuneSingerOf,
   type Casting,
+  type SungWorld,
 } from './songSingers';
 import { setlistSize, songOf, songPlace, type CastRobot } from './songForm';
-import { seatsAt, type SeatRobot } from './companySeats';
+import { chairEvents, seatChair, seatsAt, type SeatRobot } from './companySeats';
 import { pitchClass } from './harmonySystem';
 import { placeName } from './songMap';
 import { chordOf } from './songWalks';
@@ -1611,5 +1612,195 @@ describe('Task 61: isFullerPass', () => {
     expect(isFullerPass(SONG_61, section, START_61)).toBe(true);
     expect(isFullerPass(SONG_61, section, START_61 + 15)).toBe(true);
     expect(isFullerPass(SONG_61, section, START_61 + 16)).toBe(false);
+  });
+});
+
+// ---- Task 62: the harmony's bar (spec §1.17) ----
+
+describe('Task 62: the harmony', () => {
+  // A verse, then a chorus of four chords at a hold of 2 and three passes: 24 bars, a pass eight. Its map climbs 50 to 90,
+  // so its passes start on 50, 64 and 78: only the last is fuller (67 and over).
+  const song = songWith(sectionOf('verse', VERSE, 2), sectionOf('chorus', CHORUS, 3));
+  const HOLD = 2;
+  const CHORUS_BARS = 24;
+  const PASS_BARS = 8;
+  const START = 200;
+  const ROSTER = ['r1', 'r2', 'r3', 'r4'].map((id) => ({ id, floor: 1 }));
+  const FORCED: SongPin = { progressions: {}, join: 'harmony' };
+  const TWO: Casting = { drawn: 'two', kind: 'two', join: 'none', singers: { main: 'r1', chorus: 'r2' } };
+  const ONE: Casting = { drawn: 'one', kind: 'one', join: 'none', singers: { main: 'r1' } };
+  const worldOf = (pin?: SongPin, place = PLACE): SungWorld => ({ worldKey: WORLD, place, song, ...(pin ? { pin } : {}) });
+  /** Section `index` laid at `start` under `casting`, its map `map` and a group in front of `r4` alone. */
+  const laidWith = (casting: Casting, index: number, start: number, map: number[] = [50, 90]): LaidSection => {
+    const bars = song.sections[index].chords.length * song.sections[index].passes * HOLD;
+    const groups: LaidGroup[] = [{ ids: ['r4'], from: start, to: start + bars - 1, weight: 3 }];
+    return { index, start, bars, hold: HOLD, map, take: 1, groups, singers: laySingers(casting, song, index, { start, bars, hold: HOLD, groups }) };
+  };
+  const heldAt = (fullness: number, ...ids: string[]): ReadonlyMap<string, Part> =>
+    new Map(ids.map((id) => [id, { fullness, behind: false, own: true, fade: [1, 1] as const }]));
+  const PARTS = heldAt(FULLNESS_AS_WRITTEN, 'r1', 'r2', 'r3');
+  const CHORUS_TWO = laidWith(TWO, 1, START);
+  const chordOn = (measure: number) =>
+    song.sections[1].chords[Math.floor((measure - START) / HOLD) % song.sections[1].chords.length];
+  /** The tune's bar the chorus singer sings on `measure`, as the spec reads it (§1.6, §1.7): in octaves 3 to 6. */
+  const tuneAt = (laid: LaidSection, measure: number, fullness = FULLNESS_AS_WRITTEN) => {
+    const section = song.sections[laid.index];
+    const sung = sectionTune(WORLD, PLACE, song, laid.index)!;
+    const letter = sung.form[Math.floor((measure - laid.start) / (section.chords.length * laid.hold))];
+    const { calm, busy } = letter ? tuneChanges(sung.tune, letter, section.written) : { calm: 0, busy: 0 };
+    return tuneBarOn(sung, section, laid, measure, { range: TUNE_OCTAVES, position: positionAtFullness(fullness, busy, calm), floor: 1 });
+  };
+  /** The harmony's bar the main singer sings on `measure`: the tune's bar through the second chair's rule (§1.17). */
+  const harmonyAt = (laid: LaidSection, measure: number) => {
+    const chord = chordOn(measure);
+    return chairEvents(chord.notes, tuneAt(laid, measure), 'second', seatChair(WORLD, 'r1'), TUNE_OCTAVES, TUNE_OCTAVES, chord.tones);
+  };
+  const partOf = (world: SungWorld, laid: LaidSection, measure: number, id = 'r1') =>
+    singerPartOn(world, laid, measure, laid.singers.find((s) => s.id === id)!);
+  const bars = (world: SungWorld, laid: LaidSection, measure: number) => sungBarsOn(world, laid, measure, PARTS, ROSTER);
+  /** The first place of the world whose second draw is `join`, as castingOf draws it. */
+  const placeDrawing = (join: Casting['join']) => {
+    for (let place = 0; place < 100; place++) if (castingOf(WORLD, place, []).join === join) return place;
+    throw new Error(`no place draws ${join}`);
+  };
+
+  it("on a fuller pass the main singer's sung bar is chairEvents of the tune's bar at the role second with its own seatChair", () => {
+    let differs = 0;
+    for (let k = 2 * PASS_BARS; k < CHORUS_BARS; k++) {
+      const measure = START + k;
+      expect(partOf(worldOf(FORCED), CHORUS_TWO, measure), `part on bar ${k}`).toBe('harmony');
+      const sung = bars(worldOf(FORCED), CHORUS_TWO, measure);
+      expect(sung.get('r1'), `bar ${k}`).toEqual(harmonyAt(CHORUS_TWO, measure));
+      // The chorus singer is still on the tune, beside it.
+      expect(sung.get('r2'), `tune on bar ${k}`).toEqual(tuneAt(CHORUS_TWO, measure));
+      if (JSON.stringify(harmonyAt(CHORUS_TWO, measure)) !== JSON.stringify(tuneAt(CHORUS_TWO, measure))) differs++;
+    }
+    // Not vacuous: the harmony is no copy of the tune.
+    expect(differs).toBeGreaterThan(0);
+  });
+
+  it('on any other pass of the chorus the main singer has no bar and plays its own melody', () => {
+    for (let k = 0; k < 2 * PASS_BARS; k++) {
+      const measure = START + k;
+      expect(partOf(worldOf(FORCED), CHORUS_TWO, measure), `part on bar ${k}`).toBe('own');
+      expect(bars(worldOf(FORCED), CHORUS_TWO, measure).has('r1'), `bar ${k}`).toBe(false);
+    }
+  });
+
+  it('is on from the pass 67 opens on, whatever the pass rates after, and off when it opens on 66', () => {
+    // 67 falling to 20: the first pass opens on 67 and is fuller all through; the second opens on 52 and is plain.
+    const falling = laidWith(TWO, 1, START, [67, 20]);
+    for (let k = 0; k < PASS_BARS; k++) expect(partOf(worldOf(FORCED), falling, START + k), `bar ${k}`).toBe('harmony');
+    for (let k = PASS_BARS; k < CHORUS_BARS; k++) expect(partOf(worldOf(FORCED), falling, START + k), `bar ${k}`).toBe('own');
+    const under = laidWith(TWO, 1, START, [66, 66]);
+    for (let k = 0; k < CHORUS_BARS; k++) expect(partOf(worldOf(FORCED), under, START + k), `bar ${k}`).toBe('own');
+  });
+
+  it("every harmony note starts and ends with the tune's note and is a chord tone of its bar's chord; where the tune rests the harmony rests", () => {
+    let notes = 0;
+    for (let k = 2 * PASS_BARS; k < CHORUS_BARS; k++) {
+      const measure = START + k;
+      const tune = tuneAt(CHORUS_TWO, measure);
+      const harmony = bars(worldOf(FORCED), CHORUS_TWO, measure).get('r1')!;
+      expect(harmony.length, `notes on bar ${k}`).toBe(tune.length);
+      harmony.forEach((event, i) => {
+        notes++;
+        expect(event.startStep, `start, bar ${k} note ${i}`).toBe(tune[i].startStep);
+        expect(event.sixteenths, `length, bar ${k} note ${i}`).toBe(tune[i].sixteenths);
+        expect(event.length, `length, bar ${k} note ${i}`).toBe(tune[i].length);
+        expect(chordOn(measure).tones[event.noteIndex], `chord tone, bar ${k} note ${i}`).toBe(true);
+      });
+    }
+    expect(notes).toBeGreaterThan(0);
+    // The breath at the chorus's last bar: the tune rests, so the harmony is there and empty.
+    const breath = bars(worldOf(FORCED), CHORUS_TWO, START + CHORUS_BARS - 1);
+    expect(breath.get('r2')).toEqual([]);
+    expect(breath.get('r1')).toEqual([]);
+  });
+
+  it('the harmony is the main singer in the range of the tune: octaves 3 to 6', () => {
+    for (let k = 2 * PASS_BARS; k < CHORUS_BARS; k++) {
+      for (const event of bars(worldOf(FORCED), CHORUS_TWO, START + k).get('r1')!) {
+        expect(event.octave).toBeGreaterThanOrEqual(TUNE_OCTAVES[0]);
+        expect(event.octave).toBeLessThanOrEqual(TUNE_OCTAVES[1]);
+      }
+    }
+  });
+
+  it('a song cast one adds nothing: the main singer sings the chorus, and no other singer is on the harmony', () => {
+    const one = laidWith(ONE, 1, START);
+    for (let k = 0; k < CHORUS_BARS; k++) {
+      const measure = START + k;
+      expect(partOf(worldOf(FORCED), one, measure), `bar ${k}`).toBe('tune');
+      expect([...bars(worldOf(FORCED), one, measure).keys()], `bar ${k}`).toEqual(['r1']);
+    }
+  });
+
+  it('a song that drew none or counter adds nothing', () => {
+    for (const join of ['none', 'counter'] as const) {
+      const pin: SongPin = { progressions: {}, join };
+      for (let k = 0; k < CHORUS_BARS; k++) {
+        expect(partOf(worldOf(pin), CHORUS_TWO, START + k), `${join} bar ${k}`).toBe('own');
+        expect(bars(worldOf(pin), CHORUS_TWO, START + k).has('r1'), `${join} bar ${k}`).toBe(false);
+      }
+    }
+  });
+
+  it('the drawn part is read without the pin, and the pin forces it either way', () => {
+    const harmonious = placeDrawing('harmony');
+    const quiet = placeDrawing('none');
+    const last = START + CHORUS_BARS - 1 - 1;
+    expect(partOf(worldOf(undefined, harmonious), CHORUS_TWO, last)).toBe('harmony');
+    expect(partOf(worldOf(undefined, quiet), CHORUS_TWO, last)).toBe('own');
+    expect(partOf(worldOf(FORCED, quiet), CHORUS_TWO, last)).toBe('harmony');
+    expect(partOf(worldOf({ progressions: {}, join: 'none' }, harmonious), CHORUS_TWO, last)).toBe('own');
+  });
+
+  it('a harmony follows a tune: with nobody singing it on the bar, the main singer is not on a harmony', () => {
+    const measure = START + 2 * PASS_BARS;
+    const nobody: LaidSection = { ...CHORUS_TWO, singers: CHORUS_TWO.singers.filter((s) => s.id === 'r1') };
+    expect(partOf(worldOf(FORCED), nobody, measure)).toBe('own');
+    expect(bars(worldOf(FORCED), nobody, measure).size).toBe(0);
+    // The chorus singer's spell is over before the bar: the same.
+    const gone: LaidSection = {
+      ...CHORUS_TWO,
+      singers: CHORUS_TWO.singers.map((s) => (s.id === 'r2' ? { ...s, to: measure - 1 } : s)),
+    };
+    expect(partOf(worldOf(FORCED), gone, measure)).toBe('own');
+  });
+
+  it('no section but a chorus has a harmony, and the verse is sung whole by the main singer', () => {
+    const verse = laidWith(TWO, 0, START - 16);
+    for (let m = verse.start; m < verse.start + verse.bars; m++) {
+      expect(partOf(worldOf(FORCED), verse, m), `bar ${m - verse.start}`).toBe('tune');
+    }
+  });
+
+  it('the harmony is read inside the main singer\'s spell: none before it or after it', () => {
+    const short: LaidSection = {
+      ...CHORUS_TWO,
+      singers: CHORUS_TWO.singers.map((s) => (s.id === 'r1' ? { ...s, from: START + 18, to: START + 20 } : s)),
+    };
+    for (let k = 2 * PASS_BARS; k < CHORUS_BARS; k++) {
+      const inSpell = k >= 18 && k <= 20;
+      expect(bars(worldOf(FORCED), short, START + k).has('r1'), `bar ${k}`).toBe(inSpell);
+    }
+  });
+
+  it('a main singer the roster no longer holds, or with no part on the bar, has no harmony', () => {
+    const measure = START + 2 * PASS_BARS;
+    expect(sungBarsOn(worldOf(FORCED), CHORUS_TWO, measure, PARTS, ROSTER.filter((r) => r.id !== 'r1')).has('r1')).toBe(false);
+    expect(sungBarsOn(worldOf(FORCED), CHORUS_TWO, measure, heldAt(FULLNESS_AS_WRITTEN, 'r2'), ROSTER).has('r1')).toBe(false);
+  });
+
+  it("the harmony follows the tune as the chorus singer's group in front develops it", () => {
+    const measure = START + 2 * PASS_BARS;
+    for (const fullness of [0, 24, 60, 100]) {
+      const parts = heldAt(fullness, 'r1', 'r2');
+      const chord = chordOn(measure);
+      expect(sungBarsOn(worldOf(FORCED), CHORUS_TWO, measure, parts, ROSTER).get('r1'), `at ${fullness}`).toEqual(
+        chairEvents(chord.notes, tuneAt(CHORUS_TWO, measure, fullness), 'second', seatChair(WORLD, 'r1'), TUNE_OCTAVES, TUNE_OCTAVES, chord.tones)
+      );
+    }
   });
 });

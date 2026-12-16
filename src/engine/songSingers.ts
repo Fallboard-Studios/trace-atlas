@@ -8,6 +8,7 @@
 import alea from 'alea';
 import { positionAtFullness } from './melodyDevelopment';
 import type { Seat } from './companySeats';
+import { chairEvents, seatChair } from './companySeats';
 import { groupsOutOn, partsAt, type Part } from './sectionGroups';
 import { placeName, ratingAt } from './songMap';
 import { pinnedCast, pinnedJoin, pinnedSinger } from './songPin';
@@ -231,6 +232,9 @@ export interface SungWorld {
   worldKey: string;
   place: number;
   song: Song;
+  /** The developer's `?pin=`, which can force the part a song adds on its fuller choruses (`join:`; Task 60). None reads
+   *  the part the song drew. */
+  pin?: SongPin | null;
 }
 
 /** A robot of the roster as the sung bars read it: its id and its development floor. */
@@ -243,17 +247,29 @@ export interface SungRobot {
 export type SingerPart = 'tune' | 'harmony' | 'counter' | 'own';
 
 /**
- * What the laid `singer` plays on `measure` of `laid`, in `world` (spec §1.12's table): `tune` where it `sings`, else
- * `own`. The harmony and the counter-melody arrive with their slices, so a song that drew one adds nothing yet, and
- * `world`, `laid` and `measure` are what they will read (the song's added part, the pass, the bar).
+ * What the laid `singer` plays on `measure` of `laid`, in `world` (spec §1.12's table): `tune` where it `sings`;
+ * `harmony` for the main singer on a fuller pass (isFullerPass) of a chorus another singer sings, in a song whose added
+ * part is a harmony (what it drew, or what the pin's `join` forces; spec §1.17); else `own`. A song cast `one` has no
+ * other singer on its chorus, so adds nothing, and a song that drew `none` or `counter` adds nothing (the counter-melody
+ * arrives with its slice). `laid` is read whole: the pass is counted from its first bar and its map.
  */
 export function singerPartOn(
-  _world: SungWorld,
-  _laid: Pick<LaidSection, 'index' | 'start' | 'hold' | 'singers'>,
-  _measure: number,
+  world: SungWorld,
+  laid: Pick<LaidSection, 'index' | 'start' | 'bars' | 'hold' | 'map' | 'singers'>,
+  measure: number,
   singer: LaidSinger
 ): SingerPart {
-  return singer.sings === true ? 'tune' : 'own';
+  if (singer.sings === true) return 'tune';
+  const tuned = laid.singers.some(
+    (other) => other.sings === true && other.id !== singer.id && measure >= other.from && measure <= other.to
+  );
+  // The pin's `join` stands in for the second draw, the casting as drawn: the roster does not move either.
+  const onHarmony =
+    singer.cast === 'main' &&
+    tuned &&
+    isFullerPass(world.song, laid, measure) &&
+    castingOf(world.worldKey, world.place, [], world.pin).join === 'harmony';
+  return onHarmony ? 'harmony' : 'own';
 }
 
 /** The sixteenth a sung bar's note must still be sounding on (spec §1.15): the ninth, the bar's second half. */
@@ -303,7 +319,14 @@ const NO_SEATS: ReadonlyMap<string, Seat> = new Map();
  * not the singer's Max Intensity): as written at FULLNESS_AS_WRITTEN, calmer under it and busier over it. An empty bar
  * where the tune rests. A singer on its own melody has none; nor has a robot not laid as a singer, a singer outside its
  * spell, a section that sings nothing or the gap. Reads the laid section's singers: the pin only decides, once a song
- * is laid, who they are (castingOf).
+ * is laid, who they are (castingOf), and the part a song adds on its fuller choruses (`world.pin`).
+ *
+ * The main singer on a harmony (singerPartOn; spec §1.17) has the harmony's bar: the tune's bar as the singer that sings
+ * it sings it on the measure (the same bar as above, developed by its own part and floor), moved by chairEvents at the
+ * role `second` with the main singer's own seeded chair (seatChair), both in TUNE_OCTAVES and along the chord's chord
+ * tones, so every note starts and ends with the tune's and where the tune rests the harmony rests. Nothing new is
+ * written. With no bar for the tune (its singer has no part or no place in the roster) there is none, and the main
+ * singer plays its own melody.
  *
  * With no singer laid (a world with no freelancer; spec §1.19) the first robot of the group in front that leads its
  * company in `seats` (the measure's, seatsAt) sings the tune instead, as a singer does, and its chairs follow its bar
@@ -311,17 +334,20 @@ const NO_SEATS: ReadonlyMap<string, Seat> = new Map();
  */
 export function sungBarsOn(
   world: SungWorld,
-  laid: Pick<LaidSection, 'index' | 'start' | 'hold' | 'singers' | 'groups'>,
+  laid: Pick<LaidSection, 'index' | 'start' | 'bars' | 'hold' | 'map' | 'singers' | 'groups'>,
   measure: number,
   parts: ReadonlyMap<string, Part>,
   roster: readonly SungRobot[],
   seats: ReadonlyMap<string, Seat> = NO_SEATS
 ): Map<string, MelodyEvent[]> {
   const bars = new Map<string, MelodyEvent[]>();
-  // Who sings the tune on this bar, before any tune is read: most bars of a section that sings nothing end here.
-  const voices = laid.singers
-    .filter((singer) => measure >= singer.from && measure <= singer.to && singerPartOn(world, laid, measure, singer) === 'tune')
-    .map((singer) => singer.id);
+  // Who sings the tune on this bar, and who is on its harmony, before any tune is read: most bars of a section that
+  // sings nothing end here.
+  const out = laid.singers
+    .filter((singer) => measure >= singer.from && measure <= singer.to)
+    .map((singer) => ({ singer, part: singerPartOn(world, laid, measure, singer) }));
+  const voices = out.filter(({ part }) => part === 'tune').map(({ singer }) => singer.id);
+  const harmonies = out.filter(({ part }) => part === 'harmony').map(({ singer }) => singer.id);
   if (laid.singers.length === 0) {
     const lead = groupsOutOn(laid, measure)[0]?.ids.find((id) => {
       const seat = seats.get(id);
@@ -349,6 +375,16 @@ export function sungBarsOn(
         floor: robot.floor,
       })
     );
+  }
+  // The harmony: the bar the tune's singer has, moved along the chord's chord tones (spec §1.17).
+  const tuneSinger = laid.singers.find((singer) => singer.sings === true && measure >= singer.from && measure <= singer.to);
+  const tune = tuneSinger && bars.get(tuneSinger.id);
+  if (tune && harmonies.length > 0) {
+    const chord = section.chords[Math.floor((measure - laid.start) / laid.hold) % section.chords.length];
+    for (const id of harmonies) {
+      if (!parts.has(id) || !roster.some((r) => r.id === id)) continue;
+      bars.set(id, chairEvents(chord.notes, tune, 'second', seatChair(world.worldKey, id), TUNE_OCTAVES, TUNE_OCTAVES, chord.tones));
+    }
   }
   return bars;
 }
