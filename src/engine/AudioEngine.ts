@@ -362,7 +362,7 @@ function writeBusLifts(moved: ReadonlyMap<string, boolean>, time: number): void 
       if (first && typeof gain.setValueAtTime === 'function') gain.setValueAtTime(target, time);
       else writeBusGain(robotId, entry, target, VOLUME_RAMP_SECONDS, time);
     } catch (err) {
-      devWarn('[AudioEngine] the floor lift failed', err);
+      devWarn('[AudioEngine] the bus lift write failed', err);
     }
   }
 }

@@ -282,6 +282,17 @@ export interface AdmissionRanks {
 }
 
 /**
+ * A section's singers as the budget's two singer ranks (THE_SINGER spec §1.16, Task 54): the ones that `sing` the tune,
+ * and the rest. A robot laid for two casts is one id, and the tune's rank wins. The system (a laid section's singers) and
+ * the busy run (the singers out on a bar) both split them here.
+ */
+export function singerRanksOf(singers: readonly { id: string; sings?: boolean }[]): { tuneIds: string[]; singerIds: string[] } {
+  const tuneIds = [...new Set(singers.filter((s) => s.sings === true).map((s) => s.id))];
+  const singerIds = [...new Set(singers.map((s) => s.id).filter((id) => !tuneIds.includes(id)))];
+  return { tuneIds, singerIds };
+}
+
+/**
  * First-come-first-served admission ranked Solo, then Highlight, then the tune's singer, then the other singers, then
  * the group in front, then Auto (docs/specs/archive/AUDIO_LOAD_BUDGET.md §1.3; docs/specs/MONITOR_MODE_TRUSTWORTHY.md
  * §1.4; docs/specs/HOW_BUSY.md §1.12, A22; docs/specs/THE_SINGER.md §1.16). `previous` is the current sounding set in

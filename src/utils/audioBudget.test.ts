@@ -30,6 +30,7 @@ import {
   resolveInitialAudioLoad,
   resolveInitialEffectsLoad,
   robotLoadToLimits,
+  singerRanksOf,
   withParam,
   type AdmissionRanks,
 } from './audioBudget';
@@ -991,6 +992,23 @@ describe('reconcileSounding', () => {
       const previous = ['t', 's'];
       const ranks = ranked({ tuneIds: ['t'], singerIds: ['s'], frontIds: ['f'] });
       expect(reconcileSounding(previous, ['t', 's', 'f'], ranks, 2)).toBe(previous);
+    });
+  });
+
+  // The one place the system and the busy run split a section's singers into the two ranks (THE_SINGER Task 54).
+  describe('singerRanksOf: the tune\'s singer and the other singers, from a section\'s singers', () => {
+    it('the singers that sing the tune are the tune\'s, the rest the others, each id once, in order', () => {
+      const singers = [{ id: 'm' }, { id: 'c', sings: true }, { id: 'b', sings: false }];
+      expect(singerRanksOf(singers)).toEqual({ tuneIds: ['c'], singerIds: ['m', 'b'] });
+    });
+
+    it('a robot laid for two casts is one id, and the tune\'s wins over the other', () => {
+      const singers = [{ id: 'a' }, { id: 'a', sings: true }, { id: 'b' }, { id: 'b' }];
+      expect(singerRanksOf(singers)).toEqual({ tuneIds: ['a'], singerIds: ['b'] });
+    });
+
+    it('no singers, no ranks', () => {
+      expect(singerRanksOf([])).toEqual({ tuneIds: [], singerIds: [] });
     });
   });
 

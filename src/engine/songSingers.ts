@@ -61,8 +61,7 @@ const TUNES_MEMO_MAX = 256;
  * its type's written progression (its first section that is no connector) and the stream
  * `<world>:song:<placeName(place)>:tune:<type>`, the A cells chained verse, chorus, bridge (each the others' `taken`,
  * of the types the song plays). None for a type the song does not play, or whose written progression has no roles.
- * Memoised on the world, the place and each
- * written progression; a copy each call.
+ * Memoised on the world, the place and each written progression; a copy each call.
  */
 export function songTunes(
   worldKey: string,

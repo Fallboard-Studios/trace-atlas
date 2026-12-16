@@ -18,6 +18,7 @@ import {
   parseLoadParam,
   reconcileSounding,
   robotLoadToLimits,
+  singerRanksOf,
   withParam,
 } from '../utils/audioBudget';
 import { getActiveLocaleId } from '../utils/localeHelpers';
@@ -74,10 +75,7 @@ function activeFrontIds(): readonly string[] {
  * ignores an id that is not eligible. None with no song, or in a gap with no singer laid.
  */
 function activeSingerRanks(): { tuneIds: readonly string[]; singerIds: readonly string[] } {
-  const singers = useLocaleStore.getState().locales[getActiveLocaleId()]?.song?.section.singers ?? [];
-  const tuneIds = [...new Set(singers.filter((s) => s.sings === true).map((s) => s.id))];
-  const singerIds = [...new Set(singers.map((s) => s.id).filter((id) => !tuneIds.includes(id)))];
-  return { tuneIds, singerIds };
+  return singerRanksOf(useLocaleStore.getState().locales[getActiveLocaleId()]?.song?.section.singers ?? []);
 }
 
 /**

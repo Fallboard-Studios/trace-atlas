@@ -56,7 +56,12 @@ let singerLiftsMeasure: number | undefined;
 /** A robot's lift as a gain: the tune's singer's while it sings the tune, else the lead's while it leads with a chair,
  *  else the floor's, else 1. */
 export function liftOf(robotId: string): number {
-  return singerLifts.get(robotId) ?? seatLifts.get(robotId) ?? floorLifts.get(robotId)?.gain ?? 1;
+  return singerLifts.get(robotId) ?? liftBelowSinger(robotId);
+}
+
+/** A robot's lift as it stands under the singer's: the lead's while it leads with a chair, else the floor's, else 1. */
+function liftBelowSinger(robotId: string): number {
+  return seatLifts.get(robotId) ?? floorLifts.get(robotId)?.gain ?? 1;
 }
 
 /** What the voice level reads off a stored robot (voiceLevel.ts), or null when the store holds no layers for it. A
@@ -182,13 +187,19 @@ export function dropSeatLifts(): ReadonlySet<string> {
 
 /** Put `next` in place of the lead's lifts, and hand back each robot whose lift (as liftOf reads it) moved. */
 function replaceSeatLifts(next: ReadonlyMap<string, number>): ReadonlySet<string> {
+  return replaceLifts(seatLifts, next, (robotId) => floorLifts.get(robotId)?.gain ?? 1);
+}
+
+/** Put `next` in place of `lifts`, and hand back each robot whose lift moved, a robot with none in `lifts` or `next`
+ *  read at `rest` (the lift beneath it). */
+function replaceLifts(lifts: Map<string, number>, next: ReadonlyMap<string, number>, rest: (robotId: string) => number): ReadonlySet<string> {
   const moved = new Set<string>();
-  for (const robotId of new Set([...seatLifts.keys(), ...next.keys()])) {
-    const floor = floorLifts.get(robotId)?.gain ?? 1;
-    if ((seatLifts.get(robotId) ?? floor) !== (next.get(robotId) ?? floor)) moved.add(robotId);
+  for (const robotId of new Set([...lifts.keys(), ...next.keys()])) {
+    const beneath = rest(robotId);
+    if ((lifts.get(robotId) ?? beneath) !== (next.get(robotId) ?? beneath)) moved.add(robotId);
   }
-  seatLifts.clear();
-  for (const [robotId, gain] of next) seatLifts.set(robotId, gain);
+  lifts.clear();
+  for (const [robotId, gain] of next) lifts.set(robotId, gain);
   return moved;
 }
 
@@ -222,8 +233,7 @@ export function takeSingerLifts(
           const other = id === singerId ? undefined : seatLevelOf(id, roster, voiced);
           // With the lift it has without the last singer's: the lead's, else the floor's (singerLifts still holds the
           // measure before's singer, which is no lift this one's others have).
-          const lift = seatLifts.get(id) ?? floorLifts.get(id)?.gain ?? 1;
-          if (other) others.push(other.own + 20 * Math.log10(lift));
+          if (other) others.push(other.own + 20 * Math.log10(liftBelowSinger(id)));
         }
         next.set(singerId, 10 ** (singerLiftDb(singer.own, others, singer.floor) / 20));
       }
@@ -242,14 +252,7 @@ export function dropSingerLifts(): ReadonlySet<string> {
 
 /** Put `next` in place of the singer's lifts, and hand back each robot whose lift (as liftOf reads it) moved. */
 function replaceSingerLifts(next: ReadonlyMap<string, number>): ReadonlySet<string> {
-  const moved = new Set<string>();
-  for (const robotId of new Set([...singerLifts.keys(), ...next.keys()])) {
-    const rest = seatLifts.get(robotId) ?? floorLifts.get(robotId)?.gain ?? 1;
-    if ((singerLifts.get(robotId) ?? rest) !== (next.get(robotId) ?? rest)) moved.add(robotId);
-  }
-  singerLifts.clear();
-  for (const [robotId, gain] of next) singerLifts.set(robotId, gain);
-  return moved;
+  return replaceLifts(singerLifts, next, liftBelowSinger);
 }
 
 // The singer's room (headroom.ts SINGER_ROOM_DIP_DB; Crawford, 2026-12-12; "keep the dip", 2026-12-13): the robot that

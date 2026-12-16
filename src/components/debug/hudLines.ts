@@ -220,9 +220,10 @@ function chordLine(world: HudWorld): string {
  * as the engine reads it: the rating (`ratingAt`), then each group out on the bar (`groupsOutOn`) by its first robot's
  * name, the group in front first, with its fullness (`partsOn`) rounded, as `busy 58 · Solar Seeker 28 · Glass Pilot
  * 18`. `room` after the group in front's number on every sung bar (THE_SINGER §1.15), whether or not its number moved:
- * `Solar Seeker 25 room`, on no other group and on no other bar. `own` after a group laid on its own melodies that holds a company member (freelancers have no seat to leave, so
- * a group of freelancers alone is never marked); `fade k/N` on bar k of a fade in of N bars. With no roster a group is
- * named by its first robot's id. A dash in a gap, with no song or with no measure.
+ * `Solar Seeker 25 room`, on no other group and on no other bar. `own` after a group laid on its own melodies that
+ * holds a company member (freelancers have no seat to leave, so a group of freelancers alone is never marked);
+ * `fade k/N` on bar k of a fade in of N bars. With no roster a group is named by its first robot's id. A dash in a gap,
+ * with no song or with no measure.
  */
 function busyLine(world: HudWorld): string {
   const { song, measure, robots } = world;

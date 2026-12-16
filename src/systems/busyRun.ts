@@ -11,7 +11,7 @@ import { ratingAt, songMapOf } from '../engine/songMap';
 import { BRACKET_TOPS, barsFor, bracketFloor, bracketOf, groupsOutOn, outOn, partsAt, placeInBracket, singersOutOn } from '../engine/sectionGroups';
 import { calmLimit, developMelody, developmentFloor, positionAtFullness, type DevelopmentOptions } from '../engine/melodyDevelopment';
 import { composeRobotMelody } from '../engine/regenerateMelody';
-import { orderByArrival, reconcileSounding, robotLoadToLimits } from '../utils/audioBudget';
+import { orderByArrival, reconcileSounding, robotLoadToLimits, singerRanksOf } from '../utils/audioBudget';
 import { percentile, simNoiseMap, type SongRunSpread, type SongSimWorld } from './lifecycleSim';
 import { generateCompositionSeed, generateRobotRosterBaseline } from './spawnSystem';
 import { CAST_ROWS } from '../data/songTables';
@@ -257,11 +257,8 @@ function phoneOf(world: SongSimWorld, songs: readonly WholeSong[], cap: number):
     const { songIndex, section } = song;
     const out = new Set(outOn(section, measure));
     const frontIds = section.groups[0]?.ids ?? [];
-    const singing = singersOutOn(section, measure);
-    const tuneIds = singing.filter((s) => s.sings === true).map((s) => s.id);
-    const singerIds = singing.map((s) => s.id).filter((id) => !tuneIds.includes(id));
     order = orderByArrival(order, rosterIds.filter((id) => out.has(id)));
-    const next = reconcileSounding(sounding, order, { soloIds: [], highlightIds: [], frontIds, tuneIds, singerIds }, cap);
+    const next = reconcileSounding(sounding, order, { soloIds: [], highlightIds: [], frontIds, ...singerRanksOf(singersOutOn(section, measure)) }, cap);
     const playing = putOut.has(songIndex) && world.songs[songIndex].sections[section.index] !== undefined;
     if (playing) {
       const sounds = new Set(next);
@@ -381,7 +378,10 @@ export function tallyBusyRun(worlds: readonly SongSimWorld[], bands: SongBands, 
           groupBars[out.length - 1]++;
           // The group in front on a bar of a section that sings: held on a sung bar, its own on the band's (THE_SINGER Task 56).
           const front = out.find(({ group }) => group === section.groups[0]);
-          if (front && sectionTune(worldKey, room.place, song, section.index)) (isSungBar(room, section, m) ? frontSung : frontBand).push(front.fullness);
+          if (front && sectionTune(worldKey, room.place, song, section.index)) {
+            const side = isSungBar(room, section, m) ? frontSung : frontBand;
+            side.push(front.fullness);
+          }
           // A robot laid for two casts is one singer; three casts (main, chorus, bridge) at the most.
           const singing = new Set(singersOutOn(section, m).map((singer) => singer.id));
           if (singing.size > 0) singerBars[Math.min(singing.size, singerBars.length) - 1]++;
