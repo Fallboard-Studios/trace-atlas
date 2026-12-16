@@ -9,6 +9,7 @@ import type {
   LandingTone,
   TuneCheck,
   TuneSweepCasting,
+  TuneSweepFuller,
   TuneFault,
   TunePosition,
   TuneSweepIdea,
@@ -17,6 +18,7 @@ import type {
   TuneSweepTune,
   TuneSweepWorld,
 } from './tuneSweep';
+import { SWEEP_BPM } from './chordSweep';
 import { labelOf } from '../engine/chordWalk';
 import { CASTING_JOINS as JOINS, CASTING_KINDS as KINDS } from '../engine/songSingers';
 import { SINGER_CASTING_ODDS, SINGER_JOIN_ODDS } from '../constants';
@@ -31,7 +33,8 @@ import type { TuneCellName, TuneFamily } from '../data/tuneTables';
  *  by their passes; A's and B's cells; the ideas by span in semitones; the chords of the ideas by the notes that start
  *  on them (between notes and the home landing counted); the between notes marked in the ideas, and marked and filled
  *  by the sections that sing them, a pass at a time; the flat ideas kept; and, of the songs swept with a roster, the
- *  castings as drawn and as sung (`nobody` where no freelancer is cast) and the added parts drawn. */
+ *  castings as drawn and as sung (`nobody` where no freelancer is cast) and the added parts drawn; and the choruses
+ *  swept with a roster: how many, how many have a fuller pass, and the fuller passes of all their passes. */
 export interface TuneTallies {
   worlds: number;
   songs: number;
@@ -52,6 +55,7 @@ export interface TuneTallies {
     nobody: number;
     joins: Record<TuneSweepCasting['join'], number>;
   };
+  fuller: { choruses: number; withFuller: number; fuller: number; passes: number };
 }
 
 const zeros = <K extends string>(keys: readonly K[]) =>
@@ -116,6 +120,14 @@ export function tuneTallies(worlds: readonly TuneSweepWorld[]): TuneTallies {
     else casting.sung[row.kind]++;
     casting.joins[row.join]++;
   }
+  const fuller = { choruses: 0, withFuller: 0, fuller: 0, passes: 0 };
+  for (const line of lines) {
+    if (!line.fuller) continue;
+    fuller.choruses++;
+    if (line.fuller.passes.length > 0) fuller.withFuller++;
+    fuller.fuller += line.fuller.passes.length;
+    fuller.passes += line.fuller.of;
+  }
   const bySection = { marked: 0, filled: 0 };
   for (const line of lines) {
     bySection.marked += line.read?.between.marked ?? 0;
@@ -139,6 +151,7 @@ export function tuneTallies(worlds: readonly TuneSweepWorld[]): TuneTallies {
     },
     flat: ideas.filter((idea) => idea.flat).length,
     casting,
+    fuller,
   };
 }
 
@@ -279,7 +292,14 @@ function sectionLine(line: TuneSweepSection): string {
           : []),
       ]
     : ['sings nothing'];
-  return `  ${[`${line.index} ${line.type}`, ...what, ...who].join(' · ')}`;
+  return `  ${[`${line.index} ${line.type}`, ...what, ...fullerText(line.fuller), ...who].join(' · ')}`;
+}
+
+/** A chorus's fuller passes, counted from 1, and the part its song adds on them (§1.14); nothing where it has none. */
+function fullerText(fuller: TuneSweepFuller | undefined): string[] {
+  if (!fuller || fuller.passes.length === 0) return [];
+  const passes = fuller.passes.map((pass) => pass + 1).join(', ');
+  return [`fuller ${fuller.passes.length === 1 ? 'pass' : 'passes'} ${passes} of ${fuller.of}`, fuller.part];
 }
 
 /** A song's casting line (§1.14): who sings, as sung and, where the roster allowed less, as drawn, and the part its
@@ -376,6 +396,15 @@ function tallyLines(tallies: TuneTallies): string[] {
           `Castings as sung: ${KINDS.map((kind) => `${kind} ${casting.sung[kind]}`).join(', ')}, nobody ${casting.nobody}.`,
           `Added parts drawn: ${shares(JOINS, casting.joins, SINGER_JOIN_ODDS)}.`,
         ];
+  const { fuller } = tallies;
+  const fullerTally =
+    fuller.choruses === 0
+      ? []
+      : [
+          `Fuller passes, laid at ${SWEEP_BPM} BPM: ${fuller.withFuller} of ${fuller.choruses} choruses have one ` +
+            `(${((fuller.withFuller / fuller.choruses) * 100).toFixed(1)} %); ` +
+            `${fuller.fuller} of ${fuller.passes} chorus passes are fuller.`,
+        ];
   return [
     '## Tallies',
     '',
@@ -389,6 +418,7 @@ function tallyLines(tallies: TuneTallies): string[] {
       `${between.bySection.marked} marked filled (${(share * 100).toFixed(1)} %).`,
     `Flat ideas kept: ${tallies.flat}.`,
     ...castingText,
+    ...fullerTally,
     '',
   ];
 }

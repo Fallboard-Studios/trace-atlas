@@ -2880,7 +2880,7 @@ From `main` once slice 3 is on it.
   shadowed `lead` (renamed) and no three-cast test for a bridge singer sitting out a chorus (left: `laySingers`
   never lays one).
 
-- [ ] **Task 63: `tuneSweep.ts`, `tuneSweepReport.ts`, `hudLines.test.ts` — the sweep's tally; the overlay's case**
+- [x] **Task 63: `tuneSweep.ts`, `tuneSweepReport.ts`, `hudLines.test.ts` — the sweep's tally; the overlay's case**
 
   **Description:** The sweep's tallies gain the choruses with a fuller pass (spec §1.14): how many choruses have
   one, and how many passes; a chorus's line names its fuller passes and the part its song adds on them. A rating is
@@ -2893,13 +2893,13 @@ From `main` once slice 3 is on it.
   pass. The sings line's case passes on its first run and is proven by a hand-run mutant, named in the commit.
 
   **Acceptance criteria:**
-  - [ ] The tallies count the choruses with a fuller pass and the fuller passes; a chorus's line names them and the
+  - [x] The tallies count the choruses with a fuller pass and the fuller passes; a chorus's line names them and the
         part added.
-  - [ ] `hudLines.test.ts`: on a fuller pass of a song that drew `harmony` the line reads `sings Tidal Wisp chorus
+  - [x] `hudLines.test.ts`: on a fuller pass of a song that drew `harmony` the line reads `sings Tidal Wisp chorus
         b 3/4 · Iron Rover harmony`, and `· Iron Rover own` on a pass under 67.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/tuneSweep.test.ts src/components/debug/hudLines.test.ts` passes.
+  - [x] `npx vitest run src/systems/tuneSweep.test.ts src/components/debug/hudLines.test.ts` passes.
 
   **Dependencies:** Task 62.
 
@@ -2907,6 +2907,25 @@ From `main` once slice 3 is on it.
   `src/components/debug/hudLines.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-16), on `feature/singer-harmony`:** built as written, in one commit. `tuneSweep.ts` gains
+  `laidSongs` (the world stepped from its opener through `openSong` and `stepSong` on the roster at `SWEEP_BPM`, so
+  a rating is read off a section as the form lays it) and `fullerRow`; a chorus line of a sweep handed a roster holds
+  `fuller: { of, passes, part }` (the passes counted from 0, as `isFullerPass` answers; the part the song drew where
+  two or more singers sing it, else `none`), and no other line holds one. `tuneSweepReport.ts` tallies the choruses,
+  the choruses with a fuller pass, the fuller passes and all the chorus passes, prints them as `Fuller passes, laid at
+  100 BPM: 2 of 3 choruses have one (66.7 %); 3 of 9 chorus passes are fuller.` (with a roster only), and a chorus's
+  line names its passes from 1 and the part, before who sings it: `fuller passes 3, 4 of 4 · harmony`. The tempo is
+  named on that tally line, not in a heading: `formatTuneSweep` builds none and the harness is outside this task's
+  Files. Tests: 8 in `tuneSweep.test.ts` ("Task 63"; the rows are checked against an independent `ratingAt` read
+  of the laid sections, over six grid worlds, with some choruses fuller and some not), 1 in `hudLines.test.ts` (the
+  drawn case, no pin: `harmony` at a map of 90, `own` at 50), which passed on its first run. 4 mutants run, all
+  killed (every pass fuller; the part kept where one voice sings; `withFuller` counted by chorus not by fuller pass;
+  the sings line reading the pin's `join` alone and not the drawn one, for the `hudLines` case). `npm run
+  build:types` and ESLint clean (0 errors; the same 4 warnings in files not touched); `tuneSweep`, `hudLines` and
+  `songSingers` tests pass (336). The task reviewer asked for changes on its first read (the tempo's naming, a wrong
+  comment, a bare `found!`: all fixed) and approved on its second, with three nits left (the tempo is in the tally
+  line, not a heading; the part test leans on `songThatDrew`; the new `hudLines` loop throws if no song qualifies).
 
 - [ ] **Task 64: the run and the look**
 

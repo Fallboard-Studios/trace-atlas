@@ -1224,4 +1224,21 @@ describe('buildHudLines — the sings line (THE_SINGER Task 55)', () => {
     expect(singsOf(songIndex, { ...laid, map: [90, 90] }, START, pin)).toEqual([`${voice} · Iron Rover harmony`]);
     expect(singsOf(songIndex, { ...laid, map: [50, 50] }, START, pin)).toEqual([`${voice} · Iron Rover own`]);
   });
+
+  it("names the main singer's harmony on a fuller pass of a song that drew one, with no pin, and own on a pass under 67 (THE_SINGER Task 63)", () => {
+    // A song that drew the harmony: nothing is pinned, so the line reads what the song drew.
+    let found: { songIndex: number; index: number } | undefined;
+    for (let songIndex = 0; songIndex < 12 && !found; songIndex++) {
+      const song = songOf(worldKey, songIndex);
+      const index = song.sections.findIndex((s) => s.type === 'chorus' && s.passes >= 3 && !s.connector);
+      if (index >= 0 && castingOf(worldKey, form.songPlace(worldKey, songIndex), []).join === 'harmony') found = { songIndex, index };
+    }
+    if (!found) throw new Error('no song of the first twelve drew a harmony and has a chorus of three passes');
+    const { songIndex, index } = found;
+    const singers = [{ id: 's2', cast: 'main' as const, ...inSpell() }, { id: 's1', cast: 'chorus' as const, sings: true as const, ...inSpell() }];
+    const { laid, sung, section } = laidOf(songIndex, index, singers);
+    const voice = `sings Tidal Wisp chorus ${sung!.form[0]} 1/${section.passes}`;
+    expect(singsOf(songIndex, { ...laid, map: [90, 90] }, START)).toEqual([`${voice} · Iron Rover harmony`]);
+    expect(singsOf(songIndex, { ...laid, map: [50, 50] }, START)).toEqual([`${voice} · Iron Rover own`]);
+  });
 });
