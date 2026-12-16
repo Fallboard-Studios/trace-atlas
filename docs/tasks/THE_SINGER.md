@@ -3839,7 +3839,7 @@ last-chorus-fuller pair** (of 399 songs with two choruses): with the room rule 8
 82.7, 82.7, 82.5, 82.5 %: level to within one song, the sign flipping across tempos, so the rule costs the last
 chorus nothing the run can see, and it stays well over the 70 % bar. The phone's count as at Task 57: the tune's
 singer waits 0.0 % of bars at both caps; a robot of the group in front waits 64.1 % at a cap of 4 and 0.0 % at 8.
-The `TABLES` item below is still open.
+The `TABLES` item below was closed after these runs (0a9c934c).
 
 **The suite at Checkpoint I** (2026-12-16, on 72867c2c with the cut below): `npm run build:types`, `npm
 run lint` (0 errors, the same 4 warnings) and `npm run build` clean; `npm test` 395 files and 16,933 tests passed, 1
@@ -3863,10 +3863,10 @@ raises, nothing lowers a louder group but the room's flat dip), by his backlog 9
 dropped the request ("i think i'm looking for perfection where none exists because of what i've built, and we can
 skip my request"), so nothing was measured and nothing changed.
 
-**Open, owned by no task:** `scripts/sketch/howBusy.harness.ts`'s `TABLES` (eleven names, the report now prints
-twelve) and its "eleven tables" comment, left by Task 56 to Task 57, whose Files are none; `tableOf` cannot name
-`room`. A small code change for him to place (fold into Task 59 or a backlog line). **Not yet:** his PR and the
-merge (Checkpoint I's last box).
+**Closed at Checkpoint I:** `scripts/sketch/howBusy.harness.ts`'s `TABLES` (eleven names, the report prints twelve)
+and its "eleven tables" comment, left by Task 56 to Task 57, owned by no task: `room` added and the comment says
+twelve (0a9c934c, on his word; build:types and lint clean, no test, the harness asserts nothing). **Not yet:** his PR
+and the merge (Checkpoint I's last box).
 
 ## Risks and Mitigations
 

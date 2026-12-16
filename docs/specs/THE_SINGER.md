@@ -1477,5 +1477,5 @@ The system docs describe the code as built ([MELODY_SYSTEM.md](../MELODY_SYSTEM.
 - **One Tone warning** at a section change ("Events scheduled inside of scheduled callbacks...", from the budget's
   `reconcile` through `standingBy`'s `admit` and `rebuildVoice` to `rampOrSet`), on a Full run too; whether it predates
   the slice is not known (not run on `main`).
-- **Left open:** `scripts/sketch/howBusy.harness.ts`'s `TABLES` list and its "eleven tables" comment, which cannot name
-  the two newest tables; the listen (Checkpoint I), a real phone and a tempo change across a hold edge under the room.
+- **Left open:** a tempo change across a hold edge under the room. (`howBusy.harness.ts`'s `TABLES` now names all twelve
+  tables, 0a9c934c; the listen was done at Checkpoint I, on Kryndara, a second preset and a phone: good, nothing moved.)
