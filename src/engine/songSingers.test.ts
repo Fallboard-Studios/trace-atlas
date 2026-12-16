@@ -1347,31 +1347,6 @@ describe('Task 49: isSungBar', () => {
     expect(tuneBarOn(sung, chorus, at(4), START + bars.length - 1)).toEqual([]);
   });
 
-  // A tripwire, not a rule: a bar's last note stops sounding on the 8th, 12th or 16th sixteenth (or the bar rests) in
-  // every real song, so `>= 9` and `> 9` read every bar alike and the edge at exactly the ninth cannot be pinned on a
-  // real tune. If a tune ever ends a bar anywhere else, this fails: pin the edge then (spec §1.15, "at or after").
-  it('every bar of every real tune ends on the 8th, 12th or 16th sixteenth, or rests', () => {
-    const ends = new Set<number>();
-    for (const { x, y } of SIM_SEED_COORDS) {
-      const worldKey = `${x}:${y}`;
-      for (let songIndex = 0; songIndex <= setlistSize(worldKey); songIndex++) {
-        const grid = songOf(worldKey, songIndex);
-        const place = songPlace(worldKey, songIndex);
-        grid.sections.forEach((section, index) => {
-          const tune = sectionTune(worldKey, place, grid, index);
-          if (!tune) return;
-          for (const hold of [1, 2, 4] as const) {
-            for (let k = 0; k < section.chords.length * hold * tune.form.length; k++) {
-              const events = tuneBarOn(tune, section, { start: 0, hold }, k);
-              ends.add(Math.max(0, ...events.map((e) => e.startStep + (e.sixteenths ?? 1) - 1)));
-            }
-          }
-        });
-      }
-    }
-    expect([...ends].sort((a, b) => a - b)).toEqual([0, 8, 12, 16]);
-  });
-
   it('a section that sings nothing has no sung bar, at any hold', () => {
     expect(sectionTune(WORLD, PLACE, song, INTRO)).toBeUndefined();
     for (const hold of [1, 2, 4] as const) {

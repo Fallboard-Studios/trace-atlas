@@ -2727,13 +2727,13 @@ From `main` once slice 2 is on it.
   4 warnings) and `npm run build:types` clean.
 
 ### Checkpoint I = Gate S, room: one voice on top (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] The sweep and the busy run rerun on the branch's last commit; the last-chorus-fuller pair put to him.
-- [ ] **The listen (Ear),** on Kryndara and one other preset, on a phone too. **It judges** (spec §5.4): one voice
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [x] The sweep and the busy run rerun on the branch's last commit; the last-chorus-fuller pair put to him.
+- [x] **The listen (Ear),** on Kryndara and one other preset, on a phone too. **It judges** (spec §5.4): one voice
       on top; the band makes room and nothing pumps. By ear with it: the margin (3 dB) and the cap (12 dB), each a
       constant he may move.
-- [ ] What he moves is a strike made on the branch before its PR (RED first where behaviour moves), the runs
-      rerun, named in Results under "Gate S, room".
+- [x] What he moves is a strike made on the branch before its PR (RED first where behaviour moves), the runs
+      rerun, named in Results under "Gate S, room". (He moved nothing: the runs above are on the branch as built.)
 - [ ] Reviewed with Crawford: his words in Results; his PR; merge before slice 4 branches.
 
 ---
@@ -3828,10 +3828,45 @@ Task 57 wrote (`scripts/sketch/out/tune-sweep.md`, "12:68", song 0).
   margin (3 dB) and the cap (12 dB) by ear, a thin chorus on a phone with two of four front robots; an ear on a real
   phone; a tempo change across a hold edge under the room (the sweep's page is the song's, not the tempo's).
 
+**The reruns at Checkpoint I** (2026-12-16, on 72867c2c, the branch's last commit, `feature/singer-room`, Classic).
+`npm run sketch:tunes` 12 s: 103 worlds, 458 songs, 1,035 tunes, 2,070 ideas; 155 checks failed (window 79, step 76);
+castings drawn one 135, two 162, three 161, as sung one 135, two 212, three 111, nobody 0; added parts none 150,
+harmony 202, counter 106: **the same as Task 57's run, to the digit.** The cost's read with no pin was 24.4 µs (node)
+and 24.5 µs (jsdom), entriesForStep with over without -2.7 and -2.3 µs a step, inside the noise (1.9 and 1.6 µs).
+`npm run sketch:busy` 427 s, 30 tests passed, no MISS: **the same as Task 57's, to the digit.** The group in front on
+a sung bar 24.1, 23.9, 23.9, 24.0 and on the band's bars 38.6, 38.2, 38.2, 38.4 (25, 60, 100, 160 BPM). **The
+last-chorus-fuller pair** (of 399 songs with two choruses): with the room rule 82.5, 82.5, 82.5, 82.7 %, without it
+82.7, 82.7, 82.5, 82.5 %: level to within one song, the sign flipping across tempos, so the rule costs the last
+chorus nothing the run can see, and it stays well over the 70 % bar. The phone's count as at Task 57: the tune's
+singer waits 0.0 % of bars at both caps; a robot of the group in front waits 64.1 % at a cap of 4 and 0.0 % at 8.
+The `TABLES` item below is still open.
+
+**The suite at Checkpoint I** (2026-12-16, on 72867c2c with the cut below): `npm run build:types`, `npm
+run lint` (0 errors, the same 4 warnings) and `npm run build` clean; `npm test` 395 files and 16,933 tests passed, 1
+skipped, **no test failed**, and the run exits 1 on one unhandled error, `[vitest-worker]: Timeout calling
+"onTaskUpdate"`: the known worker error at 8 workers (backlog 66), not this slice's, ticked by him as known and
+already planned for. **A test cut:** the first two full runs failed one test, `songSingers.test.ts` "every bar of
+every real tune ends on the 8th, 12th or 16th sixteenth, or rests" (the tripwire the review of Tasks 49-59 added in
+72867c2c), on its 5,000 ms limit (5,226 ms in the suite, 2.7 s alone; 224,630 bars read, 3.0 s of it `tuneBarOn`,
+13 ms the songs, 271 ms the tunes). **Cut, on his word:** a bar's last note stops on a boundary of the written
+cells (2, 4, 6 or 8 slots, all even) and the busy and calm changes split or merge inside that span without moving
+where the last note stops, so a stop on the ninth sixteenth, the one place `>= 9` and `> 9` differ, cannot happen
+(the part of `readOn` that drops a core tone no slot holds was not read).
+
+**The listen** (2026-12-16; Checkpoint I). His words, in order: "i'm happy with the overall sound of
+the app so far" (before the reruns); then, after the links and what to listen for: "kryndara sounds good, second
+preset is fine, phone sounded good, i'm happy with the margin and cap." **Nothing moved:** the margin stays 3 dB
+(`SINGER_MARGIN_DB`) and the cap 12 dB (`LOUDNESS_LIFT_MAX_DB`), the room's dip 3 dB. **Asked and dropped:** whether
+two groups out together sit at even volumes, and whether the louder should come down by up to 10 %. They are not
+evened (the group in front is at full Volume, a group behind at 0.75 of it, 6.5 to 10 dB down; every lift only
+raises, nothing lowers a louder group but the room's flat dip), by his backlog 96 ruling, "a floor, not evenness". He
+dropped the request ("i think i'm looking for perfection where none exists because of what i've built, and we can
+skip my request"), so nothing was measured and nothing changed.
+
 **Open, owned by no task:** `scripts/sketch/howBusy.harness.ts`'s `TABLES` (eleven names, the report now prints
 twelve) and its "eleven tables" comment, left by Task 56 to Task 57, whose Files are none; `tableOf` cannot name
-`room`. A small code change for him to place (fold into Task 59 or a backlog line). **Not yet:** the listen
-(Checkpoint I).
+`room`. A small code change for him to place (fold into Task 59 or a backlog line). **Not yet:** his PR and the
+merge (Checkpoint I's last box).
 
 ## Risks and Mitigations
 
