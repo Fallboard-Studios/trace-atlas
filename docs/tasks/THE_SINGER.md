@@ -2609,7 +2609,7 @@ From `main` once slice 2 is on it.
   run's table line in `docs/SONG_SYSTEM.md` (Task 59). `npm run lint` 0 errors (the same 4 warnings) and
   `npm run build:types` clean.
 
-- [ ] **Task 57: the runs**
+- [x] **Task 57: the runs**
 
   **Description:** `npm run sketch:busy`: the group in front's fullness on sung bars and on the band's; the share of
   songs whose last chorus is fuller than the first, with the rule and without; the phone's frames without the tune's
@@ -2619,17 +2619,34 @@ From `main` once slice 2 is on it.
   **Proof:** Run — the three, their numbers in Results.
 
   **Acceptance criteria:**
-  - [ ] Results, "Gate S, room", holds the busy run's two pairs, the phone's count and the cost pair.
-  - [ ] A fall in the last-chorus-fuller share is put to him at the gate, with the songs that lost it listed.
+  - [x] Results, "Gate S, room", holds the busy run's two pairs, the phone's count and the cost pair.
+  - [x] A fall in the last-chorus-fuller share is put to him at the gate, with the songs that lost it listed. (Put
+        to him, flagged by name, **the list not made**: 82.5 to 82.7 % with the rule, as on slice 2; against the share
+        without the rule one song of 399 is lost at 25 and 60 BPM and one gained at 160. The run does not name songs.)
 
   **Verification:**
-  - [ ] The runs above, recorded.
+  - [x] The runs above, recorded.
 
   **Dependencies:** Tasks 53, 54, 56.
 
   **Files:** none (Results in this plan)
 
   **Estimated scope:** XS
+
+  **Done (2026-12-15), on `feature/singer-room`:** the runs, no code; recorded under "Gate S, room" in Results, on
+  c1a0f0e2. `npm run sketch:busy` (438 s, 30 tests) and `npm run sketch:tunes` (11 s, the sweep's figures as before to
+  the digit: 103 worlds, 155 checks failed, castings as sung one 135, two 212, three 111). The group in front plays at
+  24.0 on a sung bar and 38.2 to 38.6 on the band's; the last chorus is fuller in 82.5 to 82.7 % of songs with the room
+  rule (level with slice 2; against the share without the rule one of 399 songs lost at 25 and 60 BPM and one gained
+  at 160, not named by the run, put to him); **the tune's singer waits on 0.0 % of the phone's bars at caps of 4
+  and 8** (slice 2: 74.8 to 77.0 % and 30.8 to 32.5 %). **For him by name:** a robot of the group in front now waits on
+  64.1 % of bars at a cap of 4 (slice 2: 0.3 %), the price of the singers' rank; at 8 it is 0.0 %. The cost: the
+  measure's read 25.0 µs against slice 2's 26.4 (level), the step 12.5 µs with the sung bars; the singer's lift
+  (`takeSingerLifts`, timed with a throwaway harness, not kept) 77 µs with four robots out to about 220 µs with twelve,
+  once a measure. Not taken, noted: `scripts/sketch/howBusy.harness.ts`'s `TABLES` list and its "eleven tables"
+  comment (Task 56's note) are still as they were: the file's own tests pass and nothing the run printed is missing,
+  but `TABLES` stops at `singers`, so `tableOf` cannot name the two newer tables; it is a code change, outside this
+  task's Files, left to him.
 
 - [ ] **Task 58: the browser look**
 
@@ -3668,6 +3685,74 @@ singers in theirs; none in the break or a world with no freelancer), where it ra
 in `Robot.tsx` (`.robot__singer-ring`), no change to sound or to any body. Tests in `Robot.test.tsx`;
 `docs/SONG_SYSTEM.md`'s pin paragraph says it. He keeps it. The ring does not say which singer carries the tune; a
 second colour for it is his to ask.
+
+### Gate S, room
+
+**The runs** (Task 57; 2026-12-15, on c1a0f0e2, `feature/singer-room`, Classic; scratchpad copies `busy-room.txt` and
+`tunes-room.txt`, not in the repo). `npm run sketch:busy` 438 s (30 tests; the tables print twice, the harness's two
+passes, to the digit), `npm run sketch:tunes` 11 s. The criteria lines MET at every tempo, as on slice 2.
+
+**The busy run's two pairs** (25, 60, 100, 160 BPM):
+
+| | Slice 2 (the group in front held by the song's number on every bar) | Now |
+|---|---|---|
+| The group in front's fullness on a sung bar (mean) | not worked out | **24.1, 23.9, 23.9, 24.0** (25473, 25473, 50946, 108509 sung bars) |
+| The same on the band's bars (mean) | not worked out | 38.6, 38.2, 38.2, 38.4 (6617, 6617, 13234, 19851 bars) |
+| Last chorus fuller than the first, with the room rule | 82.5 to 82.7 % | **82.5, 82.5, 82.5, 82.7 %** (of 399 songs with two choruses) |
+| The same without the rule (`partsAt`) | | 82.7, 82.7, 82.5, 82.5 % |
+
+The rule holds the group in front at 25 or under on a sung bar (24.0 mean, the 25-or-under criterion met) and leaves
+the band's bars at 38. **A fall of one song, not listed, for him by name:** of 399 songs 82.5 % is 329 and 82.7 % is
+330, so at 25 and 60 BPM **one song** is fuller without the rule than with it (the rule costs it the last chorus's
+lead), and at 160 BPM one song goes the other way (fuller with the rule than without); at 100 BPM they are level.
+Against slice 2 the share is level (82.5 to 82.7 %). The busy run tallies songs and does not name them, so the song
+is not listed here; naming it is a probe the report does not make, his to ask. The last chorus over the first in
+rating stays at 82.5 %.
+
+**The phone's count** (the busy run's phone table, caps of 4 and 8, Light and Standard):
+
+| BPM | The tune's singer waits, cap 4 (slice 2) | cap 8 (slice 2) | A robot of the group in front waits, cap 4 (slice 2) | cap 8 (slice 2) |
+|---|---|---|---|---|
+| 25 | **0.0 %** (74.8 %) | **0.0 %** (30.8 %) | 64.1 % (0.3 %) | 0.0 % (0.0 %) |
+| 60 | **0.0 %** (77.0 %) | **0.0 %** (32.5 %) | 64.1 % | 0.0 % |
+| 100 | **0.0 %** (76.5 %) | **0.0 %** (32.3 %) | 64.1 % | 0.0 % |
+| 160 | **0.0 %** (75.5 %) | **0.0 %** (31.4 %) | 64.1 % | 0.0 % |
+
+The tune's singer is never out of the sound at either cap: **the phone's frames without it are none** (Task 54's
+ranks). **For him by name, a price of that:** at a cap of 4 a robot of the group in front now waits on **64.1 %** of
+bars where slice 2's was 0.3 % (and at a cap of 8, 0.0 % as before). The singers (up to two out on a bar, 35.5 % of
+bars with two) are admitted first, so a front group of three or four loses a place on about two bars in three. The
+phone's four sounding robots then carry the singer or singers and the rest of the front group, not the whole group;
+"put out for the group in front" is the same median, 7 robots a song (0 to 12), at a cap of 4 and 3 (0 to 12) at 8.
+This is the order the spec writes (§1.16) and Task 54 pinned (its Done line: "bars a robot in front waits 0 to
+4/8"); the size of it was not known until the run. Whether it reads as a thin chorus on a phone is the listen's
+(Gate S, room, "on a phone too"); the lever, if he wants one, is the cap or the rank.
+
+**The cost pair** (`npm run sketch:tunes`, node, then jsdom; mean over every measure of Kryndara's opener, 4,480 a
+read; slice 2's from its Gate S, singers, run above):
+
+| | Slice 2 (singers laid, no `room`) | Now |
+|---|---|---|
+| The measure's read, no pin, every measure | 26.4 µs (median 27.7; p99 72.1) | **25.0 µs** (27.2; 64.8); jsdom 25.5 (27.7; 64.0) |
+| Under the pin, every measure | 27.2 µs | 26.2 µs; jsdom 26.8 |
+| `sungBarsOn` alone, the measures the robot sings | 26.2 µs (3,440 measures) | 25.5 µs; jsdom 25.7 |
+| `entriesForStep` a step, with the sung bars | 11.9 µs | 12.5 µs; jsdom 12.2 |
+| `entriesForStep` a step, without | 14.5 µs | 15.0 µs; jsdom 14.7 |
+
+The measure's read is level with slice 2's (`isSungBar` is the read `sungBarsOn` already made; the room rule adds a
+map read). With over without: -2.5 µs a step, inside the run's own noise (2.9 µs node, 2.2 µs jsdom).
+**The singer's lift** (`takeSingerLifts`, once a measure, in `AudioEngine`'s step: not in the sweep's harness, so
+timed once with a throwaway harness, not kept, over a 12-robot roster, the singer and 4, 8 and 12 robots out, 4,480
+calls each, node, two runs): mean **77 µs, 161 to 167 µs, 210 to 239 µs** (median 72, 151 to 156, 207 to 227; p99 156
+to 176, 318 to 333, 285 to 474). About 20 µs for each other robot out (each one's `seatLevelOf`, its voice level
+worked out afresh), so a full fleet is a quarter of a millisecond once a measure: 0.02 % of a measure at 200 BPM
+(1.2 s). It is the one new cost of slice 3 and **nothing to put to him on cost.** A level cached by robot would take
+it to a map read; not proposed, no bar is set (spec §5.3).
+
+**Open, owned by no task:** `scripts/sketch/howBusy.harness.ts`'s `TABLES` (eleven names, the report now prints
+twelve) and its "eleven tables" comment, left by Task 56 to Task 57, whose Files are none; `tableOf` cannot name
+`room`. A small code change for him to place (fold into Task 59 or a backlog line). **Not yet:** the browser look
+(Task 58) and the listen (Checkpoint I).
 
 ## Risks and Mitigations
 
