@@ -2964,7 +2964,7 @@ From `main` once slice 3 is on it.
   `join`). The ear, the fuller line and a second preset are the listen's. No file but this plan changed; the dev server
   is stopped and no Chrome is left.
 
-- [ ] **Task 65: the docs — the harmony**
+- [x] **Task 65: the docs — the harmony**
 
   **Description:** `docs/MELODY_SYSTEM.md`: a fuller pass and the harmony, beside the second chair's rule it
   reuses. `docs/SONG_SYSTEM.md`: the pin's `join` part; the added part in the casting. `docs/reference/
@@ -2974,11 +2974,11 @@ From `main` once slice 3 is on it.
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every function, constant and file the docs name exists as named; every number matches the code.
-  - [ ] No doc says a counter-melody is sung yet. Links resolve; `npm run lint` clean.
+  - [x] Every function, constant and file the docs name exists as named; every number matches the code.
+  - [x] No doc says a counter-melody is sung yet. Links resolve; `npm run lint` clean.
 
   **Verification:**
-  - [ ] Manual review; links resolve.
+  - [x] Manual review; links resolve.
 
   **Dependencies:** Task 64.
 
@@ -2986,6 +2986,20 @@ From `main` once slice 3 is on it.
   `docs/todo/roadmap.md`, `docs/todo/plan.md`, `docs/specs/THE_SINGER.md`
 
   **Estimated scope:** XS (docs only)
+
+  **Done (2026-12-16), on `feature/singer-harmony`:** docs only, no test (the task has no behaviour; its proof is a
+  read). `MELODY_SYSTEM.md` gains "A fuller pass and the harmony" (`isFullerPass` and `FULLER_FROM_RATING`, who and
+  when `singerPartOn` answers `harmony`, the bar `sungBarsOn` gives it through `chairEvents` at `second` on the main
+  singer's `seatChair`, its level, the tally and the cost), the harmony row in the part table, the pin's `join` and the
+  constants; `SONG_SYSTEM.md` the fourth slice, the pin's `join:<part>` (table, parse, bullet, `pinFaults`), the
+  harmony on the sings line and the sweep's fuller passes; `TUNE_SHEET.md` the `FULLER_FROM_RATING` row, the fuller-passes
+  bullet and tally, three striking rows, the harmony on the sings line and `join:` on the switch; roadmap 103 and
+  plan.md say slice 3 merged (PR #699) and slice 4 built; the spec's header, §1.17 and §8 gain "The `harmony` slice"
+  and two slice-2 rows a note. Every function, constant and number was checked against the code and Results; anchors
+  against their headings. The counter-melody is named as not sung in each. `npm run lint` and `npm run build:types`
+  clean. The task reviewer asked for changes on its first read (the §8 section pasted twice by an append that errored
+  yet partly ran: fixed) and approved on its second, with three nits: long lines in the new text (left: the files
+  already run past 120), the singular `fuller pass` form (fixed), and the ticks (this).
 
 ### Checkpoint J = Gate S, harmony: with the tune (stop)
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.

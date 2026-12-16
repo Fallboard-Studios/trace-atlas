@@ -705,8 +705,11 @@ to 48): the guardrail on the first three freelancers, a casting a song, the sing
 part on a bar, the dimmed controls, the runs and the looks; merged (PR #696). The third slice, `room`, built
 2026-12-15 on `feature/singer-room` (the plan's Tasks 49 to 59): the group in front held to as written on a sung bar,
 the tune's singer lifted 3 dB over the band and the band dipped 3 dB, the singers admitted before the group in front on
-a phone's four, the `?debug` sings line and the busy line's `room` mark, the runs and the looks. Next: Gate S, room
-(the listen, his), then the slice's PR and the `harmony` slice.**
+a phone's four, the `?debug` sings line and the busy line's `room` mark, the runs and the looks; Gate S, room, passed
+at his listen, and merged (PR #699). The fourth slice, `harmony`, built 2026-12-16 on `feature/singer-harmony` (the
+plan's Tasks 60 to 65: the pin's `join` part, a fuller pass (a chorus pass whose first bar rates 67 or over), the main
+singer's harmony on it through the second chair's rule, the sweep's fuller-pass tally, the run and the look, the
+docs). Next: Gate S, harmony (the listen, his), then the slice's PR and the `counter` slice.**
 Stage 6 of [plan.md](plan.md),
 refined on 2026-12-10 as [the song's singer](../ideas/the-singer.md) and opened by its interview. Before it, the
 Highlight test: a freelancer highlighted in a chorus "still sounds like a loop", so the tune is the missing part.

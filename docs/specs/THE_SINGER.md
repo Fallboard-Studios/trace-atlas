@@ -21,9 +21,10 @@
 of [plan.md](../todo/plan.md). **Not yet approved.** The plan, [docs/tasks/THE_SINGER.md](../tasks/THE_SINGER.md),
 was written on this spec's defaults (2026-12-11). The first slice, `tune`, was built on `feature/singer-tune`
 (2026-12-12, the plan's Tasks 1 to 26) and closed at Gate T (2026-12-13); the second, `cast`, was built on
-`feature/singer-cast` (2026-12-14 to 2026-12-15, Tasks 28 to 48) and merged (PR #696); the third, `room`, is built on
-`feature/singer-room` (2026-12-15, Tasks 49 to 59), and **Gate S, room, is next**. Where the build moved from this
-spec is in §8, "As built"; the slices after `room` (the harmony; the counter-melody) are not built.
+`feature/singer-cast` (2026-12-14 to 2026-12-15, Tasks 28 to 48) and merged (PR #696); the third, `room`, was built on
+`feature/singer-room` (2026-12-15, Tasks 49 to 59), passed Gate S, room, and merged (PR #699); the fourth, `harmony`, is
+built on `feature/singer-harmony` (2026-12-16, Tasks 60 to 65), and **Gate S, harmony, is next**. Where the build
+moved from this spec is in §8, "As built"; the last slice (the counter-melody) is not built.
 
 **Where the facts come from.** Everything marked **(code)** was read on 2026-12-11 on `docs/singer-intent` (eb52aa84,
 on `main` at 4525e011 with roadmap 102 merged and archived). Everything marked **(docs)** is a number the system docs
@@ -503,7 +504,8 @@ between notes marked, and filled by section; flat ideas kept; from `singers`, th
 - **What:** the tune's bar as a company's second chair sings its lead's **(code:** `chairEvents`, role `second`**)**:
   each note two rungs, one, or none from the tune's, up or down by the singer's own seeded direction
   (`seatChair`), along the chord's chord tones only. Nothing new is written.
-- **Not yet built, not sung:** a song that drew `harmony` or `counter` adds nothing until that slice lands.
+- **Not yet built, not sung:** a song that drew `counter` adds nothing until its slice lands. (The harmony is built:
+  §8, "The `harmony` slice".)
 
 ### 1.18 The counter-melody
 
@@ -1381,8 +1383,8 @@ register rule is built as written even though the tune no longer needs it.
 | A seeded singer | `singerIndices(membership, rosterSize)` in `spawnSystem.ts`; `generateAudioAttributes`, `spawnRobot`, `generateRobotAudioBaseline` and `dealtFields` take a `singer` flag; the five call sites are `spawnInitialRoster`, `generateRobotRosterBaseline`, `applyDealToBaselines`, `applyAspectDeal` and `rederiveLoading` |
 | The groups dealt without the singers | `dealtRoster(roster, casting)`; the tune's cast `tuneSingerOf(casting, song, index)`; `tuneTypeOf`, private, mirrors `sectionTune`'s conditions from the song alone (`laySingers` has no world) |
 | `spellOf`, `outOn` read the singers | Both take `{ groups, singers? }`, so a fixture of groups alone reads; `partsAt` gives a singer out on the bar a part (`singerPartsOn`) |
-| A singer's part on a bar | `singerPartOn(world, laid, measure, singer)`, `tune` where it `sings` and `own` else; `harmony` and `counter` are in the type and never returned yet |
-| `sungBarsOn(world, laid, measure, roster, pin)` | `sungBarsOn(world, laid, measure, parts, roster, seats?)`: no pin (the laid section's singers decide, and the pin only decides who they are in `castingOf`); `parts` the measure's, `seats` the fallback's |
+| A singer's part on a bar | `singerPartOn(world, laid, measure, singer)`, `tune` where it `sings` and `own` else; `harmony` and `counter` are in the type and never returned yet (the harmony is, since Task 62: see "The `harmony` slice") |
+| `sungBarsOn(world, laid, measure, roster, pin)` | `sungBarsOn(world, laid, measure, parts, roster, seats?)`: no pin (the laid section's singers decide, and the pin only decides who they are in `castingOf`; since Task 62 `SungWorld.pin` carries it, for the part a song adds); `parts` the measure's, `seats` the fallback's |
 | The pin's `cast` part | `pinnedCast` in `songPin.ts` beside `pinnedSinger`; `cast` is read, never a part the world opens on; `join` is the `harmony` slice's |
 | The song start carries the singers | `StartSinger` (a laid singer with its robot as a roster index), `generateSongStart`, `songStartState` |
 | `useIsSinging(robotId)` | As drafted; a robot that is both a chair and a singer shows the singer's note alone |
@@ -1479,3 +1481,49 @@ The system docs describe the code as built ([MELODY_SYSTEM.md](../MELODY_SYSTEM.
   the slice is not known (not run on `main`).
 - **Left open:** a tempo change across a hold edge under the room. (`howBusy.harness.ts`'s `TABLES` now names all twelve
   tables, 0a9c934c; the listen was done at Checkpoint I, on Kryndara, a second preset and a phone: good, nothing moved.)
+
+### The `harmony` slice (2026-12-16, on `feature/singer-harmony`, the plan's Tasks 60 to 65)
+
+The system docs describe the code as built ([MELODY_SYSTEM.md](../MELODY_SYSTEM.md#a-fuller-pass-and-the-harmony),
+[SONG_SYSTEM.md](../SONG_SYSTEM.md#the-pin), [the tune sheet](../reference/TUNE_SHEET.md#reading-the-sweep)); the detail
+and the runs are in [the plan's Results](../tasks/THE_SINGER.md#gate-s-harmony).
+
+**The names, as built** (§1.13, §1.17 and §2 drafted them):
+
+| What | As built |
+|---|---|
+| The pin's `join` part | `SongPin.join`, `PLACE_PARTS` gains `join` (read, never a part the world opens on); `pinnedJoin` in `songPin.ts` beside `pinnedCast`, read by `pinFaults` and `castingOf` alike |
+| A fuller pass | `isFullerPass(song, laid, measure)` in `songSingers.ts`, `FULLER_FROM_RATING = 67` in `constants/index.ts`; counted as `tuneBarOn` counts a pass (`passIndexOn`), read on the pass's first bar (`ratingAt`) |
+| The harmony's part | `singerPartOn` returns `harmony`; `SungWorld` gains `pin?`, handed in by the engine's `sungOnMeasure` and by the sings line (`sungWorldOf`), so the pin's `join` reaches the part |
+| The harmony's bar | In `sungBarsOn`: `chairEvents(chord.notes, the tune singer's bar, 'second', seatChair(worldKey, mainId), TUNE_OCTAVES, TUNE_OCTAVES, chord.tones)`; no function of its own |
+| The sweep's tally | `TuneSweepFuller { of, passes, part }` on a chorus's line of a sweep handed a roster; `laidSongs` lays each world on its roster at `SWEEP_BPM`; `TuneTallies.fuller` |
+
+**The rules, as built.**
+
+- **`join:` stands in for the second draw** (§1.13): `castingOf` still takes both draws, so no other song's draw moves;
+  under `sing:<n>` the join stays as drawn (one voice adds nothing), and `pinFaults` names a good `join` beside a good
+  `sing`. The harmony's part is read from `castingOf(worldKey, place, [], pin)` with no roster: the second draw does not
+  depend on it. A song cast `one` adds nothing because no other singer sings its chorus, so `join:harmony` alone
+  changes nothing there; the gates pin `cast:two,join:harmony`.
+- **A harmony is a part of the main singer on a bar where another singer sings the tune** (§1.17), not a part of the
+  casting: `singerPartOn` needs the chorus singer out on the bar. The chorus singer's spell and the fuller pass are
+  both read, so the part comes in on the pass's first bar and goes on its last, on bar lines.
+- **The lift and the dip are the singer that sings the tune's** (§1.16): the engine's `tune.singer` is the laid singer
+  with `sings` and a bar. Without that filter the main singer, laid first and now with a bar of its own, was taken for
+  the tune's singer and lifted over the band (found in the build, Task 62).
+- **`busyRun.ts` reads the drawn part only:** it holds no pin (Task 62).
+- **The counter-melody is still not sung:** a song that drew `counter` adds nothing, and `join:counter` forces nothing.
+
+**Found at Gate S's run and look (2026-12-16).**
+
+- **573 of 901 choruses (63.6 %) have a fuller pass**, 1,443 of 2,665 chorus passes, laid at 100 BPM on the sweep's
+  roster: well over one in ten, so nothing is put to him on rarity. The tally counts every chorus, including those of
+  songs cast one or that drew `none` or `counter`; the share that is fuller and carries a harmony is smaller and is read
+  off the chorus lines. The sweep's other figures are the same to the digit as Checkpoint I's (155 checks failed).
+- **The cost:** about 26 µs a measure a harmony is sung on, 6 to 7 µs over every measure of Kryndara's opener, once a
+  measure; the machine ran about twice as slow as at Gate S, room, so the pairs are within one run.
+- **The look,** Kryndara under `pin=section:3,cast:two,join:harmony`: the main singer reads `own` on the chorus's first
+  pass (its first bar rates 66) and `harmony` on the second and third (67), on bar lines; `join:none` never reads
+  `harmony`; no console error.
+- **Left for the listen:** whether the added voice reads as with the tune and not against its chord (§5.4), by ear;
+  the fuller line (67) by ear; a second preset.
