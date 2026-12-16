@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   castingOf,
+  isFullerPass,
   isSungBar,
   laySingers,
   partsOn,
@@ -23,6 +24,7 @@ import { partsAt, type Part } from './sectionGroups';
 import { ideaOnChords, tuneBar, tuneChanges } from './tuneBars';
 import { coreTones, formFor, heightOf, landingsOf, writeTune } from './tuneMaker';
 import {
+  FULLER_FROM_RATING,
   FULLNESS_AS_WRITTEN,
   SINGER_CASTING_ODDS,
   SINGER_JOIN_ODDS,
@@ -1537,5 +1539,77 @@ describe('Task 51: a section with no roles has no tune', () => {
   it('has no sung bar', () => {
     expect(sectionTune(WORLD, PLACE, song, 0)).toBeUndefined();
     expect(isSungBar({ worldKey: WORLD, place: PLACE, song }, { index: 0, start: 0, hold: 1 }, 0)).toBe(false);
+  });
+});
+
+// ---- Task 61: isFullerPass (spec §1.17) ----
+
+describe('Task 61: isFullerPass', () => {
+  // A chorus of four chords at a hold of 2: a pass is eight bars. Section 0 is the chorus, section 1 an ending chorus.
+  const SONG_61 = songWith(sectionOf('chorus', CHORUS, 3), sectionOf('chorus', CHORUS, 3, { ending: 'thin' }));
+  const START_61 = 100;
+  const PASS_BARS = 8;
+  const laidChorus = (map: number[], bars = 24, index = 0) => ({ index, start: START_61, bars, hold: 2 as const, map });
+  /** Whether each pass is fuller, a pass read on all of its bars: a pass whose bars disagree gives `undefined`. */
+  const passesOf = (song: Song, section: ReturnType<typeof laidChorus>): (boolean | undefined)[] =>
+    Array.from({ length: Math.ceil(section.bars / PASS_BARS) }, (_, pass) => {
+      const bars = Array.from(
+        { length: Math.min(PASS_BARS, section.bars - pass * PASS_BARS) },
+        (_, bar) => isFullerPass(song, section, section.start + pass * PASS_BARS + bar)
+      );
+      return bars.every((b) => b === bars[0]) ? bars[0] : undefined;
+    });
+
+  it('is 67 and over, the bracket in which a fourth group may be out', () => {
+    expect(FULLER_FROM_RATING).toBe(67);
+  });
+
+  it('is fuller on every bar of a pass whose first bar rates 67, however its later bars rate', () => {
+    // 67 on the first bar, falling to 54 on the pass's last: the pass is fuller all through.
+    expect(passesOf(SONG_61, laidChorus([67, 40], 16))[0]).toBe(true);
+  });
+
+  it('is plain on every bar of a pass whose first bar rates 66, however its later bars rate', () => {
+    // 66 on the first bar, climbing to 77 on the pass's last: the pass is plain all through.
+    const pass = passesOf(SONG_61, laidChorus([66, 90], 16));
+    expect(pass[0]).toBe(false);
+    expect(pass[1]).toBe(true);
+  });
+
+  it('has a climbing chorus plain at first and fuller on its last pass', () => {
+    // 50 to 90 over three passes: the passes start on 50, 64 and 78.
+    expect(passesOf(SONG_61, laidChorus([50, 90]))).toEqual([false, false, true]);
+  });
+
+  it('has a thinning ending fuller at first and plain once it falls through 67', () => {
+    // 90 to 20 over three passes: the passes start on 90, 66 and 41.
+    const ending = laidChorus([90, 20], 24, 1);
+    expect(passesOf(SONG_61, ending)).toEqual([true, false, false]);
+  });
+
+  it('is in no bar of a section that is not a chorus, a connector or the gap, however high it rates', () => {
+    const song = songWith(
+      sectionOf('intro', CHORUS, 1, { variant: 'chorus' }),
+      sectionOf('verse', VERSE, 2),
+      sectionOf('bridge', BRIDGE, 2),
+      sectionOf('outro', CHORUS, 1, { variant: 'before' }),
+      sectionOf('verseIntro', VERSE, 1, { connector: 'needed' })
+    );
+    for (let index = 0; index < song.sections.length; index++) {
+      for (let bar = 0; bar < 16; bar++) {
+        const at = START_61 + bar;
+        expect(isFullerPass(song, laidChorus([95, 95], 16, index), at), `${song.sections[index].type} bar ${bar}`).toBe(false);
+      }
+    }
+    const gap = { index: song.sections.length, start: START_61, bars: 5, hold: 2 as const, map: [] };
+    for (let bar = 0; bar < 5; bar++) expect(isFullerPass(song, gap, START_61 + bar), `gap bar ${bar}`).toBe(false);
+  });
+
+  it('is in no measure outside the chorus', () => {
+    const section = laidChorus([90, 90], 16);
+    expect(isFullerPass(SONG_61, section, START_61 - 1)).toBe(false);
+    expect(isFullerPass(SONG_61, section, START_61)).toBe(true);
+    expect(isFullerPass(SONG_61, section, START_61 + 15)).toBe(true);
+    expect(isFullerPass(SONG_61, section, START_61 + 16)).toBe(false);
   });
 });

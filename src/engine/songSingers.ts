@@ -9,14 +9,20 @@ import alea from 'alea';
 import { positionAtFullness } from './melodyDevelopment';
 import type { Seat } from './companySeats';
 import { groupsOutOn, partsAt, type Part } from './sectionGroups';
-import { placeName } from './songMap';
+import { placeName, ratingAt } from './songMap';
 import { pinnedCast, pinnedJoin, pinnedSinger } from './songPin';
 import type { CastRobot } from './songForm';
 import { tuneBar, tuneChanges } from './tuneBars';
 import type { TuneSection, TuneSinger } from './tuneBars';
 import { formFor, relanded, writeTune } from './tuneMaker';
 import type { Tune } from './tuneMaker';
-import { SINGERS_MAX, SINGER_CASTING_ODDS, SINGER_JOIN_ODDS, TUNE_OCTAVES } from '../constants';
+import {
+  FULLER_FROM_RATING,
+  SINGERS_MAX,
+  SINGER_CASTING_ODDS,
+  SINGER_JOIN_ODDS,
+  TUNE_OCTAVES,
+} from '../constants';
 import type { TuneCellName } from '../data/tuneTables';
 import type { MelodyEvent } from '../types/Robot';
 import { CAST_ROWS } from '../data/songTables';
@@ -191,6 +197,29 @@ export function passLetterOn(
   measure: number
 ): string | undefined {
   return sung.form[passIndexOn(section, laid, measure)];
+}
+
+// ========================================
+// A FULLER PASS (spec §1.17)
+// ========================================
+
+/**
+ * Whether `measure` is in a fuller pass (spec §1.17): a pass of a chorus (the ending chorus too) whose first bar rates
+ * FULLER_FROM_RATING or over (ratingAt). The pass is counted as tuneBarOn counts it (passIndexOn, the chords times the
+ * hold), and it is fuller on every one of its bars or on none, whatever its later bars rate, so a part added to it
+ * comes in on a bar line and goes on the next one. False in any other section (a verse, a bridge, an intro, an outro, a
+ * connector), in the gap (no section of the song is at its index) and outside the section's bars.
+ */
+export function isFullerPass(
+  song: Song,
+  laid: Pick<LaidSection, 'index' | 'start' | 'bars' | 'hold' | 'map'>,
+  measure: number
+): boolean {
+  const section = song.sections[laid.index];
+  if (section?.type !== 'chorus' || measure < laid.start || measure >= laid.start + laid.bars) return false;
+  const passBars = section.chords.length * laid.hold;
+  const first = laid.start + passIndexOn(section, laid, measure) * passBars;
+  return (ratingAt(laid, first) ?? 0) >= FULLER_FROM_RATING;
 }
 
 // ========================================

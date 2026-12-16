@@ -2785,7 +2785,7 @@ From `main` once slice 3 is on it.
   the Files line (fixed), the doc comment's width (reflowed) and the sing-beside-a-join fault firing on a robot number
   the roster lacks, as `cast`'s does (left).
 
-- [ ] **Task 61: `songSingers.ts`, `constants/index.ts` — a fuller pass**
+- [x] **Task 61: `songSingers.ts`, `constants/index.ts` — a fuller pass**
 
   **Description:** `isFullerPass(song, laid, measure)`: whether the measure is in a pass of a chorus (the ending
   chorus too) rated `FULLER_FROM_RATING` (67, new in `constants/index.ts`) or over on the pass's first bar
@@ -2796,21 +2796,34 @@ From `main` once slice 3 is on it.
   whose first bar rates 66 is not.
 
   **Acceptance criteria:**
-  - [ ] A pass is fuller on every one of its bars when its first bar rates 67 or over, and on none when it rates
+  - [x] A pass is fuller on every one of its bars when its first bar rates 67 or over, and on none when it rates
         under, whatever its later bars rate.
-  - [ ] A fixture chorus that climbs from 50 to 90 has its first pass plain and its last fuller; a thinning ending
+  - [x] A fixture chorus that climbs from 50 to 90 has its first pass plain and its last fuller; a thinning ending
         that falls through 67 has its later passes plain.
-  - [ ] No bar of a verse, a bridge, an intro, an outro, a connector or the gap is in a fuller pass.
-  - [ ] Mutant (spec): the rating read on the pass's last bar.
+  - [x] No bar of a verse, a bridge, an intro, an outro, a connector or the gap is in a fuller pass.
+  - [x] Mutant (spec): the rating read on the pass's last bar.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songSingers.test.ts` passes.
+  - [x] `npx vitest run src/engine/songSingers.test.ts` passes.
 
   **Dependencies:** None (slice 3 merged).
 
   **Files:** `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`, `src/constants/index.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-16), on `feature/singer-harmony`:** built as written, in one commit. `FULLER_FROM_RATING = 67` in
+  `constants/index.ts`; `isFullerPass(song, laid, measure)` in `songSingers.ts` takes the song's section at
+  `laid.index`, counts the pass with `passIndexOn` (the chords times the hold, as `tuneBarOn` does), and reads
+  `ratingAt` on the pass's first bar. It is false for any section that is not type `chorus` (the ending chorus is one;
+  a connector's type never is), for the gap, and for a measure outside the section's bars. Tests: 7 in
+  `songSingers.test.ts` (the constant; 67 fuller and 66 plain, each read on every bar of the pass; the climb 50 to 90
+  as plain, plain, fuller; the thinning ending 90 to 20 as fuller, plain, plain, its middle pass opening on 66; the
+  sections that are no chorus and the gap, all rated 95; the measures outside the chorus). 4 mutants run, all killed
+  (the rating read on the pass's last bar, `>` for `>=`, the pass counted without the hold, the type guard dropped).
+  `npm run build:types` and ESLint clean (0 errors; the same 4 warnings in files not touched); `songSingers.test.ts`
+  passes (113 tests). The task reviewer approved on its first read, with one nit, left: the constant's own test
+  restates the number the boundary test already pins.
 
 - [ ] **Task 62: `songSingers.ts` — the harmony's bar**
 
