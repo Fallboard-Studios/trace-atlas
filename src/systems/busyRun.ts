@@ -104,7 +104,7 @@ export interface BusyRunRow {
    *  the section's group in front handed in. The robots put out to make room for it, a song; the share of section
    *  starts on which one is; the share of bars on which a robot of the group in front waits; and, beside it, the share
    *  of bars on which the tune's singer (the laid singer that `sings`) is out and does not sound (THE_SINGER Task 45):
-   *  the number the room slice is to bring to none. */
+   *  none, now the budget ranks the singers over the group in front (Task 54). */
   phone: { cap: number; putOut: SongRunSpread; startsPuttingOut: number; frontWaits: number; singerWaits: number }[];
 }
 
@@ -235,11 +235,11 @@ interface PhoneRun {
 
 /**
  * The real admission on every frame of `world`, in order: orderByArrival over the robots out on the measure (outOn), in
- * roster order, then reconcileSounding with the section's group in front as `frontIds`, no Solo and no Highlight, at
- * `cap`. A robot put out is one sounding before the bar, still out on it and not sounding after: with the cap held and
- * no Solo or Highlight, only the group in front puts a robot out. The singers are out beside the groups (outOn), at the
- * rank of any other robot until the room slice ranks them; a bar on which the section's tune singer is out and not
- * sounding is one the singer waits.
+ * roster order, then reconcileSounding with the section's group in front as `frontIds`, the singers out on the bar
+ * handed in as the system hands them (the laid singer that `sings` as `tuneIds`, the others as `singerIds`; THE_SINGER
+ * Task 54), no Solo and no Highlight, at `cap`. A robot put out is one sounding before the bar, still out on it and not
+ * sounding after: with the cap held and no Solo or Highlight, only a singer or the group in front puts a robot out. A
+ * bar on which the section's tune singer is out and not sounding is one the singer waits.
  */
 function phoneOf(world: SongSimWorld, songs: readonly WholeSong[], cap: number): PhoneRun {
   const rosterIds = world.robots.map((robot) => robot.id);
@@ -251,8 +251,11 @@ function phoneOf(world: SongSimWorld, songs: readonly WholeSong[], cap: number):
     const { songIndex, section } = song;
     const out = new Set(outOn(section, measure));
     const frontIds = section.groups[0]?.ids ?? [];
+    const singing = singersOutOn(section, measure);
+    const tuneIds = singing.filter((s) => s.sings === true).map((s) => s.id);
+    const singerIds = singing.map((s) => s.id).filter((id) => !tuneIds.includes(id));
     order = orderByArrival(order, rosterIds.filter((id) => out.has(id)));
-    const next = reconcileSounding(sounding, order, { soloIds: [], highlightIds: [], frontIds }, cap);
+    const next = reconcileSounding(sounding, order, { soloIds: [], highlightIds: [], frontIds, tuneIds, singerIds }, cap);
     const playing = putOut.has(songIndex) && world.songs[songIndex].sections[section.index] !== undefined;
     if (playing) {
       const sounds = new Set(next);

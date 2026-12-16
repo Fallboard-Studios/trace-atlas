@@ -462,9 +462,9 @@ const K = (() => {
  * World S, key 6:7, one song (shape-s), the singers laid beside the groups (THE_SINGER Task 45): a verse of 4 bars
  * (s1 and s2 in front, x1 the tune's singer out throughout), then a chorus of 4 (s1 to s4 in front, x1 still the tune's
  * singer to its third bar, x2 the chorus singer and x3 the bridge singer on its last two). Singers out: one on bars 0
- * to 5, three on bar 6, two on bar 7. At a cap of 4 x1 sounds through the verse and is put out on bar 4 by the group in
- * front's third and fourth, so it does not sound on bars 4 to 6; on bar 7 x2 and x3 wait, but are not the tune's
- * singer. At 8 everyone sounds.
+ * to 5, three on bar 6, two on bar 7. At a cap of 4 the singers rank over the group in front (Task 54): x1 sounds
+ * through its spell, so s4 waits on bars 4 and 5; on bar 6 x2 and x3 put out s3 and s2; on bar 7 s2 and s3 wait. At 8
+ * everyone sounds.
  */
 const S = (() => {
   const sections = [
@@ -545,11 +545,13 @@ describe('tallyBusyRun: the singers (THE_SINGER Task 45)', () => {
     expect(verse).toEqual([4, Math.min(...[0, 1, 2, 3].map(bar)), Math.max(...[0, 1, 2, 3].map(bar))]);
   });
 
-  it('counts the bars on which the tune s singer does not sound on the phone, at 4 and at 8', () => {
-    // x1 is put out on bar 4 and waits to its spell s end: bars 4 to 6, 3 of 8. x2 and x3 wait on bar 7, but are not the
-    // tune s singer.
+  it('has no bar on the phone without the tune s singer, at 4 and at 8 (THE_SINGER Task 54)', () => {
+    // The singers rank over the group in front, the tune s singer first: x1 keeps its slot through bar 6, so s4 waits on
+    // bars 4 and 5 (x1 and s1 to s3 fill the four), and on bar 6 x2 and x3 put out s3 and s2, the newest of the group in
+    // front. On bar 7 x1 is home and s2 and s3 still wait behind s1, x2 and x3: the group in front waits on bars 4 to 7,
+    // 4 of 8, and the tune s singer never. Before the rank x1 was put out on bar 4 and waited to bar 6, 3 of 8.
     expect(tallyBusyRun([S], BANDS, PLAYERS).phone).toEqual([
-      { cap: 4, putOut: { count: 1, least: 1, median: 1, most: 1 }, startsPuttingOut: 1 / 2, frontWaits: 0, singerWaits: 3 / 8 },
+      { cap: 4, putOut: { count: 1, least: 2, median: 2, most: 2 }, startsPuttingOut: 0, frontWaits: 4 / 8, singerWaits: 0 },
       { cap: 8, putOut: { count: 1, least: 0, median: 0, most: 0 }, startsPuttingOut: 0, frontWaits: 0, singerWaits: 0 },
     ]);
   });
@@ -572,7 +574,7 @@ describe('tallyBusyRun: the singers (THE_SINGER Task 45)', () => {
       .map((block) => block.split('\n'));
     const phone = blocks[9];
     expect(phone[0]).toBe('| BPM | Cap | Put out for the group in front, a song (least, median, most) | Section starts putting one out | Bars a robot in front waits | Bars the tune singer waits |');
-    expect(phone[2]).toBe('| 60 | 4 | 1, 1, 1 | 50.0 % | 0.0 % | 37.5 % |');
+    expect(phone[2]).toBe('| 60 | 4 | 2, 2, 2 | 0.0 % | 50.0 % | 0.0 % |');
     expect(phone[3]).toBe('| 60 | 8 | 0, 0, 0 | 0.0 % | 0.0 % | 0.0 % |');
     expect(blocks[10]).toEqual(['| BPM | Bars | One, two, three singers out (never three: spec §1.11) |', '|---|---|---|', '| 60 | 8 | 75.0 %, 12.5 %, 12.5 % |']);
   });

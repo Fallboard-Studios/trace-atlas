@@ -2467,7 +2467,7 @@ From `main` once slice 2 is on it.
   `SONG_SYSTEM.md` (the dip under `sing:<n>`). `npm run lint` 0 errors (the same 4 warnings) and `npm run build:types`
   clean.
 
-- [ ] **Task 54: `audioBudget.ts`, `audioBudgetSystem.ts`, `busyRun.ts` — the budget's ranks**
+- [x] **Task 54: `audioBudget.ts`, `audioBudgetSystem.ts`, `busyRun.ts` — the budget's ranks**
 
   **Description:** `reconcileSounding` has one rank for the group in front, a set, so an order inside it cannot be
   said (Open Question 22). Two ranks are added over it: the tune's singer, then the other singers out.
@@ -2480,16 +2480,16 @@ From `main` once slice 2 is on it.
   the group in front.
 
   **Acceptance criteria:**
-  - [ ] `audioBudgetSystem.test.ts`: with four robots allowed the tune's singer is admitted first, then the other
+  - [x] `audioBudgetSystem.test.ts`: with four robots allowed the tune's singer is admitted first, then the other
         singers out, then the group in front; Solo and Highlight still come before all three; with no singer the
         front rank is the group in front, as today.
-  - [ ] A tune's singer that arrives when four are sounding takes the place of the newest robot of the lowest rank,
+  - [x] A tune's singer that arrives when four are sounding takes the place of the newest robot of the lowest rank,
         on that measure.
-  - [ ] `busyRun.test.ts`: on a fixture world the phone has no frame without the tune's singer.
-  - [ ] Mutant (spec): the singers placed after the group in front.
+  - [x] `busyRun.test.ts`: on a fixture world the phone has no frame without the tune's singer.
+  - [x] Mutant (spec): the singers placed after the group in front.
 
   **Verification:**
-  - [ ] `npx vitest run src/utils/audioBudget.test.ts src/systems/audioBudgetSystem.test.ts
+  - [x] `npx vitest run src/utils/audioBudget.test.ts src/systems/audioBudgetSystem.test.ts
         src/systems/busyRun.test.ts` passes.
 
   **Dependencies:** None (slice 2 merged).
@@ -2498,6 +2498,26 @@ From `main` once slice 2 is on it.
   `src/systems/audioBudgetSystem.test.ts`, `src/systems/busyRun.ts`, `src/systems/busyRun.test.ts`
 
   **Estimated scope:** M (two ranks; two call sites of a line each)
+
+  **Done (2026-12-15), on `feature/singer-room`:** built as written. `AdmissionRanks` gains `tuneIds` and `singerIds`;
+  `reconcileSounding` ranks Solo, Highlight, the tune's singer, the other singers, the group in front, Auto (six rank
+  constants; the admit order and the eviction order both follow them). `audioBudgetSystem.ts` hands both from the laid
+  section's singers (`activeSingerRanks`: the one that `sings`, then the rest) and the signature carries them, so the
+  tick that lays a new section reconciles on a new singer alone. **Reading to know:** the store's section is laid on
+  the bar the section begins and carries no bar, so the system ranks every singer the section lays, not only those out
+  on the bar; a singer that is not out is not eligible and the budget ignores it, and a singer is never in a group
+  (Task 37), so a singer whose spell ends early goes home and drops out. The busy run reads `singersOutOn` per bar,
+  the same ranks. Tests: 9 in `audioBudget.test.ts` ("the tune's singer and the other singers rank over the group in
+  front"), 7 in `audioBudgetSystem.test.ts` ("the singers are admitted before the group in front"). Mutant run and
+  killed: the singers ranked and admitted after the group in front (11 tests fail across the three files; reviewer
+  also tried swapping the two singer ranks, dropping an `admit` and dropping the signature change, each caught).
+  **Pins moved, old to new:** `busyRun.test.ts`, world S's phone at a cap of 4: put out per song 1 to 2, section starts
+  putting one out 1/2 to 0, bars a robot in front waits 0 to 4/8, bars the tune's singer waits 3/8 to 0 (x1 keeps its
+  slot to bar 6, so s4 waits on bars 4 and 5, x2 and x3 put out s3 and s2 on bar 6, and s2 and s3 wait on bar 7); the
+  printed phone row `1, 1, 1 | 50.0 % | 0.0 % | 37.5 %` to `2, 2, 2 | 0.0 % | 50.0 % | 0.0 %`; two comments reworded.
+  No other file moved. Reviewed once by `task-reviewer`: approve, no must fix; nits not taken: the system ranks the
+  section's singers, not the bar's (above, and no spell-window fixture, since a singer is never in a group), and the
+  ticks (this edit). `npm run lint` 0 errors (the same 4 warnings) and `npm run build:types` clean.
 
 - [ ] **Task 55: `hudLines.ts` — the sings line**
 
