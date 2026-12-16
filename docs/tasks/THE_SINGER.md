@@ -2648,7 +2648,7 @@ From `main` once slice 2 is on it.
   but `TABLES` stops at `singers`, so `tableOf` cannot name the two newer tables; it is a code change, outside this
   task's Files, left to him.
 
-- [ ] **Task 58: the browser look**
+- [x] **Task 58: the browser look**
 
   **Description:** On the dev server with `?debug`, on Kryndara (spec §5.3, "after `room`"): the sings line's
   letter and pass read against the sweep's line for the section; the busy line's `room` mark on the sung bars and
@@ -2658,16 +2658,31 @@ From `main` once slice 2 is on it.
   **Proof:** Look — each, what was seen in Results.
 
   **Acceptance criteria:**
-  - [ ] Each look above done and recorded, or flagged for him by name. No console error.
+  - [x] Each look above done and recorded, or flagged for him by name. No console error.
 
   **Verification:**
-  - [ ] The looks above, recorded in Results under "Gate S, room".
+  - [x] The looks above, recorded in Results under "Gate S, room".
 
   **Dependencies:** Tasks 51, 53, 54, 55.
 
   **Files:** none (Results in this plan)
 
   **Estimated scope:** XS
+
+  **Done (2026-12-15), on `feature/singer-room`:** the looks, no code; recorded under "Gate S, room", "The looks", in
+  Results. Seen on Kryndara with `?debug`, `pin=section:3,cast:three` (the verse at `pin=section:5`): the sings line
+  reads the sweep's page for the section letter by letter and pass by pass (the chorus `a A B`, the verse `a a B`,
+  the tune on the chorus singer, `own` on the main singer, `rest` through the outro); the busy line's `room` mark is
+  on the group in front on every sung bar and **off on the breath bars** (the chorus's fourth bar of every four, the
+  verse's bars 4, 10, 14, 20, 24 and 30), where the group in front reads about 40 for 25, and absent on the outro; under `?load=light` four robots sound throughout and **the tune's singer sounds on every bar it
+  is out (185 of 185)**, with two of the four front robots sounding (the price Task 57 named, seen); the singer's lift
+  is 1.25 to 1.77 over the chorus and 3.98 (12 dB, the cap) in the verse with the floor on and **1.0 on every sample
+  with `?floor=off`**, the room (0.708 on the others) staying. No console error. **Flagged for him:** one Tone
+  warning at a section change, from the budget's `reconcile` through `standingBy`'s `admit` and `rebuildVoice` to
+  `rampOrSet` (a voice re-seated in a transport callback), on a Full run too, whether it predates the slice unknown
+  (not run on `main`); the ear, a real
+  phone, and a tempo change across a hold edge. Gates: no code or file but this plan changed; the dev server is
+  stopped and no Chrome is left.
 
 - [ ] **Task 59: the docs — room, level, the phone**
 
@@ -3749,10 +3764,57 @@ worked out afresh), so a full fleet is a quarter of a millisecond once a measure
 (1.2 s). It is the one new cost of slice 3 and **nothing to put to him on cost.** A level cached by robot would take
 it to a map read; not proposed, no bar is set (spec §5.3).
 
+**The looks** (Task 58; 2026-12-15, on ab33ad4d, `feature/singer-room`). Headless Chrome on the dev server
+(`npx vite --port 5201`), audio muted, driven by a scratchpad probe on `scripts/perf/powered-world.mjs`'s
+`withPoweredWorld` (not in the repo): the page's own overlay lines (`song`, `busy`, `sings`, the budget's `load`
+line) read each 400 ms, with `liftOf` and `singerRoomOf` from `busLifts.ts`, the sounding set from `useAudioStore` and
+each robot's docking, imported from the dev server's own modules. Kryndara (`?seed=kr1nd4ra&x=12&y=68`, `?debug`),
+opened on the opener's chorus with `pin=section:3,cast:three` (the sweep's link, `section:3`, without `sing:1`),
+85 s, about 35 bars; three runs, then the verse (`pin=section:5`), the same sampler. The sweep's file is the one
+Task 57 wrote (`scripts/sketch/out/tune-sweep.md`, "12:68", song 0).
+
+- **The sings line against the sweep.** The sweep's page for song 0 says `2 chorus · sings the chorus: a A B · sung by
+  chorus · main out` and `4 verse · sings the verse: a a B · sung by main`. The line reads the same, bar by bar:
+  `sings Solar Tide chorus a 1/3 · Azure Seeker own` on bars 1 to 8, `chorus A 2/3` on 9 to 16, `chorus B 3/3` on 17 to
+  24 (the capital is the second form's, as the sweep prints it), the chorus singer (Solar Tide) on the tune, the main
+  singer (Azure Seeker) on `own`; then `sings rest · Azure Seeker own · Solar Tide own` through the outro's four bars
+  (nothing sings the tune there) and `sings Azure Seeker verse a 1/3` from the verse's first bar, `a 2/3` from bar 11
+  and `B 3/3` from bar 21 (three passes of ten: a a B). The sweep's section numbers are its own (counted from 0 there,
+  from 1 in the overlay).
+- **The busy line's `room` mark.** On the chorus the group in front reads `Solar Seeker 25 room` on bars 1 to 3 of
+  every four and **`Solar Seeker 40`, no mark, on the fourth** (bars 4, 8, 12, 16, 20 and 24, where bar 24 reads 42, not 40): the
+  breath, where the tune is a held note that ends before the bar's ninth sixteenth, as the sweep's pass shows it (its
+  fourth row of each pass is one note, `C5 – – –`, then rests). The groups behind (Drift Tide, Azure Courier) are
+  never marked and never held. The outro (`sings rest`) has no mark on any bar, and the group in front (42, falling
+  to 29) is not held; the verse is marked on its sung bars (`Azure Courier 25 room`) and off on its breaths (bars 4,
+  10, 14, 20, 24 and 30 of its 30, two in each pass of ten, reading 38 to 40 for 25).
+- **The phone's budget of four, through a chorus with a second voice out.** `?load=light` reads `sounding 4/4`
+  throughout (its cap, `load 20%`). **The tune's singer sounds on every sample it is out, 185 of 185 (Full: 186 of
+  186)**: the four are the tune's singer, the other singer (Azure Seeker, own) and two of the group in front (Glass
+  Pilot and Solar Seeker), the chorus outro and the verse the same way, the verse's four being Azure Seeker (the main
+  singer, on the tune), Azure Courier, Glass Seeker and Solar Courier. The price Task 57 named is seen: the group in
+  front is four robots in this chorus and **two of them sound**, not all.
+- **The lift, and `?floor=off` beside it.** With the floor on, under Full and Light alike, the tune's singer's bus is
+  lifted: **1.25 to 1.77 over the chorus** (the singer over the loudest other robot out, worked once a measure and
+  moving from bar to bar with the others' levels: 1.25 on 11 of 24 bars, up to 1.77 on bar 3), **3.98 in the verse**
+  (12 dB, the cap); every other robot's room is 0.708 (3 dB under) on a sung bar and 1.0 off it, the singer's 1.0.
+  With `?load=light&floor=off` the singer's lift is **1.0 on every sample**, in the chorus and the verse, and the
+  other lifts are 1.0 too; **the room stays (0.708 on the others)** as the code says (the floor's switch is for the
+  lifts). Same four sounding, same bars, no other difference between the two runs.
+- **Console.** No console error and no exception on any run. **For him by name:** one Tone warning ("Events scheduled
+  inside of scheduled callbacks should use the passed in scheduling time") on `?load=light` and on a Full run too,
+  at a section change, from `reconcile` (`audioBudgetSystem.ts`) through `admit` (`standingBy.ts`), `rebuildVoice`
+  and `updateRobotSends` to `rampOrSet`: the budget re-seating a robot's voice inside a transport callback. A warning,
+  not an error. **Whether it was there before this slice is not known:** the call path runs through `reconcile`, whose
+  ranks Task 54 changed, and it was not run on `main`; the run on `main` is his to ask.
+- **Not looked at, for the listen:** whether the lift and the room sound as one voice on top and nothing pumps, the
+  margin (3 dB) and the cap (12 dB) by ear, a thin chorus on a phone with two of four front robots; an ear on a real
+  phone; a tempo change across a hold edge under the room (the sweep's page is the song's, not the tempo's).
+
 **Open, owned by no task:** `scripts/sketch/howBusy.harness.ts`'s `TABLES` (eleven names, the report now prints
 twelve) and its "eleven tables" comment, left by Task 56 to Task 57, whose Files are none; `tableOf` cannot name
-`room`. A small code change for him to place (fold into Task 59 or a backlog line). **Not yet:** the browser look
-(Task 58) and the listen (Checkpoint I).
+`room`. A small code change for him to place (fold into Task 59 or a backlog line). **Not yet:** the listen
+(Checkpoint I).
 
 ## Risks and Mitigations
 
