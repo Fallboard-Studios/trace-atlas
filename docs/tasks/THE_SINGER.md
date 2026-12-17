@@ -3267,7 +3267,7 @@ From `main` once slice 4 is on it.
   build:types` clean. The task reviewer found one must fix (`SONG_SYSTEM.md`'s intro still said "four slices"), fixed,
   and one nit left for him: the spec's Status still says "Not yet approved", which only he can settle.
 
-- [ ] **Task 71: `CLAUDE.md` — the reference lines, on his word only**
+- [x] **Task 71: `CLAUDE.md` — the reference lines, on his word only**
 
   **Description:** Melody Logic and the other guardrails stand as written, with no new sentence (Q13). The
   reference lines that name what this stage changed are drafted and put to him: `docs/MELODY_SYSTEM.md`'s (the
@@ -3281,18 +3281,27 @@ From `main` once slice 4 is on it.
   **Proof:** Read — his word, quoted in the commit.
 
   **Acceptance criteria:**
-  - [ ] The drafted lines are in Results under "Gate S, counter" before the gate.
-  - [ ] `CLAUDE.md` changes only by the lines he says yes to; with no word it is untouched and the task is closed
+  - [x] The drafted lines are in Results under "Gate S, counter" before the gate.
+  - [x] `CLAUDE.md` changes only by the lines he says yes to; with no word it is untouched and the task is closed
         saying so.
 
   **Verification:**
-  - [ ] Manual review (Crawford).
+  - [x] Manual review (Crawford).
 
   **Dependencies:** Task 70.
 
   **Files:** `CLAUDE.md` (on his word)
 
   **Estimated scope:** XS (docs only)
+
+  **Done (2026-12-17), on `feature/singer-counter`:** docs only, one commit; the proof is his word, so no test. The five
+  lines were drafted in Results under "Gate S, counter" and put to him. His word, quoted: "Take lines 1 and 2 only,
+  name the counter-melody". `CLAUDE.md` gained two clauses and nothing else: `docs/MELODY_SYSTEM.md`'s reference line
+  now ends with the song's singers (the tune, who sings it, the room the voice on top is given, and the added part a
+  fuller pass takes, a harmony or a counter-melody), and `docs/SONG_SYSTEM.md`'s names the singers (the casting, the
+  spells, the sings line, the pin's `sing`, `cast` and `join`, `npm run sketch:tunes`) before "the step and the
+  forecast". Lines 3 to 5 (`COMPANIES.md`, `ROBOT_LIFECYCLE.md`, `AUDIO_SYSTEM.md`) are not taken. Melody Logic and
+  every guardrail stand as written; `.github/copilot-instructions.md` is untouched.
 
 ### Checkpoint K = Gate S, counter: an answer, not a fight (stop)
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
@@ -4195,6 +4204,32 @@ chorus (24 bars at hold 2, passes of 8), 75 s.
   fighting it (spec §5.4), which is by ear (Checkpoint K); a second preset; the pin's `join:counter` on a chorus the
   world did not draw one. Gates: `npm run build:types` and `npm run lint` clean (0 errors, the same 4 warnings); no
   file but this plan changed; the dev server is stopped, no Chrome is left, both throwaway harnesses are deleted.
+
+**The `CLAUDE.md` lines, drafted** (Task 71; 2026-12-17; **put to Crawford; he took lines 1 and 2, and `CLAUDE.md`
+carries only those**, Q13). Melody Logic and every other guardrail stand as written, with no new sentence. Each draft below is a clause to
+add at the end of that doc's existing reference line (the line's own words are not changed), worded on the pattern of
+the lines roadmaps 99 to 102 added. Each is his to take or leave; the spec names the first alone, the other four are
+drafted because their docs changed. `.github/copilot-instructions.md` stays a pointer.
+
+1. **`docs/MELODY_SYSTEM.md`** (the spec's own), after "...(roadmap 100)": `, and the song's singers (roadmap 103): a
+   tune written for each verse, chorus and bridge and read in bars the engine plays, who sings it (the first three
+   freelancers), the room the voice on top is given (the group in front held back on a sung bar, the singer's lift), and
+   the added part a fuller chorus pass takes (a harmony or a counter-melody)`
+2. **`docs/SONG_SYSTEM.md`**, before "the step and the forecast": `the singers: the casting each song draws (one, two
+   or three singing, and the part a fuller pass adds), their spells, the sings line on `?debug`, the pin's `sing`,
+   `cast` and `join` parts, and the tune sweep (`npm run sketch:tunes`) (roadmap 103), `
+3. **`docs/COMPANIES.md`**, after "...(the aspect picks dealt over the companies then the freelancers...; roadmap 57)":
+   `, and the singer guardrail (the world's first three freelancers are seeded able to sing every note of a tune: a
+   capped attack and no bass register; roadmap 103)`
+4. **`docs/ROBOT_LIFECYCLE.md`**, after "...each coming out and going home whole on a bar line": `, a singer's spell
+   read as a group's, its entrance a bar before its section (roadmap 103)`
+5. **`docs/AUDIO_SYSTEM.md`**, in the Audio Load Budget clause, after "admits the section's group in front first; roadmap
+   100": `, the tune's singer then the other singers ahead of that group; roadmap 103` and, after "the song's share (...)":
+   `, the tune's singer's lift (3 dB over the loudest other robot out, on its bus; roadmap 103)`
+
+**His word (2026-12-17):** "Take lines 1 and 2 only, name the counter-melody." Lines 1 and 2 are in `CLAUDE.md`
+(line 1 as drafted, which already names the counter-melody, except "the tune's singer's lift" for "the singer's
+lift"; line 2 as drafted, with "a harmony or a counter-melody" added to the casting's part). Lines 3, 4 and 5 are not taken and `CLAUDE.md` does not carry them.
 
 ## Risks and Mitigations
 
