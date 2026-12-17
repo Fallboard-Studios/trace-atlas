@@ -342,6 +342,11 @@ reads it on its own built chords (`ideaOnChords`, and `tuneBar` for a bar, in `s
   plain one (an intro at one colour) fewer. The ladder's chord-tone mask is not read here: a between note may land on
   a passing tone, which is what it is for.
 
+The counter-melody ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-counter-melody)) is read the same way: `counterBar` hands
+`counterOf`'s notes, all core notes and never a between note, to the same reader, so each becomes the first slot of its
+chord that holds its pitch class. The harmony is the other added part and is read differently: it is a chair's move
+along the chord's chord tones (`chairEvents` with `tones`), never a passing tone.
+
 What plays is still a slot number of the chord of the measure the note sounds in (`chordAt(...).notes[noteIndex]`):
 no letter is stored or handed on.
 

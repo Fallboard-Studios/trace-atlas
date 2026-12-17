@@ -1,7 +1,7 @@
 # The Tune: the sheet
 
 What to have in front of you when reading the tune sweep and striking what it shows (roadmap 103, Stage 6 of
-[plan.md](../todo/plan.md), its first four slices, `tune`, `cast`, `room` and `harmony`). It is kept true as the tables change: every strike
+[plan.md](../todo/plan.md), its five slices, `tune`, `cast`, `room`, `harmony` and `counter`). It is kept true as the tables change: every strike
 updates it on the branch that makes it (the plan's Task 27).
 
 - The record of what was decided: the intent, `docs/intent/the-singer.md` (on `docs/singer-intent` until it merges).
@@ -15,7 +15,8 @@ updates it on the branch that makes it (the plan's Task 27).
   chords and in bars in [src/engine/tuneBars.ts](../../src/engine/tuneBars.ts) (`ideaOnChords`, `tuneBar`); a song's
   tunes, what a section sings, who sings it and its sung bars are in
   [src/engine/songSingers.ts](../../src/engine/songSingers.ts) (`songTunes`, `sectionTune`, `tuneBarOn`, `castingOf`,
-  `laySingers`, `sungBarsOn`; a fuller pass and the harmony: `isFullerPass`, `singerPartOn`); the switch's number, the
+  `laySingers`, `sungBarsOn`; a fuller pass and the added parts: `isFullerPass`, `singerPartOn`, `counterBarOn`); the
+  counter-melody's rules are `counterOf` in `tuneMaker.ts` and its bars `counterBar` in `tuneBars.ts`; the switch's number, the
   casting's and the added part's are read by `pinnedSinger`, `pinnedCast` and `pinnedJoin` in
   [src/engine/songPin.ts](../../src/engine/songPin.ts);
   the sweep is [src/systems/tuneSweep.ts](../../src/systems/tuneSweep.ts) (the rows and the checks), with its tallies
@@ -31,8 +32,9 @@ the singers are admitted before the group in front ([AUDIO_SYSTEM.md](../AUDIO_S
 [Reading the sings and busy lines](#reading-the-sings-and-busy-lines) says how to hear it against the sweep.
 **On a fuller pass of a chorus** (its first bar rates 67 or over) **the main singer joins the chorus singer on a
 harmony**, in a song cast two or three that drew one: the tune's bar moved along the chord's chord tones by the second
-chair's rule ([MELODY_SYSTEM.md](../MELODY_SYSTEM.md#a-fuller-pass-and-the-harmony)). The counter-melody is a later
-slice, and a song that drew `counter` adds nothing to its fuller choruses yet.
+chair's rule ([MELODY_SYSTEM.md](../MELODY_SYSTEM.md#a-fuller-pass-and-the-harmony)). In a song that drew a
+**counter-melody** the main singer sings that instead: a line worked out from the tune, half a chord at a time, under it
+and moving against it ([the rules](#the-counter-melody)).
 
 ## The words
 
@@ -139,8 +141,9 @@ The tune block of `constants/index.ts`, first cuts each (the spec's §7.3):
 | `TUNE_REDRAWS_MAX` | 20 | A flat idea is drawn again up to this many times, then kept and marked `flat` |
 | `SINGERS_MAX` | 3 | The singers a song casts: the first three freelancers (the guardrail and the casting read it) |
 | `SINGER_CASTING_ODDS` | one 0.25, two 0.4, three 0.35 | A song's draw of who sings |
-| `SINGER_JOIN_ODDS` | none 0.35, harmony 0.4, counter 0.25 | A song's draw of the part its fuller choruses add; only the harmony is read yet |
-| `FULLER_FROM_RATING` | 67 | The rating a chorus pass's first bar must reach to be a fuller pass, the pass a harmony joins (`isFullerPass`; the bracket in which a fourth group may be out) |
+| `SINGER_JOIN_ODDS` | none 0.35, harmony 0.4, counter 0.25 | A song's draw of the part its fuller choruses add |
+| `FULLER_FROM_RATING` | 67 | The rating a chorus pass's first bar must reach to be a fuller pass, the pass a harmony or a counter-melody joins (`isFullerPass`; the bracket in which a fourth group may be out) |
+| `TUNE_COUNTER_UNDER_MIN` | 3 | Semitones a counter-melody's note stays under the tune's sounding note (a third; rules 3 and 4 of the counter-melody) |
 
 **The room's numbers** (roadmap 103, the `room` slice; the listen judges them, Gate S, room). Not in the tune block:
 each is a constant where it is used.
@@ -194,6 +197,30 @@ Min and Max. The shift is the one that puts the window inside them with the firs
 octaves always fits, so A's first note sounds in octave 4 and no note is folded. (`tuneBar` still takes any range:
 where the window does not fit, the shift that leaves the fewest notes outside, and a note still outside sounds an
 octave in.)
+
+## The counter-melody
+
+The added part of a song that drew `counter` (the spec's §1.18; `counterOf` in `tuneMaker.ts`). The main singer sings
+it on a fuller pass of a chorus another singer sings, in the harmony's place. It is worked out from the tune a half
+chord (eight slots) at a time, takes no draw and is not developed, so a pass of an idea gives the same line every time.
+Five rules, in order:
+
+| # | The rule | What it does |
+|---|---|---|
+| 1 | It moves where the tune holds | In a half chord where the tune starts one note or none (a long note, the landing, the breath): two notes of 4 slots |
+| 2 | It holds where the tune moves | In a half chord where the tune starts two notes or more: one note of 8 slots. A between note counts as a note the tune starts |
+| 3 | Its notes are core tones under the tune | The first is the nearest core tone `TUNE_COUNTER_UNDER_MIN` (3) semitones or more under the lowest note the tune sounds while it plays: the note sounding as it starts (in a rest, the last it started), every note it starts before it ends, and a between note sounding in that span (a semitone over the lower of its neighbours) |
+| 4 | It moves against the tune | A rung down where the tune went up since its last note, a rung up where it went down, the same rung where it stayed; then, where that is within a third of the tune or over it, the nearest core tone a third or more under. The move first, the bound second, so it never crosses over the tune, at its start or while it holds |
+| 5 | In the breath it walks down | After the landing's last slot both notes are a rung down from the one before, whatever the tune does |
+
+Every half of every chord is filled, the landing's and the breath's too. It is read on a section's chords and cut into
+bars as the tune is, so a note of 8 slots at a hold of 4 is cut at the bar line and struck again. **Its octave** is the
+tune's as its singer sings it (octaves 3 to 6): only a note over the singer's top folds it, the whole pass the fewest
+octaves down that bring it in. **Out of the bass:** a note that would sit under octave 3
+jumps up an octave (the same core tone) where it still sits a third under the tune, and is left out, a rest, where it
+cannot (0.4 % of the notes over 3,600 probed passes). The sweep
+tallies the fuller passes that carry a counter-melody beside the harmony's, but does not print or check its bars (it
+reads the song's tunes); the tests hold the rules, and the sings line shows where it is sung.
 
 ## Reading the sweep
 
@@ -322,6 +349,8 @@ Strike a reason, not a note. Each kind of strike is one edit on the slice's bran
 | Too many songs with a harmony, or a counter-melody, or neither | `SINGER_JOIN_ODDS` (the shares beside the odds in the tallies) |
 | A harmony heard too seldom, or on a chorus that has not filled | `FULLER_FROM_RATING` (the fuller-passes tally and the chorus lines say how often, then the busy line's rating on the bar the pass opens on) |
 | A harmony that sits against the tune | `SEAT_SECOND_CHAIR_ODDS` (the interval) or `chairEvents`; the part is the second chair's rule, shared with every company, so a strike moves the chairs too |
+| A counter-melody that sits too near the tune, or too far under | `TUNE_COUNTER_UNDER_MIN` (the semitones it stays under; a constant, rule 3 and 4's bound) |
+| A counter-melody that fights the tune, or does not answer it | `counterOf` in `tuneMaker.ts` (its five rules), with its test RED first; the rules are the spec's and a strike is his |
 | The tune still sits in the band, or sticks out | `SINGER_MARGIN_DB` (the lift), then `SINGER_ROOM_DIP_DB` (the band's dip); a constant each, then the busy run's pairs rerun and the looks below repeated |
 | The tune's singer lifted so far it pumps | `LOUDNESS_LIFT_MAX_DB`, which caps the floor's and the lead's lifts too |
 
@@ -342,8 +371,8 @@ the sweep's `2 chorus · sings the chorus: a A B` is the overlay's third section
 - **The sings line.** `sings Solar Tide chorus a 1/3 · Azure Seeker own`: the singer of the tune, the type, the pass's
   letter and pass `k/N`. The letters are the section's, a pass at a time, as the sweep prints them (`a A B` is `a 1/3`,
   `A 2/3`, `B 3/3`), each a pass of the section's chords, so the letter changes every `chords × hold` bars. The name is
-  the sweep's `sung by` (`main`, `chorus` or `bridge`); `own` after another singer is its own melody, and `harmony` the
-  main singer on a harmony. `sings rest` is a section that sings nothing, or a pass past the form (an outro sings one
+  the sweep's `sung by` (`main`, `chorus` or `bridge`); `own` after another singer is its own melody, `harmony` the
+  main singer on a harmony and `counter` the main singer on a counter-melody. `sings rest` is a section that sings nothing, or a pass past the form (an outro sings one
   letter, then rests), the singers out named after it.
 - **The harmony on the line.** On a chorus the sweep's line gives `fuller passes 2, 3 of 3 · harmony`, the main singer's
   name reads `harmony` on those passes and `own` on the others, from the first bar of the pass to its last (it never
@@ -351,6 +380,12 @@ the sweep's `2 chorus · sings the chorus: a A B` is the overlay's third section
   (Kryndara: `?seed=kr1nd4ra&x=12&y=68&debug&pin=section:3,cast:two,join:harmony`) to hear the part on a song that
   drew none; `join:none` is the comparison, and the line never reads `harmony` under it. What to hear: a second voice
   usually two chord tones from the tune, moving with it note for note, never sharp against its chord.
+- **The counter-melody on the line.** The same passes, the same bar lines: the sweep's line reads `fuller passes 2, 3 of
+  3 · counter` and the main singer's name reads `counter` on them (`pin=section:3,cast:two,join:counter`, Kryndara:
+  `?seed=kr1nd4ra&x=12&y=68&debug&pin=section:3,cast:two,join:counter`; `join:none` is the comparison). What to hear:
+  a line under the tune that moves where the tune holds and holds where it moves, answering it and not fighting it,
+  and walking down in the breath under the band. The sweep tallies the harmony's fuller passes and not this one's: under
+  Classic's 103 worlds the counter-melody is on 250 of the 1,443 fuller passes, in 102 of 901 choruses (11.3 %).
 - **The busy line's `room` mark.** `busy 58 · Solar Seeker 25 room · Drift Tide 18`: the group in front, held at 25. It
   is on every sung bar and **off on the breath's bars**, where the tune's landing has ended and the group in front reads
   its own number (38 to 40 on Kryndara; in its chorus the fourth bar of every four, as the Gate S, room, looks saw). Count
@@ -377,10 +412,10 @@ reload.
   with one), for hearing a second or third voice on demand. A song with no bridge lays no bridge singer, so `cast:three`
   gives two voices there. It is ignored beside `sing`.
 - **`join:none`, `join:harmony` and `join:counter`** stand in for each song's draw of the part its fuller choruses add,
-  so the harmony can be heard on a song that drew none (`pin=cast:two,join:harmony`) or taken away from one that drew
-  it. It forces the part, not the casting: a song cast `one` has no second singer and adds nothing, and a harmony is
-  sung on a fuller pass only (67 or over), so open on a chorus that reaches it. It is ignored beside `sing`.
-  `join:counter` names a part nothing sings yet.
+  so a harmony (`pin=cast:two,join:harmony`) or a counter-melody (`pin=cast:two,join:counter`) can be heard on a song
+  that drew none, or taken away from one that drew it. It forces the part, not the casting: a song cast `one` has no
+  second singer and adds nothing, and an added part is sung on a fuller pass only (67 or over), so open on a chorus
+  that reaches it. It is ignored beside `sing`.
 - **They go with the other parts,** separated by commas: `pin=section:3,sing:1` opens on the third section and sings
   robot 1. A number that is not a whole number from 1 to 12, a casting that is none of the three, or a join that is none of `none`, `harmony` and `counter`, is ignored, with a
   warning.

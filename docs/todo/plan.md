@@ -41,8 +41,10 @@ Stage 5, and the song's singer, Stage 6, are the two ideas put in as stages sinc
   ([intent](../intent/the-singer.md)). Spec and plan written 2026-12-11; the `tune` slice built 2026-12-12 on
   `feature/singer-tune`; Gate T, the tunes read and heard, closed 2026-12-13; the `cast` slice built 2026-12-15 on
   `feature/singer-cast` and merged (PR #696); the `room` slice built 2026-12-15 on `feature/singer-room`, Gate S, room,
-  passed and merged (PR #699); the `harmony` slice built 2026-12-16 on `feature/singer-harmony`. Gate S, harmony (the
-  listen), is next, then the `counter` slice.
+  passed and merged (PR #699); the `harmony` slice built 2026-12-16 on `feature/singer-harmony`, Gate S, harmony,
+  passed and merged (PR #700); the `counter` slice built 2026-12-17 on `feature/singer-counter`. All five slices are
+  built; Gate S, counter (the listen), is next, then Gate L, the twenty-minute listen on the three preset worlds with
+  all five on `main`.
 
 ## Stage 7 — The line on the Deck
 

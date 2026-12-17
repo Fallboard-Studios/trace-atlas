@@ -350,6 +350,8 @@ export const TUNE_LANDING_SLOTS = 8;
 export const TUNE_BETWEEN_ODDS = 0.6;
 export const TUNE_BETWEEN_GAP_MIN = 3;
 export const TUNE_BETWEEN_FROM_SLOTS = 4;
+/** The counter-melody (§1.18): a note stays this many semitones (a third) or more under the tune's sounding note. */
+export const TUNE_COUNTER_UNDER_MIN = 3;
 /** B's first note, this many rungs over A's (§1.4). */
 export const TUNE_B_LIFT_RUNGS = 2;
 /** A flat idea (§1.4, rule 9): one whose body and home landing span under TUNE_SPAN_MIN semitones is drawn again,

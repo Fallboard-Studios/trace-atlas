@@ -1171,7 +1171,7 @@ describe("the tune's singer: its lift and the room the others give it (Task 53)"
     expect(lastWrite(buses.get('s')!)).toBeCloseTo(full * singerLift(singer, [other]), 12);
   });
 
-  it("the main singer on a harmony is not the tune's singer: the chorus singer has the lift, the main singer its floor lift alone (Task 62)", async () => {
+  it("the main singer on a harmony is not the tune's singer: the chorus singer has the lift, the main singer on the harmony half of it", async () => {
     const main = robot('m', SINGER);
     const chorus = robot('s', SINGER);
     const other = robot('o', OTHER);
@@ -1184,7 +1184,25 @@ describe("the tune's singer: its lift and the room the others give it (Task 53)"
     const { buses, at, builtAt } = await setUpSection([main, chorus, other], songWith([group(['o'], FROM, TO)], FROM, 32, { index: CHORUS, map: [90, 90], singers }));
     at(FROM, 1);
     expect(lastWrite(buses.get('s')!), 'the chorus singer is lifted').toBeGreaterThan(full * liftOf(chorus) + 0.001);
-    // Behind, in the room the lift makes: its floor lift and the dip, no singer's lift.
+    // In front and not dipped: it is on the added part, so it sits at its own Volume beside the tune, with half the
+    // chorus singer's lift in dB (his, 2026-12-17: "half that boost"). The robot out of the group in front is still dipped.
+    const singerDb = dbOf(lastWrite(buses.get('s')!)! / full);
+    expect(singerDb, 'precondition: a real lift, half of it over the main singer\'s floor lift').toBeGreaterThan(2 * dbOf(liftOf(main)));
+    expect(builtAt('m')).toBeCloseTo(full * 10 ** (singerDb / 2 / 20), 12);
+    expect(builtAt('o')).toBeCloseTo(full * SINGER_ROOM_DIP_GAIN * liftOf(other), 12);
+  });
+
+  it('a singer on its own melody beside the tune is dipped as every other robot is: only an added part is let off', async () => {
+    const main = robot('m', SINGER);
+    const chorus = robot('s', SINGER);
+    const other = robot('o', OTHER);
+    // The same chorus, the main singer laid with no part to add (its song drew none): it plays its own melody.
+    const singers = [
+      { id: 'm', cast: 'main', from: FROM, to: TO },
+      { id: 's', cast: 'chorus', from: FROM, to: TO, sings: true },
+    ];
+    const { at, builtAt } = await setUpSection([main, chorus, other], songWith([group(['o'], FROM, TO)], FROM, 32, { index: CHORUS, map: [90, 90], singers }));
+    at(FROM, 1);
     expect(builtAt('m')).toBeCloseTo(behind() * SINGER_ROOM_DIP_GAIN * liftOf(main), 12);
   });
 

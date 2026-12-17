@@ -1,8 +1,9 @@
 import alea from 'alea';
 import { describe, expect, it } from 'vitest';
 
-import { ideaOnChords, tuneBar, tuneChanges } from './tuneBars';
+import { counterBar, ideaOnChords, tuneBar, tuneChanges } from './tuneBars';
 import {
+  counterOf,
   coreTones,
   formFor,
   heightOf,
@@ -1698,5 +1699,587 @@ describe('Task 12: relanded', () => {
         expect(pcOf(heightIn(again[idea].landing.home, cores))).toBe(C);
       }
     }
+  });
+});
+
+describe('Task 66: counterOf, the counter-melody’s rhythm', () => {
+  const HALF = TUNE_SLOTS_PER_CHORD / 2;
+  const W2 = written('C', 'I V');
+  const [I, V] = coresOf(W2);
+  const landing = { home: toned(1, 0, 8, V, G), air: toned(1, 0, 8, V, D + 12) };
+  /** What the counter-melody plays in one half of one chord: each note's slot and length. */
+  const half = (notes: readonly TuneNote[], chord: number, h: 0 | 1) =>
+    notes
+      .filter((n) => n.chord === chord && Math.floor(n.slot / HALF) === h)
+      .map((n) => [n.slot, n.slots]);
+  const ideaOf = (notes: TuneNote[]): Idea => ({ cell: 'walk', notes, landing });
+
+  it('where the tune holds one long note, it plays two notes of 4 slots', () => {
+    const idea = ideaOf([toned(0, 0, 8, I, C)]);
+    expect(half(counterOf(idea, 'home', W2), 0, 0)).toEqual([
+      [0, 4],
+      [4, 4],
+    ]);
+  });
+
+  it('where the tune starts two notes or more, it plays one note of 8 slots', () => {
+    const idea = ideaOf([
+      toned(0, 0, 4, I, C),
+      toned(0, 4, 4, I, E),
+      toned(0, 8, 2, I, C),
+      toned(0, 10, 2, I, E),
+      toned(0, 12, 2, I, G),
+      toned(0, 14, 2, I, E),
+    ]);
+    const notes = counterOf(idea, 'home', W2);
+    expect(half(notes, 0, 0)).toEqual([[0, 8]]);
+    expect(half(notes, 0, 1)).toEqual([[8, 8]]);
+  });
+
+  it('two notes is the least that moves: a half that starts two takes one of 8, a half that starts one takes two of 4', () => {
+    const idea = ideaOf([toned(0, 0, 6, I, C), toned(0, 6, 2, I, E), toned(0, 8, 8, I, G - 12)]);
+    const notes = counterOf(idea, 'home', W2);
+    expect(half(notes, 0, 0)).toEqual([[0, 8]]);
+    expect(half(notes, 0, 1)).toEqual([
+      [8, 4],
+      [12, 4],
+    ]);
+  });
+
+  it('a between note is a note the tune starts', () => {
+    const idea = ideaOf([toned(0, 0, 6, I, C), betweenAt(0, 6), toned(0, 8, 8, I, E)]);
+    expect(half(counterOf(idea, 'home', W2), 0, 0)).toEqual([[0, 8]]);
+  });
+
+  it('a note held through its half starts nothing in the half after: a rest, with two notes of 4', () => {
+    const idea = ideaOf([toned(0, 0, 8, I, C)]);
+    expect(half(counterOf(idea, 'home', W2), 0, 1)).toEqual([
+      [8, 4],
+      [12, 4],
+    ]);
+  });
+
+  it('the landing’s half and the breath after it are filled with two notes of 4 each', () => {
+    const idea = ideaOf([toned(0, 0, 8, I, C), toned(0, 8, 8, I, E)]);
+    for (const which of ['home', 'air'] as const) {
+      const notes = counterOf(idea, which, W2);
+      expect(half(notes, 1, 0)).toEqual([
+        [0, 4],
+        [4, 4],
+      ]);
+      expect(half(notes, 1, 1)).toEqual([
+        [8, 4],
+        [12, 4],
+      ]);
+    }
+  });
+
+  it('the landing is a note the tune starts: with one more start in its half the half is one note of 8', () => {
+    const short = { home: toned(1, 0, 4, V, G), air: toned(1, 0, 4, V, D + 12) };
+    const idea: Idea = { cell: 'walk', notes: [toned(1, 4, 4, V, D)], landing: short };
+    for (const which of ['home', 'air'] as const) {
+      expect(half(counterOf(idea, which, W2), 1, 0)).toEqual([[0, 8]]);
+    }
+  });
+
+  it('each note carries its chord, its slot, its length and its tone, and is never a between note', () => {
+    const idea = ideaOf([toned(0, 0, 8, I, C), toned(0, 8, 8, I, E)]);
+    for (const note of counterOf(idea, 'home', W2)) {
+      expect(Object.keys(note).sort()).toEqual(['chord', 'slot', 'slots', 'tone']);
+    }
+  });
+
+  it('is the same on every call: it takes no stream', () => {
+    const idea = ideaOf([toned(0, 0, 4, I, C), toned(0, 4, 4, I, E), toned(0, 8, 8, I, G - 12)]);
+    expect(counterOf(idea, 'air', W2)).toEqual(counterOf(idea, 'air', W2));
+  });
+
+  describe('over 200 seeds, both ideas, both landings, three progressions', () => {
+    it('every half of every chord is filled, on the grid, and plays by the tune’s starts', () => {
+      for (const roles of SWEEP_ROLES) {
+        for (let seed = 0; seed < 200; seed++) {
+          const w = written(KEYS[seed % 12], roles);
+          const tune = writeTune(w, `counter:${roles}:${seed}`);
+          for (const which of ['A', 'B'] as const) {
+            for (const end of ['home', 'air'] as const) {
+              const idea = tune[which];
+              const tuneNotes = [...idea.notes, idea.landing[end]];
+              const notes = counterOf(idea, end, w);
+              for (let chord = 0; chord < w.roles.length; chord++) {
+                for (const h of [0, 1] as const) {
+                  const starts = tuneNotes.filter(
+                    (n) => n.chord === chord && Math.floor(n.slot / HALF) === h
+                  ).length;
+                  const plays = half(notes, chord, h);
+                  const base = h * HALF;
+                  expect(plays).toEqual(
+                    starts <= 1
+                      ? [
+                          [base, HALF / 2],
+                          [base + HALF / 2, HALF / 2],
+                        ]
+                      : [[base, HALF]]
+                  );
+                }
+              }
+              // nothing outside the chords, in order
+              expect(notes.every((n) => n.chord >= 0 && n.chord < w.roles.length)).toBe(true);
+              expect([...notes].sort((a, b) => a.chord - b.chord || a.slot - b.slot)).toEqual(
+                notes
+              );
+            }
+          }
+        }
+      }
+    });
+  });
+});
+
+describe('Task 67: counterOf, the counter-melody’s notes', () => {
+  const W = written('C', 'I I');
+  const [I] = coresOf(W);
+  /** A fixture idea on two chords of the same role: the tune holds `x1` the first half of chord 0 and `x2` the second,
+   *  then lands on `y` (both landings) on chord 1. Its counter-melody is eight notes: four on chord 0, four on
+   *  chord 1 (the landing's half, then the breath). */
+  const counterOver = (x1: number, x2: number, y: number) => {
+    const landing = { home: toned(1, 0, 8, I, y), air: toned(1, 0, 8, I, y) };
+    const idea: Idea = {
+      cell: 'walk',
+      notes: [toned(0, 0, 8, I, x1), toned(0, 8, 8, I, x2)],
+      landing,
+    };
+    return counterOf(idea, 'home', W).map((note) => heightOf(note, I));
+  };
+  /** Every core tone of `I` laid in octaves, low to high. */
+  const ladder = [-24, -12, 0, 12, 24, 36].flatMap((o) => I.map((pc) => pc + o)).sort((a, b) => a - b);
+  /** The nearest core tone a third or more under `tune`: the top of the ladder at or under tune - 3. */
+  const under = (tune: number) => Math.max(...ladder.filter((h) => h <= tune - 3));
+
+  it('where the tune steps up, the next note is a rung down', () => {
+    const h = counterOver(C + 12, G + 12, G + 12);
+    // notes 0 and 1 sound against the first half's C; note 2 is the first against the G over it
+    expect(h[2]).toBe(stepRungs(I, h[1], -1));
+    expect(h[2]).toBeLessThan(h[1]);
+  });
+
+  it('where the tune steps down, the next note is a rung up', () => {
+    const h = counterOver(C + 12, G + 12, E + 12);
+    expect(h[4]).toBe(stepRungs(I, h[3], 1));
+    expect(h[4]).toBeGreaterThan(h[3]);
+  });
+
+  it('where the tune stays, the same rung', () => {
+    const h = counterOver(C + 12, G + 12, G + 12);
+    expect(h[1]).toBe(h[0]);
+    expect(h[3]).toBe(h[2]);
+    expect(h[5]).toBe(h[4]);
+  });
+
+  it('the first note is the nearest core tone a third or more under the tune’s note, and a third exactly will do', () => {
+    expect(counterOver(G + 12, G + 12, G + 12)[0]).toBe(E + 12);
+    expect(counterOver(E + 12, E + 12, E + 12)[0]).toBe(under(E + 12));
+    expect(counterOver(E + 12, E + 12, E + 12)[0]).toBe(C + 12);
+  });
+
+  it('a move that would close on the tune takes the nearest core tone a third or more under instead', () => {
+    const h = counterOver(C + 12, C + 12, E);
+    // the tune stepped down, so the move is a rung up: it would land within a third of the E
+    expect(stepRungs(I, h[3], 1)).toBeGreaterThan(E - 3);
+    expect(h[4]).toBe(under(E));
+  });
+
+  it('a move that would go over the tune takes the nearest core tone a third or more under instead', () => {
+    const h = counterOver(C + 12, C + 12, C);
+    expect(stepRungs(I, h[3], 1)).toBeGreaterThan(C);
+    expect(h[4]).toBe(under(C));
+    expect(h[4]).toBeLessThan(C);
+  });
+
+  it('a note holds under the lowest note the tune sounds in its span, not only the one sounding as it starts', () => {
+    // The tune starts on G and steps down to C in the first half chord: the counter-melody holds one note of 8 slots
+    // there, and it is a third or more under the C, the lowest, not only under the G it started against.
+    const landing = { home: toned(1, 0, 8, I, C + 12), air: toned(1, 0, 8, I, C + 12) };
+    const idea: Idea = { cell: 'walk', notes: [toned(0, 0, 4, I, G + 12), toned(0, 4, 4, I, C + 12)], landing };
+    const first = counterOf(idea, 'home', W)[0];
+    expect(first.slots).toBe(8);
+    expect(heightOf(first, I)).toBe(under(C + 12));
+    expect(heightOf(first, I)).toBeLessThan(under(G + 12));
+  });
+
+  it('a between note in its span bounds it too: it sounds over the lower of its neighbours, a semitone at the least', () => {
+    // G, then a between note, then a C far under (starting in the next half): the between note may sound as low as a
+    // semitone over the C, so the counter-melody is a third under that, not only under the G
+    const landing = { home: toned(1, 0, 8, I, C + 12), air: toned(1, 0, 8, I, C + 12) };
+    const idea: Idea = { cell: 'walk', notes: [toned(0, 0, 6, I, G + 12), betweenAt(0, 6), toned(0, 8, 8, I, C)], landing };
+    const first = counterOf(idea, 'home', W)[0];
+    expect(first.slots).toBe(8);
+    expect(heightOf(first, I)).toBe(under(C + 1));
+    expect(heightOf(first, I)).toBeLessThan(under(G + 12));
+  });
+
+  it('a between note the tune starts after the note ends does not bound it', () => {
+    // a long G, then in the next half a between note down to a C: the first half's two notes of 4 are under the G alone
+    const landing = { home: toned(1, 0, 8, I, C + 12), air: toned(1, 0, 8, I, C + 12) };
+    const idea: Idea = { cell: 'walk', notes: [toned(0, 0, 8, I, G + 12), betweenAt(0, 8), toned(0, 10, 6, I, C)], landing };
+    const notes = counterOf(idea, 'home', W).filter((n) => n.chord === 0 && n.slot < 8);
+    expect(notes.map((n) => heightOf(n, I))).toEqual([under(G + 12), under(G + 12)]);
+  });
+
+  it('a note’s span is the half it plays: a note the tune starts in the next half does not bound it', () => {
+    const landing = { home: toned(1, 0, 8, I, C + 12), air: toned(1, 0, 8, I, C + 12) };
+    const idea: Idea = { cell: 'walk', notes: [toned(0, 0, 8, I, G + 12), toned(0, 8, 8, I, C + 12)], landing };
+    const notes = counterOf(idea, 'home', W);
+    // the first half starts one note, the G: two notes of 4 slots, both under the G
+    expect(notes.slice(0, 2).map((n) => heightOf(n, I))).toEqual([under(G + 12), under(G + 12)]);
+  });
+
+  it('in a rest it reads the tune’s last note', () => {
+    const landing = { home: toned(1, 0, 8, I, C + 12), air: toned(1, 0, 8, I, C + 12) };
+    const idea: Idea = { cell: 'walk', notes: [toned(0, 0, 4, I, G + 12)], landing };
+    const notes = counterOf(idea, 'home', W);
+    // chord 0's second half: the tune starts nothing, and the last note it played (not the landing's) is read
+    for (const note of notes.filter((n) => n.chord === 0)) {
+      expect(heightOf(note, I)).toBe(E + 12);
+    }
+  });
+
+  it('in the breath its two notes walk down a rung at a time from the note before', () => {
+    const h = counterOver(C + 12, C + 12, G + 12);
+    expect(h[6]).toBe(stepRungs(I, h[5], -1));
+    expect(h[7]).toBe(stepRungs(I, h[6], -1));
+    expect(h[6]).toBeLessThan(h[5]);
+    expect(h[7]).toBeLessThan(h[6]);
+  });
+
+  it('the breath’s notes are the landing’s half’s successors: chord 1 slots 8 and 12', () => {
+    const idea: Idea = {
+      cell: 'walk',
+      notes: [toned(0, 0, 8, I, C + 12), toned(0, 8, 8, I, C + 12)],
+      landing: { home: toned(1, 0, 8, I, G + 12), air: toned(1, 0, 8, I, G + 12) },
+    };
+    const notes = counterOf(idea, 'home', W);
+    expect(notes.slice(6).map((n) => [n.chord, n.slot])).toEqual([
+      [1, 8],
+      [1, 12],
+    ]);
+  });
+
+  describe('over 200 seeds, both ideas, both landings, three progressions', () => {
+    it('every note is a core tone of its chord, a third or more under every note the tune sounds in its span, never over it', () => {
+      for (const roles of SWEEP_ROLES) {
+        for (let seed = 0; seed < 200; seed++) {
+          const w = written(KEYS[seed % 12], roles);
+          const cores = coresOf(w);
+          const tune = writeTune(w, `counter-notes:${roles}:${seed}`);
+          for (const which of ['A', 'B'] as const) {
+            for (const end of ['home', 'air'] as const) {
+              const idea = tune[which];
+              const sounding = [...idea.notes, idea.landing[end]]
+                .filter((n) => n.tone)
+                .sort((a, b) => a.chord - b.chord || a.slot - b.slot);
+              for (const note of counterOf(idea, end, w)) {
+                expect(note.tone).toBeDefined();
+                expect(note.between).toBeUndefined();
+                const core = cores[note.chord];
+                const height = heightOf(note, core);
+                expect(core).toContain(((height % 12) + 12) % 12);
+                const sounds = sounding.filter(
+                  (n) => n.chord < note.chord || (n.chord === note.chord && n.slot <= note.slot)
+                );
+                const tuneNote = sounds.at(-1) ?? sounding[0];
+                // the note sounding as it starts, and every note the tune starts before this one ends
+                const starts = sounding.filter(
+                  (n) => n.chord === note.chord && n.slot > note.slot && n.slot < note.slot + note.slots
+                );
+                for (const t of [tuneNote, ...starts]) {
+                  expect(height).toBeLessThanOrEqual(heightOf(t, cores[t.chord]) - 3);
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+  });
+});
+
+describe('Review of Tasks 66 to 71: counterOf’s floor, a note under it jumps up an octave', () => {
+  const W = written('C', 'I I');
+  const [I] = coresOf(W);
+  /** The floor, in the frame of paper heights: octave 3 of a frame whose octaves count from 0. */
+  const FLOOR = 36;
+  /** A tune of two chords of the same role: `x1` the first half of chord 0, `x2` the second, then `y` on chord 1. */
+  const ideaOver = (x1: number, x2: number, y: number): Idea => ({
+    cell: 'walk',
+    notes: [toned(0, 0, 8, I, x1), toned(0, 8, 8, I, x2)],
+    landing: { home: toned(1, 0, 8, I, y), air: toned(1, 0, 8, I, y) },
+  });
+  /** The tune climbs from C in octave 3 to the G of octave 4 over it: the counter-melody's first notes sit under the
+   *  floor beside the C, and the note against the G steps a rung down from them, still under the floor. */
+  const climbing = ideaOver(C + 36, G + 48, G + 48);
+  const as = (floor?: number) => counterOf(climbing, 'home', W, coresOf(W), floor);
+  const place = (n: TuneNote) => [n.chord, n.slot];
+
+  it('with no floor it is the line as written', () => {
+    expect(as(undefined)).toEqual(counterOf(climbing, 'home', W));
+  });
+
+  it('no note is under the floor', () => {
+    expect(as(FLOOR).length).toBeGreaterThan(0);
+    for (const note of as(FLOOR)) expect(heightOf(note, I)).toBeGreaterThanOrEqual(FLOOR);
+  });
+
+  it('a note under the floor that can jump up an octave and stay a third under the tune does, to the same core tone', () => {
+    const written_ = as(undefined);
+    const second = written_.findIndex((n) => n.chord === 0 && n.slot === 8);
+    expect(heightOf(written_[second], I)).toBeLessThan(FLOOR);
+    const floored = as(FLOOR).find((n) => n.chord === 0 && n.slot === 8)!;
+    expect(heightOf(floored, I)).toBe(heightOf(written_[second], I) + 12);
+    expect(floored.tone!.place).toBe(written_[second].tone!.place);
+    expect(floored.tone!.octave).toBe(written_[second].tone!.octave + 1);
+  });
+
+  it('a note it would put within a third of the tune, or over it, is left out: a rest, and the rest are as they were', () => {
+    const places = as(FLOOR).map(place);
+    // against the C the notes are a third or more under the C, a jump up an octave puts them over it
+    expect(places).not.toContainEqual([0, 0]);
+    expect(places).not.toContainEqual([0, 4]);
+    expect(places).toContainEqual([0, 8]);
+    expect(as(FLOOR).length).toBeLessThan(as(undefined).length);
+  });
+
+  it('the line is the one the rules write: each note that sounds is its written note, the fewest whole octaves up', () => {
+    const line = as(undefined);
+    for (const floor of [FLOOR, 40, 48]) {
+      for (const note of as(floor)) {
+        const was = line.find((n) => n.chord === note.chord && n.slot === note.slot)!;
+        const up = heightOf(note, I) - heightOf(was, I);
+        expect(note.tone!.place).toBe(was.tone!.place);
+        expect(up % 12).toBe(0);
+        // at or over the floor; one that moved moved the fewest octaves: one fewer would be under it
+        expect(heightOf(note, I)).toBeGreaterThanOrEqual(floor);
+        if (up > 0) expect(heightOf(note, I) - 12).toBeLessThan(floor);
+      }
+    }
+  });
+
+  it('a floor two octaves over a note takes it up two octaves: the nearest height at or over the floor', () => {
+    const was = as(undefined).find((n) => n.chord === 0 && n.slot === 8)!;
+    const high = as(48).find((n) => n.chord === 0 && n.slot === 8)!;
+    expect(heightOf(was, I)).toBe(28);
+    expect(heightOf(high, I)).toBe(52);
+  });
+
+  it('a jump never puts a note over the lowest note the tune sounds in its span, less a third', () => {
+    for (const note of as(FLOOR)) {
+      const tuneLow = note.chord === 0 ? (note.slot < 8 ? C + 36 : G + 48) : G + 48;
+      expect(heightOf(note, I)).toBeLessThanOrEqual(tuneLow - 3);
+    }
+  });
+
+  it('a rung of the breath’s walk down that falls under the floor jumps up too', () => {
+    const breath = as(FLOOR).filter((n) => n.chord === 1 && n.slot >= 8);
+    expect(breath.length).toBe(2);
+    for (const note of breath) expect(heightOf(note, I)).toBeGreaterThanOrEqual(FLOOR);
+  });
+});
+
+describe('Task 68: counterBar, the counter-melody in bars', () => {
+  const W2 = written('C', 'I V');
+  const [I, V] = coresOf(W2);
+  const section = sectionOf(W2);
+  /** A tune whose first half chord moves (two starts: the counter-melody holds one note of 8), whose second holds
+   *  (one start: two notes of 4), then lands on the V (the landing's half, then the breath: two notes of 4 each). */
+  const moving = fixtureTune([toned(0, 0, 4, I, E + 12), toned(0, 4, 4, I, G + 12), toned(0, 8, 8, I, G + 12)], {
+    home: toned(1, 0, 8, V, G + 12),
+    air: toned(1, 0, 8, V, D + 24),
+  });
+  const RANGE = TUNE_OCTAVES;
+  const steps = (events: MelodyEvent[]) => events.map((e) => [e.startStep, eventSixteenths(e)]);
+  /** Every event of a pass at `hold`, bar by bar. */
+  const passOf = (tune: Tune, letter: string, sec: typeof section, hold: 1 | 2 | 4, range: readonly [number, number] = RANGE, ceiling = range[1]) =>
+    sec.written.roles.flatMap((_, chord) =>
+      Array.from({ length: hold }, (__, bar) => counterBar(tune, letter, sec, { chord, bar, hold }, range, ceiling))
+    );
+
+  it('at a hold of 1 the first chord is a note of 8 slots (16 steps, then the second half: two of 4 slots, 8 steps each)', () => {
+    // 8 slots at a hold of 1 are 8 sixteenths: one note on step 1, then the second half's two notes of 4 slots
+    expect(steps(counterBar(moving, 'A', section, { chord: 0, bar: 0, hold: 1 }, RANGE))).toEqual([
+      [1, 8],
+      [9, 4],
+      [13, 4],
+    ]);
+  });
+
+  it('each event is a note index 0 to 7 with its own id, no rest and no mark', () => {
+    const bar = counterBar(moving, 'A', section, { chord: 0, bar: 0, hold: 1 }, RANGE);
+    for (const e of bar) {
+      expect(e.noteIndex).toBeGreaterThanOrEqual(0);
+      expect(e.noteIndex).toBeLessThanOrEqual(7);
+      expect(e.rest).toBeUndefined();
+      expect(e.mark).toBeUndefined();
+    }
+    expect(new Set(bar.map((e) => e.id)).size).toBe(bar.length);
+  });
+
+  it('at a hold of 4 a note of 8 slots is cut at the bar line and struck again: two events on step 1, 16 steps each', () => {
+    const bars = [0, 1, 2, 3].map((bar) => counterBar(moving, 'A', section, { chord: 0, bar, hold: 4 }, RANGE));
+    expect(bars.map(steps)).toEqual([[[1, 16]], [[1, 16]], [[1, 16]], [[1, 16]]]);
+    expect(bars[1][0]).toMatchObject({ noteIndex: bars[0][0].noteIndex, octave: bars[0][0].octave });
+    expect(bars[0][0].id).not.toBe(bars[1][0].id);
+  });
+
+  it('at a hold of 2 a chord is two bars: the first half is one note of 16 steps in the first bar', () => {
+    expect(steps(counterBar(moving, 'A', section, { chord: 0, bar: 0, hold: 2 }, RANGE))).toEqual([
+      [1, 16],
+    ]);
+    expect(steps(counterBar(moving, 'A', section, { chord: 0, bar: 1, hold: 2 }, RANGE))).toEqual([
+      [1, 8],
+      [9, 8],
+    ]);
+  });
+
+  it('is the counter-melody counterOf writes, undeveloped, read on the section: each note is the slot that holds its tone', () => {
+    const paper = counterOf(moving.A, 'home', W2);
+    // a range with no floor to speak of: the whole line is read, none of it left out
+    const events = passOf(moving, 'A', section, 1, [0, 9]).flat();
+    expect(events).toHaveLength(paper.length);
+    events.forEach((e, k) => {
+      const core = [I, V][paper[k].chord];
+      const note = section.chords[paper[k].chord].notes[e.noteIndex];
+      expect(pitchClass(note)).toBe(core[paper[k].tone!.place]);
+    });
+  });
+
+  it('a small letter reads the landing in the air and a capital the one at home', () => {
+    const pitchesOf = (letter: string) =>
+      passOf(moving, letter, section, 1)
+        .flat()
+        .map((e) => e.noteIndex + 8 * e.octave);
+    const home = counterOf(moving.A, 'home', W2).map((n) => heightOf(n, [I, V][n.chord]));
+    const air = counterOf(moving.A, 'air', W2).map((n) => heightOf(n, [I, V][n.chord]));
+    expect(home).not.toEqual(air);
+    expect(pitchesOf('A')).not.toEqual(pitchesOf('a'));
+  });
+
+  it('takes no draw: the same bar every time', () => {
+    const at = { chord: 1, bar: 0, hold: 1 } as const;
+    expect(counterBar(moving, 'A', section, at, RANGE)).toEqual(counterBar(moving, 'A', section, at, RANGE));
+  });
+
+  describe('its octave', () => {
+    const sound = (tune: Tune, letter: string, sec: typeof section, range: readonly [number, number], ceiling = range[1]) =>
+      passOf(tune, letter, sec, 1, range, ceiling).flat();
+
+    it('is the tune’s octave as its singer sings it where the main singer’s ceiling holds it, whatever its own range would choose', () => {
+      // The tune's range [4, 6] holds its three-octave window on one shift, the one that puts its first note (octave 1 on
+      // paper) in octave 5. The counter-melody takes that shift, not the one a wide range of its own would choose.
+      const tuneFirst = tuneBar(moving, 'A', section, { chord: 0, bar: 0, hold: 1 }, { range: [4, 6] })[0].octave;
+      expect(tuneFirst).toBe(5);
+      const paper = counterOf(moving.A, 'home', W2);
+      const events = sound(moving, 'A', section, [4, 6], 9);
+      // a note that would sit under the range's floor (octave 4) jumps up an octave, out of the bass
+      const placed = paper.map((n) => Math.floor(heightOf(n, [I, V][n.chord]) / 12) + (tuneFirst - 1));
+      expect(placed.some((o) => o < 4)).toBe(true);
+      expect(events.length).toBeGreaterThan(placed.filter((o) => o >= 4).length);
+      expect(events.length).toBeLessThanOrEqual(paper.length);
+      for (const e of events) expect(e.octave).toBeGreaterThanOrEqual(4);
+    });
+
+    it('a main singer whose range sits lower sings it an octave under', () => {
+      // a range whose floor holds the whole line, so the ceiling alone moves it
+      const same = sound(moving, 'A', section, [0, 6]);
+      const highest = Math.max(...same.map((e) => e.octave));
+      // a ceiling one under the highest note: the whole pass sits one octave lower, no more
+      const lower = sound(moving, 'A', section, [0, 6], highest - 1);
+      expect(lower.map((e) => e.octave)).toEqual(same.map((e) => e.octave - 1));
+      // two under: two octaves lower
+      expect(sound(moving, 'A', section, [0, 6], highest - 2).map((e) => e.octave)).toEqual(same.map((e) => e.octave - 2));
+      // a ceiling that holds it as it is moves nothing
+      expect(sound(moving, 'A', section, [0, 6], highest).map((e) => e.octave)).toEqual(same.map((e) => e.octave));
+      expect(lower.map((e) => [e.startStep, e.noteIndex, e.sixteenths])).toEqual(
+        same.map((e) => [e.startStep, e.noteIndex, e.sixteenths])
+      );
+    });
+  });
+
+  describe('over 200 seeds, both ideas, both landings', () => {
+    const cases = Array.from({ length: 200 }, (_, seed) => {
+      const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
+      return { w, tune: writeTune(w, `counter-bars:${seed}`), sec: sectionOf(w, seed % 2 === 0 ? 1 : 2) };
+    });
+
+    it('at a hold of 1, 2 and 4 every event is inside its bar with an index of 0 to 7, and a chord holds its notes whole', () => {
+      for (const { w, tune, sec } of cases) {
+        for (const letter of ['a', 'A', 'b', 'B']) {
+          const idea = letter.toLowerCase() === 'b' ? tune.B : tune.A;
+          const paper = counterOf(idea, letter === letter.toUpperCase() ? 'home' : 'air', w);
+          for (const hold of [1, 2, 4] as const) {
+            w.roles.forEach((_, chord) => {
+              let total = 0;
+              for (let bar = 0; bar < hold; bar++) {
+                for (const e of counterBar(tune, letter, sec, { chord, bar, hold }, [0, 9])) {
+                  expect(e.startStep).toBeGreaterThanOrEqual(1);
+                  expect(e.startStep + eventSixteenths(e) - 1).toBeLessThanOrEqual(16);
+                  expect(e.noteIndex).toBeGreaterThanOrEqual(0);
+                  expect(e.noteIndex).toBeLessThanOrEqual(7);
+                  expect(e.octave).toBeLessThanOrEqual(9);
+                  total += eventSixteenths(e);
+                }
+              }
+              // every half of every chord is filled: the chord's 8 slots, as many sixteenths as the hold
+              expect(total).toBe(paper.filter((n) => n.chord === chord).reduce((sum, n) => sum + n.slots * hold, 0));
+            });
+          }
+        }
+      }
+    }, 60_000);
+
+    it('no counter-melody note sounds level with or over the tune at any sixteenth the two sound together', () => {
+      /** A pass at a hold of 1 as a pitch per sixteenth of the pass. */
+      const line = (events: MelodyEvent[][], sec: typeof section) => {
+        const out: (number | undefined)[] = [];
+        events.forEach((bar, chord) =>
+          bar.forEach((e) => {
+            for (let k = 0; k < eventSixteenths(e); k++)
+              out[16 * chord + e.startStep - 1 + k] = pitchClass(sec.chords[chord].notes[e.noteIndex]) + 12 * e.octave;
+          })
+        );
+        return out;
+      };
+      let checked = 0;
+      for (const { w, tune, sec } of cases) {
+        for (const letter of ['a', 'A', 'b', 'B']) {
+          const tuned = line(
+            w.roles.map((_, chord) => tuneBar(tune, letter, sec, { chord, bar: 0, hold: 1 }, { range: RANGE })),
+            sec
+          );
+          const counter = line(passOf(tune, letter, sec, 1), sec);
+          counter.forEach((pitch, at) => {
+            if (pitch === undefined || tuned[at] === undefined) return;
+            expect(pitch, `seed ${w.key} ${w.roles.join(' ')} ${letter} at ${at}`).toBeLessThan(tuned[at]!);
+            checked++;
+          });
+        }
+      }
+      expect(checked).toBeGreaterThan(20_000);
+    }, 60_000);
+
+    it('stays out of the bass: no note under the range’s floor, a note jumps up an octave and is left out only where it cannot', () => {
+      let paperNotes = 0;
+      let sung = 0;
+      for (const { w, tune, sec } of cases) {
+        for (const letter of ['a', 'A', 'b', 'B']) {
+          paperNotes += counterOf(letter.toLowerCase() === 'b' ? tune.B : tune.A, letter === letter.toUpperCase() ? 'home' : 'air', w).length;
+          for (const e of passOf(tune, letter, sec, 1).flat()) {
+            expect(e.octave).toBeGreaterThanOrEqual(RANGE[0]);
+            sung++;
+          }
+        }
+      }
+      // a few notes cannot jump up and stay under the tune and are left out; nearly all are sung (over 99 %)
+      expect(paperNotes - sung).toBeGreaterThan(0);
+      expect(sung).toBeGreaterThan(paperNotes * 0.99);
+    }, 60_000);
   });
 });

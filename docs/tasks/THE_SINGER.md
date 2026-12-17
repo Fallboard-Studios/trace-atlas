@@ -3038,7 +3038,7 @@ From `main` once slice 4 is on it.
 
 ## Phase 11: The counter-melody
 
-- [ ] **Task 66: `tuneMaker.ts` — the counter-melody's rhythm**
+- [x] **Task 66: `tuneMaker.ts` — the counter-melody's rhythm**
 
   **Description:** `counterOf(idea, landing, written)`: the counter-melody of one pass of an idea, worked out from
   the tune half a chord at a time with no draw (spec §1.18). This task writes its rhythm, rules 1 and 2: in a half
@@ -3050,13 +3050,13 @@ From `main` once slice 4 is on it.
   note, the counter-melody plays two notes of 4 slots.
 
   **Acceptance criteria:**
-  - [ ] Two notes of 4 slots in a half chord where the tune starts one note or none; one of 8 where it starts two
+  - [x] Two notes of 4 slots in a half chord where the tune starts one note or none; one of 8 where it starts two
         or more. Every half of every chord is filled, the landing's and the breath's too.
-  - [ ] It takes no stream: the same idea and landing give the same answer, and nothing in it draws.
-  - [ ] Mutant (spec): moving where the tune moves.
+  - [x] It takes no stream: the same idea and landing give the same answer, and nothing in it draws.
+  - [x] Mutant (spec): moving where the tune moves.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts` passes.
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts` passes.
 
   **Dependencies:** None (slice 4 merged).
 
@@ -3064,7 +3064,21 @@ From `main` once slice 4 is on it.
 
   **Estimated scope:** S
 
-- [ ] **Task 67: `tuneMaker.ts` — the counter-melody's notes**
+  **Done (2026-12-16), on `feature/singer-counter`:** built as written, in one commit. `counterOf(idea, landing,
+  written)` (`landing` is `'home'` or `'air'`) returns `TuneNote`s of chord, slot and length with no tone (Task 67's),
+  in order, every half of every chord of `written` filled: the tune is the idea's notes and the chosen landing, and a
+  half where it starts one note or none gets two of 4 slots, two or more one of 8. 10 tests under "Task 66" in
+  `tuneMaker.test.ts` (fixtures for the long note, two starts, the 1-and-2 boundary, a held half, the landing's and the
+  breath's halves, and a landing that is the second start in its half; a 200-seed sweep over three progressions, both
+  ideas and both landings). 6 mutants run: the two rules swapped (the spec's) and the cutoff at `< 1`, the landing left
+  out of the count, and between notes left out of the count all killed; the home landing always read and the half
+  taken from `slot + 1` survive as equivalents (the two landings share a chord and slot; slots are even). Claude's
+  reading, which the spec does not state: a between note is a note the tune starts, so a half holding a 6-slot note
+  and its between note plays one note of 8. The task reviewer approved on its first read with two nits (the
+  arity check as a proxy for "takes no stream" and a redundant length check), both cut. `npm run build:types` and
+  ESLint clean (the same 4 warnings); `tuneMaker.test.ts` 111 passed.
+
+- [x] **Task 67: `tuneMaker.ts` — the counter-melody's notes**
 
   **Description:** Rules 3 to 5. Every note is a core tone of its chord, under the tune. The first is the nearest
   core tone a third or more (3 semitones) under the tune's note sounding as it starts. Each later note moves against
@@ -3078,15 +3092,15 @@ From `main` once slice 4 is on it.
   note is a rung down.
 
   **Acceptance criteria:**
-  - [ ] Over 200 seeds, for both ideas and both landings: every note is a core tone of its chord, a third or more
+  - [x] Over 200 seeds, for both ideas and both landings: every note is a core tone of its chord, a third or more
         under the tune's sounding note, and none is over it.
-  - [ ] On fixtures: a rung down where the tune went up, a rung up where it went down, the same rung where it
+  - [x] On fixtures: a rung down where the tune went up, a rung up where it went down, the same rung where it
         stayed; a move that would close on the tune takes the nearest core tone a third or more under.
-  - [ ] In the breath the two notes walk down a rung at a time from the note before.
-  - [ ] Mutants (spec): moving with the tune; crossing over it.
+  - [x] In the breath the two notes walk down a rung at a time from the note before.
+  - [x] Mutants (spec): moving with the tune; crossing over it.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts` passes.
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts` passes.
 
   **Dependencies:** Task 66.
 
@@ -3094,7 +3108,27 @@ From `main` once slice 4 is on it.
 
   **Estimated scope:** M
 
-- [ ] **Task 68: `tuneMaker.ts`, `songSingers.ts` — in bars; the main singer's bar**
+  **Done (2026-12-16), on `feature/singer-counter`:** built as written, in one commit. `counterOf` now gives every
+  note its tone, in the tune's own frame of octaves (Task 68 places it in the singer's). The first note is the
+  nearest core tone 3 or more semitones under the tune's note sounding as it starts; each later one moves against
+  the tune from the note before (taken from its nearest core tone on its own chord's ladder, so a chord change
+  never reads as a move), then the bound; the breath is a rung down, twice, whatever the tune does. 10 tests under
+  "Task 67" in `tuneMaker.test.ts` (fixtures for up, down, stay, closing on the tune, going over it, the first
+  note's exact third, a rest, the breath and its slots; a 200-seed sweep over three progressions, both ideas and
+  both landings), and Task 66's "no tone yet" key-set test rewritten to the four keys. 7 mutants run: moving with
+  the tune, the bound left out, the bound only against crossing over, the breath not forced down, the first note not
+  a third under, and the move taken from the raw note rather than the nearest core tone all killed; `>=` for `>` in
+  the bound survives as an equivalent (a note exactly on the ceiling is the nearest core tone under it).
+  Claude's readings, which the spec does not state: a between note has no tone, so the tune's sounding note skips
+  it and the last toned note is read; the breath is the counter-melody's notes from the landing's last slot on;
+  where the tune starts nothing before the first counter note, its first toned note is read. The constant
+  `TUNE_COUNTER_UNDER_MIN` (3) is in `src/constants/index.ts` beside the other `TUNE_*` numbers, one file past the
+  task's Files line. The task reviewer approved on its first read with four nits (that constant, the `>=` mutant
+  above, a test title it read as overstating a check the key set already makes, and the between-note reading
+  above); the two real ones are recorded here and no code changed, so it was not run twice. `npm run build:types`
+  and ESLint clean (the same 4 warnings); `tuneMaker.test.ts` 121 passed.
+
+- [x] **Task 68: `tuneMaker.ts`, `songSingers.ts` — in bars; the main singer's bar**
 
   **Description:** The counter-melody is read by the tune's own reader: on the section's chords, cut into bars at
   a hold of 1, 2 and 4, undeveloped. Its octave is the tune's as its singer sings it, where the main singer's range
@@ -3107,18 +3141,18 @@ From `main` once slice 4 is on it.
   singer's bar on a fuller pass of the chorus is the counter-melody's.
 
   **Acceptance criteria:**
-  - [ ] At a hold of 1, 2 and 4 every event of the counter-melody is inside its bar with an index of 0 to 7, and a
+  - [x] At a hold of 1, 2 and 4 every event of the counter-melody is inside its bar with an index of 0 to 7, and a
         note across a bar line at a hold of 4 is cut and struck again, as the tune's is.
-  - [ ] Where both ranges hold the tune's octave, no counter-melody note sounds over the tune's note sounding with
+  - [x] Where both ranges hold the tune's octave, no counter-melody note sounds over the tune's note sounding with
         it; a main singer whose range sits lower sings it an octave under.
-  - [ ] On a fuller pass of a song that drew `counter` the main singer's bar is the counter-melody's; on any other
+  - [x] On a fuller pass of a song that drew `counter` the main singer's bar is the counter-melody's; on any other
         pass it plays its own melody; a song that drew `harmony` still sings the harmony; `join:counter` forces it.
-  - [ ] `hudLines.test.ts`: the sings line reads `· Iron Rover counter` on such a pass (a case that passes on its
+  - [x] `hudLines.test.ts`: the sings line reads `· Iron Rover counter` on such a pass (a case that passes on its
         first run, proven by a mutant).
-  - [ ] Mutant: the counter-melody placed in the main singer's own octave whatever the tune's.
+  - [x] Mutant: the counter-melody placed in the main singer's own octave whatever the tune's.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts
         src/components/debug/hudLines.test.ts` passes; the song files pass.
 
   **Dependencies:** Task 67.
@@ -3128,7 +3162,31 @@ From `main` once slice 4 is on it.
 
   **Estimated scope:** M
 
-- [ ] **Task 69: the run and the look**
+  **Done (2026-12-17), on `feature/singer-counter`:** built as written, in one commit, with two readings of Claude's
+  below. `counterBar(tune, letter, section, at, tuneRange, ceiling)` in `tuneBars.ts` (not `tuneMaker.ts`, which cannot
+  import the reader without a cycle; `tuneMaker.ts` is unchanged) reads `counterOf` on the section's chords with the
+  tune's own reader and cutter, undeveloped, so a hold of 4 cuts a note of 8 slots at the bar line and strikes it
+  again. `songSingers.ts` gains `counterBarOn` (counted as `tuneBarOn` counts a bar), and `singerPartOn` now returns
+  the singer's `adds`, so the main singer of a song cast `two` or `three` that drew (or was pinned to) `counter` plays
+  it on a fuller pass in the harmony's place, under the harmony's conditions; the sings line needed no change. Tests
+  under "Task 68" in `tuneMaker.test.ts` and `songSingers.test.ts` and one in `hudLines.test.ts`, with a 200-seed
+  sweep at holds 1, 2 and 4 and a 200-seed check against the tune as `tuneBar` places it; the two Task 62 and Task 55
+  cases that read a `counter` song as `own` are rewritten. 8 mutants run
+  and all killed: the counter-melody in the singer's own octave whatever the tune's (the plan's), the ceiling
+  ignored, a pass an octave high, `counter` never a part, on any pass, the letter always A, the landing always home,
+  and no bar given. The HUD case is killed by the never-a-part mutant. Claude's readings: (1) the octave is the tune's
+  shift in `tuneRange` and only the **ceiling** folds it (the whole pass the fewest octaves under that bring it in);
+  its floor is not a range's, because a probe over 600 tunes found 31 % of passes reach under octave 3 of the tune's
+  3 to 6, where folding up put a note level with or over the tune; (2) a main singer "whose range sits lower" is
+  `ceiling`, and `sungBarsOn` passes octave 6 for every singer (the Gate T ruling that all sing in octaves 3 to 6, as
+  the harmony does), so that branch is pinned through `counterBar` and not reachable in the app yet. The task
+  reviewer approved on its first read with five nits: the two real test ones (a title that read the breath as "its
+  own", a hold-4 assertion that proved little) are fixed, the Files line and the ceiling are recorded here, and the
+  fifth (the tune folded at the range top is not compared) is inside "where both ranges hold the tune's octave"; no
+  behaviour changed after the review, so it was not run twice. `npm run build:types` and ESLint clean (the same 4
+  warnings); the three files pass (395 tests) and the song, section-group and tune files (916).
+
+- [x] **Task 69: the run and the look**
 
   **Description:** `npm run sketch:tunes` rerun (the added parts' tally now all heard). In the browser, on the dev
   server with `?debug`: `pin=cast:two,join:counter` on the chorus Task 64 used: the main singer on the
@@ -3138,10 +3196,10 @@ From `main` once slice 4 is on it.
   **Proof:** Run — the sweep and the cost; Look — the chorus. All in Results.
 
   **Acceptance criteria:**
-  - [ ] Results, "Gate S, counter", holds the tallies, the cost pair and what was seen.
+  - [x] Results, "Gate S, counter", holds the tallies, the cost pair and what was seen.
 
   **Verification:**
-  - [ ] The run and the look above, recorded.
+  - [x] The run and the look above, recorded.
 
   **Dependencies:** Task 68.
 
@@ -3149,7 +3207,20 @@ From `main` once slice 4 is on it.
 
   **Estimated scope:** XS
 
-- [ ] **Task 70: every doc, brought to what shipped**
+  **Done (2026-12-17), on `feature/singer-counter`:** the run and the look, no code; recorded under "Gate S, counter"
+  in Results, on 496cbabc. `npm run sketch:tunes` (the sweep's figures as at Checkpoint J to the digit: 155 checks
+  failed, added parts none 150, harmony 202, counter 106). The sweep has no line for the counter-melody's fuller
+  passes, so a throwaway harness counted them over the same worlds: **250 of 1443 fuller passes, in 102 of 901
+  choruses (11.3 %)**, just over one in ten, so nothing is put to him on rarity. The cost: a counter-melody's bar adds
+  about 48 µs to the measure's read on the 24 of Kryndara's 112 opener measures that carry one (38.1 to 85.9 µs node,
+  38.3 to 81.2 jsdom), 8 to 9 µs over every measure, once a measure; slice 4's 26 µs was on a machine about twice as
+  slow, so the pairs are not compared across runs. The look, on Kryndara's first chorus under
+  `pin=section:3,cast:two,join:counter`: the main singer reads `own` on pass 1, `counter` on passes 2 and 3, `own` in
+  the outro, on bar lines; `join:none` never reads `counter`; no console error. The ear (moving where the tune holds,
+  answering without fighting) is Checkpoint K's. No file but this plan changed; both throwaway harnesses are deleted,
+  the dev server is stopped and no Chrome is left.
+
+- [x] **Task 70: every doc, brought to what shipped**
 
   **Description:** The counter-melody into `docs/MELODY_SYSTEM.md` and `docs/reference/TUNE_SHEET.md`; then one
   read across everything the stage touched, against the code as it is on the branch: `docs/MELODY_SYSTEM.md` (the
@@ -3162,11 +3233,11 @@ From `main` once slice 4 is on it.
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every function, constant, file and number the seven docs name matches the code, spot-checked name by name.
-  - [ ] Nothing the gates struck is still described; links resolve; `npm run lint` clean.
+  - [x] Every function, constant, file and number the seven docs name matches the code, spot-checked name by name.
+  - [x] Nothing the gates struck is still described; links resolve; `npm run lint` clean.
 
   **Verification:**
-  - [ ] Manual review; links resolve.
+  - [x] Manual review; links resolve.
 
   **Dependencies:** Task 69.
 
@@ -3176,7 +3247,27 @@ From `main` once slice 4 is on it.
 
   **Estimated scope:** S (docs only)
 
-- [ ] **Task 71: `CLAUDE.md` — the reference lines, on his word only**
+  **Done (2026-12-17), on `feature/singer-counter`:** docs only, in one commit; the proof is a read, so no test. The
+  counter-melody went into `MELODY_SYSTEM.md` (a new "The counter-melody" section: the five rules, `counterBar`'s
+  octave, who sings it, level, cost, how often; the intro, the part table, the casting line, "Who, and when", the
+  constants and the testing notes brought to it; "What is not built yet" and "Not built" gone), `TUNE_SHEET.md` (a
+  section with the rules as a table, `TUNE_COUNTER_UNDER_MIN` in the numbers, two strike rows, the sings line, the
+  pin), `SONG_SYSTEM.md` (the intro, the casting, the pin's `join:counter` with a link, the sings line), and
+  `HARMONY_SYSTEM.md` (a counter-melody's notes read as a tune's core notes are). The spec's Status is final for the
+  build and its §8 has "The `counter` slice" (the names as built, the rules as Claude read them, the run and the look);
+  two earlier "not sung yet" lines are marked as of their slice. The roadmap's and `plan.md`'s status say all five
+  slices are built, Gate S, counter, next, then Gate L; the harmony slice's PR (#700) is recorded. Spot-checked
+  against the code, name by name: every identifier the seven docs name exists (about 110 functions, constants and
+  files, checked by search), the constants' values match (`SINGERS_MAX`, both odds tables, `FULLER_FROM_RATING`,
+  `TUNE_COUNTER_UNDER_MIN`, `SUNG_FROM_STEP`, the three dB constants, `BEHIND_VOLUME`), the sweep has eleven checks,
+  the test files and titles the testing notes cite exist, and the anchors I added resolve. `COMPANIES.md`,
+  `ROBOT_LIFECYCLE.md` and `AUDIO_SYSTEM.md` needed no change: their singer sections name nothing the counter slice
+  moved, and `AUDIO_SYSTEM.md` already names the counter-melody's floor-lift-only rule. Not re-measured: the µs and
+  sweep figures, which are copied from Results. `npm run lint` (0 errors, the same 4 warnings) and `npm run
+  build:types` clean. The task reviewer found one must fix (`SONG_SYSTEM.md`'s intro still said "four slices"), fixed,
+  and one nit left for him: the spec's Status still says "Not yet approved", which only he can settle.
+
+- [x] **Task 71: `CLAUDE.md` — the reference lines, on his word only**
 
   **Description:** Melody Logic and the other guardrails stand as written, with no new sentence (Q13). The
   reference lines that name what this stage changed are drafted and put to him: `docs/MELODY_SYSTEM.md`'s (the
@@ -3190,12 +3281,12 @@ From `main` once slice 4 is on it.
   **Proof:** Read — his word, quoted in the commit.
 
   **Acceptance criteria:**
-  - [ ] The drafted lines are in Results under "Gate S, counter" before the gate.
-  - [ ] `CLAUDE.md` changes only by the lines he says yes to; with no word it is untouched and the task is closed
+  - [x] The drafted lines are in Results under "Gate S, counter" before the gate.
+  - [x] `CLAUDE.md` changes only by the lines he says yes to; with no word it is untouched and the task is closed
         saying so.
 
   **Verification:**
-  - [ ] Manual review (Crawford).
+  - [x] Manual review (Crawford).
 
   **Dependencies:** Task 70.
 
@@ -3203,15 +3294,27 @@ From `main` once slice 4 is on it.
 
   **Estimated scope:** XS (docs only)
 
+  **Done (2026-12-17), on `feature/singer-counter`:** docs only, one commit; the proof is his word, so no test. The five
+  lines were drafted in Results under "Gate S, counter" and put to him. His word, quoted: "Take lines 1 and 2 only,
+  name the counter-melody". `CLAUDE.md` gained two clauses and nothing else: `docs/MELODY_SYSTEM.md`'s reference line
+  now ends with the song's singers (the tune, who sings it, the room the voice on top is given, and the added part a
+  fuller pass takes, a harmony or a counter-melody), and `docs/SONG_SYSTEM.md`'s names the singers (the casting, the
+  spells, the sings line, the pin's `sing`, `cast` and `join`, `npm run sketch:tunes`) before "the step and the
+  forecast". Lines 3 to 5 (`COMPANIES.md`, `ROBOT_LIFECYCLE.md`, `AUDIO_SYSTEM.md`) are not taken. Melody Logic and
+  every guardrail stand as written; `.github/copilot-instructions.md` is untouched.
+
 ### Checkpoint K = Gate S, counter: an answer, not a fight (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] The sweep rerun on the branch's last commit.
-- [ ] **The listen (Ear),** on Kryndara and one other preset, with `pin=cast:two,join:counter` and without. **It
-      judges** (spec §5.4): the counter-melody answers the tune and does not fight it.
-- [ ] What he moves is a strike made on the branch before its PR, named in Results under "Gate S, counter". If the
+- [x] `npm run build:types`, `npm run lint`, `npm run build` clean; `npm test` passes every test (17,048) but exits 1
+      on the two `onTaskUpdate` timeout errors (open since 2026-12-04), so not "clean" by exit code.
+- [x] The sweep rerun on the branch's last commit.
+- [x] **The listen (Ear),** on Kryndara and one other preset, with `pin=cast:two,join:counter` and without. **It
+      judges** (spec §5.4): the counter-melody answers the tune and does not fight it. His word: "I listened and am
+      happy with the current sound" (presets and pin not named in his word).
+- [x] What he moves is a strike made on the branch before its PR, named in Results under "Gate S, counter". If the
       counter-melody does not pass after the strikes, what becomes of the slice is his: the four before it stand
-      without it, and a song that drew `counter` then adds nothing, as it does before this slice.
-- [ ] Reviewed with Crawford: his words in Results; his word on Task 71; his PR; merge.
+      without it, and a song that drew `counter` then adds nothing, as it does before this slice. (No strike at K.)
+- [x] Reviewed with Crawford: his words in Results; his word on Task 71 (lines 1 and 2). Checkpoint K marked done on
+      his word, 2026-12-17; the PR and the merge are his.
 
 ---
 
@@ -4046,6 +4149,193 @@ first chorus (24 bars at 100 BPM, passes of 8; the sweep's page for song 0 says 
 **His words** (2026-12-16, at Checkpoint J): "i'm happy with checkpoint j". He moved nothing, so no strike is made on
 the branch. The listen, the strike box and the review box are ticked on that word. **Not yet:** his PR and the merge
 (Checkpoint J's last clause); slice 5 branches from `main` once slice 4 is on it.
+
+### Gate S, counter
+
+**The runs** (Task 69; 2026-12-17, on 496cbabc, `feature/singer-counter`, Classic; scratchpad copies `tunes-counter.txt`
+and `counter-cost.txt`, not in the repo). `npm run sketch:tunes` exits 0 (103 worlds, 458 songs, 1,035 tunes, 2,070
+ideas; 155 checks failed, window 79 and step 76; castings drawn one 135, two 162, three 161, as sung one 135, two 212,
+three 111; added parts none 150, harmony 202, counter 106: **the same as Checkpoint J's run, to the digit**, so the
+slice moved nothing the sweep counted before it; the sweep reads the song's tunes, not the counter-melody's bars).
+
+**The tally.** The sweep prints the fuller passes that carry a harmony, not those that carry a counter-melody, so the
+counter's was counted with a throwaway harness over the same worlds (the sweep's own `tuneSweepWorlds`, run beside it,
+deleted, not kept; it gives the harmony's 441 in 169 as the sweep does, so it counts the same way): **250 of the 1443
+fuller passes carry a counter-melody, in 102 of 901 choruses (11.3 %)**; the harmony's are 441 in 169 (18.8 %), and 573
+of 901 choruses (63.6 %) have a fuller pass at all. The counter-melody is heard in a little over one chorus in ten:
+over the line the plan sets for an added part (Task 64's), so nothing is put to him on rarity, but not by much; it is
+the rarer part, in about two fifths fewer choruses (102 against 169), because a song draws it 23.1 % of the time
+against the harmony's 44.1 %.
+
+**The cost pair** (node then jsdom, Kryndara's opener, 4,480 reads a row, 40 rounds after a warm-up; the sung read as
+the engine's `sungOnMeasure`; the machine ran a little slower than at Gate S, room (the no-pin read 32.4 µs here, 25.0
+there) and about twice as fast as at Gate S, harmony (58.9), so the pairs are within the one run, not across runs):
+
+| The measure's read (`sungRead`) | Node | jsdom |
+|---|---|---|
+| No pin, every measure | 32.4 µs (median 30.0; p99 101.6) | 30.5 µs |
+| `cast:two,join:none`, every measure | 30.4 µs (29.9; p99 93.7) | 30.0 µs |
+| `cast:two,join:counter`, every measure | **39.4 µs** (30.8; p99 148.9) | 37.9 µs |
+| The 24 measures of 112 with a counter-melody's bar (960 reads): `join:none` | 38.1 µs (32.6) | 38.3 µs |
+| The same 24 measures, `join:counter` | **85.9 µs** (74.0; p99 215.0) | 81.2 µs |
+
+A counter-melody's bar adds **about 48 µs to a measure it is sung on** (node 47.8, jsdom 42.9), 8 to 9 µs over every
+measure of the opener, once a measure; the step is a map read as before. Slice 4's harmony added about 26 µs on the same
+measures, on a machine about twice as slow, so the counter-melody's bar is not the cheaper of the two and may cost
+about as much again as a harmony's; no run put them side by side, and the cost was not traced to a cause. About
+0.004 % of a bar at 200 BPM (1.2 s), the same order as slices 3 and 4 and nothing to put to him. The throwaway harness (`scripts/sketch/tmpCounterCost.harness.ts`: the
+harness's own `sungRead` with `singerPartOn` marking the counter-melody's measures) is deleted; the kept harness reads
+no `join`. Its pin is `{ cast: 'two', join: 'counter' }`, with no `sing`.
+
+**The look** (Task 69; 2026-12-17, on 496cbabc). Headless Chrome on the dev server (`npx vite --port 5201`), driven by
+a scratchpad probe on `scripts/perf/powered-world.mjs`'s `withPoweredWorld` (not in the repo), the overlay's lines read
+each 400 ms. Kryndara (`?seed=kr1nd4ra&x=12&y=68`, `?debug`), `pin=section:3,cast:two,join:counter`: the opener's first
+chorus (24 bars at hold 2, passes of 8), 75 s.
+
+- **The sings line.** Bars 1 to 8 (pass `a 1/3`): `sings Solar Tide chorus a 1/3 · Azure Seeker own`. Bars 9 to 16
+  (`A 2/3`) and 17 to 24 (`B 3/3`): `sings Solar Tide chorus A 2/3 · Azure Seeker counter`, then `B 3/3 · Azure Seeker
+  counter`. In the outro `sings rest · Azure Seeker own · Solar Tide own`. **The main singer is on the
+  counter-melody on the two fuller passes and on its own melody on the first**, as the harmony was on the same
+  chorus at Gate S, harmony; the chorus singer on the tune throughout. The part comes in on bar 9 and goes in the
+  outro, on bar lines, never mid-bar.
+- **The fuller line.** The busy line rates 66 on bars 1 and 2 and 67 from bar 3, so pass 1's first bar is under 67 and
+  passes 2 and 3's are not: the threshold seen, as before.
+- **The control.** `pin=section:3,cast:two,join:none`, 68 s: the sings line never reads `counter`; the same passes and
+  the outro.
+- **Console.** No console error and no exception on either run.
+- **Not looked at, for the listen:** whether the counter-melody moves where the tune holds and answers it without
+  fighting it (spec §5.4), which is by ear (Checkpoint K); a second preset; the pin's `join:counter` on a chorus the
+  world did not draw one. Gates: `npm run build:types` and `npm run lint` clean (0 errors, the same 4 warnings); no
+  file but this plan changed; the dev server is stopped, no Chrome is left, both throwaway harnesses are deleted.
+
+**The `CLAUDE.md` lines, drafted** (Task 71; 2026-12-17; **put to Crawford; he took lines 1 and 2, and `CLAUDE.md`
+carries only those**, Q13). Melody Logic and every other guardrail stand as written, with no new sentence. Each draft below is a clause to
+add at the end of that doc's existing reference line (the line's own words are not changed), worded on the pattern of
+the lines roadmaps 99 to 102 added. Each is his to take or leave; the spec names the first alone, the other four are
+drafted because their docs changed. `.github/copilot-instructions.md` stays a pointer.
+
+1. **`docs/MELODY_SYSTEM.md`** (the spec's own), after "...(roadmap 100)": `, and the song's singers (roadmap 103): a
+   tune written for each verse, chorus and bridge and read in bars the engine plays, who sings it (the first three
+   freelancers), the room the voice on top is given (the group in front held back on a sung bar, the singer's lift), and
+   the added part a fuller chorus pass takes (a harmony or a counter-melody)`
+2. **`docs/SONG_SYSTEM.md`**, before "the step and the forecast": `the singers: the casting each song draws (one, two
+   or three singing, and the part a fuller pass adds), their spells, the sings line on `?debug`, the pin's `sing`,
+   `cast` and `join` parts, and the tune sweep (`npm run sketch:tunes`) (roadmap 103), `
+3. **`docs/COMPANIES.md`**, after "...(the aspect picks dealt over the companies then the freelancers...; roadmap 57)":
+   `, and the singer guardrail (the world's first three freelancers are seeded able to sing every note of a tune: a
+   capped attack and no bass register; roadmap 103)`
+4. **`docs/ROBOT_LIFECYCLE.md`**, after "...each coming out and going home whole on a bar line": `, a singer's spell
+   read as a group's, its entrance a bar before its section (roadmap 103)`
+5. **`docs/AUDIO_SYSTEM.md`**, in the Audio Load Budget clause, after "admits the section's group in front first; roadmap
+   100": `, the tune's singer then the other singers ahead of that group; roadmap 103` and, after "the song's share (...)":
+   `, the tune's singer's lift (3 dB over the loudest other robot out, on its bus; roadmap 103)`
+
+**His word (2026-12-17):** "Take lines 1 and 2 only, name the counter-melody." Lines 1 and 2 are in `CLAUDE.md`
+(line 1 as drafted, which already names the counter-melody, except "the tune's singer's lift" for "the singer's
+lift"; line 2 as drafted, with "a harmony or a counter-melody" added to the casting's part). Lines 3, 4 and 5 are not taken and `CLAUDE.md` does not carry them.
+
+**Review of Tasks 66 to 71 (2026-12-17), acted on.** A checkpoint review (range `94ba2c75..2b5b6934`) probed 3,600
+passes (three progressions, 300 seeds, letters `a`, `A`, `b`, `B`; scratchpad probes, not kept) and found what the
+start-only tests could not: the counter-melody crossed the tune while holding a note. His rulings, one by one:
+
+1. **Bound each counter note against the lowest tune note in its span.** The bound read only the note sounding as the
+   counter note starts; 1,348 of 51,778 counter notes (2.6 %) sounded level with or over the tune for part of their span,
+   in 1,036 passes (29 %). `counterOf` now bounds a note under the lowest of the note sounding as it starts, every note
+   the tune starts before it ends, and a between note sounding in the span (a semitone over the lower of its neighbours:
+   the first fix left 8 crossings in 200 seeds, all at between notes). The tests now check every sixteenth the two sound
+   together (52,088 in 200 seeds, none level or over), and the probes find none in 3,600 passes as written or calmer.
+   Mutants killed: the span's starts left out, the between note left out, a between note counted that starts after the
+   note ends. Equivalent: the between note's `+ 1` (no core tone of the fixture's chord sits at that difference), and a
+   between note counted that ended before the note starts (the note sounding then is at least as low). A busy
+   development (+2) still adds 16 level sixteenths in 8 of 3,600 passes: development puts notes in the tune that the
+   counter-melody, written from the tune as written, was not written against.
+2. **Stay out of the bass.** The counter-melody was sounding at octave 2 or lower in 3,141 events (6.1 %), down to about
+   D#1. First built as a *rest* for a note under the range's floor (octave 3), on the reading that a note cannot be both
+   a third under the tune and above the floor where the tune is low. **The cost, over the same 3,600 passes: 7.3 % of
+   the notes left out, in 1,236 passes; 5.4 % of the half chords silent; 700 passes (19 %) without the breath's walk
+   down.** He asked why not jump the note up an octave, and a probe said it works: of the 3,786 notes the rest left out,
+   3,624 (96 %) stay a third or more under the tune an octave up (or the tune rests there), 6 come within a third, and
+   156 go over it. So, on his "let's try it": `counterOf` takes an optional `floor` (the range's floor in the tune's
+   frame, from `counterBar`: `12 × (range floor − the tune's shift)`), and a note under it jumps up the octaves that
+   reach it, the same core tone, where it still sits a third under the lowest note the tune sounds in its span, and is
+   left out where it cannot. The line is the rules' line (a jump does not move the notes after it). **Now, over the same
+   3,600 passes: 0.4 % of the notes are left out (200 of 51,778), in 99 passes; 150 of 36,000 half chords are silent;
+   5 passes lose the breath's notes; 0 sixteenths level or over the tune.** Over the 26 choruses of the three presets'
+   setlists, 2 now lose any note (Kryndara's second song's chorus, 2 of 26 notes), where 9 did and Halcyon Drift's
+   section 7 lost 21 of 57. Mutants killed: the jump with no bound against the tune (4 tests), one octave only and two
+   octaves always (the floor-two-octaves case and the property), the floor not shifted with the tune and not passed
+   (the `counterBar` octave and sweep tests). Equivalent: the line continuing from the note as it sounds against as it
+   was written (the same notes on the ladder), and `<=` for `<` at the floor (a note on it moves by none). **What the
+   ear should check:** the breath's walk down now jumps up an octave where it reaches the floor and goes on down, so it
+   can bounce rather than only fall.
+3. **`ceiling`: skipped, as he said.** It stays through `counterBar`, `counterBarOn` and `sungBarsOn`.
+4. **The sweep tallies the counter-melody.** `tuneTallies` and the report gain `withCounter` and `counter` and a line
+   "Fuller passes that carry a counter-melody", beside the harmony's; mutant killed (an empty `passes` counted). The
+   250 of 1,443 fuller passes and 102 of 901 choruses above are unchanged (they depend on the draw), and the rerun at
+   Checkpoint K will print them.
+5. **The Task 68 tests count the chord and the bar from the spec**, not through `chordPlaceIn`.
+6. **`counterBar` works the chords out once** (`counterOf`, `readOn` and `octaveShift` take them as an optional
+   argument); `sungBarsOn`'s harmony and counter-melody blocks are one `add`. `tuneBar` still works them out three
+   times. The cost pair above was not re-measured.
+7. **The added part is let off the room's dip** (his, after the listen, "the harmonizing robot is a little quiet";
+   "let's try 1"). The singer's room took 3 dB off every robot but the tune's singer, so the harmony's or the
+   counter-melody's robot was dipped too. `MeasureRead.tune` gains `added`: the laid singers out on the measure that do
+   not sing the tune and have a bar (so on an added part: one on its own melody has none), and `takeSingerRoom` takes
+   them as a third argument and hands back a robot whose share moved when the added part comes in or goes, so each bus
+   is still written once. The lift is unchanged (it reads the others before the dip). Mutants killed: the exemption
+   dropped, the early return that ignores a change of added part, an own-melody singer counted as added, `added` not
+   passed to the room. Equivalent: `clearBusLifts` keeping the added set (nothing is dipped with no singer, and a
+   singer taken after it reads the new set). **It buys 3 dB of about 13: the added part is also read as a robot
+   *behind* (`singerPartsOn`: `behind: singer.sings !== true`), its Volume read at 0.75 before the taper, 6.5 to 10 dB
+   down.** Under the tune's singer, counting the behind read, the dip and the 3 dB margin: 12.5 to 16 dB before, 9.5 to
+   13 dB after (before any floor lift on a quiet robot). He listened: not enough yet.
+8. **The added part is read as in front** (his, "yes", after the explanation in plain terms). `partsOn` (the one reader
+   the engine, the `?debug` busy line and the busy run call) sets `behind` false for a laid singer in its spell whose
+   `singerPartOn` is `harmony` or `counter`, on those bars; on its own melody it is behind as before, and the
+   part's fullness, own melody and fade are `partsAt`'s. `behind` is read in one place, the group level
+   (`busLifts.ts`), so nothing else moves. With the dip off it too, the added part sits at its own Volume, 3 dB under
+   the tune's singer by the margin (counting no floor lift): about 3 dB, where it sat 12.5 to 16 dB. Mutants killed:
+   every singer in front, the fullness zeroed, counter only, harmony only; the engine's harmony test now reads the
+   robot at `full`, and a new one holds an own-melody singer at its dip and behind. How far under the tune it
+   sits is by ear. `SINGER_MARGIN_DB` moves the tune's singer over every other robot, the added part with them; a
+   gap of the added part's own would be a new constant.
+9. **The added part gets half the singer's lift** (his, after listening again: "not loud enough yet, but it's close ...
+   can the support harmony/counter get half that boost as well?"). `takeSingerLifts` takes the added singers
+   (`MeasureRead.tune.added`) as a sixth argument: each is lifted by half the tune singer's lift, in dB, never under its
+   own floor lift (a boost never takes the floor's away) and never carried closer to the singer than half
+   `SINGER_MARGIN_DB` (1.5 dB), so the tune stays on top (Claude's guard: the spec's "one voice on top"; a voice much
+   louder than the singer's would otherwise pass it). The singer is read as before, over the others without the added
+   part's lift, so its own lift does not move. `liftOf` answers the singer's lift first, so the added part's is held in
+   the same map and dropped with it (`dropSingerLifts`, a measure it is not on the added part, no singer singing).
+   Probed on six fixtures: half the lift is 1.5 to 6 dB; where the added part is a loud voice beside a quiet singer the
+   cap binds (a quiet singer 0.25, the added 0.7 and another 0.7: half would be 6.0 dB, the cap gives 1.5); where the
+   added part is already louder than the singer's carried level nothing can be done short of lowering it (a singer 0.2
+   over an added 0.9), as before. Mutants killed: the whole lift not half, no cap, the cap's margin zero, the floor lift
+   not kept, the singer allowed to be added, `added` not passed from the engine.
+
+Gates after the fixes: `npm run build:types` and `npm run lint` clean, the tune, song-singer, HUD and sweep tests pass.
+The cost pair, the browser look and the ear are Checkpoint K's, on the branch as it now stands.
+
+**Checkpoint K (2026-12-17), on `9bf30289`, `feature/singer-counter`.**
+
+- **Gates.** `npm run build:types` clean. `npm run lint` clean (0 errors, the same 4 warnings). `npm run build` clean (the
+  two dynamic-import notes and the chunk-size note, as before). `npm test`: **395 files and 17,048 tests passed, 1
+  skipped, twice (once with type-check and lint running beside it, once alone)**, and each run still exits 1 on **two
+  unhandled "Timeout calling `onTaskUpdate`" errors** (the vitest worker's RPC, no test failing): the error recorded
+  on 2026-12-04 at 8 workers, still open and not chased. So the suite's exit code is not clean; every test is.
+- **The sweep rerun** (`npm run sketch:tunes`, exit 0): 103 worlds, 458 songs, 1,035 tunes, 2,070 ideas; 155 checks
+  failed (window 79, step 76); added parts none 150, harmony 202, counter 106; **the same as Task 69's run, to the
+  digit**, as the fixes after it touch the counter-melody's bars and the singers' levels and the sweep reads the tunes.
+  Fuller passes that carry a counter-melody, now printed by the sweep itself (review item 4): **250 of the 1,443 fuller
+  passes, in 102 of 901 choruses (11.3 %)**, the same as the throwaway harness counted; the harmony's 441 in 169. The
+  sweep's own cost tables ran in both environments (a song's three tunes 496 to 505 µs; the measure's read with no pin
+  50 to 56 µs, a machine a little slower than at Task 69's 32 µs; a step with a sung bar not over the noise).
+- **The listen (Ear), his word:** "I listened and am happy with the current sound." That is the current sound: the
+  counter-melody bounded and folded up out of the bass (item 2), the added part read in front, off the room's dip, and
+  given half the singer's lift (items 7 to 9). **No strike is made at Checkpoint K**: nothing is moved on the branch
+  after the review's fixes. The record does not name the presets or the pin he heard it under; the plan's own ask was
+  Kryndara and one other, with `pin=cast:two,join:counter` and without, and he is the one who knows what was heard.
+  The counter-melody passes, so the slice stands with its four before it.
 
 ## Risks and Mitigations
 

@@ -1219,9 +1219,19 @@ describe('buildHudLines — the sings line (THE_SINGER Task 55)', () => {
     const voice = `sings Tidal Wisp chorus ${sung!.form[0]} 1/${section.passes}`;
     expect(singsOf(songIndex, { ...laid, map: [90, 90] }, START)).toEqual([`${voice} · Iron Rover harmony`]);
     expect(singsOf(songIndex, { ...laid, map: [50, 50] }, START)).toEqual([`${voice} · Iron Rover own`]);
-    // A song that adds nothing, or whose added part is not sung yet, reads own on a fuller pass too.
-    for (const adds of [undefined, 'counter'] as const) {
-      expect(singsOf(songIndex, { ...laid, singers: singers(adds), map: [90, 90] }, START), String(adds)).toEqual([`${voice} · Iron Rover own`]);
-    }
+    // A song that adds nothing reads own on a fuller pass too.
+    expect(singsOf(songIndex, { ...laid, singers: singers(undefined), map: [90, 90] }, START)).toEqual([`${voice} · Iron Rover own`]);
+  });
+
+  it("names the main singer's counter-melody on a fuller pass where its song adds one, and own on a pass under 67 (THE_SINGER Task 68)", () => {
+    const { songIndex, index } = find((s) => s.type === 'chorus' && s.passes >= 3);
+    const singers: LaidSection['singers'] = [
+      { id: 's2', cast: 'main', ...inSpell({ adds: 'counter' }) },
+      { id: 's1', cast: 'chorus', sings: true, ...inSpell() },
+    ];
+    const { laid, sung, section } = laidOf(songIndex, index, singers);
+    const voice = `sings Tidal Wisp chorus ${sung!.form[0]} 1/${section.passes}`;
+    expect(singsOf(songIndex, { ...laid, map: [90, 90] }, START)).toEqual([`${voice} · Iron Rover counter`]);
+    expect(singsOf(songIndex, { ...laid, map: [50, 50] }, START)).toEqual([`${voice} · Iron Rover own`]);
   });
 });

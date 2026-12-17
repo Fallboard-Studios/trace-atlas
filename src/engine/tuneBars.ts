@@ -4,7 +4,7 @@
 // Pure: a tune that tuneMaker.ts wrote, read on a section's built chords (each note a slot of its chord, 0 to 7, never a
 // pitch string: CLAUDE.md, Melody Logic), developed calmer or busier, put in a singer's octaves and cut into a bar's
 // events. It knows no song, no robot, no store and no clock.
-import { coresOf, heightOf, sounded } from './tuneMaker';
+import { coresOf, counterOf, heightOf, sounded } from './tuneMaker';
 import type { Idea, Tune, TuneNote } from './tuneMaker';
 import { pitchClass } from './harmonySystem';
 import {
@@ -52,9 +52,12 @@ export const pcOfHeight = (height: number) => ((height % 12) + 12) % 12;
  * whose note lies strictly between the notes either side of it, the nearest the middle (a tie to the one nearer the
  * note after; then the first slot); with none, it is not sung and the note before it sounds on through its slots.
  */
-function readOn(paper: readonly TuneNote[], section: TuneSection): ReadNote[] {
-  const { written, chords } = section;
-  const cores = coresOf(written);
+function readOn(
+  paper: readonly TuneNote[],
+  section: TuneSection,
+  cores: readonly (readonly number[])[] = coresOf(section.written)
+): ReadNote[] {
+  const { chords } = section;
   const height = (note: TuneNote) => heightOf(note, cores[note.chord]);
   const read: ReadNote[] = [];
   paper.forEach((note, i) => {
@@ -259,8 +262,12 @@ const octaveOf = (height: number) => Math.floor(height / 12);
  * on paper outside the range (both ideas, both landings each), then A's first note nearest DEFAULT_NOTE_OCTAVE
  * (Claude's reading; the plan's Task 10). One shift for the tune, so both ideas and both landings move together.
  */
-function octaveShift(tune: Tune, written: Written, range: readonly [number, number]): number {
-  const cores = coresOf(written);
+function octaveShift(
+  tune: Tune,
+  written: Written,
+  range: readonly [number, number],
+  cores: readonly (readonly number[])[] = coresOf(written)
+): number {
   const heightIn = (note: TuneNote) => heightOf(note, cores[note.chord]);
   const firstOf = (idea: Idea) => heightIn(idea.notes[0] ?? idea.landing.home);
   const aFirst = octaveOf(firstOf(tune.A));
@@ -394,4 +401,54 @@ export function tuneBar(
     ? inRange(read, octaveShift(tune, section.written, singer.range), singer.range)
     : read;
   return cutInBars(placed, at, (k) => `tune:${letter}:${at.chord}:${at.bar}:${k}`);
+}
+
+// ========================================
+// THE COUNTER-MELODY IN BARS (spec §1.18)
+// ========================================
+
+/**
+ * The events of bar `at.bar` of chord `at.chord` of a pass of the counter-melody (spec §1.18): `counterOf` on the idea
+ * `letter` sings (`a` or `A` idea A, `b` or `B` idea B; a capital the home landing, a small letter the one in the air),
+ * read on `section`'s chords and cut into bars as tuneBar cuts the tune's: the same grid, a note across a bar line at a
+ * hold of 4 cut and struck again. It is not developed and takes no draw.
+ *
+ * Its octave is the tune's as its singer sings it (the plan's Open Question 28): the shift the tune takes in
+ * `tuneRange` (octaveShift), so "under the tune" is true in sound. Where that would put a note over `ceiling`, the
+ * highest octave the counter-melody's singer sings, the whole pass sits the fewest octaves under that bring it in (the
+ * nearest octave under). Only the ceiling folds the whole pass; the floor takes notes one at a time. Out of the bass: a
+ * note that would sit under the range's floor (`tuneRange[0]`) jumps up an octave, or the octaves that reach it, where
+ * it still sits a third under the tune (counterOf's `floor`), and is left out, a rest, where it cannot: that is the
+ * nearest a note can come to the floor and keep to the rule that it never sounds level with or over the tune.
+ * `ceiling` is the top of the tune's range when left out.
+ */
+export function counterBar(
+  tune: Tune,
+  letter: string,
+  section: TuneSection,
+  at: TuneAt,
+  tuneRange: readonly [number, number],
+  ceiling: number = tuneRange[1]
+): MelodyEvent[] {
+  const idea = letter.toLowerCase() === 'b' ? tune.B : tune.A;
+  const landing = letter === letter.toUpperCase() ? 'home' : 'air';
+  const cores = coresOf(section.written);
+  const shift = octaveShift(tune, section.written, tuneRange, cores);
+  // The range's floor in the tune's own frame: counterOf jumps a note under it up an octave, where it can.
+  const read = readOn(
+    counterOf(idea, landing, section.written, cores, 12 * (tuneRange[0] - shift)),
+    section,
+    cores
+  );
+  const top = Math.max(...read.map((note) => note.octave)) + shift;
+  const down = Math.max(0, top - ceiling);
+  return cutInBars(
+    read
+      .map((note) => ({ ...note, octave: note.octave + shift - down }))
+      // Out of the bass: counterOf has jumped what it could; a note that is still under the floor (the ceiling's fold
+      // took the pass down) is left out, a rest.
+      .filter((note) => note.octave >= tuneRange[0]),
+    at,
+    (k) => `counter:${letter}:${at.chord}:${at.bar}:${k}`
+  );
 }
