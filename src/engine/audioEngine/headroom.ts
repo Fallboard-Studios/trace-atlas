@@ -26,6 +26,19 @@ export const HIGHLIGHT_DIP_GAIN = 10 ** (HIGHLIGHT_DIP_DB / 20);
 export const SINGER_ROOM_DIP_DB = -3;
 export const SINGER_ROOM_DIP_GAIN = 10 ** (SINGER_ROOM_DIP_DB / 20);
 
+/** How much further each robot of the band out beyond the first takes the dip down, in dB (Crawford, 2026-12-17: "very
+ *  piercing and busy bands will overshadow the lead"; his example, an interval of 1 dB). One robot out beside the
+ *  singer sits SINGER_ROOM_DIP_DB down, two sit one step further, three two. */
+export const SINGER_ROOM_DIP_STEP_DB = 1;
+
+/** The dip, in dB (under 0), every robot of the band takes while the tune sounds, for `bandOut` robots of it out beside
+ *  the singer and the added part: SINGER_ROOM_DIP_DB for one, a SINGER_ROOM_DIP_STEP_DB more for each further. None
+ *  (or a count that is not a whole number over 0) reads as one. */
+export function singerRoomDipDb(bandOut: number): number {
+  const further = Number.isFinite(bandOut) ? Math.max(0, Math.floor(bandOut) - 1) : 0;
+  return SINGER_ROOM_DIP_DB - further * SINGER_ROOM_DIP_STEP_DB;
+}
+
 /** The voice level's note length (docs/specs/ROBOT_LOUDNESS_FLOOR.md §1.3, F3): the everyday reading over a note's
  *  first second. Chosen on the 2026-11-30 run: 1 s followed the own melody best (4.3 LU sd). */
 export const FLOOR_NOTE_SECONDS = 1;

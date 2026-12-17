@@ -22,7 +22,7 @@ import { devWarn } from '../../utils/helpers';
 import type { MusicPosition } from '../beatClock';
 import type { Seat } from '../companySeats';
 import type { Part } from '../sectionGroups';
-import { BEHIND_VOLUME, SINGER_MARGIN_DB, SINGER_ROOM_DIP_GAIN } from './headroom';
+import { BEHIND_VOLUME, SINGER_MARGIN_DB, singerRoomDipDb } from './headroom';
 import { floorLiftDb, leadLiftDb, singerLiftDb } from '../loudnessFloor';
 import { ownVoiceLevel, type VoiceSettings } from '../voiceLevel';
 
@@ -268,36 +268,46 @@ function replaceSingerLifts(next: ReadonlyMap<string, number>): ReadonlySet<stri
 }
 
 // The singer's room (headroom.ts SINGER_ROOM_DIP_DB; Crawford, 2026-12-12; "keep the dip", 2026-12-13): the robot that
-// sings the laid section's tune on the bar the step is on, while it sings it. Every other robot sits SINGER_ROOM_DIP_GAIN
-// down. Not a lift (liftOf does not read it), and kept under `?floor=off`: the floor's switch is for the lifts.
+// sings the laid section's tune on the bar the step is on, while it sings it. Every other robot sits down by
+// singerRoomDipDb of the band out: SINGER_ROOM_DIP_DB for one robot out beside the singer, a step more for each further
+// robot (Crawford, 2026-12-17). Not a lift (liftOf does not read it), and kept under `?floor=off`: the floor's switch is
+// for the lifts.
 let roomSinger: string | undefined;
+// How many robots of the band are out on the bar: the robots out but for the singer and the added part. 0 with no singer.
+let roomBandOut = 0;
 // The robots on an added part (a harmony or a counter-melody) beside that singer: the voice that goes with the tune, so
 // it is let off the dip (Crawford, 2026-12-17: "let's try 1", the added part was a little quiet).
 let roomAdded: ReadonlySet<string> = new Set();
 
-/** A robot's share of the singer's room: SINGER_ROOM_DIP_GAIN for every robot but the one that sings the tune and the
- *  ones on an added part beside it, 1 for them and for everyone while nobody sings it. */
+/** A robot's share of the singer's room: the dip for the band out (singerRoomDipDb) as a gain for every robot but the one
+ *  that sings the tune and the ones on an added part beside it, 1 for them and for everyone while nobody sings it. */
 export function singerRoomOf(robotId: string): number {
-  return roomSinger !== undefined && roomSinger !== robotId && !roomAdded.has(robotId) ? SINGER_ROOM_DIP_GAIN : 1;
+  if (roomSinger === undefined || roomSinger === robotId || roomAdded.has(robotId)) return 1;
+  return 10 ** (singerRoomDipDb(roomBandOut) / 20);
 }
 
 /** Take the singer's room for the step: `singerId`, the laid section's singer that sings the tune on the bar (none where
- *  nobody does), and `added`, the singers on an added part beside it. Hands back each of `robotIds` whose share of the
- *  room moved, so the engine writes the buses the dip reaches and no more: all but the singer and the added part when
- *  it comes or goes, the old singer and the new when one takes over, the added part when it comes in or goes. */
+ *  nobody does), `added`, the singers on an added part beside it, and `out`, the robots out on the bar: the band is
+ *  those but for the singer and the added part, each robot once, and the more of it out the deeper the dip. Hands back
+ *  each of `robotIds` whose share of the room moved, so the engine writes the buses the dip reaches and no more: all but
+ *  the singer and the added part when it comes or goes or the band out grows or shrinks, the old singer and the new when
+ *  one takes over, the added part when it comes in or goes. */
 export function takeSingerRoom(
   singerId: string | undefined,
   robotIds: Iterable<string>,
-  added: Iterable<string> = []
+  added: Iterable<string> = [],
+  out: Iterable<string> = []
 ): ReadonlySet<string> {
   const moved = new Set<string>();
   const nextAdded = new Set(added);
+  const nextBandOut = singerId === undefined ? 0 : [...new Set(out)].filter((id) => id !== singerId && !nextAdded.has(id)).length;
   const same = nextAdded.size === roomAdded.size && [...nextAdded].every((id) => roomAdded.has(id));
-  if (singerId === roomSinger && same) return moved;
+  if (singerId === roomSinger && same && nextBandOut === roomBandOut) return moved;
   const was = new Map<string, number>();
   for (const robotId of robotIds) was.set(robotId, singerRoomOf(robotId));
   roomSinger = singerId;
   roomAdded = nextAdded;
+  roomBandOut = nextBandOut;
   for (const [robotId, share] of was) if (singerRoomOf(robotId) !== share) moved.add(robotId);
   return moved;
 }
@@ -416,6 +426,7 @@ export function clearBusLifts(): void {
   singerLiftsMeasure = undefined;
   roomSinger = undefined;
   roomAdded = new Set();
+  roomBandOut = 0;
   groupLevels.clear();
   songShare = 1;
 }

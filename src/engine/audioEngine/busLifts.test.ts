@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BEHIND_VOLUME, LOUDNESS_LIFT_MAX_DB, SINGER_MARGIN_DB, SINGER_ROOM_DIP_DB, SINGER_ROOM_DIP_GAIN } from './headroom';
+import {
+  BEHIND_VOLUME,
+  LOUDNESS_LIFT_MAX_DB,
+  SINGER_MARGIN_DB,
+  SINGER_ROOM_DIP_DB,
+  SINGER_ROOM_DIP_GAIN,
+  SINGER_ROOM_DIP_STEP_DB,
+  singerRoomDipDb,
+} from './headroom';
 import {
   clearBusLifts,
   dropGroupLevels,
@@ -485,5 +493,64 @@ describe("takeSingerRoom and singerRoomOf: every robot but the tune's singer, wh
     expect(liftOf('l')).toBe(1);
     clearBusLifts();
     expect(singerRoomOf('l')).toBe(1);
+  });
+});
+
+describe('the dip by the band out: SINGER_ROOM_DIP_DB for one robot, one more dB for each further robot (Crawford, 2026-12-17)', () => {
+  const ALL = ['s', 't', 'l', 'u', 'v'];
+
+  it('singerRoomDipDb is the base dip for one robot out and a step more for each further one', () => {
+    expect(singerRoomDipDb(1)).toBe(SINGER_ROOM_DIP_DB);
+    expect(singerRoomDipDb(2)).toBe(SINGER_ROOM_DIP_DB - SINGER_ROOM_DIP_STEP_DB);
+    expect(singerRoomDipDb(3)).toBe(SINGER_ROOM_DIP_DB - 2 * SINGER_ROOM_DIP_STEP_DB);
+    expect(singerRoomDipDb(11)).toBe(SINGER_ROOM_DIP_DB - 10 * SINGER_ROOM_DIP_STEP_DB);
+    expect(singerRoomDipDb(0), 'nobody out beside the singer: the base dip, as when no count is handed in').toBe(SINGER_ROOM_DIP_DB);
+  });
+
+  it('is 1 dB a robot in the example Crawford gave: -3, -4, -5 for one, two and three out', () => {
+    expect(SINGER_ROOM_DIP_STEP_DB).toBe(1);
+    expect([1, 2, 3].map(singerRoomDipDb)).toEqual([-3, -4, -5]);
+  });
+
+  it('dips each robot of the band by the dip for the band out, the singer and the added part not counted', () => {
+    takeSingerRoom('s', ALL, [], ['s', 't']);
+    expect(dbOf(singerRoomOf('t'))).toBeCloseTo(-3, 10);
+    takeSingerRoom('s', ALL, [], ['s', 't', 'l']);
+    expect(dbOf(singerRoomOf('t'))).toBeCloseTo(-4, 10);
+    expect(dbOf(singerRoomOf('anyone else, out or not'))).toBeCloseTo(-4, 10);
+    expect(singerRoomOf('s'), 'the singer is never dipped').toBe(1);
+    takeSingerRoom('s', ALL, ['u'], ['s', 't', 'l', 'u', 'v']);
+    expect(dbOf(singerRoomOf('t')), 'out: t, l, v beside the singer and the added part u').toBeCloseTo(-5, 10);
+    expect(singerRoomOf('u'), 'the added part is not dipped, and not counted').toBe(1);
+  });
+
+  it('counts a robot once however many times it is named, and a robot not out not at all', () => {
+    takeSingerRoom('s', ALL, [], ['s', 't', 't', 'l']);
+    expect(dbOf(singerRoomOf('t'))).toBeCloseTo(-4, 10);
+    takeSingerRoom('s', ALL, [], ['t']);
+    expect(dbOf(singerRoomOf('v')), 'v is dipped for the one robot out, though it is not out itself').toBeCloseTo(-3, 10);
+  });
+
+  it('hands back every dipped robot when the band out grows or shrinks under the same singer, and nothing when it stays', () => {
+    expect(takeSingerRoom('s', ALL, [], ['s', 't']), 'the singer comes: every other comes down').toEqual(new Set(['t', 'l', 'u', 'v']));
+    expect(takeSingerRoom('s', ALL, [], ['s', 't']), 'the same band moves nothing').toEqual(new Set());
+    expect(takeSingerRoom('s', ALL, [], ['s', 't', 'l']), 'one more out: every dipped robot goes a step down').toEqual(new Set(['t', 'l', 'u', 'v']));
+    expect(takeSingerRoom('s', ALL, [], ['s', 'l', 't']), 'the same robots in another order move nothing').toEqual(new Set());
+    expect(takeSingerRoom('s', ALL, [], ['s', 'l']), 'one fewer: every dipped robot comes up a step').toEqual(new Set(['t', 'l', 'u', 'v']));
+  });
+
+  it('leaves the added part and the singer out of a count change, and moves nobody for a count with no singer', () => {
+    takeSingerRoom('s', ALL, ['u'], ['s', 't']);
+    expect(takeSingerRoom('s', ALL, ['u'], ['s', 't', 'l']), 'the added part stays at 1').toEqual(new Set(['t', 'l', 'v']));
+    expect(takeSingerRoom(undefined, ALL, [], ['t', 'l', 'u']), 'nobody sings: every dipped robot comes back').toEqual(new Set(['t', 'l', 'v']));
+    expect(takeSingerRoom(undefined, ALL, [], ['t', 'l', 'u', 'v']), 'no singer: the count moves nobody').toEqual(new Set());
+    expect(singerRoomOf('t')).toBe(1);
+  });
+
+  it('is cleared with the world: the count goes with the singer', () => {
+    takeSingerRoom('s', ALL, [], ['s', 't', 'l', 'u']);
+    clearBusLifts();
+    takeSingerRoom('s', ALL, [], ['s', 't']);
+    expect(dbOf(singerRoomOf('t')), 'a count left over from before would read -5').toBeCloseTo(-3, 10);
   });
 });
