@@ -42,6 +42,9 @@ export interface BuiltChord {
   /** The order its front slots are laid in (docs/specs/CHORD_GRAMMAR.md §1.16; plan Task 36a): slot i plays the
    *  recipe's slot `order[i]`, `[0, 1, 2, 3, 4]` the recipe's own (root, fifth, third, the colours). */
   order: readonly number[];
+  /** The back slots (5 to 7) laid from the tune's reserve (docs/specs/THE_PITCH_WALK.md §1.6; plan Task 1), in order;
+   *  absent where none was. */
+  reserved?: readonly number[];
   /** The move it came from, for the sweep and the line: 'first pick' or 'vi7 → IV'. */
   from: string;
 }

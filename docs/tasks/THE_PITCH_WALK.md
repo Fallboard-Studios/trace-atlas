@@ -225,7 +225,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
 ### Phase 1: The reserved slot (`harmonySystem.ts`)
 
-- [ ] **Task 1: `voiceChord` takes `reserve`: the notes laid first, spelt, marked, and named on the chord**
+- [x] **Task 1: `voiceChord` takes `reserve`: the notes laid first, spelt, marked, and named on the chord**
 
   **Description:** `voiceChord(role, key, colours, before?, order?, back?, reserve?)` in `src/engine/harmonySystem.ts`
   (spec §1.6). `reserve` is pitch classes; `backSlots` lays those that are not among the chord's front tones at its
@@ -241,29 +241,44 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   [11])` plays `B` in slot 5, marked false, with `reserved: [5]`; today it has no seventh argument and plays `D`.
 
   **Acceptance criteria:**
-  - [ ] `voiceChord('I', 'C', 2, …, [11])` is `C G E D A B A D` with `tones[5]` false and `reserved: [5]`: the pick
-        after it takes the colours left, `A` then `D`, in their group's order (§1.6, §5.1).
-  - [ ] A reserve of three (`[5, 9, 11]` on `I` in C at two: F, A, B; A is a front tone and ignored) fills slots 5 and 6
+  - [x] `voiceChord('I', 'C', 2, …, [11])` is `C G E D A B D A` with `tones[5]` false and `reserved: [5]`: the pick
+        after it takes the colours left, `D` then `A`, in their group's order (§1.6, §5.1).
+  - [x] A reserve of three (`[5, 9, 11]` on `I` in C at two: F, A, B; A is a front tone and ignored) fills slots 5 and 6
         in order up from the root and picks slot 7; a reserve of a front tone alone changes nothing; `reserve: []` and
         no `reserve` give a chord deep-equal to today's, with no `reserved` key (§1.6: "today's chord exactly").
-  - [ ] The second colour at one colour, reserved (`voiceChord('I', 'C', 1, …, [9])`), is laid as `A`, the recipe's
+  - [x] The second colour at one colour, reserved (`voiceChord('I', 'C', 1, …, [9])`), is laid as `A`, the recipe's
         spelling, marked false (his, Q4); a passing tone reserved on a borrowed chord (`bVII` in C, reserve E♭) is
         spelt `Eb`, as `passingOf` spells it; on a diatonic chord by its degree in the key (`IV` in C, reserve B, is `B`
         not `Cb`).
-  - [ ] An order (`[1, 0, 2, 3, 4]`) moves no reserved slot; the name, the front and `order` are today's.
+  - [x] An order (`[1, 0, 2, 3, 4]`) moves no reserved slot; the name, the front and `order` are today's.
 
   **Mutants:** lay the reserved notes last instead of first (slot 7 holds `B`: fails); mark a reserved note `true`
   (fails); spell the second colour as a passing tone or the plain name (fails); return `reserved: []` on a plain chord
   (the deep-equal fails); skip the front-tone filter (`A` laid twice: fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/harmonySystem.test.ts` passes, the Task 38a and 38b describes unmodified.
+  - [x] `npx vitest run src/engine/harmonySystem.test.ts` passes, the Task 38a and 38b describes unmodified.
 
   **Dependencies:** None.
 
   **Files:** `src/engine/harmonySystem.ts`, `src/types/song.ts`, `src/engine/harmonySystem.test.ts`
 
   **Estimated scope:** S (one function and a type; three files, two of them a line each)
+
+  **Done (2026-12-17), on `feature/pitch-walk-reserve`:** built as written; 10 new tests under "the reserve" (156 in the
+  file, the Task 38a and 38b describes unmodified), RED first (8 of the first 9 failed; the ninth, today's chord, held before the
+  change), then green; the mutants the task names all killed (laid last, marked true, the second colour marked true,
+  `reserved: []` on a plain chord, the front-tone filter dropped). The review found the second colour's spelling
+  unpinned (`I` in C spells it `A` by the recipe, the plain name and a passing tone alike), so a test was added that lays
+  `VI` in C's second colour as `F#`, never `Gb`; the plain-name mutant is killed by it. One correction to the
+  words above: the first criterion's row is `C G E D A B D A`, not `… B A D`: the colours left after `B` are `D` then
+  `A` in their group's order, as spec §5.1 says ("D, A at two colours") and Task 2's example reads. Where it goes past
+  the words: `Front` gains `second` (the recipe's second colour, name and class), `rubsAgainst` is `passingOf`'s rub
+  test lifted out unchanged, and a reserved note that is neither a passing tone nor the second colour throws
+  (`voiceChord: reserve N is no note of …`) rather than being laid under a guessed name, since the tune needs only step
+  scale notes. A reserve is taken to three notes, none twice. The keep loop is not yet reserve-aware, as the plan has it:
+  with `before` and a reserve together a kept note can still overwrite a reserved slot, which Task 2's first criterion
+  strikes; no caller passes a reserve yet.
 
 - [ ] **Task 2: the keeps and the picks round a reserved slot, and the rub**
 
