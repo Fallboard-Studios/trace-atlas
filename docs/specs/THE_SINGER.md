@@ -1449,7 +1449,7 @@ The system docs describe the code as built ([MELODY_SYSTEM.md](../MELODY_SYSTEM.
 | The hold | `partsAt(section, measure, sung = false)`: the group in front at the smaller of its fullness and `FULLNESS_AS_WRITTEN`, taken after the fade; no gain written |
 | The one reader (Open Question 21) | `partsOn(world, laid, measure)`, which the engine's `readOn`, the `?debug` busy line and the busy run's `groupFullnessOn` and `totalFullnessOn` all call |
 | The singer's lift | `singerLiftDb(singerLevel, otherLevels, floorLift)` (`loudnessFloor.ts`), `SINGER_MARGIN_DB` (`headroom.ts`), `takeSingerLifts` and `dropSingerLifts` in `busLifts.ts`, `liftOf` answering the singer's lift first |
-| The band's dip | `singerRoomOf`, `takeSingerRoom(singerId, robotIds, added)` in `busLifts.ts` on `SINGER_ROOM_DIP_DB`, read from `MeasureRead.tune`, never the pin |
+| The band's dip | `singerRoomOf`, `takeSingerRoom(singerId, robotIds, added, out)` in `busLifts.ts` on `singerRoomDipDb(bandOut)` (`SINGER_ROOM_DIP_DB` for one robot out, `SINGER_ROOM_DIP_STEP_DB` more for each further), read from `MeasureRead.tune`, never the pin |
 | The phone's ranks (Open Question 22) | `AdmissionRanks.tuneIds` and `singerIds`, handed by `activeSingerRanks` in `audioBudgetSystem.ts` |
 | The sings line | `singsLine` in `hudLines.ts`; `passIndexOn` split out of `passLetterOn` in `songSingers.ts` and both exported |
 
@@ -1459,6 +1459,12 @@ The system docs describe the code as built ([MELODY_SYSTEM.md](../MELODY_SYSTEM.
   singer sits 3 dB over the others as they are and the dip then takes them 3 dB further down. The others are read at
   their lead's or floor lift, never at a singer's, or a new singer would sit 3 dB too loud (the review of Task 53 found
   it).
+- **The dip deepens with the band out** (his, 2026-12-17, "very piercing and busy bands will overshadow the lead"; his
+  example, an interval of 1 dB): 3 dB with one robot of the band out, 4 with two, 5 with three, every robot of the band
+  alike. The band is the robots out on the bar but for the singer and the added part, each counted once
+  (`tune.out`); a robot at home is dipped with the band all the same. The lift does not read the dip, so the singer sits
+  3 dB over the loudest other, as they are, and the dip then takes them down by the count. Unmeasured: the busy run's and
+  the phone's pairs and his listen are the proof (Gate L). No cap yet: eleven robots out is 13 dB.
 - **The dip is kept** (his, 2026-12-13, "keep the dip") and is read from the laid section's singer: on the bars its
   singer sings the tune, with the pin or without. It stays under `?floor=off`, which takes the lifts only. **The added
   part is let off it** (his, 2026-12-17, "let's try 1": the harmonizing robot was a little quiet): a laid singer on a

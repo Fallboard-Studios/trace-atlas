@@ -985,8 +985,9 @@ from the tick, the engine (`sectionOn` and the chord in `stepNotes`), the start 
   (`TUNE_OCTAVES`, his at Gate T), developed by the group in front, resting where the tune rests. A pin never changes a
   robot's sound, so the guardrail is not applied to it, and a `sing` that names no robot of the roster is read as no
   pin. Its chairs follow it as they follow any lead's bar. While it sings the tune, every other robot, companies and
-  freelancers alike, sits 3 dB down (the singer's room, `SINGER_ROOM_DIP_DB`; [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md), beside
-  Highlight's dip; Crawford, 2026-12-12, kept 2026-12-13). The dip is read from the laid section's singer, not from the
+  freelancers alike, sits 3 dB down with one robot of the band out and a dB more for each further one (the singer's
+  room, `SINGER_ROOM_DIP_DB` and `SINGER_ROOM_DIP_STEP_DB`; [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md), beside Highlight's dip;
+  Crawford, 2026-12-12, kept 2026-12-13, stepped by the band out 2026-12-17). The dip is read from the laid section's singer, not from the
   pin, so it is the song's own rule: it holds on the bars of a section whose singer sings the tune, with the pin or
   without, and nobody is dipped in a section that sings nothing, with a singer on its own melody, with no freelancer or
   in the break; the pin only decides, once a song is laid, who the singer is (roadmap 103 Task 53). With `section:` it
