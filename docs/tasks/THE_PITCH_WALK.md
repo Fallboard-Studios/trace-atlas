@@ -371,7 +371,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   first pass's one real nit (the every-role test allowed six or seven on any role, so a dropped note on a non-sus
   scale could pass) is tightened to six on a sus and seven on the rest; the other nits left.
 
-- [ ] **Task 4: `tuneNeeds(tune, written, colours, letters)`**
+- [x] **Task 4: `tuneNeeds(tune, written, colours, letters)`**
 
   **Description:** In `src/engine/tuneMaker.ts` (spec §1.6, "What a chord needs"): for each chord of `written`, the
   pitch classes the ideas named by `letters` (`'A'`, `'B'`; each with its body notes and both landings) sound on it that
@@ -386,26 +386,37 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   export does not exist.
 
   **Acceptance criteria:**
-  - [ ] Each chord's list is its sounded non-front classes in order up from the root, at most three, each a note of
-        `stepScale(role, key)`; a chord no note sounds on has `[]`; both landings count on the last chord (§1.6).
-  - [ ] At one colour the recipe's second colour counts where the tune sounds it; at two colours it does not (the
+  - [x] Each chord's list is its sounded non-front classes in order up from the root, at most three, each a note of
+        `stepScale(role, key)`; a chord no note sounds on has `[]`. The landings are core tones, so on the last chord
+        they are front tones and add nothing: they cannot be a need (§1.6; the landings mutant below is dropped).
+  - [x] At one colour the recipe's second colour counts where the tune sounds it; at two colours it does not (the
         intro's case, §1.6).
-  - [ ] `letters: ['A', 'B']` is the union of the two ideas' needs; `['A']` reads A alone.
-  - [ ] A between note between E and G on `I` in C needs F; between D and F on `Isus` in C needs nothing (the sus scale
+  - [x] `letters: ['A', 'B']` is the union of the two ideas' needs; `['A']` reads A alone.
+  - [x] A between note between E and G on `I` in C needs F; between D and F on `Isus` in C needs nothing (the sus scale
         has no E).
 
-  **Mutants:** read `coreTones` instead of the front at the colours (the second colour counted at two: fails); forget
-  the landings (the last chord's list empty: fails); order by slot instead of up from the root (fails); allow a class
-  twice (fails).
+  **Mutants:** read `coreTones` instead of the front at the colours (the second colour counted at two: fails); order by
+  slot instead of up from the root (fails); allow a class twice (fails). Not a mutant: forgetting the landings changes
+  nothing, since a landing is always a front tone (recorded on the Done line).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts` passes.
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts` passes.
 
   **Dependencies:** Task 3.
 
   **Files:** `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-17), on `feature/pitch-walk-reserve`:** built as written; 7 new tests under "Pitch walk Task 4:
+  tuneNeeds" (160 in the file), RED first (the export did not exist: all 7 failed). Mutants: the front read as the core
+  at two colours (2 fail: the one-colour second-colour test and the sweep), the order by slot (2 fail), the tie to the
+  note before (1 fails); the "allow a class twice" mutant was not run separately (the set is the dedupe). The landings
+  mutant survives by construction: a landing is a core tone, always front, so it adds no need; the criterion was
+  reworded with Crawford's approval (option A) to say so. The reviewer's first pass said CHANGES NEEDED for that one
+  item; the nits (the sweep guards only between notes, `frontTones` mirrors the recipe's slice, "at most three" is by
+  the sweep) are left as they are. `npm run lint` 0 errors (4 warnings in unrelated scenery files), `build:types`
+  clean.
 
 - [ ] **Task 5: `chordOf`, `chordsOf` and `sectionOf` take the needs**
 
