@@ -13,6 +13,7 @@ import {
   nearestCore,
   rungsBetween,
   stepRungs,
+  stepScale,
   tuneCells,
   writeIdea,
   writeTune,
@@ -29,7 +30,7 @@ import {
   TUNE_WINDOW,
 } from '../constants';
 import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
-import { KEYS, ROLES } from '../data/chordRoles';
+import { KEYS, ROLES, roleOf } from '../data/chordRoles';
 import type { KeyName } from '../data/chordRoles';
 import { TUNE_CELLS, TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName } from '../data/tuneTables';
@@ -72,6 +73,66 @@ describe('Task 2: coreTones', () => {
         }
       }
     }
+  });
+});
+
+// The pitch walk (docs/specs/THE_PITCH_WALK.md; plan docs/tasks/THE_PITCH_WALK.md Task 3). The step scale: the notes a
+// chord's line moves on, in order up from the root.
+describe('Pitch walk Task 3: stepScale', () => {
+  const B = 11;
+  const Bb = 10;
+  const Eb = 3;
+
+  it('I in C is C D E F G A B', () => {
+    expect(stepScale('I', 'C')).toEqual([C, D, E, F, G, A, B]);
+  });
+
+  it('Isus in C has six notes and no E: the sus scale has no major third', () => {
+    const scale = stepScale('Isus', 'C');
+    expect(scale).toHaveLength(6);
+    expect(scale).not.toContain(E);
+    expect(scale[0]).toBe(C);
+  });
+
+  it('bVII in C is B-flat major from B-flat', () => {
+    expect(stepScale('bVII', 'C')).toEqual([Bb, C, D, Eb, F, G, A]);
+  });
+
+  it('V in C starts on G and is the key scale', () => {
+    expect(stepScale('V', 'C')).toEqual([G, A, B, C, D, E, F]);
+  });
+
+  it('IV in C is the key scale from F, a B natural and not a B-flat', () => {
+    expect(stepScale('IV', 'C')).toEqual([F, G, A, B, C, D, E]);
+  });
+
+  it('every role in every key: six classes on a sus and seven on the rest, in order up from the root, holding the four core tones', () => {
+    for (const key of KEYS) {
+      for (const role of ROLES) {
+        const scale = stepScale(role.name, key);
+        const core = coreTones(role.name, key);
+        expect(scale).toHaveLength(roleOf(role.name)?.quality === 'sus' ? 6 : 7);
+        expect(scale[0]).toBe(core[0]);
+        const above = scale.map((pc) => (pc - scale[0] + 12) % 12);
+        expect([...above].sort((a, b) => a - b)).toEqual(above);
+        expect(new Set(scale).size).toBe(scale.length);
+        for (const pc of core) expect(scale).toContain(pc);
+      }
+    }
+  });
+
+  it('every role the key owns is the key major scale, in every key', () => {
+    const owned = ['I', 'ii7', 'iii7', 'IV', 'V', 'V7', 'vi7'];
+    for (const key of KEYS) {
+      const keyScale = [0, 2, 4, 5, 7, 9, 11].map((step) => (pitchClass(key) + step) % 12).sort((a, b) => a - b);
+      for (const role of owned) {
+        expect([...stepScale(role, key)].sort((a, b) => a - b)).toEqual(keyScale);
+      }
+    }
+  });
+
+  it('an unknown role throws', () => {
+    expect(() => stepScale('nonesuch', 'C')).toThrow();
   });
 });
 

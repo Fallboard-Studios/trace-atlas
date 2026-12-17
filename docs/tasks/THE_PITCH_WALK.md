@@ -333,7 +333,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
 ### Phase 2: What a chord needs
 
-- [ ] **Task 3: `stepScale(role, key)`**
+- [x] **Task 3: `stepScale(role, key)`**
 
   **Description:** `stepScale(role, key)` in `src/engine/tuneMaker.ts` (spec §1.3, §4's example): the chord's
   `passingScale(quality, root, key)` less `TAKEN_OUT[quality]`, pitch classes in order up from the root; throws on a
@@ -344,23 +344,32 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   does not exist.
 
   **Acceptance criteria:**
-  - [ ] `stepScale('I', 'C')` is C D E F G A B; `stepScale('Isus', 'C')` has six notes and no E; `stepScale('bVII', 'C')`
+  - [x] `stepScale('I', 'C')` is C D E F G A B; `stepScale('Isus', 'C')` has six notes and no E; `stepScale('bVII', 'C')`
         is B♭ major's from B♭; `stepScale('V', 'C')` starts on G and is the key's scale (§1.3, §5.1).
-  - [ ] Every role in every key: six or seven classes, in order up from the root, the chord's four core tones among
+  - [x] Every role in every key: six or seven classes, in order up from the root, the chord's four core tones among
         them (§1.3: "always holds the chord's four core tones").
-  - [ ] An unknown role throws.
+  - [x] An unknown role throws.
 
   **Mutants:** forget `TAKEN_OUT` (`Isus` has seven: fails); use `chordScale` instead of `passingScale` (`IV` in C
   passes on B♭: the key's-scale case fails); sort from C instead of the root (fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts` passes.
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts` passes.
 
   **Dependencies:** None.
 
   **Files:** `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`
 
   **Estimated scope:** XS
+
+  **Done (2026-12-17), on `feature/pitch-walk-reserve`:** built as written; 8 new tests under "Pitch walk Task 3:
+  stepScale" (153 in the file), RED first (the export did not exist: 7 of the 8 failed, the unknown-role throw
+  passing on the `TypeError`), then green; the three mutants the task names all killed (`TAKEN_OUT` forgotten: the
+  `Isus` test fails; `chordScale` for `passingScale`: 3 fail, the `IV` in C test among them; sorted from C: 4 fail).
+  The function is `roleOf`, `concrete`, then `passingScale` less `TAKEN_OUT`, as the spec's §4 sketch has it, with the
+  quality read from `roleOf` as `coreTones` does. No caller yet; Task 4 is its first. The review approved twice: the
+  first pass's one real nit (the every-role test allowed six or seven on any role, so a dropped note on a non-sus
+  scale could pass) is tightened to six on a sus and seven on the rest; the other nits left.
 
 - [ ] **Task 4: `tuneNeeds(tune, written, colours, letters)`**
 

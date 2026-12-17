@@ -9,7 +9,7 @@
 import alea from 'alea';
 
 import { concrete, pick } from './chordWalk';
-import { chordTones, pitchClass } from './harmonySystem';
+import { chordTones, passingScale, pitchClass, TAKEN_OUT } from './harmonySystem';
 import {
   TUNE_B_LIFT_RUNGS,
   TUNE_BETWEEN_FROM_SLOTS,
@@ -63,6 +63,20 @@ export function coreTones(role: string, key: KeyName): number[] {
   return chordTones(quality, concrete(role, key).root)
     .slice(0, 4)
     .map((tone) => tone.pc);
+}
+
+/**
+ * The step scale (docs/specs/THE_PITCH_WALK.md §1.3): the notes a chord's line moves on, as pitch classes in order up
+ * from the root. The chord's `passingScale` (the key's where the chord is diatonic, its own where borrowed) less
+ * `TAKEN_OUT` for its quality: seven notes on every chord but a sus, six on a sus (no major third over `Isus`). It holds
+ * the chord's five recipe tones and so its four core tones. A role the table lacks is a caller's error.
+ */
+export function stepScale(role: string, key: KeyName): number[] {
+  const quality = roleOf(role)?.quality;
+  if (!quality) throw new Error(`stepScale: no role ${role}`);
+  const root = concrete(role, key).root;
+  const out = (TAKEN_OUT[quality] ?? []).map((step) => (root + step) % 12);
+  return passingScale(quality, root, key).filter((pc) => !out.includes(pc));
 }
 
 /** Each chord's core tones in `written` (coreTones), in order: a note on paper reads its height on
