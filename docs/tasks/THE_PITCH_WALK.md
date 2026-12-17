@@ -1,0 +1,1396 @@
+# Implementation Plan: The Pitch Walk — the singer's tune moves by step, in a shape, and comes home
+
+Source spec: [docs/specs/THE_PITCH_WALK.md](../specs/THE_PITCH_WALK.md) (written 2026-12-17, its ten questions ruled the
+same day, §7.2; not yet approved as a whole). Source intent: [docs/intent/the-pitch-walk.md](../intent/the-pitch-walk.md).
+Roadmap [104](../todo/roadmap.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home); Stage 7 of
+[plan.md](../todo/plan.md).
+
+**Status (2026-12-17): planned. Not approved; nothing is built.** Every code claim here was read on
+`docs/pitch-walk-intent` (770e6278, on `main` at aa6ffc7c, roadmap 103 merged and archived), with the spec, plan.md's
+Stage 7 and this file uncommitted on that branch for his commit and PR. The build starts at Task 1 on
+`feature/pitch-walk-reserve` from `main` once both are merged; `feature/pitch-walk` follows from `main` once the first
+slice is on it (spec §6). The spec's open questions are all ruled (§7.2); none changes a task. Eight things were found
+while planning, each a fill-in of Claude's and listed under Open Questions for him to strike.
+
+**Eight things found while planning.**
+
+- **The sweep's grid test pins today's failures by count.** `tuneSweep.test.ts`'s "the grid" (line 622) expects
+  `{ 'step B': 88, 'window B': 87 }` over the 121 worlds. Every task of Phase 7 moves every tune, so the first of them
+  (Task 20) re-aims it to the six checks that hold by construction (`slot`, `grid`, `bars`, `landing`, `breath`,
+  `alike`), and Task 27 re-pins it to none at all, the spec's §5.4 (Open Question 1).
+- **Three grid tests re-voice every chord and will fail the moment the reserve is switched on.** `songForm.test.ts`
+  lines 290 to 342 and 679 to 702 call `voiceChord(role, key, colours, before, order, draws)` and compare; lines 704 to
+  726 bound the keep ratio at `BACK_KEPT_ODDS` or over. So the chord carries which slots were reserved
+  (`BuiltChord.reserved`, Open Question 2), the re-voice tests hand the reserve back from it, the ratio test counts
+  unreserved slots only, and all three change in the switch-on commit, Task 10.
+- **The chord sweep's checks must learn the reserved slot before the switch, not after.** `chordSweep.test.ts` runs
+  `sweepChecks` over the grid and expects none (line 838). Tasks 8 and 9 land before Task 10.
+- **The spec's "between tally reads 100 %" needs the needs to count a between note.** A between note has no pitch on
+  paper; the reader gives it the chord's note strictly between its neighbours nearest the middle. With today's maker
+  still in place, `tuneNeeds` counts, for a between note, the step-scale note that rule would pick (Open Question 3), so
+  the reserved slot is the slot the reader finds; the `walk` slice strikes both. A sus chord's six-note scale can have
+  no note between two neighbours three semitones apart, so the run is read as "about every", not asserted at 100 %.
+- **`tuneTables.test.ts` is not unchanged, as spec §5.1 says it is.** It reads `TUNE_MOVE_ODDS.climb` (lines 85 to 93)
+  and `TUNE_WINDOW.under`/`.over` (lines 96 and 97). Its rows move with the constants in Tasks 20 and 23 (Open Question
+  4).
+- **The counter-melody keeps its core ladder, so the rung functions become generic.** Spec §1.8 strikes `stepRungs`,
+  `nearestCore` and `rungsBetween`, but `counterOf` moves "a rung down" on the chord's four core tones and its test
+  holds every note a core tone. So `stepDegrees`, `nearestStep` and `stepsBetween` take any pitch-class list laid
+  octave on octave, and `counterOf` calls them on `coreTones` (Open Question 5).
+- **The readers must stop naming the frame before the frame changes.** `tuneBars.ts` and `tuneSweep.ts` call
+  `coresOf(written)` and read `TUNE_WINDOW` for themselves. Task 15 puts `framesOf`, `tuneWindowOf` and
+  `ideaWindowOf` in the maker and the readers through them, so the degree note (Task 16) and the one window (Task
+  20) each touch the maker and its tests alone.
+- **Two tallies need a fact the idea does not carry.** B's redraws for the high point cannot be read off its notes;
+  `Idea` gains `redraws?: number` (Open Question 6). The second cell's draw, "two of the same count: the second is drawn
+  again", is taken as one draw over the cells of another count, so a tune is always five draws (Open Question 7).
+
+## Overview
+
+Two build branches (spec §0, §6), one a slice, each from `main` once the one before is on it. The first ends in a PR
+with no listen; the second ends in Gate W, his listen on the three presets. Thirty-one tasks in eight phases.
+
+**Slice 1, `feature/pitch-walk-reserve`** (Phases 1 to 4, Tasks 1 to 13): `voiceChord` takes `reserve`, the notes a
+chord's back slots play before they are kept or picked; `stepScale` and `tuneNeeds`; the builders hand each chord its
+needs; `tunesFor`, the one writer `songOf` and `songTunes` share; `sectionNeeds`, what a section will sing; the chord
+sweep's rows, `back` and `passing` checks and tally learn the reserved slot; then the switch, `songOf` writing the
+tunes before the chords; the tune sweep's `reserved` and `unsung` tallies; the runs; the docs. **Checkpoint C** is the
+PR: his review, his Melody Logic sentence in CLAUDE.md (spec §3), his merge.
+
+**Slice 2, `feature/pitch-walk`** (Phases 5 to 8, Tasks 14 to 31): the step-scale helpers; the readers through the
+maker; a paper note as a degree; the between note struck in three commits; the one window; the figure by step; two
+cells an idea; the kind and the second half; the variation; B its own figure, then the swap; the sweep's checks and
+tallies rewritten; the runs; the sheet and the system docs. **Checkpoint G = Gate W** (stop): his listen, then his
+PR. Nothing after it is planned; a strike goes back through the sheet's table and the sweep, then the listen again
+(spec §5.3).
+
+Four places stop for Crawford: Checkpoint C (the reserve PR and the guardrail sentence), its merge, Gate W, and the
+walk PR.
+
+## Architecture Decisions
+
+Each is Claude's unless it names his word. Where one departs from the spec's §2 or §4 it says so.
+
+- **The chord says which slots were reserved.** `voiceChord` returns `reserved?: readonly number[]`, the back slots
+  (5 to 7) laid from `reserve`, present only when one was; `BuiltChord` gains the field (plain JSON, never stored:
+  `types/song.ts` says so of the chord). The chord sweep's rows, its `back` and `passing` checks and its tally read it;
+  the tune sweep's `reserved` tally reads it off the sections' chords; the grid tests that re-voice a chord hand it
+  back as the reserve (its slots' pitch classes, in slot order, which is the order up from the root `tuneNeeds` gives).
+  Spec §2 names no such field; without it every reader would write the tunes again to know.
+- **`tunesFor` lives in `songSingers.ts`, beside `songTunes`.** `songForm.ts` already imports `songSingers.ts` at run
+  time (the casting, the singers) and `songSingers.ts` imports `songForm.ts` as a type only, so there is no cycle; and
+  the tune maker keeps knowing no song (its header's rule). `tunesFor(where, writtenByType)` is pure and unmemoised;
+  `songTunes` keeps its memo and its signature and calls it. Spec §1.6 allowed either file.
+- **`sectionNeeds` is the one count, read from the walked types before any section is built.** `sectionTune` reads a
+  built song; `songFrom` has none yet. So `sectionNeeds(section, tunes, writtenByType, beforeType?)` in
+  `songSingers.ts` takes what `songFrom` has (the type, its variant, its written progression and colours; the song's
+  tunes; each walked type's written progression; the drawn type before an outro) and gives one list of pitch classes a
+  chord, or nothing, by the cases of spec §1.6. `coloursOf` (exported from `songWalks.ts`) gives `songFrom` the
+  section's colours before `sectionOf` does the same inside. The worlds test holds the two counts to one: every
+  section `sectionTune` says sings has every paper note held, and its reserved slots are exactly `sectionNeeds` of
+  `songTunes`'s tunes.
+- **The reserved slot ignores its draw pair; the pairs do not shift** (spec §3). `backSlots` lays the reserved notes
+  into slots 5, 6, 7 in order, then walks the slots left with each slot's own pair from `back`, so a chord with one
+  reserved note keeps and picks slots 6 and 7 on their pairs exactly as today.
+- **A reserved note's spelling and mark.** A reserved note that is one of the chord's passing tones takes that
+  passing tone's name (`passingOf`'s); the second colour at one colour takes the recipe's spelling (`spellChord`'s
+  `second`, which `frontOf` must now keep on the one-colour `Front`); both are marked `false` in `tones` (his, Q4).
+  A reserved note counts as held (no note twice) and, where it rubs, as the chord's one rub, so no pick after it
+  rubs; two reserved notes may both rub (his, Q3).
+- **The readers read through the maker.** `framesOf(written)` (each chord's frame, the list a note's height is read
+  on: today its core tones, from Task 16 its step scale), `tuneWindowOf(tune, frames)` (the whole tune's window, as
+  `octaveShift` computes it today) and `ideaWindowOf(tune, letter, frames)` (an idea's window, as the sweep's
+  `window` check computes it today) are exported from `tuneMaker.ts` in Task 15 with today's arithmetic exactly, and
+  `tuneBars.ts` and `tuneSweep.ts` call them. Task 16 changes what `framesOf` returns; Task 20 makes both windows the
+  one window. No reader imports `TUNE_WINDOW` after Task 15.
+- **The step functions are generic.** `stepDegrees(scale, height, n)`, `nearestStep(scale, height)` and
+  `stepsBetween(scale, from, to)` take any pitch-class list laid octave on octave. On a chord's step scale they are the
+  walk's; on its core tones they are the counter-melody's rungs, so `stepRungs`, `nearestCore` and `rungsBetween` go in
+  Task 16 and the counter-melody's rules do not move (spec §1.7).
+- **The between note is struck in three commits, before the rules change.** The writers first (nothing marks one), the
+  sweep's check and words second, the fields and the reader's branch last: each commit compiles and is green, and the
+  figure's rules (Phase 7) are written on paper with no between note to reason about.
+- **The ladder becomes the step scale in one commit, the climb kept for one more.** Task 21 moves `ideaBody` from each
+  chord's core tones to its step scale (the figure, the figure again and today's climb all in steps), so the second
+  phrase is never without a rule; Task 23 strikes the climb when the kinds take its place.
+- **Where the kind's draws fall.** On an idea's stream, in the order spec §1.4 writes the rules: the first note, the
+  kind, the figure's moves, the shift (moved) or the again start (again), then the variation's two draws. A forced move
+  (the first move against the direction, a step back after a skip, the chain's step) takes no draw. B's swap draw is
+  the first draw on B's stream and is taken before A is written, so A knows whether to keep `TUNE_A_HEADROOM` (spec
+  §1.4 rule 4: an A whose B is its own figure keeps it; a swapped B needs no high point).
+- **The cells' draws.** `tuneCells` takes five draws on the tune's stream whatever is used: the family; A's first cell,
+  even over the cells not in `taken`; A's second, even over the cells not in `taken` whose count differs from the
+  first's; B's first, even over the cells other than A's busy cell; B's second, even over the cells other than A's busy
+  whose count differs from B's first's. The busier of each pair is the busy cell. So A's busy cell is never a taken
+  cell, whichever of its two is busier, and the `alike` check and the `taken` chain read it (spec §1.5).
+- **What `Idea` carries** (spec §4, and two of Claude's): `cells: { busy, plain }`, `kind`, `swap?: true` on B,
+  `low?: true` and `flat?: true`, and `redraws?: number` (the tries the high-point or flat redraw took, for the tally).
+  The shift drawn, the again start and the variation's kind are read off the notes by the sweep, not carried.
+- **The swapped B's shape.** B's first phrase plays A's figure's moves cut to A's plain cell from A's first note, the
+  figure again as A's rule 6 did it (A's chain, falling where A falls), the half close kept; its second phrase plays A's
+  figure's full moves in A's busy cell from the start A's kind gave A (A's shift, A's again start, A's inversion), the
+  chain as A's; its variation is its own (rule 8 on B's stream); its landings its own; `cells` are A's, `kind` A's,
+  `swap: true`. The sweep's `shape` check reads a swapped B against A.
+- **The tune sweep's pinned grid count moves twice.** Task 20 re-aims it to the six by-construction checks; Task 27
+  pins it to none (the spec's success criterion). In between, the sweep's `core`, `step`, `window` and `peak` are read
+  by the run, not by a test.
+- **Order of the slices' docs** (spec §6): HARMONY_SYSTEM.md's back slots and the chord grammar sheet on `reserve`
+  (Task 13); the tune sheet, MELODY_SYSTEM.md's tune and HARMONY_SYSTEM.md's "A tune's note and its slot" on `walk`
+  (Tasks 30, 31); roadmap 104's status at each; CLAUDE.md's sentence his, before Checkpoint C's merge, not a task
+  here.
+
+## Dependency Graph
+
+```
+SLICE 1  feature/pitch-walk-reserve
+
+PHASE 1  the reserved slot
+Task 1 (voiceChord's reserve: laid, spelt, marked, reserved)
+        │
+Task 2 (the keeps and picks round it; the rub)
+
+PHASE 2  what a chord needs
+Task 3 (stepScale)
+        │
+Task 4 (tuneNeeds — needs 3)
+Task 5 (chordOf, chordsOf, sectionOf take the needs — needs 1)
+Task 6 (tunesFor; songTunes calls it)
+        │
+Task 7 (sectionNeeds — needs 4, 6)
+  Checkpoint A
+
+PHASE 3  the chord sweep learns the slot, then the switch
+Task 8 (the rows, the reserved reason, back and passing — needs 1)
+Task 9 (the tally and its line — needs 8)
+        │
+Task 10 (songOf writes the tunes first and hands each section its needs — needs 5, 7, 9)
+  Checkpoint B
+
+PHASE 4  the tune sweep, the runs, the docs
+Task 11 (the reserved and unsung tallies — needs 10)
+Task 12 (the runs — needs 11)
+Task 13 (HARMONY_SYSTEM.md, the chord grammar sheet, roadmap 104)
+  Checkpoint C = the reserve PR (stop) ── his CLAUDE.md sentence ── his review ── merge
+
+SLICE 2  feature/pitch-walk
+
+PHASE 5  the paper note on the step scale
+Task 14 (stepDegrees, nearestStep, stepsBetween)
+Task 15 (the readers through framesOf, tuneWindowOf, ideaWindowOf)
+        │
+Task 16 (TuneNote.tone as a degree; the rungs struck — needs 14, 15)
+  Checkpoint D
+
+PHASE 6  the between note struck
+Task 17 (the writers)
+        │
+Task 18 (the sweep's check, positions, tallies, words)
+        │
+Task 19 (the fields and the reader's branch)
+  Checkpoint E
+
+PHASE 7  the idea rewritten
+Task 20 (the one window: TUNE_WINDOW behind and ahead, the headroom; TUNE_SPAN_MAX struck)
+        │
+Task 21 (the ladder is the step scale: the figure, the figure again, the climb in steps)
+        │
+Task 22 (two cells an idea)
+        │
+Task 23 (the kind and the second half; the climb struck — needs 20, 21, 22)
+        │
+Task 24 (the variation)
+        │
+Task 25 (B its own figure: the first note, the high point by redraw, low; the fix-up struck)
+        │
+Task 26 (B the swap)
+  Checkpoint F
+
+PHASE 8  the sweep, the runs, the sheet, the docs
+Task 27 (the checks: scale, step, shape, window, peak; the grid re-pinned to none — needs 26)
+        │
+Task 28 (the tallies and the words)
+        │
+Task 29 (the runs)   Task 30 (the tune sheet)   Task 31 (MELODY_SYSTEM.md, HARMONY_SYSTEM.md, roadmap, plan.md)
+  Checkpoint G = Gate W (stop) ── his listen ── his PR
+```
+
+## Task List
+
+Every task names its **Proof**: **RED test** for a task that changes behaviour (a test that imports the code and
+fails first, in the file named); **Read** for a docs task or a run (a human read of the page or the sweep's output).
+Only a RED-test task lists a `*.test.ts` in its Files. A refactor with no behaviour change (Task 15) names the
+existing tests, unmodified, as its proof. Every task's **Mutants** are the breaks a reviewer makes to see the new test
+fail; a mutant that survives means the test is fixed or the code deleted, never shrugged (the TDD rule). **Verification**
+on every task ends with `npm run build:types` and `npm run lint` clean; it is written once here and not repeated.
+
+### Phase 1: The reserved slot (`harmonySystem.ts`)
+
+- [ ] **Task 1: `voiceChord` takes `reserve`: the notes laid first, spelt, marked, and named on the chord**
+
+  **Description:** `voiceChord(role, key, colours, before?, order?, back?, reserve?)` in `src/engine/harmonySystem.ts`
+  (spec §1.6). `reserve` is pitch classes; `backSlots` lays those that are not among the chord's front tones at its
+  colours into slots 5, 6, 7 in order, each a `BackNote` marked `passing: true` (so `false` in `tones`), its name the
+  chord's passing tone's where it is one (from `frontOf`'s groups), else the recipe's spelling of the second colour at
+  one colour (`frontOf` keeps `spellChord`'s `second` on the one-colour `Front` for this), with `rubs` worked out
+  against the front's classes as a passing tone's is. The slots left are picked as today (Task 2 adds the keeps and
+  the rub). The chord returned carries `reserved: [5, …]`, the slots laid from `reserve`, only when one was; `BuiltChord`
+  in `src/types/song.ts` gains `reserved?: readonly number[]`. A `reserve` empty or absent is today's chord exactly,
+  with no `reserved` field. No order moves a reserved slot. No caller yet.
+
+  **Proof:** RED test — `src/engine/harmonySystem.test.ts`: `voiceChord('I', 'C', 2, undefined, undefined, undefined,
+  [11])` plays `B` in slot 5, marked false, with `reserved: [5]`; today it has no seventh argument and plays `D`.
+
+  **Acceptance criteria:**
+  - [ ] `voiceChord('I', 'C', 2, …, [11])` is `C G E D A B A D` with `tones[5]` false and `reserved: [5]`: the pick
+        after it takes the colours left, `A` then `D`, in their group's order (§1.6, §5.1).
+  - [ ] A reserve of three (`[5, 9, 11]` on `I` in C at two: F, A, B; A is a front tone and ignored) fills slots 5 and 6
+        in order up from the root and picks slot 7; a reserve of a front tone alone changes nothing; `reserve: []` and
+        no `reserve` give a chord deep-equal to today's, with no `reserved` key (§1.6: "today's chord exactly").
+  - [ ] The second colour at one colour, reserved (`voiceChord('I', 'C', 1, …, [9])`), is laid as `A`, the recipe's
+        spelling, marked false (his, Q4); a passing tone reserved on a borrowed chord (`bVII` in C, reserve E♭) is
+        spelt `Eb`, as `passingOf` spells it; on a diatonic chord by its degree in the key (`IV` in C, reserve B, is `B`
+        not `Cb`).
+  - [ ] An order (`[1, 0, 2, 3, 4]`) moves no reserved slot; the name, the front and `order` are today's.
+
+  **Mutants:** lay the reserved notes last instead of first (slot 7 holds `B`: fails); mark a reserved note `true`
+  (fails); spell the second colour as a passing tone or the plain name (fails); return `reserved: []` on a plain chord
+  (the deep-equal fails); skip the front-tone filter (`A` laid twice: fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/harmonySystem.test.ts` passes, the Task 38a and 38b describes unmodified.
+
+  **Dependencies:** None.
+
+  **Files:** `src/engine/harmonySystem.ts`, `src/types/song.ts`, `src/engine/harmonySystem.test.ts`
+
+  **Estimated scope:** S (one function and a type; three files, two of them a line each)
+
+- [ ] **Task 2: the keeps and the picks round a reserved slot, and the rub**
+
+  **Description:** `backSlots` with `before` and `reserve` together (spec §1.6, §3). A kept note never lands in a
+  reserved slot: the keep loop runs over the slots left, each on its own pair of `back` (slot 6 on `back[1]`, slot 7
+  on `back[2]`: the pairs do not shift). A reserved pitch class is in `held` before any keep, so it is neither kept
+  nor picked again. A reserved note that rubs sets `rubbed`, so no pick after it rubs; two reserved notes that both rub
+  are both laid (his, Q3).
+
+  **Proof:** RED test — `src/engine/harmonySystem.test.ts`: `I` in C from a chord holding `E C G` in its back on the
+  pairs `[[0.4, 0], [0.9, 0.6], [0.9, 0]]` (Task 38a's first test) with reserve `[11]`: slot 5 plays `B`, slot 6 keeps
+  nothing on 0.9 and picks `A` on 0.6, slot 7 picks `D`; today slot 5 keeps `E`.
+
+  **Acceptance criteria:**
+  - [ ] With `before` holding the reserved note's class in its slot 5 and a keep draw under `BACK_KEPT_ODDS`, slot 5
+        still plays the reserved note (never kept into), and slots 6 and 7 keep or pick on `back[1]` and `back[2]`
+        exactly as they do with no reserve on the same pairs (§3: the pairs do not shift).
+  - [ ] A reserved note that rubs (`I` in C at one colour, reserve F, which rubs E) blocks a rubbing pick after it:
+        slots 6 and 7 never pick B; with no reserve the same draws pick `D F C` today (the existing test's row).
+  - [ ] Two reserved notes that both rub (`I` in C at one colour, reserve `[5, 11]`, F and B) are both laid, slots 5 and
+        6, marked false; `reserved: [5, 6]`.
+  - [ ] The Task 38a grid test (every role, every key, both colours, led from every chord in C and G♭) passes
+        unmodified: no reserve, nothing moves.
+
+  **Mutants:** shift the pairs (slot 6 on `back[0]`: the first criterion fails); keep into a reserved slot (fails);
+  leave `rubbed` false after a reserved rub (a rubbing pick lands: fails); refuse the second reserved rub (fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/harmonySystem.test.ts` passes.
+
+  **Dependencies:** Task 1.
+
+  **Files:** `src/engine/harmonySystem.ts`, `src/engine/harmonySystem.test.ts`
+
+  **Estimated scope:** S
+
+### Checkpoint: Phase 1
+- [ ] `npm run build:types`, `npm run lint` clean; `npx vitest run src/engine/harmonySystem.test.ts src/engine/songForm.test.ts src/systems/chordSweep.test.ts` green: no caller passes a reserve yet, so nothing else moves.
+- [ ] Reviewed with Crawford before Phase 2.
+
+---
+
+### Phase 2: What a chord needs
+
+- [ ] **Task 3: `stepScale(role, key)`**
+
+  **Description:** `stepScale(role, key)` in `src/engine/tuneMaker.ts` (spec §1.3, §4's example): the chord's
+  `passingScale(quality, root, key)` less `TAKEN_OUT[quality]`, pitch classes in order up from the root; throws on a
+  role the table lacks, as `coreTones` does. Imports `passingScale` and `TAKEN_OUT` from `harmonySystem.ts` (already
+  an import of the maker's). No caller yet; Task 4 is its first.
+
+  **Proof:** RED test — `src/engine/tuneMaker.test.ts`: `stepScale('I', 'C')` is `[0, 2, 4, 5, 7, 9, 11]`; the export
+  does not exist.
+
+  **Acceptance criteria:**
+  - [ ] `stepScale('I', 'C')` is C D E F G A B; `stepScale('Isus', 'C')` has six notes and no E; `stepScale('bVII', 'C')`
+        is B♭ major's from B♭; `stepScale('V', 'C')` starts on G and is the key's scale (§1.3, §5.1).
+  - [ ] Every role in every key: six or seven classes, in order up from the root, the chord's four core tones among
+        them (§1.3: "always holds the chord's four core tones").
+  - [ ] An unknown role throws.
+
+  **Mutants:** forget `TAKEN_OUT` (`Isus` has seven: fails); use `chordScale` instead of `passingScale` (`IV` in C
+  passes on B♭: the key's-scale case fails); sort from C instead of the root (fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tuneMaker.test.ts` passes.
+
+  **Dependencies:** None.
+
+  **Files:** `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`
+
+  **Estimated scope:** XS
+
+- [ ] **Task 4: `tuneNeeds(tune, written, colours, letters)`**
+
+  **Description:** In `src/engine/tuneMaker.ts` (spec §1.6, "What a chord needs"): for each chord of `written`, the
+  pitch classes the ideas named by `letters` (`'A'`, `'B'`; each with its body notes and both landings) sound on it that
+  are not among the chord's front tones at `colours` (`chordTones` first five at two, first four at one), in order up
+  from the root, no class twice. With today's maker still in place a between note counts the step-scale note strictly
+  between its neighbours nearest the middle (a tie to the one nearer the note after), or nothing where the scale has
+  none between (Open Question 3; struck in Task 17). One list a chord; the landing chord's holds the landings'. No
+  caller yet; Task 7 is its first.
+
+  **Proof:** RED test — `src/engine/tuneMaker.test.ts`: on a hand-written tune over `I IV V I` in C whose A sounds D
+  and F on the `I` at two colours, `tuneNeeds(tune, written, 2, ['A'])[0]` is `[5]` (D is a front tone, F is not); the
+  export does not exist.
+
+  **Acceptance criteria:**
+  - [ ] Each chord's list is its sounded non-front classes in order up from the root, at most three, each a note of
+        `stepScale(role, key)`; a chord no note sounds on has `[]`; both landings count on the last chord (§1.6).
+  - [ ] At one colour the recipe's second colour counts where the tune sounds it; at two colours it does not (the
+        intro's case, §1.6).
+  - [ ] `letters: ['A', 'B']` is the union of the two ideas' needs; `['A']` reads A alone.
+  - [ ] A between note between E and G on `I` in C needs F; between D and F on `Isus` in C needs nothing (the sus scale
+        has no E).
+
+  **Mutants:** read `coreTones` instead of the front at the colours (the second colour counted at two: fails); forget
+  the landings (the last chord's list empty: fails); order by slot instead of up from the root (fails); allow a class
+  twice (fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tuneMaker.test.ts` passes.
+
+  **Dependencies:** Task 3.
+
+  **Files:** `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 5: `chordOf`, `chordsOf` and `sectionOf` take the needs**
+
+  **Description:** `src/engine/songWalks.ts` (spec §1.6, "Through the builders"): `chordOf(role, key, colours, before?,
+  draws?, back?, reserve?)` hands `reserve` to `voiceChord`; `chordsOf(written, colours, draws?, backs?, reserves?)`
+  hands chord `i` its `reserves[i]` in every round of the cycle (the cycle's rule unchanged: round until the first comes
+  back as it went in, else the first as with no chord before); `sectionOf(type, walked, passes, at, reserves?)` hands
+  them to `chordsOf`. The connectors (`joinBetween`) take none. `WalkedType` does not carry them: a reserve is a
+  section's, not a type's (an intro that plays the chorus's chords reserves at its own colours).
+
+  **Proof:** RED test — `src/engine/songForm.test.ts` (its `sectionFrom` is `sectionOf`): `sectionFrom('verse', { written:
+  { key: 'C', roles: ['I', 'V'] } }, 2, LOW, [[11], []])` lays `B` in the `I`'s slot 5 with `reserved: [5]`; today the
+  fifth argument is not taken.
+
+  **Acceptance criteria:**
+  - [ ] Each chord gets the list at its place; a section with `reserves` absent is deep-equal to today's (§1.6).
+  - [ ] The cycle test "goes round again until the first chord comes back as it went in" (line 403) passes with a
+        reserve on the `V` alone, the `I` still settling as today; the never-settling fixture (line 418) still falls
+        back to the first as with no chord before, its reserved slot laid in every round (§5.1).
+  - [ ] A connector's chords carry no `reserved` (a `joined` fixture).
+
+  **Mutants:** hand every chord `reserves[0]` (fails); drop the reserve on the cycle's second round (the settled first
+  chord lacks it: fails); hand reserves to the connector (fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/songForm.test.ts` passes (the file's songOf tests unchanged: no caller passes
+        reserves yet).
+
+  **Dependencies:** Task 1.
+
+  **Files:** `src/engine/songWalks.ts`, `src/engine/songForm.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 6: `tunesFor(where, writtenByType)`; `songTunes` calls it**
+
+  **Description:** `src/engine/songSingers.ts` (spec §1.6, "Where the needs come from"): `tunesFor(where: SongWhere,
+  written: Partial<Record<TuneType, Written>>)` writes the verse, chorus and bridge tunes in `TUNE_TYPES`' order, each
+  `writeTune(written[type], `${where.worldKey}:song:${placeName(where.place)}:tune:${type}`, taken)`, the `taken` chain
+  of A's cells as `songTunes` chains it, skipping a type with no written progression or none with roles. Pure,
+  unmemoised. `songTunes(worldKey, place, song)` keeps its memo and signature and calls `tunesFor` with each type's
+  first non-connector section's written progression.
+
+  **Proof:** RED test — `src/engine/songSingers.test.ts`: `tunesFor({ worldKey: WORLD, place: PLACE }, { verse: VERSE,
+  chorus: CHORUS, bridge: BRIDGE })` deep-equals `songTunes(WORLD, PLACE, song)` on the fixture song; the export does
+  not exist.
+
+  **Acceptance criteria:**
+  - [ ] `tunesFor` and `songTunes` give the same tunes for the fixture song and for Kryndara's opener (its sections'
+        writtens handed in); a type left out of `written` is left out of the answer and out of the `taken` chain, as
+        `songTunes` leaves out a type the song does not play (§1.6).
+  - [ ] The existing `songTunes` tests (Task 12's describe) pass unmodified: the memo, the streams and the chain do
+        not move.
+
+  **Mutants:** chain `taken` in another order (the chorus's A cell moves: fails); write the bridge on the verse's
+  stream (fails); have `songTunes` stop calling `tunesFor` (a spy test on the module is not written: the deep-equal on
+  Kryndara after a change to `tunesFor`'s stream string catches a fork).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/songSingers.test.ts` passes.
+
+  **Dependencies:** None.
+
+  **Files:** `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 7: `sectionNeeds`, what a section will sing, before it is built**
+
+  **Description:** `src/engine/songSingers.ts` (spec §1.6, "the one count `sectionTune` makes"):
+  `sectionNeeds(section, tunes, writtenByType, beforeType?)` takes a section's type, variant, written progression and
+  colours, the song's tunes (`tunesFor`'s), each walked type's written progression and, for an outro, the type of the
+  drawn section before it, and gives `tuneNeeds`' lists, one a chord, or nothing: a verse, chorus or bridge (the
+  ending and the doubled chorus among them) its own type's tune, letters A and B; an intro whose variant is `chorus`
+  the chorus's A at the intro's own colours; an outro whose variant is `before` the tune of `beforeType`'s two ideas on
+  its chords but the last (the last chord's list `[]`: its landing is a core tone, always held); a section whose chord
+  count is not its tune's written progression's, an intro or outro with no variant, and a type with no tune, nothing.
+  Pure; no caller yet.
+
+  **Proof:** RED test — `src/engine/songSingers.test.ts`: on the fixture song's verse, `sectionNeeds` gives
+  `tuneNeeds(tunes.verse, VERSE, 2, ['A', 'B'])`; the export does not exist.
+
+  **Acceptance criteria:**
+  - [ ] Each case of §1.6 on a fixture: a chorus and the ending chorus (`ending: 'thin'`) both A and B; an intro
+        `variant: 'chorus'` at one colour the chorus's A with the second colour counted where sounded; an outro
+        `variant: 'before'` after a verse that tune's A and B, its last chord `[]`; an outro of its own, an intro of its
+        own, and an intro whose chord count differs from the chorus's, nothing.
+  - [ ] The answer's length is the section's chord count whenever it is not nothing.
+
+  **Mutants:** read the outro's last chord too (its list not empty: fails); read the intro at two colours (the second
+  colour missing: fails); give an own-walk intro the chorus's needs (fails); drop the ending chorus (fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/songSingers.test.ts` passes.
+
+  **Dependencies:** Tasks 4, 6.
+
+  **Files:** `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`
+
+  **Estimated scope:** S
+
+### Checkpoint A: What a chord needs
+- [ ] `npm run build:types`, `npm run lint` clean; `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/engine/songForm.test.ts src/engine/harmonySystem.test.ts` green.
+- [ ] No world has changed yet: `songOf` passes no reserve. `npx vitest run src/systems/chordSweep.test.ts src/systems/tuneSweep.test.ts` green unmodified says so.
+- [ ] Reviewed with Crawford before Phase 3.
+
+---
+
+### Phase 3: The chord sweep learns the reserved slot, then the switch
+
+- [ ] **Task 8: the chord sweep's rows, the `reserved` reason, and the `back` and `passing` checks**
+
+  **Description:** `src/systems/chordSweep.ts`: `SweepChord` gains `reserved?: number[]` from the built chord;
+  `SlotReason` gains `'reserved'`, and `slotReasons(chord, key)` gives it to a slot in `chord.reserved` before any
+  other reading. `src/systems/chordSweepChecks.ts` (spec §1.6, "Two of the chord sweep's checks must learn the
+  reserved slot"): `backFault` leaves a reserved slot out of `picked` (it was neither kept nor picked); `passingFault`
+  excuses a reserved slot from "own tones marked passing" (the second colour at one colour) and counts rubs so: where
+  a reserved slot rubs, no unreserved slot marked false may rub; where none does, at most one may. Its "picked root,
+  fifth or third where a passing tone could have been picked" already leaves the back's notes out of `could`, the
+  reserved among them; `could` also leaves out a note that would rub beside a reserved rub.
+
+  **Proof:** RED test — `src/systems/chordSweep.test.ts`: a fixture row `C G E D A B A D` with `tones[5]` false and
+  `reserved: [5]` after `vi7`'s `G D B` passes `back` and `passing` and its slot 5 reads `reserved`; today `slotReasons`
+  gives `passing tone` and `backFault` lists slot 5 picked with no colour left out, so the RED is the reason, then the
+  checks on a row that rubs twice.
+
+  **Acceptance criteria:**
+  - [ ] `slotReasons` reads `reserved` on a reserved slot whatever its note (a passing tone, or the second colour at
+        one colour), and as today on every other slot; `sweepSong` carries `reserved` from `songOf`'s chords.
+  - [ ] `back`: a reserved slot playing a non-colour while a colour is left out is no fault; a picked slot doing the
+        same still is (the existing fixtures pass unmodified).
+  - [ ] `passing`: a reserved second colour at one colour (a recipe tone marked false) is no fault; two reserved rubs
+        are no fault; a reserved rub beside an unreserved rub is one; two unreserved rubs still are (the existing
+        fixture).
+  - [ ] The grid test (line 838, `sweepChecks` over the 121 worlds, none) passes unmodified: no chord is reserved yet.
+
+  **Mutants:** give `reserved` to every slot of a chord that has a reserve (the unreserved slots misread: fails);
+  count a reserved slot as picked in `backFault` (fails); count a reserved rub among the unreserved (two reserved rubs
+  fail: fails); excuse every false slot from "own tones marked passing" (a picked own tone marked false passes: the
+  existing fixture fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/systems/chordSweep.test.ts` passes.
+
+  **Dependencies:** Task 1.
+
+  **Files:** `src/systems/chordSweep.ts`, `src/systems/chordSweepChecks.ts`, `src/systems/chordSweep.test.ts`
+
+  **Estimated scope:** M (two modules and a test; the rules are small, the fixtures several)
+
+- [ ] **Task 9: the chord sweep's `reserved` tally and its line**
+
+  **Description:** `src/systems/chordSweepTallies.ts`: `BackTally` gains `reserved` (back slots reserved, over every
+  chord) and `could` and `held` count unreserved slots only (a reserved slot neither keeps nor picks, so the keep's
+  share is read on the slots it could move). `src/systems/chordSweepReport.ts`'s back-slots line names it: `Back slots:
+  N, R reserved; of the C unreserved whose note before the chord has, H play it again (p %).` (spec §5.2: "the tallies
+  say how many back slots moved").
+
+  **Proof:** RED test — `src/systems/chordSweep.test.ts`: `sweepTallies` on the Task 38a fixture with its `I`'s slot 5
+  reserved gives `backs.reserved: 1` and `could: 12` (the reserved slot no longer could); `reserved` is not a key today.
+
+  **Acceptance criteria:**
+  - [ ] `backs` is `{ slots: 15, reserved: 0, could: 13, held: 2 }` on the clean fixture (today's numbers and a zero) and
+        `{ slots: 15, reserved: 1, could: 12, held: … }` with one reserved slot whose note before the chord has.
+  - [ ] `formatSweep` prints the line with the reserved count; the existing printed-line expectation (line 1475) is
+        updated to the new wording.
+
+  **Mutants:** count a reserved slot in `could` (fails); print `reserved` from `slots` (fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/systems/chordSweep.test.ts` passes.
+
+  **Dependencies:** Task 8.
+
+  **Files:** `src/systems/chordSweepTallies.ts`, `src/systems/chordSweepReport.ts`, `src/systems/chordSweep.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 10: `songOf` writes the song's tunes first and hands each section its needs (the switch)**
+
+  **Description:** `songFrom` in `src/engine/songForm.ts` (spec §1.6, "Where the needs come from"): after the pinned
+  types are laid over `walked`, `tunesFor(where, written)` with each tune type's walked written progression, for the
+  types `shape.sections` holds; then every `sectionOf(...)` call, the ending chorus's included, is handed
+  `sectionNeeds(section, tunes, writtenByType, beforeType)` with the section's colours from `coloursOf(own, dials[i].band)`
+  and, for an outro, the shape's section before it. From this commit every sung section of every song changes in its
+  back slots; the walks, keys, passes, joins and the tunes themselves do not (their streams are untouched). The three
+  grid tests that re-voice chords (songForm.test.ts lines 290 to 342, 679 to 702) hand `voiceChord` the reserve read
+  off `chord.reserved` (its slots' pitch classes in slot order); the keep-ratio test (704 to 726) counts unreserved
+  slots. Open Questions 2 and 8 record the two re-aims.
+
+  **Proof:** RED test — new `src/engine/songForm.worlds.test.ts` (the `*.worlds.test.ts` shape): over the 121 sim
+  worlds and the three presets, for every section `sectionTune` says sings, `ideaOnChords` reads every paper note of
+  every letter of its form (none dropped); today 62.6 % of between notes and no core note are dropped, so the
+  between notes make it RED.
+
+  **Acceptance criteria:**
+  - [ ] Over the worlds: every sung section's every paper note is read (a between note included); every connector's,
+        own-walk intro's and own-walk outro's chord carries no `reserved`; each sung section's reserved slots' pitch
+        classes equal, chord by chord, `sectionNeeds` of `songTunes(worldKey, place, song)`'s tunes for it (§1.6, §5.1:
+        "songOf's tunes equal songTunes's").
+  - [ ] A pinned progression's sections (`pin=verse:C:I-IV-V-I`) are reserved from the pinned progression's tune, as
+        `songTunes` writes it (§1.6).
+  - [ ] Deterministic: `songOf` twice gives deep-equal songs; `songOf('12:68', n)`'s labels (line 350) are unchanged:
+        no walk, key or pass moved (§5.4).
+  - [ ] The re-aimed grid tests pass with the reserve handed back and unreserved slots counted; the cycle's
+        never-settling share (`plain / firsts < 0.03`, line 701) is read, and a move past the bound is reported, not
+        re-tuned (the TDD rule).
+
+  **Mutants:** write the tunes before the pinned override (a pinned section's needs are the walk's: the pin criterion
+  fails); hand the ending chorus no needs (its notes unsung: fails); hand the intro the chorus's needs at two colours
+  (its second colour unsung at one: fails); hand the outro its last chord's needs (its `reserved` on the last chord:
+  the equality with `sectionNeeds` fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/songForm.worlds.test.ts src/engine/songForm.test.ts src/systems/chordSweep.test.ts src/systems/tuneSweep.test.ts src/engine/songSingers.test.ts` passes: the chord sweep's grid checks hold with Task 8's reading; the tune sweep's grid counts (`step B` 88, `window B` 87) do not move, since no tune did.
+  - [ ] Before committing, `grep -rln "vi.mock(.*songSingers\|vi.mock(.*songWalks" src` and run those files: `songForm.ts` now calls two more functions of `songSingers.ts` at build time (the memory's blast-radius rule).
+
+  **Dependencies:** Tasks 5, 7, 9.
+
+  **Files:** `src/engine/songForm.ts`, `src/engine/songForm.test.ts`, `src/engine/songForm.worlds.test.ts`
+
+  **Estimated scope:** M (one function in the form, one new worlds test, three re-aims in an old one)
+
+### Checkpoint B: The switch
+- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (the full suite: the first commit that moves every world; any pre-existing unrelated failure named here).
+- [ ] The never-settling share and the keep ratio as read at Task 10, written in Results.
+- [ ] Reviewed with Crawford before Phase 4.
+
+---
+
+### Phase 4: The tune sweep's tallies, the runs, the docs
+
+- [ ] **Task 11: the tune sweep's `reserved` and `unsung` tallies**
+
+  **Description:** `src/systems/tuneSweep.ts` (spec §1.9, "reserved"): `TuneSweepSectionRead` gains `reserved`, read
+  off the section's chords: each chord's reserved count (0 to 3), the chords with two reserved slots that rub (by
+  `rubsOn` against the chord's other notes, as `chordSweepChecks` reads a rub), and the reserved slots whose note is
+  the second colour at one colour (`chordTones`' fifth, `section.colours === 1`). `src/systems/tuneSweepReport.ts`:
+  `TuneTallies` gains `reserved: { byCount: Record<0|1|2|3, number>; slots: number; of: number; twoRubs: number;
+  secondColour: number }` over the sung sections, and `unsung`, the count of every section line's `unsung` list; two
+  lines: `Reserved slots: … a chord (0: n, 1: n, 2: n, 3: n); R of S back slots in sung sections (p %); chords with two
+  reserved rubs n; second colours at one colour n.` and `Unsung written notes: n.`
+
+  **Proof:** RED test — `src/systems/tuneSweep.test.ts`: on a fixture section whose chord 0 carries `reserved: [5, 6]`,
+  `sectionRead(...).reserved.byChord[0]` is 2; the field does not exist.
+
+  **Acceptance criteria:**
+  - [ ] The counts on fixtures: a chord with none, one, two; two reserved rubs counted once a chord; a reserved second
+        colour at one colour counted, at two colours not (§1.9).
+  - [ ] `tuneTallies` sums over the sung sections only (a section with no `read` adds nothing) and `unsung` sums the
+        lists; `formatTuneSweep` prints both lines; the fixture world's tallies expectation (line 892) gains the two
+        keys.
+  - [ ] The grid test (line 825) gains: `unsung` is 0 over the 121 worlds (the slot check's "none", §5.2).
+
+  **Mutants:** count a section with no `read` in `of` (the fixture world's share fails); count a rub against the
+  reserved pair only (fails); print `of` as the reserved count (fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/systems/tuneSweep.test.ts` passes.
+
+  **Dependencies:** Task 10.
+
+  **Files:** `src/systems/tuneSweep.ts`, `src/systems/tuneSweepReport.ts`, `src/systems/tuneSweep.test.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 12: the runs after `reserve`**
+
+  **Description:** `npm run sketch:tunes` and `npm run sketch:chords` (spec §5.2), their output read and the numbers
+  written into this file's Results: the between tally (expected about every marked note filled; the sus case, Open
+  Question 3), the `slot` check (none), the new `reserved` tally and `unsung` (0); the chord sweep's `back` and
+  `passing` checks (none failed) and its back-slots line; the harness's cost table ("a song's three tunes written
+  cold" beside `songOf` cold, as today; `songOf` now carries the writing, so its row moves: reported, no bar, §1.10).
+  No code changes; the harness prints the tallies' tail already.
+
+  **Proof:** Read — the two output files (`scripts/sketch/out/tune-sweep.md`, `scripts/sketch/out/chord-sweep.md`) and
+  the console tables, the numbers copied into Results with the commit they were read on. No test file.
+
+  **Acceptance criteria:**
+  - [ ] Results holds: between filled share; `slot` faults (expected none); `reserved` by count and share; `unsung`;
+        the chord sweep's failed checks (expected none) and back-slots line; the cost rows (§5.2).
+  - [ ] Any check that fails is read and either struck here with its reason or listed for him at Checkpoint C.
+
+  **Verification:**
+  - [ ] The two runs complete; `npm run build:types`, `npm run lint` clean (nothing changed).
+
+  **Dependencies:** Task 11.
+
+  **Files:** `docs/tasks/THE_PITCH_WALK.md` (Results)
+
+  **Estimated scope:** XS (a run and a read)
+
+- [ ] **Task 13: HARMONY_SYSTEM.md's back slots, the chord grammar sheet, roadmap 104**
+
+  **Description:** `docs/HARMONY_SYSTEM.md`, "The back slots": the reserved slot first (the rule in one line, the
+  spelling and the mark, the second colour at one colour, two rubs, the pairs that do not shift, the field on the
+  chord), then kept and picked as written, and the numbers from Task 12's run beside Task 40's; its API list gains
+  `voiceChord`'s seventh argument. `docs/reference/CHORD_GRAMMAR_SHEET.md`, "How a role becomes a chord": the back
+  slots' order (reserved, kept, picked) and a strike row for the reserve (a rule, `tuneMaker.ts`'s `tuneNeeds` or
+  `voiceChord`, its test RED first); "Reading the sweep": the `reserved` reason and the back-slots line. `docs/todo/roadmap.md`
+  104: the status line (slice 1 built, on its branch). Every name spot-checked against the shipped code, not this
+  plan.
+
+  **Proof:** Read — human review of the three files against the code. No test file.
+
+  **Acceptance criteria:**
+  - [ ] Every function, field, constant and number named exists as written in the shipped source; the chord
+        example rows (`C G E D A D A F`) still hold with no reserve.
+
+  **Verification:**
+  - [ ] Manual review; `npm run build:types`, `npm run lint` clean (docs only).
+
+  **Dependencies:** Tasks 10, 12.
+
+  **Files:** `docs/HARMONY_SYSTEM.md`, `docs/reference/CHORD_GRAMMAR_SHEET.md`, `docs/todo/roadmap.md`
+
+  **Estimated scope:** S (docs only)
+
+### Checkpoint C: The reserve PR (stop)
+- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [ ] Results holds Task 12's numbers; the docs read against the code.
+- [ ] **His:** the Melody Logic guardrail's sentence on a chord's inputs extended in CLAUDE.md, in his words, before the merge (spec §3, §6). Not a task here; the Copilot file is a pointer.
+- [ ] **His:** the review (the review skill before it opens), the PR, the merge. The build stops here until `main` has it.
+
+---
+
+### Phase 5: The paper note on the step scale (`feature/pitch-walk` from `main`)
+
+- [ ] **Task 14: `stepDegrees`, `nearestStep`, `stepsBetween`**
+
+  **Description:** `src/engine/tuneMaker.ts` (spec §1.3, §4): `stepDegrees(scale, height, n)` the note `n` steps up
+  (negative, down) from `height` on `scale` laid octave on octave, from a note off the scale the first scale note that
+  way, at 0 `height`; `nearestStep(scale, height)` the scale note nearest `height`, a tie to the lower;
+  `stepsBetween(scale, from, to)` the steps from `from` to `to`, signed, a note off the scale counted from its nearest.
+  Generic over any pitch-class list (Open Question 5): on `stepScale`'s list they are the walk's, on `coreTones`' the
+  rungs. The three rung functions stay until Task 16 moves their callers.
+
+  **Proof:** RED test — `src/engine/tuneMaker.test.ts`: `stepDegrees(stepScale('I', 'C'), 4, 1)` is 5 (E to F); the
+  export does not exist.
+
+  **Acceptance criteria:**
+  - [ ] On `I` in C: a step up from E is F, down is D; from B up is C an octave higher (11 to 12); three steps from C is
+        F; 0 is itself; on `Isus` in C a step up from D is F (§1.3, §5.1).
+  - [ ] `nearestStep` from a note off a borrowed chord's scale (C♯ on `bVII` in C) is the nearer of C and D, the lower
+        on a tie; `stepsBetween` counts from the nearest, signed.
+  - [ ] On a core-tone list the three give what `stepRungs`, `nearestCore` and `rungsBetween` give on the same inputs
+        (a parity test over the rung tests' cases, so Task 16 can swap them).
+
+  **Mutants:** tie to the higher (fails); count a note off the scale from the scale's root (fails); step by semitones
+  (fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tuneMaker.test.ts` passes.
+
+  **Dependencies:** None (Task 3 is on `main`).
+
+  **Files:** `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 15: the readers read heights and windows through the maker (a refactor)**
+
+  **Description:** `src/engine/tuneMaker.ts` exports `framesOf(written)` (today `coresOf`'s answer: the list a note's
+  height is read on, a chord), `tuneWindowOf(tune, frames)` (the tune's whole window exactly as `octaveShift` works it
+  out today: from `TUNE_WINDOW.under` under the lower of the two first notes to `TUNE_WINDOW.over` over the higher) and
+  `ideaWindowOf(tune, letter, frames)` (an idea's window exactly as the sweep's `window` check works it out today: from
+  `under` under its first sounded note to `over` over it). `src/engine/tuneBars.ts` (`readOn`, `busyChanges`,
+  `tuneChanges`, `octaveShift`, `tuneBar`, `counterBar`) and `src/systems/tuneSweep.ts` (`aFirstShift`, `ideaRow`,
+  `sectionRead`, the `window` and `step` checks) call them in place of `coresOf` and `TUNE_WINDOW`; neither imports
+  `TUNE_WINDOW` after. No behaviour moves.
+
+  **Proof:** None RED: a refactor with no behaviour. Its proof is the existing tests of `tuneBars.ts`, `songSingers.ts`
+  and the tune sweep passing unmodified (`src/engine/tuneMaker.test.ts`, `src/engine/songSingers.test.ts`,
+  `src/systems/tuneSweep.test.ts`), the grid counts (`step B` 88, `window B` 87) included.
+
+  **Acceptance criteria:**
+  - [ ] No reader names `coresOf` or `TUNE_WINDOW`; `grep -n "coresOf\|TUNE_WINDOW" src/engine/tuneBars.ts src/systems/tuneSweep.ts` is empty (a check at review, not a test: CLAUDE.md's "tests exercise code, not text").
+  - [ ] Every existing test passes unmodified; the sweep on Kryndara prints the same page as before the commit (a
+        diff of `scripts/sketch/out/tune-sweep.md` run before and after, named in the commit).
+
+  **Mutants:** none new; a slip in `tuneWindowOf`'s arithmetic fails the octave tests (lines 1285 to 1347), a slip in
+  `ideaWindowOf` moves the grid's `window B` count.
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes unmodified; `npm run sketch:tunes` diff empty.
+
+  **Dependencies:** None.
+
+  **Files:** `src/engine/tuneMaker.ts`, `src/engine/tuneBars.ts`, `src/systems/tuneSweep.ts` (no `*.test.ts`)
+
+  **Estimated scope:** S (three files, no rule moves)
+
+- [ ] **Task 16: `TuneNote.tone` as a degree; the rungs struck**
+
+  **Description:** `src/engine/tuneMaker.ts` (spec §1.3, §4): `TuneNote.tone` becomes `{ degree: number; octave:
+  number }`, a place in its chord's step scale (0 the root, up to 6) and the note name's own octave; `framesOf` returns
+  each chord's `stepScale`; `heightOf(note, scale)` is `scale[degree] + 12 × octave`; `toneAt(scale, height)` gives the
+  degree. The maker's writers (`ideaBody`, `landingsOf`, `markBetween`'s neighbours, `spanOf`, `peakOf`, `writeTune`'s
+  fix-up, `relanded`, `counterOf`) read heights on the frames and write degrees; their rules do not move, so every note
+  they write is still a core tone by pitch, now spelt as a degree. `ideaBody`'s ladder calls become `stepDegrees`,
+  `nearestStep` and `stepsBetween` on `coreTones` (the rules unchanged), and `counterOf`'s too; `stepRungs`,
+  `nearestCore` and `rungsBetween` are struck, and `coresOf` with them if no caller is left (`counterOf`'s `cores`
+  parameter becomes `frames`, and it reads `coreTones(role, key)` for its ladder). `src/systems/tuneSweep.ts`: the air
+  landing's tone reads the pitch class against the chord's fifth, not `tone.place`; the `step` check calls
+  `stepsBetween` on `coreTones`. `src/engine/tuneBars.ts`'s `counterBar` hands `framesOf`'s frames. The fixtures in
+  `tuneMaker.test.ts` and `tuneSweep.test.ts` are restated: each `place` becomes the tone's degree in its chord's step
+  scale (on `I` in C: root 0, fifth 4, third 2, ninth 1; on `vi7`: root 0, fifth 4, third 2, seventh 6; and so on), the
+  heights unchanged.
+
+  **Proof:** RED test — `src/engine/tuneMaker.test.ts`: `writeIdea(VERSE, 'walk', alea('seed')).notes[0].tone` has a
+  `degree` key and no `place`; today it has `place`.
+
+  **Acceptance criteria:**
+  - [ ] Parity: every existing test of `tuneMaker.test.ts`, `songSingers.test.ts` and `tuneSweep.test.ts` passes with
+        its fixtures' tones restated as degrees and nothing else changed; the sweep's page on Kryndara is the same as
+        before (the Task 15 diff again); the grid counts hold (§1.3: the pitches do not move in this commit).
+  - [ ] `heightOf` on a degree note gives the pitch the place gave: a test on `I` in C and on `bVII` in C (a borrowed
+        scale), both octaves.
+  - [ ] `counterOf`'s notes are degrees of their chord's step scale and still core tones by pitch (its "every note is a
+        core tone" test, unmodified in rule).
+  - [ ] `stepRungs`, `nearestCore`, `rungsBetween` are no longer exported (`build:types` fails on a leftover import).
+
+  **Mutants:** index the degree into the core tones (every height off: fails); keep the air landing's tone by place
+  (the sweep's `fifth`/`colour` word wrong: fails); strike `coresOf` while `counterBar` still hands cores (type error).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes; `npm run sketch:tunes` diff empty.
+
+  **Dependencies:** Tasks 14, 15.
+
+  **Files:** `src/engine/tuneMaker.ts`, `src/engine/tuneBars.ts`, `src/systems/tuneSweep.ts`, `src/engine/tuneMaker.test.ts`, `src/systems/tuneSweep.test.ts`
+
+  **Estimated scope:** M (a type and its frame across three modules; the fixture restatement is mechanical)
+
+### Checkpoint D: The paper note
+- [ ] `npm run build:types`, `npm run lint` clean; `npm test` green; the sweep's page unchanged since Checkpoint C's `main`.
+- [ ] Reviewed with Crawford before Phase 6.
+
+---
+
+### Phase 6: The between note struck (his, Q5)
+
+- [ ] **Task 17: the writers struck**
+
+  **Description:** `src/engine/tuneMaker.ts`: `markBetween` struck, `tryIdea` hands the body straight to the landings;
+  `counterOf`'s two between clauses struck (a between note was "a note the tune starts" in rule 2 and a bound in rule
+  3's `lowestIn`). `src/engine/tuneBars.ts`: `busyChanges`' `between` kind struck (a busy change is a strike alone,
+  `BusyChange.kind` goes with it), `developed`'s between branch with it. `src/constants/index.ts`: `TUNE_BETWEEN_ODDS`,
+  `TUNE_BETWEEN_GAP_MIN`, `TUNE_BETWEEN_FROM_SLOTS` struck. The fields `TuneNote.between` and `ReadNote.between` stay
+  for two commits, never set (Task 19 strikes them). Every tune changes: the between draws leave the idea's stream, and
+  the flat redraw's `rand` position with them.
+
+  **Proof:** RED test — `src/engine/tuneMaker.test.ts`: over 500 seeds on `I vi7 IV V`, no note of `writeIdea`'s has
+  `between`; today Task 5's tests find them.
+
+  **Acceptance criteria:**
+  - [ ] No paper note is a between note over 500 seeds and three progressions; `writeIdea` takes no draw between the
+        body and the landings (a counting `rand`) (§1.4, "today's rule 7 is struck").
+  - [ ] `tuneChanges(tune, letter, written).busy` counts the strikes alone (a fixture with a long note and a leap: the
+        between place no longer counts); a busy position never adds a between note (§1.7).
+  - [ ] `counterOf` on a fixture with no between note gives the line it gave before (the existing tests, their
+        between cases removed) (§1.7).
+  - [ ] Task 5's between tests and Task 11's between-tier busy tests are removed; the rest of their describes pass.
+
+  **Mutants:** leave one between draw in (`rand` count fails); leave the `between` kind in `busyChanges` (the count
+  fails); leave `lowestIn`'s between clause in (dead code: the review's find, not a test's; the TDD rule's "delete the
+  code").
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes. The sweep's grid counts move with the tunes, so this task re-aims the pinned count: the six by-construction checks held at none, the rest read by the run until Task 27 (Open Question 1).
+
+  **Dependencies:** Task 16.
+
+  **Files:** `src/constants/index.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneBars.ts`, `src/engine/tuneMaker.test.ts`, `src/systems/tuneSweep.test.ts`
+
+  **Estimated scope:** M (deletions in three modules; the grid test's first re-aim)
+
+- [ ] **Task 18: the sweep's between struck**
+
+  **Description:** `src/systems/tuneSweep.ts`: the `between` check and its `TuneCheck` member; `TunePosition`'s
+  `between` kind; `TuneSweepNote.between`; `TuneSweepEvent.written.between`; `sectionRead`'s between count and
+  `ideaRow`'s `heard`. `src/systems/tuneSweepReport.ts`: the `between` tally, its line, the section line's "between
+  notes n marked, n filled" words, `positionText`'s bracket case, `soundingOf`'s between branch. The fixtures'
+  `between(...)` notes go.
+
+  **Proof:** RED test — `src/systems/tuneSweep.test.ts`: `TUNE_CHECKS` has ten entries and no `between`; today eleven.
+
+  **Acceptance criteria:**
+  - [ ] `TUNE_CHECKS` is the ten in order; `tuneChecks` on the fixture lists no `between`; the "checks come in order"
+        test holds (§1.9).
+  - [ ] A section's line reads `n verse · sings the verse: a a B · sung by main` with no between words; the tallies
+        print no between line and `tuneTallies` has no `between` key (§1.9).
+  - [ ] The grid test's `marked`/`filled` sums go; `slot` and `bars` still none.
+
+  **Mutants:** leave the check in the list (fails); print the section line with the old words (fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/systems/tuneSweep.test.ts` passes.
+
+  **Dependencies:** Task 17.
+
+  **Files:** `src/systems/tuneSweep.ts`, `src/systems/tuneSweepReport.ts`, `src/systems/tuneSweep.test.ts`
+
+  **Estimated scope:** M (deletions across the rows, the checks, the tallies and the report)
+
+- [ ] **Task 19: the fields and the reader's branch struck**
+
+  **Description:** `src/engine/tuneMaker.ts`: `TuneNote.between` struck, `tone` required (`heightOf` throws no more,
+  `sounded` is every note), the header's "between notes among them" words. `src/engine/tuneBars.ts`:
+  `ReadNote.between` struck; `readOn`'s between branch (a degree note is the first slot of its chord holding its pitch
+  class; a note no slot holds is left unsung, the guard of §1.7); `calmChanges`' between tier. `songSingers.test.ts`
+  line 401's `!r.between` goes.
+
+  **Proof:** RED test — `src/engine/tuneMaker.test.ts`: `sounded(idea).length` equals `idea.notes.length + 2` on every
+  idea over 200 seeds, and `TuneNote` has no `between` key (`build:types` on a fixture that sets it); today `sounded`
+  filters.
+
+  **Acceptance criteria:**
+  - [ ] `readOn` reads a degree note to the first slot of its chord holding its pitch class, in its octave; a note no
+        slot holds is left out and the note before does not stretch (the guard, not a rule: §1.7); the existing
+        `ideaOnChords` tests for core notes pass unmodified.
+  - [ ] `calmChanges` ties the notes off a quarter, then the second and fourth quarters, nothing else; `tuneChanges`'
+        calm count on the fixture falls by its between count (§1.7).
+  - [ ] `build:types` rejects `between: true` on a `TuneNote` or a `ReadNote`.
+
+  **Mutants:** leave the stretch of the note before in `readOn` (a note left unsung lengthens its neighbour: fails);
+  leave the between tier in `calmChanges` (the count fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes.
+
+  **Dependencies:** Task 18.
+
+  **Files:** `src/engine/tuneMaker.ts`, `src/engine/tuneBars.ts`, `src/engine/tuneMaker.test.ts`, `src/engine/songSingers.test.ts`
+
+  **Estimated scope:** S
+
+### Checkpoint E: No between note
+- [ ] `npm run build:types`, `npm run lint` clean; `npm test` green; `grep -rn "between" src/engine/tuneMaker.ts src/engine/tuneBars.ts src/systems/tuneSweep*.ts` finds only English (a review check, not a test).
+- [ ] Reviewed with Crawford before Phase 7.
+
+---
+
+### Phase 7: The idea rewritten
+
+- [ ] **Task 20: the one window**
+
+  **Description:** `src/constants/index.ts` (spec §1.4 rule 4, §7.1): `TUNE_WINDOW = { behind: 4, ahead: 15 }`,
+  `TUNE_A_HEADROOM = 2`; `TUNE_SPAN_MAX` struck. `src/engine/tuneMaker.ts`: `tuneWindow(aFirst, direction)` is the one
+  window, `behind` against the direction and `ahead` its way (up, until Task 23 gives an idea a kind), for A, B and
+  both landings; `ideaWindow` struck; `ideaBody`, `landingsOf`, `relanded`, `writeTune` take the one window, A's top
+  less `TUNE_A_HEADROOM` where B is its own figure (from Task 26 the swap draw decides; until then always); B's cap is
+  the window itself. `tuneWindowOf` and `ideaWindowOf` both give the one window (A's less the headroom). The
+  `tuneTables.test.ts` rows that read `TUNE_WINDOW.under`/`.over` read `behind`/`ahead` (Open Question 4). The sweep's
+  grid test is re-aimed here if Task 17 did not already: the six by-construction checks at none, the other four read by
+  the run until Task 27 (Open Question 1).
+
+  **Proof:** RED test — `src/engine/tuneMaker.test.ts`: over 500 seeds on three progressions no note of A, B or any
+  landing is under A's first note − 4 or over A's first note + 15, and no note of A is over + 13; today B climbs to + 17.
+
+  **Acceptance criteria:**
+  - [ ] The window criterion above; A keeps the headroom; B may use the top (a fixture whose B is drawn to the top)
+        (§1.4 rule 4, §5.1).
+  - [ ] `octaveShift` on the one window: a tune of nineteen semitones always fits `TUNE_OCTAVES` with A's first note
+        in octave 4 (the Task 10 octave tests, their window arithmetic now the one window; "a tune of two octaves"
+        words become nineteen semitones) (§1.5).
+  - [ ] `relanded` lands both ideas inside the one window (its test, updated).
+  - [ ] `TUNE_SPAN_MAX` is gone (`build:types` on a leftover import).
+
+  **Mutants:** window B from its own first note (fails the first criterion on a lifted B); forget the headroom (A at
+  the top: fails); keep two windows in `octaveShift` (the fit test fails on a tune B pushes wide).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/data/tuneTables.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes.
+
+  **Dependencies:** Task 19.
+
+  **Files:** `src/constants/index.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`, `src/data/tuneTables.test.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 21: the ladder is the step scale: the figure, the figure again, the climb in steps**
+
+  **Description:** `ideaBody` in `src/engine/tuneMaker.ts` (spec §1.3, §1.4 rules 5 and 6): every move is counted on
+  the chord's step scale (`framesOf`), not its core tones. `MOVES` are steps (one down, the same, one up, a skip down, a
+  skip up); `TUNE_MOVE_ODDS.figure` takes the spec's row (0.35, 0.1, 0.35, 0.1, 0.1); the figure's first move is a
+  step against the direction (down, until Task 23), no draw; after a skip the next move is a step back, no draw (today's
+  one back after two, now in steps); the same note never sounds three times running (a step the direction's way). The
+  figure again starts on `nearestStep` of the chord's scale to the figure's first note (a tie to the lower): on a chord
+  the key owns the same notes, on a borrowed one the same steps. Today's climb stays for one commit, read in steps on
+  `TUNE_MOVE_ODDS.climb`, so the second phrase has a rule (Task 23 strikes it). The window turn stays (a move that
+  would leave goes the other way).
+
+  **Proof:** RED test — `src/engine/tuneMaker.test.ts`: on `I IV` in C with draws that make the figure E F G F (steps),
+  the second statement on IV is F G A G; today's rungs give E G C G.
+
+  **Acceptance criteria:**
+  - [ ] The figure: its first move a step against the direction; every move a step, a repeat, or a skip followed by a
+        step back; no note three times running; every note a degree of the chord's step scale (over 500 seeds) (§1.4
+        rule 5).
+  - [ ] The figure again on `I IV` in C: the same notes; on `I bVII` in C: the same steps on B♭'s scale, F→E♭ where the
+        scale moves (§1.4 rule 6, §5.1).
+  - [ ] The half close trims as today (the existing test unmodified).
+  - [ ] `TUNE_MOVE_ODDS.figure`'s draw at 0.4 is the same note (the odds' order holds; the existing draw test
+        re-numbered).
+
+  **Mutants:** draw the first move (a counting `rand` fails); pay a skip back with a draw (fails); start the figure
+  again on the nearest core tone (the `I IV` criterion gives E not F: fails); count steps on the core tones (fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/data/tuneTables.test.ts` passes.
+
+  **Dependencies:** Task 20.
+
+  **Files:** `src/constants/index.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 22: two cells an idea**
+
+  **Description:** `src/engine/tuneMaker.ts` (spec §1.4 rule 1, §1.5): `tuneCells(stream, taken)` takes five draws
+  (Architecture Decisions, "The cells' draws") and gives `{ family, A: { busy, plain }, B: { busy, plain } }`, the
+  busier of each pair busy, the second of each pair from the cells of another count; `Idea.cells: { busy, plain }`
+  replaces `Idea.cell`; `ideaBody` takes the two and plays the busy cell in the first phrase and, until Task 23, the
+  busy cell in the second too. `src/engine/songSingers.ts`: the `taken` chain pushes `tune.A.cells.busy`.
+  `src/systems/tuneSweep.ts`: the row's `cell` reads `cells.busy` for now (Task 28 gives the row both and the kind).
+  Fixtures in `tuneSweep.test.ts` carry `cells`.
+
+  **Proof:** RED test — `src/engine/tuneMaker.test.ts`: `tuneCells('s').A` has `busy` and `plain` of different counts;
+  today `A` is one name.
+
+  **Acceptance criteria:**
+  - [ ] Over 500 streams: A's two cells differ in count, the busier first; B's likewise; B's busy is never A's busy;
+        A's busy and plain are none of `taken`; five draws whatever `taken` holds (a counting `rand`); the family never
+        moves with `taken` (§1.4 rule 1, §1.5).
+  - [ ] The `alike` check and `songTunes`' chain read A's busy cell: a song's three A busy cells differ (the existing
+        chain test, re-aimed).
+  - [ ] A statement in a cell of n notes plays n − 1 moves (the plain cell, shorter, plays the figure cut; §1.4).
+
+  **Mutants:** pick the second cell from every other cell (a same-count pair: fails); chain `taken` on the plain cell
+  (fails); let B's busy be A's (fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes.
+
+  **Dependencies:** Task 21.
+
+  **Files:** `src/engine/tuneMaker.ts`, `src/engine/songSingers.ts`, `src/systems/tuneSweep.ts`, `src/engine/tuneMaker.test.ts`, `src/systems/tuneSweep.test.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 23: the kind and the second half; the climb struck**
+
+  **Description:** `src/constants/index.ts` (spec §1.4 rules 3 to 7, §7.1): `TUNE_KIND_ODDS` (moved up 0.35, moved
+  down 0.15, again 0.25, inverted 0.25; his), `TUNE_LEAP_STEPS = { fourth: 3, fifth: 4 }`, `TUNE_LEAP_ODDS = { fourth:
+  0.8 }`, `TUNE_AGAIN_SAME_ODDS = 0.5`; `TUNE_MOVE_ODDS` one row (the figure's), `.climb` struck. `src/engine/tuneMaker.ts`:
+  `Idea.kind: 'up' | 'down' | 'again' | 'inverted'`, one draw after the first note; the direction (down for `down`,
+  else up) sets the window's sides, the figure's first move and the chain; the figure is drawn inside the window less
+  the chain's reach for its kind (the shift and a step for moved, a step for again, nothing for inverted), measured on
+  the first chord's scale, so no statement turns; in a falling idea each first-phrase chord starts a step lower than
+  the one before. The second phrase plays the plain cell with the figure's moves cut to it, from the start its kind
+  gives: **moved**, the figure's first note shifted `TUNE_LEAP_STEPS` steps the direction's way (one draw on
+  `TUNE_LEAP_ODDS.fourth`), a second chord a step further; **again**, the same note under `TUNE_AGAIN_SAME_ODDS` (its
+  nearest scale note on a borrowed chord) else the chord's core tone nearest the figure's first (a tie to the lower),
+  a second chord the same; **inverted**, from the figure's first note, every move the other way. This is one rule
+  (rule 7) with three arms; its arms cannot land apart without a fake. The `tuneTables.test.ts` climb rows go; the
+  move-odds row test reads the one row.
+
+  **Proof:** RED test — `src/engine/tuneMaker.test.ts`: with the kind draw under 0.35 on `I IV V I` in C and a shift
+  draw under 0.8, the second phrase's first note is three steps over the figure's first note on V's scale; today the
+  climb draws it.
+
+  **Acceptance criteria:**
+  - [ ] The kind is drawn on `TUNE_KIND_ODDS` in its order (draws at 0.1, 0.4, 0.6, 0.9 give up, down, again,
+        inverted); the direction is down for `down` only; the window sits 4 against and 15 along the direction (§1.4
+        rules 3, 4).
+  - [ ] Moved: the start is 3 steps over (or under) the figure's first note on the chord's scale under a draw below
+        0.8, 4 at or over it; the plain cell plays the figure's first n − 1 moves; a second chord starts a step further;
+        the heard leap is paid back by the statement's first move, a step the other way (§1.4 rule 7).
+  - [ ] Again: the same note under 0.5, else the nearest core tone; a second chord repeats it. Inverted: each move the
+        figure's reversed, from the figure's first note (§1.4 rule 7).
+  - [ ] Over 500 seeds and three progressions: no statement turns (every note inside the window with no move
+        reversed by it: a counting check on `moveFrom`'s turn); a falling idea's first-phrase starts fall a step a
+        chord; the same note never three times running (§1.4 rules 5, 6).
+
+  **Mutants:** draw the chain's step (a counting `rand` fails); measure the shift from the last note before the half
+  close instead of the figure's first (the start criterion fails); forget the reach (a figure drawn to the top turns
+  on the moved statement: the no-turn count fails); invert from the shifted note (fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/data/tuneTables.test.ts` passes.
+
+  **Dependencies:** Tasks 20, 21, 22.
+
+  **Files:** `src/constants/index.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`, `src/data/tuneTables.test.ts`
+
+  **Estimated scope:** M (four files; the heart of the rewrite, kept to one rule)
+
+- [ ] **Task 24: the variation**
+
+  **Description:** `src/constants/index.ts`: `TUNE_VARY_ODDS = { last: 0.5 }`. `src/engine/tuneMaker.ts` (spec §1.4
+  rule 8): the body's last statement has one note changed. Under `again`, its highest note (the first where two tie)
+  moves a step up, no draw. Under every other kind, two draws: under `TUNE_VARY_ODDS.last` its last note moves one step
+  the way the figure's own last move went (the direction's way where that move was none); else one note between its
+  first and its last, picked evenly, moves one step the direction's way. A changed note that would leave the window
+  goes the other way. One note of one statement, never a new shape.
+
+  **Proof:** RED test — `src/engine/tuneMaker.test.ts`: under `up` with the two draws 0.2 and any, the last statement's
+  last note differs from the kind's statement by one step up and every other note is the kind's; today none differs.
+
+  **Acceptance criteria:**
+  - [ ] Exactly one note of the last statement differs from the kind's statement, by one step, over 500 seeds (§1.4
+        rule 8, §5.1).
+  - [ ] Under `last` the last note, the way the figure's last move went; else an inner note, the direction's way;
+        under `again` the highest note up, no draw (a counting `rand`); a one-note plain cell changes its one note
+        (the inner pick has no room: the last).
+  - [ ] A change that would leave the window goes the other way (a fixture at the top).
+
+  **Mutants:** change two notes (fails); draw under `again` (fails); move the top note down (fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tuneMaker.test.ts` passes.
+
+  **Dependencies:** Task 23.
+
+  **Files:** `src/constants/index.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 25: B its own figure: the first note, the high point by redraw, `low`; the fix-up struck**
+
+  **Description:** `writeTune` in `src/engine/tuneMaker.ts` (spec §1.5): B is written by the same rules on B's stream
+  with its own two cells, kind and variation; its first note is a step over A's first note on the first chord's scale
+  where A rises, and a step over the first note of A's last first-phrase statement where A falls; where B's peak (its
+  highest note, landings counted) is not over A's, B is drawn again on down its own stream, as a flat idea is, up to
+  `TUNE_REDRAWS_MAX` times, the last kept and marked `low`; `Idea.redraws` counts the tries either redraw took (Open
+  Question 6). The fix-up (B's highest body note moved to the first rung over A's peak) and `TUNE_B_LIFT_RUNGS` are
+  struck; B keeps inside the one window with no headroom. The swap waits for Task 26: every B is its own figure in this
+  commit.
+
+  **Proof:** RED test — `src/engine/tuneMaker.test.ts`: over 500 seeds, B's peak is over A's or B carries `low`, and no
+  note of B was moved after its body was written (B's notes equal `writeIdea` on B's stream from B's first note); today
+  the fix-up moves a note in some seeds (Task 6's test at line 736).
+
+  **Acceptance criteria:**
+  - [ ] B's first note: a step over A's first (A rising) on the first chord's scale; over A's last first-phrase start
+        (A falling) (§1.5).
+  - [ ] B's peak is over A's, or B is `low` after `TUNE_REDRAWS_MAX` redraws on a fixture that pins B under A (A at the
+        top with no headroom to give); `redraws` counts the tries; a flat redraw still marks `flat` (§1.5).
+  - [ ] No note of B is moved after its body is written: the fix-up is gone (the Task 6 fix-up test removed; this one
+        in its place).
+  - [ ] Every note of the tune, landings included, inside the one window (the Task 20 criterion holds).
+
+  **Mutants:** lift B from A's first note when A falls (fails on a falling fixture); keep the fix-up (fails); stop at
+  the first redraw (the pinned fixture is not `low` after 20: fails); forget `redraws` (fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts` passes.
+
+  **Dependencies:** Task 24.
+
+  **Files:** `src/constants/index.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`
+
+  **Estimated scope:** S
+
+- [ ] **Task 26: B the swap**
+
+  **Description:** `src/constants/index.ts`: `TUNE_B_SWAP_ODDS = 0.4` (his, Q9). `writeTune` in `src/engine/tuneMaker.ts`
+  (spec §1.5, Architecture Decisions "The swapped B's shape"): one draw on B's stream first; under it B is A with its
+  halves' rhythms traded (A's figure's moves in A's plain cell from A's first note and the figure again as A's rule 6
+  did, the half close; then A's figure's full moves in A's busy cell under A's kind from A's start, the chain as A's;
+  its own variation on B's stream; its own landings), `cells` A's, `kind` A's, `swap: true`, no lift, no high-point
+  redraw, never `low`; over it B is its own figure (Task 25), and A keeps the headroom. `relanded` lands a swapped B
+  as any idea. B's own cells are still drawn (five draws whatever is used).
+
+  **Proof:** RED test — `src/engine/tuneMaker.test.ts`: with B's first draw under 0.4, B's first phrase is A's figure's
+  moves cut to A's plain cell from A's first note and B carries `swap: true`; today B is always its own idea.
+
+  **Acceptance criteria:**
+  - [ ] A swapped B: first phrase A's figure in A's plain cell, second phrase A's figure's full moves in A's busy cell
+        under A's kind and start, the chain A's; its variation differs from A's where B's stream says so; its landings
+        its own; no `low`, no lift (§1.5, §5.1).
+  - [ ] Over 500 seeds the swap's share sits near 0.4 and an own-figure B's near 0.6; A keeps the headroom only when B
+        is its own figure (a swapped tune's A may use the top).
+  - [ ] `tuneCells` is still five draws whatever B is.
+
+  **Mutants:** trade the cells but keep B's own figure (the first-phrase criterion fails); redraw a swapped B for the
+  high point (a `low` mark appears: fails); give A the headroom under a swap (the top criterion fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes.
+
+  **Dependencies:** Task 25.
+
+  **Files:** `src/constants/index.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`
+
+  **Estimated scope:** S
+
+### Checkpoint F: The idea rewritten
+- [ ] `npm run build:types`, `npm run lint` clean; `npm test` green (the sweep's grid test holding the six by-construction checks at none).
+- [ ] `npm run sketch:tunes` run once and read, not yet judged: how many `low`, how many `flat`, the spans' peak; written in Results so Task 27's checks are read against something.
+- [ ] Reviewed with Crawford before Phase 8.
+
+---
+
+### Phase 8: The sweep, the runs, the sheet, the docs
+
+- [ ] **Task 27: the sweep's checks rewritten; the grid pinned to none**
+
+  **Description:** `src/systems/tuneSweep.ts` (spec §1.9, "The checks"): the rows carry each idea's `cells`, `kind`,
+  `swap`, `low` and `redraws`; `core` becomes `scale` (a written note none of its chord's step scale, or a first note
+  or landing none of its core tones); `step` counts in steps on the chord's step scale: inside a statement a move is a
+  step, or a skip followed by a step back, and the first move of every statement is a step against the idea's
+  direction; between the first phrase's statements the start is the nearest scale note to the figure's first (a step
+  lower each chord in a falling idea); into the second phrase the start is what the kind gives, its second chord a step
+  further for moved; **`shape`** (new): every statement's moves in steps are the figure's cut to its cell, inverted under
+  that kind, the last statement allowed one note off; a swapped B's halves are A's with the cells traded; `window`
+  reads the one window (an own-figure A's top less the headroom); `peak` lists a tune whose forms sing B with an
+  own-figure B's peak not over A's (a `low` idea), and an idea whose highest note sounds in more than one statement.
+  `TUNE_CHECKS` is `slot, scale, grid, bars, window, step, shape, peak, landing, breath, alike`. The fixture tune is
+  rewritten to the new rules (two cells, a kind, a swapped B), and the grid test pins `tuneChecks` over the 121 worlds
+  to none (§5.4), each failure the run shows read and struck or listed for Gate W.
+
+  **Proof:** RED test — `src/systems/tuneSweep.test.ts`: `TUNE_CHECKS` holds `shape` and `scale` and not `core`; today
+  neither.
+
+  **Acceptance criteria:**
+  - [ ] On fixtures, each check fails for its reason and nothing else: `scale` (a note off the scale; a landing off the
+        core tones), `step` (a skip not paid back; a leap inside a statement; a statement's first move the direction's
+        way), `shape` (steps not the figure's; an inverted statement not mirrored; a swapped B whose halves are not A's
+        traded; a last statement two notes off), `window` (a note over an own-figure A's headroom; a note under B's
+        bottom), `peak` (an own B not over A; a high point in two statements) (§5.1).
+  - [ ] The checks come in the new order; `tuneChecks` on the new fixture lists none.
+  - [ ] The grid: none over the 121 worlds (or each failure named in Results with its strike or its question).
+
+  **Mutants:** count `step` across the half close as a move (a statement start fails as a leap: the fixture's clean
+  read fails); allow two notes off in `shape` (the two-off fixture passes: fails); read `window` from each idea's
+  first note (the swapped-B fixture at A's bottom fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/systems/tuneSweep.test.ts` passes, the grid test included (120 s budget as today).
+
+  **Dependencies:** Task 26.
+
+  **Files:** `src/systems/tuneSweep.ts`, `src/systems/tuneSweep.test.ts`
+
+  **Estimated scope:** M (five checks and a fixture; one module)
+
+- [ ] **Task 28: the sweep's tallies and words**
+
+  **Description:** `src/systems/tuneSweepReport.ts` and the rows' fields it reads (spec §1.9, "The words", "The
+  tallies"): an idea's heading names its two cells, its kind and, for B, `own` or `swap` (`A · skip / walk · moved up
+  +3`, `B · swap`), and `low` beside `flat`; the tallies gain the kinds drawn beside `TUNE_KIND_ODDS`, B own and swap
+  beside `TUNE_B_SWAP_ODDS`, moves by kind (steps, repeats, skips; the heard leap into the second phrase by its size
+  in steps and semitones), the shifts beside `TUNE_LEAP_ODDS`, the again starts beside `TUNE_AGAIN_SAME_ODDS`, the
+  variations by kind beside `TUNE_VARY_ODDS`, the busy and plain cells drawn, the ideas by span and the tunes' spans,
+  B's redraws and the `low` ideas beside the `flat`. The shift, the again start and the variation's kind are read off
+  the notes (`stepsBetween` on the chord's scale), as `shape` reads them. `TuneTallies`' `cells` becomes `{ busy, plain }`.
+
+  **Proof:** RED test — `src/systems/tuneSweep.test.ts`: `formatTuneSweep` on the fixture world prints `A · <busy> /
+  <plain> · moved up +3`; today `A · <cell>`.
+
+  **Acceptance criteria:**
+  - [ ] The headings as §1.9 words them, on an own B and a swapped B, a `low` and a `flat` (§1.9).
+  - [ ] Each tally on the fixture world: counts by kind, own/swap, moves, leaps, shifts, again starts, variations,
+        cells, spans (ideas and tunes), redraws, `low`, `flat`; each odds line printed as the casting lines are
+        (`kind n (p %, odds q %)`).
+  - [ ] The existing casting, fuller and `reserved`/`unsung` lines are unchanged.
+
+  **Mutants:** read the shift from the first note after the half close instead of the figure's first (the heard leap
+  and the shift swap: fails); count spans over B's landings only (fails); print `own` on a swapped B (fails).
+
+  **Verification:**
+  - [ ] `npx vitest run src/systems/tuneSweep.test.ts` passes.
+
+  **Dependencies:** Task 27.
+
+  **Files:** `src/systems/tuneSweep.ts`, `src/systems/tuneSweepReport.ts`, `src/systems/tuneSweep.test.ts`
+
+  **Estimated scope:** M
+
+- [ ] **Task 29: the runs after `walk`**
+
+  **Description:** `npm run sketch:tunes` (spec §5.2): `## Checks` reads `None.` or each failure is read and struck or
+  ruled; the kinds' and B's shares beside their odds; the spans' peak (an idea about an octave or less, a tune at or
+  under nineteen); the moves tally (steps the large majority); the heard leaps and the shifts beside their odds;
+  `unsung` none; `low` and `flat` counted; the cost table (a song's tunes written cold beside `songOf` cold, reported,
+  no bar). `npm run sketch:chords` again (the reserved slots move with the tunes: its checks still none). The numbers
+  into Results, and the three Gate W links checked as the harness prints them (Gate T's links, the sheet's table).
+
+  **Proof:** Read — the two output files and the console tables, the numbers copied into Results with the commit they
+  were read on. No test file.
+
+  **Acceptance criteria:**
+  - [ ] Results holds every tally §5.2 names, the checks' line, the cost rows and the three links (§5.2, §1.10).
+  - [ ] A share far from its odds, a spans peak over twelve for an idea, or a `low` count that is not small is named
+        for Gate W, not re-tuned.
+
+  **Verification:**
+  - [ ] The two runs complete; `npm run build:types`, `npm run lint` clean (nothing changed).
+
+  **Dependencies:** Task 28.
+
+  **Files:** `docs/tasks/THE_PITCH_WALK.md` (Results)
+
+  **Estimated scope:** XS
+
+- [ ] **Task 30: the tune sheet rewritten**
+
+  **Description:** `docs/reference/TUNE_SHEET.md` (spec §1.9, "The sheet"): the words (the step scale, a step, a skip,
+  a leap, a statement, the figure, the busy and plain cells, the kind, the swap, the variation, a reserved slot, the
+  tune's window; the rung and the between note struck); "The numbers" to the new tune block; "How an idea is written"
+  to §1.4's ten rules and §1.5's B; "Reading the sweep" to the new headings, checks and tallies, its Kryndara example
+  from Task 29's run; "Today's run fails 155 checks" replaced by the new run's line; "Striking" rows for every new
+  constant and rule, the between and climb rows struck; Gate W's links table (the sheet's Gate T table, re-read). Every
+  name and number against the shipped code and Task 29's output.
+
+  **Proof:** Read — human review against the code and the run. No test file.
+
+  **Acceptance criteria:**
+  - [ ] No struck word, constant or rule remains; every constant in "The numbers" exists with the value shown; the
+        sweep example is a real block from the run (§1.9).
+
+  **Verification:**
+  - [ ] Manual review; `npm run build:types`, `npm run lint` clean (docs only).
+
+  **Dependencies:** Task 29.
+
+  **Files:** `docs/reference/TUNE_SHEET.md`
+
+  **Estimated scope:** S (docs only; most of one page)
+
+- [ ] **Task 31: MELODY_SYSTEM.md, HARMONY_SYSTEM.md, roadmap 104, plan.md**
+
+  **Description:** `docs/MELODY_SYSTEM.md`, "The tune (roadmap 103)": "An idea" (two cells, the step scale, the kind,
+  the figure and the second half, the variation, the window), the B paragraph (own figure or the swap, the high point
+  by redraw), "Read on a section's chords" (a degree note, every note held by the reserve, no between note),
+  "Developed" (the strikes alone); a line naming roadmap 104. `docs/HARMONY_SYSTEM.md`, "A tune's note and its slot":
+  degrees, the reserved slot, no between note. `docs/todo/roadmap.md` 104: the status (both slices built; Gate W
+  pending). `docs/todo/plan.md` Stage 7: the line's status. Every name spot-checked against the shipped source.
+
+  **Proof:** Read — human review against the code. No test file.
+
+  **Acceptance criteria:**
+  - [ ] Every named API and number matches the shipped source; no between note, rung, climb, `TUNE_SPAN_MAX` or
+        `TUNE_B_LIFT_RUNGS` remains in the two system docs' tune parts (§1.8).
+
+  **Verification:**
+  - [ ] Manual review; `npm run build:types`, `npm run lint` clean (docs only).
+
+  **Dependencies:** Tasks 29, 30.
+
+  **Files:** `docs/MELODY_SYSTEM.md`, `docs/HARMONY_SYSTEM.md`, `docs/todo/roadmap.md`, `docs/todo/plan.md`
+
+  **Estimated scope:** S (docs only)
+
+### Checkpoint G: Gate W (stop)
+- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [ ] All automated acceptance criteria across Tasks 14 to 28 met; the sweep's `## Checks` `None.` or every line ruled; Results holds Task 29's numbers.
+- [ ] Docs reflect the shipped API, every name spot-checked.
+- [ ] **His: the listen** (spec §1.10): the three presets, each under `pin=sing:<n>` on the harness's links and without a pin, a chorus and a verse each. What to hear: a line that goes somewhere and comes back, the same each time its section comes round, the figure heard again, moved or mirrored, before the landing. Pass is his word; a strike is a row of the sheet's table (a number, a cell, a rule with its test RED first), then the sweep and the listen again.
+- [ ] **His:** the review, the PR, the merge. Roadmap 104 to the archive after, by the conventions; not here.
+
+## Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| The switch (Task 10) moves every sung section's back slots, and four grid tests re-voice or bound them | High | Tasks 8 and 9 teach the chord sweep first; Task 10 names the three `songForm.test.ts` re-aims and the new worlds test; Checkpoint B runs the full suite |
+| A cycle that settled may stop settling with reserved slots fixed in every round, or the reverse; `plain / firsts < 0.03` (line 701) may move | Medium | Read at Task 10 and written in Results; a bound is never re-tuned to pass; a move past it is put to him at Checkpoint C |
+| `tuneNeeds` counting a between note is transitional code that Task 17 deletes | Low | It is one branch of one function, named in Open Question 3; its test goes with it |
+| "Every between note filled" is not provable at 100 %: a sus chord's scale can have none between | Low | Task 12 reads the share and names the sus cases; no test asserts 100 % |
+| `songOf` now writes every song's three tunes at build time (the alike check builds each slot's song under Classic) | Medium | Reported by the harness's cost table at Tasks 12 and 29, no bar (spec §1.10); the tune maker is microseconds a song today |
+| The degree change (Task 16) touches five files; a slip in a fixture's degree reads as a wrong pitch | Medium | Parity is the whole existing suite unmodified in rule plus the sweep's page diff empty; `heightOf` has its own test on a borrowed scale |
+| The sweep's grid test pins today's counts; every Phase 7 task moves them | High | Task 17 (or 20) re-aims it to the six by-construction checks; Task 27 pins none; between, the four are read by the run (Open Question 1) |
+| The figure inside the window less the chain's reach leaves a rising idea little room (15 ahead − a shift of up to ~7 semitones − a step − the headroom), so figures may come out flat and the flat redraw loop busy | Medium | Task 23's no-turn count and Task 25's `redraws` field; Checkpoint F reads `flat`, `low` and the spans before the checks are written; a strike is a sheet row at Gate W |
+| An own-figure B must out-peak A inside nineteen semitones with two of headroom; `low` may be common | Medium | Task 29's `low` count beside `flat`; the `peak` check lists each; the number is his to strike (`TUNE_A_HEADROOM`, `TUNE_WINDOW.ahead`) |
+| The chord grammar's keep order or the forms or cells' rows get touched to make a rule fit | High | Spec §3's "ask first"; no task here changes `TUNE_CELLS`, `TUNE_FORMS`, `backSlots`' groups or `BACK_KEPT_ODDS` |
+| Tests that mock `songSingers.ts` or `songWalks.ts` with a fixed method list break when `songForm.ts` calls `tunesFor` and `sectionNeeds` | Medium | Task 10's verification greps for the mocks and runs those files before the commit (the memory's blast-radius rule) |
+| Melody Logic's sentence lists a chord's inputs; the reserve adds one | High | Not written around: his sentence in CLAUDE.md before Checkpoint C's merge; every task keeps a chord worked out when the song is, never written by hand, saved or linked |
+
+## Open Questions
+
+The spec's ten (§7.2) are all ruled; none is carried as open. What follows is what the plan filled in, each Claude's,
+for him to strike.
+
+1. **The sweep's pinned grid count.** `tuneSweep.test.ts` line 622 expects `{ 'step B': 88, 'window B': 87 }`. From the
+   first tune-moving commit (Task 17) to Task 27 it holds the six by-construction checks (`slot`, `grid`, `bars`,
+   `landing`, `breath`, `alike`) at none and does not count the rest; Task 27 pins every check at none. **Resolved**
+   (Architecture Decisions).
+2. **`BuiltChord.reserved`.** The chord carries the slots laid from the reserve, so the chord sweep, the tune sweep and
+   the grid tests read it without writing the tunes again; plain JSON, never stored. **Resolved**; the spec's §2 and §4
+   gain the field at Task 13.
+3. **A between note's need.** With today's maker in place, `tuneNeeds` counts for a between note the step-scale note
+   strictly between its neighbours nearest the middle (a tie to the one nearer the note after), the note the reader
+   picks, so the reserve slice's between tally can read about every note filled. Struck with the between note in Task
+   17. **Resolved**; the sus case is read, not asserted.
+4. **`tuneTables.test.ts` is not unchanged.** Spec §5.1 says it is; it reads `TUNE_MOVE_ODDS.climb` and
+   `TUNE_WINDOW.under`/`.over`. Its rows move with the constants at Tasks 20 and 23; nothing of the cells' and forms'
+   tests moves. **Resolved**; the spec's line corrected at Task 31.
+5. **The rung functions become the step functions on the core list.** `counterOf` keeps its core ladder through
+   `stepDegrees(coreTones(...), …)`; `stepRungs`, `nearestCore` and `rungsBetween` go at Task 16, as §1.8 asks, without
+   moving the counter-melody's rule. **Resolved**.
+6. **`Idea.redraws`.** The tally of B's redraws (§1.9) needs the count the idea does not carry; the field is a number,
+   absent where no redraw was taken. **Resolved**; §4's `Idea` gains it at Task 31.
+7. **The second cell's draw.** "Two of the same count: the second is drawn again" is taken as one draw over the cells
+   of another count, so a tune is always five draws; and A's second draw also avoids `taken`, so A's busy cell is never
+   a taken cell whichever of its two is busier. **Resolved** (Architecture Decisions, "The cells' draws"); if he wants a
+   redraw instead, Task 22's one line and its draw-count test change.
+8. **The keep-ratio test counts unreserved slots.** `songForm.test.ts` lines 704 to 726 bound `held / could` at
+   `BACK_KEPT_ODDS` or over; with reserved slots out of the keep, the ratio is read on the slots the keep could move.
+   **Resolved** at Task 10; the number as read is written in Results.
+9. **Where `tunesFor` lives.** `songSingers.ts`, beside `songTunes` (the spec allowed either file). **Resolved**
+   (Architecture Decisions).
+10. **A's headroom under a swapped B.** Read as: an A whose B is its own figure keeps `TUNE_A_HEADROOM`; a swapped
+    tune's A may use the top, since a swapped B holds no high point. B's swap draw is therefore taken before A is
+    written. **Resolved** (Architecture Decisions, "Where the kind's draws fall"); if he wants the headroom always,
+    Task 26 drops one branch.
+
+## Results
+
+Filled in as the build goes: each checkpoint's numbers (Tasks 10, 12, Checkpoint F, 29), the never-settling share and
+the keep ratio as read, every strike with its reason, and an "As shipped" line wherever the build moved from this plan.

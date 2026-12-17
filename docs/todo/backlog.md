@@ -29,7 +29,7 @@ never reused or renumbered when an item moves.
 **Numbering (Crawford, 2026-11-02): one counter across the three todo files.** From 58 on, a new roadmap phase or
 backlog item takes the next number after the highest in *either* file, so a number names one item wherever it is
 written (roadmap 58 and 59, backlog 60–63 were the first). The earlier overlap (roadmap and backlog each run from 1
-into the 50s) stays as it is: nothing is renumbered. The next free number is 104.
+into the 50s) stays as it is: nothing is renumbered. The next free number is 105.
 
 ## Open items
 
@@ -52,7 +52,7 @@ text wordmark or sits alongside it. Blocked only on the logo artwork itself (a f
 cube, `public/favicon.svg`, exists but isn't a wordmark-scale logo).
 
 **Note 2026-12-02 (Crawford):** "i'll make the logo." It is part of the launch list's UI pass
-([the launch scope](../ideas/launch-scope.md)). Plan.md Stage 11.
+([the launch scope](../ideas/launch-scope.md)). Plan.md Stage 12.
 
 ### 6. Audio: Groove Feature
 
@@ -261,7 +261,7 @@ keyboard navigation through the nav panel, the section tabs, the roster and the 
 screen's veil and footer; labels and roles on the 13 control primitives and the dialogs. CLAUDE.md asks for basic a11y
 checks on every PR; roadmap 18 (Cabinetry Verification: Accessibility & Performance) was the last planned pass and was
 cut on 2026-10-22 before it ran, and the UI has been rebuilt since (roadmap 45, 57). Not yet scoped: a short interview
-decides the checklist and the tools (an axe run in the browser, a keyboard walk, a screen-reader pass). Plan.md Stage 13, as a bounded pass
+decides the checklist and the tools (an axe run in the browser, a keyboard walk, a screen-reader pass). Plan.md Stage 14, as a bounded pass
 (keyboard, focus, contrast, reduced motion; [the launch scope](../ideas/launch-scope.md)).
 
 Inputs from the 2026-11-14 component review ([archive/component-fixes.md](archive/component-fixes.md), items M8, M10,
@@ -291,7 +291,7 @@ yet a thing to build:
 ### 62. Misc Review Items (a Bucket)
 
 Opened by Crawford at the 2026-11-02 plan review: a place to add small review findings as he finds them, text content
-included, to fix in one pass (plan.md Stage 10). One bullet per item, dated; when the pass runs, each bullet becomes its
+included, to fix in one pass (plan.md Stage 11). One bullet per item, dated; when the pass runs, each bullet becomes its
 own commit, and the item archives when the list is empty.
 
 - 2026-11-02 — Roadmap 57's copy stand-ins, all marked in `src/content/`: the five theme sentences, the Melody label and
@@ -326,7 +326,7 @@ own commit, and the item archives when the list is empty.
 ### 63. Style Fixes (a Bucket)
 
 Opened by Crawford at the 2026-11-02 plan review: visual chrome fixes collected as he finds them, to fix in one pass
-(plan.md Stage 11, beside backlog [1](#1-onload-better-power-off-background) and [3](#3-onload-sleeve-logo)). One bullet
+(plan.md Stage 12, beside backlog [1](#1-onload-better-power-off-background) and [3](#3-onload-sleeve-logo)). One bullet
 per item, dated; each becomes its own commit when the pass runs, and the item archives when the list is empty.
 
 - (none yet)
@@ -366,7 +366,7 @@ prominent and obvious. Today the fourteen themes sit in the Loading axis's row, 
 "select one" (`home.off.loading`, `home.off.loadingHint` in `src/content/copy/home.ts`), above the aspect rows ("Trace
 Aspects", "select many"). Open: what doesn't read today (the row's label, where it sits, how the picked theme and its
 sentence show). A sketch first. The theme sentences are still stand-ins on backlog
-[62](#62-misc-review-items-a-bucket)'s list, so the wording pass can take them too. Plan.md Stage 11.
+[62](#62-misc-review-items-a-bucket)'s list, so the wording pass can take them too. Plan.md Stage 12.
 ### 80. Audio: Notes Too Short to Hear the Instrument — More Guardrails
 
 Raised by Crawford on 2026-11-11, "the most important one": many robots still play notes too short to hear their
@@ -406,7 +406,7 @@ Azure Nomad and Rust Seeker in that world), which the attack rail does not guard
 **Then, to work out from what the listen finds:** which notes count as too short (against the attack, the attack plus
 decay, or a fixed floor per voice), and which lever guards it: the seeded bands (density, note lengths, envelope), the
 cut release (62's recommended option: release short only when the attack fits inside the written note), or a floor at
-play time. An interview after the listen, then a spec. Plan.md Stage 8.
+play time. An interview after the listen, then a spec. Plan.md Stage 9.
 
 ### 88. Power: The World Timelines Resume Before the Audio Clock
 
@@ -447,7 +447,7 @@ lift on a quiet robot's bus, merged via PR #667 on 2026-12-01) are in
 
 1. **The octave, on a small speaker** (the record's point 3). Sine and triangle bass robots lose a median 24 LU under
    a 400 Hz high-pass model, against 7 for a bass robot with no such layer; no phone or laptop speaker has been
-   measured. It waits for Crawford's listen on a phone, which the mix holds ([plan.md](plan.md) Stage 8).
+   measured. It waits for Crawford's listen on a phone, which the mix holds ([plan.md](plan.md) Stage 9).
 2. **What the floor left** (the record's "Still open after it"). The quiet tail is smaller, not gone. Band-pass robots
    at bass whose layers are not all pure are not covered by the seed rule
    ([spec](../specs/ROBOT_LOUDNESS_FLOOR.md) Q2). Trench now deals no band-pass robot at all, which is Crawford's to
