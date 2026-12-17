@@ -4,7 +4,7 @@
 // Pure: a tune that tuneMaker.ts wrote, read on a section's built chords (each note a slot of its chord, 0 to 7, never a
 // pitch string: CLAUDE.md, Melody Logic), developed calmer or busier, put in a singer's octaves and cut into a bar's
 // events. It knows no song, no robot, no store and no clock.
-import { coresOf, heightOf, sounded } from './tuneMaker';
+import { coresOf, counterOf, heightOf, sounded } from './tuneMaker';
 import type { Idea, Tune, TuneNote } from './tuneMaker';
 import { pitchClass } from './harmonySystem';
 import {
@@ -394,4 +394,42 @@ export function tuneBar(
     ? inRange(read, octaveShift(tune, section.written, singer.range), singer.range)
     : read;
   return cutInBars(placed, at, (k) => `tune:${letter}:${at.chord}:${at.bar}:${k}`);
+}
+
+// ========================================
+// THE COUNTER-MELODY IN BARS (spec §1.18)
+// ========================================
+
+/**
+ * The events of bar `at.bar` of chord `at.chord` of a pass of the counter-melody (spec §1.18): `counterOf` on the idea
+ * `letter` sings (`a` or `A` idea A, `b` or `B` idea B; a capital the home landing, a small letter the one in the air),
+ * read on `section`'s chords and cut into bars as tuneBar cuts the tune's: the same grid, a note across a bar line at a
+ * hold of 4 cut and struck again. It is not developed and takes no draw.
+ *
+ * Its octave is the tune's as its singer sings it (the plan's Open Question 28): the shift the tune takes in
+ * `tuneRange` (octaveShift), so "under the tune" is true in sound. Where that would put a note over `ceiling`, the
+ * highest octave the counter-melody's singer sings, the whole pass sits the fewest octaves under that bring it in (the
+ * nearest octave under). Only the ceiling folds it: its floor is the tune, not a range, for a counter-melody folded up
+ * into a range's floor would sound level with or over the tune (about a third of the passes reach under octave 3 of the
+ * tune's own 3 to 6). `ceiling` is the top of the tune's range when left out.
+ */
+export function counterBar(
+  tune: Tune,
+  letter: string,
+  section: TuneSection,
+  at: TuneAt,
+  tuneRange: readonly [number, number],
+  ceiling: number = tuneRange[1]
+): MelodyEvent[] {
+  const idea = letter.toLowerCase() === 'b' ? tune.B : tune.A;
+  const landing = letter === letter.toUpperCase() ? 'home' : 'air';
+  const read = readOn(counterOf(idea, landing, section.written), section);
+  const shift = octaveShift(tune, section.written, tuneRange);
+  const top = Math.max(...read.map((note) => note.octave)) + shift;
+  const down = Math.max(0, top - ceiling);
+  return cutInBars(
+    read.map((note) => ({ ...note, octave: note.octave + shift - down })),
+    at,
+    (k) => `counter:${letter}:${at.chord}:${at.bar}:${k}`
+  );
 }

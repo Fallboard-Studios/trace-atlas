@@ -1,7 +1,7 @@
 import alea from 'alea';
 import { describe, expect, it } from 'vitest';
 
-import { ideaOnChords, tuneBar, tuneChanges } from './tuneBars';
+import { counterBar, ideaOnChords, tuneBar, tuneChanges } from './tuneBars';
 import {
   counterOf,
   coreTones,
@@ -1957,5 +1957,190 @@ describe('Task 67: counterOf, the counter-melody’s notes', () => {
         }
       }
     });
+  });
+});
+
+describe('Task 68: counterBar, the counter-melody in bars', () => {
+  const W2 = written('C', 'I V');
+  const [I, V] = coresOf(W2);
+  const section = sectionOf(W2);
+  /** A tune whose first half chord moves (two starts: the counter-melody holds one note of 8), whose second holds
+   *  (one start: two notes of 4), then lands on the V (the landing's half, then the breath: two notes of 4 each). */
+  const moving = fixtureTune([toned(0, 0, 4, I, E + 12), toned(0, 4, 4, I, G + 12), toned(0, 8, 8, I, G + 12)], {
+    home: toned(1, 0, 8, V, G + 12),
+    air: toned(1, 0, 8, V, D + 24),
+  });
+  const RANGE = TUNE_OCTAVES;
+  const steps = (events: MelodyEvent[]) => events.map((e) => [e.startStep, eventSixteenths(e)]);
+  /** Every event of a pass at `hold`, bar by bar. */
+  const passOf = (tune: Tune, letter: string, sec: typeof section, hold: 1 | 2 | 4, range: readonly [number, number] = RANGE, ceiling = range[1]) =>
+    sec.written.roles.flatMap((_, chord) =>
+      Array.from({ length: hold }, (__, bar) => counterBar(tune, letter, sec, { chord, bar, hold }, range, ceiling))
+    );
+
+  it('at a hold of 1 the first chord is a note of 8 slots (16 steps, then the second half: two of 4 slots, 8 steps each)', () => {
+    // 8 slots at a hold of 1 are 8 sixteenths: one note on step 1, then the second half's two notes of 4 slots
+    expect(steps(counterBar(moving, 'A', section, { chord: 0, bar: 0, hold: 1 }, RANGE))).toEqual([
+      [1, 8],
+      [9, 4],
+      [13, 4],
+    ]);
+  });
+
+  it('each event is a note index 0 to 7 with its own id, no rest and no mark', () => {
+    const bar = counterBar(moving, 'A', section, { chord: 0, bar: 0, hold: 1 }, RANGE);
+    for (const e of bar) {
+      expect(e.noteIndex).toBeGreaterThanOrEqual(0);
+      expect(e.noteIndex).toBeLessThanOrEqual(7);
+      expect(e.rest).toBeUndefined();
+      expect(e.mark).toBeUndefined();
+    }
+    expect(new Set(bar.map((e) => e.id)).size).toBe(bar.length);
+  });
+
+  it('at a hold of 4 a note of 8 slots is cut at the bar line and struck again: two events on step 1, 16 steps each', () => {
+    const bars = [0, 1, 2, 3].map((bar) => counterBar(moving, 'A', section, { chord: 0, bar, hold: 4 }, RANGE));
+    expect(bars.map(steps)).toEqual([[[1, 16]], [[1, 16]], [[1, 16]], [[1, 16]]]);
+    expect(bars[1][0]).toMatchObject({ noteIndex: bars[0][0].noteIndex, octave: bars[0][0].octave });
+    expect(bars[0][0].id).not.toBe(bars[1][0].id);
+  });
+
+  it('at a hold of 2 a chord is two bars: the first half is one note of 16 steps in the first bar', () => {
+    expect(steps(counterBar(moving, 'A', section, { chord: 0, bar: 0, hold: 2 }, RANGE))).toEqual([
+      [1, 16],
+    ]);
+    expect(steps(counterBar(moving, 'A', section, { chord: 0, bar: 1, hold: 2 }, RANGE))).toEqual([
+      [1, 8],
+      [9, 8],
+    ]);
+  });
+
+  it('is the counter-melody counterOf writes, undeveloped, read on the section: each note is the slot that holds its tone', () => {
+    const paper = counterOf(moving.A, 'home', W2);
+    const events = passOf(moving, 'A', section, 1).flat();
+    expect(events).toHaveLength(paper.length);
+    events.forEach((e, k) => {
+      const core = [I, V][paper[k].chord];
+      const note = section.chords[paper[k].chord].notes[e.noteIndex];
+      expect(pitchClass(note)).toBe(core[paper[k].tone!.place]);
+    });
+  });
+
+  it('a small letter reads the landing in the air and a capital the one at home', () => {
+    const pitchesOf = (letter: string) =>
+      passOf(moving, letter, section, 1)
+        .flat()
+        .map((e) => e.noteIndex + 8 * e.octave);
+    const home = counterOf(moving.A, 'home', W2).map((n) => heightOf(n, [I, V][n.chord]));
+    const air = counterOf(moving.A, 'air', W2).map((n) => heightOf(n, [I, V][n.chord]));
+    expect(home).not.toEqual(air);
+    expect(pitchesOf('A')).not.toEqual(pitchesOf('a'));
+  });
+
+  it('takes no draw: the same bar every time', () => {
+    const at = { chord: 1, bar: 0, hold: 1 } as const;
+    expect(counterBar(moving, 'A', section, at, RANGE)).toEqual(counterBar(moving, 'A', section, at, RANGE));
+  });
+
+  describe('its octave', () => {
+    const sound = (tune: Tune, letter: string, sec: typeof section, range: readonly [number, number], ceiling = range[1]) =>
+      passOf(tune, letter, sec, 1, range, ceiling).flat();
+
+    it('is the tune’s octave as its singer sings it where the main singer’s ceiling holds it, whatever its own range would choose', () => {
+      // The tune's range [4, 6] holds its three-octave window on one shift, the one that puts its first note (octave 1 on
+      // paper) in octave 5. The counter-melody takes that shift, not the one a wide range of its own would choose.
+      const tuneFirst = tuneBar(moving, 'A', section, { chord: 0, bar: 0, hold: 1 }, { range: [4, 6] })[0].octave;
+      expect(tuneFirst).toBe(5);
+      const paper = counterOf(moving.A, 'home', W2);
+      const events = sound(moving, 'A', section, [4, 6], 9);
+      expect(events.map((e) => e.octave)).toEqual(
+        paper.map((n) => Math.floor(heightOf(n, [I, V][n.chord]) / 12) + (tuneFirst - 1))
+      );
+    });
+
+    it('a main singer whose range sits lower sings it an octave under', () => {
+      const same = sound(moving, 'A', section, [3, 6]);
+      const highest = Math.max(...same.map((e) => e.octave));
+      // a ceiling one under the highest note: the whole pass sits one octave lower, no more
+      const lower = sound(moving, 'A', section, [3, 6], highest - 1);
+      expect(lower.map((e) => e.octave)).toEqual(same.map((e) => e.octave - 1));
+      // two under: two octaves lower
+      expect(sound(moving, 'A', section, [3, 6], highest - 2).map((e) => e.octave)).toEqual(same.map((e) => e.octave - 2));
+      // a ceiling that holds it as it is moves nothing
+      expect(sound(moving, 'A', section, [3, 6], highest).map((e) => e.octave)).toEqual(same.map((e) => e.octave));
+      expect(lower.map((e) => [e.startStep, e.noteIndex, e.sixteenths])).toEqual(
+        same.map((e) => [e.startStep, e.noteIndex, e.sixteenths])
+      );
+    });
+  });
+
+  describe('over 200 seeds, both ideas, both landings', () => {
+    const cases = Array.from({ length: 200 }, (_, seed) => {
+      const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
+      return { w, tune: writeTune(w, `counter-bars:${seed}`), sec: sectionOf(w, seed % 2 === 0 ? 1 : 2) };
+    });
+
+    it('at a hold of 1, 2 and 4 every event is inside its bar with an index of 0 to 7, and a chord holds its notes whole', () => {
+      for (const { w, tune, sec } of cases) {
+        for (const letter of ['a', 'A', 'b', 'B']) {
+          const idea = letter.toLowerCase() === 'b' ? tune.B : tune.A;
+          const paper = counterOf(idea, letter === letter.toUpperCase() ? 'home' : 'air', w);
+          for (const hold of [1, 2, 4] as const) {
+            w.roles.forEach((_, chord) => {
+              let total = 0;
+              for (let bar = 0; bar < hold; bar++) {
+                for (const e of counterBar(tune, letter, sec, { chord, bar, hold }, RANGE)) {
+                  expect(e.startStep).toBeGreaterThanOrEqual(1);
+                  expect(e.startStep + eventSixteenths(e) - 1).toBeLessThanOrEqual(16);
+                  expect(e.noteIndex).toBeGreaterThanOrEqual(0);
+                  expect(e.noteIndex).toBeLessThanOrEqual(7);
+                  expect(e.octave).toBeLessThanOrEqual(RANGE[1]);
+                  total += eventSixteenths(e);
+                }
+              }
+              // every half of every chord is filled: the chord's 8 slots, as many sixteenths as the hold
+              expect(total).toBe(paper.filter((n) => n.chord === chord).reduce((sum, n) => sum + n.slots * hold, 0));
+            });
+          }
+        }
+      }
+    }, 60_000);
+
+    it('where both ranges hold the tune’s octave, no counter-melody note sounds over the tune’s note sounding with it', () => {
+      /** A pass at a hold of 1 as pitches: [start sixteenth in the pass, pitch]. */
+      const pitches = (events: MelodyEvent[][], sec: typeof section) =>
+        events.flatMap((bar, chord) =>
+          bar.map((e) => ({
+            at: 16 * chord + e.startStep - 1,
+            pitch: pitchClass(sec.chords[chord].notes[e.noteIndex]) + 12 * e.octave,
+          }))
+        );
+      let checked = 0;
+      for (const { w, tune, sec } of cases) {
+        for (const letter of ['a', 'A', 'b', 'B']) {
+          const tuneEvents = pitches(
+            w.roles.map((_, chord) => tuneBar(tune, letter, sec, { chord, bar: 0, hold: 1 }, { range: RANGE })),
+            sec
+          );
+          const counter = pitches(passOf(tune, letter, sec, 1), sec);
+          for (const note of counter) {
+            const sounding = tuneEvents.filter((t) => t.at <= note.at).at(-1) ?? tuneEvents[0];
+            expect(note.pitch, `seed ${w.key} ${w.roles.join(' ')} ${letter} at ${note.at}`).toBeLessThan(sounding.pitch);
+            checked++;
+          }
+        }
+      }
+      expect(checked).toBeGreaterThan(1000);
+    }, 60_000);
+
+    it('its floor is the tune’s, not a range’s: some passes sound under octave 3, where folding up would put it over the tune', () => {
+      let under = 0;
+      for (const { tune, sec } of cases) {
+        for (const letter of ['a', 'A', 'b', 'B']) {
+          for (const e of passOf(tune, letter, sec, 1).flat()) if (e.octave < RANGE[0]) under++;
+        }
+      }
+      expect(under).toBeGreaterThan(0);
+    }, 60_000);
   });
 });

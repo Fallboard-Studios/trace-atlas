@@ -3128,7 +3128,7 @@ From `main` once slice 4 is on it.
   above); the two real ones are recorded here and no code changed, so it was not run twice. `npm run build:types`
   and ESLint clean (the same 4 warnings); `tuneMaker.test.ts` 121 passed.
 
-- [ ] **Task 68: `tuneMaker.ts`, `songSingers.ts` — in bars; the main singer's bar**
+- [x] **Task 68: `tuneMaker.ts`, `songSingers.ts` — in bars; the main singer's bar**
 
   **Description:** The counter-melody is read by the tune's own reader: on the section's chords, cut into bars at
   a hold of 1, 2 and 4, undeveloped. Its octave is the tune's as its singer sings it, where the main singer's range
@@ -3141,18 +3141,18 @@ From `main` once slice 4 is on it.
   singer's bar on a fuller pass of the chorus is the counter-melody's.
 
   **Acceptance criteria:**
-  - [ ] At a hold of 1, 2 and 4 every event of the counter-melody is inside its bar with an index of 0 to 7, and a
+  - [x] At a hold of 1, 2 and 4 every event of the counter-melody is inside its bar with an index of 0 to 7, and a
         note across a bar line at a hold of 4 is cut and struck again, as the tune's is.
-  - [ ] Where both ranges hold the tune's octave, no counter-melody note sounds over the tune's note sounding with
+  - [x] Where both ranges hold the tune's octave, no counter-melody note sounds over the tune's note sounding with
         it; a main singer whose range sits lower sings it an octave under.
-  - [ ] On a fuller pass of a song that drew `counter` the main singer's bar is the counter-melody's; on any other
+  - [x] On a fuller pass of a song that drew `counter` the main singer's bar is the counter-melody's; on any other
         pass it plays its own melody; a song that drew `harmony` still sings the harmony; `join:counter` forces it.
-  - [ ] `hudLines.test.ts`: the sings line reads `· Iron Rover counter` on such a pass (a case that passes on its
+  - [x] `hudLines.test.ts`: the sings line reads `· Iron Rover counter` on such a pass (a case that passes on its
         first run, proven by a mutant).
-  - [ ] Mutant: the counter-melody placed in the main singer's own octave whatever the tune's.
+  - [x] Mutant: the counter-melody placed in the main singer's own octave whatever the tune's.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts
         src/components/debug/hudLines.test.ts` passes; the song files pass.
 
   **Dependencies:** Task 67.
@@ -3161,6 +3161,30 @@ From `main` once slice 4 is on it.
   `src/engine/songSingers.test.ts`, `src/components/debug/hudLines.test.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-17), on `feature/singer-counter`:** built as written, in one commit, with two readings of Claude's
+  below. `counterBar(tune, letter, section, at, tuneRange, ceiling)` in `tuneBars.ts` (not `tuneMaker.ts`, which cannot
+  import the reader without a cycle; `tuneMaker.ts` is unchanged) reads `counterOf` on the section's chords with the
+  tune's own reader and cutter, undeveloped, so a hold of 4 cuts a note of 8 slots at the bar line and strikes it
+  again. `songSingers.ts` gains `counterBarOn` (counted as `tuneBarOn` counts a bar), and `singerPartOn` now returns
+  the singer's `adds`, so the main singer of a song cast `two` or `three` that drew (or was pinned to) `counter` plays
+  it on a fuller pass in the harmony's place, under the harmony's conditions; the sings line needed no change. Tests
+  under "Task 68" in `tuneMaker.test.ts` and `songSingers.test.ts` and one in `hudLines.test.ts`, with a 200-seed
+  sweep at holds 1, 2 and 4 and a 200-seed check against the tune as `tuneBar` places it; the two Task 62 and Task 55
+  cases that read a `counter` song as `own` are rewritten. 8 mutants run
+  and all killed: the counter-melody in the singer's own octave whatever the tune's (the plan's), the ceiling
+  ignored, a pass an octave high, `counter` never a part, on any pass, the letter always A, the landing always home,
+  and no bar given. The HUD case is killed by the never-a-part mutant. Claude's readings: (1) the octave is the tune's
+  shift in `tuneRange` and only the **ceiling** folds it (the whole pass the fewest octaves under that bring it in);
+  its floor is not a range's, because a probe over 600 tunes found 31 % of passes reach under octave 3 of the tune's
+  3 to 6, where folding up put a note level with or over the tune; (2) a main singer "whose range sits lower" is
+  `ceiling`, and `sungBarsOn` passes octave 6 for every singer (the Gate T ruling that all sing in octaves 3 to 6, as
+  the harmony does), so that branch is pinned through `counterBar` and not reachable in the app yet. The task
+  reviewer approved on its first read with five nits: the two real test ones (a title that read the breath as "its
+  own", a hold-4 assertion that proved little) are fixed, the Files line and the ceiling are recorded here, and the
+  fifth (the tune folded at the range top is not compared) is inside "where both ranges hold the tune's octave"; no
+  behaviour changed after the review, so it was not run twice. `npm run build:types` and ESLint clean (the same 4
+  warnings); the three files pass (395 tests) and the song, section-group and tune files (916).
 
 - [ ] **Task 69: the run and the look**
 
