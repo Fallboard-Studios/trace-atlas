@@ -709,7 +709,12 @@ a phone's four, the `?debug` sings line and the busy line's `room` mark, the run
 at his listen, and merged (PR #699). The fourth slice, `harmony`, built 2026-12-16 on `feature/singer-harmony` (the
 plan's Tasks 60 to 65: the pin's `join` part, a fuller pass (a chorus pass whose first bar rates 67 or over), the main
 singer's harmony on it through the second chair's rule, the sweep's fuller-pass tally, the run and the look, the
-docs). Next: Gate S, harmony (the listen, his), then the slice's PR and the `counter` slice.**
+docs); Gate S, harmony, passed at his word, and merged (PR #700). The fifth and last slice, `counter`, built 2026-12-17
+on `feature/singer-counter` (the plan's Tasks 66 to 70: the counter-melody's rhythm and notes worked out from the tune
+(`counterOf`), its bars in the tune's octave (`counterBar`), the main singer's bar on a fuller pass of a song that drew
+it, the run and the look, every doc read against the code). **All five slices are built. Next: Gate S, counter (the
+listen, his), then the slice's PR, then Gate L, the twenty-minute listen on the three preset worlds with all five on
+`main`.**
 Stage 6 of [plan.md](plan.md),
 refined on 2026-12-10 as [the song's singer](../ideas/the-singer.md) and opened by its interview. Before it, the
 Highlight test: a freelancer highlighted in a chorus "still sounds like a loop", so the tune is the missing part.

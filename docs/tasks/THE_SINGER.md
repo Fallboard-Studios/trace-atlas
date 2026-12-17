@@ -3220,7 +3220,7 @@ From `main` once slice 4 is on it.
   answering without fighting) is Checkpoint K's. No file but this plan changed; both throwaway harnesses are deleted,
   the dev server is stopped and no Chrome is left.
 
-- [ ] **Task 70: every doc, brought to what shipped**
+- [x] **Task 70: every doc, brought to what shipped**
 
   **Description:** The counter-melody into `docs/MELODY_SYSTEM.md` and `docs/reference/TUNE_SHEET.md`; then one
   read across everything the stage touched, against the code as it is on the branch: `docs/MELODY_SYSTEM.md` (the
@@ -3233,11 +3233,11 @@ From `main` once slice 4 is on it.
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every function, constant, file and number the seven docs name matches the code, spot-checked name by name.
-  - [ ] Nothing the gates struck is still described; links resolve; `npm run lint` clean.
+  - [x] Every function, constant, file and number the seven docs name matches the code, spot-checked name by name.
+  - [x] Nothing the gates struck is still described; links resolve; `npm run lint` clean.
 
   **Verification:**
-  - [ ] Manual review; links resolve.
+  - [x] Manual review; links resolve.
 
   **Dependencies:** Task 69.
 
@@ -3246,6 +3246,26 @@ From `main` once slice 4 is on it.
   `docs/todo/plan.md`, `docs/specs/THE_SINGER.md`
 
   **Estimated scope:** S (docs only)
+
+  **Done (2026-12-17), on `feature/singer-counter`:** docs only, in one commit; the proof is a read, so no test. The
+  counter-melody went into `MELODY_SYSTEM.md` (a new "The counter-melody" section: the five rules, `counterBar`'s
+  octave, who sings it, level, cost, how often; the intro, the part table, the casting line, "Who, and when", the
+  constants and the testing notes brought to it; "What is not built yet" and "Not built" gone), `TUNE_SHEET.md` (a
+  section with the rules as a table, `TUNE_COUNTER_UNDER_MIN` in the numbers, two strike rows, the sings line, the
+  pin), `SONG_SYSTEM.md` (the intro, the casting, the pin's `join:counter` with a link, the sings line), and
+  `HARMONY_SYSTEM.md` (a counter-melody's notes read as a tune's core notes are). The spec's Status is final for the
+  build and its §8 has "The `counter` slice" (the names as built, the rules as Claude read them, the run and the look);
+  two earlier "not sung yet" lines are marked as of their slice. The roadmap's and `plan.md`'s status say all five
+  slices are built, Gate S, counter, next, then Gate L; the harmony slice's PR (#700) is recorded. Spot-checked
+  against the code, name by name: every identifier the seven docs name exists (about 110 functions, constants and
+  files, checked by search), the constants' values match (`SINGERS_MAX`, both odds tables, `FULLER_FROM_RATING`,
+  `TUNE_COUNTER_UNDER_MIN`, `SUNG_FROM_STEP`, the three dB constants, `BEHIND_VOLUME`), the sweep has eleven checks,
+  the test files and titles the testing notes cite exist, and the anchors I added resolve. `COMPANIES.md`,
+  `ROBOT_LIFECYCLE.md` and `AUDIO_SYSTEM.md` needed no change: their singer sections name nothing the counter slice
+  moved, and `AUDIO_SYSTEM.md` already names the counter-melody's floor-lift-only rule. Not re-measured: the µs and
+  sweep figures, which are copied from Results. `npm run lint` (0 errors, the same 4 warnings) and `npm run
+  build:types` clean. The task reviewer found one must fix (`SONG_SYSTEM.md`'s intro still said "four slices"), fixed,
+  and one nit left for him: the spec's Status still says "Not yet approved", which only he can settle.
 
 - [ ] **Task 71: `CLAUDE.md` — the reference lines, on his word only**
 

@@ -22,9 +22,11 @@ of [plan.md](../todo/plan.md). **Not yet approved.** The plan, [docs/tasks/THE_S
 was written on this spec's defaults (2026-12-11). The first slice, `tune`, was built on `feature/singer-tune`
 (2026-12-12, the plan's Tasks 1 to 26) and closed at Gate T (2026-12-13); the second, `cast`, was built on
 `feature/singer-cast` (2026-12-14 to 2026-12-15, Tasks 28 to 48) and merged (PR #696); the third, `room`, was built on
-`feature/singer-room` (2026-12-15, Tasks 49 to 59), passed Gate S, room, and merged (PR #699); the fourth, `harmony`, is
-built on `feature/singer-harmony` (2026-12-16, Tasks 60 to 65), and **Gate S, harmony, is next**. Where the build
-moved from this spec is in §8, "As built"; the last slice (the counter-melody) is not built.
+`feature/singer-room` (2026-12-15, Tasks 49 to 59), passed Gate S, room, and merged (PR #699); the fourth, `harmony`, was
+built on `feature/singer-harmony` (2026-12-16, Tasks 60 to 65), passed Gate S, harmony, and merged (PR #700); the fifth
+and last, `counter`, is built on `feature/singer-counter` (2026-12-17, Tasks 66 to 70), and **Gate S, counter, is
+next**, then Gate L, the twenty-minute listen with all five on `main`. All five slices are built. Where the build moved
+from this spec is in §8, "As built".
 
 **Where the facts come from.** Everything marked **(code)** was read on 2026-12-11 on `docs/singer-intent` (eb52aa84,
 on `main` at 4525e011 with roadmap 102 merged and archived). Everything marked **(docs)** is a number the system docs
@@ -504,8 +506,8 @@ between notes marked, and filled by section; flat ideas kept; from `singers`, th
 - **What:** the tune's bar as a company's second chair sings its lead's **(code:** `chairEvents`, role `second`**)**:
   each note two rungs, one, or none from the tune's, up or down by the singer's own seeded direction
   (`seatChair`), along the chord's chord tones only. Nothing new is written.
-- **Not yet built, not sung:** a song that drew `counter` adds nothing until its slice lands. (The harmony is built:
-  §8, "The `harmony` slice".)
+- **A song that drew `counter`** sings §1.18's line in the harmony's place (§8, "The `counter` slice"); the harmony
+  is built too (§8, "The `harmony` slice").
 
 ### 1.18 The counter-melody
 
@@ -1383,7 +1385,7 @@ register rule is built as written even though the tune no longer needs it.
 | A seeded singer | `singerIndices(membership, rosterSize)` in `spawnSystem.ts`; `generateAudioAttributes`, `spawnRobot`, `generateRobotAudioBaseline` and `dealtFields` take a `singer` flag; the five call sites are `spawnInitialRoster`, `generateRobotRosterBaseline`, `applyDealToBaselines`, `applyAspectDeal` and `rederiveLoading` |
 | The groups dealt without the singers | `dealtRoster(roster, casting)`; the tune's cast `tuneSingerOf(casting, song, index)`; `tuneTypeOf`, private, mirrors `sectionTune`'s conditions from the song alone (`laySingers` has no world) |
 | `spellOf`, `outOn` read the singers | Both take `{ groups, singers? }`, so a fixture of groups alone reads; `partsAt` gives a singer out on the bar a part (`singerPartsOn`) |
-| A singer's part on a bar | `singerPartOn(world, laid, measure, singer)`, `tune` where it `sings` and `own` else; `harmony` and `counter` are in the type and never returned yet (the harmony is, since Task 62: see "The `harmony` slice") |
+| A singer's part on a bar | `singerPartOn(world, laid, measure, singer)`, `tune` where it `sings` and `own` else; `harmony` and `counter` are in the type and were never returned at this slice (the harmony is, since Task 62: see "The `harmony` slice"; the counter-melody, since Task 68: see "The `counter` slice") |
 | `sungBarsOn(world, laid, measure, roster, pin)` | `sungBarsOn(world, laid, measure, parts, roster, seats?)`: no pin (the laid section's singers decide, and the pin only decides who they are and the part they add, in `castingOf` and `laySingers`: `LaidSinger.adds`); `parts` the measure's, `seats` the fallback's |
 | The pin's `cast` part | `pinnedCast` in `songPin.ts` beside `pinnedSinger`; `cast` is read, never a part the world opens on; `join` is the `harmony` slice's |
 | The song start carries the singers | `StartSinger` (a laid singer with its robot as a roster index), `generateSongStart`, `songStartState` |
@@ -1513,7 +1515,8 @@ and the runs are in [the plan's Results](../tasks/THE_SINGER.md#gate-s-harmony).
   with `sings` and a bar. Without that filter the main singer, laid first and now with a bar of its own, was taken for
   the tune's singer and lifted over the band (found in the build, Task 62).
 - **`busyRun.ts` reads the drawn part only:** it holds no pin (Task 62).
-- **The counter-melody is still not sung:** a song that drew `counter` adds nothing, and `join:counter` forces nothing.
+- **The counter-melody was not sung at this slice:** a song that drew `counter` added nothing, and `join:counter` forced
+  nothing, until the `counter` slice below.
 
 **Found at Gate S's run and look (2026-12-16).**
 
@@ -1528,3 +1531,53 @@ and the runs are in [the plan's Results](../tasks/THE_SINGER.md#gate-s-harmony).
   `harmony`; no console error.
 - **Left for the listen:** whether the added voice reads as with the tune and not against its chord (§5.4), by ear;
   the fuller line (67) by ear; a second preset.
+
+### The `counter` slice (2026-12-17, on `feature/singer-counter`, the plan's Tasks 66 to 70)
+
+The system docs describe the code as built ([MELODY_SYSTEM.md](../MELODY_SYSTEM.md#the-counter-melody),
+[HARMONY_SYSTEM.md](../HARMONY_SYSTEM.md#a-tunes-note-and-its-slot), [SONG_SYSTEM.md](../SONG_SYSTEM.md#the-pin),
+[the tune sheet](../reference/TUNE_SHEET.md#the-counter-melody)); the detail and the runs are in
+[the plan's Results](../tasks/THE_SINGER.md#gate-s-counter).
+
+**The names, as built** (§1.18 and §2 drafted them):
+
+| What | As built |
+|---|---|
+| The counter-melody's rules | `counterOf(idea, landing, written)` in `tuneMaker.ts`: the paper line of one pass, `TuneNote`s with a tone each; `landing` is `'home'` or `'air'`; no stream. `TUNE_COUNTER_UNDER_MIN` (3) in `constants/index.ts` beside the other `TUNE_*` numbers |
+| It in bars | `counterBar(tune, letter, section, at, tuneRange, ceiling)` in `tuneBars.ts` (§2 listed `tuneMaker.ts`, which cannot import the reader without a cycle); `counterBarOn(sung, section, laid, measure, tuneRange, ceiling)` in `songSingers.ts`, counted as `tuneBarOn` counts a bar; each event's id is `counter:<letter>:<chord>:<bar>:<k>` |
+| The part | `singerPartOn` returns the singer's `adds`, so `counter` is answered as `harmony` is; `sungBarsOn` gives the main singer `counterBarOn(sung, section, laid, measure, TUNE_OCTAVES, TUNE_OCTAVES[1])` in the harmony's place; the sings line needed no change |
+
+**The rules, as built** (§1.18; each of Claude's readings, which the spec does not state):
+
+- **A between note is a note the tune starts** (rules 1 and 2): a half chord holding a 6-slot note and its between note
+  plays one note of 8.
+- **The move first, the bound second** (rule 4; the plan's Open Question 31): a note is moved a rung against the tune
+  and only then brought a third or more under it, so a move that would close on the tune or go over it takes the
+  nearest core tone that far under instead.
+- **The move is taken from the note before's nearest core tone on the new chord's ladder**, so a chord change is never
+  read as a move.
+- **The tune's sounding note skips a between note** (it has no tone): the last toned note is read, and in a rest or
+  before the tune's first start, its first toned note.
+- **The breath is the counter-melody's notes from the landing's last slot on** (rule 5): a rung down, twice, whatever
+  the tune does.
+- **Its octave is the tune's as its singer sings it, and only the ceiling folds it** (the plan's Open Question 28):
+  the whole pass sits the fewest octaves under the singer's top that bring it in. Its floor is the tune, not a range,
+  since folding up into a range's floor put a note level with or over the tune (31 % of 600 probed passes reach under
+  octave 3 of the tune's 3 to 6). Every singer sings octaves 3 to 6 (Gate T), so the ceiling's fold is pinned through
+  `counterBar` and not reachable in the app.
+- **It is written from the tune as written**, not from the tune singer's bar: the group in front's fullness does not
+  develop it. The tune's singer's bar is only checked to be there.
+
+**Found at Gate S's run and look (2026-12-17).**
+
+- **250 of the 1,443 fuller passes carry a counter-melody, in 102 of 901 choruses (11.3 %)**, over a throwaway count
+  (the sweep prints the harmony's, not the counter's): just over one in ten, so nothing is put to him on rarity. It is
+  the rarer part because a song draws it 0.25 of the time against the harmony's 0.4. The sweep's other figures are the
+  same to the digit as Checkpoint J's (155 checks failed).
+- **The cost:** about 48 µs a measure a counter-melody is sung on, 8 to 9 µs over every measure of Kryndara's opener,
+  once a measure. The harmony's 26 µs was on a machine about twice as slow, so the two are not compared across runs.
+- **The look,** Kryndara under `pin=section:3,cast:two,join:counter`: the main singer reads `own` on the chorus's first
+  pass, `counter` on the second and third and `own` in the outro, on bar lines; `join:none` never reads `counter`; no
+  console error.
+- **Left for the listen:** whether the counter-melody moves where the tune holds and answers it without fighting it
+  (§5.4), by ear; a second preset.

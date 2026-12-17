@@ -22,7 +22,7 @@ and each join between two sections is read and **connected** where it needs it
 colours and the chord before it by the voicing recipe ([HARMONY_SYSTEM.md](HARMONY_SYSTEM.md)), and each section
 reads **the dial**, the song map at its place, whose band sets how far its walk reaches, its colours, how far its key
 moves and how often a join breathes ([The dial](#the-dial)). Roadmap 103, the song's singers
-([spec](specs/THE_SINGER.md), [plan](tasks/THE_SINGER.md)), has built four slices. The first, `tune`: each song's verse,
+([spec](specs/THE_SINGER.md), [plan](tasks/THE_SINGER.md)), has built five slices. The first, `tune`: each song's verse,
 chorus and bridge has a **tune** written to its chords, worked out from the song like everything else here and read on
 paper by the tune sweep. The second, `cast`: each song draws a **casting** (one voice, two or three) from the world's
 first three freelancers, who sing those tunes and are laid beside the groups with spells of their own
@@ -32,7 +32,9 @@ admitted before the group in front ([Room on a sung bar](MELODY_SYSTEM.md#room-o
 and read is in [MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-tune-roadmap-103), its rules on
 [the tune sheet](reference/TUNE_SHEET.md). The fourth, `harmony`: on a **fuller pass** of a chorus (one whose first bar
 rates 67 or over) the main singer sings the chorus singer's tune on a harmony, in a song that drew one
-([A fuller pass and the harmony](MELODY_SYSTEM.md#a-fuller-pass-and-the-harmony)). The counter-melody is a later slice.
+([A fuller pass and the harmony](MELODY_SYSTEM.md#a-fuller-pass-and-the-harmony)). The fifth, `counter`: in a song that
+drew a counter-melody the main singer sings a line worked out from the tune, under it, on the same passes
+([The counter-melody](MELODY_SYSTEM.md#the-counter-melody)).
 
 ```
 the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,          (worked out, never stored)
@@ -606,8 +608,8 @@ form's side of it.
   `<worldKey>:song:<placeName(place)>:singers`, whatever the roster holds, so a song keeps its casting each time it
   comes round and a roster change moves nobody's draw: who sings (`one`, `two` or `three`, on `SINGER_CASTING_ODDS`)
   and the part a fuller chorus adds (`none`, `harmony` or `counter`, on `SINGER_JOIN_ODDS`; drawn and kept as `join`,
-  and read as a harmony by `singerPartOn`, on a fuller pass: [MELODY_SYSTEM.md](MELODY_SYSTEM.md#a-fuller-pass-and-the-harmony);
-  a `counter` is read by nothing yet). `kind` is what the freelancers allow of the first draw: `three` reads as `two` with two
+  and read by `singerPartOn` on a fuller pass: a harmony, [MELODY_SYSTEM.md](MELODY_SYSTEM.md#a-fuller-pass-and-the-harmony),
+  or a counter-melody, [MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-counter-melody)). `kind` is what the freelancers allow of the first draw: `three` reads as `two` with two
   freelancers, every casting as `one` with one, and with none `singers` is empty. `layFresh` takes it once a song is
   laid and hands it to `laySingers` for each section it returns (the ending, borrower and normal paths alike; the gap
   lays none). It is worked out from the roster as it stands then; nothing of it is saved.
@@ -1006,7 +1008,7 @@ from the tick, the engine (`sectionOn` and the chord in `stepNotes`), the start 
   all three in a song with a bridge. It is ignored beside a good `sing` (a one-singer cast), and `pinFaults` names a
   `cast` that is none of the three. It goes with `section:` and `song:` as any part does
   (`?seed=kr1nd4ra&x=12&y=68&debug&pin=cast:three,song:2`). Nothing else of the song moves.
-- **`join:<part>` makes every song's fuller choruses add that part** (roadmap 103, its `harmony` slice; `none`,
+- **`join:<part>` makes every song's fuller choruses add that part** (roadmap 103, its `harmony` and `counter` slices; `none`,
   `harmony` or `counter`, `pinnedJoin` in `songPin.ts`, read by `pinFaults` and `castingOf` alike): it stands in for
   the **second** draw as `cast:` does the first, the casting as drawn, and the draws are both still taken, so no other
   song's draw moves. It forces the part, not the casting: a song cast `one` has no second singer on its chorus and adds
@@ -1014,7 +1016,9 @@ from the tick, the engine (`sectionOn` and the chord in `stepNotes`), the start 
   in only on a fuller pass (a chorus pass whose first bar rates 67 or over), so open a world on a chorus that reaches
   it (`?seed=kr1nd4ra&x=12&y=68&debug&pin=section:3,cast:two,join:harmony`: the sings line reads `harmony` on its
   second and third passes). It is ignored beside a good `sing` (one voice), and `pinFaults` names a `join` that is none
-  of the three. `join:counter` forces a part nothing sings yet. The pin reaches the sung bars
+  of the three. `join:counter` forces the counter-melody the same way
+  (`?seed=kr1nd4ra&x=12&y=68&debug&pin=section:3,cast:two,join:counter`: the sings line reads `counter` on the second
+  and third passes). The pin reaches the sung bars
   through the casting: `laySingers` lays the part on the main singer (`LaidSinger.adds`), and the engine's measure read
   and the sings line read it there.
 - **`?debug` prints the world's songs to the console when it starts** (`songListing(env)`, the dev server only; Task
@@ -1127,6 +1131,7 @@ out on the bar and the song as the engine reads it:
 ```
 sings Solar Tide chorus a 1/3 · Azure Seeker own     the tune's singer, the type, the pass's letter and pass k of N, then each other singer out and what it plays
 sings Solar Tide chorus A 2/3 · Azure Seeker harmony the main singer on a harmony: a fuller pass of a chorus in a song that drew one
+sings Solar Tide chorus A 2/3 · Azure Seeker counter the same, in a song that drew a counter-melody
 sings rest · Azure Seeker own · Solar Tide own       the section sings nothing on this bar
 sings -                                              no singer laid, a gap, or no song
 ```
@@ -1135,7 +1140,7 @@ The tune's singer by name, then the section's type, the letter of the pass playi
 a doubled chorus's fourth pass reads the first letter of its second form, and a form's letters print as the sweep
 prints them, `a A B` for a chorus) and `pass/passes` (`passIndexOn`, counted from 1); then each other singer out, with what it plays as
 `singerPartOn` answers it (`own`, or `harmony` for the main singer on a fuller pass of a song that drew one, or that
-the pin's `join` forces; `counter` comes with its slice). `sings rest` is said where
+the pin's `join` forces, or `counter` for the main singer on a counter-melody on the same passes). `sings rest` is said where
 nothing sings the tune on the bar (a section that sings nothing, the tune's singer home, a pass past the form: an
 outro's later passes); the singers out follow it. A robot laid for two casts shows once, and never as another of the
 tune's singer. A singer with no roster entry is named by its id. Read against [the tune sheet](reference/TUNE_SHEET.md#reading-the-sings-and-busy-lines)'s

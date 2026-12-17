@@ -676,12 +676,13 @@ their own ([Who sings the tune](#who-sings-the-tune)). Its third, `room`, makes 
 front is held back on the bars the tune sounds in, the tune's singer is lifted over the band, and a phone's few places
 go to the singers first ([Room on a sung bar](#room-on-a-sung-bar)). Its fourth, `harmony`, adds a part on the fuller
 choruses: where a song drew a harmony, the main singer sings the tune a few chord tones away on a chorus pass that has
-filled ([A fuller pass and the harmony](#a-fuller-pass-and-the-harmony)). The words, the cells, the forms, the numbers
+filled ([A fuller pass and the harmony](#a-fuller-pass-and-the-harmony)). Its fifth, `counter`, is the other added part:
+where a song drew a counter-melody, the main singer sings a line worked out from the tune, under it and moving
+against it, on the same passes ([The counter-melody](#the-counter-melody)). The words, the cells, the forms, the numbers
 and how to read and strike the sweep are on [the tune sheet](reference/TUNE_SHEET.md); this part says how the pieces fit.
 
-**What is not built yet.** The counter-melody is a later slice. A song's casting draws it as its added part (`join`
-`counter`), and nothing sings it: a song that drew `counter` adds nothing to its fuller choruses. Every robot that is
-no singer plays as the sections above describe, but for the room the group in front gives a sung bar.
+Every robot that is no singer plays as the sections above describe, but for the room the group in front gives a sung
+bar.
 
 ### The grid
 
@@ -784,7 +785,7 @@ it, busier over it, on the pass's own counts from `tuneChanges`, never the singe
   singers }`. Two draws on the stream `<world>:song:<placeName(place)>:singers`, taken whatever the roster holds, so a
   song keeps its casting each time it comes round: who sings (`one`, `two` or `three` on `SINGER_CASTING_ODDS`: 0.25,
   0.4, 0.35) and the part a fuller chorus adds (`none`, `harmony` or `counter` on `SINGER_JOIN_ODDS`: 0.35, 0.4,
-  0.25; kept as `join`; only `harmony` is read, by `singerPartOn`). `drawn` is the first draw; `kind` is what the freelancers allow of it
+  0.25; kept as `join`; `harmony` and `counter` are read, by `singerPartOn`). `drawn` is the first draw; `kind` is what the freelancers allow of it
   (`three` reads as `two` with two of them, every casting as `one` with one); `singers` names the robots by cast.
 
   | Casting | The verse's tune | The chorus's | The bridge's |
@@ -814,10 +815,11 @@ it, busier over it, on the pass's own counts from `tuneChanges`, never the singe
   |---|---|
   | Cast for the section's tune (`sings`), the section sings one | **The tune's bar**: in `TUNE_OCTAVES` at its own floor, developed by the group in front's fullness; nothing where the tune rests |
   | The main singer, on a fuller pass of a chorus another singer sings, in a song whose added part is a harmony | **The harmony's bar** ([below](#a-fuller-pass-and-the-harmony)): the tune's bar moved along the chord's chord tones, note for note |
+  | The same, in a song whose added part is a counter-melody | **The counter-melody's bar** ([below](#the-counter-melody)): a line worked out from the tune, under it, as written |
   | Out and not the tune's singer, on any other bar | **Its own melody**, as a robot of a group behind on its own melody: at the group in front's fullness, read at `BEHIND_VOLUME` (`singerPartsOn` in `sectionGroups.ts` gives it a part beside the groups' robots, so the path a group behind takes plays it) |
 
-  The tune's singer is read at full level, not behind; a singer on a harmony is read behind, as on its own melody.
-  `SingerPart` also names `counter`; nothing returns it yet. A sung bar comes first in `entriesForStep`, before a seat's and the robot's own
+  The tune's singer is read at full level, not behind; a singer on a harmony or a counter-melody is read behind, as on
+  its own melody. `SingerPart` is `tune`, `harmony`, `counter` or `own`. A sung bar comes first in `entriesForStep`, before a seat's and the robot's own
   (`sungBar ?? seatedBar ?? barOnMeasure`), so while a singer sings the tune its own melody does not sound; the
   note's letter is the measure's chord at its index, as for every melody.
 - **The tune follows the group in front.** `sungBarsOn` develops the bar by `positionAtFullness(part.fullness,
@@ -892,7 +894,8 @@ sings the chorus singer's tune alongside it. Nothing new is written: it is the s
   tune, the bar is in a fuller pass and the song's added part is a harmony: the singer's `adds`, which `laySingers` lays
   from the casting, what it drew (`join`) or what the pin forces ([`join:`](#under-the-switch)). A song cast `one` has
   no other singer on its chorus and lays no `adds`; a song that drew `none` lays none; one that drew `counter` lays it
-  and adds nothing yet; and on any other pass of the chorus the main singer plays its own melody as before.
+  and the main singer answers `counter` in the harmony's place ([The counter-melody](#the-counter-melody)); and on any
+  other pass of the chorus the main singer plays its own melody as before.
 - **What it plays.** `sungBarsOn` gives the main singer `chairEvents(chord.notes, tuneBar, 'second',
   seatChair(worldKey, mainId), TUNE_OCTAVES, TUNE_OCTAVES, chord.tones)`: the bar the tune's singer sings on the
   measure (developed by the group in front's fullness, at that singer's floor), each note moved two rungs from the
@@ -914,8 +917,59 @@ sings the chorus singer's tune alongside it. Nothing new is written: it is the s
   one (Results, "Gate S, harmony").
 - **What it costs.** About 26 µs on a measure a harmony is sung on, 6 to 7 µs over every measure of Kryndara's opener,
   once a measure; the step is a map read as before.
-- **Not built.** The counter-melody, the added part a song that drew `counter` is meant to sing in the harmony's place,
-  is the next slice; until then that song adds nothing.
+
+### The counter-melody
+
+Roadmap 103's `counter` slice (spec §1.18): in a song that drew `counter`, the main singer sings a second line on the
+chorus's fuller passes, in the harmony's place. A harmony is the tune moved along the chord; a counter-melody is a
+line of its own, **worked out from the tune** a half chord at a time, with no draw and no development. Who sings it,
+and when, is the harmony's rule exactly: `singerPartOn` answers `counter` for the main singer (`LaidSinger.adds`) on a
+bar where another singer sings the tune and the bar is in a fuller pass ([above](#a-fuller-pass-and-the-harmony)); the
+pin's `join:counter` forces it ([Under the switch](#under-the-switch)).
+
+- **The paper line** (`counterOf(idea, landing, written)`, `tuneMaker.ts`, pure and taking no stream). The tune is the
+  idea's notes and the landing the pass ends on (`home` for a capital letter, `air` for a small one); the result is
+  `TuneNote`s, a chord, a slot, a length and a core tone each, in the tune's own octaves, in order. Five rules:
+  1. **It moves where the tune holds.** In a half chord (eight slots) where the tune starts one note or none (a long
+     note, the landing, the breath) it plays two notes of 4 slots.
+  2. **It holds where the tune moves.** In a half chord where the tune starts two notes or more it plays one note of 8
+     slots. A between note counts as a note the tune starts (it sounds as one). Every half of every chord is filled,
+     the landing's and the breath's too.
+  3. **Its notes are core tones of the chord, under the tune.** The first is the nearest core tone
+     `TUNE_COUNTER_UNDER_MIN` (3, a third) semitones or more under the tune's note sounding as it starts; in a rest
+     the tune's last note is read, and a between note has no tone, so the last toned note is.
+  4. **It moves against the tune.** Each later note is taken from the one before, as its nearest core tone on its own
+     chord's ladder (so a chord change is never read as a move), and goes a rung down where the tune went up since
+     that note, a rung up where it went down, the same rung where it stayed. Then the bound: where that would be
+     within a third of the tune's sounding note, or over it, the note is the nearest core tone a third or more under
+     instead. The move comes first and the bound second, so it never crosses over the tune.
+  5. **In the breath** (after the landing's last slot) the move is a rung down, every note, whatever the tune does: the
+     two notes walk down, so the answer is heard under the band.
+- **In bars** (`counterBar(tune, letter, section, at, tuneRange, ceiling)`, `tuneBars.ts`; `counterBarOn` in
+  `songSingers.ts` finds the pass, the chord and the bar as `tuneBarOn` does). `counterOf` is read on the section's
+  chords by the tune's own reader and cut into bars by the tune's own cutter, so a note across a bar line at a hold of
+  4 is cut and struck again, and every event has a `noteIndex` of 0 to 7 inside its bar; its id is
+  `counter:<letter>:<chord>:<bar>:<k>`. It is not developed, so the group in front's fullness does not move it.
+- **Its octave** is the tune's as its singer sings it: the shift the tune takes in `tuneRange` (`TUNE_OCTAVES`, 3 to
+  6), so "under the tune" is true in sound. Only the top folds it: where that would put a note over `ceiling` (the
+  highest octave its singer sings; `sungBarsOn` hands octave 6) the whole pass sits the fewest octaves under that bring
+  it in. Its floor is the tune, not a range: a counter-melody folded up into a range's floor would sound level with or
+  over the tune, and it may sound under octave 3. With every singer in octaves 3 to 6 the ceiling never bites in the
+  app today.
+- **What the main singer plays.** `sungBarsOn` gives it `counterBarOn(...)` in the harmony's place, under the
+  harmony's conditions: it needs the tune's singer to have a bar, but the counter-melody is written from the tune as
+  written, not from that bar, so it is the same whatever the group in front's fullness. A harmony and a counter-melody
+  are never sung together: a song draws one added part.
+- **Level and room.** As the harmony's: the main singer is read behind, at `BEHIND_VOLUME`, and keeps its floor lift
+  alone; the lift and the band's dip are the singer that sings the tune's
+  ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)). The room rule reads the tune, never the counter-melody.
+- **Seeing it.** The `?debug` sings line reads `counter` after the main singer's name on a fuller pass
+  ([SONG_SYSTEM.md](SONG_SYSTEM.md#seeing-it-the-debug-line)), with no change to the line.
+- **What it costs.** About 48 µs on a measure a counter-melody is sung on, 8 to 9 µs over every measure of Kryndara's
+  opener, once a measure; the harmony's was about 26 µs on a machine about twice as slow, so the pairs are not
+  compared across runs (Results, "Gate S, counter").
+- **How often it is heard.** Under Classic's 103 worlds 250 of the 1,443 fuller passes carry a counter-melody, in 102
+  of 901 choruses (11.3 %): the rarer part, since a song draws it 0.25 of the time against the harmony's 0.4.
 
 ### Under the switch
 
@@ -964,9 +1018,10 @@ chairs, as any lead's bar is; a Click Track robot plays the click. A sung entry 
   [the tune sheet](reference/TUNE_SHEET.md#the-numbers).
 - The singers (`src/constants/index.ts`; roadmap 103, first cuts for Gate S): `SINGERS_MAX = 3`, the singers a song
   casts and the freelancers made able to sing; `SINGER_CASTING_ODDS = [0.25, 0.4, 0.35]`, a song's draw of one, two or
-  three voices; `SINGER_JOIN_ODDS = [0.35, 0.4, 0.25]`, its draw of the added part (none, harmony, counter; only the
-  harmony is read yet); `FULLER_FROM_RATING = 67`, the rating a chorus pass's first bar must reach to be fuller (first
-  cut for Gate S, harmony).
+  three voices; `SINGER_JOIN_ODDS = [0.35, 0.4, 0.25]`, its draw of the added part (none, harmony, counter);
+  `FULLER_FROM_RATING = 67`, the rating a chorus pass's first bar must reach to be fuller (first cut for Gate S,
+  harmony); `TUNE_COUNTER_UNDER_MIN = 3`, the semitones (a third) a counter-melody's note stays under the tune's
+  sounding note (first cut for Gate S, counter).
 - `DURATION_UNIT_VALUES`: `[[1,'16n'], [2,'8n'], [4,'4n'], [8,'2n']]` — grid-unit lengths used to weight `pickDurationForGap()`'s choice (weight = unit value, so `2n` is ~8x more likely than `16n` whenever both fit)
 
 ## Integration at Spawn
@@ -1047,3 +1102,7 @@ The current tests cover:
   - `songSingers.test.ts`: `isSungBar` at a hold of 1, 2 and 4 (the landing's bar, the breath's), a section that sings nothing and the gap, and an answer that does not move with who is cast; `partsOn` on a sung bar and on the breath's
   - `sectionGroups.test.ts`, "partsAt on a sung bar": the group in front at 25 or under, a group behind with its own, a fullness under 25 not raised, `behind`, `own` and `fade` unchanged, a singer's part from before the hold
   - `AudioEngine.test.ts`, "the group in front makes room on a sung bar": the measure's read holds the group in front on a sung bar and not on the breath's, writes no bus gain for it, and the tune keeps the fullness from before the hold; `hudLines.test.ts` the busy line's `room` mark and the sings line; `busyRun.test.ts` the sung rows and the last chorus with and without the rule
+- The harmony and the counter-melody (roadmap 103, the `harmony` and `counter` slices; each rule mutation-checked)
+  - `songSingers.test.ts`: "Task 61: isFullerPass" (a chorus pass whose first bar rates 67 or over, the pass counted as `tuneBarOn` counts it, any other section and the gap false); "Task 62: the harmony" (the main singer's bar as `chairEvents` of the tune's bar at the role `second` with its own `seatChair`, on from the pass 67 opens on and off when it opens on 66, every note starting and ending with the tune's and a chord tone, octaves 3 to 6, nothing added in a song cast `one` or that drew `none`, the part laid and never drawn again, inside the main singer's spell); "Task 68: the counter-melody" (the main singer's bar on a fuller pass of a song that drew `counter` is `counterBarOn`'s, its own melody on any other pass, each pass's own letter, the same bar at any fullness, `join:counter` forcing it, a song that drew `harmony` still on the harmony)
+  - `tuneMaker.test.ts`, "Task 66" to "Task 68": `counterOf`'s rhythm (two notes of 4 where the tune starts one or none, one of 8 where it starts two or more, every half filled, no stream), its tones (a core tone a third or more under the tune and never over it, a rung down where the tune goes up, the bound after the move, the breath walking down) and `counterBar` (inside its bar at a hold of 1, 2 and 4, cut and struck again at 4, the tune's octave and the ceiling); 200-seed sweeps over three progressions, both ideas and both landings
+  - `tuneSweep.test.ts`, "Task 63: the fuller passes": a chorus line's fuller passes, counted from 0 as the rating of each pass's first bar says, and the part its song adds, and the tallies and report of them; `hudLines.test.ts` the sings line naming the main singer's `harmony` and `counter` on a fuller pass and `own` under 67
