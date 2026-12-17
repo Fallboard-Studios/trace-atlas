@@ -63,6 +63,9 @@ export interface TuneTallies {
     /** The choruses with a fuller pass whose song adds a harmony, and those fuller passes: how often the part is heard. */
     withHarmony: number;
     harmony: number;
+    /** The same for a counter-melody. */
+    withCounter: number;
+    counter: number;
   };
 }
 
@@ -128,7 +131,7 @@ export function tuneTallies(worlds: readonly TuneSweepWorld[]): TuneTallies {
     else casting.sung[row.kind]++;
     casting.joins[row.join]++;
   }
-  const fuller = { choruses: 0, withFuller: 0, fuller: 0, passes: 0, withHarmony: 0, harmony: 0 };
+  const fuller = { choruses: 0, withFuller: 0, fuller: 0, passes: 0, withHarmony: 0, harmony: 0, withCounter: 0, counter: 0 };
   for (const line of lines) {
     if (!line.fuller) continue;
     fuller.choruses++;
@@ -138,6 +141,10 @@ export function tuneTallies(worlds: readonly TuneSweepWorld[]): TuneTallies {
     if (line.fuller.part === 'harmony' && line.fuller.passes.length > 0) {
       fuller.withHarmony++;
       fuller.harmony += line.fuller.passes.length;
+    }
+    if (line.fuller.part === 'counter' && line.fuller.passes.length > 0) {
+      fuller.withCounter++;
+      fuller.counter += line.fuller.passes.length;
     }
   }
   const bySection = { marked: 0, filled: 0 };
@@ -420,6 +427,9 @@ function tallyLines(tallies: TuneTallies): string[] {
           `Fuller passes that carry a harmony: ${fuller.harmony} of the ${fuller.fuller} fuller passes, ` +
             `in ${fuller.withHarmony} of ${fuller.choruses} choruses ` +
             `(${((fuller.withHarmony / fuller.choruses) * 100).toFixed(1)} %).`,
+          `Fuller passes that carry a counter-melody: ${fuller.counter} of the ${fuller.fuller} fuller passes, ` +
+            `in ${fuller.withCounter} of ${fuller.choruses} choruses ` +
+            `(${((fuller.withCounter / fuller.choruses) * 100).toFixed(1)} %).`,
         ];
   return [
     '## Tallies',

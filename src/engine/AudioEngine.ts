@@ -327,13 +327,13 @@ function takeBusLifts(world: () => ActiveWorld, at: MusicPosition): ReadonlyMap<
       if (!moved.has(robotId)) moved.set(robotId, false);
     }
     // After the leads', so every other robot is read with the lift it has.
-    for (const robotId of takeSingerLifts(at.measure, roster, tune?.singer, tune?.out ?? [], voiced)) {
+    for (const robotId of takeSingerLifts(at.measure, roster, tune?.singer, tune?.out ?? [], voiced, tune?.added ?? [])) {
       if (!moved.has(robotId)) moved.set(robotId, false);
     }
     for (const [robotId, first] of takeGroupLevels(at, parts)) moved.set(robotId, first || (moved.get(robotId) ?? false));
   }
   // The singer's room is the band's, not a lift: it stays under `?floor=off`. When it moves, every bus it reaches is written.
-  for (const robotId of takeSingerRoom(tune?.singer, unfaded)) {
+  for (const robotId of takeSingerRoom(tune?.singer, unfaded, tune?.added)) {
     if (!moved.has(robotId)) moved.set(robotId, false);
   }
   const shareMove = takeSongShare(at, share);
@@ -985,8 +985,9 @@ export interface MeasureRead {
   sung: ReadonlyMap<string, SungBar>;
   /** The laid singer that sings the tune on the bar and the robots out on it (THE_SINGER §1.16): the bus's lift and the
    *  room the others give it. None where no laid singer sings it: a section that sings nothing, a world with no
-   *  freelancer (its lead sings, and has the lead's lift), the gap. */
-  tune: { singer: string; out: readonly string[] } | undefined;
+   *  freelancer (its lead sings, and has the lead's lift), the gap. `added` is the laid singers on an added part beside
+   *  it (a harmony or a counter-melody, each with a bar on the measure), which the room does not dip. */
+  tune: { singer: string; out: readonly string[]; added: readonly string[] } | undefined;
 }
 
 /** The song's share with no song: every bus at its level. */
@@ -1069,15 +1070,18 @@ function readOn(measure: number, world: ActiveWorld): MeasureRead {
     // The singers' bars are developed by the parts' fullness (THE_SINGER Task 40); with none laid, the first lead sings (Task 41).
     const sung = at && song ? sungOnMeasure(measure, at, place, song, tuneParts, seats, world) : NO_SUNG;
     // The laid singer that sings the tune and has its bar on the measure, out on it: not the main singer on a harmony,
-    // which has a bar of its own and keeps its floor lift alone (THE_SINGER §1.16, Open Question 25).
-    const singer = at ? singersOutOn(at.section, measure).find((s) => s.sings === true && sung.has(s.id))?.id : undefined;
+    // which has a bar of its own and gets half the tune singer's lift (THE_SINGER §1.16, Open Question 25; `added`).
+    const laid = at ? singersOutOn(at.section, measure) : [];
+    const singer = laid.find((s) => s.sings === true && sung.has(s.id))?.id;
+    // The others laid on an added part with a bar of their own on the measure: the room does not dip them.
+    const added = laid.filter((s) => s.sings !== true && sung.has(s.id)).map((s) => s.id);
     read = {
       seats,
       parts,
       place,
       share: at ? songShareOn(at.section, measure) : FULL_SHARE,
       sung,
-      tune: at && singer !== undefined ? { singer, out: outOn(at.section, measure) } : undefined,
+      tune: at && singer !== undefined ? { singer, out: outOn(at.section, measure), added } : undefined,
     };
     if (readsForMeasure.size >= READS_KEPT) readsForMeasure.delete(readsForMeasure.keys().next().value!);
     readsForMeasure.set(measure, read);

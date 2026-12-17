@@ -574,20 +574,36 @@ function nearestUnder(core: readonly number[], limit: number): number {
  * Every half of every chord of `written` is filled. A between note is a note the tune starts (it sounds as one; Claude's
  * reading of "starts two notes or more", beside rule 7's between notes).
  *
+ * `cores` is `coresOf(written)`, for a caller that has it already.
+ *
  * The tones, each a core tone of its chord, in the tune's own frame of octaves (the singer's octave is the reader's):
- * - Rule 3: the first is the nearest core tone TUNE_COUNTER_UNDER_MIN semitones or more under the tune's note sounding
- *   as it starts (the last it started, in a rest).
+ * - Rule 3: the first is the nearest core tone TUNE_COUNTER_UNDER_MIN semitones or more under the lowest note the tune
+ *   sounds while it plays: the note sounding as it starts (the last it started, in a rest), every note the tune starts
+ *   before it ends, and a between note sounding in that span (taken as a semitone over the lower of its neighbours, the
+ *   least it can be).
  * - Rule 4: each later note moves against the tune from the one before, on its own chord's ladder: a rung down where
  *   the tune went up since that note, a rung up where it went down, the same rung where it stayed (the one nearest the
  *   note before, on a chord the note before is not a core tone of). Then the bound: where that note is within
- *   TUNE_COUNTER_UNDER_MIN of the tune's sounding note, or over it, the note is the nearest core tone that far under
- *   instead. The move comes first and the bound second (the plan's Open Question 31).
+ *   TUNE_COUNTER_UNDER_MIN of the lowest note the tune sounds while it plays, or over it, the note is the nearest core
+ *   tone that far under instead. The move comes first and the bound second (the plan's Open Question 31).
  * - Rule 5: in the breath (after the landing's last slot) the move is a rung down, every note, against whatever the
  *   tune does: the two notes walk down.
+ *
+ * `floor` is the lowest height a note may sound at, in the tune's own frame (the caller's: counterBar's range floor
+ * less the octaves it shifts the tune): a note that falls under it jumps up by octaves, the same core tone, to the
+ * first height at or over it, the nearest it can be, and so out of the bass. It jumps only where it still sits
+ * TUNE_COUNTER_UNDER_MIN or more under the lowest note the tune sounds in its span (the bound above); where it cannot it
+ * is left out, a rest. The line itself is the rules' line either way (each move is from the note as the rules wrote
+ * it, not as it sounds). With no `floor` every note sounds as the rules write it.
  */
-export function counterOf(idea: Idea, landing: 'home' | 'air', written: Written): TuneNote[] {
+export function counterOf(
+  idea: Idea,
+  landing: 'home' | 'air',
+  written: Written,
+  cores: readonly (readonly number[])[] = coresOf(written),
+  floor?: number
+): TuneNote[] {
   const half = TUNE_SLOTS_PER_CHORD / 2;
-  const cores = coresOf(written);
   const end = idea.landing[landing];
   const tune = [...idea.notes, end];
   const heard = tune
@@ -600,6 +616,23 @@ export function counterOf(idea: Idea, landing: 'home' | 'air', written: Written)
     );
     const note = started.at(-1) ?? heard[0];
     return heightOf(note, cores[note.chord]);
+  };
+  /** The lowest height the tune sounds while the note at `chord`, `slot`, `slots` long plays: the note sounding as it
+   *  starts, every note the tune starts before it ends, and a between note sounding in the span, which lies strictly
+   *  between its neighbours, so over the lower of them by a semitone at the least. */
+  const lowestIn = (chord: number, slot: number, slots: number): number => {
+    const until = slot + slots;
+    let low = tuneAt(chord, slot);
+    tune.forEach((note, i) => {
+      if (note.chord !== chord) return;
+      if (note.tone) {
+        if (note.slot > slot && note.slot < until) low = Math.min(low, heightOf(note, cores[chord]));
+      } else if (note.slot < until && note.slot + note.slots > slot) {
+        const next = [tune[i - 1], tune[i + 1]].filter((n) => n?.tone);
+        low = Math.min(low, ...next.map((n) => heightOf(n, cores[n.chord]) + 1));
+      }
+    });
+    return low;
   };
   const breathFrom = end.slot + end.slots;
 
@@ -619,10 +652,10 @@ export function counterOf(idea: Idea, landing: 'home' | 'air', written: Written)
   );
 
   let last: { height: number; tune: number } | undefined;
-  return rhythm.map((note) => {
+  return rhythm.flatMap((note) => {
     const core = cores[note.chord];
     const tuneHeight = tuneAt(note.chord, note.slot);
-    const ceiling = tuneHeight - TUNE_COUNTER_UNDER_MIN;
+    const ceiling = lowestIn(note.chord, note.slot, note.slots) - TUNE_COUNTER_UNDER_MIN;
     let height: number;
     if (!last) {
       height = nearestUnder(core, ceiling);
@@ -632,8 +665,11 @@ export function counterOf(idea: Idea, landing: 'home' | 'air', written: Written)
       height = stepRungs(core, nearestCore(core, last.height), move);
       if (height > ceiling) height = nearestUnder(core, ceiling);
     }
+    // Under the floor: the same core tone the octaves up that reach it, if it still sits under the tune.
+    const placed = floor !== undefined && height < floor ? height + 12 * Math.ceil((floor - height) / 12) : height;
+    const sounds = placed <= ceiling;
     last = { height, tune: tuneHeight };
-    return { ...note, tone: toneAt(core, height) };
+    return sounds ? [{ ...note, tone: toneAt(core, placed) }] : [];
   });
 }
 

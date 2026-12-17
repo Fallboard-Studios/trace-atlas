@@ -4231,6 +4231,88 @@ drafted because their docs changed. `.github/copilot-instructions.md` stays a po
 (line 1 as drafted, which already names the counter-melody, except "the tune's singer's lift" for "the singer's
 lift"; line 2 as drafted, with "a harmony or a counter-melody" added to the casting's part). Lines 3, 4 and 5 are not taken and `CLAUDE.md` does not carry them.
 
+**Review of Tasks 66 to 71 (2026-12-17), acted on.** A checkpoint review (range `94ba2c75..2b5b6934`) probed 3,600
+passes (three progressions, 300 seeds, letters `a`, `A`, `b`, `B`; scratchpad probes, not kept) and found what the
+start-only tests could not: the counter-melody crossed the tune while holding a note. His rulings, one by one:
+
+1. **Bound each counter note against the lowest tune note in its span.** The bound read only the note sounding as the
+   counter note starts; 1,348 of 51,778 counter notes (2.6 %) sounded level with or over the tune for part of their span,
+   in 1,036 passes (29 %). `counterOf` now bounds a note under the lowest of the note sounding as it starts, every note
+   the tune starts before it ends, and a between note sounding in the span (a semitone over the lower of its neighbours:
+   the first fix left 8 crossings in 200 seeds, all at between notes). The tests now check every sixteenth the two sound
+   together (52,088 in 200 seeds, none level or over), and the probes find none in 3,600 passes as written or calmer.
+   Mutants killed: the span's starts left out, the between note left out, a between note counted that starts after the
+   note ends. Equivalent: the between note's `+ 1` (no core tone of the fixture's chord sits at that difference), and a
+   between note counted that ended before the note starts (the note sounding then is at least as low). A busy
+   development (+2) still adds 16 level sixteenths in 8 of 3,600 passes: development puts notes in the tune that the
+   counter-melody, written from the tune as written, was not written against.
+2. **Stay out of the bass.** The counter-melody was sounding at octave 2 or lower in 3,141 events (6.1 %), down to about
+   D#1. First built as a *rest* for a note under the range's floor (octave 3), on the reading that a note cannot be both
+   a third under the tune and above the floor where the tune is low. **The cost, over the same 3,600 passes: 7.3 % of
+   the notes left out, in 1,236 passes; 5.4 % of the half chords silent; 700 passes (19 %) without the breath's walk
+   down.** He asked why not jump the note up an octave, and a probe said it works: of the 3,786 notes the rest left out,
+   3,624 (96 %) stay a third or more under the tune an octave up (or the tune rests there), 6 come within a third, and
+   156 go over it. So, on his "let's try it": `counterOf` takes an optional `floor` (the range's floor in the tune's
+   frame, from `counterBar`: `12 × (range floor − the tune's shift)`), and a note under it jumps up the octaves that
+   reach it, the same core tone, where it still sits a third under the lowest note the tune sounds in its span, and is
+   left out where it cannot. The line is the rules' line (a jump does not move the notes after it). **Now, over the same
+   3,600 passes: 0.4 % of the notes are left out (200 of 51,778), in 99 passes; 150 of 36,000 half chords are silent;
+   5 passes lose the breath's notes; 0 sixteenths level or over the tune.** Over the 26 choruses of the three presets'
+   setlists, 2 now lose any note (Kryndara's second song's chorus, 2 of 26 notes), where 9 did and Halcyon Drift's
+   section 7 lost 21 of 57. Mutants killed: the jump with no bound against the tune (4 tests), one octave only and two
+   octaves always (the floor-two-octaves case and the property), the floor not shifted with the tune and not passed
+   (the `counterBar` octave and sweep tests). Equivalent: the line continuing from the note as it sounds against as it
+   was written (the same notes on the ladder), and `<=` for `<` at the floor (a note on it moves by none). **What the
+   ear should check:** the breath's walk down now jumps up an octave where it reaches the floor and goes on down, so it
+   can bounce rather than only fall.
+3. **`ceiling`: skipped, as he said.** It stays through `counterBar`, `counterBarOn` and `sungBarsOn`.
+4. **The sweep tallies the counter-melody.** `tuneTallies` and the report gain `withCounter` and `counter` and a line
+   "Fuller passes that carry a counter-melody", beside the harmony's; mutant killed (an empty `passes` counted). The
+   250 of 1,443 fuller passes and 102 of 901 choruses above are unchanged (they depend on the draw), and the rerun at
+   Checkpoint K will print them.
+5. **The Task 68 tests count the chord and the bar from the spec**, not through `chordPlaceIn`.
+6. **`counterBar` works the chords out once** (`counterOf`, `readOn` and `octaveShift` take them as an optional
+   argument); `sungBarsOn`'s harmony and counter-melody blocks are one `add`. `tuneBar` still works them out three
+   times. The cost pair above was not re-measured.
+7. **The added part is let off the room's dip** (his, after the listen, "the harmonizing robot is a little quiet";
+   "let's try 1"). The singer's room took 3 dB off every robot but the tune's singer, so the harmony's or the
+   counter-melody's robot was dipped too. `MeasureRead.tune` gains `added`: the laid singers out on the measure that do
+   not sing the tune and have a bar (so on an added part: one on its own melody has none), and `takeSingerRoom` takes
+   them as a third argument and hands back a robot whose share moved when the added part comes in or goes, so each bus
+   is still written once. The lift is unchanged (it reads the others before the dip). Mutants killed: the exemption
+   dropped, the early return that ignores a change of added part, an own-melody singer counted as added, `added` not
+   passed to the room. Equivalent: `clearBusLifts` keeping the added set (nothing is dipped with no singer, and a
+   singer taken after it reads the new set). **It buys 3 dB of about 13: the added part is also read as a robot
+   *behind* (`singerPartsOn`: `behind: singer.sings !== true`), its Volume read at 0.75 before the taper, 6.5 to 10 dB
+   down.** Under the tune's singer, counting the behind read, the dip and the 3 dB margin: 12.5 to 16 dB before, 9.5 to
+   13 dB after (before any floor lift on a quiet robot). He listened: not enough yet.
+8. **The added part is read as in front** (his, "yes", after the explanation in plain terms). `partsOn` (the one reader
+   the engine, the `?debug` busy line and the busy run call) sets `behind` false for a laid singer in its spell whose
+   `singerPartOn` is `harmony` or `counter`, on those bars; on its own melody it is behind as before, and the
+   part's fullness, own melody and fade are `partsAt`'s. `behind` is read in one place, the group level
+   (`busLifts.ts`), so nothing else moves. With the dip off it too, the added part sits at its own Volume, 3 dB under
+   the tune's singer by the margin (counting no floor lift): about 3 dB, where it sat 12.5 to 16 dB. Mutants killed:
+   every singer in front, the fullness zeroed, counter only, harmony only; the engine's harmony test now reads the
+   robot at `full`, and a new one holds an own-melody singer at its dip and behind. How far under the tune it
+   sits is by ear. `SINGER_MARGIN_DB` moves the tune's singer over every other robot, the added part with them; a
+   gap of the added part's own would be a new constant.
+9. **The added part gets half the singer's lift** (his, after listening again: "not loud enough yet, but it's close ...
+   can the support harmony/counter get half that boost as well?"). `takeSingerLifts` takes the added singers
+   (`MeasureRead.tune.added`) as a sixth argument: each is lifted by half the tune singer's lift, in dB, never under its
+   own floor lift (a boost never takes the floor's away) and never carried closer to the singer than half
+   `SINGER_MARGIN_DB` (1.5 dB), so the tune stays on top (Claude's guard: the spec's "one voice on top"; a voice much
+   louder than the singer's would otherwise pass it). The singer is read as before, over the others without the added
+   part's lift, so its own lift does not move. `liftOf` answers the singer's lift first, so the added part's is held in
+   the same map and dropped with it (`dropSingerLifts`, a measure it is not on the added part, no singer singing).
+   Probed on six fixtures: half the lift is 1.5 to 6 dB; where the added part is a loud voice beside a quiet singer the
+   cap binds (a quiet singer 0.25, the added 0.7 and another 0.7: half would be 6.0 dB, the cap gives 1.5); where the
+   added part is already louder than the singer's carried level nothing can be done short of lowering it (a singer 0.2
+   over an added 0.9), as before. Mutants killed: the whole lift not half, no cap, the cap's margin zero, the floor lift
+   not kept, the singer allowed to be added, `added` not passed from the engine.
+
+Gates after the fixes: `npm run build:types` and `npm run lint` clean, the tune, song-singer, HUD and sweep tests pass.
+The cost pair, the browser look and the ear are Checkpoint K's, on the branch as it now stands.
+
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |

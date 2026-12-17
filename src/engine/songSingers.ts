@@ -183,8 +183,8 @@ export function tuneBarOn(
 
 /**
  * The bar the counter-melody plays on `measure` (spec §1.18): the idea the pass's letter sings, as counterBar reads it on
- * `section`'s chords, in the octaves `tuneRange` gives the tune (its singer's) and no higher than `ceiling`, the highest
- * octave the one who sings it sings. Counted as tuneBarOn counts a bar (chordPlaceIn, the hold). Empty before the
+ * `section`'s chords, in the octaves `tuneRange` gives the tune (its singer's), no higher than `ceiling`, the highest
+ * octave the one who sings it sings, and no lower than the range's floor (a note under it jumps up an octave where it stays under the tune, else is left out). Counted as tuneBarOn counts a bar (chordPlaceIn, the hold). Empty before the
  * section's first bar and past its form.
  */
 export function counterBarOn(
@@ -308,13 +308,25 @@ export function isSungBar(
  * A robot's part on `measure` of `laid` with the room rule applied (spec §1.15, Open Question 21): `partsAt` held on a
  * sung bar (isSungBar) and as it is on any other. The one reader the engine, the `?debug` busy line and the busy run
  * call, so all three read one rule.
+ *
+ * A singer on an added part (a harmony or a counter-melody: singerPartOn) is read as in front on the bars it plays it,
+ * not behind: it is there to be heard with the tune, and the group level that turns a robot behind down by a quarter of
+ * its Volume is not for it (Crawford, 2026-12-17: the harmonizing robot was too quiet; "yes"). On its own melody it is
+ * behind as partsAt has it. Its fullness, its own melody and its fade are partsAt's.
  */
 export function partsOn(
   world: SungWorld,
-  laid: Parameters<typeof partsAt>[0] & Pick<LaidSection, 'index' | 'hold'>,
+  laid: Parameters<typeof partsAt>[0] & Pick<LaidSection, 'index' | 'start' | 'bars' | 'hold' | 'map' | 'singers'>,
   measure: number
 ): ReadonlyMap<string, Part> {
-  return partsAt(laid, measure, isSungBar(world, laid, measure));
+  const parts = new Map(partsAt(laid, measure, isSungBar(world, laid, measure)));
+  for (const singer of laid.singers) {
+    const part = parts.get(singer.id);
+    if (!part?.behind || measure < singer.from || measure > singer.to) continue;
+    if (singerPartOn(world, laid, measure, singer) === 'own') continue;
+    parts.set(singer.id, { ...part, behind: false });
+  }
+  return parts;
 }
 
 /** No seats: nobody leads, so a section with no singer laid has no voice (sungBarsOn's default). */
@@ -340,7 +352,9 @@ const NO_SEATS: ReadonlyMap<string, Seat> = new Map();
  *
  * The main singer on a counter-melody (singerPartOn; spec §1.18) has the counter-melody's bar (counterBarOn) for the
  * pass's letter, in the harmony's place and under the same conditions: worked out from the tune as written, so the group
- * in front's fullness does not develop it, in the tune's octaves 3 to 6 as far as the top of the range (octave 6).
+ * in front's fullness does not develop it, in the tune's octaves as its singer sings them and no lower than octave 3 (a
+ * note that would sit under it jumps up an octave where it still sits under the tune, else is left out: out of the bass),
+ * no higher than octave 6.
  *
  * With no singer laid (a world with no freelancer; spec §1.19) the first robot of the group in front that leads its
  * company in `seats` (the measure's, seatsAt) sings the tune instead, as a singer does, and its chairs follow its bar
@@ -391,23 +405,24 @@ export function sungBarsOn(
       })
     );
   }
-  // The harmony: the bar the tune's singer has, moved along the chord's chord tones (spec §1.17).
+  // The added parts, on a bar the tune's singer has one: a singer with no part on the bar or no place in the roster
+  // plays its own melody.
   const tuneSinger = laid.singers.find((singer) => singer.sings === true && measure >= singer.from && measure <= singer.to);
   const tune = tuneSinger && bars.get(tuneSinger.id);
-  if (tune && harmonies.length > 0) {
-    const chord = section.chords[chordPlaceIn(section, laid, measure)];
-    for (const id of harmonies) {
-      if (!parts.has(id) || !roster.some((r) => r.id === id)) continue;
-      bars.set(id, chairEvents(chord.notes, tune, 'second', seatChair(world.worldKey, id), TUNE_OCTAVES, TUNE_OCTAVES, chord.tones));
+  const add = (ids: readonly string[], barOf: (id: string) => MelodyEvent[]) => {
+    for (const id of ids) {
+      if (parts.has(id) && roster.some((r) => r.id === id)) bars.set(id, barOf(id));
     }
-  }
-  // The counter-melody (spec §1.18), in the harmony's place: written from the tune, not from the tune singer's bar, so it
-  // is as written whatever the group in front's fullness; the tune's singer's bar is only checked to be there.
-  if (tune && counters.length > 0) {
-    for (const id of counters) {
-      if (!parts.has(id) || !roster.some((r) => r.id === id)) continue;
-      bars.set(id, counterBarOn(sung, section, laid, measure, TUNE_OCTAVES, TUNE_OCTAVES[1]));
-    }
+  };
+  if (tune) {
+    // The harmony: the bar the tune's singer has, moved along the chord's chord tones (spec §1.17).
+    add(harmonies, (id) => {
+      const chord = section.chords[chordPlaceIn(section, laid, measure)];
+      return chairEvents(chord.notes, tune, 'second', seatChair(world.worldKey, id), TUNE_OCTAVES, TUNE_OCTAVES, chord.tones);
+    });
+    // The counter-melody (spec §1.18): written from the tune, not from the tune singer's bar, so it is as written
+    // whatever the group in front's fullness; that bar is only checked to be there.
+    add(counters, () => counterBarOn(sung, section, laid, measure, TUNE_OCTAVES, TUNE_OCTAVES[1]));
   }
   return bars;
 }

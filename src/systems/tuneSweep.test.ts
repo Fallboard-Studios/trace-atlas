@@ -1394,11 +1394,22 @@ describe('Task 63: the fuller passes', () => {
             chorusLine(1, { of: 4, passes: [2, 3], part: 'harmony' }),
             chorusLine(3, { of: 3, passes: [], part: 'harmony' }),
           ]),
-          song([chorusLine(1, { of: 2, passes: [1], part: 'none' }), chorusLine(2)])
+          song([chorusLine(1, { of: 2, passes: [1], part: 'none' }), chorusLine(2)]),
+          song([chorusLine(1, { of: 5, passes: [2, 3, 4], part: 'counter' }), chorusLine(3, { of: 3, passes: [], part: 'counter' })])
         ),
       ]);
-      // Of the fuller passes, those whose song adds a harmony: the first chorus's two. The second has none, the third adds none.
-      expect(tallies.fuller).toEqual({ choruses: 3, withFuller: 2, fuller: 3, passes: 9, withHarmony: 1, harmony: 2 });
+      // Of the fuller passes, those whose song adds a harmony: the first chorus's two. The second has none, the third adds
+      // none; the last song's three carry a counter-melody.
+      expect(tallies.fuller).toEqual({
+        choruses: 5,
+        withFuller: 3,
+        fuller: 6,
+        passes: 17,
+        withHarmony: 1,
+        harmony: 2,
+        withCounter: 1,
+        counter: 3,
+      });
     });
 
     it('a sweep with no roster tallies no fuller passes and prints none', () => {
@@ -1410,6 +1421,8 @@ describe('Task 63: the fuller passes', () => {
         passes: 0,
         withHarmony: 0,
         harmony: 0,
+        withCounter: 0,
+        counter: 0,
       });
       expect(text.slice(text.lastIndexOf('## Tallies'))).not.toContain('Fuller passes');
       expect(text).not.toContain('fuller pass');
@@ -1422,14 +1435,18 @@ describe('Task 63: the fuller passes', () => {
             chorusLine(1, { of: 4, passes: [2, 3], part: 'harmony' }),
             chorusLine(3, { of: 3, passes: [], part: 'harmony' }),
           ]),
-          song([chorusLine(1, { of: 2, passes: [1], part: 'none' })])
+          song([chorusLine(1, { of: 2, passes: [1], part: 'none' })]),
+          song([chorusLine(1, { of: 5, passes: [2, 3, 4], part: 'counter' }), chorusLine(3, { of: 3, passes: [], part: 'counter' })])
         ),
       ]);
       expect(text.slice(text.lastIndexOf('## Tallies')).split('\n')).toContain(
-        `Fuller passes, laid at ${SWEEP_BPM} BPM: 2 of 3 choruses have one (66.7 %); 3 of 9 chorus passes are fuller.`
+        `Fuller passes, laid at ${SWEEP_BPM} BPM: 3 of 5 choruses have one (60.0 %); 6 of 17 chorus passes are fuller.`
       );
       expect(text.slice(text.lastIndexOf('## Tallies')).split('\n')).toContain(
-        'Fuller passes that carry a harmony: 2 of the 3 fuller passes, in 1 of 3 choruses (33.3 %).'
+        'Fuller passes that carry a harmony: 2 of the 6 fuller passes, in 1 of 5 choruses (20.0 %).'
+      );
+      expect(text.slice(text.lastIndexOf('## Tallies')).split('\n')).toContain(
+        'Fuller passes that carry a counter-melody: 3 of the 6 fuller passes, in 1 of 5 choruses (20.0 %).'
       );
     });
 

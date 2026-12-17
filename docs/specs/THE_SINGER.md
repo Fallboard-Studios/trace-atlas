@@ -488,8 +488,10 @@ between notes marked, and filled by section; flat ideas kept; from `singers`, th
 - **The tune's singer is lifted over the loudest robot out,** once a measure, as a lead is over its chairs:
   `SINGER_MARGIN_DB` (3 dB, the lead's) over the loudest other robot out on the bar, each read by voice with the
   lift it has; from the singer's own voice level; never under its floor lift, never over `LOUDNESS_LIFT_MAX_DB`
-  (12 dB). Volume is not read: it stays the user's, on top. A singer on a harmony, a counter-melody or its own
-  melody keeps its floor lift alone. `?floor=off` drops the lift with the others.
+  (12 dB). Volume is not read: it stays the user's, on top. A singer on its own melody keeps its floor lift alone. **A
+  singer on a harmony or a counter-melody gets half the tune's singer's lift, in dB** (his, 2026-12-17, "half that
+  boost"; the added part was close but not loud enough): never under its own floor lift, never closer to the tune's
+  singer than half the margin (carried), so the tune stays on top. `?floor=off` drops the lift with the others.
 - **On a phone** (four robots sound) the budget's front rank is the tune's singer, then the other singers out, then
   the group in front (`activeFrontIds`).
 - **The `?debug` line,** after the seats line: `sings Tidal Wisp chorus b 3/4 · Iron Rover harmony`. The tune's
@@ -518,8 +520,11 @@ worked out from the tune, half a chord at a time, with no draw of its own:
    landing, the breath), it plays two notes of 4 slots.
 2. **It holds where the tune moves.** In a half chord where the tune starts two notes or more, it plays one note of
    8 slots.
-3. **Its notes** are core tones of the chord, under the tune: the nearest one a third or more under the tune's note
-   sounding as it starts (under the tune's last note, in a rest). It never crosses over the tune.
+3. **Its notes** are core tones of the chord, under the tune: the nearest one a third or more under the lowest note the
+   tune sounds while it plays (the note sounding as it starts, under the tune's last note in a rest, and every note the
+   tune starts before it ends). It never crosses over the tune. It stays out of the bass: a note that would sit under
+   the singer's floor (octave 3) jumps up an octave, the same core tone, where it still sits a third under the tune, and
+   is left out, a rest, where it cannot.
 4. **It moves against the tune:** a rung down where the tune went up since its last note, a rung up where the tune
    went down, the same rung where the tune stayed.
 5. **In the breath** its two notes walk down a rung at a time, so the answer is heard under the band.
@@ -968,7 +973,8 @@ already under 25 is not raised. Mutants: every group held; the breath's bar held
 
 **`loudnessFloor.test.ts`, `busLifts.test.ts`** — the singer's lift is 3 dB over the loudest other robot out, each
 read with the lift it has; never under the singer's floor lift, never over 12 dB; Volume moves nothing; a singer
-on a harmony, a counter-melody or its own melody has its floor lift alone; `liftOf` answers the singer's lift
+on its own melody has its floor lift alone, one on a harmony or a counter-melody half the singer's lift in dB, held
+under the singer by half the margin; `liftOf` answers the singer's lift
 first; `?floor=off` drops it; it is taken once a measure. Mutants: the margin over the quietest; the singer counted
 among the others; the cap dropped.
 
@@ -1443,7 +1449,7 @@ The system docs describe the code as built ([MELODY_SYSTEM.md](../MELODY_SYSTEM.
 | The hold | `partsAt(section, measure, sung = false)`: the group in front at the smaller of its fullness and `FULLNESS_AS_WRITTEN`, taken after the fade; no gain written |
 | The one reader (Open Question 21) | `partsOn(world, laid, measure)`, which the engine's `readOn`, the `?debug` busy line and the busy run's `groupFullnessOn` and `totalFullnessOn` all call |
 | The singer's lift | `singerLiftDb(singerLevel, otherLevels, floorLift)` (`loudnessFloor.ts`), `SINGER_MARGIN_DB` (`headroom.ts`), `takeSingerLifts` and `dropSingerLifts` in `busLifts.ts`, `liftOf` answering the singer's lift first |
-| The band's dip | `singerRoomOf`, `takeSingerRoom(singerId, robotIds)` in `busLifts.ts` on `SINGER_ROOM_DIP_DB`, read from `MeasureRead.tune`, never the pin |
+| The band's dip | `singerRoomOf`, `takeSingerRoom(singerId, robotIds, added)` in `busLifts.ts` on `SINGER_ROOM_DIP_DB`, read from `MeasureRead.tune`, never the pin |
 | The phone's ranks (Open Question 22) | `AdmissionRanks.tuneIds` and `singerIds`, handed by `activeSingerRanks` in `audioBudgetSystem.ts` |
 | The sings line | `singsLine` in `hudLines.ts`; `passIndexOn` split out of `passLetterOn` in `songSingers.ts` and both exported |
 
@@ -1454,7 +1460,12 @@ The system docs describe the code as built ([MELODY_SYSTEM.md](../MELODY_SYSTEM.
   their lead's or floor lift, never at a singer's, or a new singer would sit 3 dB too loud (the review of Task 53 found
   it).
 - **The dip is kept** (his, 2026-12-13, "keep the dip") and is read from the laid section's singer: on the bars its
-  singer sings the tune, with the pin or without. It stays under `?floor=off`, which takes the lifts only.
+  singer sings the tune, with the pin or without. It stays under `?floor=off`, which takes the lifts only. **The added
+  part is let off it** (his, 2026-12-17, "let's try 1": the harmonizing robot was a little quiet): a laid singer on a
+  harmony or a counter-melody, with a bar of its own on the measure, is not dipped, `MeasureRead.tune.added`. **It
+  is also read as in front** on the bars it plays that part (his, 2026-12-17, "yes"): `partsOn` sets `behind` false for a
+  laid singer whose `singerPartOn` is `harmony` or `counter`, so its Volume is not read at 0.75 (6.5 to 10 dB down). On
+  its own melody it is behind, as A20 has it.
 - **A tune is read before the hold** (§1.7, Open Question 26): a singer's part keeps the group in front's fullness from
   before the hold, so a singer on its own melody is not held either; the lead that sings with no freelancer reads
   `partsAt` unheld.
@@ -1561,10 +1572,19 @@ The system docs describe the code as built ([MELODY_SYSTEM.md](../MELODY_SYSTEM.
 - **The breath is the counter-melody's notes from the landing's last slot on** (rule 5): a rung down, twice, whatever
   the tune does.
 - **Its octave is the tune's as its singer sings it, and only the ceiling folds it** (the plan's Open Question 28):
-  the whole pass sits the fewest octaves under the singer's top that bring it in. Its floor is the tune, not a range,
-  since folding up into a range's floor put a note level with or over the tune (31 % of 600 probed passes reach under
-  octave 3 of the tune's 3 to 6). Every singer sings octaves 3 to 6 (Gate T), so the ceiling's fold is pinned through
+  the whole pass sits the fewest octaves under the singer's top that bring it in. The pass is not folded up into a
+  range's floor, since that put a note level with or over the tune; a note under the floor jumps up an octave on its
+  own, where it still sits a third under the tune (**Review of Tasks 66 to 71, 2026-12-17**, Crawford's ruling "stay
+  out of the bass here", then "let's try it" for the jump: 0.4 % of 51,778 notes over 3,600 probed passes are left
+  out, where a rest for every note under the floor left out 7.3 %). Every singer sings octaves 3 to 6 (Gate T), so the ceiling's fold is pinned through
   `counterBar` and not reachable in the app.
+- **A note is bounded by the lowest note the tune sounds in its span** (**Review of Tasks 66 to 71**, his ruling "bound
+  each counter note against the lowest tune note in its span"): the note sounding as it starts, every note the tune
+  starts before it ends, and a between note sounding in the span, taken as a semitone over the lower of its neighbours.
+  As first built the bound read only the note sounding as it starts, and 29 % of 3,600 probed passes (2.6 % of the
+  notes) sounded level with or over the tune for part of a held note. Now none does, as written or calmer; a busy
+  development (+2) still adds 16 level sixteenths in 8 of 3,600 passes, on notes the counter-melody was not written
+  against.
 - **It is written from the tune as written**, not from the tune singer's bar: the group in front's fullness does not
   develop it. The tune's singer's bar is only checked to be there.
 

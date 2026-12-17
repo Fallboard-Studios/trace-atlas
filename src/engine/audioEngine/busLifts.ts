@@ -22,7 +22,7 @@ import { devWarn } from '../../utils/helpers';
 import type { MusicPosition } from '../beatClock';
 import type { Seat } from '../companySeats';
 import type { Part } from '../sectionGroups';
-import { BEHIND_VOLUME, SINGER_ROOM_DIP_GAIN } from './headroom';
+import { BEHIND_VOLUME, SINGER_MARGIN_DB, SINGER_ROOM_DIP_GAIN } from './headroom';
 import { floorLiftDb, leadLiftDb, singerLiftDb } from '../loudnessFloor';
 import { ownVoiceLevel, type VoiceSettings } from '../voiceLevel';
 
@@ -208,9 +208,12 @@ function replaceLifts(lifts: Map<string, number>, next: ReadonlyMap<string, numb
  * every other robot is read with the lift it has: the floor's, or the lead's. `singerId` is the laid section's singer that
  * sings the tune on the bar (none where nobody does), `outIds` the robots out on it and `voiced` whether a robot has a
  * voice. The singer is lifted (singerLiftDb) over the loudest other robot out with a voice, from its own voice level.
- * Volume is not read, so a Volume edit or swell stands across the bar line. A singer on a harmony, a counter-melody or
- * its own melody is not handed in, so it keeps its floor lift alone; a robot no longer singing loses the lift, so its
- * floor lift stands again: take the floor's lifts for the step first.
+ * Volume is not read, so a Volume edit or swell stands across the bar line. `addedIds` are the singers on an added part
+ * beside it (a harmony or a counter-melody with a bar on the measure): each gets half the singer's lift, in dB, never
+ * under its own floor lift and never closer to the singer than half the margin (carried: its voice level and its lift),
+ * so the singer stays on top (Crawford, 2026-12-17: the added part was close, "half that boost"). A singer on its own
+ * melody is not handed in, so it keeps its floor lift alone; a robot no longer singing, or no longer on the added
+ * part, loses the lift, so its floor lift stands again: take the floor's lifts for the step first.
  *
  * Takes the lift only: it hands back each robot whose lift (as liftOf reads it) moved.
  */
@@ -220,6 +223,7 @@ export function takeSingerLifts(
   singerId: string | undefined,
   outIds: readonly string[],
   voiced: (robotId: string) => boolean,
+  addedIds: readonly string[] = [],
 ): ReadonlySet<string> {
   if (measure === singerLiftsMeasure) return new Set();
   singerLiftsMeasure = measure;
@@ -235,7 +239,15 @@ export function takeSingerLifts(
           // measure before's singer, which is no lift this one's others have).
           if (other) others.push(other.own + 20 * Math.log10(liftBelowSinger(id)));
         }
-        next.set(singerId, 10 ** (singerLiftDb(singer.own, others, singer.floor) / 20));
+        const lifted = singerLiftDb(singer.own, others, singer.floor);
+        next.set(singerId, 10 ** (lifted / 20));
+        // The added part: half the lift, under the singer by half the margin at the least, over its own floor lift.
+        for (const id of new Set(addedIds)) {
+          const added = id === singerId ? undefined : seatLevelOf(id, roster, voiced);
+          if (!added || Number.isNaN(added.own)) continue;
+          const half = Math.min(lifted / 2, singer.own + lifted - SINGER_MARGIN_DB / 2 - added.own);
+          next.set(id, 10 ** (Math.max(added.floor, half) / 20));
+        }
       }
     } catch (err) {
       devWarn('[AudioEngine] the singer lift failed', err);
@@ -259,22 +271,33 @@ function replaceSingerLifts(next: ReadonlyMap<string, number>): ReadonlySet<stri
 // sings the laid section's tune on the bar the step is on, while it sings it. Every other robot sits SINGER_ROOM_DIP_GAIN
 // down. Not a lift (liftOf does not read it), and kept under `?floor=off`: the floor's switch is for the lifts.
 let roomSinger: string | undefined;
+// The robots on an added part (a harmony or a counter-melody) beside that singer: the voice that goes with the tune, so
+// it is let off the dip (Crawford, 2026-12-17: "let's try 1", the added part was a little quiet).
+let roomAdded: ReadonlySet<string> = new Set();
 
-/** A robot's share of the singer's room: SINGER_ROOM_DIP_GAIN for every robot but the one that sings the tune, 1 for it
- *  and for everyone while nobody does. */
+/** A robot's share of the singer's room: SINGER_ROOM_DIP_GAIN for every robot but the one that sings the tune and the
+ *  ones on an added part beside it, 1 for them and for everyone while nobody sings it. */
 export function singerRoomOf(robotId: string): number {
-  return roomSinger !== undefined && roomSinger !== robotId ? SINGER_ROOM_DIP_GAIN : 1;
+  return roomSinger !== undefined && roomSinger !== robotId && !roomAdded.has(robotId) ? SINGER_ROOM_DIP_GAIN : 1;
 }
 
 /** Take the singer's room for the step: `singerId`, the laid section's singer that sings the tune on the bar (none where
- *  nobody does). Hands back each of `robotIds` whose share of the room moved, so the engine writes the buses the dip
- *  reaches and no more: all but the singer when it comes or goes, the old singer and the new when one takes over. */
-export function takeSingerRoom(singerId: string | undefined, robotIds: Iterable<string>): ReadonlySet<string> {
+ *  nobody does), and `added`, the singers on an added part beside it. Hands back each of `robotIds` whose share of the
+ *  room moved, so the engine writes the buses the dip reaches and no more: all but the singer and the added part when
+ *  it comes or goes, the old singer and the new when one takes over, the added part when it comes in or goes. */
+export function takeSingerRoom(
+  singerId: string | undefined,
+  robotIds: Iterable<string>,
+  added: Iterable<string> = []
+): ReadonlySet<string> {
   const moved = new Set<string>();
-  if (singerId === roomSinger) return moved;
+  const nextAdded = new Set(added);
+  const same = nextAdded.size === roomAdded.size && [...nextAdded].every((id) => roomAdded.has(id));
+  if (singerId === roomSinger && same) return moved;
   const was = new Map<string, number>();
   for (const robotId of robotIds) was.set(robotId, singerRoomOf(robotId));
   roomSinger = singerId;
+  roomAdded = nextAdded;
   for (const [robotId, share] of was) if (singerRoomOf(robotId) !== share) moved.add(robotId);
   return moved;
 }
@@ -392,6 +415,7 @@ export function clearBusLifts(): void {
   singerLifts.clear();
   singerLiftsMeasure = undefined;
   roomSinger = undefined;
+  roomAdded = new Set();
   groupLevels.clear();
   songShare = 1;
 }

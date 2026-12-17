@@ -22,7 +22,7 @@ import { placeName } from './songMap';
 import { chordOf } from './songWalks';
 import { positionAtFullness } from './melodyDevelopment';
 import { partsAt, type Part } from './sectionGroups';
-import { chordPlaceIn, counterBar, ideaOnChords, tuneBar, tuneChanges } from './tuneBars';
+import { counterBar, ideaOnChords, tuneBar, tuneChanges } from './tuneBars';
 import { coreTones, formFor, heightOf, landingsOf, writeTune } from './tuneMaker';
 import {
   FULLNESS_AS_WRITTEN,
@@ -1862,7 +1862,12 @@ describe('Task 68: the counter-melody', () => {
     const section = song.sections[laid.index];
     const sung = sectionTune(WORLD, PLACE, song, laid.index)!;
     const letter = sung.form[Math.floor((measure - laid.start) / (section.chords.length * laid.hold))];
-    const at = { chord: chordPlaceIn(section, laid, measure), bar: (measure - laid.start) % laid.hold, hold: laid.hold as 2 };
+    // the chord and the bar counted here from the spec (a chord is `hold` bars, round and round), not by the engine's own helper
+    const at = {
+      chord: Math.floor((measure - laid.start) / laid.hold) % section.chords.length,
+      bar: (measure - laid.start) % laid.hold,
+      hold: laid.hold as 2,
+    };
     return counterBar(sung.tune, letter, section, at, TUNE_OCTAVES, TUNE_OCTAVES[1]);
   };
   const tuneAt = (laid: LaidSection, measure: number) => {
@@ -1958,15 +1963,67 @@ describe('Task 68: the counter-melody', () => {
     expect(sungBarsOn(worldOf(), CHORUS_TWO, measure, held(FULLNESS_AS_WRITTEN, 'r2'), ROSTER).has('r1')).toBe(false);
   });
 
-  it('no note is over octave 6, the top of the tune’s range, and in the chorus’s last bar the tune rests and the counter-melody walks on', () => {
+  it('no note is over octave 6 or under octave 3, the tune’s range, and in the chorus’s last bar the tune rests and the main singer is still on the counter-melody', () => {
     for (let k = 2 * PASS_BARS; k < CHORUS_BARS; k++) {
       for (const event of bars(CHORUS_TWO, START + k).get('r1')!) {
         expect(event.octave).toBeLessThanOrEqual(TUNE_OCTAVES[1]);
+        expect(event.octave).toBeGreaterThanOrEqual(TUNE_OCTAVES[0]);
       }
     }
-    // The tune rests in the breath; the counter-melody walks down under the band.
+    // The tune rests in the breath; the main singer is on the counter-melody's bar for it, whose walk down has jumped
+    // up an octave where it reached octave 3 (out of the bass).
     const breath = bars(CHORUS_TWO, START + CHORUS_BARS - 1);
     expect(breath.get('r2')).toEqual([]);
-    expect(breath.get('r1')!.length).toBeGreaterThan(0);
+    expect(breath.get('r1')).toEqual(counterAt(CHORUS_TWO, START + CHORUS_BARS - 1));
+  });
+
+  describe('the main singer is read as in front while it plays the added part (review of Tasks 66 to 71, his word)', () => {
+    const measuresOf = (laid: LaidSection) => Array.from({ length: laid.bars }, (_, k) => laid.start + k);
+    const behindOf = (laid: LaidSection, measure: number, id: string) => partsOn(worldOf(), laid, measure).get(id)?.behind;
+
+    it('is in front on every bar of a pass it plays the counter-melody, and behind on the bars it plays its own melody', () => {
+      // map 50 to 90: only the last pass is fuller, so the first two passes are the main singer's own melody
+      const own = measuresOf(CHORUS_TWO).filter((m) => partOf(CHORUS_TWO, m) === 'own');
+      const added = measuresOf(CHORUS_TWO).filter((m) => partOf(CHORUS_TWO, m) === 'counter');
+      expect(own.length).toBeGreaterThan(0);
+      expect(added.length).toBe(PASS_BARS);
+      for (const m of own) expect(behindOf(CHORUS_TWO, m, 'r1'), `own m${m}`).toBe(true);
+      for (const m of added) expect(behindOf(CHORUS_TWO, m, 'r1'), `counter m${m}`).toBe(false);
+    });
+
+    it('does the same for a harmony', () => {
+      const laid = laidWith({ ...TWO, join: 'harmony' }, 1, START);
+      const added = measuresOf(laid).filter((m) => partOf(laid, m) === 'harmony');
+      expect(added.length).toBe(PASS_BARS);
+      for (const m of added) expect(behindOf(laid, m, 'r1'), `harmony m${m}`).toBe(false);
+      for (const m of measuresOf(laid).filter((n) => partOf(laid, n) === 'own')) expect(behindOf(laid, m, 'r1'), `own m${m}`).toBe(true);
+    });
+
+    it('moves nothing else: every other part is partsAt as it is, and the added singer keeps its fullness and own melody', () => {
+      for (const m of measuresOf(CHORUS_TWO)) {
+        const sung = isSungBar(worldOf(), CHORUS_TWO, m);
+        const open = partsAt(CHORUS_TWO, m, sung);
+        const read = partsOn(worldOf(), CHORUS_TWO, m);
+        expect([...read.keys()], `m${m}`).toEqual([...open.keys()]);
+        for (const [id, part] of read) {
+          const was = open.get(id)!;
+          expect(part, `m${m} ${id}`).toEqual(id === 'r1' && partOf(CHORUS_TWO, m) === 'counter' ? { ...was, behind: false } : was);
+        }
+      }
+    });
+
+    it('is behind when the song drew no added part, and when nobody sings the tune on the bar', () => {
+      const none = laidWith({ ...TWO, join: 'none' }, 1, START, [90, 90]);
+      for (const m of measuresOf(none)) expect(behindOf(none, m, 'r1'), `none m${m}`).toBe(true);
+      const nobody: LaidSection = { ...CHORUS_TWO, singers: CHORUS_TWO.singers.filter((s) => s.id === 'r1') };
+      for (const m of measuresOf(nobody)) expect(behindOf(nobody, m, 'r1'), `nobody m${m}`).toBe(true);
+    });
+
+    it('the tune singer stays in front and the group in front is as it was', () => {
+      for (const m of measuresOf(CHORUS_TWO)) {
+        expect(behindOf(CHORUS_TWO, m, 'r2'), `r2 m${m}`).toBe(false);
+        expect(behindOf(CHORUS_TWO, m, 'r4'), `r4 m${m}`).toBe(false);
+      }
+    });
   });
 });

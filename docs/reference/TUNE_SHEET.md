@@ -209,16 +209,18 @@ Five rules, in order:
 |---|---|---|
 | 1 | It moves where the tune holds | In a half chord where the tune starts one note or none (a long note, the landing, the breath): two notes of 4 slots |
 | 2 | It holds where the tune moves | In a half chord where the tune starts two notes or more: one note of 8 slots. A between note counts as a note the tune starts |
-| 3 | Its notes are core tones under the tune | The first is the nearest core tone `TUNE_COUNTER_UNDER_MIN` (3) semitones or more under the tune's note sounding as it starts (in a rest, the last it started) |
-| 4 | It moves against the tune | A rung down where the tune went up since its last note, a rung up where it went down, the same rung where it stayed; then, where that is within a third of the tune or over it, the nearest core tone a third or more under. The move first, the bound second, so it never crosses over the tune |
+| 3 | Its notes are core tones under the tune | The first is the nearest core tone `TUNE_COUNTER_UNDER_MIN` (3) semitones or more under the lowest note the tune sounds while it plays: the note sounding as it starts (in a rest, the last it started), every note it starts before it ends, and a between note sounding in that span (a semitone over the lower of its neighbours) |
+| 4 | It moves against the tune | A rung down where the tune went up since its last note, a rung up where it went down, the same rung where it stayed; then, where that is within a third of the tune or over it, the nearest core tone a third or more under. The move first, the bound second, so it never crosses over the tune, at its start or while it holds |
 | 5 | In the breath it walks down | After the landing's last slot both notes are a rung down from the one before, whatever the tune does |
 
 Every half of every chord is filled, the landing's and the breath's too. It is read on a section's chords and cut into
 bars as the tune is, so a note of 8 slots at a hold of 4 is cut at the bar line and struck again. **Its octave** is the
 tune's as its singer sings it (octaves 3 to 6): only a note over the singer's top folds it, the whole pass the fewest
-octaves down that bring it in. Its floor is the tune's, so a pass may sound under octave 3. The sweep does not print
-the counter-melody's bars or check them (it reads the song's tunes); the tests hold the rules, and the sings line shows
-where it is sung.
+octaves down that bring it in. **Out of the bass:** a note that would sit under octave 3
+jumps up an octave (the same core tone) where it still sits a third under the tune, and is left out, a rest, where it
+cannot (0.4 % of the notes over 3,600 probed passes). The sweep
+tallies the fuller passes that carry a counter-melody beside the harmony's, but does not print or check its bars (it
+reads the song's tunes); the tests hold the rules, and the sings line shows where it is sung.
 
 ## Reading the sweep
 

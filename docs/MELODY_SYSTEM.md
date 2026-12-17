@@ -818,8 +818,9 @@ it, busier over it, on the pass's own counts from `tuneChanges`, never the singe
   | The same, in a song whose added part is a counter-melody | **The counter-melody's bar** ([below](#the-counter-melody)): a line worked out from the tune, under it, as written |
   | Out and not the tune's singer, on any other bar | **Its own melody**, as a robot of a group behind on its own melody: at the group in front's fullness, read at `BEHIND_VOLUME` (`singerPartsOn` in `sectionGroups.ts` gives it a part beside the groups' robots, so the path a group behind takes plays it) |
 
-  The tune's singer is read at full level, not behind; a singer on a harmony or a counter-melody is read behind, as on
-  its own melody. `SingerPart` is `tune`, `harmony`, `counter` or `own`. A sung bar comes first in `entriesForStep`, before a seat's and the robot's own
+  The tune's singer is read at full level, not behind; so is a singer on a harmony or a counter-melody, on the bars it
+  plays it (`partsOn`: in front, its fullness and fade as `partsAt` has them; Crawford, 2026-12-17, the harmonizing
+  robot was too quiet). On its own melody it is behind. `SingerPart` is `tune`, `harmony`, `counter` or `own`. A sung bar comes first in `entriesForStep`, before a seat's and the robot's own
   (`sungBar ?? seatedBar ?? barOnMeasure`), so while a singer sings the tune its own melody does not sound; the
   note's letter is the measure's chord at its index, as for every melody.
 - **The tune follows the group in front.** `sungBarsOn` develops the bar by `positionAtFullness(part.fullness,
@@ -905,8 +906,9 @@ sings the chorus singer's tune alongside it. Nothing new is written: it is the s
   every note, and its letter is the measure's chord at that slot. The chair is the robot's own, the one `seatChair`
   draws on `${worldKey}:seat:${robotId}` for every robot whatever its company, so a song harmonises the same way each
   time it comes round. The harmony has no draw of its own.
-- **Level.** The main singer on a harmony is read behind, at `BEHIND_VOLUME`, as on its own melody, and keeps its floor
-  lift alone: the engine's lift and the band's dip are the laid singer that **sings** the tune's, not whichever singer
+- **Level.** The main singer on a harmony is read in front on the bars it plays it (at its own Volume, not
+  `BEHIND_VOLUME`: `partsOn`), and is let off the band's dip; it gets half the tune's singer's lift in dB, over its own floor lift and held half the
+  margin under the singer (`takeSingerLifts`): the engine's lift and the band's dip are the laid singer that **sings** the tune's, not whichever singer
   has a bar ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)). Its bar is a sung bar's entry like the
   tune's, so its own melody does not sound while it harmonises.
 - **Seeing it.** The `?debug` sings line reads `harmony` after the main singer's name on a fuller pass
@@ -936,13 +938,18 @@ pin's `join:counter` forces it ([Under the switch](#under-the-switch)).
      slots. A between note counts as a note the tune starts (it sounds as one). Every half of every chord is filled,
      the landing's and the breath's too.
   3. **Its notes are core tones of the chord, under the tune.** The first is the nearest core tone
-     `TUNE_COUNTER_UNDER_MIN` (3, a third) semitones or more under the tune's note sounding as it starts; in a rest
-     the tune's last note is read, and a between note has no tone, so the last toned note is.
+     `TUNE_COUNTER_UNDER_MIN` (3, a third) semitones or more under the **lowest** note the tune sounds while it plays:
+     the note sounding as it starts, every note the tune starts before it ends, and a between note sounding in that
+     span (a semitone over the lower of its neighbours, the least it can be). In a rest the tune's last note is read,
+     and a between note has no tone, so the last toned note is.
   4. **It moves against the tune.** Each later note is taken from the one before, as its nearest core tone on its own
      chord's ladder (so a chord change is never read as a move), and goes a rung down where the tune went up since
      that note, a rung up where it went down, the same rung where it stayed. Then the bound: where that would be
-     within a third of the tune's sounding note, or over it, the note is the nearest core tone a third or more under
-     instead. The move comes first and the bound second, so it never crosses over the tune.
+     within a third of the lowest note the tune sounds while it plays, or over it, the note is the nearest core tone a
+     third or more under instead. The move comes first and the bound second, so it never crosses over the tune: not
+     at its start and not while it holds (Crawford's ruling at the review of Tasks 66 to 71; as first built it was
+     bounded by the note sounding as it starts, and over 3,600 probed passes 29 % sounded level with or over the tune
+     for part of a held note).
   5. **In the breath** (after the landing's last slot) the move is a rung down, every note, whatever the tune does: the
      two notes walk down, so the answer is heard under the band.
 - **In bars** (`counterBar(tune, letter, section, at, tuneRange, ceiling)`, `tuneBars.ts`; `counterBarOn` in
@@ -953,15 +960,21 @@ pin's `join:counter` forces it ([Under the switch](#under-the-switch)).
 - **Its octave** is the tune's as its singer sings it: the shift the tune takes in `tuneRange` (`TUNE_OCTAVES`, 3 to
   6), so "under the tune" is true in sound. Only the top folds it: where that would put a note over `ceiling` (the
   highest octave its singer sings; `sungBarsOn` hands octave 6) the whole pass sits the fewest octaves under that bring
-  it in. Its floor is the tune, not a range: a counter-melody folded up into a range's floor would sound level with or
-  over the tune, and it may sound under octave 3. With every singer in octaves 3 to 6 the ceiling never bites in the
-  app today.
+  it in. The pass is never folded up into a range's floor, which would sound level with or over the tune. **Out of the
+  bass** (Crawford's ruling at the same review): a note that would sit under the range's floor (octave 3) jumps up an
+  octave, or the octaves that reach the floor, the same core tone (`counterOf`'s `floor`, which `counterBar` works
+  out from the range and the tune's shift), where it still sits a third under the lowest note the tune sounds in its
+  span; where it cannot it is left out, a rest. The line is the one the rules write, so a note that jumps does not move
+  the notes after it, and the breath's walk down jumps up where it reaches the floor and goes on down. Over 3,600
+  probed passes that leaves out 0.4 % of the notes (the first build, a rest for every note under the floor, left out
+  7.3 %), 150 of 36,000 half chords silent (it was 5.4 %), and 5 passes without the breath's notes (it was 700). With
+  every singer in octaves 3 to 6 the ceiling never bites in the app today.
 - **What the main singer plays.** `sungBarsOn` gives it `counterBarOn(...)` in the harmony's place, under the
   harmony's conditions: it needs the tune's singer to have a bar, but the counter-melody is written from the tune as
   written, not from that bar, so it is the same whatever the group in front's fullness. A harmony and a counter-melody
   are never sung together: a song draws one added part.
-- **Level and room.** As the harmony's: the main singer is read behind, at `BEHIND_VOLUME`, and keeps its floor lift
-  alone; the lift and the band's dip are the singer that sings the tune's
+- **Level and room.** As the harmony's: the main singer is read in front on the bars it plays it, is let off the dip,
+  and gets half the singer's lift (as the harmony's); the lift and the band's dip are the singer that sings the tune's
   ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)). The room rule reads the tune, never the counter-melody.
 - **Seeing it.** The `?debug` sings line reads `counter` after the main singer's name on a fuller pass
   ([SONG_SYSTEM.md](SONG_SYSTEM.md#seeing-it-the-debug-line)), with no change to the line.
