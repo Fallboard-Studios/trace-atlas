@@ -1172,6 +1172,18 @@ describe('voiceChord: the reserve (THE_PITCH_WALK Task 1)', () => {
     // Isus in C takes the third out of its scale: E is nothing a back slot may play.
     expect(() => voiceChord('Isus', 'C', 2, NO_BEFORE, NO_ORDER, NO_BACK, [4])).toThrow(/reserve/);
   });
+
+  it('throws on a reserve of more than three fresh notes, never dropping the fourth', () => {
+    // I in C at one colour: F, A and B are the three a back slot may play; C sharp is a fourth, and no note of the chord.
+    expect(() => voiceChord('I', 'C', 1, NO_BEFORE, NO_ORDER, NO_BACK, [5, 9, 11, 1])).toThrow(/more than three/);
+    expect(() => voiceChord('I', 'C', 1, NO_BEFORE, NO_ORDER, NO_BACK, [1, 5, 9, 11])).toThrow(/more than three/);
+  });
+
+  it('counts a repeat or a front tone toward no limit: three fresh notes among them still lay', () => {
+    const chord = voiceChord('I', 'C', 1, NO_BEFORE, NO_ORDER, NO_BACK, [5, 5, 0, 9, 7, 11]);
+    expect(chord.notes.slice(5)).toEqual(['F', 'A', 'B']);
+    expect(chord.reserved).toEqual([5, 6, 7]);
+  });
 });
 
 // The keeps and the picks round a reserved slot, and the rub (docs/specs/THE_PITCH_WALK.md §1.6, §3; plan Task 2): a kept

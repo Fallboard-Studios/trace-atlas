@@ -5,7 +5,7 @@ same day, §7.2; not yet approved as a whole). Source intent: [docs/intent/the-p
 Roadmap [104](../todo/roadmap.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home); Stage 7 of
 [plan.md](../todo/plan.md).
 
-**Status (2026-12-17): planned. Not approved; nothing is built.** Every code claim here was read on
+**Status (2026-12-17): Tasks 1 and 2 built and reviewed (Checkpoint: Phase 1); Tasks 3 to 31 not started. Not approved as a whole.** Every code claim here was read on
 `docs/pitch-walk-intent` (770e6278, on `main` at aa6ffc7c, roadmap 103 merged and archived), with the spec, plan.md's
 Stage 7 and this file uncommitted on that branch for his commit and PR. The build starts at Task 1 on
 `feature/pitch-walk-reserve` from `main` once both are merged; `feature/pitch-walk` follows from `main` once the first
@@ -276,7 +276,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   the words: `Front` gains `second` (the recipe's second colour, name and class), `rubsAgainst` is `passingOf`'s rub
   test lifted out unchanged, and a reserved note that is neither a passing tone nor the second colour throws
   (`voiceChord: reserve N is no note of …`) rather than being laid under a guessed name, since the tune needs only step
-  scale notes. A reserve is taken to three notes, none twice. The keep loop is not yet reserve-aware, as the plan has it:
+  scale notes. A reserve lays none twice and none a front tone; a reserve of more than three such notes throws (added after the Phase 1 review, since a fourth was first dropped without a word). The keep loop is not yet reserve-aware, as the plan has it:
   with `before` and a reserve together a kept note can still overwrite a reserved slot, which Task 2's first criterion
   strikes; no caller passes a reserve yet.
 
@@ -326,8 +326,8 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   Task 1's. The review approved with one nit, a test title that read awkwardly, reworded. No caller passes a reserve yet.
 
 ### Checkpoint: Phase 1
-- [ ] `npm run build:types`, `npm run lint` clean; `npx vitest run src/engine/harmonySystem.test.ts src/engine/songForm.test.ts src/systems/chordSweep.test.ts` green: no caller passes a reserve yet, so nothing else moves.
-- [ ] Reviewed with Crawford before Phase 2.
+- [x] `npm run build:types`, `npm run lint` clean; `npx vitest run src/engine/harmonySystem.test.ts src/engine/songForm.test.ts src/systems/chordSweep.test.ts` green: no caller passes a reserve yet, so nothing else moves.
+- [x] Reviewed with Crawford before Phase 2. (2026-12-17: APPROVE, no Required items; the one Consider acted on, a reserve of more than three notes throws; the overlapping tests left.)
 
 ---
 

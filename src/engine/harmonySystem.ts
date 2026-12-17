@@ -272,15 +272,20 @@ const NO_DRAWS: BackDraws = [
   [1, 0],
 ];
 
+/** The back slots a chord has: the most notes a reserve may lay. */
+const RESERVED_MAX = 3;
+
 /**
  * The notes a chord's `reserve` lays into its back slots (docs/specs/THE_PITCH_WALK.md §1.6; plan Task 1), in the
- * reserve's order, at most three, none twice and none a front tone at the chord's colours. Each is marked a passing tone
+ * reserve's order, none twice and none a front tone at the chord's colours; a reserve of more than three such notes
+ * throws, since a chord has three back slots and the tune's needs never come to more. Each is marked a passing tone
  * (so false in `tones`) and takes its name from the chord's passing tone where it is one (passingOf's spelling), else
  * from the recipe's spelling of the second colour a chord at one colour leaves out. Throws on a note that is neither:
  * the tune needs only notes of the chord's step scale.
  */
 function reservedOf(voiced: Front, reserve: readonly number[]): BackNote[] {
-  const fresh = [...new Set(reserve.map(mod12))].filter((pc) => !voiced.classes.includes(pc)).slice(0, 3);
+  const fresh = [...new Set(reserve.map(mod12))].filter((pc) => !voiced.classes.includes(pc));
+  if (fresh.length > RESERVED_MAX) throw new Error(`voiceChord: reserve of more than three notes the front lacks for ${voiced.name}`);
   return fresh.map((pc) => {
     const passing = voiced.groups[1].find((note) => note.pc === pc);
     if (passing) return passing;
