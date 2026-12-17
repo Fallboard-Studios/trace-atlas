@@ -3001,7 +3001,7 @@ From `main` once slice 3 is on it.
   yet partly ran: fixed) and approved on its second, with three nits: long lines in the new text (left: the files
   already run past 120), the singular `fuller pass` form (fixed), and the ticks (this).
 
-  **Review of Tasks 60 to 65 (2026-12-16), acted on, uncommitted:** the added part is laid, not read again:
+  **Review of Tasks 60 to 65 (2026-12-16), acted on in 98b9b04f:** the added part is laid, not read again:
   `LaidSinger.adds` (`harmony` or `counter`) is set by `laySingers` on the main singer of a song cast two or three
   that drew a part (or whose pin forces one), so `singerPartOn` reads it off the laid singer, `SungWorld.pin` and the
   pin handed in by `sungOnMeasure` and `sungWorldOf` are gone, and the `castingOf` call with an empty roster at read
@@ -3013,8 +3013,15 @@ From `main` once slice 3 is on it.
   the spec does not record (Q15 says "while it sings a tune").
 
 ### Checkpoint J = Gate S, harmony: with the tune (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] The sweep rerun on the branch's last commit; the fuller-pass tally put to him.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean. (2026-12-16, on 98b9b04f: types
+      clean; lint 0 errors, the same 4 warnings in files this slice did not touch; 395 files, 16,976 passed, 1 skipped,
+      0 failed, and backlog 66's one `onTaskUpdate` worker timeout, which makes the run exit 1; the build exits 0, with
+      its usual chunk-size warning.)
+- [x] The sweep rerun on the branch's last commit; the fuller-pass tally put to him. (2026-12-16, on 98b9b04f's
+      code: `npm run sketch:tunes` exits 0, 155 checks failed (window 79, step 76), added parts none 150, harmony 202,
+      counter 106, all as at Task 64, so the review's changes moved nothing the sweep counted. The tally: 573 of 901
+      choruses (63.6 %) have a fuller pass, and 169 (18.8 %) carry a harmony, 441 of 1443 fuller passes. Neither is
+      under one in ten, so nothing is put to him on rarity; both are in Results under "Gate S, harmony".)
 - [ ] **The listen (Ear),** on Kryndara and one other preset, with `pin=cast:two,join:harmony` and without. **It
       judges** (spec §5.4): the added voice reads as with the tune, not against its chord. By ear with it: the
       fuller line (67).
