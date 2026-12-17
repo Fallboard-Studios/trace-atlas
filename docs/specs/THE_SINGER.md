@@ -14,7 +14,11 @@
 >   second section, its first chorus where no connector comes before it, robot 4 singing; the plan names the
 >   section and the robot for each preset world)
 
-**Status:** spec written 2026-12-11 from the confirmed intent [docs/intent/the-singer.md](../intent/the-singer.md)
+**Status: shipped and archived, 2026-12-17.** All five slices are merged (PRs #694 and #695, #696, #699, #700 and #701),
+with the band's dip by the band out after them (#703); Gates T, S and L passed; roadmap 103 is archived (the plan's
+Task 72). What was left as it is stands on roadmap 103's stub. The history follows.
+
+**Status, as it went:** spec written 2026-12-11 from the confirmed intent [docs/intent/the-singer.md](../intent/the-singer.md)
 (`interview-me`, 2026-12-11: nine questions and the restate), after [the idea](../ideas/the-singer.md)
 (`idea-refine`, 2026-12-10). Roadmap
 [103](../todo/roadmap.md#103-the-songs-singers-up-to-three-freelancers-sing-tunes-written-to-a-songs-chords), Stage 6

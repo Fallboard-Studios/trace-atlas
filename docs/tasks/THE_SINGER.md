@@ -5,6 +5,10 @@ Source spec: [docs/specs/THE_SINGER.md](../specs/THE_SINGER.md) (written 2026-12
 [103](../todo/roadmap.md#103-the-songs-singers-up-to-three-freelancers-sing-tunes-written-to-a-songs-chords); Stage 6 of
 [plan.md](../todo/plan.md).
 
+**Status (2026-12-17): shipped and archived.** All five slices are merged (PRs #694 and #695, #696, #699, #700 and
+#701), with the band's dip by the band out after them (#703); Gates T, S and L passed (Results); Task 72 archived
+roadmap 103. What was left as it is stands on roadmap 103's stub. The history follows.
+
 **Status (2026-12-12): Phases 1 to 4 built on `feature/singer-tune` (Tasks 1 to 26, 63ac1c1a on, from `main` at
 4525e011, unpushed), at Crawford's word to build them; the reviews of Checkpoints A, B and C are his. The sweep's grid
 finding (B's high point, 172 checks; Results, "Phase 3, as built") and two slow Gate T picks (Results, "Gate T") wait
@@ -3330,7 +3334,7 @@ From `main` once slice 4 is on it.
 - [x] His words recorded in Results, "Gate L".
       (Passed on his word, 2026-12-17; nothing moved.)
 
-- [ ] **Task 72: the archive**
+- [x] **Task 72: the archive**
 
   **Description:** Roadmap 103 archived by the conventions (`docs/todo/roadmap.md` to its archive, a stub left, the
   links rebased on the move), anything left open written on the stub, plan.md's Stage 6 marked shipped, the spec's
@@ -3339,9 +3343,9 @@ From `main` once slice 4 is on it.
   **Proof:** Read.
 
   **Acceptance criteria:**
-  - [ ] Every link from the moved entry resolves; the todo files' one counter is untouched (next free 104 as this
-        plan is written).
-  - [ ] plan.md's Stage 6 is marked shipped and the stages after keep their numbers.
+  - [x] Every link from the moved entry resolves; the todo files' one counter is untouched (next free 104 as this
+        plan is written). (Next free is now 105: roadmap 104 was raised on 2026-12-17.)
+  - [x] plan.md's Stage 6 is marked shipped and the stages after keep their numbers.
 
   **Verification:** manual review of links; `npm run lint` clean (docs only).
 
@@ -3353,11 +3357,14 @@ From `main` once slice 4 is on it.
   **Estimated scope:** XS (docs only)
 
 ### Checkpoint: Complete
-- [ ] All five slices merged; Gate L passed; `npm run build:types`, `npm run lint`, `npm test`, `npm run build`
-      clean on `main`.
-- [ ] Every automated acceptance criterion met; every docs name spot-checked; every browser look done or flagged.
-- [ ] The spec's success criteria (§5.5) read one by one against Results.
-- [ ] Roadmap 103 archived.
+- [x] All five slices merged; Gate L passed; `npm run build:types`, `npm run lint`, `npm test`, `npm run build`
+      clean on `main`. (Run 2026-12-17 on this branch, whose code is `main`'s at 694526e1: types clean; lint 0 errors,
+      the same 4 warnings; build clean; `npm test` 395 files, 17,056 passed, 1 skipped, and the one known "Timeout
+      calling `onTaskUpdate`" worker error, no test failing.)
+- [x] Every automated acceptance criterion met; every docs name spot-checked; every browser look done or flagged.
+- [ ] The spec's success criteria (§5.5) read one by one against Results. (Not read one by one at Gate L: his word
+      passed the gate's criteria whole. Left for him to say whether he wants the line-by-line read.)
+- [x] Roadmap 103 archived.
 
 ## Results
 
