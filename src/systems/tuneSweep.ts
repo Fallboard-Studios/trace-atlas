@@ -7,10 +7,11 @@
 // BeatClock, no Tone. Built as the chord sweep is (chordSweep.ts); the report is tuneSweepReport.ts's and
 // scripts/sketch/tunes.harness.ts prints it.
 import { pitchClass, plainName } from '../engine/harmonySystem';
-import { setlistSize, songOf, songPlace } from '../engine/songForm';
-import type { CastRobot } from '../engine/songForm';
+import { openSong, setlistSize, songOf, songPlace, stepSong } from '../engine/songForm';
+import type { CastRobot, SongEnv } from '../engine/songForm';
 import {
   castingOf,
+  isFullerPass,
   laySingers,
   sectionTune,
   songTunes,
@@ -18,6 +19,7 @@ import {
   tuneBarOn,
 } from '../engine/songSingers';
 import type { Casting, SectionTune, TuneType } from '../engine/songSingers';
+import { SWEEP_BPM } from './chordSweep';
 import { ideaOnChords, paperOf, pcOfHeight } from '../engine/tuneBars';
 import type { TuneSection } from '../engine/tuneBars';
 import { coresOf, coreTones, heightOf, rungsBetween } from '../engine/tuneMaker';
@@ -146,6 +148,17 @@ export interface TuneSweepSection {
   read?: TuneSweepSectionRead;
   singer?: SingerCast | 'lead' | 'nobody';
   out?: SingerCast[];
+  fuller?: TuneSweepFuller;
+}
+
+/** A chorus's fuller passes (§1.14, §1.17), read off the section as the form lays it on the roster at SWEEP_BPM: how many
+ *  passes it has, which of them are fuller (counted from 0: isFullerPass), and the part its song adds on them: the part
+ *  the song drew where two or more singers sing it, else `none` (one voice, or nobody, adds nothing). Present on every
+ *  chorus line of a sweep handed a roster, and on no other line. */
+export interface TuneSweepFuller {
+  of: number;
+  passes: number[];
+  part: Casting['join'];
 }
 
 /** A song's casting as the sweep reads it (§1.10, §1.14): the first draw as drawn and as the roster's freelancers allow
@@ -397,13 +410,48 @@ const ANY_SPELL: Pick<LaidSection, 'start' | 'bars' | 'hold' | 'groups'> = {
   groups: [],
 };
 
+/** The sections of songs 0 to `last` of `worldKey` as the form lays them, stepped from the world's opener on `roster` at
+ *  SWEEP_BPM in `bands` (Classic's when absent), a song's sections by their place in it (its gap last). A rating is
+ *  read off a laid section, so this is how the sweep reads one. */
+function laidSongs(
+  worldKey: string,
+  last: number,
+  bands: SongBands | undefined,
+  roster: readonly CastRobot[]
+): LaidSection[][] {
+  const env: SongEnv = { bpm: SWEEP_BPM, worldKey, ...(bands ? { bands } : {}) };
+  const songs: LaidSection[][] = Array.from({ length: last + 1 }, () => []);
+  let now = openSong(0, env, roster);
+  while (now.songIndex <= last) {
+    songs[now.songIndex].push(now.section);
+    now = stepSong(now, now.section.start + now.section.bars, env, roster);
+  }
+  return songs;
+}
+
+/** A chorus's fuller passes (§1.17): the passes of `laid` whose first bar rates FULLER_FROM_RATING or over, and what
+ *  its song adds on them. */
+function fullerRow(song: Song, laid: LaidSection, casting: Casting): TuneSweepFuller {
+  const passBars = song.sections[laid.index].chords.length * laid.hold;
+  const of = Math.round(laid.bars / passBars);
+  return {
+    of,
+    passes: Array.from({ length: of }, (_, pass) => pass).filter((pass) =>
+      isFullerPass(song, laid, laid.start + pass * passBars)
+    ),
+    part: casting.kind === 'one' ? 'none' : casting.join,
+  };
+}
+
 /** The rows of `song`, song `songIndex` of `worldKey`; with `roster` its casting (castingOf) and, on each section's
- *  line, who sings it and who else is out (laySingers). */
+ *  line, who sings it and who else is out (laySingers), and, on a chorus's, its fuller passes (`laidOut`, the song's
+ *  sections as laidSongs lays them). */
 function rowsOf(
   worldKey: string,
   songIndex: number,
   song: Song,
-  roster?: readonly CastRobot[]
+  roster?: readonly CastRobot[],
+  laidOut?: readonly LaidSection[]
 ): TuneSweepSong {
   const place = songPlace(worldKey, songIndex);
   const tunes = songTunes(worldKey, place, song);
@@ -450,6 +498,9 @@ function rowsOf(
               out: laid.filter((s) => !s.sings).map((s) => s.cast),
             }
           : {}),
+        ...(casting && laidOut?.[index] && section.type === 'chorus'
+          ? { fuller: fullerRow(song, laidOut[index], casting) }
+          : {}),
       };
     }),
   };
@@ -464,7 +515,8 @@ export function tuneSweepSong(
   bands?: SongBands,
   roster?: readonly CastRobot[]
 ): TuneSweepSong {
-  return rowsOf(worldKey, songIndex, songOf(worldKey, songIndex, undefined, bands), roster);
+  const laidOut = roster ? laidSongs(worldKey, songIndex, bands, roster)[songIndex] : undefined;
+  return rowsOf(worldKey, songIndex, songOf(worldKey, songIndex, undefined, bands), roster, laidOut);
 }
 
 /** The opener and every song of the setlist of `worldKey` in `bands` (Classic's when absent), in order, on `roster`
@@ -474,10 +526,12 @@ export function tuneSweepWorld(
   bands?: SongBands,
   roster?: readonly CastRobot[]
 ): TuneSweepWorld {
+  const last = setlistSize(worldKey);
+  const laidOut = roster ? laidSongs(worldKey, last, bands, roster) : undefined;
   return {
     worldKey,
-    songs: Array.from({ length: 1 + setlistSize(worldKey) }, (_, i) =>
-      tuneSweepSong(worldKey, i, bands, roster)
+    songs: Array.from({ length: 1 + last }, (_, i) =>
+      rowsOf(worldKey, i, songOf(worldKey, i, undefined, bands), roster, laidOut?.[i])
     ),
   };
 }

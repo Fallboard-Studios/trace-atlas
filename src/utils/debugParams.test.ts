@@ -327,6 +327,31 @@ describe('parsePinParam (?pin=, docs/specs/THE_CATALOGUE.md §1.6)', () => {
     expect(parsePinParam('cast:,cast:three')).toEqual({ progressions: {}, cast: 'three' });
   });
 
+  it('reads a join as typed, never a part the world opens on (THE_SINGER Task 60)', () => {
+    expect(parsePinParam('join:counter')).toEqual({ progressions: {}, join: 'counter' });
+    expect(parsePinParam('join:counter')?.opensOn).toBeUndefined();
+    // Beside a type, a cast and a place, the type is still the part it opens on.
+    expect(parsePinParam('cast:two,join:harmony,band:low,chorus:A:I-IV-V-I')).toEqual({
+      progressions: { chorus: 'A:I-IV-V-I' },
+      band: 'low',
+      cast: 'two',
+      join: 'harmony',
+      opensOn: 'chorus',
+    });
+    // As typed: pinFaults names what the form cannot read.
+    expect(parsePinParam(' join : duet ')).toEqual({ progressions: {}, join: 'duet' });
+    // A join is never a progression.
+    expect(parsePinParam('join:counter')?.progressions).toEqual({});
+  });
+
+  it('drops a join with an empty side, bare, or read twice (THE_SINGER Task 60)', () => {
+    for (const raw of ['join:', 'join', ' join : ']) {
+      expect(parsePinParam(raw), JSON.stringify(raw)).toBeNull();
+    }
+    expect(parsePinParam('join:none,join:counter')).toEqual({ progressions: {}, join: 'none' });
+    expect(parsePinParam('join:,join:counter')).toEqual({ progressions: {}, join: 'counter' });
+  });
+
   it('reads a type named like an object property as a type of its own', () => {
     const pin = parsePinParam(
       'constructor:lift,toString:far-side,constructor:flat-side,__proto__:drift'
@@ -374,8 +399,16 @@ describe('readSongPin (?pin=, on the dev server only)', () => {
     expect(readSongPin('?seed=kr1nd4ra&x=12&y=68&debug&pin=cast:two', true)).toEqual({ progressions: {}, cast: 'two' });
   });
 
+  it('reads a join from the query on the dev server (THE_SINGER Task 60)', () => {
+    expect(readSongPin('?seed=kr1nd4ra&x=12&y=68&debug&pin=cast:two,join:harmony', true)).toEqual({
+      progressions: {},
+      cast: 'two',
+      join: 'harmony',
+    });
+  });
+
   it('reads no pin with the dev flag off, whatever the query says', () => {
-    for (const query of ['?pin=chorus:lift', '?debug&pin=end:fade,double', '', '?pin=double', '?pin=sing:4', '?pin=section:3,sing:4', '?pin=cast:two']) {
+    for (const query of ['?pin=chorus:lift', '?debug&pin=end:fade,double', '', '?pin=double', '?pin=sing:4', '?pin=section:3,sing:4', '?pin=cast:two', '?pin=join:counter']) {
       expect(readSongPin(query, false), query).toBeNull();
     }
   });

@@ -10,18 +10,21 @@ import {
   tuneSweepWorlds,
 } from './tuneSweep';
 import type { TuneFault, TunePosition, TuneSweepIdea, TuneSweepSong } from './tuneSweep';
-import type { TuneSweepWorld } from './tuneSweep';
+import type { TuneSweepSection, TuneSweepWorld } from './tuneSweep';
 import { formatTuneSweep, tuneTallies } from './tuneSweepReport';
 import { SIM_SEED_COORDS } from './lifecycleSim';
 import { TUNE_FORMS } from '../data/tuneTables';
 import type { KeyName } from '../data/chordRoles';
 import { castingOf, sectionTune, songTunes, tuneBarOn } from '../engine/songSingers';
-import { setlistSize, songOf, songPlace } from '../engine/songForm';
+import { openSong, setlistSize, songOf, songPlace, stepSong } from '../engine/songForm';
+import { ratingAt } from '../engine/songMap';
+import { FULLER_FROM_RATING } from '../constants';
+import { SWEEP_BPM } from './chordSweep';
 import type { CastRobot } from '../engine/songForm';
 import { chordOf } from '../engine/songWalks';
 import { ideaOnChords } from '../engine/tuneBars';
 import type { Idea, Tune, TuneNote } from '../engine/tuneMaker';
-import type { BuiltChord, SongSection, Written } from '../types/song';
+import type { BuiltChord, LaidSection, Song, SongSection, Written } from '../types/song';
 
 // The tune sweep (docs/specs/THE_SINGER.md §1.14; plan docs/tasks/THE_SINGER.md Tasks 14 to 17).
 
@@ -1282,6 +1285,179 @@ describe('Task 44: the sweep’s casting columns', () => {
       expect(tallies).toContain('Castings as sung: one 0, two 1, three 0, nobody 0.');
       expect(tallies.find((line) => line.startsWith('Added parts drawn: none '))).toMatch(
         /^Added parts drawn: none \d \([\d.]+ %, odds 35 %\), harmony \d \([\d.]+ %, odds 40 %\), counter \d \([\d.]+ %, odds 25 %\)\.$/
+      );
+    });
+  });
+});
+
+// ---- Task 63 ----
+
+/** Song `songIndex` of `worldKey` laid as the form lays it, stepped from the world's opener at the sweep's tempo on
+ *  `roster`: the way the sweep's rows are meant to read it, here by the rating of each pass's first bar. */
+const laidSections = (worldKey: string, songIndex: number, roster: readonly CastRobot[]): LaidSection[] => {
+  const env = { bpm: SWEEP_BPM, worldKey };
+  const laid: LaidSection[] = [];
+  let now = openSong(0, env, roster);
+  while (now.songIndex <= songIndex) {
+    if (now.songIndex === songIndex) laid.push(now.section);
+    now = stepSong(now, now.section.start + now.section.bars, env, roster);
+  }
+  return laid;
+};
+
+/** The passes of a chorus, counted from 0, whose first bar rates FULLER_FROM_RATING or over. */
+const fullerOf = (song: Song, laid: LaidSection): number[] => {
+  const section = song.sections[laid.index];
+  const passBars = section.chords.length * laid.hold;
+  return Array.from({ length: laid.bars / passBars }, (_, pass) => pass).filter(
+    (pass) => ratingAt(laid, laid.start + pass * passBars)! >= FULLER_FROM_RATING
+  );
+};
+
+/** A chorus line with `fuller` passes of `of`, on a hand-made song row: the tallies and the report read these. */
+const chorusLine = (index: number, fuller?: TuneSweepSection['fuller']): TuneSweepSection => ({
+  index,
+  type: 'chorus',
+  ...(fuller ? { fuller } : {}),
+});
+
+describe('Task 63: the fuller passes', () => {
+  describe('the rows', () => {
+    it('with no roster handed in no line has a fuller row: the sweep lays nothing', () => {
+      for (const song of tuneSweepWorld(KRYNDARA).songs)
+        for (const line of song.sections) expect(line.fuller).toBeUndefined();
+    });
+
+    it('a chorus line holds its passes, which of them are fuller (counted from 0) as the rating of each pass’s first bar says, and no other line holds one', () => {
+      const roster = rosterOf(3);
+      let choruses = 0;
+      let withFuller = 0;
+      let without = 0;
+      for (const { x, y } of SIM_SEED_COORDS.slice(0, 6)) {
+        const worldKey = `${x}:${y}`;
+        for (const row of tuneSweepWorld(worldKey, undefined, roster).songs) {
+          const song = songOf(worldKey, row.songIndex);
+          const laid = laidSections(worldKey, row.songIndex, roster);
+          for (const line of row.sections) {
+            const section = song.sections[line.index];
+            if (section.type !== 'chorus') {
+              expect(line.fuller, `${worldKey} song ${row.songIndex} ${section.type}`).toBeUndefined();
+              continue;
+            }
+            const passBars = section.chords.length * laid[line.index].hold;
+            const fuller = fullerOf(song, laid[line.index]);
+            expect(line.fuller, `${worldKey} song ${row.songIndex} section ${line.index}`).toMatchObject({
+              of: laid[line.index].bars / passBars,
+              passes: fuller,
+            });
+            choruses++;
+            if (fuller.length > 0) withFuller++;
+            else without++;
+          }
+        }
+      }
+      // The case is not empty either way: some choruses have a fuller pass and some have none.
+      expect(choruses).toBeGreaterThan(0);
+      expect(withFuller).toBeGreaterThan(0);
+      expect(without).toBeGreaterThan(0);
+    });
+
+    it('the part a chorus adds is the song’s drawn part when two or more sing it, and none when one voice or nobody does', () => {
+      const { worldKey, songIndex } = songThatDrew('three', ['chorus']);
+      const join = castingOf(worldKey, songPlace(worldKey, songIndex), rosterOf(3)).join;
+      const partsFor = (free: number) =>
+        tuneSweepSong(worldKey, songIndex, undefined, rosterOf(free)).sections.flatMap((line) =>
+          line.fuller ? [line.fuller.part] : []
+        );
+      expect(partsFor(3).length).toBeGreaterThan(0);
+      expect(new Set(partsFor(3))).toEqual(new Set([join]));
+      expect(new Set(partsFor(2))).toEqual(new Set([join]));
+      expect(new Set(partsFor(1))).toEqual(new Set(['none']));
+      expect(new Set(partsFor(0))).toEqual(new Set(['none']));
+    });
+  });
+
+  describe('the tallies and the report', () => {
+    const song = (sections: TuneSweepSection[]): TuneSweepSong => ({
+      worldKey: 'w',
+      songIndex: 0,
+      place: 0,
+      tunes: [],
+      sections,
+    });
+    const world = (...songs: TuneSweepSong[]): TuneSweepWorld => ({ worldKey: 'w', songs });
+
+    it('the tallies count the choruses, the choruses with a fuller pass, the fuller passes and the passes', () => {
+      const tallies = tuneTallies([
+        world(
+          song([
+            chorusLine(1, { of: 4, passes: [2, 3], part: 'harmony' }),
+            chorusLine(3, { of: 3, passes: [], part: 'harmony' }),
+          ]),
+          song([chorusLine(1, { of: 2, passes: [1], part: 'none' }), chorusLine(2)])
+        ),
+      ]);
+      // Of the fuller passes, those whose song adds a harmony: the first chorus's two. The second has none, the third adds none.
+      expect(tallies.fuller).toEqual({ choruses: 3, withFuller: 2, fuller: 3, passes: 9, withHarmony: 1, harmony: 2 });
+    });
+
+    it('a sweep with no roster tallies no fuller passes and prints none', () => {
+      const text = formatTuneSweep([tuneSweepWorld(KRYNDARA)]);
+      expect(tuneTallies([tuneSweepWorld(KRYNDARA)]).fuller).toEqual({
+        choruses: 0,
+        withFuller: 0,
+        fuller: 0,
+        passes: 0,
+        withHarmony: 0,
+        harmony: 0,
+      });
+      expect(text.slice(text.lastIndexOf('## Tallies'))).not.toContain('Fuller passes');
+      expect(text).not.toContain('fuller pass');
+    });
+
+    it('the tallies print the choruses with a fuller pass as a share, and the passes', () => {
+      const text = formatTuneSweep([
+        world(
+          song([
+            chorusLine(1, { of: 4, passes: [2, 3], part: 'harmony' }),
+            chorusLine(3, { of: 3, passes: [], part: 'harmony' }),
+          ]),
+          song([chorusLine(1, { of: 2, passes: [1], part: 'none' })])
+        ),
+      ]);
+      expect(text.slice(text.lastIndexOf('## Tallies')).split('\n')).toContain(
+        `Fuller passes, laid at ${SWEEP_BPM} BPM: 2 of 3 choruses have one (66.7 %); 3 of 9 chorus passes are fuller.`
+      );
+      expect(text.slice(text.lastIndexOf('## Tallies')).split('\n')).toContain(
+        'Fuller passes that carry a harmony: 2 of the 3 fuller passes, in 1 of 3 choruses (33.3 %).'
+      );
+    });
+
+    it('a chorus’s line names its fuller passes, counted from 1, and the part its song adds; one with none says nothing', () => {
+      const lines = (section: TuneSweepSection) => {
+        const text = formatTuneSweep([world(song([section]))]);
+        return text.split('\n').find((line) => line.startsWith('  0 chorus'))!;
+      };
+      expect(lines(chorusLine(0, { of: 4, passes: [2, 3], part: 'harmony' }))).toBe(
+        '  0 chorus · sings nothing · fuller passes 3, 4 of 4 · harmony'
+      );
+      expect(lines(chorusLine(0, { of: 3, passes: [1], part: 'none' }))).toBe(
+        '  0 chorus · sings nothing · fuller pass 2 of 3 · none'
+      );
+      expect(lines(chorusLine(0, { of: 3, passes: [], part: 'harmony' }))).toBe(
+        '  0 chorus · sings nothing'
+      );
+    });
+
+    it('the fuller passes come before who sings the line', () => {
+      const line: TuneSweepSection = {
+        ...chorusLine(0, { of: 4, passes: [2, 3], part: 'harmony' }),
+        singer: 'chorus',
+        out: ['main'],
+      };
+      const text = formatTuneSweep([world(song([line]))]);
+      expect(text.split('\n')).toContain(
+        '  0 chorus · sings nothing · fuller passes 3, 4 of 4 · harmony · sung by chorus · main out'
       );
     });
   });

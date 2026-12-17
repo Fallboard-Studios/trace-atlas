@@ -159,6 +159,10 @@ export interface LaidSinger {
   to: number;
   /** True on the one cast whose voice carries the section's tune (Open Question 19). */
   sings?: true;
+  /** The part its song adds on its fuller chorus passes (docs/specs/THE_SINGER.md §1.17), laid with the singer so no
+   *  reader draws it again: on the main singer of a song cast two or three that drew one (or whose `?pin=` forces
+   *  it); absent where the song adds nothing. */
+  adds?: 'harmony' | 'counter';
 }
 
 /** What `?pin=` asks for (docs/specs/THE_CATALOGUE.md §1.6), as parsed. Developer-only: never stored, saved, linked
@@ -186,6 +190,9 @@ export interface SongPin {
   sing?: string;
   /** The casting every song plays at, as written: `one`, `two` or `three` (docs/tasks/THE_SINGER.md Task 33). */
   cast?: string;
+  /** The part every song's fuller choruses add, as written: `none`, `harmony` or `counter` (docs/tasks/THE_SINGER.md
+   *  Task 60). Ignored beside a `sing`, a song of one voice. */
+  join?: string;
 }
 
 /** Where a world is in its setlist (spec §1.11). Live state like `docking`: never saved, linked or shown. */

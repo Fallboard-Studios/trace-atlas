@@ -674,12 +674,14 @@ bridge of a song, and reads it in bars the engine can play. Its second, `cast`, 
 three freelancers are made able to, each song draws a casting, and the singers are laid beside the groups with spells of
 their own ([Who sings the tune](#who-sings-the-tune)). Its third, `room`, makes room for the voice on top: the group in
 front is held back on the bars the tune sounds in, the tune's singer is lifted over the band, and a phone's few places
-go to the singers first ([Room on a sung bar](#room-on-a-sung-bar)). The words, the cells, the forms, the numbers and
-how to read and strike the sweep are on [the tune sheet](reference/TUNE_SHEET.md); this part says how the pieces fit.
+go to the singers first ([Room on a sung bar](#room-on-a-sung-bar)). Its fourth, `harmony`, adds a part on the fuller
+choruses: where a song drew a harmony, the main singer sings the tune a few chord tones away on a chorus pass that has
+filled ([A fuller pass and the harmony](#a-fuller-pass-and-the-harmony)). The words, the cells, the forms, the numbers
+and how to read and strike the sweep are on [the tune sheet](reference/TUNE_SHEET.md); this part says how the pieces fit.
 
-**What is not built yet.** The harmony and the counter-melody are later slices. A song's casting already draws its
-added part (`join`), and nothing reads it. Every robot that is no singer plays as the sections above describe, but for
-the room the group in front gives a sung bar.
+**What is not built yet.** The counter-melody is a later slice. A song's casting draws it as its added part (`join`
+`counter`), and nothing sings it: a song that drew `counter` adds nothing to its fuller choruses. Every robot that is
+no singer plays as the sections above describe, but for the room the group in front gives a sung bar.
 
 ### The grid
 
@@ -781,8 +783,8 @@ it, busier over it, on the pass's own counts from `tuneChanges`, never the singe
 - **The casting.** `castingOf(worldKey, place, roster, pin?)` gives a song's `Casting`: `{ drawn, kind, join,
   singers }`. Two draws on the stream `<world>:song:<placeName(place)>:singers`, taken whatever the roster holds, so a
   song keeps its casting each time it comes round: who sings (`one`, `two` or `three` on `SINGER_CASTING_ODDS`: 0.25,
-  0.4, 0.35) and the part a fuller chorus would add (`none`, `harmony` or `counter` on `SINGER_JOIN_ODDS`: 0.35, 0.4,
-  0.25; kept as `join`, read by nothing yet). `drawn` is the first draw; `kind` is what the freelancers allow of it
+  0.4, 0.35) and the part a fuller chorus adds (`none`, `harmony` or `counter` on `SINGER_JOIN_ODDS`: 0.35, 0.4,
+  0.25; kept as `join`; only `harmony` is read, by `singerPartOn`). `drawn` is the first draw; `kind` is what the freelancers allow of it
   (`three` reads as `two` with two of them, every casting as `one` with one); `singers` names the robots by cast.
 
   | Casting | The verse's tune | The chorus's | The bridge's |
@@ -794,7 +796,9 @@ it, busier over it, on the pass's own counts from `tuneChanges`, never the singe
   `tuneSingerOf(casting, song, index)` reads the table: an intro's tune is the main singer's, an outro's is whoever sang
   the section before it, the other types have none.
 - **Laid beside the groups.** `laySingers` gives each section its `singers` (`LaidSection.singers`, a `LaidSinger`: `id`,
-  `cast`, `from`, `to` and `sings` on the one cast for the section's tune). The main singer has a spell for the whole of
+  `cast`, `from`, `to`, `sings` on the one cast for the section's tune and, on the main singer of a song cast two or
+  three, `adds`: the part its song adds on its fuller passes, `harmony` or `counter`, laid from the casting so no reader
+  draws it again). The main singer has a spell for the whole of
   every section of the song. The chorus singer has one for each section whose players are the chorus's (each chorus,
   the ending chorus, a connector or outro that borrows them: `CAST_ROWS` resolves a borrower as `castOf` does), the
   bridge singer for the bridge and what borrows its players. Nobody has one in the break. Under a thinning fade the
@@ -809,10 +813,11 @@ it, busier over it, on the pass's own counts from `tuneChanges`, never the singe
   | The singer, on this bar | It plays |
   |---|---|
   | Cast for the section's tune (`sings`), the section sings one | **The tune's bar**: in `TUNE_OCTAVES` at its own floor, developed by the group in front's fullness; nothing where the tune rests |
-  | Out and not the tune's singer | **Its own melody**, as a robot of a group behind on its own melody: at the group in front's fullness, read at `BEHIND_VOLUME` (`singerPartsOn` in `sectionGroups.ts` gives it a part beside the groups' robots, so the path a group behind takes plays it) |
+  | The main singer, on a fuller pass of a chorus another singer sings, in a song whose added part is a harmony | **The harmony's bar** ([below](#a-fuller-pass-and-the-harmony)): the tune's bar moved along the chord's chord tones, note for note |
+  | Out and not the tune's singer, on any other bar | **Its own melody**, as a robot of a group behind on its own melody: at the group in front's fullness, read at `BEHIND_VOLUME` (`singerPartsOn` in `sectionGroups.ts` gives it a part beside the groups' robots, so the path a group behind takes plays it) |
 
-  The tune's singer is read at full level, not behind. `SingerPart` also names `harmony` and `counter`; nothing
-  returns them yet. A sung bar comes first in `entriesForStep`, before a seat's and the robot's own
+  The tune's singer is read at full level, not behind; a singer on a harmony is read behind, as on its own melody.
+  `SingerPart` also names `counter`; nothing returns it yet. A sung bar comes first in `entriesForStep`, before a seat's and the robot's own
   (`sungBar ?? seatedBar ?? barOnMeasure`), so while a singer sings the tune its own melody does not sound; the
   note's letter is the measure's chord at its index, as for every melody.
 - **The tune follows the group in front.** `sungBarsOn` develops the bar by `positionAtFullness(part.fullness,
@@ -870,13 +875,57 @@ the bars the tune sounds in the group in front plays no fuller than it would as 
   rule and with or without it to within a song of 399, level with the share before the slice. Its report prints
   both ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-runs-and-the-gates)).
 
+### A fuller pass and the harmony
+
+Roadmap 103's `harmony` slice (spec §1.17): on a chorus that has filled, the main singer, who is out for the whole song,
+sings the chorus singer's tune alongside it. Nothing new is written: it is the second chair's rule from
+[A chair's part](#a-chairs-part), read on the tune's own bar.
+
+- **A fuller pass** (`isFullerPass(song, laid, measure)`, `songSingers.ts`): a pass of a chorus (the ending chorus too)
+  whose **first bar rates `FULLER_FROM_RATING` (67) or over** (`ratingAt`; 67 is the bracket in which a fourth group
+  may be out). The pass is counted as `tuneBarOn` counts it (`passIndexOn`: `chords × hold` bars), and it is fuller on
+  every one of its bars or on none, whatever its later bars rate, so a part added to it comes in on a bar line and goes
+  on the next one. A chorus that fills as it goes has its later passes fuller; an ending that thins loses them. False
+  in any section that is no chorus (a verse, a bridge, an intro, an outro, a connector), in the gap and outside the
+  section's bars.
+- **Who, and when.** `singerPartOn` answers `harmony` for the **main singer** on a bar where another singer sings the
+  tune, the bar is in a fuller pass and the song's added part is a harmony: the singer's `adds`, which `laySingers` lays
+  from the casting, what it drew (`join`) or what the pin forces ([`join:`](#under-the-switch)). A song cast `one` has
+  no other singer on its chorus and lays no `adds`; a song that drew `none` lays none; one that drew `counter` lays it
+  and adds nothing yet; and on any other pass of the chorus the main singer plays its own melody as before.
+- **What it plays.** `sungBarsOn` gives the main singer `chairEvents(chord.notes, tuneBar, 'second',
+  seatChair(worldKey, mainId), TUNE_OCTAVES, TUNE_OCTAVES, chord.tones)`: the bar the tune's singer sings on the
+  measure (developed by the group in front's fullness, at that singer's floor), each note moved two rungs from the
+  tune's nine times in ten, one or none otherwise (`SEAT_SECOND_CHAIR_ODDS`), up or down by the main singer's own
+  seeded direction, along the chord's chord tones only. So every harmony note starts and ends with the tune's note, is a
+  chord tone of its bar's chord (never a passing tone), and rests where the tune rests; it is a slot and an octave like
+  every note, and its letter is the measure's chord at that slot. The chair is the robot's own, the one `seatChair`
+  draws on `${worldKey}:seat:${robotId}` for every robot whatever its company, so a song harmonises the same way each
+  time it comes round. The harmony has no draw of its own.
+- **Level.** The main singer on a harmony is read behind, at `BEHIND_VOLUME`, as on its own melody, and keeps its floor
+  lift alone: the engine's lift and the band's dip are the laid singer that **sings** the tune's, not whichever singer
+  has a bar ([AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline)). Its bar is a sung bar's entry like the
+  tune's, so its own melody does not sound while it harmonises.
+- **Seeing it.** The `?debug` sings line reads `harmony` after the main singer's name on a fuller pass
+  ([SONG_SYSTEM.md](SONG_SYSTEM.md#seeing-it-the-debug-line)); the tune sweep names each chorus's fuller passes and
+  tallies the choruses that have one ([the tune sheet](reference/TUNE_SHEET.md#reading-the-sweep)). Under Classic's 103
+  worlds 573 of 901 choruses have a fuller pass (63.6 %), and 1,443 of 2,665 chorus passes are fuller; the share of
+  choruses that are fuller and carry a harmony is smaller, since only a song cast two or three that drew `harmony` adds
+  one (Results, "Gate S, harmony").
+- **What it costs.** About 26 µs on a measure a harmony is sung on, 6 to 7 µs over every measure of Kryndara's opener,
+  once a measure; the step is a map read as before.
+- **Not built.** The counter-melody, the added part a song that drew `counter` is meant to sing in the harmony's place,
+  is the next slice; until then that song adds nothing.
+
 ### Under the switch
 
 `pin=sing:<n>` makes robot `n` of the roster (in order, 1 the first) the song's one voice: the casting is `one` and its
 main singer is that robot, a company's member too, out for the whole of every section of every song, so it sings by the
 path above ([SONG_SYSTEM.md](SONG_SYSTEM.md#the-pin)). A pin never changes a robot's sound, so the guardrail is not
 applied to it. `cast:one|two|three` stands in for the first draw of every song (`kind` is still what the freelancers
-allow of it). With no pin the world's own casting stands. The engine works the sung bars out once a measure, on the
+allow of it). `join:none|harmony|counter` stands in for the second draw of every song, the part its fuller choruses add
+(`pin=cast:two,join:harmony` plays a harmony on every fuller pass of a chorus a second singer sings); beside a `sing`
+it is ignored, a song of one voice adding nothing. With no pin the world's own casting stands. The engine works the sung bars out once a measure, on the
 measure's read (`MeasureRead.sung`, by robot id, each bar built by `sungBarOf` and known by its events), and
 `entriesForStep` plays a robot's **sung bar first** (`melodyRegistry.ts`). So a lead handed the tunes is followed by its
 chairs, as any lead's bar is; a Click Track robot plays the click. A sung entry is at level 0 and unaccented.
@@ -915,8 +964,9 @@ chairs, as any lead's bar is; a Click Track robot plays the click. A sung entry 
   [the tune sheet](reference/TUNE_SHEET.md#the-numbers).
 - The singers (`src/constants/index.ts`; roadmap 103, first cuts for Gate S): `SINGERS_MAX = 3`, the singers a song
   casts and the freelancers made able to sing; `SINGER_CASTING_ODDS = [0.25, 0.4, 0.35]`, a song's draw of one, two or
-  three voices; `SINGER_JOIN_ODDS = [0.35, 0.4, 0.25]`, its draw of the added part (none, harmony, counter; read by
-  nothing yet).
+  three voices; `SINGER_JOIN_ODDS = [0.35, 0.4, 0.25]`, its draw of the added part (none, harmony, counter; only the
+  harmony is read yet); `FULLER_FROM_RATING = 67`, the rating a chorus pass's first bar must reach to be fuller (first
+  cut for Gate S, harmony).
 - `DURATION_UNIT_VALUES`: `[[1,'16n'], [2,'8n'], [4,'4n'], [8,'2n']]` — grid-unit lengths used to weight `pickDurationForGap()`'s choice (weight = unit value, so `2n` is ~8x more likely than `16n` whenever both fit)
 
 ## Integration at Spawn

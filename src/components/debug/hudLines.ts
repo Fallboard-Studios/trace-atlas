@@ -5,7 +5,8 @@ import { formatUptime, peakToDb, STALL_RATE_THRESHOLD } from '../../utils/audioH
 import { effectsLoadToLimits } from '../../utils/audioBudget';
 import { BYPASS_KEYS } from '../../engine/audioEngine/bypassCell';
 import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
-import { chordPlaceIn, songOf, songPlace } from '../../engine/songForm';
+import { songOf, songPlace } from '../../engine/songForm';
+import { chordPlaceIn } from '../../engine/tuneBars';
 import { groupsOutOn, outOn, ownIds, partsAt, singersOutOn, songShareOn } from '../../engine/sectionGroups';
 import { isSungBar, partsOn, passIndexOn, passLetterOn, sectionTune, singerPartOn, type SungWorld } from '../../engine/songSingers';
 import { ratingAt } from '../../engine/songMap';

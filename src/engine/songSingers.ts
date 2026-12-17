@@ -8,15 +8,22 @@
 import alea from 'alea';
 import { positionAtFullness } from './melodyDevelopment';
 import type { Seat } from './companySeats';
+import { chairEvents, seatChair } from './companySeats';
 import { groupsOutOn, partsAt, type Part } from './sectionGroups';
-import { placeName } from './songMap';
-import { pinnedCast, pinnedSinger } from './songPin';
+import { placeName, ratingAt } from './songMap';
+import { pinnedCast, pinnedJoin, pinnedSinger } from './songPin';
 import type { CastRobot } from './songForm';
-import { tuneBar, tuneChanges } from './tuneBars';
+import { chordPlaceIn, tuneBar, tuneChanges } from './tuneBars';
 import type { TuneSection, TuneSinger } from './tuneBars';
 import { formFor, relanded, writeTune } from './tuneMaker';
 import type { Tune } from './tuneMaker';
-import { SINGERS_MAX, SINGER_CASTING_ODDS, SINGER_JOIN_ODDS, TUNE_OCTAVES } from '../constants';
+import {
+  FULLER_FROM_RATING,
+  SINGERS_MAX,
+  SINGER_CASTING_ODDS,
+  SINGER_JOIN_ODDS,
+  TUNE_OCTAVES,
+} from '../constants';
 import type { TuneCellName } from '../data/tuneTables';
 import type { MelodyEvent } from '../types/Robot';
 import { CAST_ROWS } from '../data/songTables';
@@ -170,9 +177,7 @@ export function tuneBarOn(
 ): MelodyEvent[] {
   const letter = passLetterOn(sung, section, laid, measure);
   if (!letter) return [];
-  const bar = measure - laid.start;
-  const chords = section.chords.length;
-  const at = { chord: Math.floor(bar / laid.hold) % chords, bar: bar % laid.hold, hold: laid.hold };
+  const at = { chord: chordPlaceIn(section, laid, measure), bar: (measure - laid.start) % laid.hold, hold: laid.hold };
   return tuneBar(sung.tune, letter, section, at, singer);
 }
 
@@ -191,6 +196,29 @@ export function passLetterOn(
   measure: number
 ): string | undefined {
   return sung.form[passIndexOn(section, laid, measure)];
+}
+
+// ========================================
+// A FULLER PASS (spec §1.17)
+// ========================================
+
+/**
+ * Whether `measure` is in a fuller pass (spec §1.17): a pass of a chorus (the ending chorus too) whose first bar rates
+ * FULLER_FROM_RATING or over (ratingAt). The pass is counted as tuneBarOn counts it (passIndexOn, the chords times the
+ * hold), and it is fuller on every one of its bars or on none, whatever its later bars rate, so a part added to it
+ * comes in on a bar line and goes on the next one. False in any other section (a verse, a bridge, an intro, an outro, a
+ * connector), in the gap (no section of the song is at its index) and outside the section's bars.
+ */
+export function isFullerPass(
+  song: Song,
+  laid: Pick<LaidSection, 'index' | 'start' | 'bars' | 'hold' | 'map'>,
+  measure: number
+): boolean {
+  const section = song.sections[laid.index];
+  if (section?.type !== 'chorus' || measure < laid.start || measure >= laid.start + laid.bars) return false;
+  const passBars = section.chords.length * laid.hold;
+  const first = laid.start + passIndexOn(section, laid, measure) * passBars;
+  return (ratingAt(laid, first) ?? 0) >= FULLER_FROM_RATING;
 }
 
 // ========================================
@@ -214,17 +242,24 @@ export interface SungRobot {
 export type SingerPart = 'tune' | 'harmony' | 'counter' | 'own';
 
 /**
- * What the laid `singer` plays on `measure` of `laid`, in `world` (spec §1.12's table): `tune` where it `sings`, else
- * `own`. The harmony and the counter-melody arrive with their slices, so a song that drew one adds nothing yet, and
- * `world`, `laid` and `measure` are what they will read (the song's added part, the pass, the bar).
+ * What the laid `singer` plays on `measure` of `laid`, in `world` (spec §1.12's table): `tune` where it `sings`;
+ * `harmony` for a singer laid to add one (`adds`, laid by laySingers from the casting: what the song drew or what the
+ * pin's `join` forces) on a fuller pass (isFullerPass) of a chorus another singer sings (spec §1.17); else `own`. A song
+ * cast `one` has no other singer on its chorus, so lays no `adds`, and neither does a song that drew `none`; one that
+ * drew `counter` lays it, and adds nothing until the counter-melody arrives with its slice. `laid` is read whole: the
+ * pass is counted from its first bar and its map.
  */
 export function singerPartOn(
-  _world: SungWorld,
-  _laid: Pick<LaidSection, 'index' | 'start' | 'hold' | 'singers'>,
-  _measure: number,
+  world: SungWorld,
+  laid: Pick<LaidSection, 'index' | 'start' | 'bars' | 'hold' | 'map' | 'singers'>,
+  measure: number,
   singer: LaidSinger
 ): SingerPart {
-  return singer.sings === true ? 'tune' : 'own';
+  if (singer.sings === true) return 'tune';
+  const tuned = laid.singers.some(
+    (other) => other.sings === true && other.id !== singer.id && measure >= other.from && measure <= other.to
+  );
+  return singer.adds === 'harmony' && tuned && isFullerPass(world.song, laid, measure) ? 'harmony' : 'own';
 }
 
 /** The sixteenth a sung bar's note must still be sounding on (spec §1.15): the ninth, the bar's second half. */
@@ -274,7 +309,15 @@ const NO_SEATS: ReadonlyMap<string, Seat> = new Map();
  * not the singer's Max Intensity): as written at FULLNESS_AS_WRITTEN, calmer under it and busier over it. An empty bar
  * where the tune rests. A singer on its own melody has none; nor has a robot not laid as a singer, a singer outside its
  * spell, a section that sings nothing or the gap. Reads the laid section's singers: the pin only decides, once a song
- * is laid, who they are (castingOf).
+ * is laid, who they are and the part they add (castingOf, laySingers).
+ *
+ * The main singer on a harmony (singerPartOn; spec §1.17) has the harmony's bar: the tune's bar as the singer that sings
+ * it sings it on the measure (the same bar as above, developed by the tune singer's part and floor, not the main
+ * singer's, which is only checked to be out and in the roster), moved by chairEvents at the
+ * role `second` with the main singer's own seeded chair (seatChair), both in TUNE_OCTAVES and along the chord's chord
+ * tones, so every note starts and ends with the tune's and where the tune rests the harmony rests. Nothing new is
+ * written. With no bar for the tune (its singer has no part or no place in the roster) there is none, and the main
+ * singer plays its own melody.
  *
  * With no singer laid (a world with no freelancer; spec §1.19) the first robot of the group in front that leads its
  * company in `seats` (the measure's, seatsAt) sings the tune instead, as a singer does, and its chairs follow its bar
@@ -282,17 +325,20 @@ const NO_SEATS: ReadonlyMap<string, Seat> = new Map();
  */
 export function sungBarsOn(
   world: SungWorld,
-  laid: Pick<LaidSection, 'index' | 'start' | 'hold' | 'singers' | 'groups'>,
+  laid: Pick<LaidSection, 'index' | 'start' | 'bars' | 'hold' | 'map' | 'singers' | 'groups'>,
   measure: number,
   parts: ReadonlyMap<string, Part>,
   roster: readonly SungRobot[],
   seats: ReadonlyMap<string, Seat> = NO_SEATS
 ): Map<string, MelodyEvent[]> {
   const bars = new Map<string, MelodyEvent[]>();
-  // Who sings the tune on this bar, before any tune is read: most bars of a section that sings nothing end here.
-  const voices = laid.singers
-    .filter((singer) => measure >= singer.from && measure <= singer.to && singerPartOn(world, laid, measure, singer) === 'tune')
-    .map((singer) => singer.id);
+  // Who sings the tune on this bar, and who is on its harmony, before any tune is read: most bars of a section that
+  // sings nothing end here.
+  const out = laid.singers
+    .filter((singer) => measure >= singer.from && measure <= singer.to)
+    .map((singer) => ({ singer, part: singerPartOn(world, laid, measure, singer) }));
+  const voices = out.filter(({ part }) => part === 'tune').map(({ singer }) => singer.id);
+  const harmonies = out.filter(({ part }) => part === 'harmony').map(({ singer }) => singer.id);
   if (laid.singers.length === 0) {
     const lead = groupsOutOn(laid, measure)[0]?.ids.find((id) => {
       const seat = seats.get(id);
@@ -320,6 +366,16 @@ export function sungBarsOn(
         floor: robot.floor,
       })
     );
+  }
+  // The harmony: the bar the tune's singer has, moved along the chord's chord tones (spec §1.17).
+  const tuneSinger = laid.singers.find((singer) => singer.sings === true && measure >= singer.from && measure <= singer.to);
+  const tune = tuneSinger && bars.get(tuneSinger.id);
+  if (tune && harmonies.length > 0) {
+    const chord = section.chords[chordPlaceIn(section, laid, measure)];
+    for (const id of harmonies) {
+      if (!parts.has(id) || !roster.some((r) => r.id === id)) continue;
+      bars.set(id, chairEvents(chord.notes, tune, 'second', seatChair(world.worldKey, id), TUNE_OCTAVES, TUNE_OCTAVES, chord.tones));
+    }
   }
   return bars;
 }
@@ -364,9 +420,10 @@ function laidOn<T>(list: readonly T[], odds: readonly number[], draw: number): T
  * stands.
  *
  * The pin (spec §1.13; both draws are still taken, so a pin moves no other song's draw): `cast:<kind>` stands in for the
- * first draw, `drawn` the pin's and `kind` what the freelancers allow of it, the join as drawn; under `sing:<n>` the
- * casting is `one` and its main singer the roster's robot `n`, in a company or not, the song's one voice. A `sing` that
- * names no robot of `roster` is read as no pin, and a `cast` that is none of the three likewise.
+ * first draw, `drawn` the pin's and `kind` what the freelancers allow of it; `join:<part>` (Task 60) stands in for the
+ * second, the casting as drawn; under `sing:<n>` the casting is `one` and its main singer the roster's robot `n`, in a
+ * company or not, the song's one voice, and the join as drawn (one voice adds nothing). A `sing` that names no robot of
+ * `roster` is read as no pin, and a `cast` or a `join` the form does not know likewise.
  */
 export function castingOf(
   worldKey: string,
@@ -376,10 +433,12 @@ export function castingOf(
 ): Casting {
   const rand = alea(`${worldKey}:song:${placeName(place)}:singers`);
   const draw = laidOn(CASTING_KINDS, SINGER_CASTING_ODDS, rand());
-  const join = laidOn(CASTING_JOINS, SINGER_JOIN_ODDS, rand());
+  const joinDrawn = laidOn(CASTING_JOINS, SINGER_JOIN_ODDS, rand());
   const n = pinnedSinger(pin);
   const voice = n === undefined ? undefined : roster[n - 1];
-  if (voice) return { drawn: 'one', kind: 'one', join, singers: { main: voice.id } };
+  // One voice adds nothing, so a `join` beside a `sing` is ignored (pinFaults names it) and the join stays as drawn.
+  if (voice) return { drawn: 'one', kind: 'one', join: joinDrawn, singers: { main: voice.id } };
+  const join = pinnedJoin(pin) ?? joinDrawn;
   const drawn = pinnedCast(pin) ?? draw;
   const free = roster.filter((robot) => robot.companyId === undefined).slice(0, SINGERS_MAX);
   const allowed = CASTING_KINDS[Math.min(CASTING_KINDS.indexOf(drawn), Math.max(free.length, 1) - 1)];
@@ -505,7 +564,16 @@ export function laySingers(
     const tunes = cast === tuneSinger;
     const to = thin && !tunes ? leaveBy(laid) : laid.start + laid.bars - 1;
     const sings = singsTune && tunes;
-    out.push({ id, cast, from: laid.start, to, ...(sings ? { sings: true as const } : {}) });
+    // A song cast one has no other voice to add to; a song that drew none adds nothing.
+    const adds = cast === 'main' && casting.kind !== 'one' && casting.join !== 'none' ? casting.join : undefined;
+    out.push({
+      id,
+      cast,
+      from: laid.start,
+      to,
+      ...(sings ? { sings: true as const } : {}),
+      ...(adds ? { adds } : {}),
+    });
   }
   return out;
 }

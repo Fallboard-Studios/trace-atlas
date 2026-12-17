@@ -77,6 +77,13 @@ const CASTINGS = ['one', 'two', 'three'] as const;
 export const pinnedCast = (pin: SongPin | null | undefined): (typeof CASTINGS)[number] | undefined =>
   CASTINGS.find((cast) => cast === pin?.cast);
 
+const JOINS = ['none', 'harmony', 'counter'] as const;
+
+/** The part `pin` names every song's fuller choruses to add (docs/tasks/THE_SINGER.md Task 60), or none: `none`,
+ *  `harmony` or `counter`, by value. */
+export const pinnedJoin = (pin: SongPin | null | undefined): (typeof JOINS)[number] | undefined =>
+  JOINS.find((join) => join === pin?.join);
+
 /** The section type `name` is, or none: one of the nine, read by value, so an object key such as `constructor` is
  *  not one. */
 export const sectionTypeOf = (name: string): SectionType | undefined => SECTION_TYPES.find((type) => type === name);

@@ -2744,7 +2744,7 @@ From `main` once slice 3 is on it.
 
 ## Phase 10: The harmony
 
-- [ ] **Task 60: `types/song.ts`, `debugParams.ts`, `songForm.ts`, `songSingers.ts` — the pin's `join` part**
+- [x] **Task 60: `types/song.ts`, `debugParams.ts`, `songForm.ts`, `songSingers.ts` — the pin's `join` part**
 
   **Description:** `SongPin` gains `join?: string`; `PLACE_PARTS` gains `join` (kept as written, never a part the
   world opens on). `pinFaults` names a `join` that is not `none`, `harmony` or `counter`, and a `join` beside a
@@ -2755,24 +2755,37 @@ From `main` once slice 3 is on it.
   and has no `opensOn`.
 
   **Acceptance criteria:**
-  - [ ] `join:counter` is kept as written beside the other parts and opens the world on nothing; off the dev server
+  - [x] `join:counter` is kept as written beside the other parts and opens the world on nothing; off the dev server
         nothing is read. `pinFaults` names `join:duet`, and `join:harmony` beside `sing:4`.
-  - [ ] Under `join:harmony` every song's `join` is `harmony` and its casting is its own draw.
-  - [ ] Mutant: the pin's `join` read in place of the first draw.
+  - [x] Under `join:harmony` every song's `join` is `harmony` and its casting is its own draw.
+  - [x] Mutant: the pin's `join` read in place of the first draw.
 
   **Verification:**
-  - [ ] `npx vitest run src/utils/debugParams.test.ts src/engine/songForm.test.ts src/engine/songSingers.test.ts`
+  - [x] `npx vitest run src/utils/debugParams.test.ts src/engine/songForm.test.ts src/engine/songSingers.test.ts`
         passes.
 
   **Dependencies:** None (slice 3 merged).
 
   **Files:** `src/types/song.ts`, `src/utils/debugParams.ts`, `src/utils/debugParams.test.ts`,
-  `src/engine/songForm.ts`, `src/engine/songForm.test.ts`, `src/engine/songSingers.ts`,
+  `src/engine/songPin.ts`, `src/engine/songForm.ts`, `src/engine/songForm.test.ts`, `src/engine/songSingers.ts`,
   `src/engine/songSingers.test.ts`
 
   **Estimated scope:** M by files (seven), small in each: Task 33's shape again
 
-- [ ] **Task 61: `songSingers.ts`, `constants/index.ts` — a fuller pass**
+  **Done (2026-12-16), on `feature/singer-harmony`:** built as written, in one commit, plus `pinnedJoin` in
+  `songPin.ts` (the reader `pinFaults` and `castingOf` share, as `pinnedCast` is). `join` joins `PLACE_PARTS` (read,
+  never a part the world opens on); `pinFaults` names a `join` that is none of the three, and a good `join` beside a
+  good `sing` (a bad one is named alone, a bad `sing` beside a `join` leaves the join standing). `castingOf` still takes
+  both draws whatever the pin says, so no other song's draw moves: `join:<part>` replaces the second, the casting as
+  drawn; under `sing:<n>` the join stays as drawn (one voice adds nothing). Tests: 2 in `debugParams.test.ts` (parse) and
+  1 (`readSongPin`, the off-dev-server read extended by one query), 3 in `songForm.test.ts`, 5 in `songSingers.test.ts`
+  ("castingOf under the pin: the join"). 2 mutants run, both killed (the pin's `join` read in place of the first draw,
+  so the casting moves; the pin's `join` read under a `sing`). `npm run build:types` and ESLint clean (0 errors; 4
+  warnings in files not touched); the three files pass (525 tests). The task reviewer approved twice, with three nits:
+  the Files line (fixed), the doc comment's width (reflowed) and the sing-beside-a-join fault firing on a robot number
+  the roster lacks, as `cast`'s does (left).
+
+- [x] **Task 61: `songSingers.ts`, `constants/index.ts` — a fuller pass**
 
   **Description:** `isFullerPass(song, laid, measure)`: whether the measure is in a pass of a chorus (the ending
   chorus too) rated `FULLER_FROM_RATING` (67, new in `constants/index.ts`) or over on the pass's first bar
@@ -2783,15 +2796,15 @@ From `main` once slice 3 is on it.
   whose first bar rates 66 is not.
 
   **Acceptance criteria:**
-  - [ ] A pass is fuller on every one of its bars when its first bar rates 67 or over, and on none when it rates
+  - [x] A pass is fuller on every one of its bars when its first bar rates 67 or over, and on none when it rates
         under, whatever its later bars rate.
-  - [ ] A fixture chorus that climbs from 50 to 90 has its first pass plain and its last fuller; a thinning ending
+  - [x] A fixture chorus that climbs from 50 to 90 has its first pass plain and its last fuller; a thinning ending
         that falls through 67 has its later passes plain.
-  - [ ] No bar of a verse, a bridge, an intro, an outro, a connector or the gap is in a fuller pass.
-  - [ ] Mutant (spec): the rating read on the pass's last bar.
+  - [x] No bar of a verse, a bridge, an intro, an outro, a connector or the gap is in a fuller pass.
+  - [x] Mutant (spec): the rating read on the pass's last bar.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songSingers.test.ts` passes.
+  - [x] `npx vitest run src/engine/songSingers.test.ts` passes.
 
   **Dependencies:** None (slice 3 merged).
 
@@ -2799,7 +2812,20 @@ From `main` once slice 3 is on it.
 
   **Estimated scope:** S
 
-- [ ] **Task 62: `songSingers.ts` — the harmony's bar**
+  **Done (2026-12-16), on `feature/singer-harmony`:** built as written, in one commit. `FULLER_FROM_RATING = 67` in
+  `constants/index.ts`; `isFullerPass(song, laid, measure)` in `songSingers.ts` takes the song's section at
+  `laid.index`, counts the pass with `passIndexOn` (the chords times the hold, as `tuneBarOn` does), and reads
+  `ratingAt` on the pass's first bar. It is false for any section that is not type `chorus` (the ending chorus is one;
+  a connector's type never is), for the gap, and for a measure outside the section's bars. Tests: 7 in
+  `songSingers.test.ts` (the constant; 67 fuller and 66 plain, each read on every bar of the pass; the climb 50 to 90
+  as plain, plain, fuller; the thinning ending 90 to 20 as fuller, plain, plain, its middle pass opening on 66; the
+  sections that are no chorus and the gap, all rated 95; the measures outside the chorus). 4 mutants run, all killed
+  (the rating read on the pass's last bar, `>` for `>=`, the pass counted without the hold, the type guard dropped).
+  `npm run build:types` and ESLint clean (0 errors; the same 4 warnings in files not touched); `songSingers.test.ts`
+  passes (113 tests). The task reviewer approved on its first read, with one nit, left: the constant's own test
+  restates the number the boundary test already pins.
+
+- [x] **Task 62: `songSingers.ts` — the harmony's bar**
 
   **Description:** `singerPartOn` gains `harmony`: the main singer, in a song cast `two` or `three` (as sung) that
   drew `harmony`, on a fuller pass of a chorus the chorus singer sings (spec §1.17). `sungBarsOn` gives it the
@@ -2814,42 +2840,66 @@ From `main` once slice 3 is on it.
   `seatChair`.
 
   **Acceptance criteria:**
-  - [ ] On a fuller pass the main singer's sung bar is that `chairEvents` answer; on any other pass of the chorus it
+  - [x] On a fuller pass the main singer's sung bar is that `chairEvents` answer; on any other pass of the chorus it
         has none and plays its own melody.
-  - [ ] Every harmony note starts and ends with the tune's note and is a chord tone of its bar's chord, never a
+  - [x] Every harmony note starts and ends with the tune's note and is a chord tone of its bar's chord, never a
         passing tone; where the tune rests the harmony rests.
-  - [ ] A song cast `one` adds nothing; a song that drew `none` or `counter` adds nothing; `join:harmony` on the pin
+  - [x] A song cast `one` adds nothing; a song that drew `none` or `counter` adds nothing; `join:harmony` on the pin
         forces the part in a song cast `two` or `three`.
-  - [ ] Mutant (spec): the harmony left on under 67.
+  - [x] Mutant (spec): the harmony left on under 67.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songSingers.test.ts src/engine/AudioEngine.test.ts` passes; the song files pass.
+  - [x] `npx vitest run src/engine/songSingers.test.ts src/engine/AudioEngine.test.ts` passes; the song files pass.
 
   **Dependencies:** Tasks 60, 61.
 
-  **Files:** `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`
+  **Files:** `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`, `src/engine/AudioEngine.ts`,
+  `src/engine/AudioEngine.floor.test.ts`, `src/components/debug/hudLines.ts`, `src/components/debug/hudLines.test.ts`
+  (the last four are the engine's reads of the part, found in the build: see the Done line)
 
   **Estimated scope:** M
 
-- [ ] **Task 63: `tuneSweep.ts`, `tuneSweepReport.ts`, `hudLines.test.ts` — the sweep's tally; the overlay's case**
+  **Done (2026-12-16), on `feature/singer-harmony`:** built as written, in one commit, plus three small reads the
+  part needs to be heard and read right. `SungWorld` gains `pin?` (the pin's `join` forces the part; the drawn part is
+  read through `castingOf` on the world's key and place, with no roster: the join is drawn whatever the roster holds).
+  `singerPartOn` answers `harmony` for the `main` singer when another singer sings the tune on the bar, the part is a
+  harmony and `isFullerPass`; `sungBarsOn` gives it `chairEvents(chord.notes, the tune singer's bar, 'second',
+  seatChair(worldKey, id), TUNE_OCTAVES, TUNE_OCTAVES, chord.tones)` on the section's chord of the measure, and none
+  where the tune singer has no bar. In `AudioEngine.ts` the measure's `tune.singer` is now the laid singer that `sings`
+  (the main singer is laid first and now has a bar of its own, so it was taken for the tune's singer and got the lift:
+  Open Question 25), and `sungOnMeasure` hands the pin in; `hudLines.ts`'s `sungWorldOf` hands it in too, so the sings
+  line reads `harmony` under `join:harmony`. Tests: 13 in `songSingers.test.ts` ("Task 62: the harmony"), 1 in
+  `AudioEngine.floor.test.ts` (the main singer on a harmony has its floor lift alone, the chorus singer the lift), 1 in
+  `hudLines.test.ts` (the pin's harmony on a song that drew none, and `own` under 67). 5 mutants run, all killed
+  (the harmony left on under 67; the "another singer sings the tune" condition dropped, which first survived and
+  brought a test; any added part read as a harmony; the chord tones not handed to the chair; the engine's `sings`
+  filter dropped). `busyRun.ts` is left reading the drawn part only (it holds no pin). `npm run build:types` and
+  ESLint clean (0 errors; the same 4 warnings in files not touched); `songSingers`, `AudioEngine`,
+  `AudioEngine.floor`, `hudLines`, `busyRun`, `songForm` and `sectionGroups` tests pass (1466). The task reviewer
+  approved on its first read, with four nits: the Files line (fixed), Task 63's "no code" claim (fixed below), a
+  shadowed `lead` (renamed) and no three-cast test for a bridge singer sitting out a chorus (left: `laySingers`
+  never lays one).
+
+- [x] **Task 63: `tuneSweep.ts`, `tuneSweepReport.ts`, `hudLines.test.ts` — the sweep's tally; the overlay's case**
 
   **Description:** The sweep's tallies gain the choruses with a fuller pass (spec §1.14): how many choruses have
   one, and how many passes; a chorus's line names its fuller passes and the part its song adds on them. A rating is
   read off a laid section, so the sweep lays each song on its world's roster at the chord sweep's tempo
   (`SWEEP_BPM`, named in the report's heading). The sings line already prints what `singerPartOn` answers (Task
-  55), so its `harmony` case is a test and no code.
+  55), so its `harmony` case is a test and no code. Task 62 added the pinned case (`join:harmony` on a song that drew
+  none, and `own` under 67) and the one line that hands the pin to the line; this task adds the drawn case.
 
   **Proof:** RED test — `src/systems/tuneSweep.test.ts`: a fixture world's tallies count its choruses with a fuller
   pass. The sings line's case passes on its first run and is proven by a hand-run mutant, named in the commit.
 
   **Acceptance criteria:**
-  - [ ] The tallies count the choruses with a fuller pass and the fuller passes; a chorus's line names them and the
+  - [x] The tallies count the choruses with a fuller pass and the fuller passes; a chorus's line names them and the
         part added.
-  - [ ] `hudLines.test.ts`: on a fuller pass of a song that drew `harmony` the line reads `sings Tidal Wisp chorus
+  - [x] `hudLines.test.ts`: on a fuller pass of a song that drew `harmony` the line reads `sings Tidal Wisp chorus
         b 3/4 · Iron Rover harmony`, and `· Iron Rover own` on a pass under 67.
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/tuneSweep.test.ts src/components/debug/hudLines.test.ts` passes.
+  - [x] `npx vitest run src/systems/tuneSweep.test.ts src/components/debug/hudLines.test.ts` passes.
 
   **Dependencies:** Task 62.
 
@@ -2858,7 +2908,26 @@ From `main` once slice 3 is on it.
 
   **Estimated scope:** S
 
-- [ ] **Task 64: the run and the look**
+  **Done (2026-12-16), on `feature/singer-harmony`:** built as written, in one commit. `tuneSweep.ts` gains
+  `laidSongs` (the world stepped from its opener through `openSong` and `stepSong` on the roster at `SWEEP_BPM`, so
+  a rating is read off a section as the form lays it) and `fullerRow`; a chorus line of a sweep handed a roster holds
+  `fuller: { of, passes, part }` (the passes counted from 0, as `isFullerPass` answers; the part the song drew where
+  two or more singers sing it, else `none`), and no other line holds one. `tuneSweepReport.ts` tallies the choruses,
+  the choruses with a fuller pass, the fuller passes and all the chorus passes, prints them as `Fuller passes, laid at
+  100 BPM: 2 of 3 choruses have one (66.7 %); 3 of 9 chorus passes are fuller.` (with a roster only), and a chorus's
+  line names its passes from 1 and the part, before who sings it: `fuller passes 3, 4 of 4 · harmony`. The tempo is
+  named on that tally line, not in a heading: `formatTuneSweep` builds none and the harness is outside this task's
+  Files. Tests: 8 in `tuneSweep.test.ts` ("Task 63"; the rows are checked against an independent `ratingAt` read
+  of the laid sections, over six grid worlds, with some choruses fuller and some not), 1 in `hudLines.test.ts` (the
+  drawn case, no pin: `harmony` at a map of 90, `own` at 50), which passed on its first run. 4 mutants run, all
+  killed (every pass fuller; the part kept where one voice sings; `withFuller` counted by chorus not by fuller pass;
+  the sings line reading the pin's `join` alone and not the drawn one, for the `hudLines` case). `npm run
+  build:types` and ESLint clean (0 errors; the same 4 warnings in files not touched); `tuneSweep`, `hudLines` and
+  `songSingers` tests pass (336). The task reviewer asked for changes on its first read (the tempo's naming, a wrong
+  comment, a bare `found!`: all fixed) and approved on its second, with three nits left (the tempo is in the tally
+  line, not a heading; the part test leans on `songThatDrew`; the new `hudLines` loop throws if no song qualifies).
+
+- [x] **Task 64: the run and the look**
 
   **Description:** `npm run sketch:tunes`: the tally of choruses with a fuller pass, which says how often an added
   part is heard at all. In the browser, on the dev server with `?debug`: `pin=cast:two,join:harmony` on a chorus
@@ -2869,11 +2938,12 @@ From `main` once slice 3 is on it.
   **Proof:** Run — the sweep and the cost; Look — the chorus. All in Results.
 
   **Acceptance criteria:**
-  - [ ] Results, "Gate S, harmony", holds the tally, the cost pair, the world and song looked at and what was seen.
-  - [ ] A tally under one chorus in ten with a fuller pass is put to him at the gate: the part would be rare.
+  - [x] Results, "Gate S, harmony", holds the tally, the cost pair, the world and song looked at and what was seen.
+  - [x] A tally under one chorus in ten with a fuller pass is put to him at the gate: the part would be rare. (Not
+        under: 573 of 901 choruses, 63.6 %; nothing to put.)
 
   **Verification:**
-  - [ ] The run and the look above, recorded.
+  - [x] The run and the look above, recorded.
 
   **Dependencies:** Task 63.
 
@@ -2881,7 +2951,20 @@ From `main` once slice 3 is on it.
 
   **Estimated scope:** XS
 
-- [ ] **Task 65: the docs — the harmony**
+  **Done (2026-12-16), on `feature/singer-harmony`:** the run and the look, no code; recorded under "Gate S, harmony" in
+  Results, on 4ca205db. `npm run sketch:tunes` (the sweep's figures as at Checkpoint I to the digit: 155 checks failed,
+  added parts none 150, harmony 202, counter 106) tallies **573 of 901 choruses (63.6 %) with a fuller pass and 1443
+  of 2665 chorus passes**, far over one in ten. The cost: a harmony's bar adds about 26 µs to the measure's read on the
+  24 of Kryndara's 112 opener measures that carry one (83.4 to 109.8 µs node, 71.9 to 100.4 jsdom), 6 to 7 µs over
+  every measure, once a measure; the machine ran about twice as slow as at Gate S, room, so the pairs are within the
+  one run (the kept harness's no-pin read was 58.9 µs against 25.0). The look, on Kryndara's first chorus under
+  `pin=section:3,cast:two,join:harmony`: the main singer reads `own` on pass 1 (the first bar rates 66), `harmony` on
+  passes 2 and 3 (67), `own` in the outro, on bar lines, as the sweep's page says; `join:none` never reads `harmony`;
+  no console error. The harmony's cost was timed with a throwaway harness (deleted, not kept; the kept one reads no
+  `join`). The ear, the fuller line and a second preset are the listen's. No file but this plan changed; the dev server
+  is stopped and no Chrome is left.
+
+- [x] **Task 65: the docs — the harmony**
 
   **Description:** `docs/MELODY_SYSTEM.md`: a fuller pass and the harmony, beside the second chair's rule it
   reuses. `docs/SONG_SYSTEM.md`: the pin's `join` part; the added part in the casting. `docs/reference/
@@ -2891,11 +2974,11 @@ From `main` once slice 3 is on it.
   **Proof:** Read — human review. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every function, constant and file the docs name exists as named; every number matches the code.
-  - [ ] No doc says a counter-melody is sung yet. Links resolve; `npm run lint` clean.
+  - [x] Every function, constant and file the docs name exists as named; every number matches the code.
+  - [x] No doc says a counter-melody is sung yet. Links resolve; `npm run lint` clean.
 
   **Verification:**
-  - [ ] Manual review; links resolve.
+  - [x] Manual review; links resolve.
 
   **Dependencies:** Task 64.
 
@@ -2904,14 +2987,48 @@ From `main` once slice 3 is on it.
 
   **Estimated scope:** XS (docs only)
 
+  **Done (2026-12-16), on `feature/singer-harmony`:** docs only, no test (the task has no behaviour; its proof is a
+  read). `MELODY_SYSTEM.md` gains "A fuller pass and the harmony" (`isFullerPass` and `FULLER_FROM_RATING`, who and
+  when `singerPartOn` answers `harmony`, the bar `sungBarsOn` gives it through `chairEvents` at `second` on the main
+  singer's `seatChair`, its level, the tally and the cost), the harmony row in the part table, the pin's `join` and the
+  constants; `SONG_SYSTEM.md` the fourth slice, the pin's `join:<part>` (table, parse, bullet, `pinFaults`), the
+  harmony on the sings line and the sweep's fuller passes; `TUNE_SHEET.md` the `FULLER_FROM_RATING` row, the fuller-passes
+  bullet and tally, three striking rows, the harmony on the sings line and `join:` on the switch; roadmap 103 and
+  plan.md say slice 3 merged (PR #699) and slice 4 built; the spec's header, §1.17 and §8 gain "The `harmony` slice"
+  and two slice-2 rows a note. Every function, constant and number was checked against the code and Results; anchors
+  against their headings. The counter-melody is named as not sung in each. `npm run lint` and `npm run build:types`
+  clean. The task reviewer asked for changes on its first read (the §8 section pasted twice by an append that errored
+  yet partly ran: fixed) and approved on its second, with three nits: long lines in the new text (left: the files
+  already run past 120), the singular `fuller pass` form (fixed), and the ticks (this).
+
+  **Review of Tasks 60 to 65 (2026-12-16), acted on in 98b9b04f:** the added part is laid, not read again:
+  `LaidSinger.adds` (`harmony` or `counter`) is set by `laySingers` on the main singer of a song cast two or three
+  that drew a part (or whose pin forces one), so `singerPartOn` reads it off the laid singer, `SungWorld.pin` and the
+  pin handed in by `sungOnMeasure` and `sungWorldOf` are gone, and the `castingOf` call with an empty roster at read
+  time (Task 62's note above) with them. `chordPlaceIn` moved from `songForm.ts` to `tuneBars.ts` so `tuneBarOn` and
+  the harmony's bar count the chord as `chordInSection` does, once; the Task 62 tests read the chord through
+  `chordInSection`. The sweep's tally gains the fuller passes that carry a harmony (`withHarmony`, `harmony`). Task 62
+  and 63's two `hudLines` tests are one; the constant's own test is cut (the boundary tests pin 67). Left, for him: the
+  main singer's composition controls on a fuller pass are not dimmed (`useIsSinging` reads `sings` alone), a decision
+  the spec does not record (Q15 says "while it sings a tune").
+
 ### Checkpoint J = Gate S, harmony: with the tune (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] The sweep rerun on the branch's last commit; the fuller-pass tally put to him.
-- [ ] **The listen (Ear),** on Kryndara and one other preset, with `pin=cast:two,join:harmony` and without. **It
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean. (2026-12-16, on 98b9b04f: types
+      clean; lint 0 errors, the same 4 warnings in files this slice did not touch; 395 files, 16,976 passed, 1 skipped,
+      0 failed, and backlog 66's one `onTaskUpdate` worker timeout, which makes the run exit 1; the build exits 0, with
+      its usual chunk-size warning.)
+- [x] The sweep rerun on the branch's last commit; the fuller-pass tally put to him. (2026-12-16, on 98b9b04f's
+      code: `npm run sketch:tunes` exits 0, 155 checks failed (window 79, step 76), added parts none 150, harmony 202,
+      counter 106, all as at Task 64, so the review's changes moved nothing the sweep counted. The tally: 573 of 901
+      choruses (63.6 %) have a fuller pass, and 169 (18.8 %) carry a harmony, 441 of 1443 fuller passes. Neither is
+      under one in ten, so nothing is put to him on rarity; both are in Results under "Gate S, harmony".)
+- [x] **The listen (Ear),** on Kryndara and one other preset, with `pin=cast:two,join:harmony` and without. **It
       judges** (spec §5.4): the added voice reads as with the tune, not against its chord. By ear with it: the
-      fuller line (67).
-- [ ] What he moves is a strike made on the branch before its PR, named in Results under "Gate S, harmony".
-- [ ] Reviewed with Crawford: his words in Results; his PR; merge before slice 5 branches.
+      fuller line (67). (His, 2026-12-16: "happy with checkpoint j".)
+- [x] What he moves is a strike made on the branch before its PR, named in Results under "Gate S, harmony". (2026-12-16:
+      he moved nothing, so no strike.)
+- [x] Reviewed with Crawford: his words in Results; his PR; merge before slice 5 branches. (2026-12-16: his words in
+      Results under "Gate S, harmony"; his PR and the merge before slice 5 branches are still to come.)
 
 ---
 
@@ -3867,6 +3984,68 @@ skip my request"), so nothing was measured and nothing changed.
 and its "eleven tables" comment, left by Task 56 to Task 57, owned by no task: `room` added and the comment says
 twelve (0a9c934c, on his word; build:types and lint clean, no test, the harness asserts nothing). **Not yet:** his PR
 and the merge (Checkpoint I's last box).
+
+### Gate S, harmony
+
+**The runs** (Task 64; 2026-12-16, on 4ca205db, `feature/singer-harmony`, Classic; scratchpad copies
+`tunes-harmony.txt` and `harmony-cost.txt`, not in the repo). `npm run sketch:tunes` exits 0 (103 worlds, 458 songs,
+1,035 tunes, 2,070 ideas; 155 checks failed, window 79 and step 76; castings drawn one 135, two 162, three 161, as
+sung one 135, two 212, three 111; added parts none 150, harmony 202, counter 106: **the same as Checkpoint I's run, to
+the digit**, so the slice moved nothing the sweep counted before it).
+
+**The tally.** `Fuller passes, laid at 100 BPM: 573 of 901 choruses have one (63.6 %); 1443 of 2665 chorus passes are
+fuller.` **Well over one chorus in ten, so nothing is put to him on rarity.** It counts every chorus, including those
+of songs cast `one` or that drew `none` or `counter`, which add no harmony: the share of choruses that are fuller
+*and* carry a harmony is smaller (a song is cast two or three in 212 + 111 of 458, drew `harmony` in 202 of 458). The
+run did not work it out; the review of Tasks 60 to 65 added the line, and a rerun gives `Fuller passes that carry a
+harmony: 441 of the 1443 fuller passes, in 169 of 901 choruses (18.8 %).` **Still well over one in ten**, so nothing is
+put to him on rarity; the chorus lines of `tune-sweep.md` carry both facts (`fuller passes 2, 3 of 3 · harmony`).
+
+**The cost pair** (`npm run sketch:tunes`, node then jsdom, Kryndara's opener, 4,480 reads a row; **this machine was
+about twice as slow as at Gate S, room**: the same no-pin read is 58.9 µs here against 25.0 there, so the pairs below
+are within one run, not across runs):
+
+| The measure's read (`sungRead`, as the engine's `sungOnMeasure`) | Node | jsdom |
+|---|---|---|
+| Slice 3's rows, this run: no pin, every measure | 58.9 µs (median 58.5; p99 181.2) | 63.8 µs |
+| Slice 3's rows, this run: `sing:1`, every measure | 54.0 µs | 58.0 µs |
+| Slice 3's rows, this run: `entriesForStep` a step, with the sung bars | 26.0 µs (-6.2 over without, noise 14.1) | 14.6 µs (-3.5, noise 9.5) |
+| `cast:two,join:none`, every measure (throwaway harness, alongside the harmony's) | 64.3 µs (65.7; p99 184.4) | 54.0 µs |
+| `cast:two,join:harmony`, every measure | **70.2 µs** (68.1; p99 209.2) | 61.1 µs |
+| The same, the 24 measures of 112 with a harmony's bar (960 reads): `join:none` | 83.4 µs (79.6) | 71.9 µs |
+| The same 24 measures, `join:harmony` | **109.8 µs** (99.2; p99 274.3) | 100.4 µs |
+
+A harmony's bar adds **about 26 µs a measure it is sung on** (node 26.4, jsdom 28.5), 6 to 7 µs over every measure
+of the opener, once a measure; the step is a map read as before. About 0.002 % of a bar at 200 BPM (1.2 s), the same order
+as slice 3's cost (25 µs) and nothing to put to him. The throwaway harness (`scripts/sketch/tmpHarmonyCost.harness.ts`:
+the harness's own `sungRead` with `singerPartOn` marking the harmony measures) is deleted, as slice 3's was; the
+kept harness reads no `join`. Its pin is `{ cast: 'two', join: 'harmony' }`, with no `sing`, a song of one voice.
+
+**The look** (Task 64; 2026-12-16, on 4ca205db). Headless Chrome on the dev server (`npx vite --port 5201`), driven
+by a scratchpad probe on `scripts/perf/powered-world.mjs`'s `withPoweredWorld` (not in the repo), the overlay's lines
+read each 400 ms. Kryndara (`?seed=kr1nd4ra&x=12&y=68`, `?debug`), `pin=section:3,cast:two,join:harmony`: the opener's
+first chorus (24 bars at 100 BPM, passes of 8; the sweep's page for song 0 says `fuller passes 2, 3 of 3 · harmony`),
+70 s.
+
+- **The sings line.** Bars 1 to 8 (pass `a 1/3`): `sings Solar Tide chorus a 1/3 · Azure Seeker own`. Bars 9 to 16
+  (`A 2/3`) and 17 to 24 (`B 3/3`): `sings Solar Tide chorus A 2/3 · Azure Seeker harmony`, then `B 3/3 · Azure Seeker
+  harmony`. In the outro `sings rest · Azure Seeker own · Solar Tide own`. **The main singer is on the harmony on the
+  two fuller passes and on its own melody on the first, as the sweep says**, the chorus singer on the tune throughout.
+  The part comes in on bar 9's first sample and goes in the outro's: on bar lines, never mid-bar.
+- **Why pass 1 is not fuller.** The busy line's rating reads 66 on bars 1 and 2 and 67 from bar 3, so the pass's first
+  bar is under 67; pass 2's first bar (bar 9) reads 67 and pass 3's too: the threshold seen (`isFullerPass` rates the
+  first bar of a pass).
+- **The control.** `pin=section:3,cast:two,join:none`, 66 s: the sings line never reads `harmony`; the chorus's
+  passes `a 1/3`, `A 2/3`, `B 3/3` and the outro are as before.
+- **Console.** No console error and no exception on either run.
+- **Not looked at, for the listen:** whether the harmony sits with the tune and not against its chord (spec §5.4), by
+  ear; the fuller line (67) by ear; a second preset (Vessport Null, Halcyon Drift) and the pin's `join:harmony` on a
+  chorus the world did not draw one. Gates: no file but this plan changed; the dev server is stopped, no Chrome is
+  left, the throwaway harness is deleted.
+
+**His words** (2026-12-16, at Checkpoint J): "i'm happy with checkpoint j". He moved nothing, so no strike is made on
+the branch. The listen, the strike box and the review box are ticked on that word. **Not yet:** his PR and the merge
+(Checkpoint J's last clause); slice 5 branches from `main` once slice 4 is on it.
 
 ## Risks and Mitigations
 

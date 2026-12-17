@@ -794,3 +794,7 @@ export const SINGER_CASTING_ODDS = [0.25, 0.4, 0.35] as const;
 /** The part a song's fuller choruses add (§1.10, §1.17, first cuts): none, a harmony, a counter-melody, laid end to
  *  end on a song's second draw of its casting stream. */
 export const SINGER_JOIN_ODDS = [0.35, 0.4, 0.25] as const;
+/** A pass of a chorus is fuller, and the part its song drew is added to it, when its first bar rates this or over
+ *  (docs/specs/THE_SINGER.md §1.17): 67, the bracket in which a fourth group may be out (RATING_BRACKETS' third top,
+ *  66, plus one). Gate S may move it. */
+export const FULLER_FROM_RATING = 67;
