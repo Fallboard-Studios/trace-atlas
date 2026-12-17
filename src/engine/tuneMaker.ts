@@ -15,6 +15,7 @@ import {
   TUNE_BETWEEN_FROM_SLOTS,
   TUNE_BETWEEN_GAP_MIN,
   TUNE_BETWEEN_ODDS,
+  TUNE_COUNTER_UNDER_MIN,
   TUNE_HALF_CLOSE_SLOTS,
   TUNE_LANDING_SLOTS,
   TUNE_MOVE_ODDS,
@@ -553,24 +554,56 @@ export function relanded(tune: Tune, written: Written): Tune {
 }
 
 // ========================================
-// THE COUNTER-MELODY'S RHYTHM (spec §1.18, rules 1 and 2)
+// THE COUNTER-MELODY (spec §1.18)
 // ========================================
 
+/** The nearest core tone of `core` at or under `limit`: the top of the ladder that far down. */
+function nearestUnder(core: readonly number[], limit: number): number {
+  return Math.max(...ladderAround(core, limit).filter((h) => h <= limit));
+}
+
 /**
- * The counter-melody of one pass of `idea` (the landing `landing` it ends on), as paper notes with no tone yet: its
- * chord, slot and length (spec §1.18). It is worked out from the tune a half chord at a time and takes no draw:
+ * The counter-melody of one pass of `idea` (the landing `landing` it ends on): paper notes of chord, slot, length and
+ * tone, worked out from the tune a half chord at a time and taking no draw (spec §1.18).
  *
+ * The rhythm:
  * - Rule 1: in a half chord where the tune starts one note or none (a long note, the landing, the breath) it plays
  *   two notes of half the half's slots.
  * - Rule 2: in a half chord where the tune starts two notes or more it plays one note of the half's slots.
  *
  * Every half of every chord of `written` is filled. A between note is a note the tune starts (it sounds as one; Claude's
- * reading of "starts two notes or more", beside rule 7's between notes). Rules 3 to 5 give each note its tone.
+ * reading of "starts two notes or more", beside rule 7's between notes).
+ *
+ * The tones, each a core tone of its chord, in the tune's own frame of octaves (the singer's octave is the reader's):
+ * - Rule 3: the first is the nearest core tone TUNE_COUNTER_UNDER_MIN semitones or more under the tune's note sounding
+ *   as it starts (the last it started, in a rest).
+ * - Rule 4: each later note moves against the tune from the one before, on its own chord's ladder: a rung down where
+ *   the tune went up since that note, a rung up where it went down, the same rung where it stayed (the one nearest the
+ *   note before, on a chord the note before is not a core tone of). Then the bound: where that note is within
+ *   TUNE_COUNTER_UNDER_MIN of the tune's sounding note, or over it, the note is the nearest core tone that far under
+ *   instead. The move comes first and the bound second (the plan's Open Question 31).
+ * - Rule 5: in the breath (after the landing's last slot) the move is a rung down, every note, against whatever the
+ *   tune does: the two notes walk down.
  */
 export function counterOf(idea: Idea, landing: 'home' | 'air', written: Written): TuneNote[] {
   const half = TUNE_SLOTS_PER_CHORD / 2;
-  const tune = [...idea.notes, idea.landing[landing]];
-  return written.roles.flatMap((_, chord) =>
+  const cores = coresOf(written);
+  const end = idea.landing[landing];
+  const tune = [...idea.notes, end];
+  const heard = tune
+    .filter((note) => note.tone)
+    .sort((a, b) => a.chord - b.chord || a.slot - b.slot);
+  /** The height of the tune's note sounding as the note at `chord`, `slot` starts. */
+  const tuneAt = (chord: number, slot: number): number => {
+    const started = heard.filter(
+      (note) => note.chord < chord || (note.chord === chord && note.slot <= slot)
+    );
+    const note = started.at(-1) ?? heard[0];
+    return heightOf(note, cores[note.chord]);
+  };
+  const breathFrom = end.slot + end.slots;
+
+  const rhythm = written.roles.flatMap((_, chord) =>
     [0, 1].flatMap((h) => {
       const base = h * half;
       const starts = tune.filter(
@@ -584,6 +617,24 @@ export function counterOf(idea: Idea, landing: 'home' | 'air', written: Written)
         : [{ chord, slot: base, slots: half }];
     })
   );
+
+  let last: { height: number; tune: number } | undefined;
+  return rhythm.map((note) => {
+    const core = cores[note.chord];
+    const tuneHeight = tuneAt(note.chord, note.slot);
+    const ceiling = tuneHeight - TUNE_COUNTER_UNDER_MIN;
+    let height: number;
+    if (!last) {
+      height = nearestUnder(core, ceiling);
+    } else {
+      const inBreath = note.chord === written.roles.length - 1 && note.slot >= breathFrom;
+      const move = inBreath ? -1 : Math.sign(last.tune - tuneHeight);
+      height = stepRungs(core, nearestCore(core, last.height), move);
+      if (height > ceiling) height = nearestUnder(core, ceiling);
+    }
+    last = { height, tune: tuneHeight };
+    return { ...note, tone: toneAt(core, height) };
+  });
 }
 
 // ========================================

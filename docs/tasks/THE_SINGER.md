@@ -3078,7 +3078,7 @@ From `main` once slice 4 is on it.
   arity check as a proxy for "takes no stream" and a redundant length check), both cut. `npm run build:types` and
   ESLint clean (the same 4 warnings); `tuneMaker.test.ts` 111 passed.
 
-- [ ] **Task 67: `tuneMaker.ts` — the counter-melody's notes**
+- [x] **Task 67: `tuneMaker.ts` — the counter-melody's notes**
 
   **Description:** Rules 3 to 5. Every note is a core tone of its chord, under the tune. The first is the nearest
   core tone a third or more (3 semitones) under the tune's note sounding as it starts. Each later note moves against
@@ -3092,21 +3092,41 @@ From `main` once slice 4 is on it.
   note is a rung down.
 
   **Acceptance criteria:**
-  - [ ] Over 200 seeds, for both ideas and both landings: every note is a core tone of its chord, a third or more
+  - [x] Over 200 seeds, for both ideas and both landings: every note is a core tone of its chord, a third or more
         under the tune's sounding note, and none is over it.
-  - [ ] On fixtures: a rung down where the tune went up, a rung up where it went down, the same rung where it
+  - [x] On fixtures: a rung down where the tune went up, a rung up where it went down, the same rung where it
         stayed; a move that would close on the tune takes the nearest core tone a third or more under.
-  - [ ] In the breath the two notes walk down a rung at a time from the note before.
-  - [ ] Mutants (spec): moving with the tune; crossing over it.
+  - [x] In the breath the two notes walk down a rung at a time from the note before.
+  - [x] Mutants (spec): moving with the tune; crossing over it.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts` passes.
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts` passes.
 
   **Dependencies:** Task 66.
 
   **Files:** `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-16), on `feature/singer-counter`:** built as written, in one commit. `counterOf` now gives every
+  note its tone, in the tune's own frame of octaves (Task 68 places it in the singer's). The first note is the
+  nearest core tone 3 or more semitones under the tune's note sounding as it starts; each later one moves against
+  the tune from the note before (taken from its nearest core tone on its own chord's ladder, so a chord change
+  never reads as a move), then the bound; the breath is a rung down, twice, whatever the tune does. 10 tests under
+  "Task 67" in `tuneMaker.test.ts` (fixtures for up, down, stay, closing on the tune, going over it, the first
+  note's exact third, a rest, the breath and its slots; a 200-seed sweep over three progressions, both ideas and
+  both landings), and Task 66's "no tone yet" key-set test rewritten to the four keys. 7 mutants run: moving with
+  the tune, the bound left out, the bound only against crossing over, the breath not forced down, the first note not
+  a third under, and the move taken from the raw note rather than the nearest core tone all killed; `>=` for `>` in
+  the bound survives as an equivalent (a note exactly on the ceiling is the nearest core tone under it).
+  Claude's readings, which the spec does not state: a between note has no tone, so the tune's sounding note skips
+  it and the last toned note is read; the breath is the counter-melody's notes from the landing's last slot on;
+  where the tune starts nothing before the first counter note, its first toned note is read. The constant
+  `TUNE_COUNTER_UNDER_MIN` (3) is in `src/constants/index.ts` beside the other `TUNE_*` numbers, one file past the
+  task's Files line. The task reviewer approved on its first read with four nits (that constant, the `>=` mutant
+  above, a test title it read as overstating a check the key set already makes, and the between-note reading
+  above); the two real ones are recorded here and no code changed, so it was not run twice. `npm run build:types`
+  and ESLint clean (the same 4 warnings); `tuneMaker.test.ts` 121 passed.
 
 - [ ] **Task 68: `tuneMaker.ts`, `songSingers.ts` — in bars; the main singer's bar**
 
