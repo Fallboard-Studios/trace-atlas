@@ -297,18 +297,22 @@ function reservedOf(voiced: Front, reserve: readonly number[]): BackNote[] {
  * its passing tones, its root, fifth and third) with a note no back slot holds and, once a passing tone that rubs is
  * in, none that rubs ("up to one half step rub is fine per chord"): of the group's notes left, the one its pick draw
  * lands on, an even pick. No note twice; a chord's own four or five notes never run out for three slots.
+ * `reserved` (voiceChord's reserve, laid by reservedOf; docs/specs/THE_PITCH_WALK.md §1.6; plan Task 2) fills slots 5 up
+ * first: a kept note never lands in one, each slot left keeps and picks on its own pair of `back` (the pairs do not
+ * shift), the reserved notes are held (neither kept nor picked again), and a reserved note that rubs is the chord's rub,
+ * so no pick after it rubs; two reserved notes may both rub.
  */
 function backSlots(voiced: Front, before: Pick<BuiltChord, 'notes'> | undefined, back: BackDraws, reserved: readonly BackNote[]): BackNote[] {
   const { front, classes, groups } = voiced;
   const laid: (BackNote | undefined)[] = [reserved[0], reserved[1], reserved[2]];
   const held = new Set<number>(reserved.map((note) => note.pc));
-  let rubbed = false;
+  let rubbed = reserved.some((note) => note.rubs);
   const drawsAt = (i: number) => back[i] ?? NO_DRAWS[i];
   if (before) {
     laid.forEach((_, i) => {
       const pc = pitchClass(before.notes[5 + i]);
       const at = classes.indexOf(pc);
-      if (!(drawsAt(i)[0] < BACK_KEPT_ODDS) || at < 0 || held.has(pc)) return;
+      if (i < reserved.length || !(drawsAt(i)[0] < BACK_KEPT_ODDS) || at < 0 || held.has(pc)) return;
       laid[i] = { name: front[at], pc, passing: false, rubs: false };
       held.add(pc);
     });

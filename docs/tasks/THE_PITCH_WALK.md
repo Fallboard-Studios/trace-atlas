@@ -280,7 +280,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   with `before` and a reserve together a kept note can still overwrite a reserved slot, which Task 2's first criterion
   strikes; no caller passes a reserve yet.
 
-- [ ] **Task 2: the keeps and the picks round a reserved slot, and the rub**
+- [x] **Task 2: the keeps and the picks round a reserved slot, and the rub**
 
   **Description:** `backSlots` with `before` and `reserve` together (spec §1.6, §3). A kept note never lands in a
   reserved slot: the keep loop runs over the slots left, each on its own pair of `back` (slot 6 on `back[1]`, slot 7
@@ -293,27 +293,37 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   nothing on 0.9 and picks `A` on 0.6, slot 7 picks `D`; today slot 5 keeps `E`.
 
   **Acceptance criteria:**
-  - [ ] With `before` holding the reserved note's class in its slot 5 and a keep draw under `BACK_KEPT_ODDS`, slot 5
+  - [x] With `before` holding the reserved note's class in its slot 5 and a keep draw under `BACK_KEPT_ODDS`, slot 5
         still plays the reserved note (never kept into), and slots 6 and 7 keep or pick on `back[1]` and `back[2]`
         exactly as they do with no reserve on the same pairs (§3: the pairs do not shift).
-  - [ ] A reserved note that rubs (`I` in C at one colour, reserve F, which rubs E) blocks a rubbing pick after it:
+  - [x] A reserved note that rubs (`I` in C at one colour, reserve F, which rubs E) blocks a rubbing pick after it:
         slots 6 and 7 never pick B; with no reserve the same draws pick `D F C` today (the existing test's row).
-  - [ ] Two reserved notes that both rub (`I` in C at one colour, reserve `[5, 11]`, F and B) are both laid, slots 5 and
+  - [x] Two reserved notes that both rub (`I` in C at one colour, reserve `[5, 11]`, F and B) are both laid, slots 5 and
         6, marked false; `reserved: [5, 6]`.
-  - [ ] The Task 38a grid test (every role, every key, both colours, led from every chord in C and G♭) passes
+  - [x] The Task 38a grid test (every role, every key, both colours, led from every chord in C and G♭) passes
         unmodified: no reserve, nothing moves.
 
   **Mutants:** shift the pairs (slot 6 on `back[0]`: the first criterion fails); keep into a reserved slot (fails);
   leave `rubbed` false after a reserved rub (a rubbing pick lands: fails); refuse the second reserved rub (fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/harmonySystem.test.ts` passes.
+  - [x] `npx vitest run src/engine/harmonySystem.test.ts` passes.
 
   **Dependencies:** Task 1.
 
   **Files:** `src/engine/harmonySystem.ts`, `src/engine/harmonySystem.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-17), on `feature/pitch-walk-reserve`:** built as written; 6 new tests under "the reserve with the keeps,
+  the picks and the rub" (162 in the file, the Task 38a and 38b describes and the grid test unmodified), RED first (3 of
+  the 6 failed: the keep into slot 5, the keep with two reserved notes, the pick after a reserved rub; the two
+  "pairs do not shift" tests and the two-rubs test held before the change, since only a mutant breaks them), then
+  green; the four mutants the task names all killed (the pairs shifted: 9 fail; a keep into a reserved slot: 2 fail;
+  `rubbed` left false after a reserved rub: 1 fails; the second reserved rub refused: 3 fail, two of them Task 1's).
+  The change is two lines in `backSlots`: `rubbed` starts as whether a reserved note rubs, and the keep loop skips the
+  reserved slots (`i < reserved.length`, since reserved notes fill slots 5 up in order); the held set was already
+  Task 1's. The review approved with one nit, a test title that read awkwardly, reworded. No caller passes a reserve yet.
 
 ### Checkpoint: Phase 1
 - [ ] `npm run build:types`, `npm run lint` clean; `npx vitest run src/engine/harmonySystem.test.ts src/engine/songForm.test.ts src/systems/chordSweep.test.ts` green: no caller passes a reserve yet, so nothing else moves.
