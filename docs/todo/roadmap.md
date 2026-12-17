@@ -388,7 +388,7 @@ window that shows everything, rather than a branch of nav pages; the interview s
 
 **Crawford, 2026-12-02 ([the launch scope](../ideas/launch-scope.md)):** the first audience is curious non-musicians.
 This is the last item before the launch checks and the first to slip; one line on the Deck that says what the app is
-comes before it. [plan.md](plan.md) Stage 12.
+comes before it. [plan.md](plan.md) Stage 13.
 
 ### About
 
@@ -712,9 +712,11 @@ day. Moved to
 ## 104. The Pitch Walk: The Singer's Tune Moves by Step, in a Shape, and Comes Home
 
 **Raised 2026-12-17, after the singer's five slices merged and before Gate L; interviewed the same day (`interview-me`,
-five questions), intent at [docs/intent/the-pitch-walk.md](../intent/the-pitch-walk.md). Spec next
-(`spec-driven-development`), then the plan. Nothing built.** Whether it is built before launch, and where it sits in
-[plan.md](plan.md), is Crawford's to settle.
+five questions), intent at [docs/intent/the-pitch-walk.md](../intent/the-pitch-walk.md). Spec written the same day
+([docs/specs/THE_PITCH_WALK.md](../specs/THE_PITCH_WALK.md)) and its ten questions ruled: the tune's say in a chord's
+back slot, two slices, a second half by kind (moved, again, inverted) with his shares, two cells an idea, B its own
+figure or the swap, a window of nineteen semitones. The plan next. Nothing built.** Built before launch, Stage 7 of
+[plan.md](plan.md) (Crawford, 2026-12-17).
 
 **The interview corrected this entry's first reading.** As raised, it read Crawford's "the main song's melody" as the
 robots' own one-bar melodies (`generateMelodyForRobot`, whose notes are independent draws) and said the singer's tune

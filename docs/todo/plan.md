@@ -5,7 +5,8 @@ re-ordered again on 2026-12-02 to his launch scope: a music box, not a music gen
 ([the idea](../ideas/launch-scope.md)). Later the same day its melody and chords became songs and sections
 ([the idea](../ideas/songs-and-sections.md)): Stages 1 to 4 and 7 follow that doc's "Scope, in order", Stage 5 is
 the chord-progression revamp put in on 2026-12-07 at the close of the catalogue, Stage 6 is the song's singer put in
-on 2026-12-10, and Stages 8 to 13 follow the launch scope's items 3 to 8. Stage 1, the song form (roadmap
+on 2026-12-10, Stage 7 is the pitch walk put in on 2026-12-17, and Stages 9 to 14 follow the launch scope's items 3 to
+8. Stage 1, the song form (roadmap
 [97](archive/roadmap-archive.md#97-the-song-form-a-world-plays-songs-built-from-sections)), shipped on 2026-12-03, and
 Stage 2, the company melody (roadmap
 [99](archive/roadmap-archive.md#99-the-company-melody-a-company-sings-its-leads-melody-by-seat)), on 2026-12-04, and
@@ -18,7 +19,8 @@ on 2026-12-07, and Stage 5, the chord grammar (roadmap
 2026-12-11, and Stage 6, the song's singers (roadmap
 [103](archive/roadmap-archive.md#103-the-songs-singers-up-to-three-freelancers-sing-tunes-written-to-a-songs-chords)),
 on 2026-12-17, so Stage 7 is next. Stages 1 to 6 keep their numbers; the stages after the revamp moved down one on
-2026-12-07, when it went in, and again on 2026-12-10, when the singer went in after it.
+2026-12-07, when it went in, again on 2026-12-10, when the singer went in after it, and again on 2026-12-17, when the
+pitch walk went in after that.
 This file is an opinion, re-ordered whenever priorities move; the records it points at are [roadmap.md](roadmap.md)
 (phases) and [backlog.md](backlog.md) (smaller items), which since 2026-11-02 share one counter, so a number names one
 item across the three files (the overlap below 58 predates the rule and stays). Nothing is described twice: each line
@@ -30,15 +32,22 @@ Reading the stages: each one ends at a point where Crawford listens or looks bef
 
 **Until launch, no number is opened for a new idea** (Crawford, 2026-12-02): a new idea goes on the After launch list
 below. A stage's own item that has no number yet takes one when its interview opens. The chord-progression revamp,
-Stage 5, and the song's singer, Stage 6, are the two ideas put in as stages since: his decisions of 2026-12-07 and
-2026-12-10.
+Stage 5, the song's singer, Stage 6, and the pitch walk, Stage 7, are the three ideas put in as stages since: his
+decisions of 2026-12-07, 2026-12-10 and 2026-12-17.
 
-## Stage 7 — The line on the Deck
+## Stage 7 — The pitch walk
+
+- Roadmap [104](roadmap.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home) **The pitch
+  walk** — the singer's tune rewritten to move by real scale steps, in a shape, its figure answered and a landing home,
+  so one pass can be hummed; the spec ([THE_PITCH_WALK.md](../specs/THE_PITCH_WALK.md)) written and its questions ruled
+  on 2026-12-17, the plan next. Changes what a seed plays, so before the preset links (Crawford, 2026-12-17).
+
+## Stage 8 — The line on the Deck
 
 - No number yet. **The section on screen** — one read-only line that names the song and the section
   ([scope](../ideas/songs-and-sections.md#scope-in-order), step 5).
 
-## Stage 8 — Mix
+## Stage 9 — Mix
 
 - No number yet. **The mix** — fine tuning, overall and for the themes, once the notes have stopped changing.
 - Backlog
@@ -47,14 +56,14 @@ Stage 5, and the song's singer, Stage 6, are the two ideas put in as stages sinc
 - Backlog [80](backlog.md#80-audio-notes-too-short-to-hear-the-instrument--more-guardrails) **Notes too short to hear
   the instrument** — waits on Crawford's second listen.
 
-Stages 1 to 6 and 8 change what a seed plays, so they land before the preset links.
+Stages 1 to 7 and 9 change what a seed plays, so they land before the preset links.
 
-## Stage 9 — Options
+## Stage 10 — Options
 
 - No number yet. **An Advanced switch** — hides controls and deletes none; which controls stay on screen is settled
   screen by screen.
 
-## Stage 10 — Content
+## Stage 11 — Content
 
 - No number yet. **The content once-over** — easing the sci-fi; a list of renamed terms is written first.
 - Backlog [62](backlog.md#62-misc-review-items-a-bucket) **The misc bucket** — its text findings are fixed in this
@@ -62,7 +71,7 @@ Stages 1 to 6 and 8 change what a seed plays, so they land before the preset lin
 - Roadmap [91](roadmap.md#91-control-layout-tabs-sub-tabs-boxes-and-rows-for-fleet-params-and-the-probes) **The
   control layout's content sweep** — the new tab names have no lore and World's intro is a draft (its "Not shipped").
 
-## Stage 11 — UI
+## Stage 12 — UI
 
 - Backlog [63](backlog.md#63-style-fixes-a-bucket) **The style bucket** — the UI list: written in one sitting, then
   closed; restyle, not rebuild.
@@ -73,14 +82,14 @@ Stages 1 to 6 and 8 change what a seed plays, so they land before the preset lin
 - Roadmap [91](roadmap.md#91-control-layout-tabs-sub-tabs-boxes-and-rows-for-fleet-params-and-the-probes) **Featured
   styling** — the featured controls carry a flag and a class and no style yet (its "Not shipped").
 
-## Stage 12 — Docs
+## Stage 13 — Docs
 
-- No number yet. **One line on the Deck** — says what the app is; small, and before the component. Stage 7's line may
+- No number yet. **One line on the Deck** — says what the app is; small, and before the component. Stage 8's line may
   already be it.
 - Roadmap [51](roadmap.md#51-guide-a-read-only-branch-that-teaches-the-whole-app) **The Guide** — the component that
   helps a stranger understand what they are looking at; the first thing to slip if the list runs long.
 
-## Stage 13 — Launch
+## Stage 14 — Launch
 
 - Backlog [61](backlog.md#61-accessibility-review) **Accessibility review** — a bounded pass: keyboard, focus,
   contrast, reduced motion.
@@ -103,7 +112,6 @@ Stages 1 to 6 and 8 change what a seed plays, so they land before the preset lin
   [10](backlog.md#10-visuals-atmospheric-animations) **Fog, dust, precipitation**; robots that gather on screen for a
   section ([songs and sections](../ideas/songs-and-sections.md#not-doing-and-why)).
 - **New ideas** raised before launch are added here, in a line, without a number.
-- **Pitch choice:** roadmap [104](roadmap.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home) **The pitch walk** — the singer's tune rewritten to move by real scale steps, in a shape, with its figure sequenced and a landing home, so one pass can be hummed (Crawford, 2026-12-17; interviewed the same day, [the intent](../intent/the-pitch-walk.md); spec next). Numbered at his word, ahead of the rule above. Not sequenced: built before launch it lands before the preset links like Stages 1 to 6 and 8; where it sits is his to settle.
 
 ## Parked (not sequenced)
 
@@ -113,7 +121,7 @@ Stages 1 to 6 and 8 change what a seed plays, so they land before the preset lin
   Safari come back?** — together with roadmap [53](roadmap.md#53-per-mover-compositor-layers)'s Safari look (spec §5.3's
   manual list) and backlog [75](archive/backlog-archive.md#75-navigation-close-back-the-browsers-back-button-and-the-navs-width)'s
   browser Back check (its spec §7.2 Q4, run with `docs/sketches/tools/browser-back-probe.html`); all three wait on a
-  Mac or iPhone being to hand, and Stage 13's iPhone check is the occasion.
+  Mac or iPhone being to hand, and Stage 14's iPhone check is the occasion.
 - Backlog [34](backlog.md#34-audio-upgrade-tone-once-the-leak-fix-is-latest-then-delete-the-patch) **The Tone
   upgrade** — waits for a Tone with the leak fix to be npm's `latest`; it then deletes `tonePatches.ts`.
 - Decisions, not work, left on four stubs: roadmap [43](roadmap.md#43-robot-jobs-and-charging-stations) (parks below
