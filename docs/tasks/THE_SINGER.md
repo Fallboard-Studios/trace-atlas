@@ -3022,11 +3022,13 @@ From `main` once slice 3 is on it.
       counter 106, all as at Task 64, so the review's changes moved nothing the sweep counted. The tally: 573 of 901
       choruses (63.6 %) have a fuller pass, and 169 (18.8 %) carry a harmony, 441 of 1443 fuller passes. Neither is
       under one in ten, so nothing is put to him on rarity; both are in Results under "Gate S, harmony".)
-- [ ] **The listen (Ear),** on Kryndara and one other preset, with `pin=cast:two,join:harmony` and without. **It
+- [x] **The listen (Ear),** on Kryndara and one other preset, with `pin=cast:two,join:harmony` and without. **It
       judges** (spec §5.4): the added voice reads as with the tune, not against its chord. By ear with it: the
-      fuller line (67).
-- [ ] What he moves is a strike made on the branch before its PR, named in Results under "Gate S, harmony".
-- [ ] Reviewed with Crawford: his words in Results; his PR; merge before slice 5 branches.
+      fuller line (67). (His, 2026-12-16: "happy with checkpoint j".)
+- [x] What he moves is a strike made on the branch before its PR, named in Results under "Gate S, harmony". (2026-12-16:
+      he moved nothing, so no strike.)
+- [x] Reviewed with Crawford: his words in Results; his PR; merge before slice 5 branches. (2026-12-16: his words in
+      Results under "Gate S, harmony"; his PR and the merge before slice 5 branches are still to come.)
 
 ---
 
@@ -4040,6 +4042,10 @@ first chorus (24 bars at 100 BPM, passes of 8; the sweep's page for song 0 says 
   ear; the fuller line (67) by ear; a second preset (Vessport Null, Halcyon Drift) and the pin's `join:harmony` on a
   chorus the world did not draw one. Gates: no file but this plan changed; the dev server is stopped, no Chrome is
   left, the throwaway harness is deleted.
+
+**His words** (2026-12-16, at Checkpoint J): "i'm happy with checkpoint j". He moved nothing, so no strike is made on
+the branch. The listen, the strike box and the review box are ticked on that word. **Not yet:** his PR and the merge
+(Checkpoint J's last clause); slice 5 branches from `main` once slice 4 is on it.
 
 ## Risks and Mitigations
 
