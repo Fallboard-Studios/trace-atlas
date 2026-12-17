@@ -553,6 +553,40 @@ export function relanded(tune: Tune, written: Written): Tune {
 }
 
 // ========================================
+// THE COUNTER-MELODY'S RHYTHM (spec §1.18, rules 1 and 2)
+// ========================================
+
+/**
+ * The counter-melody of one pass of `idea` (the landing `landing` it ends on), as paper notes with no tone yet: its
+ * chord, slot and length (spec §1.18). It is worked out from the tune a half chord at a time and takes no draw:
+ *
+ * - Rule 1: in a half chord where the tune starts one note or none (a long note, the landing, the breath) it plays
+ *   two notes of half the half's slots.
+ * - Rule 2: in a half chord where the tune starts two notes or more it plays one note of the half's slots.
+ *
+ * Every half of every chord of `written` is filled. A between note is a note the tune starts (it sounds as one; Claude's
+ * reading of "starts two notes or more", beside rule 7's between notes). Rules 3 to 5 give each note its tone.
+ */
+export function counterOf(idea: Idea, landing: 'home' | 'air', written: Written): TuneNote[] {
+  const half = TUNE_SLOTS_PER_CHORD / 2;
+  const tune = [...idea.notes, idea.landing[landing]];
+  return written.roles.flatMap((_, chord) =>
+    [0, 1].flatMap((h) => {
+      const base = h * half;
+      const starts = tune.filter(
+        (note) => note.chord === chord && Math.floor(note.slot / half) === h
+      ).length;
+      return starts <= 1
+        ? [
+            { chord, slot: base, slots: half / 2 },
+            { chord, slot: base + half / 2, slots: half / 2 },
+          ]
+        : [{ chord, slot: base, slots: half }];
+    })
+  );
+}
+
+// ========================================
 // THE FORM (spec §1.5)
 // ========================================
 

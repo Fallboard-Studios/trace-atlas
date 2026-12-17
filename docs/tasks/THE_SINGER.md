@@ -3038,7 +3038,7 @@ From `main` once slice 4 is on it.
 
 ## Phase 11: The counter-melody
 
-- [ ] **Task 66: `tuneMaker.ts` — the counter-melody's rhythm**
+- [x] **Task 66: `tuneMaker.ts` — the counter-melody's rhythm**
 
   **Description:** `counterOf(idea, landing, written)`: the counter-melody of one pass of an idea, worked out from
   the tune half a chord at a time with no draw (spec §1.18). This task writes its rhythm, rules 1 and 2: in a half
@@ -3050,19 +3050,33 @@ From `main` once slice 4 is on it.
   note, the counter-melody plays two notes of 4 slots.
 
   **Acceptance criteria:**
-  - [ ] Two notes of 4 slots in a half chord where the tune starts one note or none; one of 8 where it starts two
+  - [x] Two notes of 4 slots in a half chord where the tune starts one note or none; one of 8 where it starts two
         or more. Every half of every chord is filled, the landing's and the breath's too.
-  - [ ] It takes no stream: the same idea and landing give the same answer, and nothing in it draws.
-  - [ ] Mutant (spec): moving where the tune moves.
+  - [x] It takes no stream: the same idea and landing give the same answer, and nothing in it draws.
+  - [x] Mutant (spec): moving where the tune moves.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts` passes.
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts` passes.
 
   **Dependencies:** None (slice 4 merged).
 
   **Files:** `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-16), on `feature/singer-counter`:** built as written, in one commit. `counterOf(idea, landing,
+  written)` (`landing` is `'home'` or `'air'`) returns `TuneNote`s of chord, slot and length with no tone (Task 67's),
+  in order, every half of every chord of `written` filled: the tune is the idea's notes and the chosen landing, and a
+  half where it starts one note or none gets two of 4 slots, two or more one of 8. 10 tests under "Task 66" in
+  `tuneMaker.test.ts` (fixtures for the long note, two starts, the 1-and-2 boundary, a held half, the landing's and the
+  breath's halves, and a landing that is the second start in its half; a 200-seed sweep over three progressions, both
+  ideas and both landings). 6 mutants run: the two rules swapped (the spec's) and the cutoff at `< 1`, the landing left
+  out of the count, and between notes left out of the count all killed; the home landing always read and the half
+  taken from `slot + 1` survive as equivalents (the two landings share a chord and slot; slots are even). Claude's
+  reading, which the spec does not state: a between note is a note the tune starts, so a half holding a 6-slot note
+  and its between note plays one note of 8. The task reviewer approved on its first read with two nits (the
+  arity check as a proxy for "takes no stream" and a redundant length check), both cut. `npm run build:types` and
+  ESLint clean (the same 4 warnings); `tuneMaker.test.ts` 111 passed.
 
 - [ ] **Task 67: `tuneMaker.ts` — the counter-melody's notes**
 

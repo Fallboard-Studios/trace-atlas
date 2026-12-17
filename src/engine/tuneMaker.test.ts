@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ideaOnChords, tuneBar, tuneChanges } from './tuneBars';
 import {
+  counterOf,
   coreTones,
   formFor,
   heightOf,
@@ -1698,5 +1699,138 @@ describe('Task 12: relanded', () => {
         expect(pcOf(heightIn(again[idea].landing.home, cores))).toBe(C);
       }
     }
+  });
+});
+
+describe('Task 66: counterOf, the counter-melody’s rhythm', () => {
+  const HALF = TUNE_SLOTS_PER_CHORD / 2;
+  const W2 = written('C', 'I V');
+  const [I, V] = coresOf(W2);
+  const landing = { home: toned(1, 0, 8, V, G), air: toned(1, 0, 8, V, D + 12) };
+  /** What the counter-melody plays in one half of one chord: each note's slot and length. */
+  const half = (notes: readonly TuneNote[], chord: number, h: 0 | 1) =>
+    notes
+      .filter((n) => n.chord === chord && Math.floor(n.slot / HALF) === h)
+      .map((n) => [n.slot, n.slots]);
+  const ideaOf = (notes: TuneNote[]): Idea => ({ cell: 'walk', notes, landing });
+
+  it('where the tune holds one long note, it plays two notes of 4 slots', () => {
+    const idea = ideaOf([toned(0, 0, 8, I, C)]);
+    expect(half(counterOf(idea, 'home', W2), 0, 0)).toEqual([
+      [0, 4],
+      [4, 4],
+    ]);
+  });
+
+  it('where the tune starts two notes or more, it plays one note of 8 slots', () => {
+    const idea = ideaOf([
+      toned(0, 0, 4, I, C),
+      toned(0, 4, 4, I, E),
+      toned(0, 8, 2, I, C),
+      toned(0, 10, 2, I, E),
+      toned(0, 12, 2, I, G),
+      toned(0, 14, 2, I, E),
+    ]);
+    const notes = counterOf(idea, 'home', W2);
+    expect(half(notes, 0, 0)).toEqual([[0, 8]]);
+    expect(half(notes, 0, 1)).toEqual([[8, 8]]);
+  });
+
+  it('two notes is the least that moves: a half that starts two takes one of 8, a half that starts one takes two of 4', () => {
+    const idea = ideaOf([toned(0, 0, 6, I, C), toned(0, 6, 2, I, E), toned(0, 8, 8, I, G - 12)]);
+    const notes = counterOf(idea, 'home', W2);
+    expect(half(notes, 0, 0)).toEqual([[0, 8]]);
+    expect(half(notes, 0, 1)).toEqual([
+      [8, 4],
+      [12, 4],
+    ]);
+  });
+
+  it('a between note is a note the tune starts', () => {
+    const idea = ideaOf([toned(0, 0, 6, I, C), betweenAt(0, 6), toned(0, 8, 8, I, E)]);
+    expect(half(counterOf(idea, 'home', W2), 0, 0)).toEqual([[0, 8]]);
+  });
+
+  it('a note held through its half starts nothing in the half after: a rest, with two notes of 4', () => {
+    const idea = ideaOf([toned(0, 0, 8, I, C)]);
+    expect(half(counterOf(idea, 'home', W2), 0, 1)).toEqual([
+      [8, 4],
+      [12, 4],
+    ]);
+  });
+
+  it('the landing’s half and the breath after it are filled with two notes of 4 each', () => {
+    const idea = ideaOf([toned(0, 0, 8, I, C), toned(0, 8, 8, I, E)]);
+    for (const which of ['home', 'air'] as const) {
+      const notes = counterOf(idea, which, W2);
+      expect(half(notes, 1, 0)).toEqual([
+        [0, 4],
+        [4, 4],
+      ]);
+      expect(half(notes, 1, 1)).toEqual([
+        [8, 4],
+        [12, 4],
+      ]);
+    }
+  });
+
+  it('the landing is a note the tune starts: with one more start in its half the half is one note of 8', () => {
+    const short = { home: toned(1, 0, 4, V, G), air: toned(1, 0, 4, V, D + 12) };
+    const idea: Idea = { cell: 'walk', notes: [toned(1, 4, 4, V, D)], landing: short };
+    for (const which of ['home', 'air'] as const) {
+      expect(half(counterOf(idea, which, W2), 1, 0)).toEqual([[0, 8]]);
+    }
+  });
+
+  it('each note carries its chord, its slot and its length, and no tone yet', () => {
+    const idea = ideaOf([toned(0, 0, 8, I, C), toned(0, 8, 8, I, E)]);
+    for (const note of counterOf(idea, 'home', W2)) {
+      expect(Object.keys(note).sort()).toEqual(['chord', 'slot', 'slots']);
+    }
+  });
+
+  it('is the same on every call: it takes no stream', () => {
+    const idea = ideaOf([toned(0, 0, 4, I, C), toned(0, 4, 4, I, E), toned(0, 8, 8, I, G - 12)]);
+    expect(counterOf(idea, 'air', W2)).toEqual(counterOf(idea, 'air', W2));
+  });
+
+  describe('over 200 seeds, both ideas, both landings, three progressions', () => {
+    it('every half of every chord is filled, on the grid, and plays by the tune’s starts', () => {
+      for (const roles of SWEEP_ROLES) {
+        for (let seed = 0; seed < 200; seed++) {
+          const w = written(KEYS[seed % 12], roles);
+          const tune = writeTune(w, `counter:${roles}:${seed}`);
+          for (const which of ['A', 'B'] as const) {
+            for (const end of ['home', 'air'] as const) {
+              const idea = tune[which];
+              const tuneNotes = [...idea.notes, idea.landing[end]];
+              const notes = counterOf(idea, end, w);
+              for (let chord = 0; chord < w.roles.length; chord++) {
+                for (const h of [0, 1] as const) {
+                  const starts = tuneNotes.filter(
+                    (n) => n.chord === chord && Math.floor(n.slot / HALF) === h
+                  ).length;
+                  const plays = half(notes, chord, h);
+                  const base = h * HALF;
+                  expect(plays).toEqual(
+                    starts <= 1
+                      ? [
+                          [base, HALF / 2],
+                          [base + HALF / 2, HALF / 2],
+                        ]
+                      : [[base, HALF]]
+                  );
+                }
+              }
+              // nothing outside the chords, in order
+              expect(notes.every((n) => n.chord >= 0 && n.chord < w.roles.length)).toBe(true);
+              expect([...notes].sort((a, b) => a.chord - b.chord || a.slot - b.slot)).toEqual(
+                notes
+              );
+            }
+          }
+        }
+      }
+    });
   });
 });
