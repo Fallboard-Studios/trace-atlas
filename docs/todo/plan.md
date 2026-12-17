@@ -116,6 +116,7 @@ Stages 1 to 6 and 8 change what a seed plays, so they land before the preset lin
   [10](backlog.md#10-visuals-atmospheric-animations) **Fog, dust, precipitation**; robots that gather on screen for a
   section ([songs and sections](../ideas/songs-and-sections.md#not-doing-and-why)).
 - **New ideas** raised before launch are added here, in a line, without a number.
+- **Pitch choice:** roadmap [104](roadmap.md#104-the-pitch-walk-a-robots-melody-picks-its-pitches-by-rule-not-by-independent-draw) **The pitch walk** — logic so a melody's pitches are chosen by rule at load and sound less random (Crawford, 2026-12-17; an idea, not interviewed). Numbered at his word, ahead of the rule above. Not sequenced: built before launch it lands before the preset links like Stages 1 to 6 and 8; Gate L's listen says where the randomness is heard.
 
 ## Parked (not sequenced)
 
