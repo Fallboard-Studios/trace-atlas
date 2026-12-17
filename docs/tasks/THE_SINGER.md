@@ -3321,13 +3321,14 @@ From `main` once slice 4 is on it.
 ## Phase 12: After all five slices are on `main`
 
 ### Gate L: the listen (stop)
-- [ ] With all five slices on `main`: the three preset worlds (Kryndara 12, 68; Vessport Null −84, 131; Halcyon
+- [x] With all five slices on `main`: the three preset worlds (Kryndara 12, 68; Vessport Null −84, 131; Halcyon
       Drift 143, −57) for twenty minutes each with whatever they draw, on one phone too. **It passes on the four
       tests of 2026-12-10:** a tune he can hum, a tune that goes somewhere, one voice on top, the band makes room.
       With them: a section's tune is heard to return as itself; the last chorus is still the fullest; nothing is
       swallowed (spec §5.4). By ear with it: the casting's shares, the added part's, the fuller line (67), the
       margin. What he moves is a strike on a docs-and-constants branch, named in Results.
-- [ ] His words recorded in Results, "Gate L".
+- [x] His words recorded in Results, "Gate L".
+      (Passed on his word, 2026-12-17; nothing moved.)
 
 - [ ] **Task 72: the archive**
 
@@ -4336,6 +4337,17 @@ The cost pair, the browser look and the ear are Checkpoint K's, on the branch as
   after the review's fixes. The record does not name the presets or the pin he heard it under; the plan's own ask was
   Kryndara and one other, with `pin=cast:two,join:counter` and without, and he is the one who knows what was heard.
   The counter-melody passes, so the slice stands with its four before it.
+
+### Gate L
+
+**Passed on Crawford's word (2026-12-17), with all five slices on `main`** (the last, the counter-melody, #701) **and
+the singer's room by count after them** (#703: the band's dip -3 dB for one robot out, a dB more for each further one).
+His words: "ok, i'm happy with all of the listening portions of gate L." Nothing moved by ear: the casting's shares, the
+added part's shares, the fuller line (67), the margin and the room's step ship as they stand. He named no tune he could
+not hum, no section that went nowhere, no second voice on top, no band that crowded the tune, no tune that failed to
+return as itself, no last chorus under an earlier one and no swallowed note; the gate's criteria were passed whole, not
+one by one. The record does not say which worlds he heard it on or whether one was the phone; the gate's ask was the
+three presets, on one phone too. Next: Task 72, the archive.
 
 ## Risks and Mitigations
 
