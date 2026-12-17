@@ -3186,7 +3186,7 @@ From `main` once slice 4 is on it.
   behaviour changed after the review, so it was not run twice. `npm run build:types` and ESLint clean (the same 4
   warnings); the three files pass (395 tests) and the song, section-group and tune files (916).
 
-- [ ] **Task 69: the run and the look**
+- [x] **Task 69: the run and the look**
 
   **Description:** `npm run sketch:tunes` rerun (the added parts' tally now all heard). In the browser, on the dev
   server with `?debug`: `pin=cast:two,join:counter` on the chorus Task 64 used: the main singer on the
@@ -3196,16 +3196,29 @@ From `main` once slice 4 is on it.
   **Proof:** Run — the sweep and the cost; Look — the chorus. All in Results.
 
   **Acceptance criteria:**
-  - [ ] Results, "Gate S, counter", holds the tallies, the cost pair and what was seen.
+  - [x] Results, "Gate S, counter", holds the tallies, the cost pair and what was seen.
 
   **Verification:**
-  - [ ] The run and the look above, recorded.
+  - [x] The run and the look above, recorded.
 
   **Dependencies:** Task 68.
 
   **Files:** none (Results in this plan)
 
   **Estimated scope:** XS
+
+  **Done (2026-12-17), on `feature/singer-counter`:** the run and the look, no code; recorded under "Gate S, counter"
+  in Results, on 496cbabc. `npm run sketch:tunes` (the sweep's figures as at Checkpoint J to the digit: 155 checks
+  failed, added parts none 150, harmony 202, counter 106). The sweep has no line for the counter-melody's fuller
+  passes, so a throwaway harness counted them over the same worlds: **250 of 1443 fuller passes, in 102 of 901
+  choruses (11.3 %)**, just over one in ten, so nothing is put to him on rarity. The cost: a counter-melody's bar adds
+  about 48 µs to the measure's read on the 24 of Kryndara's 112 opener measures that carry one (38.1 to 85.9 µs node,
+  38.3 to 81.2 jsdom), 8 to 9 µs over every measure, once a measure; slice 4's 26 µs was on a machine about twice as
+  slow, so the pairs are not compared across runs. The look, on Kryndara's first chorus under
+  `pin=section:3,cast:two,join:counter`: the main singer reads `own` on pass 1, `counter` on passes 2 and 3, `own` in
+  the outro, on bar lines; `join:none` never reads `counter`; no console error. The ear (moving where the tune holds,
+  answering without fighting) is Checkpoint K's. No file but this plan changed; both throwaway harnesses are deleted,
+  the dev server is stopped and no Chrome is left.
 
 - [ ] **Task 70: every doc, brought to what shipped**
 
@@ -4104,6 +4117,64 @@ first chorus (24 bars at 100 BPM, passes of 8; the sweep's page for song 0 says 
 **His words** (2026-12-16, at Checkpoint J): "i'm happy with checkpoint j". He moved nothing, so no strike is made on
 the branch. The listen, the strike box and the review box are ticked on that word. **Not yet:** his PR and the merge
 (Checkpoint J's last clause); slice 5 branches from `main` once slice 4 is on it.
+
+### Gate S, counter
+
+**The runs** (Task 69; 2026-12-17, on 496cbabc, `feature/singer-counter`, Classic; scratchpad copies `tunes-counter.txt`
+and `counter-cost.txt`, not in the repo). `npm run sketch:tunes` exits 0 (103 worlds, 458 songs, 1,035 tunes, 2,070
+ideas; 155 checks failed, window 79 and step 76; castings drawn one 135, two 162, three 161, as sung one 135, two 212,
+three 111; added parts none 150, harmony 202, counter 106: **the same as Checkpoint J's run, to the digit**, so the
+slice moved nothing the sweep counted before it; the sweep reads the song's tunes, not the counter-melody's bars).
+
+**The tally.** The sweep prints the fuller passes that carry a harmony, not those that carry a counter-melody, so the
+counter's was counted with a throwaway harness over the same worlds (the sweep's own `tuneSweepWorlds`, run beside it,
+deleted, not kept; it gives the harmony's 441 in 169 as the sweep does, so it counts the same way): **250 of the 1443
+fuller passes carry a counter-melody, in 102 of 901 choruses (11.3 %)**; the harmony's are 441 in 169 (18.8 %), and 573
+of 901 choruses (63.6 %) have a fuller pass at all. The counter-melody is heard in a little over one chorus in ten:
+over the line the plan sets for an added part (Task 64's), so nothing is put to him on rarity, but not by much; it is
+the rarer part, in about two fifths fewer choruses (102 against 169), because a song draws it 23.1 % of the time
+against the harmony's 44.1 %.
+
+**The cost pair** (node then jsdom, Kryndara's opener, 4,480 reads a row, 40 rounds after a warm-up; the sung read as
+the engine's `sungOnMeasure`; the machine ran a little slower than at Gate S, room (the no-pin read 32.4 µs here, 25.0
+there) and about twice as fast as at Gate S, harmony (58.9), so the pairs are within the one run, not across runs):
+
+| The measure's read (`sungRead`) | Node | jsdom |
+|---|---|---|
+| No pin, every measure | 32.4 µs (median 30.0; p99 101.6) | 30.5 µs |
+| `cast:two,join:none`, every measure | 30.4 µs (29.9; p99 93.7) | 30.0 µs |
+| `cast:two,join:counter`, every measure | **39.4 µs** (30.8; p99 148.9) | 37.9 µs |
+| The 24 measures of 112 with a counter-melody's bar (960 reads): `join:none` | 38.1 µs (32.6) | 38.3 µs |
+| The same 24 measures, `join:counter` | **85.9 µs** (74.0; p99 215.0) | 81.2 µs |
+
+A counter-melody's bar adds **about 48 µs to a measure it is sung on** (node 47.8, jsdom 42.9), 8 to 9 µs over every
+measure of the opener, once a measure; the step is a map read as before. Slice 4's harmony added about 26 µs on the same
+measures, on a machine about twice as slow, so the counter-melody's bar is not the cheaper of the two and may cost
+about as much again as a harmony's; no run put them side by side, and the cost was not traced to a cause. About
+0.004 % of a bar at 200 BPM (1.2 s), the same order as slices 3 and 4 and nothing to put to him. The throwaway harness (`scripts/sketch/tmpCounterCost.harness.ts`: the
+harness's own `sungRead` with `singerPartOn` marking the counter-melody's measures) is deleted; the kept harness reads
+no `join`. Its pin is `{ cast: 'two', join: 'counter' }`, with no `sing`.
+
+**The look** (Task 69; 2026-12-17, on 496cbabc). Headless Chrome on the dev server (`npx vite --port 5201`), driven by
+a scratchpad probe on `scripts/perf/powered-world.mjs`'s `withPoweredWorld` (not in the repo), the overlay's lines read
+each 400 ms. Kryndara (`?seed=kr1nd4ra&x=12&y=68`, `?debug`), `pin=section:3,cast:two,join:counter`: the opener's first
+chorus (24 bars at hold 2, passes of 8), 75 s.
+
+- **The sings line.** Bars 1 to 8 (pass `a 1/3`): `sings Solar Tide chorus a 1/3 · Azure Seeker own`. Bars 9 to 16
+  (`A 2/3`) and 17 to 24 (`B 3/3`): `sings Solar Tide chorus A 2/3 · Azure Seeker counter`, then `B 3/3 · Azure Seeker
+  counter`. In the outro `sings rest · Azure Seeker own · Solar Tide own`. **The main singer is on the
+  counter-melody on the two fuller passes and on its own melody on the first**, as the harmony was on the same
+  chorus at Gate S, harmony; the chorus singer on the tune throughout. The part comes in on bar 9 and goes in the
+  outro, on bar lines, never mid-bar.
+- **The fuller line.** The busy line rates 66 on bars 1 and 2 and 67 from bar 3, so pass 1's first bar is under 67 and
+  passes 2 and 3's are not: the threshold seen, as before.
+- **The control.** `pin=section:3,cast:two,join:none`, 68 s: the sings line never reads `counter`; the same passes and
+  the outro.
+- **Console.** No console error and no exception on either run.
+- **Not looked at, for the listen:** whether the counter-melody moves where the tune holds and answers it without
+  fighting it (spec §5.4), which is by ear (Checkpoint K); a second preset; the pin's `join:counter` on a chorus the
+  world did not draw one. Gates: `npm run build:types` and `npm run lint` clean (0 errors, the same 4 warnings); no
+  file but this plan changed; the dev server is stopped, no Chrome is left, both throwaway harnesses are deleted.
 
 ## Risks and Mitigations
 
