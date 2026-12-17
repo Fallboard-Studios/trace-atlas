@@ -13,6 +13,7 @@ import { groupsOutOn, partsAt, type Part } from './sectionGroups';
 import { placeName, ratingAt } from './songMap';
 import { pinnedCast, pinnedJoin, pinnedSinger } from './songPin';
 import type { CastRobot } from './songForm';
+import type { SongWhere } from './songWalks';
 import { chordPlaceIn, counterBar, tuneBar, tuneChanges } from './tuneBars';
 import type { TuneSection, TuneSinger } from './tuneBars';
 import { formFor, relanded, writeTune } from './tuneMaker';
@@ -64,31 +65,54 @@ const tunesMemo = new Map<string, Partial<Record<TuneType, Tune>>>();
 const TUNES_MEMO_MAX = 256;
 
 /**
- * The tunes of `song`'s verse, chorus and bridge at `place` in the world `worldKey` (spec §1.4, §4): each writeTune on
- * its type's written progression (its first section that is no connector) and the stream
- * `<world>:song:<placeName(place)>:tune:<type>`, the A cells chained verse, chorus, bridge (each the others' `taken`,
- * of the types the song plays). None for a type the song does not play, or whose written progression has no roles.
- * Memoised on the world, the place and each written progression; a copy each call.
+ * The tunes of the song at `where` (spec §1.4, §1.6): writeTune for the verse, the chorus and the bridge in
+ * TUNE_TYPES' order, each on its written progression and the stream `<world>:song:<placeName(place)>:tune:<type>`,
+ * the A cells chained in that order. A type with no written progression, or one with no roles, is left out of the
+ * answer and out of the chain. Pure and unmemoised: songTunes keeps the memo, so a song and the builder that hands
+ * each section its needs (§1.6) write the same tunes.
+ */
+export function tunesFor(
+  where: SongWhere,
+  written: Partial<Record<TuneType, Written>>
+): Partial<Record<TuneType, Tune>> {
+  const tunes: Partial<Record<TuneType, Tune>> = {};
+  const taken: TuneCellName[] = [];
+  for (const type of TUNE_TYPES) {
+    const from = written[type];
+    // A progression of no roles has nothing to write a tune from (a hand-laid song's, never a laid one's).
+    if (!from || from.roles.length === 0) continue;
+    const tune = writeTune(
+      from,
+      `${where.worldKey}:song:${placeName(where.place)}:tune:${type}`,
+      [...taken]
+    );
+    taken.push(tune.A.cell);
+    tunes[type] = tune;
+  }
+  return tunes;
+}
+
+/**
+ * The tunes of `song`'s verse, chorus and bridge at `place` in the world `worldKey` (spec §1.4, §4): tunesFor on each
+ * type's written progression (its first section that is no connector). None for a type the song does not play, or
+ * whose written progression has no roles. Memoised on the world, the place and each written progression; a copy each
+ * call.
  */
 export function songTunes(
   worldKey: string,
   place: number,
   song: Song
 ): Partial<Record<TuneType, Tune>> {
-  const written = TUNE_TYPES.map((type) => firstOf(song, type)?.written);
-  const memoKey = `${worldKey}|${place}|${written.map(keyOf).join('|')}`;
+  const writtenByType: Partial<Record<TuneType, Written>> = {};
+  for (const type of TUNE_TYPES) {
+    const from = firstOf(song, type)?.written;
+    if (from) writtenByType[type] = from;
+  }
+  const writtenKeys = TUNE_TYPES.map((type) => keyOf(writtenByType[type])).join('|');
+  const memoKey = `${worldKey}|${place}|${writtenKeys}`;
   let tunes = tunesMemo.get(memoKey);
   if (!tunes) {
-    tunes = {};
-    const taken: TuneCellName[] = [];
-    TUNE_TYPES.forEach((type, i) => {
-      const from = written[i];
-      // A progression of no roles has nothing to write a tune from (a hand-laid song's, never a laid one's).
-      if (!from || from.roles.length === 0) return;
-      const tune = writeTune(from, `${worldKey}:song:${placeName(place)}:tune:${type}`, [...taken]);
-      taken.push(tune.A.cell);
-      tunes![type] = tune;
-    });
+    tunes = tunesFor({ worldKey, place }, writtenByType);
     if (tunesMemo.size >= TUNES_MEMO_MAX) tunesMemo.clear();
     tunesMemo.set(memoKey, tunes);
   }

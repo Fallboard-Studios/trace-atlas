@@ -465,7 +465,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   `each`). Whole-file Prettier was not run: `songWalks.ts` already fails it at HEAD. `songForm.test.ts`: 379 of 379;
   `npm run lint` 0 errors (4 warnings in unrelated files); `npm run build:types` clean.
 
-- [ ] **Task 6: `tunesFor(where, writtenByType)`; `songTunes` calls it**
+- [x] **Task 6: `tunesFor(where, writtenByType)`; `songTunes` calls it**
 
   **Description:** `src/engine/songSingers.ts` (spec §1.6, "Where the needs come from"): `tunesFor(where: SongWhere,
   written: Partial<Record<TuneType, Written>>)` writes the verse, chorus and bridge tunes in `TUNE_TYPES`' order, each
@@ -479,10 +479,10 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   not exist.
 
   **Acceptance criteria:**
-  - [ ] `tunesFor` and `songTunes` give the same tunes for the fixture song and for Kryndara's opener (its sections'
+  - [x] `tunesFor` and `songTunes` give the same tunes for the fixture song and for Kryndara's opener (its sections'
         writtens handed in); a type left out of `written` is left out of the answer and out of the `taken` chain, as
         `songTunes` leaves out a type the song does not play (§1.6).
-  - [ ] The existing `songTunes` tests (Task 12's describe) pass unmodified: the memo, the streams and the chain do
+  - [x] The existing `songTunes` tests (Task 12's describe) pass unmodified: the memo, the streams and the chain do
         not move.
 
   **Mutants:** chain `taken` in another order (the chorus's A cell moves: fails); write the bridge on the verse's
@@ -490,13 +490,24 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   Kryndara after a change to `tunesFor`'s stream string catches a fork).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songSingers.test.ts` passes.
+  - [x] `npx vitest run src/engine/songSingers.test.ts` passes.
 
   **Dependencies:** None.
 
   **Files:** `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-17), on `feature/pitch-walk-reserve`:** built as written. `tunesFor(where, written)` is exported from
+  `songSingers.ts` (`SongWhere` is type-imported from `songWalks.ts`): it writes the verse, chorus and bridge in
+  `TUNE_TYPES`' order on the stream `songTunes` uses, chains the A cells, and leaves out a type with no written or no
+  roles. `songTunes` keeps its memo and signature and calls it. RED first: 4 tests failed with `tunesFor is not a
+  function` before the export. Mutants: chain in reverse order (caught by the Task 12 chain test; the Task 6 parity
+  tests cannot catch it, as both sides run `tunesFor`); the bridge on the verse's stream (caught by the Task 12 tests).
+  Review: the first pass APPROVE, nits acted on (an absolute-expectation test added; Kryndara's opener pinned to verse
+  and chorus, it has no bridge); the second APPROVE, nits acted on (memo key wrapped, parity titles say so). 148 of 148
+  in `songSingers.test.ts`; `npm run lint` 0 errors (4 warnings in unrelated files); `npm run build:types` clean. The
+  file already failed Prettier at HEAD, so it was not reformatted.
 
 - [ ] **Task 7: `sectionNeeds`, what a section will sing, before it is built**
 

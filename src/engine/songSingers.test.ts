@@ -10,10 +10,12 @@ import {
   singerPartOn,
   songTunes,
   sungBarsOn,
+  tunesFor,
   tuneBarOn,
   tuneSingerOf,
   type Casting,
   type SungWorld,
+  type TuneType,
 } from './songSingers';
 import { chordInSection, setlistSize, songOf, songPlace, type CastRobot } from './songForm';
 import { chairEvents, seatChair, seatsAt, type SeatRobot } from './companySeats';
@@ -164,6 +166,67 @@ describe('Task 12: songTunes', () => {
       const first = songTunes(worldKey, songPlace(worldKey, 1), songOf(worldKey, 1));
       expect(later).toEqual(first);
     });
+  });
+});
+
+describe('Task 6: tunesFor, the writer songTunes shares', () => {
+  const song = songWith(
+    sectionOf('verse', VERSE, 2),
+    sectionOf('chorus', CHORUS, 2),
+    sectionOf('bridge', BRIDGE, 1),
+    sectionOf('chorus', CHORUS, 2)
+  );
+  const where = { worldKey: WORLD, place: PLACE };
+
+  it('parity: gives the tunes songTunes gives for the fixture song', () => {
+    expect(tunesFor(where, { verse: VERSE, chorus: CHORUS, bridge: BRIDGE })).toEqual(
+      songTunes(WORLD, PLACE, song)
+    );
+  });
+
+  it("parity: gives the tunes songTunes gives for Kryndara's opener, its sections' writtens handed in", () => {
+    const worldKey = '12:68';
+    const place = songPlace(worldKey, 0);
+    const opener = songOf(worldKey, 0);
+    const writtenOf = (type: TuneType) =>
+      opener.sections.find((section) => section.type === type && !section.connector)?.written;
+    const writtenByType = {
+      verse: writtenOf('verse'),
+      chorus: writtenOf('chorus'),
+      bridge: writtenOf('bridge'),
+    };
+    // The opener has a verse and a chorus but no bridge, so the answer covers two types, not three.
+    expect(Object.keys(tunesFor({ worldKey, place }, writtenByType))).toEqual(['verse', 'chorus']);
+    expect(tunesFor({ worldKey, place }, writtenByType)).toEqual(
+      songTunes(worldKey, place, opener)
+    );
+  });
+
+  it('writes each tune on its own stream and chains the A cells in order (absolute: the guard the parity tests above lean on)', () => {
+    const verse = writeTune(VERSE, streamOf('verse'));
+    const chorus = writeTune(CHORUS, streamOf('chorus'), [verse.A.cell]);
+    const bridge = writeTune(BRIDGE, streamOf('bridge'), [verse.A.cell, chorus.A.cell]);
+    expect(tunesFor(where, { verse: VERSE, chorus: CHORUS, bridge: BRIDGE })).toEqual({
+      verse,
+      chorus,
+      bridge,
+    });
+  });
+
+  it('leaves out a type with no written progression, and out of the chain', () => {
+    expect(tunesFor(where, { chorus: CHORUS, bridge: BRIDGE })).toEqual(
+      songTunes(
+        WORLD,
+        PLACE,
+        songWith(sectionOf('chorus', CHORUS, 2), sectionOf('bridge', BRIDGE, 1))
+      )
+    );
+  });
+
+  it('leaves out a type whose written progression has no roles, and out of the chain', () => {
+    expect(
+      tunesFor(where, { verse: { key: 'C', roles: [] }, chorus: CHORUS, bridge: BRIDGE })
+    ).toEqual(tunesFor(where, { chorus: CHORUS, bridge: BRIDGE }));
   });
 });
 
