@@ -273,8 +273,8 @@ function continueStationFade(robotId: string, busGain: Tone.Gain): void {
  *  before the taper, and multiplies in a fading group's share; the stored Volume and its slider do not move. The
  *  song's share (docs/specs/THE_CATALOGUE.md §1.12, A14; songShareOf) multiplies in on every bus alike, a robot in a
  *  laid group or not: a master fade sinks them all, and the master gain stays the Volume control's. While the laid
- *  section's singer sings the tune every robot but the singer is dipped by `SINGER_ROOM_DIP_GAIN` too (the singer's
- *  room, busLifts.ts `singerRoomOf`). Every bus-gain write goes through it. */
+ *  section's singer sings the tune every robot but the singer is dipped too, by `singerRoomDipDb` of the band out (the
+ *  singer's room, busLifts.ts `singerRoomOf`). Every bus-gain write goes through it. */
 function busGainTarget(robotId: string, masterVolume: number): number {
   const underHighlight = highlightedLive.size > 0 && !highlightedLive.has(robotId) ? HIGHLIGHT_DIP_GAIN : 1;
   const level = groupLevelOf(robotId);
@@ -333,7 +333,7 @@ function takeBusLifts(world: () => ActiveWorld, at: MusicPosition): ReadonlyMap<
     for (const [robotId, first] of takeGroupLevels(at, parts)) moved.set(robotId, first || (moved.get(robotId) ?? false));
   }
   // The singer's room is the band's, not a lift: it stays under `?floor=off`. When it moves, every bus it reaches is written.
-  for (const robotId of takeSingerRoom(tune?.singer, unfaded, tune?.added)) {
+  for (const robotId of takeSingerRoom(tune?.singer, unfaded, tune?.added, tune?.out)) {
     if (!moved.has(robotId)) moved.set(robotId, false);
   }
   const shareMove = takeSongShare(at, share);

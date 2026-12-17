@@ -869,8 +869,8 @@ the bars the tune sounds in the group in front plays no fuller than it would as 
   before the hold, so the tune follows the group in front as it was, not as held (spec §1.7), and a singer on its own
   melody is not held either. In a world with no freelancer the lead that sings the tune is read from `partsAt` unheld
   (`tuneParts` in `AudioEngine.ts`), its chairs following its bar as ever.
-- **The level and the phone** are not here: the tune's singer's lift over the loudest other robot out, the band's 3 dB
-  dip and `?floor=off` are in [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline), and the ranks that put the
+- **The level and the phone** are not here: the tune's singer's lift over the loudest other robot out, the band's dip (3 dB, a dB more for each further robot out, `singerRoomDipDb`)
+  and `?floor=off` are in [AUDIO_SYSTEM.md](AUDIO_SYSTEM.md#note-resolution-pipeline), and the ranks that put the
   singers before the group in front on a phone's four are in
   [the budget's paragraph](AUDIO_SYSTEM.md#audio-load-budget).
 - **What it costs the form.** Under Classic the busy run (`npm run sketch:busy`) reads the group in front at about 24 on

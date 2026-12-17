@@ -330,7 +330,7 @@ vi.mock('../systems/robotLfoLinks', () => ({
 import { AudioEngine } from './AudioEngine';
 import { useLocaleStore } from '../stores/localeStore';
 import { volumePositionToGain } from './audioEngine/volumeTaper';
-import { BEHIND_VOLUME, HEADROOM_TRIM_GAIN, HIGHLIGHT_DIP_GAIN, SINGER_ROOM_DIP_GAIN, robotBusGain } from './audioEngine/headroom';
+import { BEHIND_VOLUME, HEADROOM_TRIM_GAIN, HIGHLIGHT_DIP_GAIN, robotBusGain, singerRoomDipDb } from './audioEngine/headroom';
 import { precomputeDataX } from '../utils/getSeededVal';
 import { robotSendLevels } from '../data/robotSends';
 import type { LaidGroup, LaidSection, LaidSinger, SongPin, SongState } from '../types/song';
@@ -8618,8 +8618,9 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
           expect(expected.length, 'precondition: the tune sounds on this bar').toBeGreaterThan(0);
           const heard = params().filter((n) => n.robotId === 's2').map((n) => `${n.position! - 5 * 16 + 1}:${n.note}`);
           expect(heard).toEqual(expected);
-          // Behind, and in the tune singer's room (Task 53): every other robot sits SINGER_ROOM_DIP_GAIN down while it sings.
-          expect(lastWrite('s1')).toBeCloseTo(robotBusGain(VOLUME * BEHIND_VOLUME) * SINGER_ROOM_DIP_GAIN, 12);
+          // Behind, and in the tune singer's room (Task 53): every other robot sits down while it sings, by the dip for the
+          // band out (2026-12-17): f1, f2, a, b and s1, five robots, so five dB past the first.
+          expect(lastWrite('s1')).toBeCloseTo(robotBusGain(VOLUME * BEHIND_VOLUME) * 10 ** (singerRoomDipDb(5) / 20), 12);
           // The tune's singer reads Volume at 1: nothing held it down, so no write took it below its Volume (its lift,
           // Task 53, raises it over the others).
           expect(lastWrite('s2')).toBeGreaterThan(robotBusGain(VOLUME));
@@ -9583,11 +9584,17 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       expect(bars.get(164)!.song.section.groups[0].ids).toEqual(['a2', 'b1', 'b2']);
       // Its seat: a1's chair to the end of bar 137, a1 lifted over it; from 138 a1 is company A's one robot out, back at
       // its own level.
-      // Both bars are in the chorus singer's room (Task 53): every robot but the tune's singer sits SINGER_ROOM_DIP_GAIN
-      // down, so a1's lift is read over its dipped level.
-      const room = robotBusGain(VOLUME) * SINGER_ROOM_DIP_GAIN;
-      expect(bars.get(137)!.bus.a1!).toBeGreaterThan(room * 1.001);
-      expect(bars.get(138)!.bus.a1).toBeCloseTo(room, 12);
+      // Both bars are in the chorus singer's room (Task 53): every robot but the tune's singer sits down by the dip for the
+      // band out (2026-12-17: a dB more for each robot out beyond the first), so a1's lift is read over its dipped level.
+      const sections = await vi.importActual<typeof import('./sectionGroups')>('./sectionGroups');
+      const roomOn = (m: number) => {
+        const section = bars.get(m)!.song.section;
+        const singer = section.singers?.find((s) => s.sings)?.id;
+        const bandOut = sections.outOn(section, m).filter((id) => id !== singer).length;
+        return robotBusGain(VOLUME) * 10 ** (singerRoomDipDb(bandOut) / 20);
+      };
+      expect(bars.get(137)!.bus.a1!).toBeGreaterThan(roomOn(137) * 1.001);
+      expect(bars.get(138)!.bus.a1).toBeCloseTo(roomOn(138), 12);
     });
 
     it('a tempo drag across a join: the section keeps its bars and its spells, and both lay the next at the new tempo', async () => {

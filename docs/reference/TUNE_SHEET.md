@@ -154,7 +154,8 @@ each is a constant where it is used.
 | `SUNG_FROM_STEP` | 9 | `songSingers.ts`, not exported | The sixteenth a bar's note must still be sounding on for the bar to be sung: the second half of the bar |
 | `SINGER_MARGIN_DB` | 3 | `audioEngine/headroom.ts` | How far over the loudest other robot out the tune's singer is lifted (`singerLiftDb`) |
 | `LOUDNESS_LIFT_MAX_DB` | 12 | `audioEngine/headroom.ts` | The cap of every lift: the floor's, the lead's and the singer's, so a move of it moves all three |
-| `SINGER_ROOM_DIP_DB` | −3 | `audioEngine/headroom.ts` | How far every robot but the tune's singer sits under it while it sings (`singerRoomOf`); stays under `?floor=off` |
+| `SINGER_ROOM_DIP_DB` | −3 | `audioEngine/headroom.ts` | How far every robot but the tune's singer sits under it while it sings with one robot of the band out (`singerRoomOf`); stays under `?floor=off` |
+| `SINGER_ROOM_DIP_STEP_DB` | 1 | `audioEngine/headroom.ts` | How much further each robot of the band out beyond the first takes that dip down (`singerRoomDipDb`): −3, −4, −5 dB for one, two, three out; the band is the robots out but for the singer and the added part (his, 2026-12-17) |
 
 ## How an idea is written
 
@@ -351,7 +352,7 @@ Strike a reason, not a note. Each kind of strike is one edit on the slice's bran
 | A harmony that sits against the tune | `SEAT_SECOND_CHAIR_ODDS` (the interval) or `chairEvents`; the part is the second chair's rule, shared with every company, so a strike moves the chairs too |
 | A counter-melody that sits too near the tune, or too far under | `TUNE_COUNTER_UNDER_MIN` (the semitones it stays under; a constant, rule 3 and 4's bound) |
 | A counter-melody that fights the tune, or does not answer it | `counterOf` in `tuneMaker.ts` (its five rules), with its test RED first; the rules are the spec's and a strike is his |
-| The tune still sits in the band, or sticks out | `SINGER_MARGIN_DB` (the lift), then `SINGER_ROOM_DIP_DB` (the band's dip); a constant each, then the busy run's pairs rerun and the looks below repeated |
+| The tune still sits in the band, or sticks out | `SINGER_MARGIN_DB` (the lift), then `SINGER_ROOM_DIP_DB` and `SINGER_ROOM_DIP_STEP_DB` (the band's dip, and a step more for each robot out); a constant each, then the busy run's pairs rerun and the looks below repeated |
 | The tune's singer lifted so far it pumps | `LOUDNESS_LIFT_MAX_DB`, which caps the floor's and the lead's lifts too |
 
 A strike that breaks one of the tables' own rules fails `tuneTables.test.ts` and is put back to him: ten cells, no two

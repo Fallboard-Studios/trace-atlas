@@ -8,7 +8,7 @@
 // harness mocks Tone's few constructors a voice is built from, and the active locale's id. The store robots carry layers, an envelope, a filter and an octave range, so the voice level reads what the
 // app would; the expected lift is worked out by the app's own voiceLevel and loudnessFloor.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { BEHIND_VOLUME, HIGHLIGHT_DIP_GAIN, LOUDNESS_LIFT_MAX_DB, SEAT_LEAD_MARGIN_DB, SINGER_MARGIN_DB, SINGER_ROOM_DIP_GAIN, robotBusGain } from './audioEngine/headroom';
+import { BEHIND_VOLUME, HIGHLIGHT_DIP_GAIN, LOUDNESS_LIFT_MAX_DB, SEAT_LEAD_MARGIN_DB, SINGER_MARGIN_DB, SINGER_ROOM_DIP_GAIN, robotBusGain, singerRoomDipDb } from './audioEngine/headroom';
 import { ownVoiceLevel, type VoiceSettings } from './voiceLevel';
 import { floorLiftDb, leadLiftDb, singerLiftDb } from './loudnessFloor';
 import { songShareOn } from './sectionGroups';
@@ -1069,6 +1069,8 @@ describe("the tune's singer: its lift and the room the others give it (Task 53)"
   const OTHER = { layers: [saw(0.7)] };
   const dbOf = (gain: number) => 20 * Math.log10(gain);
   const full = robotBusGain(VOLUME);
+  /** The dip every robot of the band takes with `bandOut` of it out beside the singer, as a gain. */
+  const roomGain = (bandOut: number) => 10 ** (singerRoomDipDb(bandOut) / 20);
   /** A voice's level, as the app works it out. */
   const levelOf = (r: FloorRobot) => ownVoiceLevel(voiceOf(r));
   /** The lift a singer is given over `others`, as a gain, from the app's own functions. */
@@ -1093,6 +1095,30 @@ describe("the tune's singer: its lift and the room the others give it (Task 53)"
     expect(lastWrite(buses.get('o')!)).toBeCloseTo(full * SINGER_ROOM_DIP_GAIN * liftOf(other), 12);
     // As the bus carries them (voice and lift, the dip a mix move on the others alone), the singer is 3 dB over.
     expect(levelOf(singer) + dbOf(lift)).toBeCloseTo(levelOf(other) + dbOf(liftOf(other)) + SINGER_MARGIN_DB, 10);
+  });
+
+  it('dips each robot of the band one dB more for every further robot out: -3, -4, -5 for one, two and three (2026-12-17)', async () => {
+    const singer = robot('s', SINGER);
+    const a = robot('a', OTHER);
+    const b = robot('b', OTHER);
+    const c = robot('c', OTHER);
+    const one = await setUpSection([singer, a, b, c], chorusWith(['a']));
+    one.at(FROM, 1);
+    expect(dbOf(roomGain(1))).toBeCloseTo(-3, 10);
+    expect(one.builtAt('a')).toBeCloseTo(full * roomGain(1) * liftOf(a), 12);
+    vi.resetModules();
+    const two = await setUpSection([singer, a, b, c], chorusWith(['a', 'b']));
+    two.at(FROM, 1);
+    expect(dbOf(roomGain(2))).toBeCloseTo(-4, 10);
+    expect(two.builtAt('a')).toBeCloseTo(full * roomGain(2) * liftOf(a), 12);
+    expect(two.builtAt('b')).toBeCloseTo(full * roomGain(2) * liftOf(b), 12);
+    expect(two.builtAt('c'), 'a robot not out is dipped with the band').toBeCloseTo(full * roomGain(2) * liftOf(c), 12);
+    vi.resetModules();
+    const three = await setUpSection([singer, a, b, c], chorusWith(['a', 'b', 'c']));
+    three.at(FROM, 1);
+    expect(dbOf(roomGain(3))).toBeCloseTo(-5, 10);
+    for (const [id, r] of [['a', a], ['b', b], ['c', c]] as const) expect(three.builtAt(id)).toBeCloseTo(full * roomGain(3) * liftOf(r), 12);
+    expect(three.builtAt('s'), 'the singer is not dipped: its lift is over the loudest other, the dip not read').toBeCloseTo(full * singerLift(singer, [a, b, c]), 12);
   });
 
   it('is worked out once a measure: a step later in the bar writes nothing, a Volume edit moves no lift', async () => {
@@ -1203,7 +1229,8 @@ describe("the tune's singer: its lift and the room the others give it (Task 53)"
     ];
     const { at, builtAt } = await setUpSection([main, chorus, other], songWith([group(['o'], FROM, TO)], FROM, 32, { index: CHORUS, map: [90, 90], singers }));
     at(FROM, 1);
-    expect(builtAt('m')).toBeCloseTo(behind() * SINGER_ROOM_DIP_GAIN * liftOf(main), 12);
+    // Two robots of the band are out (m on its own melody, and o), so the dip is the one for two (Crawford, 2026-12-17).
+    expect(builtAt('m')).toBeCloseTo(behind() * roomGain(2) * liftOf(main), 12);
   });
 
   it("a lifted lead is read with its lift: the singer sits 3 dB over the lead as raised over its chair", async () => {
@@ -1212,7 +1239,8 @@ describe("the tune's singer: its lift and the room the others give it (Task 53)"
     const singer = robot('s', SINGER);
     const { buses, at } = await setUpSection([lead, chair, singer], chorusWith(['a', 'b']));
     at(FROM, 1);
-    const leadLift = lastWrite(buses.get('a')!)! / (full * SINGER_ROOM_DIP_GAIN);
+    // The lead and its chair are the band out: the dip for two.
+    const leadLift = lastWrite(buses.get('a')!)! / (full * roomGain(2));
     expect(dbOf(leadLift), 'precondition: the lead is lifted over its chair').toBeGreaterThan(dbOf(liftOf(chair)) + 1);
     const carriedLoudest = Math.max(levelOf(lead) + dbOf(leadLift), levelOf(chair) + dbOf(liftOf(chair)));
     const singerGain = lastWrite(buses.get('s')!)! / full;
