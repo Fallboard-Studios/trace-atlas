@@ -706,64 +706,41 @@ day. Moved to
   - a tempo change across a hold edge under the room;
   - the band's dip has no cap: eleven robots out is 13 dB, his to hear and strike by ear
     ([the plan's Results](../tasks/THE_SINGER.md#gate-l)).
-- Roadmap [104](#104-the-pitch-walk-a-robots-melody-picks-its-pitches-by-rule-not-by-independent-draw), the pitch walk,
-  was raised beside this one and is its own item, an idea only.
+- Roadmap [104](#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home), the pitch walk, was
+  raised beside this one and is its own item: the singer's tune rewritten to move by step, interviewed 2026-12-17.
 
-## 104. The Pitch Walk: A Robot's Melody Picks Its Pitches by Rule, Not by Independent Draw
+## 104. The Pitch Walk: The Singer's Tune Moves by Step, in a Shape, and Comes Home
 
-**Raised 2026-12-17, after the singer's five slices merged and before Gate L. Idea only: not interviewed, no spec, no
-plan, nothing built.** Crawford, in his words: the main song's melody needs "logic to how pitches are chosen on load so
-they sound less random." Whether it is built before launch, and where it sits in [plan.md](plan.md), is his to settle.
+**Raised 2026-12-17, after the singer's five slices merged and before Gate L; interviewed the same day (`interview-me`,
+five questions), intent at [docs/intent/the-pitch-walk.md](../intent/the-pitch-walk.md). Spec next
+(`spec-driven-development`), then the plan. Nothing built.** Whether it is built before launch, and where it sits in
+[plan.md](plan.md), is Crawford's to settle.
 
-**What the code does today (read 2026-12-17).** A robot's melody is made on load by `composeRobotMelody`
-(`src/engine/regenerateMelody.ts`), which calls `generateMelodyForRobot` (`src/engine/melodyGenerator.ts`). That
-function draws each onset's `noteIndex` on its own, and no draw reads the note before it:
+**The interview corrected this entry's first reading.** As raised, it read Crawford's "the main song's melody" as the
+robots' own one-bar melodies (`generateMelodyForRobot`, whose notes are independent draws) and said the singer's tune
+was not the subject. His first answer: "the singers tune. the bands sound fine." So the subject is the tune maker of
+roadmap [103](#103-the-songs-singers-up-to-three-freelancers-sing-tunes-written-to-a-songs-chords)
+(`src/engine/tuneMaker.ts`, [the tune sheet](../reference/TUNE_SHEET.md)), which already picks pitches by rule; the
+robots' melodies and the generator are untouched.
 
-- Note Variance off: one uniform draw over all eight indices (`Math.floor(rand() * NOTE_PALETTE_SIZE)`).
-- Note Variance 8: a shuffled pool of the eight, dealt without replacement.
-- Note Variance 1 to 7: a set of that many indices filled by uniform draws, then each note drawn from the set weighted
-  by `NOTE_INDEX_WEIGHTS` (`[0.35, 0.2, 0.15, 0.1, 0.07, 0.06, 0.04, 0.03]`).
-- Pitch Repeat copies a base cell's indices onto the tiled onsets it locks (`computePitchLockPlan`). It makes a line
-  repeat; it does not make one go anywhere.
+**What the tune does today that sounds random** (read 2026-12-17, [how an idea is
+written](../reference/TUNE_SHEET.md#how-an-idea-is-written)):
 
-So a line has no direction and no step or leap: the next note is as likely to be a seventh away as a neighbour. That is
-the randomness to cut. By contrast the singer's tune (roadmap 103, `src/engine/tuneMaker.ts`) already picks pitches by
-rule (a ladder of the chord's core tones, moves drawn on `TUNE_MOVE_ODDS`, a window, a landing), so the tune is not
-what this is about.
+- Its ladder is the chord's four core tones, so a move of one rung is a second, a third or a fourth: a line of chord
+  tones is an arpeggio however well shaped. The between note is its only true passing note, and only where a gap and
+  a long note allow one.
+- Its second half (the climb) is a fresh draw on every note, leaning up inside a window.
+- Its figure is re-rooted on each chord's core tone nearest the first note, so the same rung moves give other
+  intervals and the repeat sounds like the figure but not quite.
+- Its window is 19 semitones for an idea and two octaves for the tune.
 
-**What the idea is.** Add logic to the pitch choice at load so that a note is chosen in relation to the note before it
-(and to the chord it sounds in), and the line reads as a line. How, and on which melodies, is for the interview.
+**What the intent settles** (his, each confirmed): the randomness is inside one pass, not across passes; the line
+moves by real scale steps, which means notes the chord does not hold; a leap about once an idea, paid back by a step
+the other way; the tune inside about an octave with one high point; the second half is the figure again moved up or
+down the scale, with a tiny variation; the answer is the landing home. The rhythm cells, the forms, the casting, the
+room, the lift and the added parts do not move.
 
-**Constraints it must keep** (CLAUDE.md and the docs, not new):
-
-- Melodies store note indices 0 to 7, never pitch strings (Melody Logic guardrail).
-- An index names a slot of the chord the note sounds in, not a degree
-  ([HARMONY_SYSTEM.md](../HARMONY_SYSTEM.md)), and indices 5 to 7 can be passing tones. So "near the last note" is
-  nearness in sounding pitch on the chord of the measure, not nearness of index: a step of one index can be a leap.
-- Seeded and deterministic: the same seed makes the same melody, on the robot's own composition stream, and a draw
-  added or moved must not shift the draws after it without the rewrite saying so. Where a pick is seeded, the even
-  draw (`getUniformSeededVal`), not the bell-curved plain one.
-- A loading rule: a hand edit of Note Variance, Pitch Repeat or the octaves keeps its meaning (Note Variance is a
-  count of distinct notes; Pitch Repeat locks cells), and a company member still takes its founder's melody.
-- The launch line: a music box, not a music generator; nothing here is a control.
-- It changes what a seed plays, so if built before launch it lands before the three preset links (backlog 45), as
-  plan.md says of Stages 1 to 6 and 8.
-
-**Open questions for the interview.**
-
-1. Which melody: every robot's own melody from `generateMelodyForRobot`, only the lead's (the company melody, roadmap
-   99, which the other chairs follow), or the song's main line wherever it is? "The main song's melody" is his phrase and
-   does not settle it.
-2. What "less random" means to the ear: stepwise motion with the occasional leap, a contour that rises and falls over a
-   phrase, a note that resolves at a bar's end, fewer distinct notes, or something else. Gate L's listen names the
-   places it is heard (below).
-3. How it meets Note Variance and the weights: does the walk replace the weighted pick, bend it, or work inside the set
-   Note Variance chose? Note Variance 0 (unweighted) is today the most random setting; does it stay so?
-4. How it meets Pitch Repeat and the melody's development (`melodyDevelopment.ts`), whose `pitchStep` the engine
-   moves along the chord's tones with `stepInPalette` (`harmonySystem.ts`) when the note plays.
-5. Whether the singer's tune maker's ladder and moves (one rule set for pitch) can be shared, or the two stay apart.
-
-**Before the interview.** Gate L's twenty-minute listen on the three presets is the evidence. Where a robot's line
-sounds random, note the preset, the robot and the section in Results under "Gate L" ([the plan](../tasks/THE_SINGER.md)).
-Some of what he hears may be a table row or a constant (a strike at Gate L) and not this item. Then `/interview-me`,
-spec, plan, as CLAUDE.md's workflow skills require.
+**The constraint the spec must face:** a sung note is a slot of the chord of its measure (Melody Logic), and the eight
+slots hold a passing tone only some of the time ([HARMONY_SYSTEM.md](../HARMONY_SYSTEM.md#the-back-slots)), so a
+scale step the chord cannot sing is dropped today. The intent's "For the spec" lists the two ways through (the tune's
+say in a back slot, or a fall-back to the nearest chord tone) and the rest of the open list.
