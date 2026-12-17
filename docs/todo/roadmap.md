@@ -695,42 +695,19 @@ day. Moved to
 
 ## 103. The Song's Singers: Up to Three Freelancers Sing Tunes Written to a Song's Chords
 
-**Interviewed 2026-12-11 ([intent](../intent/the-singer.md)); spec and plan written 2026-12-11
-(`docs/specs/THE_SINGER.md`, `docs/tasks/THE_SINGER.md`, on the spec's defaults, the build begun at his word); the first slice,
-`tune`, built 2026-12-12 on `feature/singer-tune` (the plan's Tasks 1 to 26: the tune maker, the tune sweep
-`npm run sketch:tunes`, the developer's switch `pin=sing:<n>`, the sheet `docs/reference/TUNE_SHEET.md`). Gate T
-closed 2026-12-13 at his word, after his ruling on the tune's window (two octaves at most, sung in octaves 3 to 6, the
-plan's Task 27). The second slice, `cast`, built 2026-12-14 to 2026-12-15 on `feature/singer-cast` (the plan's Tasks 28
-to 48): the guardrail on the first three freelancers, a casting a song, the singers laid beside the groups, a singer's
-part on a bar, the dimmed controls, the runs and the looks; merged (PR #696). The third slice, `room`, built
-2026-12-15 on `feature/singer-room` (the plan's Tasks 49 to 59): the group in front held to as written on a sung bar,
-the tune's singer lifted 3 dB over the band and the band dipped 3 dB, the singers admitted before the group in front on
-a phone's four, the `?debug` sings line and the busy line's `room` mark, the runs and the looks; Gate S, room, passed
-at his listen, and merged (PR #699). The fourth slice, `harmony`, built 2026-12-16 on `feature/singer-harmony` (the
-plan's Tasks 60 to 65: the pin's `join` part, a fuller pass (a chorus pass whose first bar rates 67 or over), the main
-singer's harmony on it through the second chair's rule, the sweep's fuller-pass tally, the run and the look, the
-docs); Gate S, harmony, passed at his word, and merged (PR #700). The fifth and last slice, `counter`, built 2026-12-17
-on `feature/singer-counter` (the plan's Tasks 66 to 70: the counter-melody's rhythm and notes worked out from the tune
-(`counterOf`), its bars in the tune's octave (`counterBar`), the main singer's bar on a fuller pass of a song that drew
-it, the run and the look, every doc read against the code). **All five slices are built. Next: Gate S, counter (the
-listen, his), then the slice's PR, then Gate L, the twenty-minute listen on the three preset worlds with all five on
-`main`.**
-Stage 6 of [plan.md](plan.md),
-refined on 2026-12-10 as [the song's singer](../ideas/the-singer.md) and opened by its interview. Before it, the
-Highlight test: a freelancer highlighted in a chorus "still sounds like a loop", so the tune is the missing part.
+**Done — merged via PRs #694 and #695 (`feature/singer-tune`), #696 (`feature/singer-cast`), #699
+(`feature/singer-room`), #700 (`feature/singer-harmony`), #701 (`feature/singer-counter`) and #703
+(`feature/singer-room-by-count`), 2026-12-12 to 2026-12-17; Gate L passed the same last day. Moved to
+[the archive](archive/roadmap-archive.md#103-the-songs-singers-up-to-three-freelancers-sing-tunes-written-to-a-songs-chords).**
 
-Each song has up to three singers, the world's first three freelancers, made able to sing every note of their tunes
-by a guardrail at spawn and at loading (a singer dealt a slow Envelope pick keeps it but for its attack). Each song
-draws its casting: one voice, a separate chorus singer, or all three. The main singer is out for the whole song and
-sings the verse; the chorus and bridge singers come out for their own sections. A tune is a form drawn from a set (the
-sentence, question and answer, AABA, AABB and others), each letter one pass of its section's chords, drawn to fit the
-passes the section already has; it comes back as itself, developed. On the fuller choruses the singers join at times
-with a harmony or a counter-melody. The band makes room with notes, not volume. Nothing is saved and nothing is a
-control.
+### Open
 
-One item in slices, a listen at each: the tune maker with a sweep and a dev switch first, the stop point (if the
-preset worlds' chorus tunes are not tunes, the stage stops there); then the singers; then room and level; then the
-harmony; then the counter-melody; then the twenty-minute listen on the three preset worlds.
+- **Left as they are,** each his to raise again ([the spec's As built](../specs/THE_SINGER.md)):
+  - a tempo change across a hold edge under the room;
+  - the band's dip has no cap: eleven robots out is 13 dB, his to hear and strike by ear
+    ([the plan's Results](../tasks/THE_SINGER.md#gate-l)).
+- Roadmap [104](#104-the-pitch-walk-a-robots-melody-picks-its-pitches-by-rule-not-by-independent-draw), the pitch walk,
+  was raised beside this one and is its own item, an idea only.
 
 ## 104. The Pitch Walk: A Robot's Melody Picks Its Pitches by Rule, Not by Independent Draw
 

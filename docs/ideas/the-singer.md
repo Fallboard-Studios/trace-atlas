@@ -1,5 +1,10 @@
 # Idea: The song's singer — a line over the band
 
+**Shipped 2026-12-17 as roadmap
+[103](../todo/archive/roadmap-archive.md#103-the-songs-singers-up-to-three-freelancers-sing-tunes-written-to-a-songs-chords),
+now archived; where the build moved from this idea is in [the spec's As built](../specs/THE_SINGER.md). The status
+below is as it stood before the spec.**
+
 **Status: refined with Crawford in one `/idea-refine` session, 2026-12-10, and interviewed on 2026-12-11
 ([the intent](../intent/the-singer.md), roadmap
 [103](../todo/roadmap.md#103-the-songs-singers-up-to-three-freelancers-sing-tunes-written-to-a-songs-chords)).** The

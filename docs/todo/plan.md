@@ -15,7 +15,9 @@ Stage 3, how busy (roadmap
 [101](archive/roadmap-archive.md#101-the-catalogue-more-progressions-two-fade-endings-a-doubled-chorus-and-a-five-second-break)),
 on 2026-12-07, and Stage 5, the chord grammar (roadmap
 [102](archive/roadmap-archive.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own)), on
-2026-12-11, so Stage 6 is next. Stages 1 to 5 keep their numbers; the stages after the revamp moved down one on
+2026-12-11, and Stage 6, the song's singers (roadmap
+[103](archive/roadmap-archive.md#103-the-songs-singers-up-to-three-freelancers-sing-tunes-written-to-a-songs-chords)),
+on 2026-12-17, so Stage 7 is next. Stages 1 to 6 keep their numbers; the stages after the revamp moved down one on
 2026-12-07, when it went in, and again on 2026-12-10, when the singer went in after it.
 This file is an opinion, re-ordered whenever priorities move; the records it points at are [roadmap.md](roadmap.md)
 (phases) and [backlog.md](backlog.md) (smaller items), which since 2026-11-02 share one counter, so a number names one
@@ -30,21 +32,6 @@ Reading the stages: each one ends at a point where Crawford listens or looks bef
 below. A stage's own item that has no number yet takes one when its interview opens. The chord-progression revamp,
 Stage 5, and the song's singer, Stage 6, are the two ideas put in as stages since: his decisions of 2026-12-07 and
 2026-12-10.
-
-## Stage 6 — The song's singer
-
-- Roadmap [103](roadmap.md#103-the-songs-singers-up-to-three-freelancers-sing-tunes-written-to-a-songs-chords).
-  **The song's singers** — up to three freelancers sing tunes written to a song's chords: the main singer out for the
-  whole song on the verse, a chorus singer and a bridge singer out for their sections, cast per song, each tune a form
-  drawn from a set a pass to a letter, coming back developed, with harmonies and counter-melodies on the fuller
-  choruses at times. Refined 2026-12-10 as [the song's singer](../ideas/the-singer.md) and interviewed 2026-12-11
-  ([intent](../intent/the-singer.md)). Spec and plan written 2026-12-11; the `tune` slice built 2026-12-12 on
-  `feature/singer-tune`; Gate T, the tunes read and heard, closed 2026-12-13; the `cast` slice built 2026-12-15 on
-  `feature/singer-cast` and merged (PR #696); the `room` slice built 2026-12-15 on `feature/singer-room`, Gate S, room,
-  passed and merged (PR #699); the `harmony` slice built 2026-12-16 on `feature/singer-harmony`, Gate S, harmony,
-  passed and merged (PR #700); the `counter` slice built 2026-12-17 on `feature/singer-counter`. All five slices are
-  built; Gate S, counter (the listen), is next, then Gate L, the twenty-minute listen on the three preset worlds with
-  all five on `main`.
 
 ## Stage 7 — The line on the Deck
 
@@ -116,7 +103,7 @@ Stages 1 to 6 and 8 change what a seed plays, so they land before the preset lin
   [10](backlog.md#10-visuals-atmospheric-animations) **Fog, dust, precipitation**; robots that gather on screen for a
   section ([songs and sections](../ideas/songs-and-sections.md#not-doing-and-why)).
 - **New ideas** raised before launch are added here, in a line, without a number.
-- **Pitch choice:** roadmap [104](roadmap.md#104-the-pitch-walk-a-robots-melody-picks-its-pitches-by-rule-not-by-independent-draw) **The pitch walk** — logic so a melody's pitches are chosen by rule at load and sound less random (Crawford, 2026-12-17; an idea, not interviewed). Numbered at his word, ahead of the rule above. Not sequenced: built before launch it lands before the preset links like Stages 1 to 6 and 8; Gate L's listen says where the randomness is heard.
+- **Pitch choice:** roadmap [104](roadmap.md#104-the-pitch-walk-a-robots-melody-picks-its-pitches-by-rule-not-by-independent-draw) **The pitch walk** — logic so a melody's pitches are chosen by rule at load and sound less random (Crawford, 2026-12-17; an idea, not interviewed). Numbered at his word, ahead of the rule above. Not sequenced: built before launch it lands before the preset links like Stages 1 to 6 and 8; Gate L passed on 2026-12-17 with no word on where the randomness is heard, so that is his to say at its interview.
 
 ## Parked (not sequenced)
 

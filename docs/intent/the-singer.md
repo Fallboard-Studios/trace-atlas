@@ -1,5 +1,9 @@
 # Intent: The song's singers — up to three freelancers sing tunes written to a song's chords
 
+**Shipped 2026-12-17 as roadmap
+[103](../todo/archive/roadmap-archive.md#103-the-songs-singers-up-to-three-freelancers-sing-tunes-written-to-a-songs-chords),
+now archived; the spec's As built is where the build moved from this file.**
+
 Confirmed via `interview-me` on 2026-12-11 (nine questions, each guess confirmed or corrected, then the restate:
 "yes, write the intent file"). Ahead of a `spec-driven-development` pass. It is Stage 6 of [plan.md](../todo/plan.md)
 and roadmap [103](../todo/roadmap.md#103-the-songs-singers-up-to-three-freelancers-sing-tunes-written-to-a-songs-chords),
