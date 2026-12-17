@@ -418,7 +418,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   the sweep) are left as they are. `npm run lint` 0 errors (4 warnings in unrelated scenery files), `build:types`
   clean.
 
-- [ ] **Task 5: `chordOf`, `chordsOf` and `sectionOf` take the needs**
+- [x] **Task 5: `chordOf`, `chordsOf` and `sectionOf` take the needs**
 
   **Description:** `src/engine/songWalks.ts` (spec §1.6, "Through the builders"): `chordOf(role, key, colours, before?,
   draws?, back?, reserve?)` hands `reserve` to `voiceChord`; `chordsOf(written, colours, draws?, backs?, reserves?)`
@@ -432,17 +432,17 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   fifth argument is not taken.
 
   **Acceptance criteria:**
-  - [ ] Each chord gets the list at its place; a section with `reserves` absent is deep-equal to today's (§1.6).
-  - [ ] The cycle test "goes round again until the first chord comes back as it went in" (line 403) passes with a
+  - [x] Each chord gets the list at its place; a section with `reserves` absent is deep-equal to today's (§1.6).
+  - [x] The cycle test "goes round again until the first chord comes back as it went in" (line 403) passes with a
         reserve on the `V` alone, the `I` still settling as today; the never-settling fixture (line 418) still falls
         back to the first as with no chord before, its reserved slot laid in every round (§5.1).
-  - [ ] A connector's chords carry no `reserved` (a `joined` fixture).
+  - [x] A connector's chords carry no `reserved` (a `joined` fixture).
 
   **Mutants:** hand every chord `reserves[0]` (fails); drop the reserve on the cycle's second round (the settled first
   chord lacks it: fails); hand reserves to the connector (fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songForm.test.ts` passes (the file's songOf tests unchanged: no caller passes
+  - [x] `npx vitest run src/engine/songForm.test.ts` passes (the file's songOf tests unchanged: no caller passes
         reserves yet).
 
   **Dependencies:** Task 1.
@@ -450,6 +450,20 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   **Files:** `src/engine/songWalks.ts`, `src/engine/songForm.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-17), on `feature/pitch-walk-reserve`:** built as written. `chordOf`, `chordsOf` and `sectionOf` take
+  the reserve by place and hand it to `voiceChord`; the cycle keeps it fixed in every round, and `joinBetween` takes
+  none. RED first: 3 new tests under "a section s reserves reach its chords by place" failed before the change; the
+  parity test (absent and empty reserves) passes both ways, as a guard. A connector test ("lays no reserved slot in any
+  connector of any grid song") passes on the real code. Mutants: every chord given `reserves[0]` (2 tests fail); the
+  cycle's later rounds dropping the reserve (the "lays the I its reserved B" test fails); a reserve handed to connector
+  chords (the connector test fails, but by a throw: `voiceChord` rejects B on a connector chord, so the file fails to
+  load rather than an assertion). The criterion "a connector's chords carry no `reserved`" holds by construction, since
+  `joinBetween` takes no reserve; the connector test is its guard. Review: the first pass said CHANGES NEEDED (the
+  connector test; my lines over the 100-column width), both fixed; the second said APPROVE with nits, the F comment
+  fixed, the rest left (the parity test compares the new code with its absent case; the new describe repeats `LOW` and
+  `each`). Whole-file Prettier was not run: `songWalks.ts` already fails it at HEAD. `songForm.test.ts`: 379 of 379;
+  `npm run lint` 0 errors (4 warnings in unrelated files); `npm run build:types` clean.
 
 - [ ] **Task 6: `tunesFor(where, writtenByType)`; `songTunes` calls it**
 

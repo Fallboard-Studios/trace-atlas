@@ -304,6 +304,21 @@ describe('every chord through the recipe (CHORD_GRAMMAR Task 26)', () => {
     expect(opener.sections.some((s) => s.connector)).toBe(true);
   });
 
+  // Task 5 (THE_PITCH_WALK §1.6): a connector takes no reserve; its chords never carry `reserved`, in any grid song.
+  it('lays no reserved slot in any connector of any grid song (THE_PITCH_WALK §1.6, Task 5)', () => {
+    let connectors = 0;
+    for (const key of WORLD_KEYS) {
+      songsOf(key).forEach((song) => {
+        song.sections.forEach((section) => {
+          if (!section.connector) return;
+          connectors += 1;
+          section.chords.forEach((chord) => expect(chord).not.toHaveProperty('reserved'));
+        });
+      });
+    }
+    expect(connectors).toBeGreaterThan(0);
+  });
+
   // Task 34 (CHORD_GRAMMAR §1.9): the back slots lead from the chord before, each section's first chord from its own
   // last (the cycle) and each connector's first from the chord it leaves; kept and picked on their draws since Task
   // 38a; recomputed here and compared.
@@ -432,6 +447,51 @@ describe('a section s back slots led round its cycle (CHORD_GRAMMAR §1.9, Tasks
     const roles = ['ii7'];
     expect(backs(sectionFrom('verse', { written: { key: 'A', roles } }, 1, LOW))).toEqual(['A C# B']);
     expect(backs(sectionFrom('verse', { written: { key: 'A', roles }, backDraws: each(roles, [[0, 0], [0, 0], [0, 0]]) }, 1, LOW))).toEqual(['A C# B']);
+  });
+});
+
+// Task 5 (CHORD_GRAMMAR §1.6, THE_PITCH_WALK §1.6): sectionOf takes each chord's reserve by its place in the
+// progression, and chordsOf keeps the reserved slots fixed in every round of the cycle.
+describe('a section s reserves reach its chords by place (THE_PITCH_WALK §1.6, Task 5)', () => {
+  const LOW = { dial: 10, band: 'low' as DialBand };
+  /** Every chord's back draws alike: `draws`, once a role. */
+  const each = (roles: readonly string[], draws: BackDraws) => roles.map(() => draws);
+
+  it('lays the I its reserved B in slot 5, and the V takes none', () => {
+    const written = { key: 'C' as const, roles: ['I', 'V'] };
+    const section = sectionFrom('verse', { written }, 2, LOW, [[11], []]);
+    expect(section.chords[0].reserved).toEqual([5]);
+    expect(backOf(section.chords[0]).split(' ')[0]).toBe('B');
+    expect(section.chords[1].reserved).toBeUndefined();
+  });
+
+  it('a section with no reserves, absent or empty, is deep-equal to the section with none passed', () => {
+    const roles = ['I', 'V'];
+    const plain = sectionFrom('verse', { written: { key: 'C', roles } }, 2, LOW);
+    expect(sectionFrom('verse', { written: { key: 'C', roles } }, 2, LOW, [[], []])).toEqual(plain);
+  });
+
+  it('a reserve on the V alone leaves the I settling as today, led from the V it leads to', () => {
+    // The cycle of the I V fixture above at one colour, its draws the same; the V alone reserves F, key C's degree 4 (a
+    // passing tone the V's back slots may play, not one of G major's notes).
+    const draws: BackDraws = [[0.9, 0], [0, 0], [0, 0]];
+    const roles = ['I', 'V'];
+    const written = { key: 'C' as const, roles };
+    const section = sectionFrom('verse', { written, backDraws: each(roles, draws) }, 2, LOW, [[], [5]]);
+    expect(section.chords[0].reserved).toBeUndefined();
+    expect(section.chords[1].reserved).toEqual([5]);
+    expect(backOf(section.chords[1]).split(' ')[0]).toBe('F');
+    expect(section.chords[0].notes).toEqual(voiceChord('I', 'C', 1, section.chords[1], undefined, draws).notes);
+  });
+
+  it('a cycle that never settles falls back to its first, voiced with no chord before, reserve laid', () => {
+    // The fixture above that never comes back as it went in: the I, reserving B, is still voiced as with no chord before.
+    const draws: BackDraws = [[0, 0.99], [0, 0.99], [0, 0.99]];
+    const roles = ['I', 'V', 'bVII', 'IV'];
+    const written = { key: 'C' as const, roles };
+    const section = sectionFrom('verse', { written, backDraws: each(roles, draws) }, 2, LOW, [[11], [], [], []]);
+    expect(section.chords[0].reserved).toEqual([5]);
+    expect(section.chords[0].notes).toEqual(voiceChord('I', 'C', 1, undefined, undefined, draws, [11]).notes);
   });
 });
 
