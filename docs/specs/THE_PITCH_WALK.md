@@ -295,8 +295,9 @@ The rule in one line (Q1, his): **a chord's back slots play the notes its song's
 picked as today.**
 
 - **What a chord needs.** `tuneNeeds(tune, written, colours, letters)` (new, `tuneMaker.ts`): for each chord of
-  `written`, the pitch classes the ideas named by `letters` sound on it (their notes and both landings) that are not
-  among the chord's front tones at `colours` (the recipe's five at two, four at one), in order up from the root. Every
+  `written`, the pitch classes the ideas named by `letters` sound on it (their core notes, and each between note's
+  step-scale note) that are not among the chord's front tones at `colours` (the recipe's five at two, four at one), in
+  order up from the root. The landings are core tones, always front, so they never add a need. Every
   one is a note of the chord's step scale (§1.3), and there are at most three: a step scale has seven notes, the front
   holds four of them at the least, and a sus's six less four is two. So the three back slots always hold them.
 - **`voiceChord(role, key, colours, before?, order?, back?, reserve?)`:** `reserve` is the chord's needs. `backSlots`
