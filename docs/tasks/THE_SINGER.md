@@ -3304,14 +3304,17 @@ From `main` once slice 4 is on it.
   every guardrail stand as written; `.github/copilot-instructions.md` is untouched.
 
 ### Checkpoint K = Gate S, counter: an answer, not a fight (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] The sweep rerun on the branch's last commit.
-- [ ] **The listen (Ear),** on Kryndara and one other preset, with `pin=cast:two,join:counter` and without. **It
-      judges** (spec §5.4): the counter-melody answers the tune and does not fight it.
-- [ ] What he moves is a strike made on the branch before its PR, named in Results under "Gate S, counter". If the
+- [x] `npm run build:types`, `npm run lint`, `npm run build` clean; `npm test` passes every test (17,048) but exits 1
+      on the two `onTaskUpdate` timeout errors (open since 2026-12-04), so not "clean" by exit code.
+- [x] The sweep rerun on the branch's last commit.
+- [x] **The listen (Ear),** on Kryndara and one other preset, with `pin=cast:two,join:counter` and without. **It
+      judges** (spec §5.4): the counter-melody answers the tune and does not fight it. His word: "I listened and am
+      happy with the current sound" (presets and pin not named in his word).
+- [x] What he moves is a strike made on the branch before its PR, named in Results under "Gate S, counter". If the
       counter-melody does not pass after the strikes, what becomes of the slice is his: the four before it stand
-      without it, and a song that drew `counter` then adds nothing, as it does before this slice.
-- [ ] Reviewed with Crawford: his words in Results; his word on Task 71; his PR; merge.
+      without it, and a song that drew `counter` then adds nothing, as it does before this slice. (No strike at K.)
+- [x] Reviewed with Crawford: his words in Results; his word on Task 71 (lines 1 and 2). Checkpoint K marked done on
+      his word, 2026-12-17; the PR and the merge are his.
 
 ---
 
@@ -4312,6 +4315,27 @@ start-only tests could not: the counter-melody crossed the tune while holding a 
 
 Gates after the fixes: `npm run build:types` and `npm run lint` clean, the tune, song-singer, HUD and sweep tests pass.
 The cost pair, the browser look and the ear are Checkpoint K's, on the branch as it now stands.
+
+**Checkpoint K (2026-12-17), on `9bf30289`, `feature/singer-counter`.**
+
+- **Gates.** `npm run build:types` clean. `npm run lint` clean (0 errors, the same 4 warnings). `npm run build` clean (the
+  two dynamic-import notes and the chunk-size note, as before). `npm test`: **395 files and 17,048 tests passed, 1
+  skipped, twice (once with type-check and lint running beside it, once alone)**, and each run still exits 1 on **two
+  unhandled "Timeout calling `onTaskUpdate`" errors** (the vitest worker's RPC, no test failing): the error recorded
+  on 2026-12-04 at 8 workers, still open and not chased. So the suite's exit code is not clean; every test is.
+- **The sweep rerun** (`npm run sketch:tunes`, exit 0): 103 worlds, 458 songs, 1,035 tunes, 2,070 ideas; 155 checks
+  failed (window 79, step 76); added parts none 150, harmony 202, counter 106; **the same as Task 69's run, to the
+  digit**, as the fixes after it touch the counter-melody's bars and the singers' levels and the sweep reads the tunes.
+  Fuller passes that carry a counter-melody, now printed by the sweep itself (review item 4): **250 of the 1,443 fuller
+  passes, in 102 of 901 choruses (11.3 %)**, the same as the throwaway harness counted; the harmony's 441 in 169. The
+  sweep's own cost tables ran in both environments (a song's three tunes 496 to 505 µs; the measure's read with no pin
+  50 to 56 µs, a machine a little slower than at Task 69's 32 µs; a step with a sung bar not over the noise).
+- **The listen (Ear), his word:** "I listened and am happy with the current sound." That is the current sound: the
+  counter-melody bounded and folded up out of the bass (item 2), the added part read in front, off the room's dip, and
+  given half the singer's lift (items 7 to 9). **No strike is made at Checkpoint K**: nothing is moved on the branch
+  after the review's fixes. The record does not name the presets or the pin he heard it under; the plan's own ask was
+  Kryndara and one other, with `pin=cast:two,join:counter` and without, and he is the one who knows what was heard.
+  The counter-melody passes, so the slice stands with its four before it.
 
 ## Risks and Mitigations
 
