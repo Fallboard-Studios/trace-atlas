@@ -612,8 +612,9 @@ form's side of it.
   laid and hands it to `laySingers` for each section it returns (the ending, borrower and normal paths alike; the gap
   lays none). It is worked out from the roster as it stands then; nothing of it is saved.
 - **The singers' spells beside the groups'.** A laid section has `singers` (`LaidSection.singers`, each a `LaidSinger`:
-  the robot's `id`, its `cast`, its spell's `from` and `to`, and `sings` where it is cast for the section's tune), plain
-  JSON like the groups. The main singer has a spell for the whole of every section; the chorus singer for each section
+  the robot's `id`, its `cast`, its spell's `from` and `to`, `sings` where it is cast for the section's tune, and on the
+  main singer of a song cast two or three `adds`, the part its song adds on its fuller chorus passes: `harmony` or
+  `counter`, absent where the song drew none), plain JSON like the groups. The main singer has a spell for the whole of every section; the chorus singer for each section
   whose players are the chorus's (a borrower's resolved as `CAST_ROWS` names them), the bridge singer for the bridge's;
   nobody in the break. A spell runs the section's whole length, except under a thinning fade, where the tune's singer
   stays to the last bar and any other leaves with the first group to go, or halfway through where the group in front
@@ -1013,8 +1014,9 @@ from the tick, the engine (`sectionOn` and the chord in `stepNotes`), the start 
   in only on a fuller pass (a chorus pass whose first bar rates 67 or over), so open a world on a chorus that reaches
   it (`?seed=kr1nd4ra&x=12&y=68&debug&pin=section:3,cast:two,join:harmony`: the sings line reads `harmony` on its
   second and third passes). It is ignored beside a good `sing` (one voice), and `pinFaults` names a `join` that is none
-  of the three. `join:counter` forces a part nothing sings yet. The pin reaches the sung bars on `SungWorld.pin`, handed
-  by the engine's measure read and the sings line.
+  of the three. `join:counter` forces a part nothing sings yet. The pin reaches the sung bars
+  through the casting: `laySingers` lays the part on the main singer (`LaidSinger.adds`), and the engine's measure read
+  and the sings line read it there.
 - **`?debug` prints the world's songs to the console when it starts** (`songListing(env)`, the dev server only; Task
   40a): a header (`songs of 12:68 at 89 BPM, hold 2 · opens on song 0, section 1`), then every song from the opener to
   the setlist's last (a song past it plays a setlist song again, and the header names which: `opens on song 9 (song 1
@@ -1084,7 +1086,7 @@ the line reads the pinned song: a pinned ending or doubling is marked after the 
 ask for it has no pin mark. A tailed line runs past the overlay's 52 columns and wraps.
 
 The chord line under it (roadmap 101; its form since roadmap 102, the spec's §1.14) names the chord playing, read from
-the laid section as `chordAt` reads it (`chordPlaceIn`, which `chordInSection` reads): its place in the section's chords, the section's type and
+the laid section as `chordAt` reads it (`chordPlaceIn`, in `tuneBars.ts`, which `chordInSection` and the tune's and the harmony's bars read): its place in the section's chords, the section's type and
 key, the chord's role and name and its eight notes, so a correction by ear can be matched to what is on screen:
 
 ```

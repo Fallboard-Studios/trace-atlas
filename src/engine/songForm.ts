@@ -50,6 +50,7 @@ import {
 import { backDraws, chordOf, joined, orderDraws, passChoices, sectionOf, walksFor, wholeBetween } from './songWalks';
 import type { DialReading, SongWhere } from './songWalks';
 import { castingOf, dealtRoster, laySingers } from './songSingers';
+import { chordPlaceIn } from './tuneBars';
 import type { Robot } from '../types/Robot';
 import type {
   BuiltChord,
@@ -860,14 +861,6 @@ const playing = (chord: BuiltChord): BuiltChord => ({ ...chord, notes: [...chord
  */
 export function chordInSection(section: SongSection, laid: Pick<LaidSection, 'start' | 'hold'>, measure: number): BuiltChord {
   return playing(section.chords[chordPlaceIn(section, laid, measure)]);
-}
-
-/** The place in `section`'s chords of the chord chordInSection reads at `measure` (0 its first): what the HUD's chord
- *  line counts from. */
-export function chordPlaceIn(section: Pick<SongSection, 'chords'>, laid: Pick<LaidSection, 'start' | 'hold'>, measure: number): number {
-  const { start, hold } = laid;
-  // Before the section's first bar, its first chord.
-  return Math.floor(Math.max(0, measure - start) / hold) % section.chords.length;
 }
 
 /**

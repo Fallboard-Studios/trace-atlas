@@ -796,7 +796,9 @@ it, busier over it, on the pass's own counts from `tuneChanges`, never the singe
   `tuneSingerOf(casting, song, index)` reads the table: an intro's tune is the main singer's, an outro's is whoever sang
   the section before it, the other types have none.
 - **Laid beside the groups.** `laySingers` gives each section its `singers` (`LaidSection.singers`, a `LaidSinger`: `id`,
-  `cast`, `from`, `to` and `sings` on the one cast for the section's tune). The main singer has a spell for the whole of
+  `cast`, `from`, `to`, `sings` on the one cast for the section's tune and, on the main singer of a song cast two or
+  three, `adds`: the part its song adds on its fuller passes, `harmony` or `counter`, laid from the casting so no reader
+  draws it again). The main singer has a spell for the whole of
   every section of the song. The chorus singer has one for each section whose players are the chorus's (each chorus,
   the ending chorus, a connector or outro that borrows them: `CAST_ROWS` resolves a borrower as `castOf` does), the
   bridge singer for the bridge and what borrows its players. Nobody has one in the break. Under a thinning fade the
@@ -887,11 +889,10 @@ sings the chorus singer's tune alongside it. Nothing new is written: it is the s
   in any section that is no chorus (a verse, a bridge, an intro, an outro, a connector), in the gap and outside the
   section's bars.
 - **Who, and when.** `singerPartOn` answers `harmony` for the **main singer** on a bar where another singer sings the
-  tune, the bar is in a fuller pass and the song's added part is a harmony: what its casting drew (`join`), or what
-  the pin forces ([`join:`](#under-the-switch); `castingOf` is read for the world's key and place alone, with no roster:
-  the draw is taken whatever the roster holds). A song cast `one` has no other singer on its chorus and adds nothing; a
-  song that drew `none` or `counter` adds nothing; and on any other pass of the chorus the main singer plays its own
-  melody as before.
+  tune, the bar is in a fuller pass and the song's added part is a harmony: the singer's `adds`, which `laySingers` lays
+  from the casting, what it drew (`join`) or what the pin forces ([`join:`](#under-the-switch)). A song cast `one` has
+  no other singer on its chorus and lays no `adds`; a song that drew `none` lays none; one that drew `counter` lays it
+  and adds nothing yet; and on any other pass of the chorus the main singer plays its own melody as before.
 - **What it plays.** `sungBarsOn` gives the main singer `chairEvents(chord.notes, tuneBar, 'second',
   seatChair(worldKey, mainId), TUNE_OCTAVES, TUNE_OCTAVES, chord.tones)`: the bar the tune's singer sings on the
   measure (developed by the group in front's fullness, at that singer's floor), each note moved two rungs from the

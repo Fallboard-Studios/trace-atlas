@@ -3001,6 +3001,17 @@ From `main` once slice 3 is on it.
   yet partly ran: fixed) and approved on its second, with three nits: long lines in the new text (left: the files
   already run past 120), the singular `fuller pass` form (fixed), and the ticks (this).
 
+  **Review of Tasks 60 to 65 (2026-12-16), acted on, uncommitted:** the added part is laid, not read again:
+  `LaidSinger.adds` (`harmony` or `counter`) is set by `laySingers` on the main singer of a song cast two or three
+  that drew a part (or whose pin forces one), so `singerPartOn` reads it off the laid singer, `SungWorld.pin` and the
+  pin handed in by `sungOnMeasure` and `sungWorldOf` are gone, and the `castingOf` call with an empty roster at read
+  time (Task 62's note above) with them. `chordPlaceIn` moved from `songForm.ts` to `tuneBars.ts` so `tuneBarOn` and
+  the harmony's bar count the chord as `chordInSection` does, once; the Task 62 tests read the chord through
+  `chordInSection`. The sweep's tally gains the fuller passes that carry a harmony (`withHarmony`, `harmony`). Task 62
+  and 63's two `hudLines` tests are one; the constant's own test is cut (the boundary tests pin 67). Left, for him: the
+  main singer's composition controls on a fuller pass are not dimmed (`useIsSinging` reads `sings` alone), a decision
+  the spec does not record (Q15 says "while it sings a tune").
+
 ### Checkpoint J = Gate S, harmony: with the tune (stop)
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
 - [ ] The sweep rerun on the branch's last commit; the fuller-pass tally put to him.
@@ -3976,9 +3987,10 @@ the digit**, so the slice moved nothing the sweep counted before it).
 **The tally.** `Fuller passes, laid at 100 BPM: 573 of 901 choruses have one (63.6 %); 1443 of 2665 chorus passes are
 fuller.` **Well over one chorus in ten, so nothing is put to him on rarity.** It counts every chorus, including those
 of songs cast `one` or that drew `none` or `counter`, which add no harmony: the share of choruses that are fuller
-*and* carry a harmony is smaller (a song is cast two or three in 212 + 111 of 458, drew `harmony` in 202 of 458) and
-**is not worked out by the run**; the chorus lines of `tune-sweep.md` carry both facts (`fuller passes 2, 3 of 3 ·
-harmony`), so his to read there.
+*and* carry a harmony is smaller (a song is cast two or three in 212 + 111 of 458, drew `harmony` in 202 of 458). The
+run did not work it out; the review of Tasks 60 to 65 added the line, and a rerun gives `Fuller passes that carry a
+harmony: 441 of the 1443 fuller passes, in 169 of 901 choruses (18.8 %).` **Still well over one in ten**, so nothing is
+put to him on rarity; the chorus lines of `tune-sweep.md` carry both facts (`fuller passes 2, 3 of 3 · harmony`).
 
 **The cost pair** (`npm run sketch:tunes`, node then jsdom, Kryndara's opener, 4,480 reads a row; **this machine was
 about twice as slow as at Gate S, room**: the same no-pin read is 58.9 µs here against 25.0 there, so the pairs below

@@ -1172,14 +1172,13 @@ describe("the tune's singer: its lift and the room the others give it (Task 53)"
   });
 
   it("the main singer on a harmony is not the tune's singer: the chorus singer has the lift, the main singer its floor lift alone (Task 62)", async () => {
-    const debug = await import('../utils/debugParams');
-    vi.spyOn(debug, 'getSongPin').mockReturnValue({ progressions: {}, join: 'harmony' });
     const main = robot('m', SINGER);
     const chorus = robot('s', SINGER);
     const other = robot('o', OTHER);
-    // The main singer is laid first, as laySingers lays it, and has a bar of its own: the harmony, on this fuller pass.
+    // The main singer is laid first, as laySingers lays it, with the harmony its song adds, and has a bar of its own on
+    // this fuller pass.
     const singers = [
-      { id: 'm', cast: 'main', from: FROM, to: TO },
+      { id: 'm', cast: 'main', from: FROM, to: TO, adds: 'harmony' },
       { id: 's', cast: 'chorus', from: FROM, to: TO, sings: true },
     ];
     const { buses, at, builtAt } = await setUpSection([main, chorus, other], songWith([group(['o'], FROM, TO)], FROM, 32, { index: CHORUS, map: [90, 90], singers }));

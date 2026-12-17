@@ -55,7 +55,15 @@ export interface TuneTallies {
     nobody: number;
     joins: Record<TuneSweepCasting['join'], number>;
   };
-  fuller: { choruses: number; withFuller: number; fuller: number; passes: number };
+  fuller: {
+    choruses: number;
+    withFuller: number;
+    fuller: number;
+    passes: number;
+    /** The choruses with a fuller pass whose song adds a harmony, and those fuller passes: how often the part is heard. */
+    withHarmony: number;
+    harmony: number;
+  };
 }
 
 const zeros = <K extends string>(keys: readonly K[]) =>
@@ -120,13 +128,17 @@ export function tuneTallies(worlds: readonly TuneSweepWorld[]): TuneTallies {
     else casting.sung[row.kind]++;
     casting.joins[row.join]++;
   }
-  const fuller = { choruses: 0, withFuller: 0, fuller: 0, passes: 0 };
+  const fuller = { choruses: 0, withFuller: 0, fuller: 0, passes: 0, withHarmony: 0, harmony: 0 };
   for (const line of lines) {
     if (!line.fuller) continue;
     fuller.choruses++;
     if (line.fuller.passes.length > 0) fuller.withFuller++;
     fuller.fuller += line.fuller.passes.length;
     fuller.passes += line.fuller.of;
+    if (line.fuller.part === 'harmony' && line.fuller.passes.length > 0) {
+      fuller.withHarmony++;
+      fuller.harmony += line.fuller.passes.length;
+    }
   }
   const bySection = { marked: 0, filled: 0 };
   for (const line of lines) {
@@ -404,6 +416,10 @@ function tallyLines(tallies: TuneTallies): string[] {
           `Fuller passes, laid at ${SWEEP_BPM} BPM: ${fuller.withFuller} of ${fuller.choruses} choruses have one ` +
             `(${((fuller.withFuller / fuller.choruses) * 100).toFixed(1)} %); ` +
             `${fuller.fuller} of ${fuller.passes} chorus passes are fuller.`,
+          // The part is heard only where the song adds one and two voices sing: this is how often a harmony is.
+          `Fuller passes that carry a harmony: ${fuller.harmony} of the ${fuller.fuller} fuller passes, ` +
+            `in ${fuller.withHarmony} of ${fuller.choruses} choruses ` +
+            `(${((fuller.withHarmony / fuller.choruses) * 100).toFixed(1)} %).`,
         ];
   return [
     '## Tallies',

@@ -1031,7 +1031,7 @@ function sungOnMeasure(
     id: robot.id,
     floor: developmentOptionsOf(robot, bpmTop).floor,
   }));
-  const bars = sungBarsOn({ worldKey: world.worldKey, place, song, pin: getSongPin() }, at.section, measure, parts, roster, seats);
+  const bars = sungBarsOn({ worldKey: world.worldKey, place, song }, at.section, measure, parts, roster, seats);
   if (bars.size === 0) return NO_SUNG;
   const sung = new Map<string, SungBar>();
   bars.forEach((events, robotId) => sung.set(robotId, sungBarOf(robotId, events, JSON.stringify(events))));

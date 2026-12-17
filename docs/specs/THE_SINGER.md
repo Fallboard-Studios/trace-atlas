@@ -1384,7 +1384,7 @@ register rule is built as written even though the tune no longer needs it.
 | The groups dealt without the singers | `dealtRoster(roster, casting)`; the tune's cast `tuneSingerOf(casting, song, index)`; `tuneTypeOf`, private, mirrors `sectionTune`'s conditions from the song alone (`laySingers` has no world) |
 | `spellOf`, `outOn` read the singers | Both take `{ groups, singers? }`, so a fixture of groups alone reads; `partsAt` gives a singer out on the bar a part (`singerPartsOn`) |
 | A singer's part on a bar | `singerPartOn(world, laid, measure, singer)`, `tune` where it `sings` and `own` else; `harmony` and `counter` are in the type and never returned yet (the harmony is, since Task 62: see "The `harmony` slice") |
-| `sungBarsOn(world, laid, measure, roster, pin)` | `sungBarsOn(world, laid, measure, parts, roster, seats?)`: no pin (the laid section's singers decide, and the pin only decides who they are in `castingOf`; since Task 62 `SungWorld.pin` carries it, for the part a song adds); `parts` the measure's, `seats` the fallback's |
+| `sungBarsOn(world, laid, measure, roster, pin)` | `sungBarsOn(world, laid, measure, parts, roster, seats?)`: no pin (the laid section's singers decide, and the pin only decides who they are and the part they add, in `castingOf` and `laySingers`: `LaidSinger.adds`); `parts` the measure's, `seats` the fallback's |
 | The pin's `cast` part | `pinnedCast` in `songPin.ts` beside `pinnedSinger`; `cast` is read, never a part the world opens on; `join` is the `harmony` slice's |
 | The song start carries the singers | `StartSinger` (a laid singer with its robot as a roster index), `generateSongStart`, `songStartState` |
 | `useIsSinging(robotId)` | As drafted; a robot that is both a chair and a singer shows the singer's note alone |
@@ -1494,9 +1494,10 @@ and the runs are in [the plan's Results](../tasks/THE_SINGER.md#gate-s-harmony).
 |---|---|
 | The pin's `join` part | `SongPin.join`, `PLACE_PARTS` gains `join` (read, never a part the world opens on); `pinnedJoin` in `songPin.ts` beside `pinnedCast`, read by `pinFaults` and `castingOf` alike |
 | A fuller pass | `isFullerPass(song, laid, measure)` in `songSingers.ts`, `FULLER_FROM_RATING = 67` in `constants/index.ts`; counted as `tuneBarOn` counts a pass (`passIndexOn`), read on the pass's first bar (`ratingAt`) |
-| The harmony's part | `singerPartOn` returns `harmony`; `SungWorld` gains `pin?`, handed in by the engine's `sungOnMeasure` and by the sings line (`sungWorldOf`), so the pin's `join` reaches the part |
+| The harmony's part | `singerPartOn` returns `harmony` for a singer laid with `adds: 'harmony'` (`LaidSinger.adds`, laid by `laySingers` on the main singer of a song cast two or three from the casting's `join`, so the pin's `join` reaches it through `castingOf` and no reader draws it again) |
 | The harmony's bar | In `sungBarsOn`: `chairEvents(chord.notes, the tune singer's bar, 'second', seatChair(worldKey, mainId), TUNE_OCTAVES, TUNE_OCTAVES, chord.tones)`; no function of its own |
-| The sweep's tally | `TuneSweepFuller { of, passes, part }` on a chorus's line of a sweep handed a roster; `laidSongs` lays each world on its roster at `SWEEP_BPM`; `TuneTallies.fuller` |
+| The sweep's tally | `TuneSweepFuller { of, passes, part }` on a chorus's line of a sweep handed a roster; `laidSongs` lays each world on its roster at `SWEEP_BPM`; `TuneTallies.fuller` (with `withHarmony` and `harmony`: the choruses and fuller passes that carry a harmony) |
+| The chord of a measure, counted once | `chordPlaceIn` in `tuneBars.ts` (it was `songForm.ts`'s): `chordInSection`, the HUD, `tuneBarOn` and the harmony's bar all read it |
 
 **The rules, as built.**
 

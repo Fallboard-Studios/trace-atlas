@@ -15,7 +15,7 @@ import {
   TUNE_WINDOW,
 } from '../constants';
 import type { MelodyEvent, NoteDuration } from '../types/Robot';
-import type { SongSection, Written } from '../types/song';
+import type { LaidSection, SongSection, Written } from '../types/song';
 
 // ========================================
 // READ ON A SECTION'S CHORDS (spec §1.6)
@@ -300,6 +300,22 @@ function inRange(
 // ========================================
 // IN BARS (spec §1.3, §1.6)
 // ========================================
+
+/**
+ * The place in `section`'s chords of the chord `measure` plays (0 its first): chord floor((measure − the section's first
+ * bar) ÷ its hold) of its chords, round and round, so every section starts on its first chord and a pass starts it
+ * again; before its first bar, its first chord. The hold is the one the section was laid at. The one count chordAt, the
+ * HUD's chord line, the tune's bar and the harmony's bar all take their chord from (songForm.ts's chordInSection reads
+ * it; it lives here so songSingers.ts, which songForm.ts imports, can too).
+ */
+export function chordPlaceIn(
+  section: Pick<SongSection, 'chords'>,
+  laid: Pick<LaidSection, 'start' | 'hold'>,
+  measure: number
+): number {
+  // Before the section's first bar, its first chord.
+  return Math.floor(Math.max(0, measure - laid.start) / laid.hold) % section.chords.length;
+}
 
 /** Where a bar sits in its section: chord `chord`'s bar `bar` (0 to hold − 1), at the section's hold. */
 export interface TuneAt {

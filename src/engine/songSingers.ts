@@ -13,7 +13,7 @@ import { groupsOutOn, partsAt, type Part } from './sectionGroups';
 import { placeName, ratingAt } from './songMap';
 import { pinnedCast, pinnedJoin, pinnedSinger } from './songPin';
 import type { CastRobot } from './songForm';
-import { tuneBar, tuneChanges } from './tuneBars';
+import { chordPlaceIn, tuneBar, tuneChanges } from './tuneBars';
 import type { TuneSection, TuneSinger } from './tuneBars';
 import { formFor, relanded, writeTune } from './tuneMaker';
 import type { Tune } from './tuneMaker';
@@ -177,9 +177,7 @@ export function tuneBarOn(
 ): MelodyEvent[] {
   const letter = passLetterOn(sung, section, laid, measure);
   if (!letter) return [];
-  const bar = measure - laid.start;
-  const chords = section.chords.length;
-  const at = { chord: Math.floor(bar / laid.hold) % chords, bar: bar % laid.hold, hold: laid.hold };
+  const at = { chord: chordPlaceIn(section, laid, measure), bar: (measure - laid.start) % laid.hold, hold: laid.hold };
   return tuneBar(sung.tune, letter, section, at, singer);
 }
 
@@ -232,9 +230,6 @@ export interface SungWorld {
   worldKey: string;
   place: number;
   song: Song;
-  /** The developer's `?pin=`, which can force the part a song adds on its fuller choruses (`join:`; Task 60). None reads
-   *  the part the song drew. */
-  pin?: SongPin | null;
 }
 
 /** A robot of the roster as the sung bars read it: its id and its development floor. */
@@ -248,10 +243,11 @@ export type SingerPart = 'tune' | 'harmony' | 'counter' | 'own';
 
 /**
  * What the laid `singer` plays on `measure` of `laid`, in `world` (spec §1.12's table): `tune` where it `sings`;
- * `harmony` for the main singer on a fuller pass (isFullerPass) of a chorus another singer sings, in a song whose added
- * part is a harmony (what it drew, or what the pin's `join` forces; spec §1.17); else `own`. A song cast `one` has no
- * other singer on its chorus, so adds nothing, and a song that drew `none` or `counter` adds nothing (the counter-melody
- * arrives with its slice). `laid` is read whole: the pass is counted from its first bar and its map.
+ * `harmony` for a singer laid to add one (`adds`, laid by laySingers from the casting: what the song drew or what the
+ * pin's `join` forces) on a fuller pass (isFullerPass) of a chorus another singer sings (spec §1.17); else `own`. A song
+ * cast `one` has no other singer on its chorus, so lays no `adds`, and neither does a song that drew `none`; one that
+ * drew `counter` lays it, and adds nothing until the counter-melody arrives with its slice. `laid` is read whole: the
+ * pass is counted from its first bar and its map.
  */
 export function singerPartOn(
   world: SungWorld,
@@ -263,13 +259,7 @@ export function singerPartOn(
   const tuned = laid.singers.some(
     (other) => other.sings === true && other.id !== singer.id && measure >= other.from && measure <= other.to
   );
-  // The pin's `join` stands in for the second draw, the casting as drawn: the roster does not move either.
-  const onHarmony =
-    singer.cast === 'main' &&
-    tuned &&
-    isFullerPass(world.song, laid, measure) &&
-    castingOf(world.worldKey, world.place, [], world.pin).join === 'harmony';
-  return onHarmony ? 'harmony' : 'own';
+  return singer.adds === 'harmony' && tuned && isFullerPass(world.song, laid, measure) ? 'harmony' : 'own';
 }
 
 /** The sixteenth a sung bar's note must still be sounding on (spec §1.15): the ninth, the bar's second half. */
@@ -319,10 +309,11 @@ const NO_SEATS: ReadonlyMap<string, Seat> = new Map();
  * not the singer's Max Intensity): as written at FULLNESS_AS_WRITTEN, calmer under it and busier over it. An empty bar
  * where the tune rests. A singer on its own melody has none; nor has a robot not laid as a singer, a singer outside its
  * spell, a section that sings nothing or the gap. Reads the laid section's singers: the pin only decides, once a song
- * is laid, who they are (castingOf), and the part a song adds on its fuller choruses (`world.pin`).
+ * is laid, who they are and the part they add (castingOf, laySingers).
  *
  * The main singer on a harmony (singerPartOn; spec §1.17) has the harmony's bar: the tune's bar as the singer that sings
- * it sings it on the measure (the same bar as above, developed by its own part and floor), moved by chairEvents at the
+ * it sings it on the measure (the same bar as above, developed by the tune singer's part and floor, not the main
+ * singer's, which is only checked to be out and in the roster), moved by chairEvents at the
  * role `second` with the main singer's own seeded chair (seatChair), both in TUNE_OCTAVES and along the chord's chord
  * tones, so every note starts and ends with the tune's and where the tune rests the harmony rests. Nothing new is
  * written. With no bar for the tune (its singer has no part or no place in the roster) there is none, and the main
@@ -380,7 +371,7 @@ export function sungBarsOn(
   const tuneSinger = laid.singers.find((singer) => singer.sings === true && measure >= singer.from && measure <= singer.to);
   const tune = tuneSinger && bars.get(tuneSinger.id);
   if (tune && harmonies.length > 0) {
-    const chord = section.chords[Math.floor((measure - laid.start) / laid.hold) % section.chords.length];
+    const chord = section.chords[chordPlaceIn(section, laid, measure)];
     for (const id of harmonies) {
       if (!parts.has(id) || !roster.some((r) => r.id === id)) continue;
       bars.set(id, chairEvents(chord.notes, tune, 'second', seatChair(world.worldKey, id), TUNE_OCTAVES, TUNE_OCTAVES, chord.tones));
@@ -573,7 +564,16 @@ export function laySingers(
     const tunes = cast === tuneSinger;
     const to = thin && !tunes ? leaveBy(laid) : laid.start + laid.bars - 1;
     const sings = singsTune && tunes;
-    out.push({ id, cast, from: laid.start, to, ...(sings ? { sings: true as const } : {}) });
+    // A song cast one has no other voice to add to; a song that drew none adds nothing.
+    const adds = cast === 'main' && casting.kind !== 'one' && casting.join !== 'none' ? casting.join : undefined;
+    out.push({
+      id,
+      cast,
+      from: laid.start,
+      to,
+      ...(sings ? { sings: true as const } : {}),
+      ...(adds ? { adds } : {}),
+    });
   }
   return out;
 }

@@ -272,8 +272,9 @@ sections
   cast `one` or drew `none`. The sweep lays each song on its world's roster at the chord sweep's tempo (`SWEEP_BPM`,
   100), because a rating is read off a laid section, and `isFullerPass` reads it as the engine does. The tallies gain one
   line: `Fuller passes, laid at 100 BPM: 573 of 901 choruses have one (63.6 %); 1443 of 2665 chorus passes are fuller.`
-  It counts every chorus, including those of songs that add no harmony, so the share that is fuller *and* carries a
-  harmony is smaller; read it off the chorus lines (`fuller passes … · harmony`). The sweep's tempo is not a live
+  It counts every chorus, including those of songs that add no harmony, so the next line gives the share that is
+  fuller *and* carries a harmony: `Fuller passes that carry a harmony: 441 of the 1443 fuller passes, in 169 of 901
+  choruses (18.8 %).` (the chorus lines say which: `fuller passes … · harmony`). The sweep's tempo is not a live
   world's (Kryndara plays at 89), so the live passes can differ from the sweep's; the sings line is the check.
 - **## Checks:** eleven, a line a failure: its world, song, then the tune's type and idea or the section, then the
   chord, the check and what failed (`-200:-200 · song 2 · chorus B · chord 0 · step: A5 is a move of 3 rungs`), or

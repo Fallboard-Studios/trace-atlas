@@ -12,7 +12,7 @@ import type { DiagInfo, DiagSnapshot } from '../../engine/audioDiagnostics';
 import { chordAt, openSong, songOf, stepSong } from '../../engine/songForm';
 import { outOn, songShareOn } from '../../engine/sectionGroups';
 import { parseWritten } from '../../engine/chordWalk';
-import { castingOf, isSungBar, sectionTune } from '../../engine/songSingers';
+import { isSungBar, sectionTune } from '../../engine/songSingers';
 import { worldKeyOf } from '../../utils/worldKey';
 import type { LaidGroup, LaidSection, SongPin, SongSection, SongState } from '../../types/song';
 
@@ -1207,38 +1207,21 @@ describe('buildHudLines — the sings line (THE_SINGER Task 55)', () => {
     expect(all[seats + 1].startsWith('sings')).toBe(true);
   });
 
-  it("names the main singer's harmony where the pin forces it on a fuller pass, and own on a pass under 67 (THE_SINGER Task 62)", () => {
-    const pin: SongPin = { progressions: {}, join: 'harmony' };
-    // A song that drew no harmony: the pin alone puts the part on, so the line must read it.
-    let found: { songIndex: number; index: number } | undefined;
-    for (let songIndex = 0; songIndex < 12 && !found; songIndex++) {
-      const song = songOf(worldKey, songIndex, pin);
-      const index = song.sections.findIndex((s) => s.type === 'chorus' && s.passes >= 3 && !s.connector);
-      if (index >= 0 && castingOf(worldKey, form.songPlace(worldKey, songIndex), []).join !== 'harmony') found = { songIndex, index };
-    }
-    const { songIndex, index } = found!;
-    // Iron Rover is the main singer, out beside Tidal Wisp, who is cast for the chorus and sings its tune.
-    const singers = [{ id: 's2', cast: 'main' as const, ...inSpell() }, { id: 's1', cast: 'chorus' as const, sings: true as const, ...inSpell() }];
-    const { laid, sung, section } = laidOf(songIndex, index, singers, pin);
-    const voice = `sings Tidal Wisp chorus ${sung!.form[0]} 1/${section.passes}`;
-    expect(singsOf(songIndex, { ...laid, map: [90, 90] }, START, pin)).toEqual([`${voice} · Iron Rover harmony`]);
-    expect(singsOf(songIndex, { ...laid, map: [50, 50] }, START, pin)).toEqual([`${voice} · Iron Rover own`]);
-  });
-
-  it("names the main singer's harmony on a fuller pass of a song that drew one, with no pin, and own on a pass under 67 (THE_SINGER Task 63)", () => {
-    // A song that drew the harmony: nothing is pinned, so the line reads what the song drew.
-    let found: { songIndex: number; index: number } | undefined;
-    for (let songIndex = 0; songIndex < 12 && !found; songIndex++) {
-      const song = songOf(worldKey, songIndex);
-      const index = song.sections.findIndex((s) => s.type === 'chorus' && s.passes >= 3 && !s.connector);
-      if (index >= 0 && castingOf(worldKey, form.songPlace(worldKey, songIndex), []).join === 'harmony') found = { songIndex, index };
-    }
-    if (!found) throw new Error('no song of the first twelve drew a harmony and has a chorus of three passes');
-    const { songIndex, index } = found;
-    const singers = [{ id: 's2', cast: 'main' as const, ...inSpell() }, { id: 's1', cast: 'chorus' as const, sings: true as const, ...inSpell() }];
-    const { laid, sung, section } = laidOf(songIndex, index, singers);
+  it("names the main singer's harmony on a fuller pass where its song adds one, and own on a pass under 67 (THE_SINGER Tasks 62, 63)", () => {
+    const { songIndex, index } = find((s) => s.type === 'chorus' && s.passes >= 3);
+    // Iron Rover is the main singer, laid with the harmony its song adds, out beside Tidal Wisp, who is cast for the
+    // chorus and sings its tune. The line reads what the laid singer adds: drawn or pinned, nothing is drawn again.
+    const singers = (adds?: 'harmony' | 'counter'): LaidSection['singers'] => [
+      { id: 's2', cast: 'main', ...inSpell(adds ? { adds } : {}) },
+      { id: 's1', cast: 'chorus', sings: true, ...inSpell() },
+    ];
+    const { laid, sung, section } = laidOf(songIndex, index, singers('harmony'));
     const voice = `sings Tidal Wisp chorus ${sung!.form[0]} 1/${section.passes}`;
     expect(singsOf(songIndex, { ...laid, map: [90, 90] }, START)).toEqual([`${voice} · Iron Rover harmony`]);
     expect(singsOf(songIndex, { ...laid, map: [50, 50] }, START)).toEqual([`${voice} · Iron Rover own`]);
+    // A song that adds nothing, or whose added part is not sung yet, reads own on a fuller pass too.
+    for (const adds of [undefined, 'counter'] as const) {
+      expect(singsOf(songIndex, { ...laid, singers: singers(adds), map: [90, 90] }, START), String(adds)).toEqual([`${voice} · Iron Rover own`]);
+    }
   });
 });
