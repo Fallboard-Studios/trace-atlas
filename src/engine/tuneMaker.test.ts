@@ -10,11 +10,8 @@ import {
   ideaBody,
   landingsOf,
   relanded,
-  nearestCore,
   nearestStep,
-  rungsBetween,
   stepDegrees,
-  stepRungs,
   stepScale,
   stepsBetween,
   tuneCells,
@@ -67,8 +64,8 @@ describe('Task 2: coreTones', () => {
         for (const pc of core) {
           for (const octave of [-1, 0, 1]) {
             const from = pc + 12 * octave;
-            const up = stepRungs(core, from, 1) - from;
-            const down = from - stepRungs(core, from, -1);
+            const up = stepDegrees(core, from, 1) - from;
+            const down = from - stepDegrees(core, from, -1);
             expect(up).toBeGreaterThanOrEqual(1);
             expect(up).toBeLessThanOrEqual(5);
             expect(down).toBeGreaterThanOrEqual(1);
@@ -145,54 +142,54 @@ describe('Task 2: the rungs', () => {
   const IV = coreTones('IV', 'C');
 
   it('one rung up from E on I in C is G and one down is D', () => {
-    expect(stepRungs(I, E, 1)).toBe(G);
-    expect(stepRungs(I, E, -1)).toBe(D);
+    expect(stepDegrees(I, E, 1)).toBe(G);
+    expect(stepDegrees(I, E, -1)).toBe(D);
   });
 
   it('one rung up from G is C, an octave higher; down from C is the G under it', () => {
-    expect(stepRungs(I, G, 1)).toBe(12);
-    expect(stepRungs(I, C, -1)).toBe(G - 12);
+    expect(stepDegrees(I, G, 1)).toBe(12);
+    expect(stepDegrees(I, C, -1)).toBe(G - 12);
   });
 
   it('steps several rungs and none at 0', () => {
-    expect(stepRungs(I, C, 2)).toBe(E);
-    expect(stepRungs(I, C, 4)).toBe(12);
-    expect(stepRungs(I, E, -2)).toBe(C);
-    expect(stepRungs(I, E, 0)).toBe(E);
+    expect(stepDegrees(I, C, 2)).toBe(E);
+    expect(stepDegrees(I, C, 4)).toBe(12);
+    expect(stepDegrees(I, E, -2)).toBe(C);
+    expect(stepDegrees(I, E, 0)).toBe(E);
   });
 
   it('from a note off the ladder a rung is the next ladder note that way', () => {
-    expect(stepRungs(I, F, 1)).toBe(G);
-    expect(stepRungs(I, F, -1)).toBe(E);
+    expect(stepDegrees(I, F, 1)).toBe(G);
+    expect(stepDegrees(I, F, -1)).toBe(E);
   });
 
   it('the core tone of IV in C nearest E is F', () => {
-    expect(nearestCore(IV, E)).toBe(F);
-    expect(nearestCore(IV, E + 12)).toBe(F + 12);
+    expect(nearestStep(IV, E)).toBe(F);
+    expect(nearestStep(IV, E + 12)).toBe(F + 12);
   });
 
   it('a tie goes to the lower', () => {
     // I in C: C# (1) is a semitone from C and from D.
-    expect(nearestCore(I, 1)).toBe(C);
+    expect(nearestStep(I, 1)).toBe(C);
     // IV in C: B (11) is two from A and one from the C over it; Bb (10) is one from A and two from C.
-    expect(nearestCore(IV, 11)).toBe(12);
-    expect(nearestCore(IV, 10)).toBe(A);
+    expect(nearestStep(IV, 11)).toBe(12);
+    expect(nearestStep(IV, 10)).toBe(A);
     // F (5) on I is one from E and two from G.
-    expect(nearestCore(I, F)).toBe(E);
+    expect(nearestStep(I, F)).toBe(E);
     // A note on the ladder is its own nearest.
-    expect(nearestCore(I, G)).toBe(G);
+    expect(nearestStep(I, G)).toBe(G);
   });
 
   it('the rungs between two notes, signed; a note off the chord counts from its nearest core tone', () => {
-    expect(rungsBetween(I, C, E)).toBe(2);
-    expect(rungsBetween(I, E, C)).toBe(-2);
-    expect(rungsBetween(I, G, 12)).toBe(1);
-    expect(rungsBetween(I, D, D + 12)).toBe(4);
-    expect(rungsBetween(I, E, E)).toBe(0);
+    expect(stepsBetween(I, C, E)).toBe(2);
+    expect(stepsBetween(I, E, C)).toBe(-2);
+    expect(stepsBetween(I, G, 12)).toBe(1);
+    expect(stepsBetween(I, D, D + 12)).toBe(4);
+    expect(stepsBetween(I, E, E)).toBe(0);
     // F reads as E (its nearest, the lower on a tie with G being two away): E to G is one rung.
-    expect(rungsBetween(I, F, G)).toBe(1);
+    expect(stepsBetween(I, F, G)).toBe(1);
     // On IV in C, E reads as F: F to A is two rungs (F G A).
-    expect(rungsBetween(IV, E, A)).toBe(2);
+    expect(stepsBetween(IV, E, A)).toBe(2);
   });
 });
 
@@ -317,7 +314,8 @@ describe('Pitch walk Task 14: stepDegrees, nearestStep, stepsBetween', () => {
     it("on the rung tests' own cases", () => {
       const core = coreTones('I', 'C');
       const IV = coreTones('IV', 'C');
-      expect(stepDegrees(core, E, 1)).toBe(stepRungs(core, E, 1));
+      expect(stepDegrees(core, E, 1)).toBe(G);
+      // (The rung functions these cases were first written for are struck, Task 16; the cases stay, on the new ones.)
       expect(stepDegrees(core, G, 1)).toBe(12);
       expect(stepDegrees(core, C, -1)).toBe(G - 12);
       expect(stepDegrees(core, C, 2)).toBe(E);
@@ -435,14 +433,17 @@ describe('Task 2: tuneCells', () => {
 
 const CELL_NAMES = Object.keys(TUNE_CELLS) as TuneCellName[];
 const written = (key: KeyName, roles: string): Written => ({ key, roles: roles.split(' ') });
+/** Each chord's core tones: the ladder the writers' rules step on. */
 const coresOf = (w: Written) => w.roles.map((role) => coreTones(role, w.key));
+/** Each chord's step scale: the list a note's degree is read on. */
+const framesOf = (w: Written) => w.roles.map((role) => stepScale(role, w.key));
 /** Draws from a fixed list, then 0.5 forever. */
 const draws = (...list: number[]) => {
   let i = 0;
   return () => (i < list.length ? list[i++] : 0.5);
 };
-const heightIn = (note: TuneNote, cores: readonly (readonly number[])[]) =>
-  heightOf(note, cores[note.chord]);
+const heightIn = (note: TuneNote, frames: readonly (readonly number[])[]) =>
+  heightOf(note, frames[note.chord]);
 const firstPhraseOf = (w: Written) => Math.ceil((w.roles.length - 1) / 2);
 const pcOf = (h: number) => ((h % 12) + 12) % 12;
 
@@ -499,7 +500,9 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
         if (n.slot < middle) expect(n.slot + n.slots).toBeLessThanOrEqual(middle);
         expect(n.slot + n.slots).toBeLessThanOrEqual(TUNE_SLOTS_PER_CHORD);
         expect(n.between).toBeUndefined();
-        expect([0, 1, 2, 3]).toContain(n.tone?.place);
+        expect(coreTones(c.w.roles[n.chord], c.w.key)).toContain(
+          pcOf(heightOf(n, stepScale(c.w.roles[n.chord], c.w.key)))
+        );
         expect(n.chord).toBeLessThan(c.w.roles.length - 1);
       }
       for (let i = 1; i < notes.length; i++) {
@@ -537,7 +540,8 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
     for (const c of sweepCases) {
       const notes = bodyOf(c);
       const cores = coresOf(c.w);
-      const h = notes.map((n) => heightIn(n, cores));
+      const frames = framesOf(c.w);
+      const h = notes.map((n) => heightIn(n, frames));
       for (const x of h) {
         expect(x).toBeGreaterThanOrEqual(h[0] - TUNE_WINDOW.under);
         expect(x).toBeLessThanOrEqual(h[0] + TUNE_WINDOW.over);
@@ -548,7 +552,7 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
           last = undefined;
           continue;
         }
-        const move = rungsBetween(cores[notes[i].chord], h[i - 1], h[i]);
+        const move = stepsBetween(cores[notes[i].chord], h[i - 1], h[i]);
         expect(Math.abs(move)).toBeLessThanOrEqual(2);
         if (last !== undefined && Math.abs(last) === 2) expect(move).toBe(-Math.sign(last));
         last = move;
@@ -563,21 +567,22 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
     for (const c of sweepCases) {
       const notes = bodyOf(c);
       const cores = coresOf(c.w);
-      const h = notes.map((n) => heightIn(n, cores));
+      const frames = framesOf(c.w);
+      const h = notes.map((n) => heightIn(n, frames));
       const movesOn = (chord: number) => {
         const at = notes.flatMap((n, i) => (n.chord === chord ? [i] : []));
         return {
           start: h[at[0]],
-          moves: at.slice(1).map((i) => rungsBetween(cores[chord], h[i - 1], h[i])),
+          moves: at.slice(1).map((i) => stepsBetween(cores[chord], h[i - 1], h[i])),
         };
       };
       const figure = movesOn(0);
       for (let chord = 1; chord < firstPhraseOf(c.w); chord++) {
         repeats++;
         const copy = movesOn(chord);
-        const start = nearestCore(cores[chord], h[0]);
+        const start = nearestStep(cores[chord], h[0]);
         // The start is the nearest core tone, one rung up only where it would sound a third time running.
-        expect([start, stepRungs(cores[chord], start, 1)]).toContain(copy.start);
+        expect([start, stepDegrees(cores[chord], start, 1)]).toContain(copy.start);
         // The copy is the figure, cut short where it closes; a move turned by the window keeps its size, and a
         // same-rung move that would sound a third time is one rung up.
         copy.moves.forEach((move, k) => {
@@ -617,12 +622,13 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
   it('the first note is the third, the fifth or the root by TUNE_START_ODDS', () => {
     const w = written('C', 'I vi7 IV V');
     const first = (draw: number) => ideaBody(w, 'walk', draws(draw))[0].tone;
-    expect(first(0)).toEqual({ place: 2, octave: 0 });
-    expect(first(0.49)).toEqual({ place: 2, octave: 0 });
-    expect(first(0.5)).toEqual({ place: 1, octave: 0 });
-    expect(first(0.84)).toEqual({ place: 1, octave: 0 });
-    expect(first(0.85)).toEqual({ place: 0, octave: 0 });
-    expect(first(0.999)).toEqual({ place: 0, octave: 0 });
+    // On I in C (C D E F G A B): the third is degree 2, the fifth degree 4, the root degree 0.
+    expect(first(0)).toEqual({ degree: 2, octave: 0 });
+    expect(first(0.49)).toEqual({ degree: 2, octave: 0 });
+    expect(first(0.5)).toEqual({ degree: 4, octave: 0 });
+    expect(first(0.84)).toEqual({ degree: 4, octave: 0 });
+    expect(first(0.85)).toEqual({ degree: 0, octave: 0 });
+    expect(first(0.999)).toEqual({ degree: 0, octave: 0 });
   });
 
   it('a draw of 0.4 is the same rung in the figure', () => {
@@ -635,17 +641,17 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
     // (C F G A) reads E as F and goes one rung up, to G.
     const w = written('C', 'I IV V');
     const notes = ideaBody(w, 'walk', draws(0.1, 0.65, 0.1, 0.65, 0.4));
-    const cores = coresOf(w);
-    expect(notes.filter((n) => n.chord === 0).map((n) => heightIn(n, cores))).toEqual([E, G, E]);
-    expect(heightIn(notes.find((n) => n.chord === 1)!, cores)).toBe(G);
+    const frames = framesOf(w);
+    expect(notes.filter((n) => n.chord === 0).map((n) => heightIn(n, frames))).toEqual([E, G, E]);
+    expect(heightIn(notes.find((n) => n.chord === 1)!, frames)).toBe(G);
   });
 
   it('a move that would leave the window goes the other way', () => {
     // From the root (C), two rungs down on I (G, E under it) would reach E-12, 8 under: it goes up to E instead.
     const w = written('C', 'I vi7 IV V');
     const notes = ideaBody(w, 'walk', draws(0.9, 0.85, 0.5));
-    const cores = coresOf(w);
-    expect(notes.slice(0, 3).map((n) => heightIn(n, cores))).toEqual([C, E, D]);
+    const frames = framesOf(w);
+    expect(notes.slice(0, 3).map((n) => heightIn(n, frames))).toEqual([C, E, D]);
   });
 
   it('after a move of two rungs the next is one back, with no draw taken', () => {
@@ -653,15 +659,15 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
     // so the 0.1 after it (one down) is never read here.
     const w = written('C', 'I vi7 IV V');
     const notes = ideaBody(w, 'walk', draws(0.1, 0.95, 0.65, 0.1));
-    const cores = coresOf(w);
-    expect(notes.slice(0, 4).map((n) => heightIn(n, cores))).toEqual([E, 12, G, 12]);
+    const frames = framesOf(w);
+    expect(notes.slice(0, 4).map((n) => heightIn(n, frames))).toEqual([E, 12, G, 12]);
   });
 
   it('the same rung a third time moves one rung up instead', () => {
     const w = written('C', 'I vi7 IV V');
     const notes = ideaBody(w, 'walk', draws(0.1, 0.4, 0.4));
-    const cores = coresOf(w);
-    expect(notes.slice(0, 3).map((n) => heightIn(n, cores))).toEqual([E, E, G]);
+    const frames = framesOf(w);
+    expect(notes.slice(0, 3).map((n) => heightIn(n, frames))).toEqual([E, E, G]);
   });
 
   it('a progression of two chords has a body of one, the figure with its half close; one of one chord has none', () => {
@@ -681,12 +687,12 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
 
   it('a start handed in is the first note, and the window is counted from it', () => {
     const w = written('C', 'I vi7 IV V');
-    const cores = coresOf(w);
+    const frames = framesOf(w);
     const notes = ideaBody(w, 'walk', alea('from'), 12);
-    expect(heightIn(notes[0], cores)).toBe(12);
+    expect(heightIn(notes[0], frames)).toBe(12);
     for (const n of notes) {
-      expect(heightIn(n, cores)).toBeGreaterThanOrEqual(12 - TUNE_WINDOW.under);
-      expect(heightIn(n, cores)).toBeLessThanOrEqual(12 + TUNE_WINDOW.over);
+      expect(heightIn(n, frames)).toBeGreaterThanOrEqual(12 - TUNE_WINDOW.under);
+      expect(heightIn(n, frames)).toBeLessThanOrEqual(12 + TUNE_WINDOW.over);
     }
   });
 });
@@ -694,12 +700,13 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
 describe('Task 4: landingsOf, rule 8', () => {
   const homeIn = (roles: string, before: number, first = before) => {
     const w = written('C', roles);
-    const cores = coresOf(w);
+    const frames = framesOf(w);
     const { home, air } = landingsOf(w, before, first);
     return {
-      home: heightIn(home, cores),
-      air: heightIn(air, cores),
-      cores,
+      home: heightIn(home, frames),
+      air: heightIn(air, frames),
+      frames,
+      role: w.roles.at(-1)!,
       homeNote: home,
       airNote: air,
     };
@@ -714,9 +721,9 @@ describe('Task 4: landingsOf, rule 8', () => {
 
   it('in another key: home on … I in A is A, on … V in Eb Bb', () => {
     const inA = written('A', 'V I');
-    expect(pcOf(heightOf(landingsOf(inA, A, A).home, coresOf(inA)[1]))).toBe(A);
+    expect(pcOf(heightOf(landingsOf(inA, A, A).home, framesOf(inA)[1]))).toBe(A);
     const inEb = written('Eb', 'I V');
-    expect(pcOf(heightOf(landingsOf(inEb, 10, 10).home, coresOf(inEb)[1]))).toBe(10);
+    expect(pcOf(heightOf(landingsOf(inEb, 10, 10).home, framesOf(inEb)[1]))).toBe(10);
   });
 
   it('home takes the octave nearest the note before, the one at or under it on a tie', () => {
@@ -741,7 +748,8 @@ describe('Task 4: landingsOf, rule 8', () => {
       for (const roles of ['V I', 'I IV', 'I V', 'I ii7', 'I vi7', 'I iii7', 'I bVII', 'I Isus']) {
         const got = homeIn(roles, before, 0);
         expect(pcOf(got.air)).not.toBe(pcOf(got.home));
-        expect([1, 3]).toContain(got.airNote.tone?.place);
+        const core = coreTones(got.role, 'C');
+        expect([core[1], core[3]]).toContain(pcOf(got.air));
       }
     }
   });
@@ -825,7 +833,7 @@ describe('Task 5: writeIdea, rules 7 and 9', () => {
     let marked = 0;
     for (const c of sweepCases) {
       const idea = writeIdea(c.w, c.cell, alea(`idea:${c.w.roles.join(' ')}:${c.seed}`));
-      const cores = coresOf(c.w);
+      const frames = framesOf(c.w);
       const notes = idea.notes;
       notes.forEach((n, i) => {
         if (!n.between) return;
@@ -840,7 +848,7 @@ describe('Task 5: writeIdea, rules 7 and 9', () => {
         expect(before.slots + 2).toBeGreaterThanOrEqual(4);
         expect(after.chord).toBe(n.chord);
         expect(after.between).toBeUndefined();
-        expect(Math.abs(heightIn(after, cores) - heightIn(before, cores))).toBeGreaterThanOrEqual(
+        expect(Math.abs(heightIn(after, frames) - heightIn(before, frames))).toBeGreaterThanOrEqual(
           3
         );
       });
@@ -856,9 +864,9 @@ describe('Task 5: writeIdea, rules 7 and 9', () => {
     const idea = writeIdea(W, 'walk', draws(...GOOD, 0.7, 0.7));
     const body = ideaBody(W, 'walk', draws(...GOOD));
     expect(idea.notes).toEqual(body);
-    const cores = coresOf(W);
+    const frames = framesOf(W);
     expect(idea.landing).toEqual(
-      landingsOf(W, heightIn(body.at(-1)!, cores), heightIn(body[0], cores))
+      landingsOf(W, heightIn(body.at(-1)!, frames), heightIn(body[0], frames))
     );
   });
 
@@ -895,7 +903,7 @@ describe('Task 5: writeIdea, rules 7 and 9', () => {
     const W2 = written('C', 'I IV');
     const idea = writeIdea(W2, 'walk', draws(...FLAT));
     expect(idea.notes).toEqual(ideaBody(W2, 'walk', draws(...FLAT)));
-    expect(heightIn(idea.landing.home, coresOf(W2))).toBe(12);
+    expect(heightIn(idea.landing.home, framesOf(W2))).toBe(12);
   });
 
   it('one more good try in the twenty-first place is still taken', () => {
@@ -917,9 +925,9 @@ describe('Task 5: writeIdea, rules 7 and 9', () => {
   });
 
   it('a start handed in is every try first note', () => {
-    const cores = coresOf(W);
+    const frames = framesOf(W);
     const idea = writeIdea(W, 'walk', alea('from'), 7);
-    expect(heightIn(idea.notes[0], cores)).toBe(7);
+    expect(heightIn(idea.notes[0], frames)).toBe(7);
   });
 });
 
@@ -929,11 +937,11 @@ describe('Task 6: B, and writeTune', () => {
   const tuneWritten = (i: number) => written(KEYS[i % 12], SWEEP_ROLES[i % 3]);
   const notesWithTone = (idea: Idea) =>
     [...idea.notes, idea.landing.home, idea.landing.air].filter((n) => n.tone);
-  const peakOf = (idea: Idea, cores: readonly (readonly number[])[]) =>
-    Math.max(...notesWithTone(idea).map((n) => heightIn(n, cores)));
+  const peakOf = (idea: Idea, frames: readonly (readonly number[])[]) =>
+    Math.max(...notesWithTone(idea).map((n) => heightIn(n, frames)));
   /** The tune's window B is written in: TUNE_WINDOW.under under A's first note, TUNE_SPAN_MAX wide. */
-  const capOf = (tune: Tune, cores: readonly (readonly number[])[]) => {
-    const low = heightIn(tune.A.notes[0], cores) - TUNE_WINDOW.under;
+  const capOf = (tune: Tune, frames: readonly (readonly number[])[]) => {
+    const low = heightIn(tune.A.notes[0], frames) - TUNE_WINDOW.under;
     return { low, high: low + TUNE_SPAN_MAX };
   };
 
@@ -969,14 +977,15 @@ describe('Task 6: B, and writeTune', () => {
     tuneStreams.forEach((stream, i) => {
       const w = tuneWritten(i);
       const cores = coresOf(w);
+      const frames = framesOf(w);
       const tune = writeTune(w, stream);
-      const lift = stepRungs(cores[0], heightIn(tune.A.notes[0], cores), 2);
-      const raw = writeIdea(w, tune.B.cell, alea(`${stream}:B`), lift, true, capOf(tune, cores));
-      const bFirst = heightIn(tune.B.notes[0], cores);
+      const lift = stepDegrees(cores[0], heightIn(tune.A.notes[0], frames), 2);
+      const raw = writeIdea(w, tune.B.cell, alea(`${stream}:B`), lift, true, capOf(tune, frames));
+      const bFirst = heightIn(tune.B.notes[0], frames);
       // The first note is the lift, unless it was the note moved up to the high point.
-      if (bFirst !== lift) expect(bFirst).toBe(peakOf(tune.B, cores));
-      expect(heightIn(raw.notes[0], cores)).toBe(lift);
-      expect(peakOf(tune.B, cores)).toBeGreaterThan(peakOf(tune.A, cores));
+      if (bFirst !== lift) expect(bFirst).toBe(peakOf(tune.B, frames));
+      expect(heightIn(raw.notes[0], frames)).toBe(lift);
+      expect(peakOf(tune.B, frames)).toBeGreaterThan(peakOf(tune.A, frames));
     });
   });
 
@@ -985,20 +994,21 @@ describe('Task 6: B, and writeTune', () => {
     tuneStreams.forEach((stream, i) => {
       const w = tuneWritten(i);
       const cores = coresOf(w);
+      const frames = framesOf(w);
       const tune = writeTune(w, stream);
-      const lift = stepRungs(cores[0], heightIn(tune.A.notes[0], cores), 2);
-      const raw = writeIdea(w, tune.B.cell, alea(`${stream}:B`), lift, true, capOf(tune, cores));
-      const aPeak = peakOf(tune.A, cores);
-      if (peakOf(raw, cores) > aPeak) {
+      const lift = stepDegrees(cores[0], heightIn(tune.A.notes[0], frames), 2);
+      const raw = writeIdea(w, tune.B.cell, alea(`${stream}:B`), lift, true, capOf(tune, frames));
+      const aPeak = peakOf(tune.A, frames);
+      if (peakOf(raw, frames) > aPeak) {
         expect(tune.B).toEqual(raw);
         return;
       }
       found++;
-      const heights = raw.notes.map((n) => (n.tone ? heightIn(n, cores) : -Infinity));
+      const heights = raw.notes.map((n) => (n.tone ? heightIn(n, frames) : -Infinity));
       const top = heights.indexOf(Math.max(...heights));
       tune.B.notes.forEach((n, k) => {
         if (k !== top) expect(n).toEqual(raw.notes[k]);
-        else expect(heightIn(n, cores)).toBe(stepRungs(cores[n.chord], aPeak, 1));
+        else expect(heightIn(n, frames)).toBe(stepDegrees(cores[n.chord], aPeak, 1));
       });
       expect(tune.B.landing).toEqual(raw.landing);
     });
@@ -1009,11 +1019,11 @@ describe('Task 6: B, and writeTune', () => {
     const out: string[] = [];
     tuneStreams.forEach((stream, i) => {
       const w = tuneWritten(i);
-      const cores = coresOf(w);
+      const frames = framesOf(w);
       const tune = writeTune(w, stream);
-      const low = heightIn(tune.A.notes[0], cores) - TUNE_WINDOW.under;
+      const low = heightIn(tune.A.notes[0], frames) - TUNE_WINDOW.under;
       for (const n of [...notesWithTone(tune.A), ...notesWithTone(tune.B)]) {
-        const h = heightIn(n, cores);
+        const h = heightIn(n, frames);
         if (h < low || h > low + TUNE_SPAN_MAX)
           out.push(`${stream}: ${h} outside ${low} to ${low + TUNE_SPAN_MAX}`);
       }
@@ -1024,12 +1034,13 @@ describe('Task 6: B, and writeTune', () => {
   it('B climbs on every chord after the figure: no figure again', () => {
     // All draws 0.45: in the figure the same rung (one up where it would sound a third time); in the climb one up.
     const cores = coresOf(W4);
+    const frames = framesOf(W4);
     const notes = ideaBody(W4, 'walk', () => 0.45, E, true);
-    const chord1 = notes.filter((n) => n.chord === 1).map((n) => heightIn(n, cores));
-    const before = heightIn(notes.filter((n) => n.chord === 0).at(-1)!, cores);
+    const chord1 = notes.filter((n) => n.chord === 1).map((n) => heightIn(n, frames));
+    const before = heightIn(notes.filter((n) => n.chord === 0).at(-1)!, frames);
     [before, ...chord1].slice(1).forEach((h, k, all) => {
       const from = k === 0 ? before : all[k - 1];
-      expect(rungsBetween(cores[1], from, h)).toBe(1);
+      expect(stepsBetween(cores[1], from, h)).toBe(1);
     });
     // It keeps the half close on the first phrase last chord.
     expect(Math.max(...notes.filter((n) => n.chord === 1).map((n) => n.slot + n.slots))).toBe(12);
@@ -1102,21 +1113,18 @@ const sectionOf = (w: Written, colours: 1 | 2 = 2) => ({
   chords: chordsFor(w, colours),
   colours,
 });
-/** A paper note: a core tone at `height` on `core`, or a between note. */
+/** A paper note: the note at `height` as a degree of the step scale `scale`. */
 const toned = (
   chord: number,
   slot: number,
   slots: number,
-  core: readonly number[],
+  scale: readonly number[],
   height: number
 ): TuneNote => {
   const octave = Math.floor(height / 12);
-  return {
-    chord,
-    slot,
-    slots,
-    tone: { place: core.indexOf(height - 12 * octave) as 0 | 1 | 2 | 3, octave },
-  };
+  const degree = scale.indexOf(height - 12 * octave);
+  if (degree < 0) throw new Error(`toned: ${height} is not on the step scale`);
+  return { chord, slot, slots, tone: { degree, octave } };
 };
 const betweenAt = (chord: number, slot: number): TuneNote => ({
   chord,
@@ -1132,7 +1140,7 @@ const fixtureTune = (notes: TuneNote[], landing: { home: TuneNote; air: TuneNote
 
 describe('Task 8: ideaOnChords', () => {
   const W2 = written('C', 'I V');
-  const [I, V] = coresOf(W2);
+  const [I, V] = framesOf(W2);
   const landing = { home: toned(1, 0, 8, V, G), air: toned(1, 0, 8, V, D + 12) };
 
   it('a core note is the first slot of its chord that holds its note, in the octave its height gives', () => {
@@ -1197,7 +1205,7 @@ describe('Task 8: ideaOnChords', () => {
   it('every core note sounds its own pitch on the first slot that holds it, every slot 0 to 7', () => {
     for (let seed = 0; seed < 200; seed++) {
       const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
-      const cores = coresOf(w);
+      const frames = framesOf(w);
       const tune = writeTune(w, `pitch:${seed}`);
       const section = sectionOf(w, seed % 2 === 0 ? 1 : 2);
       for (const letter of ['a', 'B']) {
@@ -1208,7 +1216,7 @@ describe('Task 8: ideaOnChords', () => {
         const read = ideaOnChords(tune, letter, section).filter((r) => !r.between);
         expect(read).toHaveLength(paper.length);
         read.forEach((r, k) => {
-          const h = heightIn(paper[k], cores);
+          const h = heightIn(paper[k], frames);
           const pcs = section.chords[r.chord].notes.map(pitchClass);
           expect(r.noteIndex).toBeGreaterThanOrEqual(0);
           expect(r.noteIndex).toBeLessThanOrEqual(7);
@@ -1304,7 +1312,7 @@ describe('Task 8: ideaOnChords', () => {
 
 describe('Task 9: tuneBar, in bars', () => {
   const W2 = written('C', 'I V');
-  const [I, V] = coresOf(W2);
+  const [I, V] = framesOf(W2);
   const landing = { home: toned(1, 0, 8, V, G), air: toned(1, 0, 8, V, D + 12) };
   const walk = fixtureTune(
     [toned(0, 0, 4, I, C), toned(0, 4, 4, I, E), toned(0, 8, 4, I, G), toned(0, 12, 4, I, E)],
@@ -1421,7 +1429,7 @@ describe('Task 9: tuneBar, in bars', () => {
 
 describe('Task 10: tuneBar, in a singer octave', () => {
   const W2 = written('C', 'I V');
-  const [I, V] = coresOf(W2);
+  const [I, V] = framesOf(W2);
   const landing = { home: toned(1, 0, 8, V, G), air: toned(1, 0, 8, V, D + 12) };
   const walk = fixtureTune(
     [toned(0, 0, 4, I, C), toned(0, 4, 4, I, E), toned(0, 8, 4, I, G), toned(0, 12, 4, I, C + 12)],
@@ -1508,14 +1516,14 @@ describe('Task 10: tuneBar, in a singer octave', () => {
     /** A tune on paper as octaves: A first note's, the window of A and B together, and every note's (both
      *  landings of each idea). */
     const paperOf = (w: Written, tune: Tune) => {
-      const cores = coresOf(w);
+      const frames = framesOf(w);
       const firsts = [tune.A, tune.B].map((idea) =>
-        heightIn(idea.notes[0] ?? idea.landing.home, cores)
+        heightIn(idea.notes[0] ?? idea.landing.home, frames)
       );
       const notes = [tune.A, tune.B].flatMap((idea) =>
         [...idea.notes, idea.landing.home, idea.landing.air]
           .filter((n) => n.tone)
-          .map((n) => Math.floor(heightIn(n, cores) / 12))
+          .map((n) => Math.floor(heightIn(n, frames) / 12))
       );
       return {
         aFirst: Math.floor(firsts[0] / 12),
@@ -1578,9 +1586,9 @@ describe('Task 10: tuneBar, in a singer octave', () => {
     it('B keeps its height against A: one octave shift for the whole tune', () => {
       let checked = 0;
       for (const { w, tune, section } of cases) {
-        const cores = coresOf(w);
-        const paperA = heightIn(tune.A.notes[0], cores);
-        const paperB = heightIn(tune.B.notes[0], cores);
+        const frames = framesOf(w);
+        const paperA = heightIn(tune.A.notes[0], frames);
+        const paperB = heightIn(tune.B.notes[0], frames);
         for (const range of [...ranges, [0, 8] as const]) {
           if (!notesHeld(w, tune, range)) continue;
           checked++;
@@ -1609,7 +1617,7 @@ describe('Task 11: developed, calmer and busier', () => {
   // I IV V in C. Chord 0: C (6 slots), a between note, G (4), then the half close. Chord 1: A (4), F (2), G (2),
   // the C over (8). The landing: G on V.
   const W3 = written('C', 'I IV V');
-  const [I, IV, V] = coresOf(W3);
+  const [I, IV, V] = framesOf(W3);
   const fixture = fixtureTune(
     [
       toned(0, 0, 6, I, C),
@@ -1929,11 +1937,11 @@ describe('Task 12: relanded', () => {
   it('on a last role swapped, both ideas land again on the new last chord from their own last note, B in the tune window; nothing else moves', () => {
     const w = written('C', 'I vi7 IV V');
     const ended = written('C', 'I vi7 IV I');
-    const cores = coresOf(ended);
+    const frames = framesOf(ended);
     for (let seed = 0; seed < 100; seed++) {
       const tune = writeTune(w, `swap:${seed}`);
       const again = relanded(tune, ended);
-      const low = heightIn(tune.A.notes[0], cores) - TUNE_WINDOW.under;
+      const low = heightIn(tune.A.notes[0], frames) - TUNE_WINDOW.under;
       const caps = { A: undefined, B: { low, high: low + TUNE_SPAN_MAX } };
       expect(again.family).toBe(tune.family);
       for (const idea of ['A', 'B'] as const) {
@@ -1941,10 +1949,10 @@ describe('Task 12: relanded', () => {
         expect(again[idea].notes).toEqual(notes);
         const last = notes.at(-1)!;
         expect(again[idea].landing).toEqual(
-          landingsOf(ended, heightIn(last, cores), heightIn(notes[0], cores), caps[idea])
+          landingsOf(ended, heightIn(last, frames), heightIn(notes[0], frames), caps[idea])
         );
         // I in C lands home on C.
-        expect(pcOf(heightIn(again[idea].landing.home, cores))).toBe(C);
+        expect(pcOf(heightIn(again[idea].landing.home, frames))).toBe(C);
       }
     }
   });
@@ -1953,7 +1961,7 @@ describe('Task 12: relanded', () => {
 describe('Task 66: counterOf, the counter-melody’s rhythm', () => {
   const HALF = TUNE_SLOTS_PER_CHORD / 2;
   const W2 = written('C', 'I V');
-  const [I, V] = coresOf(W2);
+  const [I, V] = framesOf(W2);
   const landing = { home: toned(1, 0, 8, V, G), air: toned(1, 0, 8, V, D + 12) };
   /** What the counter-melody plays in one half of one chord: each note's slot and length. */
   const half = (notes: readonly TuneNote[], chord: number, h: 0 | 1) =>
@@ -2085,7 +2093,9 @@ describe('Task 66: counterOf, the counter-melody’s rhythm', () => {
 
 describe('Task 67: counterOf, the counter-melody’s notes', () => {
   const W = written('C', 'I I');
-  const [I] = coresOf(W);
+  const [I] = framesOf(W);
+  /** The chord's core tones: the ladder the counter-melody steps on. */
+  const [ICore] = coresOf(W);
   /** A fixture idea on two chords of the same role: the tune holds `x1` the first half of chord 0 and `x2` the second,
    *  then lands on `y` (both landings) on chord 1. Its counter-melody is eight notes: four on chord 0, four on
    *  chord 1 (the landing's half, then the breath). */
@@ -2099,20 +2109,20 @@ describe('Task 67: counterOf, the counter-melody’s notes', () => {
     return counterOf(idea, 'home', W).map((note) => heightOf(note, I));
   };
   /** Every core tone of `I` laid in octaves, low to high. */
-  const ladder = [-24, -12, 0, 12, 24, 36].flatMap((o) => I.map((pc) => pc + o)).sort((a, b) => a - b);
+  const ladder = [-24, -12, 0, 12, 24, 36].flatMap((o) => ICore.map((pc) => pc + o)).sort((a, b) => a - b);
   /** The nearest core tone a third or more under `tune`: the top of the ladder at or under tune - 3. */
   const under = (tune: number) => Math.max(...ladder.filter((h) => h <= tune - 3));
 
   it('where the tune steps up, the next note is a rung down', () => {
     const h = counterOver(C + 12, G + 12, G + 12);
     // notes 0 and 1 sound against the first half's C; note 2 is the first against the G over it
-    expect(h[2]).toBe(stepRungs(I, h[1], -1));
+    expect(h[2]).toBe(stepDegrees(ICore, h[1], -1));
     expect(h[2]).toBeLessThan(h[1]);
   });
 
   it('where the tune steps down, the next note is a rung up', () => {
     const h = counterOver(C + 12, G + 12, E + 12);
-    expect(h[4]).toBe(stepRungs(I, h[3], 1));
+    expect(h[4]).toBe(stepDegrees(ICore, h[3], 1));
     expect(h[4]).toBeGreaterThan(h[3]);
   });
 
@@ -2132,13 +2142,13 @@ describe('Task 67: counterOf, the counter-melody’s notes', () => {
   it('a move that would close on the tune takes the nearest core tone a third or more under instead', () => {
     const h = counterOver(C + 12, C + 12, E);
     // the tune stepped down, so the move is a rung up: it would land within a third of the E
-    expect(stepRungs(I, h[3], 1)).toBeGreaterThan(E - 3);
+    expect(stepDegrees(ICore, h[3], 1)).toBeGreaterThan(E - 3);
     expect(h[4]).toBe(under(E));
   });
 
   it('a move that would go over the tune takes the nearest core tone a third or more under instead', () => {
     const h = counterOver(C + 12, C + 12, C);
-    expect(stepRungs(I, h[3], 1)).toBeGreaterThan(C);
+    expect(stepDegrees(ICore, h[3], 1)).toBeGreaterThan(C);
     expect(h[4]).toBe(under(C));
     expect(h[4]).toBeLessThan(C);
   });
@@ -2193,8 +2203,8 @@ describe('Task 67: counterOf, the counter-melody’s notes', () => {
 
   it('in the breath its two notes walk down a rung at a time from the note before', () => {
     const h = counterOver(C + 12, C + 12, G + 12);
-    expect(h[6]).toBe(stepRungs(I, h[5], -1));
-    expect(h[7]).toBe(stepRungs(I, h[6], -1));
+    expect(h[6]).toBe(stepDegrees(ICore, h[5], -1));
+    expect(h[7]).toBe(stepDegrees(ICore, h[6], -1));
     expect(h[6]).toBeLessThan(h[5]);
     expect(h[7]).toBeLessThan(h[6]);
   });
@@ -2218,6 +2228,7 @@ describe('Task 67: counterOf, the counter-melody’s notes', () => {
         for (let seed = 0; seed < 200; seed++) {
           const w = written(KEYS[seed % 12], roles);
           const cores = coresOf(w);
+          const frames = framesOf(w);
           const tune = writeTune(w, `counter-notes:${roles}:${seed}`);
           for (const which of ['A', 'B'] as const) {
             for (const end of ['home', 'air'] as const) {
@@ -2229,7 +2240,7 @@ describe('Task 67: counterOf, the counter-melody’s notes', () => {
                 expect(note.tone).toBeDefined();
                 expect(note.between).toBeUndefined();
                 const core = cores[note.chord];
-                const height = heightOf(note, core);
+                const height = heightOf(note, frames[note.chord]);
                 expect(core).toContain(((height % 12) + 12) % 12);
                 const sounds = sounding.filter(
                   (n) => n.chord < note.chord || (n.chord === note.chord && n.slot <= note.slot)
@@ -2240,7 +2251,7 @@ describe('Task 67: counterOf, the counter-melody’s notes', () => {
                   (n) => n.chord === note.chord && n.slot > note.slot && n.slot < note.slot + note.slots
                 );
                 for (const t of [tuneNote, ...starts]) {
-                  expect(height).toBeLessThanOrEqual(heightOf(t, cores[t.chord]) - 3);
+                  expect(height).toBeLessThanOrEqual(heightOf(t, frames[t.chord]) - 3);
                 }
               }
             }
@@ -2253,7 +2264,7 @@ describe('Task 67: counterOf, the counter-melody’s notes', () => {
 
 describe('Review of Tasks 66 to 71: counterOf’s floor, a note under it jumps up an octave', () => {
   const W = written('C', 'I I');
-  const [I] = coresOf(W);
+  const [I] = framesOf(W);
   /** The floor, in the frame of paper heights: octave 3 of a frame whose octaves count from 0. */
   const FLOOR = 36;
   /** A tune of two chords of the same role: `x1` the first half of chord 0, `x2` the second, then `y` on chord 1. */
@@ -2265,7 +2276,7 @@ describe('Review of Tasks 66 to 71: counterOf’s floor, a note under it jumps u
   /** The tune climbs from C in octave 3 to the G of octave 4 over it: the counter-melody's first notes sit under the
    *  floor beside the C, and the note against the G steps a rung down from them, still under the floor. */
   const climbing = ideaOver(C + 36, G + 48, G + 48);
-  const as = (floor?: number) => counterOf(climbing, 'home', W, coresOf(W), floor);
+  const as = (floor?: number) => counterOf(climbing, 'home', W, framesOf(W), floor);
   const place = (n: TuneNote) => [n.chord, n.slot];
 
   it('with no floor it is the line as written', () => {
@@ -2283,7 +2294,7 @@ describe('Review of Tasks 66 to 71: counterOf’s floor, a note under it jumps u
     expect(heightOf(written_[second], I)).toBeLessThan(FLOOR);
     const floored = as(FLOOR).find((n) => n.chord === 0 && n.slot === 8)!;
     expect(heightOf(floored, I)).toBe(heightOf(written_[second], I) + 12);
-    expect(floored.tone!.place).toBe(written_[second].tone!.place);
+    expect(floored.tone!.degree).toBe(written_[second].tone!.degree);
     expect(floored.tone!.octave).toBe(written_[second].tone!.octave + 1);
   });
 
@@ -2302,7 +2313,7 @@ describe('Review of Tasks 66 to 71: counterOf’s floor, a note under it jumps u
       for (const note of as(floor)) {
         const was = line.find((n) => n.chord === note.chord && n.slot === note.slot)!;
         const up = heightOf(note, I) - heightOf(was, I);
-        expect(note.tone!.place).toBe(was.tone!.place);
+        expect(note.tone!.degree).toBe(was.tone!.degree);
         expect(up % 12).toBe(0);
         // at or over the floor; one that moved moved the fewest octaves: one fewer would be under it
         expect(heightOf(note, I)).toBeGreaterThanOrEqual(floor);
@@ -2334,7 +2345,7 @@ describe('Review of Tasks 66 to 71: counterOf’s floor, a note under it jumps u
 
 describe('Task 68: counterBar, the counter-melody in bars', () => {
   const W2 = written('C', 'I V');
-  const [I, V] = coresOf(W2);
+  const [I, V] = framesOf(W2);
   const section = sectionOf(W2);
   /** A tune whose first half chord moves (two starts: the counter-melody holds one note of 8), whose second holds
    *  (one start: two notes of 4), then lands on the V (the landing's half, then the breath: two notes of 4 each). */
@@ -2393,9 +2404,9 @@ describe('Task 68: counterBar, the counter-melody in bars', () => {
     const events = passOf(moving, 'A', section, 1, [0, 9]).flat();
     expect(events).toHaveLength(paper.length);
     events.forEach((e, k) => {
-      const core = [I, V][paper[k].chord];
+      const frame = [I, V][paper[k].chord];
       const note = section.chords[paper[k].chord].notes[e.noteIndex];
-      expect(pitchClass(note)).toBe(core[paper[k].tone!.place]);
+      expect(pitchClass(note)).toBe(frame[paper[k].tone!.degree]);
     });
   });
 
@@ -2535,9 +2546,10 @@ describe('Task 68: counterBar, the counter-melody in bars', () => {
 // ---- Pitch walk Task 4: tuneNeeds, what a chord needs (docs/specs/THE_PITCH_WALK.md §1.6) ----
 describe('Pitch walk Task 4: tuneNeeds', () => {
   const B = 11;
-  // I in C: core C G E D (places 0 to 3); Isus in C: core C G F D.
-  const ICore = coreTones('I', 'C');
-  const IsusCore = coreTones('Isus', 'C');
+  // The fixtures' notes are degrees of the step scale, whose first four recipe tones are the chord's core tones: I in
+  // C is C D E F G A B, Isus in C is C D F G A B-flat (no E). The names are the chord's, whose core tones the notes are.
+  const ICore = stepScale('I', 'C');
+  const IsusCore = stepScale('Isus', 'C');
   const IIVI = written('C', 'I IV V I');
   const landingOn = (chord: number, core: readonly number[]) => ({
     home: toned(chord, 0, 4, core, 0),
@@ -2668,4 +2680,51 @@ describe('Pitch walk Task 4: tuneNeeds', () => {
       }
     }
   }, 60_000);
+});
+
+describe('Pitch walk Task 16: a paper note is a degree of its chord’s step scale', () => {
+  const VERSE = written('C', 'I vi7 IV V');
+
+  it('a written note has a degree and an octave, and no place', () => {
+    const tone = writeIdea(VERSE, 'walk', alea('seed')).notes[0].tone!;
+    expect(tone).toHaveProperty('degree');
+    expect(tone).toHaveProperty('octave');
+    expect(tone).not.toHaveProperty('place');
+  });
+
+  it('heightOf reads a degree on the step scale: on I in C and on bVII in C (a borrowed scale), both octaves', () => {
+    const I = stepScale('I', 'C');
+    const bVII = stepScale('bVII', 'C');
+    expect(heightOf({ chord: 0, slot: 0, slots: 4, tone: { degree: 2, octave: 0 } }, I)).toBe(E);
+    expect(heightOf({ chord: 0, slot: 0, slots: 4, tone: { degree: 2, octave: 1 } }, I)).toBe(E + 12);
+    expect(heightOf({ chord: 0, slot: 0, slots: 4, tone: { degree: 4, octave: 0 } }, I)).toBe(G);
+    // bVII in C is B-flat C D E-flat F G A: its step scale is the chord's own, root up.
+    expect(heightOf({ chord: 0, slot: 0, slots: 4, tone: { degree: 0, octave: 0 } }, bVII)).toBe(10);
+    // bVII in C is B-flat C D E-flat F G A: its degree 3 is E-flat (3), an octave up 15; its core tone at index 3 is the
+    // ninth, C (0), so indexing the degree into the core tones would not give this.
+    expect(heightOf({ chord: 0, slot: 0, slots: 4, tone: { degree: 3, octave: 1 } }, bVII)).toBe(15);
+  });
+
+  it('every note of a tune, a landing and a counter-melody is a degree whose height is a core tone of its chord', () => {
+    for (const roles of SWEEP_ROLES) {
+      for (let seed = 0; seed < 20; seed++) {
+        const w = written(KEYS[seed % 12], roles);
+        const tune = writeTune(w, `degree:${roles}:${seed}`);
+        for (const idea of [tune.A, tune.B]) {
+          const counter = counterOf(idea, 'home', w);
+          const notes = [...idea.notes, idea.landing.home, idea.landing.air, ...counter].filter(
+            (n) => n.tone
+          );
+          for (const n of notes) {
+            const scale = stepScale(w.roles[n.chord], w.key);
+            const degree = n.tone!.degree;
+            expect(Number.isInteger(degree)).toBe(true);
+            expect(degree).toBeGreaterThanOrEqual(0);
+            expect(degree).toBeLessThan(scale.length);
+            expect(coreTones(w.roles[n.chord], w.key)).toContain(pcOf(heightOf(n, scale)));
+          }
+        }
+      }
+    }
+  });
 });

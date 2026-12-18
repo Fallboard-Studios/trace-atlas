@@ -26,7 +26,7 @@ import { chordOf } from './songWalks';
 import { positionAtFullness } from './melodyDevelopment';
 import { partsAt, type Part } from './sectionGroups';
 import { counterBar, ideaOnChords, tuneBar, tuneChanges } from './tuneBars';
-import { coreTones, formFor, heightOf, landingsOf, relanded, tuneNeeds, writeTune } from './tuneMaker';
+import { formFor, heightOf, landingsOf, relanded, stepScale, tuneNeeds, writeTune } from './tuneMaker';
 import {
   FULLNESS_AS_WRITTEN,
   SINGER_CASTING_ODDS,
@@ -312,17 +312,17 @@ describe('Task 12: sectionTune, what a section sings', () => {
 
     it('its landings are worked out again on its own last chord, so a swapped last role lands home', () => {
       const outro = sung(song, 3)!;
-      const cores = ENDED.roles.map((role) => coreTones(role, ENDED.key));
+      const frames = ENDED.roles.map((role) => stepScale(role, ENDED.key));
       for (const idea of ['A', 'B'] as const) {
         const borrowed = outro.tune[idea];
-        const first = heightOf(borrowed.notes[0], cores[0]);
+        const first = heightOf(borrowed.notes[0], frames[0]);
         const last = borrowed.notes.at(-1)!;
         expect(borrowed.landing).toEqual(
-          landingsOf(ENDED, heightOf(last, cores[last.chord]), first)
+          landingsOf(ENDED, heightOf(last, frames[last.chord]), first)
         );
         expect(borrowed.notes).toEqual(chorus[idea].notes);
         // I in F lands on F.
-        expect((heightOf(borrowed.landing.home, cores[3]) + 120) % 12).toBe(pitchClass('F'));
+        expect((heightOf(borrowed.landing.home, frames[3]) + 120) % 12).toBe(pitchClass('F'));
       }
       expect(outro.tune.A.landing).not.toEqual(chorus.A.landing);
     });

@@ -974,26 +974,49 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   `degree` key and no `place`; today it has `place`.
 
   **Acceptance criteria:**
-  - [ ] Parity: every existing test of `tuneMaker.test.ts`, `songSingers.test.ts` and `tuneSweep.test.ts` passes with
+  - [x] Parity: every existing test of `tuneMaker.test.ts`, `songSingers.test.ts` and `tuneSweep.test.ts` passes with
         its fixtures' tones restated as degrees and nothing else changed; the sweep's page on Kryndara is the same as
         before (the Task 15 diff again); the grid counts hold (§1.3: the pitches do not move in this commit).
-  - [ ] `heightOf` on a degree note gives the pitch the place gave: a test on `I` in C and on `bVII` in C (a borrowed
+  - [x] `heightOf` on a degree note gives the pitch the place gave: a test on `I` in C and on `bVII` in C (a borrowed
         scale), both octaves.
-  - [ ] `counterOf`'s notes are degrees of their chord's step scale and still core tones by pitch (its "every note is a
+  - [x] `counterOf`'s notes are degrees of their chord's step scale and still core tones by pitch (its "every note is a
         core tone" test, unmodified in rule).
-  - [ ] `stepRungs`, `nearestCore`, `rungsBetween` are no longer exported (`build:types` fails on a leftover import).
+  - [x] `stepRungs`, `nearestCore`, `rungsBetween` are no longer exported (`build:types` fails on a leftover import).
 
   **Mutants:** index the degree into the core tones (every height off: fails); keep the air landing's tone by place
   (the sweep's `fifth`/`colour` word wrong: fails); strike `coresOf` while `counterBar` still hands cores (type error).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes; `npm run sketch:tunes` diff empty.
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes; `npm run sketch:tunes` diff empty.
 
   **Dependencies:** Tasks 14, 15.
 
   **Files:** `src/engine/tuneMaker.ts`, `src/engine/tuneBars.ts`, `src/systems/tuneSweep.ts`, `src/engine/tuneMaker.test.ts`, `src/systems/tuneSweep.test.ts`
 
   **Estimated scope:** M (a type and its frame across three modules; the fixture restatement is mechanical)
+
+  **Done (2026-12-18), on `feature/pitch-walk`:** built with two departures. `TuneNote.tone` is `{ degree, octave }`;
+  `framesOf` returns each chord's `stepScale`; `heightOf(note, scale)` and `toneAt(scale, height)` read and write
+  degrees (`toneAt` throws on a height the scale lacks). The writers (`ideaBody`, `landingsOf`, `writeTune`'s fix-up,
+  `counterOf`) still step on `coreTones` through `stepDegrees`, `nearestStep` and `stepsBetween`, and spell the result as
+  a degree on the frames; `stepRungs`, `nearestCore` and `rungsBetween` are struck. The sweep's air landing reads the
+  pitch class against the chord's fifth (`airTone`) and its `step` check calls `stepsBetween` on `coreTones`.
+  `tuneBars.ts` needed no edit: it already handed `framesOf`'s frames (Task 15). Departures: (1) `coresOf` is kept, no
+  longer exported, as the writers' ladder (`ideaBody`, `writeTune`, `counterOf` still have callers), so it is not struck;
+  (2) `src/engine/songSingers.test.ts` is touched, off the Files line, because its `relanded` test read heights on core
+  tones and now reads them on step scales. RED first: the three new tests (`degree` and no `place`; `heightOf` on `I`
+  and `bVII`, both octaves; every written, landing and counter note a degree whose pitch is a core tone) failed. The
+  old rung tests are kept, moved to the new functions on core-tone lists; the fixtures' `place` is restated as the
+  degree in its chord's step scale (`vi7`'s seventh is 6, a `bVII` colour is 1, an `iii7` colour is 6). `betweenPc` and
+  `markBetween` lose their unused `written` parameter (Task 17 strikes them). Mutants, each run and put back:
+  `framesOf` returning the core tones (killed, all three files fail to load); the air landing's fifth test off by one
+  (killed, 1 test). The third (`coresOf` struck while `counterBar` hands cores) is a type error and `counterBar` hands
+  frames already. 438 of 438 in the three files; `npm run sketch:tunes` page diffed before (from `HEAD`, stashed) and
+  after with no difference (42,913 lines, 155 checks failed, window 79, step 76 both times); `npm run lint` 0 errors
+  (the same 4 warnings in unrelated files); `npm run build:types` clean. Review: first pass APPROVE with four nits (a
+  literal pitch for the `bVII` test, `toned` throwing off the scale, `spanOf` taking the frames once: all done; the
+  `songSingers.test.ts` scope, recorded here), second APPROVE with comment nits (fixed), the duplicate rung cases kept,
+  and `docs/MELODY_SYSTEM.md:704` and `docs/SONG_SYSTEM.md:73` still naming the struck functions, left to Task 31.
 
 ### Checkpoint D: The paper note
 - [ ] `npm run build:types`, `npm run lint` clean; `npm test` green; the sweep's page unchanged since Checkpoint C's `main`.

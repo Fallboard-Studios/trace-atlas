@@ -3,9 +3,9 @@
 // ========================================
 // Pure: a tune written from a written progression (a key and roles) and its own stream; tuneBars.ts reads it into
 // bars. It knows no song, no robot, no store and no clock, and never reads a section's built chords to write: every
-// section of a type gets the same tune. A note on paper is a place in its chord's four core tones and an octave, never a
+// section of a type gets the same tune. A note on paper is a degree of its chord's step scale and an octave, never a
 // pitch string (CLAUDE.md, Melody Logic). A height is semitones over C of the tune's octave 0: the octave is the note
-// name's own (C to B), so a place and an octave are a pitch.
+// name's own (C to B), so a degree and an octave are a pitch.
 import alea from 'alea';
 
 import { concrete, pick } from './chordWalk';
@@ -43,9 +43,9 @@ export interface TuneNote {
   /** Its first slot, 0 to 14, even; and its length, 2, 4, 6 or 8 slots. */
   slot: number;
   slots: number;
-  /** A core tone: its place in the chord's four (0 root, 1 fifth, 2 third or fourth, 3 first colour) and its
-   *  octave, counted from the tune's first note's (C to B). Absent on a between note. */
-  tone?: { place: 0 | 1 | 2 | 3; octave: number };
+  /** Its degree in the chord's step scale (0 the root, up to 6) and its octave, the note name's own (C to B).
+   *  Absent on a between note. */
+  tone?: { degree: number; octave: number };
   between?: true;
 }
 
@@ -92,27 +92,21 @@ export function tuneNeeds(
   colours: 1 | 2,
   letters: readonly ('A' | 'B')[]
 ): number[][] {
-  const cores = coresOf(written);
+  const frames = framesOf(written);
   const needed = written.roles.map(() => new Set<number>());
   for (const letter of letters) {
     const idea = tune[letter];
     for (const note of sounded(idea)) {
-      needed[note.chord].add(mod12(heightOf(note, cores[note.chord])));
+      needed[note.chord].add(mod12(heightOf(note, frames[note.chord])));
     }
     idea.notes.forEach((note, i) => {
       if (note.tone) return;
-      const pc = betweenPc(
-        written,
-        cores,
-        note,
-        idea.notes[i - 1],
-        idea.notes[i + 1] ?? idea.landing.home
-      );
+      const pc = betweenPc(frames, note, idea.notes[i - 1], idea.notes[i + 1] ?? idea.landing.home);
       if (pc !== undefined) needed[note.chord].add(pc);
     });
   }
   return needed.map((set, chord) => {
-    const root = cores[chord][0];
+    const root = frames[chord][0];
     const front = frontPcs(written.roles[chord], written.key, colours);
     return [...set]
       .filter((pc) => !front.includes(pc))
@@ -126,16 +120,15 @@ export function tuneNeeds(
  * neighbour is itself a between note.
  */
 function betweenPc(
-  written: Written,
-  cores: readonly (readonly number[])[],
+  frames: readonly (readonly number[])[],
   note: TuneNote,
   before: TuneNote | undefined,
   after: TuneNote
 ): number | undefined {
   if (!before?.tone || !after.tone) return undefined;
-  const from = heightOf(before, cores[before.chord]);
-  const to = heightOf(after, cores[after.chord]);
-  const scale = stepScale(written.roles[note.chord], written.key);
+  const from = heightOf(before, frames[before.chord]);
+  const to = heightOf(after, frames[after.chord]);
+  const scale = frames[note.chord];
   const lo = Math.min(from, to);
   const hi = Math.max(from, to);
   const between: number[] = [];
@@ -149,9 +142,8 @@ function betweenPc(
   return mod12(between[0]);
 }
 
-/** Each chord's core tones in `written` (coreTones), in order: a note on paper reads its height on
- *  `cores[note.chord]`. */
-export function coresOf(written: Written): number[][] {
+/** Each chord's core tones in `written` (coreTones), in order: the ladder the writers' rules step on. */
+function coresOf(written: Written): number[][] {
   return written.roles.map((role) => coreTones(role, written.key));
 }
 
@@ -200,30 +192,6 @@ export function stepsBetween(scale: readonly number[], from: number, to: number)
   return stepIndex(scale, nearestStep(scale, to)) - stepIndex(scale, nearestStep(scale, from));
 }
 
-// The rungs: the three readers on a chord's four core tones. The step scale's readers above are the same functions on
-// any list, so these agree with them by construction; they stay until Task 16 of docs/tasks/THE_PITCH_WALK.md moves
-// their callers, and are struck with it.
-
-/**
- * The note `n` rungs up (or, negative, down) from `height` on `core`'s ladder: its four core tones laid octave on
- * octave by pitch (spec §1.4 of THE_SINGER). Each rung is the next ladder note that way, so from a note off the ladder
- * one rung up is the first ladder note over it. At 0, `height` itself.
- */
-export function stepRungs(core: readonly number[], height: number, n: number): number {
-  return stepDegrees(core, height, n);
-}
-
-/** The core tone of `core` nearest `height`, a tie to the lower (spec §1.4, rule 3). */
-export function nearestCore(core: readonly number[], height: number): number {
-  return nearestStep(core, height);
-}
-
-/** The rungs from `from` to `to` on `core`'s ladder, signed: up is positive. A note the chord does not hold counts
- *  from its nearest core tone (spec §1.4's moves; the sweep's `step` check counts the same way). */
-export function rungsBetween(core: readonly number[], from: number, to: number): number {
-  return stepsBetween(core, from, to);
-}
-
 // ========================================
 // THE TUNE'S THREE DRAWS
 // ========================================
@@ -255,16 +223,18 @@ export function tuneCells(
 // AN IDEA'S BODY (spec §1.4, rules 1 to 6)
 // ========================================
 
-/** A note's height on its chord's core tones: its place's pitch class and its octave. A between note has none. */
-export function heightOf(note: TuneNote, core: readonly number[]): number {
+/** A note's height on its chord's step scale: its degree's pitch class and its octave. A between note has none. */
+export function heightOf(note: TuneNote, scale: readonly number[]): number {
   if (!note.tone) throw new Error('heightOf: a between note has no height');
-  return core[note.tone.place] + 12 * note.tone.octave;
+  return scale[note.tone.degree] + 12 * note.tone.octave;
 }
 
-/** A core tone as a note's tone: its place in `core` and its octave. */
-function toneAt(core: readonly number[], height: number): NonNullable<TuneNote['tone']> {
+/** A note of `scale` as a note's tone: its degree and its octave. A height the scale does not hold is a caller's error. */
+function toneAt(scale: readonly number[], height: number): NonNullable<TuneNote['tone']> {
   const octave = Math.floor(height / 12);
-  return { place: core.indexOf(height - 12 * octave) as 0 | 1 | 2 | 3, octave };
+  const degree = scale.indexOf(height - 12 * octave);
+  if (degree < 0) throw new Error(`toneAt: ${height} is not on the step scale`);
+  return { degree, octave };
 }
 
 /** The places TUNE_START_ODDS reads, in its order: the third (or fourth), the fifth, the root. */
@@ -315,9 +285,9 @@ function ideaWindow(first: number, cap?: TuneWindow): TuneWindow {
   return cap ? { low: Math.max(low, cap.low), high: Math.min(high, cap.high) } : { low, high };
 }
 
-/** The list a note's height is read on, a chord at a time: `frames[note.chord]` (today a chord's core tones). */
+/** The list a note's height is read on, a chord at a time: `frames[note.chord]`, the chord's step scale. */
 export function framesOf(written: Written): number[][] {
-  return coresOf(written);
+  return written.roles.map((role) => stepScale(role, written.key));
 }
 
 /**
@@ -375,6 +345,7 @@ export function ideaBody(
   cap?: TuneWindow
 ): TuneNote[] {
   const cores = coresOf(written);
+  const frames = framesOf(written);
   const bodyChords = written.roles.length - 1;
   if (bodyChords < 1) return [];
   const firstPhrase = Math.ceil(bodyChords / 2);
@@ -394,20 +365,20 @@ export function ideaBody(
    *  sound a third time; walked back inside where neither way stays in (a move of none from outside). */
   const moveFrom = (core: readonly number[], move: number): Placed['height'] => {
     const before = placed.at(-1)!.height;
-    const base = nearestCore(core, before);
+    const base = nearestStep(core, before);
     let m = move === 0 && thrice(base) ? 1 : move;
-    let h = stepRungs(core, base, m);
+    let h = stepDegrees(core, base, m);
     if (!inside(h)) {
       m = -m;
-      h = stepRungs(core, base, m);
+      h = stepDegrees(core, base, m);
     }
-    while (!inside(h)) h = stepRungs(core, h, h < low ? 1 : -1);
+    while (!inside(h)) h = stepDegrees(core, h, h < low ? 1 : -1);
     return h;
   };
 
   const place = (chord: number, i: number, height: number, start: boolean) => {
     const before = placed.at(-1);
-    const move = start || !before ? undefined : rungsBetween(cores[chord], before.height, height);
+    const move = start || !before ? undefined : stepsBetween(cores[chord], before.height, height);
     placed.push({ chord, slot: starts[i], slots: lengths[i], height, move });
   };
 
@@ -441,8 +412,8 @@ export function ideaBody(
       continue;
     }
     const core = cores[chord];
-    const nearest = nearestCore(core, first);
-    place(chord, 0, thrice(nearest) ? stepRungs(core, nearest, 1) : nearest, true);
+    const nearest = nearestStep(core, first);
+    place(chord, 0, thrice(nearest) ? stepDegrees(core, nearest, 1) : nearest, true);
     for (let i = 1; i < lengths.length; i++) {
       place(
         chord,
@@ -471,7 +442,7 @@ export function ideaBody(
     chord: p.chord,
     slot: p.slot,
     slots: p.slots,
-    tone: toneAt(cores[p.chord], p.height),
+    tone: toneAt(frames[p.chord], p.height),
   }));
 }
 
@@ -509,6 +480,7 @@ export function landingsOf(
 ): { home: TuneNote; air: TuneNote } {
   const chord = written.roles.length - 1;
   const core = coreTones(written.roles[chord], written.key);
+  const scale = stepScale(written.roles[chord], written.key);
   const tonic = pitchClass(written.key);
   const { low, high } = ideaWindow(first, cap);
   const triad = [0, 2, 1] as const;
@@ -525,7 +497,7 @@ export function landingsOf(
     chord,
     slot: 0,
     slots: TUNE_LANDING_SLOTS,
-    tone: toneAt(core, height),
+    tone: toneAt(scale, height),
   });
   return { home: note(homeHeight), air: note(airs[0]) };
 }
@@ -550,9 +522,8 @@ export interface Idea {
  * to a between note, which has no tone on paper. One draw at each place, whether it marks or not.
  */
 function markBetween(
-  written: Written,
   body: readonly TuneNote[],
-  cores: readonly (readonly number[])[],
+  frames: readonly (readonly number[])[],
   rand: () => number
 ): TuneNote[] {
   return body.flatMap((note, i) => {
@@ -560,14 +531,14 @@ function markBetween(
     const place =
       next?.chord === note.chord &&
       note.slots >= TUNE_BETWEEN_FROM_SLOTS &&
-      Math.abs(heightOf(next, cores[next.chord]) - heightOf(note, cores[note.chord])) >=
+      Math.abs(heightOf(next, frames[next.chord]) - heightOf(note, frames[note.chord])) >=
         TUNE_BETWEEN_GAP_MIN;
     // A place with no step-scale note between its two notes has no pitch for a between note to sing: none is marked
     // (THE_PITCH_WALK §1.6, the switch). The draw is taken at every place, marked or not, so the stream does not move.
     if (
       !place ||
       rand() >= TUNE_BETWEEN_ODDS ||
-      betweenPc(written, cores, note, note, next) === undefined
+      betweenPc(frames, note, note, next) === undefined
     )
       return [note];
     const slots = note.slots - 2;
@@ -588,22 +559,23 @@ function tryIdea(
   climbs: boolean,
   cap: TuneWindow | undefined
 ): Idea {
-  const cores = coresOf(written);
+  const frames = framesOf(written);
   const body = ideaBody(written, cell, rand, from, climbs, cap);
   const first =
     body.length > 0
-      ? heightOf(body[0], cores[0])
-      : (from ?? cores[0][START_PLACES[oddsIndex(TUNE_START_ODDS, rand())]]);
-  const notes = markBetween(written, body, cores, rand);
-  const before = body.length > 0 ? heightOf(body.at(-1)!, cores[body.at(-1)!.chord]) : first;
+      ? heightOf(body[0], frames[0])
+      : (from ?? coresOf(written)[0][START_PLACES[oddsIndex(TUNE_START_ODDS, rand())]]);
+  const notes = markBetween(body, frames, rand);
+  const before = body.length > 0 ? heightOf(body.at(-1)!, frames[body.at(-1)!.chord]) : first;
   return { cell, notes, landing: landingsOf(written, before, first, cap) };
 }
 
 /** The span of an idea's body and its home landing in semitones (spec §1.4, rule 9): between notes have no height. */
 function spanOf(idea: Idea, written: Written): number {
+  const frames = framesOf(written);
   const heights = [...idea.notes, idea.landing.home]
     .filter((note) => note.tone)
-    .map((note) => heightOf(note, coreTones(written.roles[note.chord], written.key)));
+    .map((note) => heightOf(note, frames[note.chord]));
   return Math.max(...heights) - Math.min(...heights);
 }
 
@@ -644,8 +616,8 @@ export const sounded = (idea: Idea) =>
   [...idea.notes, idea.landing.home, idea.landing.air].filter((note) => note.tone);
 
 /** An idea's peak (spec §1.4, rule 5): its highest note, its landings counted. */
-function peakOf(idea: Idea, cores: readonly (readonly number[])[]): number {
-  return Math.max(...sounded(idea).map((note) => heightOf(note, cores[note.chord])));
+function peakOf(idea: Idea, frames: readonly (readonly number[])[]): number {
+  return Math.max(...sounded(idea).map((note) => heightOf(note, frames[note.chord])));
 }
 
 /**
@@ -662,24 +634,27 @@ export function writeTune(
   taken: readonly TuneCellName[] = []
 ): Tune {
   const cores = coresOf(written);
+  const frames = framesOf(written);
   const cells = tuneCells(stream, taken);
   const A = writeIdea(written, cells.A, alea(`${stream}:A`));
   const aFirst = A.notes[0] ?? A.landing.home;
-  const aFirstHeight = heightOf(aFirst, cores[aFirst.chord]);
-  const lift = stepRungs(cores[0], aFirstHeight, TUNE_B_LIFT_RUNGS);
+  const aFirstHeight = heightOf(aFirst, frames[aFirst.chord]);
+  const lift = stepDegrees(cores[0], aFirstHeight, TUNE_B_LIFT_RUNGS);
   const B = writeIdea(written, cells.B, alea(`${stream}:B`), lift, true, tuneWindow(aFirstHeight));
-  const aPeak = peakOf(A, cores);
-  if (peakOf(B, cores) > aPeak) return { family: cells.family, A, B };
+  const aPeak = peakOf(A, frames);
+  if (peakOf(B, frames) > aPeak) return { family: cells.family, A, B };
 
   const heights = B.notes.map((note) =>
-    note.tone ? heightOf(note, cores[note.chord]) : -Infinity
+    note.tone ? heightOf(note, frames[note.chord]) : -Infinity
   );
   const top = heights.indexOf(Math.max(...heights));
   if (top < 0 || heights[top] === -Infinity) return { family: cells.family, A, B };
   const notes = B.notes.map((note, k) => {
     if (k !== top) return note;
-    const core = cores[note.chord];
-    return { ...note, tone: toneAt(core, stepRungs(core, aPeak, 1)) };
+    return {
+      ...note,
+      tone: toneAt(frames[note.chord], stepDegrees(cores[note.chord], aPeak, 1)),
+    };
   });
   return { family: cells.family, A, B: { ...B, notes } };
 }
@@ -691,15 +666,15 @@ export function writeTune(
  * and the family do not move. `written` holds the tune's chords but its last.
  */
 export function relanded(tune: Tune, written: Written): Tune {
-  const cores = coresOf(written);
+  const frames = framesOf(written);
   const firstOf = (idea: Idea) => {
     const first = idea.notes[0] ?? idea.landing.home;
-    return heightOf(first, cores[first.chord]);
+    return heightOf(first, frames[first.chord]);
   };
   const again = (idea: Idea, cap?: TuneWindow): Idea => {
     const firstHeight = firstOf(idea);
     const last = idea.notes.at(-1);
-    const before = last ? heightOf(last, cores[last.chord]) : firstHeight;
+    const before = last ? heightOf(last, frames[last.chord]) : firstHeight;
     return { ...idea, landing: landingsOf(written, before, firstHeight, cap) };
   };
   return { ...tune, A: again(tune.A), B: again(tune.B, tuneWindow(firstOf(tune.A))) };
@@ -726,7 +701,8 @@ function nearestUnder(core: readonly number[], limit: number): number {
  * Every half of every chord of `written` is filled. A between note is a note the tune starts (it sounds as one; Claude's
  * reading of "starts two notes or more", beside rule 7's between notes).
  *
- * `cores` is `coresOf(written)`, for a caller that has it already.
+ * `frames` is `framesOf(written)`, for a caller that has it already; the ladder the rules step on is each chord's core
+ * tones (coreTones).
  *
  * The tones, each a core tone of its chord, in the tune's own frame of octaves (the singer's octave is the reader's):
  * - Rule 3: the first is the nearest core tone TUNE_COUNTER_UNDER_MIN semitones or more under the lowest note the tune
@@ -752,10 +728,11 @@ export function counterOf(
   idea: Idea,
   landing: 'home' | 'air',
   written: Written,
-  cores: readonly (readonly number[])[] = coresOf(written),
+  frames: readonly (readonly number[])[] = framesOf(written),
   floor?: number
 ): TuneNote[] {
   const half = TUNE_SLOTS_PER_CHORD / 2;
+  const cores = coresOf(written);
   const end = idea.landing[landing];
   const tune = [...idea.notes, end];
   const heard = tune
@@ -767,7 +744,7 @@ export function counterOf(
       (note) => note.chord < chord || (note.chord === chord && note.slot <= slot)
     );
     const note = started.at(-1) ?? heard[0];
-    return heightOf(note, cores[note.chord]);
+    return heightOf(note, frames[note.chord]);
   };
   /** The lowest height the tune sounds while the note at `chord`, `slot`, `slots` long plays: the note sounding as it
    *  starts, every note the tune starts before it ends, and a between note sounding in the span, which lies strictly
@@ -778,10 +755,10 @@ export function counterOf(
     tune.forEach((note, i) => {
       if (note.chord !== chord) return;
       if (note.tone) {
-        if (note.slot > slot && note.slot < until) low = Math.min(low, heightOf(note, cores[chord]));
+        if (note.slot > slot && note.slot < until) low = Math.min(low, heightOf(note, frames[chord]));
       } else if (note.slot < until && note.slot + note.slots > slot) {
         const next = [tune[i - 1], tune[i + 1]].filter((n) => n?.tone);
-        low = Math.min(low, ...next.map((n) => heightOf(n, cores[n.chord]) + 1));
+        low = Math.min(low, ...next.map((n) => heightOf(n, frames[n.chord]) + 1));
       }
     });
     return low;
@@ -806,6 +783,7 @@ export function counterOf(
   let last: { height: number; tune: number } | undefined;
   return rhythm.flatMap((note) => {
     const core = cores[note.chord];
+    const frame = frames[note.chord];
     const tuneHeight = tuneAt(note.chord, note.slot);
     const ceiling = lowestIn(note.chord, note.slot, note.slots) - TUNE_COUNTER_UNDER_MIN;
     let height: number;
@@ -814,14 +792,14 @@ export function counterOf(
     } else {
       const inBreath = note.chord === written.roles.length - 1 && note.slot >= breathFrom;
       const move = inBreath ? -1 : Math.sign(last.tune - tuneHeight);
-      height = stepRungs(core, nearestCore(core, last.height), move);
+      height = stepDegrees(core, nearestStep(core, last.height), move);
       if (height > ceiling) height = nearestUnder(core, ceiling);
     }
     // Under the floor: the same core tone the octaves up that reach it, if it still sits under the tune.
     const placed = floor !== undefined && height < floor ? height + 12 * Math.ceil((floor - height) / 12) : height;
     const sounds = placed <= ceiling;
     last = { height, tune: tuneHeight };
-    return sounds ? [{ ...note, tone: toneAt(core, placed) }] : [];
+    return sounds ? [{ ...note, tone: toneAt(frame, placed) }] : [];
   });
 }
 

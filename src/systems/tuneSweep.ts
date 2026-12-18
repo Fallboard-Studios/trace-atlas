@@ -26,7 +26,7 @@ import {
   coreTones,
   framesOf,
   heightOf,
-  rungsBetween,
+  stepsBetween,
   windowAround,
 } from '../engine/tuneMaker';
 import type { Idea, Tune, TuneNote } from '../engine/tuneMaker';
@@ -228,6 +228,13 @@ function homeTone(written: Written, height: number): LandingTone {
   return step === 7 ? 'fifth' : 'root';
 }
 
+/** The tone an air landing takes: the chord's fifth by its pitch class, else its first colour. */
+function airTone(section: TuneSection, note: TuneNote, height: number): LandingTone {
+  const { written } = section;
+  const fifth = coreTones(written.roles[note.chord], written.key)[1];
+  return pcOfHeight(height) === fifth ? 'fifth' : 'colour';
+}
+
 /** Idea `letter` of `tune` as the sweep reads it on `section`, every height moved `shift` octaves. */
 function ideaRow(
   tune: Tune,
@@ -266,7 +273,7 @@ function ideaRow(
   const homeHeight = heightIn(idea.landing.home);
   const landings = {
     home: landing(idea.landing.home, homeTone(written, homeHeight)),
-    air: landing(idea.landing.air, idea.landing.air.tone?.place === 1 ? 'fifth' : 'colour'),
+    air: landing(idea.landing.air, airTone(section, idea.landing.air, heightIn(idea.landing.air))),
   };
 
   const rows = chords.map((chord) => ({
@@ -796,7 +803,7 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
       const moves = notes.map((note, k) =>
         isStart(note, k)
           ? undefined
-          : rungsBetween(
+          : stepsBetween(
               coreTones(written.roles[note.chord], written.key),
               notes[k - 1].height!,
               note.height!

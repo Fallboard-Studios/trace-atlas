@@ -45,15 +45,15 @@ const FIXTURE_SECTION: Pick<SongSection, 'written' | 'chords' | 'colours'> = {
   colours: 2,
 };
 
-/** A core note on paper: chord, slot, slots, its place in the chord's four (0 root, 1 fifth, 2 third, 3 colour) and
- *  its octave in the tune's frame (the first note's octave 0). */
+/** A core note on paper: chord, slot, slots, its degree in the chord's step scale (on I in C: root 0, ninth 1, third 2,
+ *  fifth 4; on vi7: root 0, third 2, fifth 4, seventh 6) and its octave, the note name's own (C to B). */
 const at = (
   chord: number,
   slot: number,
   slots: number,
-  place: 0 | 1 | 2 | 3,
+  degree: number,
   octave: number
-): TuneNote => ({ chord, slot, slots, tone: { place, octave } });
+): TuneNote => ({ chord, slot, slots, tone: { degree, octave } });
 const between = (chord: number, slot: number): TuneNote => ({
   chord,
   slot,
@@ -71,19 +71,19 @@ const IDEA_A: Idea = {
   cell: 'dotted',
   notes: [
     at(0, 0, 6, 2, 0), // E 4
-    at(0, 6, 2, 1, 0), // G 7
+    at(0, 6, 2, 4, 0), // G 7
     at(0, 8, 4, 2, 0), // E 4
-    at(0, 12, 4, 3, 0), // D 2 (C's ninth)
-    at(1, 0, 4, 1, 0), // E 4 (Am7's fifth)
+    at(0, 12, 4, 1, 0), // D 2 (C's ninth)
+    at(1, 0, 4, 4, 0), // E 4 (Am7's fifth)
     between(1, 4),
-    at(1, 6, 2, 3, 0), // G 7 (Am7's seventh)
-    at(1, 8, 4, 1, 0), // E 4
-    at(2, 0, 6, 3, 0), // G 7 (F's ninth)
+    at(1, 6, 2, 6, 0), // G 7 (Am7's seventh)
+    at(1, 8, 4, 4, 0), // E 4
+    at(2, 0, 6, 1, 0), // G 7 (F's ninth)
     at(2, 6, 2, 2, 0), // A 9 (F's third)
-    at(2, 8, 4, 1, 1), // C 12 (F's fifth)
+    at(2, 8, 4, 4, 1), // C 12 (F's fifth)
     at(2, 12, 4, 2, 0), // A 9
   ],
-  landing: { home: at(3, 0, 8, 0, 0), air: at(3, 0, 8, 3, 0) }, // G 7; A 9
+  landing: { home: at(3, 0, 8, 0, 0), air: at(3, 0, 8, 1, 0) }, // G 7; A 9
 };
 
 /** Idea B in `walk` from C (two rungs over E), climbing on vi7 and IV: its peak C 24, over A's C 12. Its landings on V
@@ -92,18 +92,18 @@ const IDEA_B: Idea = {
   cell: 'walk',
   notes: [
     at(0, 0, 4, 0, 1), // C 12
-    at(0, 4, 4, 3, 1), // D 14
+    at(0, 4, 4, 1, 1), // D 14
     at(0, 8, 4, 2, 1), // E 16
-    at(0, 12, 4, 3, 1), // D 14
+    at(0, 12, 4, 1, 1), // D 14
     at(1, 0, 4, 2, 1), // C 12 (Am7's third)
-    at(1, 4, 4, 1, 1), // E 16
-    at(1, 8, 4, 3, 1), // G 19
+    at(1, 4, 4, 4, 1), // E 16
+    at(1, 8, 4, 6, 1), // G 19
     at(2, 0, 4, 2, 1), // A 21
-    at(2, 4, 4, 1, 2), // C 24
+    at(2, 4, 4, 4, 2), // C 24
     at(2, 8, 4, 2, 1), // A 21
-    at(2, 12, 4, 1, 2), // C 24
+    at(2, 12, 4, 4, 2), // C 24
   ],
-  landing: { home: at(3, 0, 8, 0, 1), air: at(3, 0, 8, 3, 1) }, // G 19; A 21
+  landing: { home: at(3, 0, 8, 0, 1), air: at(3, 0, 8, 1, 1) }, // G 19; A 21
 };
 
 const FIXTURE_TUNE: Tune = { family: 'sentence', A: IDEA_A, B: IDEA_B };
@@ -199,7 +199,7 @@ describe('Task 14: the rows', () => {
       const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 2), colours: 2 as const };
       const idea: Idea = {
         ...IDEA_A,
-        notes: [at(0, 0, 4, 3, 0), between(0, 4), at(0, 6, 2, 2, 0)],
+        notes: [at(0, 0, 4, 1, 0), between(0, 4), at(0, 6, 2, 2, 0)],
       };
       const tune = { ...FIXTURE_TUNE, A: idea };
       expect(plain.chords[0].notes.some((note) => ['Eb', 'D#'].includes(note))).toBe(false);
@@ -231,7 +231,7 @@ describe('Task 14: the rows', () => {
     });
 
     it('a landing past the notes is the lowest or the highest note', () => {
-      const high = { ...IDEA_A, landing: { home: IDEA_A.landing.home, air: at(3, 0, 8, 3, 1) } }; // A 21
+      const high = { ...IDEA_A, landing: { home: IDEA_A.landing.home, air: at(3, 0, 8, 1, 1) } }; // A 21
       const low = { ...IDEA_A, landing: { home: at(3, 0, 8, 0, -1), air: IDEA_A.landing.air } }; // G -5
       const rowOf = (idea: Idea) =>
         tuneRow('verse', { ...FIXTURE_TUNE, A: idea }, FIXTURE_SECTION).ideas.A;
@@ -244,7 +244,7 @@ describe('Task 14: the rows', () => {
       const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 1), colours: 1 as const };
       const idea: Idea = {
         ...IDEA_A,
-        notes: [at(0, 0, 4, 2, 0), between(0, 4), at(0, 6, 2, 1, 0)],
+        notes: [at(0, 0, 4, 2, 0), between(0, 4), at(0, 6, 2, 4, 0)],
       };
       expect(
         tuneRow('verse', { ...FIXTURE_TUNE, A: idea }, plain).ideas.A.notes[1].between
@@ -269,17 +269,17 @@ describe('Task 14: the rows', () => {
           { written: w, chords: chordsFor(w, 2), colours: 2 as const }
         ).ideas.A.landings;
       const onI = written('C', 'I vi7 IV I');
-      expect(rowWith(at(3, 0, 8, 0, 0), at(3, 0, 8, 1, 0), onI)).toMatchObject({
+      expect(rowWith(at(3, 0, 8, 0, 0), at(3, 0, 8, 4, 0), onI)).toMatchObject({
         home: { note: 'C4', tone: 'tonic' },
         air: { note: 'G4', tone: 'fifth' },
       });
       const onIii = written('C', 'I vi7 IV iii7');
-      expect(rowWith(at(3, 0, 8, 0, 0), at(3, 0, 8, 3, 0), onIii).home).toMatchObject({
+      expect(rowWith(at(3, 0, 8, 0, 0), at(3, 0, 8, 6, 0), onIii).home).toMatchObject({
         note: 'E4',
         tone: 'third',
       });
       const onBVII = written('C', 'I vi7 IV bVII');
-      expect(rowWith(at(3, 0, 8, 0, 0), at(3, 0, 8, 3, 0), onBVII).home).toMatchObject({
+      expect(rowWith(at(3, 0, 8, 0, 0), at(3, 0, 8, 1, 0), onBVII).home).toMatchObject({
         note: 'Bb4',
         tone: 'root',
       });
@@ -760,7 +760,7 @@ describe('Task 16: the checks as read', () => {
   it('between: a between note over both its neighbours', () => {
     // On I at one colour, F fills A's between note from E4 to G4.
     const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 1), colours: 1 as const };
-    const idea: Idea = { ...IDEA_A, notes: [at(0, 0, 4, 2, 0), between(0, 4), at(0, 6, 2, 1, 0)] };
+    const idea: Idea = { ...IDEA_A, notes: [at(0, 0, 4, 2, 0), between(0, 4), at(0, 6, 2, 4, 0)] };
     const sung = { type: 'verse' as const, tune: { ...FIXTURE_TUNE, A: idea }, form: 'aA' };
     const song: TuneSweepSong = {
       ...fixtureSong(),
@@ -793,7 +793,7 @@ describe('Task 16: the checks as read', () => {
     expect(read.between).toEqual({ marked: 2, filled: 2 * filled });
     // On I at one colour, F fills A's between note on I: one marked and one filled a pass.
     const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 1), colours: 1 as const };
-    const idea: Idea = { ...IDEA_A, notes: [at(0, 0, 4, 2, 0), between(0, 4), at(0, 6, 2, 1, 0)] };
+    const idea: Idea = { ...IDEA_A, notes: [at(0, 0, 4, 2, 0), between(0, 4), at(0, 6, 2, 4, 0)] };
     const onePass = { type: 'verse' as const, tune: { ...FIXTURE_TUNE, A: idea }, form: 'aA' };
     expect(sectionRead(onePass, plain).between).toEqual({ marked: 2, filled: 2 });
   });
@@ -978,7 +978,7 @@ describe('Task 17: the tallies and the report', () => {
     const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 1), colours: 1 as const };
     const idea: Idea = {
       ...IDEA_A,
-      notes: [at(0, 0, 4, 2, 0), between(0, 4), at(0, 6, 2, 1, 0)],
+      notes: [at(0, 0, 4, 2, 0), between(0, 4), at(0, 6, 2, 4, 0)],
     };
     const world: TuneSweepWorld = {
       worldKey: 'filled',
