@@ -853,7 +853,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 - [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
 - [x] Results holds Task 12's numbers; the docs read against the code.
 - [x] **His:** the Melody Logic guardrail's sentence on a chord's inputs extended in CLAUDE.md, in his words, before the merge (spec §3, §6). Not a task here; the Copilot file is a pointer.
-- [ ] **His:** the review (the review skill before it opens), the PR, the merge. The build stops here until `main` has it.
+- [x] **His:** the review (the review skill before it opens), the PR, the merge. The build stops here until `main` has it.
 
 ---
 
