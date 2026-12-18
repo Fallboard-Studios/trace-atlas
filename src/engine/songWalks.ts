@@ -21,7 +21,15 @@ import {
 import { BAND_ORDER, KEYS, roleOf } from '../data/chordRoles';
 import type { DialBand, DrawnType, KeyName } from '../data/chordRoles';
 import { placeName } from './songMap';
-import { breathOf, concrete, connectorOf, connectorTypeOf, keyMove, pick, walkOf } from './chordWalk';
+import {
+  breathOf,
+  concrete,
+  connectorOf,
+  connectorTypeOf,
+  keyMove,
+  pick,
+  walkOf,
+} from './chordWalk';
 import { slotOrder, voiceChord, type BackDraws } from './harmonySystem';
 import type { BuiltChord, SectionType, SongSection, SongShape, Written } from '../types/song';
 
@@ -87,7 +95,12 @@ export interface WalkedType {
  * `<from>-<to>`: a stream of its own, so no walk, colour, key, pass or join draw moves, and the same source gives the
  * same pairs, the first n of any longer list.
  */
-export function orderDraws(worldKey: string, place: number, source: string, count: number): [number, number][] {
+export function orderDraws(
+  worldKey: string,
+  place: number,
+  source: string,
+  count: number
+): [number, number][] {
   const rand = alea(`${worldKey}:song:${placeName(place)}:order:${source}`);
   return Array.from({ length: count }, () => [rand(), rand()]);
 }
@@ -98,7 +111,12 @@ export function orderDraws(worldKey: string, place: number, source: string, coun
  * 6 and 7) read by voiceChord. `source` as orderDraws': a stream of its own, so no other draw moves, the first n of any
  * longer list the same.
  */
-export function backDraws(worldKey: string, place: number, source: string, count: number): BackDraws[] {
+export function backDraws(
+  worldKey: string,
+  place: number,
+  source: string,
+  count: number
+): BackDraws[] {
   const rand = alea(`${worldKey}:song:${placeName(place)}:back:${source}`);
   return Array.from({ length: count }, () => [
     [rand(), rand()],
@@ -126,14 +144,28 @@ const rolesOf = (written: Written): string => written.roles.join(' ');
  * and walk, while its roles string is one of `others`, up to WALK_REDRAWS_MAX times (then kept). Marked `fallback`
  * where the walk kept is walkOf's fallback. Its colour draw is the stream's next (`colourDraw`).
  */
-function walkFor(type: DrawnType, key: KeyName, band: DialBand, rand: () => number, others: readonly string[]): WalkedType {
+function walkFor(
+  type: DrawnType,
+  key: KeyName,
+  band: DialBand,
+  rand: () => number,
+  others: readonly string[]
+): WalkedType {
   let walked: (Written & { fallback?: true }) | undefined;
-  for (let tries = 0; tries <= WALK_REDRAWS_MAX && (!walked || others.includes(rolesOf(walked))); tries += 1) {
+  for (
+    let tries = 0;
+    tries <= WALK_REDRAWS_MAX && (!walked || others.includes(rolesOf(walked)));
+    tries += 1
+  ) {
     const count = chordCount(type, rand());
     const cycle = passChoices(type, count).some((passes) => passes > 1);
     walked = walkOf(type, key, band, count, cycle, rand);
   }
-  return { written: plain(walked!), ...(walked!.fallback ? { fallback: true as const } : {}), colourDraw: rand() };
+  return {
+    written: plain(walked!),
+    ...(walked!.fallback ? { fallback: true as const } : {}),
+    colourDraw: rand(),
+  };
 }
 
 /**
@@ -194,7 +226,7 @@ export function walksFor(
   worldKey: string,
   place: number,
   shape: SongShape,
-  bands: readonly DialBand[],
+  bands: readonly DialBand[]
 ): Map<SectionType, WalkedType> {
   const streamOf = (type: SectionType) => alea(`${worldKey}:song:${placeName(place)}:walk:${type}`);
   const bandOf = (type: SectionType) => walkBand(shape, bands, type);
@@ -204,10 +236,15 @@ export function walksFor(
   const verse = walkFor('verse', pick(KEYS, verseRand()), bandOf('verse'), verseRand, []);
   const chorusRand = streamOf('chorus');
   const chorusKey = keyMove(verse.written.key, bandOf('chorus'), chorusRand);
-  const chorus = walkFor('chorus', chorusKey, bandOf('chorus'), chorusRand, [rolesOf(verse.written)]);
+  const chorus = walkFor('chorus', chorusKey, bandOf('chorus'), chorusRand, [
+    rolesOf(verse.written),
+  ]);
   const bridgeRand = streamOf('bridge');
   const bridgeKey = keyMove(chorus.written.key, bandOf('bridge'), bridgeRand);
-  const bridge = walkFor('bridge', bridgeKey, bandOf('bridge'), bridgeRand, [rolesOf(verse.written), rolesOf(chorus.written)]);
+  const bridge = walkFor('bridge', bridgeKey, bandOf('bridge'), bridgeRand, [
+    rolesOf(verse.written),
+    rolesOf(chorus.written),
+  ]);
   walked.set('verse', verse).set('chorus', chorus).set('bridge', bridge);
 
   const introRand = streamOf('intro');
@@ -226,16 +263,28 @@ export function walksFor(
     walked.set('outro', { ...endedOf(before), variant: 'before', colourDraw: outroRand() });
   } else {
     let own = walkFor('outro', before.key, bandOf('outro'), outroRand, []);
-    for (let redraws = 0; redraws < WALK_REDRAWS_MAX && !roleOf(own.written.roles[own.written.roles.length - 1])?.ends; redraws += 1) {
+    for (
+      let redraws = 0;
+      redraws < WALK_REDRAWS_MAX && !roleOf(own.written.roles[own.written.roles.length - 1])?.ends;
+      redraws += 1
+    ) {
       own = walkFor('outro', before.key, bandOf('outro'), outroRand, []);
     }
     const { colourDraw } = own;
-    walked.set('outro', { ...endedOf(own.written), ...(own.fallback ? { fallback: true as const } : {}), colourDraw });
+    walked.set('outro', {
+      ...endedOf(own.written),
+      ...(own.fallback ? { fallback: true as const } : {}),
+      colourDraw,
+    });
   }
   for (const [type, w] of walked) {
     const source = w.variant === 'chorus' ? 'chorus' : w.variant === 'before' ? beforeType : type;
     const count = w.written.roles.length;
-    walked.set(type, { ...w, orderDraws: orderDraws(worldKey, place, source, count), backDraws: backDraws(worldKey, place, source, count) });
+    walked.set(type, {
+      ...w,
+      orderDraws: orderDraws(worldKey, place, source, count),
+      backDraws: backDraws(worldKey, place, source, count),
+    });
   }
   return walked;
 }
@@ -273,7 +322,7 @@ export function chordOf(
   before?: Pick<BuiltChord, 'role'> & Partial<Pick<BuiltChord, 'notes'>>,
   draws?: readonly [number, number],
   back?: BackDraws,
-  reserve?: readonly number[],
+  reserve?: readonly number[]
 ): BuiltChord {
   const led = before?.notes ? { notes: before.notes } : undefined;
   const order = draws ? slotOrder(role, key, colours, draws, SLOT_ORDER_ODDS, led) : undefined;
@@ -298,7 +347,7 @@ function chordsOf(
   colours: 1 | 2,
   draws?: WalkedType['orderDraws'],
   backs?: WalkedType['backDraws'],
-  reserves?: readonly (readonly number[])[],
+  reserves?: readonly (readonly number[])[]
 ): BuiltChord[] {
   const { key, roles } = written;
   const ledFrom = (first: BuiltChord) => {
@@ -306,12 +355,22 @@ function chordsOf(
     roles
       .slice(1)
       .forEach((role, i) =>
-        chords.push(chordOf(role, key, colours, chords[i], draws?.[i + 1], backs?.[i + 1], reserves?.[i + 1])),
+        chords.push(
+          chordOf(role, key, colours, chords[i], draws?.[i + 1], backs?.[i + 1], reserves?.[i + 1])
+        )
       );
     return chords;
   };
   const plain = ledFrom(
-    chordOf(roles[0], key, colours, { role: roles[roles.length - 1] }, draws?.[0], backs?.[0], reserves?.[0]),
+    chordOf(
+      roles[0],
+      key,
+      colours,
+      { role: roles[roles.length - 1] },
+      draws?.[0],
+      backs?.[0],
+      reserves?.[0]
+    )
   );
   const been = new Set<string>();
   for (let chords = plain; ; ) {
@@ -324,7 +383,7 @@ function chordsOf(
       chords[chords.length - 1],
       draws?.[0],
       backs?.[0],
-      reserves?.[0],
+      reserves?.[0]
     );
     const back = first.notes.join(' ');
     if (back === went) return [first, ...chords.slice(1)];
@@ -352,7 +411,12 @@ export interface SongWhere {
  * order stream, `<fromType>-<toType>` (§1.16, orderDraws), a pinned one's on its type's; its back slots on the back
  * stream of the same name (§1.9, backDraws).
  */
-function joinBetween(where: SongWhere, a: SongSection, b: SongSection, forced: ReadonlyMap<SectionType, Written>): SongSection | undefined {
+function joinBetween(
+  where: SongWhere,
+  a: SongSection,
+  b: SongSection,
+  forced: ReadonlyMap<SectionType, Written>
+): SongSection | undefined {
   const type = connectorTypeOf(a.type, b.type);
   if (!type) return undefined;
   const band = b.band;
@@ -364,9 +428,25 @@ function joinBetween(where: SongWhere, a: SongSection, b: SongSection, forced: R
     const draws = orderDraws(where.worldKey, where.place, type, typed.roles.length);
     const backs = backDraws(where.worldKey, where.place, type, typed.roles.length);
     typed.roles.forEach((role, i) =>
-      chords.push(chordOf(role, typed.key, colours, chords[i - 1] ?? a.chords[a.chords.length - 1], draws[i], backs[i])),
+      chords.push(
+        chordOf(
+          role,
+          typed.key,
+          colours,
+          chords[i - 1] ?? a.chords[a.chords.length - 1],
+          draws[i],
+          backs[i]
+        )
+      )
     );
-    return { type, written: { key: typed.key, roles: [...typed.roles] }, chords, connector: 'pinned', passes: 1, ...reading };
+    return {
+      type,
+      written: { key: typed.key, roles: [...typed.roles] },
+      chords,
+      connector: 'pinned',
+      passes: 1,
+      ...reading,
+    };
   }
   const rand = alea(`${where.worldKey}:song:${placeName(where.place)}:join:${a.type}-${b.type}`);
   const from = a.written.key;
@@ -374,15 +454,30 @@ function joinBetween(where: SongWhere, a: SongSection, b: SongSection, forced: R
   const leaving = concrete(a.written.roles[a.written.roles.length - 1], from);
   const arriving = concrete(b.written.roles[0], to);
   const found =
-    connectorOf(leaving, from, arriving, to, band, rand, b.written.roles.slice(-2)) ?? breathOf(arriving, to, band, rand);
+    connectorOf(leaving, from, arriving, to, band, rand, b.written.roles.slice(-2)) ??
+    breathOf(arriving, to, band, rand);
   if (!found) return undefined;
   const { written, why, switchAt } = found;
   const chords: BuiltChord[] = [];
-  const draws = orderDraws(where.worldKey, where.place, `${a.type}-${b.type}`, written.roles.length);
+  const draws = orderDraws(
+    where.worldKey,
+    where.place,
+    `${a.type}-${b.type}`,
+    written.roles.length
+  );
   const backs = backDraws(where.worldKey, where.place, `${a.type}-${b.type}`, written.roles.length);
   written.roles.forEach((role, i) => {
     const key = switchAt !== undefined && i < switchAt ? from : to;
-    chords.push(chordOf(role, key, colours, chords[i - 1] ?? a.chords[a.chords.length - 1], draws[i], backs[i]));
+    chords.push(
+      chordOf(
+        role,
+        key,
+        colours,
+        chords[i - 1] ?? a.chords[a.chords.length - 1],
+        draws[i],
+        backs[i]
+      )
+    );
   });
   return {
     type,
@@ -396,7 +491,11 @@ function joinBetween(where: SongWhere, a: SongSection, b: SongSection, forced: R
 }
 
 /** `sections` with each join's connector laid between its two sections (joinBetween), `forced` the pin's. */
-export const joined = (where: SongWhere, sections: readonly SongSection[], forced: ReadonlyMap<SectionType, Written>): SongSection[] =>
+export const joined = (
+  where: SongWhere,
+  sections: readonly SongSection[],
+  forced: ReadonlyMap<SectionType, Written>
+): SongSection[] =>
   sections.flatMap((section, i) => {
     const next = sections[i + 1];
     const connector = next ? joinBetween(where, section, next, forced) : undefined;
@@ -413,7 +512,7 @@ export function sectionOf(
   walked: WalkedType,
   passes: number,
   at: DialReading,
-  reserves?: readonly (readonly number[])[],
+  reserves?: readonly (readonly number[])[]
 ): SongSection {
   const colours = coloursOf(walked, at.band);
   return {

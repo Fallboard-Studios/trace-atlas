@@ -9,7 +9,7 @@
 import alea from 'alea';
 
 import { concrete, pick } from './chordWalk';
-import { chordTones, passingScale, pitchClass, TAKEN_OUT } from './harmonySystem';
+import { chordTones, frontPcs, mod12, passingScale, pitchClass, TAKEN_OUT } from './harmonySystem';
 import {
   TUNE_B_LIFT_RUNGS,
   TUNE_BETWEEN_FROM_SLOTS,
@@ -79,15 +79,6 @@ export function stepScale(role: string, key: KeyName): number[] {
   return passingScale(quality, root, key).filter((pc) => !out.includes(pc));
 }
 
-/** The front tones of `role` at `colours` (voiceChord's): the recipe's first five at two, the first four at one. */
-function frontTones(role: string, key: KeyName, colours: 1 | 2): number[] {
-  const quality = roleOf(role)?.quality;
-  if (!quality) throw new Error(`frontTones: no role ${role}`);
-  return chordTones(quality, coreTones(role, key)[0])
-    .slice(0, colours === 2 ? 5 : 4)
-    .map((tone) => tone.pc);
-}
-
 /**
  * What a chord needs (docs/specs/THE_PITCH_WALK.md §1.6): for each chord of `written`, the pitch classes the ideas named
  * by `letters` sound on it (their core notes, both landings, and each between note's step-scale note) that are not among
@@ -106,26 +97,28 @@ export function tuneNeeds(
   for (const letter of letters) {
     const idea = tune[letter];
     for (const note of sounded(idea)) {
-      needed[note.chord].add(pcOf(heightOf(note, cores[note.chord])));
+      needed[note.chord].add(mod12(heightOf(note, cores[note.chord])));
     }
     idea.notes.forEach((note, i) => {
       if (note.tone) return;
-      const pc = betweenPc(written, cores, note, idea.notes[i - 1], idea.notes[i + 1] ?? idea.landing.home);
+      const pc = betweenPc(
+        written,
+        cores,
+        note,
+        idea.notes[i - 1],
+        idea.notes[i + 1] ?? idea.landing.home
+      );
       if (pc !== undefined) needed[note.chord].add(pc);
     });
   }
   return needed.map((set, chord) => {
-    const role = written.roles[chord];
     const root = cores[chord][0];
-    const front = frontTones(role, written.key, colours);
+    const front = frontPcs(written.roles[chord], written.key, colours);
     return [...set]
       .filter((pc) => !front.includes(pc))
-      .sort((a, b) => ((a - root + 12) % 12) - ((b - root + 12) % 12));
+      .sort((a, b) => mod12(a - root) - mod12(b - root));
   });
 }
-
-/** A pitch class in 0 to 11. */
-const pcOf = (height: number) => ((height % 12) + 12) % 12;
 
 /**
  * The pitch class a between note needs (tuneNeeds): the step-scale note of its chord strictly between its two
@@ -146,13 +139,14 @@ function betweenPc(
   const lo = Math.min(from, to);
   const hi = Math.max(from, to);
   const between: number[] = [];
-  for (let h = lo + 1; h < hi; h++) if (scale.includes(pcOf(h))) between.push(h);
+  for (let h = lo + 1; h < hi; h++) if (scale.includes(mod12(h))) between.push(h);
   if (between.length === 0) return undefined;
   const middle = from + to;
   between.sort(
-    (a, b) => Math.abs(2 * a - middle) - Math.abs(2 * b - middle) || Math.abs(a - to) - Math.abs(b - to)
+    (a, b) =>
+      Math.abs(2 * a - middle) - Math.abs(2 * b - middle) || Math.abs(a - to) - Math.abs(b - to)
   );
-  return pcOf(between[0]);
+  return mod12(between[0]);
 }
 
 /** Each chord's core tones in `written` (coreTones), in order: a note on paper reads its height on
@@ -716,7 +710,8 @@ export function counterOf(
     tune.forEach((note, i) => {
       if (note.chord !== chord) return;
       if (note.tone) {
-        if (note.slot > slot && note.slot < until) low = Math.min(low, heightOf(note, cores[chord]));
+        if (note.slot > slot && note.slot < until)
+          low = Math.min(low, heightOf(note, cores[chord]));
       } else if (note.slot < until && note.slot + note.slots > slot) {
         const next = [tune[i - 1], tune[i + 1]].filter((n) => n?.tone);
         low = Math.min(low, ...next.map((n) => heightOf(n, cores[n.chord]) + 1));
@@ -756,7 +751,10 @@ export function counterOf(
       if (height > ceiling) height = nearestUnder(core, ceiling);
     }
     // Under the floor: the same core tone the octaves up that reach it, if it still sits under the tune.
-    const placed = floor !== undefined && height < floor ? height + 12 * Math.ceil((floor - height) / 12) : height;
+    const placed =
+      floor !== undefined && height < floor
+        ? height + 12 * Math.ceil((floor - height) / 12)
+        : height;
     const sounds = placed <= ceiling;
     last = { height, tune: tuneHeight };
     return sounds ? [{ ...note, tone: toneAt(core, placed) }] : [];
