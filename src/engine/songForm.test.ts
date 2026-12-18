@@ -30,7 +30,7 @@ import { breathOf, concrete, connectorOf, connectorTypeOf, fifthsBetween, labelO
 import { pitchClass, slotOrder, voiceChord, type BackDraws } from './harmonySystem';
 import { borrowGroups, endingGroups, groupsOutOn, layGroups, outOn } from './sectionGroups';
 import { sectionOf as sectionFrom } from './songWalks';
-import { castingOf, laySingers } from './songSingers';
+import { castingOf, laySingers, sectionNeeds, songTunes } from './songSingers';
 import { bandOf, dialOf } from './songDial';
 import { CLASSIC } from '../data/bands/classic';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
@@ -274,6 +274,12 @@ function roleBefore(song: Song, i: number, c: number): string {
   return before[before.length - 1];
 }
 
+/** The reserve a built chord was laid from (THE_PITCH_WALK §1.6): its reserved slots' pitch classes, in slot order. The
+ *  chord's `reserved` names the slots (voiceChord), so the notes there are read back. */
+function reserveOf(chord: BuiltChord): number[] {
+  return (chord.reserved ?? []).map((slot) => pitchClass(chord.notes[slot]));
+}
+
 /** The chord chord `c` of section `i` of `song` is led from (CHORD_GRAMMAR §1.9, Task 34): the chord before it in the
  *  section, round from the last for a drawn section (its cycle), the section before's last for a connector's first. */
 function chordBefore(song: Song, i: number, c: number): BuiltChord {
@@ -296,7 +302,7 @@ describe('every chord through the recipe (CHORD_GRAMMAR Task 26)', () => {
         const { from: _from, ...voiced } = chord;
         // In the chord's own slot order (Task 36a) and on its back draws (Task 38a): their describes check them.
         expect(voiced, `#${i} ${section.type} chord ${c}`).toEqual(
-          voiceChord(section.written.roles[c], keyOfChord(section, c), coloursOf(section), ledFrom('12:68', 0, opener, i, c), chord.order, backs[c]),
+          voiceChord(section.written.roles[c], keyOfChord(section, c), coloursOf(section), ledFrom('12:68', 0, opener, i, c), chord.order, backs[c], reserveOf(chord)),
         );
       });
     });
@@ -336,12 +342,12 @@ describe('every chord through the recipe (CHORD_GRAMMAR Task 26)', () => {
             const { from, ...voiced } = chord;
             const role = section.written.roles[c];
             const before = ledFrom(key, n, song, i, c);
-            expect(voiced, where).toEqual(voiceChord(role, keyOfChord(section, c), coloursOf(section), before, chord.order, backs[c]));
+            expect(voiced, where).toEqual(voiceChord(role, keyOfChord(section, c), coloursOf(section), before, chord.order, backs[c], reserveOf(chord)));
             expect(from, where).toBe(`${roleBefore(song, i, c)} → ${role}`);
             seen.chords += 1;
           });
           // The lead reaches the first chord: a note kept where the chord it is led from moves it off its plain voicing.
-          const plain = voiceChord(section.written.roles[0], keyOfChord(section, 0), coloursOf(section), undefined, undefined, backs[0]);
+          const plain = voiceChord(section.written.roles[0], keyOfChord(section, 0), coloursOf(section), undefined, undefined, backs[0], reserveOf(section.chords[0]));
           if (backOf(section.chords[0]) !== backOf(plain)) seen[section.connector ? 'ledIn' : 'cycled'] += 1;
         });
       });
@@ -714,7 +720,7 @@ function ledFrom(key: string, n: number, song: Song, i: number, c: number): Buil
   const count = section.chords.length;
   const source = orderSourceOf(song, i);
   const order = slotOrder(first.role, keyOfChord(section, 0), coloursOf(section), orderDrawsOf(key, n, source, count)[0], SLOT_ORDER_ODDS, before);
-  const led = voiceChord(first.role, keyOfChord(section, 0), coloursOf(section), before, order, backDrawsOf(key, n, source, count)[0]);
+  const led = voiceChord(first.role, keyOfChord(section, 0), coloursOf(section), before, order, backDrawsOf(key, n, source, count)[0], reserveOf(first));
   return led.notes.join(' ') === first.notes.join(' ') ? before : undefined;
 }
 
@@ -749,7 +755,7 @@ describe('the back slots kept and picked (CHORD_GRAMMAR §1.9, Task 38a)', () =>
             // A cycle that never settles plays its first chord as with no chord before (Task 34's rule, kept).
             const before = ledFrom(key, n, song, i, c);
             if (!before) plain += 1;
-            const voiced = voiceChord(chord.role, keyOfChord(section, c), coloursOf(section), before, chord.order, draws[c]);
+            const voiced = voiceChord(chord.role, keyOfChord(section, c), coloursOf(section), before, chord.order, draws[c], reserveOf(chord));
             if (chord.notes.join(' ') !== voiced.notes.join(' ')) faults.push(`${key} song ${n} #${i} ${section.type} chord ${c}: ${chord.notes.join(' ')}, not ${voiced.notes.join(' ')}`);
           });
         });
@@ -771,6 +777,8 @@ describe('the back slots kept and picked (CHORD_GRAMMAR §1.9, Task 38a)', () =>
             const before = chordBefore(song, i, c);
             const own = chord.notes.slice(0, 5).map(pitchClass);
             for (const slot of [5, 6, 7]) {
+              // A reserved slot holds its tune's note, not a keep (THE_PITCH_WALK §1.6): counted among the unreserved.
+              if (chord.reserved?.includes(slot)) continue;
               const pc = pitchClass(before.notes[slot]);
               if (!own.includes(pc)) continue;
               could += 1;
@@ -909,7 +917,7 @@ describe('songOf (spec §1.6, the setlist)', () => {
           }
           expect(section.chords.map((c) => c.role), where).toEqual(section.written.roles);
           const backs = backsOf(key, n, song, song.sections.indexOf(section));
-          section.chords.forEach((chord, i) => expect(chord, `${where} chord ${i}`).toEqual(builtFrom(section.written, i, coloursOf(section), ordersOf(section), backs)));
+          section.chords.forEach((chord, i) => expect(chord, `${where} chord ${i}`).toEqual(builtFrom(section.written, i, coloursOf(section), ordersOf(section), backs, reservesOf(section))));
         }
       }
     }
@@ -993,13 +1001,32 @@ const builtFrom = (
   colours: 1 | 2 = 2,
   orders?: readonly (readonly number[])[],
   backs?: readonly BackDraws[],
+  reserves?: readonly (readonly number[])[],
 ): BuiltChord => {
   const { roles } = written;
-  return { ...playedOf(written, colours, orders, backs)[i], from: `${roles[(i + roles.length - 1) % roles.length]} → ${roles[i]}` };
+  return { ...playedOf(written, colours, orders, backs, reserves)[i], from: `${roles[(i + roles.length - 1) % roles.length]} → ${roles[i]}` };
 };
 
 /** The slot orders of a section's chords (Task 36a), for builtFrom. */
 const ordersOf = (section: SongSection) => section.chords.map((chord) => chord.order);
+
+/** The reserves of a section's chords (THE_PITCH_WALK §1.6), for builtFrom: each chord's reserved pitch classes. */
+const reservesOf = (section: SongSection) => section.chords.map(reserveOf);
+
+/** What section `i` of song `n` of `key` needs of its chords (THE_PITCH_WALK §1.6): sectionNeeds on the song's own tunes
+ *  (songTunes), the expectation the built reserves are checked against. Read off the tunes, never off the chords. */
+function needsOf(key: string, n: number, song: Song, i: number): number[][] {
+  const section = song.sections[i];
+  const tunes = songTunes(key, songPlace(key, n), song);
+  const writtenByType: Partial<Record<'verse' | 'chorus' | 'bridge', Written>> = {};
+  for (const type of ['verse', 'chorus', 'bridge'] as const) {
+    const first = song.sections.find((s) => s.type === type && !s.connector);
+    if (first) writtenByType[type] = first.written;
+  }
+  const before = song.sections.slice(0, i).reverse().find((s) => !s.connector)?.type;
+  const beforeType = (['verse', 'chorus', 'bridge'] as const).find((type) => type === before);
+  return sectionNeeds(section, tunes, writtenByType, beforeType) ?? section.chords.map(() => []);
+}
 
 /** Passes played to hear a section's voicing settle: a back slot that settles does so within five rounds. */
 const PASSES_TO_SETTLE = 12;
@@ -1014,15 +1041,16 @@ function playedOf(
   colours: 1 | 2,
   orders?: readonly (readonly number[])[],
   backs?: readonly BackDraws[],
+  reserves?: readonly (readonly number[])[],
 ): Omit<BuiltChord, 'from'>[] {
-  const id = `${written.key} ${written.roles.join(' ')} ${colours} ${orders?.join(';') ?? ''} ${backs?.flat(2).join(',') ?? ''}`;
+  const id = `${written.key} ${written.roles.join(' ')} ${colours} ${orders?.join(';') ?? ''} ${backs?.flat(2).join(',') ?? ''} ${reserves?.join(';') ?? ''}`;
   const known = played.get(id);
   if (known) return known;
   const { key, roles } = written;
   const n = roles.length;
   const heard: Omit<BuiltChord, 'from'>[] = [];
   for (let k = 0; k < n * PASSES_TO_SETTLE; k += 1) {
-    heard.push(voiceChord(roles[k % n], key, colours, heard[k - 1], orders?.[k % n], backs?.[k % n]));
+    heard.push(voiceChord(roles[k % n], key, colours, heard[k - 1], orders?.[k % n], backs?.[k % n], reserves?.[k % n]));
   }
   const last = heard.slice(-n);
   const stopped = JSON.stringify(last) === JSON.stringify(heard.slice(-2 * n, -n));
@@ -1172,7 +1200,7 @@ describe('the walks (CHORD_GRAMMAR §1.5, §1.7, §1.8, Task 13)', () => {
           if (section.connector) return;
           const backs = backDrawsOf(key, n, orderSourceOf(songOf(key, n), i), section.chords.length);
           expect(section.chords, `${key} song ${n} #${i}`).toEqual(
-            section.written.roles.map((_, c) => builtFrom(section.written, c, coloursOf(section), ordersOf(section), backs)),
+            section.written.roles.map((_, c) => builtFrom(section.written, c, coloursOf(section), ordersOf(section), backs, reservesOf(section))),
           );
         });
       }
@@ -3136,7 +3164,9 @@ describe('songOf with a pin (THE_CATALOGUE §1.6, CHORD_GRAMMAR §1.13)', () => 
           if (section.type === 'chorus') {
             expect(section.written, where).toEqual(written);
             const backs = backDrawsOf(key, n, 'chorus', written.roles.length);
-            expect(section.chords, where).toEqual(written.roles.map((_, c) => builtFrom(written, c, coloursOf(section), ordersOf(section), backs)));
+            // The reserve is the pinned tune's needs (sectionNeeds of songTunes), read apart from the chords it checks.
+            const needs = needsOf(key, n, song, song.sections.indexOf(section));
+            expect(section.chords, where).toEqual(written.roles.map((_, c) => builtFrom(written, c, coloursOf(section), ordersOf(section), backs, needs)));
             // Its slot orders drawn on its type's order stream, one pair a pinned chord (Task 36a), round its cycle (the
             // first chord of one that never settles with none before it, Task 38a).
             const draws = orderDrawsOf(key, n, 'chorus', written.roles.length);
@@ -3148,8 +3178,20 @@ describe('songOf with a pin (THE_CATALOGUE §1.6, CHORD_GRAMMAR §1.13)', () => 
           } else {
             // Every other drawn section as the unpinned song has it, an intro playing its song's chorus among them: a
             // pin names a section type (§1.13), so that intro keeps the chorus it was walked with. Its row out (Task
-            // 35) moves with the join after it.
-            expect(section, where).toEqual(was);
+            // 35) moves with the join after it. Its chords' reserve (THE_PITCH_WALK §1.6) came from the chorus's tune,
+            // which the pin rewrote; the intro no longer shares that tune, so its reserve is none and its chords are
+            // not compared (its roles are).
+            // An outro that plays the section before (variant `before`) reserves from that section's tune, which a pin of
+            // the section type rewrites too, so it is compared the same way.
+            if (section.variant === 'chorus' || section.variant === 'before') {
+              const { chords: _chords, ...rest } = section;
+              const { chords: _was, ...wasRest } = was;
+              expect(rest, where).toEqual(wasRest);
+              expect(section.chords.map((c) => c.role), where).toEqual(was.chords.map((c) => c.role));
+              expect(section.chords.map(reserveOf), where).toEqual(needsOf(key, n, song, song.sections.indexOf(section)));
+            } else {
+              expect(section, where).toEqual(was);
+            }
           }
         });
       });
@@ -3390,9 +3432,10 @@ describe('a section laid under a pin (THE_CATALOGUE §1.6, Task 3)', () => {
   const pinnedAt = (bpm: number): SongEnv => ({ bpm, worldKey: KEY, pin: PIN });
   const five = parseWritten(FIVE)!;
   // In the pinned chorus's slot orders (Task 36a), drawn on the chorus's order stream, and on its back draws (Task 38a).
-  const fiveOrders = ordersOf(songOf(KEY, 0, PIN).sections.find((s) => s.type === 'chorus')!);
+  const pinnedChorus = songOf(KEY, 0, PIN).sections.find((s) => s.type === 'chorus')!;
+  const fiveOrders = ordersOf(pinnedChorus);
   const fiveBacks = backDrawsOf(KEY, 0, 'chorus', five.roles.length);
-  const fiveChords = five.roles.map((_, c) => heard(builtFrom(five, c, 2, fiveOrders, fiveBacks)));
+  const fiveChords = five.roles.map((_, c) => heard(builtFrom(five, c, 2, fiveOrders, fiveBacks, reservesOf(pinnedChorus))));
 
   it('has the pinned progression s bars, and chordAt under the same env goes round its chords', () => {
     for (const bpm of [30, 60, 120, 180]) {

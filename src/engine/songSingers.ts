@@ -188,10 +188,11 @@ export function sectionTune(
  * chords, its last chord nothing (its landing is a core tone, always held).
  * Undefined where the section sings nothing: a connector, an intro or an outro on a walk of its own, a type with no tune,
  * or a section whose chord count is not its tune's written progression's. Otherwise one list a chord, as many as the
- * section's chords. Pure; no caller yet.
+ * section's chords. Pure: songFrom calls it on each section's shape (its type, variant, colours, written progression and
+ * chord count) before the section's chords are built, so it takes no chords.
  */
 export function sectionNeeds(
-  section: SongSection,
+  section: Pick<SongSection, 'type' | 'variant' | 'connector' | 'colours' | 'written'> & { readonly chords: readonly unknown[] },
   tunes: Partial<Record<TuneType, Tune>>,
   writtenByType: Partial<Record<TuneType, Written>>,
   beforeType?: TuneType
@@ -207,7 +208,8 @@ export function sectionNeeds(
     const tune = tunes.chorus;
     const from = writtenByType.chorus;
     if (!tune || !from || from.roles.length !== section.chords.length) return undefined;
-    if (section.written.roles.length !== from.roles.length) return undefined;
+    // An intro that keeps a walk of its own (a pin's chorus, its song's own chorus stays) plays other chords than the tune's.
+    if (section.written.key !== from.key || section.written.roles.join() !== from.roles.join()) return undefined;
     return tuneNeeds(tune, from, section.colours, ['A']);
   }
   if (section.type === 'outro' && section.variant === 'before' && beforeType) {

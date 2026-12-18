@@ -338,6 +338,20 @@ picked as today.**
   note its chord does not hold, left unsung) reads none over every world, which is the proof that every step is
   singable, and the `reserved` tally says what it cost.
 
+- **A place with fewer step notes (ruled 2026-12-18).** Where a between place's two notes have no step-scale note strictly
+  between them, the between note is not marked: the note before keeps its full length and is held through the place, so
+  the tune's rhythm holds and the place is syncopated, the held note sounding where the missing note would have. No
+  between note is then left without a pitch to sing, so the reserve has nothing to fill there. The rhythm's draw is
+  taken at every place, as before. This moves the tunes at those places only, and the sweep's between tally reads
+  every marked between note filled.
+- **A pick does not rub a reserve (ruled 2026-12-18).** A passing tone picked into a back slot that is a half step from a
+  reserved note is not picked: the reserve's note is read against the picks as well as the front, so two reserved notes
+  may still rub each other (Q3) but a pick never rubs a reserve. A chord with no reserve is as before.
+- **An intro on a walk that is not the tune's (ruled 2026-12-18).** An intro that plays its song's chorus takes the
+  chorus's tune's needs only where its written key and roles are the tune's; a pin that rewrites the chorus's tune
+  leaves the intro's walk as it was, and the intro takes no reserve (`sectionNeeds` returns nothing). The count rule
+  (§1.6's "a section whose chords are not as many as its tune's") is the floor of that rule, not the whole of it.
+
 ### 1.7 Reading the tune, in bars, developed
 
 - **`readOn` in `tuneBars.ts`** reads a degree note as it reads a core note today: the first slot of the section's

@@ -647,7 +647,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   untouched lines. 123 of 123 in `chordSweep.test.ts`; `npm run build:types` clean; `npm run lint` 0 errors (4 warnings in
   files this task does not touch). Nothing else reads `backs`.
 
-- [ ] **Task 10: `songOf` writes the song's tunes first and hands each section its needs (the switch)**
+- [x] **Task 10: `songOf` writes the song's tunes first and hands each section its needs (the switch)**
 
   **Description:** `songFrom` in `src/engine/songForm.ts` (spec §1.6, "Where the needs come from"): after the pinned
   types are laid over `walked`, `tunesFor(where, written)` with each tune type's walked written progression, for the
@@ -659,21 +659,30 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   off `chord.reserved` (its slots' pitch classes in slot order); the keep-ratio test (704 to 726) counts unreserved
   slots. Open Questions 2 and 8 record the two re-aims.
 
+  **Amended at the switch (2026-12-18, Crawford's rulings):** (a) a between place with no step-scale note between its two
+  notes is not marked: the note keeps its full length and is held through the place, a syncopation where the missing
+  note would sound, so the tune's rhythm holds and no between note is left unsung (spec §1.6). The draw is taken at
+  every place, as before. This moves the tunes at those places only. (b) An intro that plays its song's chorus on a
+  walk that is not the chorus's own (a pin rewrote the chorus's tune) takes no reserve: `sectionNeeds` returns nothing
+  unless its key and roles are the tune's (spec §1.6). (c) `songFrom` plans each section (walk, passes, dial, the
+  ending and the doubled chorus), works out each reserve from the section's type, colours and chord count, and builds
+  its chords once; the switch had made a cold song build about 2.6× slower, and this brings it back.
+
   **Proof:** RED test — new `src/engine/songForm.worlds.test.ts` (the `*.worlds.test.ts` shape): over the 121 sim
   worlds and the three presets, for every section `sectionTune` says sings, `ideaOnChords` reads every paper note of
   every letter of its form (none dropped); today 62.6 % of between notes and no core note are dropped, so the
   between notes make it RED.
 
   **Acceptance criteria:**
-  - [ ] Over the worlds: every sung section's every paper note is read (a between note included); every connector's,
+  - [x] Over the worlds: every sung section's every paper note is read (a between note included); every connector's,
         own-walk intro's and own-walk outro's chord carries no `reserved`; each sung section's reserved slots' pitch
         classes equal, chord by chord, `sectionNeeds` of `songTunes(worldKey, place, song)`'s tunes for it (§1.6, §5.1:
         "songOf's tunes equal songTunes's").
-  - [ ] A pinned progression's sections (`pin=verse:C:I-IV-V-I`) are reserved from the pinned progression's tune, as
+  - [x] A pinned progression's sections (`pin=verse:C:I-IV-V-I`) are reserved from the pinned progression's tune, as
         `songTunes` writes it (§1.6).
-  - [ ] Deterministic: `songOf` twice gives deep-equal songs; `songOf('12:68', n)`'s labels (line 350) are unchanged:
+  - [x] Deterministic: `songOf` twice gives deep-equal songs; `songOf('12:68', n)`'s labels (line 350) are unchanged:
         no walk, key or pass moved (§5.4).
-  - [ ] The re-aimed grid tests pass with the reserve handed back and unreserved slots counted; the cycle's
+  - [x] The re-aimed grid tests pass with the reserve handed back and unreserved slots counted; the cycle's
         never-settling share (`plain / firsts < 0.03`, line 701) is read, and a move past the bound is reported, not
         re-tuned (the TDD rule).
 
@@ -683,14 +692,28 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   the equality with `sectionNeeds` fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songForm.worlds.test.ts src/engine/songForm.test.ts src/systems/chordSweep.test.ts src/systems/tuneSweep.test.ts src/engine/songSingers.test.ts` passes: the chord sweep's grid checks hold with Task 8's reading; the tune sweep's grid counts (`step B` 88, `window B` 87) do not move, since no tune did.
-  - [ ] Before committing, `grep -rln "vi.mock(.*songSingers\|vi.mock(.*songWalks" src` and run those files: `songForm.ts` now calls two more functions of `songSingers.ts` at build time (the memory's blast-radius rule).
+  - [x] `npx vitest run src/engine/songForm.worlds.test.ts src/engine/songForm.test.ts src/systems/chordSweep.test.ts src/systems/tuneSweep.test.ts src/engine/songSingers.test.ts` passes: the chord sweep's grid checks hold with Task 8's reading; the tune sweep's grid counts (`step B` 88, `window B` 87) do not move, since no tune did.
+  - [x] Before committing, `grep -rln "vi.mock(.*songSingers\|vi.mock(.*songWalks" src` and run those files: `songForm.ts` now calls two more functions of `songSingers.ts` at build time (the memory's blast-radius rule).
 
   **Dependencies:** Tasks 5, 7, 9.
 
-  **Files:** `src/engine/songForm.ts`, `src/engine/songForm.test.ts`, `src/engine/songForm.worlds.test.ts`
+  **Files:** `src/engine/songForm.ts`, `src/engine/songForm.test.ts`, `src/engine/songForm.worlds.test.ts`, `src/engine/songSingers.ts` (`sectionNeeds` takes the section's shape, its chords' count not its chords, so each section is built once), `src/engine/tuneMaker.ts` (`markBetween`: a place with no step-scale note between its notes keeps its full length, syncopated through the place, and marks no between note; the draw is taken at every place as before), `src/engine/harmonySystem.ts` and `src/engine/harmonySystem.test.ts` (`backSlots`: a passing pick that rubs a reserved note is not picked, read against the reserve as well as the front; the property test over back draws), `src/systems/chordSweep.test.ts` (the reserved reason in the expected reasons), `docs/specs/THE_PITCH_WALK.md` (§1.6: the three rulings of 2026-12-18)
 
   **Estimated scope:** M (one function in the form, one new worlds test, three re-aims in an old one)
+
+  **Done (2026-12-18), on `feature/pitch-walk-reserve`:** built as written, with the five rulings and re-aims the Description
+  now names. RED first: `songForm.worlds.test.ts` failed on the unread between notes (62.6 %) and on the absent reserve
+  (`reserved` on no sung chord). `songFrom` now plans each section, works out each reserve by `sectionNeeds` on its shape
+  before its chords are built, and builds its chords once. Rulings made at the switch: a between place with no step note
+  is held through (syncopation, not marked); an intro on another walk takes no reserve; a pick never rubs a reserve
+  (`harmonySystem.test.ts`, RED on the property test first). Re-aimed: the grid tests hand back `reserveOf(chord)`; the
+  pin tests compare reserves with `needsOf` (`songTunes` and `sectionNeeds`, not the chords); the chord sweep's reasons
+  name a reserved slot `reserved`. The pin criterion is checked against `needsOf`, not the chords; its mutant (the tunes
+  written before the pin) was not run here, and is a named gap for Checkpoint B.
+  **Results (as read at Task 10):** the never-settling share, `plain / firsts`, 40 / 2,837 = 1.4 % (bound 3 %); the keep
+  ratio, `held / could`, 17,270 / 28,647 = 0.60 (bound BACK_KEPT_ODDS to +0.25). Not re-tuned.
+  **Open for Crawford (Checkpoint B):** the 5,000-key setlist test takes about 20 s alone and runs over its 30 s limit
+  under full-suite load: the cut from 1.7 to about 1 ms a song is in, the rest is tune writing per song.
 
 ### Checkpoint B: The switch
 - [ ] `npm run build:types`, `npm run lint`, `npm test` clean (the full suite: the first commit that moves every world; any pre-existing unrelated failure named here).

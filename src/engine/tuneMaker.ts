@@ -490,6 +490,7 @@ export interface Idea {
  * to a between note, which has no tone on paper. One draw at each place, whether it marks or not.
  */
 function markBetween(
+  written: Written,
   body: readonly TuneNote[],
   cores: readonly (readonly number[])[],
   rand: () => number
@@ -501,7 +502,10 @@ function markBetween(
       note.slots >= TUNE_BETWEEN_FROM_SLOTS &&
       Math.abs(heightOf(next, cores[next.chord]) - heightOf(note, cores[note.chord])) >=
         TUNE_BETWEEN_GAP_MIN;
-    if (!place || rand() >= TUNE_BETWEEN_ODDS) return [note];
+    // A place with no step-scale note between its two notes has no pitch for a between note to sing: none is marked
+    // (THE_PITCH_WALK §1.6, the switch). The draw is taken at every place, marked or not, so the stream does not move.
+    if (!place || rand() >= TUNE_BETWEEN_ODDS || betweenPc(written, cores, note, note, next) === undefined)
+      return [note];
     const slots = note.slots - 2;
     return [
       { ...note, slots },
@@ -526,7 +530,7 @@ function tryIdea(
     body.length > 0
       ? heightOf(body[0], cores[0])
       : (from ?? cores[0][START_PLACES[oddsIndex(TUNE_START_ODDS, rand())]]);
-  const notes = markBetween(body, cores, rand);
+  const notes = markBetween(written, body, cores, rand);
   const before = body.length > 0 ? heightOf(body.at(-1)!, cores[body.at(-1)!.chord]) : first;
   return { cell, notes, landing: landingsOf(written, before, first, cap) };
 }

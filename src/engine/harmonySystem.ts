@@ -437,10 +437,18 @@ function backSlots(
       held.add(pc);
     });
   }
+  // A passing tone that rubs a reserved note is no pick (THE_PITCH_WALK §1.6): the reserve's rub is read against the
+  // back slots' picks too, not only the front's. Nothing changes where no reserve is laid.
+  const rubsReserved = (pc: number) => reserved.some((note) => rubsAgainst(pc, [note.pc]));
   return laid.map((kept, i) => {
     if (kept !== undefined) return kept;
     const left = groups
-      .map((group) => group.filter((note) => !held.has(note.pc) && !(note.rubs && rubbed)))
+      .map((group) =>
+        group.filter(
+          (note) =>
+            !held.has(note.pc) && !(note.rubs && rubbed) && !(note.passing && rubsReserved(note.pc))
+        )
+      )
       .find((group) => group.length > 0)!;
     const note = left[Math.min(left.length - 1, Math.floor(drawsAt(i)[1] * left.length))];
     held.add(note.pc);

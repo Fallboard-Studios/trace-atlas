@@ -90,11 +90,19 @@ const BACK_REASON: Partial<Record<SlotReason, SlotReason>> = { bass: 'root', 'th
  *  slots by the tables in that order, the bass only the root in slot 0 and the third (or fourth) again only in slot 4
  *  under the same tone in slot 2; each back slot, kept or picked (Task 38a), the recipe tone it plays, read off the
  *  first front slot that holds its note, or a passing tone where no front slot holds it (Task 38b). */
-function reasonsAt(quality: Quality, colours: 1 | 2, notes: readonly string[], order: readonly number[] = [0, 1, 2, 3, 4]): SlotReason[] {
+function reasonsAt(
+  quality: Quality,
+  colours: 1 | 2,
+  notes: readonly string[],
+  order: readonly number[] = [0, 1, 2, 3, 4],
+  reserved: readonly number[] = []
+): SlotReason[] {
   const tones = (colours === 1 ? AT_ONE : AT_TWO)[quality].slice(0, 5).map((reason) => BACK_REASON[reason] ?? reason);
   const front = order.map((slot, i): SlotReason => (i === 0 && tones[slot] === 'root' ? 'bass' : tones[slot]));
   if (colours === 1 && front[4] === front[2]) front[4] = quality === 'sus' ? 'fourth again' : 'third again';
-  const back = notes.slice(5).map((note): SlotReason => {
+  // A reserved back slot names its reserve (THE_PITCH_WALK §1.6), whatever note it holds.
+  const back = notes.slice(5).map((note, i): SlotReason => {
+    if (reserved.includes(5 + i)) return 'reserved';
     const at = notes.slice(0, 5).indexOf(note);
     if (at < 0) return 'passing tone';
     return BACK_REASON[front[at]] ?? front[at];
@@ -155,7 +163,7 @@ describe('sweepSong (Task 1)', () => {
         expect(chord.tones).toEqual(chords[place].tones);
         // The front by the recipe in the chord's order (Task 36a); the back slots name the tones they are led to.
         const quality = roleOf(chord.role)!.quality;
-        expect(chord.reasons).toEqual(reasonsAt(quality, song.sections[i].colours, chord.notes, chords[place].order));
+        expect(chord.reasons).toEqual(reasonsAt(quality, song.sections[i].colours, chord.notes, chords[place].order, chord.reserved));
       });
     });
   });
@@ -1053,7 +1061,7 @@ describe('sweepSong gives each chord its reasons (Task 28)', () => {
           section.chords.forEach((chord, c) => {
             const quality = roleOf(chord.role)!.quality;
             const label = `${key} song ${song.songIndex} ${section.label} ${chord.role} on ${built[i].chords[c].order}`;
-            expect(chord.reasons, label).toEqual(reasonsAt(quality, colours[i], chord.notes, built[i].chords[c].order));
+            expect(chord.reasons, label).toEqual(reasonsAt(quality, colours[i], chord.notes, built[i].chords[c].order, chord.reserved));
             if (built[i].chords[c].order.join() !== '0,1,2,3,4') seen.reordered += 1;
             if (chord.reasons.slice(5).join() !== AT_TWO[quality].slice(5).join()) seen.led += 1;
           });

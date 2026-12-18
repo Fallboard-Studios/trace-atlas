@@ -1134,6 +1134,24 @@ describe('voiceChord: the reserve (THE_PITCH_WALK Task 1)', () => {
     expect('reserved' in today).toBe(false);
   });
 
+  // The switch (THE_PITCH_WALK Task 10): on the V of Db at one colour, the reserve F (slot 5) rubs the passing tone G♭
+  // a pick would take, so the pick goes elsewhere; no picked passing tone rubs a reserved note.
+  it('picks no passing tone that rubs a reserved note, on any draws', () => {
+    const rand = alea('reserve-rub');
+    const misses: string[] = [];
+    for (let k = 0; k < 300; k++) {
+      // One pair a back slot (keep draw, pick draw), slots 5 to 7.
+      const back: [number, number][] = [0, 1, 2].map(() => [rand(), rand()]);
+      const chord = voiceChord('V', 'Db', 1, undefined, undefined, back, [5]);
+      expect(chord.notes[5]).toBe('F');
+      const rubbing = [6, 7].filter(
+        (slot) => !chord.tones[slot] && Math.abs(pitchClass(chord.notes[slot]) - 5) === 1
+      );
+      if (rubbing.length > 0) misses.push(`draw ${k}: ${chord.notes.slice(5).join(' ')}`);
+    }
+    expect(misses.slice(0, 3)).toEqual([]);
+  });
+
   it('lays a note once, whatever the reserve repeats', () => {
     const chord = voiceChord('I', 'C', 2, NO_BEFORE, NO_ORDER, NO_BACK, [11, 11]);
     expect(chord.notes.slice(5)).toEqual(['B', 'D', 'A']);

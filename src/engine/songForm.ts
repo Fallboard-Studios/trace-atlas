@@ -47,9 +47,20 @@ import {
   sectionTypeOf,
   type PinnedRoll,
 } from './songPin';
-import { backDraws, chordOf, joined, orderDraws, passChoices, sectionOf, walksFor, wholeBetween } from './songWalks';
-import type { DialReading, SongWhere } from './songWalks';
-import { castingOf, dealtRoster, laySingers } from './songSingers';
+import {
+  backDraws,
+  chordOf,
+  coloursOf,
+  joined,
+  orderDraws,
+  passChoices,
+  sectionOf,
+  walksFor,
+  wholeBetween,
+} from './songWalks';
+import type { DialReading, SongWhere, WalkedType } from './songWalks';
+import { TUNE_TYPES, castingOf, dealtRoster, laySingers, sectionNeeds, tunesFor } from './songSingers';
+import type { TuneType } from './songSingers';
 import { chordPlaceIn } from './tuneBars';
 import type { Robot } from '../types/Robot';
 import type {
@@ -238,22 +249,65 @@ function songFrom(
   const chorus = shape.sections.includes('chorus') ? walked.get('chorus') : undefined;
   const rolled = draws.opener ? 'outro' : endingOn(draws.ending);
   const ending = chorus ? (over.ending ?? rolled) : 'outro';
-  const sections: SongSection[] = shape.sections.map((type, i) => {
+  // Each section's plan first: its walk, its passes and its dial, with the song's ending and doubled chorus laid over
+  // it. Nothing here reads a chord, so each section's reserve (THE_PITCH_WALK §1.6) is worked out before its chords
+  // are built, and each section is built once.
+  const plans: SectionPlan[] = shape.sections.map((type, i) => {
     const own = walked.get(type)!;
     const choices = passChoices(type, own.written.roles.length);
-    return sectionOf(type, own, pick(choices, type === 'chorus' ? draws.chorus : draws.sections[i]), dials[i]);
+    const passes = pick(choices, type === 'chorus' ? draws.chorus : draws.sections[i]);
+    return { type, own, passes, at: dials[i] };
   });
   if (ending !== 'outro' && chorus) {
+    const last = plans.length - 1;
     const passes = endingPasses(ending, chorus.written.roles.length);
-    sections[sections.length - 1] = { ...sectionOf('chorus', chorus, passes, dials[dials.length - 1]), ending };
+    plans[last] = { type: 'chorus', own: chorus, passes, at: dials[last], ending };
   }
-  const choruses = sections.flatMap((s, i) => (s.type === 'chorus' && !s.ending ? [i] : []));
+  const choruses = plans.flatMap((plan, i) => (plan.type === 'chorus' && !plan.ending ? [i] : []));
   const rolledDouble = !draws.opener && ending === 'outro' && draws.doubled < DOUBLE_CHORUS_ODDS;
   if (choruses.length >= 2 && (over.doubled ?? rolledDouble)) {
     const last = choruses[choruses.length - 1];
-    sections[last] = { ...sections[last], passes: 2 * sections[last].passes, doubled: true };
+    plans[last] = { ...plans[last], passes: 2 * plans[last].passes, doubled: true };
   }
+  // The song's tunes come first, written from each tune type's walked progression (pinned ones included). Each section's
+  // back slots hold the notes its tune needs of its chords (THE_PITCH_WALK §1.6); connectors take no reserve.
+  const tuneWritten: Partial<Record<TuneType, Written>> = {};
+  for (const type of TUNE_TYPES) {
+    const written = shape.sections.includes(type) ? walked.get(type)?.written : undefined;
+    if (written) tuneWritten[type] = written;
+  }
+  const tunes = tunesFor(where, tuneWritten);
+  const sections: SongSection[] = plans.map((plan, i) => {
+    // The section before an outro is read only where it sings (a tune type); sectionNeeds gives nothing for any other.
+    const before = shape.sections[i - 1];
+    const beforeType = TUNE_TYPES.find((type) => type === before);
+    const shell = {
+      type: plan.type,
+      variant: plan.own.variant,
+      colours: coloursOf(plan.own, plan.at.band),
+      written: plan.own.written,
+      chords: plan.own.written.roles,
+    };
+    const reserves = sectionNeeds(shell, tunes, tuneWritten, beforeType);
+    const built = sectionOf(plan.type, plan.own, plan.passes, plan.at, reserves);
+    return {
+      ...built,
+      ...(plan.ending ? { ending: plan.ending } : {}),
+      ...(plan.doubled ? { doubled: true as const } : {}),
+    };
+  });
   return { shapeId: shape.id, sections: joined(where, sections, forced), ending };
+}
+
+/** A section of a song before its chords are built (songFrom): its type, its walk, its passes, its dial, and its song's
+ *  ending or doubled chorus where it has one. */
+interface SectionPlan {
+  type: SectionType;
+  own: WalkedType;
+  passes: number;
+  at: DialReading;
+  ending?: SongSection['ending'];
+  doubled?: true;
 }
 
 /** Whether two songs are alike (CHORD_GRAMMAR §1.12): their shape, ending, and every section's label and passes. */
