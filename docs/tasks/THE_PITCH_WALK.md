@@ -546,9 +546,9 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   **Done (2026-12-17), on `feature/pitch-walk-reserve`:** built as written. `sectionNeeds(section, tunes, writtenByType, beforeType?)` is exported from `songSingers.ts`; it returns `tuneNeeds`' list per chord, or undefined where the section sings nothing (a connector, an intro or outro on its own walk, a type with no tune, a chord count that is not its tune's). Outro: the tune relanded on its own written, its last chord `[]`. RED first: 12 tests failed with `sectionNeeds is not a function`. Mutants: outro reads its last chord (NOT killed: `tuneNeeds` gives the last chord `[]` on every tune probed, its landing being a core tone, so the rule is kept in code but no test can fail without it; flagged for Crawford); intro at two colours (killed); own-walk intro given the chorus's needs (killed); ending chorus dropped (killed). Review: first pass APPROVE with nits (a pinned answer added; a doubled chorus test added), second APPROVE with nits (the docstring corrected to say a tune-type section's chord count is guarded, unlike sectionTune; the test file normalised to CRLF). 162 of 162 in `songSingers.test.ts`; `npm run lint` 0 errors (4 warnings in unrelated files); `npm run build:types` clean.
 
 ### Checkpoint A: What a chord needs
-- [ ] `npm run build:types`, `npm run lint` clean; `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/engine/songForm.test.ts src/engine/harmonySystem.test.ts` green.
-- [ ] No world has changed yet: `songOf` passes no reserve. `npx vitest run src/systems/chordSweep.test.ts src/systems/tuneSweep.test.ts` green unmodified says so.
-- [ ] Reviewed with Crawford before Phase 3.
+- [x] `npm run build:types`, `npm run lint` clean; `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/engine/songForm.test.ts src/engine/harmonySystem.test.ts` green.
+- [x] No world has changed yet: `songOf` passes no reserve. `npx vitest run src/systems/chordSweep.test.ts src/systems/tuneSweep.test.ts` green unmodified says so.
+- [x] Reviewed with Crawford before Phase 3.
 
 ---
 
