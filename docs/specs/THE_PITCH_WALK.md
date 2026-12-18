@@ -287,7 +287,11 @@ B is drawn on one draw of its own stream, `TUNE_B_SWAP_ODDS` (0.4; Crawford's, Q
   check reads that.
 
 `relanded` (the outro that plays the section before) is unchanged: each idea's landings worked out again on the outro's
-last chord from its own last note, inside the tune's window.
+last chord from its own last note, inside the tune's window. Its landing rule is unchanged; what the degrees add is that
+a body note is read on its chord's step scale, so where the outro swaps its last role for an ending chord whose step
+scale is not the written one's (a sus has six notes, the others seven) `relanded` is given the progression the tune
+was written on and re-seats each note on a swapped chord: its height where the new scale holds it, else the nearest
+note of it, a tie to the lower. Notes on chords that did not change are untouched.
 
 ### 1.6 The tune's say in a back slot (`reserve`)
 
@@ -373,8 +377,8 @@ picked as today.**
 
 ### 1.8 What does not move, and what goes
 
-**Does not move:** the rows of `TUNE_CELLS`, `TUNE_FORMS` and `formFor`; `landingsOf` and `relanded`; the half close
-and the breath; `TUNE_SLOTS_PER_CHORD`, `TUNE_START_ODDS`, `TUNE_HALF_CLOSE_SLOTS`, `TUNE_LANDING_SLOTS`,
+**Does not move:** the rows of `TUNE_CELLS`, `TUNE_FORMS` and `formFor`; `landingsOf` and `relanded`'s landing rule (§1.5
+gives it the written progression, to re-seat a note on a swapped chord); the half close and the breath; `TUNE_SLOTS_PER_CHORD`, `TUNE_START_ODDS`, `TUNE_HALF_CLOSE_SLOTS`, `TUNE_LANDING_SLOTS`,
 `TUNE_SPAN_MIN`, `TUNE_REDRAWS_MAX`, `TUNE_OCTAVES`, `TUNE_COUNTER_UNDER_MIN`; `sectionTune`, `tuneBarOn`, the casting,
 `laySingers`, the room, the lift, the dip, the harmony, the counter-melody's rules, the `?debug` lines, the switch
 (`pin=sing`, `cast`, `join`); the robots' own melodies (`generateMelodyForRobot`, Note Variance, Pitch Repeat), the

@@ -5,7 +5,7 @@ same day, §7.2; not yet approved as a whole). Source intent: [docs/intent/the-p
 Roadmap [104](../todo/roadmap.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home); Stage 7 of
 [plan.md](../todo/plan.md).
 
-**Status (2026-12-18): Tasks 1 to 13 built and merged (the reserve PR, #706; Checkpoints Phase 1, A, B and C ticked); Tasks 14 to 16 built on `feature/pitch-walk` (Checkpoint D reviewed, his word pending); Tasks 17 to 31 not started. Not approved as a whole.** Every code claim here was read on
+**Status (2026-12-18): Tasks 1 to 13 built and merged (the reserve PR, #706; Checkpoints Phase 1, A, B and C ticked); Tasks 14 to 16 built on `feature/pitch-walk` (Checkpoint D ticked); Tasks 17 to 31 not started. Not approved as a whole.** Every code claim here was read on
 `docs/pitch-walk-intent` (770e6278, on `main` at aa6ffc7c, roadmap 103 merged and archived), with the spec, plan.md's
 Stage 7 and this file uncommitted on that branch for his commit and PR. The build starts at Task 1 on
 `feature/pitch-walk-reserve` from `main` once both are merged; `feature/pitch-walk` follows from `main` once the first
@@ -1026,6 +1026,17 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   banner over the core tones and steps in `tuneMaker.ts` names the step scale. `counterOf`'s comment says it works out
   the core-tone ladder itself on every call until Task 21 moves the steps to the step scale. 437 of 437 in the three
   files (438 less the repeated test); `npm run build:types` and `npm run lint` clean.
+
+  **Checkpoint D, the full suite (2026-12-18):** five `songForm.test.ts` pin tests failed, `voiceChord: reserve NaN is no
+  note of Dsus`, from Task 16: an outro's last role is swapped for an ending chord, and a body note on it kept its
+  degree, so degree 6 of a seven-note chord read off the end of `Isus`'s six-note step scale. `relanded(tune, written,
+  from?)` now takes the progression the tune was written on and re-seats a note on a chord whose step scale changed (its
+  height where the new scale holds it, else the nearest note, a tie to the lower); `sectionTune` and `sectionNeeds` pass
+  it. The spec's §1.5 and §1.8 say so (they had `relanded` unchanged; its landing rule is). RED first: the new test in
+  `tuneMaker.test.ts`, "given the progression it was written on", failed on the old source with `toneAt: NaN is not on
+  the step scale`. `npm test` 17,153 passed; `npm run sketch:tunes` page (42,913 lines, 155 checks failed) identical on
+  `HEAD`, with the fix, and on Checkpoint C's `main`: the sweep builds no pin and no swapped outro chord of a different
+  size, so it never saw this. Commit `5589980f`.
 
 ### Checkpoint D: The paper note
 - [x] `npm run build:types`, `npm run lint` clean; `npm test` green; the sweep's page unchanged since Checkpoint C's `main`.
