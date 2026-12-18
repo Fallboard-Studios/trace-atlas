@@ -11,6 +11,7 @@ import {
   landingsOf,
   relanded,
   nearestStep,
+  sounded,
   stepDegrees,
   stepScale,
   stepsBetween,
@@ -21,6 +22,7 @@ import {
   writeTune,
 } from './tuneMaker';
 import type { Idea, Tune, TuneNote } from './tuneMaker';
+import type { ReadNote } from './tuneBars';
 import { chordTones, pitchClass, voiceChord } from './harmonySystem';
 import { eventSixteenths } from './melodyDevelopment';
 import { chordOf } from './songWalks';
@@ -481,7 +483,6 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
         const middle = TUNE_SLOTS_PER_CHORD / 2;
         if (n.slot < middle) expect(n.slot + n.slots).toBeLessThanOrEqual(middle);
         expect(n.slot + n.slots).toBeLessThanOrEqual(TUNE_SLOTS_PER_CHORD);
-        expect(n.between).toBeUndefined();
         expect(coreTones(c.w.roles[n.chord], c.w.key)).toContain(
           pcOf(heightOf(n, stepScale(c.w.roles[n.chord], c.w.key)))
         );
@@ -864,7 +865,7 @@ describe('Task 5: writeIdea, rule 9', () => {
 describe('Pitch walk Task 17: the between note struck from the writers', () => {
   const PROGRESSIONS = ['I vi7 IV V', 'I iii7 vi7 IV V', 'I ii7 V vi7 IV V'];
 
-  it('no paper note of an idea is a between note, over 500 seeds and three progressions', () => {
+  it('every paper note of an idea has a tone, over 500 seeds and three progressions', () => {
     let notes = 0;
     for (const roles of PROGRESSIONS) {
       for (let seed = 0; seed < 500; seed++) {
@@ -872,7 +873,6 @@ describe('Pitch walk Task 17: the between note struck from the writers', () => {
         const idea = writeIdea(w, CELL_NAMES[seed % CELL_NAMES.length], alea(`no-between:${roles}:${seed}`));
         for (const note of [...idea.notes, idea.landing.home, idea.landing.air]) {
           notes++;
-          expect(note.between).toBeUndefined();
           expect(note.tone).toBeDefined();
         }
       }
@@ -900,7 +900,7 @@ describe('Task 6: B, and writeTune', () => {
   const tuneStreams = Array.from({ length: 500 }, (_, i) => `w${i}:song:slot:${i % 4}:tune:verse`);
   const tuneWritten = (i: number) => written(KEYS[i % 12], SWEEP_ROLES[i % 3]);
   const notesWithTone = (idea: Idea) =>
-    [...idea.notes, idea.landing.home, idea.landing.air].filter((n) => n.tone);
+    [...idea.notes, idea.landing.home, idea.landing.air];
   const peakOf = (idea: Idea, frames: readonly (readonly number[])[]) =>
     Math.max(...notesWithTone(idea).map((n) => heightIn(n, frames)));
   /** The tune's window B is written in: TUNE_WINDOW.under under A's first note, TUNE_SPAN_MAX wide. */
@@ -1085,12 +1085,6 @@ const toned = (
   scale: readonly number[],
   height: number
 ): TuneNote => ({ chord, slot, slots, tone: toneAt(scale, height) });
-const betweenAt = (chord: number, slot: number): TuneNote => ({
-  chord,
-  slot,
-  slots: 2,
-  between: true,
-});
 /** A fixture tune whose A is `notes` and its landings, B the same. */
 const fixtureTune = (notes: TuneNote[], landing: { home: TuneNote; air: TuneNote }): Tune => {
   const idea: Idea = { cell: 'walk', notes, landing };
@@ -1154,7 +1148,6 @@ describe('Task 8: ideaOnChords', () => {
       for (const letter of ['a', 'A', 'b', 'B']) {
         const named = (s: typeof one) =>
           ideaOnChords(tune, letter, s)
-            .filter((r) => !r.between)
             .map((r) => `${r.chord}:${r.slot}:${s.chords[r.chord].notes[r.noteIndex]}${r.octave}`);
         expect(named(one)).toEqual(named(two));
       }
@@ -1172,7 +1165,7 @@ describe('Task 8: ideaOnChords', () => {
         const paper = [...idea.notes, letter === 'a' ? idea.landing.air : idea.landing.home].filter(
           (n) => n.tone
         );
-        const read = ideaOnChords(tune, letter, section).filter((r) => !r.between);
+        const read = ideaOnChords(tune, letter, section);
         expect(read).toHaveLength(paper.length);
         read.forEach((r, k) => {
           const h = heightIn(paper[k], frames);
@@ -1184,70 +1177,6 @@ describe('Task 8: ideaOnChords', () => {
         });
       }
     }
-  });
-
-  describe('a between note', () => {
-    const W1 = written('C', 'I V');
-    const letters = (tune: Tune, section: ReturnType<typeof sectionOf>) =>
-      ideaOnChords(tune, 'A', section).map((r) => ({
-        at: r.slot,
-        slots: r.slots,
-        note: `${section.chords[r.chord].notes[r.noteIndex]}${r.octave}`,
-        between: r.between ?? false,
-      }));
-
-    it('takes a slot whose note lies strictly between its neighbours, the nearest the middle', () => {
-      // C to G: D, E and F lie between; E is nearest the middle (3.5).
-      const tune = fixtureTune(
-        [toned(0, 0, 6, I, C), betweenAt(0, 6), toned(0, 8, 8, I, G)],
-        landing
-      );
-      expect(letters(tune, sectionOf(W1))).toEqual([
-        { at: 0, slots: 6, note: 'C0', between: false },
-        { at: 6, slots: 2, note: 'E0', between: true },
-        { at: 8, slots: 8, note: 'G0', between: false },
-        { at: 0, slots: 8, note: 'G0', between: false },
-      ]);
-    });
-
-    it('on a tie, the one nearer the note after, going up and going down', () => {
-      // D to G: E and F are each 0.5 from the middle; F is nearer G. G to D: E is nearer D.
-      const up = fixtureTune(
-        [toned(0, 0, 6, I, D), betweenAt(0, 6), toned(0, 8, 8, I, G)],
-        landing
-      );
-      const down = fixtureTune(
-        [toned(0, 0, 6, I, G), betweenAt(0, 6), toned(0, 8, 8, I, D)],
-        landing
-      );
-      // Two colours: C G E D A, and back slots that hold F.
-      const section = sectionOf(W1, 2);
-      expect(section.chords[0].notes.map(pitchClass)).toContain(F);
-      expect(letters(up, section)[1].note).toBe('F0');
-      expect(letters(down, section)[1].note).toBe('E0');
-    });
-
-    it('takes an octave of its own between neighbours an octave apart', () => {
-      // G to the C over it: A is the only note of the chord between them.
-      const tune = fixtureTune(
-        [toned(0, 0, 6, I, G), betweenAt(0, 6), toned(0, 8, 8, I, C + 12)],
-        landing
-      );
-      expect(letters(tune, sectionOf(W1))[1]).toMatchObject({ note: 'A0', between: true });
-    });
-
-    it('with no note of the chord between its neighbours, is not sung and the note before is its full length again', () => {
-      // D to E: nothing of I in C lies strictly between them.
-      const tune = fixtureTune(
-        [toned(0, 0, 6, I, D), betweenAt(0, 6), toned(0, 8, 8, I, E)],
-        landing
-      );
-      expect(letters(tune, sectionOf(W1))).toEqual([
-        { at: 0, slots: 8, note: 'D0', between: false },
-        { at: 8, slots: 8, note: 'E0', between: false },
-        { at: 0, slots: 8, note: 'G0', between: false },
-      ]);
-    });
   });
 
   it('a chord that lacks a core tone drops that note and nothing else', () => {
@@ -1480,9 +1409,9 @@ describe('Task 10: tuneBar, in a singer octave', () => {
         heightIn(idea.notes[0] ?? idea.landing.home, frames)
       );
       const notes = [tune.A, tune.B].flatMap((idea) =>
-        [...idea.notes, idea.landing.home, idea.landing.air]
-          .filter((n) => n.tone)
-          .map((n) => Math.floor(heightIn(n, frames) / 12))
+        [...idea.notes, idea.landing.home, idea.landing.air].map((n) =>
+          Math.floor(heightIn(n, frames) / 12)
+        )
       );
       return {
         aFirst: Math.floor(firsts[0] / 12),
@@ -1573,14 +1502,14 @@ describe('Task 10: tuneBar, in a singer octave', () => {
 });
 
 describe('Task 11: developed, calmer and busier', () => {
-  // I IV V in C. Chord 0: C (6 slots), a between note, G (4), then the half close. Chord 1: A (4), F (2), G (2),
+  // I IV V in C. Chord 0: C (6 slots), E (2), G (4), then the half close. Chord 1: A (4), F (2), G (2),
   // the C over (8). The landing: G on V.
   const W3 = written('C', 'I IV V');
   const [I, IV, V] = framesOf(W3);
   const fixture = fixtureTune(
     [
       toned(0, 0, 6, I, C),
-      betweenAt(0, 6),
+      toned(0, 6, 2, I, E),
       toned(0, 8, 4, I, G),
       toned(1, 0, 4, IV, A),
       toned(1, 4, 2, IV, F),
@@ -1599,10 +1528,16 @@ describe('Task 11: developed, calmer and busier', () => {
       )
     );
 
-  it('at position -1 the last between note is tied into the note before it', () => {
-    expect(shape(-1)[0]).toEqual([
-      [1, 8],
-      [9, 4],
+  it('at position -1 the last note off a quarter is tied into the note before it', () => {
+    // The G on slot 6 of chord 1 into the F; the E on slot 6 of chord 0 is the next change, not this one.
+    expect(shape(-1)).toEqual([
+      shape(0)[0],
+      [
+        [1, 4],
+        [5, 4],
+        [9, 8],
+      ],
+      [[1, 8]],
     ]);
   });
 
@@ -1623,12 +1558,20 @@ describe('Task 11: developed, calmer and busier', () => {
     ]);
   });
 
-  it('each calm step ties one more note: the between notes, then off a quarter, then the second and fourth quarters', () => {
-    // -2: G on slot 6 of chord 1 into F. -3: F on slot 4 into A. Left: each chord first slot and middle.
-    expect(shape(-2)[1]).toEqual([
-      [1, 4],
-      [5, 4],
-      [9, 8],
+  it('each calm step ties one more note: the notes off a quarter, then the second and fourth quarters', () => {
+    // -1: G on slot 6 of chord 1 into F. -2: E on slot 6 of chord 0 into C. -3: F on slot 4 of chord 1 into A. Left:
+    // each chord first slot and middle.
+    expect(shape(-2)).toEqual([
+      [
+        [1, 8],
+        [9, 4],
+      ],
+      [
+        [1, 4],
+        [5, 4],
+        [9, 8],
+      ],
+      [[1, 8]],
     ]);
     expect(shape(-3)).toEqual([
       [
@@ -1657,8 +1600,8 @@ describe('Task 11: developed, calmer and busier', () => {
   });
 
   it('each busy step strikes one note again halfway, the longest first and the first on a tie', () => {
-    // +1: the C of 8 slots. +2: the landing (8). +3: the C of 6. +4: the G of 4. +5: the A of 4, where a leap to the
-    // F once made a between place of it: no change adds a note of its own.
+    // +1: the C of 8 slots. +2: the landing (8). +3: the C of 6. +4: the G of 4. +5: the A of 4. No change adds a note of
+    // its own.
     expect(shape(1)[1]).toEqual([
       [1, 4],
       [5, 2],
@@ -1699,7 +1642,7 @@ describe('Task 11: developed, calmer and busier', () => {
         (e) => pitchClass(section.chords[1].notes[e.noteIndex]) + 12 * e.octave
       );
     const asWritten = notes(0);
-    // A to F is a leap of 4 from a note of 4 slots: the A is not cut for a note between. +2 strikes the C again.
+    // A to F is a leap of 4 from a note of 4 slots: a leap cuts nothing. +2 strikes the C again.
     expect(notes(2)).toEqual([asWritten[0], asWritten[1], asWritten[2], asWritten[3], asWritten[3]]);
     // +5 reaches the A: struck again on its own pitch.
     expect(notes(5)).toEqual([
@@ -1758,8 +1701,7 @@ describe('Task 11: developed, calmer and busier', () => {
 
   it('a skipped change does not count: the notes that fit are struck, longest first, and the rest stay', () => {
     // Floor 7 at a hold of 2: 3.5 slots. Chord 0: C (6), D (2), E (4), D (4). Chord 1: F (8) leaps to the C over (8).
-    // Only a note of 8 slots halves to 4 or more: F, the C over and the landing, in that order (no between place on
-    // F to come first). The C of 6 (3 and 3) and the notes of 4 are skipped, and no position past the third moves.
+    // Only a note of 8 slots halves to 4 or more: F, the C over and the landing, in that order. The C of 6 (3 and 3) and the notes of 4 are skipped, and no position past the third moves.
     const tune = fixtureTune(
       [
         toned(0, 0, 6, I, C),
@@ -1797,7 +1739,7 @@ describe('Task 11: developed, calmer and busier', () => {
   });
 
   it('a leap beside a long note is no busy change of its own: two notes of 8 slots and the landing count three', () => {
-    // C (8) leaps to G (8): once a between place on the C (which counted, and left the C 6 to strike), four.
+    // C (8) leaps to G (8): the leap strikes nothing of its own: three.
     const leap = fixtureTune(
       [toned(0, 0, 8, I, C), toned(0, 8, 8, I, G)],
       { home: toned(1, 0, 8, IV, F), air: toned(1, 0, 8, IV, A) }
@@ -2036,7 +1978,7 @@ describe('Task 66: counterOf, the counter-melody’s rhythm', () => {
     }
   });
 
-  it('each note carries its chord, its slot, its length and its tone, and is never a between note', () => {
+  it('each note carries its chord, its slot, its length and its tone', () => {
     const idea = ideaOf([toned(0, 0, 8, I, C), toned(0, 8, 8, I, E)]);
     for (const note of counterOf(idea, 'home', W2)) {
       expect(Object.keys(note).sort()).toEqual(['chord', 'slot', 'slots', 'tone']);
@@ -2213,11 +2155,9 @@ describe('Task 67: counterOf, the counter-melody’s notes', () => {
             for (const end of ['home', 'air'] as const) {
               const idea = tune[which];
               const sounding = [...idea.notes, idea.landing[end]]
-                .filter((n) => n.tone)
                 .sort((a, b) => a.chord - b.chord || a.slot - b.slot);
               for (const note of counterOf(idea, end, w)) {
                 expect(note.tone).toBeDefined();
-                expect(note.between).toBeUndefined();
                 const core = cores[note.chord];
                 const height = heightOf(note, frames[note.chord]);
                 expect(core).toContain(((height % 12) + 12) % 12);
@@ -2690,5 +2630,84 @@ describe('Pitch walk Task 16: a paper note is a degree of its chord’s step sca
         }
       }
     }
+  });
+});
+
+describe('Pitch walk Task 19: the fields and the reader branch struck', () => {
+  it('every note an idea holds is sounded: its body, its home landing and its landing in the air', () => {
+    let ideas = 0;
+    for (let seed = 0; seed < 200; seed++) {
+      const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
+      const tune = writeTune(w, `sounded:${seed}`);
+      for (const idea of [tune.A, tune.B]) {
+        ideas++;
+        expect(sounded(idea)).toHaveLength(idea.notes.length + 2);
+        for (const note of sounded(idea)) expect(note.tone).toBeDefined();
+      }
+    }
+    expect(ideas).toBe(400);
+  });
+
+  it('a note has a degree and an octave and no between flag, on paper and read', () => {
+    const tone = { degree: 0, octave: 0 };
+    // @ts-expect-error a TuneNote has no `between` key: no between note is written
+    const paper: TuneNote = { chord: 0, slot: 0, slots: 2, tone, between: true };
+    // @ts-expect-error a TuneNote's tone is required
+    const toneless: TuneNote = { chord: 0, slot: 0, slots: 2 };
+    const read: ReadNote = {
+      chord: 0,
+      slot: 0,
+      slots: 2,
+      noteIndex: 0,
+      octave: 0,
+      // @ts-expect-error a ReadNote has no `between` key either
+      between: true,
+    };
+    expect([paper, toneless, read]).toHaveLength(3);
+  });
+
+  describe('calm changes', () => {
+    // I IV V in C; chord 0: C (6), E (2) (the E off a quarter), G (8); chord 1: A (4), F (4).
+    const W3 = written('C', 'I IV V');
+    const [I, IV, V] = framesOf(W3);
+    const fixture = fixtureTune(
+      [
+        toned(0, 0, 6, I, C),
+        toned(0, 6, 2, I, E),
+        toned(0, 8, 8, I, G),
+        toned(1, 0, 4, IV, A),
+        toned(1, 4, 4, IV, F),
+      ],
+      { home: toned(2, 0, 8, V, G), air: toned(2, 0, 8, V, D + 12) }
+    );
+    const section = sectionOf(W3);
+
+    it('the calm count is the notes off a quarter and the second and fourth quarters', () => {
+      // E (chord 0, slot 6, off a quarter) and F (chord 1, slot 4, a second quarter); the G on the middle, the first of
+      // a chord and the landing are never tied.
+      expect(tuneChanges(fixture, 'A', W3).calm).toBe(2);
+    });
+
+    it('ties the notes off a quarter, then the second and fourth quarters, the last first in each, and nothing else', () => {
+      const lengths = (position: number) =>
+        [0, 1].map((chord) =>
+          tuneBar(
+            fixture,
+            'A',
+            section,
+            { chord, bar: 0, hold: 1 },
+            { range: [0, 8], position, floor: 1 }
+          ).map((e) => [e.startStep, eventSixteenths(e)])
+        );
+      // -1: the E off a quarter is tied into the C: C lasts 8 slots.
+      expect(lengths(-1)[0]).toEqual([
+        [1, 8],
+        [9, 8],
+      ]);
+      // -2: the F on slot 4 of chord 1 is off no quarter, so the second-quarter note, the F, goes: A is 8.
+      expect(lengths(-2)[1]).toEqual([[1, 8]]);
+      // Two calm changes in all: a position past them is the end.
+      expect(lengths(-9)).toEqual(lengths(-2));
+    });
   });
 });

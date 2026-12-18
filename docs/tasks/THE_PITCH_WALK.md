@@ -1155,7 +1155,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   APPROVE. `npx vitest run src/systems/tuneSweep.test.ts` 89 of 89; `npm run lint` 0 errors (the same 4 warnings in
   unrelated files); `npm run build:types` clean.
 
-- [ ] **Task 19: the fields and the reader's branch struck**
+- [x] **Task 19: the fields and the reader's branch struck**
 
   **Description:** `src/engine/tuneMaker.ts`: `TuneNote.between` struck, `tone` required (`heightOf` throws no more,
   `sounded` is every note), the header's "between notes among them" words. `src/engine/tuneBars.ts`:
@@ -1168,24 +1168,42 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   filters.
 
   **Acceptance criteria:**
-  - [ ] `readOn` reads a degree note to the first slot of its chord holding its pitch class, in its octave; a note no
+  - [x] `readOn` reads a degree note to the first slot of its chord holding its pitch class, in its octave; a note no
         slot holds is left out and the note before does not stretch (the guard, not a rule: §1.7); the existing
         `ideaOnChords` tests for core notes pass unmodified.
-  - [ ] `calmChanges` ties the notes off a quarter, then the second and fourth quarters, nothing else; `tuneChanges`'
+  - [x] `calmChanges` ties the notes off a quarter, then the second and fourth quarters, nothing else; `tuneChanges`'
         calm count on the fixture falls by its between count (§1.7).
-  - [ ] `build:types` rejects `between: true` on a `TuneNote` or a `ReadNote`.
+  - [x] `build:types` rejects `between: true` on a `TuneNote` or a `ReadNote`.
 
   **Mutants:** leave the stretch of the note before in `readOn` (a note left unsung lengthens its neighbour: fails);
   leave the between tier in `calmChanges` (the count fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes.
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes.
 
   **Dependencies:** Task 18.
 
   **Files:** `src/engine/tuneMaker.ts`, `src/engine/tuneBars.ts`, `src/engine/tuneMaker.test.ts`, `src/engine/songSingers.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-18), on `feature/pitch-walk`:** built as written. `TuneNote.between` and `ReadNote.between` are struck,
+  `TuneNote.tone` is required, `heightOf` no longer throws, `sounded` is every note, and `writeTune`, `relanded` and
+  `counterOf` lose their `note.tone` guards; `readOn` is one branch (a note no slot holds is left out and the note
+  before is not lengthened) and `calmChanges` has the two tiers left. The proof is type-level, as the Proof line says
+  of the key: no between note is written today, so the `sounded` count test passes on the old source and the three
+  `@ts-expect-error` lines in "Pitch walk Task 19" failed `build:types` (3 unused directives) before the source moved.
+  Departure: the Task 11 fixture's `betweenAt` note became a real E on slot 6, so the calm order moved (the G on chord
+  1 first, then the E, then the F) and its two tests were rewritten to read it; the Task 8 "a between note" describe
+  and the `betweenAt` helper are removed. Mutants, each run and put back: the stretch of the note before left in
+  `readOn` (killed by Task 8's "lacks a core tone" test); the middle note tied by the first tier (killed by 7 tests);
+  the between tier itself is dead code once no note carries the field, so the compiler is its only mutant. Review:
+  first pass APPROVE (nits fixed: a title that named the old tier, a formatting slip, three dead filters), second
+  pass APPROVE. Left, for Task 27 or a tidy: `height!` and `height !== undefined` in `tuneSweep.ts` and
+  `tuneSweepReport.ts` (the sweep row's own optional `height`, outside this task's Files), a few dead `tone` guards
+  and `!` assertions in `tuneMaker.test.ts`, and a stale title in `songForm.worlds.test.ts` ("a between note
+  included"). `npx vitest run` the three files 429 of 429; `npm run lint` 0 errors (the same 4 warnings in unrelated
+  files); `npm run build:types` clean.
 
 ### Checkpoint E: No between note
 - [ ] `npm run build:types`, `npm run lint` clean; `npm test` green; `grep -rn "between" src/engine/tuneMaker.ts src/engine/tuneBars.ts src/systems/tuneSweep*.ts` finds only English (a review check, not a test).

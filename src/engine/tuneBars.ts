@@ -27,7 +27,6 @@ export interface ReadNote {
   slots: number;
   noteIndex: number;
   octave: number;
-  between?: true;
 }
 
 /** The idea a letter sings (`a`, `A` idea A; `b`, `B` idea B) and its notes on paper, its landing last: a capital the
@@ -42,10 +41,9 @@ export function paperOf(tune: Tune, letter: string): TuneNote[] {
 export const pcOfHeight = (height: number) => ((height % 12) + 12) % 12;
 
 /**
- * Paper notes read on `section`'s chords (spec §1.6). A core note is the first slot of its chord that holds its pitch
- * class, in the octave its height gives; a core tone no slot holds is not sung. A between note is a slot of its chord
- * whose note lies strictly between the notes either side of it, the nearest the middle (a tie to the one nearer the
- * note after; then the first slot); with none, it is not sung and the note before it sounds on through its slots.
+ * Paper notes read on `section`'s chords (spec §1.6). A note is the first slot of its chord that holds its pitch class,
+ * in the octave its height gives. A note no slot holds is not sung, and the note before it does not lengthen to cover it
+ * (a guard, not a rule: the reserve gives every note a slot, and the sweep's `slot` check lists one that has none).
  */
 function readOn(
   paper: readonly TuneNote[],
@@ -55,44 +53,19 @@ function readOn(
   const { chords } = section;
   const height = (note: TuneNote) => heightOf(note, frames[note.chord]);
   const read: ReadNote[] = [];
-  paper.forEach((note, i) => {
-    const pcs = chords[note.chord].notes.map(pitchClass);
-    const at = { chord: note.chord, slot: note.slot, slots: note.slots };
-    if (note.tone) {
-      const h = height(note);
-      const noteIndex = pcs.indexOf(pcOfHeight(h));
-      if (noteIndex >= 0) read.push({ ...at, noteIndex, octave: Math.floor(h / 12) });
-      return;
-    }
-    const before = height(paper[i - 1]);
-    const after = height(paper[i + 1]);
-    const low = Math.min(before, after);
-    const high = Math.max(before, after);
-    const middle = (before + after) / 2;
-    let best: { noteIndex: number; h: number } | undefined;
-    for (let h = low + 1; h < high; h++) {
-      const noteIndex = pcs.indexOf(pcOfHeight(h));
-      if (noteIndex < 0) continue;
-      const nearer =
-        !best ||
-        Math.abs(h - middle) < Math.abs(best.h - middle) ||
-        (Math.abs(h - middle) === Math.abs(best.h - middle) &&
-          Math.abs(h - after) < Math.abs(best.h - after));
-      if (nearer) best = { noteIndex, h };
-    }
-    if (best) {
+  for (const note of paper) {
+    const h = height(note);
+    const noteIndex = chords[note.chord].notes.map(pitchClass).indexOf(pcOfHeight(h));
+    if (noteIndex >= 0) {
       read.push({
-        ...at,
-        noteIndex: best.noteIndex,
-        octave: Math.floor(best.h / 12),
-        between: true,
+        chord: note.chord,
+        slot: note.slot,
+        slots: note.slots,
+        noteIndex,
+        octave: Math.floor(h / 12),
       });
-      return;
     }
-    const last = read.at(-1);
-    if (last && last.chord === note.chord && last.slot + last.slots === note.slot)
-      last.slots += note.slots;
-  });
+  }
   return read;
 }
 
@@ -100,9 +73,8 @@ function readOn(
  * One pass of a tune's idea read on a section's chords (spec §1.6): `letter` `a` or `A` idea A, `b` or `B` idea B; a
  * capital its home landing, a small letter its landing in the air. `section` is the written progression and the built
  * chords of the section that sings it (the plan's Open Question 32: a place needs its chord's role and key to become a
- * pitch class). A core note is the first slot of its chord that holds it; a between note a slot strictly between its
- * neighbours, the nearest the middle, else not sung and the note before sounds on; a core tone no slot holds is not
- * sung (the sweep's `slot` check lists it). Octaves are the tune's own, counted from its first note's (tuneBar places
+ * pitch class). A note is the first slot of its chord that holds it; a note no slot holds is not sung (the sweep's
+ * `slot` check lists it). Octaves are the tune's own, counted from its first note's (tuneBar places
  * them in a singer's range).
  */
 export function ideaOnChords(tune: Tune, letter: string, section: TuneSection): ReadNote[] {
@@ -119,19 +91,16 @@ const QUARTER = TUNE_SLOTS_PER_CHORD / 4;
 
 /**
  * An idea's calm changes on paper (spec §1.7), in the order they are made: each ties a note into the note before it in
- * its chord. The between notes; then the notes that start off a quarter of their chord; then the notes on its second
- * and fourth quarters; the last note first in each. The floor, the notes on each chord's first slot and its middle, is
+ * its chord. The notes that start off a quarter of their chord; then the notes on its second and fourth quarters; the
+ * last note first in each. The floor, the notes on each chord's first slot and its middle, is
  * never tied.
  */
 function calmChanges(paper: readonly TuneNote[]): TuneNote[] {
   const tied = paper.filter((note, i) => i > 0 && paper[i - 1].chord === note.chord);
   const lastFirst = (keep: (note: TuneNote) => boolean) => tied.filter(keep).reverse();
   return [
-    ...lastFirst((note) => note.between === true),
-    ...lastFirst((note) => !note.between && note.slot % QUARTER !== 0),
-    ...lastFirst(
-      (note) => !note.between && note.slot % QUARTER === 0 && note.slot % (2 * QUARTER) !== 0
-    ),
+    ...lastFirst((note) => note.slot % QUARTER !== 0),
+    ...lastFirst((note) => note.slot % QUARTER === 0 && note.slot % (2 * QUARTER) !== 0),
   ];
 }
 

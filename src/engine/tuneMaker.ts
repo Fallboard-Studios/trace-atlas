@@ -40,11 +40,8 @@ export interface TuneNote {
   /** Its first slot, 0 to 14, even; and its length, 2, 4, 6 or 8 slots. */
   slot: number;
   slots: number;
-  /** Its degree in the chord's step scale (0 the root, up to 6) and its octave, the note name's own (C to B).
-   *  Never absent now no between note is written (Task 19 makes it required). */
-  tone?: { degree: number; octave: number };
-  /** Never set: no between note is written (Task 19 strikes the field). */
-  between?: true;
+  /** Its degree in the chord's step scale (0 the root, up to 6) and its octave, the note name's own (C to B). */
+  tone: { degree: number; octave: number };
 }
 
 // ========================================
@@ -186,9 +183,8 @@ export function tuneCells(
 // AN IDEA'S BODY (spec §1.4, rules 1 to 6)
 // ========================================
 
-/** A note's height on its chord's step scale: its degree's pitch class and its octave. A between note has none. */
+/** A note's height on its chord's step scale: its degree's pitch class and its octave. */
 export function heightOf(note: TuneNote, scale: readonly number[]): number {
-  if (!note.tone) throw new Error('heightOf: a between note has no height');
   return scale[note.tone.degree] + 12 * note.tone.octave;
 }
 
@@ -530,9 +526,8 @@ export interface Tune {
   B: Idea;
 }
 
-/** An idea's notes that have a height: its body's core notes and both landings. */
-export const sounded = (idea: Idea) =>
-  [...idea.notes, idea.landing.home, idea.landing.air].filter((note) => note.tone);
+/** Every note of an idea: its body and both landings. */
+export const sounded = (idea: Idea) => [...idea.notes, idea.landing.home, idea.landing.air];
 
 /** An idea's peak (spec §1.4, rule 5): its highest note, its landings counted. */
 function peakOf(idea: Idea, frames: readonly (readonly number[])[]): number {
@@ -563,11 +558,9 @@ export function writeTune(
   const aPeak = peakOf(A, frames);
   if (peakOf(B, frames) > aPeak) return { family: cells.family, A, B };
 
-  const heights = B.notes.map((note) =>
-    note.tone ? heightOf(note, frames[note.chord]) : -Infinity
-  );
+  const heights = B.notes.map((note) => heightOf(note, frames[note.chord]));
   const top = heights.indexOf(Math.max(...heights));
-  if (top < 0 || heights[top] === -Infinity) return { family: cells.family, A, B };
+  if (top < 0) return { family: cells.family, A, B };
   const notes = B.notes.map((note, k) => {
     if (k !== top) return note;
     return {
@@ -596,7 +589,7 @@ export function relanded(tune: Tune, written: Written, from?: Written): Tune {
     const seat = (note: TuneNote): TuneNote => {
       const old = was[note.chord];
       const now = frames[note.chord];
-      if (!note.tone || !old || old.join() === now.join()) return note;
+      if (!old || old.join() === now.join()) return note;
       return { ...note, tone: toneAt(now, nearestStep(now, heightOf(note, old))) };
     };
     const seated = (idea: Idea): Idea => ({ ...idea, notes: idea.notes.map(seat) });
@@ -669,9 +662,7 @@ export function counterOf(
   const cores = coresOf(written);
   const end = idea.landing[landing];
   const tune = [...idea.notes, end];
-  const heard = tune
-    .filter((note) => note.tone)
-    .sort((a, b) => a.chord - b.chord || a.slot - b.slot);
+  const heard = [...tune].sort((a, b) => a.chord - b.chord || a.slot - b.slot);
   /** The height of the tune's note sounding as the note at `chord`, `slot` starts. */
   const tuneAt = (chord: number, slot: number): number => {
     const started = heard.filter(

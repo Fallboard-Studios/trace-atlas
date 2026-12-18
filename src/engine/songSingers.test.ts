@@ -463,7 +463,7 @@ describe('Task 13: tuneBarOn, the tune bar on a measure', () => {
         tuneBarOn(sung, s, { start: START, hold: 2 }, START + k, MID)
           .filter((e) => {
             const slot = ((k % 2) * 16 + e.startStep - 1) / 2;
-            return read(s).some((r) => r.chord === chord && r.slot === slot && !r.between);
+            return read(s).some((r) => r.chord === chord && r.slot === slot);
           })
           .map((e) => `${e.startStep}:${s.chords[chord].notes[e.noteIndex]}${e.octave}`);
       expect(core(rich)).toEqual(core(plain));
