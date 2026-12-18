@@ -1028,8 +1028,8 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   files (438 less the repeated test); `npm run build:types` and `npm run lint` clean.
 
 ### Checkpoint D: The paper note
-- [ ] `npm run build:types`, `npm run lint` clean; `npm test` green; the sweep's page unchanged since Checkpoint C's `main`.
-- [ ] Reviewed with Crawford before Phase 6.
+- [x] `npm run build:types`, `npm run lint` clean; `npm test` green; the sweep's page unchanged since Checkpoint C's `main`.
+- [x] Reviewed with Crawford before Phase 6.
 
 ---
 
