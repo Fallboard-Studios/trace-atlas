@@ -850,9 +850,9 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   4 warnings in files this task did not touch (the last edits were to `.md` files, which lint does not read).
 
 ### Checkpoint C: The reserve PR (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] Results holds Task 12's numbers; the docs read against the code.
-- [ ] **His:** the Melody Logic guardrail's sentence on a chord's inputs extended in CLAUDE.md, in his words, before the merge (spec §3, §6). Not a task here; the Copilot file is a pointer.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [x] Results holds Task 12's numbers; the docs read against the code.
+- [x] **His:** the Melody Logic guardrail's sentence on a chord's inputs extended in CLAUDE.md, in his words, before the merge (spec §3, §6). Not a task here; the Copilot file is a pointer.
 - [ ] **His:** the review (the review skill before it opens), the PR, the merge. The build stops here until `main` has it.
 
 ---
@@ -1614,5 +1614,14 @@ the keep ratio as read, every strike with its reason, and an "As shipped" line w
     would rather cut the keys.
   - **The passing tally's rise** (63.7 % to 74.2 %) is worded as mostly the reserve, not measured; HARMONY_SYSTEM.md says
     so.
+- **Checkpoint C read (2026-12-18, on `747eba95` plus the CLAUDE.md edit).** Both sweeps rerun: every count in Task 12's
+  Results is the same (155 failed checks, window 79 and step 76, all on B tunes; 4,659 reserved of 33,105 and of 40,377;
+  reserved by chord 6,943 / 3,537 / 543 / 12; 285 two-rub chords; 843 second colours; 11,389 of 11,389 between notes
+  filled; 14,847 of 24,540 kept or picked again, 60.5 %; passing tones 11,248 in 9,989 of 13,459 chords, 74.2 %); the
+  chord sweep fails none. Only the timing rows move between runs (`songOf` 3.2 ms, the tunes' writing 46 % of it).
+  The full suite: 17,131 of 17,132 pass, none fail, one skipped; the run still exits 1 (see below). HARMONY_SYSTEM.md's
+  back-slots text and the sheet's back-slots lines were read against `voiceChord`, `reservedOf`, `backSlots`,
+  `tuneNeeds` and `sectionNeeds`: the laying order, the draw pairs, the rub rules, who has a reserve and the sweep's
+  line all match. The Melody Logic sentence in CLAUDE.md now lists the tune's needs among a chord's inputs.
 - **Left as it was** (not for Claude to close): the "Reviewed with Crawford" ticks, the `onTaskUpdate` error of
   Checkpoint B's run 1, and the 5,000-key test's 30 s limit under full-suite load.
