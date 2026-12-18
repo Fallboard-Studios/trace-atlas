@@ -4,12 +4,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { setlistSize, songOf, songPlace } from './songForm';
-import { sectionNeeds, sectionTune, songTunes } from './songSingers';
+import { sectionNeeds, sectionTune, songTunes, songWrittenByType } from './songSingers';
 import { pitchClass } from './harmonySystem';
 import { ideaOnChords, paperOf } from './tuneBars';
 import { SIM_SEED_COORDS } from '../systems/lifecycleSim';
 import { worldKeyOf } from '../utils/worldKey';
-import type { SectionType, Song, Written } from '../types/song';
+import type { SectionType, Song } from '../types/song';
 
 /** The three preset worlds (scripts/sketch/tunes.harness.ts's PRESETS), by their coordinates. */
 const PRESET_COORDS = [
@@ -25,16 +25,6 @@ function songsOf(worldKey: string): { index: number; song: Song; place: number }
   const out: { index: number; song: Song; place: number }[] = [];
   for (let index = 0; index <= setlistSize(worldKey); index++) {
     out.push({ index, song: songOf(worldKey, index), place: songPlace(worldKey, index) });
-  }
-  return out;
-}
-
-/** The written progression each tune type sings in a song: its first section that is no connector (songTunes' rule). */
-function writtenByTypeOf(song: Song): Partial<Record<'verse' | 'chorus' | 'bridge', Written>> {
-  const out: Partial<Record<'verse' | 'chorus' | 'bridge', Written>> = {};
-  for (const type of ['verse', 'chorus', 'bridge'] as const) {
-    const first = song.sections.find((s) => s.type === type && !s.connector);
-    if (first) out[type] = first.written;
   }
   return out;
 }
@@ -68,7 +58,6 @@ describe('songOf over every world (spec §5.1: the reserve and the tunes)', () =
     }
     expect(sung).toBeGreaterThan(0);
     expect(unread.slice(0, 5)).toEqual([]);
-    expect(unread).toHaveLength(0);
   });
 
   it("each sung section's reserved slots are the pitch classes sectionNeeds gives of songTunes' tunes, chord by chord", () => {
@@ -76,7 +65,7 @@ describe('songOf over every world (spec §5.1: the reserve and the tunes)', () =
     for (const worldKey of WORLD_KEYS) {
       for (const { index, song, place } of songsOf(worldKey)) {
         const tunes = songTunes(worldKey, place, song);
-        const writtenByType = writtenByTypeOf(song);
+        const writtenByType = songWrittenByType(song);
         song.sections.forEach((section, at) => {
           const before = beforeTypeOf(song, at);
           const beforeType = (['verse', 'chorus', 'bridge'] as const).find((type) => type === before);
@@ -91,6 +80,5 @@ describe('songOf over every world (spec §5.1: the reserve and the tunes)', () =
       }
     }
     expect(misses.slice(0, 5)).toEqual([]);
-    expect(misses).toHaveLength(0);
   });
 });

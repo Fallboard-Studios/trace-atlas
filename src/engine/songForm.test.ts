@@ -30,7 +30,7 @@ import { breathOf, concrete, connectorOf, connectorTypeOf, fifthsBetween, labelO
 import { pitchClass, slotOrder, voiceChord, type BackDraws } from './harmonySystem';
 import { borrowGroups, endingGroups, groupsOutOn, layGroups, outOn } from './sectionGroups';
 import { sectionOf as sectionFrom } from './songWalks';
-import { castingOf, laySingers, sectionNeeds, songTunes } from './songSingers';
+import { castingOf, laySingers, sectionNeeds, sectionTune, songTunes, songWrittenByType } from './songSingers';
 import { bandOf, dialOf } from './songDial';
 import { CLASSIC } from '../data/bands/classic';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
@@ -1018,11 +1018,7 @@ const reservesOf = (section: SongSection) => section.chords.map(reserveOf);
 function needsOf(key: string, n: number, song: Song, i: number): number[][] {
   const section = song.sections[i];
   const tunes = songTunes(key, songPlace(key, n), song);
-  const writtenByType: Partial<Record<'verse' | 'chorus' | 'bridge', Written>> = {};
-  for (const type of ['verse', 'chorus', 'bridge'] as const) {
-    const first = song.sections.find((s) => s.type === type && !s.connector);
-    if (first) writtenByType[type] = first.written;
-  }
+  const writtenByType = songWrittenByType(song);
   const before = song.sections.slice(0, i).reverse().find((s) => !s.connector)?.type;
   const beforeType = (['verse', 'chorus', 'bridge'] as const).find((type) => type === before);
   return sectionNeeds(section, tunes, writtenByType, beforeType) ?? section.chords.map(() => []);
@@ -3148,6 +3144,31 @@ function pinnedPasses(was: SongSection, count: number): number {
   const passes = passChoices('chorus', count)[at];
   return was.doubled ? 2 * passes : passes;
 }
+
+// The intro ruling (THE_PITCH_WALK §1.6, 2026-12-18): an intro that plays its song's chorus on a walk that is not the
+// chorus's tune's takes no reserve, so it must not sing that tune either: its tune notes are not on its chords.
+describe('an intro on its own walk under a pin (THE_PITCH_WALK §1.6, the intro ruling)', () => {
+  it('sings nothing where its key and roles are not the pinned chorus tune\'s', () => {
+    const pin = pinOf({ chorus: FOUR });
+    const pinned = parseWritten(FOUR)!;
+    let differing = 0;
+    const sang: string[] = [];
+    for (const key of WORLD_KEYS) {
+      for (let n = 0; n <= setlistSizeOf(key); n++) {
+        const song = songOf(key, n, pin);
+        song.sections.forEach((section, i) => {
+          if (section.type !== 'intro' || section.variant !== 'chorus') return;
+          const sameWalk = section.written.key === pinned.key && section.written.roles.join() === pinned.roles.join();
+          if (sameWalk) return;
+          differing += 1;
+          if (sectionTune(key, songPlace(key, n), song, i)) sang.push(`${key} song ${n} #${i}`);
+        });
+      }
+    }
+    expect(differing).toBeGreaterThan(0);
+    expect(sang).toEqual([]);
+  });
+});
 
 describe('songOf with a pin (THE_CATALOGUE §1.6, CHORD_GRAMMAR §1.13)', () => {
   it('plays the pinned written progression in every section of the pinned type, in every song, the opener included; the rest as the key gives', () => {

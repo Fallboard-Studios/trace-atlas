@@ -54,6 +54,10 @@ export const TUNE_TYPES: readonly TuneType[] = ['verse', 'chorus', 'bridge'];
 const firstOf = (song: Song, type: TuneType): SongSection | undefined =>
   song.sections.find((section) => section.type === type && !section.connector);
 
+/** Whether a written progression plays the chords of `from` (THE_PITCH_WALK §1.6): the same key and the same roles. */
+const sharesWalk = (written: Written, from: Written): boolean =>
+  written.key === from.key && written.roles.join() === from.roles.join();
+
 /** A written progression as a memo key: its key and roles. */
 const keyOf = (written: Written | undefined) =>
   written ? `${written.key}:${written.roles.join('-')}` : '-';
@@ -91,30 +95,49 @@ export function tunesFor(
 }
 
 /**
- * The tunes of `song`'s verse, chorus and bridge at `place` in the world `worldKey` (spec §1.4, §4): tunesFor on each
- * type's written progression (its first section that is no connector). None for a type the song does not play, or
- * whose written progression has no roles. Memoised on the world, the place and each written progression; a copy each
- * call.
+ * The written progression each tune type sings in `song`: its first section that is no connector, the one rule every
+ * reader of a song's tunes shares (songTunes, songOf's own writing, and the tests).
+ */
+export function songWrittenByType(song: Song): Partial<Record<TuneType, Written>> {
+  const writtenByType: Partial<Record<TuneType, Written>> = {};
+  for (const type of TUNE_TYPES) {
+    const from = firstOf(song, type)?.written;
+    if (from) writtenByType[type] = from;
+  }
+  return writtenByType;
+}
+
+/**
+ * The tunes at `where` for each type's written progression, tunesFor memoised on the world, the place and each written
+ * progression, so songOf (which writes the tunes before the sections, §1.6) and the singers that read them share one
+ * writing; a copy each call.
+ */
+export function tunesOf(
+  where: SongWhere,
+  writtenByType: Partial<Record<TuneType, Written>>
+): Partial<Record<TuneType, Tune>> {
+  const writtenKeys = TUNE_TYPES.map((type) => keyOf(writtenByType[type])).join('|');
+  const memoKey = `${where.worldKey}|${where.place}|${writtenKeys}`;
+  let tunes = tunesMemo.get(memoKey);
+  if (!tunes) {
+    tunes = tunesFor(where, writtenByType);
+    if (tunesMemo.size >= TUNES_MEMO_MAX) tunesMemo.clear();
+    tunesMemo.set(memoKey, tunes);
+  }
+  return { ...tunes };
+}
+
+/**
+ * The tunes of `song`'s verse, chorus and bridge at `place` in the world `worldKey` (spec §1.4, §4): tunesOf on the
+ * written progression each type sings (songWrittenByType). None for a type the song does not play, or whose written
+ * progression has no roles.
  */
 export function songTunes(
   worldKey: string,
   place: number,
   song: Song
 ): Partial<Record<TuneType, Tune>> {
-  const writtenByType: Partial<Record<TuneType, Written>> = {};
-  for (const type of TUNE_TYPES) {
-    const from = firstOf(song, type)?.written;
-    if (from) writtenByType[type] = from;
-  }
-  const writtenKeys = TUNE_TYPES.map((type) => keyOf(writtenByType[type])).join('|');
-  const memoKey = `${worldKey}|${place}|${writtenKeys}`;
-  let tunes = tunesMemo.get(memoKey);
-  if (!tunes) {
-    tunes = tunesFor({ worldKey, place }, writtenByType);
-    if (tunesMemo.size >= TUNES_MEMO_MAX) tunesMemo.clear();
-    tunesMemo.set(memoKey, tunes);
-  }
-  return { ...tunes };
+  return tunesOf({ worldKey, place }, songWrittenByType(song));
 }
 
 // ========================================
@@ -162,7 +185,9 @@ export function sectionTune(
   }
   if (section.type === 'intro' && section.variant === 'chorus') {
     const tune = tunes.chorus;
-    if (!tune || asWritten('chorus') !== section.written.roles.length) return undefined;
+    const from = firstOf(song, 'chorus')?.written;
+    // Only on the chorus's own walk (THE_PITCH_WALK §1.6, the intro ruling): on another walk it sings nothing.
+    if (!tune || !from || !sharesWalk(section.written, from)) return undefined;
     return { type: 'chorus', tune, form: formFor('answer', section.passes) };
   }
   if (section.type === 'outro' && section.variant === 'before') {
@@ -188,8 +213,8 @@ export function sectionTune(
  * chords, its last chord nothing (its landing is a core tone, always held).
  * Undefined where the section sings nothing: a connector, an intro or an outro on a walk of its own, a type with no tune,
  * or a section whose chord count is not its tune's written progression's. Otherwise one list a chord, as many as the
- * section's chords. Pure: songFrom calls it on each section's shape (its type, variant, colours, written progression and
- * chord count) before the section's chords are built, so it takes no chords.
+ * section's chords. Pure: songFrom calls it on each section's shape (its type, variant, colours, written progression, and
+ * its chords read for their count only) before the section's chords are built.
  */
 export function sectionNeeds(
   section: Pick<SongSection, 'type' | 'variant' | 'connector' | 'colours' | 'written'> & { readonly chords: readonly unknown[] },
@@ -209,7 +234,7 @@ export function sectionNeeds(
     const from = writtenByType.chorus;
     if (!tune || !from || from.roles.length !== section.chords.length) return undefined;
     // An intro that keeps a walk of its own (a pin's chorus, its song's own chorus stays) plays other chords than the tune's.
-    if (section.written.key !== from.key || section.written.roles.join() !== from.roles.join()) return undefined;
+    if (!sharesWalk(section.written, from)) return undefined;
     return tuneNeeds(tune, from, section.colours, ['A']);
   }
   if (section.type === 'outro' && section.variant === 'before' && beforeType) {

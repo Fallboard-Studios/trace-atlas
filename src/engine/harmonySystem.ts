@@ -449,7 +449,9 @@ function backSlots(
             !held.has(note.pc) && !(note.rubs && rubbed) && !(note.passing && rubsReserved(note.pc))
         )
       )
-      .find((group) => group.length > 0)!;
+      .find((group) => group.length > 0);
+    // No candidate left is a broken invariant (the pick must find a note); named here rather than read as undefined.
+    if (!left) throw new Error('voiceChord: no back note left to pick that rubs no reserved note');
     const note = left[Math.min(left.length - 1, Math.floor(drawsAt(i)[1] * left.length))];
     held.add(note.pc);
     rubbed ||= note.rubs;

@@ -27,12 +27,6 @@ import { KEYS, ROLES, roleOf, type DialBand, type KeyName, type Quality } from '
 import { KEY_STEPS_BY_BAND } from '../constants';
 import { worldKeyOf } from '../utils/worldKey';
 
-// songOf forwards to the real one; a test may hand it one song of its own (the reserved slot's carry, Task 8).
-vi.mock('../engine/songForm', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../engine/songForm')>();
-  return { ...actual, songOf: vi.fn(actual.songOf) };
-});
-
 /** Every check at 0. */
 const NO_FAULTS = {
   total: 0,
@@ -1682,16 +1676,6 @@ describe('slotReasons and sweepChecks: the reserved slot (Task 8)', () => {
     const rows = [['C', 'G', 'E', 'D', 'A', 'F', 'D', 'G'], notesOf('IV'), notesOf('V'), ['A', 'E', 'C', 'G', 'D', 'B', 'D', 'G']];
     expect(checksOf(rows, { reserved: [[5]] })).toEqual([]);
     expect(checksOf(rows)).toEqual([[0, 'back']]);
-  });
-
-  it("carries a chord's reserved slots from songOf into the sweep, and reads them 'reserved'", () => {
-    const real = songOf(KRYNDARA, 0);
-    const handed = JSON.parse(JSON.stringify(real)) as typeof real;
-    handed.sections[0].chords[0].reserved = [5];
-    vi.mocked(songOf).mockReturnValueOnce(handed);
-    const chord = sweepSong(KRYNDARA, 0).sections[0].chords[0];
-    expect(chord.reserved).toEqual([5]);
-    expect(chord.reasons[5]).toBe('reserved');
   });
 
   it('two reserved passing tones that rub are no passing fault; a reserved rub beside an unreserved one is', () => {

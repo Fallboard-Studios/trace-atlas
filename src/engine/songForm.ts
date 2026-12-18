@@ -59,7 +59,7 @@ import {
   wholeBetween,
 } from './songWalks';
 import type { DialReading, SongWhere, WalkedType } from './songWalks';
-import { TUNE_TYPES, castingOf, dealtRoster, laySingers, sectionNeeds, tunesFor } from './songSingers';
+import { TUNE_TYPES, castingOf, dealtRoster, laySingers, sectionNeeds, tunesOf } from './songSingers';
 import type { TuneType } from './songSingers';
 import { chordPlaceIn } from './tuneBars';
 import type { Robot } from '../types/Robot';
@@ -276,7 +276,8 @@ function songFrom(
     const written = shape.sections.includes(type) ? walked.get(type)?.written : undefined;
     if (written) tuneWritten[type] = written;
   }
-  const tunes = tunesFor(where, tuneWritten);
+  // The same memo songTunes reads (songSingers' tunesOf), so a song's tunes are written once, not again when it sings.
+  const tunes = tunesOf(where, tuneWritten);
   const sections: SongSection[] = plans.map((plan, i) => {
     // The section before an outro is read only where it sings (a tune type); sectionNeeds gives nothing for any other.
     const before = shape.sections[i - 1];
