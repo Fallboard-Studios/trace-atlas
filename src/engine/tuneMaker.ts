@@ -304,11 +304,45 @@ function tuneWindow(aFirst: number): TuneWindow {
   return { low, high: low + TUNE_SPAN_MAX };
 }
 
+/** The window round a first note at height `first` (rule 6): from TUNE_WINDOW.under under it to TUNE_WINDOW.over over it. */
+export function windowAround(first: number): TuneWindow {
+  return { low: first - TUNE_WINDOW.under, high: first + TUNE_WINDOW.over };
+}
+
 /** Rule 6's window round an idea's first note, cut to the tune's window `cap` where one is handed in (B's). */
 function ideaWindow(first: number, cap?: TuneWindow): TuneWindow {
-  const low = first - TUNE_WINDOW.under;
-  const high = first + TUNE_WINDOW.over;
+  const { low, high } = windowAround(first);
   return cap ? { low: Math.max(low, cap.low), high: Math.min(high, cap.high) } : { low, high };
+}
+
+/** The list a note's height is read on, a chord at a time: `frames[note.chord]` (today a chord's core tones). */
+export function framesOf(written: Written): number[][] {
+  return coresOf(written);
+}
+
+/**
+ * The tune's whole window on `frames`: from TUNE_WINDOW.under under the lower of its two ideas' first notes to
+ * TUNE_WINDOW.over over the higher (the window a singer's range must hold, tuneBars's octaveShift).
+ */
+export function tuneWindowOf(tune: Tune, frames: readonly (readonly number[])[]): TuneWindow {
+  const firsts = [tune.A, tune.B].map((idea) => {
+    const note = idea.notes[0] ?? idea.landing.home;
+    return heightOf(note, frames[note.chord]);
+  });
+  return {
+    low: Math.min(...firsts) - TUNE_WINDOW.under,
+    high: Math.max(...firsts) + TUNE_WINDOW.over,
+  };
+}
+
+/** Idea `letter`'s window on `frames`: round its first sounded note (windowAround). */
+export function ideaWindowOf(
+  tune: Tune,
+  letter: 'A' | 'B',
+  frames: readonly (readonly number[])[]
+): TuneWindow {
+  const note = sounded(tune[letter])[0];
+  return windowAround(heightOf(note, frames[note.chord]));
 }
 
 /**

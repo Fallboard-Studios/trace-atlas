@@ -905,7 +905,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   on the wrappers; both done), second APPROVE with two nits (a test title, done; stepping from an off-scale note is
   covered by hand cases only, left).
 
-- [ ] **Task 15: the readers read heights and windows through the maker (a refactor)**
+- [x] **Task 15: the readers read heights and windows through the maker (a refactor)**
 
   **Description:** `src/engine/tuneMaker.ts` exports `framesOf(written)` (today `coresOf`'s answer: the list a note's
   height is read on, a chord), `tuneWindowOf(tune, frames)` (the tune's whole window exactly as `octaveShift` works it
@@ -921,21 +921,37 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   `src/systems/tuneSweep.test.ts`), the grid counts (`step B` 88, `window B` 87) included.
 
   **Acceptance criteria:**
-  - [ ] No reader names `coresOf` or `TUNE_WINDOW`; `grep -n "coresOf\|TUNE_WINDOW" src/engine/tuneBars.ts src/systems/tuneSweep.ts` is empty (a check at review, not a test: CLAUDE.md's "tests exercise code, not text").
-  - [ ] Every existing test passes unmodified; the sweep on Kryndara prints the same page as before the commit (a
+  - [x] No reader names `coresOf` or `TUNE_WINDOW`; `grep -n "coresOf\|TUNE_WINDOW" src/engine/tuneBars.ts src/systems/tuneSweep.ts` is empty (a check at review, not a test: CLAUDE.md's "tests exercise code, not text").
+  - [x] Every existing test passes unmodified; the sweep on Kryndara prints the same page as before the commit (a
         diff of `scripts/sketch/out/tune-sweep.md` run before and after, named in the commit).
 
   **Mutants:** none new; a slip in `tuneWindowOf`'s arithmetic fails the octave tests (lines 1285 to 1347), a slip in
   `ideaWindowOf` moves the grid's `window B` count.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes unmodified; `npm run sketch:tunes` diff empty.
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes unmodified; `npm run sketch:tunes` diff empty.
 
   **Dependencies:** None.
 
   **Files:** `src/engine/tuneMaker.ts`, `src/engine/tuneBars.ts`, `src/systems/tuneSweep.ts` (no `*.test.ts`)
 
   **Estimated scope:** S (three files, no rule moves)
+
+  **Done (2026-12-18), on `feature/pitch-walk`:** built with one departure. `framesOf` (today `coresOf`'s answer),
+  `tuneWindowOf` and `ideaWindowOf` are exported from `tuneMaker.ts`, and `tuneBars.ts` (`readOn`, `busyChanges`,
+  `tuneChanges`, `octaveShift`, `tuneBar`, `counterBar`; its `cores` now `frames`) and `tuneSweep.ts` read through
+  them; neither names `coresOf` or `TUNE_WINDOW` (the grep is empty). The departure: the sweep's `window` check reads
+  the sweep's rows, whose heights are already moved by `aFirstShift` and which the tests change by hand, with no engine
+  `Tune` to hand `ideaWindowOf`; so the maker also exports `windowAround(first)` (the under/over arithmetic by itself,
+  which `ideaWindow` and `ideaWindowOf` now use too) and the check calls it on the row's own first note.
+  `ideaWindowOf` therefore has no caller yet; Task 20, which makes the one window, is where it is used or struck.
+  No test file touched: 435 of 435 in the three files, unmodified; `npm run sketch:tunes` page diffed before and after
+  (`scripts/sketch/out/tune-sweep.md`, 42,913 lines) with no difference, 155 checks failed (window 79, step 76) both
+  times; `npm run lint` 0 errors (the same 4 warnings in unrelated files); `npm run build:types` clean. Mutants, each
+  run and put back: `tuneWindowOf`'s low edge under `over` (killed, 1 test, the octave one); `windowAround`'s high edge
+  one short (killed, 28 tests). A slip in `ideaWindowOf` is caught by nothing, as it has no caller. Review: APPROVE with
+  three nits (the departure, recorded here; a comment past the wrap width, rewrapped; `tuneWindow` could build on
+  `windowAround`, left, as Task 20 rewrites it).
 
 - [ ] **Task 16: `TuneNote.tone` as a degree; the rungs struck**
 

@@ -4,7 +4,7 @@
 // Pure: a tune that tuneMaker.ts wrote, read on a section's built chords (each note a slot of its chord, 0 to 7, never a
 // pitch string: CLAUDE.md, Melody Logic), developed calmer or busier, put in a singer's octaves and cut into a bar's
 // events. It knows no song, no robot, no store and no clock.
-import { coresOf, counterOf, heightOf, sounded } from './tuneMaker';
+import { counterOf, framesOf, heightOf, sounded, tuneWindowOf } from './tuneMaker';
 import type { Idea, Tune, TuneNote } from './tuneMaker';
 import { pitchClass } from './harmonySystem';
 import {
@@ -12,7 +12,6 @@ import {
   TUNE_BETWEEN_FROM_SLOTS,
   TUNE_BETWEEN_GAP_MIN,
   TUNE_SLOTS_PER_CHORD,
-  TUNE_WINDOW,
 } from '../constants';
 import type { MelodyEvent, NoteDuration } from '../types/Robot';
 import type { LaidSection, SongSection, Written } from '../types/song';
@@ -56,10 +55,10 @@ export const pcOfHeight = (height: number) => ((height % 12) + 12) % 12;
 function readOn(
   paper: readonly TuneNote[],
   section: TuneSection,
-  cores: readonly (readonly number[])[] = coresOf(section.written)
+  frames: readonly (readonly number[])[] = framesOf(section.written)
 ): ReadNote[] {
   const { chords } = section;
-  const height = (note: TuneNote) => heightOf(note, cores[note.chord]);
+  const height = (note: TuneNote) => heightOf(note, frames[note.chord]);
   const read: ReadNote[] = [];
   paper.forEach((note, i) => {
     const pcs = chords[note.chord].notes.map(pitchClass);
@@ -157,9 +156,9 @@ interface BusyChange {
  */
 function busyChanges(
   paper: readonly TuneNote[],
-  cores: readonly (readonly number[])[]
+  frames: readonly (readonly number[])[]
 ): BusyChange[] {
-  const height = (note: TuneNote) => heightOf(note, cores[note.chord]);
+  const height = (note: TuneNote) => heightOf(note, frames[note.chord]);
   const places = paper.filter((note, i) => {
     const next = paper[i + 1];
     return (
@@ -187,7 +186,7 @@ function busyChanges(
  */
 function developed(
   paper: readonly TuneNote[],
-  cores: readonly (readonly number[])[],
+  frames: readonly (readonly number[])[],
   position: number,
   floorSlots: number
 ): TuneNote[] {
@@ -202,7 +201,7 @@ function developed(
     return work;
   }
   let landed = 0;
-  for (const { kind, note } of busyChanges(work, cores)) {
+  for (const { kind, note } of busyChanges(work, frames)) {
     if (landed >= position) break;
     const i = work.indexOf(note);
     if (kind === 'between') {
@@ -234,8 +233,8 @@ export function tuneChanges(
   written: Written
 ): { calm: number; busy: number } {
   const paper = paperOf(tune, letter);
-  const cores = coresOf(written);
-  return { calm: calmChanges(paper).length, busy: busyChanges(paper, cores).length };
+  const frames = framesOf(written);
+  return { calm: calmChanges(paper).length, busy: busyChanges(paper, frames).length };
 }
 
 // ========================================
@@ -257,24 +256,25 @@ const octaveOf = (height: number) => Math.floor(height / 12);
 
 /**
  * The octaves to add to every note of `tune` for a singer of `range` (spec §1.6): the shift that puts its whole window
- * (A's and B's together: TUNE_WINDOW round each idea's first note) inside the range, with A's first note in the octave
- * nearest DEFAULT_NOTE_OCTAVE that allows it. Where no shift does (the window spans four octave numbers in about one
- * tune in five, past a seeded range's three), "the nearest octave": the shift that leaves the fewest of the tune's notes
- * on paper outside the range (both ideas, both landings each), then A's first note nearest DEFAULT_NOTE_OCTAVE
- * (Claude's reading; the plan's Task 10). One shift for the tune, so both ideas and both landings move together.
+ * (A's and B's together: tuneWindowOf, the window round each idea's first note) inside the range, with A's first note
+ * in the octave nearest DEFAULT_NOTE_OCTAVE that allows it. Where no shift does (the window spans four octave numbers
+ * in about one tune in five, past a seeded range's three), "the nearest octave": the shift that leaves the fewest of
+ * the tune's notes on paper outside the range (both ideas, both landings each), then A's first note nearest
+ * DEFAULT_NOTE_OCTAVE (Claude's reading; the plan's Task 10). One shift for the tune, so both ideas and both landings
+ * move together.
  */
 function octaveShift(
   tune: Tune,
   written: Written,
   range: readonly [number, number],
-  cores: readonly (readonly number[])[] = coresOf(written)
+  frames: readonly (readonly number[])[] = framesOf(written)
 ): number {
-  const heightIn = (note: TuneNote) => heightOf(note, cores[note.chord]);
+  const heightIn = (note: TuneNote) => heightOf(note, frames[note.chord]);
   const firstOf = (idea: Idea) => heightIn(idea.notes[0] ?? idea.landing.home);
   const aFirst = octaveOf(firstOf(tune.A));
-  const firsts = [firstOf(tune.A), firstOf(tune.B)];
-  const low = octaveOf(Math.min(...firsts) - TUNE_WINDOW.under);
-  const high = octaveOf(Math.max(...firsts) + TUNE_WINDOW.over);
+  const whole = tuneWindowOf(tune, frames);
+  const low = octaveOf(whole.low);
+  const high = octaveOf(whole.high);
   const notes = [...sounded(tune.A), ...sounded(tune.B)].map((note) => octaveOf(heightIn(note)));
   const [min, max] = range;
   const windowIn = (shift: number) => low + shift >= min && high + shift <= max;
@@ -390,10 +390,10 @@ export function tuneBar(
   singer?: TuneSinger
 ): MelodyEvent[] {
   const paper = paperOf(tune, letter);
-  const cores = coresOf(section.written);
+  const frames = framesOf(section.written);
   const developedPaper = developed(
     paper,
-    cores,
+    frames,
     singer?.position ?? 0,
     (singer?.floor ?? 1) / at.hold
   );
@@ -433,13 +433,13 @@ export function counterBar(
 ): MelodyEvent[] {
   const idea = letter.toLowerCase() === 'b' ? tune.B : tune.A;
   const landing = letter === letter.toUpperCase() ? 'home' : 'air';
-  const cores = coresOf(section.written);
-  const shift = octaveShift(tune, section.written, tuneRange, cores);
+  const frames = framesOf(section.written);
+  const shift = octaveShift(tune, section.written, tuneRange, frames);
   // The range's floor in the tune's own frame: counterOf jumps a note under it up an octave, where it can.
   const read = readOn(
-    counterOf(idea, landing, section.written, cores, 12 * (tuneRange[0] - shift)),
+    counterOf(idea, landing, section.written, frames, 12 * (tuneRange[0] - shift)),
     section,
-    cores
+    frames
   );
   const top = Math.max(...read.map((note) => note.octave)) + shift;
   const down = Math.max(0, top - ceiling);

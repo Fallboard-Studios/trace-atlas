@@ -22,14 +22,15 @@ import type { Casting, SectionTune, TuneType } from '../engine/songSingers';
 import { SWEEP_BPM } from './chordSweep';
 import { ideaOnChords, paperOf, pcOfHeight } from '../engine/tuneBars';
 import type { TuneSection } from '../engine/tuneBars';
-import { coresOf, coreTones, heightOf, rungsBetween } from '../engine/tuneMaker';
-import type { Idea, Tune, TuneNote } from '../engine/tuneMaker';
 import {
-  DEFAULT_NOTE_OCTAVE,
-  TUNE_HALF_CLOSE_SLOTS,
-  TUNE_SLOTS_PER_CHORD,
-  TUNE_WINDOW,
-} from '../constants';
+  coreTones,
+  framesOf,
+  heightOf,
+  rungsBetween,
+  windowAround,
+} from '../engine/tuneMaker';
+import type { Idea, Tune, TuneNote } from '../engine/tuneMaker';
+import { DEFAULT_NOTE_OCTAVE, TUNE_HALF_CLOSE_SLOTS, TUNE_SLOTS_PER_CHORD } from '../constants';
 import type { SongBands } from '../data/bands/bandKeys';
 import { TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName, TuneFamily } from '../data/tuneTables';
@@ -211,12 +212,12 @@ function nameOf(section: TuneSection, chord: number, height: number): string {
   return `${spelt ?? plainName(pc, section.written.key)}${Math.floor(height / 12)}`;
 }
 
-/** The octaves the sweep moves every note of `tune` on `cores` (its written progression's), so A's first note sits in
+/** The octaves the sweep moves every note of `tune` on `frames` (its written progression's), so A's first note sits in
  *  octave DEFAULT_NOTE_OCTAVE, the octave a wide range sings it in (tuneBars's octaveShift); B keeps its height
  *  against A. The rows and the reads count heights so. */
-function aFirstShift(tune: Tune, cores: readonly (readonly number[])[]): number {
+function aFirstShift(tune: Tune, frames: readonly (readonly number[])[]): number {
   const aFirst = tune.A.notes[0] ?? tune.A.landing.home;
-  return DEFAULT_NOTE_OCTAVE - Math.floor(heightOf(aFirst, cores[aFirst.chord]) / 12);
+  return DEFAULT_NOTE_OCTAVE - Math.floor(heightOf(aFirst, frames[aFirst.chord]) / 12);
 }
 
 /** The tone a home landing takes: the key's tonic, third or fifth by its pitch class, else the chord's root. */
@@ -236,8 +237,8 @@ function ideaRow(
 ): TuneSweepIdea {
   const idea: Idea = tune[letter];
   const { written, chords } = section;
-  const cores = coresOf(written);
-  const heightIn = (note: TuneNote) => heightOf(note, cores[note.chord]) + 12 * shift;
+  const frames = framesOf(written);
+  const heightIn = (note: TuneNote) => heightOf(note, frames[note.chord]) + 12 * shift;
 
   // The between notes as the section's chords fill them, in order.
   const heard = ideaOnChords(tune, letter, section)
@@ -304,7 +305,7 @@ function ideaRow(
  * take). Every note is moved so A's first note sits in octave DEFAULT_NOTE_OCTAVE (aFirstShift).
  */
 export function tuneRow(type: TuneType, tune: Tune, section: TuneSection): TuneSweepTune {
-  const shift = aFirstShift(tune, coresOf(section.written));
+  const shift = aFirstShift(tune, framesOf(section.written));
   return {
     type,
     written: { key: section.written.key, roles: [...section.written.roles] },
@@ -329,9 +330,9 @@ const HOLDS = [1, 2, 4] as const;
 export function sectionRead(sung: SectionTune, section: TuneSection): TuneSweepSectionRead {
   const { tune, form } = sung;
   const { written, chords } = section;
-  const cores = coresOf(written);
-  const shift = aFirstShift(tune, cores);
-  const heightIn = (note: TuneNote) => heightOf(note, cores[note.chord]) + 12 * shift;
+  const frames = framesOf(written);
+  const shift = aFirstShift(tune, frames);
+  const heightIn = (note: TuneNote) => heightOf(note, frames[note.chord]) + 12 * shift;
 
   // Each letter's notes on paper, its landing last, and as read on the section's chords.
   const letters = [...new Set(form)];
@@ -767,10 +768,11 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
 
   window: (song) =>
     ideasOf(song).flatMap(({ tune, letter, idea }) => {
-      const first = soundedNotes(idea)[0].height!;
+      // The row's heights are already moved, so the window is read round the row's own first note (windowAround).
+      const { low, high } = windowAround(soundedNotes(idea)[0].height!);
       return soundedNotes(idea).flatMap((note) => {
         const h = note.height!;
-        if (h >= first - TUNE_WINDOW.under && h <= first + TUNE_WINDOW.over) return [];
+        if (h >= low && h <= high) return [];
         return [
           {
             type: tune.type,
