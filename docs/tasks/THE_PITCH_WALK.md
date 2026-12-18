@@ -1046,7 +1046,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
 ### Phase 6: The between note struck (his, Q5)
 
-- [ ] **Task 17: the writers struck**
+- [x] **Task 17: the writers struck**
 
   **Description:** `src/engine/tuneMaker.ts`: `markBetween` struck, `tryIdea` hands the body straight to the landings;
   `counterOf`'s two between clauses struck (a between note was "a note the tune starts" in rule 2 and a bound in rule
@@ -1060,26 +1060,52 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   `between`; today Task 5's tests find them.
 
   **Acceptance criteria:**
-  - [ ] No paper note is a between note over 500 seeds and three progressions; `writeIdea` takes no draw between the
+  - [x] No paper note is a between note over 500 seeds and three progressions; `writeIdea` takes no draw between the
         body and the landings (a counting `rand`) (§1.4, "today's rule 7 is struck").
-  - [ ] `tuneChanges(tune, letter, written).busy` counts the strikes alone (a fixture with a long note and a leap: the
+  - [x] `tuneChanges(tune, letter, written).busy` counts the strikes alone (a fixture with a long note and a leap: the
         between place no longer counts); a busy position never adds a between note (§1.7).
-  - [ ] `counterOf` on a fixture with no between note gives the line it gave before (the existing tests, their
+  - [x] `counterOf` on a fixture with no between note gives the line it gave before (the existing tests, their
         between cases removed) (§1.7).
-  - [ ] Task 5's between tests and Task 11's between-tier busy tests are removed; the rest of their describes pass.
+  - [x] Task 5's between tests and Task 11's between-tier busy tests are removed; the rest of their describes pass.
 
   **Mutants:** leave one between draw in (`rand` count fails); leave the `between` kind in `busyChanges` (the count
   fails); leave `lowestIn`'s between clause in (dead code: the review's find, not a test's; the TDD rule's "delete the
   code").
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes. The sweep's grid counts move with the tunes, so this task re-aims the pinned count: the six by-construction checks held at none, the rest read by the run until Task 27 (Open Question 1).
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes. The sweep's grid counts move with the tunes, so this task re-aims the pinned count: the six by-construction checks held at none, the rest read by the run until Task 27 (Open Question 1).
 
   **Dependencies:** Task 16.
 
   **Files:** `src/constants/index.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneBars.ts`, `src/engine/tuneMaker.test.ts`, `src/systems/tuneSweep.test.ts`
 
   **Estimated scope:** M (deletions in three modules; the grid test's first re-aim)
+
+  **Done (2026-12-18), on `feature/pitch-walk`:** built with three departures. `markBetween` and `betweenPc` are struck
+  (`tryIdea` hands the body to `landingsOf`; `spanOf` no longer filters), and so is `tuneNeeds`' between branch, the
+  transitional code the risk table says Task 17 deletes (its two between-only tests go with it; the rest keep their
+  checks with the real note in the between's place). `counterOf`'s `lowestIn` loses its between clause and rule 2's
+  comment its words. `busyChanges` returns the strikes alone (`BusyChange` and `kind` struck, `frames` dropped from it
+  and from `developed`); `tuneChanges` keeps its three-argument signature, `written` now `_written`, unused. The three
+  `TUNE_BETWEEN_*` constants are struck; `TuneNote.between` and `ReadNote.between` stay, never set. Departures: (1)
+  `src/engine/songSingers.test.ts` is touched, off the Files line: its two `sectionNeeds` pins (`[5]` on the iii7, the
+  intro's one-colour and two-colour difference) came from between notes, and with every written note a core tone (a
+  front tone) no tune of today's maker needs anything, so both now use a tune with one note placed by hand
+  (`singing()`: F, degree 5, and D, degree 3, of the iii7's step scale); (2) the sweep's pinned count is not re-aimed:
+  the 121 grid worlds' tunes did change (a hash of one world's rows differs before and after) and `step B` 88, `window
+  B` 87 are the same on `HEAD` and now, so only its comment and the two between sums (`heard`, `marked`/`filled`, now
+  `0`, Task 18 strikes them) change in `tuneSweep.test.ts`; (3) Task 11's "a skipped change does not count" test is
+  rewritten, not removed: with strikes sorted longest first a skipped change is always last, so it now pins that the
+  notes that fit land first and nothing past them moves. RED first: the two new tests in `tuneMaker.test.ts`
+  ("Pitch walk Task 17": 500 seeds on three progressions with no `between` and a `tone` on every note; the body takes
+  every draw an idea takes, 3 of 5 read) failed on the old source. Mutants, each run and put back: a draw left in
+  `tryIdea` (killed, the draw count 4 against 3); a leap place left in `busyChanges` (killed, four Task 11 tests); the
+  third (`lowestIn`'s between clause) is dead code, the review's find, and the diff shows it struck. Review: the first
+  pass said the pinned count must move (shown wrong above: the comment now says so) and that `busy: 5` proved nothing
+  new (a fixture of two notes of 8 slots and a leap, busy 3 where it was 4, added), second pass APPROVE, nits left to
+  Tasks 18 and 19 (`readOn`'s between branch, `calmChanges`' filters, the doc words, `betweenAt` in the tests).
+  `npx vitest run` the three files plus `songForm`, `songForm.worlds`, `catalogueRun` and `chordSweep` 949 of 949 (the
+  three files 434); `npm run lint` 0 errors (the same 4 warnings in unrelated files); `npm run build:types` clean.
 
 - [ ] **Task 18: the sweep's between struck**
 

@@ -387,7 +387,7 @@ describe('Task 14: the rows', () => {
       expect(ownWalks).toBeGreaterThan(0);
     }, 60_000);
 
-    it("an idea's chords and between notes are read on the type's first section that is no connector", () => {
+    it("an idea's chords are read on the type's first section that is no connector, and no between note is marked or read", () => {
       const keys = ['12:68', '-84:131', '143:-57', '0:0', '5:-3'];
       let heard = 0;
       for (const world of tuneSweepWorlds(keys)) {
@@ -418,7 +418,8 @@ describe('Task 14: the rows', () => {
           }
         }
       }
-      expect(heard).toBeGreaterThan(0);
+      // Nothing writes a between note (Pitch walk Task 17), so there is none to mark and none to read.
+      expect(heard).toBe(0);
     }, 60_000);
   });
 });
@@ -622,6 +623,8 @@ describe('Task 15: the checks on paper', () => {
     // chorus) is the window (rule 6) turning a one-back move after a move of two. Nothing else fails. With B's window
     // cut to the tune's (TUNE_SPAN_MAX, his at Gate T, 2026-12-13), B is drawn under A and has its high note moved in
     // two more (-200:160's song 3 chorus, 40:-160's song 2 bridge: four `step`), and 40:0's one is gone.
+    // Pitch walk Task 17: every tune changed (the between draws left the idea's stream) and these counts did not move,
+    // checked on `HEAD` and after; Task 27 rewrites the checks and pins this grid to none.
     it('the opener and setlist of the 121 grid worlds fail none of the other six; step and window only in B, as found', () => {
       const faults = SIM_SEED_COORDS.flatMap(({ x, y }) =>
         tuneSweepWorld(`${x}:${y}`).songs.flatMap((song) => tuneChecks(song))
@@ -846,8 +849,9 @@ describe('Task 16: the checks as read', () => {
       // The slot check's "none" (§5.2): every core note a sung chord holds.
       expect(unsung).toBe(0);
       expect(sections).toBeGreaterThan(121 * 4);
-      expect(filled).toBeGreaterThan(0);
-      expect(filled).toBeLessThanOrEqual(marked);
+      // No between note is written (Pitch walk Task 17): none marked, none filled.
+      expect(marked).toBe(0);
+      expect(filled).toBe(0);
     }, 120_000);
   });
 });

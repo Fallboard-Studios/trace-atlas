@@ -7,12 +7,7 @@
 import { counterOf, framesOf, heightOf, sounded, tuneWindowOf } from './tuneMaker';
 import type { Idea, Tune, TuneNote } from './tuneMaker';
 import { pitchClass } from './harmonySystem';
-import {
-  DEFAULT_NOTE_OCTAVE,
-  TUNE_BETWEEN_FROM_SLOTS,
-  TUNE_BETWEEN_GAP_MIN,
-  TUNE_SLOTS_PER_CHORD,
-} from '../constants';
+import { DEFAULT_NOTE_OCTAVE, TUNE_SLOTS_PER_CHORD } from '../constants';
 import type { MelodyEvent, NoteDuration } from '../types/Robot';
 import type { LaidSection, SongSection, Written } from '../types/song';
 
@@ -140,43 +135,12 @@ function calmChanges(paper: readonly TuneNote[]): TuneNote[] {
   ];
 }
 
-/** A busy change on paper (spec §1.7): a between note added at a place rule 7 left unmarked, or a note struck again
- *  halfway. */
-interface BusyChange {
-  kind: 'between' | 'strike';
-  note: TuneNote;
-}
-
 /**
- * An idea's busy changes on paper (spec §1.7), in the order they are made. First a between note at each place rule 7
- * left unmarked (a note of TUNE_BETWEEN_FROM_SLOTS or more whose next note in its chord is TUNE_BETWEEN_GAP_MIN
- * semitones or more away), the first first. Then each note a quarter of its chord or longer, as long as it is once
- * those between notes are in (Claude's reading: a note that gave its last two slots away is struck as what is left),
- * the longest first, the first on a tie: the landing among them.
+ * An idea's busy changes on paper (spec §1.7), in the order they are made: each note a quarter of its chord or longer
+ * struck again halfway, the longest first, the first on a tie: the landing among them.
  */
-function busyChanges(
-  paper: readonly TuneNote[],
-  frames: readonly (readonly number[])[]
-): BusyChange[] {
-  const height = (note: TuneNote) => heightOf(note, frames[note.chord]);
-  const places = paper.filter((note, i) => {
-    const next = paper[i + 1];
-    return (
-      note.tone !== undefined &&
-      next?.tone !== undefined &&
-      next.chord === note.chord &&
-      note.slots >= TUNE_BETWEEN_FROM_SLOTS &&
-      Math.abs(height(next) - height(note)) >= TUNE_BETWEEN_GAP_MIN
-    );
-  });
-  const left = (note: TuneNote) => note.slots - (places.includes(note) ? 2 : 0);
-  const struck = paper
-    .filter((note) => note.tone && left(note) >= QUARTER)
-    .sort((a, b) => left(b) - left(a));
-  return [
-    ...places.map((note) => ({ kind: 'between' as const, note })),
-    ...struck.map((note) => ({ kind: 'strike' as const, note })),
-  ];
+function busyChanges(paper: readonly TuneNote[]): TuneNote[] {
+  return paper.filter((note) => note.slots >= QUARTER).sort((a, b) => b.slots - a.slots);
 }
 
 /**
@@ -184,12 +148,7 @@ function busyChanges(
  * position past either end the end. A busy change that would leave a note under `floorSlots` is skipped and does not
  * count. Nothing moves a written note's start or its pitch, and nothing sounds where the idea as written rests.
  */
-function developed(
-  paper: readonly TuneNote[],
-  frames: readonly (readonly number[])[],
-  position: number,
-  floorSlots: number
-): TuneNote[] {
+function developed(paper: readonly TuneNote[], position: number, floorSlots: number): TuneNote[] {
   const work = paper.map((note) => ({ ...note }));
   if (position < 0) {
     for (const note of calmChanges(work).slice(0, -position)) {
@@ -201,40 +160,27 @@ function developed(
     return work;
   }
   let landed = 0;
-  for (const { kind, note } of busyChanges(work, frames)) {
+  for (const note of busyChanges(work)) {
     if (landed >= position) break;
-    const i = work.indexOf(note);
-    if (kind === 'between') {
-      if (Math.min(note.slots - 2, 2) < floorSlots) continue;
-      note.slots -= 2;
-      work.splice(i + 1, 0, {
-        chord: note.chord,
-        slot: note.slot + note.slots,
-        slots: 2,
-        between: true,
-      });
-    } else {
-      const half = note.slots / 2;
-      if (half < floorSlots) continue;
-      note.slots = half;
-      work.splice(i + 1, 0, { ...note, slot: note.slot + half });
-    }
+    const half = note.slots / 2;
+    if (half < floorSlots) continue;
+    note.slots = half;
+    work.splice(work.indexOf(note) + 1, 0, { ...note, slot: note.slot + half });
     landed++;
   }
   return work;
 }
 
 /** How many calm and busy changes a pass of `letter` has on paper (spec §1.7), for positionAtFullness: its calm limit
- *  and its busiest position. `written` is the tune's written progression: a busy place is a leap, which needs its
- *  chords' core tones (the plan's Task 11 names two arguments; the third is Claude's). */
+ *  and its busiest position. `_written` is the tune's written progression, which a busy change no longer needs (it
+ *  was read for a leap) and the callers still hand in. */
 export function tuneChanges(
   tune: Tune,
   letter: string,
-  written: Written
+  _written: Written
 ): { calm: number; busy: number } {
   const paper = paperOf(tune, letter);
-  const frames = framesOf(written);
-  return { calm: calmChanges(paper).length, busy: busyChanges(paper, frames).length };
+  return { calm: calmChanges(paper).length, busy: busyChanges(paper).length };
 }
 
 // ========================================
@@ -391,13 +337,8 @@ export function tuneBar(
 ): MelodyEvent[] {
   const paper = paperOf(tune, letter);
   const frames = framesOf(section.written);
-  const developedPaper = developed(
-    paper,
-    frames,
-    singer?.position ?? 0,
-    (singer?.floor ?? 1) / at.hold
-  );
-  const read = readOn(developedPaper, section);
+  const developedPaper = developed(paper, singer?.position ?? 0, (singer?.floor ?? 1) / at.hold);
+  const read = readOn(developedPaper, section, frames);
   const placed = singer
     ? inRange(read, octaveShift(tune, section.written, singer.range), singer.range)
     : read;

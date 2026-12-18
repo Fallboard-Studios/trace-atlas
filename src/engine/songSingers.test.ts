@@ -27,6 +27,7 @@ import { positionAtFullness } from './melodyDevelopment';
 import { partsAt, type Part } from './sectionGroups';
 import { counterBar, ideaOnChords, tuneBar, tuneChanges } from './tuneBars';
 import { formFor, heightOf, landingsOf, relanded, stepScale, tuneNeeds, writeTune } from './tuneMaker';
+import type { Tune } from './tuneMaker';
 import {
   FULLNESS_AS_WRITTEN,
   SINGER_CASTING_ODDS,
@@ -2106,9 +2107,25 @@ describe('Pitch walk Task 7: sectionNeeds', () => {
     expect(none(chorus)).toEqual(tuneNeeds(tunes.chorus!, CHORUS, 2, ['A', 'B']));
   });
 
-  it('a chorus\'s answer is pinned on the fixture: pitch class 5 (F) on the iii7, the one note a colour-2 front leaves out', () => {
+  // The written tunes sing core tones, which are always front tones, so they need nothing; the walk will write step-scale
+  // notes. This tune has one such note placed by hand: degree 5 of the iii7's step scale (F in F), sung first in A.
+  const singing = (tune: Tune, chord: number, degree: number): Tune => ({
+    ...tune,
+    A: {
+      ...tune.A,
+      notes: [{ chord, slot: 0, slots: 4, tone: { degree, octave: 0 } }, ...tune.A.notes],
+    },
+  });
+
+  it('a chorus\'s answer is pinned on a tune with a note placed by hand: pitch class 5 (F) on the iii7, the one note a colour-2 front leaves out', () => {
     const chorus = sectionOf('chorus', CHORUS, 2, {}, 2);
-    expect(none(chorus)).toEqual([[], [], [5], []]);
+    expect(sectionNeeds(chorus, { ...tunes, chorus: singing(tunes.chorus!, 2, 5) }, writtenByType)).toEqual([
+      [],
+      [],
+      [5],
+      [],
+    ]);
+    expect(none(chorus)).toEqual([[], [], [], []]);
   });
 
   it('a doubled chorus needs what a chorus needs: its A and B, at its own colours', () => {
@@ -2127,8 +2144,10 @@ describe('Pitch walk Task 7: sectionNeeds', () => {
   });
 
   it('an intro that plays the chorus needs the chorus A only, at the intro\'s own colours (one colour counts the second)', () => {
-    // The chorus on its own at PLACE 1: its A's second colour sounds on a chord, so one colour and two differ.
-    const alone = tunesFor(where, { chorus: CHORUS });
+    // The chorus on its own, its A singing the D of the iii7 (degree 3 of its step scale, its second colour) by hand:
+    // one colour needs it and two do not, so the two differ.
+    const sung = tunesFor(where, { chorus: CHORUS });
+    const alone = { chorus: singing(sung.chorus!, 2, 3) };
     const intro = sectionOf('intro', CHORUS, 1, { variant: 'chorus' }, 1);
     expect(sectionNeeds(intro, alone, { chorus: CHORUS })).toEqual(tuneNeeds(alone.chorus!, CHORUS, 1, ['A']));
     expect(tuneNeeds(alone.chorus!, CHORUS, 1, ['A'])).not.toEqual(tuneNeeds(alone.chorus!, CHORUS, 2, ['A']));

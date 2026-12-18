@@ -12,9 +12,6 @@ import { concrete, pick } from './chordWalk';
 import { chordTones, frontPcs, mod12, passingScale, pitchClass, TAKEN_OUT } from './harmonySystem';
 import {
   TUNE_B_LIFT_RUNGS,
-  TUNE_BETWEEN_FROM_SLOTS,
-  TUNE_BETWEEN_GAP_MIN,
-  TUNE_BETWEEN_ODDS,
   TUNE_COUNTER_UNDER_MIN,
   TUNE_HALF_CLOSE_SLOTS,
   TUNE_LANDING_SLOTS,
@@ -44,8 +41,9 @@ export interface TuneNote {
   slot: number;
   slots: number;
   /** Its degree in the chord's step scale (0 the root, up to 6) and its octave, the note name's own (C to B).
-   *  Absent on a between note. */
+   *  Never absent now no between note is written (Task 19 makes it required). */
   tone?: { degree: number; octave: number };
+  /** Never set: no between note is written (Task 19 strikes the field). */
   between?: true;
 }
 
@@ -81,10 +79,8 @@ export function stepScale(role: string, key: KeyName): number[] {
 
 /**
  * What a chord needs (docs/specs/THE_PITCH_WALK.md §1.6): for each chord of `written`, the pitch classes the ideas named
- * by `letters` sound on it (their core notes, both landings, and each between note's step-scale note) that are not among
- * the chord's front tones at `colours`, in order up from the root, each once. A between note's note is the step-scale
- * note strictly between its two neighbours nearest their middle, a tie to the one nearer the note after; no note there,
- * no need.
+ * by `letters` sound on it (their notes and both landings) that are not among the chord's front tones at `colours`, in
+ * order up from the root, each once.
  */
 export function tuneNeeds(
   tune: Tune,
@@ -99,11 +95,6 @@ export function tuneNeeds(
     for (const note of sounded(idea)) {
       needed[note.chord].add(mod12(heightOf(note, frames[note.chord])));
     }
-    idea.notes.forEach((note, i) => {
-      if (note.tone) return;
-      const pc = betweenPc(frames, note, idea.notes[i - 1], idea.notes[i + 1] ?? idea.landing.home);
-      if (pc !== undefined) needed[note.chord].add(pc);
-    });
   }
   return needed.map((set, chord) => {
     const root = frames[chord][0];
@@ -112,34 +103,6 @@ export function tuneNeeds(
       .filter((pc) => !front.includes(pc))
       .sort((a, b) => mod12(a - root) - mod12(b - root));
   });
-}
-
-/**
- * The pitch class a between note needs (tuneNeeds): the step-scale note of its chord strictly between its two
- * neighbours' heights nearest their middle, a tie to the one nearer `after`. Undefined where there is none, or a
- * neighbour is itself a between note.
- */
-function betweenPc(
-  frames: readonly (readonly number[])[],
-  note: TuneNote,
-  before: TuneNote | undefined,
-  after: TuneNote
-): number | undefined {
-  if (!before?.tone || !after.tone) return undefined;
-  const from = heightOf(before, frames[before.chord]);
-  const to = heightOf(after, frames[after.chord]);
-  const scale = frames[note.chord];
-  const lo = Math.min(from, to);
-  const hi = Math.max(from, to);
-  const between: number[] = [];
-  for (let h = lo + 1; h < hi; h++) if (scale.includes(mod12(h))) between.push(h);
-  if (between.length === 0) return undefined;
-  const middle = from + to;
-  between.sort(
-    (a, b) =>
-      Math.abs(2 * a - middle) - Math.abs(2 * b - middle) || Math.abs(a - to) - Math.abs(b - to)
-  );
-  return mod12(between[0]);
 }
 
 /** Each chord's core tones in `written` (coreTones), in order: the ladder the writers' rules step on. */
@@ -497,8 +460,7 @@ export function landingsOf(
 // AN IDEA WHOLE (spec §1.4, rules 7 and 9)
 // ========================================
 
-/** An idea (spec §1.4, §4): its cell, its notes before the landing (between notes among them) and its two
- *  landings. */
+/** An idea (spec §1.4, §4): its cell, its notes before the landing and its two landings. */
 export interface Idea {
   cell: TuneCellName;
   notes: readonly TuneNote[];
@@ -507,41 +469,8 @@ export interface Idea {
   flat?: true;
 }
 
-/**
- * Rule 7: wherever two notes next to each other in one chord are TUNE_BETWEEN_GAP_MIN semitones or more apart and the
- * first is TUNE_BETWEEN_FROM_SLOTS or longer, one draw; under TUNE_BETWEEN_ODDS the first note gives its last two slots
- * to a between note, which has no tone on paper. One draw at each place, whether it marks or not.
- */
-function markBetween(
-  body: readonly TuneNote[],
-  frames: readonly (readonly number[])[],
-  rand: () => number
-): TuneNote[] {
-  return body.flatMap((note, i) => {
-    const next = body[i + 1];
-    const place =
-      next?.chord === note.chord &&
-      note.slots >= TUNE_BETWEEN_FROM_SLOTS &&
-      Math.abs(heightOf(next, frames[next.chord]) - heightOf(note, frames[note.chord])) >=
-        TUNE_BETWEEN_GAP_MIN;
-    // A place with no step-scale note between its two notes has no pitch for a between note to sing: none is marked
-    // (THE_PITCH_WALK §1.6, the switch). The draw is taken at every place, marked or not, so the stream does not move.
-    if (
-      !place ||
-      rand() >= TUNE_BETWEEN_ODDS ||
-      betweenPc(frames, note, note, next) === undefined
-    )
-      return [note];
-    const slots = note.slots - 2;
-    return [
-      { ...note, slots },
-      { chord: note.chord, slot: note.slot + slots, slots: 2, between: true as const },
-    ];
-  });
-}
-
-/** One try at an idea: its body, its between marks, its landings. With no body (a progression of one chord) the
- *  first note is drawn here, and the idea is its landings. */
+/** One try at an idea: its body, then its landings. With no body (a progression of one chord) the first note is drawn
+ *  here, and the idea is its landings. */
 function tryIdea(
   written: Written,
   cell: TuneCellName,
@@ -556,22 +485,21 @@ function tryIdea(
     body.length > 0
       ? heightOf(body[0], frames[0])
       : (from ?? coresOf(written)[0][START_PLACES[oddsIndex(TUNE_START_ODDS, rand())]]);
-  const notes = markBetween(body, frames, rand);
   const before = body.length > 0 ? heightOf(body.at(-1)!, frames[body.at(-1)!.chord]) : first;
-  return { cell, notes, landing: landingsOf(written, before, first, cap) };
+  return { cell, notes: body, landing: landingsOf(written, before, first, cap) };
 }
 
-/** The span of an idea's body and its home landing in semitones (spec §1.4, rule 9): between notes have no height. */
+/** The span of an idea's body and its home landing in semitones (spec §1.4, rule 9). */
 function spanOf(idea: Idea, written: Written): number {
   const frames = framesOf(written);
-  const heights = [...idea.notes, idea.landing.home]
-    .filter((note) => note.tone)
-    .map((note) => heightOf(note, frames[note.chord]));
+  const heights = [...idea.notes, idea.landing.home].map((note) =>
+    heightOf(note, frames[note.chord])
+  );
   return Math.max(...heights) - Math.min(...heights);
 }
 
 /**
- * An idea whole (spec §1.4): its body (ideaBody), its between notes (rule 7), then its landings (rule 8). Rule 9: an
+ * An idea whole (spec §1.4): its body (ideaBody), then its landings (rule 8). Rule 9: an
  * idea whose body and home landing span under TUNE_SPAN_MIN semitones is drawn again, on down the same `rand`, up to
  * TUNE_REDRAWS_MAX times; the last is then kept with `flat`. `from`, where handed in (B's), is every try's first note;
  * `climbs` and `cap` are ideaBody's.
@@ -705,8 +633,7 @@ function nearestUnder(core: readonly number[], limit: number): number {
  *   two notes of half the half's slots.
  * - Rule 2: in a half chord where the tune starts two notes or more it plays one note of the half's slots.
  *
- * Every half of every chord of `written` is filled. A between note is a note the tune starts (it sounds as one; Claude's
- * reading of "starts two notes or more", beside rule 7's between notes).
+ * Every half of every chord of `written` is filled.
  *
  * `frames` is `framesOf(written)`, for a caller that has it already: the lists a note's height is read on and a note
  * is spelt on. The ladder the rules step on is each chord's core tones (coreTones), worked out here on every call
@@ -715,8 +642,7 @@ function nearestUnder(core: readonly number[], limit: number): number {
  * The tones, each a core tone of its chord, in the tune's own frame of octaves (the singer's octave is the reader's):
  * - Rule 3: the first is the nearest core tone TUNE_COUNTER_UNDER_MIN semitones or more under the lowest note the tune
  *   sounds while it plays: the note sounding as it starts (the last it started, in a rest), every note the tune starts
- *   before it ends, and a between note sounding in that span (taken as a semitone over the lower of its neighbours, the
- *   least it can be).
+ *   before it ends.
  * - Rule 4: each later note moves against the tune from the one before, on its own chord's ladder: a rung down where
  *   the tune went up since that note, a rung up where it went down, the same rung where it stayed (the one nearest the
  *   note before, on a chord the note before is not a core tone of). Then the bound: where that note is within
@@ -755,20 +681,14 @@ export function counterOf(
     return heightOf(note, frames[note.chord]);
   };
   /** The lowest height the tune sounds while the note at `chord`, `slot`, `slots` long plays: the note sounding as it
-   *  starts, every note the tune starts before it ends, and a between note sounding in the span, which lies strictly
-   *  between its neighbours, so over the lower of them by a semitone at the least. */
+   *  starts and every note the tune starts before it ends. */
   const lowestIn = (chord: number, slot: number, slots: number): number => {
     const until = slot + slots;
     let low = tuneAt(chord, slot);
-    tune.forEach((note, i) => {
-      if (note.chord !== chord) return;
-      if (note.tone) {
-        if (note.slot > slot && note.slot < until) low = Math.min(low, heightOf(note, frames[chord]));
-      } else if (note.slot < until && note.slot + note.slots > slot) {
-        const next = [tune[i - 1], tune[i + 1]].filter((n) => n?.tone);
-        low = Math.min(low, ...next.map((n) => heightOf(n, frames[n.chord]) + 1));
-      }
-    });
+    for (const note of tune) {
+      if (note.chord === chord && note.slot > slot && note.slot < until)
+        low = Math.min(low, heightOf(note, frames[chord]));
+    }
     return low;
   };
   const breathFrom = end.slot + end.slots;
