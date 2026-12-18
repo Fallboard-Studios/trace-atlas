@@ -286,7 +286,7 @@ export function passingScale(quality: Quality, rootPc: number, key: KeyName): nu
 }
 
 /** Whether `pc` is a half step from a note of `played`. */
-const rubsAgainst = (pc: number, played: readonly number[]) =>
+export const rubsAgainst = (pc: number, played: readonly number[]) =>
   played.some((other) => mod12(other - pc) === 1 || mod12(pc - other) === 1);
 
 /**

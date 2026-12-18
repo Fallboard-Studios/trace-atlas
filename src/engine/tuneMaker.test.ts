@@ -915,6 +915,7 @@ const chordsFor = (w: Written, colours: 1 | 2): BuiltChord[] => {
 const sectionOf = (w: Written, colours: 1 | 2 = 2) => ({
   written: w,
   chords: chordsFor(w, colours),
+  colours,
 });
 /** A paper note: a core tone at `height` on `core`, or a between note. */
 const toned = (
@@ -955,7 +956,7 @@ describe('Task 8: ideaOnChords', () => {
       ...chordOf('I', 'C', 2),
       ...voiceChord('I', 'C', 2, undefined, [2, 0, 1, 3, 4]),
     };
-    const section = { written: W2, chords: [first, chordOf('V', 'C', 2)] };
+    const section = { written: W2, chords: [first, chordOf('V', 'C', 2)], colours: 2 as const };
     const tune = fixtureTune([toned(0, 0, 8, I, E + 12), toned(0, 8, 8, I, G)], landing);
     const read = ideaOnChords(tune, 'A', section);
     expect(read[0]).toMatchObject({ chord: 0, slot: 0, slots: 8, noteIndex: 0, octave: 1 });
@@ -965,7 +966,7 @@ describe('Task 8: ideaOnChords', () => {
 
   it('a note held twice by a chord takes the first slot that holds it', () => {
     // At one colour I in C is C G E D E D F C: E on slots 2 and 4.
-    const section = { written: W2, chords: [chordOf('I', 'C', 1), chordOf('V', 'C', 1)] };
+    const section = { written: W2, chords: [chordOf('I', 'C', 1), chordOf('V', 'C', 1)], colours: 1 as const };
     const tune = fixtureTune([toned(0, 0, 16, I, E)], landing);
     expect(ideaOnChords(tune, 'A', section)[0].noteIndex).toBe(2);
   });
@@ -1103,7 +1104,7 @@ describe('Task 8: ideaOnChords', () => {
       ...plain,
       notes: plain.notes.map((n) => (n === 'E' ? 'C' : n)) as BuiltChord['notes'],
     };
-    const section = { written: W2, chords: [noThird, chordOf('V', 'C', 2)] };
+    const section = { written: W2, chords: [noThird, chordOf('V', 'C', 2)], colours: 2 as const };
     const tune = fixtureTune(
       [toned(0, 0, 4, I, C), toned(0, 4, 4, I, E), toned(0, 8, 8, I, G)],
       landing

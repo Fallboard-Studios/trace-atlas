@@ -21,8 +21,9 @@ import type { LaidSection, SongSection, Written } from '../types/song';
 // READ ON A SECTION'S CHORDS (spec §1.6)
 // ========================================
 
-/** A section as the reader needs it: its written progression and its built chords, one a role. */
-export type TuneSection = Pick<SongSection, 'written' | 'chords'>;
+/** A section as the reader needs it: its written progression, its built chords, one a role, and the colours they are
+ *  voiced at (the tune sweep's reserved read tells the second colour at one colour by it). */
+export type TuneSection = Pick<SongSection, 'written' | 'chords' | 'colours'>;
 
 /** A note of an idea read on a section's chords (spec §1.6): its chord and slots on paper, the slot of its chord that
  *  sounds it (0 to 7) and its octave (C to B), counted from the tune's. */

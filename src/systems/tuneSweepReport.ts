@@ -7,6 +7,7 @@
 import { TUNE_CHECKS, tuneChecks } from './tuneSweep';
 import type {
   LandingTone,
+  ReservedCount,
   TuneCheck,
   TuneSweepCasting,
   TuneSweepFuller,
@@ -49,6 +50,18 @@ export interface TuneTallies {
   notesPerChord: Record<number, number>;
   between: { marked: number; bySection: { marked: number; filled: number } };
   flat: number;
+  /** The back slots the sung sections' chords reserve (THE_PITCH_WALK §1.9): the chords by how many they reserve
+   *  (`byCount`), the slots reserved (`slots`), the back slots of those chords (`of`, three a chord), the chords with
+   *  two reserved rubs, and the reserved second colours at one colour. */
+  reserved: {
+    byCount: Record<ReservedCount, number>;
+    slots: number;
+    of: number;
+    twoRubs: number;
+    secondColour: number;
+  };
+  /** The written notes no chord of a sung section holds, summed over every section line's unsung list (expected none). */
+  unsung: number;
   casting: {
     drawn: Record<TuneSweepCasting['drawn'], number>;
     sung: Record<TuneSweepCasting['kind'], number>;
@@ -73,6 +86,10 @@ const zeros = <K extends string>(keys: readonly K[]) =>
   Object.fromEntries(keys.map((key) => [key, 0])) as Record<K, number>;
 
 const FAMILIES = Object.keys(TUNE_FORMS) as TuneFamily[];
+
+/** A chord's back slots (5 to 7): the three a reserved note can take (THE_PITCH_WALK §1.6). */
+const BACK_SLOTS_PER_CHORD = 3;
+const RESERVED_COUNTS: readonly ReservedCount[] = [0, 1, 2, 3];
 
 const bump = <K extends string | number>(counts: Partial<Record<K, number>>, key: K) => {
   counts[key] = (counts[key] ?? 0) + 1;
@@ -152,7 +169,29 @@ export function tuneTallies(worlds: readonly TuneSweepWorld[]): TuneTallies {
     bySection.marked += line.read?.between.marked ?? 0;
     bySection.filled += line.read?.between.filled ?? 0;
   }
+  const reserved: TuneTallies['reserved'] = {
+    byCount: { 0: 0, 1: 0, 2: 0, 3: 0 },
+    slots: 0,
+    of: 0,
+    twoRubs: 0,
+    secondColour: 0,
+  };
+  let unsung = 0;
+  for (const line of lines) {
+    unsung += line.read?.unsung.length ?? 0;
+    if (!line.read) continue;
+    const { byChord, twoRubs, secondColour } = line.read.reserved;
+    for (const count of byChord) {
+      reserved.byCount[count]++;
+      reserved.slots += count;
+    }
+    reserved.of += BACK_SLOTS_PER_CHORD * byChord.length;
+    reserved.twoRubs += twoRubs;
+    reserved.secondColour += secondColour;
+  }
   return {
+    reserved,
+    unsung,
     worlds: worlds.length,
     songs: songs.length,
     tunes: tunes.length,
@@ -394,6 +433,8 @@ function tallyLines(tallies: TuneTallies): string[] {
     .join('; ');
   const share =
     between.bySection.marked > 0 ? between.bySection.filled / between.bySection.marked : 0;
+  const { reserved } = tallies;
+  const reservedShare = reserved.of > 0 ? reserved.slots / reserved.of : 0;
   const { casting } = tallies;
   const songsCast = Object.values(casting.drawn).reduce((a, b) => a + b, 0);
   const shares = <K extends string>(
@@ -443,6 +484,11 @@ function tallyLines(tallies: TuneTallies): string[] {
     `Between notes: ${between.marked} marked in the ideas; by section, ${between.bySection.filled} of ` +
       `${between.bySection.marked} marked filled (${(share * 100).toFixed(1)} %).`,
     `Flat ideas kept: ${tallies.flat}.`,
+    `Reserved slots by chord (${RESERVED_COUNTS.map((count) => `${count}: ${reserved.byCount[count]}`).join(', ')}); ` +
+      `${reserved.slots} of ${reserved.of} back slots in sung sections ` +
+      `(${(reservedShare * 100).toFixed(1)} %); chords with two reserved rubs ${reserved.twoRubs}; ` +
+      `second colours at one colour ${reserved.secondColour}.`,
+    `Unsung written notes: ${tallies.unsung}.`,
     ...castingText,
     ...fullerTally,
     '',

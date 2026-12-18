@@ -734,7 +734,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
 ### Phase 4: The tune sweep's tallies, the runs, the docs
 
-- [ ] **Task 11: the tune sweep's `reserved` and `unsung` tallies**
+- [x] **Task 11: the tune sweep's `reserved` and `unsung` tallies**
 
   **Description:** `src/systems/tuneSweep.ts` (spec §1.9, "reserved"): `TuneSweepSectionRead` gains `reserved`, read
   off the section's chords: each chord's reserved count (0 to 3), the chords with two reserved slots that rub (by
@@ -749,24 +749,36 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   `sectionRead(...).reserved.byChord[0]` is 2; the field does not exist.
 
   **Acceptance criteria:**
-  - [ ] The counts on fixtures: a chord with none, one, two; two reserved rubs counted once a chord; a reserved second
+  - [x] The counts on fixtures: a chord with none, one, two; two reserved rubs counted once a chord; a reserved second
         colour at one colour counted, at two colours not (§1.9).
-  - [ ] `tuneTallies` sums over the sung sections only (a section with no `read` adds nothing) and `unsung` sums the
+  - [x] `tuneTallies` sums over the sung sections only (a section with no `read` adds nothing) and `unsung` sums the
         lists; `formatTuneSweep` prints both lines; the fixture world's tallies expectation (line 892) gains the two
         keys.
-  - [ ] The grid test (line 825) gains: `unsung` is 0 over the 121 worlds (the slot check's "none", §5.2).
+  - [x] The grid test (line 825) gains: `unsung` is 0 over the 121 worlds (the slot check's "none", §5.2).
 
   **Mutants:** count a section with no `read` in `of` (the fixture world's share fails); count a rub against the
   reserved pair only (fails); print `of` as the reserved count (fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/tuneSweep.test.ts` passes.
+  - [x] `npx vitest run src/systems/tuneSweep.test.ts` passes.
 
   **Dependencies:** Task 10.
 
   **Files:** `src/systems/tuneSweep.ts`, `src/systems/tuneSweepReport.ts`, `src/systems/tuneSweep.test.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-18), on `feature/pitch-walk-reserve`:** built as written: `sectionRead` gains `reserved` (`byChord`,
+  `twoRubs`, `secondColour`), `tuneTallies` gains `reserved` and `unsung`, and `formatTuneSweep` prints the reserved line
+  and `Unsung written notes: n.`. RED first: 8 tests failed (the 7 new ones and the Task 17 fixture expectation) on the
+  missing field. The fixture world's tallies are `byCount` 8/0/0/0 of 24 back slots, none reserved, none unsung. Mutants
+  each failed a test and were reverted: a rub against the reserved pair only (the two-rub test), a section with no read
+  added to `of` (the Task 17 and tally tests), and `of` printed as the slot count (the report test). Three files outside
+  the Files line changed, as the build needed: `TuneSection` in `src/engine/tuneBars.ts` gains a required `colours` (the
+  second colour at one colour reads it), `rubsAgainst` in `src/engine/harmonySystem.ts` is exported (the same half-step
+  test `chordSweepChecks.ts` keeps as its own `rubsOn`, left as is), and `src/engine/tuneMaker.test.ts`'s literal
+  sections gain `colours`. Gates: `npm run build:types`, `npm run lint` (0 errors; 4 warnings in files not touched), and
+  the three test files named above (418 tests) pass. The task-reviewer returned APPROVE with nits only, none changed.
 
 - [ ] **Task 12: the runs after `reserve`**
 

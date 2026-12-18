@@ -23,6 +23,8 @@ import { SWEEP_BPM } from './chordSweep';
 import type { CastRobot } from '../engine/songForm';
 import { chordOf } from '../engine/songWalks';
 import { ideaOnChords } from '../engine/tuneBars';
+import type { TuneSection } from '../engine/tuneBars';
+import { frontPcs, plainName } from '../engine/harmonySystem';
 import type { Idea, Tune, TuneNote } from '../engine/tuneMaker';
 import type { BuiltChord, LaidSection, Song, SongSection, Written } from '../types/song';
 
@@ -37,9 +39,10 @@ const chordsFor = (w: Written, colours: 1 | 2): BuiltChord[] => {
   return chords;
 };
 const FIXTURE_WRITTEN = written('C', 'I vi7 IV V');
-const FIXTURE_SECTION: Pick<SongSection, 'written' | 'chords'> = {
+const FIXTURE_SECTION: Pick<SongSection, 'written' | 'chords' | 'colours'> = {
   written: FIXTURE_WRITTEN,
   chords: chordsFor(FIXTURE_WRITTEN, 2),
+  colours: 2,
 };
 
 /** A core note on paper: chord, slot, slots, its place in the chord's four (0 root, 1 fifth, 2 third, 3 colour) and
@@ -193,7 +196,7 @@ describe('Task 14: the rows', () => {
 
     it('a chord with no note between its neighbours carries none', () => {
       // On I, nothing lies strictly between D (2) and E (4).
-      const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 2) };
+      const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 2), colours: 2 as const };
       const idea: Idea = {
         ...IDEA_A,
         notes: [at(0, 0, 4, 3, 0), between(0, 4), at(0, 6, 2, 2, 0)],
@@ -205,7 +208,7 @@ describe('Task 14: the rows', () => {
 
     it('a note is named as its chord spells it, with its octave and its height over C0', () => {
       const flat = written('Bb', 'I IV V I');
-      const section = { written: flat, chords: chordsFor(flat, 2) };
+      const section = { written: flat, chords: chordsFor(flat, 2), colours: 2 as const };
       const idea: Idea = { cell: 'walk', notes: [at(0, 0, 16, 0, 0)], landing: IDEA_A.landing };
       const note = tuneRow('verse', { ...FIXTURE_TUNE, A: idea, B: idea }, section).ideas.A
         .notes[0];
@@ -217,7 +220,7 @@ describe('Task 14: the rows', () => {
       const onII7 = tuneRow(
         'verse',
         { ...FIXTURE_TUNE, A: third, B: third },
-        { written: sharp, chords: chordsFor(sharp, 2) }
+        { written: sharp, chords: chordsFor(sharp, 2), colours: 2 as const }
       ).ideas.A.notes[0];
       expect(onII7).toMatchObject({ note: 'F#4', height: 54 });
     });
@@ -238,7 +241,7 @@ describe('Task 14: the rows', () => {
 
     it('a between note the chord fills carries that note', () => {
       // On I at one colour, F lies between E (4) and G (7).
-      const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 1) };
+      const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 1), colours: 1 as const };
       const idea: Idea = {
         ...IDEA_A,
         notes: [at(0, 0, 4, 2, 0), between(0, 4), at(0, 6, 2, 1, 0)],
@@ -263,7 +266,7 @@ describe('Task 14: the rows', () => {
         tuneRow(
           'verse',
           { ...FIXTURE_TUNE, A: idea(home, air) },
-          { written: w, chords: chordsFor(w, 2) }
+          { written: w, chords: chordsFor(w, 2), colours: 2 as const }
         ).ideas.A.landings;
       const onI = written('C', 'I vi7 IV I');
       expect(rowWith(at(3, 0, 8, 0, 0), at(3, 0, 8, 1, 0), onI)).toMatchObject({
@@ -756,7 +759,7 @@ describe('Task 16: the checks as read', () => {
 
   it('between: a between note over both its neighbours', () => {
     // On I at one colour, F fills A's between note from E4 to G4.
-    const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 1) };
+    const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 1), colours: 1 as const };
     const idea: Idea = { ...IDEA_A, notes: [at(0, 0, 4, 2, 0), between(0, 4), at(0, 6, 2, 1, 0)] };
     const sung = { type: 'verse' as const, tune: { ...FIXTURE_TUNE, A: idea }, form: 'aA' };
     const song: TuneSweepSong = {
@@ -789,7 +792,7 @@ describe('Task 16: the checks as read', () => {
     const filled = ideaOnChords(FIXTURE_TUNE, 'a', FIXTURE_SECTION).filter((n) => n.between).length;
     expect(read.between).toEqual({ marked: 2, filled: 2 * filled });
     // On I at one colour, F fills A's between note on I: one marked and one filled a pass.
-    const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 1) };
+    const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 1), colours: 1 as const };
     const idea: Idea = { ...IDEA_A, notes: [at(0, 0, 4, 2, 0), between(0, 4), at(0, 6, 2, 1, 0)] };
     const onePass = { type: 'verse' as const, tune: { ...FIXTURE_TUNE, A: idea }, form: 'aA' };
     expect(sectionRead(onePass, plain).between).toEqual({ marked: 2, filled: 2 });
@@ -826,6 +829,7 @@ describe('Task 16: the checks as read', () => {
       let sections = 0;
       let marked = 0;
       let filled = 0;
+      let unsung = 0;
       const faults = SIM_SEED_COORDS.flatMap(({ x, y }) =>
         tuneSweepWorld(`${x}:${y}`).songs.flatMap((song) => {
           for (const line of song.sections) {
@@ -833,11 +837,14 @@ describe('Task 16: the checks as read', () => {
             sections++;
             marked += line.read.between.marked;
             filled += line.read.between.filled;
+            unsung += line.read.unsung.length;
           }
           return tuneChecks(song).filter((f) => ['slot', 'bars', 'between'].includes(f.check));
         })
       );
       expect(faults).toEqual([]);
+      // The slot check's "none" (§5.2): every core note a sung chord holds.
+      expect(unsung).toBe(0);
       expect(sections).toBeGreaterThan(121 * 4);
       expect(filled).toBeGreaterThan(0);
       expect(filled).toBeLessThanOrEqual(marked);
@@ -913,6 +920,9 @@ describe('Task 17: the tallies and the report', () => {
         },
       },
       flat: 1,
+      // Eight chords sung (the verse's four and the chorus's four), none reserved, every line's unsung list empty.
+      reserved: { byCount: { 0: 8, 1: 0, 2: 0, 3: 0 }, slots: 0, of: 24, twoRubs: 0, secondColour: 0 },
+      unsung: 0,
     });
     const families = Object.values(tallies.families).reduce((a, b) => a + b, 0);
     expect(families).toBe(tallies.tunes);
@@ -965,7 +975,7 @@ describe('Task 17: the tallies and the report', () => {
 
   it('a between note its chord fills sounds its own pitch on the contour', () => {
     // On I at one colour, F lies between E (4) and G (7): E E F G, then G home on chord 3.
-    const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 1) };
+    const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 1), colours: 1 as const };
     const idea: Idea = {
       ...IDEA_A,
       notes: [at(0, 0, 4, 2, 0), between(0, 4), at(0, 6, 2, 1, 0)],
@@ -1477,5 +1487,102 @@ describe('Task 63: the fuller passes', () => {
         '  0 chorus · sings nothing · fuller passes 3, 4 of 4 · harmony · sung by chorus · main out'
       );
     });
+  });
+});
+
+// ---- Task 11: the reserved slots and the unsung notes (THE_PITCH_WALK §1.9) ----
+
+/** The fixture section's chords at `colours`, each edited by `edit` before the section is read. */
+const sectionEdited = (edit: (chords: BuiltChord[]) => void, colours: 1 | 2 = 2): TuneSection => {
+  const chords = chordsFor(FIXTURE_WRITTEN, colours);
+  edit(chords);
+  return { written: FIXTURE_WRITTEN, chords, colours };
+};
+const notesOf = (spelt: string) => spelt.split(' ') as BuiltChord['notes'];
+
+describe('Task 11: the reserved slots and the unsung notes', () => {
+  it('a chord with two reserved slots reads a count of 2 for it (the Proof)', () => {
+    const section = sectionEdited((c) => {
+      c[0].reserved = [5, 6];
+    });
+    expect(sectionRead(FIXTURE_SUNG, section).reserved.byChord[0]).toBe(2);
+  });
+
+  it('a chord with none, one or two reserved slots counts 0, 1 and 2', () => {
+    const section = sectionEdited((c) => {
+      c[1].reserved = [5];
+      c[2].reserved = [5, 6];
+    });
+    expect(sectionRead(FIXTURE_SUNG, section).reserved.byChord).toEqual([0, 1, 2, 0]);
+  });
+
+  it('a chord with two reserved notes that rub the chord (each against its other notes) counts once', () => {
+    // F (slot 5) rubs E (slot 4), B (slot 6) rubs C (slot 7); the pair does not rub each other, so a pair-only read finds none.
+    const rubbing = notesOf('C E G C E F B C');
+    const section = sectionEdited((c) => {
+      c[0].notes = rubbing;
+      c[0].reserved = [5, 6, 7];
+      c[2].notes = rubbing;
+      c[2].reserved = [5, 6];
+    });
+    expect(sectionRead(FIXTURE_SUNG, section).reserved.twoRubs).toBe(2);
+  });
+
+  it('two reserved notes that rub nothing in their chord are not counted as a rub', () => {
+    const quiet = sectionEdited((c) => {
+      c[0].notes = notesOf('C E G C E G D A');
+      c[0].reserved = [5, 6];
+    });
+    expect(sectionRead(FIXTURE_SUNG, quiet).reserved.twoRubs).toBe(0);
+  });
+
+  it('a reserved note that is the second colour counts at one colour, not at two', () => {
+    // The recipe's second colour at one colour is the note a chord at one colour leaves out of its front.
+    const second = plainName(frontPcs('I', 'C', 2)[4], 'C');
+    const at = (colours: 1 | 2) =>
+      sectionRead(
+        FIXTURE_SUNG,
+        sectionEdited(
+          (c) => {
+            c[0].notes = notesOf(`C E G C E G ${second} G`);
+            c[0].reserved = [5, 6];
+          },
+          colours
+        )
+      ).reserved.secondColour;
+    expect(at(1)).toBe(1);
+    expect(at(2)).toBe(0);
+  });
+
+  it('the tallies sum the reserved counts of the sung sections only, and the unsung lists of every line', () => {
+    // I's E taken out of its eight: A's two E4s on I and B's E5 go unsung (three).
+    const lacking = sectionEdited((c) => {
+      c[0].notes = c[0].notes.map((note) => (note === 'E' ? 'F' : note)) as BuiltChord['notes'];
+    });
+    const world: TuneSweepWorld = {
+      worldKey: 'fixture',
+      songs: [
+        readSong(sectionEdited((c) => {
+          c[1].reserved = [5];
+        })),
+        { ...readSong(lacking), songIndex: 1, place: 1 },
+        { worldKey: 'fixture', songIndex: 2, place: 2, tunes: [], sections: [{ index: 0, type: 'intro' }] },
+      ],
+    };
+    const { reserved, unsung } = tuneTallies([world]);
+    expect(reserved).toEqual({ byCount: { 0: 7, 1: 1, 2: 0, 3: 0 }, slots: 1, of: 24, twoRubs: 0, secondColour: 0 });
+    expect(unsung).toBe(3);
+  });
+
+  it('the report prints the reserved line and the unsung line, the share against the back slots of the sung sections', () => {
+    const world: TuneSweepWorld = {
+      worldKey: 'fixture',
+      songs: [readSong(sectionEdited((c) => { c[1].reserved = [5]; }))],
+    };
+    const text = formatTuneSweep([world]).split('\n');
+    expect(text).toContain(
+      'Reserved slots by chord (0: 3, 1: 1, 2: 0, 3: 0); 1 of 12 back slots in sung sections (8.3 %); chords with two reserved rubs 0; second colours at one colour 0.'
+    );
+    expect(text).toContain('Unsung written notes: 0.');
   });
 });
