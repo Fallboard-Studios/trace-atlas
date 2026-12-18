@@ -1933,6 +1933,32 @@ describe('Task 12: relanded', () => {
       }
     }
   });
+
+  it('given the progression it was written on, a note on a chord swapped for a sus of fewer notes keeps its height or takes the nearest note', () => {
+    const w = written('C', 'I vi7 IV V');
+    const ended = written('C', 'I vi7 IV Isus');
+    const was = framesOf(w);
+    const now = framesOf(ended);
+    // V's seventh is its degree 6; Isus has six notes, so a degree 6 reads off the end of it.
+    expect(was[3]).toHaveLength(7);
+    expect(now[3]).toHaveLength(6);
+    const tune = writeTune(w, 'sus:seat');
+    const note: TuneNote = { chord: 3, slot: 0, slots: 8, tone: { degree: 6, octave: 4 } };
+    const withNote = { ...tune, A: { ...tune.A, notes: [...tune.A.notes, note] } };
+    const seated = relanded(withNote, ended, w);
+    const out = seated.A.notes.at(-1)!;
+    const height = heightIn(out, now);
+    expect(Number.isNaN(height)).toBe(false);
+    expect(now[3]).toContain(pcOf(height));
+    // Nearest to where it was (a tie to the lower).
+    const was6 = heightIn(note, was);
+    const near = Array.from({ length: 25 }, (_, k) => was6 - 12 + k).filter((h) =>
+      now[3].includes(pcOf(h))
+    );
+    expect(Math.abs(height - was6)).toBe(Math.min(...near.map((h) => Math.abs(h - was6))));
+    // The notes on chords it did not swap do not move.
+    expect(seated.A.notes.slice(0, -1)).toEqual(tune.A.notes);
+  });
 });
 
 describe('Task 66: counterOf, the counter-melody’s rhythm', () => {

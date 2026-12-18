@@ -655,9 +655,25 @@ export function writeTune(
  * chords of the section before, its last role swapped for one that ends, still lands home. Each idea lands from its own
  * last note, its window round its first (landingsOf), B's cut to the tune's as writeTune cuts it; its notes, its cell
  * and the family do not move. `written` holds the tune's chords but its last.
+ *
+ * `from` is the progression the tune was written on. A body note is a degree of its chord's step scale, so on a chord
+ * `written` swapped (the outro's last, which may be a sus of six notes where the tune's was seven) the degree is read
+ * again: each such note keeps its height where the new scale holds it and takes the nearest note of it where not. Left
+ * out, the notes are read as they stand (the tune's own chords).
  */
-export function relanded(tune: Tune, written: Written): Tune {
+export function relanded(tune: Tune, written: Written, from?: Written): Tune {
   const frames = framesOf(written);
+  if (from) {
+    const was = framesOf(from);
+    const seat = (note: TuneNote): TuneNote => {
+      const old = was[note.chord];
+      const now = frames[note.chord];
+      if (!note.tone || !old || old.join() === now.join()) return note;
+      return { ...note, tone: toneAt(now, nearestStep(now, heightOf(note, old))) };
+    };
+    const seated = (idea: Idea): Idea => ({ ...idea, notes: idea.notes.map(seat) });
+    tune = { ...tune, A: seated(tune.A), B: seated(tune.B) };
+  }
   const firstOf = (idea: Idea) => {
     const first = idea.notes[0] ?? idea.landing.home;
     return heightOf(first, frames[first.chord]);

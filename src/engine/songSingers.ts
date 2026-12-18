@@ -174,7 +174,6 @@ export function sectionTune(
   const section = song.sections[index];
   if (!section || section.connector) return undefined;
   const tunes = songTunes(worldKey, place, song);
-  const asWritten = (type: TuneType) => firstOf(song, type)?.written.roles.length;
   if (isTuneType(section.type)) {
     const tune = tunes[section.type];
     if (!tune) return undefined;
@@ -194,10 +193,11 @@ export function sectionTune(
     let before = index - 1;
     while (before >= 0 && song.sections[before].connector) before--;
     const borrowed = before < 0 ? undefined : sectionTune(worldKey, place, song, before);
-    if (!borrowed || asWritten(borrowed.type) !== section.written.roles.length) return undefined;
+    const from = borrowed ? firstOf(song, borrowed.type)?.written : undefined;
+    if (!borrowed || !from || from.roles.length !== section.written.roles.length) return undefined;
     return {
       type: borrowed.type,
-      tune: relanded(borrowed.tune, section.written),
+      tune: relanded(borrowed.tune, section.written, from),
       form: borrowed.form.slice(-1),
     };
   }
@@ -246,7 +246,7 @@ export function sectionNeeds(
     if (section.written.roles.length !== from.roles.length) return undefined;
     // Its last chord comes out [] by construction: the body sounds before the landing chord, and the landings are core
     // tones, always front (so no clear is needed here).
-    return tuneNeeds(relanded(tune, section.written), section.written, section.colours, ['A', 'B']);
+    return tuneNeeds(relanded(tune, section.written, from), section.written, section.colours, ['A', 'B']);
   }
   return undefined;
 }
