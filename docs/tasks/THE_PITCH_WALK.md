@@ -780,7 +780,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   sections gain `colours`. Gates: `npm run build:types`, `npm run lint` (0 errors; 4 warnings in files not touched), and
   the three test files named above (418 tests) pass. The task-reviewer returned APPROVE with nits only, none changed.
 
-- [ ] **Task 12: the runs after `reserve`**
+- [x] **Task 12: the runs after `reserve`**
 
   **Description:** `npm run sketch:tunes` and `npm run sketch:chords` (spec §5.2), their output read and the numbers
   written into this file's Results: the between tally (expected about every marked note filled; the sus case, Open
@@ -793,18 +793,23 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   the console tables, the numbers copied into Results with the commit they were read on. No test file.
 
   **Acceptance criteria:**
-  - [ ] Results holds: between filled share; `slot` faults (expected none); `reserved` by count and share; `unsung`;
+  - [x] Results holds: between filled share; `slot` faults (expected none); `reserved` by count and share; `unsung`;
         the chord sweep's failed checks (expected none) and back-slots line; the cost rows (§5.2).
-  - [ ] Any check that fails is read and either struck here with its reason or listed for him at Checkpoint C.
+  - [x] Any check that fails is read and either struck here with its reason or listed for him at Checkpoint C.
 
   **Verification:**
-  - [ ] The two runs complete; `npm run build:types`, `npm run lint` clean (nothing changed).
+  - [x] The two runs complete; `npm run build:types`, `npm run lint` clean (nothing changed).
 
   **Dependencies:** Task 11.
 
   **Files:** `docs/tasks/THE_PITCH_WALK.md` (Results)
 
   **Estimated scope:** XS (a run and a read)
+
+  **Done (2026-12-18), on `feature/pitch-walk-reserve`:** built as written, no code changed. `npm run sketch:tunes` and
+  `npm run sketch:chords` both exit 0 on `812d8a28`, a clean tree; the numbers are in this file's Results under "Task 12".
+  The tune sweep's 155 failed checks are the `step` and `window` checks, all on B tunes (no pre-`reserve` run is recorded in this file, so whether `reserve` added any is not shown here): not struck here, recorded in Results for
+  Crawford at Checkpoint C (Task 27 rewrites them). The chord sweep has none. No test file (a read, per the Proof line).
 
 - [ ] **Task 13: HARMONY_SYSTEM.md's back slots, the chord grammar sheet, roadmap 104**
 
@@ -1484,7 +1489,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 | The switch (Task 10) moves every sung section's back slots, and four grid tests re-voice or bound them | High | Tasks 8 and 9 teach the chord sweep first; Task 10 names the three `songForm.test.ts` re-aims and the new worlds test; Checkpoint B runs the full suite |
 | A cycle that settled may stop settling with reserved slots fixed in every round, or the reverse; `plain / firsts < 0.03` (line 701) may move | Medium | Read at Task 10 and written in Results; a bound is never re-tuned to pass; a move past it is put to him at Checkpoint C |
 | `tuneNeeds` counting a between note is transitional code that Task 17 deletes | Low | It is one branch of one function, named in Open Question 3; its test goes with it |
-| "Every between note filled" is not provable at 100 %: a sus chord's scale can have none between | Low | Task 12 reads the share and names the sus cases; no test asserts 100 % |
+| "Every between note filled" is not provable at 100 %: a sus chord's scale can have none between | Low | Task 12 reads the share (100.0 %); the sus case is not split out by the run and is put to Crawford at Checkpoint C; no test asserts 100 % |
 | `songOf` now writes every song's three tunes at build time (the alike check builds each slot's song under Classic) | Medium | Reported by the harness's cost table at Tasks 12 and 29, no bar (spec §1.10); the tune maker is microseconds a song today |
 | The degree change (Task 16) touches five files; a slip in a fixture's degree reads as a wrong pitch | Medium | Parity is the whole existing suite unmodified in rule plus the sweep's page diff empty; `heightOf` has its own test on a borrowed scale |
 | The sweep's grid test pins today's counts; every Phase 7 task moves them | High | Task 17 (or 20) re-aims it to the six by-construction checks; Task 27 pins none; between, the four are read by the run (Open Question 1) |
@@ -1509,7 +1514,7 @@ for him to strike.
 3. **A between note's need.** With today's maker in place, `tuneNeeds` counts for a between note the step-scale note
    strictly between its neighbours nearest the middle (a tie to the one nearer the note after), the note the reader
    picks, so the reserve slice's between tally can read about every note filled. Struck with the between note in Task
-   17. **Resolved**; the sus case is read, not asserted.
+   17. **Resolved** for the between tally (100.0 % filled, Task 12). **Not read:** the sus case, which the run does not split out; put to Crawford at Checkpoint C.
 4. **`tuneTables.test.ts` is not unchanged.** Spec §5.1 says it is; it reads `TUNE_MOVE_ODDS.climb` and
    `TUNE_WINDOW.under`/`.over`. Its rows move with the constants at Tasks 20 and 23; nothing of the cells' and forms'
    tests moves. **Resolved**; the spec's line corrected at Task 31.
@@ -1536,3 +1541,28 @@ for him to strike.
 
 Filled in as the build goes: each checkpoint's numbers (Tasks 10, 12, Checkpoint F, 29), the never-settling share and
 the keep ratio as read, every strike with its reason, and an "As shipped" line wherever the build moved from this plan.
+
+**Task 12 (read on `812d8a28`, a clean tree, 2026-12-18; both runs exit 0; numbers from the console and `scripts/sketch/out/`):**
+- **Tune sweep** (`npm run sketch:tunes`): 103 worlds, 458 songs, 1035 tunes, 2070 ideas.
+  - Between: 4248 marked notes in the ideas; 11389 of 11389 marked notes in the sung sections filled (100.0 %). The
+    sus case (Open Question 3) is not split out in this run's output, so it is not read separately here; listed for Crawford at Checkpoint C.
+  - `slot` check: no failures listed under `## Checks`.
+  - Reserved, by chord (0: 6943, 1: 3537, 2: 543, 3: 12). Back slots in sung sections: 4659 of 33105 reserved (14.1 %).
+    Chords with two reserved rubs: 285. Second colours at one colour: 843.
+  - Unsung written notes: 0. Flat ideas kept: 0.
+  - Checks failed: 155 (window 79, step 76). Every one is on a B tune; none on an A tune. These are the old `step` and
+    `window` checks that Tasks 17 to 27 rewrite, not the `slot` check. Not struck here: recorded here for Crawford's decision at Checkpoint C.
+- **Chord sweep** (`npm run sketch:chords`): 103 worlds, 458 songs; 0 checks failed (`## Checks`: "None failed.").
+  - Back slots: 40377, of which 4659 reserved. Of the 24540 unreserved back slots whose note before the chord has,
+    14847 play it again (60.5 %).
+  - Passing tones: 11248 in 9989 of 13459 chords (74.2 %).
+- **Cost** (reported, no bar; spec §1.10, §5.3; the two runs in the console, run 1 then run 2):
+  - Today `songOf`, a world's opener and setlist: mean 3.65 ms, p99 6.53 ms (run 2: 3.46 ms, p99 6.04 ms). This file
+    holds no run from before `reserve`, so the row's movement is not measured here. `songOf` now carries the writing.
+  - `songTunes`, a song's three tunes written cold: mean 7.1 µs, p99 242 µs (run 2: 6.6 µs, p99 186 µs). The tunes are
+    0.9 % of a world's songs' time.
+  - A measure's read of the sung bars (Kryndara's opener under `sing:1`): mean 29 µs over every measure.
+  - `entriesForStep` with the sung bars: 12.5 µs a step; without: 15.1 µs. The difference (−2.6 µs) is inside the
+    run's own noise (3.7 µs round to round). Not over the noise.
+- **Gates:** `npm run build:types` exit 0. `npm run lint` exit 0: 0 errors, the same 4 warnings in `Scenery.tsx` and
+  `gemShape.tsx` as at Checkpoint B.
