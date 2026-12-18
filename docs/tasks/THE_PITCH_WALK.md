@@ -859,7 +859,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
 ### Phase 5: The paper note on the step scale (`feature/pitch-walk` from `main`)
 
-- [ ] **Task 14: `stepDegrees`, `nearestStep`, `stepsBetween`**
+- [x] **Task 14: `stepDegrees`, `nearestStep`, `stepsBetween`**
 
   **Description:** `src/engine/tuneMaker.ts` (spec §1.3, §4): `stepDegrees(scale, height, n)` the note `n` steps up
   (negative, down) from `height` on `scale` laid octave on octave, from a note off the scale the first scale note that
@@ -872,24 +872,38 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   export does not exist.
 
   **Acceptance criteria:**
-  - [ ] On `I` in C: a step up from E is F, down is D; from B up is C an octave higher (11 to 12); three steps from C is
+  - [x] On `I` in C: a step up from E is F, down is D; from B up is C an octave higher (11 to 12); three steps from C is
         F; 0 is itself; on `Isus` in C a step up from D is F (§1.3, §5.1).
-  - [ ] `nearestStep` from a note off a borrowed chord's scale (C♯ on `bVII` in C) is the nearer of C and D, the lower
+  - [x] `nearestStep` from a note off a borrowed chord's scale (C♯ on `bVII` in C) is the nearer of C and D, the lower
         on a tie; `stepsBetween` counts from the nearest, signed.
-  - [ ] On a core-tone list the three give what `stepRungs`, `nearestCore` and `rungsBetween` give on the same inputs
+  - [x] On a core-tone list the three give what `stepRungs`, `nearestCore` and `rungsBetween` give on the same inputs
         (a parity test over the rung tests' cases, so Task 16 can swap them).
 
   **Mutants:** tie to the higher (fails); count a note off the scale from the scale's root (fails); step by semitones
   (fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts` passes.
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts` passes.
 
   **Dependencies:** None (Task 3 is on `main`).
 
   **Files:** `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-18), on `feature/pitch-walk`:** built as written. `stepDegrees`, `nearestStep` and `stepsBetween` are
+  exported from `tuneMaker.ts`: the old ladder, nearest and index code made generic over any pitch-class list
+  (`stepIndex` counts by the list's length where `rungIndex` counted by 4), and `stepRungs`, `nearestCore` and
+  `rungsBetween` are now one-line wrappers over them, kept until Task 16 and struck with it. RED first: 19 new tests
+  failed with `not a function`. Mutants, each run and put back: tie to the higher (killed, 5 tests); an off-scale note
+  counted from the scale's root (killed, 2 tests; a cruder version that broke every count killed 6); step by semitones
+  (killed, 8). Parity: the wrappers agree with the new functions by construction, so the parity test over a core-tone
+  list holds the rung tests' own cases as literals and, in place of a self-comparison the first review flagged, a
+  brute-force reference (the ladder laid out as a sorted list over 13 octaves, read by index) over every role in every
+  key; it fails under the tie mutant. 179 of 179 in `tuneMaker.test.ts`; `npm run lint` 0 errors (the same 4 warnings in
+  unrelated files); `npm run build:types` clean. Review: first pass APPROVE with two nits (the self-comparison, a comment
+  on the wrappers; both done), second APPROVE with two nits (a test title, done; stepping from an off-scale note is
+  covered by hand cases only, left).
 
 - [ ] **Task 15: the readers read heights and windows through the maker (a refactor)**
 

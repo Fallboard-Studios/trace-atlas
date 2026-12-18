@@ -11,9 +11,12 @@ import {
   landingsOf,
   relanded,
   nearestCore,
+  nearestStep,
   rungsBetween,
+  stepDegrees,
   stepRungs,
   stepScale,
+  stepsBetween,
   tuneCells,
   tuneNeeds,
   writeIdea,
@@ -190,6 +193,188 @@ describe('Task 2: the rungs', () => {
     expect(rungsBetween(I, F, G)).toBe(1);
     // On IV in C, E reads as F: F to A is two rungs (F G A).
     expect(rungsBetween(IV, E, A)).toBe(2);
+  });
+});
+
+// The pitch walk (docs/specs/THE_PITCH_WALK.md §1.3, §5.1; plan docs/tasks/THE_PITCH_WALK.md Task 14). The three
+// readers on the step scale laid octave on octave; generic over any pitch-class list, so on a core-tone list they are
+// the rungs' (Task 16 swaps the callers).
+describe('Pitch walk Task 14: stepDegrees, nearestStep, stepsBetween', () => {
+  const B = 11;
+  const Bb = 10;
+  const Eb = 3;
+  const I = stepScale('I', 'C');
+  const Isus = stepScale('Isus', 'C');
+  const bVII = stepScale('bVII', 'C');
+
+  describe('stepDegrees', () => {
+    it('a step up from E on I in C is F and one down is D', () => {
+      expect(stepDegrees(I, E, 1)).toBe(F);
+      expect(stepDegrees(I, E, -1)).toBe(D);
+    });
+
+    it('a step up from B is the C an octave higher (11 to 12) and one down from C is the B under it', () => {
+      expect(stepDegrees(I, B, 1)).toBe(12);
+      expect(stepDegrees(I, C, -1)).toBe(B - 12);
+    });
+
+    it('steps several at once and none at 0', () => {
+      expect(stepDegrees(I, C, 3)).toBe(F);
+      expect(stepDegrees(I, F, -3)).toBe(C);
+      expect(stepDegrees(I, C, 7)).toBe(12);
+      expect(stepDegrees(I, C, -7)).toBe(-12);
+      expect(stepDegrees(I, E, 0)).toBe(E);
+    });
+
+    it('works the same in any octave, above and below 0', () => {
+      expect(stepDegrees(I, E + 24, 1)).toBe(F + 24);
+      expect(stepDegrees(I, E - 24, -1)).toBe(D - 24);
+      expect(stepDegrees(I, B + 12, 1)).toBe(24);
+    });
+
+    it('a step is a scale note, not a semitone: over Isus in C the line goes D F G', () => {
+      expect(stepDegrees(Isus, D, 1)).toBe(F);
+      expect(stepDegrees(Isus, F, 1)).toBe(G);
+      expect(stepDegrees(Isus, F, -1)).toBe(D);
+    });
+
+    it('from a note off the scale one step is the first scale note that way', () => {
+      expect(stepDegrees(I, 1, 1)).toBe(D);
+      expect(stepDegrees(I, 1, -1)).toBe(C);
+      expect(stepDegrees(I, 1, 2)).toBe(E);
+      expect(stepDegrees(I, 1, -2)).toBe(B - 12);
+    });
+
+    it('steps a scale that wraps the octave in order up from its root (bVII in C)', () => {
+      expect(stepDegrees(bVII, Bb, 1)).toBe(12);
+      expect(stepDegrees(bVII, 12, 1)).toBe(D + 12);
+      expect(stepDegrees(bVII, Bb, -1)).toBe(A);
+      expect(stepDegrees(bVII, C, -1)).toBe(Bb - 12);
+      expect(stepDegrees(bVII, Bb, 7)).toBe(Bb + 12);
+    });
+  });
+
+  describe('nearestStep', () => {
+    it('a note on the scale is its own nearest', () => {
+      for (const pc of I) expect(nearestStep(I, pc)).toBe(pc);
+      expect(nearestStep(I, G + 12)).toBe(G + 12);
+    });
+
+    it('from a note off a borrowed chord scale (C-sharp on bVII in C) it is the nearer of C and D, the lower on a tie', () => {
+      expect(nearestStep(bVII, 1)).toBe(C);
+      expect(nearestStep(bVII, 1 + 12)).toBe(C + 12);
+      expect(nearestStep(bVII, 1 - 12)).toBe(C - 12);
+    });
+
+    it('a tie goes to the lower where the scale wraps the octave too (B on bVII is a semitone from B-flat and from C)', () => {
+      expect(nearestStep(bVII, B)).toBe(Bb);
+      expect(nearestStep(bVII, B + 12)).toBe(Bb + 12);
+    });
+
+    it('is the nearer one when the two are not level', () => {
+      // Isus in C has a gap of three from D to F: E (4) is two from D and one from F; D-sharp (3) is one from D, two from F.
+      expect(nearestStep(Isus, E)).toBe(F);
+      expect(nearestStep(Isus, E - 12)).toBe(F - 12);
+      expect(nearestStep(Isus, 3)).toBe(D);
+    });
+
+    it('a note between two neighbours a whole tone apart is level, the lower (E on bVII, D-sharp on I)', () => {
+      expect(nearestStep(bVII, E)).toBe(Eb);
+      expect(nearestStep(I, 3)).toBe(D);
+    });
+  });
+
+  describe('stepsBetween', () => {
+    it('counts the steps from one note to another, signed: up is positive', () => {
+      expect(stepsBetween(I, C, E)).toBe(2);
+      expect(stepsBetween(I, E, C)).toBe(-2);
+      expect(stepsBetween(I, B, 12)).toBe(1);
+      expect(stepsBetween(I, C, 12)).toBe(7);
+      expect(stepsBetween(I, E, E)).toBe(0);
+      expect(stepsBetween(I, 12, C)).toBe(-7);
+    });
+
+    it('counts across octaves and below 0', () => {
+      expect(stepsBetween(I, C - 12, E + 12)).toBe(16);
+      expect(stepsBetween(I, E + 12, C - 12)).toBe(-16);
+    });
+
+    it('counts a step the sus scale does not have as no step: D to G on Isus is two', () => {
+      expect(stepsBetween(Isus, D, G)).toBe(2);
+    });
+
+    it('a note off the scale counts from its nearest, either end', () => {
+      // bVII in C: C-sharp reads as C, E (4) reads as E-flat (3); C D E-flat is two.
+      expect(stepsBetween(bVII, 1, 4)).toBe(2);
+      expect(stepsBetween(bVII, 4, 1)).toBe(-2);
+      // From the nearest, not from the scale's root: B-flat (10) to the F over it (17) is four; C-sharp to F is three.
+      expect(stepsBetween(bVII, Bb, F + 12)).toBe(4);
+      expect(stepsBetween(bVII, 1, F)).toBe(3);
+    });
+  });
+
+  describe('on a core-tone list they give what the rungs give', () => {
+    it("on the rung tests' own cases", () => {
+      const core = coreTones('I', 'C');
+      const IV = coreTones('IV', 'C');
+      expect(stepDegrees(core, E, 1)).toBe(stepRungs(core, E, 1));
+      expect(stepDegrees(core, G, 1)).toBe(12);
+      expect(stepDegrees(core, C, -1)).toBe(G - 12);
+      expect(stepDegrees(core, C, 2)).toBe(E);
+      expect(stepDegrees(core, F, 1)).toBe(G);
+      expect(nearestStep(IV, E)).toBe(F);
+      expect(nearestStep(IV, B)).toBe(12);
+      expect(nearestStep(IV, Bb)).toBe(A);
+      expect(nearestStep(core, 1)).toBe(C);
+      expect(stepsBetween(core, C, E)).toBe(2);
+      expect(stepsBetween(core, D, D + 12)).toBe(4);
+      expect(stepsBetween(core, F, G)).toBe(1);
+      expect(stepsBetween(IV, E, A)).toBe(2);
+    });
+
+    it('over every role in every key, from every height of three octaves, they agree with a brute-force ladder laid out in full', () => {
+      // The rung functions are one-line wrappers for now, so comparing against them would compare a function with
+      // itself: the reference here is the ladder as a sorted list over eleven octaves, read by index.
+      for (const key of KEYS) {
+        for (const role of ROLES) {
+          const core = coreTones(role.name, key);
+          const ladder = [...Array(13).keys()]
+            .flatMap((o) => core.map((pc) => pc + 12 * (o - 6)))
+            .sort((a, b) => a - b);
+          const nearestIndex = (h: number) => {
+            let best = 0;
+            ladder.forEach((note, i) => {
+              if (Math.abs(note - h) < Math.abs(ladder[best] - h)) best = i;
+            });
+            return best;
+          };
+          for (let h = -12; h < 24; h++) {
+            expect(nearestStep(core, h)).toBe(ladder[nearestIndex(h)]);
+            const at = nearestIndex(h);
+            // A step from a note off the ladder is not a count of places on it, so only a ladder note is stepped.
+            if (ladder.includes(h)) {
+              for (let n = -6; n <= 6; n++) expect(stepDegrees(core, h, n)).toBe(ladder[at + n]);
+            }
+            for (const to of [h - 13, h - 5, h, h + 1, h + 9, h + 14]) {
+              expect(stepsBetween(core, h, to)).toBe(nearestIndex(to) - at);
+            }
+          }
+        }
+      }
+    });
+  });
+
+  it('stepping n then counting the steps back gives n, on every role in every key', () => {
+    for (const key of KEYS) {
+      for (const role of ROLES) {
+        const scale = stepScale(role.name, key);
+        for (const from of scale) {
+          for (let n = -9; n <= 9; n++) {
+            expect(stepsBetween(scale, from, stepDegrees(scale, from, n))).toBe(n);
+          }
+        }
+      }
+    }
   });
 });
 

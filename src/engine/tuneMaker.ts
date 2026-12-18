@@ -155,47 +155,73 @@ export function coresOf(written: Written): number[][] {
   return written.roles.map((role) => coreTones(role, written.key));
 }
 
-/** The ladder notes of `core` in the octave of `height` and the one either side, low to high. */
-function ladderAround(core: readonly number[], height: number): number[] {
+/** The notes of `scale` (pitch classes, in any order) in the octave of `height` and the one either side, low to high. */
+function ladderAround(scale: readonly number[], height: number): number[] {
   const base = 12 * Math.floor(height / 12);
-  return [-12, 0, 12].flatMap((o) => core.map((pc) => base + o + pc)).sort((a, b) => a - b);
+  return [-12, 0, 12].flatMap((o) => scale.map((pc) => base + o + pc)).sort((a, b) => a - b);
 }
 
 /**
- * The note `n` rungs up (or, negative, down) from `height` on `core`'s ladder: its four core tones laid octave on
- * octave by pitch (spec §1.4). Each rung is the next ladder note that way, so from a note off the ladder one rung up
- * is the first ladder note over it. At 0, `height` itself.
+ * The note `n` steps up (or, negative, down) from `height` on `scale` laid octave on octave by pitch (spec §1.3): each
+ * step is the next scale note that way, so from a note off the scale one step up is the first scale note over it. At 0,
+ * `height` itself. Generic over any pitch-class list: on `stepScale`'s it is the walk's step, on `coreTones`' the rung.
  */
-export function stepRungs(core: readonly number[], height: number, n: number): number {
+export function stepDegrees(scale: readonly number[], height: number, n: number): number {
   let at = height;
   for (let k = 0; k < Math.abs(n); k++) {
-    const ladder = ladderAround(core, at);
+    const ladder = ladderAround(scale, at);
     const from = at;
     at = n > 0 ? ladder.find((h) => h > from)! : ladder.filter((h) => h < from).at(-1)!;
   }
   return at;
 }
 
-/** The core tone of `core` nearest `height`, a tie to the lower (spec §1.4, rule 3). */
-export function nearestCore(core: readonly number[], height: number): number {
+/** The note of `scale` nearest `height`, a tie to the lower (spec §1.3; §1.4, rule 3). */
+export function nearestStep(scale: readonly number[], height: number): number {
   let best = Number.NaN;
-  for (const h of ladderAround(core, height)) {
+  for (const h of ladderAround(scale, height)) {
     if (Number.isNaN(best) || Math.abs(h - height) < Math.abs(best - height)) best = h;
   }
   return best;
 }
 
-/** A ladder note's place on the ladder, counted in rungs from the lowest tone of octave 0. */
-function rungIndex(core: readonly number[], height: number): number {
-  const sorted = [...core].sort((a, b) => a - b);
+/** A scale note's place on the scale laid octave on octave, counted in steps from the lowest note of octave 0. */
+function stepIndex(scale: readonly number[], height: number): number {
+  const sorted = [...scale].sort((a, b) => a - b);
   const octave = Math.floor(height / 12);
-  return 4 * octave + sorted.indexOf(height - 12 * octave);
+  return sorted.length * octave + sorted.indexOf(height - 12 * octave);
+}
+
+/**
+ * The steps from `from` to `to` on `scale`, signed: up is positive. A note the scale does not hold counts from its
+ * nearest (spec §1.3; the sweep's `step` check counts the same way).
+ */
+export function stepsBetween(scale: readonly number[], from: number, to: number): number {
+  return stepIndex(scale, nearestStep(scale, to)) - stepIndex(scale, nearestStep(scale, from));
+}
+
+// The rungs: the three readers on a chord's four core tones. The step scale's readers above are the same functions on
+// any list, so these agree with them by construction; they stay until Task 16 of docs/tasks/THE_PITCH_WALK.md moves
+// their callers, and are struck with it.
+
+/**
+ * The note `n` rungs up (or, negative, down) from `height` on `core`'s ladder: its four core tones laid octave on
+ * octave by pitch (spec §1.4 of THE_SINGER). Each rung is the next ladder note that way, so from a note off the ladder
+ * one rung up is the first ladder note over it. At 0, `height` itself.
+ */
+export function stepRungs(core: readonly number[], height: number, n: number): number {
+  return stepDegrees(core, height, n);
+}
+
+/** The core tone of `core` nearest `height`, a tie to the lower (spec §1.4, rule 3). */
+export function nearestCore(core: readonly number[], height: number): number {
+  return nearestStep(core, height);
 }
 
 /** The rungs from `from` to `to` on `core`'s ladder, signed: up is positive. A note the chord does not hold counts
  *  from its nearest core tone (spec §1.4's moves; the sweep's `step` check counts the same way). */
 export function rungsBetween(core: readonly number[], from: number, to: number): number {
-  return rungIndex(core, nearestCore(core, to)) - rungIndex(core, nearestCore(core, from));
+  return stepsBetween(core, from, to);
 }
 
 // ========================================
