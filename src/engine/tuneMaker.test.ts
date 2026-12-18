@@ -14,6 +14,7 @@ import {
   stepDegrees,
   stepScale,
   stepsBetween,
+  toneAt,
   tuneCells,
   tuneNeeds,
   writeIdea,
@@ -195,7 +196,7 @@ describe('Task 2: the rungs', () => {
 
 // The pitch walk (docs/specs/THE_PITCH_WALK.md §1.3, §5.1; plan docs/tasks/THE_PITCH_WALK.md Task 14). The three
 // readers on the step scale laid octave on octave; generic over any pitch-class list, so on a core-tone list they are
-// the rungs' (Task 16 swaps the callers).
+// the rungs the writers still step on.
 describe('Pitch walk Task 14: stepDegrees, nearestStep, stepsBetween', () => {
   const B = 11;
   const Bb = 10;
@@ -310,29 +311,10 @@ describe('Pitch walk Task 14: stepDegrees, nearestStep, stepsBetween', () => {
     });
   });
 
-  describe('on a core-tone list they give what the rungs give', () => {
-    it("on the rung tests' own cases", () => {
-      const core = coreTones('I', 'C');
-      const IV = coreTones('IV', 'C');
-      expect(stepDegrees(core, E, 1)).toBe(G);
-      // (The rung functions these cases were first written for are struck, Task 16; the cases stay, on the new ones.)
-      expect(stepDegrees(core, G, 1)).toBe(12);
-      expect(stepDegrees(core, C, -1)).toBe(G - 12);
-      expect(stepDegrees(core, C, 2)).toBe(E);
-      expect(stepDegrees(core, F, 1)).toBe(G);
-      expect(nearestStep(IV, E)).toBe(F);
-      expect(nearestStep(IV, B)).toBe(12);
-      expect(nearestStep(IV, Bb)).toBe(A);
-      expect(nearestStep(core, 1)).toBe(C);
-      expect(stepsBetween(core, C, E)).toBe(2);
-      expect(stepsBetween(core, D, D + 12)).toBe(4);
-      expect(stepsBetween(core, F, G)).toBe(1);
-      expect(stepsBetween(IV, E, A)).toBe(2);
-    });
-
+  // The hand cases on a core-tone list are the describe above ("the rungs"); this is the same list read in full.
+  describe('on a core-tone list, the ladder the writers step on', () => {
     it('over every role in every key, from every height of three octaves, they agree with a brute-force ladder laid out in full', () => {
-      // The rung functions are one-line wrappers for now, so comparing against them would compare a function with
-      // itself: the reference here is the ladder as a sorted list over eleven octaves, read by index.
+      // The reference is the ladder as a sorted list over thirteen octaves, read by index.
       for (const key of KEYS) {
         for (const role of ROLES) {
           const core = coreTones(role.name, key);
@@ -1120,12 +1102,7 @@ const toned = (
   slots: number,
   scale: readonly number[],
   height: number
-): TuneNote => {
-  const octave = Math.floor(height / 12);
-  const degree = scale.indexOf(height - 12 * octave);
-  if (degree < 0) throw new Error(`toned: ${height} is not on the step scale`);
-  return { chord, slot, slots, tone: { degree, octave } };
-};
+): TuneNote => ({ chord, slot, slots, tone: toneAt(scale, height) });
 const betweenAt = (chord: number, slot: number): TuneNote => ({
   chord,
   slot,

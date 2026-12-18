@@ -50,7 +50,7 @@ export interface TuneNote {
 }
 
 // ========================================
-// THE CORE TONES AND THE RUNGS
+// THE CORE TONES, THE STEP SCALE AND THE STEPS
 // ========================================
 
 /**
@@ -230,7 +230,7 @@ export function heightOf(note: TuneNote, scale: readonly number[]): number {
 }
 
 /** A note of `scale` as a note's tone: its degree and its octave. A height the scale does not hold is a caller's error. */
-function toneAt(scale: readonly number[], height: number): NonNullable<TuneNote['tone']> {
+export function toneAt(scale: readonly number[], height: number): NonNullable<TuneNote['tone']> {
   const octave = Math.floor(height / 12);
   const degree = scale.indexOf(height - 12 * octave);
   if (degree < 0) throw new Error(`toneAt: ${height} is not on the step scale`);
@@ -268,7 +268,8 @@ export interface TuneWindow {
   high: number;
 }
 
-/** The tune's window round A's first note `aFirst` (spec §1.4): from TUNE_WINDOW.under under it, TUNE_SPAN_MAX wide. */
+/** The window B is written in, round A's first note `aFirst` (spec §1.4): from TUNE_WINDOW.under under it, TUNE_SPAN_MAX
+ *  wide. Not `tuneWindowOf`, the window a finished tune holds, which a singer's range must fit. */
 function tuneWindow(aFirst: number): TuneWindow {
   const low = aFirst - TUNE_WINDOW.under;
   return { low, high: low + TUNE_SPAN_MAX };
@@ -303,16 +304,6 @@ export function tuneWindowOf(tune: Tune, frames: readonly (readonly number[])[])
     low: Math.min(...firsts) - TUNE_WINDOW.under,
     high: Math.max(...firsts) + TUNE_WINDOW.over,
   };
-}
-
-/** Idea `letter`'s window on `frames`: round its first sounded note (windowAround). */
-export function ideaWindowOf(
-  tune: Tune,
-  letter: 'A' | 'B',
-  frames: readonly (readonly number[])[]
-): TuneWindow {
-  const note = sounded(tune[letter])[0];
-  return windowAround(heightOf(note, frames[note.chord]));
 }
 
 /**
@@ -701,8 +692,9 @@ function nearestUnder(core: readonly number[], limit: number): number {
  * Every half of every chord of `written` is filled. A between note is a note the tune starts (it sounds as one; Claude's
  * reading of "starts two notes or more", beside rule 7's between notes).
  *
- * `frames` is `framesOf(written)`, for a caller that has it already; the ladder the rules step on is each chord's core
- * tones (coreTones).
+ * `frames` is `framesOf(written)`, for a caller that has it already: the lists a note's height is read on and a note
+ * is spelt on. The ladder the rules step on is each chord's core tones (coreTones), worked out here on every call
+ * until the steps move to the step scale.
  *
  * The tones, each a core tone of its chord, in the tune's own frame of octaves (the singer's octave is the reader's):
  * - Rule 3: the first is the nearest core tone TUNE_COUNTER_UNDER_MIN semitones or more under the lowest note the tune

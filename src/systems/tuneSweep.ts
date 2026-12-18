@@ -229,8 +229,7 @@ function homeTone(written: Written, height: number): LandingTone {
 }
 
 /** The tone an air landing takes: the chord's fifth by its pitch class, else its first colour. */
-function airTone(section: TuneSection, note: TuneNote, height: number): LandingTone {
-  const { written } = section;
+function airTone(written: Written, note: TuneNote, height: number): LandingTone {
   const fifth = coreTones(written.roles[note.chord], written.key)[1];
   return pcOfHeight(height) === fifth ? 'fifth' : 'colour';
 }
@@ -273,7 +272,7 @@ function ideaRow(
   const homeHeight = heightIn(idea.landing.home);
   const landings = {
     home: landing(idea.landing.home, homeTone(written, homeHeight)),
-    air: landing(idea.landing.air, airTone(section, idea.landing.air, heightIn(idea.landing.air))),
+    air: landing(idea.landing.air, airTone(written, idea.landing.air, heightIn(idea.landing.air))),
   };
 
   const rows = chords.map((chord) => ({

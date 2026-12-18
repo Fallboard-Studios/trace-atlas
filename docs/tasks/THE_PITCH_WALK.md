@@ -5,7 +5,7 @@ same day, §7.2; not yet approved as a whole). Source intent: [docs/intent/the-p
 Roadmap [104](../todo/roadmap.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home); Stage 7 of
 [plan.md](../todo/plan.md).
 
-**Status (2026-12-18): Tasks 1 to 13 built on `feature/pitch-walk-reserve` (Checkpoints Phase 1, A and B ticked; Checkpoint C, the reserve PR, is his); Tasks 14 to 31 not started. Not approved as a whole.** Every code claim here was read on
+**Status (2026-12-18): Tasks 1 to 13 built and merged (the reserve PR, #706; Checkpoints Phase 1, A, B and C ticked); Tasks 14 to 16 built on `feature/pitch-walk` (Checkpoint D reviewed, his word pending); Tasks 17 to 31 not started. Not approved as a whole.** Every code claim here was read on
 `docs/pitch-walk-intent` (770e6278, on `main` at aa6ffc7c, roadmap 103 merged and archived), with the spec, plan.md's
 Stage 7 and this file uncommitted on that branch for his commit and PR. The build starts at Task 1 on
 `feature/pitch-walk-reserve` from `main` once both are merged; `feature/pitch-walk` follows from `main` once the first
@@ -953,7 +953,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   three nits (the departure, recorded here; a comment past the wrap width, rewrapped; `tuneWindow` could build on
   `windowAround`, left, as Task 20 rewrites it).
 
-- [ ] **Task 16: `TuneNote.tone` as a degree; the rungs struck**
+- [x] **Task 16: `TuneNote.tone` as a degree; the rungs struck**
 
   **Description:** `src/engine/tuneMaker.ts` (spec §1.3, §4): `TuneNote.tone` becomes `{ degree: number; octave:
   number }`, a place in its chord's step scale (0 the root, up to 6) and the note name's own octave; `framesOf` returns
@@ -1017,6 +1017,15 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   literal pitch for the `bVII` test, `toned` throwing off the scale, `spanOf` taking the frames once: all done; the
   `songSingers.test.ts` scope, recorded here), second APPROVE with comment nits (fixed), the duplicate rung cases kept,
   and `docs/MELODY_SYSTEM.md:704` and `docs/SONG_SYSTEM.md:73` still naming the struck functions, left to Task 31.
+
+  **Checkpoint D review follow-ups (2026-12-18):** `ideaWindowOf` struck (no caller, no test; Task 20 had it giving the
+  one window, now `tuneWindowOf` alone), and `tuneWindow`'s comment says how it differs from `tuneWindowOf`. The test
+  block that repeated the rung tests' hand cases on a core-tone list is gone (the rung describe and the brute-force
+  sweep hold them), and the stale titles and comments (the wrappers, eleven octaves) are fixed. `toneAt` is exported and
+  the test helper `toned` calls it in place of a copy. The sweep's `airTone` takes `written`, as `homeTone` does. The
+  banner over the core tones and steps in `tuneMaker.ts` names the step scale. `counterOf`'s comment says it works out
+  the core-tone ladder itself on every call until Task 21 moves the steps to the step scale. 437 of 437 in the three
+  files (438 less the repeated test); `npm run build:types` and `npm run lint` clean.
 
 ### Checkpoint D: The paper note
 - [ ] `npm run build:types`, `npm run lint` clean; `npm test` green; the sweep's page unchanged since Checkpoint C's `main`.
@@ -1136,7 +1145,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   window, `behind` against the direction and `ahead` its way (up, until Task 23 gives an idea a kind), for A, B and
   both landings; `ideaWindow` struck; `ideaBody`, `landingsOf`, `relanded`, `writeTune` take the one window, A's top
   less `TUNE_A_HEADROOM` where B is its own figure (from Task 26 the swap draw decides; until then always); B's cap is
-  the window itself. `tuneWindowOf` and `ideaWindowOf` both give the one window (A's less the headroom). The
+  the window itself. `tuneWindowOf` gives the one window (A's less the headroom; `ideaWindowOf` was struck at Checkpoint D). The
   `tuneTables.test.ts` rows that read `TUNE_WINDOW.under`/`.over` read `behind`/`ahead` (Open Question 4). The sweep's
   grid test is re-aimed here if Task 17 did not already: the six by-construction checks at none, the other four read by
   the run until Task 27 (Open Question 1).
@@ -1175,7 +1184,9 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   figure again starts on `nearestStep` of the chord's scale to the figure's first note (a tie to the lower): on a chord
   the key owns the same notes, on a borrowed one the same steps. Today's climb stays for one commit, read in steps on
   `TUNE_MOVE_ODDS.climb`, so the second phrase has a rule (Task 23 strikes it). The window turn stays (a move that
-  would leave goes the other way).
+  would leave goes the other way). `ideaBody` stops reading `coresOf`; the callers it has left (`writeTune`'s lift and
+  fix-up, `counterOf`'s ladder, `tryIdea`'s start) are read here, and `coresOf` is struck where none is left (a review
+  find at Checkpoint D: `counterOf` works the core tones out on every bar until then).
 
   **Proof:** RED test — `src/engine/tuneMaker.test.ts`: on `I IV` in C with draws that make the figure E F G F (steps),
   the second statement on IV is F G A G; today's rungs give E G C G.
@@ -1521,7 +1532,9 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   **Description:** `docs/MELODY_SYSTEM.md`, "The tune (roadmap 103)": "An idea" (two cells, the step scale, the kind,
   the figure and the second half, the variation, the window), the B paragraph (own figure or the swap, the high point
   by redraw), "Read on a section's chords" (a degree note, every note held by the reserve, no between note),
-  "Developed" (the strikes alone); a line naming roadmap 104. `docs/HARMONY_SYSTEM.md`, "A tune's note and its slot":
+  "Developed" (the strikes alone); a line naming roadmap 104. Also the lines Task 16 left behind: `MELODY_SYSTEM.md`'s
+  "a place in the four" and "rungs" lines (about 703 to 713 and the test list near 1111) and the `tuneMaker.ts` row in
+  `SONG_SYSTEM.md`'s file table (about 73), which name `stepRungs`, `nearestCore` and `rungsBetween`. `docs/HARMONY_SYSTEM.md`, "A tune's note and its slot":
   degrees, the reserved slot, no between note. `docs/todo/roadmap.md` 104: the status (both slices built; Gate W
   pending). `docs/todo/plan.md` Stage 7: the line's status. Every name spot-checked against the shipped source.
 
