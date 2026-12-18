@@ -742,7 +742,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
   **Description:** `src/systems/tuneSweep.ts` (spec §1.9, "reserved"): `TuneSweepSectionRead` gains `reserved`, read
   off the section's chords: each chord's reserved count (0 to 3), the chords with two reserved slots that rub (by
-  `rubsOn` against the chord's other notes, as `chordSweepChecks` reads a rub), and the reserved slots whose note is
+  `rubsAgainst` against the chord's other notes, as `chordSweepChecks` reads a rub), and the reserved slots whose note is
   the second colour at one colour (`chordTones`' fifth, `section.colours === 1`). `src/systems/tuneSweepReport.ts`:
   `TuneTallies` gains `reserved: { byCount: Record<0|1|2|3, number>; slots: number; of: number; twoRubs: number;
   secondColour: number }` over the sung sections, and `unsung`, the count of every section line's `unsung` list; two
@@ -780,7 +780,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   added to `of` (the Task 17 and tally tests), and `of` printed as the slot count (the report test). Three files outside
   the Files line changed, as the build needed: `TuneSection` in `src/engine/tuneBars.ts` gains a required `colours` (the
   second colour at one colour reads it), `rubsAgainst` in `src/engine/harmonySystem.ts` is exported (the same half-step
-  test `chordSweepChecks.ts` keeps as its own `rubsOn`, left as is), and `src/engine/tuneMaker.test.ts`'s literal
+  test `chordSweepChecks.ts` had as its own `rubsOn`, since replaced by it at review), and `src/engine/tuneMaker.test.ts`'s literal
   sections gain `colours`. Gates: `npm run build:types`, `npm run lint` (0 errors; 4 warnings in files not touched), and
   the three test files named above (418 tests) pass. The task-reviewer returned APPROVE with nits only, none changed.
 
@@ -1572,8 +1572,9 @@ the keep ratio as read, every strike with its reason, and an "As shipped" line w
 - **Cost** (reported, no bar; spec §1.10, §5.3; the two runs in the console, run 1 then run 2):
   - Today `songOf`, a world's opener and setlist: mean 3.65 ms, p99 6.53 ms (run 2: 3.46 ms, p99 6.04 ms). This file
     holds no run from before `reserve` here; the row's movement is read in "Review 2026-12-18" below. `songOf` now carries the writing.
-  - `songTunes`, a song's three tunes written cold: mean 7.1 µs, p99 242 µs (run 2: 6.6 µs, p99 186 µs). The tunes are
-    0.9 % of a world's songs' time.
+  - `songTunes`, as the harness read it on `812d8a28`: mean 7.1 µs a song, p99 242 µs, "0.9 % of a world's songs' time".
+    **Not the tunes' cost:** `songOf` writes the tunes into the memo `songTunes` reads, so that row timed a memo hit.
+    Read again below ("Review follow-up") with the harness timing `tunesFor`.
   - A measure's read of the sung bars (Kryndara's opener under `sing:1`): mean 29 µs over every measure.
   - `entriesForStep` with the sung bars: 12.5 µs a step; without: 15.1 µs. The difference (−2.6 µs) is inside the
     run's own noise (3.7 µs round to round). Not over the noise.
@@ -1599,5 +1600,19 @@ the keep ratio as read, every strike with its reason, and an "As shipped" line w
 - **Docs.** The spec gains `BuiltChord.reserved` (§1.6 and §2). `HARMONY_SYSTEM.md` gains the pick-never-rubs-a-reserve
   ruling, who has a reserve, and the sus syncopation; the sheet's "own draw pair" wording is corrected and its pick rule
   added. The plan's status line is brought up to date.
+- **Review follow-up (Tasks 11 to 13, 2026-12-18):**
+  - **The tunes' cold cost, read properly.** The harness now times `tunesFor` (unmemoised) after `songOf`, not
+    `songTunes`. Two runs: a song's three tunes written cold, mean 365 µs and 360 µs (p99 1.43 ms, 1.35 ms); a world's
+    songs' tunes, mean 1.65 ms and 1.63 ms against `songOf`'s 3.56 ms and 3.50 ms, so the writing is 46 % of `songOf`
+    and is the whole of its rise from about 1.4 ms (`fcd6820d`). Reported, no bar (spec §1.10). The tune sweep's 155
+    failed checks (window 79, step 76) are the same on this run.
+  - **`twoRubs`'s threshold** had no test: `>= 2` read as `>= 1` passed. A test of a chord with one reserved rub (count
+    0) kills it.
+  - **One half-step test.** `chordSweepChecks.ts`'s own `rubsOn` is gone; it reads `rubsAgainst`, as the tune sweep
+    does (Task 11's Done line said it was left; it is not).
+  - **The 5,000-key setlist test's limit** is 60 s (19 s alone; the cost above is why it grew). A decision of his if he
+    would rather cut the keys.
+  - **The passing tally's rise** (63.7 % to 74.2 %) is worded as mostly the reserve, not measured; HARMONY_SYSTEM.md says
+    so.
 - **Left as it was** (not for Claude to close): the "Reviewed with Crawford" ticks, the `onTaskUpdate` error of
   Checkpoint B's run 1, and the 5,000-key test's 30 s limit under full-suite load.

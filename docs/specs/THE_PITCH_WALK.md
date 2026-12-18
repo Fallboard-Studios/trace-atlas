@@ -439,7 +439,6 @@ src/
 │                                      TUNE_SPAN_MAX, TUNE_B_LIFT_RUNGS, TUNE_BETWEEN_* struck
 ├── engine/
 │   ├── harmonySystem.ts               voiceChord's `reserve`; backSlots lays reserved notes first        (reserve)
-├── types/song.ts                      BuiltChord.reserved?: the back slots laid from the reserve         (reserve)
 │   ├── harmonySystem.test.ts          its tests                                                          (reserve)
 │   ├── songWalks.ts                   chordOf, chordsOf, sectionOf take the needs                        (reserve)
 │   ├── songForm.ts                    songOf writes the tunes first and hands each section its needs     (reserve)
@@ -454,6 +453,7 @@ src/
 │   ├── tuneMaker.test.ts              RED first for each rule                                            (both)
 │   └── tuneBars.ts                    readOn on degrees, the between branch struck; development without
 │                                      the between change; octaveShift on the one window                  (walk)
+├── types/song.ts                      BuiltChord.reserved?: the back slots laid from the reserve         (reserve)
 ├── systems/
 │   ├── chordSweepChecks.ts            `back` and `passing` learn the reserved slot                        (reserve)
 │   ├── chordSweep*.ts                 a `reserved` reason and tally on the back slots                    (reserve)
@@ -461,7 +461,7 @@ src/
 │   │                                  the kinds, swap, reserved and unsung tallies                       (both)
 │   ├── tuneSweepReport.ts             the new lines                                                      (both)
 │   └── tuneSweep.test.ts              the checks on fixtures                                             (both)
-scripts/sketch/tunes.harness.ts        prints the new tallies; the cost lines as today                    (both)
+scripts/sketch/tunes.harness.ts        prints the new tallies; the cost's tune rows time tunesFor cold    (both)
 docs/
 ├── reference/TUNE_SHEET.md            rewritten: words, rules, numbers, strikes, reading the sweep         (walk)
 ├── MELODY_SYSTEM.md                   "The tune": an idea, B, read on a section's chords                  (walk)

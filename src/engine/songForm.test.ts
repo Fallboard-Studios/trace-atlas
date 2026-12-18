@@ -848,14 +848,15 @@ describe('songOf (spec §1.6, the setlist)', () => {
   });
 
   // A setlist of four deals one shape twice, and a slot that draws alike to an earlier one draws again. A match is
-  // about one in 350 of those, too rare for the grid to hold one, so this reads 5,000 more keys.
+  // about one in 350 of those, too rare for the grid to hold one, so this reads 5,000 more keys. Each key builds a whole
+  // setlist, tunes included (THE_PITCH_WALK §1.6): about 19 s alone, so the limit leaves room for a full run's load.
   it('never has two songs of a setlist alike, over 5,000 keys beyond the grid', () => {
     for (let i = 0; i < 5000; i += 1) {
       const key = `setlist-probe:${i}`;
       const slots = slotsOf(key).map((s) => JSON.stringify(s));
       expect(new Set(slots).size, key).toBe(slots.length);
     }
-  }, 30_000);
+  }, 60_000);
 
   // Tables that allow one song of a shape: a setlist of four deals that shape every slot, every walk is one written
   // progression in one key, and every slot matches the first. A fresh copy of the module on a mocked walk, tables and

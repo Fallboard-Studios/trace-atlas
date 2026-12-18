@@ -18,9 +18,10 @@
 //
 // Then the cost (docs/tasks/THE_SINGER.md Task 23, spec §5.3), in µs, in rounds as howBusy.harness.ts times a step, each
 // beside today's figure from the same run. No bar is set (A30): it is reported.
-// - A song's three tunes written cold (songTunes on a world it has never seen, so its memo holds nothing for it), over
-//   the grid's 121 worlds moved off the grid by a round's offset, so each round's worlds are new to every memo; beside
-//   songOf for the same world's opener and setlist, as cold (today's: about 2.1 ms a world).
+// - A song's three tunes written cold (tunesFor, which is unmemoised: songOf writes the tunes through the shared memo
+//   (THE_PITCH_WALK §1.6), so a songTunes read after songOf is a memo hit and times nothing), over the grid's 121 worlds
+//   moved off the grid by a round's offset, so each round's worlds are new to every memo; beside songOf for the same
+//   world's opener and setlist, as cold. songOf carries the tunes' writing, so its row includes it.
 // - A measure's read of the sung bars as the engine's sungOnMeasure works it out (songOf, the roster's floors, sungBarsOn,
 //   sungBarOf), on every measure of Kryndara's opener under the pin `sing:<Gate T's pick>`, and with no pin (what Task 22
 //   added to every measure's read).
@@ -56,7 +57,7 @@ import {
   type CastRobot,
   type SongEnv,
 } from '@/engine/songForm';
-import { songTunes, sungBarsOn, type SungRobot } from '@/engine/songSingers';
+import { songWrittenByType, sungBarsOn, tunesFor, type SungRobot } from '@/engine/songSingers';
 import { SWEEP_BPM } from '@/systems/chordSweep';
 import { SIM_SEED_COORDS, percentile, simNoiseMap } from '@/systems/lifecycleSim';
 import {
@@ -277,8 +278,8 @@ function costRow(
 const COST_HEAD = ['| read | count | mean | median | p99 | most |', '|---|---|---|---|---|---|'];
 
 /** One round of the cold songs and tunes: each grid world moved off the grid by the round's offset, its opener and
- *  setlist (songOf) timed a world, then each song's three tunes (songTunes) timed a song, the place worked out
- *  untimed. */
+ *  setlist (songOf, which writes the tunes into the shared memo) timed a world, then each song's three tunes written
+ *  again cold (tunesFor, unmemoised) timed a song, the place and the written progressions worked out untimed. */
 function songsRound(
   round: number,
   songTimes: number[],
@@ -293,9 +294,10 @@ function songsRound(
     songTimes.push((performance.now() - start) * 1000);
     let world = 0;
     songs.forEach((song, i) => {
-      const place = songPlace(worldKey, i);
+      const where = { worldKey, place: songPlace(worldKey, i) };
+      const written = songWrittenByType(song);
       start = performance.now();
-      songTunes(worldKey, place, song);
+      tunesFor(where, written);
       const took = (performance.now() - start) * 1000;
       tuneTimes.push(took);
       world += took;
@@ -390,10 +392,10 @@ describe('the cost (Task 23, spec §5.3)', () => {
         '',
         ...COST_HEAD,
         costRow("today: songOf, a world's opener and setlist", songs, ms),
-        costRow("songTunes, a song's three tunes", tunes),
-        costRow("songTunes, a world's songs' tunes (opener and setlist)", worlds, ms),
+        costRow("tunesFor, a song's three tunes written cold", tunes),
+        costRow("tunesFor, a world's songs' tunes written cold (opener and setlist)", worlds, ms),
         '',
-        `The tunes are ${((mean(worlds) / mean(songs)) * 100).toFixed(1)} % of the songs' time, a world.`,
+        `The tunes' writing is ${((mean(worlds) / mean(songs)) * 100).toFixed(1)} % of songOf's time, a world (songOf's row includes it).`,
       ].join('\n')
     );
   });

@@ -1528,6 +1528,15 @@ describe('Task 11: the reserved slots and the unsung notes', () => {
     expect(sectionRead(FIXTURE_SUNG, section).reserved.twoRubs).toBe(2);
   });
 
+  it('a chord with one reserved note that rubs is not counted: it takes two', () => {
+    // F (slot 5) rubs E (slot 4); D (slot 6) rubs nothing in C E G C E F D C.
+    const section = sectionEdited((c) => {
+      c[0].notes = notesOf('C E G C E F D C');
+      c[0].reserved = [5, 6];
+    });
+    expect(sectionRead(FIXTURE_SUNG, section).reserved.twoRubs).toBe(0);
+  });
+
   it('two reserved notes that rub nothing in their chord are not counted as a rub', () => {
     const quiet = sectionEdited((c) => {
       c[0].notes = notesOf('C E G C E G D A');

@@ -227,9 +227,10 @@ passing tones in the key for diatonic chords".
   390 of them (4.4 %) off the key's major scale, every one a borrowed chord's (`bVII`, `bVI`, `bIII`, `VI`). At Task
   38c, with `bV7` in the table, it was 749 (8.1 %).
 - **Over the sweep's worlds after `reserve`** (Task 12, on `812d8a28`): 11,248 passing tones in 9,989 of 13,459 chords
-  (74.2 %), up from 63.7 %. The rise is the reserve: the sweep counts every slot marked `false` as a passing tone, and a
-  reserved note is marked `false` (the second colour at one colour too), so the reserved notes are counted as passing
-  tones. The sweep does not separate them; a split is not in this run.
+  (74.2 %), up from 63.7 %. The sweep counts every slot marked `false` as a passing tone, and a reserved note is marked
+  `false` (the second colour at one colour too), so the reserved notes are counted as passing tones; that is most of the
+  rise, but it is not measured: the sweep does not separate reserved from picked passing tones, no run of this tally
+  sits before the switch, and a pick no longer rubs a reserved note, which also moves which passing tones are picked.
 
 ## Spelling
 
