@@ -764,7 +764,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
   **Dependencies:** Task 10.
 
-  **Files:** `src/systems/tuneSweep.ts`, `src/systems/tuneSweepReport.ts`, `src/systems/tuneSweep.test.ts`
+  **Files:** `src/systems/tuneSweep.ts`, `src/systems/tuneSweepReport.ts`, `src/systems/tuneSweep.test.ts`, `src/engine/tuneBars.ts` (`TuneSection` gains `colours`), `src/engine/harmonySystem.ts` (`rubsAgainst` exported), `src/engine/tuneMaker.test.ts` (its literal sections gain `colours`)
 
   **Estimated scope:** M
 
