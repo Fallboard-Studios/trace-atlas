@@ -1552,6 +1552,7 @@ the keep ratio as read, every strike with its reason, and an "As shipped" line w
   - Unsung written notes: 0. Flat ideas kept: 0.
   - Checks failed: 155 (window 79, step 76). Every one is on a B tune; none on an A tune. These are the old `step` and
     `window` checks that Tasks 17 to 27 rewrite, not the `slot` check. Not struck here: recorded here for Crawford's decision at Checkpoint C.
+  - **Baseline (read after the run, 2026-12-18):** the tune sweep on `fcd6820d`, the commit before the switch (Task 10's parent), gives the same 155 (window 79, step 76), all on B tunes, none on A. The switch and `reserve` add none of them; the B-tune failures come from the tune rules as they stood before Task 10.
 - **Chord sweep** (`npm run sketch:chords`): 103 worlds, 458 songs; 0 checks failed (`## Checks`: "None failed.").
   - Back slots: 40377, of which 4659 reserved. Of the 24540 unreserved back slots whose note before the chord has,
     14847 play it again (60.5 %).
