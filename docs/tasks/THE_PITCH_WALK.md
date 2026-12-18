@@ -609,7 +609,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   by its own test. 122 of 122 in `chordSweep.test.ts`; `npm run build:types` clean; `npm run lint` 0 errors (4 warnings in
   files this task does not touch).
 
-- [ ] **Task 9: the chord sweep's `reserved` tally and its line**
+- [x] **Task 9: the chord sweep's `reserved` tally and its line**
 
   **Description:** `src/systems/chordSweepTallies.ts`: `BackTally` gains `reserved` (back slots reserved, over every
   chord) and `could` and `held` count unreserved slots only (a reserved slot neither keeps nor picks, so the keep's
@@ -621,21 +621,31 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   reserved gives `backs.reserved: 1` and `could: 12` (the reserved slot no longer could); `reserved` is not a key today.
 
   **Acceptance criteria:**
-  - [ ] `backs` is `{ slots: 15, reserved: 0, could: 13, held: 2 }` on the clean fixture (today's numbers and a zero) and
+  - [x] `backs` is `{ slots: 15, reserved: 0, could: 13, held: 2 }` on the clean fixture (today's numbers and a zero) and
         `{ slots: 15, reserved: 1, could: 12, held: … }` with one reserved slot whose note before the chord has.
-  - [ ] `formatSweep` prints the line with the reserved count; the existing printed-line expectation (line 1475) is
+  - [x] `formatSweep` prints the line with the reserved count; the existing printed-line expectation (line 1475) is
         updated to the new wording.
 
   **Mutants:** count a reserved slot in `could` (fails); print `reserved` from `slots` (fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/chordSweep.test.ts` passes.
+  - [x] `npx vitest run src/systems/chordSweep.test.ts` passes.
 
   **Dependencies:** Task 8.
 
   **Files:** `src/systems/chordSweepTallies.ts`, `src/systems/chordSweepReport.ts`, `src/systems/chordSweep.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-17), on `feature/pitch-walk-reserve`:** built as written. `BackTally` gains `reserved`: a reserved back slot
+  counts in `slots` and `reserved`, and is left out of `could` and `held`. The line reads `Back slots: N, R reserved; of the
+  C unreserved whose note before the chord has, H play it again (p %).`. RED first: the reserved fixture (`I`'s slot 5
+  reserved) gave no `reserved` key and `could` 13. A probe read `held` 2 with the slot reserved, the same as clean, so that
+  slot was not a held one; the expectation is `{ slots: 15, reserved: 1, could: 12, held: 2 }`. Mutants, each failing a test:
+  a reserved slot counted in `could`; the printed count taken from `slots`. Review: APPROVE, no must-fix; the nit (line
+  1487 long) is not acted on, since the three files were already not Prettier-clean at `HEAD` and a write would reflow
+  untouched lines. 123 of 123 in `chordSweep.test.ts`; `npm run build:types` clean; `npm run lint` 0 errors (4 warnings in
+  files this task does not touch). Nothing else reads `backs`.
 
 - [ ] **Task 10: `songOf` writes the song's tunes first and hands each section its needs (the switch)**
 

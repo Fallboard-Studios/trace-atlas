@@ -139,7 +139,7 @@ function tallyLines(tallies: SweepTallies): string[] {
     `Fallbacks: ${tallies.fallbacks}; unended outros: ${tallies.unended}.`,
     `Sections by band: ${BAND_ORDER.map((band) => `${band} ${tallies.bands[band]}`).join(', ')}.`,
     `Chords by slot order: the recipe's ${orders.recipe}, root and fifth swapped ${orders.swapped}, the upper slots reordered ${orders.reordered}, both ${orders.both}.`,
-    `Back slots: ${backs.slots}; of the ${backs.could} whose note before the chord has, ${backs.held} play it again (${percent(backs.could > 0 ? backs.held / backs.could : 0)}).`,
+    `Back slots: ${backs.slots}, ${backs.reserved} reserved; of the ${backs.could} unreserved whose note before the chord has, ${backs.held} play it again (${percent(backs.could > 0 ? backs.held / backs.could : 0)}).`,
     `Passing tones: ${passing.tones} in ${passing.withPassing} of ${passing.chords} chords (${percent(passing.chords > 0 ? passing.withPassing / passing.chords : 0)})${byQuality ? `; by quality: ${byQuality}` : ''}.`,
     '',
     '| Type | Songs | Labels | Most shared | Its share | Over 5 % |',

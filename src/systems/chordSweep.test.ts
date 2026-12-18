@@ -642,7 +642,7 @@ describe('sweepTallies (Task 2)', () => {
       faults: NO_FAULTS,
       bands: { low: 0, mid: 0, high: 0 },
       orders: { recipe: 0, swapped: 0, reordered: 0, both: 0 },
-      backs: { slots: 0, could: 0, held: 0 },
+      backs: { slots: 0, reserved: 0, could: 0, held: 0 },
       passing: { chords: 0, withPassing: 0, tones: 0, byQuality: {} },
     });
   });
@@ -1484,9 +1484,18 @@ describe('sweepChecks and sweepTallies: the back slots (Task 38a)', () => {
     // The intro's V, behind it itself: its A and E again (its passing tone C none of its own, Task 38b). Then I, IV, V
     // and vi7, each from the one before (I from vi7): 2, 3, 3 (IV's passing tone B, the key's, is V's third; Task 38c)
     // and 3 that could keep, none played again.
-    expect(sweepTallies([{ worldKey: 'fixture', songs: [fixture(clean())] }]).backs).toEqual({ slots: 15, could: 13, held: 2 });
+    expect(sweepTallies([{ worldKey: 'fixture', songs: [fixture(clean())] }]).backs).toEqual({ slots: 15, reserved: 0, could: 13, held: 2 });
     const printed = formatSweep([{ worldKey: 'fixture', songs: [fixture(clean())] }]).split('\n');
-    expect(printed).toContain('Back slots: 15; of the 13 whose note before the chord has, 2 play it again (15.4 %).');
+    expect(printed).toContain('Back slots: 15, 0 reserved; of the 13 unreserved whose note before the chord has, 2 play it again (15.4 %).');
+  });
+
+  // A reserved back slot (Task 9): it neither keeps nor picks, so it is counted as reserved and not among the could or
+  // the held, the share read on the slots that could move.
+  it('counts a reserved back slot as reserved, not among the could or the held', () => {
+    const tallies = sweepTallies([{ worldKey: 'fixture', songs: [fixture(clean(), { reserved: [[5]] })] }]);
+    expect(tallies.backs).toEqual({ slots: 15, reserved: 1, could: 12, held: 2 });
+    const printed = formatSweep([{ worldKey: 'fixture', songs: [fixture(clean(), { reserved: [[5]] })] }]).split('\n');
+    expect(printed).toContain('Back slots: 15, 1 reserved; of the 12 unreserved whose note before the chord has, 2 play it again (16.7 %).');
   });
 });
 
