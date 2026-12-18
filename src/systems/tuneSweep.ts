@@ -6,7 +6,7 @@
 // line a section saying what it sings. Read from songOf and songSingers.ts, nothing else: no store, no clock, no
 // BeatClock, no Tone. Built as the chord sweep is (chordSweep.ts); the report is tuneSweepReport.ts's and
 // scripts/sketch/tunes.harness.ts prints it.
-import { pitchClass, plainName } from '../engine/harmonySystem';
+import { frontPcs, pitchClass, plainName, rubsAgainst } from '../engine/harmonySystem';
 import { openSong, setlistSize, songOf, songPlace, stepSong } from '../engine/songForm';
 import type { CastRobot, SongEnv } from '../engine/songForm';
 import {
@@ -135,6 +135,20 @@ export interface TuneSweepSectionRead {
   holds: TuneSweepRead[];
   between: { marked: number; filled: number };
   unsung: { letter: string; chord: number; note: string }[];
+  /** The section's reserved slots (THE_PITCH_WALK §1.9, Task 11): see TuneSweepReserved. */
+  reserved: TuneSweepReserved;
+}
+
+/** How many of a chord's back slots (5 to 7) a song's tune reserves: 0 to 3. */
+export type ReservedCount = 0 | 1 | 2 | 3;
+
+/** A section's reserved slots (THE_PITCH_WALK §1.9, Task 11), read off its chords: each chord's count, in chord order;
+ *  the chords with two reserved notes that rub (each against the chord's other notes, counted once a chord); and the
+ *  reserved notes that are the second colour at one colour (a section at two colours has none). */
+export interface TuneSweepReserved {
+  byChord: ReservedCount[];
+  twoRubs: number;
+  secondColour: number;
 }
 
 /** A section's line: its place, its type, and what it sings (the tune's type and a letter a pass) with its read,
@@ -399,7 +413,32 @@ export function sectionRead(sung: SectionTune, section: TuneSection): TuneSweepS
       }))
   );
 
-  return { holds, between, unsung };
+  return { holds, between, unsung, reserved: reservedOf(section) };
+}
+
+/** The reserved slots of `section`'s chords (TuneSweepReserved). A chord's reserved notes rub when a half step from one
+ *  of the chord's other notes, another reserved note included (rubsAgainst, as chordSweepChecks reads a rub); a reserved note is
+ *  the second colour where the section is voiced at one colour and the note is the recipe's second colour there
+ *  (frontPcs at two colours). Pure. */
+function reservedOf(section: TuneSection): TuneSweepReserved {
+  const { written, chords, colours } = section;
+  const byChord: ReservedCount[] = [];
+  let twoRubs = 0;
+  let secondColour = 0;
+  for (const chord of chords) {
+    const reserved = chord.reserved ?? [];
+    byChord.push(reserved.length as ReservedCount);
+    const pcs = chord.notes.map(pitchClass);
+    const rubbing = reserved.filter((slot) =>
+      rubsAgainst(pcs[slot], pcs.filter((_, other) => other !== slot))
+    );
+    if (rubbing.length >= 2) twoRubs++;
+    if (colours === 1 && reserved.length > 0) {
+      const second = frontPcs(chord.role, written.key, 2)[4];
+      secondColour += reserved.filter((slot) => pcs[slot] === second).length;
+    }
+  }
+  return { byChord, twoRubs, secondColour };
 }
 
 /** The spells laySingers is asked for: only which singers a section lays is read, never when they leave. */

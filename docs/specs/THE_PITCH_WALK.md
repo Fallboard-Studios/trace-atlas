@@ -295,8 +295,9 @@ The rule in one line (Q1, his): **a chord's back slots play the notes its song's
 picked as today.**
 
 - **What a chord needs.** `tuneNeeds(tune, written, colours, letters)` (new, `tuneMaker.ts`): for each chord of
-  `written`, the pitch classes the ideas named by `letters` sound on it (their notes and both landings) that are not
-  among the chord's front tones at `colours` (the recipe's five at two, four at one), in order up from the root. Every
+  `written`, the pitch classes the ideas named by `letters` sound on it (their core notes, and each between note's
+  step-scale note) that are not among the chord's front tones at `colours` (the recipe's five at two, four at one), in
+  order up from the root. The landings are core tones, always front, so they never add a need. Every
   one is a note of the chord's step scale (§1.3), and there are at most three: a step scale has seven notes, the front
   holds four of them at the least, and a sus's six less four is two. So the three back slots always hold them.
 - **`voiceChord(role, key, colours, before?, order?, back?, reserve?)`:** `reserve` is the chord's needs. `backSlots`
@@ -307,7 +308,11 @@ picked as today.**
   on a borrowed one, the plain name where that is not clean) and marked `false` in `tones`, as a passing tone is, so
   the chairs' ladder and the pitch step pass it by; **the second colour on a chord at one colour**, a recipe tone the
   front leaves out, keeps the recipe's spelling and is marked `false` too (Q4, his), so a chord at one colour still has
-  four chord tones. No order moves a reserved slot; `reserve` empty or absent is today's chord exactly.
+  four chord tones. No order moves a reserved slot; `reserve` empty or absent is today's chord exactly. **The chord
+  names its reserved slots:** `BuiltChord.reserved?: readonly number[]` (`src/types/song.ts`), the back slots (5 to 7)
+  laid from `reserve`, present only when one was; plain JSON, never stored. The chord sweep's rows, its `back` and
+  `passing` checks and its tally, the tune sweep's `reserved` tally and the grid tests that re-voice a chord read it
+  instead of writing the tunes again.
 - **Through the builders.** `chordOf(role, key, colours, before?, draws?, back?, reserve?)` and
   `chordsOf(written, colours, draws?, backs?, reserves?)` in `songWalks.ts` hand each chord its needs by its place in
   the progression; the cycle (`chordsOf`: led from the last, round until the first settles) is unchanged, the reserved
@@ -336,6 +341,20 @@ picked as today.**
   (its slot is reserved) and the sweep's between tally reads 100 %; after `walk`, the sweep's `slot` check (a written
   note its chord does not hold, left unsung) reads none over every world, which is the proof that every step is
   singable, and the `reserved` tally says what it cost.
+
+- **A place with fewer step notes (ruled 2026-12-18).** Where a between place's two notes have no step-scale note strictly
+  between them, the between note is not marked: the note before keeps its full length and is held through the place, so
+  the tune's rhythm holds and the place is syncopated, the held note sounding where the missing note would have. No
+  between note is then left without a pitch to sing, so the reserve has nothing to fill there. The rhythm's draw is
+  taken at every place, as before. This moves the tunes at those places only, and the sweep's between tally reads
+  every marked between note filled.
+- **A pick does not rub a reserve (ruled 2026-12-18).** A passing tone picked into a back slot that is a half step from a
+  reserved note is not picked: the reserve's note is read against the picks as well as the front, so two reserved notes
+  may still rub each other (Q3) but a pick never rubs a reserve. A chord with no reserve is as before.
+- **An intro on a walk that is not the tune's (ruled 2026-12-18).** An intro that plays its song's chorus takes the
+  chorus's tune's needs only where its written key and roles are the tune's; a pin that rewrites the chorus's tune
+  leaves the intro's walk as it was, and the intro takes no reserve (`sectionNeeds` returns nothing). The count rule
+  (§1.6's "a section whose chords are not as many as its tune's") is the floor of that rule, not the whole of it.
 
 ### 1.7 Reading the tune, in bars, developed
 
@@ -434,6 +453,7 @@ src/
 │   ├── tuneMaker.test.ts              RED first for each rule                                            (both)
 │   └── tuneBars.ts                    readOn on degrees, the between branch struck; development without
 │                                      the between change; octaveShift on the one window                  (walk)
+├── types/song.ts                      BuiltChord.reserved?: the back slots laid from the reserve         (reserve)
 ├── systems/
 │   ├── chordSweepChecks.ts            `back` and `passing` learn the reserved slot                        (reserve)
 │   ├── chordSweep*.ts                 a `reserved` reason and tally on the back slots                    (reserve)
@@ -441,7 +461,7 @@ src/
 │   │                                  the kinds, swap, reserved and unsung tallies                       (both)
 │   ├── tuneSweepReport.ts             the new lines                                                      (both)
 │   └── tuneSweep.test.ts              the checks on fixtures                                             (both)
-scripts/sketch/tunes.harness.ts        prints the new tallies; the cost lines as today                    (both)
+scripts/sketch/tunes.harness.ts        prints the new tallies; the cost's tune rows time tunesFor cold    (both)
 docs/
 ├── reference/TUNE_SHEET.md            rewritten: words, rules, numbers, strikes, reading the sweep         (walk)
 ├── MELODY_SYSTEM.md                   "The tune": an idea, B, read on a section's chords                  (walk)

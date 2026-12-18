@@ -25,12 +25,13 @@ export const SWEEP_BPM = 100;
 /** Why a slot of a chord's eight holds its note (§1.15, Task 28): the recipe tone it plays (harmonySystem's
  *  chordTones), the root in slot 0 the bass, slot 4 the third (or fourth) again where it repeats slot 2's tone; a
  *  slot marked false playing a note of its chord's scale off its recipe a passing tone (Task 38b), and a slot playing
- *  none of its chord's tones off the chord. */
-export type SlotReason = 'bass' | ToneName | 'third again' | 'fourth again' | 'off the chord' | 'passing tone';
+ *  none of its chord's tones off the chord. A slot a song's tune reserves (THE_PITCH_WALK §1.6) is `reserved`, whatever
+ *  its note. */
+export type SlotReason = 'bass' | ToneName | 'third again' | 'fourth again' | 'off the chord' | 'passing tone' | 'reserved';
 
 /** One chord of a section: its place in the section, its role, its name, its eight notes with each slot's chord-tone
- *  mark and reason, the order its front slots are laid in (CHORD_GRAMMAR §1.16), and the move it came from ('first
- *  pick' or 'vi7 → IV'). */
+ *  mark and reason, the order its front slots are laid in (CHORD_GRAMMAR §1.16), the move it came from ('first
+ *  pick' or 'vi7 → IV'), and the back slots a song's tune reserved (THE_PITCH_WALK §1.6), when it has any. */
 export interface SweepChord {
   place: number;
   role: string;
@@ -40,6 +41,7 @@ export interface SweepChord {
   order: number[];
   reasons: SlotReason[];
   from: string;
+  reserved?: number[];
 }
 
 /** One section of a song as the sweep reads it: its type, its label (`verse in A · I ii7 V I`; a connector that
@@ -97,11 +99,11 @@ export function recipeOf(role: string, key: KeyName): ChordTone[] {
  * fourth) that slot 2 plays is that tone again, the one-colour voicing. A slot marked false is a passing tone where it
  * plays a note of the scale its chord passes on (passingScale: the key's on a diatonic chord, its own on a borrowed
  * one; Task 38c) that is none of its recipe tones (Task 38b), else read as any other slot; a slot playing none of the
- * tones, or any slot of a role the table lacks, is off the chord. Read off the notes, not from the voicing, so it names
- * what is played. Pure.
+ * tones, or any slot of a role the table lacks, is off the chord. A reserved slot (THE_PITCH_WALK §1.6) is `reserved`
+ * whatever its note, read first. Read off the notes, not from the voicing, so it names what is played. Pure.
  */
 export function slotReasons(
-  chord: Pick<SweepChord, 'role' | 'notes'> & { tones?: readonly boolean[] },
+  chord: Pick<SweepChord, 'role' | 'notes'> & { tones?: readonly boolean[]; reserved?: readonly number[] },
   key: KeyName
 ): SlotReason[] {
   const recipe = recipeOf(chord.role, key);
@@ -110,6 +112,7 @@ export function slotReasons(
   const scale = role ? passingScale(role.quality, concrete(chord.role, key).root, key) : [];
   const passing = (slot: number) => scale.includes(pitchClass(chord.notes[slot])) && !toneAt(slot);
   return chord.notes.map((_, slot): SlotReason => {
+    if (chord.reserved?.includes(slot)) return 'reserved';
     if (chord.tones && !chord.tones[slot] && passing(slot)) return 'passing tone';
     const tone = toneAt(slot);
     if (!tone) return 'off the chord';
@@ -162,6 +165,7 @@ export function sweepSong(worldKey: string, songIndex: number, bands?: SongBands
           order: [...chord.order],
           reasons: slotReasons(chord, keyAt(section, place)),
           from: chord.from,
+          ...(chord.reserved ? { reserved: [...chord.reserved] } : {}),
         })),
       };
     }),

@@ -1,0 +1,40 @@
+Tab,Sub-tab,Label today,Proposed label,Kind of sound (colour),View,Basic page order,Featured today,Note
+Levels,Mix,Volume,Volume,Loudness,Basic,2,TRUE,
+Levels,Mix,Monitor Mode,"Listen (Normal, Mute, Solo, Spotlight)",Loudness,Basic,1,FALSE,"Today Auto/Mute/Solo/Highlight; ""Auto"" clashes with Pan Auto"
+Levels,Mix,Dynamics,Dynamics,Loudness,Advanced,,FALSE,
+Levels,Mix,Pan,Pan,Loudness,Advanced,,FALSE,Auto pan already follows the robot
+Levels,Mix,Auto (tracking),Follow robot,Loudness,Advanced,,FALSE,
+Levels,Sends,Reverb,Reverb,Space,Basic,8,FALSE,Links to Mix > Rooms > Reverb
+Levels,Sends,Delay,Echo,Space,Basic,9,FALSE,Links to Mix > Rooms > Delay
+Levels,Sends,Grit,Grit,Grit,Advanced,,FALSE,
+Levels,Sends,Shimmer,Shimmer,Movement,Advanced,,FALSE,
+Levels,Sends,Double,Double,Movement,Advanced,,FALSE,
+Composition,Rhythm & Melody,Note Density,How busy,Notes and time,Basic,5,,Dimmed while a chair or singer
+Composition,Rhythm & Melody,Phrase Length,Phrase length,Notes and time,Advanced,,,
+Composition,Rhythm & Melody,Pitch Repeat Chance,Repeat notes,Notes and time,Advanced,,,
+Composition,Rhythm & Melody,Note Variance,Note choice,Notes and time,Advanced,,,
+Composition,Details,Rests,Rests,Notes and time,Advanced,,,
+Composition,Details,Accents,Accents,Notes and time,Advanced,,,
+Composition,Details,Octave Min,Lowest octave,Notes and time,Basic,6,,Shown as one range with Highest
+Composition,Details,Octave Max,Highest octave,Notes and time,Basic,7,,
+Envelope,Contour,Attack,Fade in,Tone,Basic,10,,
+Envelope,Contour,Decay,Decay,Tone,Advanced,,,
+Envelope,Contour,Sustain,Sustain,Tone,Advanced,,,
+Envelope,Contour,Release,Tail,Tone,Basic,11,,
+Envelope,Character,Portamento,Glide,Tone,Advanced,,,
+Envelope,Character,Attack Shape,Fade-in curve,Tone,Advanced,,,
+Envelope,Character,Release Shape,Tail curve,Tone,Advanced,,,
+Source,Oscillator (various),Type,Wave,Tone,Basic (Oscillator 1 only),3,FALSE,Oscillator 2 and 3 types are Advanced
+Source,Oscillator (various),Gain,Gain,Tone,Advanced,,TRUE,
+Source,Oscillator (various),Gain LFO Lane,Gain movement lane,Movement,Advanced,,FALSE,
+Source,Oscillator (various),Gain LFO Depth,Gain movement depth,Movement,Advanced,,FALSE,
+Source,Oscillator (various),Detune,Detune,Tone,Advanced,,TRUE,
+Source,Oscillator (various),Detune LFO Lane,Detune movement lane,Movement,Advanced,,FALSE,
+Source,Oscillator (various),Detune LFO Depth,Detune movement depth,Movement,Advanced,,FALSE,
+Source,Oscillator (various),Phase,Phase,Tone,Advanced,,FALSE,
+Source,Oscillator (various),Interval,Interval,Tone,Advanced,,FALSE,
+Source,Filter,Cutoff,Brightness,Tone,Basic,4,TRUE,Robot filter cutoff
+Source,Filter,Cutoff LFO Lane,Cutoff movement lane,Movement,Advanced,,FALSE,
+Source,Filter,Cutoff LFO Depth,Cutoff movement depth,Movement,Advanced,,FALSE,
+Source,Filter,Resonance,Resonance,Tone,Advanced,,FALSE,
+Source,Filter,Type,Type,Tone,Advanced,,FALSE,

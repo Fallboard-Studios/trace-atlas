@@ -42,7 +42,7 @@ const SHARP_KEYS: readonly KeyName[] = ['G', 'D', 'A', 'E', 'B'];
 export const PLAIN_SHARPS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
 export const PLAIN_FLATS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
 
-const mod12 = (n: number) => ((n % 12) + 12) % 12;
+export const mod12 = (n: number) => ((n % 12) + 12) % 12;
 const mod7 = (n: number) => ((n % 7) + 7) % 7;
 
 /** Pitch class `pc`'s plain name on `key`'s side: sharps in G, D, A, E and B, flats in the rest and C. */
@@ -180,6 +180,8 @@ interface Front {
   classes: readonly number[];
   /** The colours it plays, its passing tones in order up from the root, then its root, fifth and third (or fourth). */
   groups: readonly (readonly BackNote[])[];
+  /** The recipe's second colour as spelt, which a chord at one colour leaves out of its front; a reserve may lay it. */
+  second: { name: string; pc: number };
 }
 
 /** Each chord's front by role, key and colours, spelt once (a song's cycles lead the same chords round several times;
@@ -207,6 +209,10 @@ export function passingScale(quality: Quality, rootPc: number, key: KeyName): nu
   return MAJOR_SCALE.map((step) => mod12(keyPc + step)).sort((a, b) => mod12(a - rootPc) - mod12(b - rootPc));
 }
 
+/** Whether `pc` is a half step from a note of `played`. */
+export const rubsAgainst = (pc: number, played: readonly number[]) =>
+  played.some((other) => mod12(other - pc) === 1 || mod12(pc - other) === 1);
+
 /**
  * The passing tones of a `quality` chord on `rootPc` in `key` whose own notes, at its colours, are `played` (docs/specs/
  * CHORD_GRAMMAR.md §1.9; plan Tasks 38b and 38c, Crawford 2026-12-09): the notes of the scale it passes on
@@ -229,9 +235,15 @@ function passingOf(quality: Quality, rootPc: number, rootLetter: number, played:
       const steps = diatonic ? mod7(degreeIn(pc, keyPc) - degreeIn(rootPc, keyPc)) : INTERVAL_STEPS[mod12(pc - rootPc)];
       const spelt = nameAt(rootLetter, steps, pc);
       const name = isClean([spelt]) ? spelt : plainName(pc, key);
-      const rubs = played.some((other) => mod12(other - pc) === 1 || mod12(pc - other) === 1);
-      return { name, pc, passing: true, rubs };
+      return { name, pc, passing: true, rubs: rubsAgainst(pc, played) };
     });
+}
+
+/** The front tones' pitch classes of `role` in `key` at `colours` (voiceChord's front): the recipe's first five at two
+ *  colours, its first four at one (the fifth slot repeats the third there). In recipe order. */
+export function frontPcs(role: string, key: KeyName, colours: 1 | 2): number[] {
+  const { classes } = frontOf(role, key, colours);
+  return colours === 2 ? [...classes] : classes.slice(0, 4);
 }
 
 /** `role` in `key` at `colours` by its recipe (voiceChord): its name and its five front slots, the root, the fifth,
@@ -252,7 +264,13 @@ function frontOf(role: string, key: KeyName, colours: 1 | 2): Front {
   const own = (slots: readonly number[]): BackNote[] => slots.map((slot) => ({ name: front[slot], pc: classes[slot], passing: false, rubs: false }));
   const passing = passingOf(r.quality, root, LETTERS.indexOf(bass[0] as (typeof LETTERS)[number]), classes, key);
   const groups = [own(colours === 2 ? [3, 4] : [3]), passing, own([0, 1, 2])];
-  const voiced = { name: `${bass}${QUALITY_SUFFIX[r.quality]}`, front, classes, groups };
+  const voiced = {
+    name: `${bass}${QUALITY_SUFFIX[r.quality]}`,
+    front,
+    classes,
+    groups,
+    second: { name: second, pc: pitchClass(second) },
+  };
   FRONTS.set(id, voiced);
   return voiced;
 }
@@ -268,6 +286,32 @@ const NO_DRAWS: BackDraws = [
   [1, 0],
 ];
 
+/** The back slots a chord has: the most notes a reserve may lay. */
+const RESERVED_MAX = 3;
+
+/**
+ * The notes a chord's `reserve` lays into its back slots (docs/specs/THE_PITCH_WALK.md §1.6; plan Task 1), in the
+ * reserve's order, none twice and none a front tone at the chord's colours; a reserve of more than three such notes
+ * throws, since a chord has three back slots and the tune's needs never come to more. Each is marked a passing tone
+ * (so false in `tones`) and takes its name from the chord's passing tone where it is one (passingOf's spelling), else
+ * from the recipe's spelling of the second colour a chord at one colour leaves out. Throws on a note that is neither:
+ * the tune needs only notes of the chord's step scale.
+ */
+function reservedOf(voiced: Front, reserve: readonly number[]): BackNote[] {
+  const fresh = [...new Set(reserve.map(mod12))].filter((pc) => !voiced.classes.includes(pc));
+  if (fresh.length > RESERVED_MAX)
+    throw new Error(
+      `voiceChord: reserve of more than three notes the front lacks for ${voiced.name}`
+    );
+  return fresh.map((pc) => {
+    const passing = voiced.groups[1].find((note) => note.pc === pc);
+    if (passing) return passing;
+    if (pc === voiced.second.pc)
+      return { name: voiced.second.name, pc, passing: true, rubs: rubsAgainst(pc, voiced.classes) };
+    throw new Error(`voiceChord: reserve ${pc} is no note of ${voiced.name} a back slot may play`);
+  });
+}
+
 /**
  * Slots 5 to 7 of `voiced` on `back` (docs/specs/CHORD_GRAMMAR.md §1.9; plan Tasks 38a and 38b, Crawford 2026-12-09).
  * Kept first, slot by slot: a slot whose keep draw is under BACK_KEPT_ODDS keeps the note `before` held there where the
@@ -276,25 +320,47 @@ const NO_DRAWS: BackDraws = [
  * its passing tones, its root, fifth and third) with a note no back slot holds and, once a passing tone that rubs is
  * in, none that rubs ("up to one half step rub is fine per chord"): of the group's notes left, the one its pick draw
  * lands on, an even pick. No note twice; a chord's own four or five notes never run out for three slots.
+ * `reserved` (voiceChord's reserve, laid by reservedOf; docs/specs/THE_PITCH_WALK.md §1.6; plan Task 2) fills slots 5 up
+ * first: a kept note never lands in one, each slot left keeps and picks on its own pair of `back` (the pairs do not
+ * shift), the reserved notes are held (neither kept nor picked again), and a reserved note that rubs is the chord's rub,
+ * so no pick after it rubs; two reserved notes may both rub.
  */
-function backSlots(voiced: Front, before: Pick<BuiltChord, 'notes'> | undefined, back: BackDraws): BackNote[] {
+function backSlots(
+  voiced: Front,
+  before: Pick<BuiltChord, 'notes'> | undefined,
+  back: BackDraws,
+  reserved: readonly BackNote[]
+): BackNote[] {
   const { front, classes, groups } = voiced;
-  const laid: (BackNote | undefined)[] = [undefined, undefined, undefined];
-  const held = new Set<number>();
-  let rubbed = false;
+  const laid: (BackNote | undefined)[] = [reserved[0], reserved[1], reserved[2]];
+  const held = new Set<number>(reserved.map((note) => note.pc));
+  let rubbed = reserved.some((note) => note.rubs);
   const drawsAt = (i: number) => back[i] ?? NO_DRAWS[i];
   if (before) {
     laid.forEach((_, i) => {
       const pc = pitchClass(before.notes[5 + i]);
       const at = classes.indexOf(pc);
-      if (!(drawsAt(i)[0] < BACK_KEPT_ODDS) || at < 0 || held.has(pc)) return;
+      if (i < reserved.length || !(drawsAt(i)[0] < BACK_KEPT_ODDS) || at < 0 || held.has(pc))
+        return;
       laid[i] = { name: front[at], pc, passing: false, rubs: false };
       held.add(pc);
     });
   }
+  // A passing tone that rubs a reserved note is no pick (THE_PITCH_WALK §1.6): the reserve's rub is read against the
+  // back slots' picks too, not only the front's. Nothing changes where no reserve is laid.
+  const rubsReserved = (pc: number) => reserved.some((note) => rubsAgainst(pc, [note.pc]));
   return laid.map((kept, i) => {
     if (kept !== undefined) return kept;
-    const left = groups.map((group) => group.filter((note) => !held.has(note.pc) && !(note.rubs && rubbed))).find((group) => group.length > 0)!;
+    const left = groups
+      .map((group) =>
+        group.filter(
+          (note) =>
+            !held.has(note.pc) && !(note.rubs && rubbed) && !(note.passing && rubsReserved(note.pc))
+        )
+      )
+      .find((group) => group.length > 0);
+    // No candidate left is a broken invariant (the pick must find a note); named here rather than read as undefined.
+    if (!left) throw new Error('voiceChord: no back note left to pick that rubs no reserved note');
     const note = left[Math.min(left.length - 1, Math.floor(drawsAt(i)[1] * left.length))];
     held.add(note.pc);
     rubbed ||= note.rubs;
@@ -318,7 +384,10 @@ const RECIPE_ORDER: readonly number[] = [0, 1, 2, 3, 4];
  * they are read off the front's tones, not its slots. All five tones are spelt together by spellChord, so a chord's
  * spelling and name hold at either number of colours, and a back slot takes its tone's name. A passing tone is marked
  * false in `tones`, so the chairs' ladder and the pitch step pass it by; every other slot is a
- * chord tone. `from` is the caller's (the walk names the move). Throws on a role the table lacks. Pure.
+ * chord tone. `reserve` (docs/specs/THE_PITCH_WALK.md §1.6; plan Task 1) is the pitch classes the chord's song's tune
+ * needs of it: those that are not front tones are laid first into slots 5, 6 and 7 in order (reservedOf), marked false
+ * as a passing tone is, and the chord's `reserved` names the slots so laid; no `order` moves one, and an empty or absent
+ * `reserve` is the chord with no `reserved` key. `from` is the caller's (the walk names the move). Throws on a role the table lacks. Pure.
  */
 export function voiceChord(
   role: string,
@@ -327,9 +396,11 @@ export function voiceChord(
   before?: Pick<BuiltChord, 'notes'>,
   order: readonly number[] = RECIPE_ORDER,
   back: BackDraws = NO_DRAWS,
+  reserve: readonly number[] = []
 ): Omit<BuiltChord, 'from'> {
   const voiced = frontOf(role, key, colours);
-  const [five, six, seven] = backSlots(voiced, before, back);
+  const reserved = reservedOf(voiced, reserve);
+  const [five, six, seven] = backSlots(voiced, before, back, reserved);
   const [a, b, c, d, e] = order.map((slot) => voiced.front[slot]);
   return {
     role,
@@ -337,6 +408,7 @@ export function voiceChord(
     notes: [a, b, c, d, e, five.name, six.name, seven.name],
     tones: [true, true, true, true, true, !five.passing, !six.passing, !seven.passing],
     order: [...order],
+    ...(reserved.length > 0 && { reserved: reserved.map((_, i) => 5 + i) }),
   };
 }
 

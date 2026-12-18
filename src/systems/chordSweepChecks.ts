@@ -12,6 +12,7 @@ import {
   PLAIN_FLATS,
   PLAIN_SHARPS,
   QUALITY_SUFFIX,
+  rubsAgainst,
   TAKEN_OUT,
   type ChordTone,
 } from '../engine/harmonySystem';
@@ -355,16 +356,15 @@ function backFault(sections: readonly SweepSection[], s: number, c: number): Cho
   const { played, left } = frontColoursOf(chord, recipeOf(placed.role, placed.key));
   if (left.length === 0) return undefined;
   const behind = chordBeforeIn(sections, s, c);
-  const picked = [5, 6, 7].filter((slot) => !played.includes(pitchClass(chord.notes[slot])) && !heldOver(chord, behind, slot));
+  const reserved = chord.reserved ?? [];
+  const picked = [5, 6, 7].filter(
+    (slot) => !reserved.includes(slot) && !played.includes(pitchClass(chord.notes[slot])) && !heldOver(chord, behind, slot)
+  );
   if (picked.length === 0) return undefined;
   const named = (pc: number) => chord.notes.find((note) => pitchClass(note) === pc);
   const slots = picked.map((slot) => `slot ${slot} ${chord.notes[slot]}`).join(', ');
   return { chord: c, check: 'back', detail: `${slots} picked, the colour ${left.map(named).join(' ')} left out` };
 }
-
-/** Whether `pc` is a half step from a class of `others` other than its own. */
-const rubsOn = (pc: number, others: readonly number[]): boolean =>
-  others.some((other) => (other - pc + 12) % 12 === 1 || (pc - other + 12) % 12 === 1);
 
 /** `pc`'s plain name (harmonySystem's) on the side of `chord`'s row: flats where it holds one, else sharps. A passing
  *  tone a row does not hold is named so. */
@@ -395,21 +395,27 @@ function passingFault(sections: readonly SweepSection[], s: number, c: number): 
   const named = (slots: readonly number[]) => slots.map((slot) => chord.notes[slot]).join(' ');
   const offScale = marked.filter((slot) => !scale.includes(pcs[slot]));
   if (offScale.length > 0) wrong.push(`off the scale ${chord.name} passes on in ${placed.key}: ${named(offScale)}`);
-  const chordTone = marked.filter((slot) => own.includes(pcs[slot]));
+  const reserved = chord.reserved ?? [];
+  const chordTone = marked.filter((slot) => own.includes(pcs[slot]) && !reserved.includes(slot));
   if (chordTone.length > 0) wrong.push(`${chord.name}'s own tones marked passing: ${named(chordTone)}`);
   const takenOut = marked.filter((slot) => out.includes(pcs[slot]));
   if (takenOut.length > 0) wrong.push(`the note ${chord.name} takes out: ${named(takenOut)}`);
-  const rubbing = marked.filter((slot) => rubsOn(pcs[slot], pcs));
-  if (rubbing.length > 1) wrong.push(`passing tones that rub, more than one: ${named(rubbing)}`);
+  // A reserved passing tone that rubs lets no other marked one rub; where none does, one other may.
+  const rubbing = marked.filter((slot) => rubsAgainst(pcs[slot], pcs));
+  const reservedRubs = rubbing.filter((slot) => reserved.includes(slot));
+  const freeRubs = rubbing.length - reservedRubs.length;
+  if (reservedRubs.length > 0 ? freeRubs > 0 : freeRubs > 1) wrong.push(`passing tones that rub, more than one: ${named(rubbing)}`);
   const { left } = frontColoursOf(chord, recipe);
   if (left.length === 0) {
     const behind = chordBeforeIn(sections, s, c);
     const skeleton = own.slice(0, 3);
-    const picked = [5, 6, 7].filter((slot) => chord.tones[slot] !== false && skeleton.includes(pcs[slot]) && !heldOver(chord, behind, slot));
+    const picked = [5, 6, 7].filter(
+      (slot) => chord.tones[slot] !== false && skeleton.includes(pcs[slot]) && !heldOver(chord, behind, slot)
+    );
     const back = pcs.slice(5, 8);
     const could = scale
       .filter((pc) => !own.includes(pc) && !out.includes(pc) && !back.includes(pc))
-      .filter((pc) => !(rubbing.length > 0 && rubsOn(pc, pcs)));
+      .filter((pc) => !(rubbing.length > 0 && rubsAgainst(pc, pcs)));
     if (picked.length > 0 && could.length > 0) {
       const passing = could.map((pc) => plainIn(chord, pc)).join(' ');
       wrong.push(`${picked.map((slot) => `slot ${slot} ${chord.notes[slot]}`).join(', ')} picked, the passing tone ${passing} left out`);

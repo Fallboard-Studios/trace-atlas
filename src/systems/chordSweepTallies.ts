@@ -73,10 +73,12 @@ export interface OrderTally {
   both: number;
 }
 
-/** The back slots (Task 38a): every one counted, those whose note in the chord before the chord has among its own (so
- *  could keep it), and of those the ones that play it. */
+/** The back slots (Task 38a): every one counted, those a tune reserves (Task 9: neither kept nor picked, so left out of
+ *  could and held), those whose note in the chord before the chord has among its own (so could keep it), and of those
+ *  the ones that play it. */
 export interface BackTally {
   slots: number;
+  reserved: number;
   could: number;
   held: number;
 }
@@ -141,7 +143,7 @@ function passingTally(songs: readonly SweepSong[]): PassingTally {
 
 /** The back slots of `songs`, counted (BackTally): each chord's against the chord it was led from (chordBeforeIn). */
 function backTally(songs: readonly SweepSong[]): BackTally {
-  const backs: BackTally = { slots: 0, could: 0, held: 0 };
+  const backs: BackTally = { slots: 0, reserved: 0, could: 0, held: 0 };
   for (const { sections } of songs) {
     sections.forEach((section, s) => {
       section.chords.forEach((chord, c) => {
@@ -150,6 +152,10 @@ function backTally(songs: readonly SweepSong[]): BackTally {
         for (const slot of [5, 6, 7]) {
           if (chord.notes[slot] === undefined) continue;
           backs.slots += 1;
+          if (chord.reserved?.includes(slot)) {
+            backs.reserved += 1;
+            continue;
+          }
           if (behind.notes[slot] === undefined || !own.includes(pitchClass(behind.notes[slot]))) continue;
           backs.could += 1;
           if (heldOver(chord, behind, slot)) backs.held += 1;

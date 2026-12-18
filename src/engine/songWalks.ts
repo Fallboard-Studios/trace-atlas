@@ -262,7 +262,9 @@ export interface DialReading {
  * `before`'s role (`vi7 → IV`), or 'first pick' with none. On `draws`, its pair from its section's order stream
  * (§1.16, orderDraws), its front is laid in the order slotOrder picks from them and from `before`'s notes; with none,
  * the recipe's. On `back`, its set from the section's back stream (§1.9, backDraws), its back slots keep `before`'s
- * notes where they can and pick the rest; with none, or with `before`'s role alone, nothing is kept.
+ * notes where they can and pick the rest; with none, or with `before`'s role alone, nothing is kept. On `reserve`,
+ * the pitch classes the song's tune needs of it, laid first in its back slots (voiceChord; THE_PITCH_WALK §1.6); none
+ * laid.
  */
 export function chordOf(
   role: string,
@@ -271,10 +273,11 @@ export function chordOf(
   before?: Pick<BuiltChord, 'role'> & Partial<Pick<BuiltChord, 'notes'>>,
   draws?: readonly [number, number],
   back?: BackDraws,
+  reserve?: readonly number[]
 ): BuiltChord {
   const led = before?.notes ? { notes: before.notes } : undefined;
   const order = draws ? slotOrder(role, key, colours, draws, SLOT_ORDER_ODDS, led) : undefined;
-  const voiced = voiceChord(role, key, colours, led, order, back);
+  const voiced = voiceChord(role, key, colours, led, order, back, reserve);
   return { ...voiced, from: before ? `${before.role} → ${role}` : 'first pick' };
 }
 
@@ -287,21 +290,52 @@ export function chordOf(
  * the last (at one colour two orders can lay the same notes, the third twice, so its order is the last's pick). A cycle
  * whose keeps or orders keep turning comes back instead to a first it has already been, and never settles: its first
  * chord is voiced as with no chord before (nothing kept; its order and its picks on its draws alone), the rest led from
- * it.
+ * it. `reserves` (THE_PITCH_WALK §1.6) are each chord's reserve by its place, the same in every
+ * round.
  */
-function chordsOf(written: Written, colours: 1 | 2, draws?: WalkedType['orderDraws'], backs?: WalkedType['backDraws']): BuiltChord[] {
+function chordsOf(
+  written: Written,
+  colours: 1 | 2,
+  draws?: WalkedType['orderDraws'],
+  backs?: WalkedType['backDraws'],
+  reserves?: readonly (readonly number[])[]
+): BuiltChord[] {
   const { key, roles } = written;
   const ledFrom = (first: BuiltChord) => {
     const chords = [first];
-    roles.slice(1).forEach((role, i) => chords.push(chordOf(role, key, colours, chords[i], draws?.[i + 1], backs?.[i + 1])));
+    roles
+      .slice(1)
+      .forEach((role, i) =>
+        chords.push(
+          chordOf(role, key, colours, chords[i], draws?.[i + 1], backs?.[i + 1], reserves?.[i + 1])
+        )
+      );
     return chords;
   };
-  const plain = ledFrom(chordOf(roles[0], key, colours, { role: roles[roles.length - 1] }, draws?.[0], backs?.[0]));
+  const plain = ledFrom(
+    chordOf(
+      roles[0],
+      key,
+      colours,
+      { role: roles[roles.length - 1] },
+      draws?.[0],
+      backs?.[0],
+      reserves?.[0]
+    )
+  );
   const been = new Set<string>();
   for (let chords = plain; ; ) {
     const went = chords[0].notes.join(' ');
     been.add(went);
-    const first = chordOf(roles[0], key, colours, chords[chords.length - 1], draws?.[0], backs?.[0]);
+    const first = chordOf(
+      roles[0],
+      key,
+      colours,
+      chords[chords.length - 1],
+      draws?.[0],
+      backs?.[0],
+      reserves?.[0]
+    );
     const back = first.notes.join(' ');
     if (back === went) return [first, ...chords.slice(1)];
     if (been.has(back)) return plain;
@@ -382,13 +416,20 @@ export const joined = (where: SongWhere, sections: readonly SongSection[], force
 /** A section of `type` playing `walked` for `passes` at `at` on the dial (CHORD_GRAMMAR §1.3, §1.6, §1.8, §1.9): its
  *  written progression, its chords at its colours (coloursOf: its band's, plainer on an intro that plays the
  *  chorus's) in the slot orders its draws pick (§1.16), its passes, its dial, band and colours, and the intro's or
- *  outro's marks. */
-export function sectionOf(type: SectionType, walked: WalkedType, passes: number, at: DialReading): SongSection {
+ *  outro's marks. `reserves` (THE_PITCH_WALK §1.6) are each chord's reserve by its place (the tune's needs,
+ *  a section's, not its type's); none, none laid. */
+export function sectionOf(
+  type: SectionType,
+  walked: WalkedType,
+  passes: number,
+  at: DialReading,
+  reserves?: readonly (readonly number[])[]
+): SongSection {
   const colours = coloursOf(walked, at.band);
   return {
     type,
     written: walked.written,
-    chords: chordsOf(walked.written, colours, walked.orderDraws, walked.backDraws),
+    chords: chordsOf(walked.written, colours, walked.orderDraws, walked.backDraws, reserves),
     passes,
     dial: at.dial,
     band: at.band,

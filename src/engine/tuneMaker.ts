@@ -9,7 +9,7 @@
 import alea from 'alea';
 
 import { concrete, pick } from './chordWalk';
-import { chordTones, pitchClass } from './harmonySystem';
+import { chordTones, frontPcs, mod12, passingScale, pitchClass, TAKEN_OUT } from './harmonySystem';
 import {
   TUNE_B_LIFT_RUNGS,
   TUNE_BETWEEN_FROM_SLOTS,
@@ -63,6 +63,90 @@ export function coreTones(role: string, key: KeyName): number[] {
   return chordTones(quality, concrete(role, key).root)
     .slice(0, 4)
     .map((tone) => tone.pc);
+}
+
+/**
+ * The step scale (docs/specs/THE_PITCH_WALK.md §1.3): the notes a chord's line moves on, as pitch classes in order up
+ * from the root. The chord's `passingScale` (the key's where the chord is diatonic, its own where borrowed) less
+ * `TAKEN_OUT` for its quality: seven notes on every chord but a sus, six on a sus (no major third over `Isus`). It holds
+ * the chord's five recipe tones and so its four core tones. A role the table lacks is a caller's error.
+ */
+export function stepScale(role: string, key: KeyName): number[] {
+  const quality = roleOf(role)?.quality;
+  if (!quality) throw new Error(`stepScale: no role ${role}`);
+  const root = concrete(role, key).root;
+  const out = (TAKEN_OUT[quality] ?? []).map((step) => (root + step) % 12);
+  return passingScale(quality, root, key).filter((pc) => !out.includes(pc));
+}
+
+/**
+ * What a chord needs (docs/specs/THE_PITCH_WALK.md §1.6): for each chord of `written`, the pitch classes the ideas named
+ * by `letters` sound on it (their core notes, both landings, and each between note's step-scale note) that are not among
+ * the chord's front tones at `colours`, in order up from the root, each once. A between note's note is the step-scale
+ * note strictly between its two neighbours nearest their middle, a tie to the one nearer the note after; no note there,
+ * no need.
+ */
+export function tuneNeeds(
+  tune: Tune,
+  written: Written,
+  colours: 1 | 2,
+  letters: readonly ('A' | 'B')[]
+): number[][] {
+  const cores = coresOf(written);
+  const needed = written.roles.map(() => new Set<number>());
+  for (const letter of letters) {
+    const idea = tune[letter];
+    for (const note of sounded(idea)) {
+      needed[note.chord].add(mod12(heightOf(note, cores[note.chord])));
+    }
+    idea.notes.forEach((note, i) => {
+      if (note.tone) return;
+      const pc = betweenPc(
+        written,
+        cores,
+        note,
+        idea.notes[i - 1],
+        idea.notes[i + 1] ?? idea.landing.home
+      );
+      if (pc !== undefined) needed[note.chord].add(pc);
+    });
+  }
+  return needed.map((set, chord) => {
+    const root = cores[chord][0];
+    const front = frontPcs(written.roles[chord], written.key, colours);
+    return [...set]
+      .filter((pc) => !front.includes(pc))
+      .sort((a, b) => mod12(a - root) - mod12(b - root));
+  });
+}
+
+/**
+ * The pitch class a between note needs (tuneNeeds): the step-scale note of its chord strictly between its two
+ * neighbours' heights nearest their middle, a tie to the one nearer `after`. Undefined where there is none, or a
+ * neighbour is itself a between note.
+ */
+function betweenPc(
+  written: Written,
+  cores: readonly (readonly number[])[],
+  note: TuneNote,
+  before: TuneNote | undefined,
+  after: TuneNote
+): number | undefined {
+  if (!before?.tone || !after.tone) return undefined;
+  const from = heightOf(before, cores[before.chord]);
+  const to = heightOf(after, cores[after.chord]);
+  const scale = stepScale(written.roles[note.chord], written.key);
+  const lo = Math.min(from, to);
+  const hi = Math.max(from, to);
+  const between: number[] = [];
+  for (let h = lo + 1; h < hi; h++) if (scale.includes(mod12(h))) between.push(h);
+  if (between.length === 0) return undefined;
+  const middle = from + to;
+  between.sort(
+    (a, b) =>
+      Math.abs(2 * a - middle) - Math.abs(2 * b - middle) || Math.abs(a - to) - Math.abs(b - to)
+  );
+  return mod12(between[0]);
 }
 
 /** Each chord's core tones in `written` (coreTones), in order: a note on paper reads its height on
@@ -406,6 +490,7 @@ export interface Idea {
  * to a between note, which has no tone on paper. One draw at each place, whether it marks or not.
  */
 function markBetween(
+  written: Written,
   body: readonly TuneNote[],
   cores: readonly (readonly number[])[],
   rand: () => number
@@ -417,7 +502,14 @@ function markBetween(
       note.slots >= TUNE_BETWEEN_FROM_SLOTS &&
       Math.abs(heightOf(next, cores[next.chord]) - heightOf(note, cores[note.chord])) >=
         TUNE_BETWEEN_GAP_MIN;
-    if (!place || rand() >= TUNE_BETWEEN_ODDS) return [note];
+    // A place with no step-scale note between its two notes has no pitch for a between note to sing: none is marked
+    // (THE_PITCH_WALK §1.6, the switch). The draw is taken at every place, marked or not, so the stream does not move.
+    if (
+      !place ||
+      rand() >= TUNE_BETWEEN_ODDS ||
+      betweenPc(written, cores, note, note, next) === undefined
+    )
+      return [note];
     const slots = note.slots - 2;
     return [
       { ...note, slots },
@@ -442,7 +534,7 @@ function tryIdea(
     body.length > 0
       ? heightOf(body[0], cores[0])
       : (from ?? cores[0][START_PLACES[oddsIndex(TUNE_START_ODDS, rand())]]);
-  const notes = markBetween(body, cores, rand);
+  const notes = markBetween(written, body, cores, rand);
   const before = body.length > 0 ? heightOf(body.at(-1)!, cores[body.at(-1)!.chord]) : first;
   return { cell, notes, landing: landingsOf(written, before, first, cap) };
 }

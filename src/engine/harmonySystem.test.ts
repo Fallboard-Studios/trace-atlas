@@ -1093,3 +1093,167 @@ const SUFFIXES: Record<Quality, string> = {
   dominant7b9: '7b9',
   sus: 'sus',
 };
+
+// The tune's say in a back slot (docs/specs/THE_PITCH_WALK.md §1.6; plan Task 1): `reserve`, the pitch classes a chord's
+// tune needs of it, are laid first into slots 5, 6 and 7 in order, spelt as a passing tone is and marked false, and the
+// chord says which slots they filled. The slots left are picked as before.
+describe('voiceChord: the reserve (THE_PITCH_WALK Task 1)', () => {
+  const NO_BEFORE = undefined;
+  const NO_ORDER = undefined;
+  const NO_BACK = undefined;
+
+  it('lays a reserved B in slot 5, marked false, and picks the colours left after it', () => {
+    const chord = voiceChord('I', 'C', 2, NO_BEFORE, NO_ORDER, NO_BACK, [11]);
+    expect(chord.notes).toEqual(['C', 'G', 'E', 'D', 'A', 'B', 'D', 'A']);
+    expect(chord.tones).toEqual([true, true, true, true, true, false, true, true]);
+    expect(chord.reserved).toEqual([5]);
+  });
+
+  it('lays a reserve of three, a front tone among them ignored, in order into slots 5 and 6, and picks slot 7', () => {
+    // F, A, B on I in C at two: A is a front tone. F then B, then the first colour left.
+    const chord = voiceChord('I', 'C', 2, NO_BEFORE, NO_ORDER, NO_BACK, [5, 9, 11]);
+    expect(chord.notes.slice(5)).toEqual(['F', 'B', 'D']);
+    expect(chord.tones.slice(5)).toEqual([false, false, true]);
+    expect(chord.reserved).toEqual([5, 6]);
+  });
+
+  it('fills all three slots from three notes the front lacks, and picks nothing', () => {
+    // I in C at one colour plays C G E D E: F, A and B are all fresh, A its second colour.
+    const chord = voiceChord('I', 'C', 1, NO_BEFORE, NO_ORDER, NO_BACK, [5, 9, 11]);
+    expect(chord.notes.slice(5)).toEqual(['F', 'A', 'B']);
+    expect(chord.tones.slice(5)).toEqual([false, false, false]);
+    expect(chord.reserved).toEqual([5, 6, 7]);
+  });
+
+  it('is today s chord, with no reserved key, on no reserve, an empty one, and one of front tones alone', () => {
+    const today = voiceChord('I', 'C', 2);
+    expect(voiceChord('I', 'C', 2, NO_BEFORE, NO_ORDER, NO_BACK, [])).toEqual(today);
+    expect(voiceChord('I', 'C', 2, NO_BEFORE, NO_ORDER, NO_BACK, [7, 4])).toEqual(today);
+    expect('reserved' in voiceChord('I', 'C', 2, NO_BEFORE, NO_ORDER, NO_BACK, [])).toBe(false);
+    expect('reserved' in voiceChord('I', 'C', 2, NO_BEFORE, NO_ORDER, NO_BACK, [7])).toBe(false);
+    expect('reserved' in today).toBe(false);
+  });
+
+  // The switch (THE_PITCH_WALK Task 10): on the V of Db at one colour, the reserve F (slot 5) rubs the passing tone G♭
+  // a pick would take, so the pick goes elsewhere; no picked passing tone rubs a reserved note.
+  it('picks no passing tone that rubs a reserved note, on any draws', () => {
+    const rand = alea('reserve-rub');
+    const misses: string[] = [];
+    for (let k = 0; k < 300; k++) {
+      // One pair a back slot (keep draw, pick draw), slots 5 to 7.
+      const back: [number, number][] = [0, 1, 2].map(() => [rand(), rand()]);
+      const chord = voiceChord('V', 'Db', 1, undefined, undefined, back, [5]);
+      expect(chord.notes[5]).toBe('F');
+      const rubbing = [6, 7].filter(
+        (slot) => !chord.tones[slot] && Math.abs(pitchClass(chord.notes[slot]) - 5) === 1
+      );
+      if (rubbing.length > 0) misses.push(`draw ${k}: ${chord.notes.slice(5).join(' ')}`);
+    }
+    expect(misses.slice(0, 3)).toEqual([]);
+  });
+
+  it('lays a note once, whatever the reserve repeats', () => {
+    const chord = voiceChord('I', 'C', 2, NO_BEFORE, NO_ORDER, NO_BACK, [11, 11]);
+    expect(chord.notes.slice(5)).toEqual(['B', 'D', 'A']);
+    expect(chord.reserved).toEqual([5]);
+  });
+
+  it('lays the second colour at one colour, which the front leaves out, as the recipe spells it, marked false', () => {
+    // I in C at one colour plays C G E D E; its second colour is A.
+    const chord = voiceChord('I', 'C', 1, NO_BEFORE, NO_ORDER, NO_BACK, [9]);
+    expect(chord.notes).toEqual(['C', 'G', 'E', 'D', 'E', 'A', 'D', 'F']);
+    expect(chord.tones.slice(5)).toEqual([false, true, false]);
+    expect(chord.reserved).toEqual([5]);
+  });
+
+  it('spells the second colour by the recipe, not by the key s plain name: VI in C at one colour lays F#, never Gb', () => {
+    const chord = voiceChord('VI', 'C', 1, NO_BEFORE, NO_ORDER, NO_BACK, [6]);
+    expect(chord.notes[5]).toBe('F#');
+    expect(chord.tones[5]).toBe(false);
+    expect(chord.reserved).toEqual([5]);
+  });
+
+  it('spells a reserved passing tone as passingOf does: a borrowed chord by its interval, a diatonic one by its degree', () => {
+    expect(voiceChord('bVII', 'C', 2, NO_BEFORE, NO_ORDER, NO_BACK, [3]).notes[5]).toBe('Eb');
+    expect(voiceChord('IV', 'C', 2, NO_BEFORE, NO_ORDER, NO_BACK, [11]).notes[5]).toBe('B');
+  });
+
+  it('moves no reserved slot when the front is laid in another order', () => {
+    const plain = voiceChord('I', 'C', 2, NO_BEFORE, NO_ORDER, NO_BACK, [11]);
+    const turned = voiceChord('I', 'C', 2, NO_BEFORE, [1, 0, 2, 3, 4], NO_BACK, [11]);
+    expect(turned.notes.slice(5)).toEqual(plain.notes.slice(5));
+    expect(turned.order).toEqual([1, 0, 2, 3, 4]);
+    expect(turned.reserved).toEqual([5]);
+  });
+
+  it('throws on a reserved note that is no note the chord can play', () => {
+    // Isus in C takes the third out of its scale: E is nothing a back slot may play.
+    expect(() => voiceChord('Isus', 'C', 2, NO_BEFORE, NO_ORDER, NO_BACK, [4])).toThrow(/reserve/);
+  });
+
+  it('throws on a reserve of more than three fresh notes, never dropping the fourth', () => {
+    // I in C at one colour: F, A and B are the three a back slot may play; C sharp is a fourth, and no note of the chord.
+    expect(() => voiceChord('I', 'C', 1, NO_BEFORE, NO_ORDER, NO_BACK, [5, 9, 11, 1])).toThrow(/more than three/);
+    expect(() => voiceChord('I', 'C', 1, NO_BEFORE, NO_ORDER, NO_BACK, [1, 5, 9, 11])).toThrow(/more than three/);
+  });
+
+  it('counts a repeat or a front tone toward no limit: three fresh notes among them still lay', () => {
+    const chord = voiceChord('I', 'C', 1, NO_BEFORE, NO_ORDER, NO_BACK, [5, 5, 0, 9, 7, 11]);
+    expect(chord.notes.slice(5)).toEqual(['F', 'A', 'B']);
+    expect(chord.reserved).toEqual([5, 6, 7]);
+  });
+});
+
+// The keeps and the picks round a reserved slot, and the rub (docs/specs/THE_PITCH_WALK.md §1.6, §3; plan Task 2): a kept
+// note never lands in a reserved slot, the slots left keep and pick each on its own pair of `back` (the pairs do not
+// shift), and a reserved note that rubs is the chord's one rub, so no pick after it rubs; two that rub are both laid.
+describe('voiceChord: the reserve with the keeps, the picks and the rub (THE_PITCH_WALK Task 2)', () => {
+  const NO_ORDER = undefined;
+  /** I in C's front with `back` in its back slots. */
+  const holding = (...back: string[]): { notes: EighthNotes } => ({ notes: ['C', 'G', 'E', 'D', 'A', ...back] as EighthNotes });
+
+  it('lays the reserved B in slot 5 though slot 5 would keep E, then picks A and D as the keeps and picks did before', () => {
+    const draws: BackDraws = [[0.4, 0], [0.9, 0.6], [0.9, 0]];
+    // With no reserve slot 5 keeps E (Task 38a's first test: C G E D A E A D).
+    expect(voiceChord('I', 'C', 2, holding('E', 'C', 'G'), NO_ORDER, draws).notes.slice(5)).toEqual(['E', 'A', 'D']);
+    const chord = voiceChord('I', 'C', 2, holding('E', 'C', 'G'), NO_ORDER, draws, [11]);
+    expect(chord.notes.slice(5)).toEqual(['B', 'A', 'D']);
+    expect(chord.tones.slice(5)).toEqual([false, true, true]);
+    expect(chord.reserved).toEqual([5]);
+  });
+
+  it('keeps slot 6 on its own pair, back[1], with slot 5 reserved: the pairs do not shift', () => {
+    // Slot 6 keeps G on 0.2; slot 7 picks the first colour left on 0.9. Slot 6 on back[0] (0.9) would pick D, slot 7 A.
+    const chord = voiceChord('I', 'C', 2, holding('C', 'G', 'E'), NO_ORDER, [[0.9, 0], [0.2, 0], [0.9, 0]], [11]);
+    expect(chord.notes.slice(5)).toEqual(['B', 'G', 'D']);
+  });
+
+  it('keeps slot 7 on its own pair, back[2], with slot 5 reserved: the pairs do not shift', () => {
+    // Slot 6 picks D on 0.9; slot 7 keeps E on 0.2. Slot 7 on back[1] (0.9) would pick A.
+    const chord = voiceChord('I', 'C', 2, holding('C', 'G', 'E'), NO_ORDER, [[0.9, 0], [0.9, 0], [0.2, 0]], [11]);
+    expect(chord.notes.slice(5)).toEqual(['B', 'D', 'E']);
+  });
+
+  it('keeps nothing into a reserved slot whatever the keep draws, and the reserved notes stay in order', () => {
+    const chord = voiceChord('I', 'C', 1, holding('E', 'C', 'G'), NO_ORDER, [[0, 0], [0, 0], [0, 0]], [5, 9]);
+    expect(chord.notes.slice(5, 7)).toEqual(['F', 'A']);
+    expect(chord.reserved).toEqual([5, 6]);
+    expect(chord.notes[7]).toBe('G');
+  });
+
+  it('counts a reserved rub as the one rub of the chord: I in C at one colour with F reserved picks D then C, never B', () => {
+    // F rubs E. Without it the same draws pick D F C (the passing tone F rubs E and lets no second rub in).
+    expect(voiceChord('I', 'C', 1).notes.slice(5)).toEqual(['D', 'F', 'C']);
+    const chord = voiceChord('I', 'C', 1, undefined, NO_ORDER, undefined, [5]);
+    expect(chord.notes.slice(5)).toEqual(['F', 'D', 'C']);
+    expect(chord.tones.slice(5)).toEqual([false, true, true]);
+    expect(chord.reserved).toEqual([5]);
+  });
+
+  it('lays two reserved notes that both rub, F and B on I in C at one colour, both marked false', () => {
+    const chord = voiceChord('I', 'C', 1, undefined, NO_ORDER, undefined, [5, 11]);
+    expect(chord.notes.slice(5)).toEqual(['F', 'B', 'D']);
+    expect(chord.tones.slice(5)).toEqual([false, false, true]);
+    expect(chord.reserved).toEqual([5, 6]);
+  });
+});

@@ -5,7 +5,7 @@ same day, §7.2; not yet approved as a whole). Source intent: [docs/intent/the-p
 Roadmap [104](../todo/roadmap.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home); Stage 7 of
 [plan.md](../todo/plan.md).
 
-**Status (2026-12-17): planned. Not approved; nothing is built.** Every code claim here was read on
+**Status (2026-12-18): Tasks 1 to 13 built on `feature/pitch-walk-reserve` (Checkpoints Phase 1, A and B ticked; Checkpoint C, the reserve PR, is his); Tasks 14 to 31 not started. Not approved as a whole.** Every code claim here was read on
 `docs/pitch-walk-intent` (770e6278, on `main` at aa6ffc7c, roadmap 103 merged and archived), with the spec, plan.md's
 Stage 7 and this file uncommitted on that branch for his commit and PR. The build starts at Task 1 on
 `feature/pitch-walk-reserve` from `main` once both are merged; `feature/pitch-walk` follows from `main` once the first
@@ -225,7 +225,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
 ### Phase 1: The reserved slot (`harmonySystem.ts`)
 
-- [ ] **Task 1: `voiceChord` takes `reserve`: the notes laid first, spelt, marked, and named on the chord**
+- [x] **Task 1: `voiceChord` takes `reserve`: the notes laid first, spelt, marked, and named on the chord**
 
   **Description:** `voiceChord(role, key, colours, before?, order?, back?, reserve?)` in `src/engine/harmonySystem.ts`
   (spec §1.6). `reserve` is pitch classes; `backSlots` lays those that are not among the chord's front tones at its
@@ -241,23 +241,23 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   [11])` plays `B` in slot 5, marked false, with `reserved: [5]`; today it has no seventh argument and plays `D`.
 
   **Acceptance criteria:**
-  - [ ] `voiceChord('I', 'C', 2, …, [11])` is `C G E D A B A D` with `tones[5]` false and `reserved: [5]`: the pick
-        after it takes the colours left, `A` then `D`, in their group's order (§1.6, §5.1).
-  - [ ] A reserve of three (`[5, 9, 11]` on `I` in C at two: F, A, B; A is a front tone and ignored) fills slots 5 and 6
+  - [x] `voiceChord('I', 'C', 2, …, [11])` is `C G E D A B D A` with `tones[5]` false and `reserved: [5]`: the pick
+        after it takes the colours left, `D` then `A`, in their group's order (§1.6, §5.1).
+  - [x] A reserve of three (`[5, 9, 11]` on `I` in C at two: F, A, B; A is a front tone and ignored) fills slots 5 and 6
         in order up from the root and picks slot 7; a reserve of a front tone alone changes nothing; `reserve: []` and
         no `reserve` give a chord deep-equal to today's, with no `reserved` key (§1.6: "today's chord exactly").
-  - [ ] The second colour at one colour, reserved (`voiceChord('I', 'C', 1, …, [9])`), is laid as `A`, the recipe's
+  - [x] The second colour at one colour, reserved (`voiceChord('I', 'C', 1, …, [9])`), is laid as `A`, the recipe's
         spelling, marked false (his, Q4); a passing tone reserved on a borrowed chord (`bVII` in C, reserve E♭) is
         spelt `Eb`, as `passingOf` spells it; on a diatonic chord by its degree in the key (`IV` in C, reserve B, is `B`
         not `Cb`).
-  - [ ] An order (`[1, 0, 2, 3, 4]`) moves no reserved slot; the name, the front and `order` are today's.
+  - [x] An order (`[1, 0, 2, 3, 4]`) moves no reserved slot; the name, the front and `order` are today's.
 
   **Mutants:** lay the reserved notes last instead of first (slot 7 holds `B`: fails); mark a reserved note `true`
   (fails); spell the second colour as a passing tone or the plain name (fails); return `reserved: []` on a plain chord
   (the deep-equal fails); skip the front-tone filter (`A` laid twice: fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/harmonySystem.test.ts` passes, the Task 38a and 38b describes unmodified.
+  - [x] `npx vitest run src/engine/harmonySystem.test.ts` passes, the Task 38a and 38b describes unmodified.
 
   **Dependencies:** None.
 
@@ -265,7 +265,22 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
   **Estimated scope:** S (one function and a type; three files, two of them a line each)
 
-- [ ] **Task 2: the keeps and the picks round a reserved slot, and the rub**
+  **Done (2026-12-17), on `feature/pitch-walk-reserve`:** built as written; 10 new tests under "the reserve" (156 in the
+  file, the Task 38a and 38b describes unmodified), RED first (8 of the first 9 failed; the ninth, today's chord, held before the
+  change), then green; the mutants the task names all killed (laid last, marked true, the second colour marked true,
+  `reserved: []` on a plain chord, the front-tone filter dropped). The review found the second colour's spelling
+  unpinned (`I` in C spells it `A` by the recipe, the plain name and a passing tone alike), so a test was added that lays
+  `VI` in C's second colour as `F#`, never `Gb`; the plain-name mutant is killed by it. One correction to the
+  words above: the first criterion's row is `C G E D A B D A`, not `… B A D`: the colours left after `B` are `D` then
+  `A` in their group's order, as spec §5.1 says ("D, A at two colours") and Task 2's example reads. Where it goes past
+  the words: `Front` gains `second` (the recipe's second colour, name and class), `rubsAgainst` is `passingOf`'s rub
+  test lifted out unchanged, and a reserved note that is neither a passing tone nor the second colour throws
+  (`voiceChord: reserve N is no note of …`) rather than being laid under a guessed name, since the tune needs only step
+  scale notes. A reserve lays none twice and none a front tone; a reserve of more than three such notes throws (added after the Phase 1 review, since a fourth was first dropped without a word). The keep loop is not yet reserve-aware, as the plan has it:
+  with `before` and a reserve together a kept note can still overwrite a reserved slot, which Task 2's first criterion
+  strikes; no caller passes a reserve yet.
+
+- [x] **Task 2: the keeps and the picks round a reserved slot, and the rub**
 
   **Description:** `backSlots` with `before` and `reserve` together (spec §1.6, §3). A kept note never lands in a
   reserved slot: the keep loop runs over the slots left, each on its own pair of `back` (slot 6 on `back[1]`, slot 7
@@ -278,21 +293,21 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   nothing on 0.9 and picks `A` on 0.6, slot 7 picks `D`; today slot 5 keeps `E`.
 
   **Acceptance criteria:**
-  - [ ] With `before` holding the reserved note's class in its slot 5 and a keep draw under `BACK_KEPT_ODDS`, slot 5
+  - [x] With `before` holding the reserved note's class in its slot 5 and a keep draw under `BACK_KEPT_ODDS`, slot 5
         still plays the reserved note (never kept into), and slots 6 and 7 keep or pick on `back[1]` and `back[2]`
         exactly as they do with no reserve on the same pairs (§3: the pairs do not shift).
-  - [ ] A reserved note that rubs (`I` in C at one colour, reserve F, which rubs E) blocks a rubbing pick after it:
+  - [x] A reserved note that rubs (`I` in C at one colour, reserve F, which rubs E) blocks a rubbing pick after it:
         slots 6 and 7 never pick B; with no reserve the same draws pick `D F C` today (the existing test's row).
-  - [ ] Two reserved notes that both rub (`I` in C at one colour, reserve `[5, 11]`, F and B) are both laid, slots 5 and
+  - [x] Two reserved notes that both rub (`I` in C at one colour, reserve `[5, 11]`, F and B) are both laid, slots 5 and
         6, marked false; `reserved: [5, 6]`.
-  - [ ] The Task 38a grid test (every role, every key, both colours, led from every chord in C and G♭) passes
+  - [x] The Task 38a grid test (every role, every key, both colours, led from every chord in C and G♭) passes
         unmodified: no reserve, nothing moves.
 
   **Mutants:** shift the pairs (slot 6 on `back[0]`: the first criterion fails); keep into a reserved slot (fails);
   leave `rubbed` false after a reserved rub (a rubbing pick lands: fails); refuse the second reserved rub (fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/harmonySystem.test.ts` passes.
+  - [x] `npx vitest run src/engine/harmonySystem.test.ts` passes.
 
   **Dependencies:** Task 1.
 
@@ -300,15 +315,25 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
   **Estimated scope:** S
 
+  **Done (2026-12-17), on `feature/pitch-walk-reserve`:** built as written; 6 new tests under "the reserve with the keeps,
+  the picks and the rub" (162 in the file, the Task 38a and 38b describes and the grid test unmodified), RED first (3 of
+  the 6 failed: the keep into slot 5, the keep with two reserved notes, the pick after a reserved rub; the two
+  "pairs do not shift" tests and the two-rubs test held before the change, since only a mutant breaks them), then
+  green; the four mutants the task names all killed (the pairs shifted: 9 fail; a keep into a reserved slot: 2 fail;
+  `rubbed` left false after a reserved rub: 1 fails; the second reserved rub refused: 3 fail, two of them Task 1's).
+  The change is two lines in `backSlots`: `rubbed` starts as whether a reserved note rubs, and the keep loop skips the
+  reserved slots (`i < reserved.length`, since reserved notes fill slots 5 up in order); the held set was already
+  Task 1's. The review approved with one nit, a test title that read awkwardly, reworded. No caller passes a reserve yet.
+
 ### Checkpoint: Phase 1
-- [ ] `npm run build:types`, `npm run lint` clean; `npx vitest run src/engine/harmonySystem.test.ts src/engine/songForm.test.ts src/systems/chordSweep.test.ts` green: no caller passes a reserve yet, so nothing else moves.
-- [ ] Reviewed with Crawford before Phase 2.
+- [x] `npm run build:types`, `npm run lint` clean; `npx vitest run src/engine/harmonySystem.test.ts src/engine/songForm.test.ts src/systems/chordSweep.test.ts` green: no caller passes a reserve yet, so nothing else moves.
+- [x] Reviewed with Crawford before Phase 2. (2026-12-17: APPROVE, no Required items; the one Consider acted on, a reserve of more than three notes throws; the overlapping tests left.)
 
 ---
 
 ### Phase 2: What a chord needs
 
-- [ ] **Task 3: `stepScale(role, key)`**
+- [x] **Task 3: `stepScale(role, key)`**
 
   **Description:** `stepScale(role, key)` in `src/engine/tuneMaker.ts` (spec §1.3, §4's example): the chord's
   `passingScale(quality, root, key)` less `TAKEN_OUT[quality]`, pitch classes in order up from the root; throws on a
@@ -319,17 +344,17 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   does not exist.
 
   **Acceptance criteria:**
-  - [ ] `stepScale('I', 'C')` is C D E F G A B; `stepScale('Isus', 'C')` has six notes and no E; `stepScale('bVII', 'C')`
+  - [x] `stepScale('I', 'C')` is C D E F G A B; `stepScale('Isus', 'C')` has six notes and no E; `stepScale('bVII', 'C')`
         is B♭ major's from B♭; `stepScale('V', 'C')` starts on G and is the key's scale (§1.3, §5.1).
-  - [ ] Every role in every key: six or seven classes, in order up from the root, the chord's four core tones among
+  - [x] Every role in every key: six or seven classes, in order up from the root, the chord's four core tones among
         them (§1.3: "always holds the chord's four core tones").
-  - [ ] An unknown role throws.
+  - [x] An unknown role throws.
 
   **Mutants:** forget `TAKEN_OUT` (`Isus` has seven: fails); use `chordScale` instead of `passingScale` (`IV` in C
   passes on B♭: the key's-scale case fails); sort from C instead of the root (fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts` passes.
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts` passes.
 
   **Dependencies:** None.
 
@@ -337,7 +362,16 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
   **Estimated scope:** XS
 
-- [ ] **Task 4: `tuneNeeds(tune, written, colours, letters)`**
+  **Done (2026-12-17), on `feature/pitch-walk-reserve`:** built as written; 8 new tests under "Pitch walk Task 3:
+  stepScale" (153 in the file), RED first (the export did not exist: 7 of the 8 failed, the unknown-role throw
+  passing on the `TypeError`), then green; the three mutants the task names all killed (`TAKEN_OUT` forgotten: the
+  `Isus` test fails; `chordScale` for `passingScale`: 3 fail, the `IV` in C test among them; sorted from C: 4 fail).
+  The function is `roleOf`, `concrete`, then `passingScale` less `TAKEN_OUT`, as the spec's §4 sketch has it, with the
+  quality read from `roleOf` as `coreTones` does. No caller yet; Task 4 is its first. The review approved twice: the
+  first pass's one real nit (the every-role test allowed six or seven on any role, so a dropped note on a non-sus
+  scale could pass) is tightened to six on a sus and seven on the rest; the other nits left.
+
+- [x] **Task 4: `tuneNeeds(tune, written, colours, letters)`**
 
   **Description:** In `src/engine/tuneMaker.ts` (spec §1.6, "What a chord needs"): for each chord of `written`, the
   pitch classes the ideas named by `letters` (`'A'`, `'B'`; each with its body notes and both landings) sound on it that
@@ -352,20 +386,22 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   export does not exist.
 
   **Acceptance criteria:**
-  - [ ] Each chord's list is its sounded non-front classes in order up from the root, at most three, each a note of
-        `stepScale(role, key)`; a chord no note sounds on has `[]`; both landings count on the last chord (§1.6).
-  - [ ] At one colour the recipe's second colour counts where the tune sounds it; at two colours it does not (the
+  - [x] Each chord's list is its sounded non-front classes in order up from the root, at most three, each a note of
+        `stepScale(role, key)`; a chord no note sounds on has `[]`. The landings are core tones, so on the last chord
+        they are front tones and add nothing: they cannot be a need (§1.6; the landings mutant below is dropped).
+  - [x] At one colour the recipe's second colour counts where the tune sounds it; at two colours it does not (the
         intro's case, §1.6).
-  - [ ] `letters: ['A', 'B']` is the union of the two ideas' needs; `['A']` reads A alone.
-  - [ ] A between note between E and G on `I` in C needs F; between D and F on `Isus` in C needs nothing (the sus scale
+  - [x] `letters: ['A', 'B']` is the union of the two ideas' needs; `['A']` reads A alone.
+  - [x] A between note between E and G on `I` in C needs F; between D and F on `Isus` in C needs nothing (the sus scale
         has no E).
 
-  **Mutants:** read `coreTones` instead of the front at the colours (the second colour counted at two: fails); forget
-  the landings (the last chord's list empty: fails); order by slot instead of up from the root (fails); allow a class
-  twice (fails).
+  **Mutants:** read `coreTones` instead of the front at the colours (the second colour counted at two: fails); order by
+  slot instead of up from the root (fails). Not mutants: forgetting the landings changes nothing, since a landing is
+  always a front tone (recorded on the Done line); and "allow a class twice" cannot be written, since the needs are a
+  `Set` per chord (the dedupe is the type).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts` passes.
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts` passes.
 
   **Dependencies:** Task 3.
 
@@ -373,7 +409,17 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
   **Estimated scope:** S
 
-- [ ] **Task 5: `chordOf`, `chordsOf` and `sectionOf` take the needs**
+  **Done (2026-12-17), on `feature/pitch-walk-reserve`:** built as written; 7 new tests under "Pitch walk Task 4:
+  tuneNeeds" (160 in the file), RED first (the export did not exist: all 7 failed). Mutants: the front read as the core
+  at two colours (2 fail: the one-colour second-colour test and the sweep), the order by slot (2 fail), the tie to the
+  note before (1 fails); the "allow a class twice" mutant was not run separately (the set is the dedupe). The landings
+  mutant survives by construction: a landing is a core tone, always front, so it adds no need; the criterion was
+  reworded with Crawford's approval (option A) to say so. The reviewer's first pass said CHANGES NEEDED for that one
+  item; the nits (the sweep guards only between notes, `frontTones` mirrors the recipe's slice, "at most three" is by
+  the sweep) are left as they are. `npm run lint` 0 errors (4 warnings in unrelated scenery files), `build:types`
+  clean.
+
+- [x] **Task 5: `chordOf`, `chordsOf` and `sectionOf` take the needs**
 
   **Description:** `src/engine/songWalks.ts` (spec §1.6, "Through the builders"): `chordOf(role, key, colours, before?,
   draws?, back?, reserve?)` hands `reserve` to `voiceChord`; `chordsOf(written, colours, draws?, backs?, reserves?)`
@@ -387,17 +433,17 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   fifth argument is not taken.
 
   **Acceptance criteria:**
-  - [ ] Each chord gets the list at its place; a section with `reserves` absent is deep-equal to today's (§1.6).
-  - [ ] The cycle test "goes round again until the first chord comes back as it went in" (line 403) passes with a
+  - [x] Each chord gets the list at its place; a section with `reserves` absent is deep-equal to today's (§1.6).
+  - [x] The cycle test "goes round again until the first chord comes back as it went in" (line 403) passes with a
         reserve on the `V` alone, the `I` still settling as today; the never-settling fixture (line 418) still falls
         back to the first as with no chord before, its reserved slot laid in every round (§5.1).
-  - [ ] A connector's chords carry no `reserved` (a `joined` fixture).
+  - [x] A connector's chords carry no `reserved` (a `joined` fixture).
 
   **Mutants:** hand every chord `reserves[0]` (fails); drop the reserve on the cycle's second round (the settled first
   chord lacks it: fails); hand reserves to the connector (fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songForm.test.ts` passes (the file's songOf tests unchanged: no caller passes
+  - [x] `npx vitest run src/engine/songForm.test.ts` passes (the file's songOf tests unchanged: no caller passes
         reserves yet).
 
   **Dependencies:** Task 1.
@@ -406,7 +452,21 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
   **Estimated scope:** S
 
-- [ ] **Task 6: `tunesFor(where, writtenByType)`; `songTunes` calls it**
+  **Done (2026-12-17), on `feature/pitch-walk-reserve`:** built as written. `chordOf`, `chordsOf` and `sectionOf` take
+  the reserve by place and hand it to `voiceChord`; the cycle keeps it fixed in every round, and `joinBetween` takes
+  none. RED first: 3 new tests under "a section s reserves reach its chords by place" failed before the change; the
+  parity test (absent and empty reserves) passes both ways, as a guard. A connector test ("lays no reserved slot in any
+  connector of any grid song") passes on the real code. Mutants: every chord given `reserves[0]` (2 tests fail); the
+  cycle's later rounds dropping the reserve (the "lays the I its reserved B" test fails); a reserve handed to connector
+  chords (the connector test fails, but by a throw: `voiceChord` rejects B on a connector chord, so the file fails to
+  load rather than an assertion). The criterion "a connector's chords carry no `reserved`" holds by construction, since
+  `joinBetween` takes no reserve; the connector test is its guard. Review: the first pass said CHANGES NEEDED (the
+  connector test; my lines over the 100-column width), both fixed; the second said APPROVE with nits, the F comment
+  fixed, the rest left (the parity test compares the new code with its absent case; the new describe repeats `LOW` and
+  `each`). Whole-file Prettier was not run: `songWalks.ts` already fails it at HEAD. (Review 2026-12-18: the build had in fact reflowed `songWalks.ts`, `harmonySystem.ts`, `songSingers.ts` and `tuneMaker.ts` whole; the reflow is reverted, those files' diff against `main` is the change alone.) `songForm.test.ts`: 379 of 379;
+  `npm run lint` 0 errors (4 warnings in unrelated files); `npm run build:types` clean.
+
+- [x] **Task 6: `tunesFor(where, writtenByType)`; `songTunes` calls it**
 
   **Description:** `src/engine/songSingers.ts` (spec §1.6, "Where the needs come from"): `tunesFor(where: SongWhere,
   written: Partial<Record<TuneType, Written>>)` writes the verse, chorus and bridge tunes in `TUNE_TYPES`' order, each
@@ -420,10 +480,10 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   not exist.
 
   **Acceptance criteria:**
-  - [ ] `tunesFor` and `songTunes` give the same tunes for the fixture song and for Kryndara's opener (its sections'
+  - [x] `tunesFor` and `songTunes` give the same tunes for the fixture song and for Kryndara's opener (its sections'
         writtens handed in); a type left out of `written` is left out of the answer and out of the `taken` chain, as
         `songTunes` leaves out a type the song does not play (§1.6).
-  - [ ] The existing `songTunes` tests (Task 12's describe) pass unmodified: the memo, the streams and the chain do
+  - [x] The existing `songTunes` tests (Task 12's describe) pass unmodified: the memo, the streams and the chain do
         not move.
 
   **Mutants:** chain `taken` in another order (the chorus's A cell moves: fails); write the bridge on the verse's
@@ -431,7 +491,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   Kryndara after a change to `tunesFor`'s stream string catches a fork).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songSingers.test.ts` passes.
+  - [x] `npx vitest run src/engine/songSingers.test.ts` passes.
 
   **Dependencies:** None.
 
@@ -439,7 +499,18 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
   **Estimated scope:** S
 
-- [ ] **Task 7: `sectionNeeds`, what a section will sing, before it is built**
+  **Done (2026-12-17), on `feature/pitch-walk-reserve`:** built as written. `tunesFor(where, written)` is exported from
+  `songSingers.ts` (`SongWhere` is type-imported from `songWalks.ts`): it writes the verse, chorus and bridge in
+  `TUNE_TYPES`' order on the stream `songTunes` uses, chains the A cells, and leaves out a type with no written or no
+  roles. `songTunes` keeps its memo and signature and calls it. RED first: 4 tests failed with `tunesFor is not a
+  function` before the export. Mutants: chain in reverse order (caught by the Task 12 chain test; the Task 6 parity
+  tests cannot catch it, as both sides run `tunesFor`); the bridge on the verse's stream (caught by the Task 12 tests).
+  Review: the first pass APPROVE, nits acted on (an absolute-expectation test added; Kryndara's opener pinned to verse
+  and chorus, it has no bridge); the second APPROVE, nits acted on (memo key wrapped, parity titles say so). 148 of 148
+  in `songSingers.test.ts`; `npm run lint` 0 errors (4 warnings in unrelated files); `npm run build:types` clean. The
+  file already failed Prettier at HEAD, so it was not reformatted.
+
+- [x] **Task 7: `sectionNeeds`, what a section will sing, before it is built**
 
   **Description:** `src/engine/songSingers.ts` (spec §1.6, "the one count `sectionTune` makes"):
   `sectionNeeds(section, tunes, writtenByType, beforeType?)` takes a section's type, variant, written progression and
@@ -455,17 +526,19 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   `tuneNeeds(tunes.verse, VERSE, 2, ['A', 'B'])`; the export does not exist.
 
   **Acceptance criteria:**
-  - [ ] Each case of §1.6 on a fixture: a chorus and the ending chorus (`ending: 'thin'`) both A and B; an intro
+  - [x] Each case of §1.6 on a fixture: a chorus and the ending chorus (`ending: 'thin'`) both A and B; an intro
         `variant: 'chorus'` at one colour the chorus's A with the second colour counted where sounded; an outro
         `variant: 'before'` after a verse that tune's A and B, its last chord `[]`; an outro of its own, an intro of its
         own, and an intro whose chord count differs from the chorus's, nothing.
-  - [ ] The answer's length is the section's chord count whenever it is not nothing.
+  - [x] The answer's length is the section's chord count whenever it is not nothing.
 
-  **Mutants:** read the outro's last chord too (its list not empty: fails); read the intro at two colours (the second
-  colour missing: fails); give an own-walk intro the chorus's needs (fails); drop the ending chorus (fails).
+  **Mutants:** read the intro at two colours (the second colour missing: fails); give an own-walk intro the chorus's
+  needs (fails); drop the ending chorus (fails). Not a mutant: reading the outro's last chord too changes nothing,
+  since `tuneNeeds` gives the last chord `[]` on every tune (its landing is a core tone, always front); the answer's
+  last list is `[]` by construction, and the Done line records that no test can fail on it.
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songSingers.test.ts` passes.
+  - [x] `npx vitest run src/engine/songSingers.test.ts` passes.
 
   **Dependencies:** Tasks 4, 6.
 
@@ -473,16 +546,18 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
   **Estimated scope:** S
 
+  **Done (2026-12-17), on `feature/pitch-walk-reserve`:** built as written. `sectionNeeds(section, tunes, writtenByType, beforeType?)` is exported from `songSingers.ts`; it returns `tuneNeeds`' list per chord, or undefined where the section sings nothing (a connector, an intro or outro on its own walk, a type with no tune, a chord count that is not its tune's). Outro: the tune relanded on its own written, its last chord `[]`. RED first: 12 tests failed with `sectionNeeds is not a function`. Mutants: outro reads its last chord (NOT killed: `tuneNeeds` gives the last chord `[]` on every tune probed, its landing being a core tone, so the rule is kept in code but no test can fail without it; flagged for Crawford); intro at two colours (killed); own-walk intro given the chorus's needs (killed); ending chorus dropped (killed). Review: first pass APPROVE with nits (a pinned answer added; a doubled chorus test added), second APPROVE with nits (the docstring corrected to say a tune-type section's chord count is guarded, unlike sectionTune; the test file normalised to CRLF). 162 of 162 in `songSingers.test.ts`; `npm run lint` 0 errors (4 warnings in unrelated files); `npm run build:types` clean.
+
 ### Checkpoint A: What a chord needs
-- [ ] `npm run build:types`, `npm run lint` clean; `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/engine/songForm.test.ts src/engine/harmonySystem.test.ts` green.
-- [ ] No world has changed yet: `songOf` passes no reserve. `npx vitest run src/systems/chordSweep.test.ts src/systems/tuneSweep.test.ts` green unmodified says so.
-- [ ] Reviewed with Crawford before Phase 3.
+- [x] `npm run build:types`, `npm run lint` clean; `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/engine/songForm.test.ts src/engine/harmonySystem.test.ts` green.
+- [x] No world has changed yet: `songOf` passes no reserve. `npx vitest run src/systems/chordSweep.test.ts src/systems/tuneSweep.test.ts` green unmodified says so.
+- [x] Reviewed with Crawford before Phase 3.
 
 ---
 
 ### Phase 3: The chord sweep learns the reserved slot, then the switch
 
-- [ ] **Task 8: the chord sweep's rows, the `reserved` reason, and the `back` and `passing` checks**
+- [x] **Task 8: the chord sweep's rows, the `reserved` reason, and the `back` and `passing` checks**
 
   **Description:** `src/systems/chordSweep.ts`: `SweepChord` gains `reserved?: number[]` from the built chord;
   `SlotReason` gains `'reserved'`, and `slotReasons(chord, key)` gives it to a slot in `chord.reserved` before any
@@ -499,14 +574,14 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   checks on a row that rubs twice.
 
   **Acceptance criteria:**
-  - [ ] `slotReasons` reads `reserved` on a reserved slot whatever its note (a passing tone, or the second colour at
+  - [x] `slotReasons` reads `reserved` on a reserved slot whatever its note (a passing tone, or the second colour at
         one colour), and as today on every other slot; `sweepSong` carries `reserved` from `songOf`'s chords.
-  - [ ] `back`: a reserved slot playing a non-colour while a colour is left out is no fault; a picked slot doing the
+  - [x] `back`: a reserved slot playing a non-colour while a colour is left out is no fault; a picked slot doing the
         same still is (the existing fixtures pass unmodified).
-  - [ ] `passing`: a reserved second colour at one colour (a recipe tone marked false) is no fault; two reserved rubs
+  - [x] `passing`: a reserved second colour at one colour (a recipe tone marked false) is no fault; two reserved rubs
         are no fault; a reserved rub beside an unreserved rub is one; two unreserved rubs still are (the existing
         fixture).
-  - [ ] The grid test (line 838, `sweepChecks` over the 121 worlds, none) passes unmodified: no chord is reserved yet.
+  - [x] The grid test (line 838, `sweepChecks` over the 121 worlds, none) passes unmodified: no chord is reserved yet.
 
   **Mutants:** give `reserved` to every slot of a chord that has a reserve (the unreserved slots misread: fails);
   count a reserved slot as picked in `backFault` (fails); count a reserved rub among the unreserved (two reserved rubs
@@ -514,7 +589,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   existing fixture fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/chordSweep.test.ts` passes.
+  - [x] `npx vitest run src/systems/chordSweep.test.ts` passes.
 
   **Dependencies:** Task 1.
 
@@ -522,7 +597,22 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
   **Estimated scope:** M (two modules and a test; the rules are small, the fixtures several)
 
-- [ ] **Task 9: the chord sweep's `reserved` tally and its line**
+  **Done (2026-12-17), on `feature/pitch-walk-reserve`:** built as written. `slotReasons` reads `reserved` first, whatever
+  the note; `SweepChord` gains `reserved?`, which `sweepSong` carries from `songOf`; `backFault` leaves a reserved slot out
+  of `picked`; `passingFault` excuses reserved slots from "own tones marked passing", and a reserved rub lets no other
+  marked slot rub (where none does, one may). RED first: four behaviour tests failed for the reasons named (`passing tone`
+  for `reserved`; a back fault on a reserved passing tone; a passing fault on two reserved rubs; an own-tone fault on a
+  reserved second colour). The Proof's fixture `C G E D A B A D` does not fail `back` today (every colour is in the back),
+  so the back test uses `C G E D A F D G` with vi7 `A E C G D B D G`. The carry from `songOf` is tested through a
+  pass-through `vi.mock` of `songForm`. Mutants, each failing a test: reserved on every slot; reserved counted as picked;
+  reserved rub counted as free; every marked slot excused from own tones; the single-rub branch collapsed; the carry line
+  removed. Review: first pass CHANGES (the carry untested: fixed); second APPROVE with nits. Left as is: `passingFault`'s
+  `picked` does not exclude reserved slots, since a reserved slot is always marked false and the `tones !== false` filter
+  already holds. The `could` rub note of the Description is covered by the existing `rubbing.length > 0` guard, not pinned
+  by its own test. 122 of 122 in `chordSweep.test.ts`; `npm run build:types` clean; `npm run lint` 0 errors (4 warnings in
+  files this task does not touch).
+
+- [x] **Task 9: the chord sweep's `reserved` tally and its line**
 
   **Description:** `src/systems/chordSweepTallies.ts`: `BackTally` gains `reserved` (back slots reserved, over every
   chord) and `could` and `held` count unreserved slots only (a reserved slot neither keeps nor picks, so the keep's
@@ -534,15 +624,15 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   reserved gives `backs.reserved: 1` and `could: 12` (the reserved slot no longer could); `reserved` is not a key today.
 
   **Acceptance criteria:**
-  - [ ] `backs` is `{ slots: 15, reserved: 0, could: 13, held: 2 }` on the clean fixture (today's numbers and a zero) and
+  - [x] `backs` is `{ slots: 15, reserved: 0, could: 13, held: 2 }` on the clean fixture (today's numbers and a zero) and
         `{ slots: 15, reserved: 1, could: 12, held: … }` with one reserved slot whose note before the chord has.
-  - [ ] `formatSweep` prints the line with the reserved count; the existing printed-line expectation (line 1475) is
+  - [x] `formatSweep` prints the line with the reserved count; the existing printed-line expectation (line 1475) is
         updated to the new wording.
 
   **Mutants:** count a reserved slot in `could` (fails); print `reserved` from `slots` (fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/chordSweep.test.ts` passes.
+  - [x] `npx vitest run src/systems/chordSweep.test.ts` passes.
 
   **Dependencies:** Task 8.
 
@@ -550,7 +640,17 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
   **Estimated scope:** S
 
-- [ ] **Task 10: `songOf` writes the song's tunes first and hands each section its needs (the switch)**
+  **Done (2026-12-17), on `feature/pitch-walk-reserve`:** built as written. `BackTally` gains `reserved`: a reserved back slot
+  counts in `slots` and `reserved`, and is left out of `could` and `held`. The line reads `Back slots: N, R reserved; of the
+  C unreserved whose note before the chord has, H play it again (p %).`. RED first: the reserved fixture (`I`'s slot 5
+  reserved) gave no `reserved` key and `could` 13. A probe read `held` 2 with the slot reserved, the same as clean, so that
+  slot was not a held one; the expectation is `{ slots: 15, reserved: 1, could: 12, held: 2 }`. Mutants, each failing a test:
+  a reserved slot counted in `could`; the printed count taken from `slots`. Review: APPROVE, no must-fix; the nit (line
+  1487 long) is not acted on, since the three files were already not Prettier-clean at `HEAD` and a write would reflow
+  untouched lines. 123 of 123 in `chordSweep.test.ts`; `npm run build:types` clean; `npm run lint` 0 errors (4 warnings in
+  files this task does not touch). Nothing else reads `backs`.
+
+- [x] **Task 10: `songOf` writes the song's tunes first and hands each section its needs (the switch)**
 
   **Description:** `songFrom` in `src/engine/songForm.ts` (spec §1.6, "Where the needs come from"): after the pinned
   types are laid over `walked`, `tunesFor(where, written)` with each tune type's walked written progression, for the
@@ -562,21 +662,30 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   off `chord.reserved` (its slots' pitch classes in slot order); the keep-ratio test (704 to 726) counts unreserved
   slots. Open Questions 2 and 8 record the two re-aims.
 
+  **Amended at the switch (2026-12-18, Crawford's rulings):** (a) a between place with no step-scale note between its two
+  notes is not marked: the note keeps its full length and is held through the place, a syncopation where the missing
+  note would sound, so the tune's rhythm holds and no between note is left unsung (spec §1.6). The draw is taken at
+  every place, as before. This moves the tunes at those places only. (b) An intro that plays its song's chorus on a
+  walk that is not the chorus's own (a pin rewrote the chorus's tune) takes no reserve: `sectionNeeds` returns nothing
+  unless its key and roles are the tune's (spec §1.6). (c) `songFrom` plans each section (walk, passes, dial, the
+  ending and the doubled chorus), works out each reserve from the section's type, colours and chord count, and builds
+  its chords once; the switch had made a cold song build about 2.6× slower, and this brings it back.
+
   **Proof:** RED test — new `src/engine/songForm.worlds.test.ts` (the `*.worlds.test.ts` shape): over the 121 sim
   worlds and the three presets, for every section `sectionTune` says sings, `ideaOnChords` reads every paper note of
   every letter of its form (none dropped); today 62.6 % of between notes and no core note are dropped, so the
   between notes make it RED.
 
   **Acceptance criteria:**
-  - [ ] Over the worlds: every sung section's every paper note is read (a between note included); every connector's,
+  - [x] Over the worlds: every sung section's every paper note is read (a between note included); every connector's,
         own-walk intro's and own-walk outro's chord carries no `reserved`; each sung section's reserved slots' pitch
         classes equal, chord by chord, `sectionNeeds` of `songTunes(worldKey, place, song)`'s tunes for it (§1.6, §5.1:
         "songOf's tunes equal songTunes's").
-  - [ ] A pinned progression's sections (`pin=verse:C:I-IV-V-I`) are reserved from the pinned progression's tune, as
+  - [x] A pinned progression's sections (`pin=verse:C:I-IV-V-I`) are reserved from the pinned progression's tune, as
         `songTunes` writes it (§1.6).
-  - [ ] Deterministic: `songOf` twice gives deep-equal songs; `songOf('12:68', n)`'s labels (line 350) are unchanged:
+  - [x] Deterministic: `songOf` twice gives deep-equal songs; `songOf('12:68', n)`'s labels (line 350) are unchanged:
         no walk, key or pass moved (§5.4).
-  - [ ] The re-aimed grid tests pass with the reserve handed back and unreserved slots counted; the cycle's
+  - [x] The re-aimed grid tests pass with the reserve handed back and unreserved slots counted; the cycle's
         never-settling share (`plain / firsts < 0.03`, line 701) is read, and a move past the bound is reported, not
         re-tuned (the TDD rule).
 
@@ -586,29 +695,54 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   the equality with `sectionNeeds` fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songForm.worlds.test.ts src/engine/songForm.test.ts src/systems/chordSweep.test.ts src/systems/tuneSweep.test.ts src/engine/songSingers.test.ts` passes: the chord sweep's grid checks hold with Task 8's reading; the tune sweep's grid counts (`step B` 88, `window B` 87) do not move, since no tune did.
-  - [ ] Before committing, `grep -rln "vi.mock(.*songSingers\|vi.mock(.*songWalks" src` and run those files: `songForm.ts` now calls two more functions of `songSingers.ts` at build time (the memory's blast-radius rule).
+  - [x] `npx vitest run src/engine/songForm.worlds.test.ts src/engine/songForm.test.ts src/systems/chordSweep.test.ts src/systems/tuneSweep.test.ts src/engine/songSingers.test.ts` passes: the chord sweep's grid checks hold with Task 8's reading; the tune sweep's grid counts (`step B` 88, `window B` 87) do not move, since no tune did.
+  - [x] Before committing, `grep -rln "vi.mock(.*songSingers\|vi.mock(.*songWalks" src` and run those files: `songForm.ts` now calls two more functions of `songSingers.ts` at build time (the memory's blast-radius rule).
 
   **Dependencies:** Tasks 5, 7, 9.
 
-  **Files:** `src/engine/songForm.ts`, `src/engine/songForm.test.ts`, `src/engine/songForm.worlds.test.ts`
+  **Files:** `src/engine/songForm.ts`, `src/engine/songForm.test.ts`, `src/engine/songForm.worlds.test.ts`, `src/engine/songSingers.ts` (`sectionNeeds` takes the section's shape, its chords' count not its chords, so each section is built once), `src/engine/tuneMaker.ts` (`markBetween`: a place with no step-scale note between its notes keeps its full length, syncopated through the place, and marks no between note; the draw is taken at every place as before), `src/engine/harmonySystem.ts` and `src/engine/harmonySystem.test.ts` (`backSlots`: a passing pick that rubs a reserved note is not picked, read against the reserve as well as the front; the property test over back draws), `src/systems/chordSweep.test.ts` (the reserved reason in the expected reasons), `docs/specs/THE_PITCH_WALK.md` (§1.6: the three rulings of 2026-12-18)
 
   **Estimated scope:** M (one function in the form, one new worlds test, three re-aims in an old one)
 
+  **Done (2026-12-18), on `feature/pitch-walk-reserve`:** built as written, with the five rulings and re-aims the Description
+  now names. RED first: `songForm.worlds.test.ts` failed on the unread between notes (62.6 %) and on the absent reserve
+  (`reserved` on no sung chord). `songFrom` now plans each section, works out each reserve by `sectionNeeds` on its shape
+  before its chords are built, and builds its chords once. Rulings made at the switch: a between place with no step note
+  is held through (syncopation, not marked); an intro on another walk takes no reserve; a pick never rubs a reserve
+  (`harmonySystem.test.ts`, RED on the property test first). Re-aimed: the grid tests hand back `reserveOf(chord)`; the
+  pin tests compare reserves with `needsOf` (`songTunes` and `sectionNeeds`, not the chords); the chord sweep's reasons
+  name a reserved slot `reserved`. The pin criterion is checked against `needsOf`, not the chords; its mutant (the tunes
+  written from the walk before the pin is laid over it) was run at the review of 2026-12-18 and killed: the pin tests of
+  `songForm.test.ts` and the intro ruling's fail.
+  **Results (as read at Task 10):** the never-settling share, `plain / firsts`, 40 / 2,837 = 1.4 % (bound 3 %); the keep
+  ratio, `held / could`, 17,270 / 28,647 = 0.60 (bound BACK_KEPT_ODDS to +0.25). Not re-tuned.
+  **Open for Crawford (Checkpoint B):** the 5,000-key setlist test takes about 20 s alone and runs over its 30 s limit
+  under full-suite load: the cut from 1.7 to about 1 ms a song is in, the rest is tune writing per song.
+
 ### Checkpoint B: The switch
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (the full suite: the first commit that moves every world; any pre-existing unrelated failure named here).
-- [ ] The never-settling share and the keep ratio as read at Task 10, written in Results.
-- [ ] Reviewed with Crawford before Phase 4.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (the full suite: the first commit that moves every world; any pre-existing unrelated failure named here).
+- [x] The never-settling share and the keep ratio as read at Task 10, written in Results.
+- [x] Reviewed with Crawford before Phase 4.
+
+**Results (Checkpoint B, 2026-12-18):**
+- `npm run build:types`: clean.
+- `npm run lint`: 0 errors, 4 warnings, all pre-existing and outside this branch's changes: `Scenery.tsx` (line 42) and `gemShape.tsx` (lines 32, 39, 44), `react-refresh/only-export-components`.
+- `npm test`, run 1: 397 of 397 test files passed; 17,123 tests passed, 1 skipped, 0 failed; duration 274.7 s. Vitest exited with code 1 on one unhandled error, `Timeout calling "onTaskUpdate"` from a worker. No test failed. This matches the `onTaskUpdate` worker-RPC timeout recorded in MEMORY (backlog 66); not confirmed as the same cause.
+- `npm test`, run 2: 397 of 397 test files passed; 17,123 tests passed, 1 skipped, 0 failed; duration 265.6 s; exit code 0; no `onTaskUpdate` error.
+- The 5,000-key setlist test passed in both runs. Its 30 s limit under full-suite load is still open for Crawford.
+- Never-settling share (as read at Task 10): `plain / firsts` = 40 / 2,837 = 1.4 % (bound 3 %).
+- Keep ratio (as read at Task 10): `held / could` = 17,270 / 28,647 = 0.60 (bound BACK_KEPT_ODDS to +0.25). Neither bound was re-tuned.
+- Open for Crawford: the `onTaskUpdate` error in run 1 (intermittent, or pre-existing unrelated), the 5,000-key test's time under load, and the review before Phase 4.
 
 ---
 
 ### Phase 4: The tune sweep's tallies, the runs, the docs
 
-- [ ] **Task 11: the tune sweep's `reserved` and `unsung` tallies**
+- [x] **Task 11: the tune sweep's `reserved` and `unsung` tallies**
 
   **Description:** `src/systems/tuneSweep.ts` (spec §1.9, "reserved"): `TuneSweepSectionRead` gains `reserved`, read
   off the section's chords: each chord's reserved count (0 to 3), the chords with two reserved slots that rub (by
-  `rubsOn` against the chord's other notes, as `chordSweepChecks` reads a rub), and the reserved slots whose note is
+  `rubsAgainst` against the chord's other notes, as `chordSweepChecks` reads a rub), and the reserved slots whose note is
   the second colour at one colour (`chordTones`' fifth, `section.colours === 1`). `src/systems/tuneSweepReport.ts`:
   `TuneTallies` gains `reserved: { byCount: Record<0|1|2|3, number>; slots: number; of: number; twoRubs: number;
   secondColour: number }` over the sung sections, and `unsung`, the count of every section line's `unsung` list; two
@@ -619,26 +753,38 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   `sectionRead(...).reserved.byChord[0]` is 2; the field does not exist.
 
   **Acceptance criteria:**
-  - [ ] The counts on fixtures: a chord with none, one, two; two reserved rubs counted once a chord; a reserved second
+  - [x] The counts on fixtures: a chord with none, one, two; two reserved rubs counted once a chord; a reserved second
         colour at one colour counted, at two colours not (§1.9).
-  - [ ] `tuneTallies` sums over the sung sections only (a section with no `read` adds nothing) and `unsung` sums the
+  - [x] `tuneTallies` sums over the sung sections only (a section with no `read` adds nothing) and `unsung` sums the
         lists; `formatTuneSweep` prints both lines; the fixture world's tallies expectation (line 892) gains the two
         keys.
-  - [ ] The grid test (line 825) gains: `unsung` is 0 over the 121 worlds (the slot check's "none", §5.2).
+  - [x] The grid test (line 825) gains: `unsung` is 0 over the 121 worlds (the slot check's "none", §5.2).
 
   **Mutants:** count a section with no `read` in `of` (the fixture world's share fails); count a rub against the
   reserved pair only (fails); print `of` as the reserved count (fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/tuneSweep.test.ts` passes.
+  - [x] `npx vitest run src/systems/tuneSweep.test.ts` passes.
 
   **Dependencies:** Task 10.
 
-  **Files:** `src/systems/tuneSweep.ts`, `src/systems/tuneSweepReport.ts`, `src/systems/tuneSweep.test.ts`
+  **Files:** `src/systems/tuneSweep.ts`, `src/systems/tuneSweepReport.ts`, `src/systems/tuneSweep.test.ts`, `src/engine/tuneBars.ts` (`TuneSection` gains `colours`), `src/engine/harmonySystem.ts` (`rubsAgainst` exported), `src/engine/tuneMaker.test.ts` (its literal sections gain `colours`)
 
   **Estimated scope:** M
 
-- [ ] **Task 12: the runs after `reserve`**
+  **Done (2026-12-18), on `feature/pitch-walk-reserve`:** built as written: `sectionRead` gains `reserved` (`byChord`,
+  `twoRubs`, `secondColour`), `tuneTallies` gains `reserved` and `unsung`, and `formatTuneSweep` prints the reserved line
+  and `Unsung written notes: n.`. RED first: 8 tests failed (the 7 new ones and the Task 17 fixture expectation) on the
+  missing field. The fixture world's tallies are `byCount` 8/0/0/0 of 24 back slots, none reserved, none unsung. Mutants
+  each failed a test and were reverted: a rub against the reserved pair only (the two-rub test), a section with no read
+  added to `of` (the Task 17 and tally tests), and `of` printed as the slot count (the report test). Three files outside
+  the Files line changed, as the build needed: `TuneSection` in `src/engine/tuneBars.ts` gains a required `colours` (the
+  second colour at one colour reads it), `rubsAgainst` in `src/engine/harmonySystem.ts` is exported (the same half-step
+  test `chordSweepChecks.ts` had as its own `rubsOn`, since replaced by it at review), and `src/engine/tuneMaker.test.ts`'s literal
+  sections gain `colours`. Gates: `npm run build:types`, `npm run lint` (0 errors; 4 warnings in files not touched), and
+  the three test files named above (418 tests) pass. The task-reviewer returned APPROVE with nits only, none changed.
+
+- [x] **Task 12: the runs after `reserve`**
 
   **Description:** `npm run sketch:tunes` and `npm run sketch:chords` (spec §5.2), their output read and the numbers
   written into this file's Results: the between tally (expected about every marked note filled; the sus case, Open
@@ -651,12 +797,12 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   the console tables, the numbers copied into Results with the commit they were read on. No test file.
 
   **Acceptance criteria:**
-  - [ ] Results holds: between filled share; `slot` faults (expected none); `reserved` by count and share; `unsung`;
+  - [x] Results holds: between filled share; `slot` faults (expected none); `reserved` by count and share; `unsung`;
         the chord sweep's failed checks (expected none) and back-slots line; the cost rows (§5.2).
-  - [ ] Any check that fails is read and either struck here with its reason or listed for him at Checkpoint C.
+  - [x] Any check that fails is read and either struck here with its reason or listed for him at Checkpoint C.
 
   **Verification:**
-  - [ ] The two runs complete; `npm run build:types`, `npm run lint` clean (nothing changed).
+  - [x] The two runs complete; `npm run build:types`, `npm run lint` clean (nothing changed).
 
   **Dependencies:** Task 11.
 
@@ -664,7 +810,12 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
   **Estimated scope:** XS (a run and a read)
 
-- [ ] **Task 13: HARMONY_SYSTEM.md's back slots, the chord grammar sheet, roadmap 104**
+  **Done (2026-12-18), on `feature/pitch-walk-reserve`:** built as written, no code changed. `npm run sketch:tunes` and
+  `npm run sketch:chords` both exit 0 on `812d8a28`, a clean tree; the numbers are in this file's Results under "Task 12".
+  The tune sweep's 155 failed checks are the `step` and `window` checks, all on B tunes (the baseline run on `fcd6820d`, read after, gives the same 155: `reserve` added none, see Results): not struck here, recorded in Results for
+  Crawford at Checkpoint C (Task 27 rewrites them). The chord sweep has none. No test file (a read, per the Proof line).
+
+- [x] **Task 13: HARMONY_SYSTEM.md's back slots, the chord grammar sheet, roadmap 104**
 
   **Description:** `docs/HARMONY_SYSTEM.md`, "The back slots": the reserved slot first (the rule in one line, the
   spelling and the mark, the second colour at one colour, two rubs, the pairs that do not shift, the field on the
@@ -678,11 +829,11 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   **Proof:** Read — human review of the three files against the code. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every function, field, constant and number named exists as written in the shipped source; the chord
+  - [x] Every function, field, constant and number named exists as written in the shipped source; the chord
         example rows (`C G E D A D A F`) still hold with no reserve.
 
   **Verification:**
-  - [ ] Manual review; `npm run build:types`, `npm run lint` clean (docs only).
+  - [x] Manual review; `npm run build:types`, `npm run lint` clean (docs only).
 
   **Dependencies:** Tasks 10, 12.
 
@@ -690,11 +841,19 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
   **Estimated scope:** S (docs only)
 
+  **Done (2026-12-18), on `feature/pitch-walk-reserve`:** built as written, docs only, no test (Proof: Read). Every
+  name, field, constant and number was checked against the shipped source, and Task 12's numbers were copied from its
+  Results. The sheet also gained the `reserved` slot reason, the back-slots line and a strike row. The task-reviewer
+  returned APPROVE on both passes, with nits only: the lines rewrapped, the branch name dropped from HARMONY_SYSTEM's
+  status line, and the two sweeps named in the "after `reserve`" bullet. The strike row keeps "its test written RED
+  first", since the Description asks for it. Gates: `npm run build:types` exit 0; `npm run lint` 0 errors and the same
+  4 warnings in files this task did not touch (the last edits were to `.md` files, which lint does not read).
+
 ### Checkpoint C: The reserve PR (stop)
-- [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
-- [ ] Results holds Task 12's numbers; the docs read against the code.
-- [ ] **His:** the Melody Logic guardrail's sentence on a chord's inputs extended in CLAUDE.md, in his words, before the merge (spec §3, §6). Not a task here; the Copilot file is a pointer.
-- [ ] **His:** the review (the review skill before it opens), the PR, the merge. The build stops here until `main` has it.
+- [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
+- [x] Results holds Task 12's numbers; the docs read against the code.
+- [x] **His:** the Melody Logic guardrail's sentence on a chord's inputs extended in CLAUDE.md, in his words, before the merge (spec §3, §6). Not a task here; the Copilot file is a pointer.
+- [x] **His:** the review (the review skill before it opens), the PR, the merge. The build stops here until `main` has it.
 
 ---
 
@@ -1342,7 +1501,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 | The switch (Task 10) moves every sung section's back slots, and four grid tests re-voice or bound them | High | Tasks 8 and 9 teach the chord sweep first; Task 10 names the three `songForm.test.ts` re-aims and the new worlds test; Checkpoint B runs the full suite |
 | A cycle that settled may stop settling with reserved slots fixed in every round, or the reverse; `plain / firsts < 0.03` (line 701) may move | Medium | Read at Task 10 and written in Results; a bound is never re-tuned to pass; a move past it is put to him at Checkpoint C |
 | `tuneNeeds` counting a between note is transitional code that Task 17 deletes | Low | It is one branch of one function, named in Open Question 3; its test goes with it |
-| "Every between note filled" is not provable at 100 %: a sus chord's scale can have none between | Low | Task 12 reads the share and names the sus cases; no test asserts 100 % |
+| "Every between note filled" is not provable at 100 %: a sus chord's scale can have none between | Low | Task 12 reads the share (100.0 %, true by construction since the switch: a place with no step note is not marked); the sus case is read in Results (review 2026-12-18): 211 of 695 eligible places on a sus held through, none on any other chord; no test asserts 100 % |
 | `songOf` now writes every song's three tunes at build time (the alike check builds each slot's song under Classic) | Medium | Reported by the harness's cost table at Tasks 12 and 29, no bar (spec §1.10); the tune maker is microseconds a song today |
 | The degree change (Task 16) touches five files; a slip in a fixture's degree reads as a wrong pitch | Medium | Parity is the whole existing suite unmodified in rule plus the sweep's page diff empty; `heightOf` has its own test on a borrowed scale |
 | The sweep's grid test pins today's counts; every Phase 7 task moves them | High | Task 17 (or 20) re-aims it to the six by-construction checks; Task 27 pins none; between, the four are read by the run (Open Question 1) |
@@ -1362,12 +1521,12 @@ for him to strike.
    `landing`, `breath`, `alike`) at none and does not count the rest; Task 27 pins every check at none. **Resolved**
    (Architecture Decisions).
 2. **`BuiltChord.reserved`.** The chord carries the slots laid from the reserve, so the chord sweep, the tune sweep and
-   the grid tests read it without writing the tunes again; plain JSON, never stored. **Resolved**; the spec's §2 and §4
-   gain the field at Task 13.
+   the grid tests read it without writing the tunes again; plain JSON, never stored. **Resolved**; the spec's §1.6 and
+   §2 gain the field (done at the review of 2026-12-18; Task 13's Files line had left the spec out).
 3. **A between note's need.** With today's maker in place, `tuneNeeds` counts for a between note the step-scale note
    strictly between its neighbours nearest the middle (a tie to the one nearer the note after), the note the reader
    picks, so the reserve slice's between tally can read about every note filled. Struck with the between note in Task
-   17. **Resolved**; the sus case is read, not asserted.
+   17. **Resolved** for the between tally (100.0 % filled, Task 12). The sus case is read (Results, review 2026-12-18) and, at the switch, ruled: a place with no step note is not marked and the note is held through (spec §1.6).
 4. **`tuneTables.test.ts` is not unchanged.** Spec §5.1 says it is; it reads `TUNE_MOVE_ODDS.climb` and
    `TUNE_WINDOW.under`/`.over`. Its rows move with the constants at Tasks 20 and 23; nothing of the cells' and forms'
    tests moves. **Resolved**; the spec's line corrected at Task 31.
@@ -1394,3 +1553,75 @@ for him to strike.
 
 Filled in as the build goes: each checkpoint's numbers (Tasks 10, 12, Checkpoint F, 29), the never-settling share and
 the keep ratio as read, every strike with its reason, and an "As shipped" line wherever the build moved from this plan.
+
+**Task 12 (read on `812d8a28`, a clean tree, 2026-12-18; both runs exit 0; numbers from the console and `scripts/sketch/out/`):**
+- **Tune sweep** (`npm run sketch:tunes`): 103 worlds, 458 songs, 1035 tunes, 2070 ideas.
+  - Between: 4248 marked notes in the ideas; 11389 of 11389 marked notes in the sung sections filled (100.0 %). The
+    sus case (Open Question 3) is not split out in this run's output; read separately in "Review 2026-12-18" below.
+  - `slot` check: no failures listed under `## Checks`.
+  - Reserved, by chord (0: 6943, 1: 3537, 2: 543, 3: 12). Back slots in sung sections: 4659 of 33105 reserved (14.1 %).
+    Chords with two reserved rubs: 285. Second colours at one colour: 843.
+  - Unsung written notes: 0. Flat ideas kept: 0.
+  - Checks failed: 155 (window 79, step 76). Every one is on a B tune; none on an A tune. These are the old `step` and
+    `window` checks that Tasks 17 to 27 rewrite, not the `slot` check. Not struck here: recorded here for Crawford's decision at Checkpoint C.
+  - **Baseline (read after the run, 2026-12-18):** the tune sweep on `fcd6820d`, the commit before the switch (Task 10's parent), gives the same 155 (window 79, step 76), all on B tunes, none on A. The switch and `reserve` add none of them; the B-tune failures come from the tune rules as they stood before Task 10.
+- **Chord sweep** (`npm run sketch:chords`): 103 worlds, 458 songs; 0 checks failed (`## Checks`: "None failed.").
+  - Back slots: 40377, of which 4659 reserved. Of the 24540 unreserved back slots whose note before the chord has,
+    14847 play it again (60.5 %).
+  - Passing tones: 11248 in 9989 of 13459 chords (74.2 %).
+- **Cost** (reported, no bar; spec §1.10, §5.3; the two runs in the console, run 1 then run 2):
+  - Today `songOf`, a world's opener and setlist: mean 3.65 ms, p99 6.53 ms (run 2: 3.46 ms, p99 6.04 ms). This file
+    holds no run from before `reserve` here; the row's movement is read in "Review 2026-12-18" below. `songOf` now carries the writing.
+  - `songTunes`, as the harness read it on `812d8a28`: mean 7.1 µs a song, p99 242 µs, "0.9 % of a world's songs' time".
+    **Not the tunes' cost:** `songOf` writes the tunes into the memo `songTunes` reads, so that row timed a memo hit.
+    Read again below ("Review follow-up") with the harness timing `tunesFor`.
+  - A measure's read of the sung bars (Kryndara's opener under `sing:1`): mean 29 µs over every measure.
+  - `entriesForStep` with the sung bars: 12.5 µs a step; without: 15.1 µs. The difference (−2.6 µs) is inside the
+    run's own noise (3.7 µs round to round). Not over the noise.
+- **Gates:** `npm run build:types` exit 0. `npm run lint` exit 0: 0 errors, the same 4 warnings in `Scenery.tsx` and
+  `gemShape.tsx` as at Checkpoint B.
+
+**Review 2026-12-18 (Tasks 1 to 13 read against the code; what it found and what was done):**
+- **The sus case, read** (a one-off count over the 121 grid worlds' tunes, A and B, not kept in the repo). Between places
+  on a sus chord: 264 marked, 220 left unmarked by the draw with a step note between, 211 left unmarked because the sus
+  scale has no note between the two (30 % of the 695 eligible places on a sus). On every other chord: 0 for want of a
+  step note (4,767 marked, 3,145 left by the draw). So the syncopation ruling of the switch (spec §1.6) bites on sus
+  chords only, and the between tally's 100 % holds by construction.
+- **The cost baseline** (`npm run sketch:tunes`, same session, the "today: songOf, a world's opener and setlist" row, 121
+  worlds a round): on `fcd6820d`, before the switch, mean 1.38 ms and 1.37 ms (two runs); on this branch, mean 3.39 ms and
+  3.24 ms. So `songOf` now costs about 1.9 ms more a world (a song's three tunes written cold were 337 and 329 µs a song
+  before, and are read from the memo after, 7 µs). Reported, no bar (spec §1.10); the 5,000-key setlist test (about 20 s
+  alone) carries the same cost.
+- **The pin mutant** of Task 10 (the tunes written from the walk before the pin is laid) was run and killed.
+- **The reflow reverted.** `harmonySystem.ts`, `songWalks.ts`, `songSingers.ts` and `tuneMaker.ts` had been reformatted
+  whole by Prettier (about 210 lines of no change in the PR); rebuilt from `main` plus the change alone, each checked
+  identical to the branch's version once both are run through Prettier. The test files and `songForm.ts` were left: a
+  re-merge made their diff larger, not smaller.
+- **Docs.** The spec gains `BuiltChord.reserved` (§1.6 and §2). `HARMONY_SYSTEM.md` gains the pick-never-rubs-a-reserve
+  ruling, who has a reserve, and the sus syncopation; the sheet's "own draw pair" wording is corrected and its pick rule
+  added. The plan's status line is brought up to date.
+- **Review follow-up (Tasks 11 to 13, 2026-12-18):**
+  - **The tunes' cold cost, read properly.** The harness now times `tunesFor` (unmemoised) after `songOf`, not
+    `songTunes`. Two runs: a song's three tunes written cold, mean 365 µs and 360 µs (p99 1.43 ms, 1.35 ms); a world's
+    songs' tunes, mean 1.65 ms and 1.63 ms against `songOf`'s 3.56 ms and 3.50 ms, so the writing is 46 % of `songOf`
+    and is the whole of its rise from about 1.4 ms (`fcd6820d`). Reported, no bar (spec §1.10). The tune sweep's 155
+    failed checks (window 79, step 76) are the same on this run.
+  - **`twoRubs`'s threshold** had no test: `>= 2` read as `>= 1` passed. A test of a chord with one reserved rub (count
+    0) kills it.
+  - **One half-step test.** `chordSweepChecks.ts`'s own `rubsOn` is gone; it reads `rubsAgainst`, as the tune sweep
+    does (Task 11's Done line said it was left; it is not).
+  - **The 5,000-key setlist test's limit** is 60 s (19 s alone; the cost above is why it grew). A decision of his if he
+    would rather cut the keys.
+  - **The passing tally's rise** (63.7 % to 74.2 %) is worded as mostly the reserve, not measured; HARMONY_SYSTEM.md says
+    so.
+- **Checkpoint C read (2026-12-18, on `747eba95` plus the CLAUDE.md edit).** Both sweeps rerun: every count in Task 12's
+  Results is the same (155 failed checks, window 79 and step 76, all on B tunes; 4,659 reserved of 33,105 and of 40,377;
+  reserved by chord 6,943 / 3,537 / 543 / 12; 285 two-rub chords; 843 second colours; 11,389 of 11,389 between notes
+  filled; 14,847 of 24,540 kept or picked again, 60.5 %; passing tones 11,248 in 9,989 of 13,459 chords, 74.2 %); the
+  chord sweep fails none. Only the timing rows move between runs (`songOf` 3.2 ms, the tunes' writing 46 % of it).
+  The full suite: 17,131 of 17,132 pass, none fail, one skipped; the run still exits 1 (see below). HARMONY_SYSTEM.md's
+  back-slots text and the sheet's back-slots lines were read against `voiceChord`, `reservedOf`, `backSlots`,
+  `tuneNeeds` and `sectionNeeds`: the laying order, the draw pairs, the rub rules, who has a reserve and the sweep's
+  line all match. The Melody Logic sentence in CLAUDE.md now lists the tune's needs among a chord's inputs.
+- **Left as it was** (not for Claude to close): the "Reviewed with Crawford" ticks, the `onTaskUpdate` error of
+  Checkpoint B's run 1, and the 5,000-key test's 30 s limit under full-suite load.

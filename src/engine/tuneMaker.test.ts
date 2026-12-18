@@ -13,12 +13,14 @@ import {
   nearestCore,
   rungsBetween,
   stepRungs,
+  stepScale,
   tuneCells,
+  tuneNeeds,
   writeIdea,
   writeTune,
 } from './tuneMaker';
 import type { Idea, Tune, TuneNote } from './tuneMaker';
-import { pitchClass, voiceChord } from './harmonySystem';
+import { chordTones, pitchClass, voiceChord } from './harmonySystem';
 import { eventSixteenths } from './melodyDevelopment';
 import { chordOf } from './songWalks';
 import {
@@ -29,7 +31,7 @@ import {
   TUNE_WINDOW,
 } from '../constants';
 import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
-import { KEYS, ROLES } from '../data/chordRoles';
+import { KEYS, ROLES, roleOf } from '../data/chordRoles';
 import type { KeyName } from '../data/chordRoles';
 import { TUNE_CELLS, TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName } from '../data/tuneTables';
@@ -72,6 +74,66 @@ describe('Task 2: coreTones', () => {
         }
       }
     }
+  });
+});
+
+// The pitch walk (docs/specs/THE_PITCH_WALK.md; plan docs/tasks/THE_PITCH_WALK.md Task 3). The step scale: the notes a
+// chord's line moves on, in order up from the root.
+describe('Pitch walk Task 3: stepScale', () => {
+  const B = 11;
+  const Bb = 10;
+  const Eb = 3;
+
+  it('I in C is C D E F G A B', () => {
+    expect(stepScale('I', 'C')).toEqual([C, D, E, F, G, A, B]);
+  });
+
+  it('Isus in C has six notes and no E: the sus scale has no major third', () => {
+    const scale = stepScale('Isus', 'C');
+    expect(scale).toHaveLength(6);
+    expect(scale).not.toContain(E);
+    expect(scale[0]).toBe(C);
+  });
+
+  it('bVII in C is B-flat major from B-flat', () => {
+    expect(stepScale('bVII', 'C')).toEqual([Bb, C, D, Eb, F, G, A]);
+  });
+
+  it('V in C starts on G and is the key scale', () => {
+    expect(stepScale('V', 'C')).toEqual([G, A, B, C, D, E, F]);
+  });
+
+  it('IV in C is the key scale from F, a B natural and not a B-flat', () => {
+    expect(stepScale('IV', 'C')).toEqual([F, G, A, B, C, D, E]);
+  });
+
+  it('every role in every key: six classes on a sus and seven on the rest, in order up from the root, holding the four core tones', () => {
+    for (const key of KEYS) {
+      for (const role of ROLES) {
+        const scale = stepScale(role.name, key);
+        const core = coreTones(role.name, key);
+        expect(scale).toHaveLength(roleOf(role.name)?.quality === 'sus' ? 6 : 7);
+        expect(scale[0]).toBe(core[0]);
+        const above = scale.map((pc) => (pc - scale[0] + 12) % 12);
+        expect([...above].sort((a, b) => a - b)).toEqual(above);
+        expect(new Set(scale).size).toBe(scale.length);
+        for (const pc of core) expect(scale).toContain(pc);
+      }
+    }
+  });
+
+  it('every role the key owns is the key major scale, in every key', () => {
+    const owned = ['I', 'ii7', 'iii7', 'IV', 'V', 'V7', 'vi7'];
+    for (const key of KEYS) {
+      const keyScale = [0, 2, 4, 5, 7, 9, 11].map((step) => (pitchClass(key) + step) % 12).sort((a, b) => a - b);
+      for (const role of owned) {
+        expect([...stepScale(role, key)].sort((a, b) => a - b)).toEqual(keyScale);
+      }
+    }
+  });
+
+  it('an unknown role throws', () => {
+    expect(() => stepScale('nonesuch', 'C')).toThrow();
   });
 });
 
@@ -853,6 +915,7 @@ const chordsFor = (w: Written, colours: 1 | 2): BuiltChord[] => {
 const sectionOf = (w: Written, colours: 1 | 2 = 2) => ({
   written: w,
   chords: chordsFor(w, colours),
+  colours,
 });
 /** A paper note: a core tone at `height` on `core`, or a between note. */
 const toned = (
@@ -893,7 +956,7 @@ describe('Task 8: ideaOnChords', () => {
       ...chordOf('I', 'C', 2),
       ...voiceChord('I', 'C', 2, undefined, [2, 0, 1, 3, 4]),
     };
-    const section = { written: W2, chords: [first, chordOf('V', 'C', 2)] };
+    const section = { written: W2, chords: [first, chordOf('V', 'C', 2)], colours: 2 as const };
     const tune = fixtureTune([toned(0, 0, 8, I, E + 12), toned(0, 8, 8, I, G)], landing);
     const read = ideaOnChords(tune, 'A', section);
     expect(read[0]).toMatchObject({ chord: 0, slot: 0, slots: 8, noteIndex: 0, octave: 1 });
@@ -903,7 +966,7 @@ describe('Task 8: ideaOnChords', () => {
 
   it('a note held twice by a chord takes the first slot that holds it', () => {
     // At one colour I in C is C G E D E D F C: E on slots 2 and 4.
-    const section = { written: W2, chords: [chordOf('I', 'C', 1), chordOf('V', 'C', 1)] };
+    const section = { written: W2, chords: [chordOf('I', 'C', 1), chordOf('V', 'C', 1)], colours: 1 as const };
     const tune = fixtureTune([toned(0, 0, 16, I, E)], landing);
     expect(ideaOnChords(tune, 'A', section)[0].noteIndex).toBe(2);
   });
@@ -1041,7 +1104,7 @@ describe('Task 8: ideaOnChords', () => {
       ...plain,
       notes: plain.notes.map((n) => (n === 'E' ? 'C' : n)) as BuiltChord['notes'],
     };
-    const section = { written: W2, chords: [noThird, chordOf('V', 'C', 2)] };
+    const section = { written: W2, chords: [noThird, chordOf('V', 'C', 2)], colours: 2 as const };
     const tune = fixtureTune(
       [toned(0, 0, 4, I, C), toned(0, 4, 4, I, E), toned(0, 8, 8, I, G)],
       landing
@@ -2282,4 +2345,142 @@ describe('Task 68: counterBar, the counter-melody in bars', () => {
       expect(sung).toBeGreaterThan(paperNotes * 0.99);
     }, 60_000);
   });
+});
+
+// ---- Pitch walk Task 4: tuneNeeds, what a chord needs (docs/specs/THE_PITCH_WALK.md §1.6) ----
+describe('Pitch walk Task 4: tuneNeeds', () => {
+  const B = 11;
+  // I in C: core C G E D (places 0 to 3); Isus in C: core C G F D.
+  const ICore = coreTones('I', 'C');
+  const IsusCore = coreTones('Isus', 'C');
+  const IIVI = written('C', 'I IV V I');
+  const landingOn = (chord: number, core: readonly number[]) => ({
+    home: toned(chord, 0, 4, core, 0),
+    air: toned(chord, 0, 4, core, 7),
+  });
+  const ideaOf = (notes: TuneNote[], landing: Idea['landing']): Idea => ({
+    cell: 'walk',
+    notes,
+    landing,
+  });
+  /** The front tones of `role` in `key` at `colours`: the recipe's first five at two, first four at one. */
+  const frontAt = (role: string, key: KeyName, colours: 1 | 2): number[] => {
+    const quality = roleOf(role)?.quality;
+    if (!quality) throw new Error(`frontAt: no role ${role}`);
+    return chordTones(quality, coreTones(role, key)[0])
+      .slice(0, colours === 2 ? 5 : 4)
+      .map((tone) => tone.pc);
+  };
+
+  it('the proof: A sounds D and F on the I; D is a front tone and F is not, so the I needs F and nothing else', () => {
+    const A = ideaOf(
+      [
+        toned(0, 0, 4, ICore, D),
+        toned(0, 4, 4, ICore, E),
+        betweenAt(0, 8),
+        toned(0, 10, 2, ICore, G),
+      ],
+      landingOn(3, ICore)
+    );
+    const needs = tuneNeeds({ family: 'sentence', A, B: A }, IIVI, 2, ['A']);
+    expect(needs[0]).toEqual([F]);
+    expect(needs[1]).toEqual([]);
+    expect(needs[2]).toEqual([]);
+    expect(needs[3]).toEqual([]);
+  });
+
+  it('a chord’s list is in order up from its root, not in slot order, each class once', () => {
+    // D an octave up, a between note (G up to D: B), G, a between note (G down to E: F), then E
+    const A = ideaOf(
+      [
+        toned(0, 0, 4, ICore, 14),
+        betweenAt(0, 4),
+        toned(0, 6, 4, ICore, G),
+        betweenAt(0, 10),
+        toned(0, 12, 4, ICore, E),
+      ],
+      landingOn(3, ICore)
+    );
+    const needs = tuneNeeds({ family: 'sentence', A, B: A }, IIVI, 1, ['A']);
+    expect(needs[0]).toEqual([F, B]);
+  });
+
+  it('letters: A reads A alone, B reads B alone, and both is their union with no class twice', () => {
+    const ideaA = ideaOf(
+      [toned(0, 0, 4, ICore, E), betweenAt(0, 4), toned(0, 6, 4, ICore, G)],
+      landingOn(3, ICore)
+    );
+    const ideaB = ideaOf(
+      [toned(0, 0, 4, ICore, 14), betweenAt(0, 4), toned(0, 6, 4, ICore, G)],
+      landingOn(3, ICore)
+    );
+    const tune: Tune = { family: 'sentence', A: ideaA, B: ideaB };
+    expect(tuneNeeds(tune, IIVI, 1, ['A'])[0]).toEqual([F]);
+    expect(tuneNeeds(tune, IIVI, 1, ['B'])[0]).toEqual([B]);
+    expect(tuneNeeds(tune, IIVI, 1, ['A', 'B'])[0]).toEqual([F, B]);
+    const same: Tune = { family: 'sentence', A: ideaA, B: ideaA };
+    expect(tuneNeeds(same, IIVI, 1, ['A', 'B'])[0]).toEqual([F]);
+  });
+
+  it('at one colour the second colour counts where the tune sounds it; at two colours it is a front tone and does not', () => {
+    // E up to D an octave up: between them A, the sixth, the second colour of I
+    const A = ideaOf(
+      [toned(0, 0, 4, ICore, E), betweenAt(0, 4), toned(0, 6, 4, ICore, 14)],
+      landingOn(3, ICore)
+    );
+    const tune: Tune = { family: 'sentence', A, B: A };
+    expect(tuneNeeds(tune, IIVI, 1, ['A'])[0]).toEqual([9]);
+    expect(tuneNeeds(tune, IIVI, 2, ['A'])[0]).toEqual([]);
+  });
+
+  it('a between note on a tie takes the step-scale note nearer the note after it', () => {
+    // between D and G: E and F are equally near the middle; the one nearer G is F
+    const up = ideaOf(
+      [toned(0, 0, 4, ICore, D), betweenAt(0, 4), toned(0, 6, 4, ICore, G)],
+      landingOn(3, ICore)
+    );
+    expect(tuneNeeds({ family: 'sentence', A: up, B: up }, IIVI, 1, ['A'])[0]).toEqual([F]);
+    // between G and D: the same two, the one nearer D is E, a front tone, so nothing is needed
+    const down = ideaOf(
+      [toned(0, 0, 4, ICore, G), betweenAt(0, 4), toned(0, 6, 4, ICore, D)],
+      landingOn(3, ICore)
+    );
+    expect(tuneNeeds({ family: 'sentence', A: down, B: down }, IIVI, 1, ['A'])[0]).toEqual([]);
+  });
+
+  it('between D and F on Isus in C needs nothing: the sus scale has no E, and none between the two', () => {
+    const A = ideaOf(
+      [toned(0, 0, 4, IsusCore, D), betweenAt(0, 4), toned(0, 6, 4, IsusCore, F)],
+      landingOn(1, ICore)
+    );
+    const needs = tuneNeeds({ family: 'sentence', A, B: A }, written('C', 'Isus I'), 2, ['A']);
+    expect(needs[0]).toEqual([]);
+    expect(needs[1]).toEqual([]);
+  });
+
+  it('over 200 tunes on three progressions at both colours: every list has at most three classes, each a step-scale note and not a front tone, up from the root', () => {
+    for (const roles of SWEEP_ROLES) {
+      for (let seed = 0; seed < SWEEP_SEEDS; seed++) {
+        const key = KEYS[seed % 12];
+        const w = written(key, roles);
+        const tune = writeTune(w, `needs:${roles}:${seed}`);
+        for (const colours of [1, 2] as const) {
+          tuneNeeds(tune, w, colours, ['A', 'B']).forEach((list, c) => {
+            const role = w.roles[c];
+            const root = coreTones(role, key)[0];
+            const scale = stepScale(role, key);
+            const front = frontAt(role, key, colours);
+            expect(list.length).toBeLessThanOrEqual(3);
+            for (const pc of list) {
+              expect(scale).toContain(pc);
+              expect(front).not.toContain(pc);
+            }
+            const above = list.map((pc) => (pc - root + 12) % 12);
+            expect(above).toEqual([...above].sort((a, b) => a - b));
+            expect(new Set(list).size).toBe(list.length);
+          });
+        }
+      }
+    }
+  }, 60_000);
 });

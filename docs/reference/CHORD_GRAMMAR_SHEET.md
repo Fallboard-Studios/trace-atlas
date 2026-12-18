@@ -146,7 +146,8 @@ skeleton, then the first and the second colour.
 
 **The slots.** The front, 0 to 4: the skeleton (root, fifth, third or fourth), then the first colour, then the second
 colour at two colours or the third (or fourth) again at one. Four distinct chord tones at one colour, five at two.
-The back, 5 to 7: a note kept from the chord before, else picked: the colours first, then a passing tone, then root,
+The back, 5 to 7: the notes the chord's song's tune needs of it first (reserved, on a sung section), then a note
+kept from the chord before, else picked: the colours first, then a passing tone, then root,
 fifth and third. So `I` in C, with no chord before, is `C G E D A D A F` at two colours (F the passing tone) and
 `C G E D E D F C` at one; `ii7` in C is `D A F C G C G E`.
 
@@ -155,9 +156,14 @@ fifth and third. So `I` in C, with no chord before, is `C G E D A D A F` at two 
 - **The slot order:** a chord's root and fifth swap about one chord in seven (`SLOT_ORDER_ODDS`, 0.15), so slot 0
   plays the fifth; its slots 2 to 4 take another order 2 times in 5, the one that keeps the most notes of the chord
   before in their slots. The name stays the role's root.
-- **The back slots:** each keeps the note it held in the chord before half the time (`BACK_KEPT_ODDS`), where the new
+- **The back slots:** in this order, the reserved first (a rule of the tune's, `reserve` on `voiceChord`): the notes
+  the chord's song's tune needs of it (`tuneNeeds`, `tuneMaker.ts`) are laid in slots 5 up, each marked as a passing
+  tone, and a reserved slot ignores its draw pair, so no pair shifts (slot 6 still keeps and picks on the second pair,
+  slot 7 on the third); then, each slot not reserved keeps the note it held in the chord
+  before half the time (`BACK_KEPT_ODDS`), where the new
   chord has that note; the rest are picked, the colours first, then a passing tone, then root, fifth and third. No
-  note twice, and at most one passing tone a half step from the chord's own notes (a rub).
+  note twice, and at most one passing tone a half step from the chord's own notes (a rub); two reserved notes may both
+  rub, and a pick never rubs a reserved note.
 - **A passing tone** is a note of the key's major scale on a chord the key owns (`I`, `Isus`, `ii7`, `iii7`, `IV`,
   `V`, `V7`, `vi7`), of the chord's own scale on a borrowed one, never one of its five recipe tones and never the note
   its quality takes out (`TAKEN_OUT`: a sus chord's third). So in C `IV` passes on B and E, `V` on C and F, `bVII`
@@ -214,9 +220,10 @@ song 0 · opener · ending outro
   (`first pick` where none), then its colours and its role's distance, each beside what its section admits. A slot's
   reason is read off its note, against its role's recipe in the key: the recipe tone it plays (`root`, `fifth`,
   `third`, `fourth`, `seventh`, `ninth`, `flat ninth`, `sixth`, `eleventh`), `bass` for the root in slot 0, `third
-  again` (or `fourth again`) for slot 4 at one colour, `passing tone` for a back slot playing one, `off the chord` for
+  again` (or `fourth again`) for slot 4 at one colour, `reserved` for a back slot the song's tune needs, whatever its
+  note (a passing tone, or the second colour at one colour), `passing tone` for a back slot playing one, `off the chord` for
   a note none of the recipe's tones is. The front reads as the slot order laid it (`fifth · root` where the two
-  swapped), and the back as kept and picked.
+  swapped), and the back as reserved, kept and picked. The back-slots line counts the reserved: `Back slots: N, R reserved; of the C unreserved whose note before the chord has, H play it again (p %).`
 - **## Checks:** fifteen. A row of eight notes (`eight`), spelt with one kind of accidental (`spelling`), four or
   five distinct chord tones (`distinct`), every chord-tone slot in its chord's scale (`scale`) and one of its recipe's
   tones (`tone`), its name its role's root and quality's ending (`name`); every move in the table (`move`), every
@@ -228,7 +235,7 @@ song 0 · opener · ending outro
   section and chord, or `None failed.`
 - **## Marks:** every fallback and unended outro, by world, song and section, or `None.`
 - **## Tallies:** the connectors a song by why, the key changes a song and the worlds with none, the fallbacks, the
-  sections by band, the chords by slot order, the back slots kept, the passing tones by
+  sections by band, the chords by slot order, the back slots kept and reserved, the passing tones by
   quality; a type's written progressions against the 5 % line (no label in more than 5 % of its type's songs); a
   type's roles against the 40 % line (no role more than 40 % of its type's picks); each shape's songs in bars.
 
@@ -253,6 +260,7 @@ Strike a reason, not a note. Each kind of strike is one edit, on the slice's bra
 | A band reaching too far from home, or not far enough | `DISTANCE_BY_BAND` |
 | A band's chords too plain or too rich | `COLOURS_BY_BAND` |
 | The voicings moving about too much, or too little | `SLOT_ORDER_ODDS` (the front's order), `BACK_KEPT_ODDS` (the back slots kept) |
+| A reserved back slot that reads wrong: a note the tune should not need, or one it needs left out | The rule that picks the notes: `tuneNeeds` (`tuneMaker.ts`) or `voiceChord`'s reserve (`harmonySystem.ts`), its test written RED first. Not `BACK_KEPT_ODDS`: a reserved slot ignores its draw |
 | A passing tone that breaks a chord's colour | The scale it passes on (`passingScale`: the key's for a diatonic chord, its own for a borrowed one) or its quality's taken-out note (`TAKEN_OUT`) |
 
 A strike that breaks one of the table's own rules (every role reachable, no role its own next, a role tagged

@@ -84,11 +84,19 @@ const BACK_REASON: Partial<Record<SlotReason, SlotReason>> = { bass: 'root', 'th
  *  slots by the tables in that order, the bass only the root in slot 0 and the third (or fourth) again only in slot 4
  *  under the same tone in slot 2; each back slot, kept or picked (Task 38a), the recipe tone it plays, read off the
  *  first front slot that holds its note, or a passing tone where no front slot holds it (Task 38b). */
-function reasonsAt(quality: Quality, colours: 1 | 2, notes: readonly string[], order: readonly number[] = [0, 1, 2, 3, 4]): SlotReason[] {
+function reasonsAt(
+  quality: Quality,
+  colours: 1 | 2,
+  notes: readonly string[],
+  order: readonly number[] = [0, 1, 2, 3, 4],
+  reserved: readonly number[] = []
+): SlotReason[] {
   const tones = (colours === 1 ? AT_ONE : AT_TWO)[quality].slice(0, 5).map((reason) => BACK_REASON[reason] ?? reason);
   const front = order.map((slot, i): SlotReason => (i === 0 && tones[slot] === 'root' ? 'bass' : tones[slot]));
   if (colours === 1 && front[4] === front[2]) front[4] = quality === 'sus' ? 'fourth again' : 'third again';
-  const back = notes.slice(5).map((note): SlotReason => {
+  // A reserved back slot names its reserve (THE_PITCH_WALK §1.6), whatever note it holds.
+  const back = notes.slice(5).map((note, i): SlotReason => {
+    if (reserved.includes(5 + i)) return 'reserved';
     const at = notes.slice(0, 5).indexOf(note);
     if (at < 0) return 'passing tone';
     return BACK_REASON[front[at]] ?? front[at];
@@ -149,7 +157,7 @@ describe('sweepSong (Task 1)', () => {
         expect(chord.tones).toEqual(chords[place].tones);
         // The front by the recipe in the chord's order (Task 36a); the back slots name the tones they are led to.
         const quality = roleOf(chord.role)!.quality;
-        expect(chord.reasons).toEqual(reasonsAt(quality, song.sections[i].colours, chord.notes, chords[place].order));
+        expect(chord.reasons).toEqual(reasonsAt(quality, song.sections[i].colours, chord.notes, chords[place].order, chord.reserved));
       });
     });
   });
@@ -229,7 +237,10 @@ function marksOf(role: string, notes: readonly string[]): boolean[] {
 /** A song of an intro and a chorus of four chords in C, for a check of the notes to be broken on: its walks are
  *  moves of the table and its join direct, so only the notes given can fail. `roles`, the chorus's (I IV V vi7 by
  *  default), must walk a cycle from I; each row is marked by marksOf unless `marks` gives its marks. */
-function fixture(rows: string[][], { roles = ['I', 'IV', 'V', 'vi7'], marks = [] }: { roles?: string[]; marks?: (boolean[] | undefined)[] } = {}): SweepSong {
+function fixture(
+  rows: string[][],
+  { roles = ['I', 'IV', 'V', 'vi7'], marks = [], reserved = [] }: { roles?: string[]; marks?: (boolean[] | undefined)[]; reserved?: (number[] | undefined)[] } = {}
+): SweepSong {
   return {
     worldKey: 'fixture',
     songIndex: 2,
@@ -248,7 +259,12 @@ function fixture(rows: string[][], { roles = ['I', 'IV', 'V', 'vi7'], marks = []
         label: 'lift',
         written: { key: 'C', roles },
         passes: 2,
-        chords: rows.map((notes, place) => ({ ...chordAt(roles[place], 'C', place), notes, tones: marks[place] ?? marksOf(roles[place], notes) })),
+        chords: rows.map((notes, place) => ({
+          ...chordAt(roles[place], 'C', place),
+          notes,
+          tones: marks[place] ?? marksOf(roles[place], notes),
+          ...(reserved[place] ? { reserved: reserved[place] } : {}),
+        })),
       },
     ],
   };
@@ -628,7 +644,7 @@ describe('sweepTallies (Task 2)', () => {
       faults: NO_FAULTS,
       bands: { low: 0, mid: 0, high: 0 },
       orders: { recipe: 0, swapped: 0, reordered: 0, both: 0 },
-      backs: { slots: 0, could: 0, held: 0 },
+      backs: { slots: 0, reserved: 0, could: 0, held: 0 },
       passing: { chords: 0, withPassing: 0, tones: 0, byQuality: {} },
     });
   });
@@ -1039,7 +1055,7 @@ describe('sweepSong gives each chord its reasons (Task 28)', () => {
           section.chords.forEach((chord, c) => {
             const quality = roleOf(chord.role)!.quality;
             const label = `${key} song ${song.songIndex} ${section.label} ${chord.role} on ${built[i].chords[c].order}`;
-            expect(chord.reasons, label).toEqual(reasonsAt(quality, colours[i], chord.notes, built[i].chords[c].order));
+            expect(chord.reasons, label).toEqual(reasonsAt(quality, colours[i], chord.notes, built[i].chords[c].order, chord.reserved));
             if (built[i].chords[c].order.join() !== '0,1,2,3,4') seen.reordered += 1;
             if (chord.reasons.slice(5).join() !== AT_TWO[quality].slice(5).join()) seen.led += 1;
           });
@@ -1470,9 +1486,18 @@ describe('sweepChecks and sweepTallies: the back slots (Task 38a)', () => {
     // The intro's V, behind it itself: its A and E again (its passing tone C none of its own, Task 38b). Then I, IV, V
     // and vi7, each from the one before (I from vi7): 2, 3, 3 (IV's passing tone B, the key's, is V's third; Task 38c)
     // and 3 that could keep, none played again.
-    expect(sweepTallies([{ worldKey: 'fixture', songs: [fixture(clean())] }]).backs).toEqual({ slots: 15, could: 13, held: 2 });
+    expect(sweepTallies([{ worldKey: 'fixture', songs: [fixture(clean())] }]).backs).toEqual({ slots: 15, reserved: 0, could: 13, held: 2 });
     const printed = formatSweep([{ worldKey: 'fixture', songs: [fixture(clean())] }]).split('\n');
-    expect(printed).toContain('Back slots: 15; of the 13 whose note before the chord has, 2 play it again (15.4 %).');
+    expect(printed).toContain('Back slots: 15, 0 reserved; of the 13 unreserved whose note before the chord has, 2 play it again (15.4 %).');
+  });
+
+  // A reserved back slot (Task 9): it neither keeps nor picks, so it is counted as reserved and not among the could or
+  // the held, the share read on the slots that could move.
+  it('counts a reserved back slot as reserved, not among the could or the held', () => {
+    const tallies = sweepTallies([{ worldKey: 'fixture', songs: [fixture(clean(), { reserved: [[5]] })] }]);
+    expect(tallies.backs).toEqual({ slots: 15, reserved: 1, could: 12, held: 2 });
+    const printed = formatSweep([{ worldKey: 'fixture', songs: [fixture(clean(), { reserved: [[5]] })] }]).split('\n');
+    expect(printed).toContain('Back slots: 15, 1 reserved; of the 12 unreserved whose note before the chord has, 2 play it again (16.7 %).');
   });
 });
 
@@ -1618,5 +1643,58 @@ describe('slotReasons and sweepChecks: a diatonic chord s passing tones in its k
     expect(checksOf(rows)).toEqual([[2, 'passing']]);
     rows[2] = ['G', 'D', 'B', 'A', 'B', 'A', 'C', 'F'];
     expect(checksOf(rows)).toEqual([]);
+  });
+});
+
+// ========================================
+// THE RESERVED SLOT (Task 8)
+// ========================================
+
+// A back slot a song's tune reserves (THE_PITCH_WALK §1.6): read as `reserved` whatever its note, excused from the back
+// check's "picked" and from the passing check's "own tones marked passing", and counted as a rub apart from the
+// passing tones that are not reserved: where a reserved one rubs, no other marked slot may; where none does, at most one.
+describe('slotReasons and sweepChecks: the reserved slot (Task 8)', () => {
+  const T = true;
+  const F = false;
+  const checksOf = (rows: string[][], options?: Parameters<typeof fixture>[1]) => sweepChecks(fixture(rows, options)).map((f) => [f.chord, f.check]);
+  const clean = () => [notesOf('I'), notesOf('IV'), notesOf('V'), notesOf('vi7')];
+
+  it("names a reserved slot 'reserved' whatever its note, a passing tone or a recipe tone marked false, and every other slot as before", () => {
+    const passing = { role: 'I', notes: ['C', 'G', 'E', 'D', 'A', 'F', 'D', 'G'], tones: [T, T, T, T, T, F, T, T] };
+    const before = slotReasons(passing, 'C');
+    expect(before[5]).toBe('passing tone');
+    expect(slotReasons({ ...passing, reserved: [5] }, 'C')).toEqual(before.map((reason, slot) => (slot === 5 ? 'reserved' : reason)));
+    // A at one colour: the sixth, a recipe tone, is the second colour the front leaves out.
+    const second = { role: 'I', notes: ['C', 'G', 'E', 'D', 'E', 'A', 'D', 'G'], tones: [T, T, T, T, T, F, T, T] };
+    expect(slotReasons(second, 'C')[5]).toBe('sixth');
+    expect(slotReasons({ ...second, reserved: [5] }, 'C')[5]).toBe('reserved');
+  });
+
+  it('a reserved slot playing a passing tone is no back fault while a colour is left out, and a picked one still is', () => {
+    // I in C: the sixth (A) is left out of the back, so colour is left out. Slot 5 F is a passing tone; slot 7 G is held
+    // over from vi7's G in slot 7; D is the ninth, a colour.
+    const rows = [['C', 'G', 'E', 'D', 'A', 'F', 'D', 'G'], notesOf('IV'), notesOf('V'), ['A', 'E', 'C', 'G', 'D', 'B', 'D', 'G']];
+    expect(checksOf(rows, { reserved: [[5]] })).toEqual([]);
+    expect(checksOf(rows)).toEqual([[0, 'back']]);
+  });
+
+  it('two reserved passing tones that rub are no passing fault; a reserved rub beside an unreserved one is', () => {
+    // F rubs the E in slot 4 and B the C: both marked passing.
+    const rows = clean();
+    rows[0] = ['C', 'G', 'E', 'D', 'E', 'D', 'F', 'B'];
+    expect(checksOf(rows)).toEqual([[0, 'passing']]);
+    expect(checksOf(rows, { reserved: [[6, 7]] })).toEqual([]);
+    expect(checksOf(rows, { reserved: [[6]] })).toEqual([[0, 'passing']]);
+  });
+
+  it("a reserved second colour at one colour, a recipe tone marked false, is no 'own tones marked passing' fault", () => {
+    // I at one colour with the sixth A in slot 5, marked false as the second colour a reserve lays; G in slot 7 is held
+    // over from vi7's G, so no passing tone is left out for it.
+    const rows = clean();
+    rows[0] = ['C', 'G', 'E', 'D', 'E', 'A', 'D', 'G'];
+    rows[3] = ['A', 'E', 'C', 'G', 'D', 'B', 'D', 'G'];
+    const marks = [[T, T, T, T, T, F, T, T]];
+    expect(checksOf(rows, { marks })).toEqual([[0, 'passing']]);
+    expect(checksOf(rows, { marks, reserved: [[5]] })).toEqual([]);
   });
 });

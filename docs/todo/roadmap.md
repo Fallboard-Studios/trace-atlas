@@ -715,7 +715,8 @@ day. Moved to
 five questions), intent at [docs/intent/the-pitch-walk.md](../intent/the-pitch-walk.md). Spec written the same day
 ([docs/specs/THE_PITCH_WALK.md](../specs/THE_PITCH_WALK.md)) and its ten questions ruled: the tune's say in a chord's
 back slot, two slices, a second half by kind (moved, again, inverted) with his shares, two cells an idea, B its own
-figure or the swap, a window of nineteen semitones. The plan next. Nothing built.** Built before launch, Stage 7 of
+figure or the swap, a window of nineteen semitones. Slice 1 (`reserve`, the tune's say in a back
+slot) is built on its branch, not yet merged; slice 2 (`walk`) is not started.** Built before launch, Stage 7 of
 [plan.md](plan.md) (Crawford, 2026-12-17).
 
 **The interview corrected this entry's first reading.** As raised, it read Crawford's "the main song's melody" as the
