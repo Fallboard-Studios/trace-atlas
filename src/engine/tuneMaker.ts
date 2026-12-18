@@ -504,7 +504,11 @@ function markBetween(
         TUNE_BETWEEN_GAP_MIN;
     // A place with no step-scale note between its two notes has no pitch for a between note to sing: none is marked
     // (THE_PITCH_WALK §1.6, the switch). The draw is taken at every place, marked or not, so the stream does not move.
-    if (!place || rand() >= TUNE_BETWEEN_ODDS || betweenPc(written, cores, note, note, next) === undefined)
+    if (
+      !place ||
+      rand() >= TUNE_BETWEEN_ODDS ||
+      betweenPc(written, cores, note, note, next) === undefined
+    )
       return [note];
     const slots = note.slots - 2;
     return [
@@ -714,8 +718,7 @@ export function counterOf(
     tune.forEach((note, i) => {
       if (note.chord !== chord) return;
       if (note.tone) {
-        if (note.slot > slot && note.slot < until)
-          low = Math.min(low, heightOf(note, cores[chord]));
+        if (note.slot > slot && note.slot < until) low = Math.min(low, heightOf(note, cores[chord]));
       } else if (note.slot < until && note.slot + note.slots > slot) {
         const next = [tune[i - 1], tune[i + 1]].filter((n) => n?.tone);
         low = Math.min(low, ...next.map((n) => heightOf(n, cores[n.chord]) + 1));
@@ -755,10 +758,7 @@ export function counterOf(
       if (height > ceiling) height = nearestUnder(core, ceiling);
     }
     // Under the floor: the same core tone the octaves up that reach it, if it still sits under the tune.
-    const placed =
-      floor !== undefined && height < floor
-        ? height + 12 * Math.ceil((floor - height) / 12)
-        : height;
+    const placed = floor !== undefined && height < floor ? height + 12 * Math.ceil((floor - height) / 12) : height;
     const sounds = placed <= ceiling;
     last = { height, tune: tuneHeight };
     return sounds ? [{ ...note, tone: toneAt(core, placed) }] : [];

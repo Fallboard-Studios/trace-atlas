@@ -417,7 +417,7 @@ export function sectionRead(sung: SectionTune, section: TuneSection): TuneSweepS
 }
 
 /** The reserved slots of `section`'s chords (TuneSweepReserved). A chord's reserved notes rub when a half step from one
- *  of the chord's other notes (a pair that rubs only each other is no rub); a reserved note is the second colour where
+ *  of the chord's other notes, another reserved note included (as chordSweepChecks reads a rub); a reserved note is the second colour where
  *  the section is voiced at one colour and the note is the recipe's second colour there (frontPcs at two colours). Pure. */
 function reservedOf(section: TuneSection): TuneSweepReserved {
   const { written, chords, colours } = section;

@@ -39,34 +39,8 @@ const SHARP_KEYS: readonly KeyName[] = ['G', 'D', 'A', 'E', 'B'];
 
 /** Each pitch class's plain name on either side, for a note no clean spelling holds (and the sweep's names for a passing
  *  tone a row does not hold). */
-export const PLAIN_SHARPS = [
-  'C',
-  'C#',
-  'D',
-  'D#',
-  'E',
-  'F',
-  'F#',
-  'G',
-  'G#',
-  'A',
-  'A#',
-  'B',
-] as const;
-export const PLAIN_FLATS = [
-  'C',
-  'Db',
-  'D',
-  'Eb',
-  'E',
-  'F',
-  'Gb',
-  'G',
-  'Ab',
-  'A',
-  'Bb',
-  'B',
-] as const;
+export const PLAIN_SHARPS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
+export const PLAIN_FLATS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
 
 export const mod12 = (n: number) => ((n % 12) + 12) % 12;
 const mod7 = (n: number) => ((n % 7) + 7) % 7;
@@ -86,13 +60,10 @@ function nameAt(letter: number, steps: number, pc: number): string {
 /** `intervals` above `rootPc` spelt from the root letter `letter` (an index into LETTERS), each tone by its letter
  *  step with the accidental following. */
 function spellFrom(letter: number, rootPc: number, intervals: readonly number[]): string[] {
-  return intervals.map((interval) =>
-    nameAt(letter, INTERVAL_STEPS[mod12(interval)], rootPc + interval)
-  );
+  return intervals.map((interval) => nameAt(letter, INTERVAL_STEPS[mod12(interval)], rootPc + interval));
 }
 
-const isClean = (names: readonly string[]) =>
-  names.every((n) => n.length <= 2 && !AWKWARD.includes(n));
+const isClean = (names: readonly string[]) => names.every((n) => n.length <= 2 && !AWKWARD.includes(n));
 
 /**
  * A chord's tones spelt from its root (docs/specs/CHORD_GRAMMAR.md §1.10): `intervals` are semitones above `rootPc`
@@ -107,16 +78,8 @@ export function spellChord(rootPc: number, intervals: readonly number[], key: Ke
   const root = mod12(rootPc);
   const natural = LETTERS.findIndex((l) => LETTER_SEMITONES[l] === root);
   if (natural >= 0) return spellFrom(natural, root, intervals);
-  const flat = spellFrom(
-    LETTERS.findIndex((l) => LETTER_SEMITONES[l] === root + 1),
-    root,
-    intervals
-  );
-  const sharp = spellFrom(
-    LETTERS.findIndex((l) => LETTER_SEMITONES[l] === root - 1),
-    root,
-    intervals
-  );
+  const flat = spellFrom(LETTERS.findIndex((l) => LETTER_SEMITONES[l] === root + 1), root, intervals);
+  const sharp = spellFrom(LETTERS.findIndex((l) => LETTER_SEMITONES[l] === root - 1), root, intervals);
   const sharpSide = SHARP_KEYS.includes(key);
   if (isClean(flat) !== isClean(sharp)) return isClean(flat) ? flat : sharp;
   if (isClean(flat)) return sharpSide ? sharp : flat;
@@ -162,48 +125,12 @@ export type ToneName =
  *  third or fourth), then the first and the second colour. 14 is the ninth, 13 the flat ninth and 17 the eleventh,
  *  so spellChord reads their letter steps. */
 const RECIPES: Record<Quality, readonly (readonly [number, ToneName])[]> = {
-  major: [
-    [0, 'root'],
-    [7, 'fifth'],
-    [4, 'third'],
-    [14, 'ninth'],
-    [9, 'sixth'],
-  ],
-  major7: [
-    [0, 'root'],
-    [7, 'fifth'],
-    [4, 'third'],
-    [11, 'seventh'],
-    [14, 'ninth'],
-  ],
-  minor7: [
-    [0, 'root'],
-    [7, 'fifth'],
-    [3, 'third'],
-    [10, 'seventh'],
-    [17, 'eleventh'],
-  ],
-  dominant7: [
-    [0, 'root'],
-    [7, 'fifth'],
-    [4, 'third'],
-    [10, 'seventh'],
-    [14, 'ninth'],
-  ],
-  dominant7b9: [
-    [0, 'root'],
-    [7, 'fifth'],
-    [4, 'third'],
-    [10, 'seventh'],
-    [13, 'flat ninth'],
-  ],
-  sus: [
-    [0, 'root'],
-    [7, 'fifth'],
-    [5, 'fourth'],
-    [14, 'ninth'],
-    [9, 'sixth'],
-  ],
+  major: [[0, 'root'], [7, 'fifth'], [4, 'third'], [14, 'ninth'], [9, 'sixth']],
+  major7: [[0, 'root'], [7, 'fifth'], [4, 'third'], [11, 'seventh'], [14, 'ninth']],
+  minor7: [[0, 'root'], [7, 'fifth'], [3, 'third'], [10, 'seventh'], [17, 'eleventh']],
+  dominant7: [[0, 'root'], [7, 'fifth'], [4, 'third'], [10, 'seventh'], [14, 'ninth']],
+  dominant7b9: [[0, 'root'], [7, 'fifth'], [4, 'third'], [10, 'seventh'], [13, 'flat ninth']],
+  sus: [[0, 'root'], [7, 'fifth'], [5, 'fourth'], [14, 'ninth'], [9, 'sixth']],
 };
 
 /** One tone of a chord's recipe: its pitch class and its name. */
@@ -262,8 +189,7 @@ interface Front {
 const FRONTS = new Map<string, Front>();
 
 /** Pitch class `pc`'s degree, 0 to 6, in the major scale on `keyPc`; -1 where it is off that scale. */
-const degreeIn = (pc: number, keyPc: number) =>
-  (MAJOR_SCALE as readonly number[]).indexOf(mod12(pc - keyPc));
+const degreeIn = (pc: number, keyPc: number) => (MAJOR_SCALE as readonly number[]).indexOf(mod12(pc - keyPc));
 
 /** Whether a `quality` chord on `rootPc` is diatonic to the major key on `keyPc`: every one of its recipe's five tones
  *  in the key's scale (plan Task 38c). */
@@ -280,9 +206,7 @@ const diatonicIn = (quality: Quality, rootPc: number, keyPc: number) =>
 export function passingScale(quality: Quality, rootPc: number, key: KeyName): number[] {
   const keyPc = pitchClass(key);
   if (!diatonicIn(quality, rootPc, keyPc)) return chordScale(quality, rootPc);
-  return MAJOR_SCALE.map((step) => mod12(keyPc + step)).sort(
-    (a, b) => mod12(a - rootPc) - mod12(b - rootPc)
-  );
+  return MAJOR_SCALE.map((step) => mod12(keyPc + step)).sort((a, b) => mod12(a - rootPc) - mod12(b - rootPc));
 }
 
 /** Whether `pc` is a half step from a note of `played`. */
@@ -300,13 +224,7 @@ export const rubsAgainst = (pc: number, played: readonly number[]) =>
  * (a double accidental, or one of Cb Fb E# B#, as spellChord holds). Each rubs where it is a half step from a note of `played`; no chord's two passing tones sit a half
  * step apart, so none rubs another.
  */
-function passingOf(
-  quality: Quality,
-  rootPc: number,
-  rootLetter: number,
-  played: readonly number[],
-  key: KeyName
-): BackNote[] {
+function passingOf(quality: Quality, rootPc: number, rootLetter: number, played: readonly number[], key: KeyName): BackNote[] {
   const keyPc = pitchClass(key);
   const diatonic = diatonicIn(quality, rootPc, keyPc);
   const recipe = RECIPES[quality].map(([interval]) => mod12(rootPc + interval));
@@ -314,9 +232,7 @@ function passingOf(
   return passingScale(quality, rootPc, key)
     .filter((pc) => !recipe.includes(pc) && !out.includes(pc))
     .map((pc) => {
-      const steps = diatonic
-        ? mod7(degreeIn(pc, keyPc) - degreeIn(rootPc, keyPc))
-        : INTERVAL_STEPS[mod12(pc - rootPc)];
+      const steps = diatonic ? mod7(degreeIn(pc, keyPc) - degreeIn(rootPc, keyPc)) : INTERVAL_STEPS[mod12(pc - rootPc)];
       const spelt = nameAt(rootLetter, steps, pc);
       const name = isClean([spelt]) ? spelt : plainName(pc, key);
       return { name, pc, passing: true, rubs: rubsAgainst(pc, played) };
@@ -345,15 +261,8 @@ function frontOf(role: string, key: KeyName, colours: 1 | 2): Front {
   const [bass, fifth, third, first, second] = spellChord(root, intervals, key);
   const front = [bass, fifth, third, first, colours === 2 ? second : third] as const;
   const classes = front.map(pitchClass);
-  const own = (slots: readonly number[]): BackNote[] =>
-    slots.map((slot) => ({ name: front[slot], pc: classes[slot], passing: false, rubs: false }));
-  const passing = passingOf(
-    r.quality,
-    root,
-    LETTERS.indexOf(bass[0] as (typeof LETTERS)[number]),
-    classes,
-    key
-  );
+  const own = (slots: readonly number[]): BackNote[] => slots.map((slot) => ({ name: front[slot], pc: classes[slot], passing: false, rubs: false }));
+  const passing = passingOf(r.quality, root, LETTERS.indexOf(bass[0] as (typeof LETTERS)[number]), classes, key);
   const groups = [own(colours === 2 ? [3, 4] : [3]), passing, own([0, 1, 2])];
   const voiced = {
     name: `${bass}${QUALITY_SUFFIX[r.quality]}`,
@@ -535,21 +444,17 @@ export function slotOrder(
   colours: 1 | 2,
   draws: readonly [number, number],
   odds: SlotOrderOdds,
-  before?: Pick<BuiltChord, 'notes'>
+  before?: Pick<BuiltChord, 'notes'>,
 ): number[] {
   const [swap, upper] = draws;
   const head = swap < odds.rootFifth ? [1, 0] : [0, 1];
   if (!(upper < odds.upper)) return [...head, 2, 3, 4];
   const { classes } = frontOf(role, key, colours);
   const held = before ? before.notes.slice(2, 5).map(pitchClass) : [];
-  const kept = (order: readonly number[]) =>
-    order.filter((slot, i) => classes[slot] === held[i]).length;
+  const kept = (order: readonly number[]) => order.filter((slot, i) => classes[slot] === held[i]).length;
   const most = Math.max(...UPPER_ORDERS.map(kept));
   const best = UPPER_ORDERS.filter((order) => kept(order) === most);
-  return [
-    ...head,
-    ...best[Math.min(best.length - 1, Math.floor((upper / odds.upper) * best.length))],
-  ];
+  return [...head, ...best[Math.min(best.length - 1, Math.floor((upper / odds.upper) * best.length))]];
 }
 
 /** A note name and the octave it sounds in. */
@@ -576,7 +481,7 @@ export function stepInPalette(
   octave: number,
   pitchStep: number,
   octaveRange?: readonly [number, number],
-  tones?: readonly boolean[]
+  tones?: readonly boolean[],
 ): SteppedNote {
   const own = { note: palette[noteIndex], octave };
   if (pitchStep === 0) return own;
@@ -597,8 +502,7 @@ export function stepInPalette(
     const wrapped = ((to % classes.length) + classes.length) % classes.length;
     return { note: classes[wrapped].name, octave: octave + Math.floor(to / classes.length) };
   };
-  const inside = (n: SteppedNote) =>
-    !octaveRange || (n.octave >= octaveRange[0] && n.octave <= octaveRange[1]);
+  const inside = (n: SteppedNote) => !octaveRange || (n.octave >= octaveRange[0] && n.octave <= octaveRange[1]);
   const forward = step(pitchStep);
   if (inside(forward)) return forward;
   const back = step(-pitchStep);

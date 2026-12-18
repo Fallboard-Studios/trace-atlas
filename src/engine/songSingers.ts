@@ -217,7 +217,9 @@ export function sectionTune(
  * its chords read for their count only) before the section's chords are built.
  */
 export function sectionNeeds(
-  section: Pick<SongSection, 'type' | 'variant' | 'connector' | 'colours' | 'written'> & { readonly chords: readonly unknown[] },
+  section: Pick<SongSection, 'type' | 'variant' | 'connector' | 'colours' | 'written'> & {
+    readonly chords: readonly unknown[];
+  },
   tunes: Partial<Record<TuneType, Tune>>,
   writtenByType: Partial<Record<TuneType, Written>>,
   beforeType?: TuneType
@@ -269,11 +271,7 @@ export function tuneBarOn(
 ): MelodyEvent[] {
   const letter = passLetterOn(sung, section, laid, measure);
   if (!letter) return [];
-  const at = {
-    chord: chordPlaceIn(section, laid, measure),
-    bar: (measure - laid.start) % laid.hold,
-    hold: laid.hold,
-  };
+  const at = { chord: chordPlaceIn(section, laid, measure), bar: (measure - laid.start) % laid.hold, hold: laid.hold };
   return tuneBar(sung.tune, letter, section, at, singer);
 }
 
@@ -293,21 +291,13 @@ export function counterBarOn(
 ): MelodyEvent[] {
   const letter = passLetterOn(sung, section, laid, measure);
   if (!letter) return [];
-  const at = {
-    chord: chordPlaceIn(section, laid, measure),
-    bar: (measure - laid.start) % laid.hold,
-    hold: laid.hold,
-  };
+  const at = { chord: chordPlaceIn(section, laid, measure), bar: (measure - laid.start) % laid.hold, hold: laid.hold };
   return counterBar(sung.tune, letter, section, at, tuneRange, ceiling);
 }
 
 /** The pass `measure` is in, counted from 0 (spec §1.6): `floor((measure − start) ÷ (chords × hold))`. Negative before
  *  the section's first bar. */
-export function passIndexOn(
-  section: Pick<TuneSection, 'chords'>,
-  laid: Pick<LaidSection, 'start' | 'hold'>,
-  measure: number
-): number {
+export function passIndexOn(section: Pick<TuneSection, 'chords'>, laid: Pick<LaidSection, 'start' | 'hold'>, measure: number): number {
   return Math.floor((measure - laid.start) / (section.chords.length * laid.hold));
 }
 
@@ -339,8 +329,7 @@ export function isFullerPass(
   measure: number
 ): boolean {
   const section = song.sections[laid.index];
-  if (section?.type !== 'chorus' || measure < laid.start || measure >= laid.start + laid.bars)
-    return false;
+  if (section?.type !== 'chorus' || measure < laid.start || measure >= laid.start + laid.bars) return false;
   const passBars = section.chords.length * laid.hold;
   const first = laid.start + passIndexOn(section, laid, measure) * passBars;
   return (ratingAt(laid, first) ?? 0) >= FULLER_FROM_RATING;
@@ -381,8 +370,7 @@ export function singerPartOn(
 ): SingerPart {
   if (singer.sings === true) return 'tune';
   const tuned = laid.singers.some(
-    (other) =>
-      other.sings === true && other.id !== singer.id && measure >= other.from && measure <= other.to
+    (other) => other.sings === true && other.id !== singer.id && measure >= other.from && measure <= other.to
   );
   return singer.adds && tuned && isFullerPass(world.song, laid, measure) ? singer.adds : 'own';
 }
@@ -422,8 +410,7 @@ export function isSungBar(
  */
 export function partsOn(
   world: SungWorld,
-  laid: Parameters<typeof partsAt>[0] &
-    Pick<LaidSection, 'index' | 'start' | 'bars' | 'hold' | 'map' | 'singers'>,
+  laid: Parameters<typeof partsAt>[0] & Pick<LaidSection, 'index' | 'start' | 'bars' | 'hold' | 'map' | 'singers'>,
   measure: number
 ): ReadonlyMap<string, Part> {
   const parts = new Map(partsAt(laid, measure, isSungBar(world, laid, measure)));
@@ -514,9 +501,7 @@ export function sungBarsOn(
   }
   // The added parts, on a bar the tune's singer has one: a singer with no part on the bar or no place in the roster
   // plays its own melody.
-  const tuneSinger = laid.singers.find(
-    (singer) => singer.sings === true && measure >= singer.from && measure <= singer.to
-  );
+  const tuneSinger = laid.singers.find((singer) => singer.sings === true && measure >= singer.from && measure <= singer.to);
   const tune = tuneSinger && bars.get(tuneSinger.id);
   const add = (ids: readonly string[], barOf: (id: string) => MelodyEvent[]) => {
     for (const id of ids) {
@@ -527,15 +512,7 @@ export function sungBarsOn(
     // The harmony: the bar the tune's singer has, moved along the chord's chord tones (spec §1.17).
     add(harmonies, (id) => {
       const chord = section.chords[chordPlaceIn(section, laid, measure)];
-      return chairEvents(
-        chord.notes,
-        tune,
-        'second',
-        seatChair(world.worldKey, id),
-        TUNE_OCTAVES,
-        TUNE_OCTAVES,
-        chord.tones
-      );
+      return chairEvents(chord.notes, tune, 'second', seatChair(world.worldKey, id), TUNE_OCTAVES, TUNE_OCTAVES, chord.tones);
     });
     // The counter-melody (spec §1.18): written from the tune, not from the tune singer's bar, so it is as written
     // whatever the group in front's fullness; that bar is only checked to be there.
@@ -605,8 +582,7 @@ export function castingOf(
   const join = pinnedJoin(pin) ?? joinDrawn;
   const drawn = pinnedCast(pin) ?? draw;
   const free = roster.filter((robot) => robot.companyId === undefined).slice(0, SINGERS_MAX);
-  const allowed =
-    CASTING_KINDS[Math.min(CASTING_KINDS.indexOf(drawn), Math.max(free.length, 1) - 1)];
+  const allowed = CASTING_KINDS[Math.min(CASTING_KINDS.indexOf(drawn), Math.max(free.length, 1) - 1)];
   const singers: Casting['singers'] = {};
   if (free.length > 0) {
     singers.main = free[0].id;
@@ -730,10 +706,7 @@ export function laySingers(
     const to = thin && !tunes ? leaveBy(laid) : laid.start + laid.bars - 1;
     const sings = singsTune && tunes;
     // A song cast one has no other voice to add to; a song that drew none adds nothing.
-    const adds =
-      cast === 'main' && casting.kind !== 'one' && casting.join !== 'none'
-        ? casting.join
-        : undefined;
+    const adds = cast === 'main' && casting.kind !== 'one' && casting.join !== 'none' ? casting.join : undefined;
     out.push({
       id,
       cast,
