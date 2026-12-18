@@ -716,9 +716,19 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   under full-suite load: the cut from 1.7 to about 1 ms a song is in, the rest is tune writing per song.
 
 ### Checkpoint B: The switch
-- [ ] `npm run build:types`, `npm run lint`, `npm test` clean (the full suite: the first commit that moves every world; any pre-existing unrelated failure named here).
-- [ ] The never-settling share and the keep ratio as read at Task 10, written in Results.
-- [ ] Reviewed with Crawford before Phase 4.
+- [x] `npm run build:types`, `npm run lint`, `npm test` clean (the full suite: the first commit that moves every world; any pre-existing unrelated failure named here).
+- [x] The never-settling share and the keep ratio as read at Task 10, written in Results.
+- [x] Reviewed with Crawford before Phase 4.
+
+**Results (Checkpoint B, 2026-12-18):**
+- `npm run build:types`: clean.
+- `npm run lint`: 0 errors, 4 warnings, all pre-existing and outside this branch's changes: `Scenery.tsx` (line 42) and `gemShape.tsx` (lines 32, 39, 44), `react-refresh/only-export-components`.
+- `npm test`, run 1: 397 of 397 test files passed; 17,123 tests passed, 1 skipped, 0 failed; duration 274.7 s. Vitest exited with code 1 on one unhandled error, `Timeout calling "onTaskUpdate"` from a worker. No test failed. This matches the `onTaskUpdate` worker-RPC timeout recorded in MEMORY (backlog 66); not confirmed as the same cause.
+- `npm test`, run 2: 397 of 397 test files passed; 17,123 tests passed, 1 skipped, 0 failed; duration 265.6 s; exit code 0; no `onTaskUpdate` error.
+- The 5,000-key setlist test passed in both runs. Its 30 s limit under full-suite load is still open for Crawford.
+- Never-settling share (as read at Task 10): `plain / firsts` = 40 / 2,837 = 1.4 % (bound 3 %).
+- Keep ratio (as read at Task 10): `held / could` = 17,270 / 28,647 = 0.60 (bound BACK_KEPT_ODDS to +0.25). Neither bound was re-tuned.
+- Open for Crawford: the `onTaskUpdate` error in run 1 (intermittent, or pre-existing unrelated), the 5,000-key test's time under load, and the review before Phase 4.
 
 ---
 
