@@ -11,7 +11,8 @@ on the section's first bar.
 **Status (roadmap 102, the dial slice, the plan's Tasks 32 to 38e and 40 on `feature/chord-dial`).** Every chord is
 built by `voiceChord` ([the spec](specs/CHORD_GRAMMAR.md)'s §1.9 and §1.10): its colours are its section's band's
 (Task 33), its five front slots are laid in an order its song draws (Task 36a), and its three back slots keep notes of
-the chord before and pick the rest from its colours, its passing tones and its triad (Tasks 38a to 38c). A chord plays
+the chord before and pick the rest from its colours, its passing tones and its triad (Tasks 38a to 38c). Roadmap 104's
+`reserve` (not yet merged) puts first in the back slots the notes the chord's song's tune needs of it ([The back slots](#the-back-slots)). A chord plays
 its own eight notes for all of its bars: the bridge column, built at Tasks 35 and 38d, was struck whole at Gate R4
 (Crawford, 2026-12-10; Task 38e; [the spec's §1.11](specs/CHORD_GRAMMAR.md#111-the-bridge-column-struck)). The
 twelve-row chord table and the stepping stone that moved its rows to a key went at the recipe slice (Task 26); the
@@ -99,7 +100,8 @@ its draws and the chord before it.
   mid choruses of a song match. An intro that plays the chorus's progression takes one whatever its band (the low
   band's, its plainer voicing); a connector takes the colours of the section it leads into; the ending chorus the
   chorus's draw at the outro's band. With no song, two (`NO_SONG_COLOURS` in `songForm.ts`).
-- **Slots 5 to 7 are the back slots,** for colour and passing tones ([The back slots](#the-back-slots)).
+- **Slots 5 to 7 are the back slots,** for colour and passing tones, and first for the notes the song's tune needs
+  of the chord ([The back slots](#the-back-slots)).
 - **Every slot is marked** chord tone or not (`BuiltChord.tones`, eight booleans): a passing tone is marked `false`,
   every other slot `true`. The chairs' ladder and the pitch step read the marks ([The ladder](#the-ladder)).
 - **The name** is the root as spelt plus the quality's ending (`QUALITY_SUFFIX`): none for major, `maj7`, `m7`, `7`,
@@ -144,10 +146,23 @@ Crawford, 2026-12-09 (plan Task 38a), on the voice-led back slots of Task 34 gat
 have E at index 5 for the C chord ... then the remaining numbers just get the remaining notes as usual but jumbled a
 bit." Slots 5 to 7 are **for colour and passing tones**, root, third and fifth allowed but not needed.
 
-`voiceChord(role, key, colours, before?, order?, back?)` lays them in two steps on `back` (`BackDraws`: three pairs,
-one a back slot, its keep draw and its pick draw):
+`voiceChord(role, key, colours, before?, order?, back?, reserve?)` lays them in three steps on `back` (`BackDraws`: three
+pairs, one a back slot, its keep draw and its pick draw):
 
-1. **Kept,** slot by slot (5, 6, 7), where a chord before is given: a slot whose keep draw is under
+0. **Reserved, first.** `reserve` is the pitch classes the chord's song's tune needs of it (`tuneNeeds` in
+   `tuneMaker.ts`; `specs/THE_PITCH_WALK.md` §1.6, the rule in one line: the back slots play the tune's notes, then are
+   kept and picked as today). The reserve's notes that are not front tones at the chord's colours are laid into slots
+   5, 6 and 7 in the reserve's order, none twice; a step scale has at most three of them that the front lacks, so they
+   always fit. Each is spelt as a passing tone is (by its degree in the key on a chord the key owns, by its interval on
+   a borrowed one, the plain name where that is not clean) and marked `false` in `tones`, so the ladder and the pitch
+   step pass it by. **At one colour** the second colour, a recipe tone the front leaves out, is laid with the recipe's
+   spelling and marked `false` too, so a chord at one colour still has four chord tones. A reserved slot ignores its
+   draw pair: slot 6 keeps and picks on `back[1]`, slot 7 on `back[2]`, so no pair shifts and the chord streams stay as
+   they are. A reserved note counts as held, so it is never kept or picked again. **Two reserved notes may both rub** (the
+   tune wins over "up to one half step rub"); a reserved note that rubs is the chord's one rub, so no pick after it rubs.
+   No `order` moves a reserved slot. The chord names the slots it laid in `reserved` (`[5, …]`, on `BuiltChord`,
+   `src/types/song.ts`); with no reserve it has no `reserved` key and is today's chord exactly.
+1. **Kept,** slot by slot (5, 6, 7, the slots not reserved), where a chord before is given: a slot whose keep draw is under
    `BACK_KEPT_ODDS` (0.5, his "half the time") keeps the note the chord before held in that slot, where that note
    is, by pitch class, one of the new chord's own front tones and no slot has kept it already. It is spelt as the
    new chord spells it. So a passing tone of the chord before is kept only where the new chord has it as its own.
@@ -172,6 +187,11 @@ then the root, since the other passing tone, B, would be a second rub).
   a pinned progression's first from the chord before it in the song.
 - **Over the sweep's worlds** (Task 40, the `bV7` strike): of the 27,908 back slots whose note before the new chord
   has, 17,292 play it again (62.0 %): the keep's half and the picks that land on it besides.
+- **Over the sweep's worlds after `reserve`** (Task 12, 2026-12-18, on `812d8a28`; 103 worlds, 458 songs): The chord sweep has
+  40,377 back slots, 4,659 reserved; the tune sweep's sung sections have 4,659 reserved of 33,105 (14.1 %). Chords by reserved count: 6,943 with
+  none, 3,537 with one, 543 with two, 12 with three. 285 chords have two reserved rubs; 843 have a reserved second
+  colour at one colour. Of the 24,540 unreserved back slots whose note before the chord has, 14,847 play it again
+  (60.5 %). Task 40's 62.0 % counted every back slot, reserved ones too, so the two are not the same count.
 
 ### Passing tones
 
@@ -199,6 +219,10 @@ passing tones in the key for diatonic chords".
 - **Over the sweep's worlds** (Task 40, the `bV7` strike): 8,923 passing tones in 8,577 of 13,459 chords (63.7 %);
   390 of them (4.4 %) off the key's major scale, every one a borrowed chord's (`bVII`, `bVI`, `bIII`, `VI`). At Task
   38c, with `bV7` in the table, it was 749 (8.1 %).
+- **Over the sweep's worlds after `reserve`** (Task 12, on `812d8a28`): 11,248 passing tones in 9,989 of 13,459 chords
+  (74.2 %), up from 63.7 %. The rise is the reserve: the sweep counts every slot marked `false` as a passing tone, and a
+  reserved note is marked `false` (the second colour at one colour too), so the reserved notes are counted as passing
+  tones. The sweep does not separate them; a split is not in this run.
 
 ## Spelling
 
@@ -266,6 +290,8 @@ export type BackDraws = readonly (readonly [number, number])[];
 // Eight notes for `role` in `key` by its quality's recipe at `colours`: the front in `order` (the recipe's with
 // none), the back slots kept from `before` and picked on `back` (nothing kept, each group's first, with none), and
 // the marks (a passing tone false). `from` is the caller's. Throws on a role the table lacks.
+// `reserve` (the tune's needs, §1.6) is laid first into slots 5 to 7, marked false, and named in `reserved`; empty or
+// absent, the chord is today's.
 export function voiceChord(
   role: string,
   key: KeyName,
@@ -273,6 +299,7 @@ export function voiceChord(
   before?: Pick<BuiltChord, 'notes'>,
   order?: readonly number[],
   back?: BackDraws,
+  reserve?: readonly number[],
 ): Omit<BuiltChord, 'from'>;
 
 // The order a chord lays its front in, on its draw pair (Task 36a): root and fifth swapped under `odds.rootFifth`;

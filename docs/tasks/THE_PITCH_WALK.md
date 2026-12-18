@@ -811,7 +811,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   The tune sweep's 155 failed checks are the `step` and `window` checks, all on B tunes (no pre-`reserve` run is recorded in this file, so whether `reserve` added any is not shown here): not struck here, recorded in Results for
   Crawford at Checkpoint C (Task 27 rewrites them). The chord sweep has none. No test file (a read, per the Proof line).
 
-- [ ] **Task 13: HARMONY_SYSTEM.md's back slots, the chord grammar sheet, roadmap 104**
+- [x] **Task 13: HARMONY_SYSTEM.md's back slots, the chord grammar sheet, roadmap 104**
 
   **Description:** `docs/HARMONY_SYSTEM.md`, "The back slots": the reserved slot first (the rule in one line, the
   spelling and the mark, the second colour at one colour, two rubs, the pairs that do not shift, the field on the
@@ -825,17 +825,25 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   **Proof:** Read — human review of the three files against the code. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every function, field, constant and number named exists as written in the shipped source; the chord
+  - [x] Every function, field, constant and number named exists as written in the shipped source; the chord
         example rows (`C G E D A D A F`) still hold with no reserve.
 
   **Verification:**
-  - [ ] Manual review; `npm run build:types`, `npm run lint` clean (docs only).
+  - [x] Manual review; `npm run build:types`, `npm run lint` clean (docs only).
 
   **Dependencies:** Tasks 10, 12.
 
   **Files:** `docs/HARMONY_SYSTEM.md`, `docs/reference/CHORD_GRAMMAR_SHEET.md`, `docs/todo/roadmap.md`
 
   **Estimated scope:** S (docs only)
+
+  **Done (2026-12-18), on `feature/pitch-walk-reserve`:** built as written, docs only, no test (Proof: Read). Every
+  name, field, constant and number was checked against the shipped source, and Task 12's numbers were copied from its
+  Results. The sheet also gained the `reserved` slot reason, the back-slots line and a strike row. The task-reviewer
+  returned APPROVE on both passes, with nits only: the lines rewrapped, the branch name dropped from HARMONY_SYSTEM's
+  status line, and the two sweeps named in the "after `reserve`" bullet. The strike row keeps "its test written RED
+  first", since the Description asks for it. Gates: `npm run build:types` exit 0; `npm run lint` 0 errors and the same
+  4 warnings in files this task did not touch (the last edits were to `.md` files, which lint does not read).
 
 ### Checkpoint C: The reserve PR (stop)
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.
