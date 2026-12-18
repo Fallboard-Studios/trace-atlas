@@ -27,6 +27,12 @@ import { KEYS, ROLES, roleOf, type DialBand, type KeyName, type Quality } from '
 import { KEY_STEPS_BY_BAND } from '../constants';
 import { worldKeyOf } from '../utils/worldKey';
 
+// songOf forwards to the real one; a test may hand it one song of its own (the reserved slot's carry, Task 8).
+vi.mock('../engine/songForm', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../engine/songForm')>();
+  return { ...actual, songOf: vi.fn(actual.songOf) };
+});
+
 /** Every check at 0. */
 const NO_FAULTS = {
   total: 0,
@@ -229,7 +235,10 @@ function marksOf(role: string, notes: readonly string[]): boolean[] {
 /** A song of an intro and a chorus of four chords in C, for a check of the notes to be broken on: its walks are
  *  moves of the table and its join direct, so only the notes given can fail. `roles`, the chorus's (I IV V vi7 by
  *  default), must walk a cycle from I; each row is marked by marksOf unless `marks` gives its marks. */
-function fixture(rows: string[][], { roles = ['I', 'IV', 'V', 'vi7'], marks = [] }: { roles?: string[]; marks?: (boolean[] | undefined)[] } = {}): SweepSong {
+function fixture(
+  rows: string[][],
+  { roles = ['I', 'IV', 'V', 'vi7'], marks = [], reserved = [] }: { roles?: string[]; marks?: (boolean[] | undefined)[]; reserved?: (number[] | undefined)[] } = {}
+): SweepSong {
   return {
     worldKey: 'fixture',
     songIndex: 2,
@@ -248,7 +257,12 @@ function fixture(rows: string[][], { roles = ['I', 'IV', 'V', 'vi7'], marks = []
         label: 'lift',
         written: { key: 'C', roles },
         passes: 2,
-        chords: rows.map((notes, place) => ({ ...chordAt(roles[place], 'C', place), notes, tones: marks[place] ?? marksOf(roles[place], notes) })),
+        chords: rows.map((notes, place) => ({
+          ...chordAt(roles[place], 'C', place),
+          notes,
+          tones: marks[place] ?? marksOf(roles[place], notes),
+          ...(reserved[place] ? { reserved: reserved[place] } : {}),
+        })),
       },
     ],
   };
@@ -1618,5 +1632,68 @@ describe('slotReasons and sweepChecks: a diatonic chord s passing tones in its k
     expect(checksOf(rows)).toEqual([[2, 'passing']]);
     rows[2] = ['G', 'D', 'B', 'A', 'B', 'A', 'C', 'F'];
     expect(checksOf(rows)).toEqual([]);
+  });
+});
+
+// ========================================
+// THE RESERVED SLOT (Task 8)
+// ========================================
+
+// A back slot a song's tune reserves (THE_PITCH_WALK §1.6): read as `reserved` whatever its note, excused from the back
+// check's "picked" and from the passing check's "own tones marked passing", and counted as a rub apart from the
+// passing tones that are not reserved: where a reserved one rubs, no other marked slot may; where none does, at most one.
+describe('slotReasons and sweepChecks: the reserved slot (Task 8)', () => {
+  const T = true;
+  const F = false;
+  const checksOf = (rows: string[][], options?: Parameters<typeof fixture>[1]) => sweepChecks(fixture(rows, options)).map((f) => [f.chord, f.check]);
+  const clean = () => [notesOf('I'), notesOf('IV'), notesOf('V'), notesOf('vi7')];
+
+  it("names a reserved slot 'reserved' whatever its note, a passing tone or a recipe tone marked false, and every other slot as before", () => {
+    const passing = { role: 'I', notes: ['C', 'G', 'E', 'D', 'A', 'F', 'D', 'G'], tones: [T, T, T, T, T, F, T, T] };
+    const before = slotReasons(passing, 'C');
+    expect(before[5]).toBe('passing tone');
+    expect(slotReasons({ ...passing, reserved: [5] }, 'C')).toEqual(before.map((reason, slot) => (slot === 5 ? 'reserved' : reason)));
+    // A at one colour: the sixth, a recipe tone, is the second colour the front leaves out.
+    const second = { role: 'I', notes: ['C', 'G', 'E', 'D', 'E', 'A', 'D', 'G'], tones: [T, T, T, T, T, F, T, T] };
+    expect(slotReasons(second, 'C')[5]).toBe('sixth');
+    expect(slotReasons({ ...second, reserved: [5] }, 'C')[5]).toBe('reserved');
+  });
+
+  it('a reserved slot playing a passing tone is no back fault while a colour is left out, and a picked one still is', () => {
+    // I in C: the sixth (A) is left out of the back, so colour is left out. Slot 5 F is a passing tone; slot 7 G is held
+    // over from vi7's G in slot 7; D is the ninth, a colour.
+    const rows = [['C', 'G', 'E', 'D', 'A', 'F', 'D', 'G'], notesOf('IV'), notesOf('V'), ['A', 'E', 'C', 'G', 'D', 'B', 'D', 'G']];
+    expect(checksOf(rows, { reserved: [[5]] })).toEqual([]);
+    expect(checksOf(rows)).toEqual([[0, 'back']]);
+  });
+
+  it("carries a chord's reserved slots from songOf into the sweep, and reads them 'reserved'", () => {
+    const real = songOf(KRYNDARA, 0);
+    const handed = JSON.parse(JSON.stringify(real)) as typeof real;
+    handed.sections[0].chords[0].reserved = [5];
+    vi.mocked(songOf).mockReturnValueOnce(handed);
+    const chord = sweepSong(KRYNDARA, 0).sections[0].chords[0];
+    expect(chord.reserved).toEqual([5]);
+    expect(chord.reasons[5]).toBe('reserved');
+  });
+
+  it('two reserved passing tones that rub are no passing fault; a reserved rub beside an unreserved one is', () => {
+    // F rubs the E in slot 4 and B the C: both marked passing.
+    const rows = clean();
+    rows[0] = ['C', 'G', 'E', 'D', 'E', 'D', 'F', 'B'];
+    expect(checksOf(rows)).toEqual([[0, 'passing']]);
+    expect(checksOf(rows, { reserved: [[6, 7]] })).toEqual([]);
+    expect(checksOf(rows, { reserved: [[6]] })).toEqual([[0, 'passing']]);
+  });
+
+  it("a reserved second colour at one colour, a recipe tone marked false, is no 'own tones marked passing' fault", () => {
+    // I at one colour with the sixth A in slot 5, marked false as the second colour a reserve lays; G in slot 7 is held
+    // over from vi7's G, so no passing tone is left out for it.
+    const rows = clean();
+    rows[0] = ['C', 'G', 'E', 'D', 'E', 'A', 'D', 'G'];
+    rows[3] = ['A', 'E', 'C', 'G', 'D', 'B', 'D', 'G'];
+    const marks = [[T, T, T, T, T, F, T, T]];
+    expect(checksOf(rows, { marks })).toEqual([[0, 'passing']]);
+    expect(checksOf(rows, { marks, reserved: [[5]] })).toEqual([]);
   });
 });

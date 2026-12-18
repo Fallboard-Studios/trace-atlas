@@ -554,7 +554,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
 ### Phase 3: The chord sweep learns the reserved slot, then the switch
 
-- [ ] **Task 8: the chord sweep's rows, the `reserved` reason, and the `back` and `passing` checks**
+- [x] **Task 8: the chord sweep's rows, the `reserved` reason, and the `back` and `passing` checks**
 
   **Description:** `src/systems/chordSweep.ts`: `SweepChord` gains `reserved?: number[]` from the built chord;
   `SlotReason` gains `'reserved'`, and `slotReasons(chord, key)` gives it to a slot in `chord.reserved` before any
@@ -571,14 +571,14 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   checks on a row that rubs twice.
 
   **Acceptance criteria:**
-  - [ ] `slotReasons` reads `reserved` on a reserved slot whatever its note (a passing tone, or the second colour at
+  - [x] `slotReasons` reads `reserved` on a reserved slot whatever its note (a passing tone, or the second colour at
         one colour), and as today on every other slot; `sweepSong` carries `reserved` from `songOf`'s chords.
-  - [ ] `back`: a reserved slot playing a non-colour while a colour is left out is no fault; a picked slot doing the
+  - [x] `back`: a reserved slot playing a non-colour while a colour is left out is no fault; a picked slot doing the
         same still is (the existing fixtures pass unmodified).
-  - [ ] `passing`: a reserved second colour at one colour (a recipe tone marked false) is no fault; two reserved rubs
+  - [x] `passing`: a reserved second colour at one colour (a recipe tone marked false) is no fault; two reserved rubs
         are no fault; a reserved rub beside an unreserved rub is one; two unreserved rubs still are (the existing
         fixture).
-  - [ ] The grid test (line 838, `sweepChecks` over the 121 worlds, none) passes unmodified: no chord is reserved yet.
+  - [x] The grid test (line 838, `sweepChecks` over the 121 worlds, none) passes unmodified: no chord is reserved yet.
 
   **Mutants:** give `reserved` to every slot of a chord that has a reserve (the unreserved slots misread: fails);
   count a reserved slot as picked in `backFault` (fails); count a reserved rub among the unreserved (two reserved rubs
@@ -586,13 +586,28 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   existing fixture fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/chordSweep.test.ts` passes.
+  - [x] `npx vitest run src/systems/chordSweep.test.ts` passes.
 
   **Dependencies:** Task 1.
 
   **Files:** `src/systems/chordSweep.ts`, `src/systems/chordSweepChecks.ts`, `src/systems/chordSweep.test.ts`
 
   **Estimated scope:** M (two modules and a test; the rules are small, the fixtures several)
+
+  **Done (2026-12-17), on `feature/pitch-walk-reserve`:** built as written. `slotReasons` reads `reserved` first, whatever
+  the note; `SweepChord` gains `reserved?`, which `sweepSong` carries from `songOf`; `backFault` leaves a reserved slot out
+  of `picked`; `passingFault` excuses reserved slots from "own tones marked passing", and a reserved rub lets no other
+  marked slot rub (where none does, one may). RED first: four behaviour tests failed for the reasons named (`passing tone`
+  for `reserved`; a back fault on a reserved passing tone; a passing fault on two reserved rubs; an own-tone fault on a
+  reserved second colour). The Proof's fixture `C G E D A B A D` does not fail `back` today (every colour is in the back),
+  so the back test uses `C G E D A F D G` with vi7 `A E C G D B D G`. The carry from `songOf` is tested through a
+  pass-through `vi.mock` of `songForm`. Mutants, each failing a test: reserved on every slot; reserved counted as picked;
+  reserved rub counted as free; every marked slot excused from own tones; the single-rub branch collapsed; the carry line
+  removed. Review: first pass CHANGES (the carry untested: fixed); second APPROVE with nits. Left as is: `passingFault`'s
+  `picked` does not exclude reserved slots, since a reserved slot is always marked false and the `tones !== false` filter
+  already holds. The `could` rub note of the Description is covered by the existing `rubbing.length > 0` guard, not pinned
+  by its own test. 122 of 122 in `chordSweep.test.ts`; `npm run build:types` clean; `npm run lint` 0 errors (4 warnings in
+  files this task does not touch).
 
 - [ ] **Task 9: the chord sweep's `reserved` tally and its line**
 

@@ -355,7 +355,10 @@ function backFault(sections: readonly SweepSection[], s: number, c: number): Cho
   const { played, left } = frontColoursOf(chord, recipeOf(placed.role, placed.key));
   if (left.length === 0) return undefined;
   const behind = chordBeforeIn(sections, s, c);
-  const picked = [5, 6, 7].filter((slot) => !played.includes(pitchClass(chord.notes[slot])) && !heldOver(chord, behind, slot));
+  const reserved = chord.reserved ?? [];
+  const picked = [5, 6, 7].filter(
+    (slot) => !reserved.includes(slot) && !played.includes(pitchClass(chord.notes[slot])) && !heldOver(chord, behind, slot)
+  );
   if (picked.length === 0) return undefined;
   const named = (pc: number) => chord.notes.find((note) => pitchClass(note) === pc);
   const slots = picked.map((slot) => `slot ${slot} ${chord.notes[slot]}`).join(', ');
@@ -395,17 +398,23 @@ function passingFault(sections: readonly SweepSection[], s: number, c: number): 
   const named = (slots: readonly number[]) => slots.map((slot) => chord.notes[slot]).join(' ');
   const offScale = marked.filter((slot) => !scale.includes(pcs[slot]));
   if (offScale.length > 0) wrong.push(`off the scale ${chord.name} passes on in ${placed.key}: ${named(offScale)}`);
-  const chordTone = marked.filter((slot) => own.includes(pcs[slot]));
+  const reserved = chord.reserved ?? [];
+  const chordTone = marked.filter((slot) => own.includes(pcs[slot]) && !reserved.includes(slot));
   if (chordTone.length > 0) wrong.push(`${chord.name}'s own tones marked passing: ${named(chordTone)}`);
   const takenOut = marked.filter((slot) => out.includes(pcs[slot]));
   if (takenOut.length > 0) wrong.push(`the note ${chord.name} takes out: ${named(takenOut)}`);
+  // A reserved passing tone that rubs lets no other marked one rub; where none does, one other may.
   const rubbing = marked.filter((slot) => rubsOn(pcs[slot], pcs));
-  if (rubbing.length > 1) wrong.push(`passing tones that rub, more than one: ${named(rubbing)}`);
+  const reservedRubs = rubbing.filter((slot) => reserved.includes(slot));
+  const freeRubs = rubbing.length - reservedRubs.length;
+  if (reservedRubs.length > 0 ? freeRubs > 0 : freeRubs > 1) wrong.push(`passing tones that rub, more than one: ${named(rubbing)}`);
   const { left } = frontColoursOf(chord, recipe);
   if (left.length === 0) {
     const behind = chordBeforeIn(sections, s, c);
     const skeleton = own.slice(0, 3);
-    const picked = [5, 6, 7].filter((slot) => chord.tones[slot] !== false && skeleton.includes(pcs[slot]) && !heldOver(chord, behind, slot));
+    const picked = [5, 6, 7].filter(
+      (slot) => chord.tones[slot] !== false && skeleton.includes(pcs[slot]) && !heldOver(chord, behind, slot)
+    );
     const back = pcs.slice(5, 8);
     const could = scale
       .filter((pc) => !own.includes(pc) && !out.includes(pc) && !back.includes(pc))
