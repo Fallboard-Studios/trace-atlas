@@ -32,8 +32,7 @@ import type { TuneCellName, TuneFamily } from '../data/tuneTables';
 
 /** The tallies of a sweep (§1.14): its counts; the faults by check; the tunes by family; the forms the sections sing,
  *  by their passes; A's and B's cells; the ideas by span in semitones; the chords of the ideas by the notes that start
- *  on them (between notes and the home landing counted); the between notes marked in the ideas, and marked and filled
- *  by the sections that sing them, a pass at a time; the flat ideas kept; and, of the songs swept with a roster, the
+ *  on them (the home landing counted); the flat ideas kept; and, of the songs swept with a roster, the
  *  castings as drawn and as sung (`nobody` where no freelancer is cast) and the added parts drawn; and the choruses
  *  swept with a roster: how many, how many have a fuller pass, and the fuller passes of all their passes. */
 export interface TuneTallies {
@@ -48,7 +47,6 @@ export interface TuneTallies {
   cells: { A: Partial<Record<TuneCellName, number>>; B: Partial<Record<TuneCellName, number>> };
   spans: Record<number, number>;
   notesPerChord: Record<number, number>;
-  between: { marked: number; bySection: { marked: number; filled: number } };
   flat: number;
   /** The back slots the sung sections' chords reserve (THE_PITCH_WALK §1.9): the chords by how many they reserve
    *  (`byCount`), the slots reserved (`slots`), the back slots of those chords (`of`, three a chord), the chords with
@@ -164,11 +162,6 @@ export function tuneTallies(worlds: readonly TuneSweepWorld[]): TuneTallies {
       fuller.counter += line.fuller.passes.length;
     }
   }
-  const bySection = { marked: 0, filled: 0 };
-  for (const line of lines) {
-    bySection.marked += line.read?.between.marked ?? 0;
-    bySection.filled += line.read?.between.filled ?? 0;
-  }
   const reserved: TuneTallies['reserved'] = {
     byCount: { 0: 0, 1: 0, 2: 0, 3: 0 },
     slots: 0,
@@ -203,10 +196,6 @@ export function tuneTallies(worlds: readonly TuneSweepWorld[]): TuneTallies {
     cells,
     spans,
     notesPerChord,
-    between: {
-      marked: ideas.reduce((n, idea) => n + idea.notes.filter((note) => note.between).length, 0),
-      bySection,
-    },
     flat: ideas.filter((idea) => idea.flat).length,
     casting,
     fuller,
@@ -223,14 +212,11 @@ const POSITION_WIDTH = 6;
 /** The width a contour line's pitch is padded to (`Db5` and one). */
 const PITCH_WIDTH = 5;
 
-/** A position as printed: a note `E4`, a between note `[F#4]` or `[]` where its chord fills none, held `–`, a rest
- *  `.`. */
+/** A position as printed: a note `E4`, held `–`, a rest `.`. */
 function positionText(position: TunePosition): string {
   switch (position.kind) {
     case 'note':
       return position.note;
-    case 'between':
-      return `[${position.heard ?? ''}]`;
     case 'held':
       return '–';
     case 'rest':
@@ -250,23 +236,16 @@ const TONE_WORDS: Record<'home' | 'air', Partial<Record<LandingTone, string>>> =
 };
 
 /** The pitch each position of an idea sounds, chord by chord (its notes and its home landing, as the positions show
- *  them): a note where it starts and through its held positions; a between note its own where its chord fills it,
- *  else the note before it sounding on; nothing on a rest. Each with the name it is first heard by. */
+ *  them): a note where it starts and through its held positions; nothing on a rest. Each with the name it is first
+ *  heard by. */
 function soundingOf(idea: TuneSweepIdea): ({ height: number; name: string } | undefined)[][] {
   const sounding = idea.chords.map(() =>
     Array.from<{ height: number; name: string } | undefined>({ length: 8 })
   );
-  let before: { height: number; name: string } | undefined;
   for (const note of [...idea.notes, idea.landings.home]) {
-    const pitch =
-      note.height !== undefined
-        ? { height: note.height, name: note.note! }
-        : note.between?.height !== undefined
-          ? { height: note.between.height, name: note.between.heard! }
-          : before;
+    const pitch = { height: note.height!, name: note.note! };
     for (let p = note.slot / 2; p < (note.slot + note.slots) / 2; p++)
       sounding[note.chord][p] = pitch;
-    if (note.height !== undefined) before = pitch;
   }
   return sounding;
 }
@@ -334,8 +313,8 @@ function tuneLines(song: TuneSweepSong, tune: TuneSweepTune): string[] {
   ];
 }
 
-/** A section's line: its place and type, then what it sings (the tune's type and its letters, and its between notes
- *  marked and filled), or that it sings nothing. */
+/** A section's line: its place and type, then what it sings (the tune's type and its letters), or that it sings
+ *  nothing. */
 function sectionLine(line: TuneSweepSection): string {
   const sungBy = line.singer === 'lead' ? 'the lead' : line.singer;
   const who = [
@@ -343,12 +322,7 @@ function sectionLine(line: TuneSweepSection): string {
     ...(line.out && line.out.length > 0 ? [`${line.out.join(', ')} out`] : []),
   ];
   const what = line.sings
-    ? [
-        `sings the ${line.sings.type}: ${[...line.sings.form].join(' ')}`,
-        ...(line.read
-          ? [`between notes ${line.read.between.marked} marked, ${line.read.between.filled} filled`]
-          : []),
-      ]
+    ? [`sings the ${line.sings.type}: ${[...line.sings.form].join(' ')}`]
     : ['sings nothing'];
   return `  ${[`${line.index} ${line.type}`, ...what, ...fullerText(line.fuller), ...who].join(' · ')}`;
 }
@@ -418,7 +392,7 @@ const numberedText = (counts: Record<number, number>) =>
 
 /** The tallies as text. */
 function tallyLines(tallies: TuneTallies): string[] {
-  const { failed, faults, between } = tallies;
+  const { failed, faults } = tallies;
   const failedText =
     failed === 0
       ? 'no check failed'
@@ -431,8 +405,6 @@ function tallyLines(tallies: TuneTallies): string[] {
     .sort(([a], [b]) => Number(a) - Number(b))
     .map(([passes, byForm]) => `${passes}: ${countsText(byForm)}`)
     .join('; ');
-  const share =
-    between.bySection.marked > 0 ? between.bySection.filled / between.bySection.marked : 0;
   const { reserved } = tallies;
   const reservedShare = reserved.of > 0 ? reserved.slots / reserved.of : 0;
   const { casting } = tallies;
@@ -481,8 +453,6 @@ function tallyLines(tallies: TuneTallies): string[] {
     `Cells for A: ${countsText(tallies.cells.A)}. Cells for B: ${countsText(tallies.cells.B)}.`,
     `Spans in semitones: ${numberedText(tallies.spans)}.`,
     `Notes a chord: ${numberedText(tallies.notesPerChord)}.`,
-    `Between notes: ${between.marked} marked in the ideas; by section, ${between.bySection.filled} of ` +
-      `${between.bySection.marked} marked filled (${(share * 100).toFixed(1)} %).`,
     `Flat ideas kept: ${tallies.flat}.`,
     `Reserved slots by chord (${RESERVED_COUNTS.map((count) => `${count}: ${reserved.byCount[count]}`).join(', ')}); ` +
       `${reserved.slots} of ${reserved.of} back slots in sung sections ` +

@@ -1107,7 +1107,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   `npx vitest run` the three files plus `songForm`, `songForm.worlds`, `catalogueRun` and `chordSweep` 949 of 949 (the
   three files 434); `npm run lint` 0 errors (the same 4 warnings in unrelated files); `npm run build:types` clean.
 
-- [ ] **Task 18: the sweep's between struck**
+- [x] **Task 18: the sweep's between struck**
 
   **Description:** `src/systems/tuneSweep.ts`: the `between` check and its `TuneCheck` member; `TunePosition`'s
   `between` kind; `TuneSweepNote.between`; `TuneSweepEvent.written.between`; `sectionRead`'s between count and
@@ -1118,22 +1118,42 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   **Proof:** RED test — `src/systems/tuneSweep.test.ts`: `TUNE_CHECKS` has ten entries and no `between`; today eleven.
 
   **Acceptance criteria:**
-  - [ ] `TUNE_CHECKS` is the ten in order; `tuneChecks` on the fixture lists no `between`; the "checks come in order"
+  - [x] `TUNE_CHECKS` is the ten in order; `tuneChecks` on the fixture lists no `between`; the "checks come in order"
         test holds (§1.9).
-  - [ ] A section's line reads `n verse · sings the verse: a a B · sung by main` with no between words; the tallies
+  - [x] A section's line reads `n verse · sings the verse: a a B · sung by main` with no between words; the tallies
         print no between line and `tuneTallies` has no `between` key (§1.9).
-  - [ ] The grid test's `marked`/`filled` sums go; `slot` and `bars` still none.
+  - [x] The grid test's `marked`/`filled` sums go; `slot` and `bars` still none.
 
   **Mutants:** leave the check in the list (fails); print the section line with the old words (fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/tuneSweep.test.ts` passes.
+  - [x] `npx vitest run src/systems/tuneSweep.test.ts` passes.
 
   **Dependencies:** Task 17.
 
   **Files:** `src/systems/tuneSweep.ts`, `src/systems/tuneSweepReport.ts`, `src/systems/tuneSweep.test.ts`
 
   **Estimated scope:** M (deletions across the rows, the checks, the tallies and the report)
+
+  **Done (2026-12-18), on `feature/pitch-walk`:** built as written, with one departure. `TuneCheck`'s `between`, its
+  `BY_CHECK` entry, `TunePosition`'s `between` kind, `TuneSweepNote.between`, `TuneSweepEvent.written.between`,
+  `TuneSweepSectionRead.between`, `ideaRow`'s `heard` list and `sectionRead`'s between count are struck; in
+  `tuneSweepReport.ts` the `between` tally and its line, the section line's "between notes n marked, n filled" words,
+  `positionText`'s bracket case and `soundingOf`'s between branch (and its `before` carry) go. `ideaRow`'s `noteRow`
+  and `writtenOf` always read a core note now, and `unsung`'s `!note.tone` guard is dropped (`tone` is still optional in
+  the type until Task 19, so the `!` assertions and the `height !== undefined` filters stay for it). Departure: the
+  fixture's `between(1, 4)` is replaced by a core note, E4 on vi7's slot 4 (not removed), so every hand-edited test's
+  note index holds; the Task 14 and Task 17 tests that existed only for a between note (the mark, the empty fill, the
+  filled fill, the contour fill, the event's neighbours, the `between` check, the marked/filled count) are removed, and
+  the rest keep their checks with the new row `E4 – E4 G4 E4 – . .`. The grid test's pinned `step B` 88 and `window B`
+  87 are unmoved (no tune changed in this task). RED first: three tests in "Pitch walk Task 18" failed on the old
+  source (the ten names, no `between` line or word in the report, no between on a row); the third could not fail once
+  the fixture lost its between note and the compiler forbids the kind, so it was removed after review, two remain.
+  Mutants, each run and put back: `'between'` left in `TUNE_CHECKS` (killed by four tests); the old words left on the
+  section line (killed by two). Review: first pass APPROVE (its nits: unrelated Prettier reflow of the Task 44, 63 and 11
+  tests, put back; the dead third test, removed; `note.height!` and the dead filters wait for Task 19), second pass
+  APPROVE. `npx vitest run src/systems/tuneSweep.test.ts` 89 of 89; `npm run lint` 0 errors (the same 4 warnings in
+  unrelated files); `npm run build:types` clean.
 
 - [ ] **Task 19: the fields and the reader's branch struck**
 

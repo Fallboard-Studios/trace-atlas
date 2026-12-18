@@ -41,24 +41,17 @@ import type { LaidSection, SectionType, SingerCast, Song, Written } from '../typ
 // ========================================
 
 /** One of a chord's eight positions, two slots each (§1.14): a note starting there (its name and octave, `E4`), a
- *  between note (the note the type's first section gives it, or null where none), a position a note is held through,
- *  or a rest. */
-export type TunePosition =
-  | { kind: 'note'; note: string }
-  | { kind: 'between'; heard: string | null }
-  | { kind: 'held' }
-  | { kind: 'rest' };
+ *  position a note is held through, or a rest. */
+export type TunePosition = { kind: 'note'; note: string } | { kind: 'held' } | { kind: 'rest' };
 
-/** One note of an idea on paper as the sweep reads it: its chord, first slot and length in slots; a core note its name
- *  and octave as heard (`E4`, A's first note in octave 4) and its height in semitones over C0; a between note the note
- *  the type's first section gives it and its height, or null and none. */
+/** One note of an idea on paper as the sweep reads it: its chord, first slot and length in slots; its name and octave
+ *  as heard (`E4`, A's first note in octave 4) and its height in semitones over C0. */
 export interface TuneSweepNote {
   chord: number;
   slot: number;
   slots: number;
   note?: string;
   height?: number;
-  between?: { heard: string | null; height?: number };
 }
 
 /** The tone a landing takes (§1.4, rule 8): home on the key's tonic, third or fifth, else the chord's root; in the
@@ -68,9 +61,9 @@ export type LandingTone = 'tonic' | 'third' | 'fifth' | 'root' | 'colour';
 /** A landing: a core note with the tone it takes. */
 export type TuneSweepLanding = TuneSweepNote & { note: string; height: number; tone: LandingTone };
 
-/** One idea as the sweep reads it: its cell; its notes before the landing, on paper (between notes among them); its
- *  two landings; each chord's name and eight positions (the last chord's the home landing's); its lowest and highest
- *  note and its span in semitones (its notes and both landings); `flat` where it was kept flat. */
+/** One idea as the sweep reads it: its cell; its notes before the landing, on paper; its two landings; each chord's
+ *  name and eight positions (the last chord's the home landing's); its lowest and highest note and its span in
+ *  semitones (its notes and both landings); `flat` where it was kept flat. */
 export interface TuneSweepIdea {
   cell: TuneCellName;
   notes: TuneSweepNote[];
@@ -94,9 +87,8 @@ export interface TuneSweepTune {
 
 /** One event of a bar as the engine is handed it (tuneBarOn), beside what it plays and where it came from: the note
  *  it plays as its chord spells it (`E4`, `?` for a slot the chord does not have) and its height over C0 (A's first
- *  note in octave 4, as the rows); the written note it came from, its first slot and length on paper (as read: a note
- *  whose between note is not sung sounds on through it) and a core note's name and height, or a between note's
- *  neighbours' heights. */
+ *  note in octave 4, as the rows); the written note it came from, its first slot and length on paper (as read) and its
+ *  name and height. */
 export interface TuneSweepEvent {
   startStep: number;
   sixteenths: number;
@@ -109,7 +101,6 @@ export interface TuneSweepEvent {
     slots: number;
     note?: string;
     height?: number;
-    between?: { before: number; after: number };
   };
 }
 
@@ -129,12 +120,10 @@ export interface TuneSweepRead {
   bars: TuneSweepBar[];
 }
 
-/** A section's tune as read (§1.14, Task 16): at a hold of 1, 2 and 4; its between notes marked and filled, a pass at
- *  a time; and each core note on paper its chord does not hold (left unsung, tuneBars's ideaOnChords), once for each
- *  letter the form sings. */
+/** A section's tune as read (§1.14, Task 16): at a hold of 1, 2 and 4; and each note on paper its chord does not hold
+ *  (left unsung, tuneBars's ideaOnChords), once for each letter the form sings. */
 export interface TuneSweepSectionRead {
   holds: TuneSweepRead[];
-  between: { marked: number; filled: number };
   unsung: { letter: string; chord: number; note: string }[];
   /** The section's reserved slots (THE_PITCH_WALK §1.9, Task 11): see TuneSweepReserved. */
   reserved: TuneSweepReserved;
@@ -246,22 +235,15 @@ function ideaRow(
   const frames = framesOf(written);
   const heightIn = (note: TuneNote) => heightOf(note, frames[note.chord]) + 12 * shift;
 
-  // The between notes as the section's chords fill them, in order.
-  const heard = ideaOnChords(tune, letter, section)
-    .filter((read) => read.between)
-    .map((read) => {
-      const spelt = chords[read.chord].notes[read.noteIndex];
-      const octave = read.octave + shift;
-      return { ...read, name: `${spelt}${octave}`, height: 12 * octave + pitchClass(spelt) };
-    });
   const noteRow = (note: TuneNote): TuneSweepNote => {
-    const at = { chord: note.chord, slot: note.slot, slots: note.slots };
-    if (!note.tone) {
-      const fill = heard.find((read) => read.chord === note.chord && read.slot === note.slot);
-      return { ...at, between: fill ? { heard: fill.name, height: fill.height } : { heard: null } };
-    }
     const height = heightIn(note);
-    return { ...at, note: nameOf(section, note.chord, height), height };
+    return {
+      chord: note.chord,
+      slot: note.slot,
+      slots: note.slots,
+      note: nameOf(section, note.chord, height),
+      height,
+    };
   };
   const landing = (note: TuneNote, tone: LandingTone): TuneSweepLanding => {
     const row = noteRow(note);
@@ -282,9 +264,7 @@ function ideaRow(
   for (const note of [...notes, landings.home]) {
     const positions = rows[note.chord].positions;
     const first = note.slot / 2;
-    positions[first] = note.between
-      ? { kind: 'between', heard: note.between.heard }
-      : { kind: 'note', note: note.note! };
+    positions[first] = { kind: 'note', note: note.note! };
     for (let p = first + 1; p < (note.slot + note.slots) / 2; p++) positions[p] = { kind: 'held' };
   }
 
@@ -307,8 +287,8 @@ function ideaRow(
 
 /**
  * A tune row (§1.14): `tune`, the tune of `type`, read on `section`, the type's first section that is no connector
- * (its written progression and its built chords: its chords' names and spellings, and the notes its between notes
- * take). Every note is moved so A's first note sits in octave DEFAULT_NOTE_OCTAVE (aFirstShift).
+ * (its written progression and its built chords: its chords' names and spellings). Every note is moved so A's first
+ * note sits in octave DEFAULT_NOTE_OCTAVE (aFirstShift).
  */
 export function tuneRow(type: TuneType, tune: Tune, section: TuneSection): TuneSweepTune {
   const shift = aFirstShift(tune, framesOf(section.written));
@@ -330,8 +310,8 @@ const HOLDS = [1, 2, 4] as const;
 /**
  * What `sung` (sectionTune's answer) plays on `section` (§1.14, Task 16): at each hold, every bar of its form's passes
  * as tuneBarOn hands it to the engine (as written, in the tune's own octaves: no singer), each event beside the note
- * it plays and the written note it came from; its between notes marked and filled, a pass at a time; and each core note
- * its chords do not hold, once a letter. Heights as the rows read them: A's first note in octave DEFAULT_NOTE_OCTAVE.
+ * it plays and the written note it came from; and each note its chords do not hold, once a letter. Heights as the
+ * rows read them: A's first note in octave DEFAULT_NOTE_OCTAVE.
  */
 export function sectionRead(sung: SectionTune, section: TuneSection): TuneSweepSectionRead {
   const { tune, form } = sung;
@@ -360,13 +340,8 @@ export function sectionRead(sung: SectionTune, section: TuneSection): TuneSweepS
     if (!read) return undefined;
     const paper = papers.get(letter)!;
     const k = paper.findIndex((p) => p.chord === chord && p.slot === read.slot);
-    const note = paper[k];
-    const place = { slot: read.slot, slots: read.slots };
-    if (note.tone) {
-      const height = heightIn(note);
-      return { ...place, note: nameOf(section, chord, height), height };
-    }
-    return { ...place, between: { before: heightIn(paper[k - 1]), after: heightIn(paper[k + 1]) } };
+    const height = heightIn(paper[k]);
+    return { slot: read.slot, slots: read.slots, note: nameOf(section, chord, height), height };
   };
 
   const holds = HOLDS.map((hold): TuneSweepRead => {
@@ -399,17 +374,10 @@ export function sectionRead(sung: SectionTune, section: TuneSection): TuneSweepS
     return { hold, bars };
   });
 
-  const between = { marked: 0, filled: 0 };
-  for (const letter of form) {
-    between.marked += papers.get(letter)!.filter((note) => note.between).length;
-    between.filled += reads.get(letter)!.filter((note) => note.between).length;
-  }
-
   const unsung = letters.flatMap((letter) =>
     papers
       .get(letter)!
       .filter((note) => {
-        if (!note.tone) return false;
         const pc = pcOfHeight(heightIn(note));
         return !chords[note.chord].notes.some((spelt) => pitchClass(spelt) === pc);
       })
@@ -420,7 +388,7 @@ export function sectionRead(sung: SectionTune, section: TuneSection): TuneSweepS
       }))
   );
 
-  return { holds, between, unsung, reserved: reservedOf(section) };
+  return { holds, unsung, reserved: reservedOf(section) };
 }
 
 /** The reserved slots of `section`'s chords (TuneSweepReserved). A chord's reserved notes rub when a half step from one
@@ -603,8 +571,7 @@ export function tuneSweepWorlds(
  *  `breath` a note past the last chord's middle or in a half close's last slots; `alike` two tunes of a song in one
  *  cell for A. As read on a section's chords at a hold of 1, 2 and 4 (Task 16): `slot` an index outside 0 to 7, an
  *  event whose note is not the one written, or a core note its chord does not hold (left unsung); `bars` an event that
- *  sounds outside its bar's sixteen steps; `between` a between note that does not lie strictly between its
- *  neighbours. */
+ *  sounds outside its bar's sixteen steps. */
 export type TuneCheck =
   | 'slot'
   | 'core'
@@ -615,8 +582,7 @@ export type TuneCheck =
   | 'peak'
   | 'landing'
   | 'breath'
-  | 'alike'
-  | 'between';
+  | 'alike';
 
 /** The checks in the order they are listed and counted. */
 export const TUNE_CHECKS: readonly TuneCheck[] = [
@@ -630,7 +596,6 @@ export const TUNE_CHECKS: readonly TuneCheck[] = [
   'landing',
   'breath',
   'alike',
-  'between',
 ];
 
 /** One failed check: its world and song, and its place: the tune's type, the idea and the chord (its place in the
@@ -722,17 +687,6 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
       ];
     }),
 
-  between: (song) =>
-    eventsOf(song).flatMap(({ line, hold, bar, event }) => {
-      const around = event.written?.between;
-      if (!around) return [];
-      const { where, ...at } = eventAt(line, hold, bar);
-      const low = Math.min(around.before, around.after);
-      const high = Math.max(around.before, around.after);
-      if (event.height > low && event.height < high) return [];
-      return [{ ...at, detail: `${event.heard} on ${where} is not between its neighbours` }];
-    }),
-
   core: (song) =>
     ideasOf(song).flatMap(({ tune, letter, idea }) =>
       soundedNotes(idea).flatMap((note) => {
@@ -760,13 +714,12 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
           note.slot < middle && note.slot + note.slots > middle ? 'crosses the middle' : '',
         ].filter(Boolean);
         if (wrong.length === 0) return [];
-        const name = note.note ?? 'a between note';
         return [
           {
             type: tune.type,
             idea: letter,
             chord: note.chord,
-            detail: `${name} ${wrong.join(', ')}`,
+            detail: `${note.note} ${wrong.join(', ')}`,
           },
         ];
       })
@@ -882,14 +835,13 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
       const quiet = TUNE_SLOTS_PER_CHORD - TUNE_HALF_CLOSE_SLOTS;
       return allNotes(idea).flatMap((note) => {
         const end = note.slot + note.slots;
-        const name = note.note ?? 'a between note';
         if (note.chord === last && end > TUNE_SLOTS_PER_CHORD / 2)
           return [
             {
               type: tune.type,
               idea: letter,
               chord: note.chord,
-              detail: `${name} sounds in the breath`,
+              detail: `${note.note} sounds in the breath`,
             },
           ];
         if (note.chord === halfClose && last > 0 && end > quiet)
@@ -898,7 +850,7 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
               type: tune.type,
               idea: letter,
               chord: note.chord,
-              detail: `${name} sounds in the half close`,
+              detail: `${note.note} sounds in the half close`,
             },
           ];
         return [];

@@ -22,7 +22,6 @@ import { FULLER_FROM_RATING } from '../constants';
 import { SWEEP_BPM } from './chordSweep';
 import type { CastRobot } from '../engine/songForm';
 import { chordOf } from '../engine/songWalks';
-import { ideaOnChords } from '../engine/tuneBars';
 import type { TuneSection } from '../engine/tuneBars';
 import { frontPcs, plainName } from '../engine/harmonySystem';
 import type { Idea, Tune, TuneNote } from '../engine/tuneMaker';
@@ -54,17 +53,11 @@ const at = (
   degree: number,
   octave: number
 ): TuneNote => ({ chord, slot, slots, tone: { degree, octave } });
-const between = (chord: number, slot: number): TuneNote => ({
-  chord,
-  slot,
-  slots: 2,
-  between: true,
-});
 
 /**
  * Idea A in the cell `dotted` (6 2 4 4) on C: I vi7 IV V, by the rules. The figure E G E D on I; the figure again on
- * vi7 from E, its E giving its last two slots to a between note, its last note dropped by the half close; the climb on
- * IV, G A C A. Its landings on V from A (9), its window from E (4): home G4 (the key's fifth), in the air A4 (V's ninth).
+ * vi7 from E, its last note dropped by the half close; the climb on IV, G A C A. Its landings on V from A (9), its
+ * window from E (4): home G4 (the key's fifth), in the air A4 (V's ninth).
  * Heights in the tune's frame: C0 = 0.
  */
 const IDEA_A: Idea = {
@@ -75,7 +68,7 @@ const IDEA_A: Idea = {
     at(0, 8, 4, 2, 0), // E 4
     at(0, 12, 4, 1, 0), // D 2 (C's ninth)
     at(1, 0, 4, 4, 0), // E 4 (Am7's fifth)
-    between(1, 4),
+    at(1, 4, 2, 4, 0), // E 4 again
     at(1, 6, 2, 6, 0), // G 7 (Am7's seventh)
     at(1, 8, 4, 4, 0), // E 4
     at(2, 0, 6, 1, 0), // G 7 (F's ninth)
@@ -108,14 +101,11 @@ const IDEA_B: Idea = {
 
 const FIXTURE_TUNE: Tune = { family: 'sentence', A: IDEA_A, B: IDEA_B };
 
-/** A position as the report prints it, for short expectations: a note `E4`, a between note `[F#4]` or `[]`, a held
- *  position `–`, a rest `.`. */
+/** A position as the report prints it, for short expectations: a note `E4`, a held position `–`, a rest `.`. */
 const shown = (position: TunePosition): string => {
   switch (position.kind) {
     case 'note':
       return position.note;
-    case 'between':
-      return `[${position.heard ?? ''}]`;
     case 'held':
       return '–';
     case 'rest':
@@ -125,13 +115,13 @@ const shown = (position: TunePosition): string => {
 const shownChords = (idea: TuneSweepIdea) =>
   idea.chords.map((chord) => chord.positions.map(shown).join(' '));
 
-/** The kind of each of a chord's eight positions as an idea's paper says, worked out here: a note or a between note
- *  on its first slot's position, held on the rest of its slots, a rest where nothing is written. The home landing on
- *  the last chord. */
+/** The kind of each of a chord's eight positions as an idea's paper says, worked out here: a note on its first
+ *  slot's position, held on the rest of its slots, a rest where nothing is written. The home landing on the last
+ *  chord. */
 const kindsOnPaper = (idea: Idea, chords: number): string[][] => {
   const kinds = Array.from({ length: chords }, () => Array.from({ length: 8 }, () => 'rest'));
   for (const note of [...idea.notes, idea.landing.home]) {
-    kinds[note.chord][note.slot / 2] = note.between ? 'between' : 'note';
+    kinds[note.chord][note.slot / 2] = 'note';
     for (let p = note.slot / 2 + 1; p < (note.slot + note.slots) / 2; p++)
       kinds[note.chord][p] = 'held';
   }
@@ -154,16 +144,12 @@ describe('Task 14: the rows', () => {
     });
 
     it('reads idea A chord by chord, eight positions a chord, A first note in octave 4', () => {
-      const heard = ideaOnChords(FIXTURE_TUNE, 'A', FIXTURE_SECTION).find((note) => note.between);
-      const fill = heard
-        ? `[${FIXTURE_SECTION.chords[1].notes[heard.noteIndex]}${heard.octave + 4}]`
-        : '[]';
       expect(row.ideas.A.chords.map((chord) => chord.name)).toEqual(
         FIXTURE_SECTION.chords.map((chord) => chord.name)
       );
       expect(shownChords(row.ideas.A)).toEqual([
         'E4 – – G4 E4 – D4 –',
-        `E4 – ${fill} G4 E4 – . .`,
+        'E4 – E4 G4 E4 – . .',
         'G4 – – A4 C5 – A4 –',
         'G4 – – – . . . .',
       ]);
@@ -182,28 +168,6 @@ describe('Task 14: the rows', () => {
         'rest',
         'rest',
       ]);
-    });
-
-    it('a between note is marked and carries the note the section gives it, or none', () => {
-      const mark = row.ideas.A.notes.find((note) => note.between);
-      const heard = ideaOnChords(FIXTURE_TUNE, 'A', FIXTURE_SECTION).find((note) => note.between);
-      expect(mark).toMatchObject({ chord: 1, slot: 4, slots: 2 });
-      expect(mark?.between?.heard).toBe(
-        heard ? `${FIXTURE_SECTION.chords[1].notes[heard.noteIndex]}${heard.octave + 4}` : null
-      );
-      expect(mark?.note).toBeUndefined();
-    });
-
-    it('a chord with no note between its neighbours carries none', () => {
-      // On I, nothing lies strictly between D (2) and E (4).
-      const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 2), colours: 2 as const };
-      const idea: Idea = {
-        ...IDEA_A,
-        notes: [at(0, 0, 4, 1, 0), between(0, 4), at(0, 6, 2, 2, 0)],
-      };
-      const tune = { ...FIXTURE_TUNE, A: idea };
-      expect(plain.chords[0].notes.some((note) => ['Eb', 'D#'].includes(note))).toBe(false);
-      expect(tuneRow('verse', tune, plain).ideas.A.notes[1].between).toEqual({ heard: null });
     });
 
     it('a note is named as its chord spells it, with its octave and its height over C0', () => {
@@ -237,21 +201,6 @@ describe('Task 14: the rows', () => {
         tuneRow('verse', { ...FIXTURE_TUNE, A: idea }, FIXTURE_SECTION).ideas.A;
       expect(rowOf(high)).toMatchObject({ lowest: 'D4', highest: 'A5', span: 19 });
       expect(rowOf(low)).toMatchObject({ lowest: 'G3', highest: 'C5', span: 17 });
-    });
-
-    it('a between note the chord fills carries that note', () => {
-      // On I at one colour, F lies between E (4) and G (7).
-      const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 1), colours: 1 as const };
-      const idea: Idea = {
-        ...IDEA_A,
-        notes: [at(0, 0, 4, 2, 0), between(0, 4), at(0, 6, 2, 4, 0)],
-      };
-      expect(
-        tuneRow('verse', { ...FIXTURE_TUNE, A: idea }, plain).ideas.A.notes[1].between
-      ).toEqual({
-        heard: 'F4',
-        height: 53,
-      });
     });
 
     it('each landing names its note and the tone it takes', () => {
@@ -387,39 +336,21 @@ describe('Task 14: the rows', () => {
       expect(ownWalks).toBeGreaterThan(0);
     }, 60_000);
 
-    it("an idea's chords are read on the type's first section that is no connector, and no between note is marked or read", () => {
+    it("an idea's chords are read on the type's first section that is no connector", () => {
       const keys = ['12:68', '-84:131', '143:-57', '0:0', '5:-3'];
-      let heard = 0;
       for (const world of tuneSweepWorlds(keys)) {
         for (const row of world.songs) {
           const song = songOf(world.worldKey, row.songIndex);
-          const tunes = songTunes(world.worldKey, row.place, song);
           for (const tune of row.tunes) {
             const first = song.sections.find((s) => s.type === tune.type && !s.connector)!;
             for (const letter of ['A', 'B'] as const) {
-              const idea = tune.ideas[letter];
-              expect(idea.chords.map((chord) => chord.name)).toEqual(
+              expect(tune.ideas[letter].chords.map((chord) => chord.name)).toEqual(
                 first.chords.map((chord) => chord.name)
               );
-              // A's first note is written in the tune's octave 0 and read in octave 4.
-              const shift = 4;
-              const fills = ideaOnChords(tunes[tune.type]!, letter, first)
-                .filter((read) => read.between)
-                .map(
-                  (read) =>
-                    `${first.chords[read.chord].notes[read.noteIndex]}${read.octave + shift}`
-                );
-              const marked = idea.notes.flatMap((note) =>
-                note.between?.heard ? [note.between.heard] : []
-              );
-              expect(marked).toEqual(fills);
-              heard += marked.length;
             }
           }
         }
       }
-      // Nothing writes a between note (Pitch walk Task 17), so there is none to mark and none to read.
-      expect(heard).toBe(0);
     }, 60_000);
   });
 });
@@ -709,15 +640,6 @@ describe('Task 16: the checks as read', () => {
     expect(second.written).toEqual(first.written);
   });
 
-  it("a between note's event carries its neighbours' heights", () => {
-    const read = sectionRead(FIXTURE_SUNG, FIXTURE_SECTION);
-    const events = read.holds[0].bars.flatMap((bar) => bar.events);
-    const betweens = events.filter((event) => event.written?.between);
-    const filled = ideaOnChords(FIXTURE_TUNE, 'a', FIXTURE_SECTION).filter((n) => n.between).length;
-    expect(betweens).toHaveLength(2 * filled);
-    for (const event of betweens) expect(event.written?.between).toEqual({ before: 52, after: 55 });
-  });
-
   it('slot: an index of 8, and a slot whose note is not the one written', () => {
     const eight = readTwin((s) => Object.assign(holdOf(s, 0).bars[0].events[1], { noteIndex: 8 }));
     const faults = tuneChecks(eight);
@@ -760,48 +682,7 @@ describe('Task 16: the checks as read', () => {
     expect(checksOf(tuneChecks(edit({ startStep: 0, sixteenths: 2 })))).toEqual(['bars']);
   });
 
-  it('between: a between note over both its neighbours', () => {
-    // On I at one colour, F fills A's between note from E4 to G4.
-    const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 1), colours: 1 as const };
-    const idea: Idea = { ...IDEA_A, notes: [at(0, 0, 4, 2, 0), between(0, 4), at(0, 6, 2, 4, 0)] };
-    const sung = { type: 'verse' as const, tune: { ...FIXTURE_TUNE, A: idea }, form: 'aA' };
-    const song: TuneSweepSong = {
-      ...fixtureSong(),
-      sections: [
-        {
-          index: 0,
-          type: 'verse',
-          sings: { type: 'verse', form: 'aA' },
-          read: sectionRead(sung, plain),
-        },
-      ],
-    };
-    expect(tuneChecks(song)).toEqual([]);
-    const event = song.sections[0].read!.holds[0].bars[0].events.find((e) => e.written?.between);
-    expect(event).toMatchObject({
-      heard: 'F4',
-      height: 53,
-      written: { between: { before: 52, after: 55 } },
-    });
-    Object.assign(event!, { height: 60, heard: 'C5' });
-    expect(checksOf(tuneChecks(song))).toEqual(['between']);
-    // On either neighbour is not between it either.
-    Object.assign(event!, { height: 55, heard: 'G4' });
-    expect(checksOf(tuneChecks(song))).toEqual(['between']);
-  });
-
-  it("a section's line counts its between notes marked and filled, a pass at a time", () => {
-    const read = sectionRead(FIXTURE_SUNG, FIXTURE_SECTION);
-    const filled = ideaOnChords(FIXTURE_TUNE, 'a', FIXTURE_SECTION).filter((n) => n.between).length;
-    expect(read.between).toEqual({ marked: 2, filled: 2 * filled });
-    // On I at one colour, F fills A's between note on I: one marked and one filled a pass.
-    const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 1), colours: 1 as const };
-    const idea: Idea = { ...IDEA_A, notes: [at(0, 0, 4, 2, 0), between(0, 4), at(0, 6, 2, 4, 0)] };
-    const onePass = { type: 'verse' as const, tune: { ...FIXTURE_TUNE, A: idea }, form: 'aA' };
-    expect(sectionRead(onePass, plain).between).toEqual({ marked: 2, filled: 2 });
-  });
-
-  it('tuneChecks runs all eleven, in order', () => {
+  it('tuneChecks runs all ten, in order', () => {
     const song = readTwin((s) => {
       s.tunes.push({ ...structuredClone(s.tunes[0]), type: 'chorus' });
       const { A } = s.tunes[0].ideas;
@@ -814,8 +695,6 @@ describe('Task 16: the checks as read', () => {
       A.notes.push({ chord: 3, slot: 10, slots: 2, ...heard('B', 4, 11) }); // breath
       Object.assign(holdOf(s, 0).bars[0].events[1], { noteIndex: 8 }); // slot
       Object.assign(holdOf(s, 0).bars[0].events[0], { startStep: 5, sixteenths: 20 }); // bars
-      const e4 = holdOf(s, 0).bars[1].events[0];
-      Object.assign(e4, { written: { slot: 4, slots: 2, between: { before: 52, after: 55 } } }); // between
     });
     expect(checksOf(tuneChecks(song))).toEqual(TUNE_CHECKS);
   });
@@ -828,30 +707,23 @@ describe('Task 16: the checks as read', () => {
   });
 
   describe('the grid', () => {
-    it('every section that sings in the 121 grid worlds, read at a hold of 1, 2 and 4, fails none of the three', () => {
+    it('every section that sings in the 121 grid worlds, read at a hold of 1, 2 and 4, fails neither slot nor bars', () => {
       let sections = 0;
-      let marked = 0;
-      let filled = 0;
       let unsung = 0;
       const faults = SIM_SEED_COORDS.flatMap(({ x, y }) =>
         tuneSweepWorld(`${x}:${y}`).songs.flatMap((song) => {
           for (const line of song.sections) {
             if (!line.read) continue;
             sections++;
-            marked += line.read.between.marked;
-            filled += line.read.between.filled;
             unsung += line.read.unsung.length;
           }
-          return tuneChecks(song).filter((f) => ['slot', 'bars', 'between'].includes(f.check));
+          return tuneChecks(song).filter((f) => ['slot', 'bars'].includes(f.check));
         })
       );
       expect(faults).toEqual([]);
       // The slot check's "none" (§5.2): every core note a sung chord holds.
       expect(unsung).toBe(0);
       expect(sections).toBeGreaterThan(121 * 4);
-      // No between note is written (Pitch walk Task 17): none marked, none filled.
-      expect(marked).toBe(0);
-      expect(filled).toBe(0);
     }, 120_000);
   });
 });
@@ -900,12 +772,9 @@ const block = (text: string, from: string): string[] => {
 };
 
 describe('Task 17: the tallies and the report', () => {
-  it("a fixture world's tallies count its families, forms, cells, spans, notes a chord, between notes and flat ideas", () => {
+  it("a fixture world's tallies count its families, forms, cells, spans, notes a chord and flat ideas", () => {
     const world = fixtureWorld();
     const tallies = tuneTallies([world]);
-    const readBetween = world.songs.flatMap((song) =>
-      song.sections.flatMap((line) => line.read?.between ?? [])
-    );
     expect(tallies).toMatchObject({
       worlds: 1,
       songs: 2,
@@ -916,13 +785,6 @@ describe('Task 17: the tallies and the report', () => {
       cells: { A: { dotted: 1, lilt: 1 }, B: { walk: 2 } },
       spans: { 10: 2, 12: 2 },
       notesPerChord: { 1: 4, 3: 2, 4: 10 },
-      between: {
-        marked: 2,
-        bySection: {
-          marked: readBetween.reduce((n, b) => n + b.marked, 0),
-          filled: readBetween.reduce((n, b) => n + b.filled, 0),
-        },
-      },
       flat: 1,
       // Eight chords sung (the verse's four and the chorus's four), none reserved, every line's unsung list empty.
       reserved: { byCount: { 0: 8, 1: 0, 2: 0, 3: 0 }, slots: 0, of: 24, twoRubs: 0, secondColour: 0 },
@@ -953,10 +815,9 @@ describe('Task 17: the tallies and the report', () => {
   it('an idea prints a line a chord: its name, then its eight positions', () => {
     const text = formatTuneSweep([fixtureWorld()]);
     const idea = block(text, 'A · dotted');
-    // vi7 at two colours holds nothing between E and G, so the between note on chord 1 is unheard.
     expect(idea.slice(1, 5).map((line) => line.trim().split(/\s+/))).toEqual([
       ['C', 'E4', '–', '–', 'G4', 'E4', '–', 'D4', '–'],
-      ['Am7', 'E4', '–', '[]', 'G4', 'E4', '–', '.', '.'],
+      ['Am7', 'E4', '–', 'E4', 'G4', 'E4', '–', '.', '.'],
       ['F', 'G4', '–', '–', 'A4', 'C5', '–', 'A4', '–'],
       ['G', 'G4', '–', '–', '–', '.', '.', '.', '.'],
     ]);
@@ -967,7 +828,6 @@ describe('Task 17: the tallies and the report', () => {
     const idea = block(text, 'A · dotted');
     const start = idea.findIndex((line) => line.trim() === 'contour');
     const contour = idea.slice(start + 1, -1).map((line) => line.trim().split(/\s+/));
-    // The between note on vi7 is unheard, so E4 sounds on through it.
     expect(contour.map(([pitch]) => pitch)).toEqual(['C5', 'A4', 'G4', 'E4', 'D4']);
     const marks = Object.fromEntries(contour.map(([pitch, row]) => [pitch, row]));
     expect(marks.C5).toBe('|........|........|....oo..|........|');
@@ -975,34 +835,6 @@ describe('Task 17: the tallies and the report', () => {
     expect(marks.G4).toBe('|...o....|...o....|ooo.....|oooo....|');
     expect(marks.E4).toBe('|ooo.oo..|ooo.oo..|........|........|');
     expect(marks.D4).toBe('|......oo|........|........|........|');
-  });
-
-  it('a between note its chord fills sounds its own pitch on the contour', () => {
-    // On I at one colour, F lies between E (4) and G (7): E E F G, then G home on chord 3.
-    const plain = { written: FIXTURE_WRITTEN, chords: chordsFor(FIXTURE_WRITTEN, 1), colours: 1 as const };
-    const idea: Idea = {
-      ...IDEA_A,
-      notes: [at(0, 0, 4, 2, 0), between(0, 4), at(0, 6, 2, 4, 0)],
-    };
-    const world: TuneSweepWorld = {
-      worldKey: 'filled',
-      songs: [
-        {
-          worldKey: 'filled',
-          songIndex: 0,
-          place: 0,
-          tunes: [tuneRow('verse', { ...FIXTURE_TUNE, A: idea }, plain)],
-          sections: [],
-        },
-      ],
-    };
-    const lines = block(formatTuneSweep([world]), 'A · dotted');
-    const start = lines.findIndex((line) => line.trim() === 'contour');
-    expect(lines.slice(start + 1, -1).map((line) => line.trim().split(/\s+/))).toEqual([
-      ['G4', '|...o....|........|........|oooo....|'],
-      ['F4', '|..o.....|........|........|........|'],
-      ['E4', '|oo......|........|........|........|'],
-    ]);
   });
 
   it('a tally of counts prints the most first', () => {
@@ -1028,20 +860,16 @@ describe('Task 17: the tallies and the report', () => {
 
   it('a section line reads its type and its letters, or that it sings nothing', () => {
     const text = formatTuneSweep([fixtureWorld()]);
-    const read = fixtureWorld().songs[1].sections[1].read!.between;
     expect(
       block(text, 'sections')
         .slice(1)
         .map((line) => line.trim())
-    ).toEqual([
-      '0 verse · sings the verse: a a B · between notes 2 marked, ' +
-        `${fixtureWorld().songs[0].sections[0].read!.between.filled} filled`,
-    ]);
+    ).toEqual(['0 verse · sings the verse: a a B']);
     const lines = text.split('\n');
     const second = lines.indexOf('sections', lines.indexOf('### Song 1 · chorus'));
     expect(lines.slice(second + 1, second + 4).map((line) => line.trim())).toEqual([
       '0 intro · sings nothing',
-      `1 chorus · sings the chorus: a A · between notes ${read.marked} marked, ${read.filled} filled`,
+      '1 chorus · sings the chorus: a A',
       '2 verseOutro · sings nothing',
     ]);
   });
@@ -1077,9 +905,32 @@ describe('Task 17: the tallies and the report', () => {
         'Flat ideas kept: 1.',
       ])
     );
-    expect(
-      tallies.some((line) => line.startsWith('Between notes: 2 marked in the ideas; by section, '))
-    ).toBe(true);
+  });
+});
+
+// ---- Pitch walk Task 18 ----
+
+describe('Pitch walk Task 18: the between note struck from the sweep', () => {
+  it('TUNE_CHECKS is the ten, in order, and none is between', () => {
+    expect([...TUNE_CHECKS]).toEqual([
+      'slot',
+      'core',
+      'grid',
+      'bars',
+      'window',
+      'step',
+      'peak',
+      'landing',
+      'breath',
+      'alike',
+    ]);
+    expect(tuneTallies([fixtureWorld()]).faults).not.toHaveProperty('between');
+  });
+
+  it('no line of the report, its section lines and its tallies included, says between, and the tallies have no between key', () => {
+    const text = formatTuneSweep([fixtureWorld()]);
+    expect(text.split('\n').filter((line) => /between/i.test(line))).toEqual([]);
+    expect(tuneTallies([fixtureWorld()])).not.toHaveProperty('between');
   });
 });
 
