@@ -308,7 +308,11 @@ picked as today.**
   on a borrowed one, the plain name where that is not clean) and marked `false` in `tones`, as a passing tone is, so
   the chairs' ladder and the pitch step pass it by; **the second colour on a chord at one colour**, a recipe tone the
   front leaves out, keeps the recipe's spelling and is marked `false` too (Q4, his), so a chord at one colour still has
-  four chord tones. No order moves a reserved slot; `reserve` empty or absent is today's chord exactly.
+  four chord tones. No order moves a reserved slot; `reserve` empty or absent is today's chord exactly. **The chord
+  names its reserved slots:** `BuiltChord.reserved?: readonly number[]` (`src/types/song.ts`), the back slots (5 to 7)
+  laid from `reserve`, present only when one was; plain JSON, never stored. The chord sweep's rows, its `back` and
+  `passing` checks and its tally, the tune sweep's `reserved` tally and the grid tests that re-voice a chord read it
+  instead of writing the tunes again.
 - **Through the builders.** `chordOf(role, key, colours, before?, draws?, back?, reserve?)` and
   `chordsOf(written, colours, draws?, backs?, reserves?)` in `songWalks.ts` hand each chord its needs by its place in
   the progression; the cycle (`chordsOf`: led from the last, round until the first settles) is unchanged, the reserved
@@ -435,6 +439,7 @@ src/
 │                                      TUNE_SPAN_MAX, TUNE_B_LIFT_RUNGS, TUNE_BETWEEN_* struck
 ├── engine/
 │   ├── harmonySystem.ts               voiceChord's `reserve`; backSlots lays reserved notes first        (reserve)
+├── types/song.ts                      BuiltChord.reserved?: the back slots laid from the reserve         (reserve)
 │   ├── harmonySystem.test.ts          its tests                                                          (reserve)
 │   ├── songWalks.ts                   chordOf, chordsOf, sectionOf take the needs                        (reserve)
 │   ├── songForm.ts                    songOf writes the tunes first and hands each section its needs     (reserve)

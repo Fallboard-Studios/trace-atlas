@@ -160,7 +160,14 @@ pairs, one a back slot, its keep draw and its pick draw):
    draw pair: slot 6 keeps and picks on `back[1]`, slot 7 on `back[2]`, so no pair shifts and the chord streams stay as
    they are. A reserved note counts as held, so it is never kept or picked again. **Two reserved notes may both rub** (the
    tune wins over "up to one half step rub"); a reserved note that rubs is the chord's one rub, so no pick after it rubs.
-   No `order` moves a reserved slot. The chord names the slots it laid in `reserved` (`[5, …]`, on `BuiltChord`,
+   **A pick never rubs a reserved note** (ruled 2026-12-18): a passing tone a half step from a reserved note is not
+   picked, whether or not the reserved note itself rubs the front. **Who has a reserve:** a verse, chorus or bridge
+   (the ending and the doubled chorus included) from its own tune; an intro that plays the chorus, only where its key
+   and roles are the chorus tune's (a pin that rewrites the chorus's tune leaves it none); an outro that plays the
+   section before, from that tune relanded on its own chords; never a connector, nor an intro or outro on a walk of its
+   own. Where a between place has no step-scale note between its two notes (a sus chord's six-note scale, about three
+   places in ten on a sus), no between note is marked there and the first note is held through, so the reserve has
+   nothing to fill ([the spec's §1.6](specs/THE_PITCH_WALK.md)). No `order` moves a reserved slot. The chord names the slots it laid in `reserved` (`[5, …]`, on `BuiltChord`,
    `src/types/song.ts`); with no reserve it has no `reserved` key and is today's chord exactly.
 1. **Kept,** slot by slot (5, 6, 7, the slots not reserved), where a chord before is given: a slot whose keep draw is under
    `BACK_KEPT_ODDS` (0.5, his "half the time") keeps the note the chord before held in that slot, where that note

@@ -158,10 +158,12 @@ fifth and third. So `I` in C, with no chord before, is `C G E D A D A F` at two 
   before in their slots. The name stays the role's root.
 - **The back slots:** in this order, the reserved first (a rule of the tune's, `reserve` on `voiceChord`): the notes
   the chord's song's tune needs of it (`tuneNeeds`, `tuneMaker.ts`) are laid in slots 5 up, each marked as a passing
-  tone and on its own draw pair, so no pair shifts; then, each slot not reserved keeps the note it held in the chord
+  tone, and a reserved slot ignores its draw pair, so no pair shifts (slot 6 still keeps and picks on the second pair,
+  slot 7 on the third); then, each slot not reserved keeps the note it held in the chord
   before half the time (`BACK_KEPT_ODDS`), where the new
   chord has that note; the rest are picked, the colours first, then a passing tone, then root, fifth and third. No
-  note twice, and at most one passing tone a half step from the chord's own notes (a rub).
+  note twice, and at most one passing tone a half step from the chord's own notes (a rub); two reserved notes may both
+  rub, and a pick never rubs a reserved note.
 - **A passing tone** is a note of the key's major scale on a chord the key owns (`I`, `Isus`, `ii7`, `iii7`, `IV`,
   `V`, `V7`, `vi7`), of the chord's own scale on a borrowed one, never one of its five recipe tones and never the note
   its quality takes out (`TAKEN_OUT`: a sus chord's third). So in C `IV` passes on B and E, `V` on C and F, `bVII`
