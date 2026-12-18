@@ -6,6 +6,7 @@ import {
   isSungBar,
   laySingers,
   partsOn,
+  sectionNeeds,
   sectionTune,
   singerPartOn,
   songTunes,
@@ -25,7 +26,7 @@ import { chordOf } from './songWalks';
 import { positionAtFullness } from './melodyDevelopment';
 import { partsAt, type Part } from './sectionGroups';
 import { counterBar, ideaOnChords, tuneBar, tuneChanges } from './tuneBars';
-import { coreTones, formFor, heightOf, landingsOf, writeTune } from './tuneMaker';
+import { coreTones, formFor, heightOf, landingsOf, relanded, tuneNeeds, writeTune } from './tuneMaker';
 import {
   FULLNESS_AS_WRITTEN,
   SINGER_CASTING_ODDS,
@@ -2088,5 +2089,89 @@ describe('Task 68: the counter-melody', () => {
         expect(behindOf(CHORUS_TWO, m, 'r4'), `r4 m${m}`).toBe(false);
       }
     });
+  });
+});
+
+// ---- Pitch walk Task 7: sectionNeeds, what a section will sing, before it is built (docs/specs/THE_PITCH_WALK.md §1.6) ----
+
+describe('Pitch walk Task 7: sectionNeeds', () => {
+  const where = { worldKey: WORLD, place: PLACE };
+  const tunes = tunesFor(where, { verse: VERSE, chorus: CHORUS, bridge: BRIDGE });
+  const writtenByType = { verse: VERSE, chorus: CHORUS, bridge: BRIDGE };
+  const none = (section: SongSection, beforeType?: TuneType) =>
+    sectionNeeds(section, tunes, writtenByType, beforeType);
+
+  it('a chorus needs its A and B, at its own colours', () => {
+    const chorus = sectionOf('chorus', CHORUS, 2, {}, 2);
+    expect(none(chorus)).toEqual(tuneNeeds(tunes.chorus!, CHORUS, 2, ['A', 'B']));
+  });
+
+  it('a chorus\'s answer is pinned on the fixture: pitch class 5 (F) on the iii7, the one note a colour-2 front leaves out', () => {
+    const chorus = sectionOf('chorus', CHORUS, 2, {}, 2);
+    expect(none(chorus)).toEqual([[], [], [5], []]);
+  });
+
+  it('a doubled chorus needs what a chorus needs: its A and B, at its own colours', () => {
+    const doubled = sectionOf('chorus', CHORUS, 4, { doubled: true }, 2);
+    expect(none(doubled)).toEqual(tuneNeeds(tunes.chorus!, CHORUS, 2, ['A', 'B']));
+  });
+
+  it('the ending chorus (a thinning ending) needs its A and B too', () => {
+    const ending = sectionOf('chorus', CHORUS, 2, { ending: 'thin' }, 1);
+    expect(none(ending)).toEqual(tuneNeeds(tunes.chorus!, CHORUS, 1, ['A', 'B']));
+  });
+
+  it('a verse and a bridge need their own A and B', () => {
+    expect(none(sectionOf('verse', VERSE, 2, {}, 2))).toEqual(tuneNeeds(tunes.verse!, VERSE, 2, ['A', 'B']));
+    expect(none(sectionOf('bridge', BRIDGE, 1, {}, 1))).toEqual(tuneNeeds(tunes.bridge!, BRIDGE, 1, ['A', 'B']));
+  });
+
+  it('an intro that plays the chorus needs the chorus A only, at the intro\'s own colours (one colour counts the second)', () => {
+    // The chorus on its own at PLACE 1: its A's second colour sounds on a chord, so one colour and two differ.
+    const alone = tunesFor(where, { chorus: CHORUS });
+    const intro = sectionOf('intro', CHORUS, 1, { variant: 'chorus' }, 1);
+    expect(sectionNeeds(intro, alone, { chorus: CHORUS })).toEqual(tuneNeeds(alone.chorus!, CHORUS, 1, ['A']));
+    expect(tuneNeeds(alone.chorus!, CHORUS, 1, ['A'])).not.toEqual(tuneNeeds(alone.chorus!, CHORUS, 2, ['A']));
+  });
+
+  it('an outro that plays the section before needs that tune on its chords but the last, the last chord [] (both ideas)', () => {
+    const outro = sectionOf('outro', VERSE, 1, { variant: 'before' }, 2);
+    const relanded2 = relanded(tunes.verse!, VERSE);
+    const full = tuneNeeds(relanded2, VERSE, 2, ['A', 'B']);
+    expect(none(outro, 'verse')).toEqual([...full.slice(0, -1), []]);
+    expect(none(outro, 'verse')![3]).toEqual([]);
+  });
+
+  it('answers as many lists as the section has chords, whenever it answers', () => {
+    expect(none(sectionOf('chorus', CHORUS, 2))!.length).toBe(CHORUS.roles.length);
+    expect(none(sectionOf('outro', VERSE, 1, { variant: 'before' }), 'verse')!.length).toBe(VERSE.roles.length);
+  });
+
+  it('an intro or an outro on a walk of its own needs nothing', () => {
+    expect(none(sectionOf('intro', CHORUS, 1))).toBeUndefined();
+    expect(none(sectionOf('outro', VERSE, 1), 'verse')).toBeUndefined();
+  });
+
+  it('an intro whose chord count differs from the chorus\'s needs nothing', () => {
+    const short = written('F', 'IV V');
+    expect(none(sectionOf('intro', short, 1, { variant: 'chorus' }))).toBeUndefined();
+  });
+
+  it('an outro whose chord count differs from the verse\'s needs nothing', () => {
+    const short = written('C', 'I V');
+    expect(none(sectionOf('outro', short, 1, { variant: 'before' }), 'verse')).toBeUndefined();
+  });
+
+  it('a connector needs nothing', () => {
+    expect(none({ ...sectionOf('verse', VERSE, 1), connector: 'needed' })).toBeUndefined();
+  });
+
+  it('a section whose chord count is not its tune\'s written progression\'s needs nothing', () => {
+    const shortVerse = sectionOf('verse', written('C', 'I V'), 1);
+    expect(none(shortVerse)).toBeUndefined();
+  });
+
+  it('a type with no tune needs nothing', () => {
+    expect(sectionNeeds(sectionOf('bridge', BRIDGE, 1), { verse: tunes.verse }, writtenByType)).toBeUndefined();
   });
 });

@@ -509,7 +509,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   in `songSingers.test.ts`; `npm run lint` 0 errors (4 warnings in unrelated files); `npm run build:types` clean. The
   file already failed Prettier at HEAD, so it was not reformatted.
 
-- [ ] **Task 7: `sectionNeeds`, what a section will sing, before it is built**
+- [x] **Task 7: `sectionNeeds`, what a section will sing, before it is built**
 
   **Description:** `src/engine/songSingers.ts` (spec §1.6, "the one count `sectionTune` makes"):
   `sectionNeeds(section, tunes, writtenByType, beforeType?)` takes a section's type, variant, written progression and
@@ -525,23 +525,25 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   `tuneNeeds(tunes.verse, VERSE, 2, ['A', 'B'])`; the export does not exist.
 
   **Acceptance criteria:**
-  - [ ] Each case of §1.6 on a fixture: a chorus and the ending chorus (`ending: 'thin'`) both A and B; an intro
+  - [x] Each case of §1.6 on a fixture: a chorus and the ending chorus (`ending: 'thin'`) both A and B; an intro
         `variant: 'chorus'` at one colour the chorus's A with the second colour counted where sounded; an outro
         `variant: 'before'` after a verse that tune's A and B, its last chord `[]`; an outro of its own, an intro of its
         own, and an intro whose chord count differs from the chorus's, nothing.
-  - [ ] The answer's length is the section's chord count whenever it is not nothing.
+  - [x] The answer's length is the section's chord count whenever it is not nothing.
 
   **Mutants:** read the outro's last chord too (its list not empty: fails); read the intro at two colours (the second
   colour missing: fails); give an own-walk intro the chorus's needs (fails); drop the ending chorus (fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/songSingers.test.ts` passes.
+  - [x] `npx vitest run src/engine/songSingers.test.ts` passes.
 
   **Dependencies:** Tasks 4, 6.
 
   **Files:** `src/engine/songSingers.ts`, `src/engine/songSingers.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-17), on `feature/pitch-walk-reserve`:** built as written. `sectionNeeds(section, tunes, writtenByType, beforeType?)` is exported from `songSingers.ts`; it returns `tuneNeeds`' list per chord, or undefined where the section sings nothing (a connector, an intro or outro on its own walk, a type with no tune, a chord count that is not its tune's). Outro: the tune relanded on its own written, its last chord `[]`. RED first: 12 tests failed with `sectionNeeds is not a function`. Mutants: outro reads its last chord (NOT killed: `tuneNeeds` gives the last chord `[]` on every tune probed, its landing being a core tone, so the rule is kept in code but no test can fail without it; flagged for Crawford); intro at two colours (killed); own-walk intro given the chorus's needs (killed); ending chorus dropped (killed). Review: first pass APPROVE with nits (a pinned answer added; a doubled chorus test added), second APPROVE with nits (the docstring corrected to say a tune-type section's chord count is guarded, unlike sectionTune; the test file normalised to CRLF). 162 of 162 in `songSingers.test.ts`; `npm run lint` 0 errors (4 warnings in unrelated files); `npm run build:types` clean.
 
 ### Checkpoint A: What a chord needs
 - [ ] `npm run build:types`, `npm run lint` clean; `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/engine/songForm.test.ts src/engine/harmonySystem.test.ts` green.

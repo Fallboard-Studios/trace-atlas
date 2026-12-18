@@ -16,7 +16,7 @@ import type { CastRobot } from './songForm';
 import type { SongWhere } from './songWalks';
 import { chordPlaceIn, counterBar, tuneBar, tuneChanges } from './tuneBars';
 import type { TuneSection, TuneSinger } from './tuneBars';
-import { formFor, relanded, writeTune } from './tuneMaker';
+import { formFor, relanded, tuneNeeds, writeTune } from './tuneMaker';
 import type { Tune } from './tuneMaker';
 import {
   FULLER_FROM_RATING,
@@ -177,6 +177,48 @@ export function sectionTune(
       tune: relanded(borrowed.tune, section.written),
       form: borrowed.form.slice(-1),
     };
+  }
+  return undefined;
+}
+
+/**
+ * What section `section` will sing, read before any chord is built (spec §1.6, "the one count sectionTune makes"): the
+ * needs tuneNeeds gives for the tune it sings (sectionTune's cases; unlike sectionTune, a tune-type section whose chord
+ * count is not its tune's gets none, as the spec asks). A verse, a chorus or a
+ * bridge (the ending and the doubled chorus among them) needs its own tune's ideas A and B at its colours; an intro that
+ * plays the chorus needs the chorus's idea A at its colours; an outro that plays `beforeType`'s section needs that
+ * tune's ideas A and B relanded on its own chords, its last chord nothing (its landing is a core tone, always held).
+ * Undefined where the section sings nothing: a connector, an intro or an outro on a walk of its own, a type with no tune,
+ * or a section whose chord count is not its tune's written progression's. Otherwise one list a chord, as many as the
+ * section's chords. Pure; no caller yet.
+ */
+export function sectionNeeds(
+  section: SongSection,
+  tunes: Partial<Record<TuneType, Tune>>,
+  writtenByType: Partial<Record<TuneType, Written>>,
+  beforeType?: TuneType
+): number[][] | undefined {
+  if (section.connector) return undefined;
+  if (isTuneType(section.type)) {
+    const tune = tunes[section.type];
+    const from = writtenByType[section.type];
+    if (!tune || !from || from.roles.length !== section.chords.length) return undefined;
+    return tuneNeeds(tune, from, section.colours, ['A', 'B']);
+  }
+  if (section.type === 'intro' && section.variant === 'chorus') {
+    const tune = tunes.chorus;
+    const from = writtenByType.chorus;
+    if (!tune || !from || from.roles.length !== section.chords.length) return undefined;
+    if (section.written.roles.length !== from.roles.length) return undefined;
+    return tuneNeeds(tune, from, section.colours, ['A']);
+  }
+  if (section.type === 'outro' && section.variant === 'before' && beforeType) {
+    const tune = tunes[beforeType];
+    const from = writtenByType[beforeType];
+    if (!tune || !from || from.roles.length !== section.chords.length) return undefined;
+    if (section.written.roles.length !== from.roles.length) return undefined;
+    const needs = tuneNeeds(relanded(tune, section.written), section.written, section.colours, ['A', 'B']);
+    return needs.map((list, chord) => (chord === needs.length - 1 ? [] : list));
   }
   return undefined;
 }
