@@ -528,7 +528,8 @@ export function stepDegrees(scale: readonly number[], height: number, n: number)
 - **Names:** `stepScale`, `stepDegrees`, `nearestStep`, `stepsBetween`, `tuneNeeds`, `tunesFor`; constants
   `TUNE_*` in the tune block of `src/constants/index.ts`, each with a comment naming its rule.
 - **Types:** `TuneNote.tone` is `{ degree: number; octave: number }`; `Idea` carries `cells: { busy, plain }`, `kind`
-  (`'up' | 'down' | 'again' | 'inverted'`), `swap?: true` on B, `low?: true` beside `flat?: true`; `voiceChord`'s
+  (`'up' | 'down' | 'again' | 'inverted'`), `swap?: true` on B, `low?: true` beside `flat?: true`, `redraws?: number` (the tries a flat or high-point redraw took, absent where none
+  was taken); `voiceChord`'s
   `reserve` is `readonly number[]` (pitch classes); `chordsOf`'s `reserves` is `readonly (readonly number[])[]`, one
   a chord.
 - **Formatting:** Prettier's; no inline magic numbers (each a named constant); comments say what, in the repo's plain
@@ -602,7 +603,9 @@ distinguishing value where parity could pass by coincidence.
   mirrored; a swapped B whose halves are not A's traded; a last statement two notes off), `window` (a note over A's
   headroom), `peak` (an own B not over A; a high point in two statements); `between` gone; the kinds, swap, `reserved`
   and `unsung` tallies on a fixture song.
-- `tuneTables.test.ts` is unchanged and still passes.
+- `tuneTables.test.ts`: the cells' and forms' tests are unchanged and still pass; its rows that read `TUNE_MOVE_ODDS`
+  (the climb struck) and `TUNE_WINDOW` (`behind` and `ahead` for `under` and `over`) move with the constants at Tasks
+  20 and 23.
 
 ### 5.2 Runs (the proof; not tests)
 

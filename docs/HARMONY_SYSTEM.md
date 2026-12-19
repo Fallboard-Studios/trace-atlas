@@ -165,10 +165,9 @@ pairs, one a back slot, its keep draw and its pick draw):
    (the ending and the doubled chorus included) from its own tune; an intro that plays the chorus, only where its key
    and roles are the chorus tune's (a pin that rewrites the chorus's tune leaves it none); an outro that plays the
    section before, from that tune relanded on its own chords; never a connector, nor an intro or outro on a walk of its
-   own. Where a between place has no step-scale note between its two notes (a sus chord's six-note scale, about three
-   places in ten on a sus), no between note is marked there and the first note is held through, so the reserve has
-   nothing to fill ([the spec's §1.6](specs/THE_PITCH_WALK.md)). No `order` moves a reserved slot. The chord names the slots it laid in `reserved` (`[5, …]`, on `BuiltChord`,
-   `src/types/song.ts`); with no reserve it has no `reserved` key and is today's chord exactly.
+   own. Every note of the tune is a note of its chord's step scale (seven notes, six on a sus), so a chord's reserve is at
+   most three: the front holds four of the scale's notes at the least ([the spec's §1.6](specs/THE_PITCH_WALK.md)). No `order` moves a reserved slot. The chord names the slots it laid
+   in `reserved` (`[5, …]`, on `BuiltChord`, `src/types/song.ts`); with no reserve it has no `reserved` key and is today's chord exactly.
 1. **Kept,** slot by slot (5, 6, 7, the slots not reserved), where a chord before is given: a slot whose keep draw is under
    `BACK_KEPT_ODDS` (0.5, his "half the time") keeps the note the chord before held in that slot, where that note
    is, by pitch class, one of the new chord's own front tones and no slot has kept it already. It is spelt as the
@@ -326,10 +325,10 @@ export function stepInPalette(palette, noteIndex, octave, pitchStep, octaveRange
 export function chordLadder(palette: readonly string[], tones?: readonly boolean[]): number[];
 ```
 
-**The caller that builds a song's chords** is `chordOf(role, key, colours, before?, draws?, back?)` in
+**The caller that builds a song's chords** is `chordOf(role, key, colours, before?, draws?, back?, reserve?)` in
 `src/engine/songWalks.ts`, which picks the slot order (`slotOrder` with `SLOT_ORDER_ODDS`, led from `before`'s
-notes), calls `voiceChord` and adds the move the chord came from (`from`: `vi7 → IV`, or `first pick`). Every chord a
-song holds is built through it: a section's chords (`chordsOf`: each led from the one before, the first from the
+notes), calls `voiceChord` with the chord's reserve and adds the move the chord came from (`from`: `vi7 → IV`, or
+`first pick`). Every chord a song holds is built through it: a section's chords (`chordsOf`: each led from the one before, the first from the
 last, the cycle), a connector's (the first from the chord it leaves), and, with no song, `I` in C at two colours
 (`chordAt` in `songForm.ts`). The sweep calls `voiceChord` once more, only to name the chord two keys share.
 
@@ -361,24 +360,26 @@ chair sings its lead's note moved a few rungs up or down the measure's ladder, o
 
 Roadmap 103's tune ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-tune-roadmap-103), [the tune
 sheet](reference/TUNE_SHEET.md)) is written on paper before any section is voiced, so it cannot name slots: two
-sections of one type can lay their front slots in other orders and keep other back slots. It is written on the four
-**core tones** every voicing of a chord holds, the first four of `chordTones` for the chord's quality and root (its
-root, its fifth, its third or fourth, its first colour; `coreTones` in `src/engine/tuneMaker.ts`), and each section
-reads it on its own built chords (`ideaOnChords`, and `tuneBar` for a bar, in `src/engine/tuneBars.ts`):
+sections of one type can lay their front slots in other orders and keep other back slots. Roadmap 104 (the pitch walk,
+[the spec](specs/THE_PITCH_WALK.md)) writes it on each chord's **step scale** (`stepScale` in
+`src/engine/tuneMaker.ts`: the chord's passing scale less the notes its quality takes out, seven notes, six on a sus),
+a note a **degree** of that scale and an octave, and gives every chord a say in what it holds: the notes the song's
+tune needs of a chord that its front slots lack are its **reserve** (`tuneNeeds`), laid first in its back slots
+([the back slots](#the-back-slots)). Each section then reads the tune on its own built chords (`ideaOnChords`, and
+`tuneBar` for a bar, in `src/engine/tuneBars.ts`):
 
-- **A core note** becomes the **first slot of its chord that holds its pitch class**, in the octave its height gives.
-  The recipe puts all four in the front slots, so every voicing holds them: a tune's bones are the same notes in every
-  section of its type, wherever its slot order lays them. A core tone no slot holds would not be sung; the tune sweep's
-  `slot` check lists one, and finds none.
-- **A between note** has no tone on paper. It becomes a slot of its chord whose note lies **strictly between the
-  notes either side of it** by pitch (the second colour, or a passing tone where the chord has one there), the one
-  nearest the middle (a tie to the one nearer the note after, then the first slot). Where the chord holds none, it is
-  not sung and the note before sounds on through its slots. So a richer chord gives a tune more passing notes, and a
-  plain one (an intro at one colour) fewer. The ladder's chord-tone mask is not read here: a between note may land on
-  a passing tone, which is what it is for.
+- **A note** becomes the **first slot of its chord that holds its pitch class**, in the octave its height gives. A
+  core tone (the first four of `chordTones`: root, fifth, third or fourth, first colour; `coreTones`) is in the
+  recipe's front slots, so every voicing holds it. A step-scale note the front slots lack (the second colour at one
+  colour, a passing note) is a reserved slot of its chord, laid in its back slots, marked `false` in `tones` as a
+  passing tone is. So every note of the tune is a slot of
+  its chord in every section of its type, wherever its slot order lays the rest, and the tune is the same notes
+  each time. A note no slot holds would not be sung and the note before would not lengthen to cover it; the tune
+  sweep's `slot` check lists one, and finds none. A passing note is a step of the scale the tune walks, reserved like any
+  other.
 
 The counter-melody ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-counter-melody)) is read the same way: `counterBar` hands
-`counterOf`'s notes, all core notes and never a between note, to the same reader, so each becomes the first slot of its
+`counterOf`'s notes, all core tones, to the same reader, so each becomes the first slot of its
 chord that holds its pitch class. The harmony is the other added part and is read differently: it is a chair's move
 along the chord's chord tones (`chairEvents` with `tones`), never a passing tone.
 

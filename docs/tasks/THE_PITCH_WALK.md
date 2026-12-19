@@ -1861,7 +1861,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   file's wrap) is rewrapped, so it was not run a second time. Its other nit, `constants/index.ts`'s comments still
   cite the old rule numbers (4, 8, 9 for 6, 9, 10), is code and left for a later task.
 
-- [ ] **Task 31: MELODY_SYSTEM.md, HARMONY_SYSTEM.md, roadmap 104, plan.md**
+- [x] **Task 31: MELODY_SYSTEM.md, HARMONY_SYSTEM.md, roadmap 104, plan.md**
 
   **Description:** `docs/MELODY_SYSTEM.md`, "The tune (roadmap 103)": "An idea" (two cells, the step scale, the kind,
   the figure and the second half, the variation, the window), the B paragraph (own figure or the swap, the high point
@@ -1875,17 +1875,36 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   **Proof:** Read — human review against the code. No test file.
 
   **Acceptance criteria:**
-  - [ ] Every named API and number matches the shipped source; no between note, rung, climb, `TUNE_SPAN_MAX` or
+  - [x] Every named API and number matches the shipped source; no between note, rung, climb, `TUNE_SPAN_MAX` or
         `TUNE_B_LIFT_RUNGS` remains in the two system docs' tune parts (§1.8).
 
   **Verification:**
-  - [ ] Manual review; `npm run build:types`, `npm run lint` clean (docs only).
+  - [x] Manual review; `npm run build:types`, `npm run lint` clean (docs only).
 
   **Dependencies:** Tasks 29, 30.
 
-  **Files:** `docs/MELODY_SYSTEM.md`, `docs/HARMONY_SYSTEM.md`, `docs/todo/roadmap.md`, `docs/todo/plan.md`
+  **Files:** `docs/MELODY_SYSTEM.md`, `docs/HARMONY_SYSTEM.md`, `docs/SONG_SYSTEM.md` (the file-table row, the sweep's
+  paragraph and the tune's numbers), `docs/specs/THE_PITCH_WALK.md` (§4's `Idea.redraws`, §5.1's `tuneTables.test.ts`
+  line: Open Questions 4 and 6), `docs/todo/roadmap.md`, `docs/todo/plan.md`
 
   **Estimated scope:** S (docs only)
+
+  **Done (2026-12-19), on `feature/pitch-walk`:** `MELODY_SYSTEM.md`'s tune part rewritten to the step scale: "An idea"
+  (two cells, the step scale and degrees, the ten rules, the kind, the window, the figure and the second half, the
+  variation, B's own figure by redraw or the swap, five draws a tune, `tuneNeeds`), the reader (a degree note, every
+  note held by the reserve), the octave shift on the one window, "Developed" (the calm ties and the strikes alone),
+  the counter-melody's rules 2 to 4 without the between and rung words, the constants list and the test list; a line
+  naming roadmap 104. `HARMONY_SYSTEM.md`: the back slots' sus paragraph, `chordOf`'s `reserve?`, "A tune's note and
+  its slot" (degrees, the reserved slot, no between note). `SONG_SYSTEM.md`: the `tuneMaker.ts` row, the sweep's checks
+  and tallies, the tune's numbers from Task 29's run, the constants row. The spec's §4 (`Idea.redraws`) and §5.1
+  (`tuneTables.test.ts` not unchanged) corrected as Open Questions 4 and 6 booked. Roadmap 104's status and plan.md
+  Stage 7's line: slice 1 merged (#706), slice 2 built, Gate W pending. A case-insensitive grep of the three system docs
+  finds no between note, rung, climb, `TUNE_SPAN_MAX`, `TUNE_B_LIFT_RUNGS`, `stepRungs`, `nearestCore` or
+  `rungsBetween` in a tune context (the chair ladder's rungs, the attack rail's climb and the song map's climb are other
+  things and stay). `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings); no test file (a Read
+  task). task-reviewer twice: the first, CHANGES NEEDED (the two spec corrections not made, `SONG_SYSTEM.md` not on the
+  Files line, the low count left out, a `(his)` marker ambiguous, two long lines), all acted on; the second, APPROVE,
+  no must fix.
 
 ### Checkpoint G: Gate W (stop)
 - [ ] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean.

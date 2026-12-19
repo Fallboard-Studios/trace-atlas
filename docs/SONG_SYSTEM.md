@@ -68,9 +68,9 @@ the world's key ──▶ the setlist: the opener, then 3 or 4 songs, cycled,   
 | [`src/systems/songListing.ts`](../src/systems/songListing.ts) | Every song of a world on paper, for `?debug`'s console (roadmap 102, Task 40a): `songListing` |
 | [`src/engine/songMap.ts`](../src/engine/songMap.ts) | The maps, pure (roadmap 100): `placeName`, `songMapOf`, `MapSection`, `sectionMapsOf`, `sectionDraws`, `ratingAt` |
 | [`src/engine/sectionGroups.ts`](../src/engine/sectionGroups.ts) | A section's groups, pure (roadmap 100): `groupFullness`, `barsFor`, `TypeRoll`, `typeRollOf`, `GroupsInput`, `layGroups`, `fadeBarsFor`, `groupsOutOn`, `outOn`, `borrowGroups`, `Part`, `partsAt` (a singer out on the bar has a part beside the groups' robots; on a sung bar the group in front is held at 25 at the most, roadmap 103's room), `ownIds`, `frontIds`; roadmap 101's `endingGroups` and `songShareOn` |
-| [`src/constants/index.ts`](../src/constants/index.ts) | `HOLD_SLOW_BELOW_BPM`, `HOLD_FAST_FROM_BPM`, `LONG_PROGRESSION_OVER`, `PASSES_LONG`, `PASSES_SHORT`, `PASSES_BRIDGE`, `PASSES_INTRO`, `SETLIST_MIN`, `SETLIST_MAX`; `RECALL_LEAD_SECONDS`; roadmap 101's `GAP_SECONDS`, `GAP_BARS_MIN`, `ENDING_ODDS`, `ENDING_THIN_CHORDS`, `ENDING_FADE_CHORDS`, `ENDING_THIN_TO`, `ENDING_FADE_CURVE`, `DOUBLE_CHORUS_ODDS`; roadmap 100's `SONG_MAP_POINT_ODDS`, `SONG_MAP_BEND`, `SECTION_DRIFT`, `SECTION_LONG_CHORDS`, `SECTION_BEND`, `RATING_BRACKETS`, `ALLOWANCE_AT_66`, `ALLOWANCE_AT_75`, `GROUP_WEIGHT_MAX`, `TAKE_MIN`, `FULLNESS_AS_WRITTEN`, `SPELL_EDGE_SECONDS`, `SPELL_MIN_SECONDS`, `OWN_ODDS_MIN`, `OWN_ODDS_MAX`, `JOIN_FADE_ODDS`, `JOIN_FADE_SECONDS`; roadmap 102's `DIAL_BANDS`, `DISTANCE_BY_BAND`, `COLOURS_BY_BAND`, `KEY_STEPS_BY_BAND`, `KEY_KEPT_ODDS`, `BREATH_ODDS_BY_BAND`, `WALK_CHORDS`, `WALK_REDRAWS_MAX`, `INTRO_VARIANT_ODDS`, `OUTRO_VARIANT_ODDS`, `SLOT_ORDER_ODDS`, `BACK_KEPT_ODDS`; roadmap 103's tune block, `TUNE_SLOTS_PER_CHORD` to `TUNE_REDRAWS_MAX` ([the tune sheet](reference/TUNE_SHEET.md#the-numbers)) |
+| [`src/constants/index.ts`](../src/constants/index.ts) | `HOLD_SLOW_BELOW_BPM`, `HOLD_FAST_FROM_BPM`, `LONG_PROGRESSION_OVER`, `PASSES_LONG`, `PASSES_SHORT`, `PASSES_BRIDGE`, `PASSES_INTRO`, `SETLIST_MIN`, `SETLIST_MAX`; `RECALL_LEAD_SECONDS`; roadmap 101's `GAP_SECONDS`, `GAP_BARS_MIN`, `ENDING_ODDS`, `ENDING_THIN_CHORDS`, `ENDING_FADE_CHORDS`, `ENDING_THIN_TO`, `ENDING_FADE_CURVE`, `DOUBLE_CHORUS_ODDS`; roadmap 100's `SONG_MAP_POINT_ODDS`, `SONG_MAP_BEND`, `SECTION_DRIFT`, `SECTION_LONG_CHORDS`, `SECTION_BEND`, `RATING_BRACKETS`, `ALLOWANCE_AT_66`, `ALLOWANCE_AT_75`, `GROUP_WEIGHT_MAX`, `TAKE_MIN`, `FULLNESS_AS_WRITTEN`, `SPELL_EDGE_SECONDS`, `SPELL_MIN_SECONDS`, `OWN_ODDS_MIN`, `OWN_ODDS_MAX`, `JOIN_FADE_ODDS`, `JOIN_FADE_SECONDS`; roadmap 102's `DIAL_BANDS`, `DISTANCE_BY_BAND`, `COLOURS_BY_BAND`, `KEY_STEPS_BY_BAND`, `KEY_KEPT_ODDS`, `BREATH_ODDS_BY_BAND`, `WALK_CHORDS`, `WALK_REDRAWS_MAX`, `INTRO_VARIANT_ODDS`, `OUTRO_VARIANT_ODDS`, `SLOT_ORDER_ODDS`, `BACK_KEPT_ODDS`; roadmaps 103 and 104's tune block, `TUNE_SLOTS_PER_CHORD` to `TUNE_REDRAWS_MAX` ([the tune sheet](reference/TUNE_SHEET.md#the-numbers)) |
 | [`src/data/tuneTables.ts`](../src/data/tuneTables.ts) | The tune's tables (roadmap 103): `TUNE_CELLS` (`TuneCell`, `TuneCellName`) and `TUNE_FORMS` (`TuneFamily`). Written rows only |
-| [`src/engine/tuneMaker.ts`](../src/engine/tuneMaker.ts) | The tune maker, pure (roadmap 103): `coreTones`, `stepRungs`, `nearestCore`, `rungsBetween`, `tuneCells`, `heightOf`, `ideaBody`, `landingsOf`, `writeIdea` (`Idea`, `TuneNote`), `writeTune` (`Tune`), `relanded`, `formFor` ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-tune-roadmap-103)) |
+| [`src/engine/tuneMaker.ts`](../src/engine/tuneMaker.ts) | The tune maker, pure (roadmaps 103 and 104): `coreTones`, `stepScale`, `tuneNeeds`, `stepDegrees`, `nearestStep`, `stepsBetween`, `tuneCells`, `heightOf`, `toneAt`, `tuneWindow`, `writeBody`, `ideaBody`, `landingsOf`, `writeIdea` (`Idea`, `TuneNote`), `writeTune` (`Tune`), `relanded`, `counterOf`, `formFor` ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#the-tune-roadmap-103)) |
 | [`src/engine/tuneBars.ts`](../src/engine/tuneBars.ts) | A tune read and in bars, pure (roadmap 103): `ideaOnChords` (`TuneSection`, `ReadNote`), `tuneBar` (`TuneAt`, `TuneSinger`), `tuneChanges` ([MELODY_SYSTEM.md](MELODY_SYSTEM.md#read-on-a-sections-chords-in-bars-in-an-octave)) |
 | [`src/engine/songSingers.ts`](../src/engine/songSingers.ts) | Who sings and what, pure (roadmap 103): `songTunes` (`TuneType`), `sectionTune` (`SectionTune`), `tuneBarOn`; the casting, `castingOf` (`Casting`), `dealtRoster`, `tuneSingerOf`, `laySingers`; what a singer plays on a bar, `singerPartOn` (`SingerPart`) and `sungBarsOn` (`SungWorld`, `SungRobot`); the room, `isSungBar` and `partsOn`; the pass the `?debug` sings line reads, `passIndexOn` and `passLetterOn` |
 | [`src/data/bands/singer.ts`](../src/data/bands/singer.ts) | The singer guardrail's bands (roadmap 103): `singerAttackCap`, `singerBands` ([COMPANIES.md](COMPANIES.md#the-singer-guardrail-roadmap-103)) |
@@ -1238,7 +1238,7 @@ eleven checks), and [`tuneSweepReport.ts`](../src/systems/tuneSweepReport.ts) it
 cost tables after it take longer. The page opens with Gate T's three links, then a world at a time: for each song's
 verse, chorus and bridge its written progression, its family and forms, and each idea chord by chord (its notes on
 eight positions of two slots, a contour, its lowest, highest and peak notes and its two landings); for each section
-what it sings, a letter a pass, and its between notes marked and filled. With each world's roster handed in (the harness
+what it sings, a letter a pass. With each world's roster handed in (the harness
 builds it from the world's coordinates), a song's row gains its **casting** and a section's line who sings it: a `casting
 two (drawn three) · added part harmony` line above the song's sections (the casting as sung and, where the roster
 allowed less, as drawn; `nobody` where no freelancer is cast), and `sung by chorus · main out` on a section's line (its
@@ -1247,19 +1247,19 @@ beside `SINGER_CASTING_ODDS`, as sung (a `three` drawn over two freelancers is s
 drawn beside `SINGER_JOIN_ODDS`; and, laying each song on its roster at the chord sweep's tempo (`SWEEP_BPM`, 100), a
 chorus's line names its **fuller passes** and the part its song adds on them (`fuller passes 2, 3 of 3 · harmony`) and
 the tallies count the choruses that have one; a sweep with no roster prints none of it. Then **the checks**, each failure by world,
-song and place: on paper `core`, `grid`, `window`, `step`, `peak`, `landing`, `breath` and `alike`; read on each
-section's chords at a hold of 1, 2 and 4, `slot`, `bars` and `between`. Then **the tallies** (the families, the forms
-by passes, the cells, the spans, notes a chord, the between notes, the flat ideas kept). How to read it and strike a
+song and place: on paper `scale`, `grid`, `window`, `step`, `shape`, `peak`, `landing`, `breath` and `alike`; read on
+each section's chords at a hold of 1, 2 and 4, `slot` and `bars`. Then **the tallies** (the families, the forms by
+passes, the cells, the kinds, B own or swap, the moves by size, the spans, notes a chord, the redraws, the flat and
+`low` ideas kept, the reserved slots, `unsung`). How to read it and strike a
 cell, a form, a number or a rule is on [the tune sheet](reference/TUNE_SHEET.md#reading-the-sweep). The harness also
 times the tunes (`songTunes` cold, a measure's sung bars, a step of `entriesForStep` with them and without); its
 numbers are in [the plan's Results](tasks/THE_SINGER.md#gate-t).
 
-**The tune's numbers** (roadmap 103's sweep, 2026-12-12, [the plan's Results](tasks/THE_SINGER.md#gate-t)), for Gate T:
-103 worlds, 458 songs, 1,035 tunes, 2,070 ideas, no flat idea kept. 155 checks fail, all in B (`window` 79, `step`
-76; 152 and 73 before the tune's window of two octaves, his at Gate T, 2026-12-13), from "B holds the high point": the note moved up can leap past two rungs, and where it is B's first it carries
-B's window with it. The generator is left as built for Gate T to rule. A song's three tunes cost about what building
-its songs does (about 1.6 ms a world against `songOf`'s 1.4 ms in the same run), once a song; a measure the pinned
-robot sings, about 30 µs; with no pin about 3 µs a measure; a step no slower.
+**The tune's numbers** (roadmap 104's run on `0a2619df`, [the tune sheet](reference/TUNE_SHEET.md#reading-the-sweep),
+for Gate W): 103 worlds, 458 songs, 1,035 tunes, 2,070 ideas, one flat idea kept and 55 of 624 own-figure Bs kept `low`. The sweep's `## Checks` is not `None.`:
+1,862 faults (`step` 1,266, `shape` 409, `peak` 187) in 338 tunes, in five classes none yet struck or ruled; they are
+Gate W's ([the plan's Results](tasks/THE_PITCH_WALK.md), "Task 29"). The tunes are written once a song and read once a
+measure; the cost rows are in the same Results.
 
 Always on in `npm test`:
 - `lifecycleSim.test.ts`, a grid pass at 60 and at 120 BPM: every bar of a section has a group out on it and somebody
