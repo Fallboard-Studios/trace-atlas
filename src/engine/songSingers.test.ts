@@ -566,7 +566,7 @@ describe('Task 40: singerPartOn and sungBarsOn on the laid singers', () => {
     const sung = sectionTune(WORLD, PLACE, song, laid.index)!;
     const letter = sung.form[Math.floor((measure - laid.start) / (section.chords.length * laid.hold))];
     const { calm, busy } = letter
-      ? tuneChanges(sung.tune, letter, section.written)
+      ? tuneChanges(sung.tune, letter)
       : { calm: 0, busy: 0 };
     return tuneBarOn(sung, section, laid, measure, {
       range: TUNE_OCTAVES,
@@ -1291,7 +1291,7 @@ describe('Task 41: with one freelancer, and with none', () => {
     const section = song.sections[laid.index];
     const sung = sectionTune(WORLD, PLACE, song, laid.index)!;
     const letter = sung.form[Math.floor((measure - laid.start) / (section.chords.length * laid.hold))];
-    const { calm, busy } = letter ? tuneChanges(sung.tune, letter, section.written) : { calm: 0, busy: 0 };
+    const { calm, busy } = letter ? tuneChanges(sung.tune, letter) : { calm: 0, busy: 0 };
     return tuneBarOn(sung, section, laid, measure, {
       range: TUNE_OCTAVES,
       position: positionAtFullness(fullness, busy, calm),
@@ -1739,7 +1739,7 @@ describe('Task 62: the harmony', () => {
     const section = song.sections[laid.index];
     const sung = sectionTune(WORLD, PLACE, song, laid.index)!;
     const letter = sung.form[Math.floor((measure - laid.start) / (section.chords.length * laid.hold))];
-    const { calm, busy } = letter ? tuneChanges(sung.tune, letter, section.written) : { calm: 0, busy: 0 };
+    const { calm, busy } = letter ? tuneChanges(sung.tune, letter) : { calm: 0, busy: 0 };
     return tuneBarOn(sung, section, laid, measure, { range: TUNE_OCTAVES, position: positionAtFullness(fullness, busy, calm), floor: 1 });
   };
   /** The harmony's bar the main singer sings on `measure`: the tune's bar through the second chair's rule (§1.17). */
@@ -1939,7 +1939,7 @@ describe('Task 68: the counter-melody', () => {
     const section = song.sections[laid.index];
     const sung = sectionTune(WORLD, PLACE, song, laid.index)!;
     const letter = sung.form[Math.floor((measure - laid.start) / (section.chords.length * laid.hold))];
-    const { calm, busy } = tuneChanges(sung.tune, letter, section.written);
+    const { calm, busy } = tuneChanges(sung.tune, letter);
     return tuneBarOn(sung, section, laid, measure, { range: TUNE_OCTAVES, position: positionAtFullness(FULLNESS_AS_WRITTEN, busy, calm), floor: 1 });
   };
 

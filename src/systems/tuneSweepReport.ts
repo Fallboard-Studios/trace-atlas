@@ -243,7 +243,7 @@ function soundingOf(idea: TuneSweepIdea): ({ height: number; name: string } | un
     Array.from<{ height: number; name: string } | undefined>({ length: 8 })
   );
   for (const note of [...idea.notes, idea.landings.home]) {
-    const pitch = { height: note.height!, name: note.note! };
+    const pitch = { height: note.height, name: note.note };
     for (let p = note.slot / 2; p < (note.slot + note.slots) / 2; p++)
       sounding[note.chord][p] = pitch;
   }
@@ -277,10 +277,8 @@ function ideaLines(letter: 'A' | 'B', idea: TuneSweepIdea): string[] {
         .join('')
         .trimEnd()}`
   );
-  const sounded = [...idea.notes, idea.landings.home, idea.landings.air].filter(
-    (note) => note.height !== undefined
-  );
-  const top = Math.max(...sounded.map((note) => note.height!));
+  const sounded = [...idea.notes, idea.landings.home, idea.landings.air];
+  const top = Math.max(...sounded.map((note) => note.height));
   const peak = sounded.find((note) => note.height === top)!;
   const { home, air } = idea.landings;
   const summary = [

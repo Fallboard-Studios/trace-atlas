@@ -141,13 +141,8 @@ function developed(paper: readonly TuneNote[], position: number, floorSlots: num
 }
 
 /** How many calm and busy changes a pass of `letter` has on paper (spec §1.7), for positionAtFullness: its calm limit
- *  and its busiest position. `_written` is the tune's written progression, which a busy change no longer needs (it
- *  was read for a leap) and the callers still hand in. */
-export function tuneChanges(
-  tune: Tune,
-  letter: string,
-  _written: Written
-): { calm: number; busy: number } {
+ *  and its busiest position. */
+export function tuneChanges(tune: Tune, letter: string): { calm: number; busy: number } {
   const paper = paperOf(tune, letter);
   return { calm: calmChanges(paper).length, busy: busyChanges(paper).length };
 }

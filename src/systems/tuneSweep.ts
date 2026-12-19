@@ -50,8 +50,8 @@ export interface TuneSweepNote {
   chord: number;
   slot: number;
   slots: number;
-  note?: string;
-  height?: number;
+  note: string;
+  height: number;
 }
 
 /** The tone a landing takes (§1.4, rule 8): home on the key's tonic, third or fifth, else the chord's root; in the
@@ -59,7 +59,7 @@ export interface TuneSweepNote {
 export type LandingTone = 'tonic' | 'third' | 'fifth' | 'root' | 'colour';
 
 /** A landing: a core note with the tone it takes. */
-export type TuneSweepLanding = TuneSweepNote & { note: string; height: number; tone: LandingTone };
+export type TuneSweepLanding = TuneSweepNote & { tone: LandingTone };
 
 /** One idea as the sweep reads it: its cell; its notes before the landing, on paper; its two landings; each chord's
  *  name and eight positions (the last chord's the home landing's); its lowest and highest note and its span in
@@ -99,8 +99,8 @@ export interface TuneSweepEvent {
   written?: {
     slot: number;
     slots: number;
-    note?: string;
-    height?: number;
+    note: string;
+    height: number;
   };
 }
 
@@ -246,8 +246,7 @@ function ideaRow(
     };
   };
   const landing = (note: TuneNote, tone: LandingTone): TuneSweepLanding => {
-    const row = noteRow(note);
-    return { ...row, note: row.note!, height: row.height!, tone };
+    return { ...noteRow(note), tone };
   };
 
   const notes = idea.notes.map(noteRow);
@@ -264,23 +263,21 @@ function ideaRow(
   for (const note of [...notes, landings.home]) {
     const positions = rows[note.chord].positions;
     const first = note.slot / 2;
-    positions[first] = { kind: 'note', note: note.note! };
+    positions[first] = { kind: 'note', note: note.note };
     for (let p = first + 1; p < (note.slot + note.slots) / 2; p++) positions[p] = { kind: 'held' };
   }
 
-  const sounded = [...notes, landings.home, landings.air].filter(
-    (note) => note.height !== undefined
-  );
-  const low = sounded.reduce((a, b) => (b.height! < a.height! ? b : a));
-  const high = sounded.reduce((a, b) => (b.height! > a.height! ? b : a));
+  const sounded = [...notes, landings.home, landings.air];
+  const low = sounded.reduce((a, b) => (b.height < a.height ? b : a));
+  const high = sounded.reduce((a, b) => (b.height > a.height ? b : a));
   return {
     cell: idea.cell,
     notes,
     landings,
     chords: rows,
-    lowest: low.note!,
-    highest: high.note!,
-    span: high.height! - low.height!,
+    lowest: low.note,
+    highest: high.note,
+    span: high.height - low.height,
     ...(idea.flat ? { flat: true as const } : {}),
   };
 }
@@ -627,10 +624,6 @@ const allNotes = (idea: TuneSweepIdea): TuneSweepNote[] => [
   idea.landings.air,
 ];
 
-/** Those with a height: its core notes and both landings. */
-const soundedNotes = (idea: TuneSweepIdea) =>
-  allNotes(idea).filter((note) => note.height !== undefined);
-
 /** The first phrase's chords (§1.4): the first half of the body, rounded up. */
 const firstPhraseOf = (written: Written) => Math.ceil((written.roles.length - 1) / 2);
 
@@ -668,7 +661,7 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
         return [{ ...at, detail: `slot ${noteIndex} on ${where}` }];
       if (!written)
         return [{ ...at, detail: `${event.heard} on ${where} comes from no written note` }];
-      if (written.height !== undefined && written.height !== event.height)
+      if (written.height !== event.height)
         return [{ ...at, detail: `${event.heard} on ${where} was written ${written.note}` }];
       return [];
     }),
@@ -689,9 +682,9 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
 
   core: (song) =>
     ideasOf(song).flatMap(({ tune, letter, idea }) =>
-      soundedNotes(idea).flatMap((note) => {
+      allNotes(idea).flatMap((note) => {
         const core = coreTones(tune.written.roles[note.chord], tune.written.key);
-        if (core.includes(pcOfHeight(note.height!))) return [];
+        if (core.includes(pcOfHeight(note.height))) return [];
         const chord = idea.chords[note.chord].name;
         return [
           {
@@ -728,9 +721,9 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
   window: (song) =>
     ideasOf(song).flatMap(({ tune, letter, idea }) => {
       // The row's heights are already moved, so the window is read round the row's own first note (windowAround).
-      const { low, high } = windowAround(soundedNotes(idea)[0].height!);
-      return soundedNotes(idea).flatMap((note) => {
-        const h = note.height!;
+      const { low, high } = windowAround(allNotes(idea)[0].height);
+      return allNotes(idea).flatMap((note) => {
+        const h = note.height;
         if (h >= low && h <= high) return [];
         return [
           {
@@ -747,7 +740,7 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
     ideasOf(song).flatMap(({ tune, letter, idea }) => {
       const { written } = tune;
       const firstPhrase = firstPhraseOf(written);
-      const notes = idea.notes.filter((note) => note.height !== undefined);
+      const notes = idea.notes;
       // A's later first-phrase chords start the figure again on a core tone: a start, not a move (Task 3).
       const isStart = (note: TuneSweepNote, k: number) =>
         k === 0 ||
@@ -757,8 +750,8 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
           ? undefined
           : stepsBetween(
               coreTones(written.roles[note.chord], written.key),
-              notes[k - 1].height!,
-              note.height!
+              notes[k - 1].height,
+              note.height
             )
       );
       return notes.flatMap((note, k) => {
@@ -786,7 +779,7 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
     song.tunes.flatMap((tune) => {
       if (!Object.values(tune.forms).some((form) => /b/i.test(form))) return [];
       const top = (idea: TuneSweepIdea) =>
-        Math.max(...soundedNotes(idea).map((note) => note.height!));
+        Math.max(...allNotes(idea).map((note) => note.height));
       if (top(tune.ideas.B) > top(tune.ideas.A)) return [];
       return [
         {

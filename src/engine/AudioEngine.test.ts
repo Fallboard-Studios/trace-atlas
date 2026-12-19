@@ -7972,7 +7972,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
         const sung = singers.sectionTune('testLocale', 0, tune, song.section.index)!;
         const letter = sung.form[Math.floor((measure - song.section.start) / (section.chords.length * song.section.hold))];
         // Past the form there is no pass, so no letter and no bar.
-        const { calm, busy } = letter ? tuneChanges(sung.tune, letter, section.written) : { calm: 0, busy: 0 };
+        const { calm, busy } = letter ? tuneChanges(sung.tune, letter) : { calm: 0, busy: 0 };
         const fullness = at ?? sections.partsAt(song.section, measure).get(roster[0].id)!.fullness;
         const position = positionAtFullness(fullness, busy, calm);
         return singers.tuneBarOn(sung, section, song.section, measure, { range: TUNE_OCTAVES, position, floor: roster[0].floor });

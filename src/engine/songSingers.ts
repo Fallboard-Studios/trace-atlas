@@ -483,7 +483,7 @@ export function sungBarsOn(
   if (!sung) return bars;
   const section = world.song.sections[laid.index];
   const letter = passLetterOn(sung, section, laid, measure);
-  const changes = letter ? tuneChanges(sung.tune, letter, section.written) : { calm: 0, busy: 0 };
+  const changes = letter ? tuneChanges(sung.tune, letter) : { calm: 0, busy: 0 };
   for (const id of voices) {
     // A voice with no part (never one laid in its spell) or no place in the roster (a robot deleted while its section
     // is laid) has nothing to sing: no default stands in for either.

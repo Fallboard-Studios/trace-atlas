@@ -863,23 +863,6 @@ describe('Task 5: writeIdea, rule 9', () => {
 });
 
 describe('Pitch walk Task 17: the between note struck from the writers', () => {
-  const PROGRESSIONS = ['I vi7 IV V', 'I iii7 vi7 IV V', 'I ii7 V vi7 IV V'];
-
-  it('every paper note of an idea has a tone, over 500 seeds and three progressions', () => {
-    let notes = 0;
-    for (const roles of PROGRESSIONS) {
-      for (let seed = 0; seed < 500; seed++) {
-        const w = written(KEYS[seed % 12], roles);
-        const idea = writeIdea(w, CELL_NAMES[seed % CELL_NAMES.length], alea(`no-between:${roles}:${seed}`));
-        for (const note of [...idea.notes, idea.landing.home, idea.landing.air]) {
-          notes++;
-          expect(note.tone).toBeDefined();
-        }
-      }
-    }
-    expect(notes).toBeGreaterThan(10000);
-  });
-
   it('takes no draw between the body and the landings: the body takes every draw an idea takes', () => {
     const W = written('C', 'I V');
     // I V in C, walk: E, two up, one back, one down: a leap with a long note beside it, where a draw used to be taken.
@@ -1656,7 +1639,7 @@ describe('Task 11: developed, calmer and busier', () => {
   });
 
   it('tuneChanges counts both sides, and a position past either end plays the end', () => {
-    expect(tuneChanges(fixture, 'A', W3)).toEqual({ calm: 3, busy: 5 });
+    expect(tuneChanges(fixture, 'A')).toEqual({ calm: 3, busy: 5 });
     expect(shape(-10)).toEqual(shape(-3));
     expect(shape(10)).toEqual(shape(5));
     expect(shape(5)).not.toEqual(shape(4));
@@ -1744,7 +1727,7 @@ describe('Task 11: developed, calmer and busier', () => {
       [toned(0, 0, 8, I, C), toned(0, 8, 8, I, G)],
       { home: toned(1, 0, 8, IV, F), air: toned(1, 0, 8, IV, A) }
     );
-    expect(tuneChanges(leap, 'A', W3).busy).toBe(3);
+    expect(tuneChanges(leap, 'A').busy).toBe(3);
   });
 
   it('a calm change never drops a note, whatever the floor', () => {
@@ -1807,7 +1790,7 @@ describe('Task 11: developed, calmer and busier', () => {
         const tune = writeTune(w, `develop:${seed}`);
         const s = sectionOf(w, seed % 2 === 0 ? 1 : 2);
         const letter = ['a', 'A', 'b', 'B'][seed % 4];
-        const { calm, busy } = tuneChanges(tune, letter, w);
+        const { calm, busy } = tuneChanges(tune, letter);
         for (const hold of [1, 2, 4] as const) {
           const asWritten = spans(tune, letter, s, hold, 0);
           const heard = sounding(asWritten);
@@ -1834,7 +1817,7 @@ describe('Task 11: developed, calmer and busier', () => {
         const tune = writeTune(w, `calm:${seed}`);
         const s = sectionOf(w, 2);
         const letter = ['a', 'A', 'b', 'B'][seed % 4];
-        const starts = spans(tune, letter, s, 1, -tuneChanges(tune, letter, w).calm).map(
+        const starts = spans(tune, letter, s, 1, -tuneChanges(tune, letter).calm).map(
           (n) => n.start
         );
         for (const start of starts) expect([0, 8]).toContain(start);
@@ -2685,7 +2668,7 @@ describe('Pitch walk Task 19: the fields and the reader branch struck', () => {
     it('the calm count is the notes off a quarter and the second and fourth quarters', () => {
       // E (chord 0, slot 6, off a quarter) and F (chord 1, slot 4, a second quarter); the G on the middle, the first of
       // a chord and the landing are never tied.
-      expect(tuneChanges(fixture, 'A', W3).calm).toBe(2);
+      expect(tuneChanges(fixture, 'A').calm).toBe(2);
     });
 
     it('ties the notes off a quarter, then the second and fourth quarters, the last first in each, and nothing else', () => {
