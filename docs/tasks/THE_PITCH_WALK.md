@@ -1782,7 +1782,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   130; `npm run lint` 0 errors (the same 4 warnings); `npm run build:types` clean. The test file is not Prettier-clean,
   as it was not before. task-reviewer twice: APPROVE, no must fix.
 
-- [ ] **Task 29: the runs after `walk`**
+- [x] **Task 29: the runs after `walk`**
 
   **Description:** `npm run sketch:tunes` (spec §5.2): `## Checks` reads `None.` or each failure is read and struck or
   ruled; the kinds' and B's shares beside their odds; the spans' peak (an idea about an octave or less, a tune at or
@@ -1795,18 +1795,30 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   were read on. No test file.
 
   **Acceptance criteria:**
-  - [ ] Results holds every tally §5.2 names, the checks' line, the cost rows and the three links (§5.2, §1.10).
-  - [ ] A share far from its odds, a spans peak over twelve for an idea, or a `low` count that is not small is named
+  - [x] Results holds every tally §5.2 names, the checks' line, the cost rows and the three links (§5.2, §1.10).
+  - [x] A share far from its odds, a spans peak over twelve for an idea, or a `low` count that is not small is named
         for Gate W, not re-tuned.
 
   **Verification:**
-  - [ ] The two runs complete; `npm run build:types`, `npm run lint` clean (nothing changed).
+  - [x] The two runs complete; `npm run build:types`, `npm run lint` clean (nothing changed).
 
   **Dependencies:** Task 28.
 
   **Files:** `docs/tasks/THE_PITCH_WALK.md` (Results)
 
   **Estimated scope:** XS
+
+  **Done (2026-12-18), on `feature/pitch-walk`:** both runs read on `0a2619df`, a clean tree; numbers in Results, "Task 29".
+  **`## Checks` is not `None.`:** 1,862 faults (`step` 1,266, `shape` 409, `peak` 187) in 338 of 1,035 tunes, the five
+  classes of Task 27's paragraph, none struck or ruled here (a strike is his, at Gate W); the other eight checks list
+  none. The chord sweep fails none (10,628 back slots reserved). Named for Gate W, not re-tuned: kinds up 45.8 % against
+  35 % and `again` 16.0 % against 25 %; 400 of 2,070 ideas (19.3 %) spanning over twelve (tunes peak at 19, not over);
+  `low` 55 of 624 own-figure Bs (8.8 %); 145 `again` starts read as `either`. B own/swap, shifts and variations sit on
+  their odds; steps are 71.6 % of the moves; `unsung` 0, `flat` 1. The cost rows are reported (`songOf` 7.9 ms, the
+  tunes' writing 67 % of it), and the three Gate W links match the sheet's table character for character.
+  `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings); no test file (a Read task). task-reviewer
+  once: APPROVE, no must fix; its one wrong line (the `peak` split: 37 tune-level `low` lines and 150 several-statement
+  lines, not 119) is reworded.
 
 - [ ] **Task 30: the tune sheet rewritten**
 
@@ -2073,3 +2085,82 @@ Leniency stated: a body's last statement passes `step` and `shape` if one note o
 clean, its first note included, so a bad start or a leap on the last chord can pass as "the variation" where one shifted
 note repairs it; a check of which note and which way would be tighter (Gate W, if he wants it). Task 29 reads these
 counts again after any strike.
+
+**Task 29 (the runs after `walk`; read on `0a2619df`, a clean tree, 2026-12-18; `npm run sketch:tunes` and `npm run sketch:chords`
+both exit 0, each run in both environments, node and jsdom, the tallies the same in both; numbers from the console and
+`scripts/sketch/out/`; nothing struck or re-tuned here):**
+- **Tune sweep:** 103 worlds, 458 songs, 1,035 tunes, 2,070 ideas.
+  - **`## Checks` is not `None.`: 1,862 faults** (`step` 1,266, `shape` 409, `peak` 187), the same three classes as
+    Task 27's grid read (there: 1,200 in 393 of 1,219 tunes over the 121 grid worlds; here 338 of 1,035 tunes, 32.7 %, in
+    every one of the 103 worlds). The other eight (`slot`, `scale`, `grid`, `bars`, `window`, `landing`, `breath`,
+    `alike`) list none. By idea: A 238 (`step` 162, `shape` 8, `peak` 68), B 1,624 (`step` 1,104, `shape` 401, `peak`
+    119). `step`: a first move of two or three steps and not a step against the direction 766 (578 up, 188 down); a skip
+    not paid back 197; a move of three steps inside a statement 181; a start two or three steps from the figure's first
+    note, not the shift or a step further than the chord before, 122. `shape`: moves not the figure's 409 (a statement
+    moving the other way from the figure 298, the same way or not at all by the wrong size 111). `peak`: a highest note in two statements 121, three 18,
+    four 10, five 1. These are the five classes of Task 27's "Task 27" paragraph above and are **not struck here; each is
+    Gate W's question there** (B's kind against A's window; `again`'s room at the bottom; the highest note in more than
+    one statement under `again` and `inverted`; a copy turned on a sus or borrowed chord; whether a `low` B is exempt
+    from `peak`). Task 29 changes none of them.
+  - **Kinds drawn** (the ideas' kind read off the notes, B swap and own, beside `TUNE_KIND_ODDS`): up 760 (45.8 %, odds
+    35 %), down 288 (17.4 %, odds 15 %), again 266 (16.0 %, odds 25 %), inverted 345 (20.8 %, odds 25 %). **Far from the
+    odds, for Gate W, not re-tuned:** up is 10.8 points over and `again` 9.0 under. Task 28's smoke run on 103 worlds
+    read the same shape (45.8 / 17.4 / 16.0 / 20.8). A plausible cause, **not checked here**: the `again` ideas whose
+    forced first move down is turned up (Task 27's second class) are read off the notes as `up`.
+  - **B drawn** (beside `TUNE_B_SWAP_ODDS`): own 624 (60.3 %, odds 60 %), swap 411 (39.7 %, odds 40 %). On the odds.
+  - **Moves inside statements:** steps 16,492 (71.6 %), repeats 1,773 (7.7 %), skips 4,323 (18.8 %), wider 454 (2.0 %).
+    Steps are the large majority; the skips are over a sixth.
+  - **Heard leaps into the second phrase, in steps** (a count, the tally prints no odds line for it): 0: 229, 1: 428, 2:
+    447, 3: 342, 4: 322, 5: 193, 6: 84, 7: 19, 8: 6. In semitones: 0: 209, 1: 136, 2: 312, 3: 242, 4: 193, 5: 273, 6:
+    111, 7: 279, 8: 90, 9: 100, 10: 75, 11: 19, 12: 25, 13: 2, 14: 4.
+  - **Shifts of moved ideas** (beside `TUNE_LEAP_ODDS`): 3 steps 808 (77.1 %, odds 80 %), 4 steps 206 (19.7 %, odds 20 %),
+    other 34. Near the odds; what the 34 others are (a shift the window or a third note running turned, or a read the tally cannot place) is not read here.
+  - **Again starts** (beside `TUNE_AGAIN_SAME_ODDS`): same 49 (42.6 %, odds 50 %), core 66 (57.4 %, odds 50 %); 145
+    unreadable as the same note and the core tone are one note (`either`), 6 other. The shares are of 115 readable
+    starts only, so 7.4 points from the odds on a small count is not read as a miss.
+  - **Variations** (beside `TUNE_VARY_ODDS`): last 779 (50.4 %), inner 767 (49.6 %), odds 50 / 50; under `again` the
+    highest note moved up 303.
+  - **Cells drawn.** Busy: skip 379, push 339, dotted 198, lilt 195, walk 188, turn 183, run-up 177. Plain:
+    long-short-short 427, short-short-long 395, dotted-long 381, turn 102, dotted 98, walk 85, lilt 78, run-up 75, push 18.
+  - **Spans in semitones.** Ideas: from 3 to 19; 3: 4, 4: 6, 5: 156, 6: 39, 7: 243, 8: 134, 9: 224, 10: 345, 11: 130, 12:
+    389, 13: 82, 14: 186, 15: 76, 16: 22, 17: 33, 19: 1. **Over twelve: 400 of 2,070 (19.3 %), the widest 19 (one
+    idea); not "about an octave or less" for those 400, named for Gate W.** Tunes: 5: 25, 6: 8, 7: 66, 8: 31, 9: 69, 10:
+    116, 11: 52, 12: 211, 13: 56, 14: 196, 15: 81, 16: 41, 17: 74, 19: 9. The peak is 19, at the limit and not over it
+    (nine tunes at 19).
+  - **`low` and `flat`:** `low` 55 ideas, all own-figure B, which is 55 of 624 own-figure Bs (8.8 %; 5.3 % of all 1,035
+    Bs, the form Checkpoint F gave); `flat` 1 (a B, also `low`). B redraws 323 of 624 own-figure Bs, 2,041 tries in all.
+    55 is the same as at Checkpoint F; **whether it is "small" is Gate W's**. Of the 187 `peak` faults, 37 are the tune-level
+    line "B's high point … is not over A's … (low)" (a tune whose forms sing B with a `low` own B), and 150 are "its
+    highest note sounds in N statements" (A 68, B 82). Gate W's question of whether a `low` B is exempt from `peak` is read
+    against the 37 and the 55.
+  - **`unsung` 0.** Notes a chord: 1: 2,070, 2: 105, 3: 3,150, 4: 3,142, 5: 1,014, 6: 631. Families: sentence 255, answer
+    251, middle 256, halves 273. Reserved slots by chord (0: 3,394, 1: 4,965, 2: 2,365, 3: 311), 10,628 of 33,105 back
+    slots in sung sections (32.1 %); 1,465 chords with two reserved rubs; 1,923 second colours at one colour. Castings
+    drawn: one 135, two 162, three 161 (casting rows unchanged from Checkpoint F). Added parts: none 150, harmony 202,
+    counter 106. Fuller passes: 573 of 901 choruses (63.6 %).
+- **Chord sweep** (`npm run sketch:chords`, 103 worlds, 458 songs): **0 checks failed.** Connectors 875 (needed 612, breath
+  263, lifted, borrowed and pinned 0); key changes 197; fallbacks 0, unended outros 0; sections by band low 399, mid
+  1,964, high 923. Back slots 40,377, of which 10,628 reserved (the tune sweep's number); of 20,649 unreserved back
+  slots whose note before the chord has, 12,530 play it again (60.7 %); passing tones 14,744 in 11,307 of 13,459 chords
+  (84.0 %). Over 5 % for a label or over 40 % for a role: no type. The reserved slots move with the tunes as the spec
+  says (Task 12's 4,659 became 10,628 at the idea rewrite, Checkpoint F's number), and the chord checks still list none.
+- **Cost** (reported, no bar; spec §1.10; two runs, node then jsdom): `songOf`, a world's opener and setlist: mean 7.96 ms
+  and 7.92 ms (p99 16.43 and 15.76 ms, most 18.71 and 25.69 ms); `tunesFor` a song's three tunes written cold: mean
+  1,185.8 µs and 1,167.4 µs (median 794 and 787 µs, p99 4,861 and 4,819 µs, most 7,917 and 7,862 µs); a world's songs'
+  tunes written cold 5.37 ms and 5.28 ms (p99 12.58 and 12.82 ms), 67.4 % and 66.7 % of `songOf`. Checkpoint F read 7.9
+  and 8.0 ms, 5.3 ms, 1.18 and 1.17 ms: unchanged, the idea's redraw loop is still the rise. A measure's read of the
+  sung bars (Kryndara's opener, `sing:1`): mean 35.3 and 32.4 µs every measure, 37.3 and 33.8 µs with no pin;
+  `entriesForStep` with the sung bars 15.9 and 14.9 µs against 19.5 and 18.9 µs without (−3.6 and −4.0 µs, inside the
+  run's own noise of 3.3 and 9.0 µs: not over the noise).
+- **The three Gate W links** as the harness prints them, each checked against `docs/reference/TUNE_SHEET.md`'s Gate T
+  table (lines 432 to 434) and spec §1.10: identical, character for character.
+  - Kryndara (robot 1 sings, attack 1.151 s, register 4 to 6): `http://localhost:5173/trace-atlas/?seed=kr1nd4ra&x=12&y=68&debug&pin=section:3,sing:1`
+  - Vessport Null (robot 2 sings, attack 0.050 s, register 4 to 6): `http://localhost:5173/trace-atlas/?seed=qb9mezm3&x=-84&y=131&debug&pin=section:2,sing:2`
+  - Halcyon Drift (robot 3 sings, attack 0.490 s, register 3 to 5): `http://localhost:5173/trace-atlas/?seed=h4lcy0n&x=143&y=-57&debug&pin=section:3,sing:3`
+- **Gates.** `npm run build:types` exit 0. `npm run lint` exit 0: 0 errors, the same 4 warnings. Nothing changed but this
+  file.
+- **For Gate W, from the run:** (1) `## Checks` is not `None.` (the five classes, Task 27's paragraph); (2) `up` and `again`
+  are 10.8 and 9.0 points from `TUNE_KIND_ODDS`; (3) 400 ideas, 19.3 %, span over twelve; (4) `low` 55 of 624 own Bs
+  (8.8 %); (5) the 145 `again` starts that read as `either`, which leave `TUNE_AGAIN_SAME_ODDS` read on 115. Nothing is
+  re-tuned at Task 29. **Checkpoint G's line "the sweep's `## Checks` `None.` or every line ruled" does not hold until he
+  rules the 1,862 faults (a strike is a row of the sheet's table, then the sweep again); Gate W carries it.**
