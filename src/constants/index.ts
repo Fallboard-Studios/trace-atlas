@@ -325,13 +325,19 @@ export const TUNE_SLOTS_PER_CHORD = 16;
 /** An idea's first note (§1.4, rule 1), laid end to end on one draw: the first chord's third (or fourth), its fifth,
  *  its root. */
 export const TUNE_START_ODDS = [0.5, 0.35, 0.15] as const;
-/** A move from the note before (docs/specs/THE_PITCH_WALK.md §1.4, rules 5 and 6), laid end to end on one draw, each
- *  row in the order one step down, the same note, one step up, a skip down, a skip up, on the chord's step scale. The
- *  figure's is the spec's (the steps 0.35 each); the climb's leans up (Task 23 strikes it). */
-export const TUNE_MOVE_ODDS = {
-  figure: [0.35, 0.1, 0.35, 0.1, 0.1],
-  climb: [0.15, 0.15, 0.5, 0.05, 0.15],
-} as const;
+/** A move in the figure (docs/specs/THE_PITCH_WALK.md §1.4, rule 5), laid end to end on one draw, in the order one step
+ *  down, the same note, one step up, a skip down, a skip up, on the chord's step scale: the steps 0.35 each. */
+export const TUNE_MOVE_ODDS = [0.35, 0.1, 0.35, 0.1, 0.1] as const;
+/** An idea's kind (§1.4, rule 3; Crawford's, Q6c), laid end to end on one draw, in the order moved up, moved down,
+ *  again, inverted. The kind sets the second half's start and, for moved down alone, the direction. */
+export const TUNE_KIND_ODDS = [0.35, 0.15, 0.25, 0.25] as const;
+/** The shift of a moved idea (§1.4, rule 7), in steps on the chord's step scale: a fourth is three steps, a fifth four.
+ *  One draw: a fourth under TUNE_LEAP_ODDS.fourth, else a fifth. */
+export const TUNE_LEAP_STEPS = { fourth: 3, fifth: 4 } as const;
+export const TUNE_LEAP_ODDS = { fourth: 0.8 } as const;
+/** An idea that plays again starts its second half on the same note under this draw, else on the chord's core tone
+ *  nearest the figure's first note (§1.4, rule 7). */
+export const TUNE_AGAIN_SAME_ODDS = 0.5;
 /** The tune's one window (§1.4, rule 4; Crawford's, Q8): nineteen semitones, `behind` from A's first note against A's
  *  direction and `ahead` its way. Both ideas and both landings keep inside it. */
 export const TUNE_WINDOW = { behind: 4, ahead: 15 } as const;

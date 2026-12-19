@@ -26,12 +26,23 @@ import { chordOf } from './songWalks';
 import { positionAtFullness } from './melodyDevelopment';
 import { partsAt, type Part } from './sectionGroups';
 import { counterBar, ideaOnChords, tuneBar, tuneChanges } from './tuneBars';
-import { formFor, heightOf, landingsOf, relanded, stepScale, tuneNeeds, writeTune } from './tuneMaker';
+import {
+  directionOf,
+  formFor,
+  heightOf,
+  landingsOf,
+  relanded,
+  stepScale,
+  tuneNeeds,
+  tuneWindow,
+  writeTune,
+} from './tuneMaker';
 import type { Tune } from './tuneMaker';
 import {
   FULLNESS_AS_WRITTEN,
   SINGER_CASTING_ODDS,
   SINGER_JOIN_ODDS,
+  TUNE_A_HEADROOM,
   TUNE_OCTAVES,
 } from '../constants';
 import { DockingState } from '../types/Robot';
@@ -320,12 +331,15 @@ describe('Task 12: sectionTune, what a section sings', () => {
     it('its landings are worked out again on its own last chord, so a swapped last role lands home', () => {
       const outro = sung(song, 3)!;
       const frames = ENDED.roles.map((role) => stepScale(role, ENDED.key));
+      // Each lands inside the tune's window, A's less its headroom (on A's direction: a falling A has its room under).
+      const whole = tuneWindow(heightOf(outro.tune.A.notes[0], frames[0]), directionOf(outro.tune.A.kind));
+      const windows = { A: { low: whole.low, high: whole.high - TUNE_A_HEADROOM }, B: whole };
       for (const idea of ['A', 'B'] as const) {
         const borrowed = outro.tune[idea];
         const first = heightOf(borrowed.notes[0], frames[0]);
         const last = borrowed.notes.at(-1)!;
         expect(borrowed.landing).toEqual(
-          landingsOf(ENDED, heightOf(last, frames[last.chord]), first)
+          landingsOf(ENDED, heightOf(last, frames[last.chord]), first, windows[idea])
         );
         expect(borrowed.notes).toEqual(chorus[idea].notes);
         // I in F lands on F.
@@ -2129,14 +2143,23 @@ describe('Pitch walk Task 7: sectionNeeds', () => {
     },
   });
 
-  it('a chorus\'s answer follows a tune with a note placed by hand: pitch class 5 (F) on the iii7, a note a colour-2 front leaves out', () => {
+  it('a chorus\'s answer follows a tune with a note placed by hand: a note on the iii7 the written tune does not sing', () => {
     const chorus = sectionOf('chorus', CHORUS, 2, {}, 2);
-    const placed = singing(tunes.chorus!, 2, 5);
+    // The first degree of the iii7's step scale that the written tune does not need and a hand-placed note does (a
+    // chord's own tones are never needs; the tune is a seeded walk, so which degrees it sings is its own).
+    const frame = stepScale(CHORUS.roles[2], CHORUS.key);
+    const base = none(chorus)!;
+    const degree = frame.findIndex(
+      (pc, d) =>
+        !base[2].includes(pc) && tuneNeeds(singing(tunes.chorus!, 2, d), CHORUS, 2, ['A', 'B'])[2].includes(pc)
+    );
+    expect(degree).toBeGreaterThanOrEqual(0);
+    const placed = singing(tunes.chorus!, 2, degree);
     const answer = sectionNeeds(chorus, { ...tunes, chorus: placed }, writtenByType)!;
     expect(answer).toEqual(tuneNeeds(placed, CHORUS, 2, ['A', 'B']));
-    expect(answer[2]).toContain(5);
-    // The written tune alone does not sing the F on the iii7 that the hand-placed one adds.
-    expect(none(chorus)![2]).not.toContain(5);
+    expect(answer[2]).toContain(frame[degree]);
+    // The written tune alone does not sing the note that the hand-placed one adds.
+    expect(base[2]).not.toContain(frame[degree]);
   });
 
   it('a doubled chorus needs what a chorus needs: its A and B, at its own colours', () => {

@@ -1400,7 +1400,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   systems, store and utils neighbours 9,930 passing; `npm run lint` 0 errors (the same 4 warnings);
   `npm run build:types` clean.
 
-- [ ] **Task 23: the kind and the second half; the climb struck**
+- [x] **Task 23: the kind and the second half; the climb struck**
 
   **Description:** `src/constants/index.ts` (spec §1.4 rules 3 to 7, §7.1): `TUNE_KIND_ODDS` (moved up 0.35, moved
   down 0.15, again 0.25, inverted 0.25; his), `TUNE_LEAP_STEPS = { fourth: 3, fifth: 4 }`, `TUNE_LEAP_ODDS = { fourth:
@@ -1422,15 +1422,15 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   climb draws it.
 
   **Acceptance criteria:**
-  - [ ] The kind is drawn on `TUNE_KIND_ODDS` in its order (draws at 0.1, 0.4, 0.6, 0.9 give up, down, again,
+  - [x] The kind is drawn on `TUNE_KIND_ODDS` in its order (draws at 0.1, 0.4, 0.6, 0.9 give up, down, again,
         inverted); the direction is down for `down` only; the window sits 4 against and 15 along the direction (§1.4
         rules 3, 4).
-  - [ ] Moved: the start is 3 steps over (or under) the figure's first note on the chord's scale under a draw below
+  - [x] Moved: the start is 3 steps over (or under) the figure's first note on the chord's scale under a draw below
         0.8, 4 at or over it; the plain cell plays the figure's first n − 1 moves; a second chord starts a step further;
         the heard leap is paid back by the statement's first move, a step the other way (§1.4 rule 7).
-  - [ ] Again: the same note under 0.5, else the nearest core tone; a second chord repeats it. Inverted: each move the
+  - [x] Again: the same note under 0.5, else the nearest core tone; a second chord repeats it. Inverted: each move the
         figure's reversed, from the figure's first note (§1.4 rule 7).
-  - [ ] Over 500 seeds and three progressions: no statement turns (every note inside the window with no move
+  - [x] Over 500 seeds and three progressions: no statement turns (every note inside the window with no move
         reversed by it: a counting check on `moveFrom`'s turn); a falling idea's first-phrase starts fall a step a
         chord; the same note never three times running (§1.4 rules 5, 6).
 
@@ -1439,13 +1439,45 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   on the moved statement: the no-turn count fails); invert from the shifted note (fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/data/tuneTables.test.ts` passes.
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts src/data/tuneTables.test.ts` passes.
 
   **Dependencies:** Tasks 20, 21, 22.
 
-  **Files:** `src/constants/index.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`, `src/data/tuneTables.test.ts`
+  **Files:** `src/constants/index.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`, `src/data/tuneTables.test.ts`, `src/engine/songSingers.test.ts`, `src/systems/tuneSweep.test.ts`
 
   **Estimated scope:** M (four files; the heart of the rewrite, kept to one rule)
+
+  **Done (2026-12-18), on `feature/pitch-walk`:** built with departures. `TUNE_KIND_ODDS`, `TUNE_LEAP_STEPS`,
+  `TUNE_LEAP_ODDS` and `TUNE_AGAIN_SAME_ODDS` are added and `TUNE_MOVE_ODDS` is one row. `writeBody` (new, exported;
+  `ideaBody` is its notes alone) draws the first note, the kind, the figure's moves, then one draw for the shift or
+  the again start where a second phrase exists (none for inverted); `Idea.kind` carries it, `directionOf` gives the
+  window's sides, and `tuneWindowOf`, `relanded`, `writeTune` and `tryIdea` read A's direction. The figure is drawn in
+  `figureWindow`, the window less the kind's reach on the first chord's scale; a falling idea starts each
+  first-phrase chord a step lower. Departures: (1) `writeBody` is new beside `ideaBody`, which keeps its callers and
+  loses `climbs`. (2) Every statement start is held inside the window and the no-three-running step turns the other
+  way at an edge (the reach keeps A's starts in; it is B's interim lift that needs it). (3) The reach is counted from
+  the nearest scale note inside the window: the 500-seed test caught an off-by-one where a window edge falls off the
+  scale. Inverted is measured in steps from the first note. (4) B keeps Task 25's lift for now, clamped to the window's
+  top (under a falling A the top is only 4 semitones over A's first note); Task 25 replaces it. (5) The criterion's
+  "counting check on `moveFrom`'s turn" is read as "every statement's moves are the figure's (mirrored for inverted)",
+  which a turn would break. (6) `songSingers.test.ts` and `tuneSweep.test.ts` are on the Files line: `kind` on the
+  fixtures, the outro's landing windows, a hand-placed note found rather than assumed, and the sweep's interim grid
+  pin re-pinned (`window A` now appears, the sweep reading a falling A against an upward window; `step` counts a
+  statement's shifted start; Task 27 rewrites both reads). (7) **For Crawford (spec gap, not changed here):** a falling
+  window reaches 15 semitones down, so with A's first note in octave 4 its low end can fall into octave 2, and in
+  `TUNE_OCTAVES` (3 to 6) `octaveShift`, its rule unchanged, sings those tunes from octave 5; two ranges an octave
+  apart can also sing a falling tune in the same octave where its window spans two octave numbers. Spec §1.5's "A's
+  first note nearest octave 4" and "always fits octaves 3 to 6" hold for the window, not for that note. The two Task
+  10 octave tests are re-aimed to what the rule gives. The sus chord's six-note scale makes a step bigger than the
+  reach counts on the first chord's scale; none of the three test progressions has one. Mutants, each run and put
+  back: draw the chain's step (killed, the counting test), measure the shift from the last note before the half close
+  (killed, 3 tests, after a fixture was added where that note is not the first), forget the reach (killed, the 500-seed
+  no-turn test), invert from the shifted note (killed, 3), and a falling idea that does not fall through the first
+  phrase (killed, 2). Review: APPROVE twice; first review six nits (the fixture above added; the Files line; the
+  rest the interim reads and Task 25's B), second the same plus the octave gap in (7). `npx vitest run` the four
+  touched test files 517 of 517, the engine, data, systems, store and utils neighbours 9,945 passing (the one failure,
+  `sessionDiff.test.ts`, timed out under load and passes alone); `npm run lint` 0 errors (the same 4 warnings);
+  `npm run build:types` clean.
 
 - [ ] **Task 24: the variation**
 

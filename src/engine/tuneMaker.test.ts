@@ -5,6 +5,7 @@ import { counterBar, ideaOnChords, tuneBar, tuneChanges } from './tuneBars';
 import {
   counterOf,
   coreTones,
+  directionOf,
   formFor,
   heightOf,
   ideaBody,
@@ -19,6 +20,7 @@ import {
   tuneCells,
   tuneNeeds,
   tuneWindow,
+  writeBody,
   writeIdea,
   writeTune,
 } from './tuneMaker';
@@ -29,6 +31,7 @@ import { eventSixteenths } from './melodyDevelopment';
 import { chordOf } from './songWalks';
 import {
   TUNE_HALF_CLOSE_SLOTS,
+  TUNE_KIND_ODDS,
   TUNE_OCTAVES,
   TUNE_SLOTS_PER_CHORD,
   TUNE_A_HEADROOM,
@@ -507,13 +510,14 @@ describe('Pitch walk Task 22: tuneCells, two cells an idea', () => {
     }
   });
 
-  it('until Task 23 the second phrase plays the busy cell too, and the plain cell is not read', () => {
+  it('the second phrase plays the plain cell: its notes and its slots, not the busy cell’s', () => {
     const w = written('C', 'I vi7 IV V');
-    const walk = ideaBody(w, { busy: 'walk', plain: 'long-short-short' }, alea('plain'));
-    const same = ideaBody(w, { busy: 'walk', plain: 'dotted-long' }, alea('plain'));
-    expect(same).toEqual(walk);
-    // Chord 2 is the second phrase's: the busy cell's four notes.
-    expect(walk.filter((note) => note.chord === 2)).toHaveLength(countOf('walk'));
+    for (const plain of ['long-short-short', 'dotted-long'] as const) {
+      const notes = ideaBody(w, { busy: 'walk', plain }, alea('plain'));
+      // Chord 2 is the second phrase's.
+      expect(notes.filter((note) => note.chord === 2).map((note) => note.slots)).toEqual(TUNE_CELLS[plain]);
+      expect(notes.filter((note) => note.chord === 0).map((note) => note.slots)).toEqual(TUNE_CELLS.walk);
+    }
   });
 });
 
@@ -548,19 +552,22 @@ const sweepCases = SWEEP_ROLES.flatMap((roles) =>
     seed,
   }))
 );
-const bodyOf = (c: (typeof sweepCases)[number]) =>
-  ideaBody(c.w, cellsFor(c.cell), alea(`body:${c.w.roles.join(' ')}:${c.seed}`));
+/** The body of a sweep case and its kind. */
+const readOf = (c: (typeof sweepCases)[number]) =>
+  writeBody(c.w, cellsFor(c.cell), alea(`body:${c.w.roles.join(' ')}:${c.seed}`));
+const bodyOf = (c: (typeof sweepCases)[number]) => readOf(c).notes;
 
-/** The notes of `notes` that are a start (the first note of the idea, or of a later chord of the first phrase), not
- *  a move from the note before. */
-const isStart = (w: Written, notes: readonly TuneNote[], i: number) =>
-  i === 0 || (notes[i].chord !== notes[i - 1].chord && notes[i].chord < firstPhraseOf(w));
+/** The notes of `notes` that are a start (the first note of the idea, or of a later chord: each chord plays one
+ *  statement), not a move from the note before. */
+const isStart = (_w: Written, notes: readonly TuneNote[], i: number) =>
+  i === 0 || notes[i].chord !== notes[i - 1].chord;
 
 describe('Task 3: ideaBody, rules 1 to 6', () => {
   it('on I vi7 IV V in C the notes sit on the cell slots over three chords and the fourth is empty', () => {
     const notes = ideaBody(written('C', 'I vi7 IV V'), cellsFor('walk'), alea('task 3'));
     expect(new Set(notes.map((n) => n.chord))).toEqual(new Set([0, 1, 2]));
-    // walk is 4 4 4 4; the first phrase (chords 0 and 1) closes chord 1 over its last four slots.
+    // walk is 4 4 4 4; the first phrase (chords 0 and 1) closes chord 1 over its last four slots. The second phrase
+    // (chord 2) plays the plain cell, long-short-short: 8 4 4.
     expect(notes.filter((n) => n.chord === 0).map((n) => [n.slot, n.slots])).toEqual([
       [0, 4],
       [4, 4],
@@ -573,8 +580,7 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
       [8, 4],
     ]);
     expect(notes.filter((n) => n.chord === 2).map((n) => [n.slot, n.slots])).toEqual([
-      [0, 4],
-      [4, 4],
+      [0, 8],
       [8, 4],
       [12, 4],
     ]);
@@ -628,12 +634,16 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
 
   it('no note leaves the window; no move is over two steps; a skip is followed by a step back; no note three times running', () => {
     for (const c of sweepCases) {
-      const notes = bodyOf(c);
+      const { notes, kind } = readOf(c);
       const frames = framesOf(c.w);
       const h = notes.map((n) => heightIn(n, frames));
+      const [behind, ahead] =
+        kind === 'down'
+          ? [TUNE_WINDOW.ahead, TUNE_WINDOW.behind - TUNE_A_HEADROOM]
+          : [TUNE_WINDOW.behind, TUNE_WINDOW.ahead - TUNE_A_HEADROOM];
       for (const x of h) {
-        expect(x).toBeGreaterThanOrEqual(h[0] - TUNE_WINDOW.behind);
-        expect(x).toBeLessThanOrEqual(h[0] + TUNE_WINDOW.ahead - TUNE_A_HEADROOM);
+        expect(x).toBeGreaterThanOrEqual(h[0] - behind);
+        expect(x).toBeLessThanOrEqual(h[0] + ahead);
       }
       let last: number | undefined;
       for (let i = 1; i < notes.length; i++) {
@@ -650,11 +660,12 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
     }
   });
 
-  it('each later chord of the first phrase makes the figure moves from the note of its own step scale nearest the first note', () => {
+  it('each later chord of the first phrase makes the figure moves from the note of its own step scale nearest the first note (a falling idea starts each a step lower: the Task 23 describe)', () => {
     let repeats = 0;
     let exact = 0;
     for (const c of sweepCases) {
-      const notes = bodyOf(c);
+      const { notes, kind } = readOf(c);
+      if (kind === 'down') continue;
       const frames = framesOf(c.w);
       const h = notes.map((n) => heightIn(n, frames));
       const movesOn = (chord: number) => {
@@ -671,23 +682,22 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
         const start = nearestStep(frames[chord], h[0]);
         // The start is the nearest note of the chord's step scale, a step up only where it would sound a third time.
         expect([start, stepDegrees(frames[chord], start, 1)]).toContain(copy.start);
-        // The copy is the figure, cut short where it closes; a move turned by the window keeps its size, and a
-        // same-note move that would sound a third time is a step up.
+        // The copy is the figure, cut short where it closes: the window never turns a move (the figure is drawn
+        // inside it less its kind's reach); only a same-note move that would sound a third time is a step up.
         copy.moves.forEach((move, k) => {
           const want = figure.moves[k];
-          expect(move === want || move === -want || (want === 0 && move === 1)).toBe(true);
+          expect(move === want || (want === 0 && move === 1)).toBe(true);
         });
         if (copy.start === start && copy.moves.every((m, k) => m === figure.moves[k])) exact++;
       }
     }
     expect(repeats).toBeGreaterThan(0);
-    // The figure's first move is a step down and its steps are small, so the window seldom turns a copy (98.9 % found;
-    // Task 23 draws the figure inside the window less its reach, which takes the rest away).
-    expect(exact / repeats).toBeGreaterThan(0.9);
+    // The rest (about 2 %) start a step up, where the start would sound a third time running.
+    expect(exact / repeats).toBeGreaterThan(0.95);
   });
 
   it('the half close: a note that would start in the last four slots is gone, one that would run in is cut short', () => {
-    // I IV V: a body of two chords, the figure (with its half close) and one chord of climb.
+    // I IV V: a body of two chords, the figure (with its half close) and one chord of the second phrase.
     const walk = ideaBody(written('C', 'I IV V'), cellsFor('walk'), alea('close'));
     expect(walk.filter((n) => n.chord === 0).map((n) => [n.slot, n.slots])).toEqual([
       [0, 4],
@@ -722,25 +732,28 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
   });
 
   it('a draw of 0.4 is the same note in the figure', () => {
-    // The first move is a step down with no draw, so the 0.4 is the second move's.
-    const notes = ideaBody(written('C', 'I vi7 IV V'), cellsFor('walk'), draws(0.1, 0.4));
+    // The start (0.1), the kind (0.1, moved up); the first move is a step down with no draw, so the 0.4 is the second
+    // move's.
+    const notes = ideaBody(written('C', 'I vi7 IV V'), cellsFor('walk'), draws(0.1, 0.1, 0.4));
     expect(notes[2].tone).toEqual(notes[1].tone);
   });
 
-  it('a draw of 0.4 is one step up in the climb, counted on the new chord’s step scale', () => {
-    // I IV V in C, walk: the third (E), a step down (D), up (E, 0.65), down (D, dropped by the half close); the climb on
-    // IV (F G A B C D E) takes 0.4 as one step up from E: F.
+  it('the second phrase’s start is counted in steps on the new chord’s step scale', () => {
+    // I IV V in C, walk: the third (E), moved up (0.1), a step down (D), up (E, 0.65), down (D, dropped by the half
+    // close), the shift under 0.8 (0.4): three steps over E on IV (F G A B C D E): A.
     const w = written('C', 'I IV V');
-    const notes = ideaBody(w, cellsFor('walk'), draws(0.1, 0.65, 0.1, 0.4));
+    const notes = ideaBody(w, cellsFor('walk'), draws(0.1, 0.1, 0.65, 0.1, 0.4));
     const frames = framesOf(w);
     expect(notes.filter((n) => n.chord === 0).map((n) => heightIn(n, frames))).toEqual([E, D, E]);
-    expect(heightIn(notes.find((n) => n.chord === 1)!, frames)).toBe(F);
+    const start = heightIn(notes.find((n) => n.chord === 1)!, frames);
+    expect(start).toBe(A);
+    expect(stepsBetween(frames[1], E, start)).toBe(3);
   });
 
   it('a move that would leave the window goes the other way', () => {
     // From the root (C): a step down to B, then a skip down (0.85) would reach G, five under C: it goes up to D.
     const w = written('C', 'I vi7 IV V');
-    const notes = ideaBody(w, cellsFor('walk'), draws(0.9, 0.85, 0.5));
+    const notes = ideaBody(w, cellsFor('walk'), draws(0.9, 0.1, 0.85, 0.5));
     const frames = framesOf(w);
     expect(notes.slice(0, 3).map((n) => heightIn(n, frames))).toEqual([C, -1, D]);
   });
@@ -749,14 +762,14 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
     // From E: a step down to D (no draw), a skip up to F (0.95); the step back to E (no draw) is dropped by the half
     // close, and the 0.65 after the skip is never read.
     const w = written('C', 'I vi7 IV V');
-    const notes = ideaBody(w, cellsFor('walk'), draws(0.1, 0.95, 0.65, 0.1));
+    const notes = ideaBody(w, cellsFor('walk'), draws(0.1, 0.1, 0.95, 0.65, 0.1));
     const frames = framesOf(w);
     expect(notes.slice(0, 3).map((n) => heightIn(n, frames))).toEqual([E, D, F]);
   });
 
   it('the same note twice running stands (a third is a step up, the Task 21 describe)', () => {
     const w = written('C', 'I vi7 IV V');
-    const notes = ideaBody(w, cellsFor('walk'), draws(0.1, 0.4, 0.4));
+    const notes = ideaBody(w, cellsFor('walk'), draws(0.1, 0.1, 0.4, 0.4));
     const frames = framesOf(w);
     expect(notes.slice(0, 3).map((n) => heightIn(n, frames))).toEqual([E, D, D]);
   });
@@ -781,12 +794,18 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
   it('a start handed in is the first note, and the window is counted from it', () => {
     const w = written('C', 'I vi7 IV V');
     const frames = framesOf(w);
-    const notes = ideaBody(w, cellsFor('walk'), alea('from'), 12);
-    expect(heightIn(notes[0], frames)).toBe(12);
-    for (const n of notes) {
-      expect(heightIn(n, frames)).toBeGreaterThanOrEqual(12 - TUNE_WINDOW.behind);
-      expect(heightIn(n, frames)).toBeLessThanOrEqual(12 + TUNE_WINDOW.ahead - TUNE_A_HEADROOM);
+    const kinds = new Set<string>();
+    for (let seed = 0; seed < 60; seed++) {
+      const { notes, kind } = writeBody(w, cellsFor('walk'), alea(`from:${seed}`), 12);
+      kinds.add(kind);
+      const { low, high } = tuneWindow(12, directionOf(kind));
+      expect(heightIn(notes[0], frames)).toBe(12);
+      for (const n of notes) {
+        expect(heightIn(n, frames)).toBeGreaterThanOrEqual(low);
+        expect(heightIn(n, frames)).toBeLessThanOrEqual(high - TUNE_A_HEADROOM);
+      }
     }
+    expect(kinds.size).toBe(4);
   });
 });
 
@@ -808,28 +827,28 @@ describe('Pitch walk Task 21: the ladder is the step scale', () => {
     notes.filter((n) => n.chord === chord).map((n) => heightIn(n, framesOf(w)));
 
   it('the figure’s first move is a step down and takes no draw', () => {
-    // I V, walk (four notes): the start is one draw, the first move none, the other two moves one each.
+    // I V, walk (four notes): the start is one draw, the kind one, the first move none, the other two moves one each.
     const w = written('C', 'I V');
-    const { rand, read } = counting(0.1, 0.5, 0.5);
+    const { rand, read } = counting(0.1, 0.1, 0.5, 0.5);
     const notes = ideaBody(w, cellsFor('walk'), rand);
-    expect(read.count).toBe(3);
+    expect(read.count).toBe(4);
     expect(heightsOf(w, notes, 0).slice(0, 2)).toEqual([E, D]);
   });
 
   it('a skip is paid back by a step the other way, with no draw', () => {
     // From G: a step down to F (no draw); a skip up (0.95) to A; the step back to G with no draw. The run-up cell
-    // keeps four notes: three draws (the start, the skip) and no more.
+    // keeps four notes: three draws (the start, the kind, the skip) and no more.
     const w = written('C', 'I V');
-    const { rand, read } = counting(0.5, 0.95, 0.5);
+    const { rand, read } = counting(0.5, 0.1, 0.95, 0.5);
     const notes = ideaBody(w, cellsFor('run-up'), rand);
     expect(heightsOf(w, notes, 0)).toEqual([G, F, A, G]);
-    expect(read.count).toBe(2);
+    expect(read.count).toBe(3);
   });
 
   it('the figure’s odds read in steps, in order: down, the same, up, a skip down, a skip up', () => {
     const w = written('C', 'I V');
     const third = (draw: number) =>
-      heightsOf(w, ideaBody(w, cellsFor('walk'), draws(0.5, draw)), 0)[2];
+      heightsOf(w, ideaBody(w, cellsFor('walk'), draws(0.5, 0.1, draw)), 0)[2];
     // From G, the first move to F; then from F.
     expect(third(0.1)).toBe(E);
     // The edges of the row (0.35, 0.45): 0.32 is still a step down and 0.47 already a step up.
@@ -844,7 +863,7 @@ describe('Pitch walk Task 21: the ladder is the step scale', () => {
 
   it('a draw at 0.4 is the same note in the figure; a third running is a step up', () => {
     const w = written('C', 'I vi7 IV V');
-    const same = heightsOf(w, ideaBody(w, cellsFor('run-up'), draws(0.1, 0.4, 0.4)), 0);
+    const same = heightsOf(w, ideaBody(w, cellsFor('run-up'), draws(0.1, 0.1, 0.4, 0.4)), 0);
     // E, a step down to D, the same D, then D a third time: a step up, E.
     expect(same).toEqual([E, D, D, E]);
   });
@@ -852,17 +871,17 @@ describe('Pitch walk Task 21: the ladder is the step scale', () => {
   it('a skip down that would leave the window goes the other way', () => {
     // From the root C: a step down to B under it, then a skip down (0.85) to G, five under C: outside the four under.
     const w = written('C', 'I vi7 IV V');
-    const notes = ideaBody(w, cellsFor('run-up'), draws(0.9, 0.85));
+    const notes = ideaBody(w, cellsFor('run-up'), draws(0.9, 0.1, 0.85));
     expect(heightsOf(w, notes, 0).slice(0, 3)).toEqual([C, -1, D]);
   });
 
-  it('the figure over 500 seeds: a step down first, steps, repeats and skips paid back, never three running, all on the scale', () => {
+  it('the figure over 500 seeds: a step against the direction first, steps, repeats and skips paid back, never three running, all on the scale', () => {
     for (const c of sweepCases) {
       const frames = framesOf(c.w);
-      const notes = bodyOf(c);
+      const { notes, kind } = readOf(c);
       const h = notes.map((n) => heightIn(n, frames));
       const figure = notes.flatMap((n, i) => (n.chord === 0 ? [i] : []));
-      expect(stepsBetween(frames[0], h[figure[0]], h[figure[1]])).toBe(-1);
+      expect(stepsBetween(frames[0], h[figure[0]], h[figure[1]])).toBe(kind === 'down' ? 1 : -1);
       let last: number | undefined;
       for (let i = 1; i < notes.length; i++) {
         if (isStart(c.w, notes, i)) {
@@ -884,7 +903,7 @@ describe('Pitch walk Task 21: the ladder is the step scale', () => {
   it('the figure again on a chord the key owns is the same notes', () => {
     // E, a step down to D, up to E, up to F; on IV in C (the key's own notes) the same, the last note dropped by the half close.
     const w = written('C', 'I IV V I');
-    const notes = ideaBody(w, cellsFor('walk'), draws(0.1, 0.5, 0.5));
+    const notes = ideaBody(w, cellsFor('walk'), draws(0.1, 0.1, 0.5, 0.5));
     expect(heightsOf(w, notes, 0)).toEqual([E, D, E, F]);
     expect(heightsOf(w, notes, 1)).toEqual([E, D, E]);
   });
@@ -892,19 +911,22 @@ describe('Pitch walk Task 21: the ladder is the step scale', () => {
   it('the figure again on a borrowed chord is the same steps on its own scale', () => {
     // On bVII in C (B flat C D E flat F G A) the nearest note to E is E flat, a tie going to the lower: E flat, D, E flat.
     const w = written('C', 'I bVII V I');
-    const notes = ideaBody(w, cellsFor('walk'), draws(0.1, 0.5, 0.5));
+    const notes = ideaBody(w, cellsFor('walk'), draws(0.1, 0.1, 0.5, 0.5));
     expect(heightsOf(w, notes, 0)).toEqual([E, D, E, F]);
     expect(heightsOf(w, notes, 1)).toEqual([Eb, D, Eb]);
   });
 
-  it('the climb is read in steps on the chord’s scale', () => {
-    // I IV V I: the second phrase is V alone; its first note is a step (0.65 is up) from the last note before the half
-    // close, read on V's own scale.
-    const w = written('C', 'I IV V I');
-    const notes = ideaBody(w, cellsFor('walk'), draws(0.1, 0.5, 0.5, 0.65));
-    const before = heightsOf(w, notes, 1).at(-1)!;
-    const first = heightsOf(w, notes, 2)[0];
-    expect(stepsBetween(framesOf(w)[2], before, first)).toBe(1);
+  it('the second phrase’s shift is read in steps on a borrowed chord’s own scale', () => {
+    // I IV bVII I: the second phrase is bVII alone (B flat C D E flat F G A). The nearest note to E is E flat (a tie to
+    // the lower); the shift (0.5, under 0.8) is three steps up from it: F G A.
+    const w = written('C', 'I IV bVII I');
+    const notes = ideaBody(w, cellsFor('walk'), draws(0.1, 0.1, 0.5, 0.5, 0.5));
+    const frames = framesOf(w);
+    const near = nearestStep(frames[2], E);
+    expect(near).toBe(Eb);
+    const start = heightsOf(w, notes, 2)[0];
+    expect(start).toBe(A);
+    expect(stepsBetween(frames[2], near, start)).toBe(3);
   });
 });
 
@@ -1005,10 +1027,10 @@ describe('Task 5: writeIdea, rule 9', () => {
     return { rand, read };
   };
 
-  // I V in C, walk: E; a step down (D, no draw); down again (C); down (B, turned up by the window and dropped by the
+  // I V in C, walk: E; moved up (0.1); a step down (D, no draw); down again (C); down (B, turned up by the window and dropped by the
   // half close, its draw taken). Home on V is the G over C: span 7.
   const W = written('C', 'I V');
-  const GOOD = [0.1, 0.1, 0.1];
+  const GOOD = [0.1, 0.1, 0.1, 0.1];
 
   it('the idea is whole: its cell, its body before the last chord, its landings on the last chord', () => {
     for (const c of sweepCases) {
@@ -1037,8 +1059,8 @@ describe('Task 5: writeIdea, rule 9', () => {
     );
   });
 
-  // A flat try: G, a step down to F, F again, (G, dropped); home on V is G. Span 2.
-  const FLAT = [0.5, 0.4, 0.4];
+  // A flat try: G, moved up (0.1), a step down to F, F again, (G, dropped); home on V is G. Span 2.
+  const FLAT = [0.5, 0.1, 0.4, 0.4];
   const GOOD_TRY = GOOD;
 
   it('a span under five semitones is drawn again from where the draws had got to', () => {
@@ -1117,7 +1139,14 @@ describe('Task 6: B, and writeTune', () => {
     Math.max(...notesWithTone(idea).map((n) => heightIn(n, frames)));
   /** The tune's window B is written in: the one window round A's first note. */
   const capOf = (tune: Tune, frames: readonly (readonly number[])[]) =>
-    tuneWindow(heightIn(tune.A.notes[0], frames));
+    tuneWindow(heightIn(tune.A.notes[0], frames), directionOf(tune.A.kind));
+  /** B's first note until Task 25: two rungs over A's on the first chord, held inside the window's top (under a falling
+   *  A the top is four semitones over A's first note). */
+  const liftOf = (tune: Tune, core: readonly number[], frames: readonly (readonly number[])[]) =>
+    Math.min(
+      stepDegrees(core, heightIn(tune.A.notes[0], frames), 2),
+      stepDegrees(frames[0], capOf(tune, frames).high + 1, -1)
+    );
 
   it('one progression and stream twice give one tune; another stream another', () => {
     expect(writeTune(W4, 'x:song:opener:tune:chorus')).toEqual(
@@ -1154,8 +1183,8 @@ describe('Task 6: B, and writeTune', () => {
       const cores = coresOf(w);
       const frames = framesOf(w);
       const tune = writeTune(w, stream);
-      const lift = stepDegrees(cores[0], heightIn(tune.A.notes[0], frames), 2);
-      const raw = writeIdea(w, tune.B.cells, alea(`${stream}:B`), lift, true, capOf(tune, frames));
+      const lift = liftOf(tune, cores[0], frames);
+      const raw = writeIdea(w, tune.B.cells, alea(`${stream}:B`), lift, capOf(tune, frames));
       const bFirst = heightIn(tune.B.notes[0], frames);
       // The first note is the lift, unless it was the note moved up to the high point.
       if (bFirst !== lift) expect(bFirst).toBe(peakOf(tune.B, frames));
@@ -1180,8 +1209,8 @@ describe('Task 6: B, and writeTune', () => {
       const cores = coresOf(w);
       const frames = framesOf(w);
       const tune = writeTune(w, stream);
-      const lift = stepDegrees(cores[0], heightIn(tune.A.notes[0], frames), 2);
-      const raw = writeIdea(w, tune.B.cells, alea(`${stream}:B`), lift, true, capOf(tune, frames));
+      const lift = liftOf(tune, cores[0], frames);
+      const raw = writeIdea(w, tune.B.cells, alea(`${stream}:B`), lift, capOf(tune, frames));
       const aPeak = peakOf(tune.A, frames);
       if (peakOf(raw, frames) > aPeak) {
         expect(tune.B).toEqual(raw);
@@ -1212,7 +1241,7 @@ describe('Task 6: B, and writeTune', () => {
       const w = tuneWritten(i);
       const frames = framesOf(w);
       const tune = writeTune(w, stream);
-      const { low, high } = tuneWindow(heightIn(tune.A.notes[0], frames));
+      const { low, high } = capOf(tune, frames);
       for (const n of [...notesWithTone(tune.A), ...notesWithTone(tune.B)]) {
         const h = heightIn(n, frames);
         if (h < low || h > high) out.push(`${stream}: ${h} outside ${low} to ${high}`);
@@ -1221,17 +1250,17 @@ describe('Task 6: B, and writeTune', () => {
     expect(out).toEqual([]);
   });
 
-  it('B climbs on every chord after the figure: no figure again', () => {
-    // All draws 0.45: in the figure one step up; in the climb one step up.
+  it('B is written by the kind’s rules, not a climb: the figure again on chord 1, the half close kept', () => {
+    // From E: the kind is up (0.1), the figure's two drawn moves are each a step up (0.45): E D E F. Chord 1 plays the
+    // figure again, not a climb, and keeps the half close on the first phrase's last chord.
     const frames = framesOf(W4);
-    const notes = ideaBody(W4, cellsFor('walk'), () => 0.45, E, true);
-    const chord1 = notes.filter((n) => n.chord === 1).map((n) => heightIn(n, frames));
-    const before = heightIn(notes.filter((n) => n.chord === 0).at(-1)!, frames);
-    [before, ...chord1].slice(1).forEach((h, k, all) => {
-      const from = k === 0 ? before : all[k - 1];
-      expect(stepsBetween(frames[1], from, h)).toBe(1);
-    });
-    // It keeps the half close on the first phrase last chord.
+    const notes = ideaBody(W4, cellsFor('walk'), draws(0.1, 0.45, 0.45), E);
+    const movesOn = (chord: number) => {
+      const h = notes.filter((n) => n.chord === chord).map((n) => heightIn(n, frames));
+      return h.slice(1).map((x, i) => stepsBetween(frames[chord], h[i], x));
+    };
+    expect(movesOn(0)).toEqual([-1, 1, 1]);
+    expect(movesOn(1)).toEqual([-1, 1]);
     expect(Math.max(...notes.filter((n) => n.chord === 1).map((n) => n.slot + n.slots))).toBe(12);
   });
 
@@ -1322,7 +1351,7 @@ const toned = (
 ): TuneNote => ({ chord, slot, slots, tone: toneAt(scale, height) });
 /** A fixture tune whose A is `notes` and its landings, B the same. */
 const fixtureTune = (notes: TuneNote[], landing: { home: TuneNote; air: TuneNote }): Tune => {
-  const idea: Idea = { cells: cellsFor('walk'), notes, landing };
+  const idea: Idea = { cells: cellsFor('walk'), kind: 'up', notes, landing };
   return { family: 'sentence', A: idea, B: idea };
 };
 
@@ -1357,9 +1386,9 @@ describe('Task 8: ideaOnChords', () => {
     const air = { ...landing.air };
     const tuneA: Tune = {
       family: 'sentence',
-      A: { cells: cellsFor('walk'), notes: [toned(0, 0, 16, I, C)], landing },
+      A: { cells: cellsFor('walk'), kind: 'up', notes: [toned(0, 0, 16, I, C)], landing },
       B: {
-        cells: cellsFor('walk'),
+        cells: cellsFor('walk'), kind: 'up',
         notes: [toned(0, 0, 16, I, G)],
         landing: { home: landing.home, air },
       },
@@ -1627,18 +1656,33 @@ describe('Task 10: tuneBar, in a singer octave', () => {
       }
     }, 30_000);
 
-    it('in TUNE_OCTAVES every tune is sung whole with A first note in octave 4, as in a range that holds anything', () => {
-      for (const { tune, section } of cases) {
+    it('in TUNE_OCTAVES every tune is sung whole, A first note in octave 4 (a falling tune, whose window reaches fifteen semitones down, in the nearest octave that holds it), a whole number of octaves from a range that holds anything', () => {
+      let raised = 0;
+      for (const { w, tune, section } of cases) {
+        const paper = paperOf(w, tune);
+        const fits = [3, 4, 5, 6].filter(
+          (octave) =>
+            paper.low + (octave - paper.aFirst) >= TUNE_OCTAVES[0] &&
+            paper.high + (octave - paper.aFirst) <= TUNE_OCTAVES[1]
+        );
+        const want = fits.reduce((best, o) => (Math.abs(o - 4) < Math.abs(best - 4) ? o : best));
         for (const letter of ['a', 'A', 'b', 'B']) {
           const sung = pitches(tune, letter, section, TUNE_OCTAVES);
-          expect(sung).toEqual(pitches(tune, letter, section, [0, 9]));
+          const wide = pitches(tune, letter, section, [0, 9]);
+          const apart = sung.map((h, i) => h - wide[i]);
+          expect(new Set(apart).size).toBe(1);
+          expect(apart[0] % 12).toBe(0);
           for (const h of sung) {
             expect(Math.floor(h / 12)).toBeGreaterThanOrEqual(TUNE_OCTAVES[0]);
             expect(Math.floor(h / 12)).toBeLessThanOrEqual(TUNE_OCTAVES[1]);
           }
         }
-        expect(Math.floor(pitches(tune, 'A', section, TUNE_OCTAVES)[0] / 12)).toBe(4);
+        const octave = Math.floor(pitches(tune, 'A', section, TUNE_OCTAVES)[0] / 12);
+        expect(octave).toBe(want);
+        if (tune.A.kind !== 'down') expect(octave).toBe(4);
+        else if (octave !== 4) raised++;
       }
+      expect(raised).toBeGreaterThan(0);
     }, 30_000);
 
     /** A tune on paper as octaves: A first note's, the tune's one window, and every note's (both landings of each
@@ -1646,7 +1690,7 @@ describe('Task 10: tuneBar, in a singer octave', () => {
     const paperOf = (w: Written, tune: Tune) => {
       const frames = framesOf(w);
       const aFirst = heightIn(tune.A.notes[0] ?? tune.A.landing.home, frames);
-      const window = tuneWindow(aFirst);
+      const window = tuneWindow(aFirst, directionOf(tune.A.kind));
       const notes = [tune.A, tune.B].flatMap((idea) =>
         [...idea.notes, idea.landing.home, idea.landing.air].map((n) =>
           Math.floor(heightIn(n, frames) / 12)
@@ -1734,15 +1778,26 @@ describe('Task 10: tuneBar, in a singer octave', () => {
       expect(checked).toBeGreaterThan(cases.length * 5);
     });
 
-    it('two singers whose ranges sit an octave apart sing one tune an octave apart, note for note', () => {
+    it('two singers whose ranges sit an octave apart sing one tune a whole number of octaves apart, note for note: an octave where the window has one place in each (a rising tune, or a falling one whose window spans three octave numbers)', () => {
+      let forced = 0;
       for (const { w, tune, section } of cases) {
         if (!notesHeld(w, tune, OCTAVE_REGISTERS.low)) continue;
+        const paper = paperOf(w, tune);
         for (const letter of ['a', 'B']) {
           const low = pitches(tune, letter, section, OCTAVE_REGISTERS.low);
           const mid = pitches(tune, letter, section, OCTAVE_REGISTERS.mid);
-          expect(mid).toEqual(low.map((h) => h + 12));
+          const apart = mid.map((h, i) => h - low[i]);
+          expect(new Set(apart).size).toBe(1);
+          expect(apart[0] % 12).toBe(0);
+          // A falling window that spans two octave numbers has two places in each range, and A's first note is put
+          // nearest octave 4 in both (octaveShift's rule, unchanged), which may be the same octave.
+          if (tune.A.kind !== 'down' || paper.high - paper.low === 2) {
+            expect(mid).toEqual(low.map((h) => h + 12));
+            forced++;
+          }
         }
       }
+      expect(forced).toBeGreaterThan(cases.length / 2);
     });
   });
 });
@@ -2106,7 +2161,8 @@ describe('Task 12: relanded', () => {
     for (let seed = 0; seed < 100; seed++) {
       const tune = writeTune(w, `swap:${seed}`);
       const again = relanded(tune, ended);
-      const caps = { A: undefined, B: tuneWindow(heightIn(tune.A.notes[0], frames)) };
+      const whole = tuneWindow(heightIn(tune.A.notes[0], frames), directionOf(tune.A.kind));
+      const caps = { A: { low: whole.low, high: whole.high - TUNE_A_HEADROOM }, B: whole };
       expect(again.family).toBe(tune.family);
       for (const idea of ['A', 'B'] as const) {
         const { notes } = tune[idea];
@@ -2158,7 +2214,7 @@ describe('Task 66: counterOf, the counter-melody’s rhythm', () => {
     notes
       .filter((n) => n.chord === chord && Math.floor(n.slot / HALF) === h)
       .map((n) => [n.slot, n.slots]);
-  const ideaOf = (notes: TuneNote[]): Idea => ({ cells: cellsFor('walk'), notes, landing });
+  const ideaOf = (notes: TuneNote[]): Idea => ({ cells: cellsFor('walk'), kind: 'up', notes, landing });
 
   it('where the tune holds one long note, it plays two notes of 4 slots', () => {
     const idea = ideaOf([toned(0, 0, 8, I, C)]);
@@ -2217,7 +2273,7 @@ describe('Task 66: counterOf, the counter-melody’s rhythm', () => {
 
   it('the landing is a note the tune starts: with one more start in its half the half is one note of 8', () => {
     const short = { home: toned(1, 0, 4, V, G), air: toned(1, 0, 4, V, D + 12) };
-    const idea: Idea = { cells: cellsFor('walk'), notes: [toned(1, 4, 4, V, D)], landing: short };
+    const idea: Idea = { cells: cellsFor('walk'), kind: 'up', notes: [toned(1, 4, 4, V, D)], landing: short };
     for (const which of ['home', 'air'] as const) {
       expect(half(counterOf(idea, which, W2), 1, 0)).toEqual([[0, 8]]);
     }
@@ -2287,7 +2343,7 @@ describe('Task 67: counterOf, the counter-melody’s notes', () => {
   const counterOver = (x1: number, x2: number, y: number) => {
     const landing = { home: toned(1, 0, 8, I, y), air: toned(1, 0, 8, I, y) };
     const idea: Idea = {
-      cells: cellsFor('walk'),
+      cells: cellsFor('walk'), kind: 'up',
       notes: [toned(0, 0, 8, I, x1), toned(0, 8, 8, I, x2)],
       landing,
     };
@@ -2343,7 +2399,7 @@ describe('Task 67: counterOf, the counter-melody’s notes', () => {
     // there, and it is a third or more under the C, the lowest, not only under the G it started against.
     const landing = { home: toned(1, 0, 8, I, C + 12), air: toned(1, 0, 8, I, C + 12) };
     const idea: Idea = {
-      cells: cellsFor('walk'),
+      cells: cellsFor('walk'), kind: 'up',
       notes: [toned(0, 0, 4, I, G + 12), toned(0, 4, 4, I, C + 12)],
       landing,
     };
@@ -2356,7 +2412,7 @@ describe('Task 67: counterOf, the counter-melody’s notes', () => {
   it('a note’s span is the half it plays: a note the tune starts in the next half does not bound it', () => {
     const landing = { home: toned(1, 0, 8, I, C + 12), air: toned(1, 0, 8, I, C + 12) };
     const idea: Idea = {
-      cells: cellsFor('walk'),
+      cells: cellsFor('walk'), kind: 'up',
       notes: [toned(0, 0, 8, I, G + 12), toned(0, 8, 8, I, C + 12)],
       landing,
     };
@@ -2367,7 +2423,7 @@ describe('Task 67: counterOf, the counter-melody’s notes', () => {
 
   it('in a rest it reads the tune’s last note', () => {
     const landing = { home: toned(1, 0, 8, I, C + 12), air: toned(1, 0, 8, I, C + 12) };
-    const idea: Idea = { cells: cellsFor('walk'), notes: [toned(0, 0, 4, I, G + 12)], landing };
+    const idea: Idea = { cells: cellsFor('walk'), kind: 'up', notes: [toned(0, 0, 4, I, G + 12)], landing };
     const notes = counterOf(idea, 'home', W);
     // chord 0's second half: the tune starts nothing, and the last note it played (not the landing's) is read
     for (const note of notes.filter((n) => n.chord === 0)) {
@@ -2385,7 +2441,7 @@ describe('Task 67: counterOf, the counter-melody’s notes', () => {
 
   it('the breath’s notes are the landing’s half’s successors: chord 1 slots 8 and 12', () => {
     const idea: Idea = {
-      cells: cellsFor('walk'),
+      cells: cellsFor('walk'), kind: 'up',
       notes: [toned(0, 0, 8, I, C + 12), toned(0, 8, 8, I, C + 12)],
       landing: { home: toned(1, 0, 8, I, G + 12), air: toned(1, 0, 8, I, G + 12) },
     };
@@ -2441,7 +2497,7 @@ describe('Review of Tasks 66 to 71: counterOf’s floor, a note under it jumps u
   const FLOOR = 36;
   /** A tune of two chords of the same role: `x1` the first half of chord 0, `x2` the second, then `y` on chord 1. */
   const ideaOver = (x1: number, x2: number, y: number): Idea => ({
-    cells: cellsFor('walk'),
+    cells: cellsFor('walk'), kind: 'up',
     notes: [toned(0, 0, 8, I, x1), toned(0, 8, 8, I, x2)],
     landing: { home: toned(1, 0, 8, I, y), air: toned(1, 0, 8, I, y) },
   });
@@ -2730,7 +2786,7 @@ describe('Pitch walk Task 4: tuneNeeds', () => {
     air: toned(chord, 0, 4, core, 7),
   });
   const ideaOf = (notes: TuneNote[], landing: Idea['landing']): Idea => ({
-    cells: cellsFor('walk'),
+    cells: cellsFor('walk'), kind: 'up',
     notes,
     landing,
   });
@@ -2990,35 +3046,41 @@ describe('Pitch walk Task 20: the one window', () => {
     expect(tuneWindow(40)).toEqual(tuneWindow(40, 'up'));
   });
 
-  it('no note of A, of B or of any landing is under A first note less 4 or over it plus 15, in each of 500 seeds', () => {
+  it('no note of A, of B or of any landing is under A first note less 4 or over it plus 15 (a falling A: under it less 15 or over it plus 4), in each of 500 seeds', () => {
     const out: string[] = [];
     for (const seed of seeds) {
       const { frames, tune } = tuneOf(seed);
       const first = heightIn(tune.A.notes[0], frames);
+      const [behind, ahead] = tune.A.kind === 'down' ? [15, 4] : [4, 15];
       for (const [letter, idea] of [['A', tune.A], ['B', tune.B]] as const) {
         for (const h of heightsOf(idea, frames)) {
-          if (h < first - 4 || h > first + 15) out.push(`${seed} ${letter}: ${h - first}`);
+          if (h < first - behind || h > first + ahead) out.push(`${seed} ${letter}: ${h - first}`);
         }
       }
     }
     expect(out).toEqual([]);
   });
 
-  it('A keeps the headroom: no note of A, its landings included, is over its first note plus 13', () => {
+  it('A keeps the headroom: no note of A, its landings included, is over the window’s top less 2', () => {
     const out: string[] = [];
+    let falling = 0;
     for (const seed of seeds) {
       const { frames, tune } = tuneOf(seed);
       const first = heightIn(tune.A.notes[0], frames);
-      for (const h of heightsOf(tune.A, frames)) if (h > first + 13) out.push(`${seed}: ${h - first}`);
+      const top = first + (tune.A.kind === 'down' ? 4 : 15) - 2;
+      if (tune.A.kind === 'down') falling++;
+      for (const h of heightsOf(tune.A, frames)) if (h > top) out.push(`${seed}: ${h - first}`);
     }
     expect(out).toEqual([]);
+    expect(falling).toBeGreaterThan(0);
   });
 
-  it('B may use the top: some B in 500 seeds sounds over A first note plus 13', () => {
+  it('B may use the top: some B in 500 seeds sounds over the window’s top less 2', () => {
     const over = seeds.filter((seed) => {
       const { frames, tune } = tuneOf(seed);
       const first = heightIn(tune.A.notes[0], frames);
-      return heightsOf(tune.B, frames).some((h) => h > first + 13);
+      const top = first + (tune.A.kind === 'down' ? 4 : 15) - 2;
+      return heightsOf(tune.B, frames).some((h) => h > top);
     });
     expect(over.length).toBeGreaterThan(0);
   });
@@ -3028,7 +3090,7 @@ describe('Pitch walk Task 20: the one window', () => {
     const frames = framesOf(w);
     for (const seed of seeds.slice(0, 100)) {
       const window = tuneWindow(0, 'up');
-      const idea = writeIdea(w, cellsFor('walk'), alea(`handed:${seed}`), 4, true, window);
+      const idea = writeIdea(w, cellsFor('walk'), alea(`handed:${seed}`), 4, window);
       for (const h of heightsOf(idea, frames)) {
         expect(h).toBeGreaterThanOrEqual(window.low);
         expect(h).toBeLessThanOrEqual(window.high);
@@ -3043,7 +3105,7 @@ describe('Pitch walk Task 20: the one window', () => {
     for (const seed of seeds.slice(0, 100)) {
       const again = relanded(writeTune(w, `reland-window:${seed}`), ended);
       const first = heightIn(again.A.notes[0], frames);
-      const window = tuneWindow(first, 'up');
+      const window = tuneWindow(first, directionOf(again.A.kind));
       for (const idea of [again.A, again.B]) {
         for (const note of [idea.landing.home, idea.landing.air]) {
           expect(heightIn(note, frames)).toBeGreaterThanOrEqual(window.low);
@@ -3051,8 +3113,275 @@ describe('Pitch walk Task 20: the one window', () => {
         }
       }
       for (const note of [again.A.landing.home, again.A.landing.air]) {
-        expect(heightIn(note, frames)).toBeLessThanOrEqual(first + 13);
+        expect(heightIn(note, frames)).toBeLessThanOrEqual(window.high - TUNE_A_HEADROOM);
       }
     }
+  });
+});
+
+describe('Pitch walk Task 23: the kind and the second half', () => {
+  /** `I IV V I`: a body of three, the first phrase I IV and the second phrase V alone. */
+  const W3 = written('C', 'I IV V I');
+  /** `I iii7 vi7 IV V`: a body of four, the first phrase I iii7 and the second vi7 IV. */
+  const W5 = written('C', 'I iii7 vi7 IV V');
+  /** `I ii7 V vi7 IV V`: a body of five, the first phrase I ii7 V and the second vi7 IV. */
+  const W6 = written('C', 'I ii7 V vi7 IV V');
+  const pair = (busy: TuneCellName, plain: TuneCellName): IdeaCells => ({ busy, plain });
+  const WALK = pair('walk', 'long-short-short');
+  // The kind draws, one each: up under 0.35, down under 0.5, again under 0.75, inverted over it.
+  const UP = 0.1;
+  const DOWN = 0.4;
+  const AGAIN = 0.6;
+  const INVERTED = 0.9;
+  const heightsOn = (w: Written, notes: readonly TuneNote[], chord: number) =>
+    notes.filter((n) => n.chord === chord).map((n) => heightIn(n, framesOf(w)));
+  const movesOn = (w: Written, notes: readonly TuneNote[], chord: number) => {
+    const h = heightsOn(w, notes, chord);
+    return h.slice(1).map((x, i) => stepsBetween(framesOf(w)[chord], h[i], x));
+  };
+  /** Draws, counting what was read. */
+  const counted = (...list: number[]) => {
+    const next = draws(...list);
+    const read = { count: 0 };
+    return { read, rand: () => (read.count++, next()) };
+  };
+
+  it('the kind is one draw after the first note, on TUNE_KIND_ODDS in order: up, down, again, inverted', () => {
+    const kindAt = (draw: number) => writeBody(W3, WALK, draws(0.1, draw)).kind;
+    expect([0.1, 0.4, 0.6, 0.9].map(kindAt)).toEqual(['up', 'down', 'again', 'inverted']);
+    expect([0.34, 0.35, 0.49, 0.5, 0.74, 0.75].map(kindAt)).toEqual([
+      'up',
+      'down',
+      'down',
+      'again',
+      'again',
+      'inverted',
+    ]);
+    expect(TUNE_KIND_ODDS).toEqual([0.35, 0.15, 0.25, 0.25]);
+  });
+
+  it('a start handed in still draws the kind, and a progression of one chord has a kind and no body', () => {
+    const { rand, read } = counted(DOWN);
+    expect(writeBody(W3, WALK, rand, 4).kind).toBe('down');
+    // The kind, then the figure's two drawn moves (the first is forced), then the shift: four draws on I IV V I.
+    expect(read.count).toBe(4);
+    const one = writeBody(written('C', 'I'), WALK, draws(0.1, INVERTED));
+    expect(one.kind).toBe('inverted');
+    expect(one.notes).toEqual([]);
+  });
+
+  it('the draws on a body of four chords: the start, the kind, the figure’s moves, then one draw (the shift, the again start) for every second-phrase chord, none for inverted or for the chain’s step', () => {
+    // I iii7 vi7 IV V in C, walk: the first note, the kind, the figure's two drawn moves (the first is forced), and a
+    // second phrase of two chords. A second chord's start is a step further with no draw.
+    const read = (kind: number) => {
+      const { rand, read: counter } = counted(0.1, kind);
+      ideaBody(W5, WALK, rand);
+      return counter.count;
+    };
+    expect(read(UP)).toBe(5);
+    expect(read(DOWN)).toBe(5);
+    expect(read(AGAIN)).toBe(5);
+    expect(read(INVERTED)).toBe(4);
+  });
+
+  it('writeIdea carries the kind of its body', () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const idea = writeIdea(W5, WALK, alea(`kind carried:${seed}`));
+      expect(['up', 'down', 'again', 'inverted']).toContain(idea.kind);
+    }
+  });
+
+  it('the figure’s first move is a step against the direction: down for a rising idea, up for a falling one', () => {
+    const w = W3;
+    const rising = writeBody(w, WALK, draws(0.1, UP)).notes;
+    const falling = writeBody(w, WALK, draws(0.1, DOWN)).notes;
+    expect(movesOn(w, rising, 0)[0]).toBe(-1);
+    expect(movesOn(w, falling, 0)[0]).toBe(1);
+    for (const kind of [AGAIN, INVERTED]) {
+      expect(movesOn(w, writeBody(w, WALK, draws(0.1, kind)).notes, 0)[0]).toBe(-1);
+    }
+  });
+
+  it('moved up: the second phrase starts three steps over the figure’s first note on its chord’s scale under a shift draw below 0.8, four at or over it', () => {
+    const frames = framesOf(W3);
+    const startUnder = (shift: number) =>
+      heightsOn(W3, ideaBody(W3, WALK, draws(0.1, UP, 0.5, 0.5, shift)), 2)[0];
+    // E, the figure E D E F (one step down with no draw, then 0.5 twice, each a step up); V is the key's own scale.
+    expect(startUnder(0.5)).toBe(stepDegrees(frames[2], E, 3));
+    expect(startUnder(0.79)).toBe(stepDegrees(frames[2], E, 3));
+    expect(startUnder(0.8)).toBe(stepDegrees(frames[2], E, 4));
+    expect(stepDegrees(frames[2], E, 3)).toBe(A);
+  });
+
+  it('moved: the shift is measured from the figure’s first note, not from the last note sounded before the half close', () => {
+    // E, D (forced), C (0.1, a step down), D (0.5): the first phrase's second chord copies E D C, so the last note
+    // before the half close is C, not E. The shift (0.5) is still three steps over E.
+    const frames = framesOf(W5);
+    const notes = ideaBody(W5, WALK, draws(0.1, UP, 0.1, 0.5, 0.5));
+    expect(heightsOn(W5, notes, 1).at(-1)).toBe(C);
+    expect(heightsOn(W5, notes, 2)[0]).toBe(stepDegrees(frames[2], E, 3));
+    expect(heightsOn(W5, notes, 3)[0]).toBe(stepDegrees(frames[3], E, 4));
+  });
+
+  it('moved: the plain cell plays the figure’s first moves, a step the other way first (the leap paid back)', () => {
+    const notes = ideaBody(W3, pair('skip', 'long-short-short'), draws(0.1, UP, 0.5, 0.5, 0.5, 0.5, 0.5));
+    const figure = movesOn(W3, notes, 0);
+    const statement = notes.filter((n) => n.chord === 2);
+    expect(statement.map((n) => [n.slot, n.slots])).toEqual(
+      TUNE_CELLS['long-short-short'].map((slots, i, cell) => [cell.slice(0, i).reduce((a, b) => a + b, 0), slots])
+    );
+    expect(movesOn(W3, notes, 2)).toEqual(figure.slice(0, 2));
+    expect(movesOn(W3, notes, 2)[0]).toBe(-1);
+  });
+
+  it('moved: a second chord of the second phrase starts a step further the direction’s way', () => {
+    const frames = framesOf(W5);
+    const up = ideaBody(W5, WALK, draws(0.1, UP, 0.5, 0.5, 0.5));
+    expect(heightsOn(W5, up, 2)[0]).toBe(stepDegrees(frames[2], E, 3));
+    expect(heightsOn(W5, up, 3)[0]).toBe(stepDegrees(frames[3], E, 4));
+    const down = ideaBody(W5, WALK, draws(0.1, DOWN, 0.5, 0.5, 0.5));
+    expect(heightsOn(W5, down, 2)[0]).toBe(stepDegrees(frames[2], E, -3));
+    expect(heightsOn(W5, down, 3)[0]).toBe(stepDegrees(frames[3], E, -4));
+  });
+
+  it('moved down: the first phrase’s chords each start a step lower than the chord before', () => {
+    const frames = framesOf(W6);
+    const notes = ideaBody(W6, WALK, draws(0.1, DOWN, 0.5, 0.5, 0.5));
+    const starts = [0, 1, 2].map((chord) => heightsOn(W6, notes, chord)[0]);
+    expect(starts[0]).toBe(E);
+    expect(stepsBetween(frames[1], starts[0], starts[1])).toBe(-1);
+    expect(stepsBetween(frames[2], starts[1], starts[2])).toBe(-1);
+  });
+
+  it('again: the same note under a draw below 0.5, else the chord’s core tone nearest the figure’s first note; a second chord repeats it', () => {
+    const frames = framesOf(W3);
+    const start = (draw: number) =>
+      heightsOn(W3, ideaBody(W3, WALK, draws(0.1, AGAIN, 0.5, 0.5, draw)), 2)[0];
+    const core = nearestStep(coreTones('V', 'C'), E);
+    expect(start(0.2)).toBe(nearestStep(frames[2], E));
+    expect(start(0.49)).toBe(E);
+    expect(start(0.5)).toBe(core);
+    expect(core).not.toBe(E);
+    const two = (draw: number) => {
+      const notes = ideaBody(W5, WALK, draws(0.1, AGAIN, 0.5, 0.5, draw));
+      return [2, 3].map((chord) => heightsOn(W5, notes, chord)[0]);
+    };
+    expect(two(0.2)).toEqual([E, E]);
+    expect(two(0.7)).toEqual([nearestStep(coreTones('vi7', 'C'), E), nearestStep(coreTones('IV', 'C'), E)]);
+  });
+
+  it('again: the plain cell plays the figure’s first moves from that start', () => {
+    const notes = ideaBody(W3, WALK, draws(0.1, AGAIN, 0.5, 0.5, 0.2));
+    expect(movesOn(W3, notes, 2)).toEqual(movesOn(W3, notes, 0).slice(0, 2));
+  });
+
+  it('inverted: from the figure’s first note, every move the other way, and a second chord repeats it', () => {
+    const notes = ideaBody(W5, WALK, draws(0.1, INVERTED, 0.5, 0.5));
+    const figure = movesOn(W5, notes, 0);
+    expect(figure).toEqual([-1, 1, 1]);
+    for (const chord of [2, 3]) {
+      expect(heightsOn(W5, notes, chord)[0]).toBe(E);
+      expect(movesOn(W5, notes, chord)).toEqual([1, -1]);
+    }
+  });
+
+  it('inverted: a skip is mirrored with its step back, a repeat stays a repeat', () => {
+    // E, a step down D (forced), a skip up F (0.95), the step back E (forced): moves -1, 2, -1.
+    const notes = ideaBody(W3, pair('push', 'long-short-short'), draws(0.1, INVERTED, 0.95, 0.5, 0.5));
+    expect(movesOn(W3, notes, 0).slice(0, 3)).toEqual([-1, 2, -1]);
+    expect(movesOn(W3, notes, 2)).toEqual([1, -2]);
+  });
+
+  it('the statements: the busy cell’s slots in the first phrase, the plain cell’s in the second', () => {
+    const cells = pair('skip', 'dotted-long');
+    const notes = ideaBody(W5, cells, draws(0.1, UP, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5));
+    const slotsOf = (chord: number) => notes.filter((n) => n.chord === chord).map((n) => n.slots);
+    expect(slotsOf(0)).toEqual(TUNE_CELLS.skip);
+    expect(slotsOf(2)).toEqual(TUNE_CELLS['dotted-long']);
+    expect(slotsOf(3)).toEqual(TUNE_CELLS['dotted-long']);
+  });
+
+  describe('over 500 seeds and three progressions', () => {
+    const cases = Array.from({ length: 500 }, (_, i) => {
+      const w = written(KEYS[i % 12], ['I IV V I', 'I iii7 vi7 IV V', 'I ii7 V vi7 IV V'][i % 3]);
+      const cells = tuneCells(`task23:${i}`).A;
+      const { notes, kind } = writeBody(w, cells, alea(`task23:body:${i}`));
+      return { i, w, cells, notes, kind, frames: framesOf(w) };
+    });
+    const dirOf = (kind: string) => (kind === 'down' ? -1 : 1);
+
+    it('every kind is drawn, and each keeps inside the window of its direction with A’s headroom at the top', () => {
+      const seen = new Set<string>();
+      for (const c of cases) {
+        seen.add(c.kind);
+        const first = heightIn(c.notes[0], c.frames);
+        const { low, high } = tuneWindow(first, c.kind === 'down' ? 'down' : 'up');
+        for (const n of c.notes) {
+          const h = heightIn(n, c.frames);
+          expect(h).toBeGreaterThanOrEqual(low);
+          expect(h).toBeLessThanOrEqual(high - TUNE_A_HEADROOM);
+        }
+      }
+      expect([...seen].sort()).toEqual(['again', 'down', 'inverted', 'up']);
+    });
+
+    it('no statement turns: every move is the figure’s (mirrored for inverted), each statement starts where its kind says', () => {
+      const out: string[] = [];
+      const shifts = new Set<number>();
+      let second = 0;
+      for (const c of cases) {
+        const dir = dirOf(c.kind);
+        const firstPhrase = firstPhraseOf(c.w);
+        const first = heightIn(c.notes[0], c.frames);
+        const figure = movesOn(c.w, c.notes, 0);
+        let shift: number | undefined;
+        let sameNote: boolean | undefined;
+        let before = first;
+        for (let chord = 1; chord < c.w.roles.length - 1; chord++) {
+          const scale = c.frames[chord];
+          const start = heightsOn(c.w, c.notes, chord)[0];
+          const near = nearestStep(scale, first);
+          const mirrored = c.kind === 'inverted' && chord >= firstPhrase;
+          movesOn(c.w, c.notes, chord).forEach((m, k) => {
+            const want = mirrored ? -figure[k] : figure[k];
+            // A same-note move that would sound a third time running is a step the direction’s way.
+            if (m !== want && !(want === 0 && m === dir)) out.push(`${c.i} chord ${chord} move ${k}: ${m} not ${want}`);
+          });
+          if (chord < firstPhrase) {
+            const want = c.kind === 'down' ? stepDegrees(scale, nearestStep(scale, before), -1) : near;
+            if (![want, stepDegrees(scale, want, dir)].includes(start)) out.push(`${c.i} chord ${chord} start`);
+            before = start;
+            continue;
+          }
+          second++;
+          const s = chord - firstPhrase;
+          if (c.kind === 'up' || c.kind === 'down') {
+            const steps = dir * stepsBetween(scale, near, start);
+            shift ??= steps;
+            shifts.add(shift);
+            if (steps !== shift + s) out.push(`${c.i} chord ${chord} moved start ${steps} not ${shift + s}`);
+          } else if (c.kind === 'again') {
+            const core = nearestStep(coreTones(c.w.roles[chord], c.w.key), first);
+            // The first chord of the second phrase says which; a second chord repeats it, a step on only where the
+            // start would sound a third time running.
+            const asNear = [near, stepDegrees(scale, near, dir)];
+            const asCore = [core, stepDegrees(scale, core, dir)];
+            if (s === 0) {
+              if (!asNear.includes(start) && !asCore.includes(start)) out.push(`${c.i} chord ${chord} again start`);
+              if (asNear.includes(start) !== asCore.includes(start)) sameNote = asNear.includes(start);
+            } else if (sameNote !== undefined) {
+              const want = sameNote ? near : core;
+              if (![want, stepDegrees(scale, want, dir)].includes(start)) out.push(`${c.i} chord ${chord} again start repeated`);
+            }
+          } else if (![near, stepDegrees(scale, near, dir)].includes(start)) {
+            out.push(`${c.i} chord ${chord} inverted start`);
+          }
+        }
+      }
+      expect(out).toEqual([]);
+      expect(second).toBeGreaterThan(0);
+      // The shift is a fourth (three steps) or a fifth (four) and both are drawn.
+      expect([...shifts].sort()).toEqual([3, 4]);
+    });
   });
 });

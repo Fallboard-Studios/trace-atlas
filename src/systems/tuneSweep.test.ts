@@ -62,6 +62,7 @@ const at = (
  */
 const IDEA_A: Idea = {
   cells: { busy: 'dotted', plain: 'long-short-short' },
+  kind: 'up',
   notes: [
     at(0, 0, 6, 2, 0), // E 4
     at(0, 6, 2, 4, 0), // G 7
@@ -83,6 +84,7 @@ const IDEA_A: Idea = {
  *  from A (21), its window from C (12): home G 19, in the air A 21. */
 const IDEA_B: Idea = {
   cells: { busy: 'walk', plain: 'long-short-short' },
+  kind: 'up',
   notes: [
     at(0, 0, 4, 0, 1), // C 12
     at(0, 4, 4, 1, 1), // D 14
@@ -175,6 +177,7 @@ describe('Task 14: the rows', () => {
       const section = { written: flat, chords: chordsFor(flat, 2), colours: 2 as const };
       const idea: Idea = {
         cells: IDEA_B.cells,
+        kind: 'up',
         notes: [at(0, 0, 16, 0, 0)],
         landing: IDEA_A.landing,
       };
@@ -186,6 +189,7 @@ describe('Task 14: the rows', () => {
       const sharp = written('C', 'II7 V I I');
       const third: Idea = {
         cells: IDEA_B.cells,
+        kind: 'up',
         notes: [at(0, 0, 16, 2, 0)],
         landing: IDEA_A.landing,
       };
@@ -574,6 +578,9 @@ describe('Task 15: the checks on paper', () => {
     // both reads Task 27 rewrites (`scale`, and `step` in steps). `peak`, `step` and `window B` moved with the walk.
     // Pitch walk Task 22 (two cells an idea): every tune's cells changed (A's second and both of B's are new draws, and
     // the busy cell is the busier of a pair), so the walk is a different walk; the same interim reads moved with it.
+    // Pitch walk Task 23 (the kind and the second half; the climb struck): the second phrase is a statement from the
+    // kind's start, so `step` (still reading a statement's first note as a move of rungs) counts the shift, and a
+    // falling A (moved down) is read against an upward window, so `window A` appears; Task 27 rewrites both reads.
     it('the opener and setlist of the 121 grid worlds fail none of the other four; core, peak, step and window as found until Task 27', () => {
       const faults = SIM_SEED_COORDS.flatMap(({ x, y }) =>
         tuneSweepWorld(`${x}:${y}`).songs.flatMap((song) => tuneChecks(song))
@@ -584,12 +591,13 @@ describe('Task 15: the checks on paper', () => {
         counts[key] = (counts[key] ?? 0) + 1;
       }
       expect(counts).toEqual({
-        'core A': 8470,
-        'core B': 8439,
-        'peak A': 12,
-        'step A': 16,
-        'step B': 174,
-        'window B': 1988,
+        'core A': 7243,
+        'core B': 7189,
+        'peak A': 18,
+        'step A': 364,
+        'step B': 1558,
+        'window A': 1290,
+        'window B': 4285,
       });
     }, 120_000);
   });
