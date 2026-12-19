@@ -1654,8 +1654,8 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
 ### Checkpoint F: The idea rewritten
 - [ ] `npm run build:types`, `npm run lint` clean; `npm test` green (the sweep's grid test holding the six by-construction checks at none).
-- [ ] `npm run sketch:tunes` run once and read, not yet judged: how many `low`, how many `flat`, the spans' peak; written in Results so Task 27's checks are read against something.
-- [ ] Reviewed with Crawford before Phase 8.
+- [x] `npm run sketch:tunes` run once and read, not yet judged: how many `low`, how many `flat`, the spans' peak; written in Results so Task 27's checks are read against something. (Read 2026-12-18 on `54e02829`; see "Checkpoint F read" in Results.)
+- [x] Reviewed with Crawford before Phase 8.
 
 ---
 
@@ -1950,3 +1950,41 @@ the keep ratio as read, every strike with its reason, and an "As shipped" line w
   line all match. The Melody Logic sentence in CLAUDE.md now lists the tune's needs among a chord's inputs.
 - **Left as it was** (not for Claude to close): the "Reviewed with Crawford" ticks, the `onTaskUpdate` error of
   Checkpoint B's run 1, and the 5,000-key test's 30 s limit under full-suite load.
+
+**Checkpoint F read (read on `54e02829`, a clean tree, 2026-12-18; read, not judged; Task 27's checks are read against these):**
+- **Gates.** `npm run build:types` exit 0. `npm run lint` exit 0: 0 errors, the same 4 warnings. `npm test`: 17,211
+  pass, 1 skipped, **3 fail, all timeouts under full-suite load, none an assertion**: the 5,000-key setlist test
+  (60 s limit; about 19 s alone), "always ends the opener on its plain outro" (30 s) and `sessionDiff.test.ts`'s
+  121-grid-world test (5 s), with two `onTaskUpdate` errors (the run exits 1). `songForm.test.ts` and `sessionDiff.test.ts`
+  rerun alone: 781 of 781 pass in 88 s. The sweep's grid test passed (the six by-construction checks at none).
+- **Tune sweep** (`npm run sketch:tunes`, run twice, one per environment; the tallies are the same in both):
+  103 worlds, 458 songs, 1,035 tunes, 2,070 ideas.
+  - **`flat`: 1 idea kept flat** (the tally line "Flat ideas kept: 1"), a B. It is also marked `low`, so it is one of the
+    56 that spent all twenty redraws, not a separate one.
+  - **`low`: 55 ideas, all B**, none A (A has no high point to get over). That is 55 of 1,035 B ideas (5.3 %).
+  - **Redraws** (`idea.redraws`; a count the sweep's rows do not carry, read in a one-off over the same 103 worlds,
+    not kept in the repo): A 57 ideas redrew (62 tries in all); B 323 redrew (2,041 tries; 31.2 % of the 1,035 B
+    ideas). By tries: 1: 168, 2: 45, 3: 28, 4: 23, 5: 13, 6: 9, 7: 7, 8: 6, 9: 4, 10: 4, 11: 2, 12: 1, 13: 3, 14: 2,
+    15: 2, 17: 2, 18: 3, 19: 2, 20 (the cap, kept): 56. The cap's 56 are the 55 `low` and the 1 `flat`.
+  - **Spans in semitones** (every idea, its notes and both landings): from 3 to 19; the most common 12 (389), 10 (345),
+    7 (243), 9 (224), 14 (186), 5 (156), 8 (134), 11 (130). Over twelve: 400 of 2,070 (13: 82, 14: 186, 15: 76,
+    16: 22, 17: 33, 19: 1). The widest is one idea at 19; under five, ten (3: 4, 4: 6).
+  - **Checks failed: 16,524** (`core` 12,691, `window` 2,145, `step` 1,415, `peak` 273). These are the four interim
+    checks Tasks 17 to 27 rewrite (Open Question 1); the by-construction six list none. Not comparable with Task 12's
+    155, which read only the B tunes before Task 17. **`peak` 273 is not a count of tunes whose B is under A:** the
+    interim `peak` reads a swapped B, which is not held over A (Task 26's note); Task 27's `peak` reads an own-figure B
+    only, and that is the number to read against the 55 `low`.
+  - Families: sentence 255, answer 251, middle 256, halves 273. Cells for A: skip 235, push 223, dotted 130, lilt 115,
+    run-up 111, turn 111, walk 110; for B: skip 233, push 208, lilt 126, walk 125, dotted 117, turn 114, run-up 112.
+  - Notes a chord: 1: 2,070, 2: 105, 3: 3,150, 4: 3,142, 5: 1,014, 6: 631. Unsung written notes: 0.
+  - Reserved slots by chord (0: 3,394, 1: 4,965, 2: 2,365, 3: 311); 10,628 of 33,105 back slots in sung sections
+    (32.1 %); chords with two reserved rubs 1,465; second colours at one colour 1,923.
+  - Castings drawn: one 135, two 162, three 161. Added parts drawn: none 150, harmony 202, counter 106. Fuller passes:
+    573 of 901 choruses have one (63.6 %).
+- **Cost** (reported, no bar; spec §1.10): `songOf`, a world's opener and setlist: mean 7.9 ms and 8.0 ms, p99 15.4 ms
+  and 16.1 ms (Task 12's read, 3.2 to 3.6 ms, was before the idea rewrite); the tunes' writing 5.3 ms a world, 67.3 %
+  and 65.9 % of `songOf`; a song's three tunes cold, mean 1.18 ms and 1.17 ms, p99 4.8 ms and 4.9 ms (most 7.8 ms).
+  A measure's read of the sung bars, mean 33 to 35 µs; `entriesForStep` with the sung bars, no more than without
+  (inside the run's noise). The idea's redraw loop (a third of B ideas redraw, 56 spend all twenty tries) is the rise.
+- **Not judged here:** whether 55 `low` and 1 `flat` are few enough; `TUNE_A_HEADROOM` and `TUNE_WINDOW.ahead` are his
+  to strike at Gate W (risk table), and the numbers above are what he reads.
