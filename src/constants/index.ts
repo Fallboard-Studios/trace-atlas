@@ -325,10 +325,11 @@ export const TUNE_SLOTS_PER_CHORD = 16;
 /** An idea's first note (§1.4, rule 1), laid end to end on one draw: the first chord's third (or fourth), its fifth,
  *  its root. */
 export const TUNE_START_ODDS = [0.5, 0.35, 0.15] as const;
-/** A move from the note before (§1.4, rules 2 and 5), laid end to end on one draw, each row in the order one rung
- *  down, the same rung, one up, two down, two up. The figure's sits still; the climb's leans up. */
+/** A move from the note before (docs/specs/THE_PITCH_WALK.md §1.4, rules 5 and 6), laid end to end on one draw, each
+ *  row in the order one step down, the same note, one step up, a skip down, a skip up, on the chord's step scale. The
+ *  figure's is the spec's (the steps 0.35 each); the climb's leans up (Task 23 strikes it). */
 export const TUNE_MOVE_ODDS = {
-  figure: [0.3, 0.2, 0.3, 0.1, 0.1],
+  figure: [0.35, 0.1, 0.35, 0.1, 0.1],
   climb: [0.15, 0.15, 0.5, 0.05, 0.15],
 } as const;
 /** The tune's one window (§1.4, rule 4; Crawford's, Q8): nineteen semitones, `behind` from A's first note against A's

@@ -54,9 +54,15 @@ import type {
 // ---- fixture songs ----
 
 const written = (key: KeyName, roles: string): Written => ({ key, roles: roles.split(' ') });
-const chordsFor = (w: Written, colours: 1 | 2): BuiltChord[] => {
+const chordsFor = (
+  w: Written,
+  colours: 1 | 2,
+  needs?: readonly (readonly number[])[]
+): BuiltChord[] => {
   const chords: BuiltChord[] = [];
-  w.roles.forEach((role, i) => chords.push(chordOf(role, w.key, colours, chords[i - 1])));
+  w.roles.forEach((role, i) =>
+    chords.push(chordOf(role, w.key, colours, chords[i - 1], undefined, undefined, needs?.[i]))
+  );
   return chords;
 };
 /** A section of a fixture song: `type` playing `w` for `passes`, voiced at `colours`. */
@@ -452,8 +458,14 @@ describe('Task 13: tuneBarOn, the tune bar on a measure', () => {
   });
 
   it('two choruses of one song voiced with other colours give the same core notes by letter on every bar', () => {
-    const plain = sectionOf('chorus', CHORUS, 3, {}, 1);
-    const rich = sectionOf('chorus', CHORUS, 3, {}, 2);
+    // Each is built as the walk builds it, with the notes its tune sounds that its front does not (the reserve): the
+    // step-scale tune sounds such notes, and a chord that lacked one would drop it.
+    const reserved = (colours: 1 | 2): SongSection => ({
+      ...sectionOf('chorus', CHORUS, 3, {}, colours),
+      chords: chordsFor(CHORUS, colours, tuneNeeds(sung.tune, CHORUS, colours, ['A', 'B'])),
+    });
+    const plain = reserved(1);
+    const rich = reserved(2);
     let compared = 0;
     for (let k = 0; k < CHORUS.roles.length * 2 * 3; k++) {
       const chord = Math.floor(k / 2) % CHORUS.roles.length;
@@ -2107,8 +2119,8 @@ describe('Pitch walk Task 7: sectionNeeds', () => {
     expect(none(chorus)).toEqual(tuneNeeds(tunes.chorus!, CHORUS, 2, ['A', 'B']));
   });
 
-  // The written tunes sing core tones, which are always front tones, so they need nothing; the walk will write step-scale
-  // notes. This tune has one such note placed by hand: degree 5 of the iii7's step scale (F in F), sung first in A.
+  // A written tune walks the step scale, so it sings notes that are not front tones and needs them. This tune has one
+  // such note placed by hand: degree 5 of the iii7's step scale (F in F), sung first in A.
   const singing = (tune: Tune, chord: number, degree: number): Tune => ({
     ...tune,
     A: {
@@ -2117,15 +2129,14 @@ describe('Pitch walk Task 7: sectionNeeds', () => {
     },
   });
 
-  it('a chorus\'s answer is pinned on a tune with a note placed by hand: pitch class 5 (F) on the iii7, the one note a colour-2 front leaves out', () => {
+  it('a chorus\'s answer follows a tune with a note placed by hand: pitch class 5 (F) on the iii7, a note a colour-2 front leaves out', () => {
     const chorus = sectionOf('chorus', CHORUS, 2, {}, 2);
-    expect(sectionNeeds(chorus, { ...tunes, chorus: singing(tunes.chorus!, 2, 5) }, writtenByType)).toEqual([
-      [],
-      [],
-      [5],
-      [],
-    ]);
-    expect(none(chorus)).toEqual([[], [], [], []]);
+    const placed = singing(tunes.chorus!, 2, 5);
+    const answer = sectionNeeds(chorus, { ...tunes, chorus: placed }, writtenByType)!;
+    expect(answer).toEqual(tuneNeeds(placed, CHORUS, 2, ['A', 'B']));
+    expect(answer[2]).toContain(5);
+    // The written tune alone does not sing the F on the iii7 that the hand-placed one adds.
+    expect(none(chorus)![2]).not.toContain(5);
   });
 
   it('a doubled chorus needs what a chorus needs: its A and B, at its own colours', () => {

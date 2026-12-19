@@ -474,7 +474,7 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
     ]);
   });
 
-  it('every note: an even slot, 2 to 8 slots, its side of the middle, a core place; the last chord holds nothing', () => {
+  it('every note: an even slot, 2 to 8 slots, its side of the middle, a degree of its step scale; the last chord holds nothing', () => {
     for (const c of sweepCases) {
       const notes = bodyOf(c);
       expect(notes.length).toBeGreaterThan(0);
@@ -484,9 +484,9 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
         const middle = TUNE_SLOTS_PER_CHORD / 2;
         if (n.slot < middle) expect(n.slot + n.slots).toBeLessThanOrEqual(middle);
         expect(n.slot + n.slots).toBeLessThanOrEqual(TUNE_SLOTS_PER_CHORD);
-        expect(coreTones(c.w.roles[n.chord], c.w.key)).toContain(
-          pcOf(heightOf(n, stepScale(c.w.roles[n.chord], c.w.key)))
-        );
+        const scale = stepScale(c.w.roles[n.chord], c.w.key);
+        expect(n.tone.degree).toBeLessThan(scale.length);
+        expect(scale).toContain(pcOf(heightOf(n, scale)));
         expect(n.chord).toBeLessThan(c.w.roles.length - 1);
       }
       for (let i = 1; i < notes.length; i++) {
@@ -520,10 +520,9 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
     ]);
   });
 
-  it('no note leaves the window; no move is over two rungs; two is followed by one back; no rung three times running', () => {
+  it('no note leaves the window; no move is over two steps; a skip is followed by a step back; no note three times running', () => {
     for (const c of sweepCases) {
       const notes = bodyOf(c);
-      const cores = coresOf(c.w);
       const frames = framesOf(c.w);
       const h = notes.map((n) => heightIn(n, frames));
       for (const x of h) {
@@ -536,7 +535,7 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
           last = undefined;
           continue;
         }
-        const move = stepsBetween(cores[notes[i].chord], h[i - 1], h[i]);
+        const move = stepsBetween(frames[notes[i].chord], h[i - 1], h[i]);
         expect(Math.abs(move)).toBeLessThanOrEqual(2);
         if (last !== undefined && Math.abs(last) === 2) expect(move).toBe(-Math.sign(last));
         last = move;
@@ -545,30 +544,29 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
     }
   });
 
-  it('each later chord of the first phrase makes the figure moves from its own chord core tone nearest the first note', () => {
+  it('each later chord of the first phrase makes the figure moves from the note of its own step scale nearest the first note', () => {
     let repeats = 0;
     let exact = 0;
     for (const c of sweepCases) {
       const notes = bodyOf(c);
-      const cores = coresOf(c.w);
       const frames = framesOf(c.w);
       const h = notes.map((n) => heightIn(n, frames));
       const movesOn = (chord: number) => {
         const at = notes.flatMap((n, i) => (n.chord === chord ? [i] : []));
         return {
           start: h[at[0]],
-          moves: at.slice(1).map((i) => stepsBetween(cores[chord], h[i - 1], h[i])),
+          moves: at.slice(1).map((i) => stepsBetween(frames[chord], h[i - 1], h[i])),
         };
       };
       const figure = movesOn(0);
       for (let chord = 1; chord < firstPhraseOf(c.w); chord++) {
         repeats++;
         const copy = movesOn(chord);
-        const start = nearestStep(cores[chord], h[0]);
-        // The start is the nearest core tone, one rung up only where it would sound a third time running.
-        expect([start, stepDegrees(cores[chord], start, 1)]).toContain(copy.start);
+        const start = nearestStep(frames[chord], h[0]);
+        // The start is the nearest note of the chord's step scale, a step up only where it would sound a third time.
+        expect([start, stepDegrees(frames[chord], start, 1)]).toContain(copy.start);
         // The copy is the figure, cut short where it closes; a move turned by the window keeps its size, and a
-        // same-rung move that would sound a third time is one rung up.
+        // same-note move that would sound a third time is a step up.
         copy.moves.forEach((move, k) => {
           const want = figure.moves[k];
           expect(move === want || move === -want || (want === 0 && move === 1)).toBe(true);
@@ -577,9 +575,9 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
       }
     }
     expect(repeats).toBeGreaterThan(0);
-    // The window is nineteen semitones, four behind the first note: a copy it turns is more often than it was in the
-    // old twenty-four (Task 21 draws the figure inside the window less its reach, which takes the turns away).
-    expect(exact / repeats).toBeGreaterThan(0.75);
+    // The figure's first move is a step down and its steps are small, so the window seldom turns a copy (98.9 % found;
+    // Task 23 draws the figure inside the window less its reach, which takes the rest away).
+    expect(exact / repeats).toBeGreaterThan(0.9);
   });
 
   it('the half close: a note that would start in the last four slots is gone, one that would run in is cut short', () => {
@@ -617,43 +615,44 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
     expect(first(0.999)).toEqual({ degree: 0, octave: 0 });
   });
 
-  it('a draw of 0.4 is the same rung in the figure', () => {
+  it('a draw of 0.4 is the same note in the figure', () => {
+    // The first move is a step down with no draw, so the 0.4 is the second move's.
     const notes = ideaBody(written('C', 'I vi7 IV V'), 'walk', draws(0.1, 0.4));
-    expect(notes[1].tone).toEqual(notes[0].tone);
+    expect(notes[2].tone).toEqual(notes[1].tone);
   });
 
-  it('a draw of 0.4 is one rung up in the climb, counted from the new chord core tone nearest the note before', () => {
-    // I IV V in C, walk: the third (E), then up (G), down (E), up (G, dropped by the half close); the climb on IV
-    // (C F G A) reads E as F and goes one rung up, to G.
+  it('a draw of 0.4 is one step up in the climb, counted on the new chord’s step scale', () => {
+    // I IV V in C, walk: the third (E), a step down (D), up (E, 0.65), down (D, dropped by the half close); the climb on
+    // IV (F G A B C D E) takes 0.4 as one step up from E: F.
     const w = written('C', 'I IV V');
-    const notes = ideaBody(w, 'walk', draws(0.1, 0.65, 0.1, 0.65, 0.4));
+    const notes = ideaBody(w, 'walk', draws(0.1, 0.65, 0.1, 0.4));
     const frames = framesOf(w);
-    expect(notes.filter((n) => n.chord === 0).map((n) => heightIn(n, frames))).toEqual([E, G, E]);
-    expect(heightIn(notes.find((n) => n.chord === 1)!, frames)).toBe(G);
+    expect(notes.filter((n) => n.chord === 0).map((n) => heightIn(n, frames))).toEqual([E, D, E]);
+    expect(heightIn(notes.find((n) => n.chord === 1)!, frames)).toBe(F);
   });
 
   it('a move that would leave the window goes the other way', () => {
-    // From the root (C), two rungs down on I (G, E under it) would reach E-12, 8 under: it goes up to E instead.
+    // From the root (C): a step down to B, then a skip down (0.85) would reach G, five under C: it goes up to D.
     const w = written('C', 'I vi7 IV V');
     const notes = ideaBody(w, 'walk', draws(0.9, 0.85, 0.5));
     const frames = framesOf(w);
-    expect(notes.slice(0, 3).map((n) => heightIn(n, frames))).toEqual([C, E, D]);
+    expect(notes.slice(0, 3).map((n) => heightIn(n, frames))).toEqual([C, -1, D]);
   });
 
-  it('after a move of two rungs the next is one back, with no draw taken', () => {
-    // From E, two up (C over it); then one back (G) with no draw; the next draw (0.65, one up) is the fourth note's,
-    // so the 0.1 after it (one down) is never read here.
+  it('after a skip the next move is a step back, with no draw taken', () => {
+    // From E: a step down to D (no draw), a skip up to F (0.95); the step back to E (no draw) is dropped by the half
+    // close, and the 0.65 after the skip is never read.
     const w = written('C', 'I vi7 IV V');
     const notes = ideaBody(w, 'walk', draws(0.1, 0.95, 0.65, 0.1));
     const frames = framesOf(w);
-    expect(notes.slice(0, 4).map((n) => heightIn(n, frames))).toEqual([E, 12, G, 12]);
+    expect(notes.slice(0, 3).map((n) => heightIn(n, frames))).toEqual([E, D, F]);
   });
 
-  it('the same rung a third time moves one rung up instead', () => {
+  it('the same note twice running stands (a third is a step up, the Task 21 describe)', () => {
     const w = written('C', 'I vi7 IV V');
     const notes = ideaBody(w, 'walk', draws(0.1, 0.4, 0.4));
     const frames = framesOf(w);
-    expect(notes.slice(0, 3).map((n) => heightIn(n, frames))).toEqual([E, E, G]);
+    expect(notes.slice(0, 3).map((n) => heightIn(n, frames))).toEqual([E, D, D]);
   });
 
   it('a progression of two chords has a body of one, the figure with its half close; one of one chord has none', () => {
@@ -680,6 +679,123 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
       expect(heightIn(n, frames)).toBeGreaterThanOrEqual(12 - TUNE_WINDOW.behind);
       expect(heightIn(n, frames)).toBeLessThanOrEqual(12 + TUNE_WINDOW.ahead - TUNE_A_HEADROOM);
     }
+  });
+});
+
+describe('Pitch walk Task 21: the ladder is the step scale', () => {
+  const Eb = 3;
+  /** A draw count: the draws a body takes from `rand`. */
+  const counting = (...list: number[]) => {
+    const next = draws(...list);
+    const read = { count: 0 };
+    return {
+      read,
+      rand: () => {
+        read.count++;
+        return next();
+      },
+    };
+  };
+  const heightsOf = (w: Written, notes: readonly TuneNote[], chord: number) =>
+    notes.filter((n) => n.chord === chord).map((n) => heightIn(n, framesOf(w)));
+
+  it('the figure’s first move is a step down and takes no draw', () => {
+    // I V, walk (four notes): the start is one draw, the first move none, the other two moves one each.
+    const w = written('C', 'I V');
+    const { rand, read } = counting(0.1, 0.5, 0.5);
+    const notes = ideaBody(w, 'walk', rand);
+    expect(read.count).toBe(3);
+    expect(heightsOf(w, notes, 0).slice(0, 2)).toEqual([E, D]);
+  });
+
+  it('a skip is paid back by a step the other way, with no draw', () => {
+    // From G: a step down to F (no draw); a skip up (0.95) to A; the step back to G with no draw. The run-up cell
+    // keeps four notes: three draws (the start, the skip) and no more.
+    const w = written('C', 'I V');
+    const { rand, read } = counting(0.5, 0.95, 0.5);
+    const notes = ideaBody(w, 'run-up', rand);
+    expect(heightsOf(w, notes, 0)).toEqual([G, F, A, G]);
+    expect(read.count).toBe(2);
+  });
+
+  it('the figure’s odds read in steps, in order: down, the same, up, a skip down, a skip up', () => {
+    const w = written('C', 'I V');
+    const third = (draw: number) => heightsOf(w, ideaBody(w, 'walk', draws(0.5, draw)), 0)[2];
+    // From G, the first move to F; then from F.
+    expect(third(0.1)).toBe(E);
+    // The edges of the row (0.35, 0.45): 0.32 is still a step down and 0.47 already a step up.
+    expect(third(0.32)).toBe(E);
+    expect(third(0.47)).toBe(G);
+    expect(third(0.4)).toBe(F);
+    expect(third(0.6)).toBe(G);
+    expect(third(0.95)).toBe(A);
+    // A skip down from F would reach D, under the window (four under G is D flat): it turns, to the skip up.
+    expect(third(0.85)).toBe(A);
+  });
+
+  it('a draw at 0.4 is the same note in the figure; a third running is a step up', () => {
+    const w = written('C', 'I vi7 IV V');
+    const same = heightsOf(w, ideaBody(w, 'run-up', draws(0.1, 0.4, 0.4)), 0);
+    // E, a step down to D, the same D, then D a third time: a step up, E.
+    expect(same).toEqual([E, D, D, E]);
+  });
+
+  it('a skip down that would leave the window goes the other way', () => {
+    // From the root C: a step down to B under it, then a skip down (0.85) to G, five under C: outside the four under.
+    const w = written('C', 'I vi7 IV V');
+    const notes = ideaBody(w, 'run-up', draws(0.9, 0.85));
+    expect(heightsOf(w, notes, 0).slice(0, 3)).toEqual([C, -1, D]);
+  });
+
+  it('the figure over 500 seeds: a step down first, steps, repeats and skips paid back, never three running, all on the scale', () => {
+    for (const c of sweepCases) {
+      const frames = framesOf(c.w);
+      const notes = bodyOf(c);
+      const h = notes.map((n) => heightIn(n, frames));
+      const figure = notes.flatMap((n, i) => (n.chord === 0 ? [i] : []));
+      expect(stepsBetween(frames[0], h[figure[0]], h[figure[1]])).toBe(-1);
+      let last: number | undefined;
+      for (let i = 1; i < notes.length; i++) {
+        if (isStart(c.w, notes, i)) {
+          last = undefined;
+          continue;
+        }
+        const move = stepsBetween(frames[notes[i].chord], h[i - 1], h[i]);
+        expect(Math.abs(move)).toBeLessThanOrEqual(2);
+        if (last !== undefined && Math.abs(last) === 2) expect(move).toBe(-Math.sign(last));
+        last = move;
+      }
+      for (let i = 0; i < notes.length; i++) {
+        expect(frames[notes[i].chord]).toContain(pcOf(h[i]));
+        if (i >= 2) expect(h[i] === h[i - 1] && h[i] === h[i - 2]).toBe(false);
+      }
+    }
+  });
+
+  it('the figure again on a chord the key owns is the same notes', () => {
+    // E, a step down to D, up to E, up to F; on IV in C (the key's own notes) the same, the last note dropped by the half close.
+    const w = written('C', 'I IV V I');
+    const notes = ideaBody(w, 'walk', draws(0.1, 0.5, 0.5));
+    expect(heightsOf(w, notes, 0)).toEqual([E, D, E, F]);
+    expect(heightsOf(w, notes, 1)).toEqual([E, D, E]);
+  });
+
+  it('the figure again on a borrowed chord is the same steps on its own scale', () => {
+    // On bVII in C (B flat C D E flat F G A) the nearest note to E is E flat, a tie going to the lower: E flat, D, E flat.
+    const w = written('C', 'I bVII V I');
+    const notes = ideaBody(w, 'walk', draws(0.1, 0.5, 0.5));
+    expect(heightsOf(w, notes, 0)).toEqual([E, D, E, F]);
+    expect(heightsOf(w, notes, 1)).toEqual([Eb, D, Eb]);
+  });
+
+  it('the climb is read in steps on the chord’s scale', () => {
+    // I IV V I: the second phrase is V alone; its first note is a step (0.65 is up) from the last note before the half
+    // close, read on V's own scale.
+    const w = written('C', 'I IV V I');
+    const notes = ideaBody(w, 'walk', draws(0.1, 0.5, 0.5, 0.65));
+    const before = heightsOf(w, notes, 1).at(-1)!;
+    const first = heightsOf(w, notes, 2)[0];
+    expect(stepsBetween(framesOf(w)[2], before, first)).toBe(1);
   });
 });
 
@@ -780,10 +896,10 @@ describe('Task 5: writeIdea, rule 9', () => {
     return { rand, read };
   };
 
-  // I V in C, walk: E; two up (C over it); one back (G, no draw); one down (E, dropped by the half close, its draw
-  // taken).
+  // I V in C, walk: E; a step down (D, no draw); down again (C); down (B, turned up by the window and dropped by the
+  // half close, its draw taken). Home on V is the G over C: span 7.
   const W = written('C', 'I V');
-  const GOOD = [0.1, 0.95, 0.1];
+  const GOOD = [0.1, 0.1, 0.1];
 
   it('the idea is whole: its cell, its body before the last chord, its landings on the last chord', () => {
     for (const c of sweepCases) {
@@ -812,8 +928,8 @@ describe('Task 5: writeIdea, rule 9', () => {
     );
   });
 
-  // A flat try: E, E, G, (G); home on V is G. Span 3.
-  const FLAT = [0.1, 0.4, 0.65, 0.4];
+  // A flat try: G, a step down to F, F again, (G, dropped); home on V is G. Span 2.
+  const FLAT = [0.5, 0.4, 0.4];
   const GOOD_TRY = GOOD;
 
   it('a span under five semitones is drawn again from where the draws had got to', () => {
@@ -834,7 +950,7 @@ describe('Task 5: writeIdea, rule 9', () => {
   });
 
   it('the span counts the home landing: a narrow body landing far is kept', () => {
-    // The flat try's body (E E G, three semitones) on I IV: home on IV is C, the C over G, so the span is eight.
+    // The flat try's body (G F F, two semitones) on I IV: home on IV is C, the C over F, so the span is seven.
     const W2 = written('C', 'I IV');
     const idea = writeIdea(W2, 'walk', draws(...FLAT));
     expect(idea.notes).toEqual(ideaBody(W2, 'walk', draws(...FLAT)));
@@ -997,15 +1113,14 @@ describe('Task 6: B, and writeTune', () => {
   });
 
   it('B climbs on every chord after the figure: no figure again', () => {
-    // All draws 0.45: in the figure the same rung (one up where it would sound a third time); in the climb one up.
-    const cores = coresOf(W4);
+    // All draws 0.45: in the figure one step up; in the climb one step up.
     const frames = framesOf(W4);
     const notes = ideaBody(W4, 'walk', () => 0.45, E, true);
     const chord1 = notes.filter((n) => n.chord === 1).map((n) => heightIn(n, frames));
     const before = heightIn(notes.filter((n) => n.chord === 0).at(-1)!, frames);
     [before, ...chord1].slice(1).forEach((h, k, all) => {
       const from = k === 0 ? before : all[k - 1];
-      expect(stepsBetween(cores[1], from, h)).toBe(1);
+      expect(stepsBetween(frames[1], from, h)).toBe(1);
     });
     // It keeps the half close on the first phrase last chord.
     expect(Math.max(...notes.filter((n) => n.chord === 1).map((n) => n.slot + n.slots))).toBe(12);
@@ -1067,15 +1182,25 @@ describe('Task 7: formFor', () => {
 // ---- shared by the reading's tasks ----
 
 /** A section's built chords as the walk builds them: each role voiced in its key at `colours`, led from the one
- *  before. */
-const chordsFor = (w: Written, colours: 1 | 2): BuiltChord[] => {
+ *  before, and (with `needs`, what `tuneNeeds` gives) holding the notes its tune sounds that the front does not. */
+const chordsFor = (
+  w: Written,
+  colours: 1 | 2,
+  needs?: readonly (readonly number[])[]
+): BuiltChord[] => {
   const chords: BuiltChord[] = [];
-  w.roles.forEach((role, i) => chords.push(chordOf(role, w.key, colours, chords[i - 1])));
+  w.roles.forEach((role, i) =>
+    chords.push(
+      chordOf(role, w.key, colours, chords[i - 1], undefined, undefined, needs?.[i])
+    )
+  );
   return chords;
 };
-const sectionOf = (w: Written, colours: 1 | 2 = 2) => ({
+/** A section on `w`; given `tune`, its chords hold every note the tune's two ideas sound (the reserve), as the song's
+ *  walk builds them, since a step-scale tune sounds notes the chord's front does not. */
+const sectionOf = (w: Written, colours: 1 | 2 = 2, tune?: Tune) => ({
   written: w,
-  chords: chordsFor(w, colours),
+  chords: chordsFor(w, colours, tune && tuneNeeds(tune, w, colours, ['A', 'B'])),
   colours,
 });
 /** A paper note: the note at `height` as a degree of the step scale `scale`. */
@@ -1144,8 +1269,8 @@ describe('Task 8: ideaOnChords', () => {
     for (let seed = 0; seed < 200; seed++) {
       const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
       const tune = writeTune(w, `colours:${seed}`);
-      const one = sectionOf(w, 1);
-      const two = sectionOf(w, 2);
+      const one = sectionOf(w, 1, tune);
+      const two = sectionOf(w, 2, tune);
       for (const letter of ['a', 'A', 'b', 'B']) {
         const named = (s: typeof one) =>
           ideaOnChords(tune, letter, s)
@@ -1160,7 +1285,7 @@ describe('Task 8: ideaOnChords', () => {
       const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
       const frames = framesOf(w);
       const tune = writeTune(w, `pitch:${seed}`);
-      const section = sectionOf(w, seed % 2 === 0 ? 1 : 2);
+      const section = sectionOf(w, seed % 2 === 0 ? 1 : 2, tune);
       for (const letter of ['a', 'B']) {
         const idea = letter === 'a' ? tune.A : tune.B;
         const paper = [...idea.notes, letter === 'a' ? idea.landing.air : idea.landing.home].filter(
@@ -1290,7 +1415,7 @@ describe('Task 9: tuneBar, in bars', () => {
     for (let seed = 0; seed < 200; seed++) {
       const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
       const tune = writeTune(w, `bars:${seed}`);
-      const section = sectionOf(w, seed % 2 === 0 ? 1 : 2);
+      const section = sectionOf(w, seed % 2 === 0 ? 1 : 2, tune);
       for (const letter of ['a', 'A', 'b', 'B']) {
         const read = ideaOnChords(tune, letter, section);
         for (const hold of [1, 2, 4] as const) {
@@ -1371,7 +1496,8 @@ describe('Task 10: tuneBar, in a singer octave', () => {
   describe('over 200 tunes', () => {
     const cases = Array.from({ length: 200 }, (_, seed) => {
       const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
-      return { w, tune: writeTune(w, `octave:${seed}`), section: sectionOf(w, 2) };
+      const tune = writeTune(w, `octave:${seed}`);
+      return { w, tune, section: sectionOf(w, 2, tune) };
     });
     const ranges = Object.values(OCTAVE_REGISTERS);
 
@@ -1812,7 +1938,7 @@ describe('Task 11: developed, calmer and busier', () => {
       for (let seed = 0; seed < 200; seed++) {
         const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
         const tune = writeTune(w, `develop:${seed}`);
-        const s = sectionOf(w, seed % 2 === 0 ? 1 : 2);
+        const s = sectionOf(w, seed % 2 === 0 ? 1 : 2, tune);
         const letter = ['a', 'A', 'b', 'B'][seed % 4];
         const { calm, busy } = tuneChanges(tune, letter);
         for (const hold of [1, 2, 4] as const) {
@@ -1839,7 +1965,7 @@ describe('Task 11: developed, calmer and busier', () => {
       for (let seed = 0; seed < 200; seed++) {
         const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
         const tune = writeTune(w, `calm:${seed}`);
-        const s = sectionOf(w, 2);
+        const s = sectionOf(w, 2, tune);
         const letter = ['a', 'A', 'b', 'B'][seed % 4];
         const starts = spans(tune, letter, s, 1, -tuneChanges(tune, letter).calm).map(
           (n) => n.start
@@ -2391,7 +2517,8 @@ describe('Task 68: counterBar, the counter-melody in bars', () => {
   describe('over 200 seeds, both ideas, both landings', () => {
     const cases = Array.from({ length: 200 }, (_, seed) => {
       const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
-      return { w, tune: writeTune(w, `counter-bars:${seed}`), sec: sectionOf(w, seed % 2 === 0 ? 1 : 2) };
+      const tune = writeTune(w, `counter-bars:${seed}`);
+      return { w, tune, sec: sectionOf(w, seed % 2 === 0 ? 1 : 2, tune) };
     });
 
     it('at a hold of 1, 2 and 4 every event is inside its bar with an index of 0 to 7, and a chord holds its notes whole', () => {
@@ -2616,23 +2743,26 @@ describe('Pitch walk Task 16: a paper note is a degree of its chord’s step sca
     expect(heightOf({ chord: 0, slot: 0, slots: 4, tone: { degree: 3, octave: 1 } }, bVII)).toBe(15);
   });
 
-  it('every note of a tune, a landing and a counter-melody is a degree whose height is a core tone of its chord', () => {
+  it('every note of a tune, a landing and a counter-melody is a degree of its chord’s step scale; the landings and the counter-melody sound core tones', () => {
     for (const roles of SWEEP_ROLES) {
       for (let seed = 0; seed < 20; seed++) {
         const w = written(KEYS[seed % 12], roles);
         const tune = writeTune(w, `degree:${roles}:${seed}`);
         for (const idea of [tune.A, tune.B]) {
           const counter = counterOf(idea, 'home', w);
-          const notes = [...idea.notes, idea.landing.home, idea.landing.air, ...counter].filter(
-            (n) => n.tone
-          );
-          for (const n of notes) {
+          const core = [idea.landing.home, idea.landing.air, ...counter];
+          for (const n of [...idea.notes, ...core]) {
             const scale = stepScale(w.roles[n.chord], w.key);
-            const degree = n.tone!.degree;
+            const degree = n.tone.degree;
             expect(Number.isInteger(degree)).toBe(true);
             expect(degree).toBeGreaterThanOrEqual(0);
             expect(degree).toBeLessThan(scale.length);
-            expect(coreTones(w.roles[n.chord], w.key)).toContain(pcOf(heightOf(n, scale)));
+            expect(scale).toContain(pcOf(heightOf(n, scale)));
+          }
+          for (const n of core) {
+            expect(coreTones(w.roles[n.chord], w.key)).toContain(
+              pcOf(heightOf(n, stepScale(w.roles[n.chord], w.key)))
+            );
           }
         }
       }

@@ -561,7 +561,10 @@ describe('Task 15: the checks on paper', () => {
     // first less 4 fails (not a rule of the one window, which Task 27 reads round A's first). `peak A` is a B left
     // under A where the first rung over A's peak is over the window's top (the fix-up never leaves the window; Task 25
     // strikes it for a redraw); `step` is a move the narrower window turned (Task 21 draws the figure inside it).
-    it('the opener and setlist of the 121 grid worlds fail none of the other five; peak, step and window as found', () => {
+    // Pitch walk Task 21 (the ladder is the step scale): the writer now walks the chord's step scale, so `core` (a note
+    // none of the chord's core tones) fails for every note off a core tone and `step` still counts in core-tone rungs,
+    // both reads Task 27 rewrites (`scale`, and `step` in steps). `peak`, `step` and `window B` moved with the walk.
+    it('the opener and setlist of the 121 grid worlds fail none of the other four; core, peak, step and window as found until Task 27', () => {
       const faults = SIM_SEED_COORDS.flatMap(({ x, y }) =>
         tuneSweepWorld(`${x}:${y}`).songs.flatMap((song) => tuneChecks(song))
       );
@@ -570,7 +573,14 @@ describe('Task 15: the checks on paper', () => {
         const key = `${fault.check} ${fault.idea}`;
         counts[key] = (counts[key] ?? 0) + 1;
       }
-      expect(counts).toEqual({ 'peak A': 34, 'step A': 1, 'step B': 228, 'window B': 2121 });
+      expect(counts).toEqual({
+        'core A': 7229,
+        'core B': 7177,
+        'peak A': 3,
+        'step A': 21,
+        'step B': 166,
+        'window B': 1735,
+      });
     }, 120_000);
   });
 });

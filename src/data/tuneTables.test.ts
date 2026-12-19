@@ -87,9 +87,13 @@ describe('the tune numbers', () => {
     expect(sum(TUNE_MOVE_ODDS[row])).toBeCloseTo(1, 10);
   });
 
-  it('the climb leans up: one rung up is its likeliest move', () => {
+  it('the climb leans up: one step up is its likeliest move', () => {
     const climb = TUNE_MOVE_ODDS.climb;
     expect(Math.max(...climb)).toBe(climb[2]);
+  });
+
+  it('the figure walks: a step down or up each 0.35, the same note 0.1, a skip either way 0.1 (spec §1.4, rule 5)', () => {
+    expect(TUNE_MOVE_ODDS.figure).toEqual([0.35, 0.1, 0.35, 0.1, 0.1]);
   });
 
   it('the window reaches both ways and the landing leaves half a chord to breathe', () => {

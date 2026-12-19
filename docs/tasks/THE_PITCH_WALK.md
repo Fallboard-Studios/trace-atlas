@@ -1282,7 +1282,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   `npx vitest run` the four files and the song, tune-bar and sweep neighbours 873 of 873; `npm run lint` 0 errors (the
   same 4 warnings); `npm run build:types` clean.
 
-- [ ] **Task 21: the ladder is the step scale: the figure, the figure again, the climb in steps**
+- [x] **Task 21: the ladder is the step scale: the figure, the figure again, the climb in steps**
 
   **Description:** `ideaBody` in `src/engine/tuneMaker.ts` (spec §1.3, §1.4 rules 5 and 6): every move is counted on
   the chord's step scale (`framesOf`), not its core tones. `MOVES` are steps (one down, the same, one up, a skip down, a
@@ -1296,30 +1296,55 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   fix-up, `counterOf`'s ladder, `tryIdea`'s start) are read here, and `coresOf` is struck where none is left (a review
   find at Checkpoint D: `counterOf` works the core tones out on every bar until then).
 
-  **Proof:** RED test — `src/engine/tuneMaker.test.ts`: on `I IV` in C with draws that make the figure E F G F (steps),
-  the second statement on IV is F G A G; today's rungs give E G C G.
+  **Proof:** RED test — `src/engine/tuneMaker.test.ts`: on `I IV V I` in C with draws that make the figure E D E F (the
+  first move a step down, no draw), the second statement on IV is the same notes, E D E (the half close drops the
+  fourth); on `I bVII V I` it is E♭ D E♭; today the first move is drawn and the rungs give other notes.
 
   **Acceptance criteria:**
-  - [ ] The figure: its first move a step against the direction; every move a step, a repeat, or a skip followed by a
+  - [x] The figure: its first move a step against the direction; every move a step, a repeat, or a skip followed by a
         step back; no note three times running; every note a degree of the chord's step scale (over 500 seeds) (§1.4
         rule 5).
-  - [ ] The figure again on `I IV` in C: the same notes; on `I bVII` in C: the same steps on B♭'s scale, F→E♭ where the
+  - [x] The figure again on `I IV` in C: the same notes; on `I bVII` in C: the same steps on B♭'s scale, F→E♭ where the
         scale moves (§1.4 rule 6, §5.1).
-  - [ ] The half close trims as today (the existing test unmodified).
-  - [ ] `TUNE_MOVE_ODDS.figure`'s draw at 0.4 is the same note (the odds' order holds; the existing draw test
+  - [x] The half close trims as today (the existing test unmodified).
+  - [x] `TUNE_MOVE_ODDS.figure`'s draw at 0.4 is the same note (the odds' order holds; the existing draw test
         re-numbered).
 
   **Mutants:** draw the first move (a counting `rand` fails); pay a skip back with a draw (fails); start the figure
   again on the nearest core tone (the `I IV` criterion gives E not F: fails); count steps on the core tones (fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/data/tuneTables.test.ts` passes.
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts src/data/tuneTables.test.ts` passes.
 
   **Dependencies:** Task 20.
 
-  **Files:** `src/constants/index.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`
+  **Files:** `src/constants/index.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`, `src/data/tuneTables.test.ts`, `src/engine/songSingers.test.ts`, `src/systems/tuneSweep.test.ts`, `src/engine/AudioEngine.test.ts` (tests that read a tune or a built section: see the Done line)
 
   **Estimated scope:** M
+
+  **Done (2026-12-18), on `feature/pitch-walk`:** built as written. `ideaBody` counts every move on `framesOf` (the step
+  scale): the figure's first move is a step down with no draw (`FIGURE_FIRST_MOVE`), the rest on `TUNE_MOVE_ODDS.figure`
+  (0.35, 0.1, 0.35, 0.1, 0.1); a skip is paid back by a step, no draw; a third running is a step up; the figure again
+  starts on `nearestStep` of its chord's step scale (same notes on a chord the key owns, the same steps on a borrowed one);
+  the climb stays, read in steps on its row. `coresOf` is struck: `startOf` reads the first chord's core tones for the
+  first note, `writeTune`'s lift and fix-up and `counterOf` read `coreTones` per chord (`counterOf` once a chord a call,
+  not every chord of the progression). Departures: (1) the Proof line's "E F G F, then F G A G on IV" contradicted the
+  Description (the first move is down, and a key-owned chord keeps the notes); the Proof is rewritten to `I IV V I` with
+  the figure E D E F. (2) A written tune now sings notes that are not front tones, so every test that builds a section
+  by hand and reads a tune on it builds the chords with the tune's `tuneNeeds` (the reserve), as `songOf` does:
+  `tuneMaker.test.ts` and `songSingers.test.ts`; `songSingers.test.ts`'s `sectionNeeds` hand-placed-note test now
+  compares to `tuneNeeds` and no longer expects the written tune to need nothing. (3) The sweep's `core` check (a note
+  off the core tones) now fails for every walked note and `step` still counts core-tone rungs; both are rewritten at Task
+  27, so the grid pin moved to `core A` 7229, `core B` 7177, `peak A` 3, `step A` 21, `step B` 166, `window B` 1735
+  (the interim reads, not faults of the walk). (4) Two `AudioEngine.test.ts` seat tests (roadmap 99 Task 16) read the
+  testLocale opener, whose chords now hold its tune's notes; the third chair `c` landed on a member's own slot, so that
+  robot is `d` there. (5) The Task 3 "figure again copies exactly" share is put back to over 0.9 (98.9 % found). Mutants,
+  each run and put back: draw the first move (killed, 13 tests), pay a skip back with a draw (killed, the counting test),
+  start the figure again on the nearest core tone (killed, 3), count steps on core tones (killed, 10); the odds row at
+  its old numbers (killed by the 0.32 and 0.47 draws). Review: APPROVE, seven nits (the Files line and the Proof line:
+  both fixed; the odds pin: two edge draws added; the rest known). `npx vitest run` the two task files 240 of 240, the
+  engine, data, systems, store and utils neighbours all passing; `npm run lint` 0 errors (the same 4 warnings);
+  `npm run build:types` clean.
 
 - [ ] **Task 22: two cells an idea**
 
