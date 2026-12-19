@@ -426,8 +426,9 @@ whose kind runs the other way from A's window, an `again` figure with a step les
 sounding in more than one statement under `again` and `inverted`, a copy turned by a window on a sus or borrowed
 chord, and whether a `low` B is exempt from `peak`. A strike is a row of the table below.
 
-Read beside their odds (not re-tuned): kinds up 45.8 % against 35, down 17.4 against 15, again 16.0 against 25,
-inverted 20.8 against 25; B own 60.3 % and swap 39.7 % on 60 and 40; shifts 77.1 % a fourth and 19.7 % a fifth against
+Read beside their odds (not re-tuned): kinds as the maker kept them, A and own-figure B (the skew is mostly in the
+own Bs: up 54.6 %, again 7.9 %, against A's 40.5 and 21.0; a likely cause, not checked, is B's redraws for the high
+point) up 45.8 % against 35, down 17.4 against 15, again 16.0 against 25, inverted 20.8 against 25; B own 60.3 % and swap 39.7 % on 60 and 40; shifts 77.1 % a fourth and 19.7 % a fifth against
 80 and 20; variations 50.4 % last and 49.6 % inner against 50 and 50; steps 71.6 % of the moves, skips 18.8 %; 400
 of 2,070 ideas (19.3 %) span over twelve semitones, the tunes peak at 19, the window; `low` 55 of 624 own-figure Bs
 (8.8 %) and `flat` 1; 145 `again` starts read as `either`; 10,628 of 33,105 back slots in sung sections are reserved
