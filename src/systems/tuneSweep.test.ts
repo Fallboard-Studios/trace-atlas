@@ -61,7 +61,7 @@ const at = (
  * Heights in the tune's frame: C0 = 0.
  */
 const IDEA_A: Idea = {
-  cell: 'dotted',
+  cells: { busy: 'dotted', plain: 'long-short-short' },
   notes: [
     at(0, 0, 6, 2, 0), // E 4
     at(0, 6, 2, 4, 0), // G 7
@@ -82,7 +82,7 @@ const IDEA_A: Idea = {
 /** Idea B in `walk` from C (two rungs over E), climbing on vi7 and IV: its peak C 24, over A's C 12. Its landings on V
  *  from A (21), its window from C (12): home G 19, in the air A 21. */
 const IDEA_B: Idea = {
-  cell: 'walk',
+  cells: { busy: 'walk', plain: 'long-short-short' },
   notes: [
     at(0, 0, 4, 0, 1), // C 12
     at(0, 4, 4, 1, 1), // D 14
@@ -173,14 +173,22 @@ describe('Task 14: the rows', () => {
     it('a note is named as its chord spells it, with its octave and its height over C0', () => {
       const flat = written('Bb', 'I IV V I');
       const section = { written: flat, chords: chordsFor(flat, 2), colours: 2 as const };
-      const idea: Idea = { cell: 'walk', notes: [at(0, 0, 16, 0, 0)], landing: IDEA_A.landing };
+      const idea: Idea = {
+        cells: IDEA_B.cells,
+        notes: [at(0, 0, 16, 0, 0)],
+        landing: IDEA_A.landing,
+      };
       const note = tuneRow('verse', { ...FIXTURE_TUNE, A: idea, B: idea }, section).ideas.A
         .notes[0];
       expect(note).toMatchObject({ note: 'Bb4', height: 58 });
 
       // II7 in C spells its third F#, where C's plain names are flats.
       const sharp = written('C', 'II7 V I I');
-      const third: Idea = { cell: 'walk', notes: [at(0, 0, 16, 2, 0)], landing: IDEA_A.landing };
+      const third: Idea = {
+        cells: IDEA_B.cells,
+        notes: [at(0, 0, 16, 2, 0)],
+        landing: IDEA_A.landing,
+      };
       const onII7 = tuneRow(
         'verse',
         { ...FIXTURE_TUNE, A: third, B: third },
@@ -271,8 +279,8 @@ describe('Task 14: the rows', () => {
           expect(tune.written).toEqual(first.written);
           expect(tune.family).toBe(tunes[tune.type]!.family);
           expect(tune.forms).toEqual(TUNE_FORMS[tune.family]);
-          expect(tune.ideas.A.cell).toBe(tunes[tune.type]!.A.cell);
-          expect(tune.ideas.B.cell).toBe(tunes[tune.type]!.B.cell);
+          expect(tune.ideas.A.cell).toBe(tunes[tune.type]!.A.cells.busy);
+          expect(tune.ideas.B.cell).toBe(tunes[tune.type]!.B.cells.busy);
         }
       }
     });
@@ -564,6 +572,8 @@ describe('Task 15: the checks on paper', () => {
     // Pitch walk Task 21 (the ladder is the step scale): the writer now walks the chord's step scale, so `core` (a note
     // none of the chord's core tones) fails for every note off a core tone and `step` still counts in core-tone rungs,
     // both reads Task 27 rewrites (`scale`, and `step` in steps). `peak`, `step` and `window B` moved with the walk.
+    // Pitch walk Task 22 (two cells an idea): every tune's cells changed (A's second and both of B's are new draws, and
+    // the busy cell is the busier of a pair), so the walk is a different walk; the same interim reads moved with it.
     it('the opener and setlist of the 121 grid worlds fail none of the other four; core, peak, step and window as found until Task 27', () => {
       const faults = SIM_SEED_COORDS.flatMap(({ x, y }) =>
         tuneSweepWorld(`${x}:${y}`).songs.flatMap((song) => tuneChecks(song))
@@ -574,12 +584,12 @@ describe('Task 15: the checks on paper', () => {
         counts[key] = (counts[key] ?? 0) + 1;
       }
       expect(counts).toEqual({
-        'core A': 7229,
-        'core B': 7177,
-        'peak A': 3,
-        'step A': 21,
-        'step B': 166,
-        'window B': 1735,
+        'core A': 8470,
+        'core B': 8439,
+        'peak A': 12,
+        'step A': 16,
+        'step B': 174,
+        'window B': 1988,
       });
     }, 120_000);
   });
@@ -750,7 +760,7 @@ describe('Task 16: the checks as read', () => {
 const fixtureWorld = (): TuneSweepWorld => {
   const chorusTune: Tune = {
     family: 'answer',
-    A: { ...IDEA_A, cell: 'lilt' },
+    A: { ...IDEA_A, cells: { busy: 'lilt', plain: 'long-short-short' } },
     B: { ...IDEA_B, flat: true },
   };
   return {

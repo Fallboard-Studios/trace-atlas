@@ -1346,7 +1346,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   engine, data, systems, store and utils neighbours all passing; `npm run lint` 0 errors (the same 4 warnings);
   `npm run build:types` clean.
 
-- [ ] **Task 22: two cells an idea**
+- [x] **Task 22: two cells an idea**
 
   **Description:** `src/engine/tuneMaker.ts` (spec §1.4 rule 1, §1.5): `tuneCells(stream, taken)` takes five draws
   (Architecture Decisions, "The cells' draws") and gives `{ family, A: { busy, plain }, B: { busy, plain } }`, the
@@ -1360,24 +1360,45 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   today `A` is one name.
 
   **Acceptance criteria:**
-  - [ ] Over 500 streams: A's two cells differ in count, the busier first; B's likewise; B's busy is never A's busy;
+  - [x] Over 500 streams: A's two cells differ in count, the busier first; B's likewise; B's busy is never A's busy;
         A's busy and plain are none of `taken`; five draws whatever `taken` holds (a counting `rand`); the family never
         moves with `taken` (§1.4 rule 1, §1.5).
-  - [ ] The `alike` check and `songTunes`' chain read A's busy cell: a song's three A busy cells differ (the existing
+  - [x] The `alike` check and `songTunes`' chain read A's busy cell: a song's three A busy cells differ (the existing
         chain test, re-aimed).
-  - [ ] A statement in a cell of n notes plays n − 1 moves (the plain cell, shorter, plays the figure cut; §1.4).
+  - [x] A statement in a cell of n notes plays n − 1 moves (the plain cell, shorter, plays the figure cut; §1.4).
 
   **Mutants:** pick the second cell from every other cell (a same-count pair: fails); chain `taken` on the plain cell
   (fails); let B's busy be A's (fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes.
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes.
 
   **Dependencies:** Task 21.
 
-  **Files:** `src/engine/tuneMaker.ts`, `src/engine/songSingers.ts`, `src/systems/tuneSweep.ts`, `src/engine/tuneMaker.test.ts`, `src/systems/tuneSweep.test.ts`
+  **Files:** `src/engine/tuneMaker.ts`, `src/engine/songSingers.ts`, `src/systems/tuneSweep.ts`, `src/engine/tuneMaker.test.ts`, `src/engine/songSingers.test.ts`, `src/systems/tuneSweep.test.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-18), on `feature/pitch-walk`:** built as written. `tuneCells` takes five draws: the family; A's first
+  cell, even over the cells not in `taken`; A's second, even over those of another count; B's first, even over the cells
+  other than A's busy; B's second, even over those of another count than B's first. The busier of each pair is busy.
+  `IdeaCells { busy, plain }` is exported and `Idea.cells` replaces `Idea.cell`; `ideaBody`, `tryIdea` and `writeIdea`
+  take the pair and read `cells.busy` for both phrases (`cells.plain` is not read until Task 23). `tunesFor` chains
+  `tune.A.cells.busy`; the sweep row's `cell` reads `cells.busy`. Departures: (1) `tuneCells` gains an optional third
+  argument, `rand`, defaulting to the stream's own `alea`, so the five-draw criterion's counting `rand` can be handed
+  in (as `ideaBody`'s already is). (2) `ofAnotherCount` falls back to every cell of another count where the free pool
+  holds none; a real chain never reaches it (a song takes two cells at most), it only keeps a hand-made `taken` from
+  throwing. (3) `songSingers.test.ts` is on the Files line: its chain tests are the criterion's "existing chain test,
+  re-aimed". (4) The sweep's grid pin moved again, to `core A` 8470, `core B` 8439, `peak A` 12, `step A` 16, `step B`
+  174, `window B` 1988 (the cells are new draws, so the walk is a different walk; the same interim reads, rewritten at
+  Task 27). The Proof line's test is the 500-stream pair check; the criterion-3 test pins the busy cell's note count
+  and slots on the first chord for every cell of four notes or more, and that the plain cell is unread until Task 23.
+  Mutants, each run and put back: the second cell from every other cell (killed, 2 tests), `taken` chained on the plain
+  cell (killed, 4), B's busy let be A's (killed, 3). Review: APPROVE twice; first review five nits (the tautological
+  `moves` assertion dropped; the unreachable fallback commented; the Files line; two over-long lines wrapped; the
+  re-pinned counts known). `npx vitest run` the three task files and `tuneTables.test.ts` 500 of 500, the engine, data,
+  systems, store and utils neighbours 9,930 passing; `npm run lint` 0 errors (the same 4 warnings);
+  `npm run build:types` clean.
 
 - [ ] **Task 23: the kind and the second half; the climb struck**
 

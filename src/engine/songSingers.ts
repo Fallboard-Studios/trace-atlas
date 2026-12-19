@@ -88,7 +88,7 @@ export function tunesFor(
     const tune = writeTune(from, `${where.worldKey}:song:${placeName(where.place)}:tune:${type}`, [
       ...taken,
     ]);
-    taken.push(tune.A.cell);
+    taken.push(tune.A.cells.busy);
     tunes[type] = tune;
   }
   return tunes;

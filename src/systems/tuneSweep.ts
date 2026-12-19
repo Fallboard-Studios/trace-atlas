@@ -61,9 +61,9 @@ export type LandingTone = 'tonic' | 'third' | 'fifth' | 'root' | 'colour';
 /** A landing: a core note with the tone it takes. */
 export type TuneSweepLanding = TuneSweepNote & { tone: LandingTone };
 
-/** One idea as the sweep reads it: its cell; its notes before the landing, on paper; its two landings; each chord's
- *  name and eight positions (the last chord's the home landing's); its lowest and highest note and its span in
- *  semitones (its notes and both landings); `flat` where it was kept flat. */
+/** One idea as the sweep reads it: its busy cell (Task 28 gives the row both); its notes before the landing, on
+ *  paper; its two landings; each chord's name and eight positions (the last chord's the home landing's); its lowest
+ *  and highest note and its span in semitones (its notes and both landings); `flat` where it was kept flat. */
 export interface TuneSweepIdea {
   cell: TuneCellName;
   notes: TuneSweepNote[];
@@ -271,7 +271,7 @@ function ideaRow(
   const low = sounded.reduce((a, b) => (b.height < a.height ? b : a));
   const high = sounded.reduce((a, b) => (b.height > a.height ? b : a));
   return {
-    cell: idea.cell,
+    cell: idea.cells.busy,
     notes,
     landings,
     chords: rows,

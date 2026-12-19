@@ -148,30 +148,59 @@ export function stepsBetween(scale: readonly number[], from: number, to: number)
 }
 
 // ========================================
-// THE TUNE'S THREE DRAWS
+// THE TUNE'S FIVE DRAWS
 // ========================================
 
 const FAMILIES = Object.keys(TUNE_FORMS) as TuneFamily[];
 const CELLS = Object.keys(TUNE_CELLS) as TuneCellName[];
 
+/** An idea's two cells (spec §1.4, rule 1): the one with more notes is busy and plays the first phrase, the other
+ *  plain and plays the second. The two never have the same count of notes. */
+export interface IdeaCells {
+  busy: TuneCellName;
+  plain: TuneCellName;
+}
+
+const noteCount = (cell: TuneCellName) => TUNE_CELLS[cell].length;
+
+/** The cells of `from` whose count of notes is not `first`'s: the pool a pair's second cell is drawn from. Where `from`
+ *  holds none (a `taken` that left only cells of one count), every cell of another count. A real chain never gets
+ *  there (a song takes two cells at most, leaving eight); it is kept so a pinned or hand-made `taken` cannot throw. */
+function ofAnotherCount(from: readonly TuneCellName[], first: TuneCellName): TuneCellName[] {
+  const other = (pool: readonly TuneCellName[]) =>
+    pool.filter((cell) => noteCount(cell) !== noteCount(first));
+  const here = other(from);
+  return here.length > 0 ? here : other(CELLS);
+}
+
+/** Two cells of different counts as a pair: the busier busy. */
+function pairOf(a: TuneCellName, b: TuneCellName): IdeaCells {
+  return noteCount(a) > noteCount(b) ? { busy: a, plain: b } : { busy: b, plain: a };
+}
+
 /**
- * A tune's three draws on its stream (spec §4): its family, even over the four; A's cell, even over the cells not in
- * `taken` (so a song's verse, chorus and bridge sing three cells); B's cell, even over the cells other than A's. Three
- * draws whatever is used.
+ * A tune's five draws on its stream (spec §1.4 rule 1, §1.5; the plan's Architecture Decisions, "The cells' draws"):
+ * its family, even over the four; A's first cell, even over the cells not in `taken`; A's second, even over the cells
+ * not in `taken` of another count; B's first, even over the cells other than A's busy cell; B's second, even over those
+ * of another count than B's first. The busier of each pair is its busy cell, so A's busy cell is none of `taken` (a
+ * song's verse, chorus and bridge sing three busy cells) and B's busy cell is never A's. Five draws whatever is used.
+ * `rand` is the stream's own unless a test hands one in.
  */
 export function tuneCells(
   stream: string,
-  taken: readonly TuneCellName[] = []
-): { family: TuneFamily; A: TuneCellName; B: TuneCellName } {
-  const rand = alea(stream);
+  taken: readonly TuneCellName[] = [],
+  rand: () => number = alea(stream)
+): { family: TuneFamily; A: IdeaCells; B: IdeaCells } {
   const family = pick(FAMILIES, rand());
   const free = CELLS.filter((cell) => !taken.includes(cell));
-  const A = pick(free.length > 0 ? free : CELLS, rand());
-  const B = pick(
-    CELLS.filter((cell) => cell !== A),
-    rand()
-  );
-  return { family, A, B };
+  const pool = free.length > 0 ? free : CELLS;
+  const aFirst = pick(pool, rand());
+  const aSecond = pick(ofAnotherCount(pool, aFirst), rand());
+  const A = pairOf(aFirst, aSecond);
+  const others = CELLS.filter((cell) => cell !== A.busy);
+  const bFirst = pick(others, rand());
+  const bSecond = pick(ofAnotherCount(others, bFirst), rand());
+  return { family, A, B: pairOf(bFirst, bSecond) };
 }
 
 // ========================================
@@ -270,9 +299,11 @@ export function tuneWindowOf(tune: Tune, frames: readonly (readonly number[])[])
 }
 
 /**
- * An idea's notes before its landing (spec §1.4, rules 1 to 6), on `written`'s chords in `cell`'s rhythm. The last
- * chord is the landing's; the chords before it are the body, the first half (rounded up) the first phrase and the
- * rest the second.
+ * An idea's notes before its landing (spec §1.4, rules 1 to 6), on `written`'s chords in the rhythm of `cells.busy`,
+ * the busy cell, which plays the first phrase: a statement in a cell of n notes plays n - 1 moves. The plain cell
+ * plays the second phrase, but until Task 23 gives the second half its kind the second phrase plays the busy cell too,
+ * and `cells.plain` is not read. The last chord is the landing's; the chords before it are the body, the first half
+ * (rounded up) the first phrase and the rest the second.
  *
  * Every move is counted in steps on the chord's step scale (`framesOf`), never on its core tones (spec §1.3).
  *
@@ -296,7 +327,7 @@ export function tuneWindowOf(tune: Tune, frames: readonly (readonly number[])[])
  */
 export function ideaBody(
   written: Written,
-  cell: TuneCellName,
+  cells: IdeaCells,
   rand: () => number,
   from?: number,
   climbs = false,
@@ -306,7 +337,7 @@ export function ideaBody(
   const bodyChords = written.roles.length - 1;
   if (bodyChords < 1) return [];
   const firstPhrase = Math.ceil(bodyChords / 2);
-  const lengths: readonly number[] = TUNE_CELLS[cell];
+  const lengths: readonly number[] = TUNE_CELLS[cells.busy];
   const starts = lengths.map((_, i) => lengths.slice(0, i).reduce((a, b) => a + b, 0));
 
   const first = from ?? startOf(written, rand);
@@ -464,9 +495,9 @@ export function landingsOf(
 // AN IDEA WHOLE (spec §1.4, rules 7 and 9)
 // ========================================
 
-/** An idea (spec §1.4, §4): its cell, its notes before the landing and its two landings. */
+/** An idea (spec §1.4, §4): its two cells, its notes before the landing and its two landings. */
 export interface Idea {
-  cell: TuneCellName;
+  cells: IdeaCells;
   notes: readonly TuneNote[];
   landing: { home: TuneNote; air: TuneNote };
   /** Kept after TUNE_REDRAWS_MAX flat redraws: the sweep marks it. */
@@ -477,20 +508,20 @@ export interface Idea {
  *  here, and the idea is its landings. */
 function tryIdea(
   written: Written,
-  cell: TuneCellName,
+  cells: IdeaCells,
   rand: () => number,
   from: number | undefined,
   climbs: boolean,
   window: TuneWindow | undefined
 ): Idea {
   const frames = framesOf(written);
-  const body = ideaBody(written, cell, rand, from, climbs, window);
+  const body = ideaBody(written, cells, rand, from, climbs, window);
   const first =
     body.length > 0
       ? heightOf(body[0], frames[0])
       : (from ?? startOf(written, rand));
   const before = body.length > 0 ? heightOf(body.at(-1)!, frames[body.at(-1)!.chord]) : first;
-  return { cell, notes: body, landing: landingsOf(written, before, first, window) };
+  return { cells, notes: body, landing: landingsOf(written, before, first, window) };
 }
 
 /** The span of an idea's body and its home landing in semitones (spec §1.4, rule 9). */
@@ -510,14 +541,14 @@ function spanOf(idea: Idea, written: Written): number {
  */
 export function writeIdea(
   written: Written,
-  cell: TuneCellName,
+  cells: IdeaCells,
   rand: () => number,
   from?: number,
   climbs = false,
   window?: TuneWindow
 ): Idea {
   for (let tries = 0; ; tries++) {
-    const idea = tryIdea(written, cell, rand, from, climbs, window);
+    const idea = tryIdea(written, cells, rand, from, climbs, window);
     if (spanOf(idea, written) >= TUNE_SPAN_MIN) return idea;
     if (tries === TUNE_REDRAWS_MAX) return { ...idea, flat: true };
   }
@@ -543,14 +574,14 @@ function peakOf(idea: Idea, frames: readonly (readonly number[])[]): number {
 }
 
 /**
- * The tune of `written` on `stream` (spec §1.4): tuneCells's family and two cells; idea A on `${stream}:A` in A's cell;
- * idea B on `${stream}:B` in B's. B's first note is TUNE_B_LIFT_RUNGS rungs over A's on the first chord; every chord
+ * The tune of `written` on `stream` (spec §1.4): tuneCells's family and two cells an idea; idea A on `${stream}:A` in
+ * A's cells; idea B on `${stream}:B` in B's. B's first note is TUNE_B_LIFT_RUNGS rungs over A's on the first chord; every chord
  * of its body after the figure climbs; its octaves are counted from A's first note (one frame of heights for both).
  * The tune has one window (tuneWindow round A's first note): A keeps TUNE_A_HEADROOM under its top, B may use all of
  * it, so the tune spans nineteen semitones at most. B holds the tune's high point: where its peak is not over A's, its
  * highest body note (the first, on a tie) moves up to the first rung over A's peak on its own chord, where that is
  * inside the window (else B stays as drawn: the fix-up never takes a note out of the window; Task 25 strikes it for a
- * redraw). A's cell is none of `taken`.
+ * redraw). A's busy cell and A's plain are none of `taken`.
  */
 export function writeTune(
   written: Written,
@@ -583,8 +614,8 @@ export function writeTune(
 /**
  * `tune` with both ideas' landings worked out again on the last chord of `written` (spec §1.8): an outro that plays the
  * chords of the section before, its last role swapped for one that ends, still lands home. Each idea lands from its own
- * last note, inside the tune's one window as writeTune writes it (A's less the headroom, B's all of it); its notes, its cell
- * and the family do not move. `written` holds the tune's chords but its last.
+ * last note, inside the tune's one window as writeTune writes it (A's less the headroom, B's all of it); its notes, its
+ * cells and the family do not move. `written` holds the tune's chords but its last.
  *
  * `from` is the progression the tune was written on. A body note is a degree of its chord's step scale, so on a chord
  * `written` swapped (the outro's last, which may be a sus of six notes where the tune's was seven) the degree is read

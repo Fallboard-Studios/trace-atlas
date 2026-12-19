@@ -105,8 +105,8 @@ describe('Task 12: songTunes', () => {
   it('the verse, chorus and bridge tunes are writeTune on each type written progression and stream, the cells chained', () => {
     const tunes = songTunes(WORLD, PLACE, song);
     const verse = writeTune(VERSE, streamOf('verse'));
-    const chorus = writeTune(CHORUS, streamOf('chorus'), [verse.A.cell]);
-    const bridge = writeTune(BRIDGE, streamOf('bridge'), [verse.A.cell, chorus.A.cell]);
+    const chorus = writeTune(CHORUS, streamOf('chorus'), [verse.A.cells.busy]);
+    const bridge = writeTune(BRIDGE, streamOf('bridge'), [verse.A.cells.busy, chorus.A.cells.busy]);
     expect(tunes).toEqual({ verse, chorus, bridge });
   });
 
@@ -119,7 +119,7 @@ describe('Task 12: songTunes', () => {
     const chorus = writeTune(CHORUS, streamOf('chorus'));
     expect(tunes).toEqual({
       chorus,
-      bridge: writeTune(BRIDGE, streamOf('bridge'), [chorus.A.cell]),
+      bridge: writeTune(BRIDGE, streamOf('bridge'), [chorus.A.cells.busy]),
     });
   });
 
@@ -145,7 +145,7 @@ describe('Task 12: songTunes', () => {
     const before = songTunes(worldKey, songPlace(worldKey, 1), plain);
     const after = songTunes(worldKey, songPlace(worldKey, 1), pinned);
     expect(after.verse).not.toEqual(before.verse);
-    expect(after.verse?.A.cell).toBe(before.verse?.A.cell);
+    expect(after.verse?.A.cells).toEqual(before.verse?.A.cells);
     expect(after.chorus).toEqual(before.chorus);
     expect(after.bridge).toEqual(before.bridge);
   });
@@ -159,7 +159,7 @@ describe('Task 12: songTunes', () => {
           const tunes = Object.values(
             songTunes(worldKey, songPlace(worldKey, songIndex), songOf(worldKey, songIndex))
           );
-          const cells = tunes.map((tune) => tune.A.cell);
+          const cells = tunes.map((tune) => tune.A.cells.busy);
           expect(new Set(cells).size).toBe(cells.length);
           songs++;
         }
@@ -212,8 +212,8 @@ describe('Task 6: tunesFor, the writer songTunes shares', () => {
 
   it('writes each tune on its own stream and chains the A cells in order (absolute: the guard the parity tests above lean on)', () => {
     const verse = writeTune(VERSE, streamOf('verse'));
-    const chorus = writeTune(CHORUS, streamOf('chorus'), [verse.A.cell]);
-    const bridge = writeTune(BRIDGE, streamOf('bridge'), [verse.A.cell, chorus.A.cell]);
+    const chorus = writeTune(CHORUS, streamOf('chorus'), [verse.A.cells.busy]);
+    const bridge = writeTune(BRIDGE, streamOf('bridge'), [verse.A.cells.busy, chorus.A.cells.busy]);
     expect(tunesFor(where, { verse: VERSE, chorus: CHORUS, bridge: BRIDGE })).toEqual({
       verse,
       chorus,
