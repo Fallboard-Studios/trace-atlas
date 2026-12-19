@@ -36,13 +36,14 @@ import {
   TUNE_REDRAWS_MAX,
   TUNE_SLOTS_PER_CHORD,
   TUNE_A_HEADROOM,
+  TUNE_B_SWAP_ODDS,
   TUNE_WINDOW,
 } from '../constants';
 import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
 import { KEYS, ROLES, roleOf } from '../data/chordRoles';
 import type { KeyName } from '../data/chordRoles';
 import { TUNE_CELLS, TUNE_FORMS } from '../data/tuneTables';
-import type { TuneCellName } from '../data/tuneTables';
+import type { TuneCellName, TuneFamily } from '../data/tuneTables';
 import type { MelodyEvent } from '../types/Robot';
 import type { BuiltChord, Written } from '../types/song';
 
@@ -1174,16 +1175,19 @@ describe('Task 6: B, and writeTune', () => {
       const cells = tuneCells(stream, taken);
       expect(tune.family).toBe(cells.family);
       expect(tune.A.cells).toEqual(cells.A);
-      expect(tune.B.cells).toEqual(cells.B);
+      // Task 26: a swapped B is A's cells traded, so only an own-figure B has its own.
+      expect(tune.B.cells).toEqual(tune.B.swap ? cells.A : cells.B);
       expect(taken).not.toContain(tune.A.cells.busy);
-      expect(tune.B.cells.busy).not.toBe(tune.A.cells.busy);
+      if (!tune.B.swap) expect(tune.B.cells.busy).not.toBe(tune.A.cells.busy);
     }
   });
 
-  it('A is its own stream idea, whatever B is', () => {
+  it('A is its own stream idea, whatever B is: in the whole window where B is the swap (Task 26)', () => {
     for (const stream of tuneStreams.slice(0, 100)) {
       const tune = writeTune(W4, stream);
-      expect(tune.A).toEqual(writeIdea(W4, tune.A.cells, alea(`${stream}:A`)));
+      expect(tune.A).toEqual(
+        writeIdea(W4, tune.A.cells, alea(`${stream}:A`), undefined, tune.B.swap ? 'tune' : undefined)
+      );
     }
   });
 
@@ -1193,6 +1197,8 @@ describe('Task 6: B, and writeTune', () => {
       const w = tuneWritten(i);
       const frames = framesOf(w);
       const tune = writeTune(w, stream);
+      // Task 26: a swapped B starts on A's first note, not over it (its own describe).
+      if (tune.B.swap) return;
       if (tune.A.kind === 'down') falling++;
       expect(heightIn(tune.B.notes[0], frames)).toBe(bFirstOf(w, tune, frames));
     });
@@ -1207,12 +1213,20 @@ describe('Task 6: B, and writeTune', () => {
       const w = tuneWritten(i);
       const frames = framesOf(w);
       const tune = writeTune(w, stream);
+      // Task 26: a swapped B is held to no high point (its own describe).
+      if (tune.B.swap) return;
       const aPeak = peakOf(tune.A, frames);
-      // B's notes are the idea its own stream draws from its first note, as written: nothing moved afterwards.
+      // B's notes are the idea its own stream draws from its first note, as written: nothing moved afterwards. The
+      // stream's first draw is the swap's (Task 26).
+      const ownStream = () => {
+        const rand = alea(`${stream}:B`);
+        rand();
+        return rand;
+      };
       const written25 = writeIdea(
         w,
         tune.B.cells,
-        alea(`${stream}:B`),
+        ownStream(),
         bFirstOf(w, tune, frames),
         capOf(tune, frames),
         aPeak
@@ -1224,7 +1238,7 @@ describe('Task 6: B, and writeTune', () => {
       } else expect(tune.B.low).toBeUndefined();
       // The tries counted independently: one idea at a time on B's stream, no peak asked, until one is over A's. A try
       // that was itself flat redrew inside the call and put the shared stream out of step, so those seeds are not read.
-      const shared = alea(`${stream}:B`);
+      const shared = ownStream();
       let tries = 0;
       let replay = writeIdea(w, tune.B.cells, shared, bFirstOf(w, tune, frames), capOf(tune, frames));
       while (!replay.redraws && peakOf(replay, frames) <= aPeak && tries < TUNE_REDRAWS_MAX) {
@@ -3085,11 +3099,13 @@ describe('Pitch walk Task 20: the one window', () => {
     expect(out).toEqual([]);
   });
 
-  it('A keeps the headroom: no note of A, its landings included, is over the window’s top less 2', () => {
+  it('A keeps the headroom where B is its own figure: no note of A, its landings included, is over the window’s top less 2', () => {
     const out: string[] = [];
     let falling = 0;
     for (const seed of seeds) {
       const { frames, tune } = tuneOf(seed);
+      // Task 26: a swapped tune's A may use the top (its own describe).
+      if (tune.B.swap) continue;
       const first = heightIn(tune.A.notes[0], frames);
       const top = first + (tune.A.kind === 'down' ? 4 : 15) - 2;
       if (tune.A.kind === 'down') falling++;
@@ -3136,6 +3152,7 @@ describe('Pitch walk Task 20: the one window', () => {
           expect(heightIn(note, frames)).toBeLessThanOrEqual(window.high);
         }
       }
+      if (writeTune(w, `reland-window:${seed}`).B.swap) continue;
       for (const note of [again.A.landing.home, again.A.landing.air]) {
         expect(heightIn(note, frames)).toBeLessThanOrEqual(window.high - TUNE_A_HEADROOM);
       }
@@ -3417,6 +3434,283 @@ describe('Pitch walk Task 23: the kind and the second half', () => {
       // The shift is a fourth (three steps) or a fifth (four) and both are drawn.
       expect([...shifts].sort()).toEqual([3, 4]);
     });
+  });
+});
+
+describe('Pitch walk Task 26: B the swap', () => {
+  const cases = Array.from({ length: 500 }, (_, i) => {
+    const w = written(KEYS[i % 12], SWEEP_ROLES[Math.floor(i / 12) % 3]);
+    const stream = `swap:${i}`;
+    return {
+      i,
+      w,
+      stream,
+      frames: framesOf(w),
+      tune: writeTune(w, stream),
+      draw: alea(`${stream}:B`)(),
+    };
+  });
+  const swapped = cases.filter((c) => c.tune.B.swap);
+  const own = cases.filter((c) => !c.tune.B.swap);
+  type Case = (typeof cases)[number];
+  /** An idea's heights on one chord, in order. */
+  const on = (c: Case, idea: Idea, chord: number) =>
+    idea.notes.filter((n) => n.chord === chord).map((n) => heightIn(n, c.frames));
+  const slotsOn = (idea: Idea, chord: number) =>
+    idea.notes.filter((n) => n.chord === chord).map((n) => n.slots);
+  const cellLengths = (cell: TuneCellName): number[] => [...TUNE_CELLS[cell]];
+  /** An idea's moves on one chord, in steps on the chord's scale. */
+  const movesOn = (c: Case, idea: Idea, chord: number) => {
+    const h = on(c, idea, chord);
+    return h.slice(1).map((x, i) => stepsBetween(c.frames[chord], h[i], x));
+  };
+  /** Whether the two notes before `chord` are level: a start on that note is turned a step (a note never sounds three
+   *  times running), so the same start may sit a step off in A, whose busy cell leaves other notes before it than B's
+   *  plain cell does. */
+  const levelBefore = (c: Case, idea: Idea, chord: number) => {
+    const before = idea.notes.filter((n) => n.chord < chord).map((n) => heightIn(n, c.frames));
+    return before.length >= 2 && before.at(-1) === before.at(-2);
+  };
+  /** B's statement on `chord` starts where A's does, but where the turn above may apply. */
+  const sameStart = (c: Case, chord: number) =>
+    levelBefore(c, c.tune.A, chord) ||
+    levelBefore(c, c.tune.B, chord) ||
+    on(c, c.tune.B, chord)[0] === on(c, c.tune.A, chord)[0];
+
+  it('B is the swap exactly when the first draw on B’s stream is under TUNE_B_SWAP_ODDS, 0.4 of the tunes', () => {
+    expect(TUNE_B_SWAP_ODDS).toBe(0.4);
+    for (const c of cases) expect(c.tune.B.swap === true).toBe(c.draw < TUNE_B_SWAP_ODDS);
+    expect(swapped.length).toBeGreaterThan(165);
+    expect(swapped.length).toBeLessThan(235);
+    expect(own.length).toBe(cases.length - swapped.length);
+    for (const c of own) expect(c.tune.B.swap).toBeUndefined();
+  });
+
+  it('a swapped B has A’s cells and A’s kind', () => {
+    for (const c of swapped) {
+      expect(c.tune.B.cells).toEqual(c.tune.A.cells);
+      expect(c.tune.B.kind).toBe(c.tune.A.kind);
+    }
+  });
+
+  it('the first phrase is A’s figure in A’s plain cell, from A’s first note: each chord’s moves are the first of A’s, in the plain cell’s slots', () => {
+    for (const c of swapped) {
+      const { A, B } = c.tune;
+      const phrase = firstPhraseOf(c.w);
+      expect(heightIn(B.notes[0], c.frames)).toBe(heightIn(A.notes[0], c.frames));
+      const plain = cellLengths(A.cells.plain);
+      for (let chord = 0; chord < phrase; chord++) {
+        const b = on(c, B, chord);
+        expect(b.length).toBeGreaterThan(0);
+        expect(movesOn(c, B, chord)).toEqual(movesOn(c, A, chord).slice(0, b.length - 1));
+        expect(sameStart(c, chord)).toBe(true);
+        // The half close keeps what starts before its quiet slots; every other chord plays the whole plain cell.
+        if (chord < phrase - 1) {
+          expect(b.length).toBe(plain.length);
+          expect(slotsOn(B, chord)).toEqual(plain);
+        } else expect(b.length).toBeLessThanOrEqual(plain.length);
+      }
+    }
+  });
+
+  it('the second phrase is A’s figure whole in A’s busy cell under A’s kind and start: A’s statement is the front of it', () => {
+    let checked = 0;
+    for (const c of swapped) {
+      const { A, B } = c.tune;
+      const phrase = firstPhraseOf(c.w);
+      const last = c.w.roles.length - 2;
+      const busy = cellLengths(A.cells.busy);
+      for (let chord = phrase; chord <= last; chord++) {
+        expect(slotsOn(B, chord)).toEqual(busy);
+        const a = on(c, A, chord);
+        if (chord < last) {
+          expect(movesOn(c, B, chord).slice(0, a.length - 1)).toEqual(movesOn(c, A, chord));
+          expect(sameStart(c, chord)).toBe(true);
+          checked++;
+        } else if (A.kind !== 'again') {
+          // The last statement is varied in one note, never its first (an `again` variation may raise it).
+          expect(sameStart(c, chord)).toBe(true);
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(100);
+  });
+
+  it('B is writeBody on A’s plan: the first draw on B’s stream is the swap, the next are B’s own variation, in the tune’s window', () => {
+    let tested = 0;
+    for (const c of swapped) {
+      const { A, B } = c.tune;
+      // A's plan is read off its stream where A took no redraw.
+      if (A.redraws) continue;
+      const planned = writeBody(c.w, A.cells, alea(`${c.stream}:A`), undefined, 'tune');
+      expect(planned.notes).toEqual(A.notes);
+      const rand = alea(`${c.stream}:B`);
+      rand();
+      const first = heightIn(A.notes[0], c.frames);
+      const window = tuneWindow(first, directionOf(A.kind));
+      expect(B.notes).toEqual(writeBody(c.w, A.cells, rand, undefined, window, planned.plan).notes);
+      tested++;
+    }
+    expect(tested).toBeGreaterThan(100);
+  });
+
+  it('the swap takes only its variation from B’s stream: two draws, none under again', () => {
+    let again = 0;
+    let other = 0;
+    for (const c of cases.slice(0, 200)) {
+      const cells = c.tune.A.cells;
+      const planned = writeBody(c.w, cells, alea(`plan:${c.i}`));
+      let reads = 0;
+      const rand = alea(`own:${c.i}`);
+      writeBody(c.w, cells, () => (reads++, rand()), undefined, undefined, planned.plan);
+      expect(reads).toBe(planned.kind === 'again' ? 0 : 2);
+      if (planned.kind === 'again') again++;
+      else other++;
+    }
+    expect(again).toBeGreaterThan(10);
+    expect(other).toBeGreaterThan(10);
+  });
+
+  it('a swapped B’s variation is its own: other draws change the last statement and leave every statement before it', () => {
+    let varied = 0;
+    for (const c of cases.slice(0, 200)) {
+      const cells = c.tune.A.cells;
+      const planned = writeBody(c.w, cells, alea(`plan:${c.i}`));
+      if (planned.kind === 'again') continue;
+      const swap = (...tail: number[]) =>
+        writeBody(c.w, cells, draws(...tail), undefined, undefined, planned.plan).notes;
+      const last = swap(0.2, 0.5);
+      const inner = swap(0.9, 0.9);
+      const lastChord = last.at(-1)!.chord;
+      expect(last.filter((n) => n.chord < lastChord)).toEqual(
+        inner.filter((n) => n.chord < lastChord)
+      );
+      if (JSON.stringify(last) !== JSON.stringify(inner)) varied++;
+    }
+    expect(varied).toBeGreaterThan(50);
+  });
+
+  it('no lift, no high-point redraw: a swapped B is never low, takes no redraw, and may sit at or under A’s peak', () => {
+    let under = 0;
+    for (const c of swapped) {
+      expect(c.tune.B.low).toBeUndefined();
+      expect(c.tune.B.redraws).toBeUndefined();
+      expect(c.tune.B.flat).toBeUndefined();
+      const peak = (idea: Idea) => Math.max(...sounded(idea).map((n) => heightIn(n, c.frames)));
+      if (peak(c.tune.B) <= peak(c.tune.A)) under++;
+    }
+    expect(under).toBeGreaterThan(20);
+  });
+
+  it('an own-figure B has its own cells, never A’s (its high point and its first note are the Task 6 tests’)', () => {
+    let different = 0;
+    for (const c of own) {
+      expect(c.tune.B.cells).toEqual(tuneCells(c.stream).B);
+      if (JSON.stringify(c.tune.B.cells) !== JSON.stringify(c.tune.A.cells)) different++;
+    }
+    expect(different).toBe(own.length);
+  });
+
+  it('A keeps the headroom only when B is its own figure: a swapped tune’s A may use the top', () => {
+    const topOf = (c: Case) => {
+      const first = heightIn(c.tune.A.notes[0], c.frames);
+      return first + (c.tune.A.kind === 'down' ? 4 : 15);
+    };
+    const over = (c: Case, top: number) =>
+      sounded(c.tune.A).some((n) => heightIn(n, c.frames) > top - TUNE_A_HEADROOM);
+    for (const c of own) expect(over(c, topOf(c))).toBe(false);
+    const used = swapped.filter((c) => over(c, topOf(c)));
+    expect(used.length).toBeGreaterThan(0);
+    // The one window still holds every note of a swapped tune, landings included.
+    for (const c of swapped) {
+      const first = heightIn(c.tune.A.notes[0], c.frames);
+      const { low, high } = tuneWindow(first, directionOf(c.tune.A.kind));
+      for (const idea of [c.tune.A, c.tune.B]) {
+        for (const n of sounded(idea)) {
+          expect(heightIn(n, c.frames)).toBeGreaterThanOrEqual(low);
+          expect(heightIn(n, c.frames)).toBeLessThanOrEqual(high);
+        }
+      }
+    }
+  });
+
+  it('a window of "tune" writes the idea in the whole of the tune’s window', () => {
+    const w = written('C', 'I vi7 IV V');
+    const frames = framesOf(w);
+    let top = 0;
+    for (let seed = 0; seed < 300; seed++) {
+      const idea = writeIdea(w, cellsFor('walk'), alea(`whole:${seed}`), undefined, 'tune');
+      const first = heightIn(idea.notes[0], frames);
+      const { low, high } = tuneWindow(first, directionOf(idea.kind));
+      for (const n of sounded(idea)) {
+        expect(heightIn(n, frames)).toBeGreaterThanOrEqual(low);
+        expect(heightIn(n, frames)).toBeLessThanOrEqual(high);
+        if (heightIn(n, frames) > high - TUNE_A_HEADROOM) top++;
+      }
+    }
+    expect(top).toBeGreaterThan(0);
+  });
+
+  it('relanded lands a swapped tune’s A in the whole window and an own-figure tune’s A under the headroom', () => {
+    const w = written('C', 'I vi7 IV V');
+    const ended = written('C', 'I vi7 IV I');
+    const frames = framesOf(ended);
+    let checked = 0;
+    for (let seed = 0; seed < 400; seed++) {
+      const tune = writeTune(w, `reland-swap:${seed}`);
+      const again = relanded(tune, ended);
+      const aFirst = heightIn(again.A.notes[0], frames);
+      const direction = directionOf(again.A.kind);
+      const window = tune.B.swap
+        ? tuneWindow(aFirst, direction)
+        : { ...tuneWindow(aFirst, direction), high: tuneWindow(aFirst, direction).high - TUNE_A_HEADROOM };
+      const last = again.A.notes.at(-1)!;
+      expect(again.A.landing).toEqual(
+        landingsOf(ended, heightIn(last, frames), aFirst, window)
+      );
+      if (tune.B.swap) checked++;
+    }
+    expect(checked).toBeGreaterThan(80);
+  });
+
+  it('relanded on a fixture: a swapped tune’s A lands on the top the headroom would have kept it from; an own-figure tune’s A does not', () => {
+    // I IV I in C: A starts on C (0) and its last note is the C at 12 over it. Its landing in the air is the chord's first
+    // colour D at 14 (two from the C), which is inside the window (15) and over the headroom's top (13).
+    const ended = written('C', 'I IV I');
+    const frames = framesOf(ended);
+    const note = (chord: number, height: number): TuneNote => ({
+      chord,
+      slot: 0,
+      slots: 2,
+      tone: toneAt(frames[chord], height),
+    });
+    const landing = { home: note(2, 0), air: note(2, 0) };
+    const idea: Idea = {
+      cells: { busy: 'walk', plain: 'long-short-short' },
+      kind: 'up',
+      notes: [note(0, 0), note(1, 12)],
+      landing,
+    };
+    const air = (swap: boolean) =>
+      heightIn(
+        relanded(
+          { family: 'sentence' as TuneFamily, A: idea, B: swap ? { ...idea, swap: true } : idea },
+          ended
+        ).A.landing.air,
+        frames
+      );
+    expect(air(true)).toBe(14);
+    expect(air(false)).toBeLessThanOrEqual(13);
+  });
+
+  it('tuneCells is still five draws, and a swapped tune’s B cells are still drawn, though A’s are used', () => {
+    for (const c of swapped.slice(0, 50)) {
+      let reads = 0;
+      const rand = alea(c.stream);
+      tuneCells(c.stream, [], () => (reads++, rand()));
+      expect(reads).toBe(5);
+      expect(tuneCells(c.stream).A).toEqual(c.tune.A.cells);
+    }
   });
 });
 

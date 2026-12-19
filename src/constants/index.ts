@@ -347,6 +347,9 @@ export const TUNE_VARY_ODDS = { last: 0.5 } as const;
 export const TUNE_WINDOW = { behind: 4, ahead: 15 } as const;
 /** An own-figure A keeps this many semitones under the window's top (§1.4, rule 4), so B has room to be the high point. */
 export const TUNE_A_HEADROOM = 2;
+/** B is the swap (§1.5; Crawford's, Q9) under this draw, the first on B's stream: A with its halves' rhythms traded, the
+ *  plain cell first and the busy cell second. Over it B is its own figure, and A keeps TUNE_A_HEADROOM. */
+export const TUNE_B_SWAP_ODDS = 0.4;
 /** The octaves a singer sings its tune in (§1.6; Crawford's, at Gate T, 2026-12-13), C3 to B6 both in, whatever its
  *  own Octave Min and Max. */
 export const TUNE_OCTAVES = [3, 6] as const;

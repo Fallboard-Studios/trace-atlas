@@ -13,6 +13,7 @@ import { chordTones, frontPcs, mod12, passingScale, pitchClass, TAKEN_OUT } from
 import {
   TUNE_A_HEADROOM,
   TUNE_AGAIN_SAME_ODDS,
+  TUNE_B_SWAP_ODDS,
   TUNE_COUNTER_UNDER_MIN,
   TUNE_HALF_CLOSE_SLOTS,
   TUNE_KIND_ODDS,
@@ -291,6 +292,29 @@ function headroomWindow(first: number, direction: TuneDirection = 'up'): TuneWin
   return { low, high: high - TUNE_A_HEADROOM };
 }
 
+/** The window an idea is written in: one handed in, `'tune'` for the tune's whole window round the idea's own first
+ *  note (a swapped tune's A, which keeps no headroom), or none for A's own, the tune's less TUNE_A_HEADROOM. */
+export type WindowSpec = TuneWindow | 'tune';
+
+/** The window `spec` gives an idea whose first note is `first` and whose kind is `kind`. */
+function windowFor(spec: WindowSpec | undefined, first: number, kind: TuneKind): TuneWindow {
+  if (spec === undefined) return headroomWindow(first, directionOf(kind));
+  return spec === 'tune' ? tuneWindow(first, directionOf(kind)) : spec;
+}
+
+/**
+ * What an idea's body drew and a swap plays again (spec §1.5): its first note and kind, the figure's moves in steps
+ * (the busy cell's, so as many as that cell has notes less one), the shift of a moved kind in steps, and whether an
+ * `again` kind took the same note. A swapped B reads it instead of drawing.
+ */
+export interface BodyPlan {
+  first: number;
+  kind: TuneKind;
+  figure: readonly number[];
+  shift: number;
+  sameNote: boolean;
+}
+
 /** The list a note's height is read on, a chord at a time: `frames[note.chord]`, the chord's step scale. */
 export function framesOf(written: Written): number[][] {
   return written.roles.map((role) => stepScale(role, written.key));
@@ -344,14 +368,20 @@ export function tuneWindowOf(tune: Tune, frames: readonly (readonly number[])[])
  * a third time running is a step the direction's way (Claude's reading, the plan's Task 3), and so is a start. A move
  * that would leave the window goes the other way. Across a chord change a move is counted from the new chord's scale
  * note nearest the note before. `rand` is handed in so a stream (or a test) owns the draws.
+ *
+ * `swapOf`, A's plan (spec §1.5), writes the swap: the same idea with its halves' rhythms traded, the plain cell playing
+ * the first phrase and the busy cell the second. Nothing is drawn but the variation: the first note, the kind, the
+ * figure, the shift and the again start are the plan's, and `rand` is read only for rule 8. `window` is then the tune's.
+ * `window` may be `'tune'` (WindowSpec).
  */
 export function writeBody(
   written: Written,
   cells: IdeaCells,
   rand: () => number,
   from?: number,
-  window?: TuneWindow
-): { notes: TuneNote[]; kind: TuneKind; first: number } {
+  window?: WindowSpec,
+  swapOf?: BodyPlan
+): { notes: TuneNote[]; kind: TuneKind; first: number; plan: BodyPlan } {
   const frames = framesOf(written);
   const bodyChords = written.roles.length - 1;
   const rows = (cell: TuneCellName) => {
@@ -360,13 +390,17 @@ export function writeBody(
   };
   const busy = rows(cells.busy);
   const plain = rows(cells.plain);
+  const firstRow = swapOf ? plain : busy;
+  const secondRow = swapOf ? busy : plain;
 
-  const first = from ?? startOf(written, rand);
-  const kind = KINDS[oddsIndex(TUNE_KIND_ODDS, rand())];
-  if (bodyChords < 1) return { notes: [], kind, first };
+  const first = swapOf?.first ?? from ?? startOf(written, rand);
+  const kind = swapOf?.kind ?? KINDS[oddsIndex(TUNE_KIND_ODDS, rand())];
+  if (bodyChords < 1) {
+    return { notes: [], kind, first, plan: { first, kind, figure: [], shift: 0, sameNote: false } };
+  }
   const firstPhrase = Math.ceil(bodyChords / 2);
   const dir = kind === 'down' ? -1 : 1;
-  const whole = window ?? headroomWindow(first, directionOf(kind));
+  const whole = windowFor(window, first, kind);
 
   /** The window the figure is drawn in: the whole one less the room the kind's second half needs, measured on the
    *  first chord's step scale (the shift and a step for moved, a step for again, nothing for inverted, whose mirror
@@ -464,13 +498,20 @@ export function writeBody(
   };
 
   // Rule 4, the figure: its first move a step against the direction with no draw, the rest drawn.
-  const inFigure = figureWindow();
-  place(0, 0, first, true);
-  for (let i = 1; i < busy.lengths.length; i++) {
-    const chosen = i === 1 ? () => -dir : drawn(TUNE_MOVE_ODDS);
-    place(0, i, moveFrom(frames[0], nextMove(chosen), inFigure), false);
+  // A swap plays A's figure again in its plain cell, cut to its notes (spec §1.5), with no draw.
+  let figure: number[];
+  if (swapOf) {
+    figure = [...swapOf.figure];
+    statement(0, first, figure, firstRow);
+  } else {
+    const inFigure = figureWindow();
+    place(0, 0, first, true);
+    for (let i = 1; i < busy.lengths.length; i++) {
+      const chosen = i === 1 ? () => -dir : drawn(TUNE_MOVE_ODDS);
+      place(0, i, moveFrom(frames[0], nextMove(chosen), inFigure), false);
+    }
+    figure = placed.slice(1).map((p) => p.move!);
   }
-  const figure = placed.slice(1).map((p) => p.move!);
 
   // Rule 5, the figure again: its copy is the figure's own moves; only a move the window turned makes the one after
   // it differ (a step back after a skip). A falling idea starts each chord a step lower than the one before.
@@ -482,7 +523,7 @@ export function writeBody(
         ? stepDegrees(scale, nearestStep(scale, chainFrom), -1)
         : nearestStep(scale, first);
     chainFrom = started(scale, start);
-    statement(chord, start, figure, busy);
+    statement(chord, start, figure, firstRow);
   }
 
   // Rule 6, the half close.
@@ -494,14 +535,18 @@ export function writeBody(
   }
 
   // Rule 7, the second half by its kind: one draw (the shift, or the again start) where there is a second phrase.
+  let shift = swapOf?.shift ?? 0;
+  let sameNote = swapOf?.sameNote ?? false;
   if (bodyChords > firstPhrase) {
-    const shift =
-      kind === 'up' || kind === 'down'
-        ? rand() < TUNE_LEAP_ODDS.fourth
-          ? TUNE_LEAP_STEPS.fourth
-          : TUNE_LEAP_STEPS.fifth
-        : 0;
-    const sameNote = kind === 'again' ? rand() < TUNE_AGAIN_SAME_ODDS : false;
+    if (!swapOf) {
+      shift =
+        kind === 'up' || kind === 'down'
+          ? rand() < TUNE_LEAP_ODDS.fourth
+            ? TUNE_LEAP_STEPS.fourth
+            : TUNE_LEAP_STEPS.fifth
+          : 0;
+      sameNote = kind === 'again' ? rand() < TUNE_AGAIN_SAME_ODDS : false;
+    }
     const moves = kind === 'inverted' ? figure.map((m) => (m === 0 ? 0 : -m)) : figure;
     for (let chord = firstPhrase; chord < bodyChords; chord++) {
       const scale = frames[chord];
@@ -512,7 +557,7 @@ export function writeBody(
       } else if (kind === 'again' && !sameNote) {
         start = nearestStep(coreTones(written.roles[chord], written.key), first);
       }
-      statement(chord, start, moves, plain);
+      statement(chord, start, moves, secondRow);
     }
   }
 
@@ -556,6 +601,7 @@ export function writeBody(
     })),
     kind,
     first,
+    plan: { first, kind, figure, shift, sameNote },
   };
 }
 
@@ -565,7 +611,7 @@ export function ideaBody(
   cells: IdeaCells,
   rand: () => number,
   from?: number,
-  window?: TuneWindow
+  window?: WindowSpec
 ): TuneNote[] {
   return writeBody(written, cells, rand, from, window).notes;
 }
@@ -643,22 +689,26 @@ export interface Idea {
   low?: true;
   /** The tries the flat or the high-point redraw took; absent where none was taken (the sweep's tally). */
   redraws?: number;
+  /** B is the swap: A with its halves' rhythms traded, its `cells` and `kind` A's (spec §1.5). Never `low`, never
+   *  redrawn. */
+  swap?: true;
 }
 
 /** One try at an idea: its body, then its landings. With no body (a progression of one chord) the first note is drawn
- *  here, and the idea is its landings. */
+ *  here, and the idea is its landings. `swapOf` is writeBody's: the try plays A's plan again. */
 function tryIdea(
   written: Written,
   cells: IdeaCells,
   rand: () => number,
   from: number | undefined,
-  window: TuneWindow | undefined
-): Idea {
+  window: WindowSpec | undefined,
+  swapOf?: BodyPlan
+): { idea: Idea; plan: BodyPlan } {
   const frames = framesOf(written);
-  const { notes, kind, first } = writeBody(written, cells, rand, from, window);
+  const { notes, kind, first, plan } = writeBody(written, cells, rand, from, window, swapOf);
   const before = notes.length > 0 ? heightOf(notes.at(-1)!, frames[notes.at(-1)!.chord]) : first;
-  const landing = landingsOf(written, before, first, window ?? headroomWindow(first, directionOf(kind)));
-  return { cells, kind, notes, landing };
+  const landing = landingsOf(written, before, first, windowFor(window, first, kind));
+  return { idea: { cells, kind, notes, landing }, plan };
 }
 
 /** The span of an idea's body and its home landing in semitones (spec §1.4, rule 9). */
@@ -685,17 +735,30 @@ export function writeIdea(
   cells: IdeaCells,
   rand: () => number,
   from?: number,
-  window?: TuneWindow,
+  window?: WindowSpec,
   over?: number
 ): Idea {
+  return plannedIdea(written, cells, rand, from, window, over).idea;
+}
+
+/** writeIdea with the plan of its kept try, which a swapped B plays again. */
+function plannedIdea(
+  written: Written,
+  cells: IdeaCells,
+  rand: () => number,
+  from?: number,
+  window?: WindowSpec,
+  over?: number
+): { idea: Idea; plan: BodyPlan } {
   const frames = framesOf(written);
   for (let tries = 0; ; tries++) {
-    const idea = tryIdea(written, cells, rand, from, window);
+    const { idea, plan } = tryIdea(written, cells, rand, from, window);
     const flat = spanOf(idea, written) < TUNE_SPAN_MIN;
     const low = over !== undefined && peakOf(idea, frames) <= over;
-    if (!flat && !low) return tries > 0 ? { ...idea, redraws: tries } : idea;
+    if (!flat && !low) return { idea: tries > 0 ? { ...idea, redraws: tries } : idea, plan };
     if (tries === TUNE_REDRAWS_MAX) {
-      return { ...idea, ...(flat && { flat: true as const }), ...(low && { low: true as const }), redraws: tries };
+      const kept = { ...idea, ...(flat && { flat: true as const }), ...(low && { low: true as const }), redraws: tries };
+      return { idea: kept, plan };
     }
   }
 }
@@ -729,6 +792,12 @@ function peakOf(idea: Idea, frames: readonly (readonly number[])[]): number {
  * B may use all of it, so the tune spans nineteen semitones at most. B holds the tune's high point by redraw, not by a
  * moved note (writeIdea's `over`): where its peak is not over A's it is drawn again on down its own stream, up to
  * TUNE_REDRAWS_MAX times, the last kept with `low`. A's busy cell and A's plain are none of `taken`.
+ *
+ * B is drawn first, one draw on its stream: under TUNE_B_SWAP_ODDS it is the swap (spec §1.5), A with its halves'
+ * rhythms traded: A's plan played again in A's plain cell for the first phrase and A's busy cell for the second, its
+ * only draws its own variation, with no lift and no high-point redraw, never `low`. A then keeps no headroom (it may use
+ * the top); over the draw B is its own figure as above and A keeps TUNE_A_HEADROOM. B's own cells are drawn whatever is
+ * used (tuneCells's five).
  */
 export function writeTune(
   written: Written,
@@ -737,10 +806,22 @@ export function writeTune(
 ): Tune {
   const frames = framesOf(written);
   const cells = tuneCells(stream, taken);
-  const A = writeIdea(written, cells.A, alea(`${stream}:A`));
+  const randB = alea(`${stream}:B`);
+  const swap = randB() < TUNE_B_SWAP_ODDS;
+  const { idea: A, plan } = plannedIdea(
+    written,
+    cells.A,
+    alea(`${stream}:A`),
+    undefined,
+    swap ? 'tune' : undefined
+  );
   const aFirst = A.notes[0] ?? A.landing.home;
   const aFirstHeight = heightOf(aFirst, frames[aFirst.chord]);
   const window = tuneWindow(aFirstHeight, directionOf(A.kind));
+  if (swap) {
+    const { idea } = tryIdea(written, A.cells, randB, undefined, window, plan);
+    return { family: cells.family, A, B: { ...idea, swap: true } };
+  }
   // Where A falls, B starts over the low end A came down to: the first note of A's last first-phrase statement.
   const lowEnd =
     directionOf(A.kind) === 'down'
@@ -748,15 +829,15 @@ export function writeTune(
       : undefined;
   const base = lowEnd ? heightOf(lowEnd, frames[lowEnd.chord]) : aFirstHeight;
   const bFirst = stepDegrees(frames[0], base, 1);
-  const B = writeIdea(written, cells.B, alea(`${stream}:B`), bFirst, window, peakOf(A, frames));
+  const B = writeIdea(written, cells.B, randB, bFirst, window, peakOf(A, frames));
   return { family: cells.family, A, B };
 }
 
 /**
  * `tune` with both ideas' landings worked out again on the last chord of `written` (spec §1.8): an outro that plays the
  * chords of the section before, its last role swapped for one that ends, still lands home. Each idea lands from its own
- * last note, inside the tune's one window as writeTune writes it (A's less the headroom, B's all of it); its notes, its
- * cells and the family do not move. `written` holds the tune's chords but its last.
+ * last note, inside the tune's one window as writeTune writes it (B's all of it; A's too where B is the swap, else less
+ * the headroom); its notes, its cells and the family do not move. `written` holds the tune's chords but its last.
  *
  * `from` is the progression the tune was written on. A body note is a degree of its chord's step scale, so on a chord
  * `written` swapped (the outro's last, which may be a sus of six notes where the tune's was seven) the degree is read
@@ -789,7 +870,10 @@ export function relanded(tune: Tune, written: Written, from?: Written): Tune {
   const direction = directionOf(tune.A.kind);
   return {
     ...tune,
-    A: again(tune.A, headroomWindow(firstOf(tune.A), direction)),
+    A: again(
+      tune.A,
+      tune.B.swap ? tuneWindow(firstOf(tune.A), direction) : headroomWindow(firstOf(tune.A), direction)
+    ),
     B: again(tune.B, tuneWindow(firstOf(tune.A), direction)),
   };
 }

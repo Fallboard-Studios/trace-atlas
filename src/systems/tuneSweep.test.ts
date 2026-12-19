@@ -586,6 +586,10 @@ describe('Task 15: the checks on paper', () => {
     // Pitch walk Task 25 (B its own figure; the fix-up struck): B starts a step over A and holds the high point by
     // redraw, so `peak A` is the `low` ideas (kept after twenty redraws), not the fix-up's refusals, and every B's walk
     // is a new draw; `core B`, `step B` and `window B` moved with it. A is not touched.
+    // Pitch walk Task 26 (B the swap): two tunes in five have B as A with its halves' rhythms traded, and A of those
+    // keeps no headroom, so every tune's B (the swap draw is first on its stream) and the swapped tunes' A moved. `peak
+    // A` rises to 311 because the interim `peak` still reads every B, and a swapped B is not held over A (Task 27 reads
+    // `peak` for an own-figure B only).
     it('the opener and setlist of the 121 grid worlds fail none of the other four; core, peak, step and window as found until Task 27', () => {
       const faults = SIM_SEED_COORDS.flatMap(({ x, y }) =>
         tuneSweepWorld(`${x}:${y}`).songs.flatMap((song) => tuneChecks(song))
@@ -596,13 +600,13 @@ describe('Task 15: the checks on paper', () => {
         counts[key] = (counts[key] ?? 0) + 1;
       }
       expect(counts).toEqual({
-        'core A': 7306,
-        'core B': 7758,
-        'peak A': 70,
-        'step A': 503,
-        'step B': 1564,
-        'window A': 1226,
-        'window B': 1681,
+        'core A': 7317,
+        'core B': 7562,
+        'peak A': 311,
+        'step A': 506,
+        'step B': 1161,
+        'window A': 1177,
+        'window B': 1433,
       });
     }, 120_000);
   });

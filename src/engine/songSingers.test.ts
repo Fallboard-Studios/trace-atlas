@@ -333,7 +333,9 @@ describe('Task 12: sectionTune, what a section sings', () => {
       const frames = ENDED.roles.map((role) => stepScale(role, ENDED.key));
       // Each lands inside the tune's window, A's less its headroom (on A's direction: a falling A has its room under).
       const whole = tuneWindow(heightOf(outro.tune.A.notes[0], frames[0]), directionOf(outro.tune.A.kind));
-      const windows = { A: { low: whole.low, high: whole.high - TUNE_A_HEADROOM }, B: whole };
+      // Where B is the swap (Task 26) A keeps no headroom: it may use the top.
+      const keep = outro.tune.B.swap ? 0 : TUNE_A_HEADROOM;
+      const windows = { A: { low: whole.low, high: whole.high - keep }, B: whole };
       for (const idea of ['A', 'B'] as const) {
         const borrowed = outro.tune[idea];
         const first = heightOf(borrowed.notes[0], frames[0]);

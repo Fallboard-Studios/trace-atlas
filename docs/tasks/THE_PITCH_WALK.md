@@ -1537,7 +1537,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   unreachable), all acted on or answered. `npx vitest run` the four touched test files 529 of 529;
   `npm run lint` 0 errors (the same 4 warnings); `npm run build:types` clean.
 
-- [ ] **Task 25: B its own figure: the first note, the high point by redraw, `low`; the fix-up struck**
+- [x] **Task 25: B its own figure: the first note, the high point by redraw, `low`; the fix-up struck**
 
   **Description:** `writeTune` in `src/engine/tuneMaker.ts` (spec §1.5): B is written by the same rules on B's stream
   with its own two cells, kind and variation; its first note is a step over A's first note on the first chord's scale
@@ -1596,7 +1596,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   passed alone and again; unrelated, not chased); `npm run lint` 0 errors (the same 4 warnings); `npm run build:types`
   clean.
 
-- [ ] **Task 26: B the swap**
+- [x] **Task 26: B the swap**
 
   **Description:** `src/constants/index.ts`: `TUNE_B_SWAP_ODDS = 0.4` (his, Q9). `writeTune` in `src/engine/tuneMaker.ts`
   (spec §1.5, Architecture Decisions "The swapped B's shape"): one draw on B's stream first; under it B is A with its
@@ -1610,24 +1610,47 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   moves cut to A's plain cell from A's first note and B carries `swap: true`; today B is always its own idea.
 
   **Acceptance criteria:**
-  - [ ] A swapped B: first phrase A's figure in A's plain cell, second phrase A's figure's full moves in A's busy cell
+  - [x] A swapped B: first phrase A's figure in A's plain cell, second phrase A's figure's full moves in A's busy cell
         under A's kind and start, the chain A's; its variation differs from A's where B's stream says so; its landings
         its own; no `low`, no lift (§1.5, §5.1).
-  - [ ] Over 500 seeds the swap's share sits near 0.4 and an own-figure B's near 0.6; A keeps the headroom only when B
+  - [x] Over 500 seeds the swap's share sits near 0.4 and an own-figure B's near 0.6; A keeps the headroom only when B
         is its own figure (a swapped tune's A may use the top).
-  - [ ] `tuneCells` is still five draws whatever B is.
+  - [x] `tuneCells` is still five draws whatever B is.
 
   **Mutants:** trade the cells but keep B's own figure (the first-phrase criterion fails); redraw a swapped B for the
   high point (a `low` mark appears: fails); give A the headroom under a swap (the top criterion fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes.
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes.
 
   **Dependencies:** Task 25.
 
-  **Files:** `src/constants/index.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`
+  **Files:** `src/constants/index.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`, `src/engine/songSingers.test.ts`, `src/systems/tuneSweep.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-18), on `feature/pitch-walk`:** built with departures. `TUNE_B_SWAP_ODDS = 0.4` is added.
+  `writeTune` takes the swap draw first on B's stream (`alea(`${stream}:B`)`), before A is written: under it A is
+  written in the whole window (`writeIdea`'s `window` may be `'tune'`, the tune's window round A's own first note and
+  kind, no headroom) and B is `writeBody` playing A's plan again (`BodyPlan`: the first note, kind, figure, shift and
+  again start of A's kept try, read off `writeBody`'s new `plan` result), A's cells traded: the plain cell for the first
+  phrase and the busy cell for the second, the only draws B's own variation, the tune's window, its own landings, then
+  `swap: true` (`cells` and `kind` A's). Over the draw B is Task 25's own figure on the same stream, one draw on.
+  `relanded` lands a swapped tune's A in the whole window. Departures: (1) **For Crawford (spec gap):** a swapped B's
+  statement after the first may start a step off A's where the note-never-three-running turn applies (A's busy cell
+  leaves a pair of level notes before the start that B's plain cell does not, or the other way); the moves in steps
+  are A's exactly, and the test reads the starts except where that turn applies. (2) A swapped B is not redrawn for
+  flatness either (the spec names no redraw; the draws are A's), so it never carries `flat` or `redraws`. (3)
+  `songSingers.test.ts` (the outro test's A window is the headroom's only where B is its own figure) and
+  `tuneSweep.test.ts` (the interim grid pin re-pinned: `core A` 7,317, `core B` 7,562, `peak A` 311, `step A` 506,
+  `step B` 1,161, `window A` 1,177, `window B` 1,433; Task 27 rewrites both reads) are on the Files line. **For
+  Checkpoint F:** `peak A` rises 70 to 311 because the interim `peak` reads a swapped B, which is not held over A; Task
+  27's `peak` reads an own-figure B only. (4) The Task 6, 20 and 25 tests that read B as always its own figure now
+  skip the swapped tunes (their own describe covers them). Mutants, each run and put back: the cells not traded (killed,
+  2 tests), a swapped B marked `low` where under A (killed, 1), A given the headroom under a swap (killed, 3), `relanded`
+  giving a swapped A the headroom (survived the seeds, which never land in the top two semitones; a hand-built fixture
+  was added, then killed, 1). `npx vitest run` the four touched files (`tuneMaker`, `songSingers`, `tuneSweep`,
+  `songForm`) 878 of 878; `npm run lint` 0 errors (the same 4 warnings); `npm run build:types` clean.
 
 ### Checkpoint F: The idea rewritten
 - [ ] `npm run build:types`, `npm run lint` clean; `npm test` green (the sweep's grid test holding the six by-construction checks at none).
