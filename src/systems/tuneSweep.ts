@@ -24,15 +24,25 @@ import { ideaOnChords, paperOf, pcOfHeight } from '../engine/tuneBars';
 import type { TuneSection } from '../engine/tuneBars';
 import {
   coreTones,
+  directionOf,
   framesOf,
   heightOf,
+  nearestStep,
+  stepDegrees,
+  stepScale,
   stepsBetween,
   tuneWindow,
 } from '../engine/tuneMaker';
-import type { Idea, Tune, TuneNote } from '../engine/tuneMaker';
-import { DEFAULT_NOTE_OCTAVE, TUNE_HALF_CLOSE_SLOTS, TUNE_SLOTS_PER_CHORD } from '../constants';
+import type { Idea, IdeaCells, Tune, TuneKind, TuneNote } from '../engine/tuneMaker';
+import {
+  DEFAULT_NOTE_OCTAVE,
+  TUNE_A_HEADROOM,
+  TUNE_HALF_CLOSE_SLOTS,
+  TUNE_LEAP_STEPS,
+  TUNE_SLOTS_PER_CHORD,
+} from '../constants';
 import type { SongBands } from '../data/bands/bandKeys';
-import { TUNE_FORMS } from '../data/tuneTables';
+import { TUNE_CELLS, TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName, TuneFamily } from '../data/tuneTables';
 import type { LaidSection, SectionType, SingerCast, Song, Written } from '../types/song';
 
@@ -61,11 +71,15 @@ export type LandingTone = 'tonic' | 'third' | 'fifth' | 'root' | 'colour';
 /** A landing: a core note with the tone it takes. */
 export type TuneSweepLanding = TuneSweepNote & { tone: LandingTone };
 
-/** One idea as the sweep reads it: its busy cell (Task 28 gives the row both); its notes before the landing, on
- *  paper; its two landings; each chord's name and eight positions (the last chord's the home landing's); its lowest
- *  and highest note and its span in semitones (its notes and both landings); `flat` where it was kept flat. */
+/** One idea as the sweep reads it: its busy cell and its two cells (THE_PITCH_WALK §1.9; Task 28 words the heading and
+ *  the tallies from `cells` and strikes `cell`), its kind; its notes before the landing, on paper; its two landings;
+ *  each chord's name and eight positions (the last chord's the home landing's); its lowest and highest note and its
+ *  span in semitones (its notes and both landings); `flat` where it was kept flat, `low` where B was kept with its
+ *  peak not over A's, `redraws` the tries either took, `swap` where B is the swap. */
 export interface TuneSweepIdea {
   cell: TuneCellName;
+  cells: IdeaCells;
+  kind: TuneKind;
   notes: TuneSweepNote[];
   landings: { home: TuneSweepLanding; air: TuneSweepLanding };
   chords: { name: string; positions: TunePosition[] }[];
@@ -73,6 +87,9 @@ export interface TuneSweepIdea {
   highest: string;
   span: number;
   flat?: true;
+  low?: true;
+  redraws?: number;
+  swap?: true;
 }
 
 /** A song's tune of one type as the sweep reads it: the type, its written progression (the type's first section that
@@ -272,6 +289,8 @@ function ideaRow(
   const high = sounded.reduce((a, b) => (b.height > a.height ? b : a));
   return {
     cell: idea.cells.busy,
+    cells: { busy: idea.cells.busy, plain: idea.cells.plain },
+    kind: idea.kind,
     notes,
     landings,
     chords: rows,
@@ -279,6 +298,9 @@ function ideaRow(
     highest: high.note,
     span: high.height - low.height,
     ...(idea.flat ? { flat: true as const } : {}),
+    ...(idea.low ? { low: true as const } : {}),
+    ...(idea.redraws !== undefined ? { redraws: idea.redraws } : {}),
+    ...(idea.swap ? { swap: true as const } : {}),
   };
 }
 
@@ -561,21 +583,28 @@ export function tuneSweepWorlds(
 // THE CHECKS (§1.14)
 // ========================================
 
-/** The checks, in spec §1.14's order. On paper (Task 15): `core` a note that is none of its chord's four core tones;
- *  `grid` a note on an odd slot, not 2, 4, 6 or 8 slots, or across its chord's middle; `window` a note outside its
- *  idea's window; `step` a move over two rungs, or a move of two not followed by one back; `peak` the high point in A of
- *  a tune whose forms sing B; `landing` a form ending on a small letter, or an idea's two landings on one note;
- *  `breath` a note past the last chord's middle or in a half close's last slots; `alike` two tunes of a song in one
- *  cell for A. As read on a section's chords at a hold of 1, 2 and 4 (Task 16): `slot` an index outside 0 to 7, an
- *  event whose note is not the one written, or a core note its chord does not hold (left unsung); `bars` an event that
- *  sounds outside its bar's sixteen steps. */
+/** The checks, in THE_PITCH_WALK §1.9's order. On paper: `scale` a written note none of its chord's step scale, or a
+ *  first note (an own-figure B's, a step over A's, excepted) or a landing none of its core tones; `grid` a note on an
+ *  odd slot, not 2, 4, 6 or 8 slots, or across its chord's middle; `window` a note outside the tune's one window, read
+ *  from A's first note and direction (an own-figure A's top less TUNE_A_HEADROOM); `step` counted in steps on the
+ *  chord's step scale: a move inside a statement that is not a step, a repeat or a skip paid back by a step, a
+ *  statement's first move that is not a step against the idea's direction, a start that is not what its place and
+ *  kind give; `shape` a statement whose moves are not the figure's cut to its cell (inverted under that kind), the last
+ *  statement allowed one note off by a step, or a swapped B that is not A with its cells traded; `peak` an own-figure B
+ *  no higher than A in a tune whose forms sing B, or an idea whose highest note sounds in more than one statement;
+ *  `landing` a form ending on a small letter, or an idea's two landings on one note; `breath` a note past the last
+ *  chord's middle or in a half close's last slots; `alike` two tunes of a song in one busy cell for A. As read on a
+ *  section's chords at a hold of 1, 2 and 4: `slot` an index outside 0 to 7, an event whose note is not the one
+ *  written, or a note its chord does not hold (left unsung); `bars` an event that sounds outside its bar's sixteen
+ *  steps. */
 export type TuneCheck =
   | 'slot'
-  | 'core'
+  | 'scale'
   | 'grid'
   | 'bars'
   | 'window'
   | 'step'
+  | 'shape'
   | 'peak'
   | 'landing'
   | 'breath'
@@ -584,11 +613,12 @@ export type TuneCheck =
 /** The checks in the order they are listed and counted. */
 export const TUNE_CHECKS: readonly TuneCheck[] = [
   'slot',
-  'core',
+  'scale',
   'grid',
   'bars',
   'window',
   'step',
+  'shape',
   'peak',
   'landing',
   'breath',
@@ -643,6 +673,263 @@ const eventAt = (line: TuneSweepSection, hold: number, bar: TuneSweepBar) => ({
   where: `bar ${bar.bar + 1} at a hold of ${hold}`,
 });
 
+// ----------------------------------------
+// The walk, as `step` and `shape` read it (THE_PITCH_WALK §1.4, §1.5, §1.9)
+// ----------------------------------------
+
+/** One statement of an idea's body: the chord it is played on and its notes, in order. The last chord of the
+ *  progression is the landing's and holds no statement. */
+interface Statement {
+  chord: number;
+  notes: TuneSweepNote[];
+  heights: number[];
+}
+
+/** A problem a check finds in a statement: the note it is at (its place in the statement) and what is wrong. */
+interface Problem {
+  k: number;
+  what: string;
+}
+
+/** An idea as `step` and `shape` read it: its statements, its first note, the way it goes and its two phrases. */
+interface Walk {
+  tune: TuneSweepTune;
+  letter: 'A' | 'B';
+  idea: TuneSweepIdea;
+  statements: Statement[];
+  dir: 1 | -1;
+  first: number;
+  /** The first phrase's chords, 0 to `firstPhrase - 1`: the first half of the body, rounded up. */
+  firstPhrase: number;
+}
+
+const scales = new Map<string, number[]>();
+/** The step scale of chord `chord` of `tune`'s written progression (memoised by role and key). */
+function scaleOf(tune: TuneSweepTune, chord: number): number[] {
+  const { key, roles } = tune.written;
+  const id = `${key}|${roles[chord]}`;
+  let scale = scales.get(id);
+  if (!scale) {
+    scale = stepScale(roles[chord], key);
+    scales.set(id, scale);
+  }
+  return scale;
+}
+
+/** The moves in steps of `heights` on `scale`. */
+const movesOf = (scale: readonly number[], heights: readonly number[]): number[] =>
+  heights.slice(1).map((height, i) => stepsBetween(scale, heights[i], height));
+
+const mirror = (moves: readonly number[]): number[] => moves.map((m) => (m === 0 ? 0 : -m));
+
+/** `idea`'s statements and the facts they are read against; none for an idea with no body. */
+function walkOf(tune: TuneSweepTune, letter: 'A' | 'B'): Walk | undefined {
+  const idea = tune.ideas[letter];
+  const landingChord = tune.written.roles.length - 1;
+  const statements: Statement[] = [];
+  for (const note of idea.notes) {
+    if (note.chord >= landingChord) continue;
+    const at = statements.at(-1);
+    if (at && at.chord === note.chord) {
+      at.notes.push(note);
+      at.heights.push(note.height);
+    } else {
+      statements.push({ chord: note.chord, notes: [note], heights: [note.height] });
+    }
+  }
+  if (statements.length === 0) return undefined;
+  return {
+    tune,
+    letter,
+    idea,
+    statements,
+    dir: directionOf(idea.kind) === 'down' ? -1 : 1,
+    first: statements[0].heights[0],
+    firstPhrase: firstPhraseOf(tune.written),
+  };
+}
+
+/** A statement's problems under `check`, or none where `check` finds none after one note of it moves one step either
+ *  way: the last statement of a body has one note changed by one step (rule 8), so it passes if it would be clean
+ *  without that change. */
+function allowingVariation(
+  walk: Walk,
+  j: number,
+  heights: readonly number[],
+  check: (heights: readonly number[]) => Problem[]
+): Problem[] {
+  const problems = check(heights);
+  if (problems.length === 0 || j !== walk.statements.length - 1) return problems;
+  const scale = scaleOf(walk.tune, walk.statements[j].chord);
+  for (let k = 0; k < heights.length; k++) {
+    for (const way of [-1, 1]) {
+      const moved = [...heights];
+      moved[k] = stepDegrees(scale, heights[k], way);
+      if (check(moved).length === 0) return [];
+    }
+  }
+  return problems;
+}
+
+/** What a statement's first move should be: a step against the idea's direction, except in an inverted idea's second
+ *  phrase, which is the figure mirrored (rule 7). */
+function firstMoveOf(walk: Walk, chord: number): number {
+  return walk.idea.kind === 'inverted' && chord >= walk.firstPhrase ? walk.dir : -walk.dir;
+}
+
+/** Statement `j`'s start, `start`, read against what its place and the idea's kind give (rules 6 and 7), apart from
+ *  the third-time turn (`startProblem`); the problem, if any. */
+function bareStartProblem(walk: Walk, j: number, start: number): string | undefined {
+  const { tune, statements, first, idea, dir, firstPhrase } = walk;
+  const chord = statements[j].chord;
+  const scale = scaleOf(tune, chord);
+  const off = (want: number) =>
+    `starts ${stepsBetween(scale, want, start)} steps from where it belongs`;
+  if (chord < firstPhrase) {
+    const before = statements[j - 1].heights[0];
+    const want =
+      idea.kind === 'down'
+        ? stepDegrees(scale, nearestStep(scale, before), -1)
+        : nearestStep(scale, first);
+    return start === want ? undefined : off(want);
+  }
+  if (idea.kind === 'up' || idea.kind === 'down') {
+    const shift = dir * stepsBetween(scale, first, start);
+    const prev = statements[j - 1];
+    if (prev.chord < firstPhrase) {
+      const { fourth, fifth } = TUNE_LEAP_STEPS;
+      return shift === fourth || shift === fifth
+        ? undefined
+        : `starts ${shift} steps from the figure's first note, not ${fourth} or ${fifth}`;
+    }
+    const before = dir * stepsBetween(scaleOf(tune, prev.chord), first, prev.heights[0]);
+    return shift === before + 1
+      ? undefined
+      : `starts ${shift} steps from the figure's first note, not a step further than the chord before`;
+  }
+  const same = nearestStep(scale, first);
+  if (idea.kind === 'inverted') return start === same ? undefined : off(same);
+  const core = nearestStep(coreTones(tune.written.roles[chord], tune.written.key), first);
+  return start === same || start === core ? undefined : off(same);
+}
+
+/**
+ * Statement `j`'s start, `start`, read against what its place and the idea's kind give (rules 6 and 7); the problem, if
+ * any. A start that would sound a note a third time running is a step the direction's way (or, where that leaves the
+ * window, the other): the start is then read as the note it was before that step. The first statement's start is the
+ * idea's first note, which `scale` reads.
+ */
+function startProblem(walk: Walk, j: number, start: number): string | undefined {
+  const problem = bareStartProblem(walk, j, start);
+  if (problem === undefined) return undefined;
+  const scale = scaleOf(walk.tune, walk.statements[j].chord);
+  const tail = walk.statements[j - 1].heights.slice(-2);
+  const stepped = [-1, 1].some((way) => {
+    const was = stepDegrees(scale, start, way);
+    return (
+      tail.length === 2 &&
+      tail[0] === was &&
+      tail[1] === was &&
+      bareStartProblem(walk, j, was) === undefined
+    );
+  });
+  return stepped ? undefined : problem;
+}
+
+/** The problems of statement `j` read with `heights` as its notes, for `step`: a move that is no step, a skip not
+ *  paid back, a first move the wrong way, a start where it does not belong. */
+function stepProblems(walk: Walk, j: number, heights: readonly number[]): Problem[] {
+  const scale = scaleOf(walk.tune, walk.statements[j].chord);
+  const moves = movesOf(scale, heights);
+  const problems: Problem[] = [];
+  moves.forEach((move, i) => {
+    if (Math.abs(move) > 2) problems.push({ k: i + 1, what: `is a move of ${move} steps` });
+    const before = moves[i - 1];
+    if (before !== undefined && Math.abs(before) === 2 && move !== -Math.sign(before)) {
+      problems.push({ k: i + 1, what: `follows a move of ${before} with ${move}, not one back` });
+    }
+  });
+  if (moves.length > 0 && moves[0] !== firstMoveOf(walk, walk.statements[j].chord)) {
+    problems.push({
+      k: 1,
+      what: `is a first move of ${moves[0]}, not a step against the direction`,
+    });
+  }
+  if (j > 0) {
+    const what = startProblem(walk, j, heights[0]);
+    if (what) problems.push({ k: 0, what });
+  }
+  return problems;
+}
+
+/** The notes `cell` plays in a statement of `idea` on chord `chord`: the busy cell in the first phrase and the plain
+ *  cell in the second, the other way round in a swap (§1.5). */
+function cellOf(walk: Walk, chord: number): TuneCellName {
+  const { cells, swap } = walk.idea;
+  const first = chord < walk.firstPhrase;
+  return first === !swap ? cells.busy : cells.plain;
+}
+
+/** The problems of statement `j` read with `heights`, for `shape`: moves that are not the figure's (`figure`, in
+ *  steps on its own chord) cut to the statement's cell, mirrored in an inverted idea's second phrase; in a swapped B,
+ *  a start that is not A's (`from`). */
+function shapeProblems(
+  walk: Walk,
+  j: number,
+  heights: readonly number[],
+  figure: readonly number[],
+  from?: Walk
+): Problem[] {
+  const chord = walk.statements[j].chord;
+  const moves = movesOf(scaleOf(walk.tune, chord), heights);
+  const mirrored = walk.idea.kind === 'inverted' && chord >= walk.firstPhrase;
+  const want = mirrored ? mirror(figure) : figure;
+  const problems: Problem[] = [];
+  for (let i = 0; i < Math.min(moves.length, want.length); i++) {
+    if (moves[i] !== want[i]) {
+      problems.push({ k: i + 1, what: `moves ${moves[i]}, not the figure's ${want[i]}` });
+    }
+  }
+  // A swapped B starts where A's statement does, give or take the step either one takes to avoid a third note running
+  // (rule 5); the last statement's start may carry the variation, and `step` reads it.
+  const aStart = from?.statements[j];
+  if (
+    aStart &&
+    j < walk.statements.length - 1 &&
+    Math.abs(stepsBetween(scaleOf(walk.tune, chord), aStart.heights[0], heights[0])) > 1
+  ) {
+    problems.push({ k: 0, what: `starts a step or more from where A's does` });
+  }
+  return problems;
+}
+
+/** The faults of `check` over each idea's walk, `place` giving each its fault. */
+function walkFaults(
+  song: TuneSweepSong,
+  read: (walk: Walk, other: Walk | undefined) => { chord: number; detail: string }[]
+): Place[] {
+  return song.tunes.flatMap((tune) => {
+    const walks = { A: walkOf(tune, 'A'), B: walkOf(tune, 'B') };
+    return (['A', 'B'] as const).flatMap((letter) => {
+      const walk = walks[letter];
+      if (!walk) return [];
+      return read(walk, letter === 'B' ? walks.A : undefined).map(({ chord, detail }) => ({
+        type: tune.type,
+        idea: letter,
+        chord,
+        detail,
+      }));
+    });
+  });
+}
+
+/** A fault for each problem of statement `j`, named by the note it is at. */
+const faultsFor = (walk: Walk, j: number, problems: readonly Problem[]) =>
+  problems.map(({ k, what }) => ({
+    chord: walk.statements[j].chord,
+    detail: `${walk.statements[j].notes[Math.min(k, walk.statements[j].notes.length - 1)].note} ${what}`,
+  }));
+
 /** The checks, each a song's faults in its own order. */
 const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
   slot: (song) => [
@@ -680,22 +967,38 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
       ];
     }),
 
-  core: (song) =>
-    ideasOf(song).flatMap(({ tune, letter, idea }) =>
-      allNotes(idea).flatMap((note) => {
-        const core = coreTones(tune.written.roles[note.chord], tune.written.key);
-        if (core.includes(pcOfHeight(note.height))) return [];
-        const chord = idea.chords[note.chord].name;
-        return [
-          {
-            type: tune.type,
-            idea: letter,
-            chord: note.chord,
-            detail: `${note.note} is none of ${chord}'s core tones`,
-          },
-        ];
-      })
-    ),
+  scale: (song) =>
+    ideasOf(song).flatMap(({ tune, letter, idea }) => {
+      const { roles, key } = tune.written;
+      const faults = (note: TuneSweepNote, what: string): Place => ({
+        type: tune.type,
+        idea: letter,
+        chord: note.chord,
+        detail: `${note.note} ${what}`,
+      });
+      const core = (note: TuneSweepNote) =>
+        coreTones(roles[note.chord], key).includes(pcOfHeight(note.height));
+      const body = idea.notes.flatMap((note) =>
+        scaleOf(tune, note.chord).includes(pcOfHeight(note.height))
+          ? []
+          : [faults(note, `is none of ${idea.chords[note.chord].name}'s step scale`)]
+      );
+      // The first note is a core tone, an own-figure B's excepted: it is a step over A's (§1.5).
+      const first = idea.notes[0];
+      const firstOff =
+        first && !(letter === 'B' && !idea.swap) && !core(first)
+          ? [
+              faults(
+                first,
+                `is the first note, none of ${idea.chords[first.chord].name}'s core tones`
+              ),
+            ]
+          : [];
+      const landings = [idea.landings.home, idea.landings.air].flatMap((note) =>
+        core(note) ? [] : [faults(note, `is none of ${idea.chords[note.chord].name}'s core tones`)]
+      );
+      return [...body, ...firstOff, ...landings];
+    }),
 
   grid: (song) =>
     ideasOf(song).flatMap(({ tune, letter, idea }) =>
@@ -719,76 +1022,116 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
     ),
 
   window: (song) =>
-    ideasOf(song).flatMap(({ tune, letter, idea }) => {
-      // The row's heights are already moved, so the window is read round the row's own first note (tuneWindow). Until
-      // Task 27 reads the one window round A's first note, each idea is read against its own.
-      const { low, high } = tuneWindow(allNotes(idea)[0].height);
-      return allNotes(idea).flatMap((note) => {
-        const h = note.height;
-        if (h >= low && h <= high) return [];
-        return [
-          {
-            type: tune.type,
-            idea: letter,
-            chord: note.chord,
-            detail: `${note.note} is outside the window`,
-          },
-        ];
+    song.tunes.flatMap((tune) => {
+      // The row's heights are already moved, so the one window is read round A's own first note and direction
+      // (tuneWindow): both ideas and both landings keep inside it, an own-figure A a headroom under its top.
+      const { A, B } = tune.ideas;
+      const { low, high } = tuneWindow(allNotes(A)[0].height, directionOf(A.kind));
+      return (['A', 'B'] as const).flatMap((letter) => {
+        const top = letter === 'A' && !B.swap ? high - TUNE_A_HEADROOM : high;
+        return allNotes(tune.ideas[letter]).flatMap((note) => {
+          if (note.height >= low && note.height <= top) return [];
+          const why =
+            note.height >= low && note.height <= high
+              ? 'is over the headroom an own-figure A keeps'
+              : 'is outside the window';
+          return [
+            { type: tune.type, idea: letter, chord: note.chord, detail: `${note.note} ${why}` },
+          ];
+        });
       });
     }),
 
   step: (song) =>
-    ideasOf(song).flatMap(({ tune, letter, idea }) => {
-      const { written } = tune;
-      const firstPhrase = firstPhraseOf(written);
-      const notes = idea.notes;
-      // A's later first-phrase chords start the figure again on a core tone: a start, not a move (Task 3).
-      const isStart = (note: TuneSweepNote, k: number) =>
-        k === 0 ||
-        (letter === 'A' && note.slot === 0 && note.chord >= 1 && note.chord < firstPhrase);
-      const moves = notes.map((note, k) =>
-        isStart(note, k)
-          ? undefined
-          : stepsBetween(
-              coreTones(written.roles[note.chord], written.key),
-              notes[k - 1].height,
-              note.height
-            )
-      );
-      return notes.flatMap((note, k) => {
-        const move = moves[k];
-        const before = moves[k - 1];
-        const wrong = [
-          move !== undefined && Math.abs(move) > 2 ? `is a move of ${move} rungs` : '',
-          move !== undefined &&
-          before !== undefined &&
-          Math.abs(before) === 2 &&
-          move !== -Math.sign(before)
-            ? `follows a move of ${before} with ${move}, not one back`
-            : '',
-        ].filter(Boolean);
-        return wrong.map((what) => ({
-          type: tune.type,
-          idea: letter,
-          chord: note.chord,
-          detail: `${note.note} ${what}`,
-        }));
+    walkFaults(song, (walk) =>
+      walk.statements.flatMap((statement, j) =>
+        faultsFor(
+          walk,
+          j,
+          allowingVariation(walk, j, statement.heights, (heights) => stepProblems(walk, j, heights))
+        )
+      )
+    ),
+
+  shape: (song) => [
+    ...walkFaults(song, (walk, a) => {
+      // A swapped B plays A's figure, so its moves are read against A's; any other idea's against its own first
+      // statement's, which is the figure itself.
+      const swapped = walk.idea.swap === true && a !== undefined;
+      const own = swapped ? a : walk;
+      const figure = movesOf(scaleOf(own.tune, own.statements[0].chord), own.statements[0].heights);
+      return walk.statements.flatMap((statement, j) => {
+        const counts = TUNE_CELLS[cellOf(walk, statement.chord)].length;
+        const half = statement.chord === walk.firstPhrase - 1;
+        const wrongCount = half
+          ? statement.notes.length > counts
+          : statement.notes.length !== counts;
+        const cut = wrongCount
+          ? [
+              {
+                chord: statement.chord,
+                detail: `${statement.notes[0].note} plays ${statement.notes.length} notes in a cell of ${counts}`,
+              },
+            ]
+          : [];
+        if (!swapped && j === 0) return cut;
+        const problems = allowingVariation(walk, j, statement.heights, (heights) =>
+          shapeProblems(walk, j, heights, figure, swapped ? a : undefined)
+        );
+        return [...cut, ...faultsFor(walk, j, problems)];
       });
     }),
+    ...song.tunes.flatMap((tune) => {
+      const { A, B } = tune.ideas;
+      if (!B.swap) return [];
+      const walks = { A: walkOf(tune, 'A'), B: walkOf(tune, 'B') };
+      const wrong = [
+        A.cells.busy !== B.cells.busy || A.cells.plain !== B.cells.plain
+          ? `B is the swap and its cells are not A's`
+          : '',
+        A.kind !== B.kind ? `B is the swap and its kind is ${B.kind}, not A's ${A.kind}` : '',
+        walks.A && walks.B && walks.A.first !== walks.B.first
+          ? `B is the swap and starts on ${B.notes[0].note}, not A's ${A.notes[0].note}`
+          : '',
+      ].filter(Boolean);
+      return wrong.map((detail) => ({ type: tune.type, idea: 'B' as const, detail }));
+    }),
+  ],
 
   peak: (song) =>
     song.tunes.flatMap((tune) => {
-      if (!Object.values(tune.forms).some((form) => /b/i.test(form))) return [];
-      const top = (idea: TuneSweepIdea) =>
-        Math.max(...allNotes(idea).map((note) => note.height));
-      if (top(tune.ideas.B) > top(tune.ideas.A)) return [];
-      return [
-        {
-          type: tune.type,
-          idea: 'A' as const,
-          detail: `the high point is in A (${tune.ideas.A.highest})`,
-        },
-      ];
+      const { A, B } = tune.ideas;
+      const top = (idea: TuneSweepIdea) => Math.max(...allNotes(idea).map((note) => note.height));
+      // A swapped B is A heard the other way round and holds no high point: only an own-figure B must be over A's.
+      const unheld =
+        !B.swap && Object.values(tune.forms).some((form) => /b/i.test(form)) && top(B) <= top(A)
+          ? [
+              {
+                type: tune.type,
+                idea: 'B' as const,
+                detail: `B's high point ${B.highest} is not over A's ${A.highest}${B.low ? ' (low)' : ''}`,
+              },
+            ]
+          : [];
+      // Each idea's highest note sounds in one statement: its high point is reached once.
+      const twice = (['A', 'B'] as const).flatMap((letter) => {
+        const walk = walkOf(tune, letter);
+        const idea = tune.ideas[letter];
+        if (!walk) return [];
+        const highest = top(idea);
+        const sounding = walk.statements.filter((s) => s.heights.includes(highest));
+        return sounding.length > 1
+          ? [
+              {
+                type: tune.type,
+                idea: letter,
+                chord: sounding[1].chord,
+                detail: `its highest note ${idea.highest} sounds in ${sounding.length} statements`,
+              },
+            ]
+          : [];
+      });
+      return [...unheld, ...twice];
     }),
 
   landing: (song) => [
@@ -853,13 +1196,15 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
 
   alike: (song) =>
     song.tunes.flatMap((tune, j) => {
-      const twin = song.tunes.slice(0, j).find((other) => other.ideas.A.cell === tune.ideas.A.cell);
+      const twin = song.tunes
+        .slice(0, j)
+        .find((other) => other.ideas.A.cells.busy === tune.ideas.A.cells.busy);
       return twin
         ? [
             {
               type: tune.type,
               idea: 'A' as const,
-              detail: `A's cell ${tune.ideas.A.cell} is the ${twin.type}'s too`,
+              detail: `A's busy cell ${tune.ideas.A.cells.busy} is the ${twin.type}'s too`,
             },
           ]
         : [];

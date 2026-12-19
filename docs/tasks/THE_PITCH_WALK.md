@@ -1661,7 +1661,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
 ### Phase 8: The sweep, the runs, the sheet, the docs
 
-- [ ] **Task 27: the sweep's checks rewritten; the grid pinned to none**
+- [x] **Task 27: the sweep's checks rewritten; the grid pinned to none**
 
   **Description:** `src/systems/tuneSweep.ts` (spec §1.9, "The checks"): the rows carry each idea's `cells`, `kind`,
   `swap`, `low` and `redraws`; `core` becomes `scale` (a written note none of its chord's step scale, or a first note
@@ -1681,26 +1681,50 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   neither.
 
   **Acceptance criteria:**
-  - [ ] On fixtures, each check fails for its reason and nothing else: `scale` (a note off the scale; a landing off the
+  - [x] On fixtures, each check fails for its reason and nothing else: `scale` (a note off the scale; a landing off the
         core tones), `step` (a skip not paid back; a leap inside a statement; a statement's first move the direction's
         way), `shape` (steps not the figure's; an inverted statement not mirrored; a swapped B whose halves are not A's
         traded; a last statement two notes off), `window` (a note over an own-figure A's headroom; a note under B's
         bottom), `peak` (an own B not over A; a high point in two statements) (§5.1).
-  - [ ] The checks come in the new order; `tuneChecks` on the new fixture lists none.
-  - [ ] The grid: none over the 121 worlds (or each failure named in Results with its strike or its question).
+  - [x] The checks come in the new order; `tuneChecks` on the new fixture lists none.
+  - [x] The grid: none over the 121 worlds (or each failure named in Results with its strike or its question). **Not
+        none:** 1,200 faults in 393 of 1,219 tunes, all `step`, `shape` and `peak`; each named in Results, "Task 27", with
+        its question for Gate W. The grid test pins those counts.
 
   **Mutants:** count `step` across the half close as a move (a statement start fails as a leap: the fixture's clean
   read fails); allow two notes off in `shape` (the two-off fixture passes: fails); read `window` from each idea's
   first note (the swapped-B fixture at A's bottom fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/tuneSweep.test.ts` passes, the grid test included (120 s budget as today).
+  - [x] `npx vitest run src/systems/tuneSweep.test.ts` passes, the grid test included (120 s budget as today).
 
   **Dependencies:** Task 26.
 
   **Files:** `src/systems/tuneSweep.ts`, `src/systems/tuneSweep.test.ts`
 
   **Estimated scope:** M (five checks and a fixture; one module)
+
+  **Done (2026-12-18), on `feature/pitch-walk`:** built with departures; **the grid is not none** (see Results, "Task 27").
+  `TUNE_CHECKS` is the eleven in the spec's order; the rows carry `cells`, `kind`, `swap`, `low` and `redraws` (`cell`,
+  the busy cell, is kept for the report until Task 28). `scale`, `window` (one window round A's first note and direction,
+  an own-figure A a headroom under the top), `step`, `shape` and `peak` are written as §1.9 words them; `slot`, `grid`,
+  `bars`, `landing`, `breath` and `alike` (on the busy cell) are as they were. The fixture tune is rewritten (A moved up
+  in `dotted` and `long-short-short`, B the swap; a second tune with `lilt` and an own-figure B in `walk`), with the
+  fixtures' section chords the default ones, which hold every note. RED first (27 of the 30 new tests failed before the
+  checks; 33 failed on the fixture alone). Readings the spec does not word, **for Crawford:** (1) an own-figure B's first
+  note, a step over A's, is exempt from "a first note is a core tone"; (2) in an inverted idea's second phrase a
+  statement's first move is a step *with* the direction (it is the figure mirrored), so `step` expects it so; (3) a start
+  that would sound a note a third time running is read as the note it was before the step the maker takes (rule 5); (4) a
+  statement's note count must be its cell's (the first phrase's last chord at most), and a swapped B's starts are A's give
+  or take that step; (5) the last statement of a body passes a check if one note of it moved one step either way makes it
+  clean, which is wider than "the variation" (it does not check which note or which way the variation went); (6) `peak`'s
+  one-statement clause counts body statements only and reads a landing as no statement. Mutants, each run and put back:
+  the start of a statement counted as a move from the note before (killed, several tests), two notes off allowed in `shape`
+  (killed, 1 test and the grid pin), `window` read from each idea's own first note (killed, 1 test and the grid pin), the
+  third-time exemption removed (killed, 1 test). The tune sweep's `scale`, `grid`, `window`, `bars`, `slot`, `landing`,
+  `breath` and `alike` hold at none over all 1,219 tunes. `npx vitest run src/systems/tuneSweep.test.ts` 110 of 110;
+  `npm run lint` 0 errors (the same 4 warnings); `npm run build:types` clean. The test file is not Prettier-clean, as it
+  was not before.
 
 - [ ] **Task 28: the sweep's tallies and words**
 
@@ -1988,3 +2012,41 @@ the keep ratio as read, every strike with its reason, and an "As shipped" line w
   (inside the run's noise). The idea's redraw loop (a third of B ideas redraw, 56 spend all twenty tries) is the rise.
 - **Not judged here:** whether 55 `low` and 1 `flat` are few enough; `TUNE_A_HEADROOM` and `TUNE_WINDOW.ahead` are his
   to strike at Gate W (risk table), and the numbers above are what he reads.
+
+**Task 27 (the checks as written; read 2026-12-18, on the uncommitted tree before the commit):** the grid is **not none**.
+Over the 121 grid worlds (1,219 tunes) `slot`, `scale`, `grid`, `bars`, `window`, `landing`, `breath` and `alike` list
+none. `step`, `shape` and `peak` list 1,200 faults in 393 tunes (32 %): `peak A` 82, `peak B` 140, `shape A` 10,
+`shape B` 479, `step A` 181, `step B` 1,308. Of the 489 `shape` faults 488 are "moves differ from the figure's" and one
+is the swapped-B start rule; the note-count rule lists none. None is a reading the checks make that the maker does not
+promise, as far as the dumps read (the one place the checks gave way, a third note running, is exempt, reading 3 in the
+Done line). Each class, with its question for Gate W (not struck here: they are the maker's rules and the spec's, and
+Task 27's Files are the sweep's):
+- **An own-figure B whose kind runs the other way from A's** (down under an up window, or up under a down one): 245 own
+  Bs cross A's direction, 206 of those tunes fail. B is drawn "inside the window less its chain's reach" for its own
+  kind, but the window is A's, `behind` is only 4 semitones, and a falling B needs five steps under its first note
+  (`figureWindow`'s `moved`). The forced first move is turned, then the figure is walked back inside: leaps of three
+  steps, a skip not paid back, a first move of two, the copies on the other chords not the figure. *Question:* does B's
+  kind take A's direction (B moved up or down only the way A goes), or does the window give B room on its own side (B's
+  own window, or `behind` wider)? Either changes spec §1.4 rule 4 or §1.5.
+- **A figure in `again` is drawn with a step less room at the bottom** (`figureWindow`'s `bottom + 1` step for `again`),
+  so its forced first move down is turned up in most `again` ideas: 96 of 250 tunes with an `again` A fail, 155 `step A`
+  first moves and their copies, and the swapped Bs that play them. The variation then lifts a note of a statement that
+  went up first (a skip of two and two back). *Question:* take the narrowing off the bottom for `again` (the chain
+  reaches upward only), or give A's first note more room under it? Task 23's code, spec §1.4 rule 5.
+- **An idea's highest note sounds in more than one statement** where the second half does not rise (`again`,
+  `inverted`): the first phrase's statements are each the figure, so its top sounds once a chord. 136 tunes fail
+  `peak` alone; `peak A` 82 and `peak B` 140 (the cases read were `again` and `inverted`, a few `up`). §1.4 says a falling idea's chain falls
+  so its top sounds once, and says the same of `again` through the variation, which can hold only where the plain cell
+  reaches the figure's top. *Question:* is the rule "once" meant for the idea as a whole (then `again` and `inverted` need
+  a lift or a one-statement first phrase) or only of the second half over the first? The check reads it whole.
+- **A copy turned by a window on a chord whose scale differs** (a sus, a borrowed chord): `shape A` 10 and a few `step`
+  faults. §1.4 draws the figure inside the window so no statement turns, "measured on the first chord's step scale"; a
+  chord with a scale that lacks the note under the start turns anyway. *Question:* strike (accept one turn on a
+  borrowed or sus chord, read by `shape`) or draw the figure inside the window on every chord's scale?
+- **A `low` own B** (the maker keeps a low B with its peak not over A's, by design): about 55 of 1,035 Bs in the 103-world
+  run, which probably sit inside the 140 `peak B` faults when the forms sing B; they are a class of their own, not a
+  fifth reading. *Question:* is a `low` B exempt from "not over A", or must the sweep count it apart from the rest?
+Leniency stated: a body's last statement passes `step` and `shape` if one note of it moved one step either way makes it
+clean, its first note included, so a bad start or a leap on the last chord can pass as "the variation" where one shifted
+note repairs it; a check of which note and which way would be tighter (Gate W, if he wants it). Task 29 reads these
+counts again after any strike.
