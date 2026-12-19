@@ -1820,7 +1820,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   once: APPROVE, no must fix; its one wrong line (the `peak` split: 37 tune-level `low` lines and 150 several-statement
   lines, not 119) is reworded.
 
-- [ ] **Task 30: the tune sheet rewritten**
+- [x] **Task 30: the tune sheet rewritten**
 
   **Description:** `docs/reference/TUNE_SHEET.md` (spec §1.9, "The sheet"): the words (the step scale, a step, a skip,
   a leap, a statement, the figure, the busy and plain cells, the kind, the swap, the variation, a reserved slot, the
@@ -1833,17 +1833,33 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   **Proof:** Read — human review against the code and the run. No test file.
 
   **Acceptance criteria:**
-  - [ ] No struck word, constant or rule remains; every constant in "The numbers" exists with the value shown; the
+  - [x] No struck word, constant or rule remains; every constant in "The numbers" exists with the value shown; the
         sweep example is a real block from the run (§1.9).
 
   **Verification:**
-  - [ ] Manual review; `npm run build:types`, `npm run lint` clean (docs only).
+  - [x] Manual review; `npm run build:types`, `npm run lint` clean (docs only).
 
   **Dependencies:** Task 29.
 
   **Files:** `docs/reference/TUNE_SHEET.md`
 
   **Estimated scope:** S (docs only; most of one page)
+
+  **Done (2026-12-19), on `feature/pitch-walk`:** `docs/reference/TUNE_SHEET.md` rewritten against the shipped code and
+  Task 29's run (`0a2619df`). The words (step scale, step, repeat, skip, leap, statement, figure, busy and plain cells,
+  direction, kind, shift, variation, swap, reserved slot, the tune's window), the cells table with a Notes column, the
+  numbers (the tune block as `constants/index.ts` holds it), the ten rules of §1.4 with B's own figure and the swap
+  (§1.5), what a chord must play of the tune (§1.6), the reading (§1.7), the counter-melody's rules 2 to 5 without the
+  between clauses, the sweep's headings, eleven checks and tallies, a Kryndara block copied verbatim from
+  `tune-sweep.md` lines 73 to 117, "Today's run" (1,862 faults, the five classes, not struck or ruled: Gate W's), the
+  Striking rows for every new constant and rule, and Gate W's links (character for character as Task 29 read them) with
+  the listen's verse links (Kryndara `section:5`, Vessport Null `section:3`, Halcyon Drift `section:5`, from the sweep's
+  section lines). No struck word remains (a case-insensitive grep finds no rung, climb, between note, `TUNE_BETWEEN_*`,
+  `TUNE_SPAN_MAX`, `TUNE_B_LIFT_RUNGS`, `stepRungs`, `nearestCore` or `rungsBetween`). The counter-melody's "0.4 % of
+  3,600 probed passes" figure is dropped, not re-measured. `npm run build:types` clean; `npm run lint` 0 errors (the
+  same 4 warnings); no test file (a Read task). task-reviewer once: APPROVE, no must fix; its one fix (a line over the
+  file's wrap) is rewrapped, so it was not run a second time. Its other nit, `constants/index.ts`'s comments still
+  cite the old rule numbers (4, 8, 9 for 6, 9, 10), is code and left for a later task.
 
 - [ ] **Task 31: MELODY_SYSTEM.md, HARMONY_SYSTEM.md, roadmap 104, plan.md**
 
