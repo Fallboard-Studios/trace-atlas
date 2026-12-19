@@ -27,7 +27,7 @@ import {
   framesOf,
   heightOf,
   stepsBetween,
-  windowAround,
+  tuneWindow,
 } from '../engine/tuneMaker';
 import type { Idea, Tune, TuneNote } from '../engine/tuneMaker';
 import { DEFAULT_NOTE_OCTAVE, TUNE_HALF_CLOSE_SLOTS, TUNE_SLOTS_PER_CHORD } from '../constants';
@@ -720,8 +720,9 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
 
   window: (song) =>
     ideasOf(song).flatMap(({ tune, letter, idea }) => {
-      // The row's heights are already moved, so the window is read round the row's own first note (windowAround).
-      const { low, high } = windowAround(allNotes(idea)[0].height);
+      // The row's heights are already moved, so the window is read round the row's own first note (tuneWindow). Until
+      // Task 27 reads the one window round A's first note, each idea is read against its own.
+      const { low, high } = tuneWindow(allNotes(idea)[0].height);
       return allNotes(idea).flatMap((note) => {
         const h = note.height;
         if (h >= low && h <= high) return [];

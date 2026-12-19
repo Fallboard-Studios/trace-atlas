@@ -414,17 +414,17 @@ describe('Task 15: the checks on paper', () => {
   });
 
   it("window: a note under the idea's window, read from its own first note", () => {
-    // A's home landing G4 dropped to G2: 9 semitones past the window's 7 under E4.
+    // A's home landing G4 dropped to G2: 14 semitones past the window's 4 under E4.
     const song = twin((s) => Object.assign(s.tunes[0].ideas.A.landings.home, heard('G', 2, 7)));
     expect(checksOf(tuneChecks(song))).toEqual(['window']);
-    // B's window is its own: C6 is 12 over B's C5 and inside, though 20 over A's E4.
+    // B's window is its own (until Task 27): C6 is 12 over B's C5 and inside, though 20 over A's E4.
     expect(checksOf(tuneChecks(fixtureSong()))).toEqual([]);
   });
 
   it('window: a note one semitone over the window fails, one on its edge does not', () => {
-    // B's first note C5 (60): its window runs to C6 (72), which it reaches; C#6 would pass it. A landing is not a move.
-    const edge = twin((s) => Object.assign(s.tunes[0].ideas.B.landings.air, heard('C', 6, 0)));
-    const over = twin((s) => Object.assign(s.tunes[0].ideas.B.landings.air, { height: 73 }));
+    // B's first note C5 (60): its window runs to D#6 (75), which it reaches; E6 would pass it. A landing is not a move.
+    const edge = twin((s) => Object.assign(s.tunes[0].ideas.B.landings.air, heard('D#', 6, 3)));
+    const over = twin((s) => Object.assign(s.tunes[0].ideas.B.landings.air, { height: 76 }));
     expect(checksOf(tuneChecks(edge))).toEqual(['core']);
     expect(checksOf(tuneChecks(over))).toEqual(['core', 'window']);
   });
@@ -556,7 +556,12 @@ describe('Task 15: the checks on paper', () => {
     // two more (-200:160's song 3 chorus, 40:-160's song 2 bridge: four `step`), and 40:0's one is gone.
     // Pitch walk Task 17: every tune changed (the between draws left the idea's stream) and these counts did not move,
     // checked on `HEAD` and after; Task 27 rewrites the checks and pins this grid to none.
-    it('the opener and setlist of the 121 grid worlds fail none of the other six; step and window only in B, as found', () => {
+    // Pitch walk Task 20 (the one window, 4 behind and 15 ahead, A keeping 2 under the top): the counts moved. `window B`
+    // is the check as it still reads, each idea round its own first note: B starts above A, so a note of B under its own
+    // first less 4 fails (not a rule of the one window, which Task 27 reads round A's first). `peak A` is a B left
+    // under A where the first rung over A's peak is over the window's top (the fix-up never leaves the window; Task 25
+    // strikes it for a redraw); `step` is a move the narrower window turned (Task 21 draws the figure inside it).
+    it('the opener and setlist of the 121 grid worlds fail none of the other five; peak, step and window as found', () => {
       const faults = SIM_SEED_COORDS.flatMap(({ x, y }) =>
         tuneSweepWorld(`${x}:${y}`).songs.flatMap((song) => tuneChecks(song))
       );
@@ -565,7 +570,7 @@ describe('Task 15: the checks on paper', () => {
         const key = `${fault.check} ${fault.idea}`;
         counts[key] = (counts[key] ?? 0) + 1;
       }
-      expect(counts).toEqual({ 'step B': 88, 'window B': 87 });
+      expect(counts).toEqual({ 'peak A': 34, 'step A': 1, 'step B': 228, 'window B': 2121 });
     }, 120_000);
   });
 });

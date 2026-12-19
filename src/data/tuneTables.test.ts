@@ -93,8 +93,8 @@ describe('the tune numbers', () => {
   });
 
   it('the window reaches both ways and the landing leaves half a chord to breathe', () => {
-    expect(TUNE_WINDOW.under).toBeGreaterThan(0);
-    expect(TUNE_WINDOW.over).toBeGreaterThan(0);
+    expect(TUNE_WINDOW.behind).toBeGreaterThan(0);
+    expect(TUNE_WINDOW.ahead).toBeGreaterThan(0);
     expect(TUNE_LANDING_SLOTS * 2).toBe(TUNE_SLOTS_PER_CHORD);
   });
 });

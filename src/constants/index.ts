@@ -331,11 +331,11 @@ export const TUNE_MOVE_ODDS = {
   figure: [0.3, 0.2, 0.3, 0.1, 0.1],
   climb: [0.15, 0.15, 0.5, 0.05, 0.15],
 } as const;
-/** The window (§1.4, rule 6): no note more than `under` semitones under an idea's first note or `over` over it. */
-export const TUNE_WINDOW = { under: 7, over: 12 } as const;
-/** The tune's window (§1.4; Crawford's, at Gate T, 2026-12-13): no note of A or B, landings included, more than
- *  TUNE_WINDOW.under semitones under A's first note, nor over that lowest height plus this, two octaves. */
-export const TUNE_SPAN_MAX = 24;
+/** The tune's one window (§1.4, rule 4; Crawford's, Q8): nineteen semitones, `behind` from A's first note against A's
+ *  direction and `ahead` its way. Both ideas and both landings keep inside it. */
+export const TUNE_WINDOW = { behind: 4, ahead: 15 } as const;
+/** An own-figure A keeps this many semitones under the window's top (§1.4, rule 4), so B has room to be the high point. */
+export const TUNE_A_HEADROOM = 2;
 /** The octaves a singer sings its tune in (§1.6; Crawford's, at Gate T, 2026-12-13), C3 to B6 both in, whatever its
  *  own Octave Min and Max. */
 export const TUNE_OCTAVES = [3, 6] as const;

@@ -18,6 +18,7 @@ import {
   toneAt,
   tuneCells,
   tuneNeeds,
+  tuneWindow,
   writeIdea,
   writeTune,
 } from './tuneMaker';
@@ -30,7 +31,7 @@ import {
   TUNE_HALF_CLOSE_SLOTS,
   TUNE_OCTAVES,
   TUNE_SLOTS_PER_CHORD,
-  TUNE_SPAN_MAX,
+  TUNE_A_HEADROOM,
   TUNE_WINDOW,
 } from '../constants';
 import { OCTAVE_REGISTERS } from '../data/octaveRegisters';
@@ -526,8 +527,8 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
       const frames = framesOf(c.w);
       const h = notes.map((n) => heightIn(n, frames));
       for (const x of h) {
-        expect(x).toBeGreaterThanOrEqual(h[0] - TUNE_WINDOW.under);
-        expect(x).toBeLessThanOrEqual(h[0] + TUNE_WINDOW.over);
+        expect(x).toBeGreaterThanOrEqual(h[0] - TUNE_WINDOW.behind);
+        expect(x).toBeLessThanOrEqual(h[0] + TUNE_WINDOW.ahead - TUNE_A_HEADROOM);
       }
       let last: number | undefined;
       for (let i = 1; i < notes.length; i++) {
@@ -576,7 +577,9 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
       }
     }
     expect(repeats).toBeGreaterThan(0);
-    expect(exact / repeats).toBeGreaterThan(0.9);
+    // The window is nineteen semitones, four behind the first note: a copy it turns is more often than it was in the
+    // old twenty-four (Task 21 draws the figure inside the window less its reach, which takes the turns away).
+    expect(exact / repeats).toBeGreaterThan(0.75);
   });
 
   it('the half close: a note that would start in the last four slots is gone, one that would run in is cut short', () => {
@@ -674,8 +677,8 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
     const notes = ideaBody(w, 'walk', alea('from'), 12);
     expect(heightIn(notes[0], frames)).toBe(12);
     for (const n of notes) {
-      expect(heightIn(n, frames)).toBeGreaterThanOrEqual(12 - TUNE_WINDOW.under);
-      expect(heightIn(n, frames)).toBeLessThanOrEqual(12 + TUNE_WINDOW.over);
+      expect(heightIn(n, frames)).toBeGreaterThanOrEqual(12 - TUNE_WINDOW.behind);
+      expect(heightIn(n, frames)).toBeLessThanOrEqual(12 + TUNE_WINDOW.ahead - TUNE_A_HEADROOM);
     }
   });
 });
@@ -714,9 +717,9 @@ describe('Task 4: landingsOf, rule 8', () => {
     expect(homeIn('V I', 6, 0).home).toBe(C);
     expect(homeIn('V I', D, 0).home).toBe(C);
     expect(homeIn('V I', -5, 0).home).toBe(C);
-    // From -7 the C at -12 is nearer, but under the window: the C at 0 is taken.
+    // From -7 the C at -12 is nearer, but under the window (4 under the first note): the C at 0 is taken.
     expect(homeIn('V I', -7, 0).home).toBe(C);
-    expect(homeIn('V I', -7, -7).home).toBe(-12);
+    expect(homeIn('V I', -7, -8).home).toBe(-12);
   });
 
   it('the landing in the air is the nearer of the first colour and the fifth, never home', () => {
@@ -739,9 +742,10 @@ describe('Task 4: landingsOf, rule 8', () => {
 
   it('on a tie the landing in the air takes the lower of the first colour and the fifth', () => {
     // … bVI in C is Ab, Eb, C, G: home is its third (C), the colour G and the fifth Eb are four apart, so a note
-    // before can sit midway. From F (5): Eb at 3 and G at 7, Eb the lower. From B (-1): G at -5 and Eb at 3, G the lower.
+    // before can sit midway. From F (5): Eb at 3 and G at 7, Eb the lower. From B (-1): G at -5 and Eb at 3, G the lower
+    // (the window's first note is B itself, so the G at -5, four under it, is inside).
     expect(homeIn('I bVI', F, 0).air).toBe(3);
-    expect(homeIn('I bVI', -1, 0).air).toBe(-5);
+    expect(homeIn('I bVI', -1, -1).air).toBe(-5);
   });
 
   it('each landing is one note of 8 slots on slot 0 of the last chord, inside the window', () => {
@@ -755,8 +759,8 @@ describe('Task 4: landingsOf, rule 8', () => {
           expect(note.chord).toBe(roles.split(' ').length - 1);
           expect(note.slot).toBe(0);
           expect(note.slots).toBe(8);
-          expect(h).toBeGreaterThanOrEqual(-TUNE_WINDOW.under);
-          expect(h).toBeLessThanOrEqual(TUNE_WINDOW.over);
+          expect(h).toBeGreaterThanOrEqual(-TUNE_WINDOW.behind);
+          expect(h).toBeLessThanOrEqual(TUNE_WINDOW.ahead - TUNE_A_HEADROOM);
         }
       }
     }
@@ -886,11 +890,9 @@ describe('Task 6: B, and writeTune', () => {
     [...idea.notes, idea.landing.home, idea.landing.air];
   const peakOf = (idea: Idea, frames: readonly (readonly number[])[]) =>
     Math.max(...notesWithTone(idea).map((n) => heightIn(n, frames)));
-  /** The tune's window B is written in: TUNE_WINDOW.under under A's first note, TUNE_SPAN_MAX wide. */
-  const capOf = (tune: Tune, frames: readonly (readonly number[])[]) => {
-    const low = heightIn(tune.A.notes[0], frames) - TUNE_WINDOW.under;
-    return { low, high: low + TUNE_SPAN_MAX };
-  };
+  /** The tune's window B is written in: the one window round A's first note. */
+  const capOf = (tune: Tune, frames: readonly (readonly number[])[]) =>
+    tuneWindow(heightIn(tune.A.notes[0], frames));
 
   it('one progression and stream twice give one tune; another stream another', () => {
     expect(writeTune(W4, 'x:song:opener:tune:chorus')).toEqual(
@@ -920,7 +922,8 @@ describe('Task 6: B, and writeTune', () => {
     }
   });
 
-  it('B is two rungs over A on the first chord, and holds the tune high point, in each of 500 seeds', () => {
+  it('B is two rungs over A on the first chord, and holds the tune high point where the window has room, in each of 500 seeds', () => {
+    let kept = 0;
     tuneStreams.forEach((stream, i) => {
       const w = tuneWritten(i);
       const cores = coresOf(w);
@@ -932,8 +935,17 @@ describe('Task 6: B, and writeTune', () => {
       // The first note is the lift, unless it was the note moved up to the high point.
       if (bFirst !== lift) expect(bFirst).toBe(peakOf(tune.B, frames));
       expect(heightIn(raw.notes[0], frames)).toBe(lift);
-      expect(peakOf(tune.B, frames)).toBeGreaterThan(peakOf(tune.A, frames));
+      if (peakOf(tune.B, frames) > peakOf(tune.A, frames)) return;
+      // Not over A: the rung over A's peak would have left the one window, so B stays as it was drawn.
+      expect(tune.B).toEqual(raw);
+      const aPeak = peakOf(tune.A, frames);
+      const heights = raw.notes.map((n) => heightIn(n, frames));
+      const top = raw.notes[heights.indexOf(Math.max(...heights))];
+      expect(stepDegrees(cores[top.chord], aPeak, 1)).toBeGreaterThan(capOf(tune, frames).high);
+      kept++;
     });
+    // The fix-up fits the window in nearly every seed, and never leaves it.
+    expect(kept).toBeLessThan(tuneStreams.length / 10);
   });
 
   it('where B is drawn under A, its highest body note moves to the first rung over A peak, and nothing else moves', () => {
@@ -950,6 +962,13 @@ describe('Task 6: B, and writeTune', () => {
         expect(tune.B).toEqual(raw);
         return;
       }
+      const heights0 = raw.notes.map((n) => heightIn(n, frames));
+      const top0 = raw.notes[heights0.indexOf(Math.max(...heights0))];
+      // A rung over A's peak outside the one window is not taken: B is left as drawn (the sweep's peak check lists it).
+      if (stepDegrees(cores[top0.chord], aPeak, 1) > capOf(tune, frames).high) {
+        expect(tune.B).toEqual(raw);
+        return;
+      }
       found++;
       const heights = raw.notes.map((n) => (n.tone ? heightIn(n, frames) : -Infinity));
       const top = heights.indexOf(Math.max(...heights));
@@ -962,17 +981,16 @@ describe('Task 6: B, and writeTune', () => {
     expect(found).toBeGreaterThan(0);
   });
 
-  it('every note of the tune, landings included, sits in its window: from TUNE_WINDOW.under under A first note, TUNE_SPAN_MAX wide, in each of 500 seeds', () => {
+  it('every note of the tune, landings included, sits in its window: TUNE_WINDOW.behind under A first note to TUNE_WINDOW.ahead over it, in each of 500 seeds', () => {
     const out: string[] = [];
     tuneStreams.forEach((stream, i) => {
       const w = tuneWritten(i);
       const frames = framesOf(w);
       const tune = writeTune(w, stream);
-      const low = heightIn(tune.A.notes[0], frames) - TUNE_WINDOW.under;
+      const { low, high } = tuneWindow(heightIn(tune.A.notes[0], frames));
       for (const n of [...notesWithTone(tune.A), ...notesWithTone(tune.B)]) {
         const h = heightIn(n, frames);
-        if (h < low || h > low + TUNE_SPAN_MAX)
-          out.push(`${stream}: ${h} outside ${low} to ${low + TUNE_SPAN_MAX}`);
+        if (h < low || h > high) out.push(`${stream}: ${h} outside ${low} to ${high}`);
       }
     });
     expect(out).toEqual([]);
@@ -1310,7 +1328,7 @@ describe('Task 10: tuneBar, in a singer octave', () => {
     tuneBar(walk, 'A', sectionOf(W2), { chord: 0, bar: 0, hold: 1 }, { range })[0].octave;
 
   it('in a range of 2 to 4, a tune whose first note would sit in octave 4 with notes above the range sits an octave lower', () => {
-    // The window runs from 7 under C (octave -1 of the tune) to 12 over it (octave 1): three octaves.
+    // The window runs from 4 under C (octave -1 of the tune) to 15 over it (octave 1): three octaves.
     expect(firstOctave([3, 5])).toBe(4);
     expect(firstOctave([2, 4])).toBe(3);
   });
@@ -1384,22 +1402,21 @@ describe('Task 10: tuneBar, in a singer octave', () => {
       }
     }, 30_000);
 
-    /** A tune on paper as octaves: A first note's, the window of A and B together, and every note's (both
-     *  landings of each idea). */
+    /** A tune on paper as octaves: A first note's, the tune's one window, and every note's (both landings of each
+     *  idea). */
     const paperOf = (w: Written, tune: Tune) => {
       const frames = framesOf(w);
-      const firsts = [tune.A, tune.B].map((idea) =>
-        heightIn(idea.notes[0] ?? idea.landing.home, frames)
-      );
+      const aFirst = heightIn(tune.A.notes[0] ?? tune.A.landing.home, frames);
+      const window = tuneWindow(aFirst);
       const notes = [tune.A, tune.B].flatMap((idea) =>
         [...idea.notes, idea.landing.home, idea.landing.air].map((n) =>
           Math.floor(heightIn(n, frames) / 12)
         )
       );
       return {
-        aFirst: Math.floor(firsts[0] / 12),
-        low: Math.floor((Math.min(...firsts) - TUNE_WINDOW.under) / 12),
-        high: Math.floor((Math.max(...firsts) + TUNE_WINDOW.over) / 12),
+        aFirst: Math.floor(aFirst / 12),
+        low: Math.floor(window.low / 12),
+        high: Math.floor(window.high / 12),
         notes,
       };
     };
@@ -1409,7 +1426,7 @@ describe('Task 10: tuneBar, in a singer octave', () => {
       return Math.max(...notes) - Math.min(...notes) <= range[1] - range[0];
     };
 
-    it('A first note is in the octave nearest 4 that keeps the window of A and B together inside the range', () => {
+    it('A first note is in the octave nearest 4 that keeps the one window inside the range', () => {
       let windowHeld = 0;
       for (const { w, tune, section } of cases) {
         const paper = paperOf(w, tune);
@@ -1430,9 +1447,14 @@ describe('Task 10: tuneBar, in a singer octave', () => {
 
     it('where no octave holds the window, the one that leaves the fewest notes outside, then A first note nearest 4', () => {
       let fallbacks = 0;
+      // The seeded ranges are three octaves and hold any window of nineteen semitones; these two do not.
+      const narrow = [
+        [3, 4],
+        [5, 6],
+      ] as const;
       for (const { w, tune, section } of cases) {
         const paper = paperOf(w, tune);
-        for (const range of ranges) {
+        for (const range of narrow) {
           const octaves = [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
           const shifted = (octave: number) => octave - paper.aFirst;
           const windowFits = octaves.some(
@@ -1448,7 +1470,9 @@ describe('Task 10: tuneBar, in a singer octave', () => {
               ? o
               : best
           );
-          expect(Math.floor(pitches(tune, 'A', section, range)[0] / 12)).toBe(want);
+          // A first note itself may lie outside a range this narrow, and is then folded in.
+          const folded = Math.min(range[1], Math.max(range[0], want));
+          expect(Math.floor(pitches(tune, 'A', section, range)[0] / 12)).toBe(folded);
         }
       }
       expect(fallbacks).toBeGreaterThan(0);
@@ -1843,8 +1867,7 @@ describe('Task 12: relanded', () => {
     for (let seed = 0; seed < 100; seed++) {
       const tune = writeTune(w, `swap:${seed}`);
       const again = relanded(tune, ended);
-      const low = heightIn(tune.A.notes[0], frames) - TUNE_WINDOW.under;
-      const caps = { A: undefined, B: { low, high: low + TUNE_SPAN_MAX } };
+      const caps = { A: undefined, B: tuneWindow(heightIn(tune.A.notes[0], frames)) };
       expect(again.family).toBe(tune.family);
       for (const idea of ['A', 'B'] as const) {
         const { notes } = tune[idea];
@@ -2333,10 +2356,11 @@ describe('Task 68: counterBar, the counter-melody in bars', () => {
       passOf(tune, letter, sec, 1, range, ceiling).flat();
 
     it('is the tune’s octave as its singer sings it where the main singer’s ceiling holds it, whatever its own range would choose', () => {
-      // The tune's range [4, 6] holds its three-octave window on one shift, the one that puts its first note (octave 1 on
-      // paper) in octave 5. The counter-melody takes that shift, not the one a wide range of its own would choose.
+      // The tune's range [4, 6] holds its window (4 under the first note to 15 over: octaves 1 and 2 on paper) on one
+      // shift, the one that puts its first note (octave 1 on paper) in octave 4. The counter-melody takes that shift,
+      // not the one a wide range of its own would choose.
       const tuneFirst = tuneBar(moving, 'A', section, { chord: 0, bar: 0, hold: 1 }, { range: [4, 6] })[0].octave;
-      expect(tuneFirst).toBe(5);
+      expect(tuneFirst).toBe(4);
       const paper = counterOf(moving.A, 'home', W2);
       const events = sound(moving, 'A', section, [4, 6], 9);
       // a note that would sit under the range's floor (octave 4) jumps up an octave, out of the bass
@@ -2692,5 +2716,92 @@ describe('Pitch walk Task 19: the fields and the reader branch struck', () => {
       // Two calm changes in all: a position past them is the end.
       expect(lengths(-9)).toEqual(lengths(-2));
     });
+  });
+});
+
+describe('Pitch walk Task 20: the one window', () => {
+  const seeds = Array.from({ length: 500 }, (_, i) => i);
+  const tuneOf = (seed: number) => {
+    const w = written(KEYS[seed % 12], SWEEP_ROLES[seed % 3]);
+    return { w, frames: framesOf(w), tune: writeTune(w, `one-window:${seed}`) };
+  };
+  const heightsOf = (idea: Idea, frames: readonly (readonly number[])[]) =>
+    sounded(idea).map((note) => heightIn(note, frames));
+
+  it('the window is nineteen semitones, four behind and fifteen ahead, and A keeps two under the top', () => {
+    expect(TUNE_WINDOW).toEqual({ behind: 4, ahead: 15 });
+    expect(TUNE_A_HEADROOM).toBe(2);
+  });
+
+  it('tuneWindow is behind against the direction and ahead its way: up 4 under to 15 over, down 15 under to 4 over', () => {
+    expect(tuneWindow(40, 'up')).toEqual({ low: 36, high: 55 });
+    expect(tuneWindow(40, 'down')).toEqual({ low: 25, high: 44 });
+    expect(tuneWindow(40)).toEqual(tuneWindow(40, 'up'));
+  });
+
+  it('no note of A, of B or of any landing is under A first note less 4 or over it plus 15, in each of 500 seeds', () => {
+    const out: string[] = [];
+    for (const seed of seeds) {
+      const { frames, tune } = tuneOf(seed);
+      const first = heightIn(tune.A.notes[0], frames);
+      for (const [letter, idea] of [['A', tune.A], ['B', tune.B]] as const) {
+        for (const h of heightsOf(idea, frames)) {
+          if (h < first - 4 || h > first + 15) out.push(`${seed} ${letter}: ${h - first}`);
+        }
+      }
+    }
+    expect(out).toEqual([]);
+  });
+
+  it('A keeps the headroom: no note of A, its landings included, is over its first note plus 13', () => {
+    const out: string[] = [];
+    for (const seed of seeds) {
+      const { frames, tune } = tuneOf(seed);
+      const first = heightIn(tune.A.notes[0], frames);
+      for (const h of heightsOf(tune.A, frames)) if (h > first + 13) out.push(`${seed}: ${h - first}`);
+    }
+    expect(out).toEqual([]);
+  });
+
+  it('B may use the top: some B in 500 seeds sounds over A first note plus 13', () => {
+    const over = seeds.filter((seed) => {
+      const { frames, tune } = tuneOf(seed);
+      const first = heightIn(tune.A.notes[0], frames);
+      return heightsOf(tune.B, frames).some((h) => h > first + 13);
+    });
+    expect(over.length).toBeGreaterThan(0);
+  });
+
+  it('a window handed to writeIdea overrides the window round the first note: the idea and its landings keep inside it', () => {
+    const w = written('C', 'I vi7 IV V');
+    const frames = framesOf(w);
+    for (const seed of seeds.slice(0, 100)) {
+      const window = tuneWindow(0, 'up');
+      const idea = writeIdea(w, 'walk', alea(`handed:${seed}`), 4, true, window);
+      for (const h of heightsOf(idea, frames)) {
+        expect(h).toBeGreaterThanOrEqual(window.low);
+        expect(h).toBeLessThanOrEqual(window.high);
+      }
+    }
+  });
+
+  it('relanded lands both ideas inside the one window: A its own, B the tune’s', () => {
+    const w = written('C', 'I vi7 IV V');
+    const ended = written('C', 'I vi7 IV I');
+    const frames = framesOf(ended);
+    for (const seed of seeds.slice(0, 100)) {
+      const again = relanded(writeTune(w, `reland-window:${seed}`), ended);
+      const first = heightIn(again.A.notes[0], frames);
+      const window = tuneWindow(first, 'up');
+      for (const idea of [again.A, again.B]) {
+        for (const note of [idea.landing.home, idea.landing.air]) {
+          expect(heightIn(note, frames)).toBeGreaterThanOrEqual(window.low);
+          expect(heightIn(note, frames)).toBeLessThanOrEqual(window.high);
+        }
+      }
+      for (const note of [again.A.landing.home, again.A.landing.air]) {
+        expect(heightIn(note, frames)).toBeLessThanOrEqual(first + 13);
+      }
+    }
   });
 });

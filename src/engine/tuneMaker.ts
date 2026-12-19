@@ -11,6 +11,7 @@ import alea from 'alea';
 import { concrete, pick } from './chordWalk';
 import { chordTones, frontPcs, mod12, passingScale, pitchClass, TAKEN_OUT } from './harmonySystem';
 import {
+  TUNE_A_HEADROOM,
   TUNE_B_LIFT_RUNGS,
   TUNE_COUNTER_UNDER_MIN,
   TUNE_HALF_CLOSE_SLOTS,
@@ -18,7 +19,6 @@ import {
   TUNE_MOVE_ODDS,
   TUNE_REDRAWS_MAX,
   TUNE_SLOTS_PER_CHORD,
-  TUNE_SPAN_MAX,
   TUNE_SPAN_MIN,
   TUNE_START_ODDS,
   TUNE_WINDOW,
@@ -227,22 +227,26 @@ export interface TuneWindow {
   high: number;
 }
 
-/** The window B is written in, round A's first note `aFirst` (spec §1.4): from TUNE_WINDOW.under under it, TUNE_SPAN_MAX
- *  wide. Not `tuneWindowOf`, the window a finished tune holds, which a singer's range must fit. */
-function tuneWindow(aFirst: number): TuneWindow {
-  const low = aFirst - TUNE_WINDOW.under;
-  return { low, high: low + TUNE_SPAN_MAX };
+/** The way an idea goes, which sets the side of the window it has room on: up (the first kind of idea, until Task 23
+ *  gives an idea a kind) or down. */
+export type TuneDirection = 'up' | 'down';
+
+/**
+ * The tune's one window round A's first note `aFirst` (spec §1.4, rule 4): nineteen semitones, TUNE_WINDOW.behind
+ * against `direction` and TUNE_WINDOW.ahead its way. A, B and both landings keep inside it. Not `tuneWindowOf`, which
+ * reads it off a finished tune.
+ */
+export function tuneWindow(aFirst: number, direction: TuneDirection = 'up'): TuneWindow {
+  return direction === 'up'
+    ? { low: aFirst - TUNE_WINDOW.behind, high: aFirst + TUNE_WINDOW.ahead }
+    : { low: aFirst - TUNE_WINDOW.ahead, high: aFirst + TUNE_WINDOW.behind };
 }
 
-/** The window round a first note at height `first` (rule 6): from TUNE_WINDOW.under under it to TUNE_WINDOW.over over it. */
-export function windowAround(first: number): TuneWindow {
-  return { low: first - TUNE_WINDOW.under, high: first + TUNE_WINDOW.over };
-}
-
-/** Rule 6's window round an idea's first note, cut to the tune's window `cap` where one is handed in (B's). */
-function ideaWindow(first: number, cap?: TuneWindow): TuneWindow {
-  const { low, high } = windowAround(first);
-  return cap ? { low: Math.max(low, cap.low), high: Math.min(high, cap.high) } : { low, high };
+/** The window an own-figure A is written in, round its own first note: the tune's, less TUNE_A_HEADROOM at the top
+ *  (spec §1.4, rule 4), so B has room over it. */
+function headroomWindow(first: number): TuneWindow {
+  const { low, high } = tuneWindow(first);
+  return { low, high: high - TUNE_A_HEADROOM };
 }
 
 /** The list a note's height is read on, a chord at a time: `frames[note.chord]`, the chord's step scale. */
@@ -251,18 +255,12 @@ export function framesOf(written: Written): number[][] {
 }
 
 /**
- * The tune's whole window on `frames`: from TUNE_WINDOW.under under the lower of its two ideas' first notes to
- * TUNE_WINDOW.over over the higher (the window a singer's range must hold, tuneBars's octaveShift).
+ * The tune's one window on `frames` (spec §1.4, rule 4): round A's first note, nineteen semitones (tuneWindow). The
+ * window a singer's range must hold, tuneBars's octaveShift.
  */
 export function tuneWindowOf(tune: Tune, frames: readonly (readonly number[])[]): TuneWindow {
-  const firsts = [tune.A, tune.B].map((idea) => {
-    const note = idea.notes[0] ?? idea.landing.home;
-    return heightOf(note, frames[note.chord]);
-  });
-  return {
-    low: Math.min(...firsts) - TUNE_WINDOW.under,
-    high: Math.max(...firsts) + TUNE_WINDOW.over,
-  };
+  const note = tune.A.notes[0] ?? tune.A.landing.home;
+  return tuneWindow(heightOf(note, frames[note.chord]));
 }
 
 /**
@@ -277,8 +275,8 @@ export function tuneWindowOf(tune: Tune, frames: readonly (readonly number[])[])
  * 4. The first phrase's last chord is quiet for its last TUNE_HALF_CLOSE_SLOTS: a note that would start there is
  *    dropped and one that would run in is cut short. Its draws are taken all the same.
  * 5. The second phrase's chords play the cell on TUNE_MOVE_ODDS.climb, every note a move.
- * 6. No note leaves TUNE_WINDOW round the first note, cut to `cap` (B's: the tune's window, so the tune spans no more
- *    than TUNE_SPAN_MAX): a move that would goes the other way.
+ * 6. No note leaves `window`, the tune's one window (B's, handed in), or where none is handed in (A's) the window round
+ *    the first note less TUNE_A_HEADROOM at its top (headroomWindow): a move that would goes the other way.
  *
  * After a move of two rungs the next move is one back, with no draw taken; a move that would sound a rung a third
  * time running is one rung up (Claude's reading, the plan's Task 3), and so is a later figure's start. Across a chord
@@ -292,7 +290,7 @@ export function ideaBody(
   rand: () => number,
   from?: number,
   climbs = false,
-  cap?: TuneWindow
+  window?: TuneWindow
 ): TuneNote[] {
   const cores = coresOf(written);
   const frames = framesOf(written);
@@ -303,7 +301,7 @@ export function ideaBody(
   const starts = lengths.map((_, i) => lengths.slice(0, i).reduce((a, b) => a + b, 0));
 
   const first = from ?? cores[0][START_PLACES[oddsIndex(TUNE_START_ODDS, rand())]];
-  const { low, high } = ideaWindow(first, cap);
+  const { low, high } = window ?? headroomWindow(first);
   const inside = (h: number) => h >= low && h <= high;
   const placed: Placed[] = [];
 
@@ -401,8 +399,8 @@ export function ideaBody(
 // ========================================
 
 /** The height of pitch class `pc` nearest `before` inside [low, high], the lower on a tie; where the nearest is
- *  outside, the next nearest. A window is twelve semitones wide or more (A's nineteen; B's cut to the tune's window
- *  keeps at least that, B starting no more than two rungs over A), so some octave always fits. */
+ *  outside, the next nearest. A window is twelve semitones wide or more (the tune's nineteen; A's seventeen), so some
+ *  octave always fits. */
 function octaveNear(pc: number, before: number, low: number, high: number): number {
   const under = pc + 12 * Math.floor((before - pc) / 12);
   const heights = [-2, -1, 0, 1, 2].map((k) => under + 12 * k);
@@ -420,19 +418,19 @@ function octaveNear(pc: number, before: number, low: number, high: number): numb
  * - In the air: the chord's first colour or its fifth, whichever is nearer `before` (the lower on a tie); never the
  *   note home takes, so where home is the fifth, the first colour.
  *
- * Each in the octave nearest `before`, at or under it on a tie, inside the window (cut to `cap`, as ideaBody's).
+ * Each in the octave nearest `before`, at or under it on a tie, inside the window (`window`, as ideaBody's).
  */
 export function landingsOf(
   written: Written,
   before: number,
   first: number = before,
-  cap?: TuneWindow
+  window?: TuneWindow
 ): { home: TuneNote; air: TuneNote } {
   const chord = written.roles.length - 1;
   const core = coreTones(written.roles[chord], written.key);
   const scale = stepScale(written.roles[chord], written.key);
   const tonic = pitchClass(written.key);
-  const { low, high } = ideaWindow(first, cap);
+  const { low, high } = window ?? headroomWindow(first);
   const triad = [0, 2, 1] as const;
   const homePlace =
     [tonic, tonic + 4, tonic + 7]
@@ -473,16 +471,16 @@ function tryIdea(
   rand: () => number,
   from: number | undefined,
   climbs: boolean,
-  cap: TuneWindow | undefined
+  window: TuneWindow | undefined
 ): Idea {
   const frames = framesOf(written);
-  const body = ideaBody(written, cell, rand, from, climbs, cap);
+  const body = ideaBody(written, cell, rand, from, climbs, window);
   const first =
     body.length > 0
       ? heightOf(body[0], frames[0])
       : (from ?? coresOf(written)[0][START_PLACES[oddsIndex(TUNE_START_ODDS, rand())]]);
   const before = body.length > 0 ? heightOf(body.at(-1)!, frames[body.at(-1)!.chord]) : first;
-  return { cell, notes: body, landing: landingsOf(written, before, first, cap) };
+  return { cell, notes: body, landing: landingsOf(written, before, first, window) };
 }
 
 /** The span of an idea's body and its home landing in semitones (spec §1.4, rule 9). */
@@ -498,7 +496,7 @@ function spanOf(idea: Idea, written: Written): number {
  * An idea whole (spec §1.4): its body (ideaBody), then its landings (rule 8). Rule 9: an
  * idea whose body and home landing span under TUNE_SPAN_MIN semitones is drawn again, on down the same `rand`, up to
  * TUNE_REDRAWS_MAX times; the last is then kept with `flat`. `from`, where handed in (B's), is every try's first note;
- * `climbs` and `cap` are ideaBody's.
+ * `climbs` and `window` are ideaBody's.
  */
 export function writeIdea(
   written: Written,
@@ -506,10 +504,10 @@ export function writeIdea(
   rand: () => number,
   from?: number,
   climbs = false,
-  cap?: TuneWindow
+  window?: TuneWindow
 ): Idea {
   for (let tries = 0; ; tries++) {
-    const idea = tryIdea(written, cell, rand, from, climbs, cap);
+    const idea = tryIdea(written, cell, rand, from, climbs, window);
     if (spanOf(idea, written) >= TUNE_SPAN_MIN) return idea;
     if (tries === TUNE_REDRAWS_MAX) return { ...idea, flat: true };
   }
@@ -537,10 +535,12 @@ function peakOf(idea: Idea, frames: readonly (readonly number[])[]): number {
 /**
  * The tune of `written` on `stream` (spec §1.4): tuneCells's family and two cells; idea A on `${stream}:A` in A's cell;
  * idea B on `${stream}:B` in B's. B's first note is TUNE_B_LIFT_RUNGS rungs over A's on the first chord; every chord
- * of its body after the figure climbs; its octaves are counted from A's first note (one frame of heights for both),
- * and its window is cut to the tune's (tuneWindow round A's first note), so the tune spans no more than
- * TUNE_SPAN_MAX. B holds the tune's high point: where its peak is not over A's, its highest body note (the first, on a
- * tie) moves up to the first rung over A's peak on its own chord. A's cell is none of `taken`.
+ * of its body after the figure climbs; its octaves are counted from A's first note (one frame of heights for both).
+ * The tune has one window (tuneWindow round A's first note): A keeps TUNE_A_HEADROOM under its top, B may use all of
+ * it, so the tune spans nineteen semitones at most. B holds the tune's high point: where its peak is not over A's, its
+ * highest body note (the first, on a tie) moves up to the first rung over A's peak on its own chord, where that is
+ * inside the window (else B stays as drawn: the fix-up never takes a note out of the window; Task 25 strikes it for a
+ * redraw). A's cell is none of `taken`.
  */
 export function writeTune(
   written: Written,
@@ -554,27 +554,26 @@ export function writeTune(
   const aFirst = A.notes[0] ?? A.landing.home;
   const aFirstHeight = heightOf(aFirst, frames[aFirst.chord]);
   const lift = stepDegrees(cores[0], aFirstHeight, TUNE_B_LIFT_RUNGS);
-  const B = writeIdea(written, cells.B, alea(`${stream}:B`), lift, true, tuneWindow(aFirstHeight));
+  const window = tuneWindow(aFirstHeight);
+  const B = writeIdea(written, cells.B, alea(`${stream}:B`), lift, true, window);
   const aPeak = peakOf(A, frames);
   if (peakOf(B, frames) > aPeak) return { family: cells.family, A, B };
 
   const heights = B.notes.map((note) => heightOf(note, frames[note.chord]));
   const top = heights.indexOf(Math.max(...heights));
   if (top < 0) return { family: cells.family, A, B };
-  const notes = B.notes.map((note, k) => {
-    if (k !== top) return note;
-    return {
-      ...note,
-      tone: toneAt(frames[note.chord], stepDegrees(cores[note.chord], aPeak, 1)),
-    };
-  });
+  const raised = stepDegrees(cores[B.notes[top].chord], aPeak, 1);
+  if (raised > window.high) return { family: cells.family, A, B };
+  const notes = B.notes.map((note, k) =>
+    k === top ? { ...note, tone: toneAt(frames[note.chord], raised) } : note
+  );
   return { family: cells.family, A, B: { ...B, notes } };
 }
 
 /**
  * `tune` with both ideas' landings worked out again on the last chord of `written` (spec §1.8): an outro that plays the
  * chords of the section before, its last role swapped for one that ends, still lands home. Each idea lands from its own
- * last note, its window round its first (landingsOf), B's cut to the tune's as writeTune cuts it; its notes, its cell
+ * last note, inside the tune's one window as writeTune writes it (A's less the headroom, B's all of it); its notes, its cell
  * and the family do not move. `written` holds the tune's chords but its last.
  *
  * `from` is the progression the tune was written on. A body note is a degree of its chord's step scale, so on a chord
@@ -599,11 +598,11 @@ export function relanded(tune: Tune, written: Written, from?: Written): Tune {
     const first = idea.notes[0] ?? idea.landing.home;
     return heightOf(first, frames[first.chord]);
   };
-  const again = (idea: Idea, cap?: TuneWindow): Idea => {
+  const again = (idea: Idea, window?: TuneWindow): Idea => {
     const firstHeight = firstOf(idea);
     const last = idea.notes.at(-1);
     const before = last ? heightOf(last, frames[last.chord]) : firstHeight;
-    return { ...idea, landing: landingsOf(written, before, firstHeight, cap) };
+    return { ...idea, landing: landingsOf(written, before, firstHeight, window) };
   };
   return { ...tune, A: again(tune.A), B: again(tune.B, tuneWindow(firstOf(tune.A))) };
 }

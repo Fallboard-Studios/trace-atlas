@@ -1225,14 +1225,14 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
 ### Phase 7: The idea rewritten
 
-- [ ] **Task 20: the one window**
+- [x] **Task 20: the one window**
 
   **Description:** `src/constants/index.ts` (spec §1.4 rule 4, §7.1): `TUNE_WINDOW = { behind: 4, ahead: 15 }`,
   `TUNE_A_HEADROOM = 2`; `TUNE_SPAN_MAX` struck. `src/engine/tuneMaker.ts`: `tuneWindow(aFirst, direction)` is the one
   window, `behind` against the direction and `ahead` its way (up, until Task 23 gives an idea a kind), for A, B and
   both landings; `ideaWindow` struck; `ideaBody`, `landingsOf`, `relanded`, `writeTune` take the one window, A's top
   less `TUNE_A_HEADROOM` where B is its own figure (from Task 26 the swap draw decides; until then always); B's cap is
-  the window itself. `tuneWindowOf` gives the one window (A's less the headroom; `ideaWindowOf` was struck at Checkpoint D). The
+  the window itself. `tuneWindowOf` gives the one window, the full nineteen semitones (A's headroom is only in how A is written; `ideaWindowOf` was struck at Checkpoint D). The
   `tuneTables.test.ts` rows that read `TUNE_WINDOW.under`/`.over` read `behind`/`ahead` (Open Question 4). The sweep's
   grid test is re-aimed here if Task 17 did not already: the six by-construction checks at none, the other four read by
   the run until Task 27 (Open Question 1).
@@ -1241,25 +1241,46 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   landing is under A's first note − 4 or over A's first note + 15, and no note of A is over + 13; today B climbs to + 17.
 
   **Acceptance criteria:**
-  - [ ] The window criterion above; A keeps the headroom; B may use the top (a fixture whose B is drawn to the top)
+  - [x] The window criterion above; A keeps the headroom; B may use the top (a fixture whose B is drawn to the top)
         (§1.4 rule 4, §5.1).
-  - [ ] `octaveShift` on the one window: a tune of nineteen semitones always fits `TUNE_OCTAVES` with A's first note
+  - [x] `octaveShift` on the one window: a tune of nineteen semitones always fits `TUNE_OCTAVES` with A's first note
         in octave 4 (the Task 10 octave tests, their window arithmetic now the one window; "a tune of two octaves"
         words become nineteen semitones) (§1.5).
-  - [ ] `relanded` lands both ideas inside the one window (its test, updated).
-  - [ ] `TUNE_SPAN_MAX` is gone (`build:types` on a leftover import).
+  - [x] `relanded` lands both ideas inside the one window (its test, updated).
+  - [x] `TUNE_SPAN_MAX` is gone (`build:types` on a leftover import).
 
   **Mutants:** window B from its own first note (fails the first criterion on a lifted B); forget the headroom (A at
   the top: fails); keep two windows in `octaveShift` (the fit test fails on a tune B pushes wide).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/data/tuneTables.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes.
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts src/data/tuneTables.test.ts src/engine/songSingers.test.ts src/systems/tuneSweep.test.ts` passes.
 
   **Dependencies:** Task 19.
 
-  **Files:** `src/constants/index.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`, `src/data/tuneTables.test.ts`
+  **Files:** `src/constants/index.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`, `src/data/tuneTables.test.ts`, `src/systems/tuneSweep.ts`, `src/systems/tuneSweep.test.ts`, `src/engine/tuneBars.ts` (a comment)
 
   **Estimated scope:** M
+
+  **Done (2026-12-18), on `feature/pitch-walk`:** built as written. `TUNE_WINDOW` is `{ behind: 4, ahead: 15 }`, `TUNE_A_HEADROOM` 2,
+  `TUNE_SPAN_MAX` gone; `tuneWindow(aFirst, direction = 'up')` is exported and is the one window, and `windowAround`,
+  `ideaWindow` and the `cap` argument are struck: `ideaBody`, `landingsOf`, `writeIdea` take a `window` (A's, none
+  handed in, is the tune's less the headroom; B's is handed in, all of it), `relanded` and `tuneWindowOf` read the same
+  window. Departures: (1) `tuneWindowOf` returns the full nineteen-semitone window round A's first note, not A's less the
+  headroom (the octave criterion is "a tune of nineteen semitones"); the headroom is only A's writing. (2) The `writeTune`
+  fix-up (struck at Task 25) now leaves B as drawn where the first rung over A's peak would pass the window's top: 19 of
+  500 B ideas stay under A, which the sweep's `peak` check lists (34 `peak A` over the grid). (3) The sweep's `window`
+  check keeps reading each idea round its own first note, with the new numbers (Task 27 reads the one window round A's
+  first note and rewrites the fixture, whose B climbs 20 over A's first); the grid pin moved from `step B` 88 and
+  `window B` 87 to `peak A` 34, `step A` 1, `step B` 228, `window B` 2121, `window B` being that interim read (B's notes
+  under its own first less 4), not a fault of the one window. So `tuneSweep.ts`, its test and a `tuneBars.ts` docstring
+  are in Files. (4) Task 3's "figure again copies exactly" share is loosened from over 0.9 to over 0.75 (81.5 % found: the
+  narrower window turns more moves); Task 21 should put it back. The Task 10 fallback test now uses two-octave ranges
+  (a seeded range always holds nineteen semitones), and the counter-melody octave test's first note is octave 4. Mutants,
+  each run and put back: B's window from its own first note (killed, the window test), no headroom (killed, 2 tests), two
+  windows in `tuneWindowOf` (killed, 2 octave tests). Review: APPROVE, six nits (Files line, a stale `octaveShift`
+  docstring: both fixed; the grid pin, the 0.75 share and the `peak` fix-up: known, left; the `tuneWindowOf` wording: above).
+  `npx vitest run` the four files and the song, tune-bar and sweep neighbours 873 of 873; `npm run lint` 0 errors (the
+  same 4 warnings); `npm run build:types` clean.
 
 - [ ] **Task 21: the ladder is the step scale: the figure, the figure again, the climb in steps**
 
