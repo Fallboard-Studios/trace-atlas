@@ -1479,7 +1479,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   `sessionDiff.test.ts`, timed out under load and passes alone); `npm run lint` 0 errors (the same 4 warnings);
   `npm run build:types` clean.
 
-- [ ] **Task 24: the variation**
+- [x] **Task 24: the variation**
 
   **Description:** `src/constants/index.ts`: `TUNE_VARY_ODDS = { last: 0.5 }`. `src/engine/tuneMaker.ts` (spec §1.4
   rule 8): the body's last statement has one note changed. Under `again`, its highest note (the first where two tie)
@@ -1492,23 +1492,50 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   last note differs from the kind's statement by one step up and every other note is the kind's; today none differs.
 
   **Acceptance criteria:**
-  - [ ] Exactly one note of the last statement differs from the kind's statement, by one step, over 500 seeds (§1.4
+  - [x] Exactly one note of the last statement differs from the kind's statement, by one step, over 500 seeds (§1.4
         rule 8, §5.1).
-  - [ ] Under `last` the last note, the way the figure's last move went; else an inner note, the direction's way;
+  - [x] Under `last` the last note, the way the figure's last move went; else an inner note, the direction's way;
         under `again` the highest note up, no draw (a counting `rand`); a one-note plain cell changes its one note
         (the inner pick has no room: the last).
-  - [ ] A change that would leave the window goes the other way (a fixture at the top).
+  - [x] A change that would leave the window goes the other way (a fixture at the top).
 
   **Mutants:** change two notes (fails); draw under `again` (fails); move the top note down (fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts` passes.
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts` passes.
 
   **Dependencies:** Task 23.
 
-  **Files:** `src/constants/index.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`
+  **Files:** `src/constants/index.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`, `src/engine/songSingers.test.ts`, `src/systems/tuneSweep.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-18), on `feature/pitch-walk`:** built with departures. `TUNE_VARY_ODDS = { last: 0.5 }` is added;
+  `writeBody` ends with the variation after the second half: under `again` the first highest note of the last
+  statement a step up with no draw, under every other kind two draws always taken (the last note or an inner one, then
+  which inner one, `floor(pick * inner.length)`), the last note the way the figure's own last move went (the direction's
+  way where it was none), an inner note the direction's way, the last note where there is no inner one. Departures:
+  (1) **For Crawford (spec gap):** a step that would sound a note a third time running goes the other way too, as one
+  that would leave the window does. Spec rule 5 says the same note never sounds three times running and rule 8 names
+  only the window; without the turn the Task 3 and 21 never-three-running sweeps failed on some seeds. It means that under `again` the "highest note
+  moves up" is refused in the rare seed where the raised note would be a third in a row (the 500-seed test counts them:
+  under a fifth of the `again` bodies, each shown to be a third-in-a-row or a window refusal). (2) The last statement
+  has one varied note, so a statement's moves are no longer the figure's: the Task 3, 21 and 23 sweeps skip the last
+  statement's moves (and `again`'s start), and the Task 24 sweep bounds them at three steps (a skip then a varied
+  note); the Task 23 and Task 21 draw counts and the Task 5 scripted draws take the two more; the `again` start tests
+  use a skip so the start is not the top note. (3) `songSingers.test.ts` (the Task 7 hand-placed note now hunted over
+  every chord of the chorus, the seeded tune having changed) and `tuneSweep.test.ts` (the interim pin re-pinned:
+  `core A` 7,306, `core B` 7,177, `peak A` 16, `step A` 503, `step B` 1,622, `window A` 1,226, `window B` 3,675; Task
+  27 rewrites both reads) are on the Files line. (4) "A one-note plain cell" cannot arise: no cell leaves one note
+  (the half close leaves a cell of three at two at the least), so the two-note statement is tested and the code takes
+  the same path for one. (5) "The way the figure's own last move went" is read as the figure's last move (the busy
+  cell's), not the statement's. Mutants, each run and put back: change two notes (killed, 10 tests), draw under
+  `again` (killed, 2), move the top note down (killed, 2), the last of two tied tops (killed, 1), no window turn
+  (killed, 3), no third-running turn (killed, 5), the inner pick always the first (killed, 1), the way always the
+  direction's (killed, 3). Review: APPROVE twice; first review five nits (the Files line, the doc line and the fixture
+  title for departure (1), a three-step bound on the varied statement, a restating test cut, the one-note case
+  unreachable), all acted on or answered. `npx vitest run` the four touched test files 529 of 529;
+  `npm run lint` 0 errors (the same 4 warnings); `npm run build:types` clean.
 
 - [ ] **Task 25: B its own figure: the first note, the high point by redraw, `low`; the fix-up struck**
 

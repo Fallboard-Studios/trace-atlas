@@ -632,9 +632,10 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
     ]);
   });
 
-  it('no note leaves the window; no move is over two steps; a skip is followed by a step back; no note three times running', () => {
+  it('no note leaves the window; no move is over two steps; a skip is followed by a step back; no note three times running (the last statement’s one varied note is the Task 24 describe’s)', () => {
     for (const c of sweepCases) {
       const { notes, kind } = readOf(c);
+      const lastChord = notes.at(-1)!.chord;
       const frames = framesOf(c.w);
       const h = notes.map((n) => heightIn(n, frames));
       const [behind, ahead] =
@@ -647,7 +648,7 @@ describe('Task 3: ideaBody, rules 1 to 6', () => {
       }
       let last: number | undefined;
       for (let i = 1; i < notes.length; i++) {
-        if (isStart(c.w, notes, i)) {
+        if (isStart(c.w, notes, i) || notes[i].chord === lastChord) {
           last = undefined;
           continue;
         }
@@ -827,22 +828,24 @@ describe('Pitch walk Task 21: the ladder is the step scale', () => {
     notes.filter((n) => n.chord === chord).map((n) => heightIn(n, framesOf(w)));
 
   it('the figure’s first move is a step down and takes no draw', () => {
-    // I V, walk (four notes): the start is one draw, the kind one, the first move none, the other two moves one each.
+    // I V, walk (four notes): the start is one draw, the kind one, the first move none, the other two moves one each,
+    // then the variation's two (the last note under 0.2).
     const w = written('C', 'I V');
-    const { rand, read } = counting(0.1, 0.1, 0.5, 0.5);
+    const { rand, read } = counting(0.1, 0.1, 0.5, 0.5, 0.2, 0.5);
     const notes = ideaBody(w, cellsFor('walk'), rand);
-    expect(read.count).toBe(4);
+    expect(read.count).toBe(6);
     expect(heightsOf(w, notes, 0).slice(0, 2)).toEqual([E, D]);
   });
 
   it('a skip is paid back by a step the other way, with no draw', () => {
     // From G: a step down to F (no draw); a skip up (0.95) to A; the step back to G with no draw. The run-up cell
-    // keeps four notes: three draws (the start, the kind, the skip) and no more.
+    // keeps four notes: three draws (the start, the kind, the skip) and the variation's two, no more. The step back is
+    // G; the variation moves that last note a step the way the step back went (down), to F.
     const w = written('C', 'I V');
-    const { rand, read } = counting(0.5, 0.1, 0.95, 0.5);
+    const { rand, read } = counting(0.5, 0.1, 0.95, 0.2, 0.5);
     const notes = ideaBody(w, cellsFor('run-up'), rand);
-    expect(heightsOf(w, notes, 0)).toEqual([G, F, A, G]);
-    expect(read.count).toBe(3);
+    expect(heightsOf(w, notes, 0)).toEqual([G, F, A, F]);
+    expect(read.count).toBe(5);
   });
 
   it('the figure’s odds read in steps, in order: down, the same, up, a skip down, a skip up', () => {
@@ -882,9 +885,11 @@ describe('Pitch walk Task 21: the ladder is the step scale', () => {
       const h = notes.map((n) => heightIn(n, frames));
       const figure = notes.flatMap((n, i) => (n.chord === 0 ? [i] : []));
       expect(stepsBetween(frames[0], h[figure[0]], h[figure[1]])).toBe(kind === 'down' ? 1 : -1);
+      const lastChord = notes.at(-1)!.chord;
       let last: number | undefined;
       for (let i = 1; i < notes.length; i++) {
-        if (isStart(c.w, notes, i)) {
+        // The last statement has one varied note (Task 24): its moves are that describe's.
+        if (isStart(c.w, notes, i) || notes[i].chord === lastChord) {
           last = undefined;
           continue;
         }
@@ -1028,9 +1033,9 @@ describe('Task 5: writeIdea, rule 9', () => {
   };
 
   // I V in C, walk: E; moved up (0.1); a step down (D, no draw); down again (C); down (B, turned up by the window and dropped by the
-  // half close, its draw taken). Home on V is the G over C: span 7.
+  // half close, its draw taken); the variation's two draws (the last note, under 0.2). The span is read below.
   const W = written('C', 'I V');
-  const GOOD = [0.1, 0.1, 0.1, 0.1];
+  const GOOD = [0.1, 0.1, 0.1, 0.1, 0.2, 0.5];
 
   it('the idea is whole: its cell, its body before the last chord, its landings on the last chord', () => {
     for (const c of sweepCases) {
@@ -1059,8 +1064,9 @@ describe('Task 5: writeIdea, rule 9', () => {
     );
   });
 
-  // A flat try: G, moved up (0.1), a step down to F, F again, (G, dropped); home on V is G. Span 2.
-  const FLAT = [0.5, 0.1, 0.4, 0.4];
+  // A flat try: G, moved up (0.1), a step down to F, F again, (G, dropped); the variation moves the last F up to G (the
+  // figure's last move was none: the direction's way); home on V is G. Span 2.
+  const FLAT = [0.5, 0.1, 0.4, 0.4, 0.2, 0.5];
   const GOOD_TRY = GOOD;
 
   it('a span under five semitones is drawn again from where the draws had got to', () => {
@@ -1081,7 +1087,7 @@ describe('Task 5: writeIdea, rule 9', () => {
   });
 
   it('the span counts the home landing: a narrow body landing far is kept', () => {
-    // The flat try's body (G F F, two semitones) on I IV: home on IV is C, the C over F, so the span is seven.
+    // The flat try's body (G F G, two semitones) on I IV: home on IV is C, the C over G, so the span is seven.
     const W2 = written('C', 'I IV');
     const idea = writeIdea(W2, cellsFor('walk'), draws(...FLAT));
     expect(idea.notes).toEqual(ideaBody(W2, cellsFor('walk'), draws(...FLAT)));
@@ -3163,14 +3169,15 @@ describe('Pitch walk Task 23: the kind and the second half', () => {
   it('a start handed in still draws the kind, and a progression of one chord has a kind and no body', () => {
     const { rand, read } = counted(DOWN);
     expect(writeBody(W3, WALK, rand, 4).kind).toBe('down');
-    // The kind, then the figure's two drawn moves (the first is forced), then the shift: four draws on I IV V I.
-    expect(read.count).toBe(4);
+    // The kind, then the figure's two drawn moves (the first is forced), then the shift, then the variation's two: six
+    // draws on I IV V I.
+    expect(read.count).toBe(6);
     const one = writeBody(written('C', 'I'), WALK, draws(0.1, INVERTED));
     expect(one.kind).toBe('inverted');
     expect(one.notes).toEqual([]);
   });
 
-  it('the draws on a body of four chords: the start, the kind, the figure’s moves, then one draw (the shift, the again start) for every second-phrase chord, none for inverted or for the chain’s step', () => {
+  it('the draws on a body of four chords: the start, the kind, the figure’s moves, then one draw (the shift, the again start) for the second phrase, none for inverted or for the chain’s step, then the variation’s two (none under again)', () => {
     // I iii7 vi7 IV V in C, walk: the first note, the kind, the figure's two drawn moves (the first is forced), and a
     // second phrase of two chords. A second chord's start is a step further with no draw.
     const read = (kind: number) => {
@@ -3178,10 +3185,10 @@ describe('Pitch walk Task 23: the kind and the second half', () => {
       ideaBody(W5, WALK, rand);
       return counter.count;
     };
-    expect(read(UP)).toBe(5);
-    expect(read(DOWN)).toBe(5);
+    expect(read(UP)).toBe(7);
+    expect(read(DOWN)).toBe(7);
     expect(read(AGAIN)).toBe(5);
-    expect(read(INVERTED)).toBe(4);
+    expect(read(INVERTED)).toBe(6);
   });
 
   it('writeIdea carries the kind of its body', () => {
@@ -3224,14 +3231,15 @@ describe('Pitch walk Task 23: the kind and the second half', () => {
   });
 
   it('moved: the plain cell plays the figure’s first moves, a step the other way first (the leap paid back)', () => {
-    const notes = ideaBody(W3, pair('skip', 'long-short-short'), draws(0.1, UP, 0.5, 0.5, 0.5, 0.5, 0.5));
-    const figure = movesOn(W3, notes, 0);
+    // Read on the first chord of a second phrase of two: the last chord's statement carries the variation (Task 24).
+    const notes = ideaBody(W5, pair('skip', 'long-short-short'), draws(0.1, UP, 0.5, 0.5, 0.5, 0.5, 0.5));
+    const figure = movesOn(W5, notes, 0);
     const statement = notes.filter((n) => n.chord === 2);
     expect(statement.map((n) => [n.slot, n.slots])).toEqual(
       TUNE_CELLS['long-short-short'].map((slots, i, cell) => [cell.slice(0, i).reduce((a, b) => a + b, 0), slots])
     );
-    expect(movesOn(W3, notes, 2)).toEqual(figure.slice(0, 2));
-    expect(movesOn(W3, notes, 2)[0]).toBe(-1);
+    expect(movesOn(W5, notes, 2)).toEqual(figure.slice(0, 2));
+    expect(movesOn(W5, notes, 2)[0]).toBe(-1);
   });
 
   it('moved: a second chord of the second phrase starts a step further the direction’s way', () => {
@@ -3255,15 +3263,17 @@ describe('Pitch walk Task 23: the kind and the second half', () => {
 
   it('again: the same note under a draw below 0.5, else the chord’s core tone nearest the figure’s first note; a second chord repeats it', () => {
     const frames = framesOf(W3);
+    // A skip up for the figure's second move (E D F, then the step back): the statement of two moves is E D F, whose
+    // highest note is its last, so the variation (it raises the highest) leaves the start alone.
     const start = (draw: number) =>
-      heightsOn(W3, ideaBody(W3, WALK, draws(0.1, AGAIN, 0.5, 0.5, draw)), 2)[0];
+      heightsOn(W3, ideaBody(W3, WALK, draws(0.1, AGAIN, 0.95, draw)), 2)[0];
     const core = nearestStep(coreTones('V', 'C'), E);
     expect(start(0.2)).toBe(nearestStep(frames[2], E));
     expect(start(0.49)).toBe(E);
     expect(start(0.5)).toBe(core);
     expect(core).not.toBe(E);
     const two = (draw: number) => {
-      const notes = ideaBody(W5, WALK, draws(0.1, AGAIN, 0.5, 0.5, draw));
+      const notes = ideaBody(W5, WALK, draws(0.1, AGAIN, 0.95, draw));
       return [2, 3].map((chord) => heightsOn(W5, notes, chord)[0]);
     };
     expect(two(0.2)).toEqual([E, E]);
@@ -3271,25 +3281,27 @@ describe('Pitch walk Task 23: the kind and the second half', () => {
   });
 
   it('again: the plain cell plays the figure’s first moves from that start', () => {
-    const notes = ideaBody(W3, WALK, draws(0.1, AGAIN, 0.5, 0.5, 0.2));
-    expect(movesOn(W3, notes, 2)).toEqual(movesOn(W3, notes, 0).slice(0, 2));
+    // Read on the first of two second-phrase chords: the last statement carries the variation (Task 24).
+    const notes = ideaBody(W5, WALK, draws(0.1, AGAIN, 0.5, 0.5, 0.2));
+    expect(movesOn(W5, notes, 2)).toEqual(movesOn(W5, notes, 0).slice(0, 2));
   });
 
   it('inverted: from the figure’s first note, every move the other way, and a second chord repeats it', () => {
     const notes = ideaBody(W5, WALK, draws(0.1, INVERTED, 0.5, 0.5));
     const figure = movesOn(W5, notes, 0);
     expect(figure).toEqual([-1, 1, 1]);
-    for (const chord of [2, 3]) {
-      expect(heightsOn(W5, notes, chord)[0]).toBe(E);
-      expect(movesOn(W5, notes, chord)).toEqual([1, -1]);
-    }
+    for (const chord of [2, 3]) expect(heightsOn(W5, notes, chord)[0]).toBe(E);
+    expect(movesOn(W5, notes, 2)).toEqual([1, -1]);
+    // The second chord repeats it, but for the last statement's one varied note (Task 24).
+    const [one, two] = [2, 3].map((chord) => heightsOn(W5, notes, chord));
+    expect(one.filter((h, k) => h !== two[k])).toHaveLength(1);
   });
 
   it('inverted: a skip is mirrored with its step back, a repeat stays a repeat', () => {
     // E, a step down D (forced), a skip up F (0.95), the step back E (forced): moves -1, 2, -1.
-    const notes = ideaBody(W3, pair('push', 'long-short-short'), draws(0.1, INVERTED, 0.95, 0.5, 0.5));
-    expect(movesOn(W3, notes, 0).slice(0, 3)).toEqual([-1, 2, -1]);
-    expect(movesOn(W3, notes, 2)).toEqual([1, -2]);
+    const notes = ideaBody(W5, pair('push', 'long-short-short'), draws(0.1, INVERTED, 0.95, 0.5, 0.5));
+    expect(movesOn(W5, notes, 0).slice(0, 3)).toEqual([-1, 2, -1]);
+    expect(movesOn(W5, notes, 2)).toEqual([1, -2]);
   });
 
   it('the statements: the busy cell’s slots in the first phrase, the plain cell’s in the second', () => {
@@ -3342,10 +3354,14 @@ describe('Pitch walk Task 23: the kind and the second half', () => {
           const start = heightsOn(c.w, c.notes, chord)[0];
           const near = nearestStep(scale, first);
           const mirrored = c.kind === 'inverted' && chord >= firstPhrase;
+          // The last statement has one varied note (Task 24): its moves, and under `again` its start, are that describe's.
+          const varied = chord === c.w.roles.length - 2;
           movesOn(c.w, c.notes, chord).forEach((m, k) => {
             const want = mirrored ? -figure[k] : figure[k];
             // A same-note move that would sound a third time running is a step the direction’s way.
-            if (m !== want && !(want === 0 && m === dir)) out.push(`${c.i} chord ${chord} move ${k}: ${m} not ${want}`);
+            if (!varied && m !== want && !(want === 0 && m === dir)) {
+              out.push(`${c.i} chord ${chord} move ${k}: ${m} not ${want}`);
+            }
           });
           if (chord < firstPhrase) {
             const want = c.kind === 'down' ? stepDegrees(scale, nearestStep(scale, before), -1) : near;
@@ -3360,7 +3376,7 @@ describe('Pitch walk Task 23: the kind and the second half', () => {
             shift ??= steps;
             shifts.add(shift);
             if (steps !== shift + s) out.push(`${c.i} chord ${chord} moved start ${steps} not ${shift + s}`);
-          } else if (c.kind === 'again') {
+          } else if (c.kind === 'again' && !varied) {
             const core = nearestStep(coreTones(c.w.roles[chord], c.w.key), first);
             // The first chord of the second phrase says which; a second chord repeats it, a step on only where the
             // start would sound a third time running.
@@ -3373,7 +3389,7 @@ describe('Pitch walk Task 23: the kind and the second half', () => {
               const want = sameNote ? near : core;
               if (![want, stepDegrees(scale, want, dir)].includes(start)) out.push(`${c.i} chord ${chord} again start repeated`);
             }
-          } else if (![near, stepDegrees(scale, near, dir)].includes(start)) {
+          } else if (c.kind === 'inverted' && ![near, stepDegrees(scale, near, dir)].includes(start)) {
             out.push(`${c.i} chord ${chord} inverted start`);
           }
         }
@@ -3382,6 +3398,226 @@ describe('Pitch walk Task 23: the kind and the second half', () => {
       expect(second).toBeGreaterThan(0);
       // The shift is a fourth (three steps) or a fifth (four) and both are drawn.
       expect([...shifts].sort()).toEqual([3, 4]);
+    });
+  });
+});
+
+describe('Pitch walk Task 24: the variation', () => {
+  const W3 = written('C', 'I IV V I');
+  const W5 = written('C', 'I iii7 vi7 IV V');
+  const pair = (busy: TuneCellName, plain: TuneCellName): IdeaCells => ({ busy, plain });
+  const WALK = pair('walk', 'long-short-short');
+  const B = 11;
+  const UP = 0.1;
+  const DOWN = 0.4;
+  const AGAIN = 0.6;
+  // The two variation draws read after the body's: the first picks the last note (under 0.5) or an inner one, the
+  // second picks which inner note, evenly.
+  const LAST = 0.2;
+  const INNER = 0.9;
+  /** The heights of the last statement (the body's last chord). */
+  const lastOf = (w: Written, notes: readonly TuneNote[]) => {
+    const frames = framesOf(w);
+    const chord = notes.at(-1)!.chord;
+    return notes.filter((n) => n.chord === chord).map((n) => heightIn(n, frames));
+  };
+  const counted = (...list: number[]) => {
+    const next = draws(...list);
+    const read = { count: 0 };
+    return { read, rand: () => (read.count++, next()) };
+  };
+
+  it('moved up, the draw under 0.5: the last note moves one step the way the figure’s last move went, every other note the kind’s', () => {
+    // E D E F, a statement of three on V from A (three steps over E): A G A. The figure's last move was up.
+    const body = (...after: number[]) => ideaBody(W3, WALK, draws(0.1, UP, 0.5, 0.5, 0.5, ...after));
+    expect(lastOf(W3, body(LAST, 0.5))).toEqual([A, G, B]);
+    // The first statement is untouched.
+    const first = body(LAST, 0.5).filter((n) => n.chord === 0);
+    expect(first.map((n) => heightIn(n, framesOf(W3)))).toEqual([E, D, E, F]);
+  });
+
+  it('the last note goes the figure’s last move’s way: a figure that ended down sends it down', () => {
+    // E D E D: the figure's last move is a step down.
+    const notes = ideaBody(W3, WALK, draws(0.1, UP, 0.5, 0.1, 0.5, LAST, 0.5));
+    expect(lastOf(W3, notes)).toEqual([A, G, G]);
+  });
+
+  it('the figure’s last move was none: the direction’s way, up for a rising idea, down for a falling one', () => {
+    // E D E E: the figure's last move is the same note.
+    expect(lastOf(W3, ideaBody(W3, WALK, draws(0.1, UP, 0.5, 0.4, 0.5, LAST, 0.5)))).toEqual([A, G, B]);
+    // Falling: E F E E, the statement three steps under E on V: B C B, its last note down to A.
+    const falling = ideaBody(W3, WALK, draws(0.1, DOWN, 0.1, 0.4, 0.5, LAST, 0.5));
+    expect(lastOf(W3, falling)).toEqual([-1, C, -3]);
+  });
+
+  it('the draw at 0.5 or over picks an inner note, the direction’s way: the pick is even over the notes between the first and the last', () => {
+    // E D D E F (a push): the statement of four on V plays the first three moves, A G G A.
+    const push = pair('push', 'walk');
+    const body = (...after: number[]) =>
+      ideaBody(W3, push, draws(0.1, UP, 0.4, 0.5, 0.5, 0.5, ...after));
+    expect(lastOf(W3, body(0.5, 0.2))).toEqual([A, A, G, A]);
+    expect(lastOf(W3, body(0.5, 0.9))).toEqual([A, G, A, A]);
+    // Either side of the edge of the odds (TUNE_VARY_ODDS.last, 0.5): 0.49 is the last note, 0.5 an inner one.
+    expect(lastOf(W3, body(0.49, 0.2))).toEqual([A, G, G, B]);
+  });
+
+  it('an inner note goes the direction’s way, down for a falling idea (turned up where that sounds a third time running)', () => {
+    // B C B on V (a falling idea, the figure E F E E): the inner C down to B would sound B three times running, so it
+    // goes the other way, up to D (the same turn as the rising case below).
+    const notes = ideaBody(W3, WALK, draws(0.1, DOWN, 0.1, 0.4, 0.5, INNER, 0.5));
+    expect(lastOf(W3, notes)).toEqual([-1, D, -1]);
+    // With room: a push E F F E D, the statement of four on V three steps under E, B C C B; the inner pick 0.2 takes
+    // the first inner note, C, one step down to B.
+    const push = ideaBody(W3, pair('push', 'walk'), draws(0.1, DOWN, 0.4, 0.1, 0.1, 0.5, INNER, 0.2));
+    expect(lastOf(W3, push)).toEqual([-1, -1, C, -1]);
+  });
+
+  it('an inner note that would sound a third time running goes the other way', () => {
+    // A G A: the inner G up to A would give A A A, so it goes down to F.
+    expect(lastOf(W3, ideaBody(W3, WALK, draws(0.1, UP, 0.5, 0.5, 0.5, INNER, 0.5)))).toEqual([A, F, A]);
+  });
+
+  it('a statement of two notes has no inner room: the pick is the last note, the direction’s way', () => {
+    // I V, long-short-short (slots 0, 8, 12): a body of one chord; the half close drops the note at 12, leaving E D.
+    // The figure's moves are down, down (E D C), so the last draw sends D down to C, the inner draw (no room: the last
+    // note) the direction's way, up to E.
+    const w = written('C', 'I V');
+    const cells = pair('long-short-short', 'long-short-short');
+    expect(lastOf(w, ideaBody(w, cells, draws(0.1, UP, 0.1, LAST, 0.5)))).toEqual([E, C]);
+    expect(lastOf(w, ideaBody(w, cells, draws(0.1, UP, 0.1, INNER, 0.5)))).toEqual([E, E]);
+  });
+
+  it('again: the statement’s highest note moves a step up with no draw, the first of two that tie', () => {
+    // E D E from E on V: the first E, the highest of two, goes up to F.
+    const { rand, read } = counted(0.1, AGAIN, 0.5, 0.5, 0.2);
+    const notes = ideaBody(W3, WALK, rand);
+    expect(lastOf(W3, notes)).toEqual([F, D, E]);
+    // The first note, the kind, the figure's two drawn moves, the again start: five, none for the variation.
+    expect(read.count).toBe(5);
+  });
+
+  it('a change that would leave the window goes the other way', () => {
+    // E D E F F, then a statement of four on vi7 and IV: the last statement C B C D is at the window's top, 14, so
+    // the last note's step up leaves it and goes down to C. With room (the window's top 16) it goes up to E.
+    const push = pair('push', 'walk');
+    const draw = () => draws(UP, 0.5, 0.5, 0.4, 0.9, LAST, 0.5);
+    const inside = writeBody(W5, push, draw(), E, { low: -11, high: 14 }).notes;
+    const roomy = writeBody(W5, push, draw(), E, { low: -11, high: 16 }).notes;
+    expect(lastOf(W5, inside)).toEqual([12, 11, 12, 12]);
+    expect(lastOf(W5, roomy)).toEqual([12, 11, 12, 16]);
+  });
+
+  describe('over 500 seeds and three progressions', () => {
+    const PROGRESSIONS = ['I IV V I', 'I iii7 vi7 IV V', 'I ii7 V vi7 IV V'];
+    const cases = Array.from({ length: 500 }, (_, i) => {
+      const w = written(KEYS[i % 12], PROGRESSIONS[i % 3]);
+      const cells = tuneCells(`task24:${i}`).A;
+      const stream = alea(`task24:body:${i}`);
+      const log: number[] = [];
+      const { notes, kind } = writeBody(w, cells, () => {
+        const draw = stream();
+        log.push(draw);
+        return draw;
+      });
+      return { i, w, cells, notes, kind, log, frames: framesOf(w) };
+    });
+    /** The body again on the same draws but for the variation's own (the last two draws, none for `again`). */
+    const replay = (c: (typeof cases)[number], ...tail: number[]) =>
+      writeBody(c.w, c.cells, draws(...c.log.slice(0, c.log.length - 2), ...tail)).notes;
+
+    it('exactly one note of the last statement differs from the kind’s statement, by one step', () => {
+      const bad: string[] = [];
+      let long = 0;
+      let short = 0;
+      for (const c of cases) {
+        if (c.kind === 'again') continue;
+        const chord = c.notes.at(-1)!.chord;
+        const scale = c.frames[chord];
+        const heights = lastOf(c.w, c.notes);
+        // The kind's statement: the last note from a draw that picks an inner note (which leaves it as the kind wrote
+        // it), every note before it from a draw that picks the last (which leaves those). A statement of three or
+        // more has an inner note; two notes have none, and only the last note can differ.
+        const onLast = lastOf(c.w, replay(c, LAST, 0.5));
+        const onInner = lastOf(c.w, replay(c, INNER, 0));
+        const n = heights.length;
+        if (n >= 3) {
+          long++;
+          const kind = [...onLast.slice(0, n - 1), onInner[n - 1]];
+          const off = heights.flatMap((h, k) => (h === kind[k] ? [] : [k]));
+          if (off.length !== 1) bad.push(`${c.i}: ${off.length} notes differ`);
+          else if (Math.abs(stepsBetween(scale, kind[off[0]], heights[off[0]])) !== 1) bad.push(`${c.i}: not a step`);
+        } else {
+          // No inner note: only the last differs, and the two draws put it one step either side of the kind's.
+          short++;
+          const head = heights.slice(0, n - 1);
+          if (head.join() !== onLast.slice(0, n - 1).join() || head.join() !== onInner.slice(0, n - 1).join()) {
+            bad.push(`${c.i}: a short statement's head moved`);
+          }
+          const apart = Math.abs(stepsBetween(scale, onLast[n - 1], onInner[n - 1]));
+          if (![0, 2].includes(apart)) bad.push(`${c.i}: short last ${apart} apart`);
+        }
+        // Everything before the last statement is the kind's own.
+        const before = c.notes.slice(0, c.notes.length - n).map((x) => heightIn(x, c.frames));
+        const kept = replay(c, LAST, 0.5).slice(0, c.notes.length - n).map((x) => heightIn(x, c.frames));
+        expect(before).toEqual(kept);
+      }
+      expect(bad).toEqual([]);
+      // The varied statement's moves stay within three steps: a skip of two, then a varied note one step further.
+      for (const c of cases) {
+        const chord = c.notes.at(-1)!.chord;
+        const h = lastOf(c.w, c.notes);
+        for (let k = 1; k < h.length; k++) {
+          expect(Math.abs(stepsBetween(c.frames[chord], h[k - 1], h[k]))).toBeLessThanOrEqual(3);
+        }
+      }
+      expect(long).toBeGreaterThan(100);
+      expect(short + long).toBeGreaterThan(200);
+    });
+
+    it('under again the statement’s highest note is a step over the rest of the top, with no draw: the draws are the body’s alone', () => {
+      let again = 0;
+      let refused = 0;
+      for (const c of cases) {
+        if (c.kind !== 'again') continue;
+        again++;
+        const all = c.notes.map((n) => heightIn(n, c.frames));
+        const heights = lastOf(c.w, c.notes);
+        const scale = c.frames[c.notes.at(-1)!.chord];
+        const top = Math.max(...heights);
+        const under = stepDegrees(scale, top, -1);
+        // A top that stands alone is the raised note (the exact fixtures above pin the step and the tie).
+        if (heights.filter((h) => h === top).length > 1) {
+          // The step up was refused (it would sound a third time running or leave the window): the highest note
+          // went down, a step under the notes left at the top.
+          refused++;
+          const offset = all.length - heights.length;
+          const up = stepDegrees(scale, top, 1);
+          const window = tuneWindow(all[0], 'up').high - TUNE_A_HEADROOM;
+          const mends = heights.some((h, j) => {
+            if (h !== under) return false;
+            const trial = all.slice();
+            trial[offset + j] = up;
+            return up > window || trial.some((x, k) => k >= 2 && x === trial[k - 1] && x === trial[k - 2]);
+          });
+          expect(mends).toBe(true);
+        }
+        // The same draws read the same body whatever follows them: no draw is taken for the variation.
+        expect(writeBody(c.w, c.cells, draws(...c.log, 0.99, 0.01)).notes).toEqual(c.notes);
+      }
+      expect(again).toBeGreaterThan(50);
+      expect(refused).toBeLessThan(again / 5);
+    });
+
+    it('no note sounds three times running, and every note keeps inside the window', () => {
+      for (const c of cases) {
+        const h = c.notes.map((n) => heightIn(n, c.frames));
+        for (let k = 2; k < h.length; k++) expect(h[k] === h[k - 1] && h[k] === h[k - 2]).toBe(false);
+        const { low, high } = tuneWindow(h[0], directionOf(c.kind));
+        for (const x of h) {
+          expect(x).toBeGreaterThanOrEqual(low);
+          expect(x).toBeLessThanOrEqual(high - TUNE_A_HEADROOM);
+        }
+      }
     });
   });
 });

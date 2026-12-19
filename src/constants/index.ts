@@ -338,6 +338,10 @@ export const TUNE_LEAP_ODDS = { fourth: 0.8 } as const;
 /** An idea that plays again starts its second half on the same note under this draw, else on the chord's core tone
  *  nearest the figure's first note (§1.4, rule 7). */
 export const TUNE_AGAIN_SAME_ODDS = 0.5;
+/** The variation (§1.4, rule 8): the body's last statement has one note changed by one step. Under this draw it is the
+ *  statement's last note, else one note between its first and its last. An `again` idea takes no draw: its highest
+ *  note moves up. */
+export const TUNE_VARY_ODDS = { last: 0.5 } as const;
 /** The tune's one window (§1.4, rule 4; Crawford's, Q8): nineteen semitones, `behind` from A's first note against A's
  *  direction and `ahead` its way. Both ideas and both landings keep inside it. */
 export const TUNE_WINDOW = { behind: 4, ahead: 15 } as const;

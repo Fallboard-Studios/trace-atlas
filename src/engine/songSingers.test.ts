@@ -2134,7 +2134,7 @@ describe('Pitch walk Task 7: sectionNeeds', () => {
   });
 
   // A written tune walks the step scale, so it sings notes that are not front tones and needs them. This tune has one
-  // such note placed by hand: degree 5 of the iii7's step scale (F in F), sung first in A.
+  // such note placed by hand: a degree of a chord's step scale, sung first in A.
   const singing = (tune: Tune, chord: number, degree: number): Tune => ({
     ...tune,
     A: {
@@ -2143,23 +2143,26 @@ describe('Pitch walk Task 7: sectionNeeds', () => {
     },
   });
 
-  it('a chorus\'s answer follows a tune with a note placed by hand: a note on the iii7 the written tune does not sing', () => {
+  it('a chorus\'s answer follows a tune with a note placed by hand: a note on a chord the written tune does not sing', () => {
     const chorus = sectionOf('chorus', CHORUS, 2, {}, 2);
-    // The first degree of the iii7's step scale that the written tune does not need and a hand-placed note does (a
-    // chord's own tones are never needs; the tune is a seeded walk, so which degrees it sings is its own).
-    const frame = stepScale(CHORUS.roles[2], CHORUS.key);
+    // The first chord and degree of its step scale that the written tune does not need and a hand-placed note does (a
+    // chord's own tones are never needs; the tune is a seeded walk, so which notes it sings is its own).
     const base = none(chorus)!;
-    const degree = frame.findIndex(
-      (pc, d) =>
-        !base[2].includes(pc) && tuneNeeds(singing(tunes.chorus!, 2, d), CHORUS, 2, ['A', 'B'])[2].includes(pc)
-    );
-    expect(degree).toBeGreaterThanOrEqual(0);
-    const placed = singing(tunes.chorus!, 2, degree);
+    const found = CHORUS.roles
+      .flatMap((role, chord) => stepScale(role, CHORUS.key).map((pc, degree) => ({ chord, degree, pc })))
+      .find(
+        ({ chord, degree, pc }) =>
+          !base[chord].includes(pc) &&
+          tuneNeeds(singing(tunes.chorus!, chord, degree), CHORUS, 2, ['A', 'B'])[chord].includes(pc)
+      );
+    expect(found).toBeDefined();
+    const { chord, degree, pc } = found!;
+    const placed = singing(tunes.chorus!, chord, degree);
     const answer = sectionNeeds(chorus, { ...tunes, chorus: placed }, writtenByType)!;
     expect(answer).toEqual(tuneNeeds(placed, CHORUS, 2, ['A', 'B']));
-    expect(answer[2]).toContain(frame[degree]);
+    expect(answer[chord]).toContain(pc);
     // The written tune alone does not sing the note that the hand-placed one adds.
-    expect(base[2]).not.toContain(frame[degree]);
+    expect(base[chord]).not.toContain(pc);
   });
 
   it('a doubled chorus needs what a chorus needs: its A and B, at its own colours', () => {

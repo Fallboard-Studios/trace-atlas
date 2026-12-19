@@ -25,6 +25,7 @@ import {
   TUNE_SLOTS_PER_CHORD,
   TUNE_SPAN_MIN,
   TUNE_START_ODDS,
+  TUNE_VARY_ODDS,
   TUNE_WINDOW,
 } from '../constants';
 import { roleOf } from '../data/chordRoles';
@@ -313,7 +314,7 @@ export function tuneWindowOf(tune: Tune, frames: readonly (readonly number[])[])
  *
  * Every move is counted in steps on the chord's step scale (`framesOf`), never on its core tones (spec §1.3). The draws
  * fall on `rand` in the order the rules are written: the first note, the kind, the figure's moves, the shift or the
- * again start.
+ * again start, the variation.
  *
  * 1. The first note is `from`, else the first chord's third (or fourth), fifth or root on TUNE_START_ODDS (one draw).
  * 2. The kind, one draw on TUNE_KIND_ODDS: moved up, moved down, again or inverted. Moved down goes down, the others
@@ -333,6 +334,12 @@ export function tuneWindowOf(tune: Tune, frames: readonly (readonly number[])[])
  *    a step further. Again: the same note (its nearest on the chord's scale) under TUNE_AGAIN_SAME_ODDS, else the
  *    chord's core tone nearest the figure's first note, a tie to the lower (one draw); a second chord repeats it.
  *    Inverted: from the figure's first note, every move the other way. No draw is taken without a second phrase.
+ *
+ * 8. The variation: the last statement has one note changed by one step (see the code below). Under `again` its
+ *    highest note goes up, no draw; under every other kind two draws follow the ones above: the last note or an inner
+ *    one, then which inner one. A step that would leave the window goes the other way, and so does one that would sound
+ *    a note a third time running (Claude's reading: the spec's rule 5 holds the whole body, and the variation must not
+ *    break it).
  *
  * After a skip (a move of two steps) the next move is a step back, with no draw taken; a move that would sound a note
  * a third time running is a step the direction's way (Claude's reading, the plan's Task 3), and so is a start. A move
@@ -508,6 +515,37 @@ export function writeBody(
       }
       statement(chord, start, moves, plain);
     }
+  }
+
+  // Rule 8, the variation: one note of the last statement moves one step. Under `again` its highest (the first of two
+  // that tie) goes up, with no draw. Otherwise two draws: under TUNE_VARY_ODDS.last the last note, the way the figure's
+  // own last move went (the direction's way where it was none); else one note between the first and the last, picked
+  // evenly, the direction's way (the last, where there is none between). A step that would leave the window, or sound a
+  // note a third time running, goes the other way.
+  if (placed.length > 0) {
+    const chord = placed.at(-1)!.chord;
+    const at = placed.flatMap((p, i) => (p.chord === chord ? [i] : []));
+    let target = at.at(-1)!;
+    let way = dir;
+    if (kind === 'again') {
+      target = at.reduce((top, i) => (placed[i].height > placed[top].height ? i : top), at[0]);
+      way = 1;
+    } else {
+      const onLast = rand() < TUNE_VARY_ODDS.last;
+      const pick = rand();
+      const inner = at.slice(1, -1);
+      if (onLast) way = Math.sign(figure.at(-1) ?? 0) || dir;
+      else if (inner.length > 0) target = inner[Math.floor(pick * inner.length)];
+    }
+    const scale = frames[placed[target].chord];
+    const steps = [way, -way].map((w) => stepDegrees(scale, placed[target].height, w));
+    const heights = placed.map((p) => p.height);
+    const running = (h: number) => {
+      heights[target] = h;
+      return heights.some((x, i) => i >= 2 && x === heights[i - 1] && x === heights[i - 2]);
+    };
+    const inside = steps.filter((h) => h >= whole.low && h <= whole.high);
+    placed[target].height = inside.find((h) => !running(h)) ?? inside[0] ?? steps[0];
   }
 
   return {
