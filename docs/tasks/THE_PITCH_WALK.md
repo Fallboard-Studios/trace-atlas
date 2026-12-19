@@ -1206,8 +1206,20 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   files); `npm run build:types` clean.
 
 ### Checkpoint E: No between note
-- [ ] `npm run build:types`, `npm run lint` clean; `npm test` green; `grep -rn "between" src/engine/tuneMaker.ts src/engine/tuneBars.ts src/systems/tuneSweep*.ts` finds only English (a review check, not a test).
-- [ ] Reviewed with Crawford before Phase 7.
+- [x] `npm run build:types`, `npm run lint` clean; `npm test` green; `grep -rn "between" src/engine/tuneMaker.ts src/engine/tuneBars.ts src/systems/tuneSweep*.ts` finds only English (a review check, not a test).
+- [x] Reviewed with Crawford before Phase 7.
+
+  **Checkpoint E (2026-12-18):** the review of Tasks 17-19 (`49f8ff3e..dd53cb74`) found no Required item; its three Consider
+  items were built in `622f9c6c` (`tuneChanges(tune, letter)` loses its unused `written`; `TuneSweepNote`'s `note` and
+  `height` are required, with `soundedNotes`, the `!` assertions and the `height !== undefined` filters gone; Task 17's
+  duplicate every-note-has-a-tone test dropped). `npm run build:types` clean; `npm run lint` 0 errors (the same 4
+  warnings in unrelated files); `npm test` 17,143 passed, 1 skipped, 397 files, and the known `onTaskUpdate` timeout
+  error (exit 0). `npm run sketch:tunes`: 42,046 lines, 155 checks failed (window 79, step 76), the count and split of
+  Checkpoint D; no `between` check, tally or word on the page. The grep finds English only: `tuneSweepReport.ts:254`
+  ("between chords") and `tuneSweep.test.ts`'s comments, titles and the absence pins of Task 18. Left, as nits: the
+  stale title and dead branch in `songForm.worlds.test.ts:39,52`, the Task 17 history comment at `tuneSweep.test.ts:557`,
+  and the dead `tone` guards in `tuneMaker.test.ts`. Docs naming between notes wait for Tasks 30 and 31 (`MELODY_SYSTEM.md:769`
+  still shows `tuneChanges`' three arguments).
 
 ---
 
