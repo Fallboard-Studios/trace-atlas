@@ -1553,25 +1553,48 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   the fix-up moves a note in some seeds (Task 6's test at line 736).
 
   **Acceptance criteria:**
-  - [ ] B's first note: a step over A's first (A rising) on the first chord's scale; over A's last first-phrase start
+  - [x] B's first note: a step over A's first (A rising) on the first chord's scale; over A's last first-phrase start
         (A falling) (§1.5).
-  - [ ] B's peak is over A's, or B is `low` after `TUNE_REDRAWS_MAX` redraws on a fixture that pins B under A (A at the
+  - [x] B's peak is over A's, or B is `low` after `TUNE_REDRAWS_MAX` redraws on a fixture that pins B under A (A at the
         top with no headroom to give); `redraws` counts the tries; a flat redraw still marks `flat` (§1.5).
-  - [ ] No note of B is moved after its body is written: the fix-up is gone (the Task 6 fix-up test removed; this one
+  - [x] No note of B is moved after its body is written: the fix-up is gone (the Task 6 fix-up test removed; this one
         in its place).
-  - [ ] Every note of the tune, landings included, inside the one window (the Task 20 criterion holds).
+  - [x] Every note of the tune, landings included, inside the one window (the Task 20 criterion holds).
 
   **Mutants:** lift B from A's first note when A falls (fails on a falling fixture); keep the fix-up (fails); stop at
   the first redraw (the pinned fixture is not `low` after 20: fails); forget `redraws` (fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts` passes.
+  - [x] `npx vitest run src/engine/tuneMaker.test.ts src/engine/songSingers.test.ts` passes.
 
   **Dependencies:** Task 24.
 
-  **Files:** `src/constants/index.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`
+  **Files:** `src/constants/index.ts`, `src/engine/tuneMaker.ts`, `src/engine/tuneMaker.test.ts`, `src/systems/tuneSweep.test.ts`
 
   **Estimated scope:** S
+
+  **Done (2026-12-18), on `feature/pitch-walk`:** built with departures. B's first note is a step over A's first on
+  the first chord's step scale where A rises, and over the first note of A's last first-phrase statement where A falls
+  (`directionOf(A.kind) === 'down'`); `TUNE_B_LIFT_RUNGS` and the fix-up are struck. `writeIdea` takes `over` (A's peak,
+  B's own figure only): one loop and one budget of `TUNE_REDRAWS_MAX` tries redraws an idea that is flat or whose peak
+  is not over `over`, the last kept with `flat` and/or `low`; `Idea` gains `low?: true` and `redraws?: number`.
+  Departures: (1) **For Crawford:** `redraws` is set on any idea that took a redraw, A's flat redraw too (spec Open
+  Question 6 names B's; one field and one loop, absent where none was taken), so the Task 5 good-try test now expects
+  `redraws: 3`. (2) The flat and the high-point redraw share one budget of twenty tries, not twenty each. (3)
+  `tuneSweep.test.ts` (the interim grid pin re-pinned: `core B` 7,758, `peak A` 70, `step A` 503, `step B` 1,564,
+  `window A` 1,226, `window B` 1,681; `core A` 7,306 unchanged; Task 27 rewrites both reads) is on the Files line.
+  **For Checkpoint F:** `peak A` rises 16 to 70, the `low` ideas: a falling A's top is only four semitones over its
+  first note and A keeps two under it, so B has about two semitones of room to get over A. (4) The pinned-under-A
+  fixture is `writeIdea` with an `over` no note reaches (1000); `writeTune` has no A that leaves B no room, and the
+  500-seed test (B over A or `low`, some `low`, B equal to `writeIdea` on B's stream from B's first note, `redraws`
+  equal to an independent replay of the tries) covers that `writeTune` hands A's peak in. Mutants, each run and put
+  back: lift from A's first when A falls (killed, 2 tests), stop at the first redraw (killed, 4), forget `redraws`
+  (killed, 1 first, so the 500-seed replay was added: then killed, 1). The fix-up mutant is covered by the equality
+  with `writeIdea` over the `low` seeds. Review: APPROVE, three nits (the Files line, a `low` seed asserted, the
+  pinned fixture's reach), the first two acted on. `npx vitest run` the four touched files (`tuneMaker`, `songSingers`,
+  `tuneSweep`, `songForm`) 864 of 864 (`songForm`'s 5,000-key test failed once in a parallel run of `src/engine` and
+  passed alone and again; unrelated, not chased); `npm run lint` 0 errors (the same 4 warnings); `npm run build:types`
+  clean.
 
 - [ ] **Task 26: B the swap**
 

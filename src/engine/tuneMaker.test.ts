@@ -33,6 +33,7 @@ import {
   TUNE_HALF_CLOSE_SLOTS,
   TUNE_KIND_ODDS,
   TUNE_OCTAVES,
+  TUNE_REDRAWS_MAX,
   TUNE_SLOTS_PER_CHORD,
   TUNE_A_HEADROOM,
   TUNE_WINDOW,
@@ -1072,7 +1073,8 @@ describe('Task 5: writeIdea, rule 9', () => {
   it('a span under five semitones is drawn again from where the draws had got to', () => {
     const { rand, read } = tape(...FLAT, ...FLAT, ...FLAT, ...GOOD_TRY);
     const idea = writeIdea(W, cellsFor('walk'), rand);
-    expect(idea).toEqual(writeIdea(W, cellsFor('walk'), draws(...GOOD_TRY)));
+    // The idea is the good try, and counts the three tries before it (Task 25: `redraws`).
+    expect(idea).toEqual({ ...writeIdea(W, cellsFor('walk'), draws(...GOOD_TRY)), redraws: 3 });
     expect(idea.flat).toBeUndefined();
     expect(read.count).toBe(FLAT.length * 3 + GOOD_TRY.length);
   });
@@ -1082,6 +1084,9 @@ describe('Task 5: writeIdea, rule 9', () => {
     const { rand, read } = tape(...flats, ...GOOD_TRY);
     const idea = writeIdea(W, cellsFor('walk'), rand);
     expect(idea.flat).toBe(true);
+    // Task 25: a flat redraw still marks flat, counts its twenty tries, and is never `low` (no high point asked).
+    expect(idea.redraws).toBe(TUNE_REDRAWS_MAX);
+    expect(idea.low).toBeUndefined();
     expect(read.count).toBe(FLAT.length * 21);
     expect(idea.notes).toEqual(ideaBody(W, cellsFor('walk'), draws(...FLAT)));
   });
@@ -1146,13 +1151,13 @@ describe('Task 6: B, and writeTune', () => {
   /** The tune's window B is written in: the one window round A's first note. */
   const capOf = (tune: Tune, frames: readonly (readonly number[])[]) =>
     tuneWindow(heightIn(tune.A.notes[0], frames), directionOf(tune.A.kind));
-  /** B's first note until Task 25: two rungs over A's on the first chord, held inside the window's top (under a falling
-   *  A the top is four semitones over A's first note). */
-  const liftOf = (tune: Tune, core: readonly number[], frames: readonly (readonly number[])[]) =>
-    Math.min(
-      stepDegrees(core, heightIn(tune.A.notes[0], frames), 2),
-      stepDegrees(frames[0], capOf(tune, frames).high + 1, -1)
-    );
+  /** B's first note (spec §1.5): a step over A's first note on the first chord's step scale where A rises, and over the
+   *  first note of A's last first-phrase statement where A falls. */
+  const bFirstOf = (w: Written, tune: Tune, frames: readonly (readonly number[])[]) => {
+    const chord = tune.A.kind === 'down' ? firstPhraseOf(w) - 1 : 0;
+    const base = tune.A.notes.find((n) => n.chord === chord)!;
+    return stepDegrees(frames[0], heightIn(base, frames), 1);
+  };
 
   it('one progression and stream twice give one tune; another stream another', () => {
     expect(writeTune(W4, 'x:song:opener:tune:chorus')).toEqual(
@@ -1182,63 +1187,76 @@ describe('Task 6: B, and writeTune', () => {
     }
   });
 
-  it('B is two rungs over A on the first chord, and holds the tune high point where the window has room, in each of 500 seeds', () => {
-    let kept = 0;
+  it('Task 25: B starts a step over A (first note, or the last first-phrase start where A falls), in each of 500 seeds', () => {
+    let falling = 0;
     tuneStreams.forEach((stream, i) => {
       const w = tuneWritten(i);
-      const cores = coresOf(w);
       const frames = framesOf(w);
       const tune = writeTune(w, stream);
-      const lift = liftOf(tune, cores[0], frames);
-      const raw = writeIdea(w, tune.B.cells, alea(`${stream}:B`), lift, capOf(tune, frames));
-      const bFirst = heightIn(tune.B.notes[0], frames);
-      // The first note is the lift, unless it was the note moved up to the high point.
-      if (bFirst !== lift) expect(bFirst).toBe(peakOf(tune.B, frames));
-      expect(heightIn(raw.notes[0], frames)).toBe(lift);
-      if (peakOf(tune.B, frames) > peakOf(tune.A, frames)) return;
-      // Not over A: the rung over A's peak would have left the one window, so B stays as it was drawn.
-      expect(tune.B).toEqual(raw);
-      const aPeak = peakOf(tune.A, frames);
-      const heights = raw.notes.map((n) => heightIn(n, frames));
-      const top = raw.notes[heights.indexOf(Math.max(...heights))];
-      expect(stepDegrees(cores[top.chord], aPeak, 1)).toBeGreaterThan(capOf(tune, frames).high);
-      kept++;
+      if (tune.A.kind === 'down') falling++;
+      expect(heightIn(tune.B.notes[0], frames)).toBe(bFirstOf(w, tune, frames));
     });
-    // The fix-up fits the window in nearly every seed, and never leaves it.
-    expect(kept).toBeLessThan(tuneStreams.length / 10);
+    // The falling reading is exercised, not just the rising one.
+    expect(falling).toBeGreaterThan(20);
   });
 
-  it('where B is drawn under A, its highest body note moves to the first rung over A peak, and nothing else moves', () => {
-    let found = 0;
+  it('Task 25: B is over A, or it is low, and no note of B was moved after its body was written, in each of 500 seeds', () => {
+    let redrawn = 0;
+    let lowKept = 0;
     tuneStreams.forEach((stream, i) => {
       const w = tuneWritten(i);
-      const cores = coresOf(w);
       const frames = framesOf(w);
       const tune = writeTune(w, stream);
-      const lift = liftOf(tune, cores[0], frames);
-      const raw = writeIdea(w, tune.B.cells, alea(`${stream}:B`), lift, capOf(tune, frames));
       const aPeak = peakOf(tune.A, frames);
-      if (peakOf(raw, frames) > aPeak) {
-        expect(tune.B).toEqual(raw);
-        return;
+      // B's notes are the idea its own stream draws from its first note, as written: nothing moved afterwards.
+      const written25 = writeIdea(
+        w,
+        tune.B.cells,
+        alea(`${stream}:B`),
+        bFirstOf(w, tune, frames),
+        capOf(tune, frames),
+        aPeak
+      );
+      expect(tune.B).toEqual(written25);
+      if (peakOf(tune.B, frames) <= aPeak) {
+        expect(tune.B.low).toBe(true);
+        lowKept++;
+      } else expect(tune.B.low).toBeUndefined();
+      // The tries counted independently: one idea at a time on B's stream, no peak asked, until one is over A's. A try
+      // that was itself flat redrew inside the call and put the shared stream out of step, so those seeds are not read.
+      const shared = alea(`${stream}:B`);
+      let tries = 0;
+      let replay = writeIdea(w, tune.B.cells, shared, bFirstOf(w, tune, frames), capOf(tune, frames));
+      while (!replay.redraws && peakOf(replay, frames) <= aPeak && tries < TUNE_REDRAWS_MAX) {
+        tries++;
+        replay = writeIdea(w, tune.B.cells, shared, bFirstOf(w, tune, frames), capOf(tune, frames));
       }
-      const heights0 = raw.notes.map((n) => heightIn(n, frames));
-      const top0 = raw.notes[heights0.indexOf(Math.max(...heights0))];
-      // A rung over A's peak outside the one window is not taken: B is left as drawn (the sweep's peak check lists it).
-      if (stepDegrees(cores[top0.chord], aPeak, 1) > capOf(tune, frames).high) {
-        expect(tune.B).toEqual(raw);
-        return;
-      }
-      found++;
-      const heights = raw.notes.map((n) => (n.tone ? heightIn(n, frames) : -Infinity));
-      const top = heights.indexOf(Math.max(...heights));
-      tune.B.notes.forEach((n, k) => {
-        if (k !== top) expect(n).toEqual(raw.notes[k]);
-        else expect(heightIn(n, frames)).toBe(stepDegrees(cores[n.chord], aPeak, 1));
-      });
-      expect(tune.B.landing).toEqual(raw.landing);
+      if (replay.redraws) return;
+      expect(tune.B.redraws).toBe(tries > 0 ? tries : undefined);
+      expect(tune.B.notes).toEqual(replay.notes);
+      if (tries > 0) redrawn++;
     });
-    expect(found).toBeGreaterThan(0);
+    // The redraw does the work the fix-up did: a good share of the seeds take one.
+    expect(redrawn).toBeGreaterThan(20);
+    // A tune whose B stays under A exists, so "no note was moved" is tested where a fix-up would have moved one.
+    expect(lowKept).toBeGreaterThan(0);
+  });
+
+  it('Task 25: a B pinned under A is drawn TUNE_REDRAWS_MAX times again, kept, and marked low', () => {
+    const frames = framesOf(W4);
+    // A peak no note reaches: the high-point redraw can never be satisfied.
+    const idea = writeIdea(W4, cellsFor('walk'), alea('pinned'), 4, undefined, 1000);
+    expect(idea.low).toBe(true);
+    expect(idea.redraws).toBe(TUNE_REDRAWS_MAX);
+    expect(peakOf(idea, frames)).toBeLessThan(1000);
+  });
+
+  it('Task 25: a B over A takes no redraw mark', () => {
+    // A peak under any note: no redraw is needed and none is marked.
+    const idea = writeIdea(W4, cellsFor('walk'), alea('over'), 4, undefined, -1000);
+    expect(idea.flat).toBeUndefined();
+    expect(idea.low).toBeUndefined();
+    expect(idea.redraws).toBeUndefined();
   });
 
   it('every note of the tune, landings included, sits in its window: TUNE_WINDOW.behind under A first note to TUNE_WINDOW.ahead over it, in each of 500 seeds', () => {

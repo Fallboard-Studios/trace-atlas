@@ -13,7 +13,6 @@ import { chordTones, frontPcs, mod12, passingScale, pitchClass, TAKEN_OUT } from
 import {
   TUNE_A_HEADROOM,
   TUNE_AGAIN_SAME_ODDS,
-  TUNE_B_LIFT_RUNGS,
   TUNE_COUNTER_UNDER_MIN,
   TUNE_HALF_CLOSE_SLOTS,
   TUNE_KIND_ODDS,
@@ -639,6 +638,11 @@ export interface Idea {
   landing: { home: TuneNote; air: TuneNote };
   /** Kept after TUNE_REDRAWS_MAX flat redraws: the sweep marks it. */
   flat?: true;
+  /** B kept after TUNE_REDRAWS_MAX redraws for the tune's high point with its peak not over A's: the sweep's `peak`
+   *  check lists it (spec §1.5). */
+  low?: true;
+  /** The tries the flat or the high-point redraw took; absent where none was taken (the sweep's tally). */
+  redraws?: number;
 }
 
 /** One try at an idea: its body, then its landings. With no body (a progression of one chord) the first note is drawn
@@ -671,18 +675,28 @@ function spanOf(idea: Idea, written: Written): number {
  * idea whose body and home landing span under TUNE_SPAN_MIN semitones is drawn again, on down the same `rand`, up to
  * TUNE_REDRAWS_MAX times; the last is then kept with `flat`. `from`, where handed in (B's), is every try's first note;
  * `window` is writeBody's.
+ *
+ * `over`, where handed in (B's own figure, the peak of A), is the high point B must hold (spec §1.5): an idea whose peak
+ * (its highest note, landings counted) is not over it is drawn again by the same loop and the same budget, and the last
+ * is kept with `low`. `redraws` counts the tries either redraw took, and is absent where none was taken.
  */
 export function writeIdea(
   written: Written,
   cells: IdeaCells,
   rand: () => number,
   from?: number,
-  window?: TuneWindow
+  window?: TuneWindow,
+  over?: number
 ): Idea {
+  const frames = framesOf(written);
   for (let tries = 0; ; tries++) {
     const idea = tryIdea(written, cells, rand, from, window);
-    if (spanOf(idea, written) >= TUNE_SPAN_MIN) return idea;
-    if (tries === TUNE_REDRAWS_MAX) return { ...idea, flat: true };
+    const flat = spanOf(idea, written) < TUNE_SPAN_MIN;
+    const low = over !== undefined && peakOf(idea, frames) <= over;
+    if (!flat && !low) return tries > 0 ? { ...idea, redraws: tries } : idea;
+    if (tries === TUNE_REDRAWS_MAX) {
+      return { ...idea, ...(flat && { flat: true as const }), ...(low && { low: true as const }), redraws: tries };
+    }
   }
 }
 
@@ -706,48 +720,36 @@ function peakOf(idea: Idea, frames: readonly (readonly number[])[]): number {
 }
 
 /**
- * The tune of `written` on `stream` (spec §1.4): tuneCells's family and two cells an idea; idea A on `${stream}:A` in
- * A's cells; idea B on `${stream}:B` in B's, by the same rules with a kind of its own (Task 25 gives it its own first
- * note and strikes the lift). B's first note is TUNE_B_LIFT_RUNGS rungs over A's on the first chord; its octaves are
- * counted from A's first note (one frame of heights for both).
+ * The tune of `written` on `stream` (spec §1.4, §1.5): tuneCells's family and two cells an idea; idea A on
+ * `${stream}:A` in A's cells; idea B on `${stream}:B` in B's, by the same rules with a kind of its own. B's first note
+ * is a step over A's first on the first chord's step scale where A rises, and a step over the first note of A's last
+ * first-phrase statement where A falls (the low end A came down to); its heights are counted from A's first note (one
+ * frame of heights for both).
  * The tune has one window (tuneWindow round A's first note, on A's direction): A keeps TUNE_A_HEADROOM under its top,
- * B may use all of
- * it, so the tune spans nineteen semitones at most. B holds the tune's high point: where its peak is not over A's, its
- * highest body note (the first, on a tie) moves up to the first rung over A's peak on its own chord, where that is
- * inside the window (else B stays as drawn: the fix-up never takes a note out of the window; Task 25 strikes it for a
- * redraw). A's busy cell and A's plain are none of `taken`.
+ * B may use all of it, so the tune spans nineteen semitones at most. B holds the tune's high point by redraw, not by a
+ * moved note (writeIdea's `over`): where its peak is not over A's it is drawn again on down its own stream, up to
+ * TUNE_REDRAWS_MAX times, the last kept with `low`. A's busy cell and A's plain are none of `taken`.
  */
 export function writeTune(
   written: Written,
   stream: string,
   taken: readonly TuneCellName[] = []
 ): Tune {
-  const coreOf = (chord: number) => coreTones(written.roles[chord], written.key);
   const frames = framesOf(written);
   const cells = tuneCells(stream, taken);
   const A = writeIdea(written, cells.A, alea(`${stream}:A`));
   const aFirst = A.notes[0] ?? A.landing.home;
   const aFirstHeight = heightOf(aFirst, frames[aFirst.chord]);
   const window = tuneWindow(aFirstHeight, directionOf(A.kind));
-  // Until Task 25 gives B its own first note, the lift is kept inside the window: under a falling A its top is only
-  // four semitones over A's first note.
-  const lift = Math.min(
-    stepDegrees(coreOf(0), aFirstHeight, TUNE_B_LIFT_RUNGS),
-    stepDegrees(frames[0], window.high + 1, -1)
-  );
-  const B = writeIdea(written, cells.B, alea(`${stream}:B`), lift, window);
-  const aPeak = peakOf(A, frames);
-  if (peakOf(B, frames) > aPeak) return { family: cells.family, A, B };
-
-  const heights = B.notes.map((note) => heightOf(note, frames[note.chord]));
-  const top = heights.indexOf(Math.max(...heights));
-  if (top < 0) return { family: cells.family, A, B };
-  const raised = stepDegrees(coreOf(B.notes[top].chord), aPeak, 1);
-  if (raised > window.high) return { family: cells.family, A, B };
-  const notes = B.notes.map((note, k) =>
-    k === top ? { ...note, tone: toneAt(frames[note.chord], raised) } : note
-  );
-  return { family: cells.family, A, B: { ...B, notes } };
+  // Where A falls, B starts over the low end A came down to: the first note of A's last first-phrase statement.
+  const lowEnd =
+    directionOf(A.kind) === 'down'
+      ? A.notes.find((note) => note.chord === Math.ceil((written.roles.length - 1) / 2) - 1)
+      : undefined;
+  const base = lowEnd ? heightOf(lowEnd, frames[lowEnd.chord]) : aFirstHeight;
+  const bFirst = stepDegrees(frames[0], base, 1);
+  const B = writeIdea(written, cells.B, alea(`${stream}:B`), bFirst, window, peakOf(A, frames));
+  return { family: cells.family, A, B };
 }
 
 /**

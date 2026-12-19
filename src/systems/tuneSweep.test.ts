@@ -583,6 +583,9 @@ describe('Task 15: the checks on paper', () => {
     // falling A (moved down) is read against an upward window, so `window A` appears; Task 27 rewrites both reads.
     // Pitch walk Task 24 (the variation): the last statement of every body has one note moved a step, so the same reads
     // count it (a varied note off a core tone, a move the interim `step` reads from the changed note, a note over A).
+    // Pitch walk Task 25 (B its own figure; the fix-up struck): B starts a step over A and holds the high point by
+    // redraw, so `peak A` is the `low` ideas (kept after twenty redraws), not the fix-up's refusals, and every B's walk
+    // is a new draw; `core B`, `step B` and `window B` moved with it. A is not touched.
     it('the opener and setlist of the 121 grid worlds fail none of the other four; core, peak, step and window as found until Task 27', () => {
       const faults = SIM_SEED_COORDS.flatMap(({ x, y }) =>
         tuneSweepWorld(`${x}:${y}`).songs.flatMap((song) => tuneChecks(song))
@@ -594,12 +597,12 @@ describe('Task 15: the checks on paper', () => {
       }
       expect(counts).toEqual({
         'core A': 7306,
-        'core B': 7177,
-        'peak A': 16,
+        'core B': 7758,
+        'peak A': 70,
         'step A': 503,
-        'step B': 1622,
+        'step B': 1564,
         'window A': 1226,
-        'window B': 3675,
+        'window B': 1681,
       });
     }, 120_000);
   });
