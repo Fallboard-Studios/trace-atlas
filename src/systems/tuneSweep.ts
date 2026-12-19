@@ -71,13 +71,12 @@ export type LandingTone = 'tonic' | 'third' | 'fifth' | 'root' | 'colour';
 /** A landing: a core note with the tone it takes. */
 export type TuneSweepLanding = TuneSweepNote & { tone: LandingTone };
 
-/** One idea as the sweep reads it: its busy cell and its two cells (THE_PITCH_WALK §1.9; Task 28 words the heading and
- *  the tallies from `cells` and strikes `cell`), its kind; its notes before the landing, on paper; its two landings;
+/** One idea as the sweep reads it: its two cells (a swapped B's are A's, kept as they are: it plays the plain cell
+ *  first and the busy cell second), its kind (THE_PITCH_WALK §1.9); its notes before the landing, on paper; its two landings;
  *  each chord's name and eight positions (the last chord's the home landing's); its lowest and highest note and its
  *  span in semitones (its notes and both landings); `flat` where it was kept flat, `low` where B was kept with its
  *  peak not over A's, `redraws` the tries either took, `swap` where B is the swap. */
 export interface TuneSweepIdea {
-  cell: TuneCellName;
   cells: IdeaCells;
   kind: TuneKind;
   notes: TuneSweepNote[];
@@ -288,7 +287,6 @@ function ideaRow(
   const low = sounded.reduce((a, b) => (b.height < a.height ? b : a));
   const high = sounded.reduce((a, b) => (b.height > a.height ? b : a));
   return {
-    cell: idea.cells.busy,
     cells: { busy: idea.cells.busy, plain: idea.cells.plain },
     kind: idea.kind,
     notes,
@@ -749,6 +747,26 @@ function walkOf(tune: TuneSweepTune, letter: 'A' | 'B'): Walk | undefined {
   };
 }
 
+/** The note of statement `j`, `heights`, that moving one step (`way`) leaves clean under `check`, with the heights as
+ *  they were before it moved: where the last statement of a body had one note changed by one step (rule 8), the note
+ *  the variation changed. None if no one-step change cleans it. */
+function mendedBy(
+  walk: Walk,
+  j: number,
+  heights: readonly number[],
+  check: (heights: readonly number[]) => Problem[]
+): { k: number; heights: number[] } | undefined {
+  const scale = scaleOf(walk.tune, walk.statements[j].chord);
+  for (let k = 0; k < heights.length; k++) {
+    for (const way of [-1, 1]) {
+      const moved = [...heights];
+      moved[k] = stepDegrees(scale, heights[k], way);
+      if (check(moved).length === 0) return { k, heights: moved };
+    }
+  }
+  return undefined;
+}
+
 /** A statement's problems under `check`, or none where `check` finds none after one note of it moves one step either
  *  way: the last statement of a body has one note changed by one step (rule 8), so it passes if it would be clean
  *  without that change. */
@@ -760,15 +778,7 @@ function allowingVariation(
 ): Problem[] {
   const problems = check(heights);
   if (problems.length === 0 || j !== walk.statements.length - 1) return problems;
-  const scale = scaleOf(walk.tune, walk.statements[j].chord);
-  for (let k = 0; k < heights.length; k++) {
-    for (const way of [-1, 1]) {
-      const moved = [...heights];
-      moved[k] = stepDegrees(scale, heights[k], way);
-      if (check(moved).length === 0) return [];
-    }
-  }
-  return problems;
+  return mendedBy(walk, j, heights, check) ? [] : problems;
 }
 
 /** What a statement's first move should be: a step against the idea's direction, except in an inverted idea's second
@@ -901,6 +911,104 @@ function shapeProblems(
     problems.push({ k: 0, what: `starts a step or more from where A's does` });
   }
   return problems;
+}
+
+/** The figure `walk`'s statements are read against, in steps on its own chord: the idea's own first statement, or, in a
+ *  swapped B, A's (`a`, the walk of A); `from` is A's walk where B is the swap. */
+function figureOf(walk: Walk, a: Walk | undefined): { figure: number[]; from: Walk | undefined } {
+  const from = walk.idea.swap === true ? a : undefined;
+  const own = from ?? walk;
+  const first = own.statements[0];
+  return { figure: movesOf(scaleOf(own.tune, first.chord), first.heights), from };
+}
+
+// ----------------------------------------
+// What an idea does, read off its notes for the tallies and the heading (THE_PITCH_WALK §1.9)
+// ----------------------------------------
+
+/** The note a variation moved (rule 8): the last, an inner one, or an `again` idea's highest. */
+export type VariationKind = 'last' | 'inner' | 'highest';
+
+/** An `again` idea's second-phrase start: the same note, the chord's core tone nearest the figure's first note, both
+ *  (the two are one note, so the draw cannot be read), or neither. */
+export type AgainStart = 'same' | 'core' | 'either' | 'other';
+
+/** What one idea does, read off its notes on the chord's step scale as `shape` reads them: its moves inside a statement
+ *  by size (a step is one, a repeat none, a skip two, wider more); the heard leap into the second phrase (the last note
+ *  before it to its first note), in steps on the second phrase's first chord and in semitones, both unsigned; for a
+ *  moved idea the shift (the figure's first note to the second phrase's first note, in steps, the way the notes go, so
+ *  down is negative); for an `again` idea its start; and the note its variation moved. The shift and the start are read
+ *  from the note before the variation moved it. Each is absent where the idea has no such place to read. */
+export interface IdeaReading {
+  moves: Record<'step' | 'repeat' | 'skip' | 'wider', number>;
+  heardLeap?: { steps: number; semitones: number };
+  shift?: number;
+  againStart?: AgainStart;
+  variation?: VariationKind;
+}
+
+/** The note statement `j` of `walk`'s last has had one step added or taken, if it is the last statement and one note
+ *  moved by one step makes it clean under `step` and `shape`. None for a statement with nothing to read it against (the
+ *  figure itself) or one that is clean as it stands. */
+function variationOf(
+  walk: Walk,
+  a: Walk | undefined
+): { kind: VariationKind; k: number; heights: number[] } | undefined {
+  const { figure, from } = figureOf(walk, a);
+  const j = walk.statements.length - 1;
+  if (j === 0 && !from) return undefined;
+  const heights = walk.statements[j].heights;
+  const problems = (hs: readonly number[]) => [
+    ...stepProblems(walk, j, hs),
+    ...shapeProblems(walk, j, hs, figure, from),
+  ];
+  if (problems(heights).length === 0) return undefined;
+  const mended = mendedBy(walk, j, heights, problems);
+  if (!mended) return undefined;
+  if (walk.idea.kind === 'again') return { kind: 'highest', ...mended };
+  if (mended.k === heights.length - 1) return { kind: 'last', ...mended };
+  // The maker never moves a statement's first note outside `again`: a first note read so is no variation.
+  return mended.k > 0 ? { kind: 'inner', ...mended } : undefined;
+}
+
+/** What idea `letter` of `tune` does (see IdeaReading). Pure; reads only the rows. */
+export function readIdea(tune: TuneSweepTune, letter: 'A' | 'B'): IdeaReading {
+  const moves = { step: 0, repeat: 0, skip: 0, wider: 0 };
+  const reading: IdeaReading = { moves };
+  const walk = walkOf(tune, letter);
+  if (!walk) return reading;
+  for (const { chord, heights } of walk.statements) {
+    for (const move of movesOf(scaleOf(tune, chord), heights)) {
+      const size = Math.abs(move);
+      moves[size === 0 ? 'repeat' : size === 1 ? 'step' : size === 2 ? 'skip' : 'wider']++;
+    }
+  }
+  const varied = variationOf(walk, letter === 'B' ? walkOf(tune, 'A') : undefined);
+  if (varied) reading.variation = varied.kind;
+
+  const into = walk.statements.findIndex((statement) => statement.chord >= walk.firstPhrase);
+  if (into <= 0) return reading;
+  const { chord, heights } = walk.statements[into];
+  const scale = scaleOf(tune, chord);
+  const before = walk.statements[into - 1].heights.at(-1)!;
+  reading.heardLeap = {
+    steps: Math.abs(stepsBetween(scale, before, heights[0])),
+    semitones: Math.abs(heights[0] - before),
+  };
+  // The variation may have moved this statement's first note (it is the last statement's too): read it as it was.
+  const start =
+    varied && varied.k === 0 && into === walk.statements.length - 1 ? varied.heights[0] : heights[0];
+  const { kind } = walk.idea;
+  const { first } = walk;
+  if (kind === 'up' || kind === 'down') reading.shift = stepsBetween(scale, first, start);
+  if (kind === 'again') {
+    const same = nearestStep(scale, first);
+    const core = nearestStep(coreTones(tune.written.roles[chord], tune.written.key), first);
+    if (start === same && start === core) reading.againStart = 'either';
+    else if (start === same) reading.againStart = 'same';
+    else reading.againStart = start === core ? 'core' : 'other';
+  }
+  return reading;
 }
 
 /** The faults of `check` over each idea's walk, `place` giving each its fault. */
@@ -1057,9 +1165,8 @@ const BY_CHECK: Record<TuneCheck, (song: TuneSweepSong) => Place[]> = {
     ...walkFaults(song, (walk, a) => {
       // A swapped B plays A's figure, so its moves are read against A's; any other idea's against its own first
       // statement's, which is the figure itself.
+      const { figure } = figureOf(walk, a);
       const swapped = walk.idea.swap === true && a !== undefined;
-      const own = swapped ? a : walk;
-      const figure = movesOf(scaleOf(own.tune, own.statements[0].chord), own.statements[0].heights);
       return walk.statements.flatMap((statement, j) => {
         const counts = TUNE_CELLS[cellOf(walk, statement.chord)].length;
         const half = statement.chord === walk.firstPhrase - 1;

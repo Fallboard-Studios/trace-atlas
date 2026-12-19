@@ -1726,7 +1726,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   `npm run lint` 0 errors (the same 4 warnings); `npm run build:types` clean. The test file is not Prettier-clean, as it
   was not before.
 
-- [ ] **Task 28: the sweep's tallies and words**
+- [x] **Task 28: the sweep's tallies and words**
 
   **Description:** `src/systems/tuneSweepReport.ts` and the rows' fields it reads (spec §1.9, "The words", "The
   tallies"): an idea's heading names its two cells, its kind and, for B, `own` or `swap` (`A · skip / walk · moved up
@@ -1741,23 +1741,46 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   <plain> · moved up +3`; today `A · <cell>`.
 
   **Acceptance criteria:**
-  - [ ] The headings as §1.9 words them, on an own B and a swapped B, a `low` and a `flat` (§1.9).
-  - [ ] Each tally on the fixture world: counts by kind, own/swap, moves, leaps, shifts, again starts, variations,
+  - [x] The headings as §1.9 words them, on an own B and a swapped B, a `low` and a `flat` (§1.9).
+  - [x] Each tally on the fixture world: counts by kind, own/swap, moves, leaps, shifts, again starts, variations,
         cells, spans (ideas and tunes), redraws, `low`, `flat`; each odds line printed as the casting lines are
         (`kind n (p %, odds q %)`).
-  - [ ] The existing casting, fuller and `reserved`/`unsung` lines are unchanged.
+  - [x] The existing casting, fuller and `reserved`/`unsung` lines are unchanged.
 
   **Mutants:** read the shift from the first note after the half close instead of the figure's first (the heard leap
   and the shift swap: fails); count spans over B's landings only (fails); print `own` on a swapped B (fails).
 
   **Verification:**
-  - [ ] `npx vitest run src/systems/tuneSweep.test.ts` passes.
+  - [x] `npx vitest run src/systems/tuneSweep.test.ts` passes.
 
   **Dependencies:** Task 27.
 
   **Files:** `src/systems/tuneSweep.ts`, `src/systems/tuneSweepReport.ts`, `src/systems/tuneSweep.test.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-18), on `feature/pitch-walk`:** built as written. An idea's heading is `A · busy / plain · moved up +3`,
+  `B · swap` alone, or `B · own · busy / plain · kind`, then `flat` and `low`; the tallies are the spec's, each odds line
+  `kind n (p %, odds q %)`. `readIdea` (`tuneSweep.ts`) reads each idea's moves, heard leap, shift, again start and
+  variation off the notes as `shape` does, and `mendedBy` is now shared with `allowingVariation`. The old `cell` field is
+  struck (`cells` is `{ busy, plain }` in the rows and the tallies). RED first (25 of the new and updated tests failed
+  before the code). Readings the spec does not word, **for Crawford:** (1) a swapped B draws no cells, kind, shift or
+  again start, so those tallies leave it out; its variation is drawn, so that is counted; (2) the heading's shift is
+  signed by the notes (`moved down -3`), the tally's is counted the way the idea goes; (3) the tune line
+  (`family … · A dotted · B dotted`) is as it was, on the busy cells; (4) the variation kinds are `last`, `inner` (not
+  the struck word) and `highest` (an `again` idea's), read as the first note one step from which the statement is clean,
+  so `inner` against `last` is a close read, not exact, and a first note read so is no variation; (5) an `again` start
+  where the same note and the core tone are one note cannot be read and is counted apart (`either`), and the shares are
+  of `same` and `core` alone; (6) `B redraws` counts the tries of both the flat and the high-point redraw (the row
+  cannot tell them apart); (7) a start the variation moved is read as it was. Mutants, each run and put back: the
+  shift read from the note before the second phrase (killed, 2 tests), spans over B's landings only (killed, 2), `own`
+  on a swapped B (killed, 2), the moved start not restored (killed, 1), a swapped B's draws counted (killed, 8), the
+  falling idea's shift not negated (killed, 1, added at review). A smoke run of `npm run sketch:tunes` on 103 worlds
+  (not Task 29's run) read: B own/swap 60.3/39.7 against 60/40, shifts 77.1/19.7 against 80/20, variations 50.4/49.6
+  against 50/50, kinds 45.8 up / 17.4 down / 16.0 again / 20.8 inverted against 35/15/25/25 (for Task 29 and Gate W),
+  145 of 266 again starts unreadable as `either`, `unsung` 0. `npx vitest run src/systems/tuneSweep.test.ts` 130 of
+  130; `npm run lint` 0 errors (the same 4 warnings); `npm run build:types` clean. The test file is not Prettier-clean,
+  as it was not before. task-reviewer twice: APPROVE, no must fix.
 
 - [ ] **Task 29: the runs after `walk`**
 

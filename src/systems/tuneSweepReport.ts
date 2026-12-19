@@ -4,8 +4,10 @@
 // The tune sweep as text: each world's songs, each tune with its ideas chord by chord and their contours, a line a
 // section, then the failed checks and the tallies, last, so the harness can print from them. Pure: reads the rows
 // (tuneSweep.ts) and nothing else. scripts/sketch/tunes.harness.ts prints it.
-import { TUNE_CHECKS, tuneChecks } from './tuneSweep';
+import { readIdea, TUNE_CHECKS, tuneChecks } from './tuneSweep';
 import type {
+  AgainStart,
+  IdeaReading,
   LandingTone,
   ReservedCount,
   TuneCheck,
@@ -18,11 +20,22 @@ import type {
   TuneSweepSong,
   TuneSweepTune,
   TuneSweepWorld,
+  VariationKind,
 } from './tuneSweep';
 import { SWEEP_BPM } from './chordSweep';
 import { labelOf } from '../engine/chordWalk';
 import { CASTING_JOINS as JOINS, CASTING_KINDS as KINDS } from '../engine/songSingers';
-import { SINGER_CASTING_ODDS, SINGER_JOIN_ODDS } from '../constants';
+import type { TuneKind } from '../engine/tuneMaker';
+import {
+  SINGER_CASTING_ODDS,
+  SINGER_JOIN_ODDS,
+  TUNE_AGAIN_SAME_ODDS,
+  TUNE_B_SWAP_ODDS,
+  TUNE_KIND_ODDS,
+  TUNE_LEAP_ODDS,
+  TUNE_LEAP_STEPS,
+  TUNE_VARY_ODDS,
+} from '../constants';
 import { TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName, TuneFamily } from '../data/tuneTables';
 
@@ -30,11 +43,14 @@ import type { TuneCellName, TuneFamily } from '../data/tuneTables';
 // THE TALLIES
 // ========================================
 
-/** The tallies of a sweep (§1.14): its counts; the faults by check; the tunes by family; the forms the sections sing,
- *  by their passes; A's and B's cells; the ideas by span in semitones; the chords of the ideas by the notes that start
- *  on them (the home landing counted); the flat ideas kept; and, of the songs swept with a roster, the
- *  castings as drawn and as sung (`nobody` where no freelancer is cast) and the added parts drawn; and the choruses
- *  swept with a roster: how many, how many have a fuller pass, and the fuller passes of all their passes. */
+/** The tallies of a sweep (§1.14; THE_PITCH_WALK §1.9): its counts; the faults by check; the tunes by family; the forms
+ *  the sections sing, by their passes; what the ideas drew (their busy and plain cells, their kinds, B own or swap; a
+ *  swapped B draws none of these, its cells and kind are A's); what they do, read off the notes (moves by size, the
+ *  heard leaps, the shifts of the moved ideas, the again starts, the variations by the note moved); the ideas and the
+ *  tunes by span in semitones; the chords of the ideas by the notes that start on them (the home landing counted); B's
+ *  redraws; the flat and the low ideas kept; and, of the songs swept with a roster, the castings as drawn and as
+ *  sung (`nobody` where no freelancer is cast) and the added parts drawn; and the choruses swept with a roster: how
+ *  many, how many have a fuller pass, and the fuller passes of all their passes. */
 export interface TuneTallies {
   worlds: number;
   songs: number;
@@ -44,10 +60,27 @@ export interface TuneTallies {
   failed: number;
   families: Record<TuneFamily, number>;
   forms: Record<number, Record<string, number>>;
-  cells: { A: Partial<Record<TuneCellName, number>>; B: Partial<Record<TuneCellName, number>> };
+  cells: { busy: Partial<Record<TuneCellName, number>>; plain: Partial<Record<TuneCellName, number>> };
+  kinds: Record<TuneKind, number>;
+  b: { own: number; swap: number };
+  /** Moves inside a statement, in steps on the chord's scale, over every idea: one step, none, two, more. */
+  moves: IdeaReading['moves'];
+  /** The heard leap into the second phrase of every idea that has one, unsigned, by its size in steps and in semitones. */
+  heardLeaps: { steps: Record<number, number>; semitones: Record<number, number> };
+  /** The shifts of the moved ideas drawn, in steps the way the idea goes, by size. */
+  shifts: Record<number, number>;
+  /** The again ideas drawn by where the second phrase starts. */
+  againStarts: Record<AgainStart, number>;
+  /** The variations of every idea by the note moved. */
+  variations: Record<VariationKind, number>;
   spans: Record<number, number>;
+  /** The tunes by span: the lowest to the highest note of both ideas and every landing, in semitones. */
+  tuneSpans: Record<number, number>;
   notesPerChord: Record<number, number>;
+  /** B's redraws: the own-figure Bs there are (`of`), those that redrew (`ideas`) and the tries they took in all. */
+  redraws: { ideas: number; of: number; tries: number };
   flat: number;
+  low: number;
   /** The back slots the sung sections' chords reserve (THE_PITCH_WALK §1.9): the chords by how many they reserve
    *  (`byCount`), the slots reserved (`slots`), the back slots of those chords (`of`, three a chord), the chords with
    *  two reserved rubs, and the reserved second colours at one colour. */
@@ -85,6 +118,9 @@ const zeros = <K extends string>(keys: readonly K[]) =>
 
 const FAMILIES = Object.keys(TUNE_FORMS) as TuneFamily[];
 
+/** The kinds in the order TUNE_KIND_ODDS lays them end to end (the maker's KINDS). */
+const TUNE_KINDS: readonly TuneKind[] = ['up', 'down', 'again', 'inverted'];
+
 /** A chord's back slots (5 to 7): the three a reserved note can take (THE_PITCH_WALK §1.6). */
 const BACK_SLOTS_PER_CHORD = 3;
 const RESERVED_COUNTS: readonly ReservedCount[] = [0, 1, 2, 3];
@@ -117,10 +153,48 @@ export function tuneTallies(worlds: readonly TuneSweepWorld[]): TuneTallies {
     if (!line.sings) continue;
     bump((forms[line.sings.form.length] ??= {}), line.sings.form);
   }
-  const cells: TuneTallies['cells'] = { A: {}, B: {} };
+  const cells: TuneTallies['cells'] = { busy: {}, plain: {} };
+  const kinds = zeros(TUNE_KINDS);
+  const b = { own: 0, swap: 0 };
+  const moves = { step: 0, repeat: 0, skip: 0, wider: 0 };
+  const heardLeaps: TuneTallies['heardLeaps'] = { steps: {}, semitones: {} };
+  const shifts: Record<number, number> = {};
+  const againStarts = zeros<AgainStart>(['same', 'core', 'either', 'other']);
+  const variations = zeros<VariationKind>(['last', 'inner', 'highest']);
+  const tuneSpans: Record<number, number> = {};
+  const redraws = { ideas: 0, of: 0, tries: 0 };
   for (const tune of tunes) {
-    bump(cells.A, tune.ideas.A.cell);
-    bump(cells.B, tune.ideas.B.cell);
+    for (const letter of ['A', 'B'] as const) {
+      const idea = tune.ideas[letter];
+      const reading = readIdea(tune, letter);
+      for (const size of Object.keys(moves) as (keyof typeof moves)[]) moves[size] += reading.moves[size];
+      if (reading.heardLeap) {
+        bump(heardLeaps.steps, reading.heardLeap.steps);
+        bump(heardLeaps.semitones, reading.heardLeap.semitones);
+      }
+      if (reading.variation) variations[reading.variation]++;
+      // A swapped B draws nothing but its variation: its cells, kind, shift and start are A's.
+      if (idea.swap) continue;
+      bump(cells.busy, idea.cells.busy);
+      bump(cells.plain, idea.cells.plain);
+      kinds[idea.kind]++;
+      // The shift is counted the way the idea goes: a falling idea's is negative on the notes.
+      if (reading.shift !== undefined)
+        bump(shifts, idea.kind === 'down' ? -reading.shift : reading.shift);
+      if (reading.againStart) againStarts[reading.againStart]++;
+      if (letter === 'B') {
+        redraws.of++;
+        if (idea.redraws !== undefined) {
+          redraws.ideas++;
+          redraws.tries += idea.redraws;
+        }
+      }
+    }
+    b[tune.ideas.B.swap ? 'swap' : 'own']++;
+    const heights = [tune.ideas.A, tune.ideas.B].flatMap((idea) =>
+      [...idea.notes, idea.landings.home, idea.landings.air].map((note) => note.height)
+    );
+    bump(tuneSpans, Math.max(...heights) - Math.min(...heights));
   }
   const spans: Record<number, number> = {};
   const notesPerChord: Record<number, number> = {};
@@ -194,9 +268,19 @@ export function tuneTallies(worlds: readonly TuneSweepWorld[]): TuneTallies {
     families,
     forms,
     cells,
+    kinds,
+    b,
+    moves,
+    heardLeaps,
+    shifts,
+    againStarts,
+    variations,
     spans,
+    tuneSpans,
     notesPerChord,
+    redraws,
     flat: ideas.filter((idea) => idea.flat).length,
+    low: ideas.filter((idea) => idea.low).length,
     casting,
     fuller,
   };
@@ -267,9 +351,38 @@ function contourLines(idea: TuneSweepIdea): string[] {
     });
 }
 
-/** An idea's lines: its heading (its letter, cell and `flat`), a line a chord, its contour, then its lowest and
- *  highest note, its peak (the chord its highest note first sounds on, counted from 0) and both landings. */
-function ideaLines(letter: 'A' | 'B', idea: TuneSweepIdea): string[] {
+/** An idea's kind in words, with the shift the notes make where it is moved (`moved up +3`, `moved down -3`). */
+function kindText(kind: TuneKind, shift: number | undefined): string {
+  const by = shift === undefined ? [] : [`${shift > 0 ? '+' : ''}${shift}`];
+  switch (kind) {
+    case 'up':
+      return ['moved up', ...by].join(' ');
+    case 'down':
+      return ['moved down', ...by].join(' ');
+    default:
+      return kind;
+  }
+}
+
+/** An idea's heading (THE_PITCH_WALK §1.9): its letter; for B `own` or `swap`; its busy and plain cells and its kind
+ *  (a swapped B's are A's, so it names neither); `flat` and `low` where it was kept so. */
+function headingOf(letter: 'A' | 'B', idea: TuneSweepIdea, reading: IdeaReading): string {
+  const drawn =
+    letter === 'B' && idea.swap
+      ? []
+      : [`${idea.cells.busy} / ${idea.cells.plain}`, kindText(idea.kind, reading.shift)];
+  return [
+    letter,
+    ...(letter === 'B' ? [idea.swap ? 'swap' : 'own'] : []),
+    ...drawn,
+    ...(idea.flat ? ['flat'] : []),
+    ...(idea.low ? ['low'] : []),
+  ].join(' · ');
+}
+
+/** An idea's lines: its heading, a line a chord, its contour, then its lowest and highest note, its peak (the chord
+ *  its highest note first sounds on, counted from 0) and both landings. */
+function ideaLines(letter: 'A' | 'B', idea: TuneSweepIdea, reading: IdeaReading): string[] {
   const chords = idea.chords.map(
     (chord) =>
       `    ${chord.name.padEnd(NAME_WIDTH)}${chord.positions
@@ -289,7 +402,7 @@ function ideaLines(letter: 'A' | 'B', idea: TuneSweepIdea): string[] {
     `in the air ${air.note} (${TONE_WORDS.air[air.tone]})`,
   ].join(' · ');
   return [
-    [letter, idea.cell, ...(idea.flat ? ['flat'] : [])].join(' · '),
+    headingOf(letter, idea, reading),
     ...chords,
     '  contour',
     ...contourLines(idea),
@@ -304,10 +417,10 @@ function tuneLines(song: TuneSweepSong, tune: TuneSweepTune): string[] {
   return [
     `### Song ${song.songIndex} · ${tune.type}`,
     labelOf(tune.type, tune.written),
-    `family ${tune.family} (${forms}) · A ${tune.ideas.A.cell} · B ${tune.ideas.B.cell}`,
+    `family ${tune.family} (${forms}) · A ${tune.ideas.A.cells.busy} · B ${tune.ideas.B.cells.busy}`,
     '',
-    ...ideaLines('A', tune.ideas.A),
-    ...ideaLines('B', tune.ideas.B),
+    ...ideaLines('A', tune.ideas.A, readIdea(tune, 'A')),
+    ...ideaLines('B', tune.ideas.B, readIdea(tune, 'B')),
   ];
 }
 
@@ -381,12 +494,32 @@ const countsText = (counts: Partial<Record<string, number>>) =>
     .map(([key, n]) => `${key} ${n}`)
     .join(', ');
 
-/** `counts` keyed by a number as `key: n` pairs, by key. */
+/** `counts` keyed by a number as `key: n` pairs, by key; `none` for no counts. */
 const numberedText = (counts: Record<number, number>) =>
-  Object.entries(counts)
-    .sort(([a], [b]) => Number(a) - Number(b))
-    .map(([key, n]) => `${key}: ${n}`)
+  Object.keys(counts).length === 0
+    ? 'none'
+    : Object.entries(counts)
+        .sort(([a], [b]) => Number(a) - Number(b))
+        .map(([key, n]) => `${key}: ${n}`)
+        .join(', ');
+
+/** `n` as a share of `total`, one decimal. */
+const percentText = (n: number, total: number) => `${(total > 0 ? (n / total) * 100 : 0).toFixed(1)} %`;
+
+/** `rows` as `label n (p %, odds q %)`, each p a share of `total` and each q the odds it was drawn under. */
+const sharesText = (
+  rows: readonly { label: string; count: number; odds: number }[],
+  total: number
+) =>
+  rows
+    .map(
+      ({ label, count, odds }) =>
+        `${label} ${count} (${percentText(count, total)}, odds ${Math.round(odds * 100)} %)`
+    )
     .join(', ');
+
+/** The total of a record of counts. */
+const sum = (counts: object) => (Object.values(counts) as number[]).reduce((a, b) => a + b, 0);
 
 /** The tallies as text. */
 function tallyLines(tallies: TuneTallies): string[] {
@@ -410,14 +543,16 @@ function tallyLines(tallies: TuneTallies): string[] {
   const shares = <K extends string>(
     keys: readonly K[],
     counts: Record<K, number>,
-    odds: readonly number[]
-  ) =>
-    keys
-      .map(
-        (key, i) =>
-          `${key} ${counts[key]} (${((counts[key] / songsCast) * 100).toFixed(1)} %, odds ${Math.round(odds[i] * 100)} %)`
-      )
-      .join(', ');
+    odds: readonly number[],
+    total = songsCast
+  ) => sharesText(keys.map((key, i) => ({ label: key, count: counts[key], odds: odds[i] })), total);
+  const { kinds, b, moves, shifts, againStarts, variations } = tallies;
+  const movesTotal = sum(moves);
+  const fourth = TUNE_LEAP_STEPS.fourth;
+  const fifth = TUNE_LEAP_STEPS.fifth;
+  const shiftOther = sum(shifts) - (shifts[fourth] ?? 0) - (shifts[fifth] ?? 0);
+  const againDrawn = againStarts.same + againStarts.core;
+  const varied = variations.last + variations.inner;
   const castingText =
     songsCast === 0
       ? []
@@ -448,10 +583,41 @@ function tallyLines(tallies: TuneTallies): string[] {
     `${tallies.worlds} worlds, ${tallies.songs} songs, ${tallies.tunes} tunes, ${tallies.ideas} ideas; ${failedText}.`,
     `Families: ${FAMILIES.map((family) => `${family} ${tallies.families[family]}`).join(', ')}.`,
     `Forms by passes: ${forms}.`,
-    `Cells for A: ${countsText(tallies.cells.A)}. Cells for B: ${countsText(tallies.cells.B)}.`,
-    `Spans in semitones: ${numberedText(tallies.spans)}.`,
+    `Cells drawn, busy: ${countsText(tallies.cells.busy)}. Cells drawn, plain: ${countsText(tallies.cells.plain)}.`,
+    `Kinds drawn: ${shares(TUNE_KINDS, kinds, TUNE_KIND_ODDS, sum(kinds))}.`,
+    `B drawn: ${shares(['own', 'swap'], b, [1 - TUNE_B_SWAP_ODDS, TUNE_B_SWAP_ODDS], b.own + b.swap)}.`,
+    `Moves inside statements: steps ${moves.step} (${percentText(moves.step, movesTotal)}), ` +
+      `repeats ${moves.repeat} (${percentText(moves.repeat, movesTotal)}), ` +
+      `skips ${moves.skip} (${percentText(moves.skip, movesTotal)}), ` +
+      `wider ${moves.wider} (${percentText(moves.wider, movesTotal)}).`,
+    `Heard leaps into the second phrase, in steps: ${numberedText(tallies.heardLeaps.steps)}. ` +
+      `In semitones: ${numberedText(tallies.heardLeaps.semitones)}.`,
+    `Shifts of moved ideas, in steps: ${sharesText(
+      [
+        { label: `${fourth} steps`, count: shifts[fourth] ?? 0, odds: TUNE_LEAP_ODDS.fourth },
+        { label: `${fifth} steps`, count: shifts[fifth] ?? 0, odds: 1 - TUNE_LEAP_ODDS.fourth },
+      ],
+      sum(shifts)
+    )}${shiftOther > 0 ? `, other ${shiftOther}` : ''}.`,
+    `Again starts: ${shares(
+      ['same', 'core'],
+      againStarts,
+      [TUNE_AGAIN_SAME_ODDS, 1 - TUNE_AGAIN_SAME_ODDS],
+      againDrawn
+    )}; the same note either way ${againStarts.either}; other ${againStarts.other}.`,
+    `Variations: ${shares(
+      ['last', 'inner'],
+      variations,
+      [TUNE_VARY_ODDS.last, 1 - TUNE_VARY_ODDS.last],
+      varied
+    )}; under again the highest note moved up ${variations.highest}.`,
+    `Spans of ideas in semitones: ${numberedText(tallies.spans)}.`,
+    `Spans of tunes in semitones: ${numberedText(tallies.tuneSpans)}.`,
     `Notes a chord: ${numberedText(tallies.notesPerChord)}.`,
+    `B redraws: ${tallies.redraws.ideas} of ${tallies.redraws.of} own-figure B ideas redrew, ` +
+      `${tallies.redraws.tries} tries in all.`,
     `Flat ideas kept: ${tallies.flat}.`,
+    `Low ideas kept: ${tallies.low}.`,
     `Reserved slots by chord (${RESERVED_COUNTS.map((count) => `${count}: ${reserved.byCount[count]}`).join(', ')}); ` +
       `${reserved.slots} of ${reserved.of} back slots in sung sections ` +
       `(${(reservedShare * 100).toFixed(1)} %); chords with two reserved rubs ${reserved.twoRubs}; ` +

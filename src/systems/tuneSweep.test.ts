@@ -208,8 +208,8 @@ describe('Task 14: the rows', () => {
       expect(row.written).toEqual(FIXTURE_WRITTEN);
       expect(row.family).toBe('sentence');
       expect(row.forms).toEqual({ 2: 'aB', 3: 'aaB', 4: 'aabB' });
-      expect(row.ideas.A.cell).toBe('dotted');
-      expect(row.ideas.B.cell).toBe('dotted');
+      expect(row.ideas.A.cells.busy).toBe('dotted');
+      expect(row.ideas.B.cells.busy).toBe('dotted');
     });
 
     it("carries each idea's cells, kind, swap, low and redraws (Pitch walk Task 27)", () => {
@@ -376,8 +376,8 @@ describe('Task 14: the rows', () => {
           expect(tune.written).toEqual(first.written);
           expect(tune.family).toBe(tunes[tune.type]!.family);
           expect(tune.forms).toEqual(TUNE_FORMS[tune.family]);
-          expect(tune.ideas.A.cell).toBe(tunes[tune.type]!.A.cells.busy);
-          expect(tune.ideas.B.cell).toBe(tunes[tune.type]!.B.cells.busy);
+          expect(tune.ideas.A.cells).toEqual(tunes[tune.type]!.A.cells);
+          expect(tune.ideas.B.cells).toEqual(tunes[tune.type]!.B.cells);
         }
       }
     });
@@ -1215,7 +1215,8 @@ describe('Task 17: the tallies and the report', () => {
       ideas: 4,
       families: { sentence: 1, answer: 1, middle: 0, halves: 0 },
       forms: { 2: { aA: 1 }, 3: { aaB: 1 } },
-      cells: { A: { dotted: 1, lilt: 1 }, B: { dotted: 1, walk: 1 } },
+      // The cells drawn: the swapped B's are A's, not drawn.
+      cells: { busy: { dotted: 1, lilt: 1, walk: 1 }, plain: { 'long-short-short': 3 } },
       spans: { 9: 3, 12: 1 },
       notesPerChord: { 1: 4, 2: 1, 3: 7, 4: 4 },
       flat: 1,
@@ -1247,7 +1248,7 @@ describe('Task 17: the tallies and the report', () => {
 
   it('an idea prints a line a chord: its name, then its eight positions', () => {
     const text = formatTuneSweep([fixtureWorld()]);
-    const idea = block(text, 'A · dotted');
+    const idea = block(text, 'A · dotted / long-short-short · moved up +3');
     expect(idea.slice(1, 5).map((line) => line.trim().split(/\s+/))).toEqual([
       ['C', 'E4', '–', '–', 'D4', 'E4', '–', 'F4', '–'],
       ['Am7', 'E4', '–', '–', 'D4', 'E4', '–', '.', '.'],
@@ -1258,7 +1259,7 @@ describe('Task 17: the tallies and the report', () => {
 
   it('then its contour: a line a pitch, highest first, a mark where it sounds, no line for a pitch never heard', () => {
     const text = formatTuneSweep([fixtureWorld()]);
-    const idea = block(text, 'A · dotted');
+    const idea = block(text, 'A · dotted / long-short-short · moved up +3');
     const start = idea.findIndex((line) => line.trim() === 'contour');
     const contour = idea.slice(start + 1, -1).map((line) => line.trim().split(/\s+/));
     expect(contour.map(([pitch]) => pitch)).toEqual(['B4', 'A4', 'G4', 'F4', 'E4', 'D4']);
@@ -1273,20 +1274,20 @@ describe('Task 17: the tallies and the report', () => {
 
   it('a tally of counts prints the most first', () => {
     const second = fixtureWorld();
-    Object.assign(second.songs[1].tunes[0].ideas.B, { cell: 'lilt' });
+    Object.assign(second.songs[1].tunes[0].ideas.B.cells, { busy: 'lilt' });
     const text = formatTuneSweep([fixtureWorld(), second]);
     expect(text.split('\n')).toContain(
-      'Cells for A: dotted 2, lilt 2. Cells for B: dotted 2, lilt 1, walk 1.'
+      'Cells drawn, busy: lilt 3, dotted 2, walk 1. Cells drawn, plain: long-short-short 6.'
     );
   });
 
   it('then its lowest and highest note, its peak and both landings with their tones', () => {
     const text = formatTuneSweep([fixtureWorld()]);
-    const idea = block(text, 'A · dotted');
+    const idea = block(text, 'A · dotted / long-short-short · moved up +3');
     expect(idea.at(-1)!.trim()).toBe(
       "lowest D4 · highest B4 · peak B4 on chord 2 (F) · home G4 (the key's fifth) · in the air A4 (the colour)"
     );
-    const flat = block(text, 'B · walk · flat');
+    const flat = block(text, 'B · own · walk / long-short-short · moved up +3 · flat');
     expect(flat.at(-1)!.trim()).toMatch(
       /^lowest D4 · highest B4 · peak B4 on chord 2 \(F\) · home G4/
     );
@@ -1333,8 +1334,8 @@ describe('Task 17: the tallies and the report', () => {
         '1 worlds, 2 songs, 2 tunes, 4 ideas; no check failed.',
         'Families: sentence 1, answer 1, middle 0, halves 0.',
         'Forms by passes: 2: aA 1; 3: aaB 1.',
-        'Cells for A: dotted 1, lilt 1. Cells for B: dotted 1, walk 1.',
-        'Spans in semitones: 9: 3, 12: 1.',
+        'Cells drawn, busy: dotted 1, lilt 1, walk 1. Cells drawn, plain: long-short-short 3.',
+        'Spans of ideas in semitones: 9: 3, 12: 1.',
         'Notes a chord: 1: 4, 2: 1, 3: 7, 4: 4.',
         'Flat ideas kept: 1.',
       ])
@@ -1354,6 +1355,332 @@ describe('Pitch walk Task 18: the between note struck from the sweep', () => {
     const text = formatTuneSweep([fixtureWorld()]);
     expect(text.split('\n').filter((line) => /between/i.test(line))).toEqual([]);
     expect(tuneTallies([fixtureWorld()])).not.toHaveProperty('between');
+  });
+});
+
+// ---- Pitch walk Task 28 ----
+
+/** A one-song world of `tunes` (each a type and a tune), read on the fixture's section. */
+const worldOfTunes = (
+  tunes: readonly (readonly ['verse' | 'chorus' | 'bridge', Tune])[]
+): TuneSweepWorld => ({
+  worldKey: 'fixture',
+  songs: [
+    {
+      worldKey: 'fixture',
+      songIndex: 0,
+      place: 0,
+      tunes: tunes.map(([type, tune]) => tuneRow(type, tune, FIXTURE_SECTION)),
+      sections: [],
+    },
+  ],
+});
+
+/** A tune of `a` whose B is `a` again, its own figure: both ideas read alike. */
+const twice = (a: Idea): Tune => ({ family: 'sentence', A: a, B: { ...a } });
+
+/** The ideas' lines of a world: `text`'s lines from the first heading that starts `letter · `. */
+const headingsOf = (text: string): string[] =>
+  text.split('\n').filter((line) => /^[AB] · /.test(line));
+
+describe('Pitch walk Task 28: the headings', () => {
+  it('an idea names its two cells, its kind and the shift the notes make: A · dotted / long-short-short · moved up +3', () => {
+    const text = formatTuneSweep([fixtureWorld()]);
+    expect(headingsOf(text)).toEqual([
+      'A · dotted / long-short-short · moved up +3',
+      'B · swap',
+      'A · lilt / long-short-short · moved up +3',
+      'B · own · walk / long-short-short · moved up +3 · flat',
+    ]);
+  });
+
+  it('a swapped B is named swap alone (its cells and kind are A’s); an own-figure B names own, its cells and its kind', () => {
+    const text = formatTuneSweep([fixtureWorld()]);
+    const lines = text.split('\n');
+    expect(lines).toContain('B · swap');
+    expect(lines.filter((line) => line.startsWith('B · swap'))).toEqual(['B · swap']);
+    expect(lines.filter((line) => line.startsWith('B · own'))).toEqual([
+      'B · own · walk / long-short-short · moved up +3 · flat',
+    ]);
+  });
+
+  it('low is named beside flat', () => {
+    const own: Idea = { ...CHORUS_B, low: true };
+    const text = formatTuneSweep([worldOfTunes([['chorus', { family: 'answer', A: CHORUS_A, B: own }]])]);
+    expect(text.split('\n')).toContain(
+      'B · own · walk / long-short-short · moved up +3 · flat · low'
+    );
+    const alone: Idea = { ...CHORUS_B, low: true };
+    delete alone.flat;
+    const low = formatTuneSweep([worldOfTunes([['chorus', { family: 'answer', A: CHORUS_A, B: alone }]])]);
+    expect(low.split('\n')).toContain('B · own · walk / long-short-short · moved up +3 · low');
+  });
+
+  it('a falling idea reads its shift down, and again and inverted name no shift', () => {
+    // E F E D on I, D E D on vi7 (a step lower), then from E three steps down on IV: B C B.
+    const down = ideaOf(
+      { busy: 'dotted', plain: 'long-short-short' },
+      'down',
+      [
+        [[2, 0], [3, 0], [2, 0], [1, 0]],
+        [[3, 0], [4, 0], [3, 0]],
+        [[3, -1], [4, 0], [3, -1]],
+      ],
+      LAND_A
+    );
+    const again: Idea = { ...IDEA_A, kind: 'again' };
+    const inverted: Idea = { ...IDEA_A, kind: 'inverted' };
+    const headings = headingsOf(
+      formatTuneSweep([
+        worldOfTunes([
+          ['verse', twice(down)],
+          ['chorus', twice(again)],
+          ['bridge', twice(inverted)],
+        ]),
+      ])
+    );
+    expect(headings.filter((_, i) => i % 2 === 0)).toEqual([
+      'A · dotted / long-short-short · moved down -3',
+      'A · dotted / long-short-short · again',
+      'A · dotted / long-short-short · inverted',
+    ]);
+    // A falling idea's shift is counted the way it goes: three steps, one of the odds' two sizes, not other.
+    const falling = worldOfTunes([['verse', twice(down)]]);
+    expect(tuneTallies([falling]).shifts).toEqual({ 3: 2 });
+    expect(formatTuneSweep([falling]).split('\n')).toContain(
+      'Shifts of moved ideas, in steps: 3 steps 2 (100.0 %, odds 80 %), 4 steps 0 (0.0 %, odds 20 %).'
+    );
+  });
+});
+
+describe('Pitch walk Task 28: the tallies', () => {
+  const tallies = tuneTallies([fixtureWorld()]);
+
+  it('the cells drawn, busy and plain, leave out a swapped B (its cells are A’s)', () => {
+    expect(tallies.cells).toEqual({
+      busy: { dotted: 1, lilt: 1, walk: 1 },
+      plain: { 'long-short-short': 3 },
+    });
+  });
+
+  it('the kinds drawn and B own and swap count the ideas that drew them', () => {
+    expect(tallies.kinds).toEqual({ up: 3, down: 0, again: 0, inverted: 0 });
+    expect(tallies.b).toEqual({ own: 1, swap: 1 });
+  });
+
+  it('moves are counted by kind in steps on the chord’s scale: steps, repeats, skips, wider', () => {
+    expect(tallies.moves).toEqual({ step: 23, repeat: 0, skip: 4, wider: 0 });
+  });
+
+  it('the heard leap into the second phrase is the last note before to the first after, in steps and semitones', () => {
+    expect(tallies.heardLeaps).toEqual({
+      steps: { 3: 3, 4: 1 },
+      semitones: { 5: 3, 7: 1 },
+    });
+  });
+
+  it('the shifts are read off the figure’s first note, a swapped B left out', () => {
+    expect(tallies.shifts).toEqual({ 3: 3 });
+  });
+
+  it('the shift is from the figure’s first note and the heard leap from the note before (they differ here)', () => {
+    // The first phrase's last note is D, not the first note E: the heard leap to A is four steps, the shift three.
+    const short = ideaOf(
+      { busy: 'dotted', plain: 'long-short-short' },
+      'up',
+      [
+        [[2, 0], [1, 0], [2, 0], [3, 0]],
+        [[4, 0], [3, 0]],
+        [[2, 0], [1, 0], [3, 0]],
+      ],
+      LAND_A
+    );
+    const world = worldOfTunes([['verse', { family: 'sentence', A: short, B: { ...short, swap: true } }]]);
+    const read = tuneTallies([world]);
+    expect(read.shifts).toEqual({ 3: 1 });
+    expect(read.heardLeaps.steps).toEqual({ 4: 2 });
+    expect(formatTuneSweep([world]).split('\n')).toContain(
+      'A · dotted / long-short-short · moved up +3'
+    );
+  });
+
+  it('the variations are counted by which note moved; the fixture’s four all moved the last', () => {
+    expect(tallies.variations).toEqual({ last: 4, inner: 0, highest: 0 });
+  });
+
+  it('an inner note moved is inner', () => {
+    // The last statement is A F A where the figure plays A G A: the middle note one step down.
+    const inner = ideaOf(
+      { busy: 'dotted', plain: 'long-short-short' },
+      'up',
+      [
+        [[2, 0], [1, 0], [2, 0], [3, 0]],
+        [[4, 0], [3, 0], [4, 0], [5, 0]],
+        [[2, 0], [0, 0], [2, 0]],
+      ],
+      LAND_A
+    );
+    expect(tuneTallies([worldOfTunes([['verse', twice(inner)]])]).variations).toEqual({
+      last: 0,
+      inner: 2,
+      highest: 0,
+    });
+  });
+
+  it('an again idea moves its highest note up, whether that is the start or not, and its start is read as it was', () => {
+    // E D E F, E D E, then on IV the figure E D E with its highest (the start, first of two) a step up: F D E.
+    const same = ideaOf(
+      { busy: 'dotted', plain: 'long-short-short' },
+      'again',
+      [
+        [[2, 0], [1, 0], [2, 0], [3, 0]],
+        [[4, 0], [3, 0], [4, 0], [5, 0]],
+        [[0, 0], [5, 0], [6, 0]],
+      ],
+      LAND_A
+    );
+    // F E F on IV (F is IV's core tone nearest E) with its first F a step up: G E F.
+    const core = ideaOf(
+      { busy: 'dotted', plain: 'long-short-short' },
+      'again',
+      [
+        [[2, 0], [1, 0], [2, 0], [3, 0]],
+        [[4, 0], [3, 0], [4, 0], [5, 0]],
+        [[1, 0], [6, 0], [0, 0]],
+      ],
+      LAND_A
+    );
+    const read = tuneTallies([
+      worldOfTunes([
+        ['verse', twice(same)],
+        ['chorus', twice(core)],
+      ]),
+    ]);
+    expect(read.againStarts).toEqual({ same: 2, core: 2, either: 0, other: 0 });
+    expect(read.variations).toEqual({ last: 0, inner: 0, highest: 4 });
+    expect(read.shifts).toEqual({});
+  });
+
+  it('an again start that is the same note and the core tone both is either; one that is neither is other', () => {
+    // From C: C B C D on I, C B C on vi7; on IV the start C is its nearest note and its nearest core tone.
+    const either = ideaOf(
+      { busy: 'dotted', plain: 'long-short-short' },
+      'again',
+      [
+        [[0, 0], [6, -1], [0, 0], [1, 0]],
+        [[2, 0], [1, -1], [2, 0]],
+        [[4, 0], [3, -1], [4, 0]],
+      ],
+      LAND_A
+    );
+    // From E: the statement on IV starts on A, which is neither E nor F.
+    const other = ideaOf(
+      { busy: 'dotted', plain: 'long-short-short' },
+      'again',
+      [
+        [[2, 0], [1, 0], [2, 0], [3, 0]],
+        [[4, 0], [3, 0], [4, 0]],
+        [[2, 0], [1, 0], [2, 0]],
+      ],
+      LAND_A
+    );
+    expect(tuneTallies([worldOfTunes([['verse', twice(either)]])]).againStarts).toEqual({
+      same: 0,
+      core: 0,
+      either: 2,
+      other: 0,
+    });
+    expect(tuneTallies([worldOfTunes([['verse', twice(other)]])]).againStarts).toEqual({
+      same: 0,
+      core: 0,
+      either: 0,
+      other: 2,
+    });
+  });
+
+  it('the kinds drawn count down, again and inverted, and a swapped B draws none', () => {
+    const swapOf = (a: Idea): Tune => ({ family: 'sentence', A: a, B: { ...a, swap: true } });
+    const read = tuneTallies([
+      worldOfTunes([
+        ['verse', swapOf({ ...IDEA_A, kind: 'down' })],
+        ['chorus', swapOf({ ...IDEA_A, kind: 'again' })],
+        ['bridge', swapOf({ ...IDEA_A, kind: 'inverted' })],
+      ]),
+    ]);
+    expect(read.kinds).toEqual({ up: 0, down: 1, again: 1, inverted: 1 });
+    expect(read.b).toEqual({ own: 0, swap: 3 });
+  });
+
+  it('the spans are counted for the ideas and, over both ideas and every landing, for the tunes', () => {
+    expect(tallies.spans).toEqual({ 9: 3, 12: 1 });
+    // The verse tune is D4 to D5 (B's air landing), the chorus tune C4 to B4.
+    expect(tallies.tuneSpans).toEqual({ 11: 1, 12: 1 });
+  });
+
+  it('B redraws count the own-figure Bs that redrew and their tries; low and flat are counted beside', () => {
+    expect(tallies).toMatchObject({ redraws: { ideas: 0, of: 1, tries: 0 }, low: 0, flat: 1 });
+    const kept: Idea = { ...CHORUS_B, low: true, redraws: 3 };
+    // A's redraws and a swapped B are not B's.
+    const a: Idea = { ...CHORUS_A, redraws: 2 };
+    const read = tuneTallies([
+      worldOfTunes([
+        ['chorus', { family: 'answer', A: a, B: kept }],
+        ['verse', FIXTURE_TUNE],
+      ]),
+    ]);
+    expect(read).toMatchObject({ redraws: { ideas: 1, of: 1, tries: 3 }, low: 1, flat: 1 });
+  });
+});
+
+describe('Pitch walk Task 28: the report', () => {
+  const lines = formatTuneSweep([fixtureWorld()]).split('\n');
+
+  it('prints each tally, each odds line as the casting lines are: kind n (p %, odds q %)', () => {
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        'Cells drawn, busy: dotted 1, lilt 1, walk 1. Cells drawn, plain: long-short-short 3.',
+        'Kinds drawn: up 3 (100.0 %, odds 35 %), down 0 (0.0 %, odds 15 %), again 0 (0.0 %, odds 25 %), inverted 0 (0.0 %, odds 25 %).',
+        'B drawn: own 1 (50.0 %, odds 60 %), swap 1 (50.0 %, odds 40 %).',
+        'Moves inside statements: steps 23 (85.2 %), repeats 0 (0.0 %), skips 4 (14.8 %), wider 0 (0.0 %).',
+        'Heard leaps into the second phrase, in steps: 3: 3, 4: 1. In semitones: 5: 3, 7: 1.',
+        'Shifts of moved ideas, in steps: 3 steps 3 (100.0 %, odds 80 %), 4 steps 0 (0.0 %, odds 20 %).',
+        'Again starts: same 0 (0.0 %, odds 50 %), core 0 (0.0 %, odds 50 %); the same note either way 0; other 0.',
+        'Variations: last 4 (100.0 %, odds 50 %), inner 0 (0.0 %, odds 50 %); under again the highest note moved up 0.',
+        'Spans of ideas in semitones: 9: 3, 12: 1.',
+        'Spans of tunes in semitones: 11: 1, 12: 1.',
+        'B redraws: 0 of 1 own-figure B ideas redrew, 0 tries in all.',
+        'Flat ideas kept: 1.',
+        'Low ideas kept: 0.',
+      ])
+    );
+  });
+
+  it('a shift of four steps is the fifth, and one of any other size is printed as other', () => {
+    const moved = (third: Tones) =>
+      ideaOf(
+        { busy: 'dotted', plain: 'long-short-short' },
+        'up',
+        [
+          [[2, 0], [1, 0], [2, 0], [3, 0]],
+          [[4, 0], [3, 0], [4, 0], [5, 0]],
+          third,
+        ],
+        LAND_A
+      );
+    // From E on IV: B is four steps up (E F G A B), G is two.
+    const fifth = moved([[3, 0], [2, 0], [4, 0]]);
+    const two = moved([[1, 0], [0, 0], [2, 0]]);
+    const world = worldOfTunes([
+      ['verse', { family: 'sentence', A: fifth, B: { ...fifth, swap: true } }],
+      ['chorus', { family: 'sentence', A: two, B: { ...two, swap: true } }],
+    ]);
+    expect(formatTuneSweep([world]).split('\n')).toContain(
+      'Shifts of moved ideas, in steps: 3 steps 0 (0.0 %, odds 80 %), 4 steps 1 (50.0 %, odds 20 %), other 1.'
+    );
+  });
+
+  it('says nothing between', () => {
+    expect(lines.filter((line) => /between/i.test(line))).toEqual([]);
   });
 });
 
