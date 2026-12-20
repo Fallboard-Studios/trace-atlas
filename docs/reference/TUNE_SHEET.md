@@ -421,10 +421,16 @@ sections
 
 **Today's run** (`0a2619df`, 103 worlds, 458 songs, 1,035 tunes, 2,070 ideas): **`## Checks` is not `None.`: 1,862
 faults** (`step` 1,266, `shape` 409, `peak` 187) in 338 of the 1,035 tunes; the other eight checks list none. They are
-five classes (the plan's Results, "Task 27" and "Task 29"), none struck or ruled yet, and are Gate W's: an own-figure B
+five classes (the plan's Results, "Task 27" and "Task 29"), none struck, all ruled at Gate W (below): an own-figure B
 whose kind runs the other way from A's window, an `again` figure with a step less room at the bottom, a highest note
 sounding in more than one statement under `again` and `inverted`, a copy turned by a window on a sus or borrowed
 chord, and whether a `low` B is exempt from `peak`. A strike is a row of the table below.
+
+**Gate W's rulings** (his, 2026-12-20; the plan's Results, "Gate W"): all five classes are accepted as they are, and
+nothing is struck: the faults stay listed as known, a `low` B is not exempt from `peak`, and the four notes below
+(the kinds' skew, ideas over twelve semitones, the `low` count, the `either` starts) are accepted with nothing
+re-tuned. The listen passed on the three presets. After many listens he hears the tunes as repetitive (walks up and
+down one line, not deliberate): that is the next stage's, not a strike here.
 
 Read beside their odds (not re-tuned): kinds as the maker kept them, A and own-figure B (the skew is mostly in the
 own Bs: up 54.6 %, again 7.9 %, against A's 40.5 and 21.0; a likely cause, not checked, is B's redraws for the high

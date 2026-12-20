@@ -1908,7 +1908,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 
 ### Checkpoint G: Gate W (stop)
 - [x] `npm run build:types`, `npm run lint`, `npm test`, `npm run build` all clean. (2026-12-19, on `a41fd50e`: types and build clean, lint 0 errors and the same 4 warnings; `npm test` 17,254 of 17,256 with one failure, `sessionDiff.test.ts`'s 121-world test timing out at 5,000 ms under the full run's load: it passes alone at about 2.9 s against `main`'s 2.5 s, and `main` passes the full run; the branch's tune writing in `songOf` is the cost, about 15 % on that test. Both sweeps rerun, the same numbers as Task 29.)
-- [ ] All automated acceptance criteria across Tasks 14 to 28 met; the sweep's `## Checks` `None.` or every line ruled; Results holds Task 29's numbers. (Open: `## Checks` lists 1,862 faults, none yet ruled or struck.)
+- [x] All automated acceptance criteria across Tasks 14 to 28 met; the sweep's `## Checks` `None.` or every line ruled; Results holds Task 29's numbers. (`## Checks` lists 1,862 faults, every class ruled by him 2026-12-20, none struck; Results, "Gate W".)
 - [x] Docs reflect the shipped API, every name spot-checked.
 - [x] **His: the listen** (spec §1.10; done 2026-12-19, his word: happy with it): the three presets, each under `pin=sing:<n>` on the harness's links and without a pin, a chorus and a verse each. What to hear: a line that goes somewhere and comes back, the same each time its section comes round, the figure heard again, moved or mirrored, before the landing. Pass is his word; a strike is a row of the sheet's table (a number, a cell, a rule with its test RED first), then the sweep and the listen again.
 - [ ] **His:** the review, the PR, the merge. Roadmap 104 to the archive after, by the conventions; not here.
@@ -2205,3 +2205,22 @@ both exit 0, each run in both environments, node and jsdom, the tallies the same
   (3) 400 ideas, 19.3 %, span over twelve; (4) `low` 55 of 624 own Bs (8.8 %); (5) the 145 `again` starts that read as `either`, which leave `TUNE_AGAIN_SAME_ODDS` read on 115. Nothing is
   re-tuned at Task 29. **Checkpoint G's line "the sweep's `## Checks` `None.` or every line ruled" does not hold until he
   rules the 1,862 faults (a strike is a row of the sheet's table, then the sweep again); Gate W carries it.**
+
+**Gate W (his rulings, 2026-12-20; the sweep read on `a41fd50e`, the same numbers as Task 29):** he passed the listen on the
+three presets and ruled the 1,862 faults and the run's four other notes. **Nothing is struck and no number or rule is
+changed**; the sweep's `## Checks` stays as it lists, ruled accepted, and the grid test's pinned counts stand.
+- **An own-figure B whose kind runs the other way from A's:** accepted as it is (the figure's first move and a skip
+  not paid back at the start of such a B read as the window's squeeze).
+- **An `again` figure with a step less room at the bottom:** accepted; its first move turns up, so it climbs from the
+  bottom note.
+- **A highest note sounding in more than one statement, under `again` and `inverted`:** accepted. His note for the next
+  stage: the high point sounding many times on one repeated figure is the repetition he hears.
+- **A copy turned by a window on a sus or borrowed chord:** accepted (one turn, `shape`, where the chord lacks the note).
+- **A `low` B:** not exempted; the 55 stay listed in `peak` as known, counted apart in the tallies as they are.
+- **The four notes:** kinds up 10.8 and `again` 9.0 points from `TUNE_KIND_ODDS`, 19.3 % of ideas over twelve semitones,
+  `low` 55 of 624 own Bs, and the 145 `again` starts read as `either` are accepted, nothing re-tuned.
+- **What he hears, for a new stage and not this PR:** after many listens the tunes are repetitive, lots of walks up and
+  down a line, less random but not deliberate. He wants a mix of jumps and walks, more interesting rhythms with some
+  syncopation, and options for how a melody is made (this walk, a short motif developed through the tune, leapier
+  lines), set by a complexity pick at load, with the song's fullness (roadmap 100) still deciding how busy. Brainstormed in its own session;
+  this branch is closed first.
