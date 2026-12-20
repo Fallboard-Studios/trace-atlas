@@ -18,7 +18,9 @@ on 2026-12-07, and Stage 5, the chord grammar (roadmap
 [102](archive/roadmap-archive.md#102-the-chord-grammar-a-worlds-chords-built-from-rules-in-keys-of-their-own)), on
 2026-12-11, and Stage 6, the song's singers (roadmap
 [103](archive/roadmap-archive.md#103-the-songs-singers-up-to-three-freelancers-sing-tunes-written-to-a-songs-chords)),
-on 2026-12-17, so Stage 7 is next. Stages 1 to 6 keep their numbers; the stages after the revamp moved down one on
+on 2026-12-17, and Stage 7, the pitch walk (roadmap
+[104](archive/roadmap-archive.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home)), on
+2026-12-20, so Stage 8 is next. Stages 1 to 7 keep their numbers; the stages after the revamp moved down one on
 2026-12-07, when it went in, again on 2026-12-10, when the singer went in after it, and again on 2026-12-17, when the
 pitch walk went in after that.
 This file is an opinion, re-ordered whenever priorities move; the records it points at are [roadmap.md](roadmap.md)
@@ -34,15 +36,6 @@ Reading the stages: each one ends at a point where Crawford listens or looks bef
 below. A stage's own item that has no number yet takes one when its interview opens. The chord-progression revamp,
 Stage 5, the song's singer, Stage 6, and the pitch walk, Stage 7, are the three ideas put in as stages since: his
 decisions of 2026-12-07, 2026-12-10 and 2026-12-17.
-
-## Stage 7 — The pitch walk
-
-- Roadmap [104](roadmap.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home) **The pitch
-  walk** — the singer's tune rewritten to move by real scale steps, in a shape, its figure answered and a landing home,
-  so one pass can be hummed; the spec ([THE_PITCH_WALK.md](../specs/THE_PITCH_WALK.md)) written and its questions ruled
-  on 2026-12-17, the [plan](../tasks/THE_PITCH_WALK.md) built to Task 31: slice 1 (`reserve`) merged (PR #706), slice 2
-  (`walk`) on `feature/pitch-walk` with its docs written, Gate W (his listen, the review, the PR) next. Changes what a
-  seed plays, so before the preset links (Crawford, 2026-12-17).
 
 ## Stage 8 — The line on the Deck
 
@@ -114,6 +107,12 @@ Stages 1 to 7 and 9 change what a seed plays, so they land before the preset lin
   [10](backlog.md#10-visuals-atmospheric-animations) **Fog, dust, precipitation**; robots that gather on screen for a
   section ([songs and sections](../ideas/songs-and-sections.md#not-doing-and-why)).
 - **New ideas** raised before launch are added here, in a line, without a number.
+- **A livelier tune** — after the pitch walk's listens the singer's tunes are repetitive, many walks up and down a
+  line; he wants a mix of jumps and walks, more interesting rhythms with some syncopation, and options for how a melody
+  is made (the walk, a short motif developed through the tune, leapier lines), set by a complexity pick at load, the
+  song's fullness (roadmap 100) still deciding how busy (Crawford, 2026-12-20, [roadmap 104's
+  stub](roadmap.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home)). Not interviewed; no
+  number until his word, and changes what a seed plays, so before the preset links if built before launch.
 
 ## Parked (not sequenced)
 
