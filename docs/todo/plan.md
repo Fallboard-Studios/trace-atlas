@@ -40,7 +40,9 @@ decisions of 2026-12-07, 2026-12-10 and 2026-12-17.
 - Roadmap [104](roadmap.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home) **The pitch
   walk** — the singer's tune rewritten to move by real scale steps, in a shape, its figure answered and a landing home,
   so one pass can be hummed; the spec ([THE_PITCH_WALK.md](../specs/THE_PITCH_WALK.md)) written and its questions ruled
-  on 2026-12-17, the plan next. Changes what a seed plays, so before the preset links (Crawford, 2026-12-17).
+  on 2026-12-17, the [plan](../tasks/THE_PITCH_WALK.md) built to Task 31: slice 1 (`reserve`) merged (PR #706), slice 2
+  (`walk`) on `feature/pitch-walk` with its docs written, Gate W (his listen, the review, the PR) next. Changes what a
+  seed plays, so before the preset links (Crawford, 2026-12-17).
 
 ## Stage 8 — The line on the Deck
 

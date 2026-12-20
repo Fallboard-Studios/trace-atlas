@@ -695,23 +695,41 @@ middle (slot 8).
 ### An idea
 
 `src/engine/tuneMaker.ts`, pure: no store, no clock, no Tone, no GSAP. An **idea** (`Idea`) is one line over a
-section type's written progression, a chord at a time, in one **cell**, a chord's rhythm in slots (`TUNE_CELLS` in
-[`src/data/tuneTables.ts`](../src/data/tuneTables.ts), ten rows). It is written on each chord's **core tones**, the
-four every voicing of the chord holds (`coreTones`: the first four of `chordTones`, its root, fifth, third or fourth,
-and first colour), never on slot numbers: a chord's slot order is drawn per voicing, so slots would make a different
-tune in each section. A note on paper (`TuneNote`) is a chord, a slot and a length, and either a core tone (its place
-in the four and an octave) or a between mark with no tone. A move is counted in **rungs**, steps along the core tones
-laid octave on octave (`stepRungs`, `nearestCore`, `rungsBetween`).
+section type's written progression, a chord at a time, in two **cells**, a chord's rhythm in slots (`TUNE_CELLS` in
+[`src/data/tuneTables.ts`](../src/data/tuneTables.ts), ten rows): the one with more notes is its **busy cell** and
+plays the first phrase, the other its **plain cell** and plays the second. It walks on each chord's **step scale**
+(`stepScale(role, key)`: the chord's passing scale less the notes its quality takes out, seven notes on every chord but
+a sus, six on a sus; on a chord the key owns it is the key's major scale, on a borrowed chord the chord's own), never on
+slot numbers: a chord's slot order is drawn per voicing, so slots would make a different tune in each section. A note
+on paper (`TuneNote`) is a chord, a slot, a length and a **degree** of its chord's step scale (0 the root, up to 6)
+with an octave, the note name's own, C to B (`heightOf` gives its pitch, `toneAt` the degree of a height). A move is
+counted in **steps**, along the step scale laid octave on octave by pitch (`stepDegrees`, `nearestStep`,
+`stepsBetween`). The chord's four **core tones** (`coreTones`: the first four of `chordTones`, its root, fifth, third
+or fourth, and first colour) are in every step scale, and a first note, an `again` start and a landing are drawn from
+them.
 
-`ideaBody`, `landingsOf` and `writeIdea` write it by nine rules, in order (the sheet lists them): the first note; the
-figure on the first chord; the figure again on the first phrase's other chords; the half close; the climb; the window;
-the between notes; two landings, **home** and **in the air**, each half a chord with half a chord of rest after it (the
-breath); and a flat idea drawn again, up to `TUNE_REDRAWS_MAX` times, then kept and marked `flat`. `writeTune(written,
-stream, taken)` gives a `Tune`: its family and two ideas, **A** and **B**. B takes another cell, starts
-`TUNE_B_LIFT_RUNGS` over A, climbs inside a window cut to the tune's (from `TUNE_WINDOW.under` under A's first note,
-`TUNE_SPAN_MAX` wide: a tune spans two octaves at most), and holds the tune's high point (where its peak is not over
-A's, its highest body note moves to the first rung over A's peak). `tuneCells` draws the family and both cells first, three draws on the
-tune's stream whatever is used.
+`writeBody`, `landingsOf` and `writeIdea` write it by ten rules, in order (the sheet lists them): the two cells; the
+first note; the **kind**, one draw (moved up, moved down, again or inverted: `TUNE_KIND_ODDS`), which says which way
+the idea goes; the one **window** of nineteen semitones (`TUNE_WINDOW`) the whole tune keeps inside; the **figure** on
+the first chord, in the busy cell, a step or two at a time with a skip always paid back by a step the other way
+(`TUNE_MOVE_ODDS`) and drawn inside the window less the room the kind's second half needs; the figure again on the
+first phrase's other chords, the same steps from the nearest note of each chord's own scale, then the half close; the
+**second half by its kind** in the plain cell (moved by a shift of three steps or four, `TUNE_LEAP_STEPS`; again from
+the same or a nearby note; or inverted); the **variation**, one note of the last statement moved one step; two
+landings, **home** and **in the air**, each half a chord with half a chord of rest after it (the breath); and a flat
+idea drawn again, up to `TUNE_REDRAWS_MAX` times, then kept and marked `flat`. No statement makes a leap: the one the
+ear hears is the shift into the second half. `writeTune(written, stream, taken)` gives a `Tune`: its family and two
+ideas, **A** and **B**. B is drawn on one draw of its own, `TUNE_B_SWAP_ODDS` (0.4): over it B is **the swap**, A with
+its cells traded (A's figure played in A's plain cell first, then in A's busy cell, its own variation); under it B is
+**its own figure**, a second idea by the same rules on B's own stream with cells of its own, starting a step over A's
+first note (where A falls, over the low end A came down to), and it **holds the tune's high point by redraw**: where its peak is not over A's, B is drawn again, up to
+`TUNE_REDRAWS_MAX` times, the last kept and marked `low`. A keeps `TUNE_A_HEADROOM` (2) semitones under the window's
+top where B is its own figure. The tune spans nineteen semitones at most, so it always fits `TUNE_OCTAVES`.
+`tuneCells` draws the family, A's two cells and B's two cells first, five draws on the tune's stream whatever is
+used. `tuneNeeds(tune, written, colours, letters)` says what each chord of a progression must play of the tune, which
+[a chord's reserve](HARMONY_SYSTEM.md#the-back-slots) lays in its back slots before the chords are voiced. Roadmap 104
+(the pitch walk, [spec](specs/THE_PITCH_WALK.md)) wrote this part of the tune maker; the cells, the forms, the
+landings, the half close and the breath are roadmap 103's and did not move.
 
 ### The forms
 
@@ -738,9 +756,11 @@ the last letter of that section's form, once, its landings worked out again on t
 `src/engine/tuneBars.ts`, pure like the tune maker it reads.
 
 - **On the chords.** `ideaOnChords(tune, letter, section)` reads a pass on the section's written progression and
-  built chords (`TuneSection`): a core note becomes the first slot of its chord that holds it, a between note a slot
-  whose note lies strictly between its neighbours (else it is not sung and the note before sounds on). It gives
-  `ReadNote`s: a slot 0 to 7 of the chord, an octave. How a slot is found is in
+  built chords (`TuneSection`): a note, a degree of its chord's step scale, becomes the first slot of its chord that
+  holds its pitch class. With the reserve every note has one: the chord's back slots were laid with the notes its
+  tune needs of it, so the tune plays whole in every section of its type. A note with none is left unsung and the note
+  before does not lengthen to cover it, a guard and not a rule; the tune sweep's `slot` check lists one, and finds none.
+  It gives `ReadNote`s: a slot 0 to 7 of the chord, an octave. How a slot is found is in
   [HARMONY_SYSTEM.md](HARMONY_SYSTEM.md#a-tunes-note-and-its-slot).
 - **In bars.** `tuneBar(tune, letter, section, at, singer?)` gives the `MelodyEvent`s of one bar (`TuneAt`: the
   chord, the bar inside it and the hold): slot `s` falls in bar `floor(s × hold ÷ 16)` on step `(s × hold) mod 16 + 1`,
@@ -749,10 +769,11 @@ the last letter of that section's form, once, its landings worked out again on t
   no mark; its id is `tune:<letter>:<chord>:<bar>:<k>`. A tune's note is a slot of the chord of the measure it sounds
   in, like every melody's: Melody Logic holds.
 - **In an octave.** With a `singer` (`TuneSinger`: the octaves it sings in), the whole tune moves by one octave shift:
-  the shift that puts A's and B's windows inside the range with A's first note nearest octave 4; where none does, the
-  shift that leaves the fewest notes outside, and a note still outside sounds an octave in. A singer sings in
-  `TUNE_OCTAVES` (3 to 6, his at Gate T), whatever its own Octave Min and Max; a tune spans two octaves at most, so
-  there A's first note always sounds in octave 4 and nothing folds. With no singer the tune keeps its own octaves (the
+  the shift that puts the tune's one window inside the range with A's first note nearest octave 4; where none does,
+  the shift that leaves the fewest notes outside, and a note still outside sounds an octave in. A singer sings in
+  `TUNE_OCTAVES` (3 to 6, his at Gate T), whatever its own Octave Min and Max; a tune spans nineteen semitones at most,
+  three octave numbers, so there it always fits and nothing folds (a rising idea's first note sounds in octave 4; a
+  falling idea's window reaches 15 semitones under it and can set it an octave higher). With no singer the tune keeps its own octaves (the
   sweep reads it so).
 - **On a measure.** `tuneBarOn(sung, section, laid, measure, singer?)` finds the pass, its letter, the chord and the bar
   inside it from the laid section's first bar and hold, as `chordPlaceIn` counts them, and calls `tuneBar`. It is
@@ -762,10 +783,11 @@ the last letter of that section's form, once, its landings worked out again on t
 
 A tune comes back as itself, calmer or busier (spec §1.7), through `tuneBar`'s `singer.position` (0 as written, under
 0 calmer, over 0 busier) and `singer.floor` (the shortest note a busy change may leave, in sixteenths, as
-`developmentFloor`'s). A calm change ties a note into the one before (the between notes first, then the notes off a
-quarter, then the second and fourth quarters, the last first in each; a chord's first slot and its middle never). A
-busy change adds a between note where rule 7 left one unmarked, then strikes a note of a quarter or longer again
-halfway, the longest first; one that would leave a note under the floor is skipped. Nothing moves a written note's
+`developmentFloor`'s). A calm change ties a note into the one before (the notes off a quarter first, then the second
+and fourth quarters, the last first in each; a chord's first slot and its middle never). A busy change strikes a note
+of a quarter or longer again halfway, the longest first (the strikes alone); one that would leave a note under the
+floor is skipped. A pass's busy positions are those strikes alone, so a full group in front makes the tune only a
+little busier; `tuneChanges` counts what there is. Nothing moves a written note's
 start or pitch, or fills a rest. `tuneChanges(tune, letter, written)` counts a pass's calm and busy changes, for
 `positionAtFullness`. A song sings its tune at the position **the group in front's fullness** gives it, as a group's
 melody does ([Fullness to a position](#fullness-to-a-position)): as written at `FULLNESS_AS_WRITTEN` (25), calmer under
@@ -931,26 +953,25 @@ pin's `join:counter` forces it ([Under the switch](#under-the-switch)).
 
 - **The paper line** (`counterOf(idea, landing, written)`, `tuneMaker.ts`, pure and taking no stream). The tune is the
   idea's notes and the landing the pass ends on (`home` for a capital letter, `air` for a small one); the result is
-  `TuneNote`s, a chord, a slot, a length and a core tone each, in the tune's own octaves, in order. Five rules:
+  `TuneNote`s, a chord, a slot, a length and a degree of the chord's step scale (always a core tone) each, in the tune's
+  own octaves, in order. Five rules:
   1. **It moves where the tune holds.** In a half chord (eight slots) where the tune starts one note or none (a long
      note, the landing, the breath) it plays two notes of 4 slots.
   2. **It holds where the tune moves.** In a half chord where the tune starts two notes or more it plays one note of 8
-     slots. A between note counts as a note the tune starts (it sounds as one). Every half of every chord is filled,
-     the landing's and the breath's too.
+     slots. Every half of every chord is filled, the landing's and the breath's too.
   3. **Its notes are core tones of the chord, under the tune.** The first is the nearest core tone
      `TUNE_COUNTER_UNDER_MIN` (3, a third) semitones or more under the **lowest** note the tune sounds while it plays:
-     the note sounding as it starts, every note the tune starts before it ends, and a between note sounding in that
-     span (a semitone over the lower of its neighbours, the least it can be). In a rest the tune's last note is read,
-     and a between note has no tone, so the last toned note is.
+     the note sounding as it starts and every note the tune starts before it ends. In a rest the tune's last note is
+     read.
   4. **It moves against the tune.** Each later note is taken from the one before, as its nearest core tone on its own
-     chord's ladder (so a chord change is never read as a move), and goes a rung down where the tune went up since
-     that note, a rung up where it went down, the same rung where it stayed. Then the bound: where that would be
+     chord's four core tones (so a chord change is never read as a move), and goes to the next core tone down where
+     the tune went up since that note, the next up where it went down, the same one where it stayed. Then the bound: where that would be
      within a third of the lowest note the tune sounds while it plays, or over it, the note is the nearest core tone a
      third or more under instead. The move comes first and the bound second, so it never crosses over the tune: not
      at its start and not while it holds (Crawford's ruling at the review of Tasks 66 to 71; as first built it was
      bounded by the note sounding as it starts, and over 3,600 probed passes 29 % sounded level with or over the tune
      for part of a held note).
-  5. **In the breath** (after the landing's last slot) the move is a rung down, every note, whatever the tune does: the
+  5. **In the breath** (after the landing's last slot) the move is the next core tone down, every note, whatever the tune does: the
      two notes walk down, so the answer is heard under the band.
 - **In bars** (`counterBar(tune, letter, section, at, tuneRange, ceiling)`, `tuneBars.ts`; `counterBarOn` in
   `songSingers.ts` finds the pass, the chord and the bar as `tuneBarOn` does). `counterOf` is read on the section's
@@ -1025,9 +1046,11 @@ chairs, as any lead's bar is; a Click Track robot plays the click. A sung entry 
   more than one away: in the three-octave registers a melody that started at an edge leapt straight to the other edge and never
   played the middle (a hollow note cloud), one that started in the middle never jumped, and a two-octave range never jumped.
 - The tune (`src/constants/index.ts`; roadmap 103, first cuts for Gate T): `TUNE_SLOTS_PER_CHORD = 16`,
-  `TUNE_START_ODDS`, `TUNE_MOVE_ODDS`, `TUNE_WINDOW`, `TUNE_SPAN_MAX = 24` and `TUNE_OCTAVES = [3, 6]` (his), `TUNE_HALF_CLOSE_SLOTS = 4`, `TUNE_LANDING_SLOTS = 8`,
-  `TUNE_BETWEEN_ODDS = 0.6`, `TUNE_BETWEEN_GAP_MIN = 3`, `TUNE_BETWEEN_FROM_SLOTS = 4`, `TUNE_B_LIFT_RUNGS = 2`,
-  `TUNE_SPAN_MIN = 5`, `TUNE_REDRAWS_MAX = 20`; each, with the cells and forms, on
+  `TUNE_START_ODDS`, `TUNE_MOVE_ODDS`, `TUNE_WINDOW = { behind: 4, ahead: 15 }` and `TUNE_OCTAVES = [3, 6]` (his), `TUNE_HALF_CLOSE_SLOTS = 4`, `TUNE_LANDING_SLOTS = 8`,
+  `TUNE_SPAN_MIN = 5`, `TUNE_REDRAWS_MAX = 20`; and, from roadmap 104 (the pitch walk), `TUNE_KIND_ODDS`
+  (0.35, 0.15, 0.25, 0.25; his), `TUNE_LEAP_STEPS = { fourth: 3, fifth: 4 }`, `TUNE_LEAP_ODDS.fourth = 0.8`,
+  `TUNE_AGAIN_SAME_ODDS = 0.5`, `TUNE_VARY_ODDS.last = 0.5`, `TUNE_A_HEADROOM = 2` and `TUNE_B_SWAP_ODDS = 0.4` (his;
+  `TUNE_WINDOW` above is his too, the rest first cuts); each, with the cells and forms, on
   [the tune sheet](reference/TUNE_SHEET.md#the-numbers).
 - The singers (`src/constants/index.ts`; roadmap 103, first cuts for Gate S): `SINGERS_MAX = 3`, the singers a song
   casts and the freelancers made able to sing; `SINGER_CASTING_ODDS = [0.25, 0.4, 0.35]`, a song's draw of one, two or
@@ -1108,7 +1131,7 @@ The current tests cover:
   - Max Intensity's seeding (`robotFieldDerivation.test.ts`, `spawnSystem.test.ts`, `aspectDeal.widened.test.ts`), the store's normalisation (`localeStore.test.ts`), the control and the broadcast (`CompositionSections.test.tsx`, `RobotScreen.test.tsx`, `useCompanyOptions.test.ts`) and the save and the link, with Journey's `journey` and `jy` ignored (`sessionDiff.test.ts`, `worldDiffCodec.test.ts`)
 - The tune (roadmap 103, the `tune` slice; each rule mutation-checked, the runs in [docs/tasks/THE_SINGER.md](tasks/THE_SINGER.md)'s Results)
   - `tuneTables.test.ts`: the tables' own rules (ten cells of 2, 4, 6 or 8 slots adding up to sixteen, one starting on slot 8; four families, each a form for two, three and four passes ending on one capital); the odds adding up to 1
-  - `tuneMaker.test.ts`: the core tones and the rungs, the three draws, each of the nine rules, B and its high point, `formFor`; an idea read on chords, `tuneBar` at a hold of 1, 2 and 4 (every note a slot 0 to 7 inside its bar), the octave shift, the calm and busy changes and the floor; sweeps over hundreds of seeds (`relanded`'s cases are here too)
+  - `tuneMaker.test.ts`: the core tones, the step scale and the steps on it, the five draws, each of the ten rules (the kinds, the window, the figure and the figure again, the variation), B (its own figure and its high point by redraw, the swap), `tuneNeeds`, `relanded`, `formFor`; an idea read on chords, `tuneBar` at a hold of 1, 2 and 4 (every note a slot 0 to 7 inside its bar), the octave shift, the calm and busy changes and the floor; sweeps over hundreds of seeds (`relanded`'s cases are here too)
   - `songSingers.test.ts`: `songTunes` (the streams, the cells chained), `sectionTune` for every case on the sheet, `tuneBarOn`, `sungBarsOn` under the pin and with none; the 121-world grid read at each hold
   - `melodyRegistry.test.ts`, the sung bar: played first, a chair following it, a Click Track robot playing the click, an empty bar playing nothing; `AudioEngine.test.ts`, "a sung bar under the pin": the measure's read carries it and a sung note is pitched on its own measure's chord
 - Room (roadmap 103, the `room` slice)
@@ -1117,5 +1140,5 @@ The current tests cover:
   - `AudioEngine.test.ts`, "the group in front makes room on a sung bar": the measure's read holds the group in front on a sung bar and not on the breath's, writes no bus gain for it, and the tune keeps the fullness from before the hold; `hudLines.test.ts` the busy line's `room` mark and the sings line; `busyRun.test.ts` the sung rows and the last chorus with and without the rule
 - The harmony and the counter-melody (roadmap 103, the `harmony` and `counter` slices; each rule mutation-checked)
   - `songSingers.test.ts`: "Task 61: isFullerPass" (a chorus pass whose first bar rates 67 or over, the pass counted as `tuneBarOn` counts it, any other section and the gap false); "Task 62: the harmony" (the main singer's bar as `chairEvents` of the tune's bar at the role `second` with its own `seatChair`, on from the pass 67 opens on and off when it opens on 66, every note starting and ending with the tune's and a chord tone, octaves 3 to 6, nothing added in a song cast `one` or that drew `none`, the part laid and never drawn again, inside the main singer's spell); "Task 68: the counter-melody" (the main singer's bar on a fuller pass of a song that drew `counter` is `counterBarOn`'s, its own melody on any other pass, each pass's own letter, the same bar at any fullness, `join:counter` forcing it, a song that drew `harmony` still on the harmony)
-  - `tuneMaker.test.ts`, "Task 66" to "Task 68": `counterOf`'s rhythm (two notes of 4 where the tune starts one or none, one of 8 where it starts two or more, every half filled, no stream), its tones (a core tone a third or more under the tune and never over it, a rung down where the tune goes up, the bound after the move, the breath walking down) and `counterBar` (inside its bar at a hold of 1, 2 and 4, cut and struck again at 4, the tune's octave and the ceiling); 200-seed sweeps over three progressions, both ideas and both landings
+  - `tuneMaker.test.ts`, "Task 66" to "Task 68": `counterOf`'s rhythm (two notes of 4 where the tune starts one or none, one of 8 where it starts two or more, every half filled, no stream), its tones (a core tone a third or more under the tune and never over it, the next core tone down where the tune goes up, the bound after the move, the breath walking down) and `counterBar` (inside its bar at a hold of 1, 2 and 4, cut and struck again at 4, the tune's octave and the ceiling); 200-seed sweeps over three progressions, both ideas and both landings
   - `tuneSweep.test.ts`, "Task 63: the fuller passes": a chorus line's fuller passes, counted from 0 as the rating of each pass's first bar says, and the part its song adds, and the tallies and report of them; `hudLines.test.ts` the sings line naming the main singer's `harmony` and `counter` on a fuller pass and `own` under 67

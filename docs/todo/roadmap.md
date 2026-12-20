@@ -716,7 +716,8 @@ five questions), intent at [docs/intent/the-pitch-walk.md](../intent/the-pitch-w
 ([docs/specs/THE_PITCH_WALK.md](../specs/THE_PITCH_WALK.md)) and its ten questions ruled: the tune's say in a chord's
 back slot, two slices, a second half by kind (moved, again, inverted) with his shares, two cells an idea, B its own
 figure or the swap, a window of nineteen semitones. Slice 1 (`reserve`, the tune's say in a back
-slot) is built on its branch, not yet merged; slice 2 (`walk`) is not started.** Built before launch, Stage 7 of
+slot) is merged (PR #706); slice 2 (`walk`, the tune moving by step) is built on `feature/pitch-walk`, its sweep run
+and its docs written (2026-12-19); Gate W (his listen), the review and the PR are pending.** Built before launch, Stage 7 of
 [plan.md](plan.md) (Crawford, 2026-12-17).
 
 **The interview corrected this entry's first reading.** As raised, it read Crawford's "the main song's melody" as the
@@ -726,7 +727,7 @@ roadmap [103](#103-the-songs-singers-up-to-three-freelancers-sing-tunes-written-
 (`src/engine/tuneMaker.ts`, [the tune sheet](../reference/TUNE_SHEET.md)), which already picks pitches by rule; the
 robots' melodies and the generator are untouched.
 
-**What the tune does today that sounds random** (read 2026-12-17, [how an idea is
+**What the tune did, as raised, that sounds random** (read 2026-12-17, before the pitch walk; [how an idea is
 written](../reference/TUNE_SHEET.md#how-an-idea-is-written)):
 
 - Its ladder is the chord's four core tones, so a move of one rung is a second, a third or a fourth: a line of chord

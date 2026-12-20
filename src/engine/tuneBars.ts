@@ -4,16 +4,10 @@
 // Pure: a tune that tuneMaker.ts wrote, read on a section's built chords (each note a slot of its chord, 0 to 7, never a
 // pitch string: CLAUDE.md, Melody Logic), developed calmer or busier, put in a singer's octaves and cut into a bar's
 // events. It knows no song, no robot, no store and no clock.
-import { coresOf, counterOf, heightOf, sounded } from './tuneMaker';
+import { counterOf, framesOf, heightOf, sounded, tuneWindowOf } from './tuneMaker';
 import type { Idea, Tune, TuneNote } from './tuneMaker';
 import { pitchClass } from './harmonySystem';
-import {
-  DEFAULT_NOTE_OCTAVE,
-  TUNE_BETWEEN_FROM_SLOTS,
-  TUNE_BETWEEN_GAP_MIN,
-  TUNE_SLOTS_PER_CHORD,
-  TUNE_WINDOW,
-} from '../constants';
+import { DEFAULT_NOTE_OCTAVE, TUNE_SLOTS_PER_CHORD } from '../constants';
 import type { MelodyEvent, NoteDuration } from '../types/Robot';
 import type { LaidSection, SongSection, Written } from '../types/song';
 
@@ -33,7 +27,6 @@ export interface ReadNote {
   slots: number;
   noteIndex: number;
   octave: number;
-  between?: true;
 }
 
 /** The idea a letter sings (`a`, `A` idea A; `b`, `B` idea B) and its notes on paper, its landing last: a capital the
@@ -48,57 +41,31 @@ export function paperOf(tune: Tune, letter: string): TuneNote[] {
 export const pcOfHeight = (height: number) => ((height % 12) + 12) % 12;
 
 /**
- * Paper notes read on `section`'s chords (spec §1.6). A core note is the first slot of its chord that holds its pitch
- * class, in the octave its height gives; a core tone no slot holds is not sung. A between note is a slot of its chord
- * whose note lies strictly between the notes either side of it, the nearest the middle (a tie to the one nearer the
- * note after; then the first slot); with none, it is not sung and the note before it sounds on through its slots.
+ * Paper notes read on `section`'s chords (spec §1.6). A note is the first slot of its chord that holds its pitch class,
+ * in the octave its height gives. A note no slot holds is not sung, and the note before it does not lengthen to cover it
+ * (a guard, not a rule: the reserve gives every note a slot, and the sweep's `slot` check lists one that has none).
  */
 function readOn(
   paper: readonly TuneNote[],
   section: TuneSection,
-  cores: readonly (readonly number[])[] = coresOf(section.written)
+  frames: readonly (readonly number[])[] = framesOf(section.written)
 ): ReadNote[] {
   const { chords } = section;
-  const height = (note: TuneNote) => heightOf(note, cores[note.chord]);
+  const height = (note: TuneNote) => heightOf(note, frames[note.chord]);
   const read: ReadNote[] = [];
-  paper.forEach((note, i) => {
-    const pcs = chords[note.chord].notes.map(pitchClass);
-    const at = { chord: note.chord, slot: note.slot, slots: note.slots };
-    if (note.tone) {
-      const h = height(note);
-      const noteIndex = pcs.indexOf(pcOfHeight(h));
-      if (noteIndex >= 0) read.push({ ...at, noteIndex, octave: Math.floor(h / 12) });
-      return;
-    }
-    const before = height(paper[i - 1]);
-    const after = height(paper[i + 1]);
-    const low = Math.min(before, after);
-    const high = Math.max(before, after);
-    const middle = (before + after) / 2;
-    let best: { noteIndex: number; h: number } | undefined;
-    for (let h = low + 1; h < high; h++) {
-      const noteIndex = pcs.indexOf(pcOfHeight(h));
-      if (noteIndex < 0) continue;
-      const nearer =
-        !best ||
-        Math.abs(h - middle) < Math.abs(best.h - middle) ||
-        (Math.abs(h - middle) === Math.abs(best.h - middle) &&
-          Math.abs(h - after) < Math.abs(best.h - after));
-      if (nearer) best = { noteIndex, h };
-    }
-    if (best) {
+  for (const note of paper) {
+    const h = height(note);
+    const noteIndex = chords[note.chord].notes.map(pitchClass).indexOf(pcOfHeight(h));
+    if (noteIndex >= 0) {
       read.push({
-        ...at,
-        noteIndex: best.noteIndex,
-        octave: Math.floor(best.h / 12),
-        between: true,
+        chord: note.chord,
+        slot: note.slot,
+        slots: note.slots,
+        noteIndex,
+        octave: Math.floor(h / 12),
       });
-      return;
     }
-    const last = read.at(-1);
-    if (last && last.chord === note.chord && last.slot + last.slots === note.slot)
-      last.slots += note.slots;
-  });
+  }
   return read;
 }
 
@@ -106,9 +73,8 @@ function readOn(
  * One pass of a tune's idea read on a section's chords (spec §1.6): `letter` `a` or `A` idea A, `b` or `B` idea B; a
  * capital its home landing, a small letter its landing in the air. `section` is the written progression and the built
  * chords of the section that sings it (the plan's Open Question 32: a place needs its chord's role and key to become a
- * pitch class). A core note is the first slot of its chord that holds it; a between note a slot strictly between its
- * neighbours, the nearest the middle, else not sung and the note before sounds on; a core tone no slot holds is not
- * sung (the sweep's `slot` check lists it). Octaves are the tune's own, counted from its first note's (tuneBar places
+ * pitch class). A note is the first slot of its chord that holds it; a note no slot holds is not sung (the sweep's
+ * `slot` check lists it). Octaves are the tune's own, counted from its first note's (tuneBar places
  * them in a singer's range).
  */
 export function ideaOnChords(tune: Tune, letter: string, section: TuneSection): ReadNote[] {
@@ -125,59 +91,25 @@ const QUARTER = TUNE_SLOTS_PER_CHORD / 4;
 
 /**
  * An idea's calm changes on paper (spec §1.7), in the order they are made: each ties a note into the note before it in
- * its chord. The between notes; then the notes that start off a quarter of their chord; then the notes on its second
- * and fourth quarters; the last note first in each. The floor, the notes on each chord's first slot and its middle, is
+ * its chord. The notes that start off a quarter of their chord; then the notes on its second and fourth quarters; the
+ * last note first in each. The floor, the notes on each chord's first slot and its middle, is
  * never tied.
  */
 function calmChanges(paper: readonly TuneNote[]): TuneNote[] {
   const tied = paper.filter((note, i) => i > 0 && paper[i - 1].chord === note.chord);
   const lastFirst = (keep: (note: TuneNote) => boolean) => tied.filter(keep).reverse();
   return [
-    ...lastFirst((note) => note.between === true),
-    ...lastFirst((note) => !note.between && note.slot % QUARTER !== 0),
-    ...lastFirst(
-      (note) => !note.between && note.slot % QUARTER === 0 && note.slot % (2 * QUARTER) !== 0
-    ),
+    ...lastFirst((note) => note.slot % QUARTER !== 0),
+    ...lastFirst((note) => note.slot % QUARTER === 0 && note.slot % (2 * QUARTER) !== 0),
   ];
-}
-
-/** A busy change on paper (spec §1.7): a between note added at a place rule 7 left unmarked, or a note struck again
- *  halfway. */
-interface BusyChange {
-  kind: 'between' | 'strike';
-  note: TuneNote;
 }
 
 /**
- * An idea's busy changes on paper (spec §1.7), in the order they are made. First a between note at each place rule 7
- * left unmarked (a note of TUNE_BETWEEN_FROM_SLOTS or more whose next note in its chord is TUNE_BETWEEN_GAP_MIN
- * semitones or more away), the first first. Then each note a quarter of its chord or longer, as long as it is once
- * those between notes are in (Claude's reading: a note that gave its last two slots away is struck as what is left),
- * the longest first, the first on a tie: the landing among them.
+ * An idea's busy changes on paper (spec §1.7), in the order they are made: each note a quarter of its chord or longer
+ * struck again halfway, the longest first, the first on a tie: the landing among them.
  */
-function busyChanges(
-  paper: readonly TuneNote[],
-  cores: readonly (readonly number[])[]
-): BusyChange[] {
-  const height = (note: TuneNote) => heightOf(note, cores[note.chord]);
-  const places = paper.filter((note, i) => {
-    const next = paper[i + 1];
-    return (
-      note.tone !== undefined &&
-      next?.tone !== undefined &&
-      next.chord === note.chord &&
-      note.slots >= TUNE_BETWEEN_FROM_SLOTS &&
-      Math.abs(height(next) - height(note)) >= TUNE_BETWEEN_GAP_MIN
-    );
-  });
-  const left = (note: TuneNote) => note.slots - (places.includes(note) ? 2 : 0);
-  const struck = paper
-    .filter((note) => note.tone && left(note) >= QUARTER)
-    .sort((a, b) => left(b) - left(a));
-  return [
-    ...places.map((note) => ({ kind: 'between' as const, note })),
-    ...struck.map((note) => ({ kind: 'strike' as const, note })),
-  ];
+function busyChanges(paper: readonly TuneNote[]): TuneNote[] {
+  return paper.filter((note) => note.slots >= QUARTER).sort((a, b) => b.slots - a.slots);
 }
 
 /**
@@ -185,12 +117,7 @@ function busyChanges(
  * position past either end the end. A busy change that would leave a note under `floorSlots` is skipped and does not
  * count. Nothing moves a written note's start or its pitch, and nothing sounds where the idea as written rests.
  */
-function developed(
-  paper: readonly TuneNote[],
-  cores: readonly (readonly number[])[],
-  position: number,
-  floorSlots: number
-): TuneNote[] {
+function developed(paper: readonly TuneNote[], position: number, floorSlots: number): TuneNote[] {
   const work = paper.map((note) => ({ ...note }));
   if (position < 0) {
     for (const note of calmChanges(work).slice(0, -position)) {
@@ -202,40 +129,22 @@ function developed(
     return work;
   }
   let landed = 0;
-  for (const { kind, note } of busyChanges(work, cores)) {
+  for (const note of busyChanges(work)) {
     if (landed >= position) break;
-    const i = work.indexOf(note);
-    if (kind === 'between') {
-      if (Math.min(note.slots - 2, 2) < floorSlots) continue;
-      note.slots -= 2;
-      work.splice(i + 1, 0, {
-        chord: note.chord,
-        slot: note.slot + note.slots,
-        slots: 2,
-        between: true,
-      });
-    } else {
-      const half = note.slots / 2;
-      if (half < floorSlots) continue;
-      note.slots = half;
-      work.splice(i + 1, 0, { ...note, slot: note.slot + half });
-    }
+    const half = note.slots / 2;
+    if (half < floorSlots) continue;
+    note.slots = half;
+    work.splice(work.indexOf(note) + 1, 0, { ...note, slot: note.slot + half });
     landed++;
   }
   return work;
 }
 
 /** How many calm and busy changes a pass of `letter` has on paper (spec §1.7), for positionAtFullness: its calm limit
- *  and its busiest position. `written` is the tune's written progression: a busy place is a leap, which needs its
- *  chords' core tones (the plan's Task 11 names two arguments; the third is Claude's). */
-export function tuneChanges(
-  tune: Tune,
-  letter: string,
-  written: Written
-): { calm: number; busy: number } {
+ *  and its busiest position. */
+export function tuneChanges(tune: Tune, letter: string): { calm: number; busy: number } {
   const paper = paperOf(tune, letter);
-  const cores = coresOf(written);
-  return { calm: calmChanges(paper).length, busy: busyChanges(paper, cores).length };
+  return { calm: calmChanges(paper).length, busy: busyChanges(paper).length };
 }
 
 // ========================================
@@ -256,25 +165,26 @@ export interface TuneSinger {
 const octaveOf = (height: number) => Math.floor(height / 12);
 
 /**
- * The octaves to add to every note of `tune` for a singer of `range` (spec §1.6): the shift that puts its whole window
- * (A's and B's together: TUNE_WINDOW round each idea's first note) inside the range, with A's first note in the octave
- * nearest DEFAULT_NOTE_OCTAVE that allows it. Where no shift does (the window spans four octave numbers in about one
- * tune in five, past a seeded range's three), "the nearest octave": the shift that leaves the fewest of the tune's notes
- * on paper outside the range (both ideas, both landings each), then A's first note nearest DEFAULT_NOTE_OCTAVE
- * (Claude's reading; the plan's Task 10). One shift for the tune, so both ideas and both landings move together.
+ * The octaves to add to every note of `tune` for a singer of `range` (spec §1.6): the shift that puts its one window
+ * (tuneWindowOf: nineteen semitones round A's first note, for A, B and both landings) inside the range, with A's first
+ * note in the octave nearest DEFAULT_NOTE_OCTAVE that allows it. Nineteen semitones span three octave numbers at most,
+ * so a seeded range (three) and TUNE_OCTAVES always hold it; where a narrower range does not, "the nearest octave":
+ * the shift that leaves the fewest of the tune's notes on paper outside the range (both ideas, both landings each),
+ * then A's first note nearest DEFAULT_NOTE_OCTAVE (Claude's reading; the plan's Task 10). One shift for the tune, so
+ * both ideas and both landings move together.
  */
 function octaveShift(
   tune: Tune,
   written: Written,
   range: readonly [number, number],
-  cores: readonly (readonly number[])[] = coresOf(written)
+  frames: readonly (readonly number[])[] = framesOf(written)
 ): number {
-  const heightIn = (note: TuneNote) => heightOf(note, cores[note.chord]);
+  const heightIn = (note: TuneNote) => heightOf(note, frames[note.chord]);
   const firstOf = (idea: Idea) => heightIn(idea.notes[0] ?? idea.landing.home);
   const aFirst = octaveOf(firstOf(tune.A));
-  const firsts = [firstOf(tune.A), firstOf(tune.B)];
-  const low = octaveOf(Math.min(...firsts) - TUNE_WINDOW.under);
-  const high = octaveOf(Math.max(...firsts) + TUNE_WINDOW.over);
+  const whole = tuneWindowOf(tune, frames);
+  const low = octaveOf(whole.low);
+  const high = octaveOf(whole.high);
   const notes = [...sounded(tune.A), ...sounded(tune.B)].map((note) => octaveOf(heightIn(note)));
   const [min, max] = range;
   const windowIn = (shift: number) => low + shift >= min && high + shift <= max;
@@ -390,14 +300,9 @@ export function tuneBar(
   singer?: TuneSinger
 ): MelodyEvent[] {
   const paper = paperOf(tune, letter);
-  const cores = coresOf(section.written);
-  const developedPaper = developed(
-    paper,
-    cores,
-    singer?.position ?? 0,
-    (singer?.floor ?? 1) / at.hold
-  );
-  const read = readOn(developedPaper, section);
+  const frames = framesOf(section.written);
+  const developedPaper = developed(paper, singer?.position ?? 0, (singer?.floor ?? 1) / at.hold);
+  const read = readOn(developedPaper, section, frames);
   const placed = singer
     ? inRange(read, octaveShift(tune, section.written, singer.range), singer.range)
     : read;
@@ -433,13 +338,13 @@ export function counterBar(
 ): MelodyEvent[] {
   const idea = letter.toLowerCase() === 'b' ? tune.B : tune.A;
   const landing = letter === letter.toUpperCase() ? 'home' : 'air';
-  const cores = coresOf(section.written);
-  const shift = octaveShift(tune, section.written, tuneRange, cores);
+  const frames = framesOf(section.written);
+  const shift = octaveShift(tune, section.written, tuneRange, frames);
   // The range's floor in the tune's own frame: counterOf jumps a note under it up an octave, where it can.
   const read = readOn(
-    counterOf(idea, landing, section.written, cores, 12 * (tuneRange[0] - shift)),
+    counterOf(idea, landing, section.written, frames, 12 * (tuneRange[0] - shift)),
     section,
-    cores
+    frames
   );
   const top = Math.max(...read.map((note) => note.octave)) + shift;
   const down = Math.max(0, top - ceiling);

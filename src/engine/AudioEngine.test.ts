@@ -7972,7 +7972,7 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
         const sung = singers.sectionTune('testLocale', 0, tune, song.section.index)!;
         const letter = sung.form[Math.floor((measure - song.section.start) / (section.chords.length * song.section.hold))];
         // Past the form there is no pass, so no letter and no bar.
-        const { calm, busy } = letter ? tuneChanges(sung.tune, letter, section.written) : { calm: 0, busy: 0 };
+        const { calm, busy } = letter ? tuneChanges(sung.tune, letter) : { calm: 0, busy: 0 };
         const fullness = at ?? sections.partsAt(song.section, measure).get(roster[0].id)!.fullness;
         const position = positionAtFullness(fullness, busy, calm);
         return singers.tuneBarOn(sung, section, song.section, measure, { range: TUNE_OCTAVES, position, floor: roster[0].floor });
@@ -8417,29 +8417,31 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
       }
 
       it("a company of three out on a known section: on one step the lead's slot and two moved slots, all of the measure's chord, and one lifted bus", async () => {
-        const robots = ['a', 'b', 'c'].map((id) => voiced(member(id, 'co'), LOUD));
+        // The third robot is `d`, not `c`: a chair's seat is drawn from its id, and `c`'s third chair landed on a member's
+        // own slot on this section once the opener's chords held its tune's notes (Pitch walk Task 21).
+        const robots = ['a', 'b', 'd'].map((id) => voiced(member(id, 'co'), LOUD));
         const { AudioEngine, params, paletteAt, chairNote, ownNote, leadTarget, floorTarget, writes, lastWrite } = await setUpWorld(robots);
         AudioEngine.registerRobotMelody('a', LEAD_BAR as never);
         AudioEngine.registerRobotMelody('b', OWN_BAR('b') as never);
-        AudioEngine.registerRobotMelody('c', OWN_BAR('c') as never);
+        AudioEngine.registerRobotMelody('d', OWN_BAR('d') as never);
         AudioEngine.processMelodyStep(atStep(6, 5), TIME);
 
         const sounding = params();
-        expect(sounding.map((n) => n.robotId).sort()).toEqual(['a', 'b', 'c']);
+        expect(sounding.map((n) => n.robotId).sort()).toEqual(['a', 'b', 'd']);
         const noteOf = Object.fromEntries(sounding.map((n) => [n.robotId, n.note]));
         const palette = paletteAt(5);
         expect(noteOf.a, "the lead's own slot").toBe(`${palette[4]}4`);
         expect(noteOf.b, 'the second chair, moved').toBe(chairNote('b', 'second', 5, 6).name);
-        expect(noteOf.c, 'the third chair, moved').toBe(chairNote('c', 'third', 5, 6).name);
+        expect(noteOf.d, 'the third chair, moved').toBe(chairNote('d', 'third', 5, 6).name);
         expect(noteOf.b).not.toBe(ownNote(5));
-        expect(noteOf.c).not.toBe(ownNote(5));
+        expect(noteOf.d).not.toBe(ownNote(5));
         for (const { robotId, note } of sounding) expect(palette, robotId).toContain(note.replace(/-?\d+$/, ''));
 
         // One lifted bus: the lead's, over its two chairs of the same voice; the chairs, over the floor, untouched.
         expect(lastWrite('a')).toBeCloseTo(leadTarget(robots[0], robots.slice(1)), 12);
         expect(lastWrite('a')!).toBeGreaterThan(floorTarget(robots[0]));
         expect(writes('b')).toBe(0);
-        expect(writes('c')).toBe(0);
+        expect(writes('d')).toBe(0);
       });
 
       it('at a handover each company has its own lead, lifted over its own chairs, and a docked first member leaves the lead to the next out', async () => {
@@ -8551,13 +8553,13 @@ describe('AudioEngine — articulation, Humanize and the click-track exemption i
         });
 
         it('a robot moved into a company on its own melodies mid-section plays its own melody too', async () => {
-          // c joined co after the section's first bar: in none of its groups, so seated among co's members not on their
+          // d joined co after the section's first bar: in none of its groups, so seated among co's members not on their
           // own melodies, alone. It leads itself, with no chair and no lift.
-          const robots = world([voiced(member('c', 'co'), LOUD)]);
+          const robots = world([voiced(member('d', 'co'), LOUD)]);
           const { noteOf, chairNote, ownNote, writes } = await setUpSection(robots, songOf(true));
-          expect(noteOf.c).toBe(ownNote(5));
-          expect(chairNote('c', 'third', 5, 6).name, 'precondition: a chair would sing another note').not.toBe(ownNote(5));
-          expect(writes('c')).toBe(0);
+          expect(noteOf.d).toBe(ownNote(5));
+          expect(chairNote('d', 'third', 5, 6).name, 'precondition: a chair would sing another note').not.toBe(ownNote(5));
+          expect(writes('d')).toBe(0);
         });
       });
 

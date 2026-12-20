@@ -287,7 +287,11 @@ B is drawn on one draw of its own stream, `TUNE_B_SWAP_ODDS` (0.4; Crawford's, Q
   check reads that.
 
 `relanded` (the outro that plays the section before) is unchanged: each idea's landings worked out again on the outro's
-last chord from its own last note, inside the tune's window.
+last chord from its own last note, inside the tune's window. Its landing rule is unchanged; what the degrees add is that
+a body note is read on its chord's step scale, so where the outro swaps its last role for an ending chord whose step
+scale is not the written one's (a sus has six notes, the others seven) `relanded` is given the progression the tune
+was written on and re-seats each note on a swapped chord: its height where the new scale holds it, else the nearest
+note of it, a tie to the lower. Notes on chords that did not change are untouched.
 
 ### 1.6 The tune's say in a back slot (`reserve`)
 
@@ -373,8 +377,8 @@ picked as today.**
 
 ### 1.8 What does not move, and what goes
 
-**Does not move:** the rows of `TUNE_CELLS`, `TUNE_FORMS` and `formFor`; `landingsOf` and `relanded`; the half close
-and the breath; `TUNE_SLOTS_PER_CHORD`, `TUNE_START_ODDS`, `TUNE_HALF_CLOSE_SLOTS`, `TUNE_LANDING_SLOTS`,
+**Does not move:** the rows of `TUNE_CELLS`, `TUNE_FORMS` and `formFor`; `landingsOf` and `relanded`'s landing rule (§1.5
+gives it the written progression, to re-seat a note on a swapped chord); the half close and the breath; `TUNE_SLOTS_PER_CHORD`, `TUNE_START_ODDS`, `TUNE_HALF_CLOSE_SLOTS`, `TUNE_LANDING_SLOTS`,
 `TUNE_SPAN_MIN`, `TUNE_REDRAWS_MAX`, `TUNE_OCTAVES`, `TUNE_COUNTER_UNDER_MIN`; `sectionTune`, `tuneBarOn`, the casting,
 `laySingers`, the room, the lift, the dip, the harmony, the counter-melody's rules, the `?debug` lines, the switch
 (`pin=sing`, `cast`, `join`); the robots' own melodies (`generateMelodyForRobot`, Note Variance, Pitch Repeat), the
@@ -524,7 +528,8 @@ export function stepDegrees(scale: readonly number[], height: number, n: number)
 - **Names:** `stepScale`, `stepDegrees`, `nearestStep`, `stepsBetween`, `tuneNeeds`, `tunesFor`; constants
   `TUNE_*` in the tune block of `src/constants/index.ts`, each with a comment naming its rule.
 - **Types:** `TuneNote.tone` is `{ degree: number; octave: number }`; `Idea` carries `cells: { busy, plain }`, `kind`
-  (`'up' | 'down' | 'again' | 'inverted'`), `swap?: true` on B, `low?: true` beside `flat?: true`; `voiceChord`'s
+  (`'up' | 'down' | 'again' | 'inverted'`), `swap?: true` on B, `low?: true` beside `flat?: true`, `redraws?: number` (the tries a flat or high-point redraw took, absent where none
+  was taken); `voiceChord`'s
   `reserve` is `readonly number[]` (pitch classes); `chordsOf`'s `reserves` is `readonly (readonly number[])[]`, one
   a chord.
 - **Formatting:** Prettier's; no inline magic numbers (each a named constant); comments say what, in the repo's plain
@@ -598,7 +603,9 @@ distinguishing value where parity could pass by coincidence.
   mirrored; a swapped B whose halves are not A's traded; a last statement two notes off), `window` (a note over A's
   headroom), `peak` (an own B not over A; a high point in two statements); `between` gone; the kinds, swap, `reserved`
   and `unsung` tallies on a fixture song.
-- `tuneTables.test.ts` is unchanged and still passes.
+- `tuneTables.test.ts`: the cells' and forms' tests are unchanged and still pass; its rows that read `TUNE_MOVE_ODDS`
+  (the climb struck) and `TUNE_WINDOW` (`behind` and `ahead` for `under` and `over`) move with the constants at Tasks
+  20 and 23.
 
 ### 5.2 Runs (the proof; not tests)
 

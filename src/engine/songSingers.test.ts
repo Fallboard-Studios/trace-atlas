@@ -26,11 +26,23 @@ import { chordOf } from './songWalks';
 import { positionAtFullness } from './melodyDevelopment';
 import { partsAt, type Part } from './sectionGroups';
 import { counterBar, ideaOnChords, tuneBar, tuneChanges } from './tuneBars';
-import { coreTones, formFor, heightOf, landingsOf, relanded, tuneNeeds, writeTune } from './tuneMaker';
+import {
+  directionOf,
+  formFor,
+  heightOf,
+  landingsOf,
+  relanded,
+  stepScale,
+  tuneNeeds,
+  tuneWindow,
+  writeTune,
+} from './tuneMaker';
+import type { Tune } from './tuneMaker';
 import {
   FULLNESS_AS_WRITTEN,
   SINGER_CASTING_ODDS,
   SINGER_JOIN_ODDS,
+  TUNE_A_HEADROOM,
   TUNE_OCTAVES,
 } from '../constants';
 import { DockingState } from '../types/Robot';
@@ -53,9 +65,15 @@ import type {
 // ---- fixture songs ----
 
 const written = (key: KeyName, roles: string): Written => ({ key, roles: roles.split(' ') });
-const chordsFor = (w: Written, colours: 1 | 2): BuiltChord[] => {
+const chordsFor = (
+  w: Written,
+  colours: 1 | 2,
+  needs?: readonly (readonly number[])[]
+): BuiltChord[] => {
   const chords: BuiltChord[] = [];
-  w.roles.forEach((role, i) => chords.push(chordOf(role, w.key, colours, chords[i - 1])));
+  w.roles.forEach((role, i) =>
+    chords.push(chordOf(role, w.key, colours, chords[i - 1], undefined, undefined, needs?.[i]))
+  );
   return chords;
 };
 /** A section of a fixture song: `type` playing `w` for `passes`, voiced at `colours`. */
@@ -98,8 +116,8 @@ describe('Task 12: songTunes', () => {
   it('the verse, chorus and bridge tunes are writeTune on each type written progression and stream, the cells chained', () => {
     const tunes = songTunes(WORLD, PLACE, song);
     const verse = writeTune(VERSE, streamOf('verse'));
-    const chorus = writeTune(CHORUS, streamOf('chorus'), [verse.A.cell]);
-    const bridge = writeTune(BRIDGE, streamOf('bridge'), [verse.A.cell, chorus.A.cell]);
+    const chorus = writeTune(CHORUS, streamOf('chorus'), [verse.A.cells.busy]);
+    const bridge = writeTune(BRIDGE, streamOf('bridge'), [verse.A.cells.busy, chorus.A.cells.busy]);
     expect(tunes).toEqual({ verse, chorus, bridge });
   });
 
@@ -112,7 +130,7 @@ describe('Task 12: songTunes', () => {
     const chorus = writeTune(CHORUS, streamOf('chorus'));
     expect(tunes).toEqual({
       chorus,
-      bridge: writeTune(BRIDGE, streamOf('bridge'), [chorus.A.cell]),
+      bridge: writeTune(BRIDGE, streamOf('bridge'), [chorus.A.cells.busy]),
     });
   });
 
@@ -138,7 +156,7 @@ describe('Task 12: songTunes', () => {
     const before = songTunes(worldKey, songPlace(worldKey, 1), plain);
     const after = songTunes(worldKey, songPlace(worldKey, 1), pinned);
     expect(after.verse).not.toEqual(before.verse);
-    expect(after.verse?.A.cell).toBe(before.verse?.A.cell);
+    expect(after.verse?.A.cells).toEqual(before.verse?.A.cells);
     expect(after.chorus).toEqual(before.chorus);
     expect(after.bridge).toEqual(before.bridge);
   });
@@ -152,7 +170,7 @@ describe('Task 12: songTunes', () => {
           const tunes = Object.values(
             songTunes(worldKey, songPlace(worldKey, songIndex), songOf(worldKey, songIndex))
           );
-          const cells = tunes.map((tune) => tune.A.cell);
+          const cells = tunes.map((tune) => tune.A.cells.busy);
           expect(new Set(cells).size).toBe(cells.length);
           songs++;
         }
@@ -205,8 +223,8 @@ describe('Task 6: tunesFor, the writer songTunes shares', () => {
 
   it('writes each tune on its own stream and chains the A cells in order (absolute: the guard the parity tests above lean on)', () => {
     const verse = writeTune(VERSE, streamOf('verse'));
-    const chorus = writeTune(CHORUS, streamOf('chorus'), [verse.A.cell]);
-    const bridge = writeTune(BRIDGE, streamOf('bridge'), [verse.A.cell, chorus.A.cell]);
+    const chorus = writeTune(CHORUS, streamOf('chorus'), [verse.A.cells.busy]);
+    const bridge = writeTune(BRIDGE, streamOf('bridge'), [verse.A.cells.busy, chorus.A.cells.busy]);
     expect(tunesFor(where, { verse: VERSE, chorus: CHORUS, bridge: BRIDGE })).toEqual({
       verse,
       chorus,
@@ -312,17 +330,22 @@ describe('Task 12: sectionTune, what a section sings', () => {
 
     it('its landings are worked out again on its own last chord, so a swapped last role lands home', () => {
       const outro = sung(song, 3)!;
-      const cores = ENDED.roles.map((role) => coreTones(role, ENDED.key));
+      const frames = ENDED.roles.map((role) => stepScale(role, ENDED.key));
+      // Each lands inside the tune's window, A's less its headroom (on A's direction: a falling A has its room under).
+      const whole = tuneWindow(heightOf(outro.tune.A.notes[0], frames[0]), directionOf(outro.tune.A.kind));
+      // Where B is the swap (Task 26) A keeps no headroom: it may use the top.
+      const keep = outro.tune.B.swap ? 0 : TUNE_A_HEADROOM;
+      const windows = { A: { low: whole.low, high: whole.high - keep }, B: whole };
       for (const idea of ['A', 'B'] as const) {
         const borrowed = outro.tune[idea];
-        const first = heightOf(borrowed.notes[0], cores[0]);
+        const first = heightOf(borrowed.notes[0], frames[0]);
         const last = borrowed.notes.at(-1)!;
         expect(borrowed.landing).toEqual(
-          landingsOf(ENDED, heightOf(last, cores[last.chord]), first)
+          landingsOf(ENDED, heightOf(last, frames[last.chord]), first, windows[idea])
         );
         expect(borrowed.notes).toEqual(chorus[idea].notes);
         // I in F lands on F.
-        expect((heightOf(borrowed.landing.home, cores[3]) + 120) % 12).toBe(pitchClass('F'));
+        expect((heightOf(borrowed.landing.home, frames[3]) + 120) % 12).toBe(pitchClass('F'));
       }
       expect(outro.tune.A.landing).not.toEqual(chorus.A.landing);
     });
@@ -451,8 +474,14 @@ describe('Task 13: tuneBarOn, the tune bar on a measure', () => {
   });
 
   it('two choruses of one song voiced with other colours give the same core notes by letter on every bar', () => {
-    const plain = sectionOf('chorus', CHORUS, 3, {}, 1);
-    const rich = sectionOf('chorus', CHORUS, 3, {}, 2);
+    // Each is built as the walk builds it, with the notes its tune sounds that its front does not (the reserve): the
+    // step-scale tune sounds such notes, and a chord that lacked one would drop it.
+    const reserved = (colours: 1 | 2): SongSection => ({
+      ...sectionOf('chorus', CHORUS, 3, {}, colours),
+      chords: chordsFor(CHORUS, colours, tuneNeeds(sung.tune, CHORUS, colours, ['A', 'B'])),
+    });
+    const plain = reserved(1);
+    const rich = reserved(2);
     let compared = 0;
     for (let k = 0; k < CHORUS.roles.length * 2 * 3; k++) {
       const chord = Math.floor(k / 2) % CHORUS.roles.length;
@@ -462,7 +491,7 @@ describe('Task 13: tuneBarOn, the tune bar on a measure', () => {
         tuneBarOn(sung, s, { start: START, hold: 2 }, START + k, MID)
           .filter((e) => {
             const slot = ((k % 2) * 16 + e.startStep - 1) / 2;
-            return read(s).some((r) => r.chord === chord && r.slot === slot && !r.between);
+            return read(s).some((r) => r.chord === chord && r.slot === slot);
           })
           .map((e) => `${e.startStep}:${s.chords[chord].notes[e.noteIndex]}${e.octave}`);
       expect(core(rich)).toEqual(core(plain));
@@ -565,7 +594,7 @@ describe('Task 40: singerPartOn and sungBarsOn on the laid singers', () => {
     const sung = sectionTune(WORLD, PLACE, song, laid.index)!;
     const letter = sung.form[Math.floor((measure - laid.start) / (section.chords.length * laid.hold))];
     const { calm, busy } = letter
-      ? tuneChanges(sung.tune, letter, section.written)
+      ? tuneChanges(sung.tune, letter)
       : { calm: 0, busy: 0 };
     return tuneBarOn(sung, section, laid, measure, {
       range: TUNE_OCTAVES,
@@ -1290,7 +1319,7 @@ describe('Task 41: with one freelancer, and with none', () => {
     const section = song.sections[laid.index];
     const sung = sectionTune(WORLD, PLACE, song, laid.index)!;
     const letter = sung.form[Math.floor((measure - laid.start) / (section.chords.length * laid.hold))];
-    const { calm, busy } = letter ? tuneChanges(sung.tune, letter, section.written) : { calm: 0, busy: 0 };
+    const { calm, busy } = letter ? tuneChanges(sung.tune, letter) : { calm: 0, busy: 0 };
     return tuneBarOn(sung, section, laid, measure, {
       range: TUNE_OCTAVES,
       position: positionAtFullness(fullness, busy, calm),
@@ -1738,7 +1767,7 @@ describe('Task 62: the harmony', () => {
     const section = song.sections[laid.index];
     const sung = sectionTune(WORLD, PLACE, song, laid.index)!;
     const letter = sung.form[Math.floor((measure - laid.start) / (section.chords.length * laid.hold))];
-    const { calm, busy } = letter ? tuneChanges(sung.tune, letter, section.written) : { calm: 0, busy: 0 };
+    const { calm, busy } = letter ? tuneChanges(sung.tune, letter) : { calm: 0, busy: 0 };
     return tuneBarOn(sung, section, laid, measure, { range: TUNE_OCTAVES, position: positionAtFullness(fullness, busy, calm), floor: 1 });
   };
   /** The harmony's bar the main singer sings on `measure`: the tune's bar through the second chair's rule (§1.17). */
@@ -1938,7 +1967,7 @@ describe('Task 68: the counter-melody', () => {
     const section = song.sections[laid.index];
     const sung = sectionTune(WORLD, PLACE, song, laid.index)!;
     const letter = sung.form[Math.floor((measure - laid.start) / (section.chords.length * laid.hold))];
-    const { calm, busy } = tuneChanges(sung.tune, letter, section.written);
+    const { calm, busy } = tuneChanges(sung.tune, letter);
     return tuneBarOn(sung, section, laid, measure, { range: TUNE_OCTAVES, position: positionAtFullness(FULLNESS_AS_WRITTEN, busy, calm), floor: 1 });
   };
 
@@ -2106,9 +2135,36 @@ describe('Pitch walk Task 7: sectionNeeds', () => {
     expect(none(chorus)).toEqual(tuneNeeds(tunes.chorus!, CHORUS, 2, ['A', 'B']));
   });
 
-  it('a chorus\'s answer is pinned on the fixture: pitch class 5 (F) on the iii7, the one note a colour-2 front leaves out', () => {
+  // A written tune walks the step scale, so it sings notes that are not front tones and needs them. This tune has one
+  // such note placed by hand: a degree of a chord's step scale, sung first in A.
+  const singing = (tune: Tune, chord: number, degree: number): Tune => ({
+    ...tune,
+    A: {
+      ...tune.A,
+      notes: [{ chord, slot: 0, slots: 4, tone: { degree, octave: 0 } }, ...tune.A.notes],
+    },
+  });
+
+  it('a chorus\'s answer follows a tune with a note placed by hand: a note on a chord the written tune does not sing', () => {
     const chorus = sectionOf('chorus', CHORUS, 2, {}, 2);
-    expect(none(chorus)).toEqual([[], [], [5], []]);
+    // The first chord and degree of its step scale that the written tune does not need and a hand-placed note does (a
+    // chord's own tones are never needs; the tune is a seeded walk, so which notes it sings is its own).
+    const base = none(chorus)!;
+    const found = CHORUS.roles
+      .flatMap((role, chord) => stepScale(role, CHORUS.key).map((pc, degree) => ({ chord, degree, pc })))
+      .find(
+        ({ chord, degree, pc }) =>
+          !base[chord].includes(pc) &&
+          tuneNeeds(singing(tunes.chorus!, chord, degree), CHORUS, 2, ['A', 'B'])[chord].includes(pc)
+      );
+    expect(found).toBeDefined();
+    const { chord, degree, pc } = found!;
+    const placed = singing(tunes.chorus!, chord, degree);
+    const answer = sectionNeeds(chorus, { ...tunes, chorus: placed }, writtenByType)!;
+    expect(answer).toEqual(tuneNeeds(placed, CHORUS, 2, ['A', 'B']));
+    expect(answer[chord]).toContain(pc);
+    // The written tune alone does not sing the note that the hand-placed one adds.
+    expect(base[chord]).not.toContain(pc);
   });
 
   it('a doubled chorus needs what a chorus needs: its A and B, at its own colours', () => {
@@ -2127,8 +2183,10 @@ describe('Pitch walk Task 7: sectionNeeds', () => {
   });
 
   it('an intro that plays the chorus needs the chorus A only, at the intro\'s own colours (one colour counts the second)', () => {
-    // The chorus on its own at PLACE 1: its A's second colour sounds on a chord, so one colour and two differ.
-    const alone = tunesFor(where, { chorus: CHORUS });
+    // The chorus on its own, its A singing the D of the iii7 (degree 3 of its step scale, its second colour) by hand:
+    // one colour needs it and two do not, so the two differ.
+    const sung = tunesFor(where, { chorus: CHORUS });
+    const alone = { chorus: singing(sung.chorus!, 2, 3) };
     const intro = sectionOf('intro', CHORUS, 1, { variant: 'chorus' }, 1);
     expect(sectionNeeds(intro, alone, { chorus: CHORUS })).toEqual(tuneNeeds(alone.chorus!, CHORUS, 1, ['A']));
     expect(tuneNeeds(alone.chorus!, CHORUS, 1, ['A'])).not.toEqual(tuneNeeds(alone.chorus!, CHORUS, 2, ['A']));

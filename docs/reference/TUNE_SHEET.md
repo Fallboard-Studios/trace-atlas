@@ -1,17 +1,22 @@
 # The Tune: the sheet
 
 What to have in front of you when reading the tune sweep and striking what it shows (roadmap 103, Stage 6 of
-[plan.md](../todo/plan.md), its five slices, `tune`, `cast`, `room`, `harmony` and `counter`). It is kept true as the tables change: every strike
-updates it on the branch that makes it (the plan's Task 27).
+[plan.md](../todo/plan.md), its five slices, `tune`, `cast`, `room`, `harmony` and `counter`; and roadmap 104, Stage 7,
+the pitch walk: the tune moves by step, in a shape, and comes home, with its two slices `reserve` and `walk`). It is
+kept true as the tables change: every strike updates it on the branch that makes it.
 
-- The record of what was decided: the intent, `docs/intent/the-singer.md` (on `docs/singer-intent` until it merges).
-  The design: [the spec](../specs/THE_SINGER.md), §1.3 to §1.8 (the tune), §1.13 (the switch) and §1.14 (the sweep).
-  The plan and its Results, where the build moved from the spec: [docs/tasks/THE_SINGER.md](../tasks/THE_SINGER.md),
-  its Results' "Phase 1, as built" to "Phase 4, as built", and [Gate T](../tasks/THE_SINGER.md#gate-t).
+- The record of what was decided: the intents, `docs/intent/the-singer.md` and `docs/intent/the-pitch-walk.md`.
+  The design: [the singer's spec](../specs/THE_SINGER.md), §1.3 to §1.8 (the tune as first built), §1.13 (the switch)
+  and §1.14 (the sweep); and [the pitch walk's spec](../specs/THE_PITCH_WALK.md), which the tune is now written by:
+  §1.3 (the step scale), §1.4 (an idea), §1.5 (B), §1.6 (the reserve), §1.7 (the reading), §1.9 (the sweep) and §1.10
+  (Gate W). The plans and their Results, where the build moved from the specs:
+  [docs/tasks/THE_SINGER.md](../tasks/THE_SINGER.md), its [Gate T](../tasks/THE_SINGER.md#gate-t), and
+  [docs/tasks/THE_PITCH_WALK.md](../tasks/THE_PITCH_WALK.md), its Results, Tasks 12, 27 to 29.
 - The code: the cells and the forms are `TUNE_CELLS` and `TUNE_FORMS` in
   [src/data/tuneTables.ts](../../src/data/tuneTables.ts); the numbers are the tune block of
   [src/constants/index.ts](../../src/constants/index.ts); an idea and a tune are in
-  [src/engine/tuneMaker.ts](../../src/engine/tuneMaker.ts) (`writeIdea`, `writeTune`), its reading on a section's
+  [src/engine/tuneMaker.ts](../../src/engine/tuneMaker.ts) (`writeBody`, `writeIdea`, `writeTune`, the step scale
+  `stepScale`, and `tuneNeeds`, what a chord must play of the tune), its reading on a section's
   chords and in bars in [src/engine/tuneBars.ts](../../src/engine/tuneBars.ts) (`ideaOnChords`, `tuneBar`); a song's
   tunes, what a section sings, who sings it and its sung bars are in
   [src/engine/songSingers.ts](../../src/engine/songSingers.ts) (`songTunes`, `sectionTune`, `tuneBarOn`, `castingOf`,
@@ -43,8 +48,35 @@ and moving against it ([the rules](#the-counter-melody)).
   the same tune laid at 80 sing the same notes at the same speed in seconds, over twice the bars.
 - **A cell** is one chord's rhythm in slots: its note lengths, in order, each 2, 4, 6 or 8 slots, adding up to
   sixteen. One note starts on slot 8, so none crosses the chord's middle.
-- **An idea** is one line over a section type's written progression, a chord at a time, in one cell. A tune has two:
-  **A**, and **B**, which lifts and holds the high point.
+- **The busy cell and the plain cell.** An idea draws two cells of different note counts. The one with more notes is
+  its **busy cell** and plays the first phrase; the other is its **plain cell** and plays the second.
+- **An idea** is one line over a section type's written progression, a chord at a time, in its two cells. A tune has
+  two: **A**, and **B**, which is its own figure, a step over A's and holding the tune's high point, or **the swap**.
+- **The step scale** is the notes a chord's line walks on (`stepScale(role, key)`): the chord's passing scale less the
+  notes its quality takes out, as pitch classes in order up from the root: seven notes on every chord but a sus, six on
+  a sus (over `Isus` in C: C D F G A B, no E). On a chord the key owns it is the key's major scale; on a borrowed chord
+  it is the chord's own. It holds the chord's four **core tones** (its root, fifth, third or fourth, and first colour:
+  the first four of `chordTones`), which the first note, the `again` start and the landings are drawn from.
+- **A step** is the next note of the step scale up or down, laid octave on octave by pitch (one to four semitones); a
+  move is counted in steps. **A repeat** is the same note. **A skip** is two steps, and is paid back by a step the
+  other way. **A leap** is three steps or more: no statement makes one. The only one the ear hears is the shift into
+  an idea's second phrase.
+- **A paper note** is a degree of its chord's step scale (0 the root, up to 6) and an octave (the note name's own, C
+  to B), never a pitch string.
+- **A statement** is one chord's play of a cell: its first note, then a move to each note after it.
+- **The figure** is the first chord's statement in the busy cell: its moves, in steps, are what the idea says again
+  and again. Its first move is always a step against the idea's direction.
+- **The direction** is down for an idea moved down and up for every other kind; it sets the sides of the window and
+  the figure's first move.
+- **The kind** is how the second phrase answers the first: **moved** (up or down: the figure again a fourth or fifth
+  away), **again** (from the same or a nearby note), or **inverted** (the figure upside down).
+- **The shift** is how far a moved idea's second phrase starts from the figure's first note: three steps (a fourth) or
+  four (a fifth).
+- **The variation** is the one note of an idea's last statement moved one step, so it never repeats itself exactly.
+- **The swap** is B as A with its cells traded: B's first phrase plays A's figure in A's plain cell, its second A's
+  figure in A's busy cell.
+- **A reserved slot** is a back slot of a chord laid first with a note its song's tune needs of it (the chord's
+  `reserve`; the chord names the slots as `reserved`), so every note the tune sings is a note its chord plays.
 - **A phrase.** An idea's last chord is its landing; the chords before it are its body, in two phrases: the first
   half (rounded up), then the rest. On four chords that is two, then one and the landing; on five, two and two; on
   six, three and two.
@@ -58,33 +90,33 @@ and moving against it ([the rules](#the-counter-melody)).
 - **A family** is a way of laying a tune's ideas over a section's passes, with a form for two, three and four.
 - **A form** is a family's letters for a pass count, a letter a pass: `a` and `A` sing idea A, `b` and `B` idea B; a
   capital lands home, a small letter in the air. A form's last letter always comes home.
-- **A between note** is a mark on paper between two notes a third or more apart: no tone is written for it. It is
-  found when the tune is read on a section's chords: a slot of the chord whose note lies strictly between its
-  neighbours (the second colour or a passing tone), else it is not sung and the note before sounds on.
-- **A rung** is a step along a chord's four core tones (its root, fifth, third or fourth, and first colour; the first
-  four of `chordTones`) laid octave on octave by pitch: one to five semitones. On a major chord the four are do, re,
-  mi and so. A move is counted in rungs.
-- **The window** is how far an idea may wander from its first note: 7 semitones under it, 12 over (`TUNE_WINDOW`).
-- **The tune's window** is how far the whole tune may spread: from 7 semitones under A's first note, two octaves up
-  (`TUNE_SPAN_MAX`, 24). B's window is cut to it, so a tune spans two octaves at most (yours, at Gate T).
+- **The tune's window** is how far the whole tune may spread, one window for A, B and both landings: 19 semitones
+  from A's first note, `behind` (4) against A's direction and `ahead` (15) its way (`TUNE_WINDOW`, his). An own-figure
+  A keeps `TUNE_A_HEADROOM` (2) semitones under its top, so B has room to be the high point.
 
 ## The cells
 
-As `TUNE_CELLS` holds them (2026-12-12). Each is a row of lengths in slots; **Starts** is the slot each note starts
-on. Idea A draws one, idea B another, and a song's verse, chorus and bridge each draw a different one for A.
+As `TUNE_CELLS` holds them (2026-12-12, not moved by the pitch walk). Each is a row of lengths in slots; **Starts** is
+the slot each note starts on; **Notes** is how many there are, which is what sets the busy cell of a pair. A tune draws
+five things (`tuneCells`): its family, A's two cells and B's two. A's two cells are of different counts and none is
+the busy cell of an earlier tune of the song (so a song's verse, chorus and bridge sing three different busy cells,
+which the sweep's `alike` reads); B's two are of different counts too, and B's busy cell is never A's.
 
-| Cell | Lengths in slots | Starts | At a hold of 1 it reads |
-|---|---|---|---|
-| `walk` | 4 4 4 4 | 0 4 8 12 | four quarters |
-| `long-short-short` | 8 4 4 | 0 8 12 | a half, two quarters |
-| `short-short-long` | 4 4 8 | 0 4 8 | two quarters, a half |
-| `dotted` | 6 2 4 4 | 0 6 8 12 | a dotted quarter, an eighth, two quarters |
-| `dotted-long` | 6 2 8 | 0 6 8 | a dotted quarter, an eighth, a half |
-| `run-up` | 2 2 4 8 | 0 2 4 8 | two eighths, a quarter, a half |
-| `turn` | 4 2 2 8 | 0 4 6 8 | a quarter, two eighths, a half |
-| `skip` | 2 2 4 2 2 4 | 0 2 4 8 10 12 | two eighths and a quarter, twice |
-| `push` | 4 2 2 4 4 | 0 4 6 8 12 | a quarter, two eighths, two quarters |
-| `lilt` | 6 2 6 2 | 0 6 8 14 | a dotted quarter and an eighth, twice |
+| Cell | Lengths in slots | Starts | Notes | At a hold of 1 it reads |
+|---|---|---|---|---|
+| `walk` | 4 4 4 4 | 0 4 8 12 | 4 | four quarters |
+| `long-short-short` | 8 4 4 | 0 8 12 | 3 | a half, two quarters |
+| `short-short-long` | 4 4 8 | 0 4 8 | 3 | two quarters, a half |
+| `dotted` | 6 2 4 4 | 0 6 8 12 | 4 | a dotted quarter, an eighth, two quarters |
+| `dotted-long` | 6 2 8 | 0 6 8 | 3 | a dotted quarter, an eighth, a half |
+| `run-up` | 2 2 4 8 | 0 2 4 8 | 4 | two eighths, a quarter, a half |
+| `turn` | 4 2 2 8 | 0 4 6 8 | 4 | a quarter, two eighths, a half |
+| `skip` | 2 2 4 2 2 4 | 0 2 4 8 10 12 | 6 | two eighths and a quarter, twice |
+| `push` | 4 2 2 4 4 | 0 4 6 8 12 | 5 | a quarter, two eighths, two quarters |
+| `lilt` | 6 2 6 2 | 0 6 8 14 | 4 | a dotted quarter and an eighth, twice |
+
+A statement in a cell of `n` notes plays the figure's first `n − 1` moves; the figure is written in the busy cell, so
+it always has enough.
 
 At a hold of 2 each reads twice as long over two bars. At a hold of 4 a note that would cross a bar line is cut there
 and struck again on the next bar's first step: two notes, nothing held over.
@@ -96,9 +128,9 @@ the passes the song form gives it, and sings the family's form with that many le
 
 | Family | Two passes | Three | Four | What it is |
 |---|---|---|---|---|
-| `sentence` | `aB` | `aaB` | `aabB` | the idea, the idea again, then the climb to the high point and the landing |
+| `sentence` | `aB` | `aaB` | `aabB` | the idea, the idea again, then the second idea, which holds the high point, and the landing |
 | `answer` | `aA` | `aaA` | `aAaA` | question and answer: the first ends in the air, the next comes home |
-| `middle` | `aA` | `abA` | `aAbA` | AABA: the tune, a middle that lifts, the tune again |
+| `middle` | `aA` | `abA` | `aAbA` | AABA: the tune, a middle idea, the tune again |
 | `halves` | `aB` | `aAB` | `aAbB` | AABB: the tune asked and answered, then the second idea the same way |
 
 A family's three forms end on the same letter.
@@ -120,25 +152,27 @@ a section's built chords, so every section of the type sings the same tune; it i
 
 ## The numbers
 
-The tune block of `constants/index.ts`, first cuts each (the spec's §7.3):
+The tune block of `constants/index.ts`, first cuts each except where marked his (the pitch walk spec's §7.1 and §7.3).
+**His** are Crawford's rulings of 2026-12-17; the rule numbers are [How an idea is written](#how-an-idea-is-written)'s.
 
 | Constant | Value | What it does |
 |---|---|---|
 | `TUNE_SLOTS_PER_CHORD` | 16 | Slots a chord |
-| `TUNE_START_ODDS` | third (or fourth) 0.5, fifth 0.35, root 0.15 | An idea's first note on its first chord (rule 1) |
-| `TUNE_MOVE_ODDS.figure` | one down 0.3, the same 0.2, one up 0.3, two down 0.1, two up 0.1 | A move in the figure, in rungs (rule 2) |
-| `TUNE_MOVE_ODDS.climb` | one down 0.15, the same 0.15, one up 0.5, two down 0.05, two up 0.15 | A move in the climb: it leans up (rule 5) |
-| `TUNE_WINDOW` | under 7, over 12 | Semitones an idea may sit under or over its first note (rule 6) |
-| `TUNE_SPAN_MAX` | 24 | The tune's window: semitones from 7 under A's first note to its top; B's window is cut to it (yours) |
-| `TUNE_HALF_CLOSE_SLOTS` | 4 | The quiet end of the first phrase's last chord (rule 4) |
-| `TUNE_LANDING_SLOTS` | 8 | A landing's length; the other half of the chord is the breath (rule 8) |
-| `TUNE_BETWEEN_ODDS` | 0.6 | A place that may hold a between note marks one this often (rule 7) |
-| `TUNE_BETWEEN_GAP_MIN` | 3 | The semitones two neighbours must be apart for a between note |
-| `TUNE_BETWEEN_FROM_SLOTS` | 4 | The length the first of the two must have; the between note takes its last two slots |
-| `TUNE_B_LIFT_RUNGS` | 2 | B's first note, this many rungs over A's |
-| `TUNE_SPAN_MIN` | 5 | An idea whose body and home landing span fewer semitones is flat (rule 9) |
+| `TUNE_START_ODDS` | third (or fourth) 0.5, fifth 0.35, root 0.15 | An idea's first note on its first chord (rule 2) |
+| `TUNE_KIND_ODDS` | moved up 0.35, moved down 0.15, again 0.25, inverted 0.25 | An idea's kind: how the second phrase answers the first (rule 3; his) |
+| `TUNE_MOVE_ODDS` | one step down 0.35, the same note 0.1, one step up 0.35, a skip down 0.1, a skip up 0.1 | A move in the figure, in steps on the chord's step scale (rule 5) |
+| `TUNE_LEAP_STEPS` | fourth 3, fifth 4 | The shift of a moved idea, in steps (rule 7) |
+| `TUNE_LEAP_ODDS.fourth` | 0.8 | A moved idea shifts a fourth this often, else a fifth (rule 7) |
+| `TUNE_AGAIN_SAME_ODDS` | 0.5 | An `again` idea starts its second phrase on the same note this often, else on the chord's core tone nearest the figure's first note (rule 7) |
+| `TUNE_VARY_ODDS.last` | 0.5 | The variation moves the last statement's last note this often, else an inner one (rule 8); under `again` the highest note moves up, no draw |
+| `TUNE_WINDOW` | behind 4, ahead 15 | Semitones the tune may sit against A's direction and its way from A's first note: 19 in all (rule 4; his) |
+| `TUNE_A_HEADROOM` | 2 | Semitones an own-figure A keeps under the window's top, so B has room to be the high point (rule 4) |
+| `TUNE_B_SWAP_ODDS` | 0.4 | B is the swap this often, else its own figure (§1.5; his) |
+| `TUNE_HALF_CLOSE_SLOTS` | 4 | The quiet end of the first phrase's last chord (rule 6) |
+| `TUNE_LANDING_SLOTS` | 8 | A landing's length; the other half of the chord is the breath (rule 9) |
+| `TUNE_SPAN_MIN` | 5 | An idea whose body and home landing span fewer semitones is flat (rule 10) |
 | `TUNE_OCTAVES` | 3 to 6 | The octaves a singer sings its tune in, whatever its own range (yours) |
-| `TUNE_REDRAWS_MAX` | 20 | A flat idea is drawn again up to this many times, then kept and marked `flat` |
+| `TUNE_REDRAWS_MAX` | 20 | A flat idea, or an own-figure B not over A's peak, is drawn again up to this many times, then kept and marked `flat` or `low` |
 | `SINGERS_MAX` | 3 | The singers a song casts: the first three freelancers (the guardrail and the casting read it) |
 | `SINGER_CASTING_ODDS` | one 0.25, two 0.4, three 0.35 | A song's draw of who sings |
 | `SINGER_JOIN_ODDS` | none 0.35, harmony 0.4, counter 0.25 | A song's draw of the part its fuller choruses add |
@@ -159,45 +193,82 @@ each is a constant where it is used.
 
 ## How an idea is written
 
-The nine rules, in the order an idea is written (`ideaBody`, `landingsOf`, `writeIdea`), each on its own stream, so
-the same world and song always write the same tune:
+The ten rules, in the order an idea is written (`writeBody`, `landingsOf`, `writeIdea`; the spec's §1.4), each on its
+own stream, so the same world and song always write the same tune. Every move is counted in steps on the chord's step
+scale, never on its core tones:
 
-1. **The first note** is the first chord's third (or fourth), fifth or root, on `TUNE_START_ODDS`.
-2. **The figure.** The first chord plays the cell, each note after the first a move from the note before on
-   `TUNE_MOVE_ODDS.figure`. After a move of two rungs the next is one back, with no draw; a move that would sound a
-   rung a third time running goes one rung up. Across a chord change a move counts from the new chord's core tone
-   nearest the note before.
-3. **The figure again.** Every other chord of the first phrase starts on its own core tone nearest the idea's first
-   note (a tie to the lower) and makes the figure's moves again, with no draw: one small shape heard over changing
-   chords, which is what makes an idea recognisable.
-4. **The half close.** The first phrase's last chord is quiet for its last four slots: a note that would start there
-   is dropped, one that would run into them is cut short.
-5. **The climb.** The second phrase's chords play the cell, every note a move on `TUNE_MOVE_ODDS.climb`. The idea's
-   highest note, its landings counted, is its **peak**.
-6. **The window.** A move that would leave the window goes the other way. B's window is cut to the tune's.
-7. **The between notes.** Where two neighbours in one chord are 3 semitones or more apart and the first is 4 slots or
-   longer, one draw: under 0.6 the first gives its last two slots to a between note.
-8. **The landing.** Home and in the air, each 8 slots on the last chord's first slot, in the octave nearest the note
-   before that keeps inside the window. The form says which is sung.
-9. **A flat idea is drawn again**, up to 20 times, then kept and marked: one whose body and home landing span under 5
-   semitones.
+1. **The cells.** An idea draws two cells of different note counts: the one with more notes is its busy cell and
+   plays the first phrase, the other its plain cell and plays the second. Two of one count: the second is drawn again.
+2. **The first note** is the first chord's third (or fourth), fifth or root, on `TUNE_START_ODDS`, a core tone.
+3. **The kind**, one draw on `TUNE_KIND_ODDS`: moved up, moved down, again or inverted. It sets the idea's direction
+   (down for moved down, up for the rest).
+4. **The window.** The tune's one window: `TUNE_WINDOW` round A's first note, nineteen semitones, on A's direction. An
+   own-figure A keeps `TUNE_A_HEADROOM` under its top. A move that would leave the window goes the other way.
+5. **The figure.** The first chord plays the busy cell. Its first move is a step against the direction, with no
+   draw; each move after is drawn on `TUNE_MOVE_ODDS`. After a skip the next move is a step back, with no draw; a
+   move that would sound a note a third time running is a step the direction's way. The figure is drawn inside the
+   window less the room the kind's second half needs (`figureWindow`), so no statement has to turn. Across a chord
+   change a move counts from the new chord's step-scale note nearest the note before.
+6. **The figure again.** Every other chord of the first phrase plays the busy cell with the figure's moves, with no
+   draw, from the note of its own step scale nearest the figure's first note (a tie to the lower): on a chord the key
+   owns, the same notes; on a borrowed one, the same steps. In a falling idea each such chord starts a step lower
+   than the one before, so the high point sounds once. **The half close:** the first phrase's last chord is quiet for
+   its last `TUNE_HALF_CLOSE_SLOTS` slots: a note that would start there is dropped, one that would run into them is
+   cut short.
+7. **The second phrase, by its kind.** Each chord of it plays the plain cell with the figure's moves:
+   - **Moved up or down:** from the figure's first note shifted `TUNE_LEAP_STEPS` steps the direction's way, three (a
+     fourth) under `TUNE_LEAP_ODDS.fourth`, else four (a fifth), one draw; a second chord of the phrase starts a step
+     further. The first move after the shift is the figure's first, a step back the other way, which pays the leap
+     back.
+   - **Again:** from the same note under `TUNE_AGAIN_SAME_ODDS`, else the chord's core tone nearest the figure's first
+     note (a tie to the lower); a second chord repeats it.
+   - **Inverted:** from the figure's first note, every move the other way (a step down a step up, a skip a skip, a
+     repeat a repeat); a second chord repeats it.
+   No draw is taken where there is no second phrase.
+8. **The variation.** The last statement of the body has one note changed by one step: under `again` its highest note
+   moves up, with no draw; under every other kind, under `TUNE_VARY_ODDS.last` its last note moves the way the
+   figure's last move went, else an inner note, picked evenly, moves the direction's way. A step that would leave the
+   window, or sound a note a third time running, goes the other way.
+9. **The landing.** Home and in the air, each `TUNE_LANDING_SLOTS` on the last chord's first slot, in the octave
+   nearest the note before that keeps inside the window. The form says which is sung.
+10. **A flat idea is drawn again**, up to `TUNE_REDRAWS_MAX` times, then kept and marked `flat`: one whose body and
+    home landing span under `TUNE_SPAN_MIN` semitones.
 
-**How B differs from A.** B takes another cell. Its first note is two rungs over A's. Every chord of its body after
-the figure climbs (no figure again; the half close kept). Its window, landings included, is cut to the tune's, so no
-note of the tune sits more than two octaves over its lowest height. **B holds the tune's high point:** where B's peak is not over
-A's, B's highest body note (the first, on a tie) moves up to the first rung over A's peak. That move is what fails the
-sweep's checks today (below).
+An idea's **peak** is its highest note, its landings counted; it sounds in one statement only, or the sweep's `peak`
+check lists it.
 
-**How a tune is read on a section's chords** (`ideaOnChords`; the spec's §1.6). A core note becomes the first slot of
-its chord that holds it: every voicing holds all four core tones, so a tune's bones are the same in every section of
-its type. A between note becomes a slot whose note lies strictly between its neighbours, the nearest the middle; with
-none, it is not sung. So a richer chord gives the tune more passing notes, and a plain one (an intro at one colour)
-fewer. **In bars:** slot `s` falls in the chord's bar `floor(s × hold ÷ 16)` on step `(s × hold) mod 16 + 1`.
+**How B differs from A** (§1.5), on a draw of its own, `TUNE_B_SWAP_ODDS`:
+- **Its own figure** (the likelier): a second idea written by the same ten rules on B's stream, with its own two cells
+  (its busy cell is never A's) and its own kind and variation. **Its first note** is a step over A's first note on the
+  first chord's step scale where A rises, and a step over the first note of A's last first-phrase statement where A
+  falls. **B holds the tune's high point by redraw**, not by a moved note: where its peak is not over A's, B is drawn
+  again, on down its own stream, as a flat idea is (the one loop, one budget of `TUNE_REDRAWS_MAX`); the last try is
+  kept and marked `low`, and the sweep's `peak` check lists it. B may use the window's whole height.
+- **The swap:** B is A with its cells traded, with no draw but its own variation. B's first phrase plays A's figure's
+  moves in A's plain cell from A's first note, with the figure again on the other first-phrase chords and the half
+  close; B's second phrase plays A's figure's full moves in A's busy cell, under A's kind (A's shift, A's again start,
+  A's inversion). B has A's cells and A's kind, its own landings, no high-point rule and never `low`; A then keeps no
+  headroom.
+- **A tune whose forms sing no B** (`answer`) still draws B, whatever is used.
+
+**What a chord must play of the tune** (`tuneNeeds`; the spec's §1.6). Before the chords of a song are voiced, the
+song's tunes are written, and each chord is handed the notes its section's tune sounds on it that are not among its
+front tones: its **reserve**, at most three. `voiceChord` lays them first, in its back slots in order up from the root,
+marks each `false` in its `tones` as a passing tone is, and keeps and picks the other back slots round them as before.
+A reserved note that rubs is allowed (two may both rub: the tune wins); a pick never rubs a reserve. The chord names
+its reserved slots (`reserved`). So every note of every tune is a note its chord plays, in every section of its type.
+
+**How a tune is read on a section's chords** (`ideaOnChords`; the spec's §1.7). A note, a degree of its chord's step
+scale, becomes the first slot of its chord that holds its pitch class: with the reserve, every note has one, and the
+sweep's `slot` check lists any that has none (expected none). **In bars:** slot `s` falls in the chord's bar `floor(s × hold ÷ 16)` on step `(s × hold) mod 16 + 1`.
 **In a singer's octave:** a singer sings in octaves 3 to 6 (`TUNE_OCTAVES`, yours at Gate T), whatever its own Octave
-Min and Max. The shift is the one that puts the window inside them with the first note nearest octave 4; a tune of two
-octaves always fits, so A's first note sounds in octave 4 and no note is folded. (`tuneBar` still takes any range:
-where the window does not fit, the shift that leaves the fewest notes outside, and a note still outside sounds an
-octave in.)
+Min and Max. The shift is the one that puts the tune's window inside them with the first note nearest octave 4: nineteen
+semitones span three octave numbers at most, so the window always fits and no note is folded (a rising idea's first
+note sounds in octave 4; a falling idea's window reaches 15 under it and can set it an octave higher). (`tuneBar` still
+takes any range: where the window does not fit, the shift that leaves the fewest notes outside, and a note still
+outside sounds an octave in.) **Developed** (a group in front calmer or fuller): the calm changes tie a note into the
+note before it (off a quarter first, then the second and fourth quarters); the busy changes strike a note of a
+quarter or longer again halfway, the longest first.
 
 ## The counter-melody
 
@@ -209,83 +280,96 @@ Five rules, in order:
 | # | The rule | What it does |
 |---|---|---|
 | 1 | It moves where the tune holds | In a half chord where the tune starts one note or none (a long note, the landing, the breath): two notes of 4 slots |
-| 2 | It holds where the tune moves | In a half chord where the tune starts two notes or more: one note of 8 slots. A between note counts as a note the tune starts |
-| 3 | Its notes are core tones under the tune | The first is the nearest core tone `TUNE_COUNTER_UNDER_MIN` (3) semitones or more under the lowest note the tune sounds while it plays: the note sounding as it starts (in a rest, the last it started), every note it starts before it ends, and a between note sounding in that span (a semitone over the lower of its neighbours) |
-| 4 | It moves against the tune | A rung down where the tune went up since its last note, a rung up where it went down, the same rung where it stayed; then, where that is within a third of the tune or over it, the nearest core tone a third or more under. The move first, the bound second, so it never crosses over the tune, at its start or while it holds |
-| 5 | In the breath it walks down | After the landing's last slot both notes are a rung down from the one before, whatever the tune does |
+| 2 | It holds where the tune moves | In a half chord where the tune starts two notes or more: one note of 8 slots |
+| 3 | Its notes are core tones under the tune | The first is the nearest core tone `TUNE_COUNTER_UNDER_MIN` (3) semitones or more under the lowest note the tune sounds while it plays: the note sounding as it starts (in a rest, the last it started) and every note it starts before it ends |
+| 4 | It moves against the tune | The next core tone down on the chord's core tones where the tune went up since its last note, the next up where it went down, the same one where it stayed; then, where that is within a third of the tune or over it, the nearest core tone a third or more under. The move first, the bound second, so it never crosses over the tune, at its start or while it holds |
+| 5 | In the breath it walks down | After the landing's last slot both notes are the next core tone down from the one before, whatever the tune does |
 
 Every half of every chord is filled, the landing's and the breath's too. It is read on a section's chords and cut into
 bars as the tune is, so a note of 8 slots at a hold of 4 is cut at the bar line and struck again. **Its octave** is the
 tune's as its singer sings it (octaves 3 to 6): only a note over the singer's top folds it, the whole pass the fewest
 octaves down that bring it in. **Out of the bass:** a note that would sit under octave 3
 jumps up an octave (the same core tone) where it still sits a third under the tune, and is left out, a rest, where it
-cannot (0.4 % of the notes over 3,600 probed passes). The sweep
-tallies the fuller passes that carry a counter-melody beside the harmony's, but does not print or check its bars (it
-reads the song's tunes); the tests hold the rules, and the sings line shows where it is sung.
+cannot. The sweep tallies the fuller passes that carry a counter-melody beside the harmony's, but does not print or
+check its bars (it reads the song's tunes); the tests hold the rules, and the sings line shows where it is sung.
 
 ## Reading the sweep
 
 `npm run sketch:tunes` writes `scripts/sketch/out/tune-sweep.md` (the folder is ignored by git) and prints the
 tallies, in about 4 seconds (the cost tables after it take longer). It sweeps the three preset worlds and the first
-hundred grid worlds, each its opener and one whole setlist, under Classic's bands. The page opens with Gate T's links
-(below), then each world as a `## <x>:<y>` heading, then `## Checks`, then `## Tallies`. **Sections and chords are
-counted from 0.** Positions are printed with A's first note in octave 4.
+hundred grid worlds, each its opener and one whole setlist, under Classic's bands. The page opens with the three links
+(headed "Gate T's links" on the page, and the same as Gate W's below), then each world as a `## <x>:<y>` heading,
+then `## Checks`, then `## Tallies`. **Sections and chords are counted from 0.** Positions are printed with A's first note in octave 4.
 
-Kryndara's (`12:68`) opener chorus, from the run of 2026-12-12 (8f297a3a):
+Kryndara's (`12:68`) opener chorus, from the run of 2026-12-18 (`0a2619df`; `scripts/sketch/out/tune-sweep.md`, lines 73
+to 117, as the harness wrote it):
 
 ```
 ### Song 0 · chorus
 chorus in D · I bVII I bVII
-family halves (2 aB · 3 aAB · 4 aAbB) · A skip · B push
+family halves (2 aB · 3 aAB · 4 aAbB) · A skip · B lilt
 
-A · skip
-    D       F#4   A4    F#4   –     A4    D5    E5    –
-    C       G4    C5    G4    –     C5    D5    .     .
-    D       F#5   E5    F#5   –     E5    A4    D5    –
+A · skip / push · again
+    D       F#4   E4    F#4   –     G4    A4    B4    –
+    C       F4    E4    F4    –     G4    A4    .     .
+    D       F#4   –     E4    F#4   G4    –     B4    –
     C       C5    –     –     –     .     .     .     .
   contour
-    F#5  |........|........|o.oo....|........|
-    E5   |......oo|........|.o..o...|........|
-    D5   |.....o..|.....o..|......oo|........|
-    C5   |........|.o..o...|........|oooo....|
-    A4   |.o..o...|........|.....o..|........|
-    G4   |........|o.oo....|........|........|
-    F#4  |o.oo....|........|........|........|
-  lowest F#4 · highest F#5 · peak F#5 on chord 2 (D) · home C5 (the chord's root) · in the air D5 (the colour)
+    C5   |........|........|........|oooo....|
+    B4   |......oo|........|......oo|........|
+    A4   |.....o..|.....o..|........|........|
+    G4   |....o...|....o...|....oo..|........|
+    F#4  |o.oo....|........|oo.o....|........|
+    F4   |........|o.oo....|........|........|
+    E4   |.o......|.o......|..o.....|........|
+  lowest E4 · highest D5 · peak D5 on chord 3 (C) · home C5 (the chord's root) · in the air D5 (the colour)
 
-B · push
-    D       D5    –     D5    E5    A5    []    F#5   –
-    C       E5    –     E5    G5    G5    –     .     .
-    D       A5    [B5]  D6    D6    F#5   –     A5    –
-    C       C6    –     –     –     .     .     .     .
-  …
+B · own · lilt / long-short-short · moved down -3
+    D       G4    –     –     B4    C#5   –     –     E5
+    C       F4    –     –     A4    G4    –     .     .
+    D       D4    –     –     –     F#4   –     F#4   –
+    C       C5    –     –     –     .     .     .     .
+  contour
+    E5   |.......o|........|........|........|
+    C#5  |....ooo.|........|........|........|
+    C5   |........|........|........|oooo....|
+    B4   |...o....|........|........|........|
+    A4   |........|...o....|........|........|
+    G4   |ooo.....|....oo..|........|........|
+    F#4  |........|........|....oooo|........|
+    F4   |........|ooo.....|........|........|
+    D4   |........|........|oooo....|........|
+  lowest D4 · highest E5 · peak E5 on chord 0 (D) · home C5 (the chord's root) · in the air G4 (the fifth)
 
+casting two · added part harmony
 sections
-  0 intro · sings nothing
-  1 chorusIntro · sings nothing
-  2 chorus · sings the chorus: a A B · between notes 2 marked, 1 filled
-  3 chorusOutro · sings nothing
-  4 verse · sings the verse: a a B · between notes 6 marked, 1 filled
-  5 chorus · sings the chorus: a A B · between notes 2 marked, 1 filled
-  6 outro · sings the chorus: B · between notes 2 marked, 0 filled
+  0 intro · sings nothing · main out
+  1 chorusIntro · sings nothing · main, chorus out
+  2 chorus · sings the chorus: a A B · fuller passes 2, 3 of 3 · harmony · sung by chorus · main out
+  3 chorusOutro · sings nothing · main, chorus out
+  4 verse · sings the verse: a a B · sung by main
+  5 chorus · sings the chorus: a A B · fuller pass 3 of 3 · harmony · sung by chorus · main out
+  6 outro · sings the chorus: B · sung by chorus · main out
 ```
 
 - **A tune's heading:** the song (0 the opener) and the type. Then its written progression; its family with its three
-  forms; A's cell and B's.
-- **An idea's heading:** its letter and cell, and `flat` where rule 9 kept a flat one.
+  forms; A's busy cell and B's.
+- **An idea's heading:** its letter; for B, `own` or `swap`; its busy and plain cells (a swapped B names neither: they
+  are A's, and so is its kind); its kind, with the shift the notes make where it is moved (`moved up +3`, `moved down
+  -3`, `again`, `inverted`); and `flat` or `low` where it was kept so (rule 10; B's redraws).
 - **A chord line:** the chord's name, then its eight positions, two slots each: a note with its octave where one
-  starts; `–` where the note before is held; `.` a rest; a between note in brackets, `[B5]` with the note the type's
-  first section fills it with, `[]` where that chord fills none. The last chord shows the home landing and the breath.
-  In A above: the `skip` cell on chords 0 and 2, the figure again on chord 1 with the half close (`. .`), the climb on
-  chord 2, home on C5.
+  starts; `–` where the note before is held; `.` a rest. The last chord shows the home landing and the breath. In A
+  above: the busy `skip` cell on chord 0 (the figure) and again on chord 1 from its nearest note, the last two
+  positions quiet (the half close), then the plain `push` cell on chord 2, from the same note (the kind `again`), with
+  its highest note moved a step up (the variation), and home on C5.
 - **The contour:** a line a pitch the idea sounds, highest first, an `o` under each position it sounds on, a `|`
-  between chords. A held position sounds; an unfilled between note shows the note before sounding on.
+  between chords. A held position sounds.
 - **The summary line:** the idea's lowest and highest note (the air landing counted), its peak and the chord it first
   sounds on, then both landings with the tone each takes.
-- **A section line:** its place in the song and its type, then what it sings, a letter a pass, and its between notes
-  marked and filled (a pass at a time, summed), or `sings nothing`. A connector always sings nothing. With the casting
-  (below) it ends with who sings it, `sung by chorus` (its cast: `main`, `chorus` or `bridge`; `the lead` where no
-  freelancer is cast), and `main out` for each other singer laid on the section.
+- **A section line:** its place in the song and its type, then what it sings, a letter a pass, or `sings nothing`. A
+  connector always sings nothing. With the casting (below) it ends with who sings it, `sung by chorus` (its cast:
+  `main`, `chorus` or `bridge`; `the lead` where no freelancer is cast), and `main out` for each other singer laid on
+  the section.
 - **The casting columns** (the sweep is handed each world's roster): above a song's sections a line `casting two (drawn
   three) · added part harmony`: who sings as sung (`one`, `two`, `three`, or `nobody` with no freelancer), the draw in
   brackets where the freelancers allowed less (two freelancers read `three` as `two`), and the part the fuller choruses
@@ -305,25 +389,56 @@ sections
   choruses (18.8 %).` (the chorus lines say which: `fuller passes … · harmony`). The sweep's tempo is not a live
   world's (Kryndara plays at 89), so the live passes can differ from the sweep's; the sings line is the check.
 - **## Checks:** eleven, a line a failure: its world, song, then the tune's type and idea or the section, then the
-  chord, the check and what failed (`-200:-200 · song 2 · chorus B · chord 0 · step: A5 is a move of 3 rungs`), or
-  `None.`. On paper: `core` (a written note none of its chord's four core tones), `grid` (a note on an odd slot, not
-  2, 4, 6 or 8 slots, or across its chord's middle), `window` (a note outside its idea's window), `step` (a move over
-  two rungs, or a move of two not followed by one back; an idea's first note and each start of the figure again are
-  starts, not moves; landings are not moves), `peak` (the high point in A of a tune whose forms sing B; a tie fails),
-  `landing` (a form ending on a small letter, or an idea's two landings on one note), `breath` (a note past the last
-  chord's middle, or in a half close's last four slots), `alike` (two tunes of a song in one cell for A). Read on each
-  section's chords at a hold of 1, 2 and 4: `slot` (a note outside slots 0 to 7, an event whose note is not the one
-  written, or a core note its chord does not hold), `bars` (an event sounding outside its bar's sixteen steps),
-  `between` (a between note not strictly between its neighbours).
+  chord, the check and what failed (`12:68 · song 0 · chorus B · chord 0 · step: B4 is a first move of 2, not a step
+  against the direction`), or `None.`. On paper: `scale` (a written note none of its chord's step scale, or a first note
+  or a landing none of its core tones; an own-figure B's first note, a step over A's, is not held to the core tones),
+  `grid` (a note on an odd slot, not 2, 4, 6 or 8 slots, or across its chord's middle), `window` (a note outside the
+  tune's one window, read from A's first note and direction; an own-figure A's top is the window's less
+  `TUNE_A_HEADROOM`), `step` (counted in steps: a move inside a statement that is more than a skip, a skip not paid
+  back by a step, a statement's first move that is not a step against the idea's direction, a start that is not what
+  its place and kind give: the nearest note of the chord's scale to the figure's first, a step lower each chord in a
+  falling idea, `TUNE_LEAP_STEPS` from it into the second phrase, the same note or the nearest core tone under `again`),
+  `shape` (a statement whose moves in steps are not the figure's cut to its cell, inverted under that kind, the last
+  statement allowed one note off; a swapped B whose cells, kind or first note are not A's, or whose halves are not A's
+  traded), `peak` (an own-figure B no higher than A in a tune whose forms sing B, a tie fails and a `low` B is
+  listed; or an idea whose highest note sounds in more than one statement), `landing` (a form ending on a small
+  letter, or an idea's two landings on one note), `breath` (a note past the last chord's middle, or in a half close's
+  last four slots), `alike` (two tunes of a song in one busy cell for A). Read on each section's chords at a hold of 1,
+  2 and 4: `slot` (a note outside slots 0 to 7, an event whose note is not the one written, or a note its chord does not
+  hold, left unsung), `bars` (an event sounding outside its bar's sixteen steps).
 - **## Tallies:** the counts and the failures by check; the families; the forms the sections sing, by their passes
-  (a doubled chorus's six or eight letters among them); A's cells and B's; the ideas by span in semitones; notes a
-  chord (the notes starting on each chord of each idea, between notes and the home landing counted); the between
-  notes marked in the ideas, and marked and filled by section; the flat ideas kept.
+  (a doubled chorus's six or eight letters among them); the cells drawn, busy and plain; **the kinds drawn beside
+  `TUNE_KIND_ODDS`**, and **B drawn own or swap beside `TUNE_B_SWAP_ODDS`**; **the moves inside statements by size**
+  (steps, repeats, skips, wider: steps should be the large majority, and `wider` is the faults); **the heard leaps**
+  into the second phrase, in steps and in semitones (counts, no odds); **the shifts** of the moved ideas beside
+  `TUNE_LEAP_ODDS`; **the again starts** (the same note or the core tone) beside `TUNE_AGAIN_SAME_ODDS`, with the
+  ones that read as `either` where the two are one note; **the variations** (last or inner) beside `TUNE_VARY_ODDS`,
+  and under `again` the highest note moved up; the ideas by span in semitones and the tunes by span; notes a chord
+  (the notes starting on each chord of each idea, the home landing counted); **B's redraws** (own-figure Bs that
+  redrew, and the tries); the flat ideas kept and the `low` ideas kept; **the reserved slots by chord** (0, 1, 2 or 3
+  a chord), their share of the back slots in sung sections, chords with two reserved rubs, and second colours at one
+  colour; and **unsung** written notes (none).
 
-**Today's run fails 155 checks, all in B** (window 79, step 76), from rule "B holds the high point": the note moved
-up can leap past two rungs, and where it is B's first it carries B's window with it. The generator is left as built
-for Gate T to rule (the plan's Results, "Phase 3, as built"). Nothing else fails; no flat idea is kept. (152 before
-the tune's window: cut down, B is drawn under A in a few more tunes, and its high note moves.)
+**Today's run** (`0a2619df`, 103 worlds, 458 songs, 1,035 tunes, 2,070 ideas): **`## Checks` is not `None.`: 1,862
+faults** (`step` 1,266, `shape` 409, `peak` 187) in 338 of the 1,035 tunes; the other eight checks list none. They are
+five classes (the plan's Results, "Task 27" and "Task 29"), none struck, all ruled at Gate W (below): an own-figure B
+whose kind runs the other way from A's window, an `again` figure with a step less room at the bottom, a highest note
+sounding in more than one statement under `again` and `inverted`, a copy turned by a window on a sus or borrowed
+chord, and whether a `low` B is exempt from `peak`. A strike is a row of the table below.
+
+**Gate W's rulings** (his, 2026-12-20; the plan's Results, "Gate W"): all five classes are accepted as they are, and
+nothing is struck: the faults stay listed as known, a `low` B is not exempt from `peak`, and the four notes below
+(the kinds' skew, ideas over twelve semitones, the `low` count, the `either` starts) are accepted with nothing
+re-tuned. The listen passed on the three presets. After many listens he hears the tunes as repetitive (walks up and
+down one line, not deliberate): that is the next stage's, not a strike here.
+
+Read beside their odds (not re-tuned): kinds as the maker kept them, A and own-figure B (the skew is mostly in the
+own Bs: up 54.6 %, again 7.9 %, against A's 40.5 and 21.0; a likely cause, not checked, is B's redraws for the high
+point) up 45.8 % against 35, down 17.4 against 15, again 16.0 against 25, inverted 20.8 against 25; B own 60.3 % and swap 39.7 % on 60 and 40; shifts 77.1 % a fourth and 19.7 % a fifth against
+80 and 20; variations 50.4 % last and 49.6 % inner against 50 and 50; steps 71.6 % of the moves, skips 18.8 %; 400
+of 2,070 ideas (19.3 %) span over twelve semitones, the tunes peak at 19, the window; `low` 55 of 624 own-figure Bs
+(8.8 %) and `flat` 1; 145 `again` starts read as `either`; 10,628 of 33,105 back slots in sung sections are reserved
+(32.1 %); `unsung` 0.
 
 ### Striking
 
@@ -336,16 +451,19 @@ Strike a reason, not a note. Each kind of strike is one edit on the slice's bran
 | A form that does not come home, or lays its letters wrongly | Its family's row in `TUNE_FORMS`, for that pass count |
 | A family that never reads well | Strike its row in `TUNE_FORMS` |
 | Ideas that start too often on the same tone | `TUNE_START_ODDS` |
-| A figure that jumps about, or sits still | `TUNE_MOVE_ODDS.figure` |
-| A climb that does not go anywhere, or lurches | `TUNE_MOVE_ODDS.climb` |
-| Ideas that wander too far, or too little | `TUNE_WINDOW` |
-| A tune that spreads too wide, or too narrow | `TUNE_SPAN_MAX` |
+| A figure that jumps about, or sits still | `TUNE_MOVE_ODDS` (the `moves` tally says the shares of steps, repeats and skips) |
+| Too many ideas moved up, or too few that play again or turn upside down | `TUNE_KIND_ODDS` (the kinds tally beside the odds) |
+| A second phrase that leaps too far, or not far enough, from the first | `TUNE_LEAP_STEPS`, `TUNE_LEAP_ODDS` (the shifts and the heard leaps) |
+| An `again` idea that restarts too often on the same note, or never | `TUNE_AGAIN_SAME_ODDS` |
+| A variation too often on the last note, or never | `TUNE_VARY_ODDS` |
+| The tune wanders too far, or too little | `TUNE_WINDOW` (the spans tallies; one window for A, B and both landings) |
+| B too hard to put over A's high point (`low` common, B redrawn often), or A too crowded under the top | `TUNE_A_HEADROOM`, `TUNE_WINDOW.ahead` (the `low` and redraws tallies) |
+| Too many tunes whose B is a copy of A, or too few | `TUNE_B_SWAP_ODDS` |
 | No breath in the middle, or too long a one | `TUNE_HALF_CLOSE_SLOTS` |
 | A landing too short or too long | `TUNE_LANDING_SLOTS` (with the breath: the two make a chord) |
-| Too many passing notes, or too few | `TUNE_BETWEEN_ODDS`, `TUNE_BETWEEN_GAP_MIN`, `TUNE_BETWEEN_FROM_SLOTS` |
-| B not lifting off A enough, or too far | `TUNE_B_LIFT_RUNGS` |
 | Ideas too flat | `TUNE_SPAN_MIN`, `TUNE_REDRAWS_MAX` |
-| A rule itself (B's high point, the one back after two, where the figure starts again) | `tuneMaker.ts`, with its test RED first |
+| Chords crowded by the tune's notes, or two reserved notes that grate | The reserve in `voiceChord` (`harmonySystem.ts`), with its test RED first; the rule is his (the spec's Q3, Q4), and the chord sweep says what it costs ([HARMONY_SYSTEM.md](../HARMONY_SYSTEM.md)) |
+| A rule itself (the figure, a kind's second phrase, B's own first note, the high point by redraw, the swap, the variation, the one back after a skip, where the figure starts again) | `tuneMaker.ts`, with its test RED first |
 | Too many songs with one voice, or three | `SINGER_CASTING_ODDS` (read the shares beside the odds in the tallies) |
 | Too many songs with a harmony, or a counter-melody, or neither | `SINGER_JOIN_ODDS` (the shares beside the odds in the tallies) |
 | A harmony heard too seldom, or on a chorus that has not filled | `FULLER_FROM_RATING` (the fuller-passes tally and the chorus lines say how often, then the busy line's rating on the bar the pass opens on) |
@@ -356,11 +474,12 @@ Strike a reason, not a note. Each kind of strike is one edit on the slice's bran
 | The tune's singer lifted so far it pumps | `LOUDNESS_LIFT_MAX_DB`, which caps the floor's and the lead's lifts too |
 
 A strike that breaks one of the tables' own rules fails `tuneTables.test.ts` and is put back to him: ten cells, no two
-the same rhythm, each of 2, 4, 6 or 8 slots adding up to sixteen, one to three lengths a cell, a note starting on slot
-8 and every note on an even slot; four families, each with a form for two, three and four passes, a letter a pass,
-ending on a capital, its three forms on one last letter; the first-note odds and each move row adding up to 1, the
-climb's likeliest move one rung up, the window reaching both ways, and a landing half a chord. A cell struck or added
-moves the count of ten; a family struck moves the four.
+the same rhythm, each of 2, 4, 6 or 8 slots adding up to sixteen, one to three different lengths a cell, a note
+starting on slot 8 and every note on an even slot; four families, each with a form for two, three and four passes, a
+letter a pass, ending on a capital, its three forms on one last letter; the first-note odds, the move row and the
+kind row adding up to 1, the move row, the kind row, the shift and its odds and the again start's odds pinned to their
+values (a strike moves its pin in the test too, and the number is his), the window reaching both ways, and a landing
+half a chord. A cell struck or added moves the count of ten; a family struck moves the four.
 
 ## Reading the sings and busy lines
 
@@ -385,7 +504,7 @@ the sweep's `2 chorus · sings the chorus: a A B` is the overlay's third section
   3 · counter` and the main singer's name reads `counter` on them (`pin=section:3,cast:two,join:counter`, Kryndara:
   `?seed=kr1nd4ra&x=12&y=68&debug&pin=section:3,cast:two,join:counter`; `join:none` is the comparison). What to hear:
   a line under the tune that moves where the tune holds and holds where it moves, answering it and not fighting it,
-  and walking down in the breath under the band. The sweep tallies the harmony's fuller passes and not this one's: under
+  and walking down in the breath under the band. The sweep tallies this part's fuller passes beside the harmony's: under
   Classic's 103 worlds the counter-melody is on 250 of the 1,443 fuller passes, in 102 of 901 choruses (11.3 %).
 - **The busy line's `room` mark.** `busy 58 · Solar Seeker 25 room · Drift Tide 18`: the group in front, held at 25. It
   is on every sung bar and **off on the breath's bars**, where the tune's landing has ended and the group in front reads
@@ -422,10 +541,11 @@ reload.
   warning.
 - **With no `sing`, `cast` or `join` part the world's own casting stands.**
 
-**Gate T's links** (the plan's Task 18, opened in the browser at Task 24). Each opens on its opener's first chorus
-(`section:` counts from 1, connectors included, as the `?debug` song line does) and sings a robot of that chorus's
-group in front: its first lead with an attack at or under 0.375 s, else the one with the shortest attack. The page
-prints the group above the sweep, with each robot's company, attack and register.
+**Gate W's links** (the same three as Gate T's, which the plan's Task 18 chose and Task 24 opened; the harness prints
+them at the top of the sweep's page and Task 29 read them against this table, character for character). Each opens on
+its opener's first chorus (`section:` counts from 1, connectors included, as the `?debug` song line does) and sings a
+robot of that chorus's group in front: its first lead with an attack at or under 0.375 s, else the one with the
+shortest attack. The page prints the group above the sweep, with each robot's company, attack and register.
 
 | World | Sings | Link |
 |---|---|---|
@@ -433,8 +553,16 @@ prints the group above the sweep, with each robot's company, attack and register
 | Vessport Null | robot 2, attack 0.050 s | http://localhost:5173/trace-atlas/?seed=qb9mezm3&x=-84&y=131&debug&pin=section:2,sing:2 |
 | Halcyon Drift | robot 3, attack 0.490 s (none at or under 0.375 s) | http://localhost:5173/trace-atlas/?seed=h4lcy0n&x=143&y=-57&debug&pin=section:3,sing:3 |
 
+**The listen** (the spec's §1.10): each of the three, under its `pin=sing:<n>` and without one (take `,sing:<n>` off the
+link: the world's own casting stands), on a chorus and on a verse. A verse is the opener's first verse, which the
+sweep's section lines place (counted from 0 there, from 1 in the pin): Kryndara `section:5`, Vessport Null `section:3`,
+Halcyon Drift `section:5`. What to hear: a line that goes somewhere and comes back, the same each time its section
+comes round, the figure heard again, moved or mirrored, before the landing. Pass is his word; a strike is a row of
+the [Striking](#striking) table above (a number, a cell, a rule with its test RED first), then the sweep and the listen
+again.
+
 Each chorus's group in front is one company whose members share their founder's attack, so Kryndara's and Halcyon
-Drift's picks are slow voices with nothing faster in the list: whether they swallow the tune is Gate T's hearing. The
+Drift's picks are slow voices with nothing faster in the list: whether they swallow the tune is the listen's. The
 harness lays the opener at 100 BPM; a live world takes its tempo from its style (Kryndara 89, Vessport Null 76,
 Halcyon Drift 94), so the measures the page names are the sweep's, but the pin opens on the section whatever the
 tempo.
