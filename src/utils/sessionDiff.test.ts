@@ -788,7 +788,9 @@ describe('buildSessionPayload', () => {
   });
 
   // Company Families Task 5 (case 9): members spawn from their founders and the baselines mirror it, so an untouched
-  // world still saves nothing, on every grid world (the cap of Task 4 included: 34 of them).
+  // world still saves nothing, on every grid world (the cap of Task 4 included: 34 of them). It builds 121 worlds, about
+  // 2.9 s alone and over the default 5 s under the full run's load (a world now writes its songs' tunes, THE_PITCH_WALK),
+  // so it takes a longer limit.
   it('an untouched world saves robotOverrides {} and no company diffs on every one of the 121 grid worlds', () => {
     for (const { x, y } of SIM_SEED_COORDS) {
       const localeId = setupWorld();
@@ -803,7 +805,7 @@ describe('buildSessionPayload', () => {
       expect(payload.robotOverrides, `${x}:${y}`).toEqual({});
       expect(payload.companyDiffs, `${x}:${y}`).toEqual({});
     }
-  });
+  }, 15000);
 
   // docs/tasks/THE_SINGER.md Task 31: a world's first three freelancers draw as singers at spawn, in the roster baseline and in
   // the deal, and a save is the diff of the live robots against that baseline, so one path left off the flag would make every
