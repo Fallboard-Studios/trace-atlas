@@ -1911,7 +1911,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
 - [x] All automated acceptance criteria across Tasks 14 to 28 met; the sweep's `## Checks` `None.` or every line ruled; Results holds Task 29's numbers. (`## Checks` lists 1,862 faults, every class ruled by him 2026-12-20, none struck; Results, "Gate W".)
 - [x] Docs reflect the shipped API, every name spot-checked.
 - [x] **His: the listen** (spec §1.10; done 2026-12-19, his word: happy with it): the three presets, each under `pin=sing:<n>` on the harness's links and without a pin, a chorus and a verse each. What to hear: a line that goes somewhere and comes back, the same each time its section comes round, the figure heard again, moved or mirrored, before the landing. Pass is his word; a strike is a row of the sheet's table (a number, a cell, a rule with its test RED first), then the sweep and the listen again.
-- [ ] **His:** the review, the PR, the merge. Roadmap 104 to the archive after, by the conventions; not here.
+- [x] **His:** the review, the PR, the merge. Roadmap 104 to the archive after, by the conventions; not here.
 
 ## Risks and Mitigations
 
