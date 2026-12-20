@@ -4110,3 +4110,49 @@ control.
 One item in slices, a listen at each: the tune maker with a sweep and a dev switch first, the stop point (if the
 preset worlds' chorus tunes are not tunes, the stage stops there); then the singers; then room and level; then the
 harmony; then the counter-melody; then the twenty-minute listen on the three preset worlds.
+
+## 104. The Pitch Walk: The Singer's Tune Moves by Step, in a Shape, and Comes Home
+
+**Merged via PRs #706 (`feature/pitch-walk-reserve`, 2026-12-18) and #707 (`feature/pitch-walk`, 2026-12-20); archived
+2026-12-20.** Gate W passed at his listen on the three presets (2026-12-19) and his rulings on the sweep's 1,862 faults
+and the run's four notes (2026-12-20): nothing struck, no number or rule changed ([the plan's
+Results](../../tasks/THE_PITCH_WALK.md#results)). The text below is the record as it stood before the build. Its Open
+list stays on the live stub.
+
+**Raised 2026-12-17, after the singer's five slices merged and before Gate L; interviewed the same day (`interview-me`,
+five questions), intent at [docs/intent/the-pitch-walk.md](../../intent/the-pitch-walk.md). Spec written the same day
+([docs/specs/THE_PITCH_WALK.md](../../specs/THE_PITCH_WALK.md)) and its ten questions ruled: the tune's say in a chord's
+back slot, two slices, a second half by kind (moved, again, inverted) with his shares, two cells an idea, B its own
+figure or the swap, a window of nineteen semitones. Slice 1 (`reserve`, the tune's say in a back
+slot) is merged (PR #706); slice 2 (`walk`, the tune moving by step) is built on `feature/pitch-walk`, its sweep run
+and its docs written (2026-12-19); Gate W (his listen), the review and the PR are pending.** Built before launch, Stage 7 of
+[plan.md](../plan.md) (Crawford, 2026-12-17).
+
+**The interview corrected this entry's first reading.** As raised, it read Crawford's "the main song's melody" as the
+robots' own one-bar melodies (`generateMelodyForRobot`, whose notes are independent draws) and said the singer's tune
+was not the subject. His first answer: "the singers tune. the bands sound fine." So the subject is the tune maker of
+roadmap [103](#103-the-songs-singers-up-to-three-freelancers-sing-tunes-written-to-a-songs-chords)
+(`src/engine/tuneMaker.ts`, [the tune sheet](../../reference/TUNE_SHEET.md)), which already picks pitches by rule; the
+robots' melodies and the generator are untouched.
+
+**What the tune did, as raised, that sounds random** (read 2026-12-17, before the pitch walk; [how an idea is
+written](../../reference/TUNE_SHEET.md#how-an-idea-is-written)):
+
+- Its ladder is the chord's four core tones, so a move of one rung is a second, a third or a fourth: a line of chord
+  tones is an arpeggio however well shaped. The between note is its only true passing note, and only where a gap and
+  a long note allow one.
+- Its second half (the climb) is a fresh draw on every note, leaning up inside a window.
+- Its figure is re-rooted on each chord's core tone nearest the first note, so the same rung moves give other
+  intervals and the repeat sounds like the figure but not quite.
+- Its window is 19 semitones for an idea and two octaves for the tune.
+
+**What the intent settles** (his, each confirmed): the randomness is inside one pass, not across passes; the line
+moves by real scale steps, which means notes the chord does not hold; a leap about once an idea, paid back by a step
+the other way; the tune inside about an octave with one high point; the second half is the figure again moved up or
+down the scale, with a tiny variation; the answer is the landing home. The rhythm cells, the forms, the casting, the
+room, the lift and the added parts do not move.
+
+**The constraint the spec must face:** a sung note is a slot of the chord of its measure (Melody Logic), and the eight
+slots hold a passing tone only some of the time ([HARMONY_SYSTEM.md](../../HARMONY_SYSTEM.md#the-back-slots)), so a
+scale step the chord cannot sing is dropped today. The intent's "For the spec" lists the two ways through (the tune's
+say in a back slot, or a fall-back to the nearest chord tone) and the rest of the open list.

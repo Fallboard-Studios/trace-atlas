@@ -12,11 +12,15 @@
 > - Dev server: `npm run dev`. The listen (§5.3) uses the switch of roadmap 103, dev server only, for example
 >   `http://localhost:5173/trace-atlas/?seed=kr1nd4ra&x=12&y=68&debug&pin=section:3,sing:1`
 
-**Status: written 2026-12-17 from the confirmed intent
+**Status: shipped and archived, 2026-12-20.** Both slices are merged (PRs #706 and #707); Gate W passed at his listen
+and his rulings of 2026-12-20, nothing struck; roadmap 104 is archived. What was left as it is stands on roadmap 104's
+stub and in [the plan's Results](../tasks/THE_PITCH_WALK.md#results). The history follows.
+
+**Status, as it went: written 2026-12-17 from the confirmed intent
 [docs/intent/the-pitch-walk.md](../intent/the-pitch-walk.md) (`interview-me`, 2026-12-17); its ten open questions
 put to Crawford the same day and ruled (§7.2); rewritten to the rulings. Not yet approved as a whole; no plan and no
 task written from it.** Roadmap
-[104](../todo/roadmap.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home), Stage 7 of
+[104](../todo/archive/roadmap-archive.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home), Stage 7 of
 [plan.md](../todo/plan.md) by his ruling of 2026-12-17 (Q10: before launch, next after this spec; it changes what a
 seed plays, so it lands before the three preset links).
 

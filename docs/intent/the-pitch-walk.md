@@ -1,8 +1,12 @@
 # Intent: The pitch walk — the singer's tune moves by step, in a shape, and comes home
 
+**Shipped 2026-12-20 as roadmap
+[104](../todo/archive/roadmap-archive.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home),
+now archived (PRs #706 and #707); the spec and the plan's Results are where the build moved from this file.**
+
 Confirmed via `interview-me` on 2026-12-17 (five questions, each guess confirmed, then the restate: "yes, write the
 intent file"). Ahead of a `spec-driven-development` pass. It is roadmap
-[104](../todo/roadmap.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home); where it sits
+[104](../todo/archive/roadmap-archive.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home); where it sits
 in [plan.md](../todo/plan.md), and whether it is built before launch, is Crawford's to settle (the plan's After launch
 list carries it in a line until he does).
 

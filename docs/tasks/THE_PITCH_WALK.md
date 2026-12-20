@@ -2,8 +2,12 @@
 
 Source spec: [docs/specs/THE_PITCH_WALK.md](../specs/THE_PITCH_WALK.md) (written 2026-12-17, its ten questions ruled the
 same day, §7.2; not yet approved as a whole). Source intent: [docs/intent/the-pitch-walk.md](../intent/the-pitch-walk.md).
-Roadmap [104](../todo/roadmap.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home); Stage 7 of
+Roadmap [104](../todo/archive/roadmap-archive.md#104-the-pitch-walk-the-singers-tune-moves-by-step-in-a-shape-and-comes-home); Stage 7 of
 [plan.md](../todo/plan.md).
+
+**Status: shipped and archived, 2026-12-20.** All 31 tasks are built and merged (the reserve PR, #706, and the walk PR,
+#707); Gate W passed at his listen and his rulings of 2026-12-20, nothing struck; roadmap 104 is archived. What was left
+as it is stands on roadmap 104's stub and in Results, "Gate W". The status as it stood while planning follows.
 
 **Status (2026-12-18): Tasks 1 to 13 built and merged (the reserve PR, #706; Checkpoints Phase 1, A, B and C ticked); Tasks 14 to 16 built on `feature/pitch-walk` (Checkpoint D ticked); Tasks 17 to 31 not started. Not approved as a whole.** Every code claim here was read on
 `docs/pitch-walk-intent` (770e6278, on `main` at aa6ffc7c, roadmap 103 merged and archived), with the spec, plan.md's
@@ -1653,7 +1657,7 @@ on every task ends with `npm run build:types` and `npm run lint` clean; it is wr
   `songForm`) 878 of 878; `npm run lint` 0 errors (the same 4 warnings); `npm run build:types` clean.
 
 ### Checkpoint F: The idea rewritten
-- [ ] `npm run build:types`, `npm run lint` clean; `npm test` green (the sweep's grid test holding the six by-construction checks at none).
+- [x] `npm run build:types`, `npm run lint` clean; `npm test` green (the sweep's grid test holding the six by-construction checks at none). (Covered by Checkpoint G's full run, 2026-12-19, on `a41fd50e`; ticked at the archive.)
 - [x] `npm run sketch:tunes` run once and read, not yet judged: how many `low`, how many `flat`, the spans' peak; written in Results so Task 27's checks are read against something. (Read 2026-12-18 on `54e02829`; see "Checkpoint F read" in Results.)
 - [x] Reviewed with Crawford before Phase 8.
 
