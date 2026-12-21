@@ -726,3 +726,30 @@ Gate W passed at his listen and his rulings on 2026-12-20, nothing struck. Moved
   lines), set by a complexity pick at load, with the song's fullness (roadmap 100) still deciding how busy. Taken up
   on 2026-12-20 by the audio overhaul ([the intent](../intent/audio-overhaul.md)), [plan.md](plan.md) Stages 8 to 15.
 
+## 105. Groundwork: A Style Record, Cells in Beats, a Song Started at Any Place, and a Length on Every Chord
+
+**Raised and interviewed 2026-12-20 (`interview-me`), intent at
+[docs/intent/audio-overhaul-groundwork.md](../intent/audio-overhaul-groundwork.md). Spec written the same day
+([docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md](../specs/AUDIO_OVERHAUL_GROUNDWORK.md)) and its nine questions ruled, each
+as recommended; plan approved the same day ([docs/tasks/AUDIO_OVERHAUL_GROUNDWORK.md](../tasks/AUDIO_OVERHAUL_GROUNDWORK.md),
+24 tasks). Nothing is built.** Phase 1 of [the audio overhaul](../intent/audio-overhaul.md), Stage 8 of
+[plan.md](plan.md) (Crawford, 2026-12-20).
+
+**What it is.** A reshaping, with no change in sound: the tune maker, the rhythm cells, the song start and the chord
+arithmetic made ready so the listening board, the tune styles, the song character and chords of different lengths plug
+in later without rewriting them. Its proof is that the four sweeps report the same music after it as before. Seven
+modules ([the spec's §0](../specs/AUDIO_OVERHAUL_GROUNDWORK.md#0-scope-check)):
+
+- `baseline`: the four sweeps' output kept before any change; the two that only print write a file; the tune sweep
+  also runs under Trench's and Polar Low's bands.
+- `style`: the `TuneStyle` record, Hymn (today's values), and the tune maker's functions taking a style.
+- `character`: a song carries a character, a section may carry its own, and the character picks its tunes' style.
+- `cells`: a cell written as groups of beats, the strong-beat helper, and every reader of a cell through one helper.
+- `start`: "start a song at a place", a section laid at any place and each robot's start there.
+- `lengths`: a length on every chord (every length 1), read by the bar arithmetic.
+- `docs`: the theme sheet's table, the spec's map of 4s and 16s, and the system docs brought up to date.
+
+**Three PRs** (the spec's ruling 7), each closing on the sweeps' comparison shown to him, no listen: `baseline`,
+`style`, `character` and `cells`; then `start`; then `lengths` and `docs`. CLAUDE.md's Melody Logic sentence ("a
+progression is a key and roles") is extended by him, in his words, before the `lengths` slice merges (ruling 1).
+

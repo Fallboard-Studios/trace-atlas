@@ -130,7 +130,7 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
 
 ### Phase 0: The roadmap (on `docs/audio-overhaul-intent`)
 
-- [ ] **Task 1: `roadmap.md` and `plan.md` — roadmap 105 and Stage 8's line**
+- [x] **Task 1: `roadmap.md` and `plan.md` — roadmap 105 and Stage 8's line**
 
   **Description:** Write the roadmap 105 entry in `docs/todo/roadmap.md` in the form of its neighbours (what it is,
   links to the intent, the spec and this plan) and replace "No number yet" on Stage 8 of `docs/todo/plan.md` with 105
@@ -139,8 +139,8 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   **Proof:** Read — his review of the two entries. No test file.
 
   **Acceptance criteria:**
-  - [ ] Roadmap 105 names phase 1 by the spec's seven modules (§0) and links the three documents (ruling 8).
-  - [ ] plan.md Stage 8 says 105; no other stage's line moves.
+  - [x] Roadmap 105 names phase 1 by the spec's seven modules (§0) and links the three documents (ruling 8).
+  - [x] plan.md Stage 8 says 105; no other stage's line moves.
 
   **Mutants:** None (no test).
 
@@ -151,6 +151,18 @@ copied from a plan written before 2026-10-23. **Verification** always ends with 
   **Files:** `docs/todo/roadmap.md`, `docs/todo/plan.md`
 
   **Estimated scope:** S (two docs)
+
+  **Done (2026-12-20), on `docs/audio-overhaul-intent`:** roadmap 105, "Groundwork: A Style Record, Cells in Beats, a
+  Song Started at Any Place, and a Length on Every Chord", written after 104 in the form of its open neighbours: a
+  status paragraph (interviewed, spec ruled, plan approved, nothing built) with the intent, the spec and this plan
+  linked, the seven modules of the spec's §0 a line each, the three PRs (ruling 7) and the Melody Logic sentence his
+  before the `lengths` slice merges (ruling 1). plan.md Stage 8's "No number yet" replaced by roadmap 105 with the idea,
+  the intent, the spec and the plan linked; Stages 9 onward untouched. `docs/todo/backlog.md`'s header, not on the Files
+  line, moved from "the next free number is 105" to 106, as roadmap.md's header says the counter is kept there. Every
+  link opened once (the four files exist; the spec's `#0-scope-check` and the new 105 anchor match their headings).
+  `npm run build:types` clean; `npm run lint` 0 errors (the same 4 warnings); no test file (a Read task).
+  task-reviewer once: APPROVE, no must fix; its one nit (backlog.md not on the Files line) is answered here and in the
+  commit, so it was not run a second time.
 
 ---
 
