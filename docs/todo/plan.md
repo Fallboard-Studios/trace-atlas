@@ -49,8 +49,11 @@ alongside and is in before Stage 15.
 
 ## Stage 8 — Groundwork
 
-- No number yet. **Groundwork** — a style record holding today's tune unchanged, meter-ready cells, a shared "start a
-  song" function, a length on every chord; no change in sound ([the idea](../ideas/audio-overhaul/01-groundwork.md)).
+- Roadmap [105](roadmap.md#105-groundwork-a-style-record-cells-in-beats-a-song-started-at-any-place-and-a-length-on-every-chord)
+  **Groundwork** — a style record holding today's tune unchanged, meter-ready cells, a shared "start a song" function,
+  a length on every chord; no change in sound ([the idea](../ideas/audio-overhaul/01-groundwork.md),
+  [the intent](../intent/audio-overhaul-groundwork.md), [the spec](../specs/AUDIO_OVERHAUL_GROUNDWORK.md),
+  [the plan](../tasks/AUDIO_OVERHAUL_GROUNDWORK.md)).
 
 ## Stage 9 — The listening board
 
