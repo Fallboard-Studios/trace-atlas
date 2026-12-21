@@ -32,6 +32,8 @@ import { roleOf } from '../data/chordRoles';
 import type { KeyName } from '../data/chordRoles';
 import { TUNE_CELLS, TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName, TuneFamily } from '../data/tuneTables';
+import { TUNE_STYLES } from '../data/tuneStyles';
+import type { TuneStyle } from '../data/tuneStyles';
 import type { Written } from '../types/song';
 
 // ========================================
@@ -156,9 +158,6 @@ export function stepsBetween(scale: readonly number[], from: number, to: number)
 // THE TUNE'S FIVE DRAWS
 // ========================================
 
-const FAMILIES = Object.keys(TUNE_FORMS) as TuneFamily[];
-const CELLS = Object.keys(TUNE_CELLS) as TuneCellName[];
-
 /** An idea's two cells (spec §1.4, rule 1): the one with more notes is busy and plays the first phrase, the other
  *  plain and plays the second. The two never have the same count of notes. */
 export interface IdeaCells {
@@ -169,13 +168,18 @@ export interface IdeaCells {
 const noteCount = (cell: TuneCellName) => TUNE_CELLS[cell].length;
 
 /** The cells of `from` whose count of notes is not `first`'s: the pool a pair's second cell is drawn from. Where `from`
- *  holds none (a `taken` that left only cells of one count), every cell of another count. A real chain never gets
- *  there (a song takes two cells at most, leaving eight); it is kept so a pinned or hand-made `taken` cannot throw. */
-function ofAnotherCount(from: readonly TuneCellName[], first: TuneCellName): TuneCellName[] {
+ *  holds none (a `taken` that left only cells of one count), every cell of `all` (the style's) of another count. A
+ *  real chain never gets there in Hymn (a song takes two cells at most, leaving eight); it is kept so a pinned or
+ *  hand-made `taken` cannot throw. */
+function ofAnotherCount(
+  from: readonly TuneCellName[],
+  first: TuneCellName,
+  all: readonly TuneCellName[]
+): TuneCellName[] {
   const other = (pool: readonly TuneCellName[]) =>
     pool.filter((cell) => noteCount(cell) !== noteCount(first));
   const here = other(from);
-  return here.length > 0 ? here : other(CELLS);
+  return here.length > 0 ? here : other(all);
 }
 
 /** Two cells of different counts as a pair: the busier busy. */
@@ -184,27 +188,30 @@ function pairOf(a: TuneCellName, b: TuneCellName): IdeaCells {
 }
 
 /**
- * A tune's five draws on its stream (spec §1.4 rule 1, §1.5; the plan's Architecture Decisions, "The cells' draws"):
- * its family, even over the four; A's first cell, even over the cells not in `taken`; A's second, even over the cells
- * not in `taken` of another count; B's first, even over the cells other than A's busy cell; B's second, even over those
- * of another count than B's first. The busier of each pair is its busy cell, so A's busy cell is none of `taken` (a
+ * A tune's five draws on its stream (spec §1.4 rule 1, §1.5; the plan's Architecture Decisions, "The cells' draws"),
+ * each from `style`'s lists, by place in the list (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.2): its family, even over
+ * the style's families; A's first cell, even over the style's cells not in `taken`; A's second, even over those of
+ * another count; B's first, even over the style's cells other than A's busy cell; B's second, even over those of
+ * another count than B's first. The busier of each pair is its busy cell, so A's busy cell is none of `taken` (a
  * song's verse, chorus and bridge sing three busy cells) and B's busy cell is never A's. Five draws whatever is used.
  * `rand` is the stream's own unless a test hands one in.
  */
 export function tuneCells(
   stream: string,
+  style: TuneStyle,
   taken: readonly TuneCellName[] = [],
   rand: () => number = alea(stream)
 ): { family: TuneFamily; A: IdeaCells; B: IdeaCells } {
-  const family = pick(FAMILIES, rand());
-  const free = CELLS.filter((cell) => !taken.includes(cell));
-  const pool = free.length > 0 ? free : CELLS;
+  const { cells } = style;
+  const family = pick(style.families, rand());
+  const free = cells.filter((cell) => !taken.includes(cell));
+  const pool = free.length > 0 ? free : cells;
   const aFirst = pick(pool, rand());
-  const aSecond = pick(ofAnotherCount(pool, aFirst), rand());
+  const aSecond = pick(ofAnotherCount(pool, aFirst, cells), rand());
   const A = pairOf(aFirst, aSecond);
-  const others = CELLS.filter((cell) => cell !== A.busy);
+  const others = cells.filter((cell) => cell !== A.busy);
   const bFirst = pick(others, rand());
-  const bSecond = pick(ofAnotherCount(others, bFirst), rand());
+  const bSecond = pick(ofAnotherCount(others, bFirst, cells), rand());
   return { family, A, B: pairOf(bFirst, bSecond) };
 }
 
@@ -805,7 +812,7 @@ export function writeTune(
   taken: readonly TuneCellName[] = []
 ): Tune {
   const frames = framesOf(written);
-  const cells = tuneCells(stream, taken);
+  const cells = tuneCells(stream, TUNE_STYLES.hymn, taken);
   const randB = alea(`${stream}:B`);
   const swap = randB() < TUNE_B_SWAP_ODDS;
   const { idea: A, plan } = plannedIdea(

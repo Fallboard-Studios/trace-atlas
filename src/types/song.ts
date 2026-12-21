@@ -22,6 +22,9 @@ export type CastRole = 'verse' | 'chorus' | 'bridge' | 'elsewhere';
  *  held, or high to low. A theme weights the pick ('song.direction', bandKeys.ts). */
 export type SongDirection = 'climb' | 'level' | 'fall';
 
+/** The kind of song a song is (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.3): one member in this phase, and the id of
+ *  its tune style (tuneStyles.ts's `TUNE_STYLES`, keyed by it). Nothing draws one. */
+export type SongCharacter = 'hymn';
 
 /** A written progression (docs/specs/CHORD_GRAMMAR.md §1.3): a key and the roles of chordRoles.ts's table in playing
  *  order, never a letter. Its label is `verse in A · I ii7 V I` (chordWalk.ts's labelOf). */

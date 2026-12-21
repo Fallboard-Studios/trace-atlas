@@ -6,8 +6,8 @@ nine questions ruled the same day, §7.1). Source intent:
 [the audio overhaul](../intent/audio-overhaul.md); Stage 8 of [plan.md](../todo/plan.md); roadmap 105 (its entry is
 Task 1).
 
-**Status (2026-12-21): Tasks 1 to 4 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; next
-is Task 5.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
+**Status (2026-12-21): Tasks 1 to 5 done; the baseline is kept at 21c6cffd on `feature/audio-groundwork-style`; next
+is Task 6.** Approved by Crawford on 2026-12-20. Every file and function named here was looked up on
 `docs/audio-overhaul-intent` (846805d8, `main` at PR #708 plus docs commits). The spec has no open question. Six
 things were found while planning; each is a fill-in of Claude's, listed under Open Questions for him to strike.
 
@@ -281,7 +281,7 @@ second run against the first's (`git diff --no-index --quiet`): no difference. `
 
 ### Phase 2: The style record (`style`)
 
-- [ ] **Task 5: `tuneStyles.ts` — the record, Hymn, and `tuneCells` drawing from it**
+- [x] **Task 5: `tuneStyles.ts` — the record, Hymn, and `tuneCells` drawing from it**
 
   **Description:** New `src/data/tuneStyles.ts`: `TuneStyle` with `id`, `cells`, `families`; `TUNE_STYLES.hymn` with
   all ten cells in `TUNE_CELLS`' key order and all four families in `TUNE_FORMS`' key order; `styleOf(character)`.
@@ -294,9 +294,9 @@ second run against the first's (`git diff --no-index --quiet`): no difference. `
   of `TUNE_STYLES` names only real cells and families and its cells hold two note counts or more.
 
   **Acceptance criteria:**
-  - [ ] `tuneCells` with a made-up style draws no cell and no family outside it (spec §1.2, §5.1 row 1).
-  - [ ] `styleOf('hymn')` is `TUNE_STYLES.hymn`; its lists are in the tables' key order (§1.2).
-  - [ ] Existing `tuneCells` tests gain the argument and pass with their expectations untouched (ruling 2).
+  - [x] `tuneCells` with a made-up style draws no cell and no family outside it (spec §1.2, §5.1 row 1).
+  - [x] `styleOf('hymn')` is `TUNE_STYLES.hymn`; its lists are in the tables' key order (§1.2).
+  - [x] Existing `tuneCells` tests gain the argument and pass with their expectations untouched (ruling 2).
 
   **Mutants:** `tuneCells` reads `TUNE_CELLS`' keys, not `style.cells` (the made-up style test fails); reads
   `TUNE_FORMS`' keys (fails); Hymn's cells reordered (an existing draw test fails).
@@ -309,6 +309,21 @@ second run against the first's (`git diff --no-index --quiet`): no difference. `
   `src/engine/tuneMaker.test.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-21):** `tuneCells(stream, style, taken, rand)` takes the style second, required, and every pool is
+  the style's: the family, A's first cell (and its fallback when `taken` holds them all), A's second, B's two, and
+  `ofAnotherCount`'s fallback, which now takes the style's cells as `all`. `writeTune` hands it `TUNE_STYLES.hymn`
+  until Task 8. Hymn's two lists are written out in the tables' key order, not computed from them. RED: the made-up
+  style (`push`, `long-short-short`, `skip`; `middle`), over 1000 streams under five `taken` lists, two of which reach
+  the two fallbacks, failed with "rand is not a function"; `tuneStyles.test.ts` failed on its missing module. Mutants,
+  each failing and put back: the cells read from `TUNE_CELLS`' keys (both made-up-style tests fail); the family from
+  `TUNE_FORMS`' keys (fails); `ofAnotherCount`'s fallback on the whole table (fails, a mutant of Claude's for the
+  fallback the criteria name); Hymn's first two cells swapped (the existing "Task 68: counterBar" tally over 200 seeds
+  fails, as does the new key-order test). 254 tests pass; `npm run build:types` clean; `npm run lint` 0 errors (the
+  same 4 warnings). task-reviewer once: APPROVE, no must fix. Its two nits were not acted on: the "real cells and
+  families" test repeats the types, but §5.1 row 4 asks for it; the made-up style keeps Hymn's id, harmless while
+  nothing reads the id, though Task 8's test of `Tune.style` will need an id of its own (a cast, as `SongCharacter`
+  has one member).
 
 - [ ] **Task 6: `tuneMaker.ts` — the body's numbers come from the style**
 

@@ -44,6 +44,8 @@ import { KEYS, ROLES, roleOf } from '../data/chordRoles';
 import type { KeyName } from '../data/chordRoles';
 import { TUNE_CELLS, TUNE_FORMS } from '../data/tuneTables';
 import type { TuneCellName, TuneFamily } from '../data/tuneTables';
+import { TUNE_STYLES } from '../data/tuneStyles';
+import type { TuneStyle } from '../data/tuneStyles';
 import type { MelodyEvent } from '../types/Robot';
 import type { BuiltChord, Written } from '../types/song';
 
@@ -372,17 +374,21 @@ describe('Task 2: tuneCells', () => {
   const streams = Array.from({ length: 1000 }, (_, i) => `w${i}:song:opener:tune:chorus`);
 
   it('the same stream gives the same answer; another stream may give another', () => {
-    expect(tuneCells('x:song:opener:tune:verse')).toEqual(tuneCells('x:song:opener:tune:verse'));
-    const answers = new Set(streams.slice(0, 50).map((s) => JSON.stringify(tuneCells(s))));
+    expect(tuneCells('x:song:opener:tune:verse', TUNE_STYLES.hymn)).toEqual(
+      tuneCells('x:song:opener:tune:verse', TUNE_STYLES.hymn)
+    );
+    const answers = new Set(
+      streams.slice(0, 50).map((s) => JSON.stringify(tuneCells(s, TUNE_STYLES.hymn)))
+    );
     expect(answers.size).toBeGreaterThan(10);
   });
 
   it('A is none of `taken` and B is never A', () => {
     const taken: TuneCellName[] = ['walk', 'dotted'];
     for (const stream of streams) {
-      const plain = tuneCells(stream);
+      const plain = tuneCells(stream, TUNE_STYLES.hymn);
       expect(plain.B.busy).not.toBe(plain.A.busy);
-      const cells = tuneCells(stream, taken);
+      const cells = tuneCells(stream, TUNE_STYLES.hymn, taken);
       expect(taken).not.toContain(cells.A.busy);
       expect(cells.B.busy).not.toBe(cells.A.busy);
       expect(CELLS).toContain(cells.A.busy);
@@ -393,8 +399,8 @@ describe('Task 2: tuneCells', () => {
   it('the family never moves with `taken`, and B follows A alone', () => {
     const taken: TuneCellName[] = ['walk', 'lilt'];
     for (const stream of streams) {
-      const plain = tuneCells(stream);
-      const cells = tuneCells(stream, taken);
+      const plain = tuneCells(stream, TUNE_STYLES.hymn);
+      const cells = tuneCells(stream, TUNE_STYLES.hymn, taken);
       expect(cells.family).toBe(plain.family);
       if (cells.A.busy === plain.A.busy && cells.A.plain === plain.A.plain) {
         expect(cells.B).toEqual(plain.B);
@@ -407,7 +413,7 @@ describe('Task 2: tuneCells', () => {
     const seenA = new Set<string>();
     const seenB = new Set<string>();
     for (const stream of streams) {
-      const { family, A, B } = tuneCells(stream);
+      const { family, A, B } = tuneCells(stream, TUNE_STYLES.hymn);
       counts.set(family, (counts.get(family) ?? 0) + 1);
       seenA.add(A.busy).add(A.plain);
       seenB.add(B.busy).add(B.plain);
@@ -418,6 +424,48 @@ describe('Task 2: tuneCells', () => {
     }
     expect(seenA.size).toBe(10);
     expect(seenB.size).toBe(10);
+  });
+});
+
+// Groundwork Task 5: a style restricts the draw (docs/specs/AUDIO_OVERHAUL_GROUNDWORK.md §1.2, §5.1 row 1).
+describe('Groundwork Task 5: tuneCells draws from the style', () => {
+  // Three cells of three counts (5, 3 and 6 notes) and one family, none of them first in its table.
+  const madeUp: TuneStyle = {
+    ...TUNE_STYLES.hymn,
+    cells: ['push', 'long-short-short', 'skip'],
+    families: ['middle'],
+  };
+  const streams = Array.from({ length: 1000 }, (_, i) => `w${i}:song:opener:tune:bridge`);
+  // Nothing taken; two cells outside the style; one of its own; two of its own (one left, of one count: the second
+  // cell falls back to the style's others); all three (the first cell falls back to the whole style).
+  const TAKEN: readonly (readonly TuneCellName[])[] = [
+    [],
+    ['walk', 'dotted'],
+    ['push'],
+    ['push', 'skip'],
+    ['push', 'long-short-short', 'skip'],
+  ];
+
+  it('draws no cell and no family outside the style, whatever is taken (over 1000 streams)', () => {
+    for (const taken of TAKEN) {
+      for (const stream of streams) {
+        const { family, A, B } = tuneCells(stream, madeUp, taken);
+        expect(family).toBe('middle');
+        for (const cell of [A.busy, A.plain, B.busy, B.plain]) expect(madeUp.cells).toContain(cell);
+      }
+    }
+  });
+
+  it('draws each of its three cells for A and for B', () => {
+    const seenA = new Set<string>();
+    const seenB = new Set<string>();
+    for (const stream of streams) {
+      const { A, B } = tuneCells(stream, madeUp);
+      seenA.add(A.busy).add(A.plain);
+      seenB.add(B.busy).add(B.plain);
+    }
+    expect([...seenA].sort()).toEqual([...madeUp.cells].sort());
+    expect([...seenB].sort()).toEqual([...madeUp.cells].sort());
   });
 });
 
@@ -437,7 +485,7 @@ describe('Pitch walk Task 22: tuneCells, two cells an idea', () => {
 
   it("A's two cells differ in count and the busier is busy; B's likewise (over 500 streams)", () => {
     for (const stream of streams) {
-      const { A, B } = tuneCells(stream);
+      const { A, B } = tuneCells(stream, TUNE_STYLES.hymn);
       for (const pair of [A, B]) {
         expect(countOf(pair.busy)).toBeGreaterThan(countOf(pair.plain));
       }
@@ -447,7 +495,7 @@ describe('Pitch walk Task 22: tuneCells, two cells an idea', () => {
   it("B's busy cell is never A's busy, whatever is taken", () => {
     for (const taken of TAKEN) {
       for (const stream of streams) {
-        const { A, B } = tuneCells(stream, taken);
+        const { A, B } = tuneCells(stream, TUNE_STYLES.hymn, taken);
         expect(B.busy).not.toBe(A.busy);
         expect(B.plain).not.toBe(A.busy);
       }
@@ -457,7 +505,7 @@ describe('Pitch walk Task 22: tuneCells, two cells an idea', () => {
   it("A's busy and plain cells are none of `taken`", () => {
     for (const taken of TAKEN) {
       for (const stream of streams) {
-        const { A } = tuneCells(stream, taken);
+        const { A } = tuneCells(stream, TUNE_STYLES.hymn, taken);
         expect(taken).not.toContain(A.busy);
         expect(taken).not.toContain(A.plain);
       }
@@ -468,22 +516,22 @@ describe('Pitch walk Task 22: tuneCells, two cells an idea', () => {
     for (const taken of TAKEN) {
       let reads = 0;
       const rand = alea('count');
-      tuneCells('count', taken, () => (reads++, rand()));
+      tuneCells('count', TUNE_STYLES.hymn, taken, () => (reads++, rand()));
       expect(reads).toBe(5);
     }
   });
 
   it('the family never moves with `taken`', () => {
     for (const stream of streams) {
-      const family = tuneCells(stream).family;
-      for (const taken of TAKEN) expect(tuneCells(stream, taken).family).toBe(family);
+      const family = tuneCells(stream, TUNE_STYLES.hymn).family;
+      for (const taken of TAKEN) expect(tuneCells(stream, TUNE_STYLES.hymn, taken).family).toBe(family);
     }
   });
 
   it('every cell comes up as a busy and as a plain cell, for A and for B', () => {
     const seen = { Abusy: new Set<string>(), Aplain: new Set<string>(), Bplain: new Set<string>() };
     for (const stream of streams) {
-      const { A, B } = tuneCells(stream);
+      const { A, B } = tuneCells(stream, TUNE_STYLES.hymn);
       seen.Abusy.add(A.busy);
       seen.Aplain.add(A.plain);
       seen.Bplain.add(B.plain);
@@ -1172,7 +1220,7 @@ describe('Task 6: B, and writeTune', () => {
     const taken: TuneCellName[] = ['walk', 'push'];
     for (const stream of tuneStreams.slice(0, 100)) {
       const tune = writeTune(W4, stream, taken);
-      const cells = tuneCells(stream, taken);
+      const cells = tuneCells(stream, TUNE_STYLES.hymn, taken);
       expect(tune.family).toBe(cells.family);
       expect(tune.A.cells).toEqual(cells.A);
       // Task 26: a swapped B is A's cells traded, so only an own-figure B has its own.
@@ -3351,7 +3399,7 @@ describe('Pitch walk Task 23: the kind and the second half', () => {
   describe('over 500 seeds and three progressions', () => {
     const cases = Array.from({ length: 500 }, (_, i) => {
       const w = written(KEYS[i % 12], ['I IV V I', 'I iii7 vi7 IV V', 'I ii7 V vi7 IV V'][i % 3]);
-      const cells = tuneCells(`task23:${i}`).A;
+      const cells = tuneCells(`task23:${i}`, TUNE_STYLES.hymn).A;
       const { notes, kind } = writeBody(w, cells, alea(`task23:body:${i}`));
       return { i, w, cells, notes, kind, frames: framesOf(w) };
     });
@@ -3605,7 +3653,7 @@ describe('Pitch walk Task 26: B the swap', () => {
   it('an own-figure B has its own cells, never A’s (its high point and its first note are the Task 6 tests’)', () => {
     let different = 0;
     for (const c of own) {
-      expect(c.tune.B.cells).toEqual(tuneCells(c.stream).B);
+      expect(c.tune.B.cells).toEqual(tuneCells(c.stream, TUNE_STYLES.hymn).B);
       if (JSON.stringify(c.tune.B.cells) !== JSON.stringify(c.tune.A.cells)) different++;
     }
     expect(different).toBe(own.length);
@@ -3707,9 +3755,9 @@ describe('Pitch walk Task 26: B the swap', () => {
     for (const c of swapped.slice(0, 50)) {
       let reads = 0;
       const rand = alea(c.stream);
-      tuneCells(c.stream, [], () => (reads++, rand()));
+      tuneCells(c.stream, TUNE_STYLES.hymn, [], () => (reads++, rand()));
       expect(reads).toBe(5);
-      expect(tuneCells(c.stream).A).toEqual(c.tune.A.cells);
+      expect(tuneCells(c.stream, TUNE_STYLES.hymn).A).toEqual(c.tune.A.cells);
     }
   });
 });
@@ -3823,7 +3871,7 @@ describe('Pitch walk Task 24: the variation', () => {
     const PROGRESSIONS = ['I IV V I', 'I iii7 vi7 IV V', 'I ii7 V vi7 IV V'];
     const cases = Array.from({ length: 500 }, (_, i) => {
       const w = written(KEYS[i % 12], PROGRESSIONS[i % 3]);
-      const cells = tuneCells(`task24:${i}`).A;
+      const cells = tuneCells(`task24:${i}`, TUNE_STYLES.hymn).A;
       const stream = alea(`task24:body:${i}`);
       const log: number[] = [];
       const { notes, kind } = writeBody(w, cells, () => {
