@@ -3,7 +3,7 @@
 // ========================================
 import { describe, expect, it } from 'vitest';
 
-import { songListing } from './songListing';
+import { sectionLine as listedLine, songListing } from './songListing';
 import { holdFor, sectionBars, setlistSize, songOf, type SongEnv } from '../engine/songForm';
 import { labelOf } from '../engine/chordWalk';
 import { resolveBands, songBandsOf } from '../data/bands/resolveBands';
@@ -133,5 +133,30 @@ describe('songListing (docs/tasks/CHORD_GRAMMAR.md Task 40a)', () => {
     for (const mark of ['needed', 'breath', 'end thin', 'end fade', 'doubled', 'as the chorus', 'as the section before']) {
       expect(seen, mark).toContain(mark);
     }
+  });
+});
+
+describe('songListing: a section s bars from its holds (docs/tasks/AUDIO_OVERHAUL_GROUNDWORK.md Task 19)', () => {
+  /** A section of Kryndara's opener cut to three chords, the first two holds long, played twice. */
+  function longFirst(): SongSection {
+    const from = songOf('12:68', 0).sections.find((s) => s.chords.length >= 3)!;
+    return {
+      ...from,
+      written: { ...from.written, roles: from.written.roles.slice(0, 3), lengths: [2, 1, 1] },
+      chords: from.chords.slice(0, 3),
+      passes: 2,
+    };
+  }
+
+  it('lists a long chord s holds: lengths [2, 1, 1] twice is 8 bars at hold 1 and 16 at hold 2', () => {
+    const barsPart = (hold: number) => listedLine(longFirst(), 1, hold).split(' · ').find((part) => part.endsWith(' bars'));
+    expect(barsPart(1)).toBe('8 bars');
+    expect(barsPart(2)).toBe('16 bars');
+    expect(barsPart(4)).toBe('32 bars');
+  });
+
+  it('lists a chord count where no length is written', () => {
+    const plain = { ...longFirst(), written: { ...longFirst().written, lengths: undefined } };
+    expect(listedLine(plain, 1, 2).split(' · ')).toContain('12 bars');
   });
 });

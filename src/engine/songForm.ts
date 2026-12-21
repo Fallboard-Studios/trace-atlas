@@ -69,7 +69,7 @@ import {
   tunesOf,
 } from './songSingers';
 import type { TuneType } from './songSingers';
-import { chordPlaceIn } from './tuneBars';
+import { chordPlaceIn, holdsIn } from './tuneBars';
 import type { Robot } from '../types/Robot';
 import type {
   BuiltChord,
@@ -132,9 +132,10 @@ export function endingPasses(kind: 'thin' | 'fade', chordCount: number): number 
   return Math.max(2, Math.round(target / chordCount));
 }
 
-/** A section's bars (§1.4): its progression's chords times its hold times its passes. */
-export function sectionBars(chordCount: number, hold: number, passes: number): number {
-  return chordCount * hold * passes;
+/** A section's bars (§1.4): the holds in a pass (holdsIn; its chord count where no length is written, groundwork
+ *  §1.6) times its hold times its passes. */
+export function sectionBars(holds: number, hold: number, passes: number): number {
+  return holds * hold * passes;
 }
 
 /** The break's bars at `bpm` (docs/specs/THE_CATALOGUE.md §1.7): GAP_SECONDS in whole bars, rounded, at least
@@ -650,8 +651,9 @@ export function songGroups(
 // THE STEP (§1.8, §1.11)
 // ========================================
 
-/** A section's bars at `hold` (§1.4): its chords times the hold times its passes. */
-const barsOf = (section: SongSection, hold: number): number => sectionBars(section.chords.length, hold, section.passes);
+/** A section's bars at `hold` (§1.4): the holds in a pass (its chord count where no length is written; groundwork
+ *  §1.6) times the hold times its passes. */
+const barsOf = (section: SongSection, hold: number): number => sectionBars(holdsIn(section), hold, section.passes);
 
 /** What laying a section reads of the world: the env, its bands (Classic's when it has none) and the roster, and the
  *  key a laid section is remembered by: the world's key, the tempo, the bands, each robot's id and company, and the pin
@@ -936,10 +938,11 @@ const NO_SONG_COLOURS = 2;
 const playing = (chord: BuiltChord): BuiltChord => ({ ...chord, notes: [...chord.notes] });
 
 /**
- * The chord `measure` plays in `section`, laid at `laid`'s first bar and hold (§1.10, CHORD_GRAMMAR §1.9): chord
- * floor((measure − its first bar) ÷ its hold) of its chords, round and round, so every section starts on its first
- * chord and a pass starts it again; before its first bar, its first chord. The hold is the one the section was laid
- * at. What chordAt reads in the section a measure falls in, and the HUD's chord line in the locale's laid section.
+ * The chord `measure` plays in `section`, laid at `laid`'s first bar and hold (§1.10, CHORD_GRAMMAR §1.9): the chord
+ * chordPlaceIn places it in, each chord its length × the hold bars (one hold where no length is written; groundwork
+ * §1.6), round and round, so every section starts on its first chord and a pass starts it again; before its first
+ * bar, its first chord. The hold is the one the section was laid at. What chordAt reads in the section a measure
+ * falls in, and the HUD's chord line in the locale's laid section.
  */
 export function chordInSection(section: SongSection, laid: Pick<LaidSection, 'start' | 'hold'>, measure: number): BuiltChord {
   return playing(section.chords[chordPlaceIn(section, laid, measure)]);

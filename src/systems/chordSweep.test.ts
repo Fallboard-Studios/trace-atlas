@@ -950,6 +950,16 @@ describe('sweepTallies: the walk slice tallies (Task 19)', () => {
     expect(sweepTallies(worlds, 200).lengths[0].bars).toEqual({ least: 72, median: 72, most: 72 });
   });
 
+  it('counts a long chord s holds in a song s bars (AUDIO_OVERHAUL_GROUNDWORK Task 19)', () => {
+    // Three chords, the first two holds long, played twice: 4 holds a pass, 8 in all.
+    const long = walkSection('verse', 'C', ['I', 'IV', 'V'], { passes: 2 });
+    long.written = { ...long.written, lengths: [2, 1, 1] };
+    const worlds = [{ worldKey: 'long', songs: [{ ...songB(), sections: [long] }] }];
+    expect(holdFor(SWEEP_BPM)).toBe(2);
+    expect(sweepTallies(worlds).lengths[0].bars).toEqual({ least: 16, median: 16, most: 16 });
+    expect(sweepTallies(worlds, 200).lengths[0].bars).toEqual({ least: 32, median: 32, most: 32 });
+  });
+
   it('prints the connectors, the key changes, the fallbacks, the roles against 40 % and the lengths', () => {
     const text = formatSweep([{ worldKey: 'walks', songs: [songA(), songB()] }]);
     const lines = text.split('\n').slice(text.split('\n').indexOf('## Tallies'));

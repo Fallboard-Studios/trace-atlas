@@ -1118,7 +1118,7 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   the "chordPlaceIn is its chord" test holds the identity by construction, and the `chordInSection` test catches
   a slide back to the old formula. Checkpoint B's last box ticked (PR #712).
 
-- [ ] **Task 19: `songForm.ts`, `songListing.ts`, `chordSweepTallies.ts` — a section's bars from its holds**
+- [x] **Task 19: `songForm.ts`, `songListing.ts`, `chordSweepTallies.ts` — a section's bars from its holds**
 
   **Description:** The three places that turn a chord count into bars read `holdsIn(section)` as `sectionBars`'s
   first argument: `barsOf` (`songForm.ts` line 641), the printed bars in `src/systems/songListing.ts` (line 35), and
@@ -1131,9 +1131,9 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   carry no length: its line is proved by a read and by `songForm.test.ts` passing unmodified.
 
   **Acceptance criteria:**
-  - [ ] The listing and the tally count a long chord's holds (§1.6's table, rows 1, 5 and 6).
-  - [ ] `barsOf` reads `holdsIn` (read).
-  - [ ] Existing tests of the three files pass unmodified. If a `chordSweep.test.ts` fixture has a `written` and no
+  - [x] The listing and the tally count a long chord's holds (§1.6's table, rows 1, 5 and 6).
+  - [x] `barsOf` reads `holdsIn` (read).
+  - [x] Existing tests of the three files pass unmodified. If a `chordSweep.test.ts` fixture has a `written` and no
         `chords`, that is a finding to stop on, not a fixture to rewrite.
 
   **Mutants:** the listing reads `chords.length` (fails); the tally reads `roles.length` (fails). `barsOf` on
@@ -1147,6 +1147,23 @@ drops the `dotted` case that its `it.each` row already holds, and the Status lin
   `src/systems/chordSweepTallies.ts`, `src/systems/chordSweep.test.ts`
 
   **Estimated scope:** M
+
+  **Done (2026-12-21):** `barsOf` (`songForm.ts`), the listing's bars (`songListing.ts`) and a song's bars in the
+  sweep's tallies (`chordSweepTallies.ts`, which read `written.roles.length` and now calls `sectionBars`) all pass
+  `holdsIn(section)` as `sectionBars`'s first argument. `sectionBars` keeps its three arguments; its first is renamed
+  `holds` and its comment says so. `chordInSection`'s comment, left over from Task 18, now names `chordPlaceIn` and
+  the lengths in place of the old floor formula. `songListing.ts` exports `sectionLine` for its test alone, as its
+  comment says: `songOf` writes no length, so the listing's section is hand-made. RED first: the listing printed
+  6 bars for 8, and the tally gave 12 for 16. Tests: `songListing.test.ts` gives a section of Kryndara's opener, cut
+  to three chords with lengths `[2, 1, 1]` and played twice, 8, 16 and 32 bars at holds 1, 2 and 4. With no length
+  written, it gives the chord count. `chordSweep.test.ts` makes the same section into a song, which tallies 16 bars
+  at the sweep's tempo (hold 2) and 32 at 200 BPM. No existing fixture has a `written` without `chords` (every one
+  builds its chords from its roles). Mutants: the listing on `chords.length` and the tally on `roles.length` each
+  failed their test, and both were put back. `barsOf` was checked by a read. The verification command passes 518
+  tests; `build:types` is clean and `lint` has 0 errors (the same 4 warnings). Reviewed twice, APPROVE both times.
+  The first review's nits on `sectionBars`'s name and the export's note were acted on. Not acted on: a duplicate
+  no-length test (harmless), and the test file's own `sectionLine` copy, which still counts `chords.length`. That
+  copy is right for every section `songOf` builds, and the criterion keeps the existing tests unmodified.
 
 - [ ] **Task 20: `songSingers.ts` — the singers' pass and bar read the lengths**
 
